@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the CPU1-safe PCNTR PORT primitive (ra8_pcntr.h).
+//! Unit tests for the CPU1-safe PCNTR PORT primitive (`ra8_soc.port`).
 
 const std = @import("std");
 const c = @import("hal_part2_compat");

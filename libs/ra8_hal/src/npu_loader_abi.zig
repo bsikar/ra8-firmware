@@ -6,6 +6,7 @@
 
 const common = @import("abi_common.zig");
 const loader = @import("internal/npu_loader.zig");
+const npu = @import("internal/npu.zig");
 
 const tag = "NPU-LOAD";
 
@@ -15,7 +16,7 @@ const Ops = struct {
     }
 };
 
-export fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const loader.NpuArena, out_job: ?*loader.NpuJob) u16 {
+export fn ra8_npu_load(blob: ?*const anyopaque, blob_bytes: u32, arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
     return loader.load(Ops{}, blob, blob_bytes, arena, out_job);
 }
 
@@ -31,6 +32,6 @@ export fn ra8_npu_shared_arena_bytes(table: ?*const loader.NpuModelTable, out_by
     return loader.sharedArenaBytes(Ops{}, table, out_bytes);
 }
 
-export fn ra8_npu_table_load(table: ?*const loader.NpuModelTable, model_index: u32, shared_arena: ?*const loader.NpuArena, out_job: ?*loader.NpuJob) u16 {
+export fn ra8_npu_table_load(table: ?*const loader.NpuModelTable, model_index: u32, shared_arena: ?*const loader.NpuArena, out_job: ?*npu.NpuJob) u16 {
     return loader.tableLoad(Ops{}, table, model_index, shared_arena, out_job);
 }

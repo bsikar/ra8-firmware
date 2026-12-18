@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/clock_map_test.zig"
+    "src/internal/clock_map.zig"
   ],
   "covered_sources": [
     "src/internal/clock_map.zig",
     "src/clock_map_abi.zig",
     "src/clock_ops_abi.zig",
-    "src/root.zig",
-    "tests/clock_map_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/clock_map_abi.zig": [

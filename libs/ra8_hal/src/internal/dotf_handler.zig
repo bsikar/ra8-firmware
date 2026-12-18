@@ -14,3 +14,33 @@ pub fn dispatch(f: ?EventFn, ctx: ?*anyopaque, channel: u8) void {
     if (!power.channelInRange(channel)) return;
     if (f) |g| g(ctx, channel);
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+const Seen = struct { calls: u32 = 0, channel: u8 = 0xFF };
+
+fn record(ctx: ?*anyopaque, channel: u8) callconv(.c) void {
+    const s: *Seen = @ptrCast(@alignCast(ctx.?));
+    s.calls += 1;
+    s.channel = channel;
+}
+
+test "dispatch calls the handler with its context and channel" {
+    var s = Seen{};
+    test_sut.dispatch(record, &s, 1);
+    try std.testing.expectEqual(@as(u32, 1), s.calls);
+    try std.testing.expectEqual(@as(u8, 1), s.channel);
+}
+
+test "dispatch ignores an out-of-range channel" {
+    var s = Seen{};
+    test_sut.dispatch(record, &s, 2);
+    try std.testing.expectEqual(@as(u32, 0), s.calls);
+}
+
+test "dispatch with no handler does nothing" {
+    test_sut.dispatch(null, null, 0);
+}

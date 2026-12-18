@@ -11,3 +11,7 @@
 comptime {
     _ = @import("device_abi");
 }
+
+test {
+    _ = @import("device");
+}

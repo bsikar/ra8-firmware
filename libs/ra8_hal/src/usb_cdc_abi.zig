@@ -65,7 +65,7 @@ fn fail(msg: [*:0]const u8) u16 {
     return common.k_ra8_err_null_ptr;
 }
 
-/// RA8_TEST_HELPER in the C: exported for the host C tests.
+/// Test-only helper exported for host integration tests.
 export fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) void {
     cdc.applyLineCoding(&state, data, len);
 }

@@ -14,8 +14,7 @@ const null_ptr = common.k_ra8_err_null_ptr;
 
 extern fn priv_ra8_flash_internal_set_prefetch(enable: bool) void;
 
-/// Host C tests arm failures through this seam, as the C waits do under
-/// UNIT_TEST. Freestanding builds never see it.
+/// Host tests arm timeout failures through this seam; freestanding builds never see it.
 const hosted = builtin.os.tag != .freestanding;
 const seam = struct {
     extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;

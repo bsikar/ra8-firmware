@@ -4,8 +4,9 @@
 //! Zig API bindings for `ra8_hal` voltage-monitor internal helpers.
 
 const lvd_mod = @import("../internal/lvd.zig");
+const lvd_events = @import("../internal/lvd_events.zig");
 
-pub const ChannelMap = lvd_mod.Map;
+pub const ChannelMap = lvd_events.Map;
 
 pub extern var g_lvd_map: [4]ChannelMap;
 

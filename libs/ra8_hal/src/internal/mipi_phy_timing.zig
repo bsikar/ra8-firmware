@@ -53,7 +53,7 @@ comptime {
     if (@sizeOf(Timing) != 20) @compileError("Timing size mismatch with ra8_mipi_phy_timing_t");
 }
 
-pub const dsi_table = [_]TableRow{
+const dsi_table = [_]TableRow{
     .{ .mode = 1, .pclka = 125, .rate_max = 100, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x08, .tclksett = 0x00, .tclkmiss = 0x00, .thsprep = 0x0F, .thssett = 0x00, .tclkzero = 0x21, .tclkpre = 0x0D, .tclkpost = 0x58, .tclktrl = 0x0A, .thszero = 0x0F, .thstrl = 0x16, .thsexit = 0x0E, .tlpx = 0x08 } },
     .{ .mode = 1, .pclka = 125, .rate_max = 150, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x08, .tclksett = 0x00, .tclkmiss = 0x00, .thsprep = 0x0D, .thssett = 0x00, .tclkzero = 0x21, .tclkpre = 0x0D, .tclkpost = 0x58, .tclktrl = 0x0A, .thszero = 0x0F, .thstrl = 0x11, .thsexit = 0x0E, .tlpx = 0x08 } },
     .{ .mode = 1, .pclka = 125, .rate_max = 250, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x08, .tclksett = 0x00, .tclkmiss = 0x00, .thsprep = 0x0B, .thssett = 0x00, .tclkzero = 0x21, .tclkpre = 0x0D, .tclkpost = 0x3A, .tclktrl = 0x08, .thszero = 0x0F, .thstrl = 0x0C, .thsexit = 0x0E, .tlpx = 0x08 } },
@@ -92,7 +92,7 @@ pub const dsi_table = [_]TableRow{
     .{ .mode = 1, .pclka = 40, .rate_max = 720, .t = .{ .tinit = 0x00005DC1, .tclkprep = 0x02, .tclksett = 0x00, .tclkmiss = 0x00, .thsprep = 0x02, .thssett = 0x00, .tclkzero = 0x0C, .tclkpre = 0x00, .tclkpost = 0x0C, .tclktrl = 0x00, .thszero = 0x05, .thstrl = 0x02, .thsexit = 0x05, .tlpx = 0x05 } },
 };
 
-pub const csi_table = [_]TableRow{
+const csi_table = [_]TableRow{
     .{ .mode = 0, .pclka = 125, .rate_max = 90, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x11, .tclksett = 0x19, .tclkmiss = 0x03, .thsprep = 0x12, .thssett = 0x12, .tclkzero = 0, .tclkpre = 0, .tclkpost = 0, .tclktrl = 0, .thszero = 0, .thstrl = 0, .thsexit = 0, .tlpx = 0 } },
     .{ .mode = 0, .pclka = 125, .rate_max = 100, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x11, .tclksett = 0x19, .tclkmiss = 0x03, .thsprep = 0x11, .thssett = 0x11, .tclkzero = 0, .tclkpre = 0, .tclkpost = 0, .tclktrl = 0, .thszero = 0, .thstrl = 0, .thsexit = 0, .tlpx = 0 } },
     .{ .mode = 0, .pclka = 125, .rate_max = 130, .t = .{ .tinit = 0x000124F9, .tclkprep = 0x11, .tclksett = 0x19, .tclkmiss = 0x03, .thsprep = 0x10, .thssett = 0x10, .tclkzero = 0, .tclkpre = 0, .tclkpost = 0, .tclktrl = 0, .thszero = 0, .thstrl = 0, .thsexit = 0, .tlpx = 0 } },
@@ -170,4 +170,30 @@ pub fn findTiming(mode: u8, pclka_mhz: u8, rate_mbps: u16) FindError!Timing {
     if (rate_mbps < line_rate_min_mbps or rate_mbps > line_rate_max_mbps) return error.InvalidArg;
     const tbl: []const TableRow = if (mode == mode_dsi_host) &dsi_table else &csi_table;
     return lookupTiming(tbl, pclka_mhz, rate_mbps, mode) orelse error.NotSupported;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const mt = @This();
+
+test "computeFreq matches HUM 64.2.2 formula" {
+    const pll: mt.Pll = .{ .idiv = 0, .pmul = 1, .nfmul = 3, .nmul_int = 100 };
+    try std.testing.expectEqual(@as(u32, 1206), mt.computeFreq(&pll, 24));
+    const pll_third: mt.Pll = .{ .idiv = 1, .pmul = 2, .nfmul = 1, .nmul_int = 150 };
+    try std.testing.expectEqual(@as(u32, 450), mt.computeFreq(&pll_third, 24));
+}
+
+test "findTiming resolves DSI and CSI buckets and rejects bad inputs" {
+    try std.testing.expectEqual(@as(usize, 36), mt.dsi_table.len);
+    try std.testing.expectEqual(@as(usize, 48), mt.csi_table.len);
+    const t_dsi = try mt.findTiming(mt.mode_dsi_host, 125, 95);
+    try std.testing.expectEqual(@as(u32, 0x000124F9), t_dsi.tinit);
+    try std.testing.expectEqual(@as(u8, 0x58), t_dsi.tclkpost);
+    const t_csi = try mt.findTiming(mt.mode_csi_device, 50, 720);
+    try std.testing.expectEqual(@as(u32, 0x00007531), t_csi.tinit);
+    try std.testing.expectError(error.InvalidArg, mt.findTiming(2, 125, 100));
+    try std.testing.expectError(error.InvalidArg, mt.findTiming(mt.mode_dsi_host, 125, 79));
+    try std.testing.expectError(error.InvalidArg, mt.findTiming(mt.mode_dsi_host, 125, 721));
+    try std.testing.expectError(error.NotSupported, mt.findTiming(mt.mode_dsi_host, 99, 100));
 }

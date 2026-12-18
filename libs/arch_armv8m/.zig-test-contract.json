@@ -2,7 +2,7 @@
   "test_roots": [
     "tests/arch_test.zig",
     "tests/fault_test.zig",
-    "tests/systick_test.zig"
+    "src/internal/systick/reload.zig"
   ],
   "covered_sources": [
     "src/arch_abi.zig",
@@ -19,8 +19,7 @@
     "src/scb_abi.zig",
     "src/systick_abi.zig",
     "tests/arch_test.zig",
-    "tests/fault_test.zig",
-    "tests/systick_test.zig"
+    "tests/fault_test.zig"
   ],
   "standalone_source_args": {
     "src/arch_abi.zig": [

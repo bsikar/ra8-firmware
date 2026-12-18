@@ -47,20 +47,14 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = root_module,
     });
-    // The host C test executables are linked by the system toolchain rather
-    // than by `zig cc`, so nothing else on that link line provides Zig's
-    // runtime helpers.
+    // Bundle compiler_rt on hosted builds so standalone host test binaries
+    // have Zig runtime helpers without shadowing newlib on Cortex-M.
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     b.installArtifact(library);
 
-    const unit_test = b.createModule(.{
-        .root_source_file = b.path("tests/launch_gate_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    unit_test.addImport("launch_gate", logic);
+    root_module.addImport("launch_gate", logic);
     const test_step = b.step("test", "Run Zig ra8_rot_launch tests");
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_test })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = logic })).step);
 }

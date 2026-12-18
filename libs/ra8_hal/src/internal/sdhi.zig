@@ -8,14 +8,14 @@ pub const base_secure: usize = 0x4025_2000;
 pub const stride: usize = 0x400;
 pub const instance_count: u8 = 2;
 
-pub const mstp_sdhi0: u16 = (2 << 8) | 12;
-pub const mstp_sdhi1: u16 = (2 << 8) | 11;
+const mstp_sdhi0: u16 = (2 << 8) | 12;
+const mstp_sdhi1: u16 = (2 << 8) | 11;
 
 pub const soft_rst_assert: u32 = 0x0000_0000;
 pub const soft_rst_release: u32 = 0x0000_0001;
 pub const clk_ctrl_default: u32 = 0x0000_0020;
-pub const clk_ctrl_clken_mask: u32 = 0x0000_0100;
-pub const clk_ctrl_clkctrlen_mask: u32 = 0x0000_0200;
+const clk_ctrl_clken_mask: u32 = 0x0000_0100;
+const clk_ctrl_clkctrlen_mask: u32 = 0x0000_0200;
 pub const clk_ctrl_setting_mask: u32 = 0x0000_00FF;
 pub const info1_rspend_mask: u32 = 0x0000_0001;
 
@@ -46,12 +46,12 @@ pub const option_width_mask: u32 = option_width_bit | option_width8_bit;
 pub const option_bus_1bit: u32 = option_width_bit | option_rsvd_bit14 | option_top_default;
 
 pub const acmd6_arg_4bit: u32 = 0x0000_0002;
-pub const r1_app_cmd_mask: u32 = 0x0000_0020;
+const r1_app_cmd_mask: u32 = 0x0000_0020;
 pub const r1_error_mask: u32 = 0xFDF9_0008;
 pub const cmd6_arg_8bit: u32 = 0x0300_0000 | 0x00B7_0000 | 0x0000_0200;
 pub const rca_arg_shift: u5 = 16;
 
-pub const bus_width_1bit: u8 = 1;
+const bus_width_1bit: u8 = 1;
 pub const bus_width_4bit: u8 = 4;
 pub const bus_width_8bit: u8 = 8;
 
@@ -149,4 +149,38 @@ pub fn unpackFifoWord(word: u32, dst: *[4]u8) void {
     dst[1] = @truncate((word >> 8) & 0xFF);
     dst[2] = @truncate((word >> 16) & 0xFF);
     dst[3] = @truncate((word >> 24) & 0xFF);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const sdhi = @This();
+
+test "mstp ids and clock divider word" {
+    try std.testing.expectEqual(@as(?u16, sdhi.mstp_sdhi0), sdhi.mstpId(0));
+    try std.testing.expectEqual(@as(?u16, sdhi.mstp_sdhi1), sdhi.mstpId(1));
+    try std.testing.expectEqual(@as(?u16, null), sdhi.mstpId(2));
+
+    const cur: u32 = sdhi.clk_ctrl_clken_mask | sdhi.clk_ctrl_clkctrlen_mask | 0x40;
+    try std.testing.expectEqual(@as(u32, sdhi.clk_ctrl_clken_mask | sdhi.clk_ctrl_clkctrlen_mask | 0x04), sdhi.clockControlWord(cur, 0x304));
+}
+
+test "bus width option and acmd6 acceptance" {
+    try std.testing.expectEqual(@as(?u32, 0x0000_C0E0), sdhi.busWidthOption(0x0000_40E0, sdhi.bus_width_1bit));
+    try std.testing.expectEqual(@as(?u32, 0x0000_40E0), sdhi.busWidthOption(0x0000_C0E0, sdhi.bus_width_4bit));
+    try std.testing.expectEqual(@as(?u32, 0x0000_60E0), sdhi.busWidthOption(0x0000_C0E0, sdhi.bus_width_8bit));
+    try std.testing.expectEqual(@as(?u32, null), sdhi.busWidthOption(0x0000_C0E0, 2));
+
+    try std.testing.expect(sdhi.acmd6Accepted(sdhi.r1_app_cmd_mask, 0));
+    try std.testing.expect(!sdhi.acmd6Accepted(0, 0));
+    try std.testing.expect(!sdhi.acmd6Accepted(sdhi.r1_app_cmd_mask, 0x0040_0000));
+}
+
+test "fifo little-endian word pack and unpack" {
+    const src = [4]u8{ 0x78, 0x56, 0x34, 0x12 };
+    const w = sdhi.packFifoWord(&src);
+    try std.testing.expectEqual(@as(u32, 0x1234_5678), w);
+    var dst: [4]u8 = undefined;
+    sdhi.unpackFifoWord(w, &dst);
+    try std.testing.expectEqualSlices(u8, &src, &dst);
 }

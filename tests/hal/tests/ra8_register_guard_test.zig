@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for ra8_register_guard.h nesting semantics.
+//! Unit tests for register guard nesting semantics.
 
 const c = @import("hal_part2_compat");
 

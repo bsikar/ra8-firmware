@@ -20,3 +20,10 @@ comptime {
     _ = @import("enc_key_abi");
     _ = @import("dfu_decrypt_abi");
 }
+
+test {
+    _ = @import("rot");
+    _ = @import("antirollback");
+    _ = @import("enc_key");
+    _ = @import("dfu_decrypt");
+}

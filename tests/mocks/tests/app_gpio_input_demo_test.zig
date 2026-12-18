@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_gpio_input_demo.c`.
+//! Host mock integration tests for `app_gpio_input_demo`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/gpio_input_demo/src/main.c` bring-up flow.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage tests for the inline helpers in ra8_wdt_regs.h.
+//! Coverage tests for the WDT register helpers (`ra8_soc.wdt`).
 
 const std = @import("std");
 const c = @import("hal_part2_compat");

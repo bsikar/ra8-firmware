@@ -32,7 +32,7 @@ const options = @import("ra8_hal_options");
 
 /// True only where the boot ROM actually reads these words out of MRAM: an
 /// Arm freestanding image. Host builds keep the values testable but place
-/// nothing, matching the C's UNIT_TEST / RA8_OFF_TARGET / __APPLE__ gate.
+/// nothing (freestanding ARM images only).
 const on_silicon = builtin.cpu.arch.isArm() and builtin.os.tag == .freestanding;
 /// The OFS word inventory from `ra8_ofs.h`: both supported parts carry the
 /// identical OFS0 / OFS1 / OFS2 / OFS3 quartet (RA8D2 HUM R01UH1065EJ0130
@@ -86,4 +86,34 @@ comptime {
     // Keep the selected branch analyzed in every build so the exports are
     // emitted into the archive object when the build owns the placement.
     _ = Words;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const ofs_words = @This();
+
+test "the OFS quartet inventory matches ra8_ofs.h" {
+    try std.testing.expectEqual(@as(usize, 4), ofs_words.ofs_word_count);
+}
+
+test "every word defaults to the erased-MRAM value" {
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs0);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs1);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs2);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs3);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.sas);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs1_sec);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs1_sel);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs3_sec);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.ofs3_sel);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.bps);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.bps_sec);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_fsblctrl0);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_fsblctrl1);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_fsblctrl2);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_samr);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_pbps);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_pbps_sec);
+    try std.testing.expectEqual(@as(u32, 0xFFFFFFFF), ofs_words.Words.otp_zhuk);
 }

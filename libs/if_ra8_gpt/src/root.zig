@@ -9,3 +9,7 @@ comptime {
     _ = @import("timer_ra8_abi");
     _ = @import("pwm_ra8_abi");
 }
+
+test {
+    _ = @import("claim");
+}

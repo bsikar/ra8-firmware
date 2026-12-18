@@ -26,12 +26,5 @@ pub fn build(b: *std.Build) void {
     adapter.addImport("err", err);
 
     const test_step = b.step("test", "Run Zig if_ra8_spi tests");
-    const adapter_test = b.createModule(.{
-        .root_source_file = b.path("tests/spi_adapter_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    adapter_test.addImport("err", err);
-    adapter_test.addImport("spi_adapter", adapter);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = adapter_test })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = adapter })).step);
 }

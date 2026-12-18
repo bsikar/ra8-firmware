@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_display_pal_animation.c`.
+//! Host mock integration tests for `app_display_pal_animation`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/manual/display_pal_animation/src/main.c`.
 
 const std = @import("std");

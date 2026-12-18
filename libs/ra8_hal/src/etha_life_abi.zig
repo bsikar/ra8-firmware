@@ -29,8 +29,7 @@ export var g_ra8_etha_diag_last_eams: [port_bases.len]u32 = .{ 0, 0 };
 
 extern fn ra8_mstp_enable(id: u16) u16;
 
-/// Host C tests arm failures through this seam, as the C wait did under
-/// UNIT_TEST. Freestanding builds never see it.
+/// Host tests arm timeout failures through this seam; freestanding builds never see it.
 const hosted = builtin.os.tag != .freestanding;
 const seam = struct {
     extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;

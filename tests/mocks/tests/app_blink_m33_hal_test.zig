@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_blink_m33_hal.c`.
+//! Host mock integration tests for `app_blink_m33_hal`.
 //! Exercises `blink_m33_hal_step()` against the `ra8_fake_mmap` peripheral-RAM backing.
 
 const std = @import("std");

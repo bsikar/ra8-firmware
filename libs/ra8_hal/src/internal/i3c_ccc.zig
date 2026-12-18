@@ -27,11 +27,11 @@ pub const Target = extern struct { pid: [6]u8, bcr: u8, dcr: u8, dynamic_address
 
 /// CCC command descriptor (FSP I3C_CMD_DESC_*): CP, opcode [14:7], device
 /// index [22:16], RnW, response and STOP on completion.
-pub fn cccWord(ccc: u8, addr: u8, rnw: bool) u32 {
+fn cccWord(ccc: u8, addr: u8, rnw: bool) u32 {
     return (1 << 15) | (@as(u32, ccc) << 7) | (@as(u32, addr) << 16) | (@as(u32, @intFromBool(rnw)) << 29) | roc_toc;
 }
 
-pub fn entdaaWord(count: u8) u32 {
+fn entdaaWord(count: u8) u32 {
     return attr_addr_assgn | (@as(u32, ccc_entdaa) << 7) | (@as(u32, count) << 26) | roc_toc;
 }
 
@@ -112,4 +112,86 @@ pub fn recv(regs: anytype, ccc: u8, addr: u8, buf: []u8) void {
     push(regs, cccWord(ccc, addr, true), @as(u32, @intCast(buf.len)) << 16);
     fifoRead(regs, buf);
     clearCmdqEmpty(regs);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+/// NCMDQP/NTDTBP0 writes are logged; NTDTBP0 reads pop `rx`; NTST is a cell.
+const Regs = struct {
+    log: [16][2]u32 = undefined,
+    n: usize = 0,
+    rx: []const u32 = &.{},
+    ntst: u32 = 0xFF,
+    pub fn read32(self: *Regs, off: usize) u32 {
+        if (off == test_sut.off_ntst) return self.ntst;
+        const w = self.rx[0];
+        self.rx = self.rx[1..];
+        return w;
+    }
+    pub fn write32(self: *Regs, off: usize, v: u32) void {
+        if (off == test_sut.off_ntst) {
+            self.ntst = v;
+            return;
+        }
+        self.log[self.n] = .{ @intCast(off), v };
+        self.n += 1;
+    }
+};
+
+fn expectLog(r: *const Regs, want: []const [2]u32) !void {
+    try std.testing.expectEqual(want.len, r.n);
+    for (want, 0..) |w, i| try std.testing.expectEqual(w, r.log[i]);
+    try std.testing.expectEqual(@as(u32, 0xF7), r.ntst);
+}
+
+test "CCC and ENTDAA descriptor words" {
+    try std.testing.expectEqual(@as(u32, 0xC000_8300), test_sut.cccWord(0x06, 0, false));
+    try std.testing.expectEqual(@as(u32, 0xE042_C380), test_sut.cccWord(0x87, 0x42, true));
+    try std.testing.expectEqual(@as(u32, 0xCC00_0382), test_sut.entdaaWord(3));
+}
+
+test "DAA drains PID, BCR and DCR per target and keeps the address" {
+    var r = Regs{ .rx = &.{ 0x4433_2211, 0x7766_6655, 0x0D0C_0B0A, 0x2120_0F0E } };
+    var t = [_]test_sut.Target{ .{ .pid = @splat(0), .bcr = 0, .dcr = 0, .dynamic_address = 0x09 }, .{ .pid = @splat(0), .bcr = 0, .dcr = 0, .dynamic_address = 0x0A } };
+    test_sut.daa(&r, &t);
+    try expectLog(&r, &.{ .{ 0x150, test_sut.entdaaWord(2) }, .{ 0x150, 0 } });
+    try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 }, &t[0].pid);
+    try std.testing.expectEqual(@as(u8, 0x66), t[0].bcr);
+    try std.testing.expectEqual(@as(u8, 0x77), t[0].dcr);
+    try std.testing.expectEqualSlices(u8, &.{ 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F }, &t[1].pid);
+    try std.testing.expectEqual(@as(u8, 0x0A), t[1].dynamic_address);
+}
+
+test "SETDASA sends one immediate byte, RSTDAA a bare broadcast" {
+    var r = Regs{};
+    test_sut.setdasa(&r, 0x50, 0x09);
+    try expectLog(&r, &.{ .{ 0x150, test_sut.cccWord(0x87, 0x50, false) | 1 | (1 << 23) }, .{ 0x150, 0x09 } });
+    var z = Regs{};
+    test_sut.rstdaa(&z);
+    try expectLog(&z, &.{ .{ 0x150, test_sut.cccWord(0x06, 0, false) }, .{ 0x150, 0 } });
+}
+
+test "send packs up to four bytes in the descriptor, longer through the FIFO" {
+    var r = Regs{};
+    test_sut.send(&r, 0x9A, 0x11, &.{ 1, 2, 3 });
+    try expectLog(&r, &.{ .{ 0x150, test_sut.cccWord(0x9A, 0x11, false) | 1 | (3 << 23) }, .{ 0x150, 0x0003_0201 } });
+    var f = Regs{};
+    test_sut.send(&f, 0x9A, 0x11, &.{ 1, 2, 3, 4, 5, 6 });
+    try expectLog(&f, &.{
+        .{ 0x150, test_sut.cccWord(0x9A, 0x11, false) },
+        .{ 0x150, 6 << 16 },
+        .{ 0x158, 0x0403_0201 },
+        .{ 0x158, 0x0000_0605 },
+    });
+}
+
+test "recv declares the length and reads the FIFO" {
+    var r = Regs{ .rx = &.{ 0x4433_2211, 0x0000_0055 } };
+    var buf: [5]u8 = undefined;
+    test_sut.recv(&r, 0x8B, 0x21, &buf);
+    try expectLog(&r, &.{ .{ 0x150, test_sut.cccWord(0x8B, 0x21, true) }, .{ 0x150, 5 << 16 } });
+    try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55 }, &buf);
 }

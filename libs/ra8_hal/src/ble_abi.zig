@@ -189,7 +189,7 @@ fn testBindLoopback() callconv(.c) u16 {
     return ok;
 }
 
-/// RA8_TEST_HELPER in the C: exported only for the host C tests.
+/// Test-only helper exported for host integration tests.
 fn testResetCapture() callconv(.c) void {
     state.reset();
 }

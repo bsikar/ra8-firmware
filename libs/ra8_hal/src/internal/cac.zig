@@ -7,14 +7,14 @@
 //! and counter-buffer registers 16-bit.
 
 pub const base_addr: usize = 0x40202400;
-pub const off_cacr0: usize = 0x00;
-pub const off_cacr1: usize = 0x01;
-pub const off_cacr2: usize = 0x02;
-pub const off_caicr: usize = 0x03;
-pub const off_castr: usize = 0x04;
-pub const off_caulvr: usize = 0x06;
-pub const off_callvr: usize = 0x08;
-pub const off_cacntbr: usize = 0x0A;
+const off_cacr0: usize = 0x00;
+const off_cacr1: usize = 0x01;
+const off_cacr2: usize = 0x02;
+const off_caicr: usize = 0x03;
+const off_castr: usize = 0x04;
+const off_caulvr: usize = 0x06;
+const off_callvr: usize = 0x08;
+const off_cacntbr: usize = 0x0A;
 
 /// `ra8_cac_status_mask_t` (CASTR bits 0..2).
 pub const status_ferrf: u8 = 0x01;
@@ -23,7 +23,7 @@ pub const status_ovff: u8 = 0x04;
 pub const status_mask_all: u8 = status_ferrf | status_mendf | status_ovff;
 
 /// CACR0.CFME (bit 0).
-pub const cfme: u8 = 0x01;
+const cfme: u8 = 0x01;
 /// CASTR flag n is cleared by CAICR bit n+4 (FERRFCL/MENDFCL/OVFFCL).
 pub const castr_to_caicr_shift: u3 = 4;
 pub const cfme_settle_iters: u32 = 1024;
@@ -110,3 +110,73 @@ pub const Block = struct {
         return mask;
     }
 };
+
+// --- tests ---
+
+const std = @import("std");
+const cac = @This();
+
+/// Host RAM standing in for the CAC register file (12 bytes).
+const Fake = struct {
+    bytes: [12]u8 align(2) = @splat(0),
+
+    fn block(f: *Fake) cac.Block {
+        return .{ .base = @intFromPtr(&f.bytes) };
+    }
+
+    fn u16At(f: *Fake, off: usize) u16 {
+        return std.mem.readInt(u16, f.bytes[off..][0..2], .little);
+    }
+};
+
+test "configure stops measuring, clears every flag and loads the limits" {
+    var f = Fake{};
+    f.bytes[cac.off_cacr0] = cac.cfme;
+    f.bytes[cac.off_cacr1] = 0xFF;
+    f.bytes[cac.off_cacr2] = 0xFF;
+    f.block().configure(0x1234, 0x0567);
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr0]);
+    try std.testing.expectEqual(@as(u8, 0x70), f.bytes[cac.off_caicr]);
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr1]);
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr2]);
+    try std.testing.expectEqual(@as(u16, 0x1234), f.u16At(cac.off_caulvr));
+    try std.testing.expectEqual(@as(u16, 0x0567), f.u16At(cac.off_callvr));
+}
+
+test "measure returns CACNTBR once MENDF is set and leaves CFME clear" {
+    var f = Fake{};
+    f.bytes[cac.off_castr] = cac.status_mendf;
+    std.mem.writeInt(u16, f.bytes[cac.off_cacntbr..][0..2], 0xBEEF, .little);
+    try std.testing.expectEqual(@as(u16, 0xBEEF), try f.block().measure());
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr0]);
+}
+
+test "measure times out without MENDF and still clears CFME" {
+    var f = Fake{};
+    f.bytes[cac.off_castr] = cac.status_ferrf | cac.status_ovff;
+    try std.testing.expectError(error.Timeout, f.block().measure());
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr0]);
+}
+
+test "clear maps CASTR bits to their CAICR clear bits and drops the rest" {
+    try std.testing.expectEqual(@as(u8, 0x20), cac.Block.clearBits(cac.status_mendf));
+    try std.testing.expectEqual(@as(u8, 0x70), cac.Block.clearBits(0xFF));
+    var f = Fake{};
+    f.block().clear(cac.status_ferrf | 0x80);
+    try std.testing.expectEqual(@as(u8, 0x10), f.bytes[cac.off_caicr]);
+}
+
+test "takePending and shutdown acknowledge flags and zero the control bytes" {
+    var f = Fake{};
+    f.bytes[cac.off_castr] = 0xF0 | cac.status_ovff | cac.status_mendf;
+    const b = f.block();
+    try std.testing.expectEqual(@as(u8, 0x06), b.status());
+    try std.testing.expectEqual(@as(u8, 0x06), b.takePending());
+    try std.testing.expectEqual(@as(u8, 0x60), f.bytes[cac.off_caicr]);
+    f.bytes[cac.off_cacr0] = cac.cfme;
+    f.bytes[cac.off_cacr1] = 3;
+    b.shutdown();
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr0]);
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_cacr1]);
+    try std.testing.expectEqual(@as(u8, 0), f.bytes[cac.off_caicr]);
+}

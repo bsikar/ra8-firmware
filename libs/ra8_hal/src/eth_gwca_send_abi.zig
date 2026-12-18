@@ -8,7 +8,8 @@
 const builtin = @import("builtin");
 const common = @import("abi_common.zig");
 const t = @import("internal/eth_gwca_send.zig");
-const q = t.q;
+const q = @import("internal/eth_gwca_queue.zig");
+const recv = @import("internal/eth_gwca_recv.zig");
 
 const tag = "ETHGWC";
 
@@ -37,7 +38,7 @@ const Hw = struct {
     pub fn kickTx(_: Hw, qi: u32) u16 {
         return ra8_eth_gwca_kick_tx(qi);
     }
-    pub fn txDone(_: Hw, d: *volatile t.ExtDesc, iter: u32) bool {
+    pub fn txDone(_: Hw, d: *volatile q.ExtDesc, iter: u32) bool {
         const cond = q.getDt(&d.base) != t.dt_fsingle;
         return if (hosted) seam.ra8_fake_mmio_wait_eval(d, iter, cond) else cond;
     }
@@ -50,6 +51,6 @@ const Hw = struct {
     }
 };
 
-export fn ra8_eth_gwca_default_send(state: ?*t.DefaultState, frame: ?[*]const u8, len: u32) u16 {
+export fn ra8_eth_gwca_default_send(state: ?*recv.DefaultState, frame: ?[*]const u8, len: u32) u16 {
     return t.send(Hw{}, state, frame, len);
 }

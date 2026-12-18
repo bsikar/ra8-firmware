@@ -20,9 +20,9 @@ pub const hdr_sdr: u8 = 0;
 pub const hdr_ddr: u8 = 1;
 pub const hdr_ts: u8 = 2;
 
-pub const type_interrupt: u8 = 0;
-pub const type_hot_join: u8 = 1;
-pub const type_main_request: u8 = 2;
+const type_interrupt: u8 = 0;
+const type_hot_join: u8 = 1;
+const type_main_request: u8 = 2;
 const id_hot_join: u8 = 0x02;
 
 /// `ra8_i3c_ibi_t`.
@@ -34,7 +34,7 @@ pub fn hdrModeInvalid(sdr: u32, ddr: u32, ts: u32, mode: u32) bool {
 }
 
 /// Regular-transfer descriptor with the transfer mode in [27:26].
-pub fn hdrWord(addr: u8, mode: u8) u32 {
+fn hdrWord(addr: u8, mode: u8) u32 {
     return xfer.xferWord(addr, false) | (@as(u32, mode & 0x3) << 26);
 }
 
@@ -57,7 +57,7 @@ pub fn targetOpen(regs: anytype, addr: u8) void {
 }
 
 /// Classify by IBI_ST (bit 31) then the hot-join id.
-pub fn ibiType(status: u32) u8 {
+fn ibiType(status: u32) u8 {
     if (status & 0x8000_0000 == 0) return type_interrupt;
     return if (@as(u8, @truncate(status >> 8)) == id_hot_join) type_hot_join else type_main_request;
 }
@@ -77,4 +77,81 @@ pub fn ibiRead(regs: anytype, out: *Ibi) bool {
     out.last = @truncate((status >> 24) & 1);
     regs.write32(ccc.off_ntst, regs.read32(ccc.off_ntst) & ~ntst_ibiqeff);
     return true;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const ibi = @This();
+
+/// Register cells by offset; NTDTBP0 reads pop `rx`; writes are logged.
+const Regs = struct {
+    bctl: u32 = 0,
+    ntst: u32 = 0,
+    nibiqp: u32 = 0,
+    rx: []const u32 = &.{},
+    log: [8][2]u32 = undefined,
+    n: usize = 0,
+    pub fn read32(self: *Regs, off: usize) u32 {
+        return switch (off) {
+            0x14 => self.bctl,
+            0x1E0 => self.ntst,
+            0x17C => self.nibiqp,
+            else => blk: {
+                const w = self.rx[0];
+                self.rx = self.rx[1..];
+                break :blk w;
+            },
+        };
+    }
+    pub fn write32(self: *Regs, off: usize, v: u32) void {
+        switch (off) {
+            0x14 => self.bctl = v,
+            0x1E0 => self.ntst = v,
+            else => {},
+        }
+        self.log[self.n] = .{ @intCast(off), v };
+        self.n += 1;
+    }
+};
+
+test "HDR mode check and descriptor word" {
+    try std.testing.expect(!ibi.hdrModeInvalid(0, 1, 2, 2));
+    try std.testing.expect(ibi.hdrModeInvalid(0, 1, 2, 3));
+    try std.testing.expectEqual(@as(u32, 0xC809_0000), ibi.hdrWord(0x09, 2));
+    var r = Regs{ .ntst = 0xFF };
+    ibi.setHdr(&r, 0x09, 1);
+    try std.testing.expectEqual(@as(usize, 2), r.n);
+    try std.testing.expectEqual([2]u32{ 0x150, 0xC409_0000 }, r.log[0]);
+    try std.testing.expectEqual(@as(u32, 0xF7), r.ntst);
+}
+
+test "IBI enable and target open" {
+    var r = Regs{ .bctl = 0x8000_0001 };
+    ibi.ibiEnable(&r);
+    ibi.targetOpen(&r, 0x2A);
+    try std.testing.expectEqual([2]u32{ 0xB8, 1 }, r.log[0]);
+    try std.testing.expectEqual([2]u32{ 0x14, 0x0000_0001 }, r.log[1]);
+    try std.testing.expectEqual([2]u32{ 0xB4, 0x802A_0000 }, r.log[2]);
+    try std.testing.expectEqual(@as(u32, 0x0001_0001), r.bctl);
+}
+
+test "IBI type decode" {
+    try std.testing.expectEqual(ibi.type_interrupt, ibi.ibiType(0x0000_0200));
+    try std.testing.expectEqual(ibi.type_hot_join, ibi.ibiType(0x8000_0200));
+    try std.testing.expectEqual(ibi.type_main_request, ibi.ibiType(0x8000_0400));
+}
+
+test "IBI read: empty queue, then a clamped payload" {
+    var out: ibi.Ibi = undefined;
+    var empty = Regs{};
+    try std.testing.expect(!ibi.ibiRead(&empty, &out));
+    var r = Regs{ .ntst = 0x7, .nibiqp = 0x0100_120A, .rx = &.{ 0x4433_2211, 0x8877_6655 } };
+    try std.testing.expect(ibi.ibiRead(&r, &out));
+    try std.testing.expectEqual(@as(u8, 0x09), out.address);
+    try std.testing.expectEqual(ibi.type_interrupt, out.type);
+    try std.testing.expectEqual(@as(u8, 8), out.payload_len);
+    try std.testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 }, &out.payload);
+    try std.testing.expectEqual(@as(u8, 1), out.last);
+    try std.testing.expectEqual(@as(u32, 0x3), r.ntst);
 }

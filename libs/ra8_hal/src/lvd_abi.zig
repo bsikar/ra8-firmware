@@ -8,6 +8,7 @@
 const builtin = @import("builtin");
 const common = @import("abi_common.zig");
 const lvd = @import("internal/lvd.zig");
+const lvd_events = @import("internal/lvd_events.zig");
 
 const tag = "LVD";
 const ok = lvd.codes.ok;
@@ -40,7 +41,7 @@ const Hw = struct {
 
 const hw = Hw{};
 
-export const g_lvd_map: [4]lvd.Map = lvd.map;
+export const g_lvd_map: [4]lvd_events.Map = lvd.map;
 
 /// RA8_RETURN_ON_ERROR: the message, then the code.
 fn failed(rc: u16, msg: [*:0]const u8) bool {
@@ -50,7 +51,7 @@ fn failed(rc: u16, msg: [*:0]const u8) bool {
     return true;
 }
 
-fn mapOf(channel: u8, msg: [*:0]const u8) ?lvd.Map {
+fn mapOf(channel: u8, msg: [*:0]const u8) ?lvd_events.Map {
     const idx = lvd.channelIdx(channel) orelse {
         _ = failed(lvd.codes.invalid_arg, msg);
         return null;
@@ -75,11 +76,11 @@ export fn priv_ra8_lvd_internal_validate_div(div: u8) u16 {
     return if (lvd.divOk(div)) ok else lvd.codes.invalid_arg;
 }
 
-export fn priv_ra8_lvd_internal_read_ri(map: *const lvd.Map) u8 {
+export fn priv_ra8_lvd_internal_read_ri(map: *const lvd_events.Map) u8 {
     return hw.read8(map.cr0) & lvd.cr0.ri;
 }
 
-export fn priv_ra8_lvd_internal_cr0_rmw(map: *const lvd.Map, clear_mask: u8, set_bits: u8) void {
+export fn priv_ra8_lvd_internal_cr0_rmw(map: *const lvd_events.Map, clear_mask: u8, set_bits: u8) void {
     lvd.cr0Rmw(hw, map.*, clear_mask, set_bits);
 }
 

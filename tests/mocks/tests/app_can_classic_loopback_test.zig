@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_can_classic_loopback.c`.
+//! Host mock integration tests for `app_can_classic_loopback`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/can_classic_loopback/src/main.c` bring-up.
 
 const std = @import("std");

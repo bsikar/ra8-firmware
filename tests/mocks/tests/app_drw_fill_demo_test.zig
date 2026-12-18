@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_drw_fill_demo.c`.
+//! Host mock integration tests for `app_drw_fill_demo`.
 //! Pure app-level logic tests for the DRW fill-rect demo.
 
 const std = @import("std");

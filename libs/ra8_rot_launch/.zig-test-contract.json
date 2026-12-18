@@ -1,12 +1,11 @@
 {
   "test_roots": [
-    "tests/launch_gate_test.zig"
+    "src/internal/launch_gate.zig"
   ],
   "covered_sources": [
     "src/internal/launch_gate.zig",
     "src/launch_gate_abi.zig",
-    "src/root.zig",
-    "tests/launch_gate_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/launch_gate_abi.zig": [

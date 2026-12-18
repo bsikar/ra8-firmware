@@ -8,6 +8,7 @@
 const builtin = @import("builtin");
 const common = @import("abi_common.zig");
 const sram = @import("internal/sram.zig");
+const sram_sec = @import("internal/sram_security.zig");
 
 const tag = "SRAM";
 const ok = sram.codes.ok;
@@ -157,7 +158,7 @@ export fn ra8_sram_set_wait_state_for_clock(iclk_hz: u32, iclk_max_hz: u32) u16 
     return ok;
 }
 
-export fn ra8_sram_get_status(out: ?*sram.Status) u16 {
+export fn ra8_sram_get_status(out: ?*sram_sec.Status) u16 {
     const o = out orelse return nullFail("out must not be nullptr");
     o.* = sram.readStatus(hw);
     return ok;

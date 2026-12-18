@@ -7,7 +7,8 @@
 
 const common = @import("abi_common.zig");
 const o = @import("internal/eth_gwca_open.zig");
-const q = o.q;
+const q = @import("internal/eth_gwca_queue.zig");
+const recv = @import("internal/eth_gwca_recv.zig");
 
 const tag = "ETHGWC";
 
@@ -62,6 +63,6 @@ const Hw = struct {
     }
 };
 
-export fn ra8_eth_gwca_default_open(state: ?*o.DefaultState) u16 {
+export fn ra8_eth_gwca_default_open(state: ?*recv.DefaultState) u16 {
     return o.open(Hw{}, state);
 }

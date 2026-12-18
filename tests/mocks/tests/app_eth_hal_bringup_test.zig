@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_eth_hal_bringup.c`.
+//! Host mock integration tests for `app_eth_hal_bringup`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/eth_hal_bringup/src/main.c`.
 
 const std = @import("std");

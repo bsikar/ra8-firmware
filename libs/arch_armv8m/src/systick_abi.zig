@@ -5,8 +5,7 @@
 //!
 //! The arithmetic behind this file deals in Zig errors and the register
 //! window deals in named registers. This one maps them onto the `ra8_err_t`
-//! codes the header promises and emits the same log lines the C emitted,
-//! through `ra8_log_emit_error` in ra8_log.c, which is still C.
+//! codes and emits diagnostic log lines through `ra8_log_emit_error`.
 //!
 //! `ra8_dwt_cyccnt_enable` delegates the DEMCR.TRCENA unlock to ra8_scb
 //! rather than poking DEMCR a second time; ra8_scb is Zig too as of

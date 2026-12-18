@@ -11,7 +11,7 @@
 
 const Err = @import("err").Err;
 const claim = @import("claim");
-const hal = @import("gpt_hal");
+const hal = @import("ra8_hal");
 
 const State = struct {
     armed: bool = false,
@@ -22,12 +22,12 @@ var states: [claim.channel_count]State = @splat(.{});
 
 /// Whether `source_mask` names at least one source and only legal ones.
 pub fn validSources(source_mask: u32) bool {
-    return source_mask != 0 and (source_mask & ~hal.CapSrc.valid_mask) == 0;
+    return source_mask != 0 and (source_mask & ~hal.gpt.CapSrc.valid_mask) == 0;
 }
 
 /// Route `source_mask` into GTCCRA on an already-open channel and arm it.
 pub fn arm(channel: u8, source_mask: u32) u16 {
-    const err = hal.ra8_gpt_capture_configure(channel, hal.Ccr.a, source_mask);
+    const err = hal.abi.ra8_gpt_capture_configure(channel, hal.gpt.Ccr.a, source_mask);
     if (err == Err.ok) states[channel] = .{ .armed = true };
     return err;
 }
@@ -35,7 +35,7 @@ pub fn arm(channel: u8, source_mask: u32) u16 {
 /// Return GTCCRA to compare use if armed, and forget the channel's state.
 pub fn disarm(channel: u8) void {
     if (states[channel].armed) {
-        _ = hal.ra8_gpt_capture_configure(channel, hal.Ccr.a, hal.CapSrc.none);
+        _ = hal.abi.ra8_gpt_capture_configure(channel, hal.gpt.Ccr.a, hal.gpt.CapSrc.none);
     }
     states[channel] = .{};
 }
@@ -45,13 +45,13 @@ pub fn read(channel: u8, out_counts: ?*u32) u16 {
     if (!states[channel].armed) return Err.invalid_state;
 
     var status: u32 = 0;
-    const err = hal.ra8_gpt_get_status(channel, &status);
+    const err = hal.abi.ra8_gpt_get_status(channel, &status);
     if (err != Err.ok) return err;
 
-    if ((status & hal.Status.ccra) != 0) {
+    if ((status & hal.gpt.Status.ccra) != 0) {
         states[channel].latched = true;
-        _ = hal.ra8_gpt_clear_status(channel, hal.Status.ccra);
+        _ = hal.abi.ra8_gpt_clear_status(channel, hal.gpt.Status.ccra);
     }
     if (!states[channel].latched) return Err.would_block;
-    return hal.ra8_gpt_capture_read(channel, hal.Ccr.a, out_counts);
+    return hal.abi.ra8_gpt_capture_read(channel, hal.gpt.Ccr.a, out_counts);
 }

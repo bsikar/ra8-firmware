@@ -10,11 +10,11 @@ pub const wrapped_type_bytes: u32 = 4;
 pub const wrapped_mgmt_info_bytes: u32 = 16;
 pub const wrapped_mac_bytes: u32 = 16;
 pub const wrapped_max_payload: u32 = 600;
-pub const wrapped_max_total: u32 = 636;
+const wrapped_max_total: u32 = 636;
 
-pub const wrapped_type_aes: u32 = 0xD1D2_D3D4;
+const wrapped_type_aes: u32 = 0xD1D2_D3D4;
 pub const wrapped_type_rsa_pub: u32 = 0xE1E2_E3E4;
-pub const wrapped_type_ecc_pub: u32 = 0xF1F2_F3F4;
+const wrapped_type_ecc_pub: u32 = 0xF1F2_F3F4;
 pub const wrapped_type_ecc_priv: u32 = 0xF5F6_F7F8;
 
 const ki_seed: u64 = 0x9E37_79B9_7F4A_7C15;
@@ -146,4 +146,31 @@ pub fn validate(hw: anytype, guarded: bool, buf_opt: ?[*]const u8, expected_type
     var mac: [wrapped_mac_bytes]u8 = @splat(0);
     computeMac(buf, mac_off, &mac);
     return if (hw.ctEqual(buf + mac_off, &mac, wrapped_mac_bytes)) rsip.ok else rsip.err_hw_error;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const ki = @This();
+
+const MockHw = struct {
+    pub fn ctEqual(_: *MockHw, a: [*]const u8, b: [*]const u8, len: usize) bool {
+        var diff: u8 = 0;
+        for (0..len) |i| diff |= a[i] ^ b[i];
+        return diff == 0;
+    }
+    pub fn logErr(_: *MockHw, _: [*:0]const u8) void {}
+};
+
+test "key_injection fails closed when unguarded and roundtrips wrapped AES/ECC keys" {
+    var hw = MockHw{};
+    const raw: [16]u8 = @splat(0x5A);
+    var wrapped: [ki.wrapped_max_total]u8 = @splat(0);
+    try std.testing.expectEqual(rsip.err_not_supported, ki.injectAes(&hw, false, &wrapped, &raw, 128));
+    try std.testing.expectEqual(@as(u16, 0), ki.injectAes(&hw, true, &wrapped, &raw, 128));
+    try std.testing.expectEqual(rsip.err_not_supported, ki.validate(&hw, false, &wrapped, ki.wrapped_type_aes));
+    try std.testing.expectEqual(@as(u16, 0), ki.validate(&hw, true, &wrapped, ki.wrapped_type_aes));
+    try std.testing.expectEqual(rsip.err_invalid_arg, ki.validate(&hw, true, &wrapped, ki.wrapped_type_ecc_pub));
+    wrapped[635] ^= 1;
+    try std.testing.expectEqual(rsip.err_hw_error, ki.validate(&hw, true, &wrapped, ki.wrapped_type_aes));
 }

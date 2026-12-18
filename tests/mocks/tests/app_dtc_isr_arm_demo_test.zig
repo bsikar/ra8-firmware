@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_dtc_isr_arm_demo.c`.
+//! Host mock integration tests for `app_dtc_isr_arm_demo`.
 //! Mirrors `examples/ek_ra8d2/hw_pending/dtc_isr_arm_demo/src/main.c`.
 
 const std = @import("std");

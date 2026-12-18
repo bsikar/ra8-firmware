@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/device_test.zig"
+    "src/internal/device.zig"
   ],
   "covered_sources": [
     "src/device_abi.zig",
     "src/internal/device.zig",
     "src/internal/usbx.zig",
-    "src/root.zig",
-    "tests/device_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/device_abi.zig": [

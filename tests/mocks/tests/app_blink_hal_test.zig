@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_blink_hal.c`.
+//! Host mock integration tests for `app_blink_hal`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/blink_hal/src/main.c`.
 
 const std = @import("std");

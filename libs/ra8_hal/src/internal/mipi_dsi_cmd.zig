@@ -12,27 +12,27 @@ pub const busy: u16 = 0x109;
 pub const null_ptr: u16 = 0x504;
 
 pub const off_linksr: u16 = 0x010;
-pub const off_txppd0r: u16 = 0x160;
-pub const off_sqch0set0r: u16 = 0x5C0;
-pub const off_sqch1set0r: u16 = 0x600;
-pub const off_sqch0dsc: u16 = 0x780;
-pub const off_sqch1dsc: u16 = 0x800;
+const off_txppd0r: u16 = 0x160;
+const off_sqch0set0r: u16 = 0x5C0;
+const off_sqch1set0r: u16 = 0x600;
+const off_sqch0dsc: u16 = 0x780;
+const off_sqch1dsc: u16 = 0x800;
 
-pub const link_sq0run: u32 = 1 << 0;
-pub const link_sq1run: u32 = 1 << 4;
-pub const link_vrun: u32 = 1 << 8;
-pub const sqch_start: u32 = 1 << 0;
-pub const sqch_chsel: u32 = 1 << 23;
-pub const dsc_b_dtsel_seqrm: u32 = 1 << 24;
-pub const dsc_c_finact: u32 = 1 << 0;
-pub const dsc_c_auxop: u32 = 1 << 22;
+const link_sq0run: u32 = 1 << 0;
+const link_sq1run: u32 = 1 << 4;
+const link_vrun: u32 = 1 << 8;
+const sqch_start: u32 = 1 << 0;
+const sqch_chsel: u32 = 1 << 23;
+const dsc_b_dtsel_seqrm: u32 = 1 << 24;
+const dsc_c_finact: u32 = 1 << 0;
+const dsc_c_auxop: u32 = 1 << 22;
 pub const dsc_c_actcode_mask: u32 = 0xFF << 24;
 
 pub const payload_max: u16 = 16;
 pub const max_lp_bytes: u16 = 128;
 pub const max_hs_bytes: u16 = 1024;
 pub const vc_max: u8 = 3;
-pub const bta_none: u8 = 0;
+const bta_none: u8 = 0;
 pub const bta_read: u8 = 2;
 
 /// Mirrors ra8_mipi_dsi_command_t.
@@ -50,11 +50,11 @@ pub const Command = extern struct {
 };
 
 /// Data types whose low nibble is above 8 are long packets.
-pub fn isLong(cmd_id: u8) bool {
+fn isLong(cmd_id: u8) bool {
     return (cmd_id & 0x0F) > 0x08;
 }
 
-pub fn makeDscA(cmd: *const Command) u32 {
+fn makeDscA(cmd: *const Command) u32 {
     var data0: u32 = 0;
     var data1: u32 = 0;
     const long = isLong(cmd.cmd_id);
@@ -73,7 +73,7 @@ pub fn makeDscA(cmd: *const Command) u32 {
     return v | ((@as(u32, cmd.bta) & 0x3) << 26);
 }
 
-pub fn makeDscC(cmd: *const Command) u32 {
+fn makeDscC(cmd: *const Command) u32 {
     var v = dsc_c_finact;
     if (cmd.aux_operation) {
         v |= dsc_c_auxop | ((@as(u32, cmd.action_code) << 24) & dsc_c_actcode_mask);
@@ -209,4 +209,187 @@ pub fn readPacket(dsi: anytype, cmd_id: u8, vc: u8, p0: u8, p1: u8, rx: ?[*]u8, 
         .p_rx_buffer = sink,
     };
     return sendCommandWithRxLen(dsi, &cmd, rx_len);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+const Fake = struct {
+    regs: [0x810 / 4]u32 = @splat(0),
+    msgs: u8 = 0,
+    vals: u8 = 0,
+    pending: ?[*]u8 = null,
+    pending_len: u16 = 0,
+
+    pub fn read32(f: *Fake, off: u16) u32 {
+        return f.regs[off / 4];
+    }
+    pub fn write32(f: *Fake, off: u16, value: u32) void {
+        f.regs[off / 4] = value;
+    }
+    pub fn errMsg(f: *Fake, _: [*:0]const u8) void {
+        f.msgs += 1;
+    }
+    pub fn errVal(f: *Fake, _: [*:0]const u8, _: u16) void {
+        f.vals += 1;
+    }
+    pub fn setPendingRx(f: *Fake, buf: [*]u8, len: u16) void {
+        f.pending = buf;
+        f.pending_len = len;
+    }
+    fn at(f: *const Fake, off: u16) u32 {
+        return f.regs[off / 4];
+    }
+};
+
+fn base(cmd_id: u8) test_sut.Command {
+    return .{
+        .cmd_id = cmd_id,
+        .virtual_channel = 0,
+        .bta = test_sut.bta_none,
+        .low_power = true,
+        .ack_request = false,
+        .aux_operation = false,
+        .action_code = 0,
+        .tx_len = 0,
+        .p_tx_buffer = null,
+        .p_rx_buffer = null,
+    };
+}
+
+test "short packet goes out on channel 0 with both params in descriptor A" {
+    var f = Fake{};
+    try std.testing.expectEqual(test_sut.ok, test_sut.sendShortPacket(&f, 0x15, 1, 0x36, 0x48));
+    const a = f.at(test_sut.off_sqch0dsc);
+    try std.testing.expectEqual(@as(u32, 0x36 | 0x48 << 8 | 0x15 << 16 | 1 << 22 | 1 << 25), a);
+    try std.testing.expectEqual(test_sut.dsc_b_dtsel_seqrm, f.at(test_sut.off_sqch0dsc + 4));
+    try std.testing.expectEqual(test_sut.dsc_c_finact, f.at(test_sut.off_sqch0dsc + 8));
+    try std.testing.expectEqual(test_sut.sqch_chsel | test_sut.sqch_start, f.at(test_sut.off_sqch0set0r));
+    try std.testing.expectEqual(test_sut.sqch_chsel, f.at(test_sut.off_sqch1set0r));
+    try std.testing.expectEqual(@as(?[*]u8, null), f.pending);
+}
+
+test "long HS packet stages payload, sets FMT and uses channel 1" {
+    var f = Fake{};
+    var data: [18]u8 = undefined;
+    for (&data, 0..) |*b, i| b.* = @intCast(i + 1);
+    try std.testing.expectEqual(test_sut.ok, test_sut.sendLongPacket(&f, 0x39, 0, &data, 18, false));
+    try std.testing.expectEqual(@as(u32, 0x04030201), f.at(test_sut.off_txppd0r));
+    try std.testing.expectEqual(@as(u32, 0x100F0E0D), f.at(test_sut.off_txppd0r + 12));
+    const a = f.at(test_sut.off_sqch1dsc);
+    try std.testing.expectEqual(@as(u32, 18 | 0x39 << 16 | 1 << 24), a);
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&data))), f.at(test_sut.off_sqch1dsc + 12));
+    try std.testing.expectEqual(test_sut.sqch_chsel, f.at(test_sut.off_sqch0set0r));
+    try std.testing.expectEqual(test_sut.sqch_chsel | test_sut.sqch_start, f.at(test_sut.off_sqch1set0r));
+}
+
+test "validate rejects bad VC, missing buffer and oversize payloads" {
+    var c = base(0x39);
+    c.virtual_channel = 4;
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.validate(&c));
+    c = base(0x39);
+    c.tx_len = 1;
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.validate(&c));
+    var buf: [4]u8 = @splat(0);
+    c.p_tx_buffer = &buf;
+    c.tx_len = 129;
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.validate(&c));
+    c.low_power = false;
+    try std.testing.expectEqual(test_sut.ok, test_sut.validate(&c));
+    c.tx_len = 1025;
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.validate(&c));
+}
+
+test "send_command logs and refuses a null command or a bad one" {
+    var f = Fake{};
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.sendCommand(&f, null));
+    try std.testing.expectEqual(@as(u8, 1), f.msgs);
+    var c = base(0x05);
+    c.virtual_channel = 7;
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.sendCommand(&f, &c));
+    try std.testing.expectEqual(@as(u8, 1), f.vals);
+    try std.testing.expectEqual(@as(u32, 0), f.at(test_sut.off_sqch0set0r));
+}
+
+test "link state blocks LP during video and any running sequence" {
+    var f = Fake{};
+    var c = base(0x05);
+    f.regs[test_sut.off_linksr / 4] = test_sut.link_vrun;
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.sendCommand(&f, &c));
+    c.low_power = false;
+    try std.testing.expectEqual(test_sut.ok, test_sut.sendCommand(&f, &c));
+    c.aux_operation = true;
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.sendCommand(&f, &c));
+    f.regs[test_sut.off_linksr / 4] = test_sut.link_sq1run;
+    try std.testing.expectEqual(test_sut.busy, test_sut.sendCommand(&f, &c));
+    try std.testing.expectEqual(@as(u8, 2), f.msgs);
+    try std.testing.expectEqual(@as(u8, 3), f.vals);
+}
+
+test "aux operation packs ACTCODE into descriptor C" {
+    var c = base(0x05);
+    c.aux_operation = true;
+    c.action_code = 0xA5;
+    try std.testing.expectEqual(test_sut.dsc_c_finact | test_sut.dsc_c_auxop | 0xA500_0000, test_sut.makeDscC(&c));
+    c.bta = 3;
+    c.cmd_id = 0x7F;
+    try std.testing.expectEqual(@as(u32, 0x3F << 16 | 1 << 24 | 1 << 25 | 3 << 26), test_sut.makeDscA(&c));
+}
+
+test "short packet descriptor A takes one byte when tx_len is 1" {
+    var c = base(0x05);
+    const buf = [_]u8{ 0x11, 0x22 };
+    c.p_tx_buffer = &buf;
+    c.tx_len = 1;
+    try std.testing.expectEqual(@as(u32, 0x11 | 0x05 << 16 | 1 << 25), test_sut.makeDscA(&c));
+    try std.testing.expect(!test_sut.isLong(0x08) and test_sut.isLong(0x09) and test_sut.isLong(0x29));
+}
+
+test "read_packet arms pending RX with the caller length and points D at it" {
+    var f = Fake{};
+    var rx: [8]u8 = @splat(0);
+    try std.testing.expectEqual(test_sut.ok, test_sut.readPacket(&f, 0x06, 0, 0x0A, 0, &rx, 8));
+    try std.testing.expectEqual(@as(?[*]u8, &rx), f.pending);
+    try std.testing.expectEqual(@as(u16, 8), f.pending_len);
+    try std.testing.expectEqual(@as(u32, @truncate(@intFromPtr(&rx))), f.at(test_sut.off_sqch0dsc + 12));
+    try std.testing.expectEqual(@as(u32, 0x0A | 0x06 << 16 | 1 << 25 | 2 << 26), f.at(test_sut.off_sqch0dsc));
+}
+
+test "read_packet rejects a null sink and a zero length" {
+    var f = Fake{};
+    var rx: [2]u8 = @splat(0);
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.readPacket(&f, 0x06, 0, 0, 0, null, 2));
+    try std.testing.expectEqual(@as(u8, 1), f.msgs);
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.readPacket(&f, 0x06, 0, 0, 0, &rx, 0));
+    try std.testing.expectEqual(@as(?[*]u8, null), f.pending);
+}
+
+test "send_long_packet rejects data-less payloads before validating" {
+    var f = Fake{};
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.sendLongPacket(&f, 0x39, 0, null, 3, true));
+    try std.testing.expectEqual(@as(u8, 0), f.vals);
+    try std.testing.expectEqual(test_sut.ok, test_sut.sendLongPacket(&f, 0x39, 0, null, 0, true));
+    try std.testing.expectEqual(@as(u32, 0), f.at(test_sut.off_txppd0r));
+}
+
+test "read_packet preserves small rx_len (< payload_max) and skips pending RX on busy" {
+    var f = Fake{};
+    var small_rx: [2]u8 = @splat(0);
+    try std.testing.expectEqual(test_sut.ok, test_sut.readPacket(&f, 0x06, 0, 0x0A, 0, &small_rx, 2));
+    try std.testing.expectEqual(@as(?[*]u8, &small_rx), f.pending);
+    try std.testing.expectEqual(@as(u16, 2), f.pending_len);
+
+    var busy_fake = Fake{};
+    busy_fake.regs[test_sut.off_linksr / 4] = test_sut.link_sq0run;
+    try std.testing.expectEqual(test_sut.busy, test_sut.readPacket(&busy_fake, 0x06, 0, 0x0A, 0, &small_rx, 2));
+    try std.testing.expectEqual(@as(?[*]u8, null), busy_fake.pending);
+    try std.testing.expectEqual(@as(u16, 0), busy_fake.pending_len);
+
+    var direct_cmd = base(0x06);
+    direct_cmd.bta = test_sut.bta_read;
+    direct_cmd.p_rx_buffer = &small_rx;
+    try std.testing.expectEqual(test_sut.ok, test_sut.sendCommand(&f, &direct_cmd));
+    try std.testing.expectEqual(test_sut.payload_max, f.pending_len);
 }
