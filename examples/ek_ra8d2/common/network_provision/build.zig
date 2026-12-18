@@ -3,7 +3,7 @@
 //!
 //! Build graph for `examples/ek_ra8d2/common/network_provision` (RA8FW-1547).
 //! Exports both a reusable Zig module (`network_provision`) and the static C ABI
-//! archive (`ra8_net_provision`) matching `inc/ra8_net_provision.h`.
+//! archive (`ra8_net_provision`) implemented in pure Zig.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

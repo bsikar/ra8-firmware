@@ -1,30 +1,23 @@
 # ra8-firmware documentation
 
-Bare-metal firmware for the Renesas RA8 family (RA8D2 / RA8P1): a
-hand-written HAL, RTOS / USB / networking ports, and a host emulator that
-boots the real firmware ELFs.
+Pure-Zig bare-metal firmware for the Renesas RA family (EK-RA8D2, FPB-RA8E1,
+FPB-RA4T1, and emulated RA8P1): a hand-written register-level HAL, first-party
+RTOS / USB / networking / TLS / graphics / NPU stacks (0 first-party `.c`/`.h`
+files), and a host emulator that boots the unmodified firmware ELFs.
 
 This directory holds the in-tree firmware reference: architecture,
-toolchain setup, and the third-party inventory. The API references are
-generated from the source by the tool that can actually read each language.
+toolchain setup, binary format specs, and the third-party inventory.
 
 ## API references
 
 | Mount point | Covers | Generator |
 | --- | --- | --- |
-| `/api/c/` | the public headers under `libs/*/inc/` | Doxygen |
-| `/api/zig/<lib>/` | the migrated Zig library internals | `zig build-lib -femit-docs` |
-| `/api/rust/` | the host tools and HIL crates | rustdoc |
+| `/api/zig/<lib>/` | first-party Zig libraries under `libs/` and `apps/shared_libs/` | `zig build-lib -femit-docs` |
 
-A library that has moved to Zig keeps its hand-authored C header, so a caller
-reading the C ABI reference sees the same contract it always had. The Zig
-reference is for someone working *inside* that library. !!! note "Mount points land with their generators"
-
-    Those paths are the agreed published layout, not pages that exist yet.
-    Each goes live in the slice that wires its generator into the build, and
-    they are deliberately not links until then: this site fails its build on
-    a dead link, and a promise dressed up as a hyperlink is exactly the thing
-    that gate exists to catch.
+Every first-party library is pure Zig (`libs/ra8_soc`, `libs/arch_armv8m`,
+`libs/ra8_posix`, `libs/if*`, `libs/ra8_*`, `libs/fw_*`). Public APIs are
+documented inline with Zig doc comments (`//!` module headers and `///`
+declarations).
 
 ## Where to start
 

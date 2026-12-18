@@ -2,7 +2,7 @@
 
 ThreadX bring-up on the EK-RA8D2: two same-priority threads blinking LED1 and
 LED2 at different rates. It exercises the project's port glue under
-`port/threadx/src/cortex_m85/` and the vendored upstream Cortex-M85 port,
+`libs/fw_rtos/` (pure-Zig Cortex-M85 RTOS),
 driving the same GPIO paths `blink_hal` uses but from RTOS threads rather than
 a busy-wait.
 

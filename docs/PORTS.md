@@ -1,193 +1,82 @@
-# Port catalog
+# Port and Interface Catalog
 
-A **port** in this tree is a hardware-neutral seam a portable library depends
-on, with at least one chip-specific adapter behind it. This page is the
-catalog: which ports exist, which are still coupled to `libs/ra8_hal/`, the
-shape a new port has to take, and the order the near-term ones get built in.
+A **port** in this tree is a hardware-neutral seam under `libs/if/` that
+portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
+or host adapters (`libs/if_ra8_*`, `libs/ra8_io/`, `libs/ra8_posix/`).
 
 ## The shape of a port
 
-The pattern was not imported from embedded-hal or CMSIS. It is the one this
-tree converged on in `libs/ra8_io/`, and it has three deliberately separate
-pieces. A port picks the pieces it needs.
+The pattern converged on in `libs/if/` and `libs/ra8_io/` uses three cleanly
+separated pieces. A port adopts the pieces it needs:
 
-**(a) The interface / facade.** A caller-allocated opaque handle binding a
-private vtable to a `void* ctx`. No heap; the backend state is provided by the
-caller. This is the board-time selection mechanism. Reference:
-`ra8_io_spi_bus_t` in [`libs/ra8_io/inc/ra8_io_spi_bus.h`](../libs/ra8_io/inc/ra8_io_spi_bus.h),
-bound to either [`libs/ra8_io/inc/ra8_io_spi_bus_spi_b.h`](../libs/ra8_io/inc/ra8_io_spi_bus_spi_b.h)
-or [`libs/ra8_io/inc/ra8_io_spi_bus_sci_spi.h`](../libs/ra8_io/inc/ra8_io_spi_bus_sci_spi.h).
+**(a) The interface / facade.** A caller-allocated handle binding an operations
+table to a context pointer (no heap; backend state is owned by the caller).
+Reference: `libs/ra8_io/src/` SPI/I2C/blockdev/stream facades and
+`libs/if/src/facade.zig`.
 
-**(b) The narrow ops struct.** A small function-pointer struct a Ring-3 driver
-stores by value and is injected with, so the driver never names a concrete
-peripheral. This is the mockable, MC/DC-able seam. Reference:
-`ra8_spi_bus_ops_t`, `ra8_i2c_bus_ops_t`.
+**(b) The narrow ops struct.** A small function-pointer table a Ring-3 driver
+stores by value and receives via dependency injection, so the driver never names
+a concrete peripheral. Reference: `libs/if/src/spi_bus_ops.zig`,
+`libs/if/src/i2c_bus_ops.zig`.
 
-**(c) The `_as_ops()` bridge.** Fills (b) from a bound (a), so ring ordering is
-never inverted. Reference: `ra8_io_spi_bus_as_ops()`, `ra8_io_i2c_bus_as_ops()`.
+**(c) The `_as_ops()` bridge.** Fills (b) from a bound (a), preserving ring
+ordering.
 
 Which pieces a port earns:
 
 | Situation | Earns |
 | --- | --- |
 | More than one electrically-equivalent block on one chip (SPI_B vs SCI-SPI) | (a) + (b) + (c) |
-| One implementation, many backends (blockdev, display) | (a) only |
+| One implementation, many backends (blockdev, display, filesystem) | (a) only |
 | A test-DI need with no runtime selection | (b) only |
 
 Rules that hold for every port:
 
-- The neutral header lives under `libs/if/` (pattern:
-  [`libs/if/inc/fw_if_fs.h`](../libs/if/inc/fw_if_fs.h)), includes only
-  `libs/fw_core/`, and states in its `@details` which of (a)/(b)/(c) it uses.
-- Every method returns `ra8_err_t` through a `[[nodiscard]]` out-param.
-- Every port with heterogeneous backends carries `_get_caps()`, returning an
-  immutable snapshot from a complete binding. In-tree today: `fw_fs_get_caps`,
-  `display_get_caps`, `ra8_io_blockdev_get_caps`, `ra8_io_vfs_get_caps`.
-- The board owns the pins, the clock profile, and the backend selection. The
-  port does not.
-- Ring and World tags per [`docs/RING_AND_WORLD.md`](RING_AND_WORLD.md): the
-  neutral header is Ring 2 / Interface, the adapter is Ring 3 / HAL.
+- The neutral interface lives under `libs/if/src/` and depends only on
+  `libs/fw_core/`.
+- Fallible boundary methods return `ra8_err_t` (or idiomatic Zig error unions
+  for pure-Zig internal callers).
+- Ports with heterogeneous backends expose `_get_caps()`, returning an immutable
+  capability snapshot from a complete binding.
+- The board package (`libs/ra8_board_*`) owns pins, clock profiles, and backend
+  selection; the neutral interface does not.
+- Ring and World placement follows [`docs/RING_AND_WORLD.md`](RING_AND_WORLD.md):
+  neutral interfaces are Ring 2, chip adapters (`libs/if_ra8_*`) are Ring 3.
 
-## The catalog
+## Pure-Zig interface inventory
 
-"Coupled" means portable code reaches a concrete `libs/ra8_hal/` symbol
-directly, with no neutral header in between. The coupling counts are files
-under `examples/`; they are a coupling indicator, not a work estimate, and
-several files name more than one peripheral.
+All neutral interfaces and chip/host adapters are implemented in pure Zig (0
+`.c`/`.h` files; legacy `port/` directories have been consolidated under
+`libs/`):
 
-Every count below is measured, not pinned to a commit and not hand-run. The
-manifest in the next section names the command behind each one, and
-`scripts/checks/check_measured_counts.py` re-runs all of them, so a number here
-that has drifted from the tree fails the gate rather than quietly misleading
-the next reader.
-
-| Port | Status | Coupled example files | Priority | Note |
-| --- | --- | ---: | --- | --- |
-| `fw_os` (mutex / time / yield) | three reinventions, no port | -- | P0 | Splits to its own child issue; do first. |
-| clock / CGC | coupled, no port | 226 | P0 | Wants an intent API, not a portable register API. |
-| display / framebuffer | facade exists, caps, two backends | 22 | P0 | Enforcement plus backends; see the population rows below. |
-| GPIO | coupled, free functions only | 42 | P0 | Extract the vtable; the board owns the pin map. |
-| timebase / monotonic `now()` | non-injectable singleton in `libs/fw_core/` | 237 | P1 | Foundational. `ra8_time_interface.h` is the nearest thing today. |
-| timer / counter / capture | coupled | 12 GPT, 3 AGT | P1 | Split from PWM. |
-| PWM | coupled to GPT output | -- | P1 | Duty semantics; its own port. |
-| serial (full-duplex UART) | output half done via stream | 27 | P1 | The receive half and baud / flow control are the gap. |
-| SPI bus, I2C bus, blockdev, stream | **done** -- reference implementations | -- | P3 | Copy the caps discipline from here. |
-| filesystem | **done** -- `libs/if/` | -- | P3 | The only port under `libs/if/` today. |
-| flash / NVM, ADC, RTC, watchdog | coupled | 4 flash, 2 ADC, 6 RTC, 6 watchdog | P2 | Want `_get_caps()` and `_power()`; re-seat dfu and devcfg. |
-| DMA-intent, IRQ-controller, reset | coupled | 6 DMA, 13 ICU/ELC | P2 | Intent only. The two-level RA8 routing does not generalize. |
-| SPI-device, CAN, audio, camera | gap or niche | -- | P3 | Design when a board needs one. |
-| crypto / RNG | `libs/fw_psa_crypto/` exists | -- | P2 | PSA Crypto is the one standard adopted as a port. |
-
-Two figures the rows above are read against:
-
-| Measured population | Files |
-| --- | ---: |
-| `examples/` C and header files | 452 |
-| `examples/` files naming `ra8_display_pal` | 22 |
-
-### How the numbers were measured
-
-Every figure above is an entry below: the table row it backs, the count it
-claims, and the command that produces it. `scripts/checks/check_measured_counts.py`
-re-runs each command against the tree and fails when the count here, or the
-cell it names, has drifted. Add a row to a table and add its entry here; there
-is no third place to keep in step.
-
-```sh
-# MEASURED BLOCK -- re-run by scripts/checks/check_measured_counts.py
-# clock / CGC -- 226 file(s)
-grep -rlE 'ra8_cgc' examples --include=*.c --include=*.h | wc -l
-# display / framebuffer -- 22 file(s)
-grep -rlE 'ra8_glcdc|ra8_epaper|ra8_drw' examples --include=*.c --include=*.h | wc -l
-# GPIO -- 42 file(s)
-grep -rlE 'ra8_gpio|ra8_ioport' examples --include=*.c --include=*.h | wc -l
-# timebase / monotonic now() -- 237 file(s)
-grep -rlE 'ra8_systick|ra8_time' examples --include=*.c --include=*.h | wc -l
-# timer / counter / capture [GPT] -- 12 file(s)
-grep -rlE 'ra8_gpt' examples --include=*.c --include=*.h | wc -l
-# timer / counter / capture [AGT] -- 3 file(s)
-grep -rlE 'ra8_agt' examples --include=*.c --include=*.h | wc -l
-# serial (full-duplex UART) -- 27 file(s)
-grep -rlE 'ra8_sci|ra8_uart' examples --include=*.c --include=*.h | wc -l
-# flash / NVM, ADC, RTC, watchdog [flash] -- 4 file(s)
-grep -rlE 'ra8_flash|ra8_nvm' examples --include=*.c --include=*.h | wc -l
-# flash / NVM, ADC, RTC, watchdog [ADC] -- 2 file(s)
-grep -rlE 'ra8_adc' examples --include=*.c --include=*.h | wc -l
-# flash / NVM, ADC, RTC, watchdog [RTC] -- 6 file(s)
-grep -rlE 'ra8_rtc' examples --include=*.c --include=*.h | wc -l
-# flash / NVM, ADC, RTC, watchdog [watchdog] -- 6 file(s)
-grep -rlE 'ra8_wdt|ra8_iwdt' examples --include=*.c --include=*.h | wc -l
-# DMA-intent, IRQ-controller, reset [DMA] -- 6 file(s)
-grep -rlE 'ra8_dmac|ra8_dtc' examples --include=*.c --include=*.h | wc -l
-# DMA-intent, IRQ-controller, reset [ICU/ELC] -- 13 file(s)
-grep -rlE 'ra8_icu|ra8_elc' examples --include=*.c --include=*.h | wc -l
-# examples/ C and header files -- 452 file(s)
-find examples \( -name '*.c' -o -name '*.h' \) -type f | wc -l
-# examples/ files naming ra8_display_pal -- 22 file(s)
-grep -rlE 'ra8_display_pal' examples --include=*.c --include=*.h | wc -l
-```
-
-Three things worth stating plainly, because the figures move:
-
-1. These are *file* counts naming a concrete symbol, not call-site counts. A
-   file that calls `ra8_cgc_*` forty times counts once.
-2. They differ from the figures quoted in earlier estimates (494 clock, 227
-   display, 158 GPIO). Those were call-site counts over a wider file set. The
-   ratio between ports is the durable signal; the absolute number is not.
-3. The flash, ADC, RTC, watchdog, DMA and interrupt-controller rows carried
-   numbers no documented command reproduced. They now carry the pattern that
-   produces them, which is why some moved: the watchdog row counts both `wdt`
-   and `iwdt`, and the flash row counts what `ra8_flash` and `ra8_nvm`
-   actually name.
-
-The display row and the `ra8_display_pal` population row carry the same count.
-The port exists and is used; the concrete reach-ins sit alongside it, not
-instead of it. That is an enforcement problem, not a missing-port problem.
+| Interface | Neutral package (`libs/if/src/`) | Chip / host adapters |
+| --- | --- | --- |
+| OSAL (`fw_os`) | `fw_os.zig` | `libs/fw_rtos/`, host stubs (`libs/if_stub/`) |
+| Clock / CGC | `internal/clock.zig`, `fw_if_clock_abi.zig` | `libs/if_ra8_cgc/` |
+| DMA | `internal/dma.zig`, `fw_if_dma_abi.zig` | `libs/if_ra8_dma/` |
+| Filesystem / VFS | `fw_if_fs_abi.zig`, `internal/path.zig` | `libs/if_ra8_vfs/`, `libs/ra8_posix/` |
+| GPIO | `internal/gpio.zig`, `fw_if_gpio_abi.zig` | `libs/if_ra8_gpio/` |
+| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c_abi.zig` | `libs/if_ra8_i2c/`, `libs/ra8_io/` |
+| PWM | `internal/pwm.zig`, `fw_if_pwm_abi.zig` | `libs/if_ra8_gpt/` |
+| RNG | `internal/rng.zig`, `fw_if_rng_abi.zig` | `libs/if_ra8_rng/` |
+| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi_abi.zig` | `libs/if_ra8_spi/`, `libs/ra8_io/` |
+| Timer | `internal/timer.zig`, `fw_if_timer_abi.zig` | `libs/if_ra8_gpt/` |
+| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart_abi.zig` | `libs/if_ra8_uart/`, `libs/ra8_io/`, `libs/ra8_posix/` |
+| Blockdev | `blockdev.zig` | `libs/ra8_io/`, `libs/ra8_sdmmc_spi/`, `libs/ra8_levelx/` |
+| Display / framebuffer | `libs/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
+| Networking / USB / BLE | `libs/ra8_net_pal/`, `libs/ra8_usb_pal/`, `libs/ra8_ble_host/` | `libs/ra8_tcpip/`, `libs/ra8_usb_core/`, `libs/fw_c6link/` |
+| Crypto | `libs/fw_psa_crypto/` | Pure-Zig PSA Crypto / `libs/fw_tls/` / `libs/fw_secure_app/` |
 
 ## Acceptance criteria, per port
 
-A port is done when all five hold. These are the criteria every child issue in
-the platform-architecture epic inherits:
+A port is complete when:
 
-1. A neutral `fw_if_<peripheral>.h` exists under `libs/if/`, includes only
-   `libs/fw_core/`, and documents which of (a) / (b) / (c) it uses.
-2. At least one chip adapter implements it against the register layer.
-3. A port with heterogeneous backends exposes `_get_caps()`.
-4. The board owns that peripheral's pins, clock profile, and backend selection.
-5. The agnostic-versus-register gate is green for that peripheral's symbols, so
-   the reach-ins cannot regrow.
-
-## Build-first order
-
-0. `fw_os` OSAL, and de-middleware the SysTick. Everything else assumes it.
-1. **clock**. Top leverage, 240 coupled files. Build a portable *intent* API
-   ("module X clocked", "source at or above N Hz for peripheral Y") resolved by
-   a board-owned and chip-owned clock profile. Not a portable register API: the
-   RX and RISC-V clock trees do not share a shape with this one.
-2. **display**. Land the agnostic-versus-register gate first, then migrate the
-   reach-ins, then add the parallel-RGB, MIPI-DSI and external-SPI backends.
-3. **GPIO**. Extract the vtable; the free functions are already correctly
-   error-modelled. Finish moving the pin map into the board.
-4. **timebase**. A monotonic `now()` contract. The quiet foundational gap.
-5. **timer** and **PWM**, split apart.
-6. **serial**, the full-duplex peer of the stream output.
-
-Adopt uniformly as each lands: `_get_caps()`; one completion-callback typedef
-plus `k_ra8_err_would_block` for non-blocking work, with no future or executor
-machinery; a uniform `_power(state)` per port. Prefer link-time adapter
-selection on hot and safety paths, and reserve vtables for runtime polymorphism
-and mock injection.
-
-## What is not true yet
-
-Stated so no one reads this page as a description of the tree:
-
-- `libs/if/` holds one port. Every other neutral seam in the table above is
-  still to be written.
-- The C reach-in ratchet (`check_agnostic_registers.py`) was removed with
-  the C-era gates; the Zig port retires the C reach-ins it
-  counted. What is still missing for criterion 5 is the ports; a
-  family cannot reach zero until the neutral seam it would move to exists.
-- The gate covers four families (clock, display, GPIO, timer). The other rows
-  in the table above are still a grep, recorded here with the command so the
-  next person gets the same number.
+1. Its neutral Zig module exists under `libs/if/src/` and depends only on
+   `libs/fw_core/`.
+2. At least one chip adapter (`libs/if_ra8_*`) and/or host adapter
+   (`libs/ra8_posix/`, `libs/if_stub/`) implements it.
+3. Heterogeneous backends expose `_get_caps()`.
+4. Board packages (`libs/ra8_board_*`) own pin maps, clock profiles, and
+   backend wiring.
+5. Unit tests live in `tests/` or inline below the strict column-0
+   `// --- tests ---` marker and pass under `zig build test`.

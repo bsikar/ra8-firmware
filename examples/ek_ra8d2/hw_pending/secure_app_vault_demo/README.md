@@ -73,6 +73,6 @@ secure_app_vault_demo: ALL PASS
 
 ## Related
 
-- `libs/fw_secure_app/inc/key_vault.h`
-- `libs/fw_secure_app/inc/ota_commit.h`
+- `libs/fw_secure_app/src/internal/vault.zig`
+- `libs/fw_secure_app/src/internal/ota.zig`
 - `tests/security/src/test_secure_app_key_import.c`

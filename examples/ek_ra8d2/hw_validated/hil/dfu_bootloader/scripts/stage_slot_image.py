@@ -53,7 +53,7 @@ import zlib
 from pathlib import Path
 from types import ModuleType
 
-# Bank map -- keep in lock-step with libs/ra8_dfu/inc/ra8_dfu.h.
+# Bank map -- keep in lock-step with libs/ra8_dfu/src/.
 SLOT_BASE = {"a": 0x02020000, "b": 0x0208F000}
 SLOT_SIZE = 0x0006F000
 HDR_OFFSET = 0x0006EFE0

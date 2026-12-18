@@ -49,7 +49,7 @@ TAMPER_OFFSET = 0x48
 TAMPER_XOR = 0x01
 IMG_VERSION = 1
 
-# The .ns_rot_header the NS linker embeds (matches ra8_tz_secure_boot.h /
+# The .ns_rot_header the NS linker embeds (matches libs/ra8_tz_secure_boot/src/internal/nsimage.zig /
 # the NS linker script): "NSR1" magic + the signed body_len, at this byte offset.
 NS_ROT_HEADER_OFFSET = 0x40
 NS_ROT_HEADER_MAGIC = 0x3152534E  # "NSR1" little-endian

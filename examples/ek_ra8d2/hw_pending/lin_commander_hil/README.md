@@ -1,7 +1,7 @@
 # lin_commander_hil
 
 LIN commander frame driver over the SCI_B Simple-LIN sub-mode
-(`libs/ra8_hal/inc/ra8_sci_lin.h`) on **SCI2**, whose `TXD2` / `RXD2` are broken out on
+(`libs/ra8_hal/src/sci_lin_abi.zig`) on **SCI2**, whose `TXD2` / `RXD2` are broken out on
 the Pmod1 header (J26) as `P801` and `P802`. It emits one LIN frame periodically:
 a break field, SYNC (`0x55`) and protected identifier, then a short payload plus
 the enhanced (PID-folded) LIN checksum, rotating through a handful of frame ids.

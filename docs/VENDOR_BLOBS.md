@@ -37,8 +37,7 @@ vendor-controlled implementation", not literally a binary file.
   `*_install_plain` and `key_wrap` / `key_unwrap` flows backed by
   Renesas-managed key infrastructure rather than a software MAC).
 - Signed key import as offered by the secure-side `key_import`
-  veneers (`libs/fw_secure_app/src/key_import.c`, declared in
-  `libs/fw_secure_app/src/key_import_internal.h`).
+  veneers (`libs/fw_secure_app/src/internal/key_import.zig`).
 - Renesas-managed attestation flows.
 - Production-grade RSIP-E50D state machine (raw AES-GCM / SHA / TRNG
   calls do NOT need the blobs and are achievable from datasheet-only
@@ -69,7 +68,7 @@ once.
 
 ### What fails without them
 
-The current `libs/ra8_hal/src/ra8_rsip.c` provides a software backend
+The current `libs/ra8_hal/src/internal/rsip.zig` (`rsip_abi.zig`) provides a software backend
 (see the `RA8_RSIP_SOFTWARE_BACKEND` compile guard) that emulates the
 RSIP-E50D primitive surface for host unit tests and bring-up. It is
 NOT a hardware-equivalent RSIP and produces results that are
@@ -78,7 +77,7 @@ genuine RSIP-E50D firmware blobs:
 
 - OEM-managed key wrap / unwrap and signed key import paths cannot
   be exercised on real silicon with Renesas-signed wrapping. The
-  in-tree wrapped-key MAC layout in `ra8_rsip_key_injection.c` is
+  in-tree wrapped-key MAC layout in `libs/ra8_hal/src/internal/rsip_key_injection.zig` is
   explicitly documented as not cryptographically authenticated.
 - Renesas-managed attestation cannot run.
 - The RSIP-E50D register layer (HUM Ch 52) is the open path forward.
@@ -86,24 +85,21 @@ genuine RSIP-E50D firmware blobs:
 ### Affected source files / functions
 
 The public surface is the `ra8_rsip_*_install_plain` family (one per
-key type) plus `ra8_rsip_key_wrap` / `ra8_rsip_key_unwrap`, declared
-via the umbrella `libs/ra8_hal/inc/ra8_rsip.h`, which pulls in
-`ra8_rsip_keys.h` and `ra8_rsip_mgmt.h`. The `*_install_plain` bodies
-live in `libs/ra8_hal/src/ra8_rsip_cipher.c` and the wrap / unwrap
-bodies in `libs/ra8_hal/src/ra8_rsip_asym.c`.
+key type) plus `ra8_rsip_key_wrap` / `ra8_rsip_key_unwrap`, exposed via
+`libs/ra8_hal/src/rsip_abi.zig`, `rsip_cipher_abi.zig`, and
+`rsip_asym_abi.zig` (backed by `libs/ra8_hal/src/internal/rsip*.zig`).
 
 Wrapper / consumer layers:
 
 - `libs/ra8_hal/src/rsip_protected_abi.zig` (drives the
   `*_install_plain` functions for AES, RSA, ECDSA flows)
-- `libs/ra8_hal/src/ra8_rsip_key_injection.c` (wrapped-key blob
+- `libs/ra8_hal/src/rsip_key_injection_abi.zig` / `internal/rsip_key_injection.zig` (wrapped-key blob
   pack / validate; the wrapping is explicitly not cryptographic)
-- `libs/fw_secure_app/src/key_import.c` and its
-  `key_import_internal.h`
+- `libs/fw_secure_app/src/internal/key_import.zig`
   (Ring-5 secure-side veneers that would call the RSIP wrap path
   in a production build)
 
-`libs/ra8_hal/src/ra8_rsip*.c` does return `k_ra8_err_not_supported`,
+`libs/ra8_hal/src/internal/rsip*.zig` does return `k_ra8_err_not_supported`,
 but only from the paths whose RSIP-E50D register interface is
 undocumented (TRNG, hash, HMAC) and which therefore fail closed rather
 than hand back a plausible-looking wrong answer. There is still no

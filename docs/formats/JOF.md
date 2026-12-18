@@ -190,7 +190,7 @@ not remote code execution from an SD card, but the application or an EPUB
 parser *is* the risk.
 
 Every JOF field sits at an offset known when the firmware is compiled -- the
-`k_jof_ofs_*` enum in `jof.h` is the entire layout. A 32-byte header at
+`k_jof_ofs_*` constants in `apps/shared_libs/fw_jof/src/jof_types.zig` define the entire layout. A 32-byte header at
 offset 0, 8-byte index entries, a 16-byte footer at `total_size - 16`. The
 format has exactly two indirections (`index_off`, and each tile's `offset`),
 both `uint32`, both validated against a window that must close the file
@@ -303,7 +303,7 @@ atlas unless stated otherwise.
 | 20 | 12 | `reserved2` | Must be all `0` |
 
 The offsets above are mirrored by the `k_jof_ofs_*` enumerators in
-`jof.h`, which are what the code actually indexes with. The limits
+`apps/shared_libs/fw_jof/src/jof_types.zig`, which are what the code actually indexes with. The limits
 are `jof_limits_t`.
 
 The grid dimensions are **derived, not stored**:
@@ -717,7 +717,7 @@ fail when it drifts from the cap beside it:
 - a **boot-time** re-check of the same call, so a mismatch that somehow reaches
   silicon reports a hard failure instead of silently under-delivering.
 
-`apps/board/stand_alone/ereader/tests/src/test_app_ereader_manga.c` is the worked instance of all three.
+`apps/board/stand_alone/ereader/tests/` contains the worked manga integration test for all three.
 
 #### What the ceiling actually depends on
 
@@ -845,7 +845,7 @@ and any source outside those caps is refused rather than accommodated.
 
 > **Normative split.** The wire format in [section 3](#3-wire-format) is
 > normative here -- this document defines the bytes. The producer's *memory
-> contract* is normative in **`jof_produce.h`**: the carve set,
+> contract* is normative in **`apps/shared_libs/fw_jof/src/jof_produce.zig`**: the carve set,
 > the arena sizing functions and the fail-closed conditions are defined by
 > that header and its implementation, and this section is explanatory. If the
 > two ever disagree, the header wins and this section is the bug. Every figure
@@ -1147,14 +1147,12 @@ no dual-version reader and there should never be one.
 
 ## See also
 
-- `jof.h` -- reader API, offset enums, limits
-- `jof_audit.h` -- complete, no-heap audit over an injected positioned
+- `apps/shared_libs/fw_jof/src/jof.zig` / `jof_types.zig` -- reader API, offset constants, limits
+- `apps/shared_libs/fw_jof/src/jof_audit.zig` -- complete, no-heap audit over an injected positioned
   reader and caller-owned workspace
-- `jof_produce.h` -- import-time transcode producer, and the
+- `apps/shared_libs/fw_jof/src/jof_produce.zig` -- import-time transcode producer, and the
   **normative** contract for the writer memory model described in section 5.1
   (`jof_work_bytes()`, `jof_webp_work_bytes()`)
-- `epub_img_tiles.h` / `epub_tile_binder_import()` -- device-side
-  import driver
-- `epub_img_tiles.h` -- EPUB tile-cache binder over this format
+- `apps/shared_libs/fw_epub/src/` -- EPUB tile-cache binder and device-side import driver
 - @ref md_docs_2formats_2RBKC -- the chunked book container, which solves the
   same seekability problem for a *flat blob* rather than an image grid

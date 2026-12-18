@@ -10,7 +10,7 @@ stylesheet verbatim, transcodes raster images to the panel-native 4bpp
 grayscale at source resolution (downscale is an opt-in --max-edge knob)
 and preserves SVG as
 vector source, then serializes everything into the binary layout described by
-apps/shared_libs/fw_book/inc/book.h.
+apps/shared_libs/fw_book/src/book.zig.
 
 Fidelity is the rule: nothing in the markup is dropped to match what the
 renderer understands today. The only content that changes form is raster

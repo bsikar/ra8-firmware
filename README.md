@@ -16,7 +16,7 @@ Pure-Zig bare-metal firmware for Renesas RA microcontrollers (**EK-RA8D2**, **FP
 
 <img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable modules above a resident base image that owns the media service, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the three apps/ source categories" width="100%">
 
-Three layers make up the repository: `libs/` (`ra8_*` chip/board drivers and portable `fw_*` subsystems such as `fw_rtos`, `fw_tls`, `fw_fs`, `fw_gfx`, `fw_widget`, `fw_npu`, `fw_translate`, and `fw_audio`), `port/`, and the emulator form the reusable platform; `examples/` holds per-library demos; and `apps/` holds standalone reference applications structured as independent consumers that never share code back into `libs/`. Alongside them sit `tests/` (host unit tests, never cross-compiled), `tools/`, `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and `docs/`.
+Three layers make up the pure-Zig repository (0 first-party `.c`/`.h` files): `libs/` (`libs/ra8_soc/` SoC registers and shared boot code, `libs/arch_armv8m/` Armv8-M core primitives, `libs/ra8_posix/` host POSIX adapters, `ra8_*` chip/board drivers, `if*` portable interfaces, and portable `fw_*` subsystems such as `fw_rtos`, `fw_tls`, `fw_fs`, `fw_gfx`, `fw_widget`, `fw_npu`, `fw_translate`, and `fw_audio`) and the emulator form the reusable platform; `examples/` holds per-library demos; and `apps/` holds standalone reference applications structured as independent consumers that never share code back into `libs/`. Alongside them sit `tests/` (host unit tests, never cross-compiled; package unit tests also live inline below the strict column-0 `// --- tests ---` marker), `tools/`, `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and `docs/`.
 
 ## Running it
 
@@ -27,7 +27,7 @@ just apps::emulator::run <app>  # boot it on the emulator, no board
 just tests::build               # host unit tests
 ```
 
-Running `just` prints the grouped target reference derived from the justfiles, so unlike a static command list it cannot drift. Building requires **Zig 0.17.0** (`zig cc` + LLD handle all cross-compilation and linking). On a fresh clone, install the repository-local Python environment and git hooks with `just setup` (or `scripts/dev/setup_python.sh`); it requires only Git, Python in the range declared by `pyproject.toml`, `just`, and trusted CA certificates. For the full pinned container environment, open the workspace with `.devcontainer/` using Podman, Docker, or nerdctl.
+Running `just` prints the grouped target reference derived from the justfiles, so unlike a static command list it cannot drift. Building requires **Zig 0.17.0** (`zig build` + LLD handle all cross-compilation and linking). On a fresh clone, install the repository-local Python environment and git hooks with `just setup` (or `scripts/dev/setup_python.sh`); it requires only Git, Python in the range declared by `pyproject.toml`, `just`, and trusted CA certificates. For the full pinned container environment, open the workspace with `.devcontainer/` using Podman, Docker, or nerdctl.
 
 ## The emulator
 

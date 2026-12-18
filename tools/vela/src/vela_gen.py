@@ -20,7 +20,7 @@ WITHOUT the heavy, optional Vela toolchain:
 
 3. `emit` / `check` turn a committed model DESCRIPTOR
    (tools/vela/models/*.json) into the lean, linkable ".npub" container defined
-   by libs/ra8_hal/inc/ra8_npu_blob.h, baked as a C header the firmware links.
+   by libs/ra8_hal/src/internal/npu_loader.zig, baked as a Zig module the firmware imports.
    `emit` writes the header; `check` regenerates it in memory and diffs it
    against the committed golden, failing on drift. Neither needs Vela, so this
    pair IS the regenerate-and-diff gate the issue asks for.
@@ -28,7 +28,7 @@ WITHOUT the heavy, optional Vela toolchain:
 Two kinds of command stream live in the tree, and reading a green run means
 knowing which one a golden holds. The descriptor path (`emit` / `check`) builds
 a SIM model: the tiny, documented "SE55" convention in
-libs/ra8_hal/inc/ra8_npu_fake_cmd.h, which the ra8_emulator NPU model and the
+libs/ra8_hal/src/internal/npu.zig, which the ra8_emulator NPU model and the
 ra8_npu driver both decode, so the submit -> run -> read-output path is
 exercised end to end without a Vela install. It is NOT a real Vela program, and
 a passing `check` says nothing about real Vela output. The distill path
@@ -61,7 +61,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # ---------------------------------------------------------------------------
-# Container constants -- MUST match libs/ra8_hal/inc/ra8_npu_blob.h exactly.
+# Container constants -- MUST match libs/ra8_hal/src/internal/npu_loader.zig exactly.
 # ---------------------------------------------------------------------------
 BLOB_MAGIC = 0x3155504E  # "NPU1" little-endian
 BLOB_VERSION = 1
@@ -76,7 +76,7 @@ FNV_PRIME = 0x01000193
 U32_MASK = 0xFFFFFFFF
 BYTE_MASK = 0xFF
 
-# Fake command-stream convention -- MUST match libs/ra8_hal/inc/ra8_npu_fake_cmd.h.
+# Fake command-stream convention -- MUST match libs/ra8_hal/src/internal/npu.zig.
 FAKE_MAGIC = 0x5E550000
 FAKE_OP = {"copy": 0x0001, "addk": 0x0002}
 
@@ -134,7 +134,7 @@ COP_OPTIMIZER_CONFIG_WORDS = 3
 
 
 def _fnv1a(data: bytes) -> int:
-    """FNV-1a 32-bit digest over `data` (matches ra8_npu_blob.h / the loader)."""
+    """FNV-1a 32-bit digest over `data` (matches npu_loader.zig)."""
     digest = FNV_OFFSET
     for byte in data:
         digest = ((digest ^ byte) * FNV_PRIME) & U32_MASK

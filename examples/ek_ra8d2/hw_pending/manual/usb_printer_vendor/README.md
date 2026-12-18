@@ -18,7 +18,7 @@ native `ra8_usb` driver carries no chapter-9 responder, so `src/main.c` runs a s
 polled chapter-9 loop answering the standard `GET_DESCRIPTOR` / `SET_ADDRESS` /
 `SET_CONFIGURATION` requests and handing class and vendor SETUPs to the two class
 layers. The pure SETUP router and descriptor tables live in
-`inc/usb_printer_vendor_ch9.h`, host-tested with MC/DC.
+`src/`,  host-tested with MC/DC.
 
 ## Pinout (USB-FS)
 

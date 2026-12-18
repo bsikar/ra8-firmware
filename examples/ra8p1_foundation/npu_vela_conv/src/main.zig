@@ -23,7 +23,7 @@ pub const region_slots: usize = 8;
 pub const pass_line = "npu_vela_conv: PASS\r\n";
 pub const fail_line = "npu_vela_conv: FAIL\r\n";
 
-/// Mirrors ra8_npu_job_t (libs/ra8_hal/inc/ra8_npu.h).
+/// Mirrors ra8_npu_job_t (libs/ra8_hal/src/npu_abi.zig).
 pub const Job = extern struct {
     cmd_stream: ?*const anyopaque = null,
     cmd_stream_bytes: u32 = 0,
@@ -31,7 +31,7 @@ pub const Job = extern struct {
     region_base: [region_slots]u64 = @splat(0),
 };
 
-/// Mirrors ra8_npu_arena_t (libs/ra8_hal/inc/ra8_npu_loader.h).
+/// Mirrors ra8_npu_arena_t (libs/ra8_hal/src/npu_loader_abi.zig).
 pub const Arena = extern struct {
     base: [*]u8,
     bytes: u32,

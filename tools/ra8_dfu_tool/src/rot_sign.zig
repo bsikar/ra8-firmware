@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Native Zig ROT1 ECDSA-P256 SHA-256 trailer generator and verifier matching
-//! libs/ra8_dfu/inc/ra8_rot.h and scripts/secrets/rot_sign.py.
+//! libs/ra8_rot/src/internal/rot.zig and scripts/secrets/rot_sign.py.
 
 const std = @import("std");
 

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Bounded runtime network provisioning parser and UART receiver
-//! (`examples/ek_ra8d2/common/network_provision/inc/ra8_net_provision.h`).
+//! (`examples/ek_ra8d2/common/network_provision/src/root.zig`).
 
 const std = @import("std");
 
@@ -30,7 +30,7 @@ const text_printable_min: u8 = 0x20;
 const text_delete: u8 = 0x7F;
 const psk_bytes_min: usize = 8;
 
-/// Mirror of `ra8_net_credentials_t` in `inc/ra8_net_provision.h`.
+/// ABI-compatible credential record (`ra8_net_credentials_t`).
 pub const Credentials = extern struct {
     ssid: [ssid_bytes_max + 1]u8 = @splat(0),
     psk: [psk_bytes_max + 1]u8 = @splat(0),
@@ -60,7 +60,7 @@ pub const UartWriteFn = *const fn (?[*]const u8, usize) callconv(.c) u16;
 pub const UartReadFn = *const fn (?[*]u8, usize, ?*usize) callconv(.c) u16;
 pub const WaitFn = *const fn (u32) callconv(.c) void;
 
-/// Mirror of `ra8_net_provision_uart_t` in `inc/ra8_net_provision.h`.
+/// ABI-compatible UART byte-I/O callback table (`ra8_net_provision_uart_t`).
 pub const Uart = extern struct {
     write: ?UartWriteFn,
     read: ?UartReadFn,

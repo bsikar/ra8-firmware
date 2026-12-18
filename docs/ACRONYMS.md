@@ -6,7 +6,7 @@ under `libs/ra8_hal/src/` that implements the peripheral (when
 applicable). Entries are grouped by category for browsing.
 
 Acronym scope: only acronyms that actually appear in
-`libs/ra8_hal/inc/`, `libs/ra8_hal/src/`, or `examples/` source. Where an
+`libs/ra8_soc/src/`, `libs/ra8_hal/src/`, or `examples/` source. Where an
 acronym means different things in different vendors' docs, the
 expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
@@ -14,7 +14,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| CGC   | Clock Generation Circuit                                | `ra8_cgc.c` |
+| CGC   | Clock Generation Circuit                                | `internal/cgc.zig`, `cgc_abi.zig` |
 | CAC   | Clock-frequency Accuracy-measurement Circuit            | `cac.zig`   |
 | LPM   | Low Power Mode controller                               | `lpm_abi.zig` |
 | LVD   | Low-Voltage Detection                                   | `internal/lvd.zig` |
@@ -53,39 +53,39 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| SCI   | Serial Communications Interface (UART/I2C/SPI super-mode) | `ra8_sci.c` |
-| UART  | Universal Asynchronous Receiver/Transmitter               | `ra8_sci.c` |
+| SCI   | Serial Communications Interface (UART/I2C/SPI super-mode) | `internal/sci.zig`, `sci_abi.zig` |
+| UART  | Universal Asynchronous Receiver/Transmitter               | `internal/sci.zig`, `sci_abi.zig` |
 | SPI   | Serial Peripheral Interface (controller/peripheral)       | `spi_b_*_abi.zig` |
 | IIC_B | I2C bus controller, version B (RIIC)                     | `i2c_xfer_abi.zig`, `i2c_target_abi.zig` |
 | I3C   | Improved Inter-Integrated Circuit (MIPI I3C)              | `i3c_*_abi.zig` |
-| SMBUS | System Management Bus (I2C-compatible)                    | `ra8_smbus.c` |
+| SMBUS | System Management Bus (I2C-compatible)                    | `internal/smbus.zig`, `smbus_abi.zig` |
 | CANFD | Controller Area Network with Flexible Data-rate           | `canfd_*_abi.zig` |
 | CNECC | CAN Message-RAM ECC controller                            | `cnecc_abi.zig` |
-| USB FS| USB Full-Speed (12 Mbps)                                  | `ra8_usb.c`, `ra8_usb_*.c` |
-| USB HS| USB High-Speed (480 Mbps)                                 | `ra8_usb.c`, `ra8_usb_*.c` |
-| CDC   | USB Communications Device Class (virtual COM)             | `ra8_usb_cdc.c`, `ra8_usb_hcdc.c`, `ra8_usb_hcdc_ecm.c` |
-| HID   | USB Human Interface Device                                | `usb_phid_abi.zig`, `ra8_usb_hhid.c` |
-| MSC   | USB Mass Storage Class                                    | `usb_pmsc_abi.zig`, `ra8_usb_hmsc.c` |
+| USB FS| USB Full-Speed (12 Mbps)                                  | `internal/usb_*.zig`, `usb_*_abi.zig` |
+| USB HS| USB High-Speed (480 Mbps)                                 | `internal/usb_*.zig`, `usb_*_abi.zig` |
+| CDC   | USB Communications Device Class (virtual COM)             | `usb_cdc_abi.zig`, `usb_hcdc_abi.zig`, `usb_hcdc_ecm_abi.zig` |
+| HID   | USB Human Interface Device                                | `usb_phid_abi.zig`, `usb_hhid_abi.zig` |
+| MSC   | USB Mass Storage Class                                    | `usb_pmsc_abi.zig`, `usb_hmsc_abi.zig` |
 | HHUB  | USB Host Hub class driver                                 | `usb_hhub_abi.zig` |
 | PVND  | USB Peripheral Vendor-class                               | `usb_pvnd_abi.zig` |
-| PAUD/HAUD | USB Peripheral / Host Audio class                     | `internal/usb_paud.zig`, `ra8_usb_haud.c` |
+| PAUD/HAUD | USB Peripheral / Host Audio class                     | `internal/usb_paud.zig`, `usb_haud_abi.zig` |
 | PPRN  | USB Peripheral Printer class                              | `usb_pprn.zig`   |
-| ETHA  | Ethernet adapter (gigabit MAC top-level)                  | `etha_*_abi.zig`, `ra8_eth.c` |
-| RMAC  | Reduced Media Access Controller (per-port MAC)            | `ra8_rmac.c`, `rmac_phy_drv_abi.zig` |
+| ETHA  | Ethernet adapter (gigabit MAC top-level)                  | `etha_*_abi.zig`, `eth_abi.zig` |
+| RMAC  | Reduced Media Access Controller (per-port MAC)            | `rmac_abi.zig`, `rmac_phy_drv_abi.zig` |
 | GWCA  | GateWay CPU Agent (Ethernet DMA gateway)                  | `eth_gwca_*.zig` |
 | MFWD  | MAC ForWarDing engine                                     | `eth_mfwd_abi.zig`|
 | ESWM  | Ethernet SWitch Management                                | `internal/layer3_switch.zig` |
 | GPTP  | Generic Precision Time Protocol timer (HUM Ch 35; a timer, not a 1588 message engine) | `eth_gptp.zig`   |
 | TSN   | Time-Sensitive Networking                                 | `internal/tsn.zig` |
 | PHY   | Physical-layer transceiver (Ethernet PHY)                 | `internal/ether_phy.zig`, `internal/rmac_phy_drv.zig` |
-| BLE   | Bluetooth Low Energy (HCI transport seam; controller on the ESP32-C6 companion) | `ble_abi.zig`, `port/nimble` |
-| IPC   | Inter-Processor Communication (M85 <-> M33 mailbox)       | `ra8_ipc.c` |
+| BLE   | Bluetooth Low Energy (HCI transport seam; controller on the ESP32-C6 companion) | `ble_abi.zig`, `libs/ra8_ble_host/` |
+| IPC   | Inter-Processor Communication (M85 <-> M33 mailbox)       | `internal/ipc.zig`, `ipc_abi.zig` |
 
 ## 4. Crypto and secure-storage
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| RSIP  | Renesas Secure IP (HW crypto + key vault, RSIP-E50D)     | `ra8_rsip.c`, `rsip_protected_abi.zig`, `ra8_rsip_key_injection.c` |
+| RSIP  | Renesas Secure IP (HW crypto + key vault, RSIP-E50D)     | `rsip_abi.zig`, `rsip_protected_abi.zig`, `rsip_key_injection_abi.zig` |
 | DOTF  | Decryption-On-The-Fly (XIP-decrypt for xSPI)             | `dotf_*.zig` |
 | CRC   | Cyclic-Redundancy-Check engine                           | `internal/crc.zig` |
 | DOC   | Data Operation Circuit (compare/add for tamper checks)   | `internal/doc.zig` |
@@ -97,22 +97,22 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| GLCDC   | Graphics LCD Controller (parallel-RGB output)           | `ra8_glcdc.c` |
-| DRW     | 2D DRaWing engine (DAVE-2D core)                        | `ra8_drw.c` |
-| MIPI DSI| MIPI Display Serial Interface                           | `ra8_mipi_dsi.c` |
-| MIPI CSI| MIPI Camera Serial Interface                            | `ra8_mipi_csi.c` |
-| MIPI PHY| Shared MIPI D-PHY                                       | `ra8_mipi_phy.c` |
-| CEU     | Capture Engine Unit (parallel-camera input)             | `ra8_ceu.c` |
-| VIN     | Video INput module                                      | `ra8_vin.c` |
-| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/fw_jpeg/src/fw_jpeg_sw.c` |
-| EPAPER  | E-Paper / EPD framebuffer driver                        | `ra8_epaper.c` |
-| TCON    | Timing CONtroller (GLCDC TCON0..3 outputs)              | `ra8_glcdc.c` |
+| GLCDC   | Graphics LCD Controller (parallel-RGB output)           | `internal/glcdc.zig`, `glcdc_abi.zig` |
+| DRW     | 2D DRaWing engine (DAVE-2D core)                        | `internal/drw.zig`, `drw_abi.zig` |
+| MIPI DSI| MIPI Display Serial Interface                           | `mipi_dsi_*_abi.zig` |
+| MIPI CSI| MIPI Camera Serial Interface                            | `mipi_csi_*_abi.zig` |
+| MIPI PHY| Shared MIPI D-PHY                                       | `mipi_phy_abi.zig` |
+| CEU     | Capture Engine Unit (parallel-camera input)             | `internal/ceu.zig`, `ceu_abi.zig` |
+| VIN     | Video INput module                                      | `internal/vin.zig`, `vin_abi.zig` |
+| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/fw_jpeg/src/fw_jpeg.zig` |
+| EPAPER  | E-Paper / EPD framebuffer driver                        | `internal/epaper.zig`, `epaper_abi.zig` |
+| TCON    | Timing CONtroller (GLCDC TCON0..3 outputs)              | `internal/glcdc.zig`, `glcdc_abi.zig` |
 
 ## 6. Audio
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| SSIE  | Serial Sound Interface Enhanced (I2S/TDM)                 | `ra8_ssie.c` |
+| SSIE  | Serial Sound Interface Enhanced (I2S/TDM)                 | `internal/ssie.zig`, `ssie_abi.zig` |
 | PDM   | Pulse-Density Modulation microphone interface             | `internal/pdm.zig` |
 | DAI   | Digital Audio Interface (CODEC-side I2S signals)          | (used in board pin-mux) |
 
@@ -120,7 +120,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| ADC_B | Analog-to-Digital Converter, version B                    | `adc.c` |
+| ADC_B | Analog-to-Digital Converter, version B                    | `internal/adc.zig`, `adc_abi.zig` |
 | DAC_B | Digital-to-Analog Converter, version B                    | `dac_b.zig`   |
 | ACMPHS| High-Speed Analog Comparator                              | `internal/acmphs.zig` |
 
@@ -128,7 +128,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| GPT   | General PWM Timer (32-bit, motor / general-purpose)       | `internal/gpt.zig`, `timer.c` |
+| GPT   | General PWM Timer (32-bit, motor / general-purpose)       | `internal/gpt.zig`, `gpt_abi.zig` |
 | GTIOC | GPT IO Channel pin (GTIOCnA/B output)                     | `internal/gpt.zig` |
 | AGT   | Asynchronous General-purpose Timer (16-bit)               | `agt.zig` |
 | ULPT  | Ultra-Low-Power Timer                                     | `internal/ulpt.zig` |
@@ -142,8 +142,8 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
-| MRAM  | Magnetoresistive RAM (1 MiB on-chip, code memory)         | `ra8_flash.c` |
-| MRMS  | MRAM Module Sequencer (MRAM controller)                   | `ra8_flash.c` |
+| MRAM  | Magnetoresistive RAM (1 MiB on-chip, code memory)         | `internal/flash.zig`, `flash_abi.zig` |
+| MRMS  | MRAM Module Sequencer (MRAM controller)                   | `internal/flash.zig`, `flash_abi.zig` |
 | SRAM  | Static RAM (1664 KiB on-chip, ECC-protected)              | `internal/sram.zig` |
 | ECC   | Error-Correcting Code (SRAM/MRAM single-bit correction)   | `internal/sram.zig`, `cnecc_abi.zig` |
 | DTCM  | Data Tightly-Coupled Memory                               | (linker only) |
@@ -154,8 +154,8 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | OSPI  | Octo-SPI (Renesas register block name)                    | `xspi_*_abi.zig` |
 | XSPI  | eXpanded SPI (xSPI = HUM term for the OSPI controller)    | `xspi_*_abi.zig` |
 | XIP   | eXecute-In-Place (memory-mapped read of external flash)   | `xspi_*_abi.zig` |
-| FLASH | Generic flash controller surface                          | `ra8_flash.c` |
-| SDHI  | SD Host Interface                                         | `ra8_sdhi.c`, `sdcard_abi.zig` |
+| FLASH | Generic flash controller surface                          | `internal/flash.zig`, `flash_abi.zig` |
+| SDHI  | SD Host Interface                                         | `sdhi_abi.zig`, `sdcard_abi.zig` |
 | DMA   | Direct Memory Access (top-level umbrella)                 | `dma_abi.zig` |
 | DMAC  | Direct Memory Access Controller                           | `dmac.zig` |
 | DTC   | Data Transfer Controller (lighter-weight than DMAC)       | `dtc.zig`   |
@@ -166,7 +166,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
 | BSCAN | Boundary Scan controller                                  | `bscan_abi.zig`|
-| HW ERR| Hardware-Error reporter                                   | `ra8_hw_err.h` |
+| HW ERR| Hardware-Error reporter                                   | `libs/fw_core/src/error_handler_abi.zig` |
 | MMIO  | Memory-Mapped I/O (generic term, not a Renesas IP)        | -- |
 | NVIC  | Nested Vectored Interrupt Controller (Cortex-M core)      | (used by `internal/icu.zig`) |
 | SCB   | System Control Block (Cortex-M core)                      | (used by HAL fault handlers) |
@@ -175,7 +175,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | FPU   | Floating-Point Unit (Cortex-M85 single+double precision)  | (toolchain flags) |
 | MVE   | M-profile Vector Extension (a.k.a. Helium)                | (toolchain flags) |
 | Helium| ARM marketing name for MVE                                | (toolchain flags) |
-| SAU   | Security Attribution Unit (TrustZone partitioning)        | per-app `trustzone_init.c` |
+| SAU   | Security Attribution Unit (TrustZone partitioning)        | `libs/ra8_soc/boot/trustzone_init.zig` (or per-app `trustzone_init.zig`) |
 | NSC   | Non-Secure Callable (TrustZone veneers)                   | `libs/ra8_nsc/` |
 
 ## 11. Touch and sensors

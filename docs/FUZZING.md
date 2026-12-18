@@ -18,10 +18,10 @@ container and the XML inside it, the image codecs, the font rasteriser,
 the comic-archive unwrappers, and the shared decompression-limits seam
 every decoder passes through.
 
-Add a new harness by dropping `tests/fuzz/src/fuzz_ra8_<x>.c` next to the
+Add a new harness by dropping `tests/fuzz/tests/fuzz_ra8_<x>_test.zig` next to the
 existing files and listing it in `tests/zig_host/fuzz_tests.zig` (`fuzz_specs`). That registry is the single source of truth:
 `scripts/checks/run_fuzz.sh --list` parses it, cross-checks it against
-the `tests/fuzz/src/fuzz_ra8_*.c` sources (drift in either direction is a
+the `tests/fuzz/tests/fuzz_ra8_*_test.zig` sources (drift in either direction is a
 hard error), and both the local smoke run and the nightly CI sweep consume it
 through that script -- there is no second list to update.
 
@@ -57,7 +57,7 @@ log as artifacts.
 
 ### macOS note
 
-The host test fake (`tests/mocks/src/ra8_fake_mmap.c`) installs RAM at
+The host test fake (`tests/mocks/src/ra8_fake_mmap.zig`) installs RAM at
 the same MCU peripheral addresses via `mmap(MAP_FIXED, 0x40000000)`.
 macOS arm64 refuses MAP_FIXED below 4 GiB, so all host tests --
 including these fuzz harnesses -- run inside the project's Linux
@@ -71,7 +71,7 @@ for development, but a real fuzz session belongs in the container.
 
 `tests/zig_host/fuzz_tests.zig` builds each harness as
 
-    add_executable(fuzz_<x> fuzz_<x>.c $<TARGET_OBJECTS:ra8_core_hal>)
+    // Registered in tests/zig_host/fuzz_tests.zig (fuzz_specs)
 
 and applies `-fsanitize=fuzzer,address,undefined` only on the harness
 translation unit. The reused `ra8_core_hal` OBJECT library is compiled
@@ -123,7 +123,7 @@ For each crash:
 
 1. Confirm the reproducer with
    `tests/build-fuzz/fuzz/<target> tests/build-fuzz/crashes/<target>/crash-<sha1>`.
-2. Add a regression test under `tests/<category>/src/test_<module>.c` that loads the
+2. Add a regression test under `tests/<category>/` (or inline below `// --- tests ---`) that loads the
    reproducer (or a hand-minimised version) and asserts the parser
    returns an error code instead of crashing.
 3. Fix the parser. The host suite plus the new regression test must
