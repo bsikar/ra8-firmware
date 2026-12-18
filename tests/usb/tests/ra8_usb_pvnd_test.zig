@@ -6,7 +6,7 @@
 //! invalid inputs, stall behavior, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_bmreq_class_out: u8 = 0x21;

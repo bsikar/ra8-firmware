@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_key_id_otp: u32 = 101;
 const k_t_key_id_dev: u32 = 202;

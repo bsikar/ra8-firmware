@@ -4,7 +4,7 @@
 //! Session, Wi-Fi, and event facade tests against the C6 model.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 const c6m = @import("c6_model_api").forC(c);
 
 const k_ssid_len: u8 = 9;

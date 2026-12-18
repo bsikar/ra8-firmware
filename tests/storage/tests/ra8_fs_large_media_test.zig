@@ -4,7 +4,7 @@
 //! Media past 2 TiB: 64-bit LBAs end to end, GPT entries included.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const sp_util = @import("fs_sparse_backend_test_util.zig").forC(c);
 
 const k_lm_disk_blocks: u64 = 0x180000000;

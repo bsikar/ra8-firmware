@@ -6,7 +6,7 @@
 //! BLXNS transition state, and NS RoT header guards via the C ABI.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_magic_invert: u32 = 0xFFFFFFFF;
 const k_test_tz_code_nsc_base: u32 = 0x10000000;

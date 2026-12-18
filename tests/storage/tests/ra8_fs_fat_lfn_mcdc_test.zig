@@ -4,7 +4,7 @@
 //! MC/DC vectors for the compound decisions in ra8_fs_lfn_find_abi.zig.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_lt_block_size: u32 = 512;
 const k_lt_blocks_fat16: u32 = 8 * 1024;

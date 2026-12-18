@@ -4,7 +4,7 @@
 //! Host-side unit tests for the FAT12/16/32 adapter `libs/fw_fs`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_bpb_off_bytes_per_sec: usize = 11;
 const k_bpb_off_sec_per_clus: usize = 13;

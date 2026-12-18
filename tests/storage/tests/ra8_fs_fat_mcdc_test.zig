@@ -4,7 +4,7 @@
 //! Residual MC/DC vectors for FAT LFN reassembly, read cache, format bands, and exFAT label.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_bpb_sig_lo: u8 = 0x55;
 const k_bpb_sig_hi: u8 = 0xAA;

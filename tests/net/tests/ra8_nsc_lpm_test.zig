@@ -4,7 +4,7 @@
 //! Unit tests for the Secure LPM ULPT self-wake NSC veneers (ra8_nsc_lpm.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_t_nsc_lpm_standby_ms: u32 = 100;
 const k_t_nsc_lpm_overflow_ms: u32 = 131072000;

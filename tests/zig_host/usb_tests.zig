@@ -1,470 +1,54 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Native Zig `usb` test suites ported from C (`RA8FW-1570`).
+//! Native Zig `usb` test suites ported from C (`RA8FW-1570`, pure-Zig compat `RA8FW-1852`).
 
 const std = @import("std");
-const Translator = @import("translate_c").Translator;
-const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    headers: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
 };
 
 const specs = [_]SuiteSpec{
-    .{
-        .name = "test_ra8_dfu_signed",
-        .root_source = "usb/tests/ra8_dfu_signed_test.zig",
-        .headers =
-        \\#define RA8_ENABLE_ROOT_OF_TRUST 1
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_dfu.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_psa_crypto.h"
-        \\#include "ra8_rot.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb",
-        .root_source = "usb/tests/ra8_usb_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_cdc",
-        .root_source = "usb/tests/ra8_usb_cdc_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_cdc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_cdc_cov",
-        .root_source = "usb/tests/ra8_usb_cdc_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_cdc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_composite",
-        .root_source = "usb/tests/ra8_usb_composite_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_device_cov",
-        .root_source = "usb/tests/ra8_usb_device_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_device.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_haud",
-        .root_source = "usb/tests/ra8_usb_haud_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hhid",
-        .root_source = "usb/tests/ra8_usb_hhid_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hhub",
-        .root_source = "usb/tests/ra8_usb_hhub_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hmsc",
-        .root_source = "usb/tests/ra8_usb_hmsc_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hmsc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_hmsc_cov",
-        .root_source = "usb/tests/ra8_usb_hmsc_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_hmsc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_host_bulk_cov",
-        .root_source = "usb/tests/ra8_usb_host_bulk_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_host_ctrl_cov",
-        .root_source = "usb/tests/ra8_usb_host_ctrl_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_mcdc",
-        .root_source = "usb/tests/ra8_usb_mcdc_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_paud",
-        .root_source = "usb/tests/ra8_usb_paud_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_paud.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_paud_cov",
-        .root_source = "usb/tests/ra8_usb_paud_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_paud.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_phid",
-        .root_source = "usb/tests/ra8_usb_phid_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pmsc",
-        .root_source = "usb/tests/ra8_usb_pmsc_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pmsc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pmsc_guards",
-        .root_source = "usb/tests/ra8_usb_pmsc_guards_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pmsc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pmsc_scsi_cov",
-        .root_source = "usb/tests/ra8_usb_pmsc_scsi_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_pmsc.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pprn",
-        .root_source = "usb/tests/ra8_usb_pprn_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pprn_cov",
-        .root_source = "usb/tests/ra8_usb_pprn_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pvnd",
-        .root_source = "usb/tests/ra8_usb_pvnd_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_usb_pvnd_cov",
-        .root_source = "usb/tests/ra8_usb_pvnd_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_regs.h"
-        \\
-        ,
-    },
+    .{ .name = "test_ra8_dfu_signed", .root_source = "usb/tests/ra8_dfu_signed_test.zig" },
+    .{ .name = "test_ra8_usb", .root_source = "usb/tests/ra8_usb_test.zig" },
+    .{ .name = "test_ra8_usb_cdc", .root_source = "usb/tests/ra8_usb_cdc_test.zig" },
+    .{ .name = "test_ra8_usb_cdc_cov", .root_source = "usb/tests/ra8_usb_cdc_cov_test.zig" },
+    .{ .name = "test_ra8_usb_composite", .root_source = "usb/tests/ra8_usb_composite_test.zig" },
+    .{ .name = "test_ra8_usb_device_cov", .root_source = "usb/tests/ra8_usb_device_cov_test.zig" },
+    .{ .name = "test_ra8_usb_haud", .root_source = "usb/tests/ra8_usb_haud_test.zig" },
+    .{ .name = "test_ra8_usb_hhid", .root_source = "usb/tests/ra8_usb_hhid_test.zig" },
+    .{ .name = "test_ra8_usb_hhub", .root_source = "usb/tests/ra8_usb_hhub_test.zig" },
+    .{ .name = "test_ra8_usb_hmsc", .root_source = "usb/tests/ra8_usb_hmsc_test.zig" },
+    .{ .name = "test_ra8_usb_hmsc_cov", .root_source = "usb/tests/ra8_usb_hmsc_cov_test.zig" },
+    .{ .name = "test_ra8_usb_host_bulk_cov", .root_source = "usb/tests/ra8_usb_host_bulk_cov_test.zig" },
+    .{ .name = "test_ra8_usb_host_ctrl_cov", .root_source = "usb/tests/ra8_usb_host_ctrl_cov_test.zig" },
+    .{ .name = "test_ra8_usb_mcdc", .root_source = "usb/tests/ra8_usb_mcdc_test.zig" },
+    .{ .name = "test_ra8_usb_paud", .root_source = "usb/tests/ra8_usb_paud_test.zig" },
+    .{ .name = "test_ra8_usb_paud_cov", .root_source = "usb/tests/ra8_usb_paud_cov_test.zig" },
+    .{ .name = "test_ra8_usb_phid", .root_source = "usb/tests/ra8_usb_phid_test.zig" },
+    .{ .name = "test_ra8_usb_pmsc", .root_source = "usb/tests/ra8_usb_pmsc_test.zig" },
+    .{ .name = "test_ra8_usb_pmsc_guards", .root_source = "usb/tests/ra8_usb_pmsc_guards_test.zig" },
+    .{ .name = "test_ra8_usb_pmsc_scsi_cov", .root_source = "usb/tests/ra8_usb_pmsc_scsi_cov_test.zig" },
+    .{ .name = "test_ra8_usb_pprn", .root_source = "usb/tests/ra8_usb_pprn_test.zig" },
+    .{ .name = "test_ra8_usb_pprn_cov", .root_source = "usb/tests/ra8_usb_pprn_cov_test.zig" },
+    .{ .name = "test_ra8_usb_pvnd", .root_source = "usb/tests/ra8_usb_pvnd_test.zig" },
+    .{ .name = "test_ra8_usb_pvnd_cov", .root_source = "usb/tests/ra8_usb_pvnd_cov_test.zig" },
     .{
         .name = "test_ra8_usb_role_flip",
         .root_source = "usb/tests/ra8_usb_role_flip_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\#include "ra8_usb_host.h"
-        \\#include "ra8_usb_pal.h"
-        \\
-        ,
         .zig_imports = &.{.{
             .name = "usb_role_flip",
             .path = "../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig",
         }},
     },
-    .{
-        .name = "test_ra8_usb_xfer_cov",
-        .root_source = "usb/tests/ra8_usb_xfer_cov_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_usb.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ux_dcd_ra8_usb",
-        .root_source = "usb/tests/ux_dcd_ra8_usb_test.zig",
-        .headers = "",
-    },
-    .{
-        .name = "test_ux_hcd_ra8_usb",
-        .root_source = "usb/tests/ux_hcd_ra8_usb_test.zig",
-        .headers = "",
-    },
+    .{ .name = "test_ra8_usb_xfer_cov", .root_source = "usb/tests/ra8_usb_xfer_cov_test.zig" },
+    .{ .name = "test_ux_dcd_ra8_usb", .root_source = "usb/tests/ux_dcd_ra8_usb_test.zig" },
+    .{ .name = "test_ux_hcd_ra8_usb", .root_source = "usb/tests/ux_hcd_ra8_usb_test.zig" },
 };
-
-fn translateHeaders(
-    b: *std.Build,
-    ctx: special.SpecialContext,
-    translate_c_dep: *std.Build.Dependency,
-    spec: SuiteSpec,
-    idx: usize,
-) *std.Build.Module {
-    const wf = b.addWriteFiles();
-    const hdr_file = wf.add(b.fmt("usb_{d}_c_api.h", .{idx}), spec.headers);
-    const translator: Translator = .init(translate_c_dep, .{
-        .c_source_file = hdr_file,
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = false,
-        .default_init = true,
-    });
-    translator.defineCMacro("RA8_OFF_TARGET", "1");
-    translator.defineCMacro("UNIT_TEST", "1");
-    translator.defineCMacro("static_assert", "_Static_assert");
-    translator.defineCMacro("alignas", "_Alignas");
-    translator.defineCMacro("alignof", "_Alignof");
-    translator.defineCMacro("nullptr", "((void*)0)");
-    for (spec.extra_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    paths.addTranslatorCommonIncludes(b, &translator);
-    return translator.mod;
-}
 
 pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var wanted_any = false;
@@ -476,11 +60,32 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const translate_c_dep = b.dependency("translate_c", .{});
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    var count: usize = 0;
+    const host_common_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    host_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    for (specs, 0..) |spec, idx| {
+    const usb_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/usb_test_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    usb_compat_mod.addImport("host_common_compat", host_common_compat_mod);
+    usb_compat_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+    usb_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+
+    const hal_ext_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+
+    var count: usize = 0;
+    for (specs) |spec| {
         if (!special.matchesAnySuite(ctx, spec.name, &.{"usb"})) continue;
 
         const test_mod = b.createModule(.{
@@ -490,10 +95,9 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        if (spec.headers.len > 0) {
-            test_mod.addImport("c", translateHeaders(b, ctx, translate_c_dep, spec, idx));
-        }
+        test_mod.addImport("usb_test_compat", usb_compat_mod);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
+        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
                 .root_source_file = b.path(imp.path),
@@ -502,38 +106,8 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .link_libc = true,
                 .sanitize_c = .off,
             });
+            zmod.addImport("usb_test_compat", usb_compat_mod);
             test_mod.addImport(imp.name, zmod);
-        }
-        const hal_ext_mod = b.createModule(.{
-            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
-            .target = ctx.target,
-            .optimize = ctx.c_optimize,
-        });
-        test_mod.addImport("ra8_hal_ext", hal_ext_mod);
-        if (spec.extra_c_sources.len > 0) {
-            for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
-            for (spec.extra_c_sources) |src| {
-                if (std.mem.endsWith(u8, src, ".zig")) {
-                    const zmod = b.createModule(.{
-                        .root_source_file = b.path(src),
-                        .target = ctx.target,
-                        .optimize = ctx.c_optimize,
-                        .link_libc = true,
-                    });
-                    const zobj = b.addObject(.{
-                        .name = b.fmt("usb_zig_{s}_{d}", .{ std.fs.path.stem(src), idx }),
-                        .root_module = zmod,
-                        .use_llvm = true,
-                    });
-                    test_mod.addObject(zobj);
-                } else {
-                    test_mod.addCSourceFile(.{
-                        .file = b.path(src),
-                        .flags = &paths.special_test_c_flags,
-                    });
-                }
-            }
         }
 
         const exe = b.addTest(.{

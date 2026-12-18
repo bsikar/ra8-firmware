@@ -6,7 +6,7 @@
 //! stats, dispatch, lifecycle).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_rmac_cfg_err_irq_enable: u32 = 0xCAFEBABE;
 const k_rmac_cfg_mon0_irq_enable: u32 = 0x00001FFF;

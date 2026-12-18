@@ -2,7 +2,7 @@
 //! Host unit tests for ra8_sdmmc_spi write and erase paths.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const sd_util = @import("sdmmc_spi_test_util.zig").forC(c);
 
 const k_sdspi_wr_idle_byte: u8 = 0xFF;

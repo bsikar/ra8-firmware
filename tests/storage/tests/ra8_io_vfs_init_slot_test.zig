@@ -4,7 +4,7 @@
 //! MC/DC vectors for the ra8_io VFS mount-slot reset decision.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 var s_init_slot_unmounts: u32 = 0;
 

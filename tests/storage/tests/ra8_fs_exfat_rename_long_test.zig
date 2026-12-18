@@ -4,7 +4,7 @@
 //! exFAT long-name rename: entry-set resize and fsck.exfat evidence.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 
 const k_rn_payload_len: usize = 200;

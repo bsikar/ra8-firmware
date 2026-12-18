@@ -5,7 +5,7 @@
 //! Exercises the host-PRNG-stub TRNG entropy reader and MC/DC bounds.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_prefill: u8 = 0xA5;
 const k_test_trng_buf_bytes: usize = 256;

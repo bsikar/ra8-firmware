@@ -4,7 +4,7 @@
 //! Coverage-focused unit tests for ra8_rmac_mgmt host-reachable legs.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_t_mon0_irq_all: u32 = 0x00001FFF;
 const k_t_mon1_irq_all: u32 = 0x0000000F;

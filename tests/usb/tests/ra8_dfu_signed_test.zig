@@ -4,7 +4,7 @@
 //! Host unit tests for signed USB-DFU image verification and tamper detection.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 const soc = @import("soc_ra8");
 
 const k_t_dfu_stride: u8 = 7;

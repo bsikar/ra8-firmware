@@ -4,7 +4,7 @@
 //! Coverage-boost tests for ra8_io_blockdev_xspi.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_cov_bd_blocks_per_sector: u32 = 8;
 const k_cov_bd_base_valid: u32 = 0;

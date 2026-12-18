@@ -4,7 +4,7 @@
 //! Integration test: `ra8_ble` over `port/nimble/src/ble_hci_c6link.c` and `fw_c6link`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 const c6m = @import("c6_model_api").forC(c);
 const hal = @import("ra8_hal");
 
