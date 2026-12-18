@@ -165,6 +165,9 @@ pub const ZigArchives = struct {
     reflow_mod: *std.Build.Module,
     reflow_v2_mod: *std.Build.Module,
     ra8_hal_mod: *std.Build.Module,
+    fw_xml_mod: *std.Build.Module,
+    ra8_io_mod: *std.Build.Module,
+    ra8_usb_pal_mod: *std.Build.Module,
 
     /// Build the full set of migrated Zig archives and the `fw_c6link` protobuf soup.
     pub fn init(
@@ -282,6 +285,9 @@ pub const ZigArchives = struct {
             .reflow_mod = deps.get("fw_reflow").?.module("fw_reflow"),
             .reflow_v2_mod = deps.get("fw_reflow").?.module("fw_reflow_v2"),
             .ra8_hal_mod = deps.get("ra8_hal").?.module("ra8_hal"),
+            .fw_xml_mod = deps.get("fw_xml").?.module("fw_xml"),
+            .ra8_io_mod = deps.get("ra8_io").?.module("ra8_io"),
+            .ra8_usb_pal_mod = deps.get("ra8_usb_pal").?.module("ra8_usb_pal"),
         };
     }
 

@@ -28,6 +28,12 @@ pub const Backend = extern struct {
     ctx: ?*anyopaque = null,
 };
 
+pub const FormatOpts = extern struct {
+    type: u8 = 0,
+    label: ?[*:0]const u8 = null,
+    sectors_per_cluster: u8 = 0,
+};
+
 pub const Mount = extern struct {
     backend: Backend = .{},
     fs_type: u8 = 0,
@@ -78,6 +84,7 @@ pub const Space = extern struct {
 };
 
 pub const abi = struct {
+    pub extern fn ra8_fs_format(backend: ?*const Backend, opts: ?*const FormatOpts) callconv(.c) Err;
     pub extern fn ra8_fs_mount(backend: ?*const Backend, out_handle: ?*?*Mount) callconv(.c) Err;
     pub extern fn ra8_fs_mount_raw(backend: ?*const Backend, out_handle: ?*?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_fs_unmount(handle: ?*anyopaque) callconv(.c) Err;

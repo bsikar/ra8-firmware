@@ -38,3 +38,20 @@ pub const StackOps = extern struct {
     ) callconv(.c) Err = null,
     dcd_open: ?*const fn (port: u8) callconv(.c) Err = null,
 };
+
+pub const speed_fs: u8 = 0;
+pub const speed_hs: u8 = 1;
+
+pub const ep_dir_out: u8 = 0;
+pub const ep_dir_in: u8 = 1;
+
+pub const ep_type_control: u8 = 0;
+pub const ep_type_iso: u8 = 1;
+pub const ep_type_bulk: u8 = 2;
+pub const ep_type_intr: u8 = 3;
+
+pub const abi = struct {
+    pub extern fn ra8_usb_pal_init(speed: u8) callconv(.c) Err;
+    pub extern fn ra8_usb_pal_ep_open(ep_addr: u8, dir: u8, ep_type: u8, max_packet: u16) callconv(.c) Err;
+    pub extern fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) Err;
+};

@@ -28,7 +28,7 @@ pub const ra8_err_t = err.ra8_err_t;
 
 /// Log facade over the single global `ra8_log` backend / weak test hooks.
 pub const log = struct {
-    pub const ByteSinkFn = *const fn (ctx: ?*anyopaque, data: [*]const u8, len: usize) callconv(.c) void;
+    pub const ByteSinkFn = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
 
     extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_warn(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;

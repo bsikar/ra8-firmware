@@ -40,8 +40,8 @@ pub const xml_decoded_equal = decode.xml_decoded_equal;
 // ---------------------------------------------------------------------------
 
 // ---- xml.h reader types (extern layout matches the C header) ---------------
-const k_xml_max_element_depth: c_ushort = 499;
-const k_xml_workspace_frames: c_ushort = 512;
+pub const k_xml_max_element_depth: c_ushort = 499;
+pub const k_xml_workspace_frames: c_ushort = 512;
 
 pub const k_xml_event_none: u8 = 0;
 pub const k_xml_event_start: u8 = 1;
@@ -50,7 +50,7 @@ pub const k_xml_event_text: u8 = 3;
 pub const k_xml_event_cdata: u8 = 4;
 
 pub const xml_attribute_t = extern struct { name: xml_span_t, value: xml_span_t };
-const xml_frame_t = extern struct { name_offset: c_uint, name_length: c_ushort, consumer: c_ushort };
+pub const xml_frame_t = extern struct { name_offset: c_uint, name_length: c_ushort, consumer: c_ushort };
 pub const xml_workspace_t = extern struct { frames: [k_xml_workspace_frames]xml_frame_t };
 pub const xml_event_t = extern struct {
     markup: xml_span_t,

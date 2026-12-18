@@ -10,7 +10,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -18,6 +17,11 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const fw_ota_mod = b.addModule("fw_ota", .{
+        .root_source_file = b.path("src/fw_ota.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const update_dep = b.dependency("fw_update", .{
         .target = target,
@@ -65,10 +69,6 @@ pub fn build(b: *std.Build) void {
         }),
     });
     library.root_module.addObject(reset_hook_object);
-    const core_dep = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    });
     library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
@@ -130,34 +130,14 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_orchestration_tests.step);
 
     if (target.result.os.tag != .freestanding) {
-        const ota_hdr = b.addWriteFiles().add("ota_bundle_abi_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include "ra8_err.h"
-            \\#include "fw_ota.h"
-            \\
-        );
-        const ota_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = ota_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        ota_translator.defineCMacro("static_assert", "_Static_assert");
-        ota_translator.defineCMacro("alignas", "_Alignas");
-        ota_translator.defineCMacro("nullptr", "((void*)0)");
-        ota_translator.addIncludePath(b.path("inc"));
-        ota_translator.addIncludePath(core_dep.artifact("fw_core").getEmittedIncludeTree());
-
         const ota_abi_mod = b.createModule(.{
             .root_source_file = b.path("tests/ota_bundle_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        ota_abi_mod.addImport("c", ota_translator.mod);
+        ota_abi_mod.addImport("fw_core", core_mod);
+        ota_abi_mod.addImport("fw_ota", fw_ota_mod);
         ota_abi_mod.addImport("fw_bundle", update_bundle);
         ota_abi_mod.linkLibrary(library);
         const ota_abi_test = b.addTest(.{ .root_module = ota_abi_mod });

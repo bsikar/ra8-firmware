@@ -16,7 +16,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -237,39 +236,12 @@ pub fn build(b: *std.Build) void {
     seams_stub_test.addImport("blockdev_stub", blockdev_stub);
     seams_stub_test.addImport("stream_stub", stream_stub);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = seams_stub_test })).step);
-    const if_lib = if_dep.artifact("if");
-    const core_lib = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_core");
-    const if_include_dir = if_lib.getEmittedIncludeTree();
-    const core_include_dir = core_lib.getEmittedIncludeTree();
-
-    const smoke_hdr = b.addWriteFiles().add("if_stub_smoke.h",
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_if_clock.h"
-        \\#include "fw_if_gpio.h"
-        \\#include "fw_if_rng.h"
-        \\#include "fw_if_uart.h"
-        \\
-    );
-    const smoke_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = smoke_hdr,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = false,
-    });
-    smoke_translator.addIncludePath(if_include_dir);
-    smoke_translator.addIncludePath(core_include_dir);
-
     const smoke_obj_mod = b.createModule(.{
         .root_source_file = b.path("tests/smoke_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    smoke_obj_mod.addImport("c", smoke_translator.mod);
+    smoke_obj_mod.addImport("fw_if_api", fw_if_api_mod);
     smoke_obj_mod.addImport("clock_stub_abi", stub_abi);
     const smoke_obj = b.addObject(.{
         .name = "if_stub_smoke",
@@ -282,7 +254,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        smoke_test_mod.addImport("c", smoke_translator.mod);
+        smoke_test_mod.addImport("fw_if_api", fw_if_api_mod);
         smoke_test_mod.addImport("clock_stub_abi", stub_abi);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = smoke_test_mod })).step);
     }

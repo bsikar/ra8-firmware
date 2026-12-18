@@ -24,7 +24,6 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
 
 /// Every unit under `src/internal/`, in dependency order, with the units it
 /// imports. Adding a unit means adding one row here.
@@ -280,35 +279,14 @@ pub fn build(b: *std.Build) void {
 
     // Host C ABI acceptance suite for ra8_dfu_host_run / ra8_dfu_host_program.
     if (target.result.os.tag != .freestanding) {
-        const dfu_hdr = b.addWriteFiles().add("dfu_host_abi_c.h",
-            \\#include <stdbool.h>
-            \\#include <stddef.h>
-            \\#include <stdint.h>
-            \\#include "ra8_err.h"
-            \\#include "ra8_usb.h"
-            \\
-        );
-        const dfu_translator: Translator = .init(b.dependency("translate_c", .{}), .{
-            .c_source_file = dfu_hdr,
-            .target = target,
-            .optimize = optimize,
-            .link_libc = false,
-            .default_init = true,
-        });
-        dfu_translator.defineCMacro("static_assert", "_Static_assert");
-        dfu_translator.defineCMacro("alignas", "_Alignas");
-        dfu_translator.defineCMacro("nullptr", "((void*)0)");
-        dfu_translator.addIncludePath(library.getEmittedIncludeTree());
-        dfu_translator.addIncludePath(core_dep.artifact("fw_core").getEmittedIncludeTree());
-        dfu_translator.addIncludePath(hal_dep.artifact("ra8_hal").getEmittedIncludeTree());
-
         const host_abi_mod = b.createModule(.{
             .root_source_file = b.path("tests/dfu_host_abi_test.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,
         });
-        host_abi_mod.addImport("c", dfu_translator.mod);
+        host_abi_mod.addImport("fw_core", core_mod);
+        host_abi_mod.addImport("ra8_hal", hal_mod);
         host_abi_mod.addImport("ra8_dfu_host", abi_module);
         host_abi_mod.linkLibrary(library);
         const host_abi_test = b.addTest(.{ .root_module = host_abi_mod });

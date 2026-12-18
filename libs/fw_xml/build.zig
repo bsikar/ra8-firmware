@@ -83,4 +83,13 @@ pub fn build(b: *std.Build) void {
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
+
+    const xml_c_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/xml_c_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    xml_c_test_mod.addImport("fw_xml", xml_mod);
+    const xml_c_tests = b.addTest(.{ .root_module = xml_c_test_mod });
+    test_step.dependOn(&b.addRunArtifact(xml_c_tests).step);
 }
