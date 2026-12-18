@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Freestanding C ABI membrane for `ra8_levelx` (`inc/ra8_levelx.h`).
+//! Freestanding C ABI membrane for `ra8_levelx`.
 //! Zero dynamic heap allocation: callers provide the handle storage and bounded
 //! scratch/cache arena slice.
 

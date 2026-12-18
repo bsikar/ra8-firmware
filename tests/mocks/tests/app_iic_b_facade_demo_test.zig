@@ -5,7 +5,7 @@
 //! examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const ra8_io = @import("ra8_io");
 
 const k_i2c_mask_all: u8 = 0xFF;
@@ -54,8 +54,8 @@ fn bringUpCtrl() !void {
     cfg.pclka_hz = k_t_pclka_hz;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(k_t_channel, &cfg));
     const reg = c.i3c_i2c_regs(k_t_channel);
-    reg.*.NTST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_rdbff0));
-    reg.*.BCST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_bcst_bfref));
+    reg.?.NTST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_rdbff0));
+    reg.?.BCST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_bcst_bfref));
 }
 
 // MC/DC: classify_ctrl maps ok/nack/other.
@@ -85,12 +85,12 @@ test "iic_b_facade_demo: facade controller PRODUCT_ID transfer forwards" {
     try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_t_channel));
 
     const reg = c.i3c_i2c_regs(k_t_channel);
-    reg.*.NTST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_rdbff0));
-    reg.*.BCST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_bcst_bfref));
+    reg.?.NTST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_rdbff0));
+    reg.?.BCST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_bcst_bfref));
 
     const ptr = [k_t_ptr_len]u8{ k_t_prod_ptr_hi, k_t_prod_ptr_lo };
     var id: [k_t_prod_len]u8 = @splat(0);
-    const err = c.ra8_io_i2c_bus_transfer(&bus, k_t_ctrl_addr_7b, &ptr[0], k_t_ptr_len, &id[0], k_t_prod_len);
+    const err = c.ra8_io_i2c_bus_transfer(&bus, k_t_ctrl_addr_7b, &ptr, k_t_ptr_len, &id, k_t_prod_len);
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(k_t_ctrl_ok, classifyCtrl(err));
 

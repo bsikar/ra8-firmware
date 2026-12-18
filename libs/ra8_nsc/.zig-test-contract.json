@@ -1,8 +1,8 @@
 {
   "test_roots": [
-    "tests/appimg_verify_test.zig",
-    "tests/appimg_pubkey_test.zig",
-    "tests/cmse_test.zig"
+    "src/ra8_nsc_appimg_verify.zig",
+    "src/ra8_nsc_appimg_pubkey.zig",
+    "src/internal/cmse.zig"
   ],
   "covered_sources": [
     "src/internal/abi.zig",
@@ -24,10 +24,7 @@
     "src/ra8_nsc_periph_init.zig",
     "src/ra8_nsc_wdt.zig",
     "src/ra8_nsc_xspi.zig",
-    "src/root.zig",
-    "tests/appimg_pubkey_test.zig",
-    "tests/appimg_verify_test.zig",
-    "tests/cmse_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/ra8_nsc_appimg_verify_veneer.zig": [

@@ -8,8 +8,9 @@
 const std = @import("std");
 const dispatch_abi = @import("dispatch_abi");
 
-const c = dispatch_abi.c;
-const RxView = dispatch_abi.RxView;
+const c = @import("c6link_h");
+const c6link_c = dispatch_abi.header;
+const RxView = c6link_c.RxView;
 
 /// What the stand-in decoder and receive callback saw.
 const Seen = struct {

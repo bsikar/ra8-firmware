@@ -5,13 +5,13 @@
 //! (`NorStore`), implementing:
 //! - Log-structured per-block sector slots respecting NOR `1 -> 0` physics
 //! - Two-phase atomic commit metadata with monotonic 64-bit sequence numbers
-//!   and IEEE CRC32 protection for both metadata and sector payloads
+//! and IEEE CRC32 protection for both metadata and sector payloads
 //! - Optional pluggable `EccHook` stored in inline 16-byte slot spare area
 //! - Dynamic wear-leveling (lowest-wear block allocation) + static
-//!   wear-leveling (cold-block relocation when erase spread exceeds threshold)
+//! wear-leveling (cold-block relocation when erase spread exceeds threshold)
 //! - Runtime bad-block retirement via `BadBlockTable`
 //! - Zero dynamic heap allocation (bounded caller-provided L2P table or
-//!   direct-mapped sector cache + scratch buffers)
+//! direct-mapped sector cache + scratch buffers)
 //! - Power-fail atomic recovery on `open()` including incomplete-erase healing
 
 const types = @import("types.zig");
@@ -25,16 +25,13 @@ const WearStats = types.WearStats;
 const BadBlockTable = bbt_mod.BadBlockTable;
 const BlockUsage = wear.BlockUsage;
 
-pub const nor_magic = fmt.nor_magic;
-pub const nor_version = fmt.nor_version;
-pub const block_header_bytes = fmt.block_header_bytes;
-pub const slot_meta_bytes = fmt.slot_meta_bytes;
-pub const slot_spare_bytes = fmt.slot_spare_bytes;
-pub const invalid_block = fmt.invalid_block;
-pub const invalid_slot = fmt.invalid_slot;
-pub const computeSlotsPerBlock = fmt.computeSlotsPerBlock;
-pub const computeMaxUsableSectors = fmt.computeMaxUsableSectors;
-
+const block_header_bytes = fmt.block_header_bytes;
+const slot_meta_bytes = fmt.slot_meta_bytes;
+const slot_spare_bytes = fmt.slot_spare_bytes;
+const invalid_block = fmt.invalid_block;
+const invalid_slot = fmt.invalid_slot;
+const computeSlotsPerBlock = fmt.computeSlotsPerBlock;
+const computeMaxUsableSectors = fmt.computeMaxUsableSectors;
 const BlockHeader = fmt.BlockHeader;
 const SlotMeta = fmt.SlotMeta;
 const header_commit_marker = fmt.header_commit_marker;

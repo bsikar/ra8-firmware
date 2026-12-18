@@ -20,7 +20,6 @@ pub const ra8_err_t = fw_core.err.ra8_err_t;
 pub const k_ra8_ok = fw_core.err.k_ra8_ok;
 pub const k_ra8_fail = fw_core.err.k_ra8_fail;
 pub const k_ra8_err_no_mem = fw_core.err.k_ra8_err_no_mem;
-pub const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
 pub const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
 pub const k_ra8_err_not_found = fw_core.err.k_ra8_err_not_found;
 pub const k_ra8_err_not_supported = fw_core.err.k_ra8_err_not_supported;
@@ -31,7 +30,6 @@ pub const k_ra8_err_comm_error = fw_core.err.k_ra8_err_comm_error;
 pub const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
 
 // ---- Shared core/mem/imgdec/io re-exports ----------------------------------
-pub const ra8_decomp_limits_t = fw_core.decomp.Limits;
 pub const ra8_decomp_limits_default = fw_core.decomp.abi.ra8_decomp_limits_default;
 pub const ra8_decomp_check_declared = fw_core.decomp.abi.ra8_decomp_check_declared;
 
@@ -46,7 +44,6 @@ pub extern fn fw_arena_carve_remaining(arena: ?*fw_arena_t, alignment: u32, out_
 pub const fw_keycache_cell_t = fw_mem.keycache.Cell;
 pub const ra8_tile_key_t = fw_mem.tile_cache.Key;
 pub const ra8_tile_dims_t = fw_mem.tile_cache.Dims;
-pub const fw_tile_cache_t = fw_mem.Tiles;
 pub const fw_tile_cache_cfg_t = fw_mem.tile_cache.Cfg;
 pub const fw_tile_cache_init = fw_mem.abi.fw_tile_cache_init;
 
@@ -118,7 +115,7 @@ pub const longstrip_cfg_t = extern struct {
     pread: ?fw_jof.PreadFn = null,
     pread_ctx: ?*anyopaque = null,
     atlas_size: u64 = 0,
-    cache: ?*fw_tile_cache_t = null,
+    cache: ?*fw_mem.Tiles = null,
     image_id: u32 = 0,
     viewport_w: u16 = 0,
     viewport_h: u16 = 0,
@@ -136,7 +133,7 @@ pub const longstrip_t = extern struct {
     scroll_y: i32 = 0,
     max_scroll: i32 = 0,
     velocity: i32 = 0,
-    cache: ?*fw_tile_cache_t = null,
+    cache: ?*fw_mem.Tiles = null,
     image_id: u32 = 0,
     blit: longstrip_blit_fn = null,
     blit_ctx: ?*anyopaque = null,
@@ -527,7 +524,7 @@ pub const viewer_source_close_fn = *const fn (?*anyopaque) callconv(.c) void;
 
 pub const viewer_jof_t = extern struct {
     dctx: longstrip_decode_ctx_t = .{},
-    cache: fw_tile_cache_t = std.mem.zeroes(fw_tile_cache_t),
+    cache: fw_mem.Tiles = std.mem.zeroes(fw_mem.Tiles),
     strip: longstrip_t = .{},
     cells: ?[*]u8 = null,
     meta: ?[*]fw_keycache_cell_t = null,
@@ -581,7 +578,7 @@ pub const ra8_viewer_reader_t = extern struct {
     is_bound: bool = false,
     is_open: bool = false,
     engine: u32 = 0,
-    limits: ra8_decomp_limits_t = .{},
+    limits: fw_core.decomp.Limits = .{},
     fb: ?[*]u16 = null,
     tile_wpx: ?[*]u32 = null,
     tile_hpx: ?[*]u32 = null,

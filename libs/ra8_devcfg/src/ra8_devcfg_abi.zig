@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/ra8_devcfg/inc/ra8_devcfg.h`. The record codec and
+//! Exported ABI membrane for `ra8_devcfg`. The record codec and
 //! the validation rules live in `internal/root.zig`; this file owns the
 //! injected store seam, the module cache, the argument guards and the
 //! `ra8_err_t` mapping the C implementation exposed.

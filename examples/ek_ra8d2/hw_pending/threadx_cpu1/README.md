@@ -13,7 +13,7 @@ Both halves are Zig:
 - `src/main.zig`: the M85 application (`CrossApp.zig_main`).
 - `src/cpu1_main.zig`: CPU1's `tx_application_define` and its thread. The
   vector table, reset path and SysTick retune come from
-  `port/threadx/src/cortex_m33/threadx_cpu1.zig`, imported as
+  `libs/fw_rtos/`,  imported as
   `threadx_cpu1` because the image names `uses = threadx_m33`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000.
 

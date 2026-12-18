@@ -3,8 +3,8 @@
 //!
 //! Entropy-coded bit reader for the baseline decoder.
 //!
-//! The struct still mirrors C `fw_jpeg_bitreader_t`, which the public
-//! header publishes inside `fw_jpeg_dec_ctx_t`, so its layout is asserted
+//! The extern struct matches the `fw_jpeg_bitreader_t` ABI layout embedded
+//! inside `fw_jpeg_dec_ctx_t`, so its layout is asserted
 //! below. Only the two operations a scan decode needs live here: refill, and
 //! take n bits.
 

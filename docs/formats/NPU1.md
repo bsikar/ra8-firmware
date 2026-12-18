@@ -143,7 +143,7 @@ all, since anyone who can modify the payload can recompute the digest.
 
 ### Why this header is not gated behind `RA8_HAS_NPU`
 
-`ra8_npu_blob.h` defines a pure **data format** -- constants plus one
+`libs/ra8_hal/src/internal/npu_loader.zig` defines a pure **data format** -- constants plus
 endianness-safe accessor -- and touches no NPU register. Gating it behind
 `RA8_HAS_NPU` would stop the host-side generator's tests and the `ra8_emulator`
 model from including it on a device that is not an RA8P1, which is exactly where
@@ -213,7 +213,7 @@ tensor arenas are 16-byte aligned. A caller sizing an arena must therefore
 allow for per-region padding, not merely the sum of the `size` fields.
 
 A caller does not have to do that arithmetic itself. `ra8_npu_arena_bytes()`
-(`libs/ra8_hal/inc/ra8_npu_loader.h`) validates the container and returns the
+(`libs/ra8_hal/src/internal/npu_loader.zig`) validates the container and returns the
 figure the loader will claim, so an arena is sized from the committed model
 rather than from a constant written beside it:
 
@@ -362,7 +362,7 @@ into an out-of-bounds pointer.
 > ROT1 pages, whose hexdumps are captured from real generated files. A
 > `.npub` requires the Vela compiler and an RA8P1 target, neither of which is
 > available in this checkout. The field offsets, sizes and constants are taken
-> directly from `ra8_npu_blob.h`; regenerate this section from a real
+> directly from `libs/ra8_hal/src/internal/npu_loader.zig`; regenerate this section from a real
 > `vela_gen.py` output when an RA8P1 toolchain is at hand.
 
 ---
@@ -443,8 +443,8 @@ and delete the old path. There is no dual-version loader.
 
 ## See also
 
-- `ra8_npu_blob.h` -- the format constants and word indices specified here
-- `ra8_npu_loader.h` -- turns a validated blob into an `ra8_npu_job_t`
+- `libs/ra8_hal/src/internal/npu_loader.zig` -- format constants, validation, and turning a validated blob into an `ra8_npu_job_t`
+- `libs/ra8_hal/src/npu_loader_abi.zig` -- ABI boundary exports
 - `tools/vela/src/vela_gen.py` -- the producing tool
 - @ref md_docs_2formats_2ROT1 -- the signed wrapper to use when a model must be
   authentic and not merely uncorrupted

@@ -4,7 +4,7 @@
 //! Unit tests for MIPI CSI-2 receiver status paths, FIFO and dispatch.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_t_vc_slots: usize = 17;
 const k_t_vc_broadcast: u8 = 0xFF;

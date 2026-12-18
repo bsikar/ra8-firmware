@@ -13,7 +13,7 @@ const sc = @import("scratch.zig");
 
 pub const Error = r.Error;
 pub const Reader = r.Reader;
-pub const Cursor = r.Cursor;
+const Cursor = r.Cursor;
 pub const Scratch = sc.Scratch;
 
 /// Maximum compound glyph recursion depth.

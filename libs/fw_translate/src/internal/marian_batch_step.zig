@@ -14,8 +14,8 @@ pub const Error = bp.Error;
 pub const TmntView = cont.TmntView;
 pub const ShortlistView = cont.ShortlistView;
 pub const MarianHeader = cont.MarianHeader;
-pub const BatchPlan = bp.BatchPlan;
-pub const BatchMem = bp.BatchMem;
+const BatchPlan = bp.BatchPlan;
+const BatchMem = bp.BatchMem;
 pub const SlotState = bp.SlotState;
 pub const LaneRef = bp.LaneRef;
 

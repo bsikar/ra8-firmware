@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # io_blockdev_cache_demo
 
 Maintained consumer for the `ra8_io` caching block device, the write-through LRU
-sector-cache decorator declared in `libs/ra8_io/inc/ra8_io_blockdev_cache.h`.
+sector-cache decorator declared in `libs/ra8_io/src/`.
 It closes a gap: the
 cache compiles into every image that links `ra8_io`, but its only non-test
 caller was `hw_validated/hil/ra8_io_cache_demo`.

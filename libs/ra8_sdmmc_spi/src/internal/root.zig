@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure protocol core of the SPI-mode SD card driver (`ra8_sdmmc_spi`),
-//! ported from `src/ra8_sdmmc_spi.c`. Everything here is a total function
+//!. Everything here is a total function
 //! over bytes: the two CRC generators, command-frame serialization, R1
 //! decoding, CSD capacity decoding and card classification. No transport
 //! callback and no logging reaches this file, so every rule below is
@@ -29,7 +29,7 @@ pub const err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// Public limits from `inc/ra8_sdmmc_spi.h`.
+/// Public limits.
 pub const block_size: u32 = 512;
 pub const cmd_frame_bytes: u32 = 6;
 pub const csd_response_len: u32 = 16;
@@ -301,7 +301,7 @@ pub fn wakeIdleBytes() u32 {
 }
 
 // ---------------------------------------------------------------------------
-// Block I/O decisions (from `src/ra8_sdmmc_spi_io.c`)
+// Block I/O decisions
 // ---------------------------------------------------------------------------
 
 /// `ra8_sdmmc_spi_sci_pins_t`: four `ra8_port_pin_t` (a `uint16_t` enum).

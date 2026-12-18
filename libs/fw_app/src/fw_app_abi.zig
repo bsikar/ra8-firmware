@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_app/inc/fw_app.h`. The table arithmetic and
+//! Exported ABI membrane for `fw_app`. The table arithmetic and
 //! the back-stack rule live in `internal/root.zig`; this file owns the
 //! exported symbols, the caller-owned struct layouts, the pointer guards in
 //! their original order, the `ra8_err_t` mapping, and the diagnostic lines the
@@ -430,7 +430,7 @@ pub export fn fw_app_uninstall(reg: ?*Registry, id: u16) callconv(.c) u16 {
 }
 
 // ============================================================================
-// `.ra8app` container format (`inc/ra8_appimg.h`)
+// `.ra8app` container format
 // ============================================================================
 
 /// The `.ra8app` file header, as laid out on disk (`ra8_appimg_header_t`).
@@ -629,7 +629,7 @@ pub export fn ra8_appimg_capabilities_permitted(
 }
 
 // ============================================================================
-// `.ra8app` admission gate (`inc/ra8_appimg_verify.h`)
+// `.ra8app` admission gate
 // ============================================================================
 
 /// Describe the signed material of an already-parsed image.

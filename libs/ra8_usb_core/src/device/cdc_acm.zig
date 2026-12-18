@@ -11,8 +11,8 @@ const desc = @import("../core/descriptor.zig");
 const dcd_mod = @import("../hal/dcd.zig");
 const dev_stack = @import("stack.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const Dcd = dcd_mod.Dcd;
+const UsbError = ch9.UsbError;
+const Dcd = dcd_mod.Dcd;
 
 /// CDC-ACM PSTN class requests.
 pub const CdcRequest = struct {

@@ -6,6 +6,7 @@
 
 const common = @import("abi_common.zig");
 const pprn = @import("internal/usb_pprn.zig");
+const pvnd = @import("internal/usb_pvnd.zig");
 
 const tag = "USBPPRN";
 
@@ -81,10 +82,10 @@ export fn ra8_usb_pprn_get_port_status(out: ?*u8) u16 {
     return state.getPortStatus(C{}, out);
 }
 
-export fn ra8_usb_pprn_attach_setup_handler(cb: ?pprn.SetupFn, ctx: ?*anyopaque) u16 {
+export fn ra8_usb_pprn_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
     return state.attachSetupHandler(cb, ctx);
 }
 
-export fn ra8_usb_pprn_handle_setup(setup: ?*const pprn.Setup) u16 {
+export fn ra8_usb_pprn_handle_setup(setup: ?*const pvnd.Setup) u16 {
     return state.handleSetup(C{}, setup);
 }

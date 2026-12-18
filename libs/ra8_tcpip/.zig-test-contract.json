@@ -1,10 +1,9 @@
 {
   "test_roots": [
-    "tests/packet_pool_test.zig",
+    "src/root.zig",
     "tests/checksum_arp_ip_test.zig",
     "tests/icmp_udp_test.zig",
     "tests/dhcp_dns_test.zig",
-    "tests/tcp_test.zig",
     "tests/virtual_net_test.zig",
     "tests/fuzz_test.zig"
   ],
@@ -29,8 +28,6 @@
     "tests/fuzz_corpus.zig",
     "tests/fuzz_test.zig",
     "tests/icmp_udp_test.zig",
-    "tests/packet_pool_test.zig",
-    "tests/tcp_test.zig",
     "tests/virtual_net_test.zig"
   ],
   "minimum_tests": 30

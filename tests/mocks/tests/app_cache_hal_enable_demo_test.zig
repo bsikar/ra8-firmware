@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_cache_hal_enable_demo.c`.
+//! Host mock integration tests for `app_cache_hal_enable_demo`.
 //! Exercises the `cache_hal_enable_demo` boot sequence and cacheable-SRAM round-trip.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 const k_a_ccr: usize = 0xE000ED14;

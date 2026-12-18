@@ -4,7 +4,7 @@
 //! Unit tests for the I2C (RIIC) controller driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_payload_byte: u8 = 0xA5;
 const k_payload_byte_alt: u8 = 0x12;
@@ -31,7 +31,7 @@ const s_payload = [_]u8{ k_byte_a, k_byte_b };
 
 fn primeStatus(channel: u8) void {
     const reg = c.ra8_i2c_regs(channel);
-    reg.*.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_tdre) |
+    reg.?.*.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_tdre) |
         @as(u8, c.k_ra8_i2c_msk_icsr2_tend) |
         @as(u8, c.k_ra8_i2c_msk_icsr2_rdrf);
 }
@@ -48,7 +48,7 @@ fn i2cNackHook() callconv(.c) void {
     const reg = c.ra8_i2c_regs(s_nack_ch);
     if (reg != null) {
         const inject: u8 = @as(u8, c.k_ra8_i2c_msk_icsr2_tdre) | @as(u8, c.k_ra8_i2c_msk_icsr2_nackf);
-        reg.*.ICSR2 = reg.*.ICSR2 | inject;
+        reg.?.*.ICSR2 = reg.?.*.ICSR2 | inject;
     }
 }
 
@@ -64,14 +64,14 @@ fn i2cNackHookDisarm() void {
 fn i2cHoldBusBusyHook() callconv(.c) void {
     const reg = c.ra8_i2c_regs(k_ch0);
     if (reg != null) {
-        reg.*.ICCR2 = reg.*.ICCR2 | @as(u8, c.k_ra8_i2c_msk_iccr2_bbsy);
+        reg.?.*.ICCR2 = reg.?.*.ICCR2 | @as(u8, c.k_ra8_i2c_msk_iccr2_bbsy);
     }
 }
 
 fn i2cCompleteRestartHook() callconv(.c) void {
     const reg = c.ra8_i2c_regs(k_ch0);
     if (reg != null) {
-        reg.*.ICCR2 = reg.*.ICCR2 & ~@as(u8, c.k_ra8_i2c_msk_iccr2_rs);
+        reg.?.*.ICCR2 = reg.?.*.ICCR2 & ~@as(u8, c.k_ra8_i2c_msk_iccr2_rs);
     }
 }
 
@@ -79,9 +79,9 @@ test "ra8_i2c_init: ICE set, bit rate programmed" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch1, &s_i2c_cfg));
     const reg = c.ra8_i2c_regs(k_ch1);
-    try std.testing.expect((reg.*.ICCR1 & @as(u8, c.k_ra8_i2c_msk_iccr1_ice)) != 0);
-    try std.testing.expect(reg.*.ICBRL != 0);
-    try std.testing.expect(reg.*.ICBRH != 0);
+    try std.testing.expect((reg.?.*.ICCR1 & @as(u8, c.k_ra8_i2c_msk_iccr1_ice)) != 0);
+    try std.testing.expect(reg.?.*.ICBRL != 0);
+    try std.testing.expect(reg.?.*.ICBRH != 0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_deinit(k_ch1));
 }
 
@@ -116,7 +116,7 @@ test "ra8_i2c_init: Fm+ sets ICFER.FMPE" {
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch2, &cfg));
     const reg = c.ra8_i2c_regs(k_ch2);
-    try std.testing.expect((reg.*.ICFER & @as(u8, c.k_ra8_i2c_msk_icfer_fmpe)) != 0);
+    try std.testing.expect((reg.?.*.ICFER & @as(u8, c.k_ra8_i2c_msk_icfer_fmpe)) != 0);
 }
 
 test "ra8_i2c_set_clock: reprograms divider" {
@@ -136,7 +136,7 @@ test "ra8_i2c_set_clock: reprograms divider" {
     const reg = c.ra8_i2c_regs(k_ch0);
     try std.testing.expectEqual(
         k_cks_max,
-        (reg.*.ICMR1 >> @intCast(c.k_ra8_i2c_icmr1_cks_pos)) & k_cks_max,
+        (reg.?.*.ICMR1 >> @intCast(c.k_ra8_i2c_icmr1_cks_pos)) & k_cks_max,
     );
 }
 
@@ -154,7 +154,7 @@ test "ra8_i2c_write: write + STOP success" {
         c.ra8_i2c_write(k_ch0, k_periph, &s_payload, s_payload.len, true),
     );
     const reg = c.ra8_i2c_regs(k_ch0);
-    try std.testing.expect((reg.*.ICCR2 & @as(u8, c.k_ra8_i2c_msk_iccr2_sp)) != 0);
+    try std.testing.expect((reg.?.*.ICCR2 & @as(u8, c.k_ra8_i2c_msk_iccr2_sp)) != 0);
 }
 
 test "ra8_i2c_write: STOP waits through a staged busy bus" {
@@ -180,7 +180,7 @@ test "ra8_i2c_write: BBSY set rejects transfer" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICCR2 = c.k_ra8_i2c_msk_iccr2_bbsy;
+    reg.?.*.ICCR2 = c.k_ra8_i2c_msk_iccr2_bbsy;
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_i2c_write(k_ch0, k_periph, &s_payload, 1, true));
 }
 
@@ -189,11 +189,11 @@ test "ra8_i2c_read: multi-byte read + STOP" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     primeStatus(k_ch0);
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICDRR = k_rx_byte;
+    reg.?.*.ICDRR = k_rx_byte;
     var buf: [3]u8 = @splat(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_read(k_ch0, k_periph, &buf, buf.len));
     try std.testing.expectEqual(k_rx_byte, buf[0]);
-    try std.testing.expect((reg.*.ICCR2 & @as(u8, c.k_ra8_i2c_msk_iccr2_sp)) != 0);
+    try std.testing.expect((reg.?.*.ICCR2 & @as(u8, c.k_ra8_i2c_msk_iccr2_sp)) != 0);
 }
 
 test "ra8_i2c_read: single-byte read" {
@@ -201,9 +201,9 @@ test "ra8_i2c_read: single-byte read" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     primeStatus(k_ch0);
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICDRR = k_rx_byte;
+    reg.?.*.ICDRR = k_rx_byte;
     var b: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_read(k_ch0, k_periph, &b, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_read(k_ch0, k_periph, @ptrCast(&b), 1));
     try std.testing.expectEqual(k_rx_byte, b);
 }
 
@@ -211,9 +211,9 @@ test "ra8_i2c_read: null / range / zero len rejected" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     var b: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i2c_read(k_ch_oor, k_periph, &b, 1));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i2c_read(k_ch_oor, k_periph, @ptrCast(&b), 1));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_i2c_read(k_ch0, k_periph, null, 1));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i2c_read(k_ch0, k_periph, &b, 0));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i2c_read(k_ch0, k_periph, @ptrCast(&b), 0));
 }
 
 test "ra8_i2c_scan: ACK reported" {
@@ -229,7 +229,7 @@ test "ra8_i2c_scan: NACK reported" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre;
+    reg.?.*.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre;
     i2cNackHookArm(k_ch0);
     var acked: bool = true;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_scan(k_ch0, k_periph, &acked));
@@ -248,7 +248,7 @@ test "ra8_i2c_get_errors / clear_errors" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_al) | @as(u8, c.k_ra8_i2c_msk_icsr2_nackf);
+    reg.?.*.ICSR2 = @as(u8, c.k_ra8_i2c_msk_icsr2_al) | @as(u8, c.k_ra8_i2c_msk_icsr2_nackf);
     var mask: u8 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_get_errors(k_ch0, &mask));
     try std.testing.expect((mask & @as(u8, c.k_ra8_i2c_err_arb_lost)) != 0);
@@ -297,7 +297,7 @@ test "i2c MC/DC: transfer combined write+read happy path" {
     primeStatus(k_ch0);
     const reg = c.ra8_i2c_regs(k_ch0);
     c.ra8_fake_mmio_set_poll_hook(i2cCompleteRestartHook);
-    reg.*.ICDRR = k_rx_byte;
+    reg.?.*.ICDRR = k_rx_byte;
     var wr_buf = [_]u8{k_payload_byte_alt};
     var rd_buf: [2]u8 = @splat(0);
     try std.testing.expectEqual(
@@ -325,9 +325,9 @@ test "ra8_i2c_read: RDRF timeout halts drain loop" {
     prep();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i2c_init(k_ch0, &s_i2c_cfg));
     const reg = c.ra8_i2c_regs(k_ch0);
-    reg.*.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre;
+    reg.?.*.ICSR2 = c.k_ra8_i2c_msk_icsr2_tdre;
     var b: u8 = 0;
-    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_i2c_read(k_ch0, k_periph, &b, 1));
+    try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_i2c_read(k_ch0, k_periph, @ptrCast(&b), 1));
 }
 
 test "i2c MC/DC: scan address-error AND" {

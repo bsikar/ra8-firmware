@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "src/internal/root.zig",
     "tests/abi_test.zig",
     "tests/backends_test.zig"
   ],
@@ -13,7 +13,6 @@
     "src/codec_jpeg_sw.zig",
     "src/backends.zig",
     "src/root.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
     "tests/backends_test.zig"
   ],

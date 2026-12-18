@@ -76,7 +76,6 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
@@ -87,14 +86,7 @@ pub fn build(b: *std.Build) void {
     });
     implementation_module.addOptions("build_options", test_options);
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
     const run_internal_tests = b.addRunArtifact(internal_tests);
 
     // The membrane, compiled as its own test roots so both the internal

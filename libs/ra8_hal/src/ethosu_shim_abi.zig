@@ -4,7 +4,7 @@
 //! C ABI exports for the Arm ethos-u-core-driver adapter over ra8_npu
 //! (internal/ethosu_shim.zig, RA8FW-573). Built as its own object in
 //! libra8_hal.a, so only an image that calls ethosu_* (the RA8P1 TFLite
-//! Ethos-U operator) pulls it in; ra8_npu itself is still C.
+//! Ethos-U operator) pulls it in.
 
 const common = @import("abi_common.zig");
 const shim = @import("internal/ethosu_shim.zig");

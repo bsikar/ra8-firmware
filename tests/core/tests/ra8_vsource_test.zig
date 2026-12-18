@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Unit tests for the fw_mem object-source registry (Layer 1).
-//! Ported from `tests/core/src/test_ra8_vsource.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_t_store_stride: u32 = 7;
 const k_t_xip_mask: u8 = 0xA5;

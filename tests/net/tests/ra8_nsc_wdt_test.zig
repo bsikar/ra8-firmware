@@ -4,7 +4,7 @@
 //! Unit tests for the secure-side watchdog NSC veneers (ra8_nsc_wdt.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_t_wdtrr_sentinel: u8 = 0x42;
 

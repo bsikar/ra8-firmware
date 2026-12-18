@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_stream_ram.h (RA8FW-698): a stream backend that
+//! Exported ABI of `ra8_io_stream_ram` (RA8FW-698): a stream backend that
 //! captures written bytes into a caller-owned buffer. Replaces
 //! ra8_io_stream_ram.c, which is deleted. The vtable is bound through
 //! ra8_io_stream_bind in ra8_io_stream_abi.zig.
@@ -25,8 +25,7 @@ pub const State = extern struct {
 
 const stream_if = @import("fw_if").stream;
 
-pub const WriteFn = stream_if.WriteFn;
-pub const FlushFn = stream_if.FlushFn;
+const WriteFn = stream_if.WriteFn;
 pub const Iface = stream_if.Iface;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;

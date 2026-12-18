@@ -4,7 +4,7 @@
 //! Extended unit tests for ra8_cgc.c covering previously uncovered paths.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_cgc_ext_all_oscsf: u8 = 0xFF;
 const k_cgc_ext_second_wait: u32 = 1;

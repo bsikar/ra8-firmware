@@ -38,7 +38,7 @@ opened" page; it never aborts the book.
 ## 2. XHTML element subset (rendered)
 
 The `reflow` v1 tokenizer recognizes the tags below
-(`apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.c`). This list is the **ratified element
+(`apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.zig`). This list is the **ratified element
 contract**:
 
 - **Block:** `<p>`, `<h1>`..`<h6>`, `<blockquote>`, `<ul>`, `<ol>`, `<li>`, `<hr>`.
@@ -113,8 +113,8 @@ Each unsupported feature has one defined behavior. None is undefined.
 | Contract clause | Source of truth |
 |-----------------|-----------------|
 | Container / package | `apps/shared_libs/fw_epub/` |
-| Element subset + flow-through | `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.c` (tag table) |
-| Block/heading/inline layout | `apps/shared_libs/fw_reflow/src/reflow_layout.c` |
+| Element subset + flow-through | `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.zig` (tag table) |
+| Block/heading/inline layout | `apps/shared_libs/fw_reflow/src/reflow_layout.zig` |
 | v2 CSS/box layout | `apps/shared_libs/fw_layout/` (`fw_reflow_v2`) |
 
 Changes to the accepted element set or a degradation behavior must update this

@@ -1,14 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Archive root for the Zig half of `fw_widget`: the one file that says which
-//! membranes this library publishes. It holds no code of its own, so each
-//! membrane below stays a single-purpose file and porting the next widget
-//! translation unit adds one line here instead of growing a sibling.
-//!
-//! The existing widget C ABI stays stable; a debug-only channel is optional. no C translation unit is left in this library;
-//! its C consumers elsewhere in the tree link every one of these symbols out
-//! of the archive.
+//! Archive root for `fw_widget`: lists every widget ABI membrane published
+//! by this library while keeping each widget in its own single-purpose file.
 
 /// The widget tree's shared published C types, mirrored once.
 pub const types = @import("widget_abi_types.zig");

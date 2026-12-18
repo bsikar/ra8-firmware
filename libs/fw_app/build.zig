@@ -1,15 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_app`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_app.h`,
-//! `inc/ra8_appimg.h` and `inc/ra8_appimg_verify.h` C ABIs; the `test` step
-//! covers the registry core, the `.ra8app` format, the admission gate and the
-//! ABI membrane.
-//!
-//! There is no build option here, deliberately: the C translation unit this
-//! replaces took no `-D` of its own, so adding one would widen the library's
-//! contract rather than port it.
+//! Build graph for `fw_app`: the app registry core, `.ra8app` container
+//! format, admission gate, and exported ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -44,7 +37,6 @@ pub fn build(b: *std.Build) void {
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

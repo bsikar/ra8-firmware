@@ -1,12 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_ota`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_ota.h` and
-//! `src/fw_ota_internal.h`; the `test` step covers the pure scanners, the
-//! parsing membrane and the orchestration/verify state machine.
-//!
-//! No build options: nothing in this cluster is configured at compile time.
+//! Build graph for `fw_ota`: the manifest scanners, parsing membrane, and
+//! OTA orchestration/verification state machine.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -69,7 +65,6 @@ pub fn build(b: *std.Build) void {
         }),
     });
     library.root_module.addObject(reset_hook_object);
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

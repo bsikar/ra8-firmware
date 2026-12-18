@@ -4,7 +4,7 @@
 //! Unit tests for the Armv8-M SAU partition helper (ra8_sau.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_sau_region_base: u32 = 0x22100000;
 const k_test_sau_region_size: u32 = 0x00001000;

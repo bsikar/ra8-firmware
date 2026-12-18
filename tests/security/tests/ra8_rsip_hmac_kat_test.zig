@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_tc2_data_len: u32 = 28;
 const k_t_tc6_data_len: u32 = 54;

@@ -104,12 +104,10 @@ fn registerTests(
     c6link_mod: *std.Build.Module,
 ) void {
     const test_step = b.step("test", "Run all ra8_ble_host unit, loopback, port, and fuzz tests");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "unit", .root_module = ble_module })).step);
+
     const suites = [_]struct { name: []const u8, root: []const u8 }{
-        .{ .name = "hci", .root = "tests/hci_test.zig" },
-        .{ .name = "l2cap", .root = "tests/l2cap_test.zig" },
         .{ .name = "att_gatt", .root = "tests/att_gatt_test.zig" },
-        .{ .name = "gap", .root = "tests/gap_test.zig" },
-        .{ .name = "smp", .root = "tests/smp_test.zig" },
         .{ .name = "loopback", .root = "tests/loopback_test.zig" },
         .{ .name = "fuzz", .root = "tests/fuzz_test.zig" },
     };

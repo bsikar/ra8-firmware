@@ -4,7 +4,7 @@
 //! Unit tests for the UTF-8 <-> UTF-16LE codec and exFAT up-case folding.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_ut_units: usize = 32;
 const k_ut_bytes: usize = 128;

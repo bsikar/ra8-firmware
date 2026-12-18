@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_flash.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_flash_img_compat");
 const soc = @import("soc_ra8");
 
 const k_flash_cfg_mrefreq_mhz: u8 = 0xFF;

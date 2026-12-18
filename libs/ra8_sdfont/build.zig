@@ -1,11 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `ra8_sdfont`. CMake consumes the
-//! installed static library through the unchanged `inc/ra8_sdfont.h` C ABI.
-//!
-//! The archive leaves the pin, SPI, SD and filesystem symbols unresolved: they
-//! are link-time seams satisfied by the ring below, exactly as the C was.
+//! Build graph for `ra8_sdfont`: installs the static ABI archive and runs
+//! inline host unit tests for the policy and ABI layout modules.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -39,25 +36,18 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_sdfont tests");
 
-    // The membrane and the bus half name pin, SPI, SD and filesystem symbols
-    // that only resolve in a firmware link, so the host suite covers the two
-    // files that have no externs: the policy and the published layouts.
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
-        .{ .name = "policy", .source = "src/internal/policy.zig", .root = "tests/policy_test.zig" },
-        .{ .name = "abi_types", .source = "src/internal/abi_types.zig", .root = "tests/abi_test.zig" },
+    // The membrane and bus half reference firmware link-time seams, so host
+    // unit tests cover the pure policy and ABI layout files directly.
+    const test_sources = [_][]const u8{
+        "src/internal/policy.zig",
+        "src/internal/abi_types.zig",
     };
-    for (units) |unit| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(unit.source),
-            .target = target,
-            .optimize = optimize,
-        });
+    for (test_sources) |source| {
         const test_module = b.createModule(.{
-            .root_source_file = b.path(unit.root),
+            .root_source_file = b.path(source),
             .target = target,
             .optimize = optimize,
         });
-        test_module.addImport(unit.name, under_test);
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }

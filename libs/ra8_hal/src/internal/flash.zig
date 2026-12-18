@@ -25,9 +25,9 @@ pub const off_mentryr: u16 = 0x2084;
 pub const off_mcmdr: u16 = 0x20A0;
 pub const off_mrpsc: u16 = 0x2800;
 pub const off_mrcpc0: u16 = 0x3000;
-pub const off_mrcpc1: u16 = 0x3004;
-pub const off_mrcbprot0: u16 = 0x3008;
-pub const off_mrcbprot1: u16 = 0x300C;
+const off_mrcpc1: u16 = 0x3004;
+const off_mrcbprot0: u16 = 0x3008;
+const off_mrcbprot1: u16 = 0x300C;
 pub const off_mrcps: u16 = 0x3010;
 pub const off_mrcflr: u16 = 0x3030;
 pub const off_mrceecc: u16 = 0x3804;
@@ -47,9 +47,9 @@ pub const mrceecc_key_shift: u16 = 0xC000;
 pub const mrcdecc_dececen: u16 = 0x0002;
 pub const mrcdecc_key_shift: u16 = 0x8C00;
 
-pub const mrcps_abufemp: u8 = 0x20;
-pub const mrcps_abuffull: u8 = 0x40;
-pub const mrcps_prgbsyc: u8 = 0x80;
+const mrcps_abufemp: u8 = 0x20;
+const mrcps_abuffull: u8 = 0x40;
+const mrcps_prgbsyc: u8 = 0x80;
 pub const mrcps_errors: u8 = 0x03;
 
 pub const mastat_cmdlk: u8 = 0x10;
@@ -65,11 +65,11 @@ pub const mentryr_pcka: u16 = 0x0040;
 pub const mrpsc_mhspen: u8 = 0x01;
 pub const mrcpc0_enable: u16 = 0x8601;
 pub const mrcpc0_disable: u16 = 0x8600;
-pub const mrcpc1_enable: u16 = 0x6801;
+const mrcpc1_enable: u16 = 0x6801;
 pub const mrcpc1_disable: u16 = 0x6800;
 
 pub const mrcbprot0_lock: u16 = 0x8800;
-pub const mrcbprot0_unlock: u16 = 0x8801;
+const mrcbprot0_unlock: u16 = 0x8801;
 pub const mrcbprot1_lock: u16 = 0x4400;
 pub const mrcbprot1_unlock: u16 = 0x4401;
 
@@ -175,7 +175,7 @@ pub fn windowAllows(addr: usize, len: u32, win_low: usize, win_high: usize) bool
     return true;
 }
 
-pub fn validateWriteBlock(mram_addr: u32, len: u32, win_low: usize, win_high: usize) u16 {
+fn validateWriteBlock(mram_addr: u32, len: u32, win_low: usize, win_high: usize) u16 {
     if (len == 0 or len > write_size_bytes) return k_ra8_err_invalid_arg;
     const end_excl: u64 = @as(u64, mram_addr) + @as(u64, len);
     const code_lo: u64 = code_start;
@@ -206,4 +206,54 @@ pub fn bufferReady(mrcps: u8) bool {
 
 pub fn commitDone(mrcps: u8) bool {
     return (mrcps & mrcps_abufemp) != 0 and (mrcps & mrcps_prgbsyc) == 0;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const flash = @This();
+
+test "freq and ecc register words" {
+    try std.testing.expectEqual(@as(u32, 0x1E00_00FA), flash.mrcfreqWord(250));
+    try std.testing.expectEqual(@as(u32, 0xE100_007D), flash.mrefreqWord(125));
+    try std.testing.expectEqual(@as(u16, 0xC001), flash.mrceeccWord(true));
+    try std.testing.expectEqual(@as(u16, 0xC000), flash.mrceeccWord(false));
+    try std.testing.expectEqual(@as(u16, 0x8C02), flash.mrcdeccWord(true));
+    try std.testing.expectEqual(@as(u16, 0x8C00), flash.mrcdeccWord(false));
+    try std.testing.expect(flash.validateInitFreq(250, 125));
+    try std.testing.expect(!flash.validateInitFreq(251, 125));
+    try std.testing.expect(!flash.validateInitFreq(250, 126));
+}
+
+test "window allows and write block validation" {
+    try std.testing.expect(flash.windowAllows(0xFFFF_FFF0, 0x20, 0, 0));
+    try std.testing.expect(flash.windowAllows(0x0200_0100, 32, 0x0200_0100, 0x0200_0200));
+    try std.testing.expect(!flash.windowAllows(0x0200_01F0, 32, 0x0200_0100, 0x0200_0200));
+
+    try std.testing.expectEqual(flash.k_ra8_ok, flash.validateWriteBlock(0x0200_0000, 32, 0, 0));
+    try std.testing.expectEqual(flash.k_ra8_err_invalid_arg, flash.validateWriteBlock(0x0200_0000, 0, 0, 0));
+    try std.testing.expectEqual(flash.k_ra8_err_invalid_arg, flash.validateWriteBlock(0x0200_0010, 32, 0, 0));
+    try std.testing.expectEqual(flash.k_ra8_err_out_of_range, flash.validateWriteBlock(0x0200_0000, 32, 0x0200_1000, 0x0200_2000));
+}
+
+test "program gate, block protect, lock_set and mrcps helpers" {
+    const s_en = flash.programGateReg(flash.world_s, true);
+    try std.testing.expectEqual(flash.off_mrcpc1, s_en.off);
+    try std.testing.expectEqual(flash.mrcpc1_enable, s_en.value);
+
+    const ns_dis = flash.blockProtectReg(flash.world_ns, false);
+    try std.testing.expectEqual(flash.off_mrcbprot0, ns_dis.off);
+    try std.testing.expectEqual(flash.mrcbprot0_unlock, ns_dis.value);
+
+    try std.testing.expectEqual(@as(?u16, flash.off_mrcbprot0), flash.lockSetReg(0x0200_0000, 0x8801));
+    try std.testing.expectEqual(@as(?u16, flash.off_mrcbprot1), flash.lockSetReg(0x0208_0000, 0x4401));
+    try std.testing.expectEqual(@as(?u16, null), flash.lockSetReg(0x01FF_FFFF, 0x8801));
+    try std.testing.expectEqual(@as(?u16, null), flash.lockSetReg(0x0200_0000, 0x1200));
+
+    try std.testing.expect(flash.bufferReady(0));
+    try std.testing.expect(!flash.bufferReady(flash.mrcps_prgbsyc));
+    try std.testing.expect(!flash.bufferReady(flash.mrcps_abuffull));
+    try std.testing.expect(flash.commitDone(flash.mrcps_abufemp));
+    try std.testing.expect(!flash.commitDone(0));
+    try std.testing.expect(!flash.commitDone(flash.mrcps_abufemp | flash.mrcps_prgbsyc));
 }

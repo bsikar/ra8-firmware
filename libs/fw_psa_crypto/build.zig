@@ -1,25 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_psa_crypto`. CMake consumes
-//! the installed static library through the unchanged `inc/fw_psa_crypto.h`.
+//! Build graph for `fw_psa_crypto`.
 //!
-//! One build option, `off-target`, carries the C's `RA8_OFF_TARGET` switch and
-//! picks which backend module the facade imports: the software stand-ins in
-//! `src/internal/backend_fake.zig`, or the real TF-PSA-Crypto binding in
-//! `src/internal/backend_psa.zig`. It defaults from the target, so a hosted
-//! build gets the stand-ins and a freestanding build gets PSA without CMake
-//! passing anything.
-//!
-//! The on-target backend reaches the vendored headers through translate-c: the
-//! build writes a one-line `#include <psa/crypto.h>` and translates it into the
-//! `psa_h` module. The include roots and the two config-file defines below
-//! mirror what `cmake/mbedtls.cmake` already gives the C compiler.
+//! One build option, `off-target`, selects which backend module the facade
+//! imports: the software stand-ins in `src/internal/backend_fake.zig`, or the
+//! real TF-PSA-Crypto binding in `src/internal/backend_psa.zig`. It defaults
+//! from the target so hosted builds use stand-ins and freestanding builds use
+//! the PSA backend.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-/// Package (pinned in build.zig.zon) and the include root inside it.
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
         .default_target = ra8_build.hostDefaultTargetQuery(b),
@@ -62,43 +54,12 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig fw_psa_crypto tests");
-
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
-        .{ .name = "fake", .source = "src/internal/fake.zig", .root = "tests/fake_test.zig" },
-        .{ .name = "pool", .source = "src/internal/pool.zig", .root = "tests/pool_test.zig" },
-        .{ .name = "guard", .source = "src/internal/guard.zig", .root = "tests/guard_test.zig" },
-        .{ .name = "psa_map", .source = "src/internal/psa_map.zig", .root = "tests/psa_map_test.zig" },
-    };
-    for (units) |unit| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(unit.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(unit.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(unit.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
-
-    // The facade carries the backend switch, so it needs the build options
-    // rather than riding the loop above.
     const facade_module = b.createModule(.{
         .root_source_file = b.path("src/internal/facade.zig"),
         .target = target,
         .optimize = optimize,
     });
     facade_module.addOptions("build_config", build_options);
-    const facade_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/facade_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    facade_test_module.addImport("facade", facade_module);
-    const facade_tests = b.addTest(.{ .root_module = facade_test_module });
+    const facade_tests = b.addTest(.{ .root_module = facade_module });
     test_step.dependOn(&b.addRunArtifact(facade_tests).step);
 }

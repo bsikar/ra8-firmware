@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/core/src/test_ra8_log_host_safety.c`.
-
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 test "unbound hosted logger drops without ITM access" {
     _ = std;

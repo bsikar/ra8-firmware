@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_camera.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const soc = @import("soc_ra8");
 const cam = @import("fw_camera");
 const cam_io = @import("fw_camera_io");

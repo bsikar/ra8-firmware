@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Vectors for the RA8 chip adapter behind the neutral clock port.
-//! Ported from `tests/if/src/test_fw_if_clock_ra8.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const soc = @import("soc_ra8");
 
 const k_resolvable = [_]c.fw_clock_module_kind_t{

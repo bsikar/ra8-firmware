@@ -6,8 +6,8 @@
 const ceu_regs = @import("ceu_init_regs.zig");
 const dma = @import("dma.zig");
 
-pub const Config = ceu_regs.Config;
-pub const ByteSwap = ceu_regs.ByteSwap;
+const Config = ceu_regs.Config;
+const ByteSwap = ceu_regs.ByteSwap;
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -17,7 +17,7 @@ pub const hw_timeout: u16 = 0x203;
 pub const null_ptr: u16 = 0x504;
 
 pub const base_addr: usize = 0x4034_8000;
-pub const plane_b_off: usize = 0x1000;
+const plane_b_off: usize = 0x1000;
 pub const mstp_ceu: u16 = (2 << 8) | 16;
 pub const reset_spin: u32 = 256;
 pub const align_mask: usize = 7;
@@ -39,9 +39,9 @@ pub const off_cbdsr: usize = 0x004C;
 pub const off_cfwcr: usize = 0x005C;
 pub const off_clfcr: usize = 0x0060;
 pub const off_cdocr: usize = 0x0064;
-pub const off_ceier: usize = 0x0070;
+const off_ceier: usize = 0x0070;
 pub const off_cetcr: usize = 0x0074;
-pub const off_cstsr: usize = 0x007C;
+const off_cstsr: usize = 0x007C;
 pub const off_cdssr: usize = 0x0084;
 pub const off_cdayr2: usize = 0x0090;
 pub const off_cdacr2: usize = 0x0094;
@@ -61,9 +61,9 @@ pub const clfcr_lpf: u32 = 1 << 0;
 pub const cdocr_cobs: u32 = 1 << 0;
 pub const cdocr_cows: u32 = 1 << 1;
 pub const cdocr_cols: u32 = 1 << 2;
-pub const cstsr_cpton: u32 = 1 << 0;
+const cstsr_cpton: u32 = 1 << 0;
 pub const cstsr_cpfld: u32 = 1 << 16;
-pub const cstsr_crst: u32 = 1 << 24;
+const cstsr_crst: u32 = 1 << 24;
 
 pub const EventFn = *const fn (ctx: ?*anyopaque, event_mask: u32) callconv(.c) void;
 
@@ -105,7 +105,7 @@ fn isAligned(ptr: ?[*]u8) bool {
 
 pub fn validateBuffers(b: *const Buffers) u16 {
     const ptrs = [_]?[*]u8{
-        b.y_top, b.c_top, b.y_bottom, b.c_bottom,
+        b.y_top,   b.c_top,   b.y_bottom,   b.c_bottom,
         b.y_top_2, b.c_top_2, b.y_bottom_2, b.c_bottom_2,
     };
     for (ptrs) |p| {
@@ -301,7 +301,7 @@ pub fn planeBProgram(hw: anytype, bufs_opt: ?*const Buffers) u16 {
         if (err != ok) return err;
     }
     const mirror_offs = [_]usize{
-        off_camor, off_capwr, off_cflcr, off_cfszr, off_cdwdr, off_cdayr, off_cdacr, off_cdbyr,
+        off_camor, off_capwr, off_cflcr, off_cfszr, off_cdwdr,  off_cdayr,  off_cdacr,  off_cdbyr,
         off_cdbcr, off_cbdsr, off_clfcr, off_cdocr, off_cdayr2, off_cdacr2, off_cdbyr2, off_cdbcr2,
     };
     for (mirror_offs) |off| {
@@ -369,4 +369,76 @@ pub fn captureStart(hw: anytype, st: *const State, num_frames: u32) u16 {
     if (num_frames == 0) capcr |= capcr_ctncp else capcr &= ~capcr_ctncp;
     hw.write32(off_capcr, capcr);
     return captureArm(hw, st, buf);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const ceu = @This();
+
+const FakeHw = struct {
+    plane_a: [64]u32 = @splat(0),
+    plane_b: [64]u32 = @splat(0),
+
+    fn sliceFor(self: anytype, off: usize) *u32 {
+        if (off >= ceu.plane_b_off) return &self.plane_b[(off - ceu.plane_b_off) / 4];
+        return &self.plane_a[off / 4];
+    }
+
+    pub fn read32(self: *const FakeHw, off: usize) u32 {
+        if (off >= ceu.plane_b_off) return self.plane_b[(off - ceu.plane_b_off) / 4];
+        return self.plane_a[off / 4];
+    }
+    pub fn write32(self: *FakeHw, off: usize, val: u32) void {
+        self.sliceFor(off).* = val;
+    }
+    pub fn waitEval(_: *const FakeHw, _: usize, _: u32, cond: bool) bool {
+        return cond;
+    }
+    pub fn mstpEnable(_: *FakeHw, _: u16) u16 {
+        return ceu.ok;
+    }
+    pub fn mstpDisable(_: *FakeHw, _: u16) u16 {
+        return ceu.ok;
+    }
+    pub fn dmacStart(_: *FakeHw, _: u8, _: anytype) u16 {
+        return ceu.ok;
+    }
+    pub fn minStrideBytes(_: *FakeHw, _: *const ceu.Config) u32 {
+        return 640;
+    }
+    pub fn programFormat(_: *FakeHw, _: *const ceu.Config) void {}
+    pub fn programGeometry(_: *FakeHw, _: *const ceu.Config) void {}
+    pub fn programDestination(_: *FakeHw, _: *const ceu.Config) void {}
+    pub fn err(_: *FakeHw, _: [*:0]const u8) void {}
+    pub fn errVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+    pub fn infoVal(_: *FakeHw, _: [*:0]const u8, _: u32) void {}
+};
+
+test "ceu init, status snapshot, capture arm, plane b mirror, dma buffer" {
+    var hw = FakeHw{};
+    var st = ceu.State{};
+    var cfg = std.mem.zeroes(ceu.Config);
+    cfg.width_px = 320;
+    cfg.height_px = 240;
+    cfg.interrupts = 0x201;
+
+    try std.testing.expectEqual(ceu.null_ptr, ceu.init(&hw, &st, null));
+    try std.testing.expectEqual(ceu.ok, ceu.init(&hw, &st, &cfg));
+    try std.testing.expectEqual(@as(u32, 0x201), hw.read32(ceu.off_ceier));
+
+    var align_buf: [64]u8 align(16) = @splat(0);
+    try std.testing.expectEqual(ceu.ok, ceu.captureArm(&hw, &st, &align_buf));
+    try std.testing.expectEqual(ceu.capsr_ce, hw.read32(ceu.off_capsr));
+
+    hw.write32(ceu.off_cstsr, ceu.cstsr_cpton | ceu.cstsr_crst);
+    var snap: ceu.Status = undefined;
+    try std.testing.expectEqual(ceu.ok, ceu.statusSnapshot(&hw, &snap));
+    try std.testing.expect(snap.capturing);
+    try std.testing.expectEqual(@as(u8, 1), snap.active_plane);
+
+    hw.write32(ceu.off_camor, 0x1234_5678);
+    try std.testing.expectEqual(ceu.ok, ceu.planeBProgram(&hw, null));
+    try std.testing.expectEqual(@as(u32, 0x1234_5678), hw.read32(ceu.plane_b_off + ceu.off_camor));
+    try std.testing.expectEqual(ceu.ok, ceu.deinit(&hw, &st));
 }

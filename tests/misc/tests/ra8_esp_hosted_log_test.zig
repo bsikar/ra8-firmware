@@ -6,7 +6,7 @@
 //! byte sink registered with `ra8_log_set_byte_sink`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_log_sink_cap: usize = 512;
 const k_t_log_dump_over: u32 = 40;

@@ -10,7 +10,7 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
   - [`MODULES.md`](MODULES.md) -- library and module structure
   - [`RING_AND_WORLD.md`](RING_AND_WORLD.md) -- architectural rings and TrustZone worlds
   - [`MEMORY_MAP.md`](MEMORY_MAP.md) -- MRAM, SRAM, ITCM, DTCM, and flash layout
-  - [`PORTS.md`](PORTS.md) -- RTOS, USB, networking, and TLS ports
+  - [`PORTS.md`](PORTS.md) -- hardware-neutral interfaces (`libs/if/`) and platform adapters
   - [`APP_API.md`](APP_API.md) -- public application boundary
   - [`DUAL_CORE.md`](DUAL_CORE.md) -- Cortex-M85 and Cortex-M33 coordination
   - [`ROOT_OF_TRUST.md`](ROOT_OF_TRUST.md) -- secure boot and key-storage architecture
@@ -19,9 +19,9 @@ and third-party reference documentation for `bsikar/ra8-firmware`.
   - [`DRIVER_STATUS.md`](DRIVER_STATUS.md) -- peripheral driver maturity
   - [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) -- vendor binary policy
 - **Language, style, and tooling**
-  - [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- C23 and Doxygen style guide
-  - [`ZIG_ABI.md`](ZIG_ABI.md) -- Zig and C ABI rules
-  - [`PAIRED_HIL_EXAMPLES.md`](PAIRED_HIL_EXAMPLES.md) -- paired C/Rust HIL example conventions
+  - [`STYLE_GUIDE.md`](STYLE_GUIDE.md) -- pure-Zig style guide, inline test marker, and file-size rules
+  - [`ZIG_ABI.md`](ZIG_ABI.md) -- Zig cross-unit and ABI boundary rules
+  - [`PAIRED_HIL_EXAMPLES.md`](PAIRED_HIL_EXAMPLES.md) -- paired HIL example conventions
   - [`TOOLCHAIN.md`](TOOLCHAIN.md) -- pinned compilers and build tools
   - [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md) -- repository-local Python setup
   - [`IDE.md`](IDE.md) -- editor integration

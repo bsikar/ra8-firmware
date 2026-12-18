@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for ra8_time.h SysTick tick counter.
+//! Unit tests for the SysTick tick counter (`fw_core.time`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 extern fn SysTick_Handler() callconv(.c) void;
 

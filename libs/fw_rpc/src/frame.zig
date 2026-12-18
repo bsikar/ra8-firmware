@@ -12,7 +12,7 @@
 const std = @import("std");
 const codec = @import("codec.zig");
 
-pub const Error = codec.Error;
+const Error = codec.Error;
 
 pub const Header = struct {
     /// Payload bytes that follow the header.

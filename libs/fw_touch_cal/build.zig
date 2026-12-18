@@ -1,13 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_touch_cal`. CMake consumes
-//! the installed static library through the unchanged `inc/fw_touch_cal.h`
-//! C ABI; the `test` step covers the affine solver and the ABI membrane.
-//!
-//! There is no build option here, and deliberately so: the C translation
-//! unit this replaces took no `-D` of its own, so adding one would widen the
-//! library's contract rather than port it.
+//! Build graph for `fw_touch_cal`: installs the static ABI archive and runs
+//! the inline unit tests covering both the affine solver and the ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -34,36 +29,13 @@ pub fn build(b: *std.Build) void {
     library.root_module.pic = true;
     b.installArtifact(library);
 
-    const implementation_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/root.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const abi_module = b.createModule(.{
+    const test_module = b.createModule(.{
         .root_source_file = b.path("src/fw_touch_cal_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
-    const abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_module.addImport("abi", abi_module);
-    const abi_tests = b.addTest(.{ .root_module = abi_test_module });
-
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
+    const unit_tests = b.addTest(.{ .root_module = test_module });
+    const run_unit_tests = b.addRunArtifact(unit_tests);
     const test_step = b.step("test", "Run Zig fw_touch_cal tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&run_unit_tests.step);
 }

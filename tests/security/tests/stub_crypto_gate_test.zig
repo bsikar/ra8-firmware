@@ -6,7 +6,7 @@
 //! crypto stubs (TRNG, key vault challenge, RSIP key-wrap).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 const rsip_ext = @import("ra8_hal_ext").rsip_ext(c);
 
 const k_stub_trng_len: usize = 32;

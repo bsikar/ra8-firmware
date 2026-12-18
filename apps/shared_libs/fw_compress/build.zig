@@ -41,13 +41,7 @@ fn addPackageTests(
         .target = target,
         .optimize = optimize,
     });
-    const abi_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/compress_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    abi_test_mod.addImport("fw_compress", sut_abi);
-    const abi_test = b.addTest(.{ .root_module = abi_test_mod });
+    const abi_test = b.addTest(.{ .root_module = sut_abi });
 
     const sut_zig = b.createModule(.{
         .root_source_file = b.path("src/compress.zig"),
@@ -116,7 +110,6 @@ pub fn build(b: *std.Build) void {
     });
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeader(b.path("inc/fw_compress.h"), "fw_compress.h");
     b.installArtifact(library);
 
     const test_step = addPackageTests(b, target, optimize, fw_deflate_mod, miniz_lib);

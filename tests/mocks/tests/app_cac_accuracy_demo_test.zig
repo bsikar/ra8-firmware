@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_cac_accuracy_demo.c`.
+//! Host mock integration tests for `app_cac_accuracy_demo`.
 //! Pure app-level logic tests for the CAC clock-accuracy demo.
 
 const std = @import("std");

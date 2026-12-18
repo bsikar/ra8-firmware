@@ -2,16 +2,18 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Tests for the C ABI membrane, driven through a mock backend table and a
-//! mock IP provider exactly as `tests/wireless/src/test_ra8_wifi.c` drives the
+//! mock IP provider to exercise the `fw_wifi`
 //! archive. The point of the vtable is that the facade runs with nothing
 //! behind it, so every guard and every backend-failure path is reachable by
 //! choosing what the mock returns.
 //!
-//! A small C fixture captures the log sink so each rejected pointer can be
-//! checked by the message the C's `RA8_CHECK_NULL_PTR` emitted for it.
+//! A test log fixture captures the log sink so each rejected pointer can be
+//! checked by the diagnostic message emitted for it.
 
 const std = @import("std");
 const abi = @import("abi");
+const impl = abi.implementation;
+const types = abi.types;
 
 comptime {
     _ = @import("log_fixture.zig");
@@ -68,12 +70,12 @@ const Mock = struct {
     service_fail_first: u16 = 0,
     link: u8 = 1,
     up_after: u16 = 0,
-    mac: abi.Mac = .{ .octet = .{ 0x02, 0, 0, 0, 0, 0x2A } },
-    ap: abi.Ap = .{},
-    scan_aps: [4]abi.Ap = @splat(.{}),
+    mac: impl.Mac = .{ .octet = .{ 0x02, 0, 0, 0, 0, 0x2A } },
+    ap: impl.Ap = .{},
+    scan_aps: [4]impl.Ap = @splat(.{}),
     scan_count: u16 = 0,
     scan_report_over: u16 = 0,
-    lease: abi.Lease = .{},
+    lease: impl.Lease = .{},
     last_ssid: [64]u8 = @splat(0),
     last_ssid_len: usize = 0,
     saw_psk_null: bool = false,
@@ -139,7 +141,7 @@ fn mockService(ctx: ?*anyopaque, out_link: ?*u8) callconv(.c) u16 {
     return ok;
 }
 
-fn mockGetMac(ctx: ?*anyopaque, out: ?*abi.Mac) callconv(.c) u16 {
+fn mockGetMac(ctx: ?*anyopaque, out: ?*impl.Mac) callconv(.c) u16 {
     _ = ctx;
     m.mac_n += 1;
     if (m.mac_ret != ok) return m.mac_ret;
@@ -147,7 +149,7 @@ fn mockGetMac(ctx: ?*anyopaque, out: ?*abi.Mac) callconv(.c) u16 {
     return ok;
 }
 
-fn mockGetAp(ctx: ?*anyopaque, out: ?*abi.Ap) callconv(.c) u16 {
+fn mockGetAp(ctx: ?*anyopaque, out: ?*impl.Ap) callconv(.c) u16 {
     _ = ctx;
     m.ap_n += 1;
     if (m.ap_ret != ok) return m.ap_ret;
@@ -155,7 +157,7 @@ fn mockGetAp(ctx: ?*anyopaque, out: ?*abi.Ap) callconv(.c) u16 {
     return ok;
 }
 
-fn mockScan(ctx: ?*anyopaque, out: ?[*]abi.Ap, max: u16, count: ?*u16) callconv(.c) u16 {
+fn mockScan(ctx: ?*anyopaque, out: ?[*]impl.Ap, max: u16, count: ?*u16) callconv(.c) u16 {
     _ = ctx;
     m.scan_n += 1;
     if (m.scan_ret != ok) return m.scan_ret;
@@ -175,7 +177,7 @@ fn mockIdle(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
     m.idle_ms = ms;
 }
 
-fn mockIpBind(ctx: ?*anyopaque, mac: ?*const abi.Mac, out: ?*abi.Lease) callconv(.c) u16 {
+fn mockIpBind(ctx: ?*anyopaque, mac: ?*const impl.Mac, out: ?*impl.Lease) callconv(.c) u16 {
     _ = ctx;
     _ = mac;
     m.ip_n += 1;
@@ -184,7 +186,7 @@ fn mockIpBind(ctx: ?*anyopaque, mac: ?*const abi.Mac, out: ?*abi.Lease) callconv
     return ok;
 }
 
-const full_backend: abi.Backend = .{
+const full_backend: types.Backend = .{
     .open = mockOpen,
     .close = mockClose,
     .radio_up = mockRadioUp,
@@ -215,7 +217,7 @@ fn reset() void {
     log_fixture.reset();
 }
 
-fn config() abi.Config {
+fn config() types.Config {
     return .{
         .backend = &full_backend,
         .backend_ctx = @ptrCast(&m),
@@ -230,8 +232,8 @@ fn opened(wifi: *abi.Wifi) !void {
 
 test "handle and vtable keep their C layout" {
     const ptr = @sizeOf(usize);
-    try std.testing.expectEqual(ptr * 11, @sizeOf(abi.Backend));
-    try std.testing.expectEqual(ptr * 4, @sizeOf(abi.Config));
+    try std.testing.expectEqual(ptr * 11, @sizeOf(types.Backend));
+    try std.testing.expectEqual(ptr * 4, @sizeOf(types.Config));
     try std.testing.expectEqual(ptr * 4, @offsetOf(abi.Wifi, "mac"));
     try std.testing.expectEqual(ptr * 4 + 8, @offsetOf(abi.Wifi, "lease"));
     try std.testing.expectEqual(ptr * 4 + 28, @offsetOf(abi.Wifi, "state"));
@@ -267,59 +269,59 @@ test "init rejects a null backend table" {
 }
 
 test "init dents every backend row in turn and names it" {
-    const rows = [_]struct { name: []const u8, dent: *const fn (*abi.Backend) void }{
+    const rows = [_]struct { name: []const u8, dent: *const fn (*types.Backend) void }{
         .{ .name = "backend.open", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.open = null;
             }
         }.f },
         .{ .name = "backend.close", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.close = null;
             }
         }.f },
         .{ .name = "backend.radio_up", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.radio_up = null;
             }
         }.f },
         .{ .name = "backend.radio_down", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.radio_down = null;
             }
         }.f },
         .{ .name = "backend.join", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.join = null;
             }
         }.f },
         .{ .name = "backend.leave", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.leave = null;
             }
         }.f },
         .{ .name = "backend.service", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.service = null;
             }
         }.f },
         .{ .name = "backend.get_mac", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.get_mac = null;
             }
         }.f },
         .{ .name = "backend.get_ap", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.get_ap = null;
             }
         }.f },
         .{ .name = "backend.scan", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.scan = null;
             }
         }.f },
         .{ .name = "backend.idle", .dent = struct {
-            fn f(b: *abi.Backend) void {
+            fn f(b: *types.Backend) void {
                 b.idle = null;
             }
         }.f },
@@ -356,9 +358,9 @@ test "a second init on an open handle is refused" {
     try std.testing.expectEqual(err_invalid_state, abi.fw_wifi_init(&wifi, &config()));
     // The refusal did not re-open the transport.
     try std.testing.expectEqual(@as(i32, 1), m.open_n);
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_status(&wifi, &st));
-    try std.testing.expectEqual(@backingInt(abi.State.down), st.state);
+    try std.testing.expectEqual(@backingInt(impl.State.down), st.state);
 }
 
 test "deinit guards, surfaces the close result and stays closed" {
@@ -386,9 +388,9 @@ test "connect associates and does not restart a radio already up" {
     try std.testing.expect(!m.saw_psk_null);
     try std.testing.expectEqualStrings("ra8-bench", m.last_ssid[0..m.last_ssid_len]);
 
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_status(&wifi, &st));
-    try std.testing.expectEqual(@backingInt(abi.State.associated), st.state);
+    try std.testing.expectEqual(@backingInt(impl.State.associated), st.state);
     try std.testing.expect(st.associated);
     try std.testing.expect(!st.ip_bound);
 
@@ -462,7 +464,7 @@ test "wait_ip guards and refuses before association" {
     reset();
     var wifi: abi.Wifi = .{};
     try opened(&wifi);
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_wait_ip(null, &lease));
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_wait_ip(&wifi, null));
     try std.testing.expectEqualStrings("out", lastLog());
@@ -476,7 +478,7 @@ test "wait_ip surfaces a provider failure and a zero address as no lease" {
     m.up_after = 1;
     try std.testing.expectEqual(ok, abi.fw_wifi_connect(&wifi, "x", "y"));
 
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     m.ip_ret = err_timeout;
     try std.testing.expectEqual(err_timeout, abi.fw_wifi_wait_ip(&wifi, &lease));
     try std.testing.expect(!lease.bound);
@@ -495,19 +497,19 @@ test "a real lease binds the handle and get_ip serves it without the provider" {
     m.up_after = 1;
     try std.testing.expectEqual(ok, abi.fw_wifi_connect(&wifi, "x", "y"));
 
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_wait_ip(&wifi, &lease));
     try std.testing.expect(lease.bound);
     try std.testing.expectEqual(@as(u32, 0xC0A80164), lease.ip);
     try std.testing.expectEqual(@as(u32, 0xC0A80101), lease.gateway);
 
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_status(&wifi, &st));
-    try std.testing.expectEqual(@backingInt(abi.State.ip_bound), st.state);
+    try std.testing.expectEqual(@backingInt(impl.State.ip_bound), st.state);
     try std.testing.expect(st.ip_bound);
 
     const before = m.ip_n;
-    var cached: abi.Lease = .{};
+    var cached: impl.Lease = .{};
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_get_ip(&wifi, null));
     try std.testing.expectEqual(ok, abi.fw_wifi_get_ip(&wifi, &cached));
     try std.testing.expect(cached.bound);
@@ -518,7 +520,7 @@ test "a real lease binds the handle and get_ip serves it without the provider" {
 test "get_ip guards on a closed handle" {
     reset();
     var wifi: abi.Wifi = .{};
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_get_ip(null, &lease));
     try std.testing.expectEqual(err_not_initialized, abi.fw_wifi_get_ip(&wifi, &lease));
 }
@@ -542,12 +544,12 @@ test "poll guards, surfaces service failures and tracks the link" {
     m.link = 1;
     try std.testing.expectEqual(ok, abi.fw_wifi_poll(&wifi, &link));
     try std.testing.expectEqual(@as(u8, 1), link);
-    try std.testing.expectEqual(@backingInt(abi.State.associated), wifi.state);
+    try std.testing.expectEqual(@backingInt(impl.State.associated), wifi.state);
 
     m.link = 0;
     try std.testing.expectEqual(ok, abi.fw_wifi_poll(&wifi, &link));
     try std.testing.expectEqual(@as(u8, 0), link);
-    try std.testing.expectEqual(@backingInt(abi.State.down), wifi.state);
+    try std.testing.expectEqual(@backingInt(impl.State.down), wifi.state);
 }
 
 test "poll refuses once an IP is bound so it cannot pre-empt the IP stack" {
@@ -557,7 +559,7 @@ test "poll refuses once an IP is bound so it cannot pre-empt the IP stack" {
     m.link = 1;
     m.up_after = 1;
     try std.testing.expectEqual(ok, abi.fw_wifi_connect(&wifi, "x", "y"));
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_wait_ip(&wifi, &lease));
     var link: u8 = 1;
     try std.testing.expectEqual(err_invalid_state, abi.fw_wifi_poll(&wifi, &link));
@@ -566,7 +568,7 @@ test "poll refuses once an IP is bound so it cannot pre-empt the IP stack" {
 test "status guards" {
     reset();
     var wifi: abi.Wifi = .{};
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_status(null, &st));
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_status(&wifi, null));
     try std.testing.expectEqual(err_not_initialized, abi.fw_wifi_status(&wifi, &st));
@@ -575,7 +577,7 @@ test "status guards" {
 test "get_mac answers the radio, then falls back to the cached address" {
     reset();
     var wifi: abi.Wifi = .{};
-    var mac: abi.Mac = abi.Mac.zero;
+    var mac: impl.Mac = impl.Mac.zero;
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_get_mac(null, &mac));
     try std.testing.expectEqual(err_not_initialized, abi.fw_wifi_get_mac(&wifi, &mac));
     try opened(&wifi);
@@ -593,7 +595,7 @@ test "get_mac answers the radio, then falls back to the cached address" {
     try std.testing.expectEqual(@as(u8, 0x02), mac.octet[0]);
     try std.testing.expectEqual(@as(u8, 0x2A), mac.octet[5]);
 
-    mac = abi.Mac.zero;
+    mac = impl.Mac.zero;
     m.mac_ret = err_spi_error;
     try std.testing.expectEqual(ok, abi.fw_wifi_get_mac(&wifi, &mac));
     try std.testing.expectEqual(@as(u8, 0x02), mac.octet[0]);
@@ -603,7 +605,7 @@ test "get_mac answers the radio, then falls back to the cached address" {
 test "get_ap guards, clears on failure and caches the rssi into status" {
     reset();
     var wifi: abi.Wifi = .{};
-    var ap: abi.Ap = .{};
+    var ap: impl.Ap = .{};
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_get_ap(null, &ap));
     try std.testing.expectEqual(err_not_initialized, abi.fw_wifi_get_ap(&wifi, &ap));
     try opened(&wifi);
@@ -620,7 +622,7 @@ test "get_ap guards, clears on failure and caches the rssi into status" {
     m.ap_ret = ok;
     try std.testing.expectEqual(ok, abi.fw_wifi_get_ap(&wifi, &ap));
     try std.testing.expectEqual(@as(i8, -56), ap.rssi);
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_status(&wifi, &st));
     try std.testing.expectEqual(@as(i8, -56), st.rssi);
 }
@@ -633,7 +635,7 @@ test "disconnect surfaces a leave failure but still tears the session down" {
     try opened(&wifi);
     m.up_after = 1;
     try std.testing.expectEqual(ok, abi.fw_wifi_connect(&wifi, "x", "y"));
-    var lease: abi.Lease = .{};
+    var lease: impl.Lease = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_wait_ip(&wifi, &lease));
 
     m.leave_ret = err_protocol_error;
@@ -641,11 +643,11 @@ test "disconnect surfaces a leave failure but still tears the session down" {
     try std.testing.expectEqual(@as(i32, 1), m.leave_n);
     try std.testing.expectEqual(@as(i32, 1), m.down_n);
 
-    var st: abi.Status = .{};
+    var st: impl.Status = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_status(&wifi, &st));
-    try std.testing.expectEqual(@backingInt(abi.State.down), st.state);
+    try std.testing.expectEqual(@backingInt(impl.State.down), st.state);
     try std.testing.expect(!st.ip_bound);
-    var cleared: abi.Lease = .{};
+    var cleared: impl.Lease = .{};
     try std.testing.expectEqual(ok, abi.fw_wifi_get_ip(&wifi, &cleared));
     try std.testing.expect(!cleared.bound);
 }
@@ -673,8 +675,8 @@ test "a radio_down failure is surfaced when the leave succeeded" {
     try std.testing.expect(!wifi.radio_on);
 }
 
-fn seedAp(name: []const u8, ch: u8, rssi: i8, auth: i32) abi.Ap {
-    var ap: abi.Ap = .{
+fn seedAp(name: []const u8, ch: u8, rssi: i8, auth: i32) impl.Ap {
+    var ap: impl.Ap = .{
         .channel = ch,
         .rssi = rssi,
         .authmode = auth,
@@ -687,7 +689,7 @@ fn seedAp(name: []const u8, ch: u8, rssi: i8, auth: i32) abi.Ap {
 test "scan validates pointers, max capacity and handle state" {
     reset();
     var wifi: abi.Wifi = .{};
-    var aps: [2]abi.Ap = @splat(.{});
+    var aps: [2]impl.Ap = @splat(.{});
     var found: u16 = 99;
 
     try std.testing.expectEqual(err_null_ptr, abi.fw_wifi_scan(null, &aps, 2, &found));
@@ -711,7 +713,7 @@ test "scan starts the radio once and propagates radio_up failures" {
     reset();
     var wifi: abi.Wifi = .{};
     try opened(&wifi);
-    var aps: [2]abi.Ap = @splat(seedAp("stale", 1, -30, 1));
+    var aps: [2]impl.Ap = @splat(seedAp("stale", 1, -30, 1));
     var found: u16 = 9;
 
     m.up_ret = err_hw_timeout;
@@ -738,7 +740,7 @@ test "scan clears caller buffers on backend failure and handles empty scans" {
     reset();
     var wifi: abi.Wifi = .{};
     try opened(&wifi);
-    var aps: [3]abi.Ap = @splat(seedAp("dirty", 9, -20, 4));
+    var aps: [3]impl.Ap = @splat(seedAp("dirty", 9, -20, 4));
     var found: u16 = 42;
 
     m.scan_ret = err_protocol_error;
@@ -770,7 +772,7 @@ test "scan truncates oversized AP lists and zeroes unused tail entries" {
     m.scan_aps[1] = seedAp("two", 6, -55, 4);
     m.scan_aps[2] = seedAp("three", 11, -70, 0);
 
-    var aps: [4]abi.Ap = @splat(seedAp("guard", 14, -10, 9));
+    var aps: [4]impl.Ap = @splat(seedAp("guard", 14, -10, 9));
     var found: u16 = 0;
     try std.testing.expectEqual(ok, abi.fw_wifi_scan(&wifi, &aps, 2, &found));
     try std.testing.expectEqual(@as(u16, 2), found);

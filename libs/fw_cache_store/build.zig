@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_cache_store`. CMake consumes
-//! the installed static archive through the unchanged `inc/fw_cache_store.h`
+//! Build graph for `fw_cache_store`.
+//! the installed static archive through the exported ABI
 //! C ABI; the `test` step covers the pure logic, the runtime ABI membrane and
 //! the mount / recovery path.
 //!
@@ -41,7 +41,6 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{

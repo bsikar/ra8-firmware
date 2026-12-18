@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_bkup_survival_demo.c`.
+//! Host mock integration tests for `app_bkup_survival_demo`.
 //! Pure app-level logic tests for the VBATT backup-register demo.
 
 const std = @import("std");

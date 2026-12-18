@@ -17,11 +17,11 @@ comptime {
     _ = fuzz_corpus;
 }
 
-const local_mac = net.MacAddr.init(.{ 0x02, 0x01, 0x02, 0x03, 0x04, 0x05 });
-const peer_mac = net.MacAddr.init(.{ 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee });
-const local_ip = net.Ipv4Addr.init(10, 0, 0, 10);
-const peer_ip = net.Ipv4Addr.init(10, 0, 0, 1);
-const mask = net.Ipv4Addr.init(255, 255, 255, 0);
+const local_mac = net.types.MacAddr.init(.{ 0x02, 0x01, 0x02, 0x03, 0x04, 0x05 });
+const peer_mac = net.types.MacAddr.init(.{ 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee });
+const local_ip = net.types.Ipv4Addr.init(10, 0, 0, 10);
+const peer_ip = net.types.Ipv4Addr.init(10, 0, 0, 1);
+const mask = net.types.Ipv4Addr.init(255, 255, 255, 0);
 
 fn buildSeedArpRequest() [42]u8 {
     var buf: [42]u8 = undefined;
@@ -94,13 +94,13 @@ fn fuzzAllParsersAndStack(input: []const u8) !void {
 
     _ = net.dhcp.parseMessage(input) catch {};
 
-    var addrs: [4]net.Ipv4Addr = undefined;
+    var addrs: [4]net.types.Ipv4Addr = undefined;
     _ = net.dns.parseResponse(input, null, &addrs) catch {};
     var name_buf: [256]u8 = undefined;
     _ = net.dns.decodeName(input, 0, &name_buf) catch {};
 
     // 2. Live Stack injection with active sockets & services.
-    var stack = net.Stack.init(.{
+    var stack = net.stack.Stack.init(.{
         .mac = local_mac,
         .ip = local_ip,
         .subnet_mask = mask,

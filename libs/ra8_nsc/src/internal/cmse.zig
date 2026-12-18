@@ -25,10 +25,10 @@ pub const is_thumb = builtin.cpu.arch == .thumb or builtin.cpu.arch == .thumbeb;
 pub const trust_zone: bool = nsc_options.trust_zone;
 
 /// Bit 20 of `cmse_address_info_t.value`: Non-Secure read permitted (`NSR`).
-pub const tt_nonsecure_read_bit: u32 = 1 << 20;
+const tt_nonsecure_read_bit: u32 = 1 << 20;
 
 /// Bit 21 of `cmse_address_info_t.value`: Non-Secure read/write permitted (`NSRW`).
-pub const tt_nonsecure_readwrite_bit: u32 = 1 << 21;
+const tt_nonsecure_readwrite_bit: u32 = 1 << 21;
 
 pub const ReturnKind = enum {
     u16_err,
@@ -37,7 +37,7 @@ pub const ReturnKind = enum {
 
 /// Pure decision logic for `cmse_check_address_range(p, len, CMSE_NONSECURE | ...)`,
 /// split out so host unit tests can exercise every boundary case directly.
-pub fn rangeAccepts(p: u32, len: u32, start_info: u32, last_info: u32, require_rw: bool) bool {
+fn rangeAccepts(p: u32, len: u32, start_info: u32, last_info: u32, require_rw: bool) bool {
     if (p == 0 or len == 0) return false;
     const last = p +% len -% 1;
     if (last < p) return false;
@@ -112,4 +112,40 @@ pub fn exportVeneer(
     } else {
         @export(body, .{ .name = name });
     }
+}
+
+// --- tests ---
+
+const std = @import("std");
+const cmse = @This();
+
+test "rangeAccepts rejects null or zero length" {
+    try std.testing.expect(!cmse.rangeAccepts(0, 4, cmse.tt_nonsecure_read_bit, cmse.tt_nonsecure_read_bit, false));
+    try std.testing.expect(!cmse.rangeAccepts(0x2000_0000, 0, cmse.tt_nonsecure_read_bit, cmse.tt_nonsecure_read_bit, false));
+}
+
+test "rangeAccepts rejects 32-bit wraparound" {
+    const info = cmse.tt_nonsecure_read_bit | cmse.tt_nonsecure_readwrite_bit;
+    try std.testing.expect(!cmse.rangeAccepts(0xFFFF_FFF0, 0x20, info, info, false));
+    try std.testing.expect(cmse.rangeAccepts(0xFFFF_FFF0, 0x10, info, info, false));
+}
+
+test "rangeAccepts enforces matching TT info across 32-byte granules" {
+    const ok = cmse.tt_nonsecure_read_bit;
+    const other = ok | (1 << 8);
+    // Same granule (< 0x20 xor): ignores mismatched last_info as caller wouldn't probe it.
+    try std.testing.expect(cmse.rangeAccepts(0x2200_0000, 16, ok, other, false));
+    // Crosses 32-byte boundary with different TT descriptors -> rejected.
+    try std.testing.expect(!cmse.rangeAccepts(0x2200_0010, 32, ok, other, false));
+    // Crosses 32-byte boundary with identical TT descriptor -> accepted.
+    try std.testing.expect(cmse.rangeAccepts(0x2200_0010, 32, ok, ok, false));
+}
+
+test "rangeAccepts distinguishes read-only vs read-write NS permissions" {
+    const ro = cmse.tt_nonsecure_read_bit;
+    const rw = cmse.tt_nonsecure_read_bit | cmse.tt_nonsecure_readwrite_bit;
+    try std.testing.expect(cmse.rangeAccepts(0x2200_0000, 4, ro, ro, false));
+    try std.testing.expect(!cmse.rangeAccepts(0x2200_0000, 4, ro, ro, true));
+    try std.testing.expect(cmse.rangeAccepts(0x2200_0000, 4, rw, rw, true));
+    try std.testing.expect(!cmse.rangeAccepts(0x2200_0000, 4, 0, 0, false));
 }

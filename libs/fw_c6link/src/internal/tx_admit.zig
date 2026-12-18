@@ -72,3 +72,80 @@ pub fn admitHci(open: bool, len: u16, pkt_type: u8, tx_len: u16) HciRefusal!void
     if (!isValidHciPktType(pkt_type)) return HciRefusal.InvalidArg;
     if (tx_len != 0) return HciRefusal.Busy;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const testing = std.testing;
+
+test "an open link with a free slot takes an ordinary frame" {
+    try admit(true, 64, 0);
+}
+
+test "a closed link takes nothing" {
+    try std.testing.expectError(error.NotInitialized, admit(false, 64, 0));
+}
+
+test "an empty frame carries nothing and is refused" {
+    try std.testing.expectError(error.InvalidSize, admit(true, 0, 0));
+}
+
+test "the shortest admitted frame is one octet" {
+    try admit(true, Bound.min, 0);
+    try std.testing.expectEqual(@as(u16, 1), Bound.min);
+}
+
+test "a frame filling the payload exactly is admitted" {
+    try admit(true, Bound.max, 0);
+}
+
+test "one octet past the payload is refused" {
+    try std.testing.expectError(error.InvalidSize, admit(true, Bound.max + 1, 0));
+}
+
+test "the length bound is the frame geometry's payload, not a second number" {
+    try std.testing.expectEqual(frame.Frame.max_payload, Bound.max);
+}
+
+test "an occupied slot is busy, not a size refusal" {
+    try std.testing.expectError(error.Busy, admit(true, 64, 1));
+}
+
+test "a closed link is reported before a bad length" {
+    try std.testing.expectError(error.NotInitialized, admit(false, 0, 0));
+    try std.testing.expectError(error.NotInitialized, admit(false, 9999, 7));
+}
+
+test "a bad length is reported before an occupied slot" {
+    try std.testing.expectError(error.InvalidSize, admit(true, 0, 7));
+    try std.testing.expectError(error.InvalidSize, admit(true, 9999, 7));
+}
+
+test "every length in the payload range is admitted on an idle open link" {
+    var len: u16 = Bound.min;
+    while (len <= Bound.max) : (len += 1) {
+        admit(true, len, 0) catch return error.TestUnexpectedResult;
+    }
+}
+
+test "no length is admitted while the slot is occupied" {
+    var len: u16 = 0;
+    while (len < 2048) : (len += 1) {
+        try std.testing.expect(std.meta.isError(admit(true, len, 1)));
+    }
+}
+
+test "hci packet admission accepts H4 host types and enforces length bounds and order" {
+    const valid_types = [_]u8{ 0x01, 0x02, 0x03, 0x05 };
+    for (valid_types) |pkt_type| {
+        try admitHci(true, HciBound.min, pkt_type, 0);
+        try admitHci(true, HciBound.max, pkt_type, 0);
+    }
+    try std.testing.expectEqual(frame.Frame.max_payload + 1, HciBound.max);
+    try std.testing.expectError(error.NotInitialized, admitHci(false, 0, 0x00, 5));
+    try std.testing.expectError(error.InvalidSize, admitHci(true, 1, 0x00, 5));
+    try std.testing.expectError(error.InvalidSize, admitHci(true, HciBound.max + 1, 0x01, 5));
+    try std.testing.expectError(error.InvalidArg, admitHci(true, 4, 0x04, 5));
+    try std.testing.expectError(error.InvalidArg, admitHci(true, 4, 0x00, 0));
+    try std.testing.expectError(error.Busy, admitHci(true, 4, 0x01, 5));
+}

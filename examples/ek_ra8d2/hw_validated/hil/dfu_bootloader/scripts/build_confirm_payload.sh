@@ -31,7 +31,7 @@ mkdir -p "$BLD" "$(dirname "$OUT")"
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
 (cd "$REPO_ROOT/libs/fw_core" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
-(cd "$REPO_ROOT/arch/armv8m" && \
+(cd "$REPO_ROOT/libs/arch_armv8m" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/arch")
 
 "$ZIG" build-obj \

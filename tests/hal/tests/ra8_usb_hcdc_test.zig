@@ -4,7 +4,7 @@
 //! Unit tests for the native USB host-side CDC ACM class layer.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_hcdc_max_steps: u8 = 16;
 const k_test_hcdc_ctx_token: usize = 0xCAFEBABE;

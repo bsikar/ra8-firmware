@@ -18,7 +18,7 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
+const Mount = c.ra8_fs_mount_t;
 pub const Stat = c.ra8_fs_stat_t;
 pub const Timestamp = c.ra8_fs_timestamp_t;
 pub const DateTime = c.ra8_fs_datetime_t;

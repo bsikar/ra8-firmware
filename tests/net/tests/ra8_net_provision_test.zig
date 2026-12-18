@@ -4,7 +4,7 @@
 //! Host tests for bounded runtime network provisioning (`ra8_net_provision`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("net_test_compat");
 
 const k_test_uart_bytes: usize = 1536;
 const k_test_uart_chunk_bytes: usize = 7;
@@ -195,7 +195,7 @@ test "net provision receiver prompts without echo and handles timeout, invalid d
     s_uart.input_length = makePacket("bench", "password", "https://example.invalid/a", &s_uart.input);
     var credentials: c.ra8_net_credentials_t = std.mem.zeroes(c.ra8_net_credentials_t);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_net_provision_receive(&uart, 100, &credentials));
-    const prompt = std.mem.span(@as([*:0]const u8, c.k_ra8_net_provision_ready_prompt));
+    const prompt = std.mem.span(@as([*:0]const u8, &c.k_ra8_net_provision_ready_prompt));
     try std.testing.expectEqual(prompt.len, s_uart.output_length);
     try std.testing.expectEqualStrings(prompt, s_uart.output[0..s_uart.output_length]);
     try std.testing.expect(!s_uart.read_before_write);

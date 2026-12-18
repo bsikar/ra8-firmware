@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_blob_cap: usize = 64;
 const k_t_sig_cap: usize = 256;

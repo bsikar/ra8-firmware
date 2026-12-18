@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_ecc_monitor_demo.c`.
+//! Host mock integration tests for `app_ecc_monitor_demo`.
 //! Pure app-level logic tests for the SRAM ECC monitor demo.
 
 const std = @import("std");

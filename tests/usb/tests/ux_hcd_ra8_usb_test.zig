@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC vector tests for port/usbx/src/ux_hcd_ra8_usb.c.
+//! MC/DC vector tests for `ra8_usb_core` USB host controller driver.
 //! Mirrors each compound boolean decision from ux_hcd_ra8_usb.c and drives
 //! the N+1 minimal MC/DC vector set per DO-178C 6.4.4.3.
 

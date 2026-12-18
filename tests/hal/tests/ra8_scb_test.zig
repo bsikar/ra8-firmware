@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_scb Cortex-M85 System Control Block driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_scb_vtor_addr: usize = 0xE000ED08;
 const k_scb_cfsr_addr: usize = 0xE000ED28;

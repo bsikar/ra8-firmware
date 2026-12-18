@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C membrane for `ra8_sdfont`: the one exported symbol behind the unchanged
-//! `inc/ra8_sdfont.h`, and the published record layouts that cross it.
+//! ABI membrane for `ra8_sdfont`: the exported entry point and published record layouts.
 //!
 //! The load sequence lives here because it is the order the two halves run in,
 //! nothing more: the bus comes up, the volume mounts, `policy` decides, and
@@ -17,10 +16,10 @@ const shared = @import("internal/root.zig");
 const err = shared.err;
 
 /// `ra8_sdfont_source_t`, laid out and asserted in `internal/abi_types.zig`.
-pub const Source = abi_types.Source;
+const Source = abi_types.Source;
 
 /// `ra8_sdfont_cfg_t`, laid out and asserted in `internal/abi_types.zig`.
-pub const Config = abi_types.Config;
+const Config = abi_types.Config;
 
 /// The real filesystem behind `policy.Fs`. Each shim is one forwarding call,
 /// which is why the policy is tested and this is not.

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/core/src/test_ra8_log.c`.
-
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_log_val_small_signed: i32 = 42;
 const k_log_val_single_digit: u32 = 7;

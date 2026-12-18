@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "src/internal/root.zig",
     "tests/abi_test.zig"
   ],
   "covered_sources": [
@@ -8,7 +8,6 @@
     "src/fw_audio_abi.zig",
     "src/source_memory.zig",
     "src/root.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
     "src/abi_types.zig"
   ],

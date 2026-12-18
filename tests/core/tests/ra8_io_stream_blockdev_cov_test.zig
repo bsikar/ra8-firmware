@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/core/src/test_ra8_io_stream_blockdev_cov.c`.
-
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const ra8_io = @import("ra8_io");
 
 const k_cov_bd_ram_blocks: u32 = 4;

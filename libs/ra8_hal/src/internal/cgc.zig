@@ -11,19 +11,19 @@ const prcr = @import("prcr.zig");
 pub const system_base: usize = 0x4001_E000;
 pub const mrms_base: usize = 0x4013_C000;
 
-pub const off_vscr: usize = 0x014;
-pub const off_sckdivcr: usize = 0x020;
-pub const off_sckdivcr2: usize = 0x024;
-pub const off_sckscr: usize = 0x026;
+const off_vscr: usize = 0x014;
+const off_sckdivcr: usize = 0x020;
+const off_sckdivcr2: usize = 0x024;
+const off_sckscr: usize = 0x026;
 pub const off_pllcr: usize = 0x02A;
 pub const off_moscr: usize = 0x032;
 pub const off_hococr: usize = 0x036;
 pub const off_oscsf: usize = 0x03C;
 pub const off_pllccr2: usize = 0x04C;
 pub const off_scickdivcr: usize = 0x054;
-pub const off_scickcr: usize = 0x055;
+const off_scickcr: usize = 0x055;
 pub const off_moscwtcr: usize = 0x0A2;
-pub const off_pllccr: usize = 0x0AC;
+const off_pllccr: usize = 0x0AC;
 pub const off_prcr: usize = prcr.addr - system_base;
 
 pub const off_mrcpfb: usize = 0x000;
@@ -57,9 +57,9 @@ pub const mrcpfb_threshold_mhz: u32 = 100;
 pub const hz_per_mhz: u32 = 1_000_000;
 pub const mr_min_hz: u32 = 1;
 
-pub const cksel_hoco: u8 = 0;
+const cksel_hoco: u8 = 0;
 pub const cksel_moco: u8 = 1;
-pub const cksel_pll1: u8 = 5;
+const cksel_pll1: u8 = 5;
 
 pub const oscsf_hocosf: u8 = 0;
 pub const oscsf_moscsf: u8 = 3;
@@ -74,10 +74,10 @@ pub const vscr_vscmtsf: u32 = 1 << 4;
 pub const pllcr_run: u8 = 0x00;
 pub const pllcr_stop: u8 = 0x01;
 
-pub const pllccr_quickstart: u32 = 0xFA02;
+const pllccr_quickstart: u32 = 0xFA02;
 pub const pllccr2_quickstart: u16 = 0x0451;
-pub const sckdivcr_quickstart: u32 = 0x3223_3432;
-pub const sckdivcr2_quickstart: u16 = 0x2020;
+const sckdivcr_quickstart: u32 = 0x3223_3432;
+const sckdivcr2_quickstart: u16 = 0x2020;
 pub const sckdivcr2_npuclk_shift: u4 = 8;
 pub const sckdivcr2_npuclk_mask: u16 = 0x0F00;
 /// RA8P1 NPUCLK divider code /2 (500 MHz from 1 GHz PLL1P, R01DS0439EJ0130).
@@ -337,4 +337,161 @@ pub fn disableStopDetection(ops: anytype, state: *State) u16 {
 pub fn fakeTriggerStopDetection(state: *const State) void {
     if (!state.ostd_enabled) return;
     if (state.ostd_handler) |cb| cb(state.ostd_ctx);
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+const Regs = struct {
+    sys: [0x400]u8 = @splat(0),
+    mrm: [0x10]u8 = @splat(0),
+    stuck_oscsf: bool = false,
+    stuck_vscr: bool = false,
+    stuck_mrm_off: ?usize = null,
+    stuck_scick_phase: ?u32 = null,
+    scick_calls: u32 = 0,
+    prcr: [8]u16 = @splat(0),
+    np: usize = 0,
+
+    pub fn readSys8(self: *Regs, off: usize) u8 {
+        return self.sys[off];
+    }
+    pub fn writeSys8(self: *Regs, off: usize, val: u8) void {
+        self.sys[off] = val;
+    }
+    pub fn readSys16(self: *Regs, off: usize) u16 {
+        return std.mem.readInt(u16, self.sys[off..][0..2], .little);
+    }
+    pub fn writeSys16(self: *Regs, off: usize, val: u16) void {
+        std.mem.writeInt(u16, self.sys[off..][0..2], val, .little);
+        if (off == test_sut.off_prcr and self.np < self.prcr.len) {
+            self.prcr[self.np] = val;
+            self.np += 1;
+        }
+    }
+    pub fn readSys32(self: *Regs, off: usize) u32 {
+        return std.mem.readInt(u32, self.sys[off..][0..4], .little);
+    }
+    pub fn writeSys32(self: *Regs, off: usize, val: u32) void {
+        std.mem.writeInt(u32, self.sys[off..][0..4], val, .little);
+    }
+    pub fn evalSys8(self: *Regs, off: usize, iter: u32, cond: bool) bool {
+        if (off == test_sut.off_oscsf) return !self.stuck_oscsf and iter == 0;
+        if (off == test_sut.off_scickcr) {
+            if (iter == 0) self.scick_calls += 1;
+            if (self.stuck_scick_phase) |p| {
+                if (self.scick_calls - 1 == p) return false;
+            }
+            return true;
+        }
+        return cond;
+    }
+    pub fn evalSys32(self: *Regs, off: usize, iter: u32, _: bool) bool {
+        if (off == test_sut.off_vscr) return !self.stuck_vscr and iter == 0;
+        return true;
+    }
+    pub fn readMrm32(self: *Regs, off: usize) u32 {
+        return std.mem.readInt(u32, self.mrm[off..][0..4], .little);
+    }
+    pub fn writeMrm32(self: *Regs, off: usize, val: u32) void {
+        std.mem.writeInt(u32, self.mrm[off..][0..4], val, .little);
+    }
+    pub fn evalMrm32(self: *Regs, off: usize, iter: u32, _: bool) bool {
+        if (self.stuck_mrm_off) |s| {
+            if (s == off) return false;
+        }
+        return iter > 0;
+    }
+};
+
+const Ops = struct {
+    sram_err: u16 = 0,
+    infos: usize = 0,
+    errs: usize = 0,
+
+    pub fn sramWaitState(self: *Ops, _: u32, _: u32) u16 {
+        return self.sram_err;
+    }
+    pub fn info(self: *Ops, _: [*:0]const u8) void {
+        self.infos += 1;
+    }
+    pub fn infoVal(self: *Ops, _: [*:0]const u8, _: u32) void {
+        self.infos += 1;
+    }
+    pub fn errVal(self: *Ops, _: [*:0]const u8, _: u32) void {
+        self.errs += 1;
+    }
+};
+
+fn testOstdCb(ctx: ?*anyopaque) callconv(.c) void {
+    const p: *u32 = @ptrCast(@alignCast(ctx.?));
+    p.* += 1;
+}
+
+test "cgc init configures PLL1 tree, MRMS, PFB, and publishes clocks" {
+    var regs = Regs{};
+    var ops = Ops{};
+    var state = test_sut.State{};
+    regs.writeMrm32(test_sut.off_mrcfreq, 250);
+    try std.testing.expectEqual(test_sut.ok, test_sut.init(&regs, &ops, &state));
+
+    var hz: u32 = 0;
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
+    try std.testing.expectEqual(test_sut.cpuclk0_hz, hz);
+    try std.testing.expectEqual(test_sut.pllccr_quickstart, regs.readSys32(test_sut.off_pllccr));
+    try std.testing.expectEqual(test_sut.sckdivcr_quickstart, regs.readSys32(test_sut.off_sckdivcr));
+    try std.testing.expectEqual(test_sut.cksel_pll1, regs.readSys8(test_sut.off_sckscr));
+    try std.testing.expectEqual(@as(u32, 1), regs.readMrm32(test_sut.off_mrcpfb));
+    const want_prcr = [_]u16{ 0xA501, 0xA500, 0xA501, 0xA500 };
+    try std.testing.expectEqualSlices(u16, &want_prcr, regs.prcr[0..regs.np]);
+}
+
+test "cgc init timeouts propagate and re-lock PRCR" {
+    var regs = Regs{ .stuck_vscr = true };
+    var ops = Ops{};
+    var state = test_sut.State{};
+    try std.testing.expectEqual(test_sut.hw_timeout, test_sut.init(&regs, &ops, &state));
+    try std.testing.expectEqual(@as(u16, 0xA500), regs.prcr[regs.np - 1]);
+
+    regs = Regs{ .stuck_mrm_off = test_sut.off_mrefreq };
+    try std.testing.expectEqual(test_sut.hw_timeout, test_sut.init(&regs, &ops, &state));
+
+    regs = Regs{ .stuck_scick_phase = 1 };
+    try std.testing.expectEqual(test_sut.hw_timeout, test_sut.init(&regs, &ops, &state));
+}
+
+test "useHoco, switchPll1Target, and stop detection guards" {
+    var regs = Regs{};
+    var ops = Ops{};
+    var state = test_sut.State{};
+    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops));
+    try std.testing.expectEqual(test_sut.cksel_hoco, regs.readSys8(test_sut.off_sckscr));
+
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.switchPll1Target(&regs, &ops, &state, 0));
+    try std.testing.expectEqual(test_sut.ok, test_sut.switchPll1Target(&regs, &ops, &state, 500_000_000));
+    var hz: u32 = 0;
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
+    try std.testing.expectEqual(@as(u32, 500_000_000), hz);
+
+    var count: u32 = 0;
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.enableStopDetection(&ops, &state, null, &count));
+    try std.testing.expectEqual(test_sut.ok, test_sut.enableStopDetection(&ops, &state, testOstdCb, &count));
+    test_sut.fakeTriggerStopDetection(&state);
+    try std.testing.expectEqual(@as(u32, 1), count);
+    try std.testing.expectEqual(test_sut.ok, test_sut.disableStopDetection(&ops, &state));
+    test_sut.fakeTriggerStopDetection(&state);
+    try std.testing.expectEqual(@as(u32, 1), count);
+}
+
+test "cgc initNpuclk sets SCKDIVCR2.NPUCLK to /2 under PRCR" {
+    var regs: Regs = .{};
+    var ops: Ops = .{};
+    regs.writeSys16(test_sut.off_sckdivcr2, test_sut.sckdivcr2_quickstart);
+    try std.testing.expectEqual(test_sut.ok, test_sut.initNpuclk(&regs, &ops));
+    try std.testing.expectEqual(@as(u16, 0x2120), regs.readSys16(test_sut.off_sckdivcr2));
+    try std.testing.expectEqual(@as(usize, 2), regs.np);
+    try std.testing.expectEqual(@as(u16, 0xA501), regs.prcr[0]);
+    try std.testing.expectEqual(@as(u16, 0xA500), regs.prcr[1]);
 }

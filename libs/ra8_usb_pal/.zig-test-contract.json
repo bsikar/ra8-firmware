@@ -1,31 +1,24 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "src/internal/root.zig",
     "tests/abi_test.zig",
-    "tests/descriptor_test.zig",
     "tests/desc_abi_test.zig",
-    "tests/compose_test.zig",
     "tests/compose_abi_test.zig",
-    "tests/device_open_test.zig",
     "tests/device_open_abi_test.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/ra8_usb_pal_abi.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
     "src/internal/wire.zig",
     "src/internal/descriptor.zig",
     "src/ra8_usb_desc_abi.zig",
-    "tests/descriptor_test.zig",
     "tests/desc_abi_test.zig",
     "src/internal/compose.zig",
     "src/ra8_usb_compose_abi.zig",
-    "tests/compose_test.zig",
     "tests/compose_abi_test.zig",
     "src/internal/device_open.zig",
     "src/ra8_usb_device_open_abi.zig",
-    "tests/device_open_test.zig",
     "tests/device_open_abi_test.zig"
   ],
   "minimum_tests": 200

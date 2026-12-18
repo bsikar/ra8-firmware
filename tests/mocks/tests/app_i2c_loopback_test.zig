@@ -4,7 +4,7 @@
 //! Integration test: RIIC (ra8_i2c) init + scan path mirrors i2c_loopback main.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const fw_core = @import("fw_core");
 
 const k_test_i2c_app_bus_hz: u32 = 100_000;

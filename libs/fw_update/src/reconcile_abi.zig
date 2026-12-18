@@ -1,19 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `inc/fw_reconcile.h`: desired-state companion version
+//! Exported ABI membrane for `fw_reconcile`: desired-state companion version
 //! reconciliation over `"RA8U"` bundle descriptors and injected hooks.
 
 const Err = @import("err").Err;
 const bundle = @import("bundle");
 const rec = @import("reconcile");
 
-pub const Policy = rec.Policy;
-pub const TargetNv = rec.TargetNv;
-pub const NvState = rec.NvState;
-pub const Report = rec.Report;
-pub const Ops = rec.Ops;
-
+const Policy = rec.Policy;
+const NvState = rec.NvState;
+const Report = rec.Report;
+const Ops = rec.Ops;
 export fn fw_reconcile_nv_init(
     bundle_version: u32,
     descs_opt: ?[*]const bundle.ImageDesc,

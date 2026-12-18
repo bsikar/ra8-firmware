@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_vsource.h (RA8FW-1083): binds a block device
+//! Exported ABI of `ra8_io_blockdev_vsource` (RA8FW-1083): binds a block device
 //! into a caller-owned one-sector bounce-buffer context and services a
 //! byte-offset read over it as an unaligned head, a whole-sector middle and an
-//! unaligned tail. Replaces ra8_io_blockdev_vsource.c, which is deleted.
+//! unaligned tail.
 
 const std = @import("std");
 const blockdev = @import("ra8_io_blockdev_abi.zig");

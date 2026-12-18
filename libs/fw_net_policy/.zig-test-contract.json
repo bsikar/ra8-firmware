@@ -1,9 +1,6 @@
 {
   "test_roots": [
-    "tests/abi_test.zig",
-    "tests/addr_test.zig",
-    "tests/policy_test.zig",
-    "tests/url_test.zig"
+    "src/internal/root.zig"
   ],
   "covered_sources": [
     "src/internal/ascii.zig",
@@ -12,11 +9,7 @@
     "src/internal/url.zig",
     "src/internal/v4.zig",
     "src/internal/v6.zig",
-    "src/fw_net_urlguard_abi.zig",
-    "tests/abi_test.zig",
-    "tests/addr_test.zig",
-    "tests/policy_test.zig",
-    "tests/url_test.zig"
+    "src/fw_net_urlguard_abi.zig"
   ],
   "minimum_tests": 44
 }

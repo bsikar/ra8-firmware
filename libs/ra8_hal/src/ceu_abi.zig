@@ -6,6 +6,7 @@
 
 const common = @import("abi_common.zig");
 const ceu = @import("internal/ceu.zig");
+const ceu_regs = @import("internal/ceu_init_regs.zig");
 const dma = @import("internal/dma.zig");
 
 const tag = "CEU";
@@ -14,10 +15,10 @@ var s_state: ceu.State = .{};
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_dmac_start(channel: u8, cfg: *const dma.Config) u16;
-extern fn priv_ra8_ceu_min_stride_bytes(cfg: *const ceu.Config) u32;
-extern fn priv_ra8_ceu_program_format(cfg: *const ceu.Config) void;
-extern fn priv_ra8_ceu_program_geometry(cfg: *const ceu.Config) void;
-extern fn priv_ra8_ceu_program_destination(cfg: *const ceu.Config) void;
+extern fn priv_ra8_ceu_min_stride_bytes(cfg: *const ceu_regs.Config) u32;
+extern fn priv_ra8_ceu_program_format(cfg: *const ceu_regs.Config) void;
+extern fn priv_ra8_ceu_program_geometry(cfg: *const ceu_regs.Config) void;
+extern fn priv_ra8_ceu_program_destination(cfg: *const ceu_regs.Config) void;
 
 const Hw = struct {
     pub fn read32(_: Hw, off: usize) u32 {
@@ -38,16 +39,16 @@ const Hw = struct {
     pub fn dmacStart(_: Hw, channel: u8, cfg: *const dma.Config) u16 {
         return ra8_dmac_start(channel, cfg);
     }
-    pub fn minStrideBytes(_: Hw, cfg: *const ceu.Config) u32 {
+    pub fn minStrideBytes(_: Hw, cfg: *const ceu_regs.Config) u32 {
         return priv_ra8_ceu_min_stride_bytes(cfg);
     }
-    pub fn programFormat(_: Hw, cfg: *const ceu.Config) void {
+    pub fn programFormat(_: Hw, cfg: *const ceu_regs.Config) void {
         priv_ra8_ceu_program_format(cfg);
     }
-    pub fn programGeometry(_: Hw, cfg: *const ceu.Config) void {
+    pub fn programGeometry(_: Hw, cfg: *const ceu_regs.Config) void {
         priv_ra8_ceu_program_geometry(cfg);
     }
-    pub fn programDestination(_: Hw, cfg: *const ceu.Config) void {
+    pub fn programDestination(_: Hw, cfg: *const ceu_regs.Config) void {
         priv_ra8_ceu_program_destination(cfg);
     }
     pub fn err(_: Hw, msg: [*:0]const u8) void {
@@ -61,7 +62,7 @@ const Hw = struct {
     }
 };
 
-export fn ra8_ceu_init(cfg: ?*const ceu.Config) u16 {
+export fn ra8_ceu_init(cfg: ?*const ceu_regs.Config) u16 {
     return ceu.init(Hw{}, &s_state, cfg);
 }
 
@@ -134,7 +135,7 @@ export fn ra8_ceu_firewall_set(enable: bool, upper_bound: u32) u16 {
     return ceu.firewallSet(Hw{}, enable, upper_bound);
 }
 
-export fn ra8_ceu_byte_swap_set(swap: ?*const ceu.ByteSwap) u16 {
+export fn ra8_ceu_byte_swap_set(swap: ?*const ceu_regs.ByteSwap) u16 {
     return ceu.byteSwapSet(Hw{}, swap);
 }
 

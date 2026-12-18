@@ -7,7 +7,7 @@
 const std = @import("std");
 const capture = @import("capture_abi");
 
-const c = capture.c;
+const c = @import("c6link_h");
 const frame_bytes: u16 = 1600;
 
 const Inner = struct {

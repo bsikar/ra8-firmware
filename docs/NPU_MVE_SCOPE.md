@@ -26,7 +26,7 @@ learning workloads, and records the current silicon-validation boundary.
        streams (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, and
        elementwise operators) out of shared system SRAM.
 3. **Device separation is enforced at compile time and in emulation.**
-   - `libs/fw_core/inc/ra8_device.h` gates all NPU code behind `RA8_HAS_NPU`
+   - Device capabilities (`libs/ra8_target_model/` and build options) gate all NPU code behind `RA8_HAS_NPU`
      and `RA8_HAS_NPUCLK`, which are enabled only when building with
      `-DRA8_DEVICE_RA8P1` (`tests/zig_build_graph/device.zig` or an `ra8p1` board
      entry in `tests/zig_build_graph/app_table.zig`).
@@ -39,16 +39,16 @@ learning workloads, and records the current silicon-validation boundary.
 
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
-| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/inc/ra8_drw_mve.h`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/threadx_modules/txm_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
+| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/threadx_modules/txm_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
-| **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`ra8_npu_loader.c`, `ra8_npu.c`) and optional TFLite-Micro `ethos-u` delegate (`ra8_ethosu_kernel.cc`) | Dynamic graph compilation on target, unquantized FP32 inference |
+| **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
 ## 3. Existing In-Tree Components
 
 ### 3.1 Cortex-M85 Helium/MVE (Shared Across RA8D2 and RA8P1)
 
-- **Graphics pixel conversion (`libs/ra8_hal/inc/ra8_drw_mve.h`,
-  `libs/ra8_hal/src/ra8_drw_mve.c`):** Predicated MVE gather-and-pack loops
+- **Graphics pixel conversion (`libs/ra8_hal/src/drw_mve_abi.zig`,
+  `libs/ra8_hal/src/internal/drw_mve.zig`):** Predicated MVE gather-and-pack loops
   (`vctp16q`, `vshrq_n_u16`, `vshlq_n_u16`, `vstrhq_p_u16`) converting
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
   bit-identical scalar fallback on host builds.
@@ -63,16 +63,16 @@ learning workloads, and records the current silicon-validation boundary.
 
 ### 3.2 RA8P1 Ethos-U55 Inference Pipeline (`RA8_HAS_NPU`)
 
-- **Register window (`soc/ra8/inc/ra8_npu_regs.h`):** Ethos-U55 APB interface
+- **Register window (`libs/ra8_soc/src/npu.zig`):** Ethos-U55 APB interface
   at `0x40140000` (4 KiB), module-stop `MSTPCRA` bit 16, clock domain `NPUCLK`
   (`SCKDIVCR2[11:8]`), and interrupt event `ELC_EVENT_NPU_IRQ = 0x067`.
-- **Command/queue driver (`libs/ra8_hal/inc/ra8_npu.h`,
-  `libs/ra8_hal/src/ra8_npu.c`):** Soft-reset (`NPU_RESET`), identity/status
+- **Command/queue driver (`libs/ra8_hal/src/npu_abi.zig`,
+  `libs/ra8_hal/src/internal/npu.zig`):** Soft-reset (`NPU_RESET`), identity/status
   probing (`NPU_ID`, `NPU_STATUS`, `NPU_PROT`, `QREAD`), queue and AXI region
   programming (`QBASE`, `QSIZE`, `BASEP0..7`), job launch (`NPU_CMD`), and both
   bounded-poll and IRQ-driven completion (`ra8_npu_wait`, `ra8_npu_wait_irq`).
-- **Model container and offline compiler (`libs/ra8_hal/inc/ra8_npu_blob.h`,
-  `libs/ra8_hal/src/ra8_npu_loader.c`, `tools/vela/`):** Offline Vela
+- **Model container and offline compiler (`libs/ra8_hal/src/internal/npu_loader.zig`,
+  `libs/ra8_hal/src/internal/npu_loader.zig`, `tools/vela/`):** Offline Vela
   (`ethos-u-vela==5.1.0`, see `docs/SOUP/vela.md`) compiles quantized `.tflite`
   models into `.npub` containers with FNV-1a integrity verification and static
   16-byte-aligned SRAM arena planning.

@@ -4,7 +4,7 @@
 //! Unit tests for the SDHI bus-width setter + ACMD6/CMD6 negotiation.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_test_inst_0: u8 = 0;
 const k_test_inst_1: u8 = 1;

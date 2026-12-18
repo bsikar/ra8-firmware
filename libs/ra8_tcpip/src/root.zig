@@ -19,19 +19,6 @@ pub const stack = @import("stack.zig");
 pub const pal_adapter = @import("pal_adapter.zig");
 pub const virtual_net = @import("virtual_net.zig");
 
-pub const Error = types.Error;
-pub const MacAddr = types.MacAddr;
-pub const Ipv4Addr = types.Ipv4Addr;
-pub const Endpoint = types.Endpoint;
-pub const NetConfig = types.NetConfig;
-pub const LinkDevice = types.LinkDevice;
-pub const PacketPool = packet_pool.PacketPool;
-pub const DefaultPacketPool = packet_pool.DefaultPacketPool;
-pub const Stack = stack.Stack;
-pub const PalAdapter = pal_adapter.PalAdapter;
-pub const VirtualSwitch = virtual_net.VirtualSwitch;
-pub const VirtualPort = virtual_net.VirtualPort;
-
 comptime {
     _ = types;
     _ = packet_pool;
@@ -47,4 +34,11 @@ comptime {
     _ = stack;
     _ = pal_adapter;
     _ = virtual_net;
+}
+
+// --- tests ---
+
+test {
+    _ = packet_pool;
+    _ = tcp;
 }

@@ -4,7 +4,7 @@
 //! Unit tests for the LIN commander + responder driver.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_id_unset: u8 = 0xFF;
 const k_lin_test_channel: u8 = 2;

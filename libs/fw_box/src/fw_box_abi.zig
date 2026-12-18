@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_box/inc/fw_box.h`. The layout engine itself
+//! Exported ABI membrane for `fw_box`. The layout engine itself
 //! lives in `internal/root.zig`; this file owns only argument validation,
 //! `ra8_err_t` mapping, and the diagnostic log calls the C implementation
 //! made through `RA8_CHECK_NULL_PTR`.

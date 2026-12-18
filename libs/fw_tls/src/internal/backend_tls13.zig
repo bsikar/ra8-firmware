@@ -13,8 +13,8 @@ const zverify = @import("core/x509_verify.zig");
 const cfg = @import("cfg.zig");
 const vocab = @import("vocab.zig");
 
-pub const Err = vocab.Err;
-pub const Session = cfg.Session;
+const Err = vocab.Err;
+const Session = cfg.Session;
 
 extern fn mbedtls_psa_external_get_random(
     ctx: ?*anyopaque,
@@ -278,6 +278,8 @@ pub fn verifyResult(state: *const SlotState) u32 {
     return if (state.client.cert_verified) 0 else 1;
 }
 
+// --- tests ---
+
 test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and verifyResult" {
     const asn1 = @import("core/asn1.zig");
     const srv = @import("core/server.zig");
@@ -446,4 +448,61 @@ test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and ve
     var got: usize = 0;
     try std.testing.expectEqual(Err.ok, recv(&slot, &sess, &cli_rx, &got));
     try std.testing.expectEqualStrings("ack-tls13", cli_rx[0..got]);
+}
+
+fn noopSend(_: ?*anyopaque, _: ?[*]const u8, _: usize, _: ?*usize) callconv(.c) u16 {
+    return Err.ok;
+}
+
+fn noopRecv(_: ?*anyopaque, _: ?[*]u8, _: usize, _: ?*usize) callconv(.c) u16 {
+    return Err.ok;
+}
+
+test "globalInit succeeds and inactive slot rejects handshake/send/recv cleanly" {
+    try std.testing.expectEqual(Err.ok, globalInit());
+    var slot: SlotState = .{};
+    const sess = Session{
+        .transport = .{ .send = noopSend, .recv = noopRecv, .ctx = null },
+    };
+    try std.testing.expectEqual(@as(u32, 1), verifyResult(&slot));
+    try std.testing.expectEqual(Err.invalid_arg, handshake(&slot, &sess));
+    var moved: usize = 0;
+    try std.testing.expectEqual(Err.invalid_arg, send(&slot, &sess, "abc", &moved));
+    var rx: [8]u8 = undefined;
+    try std.testing.expectEqual(Err.invalid_arg, recv(&slot, &sess, &rx, &moved));
+
+    var cs_id: u16 = 99;
+    var cs_name: []const u8 = "unchanged";
+    cipherSuite(&slot, &cs_id, &cs_name);
+    try std.testing.expectEqual(@as(u16, 99), cs_id);
+    try std.testing.expectEqualStrings("unchanged", cs_name);
+}
+
+test "sessionSetup handles invalid CA PEM fail-closed and sessionFree resets state" {
+    var slot: SlotState = .{};
+    const bad_pem = "not-a-valid-pem";
+    const sess = Session{
+        .transport = .{ .send = noopSend, .recv = noopRecv, .ctx = null },
+        .server_name = "example.com",
+        .verify_mode = .required,
+        .ca_pem = bad_pem.ptr,
+        .ca_pem_len = bad_pem.len,
+    };
+    try std.testing.expectEqual(Err.ok, sessionSetup(&slot, &sess));
+    try std.testing.expect(slot.active);
+    try std.testing.expect(!slot.has_trust_store);
+    try std.testing.expectEqual(Err.comm_error, handshake(&slot, &sess));
+    sessionFree(&slot);
+    try std.testing.expect(!slot.active);
+}
+
+test "sessionSetup accepts verify_mode .none and reports verified flags as 0" {
+    var slot: SlotState = .{};
+    const sess = Session{
+        .transport = .{ .send = noopSend, .recv = noopRecv, .ctx = null },
+        .verify_mode = .none,
+    };
+    try std.testing.expectEqual(Err.ok, sessionSetup(&slot, &sess));
+    defer sessionFree(&slot);
+    try std.testing.expectEqual(@as(u32, 0), verifyResult(&slot));
 }

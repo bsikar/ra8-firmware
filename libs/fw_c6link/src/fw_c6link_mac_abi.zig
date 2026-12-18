@@ -14,7 +14,7 @@ const header = @import("c6link_rpc_c.zig");
 const sta_policy = @import("internal/sta_policy.zig");
 
 /// The private `fw_c6link_internal.h` view, codec types included.
-pub const c = header.c;
+const c = header.c;
 
 /// The ids this query is issued and answered under.
 pub const Id = struct {

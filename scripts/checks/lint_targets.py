@@ -100,7 +100,6 @@ BUILD_TREE_ROOTS = frozenset(
         "docs",  # docs/build/ -- generated Doxygen HTML
         "examples",  # examples/**/<app>/build/ -- per-app CMake output
         "local-poc",  # local-poc/**/build/ -- git-excluded PoC tree
-        "port",  # port/**/build/
         "tests",  # tests/build/, tests/build-cov/, tests/build-fuzz/
         "tools",  # tools/<tool>/build/ -- host tool output
         "apps",  # apps/<category>/<product>/build/ -- product build output
@@ -184,7 +183,7 @@ SHEBANG_LANG = {
     "python3": "python",
 }
 
-LANGUAGES = ("c", "python", "shell", "yaml", "just", "ld", "zig", "go")
+LANGUAGES = ("python", "shell", "yaml", "just", "ld", "zig")
 
 
 def is_build_output_path(path: object) -> bool:

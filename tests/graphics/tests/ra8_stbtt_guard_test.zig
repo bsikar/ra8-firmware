@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_stbtt_guard.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 
 const k_t_dim_unset: u32 = 0xFFFF;
 

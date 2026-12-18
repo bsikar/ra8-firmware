@@ -13,6 +13,7 @@
 const builtin = @import("builtin");
 const std = @import("std");
 const dec = @import("dfu_decrypt");
+const enc_key = @import("enc_key");
 
 const off_target = builtin.target.os.tag != .freestanding;
 
@@ -177,7 +178,7 @@ noinline fn decryptBodyActive(
     out_plaintext: []u8,
 ) u16 {
     dec.decryptBody(ActiveCrypto, ciphertext, envelope, scalar, out_plaintext) catch |err| {
-        dec.zeroizeBytes(out_plaintext);
+        enc_key.zeroizeBytes(out_plaintext);
         ra8_log_emit_error(tag, "decrypt: envelope auth or decrypt failed");
         return mapDecryptError(err);
     };
@@ -302,7 +303,7 @@ export fn ra8_dfu_decrypt_body_with_key(
         return Err.invalid_arg;
     }
     if (!cryptoReady()) {
-        dec.zeroizeBytes(pt_ptr[0..body_len]);
+        enc_key.zeroizeBytes(pt_ptr[0..body_len]);
         ra8_log_emit_error(tag, "decrypt: crypto backend not registered");
         return Err.not_supported;
     }
@@ -343,13 +344,13 @@ export fn ra8_dfu_decrypt_copy_and_verify(
     if (kind == .plaintext) {
         const trailer_ptr = src_bytes + body_len;
         if ((@intFromPtr(trailer_ptr) & 3) != 0) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             return Err.validation_failed;
         }
         const trailer_any: *const anyopaque = @ptrCast(trailer_ptr);
         const verify_err = ra8_rot_verify_image(src_bytes, body_len, trailer_any);
         if (verify_err != Err.ok) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             return verify_err;
         }
         @memcpy(dst_slice, src_bytes[0..body_len]);
@@ -361,7 +362,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
 
     if (kind == .encrypted) {
         if (!cryptoReady()) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: crypto backend not registered");
             return Err.not_supported;
         }
@@ -369,12 +370,12 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         // Copy the 148-byte envelope into an aligned stack copy so even non-4-byte
         // aligned host test body lengths work cleanly without UB.
         var env_copy: dec.Envelope = undefined;
-        defer dec.zeroizeBytes(std.mem.asBytes(&env_copy));
+        defer enc_key.zeroizeBytes(std.mem.asBytes(&env_copy));
         @memcpy(std.mem.asBytes(&env_copy), src_bytes[body_len .. body_len + dec.Size.envelope_bytes]);
 
         const env_verdict = dec.validateEnvelope(&env_copy, body_len);
         if (env_verdict != .ok) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: R8EN envelope validation failed");
             return mapEnvelopeVerdict(env_verdict);
         }
@@ -384,7 +385,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         const rot_bytes = src_bytes + rot_offset;
         const rot_screen_err = screenRotTrailerBytes(rot_bytes, body_len);
         if (rot_screen_err != Err.ok) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: trailing ROT1 header invalid");
             return rot_screen_err;
         }
@@ -396,12 +397,12 @@ export fn ra8_dfu_decrypt_copy_and_verify(
 
         const key_err = ra8_dfu_enc_key_load(provider, 0, &key_slot);
         if (key_err != Err.ok) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: device key load failed");
             return key_err;
         }
         if (key_slot.backend != KeyBackend.otp and key_slot.backend != KeyBackend.dev_key) {
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: unsupported key-slot backend for software ECDH");
             return Err.not_supported;
         }
@@ -430,7 +431,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         if (verify_err != Err.ok) {
             // Fail-closed invariant: tampered ciphertext or bad signature MUST
             // leave zero plaintext bytes behind in SRAM.
-            dec.zeroizeBytes(dst_slice);
+            enc_key.zeroizeBytes(dst_slice);
             ra8_log_emit_error(tag, "decrypt: plaintext ROT1 verify failed -- SRAM scrubbed");
             return verify_err;
         }
@@ -441,7 +442,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         return Err.ok;
     }
 
-    dec.zeroizeBytes(dst_slice);
+    enc_key.zeroizeBytes(dst_slice);
     ra8_log_emit_error(tag, "decrypt: unknown image trailer magic");
     return Err.validation_failed;
 }
@@ -449,5 +450,5 @@ export fn ra8_dfu_decrypt_copy_and_verify(
 export fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) void {
     const ptr = buf orelse return;
     if (len == 0) return;
-    dec.zeroizeBytes(ptr[0..len]);
+    enc_key.zeroizeBytes(ptr[0..len]);
 }

@@ -59,6 +59,6 @@ vfs_port_demo: ALL PASS
 
 ## Related
 
-- `libs/if_ra8_vfs/inc/fw_if_fs_ra8_vfs.h`
-- `libs/if/inc/fw_if_fs.h`
+- `libs/if_ra8_vfs/src/`
+- `libs/if/src/fw_if_fs_abi.zig`
 - `tests/misc/src/test_fw_if_fs.c`

@@ -5,7 +5,7 @@
 //! payload header, and TLV envelope).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 
 const k_arena_bytes: usize = 2048;
 const k_payload_len: u16 = 40;
@@ -424,8 +424,8 @@ test "c6link protobuf-c UB regression vectors" {
     _ = try consumeWrappedProto(&k_rpc_empty_packed);
     const ev = c.rpc__event__sta_itwt_suspend__unpack(null, k_packed_zero.len, &k_packed_zero);
     try std.testing.expect(ev != null);
-    try std.testing.expectEqual(@as(usize, 0), ev.*.n_actual_suspend_time_ms);
-    try std.testing.expect(ev.*.actual_suspend_time_ms == null);
+    try std.testing.expectEqual(@as(usize, 0), ev.?.n_actual_suspend_time_ms);
+    try std.testing.expect(ev.?.actual_suspend_time_ms == null);
     c.rpc__event__sta_itwt_suspend__free_unpacked(ev, null);
 
     const k_rpc_empty_submsg = [7]u8{ 0x08, 0x01, 0x10, 0x01, 0x9A, 0x10, 0x00 };

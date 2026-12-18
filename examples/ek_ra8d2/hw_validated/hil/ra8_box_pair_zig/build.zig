@@ -41,10 +41,6 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     }).artifact("fw_box");
-    const core_lib = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_core_zig");
 
     const host_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/lib.zig"),
@@ -62,7 +58,6 @@ pub fn build(b: *std.Build) void {
     test_mod.addAnonymousImport("vectors_json", .{
         .root_source_file = b.path("vectors.json"),
     });
-    test_mod.addIncludePath(core_lib.getEmittedIncludeTree());
     test_mod.linkLibrary(box_lib);
 
     const tests = b.addTest(.{ .root_module = test_mod });

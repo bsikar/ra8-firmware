@@ -4,7 +4,6 @@
 //! Native Zig misc test suites (part 1: a-elc).
 
 const std = @import("std");
-const Translator = @import("translate_c").Translator;
 const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
 
@@ -27,471 +26,60 @@ pub const ra8p1_wrap_symbols = [_][]const u8{
 pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    headers: []const u8 = "",
-    needs_c: bool = true,
-    needs_miniz_patch: bool = false,
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     needs_ra8p1_prefixed: bool = false,
     is_posix_raw: bool = false,
     wrap_symbols: []const []const u8 = &.{},
 };
 
 const specs_a = [_]MiscSpec{
-    .{
-        .name = "test_adc",
-        .root_source = "misc/tests/adc_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_adc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\
-        ,
-    },
+    .{ .name = "test_adc", .root_source = "misc/tests/adc_test.zig" },
     .{
         .name = "test_fw_if_fs",
         .root_source = "misc/tests/fw_if_fs_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include <string.h>
-        \\#include <unistd.h>
-        \\#include "fw_if_fs.h"
-        \\#include "fw_if_fs_backend.h"
-        \\#include "fw_if_fs_contract_test.h"
-        \\#include "fw_if_fs_cursor_test.h"
-        \\#include "fw_if_fs_posix.h"
-        \\#include "fw_if_fs_posix_test_cases.h"
-        \\#include "fw_if_fs_ra8_vfs.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "fw_fs.h"
-        \\#include "ra8_io_blockdev.h"
-        \\#include "ra8_io_blockdev_ram.h"
-        \\#include "ra8_io_vfs.h"
-        \\#include <fcntl.h>
-        \\#include <stdio.h>
-        \\#include <sys/stat.h>
-        \\#include "fw_if_fs_posix_internal.h"
-        \\#include "fw_if_fs_posix_root_test.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "misc/inc", "../libs/if/inc", "../libs/if_ra8_vfs/inc", "../port/posix/inc", "../port/posix/src" },
+        .extra_include_dirs = &.{ "misc/inc", "../libs/if/inc", "../libs/if_ra8_vfs/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
     },
     .{
         .name = "test_fw_if_fs_posix_raw",
         .root_source = "misc/tests/fw_if_fs_posix_raw_test.zig",
-        .headers =
-        \\#include <errno.h>
-        \\#include <fcntl.h>
-        \\#include <stdint.h>
-        \\#include <stdlib.h>
-        \\#include <string.h>
-        \\#include <sys/stat.h>
-        \\#include <unistd.h>
-        \\#include "fw_if_fs.h"
-        \\#include "fw_if_fs_backend.h"
-        \\#include "fw_if_fs_posix.h"
-        \\#include "fw_if_fs_posix_internal.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-        .extra_include_dirs = &.{ "../libs/if/inc", "../port/posix/inc", "../port/posix/src" },
+        .extra_include_dirs = &.{ "../libs/if/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
         .is_posix_raw = true,
     },
     .{
         .name = "test_fw_os",
         .root_source = "misc/tests/fw_os_test.zig",
-        .headers =
-        \\#include <stdbool.h>
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_os.h"
-        \\#include "fw_os_host_test.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
         .extra_include_dirs = &.{"../libs/if/inc"},
     },
-    .{
-        .name = "test_lx_nor_driver_ra8_xspi",
-        .root_source = "misc/tests/lx_nor_driver_ra8_xspi_test.zig",
-        .needs_c = false,
-    },
-    .{
-        .name = "test_mcdc_hal",
-        .root_source = "misc/tests/mcdc_hal_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "fw_gfx.h"
-        \\#include "ra8_i2c.h"
-        \\#include "ra8_i2c_internal.h"
-        \\#include "fw_jpeg_sw.h"
-        \\#include "ra8_mstp.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_mem_ecc",
-        .root_source = "misc/tests/mem_ecc_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_sram.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_acmphs",
-        .root_source = "misc/tests/ra8_acmphs_test.zig",
-        .headers =
-        \\#include "ra8_acmphs.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_port_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_agt",
-        .root_source = "misc/tests/ra8_agt_test.zig",
-        .headers =
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_appimg",
-        .root_source = "misc/tests/ra8_appimg_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_appimg_verify",
-        .root_source = "misc/tests/ra8_appimg_verify_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_arena",
-        .root_source = "misc/tests/ra8_arena_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "fw_arena.h"
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_log.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_bit_constants",
-        .root_source = "misc/tests/ra8_bit_constants_test.zig",
-        .headers =
-        \\#include "ra8_bit_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_bkup",
-        .root_source = "misc/tests/ra8_bkup_test.zig",
-        .headers =
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_bkup_tamper",
-        .root_source = "misc/tests/ra8_bkup_tamper_test.zig",
-        .headers =
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_ble",
-        .root_source = "misc/tests/ra8_ble_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_ble.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_port_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_bringup",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_bringup_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_port_constants.h"
-        \\#include "ra8_time.h"
-        \\#include "ra8_time_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_camera_mode",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_camera_mode_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2_camera_mode.h"
-        \\#include "ra8_ceu.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_camera_seam",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_camera_seam_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_i2c.h"
-        \\#include "ra8_i2c_bus_ops.h"
-        \\#include "ra8_mstp.h"
-        \\#include "fw_ov5640.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_clock_profile",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_clock_profile_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "fw_if_clock.h"
-        \\#include "ra8_board_ek_ra8d2_clock_profile.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_comms_cov",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_comms_cov_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_port_constants.h"
-        \\#include "ra8_time_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_console_stream",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_console_stream_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_io_stream.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_cov",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_cov_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_pdm.h"
-        \\#include "ra8_port_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_dualcore",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_dualcore_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_ethernet_cov",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_ethernet_cov_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_mstp.h"
-        \\#include "ra8_port_constants.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_gpt_profile",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_gpt_profile_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "fw_if_pwm.h"
-        \\#include "fw_if_timer.h"
-        \\#include "ra8_board_ek_ra8d2_connectors.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_gpt.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_io_expander_sw4",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_io_expander_sw4_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_panel",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_panel_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_panel.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_touch",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_touch_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_attributes.h"
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_board_ek_ra8d2_touch.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_fake_mmio.h"
-        \\#include "ra8_touch.h"
-        \\
-        ,
-    },
-    .{
-        .name = "test_ra8_board_ek_ra8d2_usb_port",
-        .root_source = "misc/tests/ra8_board_ek_ra8d2_usb_port_test.zig",
-        .headers =
-        \\#include <stdint.h>
-        \\#include "ra8_board_ek_ra8d2.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_fake_mmap.h"
-        \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_port_constants.h"
-        \\#include "ra8_port_utils.h"
-        \\
-        ,
-    },
+    .{ .name = "test_lx_nor_driver_ra8_xspi", .root_source = "misc/tests/lx_nor_driver_ra8_xspi_test.zig" },
+    .{ .name = "test_mcdc_hal", .root_source = "misc/tests/mcdc_hal_test.zig" },
+    .{ .name = "test_mem_ecc", .root_source = "misc/tests/mem_ecc_test.zig" },
+    .{ .name = "test_ra8_acmphs", .root_source = "misc/tests/ra8_acmphs_test.zig" },
+    .{ .name = "test_ra8_agt", .root_source = "misc/tests/ra8_agt_test.zig" },
+    .{ .name = "test_ra8_appimg", .root_source = "misc/tests/ra8_appimg_test.zig" },
+    .{ .name = "test_ra8_appimg_verify", .root_source = "misc/tests/ra8_appimg_verify_test.zig" },
+    .{ .name = "test_ra8_arena", .root_source = "misc/tests/ra8_arena_test.zig" },
+    .{ .name = "test_ra8_bit_constants", .root_source = "misc/tests/ra8_bit_constants_test.zig" },
+    .{ .name = "test_ra8_bkup", .root_source = "misc/tests/ra8_bkup_test.zig" },
+    .{ .name = "test_ra8_bkup_tamper", .root_source = "misc/tests/ra8_bkup_tamper_test.zig" },
+    .{ .name = "test_ra8_ble", .root_source = "misc/tests/ra8_ble_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2", .root_source = "misc/tests/ra8_board_ek_ra8d2_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_bringup", .root_source = "misc/tests/ra8_board_ek_ra8d2_bringup_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_camera_mode", .root_source = "misc/tests/ra8_board_ek_ra8d2_camera_mode_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_camera_seam", .root_source = "misc/tests/ra8_board_ek_ra8d2_camera_seam_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_clock_profile", .root_source = "misc/tests/ra8_board_ek_ra8d2_clock_profile_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_comms_cov", .root_source = "misc/tests/ra8_board_ek_ra8d2_comms_cov_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_console_stream", .root_source = "misc/tests/ra8_board_ek_ra8d2_console_stream_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_cov", .root_source = "misc/tests/ra8_board_ek_ra8d2_cov_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_dualcore", .root_source = "misc/tests/ra8_board_ek_ra8d2_dualcore_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_ethernet_cov", .root_source = "misc/tests/ra8_board_ek_ra8d2_ethernet_cov_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_gpt_profile", .root_source = "misc/tests/ra8_board_ek_ra8d2_gpt_profile_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_io_expander_sw4", .root_source = "misc/tests/ra8_board_ek_ra8d2_io_expander_sw4_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_panel", .root_source = "misc/tests/ra8_board_ek_ra8d2_panel_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_touch", .root_source = "misc/tests/ra8_board_ek_ra8d2_touch_test.zig" },
+    .{ .name = "test_ra8_board_ek_ra8d2_usb_port", .root_source = "misc/tests/ra8_board_ek_ra8d2_usb_port_test.zig" },
     .{
         .name = "test_ra8_board_ra8p1_cov",
         .root_source = "misc/tests/ra8_board_ra8p1_cov_test.zig",
-        .headers =
-        \\#include <stddef.h>
-        \\#include <stdint.h>
-        \\#include <string.h>
-        \\#include "ra8_attributes.h"
-        \\#define k_ra8_board_name k_ra8p1_test_board_name
-        \\#define k_ra8_board_doc_rev k_ra8p1_test_board_doc_rev
-        \\#define k_ra8_board_mcu k_ra8p1_test_board_mcu
-        \\#define ra8_board_get_info ra8p1_test_board_get_info
-        \\#define ra8_board_led_pin ra8p1_test_board_led_pin
-        \\#define ra8_board_led_init ra8p1_test_board_led_init
-        \\#define ra8_board_led_on ra8p1_test_board_led_on
-        \\#define ra8_board_led_off ra8p1_test_board_led_off
-        \\#define ra8_board_led_toggle ra8p1_test_board_led_toggle
-        \\#define ra8_board_sw_pin ra8p1_test_board_sw_pin
-        \\#define ra8_board_sw_init ra8p1_test_board_sw_init
-        \\#define ra8_board_sw_read ra8p1_test_board_sw_read
-        \\#define ra8_board_sw_attach_irq ra8p1_test_board_sw_attach_irq
-        \\#define ra8_board_uart_console_init ra8p1_test_board_uart_console_init
-        \\#define ra8_board_uart_console_write ra8p1_test_board_uart_console_write
-        \\#define ra8_board_uart_console_read ra8p1_test_board_uart_console_read
-        \\#define ra8_board_uart_console_flush ra8p1_test_board_uart_console_flush
-        \\#include "ra8_board_ra8p1.h"
-        \\#include "ra8_cgc.h"
-        \\#include "ra8_device.h"
-        \\#include "ra8_err.h"
-        \\#include "ra8_gpio_constants.h"
-        \\#include "ra8_icu.h"
-        \\#include "ra8_isr.h"
-        \\#include "ra8_port_utils.h"
-        \\#include "ra8_sci.h"
-        \\
-        ,
         .extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"},
         .needs_ra8p1_prefixed = true,
         .wrap_symbols = &ra8p1_wrap_symbols,
@@ -502,7 +90,6 @@ pub fn wireMiscSpecs(
     b: *std.Build,
     ctx: special.SpecialContext,
     specs: []const MiscSpec,
-    group_prefix: []const u8,
 ) usize {
     var wanted_any = false;
     for (specs) |spec| {
@@ -513,16 +100,38 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const translate_c_dep = b.dependency("translate_c", .{});
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const wf = b.addWriteFiles();
-    const patch_miniz = b.addSystemCommand(&.{ "sh", "-c", "{ echo '#ifndef RA8_PATCHED_MINIZ_H'; echo '#define RA8_PATCHED_MINIZ_H'; sed 's/#pragma once//g' \"$1\"; echo '#endif'; } > \"$2\"", "--" });
-    patch_miniz.addFileArg(b.dependency("fw_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"));
-    const patched_miniz_h = patch_miniz.addOutputFileArg("miniz.h");
-    const patched_miniz_dir = patched_miniz_h.dirname();
+    const fw_camera_mod = b.dependency("fw_camera", .{}).module("fw_camera");
+    const fw_camera_io_mod = b.dependency("fw_camera_io", .{}).module("fw_camera_io");
+
+    const ui_common_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+
+    const misc_part1_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_part1_test_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    misc_part1_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
+    misc_part1_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    misc_part1_compat_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
+    misc_part1_compat_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
+
+    const misc_part1_ra8p1_compat_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_part1_ra8p1_compat.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    misc_part1_ra8p1_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
+    misc_part1_ra8p1_compat_mod.addImport("soc_ra8", soc_ra8_mod);
 
     var count: usize = 0;
-    for (specs, 0..) |spec, idx| {
+    for (specs) |spec| {
         if (!special.matchesAnySuite(ctx, spec.name, &.{"misc"})) continue;
 
         const mod = b.createModule(.{
@@ -536,63 +145,17 @@ pub fn wireMiscSpecs(
         for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
-        if (spec.needs_c) {
-            const full_headers = b.fmt(
-                \\#include <stdbool.h>
-                \\#include <stddef.h>
-                \\#include <stdint.h>
-                \\{s}
-            , .{spec.headers});
-            const hdr_file = wf.add(b.fmt("{s}_{d}_{s}.h", .{ group_prefix, idx, spec.name }), full_headers);
-            const t: Translator = .init(translate_c_dep, .{
-                .c_source_file = hdr_file,
-                .target = ctx.target,
-                .optimize = ctx.c_optimize,
-                .link_libc = true,
-                .default_init = true,
-            });
-            t.defineCMacro("RA8_OFF_TARGET", "1");
-            t.defineCMacro("UNIT_TEST", "1");
-            t.defineCMacro("static_assert", "_Static_assert");
-            t.defineCMacro("alignas", "_Alignas");
-            t.defineCMacro("alignof", "_Alignof");
-            t.defineCMacro("nullptr", "((void*)0)");
-            if (std.mem.eql(u8, spec.name, "test_fw_if_fs") or spec.is_posix_raw) {
-                t.defineCMacro("_GNU_SOURCE", "1");
-                t.defineCMacro("RA8_POSIX_TEST", "1");
-            }
-            if (spec.is_posix_raw) {
-                if (ctx.target.result.os.tag == .linux) {
-                    t.defineCMacro("RA8_POSIX_CLOSE_WRAP_TEST", "1");
-                }
-            }
-            if (spec.needs_miniz_patch) t.addIncludePath(patched_miniz_dir);
-            for (paths.test_shared_include_dirs) |dir| t.addIncludePath(b.path(dir));
-            for (spec.extra_include_dirs) |dir| t.addIncludePath(b.path(dir));
-            paths.addTranslatorCommonIncludes(b, &t);
-            paths.addC6ProtoIncludes(&t, ctx.bundle.c6proto);
-            mod.addImport("c", t.mod);
-            mod.addImport("fw_camera", b.dependency("fw_camera", .{}).module("fw_camera"));
-            mod.addImport("fw_camera_io", b.dependency("fw_camera_io", .{}).module("fw_camera_io"));
-            mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app.root_module);
-            mod.addImport("ra8_devcfg", ctx.bundle.zig_archives.ra8_devcfg.root_module);
-            mod.addImport("ra8_rot", ctx.bundle.zig_archives.ra8_rot.root_module);
-            mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
-            mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
-            mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
-        }
+        mod.addImport("misc_part1_test_compat", misc_part1_compat_mod);
+        mod.addImport("misc_part1_ra8p1_compat", misc_part1_ra8p1_compat_mod);
+        mod.addImport("fw_camera", fw_camera_mod);
+        mod.addImport("fw_camera_io", fw_camera_io_mod);
+        mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app.root_module);
+        mod.addImport("ra8_devcfg", ctx.bundle.zig_archives.ra8_devcfg.root_module);
+        mod.addImport("ra8_rot", ctx.bundle.zig_archives.ra8_rot.root_module);
+        mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
+        mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
+        mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
         mod.addImport("soc_ra8", soc_ra8_mod);
-
-        const c_flags: []const []const u8 = if (spec.is_posix_raw)
-            (if (ctx.target.result.os.tag == .linux)
-                &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-DRA8_POSIX_TEST", "-DRA8_POSIX_CLOSE_WRAP_TEST", "-Wall", "-Wextra", "-Werror" }
-            else
-                &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-DRA8_POSIX_TEST", "-Wall", "-Wextra", "-Werror" })
-        else
-            &paths.unit_test_c_flags;
-        for (spec.extra_c_sources) |src| {
-            mod.addCSourceFile(.{ .file = b.path(src), .flags = c_flags });
-        }
 
         if (spec.wrap_symbols.len > 0 or (spec.is_posix_raw and ctx.target.result.os.tag == .linux)) {
             const test_obj = b.addObject(.{ .name = b.fmt("{s}_obj", .{spec.name}), .root_module = mod });
@@ -653,5 +216,5 @@ pub fn wireMiscSpecs(
 }
 
 pub fn wireMiscPart1A(b: *std.Build, ctx: special.SpecialContext) usize {
-    return wireMiscSpecs(b, ctx, &specs_a, "misc_p1a");
+    return wireMiscSpecs(b, ctx, &specs_a);
 }

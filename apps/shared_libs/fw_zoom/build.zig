@@ -76,7 +76,6 @@ pub fn build(b: *std.Build) void {
     library.link_function_sections = true;
     library.link_data_sections = true;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const zoom_api_mod = b.addModule("fw_zoom", .{
@@ -92,13 +91,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = common_imports,
     });
-
-    const zoom_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    zoom_test_mod.addImport("fw_zoom", zoom_mod);
 
     const abi_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/zoom_abi_test.zig"),
@@ -128,13 +120,6 @@ pub fn build(b: *std.Build) void {
     });
     tiles_test_mod.addImport("tiles", tiles_mod);
 
-    const mem_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/zoom_mem_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    mem_test_mod.addImport("mem", mem_src_mod);
-
     const popup_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/zoom_popup_test.zig"),
         .target = target,
@@ -145,12 +130,12 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig zoom tests");
     test_step.dependOn(&library.step);
     for ([_]*std.Build.Module{
-        zoom_test_mod,
+        zoom_mod,
         abi_test_mod,
         book_test_mod,
         render_test_mod,
         tiles_test_mod,
-        mem_test_mod,
+        mem_src_mod,
         popup_test_mod,
     }) |tm| {
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
@@ -162,7 +147,7 @@ pub fn build(b: *std.Build) void {
         const gfx_dep = b.dependency("fw_gfx", .{ .target = target, .optimize = optimize });
         const book_dep = b.dependency("fw_book", .{ .target = target, .optimize = optimize });
 
-        const zoom_c_test_mod = b.createModule(.{
+        const zoom_compat_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/zoom_c_test.zig"),
             .target = target,
             .optimize = optimize,
@@ -171,9 +156,9 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "fw_gfx", .module = gfx_mod },
             },
         });
-        const zoom_c_test_exe = b.addTest(.{ .root_module = zoom_c_test_mod });
-        zoom_c_test_mod.linkLibrary(gfx_dep.artifact("fw_gfx"));
-        zoom_c_test_mod.linkLibrary(core_dep.artifact("fw_core_zig"));
+        const zoom_compat_test_exe = b.addTest(.{ .root_module = zoom_compat_test_mod });
+        zoom_compat_test_mod.linkLibrary(gfx_dep.artifact("fw_gfx"));
+        zoom_compat_test_mod.linkLibrary(core_dep.artifact("fw_core_zig"));
 
         const zoom_sources_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/zoom_sources_c_test.zig"),
@@ -190,7 +175,7 @@ pub fn build(b: *std.Build) void {
         zoom_sources_test_mod.linkLibrary(mem_dep.artifact("fw_mem"));
         zoom_sources_test_mod.linkLibrary(core_dep.artifact("fw_core_zig"));
 
-        test_step.dependOn(&b.addRunArtifact(zoom_c_test_exe).step);
+        test_step.dependOn(&b.addRunArtifact(zoom_compat_test_exe).step);
         test_step.dependOn(&b.addRunArtifact(zoom_sources_test_exe).step);
     }
 }

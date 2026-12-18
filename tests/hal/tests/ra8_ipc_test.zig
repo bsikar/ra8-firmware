@@ -4,7 +4,7 @@
 //! Unit tests for ra8_ipc.c (Inter-Processor Communication driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_ra8_ipc_test_ch_first: u8 = 0;
@@ -93,9 +93,9 @@ test "ipc reset_fifo" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_init(&cfg));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.CLR = 0;
+    reg.?.*.CLR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_reset_fifo(k_ra8_ipc_test_ch_first));
-    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_clr_mask_rst), reg.*.CLR);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_clr_mask_rst), reg.?.*.CLR);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_reset_fifo(k_ra8_ipc_test_ch_bad));
 }
 
@@ -122,7 +122,7 @@ test "ipc set_event_mask" {
 
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_irq0;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_irq0;
     c.ra8_ipc_dispatch(k_ra8_ipc_test_ch_first);
     try std.testing.expectEqual(@as(u32, 0), s_ipc_irq_cb_count);
 }
@@ -156,7 +156,7 @@ test "ipc send_event writes ISET" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_send_event(k_ra8_ipc_test_ch_last, c.k_ra8_ipc_irq_event_3));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_last);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 1) << 3, reg.*.ISET);
+    try std.testing.expectEqual(@as(u32, 1) << 3, reg.?.*.ISET);
 }
 
 test "ipc send_event bad args" {
@@ -176,7 +176,7 @@ test "ipc clear_event writes CLR" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_clear_event(k_ra8_ipc_test_ch_first, c.k_ra8_ipc_irq_event_5));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(@as(u32, 1) << 5, reg.*.CLR);
+    try std.testing.expectEqual(@as(u32, 1) << 5, reg.?.*.CLR);
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
         c.ra8_ipc_clear_event(k_ra8_ipc_test_ch_bad, c.k_ra8_ipc_irq_event_0),
@@ -192,14 +192,14 @@ test "ipc send_message happy" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_send_message(k_ra8_ipc_test_ch_first, k_ra8_ipc_test_msg_a));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_ra8_ipc_test_msg_a, reg.*.TXD);
+    try std.testing.expectEqual(k_ra8_ipc_test_msg_a, reg.?.*.TXD);
 }
 
 test "ipc send_message full" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_full;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_full;
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ipc_send_message(k_ra8_ipc_test_ch_first, k_ra8_ipc_test_msg_b));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_send_message(k_ra8_ipc_test_ch_bad, k_ra8_ipc_test_msg_b));
 }
@@ -208,21 +208,21 @@ test "ipc send_message_retry eventually succeeds" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = 0;
+    reg.?.*.STA = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_send_message_retry(k_ra8_ipc_test_ch_first, k_ra8_ipc_test_msg_c, 8));
-    try std.testing.expectEqual(k_ra8_ipc_test_msg_c, reg.*.TXD);
+    try std.testing.expectEqual(k_ra8_ipc_test_msg_c, reg.?.*.TXD);
 }
 
 test "ipc send_message_retry times out" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_full;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_full;
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_ipc_send_message_retry(k_ra8_ipc_test_ch_first, k_ra8_ipc_test_msg_a, 2),
     );
-    try std.testing.expect((reg.*.CLR & @as(u32, c.k_ra8_ipc_clr_mask_fclr)) != 0);
+    try std.testing.expect((reg.?.*.CLR & @as(u32, c.k_ra8_ipc_clr_mask_fclr)) != 0);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_send_message_retry(k_ra8_ipc_test_ch_bad, 0, 1));
 }
 
@@ -230,7 +230,7 @@ test "ipc send_burst partial on full" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = 0;
+    reg.?.*.STA = 0;
     const data = [_]u32{
         0x11111111,
         0x22222222,
@@ -245,9 +245,9 @@ test "ipc send_burst partial on full" {
         c.ra8_ipc_send_burst(k_ra8_ipc_test_ch_first, &data, k_ra8_ipc_test_burst, &written),
     );
     try std.testing.expectEqual(k_ra8_ipc_test_burst, written);
-    try std.testing.expectEqual(@as(u32, 0x66666666), reg.*.TXD);
+    try std.testing.expectEqual(@as(u32, 0x66666666), reg.?.*.TXD);
 
-    reg.*.STA = c.k_ra8_ipc_sta_mask_full;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_full;
     written = k_ipc_test_sentinel;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_send_burst(k_ra8_ipc_test_ch_first, &data, 3, &written));
     try std.testing.expectEqual(@as(u32, 0), written);
@@ -271,8 +271,8 @@ test "ipc recv_message happy" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
-    reg.*.RXD = k_ra8_ipc_test_msg_a;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    reg.?.*.RXD = k_ra8_ipc_test_msg_a;
     var msg: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_message(k_ra8_ipc_test_ch_first, &msg));
     try std.testing.expectEqual(k_ra8_ipc_test_msg_a, msg);
@@ -282,8 +282,8 @@ test "ipc recv_message_retry succeeds" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
-    reg.*.RXD = k_ra8_ipc_test_msg_b;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    reg.?.*.RXD = k_ra8_ipc_test_msg_b;
     var msg: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_message_retry(k_ra8_ipc_test_ch_first, &msg, 4));
     try std.testing.expectEqual(k_ra8_ipc_test_msg_b, msg);
@@ -295,7 +295,7 @@ test "ipc recv_message_retry times out" {
     try std.testing.expectEqual(c.k_ra8_err_hw_timeout, c.ra8_ipc_recv_message_retry(k_ra8_ipc_test_ch_first, &msg, 2));
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    try std.testing.expect((reg.*.CLR & @as(u32, c.k_ra8_ipc_clr_mask_rclr)) != 0);
+    try std.testing.expect((reg.?.*.CLR & @as(u32, c.k_ra8_ipc_clr_mask_rclr)) != 0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_ipc_recv_message_retry(k_ra8_ipc_test_ch_first, null, 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_recv_message_retry(k_ra8_ipc_test_ch_bad, &msg, 1));
 }
@@ -304,15 +304,15 @@ test "ipc recv_burst" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
-    reg.*.RXD = k_ra8_ipc_test_msg_a;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    reg.?.*.RXD = k_ra8_ipc_test_msg_a;
     var buf: [3]u32 = @splat(0);
     var got: u32 = k_ipc_lit_xff;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_burst(k_ra8_ipc_test_ch_first, &buf, 3, &got));
     try std.testing.expectEqual(@as(u32, 3), got);
     try std.testing.expectEqual(k_ra8_ipc_test_msg_a, buf[0]);
 
-    reg.*.STA = 0;
+    reg.?.*.STA = 0;
     got = k_ipc_lit_xff;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_burst(k_ra8_ipc_test_ch_first, &buf, 3, &got));
     try std.testing.expectEqual(@as(u32, 0), got);
@@ -327,7 +327,7 @@ test "ipc get_status passthrough" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = @as(u32, c.k_ra8_ipc_sta_mask_rdy) | @as(u32, c.k_ra8_ipc_sta_mask_ferr);
+    reg.?.*.STA = @as(u32, c.k_ra8_ipc_sta_mask_rdy) | @as(u32, c.k_ra8_ipc_sta_mask_ferr);
     var sta: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_get_status(k_ra8_ipc_test_ch_first, &sta));
     try std.testing.expectEqual(@as(u32, c.k_ra8_ipc_sta_mask_rdy) | @as(u32, c.k_ra8_ipc_sta_mask_ferr), sta);
@@ -353,11 +353,11 @@ test "ipc clear_status translates bits" {
         @as(u32, c.k_ra8_ipc_clr_mask_rst) |
         @as(u32, c.k_ra8_ipc_clr_mask_rclr) |
         @as(u32, c.k_ra8_ipc_clr_mask_fclr);
-    try std.testing.expectEqual(expected, reg.*.CLR);
+    try std.testing.expectEqual(expected, reg.?.*.CLR);
 
-    reg.*.CLR = k_ipc_stamp_clr;
+    reg.?.*.CLR = k_ipc_stamp_clr;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_clear_status(k_ra8_ipc_test_ch_first, 0));
-    try std.testing.expectEqual(@as(u32, 0xA5A5A5A5), reg.*.CLR);
+    try std.testing.expectEqual(@as(u32, 0xA5A5A5A5), reg.?.*.CLR);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_clear_status(k_ra8_ipc_test_ch_bad, 0));
 }
 
@@ -365,10 +365,10 @@ test "ipc clear_errors" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.CLR = 0;
+    reg.?.*.CLR = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_clear_errors(k_ra8_ipc_test_ch_first));
     const expected: u32 = @as(u32, c.k_ra8_ipc_clr_mask_rclr) | @as(u32, c.k_ra8_ipc_clr_mask_fclr);
-    try std.testing.expectEqual(expected, reg.*.CLR);
+    try std.testing.expectEqual(expected, reg.?.*.CLR);
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_ipc_clear_errors(k_ra8_ipc_test_ch_bad));
 }
 
@@ -376,19 +376,19 @@ test "ipc can_send + has_data" {
     prep();
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = 0;
+    reg.?.*.STA = 0;
     var can: bool = false;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_can_send(k_ra8_ipc_test_ch_first, &can));
     try std.testing.expect(can);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_full;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_full;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_can_send(k_ra8_ipc_test_ch_first, &can));
     try std.testing.expect(!can);
 
     var has: bool = true;
-    reg.*.STA = 0;
+    reg.?.*.STA = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_has_data(k_ra8_ipc_test_ch_first, &has));
     try std.testing.expect(!has);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_rdy;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_has_data(k_ra8_ipc_test_ch_first, &has));
     try std.testing.expect(has);
 
@@ -402,8 +402,8 @@ test "ipc get_attribution decodes IPCSAR/IPCPAR" {
     prep();
     const sar = c.ra8_ipc_ipcsar();
     const par = c.ra8_ipc_ipcpar();
-    try std.testing.expect(sar != null);
-    try std.testing.expect(par != null);
+    try std.testing.expect(@intFromPtr(sar) != 0);
+    try std.testing.expect(@intFromPtr(par) != 0);
     sar.* = c.k_ra8_ipcsar_mask_saipcir1;
     par.* = 0;
     var attr: c.ra8_ipc_attr_t = .{

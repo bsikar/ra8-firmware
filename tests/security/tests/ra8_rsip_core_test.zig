@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_hmac_block_len: usize = 64;
 const k_t_hmac_ipad_byte: u8 = 0x36;

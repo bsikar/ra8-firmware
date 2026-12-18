@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_imgdec_mux_probe.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_flash_img_compat");
 const imgdec = @import("fw_imgdec");
 
 const k_png_bytes: usize = 33;

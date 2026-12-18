@@ -3,7 +3,7 @@
 //!
 //! Build graph for `examples/ek_ra8d2/common/c6_camera_server` (RA8FW-1547).
 //! Exports host-testable pure Zig modules (`console`, `wav`, `http`) plus the
-//! ARM C ABI archive (`ra8_c6_camera_server`) backed by `inc/c6_camera_server.h`.
+//! ARM ABI archive (`ra8_c6_camera_server`) implemented in pure Zig.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -39,7 +39,6 @@ fn installFreestandingLib(
     });
     library.bundle_compiler_rt = false;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 }
 

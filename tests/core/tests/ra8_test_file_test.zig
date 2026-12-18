@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Fault and real-POSIX tests for bounded host fixture I/O.
-//! Ported from `tests/core/src/test_ra8_test_file.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_mock_read_fd: c_int = 40;
 const k_mock_parent_fd: c_int = 41;

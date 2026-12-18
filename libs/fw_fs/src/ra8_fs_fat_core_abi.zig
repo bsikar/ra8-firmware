@@ -16,8 +16,7 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 const ok: u16 = c.k_ra8_ok;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 const first_data: u32 = c.k_cluster_first_data;

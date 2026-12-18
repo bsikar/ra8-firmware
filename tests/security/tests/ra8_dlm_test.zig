@@ -6,7 +6,7 @@
 //! recoverable transitions, and null/error guards over the DI register seam.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 const hal = @import("ra8_hal");
 
 const MockDlmCtx = struct {

@@ -4,7 +4,7 @@
 //! MC/DC vectors for the compound decisions in ra8_fs_fat_name.c / utf/lfn.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_name_packed_len: usize = 11;
 const k_name_str_cap: usize = 13;

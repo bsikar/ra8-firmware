@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure parser, bounds/alignment/overlap validator, and serializer helpers for
-//! the signed N-image `"RA8U"` update bundle format (`inc/fw_bundle.h`).
+//! the signed N-image `"RA8U"` update bundle format.
 
 const std = @import("std");
 const Err = @import("err").Err;

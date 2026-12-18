@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_ov5640`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_ov5640.h` C ABI;
-//! the `test` step covers the register scene tables, the decode arithmetic,
-//! the ABI membrane and the house-I2C binder.
+//! Build graph for `fw_ov5640`: installs the static ABI archive and covers
+//! the register scene tables, decode arithmetic, ABI membrane, and I2C binder.
 //!
 //! No build options: the SCCB transport and the delay callback are
 //! caller-supplied seams on both the host and the target, so nothing about
@@ -60,13 +58,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

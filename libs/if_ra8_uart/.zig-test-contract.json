@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/uart_adapter_test.zig"
+    "src/internal/uart_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/uart_adapter.zig",
     "src/uart_ra8_abi.zig",
-    "src/root.zig",
-    "tests/uart_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/uart_adapter.zig": [

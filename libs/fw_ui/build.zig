@@ -1,13 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_ui`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_ui.h` C ABI; the
-//! `test` step covers the interaction core and the ABI membrane.
-//!
-//! There is no build option here, deliberately: the C translation unit this
-//! replaces took no `-D` of its own, so adding one would widen the library's
-//! contract rather than port it.
+//! Build graph for `fw_ui`: installs the static ABI archive and runs tests
+//! for the interaction core and ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -46,7 +41,6 @@ pub fn build(b: *std.Build) void {
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = core_mod;
@@ -57,13 +51,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

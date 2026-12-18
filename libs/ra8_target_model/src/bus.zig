@@ -3,7 +3,7 @@
 //!
 //! SoC bus windows, IDAU Non-Secure alias offset, security-attribution
 //! controllers (CPSCU / PSCU / SAMON), and Armv8-M Private Peripheral Bus
-//! (PPB) bases, matching `libs/ra8_hal/inc/ra8_target_model.h`.
+//! (PPB) bases.
 
 /// Secure peripheral bus base (RA8D2 HUM Ch 4.1).
 pub const periph_base: u32 = 0x4000_0000;

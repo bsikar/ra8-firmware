@@ -82,8 +82,8 @@ pub const k_ra8_fs_partition_auto: u8 = 255;
 pub const k_fs_free_unknown: c_uint = 4294967295;
 pub const k_fs_alloc_slots: c_uint = 2;
 pub const k_fs_fsinfo_absent: c_uint = 0;
-pub const k_fs_cache_empty: c_ulong = 18446744073709551615;
-pub const k_fs_bitmap_unknown: c_ulong = 18446744073709551615;
+pub const k_fs_cache_empty: c_ulong = ~@as(c_ulong, 0);
+pub const k_fs_bitmap_unknown: c_ulong = ~@as(c_ulong, 0);
 pub const k_bpb_off_bytes_per_sec: u16 = 11;
 pub const k_bpb_off_sec_per_clus: u16 = 13;
 pub const k_bpb_off_rsvd_sec_cnt: u16 = 14;
@@ -481,3 +481,8 @@ pub const fat_dir_stack_t = extern struct {
     top: u32,
     truncated: u8,
 };
+
+pub const k_ra8_err_hw_error: u16 = 0x204;
+pub const k_ra8_fs_attr_hidden: u8 = 0x02;
+pub const k_ra8_fs_attr_system: u8 = 0x04;
+pub const k_fs_time_epoch_fat_date: u16 = 0x0021;

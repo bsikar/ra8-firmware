@@ -12,12 +12,12 @@
 const std = @import("std");
 const rx_route = @import("internal/rx_route.zig");
 const frame = @import("internal/frame.zig");
-const header = @import("c6link_c.zig");
+pub const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view, re-exported for the host test.
-pub const c = header.c;
+const c = header.c;
 /// Where a classified frame's payload is.
-pub const RxView = header.RxView;
+const RxView = header.RxView;
 
 extern fn priv_c6link_rpc_consume(link: *c.fw_c6link_t, payload: [*]const u8, len: u16) callconv(.c) bool;
 extern fn priv_c6link_emit(link: *c.fw_c6link_t, ev: *const c.fw_c6link_event_t) callconv(.c) void;

@@ -1,9 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The C ABI of the ported half of the EK-RA8D2 board layer, and nothing
-//! else. Every name here is the one the unchanged `inc/` headers already
-//! declare, so no consumer changes.
+//! Exported ABI surface of the EK-RA8D2 board layer.
 //!
 //! No `-Dabi-prefix` option, unlike `ra8_board_ra8p1`: that board needs a
 //! renamed archive because its coverage suite links it alongside the default

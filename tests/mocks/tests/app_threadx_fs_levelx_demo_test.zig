@@ -4,7 +4,7 @@
 //! Integration test: fw_fs-on-LevelX FAT format + read/write flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;

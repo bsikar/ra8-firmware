@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the scoped PRCR unlock helpers in ra8_register_protection.h.
+//! Unit tests for the scoped PRCR unlock helpers (`ra8_hal.prcr`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_ra8_prcr_test_key_only: u16 = 0xA500;
 const k_ra8_prcr_test_key_mask: u16 = 0xFF00;

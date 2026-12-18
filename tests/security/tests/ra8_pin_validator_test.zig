@@ -5,7 +5,7 @@
 //! Verifies pin ownership reset, claim, duplicate detection, release, and invalid-pin guards via the C ABI.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 const fw_core = @import("fw_core");
 
 const k_pin_bad_index_only: u16 = @intCast(c.k_ra8_pin_count);

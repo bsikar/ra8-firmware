@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_appimg.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const fw_app = @import("fw_app");
 
 const k_appimg_test_code: u32 = 256;

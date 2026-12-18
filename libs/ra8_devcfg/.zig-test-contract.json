@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/internal_test.zig",
+    "src/internal/root.zig",
     "tests/abi_test.zig",
     "tests/store_test.zig"
   ],
@@ -9,7 +9,6 @@
     "src/internal/standalone_build_config.zig",
     "src/ra8_devcfg_abi.zig",
     "src/store_extra_mram.zig",
-    "tests/internal_test.zig",
     "tests/abi_test.zig",
     "tests/store_test.zig"
   ],

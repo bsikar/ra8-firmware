@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage booster for libs/fw_fs/src/ra8_fs_fat_name.c / name/dir_walk ABIs.
+//! Coverage tests for name/dir_walk ABIs.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_ncov_sfn_name_len: usize = 11;
 const k_ncov_sfn_str_cap: usize = 13;

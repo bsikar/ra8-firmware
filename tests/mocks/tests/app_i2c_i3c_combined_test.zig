@@ -4,7 +4,7 @@
 //! Integration test: RIIC + I3C coexistence mirrors i2c_i3c_combined main.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const fw_core = @import("fw_core");
 
 const k_combo_test_bus_hz: u32 = 100_000;

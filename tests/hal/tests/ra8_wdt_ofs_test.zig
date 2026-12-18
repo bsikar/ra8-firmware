@@ -4,7 +4,7 @@
 //! Unit tests for the OFSm option-setting decode in wdt_ofs_abi.zig.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const OfsCell = struct {
     addr: usize = 0,

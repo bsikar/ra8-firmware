@@ -37,7 +37,6 @@ pub fn build(b: *std.Build) void {
     lib.link_function_sections = true;
     lib.link_data_sections = true;
     lib.root_module.pic = true;
-    lib.installHeader(b.path("inc/fw_xz.h"), "fw_xz.h");
     b.installArtifact(lib);
 
     // Host test suite: unit, corpus, unarch_xz fixture parity, ARM/Thumb BCJ,

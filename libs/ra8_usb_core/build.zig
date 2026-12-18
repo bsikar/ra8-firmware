@@ -93,6 +93,8 @@ fn addTests(
     dcd_opts_mod: *std.Build.Module,
 ) void {
     const test_step = b.step("test", "Run all ra8_usb_core unit, compat, and wire-loopback tests");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = usb_mod })).step);
+
     const test_files = [_][]const u8{
         "tests/ch9_desc_test.zig",
         "tests/device_cdc_test.zig",
@@ -102,7 +104,6 @@ fn addTests(
         "tests/device_uac_test.zig",
         "tests/host_hub_test.zig",
         "tests/host_cdc_ecm_test.zig",
-        "tests/ra8_hal_adapter_test.zig",
         "tests/composite_and_edge_test.zig",
     };
     for (test_files) |tf| {

@@ -272,7 +272,7 @@ Two properties of that flow are worth naming:
 
 ### 4.3 Anti-rollback
 
-The monotonic counter check lives in `ra8_dfu_antirollback.h`. Verification
+The monotonic counter check lives in `libs/ra8_rot/src/internal/antirollback.zig`. Verification
 proves the image is *authentic*; the counter proves it is *not older than what
 is installed*. Both must pass. Because `img_version` is inside the signed
 material, the two checks cannot be played off against each other.
@@ -451,8 +451,8 @@ Bump, update both halves, re-sign, delete the old path.
 
 ## See also
 
-- `ra8_rot.h` -- trailer struct, constants, `ra8_rot_verify_image()`
-- `ra8_dfu_antirollback.h` -- the monotonic counter check
+- `libs/ra8_rot/src/internal/rot.zig` / `rot_abi.zig` -- trailer struct, constants, `ra8_rot_verify_image()`
+- `libs/ra8_rot/src/internal/antirollback.zig` / `antirollback_abi.zig` -- the monotonic counter check
 - `scripts/secrets/rot_sign.py` -- the signing tool and its `selftest`
 - @ref md_docs_2formats_2NSR1 -- the 8-byte NS header that locates this trailer
   at the TrustZone boundary

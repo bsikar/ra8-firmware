@@ -4,7 +4,7 @@
 //! The decompression policy record: the five resource bounds every archive
 //! and stream decoder enforces, and whether a given policy is usable.
 //!
-//! Layout is the C `ra8_decomp_limits_t` from `inc/ra8_decomp_limits.h`,
+//! Layout is the C `ra8_decomp_limits_t`,
 //! since decoders pass one across the ABI by value.
 
 /// Owner-approved defaults, the C `ra8_decomp_defaults_t` values.

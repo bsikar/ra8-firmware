@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_epaper_waits.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_test_compat");
 const ra8_io = @import("ra8_io");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");

@@ -5,12 +5,8 @@
 //! (SHA-256 + ECDSA-P256 against the provisioned root public key) and the
 //! anti-rollback counter behind it.
 //!
-//! The library is Zig only; it has no C implementation. It lived inside
-//! `ra8_dfu` while it was being ported, which left its archive
-//! unreachable: `cmake/ra8_app/sources.cmake` resolves a `LIBS` entry to
-//! `libs/<name>`, so the four apps that declare `LIBS ra8_rot` resolved
-//! nothing and linked no root of trust at all. Its own directory is what
-//! makes those declarations true.
+//! Each unit under `src/internal/` owns its inline unit tests so the
+//! decision tables are verified without a hardware crypto engine.
 //!
 //! Each unit under `src/internal/` is a module the tests import directly, so
 //! the decision tables are driven without an engine behind them.
@@ -23,27 +19,22 @@ const ra8_build = @import("ra8_zig_build");
 const units = [_]struct {
     name: []const u8,
     abi_source: []const u8,
-    test_source: []const u8,
 }{
     .{
         .name = "rot",
         .abi_source = "src/rot_abi.zig",
-        .test_source = "tests/rot_test.zig",
     },
     .{
         .name = "antirollback",
         .abi_source = "src/antirollback_abi.zig",
-        .test_source = "tests/antirollback_test.zig",
     },
     .{
         .name = "enc_key",
         .abi_source = "src/enc_key_abi.zig",
-        .test_source = "tests/enc_key_test.zig",
     },
     .{
         .name = "dfu_decrypt",
         .abi_source = "src/dfu_decrypt_abi.zig",
-        .test_source = "tests/dfu_decrypt_test.zig",
     },
 };
 
@@ -90,19 +81,17 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         abi.addImport(unit.name, logic);
+        if (comptime std.mem.eql(u8, unit.name, "dfu_decrypt")) {
+            abi.addImport("enc_key", enc_key_mod.?);
+        }
         abi.addImport("fw_core", core_mod);
         abi.addImport("ra8_hal", hal_mod);
         abi.addImport("fw_psa_crypto", psa_mod);
         abi.addImport("ra8_rot", rot_facade);
         root_module.addImport(b.fmt("{s}_abi", .{unit.name}), abi);
 
-        const unit_test = b.createModule(.{
-            .root_source_file = b.path(unit.test_source),
-            .target = target,
-            .optimize = optimize,
-        });
-        unit_test.addImport(unit.name, logic);
-        const tests = b.addTest(.{ .root_module = unit_test });
+        root_module.addImport(unit.name, logic);
+        const tests = b.addTest(.{ .root_module = logic });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
 
@@ -111,9 +100,8 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = root_module,
     });
-    // The host C test executables are linked by the system toolchain rather
-    // than by `zig cc`, so nothing else on that link line provides Zig's
-    // runtime helpers.
+    // Bundle compiler_rt on hosted builds so standalone host test binaries
+    // have Zig runtime helpers without shadowing newlib on Cortex-M.
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;

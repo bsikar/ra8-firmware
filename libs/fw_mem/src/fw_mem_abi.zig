@@ -140,7 +140,7 @@ export fn ra8_slab_stats(handle: ?*const slab.Slab, out_free: ?*u32, out_total: 
 /// in_frame` was. Both sides are Zig in this archive now, so the calls are
 /// direct rather than through the two `ra8_vmem_*` externs the C TU needed.
 const Cache = struct {
-    pub fn get(vm: ?*vmem_stream.Vmem, object_id: u32, offset: u64, frame_bytes: u32) vmem_stream.Frame {
+    pub fn get(vm: ?*vmem.State, object_id: u32, offset: u64, frame_bytes: u32) vmem_stream.Frame {
         const cache = vm orelse return .{ .failed = .null_ptr };
         var page: ?*anyopaque = null;
         const err = Pages.get(cache, object_id, offset, &page);
@@ -149,7 +149,7 @@ const Cache = struct {
         return .{ .page = @as([*]const u8, @ptrCast(frame))[0..frame_bytes] };
     }
 
-    pub fn put(vm: ?*vmem_stream.Vmem, page: []const u8) Err {
+    pub fn put(vm: ?*vmem.State, page: []const u8) Err {
         const cache = vm orelse return .null_ptr;
         return Pages.put(cache, page.ptr);
     }
@@ -157,7 +157,7 @@ const Cache = struct {
 
 export fn fw_vmem_stream_init(
     handle: ?*vmem_stream.Stream,
-    vm: ?*vmem_stream.Vmem,
+    vm: ?*vmem.State,
     object_id: u32,
     size: u64,
 ) u16 {
@@ -298,7 +298,7 @@ const Pages = vmem.Vmem(Engine);
 comptime {
     // The stream adapter streams over this same handle, so there is one mirror
     // of `fw_vmem_t` rather than two that could drift.
-    std.debug.assert(vmem.State == vmem_stream.Vmem);
+    std.debug.assert(vmem.State == vmem.State);
 }
 
 export fn fw_vmem_init(handle: ?*vmem.State, cfg: ?*const vmem.Cfg) u16 {

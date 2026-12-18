@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_log.h (RA8FW-654): forwards `ra8_log` bytes into a
-//! bound ra8_io stream. Replaces ra8_io_log.c, which is deleted. fw_core
+//! Exported ABI of `ra8_io_log` (RA8FW-654): forwards `ra8_log` bytes into a
+//! bound ra8_io stream. fw_core
 //! owns the sink callback type; this side implements it.
 
 const tag = "ra8_io_log";

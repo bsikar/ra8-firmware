@@ -3,7 +3,7 @@
 //!
 //! Secure-side OTA bank commit and bank-config shadow.
 //!
-//! Port of the former `src/ota_commit.c`. Both writes here are option-region
+//! Both writes here are option-region
 //! programs (an OFS3 / BTFLG option byte behind the PRCR unlock): brick-risky,
 //! bench-gated, and not wired. So on silicon they are FAIL-CLOSED (T5-10): the
 //! argument and idempotency checks run, then the call returns `not_supported`
@@ -19,11 +19,9 @@ const build_config = @import("build_config");
 
 const vocab = @import("vocab.zig");
 
-pub const Err = vocab.Err;
-
+const Err = vocab.Err;
 /// Whether this image keeps the host shadow instead of failing closed.
-pub const shadowed = build_config.off_target;
-
+const shadowed = build_config.off_target;
 /// Bank selector.
 pub const Bank = enum(u8) {
     a = 0,
@@ -100,3 +98,83 @@ pub fn setBankConfig(raw_value: u32) Err {
 pub fn bankConfig() u32 {
     return bank_config;
 }
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const std = @import("std");
+    const ota = @import("ota.zig");
+
+    test "reset clears a pending swap and the config shadow" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.ok, ota.swapBank(@backingInt(ota.Bank.b)));
+        try std.testing.expectEqual(Err.ok, ota.setBankConfig(0x3));
+
+        try std.testing.expectEqual(Err.ok, ota.reset());
+
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.no_data, ota.pendingTarget(&target));
+        try std.testing.expectEqual(@as(u32, 0), ota.bankConfig());
+    }
+
+    test "an armed swap reads back as the bank that was requested" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.ok, ota.swapBank(@backingInt(ota.Bank.b)));
+
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.ok, ota.pendingTarget(&target));
+        try std.testing.expectEqual(ota.Bank.b, target);
+    }
+
+    test "arming is single-shot" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.ok, ota.swapBank(@backingInt(ota.Bank.a)));
+        try std.testing.expectEqual(Err.invalid_state, ota.swapBank(@backingInt(ota.Bank.b)));
+
+        // The second request must not have overwritten the first.
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.ok, ota.pendingTarget(&target));
+        try std.testing.expectEqual(ota.Bank.a, target);
+    }
+
+    test "a bank value outside the enum is refused before the state check" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.invalid_arg, ota.swapBank(2));
+        try std.testing.expectEqual(Err.invalid_arg, ota.swapBank(0xFF));
+
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.no_data, ota.pendingTarget(&target));
+    }
+
+    test "nothing is pending before a swap is armed" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.no_data, ota.pendingTarget(&target));
+    }
+
+    test "bank config keeps only the two allowed bits" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.ok, ota.setBankConfig(0xFFFF_FFFF));
+        try std.testing.expectEqual(ota.Mask.allowed, ota.bankConfig());
+
+        try std.testing.expectEqual(Err.ok, ota.setBankConfig(0xDEAD_BEEF));
+        try std.testing.expectEqual(0xDEAD_BEEF & ota.Mask.allowed, ota.bankConfig());
+
+        try std.testing.expectEqual(Err.ok, ota.setBankConfig(0xFFFF_FFFC));
+        try std.testing.expectEqual(@as(u32, 0), ota.bankConfig());
+    }
+
+    test "the allowed mask is the two-bit BANK_SEL field" {
+        try std.testing.expectEqual(@as(u32, 0x3), ota.Mask.allowed);
+    }
+
+    test "bank raw values map only to the two declared banks" {
+        try std.testing.expectEqual(ota.Bank.a, ota.Bank.fromRaw(0).?);
+        try std.testing.expectEqual(ota.Bank.b, ota.Bank.fromRaw(1).?);
+        try std.testing.expectEqual(@as(?ota.Bank, null), ota.Bank.fromRaw(2));
+    }
+};

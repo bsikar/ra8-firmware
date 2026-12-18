@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `fw_wifi` facade. CMake
-//! consumes the installed static library through the unchanged
-//! `inc/fw_wifi.h` C ABI; the `test` step covers the lifecycle core and the
+//! Build graph for the `fw_wifi` facade; the `test` step covers the
+//! lifecycle core, C6Link backend logic, and the
 //! ABI membrane.
 //!
 //! No build options: the radio is a caller-supplied vtable on both the host
@@ -73,19 +72,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const c6link_module = b.createModule(.{
-        .root_source_file = b.path("src/internal/c6link.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),
@@ -95,19 +82,7 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("abi", abi_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const c6link_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/c6link_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    c6link_test_module.addImport("c6link", c6link_module);
-    const c6link_tests = b.addTest(.{ .root_module = c6link_test_module });
-
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_c6link_tests = b.addRunArtifact(c6link_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_wifi tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_c6link_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
 }

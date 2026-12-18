@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Automated unit tests for RA8P1 e-reader concurrent workload memory budget (RA8FW-259).
-//! Ported from `tests/core/src/test_ra8p1_ereader_budget.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const wl = @import("ra8_board_ra8p1").workloads;
 
 test "TCM allocations stay within 64 KiB supported floors" {

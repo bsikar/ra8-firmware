@@ -14,3 +14,19 @@ pub const ns_bit: usize = 0x1000_0000;
 pub fn of(secure_base: usize, ns: bool) usize {
     return if (ns) secure_base | ns_bit else secure_base;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+test "a Secure image keeps the Secure base" {
+    try std.testing.expectEqual(@as(usize, 0x40203000), test_sut.of(0x40203000, false));
+    try std.testing.expectEqual(@as(usize, 0x40250000), test_sut.of(0x40250000, false));
+}
+
+test "a Non-secure image sets IDAU bit 28" {
+    try std.testing.expectEqual(@as(usize, 0x50203000), test_sut.of(0x40203000, true));
+    try std.testing.expectEqual(@as(usize, 0x50250000), test_sut.of(0x40250000, true));
+    try std.testing.expectEqual(@as(usize, 0x50351000), test_sut.of(0x40351000, true));
+}

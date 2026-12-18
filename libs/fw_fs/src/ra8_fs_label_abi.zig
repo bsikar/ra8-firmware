@@ -9,7 +9,7 @@
 //! `BS_VolLab` field, and a root-directory `ATTR_VOLUME_ID` entry (the copy a
 //! desktop shows and edits). Setting a real label writes both -- creating the
 //! root entry when absent -- so `fsck.fat` never sees a blank or a mismatched
-//! label; clearing the label restores the `"NO NAME    "` sentinel in the boot
+//! label; clearing the label restores the `"NO NAME "` sentinel in the boot
 //! sector and removes the root entry. Reading prefers the root entry, falling
 //! back to `BS_VolLab`, and reports the unlabelled sentinel as the empty
 //! string.
@@ -23,8 +23,7 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
@@ -71,7 +70,7 @@ fn bootLabelOff(m: *const Mount) u32 {
 }
 
 /// Decode an 11-byte packed FAT label into a trimmed string: strips trailing
-/// spaces (the only padding the FAT spec allows) and reports the `"NO NAME    "`
+/// spaces (the only padding the FAT spec allows) and reports the `"NO NAME "`
 /// sentinel as the empty string. The result is NUL-terminated and truncated to
 /// `out_len` bytes.
 fn labelFromRaw(raw11: *const [label_len]u8, out: [*]u8, out_len: usize) void {
@@ -157,7 +156,7 @@ fn findFreeRoot(m: *const Mount, out_lba: *u64, out_off: *u32) u16 {
 
 /// Write the boot sector's `BS_VolLab` field: a read-modify-write of sector 0
 /// through `priv_fmt_label_field`, which writes the padded label (or the
-/// `"NO NAME    "` sentinel when `label` is null or empty) and nothing else.
+/// `"NO NAME "` sentinel when `label` is null or empty) and nothing else.
 fn bootSetLabel(m: *const Mount, label: ?[*:0]const u8) u16 {
     const boot = priv_sec_walk();
     const err = priv_read_sector(m, 0, boot);

@@ -143,7 +143,7 @@ pub fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
 /// whitespace and comma separators, then an optional sign, integer digits,
 /// and a fraction. On return i.* points one past the last consumed byte.
 /// The accumulation order (v = v*10 + digit; frac /= 10; v += frac*digit)
-/// is the C one, kept so parsed values match the C port bit for bit.
+/// is pinned so parsed float values match bit for bit.
 pub fn priv_ra8_svgp_numf(s: [*]const u8, len: usize, i: *usize) callconv(.c) f32 {
     while ((i.* < len) and (svg.priv_ra8_svgp_ws(s[i.*]) or (s[i.*] == ','))) {
         i.* += 1;

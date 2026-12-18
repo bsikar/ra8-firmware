@@ -35,3 +35,14 @@ pub export const k_ra8_nsc_appimg_pubkey linksection(".ra8_nsc_appimg_pubkey") =
 pub fn pinned() *const [pubkey_bytes]u8 {
     return &k_ra8_nsc_appimg_pubkey;
 }
+
+// --- tests ---
+
+const std = @import("std");
+const pubkey = @This();
+
+test "pinned returns the flash section's key" {
+    try std.testing.expectEqual(@intFromPtr(&pubkey.k_ra8_nsc_appimg_pubkey), @intFromPtr(pubkey.pinned()));
+    try std.testing.expectEqual(pubkey.pubkey_bytes, pubkey.pinned().len);
+    try std.testing.expectEqualSlices(u8, &pubkey.default_key, pubkey.pinned());
+}

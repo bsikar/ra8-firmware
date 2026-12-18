@@ -105,7 +105,7 @@ fn insideQuotes(prefix: []const u8) bool {
 }
 
 fn isExemptSource(path: []const u8) bool {
-    const exempt = [_][]const u8{ "third_party/", "/third_party/", "/tests/", "tests/", "apps/host/", "port/posix/", ".pb-c.", "zig-pkg/", ".zig-cache/" };
+    const exempt = [_][]const u8{ "third_party/", "/third_party/", "/tests/", "tests/", "apps/host/", "libs/ra8_posix/", ".pb-c.", "zig-pkg/", ".zig-cache/" };
     for (exempt) |e| {
         if (std.mem.indexOf(u8, path, e) != null) return true;
     }
@@ -136,7 +136,7 @@ pub fn runRepo(
                 try err.print("freestanding: {s}: forbidden end/_end or .heap\n", .{entry.path});
                 bad += 1;
             }
-        } else if (!isExemptSource(entry.path) and (std.mem.startsWith(u8, entry.path, "libs/") or std.mem.startsWith(u8, entry.path, "examples/") or std.mem.startsWith(u8, entry.path, "apps/") or std.mem.startsWith(u8, entry.path, "port/"))) {
+        } else if (!isExemptSource(entry.path) and (std.mem.startsWith(u8, entry.path, "libs/") or std.mem.startsWith(u8, entry.path, "examples/") or std.mem.startsWith(u8, entry.path, "apps/"))) {
             src_count += 1;
             const c = root.readFileAlloc(io, entry.path, allocator, .limited(2 * 1024 * 1024)) catch continue;
             defer allocator.free(c);

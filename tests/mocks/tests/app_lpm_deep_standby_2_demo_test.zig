@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/lpm_deep_standby_2_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 fn resetWorld() void {
     c.ra8_fake_mmap_reset();

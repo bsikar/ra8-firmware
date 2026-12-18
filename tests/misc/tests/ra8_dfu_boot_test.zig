@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_dfu_boot.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 extern fn priv_dfu_boot_state_corrupt_copy(copy_idx: u8, raw32: [*]const u8) callconv(.c) c.ra8_err_t;
 extern fn priv_dfu_boot_state_reset_store() callconv(.c) void;

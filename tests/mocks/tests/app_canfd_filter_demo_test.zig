@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_canfd_filter_demo.c`.
+//! Host mock integration tests for `app_canfd_filter_demo`.
 //! Replays the two `ra8_canfd_filter_set` calls and rejection paths.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_test_filter_id_exact: u32 = 0x100;
 const k_test_filter_id_mask: u32 = 0x110;

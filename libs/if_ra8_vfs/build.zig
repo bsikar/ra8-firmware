@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `fw_if_fs` adapter over one
-//! bound `ra8_io_vfs` mount. CMake consumes the installed static library
-//! through the unchanged `inc/fw_if_fs_ra8_vfs.h` C ABI; the `test` step
-//! covers the pure path/timestamp/capability core and the ABI membrane.
+//! Build graph for the `fw_if_fs` adapter over one bound `ra8_io_vfs` mount.
+//! The `test` step covers the path/timestamp/capability core and ABI membrane.
 //!
 //! No build options: every dependency below the adapter (the VFS, the
 //! filesystem, and the portable facade) is a link-time seam on both the host

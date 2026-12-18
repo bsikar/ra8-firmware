@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/poeg_safe_shutoff/src/main.c.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_poeg_poison_out: u32 = 0xFFFF_FFFF;
 

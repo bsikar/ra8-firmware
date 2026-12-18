@@ -4,7 +4,7 @@
 //! MC/DC unit tests for the SPI_B controller driver (spi_b_*_abi.zig).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 const k_t_tx_byte_a: u8 = 0xA5;
 const k_t_tx_byte_b: u8 = 0xC3;

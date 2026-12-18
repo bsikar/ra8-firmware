@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Audited C ABI membrane for `libs/fw_box/inc/fw_box.h` and EK-RA8D2 board
+//! Audited ABI membrane for `libs/fw_box/src/` and EK-RA8D2 board
 //! bringup APIs.
 
 const builtin = @import("builtin");

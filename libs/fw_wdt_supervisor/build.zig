@@ -1,15 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_wdt_supervisor`. CMake
-//! consumes the installed static library through the unchanged
-//! `inc/fw_wdt_supervisor.h` C ABI; the `test` step covers the policy core and
-//! the ABI membrane.
+//! Build graph for `fw_wdt_supervisor`: the watchdog supervisor policy core
+//! and exported ABI membrane.
 //!
-//! One build option, `off-target`: it carries the C's `RA8_OFF_TARGET` switch,
-//! which chose between the real ThreadX API and the host stand-ins. It defaults
-//! from the target, so a hosted build gets the stand-ins and a freestanding
-//! build calls ThreadX without CMake passing anything.
+//! Build option `off-target` defaults from the target (`true` on host,
+//! `false` on freestanding).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -58,13 +54,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_module = b.createModule(.{
         .root_source_file = b.path("src/fw_wdt_supervisor_abi.zig"),

@@ -6,7 +6,7 @@ citation rules. The short form lives in `CLAUDE.md`.
 ## Rule 1: in-tree line citations are FORBIDDEN
 
 Comments must not reference other files in this repository by
-`<file>:<line>` (e.g. `libs/ra8_hal/src/ra8_drw.c:776`). Line numbers <!-- CITES-OK: literal example of the forbidden pattern documenting the rule -->
+`<file>:<line>` (e.g. `libs/ra8_hal/src/internal/drw.zig:776`). Line numbers <!-- CITES-OK: literal example of the forbidden pattern documenting the rule -->
 go stale the moment any agent reformats or edits the target file, and
 they are not searchable -- a reader cannot grep for `:776` and find
 anything useful.
@@ -45,9 +45,9 @@ historical migration note describing exactly which old line moved
 where). Add `// CITES-OK: <reason>` to that line; the gate skips any
 line containing a non-empty reason after the marker.
 
-```c
-/* moved from libs/<old-module>/src/foo.c:412 -- CITES-OK: source file deleted */
-/* to libs/ra8_hal/src/ra8_cgc.c::ra8_cgc_init */
+```zig
+// moved from libs/<old-module>/src/foo.zig:412 -- CITES-OK: source file deleted
+// to libs/ra8_hal/src/internal/cgc.zig::init
 ```
 
 CHANGELOG-style "moved from <file>:NNN to ..." snippets are also

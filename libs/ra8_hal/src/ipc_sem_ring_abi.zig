@@ -15,7 +15,7 @@ extern fn ra8_ipc_send_event(channel: u8, event_id: u8) u16;
 
 var nmi_slot: ipc.NmiSlot = .{};
 
-/// Host C tests map IPCSEMn onto plain RAM, which cannot latch LOCK on a
+/// Host tests map IPCSEMn onto plain RAM, which cannot latch LOCK on a
 /// read or clear it on a write of 1; the ra8_fake_mmio seams model both
 /// (RA8FW-607). Freestanding builds never see this branch.
 const hosted = builtin.os.tag != .freestanding;

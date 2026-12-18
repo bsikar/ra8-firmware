@@ -16,23 +16,23 @@ fn readPackageOrRepoFile(
         try dir.readFileAlloc(std.testing.io, repo_rel, allocator, .limited(1024 * 1024));
 }
 
-test "stream headers declare portable IO and streaming engine signatures" {
+test "ABI modules declare portable IO and streaming engine signatures" {
     const allocator = std.testing.allocator;
-    const fmt_io_h = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/inc/fw_fmt_io.h", "libs/fw_fmt/inc/fw_fmt_io.h");
-    defer allocator.free(fmt_io_h);
-    const fmt_stream_h = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/inc/fw_fmt_stream.h", "libs/fw_fmt/inc/fw_fmt_stream.h");
-    defer allocator.free(fmt_stream_h);
+    const fmt_abi_zig = try readPackageOrRepoFile(allocator, "src/fmt_abi.zig", "tools/rabook_imagepack/src/fmt_abi.zig");
+    defer allocator.free(fmt_abi_zig);
+    const fw_fmt_abi_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt_abi.zig", "libs/fw_fmt/src/fw_fmt_abi.zig");
+    defer allocator.free(fw_fmt_abi_zig);
 
-    try std.testing.expect(std.mem.indexOf(u8, fmt_io_h, "fw_fmt_source_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_io_h, "fw_fmt_sink_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_io_h, "fw_fmt_spool_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_io_h, "fw_fmt_transaction_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_jof_inspect_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_rabook_inspect_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_jof_convert_requirements") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_jof_convert_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_jof_verify_requirements") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "fw_fmt_jof_verify_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_source_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_sink_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_spool_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_transaction_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_rabook_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_convert_requirements") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_convert_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_verify_requirements") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_verify_stream") != null);
 }
 
 test "tool sources remain a thin POSIX CLI adapter without engine duplication" {
@@ -43,7 +43,7 @@ test "tool sources remain a thin POSIX CLI adapter without engine duplication" {
     defer allocator.free(portable_main_zig);
 
     try std.testing.expect(std.mem.indexOf(u8, cli_main_zig, "ra8_fmt_portable_main") != null);
-    try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "fw_fmt_stream.h") != null);
+    try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "fmt_abi") != null);
     try std.testing.expect(std.mem.indexOf(u8, cli_main_zig, "jof_produce") == null);
     try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "jof_produce") == null);
 }
@@ -93,14 +93,11 @@ test "CLI adapter avoids forbidden allocator and FILE tokens" {
     }
 }
 
-test "stream headers preserve C++ extern guard and pragma once" {
+test "fw_fmt ABI exports use callconv(.c)" {
     const allocator = std.testing.allocator;
-    const fmt_io_h = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/inc/fw_fmt_io.h", "libs/fw_fmt/inc/fw_fmt_io.h");
-    defer allocator.free(fmt_io_h);
-    const fmt_stream_h = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/inc/fw_fmt_stream.h", "libs/fw_fmt/inc/fw_fmt_stream.h");
-    defer allocator.free(fmt_stream_h);
+    const fw_fmt_abi_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt_abi.zig", "libs/fw_fmt/src/fw_fmt_abi.zig");
+    defer allocator.free(fw_fmt_abi_zig);
 
-    try std.testing.expect(std.mem.indexOf(u8, fmt_io_h, "#pragma once") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "#pragma once") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_h, "extern \"C\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "pub export fn fw_fmt_jof_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "callconv(.c)") != null);
 }

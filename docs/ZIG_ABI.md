@@ -16,8 +16,10 @@ callbacks, panic containment, and concurrency for the same public boundary.
 
 ## Error and output contract
 
-Every exported C ABI function that can fail returns `ra8_err_t` from
-`libs/fw_core/inc/ra8_err.h`. `k_ra8_ok` is the only success value. A Zig
+Every exported ABI boundary function that can fail returns `ra8_err_t` from
+`libs/fw_core/src/internal/err.zig` (first-party code is 100% Zig with 0 `.c`/`.h`
+files; `export fn ... callconv(.c)` is retained only at linker, ISR, TrustZone,
+and cross-unit ABI boundaries). `k_ra8_ok` is the only success value. A Zig
 adapter maps every recoverable implementation failure to one documented
 `k_ra8_err_*` value; it never exports a Zig error union, error-set member,
 optional-as-status convention, or panic representation.
@@ -470,9 +472,8 @@ comptime {
 ```
 
 Every public aggregate must assert its total size, alignment, and every field
-offset in both the public C header and the Zig ABI adapter. The standard C
-definition supplies `offsetof`; C23 supplies `alignof` and `static_assert`
-directly. These
+offset across ABI boundaries using Zig `@offsetOf`, `@alignOf`, and `comptime`
+assertions directly. These
 assertions use numeric constants, not expressions derived from a second copy
 of the structure.
 

@@ -5,7 +5,7 @@
 //! Exercises AEAD MC/DC vectors and scratch overflow paths of `fw_psa_crypto.h`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_t_plain_len: usize = 240;
 const k_psa_mcdc_short_aad: usize = 4;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_riic_peripheral.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_periph_compat");
 const soc = @import("soc_ra8");
 
 const k_t_ch: u8 = 0;

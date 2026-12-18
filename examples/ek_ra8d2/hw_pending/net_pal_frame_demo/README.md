@@ -16,7 +16,7 @@ in-tree callers were:
   application calls either; and
 - the host tests under `tests/net/`.
 
-NetX Duo's driver (`port/netxduo/src/nx_ether_driver_ra8_eth.c`) deliberately
+The pure-Zig TCP/IP stack (`libs/ra8_tcpip/`) and `libs/ra8_net_pal/` deliberately
 bypasses the PAL and calls `ra8_eth_*` directly, so on a board build the
 PAL was compiled and never brought up. This app is the first consumer that
 initialises it on hardware and drives the whole documented surface.

@@ -1,9 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_net_policy`. CMake consumes
-//! the installed static library through the unchanged `inc/fw_net_urlguard.h`
-//! C ABI.
+//! Build graph for `fw_net_policy`.
 //!
 //! The archive leaves nothing unresolved: this library is pure lexical and
 //! numeric policy over caller-owned storage, with no ring below it, so the
@@ -36,26 +34,11 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig fw_net_policy tests");
-
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
-        .{ .name = "policy", .source = "src/internal/policy.zig", .root = "tests/addr_test.zig" },
-        .{ .name = "policy", .source = "src/internal/policy.zig", .root = "tests/policy_test.zig" },
-        .{ .name = "url_policy", .source = "src/internal/url.zig", .root = "tests/url_test.zig" },
-        .{ .name = "vocab", .source = "src/internal/root.zig", .root = "tests/abi_test.zig" },
-    };
-    for (units) |unit| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(unit.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(unit.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(unit.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
+    const test_module = b.createModule(.{
+        .root_source_file = b.path("src/internal/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const tests = b.addTest(.{ .root_module = test_module });
+    test_step.dependOn(&b.addRunArtifact(tests).step);
 }

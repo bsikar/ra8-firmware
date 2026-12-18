@@ -4,7 +4,7 @@
 //! exFAT directories end to end: create, enter, list, remove.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const list_util = @import("fs_exfat_dir_listing_test_util.zig").forC(c);
 const dir_util = @import("fs_exfat_dir_test_util.zig").forC(c);

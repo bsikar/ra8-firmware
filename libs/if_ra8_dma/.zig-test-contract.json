@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/dma_adapter_test.zig"
+    "src/internal/dma_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/dma_adapter.zig",
     "src/dma_ra8_abi.zig",
-    "src/root.zig",
-    "tests/dma_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/dma_adapter.zig": [

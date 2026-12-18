@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_doc_demo.c`.
+//! Host mock integration tests for `app_doc_demo`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/doc_demo/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 fn resetWorld() void {

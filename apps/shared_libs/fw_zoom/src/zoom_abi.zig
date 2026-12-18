@@ -6,12 +6,12 @@
 const core = @import("zoom_abi_core.zig");
 const impl = core.For(core.RealSeams);
 
-pub const zoom = core.zoom;
-pub const book = core.book;
-pub const mem = core.mem;
-pub const popup = core.popup;
-pub const render = core.render;
-pub const tiles = core.tiles;
+const zoom = core.zoom;
+const book = core.book;
+const mem = core.mem;
+const popup = core.popup;
+const render = core.render;
+const tiles = core.tiles;
 
 const Err = zoom.Err;
 const View = zoom.View;

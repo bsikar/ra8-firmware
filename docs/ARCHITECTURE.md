@@ -8,9 +8,9 @@ How the firmware is put together, from reset vector to `main()`.
 graph TD
     APP["application main()<br/>an examples/ app or an apps/ product"]
     DRV["peripheral drivers<br/>libs/ra8_hal/src/ -- one per on-chip peripheral<br/>(timers, serial, analog, storage, graphics, DMA, ...)"]
-    REG["register headers<br/>libs/ra8_hal/inc/ra8_*_regs.h -- hand-written from the HUM"]
+    REG["SoC register package<br/>libs/ra8_soc/src/*.zig -- hand-written from the HUM"]
     CORE["fw_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
-    BOOT["boot<br/>soc/ra8/boot/ + libs/ra8_board_*/ld/"]
+    BOOT["boot<br/>libs/ra8_soc/boot/ + libs/ra8_board_*/ld/"]
     HW["Renesas R7KA8D2KFLCAC"]
 
     APP --> DRV
@@ -22,7 +22,7 @@ graph TD
 
 `fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
-A driver is a register header plus `fw_core`'s utilities -- error codes, the
+A driver builds on `libs/ra8_soc/` register definitions plus `fw_core`'s utilities -- error codes, the
 pin validator, logging, IRQ-masked critical sections.
 
 ## How it runs
@@ -38,17 +38,18 @@ boundary mechanisms that carry traffic between them.
 ```
 examples/ek_ra8d2/<tier>/.../<app>/ one RA8D2 example per directory
 apps/board/stand_alone/<product>/ a proving product, structured as its own repo
-  apps/board/stand_alone/<product>/src/main.c application entry
-  apps/board/stand_alone/<product>/src/*.c    app-private implementations
-  app-local headers belong in a root-level directory named inc
+  apps/board/stand_alone/<product>/src/main.zig application entry
+  apps/board/stand_alone/<product>/src/*.zig    app-private implementations
   app.zon                          declarative firmware manifest
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-soc/ra8/                           canonical pure-Zig SoC register package (`soc_ra8`) + boot substrate
-  soc/ra8/src/*.zig
-  soc/ra8/boot/vector_table.c
-  soc/ra8/boot/{system_init,nmi_exception,secure_exception,trustzone_init}.zig
+libs/ra8_soc/                           canonical pure-Zig SoC register package (`soc_ra8`) + boot substrate
+  libs/ra8_soc/src/*.zig
+  libs/ra8_soc/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
+
+libs/arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
+libs/ra8_posix/                         host-side POSIX stream and filesystem adapters
 
 libs/ra8_board_<board>/            board-specific boot profiles and linker scripts
   libs/ra8_board_<board>/src/boot/<profile>/   optional board boot profiles
@@ -93,8 +94,8 @@ Adding an app is dropping the directory in; the next `just build_all` finds it.
 
 ```mermaid
 graph TD
-    RST["Reset_Handler<br/>soc/ra8/boot/vector_table.c"]
-    SI["SystemInit -- soc/ra8/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
+    RST["Reset_Handler<br/>libs/ra8_soc/boot/vector_table.zig"]
+    SI["SystemInit -- libs/ra8_soc/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
     CPY["copy .data from its MRAM load address to SRAM, zero .bss"]
     MAIN["main()<br/>ra8_infrastructure_init -- log backend, pin validator<br/>ra8_cgc_init -- PLL to CPUCLK0 at ~1 GHz<br/>ra8_time_init -- SysTick at 1 kHz<br/>application loop"]
 
@@ -103,16 +104,11 @@ graph TD
 
 ## Error handling
 
-Every fallible function returns `ra8_err_t`: `k_ra8_ok` means the
-post-conditions hold, and any other `k_ra8_err_*` is the caller's to handle.
-Propagation goes through `ra8_check.h`:
-
-| Macro | For |
-|---|---|
-| `RA8_CHECK_NULL_PTR(ptr, tag, msg)` | rejecting NULL at entry |
-| `RA8_RETURN_ON_ERROR(err, tag, msg)` | propagating up the call stack |
-| `RA8_ERROR_CHECK(err)` | halting on a fatal error -- init paths only |
-| `RA8_ASSERT(cond, msg)` | programmer errors, never runtime conditions |
+Internal Zig functions return idiomatic Zig error unions (`fw_core.err.Error!T`),
+while cross-unit ABI boundaries return `ra8_err_t` (`libs/fw_core/src/internal/err.zig`),
+where `k_ra8_ok` means the post-conditions hold and any other `k_ra8_err_*` is
+the caller's to handle. Invariants use `comptime` checks for compile-time facts
+and `ra8_fatal_error()` for unrecoverable runtime faults.
 
 A fault that makes the system unsafe goes to `ra8_fatal_error()`, which masks
 interrupts, logs, `BKPT #0`s to stop an attached debugger, and spins in `WFI`.
@@ -143,7 +139,7 @@ and from there:
 | /16 | PCKB | 62.5 MHz |
 
 Drivers read the live value from `ra8_cgc_get_clock_hz()` rather than
-hard-coding `k_ra8_pclkb_hz` -- the constants in `ra8_time_constants.h` are the
+hard-coding `k_ra8_pclkb_hz` -- the constants in `libs/fw_core/src/` are the
 bring-up *targets*, not a promise about the running system.
 
 ## Freestanding Runtime & Memory Architecture
@@ -153,11 +149,7 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
 - **Startup & Bootstrap**: The project owns `Reset_Handler`, the vector table, `SystemInit`, cache/MPU setup, `.data` section relocation from MRAM to SRAM, and `.bss` zeroing. Normal newlib C runtime startup (`crt0`, `crtbegin`, `crtend`) is neither used nor linked.
 - **Zero-Heap / NASA Power of 10 Rule 3**: No general-purpose heap exists. Target images omit linker symbols `end` and `_end` and declare no `.heap` section. Standard allocators (`malloc`, `calloc`, `realloc`, `free`, `reallocarray`, `strdup`, `asprintf`) are forbidden and unavailable on the target. Any accidental call fails at link time with an unresolved reference.
 - **Approved Allocation Models**: Bounded, deterministic allocation is permitted through ThreadX byte pools (`TX_BYTE_POOL`), ThreadX block pools (`TX_BLOCK_POOL`), NetX packet pools, caller-owned arenas, and bounded static workspaces.
-- **Freestanding C Runtime Primitives**: The compiler-required C ABI primitives are implemented directly in `libs/fw_core/` without libc:
-  - Memory: `memset`, `memcpy`, `memmove`, `memcmp`, `memchr` (`ra8_freestanding_mem.c`).
-  - String: `strlen`, `strnlen`, `strcmp`, `strncmp`, `strchr`, `strrchr`, `strstr`, `strcpy`, `strncpy` (`ra8_freestanding_str.c`).
-  - Integer Math: `abs` (`ra8_freestanding_math.c`).
-  - Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
+- **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`, `memchr`, string helpers, and `abs`) are implemented directly in pure Zig in `libs/fw_core/src/freestanding_abi.zig` and `libs/fw_core/src/freestanding_api.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
 - **External Library Policy**:
   - `newlib` and `newlib-nano` (`libg_nano.a`, `libc_nano.a`, `libc.a`): forbidden in target firmware.
   - `libnosys` (`libnosys.a`, including its unbounded bump-`sbrk`): forbidden.
@@ -166,9 +158,9 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
   - First-party archives (`libthreadx.a`, `libthreadx_ns.a`, `libra8_shared_ek_ra8d2.a`): approved project-domain build products, gated by `_allowed_project_archives()`.
   - Any other live archive member fails closed: trust is never inferred from toolchain path substrings. Extracted-but-discarded and LOAD-only mentions are not live and do not fail.
 - **Invariants & Assertions**:
-  - `static_assert(condition, message)`: compile-time assertions.
-  - `RA8_ASSERT(condition, message)`: runtime programmer invariants (logs via `ra8_log` and halts via `ra8_fatal_error`).
-  - Standard `assert(...)` from `<assert.h>` is forbidden in target code (it pulls in `__assert_func`, standard I/O streams, and allocator internals).
+  - `comptime` assertions (`if (!cond) @compileError(...)`): compile-time invariants.
+  - `ra8_fatal_error(...)`: runtime unrecoverable invariant halt (logs via `ra8_log`, masks IRQs, `BKPT #0`, and parks).
+  - Standard C `<assert.h>` / libc `assert(...)` is forbidden in target code.
 - **Enforcement & Gating**:
   - Source checks alone are insufficient; post-link binary and ELF/map verification is mandatory.
   - `scripts/checks/check_freestanding_runtime.py` verifies target ELFs and map files for zero newlib/libnosys members, absence of heap anchors, absence of `.heap` sections, reviewed runtime ABI allowlists, and proper symbol provider resolution.

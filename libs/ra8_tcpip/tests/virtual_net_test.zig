@@ -12,18 +12,18 @@ const std = @import("std");
 const testing = std.testing;
 const net = @import("ra8_tcpip");
 
-const mac_a = net.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x0a });
-const mac_b = net.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x0b });
-const ip_a = net.Ipv4Addr.init(192, 168, 77, 10);
-const ip_b = net.Ipv4Addr.init(192, 168, 77, 20);
-const mask = net.Ipv4Addr.init(255, 255, 255, 0);
+const mac_a = net.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x0a });
+const mac_b = net.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x0b });
+const ip_a = net.types.Ipv4Addr.init(192, 168, 77, 10);
+const ip_b = net.types.Ipv4Addr.init(192, 168, 77, 20);
+const mask = net.types.Ipv4Addr.init(255, 255, 255, 0);
 
 fn pollBoth(
-    sw: *net.VirtualSwitch,
-    a: *net.Stack,
-    pa: *net.VirtualPort,
-    b: *net.Stack,
-    pb: *net.VirtualPort,
+    sw: *net.virtual_net.VirtualSwitch,
+    a: *net.stack.Stack,
+    pa: *net.virtual_net.VirtualPort,
+    b: *net.stack.Stack,
+    pb: *net.virtual_net.VirtualPort,
     now_ms: u64,
 ) void {
     sw.setNow(now_ms);
@@ -32,12 +32,12 @@ fn pollBoth(
 }
 
 test "VirtualSwitch: ARP resolution, ICMP ping/pong RTT, and UDP round-trip" {
-    var sw = net.VirtualSwitch.init(.{ .latency_ms = 5 });
+    var sw = net.virtual_net.VirtualSwitch.init(.{ .latency_ms = 5 });
     var port_a = sw.attachPort(0, mac_a);
     var port_b = sw.attachPort(1, mac_b);
 
-    var node_a = net.Stack.init(.{ .mac = mac_a, .ip = ip_a, .subnet_mask = mask });
-    var node_b = net.Stack.init(.{ .mac = mac_b, .ip = ip_b, .subnet_mask = mask });
+    var node_a = net.stack.Stack.init(.{ .mac = mac_a, .ip = ip_a, .subnet_mask = mask });
+    var node_b = net.stack.Stack.init(.{ .mac = mac_b, .ip = ip_b, .subnet_mask = mask });
 
     // Trigger ICMP ping from A -> B with empty ARP table; stack queues packet,
     // sends ARP request, resolves B's MAC, flushes queued ICMP Echo Request,
@@ -75,12 +75,12 @@ test "VirtualSwitch: ARP resolution, ICMP ping/pong RTT, and UDP round-trip" {
 }
 
 fn runTcpEchoScenario(faults: net.virtual_net.FaultProfile, payload_len: usize) !void {
-    var sw = net.VirtualSwitch.init(faults);
+    var sw = net.virtual_net.VirtualSwitch.init(faults);
     var port_srv = sw.attachPort(0, mac_a);
     var port_cli = sw.attachPort(1, mac_b);
 
-    var server = net.Stack.init(.{ .mac = mac_a, .ip = ip_a, .subnet_mask = mask });
-    var client = net.Stack.init(.{ .mac = mac_b, .ip = ip_b, .subnet_mask = mask });
+    var server = net.stack.Stack.init(.{ .mac = mac_a, .ip = ip_a, .subnet_mask = mask });
+    var client = net.stack.Stack.init(.{ .mac = mac_b, .ip = ip_b, .subnet_mask = mask });
 
     const listen_h = try server.tcpListen(7777);
     const cli_h = try client.tcpConnect(.{ .ip = ip_a, .port = 7777 }, 0);
@@ -163,21 +163,21 @@ test "VirtualSwitch: TCP echo server/client (4 KiB) survives packet drops, dupli
 }
 
 test "VirtualSwitch: End-to-end DHCP DORA -> DNS resolution -> TCP connect" {
-    var sw = net.VirtualSwitch.init(.{ .latency_ms = 2 });
+    var sw = net.virtual_net.VirtualSwitch.init(.{ .latency_ms = 2 });
     var port_gw = sw.attachPort(0, mac_a);
     var port_dev = sw.attachPort(1, mac_b);
 
-    const gw_ip = net.Ipv4Addr.init(10, 42, 0, 1);
-    const assigned_ip = net.Ipv4Addr.init(10, 42, 0, 55);
+    const gw_ip = net.types.Ipv4Addr.init(10, 42, 0, 1);
+    const assigned_ip = net.types.Ipv4Addr.init(10, 42, 0, 55);
 
     // Gateway node hosts mock DHCP (UDP 67), mock DNS (UDP 53), and TCP service (port 80).
-    var gw = net.Stack.init(.{ .mac = mac_a, .ip = gw_ip, .subnet_mask = mask });
+    var gw = net.stack.Stack.init(.{ .mac = mac_a, .ip = gw_ip, .subnet_mask = mask });
     const dhcp_srv_sock = try gw.udpBind(net.dhcp.server_port);
     const dns_srv_sock = try gw.udpBind(net.dns.dns_port);
     const http_listen = try gw.tcpListen(80);
 
     // Embedded device boots with 0.0.0.0 and starts DHCP.
-    var dev = net.Stack.init(.{ .mac = mac_b });
+    var dev = net.stack.Stack.init(.{ .mac = mac_b });
     dev.startDhcp(0);
 
     var now: u64 = 0;
@@ -204,7 +204,7 @@ test "VirtualSwitch: End-to-end DHCP DORA -> DNS resolution -> TCP connect" {
                     gw_ip,
                     300,
                 );
-                try gw.udpSendTo(dhcp_srv_sock, .{ .ip = net.Ipv4Addr.broadcast, .port = net.dhcp.client_port }, tx_buf[0..n], now);
+                try gw.udpSendTo(dhcp_srv_sock, .{ .ip = net.types.Ipv4Addr.broadcast, .port = net.dhcp.client_port }, tx_buf[0..n], now);
             } else if (req.msg_type == .request) {
                 const n = try net.dhcp.encodeServerMessage(
                     &tx_buf,
@@ -218,7 +218,7 @@ test "VirtualSwitch: End-to-end DHCP DORA -> DNS resolution -> TCP connect" {
                     gw_ip,
                     300,
                 );
-                try gw.udpSendTo(dhcp_srv_sock, .{ .ip = net.Ipv4Addr.broadcast, .port = net.dhcp.client_port }, tx_buf[0..n], now);
+                try gw.udpSendTo(dhcp_srv_sock, .{ .ip = net.types.Ipv4Addr.broadcast, .port = net.dhcp.client_port }, tx_buf[0..n], now);
             }
         }
         if (dev.dhcp_client.state == .bound) break;
@@ -230,7 +230,7 @@ test "VirtualSwitch: End-to-end DHCP DORA -> DNS resolution -> TCP connect" {
 
     // Phase 2: DNS resolution over VirtualSwitch.
     const qh = try dev.dnsResolve("api.ra8.local", now);
-    var resolved_ip: ?net.Ipv4Addr = null;
+    var resolved_ip: ?net.types.Ipv4Addr = null;
     for (0..30) |_| {
         pollBoth(&sw, &gw, &port_gw, &dev, &port_dev, now);
         now += 20;
@@ -291,7 +291,7 @@ test "VirtualSwitch: End-to-end DHCP DORA -> DNS resolution -> TCP connect" {
 
 test "PalAdapter bridges ra8_net_pal C ABI contract cleanly" {
     const MockPal = struct {
-        var mac: net.MacAddr = mac_a;
+        var mac: net.types.MacAddr = mac_a;
         var link: net.pal_adapter.PalLinkState = .up;
         var stored_len: u16 = 0;
         var stored_frame: [net.types.ethernet_frame_max]u8 = @splat(0);
@@ -317,13 +317,13 @@ test "PalAdapter bridges ra8_net_pal C ABI contract cleanly" {
             return net.pal_adapter.pal_err_ok;
         }
 
-        fn getMac(out_mac: *net.MacAddr) callconv(.c) u16 {
+        fn getMac(out_mac: *net.types.MacAddr) callconv(.c) u16 {
             out_mac.* = mac;
             return net.pal_adapter.pal_err_ok;
         }
     };
 
-    var adapter = net.PalAdapter.init(.{
+    var adapter = net.pal_adapter.PalAdapter.init(.{
         .send_frame = MockPal.sendFrame,
         .recv_frame = MockPal.recvFrame,
         .link_status = MockPal.linkStatus,

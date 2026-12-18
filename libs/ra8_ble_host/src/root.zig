@@ -16,12 +16,11 @@ pub const smp = @import("smp.zig");
 pub const host = @import("host.zig");
 pub const sim = @import("sim.zig");
 
-pub const Host = host.Host;
-pub const Ra8H4Transport = host.Ra8H4Transport;
-pub const BleError = types.BleError;
-pub const BdAddr = types.BdAddr;
-pub const AddrType = types.AddrType;
-pub const Uuid = types.Uuid;
-pub const SecurityLevel = types.SecurityLevel;
-pub const Transport = types.Transport;
-pub const Rng = types.Rng;
+// --- tests ---
+
+test {
+    _ = hci;
+    _ = l2cap;
+    _ = gap;
+    _ = smp;
+}

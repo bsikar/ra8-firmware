@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_sdspi.h (RA8FW-718): an SD card in SPI mode
+//! Exported ABI of `ra8_io_blockdev_sdspi` (RA8FW-718): an SD card in SPI mode
 //! as a block device. The vtable forwards read, write, erase and capacity
 //! to ra8_sdmmc_spi_*; there is no write buffering, so sync stays null.
 //! The caps/iface/device mirrors are the SDHI unit's (RA8FW-715). Replaces

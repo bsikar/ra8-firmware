@@ -4,7 +4,7 @@
 //! Unit tests for gpio.c (high-level PORT + PFS GPIO driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 const fw_core = @import("fw_core");
 
 const k_gpio_poison_irqcr: u8 = 0xFF;
@@ -56,7 +56,7 @@ test "gpio output_init low" {
 
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_0, c.k_ra8_pin_0);
     try std.testing.expect(pfs != null);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pdr), pfs.*);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pdr), pfs.?.*);
     try std.testing.expect(fw_core.pin_validator.isClaimed(k_ra8_gpio_test_pin_valid_low));
 }
 
@@ -67,7 +67,7 @@ test "gpio output_init high" {
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_14, c.k_ra8_pin_15);
     try std.testing.expect(pfs != null);
     const expected: u32 = @as(u32, c.k_ra8_pfs_mask_pdr) | @as(u32, c.k_ra8_pfs_mask_podr);
-    try std.testing.expectEqual(expected, pfs.*);
+    try std.testing.expectEqual(expected, pfs.?.*);
 }
 
 test "gpio output_init invalid port" {
@@ -100,7 +100,7 @@ test "gpio input_init no pull" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_input_init(k_ra8_gpio_test_pin_valid_low, c.k_ra8_pull_none));
 
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_0, c.k_ra8_pin_0);
-    try std.testing.expectEqual(@as(u32, 0), pfs.*);
+    try std.testing.expectEqual(@as(u32, 0), pfs.?.*);
 }
 
 test "gpio input_init pull up" {
@@ -108,7 +108,7 @@ test "gpio input_init pull up" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_input_init(k_ra8_gpio_test_pin_alt, c.k_ra8_pull_up));
 
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_1, c.k_ra8_pin_2);
-    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pcr), pfs.*);
+    try std.testing.expectEqual(@as(u32, c.k_ra8_pfs_mask_pcr), pfs.?.*);
 }
 
 test "gpio input_init invalid port" {
@@ -134,7 +134,7 @@ test "gpio write high sets POSR" {
     const port = c.ra8_port(c.k_ra8_port_1);
     try std.testing.expect(port != null);
     const expected: u32 = @as(u32, 1) << @intCast(c.k_ra8_pin_2);
-    try std.testing.expectEqual(expected, port.*.PCNTR3);
+    try std.testing.expectEqual(expected, port.?.*.PCNTR3);
 }
 
 test "gpio write low sets PORR" {
@@ -143,7 +143,7 @@ test "gpio write low sets PORR" {
 
     const port = c.ra8_port(c.k_ra8_port_1);
     const expected: u32 = (@as(u32, 1) << @intCast(c.k_ra8_pin_2)) << @intCast(c.k_ra8_pcntr_high_half_shift);
-    try std.testing.expectEqual(expected, port.*.PCNTR3);
+    try std.testing.expectEqual(expected, port.?.*.PCNTR3);
 }
 
 test "gpio write invalid port" {
@@ -165,21 +165,21 @@ test "gpio write invalid pin" {
 test "gpio toggle when low -> high" {
     resetState();
     const reg = c.ra8_port(c.k_ra8_port_1);
-    reg.*.PCNTR1 = 0;
+    reg.?.*.PCNTR1 = 0;
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_toggle(k_ra8_gpio_test_pin_alt));
     const expected: u32 = @as(u32, 1) << @intCast(c.k_ra8_pin_2);
-    try std.testing.expectEqual(expected, reg.*.PCNTR3);
+    try std.testing.expectEqual(expected, reg.?.*.PCNTR3);
 }
 
 test "gpio toggle when high -> low" {
     resetState();
     const reg = c.ra8_port(c.k_ra8_port_1);
-    reg.*.PCNTR1 = (@as(u32, 1) << @intCast(c.k_ra8_pin_2)) << @intCast(c.k_ra8_pcntr_high_half_shift);
+    reg.?.*.PCNTR1 = (@as(u32, 1) << @intCast(c.k_ra8_pin_2)) << @intCast(c.k_ra8_pcntr_high_half_shift);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_toggle(k_ra8_gpio_test_pin_alt));
     const expected: u32 = (@as(u32, 1) << @intCast(c.k_ra8_pin_2)) << @intCast(c.k_ra8_pcntr_high_half_shift);
-    try std.testing.expectEqual(expected, reg.*.PCNTR3);
+    try std.testing.expectEqual(expected, reg.?.*.PCNTR3);
 }
 
 test "gpio toggle invalid port" {
@@ -196,12 +196,12 @@ test "gpio read both levels" {
     resetState();
     const reg = c.ra8_port(c.k_ra8_port_1);
 
-    reg.*.PCNTR2 = @as(u32, 1) << @intCast(c.k_ra8_pin_2);
+    reg.?.*.PCNTR2 = @as(u32, 1) << @intCast(c.k_ra8_pin_2);
     var got_high: c.ra8_level_t = c.k_ra8_level_low;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_read(k_ra8_gpio_test_pin_alt, &got_high));
     try std.testing.expectEqual(c.k_ra8_level_high, got_high);
 
-    reg.*.PCNTR2 = 0;
+    reg.?.*.PCNTR2 = 0;
     var got_low: c.ra8_level_t = c.k_ra8_level_high;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_gpio_read(k_ra8_gpio_test_pin_alt, &got_low));
     try std.testing.expectEqual(c.k_ra8_level_low, got_low);
@@ -243,7 +243,7 @@ test "pfs route peripheral happy" {
     const pfs = c.ra8_pfs_pmn(c.k_ra8_port_1, c.k_ra8_pin_2);
     const expected: u32 = @as(u32, c.k_ra8_pfs_mask_pmr) |
         (@as(u32, c.k_ra8_psel_sci_async) << @intCast(c.k_ra8_pfs_bit_psel0));
-    try std.testing.expectEqual(expected, pfs.*);
+    try std.testing.expectEqual(expected, pfs.?.*);
 }
 
 test "pfs route peripheral null owner" {

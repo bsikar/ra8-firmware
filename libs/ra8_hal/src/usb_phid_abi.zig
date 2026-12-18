@@ -6,6 +6,7 @@
 
 const common = @import("abi_common.zig");
 const phid = @import("internal/usb_phid.zig");
+const pvnd = @import("internal/usb_pvnd.zig");
 
 const tag = "USBPHID";
 
@@ -74,11 +75,11 @@ export fn ra8_usb_phid_recv_report(report_id: u8, buf: ?[*]u8, max_len: u16, got
     return state.recvReport(C{}, buf, max_len, got_len);
 }
 
-export fn ra8_usb_phid_attach_setup_handler(cb: ?phid.SetupFn, ctx: ?*anyopaque) u16 {
+export fn ra8_usb_phid_attach_setup_handler(cb: ?pvnd.SetupFn, ctx: ?*anyopaque) u16 {
     return state.attachSetupHandler(cb, ctx);
 }
 
-export fn ra8_usb_phid_handle_setup(setup: ?*const phid.Setup) u16 {
+export fn ra8_usb_phid_handle_setup(setup: ?*const pvnd.Setup) u16 {
     return state.handleSetup(C{}, setup);
 }
 

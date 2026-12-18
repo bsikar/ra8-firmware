@@ -1,7 +1,7 @@
 # `ra8_box_pair_zig`
 
 Freestanding pure Zig firmware client of the `fw_box` Zig C ABI
-(`libs/fw_box/inc/fw_box.h`), replacing `fw_box_pair_rs` alongside
+(`libs/fw_box/src/`), alongside
 `examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_c/`.
 
 ## Behavior Contract

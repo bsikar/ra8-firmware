@@ -12,3 +12,7 @@
 comptime {
     _ = @import("launch_gate_abi");
 }
+
+test {
+    _ = @import("launch_gate");
+}

@@ -7,7 +7,7 @@
 const std = @import("std");
 const emit_abi = @import("emit_abi");
 
-const c = emit_abi.c;
+const c = @import("c6link_h");
 
 const Seen = struct {
     calls: usize = 0,

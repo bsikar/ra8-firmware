@@ -24,7 +24,7 @@ const arm_flags = @import("arm_flags.zig");
 /// this one string; see the build.zig comment above for why they must be.
 pub const lib_name = "fw_core";
 
-/// The Armv8-M arch backend archive (`arch/armv8m/`, RA8FW-300), linked
+/// The Armv8-M arch backend archive (`libs/arch_armv8m/`, RA8FW-300), linked
 /// alongside `fw_core` into every firmware image.
 pub const arch_lib_name = "ra8_arch";
 

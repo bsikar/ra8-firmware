@@ -284,5 +284,25 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_in("libs/fw_core/inc/brand_new.h", err)
 
 
+
+    def test_zero_cap_locks_pure_zig_cutoff(self) -> None:
+        """With --max-entries 0, any allowlisted non-Zig file fails and 0 passes."""
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--no-base", "--max-entries", "0"]
+        )
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("pure-Zig cutoff cap exceeded", err)
+
+        (self.root / "libs/fw_core/src/core.c").unlink()
+        (self.root / "libs/fw_core/inc/core.h").unlink()
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, out, err = _run_cli(
+            ["--repo-root", str(self.root), "--no-base", "--max-entries", "0"]
+        )
+        _expect_eq(rc, _EXIT_OK, err)
+        _expect_in("0 allowlisted non-Zig files", out)
+
+
 if __name__ == "__main__":
     unittest.main()

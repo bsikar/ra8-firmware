@@ -32,7 +32,7 @@ test "alias probing stops at the first basis with no entry" {
     loc.is_root = 1;
     var out11: [entry_bytes]u8 = @splat(0);
     // the alias probe runs the real find over the served sector, which
-    // holds no "ALIAS   TXT" entry, so the first basis answers unique
+    // holds no "ALIAS TXT" entry, so the first basis answers unique
     const leaf = [_]u16{ 'a', 'l', 'i', 'a', 's', '.', 't', 'x', 't' };
     try std.testing.expectEqual(ok, write.internal_alias_unique(m, &loc, &leaf, leaf.len, &out11));
 }

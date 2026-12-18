@@ -1,13 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig port of apps/shared_libs/fw_reflow/src/reflow_tokenize.c (RA8FW-1213):
-//! the markup walk `priv_reflow_xml_walk` behind the unchanged C headers.
-//! The lexical + attribute primitives (whitespace classify, entity decode,
-//! attribute scan) were ported to Zig in reflow_tokenize_lex.zig (RA8FW-1214)
-//! and reflow_tokenize_attr.zig (RA8FW-1215); the entities unit and CSS lib
-//! reflow_tokenize_entities.c and are reached through the extern declarations
-//! below; stylesheet resolution goes through the ra8_css library.
+//! Markup walk `priv_reflow_xml_walk` over `reflow_tokenize_lex.zig`,
+//! `reflow_tokenize_attr.zig`, and `reflow_tokenize_entities.zig`, with
+//! stylesheet resolution via `reflow_css`.
 
 const std = @import("std");
 const abi = @import("reflow_parse_abi.zig");

@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Exact failure-output contracts for the minimal Unity compatibility layer.
-//! Ported from `tests/core/src/test_ra8_unity_output.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 
 const k_unity_output_source_cap: usize = c.k_unity_minimal_detail_cap + 2;
 

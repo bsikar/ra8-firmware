@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_power_profile/inc/fw_power_profile.h`. The
+//! Exported ABI membrane for `fw_power_profile`. The
 //! accumulator core lives in `internal/root.zig`; this file owns the
 //! module-static state the C implementation kept in `s_cfg` / `s_stats` /
 //! `s_initialized`, the hook dispatch, the `ra8_err_t` mapping, and the
@@ -11,7 +11,7 @@ const std = @import("std");
 const implementation = @import("internal/root.zig");
 
 /// Accumulator types of the published ABI.
-pub const RegionStats = implementation.RegionStats;
+const RegionStats = implementation.RegionStats;
 /// Aggregate snapshot type of the published ABI.
 pub const Stats = implementation.Stats;
 /// Capacity of the accumulator array (`k_ra8_power_profile_max_regions`).

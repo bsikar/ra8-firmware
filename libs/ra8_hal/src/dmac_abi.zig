@@ -7,6 +7,7 @@
 
 const common = @import("abi_common.zig");
 const dmac = @import("internal/dmac.zig");
+const dma = @import("internal/dma.zig");
 
 const tag = "DMAC";
 /// `k_ra8_dmac0_base_addr` and `k_ra8_dma_base_addr` (ra8_dmac_regs.h).
@@ -54,7 +55,7 @@ export fn priv_ra8_dmac_internal_dmint_extra_irq(irq_each: bool, repeat_block_va
     return dmac.dmintExtraIrq(irq_each, repeat_block_val, mode);
 }
 
-export fn ra8_dmac_start(channel: u8, cfg: ?*const dmac.Config) u16 {
+export fn ra8_dmac_start(channel: u8, cfg: ?*const dma.Config) u16 {
     return dmac.start(Hw{}, channel, cfg);
 }
 
@@ -62,11 +63,11 @@ export fn ra8_dmac_stop(channel: u8) u16 {
     return dmac.stop(Hw{}, channel);
 }
 
-export fn ra8_dmac_start_repeat(channel: u8, cfg: ?*const dmac.Config) u16 {
+export fn ra8_dmac_start_repeat(channel: u8, cfg: ?*const dma.Config) u16 {
     return dmac.startWithMode(Hw{}, channel, cfg, dmac.mode_repeat);
 }
 
-export fn ra8_dmac_start_block(channel: u8, cfg: ?*const dmac.Config) u16 {
+export fn ra8_dmac_start_block(channel: u8, cfg: ?*const dma.Config) u16 {
     return dmac.startBlock(Hw{}, channel, cfg);
 }
 

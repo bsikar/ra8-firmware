@@ -151,7 +151,7 @@ rather than silence, this is the first thing to re-derive.
 ## Boot and vector tables
 
 **Two weak definitions of the same handler is a silent bug.** Both the
-per-app vector table and `ra8_time.c` once defined `SysTick_Handler`
+per-app vector table and `libs/fw_core/src/time_abi.zig` once defined `SysTick_Handler`
 weakly; the linker took the vector table's alias to `Default_Handler`
 and quietly discarded the real implementation, so every delay spun
 forever. Nothing in the build warns. If a handler appears not to fire,
@@ -193,7 +193,7 @@ path uses to terminate the wait, so the poll exhausts its budget and the
 init returns a hardware-init failure.
 
 The deeper problem is that the CTRL/STATUS layout in
-`ra8_rsip_regs.h` is **not documented in the RA8D2 HUM**. It was
+`libs/ra8_soc/src/rsip.zig` is **not documented in the RA8D2 HUM**. It was
 inferred for the host test path and has never been validated against
 silicon. Anything built on it is a hypothesis, not a driver -- see
 [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) for what a real bring-up would

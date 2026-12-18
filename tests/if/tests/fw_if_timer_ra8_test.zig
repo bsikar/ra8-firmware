@@ -2,10 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Vectors for the RA8 GPT adapter behind the neutral timer port.
-//! Ported from `tests/if/src/test_fw_if_timer_ra8.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("core_if_test_compat");
 const soc = @import("soc_ra8");
 
 const k_test_ch: u32 = 7;

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host consistency tests pinning `libs/ra8_board_ra8p1` linker scripts, CPU1
-//! memory map, `inc/ra8_board_memmap.h`, and shared `soc/ra8/boot/system_init.zig`
+//! memory map, `inc/ra8_board_memmap.h`, and shared `libs/ra8_soc/boot/system_init.zig`
 //! to the reconciled RA8P1 cache and TCM geometry.
 
 const std = @import("std");
@@ -83,7 +83,7 @@ test "RA8P1 board memmap and limits headers publish reconciled geometry constant
 }
 
 test "Shared RA8 system_init removes stale cacheless M33 claim and cites HUM geometry" {
-    const sys_init = try readLocal("../../soc/ra8/boot/system_init.zig");
+    const sys_init = try readLocal("../../libs/ra8_soc/boot/system_init.zig");
     defer std.testing.allocator.free(sys_init);
 
     try std.testing.expect(std.mem.indexOf(u8, sys_init, "M33 is cacheless") == null);

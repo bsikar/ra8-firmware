@@ -7,7 +7,6 @@
 const std = @import("std");
 const paths = @import("paths.zig");
 const special = @import("special_tests.zig");
-const Translator = @import("translate_c").Translator;
 
 const ZigImportSpec = struct {
     name: []const u8,
@@ -18,7 +17,6 @@ const ZigImportSpec = struct {
 const SuiteSpec = struct {
     name: []const u8,
     root_source_file: []const u8,
-    header_source: []const u8 = "",
     zig_imports: []const ZigImportSpec = &.{},
     needs_er_types: bool = false,
     extra_sources: []const []const u8 = &.{},
@@ -111,19 +109,8 @@ const common_suites = [_]SuiteSpec{
     },
 };
 
-fn addCommonTranslatorIncludes(
-    b: *std.Build,
-    translator: Translator,
-    c6proto: *std.Build.Dependency,
-) void {
-    for (paths.test_shared_include_dirs) |dir| translator.addIncludePath(b.path(dir));
-    paths.addTranslatorCommonIncludes(b, &translator);
-    paths.addC6ProtoIncludes(&translator, c6proto);
-}
-
 pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const wf = b.addWriteFiles();
     const er_types_mod = b.createModule(.{
         .root_source_file = b.path("../apps/board/stand_alone/ereader/src/er_types.zig"),
         .target = ctx.target,
@@ -140,27 +127,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-
-        if (spec.header_source.len > 0) {
-            const hdr_name = b.fmt("{s}_c.h", .{spec.name});
-            const hdr = wf.add(hdr_name, spec.header_source);
-            const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-                .c_source_file = hdr,
-                .target = ctx.target,
-                .optimize = ctx.c_optimize,
-                .link_libc = true,
-                .default_init = true,
-            });
-            translator.defineCMacro("RA8_OFF_TARGET", "1");
-            translator.defineCMacro("UNIT_TEST", "1");
-            translator.defineCMacro("static_assert", "_Static_assert");
-            translator.defineCMacro("alignas", "_Alignas");
-            translator.defineCMacro("alignof", "_Alignof");
-            translator.defineCMacro("nullptr", "((void*)0)");
-            for (spec.extra_include_dirs) |inc| translator.addIncludePath(b.path(inc));
-            addCommonTranslatorIncludes(b, translator, ctx.bundle.c6proto);
-            mod.addImport("c", translator.mod);
-        }
 
         if (spec.needs_er_types) {
             mod.addImport("er_types", er_types_mod);
@@ -193,8 +159,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                     .use_llvm = true,
                 });
                 mod.addObject(zobj);
-            } else {
-                mod.addCSourceFile(.{ .file = b.path(src), .flags = &paths.unit_test_c_flags });
             }
         }
 

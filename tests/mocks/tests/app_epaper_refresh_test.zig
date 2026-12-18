@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_epaper_refresh.c`.
+//! Host mock integration tests for `app_epaper_refresh`.
 //! Pure app-level logic tests for the `epaper_refresh` demo.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_t_ep_panel_w: u16 = 128;
 const k_t_ep_panel_h: u16 = 128;

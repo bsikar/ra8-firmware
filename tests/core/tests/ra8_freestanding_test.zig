@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Unit tests for project-owned freestanding C runtime primitives.
-//! Ported from `tests/core/src/test_ra8_freestanding.c`.
 //! Exercises zero-length requests, boundary conditions, unaligned operations,
 //! overlap directions, unsigned character comparisons, and string edge cases.
 

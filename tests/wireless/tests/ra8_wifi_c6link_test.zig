@@ -5,7 +5,7 @@
 //! backend and `fw_c6link`, answered by `ra8_c6_model`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("wireless_test_compat");
 const c6m = @import("c6_model_api").forC(c);
 
 const k_arena: usize = 4096;

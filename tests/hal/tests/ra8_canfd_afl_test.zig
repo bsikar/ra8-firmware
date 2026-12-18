@@ -4,7 +4,7 @@
 //! Unit tests for the CANFD Acceptance-Filter-List config API.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_ra8_canfd_afl_test_channel_0: u8 = 0;
 const k_ra8_canfd_afl_test_channel_1: u8 = 1;
@@ -49,15 +49,15 @@ test "canfd set_accept_filter programs two rules" {
 
     const reg = c.ra8_canfd(k_ra8_canfd_afl_test_channel_0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(k_afl_std_id, reg.*.CFDGAFL[0].ID);
-    try std.testing.expectEqual(k_afl_std_mask | k_afl_compare_bits, reg.*.CFDGAFL[0].M);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CFDGAFL[0].P0);
-    try std.testing.expectEqual(k_afl_p1_fifo0, reg.*.CFDGAFL[0].P1);
-    try std.testing.expectEqual(k_afl_ext_id | k_afl_ide_bit, reg.*.CFDGAFL[1].ID);
-    try std.testing.expectEqual(k_afl_ext_mask | k_afl_compare_bits, reg.*.CFDGAFL[1].M);
-    try std.testing.expectEqual(k_afl_p1_fifo1, reg.*.CFDGAFL[1].P1);
-    try std.testing.expectEqual(k_afl_rnc_two, reg.*.CFDGAFLCFG0);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CFDGAFLECTR);
+    try std.testing.expectEqual(k_afl_std_id, reg.?.*.CFDGAFL[0].ID);
+    try std.testing.expectEqual(k_afl_std_mask | k_afl_compare_bits, reg.?.*.CFDGAFL[0].M);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDGAFL[0].P0);
+    try std.testing.expectEqual(k_afl_p1_fifo0, reg.?.*.CFDGAFL[0].P1);
+    try std.testing.expectEqual(k_afl_ext_id | k_afl_ide_bit, reg.?.*.CFDGAFL[1].ID);
+    try std.testing.expectEqual(k_afl_ext_mask | k_afl_compare_bits, reg.?.*.CFDGAFL[1].M);
+    try std.testing.expectEqual(k_afl_p1_fifo1, reg.?.*.CFDGAFL[1].P1);
+    try std.testing.expectEqual(k_afl_rnc_two, reg.?.*.CFDGAFLCFG0);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDGAFLECTR);
 }
 
 test "canfd set_accept_filter standard rule" {
@@ -72,13 +72,13 @@ test "canfd set_accept_filter standard rule" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 1),
     );
 
     const reg = c.ra8_canfd(k_ra8_canfd_afl_test_channel_0);
-    try std.testing.expect((reg.*.CFDGAFL[0].ID & k_afl_ide_bit) == 0);
-    try std.testing.expect((reg.*.CFDGAFL[0].ID & k_afl_rtr_bit) == 0);
-    try std.testing.expect((reg.*.CFDGAFL[0].M & k_afl_compare_bits) == k_afl_compare_bits);
+    try std.testing.expect((reg.?.*.CFDGAFL[0].ID & k_afl_ide_bit) == 0);
+    try std.testing.expect((reg.?.*.CFDGAFL[0].ID & k_afl_rtr_bit) == 0);
+    try std.testing.expect((reg.?.*.CFDGAFL[0].M & k_afl_compare_bits) == k_afl_compare_bits);
 }
 
 test "canfd set_accept_filter extended RTR rule" {
@@ -93,14 +93,14 @@ test "canfd set_accept_filter extended RTR rule" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_1, &rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_1, @ptrCast(&rule), 1),
     );
 
     const reg = c.ra8_canfd(k_ra8_canfd_afl_test_channel_1);
-    try std.testing.expect((reg.*.CFDGAFL[0].ID & k_afl_ide_bit) != 0);
-    try std.testing.expect((reg.*.CFDGAFL[0].ID & k_afl_rtr_bit) != 0);
-    try std.testing.expectEqual(k_afl_ext_id | k_afl_ide_bit | k_afl_rtr_bit, reg.*.CFDGAFL[0].ID);
-    try std.testing.expectEqual(k_afl_p1_fifo1, reg.*.CFDGAFL[0].P1);
+    try std.testing.expect((reg.?.*.CFDGAFL[0].ID & k_afl_ide_bit) != 0);
+    try std.testing.expect((reg.?.*.CFDGAFL[0].ID & k_afl_rtr_bit) != 0);
+    try std.testing.expectEqual(k_afl_ext_id | k_afl_ide_bit | k_afl_rtr_bit, reg.?.*.CFDGAFL[0].ID);
+    try std.testing.expectEqual(k_afl_p1_fifo1, reg.?.*.CFDGAFL[0].P1);
 }
 
 test "canfd set_accept_filter rejects NULL rules" {
@@ -119,7 +119,7 @@ test "canfd set_accept_filter rejects bad channel" {
     rule.mask = k_afl_std_mask;
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_bad, &rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_bad, @ptrCast(&rule), 1),
     );
 }
 
@@ -129,7 +129,7 @@ test "canfd set_accept_filter rejects zero count" {
     const rule: c.ra8_canfd_afl_rule_t = .{};
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &rule, 0),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 0),
     );
 }
 
@@ -141,7 +141,7 @@ test "canfd set_accept_filter rejects count over capacity" {
         c.k_ra8_err_invalid_arg,
         c.ra8_canfd_set_accept_filter(
             k_ra8_canfd_afl_test_channel_0,
-            &rule,
+            @ptrCast(&rule),
             c.k_ra8_canfd_afl_rule_capacity + 1,
         ),
     );
@@ -155,7 +155,7 @@ test "canfd set_accept_filter rejects 11-bit overflow" {
     id_rule.extended = false;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &id_rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&id_rule), 1),
     );
 
     var mask_rule: c.ra8_canfd_afl_rule_t = .{};
@@ -163,7 +163,7 @@ test "canfd set_accept_filter rejects 11-bit overflow" {
     mask_rule.extended = false;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &mask_rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&mask_rule), 1),
     );
 }
 
@@ -175,7 +175,7 @@ test "canfd set_accept_filter rejects 29-bit overflow" {
     id_rule.extended = true;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &id_rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&id_rule), 1),
     );
 
     var mask_rule: c.ra8_canfd_afl_rule_t = .{};
@@ -183,7 +183,7 @@ test "canfd set_accept_filter rejects 29-bit overflow" {
     mask_rule.extended = true;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &mask_rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&mask_rule), 1),
     );
 }
 
@@ -196,6 +196,6 @@ test "canfd set_accept_filter rejects bad target_rx" {
     rule.target_rx = c.k_ra8_canfd_rx_fifo_count;
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
-        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, &rule, 1),
+        c.ra8_canfd_set_accept_filter(k_ra8_canfd_afl_test_channel_0, @ptrCast(&rule), 1),
     );
 }

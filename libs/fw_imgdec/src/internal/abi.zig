@@ -129,3 +129,53 @@ comptime {
 
     std.debug.assert(@offsetOf(Mux, "count") == mux_max * 2 * ptr_bytes);
 }
+
+// --- tests ---
+
+const test_sut = @This();
+
+test "the capability record is five words and a flag" {
+    try std.testing.expectEqual(@as(usize, 24), @sizeOf(test_sut.Caps));
+    try std.testing.expectEqual(@as(usize, 20), @offsetOf(test_sut.Caps, "streams"));
+}
+
+test "the request keeps its three pointers where c puts them" {
+    try std.testing.expectEqual(ptr_bytes, @offsetOf(test_sut.Req, "byte_count"));
+    try std.testing.expectEqual(2 * ptr_bytes, @offsetOf(test_sut.Req, "arena"));
+    try std.testing.expectEqual(3 * ptr_bytes, @offsetOf(test_sut.Req, "dst"));
+}
+
+test "the image record ends with the alpha flag" {
+    try std.testing.expectEqual(@as(usize, 28), @sizeOf(test_sut.Image));
+    try std.testing.expectEqual(@as(usize, 24), @offsetOf(test_sut.Image, "had_alpha"));
+}
+
+test "the geometry record is three words" {
+    try std.testing.expectEqual(@as(usize, 12), @sizeOf(test_sut.Geom));
+}
+
+test "a handle is a vtable pointer and a context pointer" {
+    try std.testing.expectEqual(2 * ptr_bytes, @sizeOf(test_sut.Handle));
+    try std.testing.expectEqual(ptr_bytes, @offsetOf(test_sut.Handle, "ctx"));
+}
+
+test "the name record pads its enum up to pointer alignment" {
+    try std.testing.expectEqual(ptr_bytes, @offsetOf(test_sut.Name, "ext"));
+    try std.testing.expectEqual(3 * ptr_bytes, @sizeOf(test_sut.Name));
+}
+
+test "the scratch record is five machine words" {
+    try std.testing.expectEqual(5 * ptr_bytes, @sizeOf(test_sut.Scratch));
+}
+
+test "the mux holds four members before its count" {
+    try std.testing.expectEqual(@as(u32, 4), test_sut.mux_max);
+    try std.testing.expectEqual(test_sut.mux_max * 2 * ptr_bytes, @offsetOf(test_sut.Mux, "count"));
+}
+
+test "a zeroed handle and a zeroed mux are the unbound states" {
+    const dec = test_sut.Handle{};
+    try std.testing.expect(dec.iface == null);
+    const set = test_sut.Mux{};
+    try std.testing.expectEqual(@as(u32, 0), set.count);
+}

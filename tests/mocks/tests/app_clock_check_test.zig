@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_clock_check.c`.
+//! Host mock integration tests for `app_clock_check`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/clock_check/src/main.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const fw_core = @import("fw_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;

@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_ipc shared-memory ring buffer, channel helpers, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_ra8_ipc_test_ch_first: u8 = 0;
@@ -202,8 +202,8 @@ test "ipc recv through channel_for_recv (happy)" {
 
     const reg = c.ra8_ipc_channel(recv_ch);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_rdy;
-    reg.*.RXD = k_ra8_ipc_test_msg_a;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_rdy;
+    reg.?.*.RXD = k_ra8_ipc_test_msg_a;
 
     var got: u32 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ipc_recv_message(recv_ch, &got));
@@ -226,7 +226,7 @@ test "ipc attach recv handler -> dispatch" {
     );
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_irq0;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_irq0;
     c.ra8_ipc_dispatch(k_ra8_ipc_test_ch_first);
     try std.testing.expect(s_ipc_irq_cb_count >= 1);
     try std.testing.expectEqual(k_ra8_ipc_test_ch_first, s_ipc_irq_cb_last_channel);
@@ -273,7 +273,7 @@ test "ipc mailbox full rejection" {
 
     const reg = c.ra8_ipc_channel(k_ra8_ipc_test_ch_first);
     try std.testing.expect(reg != null);
-    reg.*.STA = c.k_ra8_ipc_sta_mask_full;
+    reg.?.*.STA = c.k_ra8_ipc_sta_mask_full;
     try std.testing.expectEqual(c.k_ra8_err_busy, c.ra8_ipc_send_message(k_ra8_ipc_test_ch_first, k_ra8_ipc_test_msg_b));
 }
 

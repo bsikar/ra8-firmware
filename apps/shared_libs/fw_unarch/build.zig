@@ -19,13 +19,11 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const core_lib = core_dep.artifact("fw_core");
     const core_mod = core_dep.module("fw_core");
     const imgdec_dep = b.dependency("fw_imgdec", .{
         .target = target,
         .optimize = optimize,
     });
-    const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
     const imgdec_mod = imgdec_dep.module("fw_imgdec");
 
     const unarch_mod = b.addModule("fw_unarch", .{
@@ -34,10 +32,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     unarch_mod.addImport("fw_core", core_mod);
-    const mem_lib = b.dependency("fw_mem", .{
-        .target = target,
-        .optimize = optimize,
-    }).artifact("fw_mem");
     const compress_dep = b.dependency("fw_compress", .{
         .target = target,
         .optimize = optimize,
@@ -57,7 +51,6 @@ pub fn build(b: *std.Build) void {
     });
     io.bundle_compiler_rt = io.root_module.resolved_target.?.result.os.tag != .freestanding;
     io.root_module.pic = true;
-    io.installHeader(b.path("inc/unarch_io.h"), "unarch_io.h");
     b.installArtifact(io);
 
     // The tar walker over that seam, behind the unchanged unarch_tar.h ABI.
@@ -77,7 +70,6 @@ pub fn build(b: *std.Build) void {
     });
     tar.bundle_compiler_rt = tar.root_module.resolved_target.?.result.os.tag != .freestanding;
     tar.root_module.pic = true;
-    tar.installHeader(b.path("inc/unarch_tar.h"), "unarch_tar.h");
     b.installArtifact(tar);
 
     // The gzip member decoder over that seam, behind the unchanged
@@ -99,7 +91,6 @@ pub fn build(b: *std.Build) void {
     });
     gzip.bundle_compiler_rt = gzip.root_module.resolved_target.?.result.os.tag != .freestanding;
     gzip.root_module.pic = true;
-    gzip.installHeader(b.path("inc/unarch_gzip.h"), "unarch_gzip.h");
     b.installArtifact(gzip);
 
     const io_test_module_sut = b.createModule(.{
@@ -107,13 +98,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const io_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_io_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    io_test_module.addImport("unarch_io_abi", io_test_module_sut);
-    const io_test = b.addTest(.{ .root_module = io_test_module });
+    const io_test = b.addTest(.{ .root_module = io_test_module_sut });
     const run_io_test = b.addRunArtifact(io_test);
 
     const tar_test_module = b.createModule(.{
@@ -131,13 +116,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     gzip_test_module_sut.addImport("fw_core", core_mod);
-    const gzip_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_gzip_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    gzip_test_module.addImport("unarch_gzip_abi", gzip_test_module_sut);
-    const gzip_test = b.addTest(.{ .root_module = gzip_test_module });
+    const gzip_test = b.addTest(.{ .root_module = gzip_test_module_sut });
     if (target.result.os.tag != .freestanding) {
         gzip_test.root_module.linkLibrary(compress_dep.artifact("miniz_host"));
         gzip_test.root_module.link_libc = true;
@@ -169,7 +148,6 @@ pub fn build(b: *std.Build) void {
     });
     xz.bundle_compiler_rt = xz.root_module.resolved_target.?.result.os.tag != .freestanding;
     xz.root_module.pic = true;
-    xz.installHeader(b.path("inc/unarch_xz.h"), "unarch_xz.h");
     b.installArtifact(xz);
 
     const xz_test_module_sut = b.createModule(.{
@@ -179,13 +157,7 @@ pub fn build(b: *std.Build) void {
     });
     xz_test_module_sut.addImport("fw_core", core_mod);
     xz_test_module_sut.addImport("fw_xz", fw_xz_mod);
-    const xz_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/unarch_xz_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    xz_test_module.addImport("unarch_xz_abi", xz_test_module_sut);
-    const xz_test = b.addTest(.{ .root_module = xz_test_module });
+    const xz_test = b.addTest(.{ .root_module = xz_test_module_sut });
     // The zero-heap XZ allocation pool, ported to Zig behind the
     // unchanged unarch_xz_pool.h ABI (RA8FW-1202); the package test links
     // it the same way the app build does.
@@ -202,8 +174,6 @@ pub fn build(b: *std.Build) void {
         .root_module = pool_module,
     });
     pool.bundle_compiler_rt = pool.root_module.resolved_target.?.result.os.tag != .freestanding;
-    pool.installHeader(b.path("inc/unarch_xz_pool.h"), "unarch_xz_pool.h");
-    pool.installHeader(b.path("inc/xz_config.h"), "xz_config.h");
     b.installArtifact(pool);
     xz_test.root_module.linkLibrary(pool);
     const xz_fixture_mod = b.createModule(.{
@@ -216,9 +186,6 @@ pub fn build(b: *std.Build) void {
         .root_module = xz_fixture_mod,
     });
     xz_test.root_module.addObject(xz_fixture_obj);
-    xz_test.root_module.addIncludePath(imgdec_lib.getEmittedIncludeTree());
-    xz_test.root_module.addIncludePath(mem_lib.getEmittedIncludeTree());
-    xz_test.root_module.addIncludePath(core_lib.getEmittedIncludeTree());
     xz_test.root_module.addIncludePath(b.path("tests/inc"));
     xz_test.root_module.link_libc = true;
 

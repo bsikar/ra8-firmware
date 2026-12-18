@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_cache_store.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("special_host_test_compat");
 
 var s_staging: [c.k_t_sector_bytes]u8 = @splat(0);
 var s_index: [c.k_t_index_cap]c.fw_cache_store_entry_t =

@@ -1,47 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the portable interfaces in
-//! `libs/if`: the filesystem facade (`fw_if_fs`), the untrusted-name policy
-//! (`ra8_path`) and the clock-intent facade (`fw_clock`) and the random-bytes facade (`fw_rng`), the GPIO facade (`fw_gpio`), the UART facade
-//! (`fw_uart`), the SPI facade (`fw_spi`), the I2C facade (`fw_i2c`)
-//! and the DMA facade (`fw_dma`). CMake consumes the installed static library
-//! through the unchanged `inc/fw_if_fs.h`, `inc/fw_if_fs_types.h` and
-//! `inc/fw_if_fs_backend.h` C ABI; the `test` step covers the pure guard,
-//! path and coherence core plus the ABI membrane over fake backends, and
-//! the untrusted-name policy behind `inc/ra8_path.h`.
-//!
-//! No build options: every backend below this interface is a caller-supplied
-//! vtable, so nothing here is configured at compile time.
+//! Pure-Zig build graph for `libs/if`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-/// `fw_os.h` as a Zig module, with `queue` deciding FW_OS_HAS_QUEUE. The
-/// tree builds C as C23, where static_assert is a keyword; translate-c
-/// does not, so it is spelled as the C11 keyword it replaced.
-fn translateOs(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    queue: bool,
-    core_include_dir: std.Build.LazyPath,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add("fw_os_c.h", "#include \"fw_os.h\"\n");
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        // libc's stdint.h, not the bare compiler one: its UINT32_MAX translates.
-        .link_libc = true,
-    });
-    translator.defineCMacro("static_assert", "_Static_assert");
-    if (queue) translator.defineCMacro("FW_OS_HAS_QUEUE", "1");
-    translator.addIncludePath(b.path("inc"));
-    translator.addIncludePath(core_include_dir);
-    return translator.mod;
-}
 
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{
@@ -55,16 +18,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const facade_module = b.addModule("fw_if", .{
+    _ = b.addModule("fw_if", .{
         .root_source_file = b.path("src/facade.zig"),
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
-
-    const core_dep = b.dependency("fw_core", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const core_lib = core_dep.artifact("fw_core");
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
@@ -91,7 +48,6 @@ pub fn build(b: *std.Build) void {
     library.link_function_sections = true;
     library.link_data_sections = true;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const implementation_module = b.createModule(.{
@@ -277,15 +233,17 @@ pub fn build(b: *std.Build) void {
     pwm_test_module.addImport("abi", pwm_abi_module);
     const pwm_tests = b.addTest(.{ .root_module = pwm_test_module });
 
-    // fw_os.h has no Zig implementation behind it; translating it here is what
-    // makes a compiler read the port contract and its static_asserts.
+    const fw_os_module = b.createModule(.{
+        .root_source_file = b.path("src/fw_os.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const os_contract_test_module = b.createModule(.{
         .root_source_file = b.path("tests/os_contract_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    os_contract_test_module.addImport("fw_os_h", translateOs(b, target, optimize, false, core_lib.getEmittedIncludeTree()));
-    os_contract_test_module.addImport("fw_os_queue_h", translateOs(b, target, optimize, true, core_lib.getEmittedIncludeTree()));
+    os_contract_test_module.addImport("fw_os", fw_os_module);
     const os_contract_tests = b.addTest(.{ .root_module = os_contract_test_module });
 
     const run_path_tests = b.addRunArtifact(path_tests);
@@ -304,11 +262,10 @@ pub fn build(b: *std.Build) void {
     const run_rng_tests = b.addRunArtifact(rng_tests);
     const run_os_contract_tests = b.addRunArtifact(os_contract_tests);
     const seams_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/seams_test.zig"),
+        .root_source_file = b.path("src/facade.zig"),
         .target = target,
         .optimize = optimize,
     });
-    seams_test_module.addImport("fw_if", facade_module);
     const seams_tests = b.addTest(.{ .root_module = seams_test_module });
     const run_seams_tests = b.addRunArtifact(seams_tests);
 

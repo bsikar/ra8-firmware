@@ -45,7 +45,7 @@ override in `app.zon` and `tests/zig_build_graph/`).
 Each line of `<file>.su` has the form:
 
 ```
-path/to/file.c:LINE:COL:function_name<TAB>FRAME_BYTES<TAB>QUALIFIER
+path/to/file.zig:LINE:COL:function_name<TAB>FRAME_BYTES<TAB>QUALIFIER
 ```
 
 `QUALIFIER` is one of:
@@ -139,10 +139,8 @@ Behaviour:
 If a function legitimately needs more than its module's budget
 (e.g. a one-shot init routine that builds a large config struct on
 the stack rather than holding it in `.bss`), the deviation MUST be
-recorded inline using the `RA8_STACK_BUDGET(N)` annotation macro from
-`libs/fw_core/inc/ra8_stack_budget.h`. Place the marker as the first
-statement inside the function body so the preceding Doxygen block
-remains adjacent to the function signature for `doxy_audit.py`:
+recorded in `FIRST_PARTY_EXEMPTIONS` in `scripts/checks/stack_usage_check.py`
+with a written rationale (or documented in a `///` doc comment above the function):
 
 ```c
 /**

@@ -9,7 +9,7 @@
 
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// Count one payload that could not be acted on, when the pump is counting.
 fn countUndecodable(link: *c.fw_c6link_t) void {

@@ -4,7 +4,7 @@
 //! Focused FAT12/FAT16/FAT32 variant selection and directory-entry edge tests.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_sfn_name_bytes: usize = 11;
 const k_bpb_off_bytes_per_sec: usize = 11;

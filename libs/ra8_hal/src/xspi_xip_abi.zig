@@ -11,8 +11,7 @@ const xip = @import("internal/xspi_xip.zig");
 
 const tag = "XSPI";
 
-/// Host C tests arm failures through this seam, as ra8_hw_wait_flag_clear32
-/// does under UNIT_TEST. Freestanding builds never see it.
+/// Host tests arm timeout failures through this seam; freestanding builds never see it.
 const hosted = builtin.os.tag != .freestanding;
 const seam = struct {
     extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;

@@ -7,7 +7,7 @@
 
 const ch9 = @import("../core/ch9.zig");
 
-pub const UsbError = ch9.UsbError;
+const UsbError = ch9.UsbError;
 
 /// Root port status snapshot.
 pub const RootPortStatus = struct {

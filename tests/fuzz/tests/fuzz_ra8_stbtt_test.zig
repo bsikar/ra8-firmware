@@ -5,7 +5,7 @@
 //! Replays the committed crash regression fixtures under `tests/fuzz/corpus/fuzz_ra8_stbtt/`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1 << 20;

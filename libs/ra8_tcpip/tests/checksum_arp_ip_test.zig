@@ -32,27 +32,27 @@ test "RFC 1071 checksum matches canonical IPv4 header vector and odd-length buff
 }
 
 test "Ipv4Addr parse and NetConfig routing nextHop" {
-    try testing.expect(net.Ipv4Addr.parse("192.168.1.42").?.eql(net.Ipv4Addr.init(192, 168, 1, 42)));
-    try testing.expectEqual(@as(?net.Ipv4Addr, null), net.Ipv4Addr.parse("01.2.3.4"));
-    try testing.expectEqual(@as(?net.Ipv4Addr, null), net.Ipv4Addr.parse("256.0.0.1"));
-    try testing.expectEqual(@as(?net.Ipv4Addr, null), net.Ipv4Addr.parse("1.2.3"));
-    try testing.expectEqual(@as(?net.Ipv4Addr, null), net.Ipv4Addr.parse("1.2.3.4.5"));
+    try testing.expect(net.types.Ipv4Addr.parse("192.168.1.42").?.eql(net.types.Ipv4Addr.init(192, 168, 1, 42)));
+    try testing.expectEqual(@as(?net.types.Ipv4Addr, null), net.types.Ipv4Addr.parse("01.2.3.4"));
+    try testing.expectEqual(@as(?net.types.Ipv4Addr, null), net.types.Ipv4Addr.parse("256.0.0.1"));
+    try testing.expectEqual(@as(?net.types.Ipv4Addr, null), net.types.Ipv4Addr.parse("1.2.3"));
+    try testing.expectEqual(@as(?net.types.Ipv4Addr, null), net.types.Ipv4Addr.parse("1.2.3.4.5"));
 
-    const cfg: net.NetConfig = .{
-        .mac = net.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 }),
-        .ip = net.Ipv4Addr.init(10, 0, 1, 10),
-        .subnet_mask = net.Ipv4Addr.init(255, 255, 255, 0),
-        .gateway = net.Ipv4Addr.init(10, 0, 1, 1),
+    const cfg: net.types.NetConfig = .{
+        .mac = net.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 }),
+        .ip = net.types.Ipv4Addr.init(10, 0, 1, 10),
+        .subnet_mask = net.types.Ipv4Addr.init(255, 255, 255, 0),
+        .gateway = net.types.Ipv4Addr.init(10, 0, 1, 1),
     };
-    try testing.expect(cfg.nextHop(net.Ipv4Addr.init(10, 0, 1, 99)).?.eql(net.Ipv4Addr.init(10, 0, 1, 99)));
-    try testing.expect(cfg.nextHop(net.Ipv4Addr.init(8, 8, 8, 8)).?.eql(net.Ipv4Addr.init(10, 0, 1, 1)));
-    try testing.expect(cfg.nextHop(net.Ipv4Addr.init(10, 0, 1, 255)).?.eql(net.Ipv4Addr.broadcast));
+    try testing.expect(cfg.nextHop(net.types.Ipv4Addr.init(10, 0, 1, 99)).?.eql(net.types.Ipv4Addr.init(10, 0, 1, 99)));
+    try testing.expect(cfg.nextHop(net.types.Ipv4Addr.init(8, 8, 8, 8)).?.eql(net.types.Ipv4Addr.init(10, 0, 1, 1)));
+    try testing.expect(cfg.nextHop(net.types.Ipv4Addr.init(10, 0, 1, 255)).?.eql(net.types.Ipv4Addr.broadcast));
 }
 
 test "Ethernet and ARP encode/decode round-trip and malformed rejection" {
-    const src_mac = net.MacAddr.init(.{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 });
-    const src_ip = net.Ipv4Addr.init(192, 168, 10, 5);
-    const dst_ip = net.Ipv4Addr.init(192, 168, 10, 1);
+    const src_mac = net.types.MacAddr.init(.{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 });
+    const src_ip = net.types.Ipv4Addr.init(192, 168, 10, 5);
+    const dst_ip = net.types.Ipv4Addr.init(192, 168, 10, 1);
 
     var frame: [64]u8 = undefined;
     const len = try net.eth_arp.buildArpRequestFrame(&frame, src_mac, src_ip, dst_ip);
@@ -75,10 +75,10 @@ test "Ethernet and ARP encode/decode round-trip and malformed rejection" {
 
 test "ArpTable lookup, TTL expiration, rate limiting, and oldest eviction" {
     var table = net.eth_arp.ArpTable.init(5_000);
-    const ip1 = net.Ipv4Addr.init(10, 0, 0, 2);
-    const mac1 = net.MacAddr.init(.{ 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0x02 });
+    const ip1 = net.types.Ipv4Addr.init(10, 0, 0, 2);
+    const mac1 = net.types.MacAddr.init(.{ 0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0x02 });
 
-    try testing.expectEqual(@as(?net.MacAddr, null), table.lookup(ip1, 100));
+    try testing.expectEqual(@as(?net.types.MacAddr, null), table.lookup(ip1, 100));
     try testing.expect(table.shouldSendRequest(ip1, 100));
     try testing.expect(!table.shouldSendRequest(ip1, 500)); // within 1000ms cooldown
     try testing.expect(table.shouldSendRequest(ip1, 1_100)); // cooldown elapsed
@@ -88,23 +88,23 @@ test "ArpTable lookup, TTL expiration, rate limiting, and oldest eviction" {
     try testing.expect(!table.shouldSendRequest(ip1, 2_000));
 
     // Expires after TTL.
-    try testing.expectEqual(@as(?net.MacAddr, null), table.lookup(ip1, 7_000));
+    try testing.expectEqual(@as(?net.types.MacAddr, null), table.lookup(ip1, 7_000));
     try testing.expectEqual(@as(usize, 1), table.expire(7_000));
 
     // Fill beyond capacity (16) and verify oldest is evicted.
     for (0..20) |i| {
-        const ip = net.Ipv4Addr.init(10, 0, 0, @intCast(10 + i));
-        const mac = net.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x01, @intCast(i + 1) });
+        const ip = net.types.Ipv4Addr.init(10, 0, 0, @intCast(10 + i));
+        const mac = net.types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x01, @intCast(i + 1) });
         table.insert(ip, mac, 10_000 + i * 10);
     }
     try testing.expectEqual(@as(usize, net.eth_arp.ArpTable.capacity), table.countResolved(10_500));
-    try testing.expectEqual(@as(?net.MacAddr, null), table.lookup(net.Ipv4Addr.init(10, 0, 0, 10), 10_500));
-    try testing.expect(table.lookup(net.Ipv4Addr.init(10, 0, 0, 29), 10_500) != null);
+    try testing.expectEqual(@as(?net.types.MacAddr, null), table.lookup(net.types.Ipv4Addr.init(10, 0, 0, 10), 10_500));
+    try testing.expect(table.lookup(net.types.Ipv4Addr.init(10, 0, 0, 29), 10_500) != null);
 }
 
 test "IPv4 encode/parse validates checksum, version, IHL, TTL, and rejects fragments" {
-    const src = net.Ipv4Addr.init(10, 1, 2, 3);
-    const dst = net.Ipv4Addr.init(10, 1, 2, 4);
+    const src = net.types.Ipv4Addr.init(10, 1, 2, 3);
+    const dst = net.types.Ipv4Addr.init(10, 1, 2, 4);
     const payload = "test-ipv4-payload";
 
     var buf: [128]u8 = undefined;

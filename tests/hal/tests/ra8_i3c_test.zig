@@ -4,7 +4,7 @@
 //! Unit tests for ra8_i3c (I3C Bus Interface driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_dynamic_addr: u8 = 0x11;
 const k_payload_byte: u8 = 0xA5;
@@ -313,8 +313,8 @@ test "i3c MC/DC: three 2-cond arg decisions" {
 
     var one: c.ra8_i3c_daa_target_t = .{};
     var many: [9]c.ra8_i3c_daa_target_t = @splat(.{});
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_dynamic_address_assign(&one, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_dynamic_address_assign(&one, 1));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_dynamic_address_assign(@ptrCast(&one), 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_dynamic_address_assign(@ptrCast(&one), 1));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_dynamic_address_assign(&many, 0xFF));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_set_dynamic_address(0x33, 0x44));

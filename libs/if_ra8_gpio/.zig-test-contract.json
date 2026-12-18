@@ -1,13 +1,12 @@
 {
   "test_roots": [
-    "tests/gpio_adapter_test.zig"
+    "src/internal/gpio_adapter.zig"
   ],
   "covered_sources": [
     "src/err.zig",
     "src/internal/gpio_adapter.zig",
     "src/gpio_ra8_abi.zig",
-    "src/root.zig",
-    "tests/gpio_adapter_test.zig"
+    "src/root.zig"
   ],
   "standalone_source_args": {
     "src/internal/gpio_adapter.zig": [

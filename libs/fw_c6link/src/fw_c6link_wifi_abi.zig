@@ -14,7 +14,7 @@ const header = @import("c6link_rpc_c.zig");
 pub const wifi_init = @import("internal/wifi_init.zig");
 
 /// The private `fw_c6link_internal.h` view, codec ids included.
-pub const c = header.c;
+const c = header.c;
 
 /// The requests these exports issue.
 pub const Id = struct {

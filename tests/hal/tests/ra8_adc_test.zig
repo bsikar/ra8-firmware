@@ -4,7 +4,7 @@
 //! Unit tests for adc.c (ADC_B polling driver, FSP-verified layout).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_adc_resolution_invalid: u8 = 9;
 const k_adc_trigger_invalid: u8 = 7;
@@ -37,7 +37,7 @@ fn stubAdcCb(ctx: ?*anyopaque, result: u16) callconv(.c) void {
 }
 
 fn adcAdprcOf(ch: u8) u32 {
-    const opcrc = c.ra8_adc_b_addopcrc(ch).*;
+    const opcrc = c.ra8_adc_b_addopcrc(ch).?.*;
     return (opcrc & c.k_ra8_addopcrc_mask_adprc) >> @intCast(c.k_ra8_addopcrc_bit_adprc);
 }
 
@@ -110,7 +110,7 @@ test "adc read_channel: ch 23 (hcr valid, addr oob)" {
 test "adc read_channel: ADACT0 idle -> completes" {
     c.ra8_fake_mmap_reset();
 
-    c.ra8_adc_b_addr(k_ra8_adc_test_ch_zero).* = k_ra8_adc_test_result_a;
+    c.ra8_adc_b_addr(k_ra8_adc_test_ch_zero).?.* = k_ra8_adc_test_result_a;
 
     var raw: u16 = 0;
     const err = c.ra8_adc_read_channel(k_ra8_adc_test_ch_zero, &raw);
@@ -118,7 +118,7 @@ test "adc read_channel: ADACT0 idle -> completes" {
     try std.testing.expectEqual(c.k_ra8_ok, err);
     try std.testing.expectEqual(k_ra8_adc_test_result_a, raw);
 
-    const chcr = c.ra8_adc_b_adchcr(k_ra8_adc_test_ch_zero).*;
+    const chcr = c.ra8_adc_b_adchcr(k_ra8_adc_test_ch_zero).?.*;
     try std.testing.expectEqual(
         @as(u32, 0),
         (chcr & c.k_ra8_adchcr_mask_cnvcs) >> @intCast(c.k_ra8_adchcr_bit_cnvcs),
@@ -151,7 +151,7 @@ test "adc init configured: 14b right-aligned" {
         c.ra8_adc_b_admdr().* & c.k_ra8_admdr_mask_admd0,
     );
     for (0..c.k_ra8_adc_b_max_channels) |ch| {
-        try std.testing.expectEqual(@as(u32, 0), c.ra8_adc_b_adchcr(@intCast(ch)).*);
+        try std.testing.expectEqual(@as(u32, 0), c.ra8_adc_b_adchcr(@intCast(ch)).?.*);
     }
 }
 
@@ -365,7 +365,7 @@ test "adc attach + dispatch" {
     );
 
     const addr = c.ra8_adc_b_addr(k_ra8_adc_test_ch_valid);
-    addr.* = k_ra8_adc_test_result_a;
+    addr.?.* = k_ra8_adc_test_result_a;
 
     c.ra8_adc_dispatch_cnv_end(k_ra8_adc_test_ch_valid);
     try std.testing.expectEqual(@as(u32, 1), s_adc_cb_count);
@@ -400,7 +400,7 @@ test "adc live-clock: calibration + scan-end handshake" {
     try std.testing.expectEqual(@as(u32, c.k_ra8_adcalendsr_adc0), c.ra8_adc_b_adcalendscr().*);
 
     c.ra8_adc_b_adscanendsr().* = k_ra8_adc_test_default_group_mask;
-    c.ra8_adc_b_addr(k_ra8_adc_test_ch_valid).* = k_ra8_adc_test_result_b;
+    c.ra8_adc_b_addr(k_ra8_adc_test_ch_valid).?.* = k_ra8_adc_test_result_b;
     var raw: u16 = 0;
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_adc_read_channel(k_ra8_adc_test_ch_valid, &raw));
     try std.testing.expectEqual(k_ra8_adc_test_result_b, raw);

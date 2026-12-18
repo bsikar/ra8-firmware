@@ -1,12 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for the camera facade. Exports the five `ra8_camera_*`
-//! symbols behind the unchanged `inc/fw_camera.h`, mirrors the private source
-//! and codec vtables from `src/fw_camera_internal.h` (which stays: four host
-//! suites include it to build their own fake backends, and the CEU backend is
-//! still a C translation unit), and translates the pure policy in
-//! `internal/root.zig` into `ra8_err_t` values.
+//! ABI membrane for the camera facade. Exports the five `ra8_camera_*`
+//! entry points, defines the source and codec vtable contracts, and
+//! translates the pure policy in `internal/root.zig` into `ra8_err_t` values.
 
 const std = @import("std");
 const types = @import("abi_types.zig");
@@ -17,10 +14,10 @@ pub const Frame = types.Frame;
 pub const Info = types.Info;
 pub const format = types.format;
 pub const err = types.err;
-pub const GetInfoFn = types.GetInfoFn;
-pub const CaptureFn = types.CaptureFn;
-pub const StopFn = types.StopFn;
-pub const EncodeFn = types.EncodeFn;
+const GetInfoFn = types.GetInfoFn;
+const CaptureFn = types.CaptureFn;
+const StopFn = types.StopFn;
+const EncodeFn = types.EncodeFn;
 pub const SourceIface = types.SourceIface;
 pub const CodecIface = types.CodecIface;
 pub const Source = types.Source;
@@ -29,7 +26,7 @@ pub const frameErr = types.frameErr;
 pub const bufferErr = types.bufferErr;
 pub const captureErr = types.captureErr;
 pub const sourceHandleErr = types.sourceHandleErr;
-pub const sourceStopErr = types.sourceStopErr;
+const sourceStopErr = types.sourceStopErr;
 
 const ptr_bytes = @sizeOf(usize);
 

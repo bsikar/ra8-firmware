@@ -4,7 +4,7 @@
 //! C ABI membrane for the URL and peer-address safety policy.
 //!
 //! This is the only file that speaks NUL-terminated strings and raw pointers.
-//! It checks what a C caller may get wrong (a null pointer, a zero capacity),
+//! It validates raw pointers and capacities at the ABI boundary,
 //! turns the caller's storage into slices, and hands the decision to the rings
 //! below, which work on slices throughout.
 
@@ -31,7 +31,7 @@ export fn fw_net_urlguard_classify_ip(ip: ?[*:0]const u8) u8 {
 
 /// Whether an address of this class may be fetched.
 ///
-/// A class value the guard does not publish is treated as it was in C: neither
+/// An unrecognized class value is treated as neither
 /// public nor unknown, so it rides the caller's opt-in rather than being let
 /// through on its own.
 export fn fw_net_urlguard_addr_fetchable(cls: u8, allow_private: bool) bool {

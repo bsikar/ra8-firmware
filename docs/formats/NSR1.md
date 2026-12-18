@@ -300,7 +300,7 @@ branch rather than misreading the header -- the correct failure direction for a
 boot decision, and it costs no code to get.
 
 Three things must move together for any change here: `ns_image.ld.in` (producer),
-`ra8_tz_secure_boot.h` / its verifier (consumer), and the `0x40` assertion. The
+`libs/ra8_tz_secure_boot/src/internal/nsimage.zig` (verifier/consumer), and the `0x40` assertion. The
 `ASSERT` is what makes that safe -- a change that breaks the contract fails the
 build instead of the boot.
 
@@ -308,7 +308,7 @@ build instead of the boot.
 
 ## See also
 
-- `ra8_tz_secure_boot.h` -- `ra8_ns_rot_header_t`, the offset constant, and
+- `libs/ra8_tz_secure_boot/src/internal/nsimage.zig` -- `ra8_ns_rot_header_t`, the offset constant, and
   `ra8_tz_ns_signed_body_len()`
 - `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` -- the producing linker script and its
   placement assertion

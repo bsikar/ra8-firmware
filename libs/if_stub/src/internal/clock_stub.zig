@@ -18,7 +18,7 @@
 //! real chip port replaces this file, and the interface above it never
 //! changes.
 //!
-//! The kinds are spelled numerically so this unit stays free of the C header;
+//! The kinds are spelled numerically
 //! the smoke translation unit pins them against `fw_if_clock.h` itself, which
 //! is what keeps the two transcriptions from drifting apart.
 

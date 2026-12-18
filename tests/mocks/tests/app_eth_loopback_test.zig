@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_eth_loopback.c`.
+//! Host mock integration tests for `app_eth_loopback`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/eth_loopback/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 const hal = @import("ra8_hal");
 
 const k_test_eth_app_ring_tx: u16 = 4;

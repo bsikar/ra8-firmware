@@ -1,16 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_audio`. CMake consumes the
-//! installed static library through the unchanged `inc/fw_audio.h`,
-//! `inc/fw_audio_source_memory.h` and `inc/fw_audio_source_pdm.h` C ABI.
-//!
-//! The archive root is `src/root.zig`: the facade and both backends live in
-//! separate files, so each needs an explicit reference to reach the archive.
-//!
-//! No build options. Both backends are seam-injected on every target: the
-//! memory source has no dependencies at all, and the PDM source binds the
-//! `ra8_pdm_*` HAL and the millisecond clock as link-time externs.
+//! Build graph for `fw_audio`: the audio facade plus memory and PDM source
+//! backends rooted at `src/root.zig`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -58,13 +50,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

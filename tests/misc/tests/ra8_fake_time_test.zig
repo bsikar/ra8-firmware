@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_fake_time.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_test_compat");
 
 const k_t_advance_short: u32 = 10;
 const k_t_advance_odd: u32 = 42;

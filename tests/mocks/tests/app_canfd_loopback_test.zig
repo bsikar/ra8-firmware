@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/mocks/src/test_app_canfd_loopback.c`.
+//! Host mock integration tests for `app_canfd_loopback`.
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/canfd_loopback/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part1_compat");
 
 const k_canfd_sts_all_ones: u32 = 0xFFFFFFFF;
 const k_test_canfd_app_bitrate: u32 = 500000;
@@ -44,12 +44,12 @@ test "canfd_loopback: CTME / CTMS bits stamped" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(k_test_canfd_app_channel));
     const reg = c.ra8_canfd(k_test_canfd_app_channel);
     try std.testing.expect(reg != null);
-    reg.*.CFDC[0].STS = k_canfd_sts_all_ones;
+    reg.?.CFDC[0].STS = k_canfd_sts_all_ones;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_canfd_set_test_mode(k_test_canfd_app_channel, c.k_ra8_ctms_self_test_1),
     );
-    const actual = reg.*.CFDC[0].CTR;
+    const actual = reg.?.CFDC[0].CTR;
     try std.testing.expect((actual & k_test_canfd_app_ctme_mask) != 0);
     try std.testing.expectEqual(
         k_test_canfd_app_ctms_intl,

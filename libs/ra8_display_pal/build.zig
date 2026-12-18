@@ -1,13 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `ra8_display_pal`: the dispatcher
-//! in `inc/ra8_display_pal.h`, the page-turn refresh policy in
-//! `inc/ra8_display_pal_policy.h`, the GLCDC/LCD backend in
-//! `inc/ra8_display_pal_lcd.h` and the IT8951 e-ink backend in
-//! `inc/ra8_display_pal_eink.h`. CMake consumes the installed static library
-//! through those unchanged C headers; the `test` step covers the pure decision
-//! logic and the ABI membrane.
+//! Build graph for `ra8_display_pal`: the dispatcher, page-turn refresh
+//! policy, GLCDC/LCD backend, and IT8951 e-ink backend. The `test` step
+//! covers the pure decision logic and the ABI membrane.
 //!
 //! Two options, both for the LCD backend, because one archive per CPU is
 //! linked into every app and the C carried these as per-app preprocessor

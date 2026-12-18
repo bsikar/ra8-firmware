@@ -7,7 +7,7 @@
 const std = @import("std");
 const eth = @import("eth_abi");
 
-const c = eth.c;
+const c = @import("c6link_h");
 
 const Code = struct {
     pub const ok: u16 = 0;

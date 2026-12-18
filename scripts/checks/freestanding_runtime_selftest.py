@@ -612,15 +612,13 @@ def _selftest_source_asserts(repo_root: pathlib.Path) -> list[str]:
     ):
         failures.append("macro redirect #define assert(...) incorrectly flagged")
 
-    # POSIX fail-closed guard verification (repo-rooted so the check cannot
-    # silently skip when run from another working directory).
-    posix_header = repo_root / "port" / "posix" / "inc" / "ra8_io_stream_posix.h"
-    if not posix_header.is_file():
-        failures.append("port/posix/inc/ra8_io_stream_posix.h not found for guard check")
-    else:
-        text = posix_header.read_text(encoding="utf-8")
-        if "#ifndef RA8_OFF_TARGET" not in text or "#error" not in text:
-            failures.append("port/posix/inc/ra8_io_stream_posix.h missing fail-closed guard")
+    # Pure-Zig POSIX backend check: verify the consolidated Zig module exists
+    # with zero legacy C headers left in libs/ra8_posix/.
+    posix_zig = repo_root / "libs" / "ra8_posix" / "src" / "io_stream_posix.zig"
+    if not posix_zig.is_file():
+        failures.append("libs/ra8_posix/src/io_stream_posix.zig not found")
+    elif list((repo_root / "libs" / "ra8_posix").rglob("*.h")):
+        failures.append("libs/ra8_posix still contains legacy .h headers")
 
     return failures
 

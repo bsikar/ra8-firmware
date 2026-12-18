@@ -17,7 +17,7 @@ path had happily ignored:
 - The vendored USBX INQUIRY handler reports RESPONSE DATA FORMAT 0 (SCSI-1) and
   ignores the EVPD bit. macOS answers that with a Bulk-Only Mass Storage Reset
   and abandons the device. It is replaced by a first-party override under
-  `port/usbx/` that reports SPC-2 and serves VPD pages 0x00 and 0x80.
+  `libs/ra8_usb_core/` that reports SPC-2 and serves VPD pages 0x00 and 0x80.
 - The device-controller bridge gained strand recovery for stashed bulk-IN
   transfers (a NAK PID with a bank already loaded) and a transactional BEMPSTS
   acknowledgement for multi-packet IN streaming. The JLink-readable BOT event

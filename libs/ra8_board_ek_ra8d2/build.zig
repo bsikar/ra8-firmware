@@ -1,20 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig half of `ra8_board_ek_ra8d2`. CMake consumes the
-//! installed static archive behind the unchanged `inc/` headers, so no
-//! consumer include path moves.
+//! Build graph for `ra8_board_ek_ra8d2` (pure Zig EK-RA8D2 board support package).
 //!
-//! This board is only partly ported: `src/*.c` still holds the pin/LED/switch
-//! core, the camera and audio-USB layers, and `src/boot/`.
-//! Those stay C and are recorded in the parallel-tree allowlist. The archive
-//! and the remaining objects link side by side, which is why
-//! `cmake/ra8_app/sources.cmake` grew a partial-port case.
-//!
-//! The layer calls the HAL, the chip clock binding, the io-stream sink and the
-//! board's own remaining C as plain externs, resolved at link time by whatever
-//! the app or the host suite already links. Nothing here needs a vendored
-//! header, so there is no `@cImport`.
+//! Calls the HAL, chip clock binding, and io-stream sink through their
+//! Zig modules and extern ABI links with zero `@cImport` dependencies.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -76,7 +66,6 @@ pub fn build(b: *std.Build) void {
     library.link_function_sections = true;
     library.link_data_sections = true;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig ra8_board_ek_ra8d2 tests");
@@ -87,13 +76,13 @@ pub fn build(b: *std.Build) void {
     const suites = [_]struct {
         name: []const u8,
         source: []const u8,
-        root: []const u8,
+        root: ?[]const u8,
         needs_config: bool,
     }{
         .{
             .name = "dualcore",
             .source = "src/internal/dualcore.zig",
-            .root = "tests/dualcore_test.zig",
+            .root = null,
             .needs_config = true,
         },
         .{
@@ -147,7 +136,7 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "audio_word",
             .source = "src/internal/audio_word.zig",
-            .root = "tests/audio_word_test.zig",
+            .root = null,
             .needs_config = false,
         },
         .{
@@ -171,7 +160,7 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "pdm_mic",
             .source = "src/internal/pdm_mic.zig",
-            .root = "tests/pdm_mic_test.zig",
+            .root = null,
             .needs_config = false,
         },
         .{
@@ -189,7 +178,7 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "camera_mode",
             .source = "src/internal/camera_mode.zig",
-            .root = "tests/camera_mode_test.zig",
+            .root = null,
             .needs_config = false,
         },
         .{
@@ -219,7 +208,7 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "glcdc_pins",
             .source = "src/internal/glcdc_pins.zig",
-            .root = "tests/glcdc_pins_test.zig",
+            .root = null,
             .needs_config = false,
         },
         .{
@@ -261,7 +250,7 @@ pub fn build(b: *std.Build) void {
         .{
             .name = "board_info",
             .source = "src/internal/board_info.zig",
-            .root = "tests/board_info_test.zig",
+            .root = null,
             .needs_config = false,
         },
         .{
@@ -285,12 +274,15 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         if (suite.needs_config) under_test.addOptions("build_config", build_options);
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(suite.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(suite.name, under_test);
+        const test_module = if (suite.root) |test_root| blk: {
+            const tm = b.createModule(.{
+                .root_source_file = b.path(test_root),
+                .target = target,
+                .optimize = optimize,
+            });
+            tm.addImport(suite.name, under_test);
+            break :blk tm;
+        } else under_test;
         const tests = b.addTest(.{ .root_module = test_module });
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }

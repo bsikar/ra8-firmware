@@ -3,7 +3,7 @@
 `tests/bench/` is a host microbenchmark suite. The bench build step builds every bench
 binary and runs it; each binary prints CSV to stdout. The list it runs is
 `tests/zig_host/fuzz_bench.zig`, which is the registry: the
-recipe reads it, and refuses to run when a `tests/bench/src/bench_*.c` is not in
+recipe reads it, and refuses to run when a `tests/bench/src/bench_*.zig` is not in
 it, so a harness cannot be added and then silently skipped.
 
 `test_ra8_bench_output`, the deterministic CSV golden, is not a benchmark and is
@@ -52,8 +52,7 @@ to vendor a real benchmark library for it -- not before.
 
 ## How the suite is wired
 
-The harness is `tests/bench/inc/ra8_bench.h`: single-header, no allocation, no init.
-Include it and call `RA8_BENCH_TIME(...)` from `main()`.
+Benchmarks live in `tests/bench/src/bench_*.zig` (wired through `tests/zig_host/fuzz_bench.zig`) with zero heap allocation.
 
 Bench binaries link the same object library as the host unit tests, so they pick
 up the same fake MMIO. What a bench measures is therefore exactly the code the

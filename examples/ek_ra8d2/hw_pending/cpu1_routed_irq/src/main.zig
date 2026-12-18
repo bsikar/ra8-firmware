@@ -16,7 +16,7 @@ pub const fail_line = "cpu1_routed_irq: FAIL\r\n";
 /// GPT0's period in PCLKD cycles.
 pub const period: u32 = 0x1000;
 
-/// ra8_gpt_cfg_t (inc/ra8_gpt.h).
+/// ra8_gpt_cfg_t (libs/ra8_hal/src/gpt_abi.zig).
 const GptCfg = extern struct {
     mode: u8,
     prescaler: u8,

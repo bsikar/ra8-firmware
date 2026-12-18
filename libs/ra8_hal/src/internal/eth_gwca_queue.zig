@@ -13,21 +13,21 @@ pub const null_ptr: u16 = 0x504;
 pub const hw_timeout: u16 = 0x203;
 
 /// `ra8_gwdcc_dt_t` values (ra8_ether_regs.h).
-pub const dt_linkfix: u8 = 0;
+const dt_linkfix: u8 = 0;
 pub const dt_fempty: u8 = 4;
 pub const dt_fsingle: u8 = 8;
 pub const dt_link: u8 = 14;
 
 /// GWDCC fields (ra8_ether_regs.h).
-pub const gwdcc_ede: u32 = 1 << 8;
-pub const gwdcc_sl: u32 = 1 << 10;
-pub const gwdcc_dqt: u32 = 1 << 11;
+const gwdcc_ede: u32 = 1 << 8;
+const gwdcc_sl: u32 = 1 << 10;
+const gwdcc_dqt: u32 = 1 << 11;
 pub const gwdcc_dcp_shift: u5 = 16;
 pub const gwdcc_dcp_mask: u32 = 0x7 << 16;
 /// GWDCC.BALR, `k_ra8_gwdcc_balr` (ra8_ether_regs.h).
 pub const gwdcc_balr: u32 = 1 << 24;
 /// `k_ra8_eth_gwca_balr_spin` (ra8_eth_gwca_internal.h).
-pub const balr_spin: u32 = 2_000_000;
+const balr_spin: u32 = 2_000_000;
 
 pub const max_queues: u32 = 32;
 pub const max_tx_queues: u32 = 64;
@@ -93,7 +93,7 @@ pub fn getDs(d: *const volatile Desc) u32 {
     return @as(u32, d.ds_l) | (@as(u32, d.b1 & 0x0F) << 8);
 }
 
-pub fn composeGwdcc(cfg: *const QueueCfg) u32 {
+fn composeGwdcc(cfg: *const QueueCfg) u32 {
     var value: u32 = 0;
     if (cfg.is_tx) value |= gwdcc_dqt;
     if (cfg.stop_on_last) value |= gwdcc_sl;
@@ -217,4 +217,216 @@ pub fn reloadQueue(ops: anytype, q: u32) u16 {
     }
     ops.logError("reload_queue: GWDCC BALR never cleared");
     return hw_timeout;
+}
+
+// --- tests ---
+
+const std = @import("std");
+const test_sut = @This();
+
+const Fake = struct {
+    gwdcc_regs: [test_sut.max_queues]u32 = @splat(0),
+    gwtrc_regs: [2]u32 = .{ 0, 0 },
+    nulls: u8 = 0,
+    errors: u8 = 0,
+    polls: u32 = 0,
+    clear_at: ?u32 = null,
+
+    pub fn gwdcc(f: *Fake, queue: u32) ?*volatile u32 {
+        if (queue >= test_sut.max_queues) return null;
+        return &f.gwdcc_regs[queue];
+    }
+    pub fn gwtrc(f: *Fake, idx: u1) *volatile u32 {
+        return &f.gwtrc_regs[idx];
+    }
+    pub fn nullPtr(f: *Fake, _: [*:0]const u8) u16 {
+        f.nulls += 1;
+        return test_sut.null_ptr;
+    }
+    pub fn balrClear(f: *Fake, reg: *volatile u32, iter: u32) bool {
+        f.polls += 1;
+        if (f.clear_at == iter) reg.* = reg.* & ~test_sut.gwdcc_balr;
+        return (reg.* & test_sut.gwdcc_balr) == 0;
+    }
+    pub fn logError(f: *Fake, _: [*:0]const u8) void {
+        f.errors += 1;
+    }
+};
+
+// The descriptor holds a 40-bit pointer (PTR[39:32] + PTR[31:0]), so the
+// buffers and chains these tests point descriptors at live in static storage,
+// which sits below 2^40 on the host, unlike the stack.
+var g_chain: [4]test_sut.Desc = undefined;
+var g_table: [4]test_sut.Desc = undefined;
+var g_pool: [600]u8 = undefined;
+
+fn ptrOf(d: *const test_sut.Desc) usize {
+    return (@as(usize, d.ptr_h) << 32) | d.ptr_l;
+}
+
+test "descriptor bitfield bytes match the C layout" {
+    var d = test_sut.Desc{ .b1 = 0xA0, .b2 = 0x0F };
+    test_sut.setDt(&d, test_sut.dt_fsingle);
+    try std.testing.expectEqual(@as(u8, 0x8F), d.b2);
+    try std.testing.expectEqual(test_sut.dt_fsingle, test_sut.getDt(&d));
+    try std.testing.expectEqual(@as(u8, 0xA0), d.b1);
+}
+
+test "composeGwdcc packs DQT SL EDE and DCP" {
+    const cfg = test_sut.QueueCfg{ .priority = 5, .is_tx = true, .stop_on_last = true, .extended = true };
+    try std.testing.expectEqual(test_sut.gwdcc_dqt | test_sut.gwdcc_sl | test_sut.gwdcc_ede | (5 << 16), test_sut.composeGwdcc(&cfg));
+    try std.testing.expectEqual(@as(u32, 0), test_sut.composeGwdcc(&test_sut.QueueCfg{}));
+}
+
+test "configureQueue writes GWDCC and the LINKFIX entry" {
+    var f = Fake{};
+    const table = &g_table;
+    table.* = @splat(.{ .b2 = 0xF3 });
+    const chain = &g_chain;
+    const cfg = test_sut.QueueCfg{ .priority = 3, .is_tx = true, .chain_head = &chain[0] };
+    try std.testing.expectEqual(test_sut.ok, test_sut.configureQueue(&f, table, 2, &cfg));
+    try std.testing.expectEqual(test_sut.gwdcc_dqt | (3 << 16), f.gwdcc_regs[2]);
+    try std.testing.expectEqual(test_sut.dt_linkfix, test_sut.getDt(&table[2]));
+    try std.testing.expectEqual(@as(u8, 0x03), table[2].b2);
+    try std.testing.expectEqual(@intFromPtr(&chain[0]), ptrOf(&table[2]));
+}
+
+test "configureQueue rejects nulls, priority and queue range" {
+    var f = Fake{};
+    var table: [1]test_sut.Desc = @splat(.{});
+    var head = test_sut.Desc{};
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.configureQueue(&f, null, 0, &test_sut.QueueCfg{ .chain_head = &head }));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.configureQueue(&f, &table, 0, null));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.configureQueue(&f, &table, 0, &test_sut.QueueCfg{}));
+    try std.testing.expectEqual(@as(u8, 3), f.nulls);
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.configureQueue(&f, &table, 0, &test_sut.QueueCfg{ .priority = 8, .chain_head = &head }));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.configureQueue(&f, &table, 32, &test_sut.QueueCfg{ .chain_head = &head }));
+}
+
+test "initRing builds FEMPTY slots and a closing LINK" {
+    var f = Fake{};
+    const chain = &g_chain;
+    chain.* = @splat(.{ .b1 = 0xFF, .b2 = 0xFF, .ptr_l = 9 });
+    try std.testing.expectEqual(test_sut.ok, test_sut.initRing(&f, chain, 4, 0x5EE));
+    for (chain[0..3]) |*d| {
+        try std.testing.expectEqual(test_sut.dt_fempty, test_sut.getDt(d));
+        try std.testing.expectEqual(@as(u8, 0xEE), d.ds_l);
+        try std.testing.expectEqual(@as(u8, 0x05), d.b1);
+        try std.testing.expectEqual(@as(u32, 0), d.ptr_l);
+    }
+    try std.testing.expectEqual(test_sut.dt_link, test_sut.getDt(&chain[3]));
+    try std.testing.expectEqual(@intFromPtr(&chain[0]), ptrOf(&chain[3]));
+}
+
+test "initRing rejects null, short rings and oversized slots" {
+    var f = Fake{};
+    var chain: [2]test_sut.Desc = @splat(.{});
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.initRing(&f, null, 2, 64));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.initRing(&f, &chain, 1, 64));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.initRing(&f, &chain, 2, 2049));
+}
+
+test "attachBuffers points each data slot at its pool offset" {
+    var f = Fake{};
+    var chain: [3]test_sut.Desc = @splat(.{});
+    const pool = &g_pool;
+    try std.testing.expectEqual(test_sut.ok, test_sut.attachBuffers(&f, &chain, 3, 64, pool));
+    try std.testing.expectEqual(@intFromPtr(&pool[0]), ptrOf(&chain[0]));
+    try std.testing.expectEqual(@intFromPtr(&pool[64]), ptrOf(&chain[1]));
+    try std.testing.expectEqual(@as(u32, 0), chain[2].ptr_l);
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.attachBuffers(&f, null, 3, 64, pool));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.attachBuffers(&f, &chain, 3, 64, null));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.attachBuffers(&f, &chain, 1, 64, pool));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.attachBuffers(&f, &chain, 3, 0, pool));
+}
+
+test "setDescriptorBuffer and decodePtr round-trip" {
+    var f = Fake{};
+    var d = test_sut.Desc{};
+    const buf = &g_pool;
+    try std.testing.expectEqual(test_sut.ok, test_sut.setDescriptorBuffer(&f, &d, buf));
+    try std.testing.expectEqual(@intFromPtr(buf), @intFromPtr(test_sut.decodePtr(&d).?));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.setDescriptorBuffer(&f, null, buf));
+    try std.testing.expect(test_sut.decodePtr(&test_sut.Desc{}) == null);
+}
+
+test "kickTx sets the queue bit in GWTRC0 or GWTRC1" {
+    var f = Fake{ .gwtrc_regs = .{ 1, 0 } };
+    try std.testing.expectEqual(test_sut.ok, test_sut.kickTx(&f, 3));
+    try std.testing.expectEqual(@as(u32, 0x9), f.gwtrc_regs[0]);
+    try std.testing.expectEqual(test_sut.ok, test_sut.kickTx(&f, 33));
+    try std.testing.expectEqual(@as(u32, 0x2), f.gwtrc_regs[1]);
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.kickTx(&f, 64));
+}
+
+test "findSlot wraps from start and reports no_data" {
+    var f = Fake{};
+    var chain: [4]test_sut.Desc = @splat(.{});
+    test_sut.setDt(&chain[0], test_sut.dt_fempty);
+    var out: u32 = 99;
+    try std.testing.expectEqual(test_sut.ok, test_sut.findSlot(&f, &chain, 4, test_sut.dt_fempty, 1, &out));
+    try std.testing.expectEqual(@as(u32, 0), out);
+    try std.testing.expectEqual(test_sut.no_data, test_sut.findSlot(&f, &chain, 4, test_sut.dt_fsingle, 0, &out));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.findSlot(&f, &chain, 4, test_sut.dt_fempty, 3, &out));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.findSlot(&f, &chain, 1, test_sut.dt_fempty, 0, &out));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.findSlot(&f, null, 4, test_sut.dt_fempty, 0, &out));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.findSlot(&f, &chain, 4, test_sut.dt_fempty, 0, null));
+}
+
+test "txFrame copies into the next FEMPTY slot and advances tail" {
+    var f = Fake{};
+    var chain: [3]test_sut.Desc = @splat(.{});
+    const pool = &g_pool;
+    pool.* = @splat(0);
+    try std.testing.expectEqual(test_sut.ok, test_sut.initRing(&f, &chain, 3, 300));
+    try std.testing.expectEqual(test_sut.ok, test_sut.attachBuffers(&f, &chain, 3, 300, pool));
+    var frame: [258]u8 = undefined;
+    for (&frame, 0..) |*b, i| b.* = @truncate(i);
+    var tail: u32 = 1;
+    try std.testing.expectEqual(test_sut.ok, test_sut.txFrame(&f, &chain, 3, &tail, &frame, 258, 300));
+    try std.testing.expectEqual(test_sut.dt_fsingle, test_sut.getDt(&chain[1]));
+    try std.testing.expectEqual(@as(u8, 0x02), chain[1].ds_l);
+    try std.testing.expectEqual(@as(u8, 0x01), chain[1].b1 & 0xF);
+    try std.testing.expectEqualSlices(u8, &frame, pool[300..558]);
+    try std.testing.expectEqual(@as(u32, 0), tail);
+}
+
+test "txFrame rejects bad args and a full ring" {
+    var f = Fake{};
+    var chain: [3]test_sut.Desc = @splat(.{});
+    var tail: u32 = 0;
+    const frame = [_]u8{1};
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.txFrame(&f, null, 3, &tail, &frame, 1, 64));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.txFrame(&f, &chain, 3, null, &frame, 1, 64));
+    try std.testing.expectEqual(test_sut.null_ptr, test_sut.txFrame(&f, &chain, 3, &tail, null, 1, 64));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.txFrame(&f, &chain, 3, &tail, &frame, 0, 64));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.txFrame(&f, &chain, 3, &tail, &frame, 65, 64));
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.txFrame(&f, &chain, 1, &tail, &frame, 1, 64));
+    try std.testing.expectEqual(test_sut.no_data, test_sut.txFrame(&f, &chain, 3, &tail, &frame, 1, 64));
+    test_sut.setDt(&chain[0], test_sut.dt_fempty);
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.txFrame(&f, &chain, 3, &tail, &frame, 1, 64));
+}
+
+test "reloadQueue rejects a queue with no GWDCC register" {
+    var f = Fake{};
+    try std.testing.expectEqual(test_sut.invalid_arg, test_sut.reloadQueue(&f, test_sut.max_queues));
+    try std.testing.expectEqual(@as(u32, 0), f.polls);
+    try std.testing.expectEqual(@as(u8, 0), f.errors);
+}
+
+test "reloadQueue pulses BALR and returns once it self-clears" {
+    var f = Fake{ .clear_at = 3 };
+    f.gwdcc_regs[5] = test_sut.gwdcc_dqt | (2 << 16);
+    try std.testing.expectEqual(test_sut.ok, test_sut.reloadQueue(&f, 5));
+    try std.testing.expectEqual(@as(u32, 4), f.polls);
+    try std.testing.expectEqual(test_sut.gwdcc_dqt | (2 << 16), f.gwdcc_regs[5]);
+    try std.testing.expectEqual(@as(u8, 0), f.errors);
+}
+
+test "reloadQueue times out and logs when BALR never clears" {
+    var f = Fake{};
+    try std.testing.expectEqual(test_sut.hw_timeout, test_sut.reloadQueue(&f, 0));
+    try std.testing.expectEqual(test_sut.balr_spin, f.polls);
+    try std.testing.expectEqual(test_sut.gwdcc_balr, f.gwdcc_regs[0]);
+    try std.testing.expectEqual(@as(u8, 1), f.errors);
 }

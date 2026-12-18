@@ -50,7 +50,7 @@ headers. There is **no 3V3 wire**: the C6 is powered from its own USB, and
 J26-6 / J26-12 must stay empty.
 
 The pin map lives in exactly two places -- the RA8-side pins header under
-`port/esp-hosted/` and `coprocessor/esp32c6/pins.env` -- and
+`libs/fw_c6link/` and `coprocessor/esp32c6/pins.env` -- and
 `scripts/checks/check_c6_pin_config.py` diffs them on every CI run so they
 cannot drift apart. Edit those, never a table in a document.
 

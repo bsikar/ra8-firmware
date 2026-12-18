@@ -4,7 +4,7 @@
 //! Integration test: SSIE I2S internal-loopback bring-up.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_test_ssie_app_channel: u8 = 0;
 const k_test_ssie_app_bad_channel: u8 = 4;
@@ -63,7 +63,7 @@ test "ssie_audio_loop: init + start + stream" {
     const cfg = defaultCfg();
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_ssie_init(k_test_ssie_app_channel, &cfg));
     // Seed SSISR.IIRQ so ra8_ssie_start sees the channel as idle.
-    c.ra8_ssie(k_test_ssie_app_channel).*.SSISR = @as(u32, c.k_ra8_ssie_mask_iirq);
+    c.ra8_ssie(k_test_ssie_app_channel).?.SSISR = @as(u32, c.k_ra8_ssie_mask_iirq);
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_ssie_start(k_test_ssie_app_channel, c.k_ra8_ssie_dir_tx_rx),

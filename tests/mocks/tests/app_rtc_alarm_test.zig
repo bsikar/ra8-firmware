@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rtc_alarm/src/main.c bring-up flow.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const hal_rtc = @import("ra8_hal_ext").rtc(c);
 
 const k_rtc_alarm_year: u16 = 2026;

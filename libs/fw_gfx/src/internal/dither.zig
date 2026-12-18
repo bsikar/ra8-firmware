@@ -43,7 +43,7 @@ comptime {
 
 /// The toroidal mask cell for an absolute panel coordinate. The edge is a
 /// power of two, so the wrap is a bitmask and abutting tiles share one phase.
-pub fn maskIndex(x: i32, y: i32) u32 {
+fn maskIndex(x: i32, y: i32) u32 {
     const mx = @as(u32, @bitCast(x)) & dither.mask_index_mask;
     const my = @as(u32, @bitCast(y)) & dither.mask_index_mask;
     return (my * dither.mask_dim) + mx;
@@ -110,4 +110,172 @@ pub fn packTile(
             }
         }
     }
+}
+
+// --- tests ---
+
+const dither_self = @This();
+
+test "dither constants match the C enums" {
+    try std.testing.expectEqual(@as(u8, 16), dither_self.dither.levels);
+    try std.testing.expectEqual(@as(u8, 17), dither_self.dither.step);
+    try std.testing.expectEqual(@as(u8, 15), dither_self.dither.max_level);
+    try std.testing.expectEqual(@as(u8, 2), dither_self.dither.ppb);
+    try std.testing.expectEqual(@as(u32, 64), dither_self.dither.mask_dim);
+    try std.testing.expectEqual(@as(u32, 63), dither_self.dither.mask_index_mask);
+    try std.testing.expectEqual(@as(u16, 256), dither_self.dither.byte_levels);
+    try std.testing.expectEqual(@as(u16, 4096), dither_self.dither.mask_len);
+}
+
+test "the palette step spans the full byte range" {
+    try std.testing.expectEqual(
+        @as(u32, 255),
+        @as(u32, dither_self.dither.step) * @as(u32, dither_self.dither.max_level),
+    );
+}
+
+test "mask is the committed 64x64 texture" {
+    try std.testing.expectEqual(@as(usize, 4096), dither_self.mask.len);
+}
+
+test "mask is a permutation of the byte range, 16 of each value" {
+    var histogram: [256]u16 = @splat(0);
+    for (dither_self.mask) |value| histogram[value] += 1;
+    for (histogram) |count| try std.testing.expectEqual(@as(u16, 16), count);
+}
+
+test "mask index is row-major inside the tile" {
+    try std.testing.expectEqual(@as(u32, 0), dither_self.maskIndex(0, 0));
+    try std.testing.expectEqual(@as(u32, 1), dither_self.maskIndex(1, 0));
+    try std.testing.expectEqual(@as(u32, 64), dither_self.maskIndex(0, 1));
+    try std.testing.expectEqual(@as(u32, 4095), dither_self.maskIndex(63, 63));
+}
+
+test "mask index wraps toroidally, negatives included" {
+    try std.testing.expectEqual(dither_self.maskIndex(0, 0), dither_self.maskIndex(64, 64));
+    try std.testing.expectEqual(dither_self.maskIndex(5, 7), dither_self.maskIndex(69, 71));
+    try std.testing.expectEqual(dither_self.maskIndex(63, 63), dither_self.maskIndex(-1, -1));
+    try std.testing.expectEqual(dither_self.maskIndex(62, 0), dither_self.maskIndex(-2, 128));
+}
+
+test "quantise pins the palette anchors exactly" {
+    var level: u8 = 0;
+    while (level <= dither_self.dither.max_level) : (level += 1) {
+        const gray = level * dither_self.dither.step;
+        try std.testing.expectEqual(level, dither_self.quantise(gray, 0));
+        try std.testing.expectEqual(level, dither_self.quantise(gray, 255));
+    }
+}
+
+test "quantise never leaves the 4-bit range" {
+    var gray: u16 = 0;
+    while (gray < 256) : (gray += 1) {
+        var thr: u16 = 0;
+        while (thr < 256) : (thr += 17) {
+            const level = dither_self.quantise(@intCast(gray), @intCast(thr));
+            try std.testing.expect(level <= dither_self.dither.max_level);
+        }
+    }
+}
+
+test "quantise rounds up exactly when the threshold falls inside the remainder" {
+    // gray 8 sits 8/17 above level 0, so thresholds below 8*256/17 = 120.4 round up.
+    try std.testing.expectEqual(@as(u8, 1), dither_self.quantise(8, 0));
+    try std.testing.expectEqual(@as(u8, 1), dither_self.quantise(8, 120));
+    try std.testing.expectEqual(@as(u8, 0), dither_self.quantise(8, 121));
+    try std.testing.expectEqual(@as(u8, 0), dither_self.quantise(8, 255));
+}
+
+test "quantise is monotone in gray for a fixed threshold" {
+    var thr: u16 = 0;
+    while (thr < 256) : (thr += 37) {
+        var previous: u8 = 0;
+        var gray: u16 = 0;
+        while (gray < 256) : (gray += 1) {
+            const level = dither_self.quantise(@intCast(gray), @intCast(thr));
+            try std.testing.expect(level >= previous);
+            previous = level;
+        }
+    }
+}
+
+test "a null curve falls back byte-for-byte to the flat rule" {
+    var gray: u16 = 0;
+    while (gray < 256) : (gray += 1) {
+        const thr = dither_self.thresholdAt(@intCast(gray & 63), 3);
+        try std.testing.expectEqual(
+            dither_self.quantise(@intCast(gray), thr),
+            dither_self.quantiseAny(null, @intCast(gray), thr),
+        );
+    }
+}
+
+test "the nominal curve reproduces the flat rule" {
+    var map: tone.Map = undefined;
+    tone.prepareMap(&tone.nominal, &map);
+    var gray: u16 = 0;
+    while (gray < 256) : (gray += 1) {
+        var thr: u16 = 0;
+        while (thr < 256) : (thr += 29) {
+            try std.testing.expectEqual(
+                dither_self.quantise(@intCast(gray), @intCast(thr)),
+                dither_self.quantiseAny(&map, @intCast(gray), @intCast(thr)),
+            );
+        }
+    }
+}
+
+test "level expands to a gray with the nibble replicated" {
+    try std.testing.expectEqual(@as(u32, 0x000000), dither_self.levelToColor(0));
+    try std.testing.expectEqual(@as(u32, 0xFFFFFF), dither_self.levelToColor(15));
+    try std.testing.expectEqual(@as(u32, 0x888888), dither_self.levelToColor(8));
+    try std.testing.expectEqual(@as(u32, 0x111111), dither_self.levelToColor(1));
+}
+
+test "packed byte count rounds the odd pixel up" {
+    try std.testing.expectEqual(@as(u32, 1), dither_self.packedBytes(1, 1));
+    try std.testing.expectEqual(@as(u32, 1), dither_self.packedBytes(2, 1));
+    try std.testing.expectEqual(@as(u32, 2), dither_self.packedBytes(3, 1));
+    try std.testing.expectEqual(@as(u32, 8), dither_self.packedBytes(4, 4));
+}
+
+test "packTile writes the high nibble first" {
+    const src = [_]u8{ 255, 0, 0, 255 };
+    var out = [_]u8{ 0xAA, 0xAA };
+    dither_self.packTile(null, &src, 2, 2, 0, 0, &out);
+    try std.testing.expectEqual(@as(u8, 0xF0), out[0]);
+    try std.testing.expectEqual(@as(u8, 0x0F), out[1]);
+}
+
+test "packTile agrees with per-pixel quantise at the tile origin" {
+    var src: [64]u8 = undefined;
+    for (&src, 0..) |*pixel, i| pixel.* = @intCast((i * 7) & 0xFF);
+    var out: [32]u8 = undefined;
+    dither_self.packTile(null, &src, 8, 8, 13, 29, &out);
+
+    for (src, 0..) |pixel, i| {
+        const x: i32 = 13 + @as(i32, @intCast(i % 8));
+        const y: i32 = 29 + @as(i32, @intCast(i / 8));
+        const expected = dither_self.quantise(pixel, dither_self.thresholdAt(x, y));
+        const byte = out[i / 2];
+        const actual = if ((i & 1) == 0) byte >> 4 else byte & 0x0F;
+        try std.testing.expectEqual(expected, actual);
+    }
+}
+
+test "an odd-length tile leaves the trailing low nibble clear" {
+    const src = [_]u8{ 255, 255, 255 };
+    var out = [_]u8{ 0, 0 };
+    dither_self.packTile(null, &src, 3, 1, 0, 0, &out);
+    try std.testing.expectEqual(@as(u8, 0xFF), out[0]);
+    try std.testing.expectEqual(@as(u8, 0xF0), out[1]);
+}
+
+test "tile phase is continuous across abutting tiles" {
+    const flat: [16]u8 = @splat(128);
+    var left: [8]u8 = undefined;
+    var right: [8]u8 = undefined;
+    dither_self.packTile(null, flat[0..16], 4, 4, 60, 0, &left);
+    dither_self.packTile(null, flat[0..16], 4, 4, 124, 0, &right);
+    try std.testing.expectEqualSlices(u8, &left, &right);
 }

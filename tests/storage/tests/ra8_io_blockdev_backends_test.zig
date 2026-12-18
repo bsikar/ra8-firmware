@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_io hardware block-device backends.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 
 const k_bdb_fill_payload: u8 = 0xAA;
 const k_bdb_fill_second: u8 = 0x3C;

@@ -12,9 +12,9 @@ const types = @import("types.zig");
 const hci = @import("hci.zig");
 const host_mod = @import("host.zig");
 
-pub const BleError = types.BleError;
-pub const BdAddr = types.BdAddr;
-pub const AddrType = types.AddrType;
+const BleError = types.BleError;
+const BdAddr = types.BdAddr;
+const AddrType = types.AddrType;
 
 pub const PeerId = enum(u1) {
     central = 0,

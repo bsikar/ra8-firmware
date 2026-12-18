@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/ra8_net_pal/inc/ra8_net_pal.h`. The ring and the
+//! C ABI membrane for `ra8_net_pal`. The ring and the
 //! event translation live in `internal/root.zig`; this file owns the exported
 //! symbols, the singleton state, the argument guards in their original order,
 //! the `ra8_err_t` mapping, and the `ra8_eth` seam.
@@ -9,15 +9,15 @@
 //! The Ring-3 driver stays a link-time seam: `ra8_eth_init`, `ra8_eth_deinit`,
 //! `ra8_eth_attach_handler` and `ra8_eth_link_status` are declared extern, so
 //! the host suite's fake Ethernet fixture substitutes for the real ESWM block
-//! exactly as it did under the C implementation.
+//! across the C ABI boundary.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
+pub const implementation = @import("internal/root.zig");
 
 /// 48-bit MAC container (`ra8_net_pal_mac_t`).
-pub const Mac = implementation.Mac;
+const Mac = implementation.Mac;
 /// Link state surfaced to the stack (`ra8_net_pal_link_state_t`).
-pub const LinkState = implementation.LinkState;
+const LinkState = implementation.LinkState;
 
 /// Subset of `ra8_err_t` this library returns.
 pub const NetPalError = enum(u16) {
@@ -30,7 +30,7 @@ pub const NetPalError = enum(u16) {
     null_ptr = 0x504,
 };
 
-/// Component tag on the library's log lines, matching the C's `s_tag`.
+/// Component tag on the library's log lines.
 const tag: [*:0]const u8 = "NETPAL";
 
 const fw_core_log = @import("fw_core").log;

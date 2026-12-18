@@ -12,9 +12,9 @@ const hcd_mod = @import("../hal/hcd.zig");
 const host_stack = @import("stack.zig");
 const dev_hid = @import("../device/hid.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const HostStack = host_stack.HostStack;
-pub const EnumeratedDevice = host_stack.EnumeratedDevice;
+const UsbError = ch9.UsbError;
+const HostStack = host_stack.HostStack;
+const EnumeratedDevice = host_stack.EnumeratedDevice;
 
 /// Decoded 8-byte Boot Keyboard input report.
 pub const BootKeyboardReport = struct {

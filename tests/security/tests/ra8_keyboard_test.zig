@@ -6,7 +6,7 @@
 //! shift/glyph/edge no-ops, MC/DC frame and glyph guards, and null guards via the C ABI.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_keyboard_scan_rounds: u32 = 200;
 const k_fx: i32 = 0;

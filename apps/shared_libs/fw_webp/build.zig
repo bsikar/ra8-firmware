@@ -65,7 +65,6 @@ pub fn build(b: *std.Build) void {
     });
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig WebP facade tests");
@@ -77,21 +76,14 @@ pub fn build(b: *std.Build) void {
     sut_module.addImport("fw_core", core_mod);
     sut_module.addImport("fw_imgdec", imgdec_mod);
     sut_module.addImport("core", webp_core_mod);
-    const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/fw_webp_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_module.addImport("fw_webp_abi", sut_module);
-    test_module.link_libc = true;
-    test_module.addIncludePath(library.getEmittedIncludeTree());
+    sut_module.link_libc = true;
 
-    const webp_test = b.addTest(.{ .root_module = test_module });
+    const webp_test = b.addTest(.{ .root_module = sut_module });
 
-    test_module.linkLibrary(imgdec_lib);
-    test_module.linkLibrary(core_lib);
-    test_module.linkLibrary(arch_lib);
-    test_module.linkLibrary(mem_lib);
+    sut_module.linkLibrary(imgdec_lib);
+    sut_module.linkLibrary(core_lib);
+    sut_module.linkLibrary(arch_lib);
+    sut_module.linkLibrary(mem_lib);
 
     test_step.dependOn(&b.addRunArtifact(webp_test).step);
 

@@ -30,7 +30,7 @@ pub const off_color1: usize = 0x064;
 pub const off_color2: usize = 0x068;
 pub const off_pattern: usize = 0x074;
 pub const off_size: usize = 0x078;
-pub const off_pitch: usize = 0x07C;
+const off_pitch: usize = 0x07C;
 pub const off_origin: usize = 0x080;
 pub const off_lustart: usize = 0x090;
 pub const off_luxadd: usize = 0x094;
@@ -53,7 +53,7 @@ pub const off_texcladdr: usize = 0x0DC;
 pub const off_texcldata: usize = 0x0E0;
 pub const off_texcloffset: usize = 0x0E4;
 pub const off_colkey: usize = 0x0E8;
-pub const off_dbwer: usize = 0x100;
+const off_dbwer: usize = 0x100;
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
@@ -63,7 +63,7 @@ pub const null_ptr: u16 = 0x504;
 pub const mstp_drw: u16 = (2 << 8) | 6;
 pub const lpm_pd_timeout_default: u32 = 100_000;
 
-pub const status_busyenum: u32 = 1 << 0;
+const status_busyenum: u32 = 1 << 0;
 pub const status_busywrite: u32 = 1 << 1;
 pub const status_dlistactive: u32 = 1 << 3;
 pub const status_busy_mask: u32 = status_busyenum | status_busywrite | status_dlistactive;
@@ -80,7 +80,7 @@ pub const cachectl_cflushtx: u32 = 1 << 3;
 pub const cachectl_all_en: u32 = cachectl_cenablefx | cachectl_cenabletx;
 pub const cachectl_all_flush: u32 = cachectl_cflushfx | cachectl_cflushtx;
 
-pub const dbwer_bwe: u32 = 1 << 2;
+const dbwer_bwe: u32 = 1 << 2;
 
 pub const control2_patternenable: u32 = 1 << 0;
 pub const control2_textureenable: u32 = 1 << 1;
@@ -123,7 +123,7 @@ pub const min_dim_px: u16 = 1;
 
 pub const writefmt_a8: u8 = 0;
 pub const writefmt_rgb565: u8 = 1;
-pub const writefmt_argb8888: u8 = 2;
+const writefmt_argb8888: u8 = 2;
 pub const writefmt_argb4444: u8 = 3;
 pub const writealpha_pixel_cov: u32 = 1;
 
@@ -574,3 +574,102 @@ pub const State = struct {
         return ok;
     }
 };
+
+// --- tests ---
+
+const std = @import("std");
+const drw = @This();
+
+const FakeRegs = struct {
+    mem: [0x110 / 4]u32 = @splat(0),
+    pub fn read32(self: *const FakeRegs, off: usize) u32 {
+        return self.mem[off / 4];
+    }
+    pub fn write32(self: *FakeRegs, off: usize, value: u32) void {
+        self.mem[off / 4] = value;
+    }
+};
+
+const FakeOps = struct {
+    pd_rc: u16 = drw.ok,
+    mstp_rc: u16 = drw.ok,
+    errs: usize = 0,
+    warns: usize = 0,
+    infos: usize = 0,
+    pub fn lpmGraphicsPowerOn(self: *FakeOps, _: u32) u16 {
+        return self.pd_rc;
+    }
+    pub fn mstpEnable(self: *FakeOps, _: u16) u16 {
+        return self.mstp_rc;
+    }
+    pub fn mstpDisable(self: *FakeOps, _: u16) u16 {
+        return self.mstp_rc;
+    }
+    pub fn logInfoVal(self: *FakeOps, _: [*:0]const u8, _: u32) void {
+        self.infos += 1;
+    }
+    pub fn logWarn(self: *FakeOps, _: [*:0]const u8) void {
+        self.warns += 1;
+    }
+    pub fn logError(self: *FakeOps, _: [*:0]const u8) void {
+        self.errs += 1;
+    }
+    pub fn logErrorVal(self: *FakeOps, _: [*:0]const u8, _: u32) void {
+        self.errs += 1;
+    }
+};
+
+test "init, deinit, blend, texture, and clut sequence" {
+    var regs = FakeRegs{};
+    var ops = FakeOps{};
+    var st = drw.State{};
+
+    try std.testing.expectEqual(drw.null_ptr, st.init(&regs, &ops, null));
+    try std.testing.expectEqual(@as(usize, 1), ops.errs);
+
+    const cfg = drw.Config{
+        .framebuffer_addr = 0x6000_0000,
+        .pitch_px = 1024,
+        .format = drw.writefmt_argb8888,
+        .enable_caches = true,
+        .enable_buffered_writes = true,
+    };
+    try std.testing.expectEqual(drw.ok, st.init(&regs, &ops, &cfg));
+    try std.testing.expectEqual(@as(u32, 0), regs.read32(drw.off_origin));
+    try std.testing.expectEqual(@as(u32, 1024), regs.read32(drw.off_pitch));
+    try std.testing.expectEqual(drw.cachectl_all_en, regs.read32(drw.off_cachectl));
+    try std.testing.expectEqual(drw.dbwer_bwe, regs.read32(drw.off_dbwer));
+
+    const grad = drw.Gradient{ .color1_argb8888 = 0xFF11_2233, .color2_argb8888 = 0x8044_5566 };
+    try std.testing.expectEqual(drw.ok, st.setGradient(&regs, &ops, &grad));
+    try std.testing.expectEqual(@as(u32, 0xFF11_2233), regs.read32(drw.off_color1));
+
+    const blend = drw.Blend{
+        .use_alpha_channel = true,
+        .src_factor = true,
+        .dst_factor = true,
+        .src_invert = false,
+        .dst_invert = false,
+        .src_factor_alpha = true,
+        .dst_factor_alpha = true,
+        .src_invert_alpha = false,
+        .dst_invert_alpha = true,
+        .use_color2_dst = true,
+        .global_alpha = 0x80,
+    };
+    try std.testing.expectEqual(drw.ok, st.setBlend(&regs, &ops, &blend));
+    try std.testing.expectEqual(@as(u32, 0x8011_2233), regs.read32(drw.off_color1));
+
+    const clut = [_]u32{ 0x11, 0x22 };
+    try std.testing.expectEqual(drw.invalid_arg, st.loadClut(&regs, &ops, 255, &clut, 2));
+    try std.testing.expectEqual(drw.ok, st.loadClut(&regs, &ops, 0, &clut, 2));
+
+    regs.write32(drw.off_status, drw.status_busyenum);
+    try std.testing.expectEqual(drw.hw_timeout, st.waitIdle(&regs, &ops, 2));
+    regs.write32(drw.off_status, 0);
+    try std.testing.expectEqual(drw.ok, st.waitIdle(&regs, &ops, 2));
+    try std.testing.expectEqual(drw.invalid_arg, st.waitIdle(&regs, &ops, 0));
+
+    try std.testing.expectEqual(drw.ok, st.deinit(&regs, &ops));
+    try std.testing.expectEqual(@as(u32, 0), st.origin);
+}

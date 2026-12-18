@@ -8,8 +8,8 @@
 //! export; `clock_ops_abi` is the three ops, which reach `ra8_cgc`,
 //! `ra8_mstp` and `fw_clock_bind` as externs resolved at the final link. Only
 //! the table can run on the host without a peripheral block, so only the
-//! table has a Zig test here; the ops stay covered by the untouched C suite
-//! in `tests/if/src/test_fw_if_clock_ra8.c`.
+//! table has a standalone unit test here; the ops are covered by the host
+//! integration suite in `tests/if/`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -57,24 +57,18 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("clock_map_abi", map_abi);
     root_module.addImport("clock_ops_abi", ops_abi);
 
-    const test_step = b.step("test", "Run Zig if_ra8_cgc tests");
+    root_module.addImport("clock_map", clock_map);
 
-    const table_test = b.createModule(.{
-        .root_source_file = b.path("tests/clock_map_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    table_test.addImport("clock_map", clock_map);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = table_test })).step);
+    const test_step = b.step("test", "Run Zig if_ra8_cgc tests");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = clock_map })).step);
 
     const library = b.addLibrary(.{
         .name = "if_ra8_cgc",
         .linkage = .static,
         .root_module = root_module,
     });
-    // The host C test executables are linked by the system toolchain rather
-    // than by `zig cc`, so nothing else on that link line provides Zig's
-    // runtime helpers.
+    // Bundle compiler_rt on hosted builds so standalone host test binaries
+    // have Zig runtime helpers without shadowing newlib on Cortex-M.
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;

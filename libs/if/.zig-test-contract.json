@@ -15,7 +15,7 @@
     "tests/i2c_test.zig",
     "tests/dma_test.zig",
     "tests/os_contract_test.zig",
-    "tests/seams_test.zig"
+    "src/facade.zig"
   ],
   "covered_sources": [
     "src/facade.zig",
@@ -51,8 +51,7 @@
     "src/i2c_bus_ops.zig",
     "src/spi_bus_ops.zig",
     "src/blockdev.zig",
-    "src/stream.zig",
-    "tests/seams_test.zig"
+    "src/stream.zig"
   ],
   "minimum_tests": 117
 }

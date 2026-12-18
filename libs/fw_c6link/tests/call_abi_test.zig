@@ -9,7 +9,7 @@
 const std = @import("std");
 const call_abi = @import("call_abi");
 
-const c = call_abi.c;
+const c = @import("c6link_rpc_h");
 
 const ok: c.ra8_err_t = 0;
 const busy: c.ra8_err_t = 0x109;

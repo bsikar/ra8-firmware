@@ -87,11 +87,10 @@ fn configureModule(
     return root_mod;
 }
 
-fn finalizeArchive(lib: *std.Build.Step.Compile, b: *std.Build) void {
+fn finalizeArchive(lib: *std.Build.Step.Compile, _: *std.Build) void {
     lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
     lib.link_function_sections = true;
     lib.link_data_sections = true;
-    lib.installHeadersDirectory(b.path("inc"), "", .{});
 }
 
 pub fn build(b: *std.Build) void {

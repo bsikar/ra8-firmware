@@ -5,7 +5,7 @@
 //! ra8_i3c_test.zig.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_payload_byte: u8 = 0xAA;
 const k_irq_out_of_range: u8 = 255;
@@ -110,13 +110,13 @@ test "i3c write: oob channel / uninit / len overflow errors" {
     const dummy: u8 = k_payload_byte;
 
     prep();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_write(255, 0x10, &dummy, 1, false));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_write(255, 0x10, @ptrCast(&dummy), 1, false));
 
     prepUninit();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_i3c_write(0, 0x10, &dummy, 1, false));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, c.ra8_i3c_write(0, 0x10, @ptrCast(&dummy), 1, false));
 
     try prepNative();
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_write(0, 0x10, &dummy, 0x10000, false));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_i3c_write(0, 0x10, @ptrCast(&dummy), 0x10000, false));
 }
 
 test "i3c read: oob channel / uninit errors" {

@@ -81,7 +81,7 @@ HKDF_INFO = b"ra8-dfu-ecies-p256-v1"
 HKDF_HASH_BYTES = 32
 HKDF_OKM_BYTES = AES_KEY_BYTES + MAC_KEY_BYTES  # 48
 
-# Mirrors libs/ra8_dfu/inc/ra8_rot.h and scripts/secrets/rot_sign.py.
+# Mirrors libs/ra8_rot/src/internal/rot.zig and scripts/secrets/rot_sign.py.
 ROT_MAGIC = 0x524F5431  # "ROT1"
 ROT_VERSION = 1
 ROT_HDR_BYTES = 20

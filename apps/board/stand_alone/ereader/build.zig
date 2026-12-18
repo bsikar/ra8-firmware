@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `apps/board/stand_alone/ereader`, exporting the portable
-//! Zig implementations (`er_panel`, `er_lowpower`, `er_render_accel`) behind
-//! their unchanged C headers for host unit tests and running native Zig unit
-//! tests plus C header smoke compilation.
+//! Build graph for `apps/board/stand_alone/ereader`, building the portable
+//! Zig modules (`er_panel`, `er_lowpower`, `er_render_accel`) and host unit tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_touch_decode.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 
 const k_t_byte_mask: u16 = 0xFF;
 const k_t_point_cap: usize = 5;

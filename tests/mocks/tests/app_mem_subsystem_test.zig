@@ -5,7 +5,7 @@
 //! Exercises ra8_slab, fw_arena, fw_tile_cache, and fw_vmem_stream.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 
 const k_slab_pool_bytes: u32 = 512;
 const k_slab_cell_bytes: u32 = 64;

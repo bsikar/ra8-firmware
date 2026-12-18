@@ -94,7 +94,7 @@ the repository, enumerated from `git ls-files` through the shared
 carry silently exempted `tools/`, `.github/`, `.devcontainer/`
 and the whole repository root from a ban that applies to any tracked
 file, so a new top-level directory is now policed the day it lands. For
-each text file with a recognised extension (`.c`, `.h`, `.md`, `.py`,
+each text file with a recognised extension (`.zig`, `.zon`, `.md`, `.py`,
 `.sh`, `.zig`, `.yml`, `.txt`, ...) it scans line by line for the
 banned patterns and reports each violation as:
 

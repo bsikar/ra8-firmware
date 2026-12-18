@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_wifi/inc/fw_wifi_c6link.h`: the ESP32-C6
+//! C ABI membrane for the `fw_wifi` ESP32-C6 backend: the ESP32-C6
 //! backend rows the wifi facade dispatches through, plus the setup call a
 //! board uses to point a handle at its link.
 //!

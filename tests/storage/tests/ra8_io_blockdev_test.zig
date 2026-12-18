@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_io block-device fabric and FS bridge.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("storage_test_compat");
 const ra8_io = @import("ra8_io");
 
 const k_bd_fill_ones: u8 = 0xFF;

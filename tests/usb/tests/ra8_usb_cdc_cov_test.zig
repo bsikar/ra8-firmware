@@ -4,7 +4,7 @@
 //! Coverage-focused unit tests for the native USB CDC ACM class layer.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 const soc = @import("soc_ra8");
 
 const k_test_cdc_iface_class: u8 = 0x21;

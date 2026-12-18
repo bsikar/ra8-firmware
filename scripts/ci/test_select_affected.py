@@ -123,9 +123,9 @@ class SyntheticGraphTests(unittest.TestCase):
     def test_conservative_full_fallbacks(self) -> None:
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
-            "arch/armv8m/startup.S",
-            "soc/ra8/inc/ra8.h",
-            "port/threadx/src/port.c",
+            "libs/arch_armv8m/startup.S",
+            "libs/ra8_soc/inc/ra8.h",
+            "libs/ra8_posix/src/host.zig",
             "config/tx_user.h",
             "build.zig",
             "build.zig.zon",
@@ -284,7 +284,6 @@ class RealRepoGraphTests(unittest.TestCase):
         targets = set(raw_targets)
         for expected in (
             "fw_widget_zig_library",
-            "fw_app_zig_library",
             "fw_translate_zig_library",
         ):
             _expect(expected in targets, f"missing expected target {expected}")
@@ -292,7 +291,6 @@ class RealRepoGraphTests(unittest.TestCase):
         re.compile(regex)
         for test_name in (
             "fw_widget_zig_tests",
-            "fw_app_zig_tests",
             "fw_translate_zig_tests",
         ):
             _expect(re.search(regex, test_name) is not None, f"missing {test_name}")

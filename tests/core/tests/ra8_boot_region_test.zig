@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `tests/core/src/test_ra8_boot_region.c`.
-
 const std = @import("std");
 const fw_core = @import("fw_core");
 

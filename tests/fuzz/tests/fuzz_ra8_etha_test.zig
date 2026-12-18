@@ -4,7 +4,7 @@
 //! Zig port of `tests/fuzz/src/fuzz_ra8_etha.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 2048;

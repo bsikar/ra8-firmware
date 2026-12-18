@@ -8,7 +8,7 @@
 //! against ra8_fake_mmap + ra8_fake_mmio.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("usb_test_compat");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

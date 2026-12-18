@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_decomp_retrofit.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 extern fn priv_epub_zip_guard_archive(zip: ?*anyopaque) callconv(.c) c.ra8_err_t;
 extern fn priv_epub_zip_guard_entry(st: ?*const anyopaque) callconv(.c) c.ra8_err_t;

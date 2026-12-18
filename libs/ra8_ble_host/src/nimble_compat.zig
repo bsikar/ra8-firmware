@@ -5,7 +5,7 @@
 //! Zero heap allocation; runs on both host NPL shims and Cortex-M85 ThreadX.
 
 const std = @import("std");
-const abi = @import("nimble_abi_types.zig");
+pub const abi = @import("nimble_abi_types.zig");
 const ble = @import("ra8_ble_host");
 const types = ble.types;
 const gap = ble.gap;
@@ -24,8 +24,8 @@ const k_h4_cmd: u8 = 0x01;
 const k_h4_acl: u8 = 0x02;
 const k_h4_evt: u8 = 0x04;
 
-pub const OsMbufPkthdr = abi.OsMbufPkthdr;
-pub const OsMbuf = abi.OsMbuf;
+const OsMbufPkthdr = abi.OsMbufPkthdr;
+const OsMbuf = abi.OsMbuf;
 
 const RxSlot = struct {
     in_use: bool = false,

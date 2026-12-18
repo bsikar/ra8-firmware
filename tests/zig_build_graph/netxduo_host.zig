@@ -6,7 +6,6 @@
 //! Zero Eclipse ThreadX code is compiled or linked (`RA8FW-1621`).
 
 const std = @import("std");
-const pkg_path = @import("pkg_path.zig");
 
 pub const step_description = "Run the ra8_ipif host harness over tx_compat_posix and NetX Duo";
 
@@ -30,27 +29,6 @@ pub const include_paths = [_][]const u8{
     "libs/fw_core/inc",
     "libs/fw_wifi/inc",
 };
-
-fn cBasenames(b: *std.Build, dir_path: []const u8) []const []const u8 {
-    var dir = pkg_path.openDir(b, dir_path) orelse return &.{};
-    defer dir.close(b.graph.io);
-
-    var names: std.ArrayList([]const u8) = .empty;
-    var it = dir.iterate();
-    while (it.next(b.graph.io) catch |err| {
-        std.debug.panic("ra8: cannot walk '{s}': {s}", .{ dir_path, @errorName(err) });
-    }) |entry| {
-        if (entry.kind != .file) continue;
-        if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
-        names.append(b.allocator, b.dupe(entry.name)) catch @panic("OOM");
-    }
-    std.mem.sort([]const u8, names.items, {}, struct {
-        fn lessThan(_: void, a: []const u8, c: []const u8) bool {
-            return std.mem.lessThan(u8, a, c);
-        }
-    }.lessThan);
-    return names.items;
-}
 
 fn addIpifAndTx(
     b: *std.Build,
@@ -110,19 +88,12 @@ pub fn add(
     module.addImport("netx_compat_types", nt_mod);
     module.addObject(objs.ipif);
     module.addObject(objs.tx);
-    for (vendored_dirs) |dir| {
-        module.addCSourceFiles(.{
-            .root = pkg_path.lazy(b, dir),
-            .files = cBasenames(b, dir),
-            .flags = &vendored_flags,
-        });
-    }
     module.linkLibrary(tcpip_dep.artifact("ra8_tcpip_compat"));
     module.linkSystemLibrary("pthread", .{});
     module.linkSystemLibrary("m", .{});
 
     const suite = b.addExecutable(.{
-        .name = "c_suite_netx_ipif_host",
+        .name = "netx_ipif_host",
         .root_module = module,
     });
     const run_suite = b.addRunArtifact(suite);

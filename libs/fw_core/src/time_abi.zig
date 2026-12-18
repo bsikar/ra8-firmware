@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_time.h`.
+//! Exported ABI membrane for `ra8_time`.
 //!
 //! The millisecond timebase sits on the SysTick and DWT primitive ported in
 //! This file owns the tick counter, the delay policy and the SysTick
@@ -37,13 +37,13 @@ const delay = @import("time_delay");
 const hooks = @import("time_hooks");
 const cpu = @import("time_cpu");
 
-/// `ra8_err_t` values this module returns, from `inc/ra8_err.h`.
+/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: c_int = 0;
     pub const invalid_arg: c_int = 0x103;
 };
 
-/// `ra8_systick_clock_source_t` values, from `inc/ra8_systick.h`.
+/// `ra8_systick_clock_source_t` values.
 const clock_source = struct {
     pub const cpu: u8 = 1;
 };

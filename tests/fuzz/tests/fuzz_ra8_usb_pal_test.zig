@@ -4,7 +4,7 @@
 //! Zig port of `tests/fuzz/src/fuzz_ra8_usb_pal.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 const fuzz_common = @import("fuzz_common.zig");
 
 const min_input: usize = 5;

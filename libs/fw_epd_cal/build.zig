@@ -1,14 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_epd_cal`. CMake consumes
-//! the installed static library through the unchanged `inc/fw_epd_cal.h` C
-//! ABI; the `test` step verifies the record codec and the ABI membrane.
+//! Build graph for `fw_epd_cal`: installs the static ABI archive and runs
+//! unit tests for the record codec and ABI membrane.
 //!
-//! `-Dbench-vcom-mv=<millivolts>` is the port of the C build's
-//! `-DRA8_BENCH_VCOM_MV`, and `-Dproduction-build` is the port of
-//! `RA8_PRODUCTION_BUILD`: asking for both is a compile error, exactly as the
-//! `#error` in the C translation unit made it.
+//! `-Dbench-vcom-mv=<millivolts>` and `-Dproduction-build` are mutually
+//! exclusive and trigger a compile error if both are enabled.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -67,13 +64,7 @@ pub fn build(b: *std.Build) void {
     });
     abi_module.addOptions("build_config", build_config);
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

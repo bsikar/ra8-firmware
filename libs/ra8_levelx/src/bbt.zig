@@ -123,13 +123,13 @@ pub const BadBlockTable = struct {
     /// Serialize BBT with magic, version, generation, total_blocks, and CRC32.
     ///
     /// Layout (little-endian):
-    ///   [0..4]   magic ("LXBT")
-    ///   [4..6]   version (1)
-    ///   [6..8]   reserved (0)
-    ///   [8..12]  total_blocks
-    ///   [12..16] generation
-    ///   [16..20] crc32 over [0..16] || payload
-    ///   [20..]   2-bit packed block status array
+    /// [0..4] magic ("LXBT")
+    /// [4..6] version (1)
+    /// [6..8] reserved (0)
+    /// [8..12] total_blocks
+    /// [12..16] generation
+    /// [16..20] crc32 over [0..16] || payload
+    /// [20..] 2-bit packed block status array
     pub fn serialize(self: *const BadBlockTable, out: []u8) Error!usize {
         const total_len = serializedBytes(self.total_blocks);
         if (out.len < total_len) return Error.BufferTooSmall;

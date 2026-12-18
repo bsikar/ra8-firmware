@@ -4,7 +4,7 @@
 //! Microbenchmark: software JPEG baseline decode (`fw_jpeg_sw_decode`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 
 const k_bench_jpeg_w: u16 = 64;
 const k_bench_jpeg_h: u16 = 64;

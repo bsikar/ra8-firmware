@@ -10,9 +10,9 @@ const ch9 = @import("../core/ch9.zig");
 const desc = @import("../core/descriptor.zig");
 const hcd_mod = @import("../hal/hcd.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const Hcd = hcd_mod.Hcd;
-pub const PipeHandle = hcd_mod.PipeHandle;
+const UsbError = ch9.UsbError;
+const Hcd = hcd_mod.Hcd;
+const PipeHandle = hcd_mod.PipeHandle;
 
 /// Cached descriptor & topology information for an enumerated USB device.
 pub const EnumeratedDevice = struct {

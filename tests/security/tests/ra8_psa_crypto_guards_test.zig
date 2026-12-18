@@ -5,7 +5,7 @@
 //! Exercises non-AEAD MC/DC vectors and single-condition error legs of `fw_psa_crypto.h`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("security_test_compat");
 
 const k_psa_pool_far_span: usize = 0x00100000;
 const k_psa_mcdc_short_input: usize = 1;

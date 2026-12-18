@@ -6,7 +6,7 @@
 //! mode-transition timeout legs, and driver MC/DC vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_canfd_ctrl_stamp_cfdc: u32 = 0xDEADBEEF;
 const k_canfd_ctrl_stamp_cfdc2: u32 = 0xFFFFFFFF;
@@ -72,7 +72,7 @@ test "canfd init CANFDCKSRDY=0 handshake timeout" {
 
 test "canfd get_status" {
     internalPrepW53();
-    c.ra8_canfd(k_ra8_canfd_test_channel_0).*.CFDC[0].STS = k_canfd_ctrl_stamp_cfdc;
+    c.ra8_canfd(k_ra8_canfd_test_channel_0).?.*.CFDC[0].STS = k_canfd_ctrl_stamp_cfdc;
     var mask: u32 = 0;
     try std.testing.expectEqual(
         c.k_ra8_ok,
@@ -91,14 +91,14 @@ test "canfd get_status" {
 
 test "canfd clear_status" {
     internalPrepW53();
-    c.ra8_canfd(k_ra8_canfd_test_channel_0).*.CFDC[0].ERFL = k_canfd_ctrl_stamp_cfdc2;
+    c.ra8_canfd(k_ra8_canfd_test_channel_0).?.*.CFDC[0].ERFL = k_canfd_ctrl_stamp_cfdc2;
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_canfd_clear_status(k_ra8_canfd_test_channel_0, 0x0000FF00),
     );
     try std.testing.expectEqual(
         @as(u32, 0xFFFF00FF),
-        c.ra8_canfd(k_ra8_canfd_test_channel_0).*.CFDC[0].ERFL,
+        c.ra8_canfd(k_ra8_canfd_test_channel_0).?.*.CFDC[0].ERFL,
     );
     try std.testing.expectEqual(
         c.k_ra8_err_null_ptr,
@@ -113,7 +113,7 @@ test "canfd attach + dispatch" {
         c.k_ra8_ok,
         c.ra8_canfd_attach_handler(internalStubCanfdCb, @ptrFromInt(0xAB)),
     );
-    c.ra8_canfd(k_ra8_canfd_test_channel_1).*.CFDC[0].ERFL = k_canfd_ctrl_stamp_cfdc3;
+    c.ra8_canfd(k_ra8_canfd_test_channel_1).?.*.CFDC[0].ERFL = k_canfd_ctrl_stamp_cfdc3;
     c.ra8_canfd_dispatch(k_ra8_canfd_test_channel_1);
     try std.testing.expectEqual(@as(u32, 1), s_canfd_cb_count);
     try std.testing.expectEqual(@as(u32, 0xCAFE), s_canfd_cb_last_mask);
@@ -127,8 +127,8 @@ test "canfd power transition" {
     internalPrepW53();
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(k_ra8_canfd_test_channel_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_enter_stop(k_ra8_canfd_test_channel_0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_exit_stop(k_ra8_canfd_test_channel_0));
@@ -146,13 +146,13 @@ test "canfd filter_set programs CFDGAFL slot" {
     internalPrepW53();
 
     const reg = c.ra8_canfd(0);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_filter_set(0, 0x123, 0x7FF, 8));
-    try std.testing.expectEqual(@as(u32, 0x123), reg.*.CFDGAFL[0].ID);
-    try std.testing.expectEqual(@as(u32, 0x7FF) | (@as(u32, 1) << 29), reg.*.CFDGAFL[0].M);
-    try std.testing.expectEqual(@as(u32, 0x80000001), reg.*.CFDGAFL[0].P1);
-    try std.testing.expectEqual(@as(u32, 0), reg.*.CFDGAFLECTR);
+    try std.testing.expectEqual(@as(u32, 0x123), reg.?.*.CFDGAFL[0].ID);
+    try std.testing.expectEqual(@as(u32, 0x7FF) | (@as(u32, 1) << 29), reg.?.*.CFDGAFL[0].M);
+    try std.testing.expectEqual(@as(u32, 0x80000001), reg.?.*.CFDGAFL[0].P1);
+    try std.testing.expectEqual(@as(u32, 0), reg.?.*.CFDGAFLECTR);
 }
 
 test "canfd filter_set rejects out-of-range args" {
@@ -176,12 +176,12 @@ test "canfd set_brs reprograms CFDC2[0].DCFG" {
     internalPrepW53();
     const reg_init = c.ra8_canfd(0);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg_init.*.CFDGSTS, 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg_init.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg_init.?.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg_init.?.*.CFDC[0].STS, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_init(0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_brs(0, 1000000));
     const reg = c.ra8_canfd(0);
-    try std.testing.expect(reg.*.CFDC2[0].DCFG != 0);
+    try std.testing.expect(reg.?.*.CFDC2[0].DCFG != 0);
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_canfd_set_brs(2, 1000000));
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_canfd_set_brs(0, 0));
 }
@@ -191,10 +191,10 @@ test "canfd set_iso_mode toggles CFDGFDCFG.NISO" {
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_iso_mode(true));
     const reg = c.ra8_canfd(0);
-    try std.testing.expect((reg.*.CFDGFDCFG & c.k_ra8_gfdcfg_bit_niso) != 0);
+    try std.testing.expect((reg.?.*.CFDGFDCFG & c.k_ra8_gfdcfg_bit_niso) != 0);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_set_iso_mode(false));
-    try std.testing.expect((reg.*.CFDGFDCFG & c.k_ra8_gfdcfg_bit_niso) == 0);
+    try std.testing.expect((reg.?.*.CFDGFDCFG & c.k_ra8_gfdcfg_bit_niso) == 0);
 }
 
 test "canfd set_bitrate MC/DC: data_bitrate!=0 && data>nominal" {
@@ -203,7 +203,7 @@ test "canfd set_bitrate MC/DC: data_bitrate!=0 && data>nominal" {
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
-        c.ra8_fake_mmio_satisfy_after(&c.ra8_canfd(k_ra8_canfd_test_channel_0).*.CFDC[0].STS, 0),
+        c.ra8_fake_mmio_satisfy_after(&c.ra8_canfd(k_ra8_canfd_test_channel_0).?.*.CFDC[0].STS, 0),
     );
 
     try std.testing.expectEqual(
@@ -263,7 +263,7 @@ test "canfd init GL_OPERATION timeout" {
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(c.ra8_sys_canfdckcr(), 0));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.CFDGSTS, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDGSTS, 1));
 
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
@@ -277,13 +277,13 @@ test "canfd set_test_mode happy + validation" {
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDC[0].STS, 0));
 
     try std.testing.expectEqual(
         c.k_ra8_ok,
         c.ra8_canfd_set_test_mode(k_ra8_canfd_test_channel_0, c.k_ra8_ctms_self_test_1),
     );
-    try std.testing.expect((reg.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_ctme) != 0);
+    try std.testing.expect((reg.?.*.CFDC[0].CTR & c.k_ra8_cnctr_mask_ctme) != 0);
 
     try std.testing.expectEqual(
         c.k_ra8_err_invalid_arg,
@@ -301,7 +301,7 @@ test "canfd set_test_mode CH_HALT timeout" {
 
     const reg = c.ra8_canfd(k_ra8_canfd_test_channel_0);
     try std.testing.expect(reg != null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.CFDC[0].STS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDC[0].STS, 0));
 
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
@@ -315,13 +315,13 @@ test "canfd filter_set page-1 bump-skip + GL-mode timeouts" {
 
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_satisfy_after(&reg.?.*.CFDGSTS, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_canfd_filter_set(16, 0x123, 0x7FF, 8));
-    try std.testing.expectEqual(@as(u32, 0x123), reg.*.CFDGAFL[0].ID);
+    try std.testing.expectEqual(@as(u32, 0x123), reg.?.*.CFDGAFL[0].ID);
 
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.CFDGSTS, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDGSTS, 0));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_canfd_filter_set(0, 0x123, 0x7FF, 8),
@@ -329,7 +329,7 @@ test "canfd filter_set page-1 bump-skip + GL-mode timeouts" {
 
     c.ra8_fake_mmap_reset();
     c.ra8_fake_mmio_reset();
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.*.CFDGSTS, 1));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fake_mmio_fail_nth_wait(&reg.?.*.CFDGSTS, 1));
     try std.testing.expectEqual(
         c.k_ra8_err_hw_timeout,
         c.ra8_canfd_filter_set(0, 0x123, 0x7FF, 8),

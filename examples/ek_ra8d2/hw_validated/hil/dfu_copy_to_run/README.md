@@ -18,6 +18,6 @@ is weaker because it can also pass via the DFU-device fallback; this app always
 copies to run.
 
 `examples/ek_ra8d2/hw_validated/hil/dfu_copy_to_run/scripts/build_payload.sh`
-regenerates `inc/payload_image.h` from `src/payload.c`; commit the refreshed header
+regenerates the embedded payload fixture from `src/`; commit the refreshed fixture
 whenever the payload changes. The DFU *programming* path that
 fills a slot is covered separately by the `dfu_selftest_*` self-loop twins.

@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage and behaviour tests for the bounded-wait primitives (ra8_hw_err.h)
+//! Coverage and behaviour tests for the bounded-wait primitives (`ra8_soc.hw_err`).
 //! and the host MMIO fault seam (ra8_fake_mmio.c).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_test_mask32: u32 = 0x00000040;
 const k_test_mask8: u8 = 0x08;

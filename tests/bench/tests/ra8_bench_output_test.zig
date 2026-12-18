@@ -4,7 +4,7 @@
 //! Deterministic golden for the descriptor-backed benchmark CSV writer.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 
 const k_bench_golden_capacity: usize = 256;
 

@@ -30,11 +30,10 @@ pub const lbl_name: u32 = 2;
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Dir = c.exfat_dir_t;
-pub const Cursor = c.exfat_cursor_t;
-pub const SetPos = c.exfat_setpos_t;
-pub const Mount = c.ra8_fs_mount_t;
-
+const Dir = c.exfat_dir_t;
+const Cursor = c.exfat_cursor_t;
+const SetPos = c.exfat_setpos_t;
+const Mount = c.ra8_fs_mount_t;
 const Located = struct {
     pos: SetPos = .{ .cluster = 0, .index = 0 },
     entry: [entry_bytes]u8 = @splat(0),

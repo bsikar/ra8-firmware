@@ -4,7 +4,7 @@
 //! Host unit + integration test for the bare-metal usb_cdc_echo app.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("mocks_part2_compat");
 const fw_core = @import("fw_core");
 const ch9 = @import("usb_cdc_echo_ch9");
 

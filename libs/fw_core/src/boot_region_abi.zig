@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_boot_region.h`.
+//! Exported ABI membrane for `ra8_boot_region`.
 //!
 //! The header's contract is three things and this file keeps all three: the
 //! span is half-open, both pointers are rejected as `nullptr` with a log
@@ -20,7 +20,7 @@ const region = @import("boot_region");
 /// Whether this build is an image rather than a host test binary.
 const on_target = builtin.target.os.tag == .freestanding;
 
-/// `ra8_err_t` values this module returns, from `inc/ra8_err.h`.
+/// `ra8_err_t` values this module returns.
 const err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;

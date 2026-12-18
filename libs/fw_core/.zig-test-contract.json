@@ -1,14 +1,14 @@
 {
   "test_roots": [
-    "tests/boot_test.zig",
+    "src/internal/boot/region.zig",
     "tests/decomp_test.zig",
     "tests/error_test.zig",
     "tests/fault_test.zig",
     "tests/freestanding_test.zig",
-    "tests/heap_test.zig",
-    "tests/infrastructure_test.zig",
+    "src/internal/heap/sbrk.zig",
+    "src/internal/infrastructure/canary.zig",
     "tests/log_test.zig",
-    "tests/pin_validator_test.zig",
+    "src/internal/pin_validator/registry.zig",
     "tests/secure_test.zig",
     "tests/time_test.zig"
   ],
@@ -57,15 +57,11 @@
     "src/standalone_build_options.zig",
     "src/time_abi.zig",
     "src/time_interface_systick_abi.zig",
-    "tests/boot_test.zig",
     "tests/decomp_test.zig",
     "tests/error_test.zig",
     "tests/fault_test.zig",
     "tests/freestanding_test.zig",
-    "tests/heap_test.zig",
-    "tests/infrastructure_test.zig",
     "tests/log_test.zig",
-    "tests/pin_validator_test.zig",
     "tests/secure_test.zig",
     "tests/time_test.zig"
   ],
@@ -89,7 +85,7 @@
       "--dep",
       "fault_crc32",
       "-Mfault_crashlog=src/internal/fault/crashlog.zig",
-      "-Mfault_record=../../arch/armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
       "-Mfault_crc32=src/internal/fault/crc32.zig"
     ],
     "src/decomp_abi.zig": [
@@ -269,7 +265,7 @@
       "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig",
       "--dep",
       "fault_record",
-      "-Mfault_record=../../arch/armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
       "--dep",
       "fault_crashlog",
       "--dep",
@@ -340,7 +336,7 @@
       "--dep",
       "fault_crc32",
       "-Mroot=src/internal/fault/crashlog.zig",
-      "-Mfault_record=../../arch/armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
       "-Mfault_crc32=src/internal/fault/crc32.zig"
     ],
     "src/internal/log/line.zig": [
@@ -472,7 +468,7 @@
       "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig",
       "--dep",
       "fault_record",
-      "-Mfault_record=../../arch/armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
       "--dep",
       "fault_crashlog",
       "--dep",

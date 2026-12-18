@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_ram.h (RA8FW-722): a caller-owned RAM buffer
+//! Exported ABI of `ra8_io_blockdev_ram` (RA8FW-722): a caller-owned RAM buffer
 //! as a block device. Read, write and erase are bounds-checked memcpy and
 //! memset over 512-byte blocks; a read-only device rejects write and erase.
 //! There is no write buffering, so sync stays null. Replaces

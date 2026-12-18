@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the bounded wait-flag primitives in ra8_hw_err.h.
+//! Unit tests for the bounded wait-flag primitives (`ra8_soc.hw_err`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_hw_probe_byte_top_bit: u8 = 0x80;
 const k_hw_probe_byte: u8 = 0xAA;

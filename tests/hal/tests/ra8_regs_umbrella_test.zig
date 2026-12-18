@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the RA8D2 register umbrella header (ra8_regs.h).
+//! Unit tests for the RA8D2 register umbrella package (`ra8_soc`).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part2_compat");
 
 comptime {
     if (c.k_ra8_mstp_base_addr == 0) @compileError("umbrella lost the MSTP window");

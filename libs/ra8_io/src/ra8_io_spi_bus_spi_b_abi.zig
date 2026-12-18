@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_spi_bus_spi_b.h (RA8FW-701): binds the SPI_B
+//! Exported ABI of `ra8_io_spi_bus_spi_b` (RA8FW-701): binds the SPI_B
 //! peripheral (SPI0, SPI1) behind the ra8_io SPI bus vtable. Each trampoline
 //! forwards to the unmodified ra8_spi_* driver with the channel carried in
-//! ctx. Replaces ra8_io_spi_bus_spi_b.c, which is deleted. Iface mirrors
+//! ctx. Iface mirrors
 //! struct ra8_io_spi_bus_iface (src/ra8_io_spi_bus_internal.h); the Zig front
 //! end (ra8_io_spi_bus_abi.zig, RA8FW-707) dispatches through it.
 
@@ -26,7 +26,7 @@ pub const Iface = extern struct {
     set_clock: ?*const fn (ctx: ?*anyopaque, baud_hz: u32, pclk_hz: u32) callconv(.c) u16,
 };
 
-/// ::ra8_io_spi_bus_t (inc/ra8_io_spi_bus.h).
+/// ::ra8_io_spi_bus_t.
 pub const Bus = extern struct {
     iface: ?*const Iface,
     ctx: ?*anyopaque,

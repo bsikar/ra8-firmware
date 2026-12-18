@@ -14,7 +14,7 @@ const link = @import("link.zig");
 const Transport = @import("transport.zig").Transport;
 const Kind = envelope.Kind;
 
-pub const Error = link.Error;
+const Error = link.Error;
 
 /// What one `poll` did.
 pub const Step = enum { idle, greeted, answered };

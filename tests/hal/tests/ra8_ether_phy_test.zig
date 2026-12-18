@@ -4,7 +4,7 @@
 //! Unit tests for ra8_ether_phy.c (generic MDIO PHY driver).
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("hal_part1_compat");
 
 const k_phy_reset_wait_us: u16 = 100;
 const k_phy_reg_link_partner: u8 = 5;

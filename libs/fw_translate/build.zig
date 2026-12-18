@@ -313,24 +313,12 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_smoke.step);
     }
 
-    const crc_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/crc32_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    crc_tmod.addImport("crc32", crc32_mod);
-    const crc_tests = b.addTest(.{ .root_module = crc_tmod });
+    const crc_tests = b.addTest(.{ .root_module = crc32_mod });
     const run_crc = b.addRunArtifact(crc_tests);
     ra8_build.configureHostTestRun(b, test_step, crc_tests, run_crc);
     test_step.dependOn(&run_crc.step);
 
-    const sidecar_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/sidecar_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    sidecar_tmod.addImport("sidecar", sidecar_mod);
-    const sidecar_tests = b.addTest(.{ .root_module = sidecar_tmod });
+    const sidecar_tests = b.addTest(.{ .root_module = sidecar_mod });
     const run_sidecar = b.addRunArtifact(sidecar_tests);
     ra8_build.configureHostTestRun(b, test_step, sidecar_tests, run_sidecar);
     test_step.dependOn(&run_sidecar.step);
@@ -360,35 +348,17 @@ pub fn build(b: *std.Build) void {
     ra8_build.configureHostTestRun(b, test_step, lang_tests, run_lang);
     test_step.dependOn(&run_lang.step);
 
-    const glossary_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/glossary_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    glossary_tmod.addImport("glossary", glossary_mod);
-    const glossary_tests = b.addTest(.{ .root_module = glossary_tmod });
+    const glossary_tests = b.addTest(.{ .root_module = glossary_mod });
     const run_glossary = b.addRunArtifact(glossary_tests);
     ra8_build.configureHostTestRun(b, test_step, glossary_tests, run_glossary);
     test_step.dependOn(&run_glossary.step);
 
-    const ocr_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/ocr_preprocess_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    ocr_tmod.addImport("ocr", ocr_mod);
-    const ocr_tests = b.addTest(.{ .root_module = ocr_tmod });
+    const ocr_tests = b.addTest(.{ .root_module = ocr_mod });
     const run_ocr = b.addRunArtifact(ocr_tests);
     ra8_build.configureHostTestRun(b, test_step, ocr_tests, run_ocr);
     test_step.dependOn(&run_ocr.step);
 
-    const tok_tmod = b.createModule(.{
-        .root_source_file = b.path("tests/tokenizer_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    tok_tmod.addImport("tokenizer", tok_mod);
-    const tok_tests = b.addTest(.{ .root_module = tok_tmod });
+    const tok_tests = b.addTest(.{ .root_module = tok_mod });
     const run_tok = b.addRunArtifact(tok_tests);
     ra8_build.configureHostTestRun(b, test_step, tok_tests, run_tok);
     test_step.dependOn(&run_tok.step);

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_fake_world.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_test_compat");
 
 const k_t_buf_cap: usize = 256;
 

@@ -8,8 +8,7 @@
 //! src/epub_chapter_abi.zig (the chapter/glyph accessors, RA8FW-1163),
 //! src/epub_img_import_abi.zig (the import-time transcode wiring, RA8FW-1193) and
 //! src/epub_img_tiles_abi.zig (the tile binder + reflow img loader, RA8FW-1194), all behind the
-//! unchanged C headers in inc/. CMake consumes the installed static
-//! libraries through those headers. Template: apps/shared_libs/xml/build.zig
+//! ABI contracts. Template: `libs/fw_xml/build.zig`
 //! (plain static libraries + host test step). The epub core is Zig and
 //! enters through the archive link; the test step links the teststub Zig
 //! stand-ins for miniz, the decompression policy, the fw_fs seam and the
@@ -55,8 +54,7 @@ pub fn build(b: *std.Build) void {
     // The fw_fs bridge ships as its own archive so a core-only consumer
     // (no fw_fs linked) never pulls the bridge's fw_fs externs: archive
     // members are pulled only when something references the bridge's three
-    // exports, which is exactly the __has_include("fw_fs.h") gate the C TU
-    // expressed.
+    // exports, keeping core-only consumers decoupled from `fw_fs`.
     const fs_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_fs", .module = fs_mod }},
         .root_source_file = b.path("src/epub_fs_abi.zig"),
@@ -96,13 +94,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     test_module_sut.addImport("fw_core", core_mod);
-    const test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    test_module.addImport("epub_abi", test_module_sut);
-    const epub_test = b.addTest(.{ .root_module = test_module });
+    const epub_test = b.addTest(.{ .root_module = test_module_sut });
     linkStub(b, epub_test, "epub_zip_guard_test_stubs", "teststub/zip_guard_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(epub_test).step);
 
@@ -112,13 +104,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const fs_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_fs_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    fs_test_module.addImport("epub_fs_abi", fs_test_module_sut);
-    const fs_test = b.addTest(.{ .root_module = fs_test_module });
+    const fs_test = b.addTest(.{ .root_module = fs_test_module_sut });
     linkStub(b, fs_test, "epub_fs_bridge_test_stubs", "teststub/fs_bridge_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(fs_test).step);
     const open_test_module_sut = b.createModule(.{
@@ -127,13 +113,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const open_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_open_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    open_test_module.addImport("epub_open_abi", open_test_module_sut);
-    const open_test = b.addTest(.{ .root_module = open_test_module });
+    const open_test = b.addTest(.{ .root_module = open_test_module_sut });
     linkStub(b, open_test, "epub_open_test_stubs", "teststub/open_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(open_test).step);
 
@@ -159,13 +139,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const chapter_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_chapter_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    chapter_test_module.addImport("epub_chapter_abi", chapter_test_module_sut);
-    const chapter_test = b.addTest(.{ .root_module = chapter_test_module });
+    const chapter_test = b.addTest(.{ .root_module = chapter_test_module_sut });
     linkStub(b, chapter_test, "epub_chapter_test_stubs", "teststub/chapter_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(chapter_test).step);
 
@@ -191,13 +165,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const entry_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_entry_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    entry_test_module.addImport("epub_entry_abi", entry_test_module_sut);
-    const entry_test = b.addTest(.{ .root_module = entry_test_module });
+    const entry_test = b.addTest(.{ .root_module = entry_test_module_sut });
     linkStub(b, entry_test, "epub_entry_test_stubs", "teststub/entry_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(entry_test).step);
 
@@ -231,19 +199,13 @@ pub fn build(b: *std.Build) void {
     });
     xml_shim_test_module_sut.addImport("fw_core", core_mod);
     xml_shim_test_module_sut.addImport("fw_xml", xml_mod);
-    const xml_shim_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_xml_shim_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    xml_shim_test_module.addImport("epub_xml_shim_abi", xml_shim_test_module_sut);
     const xml_library = b.dependency("fw_xml", .{
         .target = target,
         .optimize = optimize,
     }).artifact("fw_xml");
-    xml_shim_test_module.link_libc = true;
-    const xml_shim_test = b.addTest(.{ .root_module = xml_shim_test_module });
-    xml_shim_test_module.linkLibrary(xml_library);
+    xml_shim_test_module_sut.link_libc = true;
+    const xml_shim_test = b.addTest(.{ .root_module = xml_shim_test_module_sut });
+    xml_shim_test_module_sut.linkLibrary(xml_library);
     test_step.dependOn(&b.addRunArtifact(xml_shim_test).step);
 
     // The NCX and nav TOC consumers (RA8FW-1166) ship as their own archive
@@ -271,12 +233,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     toc_test_module_sut.addImport("fw_xml", xml_mod);
-    const toc_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_xml_toc_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    toc_test_module.addImport("epub_xml_toc_abi", toc_test_module_sut);
     const toc_shim_module = b.createModule(.{
         .root_source_file = b.path("src/epub_xml_shim_abi.zig"),
         .target = target,
@@ -289,10 +245,10 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = toc_shim_module,
     });
-    toc_test_module.link_libc = true;
-    toc_test_module.linkLibrary(toc_shim_library);
-    toc_test_module.linkLibrary(xml_library);
-    const toc_test = b.addTest(.{ .root_module = toc_test_module });
+    toc_test_module_sut.link_libc = true;
+    toc_test_module_sut.linkLibrary(toc_shim_library);
+    toc_test_module_sut.linkLibrary(xml_library);
+    const toc_test = b.addTest(.{ .root_module = toc_test_module_sut });
     test_step.dependOn(&b.addRunArtifact(toc_test).step);
 
     // The miniz arena allocator (RA8FW-1167) ships as its own archive for the
@@ -318,21 +274,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const miniz_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_miniz_alloc_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    miniz_test_module.addImport("epub_miniz_alloc_abi", miniz_test_module_sut);
-    const miniz_test = b.addTest(.{ .root_module = miniz_test_module });
+    const miniz_test = b.addTest(.{ .root_module = miniz_test_module_sut });
     test_step.dependOn(&b.addRunArtifact(miniz_test).step);
 
     // The import-time transcode wiring ships as its own archive (RA8FW-1193)
     // for the same pull granularity: its externs (the entry cursor quartet,
     // the binder registration pair and jof_produce) only load when a consumer
-    // calls epub_tile_binder_import. This is the C TU's __has_include gate,
-    // moved to the build: an epub-only app that never links jof keeps the
-    // same link surface the empty C translation unit gave it.
+    // calls `epub_tile_binder_import`, so an epub-only app never pulls `fw_jof`.
     const img_import_module = b.createModule(.{
         .root_source_file = b.path("src/epub_img_import_abi.zig"),
         .target = target,
@@ -355,13 +303,7 @@ pub fn build(b: *std.Build) void {
     });
     img_import_test_module_sut.addImport("fw_core", core_mod);
     img_import_test_module_sut.addImport("fw_jof", jof_mod);
-    const img_import_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_img_import_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    img_import_test_module.addImport("epub_img_import_abi", img_import_test_module_sut);
-    const img_import_test = b.addTest(.{ .root_module = img_import_test_module });
+    const img_import_test = b.addTest(.{ .root_module = img_import_test_module_sut });
     linkStub(b, img_import_test, "epub_img_import_test_stubs", "teststub/img_import_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(img_import_test).step);
 
@@ -397,13 +339,7 @@ pub fn build(b: *std.Build) void {
     img_tiles_test_module_sut.addImport("fw_core", core_mod);
     img_tiles_test_module_sut.addImport("fw_mem", mem_mod);
     img_tiles_test_module_sut.addImport("fw_jof", jof_mod);
-    const img_tiles_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/epub_img_tiles_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    img_tiles_test_module.addImport("epub_img_tiles_abi", img_tiles_test_module_sut);
-    const img_tiles_test = b.addTest(.{ .root_module = img_tiles_test_module });
+    const img_tiles_test = b.addTest(.{ .root_module = img_tiles_test_module_sut });
     linkStub(b, img_tiles_test, "epub_tiles_test_stubs", "teststub/tiles_test_stubs.zig", target, optimize);
     test_step.dependOn(&b.addRunArtifact(img_tiles_test).step);
 }
@@ -414,9 +350,7 @@ fn installStaticLib(b: *std.Build, lib: *std.Build.Step.Compile, headers: []cons
     lib.link_function_sections = true;
     lib.link_data_sections = true;
     lib.root_module.pic = true;
-    for (headers) |hdr| {
-        lib.installHeader(b.path(b.fmt("inc/{s}", .{hdr})), hdr);
-    }
+    _ = headers;
     b.installArtifact(lib);
 }
 

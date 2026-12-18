@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ra8p1_cov.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_ra8p1_compat");
 const soc = @import("soc_ra8");
 
 const k_fixture_baud: u32 = 115200;
