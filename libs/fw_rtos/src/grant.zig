@@ -10,8 +10,7 @@ const cfg_mod = @import("config.zig");
 const mpu = @import("mpu.zig");
 const tz = @import("tz.zig");
 
-pub const ModuleId = cfg_mod.ModuleId;
-
+const ModuleId = cfg_mod.ModuleId;
 /// Capability flags granted to a loaded module.
 pub const Capabilities = packed struct(u32) {
     /// May invoke kernel thread/sleep/yield syscalls.

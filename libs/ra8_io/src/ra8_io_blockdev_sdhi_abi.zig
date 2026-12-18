@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_sdhi.h (RA8FW-715): the SD card behind the
+//! Exported ABI of `ra8_io_blockdev_sdhi` (RA8FW-715): the SD card behind the
 //! SDHI driver as a block device. The vtable forwards read, write and
 //! capacity to ra8_sdcard_*; there is no erase and no write buffering, so
-//! both slots stay null. Replaces ra8_io_blockdev_sdhi.c, which is deleted.
+//! both slots stay null.
 
 const tag = "ra8_io_blockdev_sdhi";
 

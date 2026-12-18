@@ -17,8 +17,7 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
@@ -129,7 +128,7 @@ fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_
         // slack that store would run into the next byte of the buffer.
         var short_name: [short_name_len + 1]u8 = @splat(0);
         // The NTRes case flags come along: an entry this driver wrote for
-        // `data.log` stores `DATA    LOG` with both flags set, and reporting
+        // `data.log` stores `DATA LOG` with both flags set, and reporting
         // it as `DATA.LOG` would lose the caller's own name for no reason.
         priv_83_to_str(&ent[off_name], ent[off_ntres], &short_name);
         // Report the VFAT long name when the preceding chain matches; else

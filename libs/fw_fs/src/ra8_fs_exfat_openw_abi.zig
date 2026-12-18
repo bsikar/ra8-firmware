@@ -18,8 +18,7 @@ const std = @import("std");
 const c = @import("fs_c.zig").c;
 
 pub const File = c.ra8_fs_file_t;
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_access_denied: u16 = c.k_ra8_err_access_denied;

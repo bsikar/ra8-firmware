@@ -6,7 +6,7 @@
 //! into a finite value.
 //!
 //! Nothing here does floating-point arithmetic. The result is assembled from
-//! its bit pattern, exactly as the C implementation did, so the rounding
+//! its bit pattern, so the rounding
 //! decided upstream is the only rounding that happens.
 
 const std = @import("std");
@@ -71,4 +71,64 @@ pub fn encode(significand: u64, exponent: i32, negative: bool, class: Class) Ran
         },
     }
     return @bitCast(bits);
+}
+
+// --- tests ---
+
+test "signed zero carries only the sign" {
+    try std.testing.expectEqual(@as(u64, 0), @as(u64, @bitCast(signedZero(false))));
+    try std.testing.expectEqual(
+        @as(u64, 1) << format.sign_shift,
+        @as(u64, @bitCast(signedZero(true))),
+    );
+}
+
+test "a normal significand encodes with the hidden bit removed" {
+    const one = try encode(format.hidden_bit, 0, false, .normal);
+    try std.testing.expectEqual(@as(f64, 1.0), one);
+
+    const negative = try encode(format.hidden_bit, 0, true, .normal);
+    try std.testing.expectEqual(@as(f64, -1.0), negative);
+
+    const two = try encode(format.hidden_bit, 1, false, .normal);
+    try std.testing.expectEqual(@as(f64, 2.0), two);
+}
+
+test "a carry out of 53 bits normalizes once and bumps the exponent" {
+    const carried = try encode(format.carry_bit, 0, false, .normal);
+    try std.testing.expectEqual(@as(f64, 2.0), carried);
+}
+
+test "a carry at the top of the range overflows rather than wrapping" {
+    try std.testing.expectError(
+        Range.OutOfRange,
+        encode(format.carry_bit, format.exponent_max, false, .normal),
+    );
+}
+
+test "a normal significand below the hidden bit is refused" {
+    try std.testing.expectError(
+        Range.OutOfRange,
+        encode(format.hidden_bit - 1, 0, false, .normal),
+    );
+}
+
+test "the smallest subnormal and the largest one both encode" {
+    const smallest = try encode(1, 0, false, .subnormal);
+    try std.testing.expectEqual(std.math.floatTrueMin(f64), smallest);
+
+    // Rounding a subnormal all the way up lands exactly on the smallest normal.
+    const boundary = try encode(format.hidden_bit, 0, false, .subnormal);
+    try std.testing.expectEqual(std.math.floatMin(f64), boundary);
+}
+
+test "a zero or oversized subnormal significand is refused" {
+    try std.testing.expectError(
+        Range.OutOfRange,
+        encode(0, 0, false, .subnormal),
+    );
+    try std.testing.expectError(
+        Range.OutOfRange,
+        encode(format.hidden_bit + 1, 0, false, .subnormal),
+    );
 }

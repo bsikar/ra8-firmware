@@ -6,7 +6,7 @@
 //! the temperature conversion and the FIFO depth arithmetic.
 //!
 //! Nothing here touches the transport. Every register citation points at
-//! LSM6DSO DS12140 Rev 4 (Sept 2019), exactly as the C implementation did.
+//! LSM6DSO DS12140 Rev 4 (Sept 2019).
 
 const std = @import("std");
 

@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Composition of the host filesystem, standard streams, and arena
-//! (was libs/ra8_posix/src/ra8_host.c).
 
 const std = @import("std");
 const t = @import("posix_types.zig");

@@ -3,7 +3,7 @@
 //!
 //! Canonical `ra8_err_t` ABI values used across `fw_update`.
 
-/// ABI error constants matching `libs/fw_core/inc/ra8_err.h`.
+/// ABI error constants.
 pub const Err = enum(u16) {
     ok = 0x0000,
     fail = 0x0101,

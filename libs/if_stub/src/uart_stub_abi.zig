@@ -21,8 +21,7 @@ pub const Err = struct {
     pub const not_found: u16 = 0x106;
 };
 
-
-/// `fw_uart_config_t`, as the C header lays it out (u32 then three u8s).
+/// `fw_uart_config_t` (u32 then three u8s).
 pub const Config = extern struct {
     baud: u32,
     data_bits: u8,

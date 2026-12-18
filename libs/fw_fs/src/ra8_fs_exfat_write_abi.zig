@@ -22,8 +22,7 @@ const std = @import("std");
 const c = @import("fs_c.zig").c;
 const upcase = @import("ra8_fs_upcase_abi.zig");
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 
 const entry_bytes: usize = @intCast(c.k_exfat_entry_bytes);

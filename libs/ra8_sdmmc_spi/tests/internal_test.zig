@@ -316,7 +316,7 @@ test "data-response classes sit behind the five-bit mask" {
 }
 
 // ---------------------------------------------------------------------------
-// Block I/O decisions (ported from `src/ra8_sdmmc_spi_io.c`)
+// Block I/O decisions
 // ---------------------------------------------------------------------------
 
 test "lba_to_arg passes the block number through on a block-addressed card" {

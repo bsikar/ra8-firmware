@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_log.h`.
+//! Exported ABI membrane for `ra8_log`.
 //!
 //! The eight emit entry points keep WEAK linkage, which the C spelled
 //! `[[gnu::weak]]`. That is not decoration: eleven test fixtures and two

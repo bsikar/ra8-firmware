@@ -1,14 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the SPI-mode SD card driver
-//! core (`ra8_sdmmc_spi`). CMake consumes the installed static library
-//! through the unchanged `inc/ra8_sdmmc_spi.h` C ABI and the module-private
-//! `src/ra8_sdmmc_spi_internal.h`, which the still-C block-I/O translation
-//! unit uses to reach the state object and the helpers exported here.
-//!
-//! No build options: every byte exchange goes through a caller-supplied
-//! transport, so nothing is configured at compile time.
+//! Build graph for `ra8_sdmmc_spi`: the SPI-mode SD card driver core and
+//! exported ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -39,7 +33,7 @@ pub fn build(b: *std.Build) void {
         .root_module = library_module,
     });
     // CMake links this archive with the system linker, so it must carry the
-    // Zig runtime helpers itself.  The host ABI fixtures also consume it from
+    // Zig runtime helpers itself. The host ABI fixtures also consume it from
     // PIE executables.
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_mram.h: a block device over a fenced window
+//! Exported ABI of `ra8_io_blockdev_mram`: a block device over a fenced window
 //! inside the upper 512 KiB of RA8D2 Code MRAM (HUM Ch 59.1 p 3543, Ch 59.4.2
 //! Figure 59.4 p 3548). Reads are memory-mapped copies; writes and erases go
 //! through ra8_flash_write_block in 32-byte units over the Secure MRCPC1 gate

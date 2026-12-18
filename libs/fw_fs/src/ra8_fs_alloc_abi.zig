@@ -15,8 +15,7 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 
 const first_data: u32 = @intCast(c.k_cluster_first_data);

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_xspi.h (RA8FW-1085): the OSPI NOR block-device
+//! Exported ABI of `ra8_io_blockdev_xspi` (RA8FW-1085): the OSPI NOR block-device
 //! backend over the ra8_xspi HAL. Reads and programs are chunked to the
 //! controller's per-transfer limit; an arbitrary write runs a whole-sector
 //! read-modify-write through a module-static 4 KiB scratch buffer (read the
@@ -38,7 +38,7 @@ pub const instance_count: u8 = 2;
 /// Mirror of k_ra8_io_erase_value_ones (ra8_io_blockdev.h).
 pub const erase_value_ones: u8 = mram.erase_value_ones;
 
-/// Mirror of ra8_io_blockdev_xspi_state_t (inc/ra8_io_blockdev_xspi.h).
+/// Mirror of ra8_io_blockdev_xspi_state_t.
 pub const State = extern struct {
     instance: u8,
     base_off: u32,

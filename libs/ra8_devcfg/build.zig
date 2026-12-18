@@ -1,16 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `ra8_devcfg` record core.
-//! CMake consumes the installed static library through the unchanged
-//! `inc/ra8_devcfg.h` C ABI; the `test` step covers the codec and the ABI
-//! membrane.
+//! Build graph for `ra8_devcfg`: device-configuration record codec, extra-MRAM
+//! store, and exported ABI membrane.
 //!
-//! One build option, `off-target`: it carries the C's `RA8_OFF_TARGET`
-//! preprocessor switch, which chooses whether the production store addresses
-//! the extra-MRAM window or the host RAM shadow. It defaults from the target,
-//! so a hosted build gets the shadow and a freestanding build gets silicon
-//! without CMake passing anything.
+//! Build option `off-target` defaults from the target (`true` on host shadow,
+//! `false` on silicon extra-MRAM).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -67,13 +62,7 @@ pub fn build(b: *std.Build) void {
     });
     abi_module.addOptions("build_config", build_options);
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

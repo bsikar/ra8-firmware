@@ -18,12 +18,11 @@
 const std = @import("std");
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
+const Mount = c.ra8_fs_mount_t;
 pub const File = c.ra8_fs_file_t;
-pub const DirLoc = c.dir_loc_t;
-pub const DirInsert = c.dir_insert_t;
-pub const Mode = c.ra8_fs_mode_t;
-
+const DirLoc = c.dir_loc_t;
+const DirInsert = c.dir_insert_t;
+const Mode = c.ra8_fs_mode_t;
 const ok: u16 = c.k_ra8_ok;
 const err_null_ptr: u16 = c.k_ra8_err_null_ptr;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;

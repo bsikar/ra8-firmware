@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_i2c_bus_i3c_compat.h (RA8FW-711): binds the I3C
+//! Exported ABI of `ra8_io_i2c_bus_i3c_compat` (RA8FW-711): binds the I3C
 //! block's legacy-I2C mode behind the ra8_io I2C bus vtable. Each trampoline
 //! forwards to the unmodified ra8_i3c_* data path with the channel carried in
-//! ctx. Replaces ra8_io_i2c_bus_i3c_compat.c, which is deleted. Iface and Bus
+//! ctx. Iface and Bus
 //! are the RIIC unit's mirror of struct ra8_io_i2c_bus_iface, so the layout
 //! is pinned in one place.
 

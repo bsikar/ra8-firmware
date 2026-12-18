@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_blockdev_cache.h (RA8FW-728): an LRU write-through
+//! Exported ABI of `ra8_io_blockdev_cache` (RA8FW-728): an LRU write-through
 //! sector cache wrapped around another block device. Reads fill a victim
 //! slot on a miss; writes go to the backend first, then refresh the cache.
-//! Replaces ra8_io_blockdev_cache.c, which is deleted.
 
 const sdhi = @import("ra8_io_blockdev_sdhi_abi.zig");
 

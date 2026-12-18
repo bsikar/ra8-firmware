@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_stream_uart.h (RA8FW-699): a stream backend that
+//! Exported ABI of `ra8_io_stream_uart` (RA8FW-699): a stream backend that
 //! writes to an SCI channel with ra8_sci_write_polling and flushes with
-//! ra8_sci_flush. Replaces ra8_io_stream_uart.c, which is deleted. The
+//! ra8_sci_flush. The
 //! vtable is bound through ra8_io_stream_bind, in
 //! ra8_io_stream_abi.zig.
 

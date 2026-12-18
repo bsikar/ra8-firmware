@@ -204,7 +204,7 @@ test "the C ABI struct layouts hold" {
 }
 
 // =============================================================================
-// Orchestration / verify predicates (ported from fw_ota.c + fw_ota_verify.c)
+// Orchestration / verify predicates
 // =============================================================================
 
 test "chunkWant caps at the chunk size and passes a short tail through" {

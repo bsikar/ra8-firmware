@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of the ra8_io I2C bus front end (inc/ra8_io_i2c_bus.h, RA8FW-714):
+//! C ABI of the ra8_io I2C bus front end (RA8FW-714):
 //! validate the bus, then dispatch through the bound backend vtable, and
 //! bridge a bound bus onto the Ring-3 ra8_i2c_bus_ops_t seam. Replaces
 //! ra8_io_i2c_bus.c, which is deleted. The vtable shape is the one the RIIC

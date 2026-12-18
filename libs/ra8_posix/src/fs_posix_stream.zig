@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Hosted POSIX byte-stream operations for the portable filesystem port
-//! (was fw_if_fs_posix_stream.c).
 
 const std = @import("std");
 const common = @import("fs_posix_common.zig");

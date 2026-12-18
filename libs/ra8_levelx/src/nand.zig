@@ -4,15 +4,15 @@
 //! First-party freestanding NAND block-mapped flash wear-leveling store
 //! (`NandStore`), implementing:
 //! - Strict sequential page programming (`0 .. pages_per_block - 1`) with
-//!   atomic copy-on-write (COW) block commits marked on the final page
+//! atomic copy-on-write (COW) block commits marked on the final page
 //! - Per-page OOB/spare metadata with factory bad-block marker preservation,
-//!   monotonic generation counters, erase counts, and CRC16/CRC32 integrity
+//! monotonic generation counters, erase counts, and CRC16/CRC32 integrity
 //! - Factory bad-block scan + runtime bad-block retirement + dual-slot atomic
-//!   persistent Bad-Block Table (`BadBlockTable`) anchor on reserved blocks
+//! persistent Bad-Block Table (`BadBlockTable`) anchor on reserved blocks
 //! - Pluggable `EccHook` (e.g. HW BCH or built-in `SoftwareEcc`) with automatic
-//!   read-disturb block scrubbing when correctable bit-flips occur
+//! read-disturb block scrubbing when correctable bit-flips occur
 //! - Dynamic wear-leveling (lowest-wear allocation) + static wear-leveling
-//!   (cold-block relocation when erase spread exceeds threshold)
+//! (cold-block relocation when erase spread exceeds threshold)
 //! - Zero dynamic heap allocation (bounded caller-supplied slices)
 
 const types = @import("types.zig");
@@ -26,11 +26,8 @@ const WearStats = types.WearStats;
 const BadBlockTable = bbt_mod.BadBlockTable;
 const BlockUsage = wear.BlockUsage;
 
-pub const nand_anchor_magic = fmt.nand_anchor_magic;
-pub const nand_anchor_version = fmt.nand_anchor_version;
-pub const nand_anchor_header_bytes = fmt.nand_anchor_header_bytes;
-pub const unmapped_block = fmt.unmapped_block;
-
+const nand_anchor_header_bytes = fmt.nand_anchor_header_bytes;
+const unmapped_block = fmt.unmapped_block;
 const OobMeta = fmt.OobMeta;
 const oob_flag_has_ecc = fmt.oob_flag_has_ecc;
 const oob_min_bytes = fmt.oob_min_bytes;
@@ -194,11 +191,11 @@ pub const NandStore = struct {
 
     /// Format the NAND device:
     /// 1. Scans factory bad-block markers (page 0 and last page OOB byte 0)
-    ///    and NEVER erases factory bad blocks.
+    /// and NEVER erases factory bad blocks.
     /// 2. Reserves `bbt_blocks` good blocks at the top of the chip for dual-slot
-    ///    atomic persistent BBT + volume anchor storage.
+    /// atomic persistent BBT + volume anchor storage.
     /// 3. Erases remaining good blocks (preserving observed erase counts) and
-    ///    commits the persistent BBT anchor.
+    /// commits the persistent BBT anchor.
     pub fn format(self: *NandStore) Error!void {
         self.open_flag = false;
         self.bbt.reset();

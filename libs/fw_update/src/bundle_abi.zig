@@ -1,12 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `inc/fw_bundle.h`: parses, validates, and verifies
+//! Exported ABI membrane for `fw_bundle`: parses, validates, and verifies
 //! `"RA8U"` N-image signed firmware containers over injected crypto hooks.
 
 const Err = @import("err").Err;
 const pl = @import("pipeline");
 const bundle = @import("bundle");
+const sess = @import("session");
 const update_abi = @import("update_abi");
 
 export fn fw_bundle_parse_header(
@@ -79,7 +80,7 @@ export fn fw_bundle_verify_mem(
     container_len: u32,
     pubkey_handle: u32,
     min_version: u32,
-    crypto_opt: ?*const update_abi.CryptoIface,
+    crypto_opt: ?*const sess.CryptoIface,
     scratch_opt: ?[*]u8,
     scratch_cap: u32,
     out_hdr_opt: ?*bundle.Header,
@@ -144,7 +145,7 @@ export fn fw_bundle_verify_mem(
 }
 
 export fn fw_update_verify_bundle(
-    session_opt: ?*update_abi.Session,
+    session_opt: ?*sess.Session,
     req_compat_proto: u32,
     scratch_opt: ?[*]u8,
     scratch_cap: u32,

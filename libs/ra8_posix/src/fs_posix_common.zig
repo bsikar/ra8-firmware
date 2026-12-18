@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Shared errno, descriptor, raw-directory, timestamp, and path helpers for
-//! the hosted POSIX filesystem port (was fw_if_fs_posix_common.c).
+//! the hosted POSIX filesystem port.
 
 const builtin = @import("builtin");
 const std = @import("std");

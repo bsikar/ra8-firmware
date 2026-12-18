@@ -404,7 +404,7 @@ pub export fn priv_sdmmc_spi_run_init_sequence() callconv(.c) u16 {
 }
 
 // ===========================================================================
-// Block I/O and the SCI transport factory (was `src/ra8_sdmmc_spi_io.c`)
+// Block I/O and the SCI transport factory
 // ===========================================================================
 
 pub const SciPins = core.SciPins;
@@ -417,7 +417,7 @@ fn ra8_sci_spi_init(channel: u8, cfg: ?*const core.SciSpiCfg) u16 {
 const ra8_sci_spi_set_clock = hal_abi.ra8_sci_spi_set_clock;
 const ra8_sci_spi_xfer = hal_abi.ra8_sci_spi_xfer;
 
-/// `ra8_pin_interface_t` (libs/fw_core/inc/ra8_pin_interface.h), whole
+/// `ra8_pin_interface_t`, whole
 /// vtable in declaration order so the layout matches what the C side hands
 /// back through the pointer.
 const PinInterface = extern struct {

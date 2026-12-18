@@ -7,13 +7,12 @@
 const std = @import("std");
 const cfg_mod = @import("config.zig");
 
-pub const ThreadId = cfg_mod.ThreadId;
-pub const MutexId = cfg_mod.MutexId;
-pub const ModuleId = cfg_mod.ModuleId;
-pub const Priority = cfg_mod.Priority;
-pub const RtosError = cfg_mod.RtosError;
-pub const WaitResult = cfg_mod.WaitResult;
-
+const ThreadId = cfg_mod.ThreadId;
+const MutexId = cfg_mod.MutexId;
+const ModuleId = cfg_mod.ModuleId;
+const Priority = cfg_mod.Priority;
+const RtosError = cfg_mod.RtosError;
+const WaitResult = cfg_mod.WaitResult;
 /// Thread execution privilege level (`CONTROL.nPRIV`).
 pub const Privilege = enum(u32) {
     privileged = 0,
@@ -212,11 +211,11 @@ pub fn initStackFrameWithPic(
 /// inline assembly on Cortex-M85 and Cortex-M33.
 ///
 /// Field offsets on 32-bit ARMv8-M:
-///   +0:  `sp` (saved PSP)
-///   +4:  `stack_limit` (hardware `PSPLIM`)
-///   +8:  `control_npriv` (0 = privileged, 1 = unprivileged)
-///   +12: `mpu_table_ptr` (pointer to encoded `[N]EncodedRegion`, or 0 for board map)
-///   +16: `mpu_region_count` (number of regions in `mpu_table_ptr`)
+/// +0: `sp` (saved PSP)
+/// +4: `stack_limit` (hardware `PSPLIM`)
+/// +8: `control_npriv` (0 = privileged, 1 = unprivileged)
+/// +12: `mpu_table_ptr` (pointer to encoded `[N]EncodedRegion`, or 0 for board map)
+/// +16: `mpu_region_count` (number of regions in `mpu_table_ptr`)
 pub const ArchContext = extern struct {
     sp: usize = 0,
     stack_limit: usize = 0,

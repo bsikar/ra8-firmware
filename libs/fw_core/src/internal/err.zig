@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Canonical `ra8_err_t` vocabulary for Zig modules, matching `inc/ra8_err.h`.
+//! Canonical `ra8_err_t` vocabulary for Zig modules.
 
 const err_names = @import("log_err_names");
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of inc/ra8_io_spi_bus_sci_spi.h (RA8FW-703): binds an SCI channel
+//! Exported ABI of `ra8_io_spi_bus_sci_spi` (RA8FW-703): binds an SCI channel
 //! in simple-SPI mode (SCI0..SCI9) behind the ra8_io SPI bus vtable. Each
 //! trampoline forwards to the unmodified ra8_sci_spi_* driver with the
 //! channel carried in ctx. SCI SPI frames are 8-bit only. Replaces

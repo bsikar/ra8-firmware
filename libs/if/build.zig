@@ -18,7 +18,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const facade_module = b.addModule("fw_if", .{
+    _ = b.addModule("fw_if", .{
         .root_source_file = b.path("src/facade.zig"),
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
     });
@@ -262,11 +262,10 @@ pub fn build(b: *std.Build) void {
     const run_rng_tests = b.addRunArtifact(rng_tests);
     const run_os_contract_tests = b.addRunArtifact(os_contract_tests);
     const seams_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/seams_test.zig"),
+        .root_source_file = b.path("src/facade.zig"),
         .target = target,
         .optimize = optimize,
     });
-    seams_test_module.addImport("fw_if", facade_module);
     const seams_tests = b.addTest(.{ .root_module = seams_test_module });
     const run_seams_tests = b.addRunArtifact(seams_tests);
 

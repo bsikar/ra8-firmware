@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_core/inc/ra8_crashlog.h`.
+//! Exported ABI membrane for `ra8_crashlog`.
 //!
 //! Owns the one record instance and where it lives; the state machine over
 //! it is `internal/fault/crashlog.zig`.

@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Focused contract tests for the bounded host-test output sink.
-//! Ported from `tests/core/src/test_ra8_test_output.c`.
 
 const std = @import("std");
 const c = @import("core_if_test_compat");

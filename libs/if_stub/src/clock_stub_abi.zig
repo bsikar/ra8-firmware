@@ -29,7 +29,7 @@ pub const Row = extern struct {
 };
 
 /// Fill the row for one neutral module. An absent module zeroes the row and
-/// returns `not_found`, exactly as the C header documents.
+/// returns `not_found`.
 pub fn fill(module: Module, out: ?*Row) u16 {
     const row = out orelse return Err.invalid_arg;
 

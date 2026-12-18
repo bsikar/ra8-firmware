@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `inc/fw_update.h`: exposes the shared declarative
+//! Exported ABI membrane for `fw_update`: exposes the shared declarative
 //! stage -> verify -> commit -> confirm/rollback session engine over caller-
 //! injected storage, crypto, rollback, and commit interfaces.
 
@@ -9,17 +9,9 @@ const Err = @import("err").Err;
 const pl = @import("pipeline");
 const sess = @import("session");
 
-pub const StorageIface = sess.StorageIface;
-pub const CryptoIface = sess.CryptoIface;
-pub const RollbackIface = sess.RollbackIface;
-pub const CommitIface = sess.CommitIface;
-pub const Cfg = sess.Cfg;
-pub const VerifyReq = sess.VerifyReq;
-pub const Session = sess.Session;
-
-pub const transitionRollback = sess.transitionRollback;
-pub const rehashSpan = sess.rehashSpan;
-
+const Cfg = sess.Cfg;
+const VerifyReq = sess.VerifyReq;
+const Session = sess.Session;
 export fn fw_update_decl_canonical(transport_raw: u8, out_decl_opt: ?*pl.PipelineDecl) callconv(.c) u16 {
     const out = out_decl_opt orelse return Err.null_ptr.raw();
     const t = pl.Transport.fromRaw(transport_raw) orelse return Err.invalid_arg.raw();

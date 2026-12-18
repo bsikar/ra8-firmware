@@ -23,7 +23,7 @@ const builtin = @import("builtin");
 const on_target = builtin.target.os.tag == .freestanding;
 
 /// The host stand-in for `.sdram_data`, sized as the C sized it.
-pub const stand_in = struct {
+const stand_in = struct {
     pub const bytes: usize = 64;
 };
 
@@ -57,3 +57,57 @@ pub fn spanLength(start: usize, end: usize) ?usize {
 pub fn zero(bytes: []u8) void {
     @memset(bytes, 0);
 }
+
+// --- tests ---
+
+test {
+    _ = unit_tests;
+}
+
+const unit_tests = struct {
+    const std = @import("std");
+
+    const region = @import("region.zig");
+
+    test "a span is half-open, so the byte at end is not counted" {
+        var buf: [16]u8 = @splat(0xA5);
+        const first = @intFromPtr(&buf[4]);
+        const last = @intFromPtr(&buf[12]);
+        try std.testing.expectEqual(@as(?usize, 8), region.spanLength(first, last));
+    }
+
+    test "an empty span is a length of zero, not a refusal" {
+        var buf: [16]u8 = @splat(0xA5);
+        const at = @intFromPtr(&buf[4]);
+        try std.testing.expectEqual(@as(?usize, 0), region.spanLength(at, at));
+    }
+
+    test "end before start has no length at all" {
+        var buf: [16]u8 = @splat(0xA5);
+        const first = @intFromPtr(&buf[12]);
+        const last = @intFromPtr(&buf[4]);
+        try std.testing.expectEqual(@as(?usize, null), region.spanLength(first, last));
+    }
+
+    test "zeroing an interior span leaves both neighbours alone" {
+        var buf: [16]u8 = @splat(0xA5);
+        region.zero(buf[4..12]);
+        for (buf[0..4]) |byte| try std.testing.expectEqual(@as(u8, 0xA5), byte);
+        for (buf[4..12]) |byte| try std.testing.expectEqual(@as(u8, 0), byte);
+        for (buf[12..]) |byte| try std.testing.expectEqual(@as(u8, 0xA5), byte);
+    }
+
+    test "zeroing an empty slice writes nothing" {
+        var buf: [4]u8 = @splat(0xA5);
+        region.zero(buf[2..2]);
+        for (buf) |byte| try std.testing.expectEqual(@as(u8, 0xA5), byte);
+    }
+
+    test "off target the section is the stand-in window, and the fill clears it" {
+        const window = region.sdramSection();
+        try std.testing.expectEqual(stand_in.bytes, window.len);
+        @memset(window, 0xA5);
+        region.zero(region.sdramSection());
+        for (region.sdramSection()) |byte| try std.testing.expectEqual(@as(u8, 0), byte);
+    }
+};

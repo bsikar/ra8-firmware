@@ -3,7 +3,7 @@
 //!
 //! exFAT read side (RA8FW-1087): volume detect and parse, the up-case
 //! verification walk, the directory cursor machinery, flat name matching,
-//! and the read-side open, ported from ra8_fs_fat_exfat_read.c. The write
+//! and the read-side open. The write
 //! side lives in ra8_fs_exfat_openw_abi.zig; priv_exfat_open still routes
 //! writing modes there.
 
@@ -14,8 +14,7 @@ const utf = @import("ra8_fs_utf_abi.zig");
 const openw = @import("ra8_fs_exfat_openw_abi.zig");
 
 pub const File = c.ra8_fs_file_t;
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
@@ -65,7 +64,7 @@ pub export fn priv_ascii_upper(ch: c_char) callconv(.c) c_char {
     return ch;
 }
 
-/// The volume label field spells "EXFAT   " on an exFAT boot sector.
+/// The volume label field spells "EXFAT " on an exFAT boot sector.
 fn isVolume(buf: [*]const u8) u8 {
     const sig = "EXFAT   ";
     var i: usize = 0;

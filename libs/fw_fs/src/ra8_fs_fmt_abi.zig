@@ -223,7 +223,7 @@ fn bootPrologue(sec: []u8) void {
     @memcpy(sec[off_oem..][0..name_len], "MSDOS5.0");
 }
 
-/// An unlabelled FAT volume stores the spec sentinel "NO NAME    ", never
+/// An unlabelled FAT volume stores the spec sentinel "NO NAME ", never
 /// zeros and never a bare run of spaces: fsck.fat reads a blank BS_VolLab as a
 /// corrupt label and strips it on sight. A null or empty label therefore
 /// resolves to that sentinel before padding.
@@ -260,7 +260,7 @@ fn writeTotals(sec: []u8, g: *const Geom) void {
 }
 
 /// Build the FAT12/FAT16 boot sector: full BPB, extended boot signature with
-/// volume serial + label, the "FAT12   "/"FAT16   " type string, 0x55AA.
+/// volume serial + label, the "FAT12 "/"FAT16 " type string, 0x55AA.
 fn buildBpbF16(sec: []u8, g: *const Geom, label: [*c]const u8) void {
     bootPrologue(sec);
     c.priv_wr16(sec[bps_off..].ptr, @intCast(g.bytes_per_sector));

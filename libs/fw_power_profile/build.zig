@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_power_profile`. CMake
-//! consumes the installed static library through the unchanged
-//! `inc/fw_power_profile.h` C ABI; the `test` step verifies the accumulator
-//! core and the ABI membrane.
+//! Build graph for `fw_power_profile`: the power-profile accumulator core and
+//! exported ABI membrane.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -47,13 +45,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

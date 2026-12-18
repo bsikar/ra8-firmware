@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of the ra8_io netif front end (inc/ra8_io_netif.h, RA8FW-318):
+//! C ABI of the ra8_io netif front end (RA8FW-318):
 //! validate the handle, then dispatch through the bound backend vtable.
 //! The vtable shape is the one the backend units pin against
 //! src/ra8_io_netif_internal.h.

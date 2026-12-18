@@ -14,20 +14,17 @@ const cfg_mod = @import("config.zig");
 const tcb_mod = @import("tcb.zig");
 const timer_mod = @import("timer.zig");
 
-pub const KernelConfig = cfg_mod.KernelConfig;
-pub const ThreadId = cfg_mod.ThreadId;
-pub const MutexId = cfg_mod.MutexId;
-pub const TimerId = cfg_mod.TimerId;
-pub const Priority = cfg_mod.Priority;
-pub const RtosError = cfg_mod.RtosError;
-pub const WaitResult = cfg_mod.WaitResult;
-pub const ThreadState = tcb_mod.ThreadState;
-pub const ThreadDesc = tcb_mod.ThreadDesc;
-pub const ArchContext = tcb_mod.ArchContext;
-
-pub const invalid_tid = cfg_mod.invalid_tid;
-pub const invalid_mutex_id = cfg_mod.invalid_mutex_id;
-
+const KernelConfig = cfg_mod.KernelConfig;
+const ThreadId = cfg_mod.ThreadId;
+const MutexId = cfg_mod.MutexId;
+const Priority = cfg_mod.Priority;
+const RtosError = cfg_mod.RtosError;
+const WaitResult = cfg_mod.WaitResult;
+const ThreadState = tcb_mod.ThreadState;
+const ThreadDesc = tcb_mod.ThreadDesc;
+const ArchContext = tcb_mod.ArchContext;
+const invalid_tid = cfg_mod.invalid_tid;
+const invalid_mutex_id = cfg_mod.invalid_mutex_id;
 /// Internal mutex state managed inside the kernel so transitive priority
 /// inheritance and timeout priority restoration operate without dynamic
 /// memory or cyclic module imports.

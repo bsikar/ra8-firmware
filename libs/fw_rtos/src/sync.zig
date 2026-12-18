@@ -10,12 +10,11 @@
 const cfg_mod = @import("config.zig");
 const sched_mod = @import("scheduler.zig");
 
-pub const KernelConfig = cfg_mod.KernelConfig;
-pub const ThreadId = cfg_mod.ThreadId;
-pub const MutexId = cfg_mod.MutexId;
-pub const RtosError = cfg_mod.RtosError;
-pub const invalid_tid = cfg_mod.invalid_tid;
-
+const KernelConfig = cfg_mod.KernelConfig;
+const ThreadId = cfg_mod.ThreadId;
+const MutexId = cfg_mod.MutexId;
+const RtosError = cfg_mod.RtosError;
+const invalid_tid = cfg_mod.invalid_tid;
 /// Priority-inheriting mutex bound to a `Kernel(cfg)` instance.
 pub fn Mutex(comptime cfg: KernelConfig) type {
     const KernelType = sched_mod.Kernel(cfg);

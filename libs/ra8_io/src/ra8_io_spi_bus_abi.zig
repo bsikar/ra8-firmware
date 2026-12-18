@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI of the ra8_io SPI bus front end (inc/ra8_io_spi_bus.h, RA8FW-707):
+//! C ABI of the ra8_io SPI bus front end (RA8FW-707):
 //! validate the bus, then dispatch through the bound backend vtable. Replaces
 //! ra8_io_spi_bus.c, which is deleted. The vtable shape is the one the spi_b
 //! unit pins against src/ra8_io_spi_bus_internal.h.

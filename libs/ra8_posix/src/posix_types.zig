@@ -8,7 +8,7 @@ const std = @import("std");
 pub const fw_core = @import("fw_core");
 pub const err = fw_core.err;
 pub const if_api = @import("fw_if_api");
-pub const fs_core = if_api.err;
+const fs_core = if_api.err;
 pub const ra8_io = @import("ra8_io");
 pub const fw_mem = @import("fw_mem");
 

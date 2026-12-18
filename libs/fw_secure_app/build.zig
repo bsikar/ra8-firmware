@@ -1,22 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `fw_secure_app`. CMake consumes
-//! the installed static library through the unchanged `inc/key_vault.h`,
-//! `inc/ota_commit.h`, `src/secure_trng_internal.h`,
-//! `src/sec_cmac_internal.h` and `src/key_import_internal.h`.
+//! Build graph for `fw_secure_app`: the key vault, OTA bank-swap commit gate,
+//! TRNG, AES/CMAC, and key-import modules plus exported ABI membrane.
 //!
-//! Two build options carry the C's preprocessor switches:
-//!
-//! * `off-target` is `RA8_OFF_TARGET`. It defaults from the target, so a hosted
-//!   build gets the host shadows and a freestanding build does not.
-//! * `insecure-stub-crypto` is `RA8_INSECURE_STUB_CRYPTO`, the explicit
-//!   dev/eval opt-in from the fail-closed crypto gate. It defaults false, so a production image
-//!   that passes nothing fails closed.
-//!
-//! The vault and the TRNG take the union of the two. `ota_commit` takes
-//! `off-target` alone: an insecure dev image still must not arm a real
-//! boot-bank swap.
+//! Build options:
+//! * `off-target`: keep host shadows and software entropy stand-in (defaults
+//!   from the target).
+//! * `insecure-stub-crypto`: explicit dev/eval opt-in (defaults false).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -69,34 +60,14 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig fw_secure_app tests");
 
-    // Every unit under test carries the backend switch, so each test module
-    // gets the same build options the library module does.
-    const units = [_]struct { name: []const u8, source: []const u8, root: []const u8 }{
-        .{ .name = "vocab", .source = "src/internal/vocab.zig", .root = "tests/vocab_test.zig" },
-        .{ .name = "vault", .source = "src/internal/vault.zig", .root = "tests/vault_test.zig" },
-        .{ .name = "trng", .source = "src/internal/trng.zig", .root = "tests/trng_test.zig" },
-        .{ .name = "ota", .source = "src/internal/ota.zig", .root = "tests/ota_test.zig" },
-        .{ .name = "aes", .source = "src/internal/aes.zig", .root = "tests/aes_test.zig" },
-        .{ .name = "cmac", .source = "src/internal/cmac.zig", .root = "tests/cmac_test.zig" },
-        .{ .name = "key_handle", .source = "src/internal/key_handle.zig", .root = "tests/key_handle_test.zig" },
-        .{ .name = "key_import", .source = "src/internal/key_import.zig", .root = "tests/key_import_test.zig" },
-    };
-    for (units) |unit| {
-        const under_test = b.createModule(.{
-            .root_source_file = b.path(unit.source),
-            .target = target,
-            .optimize = optimize,
-        });
-        under_test.addOptions("build_config", build_options);
-        const test_module = b.createModule(.{
-            .root_source_file = b.path(unit.root),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_module.addImport(unit.name, under_test);
-        const tests = b.addTest(.{ .root_module = test_module });
-        test_step.dependOn(&b.addRunArtifact(tests).step);
-    }
+    const unit_test_module = b.createModule(.{
+        .root_source_file = b.path("src/fw_secure_app_abi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    unit_test_module.addOptions("build_config", build_options);
+    const unit_tests = b.addTest(.{ .root_module = unit_test_module });
+    test_step.dependOn(&b.addRunArtifact(unit_tests).step);
 
     addAbiTests(b, target, optimize, test_step);
 }

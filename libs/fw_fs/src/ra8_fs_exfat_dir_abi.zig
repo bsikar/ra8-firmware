@@ -7,18 +7,18 @@
 //! Three pieces, in the order a nested path uses them:
 //!
 //! 1. Descent: `enter` looks one component up in the directory it is standing
-//!    in and requires the Directory attribute; `priv_exfat_resolve_parent`
-//!    drives it component by component, in the shape of the FAT side's
-//!    `priv_resolve_parent`, and hands back the parent plus a pointer to the
-//!    leaf. Iterative, never recursive (NASA P10 Rule 1).
+//! in and requires the Directory attribute; `priv_exfat_resolve_parent`
+//! drives it component by component, in the shape of the FAT side's
+//! `priv_resolve_parent`, and hands back the parent plus a pointer to the
+//! leaf. Iterative, never recursive (NASA P10 Rule 1).
 //! 2. Creation: the same File + Stream + Name entry set with bit 4 of
-//!    `FileAttributes` set, the contents living in the run the Stream entry
-//!    names, and no "." / ".." entries at all -- the parent is implicit, so
-//!    there is no dot-entry packing and no back-link to maintain. An all-zero
-//!    cluster is already a valid empty directory, because entry type 0x00 is
-//!    end-of-directory.
+//! `FileAttributes` set, the contents living in the run the Stream entry
+//! names, and no "." / ".." entries at all -- the parent is implicit, so
+//! there is no dot-entry packing and no back-link to maintain. An all-zero
+//! cluster is already a valid empty directory, because entry type 0x00 is
+//! end-of-directory.
 //! 3. Removal: `priv_exfat_rmdir` proves the directory holds nothing before it
-//!    frees anything, so a refusal costs the volume nothing.
+//! frees anything, so a refusal costs the volume nothing.
 //!
 //! The run mkdir allocates is contiguous and carries NoFatChain, which is why
 //! `exfat_cursor_t` has a run bound: the exFAT specification declares the FAT
@@ -34,8 +34,7 @@ const std = @import("std");
 const c = @import("fs_c.zig").c;
 const exfat_write = @import("ra8_fs_exfat_write_abi.zig");
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 pub const ok: u16 = c.k_ra8_ok;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_not_found: u16 = c.k_ra8_err_not_found;

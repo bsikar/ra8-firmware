@@ -20,12 +20,11 @@ const mpu = @import("mpu.zig");
 const tz = @import("tz.zig");
 const grant_mod = @import("grant.zig");
 
-pub const ModuleId = cfg_mod.ModuleId;
-pub const ThreadId = cfg_mod.ThreadId;
-pub const Priority = cfg_mod.Priority;
-pub const Capabilities = grant_mod.Capabilities;
-pub const SyscallKind = grant_mod.SyscallKind;
-
+const ModuleId = cfg_mod.ModuleId;
+const ThreadId = cfg_mod.ThreadId;
+const Priority = cfg_mod.Priority;
+const Capabilities = grant_mod.Capabilities;
+const SyscallKind = grant_mod.SyscallKind;
 /// 4-byte binary magic for relocatable Zig RTOS modules ("ZMOD").
 pub const module_magic: [4]u8 = .{ 'Z', 'M', 'O', 'D' };
 pub const module_abi_version: u16 = 1;
@@ -51,10 +50,10 @@ pub const AppRequestHandler = *const fn (mid: ModuleId, req: u32, arg0: u32, arg
 
 /// Fixed 48-byte binary header at offset 0 of a relocatable module image.
 /// Layout on disk / MRAM:
-///   [0 .. 48):                            ModuleHeader
-///   [48 .. 48 + reloc_count * 4):         RelocEntry array (u32 offsets into data)
-///   [code_offset .. code_offset + code):  Code + rodata (32-byte aligned size)
-///   [data_offset .. data_offset + data):  Initialized .data payload
+/// [0 .. 48): ModuleHeader
+/// [48 .. 48 + reloc_count * 4): RelocEntry array (u32 offsets into data)
+/// [code_offset .. code_offset + code): Code + rodata (32-byte aligned size)
+/// [data_offset .. data_offset + data): Initialized .data payload
 pub const ModuleHeader = extern struct {
     magic: [4]u8 = module_magic,
     abi_version: u16 = module_abi_version,

@@ -23,7 +23,7 @@ const attr_lfn: u8 = @intCast(c.k_ra8_fs_attr_lfn);
 const marker_used: u8 = @intCast(c.k_dir_marker_free_used);
 
 /// Stand-in for the C label-field writer: pads with spaces, writes the
-/// "NO NAME    " sentinel for a null or empty label. The real one lives in
+/// "NO NAME " sentinel for a null or empty label. The real one lives in
 /// the C fmt unit and is exercised there.
 /// Root reads land on the laid directory (dir_lba == walk_lba); boot reads
 /// fall through to whatever the walker buffer last held.

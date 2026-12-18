@@ -6,7 +6,7 @@
 //! read/write wrappers that forward to the mount's block backend. Every other
 //! unit in the adapter builds on these; nothing here allocates.
 //!
-//! Ported from `ra8_fs_fat.c` (RA8FW-1097): the readers, the 16-bit writer,
+//! (RA8FW-1097): the readers, the 16-bit writer,
 //! the byte fill/copy, the geometry reads, the backend wrappers, and the
 //! end-of-chain check now come from Zig. The FAT entry get/set layer and its
 //! FAT12 straddle helpers stay in C until the test fakes run on a real block
@@ -14,8 +14,7 @@
 
 const c = @import("fs_c.zig").c;
 
-pub const Mount = c.ra8_fs_mount_t;
-
+const Mount = c.ra8_fs_mount_t;
 /// Read a little-endian 16-bit field.
 pub export fn priv_rd16(p: [*c]const u8) callconv(.c) u16 {
     return @as(u16, p[0]) | (@as(u16, p[1]) << 8);

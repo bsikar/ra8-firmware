@@ -25,10 +25,7 @@ const k_max_slots: usize = if (builtin.target.os.tag == .freestanding) 2 else 64
 
 pub const ReadFn = abi_types.ReadFn;
 pub const WriteFn = abi_types.WriteFn;
-pub const EraseFn = abi_types.EraseFn;
-pub const VerifyFn = abi_types.VerifyFn;
-pub const SysErrFn = abi_types.SysErrFn;
-pub const InitFn = abi_types.InitFn;
+const InitFn = abi_types.InitFn;
 pub const LX_NOR_FLASH = abi_types.LX_NOR_FLASH;
 
 const Slot = struct {
