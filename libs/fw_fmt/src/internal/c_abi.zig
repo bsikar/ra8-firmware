@@ -359,7 +359,7 @@ pub const Deps = struct {
 };
 
 const jof = @import("fw_jof").c_abi;
-const book = @import("fw_book");
+const book = @import("fw_book").c_abi;
 const fw_imgdec = @import("fw_imgdec").c_abi;
 const webp = @import("fw_webp").abi;
 
