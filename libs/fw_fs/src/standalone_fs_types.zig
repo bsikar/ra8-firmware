@@ -481,3 +481,8 @@ pub const fat_dir_stack_t = extern struct {
     top: u32,
     truncated: u8,
 };
+
+pub const k_ra8_err_hw_error: u16 = 0x204;
+pub const k_ra8_fs_attr_hidden: u8 = 0x02;
+pub const k_ra8_fs_attr_system: u8 = 0x04;
+pub const k_fs_time_epoch_fat_date: u16 = 0x0021;

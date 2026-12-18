@@ -5,40 +5,10 @@
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-const Translator = @import("translate_c").Translator;
-
-const worker_c_header =
-    \\#include <stddef.h>
-    \\#include <stdint.h>
-    \\#include "ra8_err.h"
-    \\#include "jof_produce.h"
-    \\
-;
-
-fn translateWorkerHeaders(
-    b: *std.Build,
-    target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
-    core_inc: std.Build.LazyPath,
-    mem_inc: std.Build.LazyPath,
-    jof_inc: std.Build.LazyPath,
-) *std.Build.Module {
-    const header = b.addWriteFiles().add("jof_worker_c.h", worker_c_header);
-    const translator: Translator = .init(b.dependency("translate_c", .{}), .{
-        .c_source_file = header,
-        .target = target,
-        .optimize = optimize,
-        .link_libc = true,
-    });
-    translator.addIncludePath(core_inc);
-    translator.addIncludePath(mem_inc);
-    translator.addIncludePath(jof_inc);
-    return translator.mod;
-}
 
 fn configureWorkerDeps(
     mod: *std.Build.Module,
-    worker_c: *std.Build.Module,
+    fw_core_mod: *std.Build.Module,
     webp_dep: *std.Build.Dependency,
     compress_dep: *std.Build.Dependency,
     imgdec_dep: *std.Build.Dependency,
@@ -49,7 +19,7 @@ fn configureWorkerDeps(
     arch_lib: *std.Build.Step.Compile,
 ) void {
     mod.link_libc = true;
-    mod.addImport("worker_c", worker_c);
+    mod.addImport("fw_core", fw_core_mod);
     mod.addImport("fw_imgdec", imgdec_dep.module("fw_imgdec"));
     mod.linkLibrary(webp_dep.artifact("fw_webp"));
     mod.linkLibrary(imgdec_dep.artifact("fw_imgdec"));
@@ -75,25 +45,16 @@ pub fn build(b: *std.Build) void {
     const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
     const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const core_c_lib = core_dep.artifact("fw_core");
+    const fw_core_mod = core_dep.module("fw_core");
     const core_lib = core_dep.artifact("fw_core_zig");
     const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
-
-    const worker_c = translateWorkerHeaders(
-        b,
-        target,
-        optimize,
-        core_c_lib.getEmittedIncludeTree(),
-        mem_lib.getEmittedIncludeTree(),
-        jof_lib.getEmittedIncludeTree(),
-    );
 
     const worker_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
     });
-    configureWorkerDeps(worker_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(worker_mod, fw_core_mod, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
 
     const worker = b.addExecutable(.{
         .name = "jof-worker",
@@ -131,14 +92,14 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    configureWorkerDeps(jw_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(jw_mod, fw_core_mod, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
     const worker_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/worker_test.zig"),
         .target = target,
         .optimize = optimize,
     });
     worker_test_mod.addImport("jof_worker", jw_mod);
-    configureWorkerDeps(worker_test_mod, worker_c, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
+    configureWorkerDeps(worker_test_mod, fw_core_mod, webp_dep, compress_dep, imgdec_dep, jof_lib, jpeg_lib, mem_lib, core_lib, arch_lib);
     const worker_test = b.addTest(.{ .root_module = worker_test_mod });
     const run_worker_test = b.addRunArtifact(worker_test);
     ra8_build.configureHostTestRun(b, test_step, worker_test, run_worker_test);

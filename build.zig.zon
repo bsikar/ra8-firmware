@@ -11,7 +11,7 @@
         .fw_epd_cal = .{ .path = "libs/fw_epd_cal" },
         .fw_imgdec = .{ .path = "libs/fw_imgdec" },
         .fw_unarch = .{ .path = "apps/shared_libs/fw_unarch" },
-        .ra8_arch = .{ .path = "arch/armv8m" },
+        .ra8_arch = .{ .path = "libs/arch_armv8m" },
         .fw_core = .{ .path = "libs/fw_core" },
         .ra8_board_ek_ra8d2 = .{ .path = "libs/ra8_board_ek_ra8d2" },
         .ra8_board_ra8p1 = .{ .path = "libs/ra8_board_ra8p1" },
@@ -47,7 +47,7 @@
         .ra8_ble_host = .{ .path = "libs/ra8_ble_host", .lazy = true },
         .ra8_levelx = .{ .path = "libs/ra8_levelx", .lazy = true },
         .ra8_c6proto = .{ .path = "libs/ra8_c6proto", .lazy = true },
-        .soc_ra8 = .{ .path = "soc/ra8" },
+        .soc_ra8 = .{ .path = "libs/ra8_soc" },
         .ra8_target_model = .{ .path = "libs/ra8_target_model" },
         .fw_app = .{ .path = "libs/fw_app" },
         .ra8_nsc = .{ .path = "libs/ra8_nsc" },
@@ -109,12 +109,6 @@
         .ra8_box_pair_zig = .{ .path = "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_zig" },
         // Translates C headers for the Zig roots in middleware archives.
         // Marked lazy so external consumers (ra8-emulator) that only import
-        // pure-Zig modules (fw_rpc, ra8_target_model) never fetch translate-c.
-        .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
-            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
-            .lazy = true,
-        },
         .ra8_ble_host = .{ .path = "libs/ra8_ble_host" },
         .ra8_tcpip = .{ .path = "libs/ra8_tcpip" },
         // Eclipse ThreadX kernel (threadx / threadx_ns middleware).

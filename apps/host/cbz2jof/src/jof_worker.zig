@@ -4,7 +4,55 @@
 //! Single-image to JOF worker: per-page JPEG/PNG/WebP -> JOF band-tile transcode.
 
 const std = @import("std");
-const c = @import("worker_c");
+const fw_core = @import("fw_core");
+
+const c = struct {
+    pub const ra8_err_t = fw_core.err.ra8_err_t;
+    pub const k_ra8_ok = fw_core.err.k_ra8_ok;
+    pub const k_ra8_fail = fw_core.err.k_ra8_fail;
+    pub const k_ra8_err_no_mem = fw_core.err.k_ra8_err_no_mem;
+    pub const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
+    pub const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
+    pub const k_jof_codec_deflate: u8 = 1;
+
+    pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) ra8_err_t;
+    pub const jof_sink_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
+
+    pub const jof_info_t = extern struct {
+        width: u16 = 0,
+        height: u16 = 0,
+        tile_w: u16 = 0,
+        tile_h: u16 = 0,
+        tile_cols: u16 = 0,
+        tile_rows: u16 = 0,
+        bpp: u8 = 0,
+        codec: u8 = 0,
+        tile_count: u32 = 0,
+        index_off: u32 = 0,
+        total_size: u32 = 0,
+    };
+
+    pub const jof_produce_cfg_t = extern struct {
+        pull: jof_pull_fn = null,
+        pull_ctx: ?*anyopaque = null,
+        sink: jof_sink_fn = null,
+        sink_ctx: ?*anyopaque = null,
+        tile_w: u16 = 0,
+        tile_h: u16 = 0,
+        codec: u8 = 0,
+        max_width: u16 = 0,
+        max_height: u16 = 0,
+        work: [*c]u8 = null,
+        work_cap: usize = 0,
+        webp_work: [*c]u8 = null,
+        webp_work_cap: usize = 0,
+    };
+
+    pub extern fn jof_probe_dims(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) ra8_err_t;
+    pub extern fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_h: u16) callconv(.c) u32;
+    pub extern fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) callconv(.c) u32;
+    pub extern fn jof_produce(cfg: [*c]const jof_produce_cfg_t, out_info: [*c]jof_info_t) callconv(.c) ra8_err_t;
+};
 const imgdec = @import("fw_imgdec");
 
 pub const max_input_bytes: usize = 256 * 1024 * 1024;

@@ -144,7 +144,7 @@ pub fn checkAllLinkerScripts(alloc: std.mem.Allocator, io: std.Io, repo_root: []
 pub fn checkAllSourceAsserts(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const []const u8 {
     var violations: std.ArrayList([]const u8) = .empty;
     const roots = [_][]const u8{ "libs", "examples", "apps", "port" };
-    const exempt = [_][]const u8{ "third_party", "tests", "apps/host", "port/posix", ".pb-c." };
+    const exempt = [_][]const u8{ "third_party", "tests", "apps/host", "libs/ra8_posix", ".pb-c." };
     for (roots) |r| {
         const base = try std.fs.path.join(alloc, &.{ repo_root, r });
         var files: std.ArrayList([]const u8) = .empty;

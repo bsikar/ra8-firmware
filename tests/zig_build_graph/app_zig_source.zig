@@ -65,77 +65,6 @@ fn addPureZigImports(
     }
 }
 
-/// C headers translated for `.zig` port files wired via `app_sources` / `zig_sources`.
-fn headersFor(_: []const u8) []const []const u8 {
-    return &.{};
-}
-
-fn addTranslatedCImport(
-    b: *std.Build,
-    module: *std.Build.Module,
-    app_name: []const u8,
-    source: []const u8,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    gcc_path: []const u8,
-    include_dirs: []const []const u8,
-    middleware_system_dirs: []const []const u8,
-    local_system_dirs: []const []const u8,
-    defines: []const []const u8,
-) void {
-    const headers = headersFor(source);
-    if (headers.len != 0) {
-        const root = @import("root");
-        if (comptime @hasDecl(root, "dependencies")) {
-            if (b.lazyImport(@This(), "translate_c")) |translate_c| {
-                if (b.lazyDependency("translate_c", .{})) |translate_c_dep| {
-                    var text: std.ArrayList(u8) = .empty;
-                    for (headers) |h| {
-                        text.print(b.allocator, "#include \"{s}\"\n", .{h}) catch @panic("OOM");
-                    }
-                    const hdr_name = b.fmt("{s}_{s}_c.h", .{ app_name, std.fs.path.stem(source) });
-                    const translator: translate_c.Translator = .init(translate_c_dep, .{
-                        .c_source_file = b.addWriteFiles().add(hdr_name, text.items),
-                        .target = target,
-                        .optimize = optimize,
-                        .link_libc = false,
-                    });
-                    translator.defineCMacro("static_assert", "_Static_assert");
-                    translator.defineCMacro("alignas", "_Alignas");
-                    translator.defineCMacro("alignof", "_Alignof");
-                    translator.defineCMacro("nullptr", "((void*)0)");
-                    if (std.mem.startsWith(u8, source, "libs/ra8_usb_core/")) {
-                        translator.defineCMacro("UX_SOURCE_CODE", "1");
-                        translator.defineCMacro("UX_DEVICE_SIDE_ONLY", "1");
-                    }
-                    for (include_dirs) |dir| translator.addIncludePath(pkg_path.lazy(b, dir));
-                    var seen_sys: std.ArrayList([]const u8) = .empty;
-                    for (middleware_system_dirs) |dir| {
-                        if (containsPath(include_dirs, dir) or containsPath(seen_sys.items, dir)) continue;
-                        seen_sys.append(b.allocator, dir) catch @panic("OOM");
-                        translator.addSystemIncludePath(pkg_path.lazy(b, dir));
-                    }
-                    for (local_system_dirs) |dir| {
-                        if (containsPath(include_dirs, dir) or containsPath(seen_sys.items, dir)) continue;
-                        seen_sys.append(b.allocator, dir) catch @panic("OOM");
-                        translator.addSystemIncludePath(pkg_path.lazy(b, dir));
-                    }
-                    if (gcc_path.len > 0) {
-                        translator.addSystemIncludePath(.{ .cwd_relative = gccInclude(b, gcc_path) });
-                        translator.addSystemIncludePath(.{ .cwd_relative = libcInclude(b, gcc_path) });
-                    } else {
-                        translator.addSystemIncludePath(std.Build.LazyPath.zig_lib.path(b, "include"));
-                    }
-                    for (defines) |flag| {
-                        if (middleware.splitDefine(flag)) |d| translator.defineCMacro(d.name, d.value);
-                    }
-                    module.addImport("c", translator.mod);
-                }
-            }
-        }
-    }
-}
-
 /// Compile one `.zig` file inside an ARM cross image's own preprocessor view.
 pub fn build(
     b: *std.Build,
@@ -158,7 +87,7 @@ pub fn build(
     });
     addAppSiblingImports(b, module, source, target, optimize);
     addPureZigImports(b, module, source, target, optimize, defines);
-    addTranslatedCImport(b, module, app_name, source, target, optimize, gcc_path, include_dirs, middleware_system_dirs, local_system_dirs, defines);
+    _ = .{ gcc_path, include_dirs, middleware_system_dirs, local_system_dirs };
     const obj = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app_name, std.fs.path.stem(source) }),
         .root_module = module,
@@ -167,27 +96,6 @@ pub fn build(
     obj.link_function_sections = true;
     obj.link_data_sections = true;
     return obj.getEmittedBin();
-}
-
-fn gccInclude(b: *std.Build, gcc: []const u8) []const u8 {
-    var code: u8 = 0;
-    const out = b.runAllowFail(&.{ gcc, "-print-file-name=include" }, &code, .ignore) catch
-        std.debug.panic("{s} -print-file-name=include failed", .{gcc});
-    return std.mem.trim(u8, out, " \r\n");
-}
-
-fn libcInclude(b: *std.Build, gcc: []const u8) []const u8 {
-    var code: u8 = 0;
-    const out = b.runAllowFail(&.{ gcc, "-print-sysroot" }, &code, .ignore) catch
-        std.debug.panic("{s} -print-sysroot failed", .{gcc});
-    return b.pathJoin(&.{ std.mem.trim(u8, out, " \r\n"), "include" });
-}
-
-fn containsPath(haystack: []const []const u8, needle: []const u8) bool {
-    for (haystack) |item| {
-        if (std.mem.eql(u8, item, needle)) return true;
-    }
-    return false;
 }
 
 pub fn addAppSiblingImports(

@@ -12,56 +12,9 @@
 //! from it.
 
 const std = @import("std");
-const fs_glob = @import("fs_glob.zig");
 const mocks_support = @import("mocks_support.zig");
 const paths = @import("paths.zig");
 const zig_libs = @import("zig_libs.zig");
-
-const SourceGlob = struct {
-    root: []const u8,
-    recursive: bool = true,
-    exclude: []const []const u8 = &.{},
-};
-
-/// First-party library C source globs matching `tests/cmake/library_sources.cmake`.
-const first_party_globs = [_]SourceGlob{
-    .{ .root = "../libs/ra8_hal/src" },
-    .{ .root = "../libs/ra8_io/src" },
-    .{ .root = "../apps/shared_libs/fw_compress/src" },
-    .{ .root = "../libs/fw_mem/src" },
-    .{ .root = "../apps/shared_libs/fw_book/src" },
-    .{ .root = "../apps/shared_libs/fw_epub/src" },
-    .{
-        .root = "../apps/shared_libs/fw_unarch/src",
-    },
-    .{ .root = "../apps/shared_libs/fw_zoom/src" },
-    .{
-        .root = "../apps/shared_libs/fw_reflow/src",
-        .exclude = &.{
-            "fw_reflow.c",
-            "reflow_tokenize.c",
-            "reflow_css.c",
-            "reflow_layout.c",
-            "reflow_layout_table.c",
-            "reflow_layout_image.c",
-            "reflow_layout_driver.c",
-            "reflow_render_face.c",
-            "reflow_link.c",
-            "reflow_svg.c",
-            "reflow_svg_shape.c",
-            "reflow_svg_xform.c",
-            "reflow_svg_path.c",
-            "reflow_svg_doc.c",
-        },
-    },
-    .{ .root = "../libs/ra8_board_ek_ra8d2/src", .recursive = false },
-    .{ .root = "../libs/ra8_dfu/src" },
-};
-
-/// Explicit port and host mock sources compiled into `libra8_core_hal.a`.
-/// `mocks/src/ra8_fake_mmap.c` is intentionally omitted here and compiled as
-/// `fake_mmap_obj` so its load-time constructor always links into executables.
-const explicit_first_party_sources = [_][]const u8{};
 
 pub const CoreHalBundle = struct {
     lib: ?*std.Build.Step.Compile,
@@ -85,39 +38,8 @@ pub const CoreHalBundle = struct {
         const c6proto = b.dependency("ra8_c6proto", .{ .target = target, .optimize = zig_optimize });
         const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
 
-        const core_mod = b.createModule(.{
-            .target = target,
-            .optimize = c_optimize,
-            .link_libc = true,
-            .sanitize_c = .off,
-        });
-        paths.addCommonIncludes(b, core_mod, c6proto);
-
-        // First-party C library sources
-        var has_c_sources = explicit_first_party_sources.len > 0;
-        for (first_party_globs) |spec| {
-            const files = fs_glob.globBySuffix(b, spec.root, ".c", spec.recursive, spec.exclude);
-            if (files.len == 0) continue;
-            has_c_sources = true;
-            core_mod.addCSourceFiles(.{
-                .root = b.path(spec.root),
-                .files = files,
-                .flags = &paths.core_hal_c_flags,
-            });
-        }
-        if (explicit_first_party_sources.len > 0) {
-            core_mod.addCSourceFiles(.{
-                .root = b.path("."),
-                .files = &explicit_first_party_sources,
-                .flags = &paths.core_hal_c_flags,
-            });
-        }
-
-        const lib: ?*std.Build.Step.Compile = if (has_c_sources) b.addLibrary(.{
-            .name = "ra8_core_hal",
-            .linkage = .static,
-            .root_module = core_mod,
-        }) else null;
+        _ = c_optimize;
+        const lib: ?*std.Build.Step.Compile = null;
 
         const mocks_lib = mocks_support.buildTestMocksLib(b, target, zig_optimize, c6proto);
         const fake_mmap_obj = mocks_support.buildFakeMmapObj(b, target, zig_optimize, c6proto, false);

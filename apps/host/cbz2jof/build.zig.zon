@@ -9,14 +9,10 @@
         .fw_jpeg = .{ .path = "../../../libs/fw_jpeg" },
         .fw_mem = .{ .path = "../../../libs/fw_mem" },
         .fw_core = .{ .path = "../../../libs/fw_core" },
-        .ra8_arch = .{ .path = "../../../arch/armv8m" },
+        .ra8_arch = .{ .path = "../../../libs/arch_armv8m" },
         .fw_jof = .{ .path = "../../../apps/shared_libs/fw_jof" },
         .fw_compress = .{ .path = "../../../apps/shared_libs/fw_compress" },
         .fw_webp = .{ .path = "../../../apps/shared_libs/fw_webp" },
-        .translate_c = .{
-            .url = "git+https://codeberg.org/ziglang/translate-c#875969d3493e245e01bf5d7860f792d8f3eb9ef5",
-            .hash = "translate_c-0.0.0-Q_BUWoFOBwAhz77Zd15HCVuhTKzdUKc94kezmCeJ7IC_",
-        },
     },
     .paths = .{
         "build.zig",

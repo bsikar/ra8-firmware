@@ -88,7 +88,7 @@
         },
         .app_include_dirs = .{ "inc", "src" },
         .include_dirs = .{
-            "arch/armv8m/inc",
+            "libs/arch_armv8m/inc",
             "libs/fw_core/inc",
             "libs/fw_ui/inc",
             "libs/fw_mem/inc",
@@ -97,7 +97,7 @@
             "apps/shared_libs/fw_webp/inc",
             "gen:fw_imgdec:stb_image_headers",
             "gen:fw_ttf:stb_truetype_headers",
-            "soc/ra8/inc",
+            "libs/ra8_soc/inc",
             "libs/ra8_hal/inc",
             "libs/ra8_nsc/inc",
             "libs/ra8_board_ek_ra8d2/inc",

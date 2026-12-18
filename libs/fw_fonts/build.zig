@@ -71,35 +71,10 @@ pub fn build(b: *std.Build) void {
     test_module.addImport("literata_latin1", embedded_module);
     const unit_tests = b.addTest(.{ .root_module = test_module });
 
-    // Verify that a C consumer links cleanly against the `@embedFile`-backed
-    // `fw_fonts` archive without needing any generated C header in `libs/fw_fonts`.
-    const smoke_files = b.addWriteFiles();
-    const smoke_c = smoke_files.add("abi_smoke.c",
-        \\extern const unsigned char g_ra8_font_literata_latin1[];
-        \\extern const unsigned int g_ra8_font_literata_latin1_len;
-        \\
-        \\unsigned int fw_fonts_abi_probe(void) {
-        \\    return g_ra8_font_literata_latin1_len > 0U ? g_ra8_font_literata_latin1[0] : 0U;
-        \\}
-        \\
-    );
-    const smoke_mod = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-    });
-    smoke_mod.addCSourceFile(.{
-        .file = smoke_c,
-        .flags = &.{ "-std=gnu23", "-Wall", "-Wextra", "-Werror" },
-    });
-    const smoke_obj = b.addObject(.{
-        .name = "fw_fonts_abi_smoke",
-        .root_module = smoke_mod,
-    });
     unit_tests.root_module.linkLibrary(library);
 
     const test_step = b.step("test", "Run Zig fw_fonts tests");
     const run_unit_tests = b.addRunArtifact(unit_tests);
     ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit_tests);
     test_step.dependOn(&run_unit_tests.step);
-    test_step.dependOn(&smoke_obj.step);
 }

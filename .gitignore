@@ -35,7 +35,6 @@
 /examples/**/build-*/
 /local-poc/**/build/
 /local-poc/**/build-*/
-/port/**/build/
 /tools/**/build/
 .zig-cache/
 zig-pkg/

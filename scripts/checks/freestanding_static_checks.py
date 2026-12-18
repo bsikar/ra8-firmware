@@ -95,9 +95,9 @@ def check_all_source_asserts(repo_root: pathlib.Path) -> list[str]:
         repo_root / "apps",
         repo_root / "port",
     ]
-    # port/posix is host-only and legitimately uses host facilities.
+    # libs/ra8_posix is host-only and legitimately uses host facilities.
     # port/esp-hosted is target-linkable and audited (no blanket exemption).
-    exempt_fragments = ("third_party", "tests", "apps/host", "port/posix", ".pb-c.")
+    exempt_fragments = ("third_party", "tests", "apps/host", "libs/ra8_posix", ".pb-c.")
 
     for root in roots:
         for p in root.glob("**/*"):

@@ -11,7 +11,6 @@ pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     is_host: bool = false,
 };
 
@@ -146,20 +145,6 @@ pub fn wireMiscSpecs(
         mod.addImport("soc_ra8", soc_ra8_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
         mod.addImport("ra8_hal_ext", hal_ext_mod);
-
-        if (spec.extra_c_sources.len > 0) {
-            for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-            for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-            paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
-
-            const c_flags: []const []const u8 = if (spec.is_host)
-                &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror" }
-            else
-                &paths.unit_test_c_flags;
-            for (spec.extra_c_sources) |src| {
-                mod.addCSourceFile(.{ .file = b.path(src), .flags = c_flags });
-            }
-        }
 
         const exe = b.addTest(.{
             .name = spec.name,

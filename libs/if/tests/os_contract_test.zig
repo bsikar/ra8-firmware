@@ -1,14 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Conformance of the `fw_os` port contract in `inc/fw_os.h`.
-//!
-//! No binding implements the seam inside this library, so nothing here would
-//! ever feed the header to a compiler on its own. Translating it does: clang
-//! parses `fw_os.h` and evaluates its own `static_assert`s, and the tests
-//! below check what the header cannot say about itself. The header is read
-//! twice, once with the default caps and once with the queue block enabled,
-//! so the `FW_OS_HAS_QUEUE` half is checked even though no binding sets it.
+//! Conformance of the pure-Zig `fw_os` port contract in `src/fw_os.zig`.
 
 const std = @import("std");
 
@@ -16,10 +9,9 @@ comptime {
     _ = @import("abi_fake.zig");
 }
 
-// Both translations come from build.zig: `os` with the default caps,
-// `os_queue` with FW_OS_HAS_QUEUE set.
-const os = @import("fw_os_h");
-const os_queue = @import("fw_os_queue_h");
+const fw_os = @import("fw_os");
+const os = fw_os.Contract(false);
+const os_queue = fw_os.Contract(true);
 
 const word_bytes = @sizeOf(u64);
 

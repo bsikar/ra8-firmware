@@ -38,6 +38,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_targets import REPO_ROOT, TRACKED_FLOOR, is_build_output, repo_files
 
 DEFAULT_ALLOWLIST_REL = "config/first_party_language_allowlist.txt"
+# Pure-Zig cutoff (RA8FW-1856): the repository allowlist is permanently locked
+# at zero first-party non-Zig files. Synthetic fixture repos under --repo-root
+# keep max_entries=None unless explicitly overridden via --max-entries.
+MAX_ALLOWLIST_ENTRIES = 0
 NON_ZIG_SUFFIXES: tuple[str, ...] = (".c", ".h", ".cc", ".cpp", ".m", ".rs", ".go")
 EXCLUDED_PREFIXES: tuple[str, ...] = (
     "libs/third_party/",
@@ -71,11 +75,19 @@ class GateResult:
     base_ref_checked: str | None
     base_missing_allowlist: bool
     renamed_vs_base: tuple[tuple[str, str], ...] = ()
+    max_entries: int | None = None
+
+    @property
+    def exceeds_cap(self) -> bool:
+        """Return True when allowlist/actual entries exceed ``max_entries``."""
+        if self.max_entries is None:
+            return False
+        return len(self.allowlist) > self.max_entries or len(self.actual) > self.max_entries
 
     @property
     def ok(self) -> bool:
         """Return True when no policy violation was detected."""
-        return not (self.unallowlisted or self.stale or self.added_vs_base)
+        return not (self.unallowlisted or self.stale or self.added_vs_base or self.exceeds_cap)
 
 
 def is_excluded_path(rel: str) -> bool:
@@ -257,8 +269,14 @@ def evaluate_gate(
     allowlist_rel: str = DEFAULT_ALLOWLIST_REL,
     base_ref: str | None = None,
     min_tracked: int | None = None,
+    max_entries: int | None = None,
 ) -> GateResult:
     """Evaluate all language ledger invariants and return a :class:`GateResult`."""
+    effective_cap = (
+        MAX_ALLOWLIST_ENTRIES
+        if max_entries is None and root.resolve() == REPO_ROOT.resolve()
+        else max_entries
+    )
     allowlist_path = root / allowlist_rel
     allowlist = load_allowlist_file(allowlist_path)
     actual = tuple(collect_first_party_non_zig(root, min_tracked=min_tracked))
@@ -296,6 +314,7 @@ def evaluate_gate(
         base_ref_checked=base_ref,
         base_missing_allowlist=base_missing,
         renamed_vs_base=renamed_vs_base,
+        max_entries=effective_cap,
     )
 
 
@@ -349,6 +368,12 @@ def _print_findings(result: GateResult, allowlist_rel: str) -> None:
         )
         for path in result.added_vs_base:
             sys.stderr.write(f"  + {path}\n")
+    if result.exceeds_cap:
+        sys.stderr.write(
+            f"check_language_ledger: FAIL -- pure-Zig cutoff cap exceeded: "
+            f"{len(result.actual)} non-Zig file(s) / {len(result.allowlist)} allowlist "
+            f"entry/entries, maximum allowed is {result.max_entries} (RA8FW-1856).\n"
+        )
     if result.stale:
         sys.stderr.write(
             f"check_language_ledger: FAIL -- {len(result.stale)} stale entry/entries in "
@@ -410,6 +435,12 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         help="Minimum tracked file floor (defaults to 1000 on real repo, 0 on fixtures).",
     )
     parser.add_argument(
+        "--max-entries",
+        type=int,
+        default=None,
+        help="Maximum allowed non-Zig entries (defaults to 0 on real repo, unlimited on fixtures).",
+    )
+    parser.add_argument(
         "--selftest",
         action="store_true",
         help="Run the unit test battery covering positive and negative cases.",
@@ -443,6 +474,7 @@ def main(argv: list[str] | None = None) -> int:
             allowlist_rel=args.allowlist,
             base_ref=base_ref,
             min_tracked=args.min_tracked,
+            max_entries=args.max_entries,
         )
     except LedgerError as exc:
         sys.stderr.write(f"check_language_ledger: FATAL -- {exc}\n")

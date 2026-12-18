@@ -25,7 +25,6 @@ const SuiteSpec = struct {
     root_source: []const u8,
     headers: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     extra_defines: []const MacroDef = &.{},
     link_mode: LinkMode = .core_hal,
 };
@@ -86,7 +85,7 @@ const specs = [_]SuiteSpec{
         .name = "test_ra8_io_stream_posix",
         .root_source = "core/tests/ra8_io_stream_posix_test.zig",
         .headers = "",
-        .extra_include_dirs = &.{ "../port/posix/inc", "../port/posix/src" },
+        .extra_include_dirs = &.{ "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
     },
     .{
         .suite = "core",
@@ -252,19 +251,6 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .optimize = ctx.c_optimize,
         });
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
-
-        if (spec.extra_c_sources.len > 0) {
-            for (spec.extra_include_dirs) |dir| {
-                test_mod.addIncludePath(b.path(dir));
-            }
-            paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
-            for (spec.extra_c_sources) |src| {
-                test_mod.addCSourceFile(.{
-                    .file = b.path(src),
-                    .flags = &paths.special_test_c_flags,
-                });
-            }
-        }
 
         const exe = b.addTest(.{
             .name = spec.name,

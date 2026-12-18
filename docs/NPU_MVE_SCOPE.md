@@ -63,7 +63,7 @@ learning workloads, and records the current silicon-validation boundary.
 
 ### 3.2 RA8P1 Ethos-U55 Inference Pipeline (`RA8_HAS_NPU`)
 
-- **Register window (`soc/ra8/inc/ra8_npu_regs.h`):** Ethos-U55 APB interface
+- **Register window (`libs/ra8_soc/inc/ra8_npu_regs.h`):** Ethos-U55 APB interface
   at `0x40140000` (4 KiB), module-stop `MSTPCRA` bit 16, clock domain `NPUCLK`
   (`SCKDIVCR2[11:8]`), and interrupt event `ELC_EVENT_NPU_IRQ = 0x067`.
 - **Command/queue driver (`libs/ra8_hal/inc/ra8_npu.h`,

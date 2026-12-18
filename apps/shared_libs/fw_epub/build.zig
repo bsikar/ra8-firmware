@@ -414,9 +414,7 @@ fn installStaticLib(b: *std.Build, lib: *std.Build.Step.Compile, headers: []cons
     lib.link_function_sections = true;
     lib.link_data_sections = true;
     lib.root_module.pic = true;
-    for (headers) |hdr| {
-        lib.installHeader(b.path(b.fmt("inc/{s}", .{hdr})), hdr);
-    }
+    _ = headers;
     b.installArtifact(lib);
 }
 

@@ -4,7 +4,6 @@
 //! Native Zig `net` and `wireless` test suites ported from C (`RA8FW-1572`).
 
 const std = @import("std");
-const fs_glob = @import("fs_glob.zig");
 const paths = @import("paths.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
@@ -15,7 +14,6 @@ const SuiteSpec = struct {
     name: []const u8,
     root_source: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
     needs_c6link: bool = false,
     needs_ble: bool = false,
@@ -158,7 +156,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize);
     var count: usize = 0;
 
-    for (specs, 0..) |spec, idx| {
+    for (specs) |spec| {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
         if (!special.matchesAnySuite(ctx, spec.name, suites)) continue;
         const test_mod = b.createModule(.{
@@ -184,34 +182,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
-        if (spec.needs_c6link) {
-            test_mod.addIncludePath(b.path("../libs/fw_c6link/inc"));
-            test_mod.addIncludePath(b.path("../libs/fw_c6link/src"));
-            const c6_c = fs_glob.globBySuffix(b, "../libs/fw_c6link/src", ".c", false, &.{});
-            if (c6_c.len > 0) {
-                test_mod.addCSourceFiles(.{ .root = b.path("../libs/fw_c6link/src"), .files = c6_c, .flags = &paths.special_test_c_flags });
-            }
-        }
         if (spec.needs_ble) {
             paths.addBleIncludes(test_mod, ctx.bundle.zig_archives.ra8_ble_host_dep);
-        }
-        for (spec.extra_c_sources) |src| {
-            if (std.mem.endsWith(u8, src, ".zig")) {
-                const zmod = b.createModule(.{
-                    .root_source_file = b.path(src),
-                    .target = ctx.target,
-                    .optimize = ctx.c_optimize,
-                    .link_libc = true,
-                });
-                const zobj = b.addObject(.{
-                    .name = b.fmt("wnet_zig_{s}_{d}", .{ std.fs.path.stem(src), idx }),
-                    .root_module = zmod,
-                    .use_llvm = true,
-                });
-                test_mod.addObject(zobj);
-            } else {
-                test_mod.addCSourceFile(.{ .file = b.path(src), .flags = &paths.special_test_c_flags });
-            }
         }
 
         if (spec.wrap_symbols.len > 0) {

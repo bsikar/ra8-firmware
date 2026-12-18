@@ -27,7 +27,6 @@ pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
     extra_include_dirs: []const []const u8 = &.{},
-    extra_c_sources: []const []const u8 = &.{},
     needs_ra8p1_prefixed: bool = false,
     is_posix_raw: bool = false,
     wrap_symbols: []const []const u8 = &.{},
@@ -38,12 +37,12 @@ const specs_a = [_]MiscSpec{
     .{
         .name = "test_fw_if_fs",
         .root_source = "misc/tests/fw_if_fs_test.zig",
-        .extra_include_dirs = &.{ "misc/inc", "../libs/if/inc", "../libs/if_ra8_vfs/inc", "../port/posix/inc", "../port/posix/src" },
+        .extra_include_dirs = &.{ "misc/inc", "../libs/if/inc", "../libs/if_ra8_vfs/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
     },
     .{
         .name = "test_fw_if_fs_posix_raw",
         .root_source = "misc/tests/fw_if_fs_posix_raw_test.zig",
-        .extra_include_dirs = &.{ "../libs/if/inc", "../port/posix/inc", "../port/posix/src" },
+        .extra_include_dirs = &.{ "../libs/if/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
         .is_posix_raw = true,
     },
     .{
@@ -157,17 +156,6 @@ pub fn wireMiscSpecs(
         mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
         mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
         mod.addImport("soc_ra8", soc_ra8_mod);
-
-        const c_flags: []const []const u8 = if (spec.is_posix_raw)
-            (if (ctx.target.result.os.tag == .linux)
-                &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-DRA8_POSIX_TEST", "-DRA8_POSIX_CLOSE_WRAP_TEST", "-Wall", "-Wextra", "-Werror" }
-            else
-                &.{ "-std=gnu23", "-DRA8_OFF_TARGET", "-DUNIT_TEST", "-DRA8_POSIX_TEST", "-Wall", "-Wextra", "-Werror" })
-        else
-            &paths.unit_test_c_flags;
-        for (spec.extra_c_sources) |src| {
-            mod.addCSourceFile(.{ .file = b.path(src), .flags = c_flags });
-        }
 
         if (spec.wrap_symbols.len > 0 or (spec.is_posix_raw and ctx.target.result.os.tag == .linux)) {
             const test_obj = b.addObject(.{ .name = b.fmt("{s}_obj", .{spec.name}), .root_module = mod });

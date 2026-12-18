@@ -30,7 +30,6 @@ pub fn build(b: *std.Build) void {
     // Avoid pulling soft-float compiler_rt libm into freestanding ARM links.
     library.bundle_compiler_rt = target.result.os.tag != .freestanding;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 
     const test_mod = b.createModule(.{

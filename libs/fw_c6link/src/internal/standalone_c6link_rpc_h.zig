@@ -476,3 +476,14 @@ pub extern fn wifi_init_config__init(message: [*c]WifiInitConfig) void;
 pub extern fn wifi_pmf_config__init(message: [*c]WifiPmfConfig) void;
 pub extern fn wifi_scan_threshold__init(message: [*c]WifiScanThreshold) void;
 pub extern fn wifi_sta_config__init(message: [*c]WifiStaConfig) void;
+
+pub const fw_c6link_event_kind_t = c6.fw_c6link_event_kind_t;
+pub const RPC_ID__Event_Heartbeat: c_int = 770;
+pub const RpcRespWifiInit = RpcRespStatus;
+pub const RpcRespWifiStop = RpcRespStatus;
+pub const RpcRespSetMode = RpcRespStatus;
+pub const RpcRespWifiSetConfig = RpcRespStatus;
+pub const RpcRespWifiStart = RpcRespStatus;
+pub const RpcRespWifiDeinit = RpcRespStatus;
+pub const RpcRespWifiConnect = RpcRespStatus;
+pub const RpcRespWifiDisconnect = RpcRespStatus;

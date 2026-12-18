@@ -39,7 +39,6 @@ fn installFreestandingLib(
     });
     library.bundle_compiler_rt = false;
     library.root_module.pic = true;
-    library.installHeadersDirectory(b.path("inc"), "", .{});
     b.installArtifact(library);
 }
 
