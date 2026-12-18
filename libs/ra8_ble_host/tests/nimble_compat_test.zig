@@ -12,7 +12,7 @@ export fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) c_int {
     s_tx_cmds += 1;
     return 0;
 }
-export fn ble_transport_to_ll_acl_impl(om: ?*compat.OsMbuf) callconv(.c) c_int {
+export fn ble_transport_to_ll_acl_impl(om: ?*compat.abi.OsMbuf) callconv(.c) c_int {
     _ = compat.os_mbuf_free_chain(om);
     return 0;
 }

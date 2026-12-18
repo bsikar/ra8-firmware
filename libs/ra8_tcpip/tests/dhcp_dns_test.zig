@@ -9,11 +9,11 @@ const testing = std.testing;
 const net = @import("ra8_tcpip");
 
 test "DHCP client completes DORA, renews at T1, rebinds at T2, handles NAK and RELEASE" {
-    const mac = net.MacAddr.init(.{ 0x02, 0xde, 0xad, 0xbe, 0xef, 0x01 });
-    const server_ip = net.Ipv4Addr.init(192, 168, 50, 1);
-    const offered_ip = net.Ipv4Addr.init(192, 168, 50, 100);
-    const mask = net.Ipv4Addr.init(255, 255, 255, 0);
-    const dns_ip = net.Ipv4Addr.init(192, 168, 50, 53);
+    const mac = net.types.MacAddr.init(.{ 0x02, 0xde, 0xad, 0xbe, 0xef, 0x01 });
+    const server_ip = net.types.Ipv4Addr.init(192, 168, 50, 1);
+    const offered_ip = net.types.Ipv4Addr.init(192, 168, 50, 100);
+    const mask = net.types.Ipv4Addr.init(255, 255, 255, 0);
+    const dns_ip = net.types.Ipv4Addr.init(192, 168, 50, 53);
 
     var client = net.dhcp.DhcpClient.init(mac, 0x1122_3344);
     client.start(1_000);
@@ -87,7 +87,7 @@ test "DHCP client completes DORA, renews at T1, rebinds at T2, handles NAK and R
         .nak,
         client.xid,
         mac,
-        net.Ipv4Addr.unspecified,
+        net.types.Ipv4Addr.unspecified,
         server_ip,
         mask,
         server_ip,
@@ -164,7 +164,7 @@ test "DnsResolver resolves A records, caches with TTL, and times out cleanly" {
     try testing.expect(qtx.len > net.dns.header_len);
 
     var rbuf: [256]u8 = undefined;
-    const expected_ip = net.Ipv4Addr.init(93, 184, 216, 34);
+    const expected_ip = net.types.Ipv4Addr.init(93, 184, 216, 34);
     const rlen = try net.dns.buildResponseA(&rbuf, qh.id, "ra8.example.org", expected_ip, 30);
     try testing.expect(try resolver.handleResponse(rbuf[0..rlen], 1_050));
 
@@ -232,17 +232,17 @@ test "DNS parses CNAME followed by A record and reports NXDOMAIN as NoAnswer" {
     @memcpy(pkt[pos .. pos + 4], &[_]u8{ 203, 0, 113, 7 });
     pos += 4;
 
-    var addrs: [2]net.Ipv4Addr = undefined;
+    var addrs: [2]net.types.Ipv4Addr = undefined;
     const parsed = try net.dns.parseResponse(pkt[0..pos], 0x55aa, &addrs);
     try testing.expectEqual(@as(usize, 1), parsed.addr_count);
     try testing.expectEqual(@as(u32, 45), parsed.min_ttl_s);
-    try testing.expect(addrs[0].eql(net.Ipv4Addr.init(203, 0, 113, 7)));
+    try testing.expect(addrs[0].eql(net.types.Ipv4Addr.init(203, 0, 113, 7)));
 
     // NXDOMAIN (RCODE=3) resolves to failed(NoAnswer) in DnsResolver.
     var resolver = net.dns.DnsResolver.init(0x9001);
     const qh = try resolver.startQuery("missing.ra8.test", 0);
     var nx: [128]u8 = @splat(0);
-    const nx_len = try net.dns.buildResponseA(&nx, qh.id, "missing.ra8.test", net.Ipv4Addr.init(1, 2, 3, 4), 10);
+    const nx_len = try net.dns.buildResponseA(&nx, qh.id, "missing.ra8.test", net.types.Ipv4Addr.init(1, 2, 3, 4), 10);
     nx[3] = (nx[3] & 0xf0) | 3; // RCODE=3 (NXDOMAIN)
     try testing.expect(try resolver.handleResponse(nx[0..nx_len], 10));
     switch (try resolver.queryStatus(qh)) {

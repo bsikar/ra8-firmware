@@ -10,8 +10,8 @@ const desc = @import("../core/descriptor.zig");
 const dcd_mod = @import("../hal/dcd.zig");
 const dev_stack = @import("stack.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const Dcd = dcd_mod.Dcd;
+const UsbError = ch9.UsbError;
+const Dcd = dcd_mod.Dcd;
 
 pub const HidRequest = struct {
     pub const get_report: u8 = 0x01;

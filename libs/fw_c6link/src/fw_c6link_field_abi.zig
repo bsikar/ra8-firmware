@@ -7,12 +7,12 @@
 
 const std = @import("std");
 const field_copy = @import("internal/field_copy.zig");
-const header = @import("c6link_c.zig");
+pub const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view, re-exported for the host test.
-pub const c = header.c;
+const c = header.c;
 /// protobuf-c's binary field.
-pub const BinaryData = header.BinaryData;
+const BinaryData = header.BinaryData;
 
 comptime {
     if (@sizeOf(c.fw_c6link_mac_t) != field_copy.Bound.mac_octets) @compileError("fw_c6link_mac_t size drifted");

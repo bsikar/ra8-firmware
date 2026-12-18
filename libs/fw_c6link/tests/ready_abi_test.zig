@@ -7,7 +7,7 @@
 const std = @import("std");
 const ready = @import("ready_abi");
 
-const c = ready.c;
+const c = @import("c6link_h");
 
 const Code = struct {
     pub const ok: u16 = 0;

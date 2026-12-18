@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_wifi/inc/fw_wifi.h`. The lifecycle arithmetic
+//! C ABI membrane for `fw_wifi`. The lifecycle arithmetic
 //! lives in `internal/root.zig`; this file owns the exported symbols, the
 //! handle and vtable layouts, the argument guards in their original order and
 //! the `ra8_err_t` mapping.
@@ -12,8 +12,8 @@
 //! C did. That is what keeps it host-testable against a mock table.
 
 const std = @import("std");
-const implementation = @import("internal/root.zig");
-const types = @import("fw_wifi_types.zig");
+pub const implementation = @import("internal/root.zig");
+pub const types = @import("fw_wifi_types.zig");
 
 // The ESP32-C6 backend (`fw_wifi_c6link_abi.zig`) is not imported here. It is
 // compiled as its own object and added to the same archive by build.zig, so a
@@ -24,19 +24,19 @@ const types = @import("fw_wifi_types.zig");
 // facade-only host test unable to link.
 
 /// 48-bit station address (`fw_wifi_mac_t`).
-pub const Mac = implementation.Mac;
+const Mac = implementation.Mac;
 /// DHCP lease record (`fw_wifi_lease_t`).
-pub const Lease = implementation.Lease;
+const Lease = implementation.Lease;
 /// Associated-AP record (`fw_wifi_ap_t`).
-pub const Ap = implementation.Ap;
+const Ap = implementation.Ap;
 /// Handle snapshot (`fw_wifi_status_t`).
-pub const Status = implementation.Status;
+const Status = implementation.Status;
 /// Lifecycle position (`fw_wifi_state_t`).
-pub const State = implementation.State;
+const State = implementation.State;
 /// Association reading (`fw_wifi_link_t`).
-pub const Link = implementation.Link;
+const Link = implementation.Link;
 
-/// Component tag on facade log lines, matching the C `RA8_WIFI_TAG`.
+/// Component tag on facade log lines.
 const tag: [*:0]const u8 = "WIFI";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
@@ -49,11 +49,11 @@ fn nullPtr(message: [*:0]const u8) u16 {
 }
 
 /// IP provider seam (`fw_wifi_ip_bind_fn`).
-pub const IpBindFn = types.IpBindFn;
+const IpBindFn = types.IpBindFn;
 /// The radio-operation vtable (`fw_wifi_backend_t`).
-pub const Backend = types.Backend;
+const Backend = types.Backend;
 /// Selection a caller hands `fw_wifi_init` (`fw_wifi_cfg_t`).
-pub const Config = types.Config;
+const Config = types.Config;
 
 /// Caller-owned handle (`fw_wifi_t`). `state` stays a raw byte: the initial
 /// zeroed struct is the only guaranteed initial value, so nothing here may

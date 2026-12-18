@@ -15,9 +15,9 @@ const Err = vocab.Err;
 const Limits = vocab.Limits;
 
 /// Re-exported because every signature below names them.
-pub const Alg = vocab.Alg;
-pub const KeyAttr = vocab.KeyAttr;
-pub const Usage = vocab.Usage;
+const Alg = vocab.Alg;
+const KeyAttr = vocab.KeyAttr;
+const Usage = vocab.Usage;
 
 /// Shape of a slot as the guards need to see it: just the cached attributes.
 pub const SlotView = struct {
@@ -134,4 +134,246 @@ pub fn random(initialized: bool, out_len: usize) u16 {
     if (out_len == 0) return Err.invalid_size;
     if (!initialized) return Err.not_initialized;
     return Err.ok;
+}
+
+// --- tests ---
+
+const std = @import("std");
+
+const ok: u16 = 0;
+const invalid_arg: u16 = 0x103;
+const invalid_size: u16 = 0x105;
+const not_supported: u16 = 0x107;
+const not_initialized: u16 = 0x10F;
+
+fn testAttr(usage: u32) KeyAttr {
+    return .{ .type = .aes, .alg = .aes_gcm, .usage = usage };
+}
+
+const signer: SlotView = .{ .usage = Usage.sign };
+const verifier: SlotView = .{ .usage = Usage.verify };
+const sealer: SlotView = .{ .usage = Usage.encrypt };
+const opener: SlotView = .{ .usage = Usage.decrypt };
+
+// -- key import -------------------------------------------------------------
+
+test "key import accepts a well-formed request" {
+    const a = testAttr(Usage.encrypt);
+    try std.testing.expectEqual(ok, keyImport(true, &a, 16, true));
+}
+
+test "key import rejects each argument of the C's quad on its own" {
+    const a = testAttr(Usage.encrypt);
+    try std.testing.expectEqual(invalid_arg, keyImport(true, null, 16, true));
+    try std.testing.expectEqual(invalid_arg, keyImport(true, &a, 16, false));
+    try std.testing.expectEqual(invalid_arg, keyImport(true, &a, 0, true));
+}
+
+test "key import reports uninitialised before it measures the key" {
+    const a = testAttr(Usage.encrypt);
+    try std.testing.expectEqual(not_initialized, keyImport(false, &a, 4096, true));
+}
+
+test "key import caps the key at 96 bytes" {
+    const a = testAttr(Usage.encrypt);
+    try std.testing.expectEqual(ok, keyImport(true, &a, 96, true));
+    try std.testing.expectEqual(invalid_size, keyImport(true, &a, 97, true));
+}
+
+test "key import rejects a key nobody may use" {
+    const a = testAttr(Usage.none);
+    try std.testing.expectEqual(invalid_arg, keyImport(true, &a, 16, true));
+}
+
+// -- hash -------------------------------------------------------------------
+
+test "hash accepts sha-256 with room for the digest" {
+    try std.testing.expectEqual(ok, hashCompute(true, .sha_256, true, 10, 32));
+}
+
+test "hash accepts an empty input only when the pointer is absent too" {
+    try std.testing.expectEqual(ok, hashCompute(true, .sha_256, false, 0, 32));
+    try std.testing.expectEqual(invalid_arg, hashCompute(true, .sha_256, false, 1, 32));
+}
+
+test "hash refuses any algorithm but sha-256" {
+    inline for (.{ .none, .aes_gcm, .ecdsa_sha_256 }) |alg| {
+        try std.testing.expectEqual(invalid_arg, hashCompute(true, alg, true, 1, 32));
+    }
+}
+
+test "hash needs 32 bytes of output room" {
+    try std.testing.expectEqual(invalid_size, hashCompute(true, .sha_256, true, 1, 31));
+}
+
+test "hash reports uninitialised after the argument checks" {
+    try std.testing.expectEqual(not_initialized, hashCompute(false, .sha_256, true, 1, 32));
+    try std.testing.expectEqual(invalid_arg, hashCompute(false, .aes_gcm, true, 1, 32));
+}
+
+// -- sign / verify ----------------------------------------------------------
+
+test "hash operation accepts a signer and a verifier" {
+    try std.testing.expectEqual(ok, hashOperation(true, signer, .ecdsa_sha_256, 32, Usage.sign));
+    try std.testing.expectEqual(ok, hashOperation(true, verifier, .ecdsa_sha_256, 32, Usage.verify));
+}
+
+test "hash operation rejects a dead handle" {
+    try std.testing.expectEqual(invalid_arg, hashOperation(true, null, .ecdsa_sha_256, 32, Usage.sign));
+}
+
+test "hash operation calls a non-ecdsa algorithm unsupported, not invalid" {
+    try std.testing.expectEqual(
+        not_supported,
+        hashOperation(true, signer, .aes_gcm, 32, Usage.sign),
+    );
+}
+
+test "hash operation enforces the usage bit" {
+    try std.testing.expectEqual(
+        invalid_arg,
+        hashOperation(true, verifier, .ecdsa_sha_256, 32, Usage.sign),
+    );
+    try std.testing.expectEqual(
+        invalid_arg,
+        hashOperation(true, signer, .ecdsa_sha_256, 32, Usage.verify),
+    );
+}
+
+test "hash operation demands a 32 byte digest" {
+    try std.testing.expectEqual(
+        invalid_size,
+        hashOperation(true, signer, .ecdsa_sha_256, 31, Usage.sign),
+    );
+}
+
+test "hash operation reports uninitialised first" {
+    try std.testing.expectEqual(
+        not_initialized,
+        hashOperation(false, null, .aes_gcm, 0, Usage.sign),
+    );
+}
+
+// -- aead encrypt -----------------------------------------------------------
+
+test "aead encrypt accepts a sealed request" {
+    try std.testing.expectEqual(ok, aeadEncrypt(true, sealer, .aes_gcm, 12, true, 3, true, 8, 24));
+}
+
+test "aead encrypt rejects a length without its buffer" {
+    try std.testing.expectEqual(
+        invalid_arg,
+        aeadEncrypt(true, sealer, .aes_gcm, 12, true, 3, false, 8, 24),
+    );
+    try std.testing.expectEqual(
+        invalid_arg,
+        aeadEncrypt(true, sealer, .aes_gcm, 12, false, 3, true, 8, 24),
+    );
+}
+
+test "aead encrypt allows an absent aad and plaintext at length zero" {
+    try std.testing.expectEqual(ok, aeadEncrypt(true, sealer, .aes_gcm, 12, false, 0, false, 0, 16));
+}
+
+test "aead encrypt needs the gcm algorithm and the encrypt bit" {
+    try std.testing.expectEqual(
+        invalid_arg,
+        aeadEncrypt(true, sealer, .ecdsa_sha_256, 12, true, 0, true, 0, 16),
+    );
+    try std.testing.expectEqual(
+        invalid_arg,
+        aeadEncrypt(true, opener, .aes_gcm, 12, true, 0, true, 0, 16),
+    );
+}
+
+test "aead encrypt pins the nonce at 12 bytes" {
+    try std.testing.expectEqual(
+        invalid_size,
+        aeadEncrypt(true, sealer, .aes_gcm, 11, true, 0, true, 0, 16),
+    );
+    try std.testing.expectEqual(
+        invalid_size,
+        aeadEncrypt(true, sealer, .aes_gcm, 13, true, 0, true, 0, 16),
+    );
+}
+
+test "aead encrypt needs room for the plaintext and the tag" {
+    try std.testing.expectEqual(ok, aeadEncrypt(true, sealer, .aes_gcm, 12, true, 0, true, 8, 24));
+    try std.testing.expectEqual(
+        invalid_size,
+        aeadEncrypt(true, sealer, .aes_gcm, 12, true, 0, true, 8, 23),
+    );
+}
+
+// -- aead decrypt -----------------------------------------------------------
+
+fn plainLen(plan: DecryptPlan) !usize {
+    return switch (plan) {
+        .accept => |len| len,
+        .reject => error.Rejected,
+    };
+}
+
+fn rejection(plan: DecryptPlan) !u16 {
+    return switch (plan) {
+        .reject => |status| status,
+        .accept => error.Accepted,
+    };
+}
+
+test "aead decrypt returns the plaintext length behind the tag" {
+    const plan = aeadDecrypt(true, opener, .aes_gcm, 12, true, 0, 24, true, 8);
+    try std.testing.expectEqual(@as(usize, 8), try plainLen(plan));
+}
+
+test "aead decrypt accepts a tag-only ciphertext" {
+    const plan = aeadDecrypt(true, opener, .aes_gcm, 12, false, 0, 16, false, 0);
+    try std.testing.expectEqual(@as(usize, 0), try plainLen(plan));
+}
+
+test "aead decrypt refuses a ciphertext too short to hold a tag" {
+    const plan = aeadDecrypt(true, opener, .aes_gcm, 12, true, 0, 15, true, 8);
+    try std.testing.expectEqual(invalid_size, try rejection(plan));
+}
+
+test "aead decrypt refuses an output buffer smaller than the plaintext" {
+    const plan = aeadDecrypt(true, opener, .aes_gcm, 12, true, 0, 24, true, 7);
+    try std.testing.expectEqual(invalid_size, try rejection(plan));
+}
+
+test "aead decrypt refuses a missing output buffer for a real plaintext" {
+    const plan = aeadDecrypt(true, opener, .aes_gcm, 12, true, 0, 24, false, 8);
+    try std.testing.expectEqual(invalid_arg, try rejection(plan));
+}
+
+test "aead decrypt needs the gcm algorithm and the decrypt bit" {
+    try std.testing.expectEqual(
+        invalid_arg,
+        try rejection(aeadDecrypt(true, opener, .sha_256, 12, true, 0, 24, true, 8)),
+    );
+    try std.testing.expectEqual(
+        invalid_arg,
+        try rejection(aeadDecrypt(true, sealer, .aes_gcm, 12, true, 0, 24, true, 8)),
+    );
+}
+
+test "aead decrypt rejects a dead handle and an uninitialised module" {
+    try std.testing.expectEqual(
+        invalid_arg,
+        try rejection(aeadDecrypt(true, null, .aes_gcm, 12, true, 0, 24, true, 8)),
+    );
+    try std.testing.expectEqual(
+        not_initialized,
+        try rejection(aeadDecrypt(false, opener, .aes_gcm, 12, true, 0, 24, true, 8)),
+    );
+}
+
+// -- random -----------------------------------------------------------------
+
+test "random wants at least one byte, and the module up" {
+    try std.testing.expectEqual(ok, random(true, 1));
+    try std.testing.expectEqual(invalid_size, random(true, 0));
+    try std.testing.expectEqual(not_initialized, random(false, 1));
+    // Length is checked before state, as the C did.
+    try std.testing.expectEqual(invalid_size, random(false, 0));
 }

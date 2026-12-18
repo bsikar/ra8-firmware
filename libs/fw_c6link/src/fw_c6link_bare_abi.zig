@@ -11,7 +11,7 @@ const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 const bare_rpc = @import("internal/bare_rpc.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// Storage for whichever empty body goes out; only one is ever live.
 const Body = extern union {

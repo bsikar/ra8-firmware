@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host unit tests for `port/usbx` Zig middleware glue (`ux_dcd_ra8_usb` and
+//! Host unit tests for `ra8_usb_core` USBX middleware glue (`ux_dcd_ra8_usb` and
 //! `ux_device_class_storage_inquiry`).
 
 const std = @import("std");

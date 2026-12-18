@@ -9,7 +9,7 @@
 const std = @import("std");
 const wifi = @import("wifi_abi");
 
-const c = wifi.c;
+const c = @import("c6link_rpc_h");
 
 const Code = struct {
     pub const ok: u16 = 0;

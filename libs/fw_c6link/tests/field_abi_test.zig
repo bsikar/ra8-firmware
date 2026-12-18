@@ -6,8 +6,9 @@
 const std = @import("std");
 const field_abi = @import("field_abi");
 
-const c = field_abi.c;
-const BinaryData = field_abi.BinaryData;
+const c = @import("c6link_h");
+const c6link_c = field_abi.header;
+const BinaryData = c6link_c.BinaryData;
 
 fn field(bytes: []const u8) BinaryData {
     return .{ .len = bytes.len, .data = bytes.ptr };

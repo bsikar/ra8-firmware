@@ -9,7 +9,7 @@
 const std = @import("std");
 const event_abi = @import("event_abi");
 
-const c = event_abi.c;
+const c = @import("c6link_rpc_h");
 
 const Seen = struct {
     emits: usize = 0,

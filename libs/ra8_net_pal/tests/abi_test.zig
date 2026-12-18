@@ -15,6 +15,7 @@
 
 const std = @import("std");
 const abi = @import("abi");
+const impl = abi.implementation;
 
 comptime {
     _ = @import("abi_fixture.zig");
@@ -44,7 +45,7 @@ fn countingEvent(ctx: ?*anyopaque, mask: u32) callconv(.c) void {
     last_event_ctx = ctx;
 }
 
-const test_mac: abi.Mac = .{ .bytes = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 } };
+const test_mac: impl.Mac = .{ .bytes = .{ 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 } };
 
 /// Force the singleton back to its pre-init state, as the C suite's
 /// `internal_prep` does, and clear every observation counter.
@@ -66,21 +67,21 @@ test "init stores the supplied mac and starts the link down" {
     prep();
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(&test_mac));
 
-    var got: abi.Mac = abi.Mac.zero;
+    var got: impl.Mac = impl.Mac.zero;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_get_mac_addr(&got));
     try std.testing.expectEqualSlices(u8, &test_mac.bytes, &got.bytes);
 
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.down, link);
+    try std.testing.expectEqual(impl.LinkState.down, link);
 }
 
 test "init with a null mac keeps the all-zero default" {
     prep();
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(null));
-    var got: abi.Mac = test_mac;
+    var got: impl.Mac = test_mac;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_get_mac_addr(&got));
-    try std.testing.expectEqualSlices(u8, &abi.Mac.zero.bytes, &got.bytes);
+    try std.testing.expectEqualSlices(u8, &impl.Mac.zero.bytes, &got.bytes);
 }
 
 test "init attaches the driver handler and logs the ready line" {
@@ -106,7 +107,7 @@ test "a failed init leaves the PAL uninitialized and attaches nothing" {
     fixture.setEthInitResult(0x0207);
     try std.testing.expectEqual(hw_init_failed, abi.ra8_net_pal_init(null));
     try std.testing.expectEqual(@as(u32, 0), fixture.ethAttachCalls());
-    var got: abi.Mac = abi.Mac.zero;
+    var got: impl.Mac = impl.Mac.zero;
     try std.testing.expectEqual(invalid_state, abi.ra8_net_pal_get_mac_addr(&got));
 }
 
@@ -129,7 +130,7 @@ test "deinit passes the driver's own error code back" {
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(&test_mac));
     fixture.setEthDeinitResult(0x0204);
     try std.testing.expectEqual(@as(u16, 0x0204), abi.ra8_net_pal_deinit());
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(invalid_state, abi.ra8_net_pal_link_status(&link));
 }
 
@@ -154,9 +155,9 @@ test "set_mac_addr before init reports invalid_state" {
 test "set then get round-trips a new mac" {
     prep();
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(null));
-    const other: abi.Mac = .{ .bytes = .{ 0x06, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE } };
+    const other: impl.Mac = .{ .bytes = .{ 0x06, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE } };
     try std.testing.expectEqual(ok, abi.ra8_net_pal_set_mac_addr(&other));
-    var got: abi.Mac = abi.Mac.zero;
+    var got: impl.Mac = impl.Mac.zero;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_get_mac_addr(&got));
     try std.testing.expectEqualSlices(u8, &other.bytes, &got.bytes);
 }
@@ -170,7 +171,7 @@ test "get_mac_addr rejects a null output with its own log line" {
 
 test "get_mac_addr before init reports invalid_state" {
     prep();
-    var got: abi.Mac = abi.Mac.zero;
+    var got: impl.Mac = impl.Mac.zero;
     try std.testing.expectEqual(invalid_state, abi.ra8_net_pal_get_mac_addr(&got));
 }
 
@@ -298,7 +299,7 @@ test "link_status rejects a null output with its own log line" {
 
 test "link_status before init reports invalid_state" {
     prep();
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(invalid_state, abi.ra8_net_pal_link_status(&link));
 }
 
@@ -382,8 +383,8 @@ test "driver dispatch after deinit reaches nobody" {
 
 test "every pre-init entry point reports invalid_state" {
     prep();
-    var mac: abi.Mac = abi.Mac.zero;
-    var link: abi.LinkState = .up;
+    var mac: impl.Mac = impl.Mac.zero;
+    var link: impl.LinkState = .up;
     var buf: [frame_max]u8 = @splat(0);
     var len: u16 = frame_max;
 
@@ -462,9 +463,9 @@ test "link_status with an unreadable PHY keeps the cached state and is silent" {
     try std.testing.expectEqual(ok, abi.ra8_net_pal_set_event_handler(countingEvent, null));
 
     event_calls = 0;
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.down, link);
+    try std.testing.expectEqual(impl.LinkState.down, link);
     try std.testing.expectEqual(@as(u32, 0), event_calls);
 }
 
@@ -476,9 +477,9 @@ test "link_status with a readable PHY that agrees raises nothing" {
     fixture.setEthLinkUp(0);
 
     event_calls = 0;
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.down, link);
+    try std.testing.expectEqual(impl.LinkState.down, link);
     try std.testing.expectEqual(@as(u32, 0), event_calls);
 }
 
@@ -490,16 +491,16 @@ test "link_status raises link_up once when the PHY comes up" {
     fixture.setEthLinkUp(1);
 
     event_calls = 0;
-    var link: abi.LinkState = .down;
+    var link: impl.LinkState = .down;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.up, link);
+    try std.testing.expectEqual(impl.LinkState.up, link);
     try std.testing.expectEqual(@as(u32, 1), event_calls);
     try std.testing.expectEqual(@as(u32, 0x01), last_event_mask);
 
     // The edge is a transition, not a level: polling again is silent.
     event_calls = 0;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.up, link);
+    try std.testing.expectEqual(impl.LinkState.up, link);
     try std.testing.expectEqual(@as(u32, 0), event_calls);
 }
 
@@ -509,13 +510,13 @@ test "link_status raises link_down when the PHY drops again" {
     try std.testing.expectEqual(ok, abi.ra8_net_pal_set_event_handler(countingEvent, null));
     fixture.setEthLinkResult(ok);
     fixture.setEthLinkUp(1);
-    var link: abi.LinkState = .down;
+    var link: impl.LinkState = .down;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
 
     fixture.setEthLinkUp(0);
     event_calls = 0;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.down, link);
+    try std.testing.expectEqual(impl.LinkState.down, link);
     try std.testing.expectEqual(@as(u32, 1), event_calls);
     try std.testing.expectEqual(@as(u32, 0x02), last_event_mask);
 }
@@ -527,9 +528,9 @@ test "a link edge with no handler attached updates the cache anyway" {
     fixture.setEthLinkUp(1);
 
     event_calls = 0;
-    var link: abi.LinkState = .down;
+    var link: impl.LinkState = .down;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.up, link);
+    try std.testing.expectEqual(impl.LinkState.up, link);
     try std.testing.expectEqual(@as(u32, 0), event_calls);
 }
 
@@ -550,7 +551,7 @@ test "a pre-init link_status never reads the PHY" {
     fixture.setEthLinkUp(1);
 
     const before = fixture.ethLinkCalls();
-    var link: abi.LinkState = .up;
+    var link: impl.LinkState = .up;
     try std.testing.expectEqual(invalid_state, abi.ra8_net_pal_link_status(&link));
     try std.testing.expectEqual(before, fixture.ethLinkCalls());
 }
@@ -560,9 +561,9 @@ test "deinit forgets a link the PHY had brought up" {
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(&test_mac));
     fixture.setEthLinkResult(ok);
     fixture.setEthLinkUp(1);
-    var link: abi.LinkState = .down;
+    var link: impl.LinkState = .down;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.up, link);
+    try std.testing.expectEqual(impl.LinkState.up, link);
 
     try std.testing.expectEqual(ok, abi.ra8_net_pal_deinit());
     try std.testing.expectEqual(ok, abi.ra8_net_pal_init(&test_mac));
@@ -570,5 +571,5 @@ test "deinit forgets a link the PHY had brought up" {
 
     link = .up;
     try std.testing.expectEqual(ok, abi.ra8_net_pal_link_status(&link));
-    try std.testing.expectEqual(abi.LinkState.down, link);
+    try std.testing.expectEqual(impl.LinkState.down, link);
 }

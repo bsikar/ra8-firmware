@@ -11,12 +11,12 @@ const std = @import("std");
 const types = @import("types.zig");
 const hci = @import("hci.zig");
 
-pub const BleError = types.BleError;
-pub const BdAddr = types.BdAddr;
-pub const AddrType = types.AddrType;
-pub const Role = types.Role;
-pub const SecurityLevel = types.SecurityLevel;
-pub const Uuid = types.Uuid;
+const BleError = types.BleError;
+const BdAddr = types.BdAddr;
+const AddrType = types.AddrType;
+const Role = types.Role;
+const SecurityLevel = types.SecurityLevel;
+const Uuid = types.Uuid;
 
 /// Core Spec Supplement AD Types.
 pub const AdType = struct {
@@ -526,3 +526,63 @@ pub const Gap = struct {
         } };
     }
 };
+
+// --- tests ---
+
+const testing = std.testing;
+
+test "GAP AD builder and zero-alloc iterator match c6_ble_nimble wire bytes" {
+    var ad = AdBuilder{};
+    try ad.addFlags(AdFlags.le_general_disc | AdFlags.br_edr_not_supported);
+    try ad.addName("EK-RA8D2", true);
+    try ad.addUuid16List(&.{@import("gatt.zig").Uuid16.battery_service}, true);
+
+    const bytes = ad.slice();
+    // Flags (3) + Name (10) + BAS UUID16 (4) = 17 bytes.
+    try testing.expectEqual(@as(usize, 17), bytes.len);
+
+    var it = AdIter{ .raw = bytes };
+    const e1 = (try it.next()).?;
+    try testing.expectEqual(AdType.flags, e1.ad_type);
+    try testing.expectEqualSlices(u8, &.{0x06}, e1.data);
+
+    const e2 = (try it.next()).?;
+    try testing.expectEqual(AdType.complete_local_name, e2.ad_type);
+    try testing.expectEqualSlices(u8, "EK-RA8D2", e2.data);
+
+    const e3 = (try it.next()).?;
+    try testing.expectEqual(AdType.complete_uuid16, e3.ad_type);
+    try testing.expectEqualSlices(u8, &.{ 0x0F, 0x18 }, e3.data);
+
+    try testing.expectEqual(@as(?AdElement, null), try it.next());
+}
+
+test "GAP sync sequence and connection lifecycle" {
+    var g = Gap{};
+    var flow = hci.FlowControl{};
+
+    try g.startSync(&flow);
+    try testing.expectEqual(SyncState.resetting, g.sync_state);
+    try testing.expectEqual(@as(usize, 1), flow.cmd_queue.len());
+
+    // Step through each Command Complete until synced.
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.reset, &.{0}, &flow));
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.set_event_mask, &.{0}, &flow));
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.read_local_version_info, &.{ 0, 11, 0, 0, 11, 0xE5, 0x02, 0, 0 }, &flow));
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.read_bd_addr, &.{ 0, 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC }, &flow));
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.le_set_event_mask, &.{0}, &flow));
+    _ = flow.cmd_queue.pop();
+    try testing.expectEqual(@as(?GapEvent, null), try g.onCommandComplete(hci.Opcode.le_read_buffer_size, &.{ 0, 0xFB, 0x00, 0x04 }, &flow));
+    _ = flow.cmd_queue.pop();
+    const synced_ev = (try g.onCommandComplete(hci.Opcode.le_read_local_supported_features, &.{ 0, 1, 0, 0, 0, 0, 0, 0, 0 }, &flow)).?;
+
+    try testing.expect(g.isSynced());
+    try testing.expectEqualSlices(u8, &.{ 0xCE, 0x4E, 0x0C, 0xE6, 0xEB, 0xAC }, &synced_ev.synced.bd_addr.bytes);
+    try testing.expectEqual(@as(u16, 251), synced_ev.synced.le_acl_pkt_len);
+    try testing.expectEqual(@as(u8, 4), synced_ev.synced.le_acl_total_pkts);
+}

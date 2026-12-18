@@ -8,7 +8,7 @@
 const std = @import("std");
 const sta = @import("sta_abi");
 
-const c = sta.c;
+const c = @import("c6link_rpc_h");
 
 const Code = struct {
     pub const ok: u16 = 0;

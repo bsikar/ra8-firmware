@@ -7,8 +7,8 @@
 const std = @import("std");
 const types = @import("types.zig");
 
-pub const BleError = types.BleError;
-pub const Uuid = types.Uuid;
+const BleError = types.BleError;
+const Uuid = types.Uuid;
 
 /// ATT PDU Opcodes (Vol 3 Part F Section 3.4.8).
 pub const Opcode = struct {

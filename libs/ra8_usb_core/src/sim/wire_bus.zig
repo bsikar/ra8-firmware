@@ -12,7 +12,7 @@ const dcd_mod = @import("../hal/dcd.zig");
 const hcd_mod = @import("../hal/hcd.zig");
 const dev_stack = @import("../device/stack.zig");
 
-pub const UsbError = ch9.UsbError;
+const UsbError = ch9.UsbError;
 
 const EpInState = struct {
     configured: bool = false,

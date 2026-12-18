@@ -110,12 +110,12 @@ fn addUnitTests(
     nt_mod: *std.Build.Module,
     test_step: *std.Build.Step,
 ) void {
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = module })).step);
+
     const roots = [_][]const u8{
-        "tests/packet_pool_test.zig",
         "tests/checksum_arp_ip_test.zig",
         "tests/icmp_udp_test.zig",
         "tests/dhcp_dns_test.zig",
-        "tests/tcp_test.zig",
         "tests/virtual_net_test.zig",
         "tests/fuzz_test.zig",
     };
@@ -135,13 +135,7 @@ fn addUnitTests(
         .optimize = optimize,
     });
     np_mod.addImport("netx_compat_types", nt_mod);
-    const n_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/netx_compat_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    n_test_mod.addImport("netx_compat_pool", np_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = n_test_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = np_mod })).step);
 }
 
 fn addNetifHostTest(

@@ -2,12 +2,13 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for the USB descriptor builders declared by
-//! `inc/ra8_usb_desc.h`. Everything C-shaped stops here: the `const char*`
+//! the USB descriptor ABI. Everything C-shaped stops here: the `const char*`
 //! string fields become slices, the caller's pointer and capacity become one
 //! slice, and the encoder's errors become `ra8_err_t` values.
 
 const std = @import("std");
 const descriptor = @import("internal/descriptor.zig");
+const wire = @import("internal/wire.zig");
 
 // =============================================================================
 // ra8_err_t values used on this surface
@@ -100,8 +101,8 @@ comptime {
     std.debug.assert(@sizeOf(CHid) == 10);
     std.debug.assert(@offsetOf(CDfu, "detach_timeout_ms") == 6);
     std.debug.assert(@sizeOf(CDfu) == 12);
-    std.debug.assert(descriptor.Size.device == 18);
-    std.debug.assert(descriptor.Limits.strings_bytes_max == 204);
+    std.debug.assert(wire.Size.device == 18);
+    std.debug.assert(wire.Limits.strings_bytes_max == 204);
 }
 
 // =============================================================================
@@ -113,7 +114,7 @@ comptime {
 /// refusal rather than an unbounded read.
 fn span(text: ?[*:0]const u8) descriptor.Error![]const u8 {
     const ptr = text orelse return "";
-    const cap = descriptor.Limits.string_chars_max;
+    const cap = wire.Limits.string_chars_max;
     var len: usize = 0;
     while (ptr[len] != 0) {
         len += 1;
@@ -201,7 +202,7 @@ fn wrote(len: usize, out_len: *u32) u16 {
 }
 
 // =============================================================================
-// Exports (inc/ra8_usb_desc.h)
+// C ABI exports
 // =============================================================================
 
 export fn ra8_usb_desc_build_langid(

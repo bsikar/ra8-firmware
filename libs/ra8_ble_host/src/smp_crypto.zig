@@ -16,7 +16,7 @@ const CmacAes128 = crypto.auth.cmac.CmacAes128;
 const P256 = crypto.ecc.P256;
 const types = @import("types.zig");
 
-pub const BleError = types.BleError;
+const BleError = types.BleError;
 
 /// Reverse a byte array (converts between BLE wire LSB-first and crypto MSB-first).
 pub fn reverseBytes(comptime N: usize, in: [N]u8) [N]u8 {

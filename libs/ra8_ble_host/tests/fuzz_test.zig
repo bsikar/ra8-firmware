@@ -107,7 +107,7 @@ test "Fuzz full Host.onH4Rx state machine with adversarial H4 Event/ACL streams 
     var drng = sim.DeterministicRng.init(777);
 
     const tr = types.Transport{ .ctx = null, .send_h4 = noopSend };
-    var host = ble.Host.init(tr, drng.rng());
+    var host = ble.host.Host.init(tr, drng.rng());
     try host.db.initStandardServices("FUZZ-HOST", 100);
 
     // Seed an active connection handle 0x0001 so ATT/L2CAP/SMP paths are all reachable.

@@ -10,9 +10,9 @@ const ch9 = @import("../core/ch9.zig");
 const desc = @import("../core/descriptor.zig");
 const dcd_mod = @import("../hal/dcd.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const Dcd = dcd_mod.Dcd;
-pub const DcdEvent = dcd_mod.DcdEvent;
+const UsbError = ch9.UsbError;
+const Dcd = dcd_mod.Dcd;
+const DcdEvent = dcd_mod.DcdEvent;
 
 /// Action returned by a `ClassDriver` when handling an EP0 SETUP request.
 pub const ControlAction = union(enum) {

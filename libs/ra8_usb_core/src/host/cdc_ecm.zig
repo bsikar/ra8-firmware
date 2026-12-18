@@ -12,9 +12,9 @@ const desc = @import("../core/descriptor.zig");
 const hcd_mod = @import("../hal/hcd.zig");
 const host_stack = @import("stack.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const HostStack = host_stack.HostStack;
-pub const EnumeratedDevice = host_stack.EnumeratedDevice;
+const UsbError = ch9.UsbError;
+const HostStack = host_stack.HostStack;
+const EnumeratedDevice = host_stack.EnumeratedDevice;
 
 /// CDC-ECM class-specific request codes (USB ECM 1.2 sec 6.2).
 pub const EcmRequest = struct {

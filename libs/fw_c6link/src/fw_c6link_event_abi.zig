@@ -9,7 +9,7 @@
 
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// Room in the record's SSID buffer, terminator included.
 const ssid_cap: u8 = @sizeOf(@FieldType(c.fw_c6link_event_t, "ssid"));

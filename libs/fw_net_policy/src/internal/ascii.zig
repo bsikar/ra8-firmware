@@ -6,9 +6,8 @@
 
 /// Byte at `i`, or 0 past the end.
 ///
-/// The C read these strings through a NUL terminator, so one past the last
-/// byte reads as 0 and the parsers lean on that. Slices carry their length
-/// instead, and this keeps the same reading without a terminator.
+/// Returns 0 once `i` reaches `s.len`, giving slice parsers a sentinel byte
+/// without requiring a NUL terminator.
 pub fn byteAt(s: []const u8, i: usize) u8 {
     return if (i < s.len) s[i] else 0;
 }

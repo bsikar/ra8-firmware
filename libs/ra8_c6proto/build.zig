@@ -207,29 +207,17 @@ fn registerTests(
     compat_mod: *std.Build.Module,
 ) void {
     const test_step = b.step("test", "Run ra8_c6proto unit, compat, and esp_hosted_port tests");
-    const test_files = [_][]const u8{
-        "tests/spi_frame_test.zig",
-        "tests/wire_test.zig",
-        "tests/rpc_codec_test.zig",
-        "tests/fuzz_test.zig",
-    };
-    for (test_files) |path| {
-        const test_mod = b.createModule(.{
-            .root_source_file = b.path(path),
-            .target = target,
-            .optimize = optimize,
-        });
-        test_mod.addImport("ra8_c6proto", mod);
-        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_mod })).step);
-    }
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 
-    const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/rpc_compat_test.zig"),
+    const fuzz_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/fuzz_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_test_mod.addImport("rpc_compat", compat_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
+    fuzz_test_mod.addImport("ra8_c6proto", mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fuzz_test_mod })).step);
+
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_mod })).step);
 
     const esph_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/esp_hosted_unit_test.zig"),

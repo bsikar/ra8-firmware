@@ -8,7 +8,7 @@
 const header = @import("c6link_c.zig");
 
 /// The public `fw_c6link.h` view, re-exported for the host test.
-pub const c = header.c;
+const c = header.c;
 
 /// `priv_c6link_emit`: record and deliver one announcement.
 ///

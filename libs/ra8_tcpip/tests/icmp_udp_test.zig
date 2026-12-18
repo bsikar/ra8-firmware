@@ -20,7 +20,7 @@ test "ICMP echo encode/parse, bad checksum rejection, and PingTracker RTT" {
     try testing.expectError(error.BadChecksum, net.icmp.parse(buf[0..n]));
 
     var tracker: net.icmp.PingTracker = .{};
-    const peer = net.Ipv4Addr.init(10, 0, 0, 1);
+    const peer = net.types.Ipv4Addr.init(10, 0, 0, 1);
     tracker.recordSent(peer, 0x4242, 7, 1_000);
     try testing.expectEqual(@as(?u64, 15), tracker.recordReply(peer, 0x4242, 7, 1_015));
     try testing.expectEqual(@as(?u64, 15), tracker.getReplyRtt(0x4242, 7));
@@ -28,8 +28,8 @@ test "ICMP echo encode/parse, bad checksum rejection, and PingTracker RTT" {
 }
 
 test "UDP encode/parse verifies pseudo-header checksum and allows RFC 768 zero checksum" {
-    const src = net.Ipv4Addr.init(192, 168, 1, 10);
-    const dst = net.Ipv4Addr.init(192, 168, 1, 20);
+    const src = net.types.Ipv4Addr.init(192, 168, 1, 10);
+    const dst = net.types.Ipv4Addr.init(192, 168, 1, 20);
     var buf: [64]u8 = undefined;
     const n = try net.udp.encode(&buf, src, dst, 12345, 5000, "datagram!");
 
@@ -39,7 +39,7 @@ test "UDP encode/parse verifies pseudo-header checksum and allows RFC 768 zero c
     try testing.expectEqualStrings("datagram!", parsed.payload);
 
     // Wrong source IP fails pseudo-header checksum.
-    try testing.expectError(error.BadChecksum, net.udp.parse(net.Ipv4Addr.init(192, 168, 1, 99), dst, buf[0..n]));
+    try testing.expectError(error.BadChecksum, net.udp.parse(net.types.Ipv4Addr.init(192, 168, 1, 99), dst, buf[0..n]));
 
     // RFC 768: zero checksum on IPv4 means disabled and must parse cleanly.
     buf[6] = 0;
@@ -57,7 +57,7 @@ test "UDP SocketTable bind, ephemeral port, delivery, overflow drop, and stale h
     const eph_port = try table.localPort(h2);
     try testing.expect(eph_port >= net.udp.SocketTable.ephemeral_start);
 
-    const peer = net.Ipv4Addr.init(10, 0, 0, 9);
+    const peer = net.types.Ipv4Addr.init(10, 0, 0, 9);
     for (0..6) |i| {
         const msg = [_]u8{ 'm', @intCast('0' + i) };
         const accepted = table.deliver(peer, .{

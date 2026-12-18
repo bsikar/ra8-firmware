@@ -7,7 +7,7 @@
 const std = @import("std");
 const pump_abi = @import("pump_abi");
 
-const c = pump_abi.c;
+const c = @import("c6link_h");
 const frame_bytes: u16 = c.k_ra8_c6link_frame_bytes;
 
 /// What the stand-in transport and dispatcher saw.

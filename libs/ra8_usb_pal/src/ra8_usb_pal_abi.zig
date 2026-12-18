@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI membrane for `ra8_usb_pal`. Exports every symbol declared by the
-//! unchanged `inc/ra8_usb_pal.h` plus the two promoted predicates declared by
+//! `ra8_usb_pal` C ABI plus the two promoted predicates.
 //! `src/ra8_usb_pal_internal.h`, and keeps the Ring-3 `ra8_usb` driver and the
 //! logger as link-time seams so host suites substitute their own.
 
 const std = @import("std");
 const core = @import("internal/root.zig");
 
-// The descriptor builders of `inc/ra8_usb_desc.h` and the compose facade of
-// `inc/ra8_usb_compose.h` ship in the same archive. Each export is reached only
+// The descriptor builders and compose facade ship in the same archive.
+// Each export is reached only
 // through this block: a file no root imports is never analyzed, so its
 // `export fn` never reaches the archive however many tests cover it.
 comptime {

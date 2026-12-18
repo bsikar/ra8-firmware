@@ -70,20 +70,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
+
     const abi_module = b.createModule(.{
         .root_source_file = b.path("src/fw_c6link_abi.zig"),
         .target = target,
         .optimize = optimize,
     });
-
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
-
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),
         .target = target,
@@ -92,121 +85,11 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("abi", abi_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const frame_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/frame_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    frame_test_module.addImport("implementation", implementation_module);
-    const frame_tests = b.addTest(.{ .root_module = frame_test_module });
-
-    const caps_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/caps_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    caps_test_module.addImport("implementation", implementation_module);
-    const caps_tests = b.addTest(.{ .root_module = caps_test_module });
-
-    const rpc_wait_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/rpc_wait_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    rpc_wait_test_module.addImport("implementation", implementation_module);
-    const rpc_wait_tests = b.addTest(.{ .root_module = rpc_wait_test_module });
-
-    const sta_cfg_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/sta_cfg_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    sta_cfg_test_module.addImport("implementation", implementation_module);
-    const sta_cfg_tests = b.addTest(.{ .root_module = sta_cfg_test_module });
-
-    const rx_route_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/rx_route_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    rx_route_test_module.addImport("implementation", implementation_module);
-    const rx_route_tests = b.addTest(.{ .root_module = rx_route_test_module });
-
-    const field_copy_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/field_copy_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    field_copy_test_module.addImport("implementation", implementation_module);
-    const field_copy_tests = b.addTest(.{ .root_module = field_copy_test_module });
-
-    const tx_admit_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/tx_admit_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    tx_admit_test_module.addImport("implementation", implementation_module);
-    const tx_admit_tests = b.addTest(.{ .root_module = tx_admit_test_module });
-
-    const wifi_init_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/wifi_init_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    wifi_init_test_module.addImport("implementation", implementation_module);
-    const wifi_init_tests = b.addTest(.{ .root_module = wifi_init_test_module });
-
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_frame_tests = b.addRunArtifact(frame_tests);
-    const run_caps_tests = b.addRunArtifact(caps_tests);
-    const run_rpc_wait_tests = b.addRunArtifact(rpc_wait_tests);
-    const run_sta_cfg_tests = b.addRunArtifact(sta_cfg_tests);
-    const run_rx_route_tests = b.addRunArtifact(rx_route_tests);
-    const run_field_copy_tests = b.addRunArtifact(field_copy_tests);
-    const bare_rpc_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/bare_rpc_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    bare_rpc_test_module.addImport("implementation", implementation_module);
-    const bare_rpc_tests = b.addTest(.{ .root_module = bare_rpc_test_module });
-
-    const sta_policy_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/sta_policy_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    sta_policy_test_module.addImport("implementation", implementation_module);
-    const sta_policy_tests = b.addTest(.{ .root_module = sta_policy_test_module });
-
-    const arena_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/arena_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    arena_test_module.addImport("implementation", implementation_module);
-    const arena_tests = b.addTest(.{ .root_module = arena_test_module });
-
-    const run_tx_admit_tests = b.addRunArtifact(tx_admit_tests);
-    const run_wifi_init_tests = b.addRunArtifact(wifi_init_tests);
-    const run_bare_rpc_tests = b.addRunArtifact(bare_rpc_tests);
-    const run_sta_policy_tests = b.addRunArtifact(sta_policy_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_c6link tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_frame_tests.step);
-    test_step.dependOn(&run_caps_tests.step);
-    test_step.dependOn(&run_rpc_wait_tests.step);
-    test_step.dependOn(&run_sta_cfg_tests.step);
-    test_step.dependOn(&run_rx_route_tests.step);
-    test_step.dependOn(&run_field_copy_tests.step);
-    test_step.dependOn(&run_tx_admit_tests.step);
-    test_step.dependOn(&run_wifi_init_tests.step);
-    test_step.dependOn(&run_bare_rpc_tests.step);
-    test_step.dependOn(&run_sta_policy_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
-    test_step.dependOn(&b.addRunArtifact(arena_tests).step);
-    addPumpTests(b, test_step, target, optimize, implementation_module, headers);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump_abi.zig", "tests/pump_abi_test.zig", "pump_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_dispatch_abi.zig", "tests/dispatch_abi_test.zig", "dispatch_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_field_abi.zig", "tests/field_abi_test.zig", "field_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_emit_abi.zig", "tests/emit_abi_test.zig", "emit_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_lifecycle_abi.zig", "tests/lifecycle_abi_test.zig", "lifecycle_abi");
@@ -229,7 +112,7 @@ pub fn build(b: *std.Build) void {
     addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_sta_abi.zig", "tests/sta_abi_test.zig", "sta_abi");
 }
 
-/// A C ABI file that reads the vendored RPC codec types, tested on its own.
+/// An ABI file that reads the RPC codec types, tested on its own.
 fn addCodecAbiTest(
     b: *std.Build,
     test_step: *std.Build.Step,
@@ -245,10 +128,12 @@ fn addCodecAbiTest(
     addVendorHeaders(abi, headers);
     const tests = b.createModule(.{ .root_source_file = b.path(test_source), .target = target, .optimize = optimize });
     tests.addImport(import_name, abi);
+    addHeaders(tests, headers);
+    addVendorHeaders(tests, headers);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tests })).step);
 }
 
-/// A C ABI file that reads the public header, tested on its own.
+/// An ABI file that reads the core handle types, tested on its own.
 fn addHeaderAbiTest(
     b: *std.Build,
     test_step: *std.Build.Step,
@@ -263,62 +148,14 @@ fn addHeaderAbiTest(
     addHeaders(abi, headers);
     const tests = b.createModule(.{ .root_source_file = b.path(test_source), .target = target, .optimize = optimize });
     tests.addImport(import_name, abi);
+    addHeaders(tests, headers);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tests })).step);
 }
 
-/// The private view, once the lazy vendor packages are there.
 fn addVendorHeaders(module: *std.Build.Module, headers: Headers) void {
     if (headers.rpc) |rpc| module.addImport("c6link_rpc_h", rpc);
 }
 
-/// The public and capture views the ABI files read `fw_c6link_t` from.
 fn addHeaders(module: *std.Build.Module, headers: Headers) void {
     module.addImport("c6link_h", headers.public);
-}
-
-/// The poll pump and the frame dispatcher: the loop on a scripted port, and
-/// both C ABI files on a real handle.
-fn addPumpTests(
-    b: *std.Build,
-    test_step: *std.Build.Step,
-    target: std.Build.ResolvedTarget,
-    optimize: std.lang.OptimizeMode,
-    implementation_module: *std.Build.Module,
-    headers: Headers,
-) void {
-    const pump_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/pump_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pump_test_module.addImport("implementation", implementation_module);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pump_test_module })).step);
-
-    const pump_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_c6link_pump_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    addHeaders(pump_abi_module, headers);
-    const pump_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/pump_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    pump_abi_test_module.addImport("pump_abi", pump_abi_module);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = pump_abi_test_module })).step);
-
-    const dispatch_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_c6link_dispatch_abi.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    addHeaders(dispatch_abi_module, headers);
-    const dispatch_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/dispatch_abi_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    dispatch_abi_test_module.addImport("dispatch_abi", dispatch_abi_module);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = dispatch_abi_test_module })).step);
 }

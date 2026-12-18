@@ -7,9 +7,9 @@
 const std = @import("std");
 const c = @import("crypto.zig");
 
-pub const CryptoError = c.CryptoError;
-pub const BackendKind = c.BackendKind;
-pub const OpKind = c.OpKind;
+const CryptoError = c.CryptoError;
+const BackendKind = c.BackendKind;
+const OpKind = c.OpKind;
 
 /// Status codes matching `libs/ra8_hal/src/internal/rsip.zig` & `ra8_err.h`.
 pub const RsipErr = struct {
@@ -48,7 +48,7 @@ comptime {
     if (@sizeOf(RsipHandle) != 1048) @compileError("RsipHandle ABI size mismatch");
 }
 
-/// Hook table matching the C ABI surface of `libs/ra8_hal` RSIP-E50D drivers.
+/// Hook table for `libs/ra8_hal` RSIP-E50D hardware crypto drivers.
 /// Any null hook cleanly defers to `std.crypto` software (when fallback is allowed).
 pub const RsipHooks = struct {
     get_backend: ?*const fn (op: u8) callconv(.c) u8 = null,

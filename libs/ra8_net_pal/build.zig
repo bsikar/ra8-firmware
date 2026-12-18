@@ -1,9 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of `ra8_net_pal`. CMake consumes
-//! the installed static library through the unchanged `inc/ra8_net_pal.h` C
-//! ABI; the `test` step covers the frame ring and the ABI membrane.
+//! Build graph for `ra8_net_pal`; the `test` step covers the frame ring
+//! and the ABI membrane.
 //!
 //! No build options: the Ring-3 `ra8_eth` driver is a link-time seam on both
 //! the host and the target, so nothing about this library is configured at
@@ -55,13 +54,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const internal_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/internal_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    internal_test_module.addImport("implementation", implementation_module);
-    const internal_tests = b.addTest(.{ .root_module = internal_test_module });
+    const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_test_module = b.createModule(.{
         .root_source_file = b.path("tests/abi_test.zig"),

@@ -9,7 +9,7 @@
 
 const header = @import("c6link_rpc_c.zig");
 
-pub const c = header.c;
+const c = header.c;
 
 /// The verdict reported when the answer carries no body or is not a Wi-Fi
 /// answer at all: never a code the co-processor sends for success.

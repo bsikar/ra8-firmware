@@ -8,7 +8,7 @@
 const std = @import("std");
 const ch9 = @import("ch9.zig");
 
-pub const UsbError = ch9.UsbError;
+const UsbError = ch9.UsbError;
 
 /// Parsed standard Device Descriptor (18 bytes).
 pub const DeviceDesc = struct {

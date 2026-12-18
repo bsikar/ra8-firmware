@@ -11,9 +11,9 @@ const desc = @import("../core/descriptor.zig");
 const hcd_mod = @import("../hal/hcd.zig");
 const host_stack = @import("stack.zig");
 
-pub const UsbError = ch9.UsbError;
-pub const HostStack = host_stack.HostStack;
-pub const EnumeratedDevice = host_stack.EnumeratedDevice;
+const UsbError = ch9.UsbError;
+const HostStack = host_stack.HostStack;
+const EnumeratedDevice = host_stack.EnumeratedDevice;
 
 /// Hub class feature selectors (USB 2.0 Table 11-17).
 pub const HubFeature = enum(u16) {

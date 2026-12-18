@@ -1,10 +1,6 @@
 {
   "test_roots": [
-    "tests/fake_test.zig",
-    "tests/pool_test.zig",
-    "tests/guard_test.zig",
-    "tests/psa_map_test.zig",
-    "tests/facade_test.zig"
+    "src/internal/facade.zig"
   ],
   "covered_sources": [
     "src/internal/backend_fake.zig",
@@ -17,12 +13,7 @@
     "src/internal/psa_map.zig",
     "src/internal/standalone_build_config.zig",
     "src/internal/vocab.zig",
-    "src/fw_psa_crypto_abi.zig",
-    "tests/facade_test.zig",
-    "tests/fake_test.zig",
-    "tests/guard_test.zig",
-    "tests/pool_test.zig",
-    "tests/psa_map_test.zig"
+    "src/fw_psa_crypto_abi.zig"
   ],
   "standalone_source_args": {
     "src/internal/facade.zig": [

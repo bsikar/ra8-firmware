@@ -19,7 +19,7 @@ pub const CryptoError = error{
     EntropyUnavailable,
 };
 
-/// Mirrors `ra8_rsip_backend_t` in `libs/ra8_hal/inc/ra8_rsip_core.h`.
+/// Hardware RSIP crypto backend descriptor (`ra8_rsip_backend_t`).
 pub const BackendKind = enum(u8) {
     unsupported = 0,
     software = 1,

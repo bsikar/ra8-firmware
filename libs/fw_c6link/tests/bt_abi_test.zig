@@ -9,7 +9,7 @@
 const std = @import("std");
 const bt = @import("bt_abi");
 
-const c = bt.c;
+const c = @import("c6link_rpc_h");
 
 const Code = struct {
     pub const ok: u16 = 0;

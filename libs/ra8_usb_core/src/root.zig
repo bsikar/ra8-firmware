@@ -54,3 +54,9 @@ comptime {
     _ = sim.wire_bus;
     _ = sim.virtual_hub;
 }
+
+// --- tests ---
+
+test {
+    _ = ra8_hal_adapter;
+}
