@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_eth.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_eth_compat");
 const soc = @import("soc_ra8");
 
 const k_eth_fill_undersize: u8 = 0xA5;

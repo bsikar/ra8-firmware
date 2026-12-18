@@ -6,7 +6,7 @@
 //! `priv_ra8_esp_hosted_fmt_vformat` across all MC/DC vectors.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_fmt_digits_cap: usize = 32;
 const k_t_fmt_line_cap: usize = 256;

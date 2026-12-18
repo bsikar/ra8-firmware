@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_port_constants.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_periph_compat");
 
 test "LED constants decode correctly" {
     try std.testing.expectEqual(c.k_ra8_port_6, c.RA8_PIN_PORT(c.k_ra8_pin_led1));

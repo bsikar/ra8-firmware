@@ -443,5 +443,4 @@ tests/support/inc/ra8_test_output.h
 tests/support/inc/ssie_test_util.h
 tests/support/inc/unity_minimal.h
 tests/wireless/inc/nimble_host/nimble/nimble_npl_os.h
-tools/mkbookimg/inc/mkbookimg_names.h
 tools/vela/generated/ra8_npu_model_addk_fake.h

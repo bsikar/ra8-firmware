@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_lx_fs_backend.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("special_host_test_compat");
 
 const k_lxfsbe_sector_bytes: u32 = 512;
 const k_lxfsbe_erased_byte: u8 = 0xFF;

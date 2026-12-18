@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_appimg_verify.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const fw_app = @import("fw_app");
 
 extern fn ra8_appimg_ed25519_verify(

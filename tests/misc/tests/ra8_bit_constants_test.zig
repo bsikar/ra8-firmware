@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_bit_constants.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 
 test "bit positions are monotonic" {
     try std.testing.expectEqual(0, c.k_ra8_bit_0);

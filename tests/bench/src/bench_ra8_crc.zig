@@ -4,7 +4,7 @@
 //! Microbenchmark: CRC-32 (IEEE 802.3) over 1 KiB / 16 KiB / 1 MiB.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("fuzz_bench_test_compat");
 
 const k_crc_impossible_result: u32 = 0xDEADBEEF;
 const k_bench_crc_1k: u32 = 1024;

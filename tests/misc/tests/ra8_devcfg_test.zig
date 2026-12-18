@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_devcfg.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const ra8_devcfg = @import("ra8_devcfg");
 
 const k_dc_region: usize = 448;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_embedded_fonts.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_test_compat");
 
 const k_fonts_fill_garbage: u8 = 0xA5;
 const k_tef_epub_cap: usize = 65536;
@@ -88,7 +88,7 @@ fn buildFontEpub() !void {
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", c.k_fixture_ahem, c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
+        c.mz_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", c.fixtureAhemPtr(), c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
     );
 
     var heap_buf: ?*anyopaque = null;
@@ -125,7 +125,7 @@ test "embedded_fonts: enumerate + extract" {
     try std.testing.expectEqual(c.k_ra8_ok, c.epub_get_embedded_font(&book, 0, &s_extracted_font, s_extracted_font.len, &got));
     try std.testing.expectEqual(@as(usize, c.k_fixture_ahem_len), got);
     try std.testing.expectEqual(
-        tefCrc32(c.k_fixture_ahem[0..c.k_fixture_ahem_len]),
+        tefCrc32(c.fixtureAhemSlice()),
         tefCrc32(s_extracted_font[0..got]),
     );
 
@@ -148,7 +148,7 @@ test "embedded_fonts: bind + measure + mcdc" {
         c.reflow_init(
             k_tef_viewport_w,
             k_tef_viewport_h,
-            c.k_fixture_ahem,
+            c.fixtureAhemPtr(),
             c.k_fixture_ahem_len,
             k_tef_font_px,
             k_tef_body_color,
@@ -159,7 +159,7 @@ test "embedded_fonts: bind + measure + mcdc" {
     defer _ = c.reflow_close(&s_engine);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.reflow_bind_font(&s_engine, &s_extracted_font, got));
-    try std.testing.expectEqual(@as([*c]const u8, &s_extracted_font), s_engine.font_data);
+    try std.testing.expectEqual(@as(?[*]const u8, &s_extracted_font), s_engine.font_data);
     try std.testing.expectEqual(got, s_engine.font_len);
 
     const advance = try privFirstAdvance();
@@ -170,9 +170,9 @@ test "embedded_fonts: bind + measure + mcdc" {
     s_tagged_corrupt[1] = 0x01;
 
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.reflow_bind_font(&s_engine, &s_garbage, s_garbage.len));
-    try std.testing.expectEqual(@as([*c]const u8, &s_extracted_font), s_engine.font_data);
+    try std.testing.expectEqual(@as(?[*]const u8, &s_extracted_font), s_engine.font_data);
     try std.testing.expectEqual(c.k_ra8_err_not_supported, c.reflow_bind_font(&s_engine, &s_tagged_corrupt, s_tagged_corrupt.len));
-    try std.testing.expectEqual(@as([*c]const u8, &s_extracted_font), s_engine.font_data);
+    try std.testing.expectEqual(@as(?[*]const u8, &s_extracted_font), s_engine.font_data);
 
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.reflow_bind_font(null, &s_extracted_font, got));
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.reflow_bind_font(&s_engine, null, got));

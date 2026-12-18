@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_port.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_port_channel_last_ok: u8 = 9;
 const k_t_port_channel_first_bad: u8 = 10;

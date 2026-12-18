@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_touch.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 const ra8_io = @import("ra8_io");
 
 const k_t_point_cap: usize = 5;

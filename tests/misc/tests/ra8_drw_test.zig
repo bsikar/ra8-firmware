@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_drw.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const soc = @import("soc_ra8");
 
 const k_drw_probe_irqctl: u16 = 0xABCD;

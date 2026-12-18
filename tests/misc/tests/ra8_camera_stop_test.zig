@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_camera_stop.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part1_test_compat");
 const cam = @import("fw_camera");
 
 const k_stop_width: u16 = 16;

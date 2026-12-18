@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_rtos.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_rtos_exhaustion_period_ms: c_int = 10;
 const k_t_rtos_ticks_pre_wrap: u32 = 0xFFFFFF00;

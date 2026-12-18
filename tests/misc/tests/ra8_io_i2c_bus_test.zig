@@ -4,8 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_io_i2c_bus.c`.
 
 const std = @import("std");
-const c = @import("c");
-const ra8_io = @import("ra8_io");
+const c = @import("misc_part2_periph_compat");
 const soc = @import("soc_ra8");
 
 const k_test_riic_ch: u8 = 0;
@@ -89,10 +88,10 @@ test "ra8_io_i2c_bus: binder NULL / channel-range rejection" {
     internalPrep();
 
     var bus: c.ra8_io_i2c_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(null, k_test_riic_ch));
-    try std.testing.expectEqual(c.k_ra8_err_null_ptr, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(null, k_test_i3c_ch));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(@ptrCast(&bus), k_test_riic_ch_oor));
-    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_test_i3c_ch_oor));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_i2c_bus_bind_riic(null, k_test_riic_ch));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_i2c_bus_bind_i3c_compat(null, k_test_i3c_ch));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_i2c_bus_bind_riic(&bus, k_test_riic_ch_oor));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.ra8_io_i2c_bus_bind_i3c_compat(&bus, k_test_i3c_ch_oor));
 
     var rx: u8 = 0;
     try std.testing.expectEqual(
@@ -100,8 +99,8 @@ test "ra8_io_i2c_bus: binder NULL / channel-range rejection" {
         c.ra8_io_i2c_bus_read(&bus, k_test_periph_7b, &rx, 1),
     );
 
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(@ptrCast(&bus), k_test_riic_ch));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_test_i3c_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_riic(&bus, k_test_riic_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c_compat(&bus, k_test_i3c_ch));
 }
 
 test "ra8_io_i2c_bus: RIIC write / read / transfer forward" {
@@ -109,7 +108,7 @@ test "ra8_io_i2c_bus: RIIC write / read / transfer forward" {
     try internalBringUpRiic();
 
     var bus: c.ra8_io_i2c_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(@ptrCast(&bus), k_test_riic_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_riic(&bus, k_test_riic_ch));
     const reg = soc.i2c.ra8_i2c_regs(k_test_riic_ch).?;
 
     try std.testing.expectEqual(
@@ -141,7 +140,7 @@ test "ra8_io_i2c_bus: I3C-compat write / read / transfer forward" {
     try internalBringUpI3cCompat();
 
     var bus: c.ra8_io_i2c_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_test_i3c_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c_compat(&bus, k_test_i3c_ch));
     const reg = soc.i3c_i2c.i3c_i2c_regs(k_test_i3c_ch).?;
 
     try std.testing.expectEqual(
@@ -182,7 +181,7 @@ test "ra8_io_i2c_bus_as_ops: seam trampolines forward + guard" {
     try internalBringUpRiic();
 
     var bus: c.ra8_io_i2c_bus_t = .{};
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_riic.ra8_io_i2c_bus_bind_riic(@ptrCast(&bus), k_test_riic_ch));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_riic(&bus, k_test_riic_ch));
 
     var ops: c.ra8_i2c_bus_ops_t = .{};
     try std.testing.expectEqual(c.k_ra8_err_null_ptr, c.ra8_io_i2c_bus_as_ops(&bus, null));

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_longstrip_drw_parity.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 const hal = @import("ra8_hal");
 
 const k_p_fb_addr: usize = c.k_ra8_board_sdram_base;

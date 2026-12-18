@@ -7,7 +7,7 @@
 //! and default SPI configuration.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("misc_part2_esp_compat");
 
 const k_t_osi_payload_bytes: usize = 4;
 const k_t_osi_base_cap: usize = 32;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_parity.c`.
 
 const std = @import("std");
-const c = @import("c");
+const c = @import("graphics_test_compat");
 
 const k_byte_mask: u32 = 0xFF;
 
