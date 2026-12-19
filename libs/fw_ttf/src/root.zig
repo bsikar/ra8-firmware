@@ -37,11 +37,11 @@ pub const BitmapBox = struct {
     y1: i32,
 
     pub inline fn width(self: BitmapBox) u32 {
-        return if (self.x1 > self.x0) @intCast(self.x1 - self.x0) else 0;
+        return if (self.x1 > self.x0) @intCast(@as(i64, self.x1) - @as(i64, self.x0)) else 0;
     }
 
     pub inline fn height(self: BitmapBox) u32 {
-        return if (self.y1 > self.y0) @intCast(self.y1 - self.y0) else 0;
+        return if (self.y1 > self.y0) @intCast(@as(i64, self.y1) - @as(i64, self.y0)) else 0;
     }
 
     pub inline fn isEmpty(self: BitmapBox) bool {
