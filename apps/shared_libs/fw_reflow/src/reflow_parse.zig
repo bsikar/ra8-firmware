@@ -263,6 +263,12 @@ pub const tokenize = @import("reflow_tokenize.zig");
 pub const unicode = @import("reflow_unicode.zig");
 pub const bidi = @import("reflow_bidi.zig");
 pub const opentype = @import("reflow_opentype.zig");
+pub const hyphen = @import("reflow_hyphen.zig");
+pub const knuth_plass = @import("reflow_knuth_plass.zig");
+pub const vertical = @import("reflow_vertical.zig");
+pub const ruby = @import("reflow_ruby.zig");
+pub const table_blocks = @import("reflow_table_blocks.zig");
+pub const footnote = @import("reflow_footnote.zig");
 
 comptime {
     _ = k_ra8_ok;
@@ -273,6 +279,12 @@ comptime {
     _ = unicode;
     _ = bidi;
     _ = opentype;
+    _ = hyphen;
+    _ = knuth_plass;
+    _ = vertical;
+    _ = ruby;
+    _ = table_blocks;
+    _ = footnote;
     _ = shape;
     _ = imgdec;
     _ = cache;

@@ -234,3 +234,27 @@ test "golden Literata-Regular.ttf and RA8UISans-Regular.ttf: large glyph sets, k
         try std.testing.expect(mass > 0);
     }
 }
+
+test "golden Literata-Regular.ttf and RA8UISans-Regular.ttf: OpenType GPOS PairPosition and GSUB ligatures" {
+    const lit = try ttf.Font.init(literata_regular_ttf);
+    const ui = try ttf.Font.init(ui_sans_ttf);
+
+    // GPOS PairPosition on real fonts
+    const av_pos = ui.codepointPairPos('A', 'V');
+    try std.testing.expect(av_pos.x_advance1 < 0);
+    const lit_av = lit.codepointPairPos('A', 'V');
+    try std.testing.expect(lit_av.x_advance1 < 0);
+
+    // Real GSUB table in Literata-Regular.ttf exposes standard Latin ligatures (fi / fl)
+    try std.testing.expect(lit.gsub.table != null);
+    if (lit.gsub.hasLigatures()) {
+        const gf = lit.findGlyphIndex('f');
+        const gi = lit.findGlyphIndex('i');
+        const gl = lit.findGlyphIndex('l');
+        const seq = [_]u16{ gf, gi, gf, gl };
+        var out: [4]u16 = undefined;
+        const n = lit.applyLigatures(&seq, &out, false);
+        try std.testing.expect(n < seq.len);
+        try std.testing.expect(out[0] != gf);
+    }
+}

@@ -25,6 +25,9 @@ pub const tag_glyf = r.tagU32("glyf");
 pub const tag_cmap = r.tagU32("cmap");
 pub const tag_kern = r.tagU32("kern");
 pub const tag_gpos = r.tagU32("GPOS");
+pub const tag_gsub = r.tagU32("GSUB");
+pub const tag_vhea = r.tagU32("vhea");
+pub const tag_vmtx = r.tagU32("vmtx");
 pub const tag_os2 = r.tagU32("OS/2");
 
 /// Font-unit bounding box (`y` increases upward in font space).
@@ -55,6 +58,21 @@ pub const Os2Metrics = struct {
 pub const HMetrics = struct {
     advance_width: u16,
     left_side_bearing: i16,
+};
+
+/// Per-glyph vertical metrics in font units (from `vmtx`).
+pub const GlyphVMetrics = struct {
+    advance_height: u16,
+    top_side_bearing: i16,
+};
+
+/// Parsed `vhea` table summary.
+pub const Vhea = struct {
+    ascent: i16,
+    descent: i16,
+    line_gap: i16,
+    advance_height_max: u16,
+    num_of_long_ver_metrics: u16,
 };
 
 /// Parsed `head` table summary.
@@ -184,6 +202,9 @@ pub const Tables = struct {
     cmap: []const u8,
     kern: ?[]const u8 = null,
     gpos: ?[]const u8 = null,
+    gsub: ?[]const u8 = null,
+    vhea: ?[]const u8 = null,
+    vmtx: ?[]const u8 = null,
     os2: ?[]const u8 = null,
 };
 
@@ -210,6 +231,9 @@ pub fn parseTables(data: []const u8, font_offset: u32) Error!Tables {
     var cmap: ?[]const u8 = null;
     var kern: ?[]const u8 = null;
     var gpos: ?[]const u8 = null;
+    var gsub: ?[]const u8 = null;
+    var vhea: ?[]const u8 = null;
+    var vmtx: ?[]const u8 = null;
     var os2: ?[]const u8 = null;
 
     var i: usize = 0;
@@ -238,6 +262,12 @@ pub fn parseTables(data: []const u8, font_offset: u32) Error!Tables {
             kern = slice;
         } else if (tag == tag_gpos) {
             gpos = slice;
+        } else if (tag == tag_gsub) {
+            gsub = slice;
+        } else if (tag == tag_vhea) {
+            vhea = slice;
+        } else if (tag == tag_vmtx) {
+            vmtx = slice;
         } else if (tag == tag_os2) {
             os2 = slice;
         }
@@ -253,6 +283,9 @@ pub fn parseTables(data: []const u8, font_offset: u32) Error!Tables {
         .cmap = cmap orelse return error.MissingRequiredTable,
         .kern = kern,
         .gpos = gpos,
+        .gsub = gsub,
+        .vhea = vhea,
+        .vmtx = vmtx,
         .os2 = os2,
     };
 }
@@ -407,4 +440,48 @@ pub fn glyphByteRange(
     };
     if (start > end or end > glyf_len) return error.InvalidTable;
     return .{ .start = start, .end = end };
+}
+
+/// Parse optional vertical header (`vhea`) table. Returns `null` if malformed.
+pub fn parseVhea(vhea_bytes: []const u8) ?Vhea {
+    if (vhea_bytes.len < 36) return null;
+    const rd = Reader.init(vhea_bytes);
+    const num_ver = rd.u16At(34) catch return null;
+    if (num_ver == 0) return null;
+    return .{
+        .ascent = rd.i16At(4) catch return null,
+        .descent = rd.i16At(6) catch return null,
+        .line_gap = rd.i16At(8) catch return null,
+        .advance_height_max = rd.u16At(10) catch return null,
+        .num_of_long_ver_metrics = num_ver,
+    };
+}
+
+/// Look up vertical advance height and top side bearing for `glyph_id` from `vmtx`.
+pub fn glyphVMetrics(
+    vmtx_bytes: []const u8,
+    num_v_metrics: u16,
+    num_glyphs: u16,
+    glyph_id: u16,
+    fallback_advance: u16,
+) GlyphVMetrics {
+    if (glyph_id >= num_glyphs or num_v_metrics == 0) {
+        return .{ .advance_height = fallback_advance, .top_side_bearing = 0 };
+    }
+    const rd = Reader.init(vmtx_bytes);
+    if (glyph_id < num_v_metrics) {
+        const off = @as(usize, glyph_id) * 4;
+        return .{
+            .advance_height = rd.u16At(off) catch fallback_advance,
+            .top_side_bearing = rd.i16At(off + 2) catch 0,
+        };
+    }
+    const last_adv_off = @as(usize, num_v_metrics - 1) * 4;
+    const adv = rd.u16At(last_adv_off) catch fallback_advance;
+    const tsb_off = @as(usize, num_v_metrics) * 4 + @as(usize, glyph_id - num_v_metrics) * 2;
+    const tsb = rd.i16At(tsb_off) catch 0;
+    return .{
+        .advance_height = adv,
+        .top_side_bearing = tsb,
+    };
 }
