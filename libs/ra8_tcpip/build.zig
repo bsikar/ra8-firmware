@@ -84,6 +84,8 @@ fn addUnitTests(
         "tests/icmp_udp_test.zig",
         "tests/dhcp_dns_test.zig",
         "tests/virtual_net_test.zig",
+        "tests/tcp_torture_test.zig",
+        "tests/resilience_stress_test.zig",
         "tests/fuzz_test.zig",
     };
     for (roots) |root| {

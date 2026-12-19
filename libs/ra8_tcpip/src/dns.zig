@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const types = @import("types.zig");
+const ipv6 = @import("ipv6.zig");
 
 pub const dns_port: u16 = 53;
 pub const header_len: usize = 12;
@@ -202,6 +203,38 @@ pub fn buildResponseA(
     return pos + 16;
 }
 
+/// Build a minimal single-answer `AAAA` DNS response packet (RFC 3596).
+pub fn buildSingleAaaaResponse(
+    out: []u8,
+    id: u16,
+    hostname: []const u8,
+    addr: ipv6.Ipv6Addr,
+    ttl_s: u32,
+) types.Error!usize {
+    if (out.len < header_len + 36) return error.BufferTooSmall;
+    std.mem.writeInt(u16, out[0..2], id, .big);
+    std.mem.writeInt(u16, out[2..4], 0x8180, .big);
+    std.mem.writeInt(u16, out[4..6], 1, .big);
+    std.mem.writeInt(u16, out[6..8], 1, .big);
+    std.mem.writeInt(u16, out[8..10], 0, .big);
+    std.mem.writeInt(u16, out[10..12], 0, .big);
+
+    const qname_len = try encodeName(out[header_len..], hostname);
+    var pos = header_len + qname_len;
+    if (pos + 4 + 28 > out.len) return error.BufferTooSmall;
+    std.mem.writeInt(u16, out[pos..][0..2], @backingInt(QType.aaaa), .big);
+    std.mem.writeInt(u16, out[pos + 2 ..][0..2], class_in, .big);
+    pos += 4;
+
+    std.mem.writeInt(u16, out[pos..][0..2], 0xc00c, .big);
+    std.mem.writeInt(u16, out[pos + 2 ..][0..2], @backingInt(QType.aaaa), .big);
+    std.mem.writeInt(u16, out[pos + 4 ..][0..2], class_in, .big);
+    std.mem.writeInt(u32, out[pos + 6 ..][0..4], ttl_s, .big);
+    std.mem.writeInt(u16, out[pos + 10 ..][0..2], 16, .big);
+    @memcpy(out[pos + 12 .. pos + 28], &addr.bytes);
+    return pos + 28;
+}
+
 /// Parse a DNS response header and extract IPv4 `A` records into `out_addrs`.
 pub fn parseResponse(
     packet: []const u8,
@@ -267,6 +300,76 @@ pub fn parseResponse(
     };
 }
 
+/// Parse a DNS response header and extract IPv6 `AAAA` records (RFC 3596).
+pub fn parseResponseV6(
+    packet: []const u8,
+    expected_id: ?u16,
+    out_addrs: []ipv6.Ipv6Addr,
+) types.Error!ParsedResponse {
+    if (packet.len < header_len) return error.MalformedPacket;
+    const hdr: Header = .{
+        .id = std.mem.readInt(u16, packet[0..2], .big),
+        .flags = std.mem.readInt(u16, packet[2..4], .big),
+        .qdcount = std.mem.readInt(u16, packet[4..6], .big),
+        .ancount = std.mem.readInt(u16, packet[6..8], .big),
+        .nscount = std.mem.readInt(u16, packet[8..10], .big),
+        .arcount = std.mem.readInt(u16, packet[10..12], .big),
+    };
+    if (!hdr.isResponse()) return error.MalformedPacket;
+    if (expected_id) |want| {
+        if (hdr.id != want) return error.MalformedPacket;
+    }
+
+    var pos: usize = header_len;
+    if (hdr.qdcount > 16) return error.MalformedPacket;
+    for (0..hdr.qdcount) |_| {
+        const dec = try decodeName(packet, pos, null);
+        pos = dec.next_offset;
+        if (pos + 4 > packet.len) return error.MalformedPacket;
+        pos += 4;
+    }
+
+    var addr_count: usize = 0;
+    var min_ttl: u32 = std.math.maxInt(u32);
+    const max_answers = @min(@as(usize, hdr.ancount), 64);
+    for (0..max_answers) |_| {
+        if (pos >= packet.len) return error.MalformedPacket;
+        const dec = try decodeName(packet, pos, null);
+        pos = dec.next_offset;
+        if (pos + 10 > packet.len) return error.MalformedPacket;
+        const rtype: QType = @fromBackingInt(@intCast(std.mem.readInt(u16, packet[pos..][0..2], .big)));
+        const rclass = std.mem.readInt(u16, packet[pos + 2 ..][0..2], .big);
+        const ttl = std.mem.readInt(u32, packet[pos + 4 ..][0..4], .big);
+        const rdlength = std.mem.readInt(u16, packet[pos + 8 ..][0..2], .big);
+        pos += 10;
+        if (pos + rdlength > packet.len) return error.MalformedPacket;
+
+        if (rtype == .aaaa and rclass == class_in and rdlength == 16) {
+            if (addr_count < out_addrs.len) {
+                out_addrs[addr_count] = ipv6.Ipv6Addr.fromBytes(packet[pos..][0..16].*);
+                addr_count += 1;
+            }
+            if (ttl < min_ttl) min_ttl = ttl;
+        } else if (rtype == .cname and rclass == class_in) {
+            _ = try decodeName(packet, pos, null);
+        }
+        pos += rdlength;
+    }
+
+    return .{
+        .id = hdr.id,
+        .rcode = hdr.rcode(),
+        .addr_count = addr_count,
+        .min_ttl_s = if (addr_count > 0) min_ttl else 0,
+    };
+}
+
+pub const QueryStatusV6 = union(enum) {
+    pending,
+    resolved: ipv6.Ipv6Addr,
+    failed: types.Error,
+};
+
 pub const QueryHandle = struct {
     index: u8,
     id: u16,
@@ -292,12 +395,14 @@ pub const DnsResolver = struct {
     const PendingQuery = struct {
         active: bool = false,
         done: bool = false,
+        qtype: QType = .a,
         id: u16 = 0,
         name_len: u8 = 0,
         name: [max_name_len]u8 = @splat(0),
         sent_count: u8 = 0,
         last_tx_ms: u64 = 0,
         result_ip: ?types.Ipv4Addr = null,
+        result_ip6: ?ipv6.Ipv6Addr = null,
         err: ?types.Error = null,
     };
 
@@ -309,10 +414,20 @@ pub const DnsResolver = struct {
         expires_at_ms: u64 = 0,
     };
 
+    const CacheEntryV6 = struct {
+        valid: bool = false,
+        name_len: u8 = 0,
+        name: [max_name_len]u8 = @splat(0),
+        ip: ipv6.Ipv6Addr = ipv6.Ipv6Addr.unspecified,
+        expires_at_ms: u64 = 0,
+    };
+
     pending: [max_pending]PendingQuery = @splat(.{}),
     cache: [cache_size]CacheEntry = @splat(.{}),
+    cache_v6: [cache_size]CacheEntryV6 = @splat(.{}),
     next_id: u16 = 0x1000,
     next_cache_evict: usize = 0,
+    next_cache_v6_evict: usize = 0,
 
     pub fn init(seed_id: u16) DnsResolver {
         return .{ .next_id = if (seed_id == 0) 0x1000 else seed_id };
@@ -329,7 +444,26 @@ pub const DnsResolver = struct {
         return null;
     }
 
+    pub fn lookupCacheV6(self: *const DnsResolver, hostname: []const u8, now_ms: u64) ?ipv6.Ipv6Addr {
+        for (&self.cache_v6) |*entry| {
+            if (!entry.valid) continue;
+            if (now_ms >= entry.expires_at_ms) continue;
+            if (asciiEqlIgnoreCase(entry.name[0..entry.name_len], hostname)) {
+                return entry.ip;
+            }
+        }
+        return null;
+    }
+
     pub fn startQuery(self: *DnsResolver, hostname: []const u8, now_ms: u64) types.Error!QueryHandle {
+        return self.startQueryTyped(hostname, .a, now_ms);
+    }
+
+    pub fn startQueryAaaa(self: *DnsResolver, hostname: []const u8, now_ms: u64) types.Error!QueryHandle {
+        return self.startQueryTyped(hostname, .aaaa, now_ms);
+    }
+
+    fn startQueryTyped(self: *DnsResolver, hostname: []const u8, qtype: QType, now_ms: u64) types.Error!QueryHandle {
         if (hostname.len == 0 or hostname.len > max_name_len) return error.NameTooLong;
         var probe_wire: [max_wire_name_len]u8 = undefined;
         _ = try encodeName(&probe_wire, hostname);
@@ -343,6 +477,7 @@ pub const DnsResolver = struct {
                 slot.* = .{
                     .active = true,
                     .done = false,
+                    .qtype = qtype,
                     .id = id,
                     .name_len = @intCast(hostname.len),
                     .sent_count = 0,
@@ -350,9 +485,16 @@ pub const DnsResolver = struct {
                 };
                 @memcpy(slot.name[0..hostname.len], hostname);
 
-                if (self.lookupCache(hostname, now_ms)) |cached_ip| {
-                    slot.done = true;
-                    slot.result_ip = cached_ip;
+                if (qtype == .a) {
+                    if (self.lookupCache(hostname, now_ms)) |cached_ip| {
+                        slot.done = true;
+                        slot.result_ip = cached_ip;
+                    }
+                } else if (qtype == .aaaa) {
+                    if (self.lookupCacheV6(hostname, now_ms)) |cached_ip6| {
+                        slot.done = true;
+                        slot.result_ip6 = cached_ip6;
+                    }
                 }
                 return .{ .index = @intCast(i), .id = id };
             }
@@ -364,6 +506,13 @@ pub const DnsResolver = struct {
         const slot = try self.getSlotConst(handle);
         if (!slot.done) return .pending;
         if (slot.result_ip) |ip| return .{ .resolved = ip };
+        return .{ .failed = slot.err orelse error.NoAnswer };
+    }
+
+    pub fn queryStatusV6(self: *const DnsResolver, handle: QueryHandle) types.Error!QueryStatusV6 {
+        const slot = try self.getSlotConst(handle);
+        if (!slot.done) return .pending;
+        if (slot.result_ip6) |ip6| return .{ .resolved = ip6 };
         return .{ .failed = slot.err orelse error.NoAnswer };
     }
 
@@ -379,6 +528,21 @@ pub const DnsResolver = struct {
 
         for (&self.pending) |*slot| {
             if (!slot.active or slot.done or slot.id != resp_id) continue;
+            if (slot.qtype == .aaaa) {
+                var addrs6: [4]ipv6.Ipv6Addr = undefined;
+                const parsed = try parseResponseV6(payload, resp_id, &addrs6);
+                slot.done = true;
+                if (parsed.rcode != 0 or parsed.addr_count == 0) {
+                    slot.err = error.NoAnswer;
+                    return true;
+                }
+                slot.result_ip6 = addrs6[0];
+                if (parsed.min_ttl_s > 0) {
+                    const ttl_ms: u64 = @as(u64, parsed.min_ttl_s) * 1_000;
+                    self.insertCacheV6(slot.name[0..slot.name_len], addrs6[0], now_ms +| ttl_ms);
+                }
+                return true;
+            }
             var addrs: [4]types.Ipv4Addr = undefined;
             const parsed = try parseResponse(payload, resp_id, &addrs);
             slot.done = true;
@@ -408,12 +572,40 @@ pub const DnsResolver = struct {
                 slot.err = error.Timeout;
                 continue;
             }
-            const len = try buildQuery(out_payload, slot.id, slot.name[0..slot.name_len], .a);
+            const len = try buildQuery(out_payload, slot.id, slot.name[0..slot.name_len], slot.qtype);
             slot.sent_count += 1;
             slot.last_tx_ms = now_ms;
             return .{ .len = len };
         }
         return null;
+    }
+
+    fn insertCacheV6(self: *DnsResolver, name: []const u8, ip: ipv6.Ipv6Addr, expires_at_ms: u64) void {
+        if (name.len > max_name_len) return;
+        for (&self.cache_v6) |*entry| {
+            if (entry.valid and asciiEqlIgnoreCase(entry.name[0..entry.name_len], name)) {
+                entry.ip = ip;
+                entry.expires_at_ms = expires_at_ms;
+                return;
+            }
+        }
+        for (&self.cache_v6) |*entry| {
+            if (!entry.valid) {
+                entry.valid = true;
+                entry.name_len = @intCast(name.len);
+                @memcpy(entry.name[0..name.len], name);
+                entry.ip = ip;
+                entry.expires_at_ms = expires_at_ms;
+                return;
+            }
+        }
+        const victim = &self.cache_v6[self.next_cache_v6_evict];
+        self.next_cache_v6_evict = (self.next_cache_v6_evict + 1) % cache_size;
+        victim.valid = true;
+        victim.name_len = @intCast(name.len);
+        @memcpy(victim.name[0..name.len], name);
+        victim.ip = ip;
+        victim.expires_at_ms = expires_at_ms;
     }
 
     fn insertCache(self: *DnsResolver, name: []const u8, ip: types.Ipv4Addr, expires_at_ms: u64) void {
@@ -467,4 +659,34 @@ fn asciiEqlIgnoreCase(a: []const u8, b: []const u8) bool {
         if (la != lb) return false;
     }
     return true;
+}
+
+// --- tests ---
+
+const testing = std.testing;
+
+test "DNS AAAA query build, response parse, resolver state, and v6 TTL cache" {
+    var resolver = DnsResolver.init(0x4200);
+    const q = try resolver.startQueryAaaa("ipv6.example.org", 100);
+    var qbuf: [256]u8 = undefined;
+    const tx = (try resolver.poll(&qbuf, 100)).?;
+    try testing.expect(tx.len > header_len);
+
+    const want_ip6 = try ipv6.Ipv6Addr.parse("2001:db8:dead:beef::1");
+    var rbuf: [256]u8 = undefined;
+    const rlen = try buildSingleAaaaResponse(&rbuf, q.id, "ipv6.example.org", want_ip6, 120);
+    try testing.expect(try resolver.handleResponse(rbuf[0..rlen], 150));
+
+    switch (try resolver.queryStatusV6(q)) {
+        .resolved => |got| try testing.expect(got.eql(want_ip6)),
+        else => return error.TestUnexpectedResult,
+    }
+    try resolver.releaseQuery(q);
+
+    // Second query within TTL hits v6 cache immediately.
+    const q2 = try resolver.startQueryAaaa("IPV6.EXAMPLE.ORG", 5000);
+    switch (try resolver.queryStatusV6(q2)) {
+        .resolved => |got| try testing.expect(got.eql(want_ip6)),
+        else => return error.TestUnexpectedResult,
+    }
 }
