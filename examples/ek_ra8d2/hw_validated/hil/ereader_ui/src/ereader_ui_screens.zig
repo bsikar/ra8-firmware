@@ -1,7 +1,7 @@
 //! Library + Reading rendering and in-content navigation for ereader_ui.
 
 const std = @import("std");
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const pageturn = @import("er_pageturn.zig");
 const fig = @import("figure_fixture.zig");

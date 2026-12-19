@@ -1,6 +1,6 @@
 //! Host-side self-test ladder for usb_selftest_hid.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const con = @import("usb_selftest_hid_console.zig");
 
 const k_phase_init: u32 = 1;

@@ -6,7 +6,7 @@
 //! verbose sections, insufficient workspaces, and sink failure propagation.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 
 const k_test_atlas_size: usize = 68;

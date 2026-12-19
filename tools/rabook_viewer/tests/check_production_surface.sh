@@ -53,7 +53,7 @@ fi
 
 # Portable core TUs must remain free of POSIX descriptor and stdlib/stdio headers.
 for core in \
-  "$tool_root/src/viewer_abi.zig" \
+  "$tool_root/src/viewer_api.zig" \
   "$tool_root/src/ra8_viewer_reader.zig" \
   "$tool_root/src/ra8_viewer_comic.zig" \
   "$tool_root/src/ra8_viewer_jof.zig" \

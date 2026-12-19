@@ -1,7 +1,7 @@
 //! Interactive fw_widget + fw_app launcher on the live GLCDC panel.
 
 const std = @import("std");
-const abi = @import("widget_abi.zig");
+const abi = @import("widget_api.zig");
 
 const k_fb_w: u16 = 512;
 const k_fb_h: u16 = 512;

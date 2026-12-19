@@ -96,13 +96,13 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
     const deps = buildDeps(b, target, optimize);
 
-    const fmt_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/fmt_abi.zig"),
+    const fmt_stream_mod = b.createModule(.{
+        .root_source_file = b.path("src/fmt_stream.zig"),
         .target = target,
         .optimize = optimize,
     });
-    fmt_abi_mod.addImport("fw_core", deps.core_mod);
-    fmt_abi_mod.addImport("fw_mem", deps.mem_mod);
+    fmt_stream_mod.addImport("fw_core", deps.core_mod);
+    fmt_stream_mod.addImport("fw_mem", deps.mem_mod);
 
     const internal_types_mod = b.createModule(.{
         .root_source_file = b.path("src/internal_types.zig"),
@@ -110,7 +110,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     internal_types_mod.addImport("fw_core", deps.core_mod);
-    internal_types_mod.addImport("fmt_abi", fmt_abi_mod);
+    internal_types_mod.addImport("fmt_stream", fmt_stream_mod);
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),
@@ -119,7 +119,7 @@ pub fn build(b: *std.Build) void {
         .sanitize_c = .off,
     });
     mod.link_libc = true;
-    mod.addImport("fmt_abi", fmt_abi_mod);
+    mod.addImport("fmt_stream", fmt_stream_mod);
     mod.addImport("internal_types", internal_types_mod);
     linkEngineDeps(mod, deps, true, false);
     const exe = b.addExecutable(.{ .name = "rabook_imagepack", .root_module = mod });
@@ -133,11 +133,11 @@ pub fn build(b: *std.Build) void {
     });
     host_fd_mod.link_libc = true;
     host_fd_mod.addImport("fw_core", deps.core_mod);
-    host_fd_mod.addImport("fmt_abi", fmt_abi_mod);
+    host_fd_mod.addImport("fmt_stream", fmt_stream_mod);
     host_fd_mod.addImport("internal_types", internal_types_mod);
     const host_fd_obj = b.addObject(.{ .name = "ra8_fmt_host_fd", .root_module = host_fd_mod });
 
-    const rabook_fixture_exe = addImagepackTests(b, target, optimize, deps, fmt_abi_mod, internal_types_mod, host_fd_obj);
+    const rabook_fixture_exe = addImagepackTests(b, target, optimize, deps, fmt_stream_mod, internal_types_mod, host_fd_obj);
     addImagepackIntegrations(b, exe, rabook_fixture_exe);
 }
 
@@ -146,7 +146,7 @@ fn addImagepackTests(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
     deps: anytype,
-    fmt_abi_mod: *std.Build.Module,
+    fmt_stream_mod: *std.Build.Module,
     internal_types_mod: *std.Build.Module,
     host_fd_obj: *std.Build.Step.Compile,
 ) ?*std.Build.Step.Compile {
@@ -172,7 +172,7 @@ fn addImagepackTests(
     var rabook_fixture_exe: ?*std.Build.Step.Compile = null;
     for (zig_units) |zunit| {
         const tmod = b.createModule(.{ .root_source_file = b.path(zunit.root_source_file), .target = target, .optimize = optimize, .link_libc = true });
-        tmod.addImport("fmt_abi", fmt_abi_mod);
+        tmod.addImport("fmt_stream", fmt_stream_mod);
         if (zunit.with_host_fd) tmod.addImport("internal_types", internal_types_mod);
         linkEngineDeps(tmod, deps, zunit.webp, zunit.rabook);
         if (zunit.with_host_fd) tmod.addObject(host_fd_obj);

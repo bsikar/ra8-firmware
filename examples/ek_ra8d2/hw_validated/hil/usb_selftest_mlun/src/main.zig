@@ -1,6 +1,6 @@
 //! USB self-loop: HS host reads a 2-LUN FS MSC device.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const steps = @import("usb_selftest_mlun_steps.zig");
 
 const k_dev_step_class: u32 = 2;

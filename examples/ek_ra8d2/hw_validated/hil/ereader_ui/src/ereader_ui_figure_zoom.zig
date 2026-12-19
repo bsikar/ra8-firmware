@@ -1,6 +1,6 @@
 //! Tap-to-zoom overlay for inline raster figures in the Reading view.
 
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const screens = @import("ereader_ui_screens.zig");
 

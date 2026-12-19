@@ -1,6 +1,6 @@
 //! SCI8 console formatters for usb_selftest_soak.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 pub const k_hex_chars_u16: u8 = 4;
 pub const k_hex_chars_u32: u8 = 8;

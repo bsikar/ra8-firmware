@@ -1,6 +1,6 @@
 //! Host-side self-test ladder, console formatters, and DFU image pattern for usb_selftest_dfu.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 const k_hex_chars_u16: u8 = 4;
 const k_hex_chars_u32: u8 = 8;

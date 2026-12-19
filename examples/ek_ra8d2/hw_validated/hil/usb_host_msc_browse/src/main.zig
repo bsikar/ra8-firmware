@@ -1,6 +1,6 @@
 //! USB host-mode MSC browse over the on-board self-loop.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const host = @import("usb_host_msc_browse_host.zig");
 const steps = @import("usb_host_msc_browse_steps.zig");
 

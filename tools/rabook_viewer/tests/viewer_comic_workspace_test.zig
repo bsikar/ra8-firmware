@@ -7,7 +7,7 @@
 //! pixels without heap, streams, mappings, or hidden storage.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 const k_test_comic_reader_bytes: usize = 16 * 1024 * 1024;
 const k_test_comic_tile_bytes: usize = 2 * 1024 * 1024;

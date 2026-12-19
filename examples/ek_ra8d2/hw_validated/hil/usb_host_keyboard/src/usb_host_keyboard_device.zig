@@ -1,6 +1,6 @@
 //! USBX HID boot-keyboard device worker for usb_host_keyboard.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 const k_kbd_keys = [5]u8{ 0x15, 0x04, 0x25, 0x07, 0x1F };
 

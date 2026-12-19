@@ -161,12 +161,12 @@ def sign_with_pem(repo_root: Path, key_path: Path, body: bytes, img_version: int
 
 
 def read_prod_pubkey(repo_root: Path) -> bytes:
-    """Extract the 65-byte root_public_key constant from libs/ra8_rot/src/rot_abi.zig."""
-    rot_abi = repo_root / "libs" / "ra8_rot" / "src" / "rot_abi.zig"
-    text = rot_abi.read_text(encoding="ascii")
+    """Extract the 65-byte root_public_key constant from libs/ra8_rot/src/rot.zig."""
+    rot_zig = repo_root / "libs" / "ra8_rot" / "src" / "rot.zig"
+    text = rot_zig.read_text(encoding="ascii")
     m = re.search(r"const\s+root_public_key\s*=.*?\{(.*?)\};", text, re.DOTALL)
     if not m:
-        msg = f"root_public_key not found in {rot_abi}"
+        msg = f"root_public_key not found in {rot_zig}"
         raise RuntimeError(msg)
     pub = bytes(int(tok, 16) for tok in re.findall(r"0x[0-9a-fA-F]{2}", m.group(1)))
     if len(pub) != _PUBKEY_SEC1_LEN or pub[0] != _PUBKEY_UNCOMPRESSED:
@@ -472,7 +472,7 @@ def run_selftest(repo_root: Path) -> None:
 def _find_repo_root() -> Path:
     cur = Path(__file__).resolve().parent
     while cur != cur.parent:
-        if (cur / "libs" / "ra8_rot" / "src" / "rot_abi.zig").is_file():
+        if (cur / "libs" / "ra8_rot" / "src" / "rot.zig").is_file():
             return cur
         cur = cur.parent
     msg = "repository root not found from script location"

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ereader_render_accel.c`.
+//! Host tests for ereader render acceleration helpers.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 const er = @import("er_types");
 const accel_mod = @import("er_render_accel");
 

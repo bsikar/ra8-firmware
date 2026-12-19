@@ -1,6 +1,6 @@
 //! Shared static content tables, state, and exported HIL telemetry for ereader_ui.
 
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 
 pub const ErBook = struct {
     title: [*:0]const u8,

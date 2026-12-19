@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_zoom.c`.
+//! Host tests for ereader figure and page zoom.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 const ez = @import("ez_scene");
 
 const k_t_ez_fb_w: u16 = 1024;

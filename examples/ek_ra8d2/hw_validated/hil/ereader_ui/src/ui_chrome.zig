@@ -1,6 +1,6 @@
 //! App registry, screen dispatch, and display flush helpers for ereader_ui.
 
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const screens = @import("ereader_ui_screens.zig");
 const kbd = @import("ereader_ui_kbd.zig");

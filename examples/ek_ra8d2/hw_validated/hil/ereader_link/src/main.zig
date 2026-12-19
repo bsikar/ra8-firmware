@@ -1,7 +1,7 @@
 //! Headless on-silicon HIL gate for in-content hyperlink navigation.
 
 const std = @import("std");
-const abi = @import("reflow_abi.zig");
+const abi = @import("reflow_api.zig");
 extern const k_ahem_ttf: u8;
 extern const k_ahem_ttf_len: u32;
 

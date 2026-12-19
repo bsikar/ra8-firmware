@@ -1,6 +1,6 @@
 //! USB self-loop: HS host verifies 1 MiB OSPI NOR FAT16 volume on FS MSC device.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 const host = @import("usb_selftest_ospi_host.zig");
 

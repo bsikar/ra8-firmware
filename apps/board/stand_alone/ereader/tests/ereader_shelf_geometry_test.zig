@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ereader_shelf_geometry.c`.
+//! Host tests for ereader shelf layout geometry.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 
 const k_fb_w: i32 = 1024;
 const k_fb_h: i32 = 600;

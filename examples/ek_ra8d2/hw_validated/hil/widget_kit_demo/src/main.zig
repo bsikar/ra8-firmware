@@ -1,7 +1,7 @@
 //! Concrete fw_widget leaf widgets composited on the GLCDC panel.
 
 const std = @import("std");
-const abi = @import("widget_abi.zig");
+const abi = @import("widget_api.zig");
 
 const k_fb_w: u16 = 512;
 const k_fb_h: u16 = 512;

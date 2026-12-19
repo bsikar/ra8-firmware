@@ -1,6 +1,6 @@
 //! USB self-loop config A: HS host reads the FS device's MSC MRAM disk.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const steps = @import("usb_selftest_hs_host_steps.zig");
 
 var s_tx_kernel_up: bool = false;

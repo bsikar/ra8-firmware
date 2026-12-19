@@ -1,6 +1,6 @@
 //! Host-side self-test ladder, console formatters, and echo pattern for usb_selftest_cdc.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 const k_pat_round_mul: u32 = 97;
 const k_pat_idx_mul: u32 = 7;

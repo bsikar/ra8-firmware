@@ -6,7 +6,7 @@
 //! cleanup inside one private temporary directory.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const internal = @import("internal_types");
 

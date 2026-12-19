@@ -7,7 +7,7 @@
 //! framebuffer or a caller-owned scroll tile without heap usage.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 pub const panic = std.debug.no_panic;
 

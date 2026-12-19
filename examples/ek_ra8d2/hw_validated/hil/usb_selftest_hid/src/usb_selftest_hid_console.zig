@@ -1,6 +1,6 @@
 //! SCI8 console formatters & report pattern helper for usb_selftest_hid.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 pub const k_hex_chars_u16: u8 = 4;
 pub const k_hex_chars_u32: u8 = 8;

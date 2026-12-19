@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_shelf_comic.c`.
+//! Host tests for ereader comic shelf classification and screen routing.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 const fix = @import("sh_comic_fixture");
 
 const k_tsc_fb_w: u32 = 160;
@@ -129,7 +129,7 @@ test "ereader_shelf comic: CBZ+CBR page-0 decode == 733D076C golden" {
     try std.testing.expectEqual(z.crc, r.crc); // CBZ and CBR share the page bytes
 }
 
-// ---- Mirrored comic-screen decision logic (hermetic; mirrors sh_comic.c) ---
+// ---- Mirrored comic-screen decision logic (hermetic) ----------------------
 
 fn mEdgeDir(x: i32, fb_w: i32, rtl: bool) i32 {
     const third = @divTrunc(fb_w, 3);

@@ -1,6 +1,6 @@
 //! USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const steps = @import("usb_selftest_dfu_steps.zig");
 
 var s_tx_kernel_up: bool = false;

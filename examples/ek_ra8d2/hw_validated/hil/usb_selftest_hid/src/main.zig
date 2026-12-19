@@ -1,6 +1,6 @@
 //! USB self-loop: HS host verifies FS HID input reports.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const con = @import("usb_selftest_hid_console.zig");
 const host = @import("usb_selftest_hid_host.zig");
 

@@ -5,7 +5,7 @@
 //! portable rabook_imagepack subcommands.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const arena = abi.fw_mem.arena;
 

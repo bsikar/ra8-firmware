@@ -6,7 +6,7 @@
 //! raw descriptors, injected callbacks, and one named caller workspace.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");

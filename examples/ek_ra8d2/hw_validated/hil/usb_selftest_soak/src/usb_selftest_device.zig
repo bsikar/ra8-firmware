@@ -1,6 +1,6 @@
 //! Device-side synthesized FAT16 MRAM disk & USB-FS MSC worker for usb_selftest_soak.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 var s_usbx_pool: [abi.k_usbx_pool_bytes]u8 align(8) = @splat(0);
 var s_msc_vendor_id = "RA8D2   ".*;
