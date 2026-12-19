@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_dfu_device`: the pure DFU device state, the USBX
-//! declarations, and the C membrane that binds them to the `ra8_dfu`
+//! declarations, and the exported entry points that bind them to the `ra8_dfu`
 //! programmer and the vendored USB stack.
 //!
 //! The archive reaches `ra8_dfu`, the HAL and USBX through their C ABIs, so
@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const abi = b.createModule(.{
-        .root_source_file = b.path("src/device_abi.zig"),
+        .root_source_file = b.path("src/device.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -40,12 +40,12 @@ pub fn build(b: *std.Build) void {
     abi.addImport("ra8_dfu", dfu_mod);
     abi.addImport("ra8_hal", hal_mod);
 
-    const root_module = b.createModule(.{
+    const root_module = b.addModule("ra8_dfu_device", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    root_module.addImport("device_abi", abi);
+    root_module.addImport("device_api", abi);
 
     const library = b.addLibrary(.{
         .name = "ra8_dfu_device",

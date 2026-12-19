@@ -15,41 +15,12 @@ const err_invalid_size: u16 = 0x105;
 const err_range_check_failed: u16 = 0x503;
 const err_null_ptr: u16 = 0x504;
 
-extern fn ra8_usb_desc_build_langid(langid: u16, out: ?[*]u8, cap: u32, out_len: ?*u32) u16;
-extern fn ra8_usb_desc_build_strings(
-    dev: ?*const abi.CDevice,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16;
-extern fn ra8_usb_desc_build_cdc_acm(
-    dev: ?*const abi.CDevice,
-    cdc: ?*const abi.CCdcAcm,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16;
-extern fn ra8_usb_desc_build_msc(
-    dev: ?*const abi.CDevice,
-    msc: ?*const abi.CMsc,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16;
-extern fn ra8_usb_desc_build_hid(
-    dev: ?*const abi.CDevice,
-    hid: ?*const abi.CHid,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16;
-extern fn ra8_usb_desc_build_dfu(
-    dev: ?*const abi.CDevice,
-    dfu: ?*const abi.CDfu,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) u16;
+const ra8_usb_desc_build_langid = abi.ra8_usb_desc_build_langid;
+const ra8_usb_desc_build_strings = abi.ra8_usb_desc_build_strings;
+const ra8_usb_desc_build_cdc_acm = abi.ra8_usb_desc_build_cdc_acm;
+const ra8_usb_desc_build_msc = abi.ra8_usb_desc_build_msc;
+const ra8_usb_desc_build_hid = abi.ra8_usb_desc_build_hid;
+const ra8_usb_desc_build_dfu = abi.ra8_usb_desc_build_dfu;
 
 comptime {
     _ = abi;

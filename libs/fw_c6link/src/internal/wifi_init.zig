@@ -52,7 +52,7 @@ const Init = struct {
     pub const sta_disconnected_pm: i32 = 1;
 };
 
-/// The set as one object, in the shape `fw_c6link_wifi_abi.zig` copies into
+/// The set as one object, in the shape `fw_c6link_wifi.zig` copies into
 /// the generated `WifiInitConfig`.
 ///
 /// The 64-bit field leads so the layout is the same on both sides without an

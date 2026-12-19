@@ -4,7 +4,7 @@
 //! Full-duplex SPI transport vtable slots over SCI2 Simple-SPI and `ra8_io_spi_bus`.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const spi_tag: [*:0]const u8 = "eh_spi";
 const cs_setup_us: c_uint = 25;

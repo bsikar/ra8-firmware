@@ -7,7 +7,7 @@
 //! this translation unit's contract; the comptime block pins every offset the
 //! copies depend on.
 //!
-//! The link calls themselves live in `fw_wifi_c6link_abi.zig`. Keeping the
+//! The link calls themselves live in `wifi_c6link.zig`. Keeping the
 //! flag folding, the arena floor and the two record copies here is what makes
 //! them host-testable without a transport.
 

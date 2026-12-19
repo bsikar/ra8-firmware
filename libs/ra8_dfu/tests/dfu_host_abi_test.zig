@@ -14,8 +14,12 @@ const err_code = fw_core.err;
 const ra8_err_t = err_code.ra8_err_t;
 const usb = ra8_hal.usb;
 
-extern fn ra8_dfu_host_run(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) callconv(.c) u16;
-extern fn ra8_dfu_host_program(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) callconv(.c) u16;
+fn ra8_dfu_host_run(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) u16 {
+    return dfu_host.ra8_dfu_host_run(@fromBackingInt(@intCast(host_speed)), image, image_len, out_result);
+}
+fn ra8_dfu_host_program(host_speed: u8, image: ?[*]const u8, image_len: u32, out_result: ?*dfu_host.Result) u16 {
+    return dfu_host.ra8_dfu_host_program(@fromBackingInt(@intCast(host_speed)), image, image_len, out_result);
+}
 
 const test_block_bytes: usize = 64;
 const test_img_fill: u8 = 0xA5;

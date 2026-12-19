@@ -73,7 +73,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_c6link_abi.zig"),
+        .root_source_file = b.path("src/fw_c6link_wire.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -88,28 +88,28 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_c6link tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump_abi.zig", "tests/pump_abi_test.zig", "pump_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_dispatch_abi.zig", "tests/dispatch_abi_test.zig", "dispatch_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_field_abi.zig", "tests/field_abi_test.zig", "field_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_emit_abi.zig", "tests/emit_abi_test.zig", "emit_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_lifecycle_abi.zig", "tests/lifecycle_abi_test.zig", "lifecycle_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_ready_abi.zig", "tests/ready_abi_test.zig", "ready_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_eth_abi.zig", "tests/eth_abi_test.zig", "eth_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_hci_abi.zig", "tests/hci_abi_test.zig", "hci_abi");
-    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_capture_abi.zig", "tests/capture_abi_test.zig", "capture_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_fw_abi.zig", "tests/fw_abi_test.zig", "fw_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_bt_abi.zig", "tests/bt_abi_test.zig", "bt_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_wifi_abi.zig", "tests/wifi_abi_test.zig", "wifi_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_bare_abi.zig", "tests/bare_abi_test.zig", "bare_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_take_abi.zig", "tests/take_abi_test.zig", "take_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_resp_abi.zig", "tests/resp_abi_test.zig", "resp_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_event_abi.zig", "tests/event_abi_test.zig", "event_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_consume_abi.zig", "tests/consume_abi_test.zig", "consume_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_call_abi.zig", "tests/call_abi_test.zig", "call_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_ap_info_abi.zig", "tests/ap_info_abi_test.zig", "ap_info_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_scan_abi.zig", "tests/scan_abi_test.zig", "scan_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_mac_abi.zig", "tests/mac_abi_test.zig", "mac_abi");
-    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_sta_abi.zig", "tests/sta_abi_test.zig", "sta_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump.zig", "tests/pump_abi_test.zig", "pump_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_dispatch.zig", "tests/dispatch_abi_test.zig", "dispatch_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_field.zig", "tests/field_abi_test.zig", "field_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_emit.zig", "tests/emit_abi_test.zig", "emit_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_lifecycle.zig", "tests/lifecycle_abi_test.zig", "lifecycle_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_ready.zig", "tests/ready_abi_test.zig", "ready_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_eth.zig", "tests/eth_abi_test.zig", "eth_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_hci.zig", "tests/hci_abi_test.zig", "hci_abi");
+    addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_capture.zig", "tests/capture_abi_test.zig", "capture_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_fw.zig", "tests/fw_abi_test.zig", "fw_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_bt.zig", "tests/bt_abi_test.zig", "bt_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_wifi.zig", "tests/wifi_abi_test.zig", "wifi_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_bare.zig", "tests/bare_abi_test.zig", "bare_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_take.zig", "tests/take_abi_test.zig", "take_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_resp.zig", "tests/resp_abi_test.zig", "resp_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_event.zig", "tests/event_abi_test.zig", "event_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_consume.zig", "tests/consume_abi_test.zig", "consume_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_call.zig", "tests/call_abi_test.zig", "call_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_ap_info.zig", "tests/ap_info_abi_test.zig", "ap_info_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_scan.zig", "tests/scan_abi_test.zig", "scan_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_mac.zig", "tests/mac_abi_test.zig", "mac_abi");
+    addCodecAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_sta.zig", "tests/sta_abi_test.zig", "sta_abi");
 }
 
 /// An ABI file that reads the RPC codec types, tested on its own.

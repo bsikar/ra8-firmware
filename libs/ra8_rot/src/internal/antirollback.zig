@@ -11,7 +11,7 @@
 //! backend, `tests/antirollback_test.zig` can drive every happy, boundary, and
 //! fault path deterministically on the host.
 
-/// `ra8_err_t` codes (`libs/fw_core/inc/ra8_err.h`).
+/// `ra8_err_t` codes from `fw_core`.
 pub const Err = struct {
     pub const ok: u16 = 0;
     pub const invalid_arg: u16 = 0x103;
@@ -24,7 +24,7 @@ pub const Err = struct {
 /// (HUM Ch 7.2.22 "ARC_SEC : Anti-Rollback Counter Secure" p 296,
 /// HUM Ch 59.7.4 "MACI Anti-Rollback Counter Commands").
 pub const ArcSec = struct {
-    /// `k_ra8_flash_arc_sec` (`libs/ra8_hal/inc/ra8_flash_types.h`).
+    /// `k_ra8_flash_arc_sec` from `ra8_hal`.
     pub const id: u8 = 0;
     /// Memory-mapped base address of the 64-bit `ARC_SEC` counter words.
     pub const addr: usize = 0x02F2_7E00;

@@ -13,7 +13,7 @@
     "src/internal/psa_map.zig",
     "src/internal/standalone_build_config.zig",
     "src/internal/vocab.zig",
-    "src/fw_psa_crypto_abi.zig"
+    "src/psa_crypto.zig"
   ],
   "standalone_source_args": {
     "src/internal/facade.zig": [
@@ -22,10 +22,10 @@
       "-Mroot=src/internal/facade.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
-    "src/fw_psa_crypto_abi.zig": [
+    "src/psa_crypto.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/fw_psa_crypto_abi.zig",
+      "-Mroot=src/psa_crypto.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

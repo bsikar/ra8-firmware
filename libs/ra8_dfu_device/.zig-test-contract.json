@@ -3,30 +3,30 @@
     "src/internal/device.zig"
   ],
   "covered_sources": [
-    "src/device_abi.zig",
+    "src/device.zig",
     "src/internal/device.zig",
     "src/internal/usbx.zig",
     "src/root.zig"
   ],
   "standalone_source_args": {
-    "src/device_abi.zig": [
+    "src/device.zig": [
       "--dep",
       "device",
       "--dep",
       "usbx",
-      "-Mroot=src/device_abi.zig",
+      "-Mroot=src/device.zig",
       "-Mdevice=src/internal/device.zig",
       "-Musbx=src/internal/usbx.zig"
     ],
     "src/root.zig": [
       "--dep",
-      "device_abi",
+      "device_api",
       "-Mroot=src/root.zig",
       "--dep",
       "device",
       "--dep",
       "usbx",
-      "-Mdevice_abi=src/device_abi.zig",
+      "-Mdevice_api=src/device.zig",
       "-Mdevice=src/internal/device.zig",
       "-Musbx=src/internal/usbx.zig"
     ]

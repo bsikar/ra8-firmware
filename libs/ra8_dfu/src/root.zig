@@ -6,9 +6,9 @@
 //! `internal/`.
 
 comptime {
-    _ = @import("dfu_host_abi");
-    _ = @import("dfu_boot_abi");
-    _ = @import("launch_abi");
-    _ = @import("program_abi");
-    _ = @import("boot_state_abi");
+    _ = @import("dfu_host");
+    _ = @import("dfu_boot");
+    _ = @import("launch");
+    _ = @import("program");
+    _ = @import("boot_state");
 }

@@ -4,23 +4,23 @@
   ],
   "covered_sources": [
     "src/internal/launch_gate.zig",
-    "src/launch_gate_abi.zig",
+    "src/launch_gate.zig",
     "src/root.zig"
   ],
   "standalone_source_args": {
-    "src/launch_gate_abi.zig": [
+    "src/launch_gate.zig": [
       "--dep",
       "launch_gate",
-      "-Mroot=src/launch_gate_abi.zig",
+      "-Mroot=src/launch_gate.zig",
       "-Mlaunch_gate=src/internal/launch_gate.zig"
     ],
     "src/root.zig": [
       "--dep",
-      "launch_gate_abi",
+      "launch_gate_api",
       "-Mroot=src/root.zig",
       "--dep",
       "launch_gate",
-      "-Mlaunch_gate_abi=src/launch_gate_abi.zig",
+      "-Mlaunch_gate_api=src/launch_gate.zig",
       "-Mlaunch_gate=src/internal/launch_gate.zig"
     ]
   },

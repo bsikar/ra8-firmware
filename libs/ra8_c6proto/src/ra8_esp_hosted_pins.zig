@@ -3,7 +3,7 @@
 //!
 //! Pin-to-ICU IRQ routing lookup for the esp-hosted EK-RA8D2 Pmod1 harness.
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const irq_kmod_sideband: u8 = 11;
 const irq_kmod_cs: u8 = 14;

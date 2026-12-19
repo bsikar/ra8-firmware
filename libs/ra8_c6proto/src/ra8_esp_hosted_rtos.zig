@@ -4,7 +4,7 @@
 //! Thread, sleep, timer, extended clock, and fixed-table orchestration for esp-hosted.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
 const rtos_tag: [*:0]const u8 = "ESPH_RTOS";

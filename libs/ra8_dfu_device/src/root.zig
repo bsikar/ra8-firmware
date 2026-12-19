@@ -9,7 +9,7 @@
 //! ux_api.h.
 
 comptime {
-    _ = @import("device_abi");
+    _ = @import("device_api");
 }
 
 test {

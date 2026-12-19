@@ -6,15 +6,15 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
-    "src/fw_modem_at_abi.zig",
+    "src/modem_at.zig",
     "src/fw_modem_at_test_helpers.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/fw_modem_at_abi.zig": [
+    "src/modem_at.zig": [
       "--dep",
       "build_options",
-      "-Mroot=src/fw_modem_at_abi.zig",
+      "-Mroot=src/modem_at.zig",
       "-Mbuild_options=src/internal/standalone_build_config.zig"
     ],
     "src/fw_modem_at_test_helpers.zig": [
@@ -23,7 +23,7 @@
       "-Mroot=src/fw_modem_at_test_helpers.zig",
       "--dep",
       "build_options",
-      "-Mabi=src/fw_modem_at_abi.zig",
+      "-Mabi=src/modem_at.zig",
       "-Mbuild_options=src/internal/standalone_build_config.zig"
     ]
   },

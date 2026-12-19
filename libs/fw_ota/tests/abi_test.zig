@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the C ABI membrane of the fw_ota parsing cluster: the
+//! Zig-native tests for the `fw_ota` parsing cluster: the
 //! guard order inside `priv_ota_validate_cfg`, the exact log line each refusal
 //! emits, and the end-to-end manifest decode.
 

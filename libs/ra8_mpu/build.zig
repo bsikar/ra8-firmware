@@ -26,9 +26,9 @@ pub fn build(b: *std.Build) void {
     const build_options = b.addOptions();
     build_options.addOption(bool, "off_target", off_target);
 
-    const library_module = b.createModule(.{
+    const library_module = b.addModule("ra8_mpu", .{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_mpu_abi.zig"),
+        .root_source_file = b.path("src/mpu.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -52,7 +52,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_mpu_abi.zig"),
+        .root_source_file = b.path("src/mpu.zig"),
         .target = target,
         .optimize = optimize,
     });

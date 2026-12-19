@@ -52,7 +52,7 @@ pub fn build(b: *std.Build) void {
     reconcile_mod.addImport("bundle", bundle_mod);
 
     const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/update_abi.zig"),
+        .root_source_file = b.path("src/update.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
     abi_mod.addImport("session", session_mod);
 
     const bundle_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/bundle_abi.zig"),
+        .root_source_file = b.path("src/bundle.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -69,10 +69,10 @@ pub fn build(b: *std.Build) void {
     bundle_abi_mod.addImport("pipeline", pipeline_mod);
     bundle_abi_mod.addImport("session", session_mod);
     bundle_abi_mod.addImport("bundle", bundle_mod);
-    bundle_abi_mod.addImport("update_abi", abi_mod);
+    bundle_abi_mod.addImport("update_api", abi_mod);
 
     const reconcile_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/reconcile_abi.zig"),
+        .root_source_file = b.path("src/reconcile.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -80,14 +80,14 @@ pub fn build(b: *std.Build) void {
     reconcile_abi_mod.addImport("bundle", bundle_mod);
     reconcile_abi_mod.addImport("reconcile", reconcile_mod);
 
-    const root_mod = b.createModule(.{
+    const root_mod = b.addModule("fw_update", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    root_mod.addImport("update_abi", abi_mod);
-    root_mod.addImport("bundle_abi", bundle_abi_mod);
-    root_mod.addImport("reconcile_abi", reconcile_abi_mod);
+    root_mod.addImport("update_api", abi_mod);
+    root_mod.addImport("bundle_api", bundle_abi_mod);
+    root_mod.addImport("reconcile_api", reconcile_abi_mod);
 
     const library = b.addLibrary(.{
         .name = "fw_update",
@@ -144,7 +144,7 @@ pub fn build(b: *std.Build) void {
         upd_abi_mod.addImport("session", session_mod);
         upd_abi_mod.addImport("bundle", bundle_mod);
         upd_abi_mod.addImport("reconcile", reconcile_mod);
-        upd_abi_mod.linkLibrary(library);
+        upd_abi_mod.addImport("fw_update", root_mod);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = upd_abi_mod })).step);
     }
 }

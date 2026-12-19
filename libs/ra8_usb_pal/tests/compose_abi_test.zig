@@ -13,14 +13,8 @@ const err_invalid_arg: u16 = 0x103;
 const err_invalid_size: u16 = 0x105;
 const err_not_supported: u16 = 0x107;
 
-extern fn ra8_usb_device_compose(cfg: ?*const abi.CConfig, fw: ?*abi.CFrameworks) callconv(.c) u16;
-extern fn ra8_usb_desc_build_cdc_acm(
-    dev: ?*const abi.desc.CDevice,
-    cdc: ?*const abi.desc.CCdcAcm,
-    out: ?[*]u8,
-    cap: u32,
-    out_len: ?*u32,
-) callconv(.c) u16;
+const ra8_usb_device_compose = abi.ra8_usb_device_compose;
+const ra8_usb_desc_build_cdc_acm = abi.desc.ra8_usb_desc_build_cdc_acm;
 
 var device_buf: [256]u8 = undefined;
 var strings_buf: [256]u8 = undefined;

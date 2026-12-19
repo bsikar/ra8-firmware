@@ -5,7 +5,7 @@
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/ra8_net_pal_abi.zig",
+    "src/net_pal.zig",
     "tests/abi_test.zig",
     "tests/abi_fixture.zig"
   ],

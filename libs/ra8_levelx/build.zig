@@ -6,7 +6,7 @@
 //!
 //! Exports:
 //! - Zig module `ra8_levelx` (`src/root.zig`)
-//! - Static library `libra8_levelx.a` (`src/c_abi.zig`)
+//! - Static library `libra8_levelx.a` (`src/levelx_api.zig`)
 //! - Static library `libra8_levelx_lx.a` (`src/lx_compat.zig`)
 //! - Static library `libra8_lx_fs_backend.a` (`src/lx_fs_backend.zig`)
 //! - Host simulation, port, & torn-write fault-injection tests (`zig build test`)
@@ -80,7 +80,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/c_abi.zig"),
+        .root_source_file = b.path("src/levelx_api.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_devcfg`: device-configuration record codec, extra-MRAM
-//! store, and exported ABI membrane.
+//! store, and exported entry points.
 //!
 //! Build option `off-target` defaults from the target (`true` on host shadow,
 //! `false` on silicon extra-MRAM).
@@ -30,9 +30,9 @@ pub fn build(b: *std.Build) void {
     const build_options = b.addOptions();
     build_options.addOption(bool, "off_target", off_target);
 
-    const library_module = b.createModule(.{
+    const library_module = b.addModule("ra8_devcfg", .{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
+        .root_source_file = b.path("src/devcfg.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -56,7 +56,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_devcfg_abi.zig"),
+        .root_source_file = b.path("src/devcfg.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -17,7 +17,7 @@
     "src/internal/root.zig",
     "src/internal/sau.zig",
     "src/internal/standalone_build_options.zig",
-    "src/ra8_tz_secure_boot_abi.zig",
+    "src/tz_secure_boot.zig",
     "tests/abi_test.zig",
     "tests/unit_test.zig"
   ],
@@ -40,10 +40,10 @@
       "-Mroot=src/internal/mmio.zig",
       "-Mbuild_options=src/internal/standalone_build_options.zig"
     ],
-    "src/ra8_tz_secure_boot_abi.zig": [
+    "src/tz_secure_boot.zig": [
       "--dep",
       "build_options",
-      "-Mroot=src/ra8_tz_secure_boot_abi.zig",
+      "-Mroot=src/tz_secure_boot.zig",
       "-Mbuild_options=src/internal/standalone_build_options.zig"
     ]
   },

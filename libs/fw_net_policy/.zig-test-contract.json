@@ -9,7 +9,7 @@
     "src/internal/url.zig",
     "src/internal/v4.zig",
     "src/internal/v6.zig",
-    "src/fw_net_urlguard_abi.zig"
+    "src/urlguard.zig"
   ],
   "minimum_tests": 44
 }

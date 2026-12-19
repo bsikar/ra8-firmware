@@ -4,7 +4,7 @@
 //! ESP-IDF logging compatibility bridge onto `ra8_log` and `ra8_esp_hosted_fmt`.
 
 const builtin = @import("builtin");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 const line_max: usize = 160;
