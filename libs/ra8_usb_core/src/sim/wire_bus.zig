@@ -49,6 +49,9 @@ pub const WireDeviceNode = struct {
     speed: ch9.Speed = .full,
     address: u7 = 0,
     pending_address: ?u7 = null,
+    suspended: bool = false,
+    remote_wakeup_signaled: bool = false,
+    remote_wakeup_count: u32 = 0,
     stack: ?*dev_stack.DeviceStack = null,
 
     ep_in: [16]EpInState = @splat(.{}),
@@ -70,6 +73,8 @@ pub const WireDeviceNode = struct {
     pub fn resetOnBus(self: *WireDeviceNode) UsbError!void {
         self.address = 0;
         self.pending_address = null;
+        self.suspended = false;
+        self.remote_wakeup_signaled = false;
         self.ep_in = @splat(.{});
         self.ep_out = @splat(.{});
         self.ep0_status = .idle;
@@ -77,6 +82,25 @@ pub const WireDeviceNode = struct {
         self.bus_enabled = true;
         if (self.stack) |s| {
             try s.handleEvent(.{ .bus_reset = self.speed });
+        }
+    }
+
+    /// Drive USB bus suspend signaling to this device node.
+    pub fn suspendOnBus(self: *WireDeviceNode) UsbError!void {
+        if (!self.attached) return error.Disconnected;
+        self.suspended = true;
+        self.remote_wakeup_signaled = false;
+        if (self.stack) |s| {
+            try s.handleEvent(.suspend_bus);
+        }
+    }
+
+    /// Drive host-initiated USB bus resume signaling to this device node.
+    pub fn resumeOnBus(self: *WireDeviceNode) UsbError!void {
+        if (!self.attached) return error.Disconnected;
+        self.suspended = false;
+        if (self.stack) |s| {
+            try s.handleEvent(.resume_bus);
         }
     }
 
@@ -231,24 +255,85 @@ pub const WireDeviceNode = struct {
         self.ep0_status = .stalled;
     }
 
-    fn vtRemoteWakeup(_: *anyopaque) UsbError!void {}
+    fn vtRemoteWakeup(ctx: *anyopaque) UsbError!void {
+        const self = fromCtx(ctx);
+        if (!self.suspended) return error.InvalidState;
+        self.suspended = false;
+        self.remote_wakeup_signaled = true;
+        self.remote_wakeup_count += 1;
+        if (self.stack) |s| {
+            try s.handleEvent(.resume_bus);
+        }
+    }
     fn vtPollEvent(_: *anyopaque) ?dcd_mod.DcdEvent {
         return null;
+    }
+};
+
+/// Cumulative wire-level transfer telemetry collected by `WireBus`.
+pub const BusStats = struct {
+    control_xfers: u64 = 0,
+    control_bytes: u64 = 0,
+    bulk_out_xfers: u64 = 0,
+    bulk_out_bytes: u64 = 0,
+    bulk_in_xfers: u64 = 0,
+    bulk_in_bytes: u64 = 0,
+    intr_out_xfers: u64 = 0,
+    intr_out_bytes: u64 = 0,
+    intr_in_xfers: u64 = 0,
+    intr_in_bytes: u64 = 0,
+    iso_out_xfers: u64 = 0,
+    iso_out_bytes: u64 = 0,
+    iso_in_xfers: u64 = 0,
+    iso_in_bytes: u64 = 0,
+    stalls: u64 = 0,
+    naks: u64 = 0,
+    bus_resets: u64 = 0,
+
+    pub fn totalBulkBytes(self: BusStats) u64 {
+        return self.bulk_out_bytes + self.bulk_in_bytes;
+    }
+
+    pub fn totalIsoBytes(self: BusStats) u64 {
+        return self.iso_out_bytes + self.iso_in_bytes;
     }
 };
 
 /// In-memory USB 2.0 loopback bus implementing `Hcd` and owning up to `max_nodes` device slots.
 /// Slot 0 is the root port; slots 1..max_nodes-1 are downstream virtual hub ports.
 pub const WireBus = struct {
-    pub const max_nodes: usize = 8;
+    pub const max_nodes: usize = 12;
 
     nodes: [max_nodes]WireDeviceNode = @splat(.{}),
     root_powered: bool = false,
     root_active: bool = false,
     next_pipe_id: u8 = 1,
+    stats: BusStats = .{},
 
     pub fn init() WireBus {
         return .{};
+    }
+
+    pub fn resetStats(self: *WireBus) void {
+        self.stats = .{};
+    }
+
+    /// Suspend all attached bus nodes.
+    pub fn suspendAll(self: *WireBus) UsbError!void {
+        for (&self.nodes) |*node| {
+            if (node.in_use and node.attached) {
+                try node.suspendOnBus();
+            }
+        }
+    }
+
+    /// Resume all attached bus nodes.
+    pub fn resumeAll(self: *WireBus) UsbError!void {
+        for (&self.nodes) |*node| {
+            if (node.in_use and node.attached and node.suspended) {
+                try node.resumeOnBus();
+            }
+        }
     }
 
     pub fn hcd(self: *WireBus) hcd_mod.Hcd {
@@ -283,12 +368,12 @@ pub const WireBus = struct {
         .openPipe = vtOpenPipe,
         .closePipe = vtClosePipe,
         .controlTransfer = vtControlTransfer,
-        .bulkOut = vtDataOut,
-        .bulkIn = vtDataIn,
-        .interruptOut = vtDataOut,
-        .interruptIn = vtDataIn,
-        .isoOut = vtDataOut,
-        .isoIn = vtDataIn,
+        .bulkOut = vtBulkOut,
+        .bulkIn = vtBulkIn,
+        .interruptOut = vtIntrOut,
+        .interruptIn = vtIntrIn,
+        .isoOut = vtIsoOut,
+        .isoIn = vtIsoIn,
         .clearPipeHalt = vtClearPipeHalt,
     };
 
@@ -312,6 +397,7 @@ pub const WireBus = struct {
         const self = fromCtx(ctx);
         const root = &self.nodes[0];
         if (!root.in_use or !root.attached) return error.Disconnected;
+        self.stats.bus_resets += 1;
         try root.resetOnBus();
     }
 
@@ -364,13 +450,23 @@ pub const WireBus = struct {
         node.ep0_out_dst = null;
         node.ep0_in_len = 0;
 
+        self.stats.control_xfers += 1;
         try stack.handleEvent(.{ .setup = setup });
 
-        if (node.ep0_status == .stalled) return error.Stalled;
+        if (node.ep0_status == .stalled) {
+            self.stats.stalls += 1;
+            return error.Stalled;
+        }
 
         if (setup.direction() == .out and setup.w_length > 0) {
-            if (node.ep0_status != .armed_out) return error.Stalled;
-            const dst = node.ep0_out_dst orelse return error.Stalled;
+            if (node.ep0_status != .armed_out) {
+                self.stats.stalls += 1;
+                return error.Stalled;
+            }
+            const dst = node.ep0_out_dst orelse {
+                self.stats.stalls += 1;
+                return error.Stalled;
+            };
             const copy_len = @min(data_out.len, dst.len);
             @memcpy(dst[0..copy_len], data_out[0..copy_len]);
             node.ep0_out_dst = null;
@@ -380,8 +476,12 @@ pub const WireBus = struct {
                 .status = .ok,
                 .bytes_transferred = copy_len,
             } });
-            if (node.ep0_status == .stalled) return error.Stalled;
+            if (node.ep0_status == .stalled) {
+                self.stats.stalls += 1;
+                return error.Stalled;
+            }
             if (node.ep0_status != .acked) return error.ProtocolError;
+            self.stats.control_bytes += copy_len;
             return copy_len;
         }
 
@@ -394,6 +494,7 @@ pub const WireBus = struct {
                 .status = .ok,
                 .bytes_transferred = copy_len,
             } });
+            self.stats.control_bytes += copy_len;
             return copy_len;
         }
 
@@ -406,14 +507,67 @@ pub const WireBus = struct {
         return 0;
     }
 
-    fn vtDataOut(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
+    fn vtBulkOut(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
         const self = fromCtx(ctx);
+        const n = try self.doDataOut(pipe, data);
+        self.stats.bulk_out_xfers += 1;
+        self.stats.bulk_out_bytes += n;
+        return n;
+    }
+
+    fn vtBulkIn(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
+        const self = fromCtx(ctx);
+        const n = try self.doDataIn(pipe, buf);
+        self.stats.bulk_in_xfers += 1;
+        self.stats.bulk_in_bytes += n;
+        return n;
+    }
+
+    fn vtIntrOut(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
+        const self = fromCtx(ctx);
+        const n = try self.doDataOut(pipe, data);
+        self.stats.intr_out_xfers += 1;
+        self.stats.intr_out_bytes += n;
+        return n;
+    }
+
+    fn vtIntrIn(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
+        const self = fromCtx(ctx);
+        const n = try self.doDataIn(pipe, buf);
+        self.stats.intr_in_xfers += 1;
+        self.stats.intr_in_bytes += n;
+        return n;
+    }
+
+    fn vtIsoOut(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
+        const self = fromCtx(ctx);
+        const n = try self.doDataOut(pipe, data);
+        self.stats.iso_out_xfers += 1;
+        self.stats.iso_out_bytes += n;
+        return n;
+    }
+
+    fn vtIsoIn(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
+        const self = fromCtx(ctx);
+        const n = try self.doDataIn(pipe, buf);
+        self.stats.iso_in_xfers += 1;
+        self.stats.iso_in_bytes += n;
+        return n;
+    }
+
+    fn doDataOut(self: *WireBus, pipe: hcd_mod.PipeHandle, data: []const u8) UsbError!usize {
         const node = self.findActiveNodeByAddr(pipe.dev_addr) orelse return error.Disconnected;
         const stack = node.stack orelse return error.Disconnected;
         const ep = &node.ep_out[pipe.ep_addr.num()];
         if (!ep.configured) return error.InvalidState;
-        if (ep.stalled) return error.Stalled;
-        const dst = ep.dst orelse return error.Nak;
+        if (ep.stalled) {
+            self.stats.stalls += 1;
+            return error.Stalled;
+        }
+        const dst = ep.dst orelse {
+            self.stats.naks += 1;
+            return error.Nak;
+        };
         const copy_len = @min(data.len, dst.len);
         @memcpy(dst[0..copy_len], data[0..copy_len]);
         ep.dst = null;
@@ -425,14 +579,19 @@ pub const WireBus = struct {
         return copy_len;
     }
 
-    fn vtDataIn(ctx: *anyopaque, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
-        const self = fromCtx(ctx);
+    fn doDataIn(self: *WireBus, pipe: hcd_mod.PipeHandle, buf: []u8) UsbError!usize {
         const node = self.findActiveNodeByAddr(pipe.dev_addr) orelse return error.Disconnected;
         const stack = node.stack orelse return error.Disconnected;
         const ep = &node.ep_in[pipe.ep_addr.num()];
         if (!ep.configured) return error.InvalidState;
-        if (ep.stalled) return error.Stalled;
-        if (!ep.pending) return error.Nak;
+        if (ep.stalled) {
+            self.stats.stalls += 1;
+            return error.Stalled;
+        }
+        if (!ep.pending) {
+            self.stats.naks += 1;
+            return error.Nak;
+        }
         const copy_len = @min(ep.len, buf.len);
         @memcpy(buf[0..copy_len], ep.buf[0..copy_len]);
         ep.pending = false;
