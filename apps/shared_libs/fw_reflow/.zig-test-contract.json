@@ -50,7 +50,8 @@
     "tests/reflow_svg_path_test.zig",
     "tests/reflow_svg_shape_test.zig",
     "tests/reflow_svg_test.zig",
-    "tests/reflow_svg_xform_test.zig"
+    "tests/reflow_svg_xform_test.zig",
+    "tests/reflow_adversarial_oom_test.zig"
   ],
   "standalone_source_args": {
     "src/reflow_cache.zig": [

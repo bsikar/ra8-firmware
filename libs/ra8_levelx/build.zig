@@ -32,6 +32,8 @@ fn addTests(
         "tests/nand_test.zig",
         "tests/fault_test.zig",
         "tests/c_abi_test.zig",
+        "tests/power_cut_10k_test.zig",
+        "tests/wear_bbt_enospc_test.zig",
     };
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
