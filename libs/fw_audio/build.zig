@@ -2,7 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_audio`: the audio facade plus memory and PDM source
-//! backends rooted at `src/root.zig`.
+//! backends rooted at `src/root.zig`, plus lossless/lossy codecs, DSP,
+//! music library, and harness suites (`RA8FW-1664`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -64,9 +65,29 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("audio", audio_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const run_internal_tests = b.addRunArtifact(internal_tests);
-    const run_abi_tests = b.addRunArtifact(abi_tests);
     const test_step = b.step("test", "Run Zig fw_audio tests");
-    test_step.dependOn(&run_internal_tests.step);
-    test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+
+    const sub_lanes = [_][]const u8{ "lossless", "lossy", "dsp", "library", "harness" };
+    for (sub_lanes) |lane| {
+        const mod_path = b.fmt("src/{s}/root.zig", .{lane});
+        const tests_path = b.fmt("tests/{s}/root.zig", .{lane});
+        const sub_mod = b.createModule(.{
+            .root_source_file = b.path(mod_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        const sub_mod_tests = b.addTest(.{ .root_module = sub_mod });
+        test_step.dependOn(&b.addRunArtifact(sub_mod_tests).step);
+
+        const sub_test_mod = b.createModule(.{
+            .root_source_file = b.path(tests_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        sub_test_mod.addImport(lane, sub_mod);
+        const sub_suite_tests = b.addTest(.{ .root_module = sub_test_mod });
+        test_step.dependOn(&b.addRunArtifact(sub_suite_tests).step);
+    }
 }
