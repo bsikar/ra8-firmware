@@ -10,7 +10,9 @@ const c = @import("crypto.zig");
 const hs = @import("handshake.zig");
 const ks = @import("key_schedule.zig");
 const rec = @import("record.zig");
+const resumption = @import("resumption.zig");
 const x509 = @import("x509.zig");
+const mtls = @import("mtls.zig");
 const verify = @import("x509_verify.zig");
 
 pub const TransportError = error{
@@ -108,6 +110,10 @@ pub const ClientConfig = struct {
     now_unix: i64 = 0,
     preferred_group: hs.NamedGroup = .x25519,
     cipher_suites: []const ks.CipherSuite = &ks.default_cipher_suites,
+    client_auth: ?mtls.ClientIdentity = null,
+    alpn_protocols: []const []const u8 = &.{},
+    resumption_ticket: ?*const resumption.SessionTicket = null,
+    allow_hello_retry: bool = true,
 };
 
 pub const TlsError = c.CryptoError || rec.RecordError || hs.HandshakeError || verify.VerifyError || TransportError || error{
@@ -158,11 +164,24 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         x25519_pk: [32]u8 = @splat(0),
         p256_sk: [32]u8 = @splat(0),
         p256_pk: [65]u8 = @splat(0),
+        client_random: [32]u8 = @splat(0),
         legacy_session_id: [32]u8 = @splat(0),
+        active_group: hs.NamedGroup = .x25519,
+        received_hrr: bool = false,
+
+        // ALPN & PSK resumption state.
+        negotiated_alpn_buf: [resumption.max_alpn_len]u8 = @splat(0),
+        negotiated_alpn_len: usize = 0,
+        offered_psk: bool = false,
+        resumed: bool = false,
+        resumption_master_secret: ks.Secret = .{},
+        received_ticket: ?resumption.SessionTicket = null,
 
         // Leaf server certificate public key extracted during Certificate message.
         server_pubkey: ?x509.PublicKey = null,
         cert_verified: bool = false,
+        server_requested_client_cert: bool = false,
+        sent_client_cert: bool = false,
         leaf_der_buf: [1536]u8 = undefined,
         leaf_der_len: usize = 0,
         last_alert: ?rec.AlertDescription = null,
@@ -187,6 +206,9 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
 
         pub fn deinit(self: *Self) void {
             if (self.key_schedule) |*k| k.zeroize();
+            self.resumption_master_secret.zeroize();
+            if (self.received_ticket) |*t| t.zeroize();
+            self.received_ticket = null;
             self.read_cipher.reset();
             self.write_cipher.reset();
             c.secureZero(&self.x25519_sk);
@@ -204,6 +226,20 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             return self.state == .connected;
         }
 
+        pub fn isResumed(self: *const Self) bool {
+            return self.resumed;
+        }
+
+        pub fn negotiatedAlpn(self: *const Self) ?[]const u8 {
+            if (self.negotiated_alpn_len == 0) return null;
+            return self.negotiated_alpn_buf[0..self.negotiated_alpn_len];
+        }
+
+        pub fn lastSessionTicket(self: *const Self) ?*const resumption.SessionTicket {
+            if (self.received_ticket) |*t| return t;
+            return null;
+        }
+
         /// Executes the complete RFC 8446 TLS 1.3 client handshake over `transport`.
         pub fn handshake(self: *Self, transport: Transport) TlsError!void {
             try self.startHandshake(transport);
@@ -219,41 +255,118 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 return TlsError.MissingTrustStore;
             }
 
-            // Generate client_random, legacy_session_id, and ephemeral key share(s).
-            var client_random: [32]u8 = undefined;
-            try self.provider.fillRandom(&client_random);
+            // Generate client_random, legacy_session_id, and ephemeral key share.
+            try self.provider.fillRandom(&self.client_random);
             try self.provider.fillRandom(&self.legacy_session_id);
+            self.active_group = self.cfg.preferred_group;
+            self.received_hrr = false;
+            self.negotiated_alpn_len = 0;
+            self.resumed = false;
+            self.offered_psk = false;
 
-            var shares: [2]hs.KeyShareEntry = undefined;
-            var share_count: usize = 0;
-            if (self.cfg.preferred_group == .secp256r1) {
+            self.ch_t256 = c.Hasher.init(.sha256);
+            self.ch_t384 = c.Hasher.init(.sha384);
+            try self.sendClientHelloFlight(transport, null, false);
+            self.state = .await_server_hello;
+        }
+
+        fn sendClientHelloFlight(self: *Self, transport: Transport, cookie: ?[]const u8, is_retry: bool) TlsError!void {
+            var shares: [1]hs.KeyShareEntry = undefined;
+            if (self.active_group == .secp256r1) {
                 try self.provider.p256Keypair(&self.p256_sk, &self.p256_pk);
                 shares[0] = .{ .group = .secp256r1, .key_exchange = &self.p256_pk };
-                share_count = 1;
             } else {
                 try self.provider.x25519Keypair(&self.x25519_sk, &self.x25519_pk);
                 shares[0] = .{ .group = .x25519, .key_exchange = &self.x25519_pk };
-                share_count = 1;
             }
 
-            var ch_msg_buf: [512]u8 = undefined;
-            const ch_msg = try hs.buildClientHello(.{
-                .random = client_random,
+            var psk_offer: ?hs.PskOffer = null;
+            if (self.cfg.resumption_ticket) |t| {
+                if (!t.isExpired(self.cfg.now_unix)) {
+                    psk_offer = .{
+                        .identity = t.ticketSlice(),
+                        .obfuscated_ticket_age = t.obfuscatedAge(self.cfg.now_unix),
+                        .binder_len = t.suite.hashAlg().digestLen(),
+                    };
+                    self.offered_psk = true;
+                }
+            }
+
+            var ch_msg_buf: [1536]u8 = undefined;
+            var binders_off: usize = 0;
+            const ch_msg = try hs.buildClientHelloWithBinder(.{
+                .random = self.client_random,
                 .legacy_session_id = &self.legacy_session_id,
                 .cipher_suites = self.cfg.cipher_suites,
                 .server_name = self.cfg.server_name,
-                .key_shares = shares[0..share_count],
-            }, &ch_msg_buf);
+                .key_shares = &shares,
+                .alpn_protocols = self.cfg.alpn_protocols,
+                .cookie = cookie,
+                .psk_offer = psk_offer,
+            }, &ch_msg_buf, &binders_off);
 
-            // Track both SHA-256 and SHA-384 transcripts until ServerHello chooses suite.
-            self.ch_t256 = c.Hasher.init(.sha256);
-            self.ch_t384 = c.Hasher.init(.sha384);
-            self.ch_t256.update(ch_msg);
-            self.ch_t384.update(ch_msg);
+            // Patch RFC 8446 §4.2.11.2 PSK binder over truncated ClientHello (or message_hash || HRR || truncated CH2).
+            if (psk_offer != null) {
+                const t = self.cfg.resumption_ticket.?;
+                const alg = t.suite.hashAlg();
+                var psk_ks = try ks.KeySchedule.initWithPsk(self.provider, t.suite, t.psk.slice());
+                defer psk_ks.zeroize();
+                var h = if (is_retry) self.transcript else c.Hasher.init(alg);
+                h.update(ch_msg[0..binders_off]);
+                var th_b: [c.Hasher.max_digest_len]u8 = undefined;
+                const trunc_hash = h.peekDigest(&th_b);
+                var binder: ks.Secret = .{};
+                defer binder.zeroize();
+                try ks.computePskBinder(self.provider, alg, &psk_ks.early_secret, false, trunc_hash, &binder);
+                const dlen = alg.digestLen();
+                @memcpy(ch_msg[binders_off + 3 .. binders_off + 3 + dlen], binder.slice());
+            }
+
+            if (is_retry) {
+                self.transcript.update(ch_msg);
+            } else {
+                self.ch_t256.update(ch_msg);
+                self.ch_t384.update(ch_msg);
+            }
 
             const ch_rec = try rec.writePlaintextRecord(.handshake, rec.legacy_version_10, ch_msg, &self.tx_buf);
             try transport.writeAll(ch_rec);
-            self.state = .await_server_hello;
+        }
+
+        fn applyHrrAndSendRetry(self: *Self, transport: Transport, hrr_msg: []const u8, sh: hs.ParsedServerHello) TlsError!void {
+            if (!self.cfg.allow_hello_retry) return TlsError.HelloRetryNotSupported;
+            if (self.received_hrr) return TlsError.UnexpectedMessage;
+            if (!std.mem.eql(u8, sh.legacy_session_id_echo, &self.legacy_session_id)) {
+                return TlsError.SessionIdMismatch;
+            }
+            if (sh.hrr_selected_group) |grp| {
+                if (grp != .x25519 and grp != .secp256r1) return TlsError.UnsupportedGroup;
+                self.active_group = grp;
+            }
+            // Replace transcript with RFC 8446 §4.4.1 synthetic message_hash || HRR.
+            const alg = sh.cipher_suite.hashAlg();
+            const ch1_hasher = switch (alg) {
+                .sha256 => &self.ch_t256,
+                .sha384 => &self.ch_t384,
+            };
+            var ch1_digest_buf: [c.Hasher.max_digest_len]u8 = undefined;
+            const ch1_digest = ch1_hasher.peekDigest(&ch1_digest_buf);
+            self.transcript = ks.initHrrTranscript(alg, ch1_digest, hrr_msg);
+            self.suite = sh.cipher_suite;
+            self.received_hrr = true;
+            try self.sendClientHelloFlight(transport, sh.hrr_cookie, true);
+        }
+
+        /// Step-wise helper for single-threaded tests: reads HelloRetryRequest and sends ClientHello2.
+        pub fn processHelloRetry(self: *Self, transport: Transport) TlsError!void {
+            if (self.state != .await_server_hello) return TlsError.InvalidState;
+            errdefer self.state = .failed;
+            var sh_msg_buf: [512]u8 = undefined;
+            const sh_msg = try self.readNextHandshakeMsg(transport, &sh_msg_buf);
+            if (sh_msg[0] != @backingInt(hs.HandshakeType.server_hello)) return TlsError.UnexpectedMessage;
+            const sh = try hs.parseServerHelloOrHrr(sh_msg[4..]);
+            if (!sh.is_hello_retry_request) return TlsError.UnexpectedMessage;
+            try self.applyHrrAndSendRetry(transport, sh_msg, sh);
         }
 
         /// Flight 2: Processes ServerHello..ServerFinished, verifies cert/sig/MAC, sends ClientFinished.
@@ -261,26 +374,40 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             if (self.state != .await_server_hello) return TlsError.InvalidState;
             errdefer self.state = .failed;
 
-            // 1. Read ServerHello (plaintext handshake record).
+            // 1. Read ServerHello (handling optional RFC 8446 §4.1.4 HelloRetryRequest transparently).
             var sh_msg_buf: [512]u8 = undefined;
-            const sh_msg = try self.readNextHandshakeMsg(transport, &sh_msg_buf);
+            var sh_msg = try self.readNextHandshakeMsg(transport, &sh_msg_buf);
             if (sh_msg[0] != @backingInt(hs.HandshakeType.server_hello)) {
                 return TlsError.UnexpectedMessage;
             }
-            const sh = try hs.parseServerHello(sh_msg[4..]);
+            var sh = try hs.parseServerHelloOrHrr(sh_msg[4..]);
+            if (sh.is_hello_retry_request) {
+                try self.applyHrrAndSendRetry(transport, sh_msg, sh);
+                sh_msg = try self.readNextHandshakeMsg(transport, &sh_msg_buf);
+                if (sh_msg[0] != @backingInt(hs.HandshakeType.server_hello)) {
+                    return TlsError.UnexpectedMessage;
+                }
+                sh = try hs.parseServerHelloOrHrr(sh_msg[4..]);
+                if (sh.is_hello_retry_request) return TlsError.UnexpectedMessage;
+            }
             if (!std.mem.eql(u8, sh.legacy_session_id_echo, &self.legacy_session_id)) {
                 return TlsError.SessionIdMismatch;
             }
-            if (sh.key_share.group != self.cfg.preferred_group) {
+            if (sh.key_share.group != self.active_group) {
                 return TlsError.KeyShareMismatch;
             }
-
+            if (self.received_hrr) {
+                if (self.suite) |prev_suite| {
+                    if (sh.cipher_suite != prev_suite) return TlsError.IllegalParameter;
+                }
+            } else {
+                self.transcript = switch (sh.cipher_suite.hashAlg()) {
+                    .sha256 => self.ch_t256,
+                    .sha384 => self.ch_t384,
+                };
+            }
             self.suite = sh.cipher_suite;
             self.selected_group = sh.key_share.group;
-            self.transcript = switch (sh.cipher_suite.hashAlg()) {
-                .sha256 => self.ch_t256,
-                .sha384 => self.ch_t384,
-            };
             self.transcript.update(sh_msg);
 
             // Compute ECDHE shared secret and wipe ephemeral private keys immediately.
@@ -294,8 +421,18 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             c.secureZero(&self.x25519_sk);
             c.secureZero(&self.p256_sk);
 
-            // Advance TLS 1.3 Key Schedule to handshake traffic keys.
-            var sched = try ks.KeySchedule.init(self.provider, sh.cipher_suite);
+            // Advance TLS 1.3 Key Schedule (with PSK if server accepted resumption).
+            var sched: ks.KeySchedule = undefined;
+            if (sh.selected_psk_identity) |psk_id| {
+                if (!self.offered_psk or psk_id != 0) return TlsError.IllegalParameter;
+                const t = self.cfg.resumption_ticket orelse return TlsError.IllegalParameter;
+                if (t.suite.hashAlg() != sh.cipher_suite.hashAlg()) return TlsError.IllegalParameter;
+                sched = try ks.KeySchedule.initWithPsk(self.provider, sh.cipher_suite, t.psk.slice());
+                self.resumed = true;
+            } else {
+                sched = try ks.KeySchedule.init(self.provider, sh.cipher_suite);
+                self.resumed = false;
+            }
             try sched.advanceToHandshake(self.provider, &shared_secret);
 
             var th_buf: [c.Hasher.max_digest_len]u8 = undefined;
@@ -309,81 +446,113 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             self.write_cipher.setKeys(c_hs_keys);
             self.state = .await_encrypted_extensions;
 
-            // 2. Read EncryptedExtensions.
+            // 2. Read EncryptedExtensions (including ALPN validation per RFC 7301 §3.1).
             var msg_buf: [buf_cfg.hs_buf_size]u8 = undefined;
             const ee_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
             if (ee_msg[0] != @backingInt(hs.HandshakeType.encrypted_extensions)) {
                 return TlsError.UnexpectedMessage;
             }
-            try hs.parseEncryptedExtensions(ee_msg[4..]);
+            const ee_info = try hs.parseEncryptedExtensionsInfo(ee_msg[4..]);
+            if (ee_info.alpn) |proto| {
+                var offered = false;
+                for (self.cfg.alpn_protocols) |p| {
+                    if (std.mem.eql(u8, p, proto)) {
+                        offered = true;
+                        break;
+                    }
+                }
+                if (!offered or proto.len > self.negotiated_alpn_buf.len) return TlsError.IllegalParameter;
+                @memcpy(self.negotiated_alpn_buf[0..proto.len], proto);
+                self.negotiated_alpn_len = proto.len;
+            }
             self.transcript.update(ee_msg);
-            self.state = .await_certificate;
+            self.state = if (self.resumed) .await_server_finished else .await_certificate;
 
-            // 3. Read & verify Certificate chain.
-            const cert_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
-            if (cert_msg[0] != @backingInt(hs.HandshakeType.certificate)) {
-                return TlsError.UnexpectedMessage;
-            }
-            var chain_ders: [verify.max_chain_depth][]const u8 = undefined;
-            const cert_count = try hs.parseCertificate(cert_msg[4..], &chain_ders);
-            if (cert_count == 0) return TlsError.EmptyChain;
-            if (chain_ders[0].len <= self.leaf_der_buf.len) {
-                @memcpy(self.leaf_der_buf[0..chain_ders[0].len], chain_ders[0]);
-                self.leaf_der_len = chain_ders[0].len;
-            }
+            // 3. Optional CertificateRequest (mTLS) + Certificate + CertificateVerify (omitted on PSK resumption).
+            var cert_req_ctx_buf: [64]u8 = @splat(0);
+            var cert_req_ctx_len: usize = 0;
+            var cert_req_algs: [8]hs.SignatureScheme = undefined;
+            var cert_req_alg_count: usize = 0;
+            self.server_requested_client_cert = false;
+            self.sent_client_cert = false;
 
-            switch (self.cfg.verify_mode) {
-                .required => {
-                    const leaf = try verify.verifyChain(
-                        self.provider,
-                        chain_ders[0..cert_count],
-                        self.cfg.trust_store.?,
-                        self.cfg.server_name,
-                        self.cfg.now_unix,
-                    );
-                    self.server_pubkey = leaf.pubkey;
-                    self.cert_verified = true;
-                },
-                .optional => {
-                    if (self.cfg.trust_store) |store| {
-                        if (verify.verifyChain(self.provider, chain_ders[0..cert_count], store, self.cfg.server_name, self.cfg.now_unix)) |leaf| {
-                            self.server_pubkey = leaf.pubkey;
-                            self.cert_verified = true;
-                        } else |_| {
+            if (!self.resumed) {
+                var cert_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+                if (cert_msg[0] == @backingInt(hs.HandshakeType.certificate_request)) {
+                    const cr = try hs.parseCertificateRequest(cert_msg[4..]);
+                    if (cr.context.len > cert_req_ctx_buf.len) return TlsError.HandshakeBufferOverflow;
+                    @memcpy(cert_req_ctx_buf[0..cr.context.len], cr.context);
+                    cert_req_ctx_len = cr.context.len;
+                    cert_req_algs = cr.sig_algs;
+                    cert_req_alg_count = cr.sig_alg_count;
+                    self.server_requested_client_cert = true;
+                    self.transcript.update(cert_msg);
+                    cert_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+                }
+                if (cert_msg[0] != @backingInt(hs.HandshakeType.certificate)) {
+                    return TlsError.UnexpectedMessage;
+                }
+                var chain_ders: [verify.max_chain_depth][]const u8 = undefined;
+                const cert_count = try hs.parseCertificate(cert_msg[4..], &chain_ders);
+                if (cert_count == 0) return TlsError.EmptyChain;
+                if (chain_ders[0].len <= self.leaf_der_buf.len) {
+                    @memcpy(self.leaf_der_buf[0..chain_ders[0].len], chain_ders[0]);
+                    self.leaf_der_len = chain_ders[0].len;
+                }
+
+                switch (self.cfg.verify_mode) {
+                    .required => {
+                        const leaf = try verify.verifyChain(
+                            self.provider,
+                            chain_ders[0..cert_count],
+                            self.cfg.trust_store.?,
+                            self.cfg.server_name,
+                            self.cfg.now_unix,
+                        );
+                        self.server_pubkey = leaf.pubkey;
+                        self.cert_verified = true;
+                    },
+                    .optional => {
+                        if (self.cfg.trust_store) |store| {
+                            if (verify.verifyChain(self.provider, chain_ders[0..cert_count], store, self.cfg.server_name, self.cfg.now_unix)) |leaf| {
+                                self.server_pubkey = leaf.pubkey;
+                                self.cert_verified = true;
+                            } else |_| {
+                                const leaf = x509.parseDer(chain_ders[0]) catch return TlsError.MalformedCertificate;
+                                self.server_pubkey = leaf.pubkey;
+                                self.cert_verified = false;
+                            }
+                        } else {
                             const leaf = x509.parseDer(chain_ders[0]) catch return TlsError.MalformedCertificate;
                             self.server_pubkey = leaf.pubkey;
                             self.cert_verified = false;
                         }
-                    } else {
+                    },
+                    .none => {
                         const leaf = x509.parseDer(chain_ders[0]) catch return TlsError.MalformedCertificate;
                         self.server_pubkey = leaf.pubkey;
                         self.cert_verified = false;
-                    }
-                },
-                .none => {
-                    const leaf = x509.parseDer(chain_ders[0]) catch return TlsError.MalformedCertificate;
-                    self.server_pubkey = leaf.pubkey;
-                    self.cert_verified = false;
-                },
+                    },
+                }
+
+                self.transcript.update(cert_msg);
+                const th_cert = self.transcript.peekDigest(&th_buf);
+                self.state = .await_certificate_verify;
+
+                // 4. Read & verify CertificateVerify over RFC 8446 §4.4.3 transcript content.
+                const cv_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+                if (cv_msg[0] != @backingInt(hs.HandshakeType.certificate_verify)) {
+                    return TlsError.UnexpectedMessage;
+                }
+                const cv = try hs.parseCertificateVerify(cv_msg[4..]);
+                var cv_input_buf: [147]u8 = undefined;
+                const cv_input = hs.buildCertVerifyInput(true, th_cert, &cv_input_buf);
+                try self.verifyServerCertVerify(cv, cv_input);
+
+                self.transcript.update(cv_msg);
+                self.state = .await_server_finished;
             }
-
-            self.transcript.update(cert_msg);
-            const th_cert = self.transcript.peekDigest(&th_buf);
-            self.state = .await_certificate_verify;
-
-            // 4. Read & verify CertificateVerify over RFC 8446 §4.4.3 transcript content.
-            const cv_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
-            if (cv_msg[0] != @backingInt(hs.HandshakeType.certificate_verify)) {
-                return TlsError.UnexpectedMessage;
-            }
-            const cv = try hs.parseCertificateVerify(cv_msg[4..]);
-            var cv_input_buf: [147]u8 = undefined;
-            const cv_input = hs.buildCertVerifyInput(true, th_cert, &cv_input_buf);
-            try self.verifyServerCertVerify(cv, cv_input);
-
-            self.transcript.update(cv_msg);
             const th_cv = self.transcript.peekDigest(&th_buf);
-            self.state = .await_server_finished;
 
             // 5. Read & verify Server Finished.
             const sf_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
@@ -411,17 +580,65 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             try self.key_schedule.?.advanceToMaster(self.provider);
             try self.key_schedule.?.deriveAppTrafficSecrets(self.provider, th_sf);
 
-            // 6. Send Client Finished (encrypted with client handshake traffic keys).
+            // 6. Optional mTLS client Certificate + CertificateVerify (encrypted under client handshake keys).
+            if (self.server_requested_client_cert) {
+                const req_ctx = cert_req_ctx_buf[0..cert_req_ctx_len];
+                var scheme_ok = false;
+                if (self.cfg.client_auth) |id| {
+                    const desired = id.signer.scheme();
+                    for (cert_req_algs[0..cert_req_alg_count]) |sa| {
+                        if (sa == desired) {
+                            scheme_ok = true;
+                            break;
+                        }
+                    }
+                }
+                if (self.cfg.client_auth != null and scheme_ok) {
+                    const id = self.cfg.client_auth.?;
+                    const cc_msg = try hs.buildCertificateWithContext(req_ctx, id.cert_chain_ders, &msg_buf);
+                    self.transcript.update(cc_msg);
+                    const cc_rec = try rec.sealRecord(self.provider, &self.write_cipher, .handshake, cc_msg, &self.tx_buf);
+                    try transport.writeAll(cc_rec);
+
+                    const th_cc = self.transcript.peekDigest(&th_buf);
+                    var c_cv_in_buf: [147]u8 = undefined;
+                    const c_cv_in = hs.buildCertVerifyInput(false, th_cc, &c_cv_in_buf);
+                    var sig_buf: [72]u8 = undefined;
+                    const sig_bytes = try id.signer.sign(self.provider, c_cv_in, &sig_buf);
+                    const c_cv_msg = try hs.buildCertificateVerify(id.signer.scheme(), sig_bytes, &msg_buf);
+                    self.transcript.update(c_cv_msg);
+                    const c_cv_rec = try rec.sealRecord(self.provider, &self.write_cipher, .handshake, c_cv_msg, &self.tx_buf);
+                    try transport.writeAll(c_cv_rec);
+                    self.sent_client_cert = true;
+                } else {
+                    const empty_cc = try hs.buildCertificateWithContext(req_ctx, &.{}, &msg_buf);
+                    self.transcript.update(empty_cc);
+                    const cc_rec = try rec.sealRecord(self.provider, &self.write_cipher, .handshake, empty_cc, &self.tx_buf);
+                    try transport.writeAll(cc_rec);
+                }
+            }
+
+            // 7. Send Client Finished (encrypted with client handshake traffic keys).
+            const th_for_cf = self.transcript.peekDigest(&th_buf);
             var c_fin_key: ks.Secret = .{};
             defer c_fin_key.zeroize();
             try ks.deriveFinishedKey(self.provider, alg, &self.key_schedule.?.client_handshake_secret, &c_fin_key);
 
             var c_vd: ks.Secret = .{};
             defer c_vd.zeroize();
-            try ks.computeVerifyData(self.provider, alg, &c_fin_key, th_sf, &c_vd);
+            try ks.computeVerifyData(self.provider, alg, &c_fin_key, th_for_cf, &c_vd);
 
             var cf_buf: [64]u8 = undefined;
             const cf_msg = try hs.buildFinished(c_vd.slice(), &cf_buf);
+            self.transcript.update(cf_msg);
+            const th_cf = self.transcript.peekDigest(&th_buf);
+            try ks.deriveResumptionMasterSecret(
+                self.provider,
+                alg,
+                &self.key_schedule.?.master_secret,
+                th_cf,
+                &self.resumption_master_secret,
+            );
             const cf_rec = try rec.sealRecord(self.provider, &self.write_cipher, .handshake, cf_msg, &self.tx_buf);
             try transport.writeAll(cf_rec);
 
@@ -546,19 +763,55 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         }
 
         fn handlePostHandshake(self: *Self, transport: Transport, data: []const u8) TlsError!void {
-            var pos: usize = 0;
-            while (pos < data.len) {
-                if (data.len - pos < 4) return TlsError.DecodeError;
-                const msg_type: hs.HandshakeType = @fromBackingInt(@intCast(data[pos]));
-                const body_len: usize = (@as(usize, data[pos + 1]) << 16) |
-                    (@as(usize, data[pos + 2]) << 8) |
-                    @as(usize, data[pos + 3]);
-                if (4 + body_len > data.len - pos) return TlsError.DecodeError;
-                const body = data[pos + 4 .. pos + 4 + body_len];
-                pos += 4 + body_len;
+            if (self.hs_len + data.len > self.hs_buf.len) return TlsError.HandshakeBufferOverflow;
+            @memcpy(self.hs_buf[self.hs_len .. self.hs_len + data.len], data);
+            self.hs_len += data.len;
+
+            while (self.hs_len >= 4) {
+                const msg_type: hs.HandshakeType = @fromBackingInt(@intCast(self.hs_buf[0]));
+                const body_len: usize = (@as(usize, self.hs_buf[1]) << 16) |
+                    (@as(usize, self.hs_buf[2]) << 8) |
+                    @as(usize, self.hs_buf[3]);
+                const total = 4 + body_len;
+                if (total > self.hs_buf.len) return TlsError.HandshakeBufferOverflow;
+                if (self.hs_len < total) break; // wait for remaining record fragments
+
+                var msg_copy: [1024]u8 = undefined;
+                const body: []const u8 = if (body_len <= msg_copy.len) blk: {
+                    @memcpy(msg_copy[0..body_len], self.hs_buf[4..total]);
+                    break :blk msg_copy[0..body_len];
+                } else return TlsError.HandshakeBufferOverflow;
+
+                const rem = self.hs_len - total;
+                if (rem > 0) std.mem.copyForwards(u8, self.hs_buf[0..rem], self.hs_buf[total..self.hs_len]);
+                self.hs_len = rem;
 
                 switch (msg_type) {
-                    .new_session_ticket => {}, // Freestanding client ignores resumption tickets
+                    .new_session_ticket => {
+                        const nst = try resumption.parseNewSessionTicket(body);
+                        const suite = self.suite orelse return TlsError.InvalidState;
+                        if (nst.ticket.len <= resumption.max_ticket_len and self.resumption_master_secret.len > 0) {
+                            var t: resumption.SessionTicket = .{
+                                .suite = suite,
+                                .ticket_len = nst.ticket.len,
+                                .ticket_lifetime = nst.ticket_lifetime,
+                                .ticket_age_add = nst.ticket_age_add,
+                                .issued_unix = self.cfg.now_unix,
+                                .alpn_len = self.negotiated_alpn_len,
+                            };
+                            @memcpy(t.ticket[0..nst.ticket.len], nst.ticket);
+                            @memcpy(t.alpn[0..self.negotiated_alpn_len], self.negotiated_alpn_buf[0..self.negotiated_alpn_len]);
+                            try ks.deriveResumptionPsk(
+                                self.provider,
+                                suite.hashAlg(),
+                                &self.resumption_master_secret,
+                                nst.ticket_nonce,
+                                &t.psk,
+                            );
+                            if (self.received_ticket) |*prev| prev.zeroize();
+                            self.received_ticket = t;
+                        }
+                    },
                     .key_update => {
                         const req = try hs.parseKeyUpdate(body);
                         try self.ratchetReadKeys();

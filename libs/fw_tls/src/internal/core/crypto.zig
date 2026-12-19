@@ -73,14 +73,46 @@ pub fn secureZero(buf: []u8) void {
     crypto.secureZero(u8, buf);
 }
 
+/// Constant-time mask: returns `0xFF` if `x == 0`, else `0x00`.
+pub fn constantTimeIsZeroU8(x: u8) u8 {
+    const v: u16 = x;
+    const is_zero: u8 = @intCast(((v | (0 -% v)) >> 8) ^ 1);
+    return 0 -% (is_zero & 1);
+}
+
+/// Constant-time select: returns `a` when `mask == 0xFF`, `b` when `mask == 0x00`.
+pub fn constantTimeSelectU8(mask: u8, a: u8, b: u8) u8 {
+    return (a & mask) | (b & ~mask);
+}
+
+/// Constant-time select for 32-bit words: returns `a` when `mask == 0xFFFFFFFF`, `b` when `0`.
+pub fn constantTimeSelectU32(mask: u32, a: u32, b: u32) u32 {
+    return (a & mask) | (b & ~mask);
+}
+
+/// Constant-time equality over fixed-length arrays backed directly by `std.crypto.timing_safe.eql`.
+pub fn constantTimeEqlFixed(comptime N: usize, a: [N]u8, b: [N]u8) bool {
+    return crypto.timing_safe.eql([N]u8, a, b);
+}
+
 /// Constant-time equality over equal-length byte slices.
+/// Delegates fixed-size MAC/digest lengths directly to `std.crypto.timing_safe.eql`
+/// and guards arbitrary-length accumulation against compiler short-circuiting.
 pub fn constantTimeEql(a: []const u8, b: []const u8) bool {
     if (a.len != b.len) return false;
+    switch (a.len) {
+        16 => return crypto.timing_safe.eql([16]u8, a[0..16].*, b[0..16].*),
+        32 => return crypto.timing_safe.eql([32]u8, a[0..32].*, b[0..32].*),
+        48 => return crypto.timing_safe.eql([48]u8, a[0..48].*, b[0..48].*),
+        64 => return crypto.timing_safe.eql([64]u8, a[0..64].*, b[0..64].*),
+        else => {},
+    }
     var diff: u8 = 0;
     for (a, b) |x, y| {
         diff |= x ^ y;
     }
-    return diff == 0;
+    std.mem.doNotOptimizeAway(&diff);
+    return constantTimeIsZeroU8(diff) == 0xFF;
 }
 
 /// Freestanding deterministic CSPRNG backed by ChaCha20-IETF keystream.
@@ -516,4 +548,59 @@ pub fn assertCryptoProvider(comptime Provider: type) void {
 
 comptime {
     assertCryptoProvider(SoftwareProvider);
+}
+
+// --- tests ---
+
+fn wpHex(comptime hex: []const u8) [hex.len / 2]u8 {
+    return comptime blk: {
+        var out: [hex.len / 2]u8 = undefined;
+        _ = std.fmt.hexToBytes(&out, hex) catch @compileError("bad hex");
+        break :blk out;
+    };
+}
+
+test "inline Wycheproof SHA-256 and SHA-384 FIPS 180-4 vectors" {
+    var prov = SoftwareProvider.init(null);
+    var d256: [32]u8 = undefined;
+    var d384: [48]u8 = undefined;
+
+    try prov.sha256("", &d256);
+    try std.testing.expectEqualSlices(u8, &wpHex("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"), &d256);
+
+    try prov.sha384("", &d384);
+    try std.testing.expectEqualSlices(
+        u8,
+        &wpHex("38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"),
+        &d384,
+    );
+
+    const msg448 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    try prov.sha256(msg448, &d256);
+    try std.testing.expectEqualSlices(u8, &wpHex("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"), &d256);
+
+    try prov.sha384(msg448, &d384);
+    try std.testing.expectEqualSlices(
+        u8,
+        &wpHex("3391fdddfc8dc7393707a65b1b4709397cf8b1d162af05abfe8f450de5f36bc6b0455a8520bc4e6f5fe95b1fe3c8452b"),
+        &d384,
+    );
+}
+
+test "inline Wycheproof X25519 low-order points rejected" {
+    var prov = SoftwareProvider.init(null);
+    const sk = wpHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+    const low_order = [_][32]u8{
+        wpHex("0000000000000000000000000000000000000000000000000000000000000000"),
+        wpHex("0100000000000000000000000000000000000000000000000000000000000000"),
+        wpHex("e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800"),
+        wpHex("5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"),
+        wpHex("ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        wpHex("edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        wpHex("eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+    };
+    var out: [32]u8 = undefined;
+    for (low_order) |pt| {
+        try std.testing.expectError(CryptoError.IdentityElement, prov.x25519Shared(sk, pt, &out));
+    }
 }

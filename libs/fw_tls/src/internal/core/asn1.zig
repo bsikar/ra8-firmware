@@ -35,6 +35,7 @@ pub const Tag = struct {
     pub const sequence: u8 = 0x30;
     pub const set: u8 = 0x31;
     pub const ctx_constructed_0: u8 = 0xA0;
+    pub const ctx_constructed_1: u8 = 0xA1;
     pub const ctx_constructed_3: u8 = 0xA3;
     pub const ctx_primitive_2: u8 = 0x82; // SAN dNSName
     pub const ctx_primitive_7: u8 = 0x87; // SAN iPAddress
@@ -50,11 +51,13 @@ pub const Oid = struct {
     pub const ext_key_usage = [_]u8{ 0x55, 0x1D, 0x0F };
     pub const ext_subject_alt_name = [_]u8{ 0x55, 0x1D, 0x11 };
     pub const ext_basic_constraints = [_]u8{ 0x55, 0x1D, 0x13 };
+    pub const ext_name_constraints = [_]u8{ 0x55, 0x1D, 0x1E };
     pub const ext_extended_key_usage = [_]u8{ 0x55, 0x1D, 0x25 };
     pub const ext_subject_key_id = [_]u8{ 0x55, 0x1D, 0x0E };
     pub const ext_authority_key_id = [_]u8{ 0x55, 0x1D, 0x23 };
     pub const eku_server_auth = [_]u8{ 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01 };
     pub const eku_client_auth = [_]u8{ 0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x02 };
+    pub const eku_any = [_]u8{ 0x55, 0x1D, 0x25, 0x00 };
 };
 
 pub const Tlv = struct {

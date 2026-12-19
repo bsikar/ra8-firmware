@@ -229,18 +229,54 @@ pub fn openRecord(
 
     cipher.seq += 1;
 
-    // RFC 8446 §5.4: strip trailing zero padding bytes to locate the true inner ContentType.
-    var end: usize = inner_len;
-    while (end > 0 and out_plain[end - 1] == 0) {
-        end -= 1;
+    // RFC 8446 §5.4: constant-time reverse scan to strip trailing zero padding
+    // and locate the true inner ContentType without leaking padding length via branches.
+    const unpadded = unpadInnerPlaintextCt(out_plain[0..inner_len]) orelse {
+        c.secureZero(out_plain[0..inner_len]);
+        return RecordError.UnexpectedMessage;
+    };
+    if (unpadded.content_len > max_plaintext_len) {
+        c.secureZero(out_plain[0..inner_len]);
+        return RecordError.RecordOverflow;
     }
-    if (end == 0) return RecordError.UnexpectedMessage;
-    const inner_type: ContentType = @fromBackingInt(@intCast(out_plain[end - 1]));
-    const content_len = end - 1;
-    if (content_len > max_plaintext_len) return RecordError.RecordOverflow;
+    const inner_type = unpadded.content_type;
+    const content_len = unpadded.content_len;
 
     return .{
         .content_type = inner_type,
         .data = out_plain[0..content_len],
+    };
+}
+
+pub const UnpaddedInner = struct {
+    content_type: ContentType,
+    content_len: usize,
+};
+
+/// Constant-time RFC 8446 §5.4 TLSInnerPlaintext trailing-zero scanner.
+/// Visits every byte in `buf` without early exit so padding length cannot be
+/// inferred from loop trip count or branch prediction.
+pub fn unpadInnerPlaintextCt(buf: []const u8) ?UnpaddedInner {
+    if (buf.len == 0) return null;
+    var found_mask: u8 = 0; // 0xFF once the rightmost non-zero byte has been latched
+    var ct_byte: u8 = 0;
+    var ct_index: usize = 0;
+
+    var i: usize = buf.len;
+    while (i > 0) {
+        i -= 1;
+        const b = buf[i];
+        const is_nonzero_mask: u8 = ~c.constantTimeIsZeroU8(b);
+        const take_mask: u8 = (~found_mask) & is_nonzero_mask;
+        ct_byte = c.constantTimeSelectU8(take_mask, b, ct_byte);
+        const take_usize: usize = @as(usize, 0) -% @as(usize, take_mask & 1);
+        ct_index = (i & take_usize) | (ct_index & ~take_usize);
+        found_mask |= take_mask;
+    }
+    std.mem.doNotOptimizeAway(&found_mask);
+    if (found_mask == 0) return null;
+    return .{
+        .content_type = @fromBackingInt(@intCast(ct_byte)),
+        .content_len = ct_index,
     };
 }

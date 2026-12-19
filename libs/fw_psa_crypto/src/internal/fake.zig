@@ -43,6 +43,7 @@ fn tag(
     out: *[Limits.gcm_tag_len]u8,
 ) void {
     var buffer: [scratch_bytes]u8 = undefined;
+    defer std.crypto.secureZero(u8, &buffer);
     var offset: usize = 0;
     offset = appendClamped(&buffer, offset, key);
     offset = appendClamped(&buffer, offset, nonce);
@@ -50,6 +51,7 @@ fn tag(
     offset = appendClamped(&buffer, offset, cipher);
 
     var digest: [Limits.sha256_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &digest);
     sha256(buffer[0..offset], &digest);
     out.* = digest[0..Limits.gcm_tag_len].*;
 }
@@ -57,12 +59,14 @@ fn tag(
 /// Counter-mode keystream over SHA-256(key || nonce || be32(counter)).
 fn keystream(key: []const u8, nonce: []const u8, destination: []u8) void {
     var seed: [scratch_bytes]u8 = undefined;
+    defer std.crypto.secureZero(u8, &seed);
     var offset: usize = 0;
     offset = appendClamped(&seed, offset, key);
     offset = appendClamped(&seed, offset, nonce);
     std.debug.assert(offset + @sizeOf(u32) <= seed.len);
 
     var block: [Limits.sha256_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &block);
     var counter: u32 = 0;
     var produced: usize = 0;
     while (produced < destination.len) : (counter += 1) {
@@ -86,6 +90,7 @@ pub fn aeadEncrypt(
     if (plain.len > scratch_bytes) return Err.invalid_size;
     if (plain.len != 0) {
         var pad: [scratch_bytes]u8 = undefined;
+        defer std.crypto.secureZero(u8, pad[0..plain.len]);
         keystream(key, nonce, pad[0..plain.len]);
         for (out[0..plain.len], plain, pad[0..plain.len]) |*dst, src, mask| {
             dst.* = src ^ mask;
@@ -108,16 +113,21 @@ pub fn aeadDecrypt(
 ) u16 {
     const plain_len = cipher.len - Limits.gcm_tag_len;
     var expected: [Limits.gcm_tag_len]u8 = undefined;
+    defer std.crypto.secureZero(u8, &expected);
     tag(key, nonce, aad, cipher[0..plain_len], &expected);
     if (!std.crypto.timing_safe.eql(
         [Limits.gcm_tag_len]u8,
         expected,
         cipher[plain_len..][0..Limits.gcm_tag_len].*,
-    )) return Err.crc_mismatch;
+    )) {
+        if (plain_len <= out.len) std.crypto.secureZero(u8, out[0..plain_len]);
+        return Err.crc_mismatch;
+    }
 
     if (plain_len > scratch_bytes) return Err.invalid_size;
     if (plain_len != 0) {
         var pad: [scratch_bytes]u8 = undefined;
+        defer std.crypto.secureZero(u8, pad[0..plain_len]);
         keystream(key, nonce, pad[0..plain_len]);
         for (out[0..plain_len], cipher[0..plain_len], pad[0..plain_len]) |*dst, src, mask| {
             dst.* = src ^ mask;
@@ -356,4 +366,15 @@ test "xorshift32 never stalls on zero" {
         if (byte != 0) seen_nonzero = true;
     }
     try std.testing.expect(seen_nonzero);
+}
+
+test "aead decrypt wipes output buffer on tampered tag" {
+    const plain = "secret-telemetry";
+    var sealed: [plain.len + tag_len]u8 = undefined;
+    try std.testing.expectEqual(@as(u16, 0), aeadEncrypt("key", "nonce", "aad", plain, &sealed));
+    sealed[sealed.len - 1] ^= 0x80;
+
+    var opened: [plain.len]u8 = @splat(0xEE);
+    try std.testing.expectEqual(@as(u16, 0x405), aeadDecrypt("key", "nonce", "aad", &sealed, &opened));
+    for (opened) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }

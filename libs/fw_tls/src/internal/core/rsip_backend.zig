@@ -612,6 +612,30 @@ pub const KeyVault = struct {
         return provider.ecdsaP256Sign(slot.bytes[0..32].*, msg, sig_out);
     }
 
+    pub fn signMessageP256Der(
+        self: *const KeyVault,
+        provider: anytype,
+        handle: u8,
+        msg: []const u8,
+        out_buf: *[72]u8,
+    ) CryptoError![]u8 {
+        const slot = self.getSlot(handle) orelse return CryptoError.InvalidKey;
+        if (slot.kind != .ecdsa_p256_priv or (slot.usage & Usage.sign) == 0) return CryptoError.InvalidKey;
+        return provider.ecdsaP256SignDer(slot.bytes[0..32].*, msg, out_buf);
+    }
+
+    pub fn signMessageEd25519(
+        self: *const KeyVault,
+        provider: anytype,
+        handle: u8,
+        msg: []const u8,
+        sig_out: *[64]u8,
+    ) CryptoError!void {
+        const slot = self.getSlot(handle) orelse return CryptoError.InvalidKey;
+        if (slot.kind != .ed25519_seed or (slot.usage & Usage.sign) == 0) return CryptoError.InvalidKey;
+        return provider.ed25519Sign(slot.bytes[0..32].*, msg, sig_out);
+    }
+
     pub fn aeadEncrypt(
         self: *const KeyVault,
         provider: anytype,

@@ -94,6 +94,8 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run consolidated Zig fw_tls unit, vector, and handshake tests");
     const root_tests = b.addTest(.{ .root_module = tls_module });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
+    const crypto_compat_tests = b.addTest(.{ .root_module = crypto_compat_mod });
+    test_step.dependOn(&b.addRunArtifact(crypto_compat_tests).step);
 
     const internal_mod = b.createModule(.{
         .root_source_file = b.path("src/internal/facade.zig"),
@@ -109,6 +111,13 @@ pub fn build(b: *std.Build) void {
         "tests/x509_test.zig",
         "tests/tls_vectors_test.zig",
         "tests/handshake_test.zig",
+        "tests/constant_time_test.zig",
+        "tests/wycheproof_test.zig",
+        "tests/mtls_test.zig",
+        "tests/resumption_alpn_test.zig",
+        "tests/hrr_frag_test.zig",
+        "tests/endurance_test.zig",
+        "tests/interop_test.zig",
     };
     for (core_test_suites) |suite_path| {
         const mod = b.createModule(.{

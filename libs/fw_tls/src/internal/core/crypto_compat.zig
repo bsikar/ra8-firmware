@@ -430,3 +430,10 @@ export fn p256_ecdh_shared_secret(
     }
     return k_p256_success;
 }
+
+// --- tests ---
+
+test {
+    _ = aes_compact;
+    _ = p256_compact;
+}

@@ -6,7 +6,15 @@
     "tests/x509_test.zig",
     "tests/tls_vectors_test.zig",
     "tests/handshake_test.zig",
-    "tests/compat_test.zig"
+    "tests/compat_test.zig",
+    "src/internal/core/crypto_compat.zig",
+    "tests/constant_time_test.zig",
+    "tests/wycheproof_test.zig",
+    "tests/mtls_test.zig",
+    "tests/resumption_alpn_test.zig",
+    "tests/hrr_frag_test.zig",
+    "tests/endurance_test.zig",
+    "tests/interop_test.zig"
   ],
   "covered_sources": [
     "src/internal/backend_fake.zig",
@@ -19,12 +27,15 @@
     "src/internal/core/crypto_compat.zig",
     "src/internal/core/handshake.zig",
     "src/internal/core/key_schedule.zig",
+    "src/internal/core/mtls.zig",
     "src/internal/core/p256_compact.zig",
     "src/internal/core/record.zig",
+    "src/internal/core/resumption.zig",
     "src/internal/core/rsip_backend.zig",
     "src/internal/core/server.zig",
     "src/internal/core/sha256_compact.zig",
     "src/internal/core/tls_compat.zig",
+    "src/internal/core/wire.zig",
     "src/internal/core/x509.zig",
     "src/internal/core/x509_verify.zig",
     "src/internal/cstr.zig",
@@ -33,13 +44,21 @@
     "src/internal/pool.zig",
     "src/internal/standalone_build_config.zig",
     "src/internal/vocab.zig",
-    "src/tls_api.zig",
     "src/root.zig",
     "src/tls.zig",
+    "src/tls_api.zig",
+    "tests/compat_test.zig",
+    "tests/constant_time_test.zig",
     "tests/crypto_test.zig",
+    "tests/endurance_test.zig",
     "tests/freestanding_smoke.zig",
     "tests/handshake_test.zig",
+    "tests/hrr_frag_test.zig",
+    "tests/interop_test.zig",
+    "tests/mtls_test.zig",
+    "tests/resumption_alpn_test.zig",
     "tests/tls_vectors_test.zig",
+    "tests/wycheproof_test.zig",
     "tests/x509_test.zig"
   ],
   "standalone_source_args": {
@@ -62,5 +81,5 @@
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },
-  "minimum_tests": 25
+  "minimum_tests": 50
 }

@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const ks = @import("key_schedule.zig");
+const wire = @import("wire.zig");
 
 pub const HandshakeError = error{
     BufferTooSmall,
@@ -56,9 +57,25 @@ pub const ExtensionType = enum(u16) {
     server_name = 0,
     supported_groups = 10,
     signature_algorithms = 13,
+    alpn = 16,
+    pre_shared_key = 41,
     supported_versions = 43,
+    cookie = 44,
+    psk_key_exchange_modes = 45,
     key_share = 51,
     _,
+};
+
+pub const PskKeyExchangeMode = enum(u8) {
+    psk_ke = 0,
+    psk_dhe_ke = 1,
+    _,
+};
+
+pub const PskOffer = struct {
+    identity: []const u8,
+    obfuscated_ticket_age: u32,
+    binder_len: usize,
 };
 
 pub const tls_version_13: u16 = 0x0304;
@@ -72,134 +89,8 @@ pub const hello_retry_request_random = [32]u8{
     0x07, 0x9E, 0x09, 0xE2, 0xC8, 0xA8, 0x33, 0x9C,
 };
 
-pub const Writer = struct {
-    buf: []u8,
-    pos: usize = 0,
-
-    pub fn init(buf: []u8) Writer {
-        return .{ .buf = buf, .pos = 0 };
-    }
-
-    pub fn written(self: Writer) []u8 {
-        return self.buf[0..self.pos];
-    }
-
-    pub fn putU8(self: *Writer, v: u8) HandshakeError!void {
-        if (self.pos + 1 > self.buf.len) return HandshakeError.BufferTooSmall;
-        self.buf[self.pos] = v;
-        self.pos += 1;
-    }
-
-    pub fn putU16(self: *Writer, v: u16) HandshakeError!void {
-        if (self.pos + 2 > self.buf.len) return HandshakeError.BufferTooSmall;
-        std.mem.writeInt(u16, self.buf[self.pos..][0..2], v, .big);
-        self.pos += 2;
-    }
-
-    pub fn putU24(self: *Writer, v: u24) HandshakeError!void {
-        if (self.pos + 3 > self.buf.len) return HandshakeError.BufferTooSmall;
-        self.buf[self.pos] = @intCast((v >> 16) & 0xFF);
-        self.buf[self.pos + 1] = @intCast((v >> 8) & 0xFF);
-        self.buf[self.pos + 2] = @intCast(v & 0xFF);
-        self.pos += 3;
-    }
-
-    pub fn putSlice(self: *Writer, data: []const u8) HandshakeError!void {
-        if (data.len > self.buf.len - self.pos) return HandshakeError.BufferTooSmall;
-        @memcpy(self.buf[self.pos .. self.pos + data.len], data);
-        self.pos += data.len;
-    }
-
-    /// Reserves a 2-byte big-endian length prefix and returns its offset for `finishLen16`.
-    pub fn beginLen16(self: *Writer) HandshakeError!usize {
-        const off = self.pos;
-        try self.putU16(0);
-        return off;
-    }
-
-    pub fn finishLen16(self: *Writer, off: usize) HandshakeError!void {
-        const span = self.pos - (off + 2);
-        if (span > 0xFFFF) return HandshakeError.BufferTooSmall;
-        std.mem.writeInt(u16, self.buf[off..][0..2], @intCast(span), .big);
-    }
-
-    pub fn beginLen24(self: *Writer) HandshakeError!usize {
-        const off = self.pos;
-        try self.putU24(0);
-        return off;
-    }
-
-    pub fn finishLen24(self: *Writer, off: usize) HandshakeError!void {
-        const span = self.pos - (off + 3);
-        if (span > 0xFFFFFF) return HandshakeError.BufferTooSmall;
-        const v: u24 = @intCast(span);
-        self.buf[off] = @intCast((v >> 16) & 0xFF);
-        self.buf[off + 1] = @intCast((v >> 8) & 0xFF);
-        self.buf[off + 2] = @intCast(v & 0xFF);
-    }
-};
-
-pub const Reader = struct {
-    data: []const u8,
-    pos: usize = 0,
-
-    pub fn init(data: []const u8) Reader {
-        return .{ .data = data, .pos = 0 };
-    }
-
-    pub fn remaining(self: Reader) usize {
-        return self.data.len - self.pos;
-    }
-
-    pub fn expectEnd(self: Reader) HandshakeError!void {
-        if (self.pos != self.data.len) return HandshakeError.DecodeError;
-    }
-
-    pub fn readU8(self: *Reader) HandshakeError!u8 {
-        if (self.remaining() < 1) return HandshakeError.DecodeError;
-        const v = self.data[self.pos];
-        self.pos += 1;
-        return v;
-    }
-
-    pub fn readU16(self: *Reader) HandshakeError!u16 {
-        if (self.remaining() < 2) return HandshakeError.DecodeError;
-        const v = std.mem.readInt(u16, self.data[self.pos..][0..2], .big);
-        self.pos += 2;
-        return v;
-    }
-
-    pub fn readU24(self: *Reader) HandshakeError!u24 {
-        if (self.remaining() < 3) return HandshakeError.DecodeError;
-        const v: u24 = (@as(u24, self.data[self.pos]) << 16) |
-            (@as(u24, self.data[self.pos + 1]) << 8) |
-            @as(u24, self.data[self.pos + 2]);
-        self.pos += 3;
-        return v;
-    }
-
-    pub fn readSlice(self: *Reader, n: usize) HandshakeError![]const u8 {
-        if (n > self.remaining()) return HandshakeError.DecodeError;
-        const s = self.data[self.pos .. self.pos + n];
-        self.pos += n;
-        return s;
-    }
-
-    pub fn readVec8(self: *Reader) HandshakeError![]const u8 {
-        const n = try self.readU8();
-        return self.readSlice(n);
-    }
-
-    pub fn readVec16(self: *Reader) HandshakeError![]const u8 {
-        const n = try self.readU16();
-        return self.readSlice(n);
-    }
-
-    pub fn readVec24(self: *Reader) HandshakeError![]const u8 {
-        const n = try self.readU24();
-        return self.readSlice(n);
-    }
-};
+pub const Writer = wire.Writer;
+pub const Reader = wire.Reader;
 
 pub const KeyShareEntry = struct {
     group: NamedGroup,
@@ -212,10 +103,25 @@ pub const ClientHelloParams = struct {
     cipher_suites: []const ks.CipherSuite,
     server_name: ?[]const u8,
     key_shares: []const KeyShareEntry,
+    alpn_protocols: []const []const u8 = &.{},
+    cookie: ?[]const u8 = null,
+    psk_offer: ?PskOffer = null,
 };
 
 /// Serializes a complete RFC 8446 ClientHello handshake message (with 4-byte header).
 pub fn buildClientHello(params: ClientHelloParams, out: []u8) HandshakeError![]u8 {
+    return buildClientHelloWithBinder(params, out, null);
+}
+
+/// Builds a ClientHello handshake message; if `params.psk_offer` is set, appends
+/// `psk_key_exchange_modes` and `pre_shared_key` (as the final extension per RFC 8446 §4.2.11)
+/// with a zero-filled binder placeholder and writes the exact truncation offset (relative to
+/// the start of the returned handshake message) into `out_binders_offset`.
+pub fn buildClientHelloWithBinder(
+    params: ClientHelloParams,
+    out: []u8,
+    out_binders_offset: ?*usize,
+) HandshakeError![]u8 {
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.client_hello));
     const msg_len_off = try w.beginLen24();
@@ -284,6 +190,60 @@ pub fn buildClientHello(params: ClientHelloParams, out: []u8) HandshakeError![]u
     try w.finishLen16(ks_list_off);
     try w.finishLen16(ks_ext_off);
 
+    // 6. ALPN (RFC 7301)
+    if (params.alpn_protocols.len > 0) {
+        try w.putU16(@backingInt(ExtensionType.alpn));
+        const alpn_ext_off = try w.beginLen16();
+        const alpn_list_off = try w.beginLen16();
+        for (params.alpn_protocols) |proto| {
+            if (proto.len == 0 or proto.len > 255) return HandshakeError.IllegalParameter;
+            try w.putU8(@intCast(proto.len));
+            try w.putSlice(proto);
+        }
+        try w.finishLen16(alpn_list_off);
+        try w.finishLen16(alpn_ext_off);
+    }
+
+    // 7. Cookie (RFC 8446 §4.2.2, echoed after HelloRetryRequest)
+    if (params.cookie) |ck| {
+        if (ck.len == 0 or ck.len > 0xFFFF) return HandshakeError.IllegalParameter;
+        try w.putU16(@backingInt(ExtensionType.cookie));
+        const ck_ext_off = try w.beginLen16();
+        try w.putU16(@intCast(ck.len));
+        try w.putSlice(ck);
+        try w.finishLen16(ck_ext_off);
+    }
+
+    // 8. psk_key_exchange_modes (advertised unconditionally so peers may issue NewSessionTicket per RFC 8446 §4.2.9)
+    try w.putU16(@backingInt(ExtensionType.psk_key_exchange_modes));
+    try w.putU16(2);
+    try w.putU8(1);
+    try w.putU8(@backingInt(PskKeyExchangeMode.psk_dhe_ke));
+
+    // 9. pre_shared_key (MUST be the last extension per RFC 8446 §4.2.11)
+    if (params.psk_offer) |psk| {
+        if (psk.identity.len == 0 or psk.identity.len > 0xFFFF or psk.binder_len < 32 or psk.binder_len > 64) {
+            return HandshakeError.IllegalParameter;
+        }
+        try w.putU16(@backingInt(ExtensionType.pre_shared_key));
+        const psk_ext_off = try w.beginLen16();
+        const id_list_off = try w.beginLen16();
+        try w.putU16(@intCast(psk.identity.len));
+        try w.putSlice(psk.identity);
+        var age_b: [4]u8 = undefined;
+        std.mem.writeInt(u32, &age_b, psk.obfuscated_ticket_age, .big);
+        try w.putSlice(&age_b);
+        try w.finishLen16(id_list_off);
+
+        if (out_binders_offset) |ptr| ptr.* = w.pos;
+        const binders_off = try w.beginLen16();
+        try w.putU8(@intCast(psk.binder_len));
+        var zeros: [64]u8 = @splat(0);
+        try w.putSlice(zeros[0..psk.binder_len]);
+        try w.finishLen16(binders_off);
+        try w.finishLen16(psk_ext_off);
+    }
+
     try w.finishLen16(ext_len_off);
     try w.finishLen24(msg_len_off);
     return w.written();
@@ -296,8 +256,19 @@ pub const ParsedClientHello = struct {
     cipher_suite_count: usize = 0,
     server_name: ?[]const u8 = null,
     supports_tls13: bool = false,
+    supported_groups: [4]NamedGroup = undefined,
+    supported_group_count: usize = 0,
     key_shares: [4]KeyShareEntry = undefined,
     key_share_count: usize = 0,
+    alpn_protocols: [8][]const u8 = undefined,
+    alpn_count: usize = 0,
+    cookie: ?[]const u8 = null,
+    psk_dhe_ke: bool = false,
+    psk_identity: ?[]const u8 = null,
+    psk_obfuscated_age: u32 = 0,
+    psk_binder: ?[]const u8 = null,
+    /// Byte offset inside the ClientHello *body* where the 2-byte binders vector begins.
+    psk_binders_body_offset: usize = 0,
 };
 
 pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
@@ -330,14 +301,19 @@ pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
     const ext_bytes = try r.readVec16();
     try r.expectEnd();
 
+    const ext_base_in_body = body.len - ext_bytes.len;
     var er = Reader.init(ext_bytes);
+    var saw_psk = false;
     while (er.remaining() > 0) {
+        if (saw_psk) return HandshakeError.IllegalParameter; // RFC 8446 §4.2.11: PSK must be last
         const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
         const ext_val = try er.readVec16();
+        const ext_val_body_off = ext_base_in_body + (er.pos - ext_val.len);
         switch (ext_type) {
             .server_name => {
                 var sr = Reader.init(ext_val);
                 const list = try sr.readVec16();
+                try sr.expectEnd();
                 var lr = Reader.init(list);
                 while (lr.remaining() > 0) {
                     const name_type = try lr.readU8();
@@ -347,25 +323,112 @@ pub fn parseClientHello(body: []const u8) HandshakeError!ParsedClientHello {
             },
             .supported_versions => {
                 var vr = Reader.init(ext_val);
-                const vlist = try vr.readVec8();
-                if ((vlist.len % 2) != 0) return HandshakeError.DecodeError;
-                var vlr = Reader.init(vlist);
-                while (vlr.remaining() > 0) {
-                    if (try vlr.readU16() == tls_version_13) ch.supports_tls13 = true;
+                const list = try vr.readVec8();
+                try vr.expectEnd();
+                if (list.len == 0 or (list.len % 2) != 0) return HandshakeError.DecodeError;
+                var lr = Reader.init(list);
+                while (lr.remaining() > 0) {
+                    if (try lr.readU16() == tls_version_13) ch.supports_tls13 = true;
+                }
+            },
+            .supported_groups => {
+                var gr = Reader.init(ext_val);
+                const list = try gr.readVec16();
+                try gr.expectEnd();
+                if ((list.len % 2) != 0) return HandshakeError.DecodeError;
+                var lr = Reader.init(list);
+                while (lr.remaining() > 0) {
+                    const grp: NamedGroup = @fromBackingInt(@intCast(try lr.readU16()));
+                    if (grp.keyShareLen() != null and ch.supported_group_count < ch.supported_groups.len) {
+                        ch.supported_groups[ch.supported_group_count] = grp;
+                        ch.supported_group_count += 1;
+                    }
                 }
             },
             .key_share => {
                 var kr = Reader.init(ext_val);
-                const klist = try kr.readVec16();
-                var klr = Reader.init(klist);
-                while (klr.remaining() > 0) {
-                    const group: NamedGroup = @fromBackingInt(@intCast(try klr.readU16()));
-                    const kex = try klr.readVec16();
-                    if (ch.key_share_count < ch.key_shares.len) {
-                        ch.key_shares[ch.key_share_count] = .{ .group = group, .key_exchange = kex };
-                        ch.key_share_count += 1;
+                const list = try kr.readVec16();
+                try kr.expectEnd();
+                var lr = Reader.init(list);
+                while (lr.remaining() > 0) {
+                    const group: NamedGroup = @fromBackingInt(@intCast(try lr.readU16()));
+                    const kex = try lr.readVec16();
+                    if (group.keyShareLen()) |expected_len| {
+                        if (kex.len != expected_len) return HandshakeError.IllegalParameter;
+                        if (ch.key_share_count < ch.key_shares.len) {
+                            ch.key_shares[ch.key_share_count] = .{ .group = group, .key_exchange = kex };
+                            ch.key_share_count += 1;
+                        }
                     }
                 }
+            },
+            .alpn => {
+                var ar = Reader.init(ext_val);
+                const list = try ar.readVec16();
+                try ar.expectEnd();
+                if (list.len == 0) return HandshakeError.DecodeError;
+                var lr = Reader.init(list);
+                while (lr.remaining() > 0) {
+                    const proto = try lr.readVec8();
+                    if (proto.len == 0) return HandshakeError.DecodeError;
+                    if (ch.alpn_count < ch.alpn_protocols.len) {
+                        ch.alpn_protocols[ch.alpn_count] = proto;
+                        ch.alpn_count += 1;
+                    }
+                }
+            },
+            .cookie => {
+                var cr = Reader.init(ext_val);
+                const ck = try cr.readVec16();
+                try cr.expectEnd();
+                if (ck.len == 0) return HandshakeError.DecodeError;
+                ch.cookie = ck;
+            },
+            .psk_key_exchange_modes => {
+                var mr = Reader.init(ext_val);
+                const list = try mr.readVec8();
+                try mr.expectEnd();
+                if (list.len == 0) return HandshakeError.DecodeError;
+                for (list) |m| {
+                    if (m == @backingInt(PskKeyExchangeMode.psk_dhe_ke)) ch.psk_dhe_ke = true;
+                }
+            },
+            .pre_shared_key => {
+                saw_psk = true;
+                var pr = Reader.init(ext_val);
+                const id_list = try pr.readVec16();
+                const binders_off_in_ext = pr.pos;
+                const binder_list = try pr.readVec16();
+                try pr.expectEnd();
+                if (id_list.len == 0 or binder_list.len == 0) return HandshakeError.DecodeError;
+
+                var idr = Reader.init(id_list);
+                const first_id = try idr.readVec16();
+                const age_b = try idr.readSlice(4);
+                if (first_id.len == 0) return HandshakeError.DecodeError;
+                var id_count: usize = 1;
+                while (idr.remaining() > 0) {
+                    const next_id = try idr.readVec16();
+                    _ = try idr.readSlice(4);
+                    if (next_id.len == 0) return HandshakeError.DecodeError;
+                    id_count += 1;
+                }
+
+                var br = Reader.init(binder_list);
+                const first_binder = try br.readVec8();
+                if (first_binder.len < 32) return HandshakeError.DecodeError;
+                var binder_count: usize = 1;
+                while (br.remaining() > 0) {
+                    const next_b = try br.readVec8();
+                    if (next_b.len < 32) return HandshakeError.DecodeError;
+                    binder_count += 1;
+                }
+                if (id_count != binder_count) return HandshakeError.IllegalParameter;
+
+                ch.psk_identity = first_id;
+                ch.psk_obfuscated_age = std.mem.readInt(u32, age_b[0..4], .big);
+                ch.psk_binder = first_binder;
+                ch.psk_binders_body_offset = ext_val_body_off + binders_off_in_ext;
             },
             else => {},
         }
@@ -379,6 +442,7 @@ pub const ServerHelloParams = struct {
     cipher_suite: ks.CipherSuite,
     key_share: KeyShareEntry,
     selected_version: u16 = tls_version_13,
+    selected_psk_identity: ?u16 = null,
 };
 
 pub fn buildServerHello(params: ServerHelloParams, out: []u8) HandshakeError![]u8 {
@@ -407,6 +471,12 @@ pub fn buildServerHello(params: ServerHelloParams, out: []u8) HandshakeError![]u
     try w.putSlice(params.key_share.key_exchange);
     try w.finishLen16(ks_off);
 
+    if (params.selected_psk_identity) |id| {
+        try w.putU16(@backingInt(ExtensionType.pre_shared_key));
+        try w.putU16(2);
+        try w.putU16(id);
+    }
+
     try w.finishLen16(ext_off);
     try w.finishLen24(msg_off);
     return w.written();
@@ -417,17 +487,66 @@ pub const ParsedServerHello = struct {
     legacy_session_id_echo: []const u8,
     cipher_suite: ks.CipherSuite,
     key_share: KeyShareEntry,
+    selected_psk_identity: ?u16 = null,
+    is_hello_retry_request: bool = false,
+    hrr_selected_group: ?NamedGroup = null,
+    hrr_cookie: ?[]const u8 = null,
 };
 
+pub fn buildHelloRetryRequest(
+    legacy_session_id_echo: []const u8,
+    cipher_suite: ks.CipherSuite,
+    selected_group: NamedGroup,
+    cookie: ?[]const u8,
+    out: []u8,
+) HandshakeError![]u8 {
+    var w = Writer.init(out);
+    try w.putU8(@backingInt(HandshakeType.server_hello));
+    const msg_off = try w.beginLen24();
+
+    try w.putU16(tls_version_12);
+    try w.putSlice(&hello_retry_request_random);
+    try w.putU8(@intCast(legacy_session_id_echo.len));
+    try w.putSlice(legacy_session_id_echo);
+    try w.putU16(@backingInt(cipher_suite));
+    try w.putU8(0);
+
+    const ext_off = try w.beginLen16();
+    try w.putU16(@backingInt(ExtensionType.supported_versions));
+    try w.putU16(2);
+    try w.putU16(tls_version_13);
+
+    try w.putU16(@backingInt(ExtensionType.key_share));
+    try w.putU16(2);
+    try w.putU16(@backingInt(selected_group));
+
+    if (cookie) |ck| {
+        if (ck.len == 0 or ck.len > 0xFFFF) return HandshakeError.IllegalParameter;
+        try w.putU16(@backingInt(ExtensionType.cookie));
+        const ck_off = try w.beginLen16();
+        try w.putU16(@intCast(ck.len));
+        try w.putSlice(ck);
+        try w.finishLen16(ck_off);
+    }
+
+    try w.finishLen16(ext_off);
+    try w.finishLen24(msg_off);
+    return w.written();
+}
+
 pub fn parseServerHello(body: []const u8) HandshakeError!ParsedServerHello {
+    const sh = try parseServerHelloOrHrr(body);
+    if (sh.is_hello_retry_request) return HandshakeError.HelloRetryNotSupported;
+    return sh;
+}
+
+pub fn parseServerHelloOrHrr(body: []const u8) HandshakeError!ParsedServerHello {
     var r = Reader.init(body);
     const legacy_ver = try r.readU16();
     if (legacy_ver != tls_version_12) return HandshakeError.UnsupportedVersion;
 
     const random = (try r.readSlice(32))[0..32].*;
-    if (std.mem.eql(u8, &random, &hello_retry_request_random)) {
-        return HandshakeError.HelloRetryNotSupported;
-    }
+    const is_hrr = std.mem.eql(u8, &random, &hello_retry_request_random);
 
     const session_id = try r.readVec8();
     if (session_id.len > 32) return HandshakeError.DecodeError;
@@ -443,6 +562,9 @@ pub fn parseServerHello(body: []const u8) HandshakeError!ParsedServerHello {
 
     var has_ver = false;
     var key_share: ?KeyShareEntry = null;
+    var hrr_group: ?NamedGroup = null;
+    var hrr_cookie: ?[]const u8 = null;
+    var selected_psk: ?u16 = null;
     var er = Reader.init(ext_bytes);
     while (er.remaining() > 0) {
         const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
@@ -458,51 +580,203 @@ pub fn parseServerHello(body: []const u8) HandshakeError!ParsedServerHello {
             .key_share => {
                 var kr = Reader.init(ext_val);
                 const group: NamedGroup = @fromBackingInt(@intCast(try kr.readU16()));
-                const kex = try kr.readVec16();
-                try kr.expectEnd();
-                const expected_len = group.keyShareLen() orelse return HandshakeError.UnsupportedGroup;
-                if (kex.len != expected_len) return HandshakeError.IllegalParameter;
-                key_share = .{ .group = group, .key_exchange = kex };
+                if (is_hrr) {
+                    if (kr.remaining() != 0) return HandshakeError.HelloRetryNotSupported;
+                    if (group.keyShareLen() == null) return HandshakeError.UnsupportedGroup;
+                    hrr_group = group;
+                } else {
+                    const kex = try kr.readVec16();
+                    try kr.expectEnd();
+                    const expected_len = group.keyShareLen() orelse return HandshakeError.UnsupportedGroup;
+                    if (kex.len != expected_len) return HandshakeError.IllegalParameter;
+                    key_share = .{ .group = group, .key_exchange = kex };
+                }
+            },
+            .cookie => {
+                if (!is_hrr) return HandshakeError.IllegalParameter;
+                var cr = Reader.init(ext_val);
+                const ck = try cr.readVec16();
+                try cr.expectEnd();
+                if (ck.len == 0) return HandshakeError.DecodeError;
+                hrr_cookie = ck;
+            },
+            .pre_shared_key => {
+                if (is_hrr) return HandshakeError.IllegalParameter;
+                var pr = Reader.init(ext_val);
+                selected_psk = try pr.readU16();
+                try pr.expectEnd();
             },
             else => {},
         }
     }
 
     if (!has_ver) return HandshakeError.UnsupportedVersion;
-    const share = key_share orelse return HandshakeError.MissingExtension;
+    if (is_hrr) {
+        if (hrr_group == null and hrr_cookie == null) return HandshakeError.MissingExtension;
+        return .{
+            .random = random,
+            .legacy_session_id_echo = session_id,
+            .cipher_suite = cipher_suite,
+            .key_share = .{ .group = hrr_group orelse .x25519, .key_exchange = &.{} },
+            .is_hello_retry_request = true,
+            .hrr_selected_group = hrr_group,
+            .hrr_cookie = hrr_cookie,
+        };
+    }
 
+    const share = key_share orelse return HandshakeError.MissingExtension;
     return .{
         .random = random,
         .legacy_session_id_echo = session_id,
         .cipher_suite = cipher_suite,
         .key_share = share,
+        .selected_psk_identity = selected_psk,
     };
 }
 
-pub fn buildEncryptedExtensions(out: []u8) HandshakeError![]u8 {
+pub const ParsedEncryptedExtensions = struct {
+    alpn: ?[]const u8 = null,
+};
+
+pub fn buildEncryptedExtensionsWithAlpn(alpn: ?[]const u8, out: []u8) HandshakeError![]u8 {
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.encrypted_extensions));
-    try w.putU24(2);
-    try w.putU16(0); // empty extensions list
+    const msg_off = try w.beginLen24();
+    const ext_off = try w.beginLen16();
+    if (alpn) |proto| {
+        if (proto.len == 0 or proto.len > 255) return HandshakeError.IllegalParameter;
+        try w.putU16(@backingInt(ExtensionType.alpn));
+        const e_off = try w.beginLen16();
+        const list_off = try w.beginLen16();
+        try w.putU8(@intCast(proto.len));
+        try w.putSlice(proto);
+        try w.finishLen16(list_off);
+        try w.finishLen16(e_off);
+    }
+    try w.finishLen16(ext_off);
+    try w.finishLen24(msg_off);
     return w.written();
 }
 
-pub fn parseEncryptedExtensions(body: []const u8) HandshakeError!void {
+pub fn buildEncryptedExtensions(out: []u8) HandshakeError![]u8 {
+    return buildEncryptedExtensionsWithAlpn(null, out);
+}
+
+pub fn parseEncryptedExtensionsInfo(body: []const u8) HandshakeError!ParsedEncryptedExtensions {
     var r = Reader.init(body);
     const ext_bytes = try r.readVec16();
     try r.expectEnd();
+    var info: ParsedEncryptedExtensions = .{};
     var er = Reader.init(ext_bytes);
     while (er.remaining() > 0) {
-        _ = try er.readU16();
-        _ = try er.readVec16();
+        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_val = try er.readVec16();
+        switch (ext_type) {
+            .alpn => {
+                var ar = Reader.init(ext_val);
+                const list = try ar.readVec16();
+                try ar.expectEnd();
+                var lr = Reader.init(list);
+                const proto = try lr.readVec8();
+                try lr.expectEnd();
+                if (proto.len == 0) return HandshakeError.DecodeError;
+                info.alpn = proto;
+            },
+            else => {},
+        }
     }
+    return info;
 }
 
-pub fn buildCertificate(chain_ders: []const []const u8, out: []u8) HandshakeError![]u8 {
+pub fn parseEncryptedExtensions(body: []const u8) HandshakeError!void {
+    _ = try parseEncryptedExtensionsInfo(body);
+}
+
+pub const ParsedCertificateRequest = struct {
+    context: []const u8,
+    sig_algs: [8]SignatureScheme = undefined,
+    sig_alg_count: usize = 0,
+
+    pub fn allowsScheme(self: *const ParsedCertificateRequest, scheme: SignatureScheme) bool {
+        for (self.sig_algs[0..self.sig_alg_count]) |alg| {
+            if (alg == scheme) return true;
+        }
+        return false;
+    }
+};
+
+/// RFC 8446 §4.3.2 CertificateRequest message builder.
+pub fn buildCertificateRequest(
+    context: []const u8,
+    sig_algs: []const SignatureScheme,
+    out: []u8,
+) HandshakeError![]u8 {
+    if (context.len > 255 or sig_algs.len == 0) return HandshakeError.IllegalParameter;
+    var w = Writer.init(out);
+    try w.putU8(@backingInt(HandshakeType.certificate_request));
+    const msg_off = try w.beginLen24();
+    try w.putU8(@intCast(context.len));
+    try w.putSlice(context);
+
+    const ext_off = try w.beginLen16();
+    try w.putU16(@backingInt(ExtensionType.signature_algorithms));
+    const sa_ext_off = try w.beginLen16();
+    try w.putU16(@intCast(sig_algs.len * 2));
+    for (sig_algs) |alg| try w.putU16(@backingInt(alg));
+    try w.finishLen16(sa_ext_off);
+    try w.finishLen16(ext_off);
+
+    try w.finishLen24(msg_off);
+    return w.written();
+}
+
+/// RFC 8446 §4.3.2 CertificateRequest message parser.
+pub fn parseCertificateRequest(body: []const u8) HandshakeError!ParsedCertificateRequest {
+    var r = Reader.init(body);
+    const ctx = try r.readVec8();
+    const ext_bytes = try r.readVec16();
+    try r.expectEnd();
+
+    var cr = ParsedCertificateRequest{ .context = ctx };
+    var has_sig_algs = false;
+    var er = Reader.init(ext_bytes);
+    while (er.remaining() > 0) {
+        const ext_type: ExtensionType = @fromBackingInt(@intCast(try er.readU16()));
+        const ext_val = try er.readVec16();
+        switch (ext_type) {
+            .signature_algorithms => {
+                var sr = Reader.init(ext_val);
+                const list = try sr.readVec16();
+                try sr.expectEnd();
+                if (list.len == 0 or (list.len % 2) != 0) return HandshakeError.DecodeError;
+                var lr = Reader.init(list);
+                while (lr.remaining() > 0) {
+                    const scheme: SignatureScheme = @fromBackingInt(@intCast(try lr.readU16()));
+                    if (cr.sig_alg_count < cr.sig_algs.len) {
+                        cr.sig_algs[cr.sig_alg_count] = scheme;
+                        cr.sig_alg_count += 1;
+                    }
+                }
+                has_sig_algs = true;
+            },
+            else => {},
+        }
+    }
+    if (!has_sig_algs) return HandshakeError.MissingExtension;
+    return cr;
+}
+
+pub fn buildCertificateWithContext(
+    context: []const u8,
+    chain_ders: []const []const u8,
+    out: []u8,
+) HandshakeError![]u8 {
+    if (context.len > 255) return HandshakeError.IllegalParameter;
     var w = Writer.init(out);
     try w.putU8(@backingInt(HandshakeType.certificate));
     const msg_off = try w.beginLen24();
-    try w.putU8(0); // certificate_request_context empty
+    try w.putU8(@intCast(context.len));
+    try w.putSlice(context);
     const list_off = try w.beginLen24();
     for (chain_ders) |der| {
         if (der.len > 0xFFFFFF) return HandshakeError.BufferTooSmall;
@@ -515,10 +789,17 @@ pub fn buildCertificate(chain_ders: []const []const u8, out: []u8) HandshakeErro
     return w.written();
 }
 
-pub fn parseCertificate(body: []const u8, out_ders: [][]const u8) HandshakeError!usize {
+pub fn buildCertificate(chain_ders: []const []const u8, out: []u8) HandshakeError![]u8 {
+    return buildCertificateWithContext(&.{}, chain_ders, out);
+}
+
+pub fn parseCertificateWithContext(
+    body: []const u8,
+    out_ders: [][]const u8,
+    out_context: *[]const u8,
+) HandshakeError!usize {
     var r = Reader.init(body);
-    const req_ctx = try r.readVec8();
-    if (req_ctx.len != 0) return HandshakeError.IllegalParameter;
+    out_context.* = try r.readVec8();
     const list_bytes = try r.readVec24();
     try r.expectEnd();
 
@@ -532,6 +813,13 @@ pub fn parseCertificate(body: []const u8, out_ders: [][]const u8) HandshakeError
         out_ders[count] = der;
         count += 1;
     }
+    return count;
+}
+
+pub fn parseCertificate(body: []const u8, out_ders: [][]const u8) HandshakeError!usize {
+    var req_ctx: []const u8 = &.{};
+    const count = try parseCertificateWithContext(body, out_ders, &req_ctx);
+    if (req_ctx.len != 0) return HandshakeError.IllegalParameter;
     return count;
 }
 
