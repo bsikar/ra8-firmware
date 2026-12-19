@@ -4,7 +4,7 @@
 //! ETHA error-IRQ status, enable and dispatch (RA8FW-815, was part of
 //! ra8_etha.c). Pure: one port's ETHA block comes in as a `regs` value
 //! (read32/write32 by offset). Port, block and pointer checks and the
-//! callback slots stay in src/etha_irq_abi.zig.
+//! callback slots stay in src/etha_irq.zig.
 
 pub const block_count = 3;
 

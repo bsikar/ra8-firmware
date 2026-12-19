@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA default send on the extended-descriptor TX ring (RA8FW-858, was part
-//! of ra8_eth_gwca_default.c). Exports live in src/eth_gwca_send_abi.zig.
+//! of ra8_eth_gwca_default.c). Exports live in src/eth_gwca_send.zig.
 //! `hw` supplies dsb(), reloadQueue(qi), kickTx(qi), txDone(desc, iter),
 //! nullPtr(msg) and logError(msg).
 

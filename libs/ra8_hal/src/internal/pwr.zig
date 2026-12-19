@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Power-management glue: wake-source decode and the WUPEN0/WUPEN1
-//! enables in the SYSTEM block (HUM Ch 14.2.19-20). Port of ra8_pwr.c
-//! (RA8FW-570); the C ABI lives in pwr_abi.zig.
+//! enables in the SYSTEM block (HUM Ch 14.2.19-20, RA8FW-570); HAL exports
+//! live in pwr.zig.
 
 const builtin = @import("builtin");
 

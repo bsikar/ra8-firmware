@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! E-paper geometry and config checks (no registers). Port of
-//! ra8_epaper_geom.c (RA8FW-569); the C ABI lives in epaper_geom_abi.zig.
+//! ra8_epaper_geom.c (RA8FW-569); the HAL exports live in epaper_geom.zig.
 
 /// `ra8_epaper_pixel_format_t`.
 pub const pf_1bpp: u8 = 0;

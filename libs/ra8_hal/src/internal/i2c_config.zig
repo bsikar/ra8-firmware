@@ -4,7 +4,7 @@
 //! RIIC bring-up plane (RA8FW-702), moved out of ra8_i2c_config.c: the
 //! HUM Ch 39.3.2 "Initial Settings" register sequence (p 2395) and the
 //! channel to MSTP gate map. Mirrors the static-inline `ra8_i2c_regs`
-//! channel table from inc/ra8_i2c_regs.h.
+//! channel table from `ra8_i2c` registers.
 
 /// HUM Ch 39.2.1, p 2369.
 pub const base_addr: usize = 0x4025E000;
@@ -13,7 +13,7 @@ pub const channel_stride: usize = 0x100;
 /// HUM Ch 39.1, p 2367 (3 channels).
 pub const channel_count: u8 = 3;
 
-/// r_i2c_regs_t offsets (inc/ra8_i2c_regs.h).
+/// r_i2c_regs_t offsets.
 pub const off_iccr1: usize = 0x00;
 pub const off_icmr1: usize = 0x02;
 const off_icfer: usize = 0x05;
@@ -36,10 +36,10 @@ pub const icfer_nacke: u8 = 1 << 4;
 pub const icfer_scle: u8 = 1 << 6;
 /// HUM 39.2.6 ICFER.FMPE, p 2378.
 pub const icfer_fmpe: u8 = 1 << 7;
-/// `k_ra8_i2c_speed_fast_plus` (inc/ra8_i2c.h).
+/// `k_ra8_i2c_speed_fast_plus`.
 pub const fast_plus_hz: u32 = 1_000_000;
 
-/// `k_ra8_mstp_reg_b` (inc/ra8_mstp_regs.h).
+/// `k_ra8_mstp_reg_b`.
 const mstp_reg_b: u16 = 1;
 
 /// Bit-rate register values from the RA8FW-695 solver.

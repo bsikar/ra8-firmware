@@ -30,11 +30,11 @@ const compound_prefixes = [_]struct { prefix: []const u8, root: []const u8 }{
 };
 
 const excluded_basenames = [_][]const u8{
-    "abi_common.zig",
-    "forwarders_abi.zig",
+    "forwarders.zig",
+    "hal_common.zig",
+    "hal_root.zig",
     "periph_alias.zig",
     "ra8_hal.zig",
-    "ra8_hal_abi.zig",
     "root.zig",
     "standalone_ra8_hal_options.zig",
     "zig_api.zig",
@@ -66,8 +66,7 @@ fn extends(name: []const u8, root: []const u8) bool {
 
 fn normalizedStem(alloc: std.mem.Allocator, rel_path: []const u8) ![]const u8 {
     const base = std.fs.path.basename(rel_path);
-    var s = if (std.mem.endsWith(u8, base, ".zig")) base[0 .. base.len - 4] else base;
-    if (std.mem.endsWith(u8, s, "_abi")) s = s[0 .. s.len - 4];
+    const s = if (std.mem.endsWith(u8, base, ".zig")) base[0 .. base.len - 4] else base;
     const prefixed = if (std.mem.startsWith(u8, s, "ra8_"))
         s
     else
@@ -457,7 +456,7 @@ const header_text =
     \\parity, whether a driver has run on real silicon, when it was last audited -- is
     \\not guessed at here.
     \\
-    \\A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>_abi.zig`,
+    \\A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>.zig`,
     \\`internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
     \\family root is the shortest stem no other is a prefix of, matched at an
     \\underscore boundary so `ra8_etha` stays separate from `ra8_eth`.
@@ -555,7 +554,7 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     try std.Io.Dir.cwd().createDirPath(io, src);
     try std.Io.Dir.cwd().createDirPath(io, internal);
 
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_abi.zig"),
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo.zig"),
         \\export fn ra8_foo_init() u16 { return 0; }
         \\pub export fn ra8_foo_read(_: i32) u16 { return 0; }
         \\export fn priv_ra8_foo_secret() void {}
@@ -563,11 +562,13 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
         \\
     );
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, internal, "foo.zig"), "pub fn helper() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_dma_abi.zig"), "export fn ra8_foo_dma() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "fooa_abi.zig"), "export fn ra8_fooa_init() void {}\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "bar_abi.zig"), "export fn ra8_bar_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_dma.zig"), "export fn ra8_foo_dma() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "fooa.zig"), "export fn ra8_fooa_init() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "bar.zig"), "export fn ra8_bar_init() void {}\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "foo_regs.zig"), "pub const x: u32 = 1;\n");
-    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "abi_common.zig"), "pub fn log() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "hal_common.zig"), "pub fn log() void {}\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "hal_root.zig"), "//! root\n");
+    try fs_util.writeFile(io, try fs_util.joinRel(alloc, src, "forwarders.zig"), "export fn ra8_fwd() void {}\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "tests/src/test_something_else.zig"), "test \"t\" { _ = ra8_foo_init(); }\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/app.zon"), ".{ .name = \"blinky\" }\n");
     try fs_util.writeFile(io, try fs_util.joinRel(alloc, tmp_root, "examples/tier/blinky/src/main.zig"), "pub fn main() void { _ = ra8_foo_read(1); }\n");
@@ -580,7 +581,7 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     var failures: usize = 0;
     const checks = [_]bool{
         map.count() == 3 and map.contains("ra8_foo") and map.contains("ra8_fooa") and map.contains("ra8_bar"),
-        !map.contains("ra8_foo_regs") and !map.contains("ra8_abi_common"),
+        !map.contains("ra8_foo_regs") and !map.contains("ra8_hal_common") and !map.contains("ra8_hal_root") and !map.contains("ra8_forwarders"),
         map.get("ra8_fooa").?.sources.len == 1,
         map.get("ra8_foo").?.sources.len == 3,
         map.get("ra8_foo").?.api == 3,

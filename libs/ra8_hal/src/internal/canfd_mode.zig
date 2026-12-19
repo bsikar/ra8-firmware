@@ -3,7 +3,7 @@
 //!
 //! CANFD channel and global mode handshakes, the default acceptance rule,
 //! RX FIFO0 setup and open_channel (RA8FW-863, was part of ra8_canfd.c).
-//! Exports live in src/canfd_mode_abi.zig. HUM Ch 41 p 2742, p 2762-2766.
+//! Exports live in src/canfd_mode.zig. HUM Ch 41 p 2742, p 2762-2766.
 
 const afl = @import("canfd_afl.zig");
 

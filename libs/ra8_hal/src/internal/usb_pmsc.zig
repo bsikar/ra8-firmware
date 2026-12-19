@@ -3,7 +3,7 @@
 //!
 //! USB device mass-storage Bulk-Only Transport state machine (RA8FW-756):
 //! CBW parse, SCSI dispatch, CSW build and the BOT phase steps. Pure: the
-//! caller passes the state; the controller calls stay in usb_pmsc_abi.zig.
+//! caller passes the state; the controller calls stay in usb_pmsc.zig.
 
 const std = @import("std");
 const scsi = @import("usb_pmsc_scsi.zig");

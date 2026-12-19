@@ -4,7 +4,7 @@
 //! ETHA lifecycle and mode control (RA8FW-817, the last of ra8_etha.c).
 //! Pure: one port's ETHA block comes in as a `regs` value (read32/write32 by
 //! offset). The EAMS poll, MSTP gate, slots and checks live in
-//! src/etha_life_abi.zig.
+//! src/etha_life.zig.
 
 const irq = @import("etha_irq.zig");
 

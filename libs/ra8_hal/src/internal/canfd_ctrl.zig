@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CANFD test mode, ISO framing select and module-stop gating (RA8FW-861,
-//! was part of ra8_canfd.c). Exports live in src/canfd_ctrl_abi.zig.
+//! was part of ra8_canfd.c). Exports live in src/canfd_ctrl.zig.
 
 /// CFDC[0].CTR (+0x4) CTME, bit 24. HUM Ch 41 "CFDCnCTR" p 2710.
 pub const ctme: u32 = 1 << 24;

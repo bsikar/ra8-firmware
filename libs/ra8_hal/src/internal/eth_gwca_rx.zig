@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA RX frame drain (RA8FW-856, was part of ra8_eth_gwca_default.c).
-//! Exports live in src/eth_gwca_rx_abi.zig. `hw` supplies
+//! Exports live in src/eth_gwca_rx.zig. `hw` supplies
 //! findSlot(chain, depth, dt, start, out) and nullPtr(msg).
 
 pub const q = @import("eth_gwca_queue.zig");

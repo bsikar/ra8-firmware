@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SSIE DMA attach/detach and isochronous FIFO send/receive (HUM Ch 46),
-//! RA8FW-605. Pure logic; the C ABI lives in ssie_stream_abi.zig.
+//! RA8FW-605. Pure logic; the HAL exports live in ssie_stream.zig.
 //! `hw` provides regs(ch) ?usize, read32(addr), write32(addr, u32),
 //! runtime(ch) *Runtime, dmacStart(ch, *const DmacConfig) u16,
 //! dmacStop(ch) u16, err(msg) and errVal(msg, u32).

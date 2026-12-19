@@ -3,7 +3,7 @@
 //!
 //! RSIP protected-mode session rules (RA8FW-789), ported from
 //! ra8_rsip_protected.c: key-length, RSA size, OEM command and curve
-//! tables plus the scrub helper. The C ABI is in rsip_protected_abi.zig.
+//! tables plus the scrub helper. The HAL export is in rsip_protected.zig.
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;

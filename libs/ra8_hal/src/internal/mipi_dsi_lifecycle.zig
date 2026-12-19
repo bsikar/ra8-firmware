@@ -58,7 +58,7 @@ pub const lanes_1: u8 = 1;
 pub const lanes_2: u8 = 2;
 const clock_continuous: u8 = 1;
 
-/// Mirrors `ra8_mipi_dsi_timing_t` (inc/ra8_mipi_dsi_types.h).
+/// Mirrors `ra8_mipi_dsi_timing_t`.
 pub const Timing = extern struct {
     clock_stop_time: u16,
     clock_beforehand_time: u8,

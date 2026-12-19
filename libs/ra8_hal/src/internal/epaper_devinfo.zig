@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Decode the IT8951 I80 GET_DEV_INFO response (inc/ra8_epaper.h,
+//! Decode the IT8951 I80 GET_DEV_INFO response (
 //! RA8FW-548). Pure, no bus: 20 words in, a ra8_epaper_dev_info_t out.
 
 pub const ver_chars: usize = 16;

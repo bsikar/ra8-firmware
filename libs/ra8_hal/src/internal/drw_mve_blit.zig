@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Clipped MVE-staged DRW band-blitter (RA8FW-1525, ported from ra8_drw_mve_blit.c).
+//! Clipped MVE-staged DRW band-blitter (RA8FW-1525).
 
 const drw = @import("drw.zig");
 const mve = @import("drw_mve.zig");

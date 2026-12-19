@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Ethernet MAC forwarding engine (inc/ra8_eth_mfwd.h, RA8FW-552): the
+//! Ethernet MAC forwarding engine (RA8FW-552): the
 //! CTRL/STS/IE/ICLR block plus the FWPBFC / FWPBFCSDC forwarding fields.
 
 pub const base: usize = 0x403C0000;

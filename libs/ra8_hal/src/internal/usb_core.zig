@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared USB controller primitives (was ra8_usb.c): register selection,
+//! Shared USB controller primitives: register selection,
 //! CFIFO window switching and 8/16/32-bit byte movers, PIPEBUF/PIPECFG
 //! packing, PID control, and bounded FRDY polling.
 

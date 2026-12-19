@@ -4,7 +4,7 @@
 //! RIIC controller transfers (RA8FW-887, the rest of ra8_i2c.c): polled
 //! write with an optional held bus, polled read with the WAIT / NACK /
 //! STOP end-of-frame sequence, and the address probe. Built on
-//! i2c_bus.zig; exports live in src/i2c_xfer_abi.zig. HUM Ch 39.3.
+//! i2c_bus.zig; exports live in src/i2c_xfer.zig. HUM Ch 39.3.
 
 const bus = @import("i2c_bus.zig");
 

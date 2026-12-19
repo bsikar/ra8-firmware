@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Ethernet Common Agent (inc/ra8_eth_coma.h, RA8FW-550). HUM Ch 31
+//! Ethernet Common Agent (RA8FW-550). HUM Ch 31
 //! "Ethernet Common Agent (COMA)" p 1590, Ch 31.3.2.7 "CABPIRM" p 1599.
 
-/// COMA control/status block (shares the MFWD window, inc/ra8_ether_regs.h).
+/// COMA control/status block (shares the MFWD window).
 pub const regs_base: usize = 0x403C0000;
 /// COMA bring-up agent block (RRC / RCEC / CABPIRM).
 pub const agent_base: usize = 0x403C9000;

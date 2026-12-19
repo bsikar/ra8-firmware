@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure I3C-in-I2C-mode controller logic (HUM Ch 40) paired with i3c_i2c_abi.zig.
+//! Pure I3C-in-I2C-mode controller logic (HUM Ch 40) paired with i3c_i2c.zig.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;

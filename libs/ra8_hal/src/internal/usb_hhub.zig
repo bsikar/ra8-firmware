@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host hub class driver, ported from ra8_usb_hhub.c (RA8FW-771):
+//! USB host hub class driver (RA8FW-771):
 //! request envelopes and the polled 7-step enumeration machine. The
 //! machine runs against any `host` value with busReset, setAddress and
 //! setup methods, so tests use a recording fake. USB 2.0 Ch 9 and Ch 11.

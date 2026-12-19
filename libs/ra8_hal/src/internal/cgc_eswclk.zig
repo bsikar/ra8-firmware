@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ESWM clock bring-up: ESWCLK = PLL1P/4 (250 MHz), ESWPHYCLK = PLL1P/2
-//! (RA8FW-584, was ra8_cgc_eswclk.c). Pure: R_SYSTEM comes in through a
+//! (RA8FW-584). Pure: R_SYSTEM comes in through a
 //! `regs` value (read8/write8/write16 by offset) and the HOCO helper, MSTP
 //! and logging through an `ops` value. Sequence from FSP bsp_clocks.c
-//! bsp_peripheral_clock_set; offsets from inc/ra8_system_regs.h.
+//! bsp_peripheral_clock_set; offsets from `ra8_system` registers.
 
 const prcr = @import("prcr.zig");
 

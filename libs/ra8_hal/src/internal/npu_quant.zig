@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Affine tensor quantization for the Ethos-U55 runtime (inc/ra8_npu_quant.h,
+//! Affine tensor quantization for the Ethos-U55 runtime (
 //! RA8FW-543): real = scale * (q - zero_point) and
 //! q = clamp(round(real / scale) + zero_point, qmin, qmax). Pure arithmetic,
 //! no registers and no libm.

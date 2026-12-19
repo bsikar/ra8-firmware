@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! CANFD Transmitter Delay Compensation (RA8FW-532, ported from
-//! ra8_canfd_tdc.c). The register values match inc/ra8_canfd_regs.h.
+//! CANFD Transmitter Delay Compensation (RA8FW-532).
 
 /// CANFD channel bases (`k_ra8_canfd0_base_addr`, `k_ra8_canfd1_base_addr`).
 /// HUM Ch 41 p 2702.
@@ -20,7 +19,7 @@ const tde: u32 = 1 << 16;
 /// Largest TDCO (`k_ra8_canfd_tdc_offset_max`).
 pub const offset_max: u8 = 127;
 
-/// `ra8_canfd_tdc_cfg_t` (inc/ra8_canfd.h).
+/// `ra8_canfd_tdc_cfg_t`.
 pub const Cfg = extern struct {
     enable: bool,
     manual: bool,

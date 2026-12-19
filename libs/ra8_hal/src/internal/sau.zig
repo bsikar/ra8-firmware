@@ -2,9 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! TrustZone SAU driver (Armv8-M SAU_CTRL/TYPE/RNR/RBAR/RLAR at
-//! 0xE000EDD0). Port of ra8_sau.c (RA8FW-571); the C ABI lives in
-//! sau_abi.zig. Arithmetic is 32-bit wrapping on purpose, so validation and
-//! the programmed limit match the C bit for bit.
+//! 0xE000EDD0, RA8FW-571); HAL exports live in sau.zig.
+//! Arithmetic is 32-bit wrapping on purpose for validation and limit checks.
 
 const builtin = @import("builtin");
 

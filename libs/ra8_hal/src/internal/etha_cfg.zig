@@ -3,7 +3,7 @@
 //!
 //! ETHA queue and VLAN configuration (RA8FW-814, was part of ra8_etha.c).
 //! Pure: one port's ETHA block comes in as a `regs` value (read32/write32 by
-//! offset). Port and pointer checks stay in src/etha_cfg_abi.zig.
+//! offset). Port and pointer checks stay in src/etha_cfg.zig.
 
 pub const tc_count = 8;
 

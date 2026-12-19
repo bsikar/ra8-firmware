@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Data Operation Circuit (DOC_B, HUM Ch 57). Port of ra8_doc.c
-//! (RA8FW-561). Access widths match the C: init zeroes the data
+//! Data Operation Circuit (DOC_B, HUM Ch 57, RA8FW-561). Access widths:
+//! init zeroes the data
 //! registers with 32-bit stores, every other data access is 16-bit.
 
 pub const base_addr: usize = 0x40311000;

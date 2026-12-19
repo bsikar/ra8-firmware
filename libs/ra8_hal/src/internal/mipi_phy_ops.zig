@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI D-PHY status decode and dual-mode arbitration (HUM Ch 64). Pure
-//! functions over register snapshots; the C ABI and the register reads
-//! live in mipi_phy_ops_abi.zig (RA8FW-575).
+//! functions over register snapshots; the HAL export and the register reads
+//! live in mipi_phy_ops.zig (RA8FW-575).
 
 pub const base_addr: usize = 0x40346C00;
 pub const off_sfr: usize = 0x01C;

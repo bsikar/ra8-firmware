@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA default receive and RX queue re-arm (RA8FW-857, was part of
-//! ra8_eth_gwca_default.c). Exports live in src/eth_gwca_recv_abi.zig.
+//! ra8_eth_gwca_default.c). Exports live in src/eth_gwca_recv.zig.
 //! `hw` supplies rxFrame(...), reloadQueue(qi) and nullPtr(msg).
 
 pub const q = @import("eth_gwca_queue.zig");

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USB device-mode transfers (CFIFO queue IN/OUT, DCP IN, SETUP drain,
-//! pipe rearm/park, control response — was ra8_usb_xfer.c).
+//! pipe rearm/park, control response).
 
 const core = @import("usb_core.zig");
 

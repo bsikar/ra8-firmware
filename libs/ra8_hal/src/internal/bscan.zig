@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Boundary-scan bookkeeping (inc/ra8_bscan.h, RA8FW-551). The TAP
+//! Boundary-scan bookkeeping (RA8FW-551). The TAP
 //! registers are not CPU-readable (HUM Ch 50.2.3 p 3259), so this is a
 //! CPU-side snapshot of what the external fixture should see.
 

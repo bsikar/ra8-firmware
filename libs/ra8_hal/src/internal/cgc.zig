@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Core CGC clock-tree bring-up (PLL1 1 GHz, MRMS wait states, SRAM wait state,
-//! SCKDIVCR/2, SCICLK, HOCO switch, and oscillation-stop callback), replacing
-//! ra8_cgc.c. Pure: R_SYSTEM and R_MRMS come through `regs`, and SRAM/logging
+//! SCKDIVCR/2, SCICLK, HOCO switch, and oscillation-stop callback).
+//! Pure: R_SYSTEM and R_MRMS come through `regs`, and SRAM/logging
 //! through `ops`.
 
 const prcr = @import("prcr.zig");

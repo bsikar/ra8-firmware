@@ -4,7 +4,7 @@
 //! WDT timing helpers (RA8FW-889, was part of ra8_wdt.c): WDTCR.TOPS to
 //! counter cycles and WDTCR.CKS to the PCLKB divisor. HUM Ch 27.2.2
 //! "WDTCR : WDT Control Register", pp 1258-1259. Exports live in
-//! src/wdt_timing_abi.zig.
+//! src/wdt_timing.zig.
 
 /// TOPS[1:0]: 0 -> 1024, 1 -> 4096, 2 -> 8192, 3 -> 16384 cycles.
 pub fn cycles(tops: u8) ?u16 {

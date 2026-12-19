@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! CANFD MRAM ECC logic (RA8FW-793), ported from ra8_cnecc.c. ECCMB0/1 sit
+//! CANFD MRAM ECC logic (RA8FW-793). ECCMB0/1 sit
 //! at 0x4036F200 + 0x100*n; masks follow ra8_cnecc_regs.h (HUM Ch 42.2).
 
 pub const codes = struct {

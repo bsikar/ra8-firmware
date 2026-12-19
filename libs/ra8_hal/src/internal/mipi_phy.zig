@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI D-PHY controller logic (HUM Ch 64). Pure state/register orchestration
-//! parameterized over `hw`; C ABI exports live in `mipi_phy_abi.zig`.
+//! parameterized over `hw`; HAL export exports live in `mipi_phy.zig`.
 
 const common = struct {
     pub const k_ra8_ok: u16 = 0;

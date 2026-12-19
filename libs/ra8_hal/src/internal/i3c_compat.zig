@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Guard shared by the I3C I2C-compatibility delegators (RA8FW-824, was part
-//! of ra8_i3c.c). The exports live in src/i3c_compat_abi.zig.
+//! of ra8_i3c.c). The exports live in src/i3c_compat.zig.
 
 pub const mode_i2c: u8 = 1;
 pub const invalid_arg: u16 = 0x103;

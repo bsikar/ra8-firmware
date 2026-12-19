@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MAX17048 fuel gauge over the injected I2C transfer seam
-//! (inc/ra8_fuelgauge.h, RA8FW-553). Register map from
-//! inc/ra8_fuelgauge_max17048_regs.h.
+//! (RA8FW-553). Register map from
+//! `ra8_fuelgauge_max17048` registers.
 
 /// ra8_err_t values this driver returns. Non-exhaustive so a bus
 /// callback's own code passes through unchanged.

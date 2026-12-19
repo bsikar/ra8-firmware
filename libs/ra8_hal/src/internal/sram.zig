@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! SRAM0..3 ECC control logic (RA8FW-798), ported from ra8_sram.c. Offsets
+//! SRAM0..3 ECC control logic (RA8FW-798). Offsets
 //! are from ra8_sram_regs.h (HUM Ch 58). The attribution setters and ECC
 //! error handlers live in sram_security.zig.
 

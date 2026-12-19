@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB device printer class (RA8FW-586), ported from ra8_usb_pprn.c. The
+//! USB device printer class (RA8FW-586). The
 //! state and every rule live here; the ra8_usb_* primitives and logging
 //! come in through an `ops` value so the host tests can record them.
 //! USB Printer Class 1.1 sec 4.2 (GET_DEVICE_ID, GET_PORT_STATUS, SOFT_RESET).

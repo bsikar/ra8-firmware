@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! DOTF event dispatch (RA8FW-834, was part of ra8_dotf.c). The handler state and
-//! exports live in src/dotf_handler_abi.zig.
+//! exports live in src/dotf_handler.zig.
 
 const power = @import("dotf_power.zig");
 

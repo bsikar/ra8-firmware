@@ -12,9 +12,9 @@
 //!
 //! The register window is a parameter, so the write order can be tested on
 //! ordinary memory; `hardware()` is the one place the ESWM addresses live,
-//! matching inc/ra8_ether_regs.h.
+//! matching `ra8_ether` registers.
 
-/// ESWM register block base (inc/ra8_ether_regs.h `k_ra8_eswm_base_addr`).
+/// ESWM register block base (`ra8_ether` registers `k_ra8_eswm_base_addr`).
 pub const eswm_base: usize = 0x403C_8000;
 /// MIIRR, MIICR0 and MIICR1 offsets from the ESWM base.
 pub const off_miirr: usize = 0x1_9400;

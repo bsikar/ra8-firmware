@@ -3,7 +3,7 @@
 //!
 //! I3C dynamic address assignment and CCC send/receive (RA8FW-822, was part
 //! of ra8_i3c.c). Pure: the I3C block comes in as a `regs` value
-//! (read32/write32 by offset); the exports live in src/i3c_ccc_abi.zig.
+//! (read32/write32 by offset); the exports live in src/i3c_ccc.zig.
 
 pub const off_ncmdqp: usize = 0x150;
 pub const off_ntdtbp0: usize = 0x158;

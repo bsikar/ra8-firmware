@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SPI_B byte-wide DMA request building (HUM Ch 43). Pure helpers; the
-//! C ABI and the cache/DMA calls live in spi_b_dma_abi.zig (RA8FW-576).
+//! HAL export and the cache/DMA calls live in spi_b_dma.zig (RA8FW-576).
 
 /// HUM Ch 43: SPI0 at 0x4035C000, SPI1 one 0x100 stride above.
 pub const spi0_base: usize = 0x4035C000;

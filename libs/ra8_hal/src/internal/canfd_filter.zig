@@ -3,7 +3,7 @@
 //!
 //! ra8_canfd_filter_set: one acceptance-filter slot at a global index
 //! (RA8FW-862, was part of ra8_canfd.c). Exports live in
-//! src/canfd_filter_abi.zig.
+//! src/canfd_filter.zig.
 
 const afl = @import("canfd_afl.zig");
 
