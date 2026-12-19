@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const soup_mod = @import("soup");
-const c = soup_mod.abi;
+const c = soup_mod.api;
 const soup = soup_mod.soup;
 const soup_cli = soup_mod.cli;
 

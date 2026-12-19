@@ -1,6 +1,6 @@
 //! Host-side write+read OSPI verification ladder & console helpers for usb_selftest_ospi_rw.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 
 const k_hex_chars_u16: u8 = 4;
 const k_hex_chars_u32: u8 = 8;

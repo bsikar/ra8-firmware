@@ -1,6 +1,6 @@
 //! Host-side read-only OSPI verification ladder for usb_selftest_ospi.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 
 const k_phase_host_init: u32 = 1;

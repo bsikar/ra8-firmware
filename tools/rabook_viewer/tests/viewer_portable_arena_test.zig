@@ -11,7 +11,7 @@
 const std = @import("std");
 
 pub const panic = std.debug.no_panic;
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 fn expectBool(ok: bool) !void {
     if (!ok) return error.TestExpectationFailed;

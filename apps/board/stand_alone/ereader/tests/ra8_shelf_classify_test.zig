@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ra8_shelf_classify.c`.
+//! Host tests for ereader shelf item classification.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 const sh = @import("sh_classify");
 
 fn testLogSink(_: ?*anyopaque, _: u8) callconv(.c) void {}

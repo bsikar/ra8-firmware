@@ -4,7 +4,7 @@
 //! RGB565 <-> 8-bit RGB conversion and the shared binary-PPM (P6) writer.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 pub const panic = std.debug.no_panic;
 

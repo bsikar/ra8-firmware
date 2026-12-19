@@ -7,7 +7,7 @@
 //! `--emit <path>` for CLI integration testing.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const fw_book = @import("fw_book");
 const fw_compress = @import("fw_compress");

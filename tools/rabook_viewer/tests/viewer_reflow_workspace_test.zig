@@ -9,7 +9,7 @@
 //! forward/reverse page turns, dirty-workspace recovery, and reader reuse.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 const k_test_reader_bytes: usize = 18 * 1024 * 1024;
 const k_test_fb_pixels: usize = @as(usize, abi.k_ra8_viewer_fb_width) * @as(usize, abi.k_ra8_viewer_fb_height);

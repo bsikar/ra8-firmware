@@ -7,7 +7,7 @@
 //! same-directory transaction. Over-budget inputs fail before stage creation.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const arena_mod = abi.fw_mem.arena;
 const internal = @import("internal_types");

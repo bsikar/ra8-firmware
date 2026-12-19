@@ -1,7 +1,7 @@
 //! USB host-mode HID boot-keyboard over the self-loop.
 
 const std = @import("std");
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const con = @import("usb_host_keyboard_console.zig");
 const dev = @import("usb_host_keyboard_device.zig");
 

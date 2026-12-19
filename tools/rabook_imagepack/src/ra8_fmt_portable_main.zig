@@ -2,12 +2,12 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Raw-descriptor CLI composition for JOF and RBKC inspection using the
-//! streaming contracts exported by `libs/fw_fmt/src/fw_fmt_abi.zig`.
+//! streaming contracts exported by `libs/fw_fmt/src/fw_fmt.zig`.
 //! Parses the inspect subset, resolves container magic, checks exact
 //! workspace requirements, and binds explicit host-edge adapters.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const arena_mod = abi.fw_mem.arena;
 const internal = @import("internal_types");

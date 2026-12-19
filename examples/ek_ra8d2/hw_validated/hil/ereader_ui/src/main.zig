@@ -1,6 +1,6 @@
 //! E-reader device chrome -- Library + Reading screens.
 
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const chrome = @import("ui_chrome.zig");
 const input = @import("ereader_ui_input.zig");

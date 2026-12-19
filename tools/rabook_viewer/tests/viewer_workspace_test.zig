@@ -6,7 +6,7 @@
 //! binds, caller tile output, and post-close independence.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 const k_test_reader_bytes: usize = 2 * 1024 * 1024;
 const k_test_tile_bytes: usize = 4096;

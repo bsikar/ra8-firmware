@@ -1,6 +1,6 @@
 const std = @import("std");
 comptime {
-    _ = @import("psa_kat_shim.zig");
+    _ = @import("psa_kat.zig");
 }
 
 const k_ra8_ok: u32 = 0;

@@ -3,7 +3,7 @@
     "zig/tests/report_test.zig"
   ],
   "covered_sources": [
-    "zig/src/abi.zig",
+    "zig/src/api.zig",
     "zig/src/main.zig",
     "zig/src/provider.zig",
     "zig/tests/report_test.zig"
@@ -12,15 +12,15 @@
     "zig/src/main.zig": [
       "-fno-emit-bin",
       "--dep",
-      "abi",
+      "api",
       "-Mroot=zig/src/main.zig",
-      "-Mabi=zig/src/abi.zig"
+      "-Mapi=zig/src/api.zig"
     ],
     "zig/tests/report_test.zig": [
       "--dep",
-      "abi",
+      "api",
       "-Mroot=zig/tests/report_test.zig",
-      "-Mabi=zig/src/abi.zig"
+      "-Mapi=zig/src/api.zig"
     ]
   },
   "minimum_tests": 10

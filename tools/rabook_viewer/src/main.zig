@@ -7,7 +7,7 @@
 //! every bind; larger atlases fail visibly instead of acquiring heap or mappings.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 const posix = @import("ra8_posix");
 
 pub const panic = std.debug.no_panic;

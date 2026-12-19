@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure Zig CLI entry point for firmware_report, delegating CLI argument policy
-//! to `src/firmware_report_cli.c` and report lifecycle to the C23 ABI provider.
+//! to `src/firmware_report_cli.zig` and report lifecycle to the report API provider.
 
 const std = @import("std");
-const abi = @import("abi");
+const abi = @import("api");
 
 extern fn priv_firmware_report_parse_args(
     argc: c_int,

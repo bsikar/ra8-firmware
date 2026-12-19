@@ -7,7 +7,7 @@
 //! leaving POSIX descriptors in `ra8_viewer_host_fd.zig`.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 
 pub const panic = std.debug.no_panic;
 
