@@ -9,7 +9,13 @@
     "tests/module_pack_test.zig",
     "tests/app_api_test.zig",
     "tests/app_api_refusal_test.zig",
-    "tests/ed25519_backend_test.zig"
+    "tests/ed25519_backend_test.zig",
+    "src/internal/package_v3.zig",
+    "src/internal/syscall_compat.zig",
+    "src/internal/slot_installer.zig",
+    "src/internal/watchdog_supervisor.zig",
+    "tests/abi_version_skew_test.zig",
+    "tests/app_lifecycle_integration_test.zig"
   ],
   "covered_sources": [
     "src/internal/api/types.zig",
@@ -39,7 +45,14 @@
     "tests/ed25519_backend_test.zig",
     "tests/internal_test.zig",
     "tests/module_pack_test.zig",
-    "tests/txm_preamble_test.zig"
+    "tests/txm_preamble_test.zig",
+    "src/internal/app_runtime.zig",
+    "src/internal/package_v3.zig",
+    "src/internal/syscall_compat.zig",
+    "src/internal/slot_installer.zig",
+    "src/internal/watchdog_supervisor.zig",
+    "tests/abi_version_skew_test.zig",
+    "tests/app_lifecycle_integration_test.zig"
   ],
   "standalone_source_args": {
     "tools/ra8app_pack.zig": [
