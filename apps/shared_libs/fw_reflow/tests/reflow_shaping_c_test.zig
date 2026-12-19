@@ -3,7 +3,7 @@
 
 //! End-to-end C ABI verification of text shaping, UAX #9 bidi, combining-mark
 //! rendering, RTL link hit-testing, and cache serialisation against RGB888.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_shaping.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

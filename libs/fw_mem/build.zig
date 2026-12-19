@@ -21,7 +21,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_mem_abi.zig"),
+        .root_source_file = b.path("src/mem.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

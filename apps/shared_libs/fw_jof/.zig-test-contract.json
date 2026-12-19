@@ -3,7 +3,7 @@
     "tests/jof_abi_test.zig"
   ],
   "covered_sources": [
-    "src/jof_abi.zig",
+    "src/jof_root.zig",
     "src/jof_audit.zig",
     "src/jof_parse.zig",
     "src/jof_png.zig",

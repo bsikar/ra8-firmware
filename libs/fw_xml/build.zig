@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     xml_mod.addImport("fw_core", core_mod);
 
     const reader_module = b.createModule(.{
-        .root_source_file = b.path("src/xml_reader_abi.zig"),
+        .root_source_file = b.path("src/xml_reader.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -39,7 +39,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_xml_writer_abi.zig"),
+        .root_source_file = b.path("src/fw_xml_writer.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -59,7 +59,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_xml writer and reader tests");
 
     const writer_test_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_xml_writer_abi.zig"),
+        .root_source_file = b.path("src/fw_xml_writer.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -67,7 +67,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(writer_tests).step);
 
     const reader_test_mod = b.createModule(.{
-        .root_source_file = b.path("src/xml_reader_abi.zig"),
+        .root_source_file = b.path("src/xml_reader.zig"),
         .target = target,
         .optimize = optimize,
     });

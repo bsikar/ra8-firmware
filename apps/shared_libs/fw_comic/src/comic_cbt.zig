@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CBT backend: walk a tar archive (unarch_tar) and index/extract its pages.
-//! Ported from src/comic_cbt.c.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

@@ -12,11 +12,11 @@
     "src/internal/lcd.zig",
     "src/internal/eink.zig",
     "src/internal/standalone_build_config.zig",
-    "src/ra8_display_pal_abi.zig",
-    "src/ra8_display_pal_lcd_abi.zig",
-    "src/ra8_display_pal_eink_abi.zig",
+    "src/ra8_display_pal.zig",
+    "src/ra8_display_pal_lcd.zig",
+    "src/ra8_display_pal_eink.zig",
     "src/internal/backlight.zig",
-    "src/ra8_display_pal_backlight_abi.zig",
+    "src/ra8_display_pal_backlight.zig",
     "tests/backlight_test.zig",
     "tests/backlight_abi_test.zig",
     "tests/internal_test.zig",
@@ -25,10 +25,10 @@
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/ra8_display_pal_lcd_abi.zig": [
+    "src/ra8_display_pal_lcd.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/ra8_display_pal_lcd_abi.zig",
+      "-Mroot=src/ra8_display_pal_lcd.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

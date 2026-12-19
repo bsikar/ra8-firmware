@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Wrapped comic open: gzip / XZ unwrap in front of container detect.
-//! Ported from src/comic_wrapped.c.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_epd_cal`: installs the static ABI archive and runs
-//! unit tests for the record codec and ABI membrane.
+//! unit tests for the record codec and exported API.
 //!
 //! `-Dbench-vcom-mv=<millivolts>` and `-Dproduction-build` are mutually
 //! exclusive and trigger a compile error if both are enabled.
@@ -32,9 +32,13 @@ pub fn build(b: *std.Build) void {
     build_config.addOption(?u16, "bench_vcom_mv", bench_vcom_mv);
     build_config.addOption(bool, "production_build", production_build);
 
+    _ = b.addModule("fw_epd_cal", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_epd_cal_abi.zig"),
+        .root_source_file = b.path("src/fw_epd_cal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -58,7 +62,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_epd_cal_abi.zig"),
+        .root_source_file = b.path("src/fw_epd_cal.zig"),
         .target = target,
         .optimize = optimize,
     });

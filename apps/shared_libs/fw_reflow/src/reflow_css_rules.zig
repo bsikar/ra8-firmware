@@ -3,7 +3,7 @@
 
 //! Content-CSS selector + `@font-face` rule parsing for the reflow engine.
 //!
-//! Zig port of reflow_css_rules.c (RA8FW-1218). Companion unit to
+//! Pure-Zig CSS rules implementation (RA8FW-1218). Companion unit to
 //! reflow_css.zig: the stylesheet scanner (reflow_css_cascade.zig since
 //! RA8FW-1219) splits the CSS text into `selector { ... }` blocks and hands each one
 //! here, where the selector grammar (type / class / id / descendant
@@ -18,7 +18,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const build_options = @import("reflow_build_options");
 pub const lex = @import("reflow_tokenize_lex.zig");
 const css = @import("reflow_css.zig");
@@ -29,7 +29,7 @@ const CssAnc = abi.CssAnc;
 const CssStyle = abi.CssStyle;
 const CssFontFace = abi.CssFontFace;
 
-// ---- Shared constants (inc/reflow_css.h) ----
+// ---- Shared constants ----
 
 /// ::ra8_css_set_t presence bit for `font-family`.
 pub const k_ra8_css_set_family: u8 = 1 << 7;

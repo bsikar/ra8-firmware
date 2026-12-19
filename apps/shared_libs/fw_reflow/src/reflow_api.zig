@@ -4,7 +4,7 @@
 //! Pure-Zig module entry point for `fw_reflow` and `fw_reflow_v2`.
 //! Compiled with `emit_c_abi = false` so consumers never collide with C-ABI archives.
 
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const build_options = @import("reflow_build_options");
 
 pub const imgdec = abi.imgdec;
@@ -108,7 +108,7 @@ pub const k_ra8_err_validation_failed: c_int = 0x501;
 pub const k_ra8_err_checksum_mismatch: c_int = 0x502;
 pub const k_ra8_err_null_ptr: c_int = 0x504;
 
-// Limits & layout constants (inc/reflow_types.h)
+// Limits & layout constants
 pub const k_reflow_max_tokens: u32 = 4096;
 pub const k_reflow_text_pool_bytes: u32 = 65536;
 pub const k_reflow_max_glyphs: u32 = 32768;
@@ -129,7 +129,7 @@ pub const k_reflow_min_font_px: u16 = 8;
 pub const k_reflow_max_font_px: u16 = 96;
 pub const k_reflow_min_font_bytes: u16 = 16;
 
-// Tag enum (inc/reflow_types.h)
+// Tag enum
 pub const k_reflow_tag_unknown: u8 = 0;
 pub const k_reflow_tag_p: u8 = 1;
 pub const k_reflow_tag_h1: u8 = 2;
@@ -180,14 +180,14 @@ pub const k_reflow_href_chapter: u8 = 2;
 pub const k_reflow_href_chapter_fragment: u8 = 3;
 pub const k_reflow_href_external: u8 = 4;
 
-// Cache constants (inc/reflow_cache.h)
+// Cache constants
 pub const k_reflow_cache_magic: u32 = 0x52464331;
 pub const k_reflow_cache_version: u32 = 2;
 pub const k_reflow_cache_header_bytes: u32 = 52;
 pub const k_reflow_cache_glyph_bytes: u32 = 20;
 pub const k_reflow_cache_page_bytes: u32 = 8;
 
-// CSS constants (inc/reflow_css.h)
+// CSS constants
 pub const k_ra8_css_max_rules: u32 = 128;
 pub const k_ra8_css_name_pool: u32 = 2048;
 pub const k_ra8_css_max_classes: u32 = 8;

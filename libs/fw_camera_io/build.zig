@@ -22,12 +22,12 @@ pub fn build(b: *std.Build) void {
     }).module("fw_if");
 
     _ = b.addModule("fw_camera_io", .{
-        .root_source_file = b.path("src/abi.zig"),
+        .root_source_file = b.path("src/fw_camera_io.zig"),
     });
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_camera", .module = cam_mod }},
-        .root_source_file = b.path("src/fw_camera_stream_abi.zig"),
+        .root_source_file = b.path("src/fw_camera_stream.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -55,7 +55,7 @@ pub fn build(b: *std.Build) void {
     // entry point is driven end to end rather than mocked.
     const bridge_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_camera", .module = cam_mod }},
-        .root_source_file = b.path("src/fw_camera_stream_abi.zig"),
+        .root_source_file = b.path("src/fw_camera_stream.zig"),
         .target = target,
         .optimize = optimize,
     });

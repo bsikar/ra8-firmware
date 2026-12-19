@@ -182,7 +182,7 @@ pub fn memoryCapacityFits(capacity: u32, frame_bytes: u32) bool {
     return capacity >= frame_bytes;
 }
 
-/// Legal `fw_jpeg_sw` quality bounds, mirrored from `inc/fw_jpeg_sw.h`.
+/// Legal `fw_jpeg_sw` quality bounds, mirrored from `fw_jpeg_sw`.
 const jpeg_quality_min: u8 = 1;
 const jpeg_quality_max: u8 = 100;
 

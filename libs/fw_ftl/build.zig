@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_ftl`: the Flash Translation Layer allocation, bounds,
-//! capability, and mount-lifecycle core plus exported ABI membrane.
+//! capability, and mount-lifecycle core plus exported exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -18,9 +18,13 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_if");
 
+    _ = b.addModule("fw_ftl", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ftl_abi.zig"),
+        .root_source_file = b.path("src/fw_ftl.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -44,7 +48,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ftl_abi.zig"),
+        .root_source_file = b.path("src/fw_ftl.zig"),
         .target = target,
         .optimize = optimize,
     });

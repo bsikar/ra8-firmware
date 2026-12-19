@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/shared_libs/fw_zoom/tests/src/test_zoom_popup.c`.
+//! Pure-Zig test suite.
 
 const std = @import("std");
 const fw_zoom = @import("fw_zoom");

@@ -8,7 +8,7 @@
     "tests/abi_test.zig"
   ],
   "covered_sources": [
-    "src/internal/c_abi.zig",
+    "src/internal/types.zig",
     "src/internal/convert.zig",
     "src/internal/fmt_report.zig",
     "src/internal/inspect.zig",
@@ -16,7 +16,7 @@
     "src/internal/source_io.zig",
     "src/internal/verify.zig",
     "src/internal/verify_plan.zig",
-    "src/fw_fmt_abi.zig",
+    "src/fw_fmt.zig",
     "tests/abi_test.zig",
     "tests/convert_test.zig",
     "tests/inspect_test.zig",
@@ -30,13 +30,13 @@
       "--dep",
       "c_abi",
       "-Mroot=src/internal/fmt_report.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/source_io.zig": [
       "--dep",
       "c_abi",
       "-Mroot=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/inspect.zig": [
       "--dep",
@@ -52,7 +52,7 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/rabook.zig": [
       "--dep",
@@ -68,7 +68,7 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/convert.zig": [
       "--dep",
@@ -84,7 +84,7 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/verify_plan.zig": [
       "--dep",
@@ -107,7 +107,7 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "src/internal/verify.zig": [
       "--dep",
@@ -123,9 +123,9 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
-    "src/fw_fmt_abi.zig": [
+    "src/fw_fmt.zig": [
       "--dep",
       "c_abi",
       "--dep",
@@ -138,7 +138,7 @@
       "verify_plan",
       "--dep",
       "verify",
-      "-Mroot=src/fw_fmt_abi.zig",
+      "-Mroot=src/fw_fmt.zig",
       "--dep",
       "c_abi",
       "--dep",
@@ -180,13 +180,13 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/test_mocks.zig": [
       "--dep",
       "c_abi",
       "-Mroot=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/abi_test.zig": [
       "--dep",
@@ -206,7 +206,7 @@
       "verify_plan",
       "--dep",
       "verify",
-      "-Mra8_fmt_abi=src/fw_fmt_abi.zig",
+      "-Mra8_fmt_abi=src/fw_fmt.zig",
       "--dep",
       "c_abi",
       "--dep",
@@ -248,7 +248,7 @@
       "--dep",
       "c_abi",
       "-Msource_io=src/internal/source_io.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/inspect_test.zig": [
       "--dep",
@@ -274,7 +274,7 @@
       "--dep",
       "c_abi",
       "-Mmocks=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/rabook_test.zig": [
       "--dep",
@@ -300,7 +300,7 @@
       "--dep",
       "c_abi",
       "-Mmocks=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/convert_test.zig": [
       "--dep",
@@ -326,7 +326,7 @@
       "--dep",
       "c_abi",
       "-Mmocks=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/verify_plan_test.zig": [
       "--dep",
@@ -359,7 +359,7 @@
       "--dep",
       "c_abi",
       "-Mmocks=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ],
     "tests/verify_test.zig": [
       "--dep",
@@ -385,7 +385,7 @@
       "--dep",
       "c_abi",
       "-Mmocks=tests/test_mocks.zig",
-      "-Mc_abi=src/internal/c_abi.zig"
+      "-Mc_abi=src/internal/types.zig"
     ]
   },
   "minimum_tests": 16

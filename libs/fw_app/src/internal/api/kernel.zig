@@ -13,7 +13,7 @@
 //! Out values are written back after the backend answers.
 
 const std = @import("std");
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const memory = @import("memory.zig");
 const sandbox = @import("sandbox.zig");
 const Capability = abi.Capability;

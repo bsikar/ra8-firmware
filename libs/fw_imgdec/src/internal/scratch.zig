@@ -8,7 +8,7 @@
 //! it takes the block already carved rather than the arena itself, which is
 //! what keeps this file free of the ring below it and testable on the host.
 
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const vocab = @import("vocab.zig");
 
 const Scratch = abi.Scratch;

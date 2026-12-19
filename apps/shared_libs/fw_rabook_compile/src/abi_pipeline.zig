@@ -6,7 +6,7 @@
 const t = @import("rabook_types");
 const impl = @import("fw_rabook_pipeline.zig");
 
-pub export fn priv_rabook_pipeline_check_common(
+pub fn priv_rabook_pipeline_check_common(
     epub_opt: ?*const t.EpubBook,
     bufs_opt: ?*const t.Buffers,
     scr_opt: ?*const t.PipelineScratch,

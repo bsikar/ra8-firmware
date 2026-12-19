@@ -14,7 +14,7 @@ const Crc32 = fw_deflate.crc32.Crc32;
 const Inflater = fw_deflate.inflate.Inflater;
 const Deflater = fw_deflate.deflate.Deflater;
 
-// ---- Error / status constants matching inc/miniz.h -------------------------
+// ---- Error / status constants matching miniz -------------------------
 
 pub const MZ_FALSE: c_int = 0;
 pub const MZ_TRUE: c_int = 1;

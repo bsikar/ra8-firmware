@@ -3,7 +3,7 @@
 
 //! Unit tests for the numeric-character-reference sanitise rule in
 //! `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.c`.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_numeric_sanitize.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

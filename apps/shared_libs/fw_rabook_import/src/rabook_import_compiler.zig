@@ -3,7 +3,7 @@
 //!
 //! Production adapter binding the import seam to the real compiler (in-core
 //! and Cortex-M33 offload with optional in-core fallback).
-//! Ported from src/rabook_import_compiler.c behind inc/rabook_import_compiler.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("rabook_import_types");

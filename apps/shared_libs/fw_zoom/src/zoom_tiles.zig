@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of the tiled-atlas source adapter (`inc/zoom_tiles.h`,
+//! Zig port of the tiled-atlas source adapter (`zoom_tiles`,
 //! RA8FW-1261): pixel rect -> covering tiles -> per-tile acquire, copy the
 //! overlap, release.
 //!

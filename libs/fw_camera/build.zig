@@ -59,7 +59,7 @@ pub fn build(b: *std.Build) void {
     library.root_module.pic = true;
 
     const archive_roots = [_][]const u8{
-        "src/fw_camera_abi.zig",
+        "src/camera.zig",
         "src/source_memory.zig",
         "src/codec_passthrough.zig",
         "src/codec_jpeg_sw.zig",
@@ -86,7 +86,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const facade_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_camera_abi.zig"),
+        .root_source_file = b.path("src/camera.zig"),
         .target = target,
         .optimize = optimize,
     });

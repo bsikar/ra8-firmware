@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native ABI boundary tests for `ra8_display_pal_backlight_abi.zig`:
+//! Zig-native ABI boundary tests for `ra8_display_pal_backlight.zig`:
 //! controller init/deinit, binary fail-closed 1..99 behavior, PWM Q16 duty
 //! scaling + start/stop transitions, and policy ABI validation.
 

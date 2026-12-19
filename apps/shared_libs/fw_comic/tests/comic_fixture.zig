@@ -1,4 +1,4 @@
-//! Shared Zig test fixture mirroring `comic/tests/inc/comic_fixture.h`.
+//! Shared Zig test fixture mirroring `comic/tests/comic_fixture`.
 
 const std = @import("std");
 const fw_imgdec = @import("fw_imgdec");

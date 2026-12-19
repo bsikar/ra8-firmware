@@ -43,7 +43,7 @@ const k_svg_grad_stops: u8 = @intCast(svg.k_svg_grad_stops);
 /// Max gradient `id` length, bytes.
 pub const k_svg_grad_id: usize = svg.k_svg_grad_id;
 
-/// Error codes from libs/fw_core/inc/ra8_err.h (the C ABI keeps ra8_err_t
+/// Error codes from ra8_err (the C ABI keeps ra8_err_t
 /// as c_int, so the public exports below return c_int).
 pub const k_ra8_ok: c_int = 0;
 pub const k_ra8_err_invalid_arg: c_int = 0x103;

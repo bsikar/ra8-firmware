@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_app`: the app registry core, `.ra8app` container
-//! format, admission gate, and exported ABI membrane.
+//! format, admission gate, and exported exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -14,6 +14,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
+    _ = b.addModule("fw_app", .{ .root_source_file = b.path("src/internal/root.zig") });
     _ = b.addModule("module_pack", .{ .root_source_file = b.path("src/internal/module_pack.zig") });
     _ = b.addModule("test_key", .{ .root_source_file = b.path("tools/test_key.zig") });
     _ = b.addModule("appimg_verify", .{ .root_source_file = b.path("src/internal/appimg_verify.zig") });
@@ -23,7 +24,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_app_abi.zig"),
+        .root_source_file = b.path("src/fw_app.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -46,7 +47,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_app_abi.zig"),
+        .root_source_file = b.path("src/fw_app.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/shared_libs/fw_book/tests/src/book_stream_fixture.c`
-//! and `apps/shared_libs/fw_book/tests/inc/book_stream_fixture_internal.h`.
+//! Pure-Zig test suite.
+//! and `book_stream_fixture_internal`.
 
 const std = @import("std");
 const fw_core = @import("fw_core");

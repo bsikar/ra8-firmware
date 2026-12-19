@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI acceptance tests for the `fw_translate_marian_*` exports in
-//! `src/marian_abi.zig`, matching the host C contract tests.
+//! `src/marian.zig`, matching the host C contract tests.
 
 const std = @import("std");
 const err_mod = @import("err");

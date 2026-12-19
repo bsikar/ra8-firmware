@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Host C-ABI membrane tests for `src/zoom_abi.zig`.
+//! Host C-exported API tests for `src/zoom_exports.zig`.
 
 const std = @import("std");
 const abi_core = @import("abi");

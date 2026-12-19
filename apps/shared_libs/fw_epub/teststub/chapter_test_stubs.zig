@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig stand-ins for the externs `src/epub_chapter_abi.zig` links: miniz's
+//! Zig stand-ins for the externs `src/epub_chapter.zig` links: miniz's
 //! reader trio, zip-guard entry hook, stb_truetype family, and sfnt guard.
 
 const std = @import("std");

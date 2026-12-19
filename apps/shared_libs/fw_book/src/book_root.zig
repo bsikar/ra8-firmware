@@ -25,15 +25,15 @@ pub export fn priv_book_stream_read(ctx: *const StreamValidate, off: u64, dst: [
     return wire.priv_book_stream_read(ctx, off, dst, len);
 }
 
-pub export fn priv_book_stream_read_validate_header(ctx: *StreamValidate) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_read_validate_header(ctx: *StreamValidate) callconv(.c) ra8_err_t {
     return wire.priv_book_stream_read_validate_header(ctx);
 }
 
-pub export fn priv_book_stream_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
     return wire.priv_book_stream_string_ref(ctx, off);
 }
 
-pub export fn priv_book_stream_nonempty_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
+pub fn priv_book_stream_nonempty_string_ref(ctx: *const StreamValidate, off: u32) callconv(.c) ra8_err_t {
     return wire.priv_book_stream_nonempty_string_ref(ctx, off);
 }
 
@@ -133,19 +133,19 @@ pub export fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?
     return xhtml.book_chapter_to_xhtml(base, chapter_idx, out, cap, out_len);
 }
 
-pub export fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
+pub fn priv_book_is_block(name: [*:0]const u8) callconv(.c) bool {
     return xhtml.priv_book_is_block(name);
 }
 
-pub export fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
+pub fn priv_book_emit_text(out: [*]u8, cap: usize, pos: *usize, str: [*:0]const u8, at_break: *bool) callconv(.c) bool {
     return xhtml.priv_book_emit_text(out, cap, pos, str, at_break);
 }
 
-pub export fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
+pub fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool) callconv(.c) bool {
     return xhtml.priv_book_emit_break(out, cap, pos, at_break);
 }
 
-pub export fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32 {
+pub fn priv_book_crc32_extend(crc: u32, data: [*]const u8, len: usize) callconv(.c) u32 {
     return book.priv_book_crc32_extend(crc, data, len);
 }
 
@@ -153,11 +153,11 @@ pub export fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) r
     return book.book_validate(base, size);
 }
 
-pub export fn priv_book_container_header_fields(hdr_in: ?[*]const u8, out_chunk_bytes: ?*u32, out_total: ?*u64, out_count: ?*u32) callconv(.c) ra8_err_t {
+pub fn priv_book_container_header_fields(hdr_in: ?[*]const u8, out_chunk_bytes: ?*u32, out_total: ?*u64, out_count: ?*u32) callconv(.c) ra8_err_t {
     return book.priv_book_container_header_fields(hdr_in, out_chunk_bytes, out_total, out_count);
 }
 
-pub export fn priv_book_container_table_entry(table: [*]const u8, idx: u32) callconv(.c) u64 {
+pub fn priv_book_container_table_entry(table: [*]const u8, idx: u32) callconv(.c) u64 {
     return book.priv_book_container_table_entry(table, idx);
 }
 

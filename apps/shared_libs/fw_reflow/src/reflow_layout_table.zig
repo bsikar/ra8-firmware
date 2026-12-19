@@ -21,7 +21,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const lz = @import("reflow_layout.zig");
 const shape = @import("reflow_shape.zig");
 
@@ -30,7 +30,7 @@ const ReflowToken = abi.ReflowToken;
 const PrivCursor = lz.PrivCursor;
 const StbttFontinfo = lz.StbttFontinfo;
 
-// ---- Constants (inc/reflow_types.h, src/reflow_layout_internal.h) ----
+// ---- Constants (reflow_types, src/reflow_layout_internal.h) ----
 
 const k_reflow_margin_px: u16 = 16;
 const k_reflow_paragraph_gap_px: u16 = 8;

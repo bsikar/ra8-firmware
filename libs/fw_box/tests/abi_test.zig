@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the `fw_box` C ABI membrane: null rejection and the
+//! Tests for the `fw_box` exported API: null rejection and the
 //! `ra8_err_t` values the published header documents.
 
 const std = @import("std");

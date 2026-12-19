@@ -12,7 +12,7 @@ const book = @import("fw_book");
 const epub = @import("fw_epub");
 const rabook_compile = @import("fw_rabook_compile");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, C23 enum : uint16_t) ---------
+// ---- ra8_err_t (ra8_err, C23 enum : uint16_t) ---------
 
 pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;

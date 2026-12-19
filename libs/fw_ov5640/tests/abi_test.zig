@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the OV5640 C ABI membrane. A register-file mock
+//! Zig-native tests for the OV5640 exported API. A register-file mock
 //! substitutes for the SCCB transport exactly as the host C suite's fixture
 //! does, and this file exports its own counting `ra8_log_emit_error` sink so
 //! each guard's tag and message can be asserted.

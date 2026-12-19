@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The byte-range page cache of `inc/fw_vmem.h`: a typed facade over
+//! The byte-range page cache of `fw_vmem`: a typed facade over
 //! `fw_keycache` with an (object id, frame-aligned offset) key, the byte page
 //! as the cell payload, and the SLRU policy selected. Every cache mechanic (the
 //! probationary/protected lists, the pinned-frame skip, hash chaining) stays in

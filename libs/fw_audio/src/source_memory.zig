@@ -7,7 +7,7 @@
 //! `not_supported` for this backend.
 
 const std = @import("std");
-pub const abi = @import("fw_audio_abi.zig");
+pub const abi = @import("fw_audio.zig");
 pub const core = abi.core;
 
 /// `fw_audio_source_memory_state_t`: the borrowed fixture, nothing else.

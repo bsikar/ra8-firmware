@@ -18,6 +18,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_if");
 
+    _ = b.addModule("fw_lsm6dso", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/root.zig"),
@@ -44,7 +48,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_lsm6dso_abi.zig"),
+        .root_source_file = b.path("src/fw_lsm6dso.zig"),
         .target = target,
         .optimize = optimize,
     });

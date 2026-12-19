@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Facade for the comic-archive reader: magic detect, page index, dispatch.
-//! Ported from src/comic.c behind inc/comic.h and src/comic_internal.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

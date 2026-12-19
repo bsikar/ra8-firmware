@@ -15,12 +15,12 @@
 //! priv_book_container_table_entry) for the C test suites and every C
 //! caller. priv_book_crc32_extend and the two container-header seams are
 //! the shared seams book_stream.zig and book_chunked.zig externed while
-//! this TU was still C; they now resolve inside the Zig archive.
+//! this TU was in C; they now resolve inside the Zig archive.
 
 const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -28,7 +28,7 @@ const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 const k_ra8_err_range_check_failed: ra8_err_t = 0x503;
 const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-/// Fixed byte lengths (inc/book.h).
+/// Fixed byte lengths.
 const k_book_sizeof_header: u32 = 100;
 const k_book_sizeof_chapter: u32 = 12;
 const k_book_sizeof_node: u32 = 24;
@@ -45,7 +45,7 @@ const k_book_cont_off_total: u32 = 8;
 const k_book_cont_off_count: u32 = 16;
 const k_book_cont_off_reserved: u32 = 20;
 
-/// Blob feature gates (inc/book.h).
+/// Blob feature gates.
 const k_book_format_version: u32 = 1;
 const k_book_flag_mask_known: u32 = 0x00000001;
 const k_book_pixfmt_gray8: u8 = 1;
@@ -59,7 +59,7 @@ const s_tag_book = "book";
 const k_book_crc_init: u32 = 0xFFFFFFFF;
 const k_book_crc_poly: u32 = 0xEDB88320;
 
-/// Host-order mirror of `book_image_t` (inc/book.h).
+/// Host-order mirror of `book_image_t`.
 const BookImage = extern struct {
     id_off: u32,
     width: u16,

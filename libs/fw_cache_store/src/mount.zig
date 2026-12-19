@@ -5,7 +5,7 @@
 //! superblock read/write, the directory checkpoint, the append-log replay and
 //! `fw_cache_store_init`. This is the other half of the library; the runtime
 //! path (put / get / read / evict / pin / sync / close) lives in
-//! `fw_cache_store_abi.zig` and reaches the medium only through the seven
+//! `fw_cache_store.zig` and reaches the medium only through the seven
 //! `priv_cache_store_*` helpers exported here.
 //!
 //! The seam is deliberate and unchanged from the C: the runtime file declares
@@ -17,7 +17,7 @@
 //! implementation symbols the macros expand to.
 
 const std = @import("std");
-const abi = @import("fw_cache_store_abi.zig");
+const abi = @import("fw_cache_store.zig");
 
 /// Pure logic shared with the runtime half (CRC-32, record layouts, flags).
 pub const implementation = @import("internal/root.zig");

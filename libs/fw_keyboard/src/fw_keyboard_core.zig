@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `libs/fw_keyboard/inc/fw_keyboard.h`. The layout and
+//! exported API for `fw_keyboard`. The layout and
 //! typing logic lives in `internal/root.zig`; this file owns the exported
 //! symbols, the pointer guards in their original order, the `ra8_err_t`
 //! mapping, and the diagnostic lines the C emitted through

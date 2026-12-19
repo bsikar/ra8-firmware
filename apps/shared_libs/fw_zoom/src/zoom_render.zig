@@ -4,7 +4,7 @@
 //! Strip composite for the tap-to-zoom viewer (RA8FW-1260): magnify,
 //! re-dither, blit.
 //!
-//! Port of zoom_render.c. The render half of zoom.h. It never holds the
+//! Pure-Zig implementation. The render half of zoom.h. It never holds the
 //! visible window: a 1024x600 gray8 window would be 600 KiB and cannot be
 //! allocated (NASA P10 Rule 3), so the viewport is composited in horizontal
 //! strips of at most `View.strip_rows` destination rows and the resident cost

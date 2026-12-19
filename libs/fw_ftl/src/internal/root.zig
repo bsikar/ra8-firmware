@@ -1,7 +1,7 @@
 //! Pure decision core of the Flash Translation Layer (`fw_ftl`).
 //!
 //! Everything here is arithmetic over caller-owned tables: no pointers into
-//! the underlying device, no logging, no externs. The ABI membrane in
+//! the underlying device, no logging, no externs. The exported API in
 //! `../fw_ftl_abi.zig` owns pointer nullability, the presented vtable and
 //! the calls down into `ra8_io_blockdev_*`.
 
@@ -90,7 +90,7 @@ pub fn boundsStatus(logical_blocks: u32, lba: u32, count: u32) Err {
 }
 
 /// Sizing half of `internal_validate_init_args` (the NULL half is pointer
-/// nullability and lives in the ABI membrane).
+/// nullability and lives in the exported API).
 pub fn initSizingStatus(logical_blocks: u32, physical_blocks: u32) Err {
     if (logical_blocks == 0) {
         return err_invalid_size;
@@ -218,7 +218,7 @@ pub fn blockOffset(i: u32) usize {
 // (`src/fw_ftl_checkpoint.c`). Everything below is pure arithmetic over
 // caller-owned storage: the wire codec, CRC-32/ISO-HDLC, the bounded scratch
 // window validator, and the encode/commit passes. Pointer nullability, the
-// aliasing addresses and the log lines stay in the ABI membrane.
+// aliasing addresses and the log lines stay in the exported API.
 // ---------------------------------------------------------------------------
 
 pub const err_invalid_state: Err = 0x104;

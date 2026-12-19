@@ -7,7 +7,7 @@
 //! directory, whatever the filesystem would make of `..` or a leading `/`.
 
 const std = @import("std");
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 
 /// The directory every module's files live under.
 pub const root = "/apps/";

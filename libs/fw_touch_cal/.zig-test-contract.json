@@ -1,10 +1,10 @@
 {
   "test_roots": [
-    "src/fw_touch_cal_abi.zig"
+    "src/fw_touch_cal.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/fw_touch_cal_abi.zig"
+    "src/fw_touch_cal.zig"
   ],
   "minimum_tests": 10
 }

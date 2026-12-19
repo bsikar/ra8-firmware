@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Parameterised implementation of the `zoom` ABI membrane so host unit tests
+//! Parameterised implementation of the `zoom` exported API so host unit tests
 //! can inject test seams without `export fn` collisions.
 
 pub const zoom = @import("zoom.zig");

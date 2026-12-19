@@ -13,7 +13,7 @@ const ObjectSpec = struct {
 };
 
 const zig_objects = [_]ObjectSpec{
-    .{ .name = "comic_abi", .src = "src/comic_abi.zig" },
+    .{ .name = "comic_abi", .src = "src/comic_exports.zig" },
     .{ .name = "comic_abi_wrapped", .src = "src/comic_abi_wrapped.zig" },
     .{ .name = "comic_abi_tiles", .src = "src/comic_abi_tiles.zig" },
 };

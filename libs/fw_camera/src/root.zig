@@ -11,7 +11,7 @@
 //! symbols declared in `src/fw_camera_source_ceu_private.h`.
 
 comptime {
-    _ = @import("fw_camera_abi.zig");
+    _ = @import("camera.zig");
     _ = @import("source_memory.zig");
     _ = @import("codec_passthrough.zig");
     _ = @import("codec_jpeg_sw.zig");

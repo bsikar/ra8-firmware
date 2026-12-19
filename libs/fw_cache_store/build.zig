@@ -3,7 +3,7 @@
 //!
 //! Build graph for `fw_cache_store`.
 //! the installed static archive through the exported ABI
-//! C ABI; the `test` step covers the pure logic, the runtime ABI membrane and
+//! C ABI; the `test` step covers the pure logic, the runtime exported API and
 //! the mount / recovery path.
 //!
 //! The archive root is `src/root.zig` because the library is two files that
@@ -24,6 +24,10 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+
+    _ = b.addModule("fw_cache_store", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
@@ -50,7 +54,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_cache_store_abi.zig"),
+        .root_source_file = b.path("src/fw_cache_store.zig"),
         .target = target,
         .optimize = optimize,
     });

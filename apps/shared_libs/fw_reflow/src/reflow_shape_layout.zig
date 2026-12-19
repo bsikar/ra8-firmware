@@ -5,7 +5,7 @@
 //! `reflow_shape` (script shaping + UAX #9/29) with `reflow_layout` glyph push.
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const lz = @import("reflow_layout.zig");
 const u = @import("reflow_unicode.zig");
 const bidi = @import("reflow_bidi.zig");

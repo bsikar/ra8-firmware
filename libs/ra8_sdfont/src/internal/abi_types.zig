@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The record layouts `inc/ra8_sdfont.h` publishes: what callers build on
+//! The record layouts `ra8_sdfont` publishes: what callers build on
 //! their own stacks and what they read back.
 //!
 //! Split from the membrane so the layout is checked on the host without

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ABI-membrane tests: the exported entry points, their `ra8_err_t` values,
-//! and the hook dispatch, exercised the way `inc/fw_power_profile.h`
+//! and the hook dispatch, exercised the way `fw_power_profile`
 //! documents them.
 
 const std = @import("std");

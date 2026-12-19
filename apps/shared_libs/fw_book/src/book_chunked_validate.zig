@@ -22,7 +22,7 @@ pub const stream = @import("book_stream.zig");
 const BookChunked = chunked.BookChunked;
 const BookHeader = wire.BookHeader;
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -31,7 +31,7 @@ const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 const k_ra8_err_out_of_range: ra8_err_t = 0x208;
 const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-/// `ra8_vsource_read_fn` (libs/fw_mem/inc/ra8_vsource.h): the flat-source
+/// `ra8_vsource_read_fn`: the flat-source
 /// read seam book_validate_stream_strict streams through.
 const FlatReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err_t;
 

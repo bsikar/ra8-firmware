@@ -7,7 +7,7 @@
 //! Like the fabric, these entries return a bare `ra8_err_t`, because a member's
 //! own error code travels through them unchanged.
 
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const arena = @import("arena.zig");
 const fabric = @import("fabric.zig");
 const sniff_mod = @import("sniff.zig");

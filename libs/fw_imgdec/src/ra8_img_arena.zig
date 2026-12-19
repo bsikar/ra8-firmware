@@ -14,7 +14,7 @@
 
 const scratch_mod = @import("internal/scratch.zig");
 
-pub const Scratch = @import("internal/abi.zig").Scratch;
+pub const Scratch = @import("internal/types.zig").Scratch;
 const Err = @import("internal/vocab.zig").Err;
 
 /// The reserve `fw_imgdec_scratch_alloc` refuses (zero bytes) becomes a

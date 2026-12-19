@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
     build_options.addOption(bool, "emit_c_abi", true);
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/reflow_parse_abi.zig"),
+        .root_source_file = b.path("src/reflow_parse.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -55,7 +55,7 @@ pub fn build(b: *std.Build) void {
     v2_options.addOption(bool, "reflow_v2_engine", true);
     v2_options.addOption(bool, "emit_c_abi", true);
     const v2_module = b.createModule(.{
-        .root_source_file = b.path("src/reflow_parse_abi.zig"),
+        .root_source_file = b.path("src/reflow_parse.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

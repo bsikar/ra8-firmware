@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! MC/DC tests for the SVG scanner primitives in `apps/shared_libs/fw_reflow`.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_svg_scan_mcdc.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

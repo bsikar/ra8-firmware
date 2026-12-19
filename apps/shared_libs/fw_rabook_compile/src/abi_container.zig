@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI export for `fw_rabook_container_write` (`inc/fw_rabook_container.h`).
+//! C ABI export for `fw_rabook_container_write` (`fw_rabook_container`).
 
 const t = @import("rabook_types");
 const impl = @import("fw_rabook_container.zig");

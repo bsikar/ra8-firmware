@@ -8,7 +8,7 @@
 //! backend's `get_caps` or `decode` may answer with any code in the tree and
 //! the fabric hands it back untranslated, which a closed error set cannot do.
 
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const arena = @import("arena.zig");
 const dims_mod = @import("dims.zig");
 const sniff_mod = @import("sniff.zig");

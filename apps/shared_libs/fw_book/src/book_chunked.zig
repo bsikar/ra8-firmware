@@ -15,7 +15,7 @@
 const std = @import("std");
 const book = @import("book.zig");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -24,19 +24,19 @@ const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 const k_ra8_err_out_of_range: ra8_err_t = 0x208;
 const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-/// Fixed header bytes ahead of the chunk table (inc/book.h).
+/// Fixed header bytes ahead of the chunk table.
 const k_book_container_header_len: u64 = 24;
-/// One chunk-table entry: uint64 LE offset (inc/book.h).
+/// One chunk-table entry: uint64 LE offset.
 const k_book_container_entry_len: u64 = 8;
 
-/// `ra8_vsource_read_fn` (libs/fw_mem/inc/ra8_vsource.h): the container
+/// `ra8_vsource_read_fn`: the container
 /// byte-reader seam. Addresses the compressed on-disk file bytes.
 const VsourceReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err_t;
 
-/// `book_inflate_fn` (inc/book.h): the caller-supplied DEFLATE inflater.
+/// `book_inflate_fn`: the caller-supplied DEFLATE inflater.
 const InflateFn = *const fn (?*const anyopaque, usize, ?*anyopaque, usize, *usize) callconv(.c) ra8_err_t;
 
-/// Host-order mirror of `book_chunked_t` (inc/book_chunked.h): parsed
+/// Host-order mirror of `book_chunked_t`: parsed
 /// geometry plus the caller's file-reader, table and staging storage.
 pub const BookChunked = extern struct {
     file_read: ?VsourceReadFn = null,

@@ -5,7 +5,7 @@
 //! case-fold primitives, `prop: value` body parsing, and the public
 //! `ra8_css_parse_inline` entry point.
 //!
-//! Zig port of reflow_css.c (RA8FW-1217). Companion unit to
+//! Pure-Zig CSS implementation (RA8FW-1217). Companion unit to
 //! reflow_tokenize_attr.zig: the attribute scanner hands each `style="..."`
 //! value here, and this module turns it into an `abi.CssStyle` presence mask
 //! plus property values (colour, font-size, emphasis, alignment, display).
@@ -19,12 +19,12 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const build_options = @import("reflow_build_options");
 
 pub const CssStyle = abi.CssStyle;
 
-// ---- Shared constants (inc/reflow_types.h, inc/reflow_css.h, ra8_err.h) ----
+// ---- Shared constants (reflow_types, reflow_css, ra8_err.h) ----
 
 /// Style bit VALUES from ::reflow_font_style_t.
 pub const k_reflow_style_bold: u8 = 1 << 0;

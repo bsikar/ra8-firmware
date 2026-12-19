@@ -5,7 +5,7 @@
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/fw_audio_abi.zig",
+    "src/fw_audio.zig",
     "src/source_memory.zig",
     "src/root.zig",
     "tests/abi_test.zig",

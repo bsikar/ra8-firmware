@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/longstrip_abi.zig"),
+        .root_source_file = b.path("src/longstrip_exports.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

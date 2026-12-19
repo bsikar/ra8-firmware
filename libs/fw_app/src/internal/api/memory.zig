@@ -7,7 +7,7 @@
 //! in a shared region the manager gave it, and the range does not wrap.
 
 const std = @import("std");
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 
 /// A half-open address range, `[start, end)`.
 pub const Region = struct {

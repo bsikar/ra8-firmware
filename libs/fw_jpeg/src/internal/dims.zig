@@ -9,7 +9,7 @@
 
 const spec = @import("spec");
 
-/// What the probe can conclude, mapped to `ra8_err_t` by the ABI membrane.
+/// What the probe can conclude, mapped to `ra8_err_t` by the exported API.
 pub const Error = error{
     /// Not a JPEG, or a segment length that walks off the buffer.
     Protocol,

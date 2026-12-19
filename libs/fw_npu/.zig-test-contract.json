@@ -7,7 +7,7 @@
     "tests/parity_test.zig"
   ],
   "covered_sources": [
-    "src/abi.zig",
+    "src/fw_npu.zig",
     "src/flatbuffer.zig",
     "src/mmio.zig",
     "src/ops.zig",

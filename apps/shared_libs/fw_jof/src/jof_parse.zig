@@ -290,7 +290,7 @@ pub export fn jof_parse(
     return parseCheckCross(out_info, hdr_count, &ftr, total_size);
 }
 
-// ---- producer scaffolding: arena carve + work sizing (ported from jof_produce.c, RA8FW-1150) ----
+// ---- producer scaffolding: arena carve + work sizing (implemented in pure Zig, RA8FW-1150) ----
 
 /// Carve `len` 8-byte-aligned bytes from the bump arena; exhaustion is the
 /// producer's fail-closed "source too large for the budget" signal.
@@ -317,7 +317,7 @@ comptime {
     if (k_jof_tinfl_size != 40960) @compileError("tinfl_decompressor size mismatch");
     if (k_jof_tdefl_size != 229_376) @compileError("tdefl_compressor size mismatch");
 }
-/// libs/fw_jpeg/inc/fw_jpeg_sw.h stream constants.
+/// fw_jpeg_sw stream constants.
 const k_jof_jpeg_stream_min_window: u64 = 131072;
 const k_jof_jpeg_stream_mcu_rows_max: u64 = 16;
 /// jof_produce.c producer carves (k_jof_png_ring / k_jof_png_inbuf).
@@ -361,7 +361,7 @@ pub export fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_
     return @intCast(total);
 }
 
-// ---- jof_read_tile: bounded per-tile decode (ported from jof.c, RA8FW-1149) ----
+// ---- jof_read_tile: bounded per-tile decode (implemented in pure Zig, RA8FW-1149) ----
 
 /// Deflate seam from `fw_compress`.
 const ra8_decompress = compress.abi.ra8_decompress;

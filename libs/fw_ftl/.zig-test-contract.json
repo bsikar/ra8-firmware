@@ -7,16 +7,16 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/mount.zig",
-    "src/fw_ftl_abi.zig",
+    "src/fw_ftl.zig",
     "tests/internal_test.zig",
     "tests/mount_test.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/fw_ftl_abi.zig": [
+    "src/fw_ftl.zig": [
       "--dep",
       "fw_if",
-      "-Mroot=src/fw_ftl_abi.zig",
+      "-Mroot=src/fw_ftl.zig",
       "-Mfw_if=../if/src/facade.zig",
       "-fno-emit-bin"
     ]

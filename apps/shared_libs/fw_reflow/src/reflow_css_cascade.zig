@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Stylesheet scanner, specificity cascade, and `@font-face` lookup for the
-//! reflow v1 CSS subset (inc/reflow_css.h).
+//! reflow v1 CSS subset.
 //!
-//! Zig port of reflow_css_cascade.c (RA8FW-1219). The top-level scanner
+//! Pure-Zig CSS cascade implementation (RA8FW-1219). The top-level scanner
 //! `ra8_css_parse` walks `selector { ... }` blocks (skipping `/* */`
 //! comments) and hands each to the rules dispatcher in
 //! src/reflow_css_rules.zig (RA8FW-1218); the cascade resolves
@@ -20,7 +20,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const build_options = @import("reflow_build_options");
 pub const css = @import("reflow_css.zig");
 const rules = @import("reflow_css_rules.zig");
@@ -32,7 +32,7 @@ pub const CssStyle = abi.CssStyle;
 pub const CssElement = abi.CssElement;
 const CssFontFace = abi.CssFontFace;
 
-// ---- Shared constants (inc/reflow_css.h, ra8_err.h) ----
+// ---- Shared constants (reflow_css, ra8_err.h) ----
 
 const k_ra8_css_max_rules: usize = 128;
 const k_ra8_css_max_anc: usize = 4;

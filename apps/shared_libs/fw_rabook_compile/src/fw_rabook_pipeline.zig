@@ -24,7 +24,7 @@ extern fn epub_get_metadata(book: *const t.EpubBook, out_meta: *t.EpubMetadata) 
 
 const compile = @import("rabook_compile.zig");
 const finalize = @import("fw_rabook_finalize.zig");
-const xml_shim = @import("fw_rabook_xml_shim.zig");
+const xml_shim = @import("fw_rabook_xml.zig");
 const gray4 = @import("fw_rabook_gray4.zig");
 
 const RasterHooks = if (build_options.no_raster) struct {} else struct {
