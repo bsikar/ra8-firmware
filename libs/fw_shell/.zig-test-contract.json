@@ -1,0 +1,25 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/golden_render_test.zig",
+    "tests/navigation_flow_test.zig"
+  ],
+  "covered_sources": [
+    "src/canvas.zig",
+    "src/font.zig",
+    "src/input.zig",
+    "src/mock.zig",
+    "src/root.zig",
+    "src/router.zig",
+    "src/screen_audio.zig",
+    "src/screen_home.zig",
+    "src/screen_reader.zig",
+    "src/screen_system.zig",
+    "src/services.zig",
+    "src/shell.zig",
+    "src/status_bar.zig",
+    "tests/golden_render_test.zig",
+    "tests/navigation_flow_test.zig"
+  ],
+  "minimum_tests": 24
+}
