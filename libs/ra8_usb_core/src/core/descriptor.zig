@@ -68,6 +68,50 @@ pub const DeviceDesc = struct {
     }
 };
 
+/// Standard Device Qualifier Descriptor (10 bytes, USB 2.0 sec 9.6.2).
+pub const DeviceQualifierDesc = struct {
+    bcd_usb: u16 = ch9.bcd_usb_2_0,
+    device_class: u8 = 0,
+    device_subclass: u8 = 0,
+    device_protocol: u8 = 0,
+    max_packet_size0: u8 = 64,
+    num_configurations: u8 = 1,
+    reserved: u8 = 0,
+
+    pub const wire_len: usize = 10;
+
+    pub fn encode(self: DeviceQualifierDesc, out: []u8) UsbError!usize {
+        if (out.len < wire_len) return error.BufferTooSmall;
+        out[0] = wire_len;
+        out[1] = @backingInt(ch9.DescriptorType.device_qualifier);
+        std.mem.writeInt(u16, out[2..4], self.bcd_usb, .little);
+        out[4] = self.device_class;
+        out[5] = self.device_subclass;
+        out[6] = self.device_protocol;
+        out[7] = self.max_packet_size0;
+        out[8] = self.num_configurations;
+        out[9] = self.reserved;
+        return wire_len;
+    }
+
+    pub fn decode(data: []const u8) UsbError!DeviceQualifierDesc {
+        if (data.len < wire_len or data[0] < wire_len or
+            data[1] != @backingInt(ch9.DescriptorType.device_qualifier))
+        {
+            return error.InvalidDescriptor;
+        }
+        return .{
+            .bcd_usb = std.mem.readInt(u16, data[2..4], .little),
+            .device_class = data[4],
+            .device_subclass = data[5],
+            .device_protocol = data[6],
+            .max_packet_size0 = data[7],
+            .num_configurations = data[8],
+            .reserved = data[9],
+        };
+    }
+};
+
 /// Parsed standard Configuration Descriptor header (9 bytes).
 pub const ConfigDesc = struct {
     total_length: u16 = 9,

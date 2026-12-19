@@ -30,7 +30,15 @@ pub const BootKeyboardReport = struct {
             .keys = data[2..8].*,
         };
     }
+
+    pub fn encode(self: BootKeyboardReport, out: *[8]u8) void {
+        out[0] = self.modifiers;
+        out[1] = self.reserved;
+        @memcpy(out[2..8], &self.keys);
+    }
 };
+
+pub const ConsumerControlReport = dev_hid.ConsumerControlReport;
 
 /// Decoded Boot Mouse input report (3 or 4 bytes).
 pub const BootMouseReport = struct {
@@ -58,6 +66,22 @@ pub const ReportDescSummary = struct {
     output_bits: u32 = 0,
     feature_bits: u32 = 0,
     has_report_ids: bool = false,
+
+    pub fn isKeyboard(self: ReportDescSummary) bool {
+        return self.usage_page == 0x0001 and self.top_usage == 0x0006;
+    }
+
+    pub fn isMouse(self: ReportDescSummary) bool {
+        return self.usage_page == 0x0001 and self.top_usage == 0x0002;
+    }
+
+    pub fn isConsumerControl(self: ReportDescSummary) bool {
+        return self.usage_page == 0x000C and self.top_usage == 0x0001;
+    }
+
+    pub fn isVendorDefined(self: ReportDescSummary) bool {
+        return self.usage_page >= 0xFF00;
+    }
 };
 
 /// Zero-allocation HID 1.11 Report Descriptor short-item parser.
@@ -145,6 +169,15 @@ pub const HostHid = struct {
     report_desc_len: usize = 0,
 
     pub fn attach(host: *HostStack, dev: *const EnumeratedDevice) UsbError!HostHid {
+        return attachInterface(host, dev, null);
+    }
+
+    /// Attach to a specific HID interface number (or the first HID interface if `target_iface == null`).
+    pub fn attachInterface(
+        host: *HostStack,
+        dev: *const EnumeratedDevice,
+        target_iface: ?u8,
+    ) UsbError!HostHid {
         var iter = desc.DescIter.init(dev.configSlice());
         var found_iface: ?desc.InterfaceDesc = null;
         var found_hid: ?desc.HidDesc = null;
@@ -155,7 +188,8 @@ pub const HostHid = struct {
             switch (raw.desc_type) {
                 .interface => {
                     const iface = try desc.InterfaceDesc.decode(raw.bytes);
-                    if (iface.interface_class == ch9.ClassCode.hid and found_iface == null) {
+                    const matches_num = if (target_iface) |ti| iface.interface_number == ti else true;
+                    if (iface.interface_class == ch9.ClassCode.hid and matches_num and found_iface == null) {
                         found_iface = iface;
                     } else if (found_iface != null) {
                         break;
@@ -294,7 +328,49 @@ pub const HostHid = struct {
         if (self.pipe_out) |p| {
             return host.hcd.interruptOut(p, data);
         }
-        try self.setReport(host, 2, 0, data);
+        try self.setReport(host, dev_hid.HidReportType.output, 0, data);
         return data.len;
+    }
+
+    pub fn getIdle(self: *const HostHid, host: *HostStack, report_id: u8) UsbError!u8 {
+        var buf: [1]u8 = .{0};
+        const setup = ch9.SetupPacket{
+            .bm_request_type = ch9.makeRequestType(.in, .class, .interface),
+            .b_request = dev_hid.HidRequest.get_idle,
+            .w_value = report_id,
+            .w_index = self.iface_num,
+            .w_length = 1,
+        };
+        const got = try host.hcd.controlIn(self.dev_addr, self.mps0, setup, &buf);
+        if (got.len < 1) return error.ProtocolError;
+        return got[0];
+    }
+
+    pub fn setFeatureReport(self: *const HostHid, host: *HostStack, report_id: u8, data: []const u8) UsbError!void {
+        try self.setReport(host, dev_hid.HidReportType.feature, report_id, data);
+    }
+
+    pub fn getFeatureReport(self: *const HostHid, host: *HostStack, report_id: u8, out: []u8) UsbError!usize {
+        return self.getReport(host, dev_hid.HidReportType.feature, report_id, out);
+    }
+
+    pub fn pollKeyboardReport(self: *const HostHid, host: *HostStack) UsbError!BootKeyboardReport {
+        var raw: [8]u8 = @splat(0);
+        const n = try self.pollInputReport(host, &raw);
+        return BootKeyboardReport.decode(raw[0..n]);
+    }
+
+    pub fn pollConsumerReport(self: *const HostHid, host: *HostStack) UsbError!ConsumerControlReport {
+        var raw: [ConsumerControlReport.wire_len]u8 = @splat(0);
+        const n = try self.pollInputReport(host, &raw);
+        return ConsumerControlReport.decode(raw[0..n]);
+    }
+
+    pub fn sendVendorReport(self: *const HostHid, host: *HostStack, data: []const u8) UsbError!usize {
+        return self.sendOutputReport(host, data);
+    }
+
+    pub fn pollVendorReport(self: *const HostHid, host: *HostStack, out: []u8) UsbError!usize {
+        return self.pollInputReport(host, out);
     }
 };

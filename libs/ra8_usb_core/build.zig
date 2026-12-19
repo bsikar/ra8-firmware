@@ -80,14 +80,20 @@ fn addTests(
 
     const test_files = [_][]const u8{
         "tests/ch9_desc_test.zig",
+        "tests/ch9_conformance_test.zig",
         "tests/device_cdc_test.zig",
         "tests/device_msc_test.zig",
         "tests/device_hid_test.zig",
+        "tests/hid_classes_test.zig",
         "tests/device_dfu_test.zig",
         "tests/device_uac_test.zig",
+        "tests/device_uac2_test.zig",
         "tests/host_hub_test.zig",
+        "tests/host_hub_stress_test.zig",
         "tests/host_cdc_ecm_test.zig",
         "tests/composite_and_edge_test.zig",
+        "tests/composite_cdc_msc_dfu_test.zig",
+        "tests/eil_throughput_test.zig",
     };
     for (test_files) |tf| {
         const mod = b.createModule(.{

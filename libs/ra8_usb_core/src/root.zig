@@ -19,6 +19,8 @@ pub const device = struct {
     pub const hid = @import("device/hid.zig");
     pub const dfu = @import("device/dfu.zig");
     pub const uac_audio = @import("device/uac_audio.zig");
+    pub const uac2_audio = @import("device/uac2_audio.zig");
+    pub const composite = @import("device/composite.zig");
 };
 
 pub const host = struct {
@@ -32,6 +34,7 @@ pub const host = struct {
 pub const sim = struct {
     pub const wire_bus = @import("sim/wire_bus.zig");
     pub const virtual_hub = @import("sim/virtual_hub.zig");
+    pub const usbip = @import("sim/usbip.zig");
 };
 
 comptime {
@@ -46,6 +49,8 @@ comptime {
     _ = device.hid;
     _ = device.dfu;
     _ = device.uac_audio;
+    _ = device.uac2_audio;
+    _ = device.composite;
     _ = host.stack;
     _ = host.hub;
     _ = host.msc;
@@ -53,6 +58,7 @@ comptime {
     _ = host.cdc_ecm;
     _ = sim.wire_bus;
     _ = sim.virtual_hub;
+    _ = sim.usbip;
 }
 
 // --- tests ---
