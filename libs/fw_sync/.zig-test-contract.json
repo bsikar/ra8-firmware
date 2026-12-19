@@ -1,0 +1,17 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/integration_test.zig"
+  ],
+  "covered_sources": [
+    "src/downloader.zig",
+    "src/http.zig",
+    "src/kosync.zig",
+    "src/lan_server.zig",
+    "src/opds.zig",
+    "src/opds_client.zig",
+    "src/root.zig",
+    "src/traits.zig"
+  ],
+  "minimum_tests": 32
+}
