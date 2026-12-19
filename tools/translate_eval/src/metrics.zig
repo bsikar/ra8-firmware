@@ -313,3 +313,78 @@ pub fn computeChrF(
     try acc.addSentence(allocator, hypothesis_utf8, reference_utf8);
     return acc.score();
 }
+
+/// Corpus-level BLEU-4 accumulator (Papineni et al. 2002, add-1 smoothing
+/// for higher-order n-grams on short sentences, scaled to 0..100).
+pub const BleuAccum = struct {
+    pub const max_n: usize = 4;
+    matches: [max_n]u64 = @splat(0),
+    hyp_totals: [max_n]u64 = @splat(0),
+    hyp_len: u64 = 0,
+    ref_len: u64 = 0,
+    fn splitWords(allocator: std.mem.Allocator, text: []const u8) ![][]const u8 {
+        var out: std.ArrayList([]const u8) = .empty;
+        errdefer out.deinit(allocator);
+        var it = std.mem.tokenizeAny(u8, text, " \t\r\n.,!?;:\"'()");
+        while (it.next()) |tok| try out.append(allocator, tok);
+        return out.toOwnedSlice(allocator);
+    }
+    pub fn addSentence(self: *BleuAccum, allocator: std.mem.Allocator, hyp_utf8: []const u8, ref_utf8: []const u8) !void {
+        const hyp = try splitWords(allocator, hyp_utf8);
+        defer allocator.free(hyp);
+        const ref = try splitWords(allocator, ref_utf8);
+        defer allocator.free(ref);
+        self.hyp_len += hyp.len;
+        self.ref_len += ref.len;
+        for (1..max_n + 1) |n| {
+            if (hyp.len < n or ref.len < n) continue;
+            const h_cnt = hyp.len - n + 1;
+            const r_cnt = ref.len - n + 1;
+            const used = try allocator.alloc(bool, r_cnt);
+            defer allocator.free(used);
+            @memset(used, false);
+            var hit: u64 = 0;
+            for (0..h_cnt) |i| {
+                for (0..r_cnt) |j| {
+                    if (used[j]) continue;
+                    var eq = true;
+                    for (0..n) |k| {
+                        if (!std.ascii.eqlIgnoreCase(hyp[i + k], ref[j + k])) {
+                            eq = false;
+                            break;
+                        }
+                    }
+                    if (eq) {
+                        used[j] = true;
+                        hit += 1;
+                        break;
+                    }
+                }
+            }
+            self.matches[n - 1] += hit;
+            self.hyp_totals[n - 1] += @intCast(h_cnt);
+        }
+    }
+    pub fn score(self: BleuAccum) f64 {
+        if (self.hyp_len == 0 or self.ref_len == 0) return 0.0;
+        var log_sum: f64 = 0.0;
+        var active: usize = 0;
+        for (0..max_n) |idx| {
+            if (self.hyp_totals[idx] == 0) continue;
+            active += 1;
+            const smooth: u64 = if (idx > 0 and self.matches[idx] == 0) 1 else 0;
+            const num: f64 = @floatFromInt(self.matches[idx] + smooth);
+            const den: f64 = @floatFromInt(self.hyp_totals[idx] + smooth);
+            if (num <= 0.0) return 0.0;
+            log_sum += @log(num / den);
+        }
+        if (active == 0) return 0.0;
+        const bp: f64 = if (self.hyp_len > self.ref_len) 1.0 else @exp(1.0 - (@as(f64, @floatFromInt(self.ref_len)) / @as(f64, @floatFromInt(self.hyp_len))));
+        return 100.0 * bp * @exp(log_sum / @as(f64, @floatFromInt(active)));
+    }
+};
+pub fn computeBleu4(allocator: std.mem.Allocator, hyp_utf8: []const u8, ref_utf8: []const u8) !f64 {
+    var acc = BleuAccum{};
+    try acc.addSentence(allocator, hyp_utf8, ref_utf8);
+    return acc.score();
+}

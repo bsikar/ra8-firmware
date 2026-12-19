@@ -400,3 +400,11 @@ test "CLI --emit-tpak and --emu-log end-to-end" {
     defer freeResult(bad_combo);
     try expectEqual(@as(u8, 2), bad_combo.term.exited);
 }
+
+test "BLEU-4 scores exact match 100 and drops on mismatch" {
+    const exact = try eval.metrics.computeBleu4(std.testing.allocator, "This is a test.", "This is a test.");
+    try expect(exact > 99.9);
+    const partial = try eval.metrics.computeBleu4(std.testing.allocator, "This is a demo.", "This is a test.");
+    try expect(partial > 0.0 and partial < exact);
+    try expectEqual(@as(f64, 0.0), try eval.metrics.computeBleu4(std.testing.allocator, "", "hello world"));
+}

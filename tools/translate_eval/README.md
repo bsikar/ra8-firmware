@@ -72,3 +72,9 @@ Note: standalone `translate_eval` runs (without `--emu-bin`, `--emu-log`, or
 `--emu-bin <ra8_emulator> --emu-elf <translate_eval_e2e.elf>` executes the full
 Cortex-M85 quantized pipeline over `TPAK` and matches `host_i8` metrics
 identically.
+
+## Live `ra8_emulator` + BLEU-4 Verification (2026-12-19)
+
+- Added corpus/sentence **BLEU-4** (`metrics.BleuAccum` / `computeBleu4`, Papineni et al. 2002 with add-1 smoothing for higher-order n-grams and brevity penalty).
+- Verified end-to-end target execution via `zig build arm -Dapp=translate_eval_e2e` + `translate_eval --emu-bin ra8_emulator --emu-elf zig-out/arm/translate_eval_e2e.elf`: `emulator` matches `host_i8` identically (`Det F1 0.933`, `OCR CER 0.0234`, `NMT chrF 95.31`, `weight_bytes 493948`).
+- Physical `star` HX6538 probe (`/dev/ttyACM6`, 921600 baud): confirmed live Himax WE2 bootloader (`1st BL Modem Build DATE=Nov 30 2023, 0x0002000b`) running pre-flashed `HX6538_PARITY_START` (`cpuid=0x411fd221`). Left unmodified because no vetted WE2 image signer/restore package is present in-repo (`RA8FW-1663` remains blocked pending WE2 image packaging/restore tooling).
