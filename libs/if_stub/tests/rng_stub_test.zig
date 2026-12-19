@@ -5,10 +5,9 @@
 
 const std = @import("std");
 const stub = @import("rng_stub");
-const abi = @import("rng_stub_abi");
+const abi = @import("rng_stub_unit");
 
 const Err = abi.Err;
-
 
 test "profile's first fill is the count-zero pattern" {
     stub.reset();

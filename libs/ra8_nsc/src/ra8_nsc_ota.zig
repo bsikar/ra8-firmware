@@ -3,7 +3,7 @@
 //!
 //! NSC veneers: OTA bank-commit + flash-bank-config write.
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const k_ra8_ota_bank_a: u8 = 0;

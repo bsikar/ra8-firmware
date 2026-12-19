@@ -5,10 +5,9 @@
 
 const std = @import("std");
 const stub = @import("uart_stub");
-const abi = @import("uart_stub_abi");
+const abi = @import("uart_stub_unit");
 
 const Err = abi.Err;
-
 
 fn cfg(baud: u32, data_bits: u8, parity: u8, stop_bits: u8) abi.Config {
     return .{ .baud = baud, .data_bits = data_bits, .parity = parity, .stop_bits = stop_bits };

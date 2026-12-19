@@ -8,8 +8,8 @@
 //! extracted from `libs/fw_core/` under RA8FW-300.
 
 comptime {
-    _ = @import("arch_abi");
-    _ = @import("scb_abi");
-    _ = @import("systick_abi");
-    _ = @import("exception_abi");
+    _ = @import("arch_unit");
+    _ = @import("scb_unit");
+    _ = @import("systick_unit");
+    _ = @import("exception_unit");
 }

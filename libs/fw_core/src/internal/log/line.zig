@@ -5,7 +5,7 @@
 //!
 //! The bytes stream through a caller-supplied sink rather than a buffer,
 //! because tag and message are caller strings of any length and buffering
-//! them would truncate lines the C emitted whole.
+//! them would truncate lines expected whole.
 
 const format = @import("log_format");
 

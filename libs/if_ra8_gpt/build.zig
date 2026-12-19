@@ -30,8 +30,8 @@ pub fn build(b: *std.Build) void {
     const claim = b.createModule(.{ .root_source_file = b.path("src/internal/claim.zig"), .target = target, .optimize = optimize });
     claim.addImport("err", err);
 
-    const timer_abi = b.createModule(.{ .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/timer_ra8_abi.zig"), .target = target, .optimize = optimize });
-    const pwm_abi = b.createModule(.{ .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/pwm_ra8_abi.zig"), .target = target, .optimize = optimize });
+    const timer_abi = b.createModule(.{ .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/timer_ra8.zig"), .target = target, .optimize = optimize });
+    const pwm_abi = b.createModule(.{ .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }}, .root_source_file = b.path("src/pwm_ra8.zig"), .target = target, .optimize = optimize });
     for ([_]*std.Build.Module{ timer_abi, pwm_abi }) |abi| {
         abi.addImport("err", err);
         abi.addImport("claim", claim);
@@ -39,8 +39,8 @@ pub fn build(b: *std.Build) void {
     }
 
     const root_module = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = target, .optimize = optimize });
-    root_module.addImport("timer_ra8_abi", timer_abi);
-    root_module.addImport("pwm_ra8_abi", pwm_abi);
+    root_module.addImport("timer_ra8", timer_abi);
+    root_module.addImport("pwm_ra8", pwm_abi);
 
     root_module.addImport("claim", claim);
 

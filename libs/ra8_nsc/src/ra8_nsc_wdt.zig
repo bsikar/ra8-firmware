@@ -3,7 +3,7 @@
 //!
 //! NSC veneers: secure-side watchdog arm + refresh.
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_wdt_cfg = abi.WdtCfg{
@@ -16,7 +16,9 @@ const s_wdt_cfg = abi.WdtCfg{
 };
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_wdt_init(cfg: *const abi.WdtCfg) abi.Err { return hal_abi.ra8_wdt_init(cfg); }
+fn ra8_wdt_init(cfg: *const abi.WdtCfg) abi.Err {
+    return hal_abi.ra8_wdt_init(cfg);
+}
 const ra8_wdt_refresh_deferred = hal_abi.ra8_wdt_refresh_deferred;
 
 fn wdtStart() callconv(.c) abi.Err {

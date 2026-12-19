@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `fw_if_pwm.h`: the pin-driving half of the timer/PWM
-//! split, exported to C. Same shape as `fw_if_timer_abi.zig`: caps are
+//! ABI layer for `fw_if_pwm.h`: the pin-driving half of the timer/PWM
+//! split, exported to C. Same shape as `fw_if_timer.zig`: caps are
 //! snapshotted at bind, and every entry point is a guard and a forward.
 //!
 //! Duty is a Q16 ratio of the period, not a compare count, so retuning the

@@ -16,7 +16,7 @@ pub const err_not_supported: u16 = 0x107;
 pub const err_not_initialized: u16 = 0x10F;
 pub const err_null_ptr: u16 = 0x504;
 
-/// C ABI layout of `ra8_io_blockdev_caps_t`.
+/// ABI layout of `ra8_io_blockdev_caps_t`.
 pub const Caps = extern struct {
     block_count: u32 = 0,
     erase_unit_blocks: u32 = 0,
@@ -33,7 +33,7 @@ pub const EraseFn = *const fn (ctx: ?*anyopaque, lba: u32, count: u32) callconv(
 pub const GetCapsFn = *const fn (ctx: ?*const anyopaque, out: ?*Caps) callconv(.c) u16;
 pub const SyncFn = *const fn (ctx: ?*anyopaque) callconv(.c) u16;
 
-/// C ABI layout of `struct ra8_io_blockdev_iface`.
+/// ABI layout of `struct ra8_io_blockdev_iface`.
 pub const Iface = extern struct {
     read: ?ReadFn = null,
     write: ?WriteFn = null,
@@ -42,7 +42,7 @@ pub const Iface = extern struct {
     sync: ?SyncFn = null,
 };
 
-/// C ABI layout of `ra8_io_blockdev_t`.
+/// ABI layout of `ra8_io_blockdev_t`.
 pub const Device = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,

@@ -11,7 +11,7 @@
     "src/internal/pins.zig",
     "src/internal/sci_hal.zig",
     "src/internal/vocab.zig",
-    "src/ra8_board_ra8p1_abi.zig",
+    "src/ra8_board_ra8p1.zig",
     "src/root.zig",
     "src/standalone_build_config.zig",
     "tests/console_test.zig",
@@ -21,10 +21,10 @@
     "tests/sci_fake.zig"
   ],
   "standalone_source_args": {
-    "src/ra8_board_ra8p1_abi.zig": [
+    "src/ra8_board_ra8p1.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/ra8_board_ra8p1_abi.zig",
+      "-Mroot=src/ra8_board_ra8p1.zig",
       "-Mbuild_config=src/standalone_build_config.zig"
     ],
     "src/root.zig": [

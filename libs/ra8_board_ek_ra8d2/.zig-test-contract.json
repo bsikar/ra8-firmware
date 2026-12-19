@@ -81,9 +81,9 @@
     "src/internal/usbhs.zig",
     "src/internal/vocab.zig",
     "src/internal/xspi_pins.zig",
-    "src/ra8_board_ek_ra8d2_abi.zig",
-    "src/ra8_board_ek_ra8d2_gpt_abi.zig",
-    "src/ra8_board_ek_ra8d2_mipi_panel_abi.zig",
+    "src/board.zig",
+    "src/board_gpt.zig",
+    "src/board_mipi_panel.zig",
     "src/root.zig",
     "tests/arduino_test.zig",
     "tests/audio_test.zig",
@@ -124,10 +124,10 @@
       "-Mroot=src/internal/dualcore.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
-    "src/ra8_board_ek_ra8d2_abi.zig": [
+    "src/board.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/ra8_board_ek_ra8d2_abi.zig",
+      "-Mroot=src/board.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
     "src/root.zig": [

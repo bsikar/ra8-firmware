@@ -72,7 +72,7 @@ pub const cap_modified_time: u32 = 1 << 17;
 pub const cap_accessed_time: u32 = 1 << 18;
 
 // ---------------------------------------------------------------------------
-// Caller-owned value types of the public C ABI.
+// Caller-owned value types of the public ABI.
 // ---------------------------------------------------------------------------
 
 /// fw_fs_caps_t.

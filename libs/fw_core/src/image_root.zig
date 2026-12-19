@@ -12,25 +12,25 @@
 //! defines either of them twice.
 //!
 //! The split is also UNREACHABLE from an image, which is what this file is
-//! really for. `_ra8_zig_build_archive()` in cmake/ra8_app/zig_libs.cmake
+//! really for. Freestanding image builds
 //! names a cross-built archive `lib<lib>.a`, so
-//! `ra8_link_zig_library_for_cpu(LIB fw_core)` can only ever fetch
+//! a freestanding link can only ever fetch
 //! `libfw_core.a`. Under the host split that is the freestanding half alone,
 //! so an image asking fw_core for anything else linked against a missing
 //! symbol. Composing one archive here keeps that helper, and every existing
 //! caller of it, unchanged.
 
 comptime {
-    _ = @import("freestanding_abi");
-    _ = @import("pin_validator_abi");
-    _ = @import("time_interface_systick_abi");
-    _ = @import("time_abi");
-    _ = @import("log_abi");
-    _ = @import("decomp_abi");
-    _ = @import("crashlog_abi");
-    _ = @import("error_sink_abi");
-    _ = @import("infrastructure_abi");
-    _ = @import("sbrk_trap_abi");
-    _ = @import("boot_region_abi");
-    _ = @import("secure_abi");
+    _ = @import("freestanding_unit");
+    _ = @import("pin_validator_unit");
+    _ = @import("time_interface_systick_unit");
+    _ = @import("time_unit");
+    _ = @import("log_unit");
+    _ = @import("decomp_unit");
+    _ = @import("crashlog_unit");
+    _ = @import("error_sink");
+    _ = @import("infrastructure_unit");
+    _ = @import("sbrk_trap_unit");
+    _ = @import("boot_region_unit");
+    _ = @import("secure_unit");
 }

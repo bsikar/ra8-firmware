@@ -4,38 +4,38 @@
   ],
   "covered_sources": [
     "src/internal/clock_map.zig",
-    "src/clock_map_abi.zig",
-    "src/clock_ops_abi.zig",
+    "src/clock_map.zig",
+    "src/clock_ops.zig",
     "src/root.zig"
   ],
   "standalone_source_args": {
-    "src/clock_map_abi.zig": [
+    "src/clock_map.zig": [
       "--dep",
       "clock_map",
-      "-Mroot=src/clock_map_abi.zig",
+      "-Mroot=src/clock_map.zig",
       "-Mclock_map=src/internal/clock_map.zig"
     ],
-    "src/clock_ops_abi.zig": [
+    "src/clock_ops.zig": [
       "--dep",
-      "clock_map_abi",
-      "-Mroot=src/clock_ops_abi.zig",
+      "clock_map_unit",
+      "-Mroot=src/clock_ops.zig",
       "--dep",
       "clock_map",
-      "-Mclock_map_abi=src/clock_map_abi.zig",
+      "-Mclock_map_unit=src/clock_map.zig",
       "-Mclock_map=src/internal/clock_map.zig"
     ],
     "src/root.zig": [
       "--dep",
-      "clock_map_abi",
+      "clock_map_unit",
       "--dep",
-      "clock_ops_abi",
+      "clock_ops_unit",
       "-Mroot=src/root.zig",
       "--dep",
       "clock_map",
-      "-Mclock_map_abi=src/clock_map_abi.zig",
+      "-Mclock_map_unit=src/clock_map.zig",
       "--dep",
-      "clock_map_abi",
-      "-Mclock_ops_abi=src/clock_ops_abi.zig",
+      "clock_map_unit",
+      "-Mclock_ops_unit=src/clock_ops.zig",
       "-Mclock_map=src/internal/clock_map.zig"
     ]
   },

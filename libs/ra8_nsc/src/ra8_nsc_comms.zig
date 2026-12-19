@@ -4,7 +4,7 @@
 //! NSC veneers for communications drivers (`sci`, `iic`, `spi`, `usb`).
 
 const std = @import("std");
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCCOM";
@@ -16,13 +16,21 @@ const k_ra8_nsc_spi_byte_msk: u32 = 0xff;
 const k_ra8_nsc_spi_bw_shift: u5 = 8;
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_sci_init(channel: u8, cfg: *const abi.SciCfg) abi.Err { return hal_abi.ra8_sci_init(channel, @ptrCast(cfg)); }
+fn ra8_sci_init(channel: u8, cfg: *const abi.SciCfg) abi.Err {
+    return hal_abi.ra8_sci_init(channel, @ptrCast(cfg));
+}
 const ra8_sci_putc_polling = hal_abi.ra8_sci_putc_polling;
-fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) abi.Err { return hal_abi.ra8_sci_getc_polling(channel, out_byte); }
-fn ra8_i3c_init(channel: u8, cfg: *const abi.I3cCfg) abi.Err { return hal_abi.ra8_i3c_init(channel, cfg); }
+fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) abi.Err {
+    return hal_abi.ra8_sci_getc_polling(channel, out_byte);
+}
+fn ra8_i3c_init(channel: u8, cfg: *const abi.I3cCfg) abi.Err {
+    return hal_abi.ra8_i3c_init(channel, cfg);
+}
 const ra8_i3c_write = hal_abi.ra8_i3c_write;
 const ra8_i3c_read = hal_abi.ra8_i3c_read;
-fn ra8_spi_init(channel: u8, cfg: *const abi.SpiCfg) abi.Err { return hal_abi.ra8_spi_init(channel, @ptrCast(cfg)); }
+fn ra8_spi_init(channel: u8, cfg: *const abi.SpiCfg) abi.Err {
+    return hal_abi.ra8_spi_init(channel, @ptrCast(cfg));
+}
 const ra8_spi_xfer8 = hal_abi.ra8_spi_xfer8;
 const ra8_spi_write = hal_abi.ra8_spi_write;
 const ra8_spi_read = hal_abi.ra8_spi_read;

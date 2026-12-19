@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI membrane for `fw_if_dma.h`: the `fw_dma` facade exported to C.
+//! ABI layer for `fw_if_dma.h`: the `fw_dma` facade exported to C.
 //!
 //! Everything chip-specific lives behind `fw_dma_iface_t`, so what is left
 //! here is small on purpose: reject a malformed request, refuse an unbound

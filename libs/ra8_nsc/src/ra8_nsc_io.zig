@@ -4,14 +4,18 @@
 //! NSC veneers for timer, analog, CRC, display, audio, and Ethernet I/O drivers.
 
 const nsc_options = @import("nsc_options");
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCIO";
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err { return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg)); }
-fn ra8_gpt_read(channel: u8, out: *u32) abi.Err { return hal_abi.ra8_gpt_read(channel, out); }
+fn ra8_gpt_init(channel: u8, cfg: *const abi.GptCfg) abi.Err {
+    return hal_abi.ra8_gpt_init(channel, @ptrCast(cfg));
+}
+fn ra8_gpt_read(channel: u8, out: *u32) abi.Err {
+    return hal_abi.ra8_gpt_read(channel, out);
+}
 const ra8_adc_init = hal_abi.ra8_adc_init;
 const ra8_adc_read_channel = hal_abi.ra8_adc_read_channel;
 const ra8_dac_b_init = hal_abi.ra8_dac_b_init;
@@ -20,7 +24,9 @@ const ra8_acmphs_init = hal_abi.ra8_acmphs_init;
 const ra8_acmphs_read_output = hal_abi.ra8_acmphs_read_output;
 const ra8_crc_init = hal_abi.ra8_crc_init;
 const ra8_crc_compute = hal_abi.ra8_crc_compute;
-fn ra8_glcdc_init(cfg: *const abi.GlcdcConfig) abi.Err { return hal_abi.ra8_glcdc_init(cfg); }
+fn ra8_glcdc_init(cfg: *const abi.GlcdcConfig) abi.Err {
+    return hal_abi.ra8_glcdc_init(cfg);
+}
 const ra8_glcdc_set_background_color = hal_abi.ra8_glcdc_set_background_color;
 const ra8_glcdc_start = hal_abi.ra8_glcdc_start;
 const ra8_glcdc_layer1_show = hal_abi.ra8_glcdc_layer1_show;

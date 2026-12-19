@@ -11,7 +11,7 @@ const vocab = @import("vocab.zig");
 const Pin = vocab.Pin;
 
 /// One row of a table. The name keeps its sentinel so `abi.zig` can hand the
-/// same table out over the C ABI; everything in this archive reads it as a
+/// same table out over the ABI; everything in this archive reads it as a
 /// slice.
 pub const Entry = struct {
     signal: [:0]const u8,

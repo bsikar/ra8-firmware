@@ -5,10 +5,9 @@
 
 const std = @import("std");
 const stub = @import("gpio_stub");
-const abi = @import("gpio_stub_abi");
+const abi = @import("gpio_stub_unit");
 
 const Err = abi.Err;
-
 
 fn cfg(direction: u8, pull: u8) abi.PinCfg {
     return .{ .direction = direction, .pull = pull };

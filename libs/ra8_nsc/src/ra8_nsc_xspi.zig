@@ -3,7 +3,7 @@
 //!
 //! NSC veneer: external XSPI flash read + status.
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCXSPI";

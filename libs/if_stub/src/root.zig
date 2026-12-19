@@ -6,11 +6,11 @@
 //! archive.
 
 comptime {
-    _ = @import("clock_stub_abi");
-    _ = @import("clock_stub_ops_abi");
-    _ = @import("rng_stub_abi");
-    _ = @import("gpio_stub_abi");
-    _ = @import("uart_stub_abi");
+    _ = @import("clock_stub_unit");
+    _ = @import("clock_stub_ops");
+    _ = @import("rng_stub_unit");
+    _ = @import("gpio_stub_unit");
+    _ = @import("uart_stub_unit");
     _ = @import("i2c_bus_ops_stub");
     _ = @import("spi_bus_ops_stub");
     _ = @import("blockdev_stub");
