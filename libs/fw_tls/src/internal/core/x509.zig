@@ -12,7 +12,10 @@ pub const ParseError = asn1.DerError || error{
     AlgorithmMismatch,
     InvalidPublicKey,
     UnknownCriticalExtension,
+    DuplicateExtension,
+    InvalidExtension,
     TooManySans,
+    TooManyNameConstraints,
     InvalidPem,
 };
 
@@ -28,6 +31,8 @@ pub const PublicKey = union(enum) {
 
 pub const max_san_dns: usize = 16;
 pub const max_san_ips: usize = 4;
+pub const max_nc_dns: usize = 8;
+pub const max_nc_ips: usize = 4;
 
 /// Parsed X.509 certificate view borrowing directly from its DER buffer (zero heap).
 pub const Certificate = struct {
@@ -52,10 +57,14 @@ pub const Certificate = struct {
 
     has_key_usage: bool = false,
     ku_digital_signature: bool = false,
+    ku_key_encipherment: bool = false,
     ku_key_cert_sign: bool = false,
+    ku_crl_sign: bool = false,
 
     has_eku: bool = false,
     eku_server_auth: bool = false,
+    eku_client_auth: bool = false,
+    eku_any: bool = false,
 
     has_san: bool = false,
     san_dns: [max_san_dns][]const u8 = @splat(&.{}),
@@ -63,12 +72,38 @@ pub const Certificate = struct {
     san_ips: [max_san_ips][]const u8 = @splat(&.{}),
     san_ip_count: usize = 0,
 
+    has_name_constraints: bool = false,
+    nc_permitted_dns: [max_nc_dns][]const u8 = @splat(&.{}),
+    nc_permitted_dns_count: usize = 0,
+    nc_excluded_dns: [max_nc_dns][]const u8 = @splat(&.{}),
+    nc_excluded_dns_count: usize = 0,
+    nc_permitted_ips: [max_nc_ips][]const u8 = @splat(&.{}),
+    nc_permitted_ip_count: usize = 0,
+    nc_excluded_ips: [max_nc_ips][]const u8 = @splat(&.{}),
+    nc_excluded_ip_count: usize = 0,
+
     pub fn sanDnsSlice(self: *const Certificate) []const []const u8 {
         return self.san_dns[0..self.san_dns_count];
     }
 
     pub fn sanIpSlice(self: *const Certificate) []const []const u8 {
         return self.san_ips[0..self.san_ip_count];
+    }
+
+    pub fn ncPermittedDnsSlice(self: *const Certificate) []const []const u8 {
+        return self.nc_permitted_dns[0..self.nc_permitted_dns_count];
+    }
+
+    pub fn ncExcludedDnsSlice(self: *const Certificate) []const []const u8 {
+        return self.nc_excluded_dns[0..self.nc_excluded_dns_count];
+    }
+
+    pub fn ncPermittedIpSlice(self: *const Certificate) []const []const u8 {
+        return self.nc_permitted_ips[0..self.nc_permitted_ip_count];
+    }
+
+    pub fn ncExcludedIpSlice(self: *const Certificate) []const []const u8 {
+        return self.nc_excluded_ips[0..self.nc_excluded_ip_count];
     }
 };
 
@@ -145,6 +180,7 @@ fn extractCommonName(name_value: []const u8) ParseError!?[]const u8 {
 }
 
 fn parseBasicConstraints(cert: *Certificate, ext_val: []const u8) ParseError!void {
+    if (cert.has_basic_constraints) return ParseError.DuplicateExtension;
     cert.has_basic_constraints = true;
     var outer = asn1.DerReader.init(ext_val);
     var r = try outer.readSequence();
@@ -153,6 +189,8 @@ fn parseBasicConstraints(cert: *Certificate, ext_val: []const u8) ParseError!voi
         cert.is_ca = try r.readBoolean();
     }
     if (!r.isEmpty() and r.peekTag() == asn1.Tag.integer) {
+        // RFC 5280 §4.2.1.9: pathLenConstraint is only meaningful when cA is true.
+        if (!cert.is_ca) return ParseError.InvalidExtension;
         const pl = try r.readSmallNonNegativeInt();
         cert.path_len_constraint = if (pl > 255) 255 else @intCast(pl);
     }
@@ -160,35 +198,49 @@ fn parseBasicConstraints(cert: *Certificate, ext_val: []const u8) ParseError!voi
 }
 
 fn parseKeyUsage(cert: *Certificate, ext_val: []const u8) ParseError!void {
+    if (cert.has_key_usage) return ParseError.DuplicateExtension;
     cert.has_key_usage = true;
     var r = asn1.DerReader.init(ext_val);
     const bs = try r.readBitStringRaw();
     try r.expectEnd();
-    if (bs.bytes.len >= 1) {
-        // RFC 5280 §4.2.1.3: bit 0 (MSB 0x80) = digitalSignature, bit 5 (0x04) = keyCertSign.
-        cert.ku_digital_signature = (bs.bytes[0] & 0x80) != 0;
-        cert.ku_key_cert_sign = (bs.bytes[0] & 0x04) != 0;
-    }
+    if (bs.bytes.len == 0) return ParseError.InvalidExtension;
+    var any_bit: u8 = 0;
+    for (bs.bytes) |b| any_bit |= b;
+    if (any_bit == 0) return ParseError.InvalidExtension;
+    // RFC 5280 §4.2.1.3: bit 0 (0x80)=digitalSignature, bit 2 (0x20)=keyEncipherment,
+    // bit 5 (0x04)=keyCertSign, bit 6 (0x02)=cRLSign.
+    cert.ku_digital_signature = (bs.bytes[0] & 0x80) != 0;
+    cert.ku_key_encipherment = (bs.bytes[0] & 0x20) != 0;
+    cert.ku_key_cert_sign = (bs.bytes[0] & 0x04) != 0;
+    cert.ku_crl_sign = (bs.bytes[0] & 0x02) != 0;
 }
 
 fn parseExtendedKeyUsage(cert: *Certificate, ext_val: []const u8) ParseError!void {
+    if (cert.has_eku) return ParseError.DuplicateExtension;
     cert.has_eku = true;
     var outer = asn1.DerReader.init(ext_val);
     var r = try outer.readSequence();
     try outer.expectEnd();
+    if (r.isEmpty()) return ParseError.InvalidExtension;
     while (!r.isEmpty()) {
         const oid = try r.readOid();
         if (std.mem.eql(u8, oid, &asn1.Oid.eku_server_auth)) {
             cert.eku_server_auth = true;
+        } else if (std.mem.eql(u8, oid, &asn1.Oid.eku_client_auth)) {
+            cert.eku_client_auth = true;
+        } else if (std.mem.eql(u8, oid, &asn1.Oid.eku_any)) {
+            cert.eku_any = true;
         }
     }
 }
 
 fn parseSan(cert: *Certificate, ext_val: []const u8) ParseError!void {
+    if (cert.has_san) return ParseError.DuplicateExtension;
     cert.has_san = true;
     var outer = asn1.DerReader.init(ext_val);
     var r = try outer.readSequence();
     try outer.expectEnd();
+    if (r.isEmpty()) return ParseError.InvalidExtension;
     while (!r.isEmpty()) {
         const entry = try r.next();
         if (entry.tag == asn1.Tag.ctx_primitive_2) {
@@ -196,11 +248,78 @@ fn parseSan(cert: *Certificate, ext_val: []const u8) ParseError!void {
             cert.san_dns[cert.san_dns_count] = entry.value;
             cert.san_dns_count += 1;
         } else if (entry.tag == asn1.Tag.ctx_primitive_7) {
-            if (entry.value.len == 4 or entry.value.len == 16) {
-                if (cert.san_ip_count >= max_san_ips) return ParseError.TooManySans;
-                cert.san_ips[cert.san_ip_count] = entry.value;
-                cert.san_ip_count += 1;
+            if (entry.value.len != 4 and entry.value.len != 16) return ParseError.InvalidExtension;
+            if (cert.san_ip_count >= max_san_ips) return ParseError.TooManySans;
+            cert.san_ips[cert.san_ip_count] = entry.value;
+            cert.san_ip_count += 1;
+        }
+    }
+}
+
+fn parseGeneralSubtrees(
+    cert: *Certificate,
+    subtrees_bytes: []const u8,
+    permitted: bool,
+    critical: bool,
+) ParseError!void {
+    var r = asn1.DerReader.init(subtrees_bytes);
+    if (r.isEmpty()) return ParseError.InvalidExtension;
+    while (!r.isEmpty()) {
+        var subtree = try r.readSequence();
+        const base = try subtree.next();
+        // RFC 5280 §4.2.1.10: minimum MUST be 0 (absent in DER) and maximum MUST be absent.
+        if (!subtree.isEmpty()) return ParseError.InvalidExtension;
+
+        if (base.tag == asn1.Tag.ctx_primitive_2) {
+            if (permitted) {
+                if (cert.nc_permitted_dns_count >= max_nc_dns) return ParseError.TooManyNameConstraints;
+                cert.nc_permitted_dns[cert.nc_permitted_dns_count] = base.value;
+                cert.nc_permitted_dns_count += 1;
+            } else {
+                if (cert.nc_excluded_dns_count >= max_nc_dns) return ParseError.TooManyNameConstraints;
+                cert.nc_excluded_dns[cert.nc_excluded_dns_count] = base.value;
+                cert.nc_excluded_dns_count += 1;
             }
+        } else if (base.tag == asn1.Tag.ctx_primitive_7) {
+            // IPv4 addr||mask = 8 bytes, IPv6 addr||mask = 32 bytes.
+            if (base.value.len != 8 and base.value.len != 32) return ParseError.InvalidExtension;
+            if (permitted) {
+                if (cert.nc_permitted_ip_count >= max_nc_ips) return ParseError.TooManyNameConstraints;
+                cert.nc_permitted_ips[cert.nc_permitted_ip_count] = base.value;
+                cert.nc_permitted_ip_count += 1;
+            } else {
+                if (cert.nc_excluded_ip_count >= max_nc_ips) return ParseError.TooManyNameConstraints;
+                cert.nc_excluded_ips[cert.nc_excluded_ip_count] = base.value;
+                cert.nc_excluded_ip_count += 1;
+            }
+        } else if (critical) {
+            return ParseError.UnknownCriticalExtension;
+        }
+    }
+}
+
+fn parseNameConstraints(cert: *Certificate, ext_val: []const u8, critical: bool) ParseError!void {
+    if (cert.has_name_constraints) return ParseError.DuplicateExtension;
+    cert.has_name_constraints = true;
+    var outer = asn1.DerReader.init(ext_val);
+    var r = try outer.readSequence();
+    try outer.expectEnd();
+    if (r.isEmpty()) return ParseError.InvalidExtension;
+
+    var seen_permitted = false;
+    var seen_excluded = false;
+    while (!r.isEmpty()) {
+        const field = try r.next();
+        if (field.tag == asn1.Tag.ctx_constructed_0) {
+            if (seen_permitted or seen_excluded) return ParseError.InvalidExtension;
+            seen_permitted = true;
+            try parseGeneralSubtrees(cert, field.value, true, critical);
+        } else if (field.tag == asn1.Tag.ctx_constructed_1) {
+            if (seen_excluded) return ParseError.InvalidExtension;
+            seen_excluded = true;
+            try parseGeneralSubtrees(cert, field.value, false, critical);
+        } else {
+            return ParseError.InvalidExtension;
         }
     }
 }
@@ -210,6 +329,8 @@ fn parseExtensions(cert: *Certificate, ext_wrapper: []const u8) ParseError!void 
     var exts = try top.readSequence();
     try top.expectEnd();
 
+    var seen_ski = false;
+    var seen_aki = false;
     while (!exts.isEmpty()) {
         var ext = try exts.readSequence();
         const oid = try ext.readOid();
@@ -228,10 +349,14 @@ fn parseExtensions(cert: *Certificate, ext_wrapper: []const u8) ParseError!void 
             try parseExtendedKeyUsage(cert, val);
         } else if (std.mem.eql(u8, oid, &asn1.Oid.ext_subject_alt_name)) {
             try parseSan(cert, val);
-        } else if (std.mem.eql(u8, oid, &asn1.Oid.ext_subject_key_id) or
-            std.mem.eql(u8, oid, &asn1.Oid.ext_authority_key_id))
-        {
-            // Recognized informational extensions; no constraint enforcement needed here.
+        } else if (std.mem.eql(u8, oid, &asn1.Oid.ext_name_constraints)) {
+            try parseNameConstraints(cert, val, critical);
+        } else if (std.mem.eql(u8, oid, &asn1.Oid.ext_subject_key_id)) {
+            if (seen_ski) return ParseError.DuplicateExtension;
+            seen_ski = true;
+        } else if (std.mem.eql(u8, oid, &asn1.Oid.ext_authority_key_id)) {
+            if (seen_aki) return ParseError.DuplicateExtension;
+            seen_aki = true;
         } else if (critical) {
             return ParseError.UnknownCriticalExtension;
         }

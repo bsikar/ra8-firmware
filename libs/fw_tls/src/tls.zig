@@ -12,6 +12,8 @@ pub const x509_verify = @import("internal/core/x509_verify.zig");
 pub const key_schedule = @import("internal/core/key_schedule.zig");
 pub const record = @import("internal/core/record.zig");
 pub const handshake = @import("internal/core/handshake.zig");
+pub const mtls = @import("internal/core/mtls.zig");
+pub const resumption = @import("internal/core/resumption.zig");
 pub const client = @import("internal/core/client.zig");
 pub const server = @import("internal/core/server.zig");
 
@@ -24,6 +26,8 @@ test {
     _ = key_schedule;
     _ = record;
     _ = handshake;
+    _ = mtls;
+    _ = resumption;
     _ = client;
     _ = server;
 }

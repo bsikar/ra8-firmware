@@ -23,25 +23,30 @@ const sbox = [256]u8{
     0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
 };
 
+const std = @import("std");
+
 const rcon = [11]u8{ 0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36 };
 
 fn xtime(x: u8) u8 {
-    return (x << 1) ^ (if ((x & 0x80) != 0) @as(u8, 0x1b) else 0);
+    const mask: u8 = 0 -% (x >> 7);
+    return (x << 1) ^ (0x1b & mask);
 }
 
 pub fn encryptBlock(key: []const u8, in_blk: *const [16]u8, out_blk: *[16]u8) void {
     const nk: usize = key.len / 4;
     const nr: usize = nk + 6;
     var rk: [240]u8 = undefined;
+    defer std.crypto.secureZero(u8, &rk);
     @memcpy(rk[0..key.len], key);
     var i: usize = nk;
     while (i < 4 * (nr + 1)) : (i += 1) {
-        var t: [4]u8 = rk[(i - 1) * 4 ..][0..4].*;
-        if (i % nk == 0) {
-            t = .{ sbox[t[1]] ^ rcon[i / nk], sbox[t[2]], sbox[t[3]], sbox[t[0]] };
-        } else if (nk > 6 and (i % nk == 4)) {
-            t = .{ sbox[t[0]], sbox[t[1]], sbox[t[2]], sbox[t[3]] };
-        }
+        const prev: [4]u8 = rk[(i - 1) * 4 ..][0..4].*;
+        const t: [4]u8 = if (i % nk == 0)
+            .{ sbox[prev[1]] ^ rcon[i / nk], sbox[prev[2]], sbox[prev[3]], sbox[prev[0]] }
+        else if (nk > 6 and (i % nk == 4))
+            .{ sbox[prev[0]], sbox[prev[1]], sbox[prev[2]], sbox[prev[3]] }
+        else
+            prev;
         for (0..4) |b| rk[i * 4 + b] = rk[(i - nk) * 4 + b] ^ t[b];
     }
 
@@ -85,4 +90,25 @@ pub fn encryptBlock(key: []const u8, in_blk: *const [16]u8, out_blk: *[16]u8) vo
         for (0..16) |b| s[b] ^= rk[round * 16 + b];
     }
     out_blk.* = s;
+}
+
+// --- tests ---
+
+test "AES-128 and AES-256 FIPS-197 Appendix C.1/C.3 KATs" {
+    const pt = [16]u8{ 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff };
+    const key128 = [16]u8{ 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f };
+    const exp128 = [16]u8{ 0x69, 0xc4, 0xe0, 0xd8, 0x6a, 0x7b, 0x04, 0x30, 0xd8, 0xcd, 0xb7, 0x80, 0x70, 0xb4, 0xc5, 0x5a };
+    var out: [16]u8 = undefined;
+    encryptBlock(&key128, &pt, &out);
+    try std.testing.expectEqualSlices(u8, &exp128, &out);
+
+    const key256 = [32]u8{
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+        0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+    };
+    const exp256 = [16]u8{ 0x8e, 0xa2, 0xb7, 0xca, 0x51, 0x67, 0x45, 0xbf, 0xea, 0xfc, 0x49, 0x90, 0x4b, 0x49, 0x60, 0x89 };
+    encryptBlock(&key256, &pt, &out);
+    try std.testing.expectEqualSlices(u8, &exp256, &out);
 }

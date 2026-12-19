@@ -25,8 +25,9 @@ pub const Slot = extern struct {
     }
 
     pub fn clear(self: *Slot) void {
-        @memset(&self.key, 0);
+        std.crypto.secureZero(u8, &self.key);
         self.key_len = 0;
+        self.psa_id = 0;
         self.in_use = false;
     }
 };
@@ -190,4 +191,17 @@ test "releaseAll runs the callback once per live slot then clears it" {
     try std.testing.expectEqual(@as(usize, 2), count);
     try std.testing.expect(!a.in_use);
     try std.testing.expect(!b.in_use);
+}
+
+test "clearing a slot securely zeroizes key bytes and psa_id" {
+    var slot: Slot = std.mem.zeroes(Slot);
+    slot.in_use = true;
+    slot.psa_id = 42;
+    slot.key_len = 32;
+    @memset(slot.key[0..32], 0xA5);
+    slot.clear();
+    try std.testing.expect(!slot.in_use);
+    try std.testing.expectEqual(@as(usize, 0), slot.key_len);
+    try std.testing.expectEqual(@as(u32, 0), slot.psa_id);
+    for (slot.key) |b| try std.testing.expectEqual(@as(u8, 0), b);
 }
