@@ -886,7 +886,7 @@
       "--dep",
       "fw_gfx",
       "-Mpanel_paint=../fw_widget/src/panel_paint.zig",
-      "-Mwidget_paint_abi=../fw_widget/src/widget_paint_abi.zig"
+      "-Mwidget_paint_abi=../fw_widget/src/widget_paint.zig"
     ],
     "tests/ctc_decode_test.zig": [
       "--dep",
