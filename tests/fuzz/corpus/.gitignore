@@ -1,0 +1,3 @@
+# RA8FW-1717: Curated minimized pure-Zig seed corpora under tests/fuzz/corpus/
+# are versioned source fixtures (embedded via tests/fuzz/corpus_seeds.zig).
+!*

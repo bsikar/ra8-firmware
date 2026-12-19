@@ -3,7 +3,8 @@
     "tests/fuzz_test.zig",
     "tests/golden_test.zig",
     "src/fw_webp.zig",
-    "tests/unit_test.zig"
+    "tests/unit_test.zig",
+    "tests/adversarial_oom_test.zig"
   ],
   "covered_sources": [
     "src/core/alph.zig",

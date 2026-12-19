@@ -155,8 +155,12 @@ pub const Connection = struct {
     peripheral_latency: u16 = 0,
     supervision_timeout: u16 = 0,
     att_mtu: u16 = types.default_att_mtu,
+    requested_att_mtu: u16 = types.max_att_mtu,
     security: SecurityLevel = .none,
     encrypted: bool = false,
+    has_pending_ltk: bool = false,
+    pending_ltk_le: [16]u8 = @splat(0),
+    pending_ltk_sec: SecurityLevel = .encrypted,
 };
 
 /// GAP event delivered to upper application layer.
@@ -184,6 +188,21 @@ pub const GapEvent = union(enum) {
         conn_handle: u12,
         reason: u8,
     },
+    conn_params_updated: struct {
+        conn_handle: u12,
+        status: u8,
+        conn_interval: u16,
+        peripheral_latency: u16,
+        supervision_timeout: u16,
+    },
+    conn_params_rejected: struct {
+        conn_handle: u12,
+        result: u16,
+    },
+    rpa_rotated: struct {
+        addr: BdAddr,
+        rotation_count: u32,
+    },
     encryption_changed: struct {
         conn_handle: u12,
         enabled: bool,
@@ -210,6 +229,8 @@ pub const Gap = struct {
     adv_params: hci.AdvParams = .{},
     adv_data: types.StaticBuf(types.max_adv_data) = .{},
     scan_rsp_data: types.StaticBuf(types.max_adv_data) = .{},
+    scan_params: hci.ScanParams = .{},
+    scan_filter_dups: bool = true,
     auto_restart_adv: bool = false,
 
     conns: [types.max_connections]Connection = @splat(.{}),
@@ -255,6 +276,14 @@ pub const Gap = struct {
         return n;
     }
 
+    pub fn activeCountByRole(self: *const Gap, role: Role) usize {
+        var n: usize = 0;
+        for (self.conns) |c| {
+            if (c.in_use and c.role == role) n += 1;
+        }
+        return n;
+    }
+
     /// Begin controller initialization sequence.
     pub fn startSync(self: *Gap, flow: *hci.FlowControl) BleError!void {
         self.reset();
@@ -263,14 +292,37 @@ pub const Gap = struct {
         try flow.enqueueCommand(try hci.encodeReset(&tmp));
     }
 
-    /// Configure local random address.
+    /// Configure local random address. Safely pauses and resumes active
+    /// advertising/scanning per Core Spec Vol 4 Part E 7.8.4 so the controller
+    /// accepts `LE_Set_Random_Address` during RPA privacy rotation.
     pub fn setRandomAddress(self: *Gap, addr: BdAddr, flow: *hci.FlowControl) BleError!void {
         if (!self.isSynced()) return error.InvalidState;
+        const was_adv = (self.adv_state == .advertising);
+        const was_scan = (self.scan_state == .scanning);
+        var tmp: [64]u8 = undefined;
+
+        if (was_adv) {
+            try flow.enqueueCommand(try hci.encodeLeSetAdvertisingEnable(&tmp, false));
+        }
+        if (was_scan) {
+            try flow.enqueueCommand(try hci.encodeLeSetScanEnable(&tmp, false, false));
+        }
+
         self.random_addr = addr;
         self.has_random_addr = true;
         self.local_addr_type = .random;
-        var tmp: [32]u8 = undefined;
         try flow.enqueueCommand(try hci.encodeLeSetRandomAddress(&tmp, addr));
+
+        if (was_adv) {
+            self.adv_params.own_addr_type = .random;
+            try flow.enqueueCommand(try hci.encodeLeSetAdvertisingParameters(&tmp, self.adv_params));
+            try flow.enqueueCommand(try hci.encodeLeSetAdvertisingEnable(&tmp, true));
+        }
+        if (was_scan) {
+            self.scan_params.own_addr_type = .random;
+            try flow.enqueueCommand(try hci.encodeLeSetScanParameters(&tmp, self.scan_params));
+            try flow.enqueueCommand(try hci.encodeLeSetScanEnable(&tmp, true, self.scan_filter_dups));
+        }
     }
 
     pub fn setAdvertisingData(self: *Gap, data: []const u8) BleError!void {
@@ -311,6 +363,8 @@ pub const Gap = struct {
         if (!self.isSynced()) return error.InvalidState;
         var p = params;
         p.own_addr_type = self.local_addr_type;
+        self.scan_params = p;
+        self.scan_filter_dups = filter_duplicates;
         self.scan_state = .configuring;
         var tmp: [32]u8 = undefined;
         try flow.enqueueCommand(try hci.encodeLeSetScanParameters(&tmp, p));
@@ -344,6 +398,19 @@ pub const Gap = struct {
         if (self.findConn(conn_handle) == null) return error.NotConnected;
         var tmp: [16]u8 = undefined;
         try flow.enqueueCommand(try hci.encodeDisconnect(&tmp, conn_handle, reason));
+    }
+
+    /// Central role: issue HCI `LE_Connection_Update` (0x2013) for `conn_handle`.
+    pub fn updateConnectionParams(
+        self: *Gap,
+        conn_handle: u12,
+        params: hci.ConnUpdateParams,
+        flow: *hci.FlowControl,
+    ) BleError!void {
+        const conn = self.findConnConst(conn_handle) orelse return error.NotConnected;
+        if (conn.role != .central) return error.InvalidState;
+        var tmp: [32]u8 = undefined;
+        try flow.enqueueCommand(try hci.encodeLeConnectionUpdate(&tmp, conn_handle, params));
     }
 
     /// Process HCI Command Complete event; advances sync/adv/scan state machines.

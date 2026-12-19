@@ -91,6 +91,7 @@ pub fn build(b: *std.Build) void {
         "tests/unit_test.zig",
         "tests/golden_test.zig",
         "tests/fuzz_test.zig",
+        "tests/adversarial_oom_test.zig",
     };
     for (core_test_roots) |root_path| {
         const test_mod = b.createModule(.{

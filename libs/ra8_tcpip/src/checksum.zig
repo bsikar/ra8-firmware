@@ -1,7 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RFC 1071 one's-complement Internet Checksum for IPv4, ICMP, UDP, and TCP.
+//! RFC 1071 one's-complement Internet Checksum for IPv4, IPv6, ICMP/ICMPv6,
+//! UDP, and TCP.
 
 const std = @import("std");
 const types = @import("types.zig");
@@ -80,8 +81,31 @@ pub fn pseudoHeaderChecksum(
     return acc.finalize();
 }
 
+/// Compute RFC 8200 Section 8.1 IPv6 upper-layer pseudo-header + payload checksum
+/// for ICMPv6 (58), UDP (17), or TCP (6).
+pub fn pseudoHeaderChecksumV6(
+    src: [16]u8,
+    dst: [16]u8,
+    next_header: u8,
+    payload: []const u8,
+) u16 {
+    var acc: Checksum = .{};
+    acc.update(&src);
+    acc.update(&dst);
+    acc.updateU32Be(@intCast(payload.len));
+    acc.updateU32Be(@as(u32, next_header));
+    acc.update(payload);
+    return acc.finalize();
+}
+
 /// Compute UDP checksum per RFC 768 (a computed 0x0000 is transmitted as 0xFFFF).
 pub fn udpChecksum(src: types.Ipv4Addr, dst: types.Ipv4Addr, udp_segment: []const u8) u16 {
     const csum = pseudoHeaderChecksum(src, dst, 17, udp_segment);
+    return if (csum == 0) 0xffff else csum;
+}
+
+/// Compute IPv6 UDP checksum per RFC 8200 Section 8.1 (zero checksum transmitted as 0xFFFF).
+pub fn udpChecksumV6(src: [16]u8, dst: [16]u8, udp_segment: []const u8) u16 {
+    const csum = pseudoHeaderChecksumV6(src, dst, 17, udp_segment);
     return if (csum == 0) 0xffff else csum;
 }

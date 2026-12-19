@@ -21,22 +21,37 @@ const PortState = struct {
     powered: bool = false,
     connected: bool = false,
     enabled: bool = false,
+    suspended: bool = false,
+    over_current: bool = false,
     speed: ch9.Speed = .full,
     c_connection: bool = false,
+    c_enable: bool = false,
+    c_suspend: bool = false,
+    c_over_current: bool = false,
     c_reset: bool = false,
 
     fn toHubPortStatus(self: PortState) host_hub.HubPortStatus {
         var st: u16 = 0;
         if (self.connected) st |= 0x0001;
         if (self.enabled) st |= 0x0002;
+        if (self.suspended) st |= 0x0004;
+        if (self.over_current) st |= 0x0008;
         if (self.powered) st |= 0x0100;
         if (self.speed == .low) st |= 0x0200;
         if (self.speed == .high) st |= 0x0400;
 
         var ch: u16 = 0;
         if (self.c_connection) ch |= 0x0001;
+        if (self.c_enable) ch |= 0x0002;
+        if (self.c_suspend) ch |= 0x0004;
+        if (self.c_over_current) ch |= 0x0008;
         if (self.c_reset) ch |= 0x0010;
         return .{ .status_bits = st, .change_bits = ch };
+    }
+
+    fn hasChanges(self: PortState) bool {
+        return self.c_connection or self.c_enable or self.c_suspend or
+            self.c_over_current or self.c_reset;
     }
 };
 
@@ -46,16 +61,29 @@ pub const VirtualHubDevice = struct {
 
     bus: *wire_bus.WireBus,
     num_ports: u8,
+    /// Offset into `WireBus` downstream slots so cascaded hubs occupy disjoint slots.
+    node_offset: u8 = 0,
     ep_intr: ch9.EndpointAddr = ch9.EndpointAddr.init(1, .in),
     ports: [max_ports]PortState = @splat(.{}),
     configured: bool = false,
     status_pkt: [2]u8 = @splat(0),
 
     pub fn init(bus: *wire_bus.WireBus, num_ports: u8) VirtualHubDevice {
+        return initWithOffset(bus, num_ports, 0);
+    }
+
+    pub fn initWithOffset(bus: *wire_bus.WireBus, num_ports: u8, node_offset: u8) VirtualHubDevice {
+        const avail: u8 = if (node_offset >= max_ports) 0 else @as(u8, max_ports) - node_offset;
         return .{
             .bus = bus,
-            .num_ports = @min(num_ports, @as(u8, max_ports)),
+            .num_ports = @min(num_ports, avail),
+            .node_offset = node_offset,
         };
+    }
+
+    pub fn portNode(self: *const VirtualHubDevice, port: u8) UsbError!*wire_bus.WireDeviceNode {
+        if (port == 0 or port > self.num_ports) return error.InvalidArg;
+        return self.bus.downstreamNode(self.node_offset + port);
     }
 
     pub fn classDriver(self: *VirtualHubDevice) dev_stack.ClassDriver {
@@ -80,13 +108,14 @@ pub const VirtualHubDevice = struct {
 
     /// Plug a downstream `DeviceStack` into 1-based hub port `port`.
     pub fn plugPort(self: *VirtualHubDevice, dcd: Dcd, port: u8, speed: ch9.Speed) UsbError!void {
-        if (port == 0 or port > self.num_ports) return error.InvalidArg;
-        const node = try self.bus.downstreamNode(port);
+        const node = try self.portNode(port);
         node.speed = speed;
+        node.attached = true;
         node.bus_enabled = false;
         const p = &self.ports[port - 1];
         p.connected = true;
         p.enabled = false;
+        p.suspended = false;
         p.speed = speed;
         p.c_connection = true;
         self.notifyChanges(dcd);
@@ -94,14 +123,26 @@ pub const VirtualHubDevice = struct {
 
     /// Unplug the downstream device from 1-based hub port `port`.
     pub fn unplugPort(self: *VirtualHubDevice, dcd: Dcd, port: u8) UsbError!void {
-        if (port == 0 or port > self.num_ports) return error.InvalidArg;
-        const node = try self.bus.downstreamNode(port);
+        const node = try self.portNode(port);
         node.bus_enabled = false;
         node.attached = false;
         const p = &self.ports[port - 1];
         p.connected = false;
         p.enabled = false;
+        p.suspended = false;
         p.c_connection = true;
+        self.notifyChanges(dcd);
+    }
+
+    /// Inject a port over-current fault (USB 2.0 sec 11.12.5) to test host recovery.
+    pub fn injectOverCurrent(self: *VirtualHubDevice, dcd: Dcd, port: u8) UsbError!void {
+        const node = try self.portNode(port);
+        node.bus_enabled = false;
+        const p = &self.ports[port - 1];
+        p.enabled = false;
+        p.powered = false;
+        p.over_current = true;
+        p.c_over_current = true;
         self.notifyChanges(dcd);
     }
 
@@ -109,7 +150,7 @@ pub const VirtualHubDevice = struct {
         if (!self.configured) return;
         var bitmap: u16 = 0;
         for (0..self.num_ports) |i| {
-            if (self.ports[i].c_connection or self.ports[i].c_reset) {
+            if (self.ports[i].hasChanges()) {
                 bitmap |= @as(u16, 1) << @intCast(i + 1);
             }
         }
@@ -161,14 +202,23 @@ pub const VirtualHubDevice = struct {
         const self = fromCtx(ctx);
         if (setup.requestType() != .class) return .unhandled;
 
-        // GET_DESCRIPTOR(HUB 0x29)
-        if (setup.recipient() == .device and
-            setup.b_request == @backingInt(ch9.StandardRequest.get_descriptor) and
-            setup.descType() == .hub)
-        {
-            const hd = desc.HubDesc{ .num_ports = self.num_ports };
-            const n = hd.encode(resp_buf) catch return .stall;
-            return .{ .send_in = resp_buf[0..n] };
+        // GET_DESCRIPTOR(HUB 0x29) & GET_HUB_STATUS
+        if (setup.recipient() == .device) {
+            if (setup.b_request == @backingInt(ch9.StandardRequest.get_descriptor) and
+                setup.descType() == .hub)
+            {
+                const hd = desc.HubDesc{ .num_ports = self.num_ports };
+                const n = hd.encode(resp_buf) catch return .stall;
+                return .{ .send_in = resp_buf[0..n] };
+            }
+            if (setup.b_request == @backingInt(ch9.StandardRequest.get_status) and
+                setup.direction() == .in and setup.w_length >= 4)
+            {
+                var raw: [4]u8 = undefined;
+                (host_hub.HubStatus{}).encode(&raw);
+                @memcpy(resp_buf[0..4], &raw);
+                return .{ .send_in = resp_buf[0..4] };
+            }
         }
 
         if (setup.recipient() != .other) return .unhandled;
@@ -190,7 +240,8 @@ pub const VirtualHubDevice = struct {
                 switch (feat) {
                     .port_power => {
                         p.powered = true;
-                        const node = self.bus.downstreamNode(port) catch return .stall;
+                        p.over_current = false;
+                        const node = self.portNode(port) catch return .stall;
                         if (node.in_use and node.attached) {
                             p.connected = true;
                             p.speed = node.speed;
@@ -201,11 +252,21 @@ pub const VirtualHubDevice = struct {
                     },
                     .port_reset => {
                         if (!p.powered or !p.connected) return .ack;
-                        const node = self.bus.downstreamNode(port) catch return .stall;
+                        const node = self.portNode(port) catch return .stall;
                         node.resetOnBus() catch return .stall;
                         p.enabled = true;
+                        p.suspended = false;
                         p.c_reset = true;
                         self.notifyChanges(dcd);
+                        return .ack;
+                    },
+                    .port_suspend => {
+                        if (p.enabled and !p.suspended) {
+                            p.suspended = true;
+                            if (self.portNode(port)) |node| {
+                                node.suspendOnBus() catch {};
+                            } else |_| {}
+                        }
                         return .ack;
                     },
                     else => return .ack,
@@ -215,10 +276,26 @@ pub const VirtualHubDevice = struct {
                 const feat: host_hub.HubFeature = @fromBackingInt(@intCast(setup.w_value));
                 switch (feat) {
                     .c_port_connection => p.c_connection = false,
+                    .c_port_enable => p.c_enable = false,
+                    .c_port_suspend => p.c_suspend = false,
+                    .c_port_over_current => {
+                        p.c_over_current = false;
+                        p.over_current = false;
+                    },
                     .c_port_reset => p.c_reset = false,
+                    .port_suspend => {
+                        if (p.suspended) {
+                            p.suspended = false;
+                            p.c_suspend = true;
+                            if (self.portNode(port)) |node| {
+                                node.resumeOnBus() catch {};
+                            } else |_| {}
+                            self.notifyChanges(dcd);
+                        }
+                    },
                     .port_enable => {
                         p.enabled = false;
-                        if (self.bus.downstreamNode(port)) |node| {
+                        if (self.portNode(port)) |node| {
                             node.bus_enabled = false;
                         } else |_| {}
                     },

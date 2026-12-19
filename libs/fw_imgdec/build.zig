@@ -179,6 +179,7 @@ pub fn build(b: *std.Build) void {
         "tests/codec/fuzz_test.zig",
         "tests/codec/abi_test.zig",
         "tests/codec/gif_test.zig",
+        "tests/codec/adversarial_oom_test.zig",
     };
     for (codec_test_roots) |root_path| {
         const test_mod = b.createModule(.{

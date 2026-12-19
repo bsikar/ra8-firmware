@@ -7,10 +7,17 @@
 const std = @import("std");
 const types = @import("types.zig");
 const att = @import("att.zig");
+const att_pipeline = @import("att_pipeline.zig");
+const bond_store = @import("bond_store.zig");
+
+pub const table = @import("gatt_table.zig");
+pub const discovery = @import("gatt_client.zig");
 
 const BleError = types.BleError;
 const Uuid = types.Uuid;
 const SecurityLevel = types.SecurityLevel;
+const AddrType = types.AddrType;
+const BdAddr = types.BdAddr;
 
 /// Standard GATT Declaration & Profile UUIDs.
 pub const Uuid16 = struct {
@@ -18,7 +25,9 @@ pub const Uuid16 = struct {
     pub const secondary_service: u16 = 0x2801;
     pub const include_decl: u16 = 0x2802;
     pub const characteristic_decl: u16 = 0x2803;
+    pub const char_user_desc: u16 = 0x2901;
     pub const cccd: u16 = 0x2902;
+    pub const char_presentation_fmt: u16 = 0x2904;
 
     // Standard services
     pub const gap_service: u16 = 0x1800;
@@ -56,12 +65,13 @@ pub const Permissions = struct {
     read: bool = true,
     write: bool = false,
     write_no_rsp: bool = false,
+    signed_write: bool = false,
     read_sec: SecurityLevel = .none,
     write_sec: SecurityLevel = .none,
 };
 
 pub const max_attributes: usize = 64;
-pub const max_attr_value_len: usize = 64;
+pub const max_attr_value_len: usize = 128;
 
 /// Optional dynamic write hook invoked when a client writes a characteristic value.
 pub const WriteCallback = *const fn (
@@ -109,6 +119,8 @@ pub const Database = struct {
     count: usize = 0,
     last_service_idx: ?usize = null,
     cccds: [max_cccd_slots]CccdSlot = @splat(.{}),
+    prepare_queue: att_pipeline.PrepareQueue = .{},
+    signed_writes_rejected: u32 = 0,
 
     // Standard service handles when initialized via `initStandardServices`.
     device_name_handle: u16 = 0,
@@ -120,6 +132,8 @@ pub const Database = struct {
         self.count = 0;
         self.last_service_idx = null;
         self.cccds = @splat(.{});
+        self.prepare_queue.clear();
+        self.signed_writes_rejected = 0;
         self.device_name_handle = 0;
         self.appearance_handle = 0;
         self.battery_level_handle = 0;
@@ -154,12 +168,21 @@ pub const Database = struct {
 
     /// Add a Primary Service declaration (`0x2800`) and return its handle.
     pub fn addPrimaryService(self: *Database, service_uuid: Uuid) BleError!u16 {
+        return self.addServiceDecl(Uuid16.primary_service, service_uuid);
+    }
+
+    /// Add a Secondary Service declaration (`0x2801`) and return its handle.
+    pub fn addSecondaryService(self: *Database, service_uuid: Uuid) BleError!u16 {
+        return self.addServiceDecl(Uuid16.secondary_service, service_uuid);
+    }
+
+    fn addServiceDecl(self: *Database, decl_uuid16: u16, service_uuid: Uuid) BleError!u16 {
         var val = types.StaticBuf(max_attr_value_len){};
         val.len = try service_uuid.encode(&val.data);
         const idx = self.count;
         self.last_service_idx = null;
         const h = try self.appendAttr(.{
-            .uuid = Uuid.from16(Uuid16.primary_service),
+            .uuid = Uuid.from16(decl_uuid16),
             .perms = .{ .read = true },
             .group_end_handle = @intCast(idx + 1),
             .value = val,
@@ -167,6 +190,46 @@ pub const Database = struct {
         self.last_service_idx = idx;
         self.attrs[idx].group_end_handle = h;
         return h;
+    }
+
+    /// Add an Included Service declaration (`0x2802`) inside the active service.
+    pub fn addIncludedService(
+        self: *Database,
+        inc_start_handle: u16,
+        inc_end_handle: u16,
+        inc_uuid16: ?u16,
+    ) BleError!u16 {
+        if (inc_start_handle == 0 or inc_start_handle > inc_end_handle) return error.InvalidHandle;
+        var val = types.StaticBuf(max_attr_value_len){};
+        types.writeU16Le(val.data[0..2], inc_start_handle);
+        types.writeU16Le(val.data[2..4], inc_end_handle);
+        if (inc_uuid16) |u16_val| {
+            types.writeU16Le(val.data[4..6], u16_val);
+            val.len = 6;
+        } else {
+            val.len = 4;
+        }
+        return self.appendAttr(.{
+            .uuid = Uuid.from16(Uuid16.include_decl),
+            .perms = .{ .read = true },
+            .value = val,
+        });
+    }
+
+    /// Add a custom Descriptor attribute (e.g. `0x2901` User Description) to the active characteristic.
+    pub fn addDescriptor(
+        self: *Database,
+        desc_uuid: Uuid,
+        perms: Permissions,
+        initial_value: []const u8,
+    ) BleError!u16 {
+        var val = types.StaticBuf(max_attr_value_len){};
+        try val.set(initial_value);
+        return self.appendAttr(.{
+            .uuid = desc_uuid,
+            .perms = perms,
+            .value = val,
+        });
     }
 
     /// Add a Characteristic (Declaration `0x2803` + Value + optional CCCD `0x2902`).
@@ -324,6 +387,15 @@ pub const Database = struct {
                 slot.* = .{};
             }
         }
+        self.prepare_queue.clearConnection(conn_handle);
+    }
+
+    pub fn activeCccdCount(self: *const Database) usize {
+        var n: usize = 0;
+        for (self.cccds) |slot| {
+            if (slot.in_use) n += 1;
+        }
+        return n;
     }
 };
 
@@ -361,6 +433,22 @@ pub const Server = struct {
         conn_handle: u12,
         conn_mtu: *u16,
         sec_level: SecurityLevel,
+        raw_pdu: []const u8,
+        rsp_buf: []u8,
+    ) BleError!ServerResult {
+        return self.handlePduWithPeer(conn_handle, conn_mtu, sec_level, .public, BdAddr.zero, null, raw_pdu, rsp_buf);
+    }
+
+    /// Process an inbound ATT PDU with peer identity & BondStore context
+    /// (enables authenticated `ATT_SIGNED_WRITE_CMD` verification).
+    pub fn handlePduWithPeer(
+        self: *Server,
+        conn_handle: u12,
+        conn_mtu: *u16,
+        sec_level: SecurityLevel,
+        peer_addr_type: AddrType,
+        peer_addr: BdAddr,
+        bonds: ?*bond_store.BondStore,
         raw_pdu: []const u8,
         rsp_buf: []u8,
     ) BleError!ServerResult {
@@ -640,6 +728,82 @@ pub const Server = struct {
                 };
             },
 
+            .signed_write_cmd => |w| {
+                const attr = self.db.findByHandle(w.handle) orelse {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                };
+                if (!attr.perms.signed_write or attr.is_cccd) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
+                if (w.value.len > max_attr_value_len) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
+                const store = bonds orelse {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                };
+                const entry = store.findMut(peer_addr_type, peer_addr) orelse {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                };
+                if (!entry.has_csrk) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
+                const mac_ok = att.verifySignedWriteRaw(raw_pdu, entry.csrk_le) catch false;
+                if (!mac_ok) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
+                if (!entry.checkAndAdvancePeerSignCounter(w.sign_counter)) {
+                    self.db.signed_writes_rejected +|= 1;
+                    return .{};
+                }
+                if (attr.on_write) |cb| {
+                    if (@backingInt(cb(attr.on_write_ctx, conn_handle, w.handle, w.value)) != 0) {
+                        self.db.signed_writes_rejected +|= 1;
+                        return .{};
+                    }
+                }
+                try attr.value.set(w.value);
+                return .{
+                    .response = null,
+                    .event = .{ .attr_written = .{ .conn_handle = conn_handle, .attr_handle = w.handle, .len = w.value.len } },
+                };
+            },
+
+            .prepare_write_req => |w| {
+                const attr = self.db.findByHandleConst(w.handle) orelse {
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, .invalid_handle) };
+                };
+                if (!attr.perms.write or attr.is_cccd) {
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, .write_not_permitted) };
+                }
+                if (checkSecurity(attr.perms.write_sec, sec_level)) |sec_err| {
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, sec_err) };
+                }
+                self.db.prepare_queue.enqueue(conn_handle, w.handle, w.offset, w.part_value) catch |err| {
+                    const code: att.ErrorCode = if (err == error.QueueFull) .prepare_queue_full else .invalid_attr_value_len;
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.prepare_write_req, w.handle, code) };
+                };
+                return .{ .response = try att.encode(rsp_buf, .{ .prepare_write_rsp = .{
+                    .handle = w.handle,
+                    .offset = w.offset,
+                    .part_value = w.part_value,
+                } }, mtu) };
+            },
+
+            .execute_write_req => |w| {
+                if (w.flags == 0x00) {
+                    self.db.prepare_queue.clearConnection(conn_handle);
+                    return .{ .response = try att.encode(rsp_buf, .execute_write_rsp, mtu) };
+                }
+                return self.commitPreparedWrites(conn_handle, sec_level, mtu, rsp_buf);
+            },
+
             .handle_value_cfm => {
                 return .{ .event = .{ .indication_confirmed = .{ .conn_handle = conn_handle } } };
             },
@@ -650,6 +814,93 @@ pub const Server = struct {
                 return .{ .response = try att.encodeError(rsp_buf, op, 0, .request_not_supported) };
             },
         }
+    }
+
+    fn commitPreparedWrites(
+        self: *Server,
+        conn_handle: u12,
+        sec_level: SecurityLevel,
+        mtu: u16,
+        rsp_buf: []u8,
+    ) BleError!ServerResult {
+        const Staging = struct {
+            handle: u16 = 0,
+            buf: types.StaticBuf(max_attr_value_len) = .{},
+        };
+        var staged: [att_pipeline.max_prepare_entries]Staging = @splat(.{});
+        var staged_n: usize = 0;
+
+        for (self.db.prepare_queue.entries) |entry| {
+            if (!entry.in_use or entry.conn_handle != conn_handle) continue;
+            const attr = self.db.findByHandleConst(entry.attr_handle) orelse {
+                self.db.prepare_queue.clearConnection(conn_handle);
+                return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .invalid_handle) };
+            };
+            if (!attr.perms.write or attr.is_cccd) {
+                self.db.prepare_queue.clearConnection(conn_handle);
+                return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .write_not_permitted) };
+            }
+            if (checkSecurity(attr.perms.write_sec, sec_level)) |sec_err| {
+                self.db.prepare_queue.clearConnection(conn_handle);
+                return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, sec_err) };
+            }
+
+            var slot_idx: ?usize = null;
+            for (0..staged_n) |i| {
+                if (staged[i].handle == entry.attr_handle) {
+                    slot_idx = i;
+                    break;
+                }
+            }
+            if (slot_idx == null) {
+                slot_idx = staged_n;
+                staged[staged_n] = .{ .handle = entry.attr_handle };
+                staged_n += 1;
+            }
+            const st = &staged[slot_idx.?];
+            if (entry.offset > st.buf.len) {
+                self.db.prepare_queue.clearConnection(conn_handle);
+                return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .invalid_offset) };
+            }
+            const end_off: usize = @as(usize, entry.offset) + entry.part.len;
+            if (end_off > max_attr_value_len) {
+                self.db.prepare_queue.clearConnection(conn_handle);
+                return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, entry.attr_handle, .invalid_attr_value_len) };
+            }
+            @memcpy(st.buf.data[entry.offset..end_off], entry.part.slice());
+            if (end_off > st.buf.len) st.buf.len = end_off;
+        }
+
+        // Validate all on_write callbacks before committing any attribute (atomic).
+        for (0..staged_n) |i| {
+            const attr = self.db.findByHandleConst(staged[i].handle).?;
+            if (attr.on_write) |cb| {
+                const status = cb(attr.on_write_ctx, conn_handle, staged[i].handle, staged[i].buf.slice());
+                if (@backingInt(status) != 0) {
+                    self.db.prepare_queue.clearConnection(conn_handle);
+                    return .{ .response = try att.encodeError(rsp_buf, att.Opcode.execute_write_req, staged[i].handle, status) };
+                }
+            }
+        }
+
+        // Commit atomically and clear prepare queue.
+        var last_handle: u16 = 0;
+        var last_len: usize = 0;
+        for (0..staged_n) |i| {
+            const attr = self.db.findByHandle(staged[i].handle).?;
+            try attr.value.set(staged[i].buf.slice());
+            last_handle = staged[i].handle;
+            last_len = staged[i].buf.len;
+        }
+        self.db.prepare_queue.clearConnection(conn_handle);
+        return .{
+            .response = try att.encode(rsp_buf, .execute_write_rsp, mtu),
+            .event = if (staged_n > 0) .{ .attr_written = .{
+                .conn_handle = conn_handle,
+                .attr_handle = last_handle,
+                .len = last_len,
+            } } else null,
+        };
     }
 
     /// Encode a Handle Value Notification if the connection subscribed with notify bit.
@@ -691,129 +942,10 @@ pub const Server = struct {
     }
 };
 
-/// Discovered GATT Primary Service entry (parsed from `Read By Group Type Rsp`).
-pub const DiscoveredService = struct {
-    start_handle: u16,
-    end_handle: u16,
-    uuid: Uuid,
-};
-
-/// Discovered GATT Characteristic entry (parsed from `Read By Type Rsp`).
-pub const DiscoveredChar = struct {
-    decl_handle: u16,
-    properties: u8,
-    value_handle: u16,
-    uuid: Uuid,
-};
-
-/// Discovered GATT Descriptor entry (parsed from `Find Information Rsp`).
-pub const DiscoveredDescriptor = struct {
-    handle: u16,
-    uuid: Uuid,
-};
-
-/// Stateless zero-heap GATT Client PDU builders & response parsers.
-pub const Client = struct {
-    pub fn buildExchangeMtu(out: []u8, rx_mtu: u16) BleError![]const u8 {
-        if (rx_mtu < types.default_att_mtu) return error.InvalidMtu;
-        return att.encode(out, .{ .exchange_mtu_req = .{ .client_rx_mtu = rx_mtu } }, types.default_att_mtu);
-    }
-
-    pub fn buildDiscoverPrimaryServices(out: []u8, start_handle: u16, end_handle: u16, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .read_by_group_type_req = .{
-            .start_handle = start_handle,
-            .end_handle = end_handle,
-            .group_type = Uuid.from16(Uuid16.primary_service),
-        } }, mtu);
-    }
-
-    pub fn buildDiscoverCharacteristics(out: []u8, start_handle: u16, end_handle: u16, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .read_by_type_req = .{
-            .start_handle = start_handle,
-            .end_handle = end_handle,
-            .attr_type = Uuid.from16(Uuid16.characteristic_decl),
-        } }, mtu);
-    }
-
-    pub fn buildDiscoverDescriptors(out: []u8, start_handle: u16, end_handle: u16, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .find_info_req = .{
-            .start_handle = start_handle,
-            .end_handle = end_handle,
-        } }, mtu);
-    }
-
-    pub fn buildRead(out: []u8, handle: u16, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .read_req = .{ .handle = handle } }, mtu);
-    }
-
-    pub fn buildReadBlob(out: []u8, handle: u16, offset: u16, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .read_blob_req = .{ .handle = handle, .offset = offset } }, mtu);
-    }
-
-    pub fn buildWrite(out: []u8, handle: u16, value: []const u8, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .write_req = .{ .handle = handle, .value = value } }, mtu);
-    }
-
-    pub fn buildWriteCmd(out: []u8, handle: u16, value: []const u8, mtu: u16) BleError![]const u8 {
-        return att.encode(out, .{ .write_cmd = .{ .handle = handle, .value = value } }, mtu);
-    }
-
-    pub fn buildConfirmation(out: []u8) BleError![]const u8 {
-        return att.encode(out, .handle_value_cfm, types.default_att_mtu);
-    }
-
-    /// Parse entries from `Read By Group Type Response` into `out_services`.
-    pub fn parsePrimaryServices(entry_len: u8, data: []const u8, out_services: []DiscoveredService) BleError!usize {
-        if (entry_len != 6 and entry_len != 20) return error.InvalidLength;
-        if ((data.len % entry_len) != 0) return error.InvalidLength;
-        var n: usize = 0;
-        var pos: usize = 0;
-        while (pos + entry_len <= data.len and n < out_services.len) : (pos += entry_len) {
-            out_services[n] = .{
-                .start_handle = types.readU16Le(data[pos .. pos + 2]),
-                .end_handle = types.readU16Le(data[pos + 2 .. pos + 4]),
-                .uuid = try Uuid.decode(data[pos + 4 .. pos + entry_len]),
-            };
-            n += 1;
-        }
-        return n;
-    }
-
-    /// Parse entries from `Read By Type Response` (0x2803) into `out_chars`.
-    pub fn parseCharacteristics(entry_len: u8, data: []const u8, out_chars: []DiscoveredChar) BleError!usize {
-        if (entry_len != 7 and entry_len != 21) return error.InvalidLength;
-        if ((data.len % entry_len) != 0) return error.InvalidLength;
-        var n: usize = 0;
-        var pos: usize = 0;
-        while (pos + entry_len <= data.len and n < out_chars.len) : (pos += entry_len) {
-            out_chars[n] = .{
-                .decl_handle = types.readU16Le(data[pos .. pos + 2]),
-                .properties = data[pos + 2],
-                .value_handle = types.readU16Le(data[pos + 3 .. pos + 5]),
-                .uuid = try Uuid.decode(data[pos + 5 .. pos + entry_len]),
-            };
-            n += 1;
-        }
-        return n;
-    }
-
-    /// Parse entries from `Find Information Response` into `out_descs`.
-    pub fn parseDescriptors(format: u8, data: []const u8, out_descs: []DiscoveredDescriptor) BleError!usize {
-        const item_len: usize = switch (format) {
-            1 => 4,
-            2 => 18,
-            else => return error.InvalidPdu,
-        };
-        if ((data.len % item_len) != 0) return error.InvalidLength;
-        var n: usize = 0;
-        var pos: usize = 0;
-        while (pos + item_len <= data.len and n < out_descs.len) : (pos += item_len) {
-            out_descs[n] = .{
-                .handle = types.readU16Le(data[pos .. pos + 2]),
-                .uuid = try Uuid.decode(data[pos + 2 .. pos + item_len]),
-            };
-            n += 1;
-        }
-        return n;
-    }
-};
+pub const DiscoveredService = discovery.DiscoveredService;
+pub const DiscoveredChar = discovery.DiscoveredChar;
+pub const DiscoveredDescriptor = discovery.DiscoveredDescriptor;
+pub const HandleRange = discovery.HandleRange;
+pub const Client = discovery.Client;
+pub const DiscoveryClient = discovery.DiscoveryClient;
+pub const DiscoveryPhase = discovery.DiscoveryPhase;

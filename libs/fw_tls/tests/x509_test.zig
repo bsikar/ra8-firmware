@@ -23,8 +23,15 @@ const CertSpec = struct {
     path_len: ?u8 = null,
     key_usage_byte: ?u8 = null,
     eku_server_auth: ?bool = null,
+    eku_any: bool = false,
     san_dns: []const []const u8 = &.{},
     san_ipv4: ?[4]u8 = null,
+    san_ipv6: ?[16]u8 = null,
+    nc_permitted_dns: []const []const u8 = &.{},
+    nc_excluded_dns: []const []const u8 = &.{},
+    nc_permitted_ipv4: []const [8]u8 = &.{},
+    nc_excluded_ipv4: []const [8]u8 = &.{},
+    duplicate_bc: bool = false,
     unknown_critical_ext: bool = false,
 };
 
@@ -116,7 +123,7 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
     try wt.writeTlv(asn1.Tag.sequence, ws.written());
 
     // Extensions [3]
-    var exts_inner: [512]u8 = undefined;
+    var exts_inner: [768]u8 = undefined;
     var we = asn1.DerWriter.init(&exts_inner);
 
     // BasicConstraints
@@ -150,15 +157,31 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
         try we.writeTlv(asn1.Tag.sequence, wex.written());
     }
 
+    if (spec.duplicate_bc) {
+        var bc_seq: [8]u8 = undefined;
+        var wbcs = asn1.DerWriter.init(&bc_seq);
+        try wbcs.writeTlv(asn1.Tag.sequence, &.{});
+        var ext_b: [32]u8 = undefined;
+        var wex = asn1.DerWriter.init(&ext_b);
+        try wex.writeOid(&asn1.Oid.ext_basic_constraints);
+        try wex.writeTlv(asn1.Tag.octet_string, wbcs.written());
+        try we.writeTlv(asn1.Tag.sequence, wex.written());
+    }
+
     // EKU
-    if (spec.eku_server_auth) |srv| {
-        var eku_in: [32]u8 = undefined;
+    if (spec.eku_server_auth != null or spec.eku_any) {
+        var eku_in: [48]u8 = undefined;
         var wek = asn1.DerWriter.init(&eku_in);
-        try wek.writeOid(if (srv) &asn1.Oid.eku_server_auth else &asn1.Oid.eku_client_auth);
-        var eku_seq: [40]u8 = undefined;
+        if (spec.eku_server_auth) |srv| {
+            try wek.writeOid(if (srv) &asn1.Oid.eku_server_auth else &asn1.Oid.eku_client_auth);
+        }
+        if (spec.eku_any) {
+            try wek.writeOid(&asn1.Oid.eku_any);
+        }
+        var eku_seq: [56]u8 = undefined;
         var weks = asn1.DerWriter.init(&eku_seq);
         try weks.writeTlv(asn1.Tag.sequence, wek.written());
-        var ext_b: [64]u8 = undefined;
+        var ext_b: [72]u8 = undefined;
         var wex = asn1.DerWriter.init(&ext_b);
         try wex.writeOid(&asn1.Oid.ext_extended_key_usage);
         try wex.writeTlv(asn1.Tag.octet_string, weks.written());
@@ -166,11 +189,12 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
     }
 
     // SAN
-    if (spec.san_dns.len > 0 or spec.san_ipv4 != null) {
+    if (spec.san_dns.len > 0 or spec.san_ipv4 != null or spec.san_ipv6 != null) {
         var san_in: [256]u8 = undefined;
         var wsan = asn1.DerWriter.init(&san_in);
         for (spec.san_dns) |d| try wsan.writeTlv(asn1.Tag.ctx_primitive_2, d);
         if (spec.san_ipv4) |ip4| try wsan.writeTlv(asn1.Tag.ctx_primitive_7, &ip4);
+        if (spec.san_ipv6) |ip6| try wsan.writeTlv(asn1.Tag.ctx_primitive_7, &ip6);
         var san_seq: [280]u8 = undefined;
         var wsans = asn1.DerWriter.init(&san_seq);
         try wsans.writeTlv(asn1.Tag.sequence, wsan.written());
@@ -178,6 +202,57 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
         var wex = asn1.DerWriter.init(&ext_b);
         try wex.writeOid(&asn1.Oid.ext_subject_alt_name);
         try wex.writeTlv(asn1.Tag.octet_string, wsans.written());
+        try we.writeTlv(asn1.Tag.sequence, wex.written());
+    }
+
+    // NameConstraints
+    if (spec.nc_permitted_dns.len > 0 or spec.nc_excluded_dns.len > 0 or
+        spec.nc_permitted_ipv4.len > 0 or spec.nc_excluded_ipv4.len > 0)
+    {
+        var nc_in: [256]u8 = undefined;
+        var wnc = asn1.DerWriter.init(&nc_in);
+        if (spec.nc_permitted_dns.len > 0 or spec.nc_permitted_ipv4.len > 0) {
+            var sub_in: [192]u8 = undefined;
+            var wsub = asn1.DerWriter.init(&sub_in);
+            for (spec.nc_permitted_dns) |d| {
+                var gs_in: [96]u8 = undefined;
+                var wgs = asn1.DerWriter.init(&gs_in);
+                try wgs.writeTlv(asn1.Tag.ctx_primitive_2, d);
+                try wsub.writeTlv(asn1.Tag.sequence, wgs.written());
+            }
+            for (spec.nc_permitted_ipv4) |ipm| {
+                var gs_in: [32]u8 = undefined;
+                var wgs = asn1.DerWriter.init(&gs_in);
+                try wgs.writeTlv(asn1.Tag.ctx_primitive_7, &ipm);
+                try wsub.writeTlv(asn1.Tag.sequence, wgs.written());
+            }
+            try wnc.writeTlv(asn1.Tag.ctx_constructed_0, wsub.written());
+        }
+        if (spec.nc_excluded_dns.len > 0 or spec.nc_excluded_ipv4.len > 0) {
+            var sub_in: [192]u8 = undefined;
+            var wsub = asn1.DerWriter.init(&sub_in);
+            for (spec.nc_excluded_dns) |d| {
+                var gs_in: [96]u8 = undefined;
+                var wgs = asn1.DerWriter.init(&gs_in);
+                try wgs.writeTlv(asn1.Tag.ctx_primitive_2, d);
+                try wsub.writeTlv(asn1.Tag.sequence, wgs.written());
+            }
+            for (spec.nc_excluded_ipv4) |ipm| {
+                var gs_in: [32]u8 = undefined;
+                var wgs = asn1.DerWriter.init(&gs_in);
+                try wgs.writeTlv(asn1.Tag.ctx_primitive_7, &ipm);
+                try wsub.writeTlv(asn1.Tag.sequence, wgs.written());
+            }
+            try wnc.writeTlv(asn1.Tag.ctx_constructed_1, wsub.written());
+        }
+        var nc_seq: [280]u8 = undefined;
+        var wncs = asn1.DerWriter.init(&nc_seq);
+        try wncs.writeTlv(asn1.Tag.sequence, wnc.written());
+        var ext_b: [320]u8 = undefined;
+        var wex = asn1.DerWriter.init(&ext_b);
+        try wex.writeOid(&asn1.Oid.ext_name_constraints);
+        try wex.writeTlv(asn1.Tag.boolean, &.{0xFF});
+        try wex.writeTlv(asn1.Tag.octet_string, wncs.written());
         try we.writeTlv(asn1.Tag.sequence, wex.written());
     }
 
@@ -190,7 +265,7 @@ fn buildCertDer(prov: *crypto.SoftwareProvider, spec: CertSpec, out: []u8) ![]u8
         try we.writeTlv(asn1.Tag.sequence, wex.written());
     }
 
-    var exts_seq: [544]u8 = undefined;
+    var exts_seq: [800]u8 = undefined;
     var wes = asn1.DerWriter.init(&exts_seq);
     try wes.writeTlv(asn1.Tag.sequence, we.written());
     try wt.writeTlv(asn1.Tag.ctx_constructed_3, wes.written());
@@ -455,4 +530,244 @@ test "X.509 certificate chain failure modes (expired, mismatch, tampered, non-CA
     // 10. Non-canonical DER length (0x81 0x05) rejected
     var noncanon = asn1.DerReader.init(&.{ 0x30, 0x81, 0x05, 0, 0, 0, 0, 0 });
     try std.testing.expectError(asn1.DerError.NonCanonicalDer, noncanon.next());
+}
+
+test "RA8FW-1720: X.509v3 NameConstraints (permitted/excluded DNS & IPv4 CIDR)" {
+    var rng = crypto.DeterministicRng.init(@splat(0x61));
+    var prov = crypto.SoftwareProvider.init(&rng);
+    const now: i64 = try asn1.civilToUnix(2026, 6, 15, 0, 0, 0);
+
+    var root_sk: [32]u8 = undefined;
+    var root_pk: [32]u8 = undefined;
+    var leaf_sk: [32]u8 = undefined;
+    var leaf_pk: [32]u8 = undefined;
+    try prov.ed25519Keypair(&root_sk, &root_pk);
+    try prov.ed25519Keypair(&leaf_sk, &leaf_pk);
+
+    // Root CA constrains permitted DNS to `.locked.cv`, excludes `blocked.locked.cv`,
+    // permits IPv4 10.0.0.0/8, and excludes 10.255.0.0/16.
+    const nc_perm_ip = [_][8]u8{.{ 10, 0, 0, 0, 255, 0, 0, 0 }};
+    const nc_excl_ip = [_][8]u8{.{ 10, 255, 0, 0, 255, 255, 0, 0 }};
+    var root_buf: [1536]u8 = undefined;
+    const root_der = try buildCertDer(&prov, .{
+        .serial = 100,
+        .subject_cn = "NC Root CA",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = root_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .is_ca = true,
+        .key_usage_byte = 0x04,
+        .nc_permitted_dns = &.{".locked.cv"},
+        .nc_excluded_dns = &.{"blocked.locked.cv"},
+        .nc_permitted_ipv4 = &nc_perm_ip,
+        .nc_excluded_ipv4 = &nc_excl_ip,
+    }, &root_buf);
+
+    var store: verify.TrustStore = .{};
+    try store.addDer(root_der);
+
+    // 1. Permitted subdomain + permitted IPv4 passes.
+    var ok_buf: [1536]u8 = undefined;
+    const ok_der = try buildCertDer(&prov, .{
+        .serial = 101,
+        .subject_cn = "ota.locked.cv",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .key_usage_byte = 0x80,
+        .eku_server_auth = true,
+        .san_dns = &.{"ota.locked.cv"},
+        .san_ipv4 = .{ 10, 1, 2, 3 },
+    }, &ok_buf);
+    _ = try verify.verifyChain(&prov, &.{ok_der}, &store, "ota.locked.cv", now);
+    _ = try verify.verifyChain(&prov, &.{ok_der}, &store, "10.1.2.3", now);
+
+    // 2. Bare `locked.cv` fails `.locked.cv` leading-dot constraint.
+    var bare_buf: [1536]u8 = undefined;
+    const bare_der = try buildCertDer(&prov, .{
+        .serial = 102,
+        .subject_cn = "locked.cv",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .san_dns = &.{"locked.cv"},
+    }, &bare_buf);
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bare_der}, &store, "locked.cv", now));
+
+    // 3. Excluded DNS subtree rejected.
+    var excl_buf: [1536]u8 = undefined;
+    const excl_der = try buildCertDer(&prov, .{
+        .serial = 103,
+        .subject_cn = "sub.blocked.locked.cv",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .san_dns = &.{"sub.blocked.locked.cv"},
+    }, &excl_buf);
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_der}, &store, "sub.blocked.locked.cv", now));
+
+    // 4. Out-of-range IPv4 and excluded IPv4 both rejected.
+    var bad_ip_buf: [1536]u8 = undefined;
+    const bad_ip_der = try buildCertDer(&prov, .{
+        .serial = 104,
+        .subject_cn = "ota.locked.cv",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .san_dns = &.{"ota.locked.cv"},
+        .san_ipv4 = .{ 192, 168, 1, 1 },
+    }, &bad_ip_buf);
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{bad_ip_der}, &store, "ota.locked.cv", now));
+
+    var excl_ip_buf: [1536]u8 = undefined;
+    const excl_ip_der = try buildCertDer(&prov, .{
+        .serial = 105,
+        .subject_cn = "ota.locked.cv",
+        .issuer_cn = "NC Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .san_dns = &.{"ota.locked.cv"},
+        .san_ipv4 = .{ 10, 255, 42, 1 },
+    }, &excl_ip_buf);
+    try std.testing.expectError(verify.VerifyError.NameConstraintViolation, verify.verifyChain(&prov, &.{excl_ip_der}, &store, "ota.locked.cv", now));
+}
+
+test "RA8FW-1720: IPv6 SAN, clientAuth EKU, CA EKU intersection, duplicate extension, and invalid BasicConstraints" {
+    // IPv6 parser & SAN matching
+    const v6 = verify.parseIpv6("2001:db8::1").?;
+    try std.testing.expectEqualSlices(u8, &.{ 0x20, 0x01, 0x0d, 0xb8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }, &v6);
+    const v6b = verify.parseIpv6("[::1]").?;
+    try std.testing.expectEqual(@as(u8, 1), v6b[15]);
+    try std.testing.expect(verify.parseIpv6("2001::db8::1") == null);
+
+    var rng = crypto.DeterministicRng.init(@splat(0x62));
+    var prov = crypto.SoftwareProvider.init(&rng);
+    const now: i64 = try asn1.civilToUnix(2026, 6, 15, 0, 0, 0);
+
+    var root_sk: [32]u8 = undefined;
+    var root_pk: [32]u8 = undefined;
+    var int_sk: [32]u8 = undefined;
+    var int_pk: [32]u8 = undefined;
+    var leaf_sk: [32]u8 = undefined;
+    var leaf_pk: [32]u8 = undefined;
+    try prov.ed25519Keypair(&root_sk, &root_pk);
+    try prov.ed25519Keypair(&int_sk, &int_pk);
+    try prov.ed25519Keypair(&leaf_sk, &leaf_pk);
+
+    var root_buf: [1536]u8 = undefined;
+    const root_der = try buildCertDer(&prov, .{
+        .serial = 200,
+        .subject_cn = "EKU Root CA",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = root_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .is_ca = true,
+        .path_len = 1,
+        .key_usage_byte = 0x04,
+    }, &root_buf);
+
+    // Intermediate restricted to serverAuth EKU only
+    var int_buf: [1536]u8 = undefined;
+    const int_der = try buildCertDer(&prov, .{
+        .serial = 201,
+        .subject_cn = "Server-Only Inter CA",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = int_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .is_ca = true,
+        .path_len = 0,
+        .key_usage_byte = 0x04,
+        .eku_server_auth = true,
+    }, &int_buf);
+
+    // Client-auth leaf with IPv6 SAN
+    var client_leaf_buf: [1536]u8 = undefined;
+    const client_leaf_der = try buildCertDer(&prov, .{
+        .serial = 202,
+        .subject_cn = "device-01.locked.cv",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .key_usage_byte = 0x80,
+        .eku_server_auth = false, // emits eku_client_auth
+        .san_ipv6 = v6,
+    }, &client_leaf_buf);
+
+    var store: verify.TrustStore = .{};
+    try store.addDer(root_der);
+
+    // client_auth succeeds with IPv6 SAN; server_auth fails with MissingServerAuth.
+    _ = try verify.verifyChainWithPurpose(&prov, &.{client_leaf_der}, &store, "[2001:db8::1]", now, .client_auth);
+    try std.testing.expectError(
+        verify.VerifyError.MissingServerAuth,
+        verify.verifyChainWithPurpose(&prov, &.{client_leaf_der}, &store, "2001:db8::1", now, .server_auth),
+    );
+
+    // Client-auth leaf under a server-only intermediate CA must fail CA EKU intersection.
+    var bad_chain_leaf_buf: [1536]u8 = undefined;
+    const bad_chain_leaf = try buildCertDer(&prov, .{
+        .serial = 203,
+        .subject_cn = "device-02.locked.cv",
+        .issuer_cn = "Server-Only Inter CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = int_sk },
+        .key_usage_byte = 0x80,
+        .eku_server_auth = false,
+    }, &bad_chain_leaf_buf);
+    try std.testing.expectError(
+        verify.VerifyError.MissingClientAuth,
+        verify.verifyChainWithPurpose(&prov, &.{ bad_chain_leaf, int_der }, &store, null, now, .client_auth),
+    );
+
+    // anyExtendedKeyUsage permits both server_auth and client_auth.
+    var any_eku_buf: [1536]u8 = undefined;
+    const any_eku_der = try buildCertDer(&prov, .{
+        .serial = 204,
+        .subject_cn = "dual.locked.cv",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .key_usage_byte = 0x80,
+        .eku_any = true,
+        .san_dns = &.{"dual.locked.cv"},
+    }, &any_eku_buf);
+    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.locked.cv", now, .server_auth);
+    _ = try verify.verifyChainWithPurpose(&prov, &.{any_eku_der}, &store, "dual.locked.cv", now, .client_auth);
+
+    // Invalid BasicConstraints: pathLenConstraint set when cA=false rejected.
+    var bad_bc_buf: [1536]u8 = undefined;
+    const bad_bc_der = try buildCertDer(&prov, .{
+        .serial = 205,
+        .subject_cn = "badbc.locked.cv",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .is_ca = false,
+        .path_len = 0,
+    }, &bad_bc_buf);
+    try std.testing.expectError(x509.ParseError.InvalidExtension, x509.parseDer(bad_bc_der));
+
+    // Duplicate BasicConstraints extension rejected.
+    var dup_ext_buf: [1536]u8 = undefined;
+    const dup_ext_der = try buildCertDer(&prov, .{
+        .serial = 206,
+        .subject_cn = "dup.locked.cv",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .duplicate_bc = true,
+    }, &dup_ext_buf);
+    try std.testing.expectError(x509.ParseError.DuplicateExtension, x509.parseDer(dup_ext_der));
+
+    // All-zero KeyUsage rejected.
+    var zero_ku_buf: [1536]u8 = undefined;
+    const zero_ku_der = try buildCertDer(&prov, .{
+        .serial = 207,
+        .subject_cn = "zeroku.locked.cv",
+        .issuer_cn = "EKU Root CA",
+        .subject_key = .{ .ed25519 = leaf_pk },
+        .issuer_signer = .{ .ed25519 = root_sk },
+        .key_usage_byte = 0x00,
+    }, &zero_ku_buf);
+    try std.testing.expectError(x509.ParseError.InvalidExtension, x509.parseDer(zero_ku_der));
 }

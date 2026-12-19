@@ -22,7 +22,14 @@ pub const VerifyError = error{
     PathLenExceeded,
     MissingKeyUsage,
     MissingServerAuth,
+    MissingClientAuth,
+    NameConstraintViolation,
     TrustStoreFull,
+};
+
+pub const VerifyPurpose = enum(u8) {
+    server_auth = 0,
+    client_auth = 1,
 };
 
 pub const max_chain_depth: usize = 4;
@@ -117,12 +124,101 @@ pub fn parseIpv4(host: []const u8) ?[4]u8 {
     return out;
 }
 
-/// Matches a target hostname (DNS or IPv4 literal) against a leaf certificate's SANs
+/// Parses an IPv6 literal (with optional `::` compression, optional `[...]` brackets) into 16 bytes.
+pub fn parseIpv6(raw_host: []const u8) ?[16]u8 {
+    var host = raw_host;
+    if (host.len >= 2 and host[0] == '[' and host[host.len - 1] == ']') {
+        host = host[1 .. host.len - 1];
+    }
+    if (host.len < 2 or std.mem.indexOfScalar(u8, host, ':') == null) return null;
+
+    var head: [8]u16 = @splat(0);
+    var head_len: usize = 0;
+    var tail: [8]u16 = @splat(0);
+    var tail_len: usize = 0;
+    var saw_compress = false;
+
+    var i: usize = 0;
+    if (host.len >= 2 and host[0] == ':' and host[1] == ':') {
+        saw_compress = true;
+        i = 2;
+        if (i == host.len) return @splat(0);
+    } else if (host[0] == ':') {
+        return null;
+    }
+
+    while (i < host.len) {
+        var val: u32 = 0;
+        var digits: usize = 0;
+        while (i < host.len and host[i] != ':') : (i += 1) {
+            const ch = host[i];
+            const nib: u32 = if (ch >= '0' and ch <= '9')
+                ch - '0'
+            else if (ch >= 'a' and ch <= 'f')
+                10 + (ch - 'a')
+            else if (ch >= 'A' and ch <= 'F')
+                10 + (ch - 'A')
+            else
+                return null;
+            val = (val << 4) | nib;
+            digits += 1;
+            if (digits > 4) return null;
+        }
+        if (digits == 0) return null;
+
+        if (!saw_compress) {
+            if (head_len >= 8) return null;
+            head[head_len] = @intCast(val);
+            head_len += 1;
+        } else {
+            if (tail_len >= 8) return null;
+            tail[tail_len] = @intCast(val);
+            tail_len += 1;
+        }
+
+        if (i < host.len) {
+            if (host[i] != ':') return null;
+            i += 1;
+            if (i == host.len) return null;
+            if (host[i] == ':') {
+                if (saw_compress) return null;
+                saw_compress = true;
+                i += 1;
+                if (i == host.len) break;
+            }
+        }
+    }
+
+    var groups: [8]u16 = @splat(0);
+    if (!saw_compress) {
+        if (head_len != 8) return null;
+        groups = head;
+    } else {
+        if (head_len + tail_len >= 8) return null;
+        for (0..head_len) |idx| groups[idx] = head[idx];
+        const tail_start = 8 - tail_len;
+        for (0..tail_len) |idx| groups[tail_start + idx] = tail[idx];
+    }
+
+    var out: [16]u8 = undefined;
+    for (groups, 0..) |g, idx| {
+        std.mem.writeInt(u16, out[idx * 2 ..][0..2], g, .big);
+    }
+    return out;
+}
+
+/// Matches a target hostname (DNS, IPv4, or IPv6 literal) against a leaf certificate's SANs
 /// (falling back to Subject CN only when no SAN extension is present).
 pub fn matchCertificateHost(cert: *const x509.Certificate, hostname: []const u8) bool {
     if (parseIpv4(hostname)) |ip4| {
         for (cert.sanIpSlice()) |san_ip| {
             if (san_ip.len == 4 and std.mem.eql(u8, san_ip, &ip4)) return true;
+        }
+        return false;
+    }
+    if (parseIpv6(hostname)) |ip6| {
+        for (cert.sanIpSlice()) |san_ip| {
+            if (san_ip.len == 16 and std.mem.eql(u8, san_ip, &ip6)) return true;
         }
         return false;
     }
@@ -138,6 +234,102 @@ pub fn matchCertificateHost(cert: *const x509.Certificate, hostname: []const u8)
         return matchDnsName(cn, hostname);
     }
     return false;
+}
+
+/// RFC 5280 §4.2.1.10 DNS NameConstraint matching.
+pub fn matchDnsConstraint(constraint: []const u8, dns_name: []const u8) bool {
+    if (constraint.len == 0) return true;
+    var name = dns_name;
+    if (name.len >= 2 and name[0] == '*' and name[1] == '.') {
+        name = name[2..];
+    }
+    if (name.len == 0) return false;
+
+    if (constraint[0] == '.') {
+        if (name.len <= constraint.len) return false;
+        return eqlIgnoreCase(name[name.len - constraint.len ..], constraint);
+    }
+    if (eqlIgnoreCase(name, constraint)) return true;
+    if (name.len > constraint.len + 1 and name[name.len - constraint.len - 1] == '.') {
+        return eqlIgnoreCase(name[name.len - constraint.len ..], constraint);
+    }
+    return false;
+}
+
+/// RFC 5280 §4.2.1.10 IP NameConstraint matching (addr || mask, 8 bytes IPv4 or 32 bytes IPv6).
+pub fn matchIpConstraint(constraint: []const u8, ip: []const u8) bool {
+    if (constraint.len != ip.len * 2) return false;
+    const net = constraint[0..ip.len];
+    const mask = constraint[ip.len..];
+    for (0..ip.len) |i| {
+        if ((ip[i] & mask[i]) != (net[i] & mask[i])) return false;
+    }
+    return true;
+}
+
+fn checkNameConstraints(ca: *const x509.Certificate, leaf: *const x509.Certificate) VerifyError!void {
+    if (!ca.has_name_constraints) return;
+    const perm_dns = ca.ncPermittedDnsSlice();
+    const excl_dns = ca.ncExcludedDnsSlice();
+    const perm_ips = ca.ncPermittedIpSlice();
+    const excl_ips = ca.ncExcludedIpSlice();
+
+    if (leaf.has_san) {
+        for (leaf.sanDnsSlice()) |dns| {
+            if (perm_dns.len > 0) {
+                var ok = false;
+                for (perm_dns) |p| {
+                    if (matchDnsConstraint(p, dns)) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) return VerifyError.NameConstraintViolation;
+            }
+            for (excl_dns) |e| {
+                if (matchDnsConstraint(e, dns)) return VerifyError.NameConstraintViolation;
+            }
+        }
+    } else if (leaf.subject_cn) |cn| {
+        if (parseIpv4(cn) == null and parseIpv6(cn) == null) {
+            if (perm_dns.len > 0) {
+                var ok = false;
+                for (perm_dns) |p| {
+                    if (matchDnsConstraint(p, cn)) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) return VerifyError.NameConstraintViolation;
+            }
+            for (excl_dns) |e| {
+                if (matchDnsConstraint(e, cn)) return VerifyError.NameConstraintViolation;
+            }
+        }
+    }
+
+    for (leaf.sanIpSlice()) |ip| {
+        var has_family_perm = false;
+        var matched_perm = false;
+        for (perm_ips) |p| {
+            if (p.len == ip.len * 2) {
+                has_family_perm = true;
+                if (matchIpConstraint(p, ip)) matched_perm = true;
+            }
+        }
+        if (has_family_perm and !matched_perm) return VerifyError.NameConstraintViolation;
+        for (excl_ips) |e| {
+            if (matchIpConstraint(e, ip)) return VerifyError.NameConstraintViolation;
+        }
+    }
+}
+
+fn checkEkuPurpose(cert: *const x509.Certificate, purpose: VerifyPurpose) VerifyError!void {
+    if (!cert.has_eku or cert.eku_any) return;
+    switch (purpose) {
+        .server_auth => if (!cert.eku_server_auth) return VerifyError.MissingServerAuth,
+        .client_auth => if (!cert.eku_client_auth) return VerifyError.MissingClientAuth,
+    }
 }
 
 /// Verifies `child`'s cryptographic signature using `issuer`'s public key.
@@ -169,7 +361,7 @@ fn checkValidityWindow(cert: *const x509.Certificate, now_unix: i64) VerifyError
 }
 
 /// Verifies a DER certificate chain (`chain_ders[0]` = leaf, followed by optional intermediates)
-/// against `trust_store`, optional `hostname`, and `now_unix` timestamp.
+/// against `trust_store`, optional `hostname`, and `now_unix` timestamp for server authentication.
 /// Returns the parsed leaf `Certificate` on success.
 pub fn verifyChain(
     provider: anytype,
@@ -177,6 +369,19 @@ pub fn verifyChain(
     trust_store: *const TrustStore,
     hostname: ?[]const u8,
     now_unix: i64,
+) VerifyError!x509.Certificate {
+    return verifyChainWithPurpose(provider, chain_ders, trust_store, hostname, now_unix, .server_auth);
+}
+
+/// Verifies a DER certificate chain for an explicit TLS purpose (`.server_auth` or `.client_auth`),
+/// enforcing BasicConstraints, pathLenConstraint, KeyUsage, EKU intersection, NameConstraints, and SANs.
+pub fn verifyChainWithPurpose(
+    provider: anytype,
+    chain_ders: []const []const u8,
+    trust_store: *const TrustStore,
+    hostname: ?[]const u8,
+    now_unix: i64,
+    purpose: VerifyPurpose,
 ) VerifyError!x509.Certificate {
     if (chain_ders.len == 0) return VerifyError.EmptyChain;
     if (chain_ders.len > max_chain_depth) return VerifyError.ChainTooLong;
@@ -189,32 +394,33 @@ pub fn verifyChain(
     const leaf = &certs[0];
     try checkValidityWindow(leaf, now_unix);
 
-    // Leaf policy checks: hostname, EKU serverAuth (if present), KeyUsage digitalSignature (if present).
+    // Leaf policy checks: hostname, EKU (if present), KeyUsage digitalSignature (if present).
     if (hostname) |host| {
         if (!matchCertificateHost(leaf, host)) return VerifyError.HostnameMismatch;
     }
-    if (leaf.has_eku and !leaf.eku_server_auth) return VerifyError.MissingServerAuth;
+    try checkEkuPurpose(leaf, purpose);
     if (leaf.has_key_usage and !leaf.ku_digital_signature) return VerifyError.MissingKeyUsage;
 
     // Walk up from leaf toward a trust anchor.
     var idx: usize = 0;
     while (idx < chain_ders.len) : (idx += 1) {
         const cur = &certs[idx];
-        const intermediates_below: usize = idx; // number of CA certs below the issuer of `cur`
+        const intermediates_below: usize = idx;
 
         // Check if `cur` is directly issued by (or pinned as) a trust anchor in `trust_store`.
         for (trust_store.anchors[0..trust_store.count]) |*slot| {
             if (slot.*) |*anchor| {
                 if (std.mem.eql(u8, cur.issuer_raw, anchor.subject_raw)) {
                     try checkValidityWindow(anchor, now_unix);
-                    // Allow directly pinned self-signed leaf if exact DER match, else require CA anchor.
                     const exact_pinned = (idx == 0 and std.mem.eql(u8, cur.der_raw, anchor.der_raw));
                     if (!exact_pinned) {
                         if (!anchor.is_ca) return VerifyError.NotACa;
                         if (anchor.has_key_usage and !anchor.ku_key_cert_sign) return VerifyError.MissingKeyUsage;
+                        try checkEkuPurpose(anchor, purpose);
                         if (anchor.path_len_constraint) |max_pl| {
                             if (intermediates_below > max_pl) return VerifyError.PathLenExceeded;
                         }
+                        try checkNameConstraints(anchor, leaf);
                     }
                     try verifySignature(provider, cur, anchor);
                     return leaf.*;
@@ -233,9 +439,11 @@ pub fn verifyChain(
         try checkValidityWindow(issuer, now_unix);
         if (!issuer.is_ca) return VerifyError.NotACa;
         if (issuer.has_key_usage and !issuer.ku_key_cert_sign) return VerifyError.MissingKeyUsage;
+        try checkEkuPurpose(issuer, purpose);
         if (issuer.path_len_constraint) |max_pl| {
             if (intermediates_below > max_pl) return VerifyError.PathLenExceeded;
         }
+        try checkNameConstraints(issuer, leaf);
         try verifySignature(provider, cur, issuer);
     }
 

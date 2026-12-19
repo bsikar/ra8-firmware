@@ -247,11 +247,17 @@ pub const KeySchedule = struct {
     server_app_secret: Secret = .{},
 
     pub fn init(provider: anytype, suite: CipherSuite) c.CryptoError!KeySchedule {
+        return initWithPsk(provider, suite, &.{});
+    }
+
+    /// RFC 8446 §7.1: initializes KeySchedule with a PSK (empty slice => zero PSK).
+    pub fn initWithPsk(provider: anytype, suite: CipherSuite, psk: []const u8) c.CryptoError!KeySchedule {
         var ks = KeySchedule{ .suite = suite };
         const alg = suite.hashAlg();
         const zeros: [48]u8 = @splat(0);
         const dlen = alg.digestLen();
-        try hkdfExtract(provider, alg, "", zeros[0..dlen], &ks.early_secret);
+        const ikm = if (psk.len == 0) zeros[0..dlen] else psk;
+        try hkdfExtract(provider, alg, "", ikm, &ks.early_secret);
         return ks;
     }
 
@@ -306,3 +312,71 @@ pub const KeySchedule = struct {
         self.server_app_secret.zeroize();
     }
 };
+
+/// RFC 8446 §7.1: `binder_key = Derive-Secret(early_secret, "ext binder" | "res binder", "")`.
+pub fn deriveBinderKey(
+    provider: anytype,
+    alg: c.HashAlg,
+    early_secret: *const Secret,
+    is_external: bool,
+    out: *Secret,
+) c.CryptoError!void {
+    var eh: Secret = .{};
+    try emptyHash(provider, alg, &eh);
+    const label = if (is_external) "ext binder" else "res binder";
+    try deriveSecret(provider, alg, early_secret.slice(), label, eh.slice(), out);
+}
+
+/// RFC 8446 §4.2.11.2: `binder = HMAC(finished_key(binder_key), Transcript-Hash(Truncated CH))`.
+pub fn computePskBinder(
+    provider: anytype,
+    alg: c.HashAlg,
+    early_secret: *const Secret,
+    is_external: bool,
+    truncated_ch_hash: []const u8,
+    out: *Secret,
+) c.CryptoError!void {
+    var binder_key: Secret = .{};
+    defer binder_key.zeroize();
+    try deriveBinderKey(provider, alg, early_secret, is_external, &binder_key);
+
+    var fin_key: Secret = .{};
+    defer fin_key.zeroize();
+    try deriveFinishedKey(provider, alg, &binder_key, &fin_key);
+    try computeVerifyData(provider, alg, &fin_key, truncated_ch_hash, out);
+}
+
+/// RFC 8446 §7.1: `resumption_master_secret = Derive-Secret(master_secret, "res master", Transcript-Hash(CH..CF))`.
+pub fn deriveResumptionMasterSecret(
+    provider: anytype,
+    alg: c.HashAlg,
+    master_secret: *const Secret,
+    transcript_ch_cf: []const u8,
+    out: *Secret,
+) c.CryptoError!void {
+    try deriveSecret(provider, alg, master_secret.slice(), "res master", transcript_ch_cf, out);
+}
+
+/// RFC 8446 §4.6.1: `PSK = HKDF-Expand-Label(resumption_master_secret, "resumption", ticket_nonce, Hash.length)`.
+pub fn deriveResumptionPsk(
+    provider: anytype,
+    alg: c.HashAlg,
+    resumption_master_secret: *const Secret,
+    ticket_nonce: []const u8,
+    out: *Secret,
+) c.CryptoError!void {
+    const dlen = alg.digestLen();
+    out.len = @intCast(dlen);
+    try hkdfExpandLabel(provider, alg, resumption_master_secret.slice(), "resumption", ticket_nonce, out.bytes[0..dlen]);
+}
+
+/// RFC 8446 §4.4.1 synthetic `message_hash` transcript replacement after HelloRetryRequest:
+/// `Transcript = Hash(0xFE || 0x0000 || Hash.length || Hash(CH1) || HRR)`.
+pub fn initHrrTranscript(alg: c.HashAlg, ch1_hash: []const u8, hrr_msg: []const u8) c.Hasher {
+    var h = c.Hasher.init(alg);
+    const hdr = [_]u8{ 254, 0, 0, @intCast(ch1_hash.len) };
+    h.update(&hdr);
+    h.update(ch1_hash);
+    h.update(hrr_msg);
+    return h;
+}

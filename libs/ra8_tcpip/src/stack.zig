@@ -10,7 +10,9 @@ const types = @import("types.zig");
 const packet_pool = @import("packet_pool.zig");
 const eth_arp = @import("eth_arp.zig");
 const ipv4 = @import("ipv4.zig");
+const ipv6 = @import("ipv6.zig");
 const icmp = @import("icmp.zig");
+const icmpv6_ndp = @import("icmpv6_ndp.zig");
 const udp = @import("udp.zig");
 const dhcp = @import("dhcp.zig");
 const dns = @import("dns.zig");
@@ -31,6 +33,8 @@ pub const Stats = struct {
     icmp_reply_rx: u64 = 0,
     udp_rx: u64 = 0,
     tcp_rx: u64 = 0,
+    ipv6_rx: u64 = 0,
+    icmpv6_rx: u64 = 0,
     tx_pool_drops: u64 = 0,
 };
 
@@ -58,6 +62,9 @@ pub const Stack = struct {
     dhcp_client: dhcp.DhcpClient,
     dns_resolver: dns.DnsResolver,
     tcp_mgr: tcp.TcpManager,
+    slaac: icmpv6_ndp.SlaacState,
+    dual_udp: ipv6.DualUdpTable = .{},
+    ipv6_enabled: bool = false,
     ip_id: u16 = 1,
     stats: Stats = .{},
     scratch_app: [types.ethernet_mtu - types.ipv4_header_min_len]u8 = @splat(0),
@@ -73,6 +80,7 @@ pub const Stack = struct {
             .dhcp_client = dhcp.DhcpClient.init(config.mac, seed ^ 0x5241_3801),
             .dns_resolver = dns.DnsResolver.init(@truncate(seed ^ 0x1357)),
             .tcp_mgr = tcp.TcpManager.init(seed ^ 0x2468_ace1),
+            .slaac = icmpv6_ndp.SlaacState.init(config.mac),
         };
     }
 
@@ -92,15 +100,61 @@ pub const Stack = struct {
         self.dhcp_client = dhcp.DhcpClient.init(config.mac, seed ^ 0x5241_3801);
         const dns_seed: u16 = @truncate(seed ^ 0x1357);
         self.dns_resolver.next_id = if (dns_seed == 0) 0x1000 else dns_seed;
-        for (&self.tcp_mgr.tcbs) |*t| {
-            t.generation = 1;
-            t.peer_mss = types.default_tcp_mss;
-            t.rto_ms = tcp.TcpManager.initial_rto_ms;
-        }
-        const tcp_seed = seed ^ 0x2468_ace1;
-        self.tcp_mgr.next_iss = if (tcp_seed == 0) 0x1000_0001 else tcp_seed;
-        self.tcp_mgr.next_ephemeral = tcp.TcpManager.ephemeral_start;
+        self.tcp_mgr.initInPlace(seed ^ 0x2468_ace1);
+        self.slaac = icmpv6_ndp.SlaacState.init(config.mac);
+        for (&self.dual_udp.slots) |*s| s.generation = 1;
+        self.ipv6_enabled = false;
         self.ip_id = 1;
+    }
+
+    /// Enable IPv6 SLAAC/NDP state machine timers on this stack.
+    pub fn enableIpv6(self: *Stack) void {
+        self.ipv6_enabled = true;
+    }
+
+    /// Bind a dual-stack (IPv4 + IPv6) UDP socket on `port`.
+    pub fn dualUdpBind(self: *Stack, port: u16, v6_only: bool) types.Error!ipv6.DualUdpTable.Handle {
+        return self.dual_udp.bind(port, v6_only);
+    }
+
+    pub fn dualUdpClose(self: *Stack, handle: ipv6.DualUdpTable.Handle) types.Error!void {
+        return self.dual_udp.close(handle);
+    }
+
+    pub fn dualUdpRecvFrom(
+        self: *Stack,
+        handle: ipv6.DualUdpTable.Handle,
+        out: []u8,
+    ) types.Error!?ipv6.DualUdpTable.RxDatagram {
+        return self.dual_udp.recvFrom(handle, out);
+    }
+
+    pub fn dualUdpSendTo(
+        self: *Stack,
+        src_port: u16,
+        dst: ipv6.DualEndpoint,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        switch (dst.ip) {
+            .v4 => |ip4| try self.sendUdpRaw(self.config.ip, ip4, src_port, dst.port, payload, now_ms),
+            .v6 => |ip6| {
+                const src6 = if (!ip6.isLinkLocal() and self.slaac.global_addr != null)
+                    self.slaac.global_addr.?
+                else
+                    self.slaac.link_local;
+                const ulen = try ipv6.encodeUdpV6(&self.scratch_l4, src6, ip6, src_port, dst.port, payload);
+                try self.sendIpv6(src6, ip6, ipv6.next_udp, self.scratch_l4[0..ulen], now_ms);
+            },
+        }
+    }
+
+    pub fn dnsStartQueryAaaa(self: *Stack, hostname: []const u8, now_ms: u64) types.Error!dns.QueryHandle {
+        return self.dns_resolver.startQueryAaaa(hostname, now_ms);
+    }
+
+    pub fn dnsQueryStatusV6(self: *const Stack, handle: dns.QueryHandle) types.Error!dns.QueryStatusV6 {
+        return self.dns_resolver.queryStatusV6(handle);
     }
 
     /// Release all queued TX and ARP-pending packet pool handles.
@@ -210,6 +264,13 @@ pub const Stack = struct {
                 self.sendIpv4(self.config.ip, meta.dst_ip, .tcp, self.scratch_app[0..meta.len], now_ms) catch break;
             }
         }
+
+        // IPv6 SLAAC/NDP timers.
+        if (self.ipv6_enabled) {
+            if (self.slaac.poll(&self.scratch_app, now_ms) catch null) |act| {
+                self.sendIpv6(act.src_ip, act.dst_ip, ipv6.next_icmpv6, self.scratch_app[0..act.len], now_ms) catch {};
+            }
+        }
     }
 
     /// Inject a raw Ethernet frame into the stack (RX path; fuzz-safe).
@@ -220,14 +281,15 @@ pub const Stack = struct {
             return;
         };
 
-        // Destination MAC filter: accept unicast to us or broadcast.
-        if (!eth.header.dst.eql(self.config.mac) and !eth.header.dst.isBroadcast()) {
+        // Destination MAC filter: accept unicast to us, broadcast, or multicast (IPv6 NDP / mDNS).
+        if (!eth.header.dst.eql(self.config.mac) and !eth.header.dst.isBroadcast() and !eth.header.dst.isMulticast()) {
             return;
         }
 
         switch (eth.header.ethertype) {
             .arp => self.handleArpFrame(eth.payload, now_ms),
             .ipv4 => self.handleIpv4Frame(eth.header.src, eth.payload, now_ms),
+            .ipv6 => self.handleIpv6Frame(eth.header.src, eth.payload, now_ms),
             else => self.stats.rx_dropped_unhandled += 1,
         }
     }
@@ -481,6 +543,100 @@ pub const Stack = struct {
         }
 
         _ = self.udp_sockets.deliver(src_ip, dgram);
+        _ = self.dual_udp.deliver(dgram.header.dst_port, .{ .ip = .{ .v4 = src_ip }, .port = dgram.header.src_port }, dgram.payload);
+    }
+
+    fn handleIpv6Frame(self: *Stack, src_mac: types.MacAddr, payload: []const u8, now_ms: u64) void {
+        const pkt = ipv6.parse(payload) catch |err| {
+            if (err == error.FragmentedPacket) {
+                self.stats.rx_dropped_fragmented += 1;
+            } else {
+                self.stats.rx_dropped_malformed += 1;
+            }
+            return;
+        };
+        self.stats.ipv6_rx += 1;
+        if (!pkt.header.src.isUnspecified() and !pkt.header.src.isMulticast()) {
+            self.slaac.neighbors.insertOrUpdate(pkt.header.src, src_mac, false, now_ms);
+        }
+        if (!pkt.header.dst.isMulticast() and !self.slaac.hasAddress(pkt.header.dst)) return;
+
+        switch (pkt.upper_proto) {
+            ipv6.next_icmpv6 => {
+                self.stats.icmpv6_rx += 1;
+                const reply = self.slaac.handleIcmpv6(
+                    pkt.header.src,
+                    pkt.header.dst,
+                    pkt.payload,
+                    &self.scratch_app,
+                    now_ms,
+                ) catch |err| {
+                    if (err == error.BadChecksum) {
+                        self.stats.rx_dropped_checksum += 1;
+                    } else {
+                        self.stats.rx_dropped_malformed += 1;
+                    }
+                    return;
+                };
+                if (reply) |act| {
+                    self.sendIpv6(act.src_ip, act.dst_ip, ipv6.next_icmpv6, self.scratch_app[0..act.len], now_ms) catch {};
+                }
+            },
+            ipv6.next_udp => {
+                const dgram = ipv6.parseUdpV6(pkt.header.src, pkt.header.dst, pkt.payload) catch |err| {
+                    if (err == error.BadChecksum) {
+                        self.stats.rx_dropped_checksum += 1;
+                    } else {
+                        self.stats.rx_dropped_malformed += 1;
+                    }
+                    return;
+                };
+                self.stats.udp_rx += 1;
+                _ = self.dual_udp.deliver(dgram.dst_port, .{ .ip = .{ .v6 = pkt.header.src }, .port = dgram.src_port }, dgram.payload);
+            },
+            else => {
+                self.stats.rx_dropped_unhandled += 1;
+            },
+        }
+    }
+
+    pub fn sendIpv6(
+        self: *Stack,
+        src_ip: ipv6.Ipv6Addr,
+        dst_ip: ipv6.Ipv6Addr,
+        next_header: u8,
+        payload: []const u8,
+        now_ms: u64,
+    ) types.Error!void {
+        const dst_mac: types.MacAddr = if (dst_ip.isMulticast())
+            dst_ip.multicastMac()
+        else if (self.slaac.neighbors.lookup(dst_ip, now_ms)) |m|
+            m
+        else if (self.slaac.default_router) |gw|
+            self.slaac.neighbors.lookup(gw, now_ms) orelse return error.ArpPending
+        else
+            return error.ArpPending;
+
+        const handle = self.pool.alloc() catch |err| {
+            self.stats.tx_pool_drops += 1;
+            return err;
+        };
+        errdefer self.pool.free(handle) catch {};
+
+        const frame_buf = try self.pool.bufferMut(handle);
+        const ip6_len = try ipv6.encode(frame_buf[types.ethernet_header_len..], .{
+            .next_header = next_header,
+            .hop_limit = if (next_header == ipv6.next_icmpv6) 255 else ipv6.default_hop_limit,
+            .src = src_ip,
+            .dst = dst_ip,
+        }, payload);
+        _ = try eth_arp.encodeEthHeader(frame_buf, .{
+            .dst = dst_mac,
+            .src = self.config.mac,
+            .ethertype = .ipv6,
+        });
+        try self.pool.setLen(handle, types.ethernet_header_len + ip6_len);
+        self.enqueueTxHandle(handle);
     }
 
     fn handleTcp(

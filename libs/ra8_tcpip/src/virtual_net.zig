@@ -12,12 +12,20 @@ const eth_arp = @import("eth_arp.zig");
 pub const FaultProfile = struct {
     /// Drop every Nth frame sent across the wire (0 = disabled).
     drop_every_n: u32 = 0,
+    /// Deterministic PRNG drop rate in parts-per-million (e.g. 50_000 = 5%).
+    loss_ppm: u32 = 0,
     /// Duplicate every Nth non-dropped frame (0 = disabled).
     dup_every_n: u32 = 0,
     /// Swap delivery order of adjacent pairs when true.
     reorder_pairs: bool = false,
     /// Simulated one-way wire latency in milliseconds.
     latency_ms: u64 = 0,
+    /// Deterministic PRNG latency jitter in [0, jitter_ms] milliseconds.
+    jitter_ms: u64 = 0,
+    /// Silent L3 MTU blackhole threshold in bytes (0 = disabled).
+    mtu_blackhole_bytes: u16 = 0,
+    /// Deterministic PRNG seed for repeatable torture runs.
+    prng_seed: u64 = 0x5241_3854_4350_4950,
 };
 
 /// Fixed-capacity virtual Ethernet switch connecting up to `max_ports` nodes.
@@ -44,13 +52,27 @@ pub const VirtualSwitch = struct {
     faults: FaultProfile = .{},
     now_ms: u64 = 0,
     tx_counter: u32 = 0,
+    prng_state: u64 = 0x5241_3854_4350_4950,
     dropped_frames: u64 = 0,
+    mtu_blackhole_drops: u64 = 0,
     delivered_frames: u64 = 0,
     duplicated_frames: u64 = 0,
     reordered_frames: u64 = 0,
 
     pub fn init(faults: FaultProfile) VirtualSwitch {
-        return .{ .faults = faults };
+        return .{
+            .faults = faults,
+            .prng_state = if (faults.prng_seed == 0) 0x5241_3854_4350_4950 else faults.prng_seed,
+        };
+    }
+
+    fn nextRand(self: *VirtualSwitch) u64 {
+        var x = self.prng_state;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.prng_state = x;
+        return x *% 0x2545_f491_4f6c_dd1d;
     }
 
     pub fn attachPort(self: *VirtualSwitch, port_idx: usize, mac: types.MacAddr) VirtualPort {
@@ -82,18 +104,30 @@ pub const VirtualSwitch = struct {
         }
 
         self.tx_counter +%= 1;
+        if (self.faults.mtu_blackhole_bytes != 0 and
+            frame.len > types.ethernet_header_len + @as(usize, self.faults.mtu_blackhole_bytes))
+        {
+            self.dropped_frames += 1;
+            self.mtu_blackhole_drops += 1;
+            return;
+        }
         if (self.faults.drop_every_n != 0 and (self.tx_counter % self.faults.drop_every_n) == 0) {
+            self.dropped_frames += 1;
+            return;
+        }
+        if (self.faults.loss_ppm != 0 and (self.nextRand() % 1_000_000) < self.faults.loss_ppm) {
             self.dropped_frames += 1;
             return;
         }
 
         const parsed = eth_arp.parseEth(frame) catch return error.MalformedPacket;
-        const deliver_at = self.now_ms + self.faults.latency_ms;
+        const extra_jitter: u64 = if (self.faults.jitter_ms != 0) self.nextRand() % (self.faults.jitter_ms + 1) else 0;
+        const deliver_at = self.now_ms + self.faults.latency_ms + extra_jitter;
         const do_dup = self.faults.dup_every_n != 0 and (self.tx_counter % self.faults.dup_every_n) == 0;
 
         for (&self.ports, 0..) |*port, dst_idx| {
             if (!port.active or !port.link_up or dst_idx == src_port) continue;
-            if (!parsed.header.dst.isBroadcast() and !parsed.header.dst.eql(port.mac)) continue;
+            if (!parsed.header.dst.isBroadcast() and !parsed.header.dst.isMulticast() and !parsed.header.dst.eql(port.mac)) continue;
 
             self.enqueueToPort(port, frame, deliver_at);
             if (do_dup) {

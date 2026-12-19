@@ -9,216 +9,77 @@
 const std = @import("std");
 const types = @import("types.zig");
 const wire = @import("tcp_wire.zig");
+const opts = @import("tcp_options.zig");
+const tcp_cc = @import("tcp_cc.zig");
+const tcb_mod = @import("tcp_tcb.zig");
 
-pub const State = enum {
-    closed,
-    listen,
-    syn_sent,
-    syn_received,
-    established,
-    fin_wait_1,
-    fin_wait_2,
-    close_wait,
-    closing,
-    last_ack,
-    time_wait,
-};
+pub const State = tcb_mod.State;
+pub const SocketHandle = tcb_mod.SocketHandle;
+pub const TxMeta = tcb_mod.TxMeta;
 
-pub const SocketHandle = struct {
-    index: u8,
-    generation: u16,
-
-    pub fn eql(self: SocketHandle, other: SocketHandle) bool {
-        return self.index == other.index and self.generation == other.generation;
-    }
-};
-
-pub const TxMeta = struct {
-    dst_ip: types.Ipv4Addr,
-    len: usize,
-    is_retransmit: bool,
-};
-
-/// Static bounded ring buffer for TCP send/receive byte streams.
-fn ByteRing(comptime cap: usize) type {
-    return struct {
-        const Self = @This();
-        buf: [cap]u8 = @splat(0),
-        head: usize = 0,
-        len: usize = 0,
-
-        pub fn clear(self: *Self) void {
-            self.head = 0;
-            self.len = 0;
-        }
-
-        pub fn freeSpace(self: *const Self) usize {
-            return cap - self.len;
-        }
-
-        pub fn push(self: *Self, data: []const u8) usize {
-            const n = @min(data.len, self.freeSpace());
-            if (n == 0) return 0;
-            const tail = (self.head + self.len) % cap;
-            const first = @min(n, cap - tail);
-            @memcpy(self.buf[tail .. tail + first], data[0..first]);
-            if (n > first) {
-                @memcpy(self.buf[0 .. n - first], data[first..n]);
-            }
-            self.len += n;
-            return n;
-        }
-
-        pub fn peekAt(self: *const Self, offset: usize, out: []u8) usize {
-            if (offset >= self.len) return 0;
-            const avail = self.len - offset;
-            const n = @min(out.len, avail);
-            if (n == 0) return 0;
-            const start = (self.head + offset) % cap;
-            const first = @min(n, cap - start);
-            @memcpy(out[0..first], self.buf[start .. start + first]);
-            if (n > first) {
-                @memcpy(out[first..n], self.buf[0 .. n - first]);
-            }
-            return n;
-        }
-
-        pub fn dropFront(self: *Self, count: usize) void {
-            const n = @min(count, self.len);
-            self.head = (self.head + n) % cap;
-            self.len -= n;
-        }
-
-        pub fn pop(self: *Self, out: []u8) usize {
-            const n = self.peekAt(0, out);
-            self.dropFront(n);
-            return n;
-        }
-    };
-}
-
-/// RFC 9293 TCP connection manager with static fixed-capacity TCB pool.
+/// RFC 9293 / RFC 7323 / RFC 2018 TCP connection manager with static TCB pool.
 pub const TcpManager = struct {
     pub const max_sockets: usize = 8;
-    pub const tx_buf_size: usize = 4096;
-    pub const rx_buf_size: usize = 4096;
-    pub const initial_rto_ms: u64 = 300;
-    pub const min_rto_ms: u64 = 200;
-    pub const max_rto_ms: u64 = 12_000;
+    pub const tx_buf_size: usize = tcb_mod.tx_buf_size;
+    pub const rx_buf_size: usize = tcb_mod.rx_buf_size;
+    pub const initial_rto_ms: u64 = tcb_mod.initial_rto_ms;
+    pub const min_rto_ms: u64 = tcb_mod.min_rto_ms;
+    pub const max_rto_ms: u64 = tcb_mod.max_rto_ms;
     pub const max_rto_retries: u8 = 6;
     pub const time_wait_ms: u64 = 2_000;
     pub const ephemeral_start: u16 = 49152;
     pub const ephemeral_end: u16 = 65535;
     pub const max_pending_rsts: usize = 4;
+    pub const local_wscale: u4 = 2;
+    pub const max_half_open_syn: usize = 4;
+    pub const blackhole_fallback_mss: u16 = 536;
 
-    const PendingRst = struct {
-        active: bool = false,
-        dst_ip: types.Ipv4Addr = types.Ipv4Addr.unspecified,
-        header: wire.Header = .{
-            .src_port = 0,
-            .dst_port = 0,
-            .seq_num = 0,
-            .ack_num = 0,
-            .flags = wire.flag_rst,
-            .window = 0,
-        },
-    };
-
-    const Tcb = struct {
-        in_use: bool = false,
-        generation: u16 = 1,
-        state: State = .closed,
-        local_port: u16 = 0,
-        remote: types.Endpoint = .{ .ip = types.Ipv4Addr.unspecified, .port = 0 },
-        parent_listen_idx: ?u8 = null,
-        accepted: bool = false,
-        last_error: ?types.Error = null,
-
-        // Sequence & window variables (RFC 9293 Section 3.3.1).
-        iss: u32 = 0,
-        snd_una: u32 = 0,
-        snd_nxt: u32 = 0,
-        snd_wnd: u16 = 0,
-        rcv_nxt: u32 = 0,
-        peer_mss: u16 = types.default_tcp_mss,
-
-        // Byte streams & FIN tracking.
-        tx_ring: ByteRing(tx_buf_size) = .{},
-        rx_ring: ByteRing(rx_buf_size) = .{},
-        tx_in_flight: usize = 0,
-        fin_queued: bool = false,
-        fin_sent: bool = false,
-        fin_acked: bool = false,
-
-        // Single-segment out-of-order reassembly buffer.
-        ooo_valid: bool = false,
-        ooo_seq: u32 = 0,
-        ooo_len: u16 = 0,
-        ooo_fin: bool = false,
-        ooo_data: [types.default_tcp_mss]u8 = @splat(0),
-
-        // Timers & control flags.
-        ack_pending: bool = false,
-        syn_pending: bool = false,
-        retransmit_pending: bool = false,
-        rst_pending: bool = false,
-        rto_active: bool = false,
-        rto_deadline_ms: u64 = 0,
-        rto_ms: u64 = initial_rto_ms,
-        rto_retries: u8 = 0,
-        srtt_ms: u64 = 0,
-        rttvar_ms: u64 = 0,
-        rtt_timing: bool = false,
-        rtt_seq: u32 = 0,
-        rtt_start_ms: u64 = 0,
-        dup_ack_count: u8 = 0,
-        time_wait_deadline_ms: u64 = 0,
-
-        fn rcvWnd(self: *const Tcb) u16 {
-            return @intCast(@min(self.rx_ring.freeSpace(), 65535));
-        }
-
-        fn effectiveMss(self: *const Tcb) usize {
-            const clamped = @max(@as(u16, 256), @min(self.peer_mss, types.default_tcp_mss));
-            return clamped;
-        }
-
-        fn armRto(self: *Tcb, now_ms: u64) void {
-            self.rto_active = true;
-            self.rto_deadline_ms = now_ms + self.rto_ms;
-        }
-
-        fn updateRtt(self: *Tcb, measured_ms: u64) void {
-            const sample = @max(measured_ms, 1);
-            if (self.srtt_ms == 0) {
-                self.srtt_ms = sample;
-                self.rttvar_ms = @max(sample / 2, 10);
-            } else {
-                const diff = if (sample > self.srtt_ms) sample - self.srtt_ms else self.srtt_ms - sample;
-                self.rttvar_ms = (3 * self.rttvar_ms + diff) / 4;
-                self.srtt_ms = (7 * self.srtt_ms + sample) / 8;
-            }
-            const computed = self.srtt_ms + @max(4 * self.rttvar_ms, 50);
-            self.rto_ms = std.math.clamp(computed, min_rto_ms, max_rto_ms);
-        }
-
-        fn resetForReuse(self: *Tcb) void {
-            const gen = self.generation;
-            self.* = .{};
-            self.generation = gen;
-        }
-    };
+    const PendingRst = tcb_mod.PendingRst;
+    const Tcb = tcb_mod.Tcb;
 
     tcbs: [max_sockets]Tcb = @splat(.{}),
     pending_rsts: [max_pending_rsts]PendingRst = @splat(.{}),
     next_iss: u32 = 0x1000_0001,
     next_ephemeral: u16 = ephemeral_start,
+    cc_algo: tcp_cc.Algorithm = .cubic,
     retransmit_count: u32 = 0,
+    paws_drops: u32 = 0,
+    syn_evictions: u32 = 0,
 
     pub fn init(seed_iss: u32) TcpManager {
         return .{
             .next_iss = if (seed_iss == 0) 0x1000_0001 else seed_iss,
         };
+    }
+
+    pub fn initInPlace(self: *TcpManager, seed_iss: u32) void {
+        self.cc_algo = .cubic;
+        for (&self.tcbs) |*t| {
+            t.generation = 1;
+            t.peer_mss = types.default_tcp_mss;
+            t.rto_ms = initial_rto_ms;
+            t.cc = tcp_cc.CongestionControl.init(self.cc_algo, types.default_tcp_mss);
+        }
+        self.next_iss = if (seed_iss == 0) 0x1000_0001 else seed_iss;
+        self.next_ephemeral = ephemeral_start;
+    }
+
+    pub fn setCongestionAlgorithm(self: *TcpManager, algo: tcp_cc.Algorithm) void {
+        self.cc_algo = algo;
+    }
+
+    pub fn congestionWindow(self: *const TcpManager, handle: SocketHandle) types.Error!u32 {
+        const tcb = try self.getTcbConst(handle);
+        return tcb.cc.cwnd;
+    }
+
+    pub fn setPathMtu(self: *TcpManager, handle: SocketHandle, mtu: u16) types.Error!void {
+        const tcb = try self.getTcbMut(handle);
+        const hdr_overhead: u16 = @intCast(types.ipv4_header_min_len + types.tcp_header_min_len);
+        if (mtu <= hdr_overhead + 256) return error.InvalidAddress;
+        const next_mss = @min(tcb.peer_mss, mtu - hdr_overhead);
+        tcb.peer_mss = next_mss;
+        tcb.cc.setMss(next_mss);
     }
 
     /// Open a passive listening socket on `port`.
@@ -271,6 +132,7 @@ pub const TcpManager = struct {
         tcb.iss = self.takeIss();
         tcb.snd_una = tcb.iss;
         tcb.snd_nxt = tcb.iss +% 1;
+        tcb.cc = tcp_cc.CongestionControl.init(self.cc_algo, types.default_tcp_mss);
         tcb.syn_pending = true;
         tcb.armRto(now_ms);
         return .{ .index = idx, .generation = tcb.generation };
@@ -409,22 +271,33 @@ pub const TcpManager = struct {
 
             if (tcb.rto_active and now_ms >= tcb.rto_deadline_ms) {
                 if (tcb.rto_retries >= max_rto_retries) {
+                    const release_unaccepted = (tcb.state == .syn_received and !tcb.accepted);
                     tcb.last_error = error.Timeout;
                     tcb.state = .closed;
                     tcb.rto_active = false;
                     tcb.retransmit_pending = false;
                     tcb.syn_pending = false;
+                    if (release_unaccepted) self.releaseSlot(tcb);
                     continue;
                 }
                 tcb.rto_retries += 1;
                 tcb.rto_ms = @min(tcb.rto_ms * 2, max_rto_ms);
                 tcb.rtt_timing = false; // Karn's algorithm: ignore RTT on retransmitted segments
+                tcb.cc.onRtoTimeout(@intCast(tcb.tx_in_flight));
+                // RFC 4821 PLPMTUD blackhole recovery: step MSS down after repeated RTOs.
+                if (tcb.rto_retries >= 2 and tcb.tx_in_flight > blackhole_fallback_mss and
+                    tcb.peer_mss > blackhole_fallback_mss)
+                {
+                    tcb.peer_mss = blackhole_fallback_mss;
+                    tcb.cc.setMss(blackhole_fallback_mss);
+                }
                 tcb.armRto(now_ms);
                 self.retransmit_count +|= 1;
 
                 if (tcb.state == .syn_sent or tcb.state == .syn_received) {
                     tcb.syn_pending = true;
                 } else if (tcb.tx_in_flight > 0 or (tcb.fin_sent and !tcb.fin_acked)) {
+                    tcb.retransmit_seq = tcb.snd_una;
                     tcb.retransmit_pending = true;
                 } else {
                     tcb.rto_active = false;
@@ -453,7 +326,7 @@ pub const TcpManager = struct {
         for (&self.tcbs) |*tcb| {
             if (!tcb.in_use or tcb.state == .closed or tcb.state == .listen) continue;
 
-            // SYN or SYN-ACK
+            // SYN or SYN-ACK (window in SYN is never scaled per RFC 7323 Section 2.2).
             if (tcb.syn_pending) {
                 tcb.syn_pending = false;
                 const is_syn_ack = tcb.state == .syn_received;
@@ -464,8 +337,14 @@ pub const TcpManager = struct {
                     .seq_num = tcb.iss,
                     .ack_num = if (is_syn_ack) tcb.rcv_nxt else 0,
                     .flags = flags,
-                    .window = tcb.rcvWnd(),
+                    .window = tcb.rcvWndWire(false),
                     .mss = types.default_tcp_mss,
+                    .wscale = if (!is_syn_ack or tcb.wscale_enabled) @as(u8, local_wscale) else null,
+                    .sack_permitted = !is_syn_ack or tcb.sack_enabled,
+                    .timestamp = if (!is_syn_ack or tcb.ts_enabled)
+                        .{ .ts_val = @truncate(now_ms), .ts_ecr = if (is_syn_ack) tcb.ts_recent else 0 }
+                    else
+                        null,
                 };
                 const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, &.{});
                 return .{
@@ -475,38 +354,48 @@ pub const TcpManager = struct {
                 };
             }
 
-            // Retransmit oldest unacked segment at `snd_una`.
+            // Retransmit SACK-selected hole or oldest unacked segment at `snd_una`.
             if (tcb.retransmit_pending) {
                 tcb.retransmit_pending = false;
                 var seg_payload: [types.default_tcp_mss]u8 = undefined;
                 const mss = tcb.effectiveMss();
-                const send_len = @min(tcb.tx_in_flight, mss);
-                const actual = tcb.tx_ring.peekAt(0, seg_payload[0..send_len]);
+                const rtx_seq = tcb.retransmit_seq orelse tcb.snd_una;
+                tcb.retransmit_seq = null;
+                const rel_off: usize = if (wire.seqGe(rtx_seq, tcb.snd_una))
+                    @min(@as(usize, @intCast(rtx_seq -% tcb.snd_una)), tcb.tx_in_flight)
+                else
+                    0;
+                const rem = tcb.tx_in_flight - rel_off;
+                const send_len = @min(rem, mss);
+                const actual = tcb.tx_ring.peekAt(rel_off, seg_payload[0..send_len]);
                 var flags: u8 = wire.flag_ack;
                 if (actual > 0) flags |= wire.flag_psh;
-                if (tcb.fin_sent and !tcb.fin_acked and actual == tcb.tx_in_flight) {
+                if (tcb.fin_sent and !tcb.fin_acked and rel_off + actual == tcb.tx_in_flight) {
                     flags |= wire.flag_fin;
                 }
                 tcb.ack_pending = false;
                 const hdr: wire.Header = .{
                     .src_port = tcb.local_port,
                     .dst_port = tcb.remote.port,
-                    .seq_num = tcb.snd_una,
+                    .seq_num = tcb.snd_una +% @as(u32, @intCast(rel_off)),
                     .ack_num = tcb.rcv_nxt,
                     .flags = flags,
-                    .window = tcb.rcvWnd(),
+                    .window = tcb.rcvWndWire(true),
+                    .timestamp = tcb.txTimestamp(now_ms),
                 };
                 const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
                 return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = true };
             }
 
-            // New data and/or queued FIN within peer sliding window.
+            // New data and/or queued FIN within min(peer_wnd, cwnd).
             if (tcb.state == .established or tcb.state == .fin_wait_1 or
                 tcb.state == .close_wait or tcb.state == .last_ack)
             {
                 const unsent = tcb.tx_ring.len - tcb.tx_in_flight;
-                const peer_wnd: usize = tcb.snd_wnd;
-                const usable_wnd = if (peer_wnd > tcb.tx_in_flight) peer_wnd - tcb.tx_in_flight else 0;
+                const eff_wnd: usize = tcb.cc.effectiveWindow(tcb.snd_wnd);
+                const sacked: usize = if (tcb.sack_enabled) tcb.sack_scoreboard.sackedBytes() else 0;
+                const pipe = if (tcb.tx_in_flight > sacked) tcb.tx_in_flight - sacked else 0;
+                const usable_wnd = if (eff_wnd > pipe) eff_wnd - pipe else 0;
                 const data_to_send = @min(@min(unsent, usable_wnd), tcb.effectiveMss());
                 const can_send_fin = tcb.fin_queued and !tcb.fin_sent and (tcb.tx_in_flight + data_to_send == tcb.tx_ring.len);
 
@@ -542,14 +431,15 @@ pub const TcpManager = struct {
                         .seq_num = seq,
                         .ack_num = tcb.rcv_nxt,
                         .flags = flags,
-                        .window = tcb.rcvWnd(),
+                        .window = tcb.rcvWndWire(true),
+                        .timestamp = tcb.txTimestamp(now_ms),
                     };
                     const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
                     return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = false };
                 }
             }
 
-            // Pure ACK.
+            // Pure ACK (carries SACK blocks if OOO data is buffered).
             if (tcb.ack_pending) {
                 tcb.ack_pending = false;
                 const hdr: wire.Header = .{
@@ -558,7 +448,9 @@ pub const TcpManager = struct {
                     .seq_num = tcb.snd_nxt,
                     .ack_num = tcb.rcv_nxt,
                     .flags = wire.flag_ack,
-                    .window = tcb.rcvWnd(),
+                    .window = tcb.rcvWndWire(true),
+                    .timestamp = tcb.txTimestamp(now_ms),
+                    .sack_blocks = tcb.buildSackBlocks(),
                 };
                 const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, &.{});
                 return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = false };
@@ -583,7 +475,9 @@ pub const TcpManager = struct {
         }
         if (!seg.header.hasFlag(wire.flag_syn)) return;
 
-        const child_idx = self.allocSlot() catch return;
+        // SYN-flood defense: bound concurrent half-open SYN_RECEIVED slots
+        // and evict oldest stale SYN_RECEIVED slot rather than starving listeners.
+        const child_idx = self.allocSynChildSlot(listen_idx) orelse return;
         const child = &self.tcbs[child_idx];
         child.resetForReuse();
         child.in_use = true;
@@ -598,8 +492,44 @@ pub const TcpManager = struct {
         child.snd_wnd = seg.header.window;
         child.rcv_nxt = seg.header.seq_num +% 1;
         if (seg.header.mss) |m| child.peer_mss = m;
+        if (seg.header.wscale) |ws| {
+            child.wscale_enabled = true;
+            child.snd_wscale = @intCast(@min(ws, opts.max_wscale_shift));
+            child.rcv_wscale = local_wscale;
+        }
+        child.sack_enabled = seg.header.sack_permitted;
+        if (seg.header.timestamp) |ts| {
+            child.ts_enabled = true;
+            child.ts_recent = ts.ts_val;
+        }
+        child.cc = tcp_cc.CongestionControl.init(self.cc_algo, @intCast(child.effectiveMss()));
+        child.syn_created_ms = now_ms;
         child.syn_pending = true;
         child.armRto(now_ms);
+    }
+
+    fn allocSynChildSlot(self: *TcpManager, listen_idx: u8) ?u8 {
+        var half_open: usize = 0;
+        var oldest_idx: ?u8 = null;
+        var oldest_ms: u64 = std.math.maxInt(u64);
+        for (&self.tcbs, 0..) |*tcb, i| {
+            if (tcb.in_use and tcb.state == .syn_received and tcb.parent_listen_idx == listen_idx) {
+                half_open += 1;
+                if (tcb.syn_created_ms <= oldest_ms) {
+                    oldest_ms = tcb.syn_created_ms;
+                    oldest_idx = @intCast(i);
+                }
+            }
+        }
+        if (half_open < max_half_open_syn) {
+            if (self.allocSlot()) |idx| return idx else |_| {}
+        }
+        if (oldest_idx) |evict| {
+            self.releaseSlot(&self.tcbs[evict]);
+            self.syn_evictions +|= 1;
+            return evict;
+        }
+        return null;
     }
 
     fn processActiveTcb(self: *TcpManager, tcb: *Tcb, seg: wire.Segment, now_ms: u64) void {
@@ -636,6 +566,22 @@ pub const TcpManager = struct {
                 tcb.rcv_nxt = hdr.seq_num +% 1;
                 tcb.snd_wnd = hdr.window;
                 if (hdr.mss) |m| tcb.peer_mss = m;
+                if (hdr.wscale) |ws| {
+                    tcb.wscale_enabled = true;
+                    tcb.snd_wscale = @intCast(@min(ws, opts.max_wscale_shift));
+                    tcb.rcv_wscale = local_wscale;
+                }
+                tcb.sack_enabled = hdr.sack_permitted;
+                if (hdr.timestamp) |ts| {
+                    tcb.ts_enabled = true;
+                    tcb.ts_recent = ts.ts_val;
+                    if (ts.ts_ecr != 0) {
+                        const now32: u32 = @truncate(now_ms);
+                        const diff = opts.tsDiff(now32, ts.ts_ecr);
+                        if (diff >= 0) tcb.updateRtt(@intCast(diff));
+                    }
+                }
+                tcb.cc.setMss(@intCast(tcb.effectiveMss()));
                 tcb.state = .established;
                 tcb.syn_pending = false;
                 tcb.rto_active = false;
@@ -643,6 +589,20 @@ pub const TcpManager = struct {
                 tcb.ack_pending = true;
             }
             return;
+        }
+
+        // RFC 7323 PAWS check on synchronized non-RST segments.
+        if (tcb.ts_enabled and !hdr.hasFlag(wire.flag_rst)) {
+            if (hdr.timestamp) |ts| {
+                if (!opts.pawsAccept(ts.ts_val, tcb.ts_recent)) {
+                    self.paws_drops +|= 1;
+                    tcb.ack_pending = true;
+                    return;
+                }
+                if (wire.seqLe(hdr.seq_num, tcb.rcv_nxt)) {
+                    tcb.ts_recent = ts.ts_val;
+                }
+            }
         }
 
         // Sequence acceptability check for synchronized states (RFC 9293 Section 3.10.7.4).
@@ -703,7 +663,7 @@ pub const TcpManager = struct {
             if (wire.seqGe(hdr.ack_num, tcb.snd_una) and wire.seqLe(hdr.ack_num, tcb.snd_nxt)) {
                 if (hdr.ack_num == tcb.snd_nxt) {
                     tcb.snd_una = hdr.ack_num;
-                    tcb.snd_wnd = hdr.window;
+                    tcb.snd_wnd = @as(u32, hdr.window) << tcb.snd_wscale;
                     tcb.state = .established;
                     tcb.syn_pending = false;
                     tcb.rto_active = false;
@@ -729,12 +689,16 @@ pub const TcpManager = struct {
     }
 
     fn handleAck(self: *TcpManager, tcb: *Tcb, hdr: wire.Header, payload_len: usize, now_ms: u64) void {
-        tcb.snd_wnd = hdr.window;
+        tcb.snd_wnd = @as(u32, hdr.window) << tcb.snd_wscale;
 
         if (wire.seqGt(hdr.ack_num, tcb.snd_nxt)) {
             // ACK for unsent data: reply with current ACK.
             tcb.ack_pending = true;
             return;
+        }
+
+        if (tcb.sack_enabled and hdr.sack_blocks.len > 0) {
+            tcb.sack_scoreboard.update(tcb.snd_una, tcb.snd_nxt, hdr.sack_blocks);
         }
 
         if (wire.seqGt(hdr.ack_num, tcb.snd_una)) {
@@ -748,14 +712,30 @@ pub const TcpManager = struct {
                 tcb.fin_acked = true;
             }
             tcb.snd_una = hdr.ack_num;
+            tcb.sack_scoreboard.pruneBelow(tcb.snd_una);
             tcb.dup_ack_count = 0;
             tcb.rto_retries = 0;
 
-            if (tcb.rtt_timing and wire.seqGe(hdr.ack_num, tcb.rtt_seq)) {
+            if (tcb.ts_enabled) {
+                if (hdr.timestamp) |ts| {
+                    if (ts.ts_ecr != 0) {
+                        const now32: u32 = @truncate(now_ms);
+                        const diff = opts.tsDiff(now32, ts.ts_ecr);
+                        if (diff >= 0) tcb.updateRtt(@intCast(diff));
+                    }
+                }
+            } else if (tcb.rtt_timing and wire.seqGe(hdr.ack_num, tcb.rtt_seq)) {
                 tcb.rtt_timing = false;
                 if (now_ms >= tcb.rtt_start_ms) {
                     tcb.updateRtt(now_ms - tcb.rtt_start_ms);
                 }
+            }
+
+            const action = tcb.cc.onNewAck(hdr.ack_num, @intCast(data_acked), tcb.srtt_ms, now_ms);
+            if (action == .partial_ack_retransmit and tcb.tx_in_flight > 0) {
+                tcb.retransmit_seq = if (tcb.sack_scoreboard.firstHole(tcb.snd_una)) |h| h.left_edge else tcb.snd_una;
+                tcb.retransmit_pending = true;
+                self.retransmit_count +|= 1;
             }
 
             if (tcb.tx_in_flight > 0 or (tcb.fin_sent and !tcb.fin_acked)) {
@@ -781,9 +761,11 @@ pub const TcpManager = struct {
                 }
             }
         } else if (hdr.ack_num == tcb.snd_una and payload_len == 0 and tcb.tx_in_flight > 0) {
-            // Duplicate ACK detection (RFC 9293 / RFC 5681 fast retransmit).
+            // Duplicate ACK / SACK detection (RFC 5681 / RFC 6582 / RFC 6675).
             tcb.dup_ack_count +|= 1;
-            if (tcb.dup_ack_count == 3) {
+            const action = tcb.cc.onDupAck(tcb.snd_nxt, @intCast(tcb.tx_in_flight), now_ms);
+            if (action == .fast_retransmit) {
+                tcb.retransmit_seq = if (tcb.sack_scoreboard.firstHole(tcb.snd_una)) |h| h.left_edge else tcb.snd_una;
                 tcb.retransmit_pending = true;
                 tcb.rtt_timing = false;
                 self.retransmit_count +|= 1;
@@ -1321,4 +1303,46 @@ test "TCP blackholed SYN exhausts RTO retries and fails with Timeout" {
     try testing.expectEqual(State.closed, try client.socketState(cli_h));
     try testing.expectEqual(@as(?types.Error, error.Timeout), try client.lastError(cli_h));
     try testing.expectEqual(@as(u32, TcpManager.max_rto_retries), client.retransmit_count);
+}
+
+test "TCP negotiates Window Scale, SACK-Permitted, and PAWS rejects stale timestamps" {
+    var client = TcpManager.init(0xb100_0000);
+    var server = TcpManager.init(0xb200_0000);
+    client.setCongestionAlgorithm(.new_reno);
+    server.setCongestionAlgorithm(.cubic);
+
+    const listen_h = try server.listen(8300);
+    const cli_h = try client.connect(.{ .ip = server_ip, .port = 8300 }, 1000);
+    var no_drop = false;
+    var srv_h: ?SocketHandle = null;
+    for (0..6) |i| {
+        _ = try pumpPair(&client, client_ip, &server, server_ip, 1000 + i * 10, &no_drop);
+        if (srv_h == null) srv_h = try server.accept(listen_h);
+    }
+    try testing.expect(srv_h != null);
+
+    // Verify RFC 7323 & RFC 2018 features negotiated on both TCBs.
+    const c_tcb = &client.tcbs[cli_h.index];
+    const s_tcb = &server.tcbs[srv_h.?.index];
+    try testing.expect(c_tcb.wscale_enabled and s_tcb.wscale_enabled);
+    try testing.expect(c_tcb.sack_enabled and s_tcb.sack_enabled);
+    try testing.expect(c_tcb.ts_enabled and s_tcb.ts_enabled);
+
+    // Inject a stale-timestamp segment (ts_val < ts_recent): PAWS must reject it.
+    const stale_seg: tcp_wire.Segment = .{
+        .header = .{
+            .src_port = c_tcb.local_port,
+            .dst_port = 8300,
+            .seq_num = s_tcb.rcv_nxt,
+            .ack_num = s_tcb.snd_nxt,
+            .flags = tcp_wire.flag_ack | tcp_wire.flag_psh,
+            .window = 1024,
+            .timestamp = .{ .ts_val = s_tcb.ts_recent -% 50, .ts_ecr = 1000 },
+        },
+        .payload = "stale-payload",
+    };
+    server.handleSegment(client_ip, stale_seg, 1200);
+    try testing.expectEqual(@as(u32, 1), server.paws_drops);
+    var rx: [32]u8 = undefined;
+    try testing.expectEqual(@as(usize, 0), try server.recv(srv_h.?, &rx));
 }

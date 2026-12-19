@@ -62,6 +62,10 @@ pub fn build(b: *std.Build) void {
         "tests/sync_test.zig",
         "tests/isolation_test.zig",
         "tests/zmod_fw_os_test.zig",
+        "tests/pi_deadlock_stress_test.zig",
+        "tests/mpu_fault_torture_test.zig",
+        "tests/ipc_ring_soak_test.zig",
+        "tests/perf_harness_test.zig",
     };
 
     for (test_files) |path| {

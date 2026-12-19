@@ -48,10 +48,30 @@ fn cmpLimbs(a: Limbs, b_v: Limbs) std.math.Order {
     return .eq;
 }
 
-fn isZeroLimbs(a: Limbs) bool {
+fn ctMaskFromBit(bit: u32) u32 {
+    return 0 -% (bit & 1);
+}
+
+fn ctIsZeroU32(v: u32) u32 {
+    return ((v | (0 -% v)) >> 31) ^ 1;
+}
+
+fn ctIsZeroLimbsMask(a: Limbs) u32 {
     var acc: u32 = 0;
     for (a) |v| acc |= v;
-    return acc == 0;
+    return ctMaskFromBit(ctIsZeroU32(acc));
+}
+
+fn ctSelectLimbs(mask: u32, a: Limbs, b_v: Limbs) Limbs {
+    var out: Limbs = undefined;
+    for (0..8) |i| {
+        out[i] = (a[i] & mask) | (b_v[i] & ~mask);
+    }
+    return out;
+}
+
+fn isZeroLimbs(a: Limbs) bool {
+    return ctIsZeroLimbsMask(a) != 0;
 }
 
 fn addRaw(a: Limbs, b_v: Limbs) struct { val: Limbs, carry: u32 } {
@@ -81,12 +101,15 @@ fn ModField(comptime mod: Limbs, comptime k0: u32, comptime r2: Limbs) type {
         pub fn add(a: Limbs, b_v: Limbs) Limbs {
             const s = addRaw(a, b_v);
             const d = subRaw(s.val, mod);
-            return if (s.carry != 0 or d.borrow == 0) d.val else s.val;
+            const take_d = ctMaskFromBit(s.carry | (d.borrow ^ 1));
+            return ctSelectLimbs(take_d, d.val, s.val);
         }
 
         pub fn sub(a: Limbs, b_v: Limbs) Limbs {
             const d = subRaw(a, b_v);
-            return if (d.borrow != 0) addRaw(d.val, mod).val else d.val;
+            const added = addRaw(d.val, mod);
+            const take_added = ctMaskFromBit(d.borrow);
+            return ctSelectLimbs(take_added, added.val, d.val);
         }
 
         pub fn mul(a: Limbs, b_v: Limbs) Limbs {
@@ -117,7 +140,9 @@ fn ModField(comptime mod: Limbs, comptime k0: u32, comptime r2: Limbs) type {
             var out: Limbs = undefined;
             for (0..8) |i| out[i] = t[i];
             const d = subRaw(out, mod);
-            return if (t[8] != 0 or d.borrow == 0) d.val else out;
+            const t8_nz: u32 = ctIsZeroU32(t[8]) ^ 1;
+            const take_d = ctMaskFromBit(t8_nz | (d.borrow ^ 1));
+            return ctSelectLimbs(take_d, d.val, out);
         }
 
         pub fn sq(a: Limbs) Limbs {
@@ -216,15 +241,87 @@ fn pointAdd(p1: Point, p2: Point) Point {
     return .{ .x = x3, .y = y3, .z = z3 };
 }
 
+fn ctSelectPoint(mask: u32, a: Point, b_v: Point) Point {
+    return .{
+        .x = ctSelectLimbs(mask, a.x, b_v.x),
+        .y = ctSelectLimbs(mask, a.y, b_v.y),
+        .z = ctSelectLimbs(mask, a.z, b_v.z),
+    };
+}
+
+fn pointInf() Point {
+    return .{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+}
+
+fn pointDoubleCt(p1: Point) Point {
+    const delta = Fp.sq(p1.z);
+    const gamma = Fp.sq(p1.y);
+    const beta = Fp.mul(p1.x, gamma);
+    const xm = Fp.sub(p1.x, delta);
+    const xp = Fp.add(p1.x, delta);
+    const t0 = Fp.mul(xm, xp);
+    const alpha = Fp.add(Fp.add(t0, t0), t0);
+
+    const alpha_sq = Fp.sq(alpha);
+    const beta2 = Fp.add(beta, beta);
+    const beta4 = Fp.add(beta2, beta2);
+    const beta8 = Fp.add(beta4, beta4);
+    const x3 = Fp.sub(alpha_sq, beta8);
+
+    const yz = Fp.mul(p1.y, p1.z);
+    const z3 = Fp.add(yz, yz);
+
+    const g_sq = Fp.sq(gamma);
+    const g_sq2 = Fp.add(g_sq, g_sq);
+    const g_sq4 = Fp.add(g_sq2, g_sq2);
+    const g_sq8 = Fp.add(g_sq4, g_sq4);
+    const y3 = Fp.sub(Fp.mul(alpha, Fp.sub(beta4, x3)), g_sq8);
+
+    const is_inf = ctIsZeroLimbsMask(p1.z) | ctIsZeroLimbsMask(p1.y);
+    return ctSelectPoint(is_inf, pointInf(), .{ .x = x3, .y = y3, .z = z3 });
+}
+
+fn pointAddCt(p1: Point, p2: Point) Point {
+    const z1z1 = Fp.sq(p1.z);
+    const z2z2 = Fp.sq(p2.z);
+    const uu1 = Fp.mul(p1.x, z2z2);
+    const uu2 = Fp.mul(p2.x, z1z1);
+    const s1 = Fp.mul(p1.y, Fp.mul(p2.z, z2z2));
+    const s2 = Fp.mul(p2.y, Fp.mul(p1.z, z1z1));
+
+    const h = Fp.sub(uu2, uu1);
+    const r = Fp.sub(s2, s1);
+
+    const h2 = Fp.sq(h);
+    const h3 = Fp.mul(h, h2);
+    const uu1h2 = Fp.mul(uu1, h2);
+    const x3 = Fp.sub(Fp.sub(Fp.sq(r), h3), Fp.add(uu1h2, uu1h2));
+    const y3 = Fp.sub(Fp.mul(r, Fp.sub(uu1h2, x3)), Fp.mul(s1, h3));
+    const z3 = Fp.mul(h, Fp.mul(p1.z, p2.z));
+    const general = Point{ .x = x3, .y = y3, .z = z3 };
+
+    const doubled = pointDoubleCt(p1);
+    const h_zero = ctIsZeroLimbsMask(h);
+    const r_zero = ctIsZeroLimbsMask(r);
+    const same_x = ctSelectPoint(r_zero, doubled, pointInf());
+
+    var res = ctSelectPoint(h_zero, same_x, general);
+    res = ctSelectPoint(ctIsZeroLimbsMask(p2.z), p1, res);
+    res = ctSelectPoint(ctIsZeroLimbsMask(p1.z), p2, res);
+    return res;
+}
+
+/// Constant-time double-and-always-add scalar multiplication over P-256 Jacobian points.
 fn scalarMul(k: Limbs, base: Point) Point {
-    var acc = Point{ .x = @splat(0), .y = Fp.toMont(k_one), .z = @splat(0) };
+    var acc = pointInf();
     var bit: usize = 256;
     while (bit > 0) {
         bit -= 1;
-        acc = pointDouble(acc);
-        if (((k[bit >> 5] >> @intCast(bit & 31)) & 1) != 0) {
-            acc = pointAdd(acc, base);
-        }
+        const doubled = pointDoubleCt(acc);
+        const added = pointAddCt(doubled, base);
+        const bit_val: u32 = (k[bit >> 5] >> @intCast(bit & 31)) & 1;
+        const mask = ctMaskFromBit(bit_val);
+        acc = ctSelectPoint(mask, added, doubled);
     }
     return acc;
 }
@@ -290,7 +387,8 @@ pub fn verifyPrehashed(pub_sec1: []const u8, digest32: [32]u8, sig64: [64]u8) en
 }
 
 pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { ok, invalid_priv, invalid_pub } {
-    const d = limbsFromBe(&priv32);
+    var d = limbsFromBe(&priv32);
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&d));
     if (isZeroLimbs(d) or cmpLimbs(d, k_n) != .lt) return .invalid_priv;
     const q = parseUncompressedPoint(pub64) orelse return .invalid_pub;
     const p_res = scalarMul(d, q);
@@ -300,4 +398,43 @@ pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { o
     const x_aff = Fp.fromMont(Fp.mul(p_res.x, z_inv2));
     limbsToBe(x_aff, out32);
     return .ok;
+}
+
+// --- tests ---
+
+test "constant-time compact P-256 ECDH matches std.crypto across edge scalars" {
+    const kp = try std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(@splat(0x73));
+    const peer_pk = kp.public_key.toUncompressedSec1();
+
+    const edge_scalars = [_][32]u8{
+        .{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 },
+        .{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2 },
+        @splat(0xAA),
+        @splat(0x55),
+        .{
+            0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
+            0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+            0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84,
+            0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x50,
+        },
+    };
+
+    const peer = try std.crypto.ecc.P256.fromSec1(&peer_pk);
+    for (edge_scalars) |sk| {
+        const expected = (try peer.mul(sk, .big)).affineCoordinates().x.toBytes(.big);
+        var compact_out: [32]u8 = undefined;
+        try std.testing.expectEqual(@as(@TypeOf(ecdhShared(sk, peer_pk[1..65], &compact_out)), .ok), ecdhShared(sk, peer_pk[1..65], &compact_out));
+        try std.testing.expectEqualSlices(u8, &expected, &compact_out);
+    }
+
+    const zero_sk: [32]u8 = @splat(0);
+    const n_sk = [32]u8{
+        0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00,
+        0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+        0xbc, 0xe6, 0xfa, 0xad, 0xa7, 0x17, 0x9e, 0x84,
+        0xf3, 0xb9, 0xca, 0xc2, 0xfc, 0x63, 0x25, 0x51,
+    };
+    var dummy: [32]u8 = undefined;
+    try std.testing.expectEqual(@as(@TypeOf(ecdhShared(zero_sk, peer_pk[1..65], &dummy)), .invalid_priv), ecdhShared(zero_sk, peer_pk[1..65], &dummy));
+    try std.testing.expectEqual(@as(@TypeOf(ecdhShared(n_sk, peer_pk[1..65], &dummy)), .invalid_priv), ecdhShared(n_sk, peer_pk[1..65], &dummy));
 }

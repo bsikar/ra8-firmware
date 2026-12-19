@@ -109,6 +109,10 @@ pub const DeviceConfig = struct {
     strings: []const []const u8 = &.{},
     self_powered: bool = false,
     remote_wakeup_capable: bool = false,
+    /// Optional USB 2.0 High-Speed Device Qualifier descriptor (stalls if null).
+    device_qualifier: ?desc.DeviceQualifierDesc = null,
+    /// Optional USB 2.0 Other Speed Configuration descriptor (stalls if null).
+    other_speed_config_desc: ?[]const u8 = null,
 };
 
 const PendingControlOut = struct {
@@ -130,6 +134,8 @@ pub const DeviceStack = struct {
     address: u7 = 0,
     active_config: u8 = 0,
     remote_wakeup_enabled: bool = false,
+    configured_ep_in: u16 = 0,
+    configured_ep_out: u16 = 0,
     alt_settings: [max_interfaces]u8 = @splat(0),
     classes: [max_classes]?ClassDriver = @splat(null),
     class_count: usize = 0,
@@ -160,7 +166,30 @@ pub const DeviceStack = struct {
         self.state = .detached;
         self.address = 0;
         self.active_config = 0;
+        self.remote_wakeup_enabled = false;
+        self.configured_ep_in = 0;
+        self.configured_ep_out = 0;
         self.pending_out = null;
+    }
+
+    /// Trigger USB remote wakeup signaling while suspended and enabled by host.
+    pub fn triggerRemoteWakeup(self: *DeviceStack) UsbError!void {
+        if (self.state != .suspended) return error.InvalidState;
+        if (!self.cfg.remote_wakeup_capable or !self.remote_wakeup_enabled) {
+            return error.InvalidState;
+        }
+        try self.dcd.remoteWakeup();
+    }
+
+    /// Returns whether non-zero endpoint `ep_addr` is currently configured.
+    pub fn isEndpointConfigured(self: *const DeviceStack, ep_addr: ch9.EndpointAddr) bool {
+        const ep_num = ep_addr.num();
+        if (ep_num == 0) return true;
+        const bit = @as(u16, 1) << ep_num;
+        return if (ep_addr.isIn())
+            (self.configured_ep_in & bit) != 0
+        else
+            (self.configured_ep_out & bit) != 0;
     }
 
     /// Drain all currently pending events from the DCD.
@@ -181,6 +210,8 @@ pub const DeviceStack = struct {
                 self.address = 0;
                 self.active_config = 0;
                 self.remote_wakeup_enabled = false;
+                self.configured_ep_in = 0;
+                self.configured_ep_out = 0;
                 self.alt_settings = @splat(0);
                 self.pending_out = null;
                 self.state = .default;
@@ -231,6 +262,18 @@ pub const DeviceStack = struct {
         for (0..self.class_count) |i| {
             if (self.classes[i]) |drv| drv.onDeconfigure(self.dcd);
         }
+        var ep_n: u4 = 1;
+        while (ep_n != 0) : (ep_n +%= 1) {
+            const bit = @as(u16, 1) << ep_n;
+            if ((self.configured_ep_in & bit) != 0) {
+                self.dcd.unconfigureEndpoint(ch9.EndpointAddr.init(ep_n, .in)) catch {};
+            }
+            if ((self.configured_ep_out & bit) != 0) {
+                self.dcd.unconfigureEndpoint(ch9.EndpointAddr.init(ep_n, .out)) catch {};
+            }
+        }
+        self.configured_ep_in = 0;
+        self.configured_ep_out = 0;
         self.active_config = 0;
         self.alt_settings = @splat(0);
     }
@@ -282,22 +325,45 @@ pub const DeviceStack = struct {
     }
 
     fn handleGetStatus(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.direction() != .in or setup.w_length < 2) {
+        if (setup.direction() != .in or setup.w_value != 0 or setup.w_length < 2) {
             try self.dcd.ep0Stall();
             return;
         }
         var status: u16 = 0;
         switch (setup.recipient()) {
             .device => {
+                if (setup.w_index != 0) {
+                    try self.dcd.ep0Stall();
+                    return;
+                }
                 if (self.cfg.self_powered) status |= 0x0001;
                 if (self.remote_wakeup_enabled) status |= 0x0002;
             },
             .interface => {
+                if (self.state != .configured or setup.w_index > 0xFF) {
+                    try self.dcd.ep0Stall();
+                    return;
+                }
+                const iface: u8 = @truncate(setup.w_index);
+                if (!self.hasInterfaceAlt(iface, 0)) {
+                    try self.dcd.ep0Stall();
+                    return;
+                }
                 status = 0;
             },
             .endpoint => {
-                const ep_addr = ch9.EndpointAddr{ .raw = @truncate(setup.w_index & 0xFF) };
-                if (self.dcd.isStalled(ep_addr)) status |= 0x0001;
+                if (setup.w_index > 0xFF) {
+                    try self.dcd.ep0Stall();
+                    return;
+                }
+                const ep_addr = ch9.EndpointAddr{ .raw = @truncate(setup.w_index) };
+                if (ep_addr.num() != 0) {
+                    if (self.state != .configured or !self.isEndpointConfigured(ep_addr)) {
+                        try self.dcd.ep0Stall();
+                        return;
+                    }
+                    if (self.dcd.isStalled(ep_addr)) status |= 0x0001;
+                }
             },
             else => {
                 try self.dcd.ep0Stall();
@@ -309,19 +375,23 @@ pub const DeviceStack = struct {
     }
 
     fn handleFeature(self: *DeviceStack, setup: ch9.SetupPacket, set: bool) UsbError!void {
+        if (setup.direction() != .out or setup.w_length != 0) {
+            try self.dcd.ep0Stall();
+            return;
+        }
         const feature: ch9.FeatureSelector = @fromBackingInt(@intCast(setup.w_value));
         switch (setup.recipient()) {
             .device => {
-                if (feature == .device_remote_wakeup and self.cfg.remote_wakeup_capable) {
+                if (setup.w_index == 0 and feature == .device_remote_wakeup and self.cfg.remote_wakeup_capable) {
                     self.remote_wakeup_enabled = set;
                     try self.dcd.ep0StatusAck();
                     return;
                 }
             },
             .endpoint => {
-                if (feature == .endpoint_halt) {
-                    const ep_addr = ch9.EndpointAddr{ .raw = @truncate(setup.w_index & 0xFF) };
-                    if (ep_addr.num() != 0) {
+                if (feature == .endpoint_halt and setup.w_index <= 0xFF) {
+                    const ep_addr = ch9.EndpointAddr{ .raw = @truncate(setup.w_index) };
+                    if (ep_addr.num() != 0 and self.state == .configured and self.isEndpointConfigured(ep_addr)) {
                         if (set) {
                             self.dcd.stallEndpoint(ep_addr) catch {
                                 try self.dcd.ep0Stall();
@@ -344,7 +414,11 @@ pub const DeviceStack = struct {
     }
 
     fn handleSetAddress(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.recipient() != .device or setup.w_value > 127 or setup.w_length != 0) {
+        // USB 2.0 sec 9.4.6: SET_ADDRESS is only valid in Default or Address state.
+        if (setup.direction() != .out or setup.recipient() != .device or
+            setup.w_value > 127 or setup.w_index != 0 or setup.w_length != 0 or
+            self.state == .configured)
+        {
             try self.dcd.ep0Stall();
             return;
         }
@@ -352,9 +426,7 @@ pub const DeviceStack = struct {
         self.address = new_addr;
         try self.dcd.setAddress(new_addr);
         try self.dcd.ep0StatusAck();
-        if (self.state != .configured) {
-            self.state = if (new_addr == 0) .default else .address;
-        }
+        self.state = if (new_addr == 0) .default else .address;
     }
 
     fn handleGetDescriptor(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
@@ -398,6 +470,23 @@ pub const DeviceStack = struct {
                 const len = try desc.encodeAsciiString(self.cfg.strings[str_idx], &self.ep0_buf);
                 try self.dcd.ep0Send(self.ep0_buf[0..@min(len, setup.w_length)]);
             },
+            .device_qualifier => {
+                if (self.cfg.device_qualifier) |dq| {
+                    const len = try dq.encode(&self.ep0_buf);
+                    try self.dcd.ep0Send(self.ep0_buf[0..@min(len, setup.w_length)]);
+                } else {
+                    try self.dcd.ep0Stall();
+                }
+            },
+            .other_speed_config => {
+                if (dindex == 0) {
+                    if (self.cfg.other_speed_config_desc) |osc| {
+                        try self.dcd.ep0Send(osc[0..@min(osc.len, setup.w_length)]);
+                        return;
+                    }
+                }
+                try self.dcd.ep0Stall();
+            },
             else => {
                 // Allow class drivers (such as Hub 0x29) to serve class descriptors.
                 try self.dispatchClassSetup(setup);
@@ -406,7 +495,7 @@ pub const DeviceStack = struct {
     }
 
     fn handleGetConfiguration(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.direction() != .in or setup.w_length < 1) {
+        if (setup.direction() != .in or setup.w_value != 0 or setup.w_index != 0 or setup.w_length < 1) {
             try self.dcd.ep0Stall();
             return;
         }
@@ -415,7 +504,9 @@ pub const DeviceStack = struct {
     }
 
     fn handleSetConfiguration(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.recipient() != .device or setup.w_length != 0) {
+        if (setup.direction() != .out or setup.recipient() != .device or
+            setup.w_index != 0 or setup.w_length != 0 or self.state == .default)
+        {
             try self.dcd.ep0Stall();
             return;
         }
@@ -478,6 +569,7 @@ pub const DeviceStack = struct {
                             .max_packet_size = ep.max_packet_size,
                             .interval = ep.interval,
                         });
+                        self.markEndpointConfigured(ep.address, true);
                     }
                 },
                 else => {},
@@ -486,12 +578,16 @@ pub const DeviceStack = struct {
     }
 
     fn handleGetInterface(self: *DeviceStack, setup: ch9.SetupPacket) UsbError!void {
-        if (setup.recipient() != .interface or setup.direction() != .in or setup.w_length < 1) {
+        if (setup.recipient() != .interface or setup.direction() != .in or
+            setup.w_value != 0 or setup.w_length < 1)
+        {
             try self.dcd.ep0Stall();
             return;
         }
         const iface: usize = setup.w_index;
-        if (iface >= max_interfaces or self.state != .configured) {
+        if (iface >= max_interfaces or self.state != .configured or
+            !self.hasInterfaceAlt(@intCast(iface), 0))
+        {
             try self.dcd.ep0Stall();
             return;
         }
@@ -541,7 +637,41 @@ pub const DeviceStack = struct {
         return false;
     }
 
+    fn markEndpointConfigured(self: *DeviceStack, addr: ch9.EndpointAddr, active: bool) void {
+        const ep_num = addr.num();
+        if (ep_num == 0) return;
+        const bit = @as(u16, 1) << ep_num;
+        if (addr.isIn()) {
+            if (active) self.configured_ep_in |= bit else self.configured_ep_in &= ~bit;
+        } else {
+            if (active) self.configured_ep_out |= bit else self.configured_ep_out &= ~bit;
+        }
+    }
+
     fn applyInterfaceAltEndpoints(self: *DeviceStack, iface: u8, target_alt: u8) UsbError!void {
+        const prev_alt = self.alt_settings[iface];
+        // First unconfigure endpoints belonging to the previous alternate setting.
+        var un_iter = desc.DescIter.init(self.cfg.config_desc);
+        var in_prev_iface = false;
+        var cur_alt: u8 = 0;
+        while (try un_iter.next()) |raw| {
+            switch (raw.desc_type) {
+                .interface => {
+                    const d = try desc.InterfaceDesc.decode(raw.bytes);
+                    in_prev_iface = (d.interface_number == iface);
+                    cur_alt = d.alternate_setting;
+                },
+                .endpoint => {
+                    if (in_prev_iface and cur_alt == prev_alt) {
+                        const ep = try desc.EndpointDesc.decode(raw.bytes);
+                        self.dcd.unconfigureEndpoint(ep.address) catch {};
+                        self.markEndpointConfigured(ep.address, false);
+                    }
+                },
+                else => {},
+            }
+        }
+        // Then configure all endpoints for the target alternate setting (resets halts).
         var iter = desc.DescIter.init(self.cfg.config_desc);
         var in_target_iface = false;
         var current_alt: u8 = 0;
@@ -561,6 +691,7 @@ pub const DeviceStack = struct {
                             .max_packet_size = ep.max_packet_size,
                             .interval = ep.interval,
                         });
+                        self.markEndpointConfigured(ep.address, true);
                     }
                 },
                 else => {},
