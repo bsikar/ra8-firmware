@@ -1,12 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RFC 9293 TCP wire codec, options parsing (MSS/NOP/EOL), pseudo-header
-//! checksum verification, and wrapping 32-bit sequence number arithmetic.
+//! RFC 9293 / RFC 7323 / RFC 2018 TCP wire codec, full options support
+//! (MSS/WScale/SACK/Timestamps), IPv4 & IPv6 pseudo-header checksum
+//! verification, and wrapping 32-bit sequence number arithmetic.
 
 const std = @import("std");
 const types = @import("types.zig");
 const checksum = @import("checksum.zig");
+const opts = @import("tcp_options.zig");
 
 pub const flag_fin: u8 = 0x01;
 pub const flag_syn: u8 = 0x02;
@@ -15,9 +17,9 @@ pub const flag_psh: u8 = 0x08;
 pub const flag_ack: u8 = 0x10;
 pub const flag_urg: u8 = 0x20;
 
-pub const opt_eol: u8 = 0;
-pub const opt_nop: u8 = 1;
-pub const opt_mss: u8 = 2;
+pub const opt_eol: u8 = opts.opt_eol;
+pub const opt_nop: u8 = opts.opt_nop;
+pub const opt_mss: u8 = opts.opt_mss;
 
 pub const Header = struct {
     src_port: u16,
@@ -28,13 +30,27 @@ pub const Header = struct {
     window: u16,
     urgent_ptr: u16 = 0,
     mss: ?u16 = null,
+    wscale: ?u8 = null,
+    sack_permitted: bool = false,
+    timestamp: ?opts.Timestamp = null,
+    sack_blocks: opts.SackBlocks = .{},
 
     pub fn hasFlag(self: Header, flag: u8) bool {
         return (self.flags & flag) != 0;
     }
 
+    pub fn toOptions(self: Header) opts.Options {
+        return .{
+            .mss = self.mss,
+            .wscale = self.wscale,
+            .sack_permitted = self.sack_permitted,
+            .timestamp = self.timestamp,
+            .sack_blocks = self.sack_blocks,
+        };
+    }
+
     pub fn headerLenBytes(self: Header) usize {
-        return if (self.mss != null) types.tcp_header_min_len + 4 else types.tcp_header_min_len;
+        return types.tcp_header_min_len + self.toOptions().encodedLen();
     }
 };
 
@@ -77,36 +93,13 @@ pub fn seqInHalfOpen(x: u32, lo: u32, hi: u32) bool {
     return (x -% lo) < (hi -% lo);
 }
 
-/// Parse a TCP segment, verify IPv4 pseudo-header checksum, and parse options.
-pub fn parse(src_ip: types.Ipv4Addr, dst_ip: types.Ipv4Addr, buf: []const u8) types.Error!Segment {
+fn parseBody(buf: []const u8) types.Error!Segment {
     if (buf.len < types.tcp_header_min_len) return error.MalformedPacket;
-
     const data_offset_words: usize = @as(usize, buf[12] >> 4);
     const hdr_len: usize = data_offset_words * 4;
     if (data_offset_words < 5 or hdr_len > buf.len) return error.MalformedPacket;
 
-    if (checksum.pseudoHeaderChecksum(src_ip, dst_ip, 6, buf) != 0) {
-        return error.BadChecksum;
-    }
-
-    var mss: ?u16 = null;
-    var opt_pos: usize = types.tcp_header_min_len;
-    while (opt_pos < hdr_len) {
-        const kind = buf[opt_pos];
-        if (kind == opt_eol) break;
-        if (kind == opt_nop) {
-            opt_pos += 1;
-            continue;
-        }
-        if (opt_pos + 1 >= hdr_len) return error.MalformedPacket;
-        const opt_len: usize = buf[opt_pos + 1];
-        if (opt_len < 2 or opt_pos + opt_len > hdr_len) return error.MalformedPacket;
-        if (kind == opt_mss and opt_len == 4) {
-            mss = std.mem.readInt(u16, buf[opt_pos + 2 ..][0..2], .big);
-        }
-        opt_pos += opt_len;
-    }
-
+    const parsed_opts = try opts.parse(buf[types.tcp_header_min_len..hdr_len]);
     return .{
         .header = .{
             .src_port = std.mem.readInt(u16, buf[0..2], .big),
@@ -116,23 +109,38 @@ pub fn parse(src_ip: types.Ipv4Addr, dst_ip: types.Ipv4Addr, buf: []const u8) ty
             .flags = buf[13] & 0x3f,
             .window = std.mem.readInt(u16, buf[14..16], .big),
             .urgent_ptr = std.mem.readInt(u16, buf[18..20], .big),
-            .mss = mss,
+            .mss = parsed_opts.mss,
+            .wscale = parsed_opts.wscale,
+            .sack_permitted = parsed_opts.sack_permitted,
+            .timestamp = parsed_opts.timestamp,
+            .sack_blocks = parsed_opts.sack_blocks,
         },
         .payload = buf[hdr_len..],
     };
 }
 
-/// Encode a TCP header (+ optional 4-byte MSS option) and payload with checksum.
-pub fn encode(
-    out: []u8,
-    src_ip: types.Ipv4Addr,
-    dst_ip: types.Ipv4Addr,
-    header: Header,
-    payload: []const u8,
-) types.Error!usize {
+/// Parse a TCP segment, verify IPv4 pseudo-header checksum, and parse options.
+pub fn parse(src_ip: types.Ipv4Addr, dst_ip: types.Ipv4Addr, buf: []const u8) types.Error!Segment {
+    if (buf.len < types.tcp_header_min_len) return error.MalformedPacket;
+    if (checksum.pseudoHeaderChecksum(src_ip, dst_ip, 6, buf) != 0) {
+        return error.BadChecksum;
+    }
+    return parseBody(buf);
+}
+
+/// Parse a TCP segment over IPv6, verifying the IPv6 pseudo-header checksum.
+pub fn parseV6(src_ip: [16]u8, dst_ip: [16]u8, buf: []const u8) types.Error!Segment {
+    if (buf.len < types.tcp_header_min_len) return error.MalformedPacket;
+    if (checksum.pseudoHeaderChecksumV6(src_ip, dst_ip, 6, buf) != 0) {
+        return error.BadChecksum;
+    }
+    return parseBody(buf);
+}
+
+fn encodeBody(out: []u8, header: Header, payload: []const u8, max_total: usize) types.Error!usize {
     const hdr_len = header.headerLenBytes();
     const total = hdr_len + payload.len;
-    if (total > types.ethernet_mtu - types.ipv4_header_min_len) return error.MessageTooLarge;
+    if (total > max_total) return error.MessageTooLarge;
     if (out.len < total) return error.BufferTooSmall;
 
     std.mem.writeInt(u16, out[0..2], header.src_port, .big);
@@ -146,15 +154,36 @@ pub fn encode(
     out[17] = 0;
     std.mem.writeInt(u16, out[18..20], header.urgent_ptr, .big);
 
-    if (header.mss) |mss_val| {
-        out[20] = opt_mss;
-        out[21] = 4;
-        std.mem.writeInt(u16, out[22..24], mss_val, .big);
-    }
-
+    const opt_len = try opts.encode(out[types.tcp_header_min_len..hdr_len], header.toOptions());
+    std.debug.assert(types.tcp_header_min_len + opt_len == hdr_len);
     @memcpy(out[hdr_len..total], payload);
+    return total;
+}
 
+/// Encode a TCP header (+ options) and payload with IPv4 pseudo-header checksum.
+pub fn encode(
+    out: []u8,
+    src_ip: types.Ipv4Addr,
+    dst_ip: types.Ipv4Addr,
+    header: Header,
+    payload: []const u8,
+) types.Error!usize {
+    const total = try encodeBody(out, header, payload, types.ethernet_mtu - types.ipv4_header_min_len);
     const csum = checksum.pseudoHeaderChecksum(src_ip, dst_ip, 6, out[0..total]);
+    std.mem.writeInt(u16, out[16..18], csum, .big);
+    return total;
+}
+
+/// Encode a TCP header (+ options) and payload with IPv6 pseudo-header checksum.
+pub fn encodeV6(
+    out: []u8,
+    src_ip: [16]u8,
+    dst_ip: [16]u8,
+    header: Header,
+    payload: []const u8,
+) types.Error!usize {
+    const total = try encodeBody(out, header, payload, types.ethernet_mtu - 40);
+    const csum = checksum.pseudoHeaderChecksumV6(src_ip, dst_ip, 6, out[0..total]);
     std.mem.writeInt(u16, out[16..18], csum, .big);
     return total;
 }
