@@ -10,9 +10,11 @@ const types = @import("types.zig");
 const hci = @import("hci.zig");
 const l2cap = @import("l2cap.zig");
 const att = @import("att.zig");
+const att_pipeline = @import("att_pipeline.zig");
 const gatt = @import("gatt.zig");
 const gap = @import("gap.zig");
 const smp = @import("smp.zig");
+const privacy = @import("privacy.zig");
 
 const BleError = types.BleError;
 const Transport = types.Transport;
@@ -45,8 +47,10 @@ pub const Host = struct {
     gap_sm: gap.Gap = .{},
     l2cap_sm: l2cap.L2cap = .{},
     db: gatt.Database = .{},
+    att_pipe: att_pipeline.TxPipeline = .{},
     smp_session: smp.Session = .{},
     bonds: smp.BondStore = .{},
+    rpa_mgr: privacy.RpaManager = .{},
 
     /// Pending LTK for an active LESC pairing before encryption completes.
     pending_ltk_handle: ?u12 = null,
@@ -79,14 +83,21 @@ pub const Host = struct {
         self.flow.reset();
         self.reassembler.resetAll();
         self.l2cap_sm.reset();
+        self.att_pipe.reset();
         self.smp_session.reset();
         self.pending_ltk_handle = null;
         try self.gap_sm.startSync(&self.flow);
         _ = try self.pumpTx();
     }
 
-    /// Flush queued HCI commands and ACL fragments allowed by flow-control credits.
+    /// Flush queued ATT notifications/indications, HCI commands, and ACL
+    /// fragments allowed by flow-control credits.
     pub fn pumpTx(self: *Host) BleError!usize {
+        for (self.gap_sm.conns) |c| {
+            if (c.in_use) {
+                _ = try self.att_pipe.drainConnection(c.handle, c.att_mtu, &self.flow);
+            }
+        }
         return self.flow.pump(self.transport);
     }
 
@@ -146,6 +157,7 @@ pub const Host = struct {
                 self.reassembler.clearConnection(dc.conn_handle);
                 self.l2cap_sm.clearConnection(dc.conn_handle);
                 self.db.clearConnectionCccds(dc.conn_handle);
+                self.att_pipe.clearConnection(dc.conn_handle);
                 if (self.smp_session.conn_handle == dc.conn_handle) {
                     self.smp_session.reset();
                 }
@@ -169,6 +181,13 @@ pub const Host = struct {
                         conn.supervision_timeout = cu.supervision_timeout;
                     }
                 }
+                self.emit(.{ .gap = .{ .conn_params_updated = .{
+                    .conn_handle = cu.conn_handle,
+                    .status = cu.status,
+                    .conn_interval = cu.conn_interval,
+                    .peripheral_latency = cu.peripheral_latency,
+                    .supervision_timeout = cu.supervision_timeout,
+                } } });
             },
             .le_ltk_request => |req| {
                 try self.handleLtkRequest(req.conn_handle);
@@ -177,7 +196,11 @@ pub const Host = struct {
                 if (self.gap_sm.findConn(ec.conn_handle)) |conn| {
                     if (ec.status == hci.Status.success and ec.enabled != 0) {
                         conn.encrypted = true;
-                        if (self.pending_ltk_handle == ec.conn_handle) {
+                        if (conn.has_pending_ltk) {
+                            conn.security = conn.pending_ltk_sec;
+                            conn.has_pending_ltk = false;
+                            if (self.pending_ltk_handle == ec.conn_handle) self.pending_ltk_handle = null;
+                        } else if (self.pending_ltk_handle == ec.conn_handle) {
                             conn.security = self.pending_ltk_sec;
                             self.pending_ltk_handle = null;
                         } else if (self.bonds.find(conn.peer_addr_type, conn.peer_addr)) |bond| {
@@ -202,6 +225,12 @@ pub const Host = struct {
 
     fn handleLtkRequest(self: *Host, conn_handle: u12) BleError!void {
         var tmp: [32]u8 = undefined;
+        if (self.gap_sm.findConnConst(conn_handle)) |conn| {
+            if (conn.has_pending_ltk) {
+                try self.flow.enqueueCommand(try hci.encodeLeLtkRequestReply(&tmp, conn_handle, conn.pending_ltk_le));
+                return;
+            }
+        }
         if (self.pending_ltk_handle == conn_handle) {
             try self.flow.enqueueCommand(try hci.encodeLeLtkRequestReply(&tmp, conn_handle, self.pending_ltk_le));
             return;
@@ -230,9 +259,28 @@ pub const Host = struct {
 
         switch (frame.cid) {
             l2cap.Cid.le_signaling => {
+                const local_role = if (self.gap_sm.findConnConst(conn_handle)) |c| c.role else types.Role.central;
                 var rsp_buf: [64]u8 = undefined;
-                if (self.l2cap_sm.handleSignaling(conn_handle, frame.payload, &rsp_buf) catch null) |rsp| {
-                    try self.flow.enqueueL2capFrame(conn_handle, rsp);
+                if (self.l2cap_sm.handleSignalingWithRole(conn_handle, local_role, frame.payload, &rsp_buf) catch null) |out| {
+                    if (out.response) |rsp| {
+                        try self.flow.enqueueL2capFrame(conn_handle, rsp);
+                    }
+                    if (out.accepted_conn_update) |upd| {
+                        self.gap_sm.updateConnectionParams(conn_handle, .{
+                            .conn_interval_min = upd.interval_min,
+                            .conn_interval_max = upd.interval_max,
+                            .max_latency = upd.latency,
+                            .supervision_timeout = upd.timeout,
+                        }, &self.flow) catch {};
+                    }
+                    if (out.conn_update_rsp_result) |res| {
+                        if (res != 0) {
+                            self.emit(.{ .gap = .{ .conn_params_rejected = .{
+                                .conn_handle = conn_handle,
+                                .result = res,
+                            } } });
+                        }
+                    }
                 }
             },
             l2cap.Cid.att => {
@@ -258,6 +306,7 @@ pub const Host = struct {
             att.Opcode.read_by_group_type_req,
             att.Opcode.write_req,
             att.Opcode.write_cmd,
+            att.Opcode.signed_write_cmd,
             att.Opcode.prepare_write_req,
             att.Opcode.execute_write_req,
             att.Opcode.handle_value_cfm,
@@ -277,13 +326,26 @@ pub const Host = struct {
         if (isAttServerRequest(opcode)) {
             var srv = gatt.Server{ .db = &self.db };
             var rsp_att: [types.max_att_mtu]u8 = undefined;
-            const res = try srv.handlePdu(conn_handle, &conn.att_mtu, conn.security, payload, &rsp_att);
+            const res = try srv.handlePduWithPeer(
+                conn_handle,
+                &conn.att_mtu,
+                conn.security,
+                conn.peer_addr_type,
+                conn.peer_addr,
+                &self.bonds,
+                payload,
+                &rsp_att,
+            );
             if (res.response) |rsp_pdu| {
                 var l2_buf: [hci.max_l2cap_frame]u8 = undefined;
                 const l2 = try l2cap.encodeFrame(&l2_buf, l2cap.Cid.att, rsp_pdu);
                 try self.flow.enqueueL2capFrame(conn_handle, l2);
             }
             if (res.event) |sev| {
+                if (sev == .indication_confirmed) {
+                    self.att_pipe.onIndicationConfirmed(conn_handle);
+                    _ = try self.att_pipe.drainConnection(conn_handle, conn.att_mtu, &self.flow);
+                }
                 self.emit(.{ .gatt_server = sev });
             }
         } else {
@@ -295,7 +357,8 @@ pub const Host = struct {
             switch (pdu) {
                 .exchange_mtu_rsp => |m| {
                     if (m.server_rx_mtu >= types.default_att_mtu) {
-                        conn.att_mtu = @min(m.server_rx_mtu, types.max_att_mtu);
+                        const eff = @min(conn.requested_att_mtu, @min(m.server_rx_mtu, types.max_att_mtu));
+                        conn.att_mtu = @max(types.default_att_mtu, eff);
                     }
                 },
                 .handle_value_ind => {
@@ -344,6 +407,11 @@ pub const Host = struct {
                 self.pending_ltk_handle = pc.conn_handle;
                 self.pending_ltk_le = pc.ltk_le;
                 self.pending_ltk_sec = pc.security;
+                if (self.gap_sm.findConn(pc.conn_handle)) |conn| {
+                    conn.has_pending_ltk = true;
+                    conn.pending_ltk_le = pc.ltk_le;
+                    conn.pending_ltk_sec = pc.security;
+                }
                 if (pc.start_encryption) {
                     var cmd_buf: [40]u8 = undefined;
                     // For LE Secure Connections, Rand = 0 and EDIV = 0 (Vol 3 Part H 2.4.4).
@@ -358,7 +426,7 @@ pub const Host = struct {
                 }
                 self.emit(.{ .smp = step.event });
             },
-            .numeric_comparison_request, .pairing_failed => {
+            .numeric_comparison_request, .security_request, .keys_distributed, .pairing_failed => {
                 self.emit(.{ .smp = step.event });
             },
         }
@@ -414,20 +482,153 @@ pub const Host = struct {
         _ = try self.pumpTx();
     }
 
+    pub fn exchangeMtu(self: *Host, conn_handle: u12, rx_mtu: u16) BleError!void {
+        const conn = self.gap_sm.findConn(conn_handle) orelse return error.NotConnected;
+        const clamped = @min(rx_mtu, types.max_att_mtu);
+        var att_buf: [8]u8 = undefined;
+        const req = try gatt.Client.buildExchangeMtu(&att_buf, clamped);
+        conn.requested_att_mtu = clamped;
+        try self.sendAttPdu(conn_handle, req);
+    }
+
     pub fn notify(self: *Host, conn_handle: u12, value_handle: u16, value: []const u8) BleError!void {
-        const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
-        const srv = gatt.Server{ .db = &self.db };
-        var att_buf: [types.max_att_mtu]u8 = undefined;
-        const ntf = try srv.buildNotification(conn_handle, value_handle, value, conn.att_mtu, &att_buf);
-        try self.sendAttPdu(conn_handle, ntf);
+        if (self.gap_sm.findConnConst(conn_handle) == null) return error.NotConnected;
+        if ((self.db.isSubscribed(conn_handle, value_handle) & gatt.CccdBits.notify) == 0) {
+            return error.PermissionDenied;
+        }
+        try self.att_pipe.enqueueNotification(conn_handle, value_handle, value);
+        _ = try self.pumpTx();
     }
 
     pub fn indicate(self: *Host, conn_handle: u12, value_handle: u16, value: []const u8) BleError!void {
+        if (self.gap_sm.findConnConst(conn_handle) == null) return error.NotConnected;
+        if ((self.db.isSubscribed(conn_handle, value_handle) & gatt.CccdBits.indicate) == 0) {
+            return error.PermissionDenied;
+        }
+        try self.att_pipe.enqueueIndication(conn_handle, value_handle, value);
+        _ = try self.pumpTx();
+    }
+
+    /// Transmit an authenticated `ATT_SIGNED_WRITE_CMD` (0xD2) using `local_csrk_le`
+    /// and a monotonic per-bond signing counter.
+    pub fn signedWrite(
+        self: *Host,
+        conn_handle: u12,
+        attr_handle: u16,
+        value: []const u8,
+        local_csrk_le: [16]u8,
+    ) BleError!void {
         const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
-        const srv = gatt.Server{ .db = &self.db };
+        const counter: u32 = if (self.bonds.findMut(conn.peer_addr_type, conn.peer_addr)) |b|
+            b.nextLocalSignCounter()
+        else
+            0;
         var att_buf: [types.max_att_mtu]u8 = undefined;
-        const ind = try srv.buildIndication(conn_handle, value_handle, value, conn.att_mtu, &att_buf);
-        try self.sendAttPdu(conn_handle, ind);
+        const pdu = try gatt.Client.buildSignedWriteCmd(&att_buf, attr_handle, value, local_csrk_le, counter, conn.att_mtu);
+        try self.sendAttPdu(conn_handle, pdu);
+    }
+
+    /// Dual-role connection parameter update:
+    /// - Central issues HCI `LE_Connection_Update` (0x2013) directly.
+    /// - Peripheral transmits L2CAP `Connection Parameter Update Request` on CID 0x0005.
+    pub fn requestConnParamUpdate(self: *Host, conn_handle: u12, params: hci.ConnUpdateParams) BleError!void {
+        const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
+        if (conn.role == .central) {
+            try self.gap_sm.updateConnectionParams(conn_handle, params, &self.flow);
+        } else {
+            var l2_buf: [32]u8 = undefined;
+            const frame = try self.l2cap_sm.buildConnParamUpdateReq(
+                &l2_buf,
+                params.conn_interval_min,
+                params.conn_interval_max,
+                params.max_latency,
+                params.supervision_timeout,
+            );
+            try self.flow.enqueueL2capFrame(conn_handle, frame);
+        }
+        _ = try self.pumpTx();
+    }
+
+    /// Enable BLE Privacy with periodic RPA rotation (updates controller random address).
+    pub fn enablePrivacy(self: *Host, local_irk_le: [16]u8, rotation_interval_ms: u32) BleError!types.BdAddr {
+        if (!self.gap_sm.isSynced()) return error.InvalidState;
+        const rpa = try self.rpa_mgr.enable(local_irk_le, rotation_interval_ms, self.rng);
+        try self.gap_sm.setRandomAddress(rpa, &self.flow);
+        _ = try self.pumpTx();
+        self.emit(.{ .gap = .{ .rpa_rotated = .{ .addr = rpa, .rotation_count = self.rpa_mgr.rotation_count } } });
+        return rpa;
+    }
+
+    /// Force an immediate RPA rotation and push the fresh address to the controller.
+    pub fn rotateRpaNow(self: *Host) BleError!types.BdAddr {
+        const rpa = try self.rpa_mgr.rotateNow(self.rng);
+        try self.gap_sm.setRandomAddress(rpa, &self.flow);
+        _ = try self.pumpTx();
+        self.emit(.{ .gap = .{ .rpa_rotated = .{ .addr = rpa, .rotation_count = self.rpa_mgr.rotation_count } } });
+        return rpa;
+    }
+
+    /// Advance host timers by `delta_ms` (drives periodic RPA privacy rotation).
+    pub fn tick(self: *Host, delta_ms: u32) BleError!void {
+        if (try self.rpa_mgr.tick(delta_ms, self.rng)) |new_rpa| {
+            if (self.gap_sm.isSynced()) {
+                try self.gap_sm.setRandomAddress(new_rpa, &self.flow);
+                _ = try self.pumpTx();
+            }
+            self.emit(.{ .gap = .{ .rpa_rotated = .{
+                .addr = new_rpa,
+                .rotation_count = self.rpa_mgr.rotation_count,
+            } } });
+        }
+    }
+
+    /// Resolve a peer Resolvable Private Address against stored bond IRKs.
+    pub fn resolvePeerRpa(self: *const Host, addr: types.BdAddr) ?smp.BondEntry {
+        const ref = self.bonds.findByRpa(addr) orelse return null;
+        return ref.*;
+    }
+
+    pub fn setPasskey(self: *Host, passkey: u32) BleError!void {
+        return self.smp_session.setPasskey(passkey);
+    }
+
+    /// Peripheral role: emit SMP `Security Request` (0x0B) asking Central to pair/encrypt.
+    pub fn requestSecurity(self: *Host, conn_handle: u12) BleError!void {
+        const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
+        if (conn.role != .peripheral) return error.InvalidState;
+        var smp_buf: [8]u8 = undefined;
+        const req = try self.smp_session.buildSecurityRequest(&smp_buf);
+        var l2_buf: [16]u8 = undefined;
+        const f = try l2cap.encodeFrame(&l2_buf, l2cap.Cid.smp, req);
+        try self.flow.enqueueL2capFrame(conn_handle, f);
+        _ = try self.pumpTx();
+    }
+
+    /// Distribute local IRK, identity address, and/or CSRK over an encrypted link.
+    pub fn distributeKeys(
+        self: *Host,
+        conn_handle: u12,
+        local_irk_le: ?[16]u8,
+        local_csrk_le: ?[16]u8,
+    ) BleError!void {
+        const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
+        if (!conn.encrypted) return error.InsufficientEncryption;
+        var smp_buf: [24]u8 = undefined;
+        var l2_buf: [32]u8 = undefined;
+        if (local_irk_le) |irk| {
+            const p1 = try smp.encode(&smp_buf, .{ .identity_info = irk });
+            try self.flow.enqueueL2capFrame(conn_handle, try l2cap.encodeFrame(&l2_buf, l2cap.Cid.smp, p1));
+            const p2 = try smp.encode(&smp_buf, .{ .identity_addr_info = .{
+                .addr_type = .public,
+                .addr = self.gap_sm.local_addr,
+            } });
+            try self.flow.enqueueL2capFrame(conn_handle, try l2cap.encodeFrame(&l2_buf, l2cap.Cid.smp, p2));
+        }
+        if (local_csrk_le) |csrk| {
+            const p3 = try smp.encode(&smp_buf, .{ .signing_info = csrk });
+            try self.flow.enqueueL2capFrame(conn_handle, try l2cap.encodeFrame(&l2_buf, l2cap.Cid.smp, p3));
+        }
+        _ = try self.pumpTx();
     }
 
     pub fn initiatePairing(self: *Host, conn_handle: u12) BleError!void {
@@ -459,6 +660,11 @@ pub const Host = struct {
         self.pending_ltk_handle = conn_handle;
         self.pending_ltk_le = bond.ltk_le;
         self.pending_ltk_sec = bond.security;
+        if (self.gap_sm.findConn(conn_handle)) |c_mut| {
+            c_mut.has_pending_ltk = true;
+            c_mut.pending_ltk_le = bond.ltk_le;
+            c_mut.pending_ltk_sec = bond.security;
+        }
         var cmd_buf: [40]u8 = undefined;
         const cmd = try hci.encodeLeStartEncryption(
             &cmd_buf,
