@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Greedy line-break + page-break engine for the reflow v1 layout pass
-//! (inc/reflow_layout_internal.h).
+//! .
 //!
-//! Zig port of src/reflow_layout.c (RA8FW-1220). Consumes the token stream
+//! Pure-Zig reflow layout implementation (RA8FW-1220). Consumes the token stream
 //! produced by reflow_parse_xhtml() and lays it out as a flat list of
 //! positioned glyphs grouped into pages; the algorithm is a textbook greedy
 //! break-on-overflow (measure each word with stb_truetype advance widths,
@@ -21,14 +21,14 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const lex = @import("reflow_tokenize_lex.zig");
 const u = @import("reflow_unicode.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 const ReflowToken = abi.ReflowToken;
 
-// ---- Constants (inc/reflow_types.h, inc/reflow_layout_internal.h) ----
+// ---- Constants (reflow_types, reflow_layout_internal) ----
 
 const k_reflow_margin_px: u16 = 16;
 const k_reflow_line_spacing_num: u16 = 12;

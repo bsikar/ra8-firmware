@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure logic, register offsets, and constants for the RA8D2 RMAC driver
-//! (RA8FW-1528), ported from ra8_rmac.c.
+//! (RA8FW-1528).
 
 pub const port_count: u8 = 2;
 pub const port_bases = [port_count]usize{ 0x403C_B000, 0x403C_D000 };

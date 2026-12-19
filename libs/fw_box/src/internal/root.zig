@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Private box-model layout engine. Geometry only: no allocation, no
-//! recursion, no framebuffer. The public C ABI membrane lives in
+//! recursion, no framebuffer. The public exported API lives in
 //! `../fw_box_abi.zig`; this module owns the layout arithmetic and is
 //! exercised directly by the Zig unit tests.
 

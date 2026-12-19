@@ -9,7 +9,7 @@
 //! arc flatten in reflow_svg_shape.zig. The resulting vertices are filled by
 //! the shared scanline polygon fill. No DOM, no heap. Mirrors the hand-rolled
 //! C TU reflow_svg_path.c, deleted in the same commit; only
-//! priv_ra8_svgp_draw_path keeps C linkage for the still-C SVG doc TU.
+//! priv_ra8_svgp_draw_path keeps C linkage for the Zig SVG doc TU.
 
 const std = @import("std");
 pub const svg = @import("reflow_svg.zig");

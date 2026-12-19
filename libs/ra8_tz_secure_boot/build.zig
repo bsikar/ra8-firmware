@@ -4,7 +4,7 @@
 //! Build graph for the Zig implementation of `ra8_tz_secure_boot`.
 //!
 //! The library CMake links, plus the tests. The membrane
-//! (`src/ra8_tz_secure_boot_abi.zig`) is the archive's root: it owns every
+//! (`src/tz_secure_boot.zig`) is the archive's root: it owns every
 //! symbol `inc/` declares, so the four C translation units are gone and both
 //! the host suite and the ARM cross build consume this archive behind the
 //! unchanged C headers.
@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
-        .root_source_file = b.path("src/ra8_tz_secure_boot_abi.zig"),
+        .root_source_file = b.path("src/tz_secure_boot.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) void {
     // unit suite and the exported C ABI tests exercise the same build_options.
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
-        .root_source_file = b.path("src/ra8_tz_secure_boot_abi.zig"),
+        .root_source_file = b.path("src/tz_secure_boot.zig"),
         .target = target,
         .optimize = optimize,
     });

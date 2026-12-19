@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_wdt_supervisor`: the watchdog supervisor policy core
-//! and exported ABI membrane.
+//! and exported entry points.
 //!
 //! Build option `off-target` defaults from the target (`true` on host,
 //! `false` on freestanding).
@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_wdt_supervisor_abi.zig"),
+        .root_source_file = b.path("src/wdt_supervisor.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     const internal_tests = b.addTest(.{ .root_module = implementation_module });
 
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_wdt_supervisor_abi.zig"),
+        .root_source_file = b.path("src/wdt_supervisor.zig"),
         .target = target,
         .optimize = optimize,
     });

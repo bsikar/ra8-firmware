@@ -3,7 +3,7 @@
 
 //! XHTML 1.0 named character reference table for the reflow tokenizer.
 //!
-//! Zig port of reflow_tokenize_entities.c (RA8FW-1216). Companion unit to
+//! Pure-Zig entity tokenizer (RA8FW-1216). Companion unit to
 //! reflow_tokenize_lex.zig: it holds the one lookup the lexer needs and
 //! nothing else - the 253 named character references XHTML 1.0 defines
 //! (Latin-1, symbols and special entity sets) plus XML's `apos`, mapped to

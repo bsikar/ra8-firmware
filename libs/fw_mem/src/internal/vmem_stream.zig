@@ -14,7 +14,7 @@
 //! carrying the byte count AND the verdict together, and there is no way to
 //! take one without seeing the other.
 //!
-//! The cache is injected at comptime: `fw_mem_abi.zig` supplies the real page
+//! The cache is injected at comptime: `mem.zig` supplies the real page
 //! cache, the tests supply a fake. The calls stay direct, and this file holds
 //! no `extern`, so it can be a host test root.
 

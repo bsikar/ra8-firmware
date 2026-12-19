@@ -20,7 +20,7 @@ const std = @import("std");
 const imgdec = @import("ra8_img_imgdec.zig");
 const svg_doc = @import("reflow_svg_doc.zig");
 
-// ---- Error codes (libs/fw_core/inc/ra8_err.h; ra8_err_t is a plain
+// ---- Error codes (ra8_err; ra8_err_t is a plain
 // ---- c_int in the C ABI, so these mirror the C enumerators) ----
 
 pub const k_ra8_ok: c_int = 0;
@@ -72,7 +72,7 @@ extern fn fw_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
 const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
 const ra8_svg_size = svg_doc.ra8_svg_size;
 
-// fw_gfx framebuffer pixel and bulk blit hooks (libs/fw_gfx/inc/fw_gfx.h).
+// fw_gfx framebuffer pixel and bulk blit hooks.
 extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
 extern fn fw_gfx_blit(src_buf: *const anyopaque, src_w: u16, src_h: u16, src_format: u8, dst_x: i32, dst_y: i32) callconv(.c) u16;
 
@@ -88,7 +88,7 @@ const Ra8ImgdecReq = imgdec.Ra8ImgdecReq;
 const Ra8ImgdecImage = imgdec.Ra8ImgdecImage;
 const Ra8ImgdecGeom = imgdec.Ra8ImgdecGeom;
 
-/// Mirror of `fw_imgdec_mux_t` (libs/fw_imgdec/inc/fw_imgdec_mux.h).
+/// Mirror of `fw_imgdec_mux_t`.
 const Ra8ImgdecMux = extern struct {
     members: [k_ra8_imgdec_mux_max]Ra8Imgdec,
     count: u32,

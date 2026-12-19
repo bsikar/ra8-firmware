@@ -1,6 +1,6 @@
 //! USB self-loop: HS host CDC-echoes off an FS CDC-ACM device.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const steps = @import("usb_selftest_cdc_steps.zig");
 
 const k_dev_step_class: u32 = 2;

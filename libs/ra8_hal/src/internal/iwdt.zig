@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Independent watchdog refresh, status and event dispatch (RA8FW-541,
-//! ported from ra8_iwdt.c). The counter auto-starts from OFS0 on RA8D2, so
-//! there is nothing to configure at run time. Offsets and masks match
-//! inc/ra8_iwdt_regs.h, whose static inline accessors stay for C callers.
+//! Independent watchdog refresh, status and event dispatch (RA8FW-541).
+//! The counter auto-starts from OFS0 on RA8D2, so there is nothing to
+//! configure at run time.
 
 pub const base: usize = 0x4020_2200;
 const off_iwdtrr: usize = 0x00;
@@ -18,7 +17,7 @@ pub const status_underflow: u16 = 0x4000;
 const status_refresh: u16 = 0x8000;
 pub const status_all: u16 = status_underflow | status_refresh;
 
-/// `ra8_iwdt_event_fn_t` (inc/ra8_iwdt.h).
+/// `ra8_iwdt_event_fn_t`.
 pub const EventFn = *const fn (ctx: ?*anyopaque, status_mask: u16) callconv(.c) void;
 
 pub const Handler = struct {

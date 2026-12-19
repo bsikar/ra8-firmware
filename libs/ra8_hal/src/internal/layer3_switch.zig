@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Layer-3 switch driver state (RA8FW-535, ported from ra8_layer3_switch.c).
+//! Layer-3 switch driver state (RA8FW-535).
 //! Open/close bookkeeping only: route programming is not supported yet, so
 //! route add/delete on an open switch answer not_supported, as before.
 
-/// `ra8_layer3_switch_cfg_t` (inc/ra8_layer3_switch.h).
+/// `ra8_layer3_switch_cfg_t`.
 pub const Cfg = extern struct {
     port_count: u8,
     mtu_bytes: u16,
     promiscuous: u8,
 };
 
-/// `ra8_layer3_switch_route_t` (inc/ra8_layer3_switch.h).
+/// `ra8_layer3_switch_route_t`.
 pub const Route = extern struct {
     dst_ip: u32,
     mask: u32,

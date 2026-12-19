@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Test-only stand-ins for the extern surface of `src/epub_img_tiles_abi.zig`
+//! Test-only stand-ins for the extern surface of `src/epub_img_tiles.zig`
 //! (RA8FW-1194): entry-cursor trio, `epub_get_resource`, `jof_parse`,
 //! `jof_read_tile`, and the tile-cache quartet.
 

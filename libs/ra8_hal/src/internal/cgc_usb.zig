@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! PLL2 and USB-FS / USB-HS clock bring-up (was ra8_cgc_usb.c).
+//! PLL2 and USB-FS / USB-HS clock bring-up.
 //! Pure: R_SYSTEM + MSTPCRB register access and OSCSF wait/log calls are
 //! injected through `regs` and `ops`.
 

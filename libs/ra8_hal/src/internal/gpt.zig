@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! General PWM Timer (GPT) logic, ported from ra8_gpt.c (RA8FW-801).
+//! General PWM Timer (GPT) logic (RA8FW-801).
 //! HUM Ch 22. Register offsets follow r_gpt_channel_regs_t in
 //! ra8_gpt_regs.h. Every write sequence is bracketed by GTWP unlock and
 //! lock, in the same order as the C.

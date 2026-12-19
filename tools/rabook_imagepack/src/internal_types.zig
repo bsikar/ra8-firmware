@@ -3,7 +3,7 @@
 //!
 //! Pure-Zig host-tool internal types for `tools/rabook_imagepack`.
 
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 
 pub const k_ra8_fmt_host_path_cap: u32 = 1024;

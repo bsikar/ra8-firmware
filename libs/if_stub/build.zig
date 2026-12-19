@@ -65,7 +65,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const stub_abi = b.createModule(.{
-        .root_source_file = b.path("src/clock_stub_abi.zig"),
+        .root_source_file = b.path("src/clock_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -79,7 +79,7 @@ pub fn build(b: *std.Build) void {
 
     const rng_abi = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
-        .root_source_file = b.path("src/rng_stub_abi.zig"),
+        .root_source_file = b.path("src/rng_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) void {
 
     const gpio_abi = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
-        .root_source_file = b.path("src/gpio_stub_abi.zig"),
+        .root_source_file = b.path("src/gpio_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -106,29 +106,29 @@ pub fn build(b: *std.Build) void {
     });
     const uart_abi = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
-        .root_source_file = b.path("src/uart_stub_abi.zig"),
+        .root_source_file = b.path("src/uart_stub.zig"),
         .target = target,
         .optimize = optimize,
     });
     uart_abi.addImport("uart_stub", uart_stub);
     const ops_abi = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = fw_if_api_mod }},
-        .root_source_file = b.path("src/clock_stub_ops_abi.zig"),
+        .root_source_file = b.path("src/clock_stub_ops.zig"),
         .target = target,
         .optimize = optimize,
     });
-    ops_abi.addImport("clock_stub_abi", stub_abi);
+    ops_abi.addImport("clock_stub_unit", stub_abi);
 
-    const root_module = b.createModule(.{
+    const root_module = b.addModule("if_stub", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    root_module.addImport("clock_stub_abi", stub_abi);
-    root_module.addImport("clock_stub_ops_abi", ops_abi);
-    root_module.addImport("rng_stub_abi", rng_abi);
-    root_module.addImport("gpio_stub_abi", gpio_abi);
-    root_module.addImport("uart_stub_abi", uart_abi);
+    root_module.addImport("clock_stub_unit", stub_abi);
+    root_module.addImport("clock_stub_ops", ops_abi);
+    root_module.addImport("rng_stub_unit", rng_abi);
+    root_module.addImport("gpio_stub_unit", gpio_abi);
+    root_module.addImport("uart_stub_unit", uart_abi);
     root_module.addImport("i2c_bus_ops_stub", i2c_ops_stub);
     root_module.addImport("spi_bus_ops_stub", spi_ops_stub);
     root_module.addImport("blockdev_stub", blockdev_stub);
@@ -139,18 +139,18 @@ pub fn build(b: *std.Build) void {
     // freestanding targets, where the portability gate's --image-builds
     // phase picks it up on the default step; the host build is unchanged.
     // The image carries its own compiler_rt: it is a zig-native image, not
-    // a CMake-linked firmware link.
+    // a C-linked firmware link.
     if (target.result.os.tag == .freestanding) {
         const proof_module = b.createModule(.{
             .root_source_file = b.path("src/proof_image.zig"),
             .target = target,
             .optimize = optimize,
         });
-        proof_module.addImport("clock_stub_abi", stub_abi);
-        proof_module.addImport("clock_stub_ops_abi", ops_abi);
-        proof_module.addImport("rng_stub_abi", rng_abi);
-        proof_module.addImport("gpio_stub_abi", gpio_abi);
-        proof_module.addImport("uart_stub_abi", uart_abi);
+        proof_module.addImport("clock_stub_unit", stub_abi);
+        proof_module.addImport("clock_stub_ops", ops_abi);
+        proof_module.addImport("rng_stub_unit", rng_abi);
+        proof_module.addImport("gpio_stub_unit", gpio_abi);
+        proof_module.addImport("uart_stub_unit", uart_abi);
         proof_module.addImport("i2c_bus_ops_stub", i2c_ops_stub);
         proof_module.addImport("spi_bus_ops_stub", spi_ops_stub);
         proof_module.addImport("blockdev_stub", blockdev_stub);
@@ -194,8 +194,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     ops_test.addImport("clock_stub", clock_stub);
-    ops_test.addImport("clock_stub_abi", stub_abi);
-    ops_test.addImport("clock_stub_ops_abi", ops_abi);
+    ops_test.addImport("clock_stub_unit", stub_abi);
+    ops_test.addImport("clock_stub_ops", ops_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ops_test })).step);
 
     const rng_test = b.createModule(.{
@@ -204,7 +204,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     rng_test.addImport("rng_stub", rng_stub);
-    rng_test.addImport("rng_stub_abi", rng_abi);
+    rng_test.addImport("rng_stub_unit", rng_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = rng_test })).step);
 
     const gpio_test = b.createModule(.{
@@ -213,7 +213,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     gpio_test.addImport("gpio_stub", gpio_stub);
-    gpio_test.addImport("gpio_stub_abi", gpio_abi);
+    gpio_test.addImport("gpio_stub_unit", gpio_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = gpio_test })).step);
 
     const uart_test = b.createModule(.{
@@ -222,7 +222,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     uart_test.addImport("uart_stub", uart_stub);
-    uart_test.addImport("uart_stub_abi", uart_abi);
+    uart_test.addImport("uart_stub_unit", uart_abi);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = uart_test })).step);
 
     const seams_stub_test = b.createModule(.{
@@ -242,7 +242,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     smoke_obj_mod.addImport("fw_if_api", fw_if_api_mod);
-    smoke_obj_mod.addImport("clock_stub_abi", stub_abi);
+    smoke_obj_mod.addImport("clock_stub_unit", stub_abi);
     const smoke_obj = b.addObject(.{
         .name = "if_stub_smoke",
         .root_module = smoke_obj_mod,
@@ -255,7 +255,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         smoke_test_mod.addImport("fw_if_api", fw_if_api_mod);
-        smoke_test_mod.addImport("clock_stub_abi", stub_abi);
+        smoke_test_mod.addImport("clock_stub_unit", stub_abi);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = smoke_test_mod })).step);
     }
 
@@ -264,8 +264,8 @@ pub fn build(b: *std.Build) void {
         .linkage = .static,
         .root_module = root_module,
     });
-    // The host C test executables are linked by the system toolchain rather
-    // than by `zig cc`, so nothing else on that link line provides Zig's
+    // Host test binaries may link without `zig cc`,
+    // so bundle Zig's
     // runtime helpers.
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).

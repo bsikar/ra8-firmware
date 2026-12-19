@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the C ABI membrane. The `ra8_eth` seam and the four log entry
+//! Tests for the `ra8_net_pal` public layer. The `ra8_eth` seam and the four log entry
 //! points are declared extern by the library, so this file exports its own
 //! versions of them: the same link-time substitution the host C build makes
 //! against the fake Ethernet fixture, which means the membrane under test is

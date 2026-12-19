@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The image-tile cache of `inc/fw_tile_cache.h`: the third typed
+//! The image-tile cache of `fw_tile_cache`: the third typed
 //! facade over `fw_keycache`, and the sibling of the glyph atlas at a
 //! different scale. The tile key is the cache key, the decoded pixels are the
 //! cell payload, and the decoded width and height ride in the per-cell

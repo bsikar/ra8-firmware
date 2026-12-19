@@ -4,7 +4,7 @@
 //! Shared pure-Zig NimBLE C-ABI types and constants used by `nimble_compat`,
 //! `ble_hci_ra8_ble`, and `nimble_npl_threadx`.
 
-const tx = @import("tx_abi.zig");
+const tx = @import("tx_types.zig");
 
 pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;

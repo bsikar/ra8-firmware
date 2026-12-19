@@ -42,13 +42,9 @@ pub const Configuration = struct {
     /// debug level alone, no optimisation level and no NDEBUG, so a middleware
     /// port's `.S` units differ from the C units beside them in exactly this.
     asm_flags: []const []const u8,
-    /// What cmake/ra8_app/zig_libs.cmake builds a migrated Zig archive at for
-    /// this configuration. Since the single-mode change that is RA8_ZIG_OPTIMIZE's default for
-    /// all three: a Debug configure gets a ReleaseSmall archive unless the
-    /// configure passes -DRA8_ZIG_OPTIMIZE=, because -Doptimize=Debug emits a
-    /// compiler_rt the images cannot carry. An archive built at a different
-    /// optimisation than the listfile asks for is not the artifact CMake
-    /// links, which is what zig_archive_test holds these against.
+    /// Optimization mode used when building Zig static archives for ARM
+    /// firmware images. All configurations use ReleaseSmall so freestanding
+    /// images do not pull in Debug compiler_rt.
     zig_optimize: std.lang.OptimizeMode,
 };
 
@@ -294,10 +290,8 @@ test "the assembler set is not the C set" {
 }
 
 test "the Zig archive does not vary by configuration" {
-    // One mode for every configure, behind RA8_ZIG_OPTIMIZE. Held here
-    // as a property rather than three literals so that a row changed on its
-    // own fails, and zig_archive_test holds the whole set against the
-    // listfile's own text.
+    // One optimization mode for every configuration so a row changed on its
+    // own fails immediately.
     for (configurations) |configuration| {
         try std.testing.expectEqual(
             configurations[0].zig_optimize,

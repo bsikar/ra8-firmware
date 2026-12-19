@@ -10,7 +10,6 @@
 //!   install (default)     Copy the slice archives to the prefix path
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
-//!   test-c                Run the unmodified C suites against the Zig archives
 //!   test-zig              Run the Zig-native suites of the migrated libraries
 //!   test-soup             Compile vendored third-party C (xz-embedded) and run its C suite
 //!   netxduo-host          Compile first-party POSIX ThreadX compat + NetX Duo and run ra8_ipif
@@ -24,7 +23,6 @@
 //!   analysis              Prove every distinct command in the analysis database compiles a TU
 //!   shapes                Hold the committed app-shape ledger to ra8_add_app() declarations
 //!   parity                Print the slice manifest the CMake parity check reads
-//!   abi                   Prove the Zig-to-C ABI contract, negative controls included
 //!
 //! The `arm` step cross-builds every app in tests/zig_build_graph/app_table.zig
 //! (plus app_table_tail.zig and app_table_m85_txm.zig): RA8D2 and RA8P1
@@ -33,7 +31,6 @@
 
 const std = @import("std");
 pub const analysis = @import("tests/zig_build_graph/analysis.zig");
-pub const abi_contract = @import("tests/zig_build_graph/abi_contract.zig");
 pub const compile_db = @import("tests/zig_build_graph/compile_db.zig");
 pub const app_local = @import("tests/zig_build_graph/app_local.zig");
 pub const cpu1_image = @import("tests/zig_build_graph/cpu1_image.zig");
@@ -47,7 +44,6 @@ pub const pkg_path = @import("tests/zig_build_graph/pkg_path.zig");
 pub const ns_image = @import("tests/zig_build_graph/ns_image.zig");
 const ns_linker_script = @import("tests/zig_build_graph/ns_linker_script.zig");
 pub const command_surface = @import("tests/zig_build_graph/command_surface.zig");
-pub const zig_archive = @import("tests/zig_build_graph/zig_archive.zig");
 pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
 pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
@@ -105,9 +101,8 @@ pub fn build(b: *std.Build) void {
         .{ build_type_name, build_type.names(b.allocator) },
     );
     const app_filter = b.option([]const u8, "app", "Build only the named firmware app in arm");
-    const suite_filter = b.option([]const u8, "suite", "Run only the named C host suite in test-c");
     const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
-    const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for test-c and host-tests");
+    const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for host-tests");
     const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
     const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
     const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
@@ -127,9 +122,7 @@ pub fn build(b: *std.Build) void {
     arm.full_nsc_surface = full_nsc_surface;
 
     const test_step = b.step("test", "Build and run the whole migrated-library slice");
-    const c_test_step = b.step("test-c", "Run the unmodified C suites against the Zig archives");
     const zig_test_step = b.step("test-zig", "Run the Zig-native suites of the migrated libraries");
-    test_step.dependOn(c_test_step);
     test_step.dependOn(zig_test_step);
 
     // The graph's own Zig tests. Everything this file encodes that a directory
@@ -155,12 +148,6 @@ pub fn build(b: *std.Build) void {
     // This file and just/zig.just, so command_surface_test.zig can hold the
     // steps declared here to the recipes that expose them.
     command_surface.addSources(b, graph_test_module);
-    // And the cross-image wiring itself, which is where the archive request
-    // lives since RA8FW-362 split it out of this file: the same rule has to read
-    // the file that actually asks for the archive, not the one that used to.
-    graph_test_module.addAnonymousImport("cross_image_source", .{
-        .root_source_file = b.path("tests/zig_build_graph/cross_image.zig"),
-    });
     // The committed app-shape ledger and the listfile that declares
     // ra8_add_app()'s keywords, so app_shapes_test.zig holds the cross-built
     // table to every kind of app the tree actually has.
@@ -227,10 +214,6 @@ pub fn build(b: *std.Build) void {
     });
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
-
-    if (suite_filter) |wanted| {
-        c_test_step.dependOn(&b.addFail(b.fmt("ra8: -Dsuite={s} is not in the C host suite table (0 legacy C suites remain)", .{wanted})).step);
-    }
 
     const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb) and run their suites");
     vendored_soup.addSuite(b, soup_step, target, optimize);
@@ -357,10 +340,6 @@ pub fn build(b: *std.Build) void {
     print_soup.addArg(vendored_soup.slice.porting_header);
     print_soup.addArg(vendored_soup.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
-
-    const abi_step = b.step("abi", "Prove migrated Zig libraries export their public C ABI headers");
-    abi_contract.add(b, abi_step, target, optimize);
-    test_step.dependOn(abi_step);
 
     // The analysis-input slice's own manifest row: the database, where it
     // lands, and how many compile commands it carries. A row that read "-"

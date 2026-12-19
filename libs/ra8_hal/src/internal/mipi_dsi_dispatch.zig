@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI DSI-2 interrupt dispatch (RA8FW-658): the per-class trampolines
-//! (sequence channels 0/1, video, receive, fatal, PHY) and the ISR fan-out,
-//! ported from ra8_mipi_dsi_dispatch.c. Each trampoline reads its status
+//! (sequence channels 0/1, video, receive, fatal, PHY) and the ISR fan-out.
+//! Each trampoline reads its status
 //! register, writes the defined bits back to the clear register, then hands
 //! the captured mask to `dsi.notify`. Registers go through a `dsi` ops value
 //! (offsets from the DSI base) so host tests can use a fake.

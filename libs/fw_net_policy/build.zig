@@ -16,8 +16,8 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_net_urlguard_abi.zig"),
+    const library_module = b.addModule("fw_net_policy", .{
+        .root_source_file = b.path("src/urlguard.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

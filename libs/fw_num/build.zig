@@ -15,8 +15,12 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    _ = b.addModule("fw_num", .{
+        .root_source_file = b.path("src/internal/decimal.zig"),
+    });
+
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_num_abi.zig"),
+        .root_source_file = b.path("src/fw_num.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -34,7 +38,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig fw_num tests");
     const test_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_num_abi.zig"),
+        .root_source_file = b.path("src/fw_num.zig"),
         .target = target,
         .optimize = optimize,
     });

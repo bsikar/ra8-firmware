@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host unit tests for the minimal SVG subset.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_svg.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

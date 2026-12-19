@@ -1,6 +1,6 @@
 //! Touch, switch, battery polling, and figure-zoom interaction for ereader_ui.
 
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const pageturn = @import("er_pageturn.zig");
 const screens = @import("ereader_ui_screens.zig");

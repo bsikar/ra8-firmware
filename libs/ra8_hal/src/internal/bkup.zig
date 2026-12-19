@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! VBATT battery backup domain (HUM Ch 12), RA8FW-601. Pure register
-//! sequences; the C ABI and the domain's shared state live in bkup_abi.zig.
+//! sequences; the HAL export and the domain's shared state live in bkup.zig.
 //! `regs` provides read8/write8(off), read32/write32(off) and prcr(u16);
 //! `c` provides the log lines, the VBAE settle spin and the shared state.
 

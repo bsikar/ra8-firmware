@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host Audio 1.0 class driver (was ra8_usb_haud.c).
+//! USB host Audio 1.0 class driver.
 
 const hc = @import("usb_host_ctrl.zig");
 

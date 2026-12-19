@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA default open: rings, queues, bring-up and the J-Link step trails
-//! (RA8FW-859, was ra8_eth_gwca_default.c). Exports live in
-//! src/eth_gwca_open_abi.zig. `hw` supplies init(), initRing(...),
+//! (RA8FW-859). Exports live in
+//! src/eth_gwca_open.zig. `hw` supplies init(), initRing(...),
 //! attachBuffers(...), bringUp(...), setMode(opc), configureQueue(...),
 //! reloadQueue(qi), setPreStep(v), setOpenStep(v), nullPtr(msg) and
 //! fail(msg, code), which logs msg plus error_val "Error" and returns code.

@@ -468,7 +468,7 @@ pub const glyph = struct {
     pub const msb_index: u32 = 7;
 };
 
-/// `fw_gfx_font_t` from `inc/fw_gfx_font.h`. Callers pass a pointer to one
+/// `fw_gfx_font_t` from `fw_gfx_font`. Callers pass a pointer to one
 /// of these and the bundled 8x16 table is still a C object, so this layout is
 /// ABI and is pinned below. `-fshort-enums` cannot reach it: every field after
 /// the pointer is a plain `uint8_t`.

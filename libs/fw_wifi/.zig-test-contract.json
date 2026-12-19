@@ -6,8 +6,8 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/c6link.zig",
-    "src/fw_wifi_abi.zig",
-    "src/fw_wifi_c6link_abi.zig",
+    "src/wifi.zig",
+    "src/wifi_c6link.zig",
     "src/fw_wifi_types.zig",
     "tests/abi_test.zig",
     "tests/log_fixture.zig"

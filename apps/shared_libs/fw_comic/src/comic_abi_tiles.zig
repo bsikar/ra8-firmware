@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI exports for `comic_tiles` (`inc/comic_tiles.h`).
+//! C ABI exports for `comic_tiles` (`comic_tiles`).
 
 const t = @import("comic_types");
 const tiles = @import("comic_tiles.zig");

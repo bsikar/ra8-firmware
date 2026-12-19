@@ -4,7 +4,7 @@
 //! The ra8_flash runtime state owned by ra8_flash.c (ra8_flash_internal.h),
 //! shared by the flash *_abi.zig units. Declarations only.
 
-const common = @import("abi_common.zig");
+const common = @import("hal_common.zig");
 
 const Callback = *const fn (?*const anyopaque) callconv(.c) void;
 

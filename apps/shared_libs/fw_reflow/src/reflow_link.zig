@@ -20,18 +20,18 @@
 //!
 //! @since 0.1.0
 
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 
-// ---- Constants (inc/ra8_err.h, inc/reflow_types.h) ----
+// ---- Constants (ra8_err, reflow_types) ----
 
 const k_ra8_ok: c_int = 0;
 const k_ra8_err_invalid_arg: c_int = 0x103;
 const k_ra8_err_not_found: c_int = 0x106;
 const k_ra8_err_null_ptr: c_int = 0x504;
 
-/// Classification of an in-content `<a href>` target (inc/reflow_types.h).
+/// Classification of an in-content `<a href>` target.
 pub const k_reflow_href_empty: u8 = 0;
 pub const k_reflow_href_fragment: u8 = 1;
 pub const k_reflow_href_chapter: u8 = 2;

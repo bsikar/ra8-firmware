@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure CEU capture controller logic (HUM Ch 60) paired with ceu_abi.zig.
+//! Pure CEU capture controller logic (HUM Ch 60) paired with ceu.zig.
 
 const ceu_regs = @import("ceu_init_regs.zig");
 const dma = @import("dma.zig");

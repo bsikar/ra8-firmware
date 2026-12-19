@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Unit tests for `apps/shared_libs/fw_reflow/src/reflow_tokenize.c`.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_tokenize.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

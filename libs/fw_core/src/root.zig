@@ -9,15 +9,15 @@
 //! Referencing each membrane is what pulls its exports into the archive.
 
 comptime {
-    _ = @import("pin_validator_abi");
-    _ = @import("time_interface_systick_abi");
-    _ = @import("time_abi");
-    _ = @import("log_abi");
-    _ = @import("decomp_abi");
-    _ = @import("crashlog_abi");
-    _ = @import("error_sink_abi");
-    _ = @import("infrastructure_abi");
-    _ = @import("sbrk_trap_abi");
-    _ = @import("boot_region_abi");
-    _ = @import("secure_abi");
+    _ = @import("pin_validator_unit");
+    _ = @import("time_interface_systick_unit");
+    _ = @import("time_unit");
+    _ = @import("log_unit");
+    _ = @import("decomp_unit");
+    _ = @import("crashlog_unit");
+    _ = @import("error_sink");
+    _ = @import("infrastructure_unit");
+    _ = @import("sbrk_trap_unit");
+    _ = @import("boot_region_unit");
+    _ = @import("secure_unit");
 }

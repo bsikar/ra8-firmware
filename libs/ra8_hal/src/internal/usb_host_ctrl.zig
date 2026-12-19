@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Synchronous polled host control-transfer engine (SETUP + DATA + STATUS)
-//! and non-blocking DCP OUT arm/read (was ra8_usb_host_ctrl.c).
+//! and non-blocking DCP OUT arm/read.
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;

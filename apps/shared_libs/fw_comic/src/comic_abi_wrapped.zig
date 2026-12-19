@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI export for `comic_open_wrapped` (`inc/comic.h`).
+//! C ABI export for `comic_open_wrapped` (`comic`).
 
 const t = @import("comic_types");
 const wrapped = @import("comic_wrapped.zig");

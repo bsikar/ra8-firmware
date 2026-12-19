@@ -4,7 +4,7 @@
 //! Layout and typing core for `fw_keyboard`, the iOS-style on-screen
 //! keyboard. Everything here is pure: the caller owns the layout and the text
 //! buffer, nothing is allocated, and the only outside dependency is the
-//! rectangle hit test, which arrives as a function pointer so the ABI membrane
+//! rectangle hit test, which arrives as a function pointer so the exported API
 //! can bind it to `fw_ui_rect_contains` while these tests bind a local copy.
 //!
 //! The half-unit grid is the whole geometry model: each row is 20 half-units

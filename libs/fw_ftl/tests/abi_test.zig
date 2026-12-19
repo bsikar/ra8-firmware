@@ -1,4 +1,4 @@
-//! Tests for the fw_ftl C ABI membrane, driven over a fake underlying
+//! Tests for the fw_ftl exported API, driven over a fake underlying
 //! erase-before-write block device. The fake counts erases, programs and
 //! syncs, and can be told to fail a specific operation, so the guard order,
 //! the copy-on-write relocation and the error propagation are all exercised
@@ -142,7 +142,7 @@ const Rig = struct {
 };
 
 test "layout: the handle matches the C ABI" {
-    // inc/fw_ftl.h declares eleven fields: five pointers (raw, map, pblocks,
+    // fw_ftl declares eleven fields: five pointers (raw, map, pblocks,
     // scratch, checkpoint) then ck_bytes, logical_blocks, physical_blocks,
     // reserved_lba, reserved_blocks, erase_value. These offsets are read off
     // that header, not off the Zig struct, which is the whole point: the

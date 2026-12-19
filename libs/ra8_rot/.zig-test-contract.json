@@ -6,21 +6,21 @@
     "src/internal/dfu_decrypt.zig"
   ],
   "covered_sources": [
-    "src/antirollback_abi.zig",
-    "src/dfu_decrypt_abi.zig",
-    "src/enc_key_abi.zig",
+    "src/antirollback.zig",
+    "src/dfu_decrypt.zig",
+    "src/enc_key.zig",
     "src/internal/antirollback.zig",
     "src/internal/dfu_decrypt.zig",
     "src/internal/enc_key.zig",
     "src/internal/rot.zig",
     "src/root.zig",
-    "src/rot_abi.zig"
+    "src/rot.zig"
   ],
   "standalone_source_args": {
-    "src/antirollback_abi.zig": [
+    "src/antirollback.zig": [
       "--dep",
       "antirollback",
-      "-Mroot=src/antirollback_abi.zig",
+      "-Mroot=src/antirollback.zig",
       "-Mantirollback=src/internal/antirollback.zig"
     ],
     "src/internal/dfu_decrypt.zig": [
@@ -29,43 +29,43 @@
       "-Mroot=src/internal/dfu_decrypt.zig",
       "-Menc_key=src/internal/enc_key.zig"
     ],
-    "src/dfu_decrypt_abi.zig": [
+    "src/dfu_decrypt.zig": [
       "--dep",
       "dfu_decrypt",
-      "-Mroot=src/dfu_decrypt_abi.zig",
+      "-Mroot=src/dfu_decrypt.zig",
       "--dep",
       "enc_key",
       "-Mdfu_decrypt=src/internal/dfu_decrypt.zig",
       "-Menc_key=src/internal/enc_key.zig"
     ],
-    "src/enc_key_abi.zig": [
+    "src/enc_key.zig": [
       "--dep",
       "enc_key",
-      "-Mroot=src/enc_key_abi.zig",
+      "-Mroot=src/enc_key.zig",
       "-Menc_key=src/internal/enc_key.zig"
     ],
     "src/root.zig": [
       "--dep",
-      "rot_abi",
+      "rot_api",
       "--dep",
-      "antirollback_abi",
+      "antirollback_api",
       "--dep",
-      "enc_key_abi",
+      "enc_key_api",
       "--dep",
-      "dfu_decrypt_abi",
+      "dfu_decrypt_api",
       "-Mroot=src/root.zig",
       "--dep",
       "rot",
-      "-Mrot_abi=src/rot_abi.zig",
+      "-Mrot_api=src/rot.zig",
       "--dep",
       "antirollback",
-      "-Mantirollback_abi=src/antirollback_abi.zig",
+      "-Mantirollback_api=src/antirollback.zig",
       "--dep",
       "enc_key",
-      "-Menc_key_abi=src/enc_key_abi.zig",
+      "-Menc_key_api=src/enc_key.zig",
       "--dep",
       "dfu_decrypt",
-      "-Mdfu_decrypt_abi=src/dfu_decrypt_abi.zig",
+      "-Mdfu_decrypt_api=src/dfu_decrypt.zig",
       "-Mrot=src/internal/rot.zig",
       "-Mantirollback=src/internal/antirollback.zig",
       "-Menc_key=src/internal/enc_key.zig",
@@ -73,10 +73,10 @@
       "enc_key",
       "-Mdfu_decrypt=src/internal/dfu_decrypt.zig"
     ],
-    "src/rot_abi.zig": [
+    "src/rot.zig": [
       "--dep",
       "rot",
-      "-Mroot=src/rot_abi.zig",
+      "-Mroot=src/rot.zig",
       "-Mrot=src/internal/rot.zig"
     ]
   },

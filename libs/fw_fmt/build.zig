@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_fmt`: portable callback-driven streaming JOF and RABOOK
-//! engines plus the byte-stream contract headers (`inc/fw_fmt_io.h` and
-//! `inc/fw_fmt_stream.h`).
+//! engines plus the byte-stream contract headers (`fw_fmt_io` and
+//! `fw_fmt_stream`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -25,7 +25,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "fw_imgdec", .module = imgdec_mod },
             .{ .name = "fw_webp", .module = webp_mod },
         },
-        .root_source_file = b.path("src/internal/c_abi.zig"),
+        .root_source_file = b.path("src/internal/types.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -89,7 +89,7 @@ pub fn build(b: *std.Build) void {
     verify_mod.addImport("source_io", source_io_mod);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_fmt_abi.zig"),
+        .root_source_file = b.path("src/fw_fmt.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -102,7 +102,7 @@ pub fn build(b: *std.Build) void {
     library_module.addImport("verify", verify_mod);
 
     const fw_fmt_mod = b.addModule("fw_fmt", .{
-        .root_source_file = b.path("src/fw_fmt.zig"),
+        .root_source_file = b.path("src/fw_fmt_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -131,12 +131,6 @@ pub fn build(b: *std.Build) void {
         .root_module = smoke_module,
     });
     b.default_step.dependOn(&smoke.step);
-
-    b.default_step.dependOn(&b.addInstallDirectory(.{
-        .source_dir = b.path("inc"),
-        .install_dir = .header,
-        .install_subdir = "",
-    }).step);
 
     const mocks_mod = b.createModule(.{
         .root_source_file = b.path("tests/test_mocks.zig"),

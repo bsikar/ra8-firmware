@@ -6,14 +6,14 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
-    "src/ra8_mpu_abi.zig",
+    "src/mpu.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/ra8_mpu_abi.zig": [
+    "src/mpu.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/ra8_mpu_abi.zig",
+      "-Mroot=src/mpu.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/host/firmware_report/tests/src/test_abi.c`.
+//! Lifecycle and invalid-query tests for `firmware_report` API.
 
 const std = @import("std");
-const abi = @import("abi");
+const abi = @import("api");
 
 test "firmware_report ABI lifecycle and invalid query isolation" {
     const input = [_]u8{ 0, 0xff, 7 };

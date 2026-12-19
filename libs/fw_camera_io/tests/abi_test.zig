@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! End-to-end tests for the ABI membrane. This root defines the library's two
+//! End-to-end tests for the exported API. This root defines the library's two
 //! link-time seams itself, so the exported bridge is driven for real: the
 //! codec and the sink here ARE the symbols the archive resolves against.
 

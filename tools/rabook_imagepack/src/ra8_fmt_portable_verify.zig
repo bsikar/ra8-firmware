@@ -7,7 +7,7 @@
 //! PPM transaction. All owned descriptors are closed on every path.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const arena_mod = abi.fw_mem.arena;
 const internal = @import("internal_types");

@@ -5,7 +5,7 @@
 //! whitespace/entity/UTF-8 scanning, tag classification, and the
 //! text-pool / token-pool emit helpers.
 //!
-//! Zig port of reflow_tokenize_lex.c (RA8FW-1214). Companion unit to
+//! Pure-Zig lexer (RA8FW-1214). Companion unit to
 //! reflow_tokenize.zig: it collects the leaf scanning routines that do not
 //! touch the tokenizer's mutable element-stack context. XHTML-whitespace
 //! classification, UTF-8 encode/decode, numeric/named entity decoding, tag
@@ -20,7 +20,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 

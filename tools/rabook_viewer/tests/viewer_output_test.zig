@@ -7,7 +7,7 @@
 //! raw-descriptor adapter maps a closed pipe to a canonical error.
 
 const std = @import("std");
-const abi = @import("viewer_abi");
+const abi = @import("viewer_api");
 const posix = @import("ra8_posix");
 
 const k_test_capture_bytes: usize = 1024;

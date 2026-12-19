@@ -182,9 +182,6 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
 
         for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
-        if (spec.needs_ble) {
-            paths.addBleIncludes(test_mod, ctx.bundle.zig_archives.ra8_ble_host_dep);
-        }
 
         if (spec.wrap_symbols.len > 0) {
             test_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);

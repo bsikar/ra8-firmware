@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig package surface for `libs/if`: exposes all peripheral facades
-//! and shared filesystem ABI types without exporting C ABI symbols.
+//! and shared filesystem ABI types without exporting ABI symbols.
 
 pub const err = @import("internal/root.zig");
 pub const path = @import("internal/path.zig");

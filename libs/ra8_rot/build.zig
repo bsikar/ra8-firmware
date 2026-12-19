@@ -22,19 +22,19 @@ const units = [_]struct {
 }{
     .{
         .name = "rot",
-        .abi_source = "src/rot_abi.zig",
+        .abi_source = "src/rot.zig",
     },
     .{
         .name = "antirollback",
-        .abi_source = "src/antirollback_abi.zig",
+        .abi_source = "src/antirollback.zig",
     },
     .{
         .name = "enc_key",
-        .abi_source = "src/enc_key_abi.zig",
+        .abi_source = "src/enc_key.zig",
     },
     .{
         .name = "dfu_decrypt",
-        .abi_source = "src/dfu_decrypt_abi.zig",
+        .abi_source = "src/dfu_decrypt.zig",
     },
 };
 
@@ -61,6 +61,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     var enc_key_mod: ?*std.Build.Module = null;
+    var rot_api_mod: ?*std.Build.Module = null;
+    var enc_key_api_mod: ?*std.Build.Module = null;
 
     inline for (units) |unit| {
         const logic = b.createModule(.{
@@ -81,14 +83,22 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         });
         abi.addImport(unit.name, logic);
+        if (comptime std.mem.eql(u8, unit.name, "rot")) {
+            rot_api_mod = abi;
+        }
+        if (comptime std.mem.eql(u8, unit.name, "enc_key")) {
+            enc_key_api_mod = abi;
+        }
         if (comptime std.mem.eql(u8, unit.name, "dfu_decrypt")) {
             abi.addImport("enc_key", enc_key_mod.?);
+            abi.addImport("rot_api", rot_api_mod.?);
+            abi.addImport("enc_key_api", enc_key_api_mod.?);
         }
         abi.addImport("fw_core", core_mod);
         abi.addImport("ra8_hal", hal_mod);
         abi.addImport("fw_psa_crypto", psa_mod);
         abi.addImport("ra8_rot", rot_facade);
-        root_module.addImport(b.fmt("{s}_abi", .{unit.name}), abi);
+        root_module.addImport(b.fmt("{s}_api", .{unit.name}), abi);
 
         root_module.addImport(unit.name, logic);
         const tests = b.addTest(.{ .root_module = logic });

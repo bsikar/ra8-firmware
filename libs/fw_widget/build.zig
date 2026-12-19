@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_widget`, which is now Zig end to end. The library's
-//! public C ABI (`inc/fw_widget.h`) is unchanged; this archive carries the
+//! public C ABI (`fw_widget`) is unchanged; this archive carries the
 //! module-private paint helpers that `src/fw_widget_internal.h` declares,
 //! nine leaf widgets, the container panel that nests them into a tree, and
 //! the flat container ops every one of them dispatches through. No C
@@ -26,7 +26,7 @@ pub fn build(b: *std.Build) void {
     debug_build_options.addOption(usize, "widget_debug_record_cap", debug_record_cap);
 
     const exported_debug = b.addModule("debug", .{
-        .root_source_file = b.path("src/widget_debug_abi.zig"),
+        .root_source_file = b.path("src/widget_debug.zig"),
     });
     exported_debug.addOptions("build_options", debug_build_options);
 
@@ -42,7 +42,7 @@ pub fn build(b: *std.Build) void {
     const ui_core_mod = ui_dep.module("core");
 
     const exported_widget = b.addModule("fw_widget", .{
-        .root_source_file = b.path("src/fw_widget_abi.zig"),
+        .root_source_file = b.path("src/fw_widget.zig"),
         .imports = &.{ .{ .name = "debug", .module = exported_debug }, .{ .name = "fw_core", .module = core_mod }, .{ .name = "fw_box_core", .module = box_core_mod }, .{ .name = "fw_ui_core", .module = ui_core_mod } },
     });
     const exported_panel_paint = b.addModule("panel_paint", .{
@@ -50,7 +50,7 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "fw_gfx", .module = gfx_module }},
     });
     _ = b.addModule("widget_paint_abi", .{
-        .root_source_file = b.path("src/widget_paint_abi.zig"),
+        .root_source_file = b.path("src/widget_paint.zig"),
     });
     _ = b.addModule("fw_widget_host", .{
         .root_source_file = b.path("src/host_package.zig"),
@@ -64,7 +64,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const debug_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_debug_abi.zig"),
+        .root_source_file = b.path("src/widget_debug.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -74,7 +74,7 @@ pub fn build(b: *std.Build) void {
         .name = "fw_widget",
         .linkage = .static,
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/fw_widget_abi.zig"),
+            .root_source_file = b.path("src/fw_widget.zig"),
             .target = target,
             .optimize = optimize,
         }),
@@ -97,7 +97,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_paint_abi.zig"),
+        .root_source_file = b.path("src/widget_paint.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -119,7 +119,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const label_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_label_abi.zig"),
+        .root_source_file = b.path("src/widget_label.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -135,7 +135,7 @@ pub fn build(b: *std.Build) void {
     const label_tests = b.addTest(.{ .root_module = label_test_module });
 
     const button_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_button_abi.zig"),
+        .root_source_file = b.path("src/widget_button.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -163,7 +163,7 @@ pub fn build(b: *std.Build) void {
     host_paint_module.addImport("fw_gfx", gfx_module);
     host_render_test_module.addImport("host", host_paint_module);
     const host_render_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_widget_abi.zig"),
+        .root_source_file = b.path("src/fw_widget.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -264,7 +264,7 @@ pub fn build(b: *std.Build) void {
     gfx_module_test_module.addImport("fw_gfx", gfx_module);
     const gfx_module_tests = b.addTest(.{ .root_module = gfx_module_test_module });
     const toggle_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_toggle_abi.zig"),
+        .root_source_file = b.path("src/widget_toggle.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -280,7 +280,7 @@ pub fn build(b: *std.Build) void {
     const toggle_tests = b.addTest(.{ .root_module = toggle_test_module });
 
     const segmented_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_segmented_abi.zig"),
+        .root_source_file = b.path("src/widget_segmented.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -296,7 +296,7 @@ pub fn build(b: *std.Build) void {
     const segmented_tests = b.addTest(.{ .root_module = segmented_test_module });
 
     const progress_bar_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_progress_bar_abi.zig"),
+        .root_source_file = b.path("src/widget_progress_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -312,7 +312,7 @@ pub fn build(b: *std.Build) void {
     const progress_bar_tests = b.addTest(.{ .root_module = progress_bar_test_module });
 
     const level_bar_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_level_bar_abi.zig"),
+        .root_source_file = b.path("src/widget_level_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -328,7 +328,7 @@ pub fn build(b: *std.Build) void {
     const level_bar_tests = b.addTest(.{ .root_module = level_bar_test_module });
 
     const status_bar_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_status_bar_abi.zig"),
+        .root_source_file = b.path("src/widget_status_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -344,7 +344,7 @@ pub fn build(b: *std.Build) void {
     const status_bar_tests = b.addTest(.{ .root_module = status_bar_test_module });
 
     const toolbar_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_toolbar_abi.zig"),
+        .root_source_file = b.path("src/widget_toolbar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -360,7 +360,7 @@ pub fn build(b: *std.Build) void {
     const toolbar_tests = b.addTest(.{ .root_module = toolbar_test_module });
 
     const keyboard_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_keyboard_abi.zig"),
+        .root_source_file = b.path("src/widget_keyboard.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -376,7 +376,7 @@ pub fn build(b: *std.Build) void {
     const keyboard_tests = b.addTest(.{ .root_module = keyboard_test_module });
 
     const nav_bar_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_nav_bar_abi.zig"),
+        .root_source_file = b.path("src/widget_nav_bar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -392,7 +392,7 @@ pub fn build(b: *std.Build) void {
     const nav_bar_tests = b.addTest(.{ .root_module = nav_bar_test_module });
 
     const panel_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_panel_abi.zig"),
+        .root_source_file = b.path("src/widget_panel.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -410,7 +410,7 @@ pub fn build(b: *std.Build) void {
     const panel_tests = b.addTest(.{ .root_module = panel_test_module });
 
     const reflow_view_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_reflow_view_abi.zig"),
+        .root_source_file = b.path("src/widget_reflow_view.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -426,7 +426,7 @@ pub fn build(b: *std.Build) void {
     const reflow_view_tests = b.addTest(.{ .root_module = reflow_view_test_module });
 
     const pager_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_pager_abi.zig"),
+        .root_source_file = b.path("src/widget_pager.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -442,7 +442,7 @@ pub fn build(b: *std.Build) void {
     pager_test_module.addImport("abi", pager_module);
 
     const core_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_core_abi.zig"),
+        .root_source_file = b.path("src/widget_core.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -486,7 +486,7 @@ pub fn build(b: *std.Build) void {
     const paint_ops_tests = b.addTest(.{ .root_module = paint_ops_test_module });
 
     const image_widget_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_image_abi.zig"),
+        .root_source_file = b.path("src/widget_image_widget.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -502,7 +502,7 @@ pub fn build(b: *std.Build) void {
     const image_widget_tests = b.addTest(.{ .root_module = image_widget_test_module });
 
     const book_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_book_abi.zig"),
+        .root_source_file = b.path("src/widget_book.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -519,7 +519,7 @@ pub fn build(b: *std.Build) void {
 
     const run_host_render_tests = b.addRunArtifact(host_render_tests);
     const list_module = b.createModule(.{
-        .root_source_file = b.path("src/widget_list_abi.zig"),
+        .root_source_file = b.path("src/widget_list.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -603,7 +603,7 @@ fn addArmLayoutCheck(b: *std.Build, test_step: *std.Build.Step, arm_gfx_mod: *st
         .name = "fw_widget_arm_layout",
         .linkage = .static,
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/fw_widget_abi.zig"),
+            .root_source_file = b.path("src/fw_widget.zig"),
             .target = arm,
             .optimize = .small,
             .imports = &.{

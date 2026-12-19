@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_sdmmc_spi`: the SPI-mode SD card driver core and
-//! exported ABI membrane.
+//! exported driver entry points.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_sdmmc_spi_abi.zig"),
+        .root_source_file = b.path("src/sdmmc_spi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) void {
 
     const abi_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_sdmmc_spi_abi.zig"),
+        .root_source_file = b.path("src/sdmmc_spi.zig"),
         .target = target,
         .optimize = optimize,
     });

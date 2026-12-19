@@ -41,7 +41,7 @@ comptime {
     std.debug.assert(@offsetOf(WireMsg, "tail_len") == 2 * @sizeOf(usize) + 4);
 }
 
-/// The backend the veneer forwards to, as the C ABI links it out of
+/// The backend the veneer forwards to, as the ABI links it out of
 /// libfw_app.a. Same contract as `ra8_appimg_verify_fn`: only
 /// k_ra8_ok admits.
 pub extern fn ra8_appimg_ed25519_verify(

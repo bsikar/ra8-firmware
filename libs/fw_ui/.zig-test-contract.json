@@ -5,7 +5,7 @@
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/fw_ui_abi.zig",
+    "src/fw_ui.zig",
     "tests/abi_test.zig"
   ],
   "minimum_tests": 10

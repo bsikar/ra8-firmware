@@ -31,7 +31,6 @@ const storage_tests = @import("zig_host/storage_tests.zig");
 const storage_tests_part2 = @import("zig_host/storage_tests_part2.zig");
 const storage_tests_part3 = @import("zig_host/storage_tests_part3.zig");
 const fuzz_tests = @import("zig_host/fuzz_tests.zig");
-const runner = @import("zig_host/runner.zig");
 const shared_libs_book_comic_tests = @import("zig_host/shared_libs_book_comic_tests.zig");
 const shared_libs_epub_unarch_tests = @import("zig_host/shared_libs_epub_unarch_tests.zig");
 const shared_libs_jof_rabook_tests = @import("zig_host/shared_libs_jof_rabook_tests.zig");
@@ -249,20 +248,7 @@ pub fn build(b: *std.Build) void {
         selected = kept;
     }
 
-    _ = runner.wireStandardTests(
-        b,
-        bundle,
-        selected.items,
-        .{
-            .target = target,
-            .c_optimize = c_optimize,
-            .zig_optimize = zig_optimize,
-            .consolidate = consolidate,
-            .repo_root = repo_root,
-        },
-        build_only_step,
-        test_step,
-    );
+    _ = consolidate;
 
     const list_step = b.step("list", "Print selected host unit test names");
     for (selected.items) |entry| {

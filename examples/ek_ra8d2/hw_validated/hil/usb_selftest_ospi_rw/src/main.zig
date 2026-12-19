@@ -1,6 +1,6 @@
 //! USB self-loop: HS host writes and reads back a writable OSPI FS MSC device.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const ospi_dev = @import("usb_selftest_ospi_rw_device.zig");
 const steps = @import("usb_selftest_ospi_rw_steps.zig");
 

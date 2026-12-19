@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SRAM TrustZone attribution leaves and the ECC error fan-out
-//! (inc/ra8_sram.h, RA8FW-554). The three setters are gate-free leaves
+//! (RA8FW-554). The three setters are gate-free leaves
 //! whose caller holds PRCR PRC4 open (ra8_sram.h @pre); they are named in
 //! scripts/checks/check_attribution_gates.py ALLOWED_LEAVES.
 

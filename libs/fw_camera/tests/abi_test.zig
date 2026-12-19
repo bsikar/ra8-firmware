@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the C ABI membrane in `src/fw_camera_abi.zig`: the guard order
+//! Tests for the exported API in `src/camera.zig`: the guard order
 //! of all five exported symbols, the `ra8_err_t` each fault maps to, and the
 //! post-dispatch contract checks a misbehaving backend can violate. The
 //! injected vtables mirror the fault-injecting rows in

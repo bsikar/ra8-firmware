@@ -10,7 +10,7 @@
 //! loops.
 
 const vocab = @import("vocab.zig");
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const sniff_mod = @import("sniff.zig");
 
 const Fault = vocab.Fault;

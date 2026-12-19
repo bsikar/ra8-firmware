@@ -38,7 +38,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/epub_abi.zig"),
+        .root_source_file = b.path("src/epub.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     // exports, keeping core-only consumers decoupled from `fw_fs`.
     const fs_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_fs", .module = fs_mod }},
-        .root_source_file = b.path("src/epub_fs_abi.zig"),
+        .root_source_file = b.path("src/epub_fs.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -75,7 +75,7 @@ pub fn build(b: *std.Build) void {
     // consumer references the open/close entry points.
     const open_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/epub_open_abi.zig"),
+        .root_source_file = b.path("src/epub_open.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -89,7 +89,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig epub guard, fs-bridge and open tests");
     const test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_abi.zig"),
+        .root_source_file = b.path("src/epub.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -100,7 +100,7 @@ pub fn build(b: *std.Build) void {
 
     const fs_test_module_sut = b.createModule(.{
         .imports = &.{.{ .name = "fw_fs", .module = fs_mod }},
-        .root_source_file = b.path("src/epub_fs_abi.zig"),
+        .root_source_file = b.path("src/epub_fs.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -109,7 +109,7 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(fs_test).step);
     const open_test_module_sut = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/epub_open_abi.zig"),
+        .root_source_file = b.path("src/epub_open.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -122,7 +122,7 @@ pub fn build(b: *std.Build) void {
     // data never pulls the miniz or stbtt externs. The test step links
     // stub-driven miniz / zip-guard / stbtt / sfnt-guard stand-ins.
     const chapter_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_chapter_abi.zig"),
+        .root_source_file = b.path("src/epub_chapter.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -135,7 +135,7 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, chapter_library, &.{});
 
     const chapter_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_chapter_abi.zig"),
+        .root_source_file = b.path("src/epub_chapter.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -148,7 +148,7 @@ pub fn build(b: *std.Build) void {
     // an entry never pulls the miniz iterator externs. The test step links
     // stub-driven miniz locate/stat/iterator and sibling priv_* stand-ins.
     const entry_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_entry_abi.zig"),
+        .root_source_file = b.path("src/epub_entry.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -161,7 +161,7 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, entry_library, &.{});
 
     const entry_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_entry_abi.zig"),
+        .root_source_file = b.path("src/epub_entry.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -175,7 +175,7 @@ pub fn build(b: *std.Build) void {
     // fw_xml reader and decoder, which the epub XML shim and the TOC
     // TU both reach through the archive link.
     const xml_shim_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_xml_shim_abi.zig"),
+        .root_source_file = b.path("src/epub_xml.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -193,7 +193,7 @@ pub fn build(b: *std.Build) void {
     // replay true XML documents end to end rather than standing in for the
     // parser.
     const xml_shim_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_xml_shim_abi.zig"),
+        .root_source_file = b.path("src/epub_xml.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -212,7 +212,7 @@ pub fn build(b: *std.Build) void {
     // for the same pull granularity: a consumer that never parses a
     // navigation document never pulls the TOC TU.
     const toc_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_xml_toc_abi.zig"),
+        .root_source_file = b.path("src/epub_xml_toc.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -228,13 +228,13 @@ pub fn build(b: *std.Build) void {
     // The TOC test links the real fw_xml reader and the real shim helpers,
     // so the tests replay true NCX and nav documents end to end.
     const toc_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_xml_toc_abi.zig"),
+        .root_source_file = b.path("src/epub_xml_toc.zig"),
         .target = target,
         .optimize = optimize,
     });
     toc_test_module_sut.addImport("fw_xml", xml_mod);
     const toc_shim_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_xml_shim_abi.zig"),
+        .root_source_file = b.path("src/epub_xml.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -255,7 +255,7 @@ pub fn build(b: *std.Build) void {
     // same pull granularity: its exports only load when a consumer wires the
     // miniz callbacks through the arena descriptor.
     const miniz_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_miniz_alloc_abi.zig"),
+        .root_source_file = b.path("src/epub_miniz_alloc.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -270,7 +270,7 @@ pub fn build(b: *std.Build) void {
     // The allocator test needs no stand-ins: the TU has no externs, so the
     // tests drive a real workspace end to end.
     const miniz_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_miniz_alloc_abi.zig"),
+        .root_source_file = b.path("src/epub_miniz_alloc.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -282,7 +282,7 @@ pub fn build(b: *std.Build) void {
     // the binder registration pair and jof_produce) only load when a consumer
     // calls `epub_tile_binder_import`, so an epub-only app never pulls `fw_jof`.
     const img_import_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_img_import_abi.zig"),
+        .root_source_file = b.path("src/epub_img_import.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -297,7 +297,7 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, img_import_library, &.{});
 
     const img_import_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/epub_img_import_abi.zig"),
+        .root_source_file = b.path("src/epub_img_import.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -315,7 +315,7 @@ pub fn build(b: *std.Build) void {
     // never links jof keeps the same link surface the empty C translation
     // unit gave it.
     const img_tiles_module = b.createModule(.{
-        .root_source_file = b.path("src/epub_img_tiles_abi.zig"),
+        .root_source_file = b.path("src/epub_img_tiles.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -332,7 +332,7 @@ pub fn build(b: *std.Build) void {
 
     const img_tiles_test_module_sut = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/epub_img_tiles_abi.zig"),
+        .root_source_file = b.path("src/epub_img_tiles.zig"),
         .target = target,
         .optimize = optimize,
     });

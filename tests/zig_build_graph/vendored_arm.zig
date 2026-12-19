@@ -67,8 +67,6 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     var out: std.ArrayList([]const u8) = .empty;
     if (hasLib(libs, "fw_reflow")) {
         for ([_][]const u8{
-            "gen:fw_imgdec:stb_image_headers",
-            "gen:fw_ttf:stb_truetype_headers",
             "apps/shared_libs/fw_reflow/src",
             "libs/fw_imgdec/inc",
             "libs/fw_jpeg/inc",
@@ -76,7 +74,6 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         }) |dir| appendUnique(b.allocator, &out, dir);
     } else if (hasLib(libs, "fw_rabook_compile")) {
         for ([_][]const u8{
-            "gen:fw_imgdec:stb_image_headers",
             "apps/shared_libs/fw_reflow/inc",
             "apps/shared_libs/fw_reflow/src",
             "libs/fw_imgdec/inc",
@@ -87,7 +84,6 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (hasLib(libs, "fw_rabook_compile")) {
         for ([_][]const u8{
             "apps/shared_libs/fw_compress/inc",
-            "gen:fw_deflate:miniz_headers",
             "apps/shared_libs/fw_webp/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
     }
@@ -95,12 +91,10 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
         appendUnique(b.allocator, &out, "libs/fw_xml/inc");
     }
     if (hasLib(libs, "fw_epub")) {
-        appendUnique(b.allocator, &out, "gen:fw_deflate:miniz_headers");
         appendUnique(b.allocator, &out, "apps/shared_libs/fw_epub/src");
     }
     if (hasLib(libs, "fw_jof")) {
         for ([_][]const u8{
-            "gen:fw_deflate:miniz_headers",
             "apps/shared_libs/fw_compress/inc",
             "libs/fw_jpeg/inc",
             "libs/ra8_io/inc",
@@ -116,12 +110,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     if (usesUnarch(libs)) {
         for ([_][]const u8{
             "apps/shared_libs/fw_unarch/inc",
-            "gen:fw_deflate:miniz_headers",
             "libs/fw_imgdec/inc",
         }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (hasLib(libs, "miniz") and !hasLib(libs, "fw_epub")) {
-        appendUnique(b.allocator, &out, "gen:fw_deflate:miniz_headers");
     }
     if (hasLib(libs, "fw_mem")) {
         appendUnique(b.allocator, &out, "libs/fw_mem/inc");

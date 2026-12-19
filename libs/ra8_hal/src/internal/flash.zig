@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure logic and register constants for the RA8D2 MRAM driver (RA8FW-1529),
-//! ported from ra8_flash.c (HUM Ch 7 & Ch 59).
+//! Pure logic and register constants for the RA8D2 MRAM driver (RA8FW-1529,
+//! HUM Ch 7 & Ch 59).
 
 pub const code_start: usize = 0x0200_0000;
 pub const code_size: usize = 0x0010_0000;

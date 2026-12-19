@@ -3,7 +3,7 @@
 //!
 //! I3C HDR mode, IBI enable/read and target-mode open (RA8FW-826, the last
 //! of ra8_i3c.c). Pure over a `regs` value; the exports live in
-//! src/i3c_ibi_abi.zig.
+//! src/i3c_ibi.zig.
 
 const ccc = @import("i3c_ccc.zig");
 const xfer = @import("i3c_xfer.zig");

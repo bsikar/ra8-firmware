@@ -18,7 +18,7 @@ const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
 pub const book = @import("book.zig");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -26,7 +26,7 @@ const k_ra8_err_invalid_size: ra8_err_t = 0x105;
 const k_ra8_err_range_check_failed: ra8_err_t = 0x503;
 const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
-/// Byte length of one record (inc/book.h) and the fixed 100-byte header.
+/// Byte length of one record and the fixed 100-byte header.
 const k_book_sizeof_header: u32 = 100;
 const k_book_sizeof_chapter: u32 = 12;
 const k_book_sizeof_node: u32 = 24;
@@ -34,7 +34,7 @@ const k_book_sizeof_attr: u32 = 8;
 const k_book_sizeof_stylesheet: u32 = 8;
 const k_book_sizeof_image: u32 = 24;
 
-/// Absent index / "applies to all chapters" (inc/book.h).
+/// Absent index / "applies to all chapters".
 const k_book_nil: u32 = 0xFFFFFFFF;
 const k_book_node_element: u8 = 0;
 const k_book_node_text: u8 = 1;
@@ -69,12 +69,12 @@ const k_stream_image_raw_size: usize = 20;
 const BookHeader = wire.BookHeader;
 const StreamValidate = wire.StreamValidate;
 
-/// `ra8_vsource_read_fn` (libs/fw_mem/inc/ra8_vsource.h): the exact-read
+/// `ra8_vsource_read_fn`: the exact-read
 /// seam the strict validator streams through.
 const VsourceReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err_t;
 
 /// The shared incremental CRC-32/ISO-HDLC from book.c, which stays C as the
-/// shared header parser (inc/book.h pins the 0xCBF43926 check value).
+/// shared header parser (book pins the 0xCBF43926 check value).
 /// Decode one little-endian 16-bit field from two bytes.
 fn le16(raw: []const u8) u16 {
     return @as(u16, raw[0]) | (@as(u16, raw[1]) << 8);

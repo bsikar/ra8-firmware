@@ -103,16 +103,15 @@ test "no recipe passes anything to zig build but a step name" {
     try std.testing.expectEqual(@as(usize, 0), offenders.len);
 }
 
-test "the two steps the drift audit found unreachable are both on the surface now" {
+test "the analysis step is reachable on the just command surface" {
     const allocator = std.testing.allocator;
 
     const recipes = try command_surface.parseRecipes(allocator, just_zig_source);
     defer allocator.free(recipes);
 
-    // analysis and abi are the two that were declared and
-    // unreachable. Named directly so a slice that drops either recipe fails
+    // Named directly so a slice that drops the analysis recipe fails
     // here as well as in the mapping test above.
-    for ([_][]const u8{ "analysis", "abi" }) |step| {
+    for ([_][]const u8{"analysis"}) |step| {
         var found = false;
         for (recipes) |recipe| {
             const dispatch = recipe.dispatch orelse continue;

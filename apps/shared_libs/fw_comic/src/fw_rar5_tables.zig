@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RAR 5.0 entropy front-end: bit reader, canonical Huffman, block tables.
-//! Ported from src/fw_rar5_tables.c behind src/fw_rar5_internal.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

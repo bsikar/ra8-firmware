@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CAN FD bit-timing solver and NCFG/DCFG packing (HUM Ch 41). Pure
-//! code; the C ABI and register access live in canfd_timing_abi.zig
+//! code; the HAL export and register access live in canfd_timing.zig
 //! (RA8FW-580).
 
 /// CANFD channel bases (`k_ra8_canfd0_base_addr`, `k_ra8_canfd1_base_addr`).

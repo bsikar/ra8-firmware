@@ -316,7 +316,7 @@ test "a middleware's include path is its own, not the app's" {
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("gen:ra8_c6proto:c6proto_headers", esp_sys_dirs[0]);
+    try std.testing.expectEqualStrings("libs/arch_armv8m/inc", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
@@ -809,7 +809,6 @@ test {
     _ = @import("analysis_test.zig");
     _ = @import("build_type_test.zig");
     _ = @import("command_surface_test.zig");
-    _ = @import("zig_archive_test.zig");
     _ = @import("app_shapes_test.zig");
     _ = @import("cpu1_txm_hello_test.zig");
     _ = @import("netxduo_host_test.zig");

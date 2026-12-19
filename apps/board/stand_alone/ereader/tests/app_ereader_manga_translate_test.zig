@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_app_ereader_manga_translate.c`.
+//! Host tests for ereader manga translation workflows.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 const mg = @import("mg_reader");
 const mg_trn = @import("mg_translate");
 const mg_fix = @import("mg_translate_fixture");

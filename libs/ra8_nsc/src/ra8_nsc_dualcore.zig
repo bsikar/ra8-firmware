@@ -4,7 +4,7 @@
 //! NSC veneers for dual-core M33 hold-page and M85 sleep handoff.
 
 const builtin = @import("builtin");
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const freestanding = builtin.os.tag == .freestanding;

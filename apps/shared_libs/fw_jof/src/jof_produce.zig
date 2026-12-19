@@ -106,7 +106,7 @@ fn internal_webp_pull_all(
 /// arena (source, aligned; frame; scratch for the libwebp decode), decode to
 /// RGBA8888, and band the frame out through the shared tile path. Ports
 /// priv_jof_webp_transcode verbatim.
-pub export fn priv_jof_webp_transcode(
+pub fn priv_jof_webp_transcode(
     st: *jof_types.jof_prod_state_t,
     pfx: *jof_types.jof_prefix_pull_t,
 ) callconv(.c) jof_types.ra8_err_t {
@@ -171,13 +171,13 @@ pub export fn priv_jof_webp_transcode(
 
 /// Store a uint16 little-endian at buf. Ports internal_wr_u16 (the C
 /// mask/shift come from k_jof_byte_mask and k_jof_le_sh8, TU-private there).
-pub export fn internal_wr_u16(buf: [*c]u8, v: u16) callconv(.c) void {
+pub fn internal_wr_u16(buf: [*c]u8, v: u16) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate(@as(u32, v) >> 8);
 }
 
 /// Store a uint32 little-endian at buf. Ports internal_wr_u32.
-pub export fn internal_wr_u32(buf: [*c]u8, v: u32) callconv(.c) void {
+pub fn internal_wr_u32(buf: [*c]u8, v: u32) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate((v >> 8) & 0xFF);
     buf[2] = @truncate((v >> 16) & 0xFF);
@@ -187,7 +187,7 @@ pub export fn internal_wr_u32(buf: [*c]u8, v: u32) callconv(.c) void {
 /// Append bytes to the caller sink, tracking the atlas offset. Guards the
 /// u32 atlas size cap before delegating to the caller sink. Ports
 /// internal_sink.
-pub export fn internal_sink(
+pub fn internal_sink(
     st: *jof_types.jof_prod_state_t,
     buf: [*c]const u8,
     len: usize,
@@ -225,7 +225,7 @@ pub export fn priv_jof_prefix_pull(
 
 /// Serialize + sink the 32-byte JOF header from the bound geometry. Ports
 /// internal_emit_header.
-pub export fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
+pub fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
     var hdr: [jof_types.k_jof_hdr_bytes]u8 = undefined;
     @memset(&hdr, 0);
     hdr[0] = 'J';
@@ -245,7 +245,7 @@ pub export fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c)
 /// Carve the band, stage, index and compressed-tile buffers. Sizes are
 /// computed in 64-bit and checked against the u32 format cap before any
 /// carve; arena exhaustion fails closed. Ports internal_carve_pixel_path.
-pub export fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
+pub fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
     const tw: u16 = st.*.cfg.*.tile_w;
     const th: u16 = st.*.cfg.*.tile_h;
     const band_bytes: u64 = @as(u64, st.*.w) * @as(u64, th) * @as(u64, st.*.bpp);
@@ -332,7 +332,7 @@ pub export fn priv_jof_on_geom(
 /// zero-heap fw_compress() into the bounded compressed-tile buffer. The
 /// tile's index entry (absolute offset plus stored length) is recorded
 /// before the bytes are sunk. Ports internal_encode_tile.
-pub export fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callconv(.c) jof_types.ra8_err_t {
+pub fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callconv(.c) jof_types.ra8_err_t {
     var out_bytes: [*c]const u8 = st.*.stage;
     var out_len: u32 = payload;
     if (st.*.cfg.*.codec == jof_types.k_jof_codec_deflate) {
@@ -358,7 +358,7 @@ pub export fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32
 /// Iterates the tile columns left to right (row-major tile order), packing
 /// each tile's rows tightly into the stage buffer before encoding. Edge
 /// columns carry their clamped width. Ports internal_flush_band.
-pub export fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c) jof_types.ra8_err_t {
+pub fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c) jof_types.ra8_err_t {
     const stride: u32 = @as(u32, st.*.w) * @as(u32, st.*.bpp);
     var tx: u32 = 0;
     while (tx < @as(u32, st.*.tile_cols)) : (tx += 1) {

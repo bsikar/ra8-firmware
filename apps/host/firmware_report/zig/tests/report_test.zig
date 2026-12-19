@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Native Zig provider and C23 ABI lifecycle tests for firmware_report.
+//! Native Zig provider and API lifecycle tests for firmware_report.
 
 const std = @import("std");
-const abi = @import("abi");
+const abi = @import("api");
 const provider = abi.provider;
 
 test "summarizes empty image" {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig `.rabook` image-pool source adapter (`inc/zoom_book.h`, RA8FW-1259),
+//! Zig `.rabook` image-pool source adapter (`zoom_book`, RA8FW-1259),
 //! importing `book` directly for `BookImage` and the pool readers.
 
 const std = @import("std");

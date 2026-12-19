@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CANFD block clock, ra8_canfd_init and ra8_canfd_deinit (RA8FW-864, the
-//! last of ra8_canfd.c). Exports live in src/canfd_init_abi.zig.
+//! last of ra8_canfd.c). Exports live in src/canfd_init.zig.
 //! HUM Ch 9.2.41 / 9.2.46 (CANFDCKDIVCR, CANFDCKCR), Ch 41 p 2730.
 
 const ctrl = @import("canfd_ctrl.zig");

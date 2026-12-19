@@ -16,7 +16,7 @@
     "src/reflow_layout_table.zig",
     "src/reflow_link.zig",
     "src/reflow_opentype.zig",
-    "src/reflow_parse_abi.zig",
+    "src/reflow_parse.zig",
     "src/reflow_render.zig",
     "src/reflow_render_face.zig",
     "src/reflow_shape.zig",
@@ -107,10 +107,10 @@
       "-Mroot=src/reflow_link.zig",
       "-Mreflow_build_options=src/standalone_build_options.zig"
     ],
-    "src/reflow_parse_abi.zig": [
+    "src/reflow_parse.zig": [
       "--dep",
       "reflow_build_options",
-      "-Mroot=src/reflow_parse_abi.zig",
+      "-Mroot=src/reflow_parse.zig",
       "-Mreflow_build_options=src/standalone_build_options.zig"
     ],
     "src/reflow_render.zig": [

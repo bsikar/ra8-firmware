@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build-time witness for the FPU probe's codegen. Given the ELF32 object
-//! that `zig build test` compiles from src/fpu_probe_abi.zig for the default
+//! that `zig build test` compiles from src/fpu_probe.zig for the default
 //! cortex_m85 (single-precision FPU) target, require undefined references to
 //! __aeabi_dmul and __aeabi_dadd. Their presence proves the target lowered
 //! f64 through the soft-float helpers, which is what the probe exists to

@@ -12,9 +12,13 @@ const ErrCode = console.vocab.ErrCode;
 // `u32` on host targets reads the uninitialized upper half of the return
 // register.
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) ErrCode { return hal_abi.ra8_cgc_get_clock_hz(id, out_hz); }
+fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) ErrCode {
+    return hal_abi.ra8_cgc_get_clock_hz(id, out_hz);
+}
 const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
-fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode { return hal_abi.ra8_sci_init(channel, @ptrCast(cfg)); }
+fn ra8_sci_init(channel: u8, cfg: *const SciCfg) ErrCode {
+    return hal_abi.ra8_sci_init(channel, @ptrCast(cfg));
+}
 const ra8_sci_write_polling = hal_abi.ra8_sci_write_polling;
 const ra8_sci_getc_polling = hal_abi.ra8_sci_getc_polling;
 const ra8_sci_flush = hal_abi.ra8_sci_flush;

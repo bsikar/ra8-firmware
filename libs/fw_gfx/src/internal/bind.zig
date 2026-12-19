@@ -19,7 +19,7 @@ const std = @import("std");
 /// the error codes and the state layout without importing `root.zig` twice.
 pub const core = @import("root.zig");
 
-/// `fw_gfx_surface_t` from `inc/fw_gfx.h`: the four positional values plus
+/// `fw_gfx_surface_t` from `fw_gfx`: the four positional values plus
 /// the row pitch. Read through a caller pointer, so the layout is ABI.
 pub const Surface = extern struct {
     pixels: ?*anyopaque = null,

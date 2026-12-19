@@ -3,7 +3,7 @@
 //!
 //! Build graph for the Zig implementation of the `compress` facade
 //! (RA8FW-1155). Consumers consume either the `fw_compress` Zig module or the
-//! installed static library through inc/fw_compress.h.
+//! installed static library through fw_compress.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -24,7 +24,6 @@ fn addMinizZigLibrary(
     lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
     lib.link_function_sections = true;
     lib.link_data_sections = true;
-    lib.installHeader(fw_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
     return lib;
 }
 
@@ -37,7 +36,7 @@ fn addPackageTests(
 ) *std.Build.Step {
     const test_step = b.step("test", "Run package tests");
     const sut_abi = b.createModule(.{
-        .root_source_file = b.path("src/fw_compress_abi.zig"),
+        .root_source_file = b.path("src/fw_compress.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -80,9 +79,6 @@ pub fn build(b: *std.Build) void {
     });
     const fw_deflate_mod = fw_deflate_dep.module("fw_deflate");
 
-    const miniz_include = b.addNamedWriteFiles("miniz_include");
-    _ = miniz_include.addCopyFile(fw_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
-
     // First-party Zig miniz C-ABI compatibility archives backed by fw_deflate:
     const miniz_lib = addMinizZigLibrary(b, "miniz", fw_deflate_dep, "miniz_compat_core", target);
     const miniz_archive_lib = addMinizZigLibrary(b, "miniz_archive", fw_deflate_dep, "miniz_compat_archive", target);
@@ -98,7 +94,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_compress_abi.zig"),
+        .root_source_file = b.path("src/fw_compress.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

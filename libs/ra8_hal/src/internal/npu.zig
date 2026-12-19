@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Arm Ethos-U55 NPU command/queue driver foundation (RA8P1), replacing
-//! ra8_npu.c. Pure: APB MMIO, MSTP, WFI, and logging come through `hw` / `ops`.
+//! Arm Ethos-U55 NPU command/queue driver foundation (RA8P1).
+//! Pure: APB MMIO, MSTP, WFI, and logging come through `hw` / `ops`.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;

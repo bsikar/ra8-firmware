@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! DOTF open/close orchestration, region window and module stop
-//! (RA8FW-581, was ra8_dotf_power.c). Pure: the DOTF primitives,
+//! (RA8FW-581). Pure: the DOTF primitives,
 //! MSTP and logging come in through an `ops` value. HUM Ch 45.
 
 pub const channel_count: u8 = 2;
@@ -15,7 +15,7 @@ pub const mstp_ids = [channel_count]u16{ (1 << 8) | 16, (1 << 8) | 17 };
 const ok: u16 = 0;
 const invalid_arg: u16 = 0x103;
 
-/// `ra8_dotf_region_t` (inc/ra8_dotf.h).
+/// `ra8_dotf_region_t`.
 pub const Region = extern struct {
     start_addr: u32,
     end_addr: u32,
@@ -23,7 +23,7 @@ pub const Region = extern struct {
     region_id: u8,
 };
 
-/// `ra8_dotf_key_handle_t` (inc/ra8_dotf.h).
+/// `ra8_dotf_key_handle_t`.
 pub const KeyHandle = extern struct {
     size: u32,
     key_index: u8,
@@ -31,7 +31,7 @@ pub const KeyHandle = extern struct {
     words: [8]u32,
 };
 
-/// `ra8_dotf_open_cfg_t` (inc/ra8_dotf.h).
+/// `ra8_dotf_open_cfg_t`.
 pub const OpenCfg = extern struct {
     channel: u8,
     key: KeyHandle,

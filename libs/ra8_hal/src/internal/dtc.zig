@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! DTC driver (RA8FW-588, was ra8_dtc.c). Pure: the DTC0 register block
+//! DTC driver (RA8FW-588). Pure: the DTC0 register block
 //! comes in through a `regs` value (read/write by offset and width) and
 //! MSTP, cache clean, ICU DTCE routing and logging through an `ops` value.
 //! HUM Ch 18 "Data Transfer Controller" p 786..799.

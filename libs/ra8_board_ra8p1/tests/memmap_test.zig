@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host consistency tests pinning `libs/ra8_board_ra8p1` linker scripts, CPU1
-//! memory map, `inc/ra8_board_memmap.h`, and shared `libs/ra8_soc/boot/system_init.zig`
+//! memory map, `src/internal/workloads.zig`, and shared `libs/ra8_soc/boot/system_init.zig`
 //! to the reconciled RA8P1 cache and TCM geometry.
 
 const std = @import("std");
@@ -59,27 +59,24 @@ test "RA8P1 CPU1 linker script and memory map record M33 TCM and bus caches" {
     try std.testing.expect(std.mem.indexOf(u8, cpu1_cmake, "64 KiB CTCM + 64 KiB STCM") != null);
 }
 
-test "RA8P1 board memmap and limits headers publish reconciled geometry constants" {
-    const memmap = try readLocal("inc/ra8_board_memmap.h");
-    defer std.testing.allocator.free(memmap);
-    const board_hdr = try readLocal("inc/ra8_board_ra8p1.h");
-    defer std.testing.allocator.free(board_hdr);
+test "RA8P1 board workloads module publishes reconciled geometry constants" {
+    const workloads = try readLocal("src/internal/workloads.zig");
+    defer std.testing.allocator.free(workloads);
 
-    try expectAssigned(memmap, "k_ra8_board_itcm_size", "0x00010000UL");
-    try expectAssigned(memmap, "k_ra8_board_dtcm_size", "0x00010000UL");
-    try expectAssigned(memmap, "k_ra8_board_sram_size", "0x000FFF00UL");
-    try expectAssigned(memmap, "k_ra8_board_noinit_size", "0x00000100UL");
-    try expectAssigned(memmap, "k_ra8_board_ns_sram_size", "0x000A0000UL");
+    try expectAssigned(workloads, "mem_m85_itcm_floor_bytes: u32", "0x0001_0000");
+    try expectAssigned(workloads, "mem_m85_dtcm_floor_bytes: u32", "0x0001_0000");
+    try expectAssigned(workloads, "mem_sram0_limit_bytes: u32", "0x000F_FF00");
+    try expectAssigned(workloads, "mem_noinit_bytes: u32", "0x0000_0100");
+    try expectAssigned(workloads, "mem_sram1_limit_bytes: u32", "0x000A_0000");
 
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m85_itcm_bytes", "0x00020000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m85_dtcm_bytes", "0x00020000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m85_icache_bytes", "0x00004000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m85_dcache_bytes", "0x00004000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m33_ctcm_bytes", "0x00010000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m33_stcm_bytes", "0x00010000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m33_ccache_bytes", "0x00004000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_cap_m33_scache_bytes", "0x00004000UL");
-    try expectAssigned(board_hdr, "k_ra8p1_board_limit_m85_tcm_floor", "0x00010000UL");
+    try expectAssigned(workloads, "mem_m85_itcm_cap_bytes: u32", "0x0002_0000");
+    try expectAssigned(workloads, "mem_m85_dtcm_cap_bytes: u32", "0x0002_0000");
+    try expectAssigned(workloads, "mem_m85_icache_bytes: u32", "0x0000_4000");
+    try expectAssigned(workloads, "mem_m85_dcache_bytes: u32", "0x0000_4000");
+    try expectAssigned(workloads, "mem_m33_ctcm_cap_bytes: u32", "0x0001_0000");
+    try expectAssigned(workloads, "mem_m33_stcm_cap_bytes: u32", "0x0001_0000");
+    try expectAssigned(workloads, "mem_m33_ccache_bytes: u32", "0x0000_4000");
+    try expectAssigned(workloads, "mem_m33_scache_bytes: u32", "0x0000_4000");
 }
 
 test "Shared RA8 system_init removes stale cacheless M33 claim and cites HUM geometry" {

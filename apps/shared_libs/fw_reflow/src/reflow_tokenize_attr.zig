@@ -6,7 +6,7 @@
 //! CSS element-identity + inline-style extraction, link interning, and
 //! embedded-face resolution.
 //!
-//! Zig port of reflow_tokenize_attr.c (RA8FW-1215). Companion unit to
+//! Pure-Zig attribute tokenizer (RA8FW-1215). Companion unit to
 //! reflow_tokenize.zig: it groups the routines that read a raw `<...>`
 //! start-tag span: locating a named quoted attribute, copying its value into
 //! the engine text pool, building the `ra8_css_element_t` identity the cascade
@@ -24,7 +24,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const lex = @import("reflow_tokenize_lex.zig");
 const css = @import("reflow_css.zig");
 const css_cascade = @import("reflow_css_cascade.zig");
@@ -35,12 +35,12 @@ const CssElement = abi.CssElement;
 const CssSheet = abi.CssSheet;
 const CssStyle = abi.CssStyle;
 
-// Layout constants from inc/reflow_types.h and inc/reflow_css.h.
+// Layout constants from reflow_types and reflow_css.
 const k_reflow_text_pool_bytes: usize = 65536;
 const k_reflow_max_links: usize = 255;
 const k_reflow_max_faces: usize = 8;
 
-// Style + set bits from inc/reflow_types.h and inc/reflow_css.h.
+// Style + set bits from reflow_types and reflow_css.
 const k_reflow_style_bold: u8 = 1;
 const k_reflow_style_italic: u8 = 2;
 const k_ra8_css_set_family: u8 = 1 << 7;

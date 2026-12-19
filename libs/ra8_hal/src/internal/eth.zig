@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure logic, constants, and ABI structs for the RA8D2 Ethernet Switch
-//! Module (ESWM) NIC facade (RA8FW-1528), ported from ra8_eth.c.
+//! Pure logic, constants, and layout structs for the RA8D2 Ethernet Switch
+//! Module (ESWM) NIC facade (RA8FW-1528).
 
 pub const eswm_base: usize = 0x403C_8000;
 pub const mstp_eswm: u16 = (2 << 8) | 30;

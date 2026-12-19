@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The tile geometry of `inc/fw_tile_cache.h`: which tiles a pixel rectangle
+//! The tile geometry of `fw_tile_cache`: which tiles a pixel rectangle
 //! covers, and which run of tiles sits one step ahead of a panning viewport.
 //! Pure integer arithmetic over the tile grid, with no cache and no engine in
 //! it, so the residency question and the read-ahead that acts on it are

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_usb_pal`; the `test` step covers the per-endpoint
-//! ring, descriptor/compose/open internals, and the C ABI membranes.
+//! ring, descriptor/compose/open internals, and exported PAL entry points.
 //!
 //! No build options: the Ring-3 `ra8_usb` driver and the logger are link-time
 //! seams on both the host and the target, so nothing here is configured at
@@ -30,7 +30,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_usb_pal_abi.zig"),
+        .root_source_file = b.path("src/usb_pal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -55,7 +55,7 @@ pub fn build(b: *std.Build) void {
 
     const abi_module = b.createModule(.{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_usb_pal_abi.zig"),
+        .root_source_file = b.path("src/usb_pal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -68,7 +68,7 @@ pub fn build(b: *std.Build) void {
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
     const desc_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/ra8_usb_desc_abi.zig"),
+        .root_source_file = b.path("src/usb_desc.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -81,7 +81,7 @@ pub fn build(b: *std.Build) void {
     const desc_abi_tests = b.addTest(.{ .root_module = desc_abi_test_module });
 
     const compose_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/ra8_usb_compose_abi.zig"),
+        .root_source_file = b.path("src/usb_compose.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
     const compose_abi_tests = b.addTest(.{ .root_module = compose_abi_test_module });
 
     const device_open_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/ra8_usb_device_open_abi.zig"),
+        .root_source_file = b.path("src/usb_device_open.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,9 +1,9 @@
 {
   "test_roots": [
-    "src/fw_compress_abi.zig"
+    "src/fw_compress.zig"
   ],
   "covered_sources": [
-    "src/fw_compress_abi.zig"
+    "src/fw_compress.zig"
   ],
   "minimum_tests": 4
 }

@@ -15,7 +15,7 @@ const err_invalid_arg: u16 = 0x103;
 const err_invalid_size: u16 = 0x105;
 const err_hw_init_failed: u16 = 0x201;
 
-extern fn ra8_usb_device_open(cfg: ?*const open_abi.COpenConfig) callconv(.c) u16;
+const ra8_usb_device_open = open_abi.ra8_usb_device_open;
 
 var pool_buf: [4096]u8 = undefined;
 var fs_buf: [256]u8 = undefined;

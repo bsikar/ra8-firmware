@@ -6,8 +6,8 @@
 //! keeps their exports in the archive.
 
 comptime {
-    _ = @import("timer_ra8_abi");
-    _ = @import("pwm_ra8_abi");
+    _ = @import("timer_ra8");
+    _ = @import("pwm_ra8");
 }
 
 test {

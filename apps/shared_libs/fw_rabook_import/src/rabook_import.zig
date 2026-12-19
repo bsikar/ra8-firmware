@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! On-import EPUB -> .rabook compile-and-cache manager.
-//! Ported from src/rabook_import.c behind inc/rabook_import.h and
-//! inc/rabook_import_internal.h.
+//! Pure-Zig implementation. and
+//! rabook_import_internal.
 
 const std = @import("std");
 const t = @import("rabook_import_types");

@@ -3,7 +3,7 @@
 //!
 //! RIIC error-status flags (RA8FW-694): decode ICSR2 into the
 //! `k_ra8_i2c_err_*` mask and clear the latched error bits. Mirrors the
-//! static-inline `ra8_i2c_regs` channel table from inc/ra8_i2c_regs.h.
+//! static-inline `ra8_i2c_regs` channel table from `ra8_i2c` registers.
 
 /// HUM Ch 39.2.1, p 2369.
 pub const base_addr: usize = 0x4025E000;
@@ -23,7 +23,7 @@ pub const icsr2_nackf: u8 = 1 << 4;
 /// Every ICSR2 flag that `decode` reports (W0C).
 pub const clear_mask: u8 = icsr2_al | icsr2_nackf | icsr2_tmof;
 
-/// `k_ra8_i2c_err_*` (inc/ra8_i2c.h).
+/// `k_ra8_i2c_err_*`.
 pub const Err = struct {
     pub const none: u8 = 0x00;
     pub const arb_lost: u8 = 0x01;

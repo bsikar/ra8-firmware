@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ETHA time-aware shaper flows (RA8FW-590, was ra8_etha_tas.c). Pure: one
+//! ETHA time-aware shaper flows (RA8FW-590). Pure: one
 //! port's ETHA block comes in through a `regs` value (read32/write32 by
 //! offset) and logging through an `ops` value. Implements three HUM flows
 //! verbatim: TAS RAM reset (Figure 32.8 p 1667), TAS setting with the

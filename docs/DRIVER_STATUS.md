@@ -15,7 +15,7 @@ run, so this page cannot rot.
 parity, whether a driver has run on real silicon, when it was last audited -- is
 not guessed at here.
 
-A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>_abi.zig`,
+A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>.zig`,
 `internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
 family root is the shortest stem no other is a prefix of, matched at an
 underscore boundary so `ra8_etha` stays separate from `ra8_eth`.
@@ -48,7 +48,7 @@ Where each column comes from:
 | `ra8_camera_ov5640_open` | 1 | 1 | 0 | 2 |
 | `ra8_camera_source_ceu` | 2 | 2 | 4 | 4 |
 | `ra8_canfd` | 18 | 42 | 15 | 4 |
-| `ra8_ceu` | 3 | 38 | 5 | 0 |
+| `ra8_ceu` | 2 | 38 | 5 | 0 |
 | `ra8_cgc` | 6 | 40 | 23 | 42 |
 | `ra8_cnecc` | 3 | 29 | 4 | 0 |
 | `ra8_crc` | 2 | 8 | 6 | 1 |
@@ -57,7 +57,7 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 2 | 19 | 8 | 3 |
 | `ra8_doc` | 2 | 5 | 3 | 1 |
-| `ra8_dotf` | 17 | 42 | 34 | 5 |
+| `ra8_dotf` | 17 | 42 | 32 | 5 |
 | `ra8_drw` | 9 | 63 | 7 | 5 |
 | `ra8_dtc` | 3 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
@@ -66,7 +66,7 @@ Where each column comes from:
 | `ra8_eth` | 32 | 110 | 18 | 10 |
 | `ra8_etha` | 13 | 43 | 8 | 2 |
 | `ra8_ether_phy` | 2 | 6 | 3 | 0 |
-| `ra8_ethosu_shim` | 2 | 3 | 0 | 0 |
+| `ra8_ethosu` | 2 | 3 | 0 | 0 |
 | `ra8_exit_stop` | 2 | 6 | 9 | 0 |
 | `ra8_flash` | 12 | 50 | 8 | 7 |
 | `ra8_fpu_probe` | 1 | 1 | 0 | 0 |
@@ -93,7 +93,7 @@ Where each column comes from:
 | `ra8_pdg` | 2 | 27 | 3 | 1 |
 | `ra8_pdm` | 2 | 18 | 4 | 0 |
 | `ra8_poeg` | 2 | 16 | 4 | 1 |
-| `ra8_prcr` | 1 | 2 | 31 | 1 |
+| `ra8_prcr` | 1 | 2 | 30 | 1 |
 | `ra8_pwr` | 2 | 9 | 2 | 0 |
 | `ra8_reset` | 2 | 15 | 6 | 4 |
 | `ra8_rmac` | 8 | 41 | 11 | 0 |

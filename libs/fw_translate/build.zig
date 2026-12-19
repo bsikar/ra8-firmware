@@ -136,7 +136,7 @@ pub fn build(b: *std.Build) void {
     job_mod.addImport("sidecar", sidecar_mod);
 
     const job_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/chapter_job_abi.zig"),
+        .root_source_file = b.path("src/chapter_job.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -147,7 +147,7 @@ pub fn build(b: *std.Build) void {
     job_abi_mod.addImport("overlay", overlay_mod);
 
     const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_translate_abi.zig"),
+        .root_source_file = b.path("src/translate.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -162,7 +162,7 @@ pub fn build(b: *std.Build) void {
     abi_mod.addImport("overlay", overlay_mod);
 
     const ctc_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/ctc_decode_abi.zig"),
+        .root_source_file = b.path("src/ctc_decode.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -171,7 +171,7 @@ pub fn build(b: *std.Build) void {
     ctc_abi_mod.addImport("err", err_mod);
 
     const det_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/detector_post_abi.zig"),
+        .root_source_file = b.path("src/detector_post.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -229,7 +229,7 @@ pub fn build(b: *std.Build) void {
     marian_batch_mod.addImport("marian_batch_step", marian_batch_step_mod);
 
     const marian_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/marian_abi.zig"),
+        .root_source_file = b.path("src/marian.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

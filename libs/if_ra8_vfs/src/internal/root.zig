@@ -532,7 +532,7 @@ pub const ListState = struct {
 };
 
 // ---------------------------------------------------------------------------
-// Layout assertions. These are the C ABI, not implementation detail.
+// Layout assertions. These are the ABI, not implementation detail.
 // ---------------------------------------------------------------------------
 
 comptime {

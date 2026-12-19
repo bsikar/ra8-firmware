@@ -5,7 +5,7 @@
 //! associated-AP query and the scan both decode this record, so they share
 //! one copy and the two can't drift apart.
 
-const field = @import("fw_c6link_field_abi.zig");
+const field = @import("fw_c6link_field.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;

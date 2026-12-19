@@ -4,7 +4,7 @@
 //! Bounded Alphabet Soup word-search puzzle solver in pure Zig.
 
 const std = @import("std");
-const c = @import("soup_abi.zig");
+const c = @import("soup_api.zig");
 
 pub const k_soup_max_grid_rows: u32 = 128;
 pub const k_soup_max_grid_cols: u32 = 128;

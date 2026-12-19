@@ -5,63 +5,9 @@
 //!   - ESP-Hosted SPI transport framing & fixed-schema RPC protobuf codec (`ra8_c6proto`)
 //!   - C-ABI protobuf-c + esp-hosted RPC compatibility archive (`ra8_c6proto_compat`)
 //!   - RA8D2 + ThreadX SPI/GPIO/RTOS pure-Zig port archives (`ra8_esp_hosted_host`, `ra8_esp_hosted_port`)
-//!   - Generated header directories (`c6proto_headers`, `c6proto_idf_headers`) from `.h.in` templates
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-
-const HeaderCopy = struct { src: []const u8, dst: []const u8 };
-
-const wire_header_copies = [_]HeaderCopy{
-    .{ .src = "c6proto_inc/esp_hosted_header.h.in", .dst = "esp_hosted_header.h" },
-    .{ .src = "c6proto_inc/esp_hosted_host_fw_ver.h.in", .dst = "esp_hosted_host_fw_ver.h" },
-    .{ .src = "c6proto_inc/esp_hosted_interface.h.in", .dst = "esp_hosted_interface.h" },
-    .{ .src = "c6proto_inc/esp_hosted_os_abstraction.h.in", .dst = "esp_hosted_os_abstraction.h" },
-    .{ .src = "c6proto_inc/esp_hosted_power_save.h.in", .dst = "esp_hosted_power_save.h" },
-    .{ .src = "c6proto_inc/esp_hosted_rpc.pb-c.h.in", .dst = "esp_hosted_rpc.pb-c.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport.h.in", .dst = "esp_hosted_transport.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport_config.h.in", .dst = "esp_hosted_transport_config.h" },
-    .{ .src = "c6proto_inc/esp_hosted_transport_init.h.in", .dst = "esp_hosted_transport_init.h" },
-    .{ .src = "c6proto_inc/protobuf_c.h.in", .dst = "protobuf-c/protobuf-c.h" },
-    .{ .src = "c6proto_inc/transport_drv.h.in", .dst = "transport_drv.h" },
-};
-
-const port_header_copies = [_]HeaderCopy{
-    .{ .src = "inc/port_esp_hosted_host_bt_config.h.in", .dst = "port_esp_hosted_host_bt_config.h" },
-    .{ .src = "inc/port_esp_hosted_host_config.h.in", .dst = "port_esp_hosted_host_config.h" },
-    .{ .src = "inc/port_esp_hosted_host_config_features.h.in", .dst = "port_esp_hosted_host_config_features.h" },
-    .{ .src = "inc/port_esp_hosted_host_config_transports.h.in", .dst = "port_esp_hosted_host_config_transports.h" },
-    .{ .src = "inc/port_esp_hosted_host_log.h.in", .dst = "port_esp_hosted_host_log.h" },
-    .{ .src = "inc/port_esp_hosted_host_openthread.h.in", .dst = "port_esp_hosted_host_openthread.h" },
-    .{ .src = "inc/port_esp_hosted_host_os.h.in", .dst = "port_esp_hosted_host_os.h" },
-    .{ .src = "inc/port_esp_hosted_host_sdio.h.in", .dst = "port_esp_hosted_host_sdio.h" },
-    .{ .src = "inc/port_esp_hosted_host_spi.h.in", .dst = "port_esp_hosted_host_spi.h" },
-    .{ .src = "inc/port_esp_hosted_host_spi_hd.h.in", .dst = "port_esp_hosted_host_spi_hd.h" },
-    .{ .src = "inc/port_esp_hosted_host_uart.h.in", .dst = "port_esp_hosted_host_uart.h" },
-    .{ .src = "inc/port_esp_hosted_host_wifi_config.h.in", .dst = "port_esp_hosted_host_wifi_config.h" },
-    .{ .src = "inc/ra8_esp_hosted_c6link.h.in", .dst = "ra8_esp_hosted_c6link.h" },
-    .{ .src = "inc/ra8_esp_hosted_fmt_internal.h.in", .dst = "ra8_esp_hosted_fmt_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_gpio_internal.h.in", .dst = "ra8_esp_hosted_gpio_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_log_internal.h.in", .dst = "ra8_esp_hosted_log_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_osi_internal.h.in", .dst = "ra8_esp_hosted_osi_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_pins.h.in", .dst = "ra8_esp_hosted_pins.h" },
-    .{ .src = "inc/ra8_esp_hosted_port.h.in", .dst = "ra8_esp_hosted_port.h" },
-    .{ .src = "inc/ra8_esp_hosted_port_internal.h.in", .dst = "ra8_esp_hosted_port_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_rtos_internal.h.in", .dst = "ra8_esp_hosted_rtos_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_spi_internal.h.in", .dst = "ra8_esp_hosted_spi_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_tx_shim_internal.h.in", .dst = "ra8_esp_hosted_tx_shim_internal.h" },
-    .{ .src = "inc/ra8_esp_hosted_tx_shim_sync_internal.h.in", .dst = "ra8_esp_hosted_tx_shim_sync_internal.h" },
-};
-
-const idf_compat_names = [_][]const u8{
-    "esp_err.h",
-    "esp_event_base.h",
-    "esp_heap_caps.h",
-    "esp_idf_version.h",
-    "esp_log.h",
-    "esp_mac.h",
-    "sdkconfig.h",
-};
 
 const UnitSpec = struct {
     name: []const u8,
@@ -101,7 +47,7 @@ fn createPortModules(
     const soc_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
 
     const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/esp_hosted_abi.zig"),
+        .root_source_file = b.path("src/esp_hosted_types.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -136,7 +82,7 @@ fn addUnitModule(
         .pic = true,
         .unwind_tables = unwind,
     });
-    mod.addImport("esp_hosted_abi", port_mods.abi);
+    mod.addImport("esp_hosted_types", port_mods.abi);
     if (spec.needs_tx) mod.addImport("esp_hosted_tx", port_mods.tx);
     return mod;
 }
@@ -180,23 +126,6 @@ fn addPortArchive(
         lib.root_module.addObject(obj);
     }
     return lib;
-}
-
-fn registerHeaders(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode) void {
-    const c6link = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize });
-    const c6proto_headers = b.addNamedWriteFiles("c6proto_headers");
-    for (wire_header_copies) |hc| {
-        _ = c6proto_headers.addCopyFile(c6link.path(hc.src), hc.dst);
-    }
-    for (port_header_copies) |hc| {
-        _ = c6proto_headers.addCopyFile(b.path(hc.src), hc.dst);
-    }
-    const c6proto_idf_headers = b.addNamedWriteFiles("c6proto_idf_headers");
-    for (idf_compat_names) |nm| {
-        const src = c6link.path(b.fmt("c6proto_inc/idf_compat/{s}.in", .{nm}));
-        _ = c6proto_headers.addCopyFile(src, b.fmt("idf_compat/{s}", .{nm}));
-        _ = c6proto_idf_headers.addCopyFile(src, nm);
-    }
 }
 
 fn registerTests(
@@ -285,8 +214,6 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
     const unwind: ?std.lang.UnwindTables = if (is_freestanding) .none else null;
-
-    registerHeaders(b, target, optimize);
 
     const mod = b.addModule("ra8_c6proto", .{
         .root_source_file = b.path("src/root.zig"),

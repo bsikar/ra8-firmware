@@ -8,7 +8,7 @@
 const std = @import("std");
 const testing = std.testing;
 
-const arch_abi = @import("arch_abi");
+const arch_abi = @import("arch_unit");
 const classify = @import("fault_classify");
 const nvic = @import("nvic");
 const scb = @import("fault_scb");

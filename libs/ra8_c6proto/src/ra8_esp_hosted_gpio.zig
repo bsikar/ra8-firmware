@@ -4,7 +4,7 @@
 //! Side-band GPIO, ICU interrupt, pull control, and wakeup-reason vtable slots.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const gpio_tag: [*:0]const u8 = "eh_gpio";
 const unwired_pin: u32 = 0xFFFFFFFF;

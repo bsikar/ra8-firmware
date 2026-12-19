@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the C ABI membrane, driven through a mock backend table and a
+//! Tests for `fw_wifi`, driven through a mock backend table and a
 //! mock IP provider to exercise the `fw_wifi`
 //! archive. The point of the vtable is that the facade runs with nothing
 //! behind it, so every guard and every backend-failure path is reachable by

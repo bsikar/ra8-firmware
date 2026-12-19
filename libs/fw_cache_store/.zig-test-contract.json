@@ -8,7 +8,7 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/mount.zig",
-    "src/fw_cache_store_abi.zig",
+    "src/fw_cache_store.zig",
     "src/root.zig",
     "tests/abi_test.zig",
     "tests/cache_fake.zig",

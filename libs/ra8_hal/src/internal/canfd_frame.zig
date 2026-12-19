@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! CAN-FD frame data path (RA8FW-587, was ra8_canfd_frame.c): transmit on
+//! CAN-FD frame data path (RA8FW-587): transmit on
 //! TX message buffer 0, poll-receive from RX FIFO 0, and the TEC/REC error
 //! counters. Pure: one channel's registers come in through a `regs` value
 //! with read8/write8/read32/write32 at an offset from the channel base.
@@ -42,7 +42,7 @@ const rfpctr_ack: u32 = 0xFF;
 /// TX-completion poll budget: about 500 us at 1 GHz, 5 cycles a poll.
 const tx_spin: u32 = 100_000;
 
-/// `ra8_canfd_frame_t` (inc/ra8_canfd.h), 72 bytes.
+/// `ra8_canfd_frame_t`, 72 bytes.
 pub const Frame = extern struct {
     id: u32,
     dlc: u8,

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host tests for `longstrip_abi.zig`.
+//! Host tests for `longstrip_exports.zig`.
 
 const std = @import("std");
 const longstrip = @import("fw_longstrip");

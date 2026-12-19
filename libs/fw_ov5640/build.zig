@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_ov5640`: installs the static ABI archive and covers
-//! the register scene tables, decode arithmetic, ABI membrane, and I2C binder.
+//! the register scene tables, decode arithmetic, exported API, and I2C binder.
 //!
 //! No build options: the SCCB transport and the delay callback are
 //! caller-supplied seams on both the host and the target, so nothing about
@@ -53,7 +53,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ov5640_abi.zig"),
+        .root_source_file = b.path("src/ov5640.zig"),
         .target = target,
         .optimize = optimize,
     });

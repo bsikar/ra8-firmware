@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RAR 5.0 LZ decoder driver: token loop, data filters, public entry.
-//! Ported from src/fw_rar5.c behind inc/fw_rar5.h and src/fw_rar5_internal.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

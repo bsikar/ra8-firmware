@@ -18,8 +18,8 @@ pub const mbedtls = Middleware{
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
-    .public_include_dirs = &.{"gen:fw_tls:tls_headers"},
-    .public_system_include_dirs = &.{"gen:fw_tls:tls_headers"},
+    .public_include_dirs = &.{},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{
         "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>",
         "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
@@ -44,8 +44,6 @@ pub const esp_hosted = Middleware{
     .public_include_dirs = &.{},
     .soup_c_sources = &.{},
     .public_system_include_dirs = &.{
-        "gen:ra8_c6proto:c6proto_headers",
-        "gen:ra8_c6proto:c6proto_idf_headers",
         "libs/arch_armv8m/inc",
         "libs/fw_core/inc",
         "libs/ra8_check/inc",
@@ -64,8 +62,6 @@ pub const esp_hosted = Middleware{
         .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
     .app_include_dirs = &.{
-        "gen:ra8_c6proto:c6proto_headers",
-        "gen:ra8_c6proto:c6proto_idf_headers",
         "libs/ra8_io/inc",
         "libs/fw_c6link/inc",
     },
@@ -81,10 +77,7 @@ pub const nimble = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{
-        "gen:ra8_ble_host:ble_headers",
-        "gen:ra8_ble_host:ble_threadx_os_headers",
-    },
+    .public_system_include_dirs = &.{},
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
@@ -103,5 +96,5 @@ pub const nimble = Middleware{
     },
     .link_objects = true,
     .app_sources = &.{},
-    .app_include_dirs = &.{"gen:ra8_ble_host:ble_headers"},
+    .app_include_dirs = &.{},
 };

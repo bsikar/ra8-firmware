@@ -13,7 +13,7 @@
 //! shape so the CMake suite and the C callers link unchanged.
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const picker = @import("reflow_render_face.zig");
 const svg_doc = @import("reflow_svg_doc.zig");
 const img_mod = @import("reflow_image.zig");
@@ -86,7 +86,7 @@ fn needsTofu(glyph_index: c_int, cp: c_int) bool {
 // ABI mirrors.
 // ---------------------------------------------------------------------------
 
-/// Mirror of ra8_glyph_key_t (libs/fw_mem/inc/fw_glyph_atlas.h): the
+/// Mirror of ra8_glyph_key_t: the
 /// padding-free byte-wise cache key.
 pub const GlyphKey = extern struct {
     glyph_id: u32,
@@ -109,7 +109,7 @@ pub const GlyphView = extern struct {
     height: u16,
 };
 
-/// Mirror of fw_keycache_cell_t (libs/fw_mem/inc/fw_keycache.h): the
+/// Mirror of fw_keycache_cell_t: the
 /// per-cell link metadata the keyed-LRU cache keeps.
 pub const KeycacheCell = extern struct {
     prev: i32,
@@ -120,7 +120,7 @@ pub const KeycacheCell = extern struct {
     valid: u8,
 };
 
-/// Mirror of reflow_glyph_atlas_storage_t (inc/reflow_api.h): caller-owned
+/// Mirror of reflow_glyph_atlas_storage_t: caller-owned
 /// backing storage for the render-path glyph cache, minus the render seam the
 /// engine supplies itself.
 pub const AtlasStorage = extern struct {
@@ -154,7 +154,7 @@ const GlyphRenderCtx = extern struct {
     h: c_int,
 };
 
-/// Mirror of fw_glyph_atlas_cfg_t (libs/fw_mem/inc/fw_glyph_atlas.h):
+/// Mirror of fw_glyph_atlas_cfg_t:
 /// caller storage plus this engine's rasteriser as the render-on-miss callback.
 const GlyphRenderFn = *const fn (?*anyopaque, ?*const GlyphKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) c_int;
 const AtlasCfg = extern struct {

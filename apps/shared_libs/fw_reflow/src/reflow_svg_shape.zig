@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! SVG shape rasterisers: rect / circle / line / polygon + fill + arc
-//! (RA8FW-1235). Zig port of src/reflow_svg_shape.c, which this module
+//! (RA8FW-1235). Pure-Zig SVG shape implementation, which this module
 //! replaces and deletes: the `<rect>`, `<circle>`, `<line>`, `<polygon>`, and
 //! `<polyline>` rasterisers, the even-odd scanline polygon fill (solid and
 //! per-pixel gradient), the gradient colour evaluator, and the elliptical-arc

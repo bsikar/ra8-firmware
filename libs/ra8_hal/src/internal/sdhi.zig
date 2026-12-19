@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure logic, register layout, and constants for the RA8D2 SDHI driver
-//! (RA8FW-1529), ported from ra8_sdhi.c (HUM Ch 47).
+//! (RA8FW-1529, HUM Ch 47).
 
 pub const base_secure: usize = 0x4025_2000;
 pub const stride: usize = 0x400;

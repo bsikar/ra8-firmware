@@ -1,6 +1,6 @@
 //! USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const steps = @import("usb_selftest_microsd_steps.zig");
 
 var s_tx_kernel_up: bool = false;

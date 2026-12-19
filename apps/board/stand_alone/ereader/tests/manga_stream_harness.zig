@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/inc/test_ra8_manga_stream.h`.
+//! Shared test harness for ereader manga streaming tests.
 
 const std = @import("std");
-const c = @import("ereader_test_abi.zig");
+const c = @import("ereader_test_types.zig");
 
 pub const k_mg_img_w: u32 = 768;
 pub const k_mg_img_h: u32 = 32768;

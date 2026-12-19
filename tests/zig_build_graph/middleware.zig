@@ -223,7 +223,7 @@ pub const usbx = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
@@ -232,7 +232,7 @@ pub const usbx = Middleware{
         "libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
         "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
     },
-    .app_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
+    .app_include_dirs = &.{},
 };
 
 /// First-party Zig NOR wear-levelling (`ra8_levelx`) in standalone mode.
@@ -245,7 +245,7 @@ pub const levelx_standalone = Middleware{
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
     .soup_c_globs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
@@ -269,7 +269,7 @@ pub const levelx = Middleware{
     },
     .public_include_dirs = &.{},
     .soup_c_globs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
@@ -279,7 +279,7 @@ pub const levelx = Middleware{
         .path = "libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     }},
-    .app_include_dirs = &.{"gen:ra8_levelx:lx_headers"},
+    .app_include_dirs = &.{},
 };
 
 /// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_tcpip`).
@@ -291,14 +291,14 @@ pub const netxduo = Middleware{
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{"gen:ra8_tcpip:tcpip_headers"},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_compat" }},
     .app_sources = &.{"libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
-    .app_include_dirs = &.{"gen:ra8_tcpip:tcpip_headers"},
+    .app_include_dirs = &.{},
 };
 
 pub const mbedtls = soup.mbedtls;

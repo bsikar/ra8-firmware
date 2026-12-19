@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! PVD channel logic (RA8FW-797), ported from ra8_lvd.c. PVD1/2 are the m
+//! PVD channel logic (RA8FW-797). PVD1/2 are the m
 //! channels (IRQ/NMI capable), PVD4/5 the n channels (reset only). Addresses
 //! are absolute, from ra8_lvd_regs.h (HUM Ch 8.2).
 

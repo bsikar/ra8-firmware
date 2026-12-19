@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure low-battery nag policy: the edge-triggered band detector with
-//! hysteresis that `libs/fw_batt/inc/fw_batt.h` documents, with no C ABI
+//! hysteresis that `fw_batt` documents, with no C ABI
 //! and no logging in sight. A caller folds one state-of-charge reading in
 //! per tick and gets back the warning to surface, if any.
 //!

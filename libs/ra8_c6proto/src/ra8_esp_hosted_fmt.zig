@@ -4,7 +4,7 @@
 //! Bounded freestanding printf-subset formatter for the esp-hosted log bridge.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const digits_lower = "0123456789abcdef";
 const digits_upper = "0123456789ABCDEF";

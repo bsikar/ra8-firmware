@@ -3,7 +3,7 @@
 //!
 //! NSC veneers for the Secure-owned 2D Drawing Engine (DRW).
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCDRW";
@@ -30,8 +30,12 @@ const NscDrwState = struct {
 var s_drw_state: NscDrwState = .{};
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_drw_init(cfg: *const abi.DrwConfig) abi.Err { return hal_abi.ra8_drw_init(cfg); }
-fn ra8_drw_fill_rect(rect: *const abi.DrwRect) abi.Err { return hal_abi.ra8_drw_fill_rect(rect); }
+fn ra8_drw_init(cfg: *const abi.DrwConfig) abi.Err {
+    return hal_abi.ra8_drw_init(cfg);
+}
+fn ra8_drw_fill_rect(rect: *const abi.DrwRect) abi.Err {
+    return hal_abi.ra8_drw_fill_rect(rect);
+}
 const ra8_drw_wait_idle = hal_abi.ra8_drw_wait_idle;
 const ra8_drw_deinit = hal_abi.ra8_drw_deinit;
 const ra8_cache_dcache_clean_invalidate_by_addr = hal_abi.ra8_cache_dcache_clean_invalidate_by_addr;

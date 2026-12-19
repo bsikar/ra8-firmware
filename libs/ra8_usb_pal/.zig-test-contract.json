@@ -8,17 +8,17 @@
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/ra8_usb_pal_abi.zig",
+    "src/usb_pal.zig",
     "tests/abi_test.zig",
     "src/internal/wire.zig",
     "src/internal/descriptor.zig",
-    "src/ra8_usb_desc_abi.zig",
+    "src/usb_desc.zig",
     "tests/desc_abi_test.zig",
     "src/internal/compose.zig",
-    "src/ra8_usb_compose_abi.zig",
+    "src/usb_compose.zig",
     "tests/compose_abi_test.zig",
     "src/internal/device_open.zig",
-    "src/ra8_usb_device_open_abi.zig",
+    "src/usb_device_open.zig",
     "tests/device_open_abi_test.zig"
   ],
   "minimum_tests": 200

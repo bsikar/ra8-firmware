@@ -5,8 +5,8 @@
     "src/internal/systick/reload.zig"
   ],
   "covered_sources": [
-    "src/arch_abi.zig",
-    "src/exception_abi.zig",
+    "src/arch.zig",
+    "src/exception.zig",
     "src/internal/fault/decode.zig",
     "src/internal/fault/halt.zig",
     "src/internal/fault/record.zig",
@@ -16,13 +16,13 @@
     "src/internal/systick/regs.zig",
     "src/internal/systick/reload.zig",
     "src/root.zig",
-    "src/scb_abi.zig",
-    "src/systick_abi.zig",
+    "src/scb.zig",
+    "src/systick.zig",
     "tests/arch_test.zig",
     "tests/fault_test.zig"
   ],
   "standalone_source_args": {
-    "src/arch_abi.zig": [
+    "src/arch.zig": [
       "--dep",
       "fault_classify",
       "--dep",
@@ -33,7 +33,7 @@
       "systick_regs",
       "--dep",
       "systick_reload",
-      "-Mroot=src/arch_abi.zig",
+      "-Mroot=src/arch.zig",
       "--dep",
       "fault_scb",
       "-Mfault_classify=src/internal/fault_classify.zig",
@@ -42,7 +42,7 @@
       "-Msystick_regs=src/internal/systick/regs.zig",
       "-Msystick_reload=src/internal/systick/reload.zig"
     ],
-    "src/exception_abi.zig": [
+    "src/exception.zig": [
       "--dep",
       "fault_scb",
       "--dep",
@@ -51,7 +51,7 @@
       "fault_decode",
       "--dep",
       "fault_halt",
-      "-Mroot=src/exception_abi.zig",
+      "-Mroot=src/exception.zig",
       "-Mfault_scb=src/internal/scb.zig",
       "-Mfault_record=src/internal/fault/record.zig",
       "-Mfault_decode=src/internal/fault/decode.zig",
@@ -65,13 +65,13 @@
     ],
     "src/root.zig": [
       "--dep",
-      "arch_abi",
+      "arch_unit",
       "--dep",
-      "scb_abi",
+      "scb_unit",
       "--dep",
-      "systick_abi",
+      "systick_unit",
       "--dep",
-      "exception_abi",
+      "exception_unit",
       "-Mroot=src/root.zig",
       "--dep",
       "fault_classify",
@@ -83,7 +83,7 @@
       "systick_regs",
       "--dep",
       "systick_reload",
-      "-March_abi=src/arch_abi.zig",
+      "-March_unit=src/arch.zig",
       "--dep",
       "fault_scb",
       "-Mfault_classify=src/internal/fault_classify.zig",
@@ -93,12 +93,14 @@
       "-Msystick_reload=src/internal/systick/reload.zig",
       "--dep",
       "fault_scb",
-      "-Mscb_abi=src/scb_abi.zig",
+      "-Mscb_unit=src/scb.zig",
       "--dep",
       "systick_reload",
       "--dep",
       "systick_regs",
-      "-Msystick_abi=src/systick_abi.zig",
+      "--dep",
+      "scb_unit",
+      "-Msystick_unit=src/systick.zig",
       "--dep",
       "fault_scb",
       "--dep",
@@ -107,25 +109,31 @@
       "fault_decode",
       "--dep",
       "fault_halt",
-      "-Mexception_abi=src/exception_abi.zig",
+      "-Mexception_unit=src/exception.zig",
       "-Mfault_record=src/internal/fault/record.zig",
       "-Mfault_decode=src/internal/fault/decode.zig",
       "-Mfault_halt=src/internal/fault/halt.zig"
     ],
-    "src/scb_abi.zig": [
+    "src/scb.zig": [
       "--dep",
       "fault_scb",
-      "-Mroot=src/scb_abi.zig",
+      "-Mroot=src/scb.zig",
       "-Mfault_scb=src/internal/scb.zig"
     ],
-    "src/systick_abi.zig": [
+    "src/systick.zig": [
       "--dep",
       "systick_reload",
       "--dep",
       "systick_regs",
-      "-Mroot=src/systick_abi.zig",
+      "--dep",
+      "scb_unit",
+      "-Mroot=src/systick.zig",
       "-Msystick_reload=src/internal/systick/reload.zig",
-      "-Msystick_regs=src/internal/systick/regs.zig"
+      "-Msystick_regs=src/internal/systick/regs.zig",
+      "--dep",
+      "fault_scb",
+      "-Mscb_unit=src/scb.zig",
+      "-Mfault_scb=src/internal/scb.zig"
     ]
   },
   "minimum_tests": 20

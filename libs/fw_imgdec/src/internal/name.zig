@@ -4,7 +4,7 @@
 //! The one naming table: a container bit to its canonical extension and
 //! MIME type, and the sniff-then-name shortcut `identify`.
 
-const abi = @import("abi.zig");
+const abi = @import("types.zig");
 const sniff_mod = @import("sniff.zig");
 const vocab = @import("vocab.zig");
 

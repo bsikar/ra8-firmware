@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `.npub` Vela blob loader over `ra8_npu` (RA8P1), replacing ra8_npu_loader.c.
+//! `.npub` Vela blob loader over `ra8_npu` (RA8P1).
 //! Pure: parses caller-provided `.npub` buffers and outputs `NpuJob`.
 
 const npu = @import("npu.zig");

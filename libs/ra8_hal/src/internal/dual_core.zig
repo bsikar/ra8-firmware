@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! CPU1 release, halt and run-state over the CPU_CTRL block (RA8FW-766),
-//! ported from ra8_dual_core.c. Register access, the ACT poll and logging
+//! CPU1 release, halt and run-state over the CPU_CTRL block (RA8FW-766).
+//! Register access, the ACT poll and logging
 //! go through a `hw` value so host tests run on in-memory registers.
 //! HUM Ch 2.9.1 (CPU1INITVTOR, CPU1WAITCR, CPU1ACTCSR).
 

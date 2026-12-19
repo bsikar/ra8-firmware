@@ -35,22 +35,6 @@ run name="":
         exit $?
     fi
 
-    # Dispatch suites owned by the root Zig build graph directly.
-    if python3 - "${REGEX}" <<'PY_ZIG_SUITE'
-    import pathlib, re, sys
-
-    wanted = sys.argv[1]
-    text = pathlib.Path("build.zig").read_text(encoding="utf-8")
-    for m in re.finditer(r'\.c_suite_path\s*=\s*"([^"]+)"', text):
-        if pathlib.Path(m.group(1)).stem == wanted:
-            raise SystemExit(0)
-    raise SystemExit(1)
-    PY_ZIG_SUITE
-    then
-        "${RA8_ZIG:-zig}" build test-c -Dsuite="${REGEX}"
-        exit $?
-    fi
-
     if [ "${REGEX}" = "shared" ]; then
         echo "==> Delegating to apps::shared::test all"
         "{{ just_executable() }}" apps::shared::test all

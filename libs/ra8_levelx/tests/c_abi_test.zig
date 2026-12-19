@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! End-to-end tests for the freestanding C ABI (`src/c_abi.zig` / `inc/ra8_levelx.h`)
+//! End-to-end tests for the freestanding exported API (`src/levelx_api.zig`)
 //! covering both `fw_lx_nor_*` and `fw_lx_nand_*` with caller-owned arenas.
 
 const std = @import("std");

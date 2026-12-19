@@ -23,8 +23,6 @@ pub fn isCheckedPath(rel_path: []const u8) bool {
 
 const Grandfathered = struct { path: []const u8, max_lines: usize };
 const legacy_ratchet = [_]Grandfathered{
-    .{ .path = "apps/shared_libs/fw_jof/src/jof_abi.zig", .max_lines = 2269 },
-    .{ .path = "apps/shared_libs/xml/src/xml_abi.zig", .max_lines = 1403 },
     .{ .path = "libs/fw_fs/tests/check_abi_test.zig", .max_lines = 1133 },
     .{ .path = "tests/zig_build_graph/build_graph_test.zig", .max_lines = 1125 },
     .{ .path = "libs/fw_ota/tests/orchestration_test.zig", .max_lines = 1050 },

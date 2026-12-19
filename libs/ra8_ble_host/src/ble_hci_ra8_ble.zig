@@ -6,7 +6,7 @@
 const builtin = @import("builtin");
 const std = @import("std");
 pub const abi = @import("nimble_abi_types.zig");
-const tx = @import("tx_abi.zig");
+const tx = @import("tx_types.zig");
 
 const is_freestanding = builtin.os.tag == .freestanding;
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Test stand-ins for the seams `ra8_vfs_compress_abi.zig` links: a RAM-backed
+//! Test stand-ins for the seams `ra8_vfs_compress.zig` links: a RAM-backed
 //! VFS/fs pair and a reversible codec stub. The real codec has its own package
 //! tests (RA8FW-1155); the real `ra8_io` fabric is exercised by the stub-driver
 //! link and the host apps. Freestanding-safe (no libc headers).

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! MC/DC tests for the tokenizer's link / stylesheet / font-face arms.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_tokenize_link_mcdc.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

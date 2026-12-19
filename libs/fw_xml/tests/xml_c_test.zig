@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/shared_libs/xml/tests/src/test_xml.c`.
+//! Pure-Zig test suite.
 
 const std = @import("std");
 const xml = @import("fw_xml");

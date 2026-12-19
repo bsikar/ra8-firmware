@@ -25,16 +25,13 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_fs_abi.zig"),
+        .root_source_file = b.path("src/fw_if_fs.zig"),
         .target = target,
         .optimize = optimize,
     });
 
-    // Named for the CMake library (`libs/if`), not for the C API it exposes
-    // (`fw_fs_*` through `fw_if_fs.h`). The app build composes the archive it
-    // links as `lib<cmake name>.a`, so an artifact called anything else is
-    // simply never found. Every other migrated library already agrees with
-    // its directory; this one did not, and `vfs_port_demo` could not link.
+    // Archive name matches the directory (`libif.a`) so consumers linking
+    // `if` find it consistently.
     const library = b.addLibrary(.{
         .name = "if",
         .linkage = .static,
@@ -57,7 +54,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_fs_abi.zig"),
+        .root_source_file = b.path("src/fw_if_fs.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -87,7 +84,7 @@ pub fn build(b: *std.Build) void {
     const abi_txn_tests = b.addTest(.{ .root_module = abi_txn_test_module });
 
     const path_abi_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/path_abi_test.zig"),
+        .root_source_file = b.path("tests/path_api_test.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -109,7 +106,7 @@ pub fn build(b: *std.Build) void {
 
     const clock_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_clock_abi.zig"),
+        .root_source_file = b.path("src/fw_if_clock.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -123,7 +120,7 @@ pub fn build(b: *std.Build) void {
 
     const timer_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_timer_abi.zig"),
+        .root_source_file = b.path("src/fw_if_timer.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -137,7 +134,7 @@ pub fn build(b: *std.Build) void {
 
     const rng_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_rng_abi.zig"),
+        .root_source_file = b.path("src/fw_if_rng.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -151,7 +148,7 @@ pub fn build(b: *std.Build) void {
 
     const gpio_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_gpio_abi.zig"),
+        .root_source_file = b.path("src/fw_if_gpio.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -165,7 +162,7 @@ pub fn build(b: *std.Build) void {
 
     const uart_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_uart_abi.zig"),
+        .root_source_file = b.path("src/fw_if_uart.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -179,7 +176,7 @@ pub fn build(b: *std.Build) void {
 
     const spi_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_spi_abi.zig"),
+        .root_source_file = b.path("src/fw_if_spi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -193,7 +190,7 @@ pub fn build(b: *std.Build) void {
 
     const i2c_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_i2c_abi.zig"),
+        .root_source_file = b.path("src/fw_if_i2c.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -207,7 +204,7 @@ pub fn build(b: *std.Build) void {
 
     const dma_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_dma_abi.zig"),
+        .root_source_file = b.path("src/fw_if_dma.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -221,7 +218,7 @@ pub fn build(b: *std.Build) void {
 
     const pwm_abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_if_api", .module = api_mod }},
-        .root_source_file = b.path("src/fw_if_pwm_abi.zig"),
+        .root_source_file = b.path("src/fw_if_pwm.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI export for `fw_rabook_raster_encode` (`inc/fw_rabook_raster.h`).
+//! C ABI export for `fw_rabook_raster_encode` (`fw_rabook_raster`).
 
 const t = @import("rabook_types");
 const impl = @import("fw_rabook_raster.zig");

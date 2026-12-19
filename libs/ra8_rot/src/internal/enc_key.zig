@@ -60,7 +60,7 @@ pub const p256_order_be = [Size.privkey_bytes]u8{
 };
 
 /// 64-byte sealed Extra-MRAM / OTP decryption key record matching
-/// `ra8_dfu_enc_key_record_t` in `libs/ra8_dfu/inc/ra8_dfu_enc_key.h`.
+/// `ra8_dfu_enc_key_record_t` wire layout.
 pub const Record = extern struct {
     magic: u32,
     version: u32,

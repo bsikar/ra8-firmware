@@ -6,7 +6,7 @@
 //! transaction is an injected bounded model.
 
 const std = @import("std");
-const abi = @import("fmt_abi");
+const abi = @import("fmt_stream");
 const err = abi.err;
 const internal = @import("internal_types");
 

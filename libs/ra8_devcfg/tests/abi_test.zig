@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the C ABI membrane: the injected store seam, the
+//! Zig-native tests for `ra8_devcfg`: the injected store seam, the
 //! two-copy resolver, the header-last commit, the VCOM gate and the
 //! null-argument guards. A RAM mock stands in for the durable medium exactly
 //! as the C host suite's mock does, including the 0xFF blank window and a

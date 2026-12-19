@@ -18,21 +18,21 @@ fn readPackageOrRepoFile(
 
 test "ABI modules declare portable IO and streaming engine signatures" {
     const allocator = std.testing.allocator;
-    const fmt_abi_zig = try readPackageOrRepoFile(allocator, "src/fmt_abi.zig", "tools/rabook_imagepack/src/fmt_abi.zig");
-    defer allocator.free(fmt_abi_zig);
-    const fw_fmt_abi_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt_abi.zig", "libs/fw_fmt/src/fw_fmt_abi.zig");
-    defer allocator.free(fw_fmt_abi_zig);
+    const fmt_stream_zig = try readPackageOrRepoFile(allocator, "src/fmt_stream.zig", "tools/rabook_imagepack/src/fmt_stream.zig");
+    defer allocator.free(fmt_stream_zig);
+    const fw_fmt_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt.zig", "libs/fw_fmt/src/fw_fmt.zig");
+    defer allocator.free(fw_fmt_zig);
 
-    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_source_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_sink_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_spool_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fmt_abi_zig, "fw_fmt_transaction_t") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_inspect_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_rabook_inspect_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_convert_requirements") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_convert_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_verify_requirements") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "fw_fmt_jof_verify_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_zig, "fw_fmt_source_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_zig, "fw_fmt_sink_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_zig, "fw_fmt_spool_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fmt_stream_zig, "fw_fmt_transaction_t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_jof_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_rabook_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_jof_convert_requirements") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_jof_convert_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_jof_verify_requirements") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "fw_fmt_jof_verify_stream") != null);
 }
 
 test "tool sources remain a thin POSIX CLI adapter without engine duplication" {
@@ -43,7 +43,7 @@ test "tool sources remain a thin POSIX CLI adapter without engine duplication" {
     defer allocator.free(portable_main_zig);
 
     try std.testing.expect(std.mem.indexOf(u8, cli_main_zig, "ra8_fmt_portable_main") != null);
-    try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "fmt_abi") != null);
+    try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "fmt_stream") != null);
     try std.testing.expect(std.mem.indexOf(u8, cli_main_zig, "jof_produce") == null);
     try std.testing.expect(std.mem.indexOf(u8, portable_main_zig, "jof_produce") == null);
 }
@@ -95,9 +95,9 @@ test "CLI adapter avoids forbidden allocator and FILE tokens" {
 
 test "fw_fmt ABI exports use callconv(.c)" {
     const allocator = std.testing.allocator;
-    const fw_fmt_abi_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt_abi.zig", "libs/fw_fmt/src/fw_fmt_abi.zig");
-    defer allocator.free(fw_fmt_abi_zig);
+    const fw_fmt_zig = try readPackageOrRepoFile(allocator, "../../libs/fw_fmt/src/fw_fmt.zig", "libs/fw_fmt/src/fw_fmt.zig");
+    defer allocator.free(fw_fmt_zig);
 
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "pub export fn fw_fmt_jof_inspect_stream") != null);
-    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_abi_zig, "callconv(.c)") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "pub export fn fw_fmt_jof_inspect_stream") != null);
+    try std.testing.expect(std.mem.indexOf(u8, fw_fmt_zig, "callconv(.c)") != null);
 }

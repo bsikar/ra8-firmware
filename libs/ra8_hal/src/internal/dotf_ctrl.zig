@@ -4,7 +4,7 @@
 //! DOTF REG00 control (RA8FW-840, was part of ra8_dotf.c): assemble the
 //! mode/key-size/SCA/enable word and arm, disarm or retune a channel. Pure
 //! over a ChanState and a register sink with writeReg00; the exports are in
-//! src/dotf_ctrl_abi.zig. HUM Ch 45.3 "Register Descriptions" p 3049.
+//! src/dotf_ctrl.zig. HUM Ch 45.3 "Register Descriptions" p 3049.
 
 const state = @import("dotf_state.zig");
 /// Re-exported so host tests share the same ChanState type.
@@ -13,7 +13,7 @@ pub const state_mod = state;
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 
-/// REG00 fields (inc/ra8_dotf_regs.h).
+/// REG00 fields.
 pub const mode_ctr: u32 = 0x2000_0000;
 pub const aes_enable: u32 = 0x0000_0200;
 pub const sca_en: u32 = 0x0001_0000;

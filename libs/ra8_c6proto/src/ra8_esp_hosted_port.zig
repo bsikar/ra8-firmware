@@ -3,7 +3,7 @@
 //!
 //! Bring-up and teardown orchestrator of the esp-hosted RA8D2 + ThreadX port.
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const esp_hosted_tag: [*:0]const u8 = "H_port";
 const sci_channels_limit: u8 = 10;

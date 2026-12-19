@@ -21,7 +21,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_gfx_abi.zig"),
+        .root_source_file = b.path("src/gfx.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_gfx_abi.zig"),
+        .root_source_file = b.path("src/gfx.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -85,7 +85,7 @@ pub fn build(b: *std.Build) void {
     const dither_tests = b.addTest(.{ .root_module = dither_module });
 
     const font_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_gfx_font_abi.zig"),
+        .root_source_file = b.path("src/gfx_font.zig"),
         .target = target,
         .optimize = optimize,
     });

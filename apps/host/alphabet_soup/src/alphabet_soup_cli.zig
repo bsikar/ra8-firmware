@@ -4,7 +4,7 @@
 //! Bounded POSIX file ingestion helpers for the Alphabet Soup CLI in pure Zig.
 
 const std = @import("std");
-const c = @import("soup_abi.zig");
+const c = @import("soup_api.zig");
 const soup = @import("alphabet_soup.zig");
 
 const file_work_cap: usize = 64;

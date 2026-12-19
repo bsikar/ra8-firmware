@@ -1,71 +1,98 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig package facade for `libs/fw_fmt`: exposes the streaming I/O
-//! contract types and extern C ABI entry points without exporting symbols.
+//! Public exported API for `libs/fw_fmt`, exposing the six streaming
+//! inspection, conversion, and verification symbols declared in `fw_fmt_stream`.
 
-pub const c_abi = @import("c_abi");
+const c_abi = @import("c_abi");
+const inspect = @import("inspect");
+const rabook = @import("rabook");
+const convert = @import("convert");
+const verify_plan = @import("verify_plan");
+const verify = @import("verify");
 
-pub const Ra8Err = c_abi.Ra8Err;
-pub const PreadFn = c_abi.PreadFn;
-pub const SourceValidateFn = c_abi.SourceValidateFn;
-pub const SinkWriteFn = c_abi.SinkWriteFn;
-pub const SpoolSealFn = c_abi.SpoolSealFn;
-pub const TransactionCommitFn = c_abi.TransactionCommitFn;
-pub const TransactionAbortFn = c_abi.TransactionAbortFn;
+comptime {
+    _ = c_abi;
+}
 
-pub const Source = c_abi.Source;
-pub const Sink = c_abi.Sink;
-pub const Spool = c_abi.Spool;
-pub const TransactionOps = c_abi.TransactionOps;
-pub const Transaction = c_abi.Transaction;
+/// C ABI export for `fw_fmt_jof_inspect_stream()`.
+pub export fn fw_fmt_jof_inspect_stream(
+    source: ?*const c_abi.Source,
+    verbose: bool,
+    workspace: ?*const c_abi.JofInspectWorkspace,
+    report: ?*const c_abi.Sink,
+) callconv(.c) c_abi.Ra8Err {
+    return inspect.jofInspectStream(c_abi.live_deps, source, verbose, workspace, report);
+}
 
-pub const JofInfo = c_abi.JofInfo;
-pub const JofInspectWorkspace = c_abi.JofInspectWorkspace;
-pub const RabookInspectWorkspace = c_abi.RabookInspectWorkspace;
-pub const JofConvertRequirements = c_abi.JofConvertRequirements;
-pub const JofConvertWorkspace = c_abi.JofConvertWorkspace;
-pub const JofVerifyRequirements = c_abi.JofVerifyRequirements;
-pub const JofVerifyWorkspace = c_abi.JofVerifyWorkspace;
+/// C ABI export for `fw_fmt_rabook_inspect_stream()`.
+pub export fn fw_fmt_rabook_inspect_stream(
+    source: ?*const c_abi.Source,
+    verbose: bool,
+    workspace: ?*c_abi.RabookInspectWorkspace,
+    report: ?*const c_abi.Sink,
+) callconv(.c) c_abi.Ra8Err {
+    return rabook.rabookInspectStream(c_abi.live_deps, source, verbose, workspace, report);
+}
 
-pub const abi = struct {
-    pub extern fn fw_fmt_jof_inspect_stream(
-        source: ?*const Source,
-        verbose: bool,
-        workspace: ?*const JofInspectWorkspace,
-        report: ?*const Sink,
-    ) callconv(.c) Ra8Err;
-    pub extern fn fw_fmt_rabook_inspect_stream(
-        source: ?*const Source,
-        verbose: bool,
-        workspace: ?*RabookInspectWorkspace,
-        report: ?*const Sink,
-    ) callconv(.c) Ra8Err;
-    pub extern fn fw_fmt_jof_convert_requirements(
-        source: ?*const Source,
-        out: ?*JofConvertRequirements,
-    ) callconv(.c) Ra8Err;
-    pub extern fn fw_fmt_jof_convert_stream(
-        source: ?*const Source,
-        requirements: ?*const JofConvertRequirements,
-        workspace: ?*const JofConvertWorkspace,
-        transaction: ?*Transaction,
-        report: ?*const Sink,
-        output_name: ?[*:0]const u8,
-    ) callconv(.c) Ra8Err;
-    pub extern fn fw_fmt_jof_verify_requirements(
-        source: ?*const Source,
-        out: ?*JofVerifyRequirements,
-    ) callconv(.c) Ra8Err;
-    pub extern fn fw_fmt_jof_verify_stream(
-        reference_source: ?*const Source,
-        banded_source: ?*const Source,
-        requirements: ?*const JofVerifyRequirements,
-        workspace: ?*JofVerifyWorkspace,
-        reference_spool: ?*Spool,
-        banded_spool: ?*Spool,
-        dump: ?*Transaction,
-        dump_name: ?[*:0]const u8,
-        report: ?*const Sink,
-    ) callconv(.c) Ra8Err;
-};
+/// C ABI export for `fw_fmt_jof_convert_requirements()`.
+pub export fn fw_fmt_jof_convert_requirements(
+    source: ?*const c_abi.Source,
+    out: ?*c_abi.JofConvertRequirements,
+) callconv(.c) c_abi.Ra8Err {
+    return convert.jofConvertRequirements(c_abi.live_deps, source, out);
+}
+
+/// C ABI export for `fw_fmt_jof_convert_stream()`.
+pub export fn fw_fmt_jof_convert_stream(
+    source: ?*const c_abi.Source,
+    requirements: ?*const c_abi.JofConvertRequirements,
+    workspace: ?*const c_abi.JofConvertWorkspace,
+    transaction: ?*c_abi.Transaction,
+    report: ?*const c_abi.Sink,
+    output_name: ?[*:0]const u8,
+) callconv(.c) c_abi.Ra8Err {
+    return convert.jofConvertStream(
+        c_abi.live_deps,
+        source,
+        requirements,
+        workspace,
+        transaction,
+        report,
+        output_name,
+    );
+}
+
+/// C ABI export for `fw_fmt_jof_verify_requirements()`.
+pub export fn fw_fmt_jof_verify_requirements(
+    source: ?*const c_abi.Source,
+    out: ?*c_abi.JofVerifyRequirements,
+) callconv(.c) c_abi.Ra8Err {
+    return verify_plan.jofVerifyRequirements(c_abi.live_deps, source, out);
+}
+
+/// C ABI export for `fw_fmt_jof_verify_stream()`.
+pub export fn fw_fmt_jof_verify_stream(
+    reference_source: ?*const c_abi.Source,
+    banded_source: ?*const c_abi.Source,
+    requirements: ?*const c_abi.JofVerifyRequirements,
+    workspace: ?*c_abi.JofVerifyWorkspace,
+    reference_spool: ?*c_abi.Spool,
+    banded_spool: ?*c_abi.Spool,
+    dump: ?*c_abi.Transaction,
+    dump_name: ?[*:0]const u8,
+    report: ?*const c_abi.Sink,
+) callconv(.c) c_abi.Ra8Err {
+    return verify.jofVerifyStream(
+        c_abi.live_deps,
+        reference_source,
+        banded_source,
+        requirements,
+        workspace,
+        reference_spool,
+        banded_spool,
+        dump,
+        dump_name,
+        report,
+    );
+}

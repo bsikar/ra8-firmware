@@ -9,7 +9,7 @@
 //! keeps its own fill_rect path.
 
 const std = @import("std");
-const paint_abi = @import("widget_paint_abi.zig");
+const paint_abi = @import("widget_paint.zig");
 
 pub const Paint = paint_abi.Paint;
 pub const Rect = paint_abi.Rect;

@@ -5,7 +5,7 @@
 //!
 //! This unit includes no register header and reads no hardware, so the whole
 //! mapping is a pure function of its arguments and every row can be driven on
-//! the host without a fake peripheral block. The ops in `clock_ops_abi.zig`
+//! the host without a fake peripheral block. The ops in `clock_ops.zig`
 //! all funnel through `resolve`, so a row proven here is the row they use.
 //!
 //! Where the rows come from: a row exists only where the tree already

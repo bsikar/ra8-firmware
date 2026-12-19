@@ -13,7 +13,7 @@
 
 const std = @import("std");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -44,7 +44,7 @@ const k_stream_hdr_pool_off: usize = 88;
 const k_stream_hdr_pool_size: usize = 92;
 const k_stream_hdr_crc: usize = 96;
 
-/// Byte length of one chapter-table record (inc/book.h).
+/// Byte length of one chapter-table record.
 const k_book_sizeof_header: u64 = 100;
 const k_book_sizeof_chapter: u32 = 12;
 const k_book_sizeof_node: u32 = 24;
@@ -52,16 +52,16 @@ const k_book_sizeof_attr: u32 = 8;
 const k_book_sizeof_stylesheet: u32 = 8;
 const k_book_sizeof_image: u32 = 24;
 
-/// Current `.rabook` layout revision (inc/book.h).
+/// Current `.rabook` layout revision.
 const k_book_format_version: u32 = 1;
-/// Every flag bit this firmware understands (inc/book.h).
+/// Every flag bit this firmware understands.
 const k_book_flag_mask_known: u32 = 0x00000001;
 
 /// Bit geometry shared by wire decoding and the node ownership map.
 const k_stream_bits_per_byte: u64 = 8;
 const k_stream_mark_round: u64 = 7;
 
-/// Host-order mirror of `book_header_t` (inc/book.h, size pinned at 100).
+/// Host-order mirror of `book_header_t` (book, size pinned at 100).
 pub const BookHeader = extern struct {
     magic: [8]u8 = @splat(0),
     format_version: u32 = 0,
@@ -95,7 +95,7 @@ pub const BookHeader = extern struct {
     }
 };
 
-/// `ra8_vsource_read_fn` (libs/fw_mem/inc/ra8_vsource.h): the exact-read seam.
+/// `ra8_vsource_read_fn`: the exact-read seam.
 const VsourceReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err_t;
 
 /// Host-order mirror of `stream_validate_t` (src/book_stream_internal.h).

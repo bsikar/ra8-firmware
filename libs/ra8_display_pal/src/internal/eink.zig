@@ -4,7 +4,7 @@
 //! Host-testable half of the e-ink (IT8951) panel backend: the RGB565 to
 //! greyscale conversion, the waveform mapping, the config validation order and
 //! the bounded row packing. Nothing here touches the panel; the boundary in
-//! `ra8_display_pal_eink_abi.zig` owns every `ra8_epaper_*` call.
+//! `ra8_display_pal_eink.zig` owns every `ra8_epaper_*` call.
 
 const std = @import("std");
 pub const core = @import("root.zig");

@@ -4,7 +4,7 @@
 //! Tests for the container-panel membrane: the descriptor layout, the bind
 //! guards, the compose cycle's order and its error forwarding, the subtree
 //! repaint hint, and the input route. The flat container ops live in the
-//! still-C `fw_widget.c`, so they are substituted here by recording stubs
+//! Zig `fw_widget.c`, so they are substituted here by recording stubs
 //! and what is checked is the glue: what the panel calls, with what, in what
 //! order, and what it does with the answer.
 

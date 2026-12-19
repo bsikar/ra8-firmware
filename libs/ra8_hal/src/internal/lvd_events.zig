@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Voltage-monitor event layer (RA8FW-625), ported from ra8_lvd_events.c.
-//! Registers and the lvd_abi.zig channel-map helpers are reached through an
+//! Voltage-monitor event layer (RA8FW-625).
+//! Registers and the lvd.zig channel-map helpers are reached through an
 //! `lvd` ops value so host tests can stand in for the hardware.
 
 pub const ok: u16 = 0;

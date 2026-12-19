@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_psa_crypto_abi.zig"),
+        .root_source_file = b.path("src/psa_crypto.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

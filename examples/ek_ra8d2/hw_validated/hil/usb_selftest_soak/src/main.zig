@@ -1,6 +1,6 @@
 //! USB self-loop soak test: 16x 1 MiB MRAM verification sweeps over HS host <-> FS MSC device.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const dev = @import("usb_selftest_device.zig");
 const host = @import("usb_selftest_host.zig");
 

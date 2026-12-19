@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the `fw_epd_cal` C ABI membrane: the resolution ladder, the
+//! Tests for the `fw_epd_cal` exported API: the resolution ladder, the
 //! apply readback, provisioning, and the refusals the C callers depend on.
 //! The seams are fakes, which is the whole point of the injected-seam design.
 

@@ -6,39 +6,9 @@
 //!   - Apache NimBLE C-ABI compatibility layer + static SRAM pool (`ra8_ble_host_compat`)
 //!   - ESP32-C6 SPI HCI bridge (`ra8_nimble_c6link`)
 //!   - Host off-target `ble_hci_ra8_ble` port archive (`ra8_nimble_host_port`)
-//!   - Generated header directories (`ble_headers`, `ble_threadx_os_headers`) from `.h.in`
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-
-const HeaderCopy = struct { src: []const u8, dst: []const u8 };
-
-const ble_header_copies = [_]HeaderCopy{
-    .{ .src = "inc/ble_hci_c6link.h.in", .dst = "ble_hci_c6link.h" },
-    .{ .src = "inc/ble_hci_ra8_ble.h.in", .dst = "ble_hci_ra8_ble.h" },
-    .{ .src = "inc/nimble_npl_threadx.h.in", .dst = "nimble_npl_threadx.h" },
-    .{ .src = "inc/nimble_port_alloc.h.in", .dst = "nimble_port_alloc.h" },
-    .{ .src = "inc/nimble/nimble_npl.h.in", .dst = "nimble/nimble_npl.h" },
-    .{ .src = "inc/nimble/nimble_npl_os_log.h.in", .dst = "nimble/nimble_npl_os_log.h" },
-    .{ .src = "inc/nimble/nimble_port.h.in", .dst = "nimble/nimble_port.h" },
-    .{ .src = "inc/nimble/transport.h.in", .dst = "nimble/transport.h" },
-    .{ .src = "inc/os/os_mbuf.h.in", .dst = "os/os_mbuf.h" },
-    .{ .src = "inc/syscfg/syscfg.h.in", .dst = "syscfg/syscfg.h" },
-    .{ .src = "inc/host/ble_hs.h.in", .dst = "host/ble_hs.h" },
-    .{ .src = "inc/services/gap/ble_svc_gap.h.in", .dst = "services/gap/ble_svc_gap.h" },
-    .{ .src = "inc/services/gatt/ble_svc_gatt.h.in", .dst = "services/gatt/ble_svc_gatt.h" },
-    .{ .src = "inc/services/bas/ble_svc_bas.h.in", .dst = "services/bas/ble_svc_bas.h" },
-    .{ .src = "inc/store/config/ble_store_config.h.in", .dst = "store/config/ble_store_config.h" },
-};
-
-fn registerHeaders(b: *std.Build) void {
-    const ble_hdr_wf = b.addNamedWriteFiles("ble_headers");
-    for (ble_header_copies) |h| {
-        _ = ble_hdr_wf.addCopyFile(b.path(h.src), h.dst);
-    }
-    const tx_os_wf = b.addNamedWriteFiles("ble_threadx_os_headers");
-    _ = tx_os_wf.addCopyFile(b.path("inc/nimble/nimble_npl_os.h.in"), "nimble/nimble_npl_os.h");
-}
 
 fn installStaticLib(
     b: *std.Build,
@@ -191,8 +161,6 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
     const pic: ?bool = if (!is_freestanding) true else null;
     const unwind: ?std.lang.UnwindTables = if (is_freestanding) .none else null;
-
-    registerHeaders(b);
 
     const ble_module = b.addModule("ra8_ble_host", .{
         .root_source_file = b.path("src/root.zig"),

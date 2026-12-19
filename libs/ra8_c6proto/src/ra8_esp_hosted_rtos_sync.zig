@@ -3,7 +3,7 @@
 //!
 //! Fixed ThreadX mutex and counting-semaphore vtable slots for esp-hosted.
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
 const sync_tag: [*:0]const u8 = "ESPH_SYNC";

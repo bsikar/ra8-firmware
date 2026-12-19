@@ -2,7 +2,7 @@
   "test_roots": [
     "tests/fuzz_test.zig",
     "tests/golden_test.zig",
-    "src/fw_webp_abi.zig",
+    "src/fw_webp.zig",
     "tests/unit_test.zig"
   ],
   "covered_sources": [
@@ -19,9 +19,9 @@
     "src/core/vp8l.zig",
     "src/core/vp8l_huffman.zig",
     "src/core/vp8l_transforms.zig",
-    "src/fw_webp_abi.zig",
-    "src/ra8_webp_arena_abi.zig",
-    "src/fw_webp_imgdec_abi.zig",
+    "src/fw_webp.zig",
+    "src/ra8_webp_arena.zig",
+    "src/fw_webp_imgdec.zig",
     "src/scratch_mirror.zig",
     "src/webp_fixture.zig",
     "src/webp.zig"

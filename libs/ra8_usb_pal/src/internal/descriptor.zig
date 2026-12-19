@@ -4,7 +4,7 @@
 //! The four device framework builders behind the USB descriptor ABI, plus the
 //! string and language-id encoders. Pure: bytes into a caller-owned buffer,
 //! no allocation, no USBX types, no global state. Strings arrive as slices;
-//! the C membrane in `src/ra8_usb_desc_abi.zig` is where `const char*` ends.
+//! the C membrane in `src/usb_desc.zig` is where `const char*` ends.
 
 const wire = @import("wire.zig");
 

@@ -3,7 +3,7 @@
 //!
 //! Timer-polled edge detector for side-band pins lacking an ICU channel (DATA_READY).
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
 const edge_tag: [*:0]const u8 = "eh_edge";

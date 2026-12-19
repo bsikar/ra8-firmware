@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host CDC-ACM class driver (was ra8_usb_hcdc.c).
+//! USB host CDC-ACM class driver.
 
 const hc = @import("usb_host_ctrl.zig");
 

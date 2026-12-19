@@ -3,7 +3,7 @@
 //!
 //! Watchdog-supervisor policy core: the registry shape, the deadline
 //! arithmetic and the refresh verdict, with no ThreadX and no C ABI in sight.
-//! `fw_wdt_supervisor_abi.zig` owns the exported symbols, the module state and
+//! `wdt_supervisor.zig` owns the exported symbols, the module state and
 //! the kernel seam; everything decidable without a kernel lives here so it can
 //! be tested as plain values.
 

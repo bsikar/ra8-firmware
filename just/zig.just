@@ -20,14 +20,12 @@ default:
     @echo "COMMANDS:"
     @echo "  just zig::build             Build the migrated Zig archives"
     @echo "  just zig::test              Run every suite in the slice"
-    @echo "  just zig::test_c            Run the unmodified C suites only"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
     @echo "  just zig::test_soup         Run the vendored xz-embedded suite"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
-    @echo "  just zig::abi               Prove the Zig-to-C ABI contract
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks""
     @echo "  just zig::parity            Print the slice manifest"
@@ -67,10 +65,6 @@ build: _zig
 test: _zig
     "${RA8_ZIG}" build test
 
-# Run the unmodified C acceptance suites against the Zig archives
-test_c: _zig
-    "${RA8_ZIG}" build test-c
-
 # Run the Zig-native unit suites of the migrated libraries
 test_zig: _zig
     "${RA8_ZIG}" build test-zig
@@ -94,10 +88,6 @@ analysis: _zig
 # Hold the committed app-shape ledger to the tree's ra8_add_app() declarations
 shapes: _zig
     "${RA8_ZIG}" build shapes
-
-# Prove the Zig-to-C ABI contract of the migrated archives, negative controls included
-abi: _zig
-    "${RA8_ZIG}" build abi
 
 # Build and install the native Zig generator tool (ra8_gen)
 gen-tool: _zig

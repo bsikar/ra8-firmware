@@ -4,7 +4,7 @@
 //! USB device composite multiplexer (RA8FW-773), ported from
 //! ra8_usb_composite.c: interface ownership, class validation and
 //! collision checks, SETUP routing by bmRequestType, and the starter
-//! step machine. The C ABI is in usb_composite_abi.zig.
+//! step machine. The HAL export is in usb_composite.zig.
 
 const std = @import("std");
 

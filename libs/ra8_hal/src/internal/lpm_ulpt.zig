@@ -3,7 +3,7 @@
 //!
 //! Pure ULPT0 deep-idle (Software Standby self-wake) sequence (RA8FW-249).
 //! Parameterized over `ops` so native Zig tests verify every edge path without
-//! real MMIO or C globals, while `lpm_ulpt_abi.zig` binds it to `ra8_ulpt`,
+//! real MMIO or C globals, while `lpm_ulpt.zig` binds it to `ra8_ulpt`,
 //! `ra8_lpm`, `ra8_isr`, and `ra8_fake_mmio_wait_eval`.
 
 const std = @import("std");

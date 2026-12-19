@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_net_pal`; the `test` step covers the frame ring
-//! and the ABI membrane.
+//! and the public PAL layer.
 //!
 //! No build options: the Ring-3 `ra8_eth` driver is a link-time seam on both
 //! the host and the target, so nothing about this library is configured at
@@ -26,7 +26,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_net_pal_abi.zig"),
+        .root_source_file = b.path("src/net_pal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
-        .root_source_file = b.path("src/ra8_net_pal_abi.zig"),
+        .root_source_file = b.path("src/net_pal.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -6,7 +6,7 @@
 //!
 //! Every function here takes a slice rather than a pointer and a count,
 //! because at this level a length is always known and a fat pointer is the
-//! honest way to carry it. `freestanding_abi.zig` is where the C signatures
+//! honest way to carry it. `freestanding.zig` is where the C signatures
 //! are put back on.
 //!
 //! Deliberately naive loops. These run before any cache or MMU setup on a

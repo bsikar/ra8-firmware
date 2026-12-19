@@ -12,13 +12,13 @@
 //! already link `fw_psa_crypto` and the RSIP HAL. Apps that do not opt in
 //! link nothing new.
 
-pub const antirollback = @import("antirollback_abi");
+pub const antirollback = @import("antirollback_api");
 
 comptime {
-    _ = @import("rot_abi");
-    _ = @import("antirollback_abi");
-    _ = @import("enc_key_abi");
-    _ = @import("dfu_decrypt_abi");
+    _ = @import("rot_api");
+    _ = @import("antirollback_api");
+    _ = @import("enc_key_api");
+    _ = @import("dfu_decrypt_api");
 }
 
 test {

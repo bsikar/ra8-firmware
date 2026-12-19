@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Reset-cause decode, flag clearing and reset-source masks (RA8FW-752),
-//! ported from ra8_reset.c. Register access goes through `hw`, which takes
+//! Reset-cause decode, flag clearing and reset-source masks (RA8FW-752).
+//! Register access goes through `hw`, which takes
 //! byte offsets from the SYSC base, so tests can use a plain register file.
 //! HUM Ch 6.2 "Register Descriptions" (RSTSR0..3, SYRSTMSK0..2, RSTSAR).
 

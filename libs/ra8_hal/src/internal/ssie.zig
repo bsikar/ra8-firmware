@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure SSIE audio serial interface logic (HUM Ch 43) paired with ssie_abi.zig.
+//! Pure SSIE audio serial interface logic (HUM Ch 43) paired with ssie.zig.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;

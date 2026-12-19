@@ -3,7 +3,7 @@
 //!
 //! XSPI flash read path (RA8FW-870, was part of ra8_xspi_flash.c): the
 //! 3-byte address bound, the per-chunk CDT/CDA header and the JEDEC 0x03
-//! read. Exports live in src/xspi_read_abi.zig. HUM Ch 44 p 2986.
+//! read. Exports live in src/xspi_read.zig. HUM Ch 44 p 2986.
 
 const cmd = @import("xspi_cmd.zig");
 

@@ -4,7 +4,7 @@
 //! ETHA credit-based shaper and error counters (RA8FW-816, was part of
 //! ra8_etha.c). Pure: one port's ETHA block comes in as a `regs` value
 //! (read32/write32 by offset). Port, class and pointer checks stay in
-//! src/etha_cbs_abi.zig.
+//! src/etha_cbs.zig.
 
 pub const tc_count = 8;
 

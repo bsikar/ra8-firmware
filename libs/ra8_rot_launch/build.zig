@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `ra8_rot_launch`: one unit, the default-deny rule, and
-//! the C membrane that sequences the gates in front of the copy-to-run
+//! the exported entry points that sequence the gates in front of the copy-to-run
 //! hand-off.
 //!
 //! The archive calls into both `ra8_rot` (trailer, signature, anti-rollback)
@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const abi = b.createModule(.{
-        .root_source_file = b.path("src/launch_gate_abi.zig"),
+        .root_source_file = b.path("src/launch_gate.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -35,12 +35,12 @@ pub fn build(b: *std.Build) void {
     abi.addImport("ra8_dfu", dfu_mod);
     abi.addImport("ra8_rot", rot_mod);
 
-    const root_module = b.createModule(.{
+    const root_module = b.addModule("ra8_rot_launch", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    root_module.addImport("launch_gate_abi", abi);
+    root_module.addImport("launch_gate_api", abi);
 
     const library = b.addLibrary(.{
         .name = "ra8_rot_launch",

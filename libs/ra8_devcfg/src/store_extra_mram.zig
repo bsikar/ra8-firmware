@@ -26,7 +26,7 @@
 //! UNPROVISIONED. The window is one-time-programmable (HUM Ch 59.7.4.5): a
 //! commit programs a fresh copy slot rather than rewriting one in place.
 
-const abi = @import("ra8_devcfg_abi.zig");
+const abi = @import("devcfg.zig");
 const build_config = @import("build_config");
 
 /// Copy 0 offset in extra-MRAM (`k_ra8_devcfg_copy0_off`).

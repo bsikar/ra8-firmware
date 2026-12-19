@@ -26,8 +26,8 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(c_lib);
 
-    const abi_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/abi.zig"),
+    const api_mod = b.createModule(.{
+        .root_source_file = b.path("zig/src/api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -35,7 +35,7 @@ pub fn build(b: *std.Build) void {
     const provider_lib = b.addLibrary(.{
         .name = "firmware_report_provider",
         .linkage = .static,
-        .root_module = abi_mod,
+        .root_module = api_mod,
     });
     provider_lib.bundle_compiler_rt = true;
     const install_provider = b.addInstallArtifact(provider_lib, .{});
@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    exe_mod.addImport("abi", abi_mod);
+    exe_mod.addImport("api", api_mod);
     exe_mod.addObjectFile(provider_lib.getEmittedBin());
     exe_mod.linkLibrary(c_lib);
     const exe = b.addExecutable(.{
@@ -92,7 +92,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .link_libc = true,
         });
-        abi_test_mod.addImport("abi", abi_mod);
+        abi_test_mod.addImport("api", api_mod);
         const abi_test_exe = b.addTest(.{
             .name = "test_firmware_report_abi",
             .root_module = abi_test_mod,
@@ -108,7 +108,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
         });
-        zig_test_mod.addImport("abi", abi_mod);
+        zig_test_mod.addImport("api", api_mod);
         const zig_tests = b.addTest(.{
             .root_module = zig_test_mod,
         });

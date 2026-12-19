@@ -31,7 +31,7 @@ pub fn build(b: *std.Build) void {
 
     const unwind: ?std.lang.UnwindTables = if (target.result.os.tag == .freestanding) .none else null;
 
-    // C tools that reach only one ra8_io unit link a narrow archive instead of
+    // tools that reach only one ra8_io unit link a narrow archive instead of
     // the full one: root.zig's comptime block keeps the whole ABI surface (and
     // every unit's extern driver deps) in the archive, where --gc-sections
     // cannot drop the unreachable facades (found on RA8FW-999's glyph_bench
@@ -65,7 +65,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "ra8_io", .module = ra8_io_mod },
             .{ .name = "fw_compress", .module = compress_mod },
         },
-        .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
+        .root_source_file = b.path("src/ra8_vfs_compress.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -83,34 +83,34 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_io tests");
     const roots = [_][]const u8{
-        "tests/log_abi_test.zig",
-        "tests/stream_ram_abi_test.zig",
-        "tests/stream_uart_abi_test.zig",
-        "tests/stream_usbcdc_abi_test.zig",
-        "tests/spi_bus_abi_test.zig",
-        "tests/spi_bus_spi_b_abi_test.zig",
-        "tests/spi_bus_sci_spi_abi_test.zig",
-        "tests/blockdev_sdram_abi_test.zig",
-        "tests/blockdev_usbmsc_abi_test.zig",
-        "tests/i2c_bus_riic_abi_test.zig",
-        "tests/i2c_bus_i3c_compat_abi_test.zig",
-        "tests/i2c_bus_abi_test.zig",
-        "tests/netif_abi_test.zig",
-        "tests/netif_net_pal_abi_test.zig",
-        "tests/netif_c6link_abi_test.zig",
-        "tests/blockdev_sdhi_abi_test.zig",
-        "tests/stream_blockdev_abi_test.zig",
-        "tests/blockdev_sdspi_abi_test.zig",
-        "tests/blockdev_ram_abi_test.zig",
-        "tests/blockdev_abi_test.zig",
-        "tests/blockdev_mram_abi_test.zig",
-        "tests/blockdev_cache_abi_test.zig",
-        "tests/blockdev_vsource_abi_test.zig",
-        "tests/blockdev_xspi_abi_test.zig",
-        "tests/vfs_namespace_abi_test.zig",
-        "tests/vfs_abi_test.zig",
-        "tests/fsfmt_abi_test.zig",
-        "tests/stream_abi_test.zig",
+        "tests/log_test.zig",
+        "tests/stream_ram_test.zig",
+        "tests/stream_uart_test.zig",
+        "tests/stream_usbcdc_test.zig",
+        "tests/spi_bus_test.zig",
+        "tests/spi_bus_spi_b_test.zig",
+        "tests/spi_bus_sci_spi_test.zig",
+        "tests/blockdev_sdram_test.zig",
+        "tests/blockdev_usbmsc_test.zig",
+        "tests/i2c_bus_riic_test.zig",
+        "tests/i2c_bus_i3c_compat_test.zig",
+        "tests/i2c_bus_test.zig",
+        "tests/netif_test.zig",
+        "tests/netif_net_pal_test.zig",
+        "tests/netif_c6link_test.zig",
+        "tests/blockdev_sdhi_test.zig",
+        "tests/stream_blockdev_test.zig",
+        "tests/blockdev_sdspi_test.zig",
+        "tests/blockdev_ram_test.zig",
+        "tests/blockdev_test.zig",
+        "tests/blockdev_mram_test.zig",
+        "tests/blockdev_cache_test.zig",
+        "tests/blockdev_vsource_test.zig",
+        "tests/blockdev_xspi_test.zig",
+        "tests/vfs_namespace_test.zig",
+        "tests/vfs_test.zig",
+        "tests/fsfmt_test.zig",
+        "tests/stream_test.zig",
     };
     for (roots) |path| {
         const test_module = b.createModule(.{
@@ -129,7 +129,7 @@ pub fn build(b: *std.Build) void {
             .{ .name = "ra8_io", .module = ra8_io_mod },
             .{ .name = "fw_compress", .module = compress_mod },
         },
-        .root_source_file = b.path("src/ra8_vfs_compress_abi.zig"),
+        .root_source_file = b.path("src/ra8_vfs_compress.zig"),
         .target = target,
         .optimize = optimize,
     });

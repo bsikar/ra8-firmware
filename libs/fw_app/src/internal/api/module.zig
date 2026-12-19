@@ -11,7 +11,7 @@ const builtin = @import("builtin");
 
 /// The ABI both sides agree on, exported for the modules that bind the
 /// shims: the request numbers, the structs, the status codes (RA8FW-1023).
-pub const abi = @import("abi.zig");
+pub const abi = @import("types.zig");
 
 const Status = abi.Status;
 const Word = abi.Word;

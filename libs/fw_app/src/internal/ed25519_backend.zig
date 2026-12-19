@@ -19,7 +19,7 @@ const Ed25519 = std.crypto.sign.Ed25519;
 
 /// The signed material as the C declares it (`ra8_appimg_msg_t`): the two
 /// pointers, then the two lengths. The layout mirrors the unchanged C
-/// header, held in pointer-width multiples the way the ABI membrane asserts
+/// header, held in pointer-width multiples the way the exported API asserts
 /// its caller-owned structs.
 pub const WireMsg = extern struct {
     head: ?[*]const u8 = null,

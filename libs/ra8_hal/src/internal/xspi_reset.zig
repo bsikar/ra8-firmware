@@ -3,7 +3,7 @@
 //!
 //! XSPI suspend / resume opcodes and the RSTEN + RST software reset
 //! (RA8FW-867, was part of ra8_xspi.c). Exports live in
-//! src/xspi_reset_abi.zig. HUM Ch 44 p 2986; IS25LX512M Ch 8.20-8.21 p 39.
+//! src/xspi_reset.zig. HUM Ch 44 p 2986; IS25LX512M Ch 8.20-8.21 p 39.
 
 pub const op_suspend: u8 = 0x75;
 pub const op_resume: u8 = 0x7A;

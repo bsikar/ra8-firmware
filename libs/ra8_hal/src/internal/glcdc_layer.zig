@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GLCDC graphics layers, blend, background colour and double-buffered
-//! CLUT (HUM Ch 63), RA8FW-604. Pure register sequences; the C ABI lives
-//! in glcdc_layer_abi.zig. `regs` provides read32(off) and
+//! CLUT (HUM Ch 63), RA8FW-604. Pure register sequences; the HAL export lives
+//! in glcdc_layer.zig. `regs` provides read32(off) and
 //! write32(off, u32); `c` provides err(msg) and infoVal(msg, u32).
 
 pub const base: usize = 0x4034_2000;

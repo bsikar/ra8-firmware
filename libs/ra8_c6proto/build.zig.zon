@@ -13,7 +13,6 @@
         "build.zig",
         "build.zig.zon",
         "README.md",
-        "inc",
         "src",
         "tests",
     },

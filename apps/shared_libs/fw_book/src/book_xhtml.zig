@@ -23,7 +23,7 @@
 const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
@@ -35,7 +35,7 @@ const k_book_sizeof_chapter: u32 = 12;
 const k_book_sizeof_node: u32 = 24;
 const k_book_sizeof_attr: u32 = 8;
 
-/// Absent index (inc/book.h).
+/// Absent index.
 const k_book_nil: u32 = 0xFFFFFFFF;
 const k_book_node_text: u8 = 1;
 
@@ -47,7 +47,7 @@ const k_book_xhtml_iter_x: u32 = 4;
 /// Log tag for serializer diagnostics (book_xhtml.c's s_tag_xhtml).
 const s_tag_xhtml = "book_xhtml";
 
-/// Host-order mirror of `book_node_t` (inc/book.h).
+/// Host-order mirror of `book_node_t`.
 const BookNode = extern struct {
     kind: u8,
     reserved: u8,
@@ -65,7 +65,7 @@ const BookNode = extern struct {
     }
 };
 
-/// Host-order mirror of `book_chapter_t` (inc/book.h).
+/// Host-order mirror of `book_chapter_t`.
 const BookChapter = extern struct {
     title_off: u32,
     href_off: u32,
@@ -78,7 +78,7 @@ const BookChapter = extern struct {
     }
 };
 
-/// Host-order mirror of `book_attr_t` (inc/book.h).
+/// Host-order mirror of `book_attr_t`.
 const BookAttr = extern struct {
     name_off: u32,
     value_off: u32,
@@ -104,7 +104,7 @@ const WalkEntry = extern struct {
 var s_xhtml_stack: [k_book_xhtml_stack]WalkEntry = undefined;
 var s_text_stack: [k_book_xhtml_stack]u32 = undefined;
 
-// ---- Blob accessors (inc/book.h inline accessors) ---------------------------
+// ---- Blob accessors (book inline accessors) ---------------------------
 
 /// View the blob base as its header: the first 100 bytes, copied into the
 /// host-order mirror so field reads need no alignment.
@@ -399,7 +399,7 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
     return ok and (guard < max_iter);
 }
 
-// ---- Public API (inc/book.h) --------------------------------------------------
+// ---- Public API --------------------------------------------------
 
 /// Extract the plain text of one chapter: whitespace-collapsed runs with a
 /// single '\n' at each block boundary.

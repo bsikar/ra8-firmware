@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure IPC message FIFO, IRQ event, attribution, and ISR logic (HUM Ch 3)
-//! paired with ipc_abi.zig.
+//! paired with ipc.zig.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;

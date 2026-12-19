@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RIIC target (peripheral) role, ported from ra8_i2c_peripheral.c
-//! (RA8FW-769). Every op takes a *volatile Regs, so host tests can drive
+//! RIIC target (peripheral) role (RA8FW-769). Every op takes a *volatile Regs, so host tests can drive
 //! a plain struct. HUM Ch 39.2 (registers) and Ch 39.3.5 (target flow).
 
 /// Mirror of r_i2c_regs_t (22 bytes, one byte per register).

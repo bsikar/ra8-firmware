@@ -1,7 +1,7 @@
 //! On-screen keyboard + low-battery nag overlay rendering for ereader_ui.
 
 const std = @import("std");
-const abi = @import("ui_abi.zig");
+const abi = @import("ui_api.zig");
 const state = @import("ui_state.zig");
 const screens = @import("ereader_ui_screens.zig");
 

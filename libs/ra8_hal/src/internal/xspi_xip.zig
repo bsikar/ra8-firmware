@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI execute-in-place, DTR mode and DQS calibration (RA8FW-866, was
-//! part of ra8_xspi.c). Exports live in src/xspi_xip_abi.zig. Mirrors FSP
+//! part of ra8_xspi.c). Exports live in src/xspi_xip.zig. Mirrors FSP
 //! r_ospi_b_xip(true/false) and R_OSPI_B_AutoCalibrate. HUM Ch 44 p 2986.
 
 /// CMCFGCS slot 0: read-command word (+0x04) and address word (+0x0C).

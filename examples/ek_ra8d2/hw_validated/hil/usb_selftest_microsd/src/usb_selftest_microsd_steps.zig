@@ -1,6 +1,6 @@
 //! Device MSC worker (over SD snapshot) & host verification ladder for usb_selftest_microsd.
 
-const abi = @import("usb_abi.zig");
+const abi = @import("usb_api.zig");
 const con = @import("usb_selftest_microsd_console.zig");
 
 const k_phase_init: u32 = 1;
