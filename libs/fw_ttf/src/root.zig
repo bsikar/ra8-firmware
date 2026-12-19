@@ -14,6 +14,7 @@ pub const scratch_mod = @import("scratch.zig");
 pub const sfnt = @import("sfnt.zig");
 pub const cmap_mod = @import("cmap.zig");
 pub const kern_mod = @import("kern.zig");
+pub const gsub_mod = @import("gsub.zig");
 pub const glyf = @import("glyf.zig");
 pub const flatten = @import("flatten.zig");
 pub const raster = @import("raster.zig");
@@ -24,6 +25,11 @@ pub const BBox = sfnt.BBox;
 pub const VMetrics = sfnt.VMetrics;
 pub const Os2Metrics = sfnt.Os2Metrics;
 pub const HMetrics = sfnt.HMetrics;
+pub const GlyphVMetrics = sfnt.GlyphVMetrics;
+pub const Vhea = sfnt.Vhea;
+pub const PairPosition = kern_mod.PairPosition;
+pub const Gsub = gsub_mod.Gsub;
+pub const LigatureMatch = gsub_mod.LigatureMatch;
 pub const Vertex = glyf.Vertex;
 pub const VertexKind = glyf.VertexKind;
 pub const Edge = flatten.Edge;
@@ -76,8 +82,11 @@ pub const Font = struct {
     hmtx_table: []const u8,
     loca_table: []const u8,
     glyf_table: []const u8,
+    vhea: ?sfnt.Vhea = null,
+    vmtx_table: ?[]const u8 = null,
     cmap: cmap_mod.Cmap,
     kerner: kern_mod.Kerner,
+    gsub: gsub_mod.Gsub = .{},
 
     /// Parse font index `0` from `data` (supports single SFNT and `ttcf`).
     pub fn init(data: []const u8) Error!Font {
@@ -100,7 +109,9 @@ pub const Font = struct {
         );
         const cmap = try cmap_mod.Cmap.parse(tables.cmap);
         const kerner = kern_mod.Kerner.init(tables.kern, tables.gpos);
+        const gsub = gsub_mod.Gsub.init(tables.gsub);
         const os2 = if (tables.os2) |o| sfnt.parseOs2(o) else null;
+        const vhea = if (tables.vhea) |v| sfnt.parseVhea(v) else null;
 
         return .{
             .data = data,
@@ -112,8 +123,11 @@ pub const Font = struct {
             .hmtx_table = tables.hmtx,
             .loca_table = tables.loca,
             .glyf_table = tables.glyf,
+            .vhea = vhea,
+            .vmtx_table = tables.vmtx,
             .cmap = cmap,
             .kerner = kerner,
+            .gsub = gsub,
         };
     }
 
@@ -179,6 +193,58 @@ pub const Font = struct {
     /// Look up horizontal kerning adjustment in font units for codepoint pair `(cp1, cp2)`.
     pub fn codepointKernAdvance(self: Font, cp1: u21, cp2: u21) i16 {
         return self.glyphKernAdvance(self.findGlyphIndex(cp1), self.findGlyphIndex(cp2));
+    }
+
+    /// Look up full `GPOS` pair positioning adjustment (ValueRecord1 + ValueRecord2)
+    /// for glyph pair `(g1, g2)`, with legacy `kern` fallback.
+    pub fn glyphPairPos(self: Font, g1: u16, g2: u16) PairPosition {
+        return self.kerner.glyphPairPos(g1, g2);
+    }
+
+    /// Look up full `GPOS` pair positioning adjustment for codepoint pair `(cp1, cp2)`.
+    pub fn codepointPairPos(self: Font, cp1: u21, cp2: u21) PairPosition {
+        return self.glyphPairPos(self.findGlyphIndex(cp1), self.findGlyphIndex(cp2));
+    }
+
+    /// Look up vertical kerning adjustment (`GPOS` `"vkrn"` or vertical `kern`) for `(g1, g2)`.
+    pub fn glyphVertKernAdvance(self: Font, g1: u16, g2: u16) i16 {
+        return self.kerner.glyphVertKernAdvance(g1, g2);
+    }
+
+    /// Look up vertical metrics (`advance_height`, `top_side_bearing`) from `vmtx`/`vhea`,
+    /// falling back to `units_per_em` when vertical metric tables are absent.
+    pub fn glyphVMetrics(self: Font, glyph_id: u16) GlyphVMetrics {
+        if (self.vhea) |vh| {
+            if (self.vmtx_table) |vmtx| {
+                return sfnt.glyphVMetrics(vmtx, vh.num_of_long_ver_metrics, self.maxp.num_glyphs, glyph_id, self.head.units_per_em);
+            }
+        }
+        return .{ .advance_height = self.head.units_per_em, .top_side_bearing = 0 };
+    }
+
+    /// Substitute `glyph_id` using OpenType `GSUB` `vrt2` / `vert` vertical forms.
+    pub fn substituteVerticalGlyph(self: Font, glyph_id: u16, prefer_vrt2: bool) u16 {
+        return self.gsub.substituteVertical(glyph_id, prefer_vrt2);
+    }
+
+    /// Resolve `codepoint` to a glyph ID and apply OpenType `vrt2` / `vert` substitution.
+    pub fn substituteVerticalCodepoint(self: Font, codepoint: u21, prefer_vrt2: bool) u16 {
+        return self.gsub.substituteVertical(self.findGlyphIndex(codepoint), prefer_vrt2);
+    }
+
+    /// Match an OpenType `GSUB` ligature (`liga`/`clig`/`rlig`, optionally `dlig`) at `glyphs[0..]`.
+    pub fn substituteLigature(self: Font, glyphs: []const u16, include_discretionary: bool) ?LigatureMatch {
+        return self.gsub.substituteLigature(glyphs, include_discretionary);
+    }
+
+    /// Apply OpenType `GSUB` ligature substitutions from `in_glyphs` into `out_glyphs` (zero heap).
+    pub fn applyLigatures(self: Font, in_glyphs: []const u16, out_glyphs: []u16, include_discretionary: bool) usize {
+        return self.gsub.applyLigatures(in_glyphs, out_glyphs, include_discretionary);
+    }
+
+    /// Apply OpenType `GSUB` `vrt2` / `vert` substitutions to `glyphs` in-place.
+    pub fn applyVerticalGlyphs(self: Font, glyphs: []u16, prefer_vrt2: bool) void {
+        self.gsub.applyVertical(glyphs, prefer_vrt2);
     }
 
     /// Read the font-unit bounding box for `glyph_id` (`null` for empty glyphs).

@@ -125,6 +125,7 @@ pub fn build(b: *std.Build) void {
     };
     const test_suites = [_]Suite{
         .{ .root = "tests/unit_test.zig", .needs_fonts = false },
+        .{ .root = "tests/opentype_test.zig", .needs_fonts = false },
         .{ .root = "tests/golden_test.zig", .needs_fonts = true },
         .{ .root = "tests/fuzz_test.zig", .needs_fonts = true },
     };

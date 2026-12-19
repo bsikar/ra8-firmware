@@ -163,6 +163,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     test_module.addImport("fw_reflow", pure_module);
+    test_module.addImport("fw_ttf", zig_ttf_dep.module("fw_ttf"));
     test_module.linkLibrary(stb_tt_lib);
     test_module.addImport("ra8_stbtt_guard", imgdec_dep.module("stbtt_guard"));
     const reflow_parse_test = b.addTest(.{ .root_module = test_module });
@@ -171,4 +172,36 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&stb_img_lib.step);
     test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     test_step.dependOn(&v2_library.step);
+
+    // Freestanding Cortex-M85 compile check for the pure-Zig publication typography modules.
+    const cm85_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
+    const cm85_opts = b.addOptions();
+    cm85_opts.addOption(bool, "reflow_v2_engine", false);
+    cm85_opts.addOption(bool, "emit_c_abi", false);
+    const cm85_layout_dep = b.dependency("fw_layout", .{
+        .target = cm85_target,
+        .optimize = .ReleaseSmall,
+    });
+    const cm85_mod = b.createModule(.{
+        .root_source_file = b.path("src/reflow_api.zig"),
+        .target = cm85_target,
+        .optimize = .ReleaseSmall,
+    });
+    cm85_mod.addOptions("reflow_build_options", cm85_opts);
+    cm85_mod.addImport("fw_layout", cm85_layout_dep.module("fw_layout"));
+    const cm85_lib = b.addLibrary(.{
+        .name = "fw_reflow_freestanding",
+        .linkage = .static,
+        .root_module = cm85_mod,
+    });
+    const freestanding_step = b.step(
+        "check-freestanding",
+        "Compile fw_reflow for thumb-freestanding-eabihf (cortex_m85)",
+    );
+    freestanding_step.dependOn(&cm85_lib.step);
 }

@@ -26,6 +26,8 @@ comptime {
     _ = @import("reflow_bidi_test.zig");
     _ = @import("reflow_shaping_test.zig");
     _ = @import("reflow_adversarial_oom_test.zig");
+    _ = @import("reflow_typography_unit_test.zig");
+    _ = @import("reflow_typography_golden_test.zig");
 }
 
 const ReflowEngine = abi.ReflowEngine;

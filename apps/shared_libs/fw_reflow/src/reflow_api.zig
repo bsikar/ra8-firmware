@@ -34,6 +34,12 @@ pub const tokenize_lex = @import("reflow_tokenize_lex.zig");
 pub const unicode = abi.unicode;
 pub const bidi = abi.bidi;
 pub const opentype = abi.opentype;
+pub const hyphen = abi.hyphen;
+pub const knuth_plass = abi.knuth_plass;
+pub const vertical = abi.vertical;
+pub const ruby = abi.ruby;
+pub const table_blocks = abi.table_blocks;
+pub const footnote = abi.footnote;
 pub const v2_zig = abi.v2_engine;
 
 pub const ReflowEngine = abi.ReflowEngine;
