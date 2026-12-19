@@ -33,7 +33,7 @@ pub const Nibble = struct {
     pub const mask: u8 = 0x0F;
 };
 
-/// What a parse can conclude. The ABI membrane maps these onto `ra8_err_t`.
+/// What a parse can conclude. The exported API maps these onto `ra8_err_t`.
 pub const Error = error{
     /// Malformed stream: a bad marker, or a length that walks off the buffer.
     Protocol,

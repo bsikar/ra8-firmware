@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the `fw_gfx` C ABI membrane: the shared framebuffer
+//! Zig-native tests for the `fw_gfx` exported API: the shared framebuffer
 //! binding, the guard order and return codes of every exported entry point,
 //! and the pixels each one actually leaves behind.
 
@@ -64,7 +64,7 @@ fn unbind() void {
     abi.g_gfx_text_state = .{ .format = impl.format.rgb565 };
 }
 
-/// C23 `bool` reaches the Zig ABI membrane as its one-byte integer value.
+/// C23 `bool` reaches the Zig exported API as its one-byte integer value.
 fn cBool(value: bool) u8 {
     return @intFromBool(value);
 }

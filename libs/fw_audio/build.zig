@@ -18,6 +18,10 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/abi_types.zig"),
     });
 
+    _ = b.addModule("fw_audio", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
         .root_source_file = b.path("src/root.zig"),
@@ -42,7 +46,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     // One module per test root, each rooted at a file that re-exports the
-    // facade, so the ABI membrane is compiled once per test binary and the
+    // facade, so the exported API is compiled once per test binary and the
     // types on both sides of a call are the same types.
     const audio_module = b.createModule(.{
         .root_source_file = b.path("src/source_memory.zig"),

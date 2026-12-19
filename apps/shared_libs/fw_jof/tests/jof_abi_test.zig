@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host tests for `jof_abi.zig`.
+//! Host tests for `jof_root.zig`.
 
 const std = @import("std");
 const jof_h = @import("jof_abi").types;

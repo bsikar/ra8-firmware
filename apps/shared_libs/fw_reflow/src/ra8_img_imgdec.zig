@@ -19,7 +19,7 @@
 
 const std = @import("std");
 
-// ---- Error codes (libs/fw_core/inc/ra8_err.h; ra8_err_t is a plain
+// ---- Error codes (ra8_err; ra8_err_t is a plain
 // ---- c_int in the C ABI, so these mirror the C enumerators) ----
 
 pub const k_ra8_ok: c_int = 0;
@@ -30,7 +30,7 @@ const k_ra8_err_not_supported: c_int = 0x107;
 const k_ra8_err_validation_failed: c_int = 0x501;
 const k_ra8_err_null_ptr: c_int = 0x504;
 
-// ---- Format / pixel bits (libs/fw_imgdec/inc/fw_imgdec.h) ----
+// ---- Format / pixel bits ----
 
 pub const k_ra8_imgdec_format_png: u32 = 1 << 1;
 pub const k_ra8_imgdec_format_gif: u32 = 1 << 3;
@@ -77,7 +77,7 @@ extern fn stbi_image_free(retval_from_stbi_load: *anyopaque) callconv(.c) void;
 extern fn fw_imgdec_dims(bytes: [*]const u8, byte_count: u32, out: *Ra8ImgdecGeom) callconv(.c) c_int;
 extern fn fw_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32;
 
-// ra8_img_arena bump allocator (apps/shared_libs/fw_reflow/inc/ra8_img_arena.h).
+// ra8_img_arena bump allocator.
 extern fn ra8_img_arena_bind(arena: *Ra8ImgArena) callconv(.c) void;
 extern fn ra8_img_arena_unbind() callconv(.c) void;
 
@@ -366,7 +366,7 @@ const s_iface: Ra8ImgdecIface = .{ .get_caps = internalCaps, .decode = internalD
 
 // ---- Public entry point ----
 
-/// Implementation of ra8_img_imgdec_bind() (inc/ra8_img_imgdec.h): fill
+/// Implementation of ra8_img_imgdec_bind(): fill
 /// out with this module's vtable and record scratch as the arena every
 /// decode through out will bump.
 pub fn ra8_img_imgdec_bind(out: ?*Ra8Imgdec, scratch: ?*Ra8ImgArena) callconv(.c) c_int {

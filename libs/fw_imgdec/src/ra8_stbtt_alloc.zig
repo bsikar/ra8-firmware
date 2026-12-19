@@ -12,7 +12,7 @@
 
 const builtin = @import("builtin");
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const scratch_mod = @import("internal/scratch.zig");
 
 const Scratch = abi.Scratch;

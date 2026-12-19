@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_power_profile`: the power-profile accumulator core and
-//! exported ABI membrane.
+//! exported exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -14,12 +14,16 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
+    _ = b.addModule("fw_power_profile", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library = b.addLibrary(.{
         .name = "fw_power_profile",
         .linkage = .static,
         .root_module = b.createModule(.{
             .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-            .root_source_file = b.path("src/fw_power_profile_abi.zig"),
+            .root_source_file = b.path("src/fw_power_profile.zig"),
             .target = target,
             .optimize = optimize,
         }),
@@ -40,7 +44,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_power_profile_abi.zig"),
+        .root_source_file = b.path("src/fw_power_profile.zig"),
         .target = target,
         .optimize = optimize,
     });

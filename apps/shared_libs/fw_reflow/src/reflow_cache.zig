@@ -25,13 +25,13 @@
 //! @since 0.1.0
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 
 pub const ReflowEngine = abi.ReflowEngine;
 pub const ReflowGlyph = abi.ReflowGlyph;
 pub const ReflowPage = abi.ReflowPage;
 
-// ---- Error codes (libs/fw_core/inc/ra8_err.h; the C ABI keeps ra8_err_t
+// ---- Error codes (ra8_err; the C ABI keeps ra8_err_t
 // ---- a plain c_int, so these mirror the C enumerators) ----
 
 pub const k_ra8_ok: c_int = 0;
@@ -43,7 +43,7 @@ pub const k_ra8_err_not_initialized: c_int = 0x10F;
 pub const k_ra8_err_null_ptr: c_int = 0x504;
 pub const k_ra8_err_checksum_mismatch: c_int = 0x502;
 
-// ---- Format identity + layout (inc/reflow_cache.h) ----
+// ---- Format identity + layout ----
 
 /// Blob magic ('R''F''C''1'), stored little-endian.
 pub const k_reflow_cache_magic: u32 = 0x52464331;
@@ -341,7 +341,7 @@ fn internal_parse_header(
 }
 
 // ===========================================================================
-// Public API (C linkage, inc/reflow_cache.h)
+// Public API (C linkage, reflow_cache)
 // ===========================================================================
 
 /// Shared serialize/load precheck: init state, content args, and the

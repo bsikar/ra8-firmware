@@ -6,14 +6,14 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
-    "src/fw_epd_cal_abi.zig",
+    "src/fw_epd_cal.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/fw_epd_cal_abi.zig": [
+    "src/fw_epd_cal.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/fw_epd_cal_abi.zig",
+      "-Mroot=src/fw_epd_cal.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

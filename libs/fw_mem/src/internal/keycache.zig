@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The one hash + pin + evict cache engine of `inc/fw_keycache.h`. A keycache
+//! The one hash + pin + evict cache engine of `fw_keycache`. A keycache
 //! maps a fixed-size opaque key to a fixed-size opaque cell:
 //! a hit returns a pinned view, a miss evicts an unpinned victim, fills the
 //! cell through the caller's render callback, inserts it and pins it.

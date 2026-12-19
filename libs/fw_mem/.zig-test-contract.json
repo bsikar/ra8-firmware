@@ -16,7 +16,7 @@
     "src/internal/vmem_stream.zig",
     "src/internal/vocab.zig",
     "src/internal/vsource.zig",
-    "src/fw_mem_abi.zig",
+    "src/mem.zig",
     "src/fw_mem.zig"
   ],
   "minimum_tests": 206

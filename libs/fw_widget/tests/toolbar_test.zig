@@ -14,7 +14,7 @@ comptime {
 }
 
 /// Link-time substitutes for the three C symbols the library leaves
-/// undefined: the logger, `fw_widget_invalidate` from the still-C
+/// undefined: the logger, `fw_widget_invalidate` from the Zig
 /// `fw_widget.c`, and `fw_ui_rect_contains` from `libs/fw_ui`.
 var last_message: ?[*:0]const u8 = null;
 var invalidations: u32 = 0;

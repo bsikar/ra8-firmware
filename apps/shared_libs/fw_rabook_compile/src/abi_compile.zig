@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI exports for `rabook_compile` core builder (`inc/rabook_compile.h`).
+//! C ABI exports for `rabook_compile` core builder (`rabook_compile`).
 
 const t = @import("rabook_types");
 const impl = @import("rabook_compile.zig");

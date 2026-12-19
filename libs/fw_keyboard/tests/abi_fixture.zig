@@ -3,7 +3,7 @@
 //!
 //! Supplies the two symbols the keyboard ABI leaves undefined in host tests,
 //! `ra8_log_emit_error` and `fw_ui_rect_contains`, and records what they saw
-//! for the guard-order and MC/DC assertions. Ported from abi_fixture.c
+//! for the guard-order and MC/DC assertions. Pure-Zig implementation.
 //! (RA8FW-633).
 
 pub fn For(comptime abi: type) type {

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the C ABI membrane: put / get / read / evict / pin /
+//! Zig-native tests for the exported API: put / get / read / evict / pin /
 //! sync / close over a RAM medium, plus the argument-guard order the C host
 //! suite depends on to tell one error code from another.
 //!

@@ -6,6 +6,6 @@
 //! exports never reach the static library.
 
 comptime {
-    _ = @import("fw_ov5640_abi.zig");
-    _ = @import("fw_ov5640_bind_abi.zig");
+    _ = @import("ov5640.zig");
+    _ = @import("ov5640_bind.zig");
 }

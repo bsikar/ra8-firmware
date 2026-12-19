@@ -3,7 +3,7 @@
 //!
 //! Build graph for the Zig implementation of the `compress` facade
 //! (RA8FW-1155). Consumers consume either the `fw_compress` Zig module or the
-//! installed static library through inc/fw_compress.h.
+//! installed static library through fw_compress.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -36,7 +36,7 @@ fn addPackageTests(
 ) *std.Build.Step {
     const test_step = b.step("test", "Run package tests");
     const sut_abi = b.createModule(.{
-        .root_source_file = b.path("src/fw_compress_abi.zig"),
+        .root_source_file = b.path("src/fw_compress.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_compress_abi.zig"),
+        .root_source_file = b.path("src/fw_compress.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

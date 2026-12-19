@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Token-stream driver + public lifecycle API for the reflow engine
-//! (RA8FW-1227). Zig port of src/reflow_layout_driver.c: the outer driver
+//! (RA8FW-1227). Pure-Zig reflow layout driver: the outer driver
 //! walks the parsed token stream once, dispatching <table> ranges to
 //! priv_reflow_layout_table and every other token to
 //! priv_reflow_layout_apply_token, then flushes a final page and builds the
@@ -19,7 +19,7 @@
 //! SPDX-License-Identifier: MIT
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 const lz = @import("reflow_layout.zig");
 const tbl = @import("reflow_layout_table.zig");
 const rf = @import("reflow_render_face.zig");
@@ -32,7 +32,7 @@ const ReflowLoaderFn = abi.ReflowLoaderFn;
 const PrivCursor = lz.PrivCursor;
 const StbttFontinfo = lz.StbttFontinfo;
 
-// ---- Constants (inc/reflow_types.h, inc/reflow_layout_internal.h) ----
+// ---- Constants (reflow_types, reflow_layout_internal) ----
 
 const k_reflow_margin_px: u16 = 16;
 const k_reflow_min_font_px: u16 = 8;
@@ -198,7 +198,7 @@ fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) c_i
 }
 
 // ---------------------------------------------------------------------------
-// Public API (declared in inc/reflow.h) -- C linkage preserved.
+// Public API (declared in reflow) -- C linkage preserved.
 // ---------------------------------------------------------------------------
 
 pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) c_int {

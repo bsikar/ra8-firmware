@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the C ABI membrane. A canned-response mock transport
+//! Zig-native tests for the exported API. A canned-response mock transport
 //! stands in for the I2C / SPI bus exactly as the host C suite's mock does,
 //! and a test-only Zig `ra8_log_emit_error` sink lets each guard assert both
 //! the `ra8_err_t` code and the message the C ABI emitted.

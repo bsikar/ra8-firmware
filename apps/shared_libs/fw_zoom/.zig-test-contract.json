@@ -10,7 +10,7 @@
   ],
   "covered_sources": [
     "src/zoom.zig",
-    "src/zoom_abi.zig",
+    "src/zoom_exports.zig",
     "src/zoom_book.zig",
     "src/zoom_mem.zig",
     "src/zoom_popup.zig",

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CBZ backend: streaming miniz ZIP reader that indexes and extracts pages.
-//! Ported from src/comic_cbz.c.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

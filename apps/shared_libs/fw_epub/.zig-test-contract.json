@@ -1,27 +1,27 @@
 {
   "test_roots": [
-    "src/epub_abi.zig",
-    "src/epub_fs_abi.zig",
-    "src/epub_open_abi.zig",
-    "src/epub_chapter_abi.zig",
-    "src/epub_entry_abi.zig",
-    "src/epub_xml_shim_abi.zig",
-    "src/epub_xml_toc_abi.zig",
-    "src/epub_miniz_alloc_abi.zig",
-    "src/epub_img_import_abi.zig",
-    "src/epub_img_tiles_abi.zig"
+    "src/epub.zig",
+    "src/epub_fs.zig",
+    "src/epub_open.zig",
+    "src/epub_chapter.zig",
+    "src/epub_entry.zig",
+    "src/epub_xml.zig",
+    "src/epub_xml_toc.zig",
+    "src/epub_miniz_alloc.zig",
+    "src/epub_img_import.zig",
+    "src/epub_img_tiles.zig"
   ],
   "covered_sources": [
-    "src/epub_abi.zig",
-    "src/epub_chapter_abi.zig",
-    "src/epub_entry_abi.zig",
-    "src/epub_fs_abi.zig",
-    "src/epub_img_import_abi.zig",
-    "src/epub_img_tiles_abi.zig",
-    "src/epub_miniz_alloc_abi.zig",
-    "src/epub_open_abi.zig",
-    "src/epub_xml_shim_abi.zig",
-    "src/epub_xml_toc_abi.zig"
+    "src/epub.zig",
+    "src/epub_chapter.zig",
+    "src/epub_entry.zig",
+    "src/epub_fs.zig",
+    "src/epub_img_import.zig",
+    "src/epub_img_tiles.zig",
+    "src/epub_miniz_alloc.zig",
+    "src/epub_open.zig",
+    "src/epub_xml.zig",
+    "src/epub_xml_toc.zig"
   ],
   "minimum_tests": 125
 }

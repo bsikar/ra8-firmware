@@ -3,7 +3,7 @@
 //!
 //! The seam `fw_imgdec` reaches `fw_arena` through.
 //!
-//! The arena is still C, one ring down. Naming it behind two function pointers
+//! The arena is pure Zig, one ring down. Naming it behind two function pointers
 //! keeps the fabric and the mux free of an unresolved extern, so the whole of
 //! the decision logic runs in the host suite against a fake.
 

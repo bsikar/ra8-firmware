@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zig-native tests for the C ABI membrane: the module-static handle, the
+//! Zig-native tests for the exported API: the module-static handle, the
 //! guard order on every dispatcher entry point, the log lines each refusal
 //! emits and the two different log tags the dispatcher and the policy use.
 

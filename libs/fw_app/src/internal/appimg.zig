@@ -46,7 +46,7 @@ pub const Format = struct {
 };
 
 /// What a module declares it needs, one bit per host resource.
-pub const Capability = @import("api/abi.zig").Capability;
+pub const Capability = @import("api/types.zig").Capability;
 
 /// Why a candidate container was refused.
 ///

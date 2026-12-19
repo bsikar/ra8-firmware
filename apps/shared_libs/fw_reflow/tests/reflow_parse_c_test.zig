@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! MC/DC vectors for `apps/shared_libs/fw_reflow/src/fw_reflow.c`.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_parse.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

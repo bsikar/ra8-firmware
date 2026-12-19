@@ -20,9 +20,9 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    // C ABI static library (`libfw_xz.a`) with `inc/fw_xz.h`.
+    // C ABI static library (`libfw_xz.a`) with `fw_xz`.
     const c_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/c_abi.zig"),
+        .root_source_file = b.path("src/fw_xz.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,

@@ -1,12 +1,12 @@
 {
   "test_roots": [
-    "src/fw_num_abi.zig"
+    "src/fw_num.zig"
   ],
   "covered_sources": [
     "src/internal/big.zig",
     "src/internal/binary64.zig",
     "src/internal/decimal.zig",
-    "src/fw_num_abi.zig"
+    "src/fw_num.zig"
   ],
   "minimum_tests": 28
 }

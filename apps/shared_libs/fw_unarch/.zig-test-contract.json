@@ -1,18 +1,18 @@
 {
   "test_roots": [
-    "src/unarch_io_abi.zig",
-    "src/unarch_gzip_abi.zig",
-    "src/unarch_xz_abi.zig"
+    "src/unarch_io.zig",
+    "src/unarch_gzip.zig",
+    "src/unarch_xz.zig"
   ],
   "covered_sources": [
-    "src/unarch_gzip_abi.zig",
+    "src/unarch_gzip.zig",
     "src/unarch_gzip_teststub.zig",
-    "src/unarch_io_abi.zig",
-    "src/unarch_tar_abi.zig",
-    "src/unarch_tar_fields_abi.zig",
+    "src/unarch_io.zig",
+    "src/unarch_tar.zig",
+    "src/unarch_tar_fields.zig",
     "src/unarch_tar_teststub.zig",
-    "src/unarch_xz_abi.zig",
-    "src/unarch_xz_pool_abi.zig",
+    "src/unarch_xz.zig",
+    "src/unarch_xz_pool.zig",
     "src/unarch_xz_teststub.zig"
   ],
   "minimum_tests": 28

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The glyph cache of `inc/fw_glyph_atlas.h`: a typed facade over
+//! The glyph cache of `fw_glyph_atlas`: a typed facade over
 //! `fw_keycache`, where the glyph key is the cache key, the glyph bitmap is
 //! the cell payload, and the rendered width and height ride in the per-cell
 //! descriptor. Every cache mechanic (the LRU list, the pinned-cell skip, hash

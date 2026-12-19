@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Accumulator core of the power profiler, with no C types and no hooks.
-//! The ABI membrane in `../fw_power_profile_abi.zig` owns the module-static
+//! The exported API in `../fw_power_profile_abi.zig` owns the module-static
 //! instance, the `ra8_err_t` mapping, and the GPIO/clock function pointers;
 //! everything here is pure bookkeeping over timestamps the caller supplies.
 
@@ -26,7 +26,7 @@ pub const Stats = extern struct {
     regions: [max_regions]RegionStats = @splat(.{}),
 };
 
-/// Outcome of `markExit`, mapped to `ra8_err_t` by the ABI membrane.
+/// Outcome of `markExit`, mapped to `ra8_err_t` by the exported API.
 const ExitOutcome = enum {
     /// A matching `markEnter` was open and its span was accumulated.
     closed,

@@ -13,7 +13,7 @@ comptime {
 }
 
 /// Link-time substitutes for the two C symbols the library leaves undefined:
-/// the logger and `fw_widget_invalidate` from the still-C `fw_widget.c`.
+/// the logger and `fw_widget_invalidate` from `fw_widget`.
 var last_message: ?[*:0]const u8 = null;
 var invalidations: u32 = 0;
 var last_refresh: u8 = 0xFF;

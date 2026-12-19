@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Tile an oversized comic page: encoded bytes -> JOF atlas -> tile cache.
-//! Ported from src/comic_tiles.c behind inc/comic_tiles.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

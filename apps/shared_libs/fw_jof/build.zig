@@ -49,7 +49,7 @@ pub fn build(b: *std.Build) void {
     jof_mod.addImport("fw_core", core_mod);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/jof_abi.zig"),
+        .root_source_file = b.path("src/jof_root.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -65,7 +65,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const sut_module = b.createModule(.{
-        .root_source_file = b.path("src/jof_abi.zig"),
+        .root_source_file = b.path("src/jof_root.zig"),
         .target = target,
         .optimize = optimize,
     });

@@ -27,9 +27,9 @@
     "src/internal/stream.zig",
     "src/internal/whole.zig",
     "src/internal/ycc.zig",
-    "src/jpeg_decode_abi.zig",
-    "src/jpeg_encode_abi.zig",
-    "src/jpeg_imgdec_abi.zig",
+    "src/jpeg_decode.zig",
+    "src/jpeg_encode.zig",
+    "src/jpeg_imgdec.zig",
     "src/root.zig",
     "tests/decode_test.zig",
     "tests/encode_test.zig",
@@ -428,7 +428,7 @@
       "spec",
       "-Mdct=src/internal/dct.zig"
     ],
-    "src/jpeg_decode_abi.zig": [
+    "src/jpeg_decode.zig": [
       "--dep",
       "bitreader",
       "--dep",
@@ -441,7 +441,7 @@
       "stream",
       "--dep",
       "whole",
-      "-Mroot=src/jpeg_decode_abi.zig",
+      "-Mroot=src/jpeg_decode.zig",
       "--dep",
       "spec",
       "-Mbitreader=src/internal/bitreader.zig",
@@ -529,7 +529,7 @@
       "spec",
       "-Mdct=src/internal/dct.zig"
     ],
-    "src/jpeg_encode_abi.zig": [
+    "src/jpeg_encode.zig": [
       "--dep",
       "spec",
       "--dep",
@@ -546,7 +546,7 @@
       "entropy",
       "--dep",
       "sink",
-      "-Mroot=src/jpeg_encode_abi.zig",
+      "-Mroot=src/jpeg_encode.zig",
       "-Mspec=src/internal/spec.zig",
       "--dep",
       "spec",

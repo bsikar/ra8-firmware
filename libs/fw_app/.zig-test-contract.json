@@ -12,7 +12,7 @@
     "tests/ed25519_backend_test.zig"
   ],
   "covered_sources": [
-    "src/internal/api/abi.zig",
+    "src/internal/api/types.zig",
     "src/internal/api/kernel.zig",
     "src/internal/api/memory.zig",
     "src/internal/api/module.zig",
@@ -26,7 +26,7 @@
     "src/internal/module_pack.zig",
     "src/internal/root.zig",
     "src/internal/txm_preamble.zig",
-    "src/fw_app_abi.zig",
+    "src/fw_app.zig",
     "tools/ra8app_pack.zig",
     "tools/test_key.zig",
     "tests/abi_test.zig",

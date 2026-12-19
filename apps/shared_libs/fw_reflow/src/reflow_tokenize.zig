@@ -6,7 +6,7 @@
 //! stylesheet resolution via `reflow_css`.
 
 const std = @import("std");
-const abi = @import("reflow_parse_abi.zig");
+const abi = @import("reflow_parse.zig");
 
 const ReflowEngine = abi.ReflowEngine;
 const ReflowToken = abi.ReflowToken;
@@ -15,7 +15,7 @@ const CssStyle = abi.CssStyle;
 const CssElement = abi.CssElement; // ra8_css_element_t
 const CssAnc = abi.CssAnc; // ra8_css_anc_t (rule ancestors)
 
-// ---- Constants from inc/reflow_types.h / inc/reflow_css.h / the internal header ----
+// ---- Constants from reflow_types / reflow_css / the internal header ----
 const k_reflow_style_bold: u8 = 1;
 const k_reflow_style_italic: u8 = 2;
 const k_reflow_style_underline: u8 = 4;

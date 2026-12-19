@@ -27,7 +27,7 @@ const crc: c_uint = @intCast(jof_types.k_ra8_png_crc_bytes);
 
 /// Pull exactly `len` bytes; EOF mid-read is a protocol error.
 /// Ports priv_jof_png_pull_exact verbatim.
-pub export fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*c]u8, len: c_uint) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*c]u8, len: c_uint) callconv(.c) jof_types.ra8_err_t {
     var done: c_uint = 0;
     while (done < len) {
         var got: usize = 0;
@@ -45,7 +45,7 @@ pub export fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*c]u
 
 /// Discard exactly `len` source bytes over a fixed-size stack scratch.
 /// Ports priv_jof_png_skip verbatim.
-pub export fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) callconv(.c) jof_types.ra8_err_t {
     var scratch: [jof_types.k_ra8_png_skip_chunk]u8 = @splat(0);
     var left: c_uint = len;
     while (left > 0) {
@@ -61,7 +61,7 @@ pub export fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) cal
 
 /// Read one 8-byte chunk header (length + type, both big-endian) and enforce
 /// the spec length cap. Ports priv_jof_png_chunk_hdr verbatim.
-pub export fn priv_jof_png_chunk_hdr(st: *jof_types.ra8_png_state_t, out_len: [*c]c_uint, out_type: [*c]c_uint) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_chunk_hdr(st: *jof_types.ra8_png_state_t, out_len: [*c]c_uint, out_type: [*c]c_uint) callconv(.c) jof_types.ra8_err_t {
     var hdr: [jof_types.k_ra8_png_chunk_hdr]u8 = @splat(0);
     const err = priv_jof_png_pull_exact(st, &hdr, jof_types.k_ra8_png_chunk_hdr);
     if (err != jof_types.k_ra8_ok) {
@@ -200,7 +200,7 @@ fn internal_png_parse_trns(st: *jof_types.ra8_png_state_t, len: c_uint) jof_type
 
 /// Verify the 8-byte signature, then parse + validate the IHDR.
 /// Ports priv_jof_png_prologue verbatim.
-pub export fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ushort, max_h: c_ushort) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ushort, max_h: c_ushort) callconv(.c) jof_types.ra8_err_t {
     const png_sig = [jof_types.k_ra8_png_sig_bytes]u8{
         @intCast(jof_types.k_ra8_png_sig_high),
         'P',
@@ -224,7 +224,7 @@ pub export fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ush
 
 /// Dispatch one pre-IDAT chunk (PLTE / tRNS / ancillary / stray IEND).
 /// Ports priv_jof_png_pre_idat verbatim.
-pub export fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint, typ: c_uint) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint, typ: c_uint) callconv(.c) jof_types.ra8_err_t {
     if (typ == @as(c_uint, @intCast(jof_types.k_ra8_png_type_plte))) {
         return internal_png_parse_plte(st, len);
     }
@@ -240,7 +240,7 @@ pub export fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint,
 /// Walk the post-IDAT chunks until IEND (ancillary chunks skipped); when the
 /// zlib stream ended inside the last IDAT, consume that IDAT's trailing CRC
 /// first. Ports priv_jof_png_finish verbatim.
-pub export fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_types.ra8_err_t {
+pub fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_types.ra8_err_t {
     var len: c_uint = st.*.pending_len;
     var typ: c_uint = st.*.pending_type;
     if (st.*.pending_valid == 0) {

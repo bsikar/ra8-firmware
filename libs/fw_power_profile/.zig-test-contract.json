@@ -5,7 +5,7 @@
   ],
   "covered_sources": [
     "src/internal/root.zig",
-    "src/fw_power_profile_abi.zig",
+    "src/fw_power_profile.zig",
     "tests/abi_test.zig"
   ],
   "minimum_tests": 10

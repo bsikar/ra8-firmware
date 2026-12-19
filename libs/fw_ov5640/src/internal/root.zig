@@ -7,7 +7,7 @@
 //! `fw_ov5640_jpeg_status_get`.
 //!
 //! Nothing here performs I/O. Every SCCB access and every delay is a
-//! caller-injected seam owned by `fw_ov5640_abi.zig`, so these functions are
+//! caller-injected seam owned by `ov5640.zig`, so these functions are
 //! testable with no bus, no mock and no archive.
 
 const std = @import("std");

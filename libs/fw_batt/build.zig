@@ -14,9 +14,13 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
+    _ = b.addModule("fw_batt", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_batt_abi.zig"),
+        .root_source_file = b.path("src/fw_batt.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -39,7 +43,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_batt_abi.zig"),
+        .root_source_file = b.path("src/fw_batt.zig"),
         .target = target,
         .optimize = optimize,
     });

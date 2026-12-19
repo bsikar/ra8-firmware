@@ -6,6 +6,6 @@
 //! exports never reach the static library.
 
 comptime {
-    _ = @import("fw_audio_abi.zig");
+    _ = @import("fw_audio.zig");
     _ = @import("source_memory.zig");
 }

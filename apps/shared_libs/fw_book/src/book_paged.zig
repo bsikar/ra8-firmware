@@ -26,7 +26,7 @@ const fw_mem = @import("fw_mem");
 pub const wire = @import("book_stream_wire.zig");
 const xhtml = @import("book_xhtml.zig");
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = fw_core.err.ra8_err_t;
 const k_ra8_ok = fw_core.err.k_ra8_ok;
 const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
@@ -35,13 +35,13 @@ const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
 const k_ra8_err_out_of_range = fw_core.err.k_ra8_err_out_of_range;
 const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
 
-/// Byte length of one record (inc/book.h) and the fixed 100-byte header.
+/// Byte length of one record and the fixed 100-byte header.
 const k_book_sizeof_header: u32 = 100;
 const k_book_sizeof_chapter: u32 = 12;
 const k_book_sizeof_node: u32 = 24;
 const k_book_sizeof_image: u32 = 24;
 
-/// Absent index (inc/book.h).
+/// Absent index.
 const k_book_nil: u32 = 0xFFFFFFFF;
 const k_book_node_text: u8 = 1;
 const k_book_image_gray4: u8 = 0;
@@ -70,7 +70,7 @@ const k_book_paged_pad: u32 = 2;
 const k_book_xhtml_stack: u32 = 512;
 const k_book_xhtml_iter_x: u32 = 4;
 
-/// `fw_vmem_t` stays opaque: the cache lives in libs/fw_mem, still C.
+/// `fw_vmem_t` stays opaque: the cache lives in libs/fw_mem (pure Zig).
 pub const BookImage = extern struct {
     id_off: u32 = 0,
     width: u16 = 0,
@@ -100,7 +100,7 @@ pub const BookChapter = extern struct {
     root_node: u32 = 0,
 };
 
-/// Host-order mirror of `book_src_t` (inc/book_paged.h).
+/// Host-order mirror of `book_src_t`.
 pub const BookSrc = extern struct {
     base: ?[*]const u8 = null,
     vm: ?*anyopaque = null,

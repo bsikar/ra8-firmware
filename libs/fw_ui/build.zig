@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_ui`: installs the static ABI archive and runs tests
-//! for the interaction core and ABI membrane.
+//! for the interaction core and exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -21,12 +21,12 @@ pub fn build(b: *std.Build) void {
     });
 
     _ = b.addModule("fw_ui", .{
-        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .root_source_file = b.path("src/fw_ui.zig"),
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .root_source_file = b.path("src/fw_ui.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
@@ -45,7 +45,7 @@ pub fn build(b: *std.Build) void {
 
     const implementation_module = core_mod;
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_ui_abi.zig"),
+        .root_source_file = b.path("src/fw_ui.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },

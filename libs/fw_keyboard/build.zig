@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_keyboard`: installs the static ABI archive, exports
-//! `fw_keyboard_core`, and runs layout core and ABI membrane tests.
+//! `fw_keyboard_core`, and runs layout core and exported API tests.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -35,7 +35,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_keyboard_abi.zig"),
+        .root_source_file = b.path("src/fw_keyboard.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{

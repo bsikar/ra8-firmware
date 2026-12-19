@@ -42,7 +42,7 @@ fn ra8_pfs_route_peripheral(pin: u16, psel: Psel, owner: [*:0]const u8) u16 {
     return hal_abi.ra8_pfs_route_peripheral(pin, @backingInt(psel), owner);
 }
 
-/// `ra8_pin_interface_t` (libs/fw_core/inc/ra8_pin_interface.h). The whole
+/// `ra8_pin_interface_t`. The whole
 /// vtable, in declaration order, because the layout has to be exact: this
 /// struct is read through a pointer the C side owns.
 const PinInterface = extern struct {

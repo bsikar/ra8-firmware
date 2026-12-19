@@ -13,8 +13,8 @@ const ObjectSpec = struct {
 };
 
 const zig_objects = [_]ObjectSpec{
-    .{ .name = "rabook_import_core", .src = "src/rabook_import_abi.zig" },
-    .{ .name = "rabook_import_compiler", .src = "src/rabook_import_compiler_abi.zig" },
+    .{ .name = "rabook_import_core", .src = "src/rabook_import_exports.zig" },
+    .{ .name = "rabook_import_compiler", .src = "src/rabook_import_compiler_exports.zig" },
 };
 
 pub fn build(b: *std.Build) void {

@@ -10,7 +10,7 @@
     "src/fw_rabook_pipeline.zig",
     "src/fw_rabook_pipeline_fs.zig",
     "src/fw_rabook_raster.zig",
-    "src/fw_rabook_xml_shim.zig",
+    "src/fw_rabook_xml.zig",
     "src/rabook_compile.zig",
     "src/rabook_types.zig",
     "tests/rabook_compile_zig_test.zig"

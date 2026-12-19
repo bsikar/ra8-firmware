@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_touch_cal`: installs the static ABI archive and runs
-//! the inline unit tests covering both the affine solver and the ABI membrane.
+//! the inline unit tests covering both the affine solver and the exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -13,8 +13,12 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
+    _ = b.addModule("fw_touch_cal", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_touch_cal_abi.zig"),
+        .root_source_file = b.path("src/fw_touch_cal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -30,7 +34,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_touch_cal_abi.zig"),
+        .root_source_file = b.path("src/fw_touch_cal.zig"),
         .target = target,
         .optimize = optimize,
     });

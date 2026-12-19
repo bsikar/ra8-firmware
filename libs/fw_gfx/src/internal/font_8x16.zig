@@ -138,7 +138,7 @@ comptime {
 }
 
 /// Bytes one glyph row occupies, `ceil(width / 8)`, the invariant
-/// `inc/fw_gfx_font.h` writes down for every descriptor.
+/// `fw_gfx_font` writes down for every descriptor.
 pub fn rowBytes() u8 {
     return (geometry.width + 7) / 8;
 }

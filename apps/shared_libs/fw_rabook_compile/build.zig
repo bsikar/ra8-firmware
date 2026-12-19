@@ -69,7 +69,7 @@ fn configureModule(
         .{ .name = "fw_rabook_finalize", .path = "src/abi_finalize.zig" },
         .{ .name = "fw_rabook_container", .path = "src/abi_container.zig" },
         .{ .name = "fw_rabook_gray4", .path = "src/abi_gray4.zig" },
-        .{ .name = "fw_rabook_xml_shim", .path = "src/abi_xml_shim.zig" },
+        .{ .name = "fw_rabook_xml_shim", .path = "src/abi_xml.zig" },
         .{ .name = "fw_rabook_pipeline_fs", .path = "src/abi_pipeline_fs.zig" },
     };
     for (common_members) |m| {

@@ -3,7 +3,7 @@
 //!
 //! Build graph for `ra8_display_pal`: the dispatcher, page-turn refresh
 //! policy, GLCDC/LCD backend, and IT8951 e-ink backend. The `test` step
-//! covers the pure decision logic and the ABI membrane.
+//! covers the pure decision logic and the exported API.
 //!
 //! Two options, both for the LCD backend, because one archive per CPU is
 //! linked into every app and the C carried these as per-app preprocessor
@@ -46,9 +46,13 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
     build_options.addOption(bool, "boot_enable_cache_mpu", boot_enable_cache_mpu);
 
+    _ = b.addModule("ra8_display_pal", .{
+        .root_source_file = b.path("src/internal/root.zig"),
+    });
+
     const library_module = b.createModule(.{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_display_pal_abi.zig"),
+        .root_source_file = b.path("src/ra8_display_pal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -72,7 +76,7 @@ pub fn build(b: *std.Build) void {
         .name = "ra8_display_pal_backlight",
         .root_module = b.createModule(.{
             .imports = pal_imports,
-            .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
+            .root_source_file = b.path("src/ra8_display_pal_backlight.zig"),
             .target = target,
             .optimize = optimize,
             .pic = true,
@@ -91,7 +95,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_display_pal_abi.zig"),
+        .root_source_file = b.path("src/ra8_display_pal.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -154,7 +158,7 @@ pub fn build(b: *std.Build) void {
 
     const backlight_abi_module = b.createModule(.{
         .imports = pal_imports,
-        .root_source_file = b.path("src/ra8_display_pal_backlight_abi.zig"),
+        .root_source_file = b.path("src/ra8_display_pal_backlight.zig"),
         .target = target,
         .optimize = optimize,
     });

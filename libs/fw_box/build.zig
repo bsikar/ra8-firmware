@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_box`: the layout engine core and exported ABI membrane.
+//! Build graph for `fw_box`: the layout engine core and exported exported API.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) void {
     });
 
     _ = b.addModule("fw_box", .{
-        .root_source_file = b.path("src/fw_box_abi.zig"),
+        .root_source_file = b.path("src/fw_box.zig"),
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
     });
 
@@ -28,7 +28,7 @@ pub fn build(b: *std.Build) void {
         .name = "fw_box",
         .linkage = .static,
         .root_module = b.createModule(.{
-            .root_source_file = b.path("src/fw_box_abi.zig"),
+            .root_source_file = b.path("src/fw_box.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },
@@ -46,7 +46,7 @@ pub fn build(b: *std.Build) void {
 
     const implementation_module = core_mod;
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_box_abi.zig"),
+        .root_source_file = b.path("src/fw_box.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{ .{ .name = "core", .module = core_mod }, .{ .name = "fw_core", .module = fw_core_mod } },

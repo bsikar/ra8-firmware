@@ -10,7 +10,7 @@
 //! unit does not re-declare `fw_widget_t` a tenth time.
 
 const fw_core = @import("fw_core");
-const paint_abi = @import("widget_paint_abi.zig");
+const paint_abi = @import("widget_paint.zig");
 
 /// Rectangle of the published ABI (`fw_ui_rect_t`).
 pub const Rect = paint_abi.Rect;
@@ -89,7 +89,7 @@ pub const Widget = extern struct {
     dirty: bool,
 };
 
-/// `fw_widget_invalidate` from the still-C `src/fw_widget.c`: mark the
+/// `fw_widget_invalidate` from `fw_widget`: mark the
 /// widget dirty, folding the hint upward in strength.
 pub extern fn fw_widget_invalidate(w: *Widget, refresh: Refresh) callconv(.c) u16;
 

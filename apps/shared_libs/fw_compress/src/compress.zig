@@ -26,7 +26,7 @@ const tdefl_put_buf_func_ptr =
     *const fn (buf: ?*const anyopaque, len: c_int, user: ?*anyopaque) callconv(.c) c_int;
 
 /// Target-exact mirror of `fw_deflate`'s `tdefl_compressor` struct from
-/// `apps/shared_libs/fw_deflate/inc/miniz.h.in` so scratch validation matches
+/// `miniz.in` so scratch validation matches
 /// `sizeof(tdefl_compressor)` on both 32-bit ARM and 64-bit hosts.
 pub const TdeflCompressor = extern struct {
     m_opaque: [28672]u64,
@@ -52,7 +52,7 @@ extern fn tinfl_decompress_mem_to_mem(
     flags: c_int,
 ) usize;
 
-// ---- ra8_err_t (libs/fw_core/inc/ra8_err.h, enum : uint16_t) --------------
+// ---- ra8_err_t (`fw_core` error codes) --------------
 pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;
 pub const k_ra8_fail: ra8_err_t = 0x101;

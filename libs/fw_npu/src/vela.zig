@@ -46,7 +46,7 @@ pub const cmd1_set_dma0_dst: u10 = 0x031;
 pub const cmd1_set_ifm2_base0: u10 = 0x080;
 pub const cmd1_set_ifm2_base3: u10 = 0x083;
 
-// .npub ("NPU1") container constants (libs/ra8_hal/inc/ra8_npu_blob.h).
+// .npub ("NPU1") container constants.
 pub const npub_magic: u32 = 0x3155_504E;
 pub const npub_version: u32 = 1;
 pub const npub_header_bytes: usize = 32;
@@ -461,7 +461,7 @@ pub fn fnv1a32(data: []const u8) u32 {
 }
 
 /// Parse and verify a `.npub` ("NPU1") Ethos-U55 container blob (matches
-/// `libs/ra8_hal/inc/ra8_npu_blob.h` and `tools/vela/src/vela_gen.py`).
+/// `ra8_npu_blob` and `tools/vela/src/vela_gen.py`).
 pub fn parseNpub(blob: []const u8) Error!NpubView {
     if (blob.len < npub_header_bytes) return error.TruncatedPayload;
     const magic = readU32(blob, 0);

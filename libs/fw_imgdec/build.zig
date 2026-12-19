@@ -5,7 +5,7 @@
 //! the `fw_imgdec`, `codec`, and `stbtt_guard` Zig modules.
 //!
 //! `fw_arena_carve` and `fw_arena_remaining` are resolved from `fw_mem`. Both are
-//! named only in `src/fw_imgdec_abi.zig`; everything under `src/internal`
+//! named only in `src/imgdec.zig`; everything under `src/internal`
 //! reaches the arena through an injected seam, so the whole of the decision
 //! logic is covered by the host suite below.
 
@@ -32,7 +32,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const zig_imgdec_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_imgdec_codec_abi.zig"),
+        .root_source_file = b.path("src/imgdec_codec.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
     imgdec_mod.addImport("fw_mem", mem_mod);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_imgdec_abi.zig"),
+        .root_source_file = b.path("src/imgdec.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -104,7 +104,7 @@ pub fn build(b: *std.Build) void {
         "src/ra8_stbtt_guard.zig",
         "src/internal/fabric.zig",
         "src/internal/mux.zig",
-        "src/internal/abi.zig",
+        "src/internal/types.zig",
     };
     for (unit_sources) |source| {
         const test_module = b.createModule(.{
@@ -128,7 +128,7 @@ pub fn build(b: *std.Build) void {
         .optimize = .ReleaseSmall,
     });
     const arm_zig_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_imgdec_codec_abi.zig"),
+        .root_source_file = b.path("src/imgdec_codec.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });
@@ -142,7 +142,7 @@ pub fn build(b: *std.Build) void {
         .optimize = .ReleaseSmall,
     }).module("fw_mem");
     const arm_lib_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_imgdec_abi.zig"),
+        .root_source_file = b.path("src/imgdec.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });

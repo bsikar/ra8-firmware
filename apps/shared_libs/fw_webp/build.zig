@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for the Zig WebP facade (`apps/shared_libs/fw_webp`, RA8FW-1591):
-//! implements `inc/fw_webp.h` and the `fw_imgdec` adapter directly on top of
+//! implements `fw_webp` and the `fw_imgdec` adapter directly on top of
 //! the first-party freestanding `apps/shared_libs/fw_webp` decoder with zero
 //! dynamic heap allocation.
 
@@ -50,7 +50,7 @@ pub fn build(b: *std.Build) void {
     }).artifact("fw_mem");
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_webp_abi.zig"),
+        .root_source_file = b.path("src/fw_webp.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig WebP facade tests");
     const sut_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_webp_abi.zig"),
+        .root_source_file = b.path("src/fw_webp.zig"),
         .target = target,
         .optimize = optimize,
     });

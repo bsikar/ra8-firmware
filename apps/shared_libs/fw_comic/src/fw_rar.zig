@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Clean-room RAR4/RAR5 archive walker (STORE + RAR5 decompress dispatch).
-//! Ported from src/fw_rar.c behind inc/fw_rar.h.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

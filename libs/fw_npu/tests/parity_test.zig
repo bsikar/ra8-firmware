@@ -11,7 +11,7 @@
 //!   3. Ethos-U custom op + Vela COP1 + OfflineMemoryAllocation MMIO dispatch
 //!      (both direct and with BASEP region remapping + address patching).
 //!   4. Mixed Ethos-U NPU + CPU Softmax fallback graph execution.
-//!   5. C ABI (`abi.zig`) migration smoke test matching `npu_infer` &
+//!   5. C ABI (`fw_npu.zig`) migration smoke test matching `npu_infer` &
 //!      `translate_eval*` workflows.
 
 const std = @import("std");

@@ -3,7 +3,7 @@
 
 //! Host-side unit and golden visual/CRC parity tests for the `fw_layout`-backed
 //! reflow v2 engine (`reflow_v2_zig.zig` / `fw_reflow_v2`).
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_v2.cpp` and extended
+//! implemented in pure Zigpp` and extended
 //! with EPUB corpus rendering + golden digest/CRC checks (RA8FW-1624).
 
 const std = @import("std");

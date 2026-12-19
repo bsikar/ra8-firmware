@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the C ABI membrane: the exported private paint helpers, driven
+//! Tests for the exported API: the exported private paint helpers, driven
 //! through a recording backend in the same shape the host C suites bind.
 
 const std = @import("std");

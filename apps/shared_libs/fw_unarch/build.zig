@@ -39,7 +39,7 @@ pub fn build(b: *std.Build) void {
 
     // The read seam: flat-memory reader behind the unchanged unarch_io.h ABI.
     const io_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_io_abi.zig"),
+        .root_source_file = b.path("src/unarch_io.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -57,7 +57,7 @@ pub fn build(b: *std.Build) void {
     // Still links the production budget seam from fw_core at the app level;
     // the package test links src/unarch_tar_teststub.zig instead.
     const tar_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_tar_abi.zig"),
+        .root_source_file = b.path("src/unarch_tar.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -78,7 +78,7 @@ pub fn build(b: *std.Build) void {
     // src/unarch_gzip_teststub.zig for that seam and compress's miniz_host
     // artifact for the tinfl one.
     const gzip_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_gzip_abi.zig"),
+        .root_source_file = b.path("src/unarch_gzip.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -94,7 +94,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(gzip);
 
     const io_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_io_abi.zig"),
+        .root_source_file = b.path("src/unarch_io.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -102,7 +102,7 @@ pub fn build(b: *std.Build) void {
     const run_io_test = b.addRunArtifact(io_test);
 
     const tar_test_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_tar_abi.zig"),
+        .root_source_file = b.path("src/unarch_tar.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -111,7 +111,7 @@ pub fn build(b: *std.Build) void {
 
     const run_tar_test = b.addRunArtifact(tar_test);
     const gzip_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_gzip_abi.zig"),
+        .root_source_file = b.path("src/unarch_gzip.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -134,7 +134,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).module("fw_xz");
     const xz_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz_abi.zig"),
+        .root_source_file = b.path("src/unarch_xz.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -151,7 +151,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(xz);
 
     const xz_test_module_sut = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz_abi.zig"),
+        .root_source_file = b.path("src/unarch_xz.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -162,7 +162,7 @@ pub fn build(b: *std.Build) void {
     // unchanged unarch_xz_pool.h ABI (RA8FW-1202); the package test links
     // it the same way the app build does.
     const pool_module = b.createModule(.{
-        .root_source_file = b.path("src/unarch_xz_pool_abi.zig"),
+        .root_source_file = b.path("src/unarch_xz_pool.zig"),
         .target = target,
         .optimize = optimize,
     });

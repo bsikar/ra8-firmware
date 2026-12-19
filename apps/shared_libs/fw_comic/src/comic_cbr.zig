@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CBR backend: walk a RAR archive (fw_rar) and index/extract its page images.
-//! Ported from src/comic_cbr.c.
+//! Pure-Zig implementation.
 
 const std = @import("std");
 const t = @import("comic_types");

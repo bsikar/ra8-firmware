@@ -21,7 +21,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/abi.zig"),
+        .root_source_file = b.path("src/fw_npu.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -50,7 +50,7 @@ pub fn build(b: *std.Build) void {
         .optimize = .ReleaseSmall,
     });
     const m85_abi = b.createModule(.{
-        .root_source_file = b.path("src/abi.zig"),
+        .root_source_file = b.path("src/fw_npu.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,
     });

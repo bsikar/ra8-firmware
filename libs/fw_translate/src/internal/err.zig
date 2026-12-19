@@ -3,7 +3,7 @@
 //!
 //! Canonical `ra8_err_t` constants and error mapping for `libs/fw_translate`.
 
-/// Numeric status codes matching `libs/fw_core/inc/ra8_err.h`.
+/// Numeric status codes matching `ra8_err`.
 pub const Ra8Err = u16;
 
 pub const k_ra8_ok: Ra8Err = 0;

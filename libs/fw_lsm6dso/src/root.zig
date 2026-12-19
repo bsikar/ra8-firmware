@@ -6,6 +6,6 @@
 //! or its exports never reach the static library.
 
 comptime {
-    _ = @import("fw_lsm6dso_abi.zig");
-    _ = @import("fw_lsm6dso_bind_abi.zig");
+    _ = @import("fw_lsm6dso.zig");
+    _ = @import("fw_lsm6dso_bind.zig");
 }

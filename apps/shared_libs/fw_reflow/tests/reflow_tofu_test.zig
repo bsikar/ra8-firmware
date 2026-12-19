@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Missing-glyph (tofu) fallback vectors for `reflow_render`.
-//! Ported from `apps/shared_libs/fw_reflow/tests/src/test_reflow_tofu.c`.
+//! implemented in pure Zig.
 
 const std = @import("std");
 const testing = std.testing;

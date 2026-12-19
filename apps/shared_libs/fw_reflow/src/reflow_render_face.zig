@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Coverage-based fallback-face resolution for the render pass (RA8FW-1221).
-//! Port of reflow_render_face.c: the pure picker
+//! Pure-Zig implementation.: the pure picker
 //! (priv_reflow_render_pick_face) and the cmap-backed entry
 //! (priv_reflow_render_face_for) keep their C ABI so reflow_render.c calls
 //! them unchanged and the CMake suite can drive the picker from a table with
