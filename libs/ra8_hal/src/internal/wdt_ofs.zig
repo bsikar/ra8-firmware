@@ -5,7 +5,7 @@
 //! auto-start mode the seven WDT fields come from OFS0 (WDT0) or from
 //! OFS3 / OFS3_SEC picked field by field by OFS3_SEL (WDT1). HUM Ch 7.2.1,
 //! 7.2.6, 7.2.7 and Ch 27.3.8 Table 27.5. Exports live in
-//! src/wdt_ofs_abi.zig.
+//! src/wdt_ofs.zig.
 
 pub const ofs0_addr: usize = 0x02C9F040;
 pub const ofs3_addr: usize = 0x12C9F4C4;
@@ -34,7 +34,7 @@ fn get(word: u32, f: Field) u8 {
     return @intCast((word >> f.shift) & f.mask);
 }
 
-/// Mirrors `ra8_wdt_ofs_decoded_t` (inc/ra8_wdt.h): the six
+/// Mirrors `ra8_wdt_ofs_decoded_t`: the six
 /// `ra8_wdt_cfg_t` bytes, then start mode and the auto-start flag.
 pub const Decoded = extern struct {
     timeout: u8,

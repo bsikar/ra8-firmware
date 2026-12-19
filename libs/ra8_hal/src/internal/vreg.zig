@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Internal voltage regulator (RA8FW-788), ported from ra8_vreg.c:
+//! Internal voltage regulator (RA8FW-788):
 //! cfg validation, LDO/DCDC switch sequences, LVOCR profile and status
 //! decode. Register access goes through a duck-typed `hw` with
-//! read(off) u8 and write(off, u8). The C ABI is in vreg_abi.zig.
+//! read(off) u8 and write(off, u8). The HAL export is in vreg.zig.
 
 const std = @import("std");
 

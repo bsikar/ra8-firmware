@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI status, event handler, dispatch and module-stop (RA8FW-865, was
-//! part of ra8_xspi.c). Exports live in src/xspi_events_abi.zig.
+//! part of ra8_xspi.c). Exports live in src/xspi_events.zig.
 //! HUM Ch 44 p 2986.
 
 pub const instance_count: u8 = 2;

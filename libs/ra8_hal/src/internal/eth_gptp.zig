@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! gPTP timer driver (RA8FW-589, was ra8_eth_gptp.c). Pure: the GPTP block
+//! gPTP timer driver (RA8FW-589). Pure: the GPTP block
 //! comes in through a `regs` value (32-bit read/write by offset) and MSTP
 //! and logging through an `ops` value. HUM Ch 35 p 1926..1947.
 

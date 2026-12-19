@@ -56,7 +56,7 @@ pub const shth_max: u8 = 0x0F;
 pub const vlsien_max: u8 = 3;
 const reset_spin_max: u16 = 1024;
 
-/// Mirrors `ra8_mipi_csi_config_t` (inc/ra8_mipi_csi_types.h); enums are
+/// Mirrors `ra8_mipi_csi_config_t`; enums are
 /// carried as their u8 storage so out-of-range values reach validation.
 pub const Config = extern struct {
     lanes: u8,

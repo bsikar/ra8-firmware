@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! CAN FD acceptance filter list (RA8FW-583), ported from ra8_canfd_afl.c.
+//! CAN FD acceptance filter list (RA8FW-583).
 //! Validation, word packing and the write sequence for page 0; register
 //! access comes in through a `regs` value so the host tests can record it.
 

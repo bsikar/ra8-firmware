@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host bulk pipe helpers (RA8FW-753), ported from ra8_usb_host_bulk.c.
+//! USB host bulk pipe helpers (RA8FW-753).
 //! Registers are reached by r_usb_regs_t offset from the base `ops.pick`
 //! returns; the shared FIFO/PID/pipe helpers stay in ra8_usb.c and
 //! ra8_usb_host_ctrl.c and come in through `ops`. HUM chapter 31.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! RMAC Clause 22 PHY helpers (RA8FW-744), ported from ra8_rmac_mgmt.c.
+//! RMAC Clause 22 PHY helpers (RA8FW-744).
 //! MDIO reads/writes and logging come in through an `ops` value so the host
 //! tests can drive a fake PHY. IEEE 802.3 Clause 22 sec 22.2.4 (BMCR, BMSR)
 //! and Clause 28.2.4 (ANAR, ANLPAR); HUM Ch 33.4.1.1 MPSM carries the MDIO.

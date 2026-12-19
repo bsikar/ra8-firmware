@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The DOTF REG00/REG03 sink shared by dotf_ctrl_abi.zig and
-//! dotf_key_abi.zig (RA8FW-840). No exports.
+//! The DOTF REG00/REG03 sink shared by dotf_ctrl.zig and
+//! dotf_key.zig (RA8FW-840). No exports.
 
 const status = @import("internal/dotf_status.zig");
 

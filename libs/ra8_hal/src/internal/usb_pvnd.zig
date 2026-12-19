@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB device vendor class (RA8FW-582), ported from ra8_usb_pvnd.c. The
+//! USB device vendor class (RA8FW-582). The
 //! state and every rule live here; the ra8_usb_* primitives and logging
 //! come in through an `ops` value so the host tests can record them.
 

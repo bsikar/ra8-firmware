@@ -14,7 +14,7 @@ pub const bst_todf: u32 = 1 << 20;
 /// Every BST flag that `decode` reports.
 pub const clear_mask: u32 = bst_alf | bst_nackdf | bst_todf;
 
-/// `k_ra8_i3c_i2c_err_*` (inc/ra8_i3c_i2c.h).
+/// `k_ra8_i3c_i2c_err_*`.
 pub const Err = struct {
     pub const none: u8 = 0x00;
     pub const arb_lost: u8 = 0x01;

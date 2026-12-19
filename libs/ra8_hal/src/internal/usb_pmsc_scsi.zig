@@ -32,7 +32,7 @@ pub const Storage = extern struct {
     ctx: ?*anyopaque,
 };
 
-/// `ra8_usb_pmsc_state_data_t`; g_usb_pmsc_state is defined in usb_pmsc_abi.zig.
+/// `ra8_usb_pmsc_state_data_t`; g_usb_pmsc_state is defined in usb_pmsc.zig.
 /// Callbacks are optional so the global zero-initializes; attach_storage
 /// rejects null ones, so the handlers unwrap them.
 pub const State = extern struct {

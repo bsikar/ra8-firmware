@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host HID class driver (was ra8_usb_hhid.c).
+//! USB host HID class driver.
 
 const hc = @import("usb_host_ctrl.zig");
 
@@ -396,7 +396,7 @@ test "hhid lifecycle, step machine, pipe-failure seam, and transfers" {
     try std.testing.expectEqual(test_sut.err_invalid_arg, test_sut.init(&ops, &st, 9));
     try std.testing.expectEqual(test_sut.ok, test_sut.init(&ops, &st, 0));
 
-    // Pipe config failure leg (ported from test_ra8_usb_hhid_pipe_cov.c)
+    // Pipe config failure leg
     ops.fail_cfg_call = 1;
     var i: usize = 0;
     while (i < 7) : (i += 1) try std.testing.expectEqual(test_sut.ok, test_sut.step(&ops, &st));

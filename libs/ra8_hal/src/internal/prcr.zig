@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Register write protection (PRCR, HUM Ch 13). The Zig twin of the C
-//! `RA8_PROTECTED_WRITE` scope (inc/ra8_register_protection.h):
+//! `RA8_PROTECTED_WRITE` scope:
 //!
-//!     const window = prcr.open(reg, prcr.unlock_sar);
-//!     defer window.close();
+//! const window = prcr.open(reg, prcr.unlock_sar);
+//! defer window.close();
 //!
 //! check_attribution_gates.py treats everything from `prcr.open(` to the
 //! end of the enclosing block as gated (RA8FW-546).
 
-/// PRCR_S, R_SYSTEM 0x4001E000 + 0x3FA (inc/ra8_system_regs.h).
+/// PRCR_S, R_SYSTEM 0x4001E000 + 0x3FA.
 pub const addr: usize = 0x4001E3FA;
 /// Mandatory password in the upper byte (`k_ra8_prcr_key`).
 pub const key: u16 = 0xA500;

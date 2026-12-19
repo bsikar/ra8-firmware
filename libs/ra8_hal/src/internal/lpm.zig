@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Low-power mode logic (RA8FW-792), ported from ra8_lpm.c. Addresses are
+//! Low-power mode logic (RA8FW-792). Addresses are
 //! absolute so one Hw reaches SYSC, the ICU WUPEN pair and SCB SCR. Offsets
 //! and bits follow ra8_lpm_regs.h (HUM Ch 9.2, 11.2 and 14.2).
 

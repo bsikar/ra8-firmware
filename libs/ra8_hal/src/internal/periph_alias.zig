@@ -4,7 +4,7 @@
 //! The IDAU bit[28]=1 Non-secure alias of a peripheral base (RA8FW-833).
 //! A TrustZone Non-secure image reaches its peripherals at the Secure base
 //! plus 0x1000_0000, which is what the C picks with RA8_PERIPH_NS_ALIAS in
-//! inc/ra8_mstp_regs.h and inc/ra8_usb_regs.h. The ABI units pass the
+//! `ra8_mstp` registers and `ra8_usb` registers. The ABI units pass the
 //! archive's `periph_ns_alias` build option as `ns`.
 
 /// IDAU attribution bit: set on every Non-secure peripheral alias.

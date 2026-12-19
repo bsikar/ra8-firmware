@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! VBATT tamper detection on RTCIC0..2 (HUM Ch 12.3.7.4), RA8FW-599.
-//! Pure register sequences; the C ABI lives in bkup_tamper_abi.zig.
+//! Pure register sequences; the HAL exports live in bkup_tamper.zig.
 //! `regs` provides read(off) u8, write(off, u8) and prcr(u16); `c`
 //! provides the log lines and the shared ra8_bkup.c state.
 

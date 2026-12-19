@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USB device controller lifecycle, status, address, bus-reset rearm, and
-//! endpoint configuration (was ra8_usb_device.c).
+//! endpoint configuration.
 
 const core = @import("usb_core.zig");
 

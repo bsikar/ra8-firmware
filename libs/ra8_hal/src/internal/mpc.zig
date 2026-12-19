@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! PFS pin-mux helpers (HUM Ch 20.2). Port of ra8_mpc.c (RA8FW-560).
-//! Every write sits inside a PWPR/PWPRS unlock..lock window, as in the C.
+//! PFS pin-mux helpers (HUM Ch 20.2, RA8FW-560).
+//! Every write sits inside a PWPR/PWPRS unlock..lock window.
 
-/// ra8_err_t values used here (libs/fw_core/inc/ra8_err.h).
+/// ra8_err_t values used here.
 pub const Code = struct {
     pub const ok: u16 = 0;
     pub const gpio_invalid_port: u16 = 0x206;

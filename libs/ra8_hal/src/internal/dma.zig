@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! DMA channel allocator (RA8FW-741, was ra8_dma.c). Pure: MSTP, the DMAC
+//! DMA channel allocator (RA8FW-741). Pure: MSTP, the DMAC
 //! channel start/stop and logging come in through an `ops` value. The
 //! channel table and the initialized flag live in `State`.
 //! HUM Ch 11.2.6 "MSTPCRA": DMAC0 and DTC0 share MSTPA22.

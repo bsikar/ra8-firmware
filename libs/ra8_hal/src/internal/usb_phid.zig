@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB device HID class (RA8FW-743), ported from ra8_usb_phid.c. The state
+//! USB device HID class (RA8FW-743). The state
 //! and every rule live here; the ra8_usb_* primitives and logging come in
 //! through an `ops` value so the host tests can record them.
 //! USB HID 1.11 sec 7.2 (class requests) and sec 8 (report protocol).

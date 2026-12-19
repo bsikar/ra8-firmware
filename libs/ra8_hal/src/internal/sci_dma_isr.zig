@@ -21,7 +21,7 @@ pub const RxFn = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
 pub const TxFn = *const fn (ctx: ?*anyopaque, byte: *u8) callconv(.c) bool;
 pub const DoneFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
 
-/// `ra8_sci_state_t`; storage stays in ra8_sci.c.
+/// `ra8_sci_state_t`; storage lives in sci.zig.
 pub const State = extern struct {
     rx_fn: ?RxFn = null,
     rx_ctx: ?*anyopaque = null,

@@ -9,7 +9,7 @@
 
 const std = @import("std");
 
-/// `ra8_ceu_capture_format_t` values, mirrored from `inc/ra8_ceu_types.h`.
+/// `ra8_ceu_capture_format_t` values, mirrored from `ra8_ceu` types.
 /// Raw bytes rather than a Zig enum: the format arrives inside a caller-built
 /// descriptor, so an out-of-range byte must stay rejectable rather than become
 /// undefined, the same rule the rest of this library follows for enum-by-value.
@@ -20,7 +20,7 @@ pub const capture_format = struct {
 };
 
 /// CETCR event bits this backend classifies, mirrored from
-/// `inc/ra8_ceu_regs.h`. Only the bits the policy names are listed; every
+/// `ra8_ceu` registers. Only the bits the policy names are listed; every
 /// other bit rides through untouched in the retained diagnostic snapshot.
 pub const events = struct {
     pub const cpe: u32 = 1 << 0;

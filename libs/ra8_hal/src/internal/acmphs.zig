@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! High-speed analog comparator helpers (HUM Ch 56). Pure code; the C
-//! ABI and register access live in acmphs_abi.zig (RA8FW-578).
+//! ABI and register access live in acmphs.zig (RA8FW-578).
 
 /// FSP R_ACMPHS0_BASE; channels sit 0x100 apart.
 pub const base: usize = 0x40236000;

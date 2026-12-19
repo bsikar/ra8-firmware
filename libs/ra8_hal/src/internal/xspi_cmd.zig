@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI manual-command core plus RDSR / RDID (RA8FW-869, was part of
-//! ra8_xspi_flash.c). Exports live in src/xspi_cmd_abi.zig. Mirrors FSP
+//! ra8_xspi_flash.c). Exports live in src/xspi_cmd.zig. Mirrors FSP
 //! r_ospi_b_direct_transfer. HUM Ch 44 p 2986.
 
 pub const off_cdctl0: usize = 0x070;

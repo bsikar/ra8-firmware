@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USBHS UTMI PHY + USBFS module bring-up and common init defaults
-//! (was ra8_usb_phy.c).
+//!.
 
 pub const ok: u16 = 0;
 pub const err_hw_timeout: u16 = 0x203;

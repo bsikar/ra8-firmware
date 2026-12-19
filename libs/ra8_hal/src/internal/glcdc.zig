@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Graphics LCD Controller (GLCDC) core logic (HUM Ch 63), parameterized
-//! over `hw`; C ABI exports live in `glcdc_abi.zig`.
+//! over `hw`; HAL export exports live in `glcdc.zig`.
 
 const common = struct {
     pub const k_ra8_ok: u16 = 0;

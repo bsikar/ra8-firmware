@@ -2,8 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Battery-backup security attribution (HUM Ch 12.2): BBFSAR and the
-//! VBTBKR secure/privileged boundaries. Port of ra8_bkup_security.c
-//! (RA8FW-555). The register accessors keep the C names so the attribution
+//! VBTBKR secure/privileged boundaries (RA8FW-555). The register accessors keep the C names so the attribution
 //! checker's accessor rule sees every store inside the PRC4 window.
 
 const std = @import("std");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! GLCDC gamma correction (inc/ra8_glcdc.h, RA8FW-545): the per-channel
+//! GLCDC gamma correction (RA8FW-545): the per-channel
 //! LUT/AREA tables and the OUT_GAMSW switch. HUM Ch 63 "GLCDC" p 3789-3793.
 
 pub const base: usize = 0x40342000;

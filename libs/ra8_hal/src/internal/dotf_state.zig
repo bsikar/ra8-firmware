@@ -3,7 +3,7 @@
 //!
 //! DOTF per-channel software state (RA8FW-835, was part of ra8_dotf.c). The
 //! layout matches the old ra8_dotf_chan_state_t (the C tests still see it
-//! only through the API); the table is exported from src/dotf_state_abi.zig.
+//! only through the API); the table is exported from src/dotf_state.zig.
 
 pub const max_regions = 4;
 pub const iv_words = 4;

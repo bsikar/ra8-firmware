@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! ADC16H (ADC_B) converter driver, scan-group, window-comparator, and
-//! oversampling control, replacing adc.c. Pure: ADC_B MMIO comes through `hw`
+//! oversampling control. Pure: ADC_B MMIO comes through `hw`
 //! and MSTP/startup-wait/logging through `ops`.
 
 const sd = @import("adc_selfdiag.zig");

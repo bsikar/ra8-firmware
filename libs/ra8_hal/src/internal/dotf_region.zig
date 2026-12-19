@@ -5,7 +5,7 @@
 //! against its channel's XSPI window, refuse overlap with the other
 //! channel's live region, arm a slot, and program the active one. Pure over
 //! the state table and a register sink; the exports are in
-//! src/dotf_region_abi.zig. HUM Ch 45.3.
+//! src/dotf_region.zig. HUM Ch 45.3.
 
 const state = @import("dotf_state.zig");
 /// Re-exported so host tests share the same Region and ChanState types.

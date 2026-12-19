@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! 12-bit DAC_B driver (RA8FW-585, was ra8_dac_b.c). Pure: the two DAC_B
+//! 12-bit DAC_B driver (RA8FW-585). Pure: the two DAC_B
 //! instances come in through a `regs` value (read32/write32/write16 by
 //! channel and offset) and MSTP and logging through an `ops` value.
 //! HUM Ch 54 "12-Bit D/A Converter (DAC12)" p 3490..3496; FSP r_dac_b.
@@ -12,7 +12,7 @@ pub const stride: usize = 0x100;
 pub const channel_count: u8 = 2;
 pub const max_value: u16 = 4095;
 
-/// Register offsets in one instance (inc/ra8_dac_b_regs.h).
+/// Register offsets in one instance.
 const off_dadr: usize = 0x00;
 pub const off_dacr0: usize = 0x04;
 pub const off_dacr1: usize = 0x08;
@@ -31,7 +31,7 @@ const mstp_dac1: u16 = (3 << 8) | 19;
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;
 
-/// `ra8_dac_b_cfg_t` (inc/ra8_dac_b.h).
+/// `ra8_dac_b_cfg_t`.
 pub const Cfg = extern struct {
     vref: u8,
     data_format: u8,

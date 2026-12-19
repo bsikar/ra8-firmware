@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! IT8951 I80-over-SPI e-paper controller logic (INV-VCOM-1, busy/LUT polls).
-//! Parameterized over `hw`; C ABI exports live in `epaper_abi.zig`.
+//! Parameterized over `hw`; HAL export exports live in `epaper.zig`.
 
 const common = struct {
     pub const k_ra8_ok: u16 = 0;

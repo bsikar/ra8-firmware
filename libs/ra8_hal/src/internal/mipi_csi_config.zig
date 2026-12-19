@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! MIPI CSI-2 receiver option setters (RA8FW-634): data-type filter, ECC and
-//! frame-error modes, EPD spacers and LRTE, ported from ra8_mipi_csi.c.
+//! frame-error modes, EPD spacers and LRTE.
 //! Registers are reached through a `csi` ops value (offsets from the CSI
 //! base) so host tests can use a fake register file.
 

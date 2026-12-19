@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host Mass Storage Class (BBB / SCSI) driver (was ra8_usb_hmsc.c).
+//! USB host Mass Storage Class (BBB / SCSI) driver.
 
 pub const ok: u16 = 0;
 pub const err_invalid_arg: u16 = 0x103;

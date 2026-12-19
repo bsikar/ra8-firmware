@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! USB IRQ dispatch, stop-mode helpers, and host-mode controller bring-up
-//! (was ra8_usb_irq.c).
+//!.
 
 const core = @import("usb_core.zig");
 

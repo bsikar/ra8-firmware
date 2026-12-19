@@ -3,7 +3,7 @@
 //!
 //! GWCA LINKFIX install and the bring-up sequence (RA8FW-850, was part of
 //! ra8_eth_gwca.c). Exports and the J-Link step globals live in
-//! src/eth_gwca_bringup_abi.zig.
+//! src/eth_gwca_bringup.zig.
 
 pub const q = @import("eth_gwca_queue.zig");
 

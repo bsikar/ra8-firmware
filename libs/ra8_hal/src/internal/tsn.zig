@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! On-die temperature sensor maths (HUM Ch 55). Pure helpers; the C ABI
-//! and register access live in tsn_abi.zig (RA8FW-577).
+//! On-die temperature sensor maths (HUM Ch 55). Pure helpers; the HAL export
+//! and register access live in tsn.zig (RA8FW-577).
 
 pub const ctrl_base: usize = 0x40235000;
 pub const cal_base: usize = 0x02C1EDA0;

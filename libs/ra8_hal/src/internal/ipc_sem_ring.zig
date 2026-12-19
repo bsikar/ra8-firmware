@@ -2,8 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! IPC hardware semaphores, cross-core NMI and the semaphore-guarded
-//! SPSC ring (HUM Ch 3), RA8FW-606. Pure logic; the C ABI lives in
-//! ipc_sem_ring_abi.zig. `hw` provides read32(addr), write32(addr, u32),
+//! SPSC ring (HUM Ch 3), RA8FW-606. Pure logic; the HAL exports live in
+//! ipc_sem_ring.zig. `hw` provides read32(addr), write32(addr, u32),
 //! barrier(), sendEvent(channel, event) u16 and err(msg).
 
 pub const ok: u16 = 0;

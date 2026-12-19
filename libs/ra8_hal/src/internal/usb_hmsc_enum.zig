@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! USB host Mass Storage Class polled enumeration ladder (was ra8_usb_hmsc_enum.c).
+//! USB host Mass Storage Class polled enumeration ladder.
 
 const hc = @import("usb_host_ctrl.zig");
 const hmsc = @import("usb_hmsc.zig");

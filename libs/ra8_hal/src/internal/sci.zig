@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure SCI_B controller logic (HUM Ch 38) paired with sci_abi.zig.
+//! Pure SCI_B controller logic (HUM Ch 38) paired with sci.zig.
 
 pub const sd = @import("sci_dma_isr.zig");
 

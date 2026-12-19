@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ICU external-IRQ and NMI control (RA8FW-538, ported from ra8_icu.c).
-//! Offsets and bit fields match inc/ra8_icu_regs.h; its static inline
+//! ICU external-IRQ and NMI control (RA8FW-538).
+//! Offsets and bit fields match `ra8_icu` registers; its static inline
 //! accessors stay for the C callers that still use them.
 
 pub const base: usize = 0x4000_6000;
@@ -23,7 +23,7 @@ pub const irqcr_bit_fclksel: u5 = 4;
 pub const irqcr_mask_fclksel: u8 = 0x30;
 pub const irqcr_mask_flten: u8 = 0x80;
 
-/// `ra8_icu_irq_cfg_t` (inc/ra8_icu.h): sense and filter_div are uint8_t enums.
+/// `ra8_icu_irq_cfg_t`: sense and filter_div are uint8_t enums.
 pub const Cfg = extern struct {
     sense: u8,
     filter_div: u8,

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Device Lifecycle Management (DLM) and debug-port lockdown (HUM 51.8.13,
-//! 2.9.5), replacing ra8_dlm.c. Pure: register accesses flow through `DlmHw`.
+//! 2.9.5). Pure: register accesses flow through `DlmHw`.
 
 pub const ok: u16 = 0;
 pub const fail: u16 = 0x101;

@@ -3,7 +3,7 @@
 //!
 //! DOTF key and IV staging and key rotation (RA8FW-840, was part of
 //! ra8_dotf.c). Pure over a ChanState and a register sink with writeReg00 and
-//! writeReg03; the exports are in src/dotf_key_abi.zig.
+//! writeReg03; the exports are in src/dotf_key.zig.
 
 const state = @import("dotf_state.zig");
 const ctrl = @import("dotf_ctrl.zig");

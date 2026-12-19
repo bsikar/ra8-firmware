@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Low-power asynchronous general-purpose timer (AGT) logic (RA8FW-800),
-//! ported from ra8_agt.c. HUM Ch 24. Register sequences are generic over a
+//! Low-power asynchronous general-purpose timer (AGT) logic (RA8FW-800,
+//! HUM Ch 24). Register sequences are generic over a
 //! Hw with write8/write16, so tests drive a fake.
 
 const std = @import("std");

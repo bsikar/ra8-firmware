@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure VIN video input logic (HUM Ch 67) paired with vin_abi.zig.
+//! Pure VIN video input logic (HUM Ch 67) paired with vin.zig.
 
 pub const ok: u16 = 0;
 pub const invalid_arg: u16 = 0x103;

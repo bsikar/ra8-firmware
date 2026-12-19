@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! CANFD channel status, error-flag clear and event dispatch (RA8FW-860,
-//! was part of ra8_canfd.c). Exports live in src/canfd_events_abi.zig.
+//! was part of ra8_canfd.c). Exports live in src/canfd_events.zig.
 
 /// CFDC[0]: NCFG +0x0, CTR +0x4, STS +0x8, ERFL +0xC. HUM Ch 41 p 2766/2772.
 pub const Chan = extern struct {

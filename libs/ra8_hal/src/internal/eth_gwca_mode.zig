@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GWCA operation-mode change and AXI init (RA8FW-848, was part of
-//! ra8_eth_gwca.c). Exports live in src/eth_gwca_mode_abi.zig. `hw` supplies
+//! ra8_eth_gwca.c). Exports live in src/eth_gwca_mode.zig. `hw` supplies
 //! eval(reg, iter, cond) (the fake-MMIO seam on host builds) and logError.
 
 /// GWMC.OPC and GWMS.OPS, bits [1:0].

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! XSPI flash page program and sector erase (RA8FW-871, was the rest of
-//! ra8_xspi_flash.c). Exports live in src/xspi_program_abi.zig. The
+//! ra8_xspi_flash.c). Exports live in src/xspi_program.zig. The
 //! payload goes into CDD0/CDD1 BEFORE TRREQ, as FSP
 //! r_ospi_b_direct_transfer does; kicking first clocks stale CDBUF words
 //! onto the bus. HUM Ch 44 p 2986.

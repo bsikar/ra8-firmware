@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! SCI simple-SPI helpers (HUM Ch 38). Pure code; the C ABI, register
-//! access and flag waits live in sci_spi_abi.zig (RA8FW-579).
+//! SCI simple-SPI helpers (HUM Ch 38). Pure code; the HAL export, register
+//! access and flag waits live in sci_spi.zig (RA8FW-579).
 
 /// SCI0 base; channels sit 0x100 apart (SCI0..SCI9).
 pub const base: usize = 0x40358000;
