@@ -25,6 +25,7 @@ comptime {
     _ = @import("reflow_svg_xform_test.zig");
     _ = @import("reflow_bidi_test.zig");
     _ = @import("reflow_shaping_test.zig");
+    _ = @import("reflow_adversarial_oom_test.zig");
 }
 
 const ReflowEngine = abi.ReflowEngine;

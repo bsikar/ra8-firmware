@@ -17,7 +17,8 @@
     "src/internal/sniff.zig",
     "src/ra8_stbtt_alloc.zig",
     "src/ra8_stbtt_guard.zig",
-    "tests/codec/gif_test.zig"
+    "tests/codec/gif_test.zig",
+    "tests/codec/adversarial_oom_test.zig"
   ],
   "covered_sources": [
     "src/codec/bmp.zig",
@@ -57,7 +58,8 @@
     "src/codec/stb_image_compat.zig",
     "src/codec/stb_image_compat_core.zig",
     "src/codec/stb_image_residual_compat.zig",
-    "tests/codec/gif_test.zig"
+    "tests/codec/gif_test.zig",
+    "tests/codec/adversarial_oom_test.zig"
   ],
   "minimum_tests": 166
 }
