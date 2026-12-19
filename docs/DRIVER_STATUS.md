@@ -57,7 +57,7 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 2 | 19 | 8 | 3 |
 | `ra8_doc` | 2 | 5 | 3 | 1 |
-| `ra8_dotf` | 17 | 42 | 32 | 5 |
+| `ra8_dotf` | 17 | 42 | 47 | 5 |
 | `ra8_drw` | 9 | 63 | 7 | 5 |
 | `ra8_dtc` | 3 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
@@ -75,7 +75,7 @@ Where each column comes from:
 | `ra8_gpio` | 3 | 13 | 16 | 44 |
 | `ra8_gpt` | 2 | 32 | 17 | 9 |
 | `ra8_i2c` | 11 | 19 | 13 | 4 |
-| `ra8_i3c` | 21 | 60 | 20 | 15 |
+| `ra8_i3c` | 21 | 60 | 21 | 15 |
 | `ra8_icu` | 2 | 7 | 10 | 3 |
 | `ra8_ipc` | 4 | 48 | 11 | 3 |
 | `ra8_isr` | 4 | 17 | 20 | 188 |
@@ -93,7 +93,7 @@ Where each column comes from:
 | `ra8_pdg` | 2 | 27 | 3 | 1 |
 | `ra8_pdm` | 2 | 18 | 4 | 0 |
 | `ra8_poeg` | 2 | 16 | 4 | 1 |
-| `ra8_prcr` | 1 | 2 | 30 | 1 |
+| `ra8_prcr` | 1 | 2 | 32 | 1 |
 | `ra8_pwr` | 2 | 9 | 2 | 0 |
 | `ra8_reset` | 2 | 15 | 6 | 4 |
 | `ra8_rmac` | 8 | 41 | 11 | 0 |
