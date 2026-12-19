@@ -1,0 +1,10 @@
+.{
+    .name = "fw_reader_hil",
+    .stack_bytes = 16384,
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+    },
+    .description = "fw_reader EK-RA8D2 HIL validation: RAD1 EN/JA trie dictionary + bounded LRU tile cache + DWT CYCCNT",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

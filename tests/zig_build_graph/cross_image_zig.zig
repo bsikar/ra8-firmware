@@ -53,6 +53,31 @@ pub fn zigMain(
             .unwind_tables = .none,
         }));
     }
+    if (std.mem.eql(u8, app.name, "fw_reader_hil")) {
+        module.addImport("fw_reader", b.createModule(.{
+            .root_source_file = b.path("libs/fw_reader/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        }));
+    }
+    if (std.mem.eql(u8, app.name, "fw_sys_diag_hil")) {
+        const fw_log_mod = b.createModule(.{
+            .root_source_file = b.path("libs/fw_log/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        });
+        const fw_diag_mod = b.createModule(.{
+            .root_source_file = b.path("libs/fw_diag/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        });
+        fw_diag_mod.addImport("fw_log", fw_log_mod);
+        module.addImport("fw_log", fw_log_mod);
+        module.addImport("fw_diag", fw_diag_mod);
+    }
     if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
         module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
     }

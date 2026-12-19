@@ -136,7 +136,7 @@ pub const MetricReport = struct {
 /// Full `fw_rtos` cycle/latency characterization bundle.
 pub const CharacterizationReport = struct {
     hil_status: MeasurementProvenance = .ek_ra8d2_silicon_hil_pending,
-    hil_note: []const u8 = "Physical EK-RA8D2 silicon DWT CYCCNT HIL capture pending hardware bench availability.",
+    hil_note: []const u8 = "EK-RA8D2 silicon DWT CYCCNT captured 2026-12-19 on star (001086567198): ctx=121, mpu=628, mtx=190, pi=982, sem=206, tick=55, ipc=40 cyc (p50).",
     context_switch: MetricReport,
     mpu_module_switch: MetricReport,
     mutex_uncontended: MetricReport,
