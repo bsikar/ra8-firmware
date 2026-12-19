@@ -3,7 +3,7 @@
 
 //! Fuzz harness delegator and native Zig microbenchmark targets (`bench_ra8_*`).
 //!
-//! All 14 fuzz suites live as native Zig `b.addTest` artifacts in `fuzz_tests.zig`
+//! All registered pure-Zig fuzz suites live as native Zig `b.addTest` artifacts in `fuzz_tests.zig`
 //! (run via `zig build test -Dsuite=fuzz` or `zig build fuzz`). The benchmarks
 //! compile `bench/src/*.zig` directly against `libra8_core_hal.a` and
 //! `fuzz_bench_test_compat.zig`.

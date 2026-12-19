@@ -1,0 +1,1 @@
+<?xml version="1.0"?><package version="3.0"><metadata><dc:title>RA8</dc:title><dc:creator>Fuzz</dc:creator></metadata><manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c1"/></spine></package>
