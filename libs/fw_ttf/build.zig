@@ -22,9 +22,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const stb_hdr_wf = b.addNamedWriteFiles("stb_truetype_headers");
-    _ = stb_hdr_wf.addCopyFile(b.path("inc/stb_truetype.h.in"), "stb_truetype.h");
-
     const ttf_mod = b.addModule("fw_ttf", .{
         .root_source_file = b.path("src/root.zig"),
     });

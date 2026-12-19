@@ -303,6 +303,41 @@ class LanguageLedgerTests(unittest.TestCase):
         _expect_eq(rc, _EXIT_OK, err)
         _expect_in("0 allowlisted non-Zig files", out)
 
+    def test_template_headers_and_sources_are_forbidden(self) -> None:
+        """First-party .h.in and .c.in templates are tracked and rejected at cap 0."""
+        _write(self.root / "libs/fw_core/inc/legacy.h.in", "#pragma once\nvoid f(void);\n")
+        _write(self.root / "libs/fw_core/src/legacy.c.in", "void f(void) {}\n")
+        _git(self.root, "add", "libs/fw_core/inc/legacy.h.in", "libs/fw_core/src/legacy.c.in")
+
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--no-base"])
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("libs/fw_core/inc/legacy.h.in", err)
+        _expect_in("libs/fw_core/src/legacy.c.in", err)
+
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, out, err = _run_cli(["--repo-root", str(self.root), "--no-base"])
+        _expect_eq(rc, _EXIT_OK, err)
+        _expect_in(".h.in:1", out)
+        _expect_in(".c.in:1", out)
+
+        rc, _, err = _run_cli(
+            ["--repo-root", str(self.root), "--no-base", "--max-entries", "0"]
+        )
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("pure-Zig cutoff cap exceeded", err)
+
+        # Cross-extension template rename (.h.in -> .c.in) must not pass as same-suffix.
+        _git(self.root, "add", ledger.DEFAULT_ALLOWLIST_REL)
+        _git(self.root, "commit", "-m", "seed templates")
+        sha_tpl = _git(self.root, "rev-parse", "HEAD")
+        _git(self.root, "mv", "libs/fw_core/inc/legacy.h.in", "libs/fw_core/inc/legacy.c.in")
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--update"])
+        _expect_eq(rc, _EXIT_OK, err)
+        rc, _, err = _run_cli(["--repo-root", str(self.root), "--base", sha_tpl])
+        _expect_eq(rc, _EXIT_FAIL)
+        _expect_in("libs/fw_core/inc/legacy.c.in", err)
+
 
 if __name__ == "__main__":
     unittest.main()

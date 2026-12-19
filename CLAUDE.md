@@ -413,16 +413,11 @@ re-run by a `just` target, sprint plans, or TODO/roadmap markdown files to `docs
 > scope; if a gate or a `(RA8D2 C Firmware)` heading below ever reads as
 > firmware-only, treat it as repo-wide.
 
-### Planned Zig library migration
+### Pure-Zig ABI boundaries
 
-First-party library migrations keep a hand-written C23 public ABI while native
-implementation moves behind one Zig export adapter. Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) before changing a migrated boundary,
-and register every migrated library in `config/zig_abi_policy.json`.
-Review ownership and pointer escape, cleanup, panic containment, concurrency,
-ABI representation, callbacks and retention, compatibility changes, host and
-RA8 target evidence, and every required optimization mode. Reject an
-unclassified calling context or evidence that exercises only native Zig while
-bypassing the C ABI consumer.
+First-party code is 100% Zig (zero `.c`, `.h`, `.h.in`, or `.c.in` files, enforced by `scripts/checks/check_language_ledger.py`).
+First-party modules compose directly via `@import`; `export fn ... callconv(.c)` is retained only at linker, ISR, TrustZone NSC, and cross-unit boundaries.
+Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) before changing any exported `callconv(.c)` boundary: review ownership and pointer escape, cleanup, panic containment, concurrency, ABI representation (`@sizeOf`/`@alignOf`/`@offsetOf`), callbacks and retention, host and RA8 target evidence, and required optimization modes.
 
 - **C23 Syntax**: Use `bool`, `true`, and `false` directly. Do NOT include `<stdbool.h>`. Use `static_assert` directly without `_Static_assert` or `<assert.h>`. Zero-initialize structs/arrays with `= {}` (never `= {0}`).
 - **C23 Typed Enums**: Every enum MUST specify an explicit underlying type (`typedef enum : uint8_t { ... } name_t;`). Select the smallest fitting type. Use `uintptr_t` for register base addresses. NO macros for integer constants.

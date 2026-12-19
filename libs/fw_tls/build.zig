@@ -19,33 +19,6 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    // Materialize PSA/MbedTLS/p256-m compatibility headers from `.h.in`
-    // templates without adding tracked `.h` files to git.
-    const tls_headers = b.addNamedWriteFiles("tls_headers");
-    const hdr_copies = [_]struct { src: []const u8, dst: []const u8 }{
-        .{ .src = "inc/psa_crypto.h.in", .dst = "psa/crypto.h" },
-        .{ .src = "inc/mbedtls_aes.h.in", .dst = "mbedtls/aes.h" },
-        .{ .src = "inc/mbedtls_platform_util.h.in", .dst = "mbedtls/platform_util.h" },
-        .{ .src = "inc/mbedtls_memory_buffer_alloc.h.in", .dst = "mbedtls/memory_buffer_alloc.h" },
-        .{ .src = "inc/mbedtls_platform.h.in", .dst = "mbedtls/platform.h" },
-        .{ .src = "inc/mbedtls_ssl.h.in", .dst = "mbedtls/ssl.h" },
-        .{ .src = "inc/mbedtls_x509_crt.h.in", .dst = "mbedtls/x509_crt.h" },
-        .{ .src = "inc/mbedtls_error.h.in", .dst = "mbedtls/error.h" },
-        .{ .src = "inc/mbedtls_net_sockets.h.in", .dst = "mbedtls/net_sockets.h" },
-        .{ .src = "inc/mbedtls_build_info.h.in", .dst = "mbedtls/build_info.h" },
-        .{ .src = "inc/mbedtls_private_ctr_drbg.h.in", .dst = "mbedtls/private/ctr_drbg.h" },
-        .{ .src = "inc/mbedtls_private_entropy.h.in", .dst = "mbedtls/private/entropy.h" },
-        .{ .src = "inc/mbedtls_private_sha256.h.in", .dst = "mbedtls/private/sha256.h" },
-        .{ .src = "inc/mbedtls_config.h.in", .dst = "mbedtls_config.h" },
-        .{ .src = "inc/tf_psa_crypto_config.h.in", .dst = "tf_psa_crypto_config.h" },
-        .{ .src = "inc/tf_psa_crypto_config_drivers.h.in", .dst = "tf_psa_crypto_config_drivers.h" },
-        .{ .src = "inc/tf_psa_crypto_config_mechanisms.h.in", .dst = "tf_psa_crypto_config_mechanisms.h" },
-        .{ .src = "inc/tf_psa_crypto_config_platform.h.in", .dst = "tf_psa_crypto_config_platform.h" },
-        .{ .src = "inc/p256_m.h.in", .dst = "p256-m.h" },
-    };
-    for (hdr_copies) |hc| {
-        _ = tls_headers.addCopyFile(b.path(hc.src), hc.dst);
-    }
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
 
     const off_target = b.option(

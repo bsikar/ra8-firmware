@@ -25,7 +25,6 @@
             "libs/fw_imgdec/inc",
             "libs/fw_fs/inc",
             "libs/fw_xml/inc",
-            "gen:fw_deflate:miniz_headers",
         },
         .extra_defines = .{
             "-DRA8_LOG_LEVEL=0",

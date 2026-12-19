@@ -487,7 +487,7 @@ pub const cross_apps = [_]CrossApp{
                 "libs/ra8_usb_pal/inc",
                 "libs/ra8_board_ek_ra8d2/inc",
             },
-            .system_include_dirs = &.{"gen:ra8_usb_core:usb_headers"},
+            .system_include_dirs = &.{},
             .uses = "",
             .stack_bytes = 2200,
             // No LINKER: the script is configured from the board's

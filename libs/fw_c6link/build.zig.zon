@@ -9,7 +9,6 @@
     .paths = .{
         "build.zig",
         "build.zig.zon",
-        "c6proto_inc",
         "src",
         "tests",
     },

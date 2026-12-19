@@ -2,27 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone freestanding Zig 0.17.0 USB 2.0 Device & Host stack (`ra8_usb_core`).
-//! Exports first-party stack, USBX C-ABI compatibility archive (`ra8_usb_core_compat`),
-//! and generated C headers (`usb_headers`).
+//! Exports first-party stack and USBX C-ABI compatibility archive (`ra8_usb_core_compat`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-
-const HeaderCopy = struct { src: []const u8, dst: []const u8 };
-
-const usb_header_copies = [_]HeaderCopy{
-    .{ .src = "inc/ux_api.h.in", .dst = "ux_api.h" },
-    .{ .src = "inc/ux_system.h.in", .dst = "ux_system.h" },
-    .{ .src = "inc/ux_utility.h.in", .dst = "ux_utility.h" },
-    .{ .src = "inc/ux_device_stack.h.in", .dst = "ux_device_stack.h" },
-    .{ .src = "inc/ux_device_class_cdc_acm.h.in", .dst = "ux_device_class_cdc_acm.h" },
-    .{ .src = "inc/ux_device_class_hid.h.in", .dst = "ux_device_class_hid.h" },
-    .{ .src = "inc/ux_device_class_storage.h.in", .dst = "ux_device_class_storage.h" },
-    .{ .src = "inc/ux_device_class_dfu.h.in", .dst = "ux_device_class_dfu.h" },
-    .{ .src = "inc/ux_dcd_ra8_usb.h.in", .dst = "ux_dcd_ra8_usb.h" },
-    .{ .src = "inc/ux_dcd_ra8_usb_internal.h.in", .dst = "ux_dcd_ra8_usb_internal.h" },
-    .{ .src = "inc/ux_device_port.h.in", .dst = "ux_device_port.h" },
-};
 
 fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     // Freestanding Cortex-M85 compile check to prove zero OS/heap dependencies.
@@ -161,9 +144,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
-
-    const usb_hdr_wf = b.addNamedWriteFiles("usb_headers");
-    for (usb_header_copies) |h| _ = usb_hdr_wf.addCopyFile(b.path(h.src), h.dst);
 
     const ux_compat_types_mod = b.addModule("ux_compat_types", .{
         .root_source_file = b.path("src/ux_compat_types.zig"),

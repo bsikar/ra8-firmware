@@ -2,9 +2,7 @@
 
 ## Scope
 
-This contract governs every first-party Zig library's public C ABI in the pure-Zig build (`build.zig` + `build.zig.zon`, with all first-party modules kept strictly in-tree). Pure-Zig consumers within `bsikar/ra8-firmware` compose modules via direct `@import`; this C ABI contract applies where C callers or legacy headers remain. The public
-C header remains the consumer-facing declaration, and the Zig ABI adapter
-implements that declaration. Native Zig types are not public ABI types.
+This contract governs every `export fn ... callconv(.c)` boundary in the pure-Zig build (`build.zig` + `build.zig.zon`, with all first-party modules kept strictly in-tree and 0 `.c`/`.h`/`.h.in`/`.c.in` files). Pure-Zig consumers within `bsikar/ra8-firmware` compose modules via direct `@import`; this C ABI contract applies only at linker, ISR, TrustZone NSC, and cross-unit `callconv(.c)` boundaries. Native Zig types are not public ABI types.
 
 The contract deliberately optimizes for a single, auditable representation on
 the host and the 32-bit RA8 target. A convenient target-local representation is
@@ -296,15 +294,13 @@ evidence.
 
 ## ISR, concurrency, and memory ordering
 
-Every exported function describes its calling-context contract in its public
-header and records the exact policy token in `config/zig_abi_policy.json`. The
+Every exported `callconv(.c)` function describes its calling-context contract in
+its Zig doc comment using one of the policy classifications below. The
 default is **task-only, non-reentrant**: it may be called by one ordinary caller
 at a time and never from an ISR. A library does not become concurrently callable
 merely because a host test happens to use threads.
 
-The policy inventory uses the exact machine values shown in the first column;
-the public header expresses the corresponding human-readable contract and is
-reviewed for consistency with that token.
+The table below defines the standard calling-context classifications:
 
 | Policy value | Permitted caller | Required contract |
 | --- | --- | --- |
@@ -539,20 +535,12 @@ new type or an independently versioned protocol contract.
 
 ## Required compile-time evidence
 
-For every public ABI declaration, the owning library must keep both sets of
-assertions shown above:
-
-1. The C header checks fixed-width scalar assumptions, enum width and values,
-   and aggregate size, alignment, and offsets.
-2. The Zig adapter checks the matching Zig types with `@sizeOf`, `@alignOf`,
-   `@offsetOf`, and explicit enum-value checks in a `comptime` block.
+For every `callconv(.c)` ABI declaration, the owning Zig module must keep
+compile-time layout assertions (`@sizeOf`, `@alignOf`, `@offsetOf`, and explicit
+enum-value checks) in a `comptime` block.
 
 Both the host build and the RA8 target build must compile those assertions.
 The required constants must be identical across those builds for all scalar,
 enum, and aggregate values. Pointer-only APIs are checked for their declared
 form on each target but are never used to justify target-dependent aggregate
 layouts.
-
-The registered ABI policy and language test contracts enforce this inventory,
-compile the declared host and RA8 targets, and reject missing evidence. A
-migration review must reject any ABI declaration not covered by those gates.

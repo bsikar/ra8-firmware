@@ -41,7 +41,6 @@ test "RA8FW-1621: rtos_tx_compat replaces retired threadx and threadx_ns with fi
 test "RA8FW-1471: netxduo resolves to ra8_tcpip_compat archive and headers" {
     try std.testing.expectEqual(@as(usize, 0), mw.netxduo.soup_c_dirs.len);
     try std.testing.expectEqualStrings("ra8_tcpip_compat", mw.netxduo.zig_archives[0].artifact);
-    try std.testing.expect(containsStr(mw.netxduo.public_system_include_dirs, "gen:ra8_tcpip:tcpip_headers"));
     try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
@@ -51,7 +50,6 @@ test "RA8FW-1472: usbx resolves to ra8_usb_core_compat archive, headers, and bri
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
     try std.testing.expectEqualStrings("ra8_usb_core_compat", mw.usbx.zig_archives[0].artifact);
-    try std.testing.expect(containsStr(mw.usbx.public_system_include_dirs, "gen:ra8_usb_core:usb_headers"));
     try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
     try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig"));
 }
@@ -71,7 +69,6 @@ test "RA8FW-1474: nimble resolves to ra8_ble_host_compat archive and headers" {
     try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
     try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
     try std.testing.expectEqualStrings("ra8_ble_host_compat", mw.nimble.zig_archives[0].artifact);
-    try std.testing.expect(containsStr(mw.nimble.public_system_include_dirs, "gen:ra8_ble_host:ble_headers"));
     try std.testing.expectEqual(@as(usize, 2), mw.nimble.zig_sources.len);
 }
 
@@ -87,7 +84,6 @@ test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
     try std.testing.expectEqualStrings("ra8_c6proto_compat", mw.esp_hosted.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("ra8_esp_hosted_port", mw.esp_hosted.zig_archives[1].artifact);
-    try std.testing.expect(containsStr(mw.esp_hosted.public_system_include_dirs, "gen:ra8_c6proto:c6proto_headers"));
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
 }
 

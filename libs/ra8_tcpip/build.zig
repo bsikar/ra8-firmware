@@ -3,34 +3,10 @@
 //!
 //! Standalone freestanding Zig 0.17.0 build graph for `ra8_tcpip`, the
 //! first-party embedded IPv4/ARP/ICMP/UDP/DHCP/DNS/TCP stack replacing NetX Duo.
-//! Also exports the NetX Duo C-ABI compatibility archive (`ra8_tcpip_compat`)
-//! and generated headers (`tcpip_headers`, `tcpip_host_stubs`) from `.h.in`.
+//! Also exports the NetX Duo C-ABI compatibility archive (`ra8_tcpip_compat`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
-
-const HeaderCopy = struct { src: []const u8, dst: []const u8 };
-
-const tcpip_header_copies = [_]HeaderCopy{
-    .{ .src = "inc/nx_api.h.in", .dst = "nx_api.h" },
-    .{ .src = "inc/nx_arp.h.in", .dst = "nx_arp.h" },
-    .{ .src = "inc/nx_ip.h.in", .dst = "nx_ip.h" },
-    .{ .src = "inc/nx_rarp.h.in", .dst = "nx_rarp.h" },
-    .{ .src = "inc/nxd_dhcp_client.h.in", .dst = "nxd_dhcp_client.h" },
-    .{ .src = "inc/nx_ether_driver_c6.h.in", .dst = "nx_ether_driver_c6.h" },
-    .{ .src = "inc/nx_ether_driver_netif.h.in", .dst = "nx_ether_driver_netif.h" },
-    .{ .src = "inc/nx_ether_driver_ra8_eth.h.in", .dst = "nx_ether_driver_ra8_eth.h" },
-    .{ .src = "inc/ra8_ipif.h.in", .dst = "ra8_ipif.h" },
-    .{ .src = "inc/ra8_ipif_wifi.h.in", .dst = "ra8_ipif_wifi.h" },
-};
-
-const host_stub_copies = [_]HeaderCopy{
-    .{ .src = "inc/host_stubs/nx_api.h.in", .dst = "nx_api.h" },
-    .{ .src = "inc/host_stubs/nx_arp.h.in", .dst = "nx_arp.h" },
-    .{ .src = "inc/host_stubs/nx_ip.h.in", .dst = "nx_ip.h" },
-    .{ .src = "inc/host_stubs/nx_rarp.h.in", .dst = "nx_rarp.h" },
-    .{ .src = "inc/host_stubs/tx_api.h.in", .dst = "tx_api.h" },
-};
 
 const Deps = struct {
     fw_core: *std.Build.Module,
@@ -65,15 +41,6 @@ fn resolveDeps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.la
         .nt = nt,
         .common = common,
     };
-}
-
-fn addHeaders(b: *std.Build) void {
-    const tcpip_hdr_wf = b.addNamedWriteFiles("tcpip_headers");
-    for (tcpip_header_copies) |h| _ = tcpip_hdr_wf.addCopyFile(b.path(h.src), h.dst);
-    const stub_wf = b.addNamedWriteFiles("tcpip_host_stubs");
-    for (host_stub_copies) |h| _ = stub_wf.addCopyFile(b.path(h.src), h.dst);
-    const drv_hdr_wf = b.addNamedWriteFiles("tcpip_driver_headers");
-    for (tcpip_header_copies[5..]) |h| _ = drv_hdr_wf.addCopyFile(b.path(h.src), h.dst);
 }
 
 fn addDriverObject(
@@ -203,7 +170,6 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    addHeaders(b);
     const host_deps = resolveDeps(b, target, optimize);
     _ = b.addModule("netx_compat_types", .{ .root_source_file = b.path("src/netx_compat_types.zig"), .target = target, .optimize = optimize });
     const exported_common = b.addModule("nx_ether_common", .{ .root_source_file = b.path("src/nx_ether_common.zig"), .target = target, .optimize = optimize });
