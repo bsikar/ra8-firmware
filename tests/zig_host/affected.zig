@@ -502,7 +502,7 @@ test "docs-only changes yield skip plan and core/build edits yield full plan" {
     try std.testing.expectEqual(Mode.skip, skip_plan.mode);
     try std.testing.expect(!skip_plan.run_host_tests);
 
-    const full_plan = try planAffected(a, &graph, &.{"tests/zig_host/runner.zig"});
+    const full_plan = try planAffected(a, &graph, &.{"tests/zig_host/paths.zig"});
     try std.testing.expectEqual(Mode.full, full_plan.mode);
     try std.testing.expect(full_plan.run_host_tests);
 }

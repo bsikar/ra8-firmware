@@ -24,7 +24,6 @@ fn addMinizZigLibrary(
     lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
     lib.link_function_sections = true;
     lib.link_data_sections = true;
-    lib.installHeader(fw_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
     return lib;
 }
 
@@ -79,9 +78,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const fw_deflate_mod = fw_deflate_dep.module("fw_deflate");
-
-    const miniz_include = b.addNamedWriteFiles("miniz_include");
-    _ = miniz_include.addCopyFile(fw_deflate_dep.namedWriteFiles("miniz_headers").getDirectory().path(b, "miniz.h"), "miniz.h");
 
     // First-party Zig miniz C-ABI compatibility archives backed by fw_deflate:
     const miniz_lib = addMinizZigLibrary(b, "miniz", fw_deflate_dep, "miniz_compat_core", target);

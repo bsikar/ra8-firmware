@@ -14,10 +14,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const miniz_hdr_wf = b.addNamedWriteFiles("miniz_headers");
-    const miniz_h = miniz_hdr_wf.addCopyFile(b.path("inc/miniz.h.in"), "miniz.h");
-    _ = miniz_h;
-
     const fw_deflate_mod = b.addModule("fw_deflate", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -144,7 +140,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
-    compat_test_mod.addIncludePath(b.path("inc"));
     compat_test_mod.linkLibrary(compat_lib);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
 }

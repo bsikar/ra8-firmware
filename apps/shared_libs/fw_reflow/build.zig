@@ -104,7 +104,6 @@ pub fn build(b: *std.Build) void {
     if (target.result.os.tag != .freestanding) stb_tt_compat_mod.link_libc = true;
     const stb_tt_lib = b.addLibrary(.{ .name = "stb_truetype", .linkage = .static, .root_module = stb_tt_compat_mod });
     stb_tt_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    stb_tt_lib.installHeader(zig_ttf_dep.namedWriteFiles("stb_truetype_headers").getDirectory().path(b, "stb_truetype.h"), "stb_truetype.h");
 
     const stb_tt_arena_opts = b.addOptions();
     stb_tt_arena_opts.addOption(bool, "use_arena", true);
@@ -118,7 +117,6 @@ pub fn build(b: *std.Build) void {
     stb_tt_arena_mod.addOptions("stb_compat_options", stb_tt_arena_opts);
     const stb_tt_arena_lib = b.addLibrary(.{ .name = "stb_truetype_arena", .linkage = .static, .root_module = stb_tt_arena_mod });
     stb_tt_arena_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    stb_tt_arena_lib.installHeader(zig_ttf_dep.namedWriteFiles("stb_truetype_headers").getDirectory().path(b, "stb_truetype.h"), "stb_truetype.h");
 
     const stb_img_mod = b.createModule(.{
         .root_source_file = zig_imgdec_dep.path("src/codec/stb_image_compat.zig"),
@@ -129,11 +127,6 @@ pub fn build(b: *std.Build) void {
     stb_img_mod.addImport("fw_imgdec", zig_imgdec_dep.module("codec"));
     const stb_img_lib = b.addLibrary(.{ .name = "stb_image", .linkage = .static, .root_module = stb_img_mod });
     stb_img_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
-    stb_img_lib.installHeader(zig_imgdec_dep.namedWriteFiles("stb_image_headers").getDirectory().path(b, "stb_image.h"), "stb_image.h");
-
-    const stb_include = b.addNamedWriteFiles("stb_include");
-    _ = stb_include.addCopyFile(zig_imgdec_dep.namedWriteFiles("stb_image_headers").getDirectory().path(b, "stb_image.h"), "stb_image.h");
-    _ = stb_include.addCopyFile(zig_ttf_dep.namedWriteFiles("stb_truetype_headers").getDirectory().path(b, "stb_truetype.h"), "stb_truetype.h");
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(stb_tt_lib);
         b.installArtifact(stb_tt_arena_lib);

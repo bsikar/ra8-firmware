@@ -206,42 +206,23 @@ pub const common_include_dirs = [_][]const u8{
     "../apps/shared_libs/fw_longstrip/src",
 };
 
-/// Attach generated `ra8_c6proto` compatibility headers (`esp_hosted_*`,
-/// `protobuf-c`, `ra8_esp_hosted_*`, `idf_compat/`) to a module or Translator.
-pub fn addC6ProtoIncludes(obj: anytype, c6proto: *std.Build.Dependency) void {
-    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_headers").getDirectory());
-    obj.addIncludePath(c6proto.namedWriteFiles("c6proto_idf_headers").getDirectory());
-}
-
-/// Attach generated `ra8_ble_host` compatibility headers (`ble_hci_*`,
-/// `nimble/*`, `host/*`, `services/*`, `os/*`, `syscfg/*`) to a module or Translator.
-pub fn addBleIncludes(obj: anytype, ble: *std.Build.Dependency) void {
-    obj.addIncludePath(ble.namedWriteFiles("ble_headers").getDirectory());
-}
-
-/// Attach all common include directories (first-party + test support + c6proto)
-/// to a module.
-/// Attach `common_include_dirs` plus generated compat headers (`miniz.h`,
-/// `stb_image.h`, `stb_truetype.h`) to a module or `translate-c` Translator.
+/// Attach `common_include_dirs` to a module.
 pub fn addTranslatorCommonIncludes(b: *std.Build, obj: anytype) void {
     for (common_include_dirs) |dir| {
         obj.addIncludePath(b.path(dir));
     }
-    obj.addIncludePath(b.dependency("fw_deflate", .{}).namedWriteFiles("miniz_headers").getDirectory());
-    obj.addIncludePath(b.dependency("fw_imgdec", .{}).namedWriteFiles("stb_image_headers").getDirectory());
-    obj.addIncludePath(b.dependency("fw_ttf", .{}).namedWriteFiles("stb_truetype_headers").getDirectory());
 }
 
+/// Attach shared test include directories to a module.
 pub fn addCommonIncludes(
     b: *std.Build,
     mod: *std.Build.Module,
-    c6proto: *std.Build.Dependency,
+    _: *std.Build.Dependency,
 ) void {
     for (test_shared_include_dirs) |dir| {
         mod.addIncludePath(b.path(dir));
     }
     addTranslatorCommonIncludes(b, mod);
-    addC6ProtoIncludes(mod, c6proto);
 }
 
 /// Apply the Linux non-PIE image base pin above the host fake-MMIO peripheral

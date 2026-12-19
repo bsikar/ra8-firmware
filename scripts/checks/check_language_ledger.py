@@ -9,8 +9,9 @@ while the Zig-only migration (RA8FW-1432) proceeds.
 What this gate enforces
 -----------------------
 1. Every first-party file ending in ``.c``, ``.h``, ``.cc``, ``.cpp``, ``.m``,
-   ``.rs``, or ``.go`` (excluding vendored third-party/external trees and build
-   outputs) must appear in ``config/first_party_language_allowlist.txt``.
+   ``.rs``, ``.go``, ``.h.in``, or ``.c.in`` (excluding vendored
+   third-party/external trees and build outputs) must appear in
+   ``config/first_party_language_allowlist.txt``.
 2. The allowlist is strictly shrinking relative to a base commit (``origin/dev``
    or PR base SHA): adding entries vs base fails, removing entries passes.
 3. Stale entries in the allowlist that no longer exist in the tree fail, so
@@ -42,7 +43,7 @@ DEFAULT_ALLOWLIST_REL = "config/first_party_language_allowlist.txt"
 # at zero first-party non-Zig files. Synthetic fixture repos under --repo-root
 # keep max_entries=None unless explicitly overridden via --max-entries.
 MAX_ALLOWLIST_ENTRIES = 0
-NON_ZIG_SUFFIXES: tuple[str, ...] = (".c", ".h", ".cc", ".cpp", ".m", ".rs", ".go")
+NON_ZIG_SUFFIXES: tuple[str, ...] = (".c", ".h", ".cc", ".cpp", ".m", ".rs", ".go", ".h.in", ".c.in")
 EXCLUDED_PREFIXES: tuple[str, ...] = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
@@ -249,7 +250,7 @@ def _detect_verified_renames(
                 and new_path in raw_added
                 and old_path not in seen_old
                 and new_path not in seen_new
-                and Path(old_path).suffix == Path(new_path).suffix
+                and _matched_suffix(old_path) == _matched_suffix(new_path)
             ):
                 seen_old.add(old_path)
                 seen_new.add(new_path)
@@ -344,9 +345,17 @@ def update_allowlist(
     return len(actual), len(actual_set - previous), len(previous - actual_set)
 
 
+def _matched_suffix(path: str) -> str:
+    """Return the matching NON_ZIG_SUFFIXES entry (longest match first) or Path.suffix."""
+    for ext in sorted(NON_ZIG_SUFFIXES, key=len, reverse=True):
+        if path.endswith(ext):
+            return ext
+    return Path(path).suffix
+
+
 def _format_suffix_counts(paths: tuple[str, ...]) -> str:
     """Format compact per-extension counts for summary output."""
-    counts = Counter(Path(p).suffix for p in paths)
+    counts = Counter(_matched_suffix(p) for p in paths)
     ordered = [f"{ext}:{counts[ext]}" for ext in NON_ZIG_SUFFIXES if counts[ext]]
     return ", ".join(ordered) if ordered else "none"
 

@@ -1,4 +1,0 @@
-#ifndef RA8_ZIG_TLS_MBEDTLS_BUILD_INFO_H
-#define RA8_ZIG_TLS_MBEDTLS_BUILD_INFO_H
-#include "psa/crypto.h"
-#endif

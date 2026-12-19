@@ -18,9 +18,6 @@ pub fn build(b: *std.Build) void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    const stb_hdr_wf = b.addNamedWriteFiles("stb_image_headers");
-    const stb_h = stb_hdr_wf.addCopyFile(b.path("inc/stb_image.h.in"), "stb_image.h");
-
     const mem_mod = b.dependency("fw_mem", .{
         .target = target,
         .optimize = optimize,
@@ -92,7 +89,6 @@ pub fn build(b: *std.Build) void {
         stb_lib.bundle_compiler_rt = stb_lib.root_module.resolved_target.?.result.os.tag != .freestanding;
         stb_lib.link_function_sections = true;
         stb_lib.link_data_sections = true;
-        stb_lib.installHeader(stb_h, "stb_image.h");
         b.installArtifact(stb_lib);
     }
 

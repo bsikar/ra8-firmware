@@ -286,7 +286,7 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
         .local = .{
-            .include_dirs = &.{"gen:ra8_ble_host:ble_headers"},
+            .include_dirs = &.{},
         },
     },
     .{
@@ -304,7 +304,6 @@ pub const apps = [_]CrossApp{
         .local = .{
             .include_dirs = &.{
                 "examples/ek_ra8d2/common/network_provision/inc",
-                "gen:ra8_tcpip:tcpip_headers",
             },
             .extra_sources = &.{
                 "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",

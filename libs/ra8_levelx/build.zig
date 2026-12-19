@@ -95,13 +95,6 @@ pub fn build(b: *std.Build) void {
     lib.root_module.pic = true;
     b.installArtifact(lib);
 
-    // Materialize compatibility headers from .h.in templates without adding
-    // tracked first-party .h files to git (RA8FW-1561).
-    const lx_headers = b.addNamedWriteFiles("lx_headers");
-    _ = lx_headers.addCopyFile(b.path("inc/lx_api.h.in"), "lx_api.h");
-    _ = lx_headers.addCopyFile(b.path("inc/lx_fs_backend.h.in"), "lx_fs_backend.h");
-    _ = lx_headers.addCopyFile(b.path("inc/lx_nor_driver_ra8_xspi.h.in"), "lx_nor_driver_ra8_xspi.h");
-
     const lx_mod = b.createModule(.{
         .root_source_file = b.path("src/lx_compat.zig"),
         .target = target,
