@@ -6,6 +6,7 @@
 
 const std = @import("std");
 const types = @import("types.zig");
+const smp_crypto = @import("smp_crypto.zig");
 
 const BleError = types.BleError;
 const Uuid = types.Uuid;
@@ -37,6 +38,7 @@ pub const Opcode = struct {
     pub const handle_value_ind: u8 = 0x1D;
     pub const handle_value_cfm: u8 = 0x1E;
     pub const write_cmd: u8 = 0x52;
+    pub const signed_write_cmd: u8 = 0xD2;
 };
 
 /// ATT Error Codes (Vol 3 Part F Section 3.4.1.1).
@@ -130,6 +132,12 @@ pub const Pdu = union(enum) {
     write_cmd: struct {
         handle: u16,
         value: []const u8,
+    },
+    signed_write_cmd: struct {
+        handle: u16,
+        value: []const u8,
+        sign_counter: u32,
+        mac: [8]u8,
     },
     prepare_write_req: struct {
         handle: u16,
@@ -273,6 +281,17 @@ pub fn decode(raw: []const u8) BleError!Pdu {
             break :blk .{ .write_cmd = .{
                 .handle = types.readU16Le(p[0..2]),
                 .value = p[2..],
+            } };
+        },
+        Opcode.signed_write_cmd => blk: {
+            // handle(2) + value(0..) + sign_counter(4) + mac(8)
+            if (p.len < 14) return error.InvalidLength;
+            const val_end = p.len - 12;
+            break :blk .{ .signed_write_cmd = .{
+                .handle = types.readU16Le(p[0..2]),
+                .value = p[2..val_end],
+                .sign_counter = types.readU32Le(p[val_end .. val_end + 4]),
+                .mac = p[val_end + 4 ..][0..8].*,
             } };
         },
         Opcode.prepare_write_req => blk: {
@@ -461,6 +480,17 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             @memcpy(out[3..total], w.value);
             return out[0..total];
         },
+        .signed_write_cmd => |w| {
+            const total = 15 + w.value.len;
+            if (cap < total) return error.BufferTooSmall;
+            out[0] = Opcode.signed_write_cmd;
+            types.writeU16Le(out[1..3], w.handle);
+            const val_end = 3 + w.value.len;
+            if (w.value.len > 0) @memcpy(out[3..val_end], w.value);
+            types.writeU32Le(out[val_end .. val_end + 4], w.sign_counter);
+            @memcpy(out[val_end + 4 .. total], &w.mac);
+            return out[0..total];
+        },
         .prepare_write_req => |w| {
             const total = 5 + w.part_value.len;
             if (cap < total) return error.BufferTooSmall;
@@ -521,4 +551,56 @@ pub fn encodeError(out: []u8, req_opcode: u8, handle: u16, code: ErrorCode) BleE
         .handle = handle,
         .err_code = code,
     } }, types.default_att_mtu);
+}
+
+/// Encode and authenticate an `ATT_SIGNED_WRITE_CMD` (0xD2) using `csrk_le`
+/// and `sign_counter` per Core v5.4 Vol 3 Part F 3.4.5.4 & Part H 2.4.5.
+pub fn encodeSignedWriteCmd(
+    out: []u8,
+    handle: u16,
+    value: []const u8,
+    csrk_le: [16]u8,
+    sign_counter: u32,
+    mtu: u16,
+) BleError![]const u8 {
+    const cap = @min(out.len, @as(usize, mtu));
+    const total = 15 + value.len;
+    if (cap < total) return error.BufferTooSmall;
+    out[0] = Opcode.signed_write_cmd;
+    types.writeU16Le(out[1..3], handle);
+    const val_end = 3 + value.len;
+    if (value.len > 0) @memcpy(out[3..val_end], value);
+    const mac = try smp_crypto.computeAttSignatureMac(csrk_le, out[0..val_end], sign_counter);
+    types.writeU32Le(out[val_end .. val_end + 4], sign_counter);
+    @memcpy(out[val_end + 4 .. total], &mac);
+    return out[0..total];
+}
+
+/// Verify the 8-byte authentication signature on a raw `ATT_SIGNED_WRITE_CMD`.
+pub fn verifySignedWriteRaw(raw_pdu: []const u8, csrk_le: [16]u8) BleError!bool {
+    if (raw_pdu.len < 15 or raw_pdu[0] != Opcode.signed_write_cmd) return error.InvalidPdu;
+    const prefix_end = raw_pdu.len - 12;
+    const sign_counter = types.readU32Le(raw_pdu[prefix_end .. prefix_end + 4]);
+    const mac = raw_pdu[prefix_end + 4 ..][0..8].*;
+    return smp_crypto.verifyAttSignatureMac(csrk_le, raw_pdu[0..prefix_end], sign_counter, mac);
+}
+
+// --- tests ---
+
+const testing = std.testing;
+
+test "ATT signed_write_cmd encode/decode/verify round-trip and tamper rejection" {
+    const csrk = [16]u8{ 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0x01 };
+    var buf: [64]u8 = undefined;
+    const raw = try encodeSignedWriteCmd(&buf, 0x0015, "hello", csrk, 7, 64);
+    try testing.expectEqual(@as(usize, 20), raw.len);
+    const dec = (try decode(raw)).signed_write_cmd;
+    try testing.expectEqual(@as(u16, 0x0015), dec.handle);
+    try testing.expectEqualSlices(u8, "hello", dec.value);
+    try testing.expectEqual(@as(u32, 7), dec.sign_counter);
+    try testing.expect(try verifySignedWriteRaw(raw, csrk));
+
+    // Mutate payload byte -> verification fails.
+    buf[4] ^= 0x01;
+    try testing.expect(!(try verifySignedWriteRaw(buf[0..raw.len], csrk)));
 }

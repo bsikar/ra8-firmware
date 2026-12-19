@@ -3,18 +3,23 @@
 //!
 //! Bluetooth Core v5.3/v5.4 Security Manager Protocol (SMP) PDU codec,
 //! LE Secure Connections (LESC) pairing state machine (Initiator & Responder,
-//! Just Works, Numeric Comparison, Passkey Entry), and static BondStore.
-//! Zero heap allocation.
+//! Just Works, Numeric Comparison, Passkey Entry), IRK/CSRK key distribution,
+//! and static BondStore re-exports. Zero heap allocation.
 
 const std = @import("std");
 const types = @import("types.zig");
 const sc = @import("smp_crypto.zig");
+const bond_store = @import("bond_store.zig");
 
 const BleError = types.BleError;
 const BdAddr = types.BdAddr;
 const AddrType = types.AddrType;
 const Role = types.Role;
 const SecurityLevel = types.SecurityLevel;
+
+pub const BondEntry = bond_store.BondEntry;
+pub const BondStore = bond_store.BondStore;
+pub const max_bonds = bond_store.max_bonds;
 
 /// SMP Command Codes (Vol 3 Part H Section 3.3).
 pub const Code = struct {
@@ -32,6 +37,14 @@ pub const Code = struct {
     pub const pairing_public_key: u8 = 0x0C;
     pub const pairing_dhkey_check: u8 = 0x0D;
     pub const pairing_keypress_ntf: u8 = 0x0E;
+};
+
+/// SMP Key Distribution bitfield (Vol 3 Part H Section 3.6.1).
+pub const KeyDist = struct {
+    pub const enc_key: u8 = 0x01;
+    pub const id_key: u8 = 0x02;
+    pub const sign_key: u8 = 0x04;
+    pub const link_key: u8 = 0x08;
 };
 
 /// SMP Pairing Failed Reason Codes (Vol 3 Part H Section 3.5.5).
@@ -85,8 +98,8 @@ pub const PairingFeatures = struct {
     oob_flag: u8 = 0x00,
     auth_req: u8 = AuthReq.bonding | AuthReq.sc,
     max_enc_key_size: u8 = 16,
-    init_key_dist: u8 = 0x01,
-    resp_key_dist: u8 = 0x01,
+    init_key_dist: u8 = KeyDist.enc_key | KeyDist.id_key | KeyDist.sign_key,
+    resp_key_dist: u8 = KeyDist.enc_key | KeyDist.id_key | KeyDist.sign_key,
 
     /// 3-byte big-endian IOcap vector for `f6`: `[AuthReq, OOB, IOCap]`.
     pub fn toF6IoCap(self: PairingFeatures) [3]u8 {
@@ -102,6 +115,12 @@ pub const Pdu = union(enum) {
     pairing_confirm: [16]u8,
     pairing_random: [16]u8,
     pairing_failed: Reason,
+    identity_info: [16]u8, // IRK (LSB-first)
+    identity_addr_info: struct {
+        addr_type: AddrType,
+        addr: BdAddr,
+    },
+    signing_info: [16]u8, // CSRK (LSB-first)
     security_req: u8, // auth_req
     pairing_public_key: [64]u8,
     pairing_dhkey_check: [16]u8,
@@ -139,6 +158,22 @@ pub fn decode(raw: []const u8) BleError!Pdu {
         Code.pairing_failed => blk: {
             if (p.len != 1) return error.InvalidLength;
             break :blk .{ .pairing_failed = @fromBackingInt(@intCast(p[0])) };
+        },
+        Code.identity_info => blk: {
+            if (p.len != 16) return error.InvalidLength;
+            break :blk .{ .identity_info = p[0..16].* };
+        },
+        Code.identity_addr_info => blk: {
+            if (p.len != 7) return error.InvalidLength;
+            if (p[0] > 1) return error.InvalidParameter;
+            break :blk .{ .identity_addr_info = .{
+                .addr_type = if (p[0] == 0) .public else .random,
+                .addr = .{ .bytes = p[1..7].* },
+            } };
+        },
+        Code.signing_info => blk: {
+            if (p.len != 16) return error.InvalidLength;
+            break :blk .{ .signing_info = p[0..16].* };
         },
         Code.security_req => blk: {
             if (p.len != 1) return error.InvalidLength;
@@ -190,6 +225,25 @@ pub fn encode(out: []u8, pdu: Pdu) BleError![]const u8 {
             out[0] = Code.pairing_failed;
             out[1] = @backingInt(r);
             return out[0..2];
+        },
+        .identity_info => |irk| {
+            if (out.len < 17) return error.BufferTooSmall;
+            out[0] = Code.identity_info;
+            @memcpy(out[1..17], &irk);
+            return out[0..17];
+        },
+        .identity_addr_info => |id| {
+            if (out.len < 8) return error.BufferTooSmall;
+            out[0] = Code.identity_addr_info;
+            out[1] = id.addr_type.smpAddrTypeBit();
+            @memcpy(out[2..8], &id.addr.bytes);
+            return out[0..8];
+        },
+        .signing_info => |csrk| {
+            if (out.len < 17) return error.BufferTooSmall;
+            out[0] = Code.signing_info;
+            @memcpy(out[1..17], &csrk);
+            return out[0..17];
         },
         .security_req => |ar| {
             if (out.len < 2) return error.BufferTooSmall;
@@ -251,66 +305,6 @@ pub fn selectLescMethod(init_f: PairingFeatures, resp_f: PairingFeatures) Pairin
     };
 }
 
-/// Stored LE Secure Connections bond entry.
-pub const BondEntry = struct {
-    in_use: bool = false,
-    peer_addr_type: AddrType = .public,
-    peer_addr: BdAddr = BdAddr.zero,
-    /// LTK stored in HCI LSB-first wire order.
-    ltk_le: [16]u8 = @splat(0),
-    security: SecurityLevel = .encrypted,
-};
-
-pub const max_bonds: usize = 8;
-
-/// Static zero-heap bond store keyed by peer address.
-pub const BondStore = struct {
-    entries: [max_bonds]BondEntry = @splat(.{}),
-
-    pub fn clear(self: *BondStore) void {
-        self.entries = @splat(.{});
-    }
-
-    pub fn put(self: *BondStore, addr_type: AddrType, addr: BdAddr, ltk_le: [16]u8, security: SecurityLevel) void {
-        for (&self.entries) |*e| {
-            if (e.in_use and e.peer_addr_type == addr_type and e.peer_addr.eql(addr)) {
-                e.ltk_le = ltk_le;
-                e.security = security;
-                return;
-            }
-        }
-        for (&self.entries) |*e| {
-            if (!e.in_use) {
-                e.* = .{
-                    .in_use = true,
-                    .peer_addr_type = addr_type,
-                    .peer_addr = addr,
-                    .ltk_le = ltk_le,
-                    .security = security,
-                };
-                return;
-            }
-        }
-        // Evict slot 0 if full (FIFO ring replacement).
-        self.entries[0] = .{
-            .in_use = true,
-            .peer_addr_type = addr_type,
-            .peer_addr = addr,
-            .ltk_le = ltk_le,
-            .security = security,
-        };
-    }
-
-    pub fn find(self: *const BondStore, addr_type: AddrType, addr: BdAddr) ?BondEntry {
-        for (self.entries) |e| {
-            if (e.in_use and e.peer_addr_type == addr_type and e.peer_addr.eql(addr)) {
-                return e;
-            }
-        }
-        return null;
-    }
-};
-
 /// LESC Pairing State Machine state.
 pub const State = enum(u8) {
     idle = 0,
@@ -335,6 +329,10 @@ pub const State = enum(u8) {
 /// Side-effect event returned by SMP state machine step.
 pub const Event = union(enum) {
     none,
+    security_request: struct {
+        conn_handle: u12,
+        auth_req: u8,
+    },
     numeric_comparison_request: struct {
         conn_handle: u12,
         passkey_6digit: u32,
@@ -346,6 +344,11 @@ pub const Event = union(enum) {
         security: SecurityLevel,
         /// True when local side is Initiator and should issue `LE_Start_Encryption`.
         start_encryption: bool,
+    },
+    keys_distributed: struct {
+        conn_handle: u12,
+        has_irk: bool,
+        has_csrk: bool,
     },
     pairing_failed: struct {
         conn_handle: u12,
@@ -407,7 +410,18 @@ pub const Session = struct {
 
     pub fn reset(self: *Session) void {
         const lf = self.local_features;
-        self.* = .{ .local_features = lf };
+        const pk = self.passkey;
+        self.* = .{ .local_features = lf, .passkey = pk };
+    }
+
+    /// Configure the 6-digit passkey (`0..999_999`) for Passkey Entry pairing.
+    pub fn setPasskey(self: *Session, passkey: u32) BleError!void {
+        if (passkey > 999_999) return error.InvalidParameter;
+        self.passkey = passkey;
+    }
+
+    pub fn isActive(self: *const Session) bool {
+        return self.state != .idle and self.state != .complete and self.state != .failed;
     }
 
     fn raRbPasskey(self: *const Session) [16]u8 {
@@ -493,9 +507,60 @@ pub const Session = struct {
         bonds: *BondStore,
     ) BleError!StepOutput {
         const pdu = decode(raw) catch {
-            self.conn_handle = conn_handle;
-            return self.fail(.invalid_parameters);
+            var out = StepOutput{};
+            try out.setPdu1(.{ .pairing_failed = .invalid_parameters });
+            out.event = .{ .pairing_failed = .{ .conn_handle = conn_handle, .reason = .invalid_parameters } };
+            if (!self.isActive() or self.conn_handle == conn_handle) {
+                self.conn_handle = conn_handle;
+                self.state = .failed;
+            }
+            return out;
         };
+
+        // Post-encryption key distribution PDUs may arrive on any bonded connection.
+        switch (pdu) {
+            .identity_info => |irk_le| {
+                if (bonds.setPeerIrk(peer_addr_type, peer_addr, irk_le)) {
+                    const b = bonds.find(peer_addr_type, peer_addr).?;
+                    return .{ .event = .{ .keys_distributed = .{
+                        .conn_handle = conn_handle,
+                        .has_irk = b.has_irk,
+                        .has_csrk = b.has_csrk,
+                    } } };
+                }
+                return .{};
+            },
+            .identity_addr_info => |id| {
+                _ = bonds.setPeerIdentityAddr(peer_addr_type, peer_addr, id.addr_type, id.addr);
+                return .{};
+            },
+            .signing_info => |csrk_le| {
+                if (bonds.setPeerCsrk(peer_addr_type, peer_addr, csrk_le)) {
+                    const b = bonds.find(peer_addr_type, peer_addr).?;
+                    return .{ .event = .{ .keys_distributed = .{
+                        .conn_handle = conn_handle,
+                        .has_irk = b.has_irk,
+                        .has_csrk = b.has_csrk,
+                    } } };
+                }
+                return .{};
+            },
+            .security_req => |ar| {
+                return .{ .event = .{ .security_request = .{
+                    .conn_handle = conn_handle,
+                    .auth_req = ar,
+                } } };
+            },
+            else => {},
+        }
+
+        // Guard against another connection colliding with an in-progress pairing session.
+        if (self.isActive() and self.conn_handle != conn_handle) {
+            var out = StepOutput{};
+            try out.setPdu1(.{ .pairing_failed = .repeated_attempts });
+            out.event = .{ .pairing_failed = .{ .conn_handle = conn_handle, .reason = .repeated_attempts } };
+            return out;
+        }
 
         if (pdu == .pairing_failed) {
             self.state = .failed;
@@ -509,7 +574,6 @@ pub const Session = struct {
             .pairing_req => |req| {
                 if (role != .peripheral) return self.fail(.command_not_supported);
                 if ((req.auth_req & AuthReq.sc) == 0) {
-                    // Reject non-LESC legacy pairing (Core v5.4 Secure Connections Only).
                     self.conn_handle = conn_handle;
                     return self.fail(.authentication_requirements);
                 }
@@ -563,7 +627,6 @@ pub const Session = struct {
                         self.passkey_round = 0;
                         self.state = .resp_wait_confirm;
                     } else {
-                        // Just Works / Numeric Comparison: Responder immediately sends Cb = f4(PKbx, PKax, Nb, 0).
                         rng.fill(&self.nb);
                         const cb = sc.f4(self.local_kp.public.x, self.peer_pk.x, self.nb, 0x00);
                         try out.setPdu2(.{ .pairing_confirm = sc.reverseBytes(16, cb) });
@@ -584,7 +647,6 @@ pub const Session = struct {
                         try out.setPdu1(.{ .pairing_confirm = sc.reverseBytes(16, ca) });
                         return out;
                     } else {
-                        // JW/NC: wait for Responder's Cb.
                         self.state = .init_wait_confirm;
                         return .{};
                     }
@@ -596,19 +658,13 @@ pub const Session = struct {
                 const confirm_be = sc.reverseBytes(16, confirm_le);
                 if (self.state == .init_wait_confirm) {
                     self.peer_confirm = confirm_be;
-                    if (self.method == .passkey_entry) {
-                        self.state = .init_wait_random;
-                        var out = StepOutput{};
-                        try out.setPdu1(.{ .pairing_random = sc.reverseBytes(16, self.na) });
-                        return out;
-                    } else {
-                        // JW/NC: send Na and wait for Nb.
+                    if (self.method != .passkey_entry) {
                         rng.fill(&self.na);
-                        self.state = .init_wait_random;
-                        var out = StepOutput{};
-                        try out.setPdu1(.{ .pairing_random = sc.reverseBytes(16, self.na) });
-                        return out;
                     }
+                    self.state = .init_wait_random;
+                    var out = StepOutput{};
+                    try out.setPdu1(.{ .pairing_random = sc.reverseBytes(16, self.na) });
+                    return out;
                 } else if (self.state == .resp_wait_confirm and self.method == .passkey_entry) {
                     self.peer_confirm = confirm_be;
                     rng.fill(&self.nb);
@@ -666,7 +722,6 @@ pub const Session = struct {
                         }
                         return out;
                     } else {
-                        // JW/NC: emit Nb.
                         var out = StepOutput{};
                         try out.setPdu1(.{ .pairing_random = sc.reverseBytes(16, self.nb) });
                         if (self.method == .numeric_comparison) {
@@ -689,7 +744,6 @@ pub const Session = struct {
             .pairing_dhkey_check => |chk_le| {
                 const chk_be = sc.reverseBytes(16, chk_le);
                 if (self.state == .resp_wait_user_confirm) {
-                    // Peer confirmed slightly faster than local user; buffer Ea until local confirms.
                     self.pending_peer_dhkey_check = chk_be;
                     return .{};
                 } else if (self.state == .resp_wait_dhkey_check) {
@@ -724,9 +778,8 @@ pub const Session = struct {
                 return self.fail(.unspecified);
             },
 
-            .security_req => return .{},
             .pairing_keypress_ntf => return .{},
-            .pairing_failed => unreachable,
+            .identity_info, .identity_addr_info, .signing_info, .security_req, .pairing_failed => unreachable,
         }
     }
 
@@ -741,7 +794,6 @@ pub const Session = struct {
         if (self.state == .init_wait_user_confirm) {
             return self.initiatorSendDhKeyCheck();
         }
-        // Responder confirmed.
         self.deriveKeys();
         self.state = .resp_wait_dhkey_check;
         if (self.pending_peer_dhkey_check) |ea| {
@@ -851,24 +903,17 @@ fn hexNib(comptime c: u8) u8 {
 
 test "RFC 4493 / Core Spec Appendix D.1 AES-CMAC test vectors" {
     const key = hex(16, "2b7e1516 28aed2a6 abf71588 09cf4f3c");
-
-    // Empty message
     const mac0 = sc.aesCmac(key, &.{});
     try testing.expectEqualSlices(u8, &hex(16, "bb1d6929 e9593728 7fa37d12 9b756746"), &mac0);
-
-    // 16-byte message
     const msg16 = hex(16, "6bc1bee2 2e409f96 e93d7e11 7393172a");
     const mac16 = sc.aesCmac(key, &msg16);
     try testing.expectEqualSlices(u8, &hex(16, "070a16b4 6b4d4144 f79bdd9d d04a287c"), &mac16);
-
-    // 40-byte message
     const msg40 = hex(40, "6bc1bee2 2e409f96 e93d7e11 7393172a ae2d8a57 1e03ac9c 9eb76fac 45af8e51 30c81c46 a35ce411");
     const mac40 = sc.aesCmac(key, &msg40);
     try testing.expectEqualSlices(u8, &hex(16, "dfa66747 de9ae630 30ca3261 1497c827"), &mac40);
 }
 
 test "Core Spec LE Secure Connections P-256 Debug Keypair & ECDH symmetry" {
-    // Official Bluetooth Core Spec Vol 3 Part H Section 2.3.5.6.1 LESC Debug Key.
     const dbg_sk = hex(32, "3f49f6d4 a3c55f38 74c9b3e3 d2103f50 4aff607b eb40b799 5899b8a6 cd3c1abd");
     const dbg_pkx = hex(32, "20b003d2 f297be2c 5e2c83a7 e9f9a5b9 eff49111 acf4fddb cc030148 0e359de6");
     const dbg_pky = hex(32, "dc809c49 652aeb6d 63329abf 5a52155c 766345c2 8fed3024 741c8ed0 1589d28b");
@@ -877,22 +922,18 @@ test "Core Spec LE Secure Connections P-256 Debug Keypair & ECDH symmetry" {
     try testing.expectEqualSlices(u8, &dbg_pkx, &kp_a.public.x);
     try testing.expectEqualSlices(u8, &dbg_pky, &kp_a.public.y);
 
-    // Wire round-trip preserves valid curve point.
     const wire = kp_a.public.toWire();
     const parsed = try sc.PublicKey.fromWire(&wire);
     try testing.expectEqualSlices(u8, &dbg_pkx, &parsed.x);
     try testing.expectEqualSlices(u8, &dbg_pky, &parsed.y);
 
-    // Off-curve point rejected cleanly.
     var bad_wire = wire;
     bad_wire[0] ^= 0x01;
     try testing.expectError(error.InvalidPublicKey, sc.PublicKey.fromWire(&bad_wire));
 
-    // All-zero (point at infinity) rejected cleanly.
     const zero_wire: [64]u8 = @splat(0);
     try testing.expectError(error.InvalidPublicKey, sc.PublicKey.fromWire(&zero_wire));
 
-    // ECDH symmetry between two generated keypairs.
     var drng = sim.DeterministicRng.init(0x1634_BEEF);
     const kp_b = try sc.KeyPair.generate(drng.rng());
     const dh_ab = try kp_a.computeDhKey(kp_b.public);
@@ -921,17 +962,14 @@ test "LESC crypto toolbox f4/f5/f6/g2/h6/h7 determinism & domain separation" {
 
     const keys = sc.f5(dh, na, nb, a1, a2);
     try testing.expect(!sc.eql16(keys.mac_key, keys.ltk));
-
-    const ea = sc.f6(keys.mac_key, na, nb, @splat(0), .{ 0x09, 0x00, 0x03 }, a1, a2);
-    const eb = sc.f6(keys.mac_key, nb, na, @splat(0), .{ 0x09, 0x00, 0x03 }, a2, a1);
-    try testing.expect(!sc.eql16(ea, eb));
-
-    const num = sc.g2(kp_a.public.x, kp_b.public.x, na, nb) % 1_000_000;
-    try testing.expect(num < 1_000_000);
-
-    const h6_out = sc.h6(keys.ltk, .{ 't', 'm', 'p', '1' });
-    const h7_out = sc.h7(keys.mac_key, keys.ltk);
-    try testing.expect(!sc.eql16(h6_out, h7_out));
+    const check_a = sc.f6(keys.mac_key, na, nb, @splat(0), .{ 0x09, 0, 3 }, a1, a2);
+    const check_b = sc.f6(keys.mac_key, nb, na, @splat(0), .{ 0x09, 0, 3 }, a2, a1);
+    try testing.expect(!sc.eql16(check_a, check_b));
+    const num = sc.g2(kp_a.public.x, kp_b.public.x, na, nb);
+    try testing.expectEqual(num, sc.g2(kp_a.public.x, kp_b.public.x, na, nb));
+    const k6 = sc.h6(keys.ltk, .{ 't', 'm', 'p', '1' });
+    const k7 = sc.h7(@splat(0), keys.ltk);
+    try testing.expect(!sc.eql16(k6, k7));
 }
 
 fn runPairingExchange(
@@ -952,7 +990,6 @@ fn runPairingExchange(
     var resp_s = Session{ .local_features = resp_feat };
     var init_bonds = BondStore{};
     var resp_bonds = BondStore{};
-
     var rng_i = sim.DeterministicRng.init(0x1111_2222);
     var rng_r = sim.DeterministicRng.init(0x3333_4444);
 
@@ -962,9 +999,9 @@ fn runPairingExchange(
     var q_to_r = types.FixedQueue(types.StaticBuf(65), 8){};
     var q_to_i = types.FixedQueue(types.StaticBuf(65), 8){};
 
+    try init_s.setPasskey(passkey_init);
+    try resp_s.setPasskey(passkey_resp);
     const start = try init_s.startInitiator(1, .public, addr_i, .public, addr_r);
-    init_s.passkey = passkey_init;
-    resp_s.passkey = passkey_resp;
     if (start.pdu1.len > 0) try q_to_r.push(start.pdu1);
 
     var init_ltk: ?[16]u8 = null;
@@ -978,7 +1015,6 @@ fn runPairingExchange(
         if (q_to_r.pop()) |pkt| {
             moved = true;
             const st = try resp_s.handlePdu(1, .peripheral, .public, addr_r, .public, addr_i, pkt.slice(), rng_r.rng(), &resp_bonds);
-            resp_s.passkey = passkey_resp;
             if (st.pdu1.len > 0) try q_to_i.push(st.pdu1);
             if (st.pdu2.len > 0) try q_to_i.push(st.pdu2);
             switch (st.event) {
@@ -995,7 +1031,6 @@ fn runPairingExchange(
         if (q_to_i.pop()) |pkt| {
             moved = true;
             const st = try init_s.handlePdu(1, .central, .public, addr_i, .public, addr_r, pkt.slice(), rng_i.rng(), &init_bonds);
-            init_s.passkey = passkey_init;
             if (st.pdu1.len > 0) try q_to_r.push(st.pdu1);
             if (st.pdu2.len > 0) try q_to_r.push(st.pdu2);
             switch (st.event) {
@@ -1070,4 +1105,32 @@ test "SMP LESC Passkey Entry (20 rounds) succeeds on matching passkey and fails 
     try testing.expectEqual(State.failed, bad.init_state);
     try testing.expectEqual(State.failed, bad.resp_state);
     try testing.expectEqual(@as(?[16]u8, null), bad.init_ltk);
+}
+
+test "SMP key distribution PDUs (IRK, IdentityAddr, CSRK) and Security Request" {
+    var bonds = BondStore{};
+    var sess = Session{};
+    var rng = sim.DeterministicRng.init(0xABCD);
+    const local_a = BdAddr{ .bytes = .{ 1, 2, 3, 4, 5, 6 } };
+    const peer_a = BdAddr{ .bytes = .{ 9, 8, 7, 6, 5, 4 } };
+    bonds.put(.public, peer_a, @splat(0x42), .lesc_authenticated);
+
+    var buf: [32]u8 = undefined;
+    const sec_req = try encode(&buf, .{ .security_req = AuthReq.bonding | AuthReq.sc | AuthReq.mitm });
+    const sr_out = try sess.handlePdu(2, .central, .public, local_a, .public, peer_a, sec_req, rng.rng(), &bonds);
+    try testing.expectEqual(@as(u8, AuthReq.bonding | AuthReq.sc | AuthReq.mitm), sr_out.event.security_request.auth_req);
+
+    const irk = [16]u8{ 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F };
+    const id_pdu = try encode(&buf, .{ .identity_info = irk });
+    const id_out = try sess.handlePdu(2, .central, .public, local_a, .public, peer_a, id_pdu, rng.rng(), &bonds);
+    try testing.expect(id_out.event.keys_distributed.has_irk);
+
+    const csrk = [16]u8{ 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F };
+    const sign_pdu = try encode(&buf, .{ .signing_info = csrk });
+    const sign_out = try sess.handlePdu(2, .central, .public, local_a, .public, peer_a, sign_pdu, rng.rng(), &bonds);
+    try testing.expect(sign_out.event.keys_distributed.has_csrk);
+
+    const entry = bonds.find(.public, peer_a).?;
+    try testing.expectEqualSlices(u8, &irk, &entry.irk_le);
+    try testing.expectEqualSlices(u8, &csrk, &entry.csrk_le);
 }

@@ -390,12 +390,59 @@ pub const L2cap = struct {
         return null;
     }
 
+    pub const SignalingOutcome = struct {
+        response: ?[]const u8 = null,
+        accepted_conn_update: ?struct {
+            interval_min: u16,
+            interval_max: u16,
+            latency: u16,
+            timeout: u16,
+        } = null,
+        conn_update_rsp_result: ?u16 = null,
+    };
+
+    /// Build an L2CAP Connection Parameter Update Request frame (Peripheral -> Central).
+    pub fn buildConnParamUpdateReq(
+        self: *L2cap,
+        out_frame: []u8,
+        interval_min: u16,
+        interval_max: u16,
+        latency: u16,
+        timeout: u16,
+    ) BleError![]const u8 {
+        if (!connParamsValid(interval_min, interval_max, latency, timeout)) {
+            return error.InvalidParameter;
+        }
+        var sig_buf: [16]u8 = undefined;
+        const s = try encodeSignal(&sig_buf, .{
+            .identifier = self.allocId(),
+            .body = .{ .conn_param_update_req = .{
+                .interval_min = interval_min,
+                .interval_max = interval_max,
+                .latency = latency,
+                .timeout = timeout,
+            } },
+        });
+        return encodeFrame(out_frame, Cid.le_signaling, s);
+    }
+
     pub fn handleSignaling(
         self: *L2cap,
         conn_handle: u12,
         payload: []const u8,
         rsp_buf: []u8,
     ) BleError!?[]const u8 {
+        const res = try self.handleSignalingWithRole(conn_handle, .central, payload, rsp_buf);
+        return res.response;
+    }
+
+    pub fn handleSignalingWithRole(
+        self: *L2cap,
+        conn_handle: u12,
+        local_role: types.Role,
+        payload: []const u8,
+        rsp_buf: []u8,
+    ) BleError!SignalingOutcome {
         const sig = decodeSignal(payload) catch |err| {
             if (payload.len >= 2 and payload[1] != 0) {
                 var tmp: [16]u8 = undefined;
@@ -405,7 +452,7 @@ pub const L2cap = struct {
                         .reason = @backingInt(RejectReason.command_not_understood),
                     } },
                 });
-                return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
             }
             return err;
         };
@@ -413,6 +460,16 @@ pub const L2cap = struct {
         var tmp: [32]u8 = undefined;
         switch (sig.body) {
             .conn_param_update_req => |req| {
+                // Core v5.4 Vol 3 Part A 4.20: only Peripheral may send req to Central.
+                if (local_role != .central) {
+                    const s = try encodeSignal(&tmp, .{
+                        .identifier = sig.identifier,
+                        .body = .{ .command_reject = .{
+                            .reason = @backingInt(RejectReason.command_not_understood),
+                        } },
+                    });
+                    return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
+                }
                 const ok = connParamsValid(req.interval_min, req.interval_max, req.latency, req.timeout);
                 const s = try encodeSignal(&tmp, .{
                     .identifier = sig.identifier,
@@ -420,7 +477,15 @@ pub const L2cap = struct {
                         .result = if (ok) 0x0000 else 0x0001,
                     } },
                 });
-                return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                return .{
+                    .response = try encodeFrame(rsp_buf, Cid.le_signaling, s),
+                    .accepted_conn_update = if (ok) .{
+                        .interval_min = req.interval_min,
+                        .interval_max = req.interval_max,
+                        .latency = req.latency,
+                        .timeout = req.timeout,
+                    } else null,
+                };
             },
             .le_credit_conn_req => |req| {
                 var result: LeCreditResult = .success;
@@ -453,7 +518,7 @@ pub const L2cap = struct {
                         .result = @backingInt(result),
                     } },
                 });
-                return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
             },
             .disconnection_req => |req| {
                 if (self.findByLocalCid(conn_handle, req.dcid)) |ch| {
@@ -467,7 +532,7 @@ pub const L2cap = struct {
                             .scid = req.scid,
                         } },
                     });
-                    return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                    return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
                 } else {
                     var data: [4]u8 = undefined;
                     types.writeU16Le(data[0..2], req.dcid);
@@ -480,7 +545,7 @@ pub const L2cap = struct {
                             .data = data,
                         } },
                     });
-                    return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                    return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
                 }
             },
             .flow_control_credit_ind => |ind| {
@@ -494,13 +559,14 @@ pub const L2cap = struct {
                             .identifier = self.allocId(),
                             .body = .{ .disconnection_req = .{ .dcid = dcid, .scid = scid } },
                         });
-                        return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                        return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
                     }
                     ch.tx_credits = @intCast(sum);
                 }
-                return null;
+                return .{};
             },
-            .command_reject, .disconnection_rsp, .conn_param_update_rsp, .le_credit_conn_rsp => return null,
+            .conn_param_update_rsp => |rsp| return .{ .conn_update_rsp_result = rsp.result },
+            .command_reject, .disconnection_rsp, .le_credit_conn_rsp => return .{},
             .unknown => {
                 const s = try encodeSignal(&tmp, .{
                     .identifier = sig.identifier,
@@ -508,7 +574,7 @@ pub const L2cap = struct {
                         .reason = @backingInt(RejectReason.command_not_understood),
                     } },
                 });
-                return try encodeFrame(rsp_buf, Cid.le_signaling, s);
+                return .{ .response = try encodeFrame(rsp_buf, Cid.le_signaling, s) };
             },
         }
     }

@@ -6,7 +6,8 @@
 //! - AES-128 (`std.crypto.core.aes.Aes128`)
 //! - AES-CMAC (`std.crypto.auth.cmac.CmacAes128`)
 //! - P-256 ECDH (`std.crypto.ecc.P256`)
-//! - `f4`, `f5`, `f6`, `g2`, `h6`, `h7` in spec big-endian (MSB-first) order.
+//! - `ah`, `f4`, `f5`, `f6`, `g2`, `h6`, `h7`, and ATT data signing in
+//!   spec big-endian (MSB-first) order.
 //! Zero heap allocation.
 
 const std = @import("std");
@@ -32,6 +33,16 @@ pub fn eql16(a: [16]u8, b: [16]u8) bool {
     return crypto.timing_safe.eql([16]u8, a, b);
 }
 
+/// Constant-time equality for 8-byte ATT signature MACs.
+pub fn eql8(a: [8]u8, b: [8]u8) bool {
+    return crypto.timing_safe.eql([8]u8, a, b);
+}
+
+/// Constant-time equality for 3-byte RPA hashes.
+pub fn eql3(a: [3]u8, b: [3]u8) bool {
+    return crypto.timing_safe.eql([3]u8, a, b);
+}
+
 /// Raw AES-128 single block encryption (MSB-first key and block).
 pub fn aes128Encrypt(key: [16]u8, block: [16]u8) [16]u8 {
     const ctx = Aes128.initEnc(key);
@@ -45,6 +56,57 @@ pub fn aesCmac(key: [16]u8, msg: []const u8) [16]u8 {
     var out: [16]u8 = undefined;
     CmacAes128.create(&out, msg, &key);
     return out;
+}
+
+/// Core v5.4 Vol 3 Part H 2.2.2: Random address hash function `ah(k, r)`.
+/// `k_be` is 128-bit IRK (MSB-first), `r_be` is 24-bit prand (MSB-first).
+/// Returns 24-bit hash (MSB-first) = `e(k, 0^104 || r) mod 2^24`.
+pub fn ah(k_be: [16]u8, r_be: [3]u8) [3]u8 {
+    var r_prime: [16]u8 = @splat(0);
+    r_prime[13] = r_be[0];
+    r_prime[14] = r_be[1];
+    r_prime[15] = r_be[2];
+    const enc = aes128Encrypt(k_be, r_prime);
+    return enc[13..16].*;
+}
+
+/// Core v5.4 Vol 3 Part H 2.4.5: ATT Signed Write 8-byte MAC computation.
+/// `csrk_le` is the 128-bit CSRK in BLE wire (LSB-first) order.
+/// `pdu_prefix` is `[opcode (0xD2)][attr_handle_lo][attr_handle_hi][value...]`.
+/// `sign_counter` is the 32-bit unsigned signing counter.
+/// Returns the 8-byte MAC in BLE wire (LSB-first) order.
+pub fn computeAttSignatureMac(
+    csrk_le: [16]u8,
+    pdu_prefix: []const u8,
+    sign_counter: u32,
+) BleError![8]u8 {
+    const total_len = pdu_prefix.len + 4;
+    if (total_len > types.max_att_mtu) return error.BufferTooSmall;
+    var msg_le: [types.max_att_mtu]u8 = undefined;
+    @memcpy(msg_le[0..pdu_prefix.len], pdu_prefix);
+    types.writeU32Le(msg_le[pdu_prefix.len .. pdu_prefix.len + 4], sign_counter);
+
+    // Core v5.4 Vol 3 Part H 2.4.5: reverse full message to MSB-first for AES-CMAC.
+    var msg_be: [types.max_att_mtu]u8 = undefined;
+    for (0..total_len) |i| {
+        msg_be[i] = msg_le[total_len - 1 - i];
+    }
+
+    const csrk_be = reverseBytes(16, csrk_le);
+    const mac_full = aesCmac(csrk_be, msg_be[0..total_len]);
+    // Truncate to 64 most-significant bits (mac_full[0..8]) and encode LSB-first on wire.
+    return reverseBytes(8, mac_full[0..8].*);
+}
+
+/// Verify an ATT Signed Write 8-byte wire MAC in constant time.
+pub fn verifyAttSignatureMac(
+    csrk_le: [16]u8,
+    pdu_prefix: []const u8,
+    sign_counter: u32,
+    wire_mac: [8]u8,
+) BleError!bool {
+    const expected = try computeAttSignatureMac(csrk_le, pdu_prefix, sign_counter);
+    return eql8(expected, wire_mac);
 }
 
 /// SMP P-256 Public Key coordinates in MSB-first (big-endian) order.
@@ -198,4 +260,40 @@ pub fn h6(w: [16]u8, key_id: [4]u8) [16]u8 {
 /// Core v5.4 Vol 3 Part H 2.2.11: Link key conversion function `h7`.
 pub fn h7(salt: [16]u8, w: [16]u8) [16]u8 {
     return aesCmac(salt, &w);
+}
+
+// --- tests ---
+
+const testing = std.testing;
+
+test "SMP crypto ah() matches Core Spec Vol 3 Part H Appendix D.7" {
+    const irk_be = [16]u8{
+        0xec, 0x02, 0x34, 0xa3, 0x57, 0xc8, 0xad, 0x05,
+        0x34, 0x10, 0x10, 0xa6, 0x0a, 0x39, 0x7d, 0x9b,
+    };
+    const prand_be = [3]u8{ 0x70, 0x81, 0x94 };
+    const hash_be = ah(irk_be, prand_be);
+    try testing.expectEqualSlices(u8, &.{ 0x0d, 0xfb, 0xaa }, &hash_be);
+}
+
+test "SMP crypto ATT signing MAC matches Core Spec Vol 3 Part H Appendix D.5" {
+    const csrk_be = [16]u8{
+        0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
+        0xab, 0xf7, 0x15, 0x88, 0x09, 0xcf, 0x4f, 0x3c,
+    };
+    const csrk_le = reverseBytes(16, csrk_be);
+    const m_be = [16]u8{
+        0x6b, 0xc1, 0xbe, 0xe2, 0x2e, 0x40, 0x9f, 0x96,
+        0xe9, 0x3d, 0x7e, 0x11, 0x73, 0x93, 0x17, 0x2a,
+    };
+    const m_le = reverseBytes(16, m_be);
+    const sign_counter = types.readU32Le(m_le[12..16]);
+    const mac_wire = try computeAttSignatureMac(csrk_le, m_le[0..12], sign_counter);
+    const expected_be = [8]u8{ 0x07, 0x0a, 0x16, 0xb4, 0x6b, 0x4d, 0x41, 0x44 };
+    try testing.expectEqualSlices(u8, &reverseBytes(8, expected_be), &mac_wire);
+    try testing.expect(try verifyAttSignatureMac(csrk_le, m_le[0..12], sign_counter, mac_wire));
+
+    var tampered = mac_wire;
+    tampered[0] ^= 0x01;
+    try testing.expect(!(try verifyAttSignatureMac(csrk_le, m_le[0..12], sign_counter, tampered)));
 }

@@ -75,6 +75,7 @@ pub const Opcode = struct {
     pub const le_set_scan_enable: u16 = 0x200C;
     pub const le_create_connection: u16 = 0x200D;
     pub const le_create_connection_cancel: u16 = 0x200E;
+    pub const le_connection_update: u16 = 0x2013;
     pub const le_encrypt: u16 = 0x2017;
     pub const le_rand: u16 = 0x2018;
     pub const le_start_encryption: u16 = 0x2019;
@@ -196,6 +197,16 @@ pub const CreateConnParams = struct {
     peer_addr_type: AddrType = .public,
     peer_addr: BdAddr = BdAddr.zero,
     own_addr_type: AddrType = .public,
+    conn_interval_min: u16 = 0x0018, // 30 ms (units of 1.25 ms)
+    conn_interval_max: u16 = 0x0028, // 50 ms
+    max_latency: u16 = 0x0000,
+    supervision_timeout: u16 = 0x00C8, // 2000 ms (units of 10 ms)
+    min_ce_len: u16 = 0x0000,
+    max_ce_len: u16 = 0x0000,
+};
+
+/// HCI LE Connection Update parameters (Vol 4 Part E 7.8.18).
+pub const ConnUpdateParams = struct {
     conn_interval_min: u16 = 0x0018, // 30 ms (units of 1.25 ms)
     conn_interval_max: u16 = 0x0028, // 50 ms
     max_latency: u16 = 0x0000,
@@ -349,6 +360,31 @@ pub fn encodeLeCreateConnection(out: []u8, cfg: CreateConnParams) BleError![]con
 
 pub fn encodeLeCreateConnectionCancel(out: []u8) BleError![]const u8 {
     return encodeCommand(out, Opcode.le_create_connection_cancel, &.{});
+}
+
+pub fn encodeLeConnectionUpdate(out: []u8, conn_handle: u12, cfg: ConnUpdateParams) BleError![]const u8 {
+    if (cfg.conn_interval_min < 0x0006 or cfg.conn_interval_max > 0x0C80 or
+        cfg.conn_interval_min > cfg.conn_interval_max)
+    {
+        return error.InvalidParameter;
+    }
+    if (cfg.max_latency > 0x01F3) return error.InvalidParameter;
+    if (cfg.supervision_timeout < 0x000A or cfg.supervision_timeout > 0x0C80) {
+        return error.InvalidParameter;
+    }
+    const lhs: u32 = @as(u32, cfg.supervision_timeout) * 4;
+    const rhs: u32 = (@as(u32, 1) + cfg.max_latency) * @as(u32, cfg.conn_interval_max);
+    if (lhs <= rhs) return error.InvalidParameter;
+
+    var p: [14]u8 = undefined;
+    types.writeU16Le(p[0..2], conn_handle);
+    types.writeU16Le(p[2..4], cfg.conn_interval_min);
+    types.writeU16Le(p[4..6], cfg.conn_interval_max);
+    types.writeU16Le(p[6..8], cfg.max_latency);
+    types.writeU16Le(p[8..10], cfg.supervision_timeout);
+    types.writeU16Le(p[10..12], cfg.min_ce_len);
+    types.writeU16Le(p[12..14], cfg.max_ce_len);
+    return encodeCommand(out, Opcode.le_connection_update, &p);
 }
 
 pub fn encodeLeStartEncryption(

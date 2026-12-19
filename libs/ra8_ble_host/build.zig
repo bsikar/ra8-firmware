@@ -79,6 +79,7 @@ fn registerTests(
     const suites = [_]struct { name: []const u8, root: []const u8 }{
         .{ .name = "att_gatt", .root = "tests/att_gatt_test.zig" },
         .{ .name = "loopback", .root = "tests/loopback_test.zig" },
+        .{ .name = "conformance_torture", .root = "tests/conformance_torture_test.zig" },
         .{ .name = "fuzz", .root = "tests/fuzz_test.zig" },
     };
     for (suites) |suite| {
@@ -89,6 +90,17 @@ fn registerTests(
         });
         test_mod.addImport("ra8_ble_host", ble_module);
         test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = suite.name, .root_module = test_mod })).step);
+    }
+
+    if (b.lazyDependency("ra8_c6proto", .{ .target = target, .optimize = optimize })) |c6_dep| {
+        const c6_bridge_mod = b.createModule(.{
+            .root_source_file = b.path("tests/c6proto_bridge_test.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        c6_bridge_mod.addImport("ra8_ble_host", ble_module);
+        c6_bridge_mod.addImport("ra8_c6proto", c6_dep.module("ra8_c6proto"));
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "c6proto_bridge", .root_module = c6_bridge_mod })).step);
     }
 
     const alloc_mod = b.createModule(.{
