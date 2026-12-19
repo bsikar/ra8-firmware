@@ -13,7 +13,7 @@ driven raw, as `libs/fw_cache_store/` does).
 | | `fw_ftl` | LevelX |
 |---|---|---|
 | Medium | on-chip MRAM / data flash | external MX25LM512 Octo-SPI NOR |
-| Provenance | first-party, gated like the rest of `libs/` | vendored SOUP, exempt (`docs/SOUP/levelx.md`) |
+| Provenance | first-party, gated like the rest of `libs/` | vendored SOUP, exempt (`docs/SOUP/retired/levelx.md`) |
 | Sits under | `ra8_io` / `fw_fs` | `fw_fs` (via `port/levelx/`) or raw (`fw_cache_store`) |
 | Needs ThreadX | no | yes, unless built via `RA8_USE_LEVELX_STANDALONE` |
 

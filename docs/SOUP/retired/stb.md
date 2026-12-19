@@ -93,7 +93,7 @@ Accepted as-is per IEC 61508-3 Section 7.4.2.12 and DO-178C Section
 
 ## Deviations / patches
 
-The exact set is declared in `scripts/gen/sbom_registry.py` and pinned by
+The exact set is declared in `tools/ra8_gen/src/sbom_registry.zig` and pinned by
 content in `docs/sbom/upstream/stb.manifest`, which the `soup-upstream` gate
 re-checks on every CI run: one patched file, one byte-identical file,
 two first-party files. The ready-to-build header equals the pinned upstream

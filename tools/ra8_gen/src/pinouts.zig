@@ -2,7 +2,6 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Generate and verify `docs/pinouts/` from the RA8D2/RA8P1 datasheets (`RA8FW-1579`).
-//! Port of `scripts/gen/gen_pinouts.py`.
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");

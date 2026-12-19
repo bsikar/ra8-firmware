@@ -3,7 +3,7 @@ RA8P1 group pinout -- LFBGA 289-pin, with MIPI DSI/CSI
 ================================================================================
 
 GENERATED FILE -- DO NOT EDIT BY HAND.
-  Regenerate with: python3 scripts/gen/gen_pinouts.py
+  Regenerate with: zig build gen-tool && ./zig-out/bin/ra8_gen pinouts
 
 Source : RA8P1 Group Datasheet R01DS0439EJ, section 1.7
          "Pin Lists", Table 1.17 "Pin list for the Standard product",

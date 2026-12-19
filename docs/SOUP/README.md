@@ -25,14 +25,14 @@ MIT-licensed Zig implementations under `libs/` and `apps/shared_libs/`:
 | --- | --- | --- |
 | ThreadX | `libs/fw_rtos` (`RA8FW-1621`) | Retired |
 | litehtml | `apps/shared_libs/fw_reflow` (`RA8FW-1635`) | Retired |
-| NetX Duo | `libs/ra8_tcpip` | [netxduo.md](netxduo.md) |
-| USBX | `libs/ra8_usb_core` | [usbx.md](usbx.md) |
-| LevelX | `libs/ra8_levelx` | [levelx.md](levelx.md) |
-| Mbed TLS & TF-PSA-Crypto | `libs/fw_tls` | [mbedtls.md](mbedtls.md), [tf-psa-crypto.md](tf-psa-crypto.md) |
-| Apache NimBLE | `libs/ra8_ble_host` | [nimble.md](nimble.md) |
-| esp-hosted host & protobuf-c | `libs/ra8_c6proto` | [esp-hosted-host.md](esp-hosted-host.md) |
-| TFLite-micro, FlatBuffers, gemmlowp, ruy | `libs/fw_npu` | [tflite-micro.md](tflite-micro.md), [flatbuffers.md](flatbuffers.md), [gemmlowp.md](gemmlowp.md), [ruy.md](ruy.md) |
-| libwebp | `apps/shared_libs/fw_webp` | [libwebp.md](libwebp.md) |
-| miniz | `fw_deflate` | [miniz.md](miniz.md), [miniz-evaluation.md](miniz-evaluation.md) |
-| XZ Embedded | `fw_xz` | [xz_embedded.md](xz_embedded.md), [xz_embedded-evaluation.md](xz_embedded-evaluation.md) |
-| stb | `fw_imgdec`, `fw_ttf` | [stb.md](stb.md), [stb-evaluation.md](stb-evaluation.md) |
+| NetX Duo | `libs/ra8_tcpip` | [retired/netxduo.md](retired/netxduo.md) |
+| USBX | `libs/ra8_usb_core` | [retired/usbx.md](retired/usbx.md) |
+| LevelX | `libs/ra8_levelx` | [retired/levelx.md](retired/levelx.md) |
+| Mbed TLS & TF-PSA-Crypto | `libs/fw_tls` | [retired/mbedtls.md](retired/mbedtls.md), [retired/tf-psa-crypto.md](retired/tf-psa-crypto.md) |
+| Apache NimBLE | `libs/ra8_ble_host` | [retired/nimble.md](retired/nimble.md) |
+| esp-hosted host & protobuf-c | `libs/ra8_c6proto` | [retired/esp-hosted-host.md](retired/esp-hosted-host.md) |
+| TFLite-micro, FlatBuffers, gemmlowp, ruy | `libs/fw_npu` | [retired/tflite-micro.md](retired/tflite-micro.md), [retired/flatbuffers.md](retired/flatbuffers.md), [retired/gemmlowp.md](retired/gemmlowp.md), [retired/ruy.md](retired/ruy.md) |
+| libwebp | `apps/shared_libs/fw_webp` | [retired/libwebp.md](retired/libwebp.md) |
+| miniz | `fw_deflate` | [retired/miniz.md](retired/miniz.md), [retired/miniz-evaluation.md](retired/miniz-evaluation.md) |
+| XZ Embedded | `fw_xz` | [retired/xz_embedded.md](retired/xz_embedded.md), [retired/xz_embedded-evaluation.md](retired/xz_embedded-evaluation.md) |
+| stb | `fw_imgdec`, `fw_ttf` | [retired/stb.md](retired/stb.md), [retired/stb-evaluation.md](retired/stb-evaluation.md) |

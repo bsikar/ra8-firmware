@@ -23,7 +23,7 @@ into this firmware as Software Of Unknown Provenance (SOUP).
 - **Origin**: Google (gemmlowp -- low-precision GEMM library).
 - **License**: Apache-2.0 (`LICENSE`).
 - **How it entered our tree**: vendored header subset from the upstream commit
-  above. The exact commit is recorded by `scripts/gen/sbom_registry.py` and
+  above. The exact commit is recorded by `tools/ra8_gen/src/sbom_registry.zig` and
   `docs/sbom/upstream/gemmlowp.manifest`, keeping the checked-in subset and
   generated SBOM under one provenance authority.
 

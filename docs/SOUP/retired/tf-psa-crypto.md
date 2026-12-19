@@ -40,14 +40,14 @@ firmware as Software Of Unknown Provenance (SOUP).
   pin `bbf1eaf5f4a7` is a post-tag development snapshot, not the release.
   `v1.1.0` is the newest named release the pin descends from: measured
   2026-09-17 against upstream's tag graph, the pin is 76 commits ahead of that
-  tag and none behind it. Declared in `scripts/gen/sbom_registry.py`, published
+  tag and none behind it. Declared in `tools/ra8_gen/src/sbom_registry.zig`, published
   in the SBOM as `ra8:releaseBasis` / `ra8:commitsAfterRelease`, and held to
   this sentence by `scripts/checks/check_soup_upstream.py`, so the tag, the
   distance and this prose cannot drift apart one edit at a time.
 
 ## Upstream currency (measured 2026-09-17)
 
-The same correction as `docs/SOUP/mbedtls.md` records: this tree is not behind
+The same correction as `docs/SOUP/retired/mbedtls.md` records: this tree is not behind
 1.1.0, it is 76 commits past it, and the 1.0 API break has already been
 absorbed. Measured against upstream's tag graph on 2026-09-17:
 
@@ -72,7 +72,7 @@ absorbed. Measured against upstream's tag graph on 2026-09-17:
   and `crypto_aes_demo`, by the host KAT suite, and -- when
   `RA8_USE_MBEDTLS=ON` -- underneath `libs/fw_tls/`.
 - **Not** consumed by `libs/fw_ota/`, which links no crypto library at all
-  (see `docs/SOUP/mbedtls.md`).
+  (see `docs/SOUP/retired/mbedtls.md`).
 - Integrity claim category: control-flow (signature verification gates the
   secure-boot accept/reject decision).
 

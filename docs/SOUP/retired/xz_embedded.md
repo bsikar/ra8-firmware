@@ -22,8 +22,8 @@ as Software Of Unknown Provenance (SOUP).
   a real fetch of upstream and compared against this tree by
   `scripts/checks/check_soup_upstream.py` (the `soup-upstream` gate);
   `docs/sbom/ra8-firmware.cdx.json` carries the per-run digest that
-  `gen_sbom.py` re-derives from the directory on every run. There is
-  deliberately **no** integrity-hash field in `scripts/gen/sbom_registry.py`:
+  `ra8_gen sbom` re-derives from the directory on every run. There is
+  deliberately **no** integrity-hash field in `tools/ra8_gen/src/sbom_registry.zig`:
   the stored `aggregate_sha256` literals were deleted precisely because a
   hand-transcribed constant compared against itself reported clean on a
   mutated vendored byte.
@@ -113,7 +113,7 @@ None. The vendored tree is unmodified (byte-identical to upstream commit
 
 - Reviewed: 2026-07-16
 - Integrity sentence corrected: 2026-08-04. It cited a transcribed
-  aggregate hash "recorded in `sbom_registry.py`" -- a field since removed,
+  aggregate hash "recorded in `sbom_registry.zig`" -- a field since removed,
   and a value no gate parsed.
 - SOUP reduction evaluation against Zig 0.17.0 `std.compress.xz`:
   2026-12-12 (retain on Zig 0.17.0; see [xz_embedded-evaluation.md](xz_embedded-evaluation.md))

@@ -189,7 +189,7 @@ cannot regress a third time.
 ## Pin compatibility is now established, not asserted
 
 The "same pin-compatible 289-pin BGA" line above was an assertion until
-`scripts/gen/gen_pinouts.py` began parsing section 1.7 "Pin Lists" out of both
+`ra8_gen pinouts` (`tools/ra8_gen/src/pinouts.zig`) began parsing section 1.7 "Pin Lists" out of both
 datasheets and diffing them. It is now a measurement: across all three packages
 and both MIPI variants, every ball carries an identical function set on the two
 groups, and the `pinout-freshness` gate re-establishes that on every run. See

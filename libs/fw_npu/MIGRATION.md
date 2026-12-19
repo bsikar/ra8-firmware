@@ -34,4 +34,4 @@ until Train 4 lands on `dev`. Once Train 4 is merged:
    - Remove `cmake/tflite_micro.cmake`, `cmake/tflite_micro_sources.cmake`,
      `libs/ra8_hal/inc/ra8_ethosu_kernel.h`, `libs/ra8_hal/src/ra8_ethosu_kernel.cc`,
      and `tests/misc/src/test_ra8_tflm_*.cc` (superseded by `libs/fw_npu/tests/parity_test.zig`).
-   - Update `docs/SOUP/tflite-micro.md` and `tests/zig_build_graph/middleware_soup.zig`.
+   - Update `docs/SOUP/retired/tflite-micro.md` and `tests/zig_build_graph/middleware_soup.zig`.
