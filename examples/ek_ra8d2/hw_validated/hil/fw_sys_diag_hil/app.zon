@@ -1,0 +1,10 @@
+.{
+    .name = "fw_sys_diag_hil",
+    .stack_bytes = 8192,
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+    },
+    .description = "fw_log + fw_diag EK-RA8D2 HIL validation: ring log, crashdump, power governor, shell dispatch",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

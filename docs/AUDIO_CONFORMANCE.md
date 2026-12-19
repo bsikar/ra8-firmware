@@ -284,3 +284,10 @@ zig build-obj -j1 -O ReleaseSmall \
 | **HIL-AUD-05** | Real-time decode + full DSP CPU headroom (48 kHz / 96 kHz / 192 kHz) | `p99` frame cycles `< 70%` of real-time ceiling @ 480 MHz | Formula verified (`profiler.zig`) | **Verified** (`cortex_m85`) | Applicable | **Pending Physical Hardware** |
 | **HIL-AUD-06** | SSIE0 + DMAC0 + DA7212 10-minute gapless playback soak | `underrun_count == 0`, `overrun_count == 0`, clean scope splice | Simulated via `PcmCaptureSink` / `EmulatorTapSink` | N/A (board driver) | Applicable (`ra8-emulator` SSIE) | **Pending Physical Hardware** |
 | **HIL-AUD-07** | DA7212 analog loopback SNR & channel-balance check | 1 kHz `-1 dBFS` sine within DA7212 DAC/ADC THD+N spec | N/A (analog) | N/A | N/A | **Pending Physical Hardware** |
+
+## EK-RA8D2 Silicon HIL (`RA8FW-1706`, 2026-12-19)
+
+Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/hw_validated/hil/fw_audio_hil`):
+
+- `AUDIO_METRIC|cpu_hz=1000000000|frames=1024|bytes=262144|cyccnt=1145429|cyc_per_frame=1118|chk=4288984576`
+- `fw_audio_hil: frames=1024 rate=48000 PASS` (~228.9 MB/s frame capture/validation throughput)

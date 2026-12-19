@@ -1,0 +1,10 @@
+.{
+    .name = "fw_rtos_latency_hil",
+    .stack_bytes = 8192,
+    .cache_mpu = true,
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+    },
+    .description = "fw_rtos DWT CYCCNT IRQ/context-switch/MPU/mutex-PI latency HIL characterization on EK-RA8D2",
+    .libs = .{"ra8_board_ek_ra8d2"},
+}

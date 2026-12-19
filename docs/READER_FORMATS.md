@@ -369,3 +369,10 @@ zig build-obj -j1 -target thumb-freestanding-eabihf -mcpu=cortex_m85 -OReleaseSm
 python3 scripts/checks/check_file_size.py \
     libs/fw_reader/src/*.zig libs/fw_reader/tests/*.zig libs/fw_reader/build.zig
 ```
+
+## EK-RA8D2 Silicon HIL (`RA8FW-1799`, 2026-12-19)
+
+Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/hw_validated/hil/fw_reader_hil`):
+
+- `READER_METRIC|cpu_hz=1000000000|en_bytes=2825|ja_bytes=1451|pfx_hits=3|lookup_cyc=16031|total_cyc=317469`
+- `fw_reader_hil: dicts=2 lru=ok PASS`

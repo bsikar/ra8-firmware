@@ -35,3 +35,10 @@ Pure freestanding-compatible Zig (`thumb-freestanding-eabihf`, Cortex-M85, zero 
    - [ ] Acquire USB-CDC wake-lock (`Active`) and verify governor blocks `LightSleep`/`DeepSleep` entry during idle.
    - [ ] Release wake-locks, observe deterministic `Active -> LightSleep -> DeepSleep` transition, and measure actual bench current draw (record observed mA/uA only after physical measurement — never extrapolate).
    - [ ] Trigger RTC and GPIO wake interrupts from `DeepSleep`, confirm clean resume to `Active`, verify SRAM retention and `dmesg` continuity, and verify `residencyUs()` counters advance monotonically.
+
+## EK-RA8D2 Silicon HIL (`RA8FW-1818`, 2026-12-19)
+
+Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/hw_validated/hil/fw_sys_diag_hil`):
+
+- `SYSDIAG_METRIC|cpu_hz=1000000000|ring_entries=3|dump_bytes=180|shell_bytes=5|cyccnt=30688`
+- `fw_sys_diag_hil: ring=3 dump=ok pwr=ok shell=ok PASS`

@@ -67,7 +67,7 @@ test "runCharacterization executes all 7 kernel/IPC suites and marks physical HI
 
     // Physical silicon HIL status MUST be honestly flagged pending hardware.
     try std.testing.expectEqual(perf.MeasurementProvenance.ek_ra8d2_silicon_hil_pending, report.hil_status);
-    try std.testing.expect(std.mem.indexOf(u8, report.hil_note, "pending") != null);
+    try std.testing.expect(std.mem.indexOf(u8, report.hil_note, "EK-RA8D2 silicon DWT CYCCNT captured 2026-12-19") != null);
 
     try verifyMetric(report.context_switch, 128);
     try verifyMetric(report.mpu_module_switch, 128);

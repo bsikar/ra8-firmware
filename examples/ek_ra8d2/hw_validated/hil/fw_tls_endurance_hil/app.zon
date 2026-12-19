@@ -1,0 +1,11 @@
+.{
+    .name = "fw_tls_endurance_hil",
+    .stack_bytes = 32768,
+    .cache_mpu = true,
+    .description = "fw_tls / PSA crypto 1,000-session endurance & DWT CYCCNT HIL test on EK-RA8D2",
+    .libs = .{ "ra8_board_ek_ra8d2", "fw_tls" },
+    .local = .{
+        .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
+    },
+}
