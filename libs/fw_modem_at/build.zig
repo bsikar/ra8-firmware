@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_modem_at`: the AT-command line accumulator, classifier
-//! table, and exported ABI membrane.
+//! table, and exported entry points.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -18,9 +18,9 @@ pub fn build(b: *std.Build) void {
     const build_options = b.addOptions();
     build_options.addOption(bool, "test_helpers", test_helpers);
 
-    const library_module = b.createModule(.{
+    const library_module = b.addModule("fw_modem_at", .{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_modem_at_abi.zig"),
+        .root_source_file = b.path("src/modem_at.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -44,7 +44,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_modem_at_abi.zig"),
+        .root_source_file = b.path("src/modem_at.zig"),
         .target = target,
         .optimize = optimize,
     });

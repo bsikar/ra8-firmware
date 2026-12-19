@@ -10,7 +10,7 @@
 //!
 //! The slot programmer is the one unit with a placement requirement: its
 //! exports are in `.sram_text` so the program loop does not execute from the
-//! array it is writing. See src/program_abi.zig.
+//! array it is writing. See src/program.zig.
 //!
 //! The root of trust moved out to `libs/ra8_rot`: it is its own
 //! archive, and an archive is only linkable where cmake can find a
@@ -20,7 +20,7 @@
 //! objects the archive does. That is what lets the tests drive the DFU
 //! sequence against a scripted device without linking a USB controller:
 //! the step modules are generic over their HAL, and only
-//! `dfu_host_abi` binds the real one.
+//! `dfu_host` binds the real one.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -106,7 +106,7 @@ pub fn build(b: *std.Build) void {
     dfu_pipeline_module.addImport("bundle", upd_bundle);
 
     const abi_module = b.createModule(.{
-        .root_source_file = b.path("src/dfu_host_abi.zig"),
+        .root_source_file = b.path("src/dfu_host.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -115,7 +115,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const boot_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/dfu_boot_abi.zig"),
+        .root_source_file = b.path("src/dfu_boot.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -124,7 +124,7 @@ pub fn build(b: *std.Build) void {
     }
 
     const launch_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/launch_abi.zig"),
+        .root_source_file = b.path("src/launch.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -144,7 +144,7 @@ pub fn build(b: *std.Build) void {
     mram_port_module.addImport("ra8_hal", hal_mod);
 
     const program_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/program_abi.zig"),
+        .root_source_file = b.path("src/program.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -156,7 +156,7 @@ pub fn build(b: *std.Build) void {
     program_abi_module.addImport("upd_session", upd_session);
 
     const boot_state_abi_module = b.createModule(.{
-        .root_source_file = b.path("src/boot_state_abi.zig"),
+        .root_source_file = b.path("src/boot_state.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -171,11 +171,11 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    root_module.addImport("dfu_host_abi", abi_module);
-    root_module.addImport("dfu_boot_abi", boot_abi_module);
-    root_module.addImport("launch_abi", launch_abi_module);
-    root_module.addImport("program_abi", program_abi_module);
-    root_module.addImport("boot_state_abi", boot_state_abi_module);
+    root_module.addImport("dfu_host", abi_module);
+    root_module.addImport("dfu_boot", boot_abi_module);
+    root_module.addImport("launch", launch_abi_module);
+    root_module.addImport("program", program_abi_module);
+    root_module.addImport("boot_state", boot_state_abi_module);
 
     const library = b.addLibrary(.{
         .name = "ra8_dfu",
@@ -198,10 +198,10 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    boot_root_module.addImport("dfu_boot_abi", boot_abi_module);
-    boot_root_module.addImport("launch_abi", launch_abi_module);
-    boot_root_module.addImport("program_abi", program_abi_module);
-    boot_root_module.addImport("boot_state_abi", boot_state_abi_module);
+    boot_root_module.addImport("dfu_boot", boot_abi_module);
+    boot_root_module.addImport("launch", launch_abi_module);
+    boot_root_module.addImport("program", program_abi_module);
+    boot_root_module.addImport("boot_state", boot_state_abi_module);
     const boot_library = b.addLibrary(.{
         .name = "ra8_dfu_boot",
         .linkage = .static,
@@ -285,7 +285,6 @@ pub fn build(b: *std.Build) void {
         host_abi_mod.addImport("fw_core", core_mod);
         host_abi_mod.addImport("ra8_hal", hal_mod);
         host_abi_mod.addImport("ra8_dfu_host", abi_module);
-        host_abi_mod.linkLibrary(library);
         const host_abi_test = b.addTest(.{ .root_module = host_abi_mod });
         test_step.dependOn(&b.addRunArtifact(host_abi_test).step);
     }

@@ -33,7 +33,7 @@
     "src/internal/pool.zig",
     "src/internal/standalone_build_config.zig",
     "src/internal/vocab.zig",
-    "src/fw_tls_abi.zig",
+    "src/tls_api.zig",
     "src/root.zig",
     "src/tls.zig",
     "tests/crypto_test.zig",
@@ -49,10 +49,10 @@
       "-Mroot=src/internal/facade.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
-    "src/fw_tls_abi.zig": [
+    "src/tls_api.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/fw_tls_abi.zig",
+      "-Mroot=src/tls_api.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
     "src/root.zig": [

@@ -3,7 +3,7 @@
 //!
 //! `fw_c6link` transport binding onto the esp-hosted `g_h.funcs` vtable.
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 var c6link_tx: [abi.k_ra8_c6link_frame_bytes]u8 align(abi.k_ra8_c6link_dma_align) =
     @splat(0);

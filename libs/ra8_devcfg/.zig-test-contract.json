@@ -7,16 +7,16 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
-    "src/ra8_devcfg_abi.zig",
+    "src/devcfg.zig",
     "src/store_extra_mram.zig",
     "tests/abi_test.zig",
     "tests/store_test.zig"
   ],
   "standalone_source_args": {
-    "src/ra8_devcfg_abi.zig": [
+    "src/devcfg.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/ra8_devcfg_abi.zig",
+      "-Mroot=src/devcfg.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
     "src/store_extra_mram.zig": [

@@ -47,7 +47,7 @@ fn createPortModules(
     const soc_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
 
     const abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/esp_hosted_abi.zig"),
+        .root_source_file = b.path("src/esp_hosted_types.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -82,7 +82,7 @@ fn addUnitModule(
         .pic = true,
         .unwind_tables = unwind,
     });
-    mod.addImport("esp_hosted_abi", port_mods.abi);
+    mod.addImport("esp_hosted_types", port_mods.abi);
     if (spec.needs_tx) mod.addImport("esp_hosted_tx", port_mods.tx);
     return mod;
 }

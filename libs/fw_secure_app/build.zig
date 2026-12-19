@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Build graph for `fw_secure_app`: the key vault, OTA bank-swap commit gate,
-//! TRNG, AES/CMAC, and key-import modules plus exported ABI membrane.
+//! TRNG, AES/CMAC, and key-import modules plus exported entry points.
 //!
 //! Build options:
 //! * `off-target`: keep host shadows and software entropy stand-in (defaults
@@ -40,7 +40,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "insecure_stub_crypto", insecure_stub_crypto);
 
     const library_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_secure_app_abi.zig"),
+        .root_source_file = b.path("src/secure_app.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -61,7 +61,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_secure_app tests");
 
     const unit_test_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_secure_app_abi.zig"),
+        .root_source_file = b.path("src/secure_app.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -93,7 +93,7 @@ fn addAbiTests(
         abi_options.addOption(bool, "insecure_stub_crypto", false);
 
         const abi_library_module = b.createModule(.{
-            .root_source_file = b.path("src/fw_secure_app_abi.zig"),
+            .root_source_file = b.path("src/secure_app.zig"),
             .target = target,
             .optimize = optimize,
         });

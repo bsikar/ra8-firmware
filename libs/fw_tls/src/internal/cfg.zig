@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The caller-facing records of `fw_tls.h`, laid out as the C lays them out.
-//! The facade reads these; only `fw_tls_abi.zig` ever receives one from
+//! The facade reads these; only `tls_api.zig` ever receives one from
 //! outside the archive.
 
 const vocab = @import("vocab.zig");

@@ -5,7 +5,7 @@
 //! Referencing `abi` keeps the ten exported `ra8_tls_*` C entry points
 //! reachable to linkers consuming static library `fw_tls`.
 
-pub const abi = @import("fw_tls_abi.zig");
+pub const abi = @import("tls_api.zig");
 
 comptime {
     _ = abi;

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure Zig shared update-pipeline session state machine. Both the C ABI
-//! (`update_abi.zig`, `bundle_abi.zig`) and transport adapters (`fw_ota`,
+//! (`update.zig`, `bundle.zig`) and transport adapters (`fw_ota`,
 //! `ra8_dfu`) drive this engine over injected storage, crypto, rollback,
 //! and commit interfaces.
 

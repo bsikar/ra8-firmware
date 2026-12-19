@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The published types the facade (`fw_wifi_abi.zig`) and the ESP32-C6
-//! backend (`fw_wifi_c6link_abi.zig`) both name. This file exports nothing,
+//! The published types the facade (`wifi.zig`) and the ESP32-C6
+//! backend (`wifi_c6link.zig`) both name. This file exports nothing,
 //! so the backend can import it and still be compiled as its own archive
 //! member without re-emitting any of the facade's symbols.
 

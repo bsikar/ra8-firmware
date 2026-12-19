@@ -3,7 +3,7 @@
 //!
 //! Build graph for the `fw_wifi` facade; the `test` step covers the
 //! lifecycle core, C6Link backend logic, and the
-//! ABI membrane.
+//! exported Wi-Fi facade.
 //!
 //! No build options: the radio is a caller-supplied vtable on both the host
 //! and the target, so nothing about this library is configured at compile
@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_wifi_abi.zig"),
+        .root_source_file = b.path("src/wifi.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -51,7 +51,7 @@ pub fn build(b: *std.Build) void {
         .name = "fw_wifi_c6link",
         .root_module = b.createModule(.{
             .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "fw_c6link", .module = c6_mod } },
-            .root_source_file = b.path("src/fw_wifi_c6link_abi.zig"),
+            .root_source_file = b.path("src/wifi_c6link.zig"),
             .target = target,
             .optimize = optimize,
             .pic = true,
@@ -67,7 +67,7 @@ pub fn build(b: *std.Build) void {
     });
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_wifi_abi.zig"),
+        .root_source_file = b.path("src/wifi.zig"),
         .target = target,
         .optimize = optimize,
     });

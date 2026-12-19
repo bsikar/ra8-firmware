@@ -47,32 +47,32 @@
     "src/internal/tx_admit.zig",
     "src/internal/vocab.zig",
     "src/internal/wifi_init.zig",
-    "src/fw_c6link_abi.zig",
-    "src/fw_c6link_ap_info_abi.zig",
+    "src/fw_c6link_wire.zig",
+    "src/fw_c6link_ap_info.zig",
     "src/fw_c6link_ap_record.zig",
-    "src/fw_c6link_arena_abi.zig",
-    "src/fw_c6link_bare_abi.zig",
-    "src/fw_c6link_bt_abi.zig",
-    "src/fw_c6link_call_abi.zig",
-    "src/fw_c6link_capture_abi.zig",
-    "src/fw_c6link_consume_abi.zig",
-    "src/fw_c6link_dispatch_abi.zig",
-    "src/fw_c6link_emit_abi.zig",
-    "src/fw_c6link_eth_abi.zig",
-    "src/fw_c6link_event_abi.zig",
-    "src/fw_c6link_field_abi.zig",
-    "src/fw_c6link_fw_abi.zig",
-    "src/fw_c6link_hci_abi.zig",
+    "src/fw_c6link_arena.zig",
+    "src/fw_c6link_bare.zig",
+    "src/fw_c6link_bt.zig",
+    "src/fw_c6link_call.zig",
+    "src/fw_c6link_capture.zig",
+    "src/fw_c6link_consume.zig",
+    "src/fw_c6link_dispatch.zig",
+    "src/fw_c6link_emit.zig",
+    "src/fw_c6link_eth.zig",
+    "src/fw_c6link_event.zig",
+    "src/fw_c6link_field.zig",
+    "src/fw_c6link_fw.zig",
+    "src/fw_c6link_hci.zig",
     "src/fw_c6link_lib.zig",
-    "src/fw_c6link_lifecycle_abi.zig",
-    "src/fw_c6link_mac_abi.zig",
-    "src/fw_c6link_pump_abi.zig",
-    "src/fw_c6link_ready_abi.zig",
-    "src/fw_c6link_resp_abi.zig",
-    "src/fw_c6link_scan_abi.zig",
-    "src/fw_c6link_sta_abi.zig",
-    "src/fw_c6link_take_abi.zig",
-    "src/fw_c6link_wifi_abi.zig",
+    "src/fw_c6link_lifecycle.zig",
+    "src/fw_c6link_mac.zig",
+    "src/fw_c6link_pump.zig",
+    "src/fw_c6link_ready.zig",
+    "src/fw_c6link_resp.zig",
+    "src/fw_c6link_scan.zig",
+    "src/fw_c6link_sta.zig",
+    "src/fw_c6link_take.zig",
+    "src/fw_c6link_wifi.zig",
     "tests/abi_test.zig",
     "tests/ap_info_abi_test.zig",
     "tests/bare_abi_test.zig",
@@ -121,12 +121,12 @@
       "-Mroot=src/internal/standalone_c6link_rpc_h.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_ap_info_abi.zig": [
+    "src/fw_c6link_ap_info.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_ap_info_abi.zig",
+      "-Mroot=src/fw_c6link_ap_info.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
@@ -143,106 +143,106 @@
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_bare_abi.zig": [
+    "src/fw_c6link_bare.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_bare_abi.zig",
+      "-Mroot=src/fw_c6link_bare.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_bt_abi.zig": [
+    "src/fw_c6link_bt.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_bt_abi.zig",
+      "-Mroot=src/fw_c6link_bt.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_call_abi.zig": [
+    "src/fw_c6link_call.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_call_abi.zig",
+      "-Mroot=src/fw_c6link_call.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_capture_abi.zig": [
+    "src/fw_c6link_capture.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_capture_abi.zig",
+      "-Mroot=src/fw_c6link_capture.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_consume_abi.zig": [
+    "src/fw_c6link_consume.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_consume_abi.zig",
+      "-Mroot=src/fw_c6link_consume.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_dispatch_abi.zig": [
+    "src/fw_c6link_dispatch.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_dispatch_abi.zig",
+      "-Mroot=src/fw_c6link_dispatch.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_emit_abi.zig": [
+    "src/fw_c6link_emit.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_emit_abi.zig",
+      "-Mroot=src/fw_c6link_emit.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_eth_abi.zig": [
+    "src/fw_c6link_eth.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_eth_abi.zig",
+      "-Mroot=src/fw_c6link_eth.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_event_abi.zig": [
+    "src/fw_c6link_event.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_event_abi.zig",
+      "-Mroot=src/fw_c6link_event.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_field_abi.zig": [
+    "src/fw_c6link_field.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_field_abi.zig",
+      "-Mroot=src/fw_c6link_field.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_fw_abi.zig": [
+    "src/fw_c6link_fw.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_fw_abi.zig",
+      "-Mroot=src/fw_c6link_fw.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_hci_abi.zig": [
+    "src/fw_c6link_hci.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_hci_abi.zig",
+      "-Mroot=src/fw_c6link_hci.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
     "src/fw_c6link_lib.zig": [
@@ -256,85 +256,85 @@
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_lifecycle_abi.zig": [
+    "src/fw_c6link_lifecycle.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_lifecycle_abi.zig",
+      "-Mroot=src/fw_c6link_lifecycle.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_mac_abi.zig": [
+    "src/fw_c6link_mac.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_mac_abi.zig",
+      "-Mroot=src/fw_c6link_mac.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_pump_abi.zig": [
+    "src/fw_c6link_pump.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_pump_abi.zig",
+      "-Mroot=src/fw_c6link_pump.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_ready_abi.zig": [
+    "src/fw_c6link_ready.zig": [
       "--dep",
       "c6link_h",
-      "-Mroot=src/fw_c6link_ready_abi.zig",
+      "-Mroot=src/fw_c6link_ready.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig"
     ],
-    "src/fw_c6link_resp_abi.zig": [
+    "src/fw_c6link_resp.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_resp_abi.zig",
+      "-Mroot=src/fw_c6link_resp.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_scan_abi.zig": [
+    "src/fw_c6link_scan.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_scan_abi.zig",
+      "-Mroot=src/fw_c6link_scan.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_sta_abi.zig": [
+    "src/fw_c6link_sta.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_sta_abi.zig",
+      "-Mroot=src/fw_c6link_sta.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_take_abi.zig": [
+    "src/fw_c6link_take.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_take_abi.zig",
+      "-Mroot=src/fw_c6link_take.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",
       "-Mc6link_rpc_h=src/internal/standalone_c6link_rpc_h.zig"
     ],
-    "src/fw_c6link_wifi_abi.zig": [
+    "src/fw_c6link_wifi.zig": [
       "--dep",
       "c6link_h",
       "--dep",
       "c6link_rpc_h",
-      "-Mroot=src/fw_c6link_wifi_abi.zig",
+      "-Mroot=src/fw_c6link_wifi.zig",
       "-Mc6link_h=src/internal/standalone_c6link_h.zig",
       "--dep",
       "c6link_h",

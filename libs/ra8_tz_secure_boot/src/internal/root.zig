@@ -4,7 +4,7 @@
 //! The library's internal modules, gathered for the unit tests.
 //!
 //! Nothing here crosses the C ABI; the membrane is
-//! `src/ra8_tz_secure_boot_abi.zig`, which drives these decisions against
+//! `src/tz_secure_boot.zig`, which drives these decisions against
 //! real silicon.
 
 pub const regs = @import("regs.zig");

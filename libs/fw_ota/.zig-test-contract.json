@@ -7,8 +7,8 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/ota_pipeline.zig",
-    "src/fw_ota_parse_abi.zig",
-    "src/fw_ota_abi.zig",
+    "src/ota_parse.zig",
+    "src/ota.zig",
     "src/reset_hook.zig",
     "tests/internal_test.zig",
     "tests/abi_test.zig",

@@ -3,7 +3,7 @@
 //!
 //! The facade proper: module state, the order the checks run in, and the
 //! hand-off to whichever backend the build selected. Everything here works
-//! in slices; `fw_tls_abi.zig` above converts the caller's raw pointers,
+//! in slices; `tls_api.zig` above converts the caller's raw pointers,
 //! and the backend below owns the protocol.
 
 const build_config = @import("build_config");

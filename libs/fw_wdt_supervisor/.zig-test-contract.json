@@ -6,14 +6,14 @@
   "covered_sources": [
     "src/internal/root.zig",
     "src/internal/standalone_build_config.zig",
-    "src/fw_wdt_supervisor_abi.zig",
+    "src/wdt_supervisor.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
-    "src/fw_wdt_supervisor_abi.zig": [
+    "src/wdt_supervisor.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/fw_wdt_supervisor_abi.zig",
+      "-Mroot=src/wdt_supervisor.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

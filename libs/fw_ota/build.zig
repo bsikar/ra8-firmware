@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) void {
     // duplicate ra8_update_* exports.
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ota_abi.zig"),
+        .root_source_file = b.path("src/ota.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -75,13 +75,13 @@ pub fn build(b: *std.Build) void {
 
     const abi_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ota_parse_abi.zig"),
+        .root_source_file = b.path("src/ota_parse.zig"),
         .target = target,
         .optimize = optimize,
     });
     const orchestration_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
-        .root_source_file = b.path("src/fw_ota_abi.zig"),
+        .root_source_file = b.path("src/ota.zig"),
         .target = target,
         .optimize = optimize,
     });

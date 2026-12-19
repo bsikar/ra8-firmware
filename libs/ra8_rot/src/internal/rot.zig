@@ -7,7 +7,7 @@
 //! well-formed, how the anti-rollback version is bound into the signed
 //! material, and how two digests are compared without leaking where they
 //! first differ. The hash and the ECDSA verify live behind the C seam in
-//! `rot_abi.zig`; everything here is decidable with no engine at all, which
+//! `rot.zig`; everything here is decidable with no engine at all, which
 //! is what lets the suite below drive it.
 
 const std = @import("std");

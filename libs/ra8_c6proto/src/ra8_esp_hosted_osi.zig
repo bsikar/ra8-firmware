@@ -4,7 +4,7 @@
 //! Ownership of `g_hosted_osi_funcs` and `g_h`, non-slice vtable slots, and SPI config.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const osi_tag: [*:0]const u8 = "C6OSI";
 const esp_hosted_tag: [*:0]const u8 = "H_osi";

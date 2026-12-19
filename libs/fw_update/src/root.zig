@@ -1,10 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Archive root for `libs/fw_update`: exports the C ABI membrane.
+//! Root module and archive entry for `libs/fw_update`.
+
+pub const update = @import("update_api");
+pub const bundle = @import("bundle_api");
+pub const reconcile = @import("reconcile_api");
 
 comptime {
-    _ = @import("update_abi");
-    _ = @import("bundle_abi");
-    _ = @import("reconcile_abi");
+    _ = update;
+    _ = bundle;
+    _ = reconcile;
 }

@@ -10,7 +10,7 @@
 //! so it does not inherit the `ra8_dfu` archive the hand-off needs.
 
 comptime {
-    _ = @import("launch_gate_abi");
+    _ = @import("launch_gate_api");
 }
 
 test {

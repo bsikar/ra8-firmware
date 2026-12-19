@@ -3,7 +3,7 @@
 //!
 //! Explicit diagnostic fail-closed handlers for absent transports (SDIO, SPI-HD, UART).
 
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 
 const esp_hosted_tag: [*:0]const u8 = "H_absent";
 

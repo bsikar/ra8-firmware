@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "src/fw_secure_app_abi.zig",
+    "src/secure_app.zig",
     "tests/abi_test.zig"
   ],
   "covered_sources": [
@@ -13,7 +13,7 @@
     "src/internal/trng.zig",
     "src/internal/vault.zig",
     "src/internal/vocab.zig",
-    "src/fw_secure_app_abi.zig",
+    "src/secure_app.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
@@ -41,10 +41,10 @@
       "-Mroot=src/internal/vault.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ],
-    "src/fw_secure_app_abi.zig": [
+    "src/secure_app.zig": [
       "--dep",
       "build_config",
-      "-Mroot=src/fw_secure_app_abi.zig",
+      "-Mroot=src/secure_app.zig",
       "-Mbuild_config=src/internal/standalone_build_config.zig"
     ]
   },

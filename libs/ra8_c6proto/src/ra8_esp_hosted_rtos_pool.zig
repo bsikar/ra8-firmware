@@ -4,7 +4,7 @@
 //! Fixed ThreadX byte-pool allocator, message queues, and host ThreadX shim owner.
 
 const std = @import("std");
-const abi = @import("esp_hosted_abi");
+const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");
 
 // On host tests, this translation unit owns the single fake-kernel state object.

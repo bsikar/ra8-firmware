@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const abi = @import("nimble_abi_types.zig");
-const tx = @import("tx_abi.zig");
+const tx = @import("tx_types.zig");
 
 var s_critical_nesting: u32 = 0;
 
