@@ -1,0 +1,13 @@
+.{
+    .name = .fw_library,
+    .version = "0.1.0",
+    .fingerprint = 0x1b5b14f567e5f16f,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}
