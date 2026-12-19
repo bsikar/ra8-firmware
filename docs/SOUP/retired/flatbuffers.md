@@ -34,7 +34,7 @@ as Software Of Unknown Provenance (SOUP).
 - **License**: Apache-2.0 (`LICENSE`).
 - **How it entered our tree**: vendored header set from the upstream `v25.9.23`
   release. The exact tag and resolved commit are recorded by
-  `scripts/gen/sbom_registry.py` and
+  `tools/ra8_gen/src/sbom_registry.zig` and
   `docs/sbom/upstream/flatbuffers.manifest`, so the checked-in header subset and
   generated SBOM share one provenance authority.
 

@@ -42,7 +42,7 @@ as Software Of Unknown Provenance (SOUP).
   pin `d12fbb991c08` is a post-tag development snapshot, not the release.
   `v4.1.0` is the newest named release the pin descends from: measured
   2026-09-17 against upstream's tag graph, the pin is 72 commits ahead of that
-  tag and none behind it. Declared in `scripts/gen/sbom_registry.py`, published
+  tag and none behind it. Declared in `tools/ra8_gen/src/sbom_registry.zig`, published
   in the SBOM as `ra8:releaseBasis` / `ra8:commitsAfterRelease`, and held to
   this sentence by `scripts/checks/check_soup_upstream.py`, so the tag, the
   distance and this prose cannot drift apart one edit at a time.
@@ -81,7 +81,7 @@ open is a move within the 4.x line, measured against upstream's tag graph on
   but it carries no `hil.conf` (`hw_pending`). The C6 Wi-Fi path is DHCP + ICMP
   only and has no TCP, so it has no transport for TLS either.
 - Crypto primitives live in the sibling `tf-psa-crypto` package
-  (separated upstream as of 4.x); see `docs/SOUP/tf-psa-crypto.md`.
+  (separated upstream as of 4.x); see `docs/SOUP/retired/tf-psa-crypto.md`.
 - Integrity claim category: data-handling (TLS framing, certificate
   parsing).
 

@@ -153,9 +153,9 @@ that a repo-wide rename must exclude `libs/third_party/`. The 1.10.0
 re-vendor restored upstream content, so the claim holds again.
 
 That lesson is now a mechanism rather than a convention.
-`scripts/gen/gen_sbom.py` re-derives a SHA-256 over this component's whole
+`ra8_gen sbom` re-derives a SHA-256 over this component's whole
 vendored tree on every run -- 615 files, by sorted component-relative path,
-git mode and content -- and `gen_sbom.py --check` in the `sbom` gate fails
+git mode and content -- and `ra8_gen sbom --check` in the `sbom` gate fails
 naming the component the moment any of those bytes change. The drift above
 went unnoticed because the SBOM's `aggregate_sha256` was a hand-transcribed
 literal that nothing ever computed, and NimBLE did not even carry one; a

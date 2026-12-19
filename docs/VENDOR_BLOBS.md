@@ -61,7 +61,7 @@ vendor a complete, **tag-pinned** snapshot -- the `ra_rsip_e50d`
   they include -- add a first-party integration module under `tests/zig_build_graph/`,
 named for the component and guarded by an option that is
 OFF by default, and register the component in
-`scripts/gen/sbom_registry.py` so the sbom / soup-upstream / osv gates
+`tools/ra8_gen/src/sbom_registry.zig` so the sbom / soup-upstream / osv gates
 cover it. Anything less will not compile, and an in-tree copy that
 compiles for nobody is what this section already cost the project
 once.
@@ -132,7 +132,7 @@ thing that cannot move underneath the provenance record.
   installer payloads, leaked OEM packages, or third-party
   redistributors.
 - Vendor it **whole or not at all**, at a release tag, with a build
-  option that compiles it and an `sbom_registry.py` row that gates it.
+  option that compiles it and an `sbom_registry.zig` row that gates it.
   A snapshot that nothing builds is accretion; the tree carried one and
   deleted it.
 - Every vendored file must appear verbatim. If a patch is required,

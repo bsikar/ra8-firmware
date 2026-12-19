@@ -13,7 +13,7 @@ as two components because they are qualified differently:
 | Half | Runs on | Vendored? | Document |
 |------|---------|-----------|----------|
 | Host driver (**this document**) | RA8D2, linked into the RA8 image | no, pinned `build.zig.zon` package `esp_hosted` | this file |
-| Co-processor firmware | ESP32-C6, flashed as its own image | no, built from a pinned recipe | [`esp-hosted.md`](esp-hosted.md) |
+| Co-processor firmware | ESP32-C6, flashed as its own image | no, built from a pinned recipe | [`../esp-hosted.md`](../esp-hosted.md) |
 
 Both halves come from the same upstream commit and report the same protocol
 version (2.12.11), which is what makes them wire-compatible.
@@ -340,7 +340,7 @@ protobuf-c runtime carries two commits on top of upstream `abc67a11` in the
 
 ## CVE monitoring
 
-Both pins are recorded in the SBOM registry (`scripts/gen/sbom_registry.py`) with
+Both pins are recorded in the SBOM registry (`tools/ra8_gen/src/sbom_registry.zig`) with
 their upstream commits, so the weekly OSV scan
 (`scripts/checks/osv_scan.sh`) issues a commit-range query for
 esp-hosted-mcu `949bb30` and for protobuf-c `abc67a11` against OSV.dev
@@ -359,7 +359,7 @@ alongside the rest of the vendored SOUP.
 
 ## See also
 
-- [`esp-hosted.md`](esp-hosted.md) -- the co-processor firmware half.
+- [`../esp-hosted.md`](../esp-hosted.md) -- the co-processor firmware half.
   -- the design-level architecture and the rationale for a co-processor.
-- [`../../THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md) -- the
+- [`../../../THIRD_PARTY_LICENSES.md`](../../../THIRD_PARTY_LICENSES.md) -- the
   aggregated license inventory.

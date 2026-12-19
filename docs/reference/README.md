@@ -14,7 +14,7 @@ original terms.
 
 Per-package ball maps for every orderable RA8D2 and RA8P1 part number are
 parsed out of the two datasheets above into [`docs/pinouts/`](../pinouts/)
-by `scripts/gen/gen_pinouts.py`. Read those rather than the datasheet PDF
+by `ra8_gen pinouts` (`tools/ra8_gen/src/pinouts.zig`). Read those rather than the datasheet PDF
 when the question is "which ball, and what else can it be".
 
 ## External resources

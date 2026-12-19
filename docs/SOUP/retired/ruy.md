@@ -21,7 +21,7 @@ header into this firmware as Software Of Unknown Provenance (SOUP).
 - **Origin**: Google (ruy -- matrix multiplication library).
 - **License**: Apache-2.0 (`LICENSE`).
 - **How it entered our tree**: vendored single header from the upstream commit
-  above. The exact commit is recorded by `scripts/gen/sbom_registry.py` and
+  above. The exact commit is recorded by `tools/ra8_gen/src/sbom_registry.zig` and
   `docs/sbom/upstream/ruy.manifest`, keeping the checked-in header and generated
   SBOM under one provenance authority.
 

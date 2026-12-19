@@ -11,7 +11,7 @@ as two components because they are qualified differently:
 | Half | Runs on | Vendored? | Document |
 |------|---------|-----------|----------|
 | Co-processor firmware (**this document**) | ESP32-C6, flashed as its own image | no, built from a pinned recipe | this file |
-| Host driver | RA8D2, linked into the RA8 image | no, pinned `build.zig.zon` package `esp_hosted` | [`esp-hosted-host.md`](esp-hosted-host.md) |
+| Host driver | RA8D2, linked into the RA8 image | no, pinned `build.zig.zon` package `esp_hosted` | [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md) |
 
 Both halves come from the same upstream commit `949bb30` and report the same
 protocol version 2.12.11, which is what makes them wire-compatible.
@@ -33,7 +33,7 @@ protocol version 2.12.11, which is what makes them wire-compatible.
   This is a statement about the C6 image only: the complementary **host
   driver from the same upstream repository IS linked into the RA8 image**, as
   the pinned `build.zig.zon` package `esp_hosted`, and is qualified separately in
-  [`esp-hosted-host.md`](esp-hosted-host.md).
+  [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md).
 
 ## Provenance
 
@@ -97,7 +97,7 @@ DO-178C Section 12.1.4 (previously developed software):
 - Host-side access is mediated through first-party RA8 code -- the port at
   `port/esp-hosted/` and the driver `libs/fw_c6link/`, both landed -- keeping
   one integration boundary. (Two bring-up applications still reach vendored
-  headers directly; see `esp-hosted-host.md`.)
+  headers directly; see `retired/esp-hosted-host.md`.)
 
 ## Deviations / patches
 
@@ -117,7 +117,7 @@ DO-178C Section 12.1.4 (previously developed software):
 ## CVE monitoring
 
 The pinned commit is recorded in the SBOM registry
-(`scripts/gen/sbom_registry.py`) with its upstream commit, so the weekly OSV scan
+(`tools/ra8_gen/src/sbom_registry.zig`) with its upstream commit, so the weekly OSV scan
 (`scripts/checks/osv_scan.sh`) issues a commit-range query for it against
 OSV.dev alongside the vendored SOUP.
 
@@ -132,6 +132,6 @@ OSV.dev alongside the vendored SOUP.
 
 ## See also
 
-- [`esp-hosted-host.md`](esp-hosted-host.md) -- the host-driver half, a
+- [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md) -- the host-driver half, a
   pinned `build.zig.zon` package (`esp_hosted`).
   -- the design-level architecture.

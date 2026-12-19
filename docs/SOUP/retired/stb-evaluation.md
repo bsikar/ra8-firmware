@@ -79,5 +79,5 @@ As part of the SOUP reduction review, `apps/shared_libs/third_party/stb/` was ev
 ## Bounded Changes Executed
 
 - Guard `#include "stb_image.h"` inside `#ifndef RA8_RABOOK_NO_RASTER` in `apps/shared_libs/fw_rabook_compile/src/fw_rabook_pipeline.c`, and remove the unneeded `apps/shared_libs/third_party/stb` include directory from `examples/ek_ra8d2/hw_pending/compile_on_m33/app.zon`.
-- Sync `docs/SOUP/stb.md` and `docs/SOUP/README.md` with the current Zig/C consumer paths and 2026-12-12 review record.
-- No files in `apps/shared_libs/third_party/stb/` were removed or altered, so `THIRD_PARTY_LICENSES.md`, `scripts/gen/sbom_registry.py`, and `docs/sbom/ra8-firmware.cdx.json` remain unchanged and verified via `scripts/gen/gen_sbom.py --check`.
+- Sync `docs/SOUP/retired/stb.md` and `docs/SOUP/README.md` with the current Zig/C consumer paths and 2026-12-12 review record.
+- No files in `apps/shared_libs/third_party/stb/` were removed or altered, so `THIRD_PARTY_LICENSES.md`, `tools/ra8_gen/src/sbom_registry.zig`, and `docs/sbom/ra8-firmware.cdx.json` remain unchanged and verified via `ra8_gen sbom --check`.

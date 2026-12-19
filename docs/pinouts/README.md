@@ -2,8 +2,8 @@
 
 Ball maps for every orderable RA8D2 and RA8P1 part number, parsed
 out of section 1.7 "Pin Lists" of the two group datasheets by
-`scripts/gen/gen_pinouts.py`. **These files are generated -- edit the
-generator, not the output.** `gen_pinouts.py --check` runs in CI, so
+`ra8_gen pinouts`. **These files are generated -- edit the
+generator, not the output.** `ra8_gen pinouts --check` runs in CI, so
 a datasheet revision that moves a ball cannot land without the
 reference moving with it.
 

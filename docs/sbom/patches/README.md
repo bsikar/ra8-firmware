@@ -41,6 +41,6 @@ patches.
    separate maintainer action; normal builds and CI provenance checks remain
    offline and reproducible.
 
-The registry derives vendored locations from `scripts/gen/sbom_registry.py`.
+The registry derives vendored locations from `tools/ra8_gen/src/sbom_registry.zig`.
 That includes a future explicitly registered `tools/<tool>/third_party/<dep>`
 component without teaching this checker a new hard-coded root.

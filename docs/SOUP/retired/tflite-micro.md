@@ -82,9 +82,9 @@ TFLite-micro does not stand alone; three of its build dependencies are pinned
 as their own `build.zig.zon` packages (each with its own SOUP doc and SBOM
 entry), not nested under this tree:
 
-- `flatbuffers` (`docs/SOUP/flatbuffers.md`) -- the `.tflite` model format.
-- `gemmlowp` (`docs/SOUP/gemmlowp.md`) -- fixed-point math for quantized kernels.
-- `ruy` (`docs/SOUP/ruy.md`) -- a profiler instrumentation stub header.
+- `flatbuffers` (`docs/SOUP/retired/flatbuffers.md`) -- the `.tflite` model format.
+- `gemmlowp` (`docs/SOUP/retired/gemmlowp.md`) -- fixed-point math for quantized kernels.
+- `ruy` (`docs/SOUP/retired/ruy.md`) -- a profiler instrumentation stub header.
 
 The Arm `ethos-u-core-driver` is deliberately NOT vendored: this project owns a
 first-party NPU driver (`libs/ra8_hal` `ra8_npu`) that the Ethos-U operator will

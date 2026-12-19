@@ -57,5 +57,5 @@ backed by the esp-hosted port's fixed ThreadX byte pool, carved once at init,
 which is what keeps the decode inside NASA Power of 10 Rule 3. Every unpacked
 message is freed on every path.
 
-`docs/SOUP/esp-hosted-host.md` records which vendored translation units are
+`docs/SOUP/retired/esp-hosted-host.md` records which vendored translation units are
 compiled and why the rest are not.

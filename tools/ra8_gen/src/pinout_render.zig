@@ -234,7 +234,7 @@ pub fn renderVariant(
         eq_rule,
         "",
         "GENERATED FILE -- DO NOT EDIT BY HAND.",
-        "  Regenerate with: python3 scripts/gen/gen_pinouts.py",
+        "  Regenerate with: zig build gen-tool && ./zig-out/bin/ra8_gen pinouts",
         "",
         try std.fmt.allocPrint(alloc, "Source : {s} Group Datasheet {s}, section 1.7", .{ group.name, group.doc_id }),
         try std.fmt.allocPrint(alloc, "         \"Pin Lists\", Table {s} \"Pin list for the {s} product\",", .{ table_str, kind_str }),
@@ -400,8 +400,8 @@ pub fn renderIndex(
         \\
         \\Ball maps for every orderable RA8D2 and RA8P1 part number, parsed
         \\out of section 1.7 "Pin Lists" of the two group datasheets by
-        \\`scripts/gen/gen_pinouts.py`. **These files are generated -- edit the
-        \\generator, not the output.** `gen_pinouts.py --check` runs in CI, so
+        \\`ra8_gen pinouts`. **These files are generated -- edit the
+        \\generator, not the output.** `ra8_gen pinouts --check` runs in CI, so
         \\a datasheet revision that moves a ball cannot land without the
         \\reference moving with it.
         \\

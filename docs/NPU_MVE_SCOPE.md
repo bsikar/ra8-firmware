@@ -144,6 +144,6 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) -- layered firmware architecture
   and freestanding runtime rules
 - [`docs/SOUP/vela.md`](SOUP/vela.md) and
-  [`docs/SOUP/tflite-micro.md`](SOUP/tflite-micro.md) -- offline compiler and
+  [`docs/SOUP/retired/tflite-micro.md`](SOUP/retired/tflite-micro.md) -- offline compiler and
   on-target runtime qualification records
 - [`docs/formats/NPU1.md`](formats/NPU1.md) -- `.npub` model container format
