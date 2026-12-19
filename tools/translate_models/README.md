@@ -72,3 +72,13 @@ verified byte-for-byte identical `.npub` SHA-256 digests across all four models:
 | `ko` | `1x48x256x3` | `2,446` | `2.09e-06` | CER float `0.0000` / int8 `0.0714` | `562.86` | `0` / `250` (`100%`) | `2,476,360 B` (`d8a71a6e...`) |
 | `zh` | `1x48x256x3` | `5,100` | `2.09e-06` | CER float `0.0000` / int8 `0.2000` | `572.69` | `0` / `322` (`100%`) | `2,854,016 B` (`19f0b89c...`) |
 | `ja` | `1x48x256x3` | `3,191` | `2.21e-06` | CER float `0.0000` / int8 `0.1538` | `445.48` | `0` / `355` (`100%`) | `2,140,812 B` (`b75eb14f...`) |
+
+## Windows RTX 5070 Local QAT + Vela 5.1.0 Verification (2026-12-19)
+
+- Reproducible environment: [`requirements-rtx5070.txt`](requirements-rtx5070.txt) + [`scripts/setup_rtx5070_venv.ps1`](scripts/setup_rtx5070_venv.ps1) (`torch==2.11.0+cu128`, `tensorflow==2.22.0`, `tf-keras==2.22.0`, `ai-edge-litert==2.5.0`, `onnx==1.24.0`, `onnxruntime==1.32.0`, `ethos-u-vela==5.1.0`, CUDA verified on `NVIDIA GeForce RTX 5070`).
+- Short CUDA INT8 fake-quantization helper (`src/qat_finetune.py`, 100 steps, seed 42, `cuda:0`):
+  - `det`: loss `0.693101 -> 0.417624` (`0.478s`)
+  - `ocr`: loss `4.167904 -> 3.777722` (`0.362s`)
+- Freshly rebuilt and verified with `src/vela_compat_check.py` (exact `libs/fw_npu/src/vela.zig` `NPU1` header, FNV-1a digest, bounds, and `OP_STOP`):
+  - `ra8_translate_det.npub`: `650,352 B`, 5 regions, `fnv1a=ok`, `cmd_words=2852`, `stop=True` (**PASS**)
+  - `ra8_translate_ja.npub`: `2,141,196 B`, 5 regions, `fnv1a=ok`, `cmd_words=63659`, `stop=True` (**PASS**)

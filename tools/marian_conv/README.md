@@ -58,3 +58,13 @@ python tools/marian_conv/src/marian_conv.py emit-golden --pair ko-en \
 pytest tools/marian_conv/tests/test_marian_conv.py
 zig build --build-file tools/marian_conv/zig_runner/build.zig test --summary all
 ```
+
+## Verified Real `ja-en` Conversion & Zig Runner Parity (2026-12-19)
+
+Converted from pinned Mozilla Bergamot v2.1 (`MPL-2.0`) on Windows and verified with `tools/marian_conv/zig_runner` (`--verify-payload`) on Linux:
+
+- `jaen.tmnt`: `53,414,428 B` (SHA-256 `93045bfbb9b9b5ae5cd7a49025472d22f575c91ddd9519072a8c580c05817a33`, `d=384, ffn=1536, enc=6, dec=4, vocab=64000, flags=0x1e, first_k=50`)
+- `jaen.tvoc`: `1,652,848 B` (SHA-256 `4273f8ffd3c1ca39c9943f04aefa7224afda1970c5063bec90e9ef7ccbe6eb55`)
+- `jaen.tslt`: `9,092,136 B` (SHA-256 `a379fe6447026eb534c96f344fc30a23fac2e306d0a6b6746341bfb870678919`)
+- Total `ja-en` OSPI footprint: `64,159,412 B` (~61.2 MiB)
+- `marian_zig_runner --verify-payload` on `"これはテストです。"` -> `"This is a test."` (`stopped_on_eos=true`, `weight_bytes_read=251639040`)
