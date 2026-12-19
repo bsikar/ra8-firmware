@@ -62,52 +62,53 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const arch_abi = b.createModule(.{
-        .root_source_file = b.path("src/arch_abi.zig"),
+    const arch_unit = b.createModule(.{
+        .root_source_file = b.path("src/arch.zig"),
         .target = target,
         .optimize = optimize,
     });
-    arch_abi.addImport("fault_classify", fault_classify);
-    arch_abi.addImport("fault_scb", fault_scb);
-    arch_abi.addImport("nvic", nvic);
-    arch_abi.addImport("systick_regs", systick_regs);
-    arch_abi.addImport("systick_reload", systick_reload);
+    arch_unit.addImport("fault_classify", fault_classify);
+    arch_unit.addImport("fault_scb", fault_scb);
+    arch_unit.addImport("nvic", nvic);
+    arch_unit.addImport("systick_regs", systick_regs);
+    arch_unit.addImport("systick_reload", systick_reload);
 
-    const scb_abi = b.createModule(.{
-        .root_source_file = b.path("src/scb_abi.zig"),
+    const scb_unit = b.createModule(.{
+        .root_source_file = b.path("src/scb.zig"),
         .target = target,
         .optimize = optimize,
     });
-    scb_abi.addImport("fault_scb", fault_scb);
+    scb_unit.addImport("fault_scb", fault_scb);
 
-    const systick_abi = b.createModule(.{
-        .root_source_file = b.path("src/systick_abi.zig"),
+    const systick_unit = b.createModule(.{
+        .root_source_file = b.path("src/systick.zig"),
         .target = target,
         .optimize = optimize,
     });
-    systick_abi.addImport("systick_reload", systick_reload);
-    systick_abi.addImport("systick_regs", systick_regs);
+    systick_unit.addImport("systick_reload", systick_reload);
+    systick_unit.addImport("systick_regs", systick_regs);
+    systick_unit.addImport("scb_unit", scb_unit);
 
-    const exception_abi = b.createModule(.{
-        .root_source_file = b.path("src/exception_abi.zig"),
+    const exception_unit = b.createModule(.{
+        .root_source_file = b.path("src/exception.zig"),
         .target = target,
         .optimize = optimize,
     });
-    exception_abi.addImport("fault_scb", fault_scb);
-    exception_abi.addImport("fault_record", fault_record);
-    exception_abi.addImport("fault_decode", fault_decode);
-    exception_abi.addImport("fault_halt", fault_halt);
+    exception_unit.addImport("fault_scb", fault_scb);
+    exception_unit.addImport("fault_record", fault_record);
+    exception_unit.addImport("fault_decode", fault_decode);
+    exception_unit.addImport("fault_halt", fault_halt);
 
-    const root = b.createModule(.{
+    const root = b.addModule("arch_armv8m", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
         .unwind_tables = unwind,
     });
-    root.addImport("arch_abi", arch_abi);
-    root.addImport("scb_abi", scb_abi);
-    root.addImport("systick_abi", systick_abi);
-    root.addImport("exception_abi", exception_abi);
+    root.addImport("arch_unit", arch_unit);
+    root.addImport("scb_unit", scb_unit);
+    root.addImport("systick_unit", systick_unit);
+    root.addImport("exception_unit", exception_unit);
 
     const library = b.addLibrary(.{
         .name = "ra8_arch",
@@ -133,7 +134,7 @@ pub fn build(b: *std.Build) void {
     arch_tests.addImport("nvic", nvic);
     arch_tests.addImport("fault_classify", fault_classify);
     arch_tests.addImport("fault_scb", fault_scb);
-    arch_tests.addImport("arch_abi", arch_abi);
+    arch_tests.addImport("arch_unit", arch_unit);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = arch_tests })).step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);

@@ -5,12 +5,11 @@
 
 const std = @import("std");
 const stub = @import("clock_stub");
-const abi = @import("clock_stub_abi");
-const ops = @import("clock_stub_ops_abi");
+const abi = @import("clock_stub_unit");
+const ops = @import("clock_stub_ops");
 
 const Err = abi.Err;
 const Module = abi.Module;
-
 
 fn module(kind: u8, index: u8) Module {
     return .{ .kind = kind, .index = index };
@@ -102,7 +101,6 @@ test "the stub iface is one singleton the facade can borrow" {
 }
 
 test "the bind convenience hands the facade the stub ops" {
-
     var h: ops.Handle = .{ .iface = null, .ctx = null, .bound = false };
     try std.testing.expectEqual(Err.ok, ops.fw_clock_stub_bind(&h));
     try std.testing.expect(h.bound);

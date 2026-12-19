@@ -48,7 +48,7 @@
 //!     is latched in `g_tz_jump_ns_err` and boot falls back to the S-side
 //!     `main()`.
 //!
-//! Ported from ns_usb_handoff/trustzone_init.c (RA8FW-365).
+//! (RA8FW-365).
 
 const boot_options = @import("boot_options");
 
@@ -121,7 +121,7 @@ const err_invalid_state: u16 = 0x104;
 const err_busy: u16 = 0x109;
 
 // ---------------------------------------------------------------------------
-// Secure HAL / driver surface. `ra8_err_t` is `enum : uint16_t` at the C ABI.
+// Secure HAL / driver surface. `ra8_err_t` is `enum : uint16_t` at the ABI.
 // ---------------------------------------------------------------------------
 
 extern fn ra8_tz_partition_apply(partition: *const TzPartition) callconv(.c) ErrCode;
@@ -133,7 +133,7 @@ extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) ErrCode;
 extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) ErrCode;
 extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: *const u32) callconv(.c) ErrCode;
 
-/// The C ABI shapes of the shared TrustZone-partition descriptors
+/// The ABI shapes of the shared TrustZone-partition descriptors
 /// (ra8_sau.h / ra8_tz_partition.h): a region is base + 32-byte-quantised
 /// size + attribute, and the partition carries the SAU region table, the
 /// four per-bank Secure boundaries, the region count and the ALLNS bit.

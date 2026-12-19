@@ -4,7 +4,7 @@
 //! NSC veneers: Secure ULPT0-timed deep-idle / Software Standby gateway.
 
 const nsc_options = @import("nsc_options");
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCLPM";
@@ -17,12 +17,16 @@ const hal_abi = @import("ra8_hal").abi;
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
 const ra8_lpm_prcr_unlock = hal_abi.ra8_lpm_prcr_unlock;
 const ra8_lpm_prcr_relock = hal_abi.ra8_lpm_prcr_relock;
-fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err { return hal_abi.ra8_lpm_init(cfg); }
+fn ra8_lpm_init(cfg: *const abi.LpmConfig) abi.Err {
+    return hal_abi.ra8_lpm_init(cfg);
+}
 const ra8_lpm_ulpt_wake_prepare = hal_abi.ra8_lpm_ulpt_wake_prepare;
 const ra8_lpm_ulpt_ms_to_ticks = hal_abi.ra8_lpm_ulpt_ms_to_ticks;
 const ra8_lpm_ulpt_standby_ticks = hal_abi.ra8_lpm_ulpt_standby_ticks;
 const ra8_lpm_ulpt_wake_disarm = hal_abi.ra8_lpm_ulpt_wake_disarm;
-fn ra8_board_uart_console_flush() abi.Err { return @intCast(board_abi.ra8_board_uart_console_flush()); }
+fn ra8_board_uart_console_flush() abi.Err {
+    return @intCast(board_abi.ra8_board_uart_console_flush());
+}
 
 var s_nsc_lpm_ready: bool = false;
 var s_nsc_lpm_wake_count: u32 = 0;

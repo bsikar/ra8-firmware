@@ -156,8 +156,12 @@ pub const dsi_config = DsiConfig{
 };
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_mipi_phy_init(cfg: *const PhyConfig) ErrCode { return hal_abi.ra8_mipi_phy_init(cfg); }
-fn ra8_mipi_dsi_init(cfg: *const DsiConfig) ErrCode { return hal_abi.ra8_mipi_dsi_init(cfg); }
+fn ra8_mipi_phy_init(cfg: *const PhyConfig) ErrCode {
+    return hal_abi.ra8_mipi_phy_init(cfg);
+}
+fn ra8_mipi_dsi_init(cfg: *const DsiConfig) ErrCode {
+    return hal_abi.ra8_mipi_dsi_init(cfg);
+}
 const ra8_mipi_dsi_hs_clock_start = hal_abi.ra8_mipi_dsi_hs_clock_start;
 
 /// PHY, then the DSI link layer, then the HS clock; the first failure is

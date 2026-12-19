@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) void {
     });
 
     const map_abi = b.createModule(.{
-        .root_source_file = b.path("src/clock_map_abi.zig"),
+        .root_source_file = b.path("src/clock_map.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -43,19 +43,19 @@ pub fn build(b: *std.Build) void {
 
     const ops_abi = b.createModule(.{
         .imports = &.{ .{ .name = "fw_if_api", .module = fw_if_api_mod }, .{ .name = "ra8_hal", .module = ra8_hal_mod } },
-        .root_source_file = b.path("src/clock_ops_abi.zig"),
+        .root_source_file = b.path("src/clock_ops.zig"),
         .target = target,
         .optimize = optimize,
     });
-    ops_abi.addImport("clock_map_abi", map_abi);
+    ops_abi.addImport("clock_map_unit", map_abi);
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
-    root_module.addImport("clock_map_abi", map_abi);
-    root_module.addImport("clock_ops_abi", ops_abi);
+    root_module.addImport("clock_map_unit", map_abi);
+    root_module.addImport("clock_ops_unit", ops_abi);
 
     root_module.addImport("clock_map", clock_map);
 

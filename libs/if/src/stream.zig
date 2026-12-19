@@ -20,13 +20,13 @@ pub const WriteFn = *const fn (
 
 pub const FlushFn = *const fn (ctx: ?*anyopaque) callconv(.c) u16;
 
-/// C ABI layout of `struct ra8_io_stream_iface`.
+/// ABI layout of `struct ra8_io_stream_iface`.
 pub const Iface = extern struct {
     write: ?WriteFn = null,
     flush: ?FlushFn = null,
 };
 
-/// C ABI layout of `ra8_io_stream_t`.
+/// ABI layout of `ra8_io_stream_t`.
 pub const Stream = extern struct {
     iface: ?*const Iface = null,
     ctx: ?*anyopaque = null,

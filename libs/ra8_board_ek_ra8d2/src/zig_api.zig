@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure Zig facade over the `ra8_board_ek_ra8d2` static archive. Exposes types,
-//! constants, and C ABI extern bindings for board surfaces whose C headers have
+//! constants, and ABI extern bindings for board surfaces whose C headers have
 //! been retired.
 
 const gpt_types = @import("internal/gpt_types.zig");

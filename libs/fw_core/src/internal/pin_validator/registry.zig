@@ -5,7 +5,7 @@
 //! configure the same physical pin without the second one being told.
 //!
 //! Pure logic. No MMIO, no logging, no C types. The membrane in
-//! `src/pin_validator_abi.zig` puts the `ra8_err_t` contract back on and
+//! `src/pin_validator.zig` puts the `ra8_err_t` contract back on and
 //! does the logging the C did.
 
 const std = @import("std");

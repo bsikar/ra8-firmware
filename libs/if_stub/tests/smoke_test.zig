@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const fw_if_api = @import("fw_if_api");
-const clock_stub_abi = @import("clock_stub_abi");
+const clock_stub_abi = @import("clock_stub_unit");
 
 comptime {
     // clock_stub_smoke

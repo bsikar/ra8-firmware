@@ -1,369 +1,368 @@
 {
   "test_roots": [
-    "tests/alloc_abi_test.zig",
-    "tests/attr_abi_test.zig",
-    "tests/check_abi_test.zig",
-    "tests/dir_erase_abi_test.zig",
-    "tests/dir_run_abi_test.zig",
-    "tests/dir_write_abi_test.zig",
-    "tests/dirmk_abi_test.zig",
-    "tests/exfat_dir_abi_test.zig",
-    "tests/exfat_fmt_abi_test.zig",
-    "tests/exfat_label_abi_test.zig",
-    "tests/exfat_mutate_abi_test.zig",
-    "tests/exfat_openw_abi_test.zig",
-    "tests/exfat_read_abi_test.zig",
-    "tests/exfat_stream_abi_test.zig",
-    "tests/exfat_write_abi_test.zig",
-    "tests/fat_bytes_abi_test.zig",
-    "tests/fat_core_abi_test.zig",
-    "tests/fat_dir_abi_test.zig",
-    "tests/fat_entry_abi_test.zig",
-    "tests/fat_fileio_abi_test.zig",
-    "tests/fat_mount_abi_test.zig",
-    "tests/fat_state_abi_test.zig",
-    "tests/file_abi_test.zig",
-    "tests/fmt_abi_test.zig",
-    "tests/free_chain_abi_test.zig",
-    "tests/gpt_abi_test.zig",
-    "tests/label_abi_test.zig",
-    "tests/lfn_abi_test.zig",
-    "tests/lfn_find_abi_test.zig",
-    "tests/lock_abi_test.zig",
-    "tests/prim_abi_test.zig",
-    "tests/resolve_abi_test.zig",
-    "tests/space_abi_test.zig",
-    "tests/stat_abi_test.zig",
-    "tests/time_abi_test.zig",
-    "tests/upcase_abi_test.zig",
-    "tests/utf_abi_test.zig",
-    "tests/utime_abi_test.zig"
+    "tests/alloc_test.zig",
+    "tests/attr_test.zig",
+    "tests/check_test.zig",
+    "tests/dir_erase_test.zig",
+    "tests/dir_run_test.zig",
+    "tests/dir_write_test.zig",
+    "tests/dirmk_test.zig",
+    "tests/exfat_dir_test.zig",
+    "tests/exfat_fmt_test.zig",
+    "tests/exfat_label_test.zig",
+    "tests/exfat_mutate_test.zig",
+    "tests/exfat_openw_test.zig",
+    "tests/exfat_read_test.zig",
+    "tests/exfat_stream_test.zig",
+    "tests/exfat_write_test.zig",
+    "tests/fat_bytes_test.zig",
+    "tests/fat_core_test.zig",
+    "tests/fat_dir_test.zig",
+    "tests/fat_entry_test.zig",
+    "tests/fat_fileio_test.zig",
+    "tests/fat_mount_test.zig",
+    "tests/fat_state_test.zig",
+    "tests/file_test.zig",
+    "tests/fmt_test.zig",
+    "tests/free_chain_test.zig",
+    "tests/gpt_test.zig",
+    "tests/label_test.zig",
+    "tests/lfn_test.zig",
+    "tests/lfn_find_test.zig",
+    "tests/lock_test.zig",
+    "tests/prim_test.zig",
+    "tests/resolve_test.zig",
+    "tests/space_test.zig",
+    "tests/stat_test.zig",
+    "tests/time_test.zig",
+    "tests/upcase_test.zig",
+    "tests/utf_test.zig",
+    "tests/utime_test.zig"
   ],
   "covered_sources": [
-    "src/fs_c.zig",
-    "src/ra8_fs_alloc_abi.zig",
-    "src/ra8_fs_attr_abi.zig",
-    "src/ra8_fs_check_abi.zig",
-    "src/ra8_fs_dir_erase_abi.zig",
-    "src/ra8_fs_dir_run_abi.zig",
-    "src/ra8_fs_dir_walk_abi.zig",
-    "src/ra8_fs_dir_write_abi.zig",
-    "src/ra8_fs_dirmk_abi.zig",
-    "src/ra8_fs_exfat_dir_abi.zig",
-    "src/ra8_fs_exfat_fmt_abi.zig",
-    "src/ra8_fs_exfat_hash_abi.zig",
-    "src/ra8_fs_exfat_label_abi.zig",
-    "src/ra8_fs_exfat_mutate_abi.zig",
-    "src/ra8_fs_exfat_openw_abi.zig",
-    "src/ra8_fs_exfat_read_abi.zig",
-    "src/ra8_fs_exfat_stream_abi.zig",
-    "src/ra8_fs_exfat_write_abi.zig",
-    "src/ra8_fs_fat_bytes_abi.zig",
-    "src/ra8_fs_fat_core_abi.zig",
-    "src/ra8_fs_fat_dir_abi.zig",
-    "src/ra8_fs_fat_entry_abi.zig",
-    "src/ra8_fs_fat_fileio_abi.zig",
-    "src/ra8_fs_fat_mount_abi.zig",
-    "src/ra8_fs_fat_prim_abi.zig",
-    "src/ra8_fs_fat_state_abi.zig",
-    "src/ra8_fs_file_abi.zig",
-    "src/ra8_fs_fmt_abi.zig",
-    "src/ra8_fs_free_chain_abi.zig",
-    "src/ra8_fs_gpt_abi.zig",
-    "src/ra8_fs_label_abi.zig",
-    "src/ra8_fs_lfn_abi.zig",
-    "src/ra8_fs_lfn_find_abi.zig",
-    "src/ra8_fs_lock_abi.zig",
-    "src/ra8_fs_resolve_abi.zig",
-    "src/ra8_fs_space_abi.zig",
-    "src/ra8_fs_stat_abi.zig",
-    "src/ra8_fs_time_abi.zig",
-    "src/ra8_fs_trunc_abi.zig",
-    "src/ra8_fs_upcase_abi.zig",
-    "src/ra8_fs_utf_abi.zig",
-    "src/ra8_fs_utime_abi.zig",
+    "src/ra8_fs_alloc.zig",
+    "src/ra8_fs_attr.zig",
+    "src/ra8_fs_check.zig",
+    "src/ra8_fs_dir_erase.zig",
+    "src/ra8_fs_dir_run.zig",
+    "src/ra8_fs_dir_walk.zig",
+    "src/ra8_fs_dir_write.zig",
+    "src/ra8_fs_dirmk.zig",
+    "src/ra8_fs_exfat_dir.zig",
+    "src/ra8_fs_exfat_fmt.zig",
+    "src/ra8_fs_exfat_hash.zig",
+    "src/ra8_fs_exfat_label.zig",
+    "src/ra8_fs_exfat_mutate.zig",
+    "src/ra8_fs_exfat_openw.zig",
+    "src/ra8_fs_exfat_read.zig",
+    "src/ra8_fs_exfat_stream.zig",
+    "src/ra8_fs_exfat_write.zig",
+    "src/ra8_fs_fat_bytes.zig",
+    "src/ra8_fs_fat_core.zig",
+    "src/ra8_fs_fat_dir.zig",
+    "src/ra8_fs_fat_entry.zig",
+    "src/ra8_fs_fat_fileio.zig",
+    "src/ra8_fs_fat_mount.zig",
+    "src/ra8_fs_fat_prim.zig",
+    "src/ra8_fs_fat_state.zig",
+    "src/ra8_fs_file.zig",
+    "src/ra8_fs_fmt.zig",
+    "src/ra8_fs_free_chain.zig",
+    "src/ra8_fs_gpt.zig",
+    "src/ra8_fs_label.zig",
+    "src/ra8_fs_lfn.zig",
+    "src/ra8_fs_lfn_find.zig",
+    "src/ra8_fs_lock.zig",
+    "src/ra8_fs_resolve.zig",
+    "src/ra8_fs_space.zig",
+    "src/ra8_fs_stat.zig",
+    "src/ra8_fs_time.zig",
+    "src/ra8_fs_trunc.zig",
+    "src/ra8_fs_upcase.zig",
+    "src/ra8_fs_utf.zig",
+    "src/ra8_fs_utime.zig",
     "src/root.zig",
     "src/standalone_fs_h.zig",
     "src/standalone_fs_types.zig",
-    "tests/alloc_abi_test.zig",
-    "tests/attr_abi_test.zig",
-    "tests/check_abi_test.zig",
-    "tests/dir_erase_abi_test.zig",
-    "tests/dir_run_abi_test.zig",
-    "tests/dir_write_abi_test.zig",
-    "tests/dirmk_abi_test.zig",
-    "tests/exfat_dir_abi_test.zig",
-    "tests/exfat_fmt_abi_test.zig",
-    "tests/exfat_label_abi_test.zig",
-    "tests/exfat_mutate_abi_test.zig",
-    "tests/exfat_openw_abi_test.zig",
-    "tests/exfat_read_abi_test.zig",
-    "tests/exfat_stream_abi_test.zig",
-    "tests/exfat_write_abi_test.zig",
-    "tests/fat_bytes_abi_test.zig",
-    "tests/fat_core_abi_test.zig",
-    "tests/fat_dir_abi_test.zig",
-    "tests/fat_entry_abi_test.zig",
-    "tests/fat_fileio_abi_test.zig",
-    "tests/fat_mount_abi_test.zig",
-    "tests/fat_state_abi_test.zig",
-    "tests/file_abi_test.zig",
-    "tests/fmt_abi_test.zig",
-    "tests/free_chain_abi_test.zig",
+    "tests/alloc_test.zig",
+    "tests/attr_test.zig",
+    "tests/check_test.zig",
+    "tests/dir_erase_test.zig",
+    "tests/dir_run_test.zig",
+    "tests/dir_write_test.zig",
+    "tests/dirmk_test.zig",
+    "tests/exfat_dir_test.zig",
+    "tests/exfat_fmt_test.zig",
+    "tests/exfat_label_test.zig",
+    "tests/exfat_mutate_test.zig",
+    "tests/exfat_openw_test.zig",
+    "tests/exfat_read_test.zig",
+    "tests/exfat_stream_test.zig",
+    "tests/exfat_write_test.zig",
+    "tests/fat_bytes_test.zig",
+    "tests/fat_core_test.zig",
+    "tests/fat_dir_test.zig",
+    "tests/fat_entry_test.zig",
+    "tests/fat_fileio_test.zig",
+    "tests/fat_mount_test.zig",
+    "tests/fat_state_test.zig",
+    "tests/file_test.zig",
+    "tests/fmt_test.zig",
+    "tests/free_chain_test.zig",
     "tests/fs_walker_fake.zig",
-    "tests/gpt_abi_test.zig",
-    "tests/label_abi_test.zig",
-    "tests/lfn_abi_test.zig",
-    "tests/lfn_find_abi_test.zig",
-    "tests/lock_abi_test.zig",
-    "tests/prim_abi_test.zig",
-    "tests/resolve_abi_test.zig",
-    "tests/space_abi_test.zig",
-    "tests/stat_abi_test.zig",
-    "tests/time_abi_test.zig",
-    "tests/upcase_abi_test.zig",
-    "tests/utf_abi_test.zig",
-    "tests/utime_abi_test.zig"
+    "tests/gpt_test.zig",
+    "tests/label_test.zig",
+    "tests/lfn_test.zig",
+    "tests/lfn_find_test.zig",
+    "tests/lock_test.zig",
+    "tests/prim_test.zig",
+    "tests/resolve_test.zig",
+    "tests/space_test.zig",
+    "tests/stat_test.zig",
+    "tests/time_test.zig",
+    "tests/upcase_test.zig",
+    "tests/utf_test.zig",
+    "tests/utime_test.zig"
   ],
   "standalone_source_args": {
-    "src/ra8_fs_alloc_abi.zig": [
+    "src/ra8_fs_alloc.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_alloc_abi.zig",
+      "-Mroot=src/ra8_fs_alloc.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_attr_abi.zig": [
+    "src/ra8_fs_attr.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_attr_abi.zig",
+      "-Mroot=src/ra8_fs_attr.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_check_abi.zig": [
+    "src/ra8_fs_check.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_check_abi.zig",
+      "-Mroot=src/ra8_fs_check.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_dir_erase_abi.zig": [
+    "src/ra8_fs_dir_erase.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_dir_erase_abi.zig",
+      "-Mroot=src/ra8_fs_dir_erase.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_dir_run_abi.zig": [
+    "src/ra8_fs_dir_run.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_dir_run_abi.zig",
+      "-Mroot=src/ra8_fs_dir_run.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_dir_walk_abi.zig": [
+    "src/ra8_fs_dir_walk.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_dir_walk_abi.zig",
+      "-Mroot=src/ra8_fs_dir_walk.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_dir_write_abi.zig": [
+    "src/ra8_fs_dir_write.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_dir_write_abi.zig",
+      "-Mroot=src/ra8_fs_dir_write.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_dirmk_abi.zig": [
+    "src/ra8_fs_dirmk.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_dirmk_abi.zig",
+      "-Mroot=src/ra8_fs_dirmk.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_dir_abi.zig": [
+    "src/ra8_fs_exfat_dir.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_dir_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_dir.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_fmt_abi.zig": [
+    "src/ra8_fs_exfat_fmt.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_fmt_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_fmt.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_hash_abi.zig": [
+    "src/ra8_fs_exfat_hash.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_hash_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_hash.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_label_abi.zig": [
+    "src/ra8_fs_exfat_label.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_label_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_label.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_mutate_abi.zig": [
+    "src/ra8_fs_exfat_mutate.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_mutate_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_mutate.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_openw_abi.zig": [
+    "src/ra8_fs_exfat_openw.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_openw_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_openw.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_read_abi.zig": [
+    "src/ra8_fs_exfat_read.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_read_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_read.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_stream_abi.zig": [
+    "src/ra8_fs_exfat_stream.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_stream_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_stream.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_exfat_write_abi.zig": [
+    "src/ra8_fs_exfat_write.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_exfat_write_abi.zig",
+      "-Mroot=src/ra8_fs_exfat_write.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_bytes_abi.zig": [
+    "src/ra8_fs_fat_bytes.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_bytes_abi.zig",
+      "-Mroot=src/ra8_fs_fat_bytes.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_core_abi.zig": [
+    "src/ra8_fs_fat_core.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_core_abi.zig",
+      "-Mroot=src/ra8_fs_fat_core.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_dir_abi.zig": [
+    "src/ra8_fs_fat_dir.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_dir_abi.zig",
+      "-Mroot=src/ra8_fs_fat_dir.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_entry_abi.zig": [
+    "src/ra8_fs_fat_entry.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_entry_abi.zig",
+      "-Mroot=src/ra8_fs_fat_entry.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_fileio_abi.zig": [
+    "src/ra8_fs_fat_fileio.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_fileio_abi.zig",
+      "-Mroot=src/ra8_fs_fat_fileio.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_mount_abi.zig": [
+    "src/ra8_fs_fat_mount.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_mount_abi.zig",
+      "-Mroot=src/ra8_fs_fat_mount.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_prim_abi.zig": [
+    "src/ra8_fs_fat_prim.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_prim_abi.zig",
+      "-Mroot=src/ra8_fs_fat_prim.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fat_state_abi.zig": [
+    "src/ra8_fs_fat_state.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fat_state_abi.zig",
+      "-Mroot=src/ra8_fs_fat_state.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_file_abi.zig": [
+    "src/ra8_fs_file.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_file_abi.zig",
+      "-Mroot=src/ra8_fs_file.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_fmt_abi.zig": [
+    "src/ra8_fs_fmt.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_fmt_abi.zig",
+      "-Mroot=src/ra8_fs_fmt.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_free_chain_abi.zig": [
+    "src/ra8_fs_free_chain.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_free_chain_abi.zig",
+      "-Mroot=src/ra8_fs_free_chain.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_gpt_abi.zig": [
+    "src/ra8_fs_gpt.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_gpt_abi.zig",
+      "-Mroot=src/ra8_fs_gpt.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_label_abi.zig": [
+    "src/ra8_fs_label.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_label_abi.zig",
+      "-Mroot=src/ra8_fs_label.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_lfn_abi.zig": [
+    "src/ra8_fs_lfn.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_lfn_abi.zig",
+      "-Mroot=src/ra8_fs_lfn.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_lfn_find_abi.zig": [
+    "src/ra8_fs_lfn_find.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_lfn_find_abi.zig",
+      "-Mroot=src/ra8_fs_lfn_find.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_resolve_abi.zig": [
+    "src/ra8_fs_resolve.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_resolve_abi.zig",
+      "-Mroot=src/ra8_fs_resolve.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_space_abi.zig": [
+    "src/ra8_fs_space.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_space_abi.zig",
+      "-Mroot=src/ra8_fs_space.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_stat_abi.zig": [
+    "src/ra8_fs_stat.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_stat_abi.zig",
+      "-Mroot=src/ra8_fs_stat.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_time_abi.zig": [
+    "src/ra8_fs_time.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_time_abi.zig",
+      "-Mroot=src/ra8_fs_time.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_trunc_abi.zig": [
+    "src/ra8_fs_trunc.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_trunc_abi.zig",
+      "-Mroot=src/ra8_fs_trunc.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_upcase_abi.zig": [
+    "src/ra8_fs_upcase.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_upcase_abi.zig",
+      "-Mroot=src/ra8_fs_upcase.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_utf_abi.zig": [
+    "src/ra8_fs_utf.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_utf_abi.zig",
+      "-Mroot=src/ra8_fs_utf.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
-    "src/ra8_fs_utime_abi.zig": [
+    "src/ra8_fs_utime.zig": [
       "--dep",
       "fs_h",
-      "-Mroot=src/ra8_fs_utime_abi.zig",
+      "-Mroot=src/ra8_fs_utime.zig",
       "-Mfs_h=src/standalone_fs_h.zig"
     ],
     "src/root.zig": [

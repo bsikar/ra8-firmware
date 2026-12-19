@@ -6,8 +6,8 @@
 //! in the archive.
 
 comptime {
-    _ = @import("clock_map_abi");
-    _ = @import("clock_ops_abi");
+    _ = @import("clock_map_unit");
+    _ = @import("clock_ops_unit");
 }
 
 test {

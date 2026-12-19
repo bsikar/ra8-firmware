@@ -5,12 +5,12 @@
 //! surface in so the static archive carries it; the internal modules are
 //! reached through there, not from here.
 
-pub const abi = @import("ra8_board_ek_ra8d2_abi.zig");
-pub const gpt_abi = @import("ra8_board_ek_ra8d2_gpt_abi.zig");
-pub const mipi_panel_abi = @import("ra8_board_ek_ra8d2_mipi_panel_abi.zig");
+pub const board = @import("board.zig");
+pub const board_gpt = @import("board_gpt.zig");
+pub const board_mipi_panel = @import("board_mipi_panel.zig");
 
 comptime {
-    _ = abi;
-    _ = gpt_abi;
-    _ = mipi_panel_abi;
+    _ = board;
+    _ = board_gpt;
+    _ = board_mipi_panel;
 }

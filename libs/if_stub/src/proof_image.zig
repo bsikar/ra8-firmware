@@ -12,15 +12,15 @@
 //! facade's dispatch, so a symbol missing from the image is a link error, not
 //! a silent hole. The facade is imported rather than redeclared: its export
 //! functions are emitted because the proof calls them, and the stub binds
-//! resolve against those same exports through the C ABI.
+//! resolve against those same exports through the ABI.
 //!
 //! This is a proof, not a product surface: it builds only for freestanding
 //! targets, it carries its own `_start`, and no consumer links it.
 
-const clock_ops = @import("clock_stub_ops_abi");
-const rng_abi = @import("rng_stub_abi");
-const gpio_abi = @import("gpio_stub_abi");
-const uart_abi = @import("uart_stub_abi");
+const clock_ops = @import("clock_stub_ops");
+const rng_abi = @import("rng_stub_unit");
+const gpio_abi = @import("gpio_stub_unit");
+const uart_abi = @import("uart_stub_unit");
 const i2c_ops_stub = @import("i2c_bus_ops_stub");
 const spi_ops_stub = @import("spi_bus_ops_stub");
 const blockdev_stub = @import("blockdev_stub");

@@ -3,7 +3,7 @@
 //!
 //! NSC veneer: secure-side logging.
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCLOG";

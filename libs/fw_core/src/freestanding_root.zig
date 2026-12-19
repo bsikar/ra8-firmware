@@ -11,5 +11,5 @@
 //! can link unconditionally.
 
 comptime {
-    _ = @import("freestanding_abi");
+    _ = @import("freestanding_unit");
 }

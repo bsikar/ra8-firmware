@@ -3,7 +3,7 @@
 //!
 //! NSC veneer: ethernet frame TX / RX + `ra8_nsc_eth_bind` seam.
 
-const abi = @import("internal/abi.zig");
+const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCETH";

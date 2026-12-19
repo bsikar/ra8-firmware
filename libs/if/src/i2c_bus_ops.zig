@@ -29,7 +29,7 @@ pub const TransferFn = *const fn (
     rd_len: u32,
 ) callconv(.c) u16;
 
-/// C ABI layout of `ra8_i2c_bus_ops_t`: write, read, transfer, ctx.
+/// ABI layout of `ra8_i2c_bus_ops_t`: write, read, transfer, ctx.
 pub const BusOps = extern struct {
     write: ?WriteFn = null,
     read: ?ReadFn = null,
