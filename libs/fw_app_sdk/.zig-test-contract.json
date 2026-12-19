@@ -1,0 +1,22 @@
+{
+  "test_roots": [
+    "tests/sdk_test.zig",
+    "tests/samples_test.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/manifest.zig",
+    "src/syscall.zig",
+    "src/gfx.zig",
+    "src/input.zig",
+    "src/storage.zig",
+    "src/arm_entry.zig",
+    "src/apps/calculator.zig",
+    "src/apps/game_2048.zig",
+    "src/apps/pomodoro.zig",
+    "src/apps/hex_viewer.zig",
+    "tests/sdk_test.zig",
+    "tests/samples_test.zig"
+  ],
+  "minimum_tests": 6
+}

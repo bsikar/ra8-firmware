@@ -21,6 +21,11 @@ pub fn build(b: *std.Build) void {
     _ = b.addModule("ed25519_backend", .{ .root_source_file = b.path("src/internal/ed25519_backend.zig") });
     _ = b.addModule("app_resident", .{ .root_source_file = b.path("src/internal/app_resident.zig") });
     _ = b.addModule("app_api", .{ .root_source_file = b.path("src/internal/api/module.zig") });
+    _ = b.addModule("package_v3", .{ .root_source_file = b.path("src/internal/package_v3.zig") });
+    _ = b.addModule("syscall_compat", .{ .root_source_file = b.path("src/internal/syscall_compat.zig") });
+    _ = b.addModule("slot_installer", .{ .root_source_file = b.path("src/internal/slot_installer.zig") });
+    _ = b.addModule("watchdog_supervisor", .{ .root_source_file = b.path("src/internal/watchdog_supervisor.zig") });
+    _ = b.addModule("app_runtime", .{ .root_source_file = b.path("src/internal/app_runtime.zig") });
 
     const library_module = b.createModule(.{
         .imports = &.{.{ .name = "fw_core", .module = core_mod }},
@@ -188,6 +193,41 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(ed25519_backend_tests).step);
     for (module_pack_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
     for (app_api_tests) |compile| test_step.dependOn(&b.addRunArtifact(compile).step);
+    // Extended v3 package, syscall ABI skew, dual-slot installer, watchdog
+    // supervisor, and lifecycle integration suites (RA8FW-1803..1809).
+    const app_runtime_module = b.createModule(.{
+        .root_source_file = b.path("src/internal/app_runtime.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    inline for (.{
+        "src/internal/package_v3.zig",
+        "src/internal/syscall_compat.zig",
+        "src/internal/slot_installer.zig",
+        "src/internal/watchdog_supervisor.zig",
+    }) |src_path| {
+        const unit = b.addTest(.{
+            .root_module = b.createModule(.{
+                .root_source_file = b.path(src_path),
+                .target = target,
+                .optimize = optimize,
+            }),
+        });
+        test_step.dependOn(&b.addRunArtifact(unit).step);
+    }
+    inline for (.{
+        "tests/abi_version_skew_test.zig",
+        "tests/app_lifecycle_integration_test.zig",
+    }) |test_path| {
+        const tm = b.createModule(.{
+            .root_source_file = b.path(test_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        tm.addImport("app_runtime", app_runtime_module);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm })).step);
+    }
+
     // The tool must at least build on every test run.
     test_step.dependOn(&pack_tool.step);
 }
