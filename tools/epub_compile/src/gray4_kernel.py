@@ -46,8 +46,8 @@ _NIB_SHIFT = 4  # Even pixel occupies the high nibble.
 _NIB_PER_BYTE = 2  # Pixels packed per output byte.
 
 # RGB -> gray8 luma coefficients (mirror stbi__compute_y in
-# apps/shared_libs/third_party/stb/stb_image.h). The DEVICE decodes every raster with
-# stb_image at req_comp=1, so the host MUST fold colour the same way or the same
+# retired stb_image.h, now implemented in pure-Zig libs/fw_imgdec). The DEVICE decodes
+# every raster with req_comp=1, so the host MUST fold colour the same way or the same
 # source compiles to different .rabook bytes host-vs-device. These
 # are stb's exact integer weights and its truncating >>8 -- NOT PIL's ITU-R
 # 601-2 convert("L"), which rounds and weights green/blue differently and so
@@ -62,7 +62,7 @@ def stb_compute_y(r: int, g: int, b: int) -> int:
     """Fold one RGB triple to an 8-bit gray value, byte-identical to stb_image.
 
     Exact mirror of ``stbi__compute_y`` in
-    ``apps/shared_libs/third_party/stb/stb_image.h``:
+    retired ``stb_image.h`` (now pure-Zig ``libs/fw_imgdec``):
     ``(r*77 + g*150 + b*29) >> 8`` with a truncating shift. This is the single
     host luma the device shares; using PIL's ``convert("L")`` here instead would
     diverge from the on-device stb decode on most colour inputs.

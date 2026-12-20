@@ -14,7 +14,7 @@ const internal = @import("internal_types");
 const k_cbs_codec_input_bytes: u32 = 4096;
 const k_cbs_codec_window_bits: c_int = 15;
 
-// Vendored miniz surface (apps/shared_libs/third_party/miniz/miniz.h).
+// Deflate constants matching the retired miniz API surface (now pure-Zig fw_deflate).
 const MZ_FALSE: c_int = 0;
 const MZ_TRUE: c_int = 1;
 const MZ_DEFAULT_STRATEGY: c_int = 0;

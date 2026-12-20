@@ -11,7 +11,7 @@
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
-//!   test-soup             Compile vendored third-party C (xz-embedded) and run its C suite
+//!   test-soup             Run pure-Zig replacement suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
 //!   netxduo-host          Compile first-party POSIX ThreadX compat + NetX Duo and run ra8_ipif
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
 //!   txm-hello-m33         Build the hello-world ThreadX module for CPU1 as arm/txm_hello_m33.elf
@@ -215,7 +215,7 @@ pub fn build(b: *std.Build) void {
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
 
-    const soup_step = b.step("test-soup", "Compile vendored third-party SOUP (xz-embedded, libwebp, miniz, stb) and run their suites");
+    const soup_step = b.step("test-soup", "Run pure-Zig replacement suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
     vendored_soup.addSuite(b, soup_step, target, optimize);
     test_step.dependOn(soup_step);
 
@@ -493,29 +493,6 @@ fn thumb_freestanding_target(
 
 fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
     var candidates: std.ArrayList(compile_db.Entry) = .empty;
-
-    // --- the vendored slice ----------------------------------------
-    // Three bars, in the order vendored_soup.addSuite passes them: the vendored TUs
-    // with the narrow SOUP suppression, the first-party drivers beside them at
-    // the stricter bar, then the suite at the plain host set.
-    for (vendored_soup.c_sources) |source| {
-        candidates.append(b.allocator, .{
-            .file = source,
-            .driver = host_c_driver,
-            .flags = &vendored_soup.soup_flags,
-            .include_dirs = &vendored_soup.include_paths,
-            .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(source)}),
-        }) catch @panic("OOM");
-    }
-    for (vendored_soup.first_party_sources) |source| {
-        candidates.append(b.allocator, .{
-            .file = source,
-            .driver = host_c_driver,
-            .flags = &vendored_soup.first_party_flags,
-            .include_dirs = &vendored_soup.include_paths,
-            .object = b.fmt("soup/{s}.o", .{std.fs.path.basename(source)}),
-        }) catch @panic("OOM");
-    }
 
     // --- the ARM cross slice ---------------------------------------
     // The set a host database structurally cannot describe, and the reason

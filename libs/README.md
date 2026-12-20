@@ -1,17 +1,14 @@
 # libs/
 
-The project's standard library: hand-written, first-party C, one directory per
-library. `ra8_` is the C symbol namespace, not a directory-naming habit -- a
-directory `ra8_foo/` owns the `ra8_foo_*` functions and types and the
-`k_ra8_foo_*` enum values, per [`docs/STYLE_GUIDE.md`](../docs/STYLE_GUIDE.md).
-`ls libs/` is the registry; nothing in this file restates it.
+First-party pure-Zig libraries, one directory per package (`build.zig` +
+`build.zig.zon` + `src/`). Per [`ADR-0027`](../docs/adr/0027-portable-libraries-fw-prefix.md),
+chip-agnostic portable libraries use the `fw_` prefix (with `libs/if` and
+`libs/if_stub` as the interface seams), and Renesas RA8-coupled libraries use
+`ra8_` or `if_ra8_`. `ls libs/` is the registry; nothing in this file restates it.
 
-Two directories are exempt from the coding-style rules. `third_party/` is
-vendored SOUP (Software of Unknown Provenance) and keeps its upstream
-conventions; its component justifications live under
-[`docs/SOUP/`](../docs/SOUP/) and MC/DC re-test is waived there. `ra8_fonts/`
-carries the prefix because it owns the font blob symbols, but it is data plus a
-generated header, not hand-authored code.
+All previously vendored C/C++ third-party packages have been retired into
+first-party MIT-licensed Zig libraries in-tree. Bundled open font assets live
+under `libs/fw_fonts/` (see [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)).
 
 ## Layering
 
@@ -19,9 +16,9 @@ generated header, not hand-authored code.
 graph TD
     DOM["domain, UI, content, sensors"]
     PAL["PALs and fabrics"]
-    NSC["ra8_nsc<br/>the only place cmse_nonsecure_entry is allowed"]
+    NSC["ra8_nsc<br/>TrustZone Non-Secure callable veneers"]
     HAL["ra8_hal<br/>HUM-derived register layouts + drivers<br/>the only layer that touches MMIO"]
-    CORE["ra8_core<br/>pure C, no hardware, identical on the unit-test host"]
+    CORE["fw_core<br/>pure Zig, no hardware, identical on the unit-test host"]
 
     DOM --> PAL
     DOM --> NSC
@@ -30,27 +27,17 @@ graph TD
     HAL --> CORE
 ```
 
-Code may depend on anything lower, never on anything higher. The bottom edge is
-enforced: `scripts/checks/check_core_layering.py` fails the build if anything
-under `ra8_core` includes a header owned by another library. Full ring numbering
-and the `{World: S/NS/NSC}` TrustZone tag every Ring-3+ file carries are in
-[`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
+Code may depend on anything lower, never on anything higher, via explicit
+`build.zig.zon` path dependencies. The portability boundary is enforced by
+`tools/check_portability.py`. Full ring numbering and the `{World: S/NS/NSC}`
+TrustZone rules are documented in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 
 ## The families above the HAL
 
-A library's own file-header `@par Tag` is authoritative for its ring and world.
-The grouping below is a reading aid for someone opening `ls libs/` for the
-first time.
+The grouping below is a reading aid for someone opening `ls libs/` for the first time.
 
 - **Foundation and hardware.** Error codes, logging, time, the pin validator
-  and the fault handlers; the register headers derived from the Hardware User's
-  Manual and every peripheral driver over them; the MPU, the TrustZone veneers
-  and secure boot; and one board-support directory per target board, which owns
-  that board's pinout so no app hand-encodes a pin.
-- **I/O, storage and networking.** A peripheral-agnostic I/O fabric that
-  everything storage-shaped goes through, the filesystem and flash-translation
-  layers under it, platform abstraction layers below the vendored Ethernet, USB
-  and display stacks, and a single boundary library to the companion radio.
+  and the peripheral facades.
 - **Memory.** Zero-heap arenas, slabs and caches. Nothing above them allocates.
 - **Content pipeline.** Markup and image decoding, reflow and pagination, the
   compiled-book containers, and the comic and long-strip readers.
@@ -63,13 +50,12 @@ first time.
 
 ## Coupling maps
 
-Who actually includes whom, derived from the `#include` edges between `libs/`
-and `port/` -- not from static source inspection across `build.zig.zon` and header includes. The number on each arrow is how many files carry that edge.
+Historical coupling diagrams illustrating subsystem relationships across `libs/`:
 
-- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io` and the adapters above it, down to `ra8_fs` and the SD driver.
+- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io` and the adapters above it, down to `fw_fs` and the SD driver.
 - [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB and comics into a paged container; the densest cluster in the tree.
 - [Display and render](../docs/diagrams/display_render.svg) -- The widget/reflow stack, and the display PAL that shares no edge with it.
-- [Networking](../docs/diagrams/networking.svg) -- Everything converging on `ra8_c6link`, the one boundary to the radio.
+- [Networking](../docs/diagrams/networking.svg) -- Everything converging on `fw_c6link`, the one boundary to the radio.
 - [Memory hierarchy](../docs/diagrams/memory_hierarchy.svg) -- Arenas and caches, and the libraries that reach for them.
 - [Security and TrustZone](../docs/diagrams/security_tz.svg) -- The NSC veneers, the secure app, and the DFU/root-of-trust chain.
 - [Audio and camera](../docs/diagrams/audio_camera.svg) -- Sparse on purpose: the transports arrive as injected vtables.

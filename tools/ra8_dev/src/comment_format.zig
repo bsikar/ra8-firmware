@@ -14,10 +14,8 @@ const column_limit: usize = 100;
 const max_named_lines: usize = 6;
 const min_run: usize = 2;
 
-const scan_roots = [_][]const u8{ "libs", "port", "examples", "tools", "apps", "tests" };
+const scan_roots = [_][]const u8{ "libs", "examples", "tools", "apps", "tests" };
 const exclude_fragments = [_][]const u8{
-    "libs/third_party/",
-    "apps/shared_libs/third_party/",
     "libs/fw_fonts/",
 };
 const source_suffixes = [_][]const u8{

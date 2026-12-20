@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root-graph SOUP inventory, host suite wiring, and per-TU flag sets for all
-//! five third-party trees under `apps/shared_libs/third_party/` (RA8FW-339,
-//! RA8FW-1478): `xz_embedded`, `miniz`, `stb`, and `libwebp`.
-//! `gumbo`. Nothing in CMake is changed or deleted; CMake stays authoritative.
+//! Root-graph pure-Zig replacement suite wiring and historical SOUP isolate
+//! flag definitions kept for parity checks (RA8FW-339, RA8FW-1478).
 
 const std = @import("std");
 const host_flags = @import("host_flags.zig");

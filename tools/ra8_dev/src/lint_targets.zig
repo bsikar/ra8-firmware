@@ -13,8 +13,6 @@ pub const tracked_floor: usize = 1000;
 pub const languages = [_][]const u8{ "c", "python", "shell", "yaml", "just", "ld", "zig", "go" };
 
 const excluded_prefixes = [_][]const u8{
-    "libs/third_party/",
-    "apps/shared_libs/third_party/",
     "libs/fw_fonts/",
     "tools/vela/generated/",
 };

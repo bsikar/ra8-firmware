@@ -20,9 +20,9 @@ retired in favor of first-party MIT-licensed Zig libraries under `libs/` and
 - **Covered here:** Bundled open font assets under `libs/fw_fonts/`,
   co-processor firmware (`esp-hosted-mcu`), and pinned host build tools
   (`ethos-u-vela`, `uv`). Zero external C/C++ packages remain in
-  `build.zig.zon` or `apps/shared_libs/third_party/`.
+  `build.zig.zon` or in-tree `third_party/` directories.
 - **First-party (MIT):** All code under `libs/`, `apps/`, `examples/`,
-  `port/`, `tools/`, `tests/`, and `scripts/` is first-party MIT software
+  `tools/`, `tests/`, and `scripts/` is first-party MIT software
   covered by [`LICENSE.txt`](LICENSE.txt).
 
 ---
