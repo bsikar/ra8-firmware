@@ -356,34 +356,36 @@ pub const TcpManager = struct {
 
             // Retransmit SACK-selected hole or oldest unacked segment at `snd_una`.
             if (tcb.retransmit_pending) {
-                tcb.retransmit_pending = false;
-                var seg_payload: [types.default_tcp_mss]u8 = undefined;
+                const max_tcp_len = types.ethernet_mtu - types.ipv4_header_min_len;
                 const mss = tcb.effectiveMss();
                 const rtx_seq = tcb.retransmit_seq orelse tcb.snd_una;
-                tcb.retransmit_seq = null;
                 const rel_off: usize = if (wire.seqGe(rtx_seq, tcb.snd_una))
                     @min(@as(usize, @intCast(rtx_seq -% tcb.snd_una)), tcb.tx_in_flight)
                 else
                     0;
                 const rem = tcb.tx_in_flight - rel_off;
                 const send_len = @min(rem, mss);
-                const actual = tcb.tx_ring.peekAt(rel_off, seg_payload[0..send_len]);
-                var flags: u8 = wire.flag_ack;
-                if (actual > 0) flags |= wire.flag_psh;
-                if (tcb.fin_sent and !tcb.fin_acked and rel_off + actual == tcb.tx_in_flight) {
-                    flags |= wire.flag_fin;
-                }
-                tcb.ack_pending = false;
-                const hdr: wire.Header = .{
+                var hdr: wire.Header = .{
                     .src_port = tcb.local_port,
                     .dst_port = tcb.remote.port,
                     .seq_num = tcb.snd_una +% @as(u32, @intCast(rel_off)),
                     .ack_num = tcb.rcv_nxt,
-                    .flags = flags,
+                    .flags = wire.flag_ack,
                     .window = tcb.rcvWndWire(true),
                     .timestamp = tcb.txTimestamp(now_ms),
                 };
-                const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
+                const hdr_len = hdr.headerLenBytes();
+                if (hdr_len + send_len > max_tcp_len) return error.MessageTooLarge;
+                if (out_tcp_buf.len < hdr_len + send_len) return error.BufferTooSmall;
+                tcb.retransmit_pending = false;
+                tcb.retransmit_seq = null;
+                tcb.ack_pending = false;
+                const actual = tcb.tx_ring.peekAt(rel_off, out_tcp_buf[hdr_len..][0..send_len]);
+                if (actual > 0) hdr.flags |= wire.flag_psh;
+                if (tcb.fin_sent and !tcb.fin_acked and rel_off + actual == tcb.tx_in_flight) {
+                    hdr.flags |= wire.flag_fin;
+                }
+                const len = try wire.encodeInPlace(out_tcp_buf, local_ip, tcb.remote.ip, hdr, actual);
                 return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = true };
             }
 
@@ -400,13 +402,24 @@ pub const TcpManager = struct {
                 const can_send_fin = tcb.fin_queued and !tcb.fin_sent and (tcb.tx_in_flight + data_to_send == tcb.tx_ring.len);
 
                 if (data_to_send > 0 or can_send_fin) {
-                    var seg_payload: [types.default_tcp_mss]u8 = undefined;
-                    const actual = tcb.tx_ring.peekAt(tcb.tx_in_flight, seg_payload[0..data_to_send]);
-                    var flags: u8 = wire.flag_ack;
-                    if (actual > 0) flags |= wire.flag_psh;
-                    if (can_send_fin) flags |= wire.flag_fin;
-
+                    const max_tcp_len = types.ethernet_mtu - types.ipv4_header_min_len;
                     const seq = tcb.snd_una +% @as(u32, @intCast(tcb.tx_in_flight));
+                    var hdr: wire.Header = .{
+                        .src_port = tcb.local_port,
+                        .dst_port = tcb.remote.port,
+                        .seq_num = seq,
+                        .ack_num = tcb.rcv_nxt,
+                        .flags = wire.flag_ack,
+                        .window = tcb.rcvWndWire(true),
+                        .timestamp = tcb.txTimestamp(now_ms),
+                    };
+                    const hdr_len = hdr.headerLenBytes();
+                    if (hdr_len + data_to_send > max_tcp_len) return error.MessageTooLarge;
+                    if (out_tcp_buf.len < hdr_len + data_to_send) return error.BufferTooSmall;
+                    const actual = tcb.tx_ring.peekAt(tcb.tx_in_flight, out_tcp_buf[hdr_len..][0..data_to_send]);
+                    if (actual > 0) hdr.flags |= wire.flag_psh;
+                    if (can_send_fin) hdr.flags |= wire.flag_fin;
+
                     tcb.tx_in_flight += actual;
                     tcb.snd_nxt = tcb.snd_nxt +% @as(u32, @intCast(actual));
                     if (can_send_fin) {
@@ -425,16 +438,7 @@ pub const TcpManager = struct {
                         tcb.rtt_start_ms = now_ms;
                     }
 
-                    const hdr: wire.Header = .{
-                        .src_port = tcb.local_port,
-                        .dst_port = tcb.remote.port,
-                        .seq_num = seq,
-                        .ack_num = tcb.rcv_nxt,
-                        .flags = flags,
-                        .window = tcb.rcvWndWire(true),
-                        .timestamp = tcb.txTimestamp(now_ms),
-                    };
-                    const len = try wire.encode(out_tcp_buf, local_ip, tcb.remote.ip, hdr, seg_payload[0..actual]);
+                    const len = try wire.encodeInPlace(out_tcp_buf, local_ip, tcb.remote.ip, hdr, actual);
                     return .{ .dst_ip = tcb.remote.ip, .len = len, .is_retransmit = false };
                 }
             }
@@ -1345,4 +1349,73 @@ test "TCP negotiates Window Scale, SACK-Permitted, and PAWS rejects stale timest
     try testing.expectEqual(@as(u32, 1), server.paws_drops);
     var rx: [32]u8 = undefined;
     try testing.expectEqual(@as(usize, 0), try server.recv(srv_h.?, &rx));
+}
+
+test "passive SYN -> SYN-ACK options/checksum and pollTx in-place new/retransmit/short-buf" {
+    const hil_server_ip = types.Ipv4Addr.init(192, 168, 1, 42);
+    const hil_client_ip = types.Ipv4Addr.init(192, 168, 1, 10);
+    var server = TcpManager.init(0x2468_ace0);
+    const lh = try server.listen(7);
+
+    var wire_buf: [1500]u8 = @splat(0);
+    const syn_len = try wire.encode(&wire_buf, hil_client_ip, hil_server_ip, .{
+        .src_port = 54321,
+        .dst_port = 7,
+        .seq_num = 0x1234_5678,
+        .ack_num = 0,
+        .flags = wire.flag_syn,
+        .window = 64240,
+        .mss = 1460,
+        .wscale = 7,
+        .sack_permitted = true,
+        .timestamp = .{ .ts_val = 0x0001_0002, .ts_ecr = 0 },
+    }, &.{});
+    const syn_seg = try wire.parse(hil_client_ip, hil_server_ip, wire_buf[0..syn_len]);
+    server.handleSegment(hil_client_ip, syn_seg, 1000);
+
+    const sa_meta = (try server.pollTx(hil_server_ip, &wire_buf, 1010)) orelse return error.TestExpectedSynAck;
+    const sa_seg = try wire.parse(hil_server_ip, hil_client_ip, wire_buf[0..sa_meta.len]);
+    try testing.expectEqual(@as(u16, 7), sa_seg.header.src_port);
+    try testing.expectEqual(@as(u16, 54321), sa_seg.header.dst_port);
+    try testing.expectEqual(@as(u8, wire.flag_syn | wire.flag_ack), sa_seg.header.flags);
+    try testing.expectEqual(@as(u32, 0x1234_5679), sa_seg.header.ack_num);
+    try testing.expectEqual(@as(?u16, 1460), sa_seg.header.mss);
+    try testing.expectEqual(@as(u32, 0x0001_0002), sa_seg.header.timestamp.?.ts_ecr);
+
+    const ack_len = try wire.encode(&wire_buf, hil_client_ip, hil_server_ip, .{
+        .src_port = 54321,
+        .dst_port = 7,
+        .seq_num = 0x1234_5679,
+        .ack_num = sa_seg.header.seq_num +% 1,
+        .flags = wire.flag_ack,
+        .window = 502,
+        .timestamp = .{ .ts_val = 0x0001_0005, .ts_ecr = sa_seg.header.timestamp.?.ts_val },
+    }, &.{});
+    server.handleSegment(hil_client_ip, try wire.parse(hil_client_ip, hil_server_ip, wire_buf[0..ack_len]), 1020);
+    const ch = (try server.accept(lh)) orelse return error.TestExpectedAcceptedConn;
+
+    var payload: [256]u8 = undefined;
+    for (&payload, 0..) |*b, i| b.* = @truncate(i);
+    try testing.expectEqual(@as(usize, 256), try server.send(ch, &payload));
+
+    // Too-small buffer must fail cleanly without advancing tx_in_flight/snd_nxt.
+    var tiny: [40]u8 = @splat(0);
+    const saved_nxt = server.tcbs[ch.index].snd_nxt;
+    try testing.expectError(error.BufferTooSmall, server.pollTx(hil_server_ip, &tiny, 1030));
+    try testing.expectEqual(@as(usize, 0), server.tcbs[ch.index].tx_in_flight);
+    try testing.expectEqual(saved_nxt, server.tcbs[ch.index].snd_nxt);
+
+    // New data encoded in-place matches payload byte-exact with valid TCP checksum.
+    const tx_meta = (try server.pollTx(hil_server_ip, &wire_buf, 1030)) orelse return error.TestExpectedData;
+    try testing.expect(!tx_meta.is_retransmit);
+    const data_seg = try wire.parse(hil_server_ip, hil_client_ip, wire_buf[0..tx_meta.len]);
+    try testing.expectEqualSlices(u8, &payload, data_seg.payload);
+
+    // Retransmit encoded in-place also matches payload byte-exact.
+    server.tick(1030 + TcpManager.initial_rto_ms);
+    const rtx_meta = (try server.pollTx(hil_server_ip, &wire_buf, 1030 + TcpManager.initial_rto_ms)) orelse return error.TestExpectedRtx;
+    try testing.expect(rtx_meta.is_retransmit);
+    const rtx_seg = try wire.parse(hil_server_ip, hil_client_ip, wire_buf[0..rtx_meta.len]);
+    try testing.expectEqualSlices(u8, &payload, rtx_seg.payload);
+    try testing.expectEqual(data_seg.header.seq_num, rtx_seg.header.seq_num);
 }

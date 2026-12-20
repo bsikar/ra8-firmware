@@ -137,12 +137,7 @@ pub fn parseV6(src_ip: [16]u8, dst_ip: [16]u8, buf: []const u8) types.Error!Segm
     return parseBody(buf);
 }
 
-fn encodeBody(out: []u8, header: Header, payload: []const u8, max_total: usize) types.Error!usize {
-    const hdr_len = header.headerLenBytes();
-    const total = hdr_len + payload.len;
-    if (total > max_total) return error.MessageTooLarge;
-    if (out.len < total) return error.BufferTooSmall;
-
+fn writeHeader(out: []u8, header: Header, hdr_len: usize) types.Error!void {
     std.mem.writeInt(u16, out[0..2], header.src_port, .big);
     std.mem.writeInt(u16, out[2..4], header.dst_port, .big);
     std.mem.writeInt(u32, out[4..8], header.seq_num, .big);
@@ -156,7 +151,36 @@ fn encodeBody(out: []u8, header: Header, payload: []const u8, max_total: usize) 
 
     const opt_len = try opts.encode(out[types.tcp_header_min_len..hdr_len], header.toOptions());
     std.debug.assert(types.tcp_header_min_len + opt_len == hdr_len);
+}
+
+fn encodeBody(out: []u8, header: Header, payload: []const u8, max_total: usize) types.Error!usize {
+    const hdr_len = header.headerLenBytes();
+    const total = hdr_len + payload.len;
+    if (total > max_total) return error.MessageTooLarge;
+    if (out.len < total) return error.BufferTooSmall;
+
+    try writeHeader(out, header, hdr_len);
     @memcpy(out[hdr_len..total], payload);
+    return total;
+}
+
+/// Encode a TCP header (+ options) in-place ahead of `payload_len` bytes that
+/// the caller has already written to `out[header.headerLenBytes()..]`.
+pub fn encodeInPlace(
+    out: []u8,
+    src_ip: types.Ipv4Addr,
+    dst_ip: types.Ipv4Addr,
+    header: Header,
+    payload_len: usize,
+) types.Error!usize {
+    const hdr_len = header.headerLenBytes();
+    const total = hdr_len + payload_len;
+    if (total > types.ethernet_mtu - types.ipv4_header_min_len) return error.MessageTooLarge;
+    if (out.len < total) return error.BufferTooSmall;
+
+    try writeHeader(out, header, hdr_len);
+    const csum = checksum.pseudoHeaderChecksum(src_ip, dst_ip, 6, out[0..total]);
+    std.mem.writeInt(u16, out[16..18], csum, .big);
     return total;
 }
 
