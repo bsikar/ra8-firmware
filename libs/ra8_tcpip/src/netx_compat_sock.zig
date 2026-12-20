@@ -383,7 +383,7 @@ pub export fn nx_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out_opt
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
     slot.lock();
     defer slot.unlock();
-    const tcb = slot.stack.tcp_mgr.tcbs[h.index];
+    const tcb = &slot.stack.tcp_mgr.tcbs[h.index];
     ip_out.* = @intCast(tcb.remote.ip.toU32());
     port_out.* = @intCast(tcb.remote.port);
     return nt.NX_SUCCESS;
