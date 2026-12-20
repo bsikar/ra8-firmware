@@ -108,9 +108,7 @@ pub fn extractBrief(alloc: std.mem.Allocator, io: std.Io, lib_dir: []const u8, l
 pub fn discoverLibs(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]LibRecord {
     const specs = [_]struct { rel: []const u8, group: []const u8, cat: LibCategory }{
         .{ .rel = "libs", .group = "first-party", .cat = .first_party },
-        .{ .rel = "libs/third_party", .group = "third-party", .cat = .third_party },
         .{ .rel = "apps/shared_libs", .group = "shared", .cat = .shared_party },
-        .{ .rel = "apps/shared_libs/third_party", .group = "third-party", .cat = .third_party },
     };
 
     var records: std.ArrayList(LibRecord) = .empty;

@@ -9,8 +9,7 @@ const std = @import("std");
 const middleware = @import("middleware.zig");
 const Middleware = middleware.Middleware;
 
-/// Mbed TLS 4.x + TF-PSA-Crypto 1.x over ThreadX and NetX Duo, matching
-/// cmake/mbedtls.cmake and port/mbedtls/CMakeLists.txt.
+/// Pure-Zig TLS/PSA crypto middleware (`fw_tls`, replacing retired Mbed TLS / TF-PSA-Crypto).
 pub const mbedtls = Middleware{
     .name = "mbedtls",
     .soup_c_dirs = &.{},
@@ -32,8 +31,7 @@ pub const mbedtls = Middleware{
     },
 };
 
-/// Espressif esp-hosted-mcu host driver + protobuf-c over ThreadX and the
-/// RA8 SPI port, matching cmake/esp_hosted.cmake and port/esp-hosted/CMakeLists.txt.
+/// Pure-Zig ESP-hosted protocol middleware (`ra8_c6proto`, replacing retired C esp-hosted + protobuf-c).
 pub const esp_hosted = Middleware{
     .name = "esp_hosted",
     .soup_c_dirs = &.{},
@@ -46,7 +44,6 @@ pub const esp_hosted = Middleware{
     .public_system_include_dirs = &.{
         "libs/arch_armv8m/inc",
         "libs/fw_core/inc",
-        "libs/ra8_check/inc",
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_io/inc",
         "libs/fw_c6link/inc",

@@ -33,8 +33,8 @@ not split or wrapped in a synthetic build project merely to imitate a multi-TU
 tool.
 
 Dependency ownership follows the product domain, not every binary that uses a
-library. Content compilers and viewers therefore consume Miniz and media
-codecs from `apps/shared_libs/third_party/`; their host-tool use does not make
+library. Content compilers and viewers therefore consume pure-Zig compression and media
+codecs from `apps/shared_libs/` and `libs/`; their host-tool use does not make
 those dependencies platform- or tool-owned. A future
 `tools/<tool>/third_party/<component>` subtree is reserved for a dependency
 used exclusively by that one tool. It must be registered in the SBOM and carry

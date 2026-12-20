@@ -21,7 +21,7 @@ default:
     @echo "  just zig::build             Build the migrated Zig archives"
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
-    @echo "  just zig::test_soup         Run the vendored xz-embedded suite"
+    @echo "  just zig::test_soup         Run the pure-Zig replacement suites"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"

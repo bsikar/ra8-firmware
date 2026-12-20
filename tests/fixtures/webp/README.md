@@ -1,9 +1,8 @@
 # WebP decode fixtures
 
-Committed WebP bitstreams that exercise the vendored libwebp decoder
-(`apps/shared_libs/third_party/libwebp/`) through the `fw_webp` facade. They are decoded
-by `tests/graphics/src/test_ra8_webp.c` and are also the seed corpus for the
-`fuzz_ra8_webp` libFuzzer harness.
+Committed WebP bitstreams that exercise the pure-Zig `fw_webp` decoder.
+They are decoded by the `fw_webp` host test suite and serve as seed corpus
+inputs for the pure-Zig fuzz suite.
 
 The test embeds each file's bytes inline (they are tiny) so it stays free of
 runtime file I/O; these committed files are the reproducible provenance for
