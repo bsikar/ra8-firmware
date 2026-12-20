@@ -173,9 +173,9 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
 
     const host_deps = resolveDeps(b, target, optimize);
-    _ = b.addModule("netx_compat_types", .{ .root_source_file = b.path("src/netx_compat_types.zig"), .target = target, .optimize = optimize });
+    const exported_nt = b.addModule("netx_compat_types", .{ .root_source_file = b.path("src/netx_compat_types.zig"), .target = target, .optimize = optimize });
     const exported_common = b.addModule("nx_ether_common", .{ .root_source_file = b.path("src/nx_ether_common.zig"), .target = target, .optimize = optimize });
-    exported_common.addImport("netx_compat_types", host_deps.nt);
+    exported_common.addImport("netx_compat_types", exported_nt);
 
     const module = b.addModule("ra8_tcpip", .{
         .root_source_file = b.path("src/root.zig"),
