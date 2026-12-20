@@ -1,999 +1,122 @@
-# CLAUDE.md
+# CLAUDE.md <!-- AI-OK: reference to CLAUDE.md -->
 
-This file is the single repository-wide source of working guidance. `AGENTS.md`
-is a compatibility entry point that directs tools here, so shared rules are
-maintained once instead of copied into two files.
+Single repository-wide guidance file for `ra8-firmware`. `AGENTS.md` points
+here so guidance stays in one place.
 
-> **For human readers:** the authoritative style guide is
-> [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md) and the architectural-ring +
-> TrustZone-world tagging system is documented in
-> [`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md). This file restates the
-> most-violated rules in a form an AI assistant can act on, but the
-> human-facing docs are the source of truth.
-
----
+> **Authoritative references:**
+> - Style guide: [`docs/STYLE_GUIDE.md`](docs/STYLE_GUIDE.md)
+> - Ring & TrustZone world tagging: [`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)
+> - Hardware User's Manuals & datasheets: `docs/reference/`
+> - Contribution workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 
 ## Target Hardware
 
-| Item | Value |
-|------|-------|
-| **MCU** | Renesas R7KA8D2KFLCAC (RA8D2 group) |
-| **Primary Core** | Arm Cortex-M85 @ 1 GHz (with Helium / MVE) |
-| **Secondary Core** | Arm Cortex-M33 @ 250 MHz |
-| **Code Memory** | 1 MB MRAM (non-volatile) |
-| **System RAM** | 1.6 MB SRAM (dual-core; 0x22000000..0x221A0000) with ECC |
-| **Package** | 289-pin BGA (12 mm x 12 mm, 0.65 mm pitch) |
-| **Board** | EK-RA8D2 with 7.0-inch 1024x600 parallel TFT, OV5640 5 MP camera |
-| **External Memory** | 64 MB Octo-SPI flash, 64 MB SDRAM |
-| **Debugger** | On-board SEGGER J-Link OB (SWD/JTAG) |
-| **Toolchain** | Zig 0.17.0 (`zig cc` + `ld.lld` + `elf_tool`) |
-| **RTOS** | Optional Eclipse ThreadX 6.5.0; applications may instead use a bare-metal main loop. |
+- **Primary board:** Renesas **EK-RA8D2** (`R7KA8D2KFLCAC`, 289-pin BGA)
+  - Cortex-M85 @ 1 GHz (primary, TrustZone S/NS) + Cortex-M33 @ 250 MHz (secondary)
+  - 1 MB MRAM, 1.6 MB ECC SRAM, 64 MB Octo-SPI flash, 64 MB SDRAM
+  - 7.0-inch 1024x600 parallel TFT, OV5640 5 MP camera, on-board SEGGER J-Link OB
+- **Additional targets:** **FPB-RA8E1** (CM85), **FPB-RA4T1** (CM33), and
+  emulated **RA8P1** (CM85 + CM33 + Ethos-U55 NPU).
 
-## Development Approach
+## Pure-Zig Baseline
 
-- **Hand-written HAL** layered on top of the chip's register map, supporting
-  both bare-metal applications and applications that link the first-party
-  ThreadX port.
-- **No Renesas FSP code in this tree.** FSP headers and app notes may be used as **reference material** when writing the HAL, but every source file in `libs/` is hand-written under the rules below.
-- **No vendor-generated build graphs or project files.** `just` and `build.zig` remain
-  the command-line source of truth. Checked-in VS Code settings/tasks and CLion
-  configurations may wrap those canonical commands, but e2 studio, IAR, and
-  Keil project files are NOT checked in.
-- **Reference material lives in `docs/reference/`**: the RA8D2 datasheet, Hardware User's Manual, technical brief, and high-temperature-operation app note are committed so they are always at hand.
-
-### Planned Zig library migration
-
-First-party libraries will progressively migrate from C implementations to
-Zig. C host tests remain the language-independent acceptance suite, and Rust
-HIL examples will exercise the same C ABI as their C counterparts. The C ABI
-is a narrow, documented unsafe membrane; it must not force C-like types,
-pointer conventions, or ownership practices into internal Zig modules.
-
-AI-assisted Zig changes require explicit human review of ownership, pointer
-escape, cleanup on every failure path, interrupt/concurrency constraints, and
-ABI representation. A green test suite is necessary evidence, not proof that
-a bulk AI rewrite has a sound ownership model. Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) for the C ABI binding and verification rules.
-
-### Useful External Resources
-
-These are **reference-only** -- do not copy code from them into this repo without rewriting under this project's style rules.
-
-- Renesas FSP source (BSP, register headers, drivers): https://github.com/renesas/fsp
-- Renesas FSP BSP MCU documentation: https://renesas.github.io/fsp/group___b_s_p___m_c_u.html
-- FSP product page: https://www.renesas.com/en/software-tool/ra-flexible-software-package-fsp
-- RA8D2 product page: https://www.renesas.com/en/products/ra8d2
-- Keil CMSIS DFP for RA: https://www.keil.arm.com/packs/ra_dfp-renesas/versions/
-
----
+- First-party code is **100% Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`),
+  locked to zero non-Zig files by `scripts/checks/check_language_ledger.py`.
+- Toolchain: **Zig 0.17.0 + LLD** (`zig build` handles all compilation and
+  linking). No vendor FSP code is copied; register definitions are written
+  directly from the Renesas Hardware User's Manuals.
+- External components are limited to bundled fonts (`libs/fw_fonts/`),
+  ESP32-C6 co-processor firmware (`coprocessor/esp32c6/pins.env`), and pinned
+  host build tools (`pyproject.toml` / `uv.lock`, `scripts/dev/uv_release.json`).
+  See `THIRD_PARTY_LICENSES.md` and `docs/SOUP/`.
 
 ## Quick Reference Commands
 
-- **Build the entire repository**: `just build_all`
-- **Prepare local Python env and hooks**: `just setup` (use `.devcontainer/` for the pinned container toolchain)
-- **Build specific app**: `just apps::build <app>` (e.g., `just apps::build blink_hal`)
-- **List discovered firmware examples**: `just apps::example::list`
-- **Run host unit tests**: `just tests::local::run all` (and `just zig::test` for the Zig slice; the ARM link is `just zig::arm`)
-- **Run local repository checks**: `just checks::local` and `just tests::ci_scripts`
-
----
-
-## Suppressions Require Evidence
-
-Lint, analysis, coverage, formatter, and repository-policy suppressions are
-reviewed exceptions, not a shortcut to a green gate. Scope a waiver to the
-smallest rule and line or region that needs it, and write the concrete reason
-next to it. Bare markers, blanket rule disables, unexplained baselines, and
-file-wide exclusions are not acceptable when the underlying code can be
-fixed.
-
-### A branch marker must sit on the line that carries the branch
-
-`GCOVR_EXCL_BR_LINE` excludes the branch on its OWN physical line, and gcov
-attributes a decision to the line where the controlling expression starts. So
-an inline branch marker is only correct while the statement fits on one line.
-Give such a line a rationale, push it past the 100-column limit, and
-clang-format wraps the call -- stranding the marker on a continuation line
-where it excludes nothing. The comment still sits beside the code it describes,
-so review cannot see it; the only symptom is branch debt quietly reappearing in
-the coverage gate. Ninety-one markers in this tree were in that state at once.
-
-**Use a `GCOVR_EXCL_BR_START` / `GCOVR_EXCL_BR_STOP` region whenever the
-statement plus its rationale will not fit on one line.** Both marker lines
-stand alone, so no reflow can separate marker from statement and the rationale
-gets a full column budget. Never buy space for a comment by shortening a
-runtime log message: 30 error strings were collapsed that way, several distinct
-failure sites ending up sharing one generic string, so a field log could no
-longer say which call failed.
-
-## Subagents & Swarms
-
-This repository utilizes specialized custom project subagents under `.claude/agents/` to perform focused, token-efficient audits. These reviewers are configured for specific compliance checking, allowing the main agent to delegate verification tasks:
-
-- **Code Style Compliance (`@style-reviewer`)**:
-  - **Purpose**: Audits C23 syntax rules, Doxygen tag completeness, non-inclusive terminology replacements, and header guards.
-  - **When to Trigger**: Whenever a new or modified C source file (`.c`), header (`.h`), or style documentation is written. Always invoke prior to submitting code to prevent CI check failures.
-  - **Scope**: Focused strictly on code structure and syntax layout. Uses the fast and token-efficient `haiku` model with read-only tools.
-- **Safety & MC/DC Compliance (`@safety-reviewer`)**:
-  - **Purpose**: Audits safety compliance (DO-178C Level B), compound boolean decision MC/DC test vector coverage, SOLID design principles, and NASA Power of 10 rules.
-  - **When to Trigger**: On any modification to core logic, state machines, control flow, or host unit tests under `tests/`.
-  - **Scope**: Audits logic structures, loop bounds, return value validation, and test adequacy. Runs tests and coverage checks with the Bash tool.
-
-### Agent Collaboration Protocol
-
-When acting as the main agent, you should collaborate with the subagent swarm using the following guidelines:
-
-1. **Selective Delegation**: When a logical block is written or updated, invoke the corresponding subagent (e.g., using the `invoke_subagent` tool or prompting the user) pointing to the specific file paths.
-2. **Actionable Feedback**: Request the subagents to detail specific violations with file names, line numbers, and complete drop-in diffs.
-3. **Iterative Remediation**: Refine the code iteratively based on the subagent reviews. Do not consider a task complete until all relevant subagents confirm 100% compliance.
-4. **Ascii & No-AI Constraints**: Maintain pure 7-bit ASCII encoding and zero AI attribution across all agent prompts, comments, and workspace additions.
-
----
-
-## Terminology Standard
-
-**IMPORTANT:** This project uses inclusive terminology following OSHWA standards:
-
-- **Controller/Peripheral** - NOT master/slave (I2C, SPI, 1-Wire)
-- **COPI/CIPO** - NOT MOSI/MISO (Controller Out Peripheral In / Controller In Peripheral Out)
-- **CS (Chip Select)** - NOT SS (Slave Select). Use "CS" for SPI chip select signals and "Chip Select" in documentation.
-- **Primary/Main** - NOT master (for configuration structures)
-
-Note: External APIs and Renesas reference documents may still use legacy terminology. Map these to our terminology in comments when integrating.
-
----
-
-## No-Stubs Policy
-
-**IMPORTANT:** This project does not ship stubs. If a capability can be built,
-build it. A function that exists only so the build links -- discarding its
-arguments and handing back a canned answer -- is worse than a missing feature:
-the program links clean, advertises the capability, and fails at runtime or,
-worse, silently succeeds having done nothing.
-
-The motivating case: the former `tools/rabook_imagepack/src/webp_stub.c` and
-a former host-app `webp_stub.c` each defined the real symbol
-`jof_priv_webp_transcode()`, threw away both arguments and returned
-`k_ra8_err_not_supported` -- while a complete WebP decoder sat vendored,
-wrapped, tested and fuzzed in this same repository. Both tools offered WebP
-conversion that could never work. The stubs existed because the libwebp build
-recipe was not reachable from a standalone host tool; the fix was to make it
-reachable (`tests/zig_build_graph/vendored_soup.zig`), not to fake the symbol.
-
-### The only exception: hardware that does not physically exist yet
-
-A capability may go unimplemented **only** when the hardware to exercise it has
-not arrived -- e.g. the ESP32-C6 radio, or an e-paper panel that is on order.
-That is a fact about the bench, not a scheduling decision, and "I have not got
-to it yet" is never a qualifying reason.
-
-Such a function must be **unmistakable**, never silently pretend to work, and
-must carry a marker naming the missing part:
-
-```c
-/* TODO(ESP32-C6 radio module ordered, not yet on the bench) */
-ra8_err_t fw_wifi_connect(const char* ssid)
-{
-  (void)ssid;
-  return k_ra8_err_not_supported;
-}
-```
-
-A bare `TODO` or an empty `TODO()` is **not** a waiver -- the marker must name
-the missing dependency. No waiver is available when a real implementation
-already exists in the tree: if it is implemented somewhere, the hardware
-plainly exists.
-
-### What to do with an existing stub
-
-- **Implementable now** -> implement it. Check first whether the pieces already
-  exist; in practice they usually do and are simply not wired up.
-- **Blocked on absent hardware** -> keep it, but mark it as above.
-- **Genuinely dead** -> delete it and update every call site in the same
-  change. Per the Backward Compatibility Policy below, deleting is the house
-  style, not a breaking change to be avoided.
-
-### Enforcement
-
-`scripts/checks/check_no_silent_stubs.py` runs in the pre-commit checks. It fails on two narrowly-calibrated
-patterns:
-
-- **SHADOW** -- a do-nothing second definition of a symbol that is really
-  implemented elsewhere in first-party code.
-- **CANNED** -- an "unsupported / unimplemented" error return that discards
-  every parameter, with no implementation behind it. A function taking no
-  parameters at all counts: `ra8_thing(void) { return k_ra8_err_not_supported; }`
-  is the same stub in its shortest form.
-
-Legitimate no-ops are outside both rules by construction: vtable / ISR
-callbacks with genuinely nothing to do, the fail-closed `#else` half of the
-placeholder-crypto guard, and MMIO handlers returning module state. A platform
-alternative is the same shape, and the clearest example now sits outside this
-tree, the headless `board_view_stub.c` standing in for the Cocoa window layer,
-which left with the emulator in `e84437938` and lives in
-github.com/bsikar/ra8-emulator at `f6061b1dc9a5dde07a6b113d23b4dbbe6a40e828`.
-
-Run `check_no_silent_stubs.py --selftest` to see both
-directions asserted; CI runs the selftest before the scan, so a detector that
-quietly stopped matching cannot pass as clean.
-
----
-
-## Backward Compatibility Policy
-
-**IMPORTANT:** This is a personal project with **ZERO backward compatibility requirements**. There will never be public releases or versioned APIs.
-
-### Core Principles
-
-1. **Breaking changes are ENCOURAGED** - If it improves code quality, refactor immediately
-2. **No compatibility layers** - Delete old code, update all call sites in the same change
-3. **Integration branch must work** - The `dev` branch must remain in a working state
-4. **No gradual transitions** - No deprecation warnings, no compatibility shims, no aliases
-
-### What This Means in Practice
-
-**FORBIDDEN (will be rejected in code review):**
-- Function aliases: `#define old_name new_name`
-- Deprecation macros: `__attribute__((deprecated))`
-- Wrapper functions for "compatibility"
-- Comments like `// TODO: Remove old API after migration`
-- Keeping unused code "just in case"
-
-**REQUIRED:**
-- Update ALL call sites in the same commit when changing APIs
-- Delete old code immediately - no staged rollouts
-- Rename types, functions, fields freely to improve clarity
-- Ensure the `dev` integration branch builds successfully
-
-### Examples
-
-**WRONG - Don't do this:**
-```c
-// WRONG - No backward compatibility shims!
-#define lcd_clear lcd_framebuffer_clear  // Just update call sites
-ra8_err_t lcd_clear(void) __attribute__((deprecated));  // Delete it
-
-// WRONG - Don't keep old implementations
-ra8_err_t old_uart_send(const uint8_t* data) {  // Delete and update callers
-    return new_uart_send(data);
-}
-```
-
-**CORRECT - Do this:**
-```c
-// CORRECT - Just rename the function and update all call sites
-ra8_err_t lcd_framebuffer_clear(void);
-
-// CORRECT - If renaming a type, update all references
-typedef struct {
-    uint32_t pixel_clock_hz;  // Renamed from 'clock'
-} lcd_config_t;
-```
-
----
-
-## Character Encoding Policy
-
-**MANDATORY:** ALL source files in this project must use **pure 7-bit ASCII only** (Unicode code points U+0000-U+007F). This applies to every `.c`, `.h`, `.cpp`, `.hpp`, `.zig`, `.zon`, `.md`, `.yml`, `.sh`, `.py` file -- including comments, documentation, and string literals.
-
-**Rationale:** Multi-byte UTF-8 characters break downstream toolchains (static analyzers, MISRA checkers, code coverage tools, Windows IDEs, and the embedded debugger console).
-
-### Enforcement
-
-The committed `pre-commit-checks` gate policy rejects any commit containing
-non-ASCII characters in source files. CI also runs the check.
-
-`just hooks` installs a tiny generic launcher under the shared Git common
-directory and points `core.hooksPath` there. The launcher materializes and
-verifies `scripts/git/<hook>` from the invoking worktree's immutable `HEAD`;
-staged or unstaged worktree hook bytes therefore cannot become the owner of
-their own commit. The committed pre-commit owner is a self-contained bootstrap:
-it does not parse the live Justfile or source live CI/gate code. It transports
-the active Git index into one private repository first. A second private
-checkout supplies the immutable `HEAD` validator. That validator rejects a
-candidate replacement of its checker/runtime boundary, exercises the exact
-candidate dispatch shape and sourced-gate control flow, and only then permits
-the owner to invoke trusted Just directly against the candidate snapshot. The
-candidate never receives a proof path or token. The owner observes the child
-status and creates its own exclusive final proof only after a zero exit. The
-snapshot retains the caller's HEAD as its baseline, so staged
-checks see `HEAD -> candidate`, while its index and working tree both equal the
-exact candidate tree. Unstaged repairs, deletions, untracked files, and
-hook-exported Git routing cannot mask committed bytes.
-
-The unavoidable local trust boundary is Git's common-dir launcher and
-`core.hooksPath` configuration, the immutable `HEAD` hook/control-plane blobs,
-`/usr/bin/git` used to establish launcher identity, and the host Bash, Git,
-Python, Just, and core utilities resolved after source-tree PATH entries are
-removed. The owner rejects a supervisor Python, Bash, or Just resolved through
-the repository. Only after immutable validation may candidate policy see the
-repository's ignored `.venv`; it receives no owner proof capability. Users can
-still bypass local hooks, so CI independently reruns the registered content
-gates. Policy belongs in the registered CI gates, not in the launcher or owner
-bootstrap.
-
-Changes to the launcher, installer, pre-commit owner, validator, or validator
-runtime are bootstrap changes: the current immutable validator deliberately
-refuses to approve its candidate replacement. They require explicit review and
-CI, an intentional local-hook bypass for that commit, and `just hooks` after
-the new commit becomes `HEAD`. A missing or uncommitted launcher fails closed;
-it is never piped as an empty script or taken from mutable worktree bytes.
-
-The local hook transport is POSIX-only: it requires Bash process control and
-Python's Unix session/signal APIs. Native Windows development uses the
-repository's supported POSIX environment or relies on the same content gates
-in CI; this hook does not claim a native `cmd.exe`/PowerShell transport.
-
----
-
-## Git Commits and Pull Requests
-
-**Do not add AI attribution to commits or PRs.** Write natural commit messages and PR descriptions without any footers suggesting automated generation. Keep messages clean and professional.
-
----
-
-## AI Attribution Policy
-
-**Zero AI attribution anywhere in the codebase.** No file in `libs/`, `tests/`, `examples/`, `port/`, `scripts/`, or `docs/` may reference any AI-tool attribution as the author, reviewer, or contributor of code, tests, docs, or any artifact.
-
-Forbidden patterns include:
-- Comments citing an assistant as a reviewer
-- Co-Authored-By or generated-by footers in code comments
-- Author lines naming an AI assistant
-
-The pre-commit gate `scripts/checks/check_no_ai_attribution.py` enforces this strictly. See `docs/AI_ATTRIBUTION_POLICY.md` for the full rules.
-
----
-
-## Summary Documents
-
-**Do not create summary documents, integration summaries, or completion reports
-unless explicitly requested by the user.** `INTEGRATION_SUMMARY.md` must remain
-absent unless the user requests it, and `COMPLETION_REPORT.md` must remain absent
-under the same rule. Do not add ad hoc test scripts or similar documentation as
-substitutes.
-
----
-
-## Repository discipline
-
-### `origin` carries exactly THREE branches
-
-`dev`, `main`, `gh-pages`. Nothing else, ever, once a piece of work is done.
-
-A leftover branch is not free clutter -- it is a question nobody can answer by
-looking. *Did this merge? Is it stale? Is there work in here I would lose?*
-That doubt has already cost real time, and the merge graph cannot resolve it
-here because everything lands rebased or squashed, so `git branch --merged`
-and `git cherry` both lie.
-
-**Delete your branch as part of landing it, not "later".** Landing is not
-finished until `git branch -r` shows three.
-
-To prove a branch holds nothing unlanded, do NOT trust the merge graph. Match
-each commit by SUBJECT against `dev`, then compare DIFFSTATS, and where they
-disagree diff the actual file contents. That sequence has caught a real
-discrepancy that subject-matching alone called clean: a change to the root
-Doxygen configuration, since deleted with the rest of the docs pipeline in
-`a67c04f3e`, had landed in a *different* commit. Content identical, so
-genuinely safe, but only a content probe could show it.
-
 ```sh
-git log --format='%h|%s' origin/dev..origin/<branch> | while IFS='|' read -r h s; do
-  git log origin/dev --format=%s | grep -qxF "$s" && echo "LANDED: $s" || echo "UNLANDED: $h $s"
-done
-SKIP_CI_PUSH=1 git push origin --delete <branch>   # batch several in ONE push
+just                                # grouped target reference
+just setup                          # local Python env and git hooks
+just apps::example::list            # list discovered firmware examples
+just apps::build <app>              # cross-compile one example
+just apps::emulator::run <app>      # boot an example on ra8-emulator
+just tests::build                   # host unit tests
+just tests::ci_scripts              # CI/HIL configuration self-tests
+zig build shapes                    # verify app shape ledger
+zig build parity                    # verify parity checks
+zig build test-soup                 # verify external component checks
 ```
 
-Use ONE push for several deletions: each `git push --delete` fires the pre-push
-hook, and a hook running the full suite per branch is how a cleanup turns into
-a ten-minute stall.
-
----
-
-## Documentation Policy: docs/ is for reference, not scratch
-
-Do NOT create markdown files in `docs/` for transient state.
-`docs/` is for architecture, policy, and firmware reference only.
-Concretely, do NOT add incident reports, one-off measurement snapshots not
-re-run by a `just` target, sprint plans, or TODO/roadmap markdown files to `docs/`.
-
----
-
-## Coding Rules & C23 Standards
-
-> **Scope: these standards apply to EVERY first-party file in the repository**
-> -- not just the firmware. `libs/`, `examples/`, `port/`, `tools/`
-> (including the `tools/ra8_emulator` host emulator), `tests/`, and `scripts/`
-> are all held to the same bar. The **only** exemption is vendored
-> third-party code under `libs/third_party/` or
-> `apps/shared_libs/third_party/` (SOUP). Generated data under
-> `libs/fw_fonts/` is likewise exempt as it is not hand-authored. A file being
-> a "host tool" or "just an emulator" is NOT a reason to relax the rules:
-> uneven standards train sloppy habits. Every CI gate runs against this same
-> scope; if a gate or a `(RA8D2 C Firmware)` heading below ever reads as
-> firmware-only, treat it as repo-wide.
-
-### Pure-Zig ABI boundaries
-
-First-party code is 100% Zig (zero `.c`, `.h`, `.h.in`, or `.c.in` files, enforced by `scripts/checks/check_language_ledger.py`).
-First-party modules compose directly via `@import`; `export fn ... callconv(.c)` is retained only at linker, ISR, TrustZone NSC, and cross-unit boundaries.
-Follow [`docs/ZIG_ABI.md`](docs/ZIG_ABI.md) before changing any exported `callconv(.c)` boundary: review ownership and pointer escape, cleanup, panic containment, concurrency, ABI representation (`@sizeOf`/`@alignOf`/`@offsetOf`), callbacks and retention, host and RA8 target evidence, and required optimization modes.
-
-- **C23 Syntax**: Use `bool`, `true`, and `false` directly. Do NOT include `<stdbool.h>`. Use `static_assert` directly without `_Static_assert` or `<assert.h>`. Zero-initialize structs/arrays with `= {}` (never `= {0}`).
-- **C23 Typed Enums**: Every enum MUST specify an explicit underlying type (`typedef enum : uint8_t { ... } name_t;`). Select the smallest fitting type. Use `uintptr_t` for register base addresses. NO macros for integer constants.
-- **Header Guards**: Use `#pragma once` at the top of headers. DO NOT use traditional include guards.
-- **Program Entry Points**: firmware (`examples/`, `port/`) uses `void main(void)` and MUST `#include "ra8_boot_entry.h"`, which holds the one declaration; it contains no `return <value>;`. Hosted code (`tests/`, `tools/`) uses ISO `int main(void)` / `int main(int, char**)`. `void` is legal only because the firmware lane compiles `-ffreestanding` -- the flag and the signature travel together. Enforced by `scripts/checks/check_entry_points.py`; see `docs/STYLE_GUIDE.md`.
-- **Function Validation**: Minimum 2 validation checks (preconditions and postconditions) per function (NASA Power of 10 Rule 5). Use `RA8_CHECK_NULL_PTR` from `ra8_check.h` for null guards.
-
-### Constants and Macros (all first-party C, repo-wide)
-
-**Strict preference hierarchy:**
-
-1. **Enums** - ALWAYS use for ALL integer constants
-   ```c
-   // CORRECT: C23 typed enums with explicit underlying type (MANDATORY)
-   typedef enum : uint8_t {
-     k_lcd_state_idle      = 0,
-     k_lcd_state_refreshing = 1,
-     k_lcd_state_error      = 2,
-   } lcd_state_t;
-
-   typedef enum : uint16_t {
-     k_timeout_ms  = 1000,    // Integer constant -> enum
-     k_max_retries = 3,       // Integer constant -> enum
-   } lcd_config_t;
-
-   // WRONG: Untyped enum (no underlying type specified)
-   typedef enum {
-     k_lcd_state_idle = 0,  // Missing `: uint8_t`
-   } lcd_state_t;
-
-   // WRONG: Never use macros for integer constants
-   #define TIMEOUT_MS (1000)  // Should be enum!
-   ```
-
-   **C23 Typed Enum Requirements (MANDATORY for this firmware):**
-   - ALL enums MUST specify an explicit underlying type using C23 syntax
-   - Syntax: `typedef enum : <type> { ... } name_t;`
-   - Choose the smallest type that fits all values:
-     - `uint8_t` - Values 0-255 (most common: states, indices, small constants)
-     - `uint16_t` - Values 256-65535 (timeouts in ms, medium constants)
-     - `uint32_t` - Values > 65535 (large constants, bit masks -- NOT addresses)
-     - `uintptr_t` - Hardware register base addresses (MANDATORY for all address enums)
-     - `int8_t`, `int16_t`, `int32_t` - For signed values
-   - Use `uintptr_t` for any enum whose values are hardware memory-mapped addresses. On the 32-bit RA8D2 target `uintptr_t` == `uint32_t`, but on the 64-bit x86_64 unit-test host `uintptr_t` == `uint64_t`. Using `uint32_t` for addresses silently truncates on the test host and produces wrong pointer casts.
-   - This ensures predictable size, ABI stability, and debugger compatibility
-
-2. **const variables** - ONLY for floating-point (enum limitation)
-   ```c
-   // CORRECT: Floating-point must use const (can't use enum)
-   static const float s_pixel_clock_mhz = 51.2F;
-   static const float s_pid_kp = 1.0F;
-
-   // WRONG: Never use macros for floats
-   #define PIXEL_CLOCK_MHZ (51.2F)  // Should be const!
-   ```
-
-3. **Macros** - ONLY for these 3 specific cases:
-   ```c
-   // ALLOWED: Reducing duplicated code
-   #define RA8_RETURN_ON_ERROR(err, tag, msg) \
-       do { \
-           ra8_err_t _err = (err); \
-           if (_err != k_ra8_ok) { \
-               ra8_log_error((tag), (msg)); \
-               return _err; \
-           } \
-       } while (0)
-
-   // ALLOWED: Conditional compilation (optimization)
-   #if LOG_LEVEL >= k_log_error
-   #define ra8_log_error(tag, msg) internal_ra8_log_error((tag), (msg))
-   #else
-   #define ra8_log_error(tag, msg) ((void)0)
-   #endif
-
-   // ALLOWED: Build configuration flags
-   #ifdef __ARM_ARCH_8_1M_MAIN__
-   #define RA8_HAS_MVE
-   #endif
-
-   // FORBIDDEN: Hardware register addresses (use inline accessors)
-   #define IOPORT_BASE ((ra8_ioport_regs_t*)0x40080000)  // Wrong!
-   #define IOPORT      (*IOPORT_BASE)                    // Wrong!
-
-   // FORBIDDEN: Backward compatibility
-   #define old_function new_function  // Wrong! Update call sites instead
-   ```
-
-4. **Hardware Register Access** - Use inline accessor functions:
-   ```c
-   // CORRECT: Inline accessor with typed enum address
-   typedef enum : uintptr_t {
-       k_ioport_base_addr = 0x40080000,
-       k_sci0_base_addr   = 0x40118000,
-   } hw_addresses_t;
-
-   typedef enum : uint8_t {
-       k_bit_led = 7,
-   } gpio_bits_t;
-
-   static inline volatile ra8_ioport_regs_t* ioport(void) {
-       return (volatile ra8_ioport_regs_t*)k_ioport_base_addr;
-   }
-
-   static inline volatile ra8_sci_regs_t* sci0(void) {
-       return (volatile ra8_sci_regs_t*)k_sci0_base_addr;
-   }
-
-   // Usage: Same syntax as macro approach
-   sci0()->TDR = 0x42;
-   ioport()->PODR[1] |= (1U << k_bit_led);
-   ```
-
-### No Magic Numbers (all first-party C, repo-wide)
-
-**ZERO TOLERANCE for magic numbers.** ALL numeric literals must be named typed enums, including:
-
-```c
-// CORRECT: Array indices as typed enums
-typedef enum : uint8_t {
-    k_idx_high_byte = 0,
-    k_idx_low_byte  = 1,
-} be16_byte_idx_t;
-
-buf[k_idx_high_byte] = (val >> k_shift_byte);
-
-// CORRECT: Bit shifts as typed enums
-typedef enum : uint8_t {
-    k_shift_byte   = 8,
-    k_shift_enable = 7,
-} bit_shifts_t;
-
-// CORRECT: Protocol offsets as typed enums
-typedef enum : uint8_t {
-    k_offset_sync    = 0,
-    k_offset_payload = 4,
-} frame_offsets_t;
-
-// CORRECT: Bit masks as typed enums (use uint32_t for masks)
-typedef enum : uint32_t {
-    k_mask_byte   = 0xFF,
-    k_mask_enable = 0x80,
-} bit_masks_t;
-
-// WRONG: Magic numbers
-buf[0] = (val >> 8);              // What is 0? What is 8?
-frame[4] = payload;               // What's at index 4?
-REG = (1 << 7) | (3 << 3);        // Which bits? Why?
-```
-
-- Always use braces for control statements.
-- Use `assert()` for programming errors only, not runtime errors.
-- Avoid inline ASM; if required, use `volatile` and document why.
-
----
-
-## Doxygen Documentation Requirements
-
-Every file, function (public or static), struct, enum, and macro must be documented with comprehensive Doxygen comments:
-
-### Documentation Policy
-
-This project enforces **MAXIMUM documentation coverage** with zero tolerance for undocumented code:
-
-1. **Every file** must have complete file-level documentation
-2. **Every function** must use ALL applicable Doxygen tags
-3. **Every struct/enum** must document ALL members
-4. **Every variable** (global, static, member) must be documented
-5. **Every typedef** must have full documentation
-6. **Every macro** must be documented with usage examples
-
-### Definition-site comments (`.c` files)
-
-The authoritative Doxygen block for a function lives on its **declaration in
-the header** -- that is the public contract consumers read. The **definition
-in the `.c`** must NOT duplicate that block.
-
-- **Default: no comment** above the definition. The signature names the
-  function and the header owns the contract; a restating comment adds nothing
-  and rots independently of the header.
-- **If, and only if, you add a definition-site comment**, use the single-line
-  Doxygen form below, and only when the trailing note conveys real
-  implementation-specific information (algorithm, complexity, hardware quirk,
-  HUM citation) that the contract deliberately omits:
-
-  ```c
-  /** @brief Implementation of `ra8_err_to_str()` -- linear-scan lookup. */
-  ra8_err_t ra8_err_to_str(ra8_err_t code) { ... }
-  ```
-
-  The function name MUST be in backticks with `()`. The `-- <note>` clause is
-  optional, but drop it entirely rather than leave it empty or generic.
-- To echo the header prose at the definition for a doc build, use Doxygen
-  `@copydoc ra8_foo` instead of hand-written restatement -- it cannot drift
-  from the source.
-- **BANNED** (rejected in review): pointer-only boilerplate that restates the
-  obvious or just says "see the header". It carries zero information:
-
-  ```c
-  /* WRONG: duplicates "see header" twice, says nothing the signature does not */
-  /* Implementation of ra8_foo (see header for full contract) -- see header for the documented contract. */
-
-  /* WRONG: redundant "(see header for full contract)" with no implementation note */
-  /** @brief Implementation of ra8_foo (see header for full contract). */
-  ```
-
-### Required Tags by Code Element
-
-**Functions - Minimum Required Tags** (a convention for the C that stays; no
-longer gated since the Doxygen audits were removed):
-- `@brief` - One-line summary
-- `@details` - Multi-paragraph explanation with algorithm description
-- `@param[in/out/in,out]` - ALL parameters with direction, valid range, units, constraints
-- `@return` - Return value description
-- `@retval` - EVERY possible return value documented individually
-- `@pre` - Preconditions (minimum 2 per NASA Rule 5)
-- `@post` - Postconditions (minimum 2 per NASA Rule 5)
-- `@note` - Thread safety statement
-- `@since` - Version introduced
-
-**...and the conventions, which NOTHING checks.** Write them where they say
-something; do not add them to satisfy a list. `@code` (usage example, if
-non-trivial), `@see` (cross-references), `@warning`, `@par MC/DC:`. Measured
-2026-07-28: 3014 of the 3162 documented function blocks in the tree carry no
-`@see`, 3142 no `@warning`, 3099 no `@par MC/DC:`. A rule demanding them
-everywhere would be closed with filler, so `docs/STYLE_GUIDE.md` -- the source
-of truth -- records them as conventions rather than requirements.
-
-**Structs/Enums - Minimum Required Tags:**
-- `@struct/@enum` - Structure/enumeration tag
-- `@brief` - One-line summary
-- `@details` - Detailed explanation
-- `/**<` - Inline comment for EVERY member/value with full explanation
-- `@invariant` - Constraints on fields
-- `@code` - Usage example
-- `@see` - Related types
-
-**Variables - Minimum Required Tags:**
-- `@var/@def` - Variable/macro tag
-- `@brief` - One-line summary
-- `@details` - Purpose and usage
-- `@note` - Access restrictions
-- `@warning` - Direct modification warnings (for static variables)
-- `@since` - Version introduced
-
-**State Machines - Required Documentation:**
-- `@dot` state diagram showing all transitions (a Graphviz `digraph`)
-- Each state documented with entry/exit actions
-- Transition conditions and guards
-- State transition table in `@par` section
-
-**Use `@dot`, never `@startuml`.** PlantUML needs `PLANTUML_JAR_PATH` and a JVM;
-neither is configured, and no other part of this bare-metal tree wants a Java
-dependency. Doxygen therefore ignored every `@startuml` block and warned once
-per block -- and the `docs` gate filtered that warning away, so 24 mandated
-state diagrams rendered nowhere for the life of the tree while this file
-required the construct that produced them. Graphviz is already a hard
-dependency of both the `docs` and `docs-publish` gates and renders reliably, so
-`@dot` is the mechanism that actually works. Verify authored diagrams in the
-generated HTML when changing documentation.
-
-### Example: Complete Function Documentation
-
-```c
-/**
- * @brief Configure an RA8D2 PORT pin as a digital output
- *
- * @details
- * Writes to the IOPORT PFS (Pin Function Select) register to put the pin in
- * "general-purpose output" mode and clears the output latch. Must be called
- * from a single-threaded context during system init or with IRQs masked.
- *
- * @param[in] port Port identifier (k_ra8_port_0 .. k_ra8_port_11)
- * @param[in] pin  Pin index within the port (0..15)
- * @param[in] init_level Initial output level (k_ra8_level_low / k_ra8_level_high)
- *
- * @return ra8_err_t Error code
- * @retval k_ra8_ok Success, pin configured and driven to init_level
- * @retval k_ra8_err_invalid_arg port or pin out of range
- * @retval k_ra8_err_pin_conflict pin already owned by another peripheral
- *
- * @pre Power to the IOPORT module is on (MSTPCRB cleared for IOPORT)
- * @pre Caller holds the pin validator lock (single-threaded init context OK)
- * @post Pin is driven to init_level
- * @post PFS register locked after write
- *
- * @invariant IOPORT.PWPR.B0WI remains 1 outside the critical section
- *
- * @note Not thread-safe, caller must provide synchronization
- * @warning PFS writes without unlocking PWPR are silently dropped
- *
- * @par Example:
- * @code
- * ra8_gpio_output_init(k_ra8_port_1, 7, k_ra8_level_high); // LED on
- * @endcode
- *
- * @see ra8_gpio_write()  Drive an already-configured output
- * @see ra8_gpio_input_init()  Configure as input instead
- *
- * @since Version 1.0.0
- *
- * @par NASA Power of 10 Compliance:
- * - Rule 5: 3 preconditions, 2 postconditions
- */
-ra8_err_t ra8_gpio_output_init(ra8_port_t port, uint8_t pin, ra8_level_t init_level);
-```
-
----
-
-## Architectural Annotations
-
-The `RA8_*` annotation macros in `libs/fw_core/inc/ra8_attributes.h` record architectural and safety contracts on individual functions. They expand to `__attribute__((annotate("...")))` under clang and to a comment-only no-op under other toolchains.
-
-| Macro | One-line purpose |
-|-------|------------------|
-| `RA8_TEST_HELPER` | Externally-linked symbol callable only from `tests/`. |
-| `RA8_INTERNAL` | Marker that a function is intended to be `static`. |
-| `RA8_PRIV` | Module-private helper shared across TUs in one library. |
-| `RA8_DI_SLOT(role)` | Explicit Dependency Injection seam (mock required). |
-| `RA8_NSC_VENEER` | TrustZone S/NS entry-point veneer in `libs/ra8_nsc/`. |
-| `RA8_HW_REGISTER_ACCESS` | Inline MMIO accessor returning a `volatile` pointer. |
-| `RA8_NASA_RULE_3_OK(reason)` | Documented exception to NASA P10 Rule 3 (dynamic alloc). |
-| `RA8_MCDC_DEACTIVATED(reason)` | MC/DC deactivation; reason text gated by citation policy. |
-| `RA8_MAX_STACK(bytes)` | Per-function stack-frame budget (cross-checked via `.su`). |
-| `RA8_ISR_SAFE` | Function is callable from interrupt context. |
-| `RA8_EXPECTS_LOCK(name)` | Caller must hold the named lock on entry. |
-| `RA8_HOST_FRIENDLY` | Safe under `RA8_OFF_TARGET` (no unmocked MMIO). |
-| `RA8_LATENCY_BUDGET_NS(n)` | Real-time WCET deadline in nanoseconds. |
-| `RA8_NO_RECURSION` | NASA P10 Rule 1: no direct or indirect self-call. |
-| `RA8_BOUNDED_LOOP(symbol)` | NASA P10 Rule 2: every loop bounded by `symbol`. |
-| `RA8_VALIDATES(n)` | NASA P10 Rule 5: at least `n` `RA8_CHECK_*` calls. |
-| `RA8_OWNS_RESOURCE(kind)` | RAII-style ownership; release on every return path. |
-| `RA8_RELEASES_RESOURCE(kind)` | Release half of the `RA8_OWNS_RESOURCE(kind)` pair. |
-| `RA8_REVIEWED_BY(name)` | Safety-critical reviewer sign-off (rolled into SVR). |
-| `RA8_REGISTER_BANK(peripheral)` | Group MMIO accessors by parent peripheral. |
-
-### Which linkage annotation to use
-
-Pick by **linkage and reachability**, not by taste. Every non-public function
-in a first-party library gets exactly one of these:
-
-| The function is... | Use | Also required |
-|---|---|---|
-| `static`, used in one TU | `RA8_INTERNAL` | nothing |
-| non-`static`, shared across TUs **inside one library** | `RA8_PRIV` | declare it in that library's `*_internal.h` |
-| non-`static`, reachable only from `tests/` | `RA8_TEST_HELPER` | `@par MC/DC:` note on the declaration |
-| declared in the library's public `inc/` header | *(none)* | it is public API |
-
-This is a **tree-wide** expectation, not an opt-in. If a library has zero
-`RA8_INTERNAL` / `RA8_PRIV` in it, that is a bug in the library, not a style
-preference -- it means its helpers were never classified. `RA8_PRIV` in
-particular is the marker that a symbol is deliberately non-`static` for
-cross-TU use *within* one library; production code outside that library must
-never call it.
-
-### Mechanics that bite
-
-- **Include it.** A TU using any annotation must `#include "ra8_attributes.h"`.
-  It sorts alphabetically **first** in the project include group (before
-  `ra8_check.h`); clang-format enforces that ordering and the gate fails
-  otherwise.
-- **Position is strict.** These expand to C23 attributes, which must precede
-  the declaration specifiers -- put the annotation before the return type, not
-  after it.
-- **Never redefine an annotation macro in another header.** Two definitions of
-  the same macro are resolved by whichever header the TU reaches last, which
-  makes the winner depend on include order and produces **no diagnostic**.
-  `RA8_NSC_VENEER` is the cautionary case: it is defined in
-  `libs/ra8_nsc/inc/ra8_nsc_veneer.h` carrying **both** the annotation and
-  `cmse_nonsecure_entry`, and a second annotation-only definition once silently
-  clobbered the CMSE attribute -- a broken TrustZone secure gateway that
-  compiled clean. That header now includes `ra8_attributes.h` and `#undef`s
-  before redefining. If you need a specialized form of an annotation, follow
-  that pattern; do not add a competing `#define`.
-
-### Enforcement
-
-- `scripts/checks/check_annotations.py` -- checks annotations against the real
-  libclang call graph, and enforces the table above: every non-`static`
-  definition in first-party code must carry a linkage annotation, be declared
-  in a header that is not an `*_internal.h`, be a hardware vector-table entry,
-  or be `main`. There is no warn-only mode; a gate that reports a known gap
-  without failing is a gate that hides the gap.
-
-  It is only as good as its parse, so it fails on its own terms before any
-  rule runs. An unresolved include or a drop in resolved call sites below the
-  floor is fatal -- when the parse comes apart the rules stop policing
-  anything and the gate reports *fewer* violations, which reads as an
-  improvement. It also cross-checks every rule key against the strings
-  `ra8_attributes.h` actually emits: a rule keyed on a spelling no macro
-  produces matches nothing and reports success forever, and four rules were in
-  that state at once.
-- `scripts/checks/check_nsc_cmse.sh` -- compiles every `libs/ra8_nsc` TU under
-  `-mcmse` with `-Wall -Wextra -Werror`. The warning flags are load-bearing:
-  a bare `-fsyntax-only` run is what let the veneer clash above go unnoticed.
-
----
-
-## External HUM Citations Policy
-
-- **Register Citations**: Every single register read/write or access MUST have an external Hardware User's Manual (HUM) citation comment immediately above it:
-  `/* HUM Ch X.Y "section name" p NNNN */` (or `p NNNN-MMMM`)
-- **In-tree Citations Banned**: Never cite files in this repository by line number (e.g., `libs/foo.c:123` is forbidden). Reference the function or symbol name instead. <!-- CITES-OK: literal example of the banned pattern documenting the rule itself -->
-
-### Manual review checklist
-
-Pre-commit hooks catch most citation drift, but not all of it. Before pushing, scan your own diff for the following and fix them locally:
-- `git diff | grep -E '\.[ch]:[0-9]+'` -- catches `file:line` anchors in source comments and docs.
-- Stale doc cross-references: search for any heading slug, function name, or filename you renamed in this change and confirm every Markdown link still resolves.
-- TODO / FIXME / `WARN_ONLY_MODE` flags whose work you just completed -- delete the marker.
-
----
-
-## NASA Power of 10 Rules
-
-The project follows NASA/JPL Power of 10 rules for safety-critical embedded code with one intentional deviation for testability.
-
-- **Rule 1 (Control Flow)**: No `goto`, `setjmp`/`longjmp`, or recursion.
-- **Rule 2 (Loop Bounds)**: All loops have statically provable bounds.
-- **Rule 3 (Memory)**: Zero dynamic memory after initialization (zero malloc/free in firmware).
-- **Rule 4 (Length)**: Keep functions short (~60 lines). Enforced by clang-tidy.
-- **Rule 5 (Validation)**: Minimum 2 validation checks per function (preconditions and postconditions).
-- **Rule 6 (Data Scope)**: Declare data at the smallest possible scope.
-- **Rule 7 (Return Values)**: Check all return values of non-void functions.
-- **Rule 8 (Preprocessor)**: Limit preprocessor use (C23 enums for constants).
-- **Rule 9 (Pointers - Deviation)**: Function pointers are **ALLOWED** to enable Dependency Inversion Principle (DIP) and mock-injection for host unit-testing.
-- **Rule 10 (Warnings)**: Compile with maximum warnings (`-Wall -Wextra -Werror`).
-
----
-
-## Safety / MC/DC (DO-178C Level B)
-
-- **Target Certification**: Targets **IEC 61508 SIL 3** and **DO-178C Level B** safety bar.
-- **MC/DC Coverage**: All compound boolean decisions must have MC/DC vectors in the unit tests.
-- **Independent Influence**: Demonstrate that each condition independently affects the outcome (N+1 test cases).
-- **Documentation**: State the MC/DC vector pattern in the test's Doxygen `@par MC/DC:` block.
-- **Exempt Code**: `libs/third_party/` and `apps/shared_libs/third_party/` (SOUP components) are exempt from MC/DC re-test in this repo. Component justifications live under `docs/SOUP/`.
-
-### Example MC/DC Test Block
-
-```c
-/**
- * @test ra8_isr_register_validates_inputs
- *
- * @par MC/DC:
- * Decision: `if (handler == nullptr || priority > k_ra8_isr_prio_max)` (2 conditions)
- * - Vector 1: handler=valid, priority=0       -> false (control: both conditions false)
- * - Vector 2: handler=nullptr, priority=0      -> true  (varies handler only)
- * - Vector 3: handler=valid, priority=255     -> true  (varies priority only)
- * Vectors 1+2 prove handler independently affects outcome; 1+3 prove the
- * same for priority. N+1 = 3 vectors for N=2 conditions: minimal MC/DC.
- */
-TEST(ra8_isr, register_validates_inputs) { ... }
-```
-
----
-
-## SOLID Principles for C
-
-- **Single Responsibility (S)**: One module = one purpose; one function = one action.
-- **Open/Closed (O)**: Modules configured via configuration structures passed to `*_init()` functions.
-- **Liskov Substitution (L)**: Implementations behind one interface are completely interchangeable. Real examples: any `ra8_io_blockdev_t` backend (SD / RAM / XSPI / SDRAM / MRAM) substitutes for any other; the `ra8_io_spi_bus_t` / `ra8_io_i2c_bus_t` facades make the twin SPI peripherals (SPI_B vs SCI Simple-SPI) and twin I2C peripherals (RIIC vs I3C I2C-compat) drop-in substitutes; within one protocol driver, any hardware channel substitutes for any other behind identical calls.
-- **Interface Segregation (I)**: Small, focused interfaces instead of fat interfaces.
-- **Dependency Inversion (D)**: High-level modules do not depend on low-level details. Use function pointer structures for interfaces.
-
-### Test access to internal symbols (MC/DC scope)
-
-Mock injection (DIP) is preferred, but some validation paths can only be reached by calling internal symbols.
-- A `static` helper that needs MC/DC test access should be promoted to TU-external linkage (drop `static`) and forward-declared in the module's `_internal.h`.
-- The `_internal.h` declaration must carry a `@par MC/DC:` Doxygen note.
-- Production callers must keep using the public API; the only consumers of the promoted symbol outside the defining TU are tests under `tests/`.
-
----
+## Coding Rules
+
+- **Formatting:** `zig fmt --check` must pass on all `.zig` and `.zon` files.
+- **Inline unit tests:** Place inline unit tests in `.zig` files below a
+  strict column-0 `// --- tests ---` marker (exact line, no leading/trailing
+  spaces, no top-level `pub ` declarations below it). Enforced by
+  `scripts/checks/check_file_size.py`.
+- **Character encoding:** Pure 7-bit ASCII only (U+0000..U+007F) across all
+  source, config, script, and documentation files.
+- **No stubs:** Do not commit placeholder stubs returning fake success. Block
+  missing-hardware paths explicitly and document the reason.
+- **No backward-compatibility shims:** Update all call sites in the same
+  commit; do not leave deprecated aliases or wrappers.
+- **Safety discipline:**
+  - Zero dynamic heap allocation on embedded hot paths.
+  - Validate preconditions and postconditions at module boundaries.
+  - Document MC/DC coverage vectors for compound boolean decisions in `libs/`.
+  - Keep stack frames bounded (`zig build stack-usage` / `tools/ra8_size_gates`).
+- **HUM citations:** Register-level code must cite the Hardware User's Manual
+  (`docs/reference/ra8d2-hardware-user-manual.pdf`, R01UH1065EJ). Never cite
+  in-tree files by line number. See `docs/CITATION_POLICY.md`.
+- **Suppressions require evidence:** Inline lint/check suppressions must sit
+  on the exact line they cover with a concise justification.
+- **Terminology:** Use inclusive terminology (`co-processor`, `peripheral-side`,
+  primary/secondary).
+
+## Git, PRs, and AI Attribution Policy
+
+- Target branch: `dev` (open PRs against `dev`; never force-push shared branches).
+- Use conventional commit prefixes (`feat:`, `fix:`, `docs:`, `test:`, `chore:`,
+  `refactor:`).
+- **Zero AI attribution:** Never add AI co-author trailers or "Generated with"
+  footers in commit messages, source comments, or docs. See
+  `docs/AI_ATTRIBUTION_POLICY.md`.
+- **Repository layout:** Keep `docs/` for durable reference material, not
+  scratch logs or temporary notes.
 
 ## Repository Layout
 
-```
-ra8-firmware/
-  build.zig                    Root Zig build graph (ARM firmware, host tests, checks, tools)
-  build.zig.zon                In-tree Zig module graph and pinned SOUP dependencies
-  justfile                     Top-level shorthand: `just apps::build <app>` / `just build_all`
-  examples/
-    ek_ra8d2/                  Stock EK-RA8D2 evaluation kit (no extra HW)
-      hw_validated/            Apps confirmed on hardware, grouped as c6/hil/manual
-      hil_needs_revalidation/  Formerly validated apps awaiting a fresh bench stamp
-      hw_pending/              Apps written but not yet hardware-validated
-    <tier>/.../<app>/          Each selected app dir contains:
-      examples/ek_ra8d2/<tier>/.../<app>/src/main.c
-                               Application entry
-      app.zon                  Per-app firmware manifest
-      examples/ek_ra8d2/<tier>/.../<app>/inc/
-                               Optional app-local interfaces
-      hil.conf                 Optional HIL/EIL contract
-      README.md                App purpose and validation instructions
-      examples/ek_ra8d2/<tier>/.../<app>/src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.c
-                               Optional board-default overrides; the board
-                               layer supplies each one that the app omits
-      examples/ek_ra8d2/<tier>/.../<app>/inc/trustzone_init.h
-                               Optional board-default override
-      linker_script.ld         Optional board-default memory-map override
-  libs/ra8_board_<board>/      Canonical board boot sources and linker map
-  libs/                        Hand-written libraries
-    fw_core/                   ra8_err, ra8_check, ra8_log, ra8_assert, ...
-    ra8_hal/                    Peripheral drivers + register header files
-    ra8_nsc/                    TrustZone NSC veneers
-    fw_secure_app/             Ring 5 secure-side substrate (key vault, key
-                                 import, OTA commit, CMAC, TRNG) -- globbed
-                                 into every app's Secure image
-    ra8_net_pal/, ra8_usb_pal/   Platform abstraction layers
-  tests/                       Host-side unit tests; each unit uses src/ and inc/
-  scripts/                     Organised by the QUESTION a script answers, not by
-                               subsystem, so each file has one plausible home.
-    checks/                    "Is the tree OK?" -- read-only, exits non-zero
-                               when it is not. Every check_*.py, plus the
-                               third-party analyser drivers (clang-tidy,
-                               cppcheck, MISRA, iwyu, scan-build, fuzz).
-    fix/                       "Make the tree OK" -- these WRITE to source.
-                               Kept out of checks/ so that stays read-only.
-    gen/                       Produce a committed artifact from a source of
-                               truth (fonts, fixtures, SBOM, nav trees)
-    builders/                  Produce a build output (apps, docs).
-                               NOT named build/: .gitignore's `build/` pattern
-                               matches any directory of that name at any depth,
-                               so a new file there would be silently untracked,
-                               and 13 checkers exclude the `/build/` fragment.
-    report/                    Tell me about the tree; never fails on content
-    emu/                       ra8_emulator smoke/matrix + the EIL suite
-    dev/                       Inner loop on a developer's desk: flash, debug,
-                               ozone, openocd, agent workspaces
-    secrets/                   Key material and credential handling (RoT)
-    git/
-      pre-commit               Exact-index snapshot transport for Just hook policy
-  docs/
-    README.md                  In-tree docs index
-    reference/                 Committed datasheets and manuals (PDFs)
-  .clang-format                Formatter config (copied verbatim from STAR rx72n)
-  .clangd                      Editor integration (strips ARM flags clangd can't parse)
-  .gitignore
-  .gitattributes
-  .editorconfig
-  LICENSE.txt                  MIT, Copyright (c) 2026 Brighton Sikarskie
-  CLAUDE.md                    This file <!-- AI-OK: reference to CLAUDE.md -->
-  AGENTS.md                    Compatibility entry point to repository guidance
-  README.md
+```text
+libs/                  Platform libraries, SoC registers, HAL, and portable stacks
+  ra8_soc/             SoC register definitions (src/*.zig) and shared boot (boot/*.zig)
+  arch_armv8m/         Armv8-M core primitives (SCB, SysTick, exception handling)
+  ra8_posix/           Host-side POSIX filesystem and stream adapters
+  ra8_board_*/         Board profiles, vector tables, and linker scripts
+  if/, if_ra8_*        Hardware-neutral interfaces and RA8 chip adapters
+  fw_*/                Portable firmware subsystems (RTOS, TLS, FS, gfx, NPU, audio)
+apps/                  Standalone reference applications (never shared back into libs/)
+examples/              Per-library and per-board demos (auto-discovered via app.zon)
+tests/                 Host-side unit, integration, and build-graph tests
+tools/                 Host tooling (ra8_emulator submodule, ra8_dev, ra8_gen, ra8_size_gates)
+scripts/               checks/, fix/, gen/, builders/, report/, emu/, dev/, hil/, ci/
+coprocessor/           ESP32-C6 co-processor build recipe and pins
+docs/                  Durable reference docs, architecture, style guide, and PDFs
 ```
 
 ### Adding a new application
 
-For RA8D2, create a new directory
-`examples/ek_ra8d2/<tier>/.../<newapp>/` containing:
-1. `examples/ek_ra8d2/<tier>/.../<newapp>/src/main.c` -- the application entry.
-2. `app.zon` declaring `.name`, `.stack_bytes`, `.description`, and any `.libs`/`.uses`.
-3. A `README.md` describing purpose, execution, and validation status; add
-   `hil.conf` only when the app participates in HIL/EIL.
-
-The selected `libs/ra8_board_<board>/` layer supplies the normal vector table,
-system/exception/TrustZone initialization, local TrustZone interface, and
-linker script. Add any of those files to the app only when it deliberately
-overrides the board default; do not copy the canonical boot set into every app.
-Keep every app-local source under
-`examples/<platform>/<tier>/.../<app>/src/` and every app-local header under
-`examples/<platform>/<tier>/.../<app>/inc/`.
-
-The next `just build_all` from the repo root re-discovers it -- no changes needed to the root `build.zig` or top-level `justfile`.
-
----
+1. Create `examples/<board>/<tier>/.../<newapp>/` with:
+   - `src/main.zig` (application entry point)
+   - `app.zon` (`.name`, `.stack_bytes`, `.description`, `.libs`/`.uses`)
+   - `README.md` (purpose, execution, validation status; add `hil.conf` only for HIL/EIL)
+2. Reuse the board layer under `libs/ra8_board_<board>/` for vector tables,
+   boot code, and linker scripts.
+3. Run `just apps::build <newapp>` -- discovery is automatic without editing
+   the root `build.zig`.
 
 ## Key Reference Documents
 
-Committed under `docs/reference/`:
+Under `docs/reference/`:
 
-- `ra8d2-datasheet.pdf` (R01DS0493EJ) - electrical specs, pin lists, feature summary
-- `ra8d2-hardware-user-manual.pdf` (R01UH1065EJ) - **primary** register reference; use this when writing HAL code
-- `ra8d2-technical-brief.pdf` (R01TB0104EJ) - high-level overview
-- `ra8d2-high-temperature-operation.pdf` (R01AN8060EJ) - application note
-
-**IMPORTANT:** Always reference the **Hardware User's Manual**
-(`docs/reference/ra8d2-hardware-user-manual.pdf`) when writing register-level
-code. Page numbers and section references in commit messages should cite it.
+- `ra8d2-datasheet.pdf` (R01DS0493EJ) -- electrical specs, pin lists, feature summary
+- `ra8d2-hardware-user-manual.pdf` (R01UH1065EJ) -- **primary** register reference
+- `ra8d2-technical-brief.pdf` (R01TB0104EJ) -- high-level overview
+- `ra8d2-high-temperature-operation.pdf` (R01AN8060EJ) -- application note

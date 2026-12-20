@@ -253,13 +253,13 @@ class RealRepoGraphTests(unittest.TestCase):
         """Build the dependency graph once for real-repo assertions."""
         cls.graph = build_repo_graph(REAL_REPO_ROOT)
 
-    def test_allowlist_shrink_stays_scoped(self) -> None:
-        """Updating the non-Zig allowlist does not force full CI on scoped PRs."""
+    def test_license_doc_edit_stays_scoped(self) -> None:
+        """Updating THIRD_PARTY_LICENSES.md does not force full CI on scoped PRs."""
         plan = select_affected.plan_affected(
             self.graph,
             [
                 "libs/fw_widget/src/widget.zig",
-                "config/first_party_language_allowlist.txt",
+                "THIRD_PARTY_LICENSES.md",
             ],
         )
         _expect_eq(plan["mode"], "scoped")

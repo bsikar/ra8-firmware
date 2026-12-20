@@ -131,14 +131,10 @@ def read_meta(path: Path) -> dict[str, object]:
 #: be readable apart.
 #:
 #: The member comments are emitted pre-aligned on the widest member
-#: (`inflated_size`), which is what `check_comment_format.py` demands of a
-#: trailing-comment block: one `/**<` column and one `*/` column for the whole
-#: block. Emitting them unaligned made a regeneration UN-COMMITTABLE:
-#: clang-format then opens the block at two different columns, and
-#: `check_comment_format.py --fix` -- the second half of `format_generated()`
-#: in scripts/builders/books.sh -- cannot repair that, because repairing it
-#: means shortening prose. Keep any edit here inside 100 columns and keep the
-#: `/**<` and `*/` columns identical on all five lines.
+#: (`inflated_size`): one `/**<` column and one `*/` column for the whole
+#: block, normalized by `ra8_dev.sh comment-format --fix` in
+#: scripts/builders/books.sh. Keep any edit here inside 100 columns and keep
+#: the `/**<` and `*/` columns identical on all five lines.
 _HEADER_PREAMBLE = (
     "/**",
     " * @file book_library.h",

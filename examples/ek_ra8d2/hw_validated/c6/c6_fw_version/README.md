@@ -57,5 +57,6 @@ backed by the esp-hosted port's fixed ThreadX byte pool, carved once at init,
 which is what keeps the decode inside NASA Power of 10 Rule 3. Every unpacked
 message is freed on every path.
 
-`docs/SOUP/retired/esp-hosted-host.md` records which vendored translation units are
-compiled and why the rest are not.
+The RA8-side host protocol codec is implemented in pure Zig under `libs/ra8_c6proto/`;
+see [`docs/SOUP/esp-hosted.md`](../../../../../docs/SOUP/esp-hosted.md) for the
+ESP32-C6 co-processor firmware pin.

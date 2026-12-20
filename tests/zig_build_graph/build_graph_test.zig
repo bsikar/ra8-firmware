@@ -356,8 +356,8 @@ test "the frame gate is spelled at the app's own budget, not at one constant" {
     try std.testing.expect(indexOf(deep, "-Wstack-usage=2200") == null);
 
     // -fstack-usage rides along with the gate, because the one call in
-    // cmake/ra8_warnings.cmake adds both and stack_usage_check.py reads the
-    // `.su` files it writes.
+    // Keep -fstack-usage paired with the per-app -Wstack-usage budget flag
+    // (stack-usage gates are now enforced by tools/ra8_size_gates).
     try std.testing.expect(indexOf(bare, "-fstack-usage") != null);
     try std.testing.expect(indexOf(deep, "-fstack-usage") != null);
 

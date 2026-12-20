@@ -44,13 +44,19 @@ no path onto a self-hosted runner.
 
 ## Supply chain
 
-Third-party ("SOUP") components are pinned packages in `build.zig.zon` (url +
-content hash) or vendored under `apps/shared_libs/third_party/`, each with a written justification under `docs/SOUP/`, and a
-CycloneDX SBOM is published under `docs/sbom/`. CI scans that SBOM for known
-CVEs, builds the host tests under a sanitizer, and fuzzes the parsers that
-ingest untrusted content -- EPUB, image, font and archive data, which is the
-memory-unsafe initial-access surface. That surface is compiled with
-memory-safety warnings kept as hard errors rather than blanket-disabled.
+No external C/C++ packages are linked into the RA8 firmware image. The only
+external components in this repository are:
+
+- **Bundled font assets** under `libs/fw_fonts/` (Literata, DejaVu Sans).
+- **ESP32-C6 co-processor firmware** (`esp-hosted-mcu`), fetched at build time
+  from the pin in `coprocessor/esp32c6/pins.env` (not linked into the RA8 image).
+- **Host build tools** (`ethos-u-vela` in `pyproject.toml` / `uv.lock`, and
+  `uv` in `scripts/dev/uv_release.json`).
+
+A CycloneDX SBOM is published under `docs/sbom/` and attribution lives in
+[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md). CI scans that SBOM for
+known CVEs, builds host tests with runtime safety checks, and fuzzes parsers
+that ingest untrusted content (EPUB, image, font, and archive data).
 
 ## Scope and honesty
 

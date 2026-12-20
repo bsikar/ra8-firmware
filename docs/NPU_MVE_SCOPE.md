@@ -143,7 +143,6 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
   register-level, memory-map, FPU, and pinout comparison between RA8P1 and RA8D2
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) -- layered firmware architecture
   and freestanding runtime rules
-- [`docs/SOUP/vela.md`](SOUP/vela.md) and
-  [`docs/SOUP/retired/tflite-micro.md`](SOUP/retired/tflite-micro.md) -- offline compiler and
-  on-target runtime qualification records
+- [`docs/SOUP/vela.md`](SOUP/vela.md) -- offline Ethos-U Vela compiler qualification record
+  (on-target runtime is first-party Zig under `libs/fw_npu/`)
 - [`docs/formats/NPU1.md`](formats/NPU1.md) -- `.npub` model container format

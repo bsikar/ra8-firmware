@@ -68,15 +68,10 @@ elif [ $# -gt 0 ]; then
   exit 2
 fi
 
-# The generated headers must be stable against the repo's format gates
-# (clang-format owns the comment start column, check_comment_format owns the
-# trailing */ alignment -- same order scripts/checks/format_code.sh applies), so a
-# regeneration never reintroduces formatting drift the gates reject.
+# Normalize trailing comment alignment on generated headers so regeneration
+# does not introduce formatting drift.
 format_generated() {
   local hdr="$1"
-  if command -v clang-format >/dev/null 2>&1; then
-    clang-format -i "$hdr"
-  fi
   /bin/bash -p "$ROOT/scripts/dev/ra8_dev.sh" comment-format --fix "$hdr" >/dev/null
 }
 

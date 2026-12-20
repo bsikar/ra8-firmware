@@ -62,7 +62,7 @@ no `alloca()`). `bounded` is acceptable when the bound is enum-derived.
 
 ## The aggregator
 
-`scripts/checks/stack_usage_check.py` walks every `.su` file under any
+`tools/ra8_size_gates` (via `zig build stack-usage`) inspects emitted stack frame reports for
 per-app `build*/` tree beneath `examples/` (apps nest 2-4 levels deep,
 e.g. `examples/ek_ra8d2/hw_validated/hil/<app>/build/`), parses every
 frame, and emits:
@@ -112,7 +112,7 @@ Rule 3 forbids VLAs and `alloca()` regardless of frame size.
 ## Pre-commit gate
 
 the `pre-commit-checks` CI gate invokes
-`scripts/checks/stack_usage_check.py --strict --quiet` on every commit.
+`zig build stack-usage` (backed by `tools/ra8_size_gates`).
 Behaviour:
 
 * If no `.su` files exist yet (fresh clone) the gate is a no-op so
@@ -121,7 +121,7 @@ Behaviour:
   in any file outside `libs/third_party/`) -- HARD FAIL. The author
   must either reduce the frame (move scratch buffers to module-static
   storage) or enroll the function in `FIRST_PARTY_EXEMPTIONS` at the
-  top of `scripts/checks/stack_usage_check.py` with a written
+  the `tools/ra8_size_gates` exemptions list with a written
   rationale.
 * **Soft violations in third-party SOUP** (`libs/third_party/`) --
   reported but ignored. They are the miniz deflate / zip helpers,
@@ -139,7 +139,7 @@ Behaviour:
 If a function legitimately needs more than its module's budget
 (e.g. a one-shot init routine that builds a large config struct on
 the stack rather than holding it in `.bss`), the deviation MUST be
-recorded in `FIRST_PARTY_EXEMPTIONS` in `scripts/checks/stack_usage_check.py`
+documented in `tools/ra8_size_gates`
 with a written rationale (or documented in a `///` doc comment above the function):
 
 ```c
