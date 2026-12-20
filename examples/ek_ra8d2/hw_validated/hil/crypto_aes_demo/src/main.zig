@@ -46,7 +46,7 @@ const s_msg_fail = "aes: round-trip FAIL\r\n";
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn fw_psa_crypto_init() callconv(.c) u16;
+extern fn fw_crypto_init() callconv(.c) u16;
 extern fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const Ra8PsaKeyAttr, raw: [*]const u8, raw_len: usize) callconv(.c) u16;
 extern fn fw_psa_key_destroy(handle: ?*anyopaque) callconv(.c) u16;
 extern fn fw_psa_aead_encrypt(
@@ -91,7 +91,7 @@ fn setupOrHalt() void {
     };
     var bringup_out: Ra8BoardBringupOut = .{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (fw_psa_crypto_init() != k_ra8_ok) panicHalt();
+    if (fw_crypto_init() != k_ra8_ok) panicHalt();
 }
 
 fn oneRoundTrip() u16 {

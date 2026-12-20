@@ -1,6 +1,6 @@
 # crypto_aes_demo
 
-Round-trips a fixed plaintext through AES-128-GCM via the `fw_psa_crypto`
+Round-trips a fixed plaintext through AES-128-GCM via the `fw_crypto`
 facade once a second -- import key, AEAD-encrypt with a fixed nonce and AAD,
 decrypt, compare byte-for-byte. LED1 toggles on a clean round-trip, LED2 on any
 failure along the way, and the verdict is logged over the J-Link OB console.

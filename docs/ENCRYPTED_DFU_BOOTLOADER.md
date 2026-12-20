@@ -250,7 +250,7 @@ pins `.min_build_type = .relwithdebinfo` in
 ### 4.2 Projected Option A Decryption Pipeline Overhead
 
 To preserve wide margin inside the 128 KiB bank, the decryption path MUST keep
-`libs/fw_psa_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
+`libs/fw_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
 minimal -- reusing `p256-m` and `SHA-256` without pulling in multi-curve
 `ecp`/`bignum`, `MBEDTLS_PK_*`, or `MBEDTLS_ASN1_*`:
 

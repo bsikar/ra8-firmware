@@ -8,7 +8,7 @@
 //! out, and hands them to CPU1's resident image as an application request.
 //! The resident image only moves queue messages between them and the mailbox
 //! block (pump.zig). The module answers `add` on them once a tick, through
-//! `fw_rpc_tx`'s module Api, and reports each sum so the resident image can
+//! `fw_rpc_rtos`'s module Api, and reports each sum so the resident image can
 //! count it in the block. Its `fault` method stores outside its MPU regions,
 //! so the manager kills it (RA8FW-842).
 //!
@@ -18,7 +18,7 @@
 
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_tx");
+const rpc_tx = @import("fw_rpc_rtos");
 const service = @import("service.zig");
 const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);

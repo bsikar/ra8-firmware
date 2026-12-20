@@ -4,7 +4,7 @@
     .description = "TrustZone BLXNS root-of-trust proof (Secure verify + NS liveness)",
     .libs = .{
         "ra8_tz_secure_boot",
-        "fw_psa_crypto",
+        "fw_crypto",
         "ra8_rot",
     },
     .mram_length = "512K",
@@ -15,7 +15,7 @@
     .local = .{
         .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},
         .include_dirs = .{
-            "libs/fw_psa_crypto/inc",
+            "libs/fw_crypto/inc",
             "libs/ra8_dfu/inc",
             "libs/ra8_tz_secure_boot/inc",
         },

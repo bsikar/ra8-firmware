@@ -27,7 +27,7 @@ const Err = struct {
     pub const null_ptr: u16 = 0x504;
 };
 
-/// PSA vocabulary, as `fw_psa_crypto.h` numbers it.
+/// PSA vocabulary, as `fw_crypto.h` numbers it.
 const Psa = struct {
     pub const alg_sha_256: u8 = 1;
     pub const alg_ecdsa_sha_256: u8 = 3;
@@ -55,8 +55,8 @@ const off_target = builtin.target.os.tag != .freestanding;
 const tag: [*:0]const u8 = "ROT";
 
 const ra8_log_emit_error = @import("fw_core").log.emitError;
-const psa_abi = @import("fw_psa_crypto").abi;
-const fw_psa_crypto_init = psa_abi.fw_psa_crypto_init;
+const psa_abi = @import("fw_crypto").abi;
+const fw_crypto_init = psa_abi.fw_crypto_init;
 fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const KeyAttr, data: [*]const u8, data_len: usize) u16 {
     return psa_abi.fw_psa_key_import(out_handle, attr, data, data_len);
 }
@@ -153,7 +153,7 @@ pub export fn ra8_rot_verify_image(
 
     // The fake hash and the ECDSA verify both route through the PSA facade.
     // Already-initialized is fine.
-    const psa_status = fw_psa_crypto_init();
+    const psa_status = fw_crypto_init();
     if (psa_status != Err.ok and psa_status != Err.exists) {
         ra8_log_emit_error(tag, "rot: psa init failed");
         return psa_status;

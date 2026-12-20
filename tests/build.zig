@@ -313,8 +313,8 @@ pub fn build(b: *std.Build) void {
     mocks_support_step.dependOn(&install_c6link_model.step);
     mocks_support_step.dependOn(&install_mmap_obj.step);
     mocks_support_step.dependOn(&install_mmap_asan_obj.step);
-    if (b.lazyDependency("ra8_levelx", .{})) |ra8_levelx| {
-        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_levelx);
+    if (b.lazyDependency("ra8_wear_level", .{})) |ra8_wear_level| {
+        const lx_fake = mocks_support.buildLxNorFakeRamLib(b, target, zig_optimize, bundle.c6proto, ra8_wear_level);
         const install_lx_fake = b.addInstallArtifact(lx_fake, .{});
         mocks_support_step.dependOn(&install_lx_fake.step);
     }

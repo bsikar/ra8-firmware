@@ -33,12 +33,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
   - `ra8_usb_core`: SETUP packets, descriptors, MSC BOT/SCSI, CDC, HID, DFU (`RA8FW-1713`).
   - `ra8_ble_host`: HCI packets, L2CAP signaling, ATT PDUs, GATT, SMP (`RA8FW-1714`).
   - Media/book codecs: `fw_deflate`, `fw_xz`, `fw_webp`, `fw_imgdec`, `fw_ttf`, `fw_reflow`, `fw_epub` (`RA8FW-1715`).
-  - Storage/transport/NPU: `ra8_levelx`, `fw_fs`, `ra8_c6proto`, `fw_npu` FlatBuffer/Vela parsers (`RA8FW-1716`).
+  - Storage/transport/NPU: `ra8_wear_level`, `fw_fs`, `ra8_c6proto`, `fw_npu` FlatBuffer/Vela parsers (`RA8FW-1716`).
 - **CI replay:** Minimized seed corpora under `tests/fuzz/corpus/` replayed deterministically by `scripts/checks/run_fuzz.sh` (`RA8FW-1717`).
 
 ### 2.2 TLS 1.3 & PSA Cryptography (`RA8FW-1718..1726`)
 
-- **Paths:** `libs/fw_tls/`, `libs/fw_psa_crypto/`
+- **Paths:** `libs/fw_tls/`, `libs/fw_crypto/`
 - **Standards & RFCs:** RFC 8446 (TLS 1.3), RFC 5280 (X.509v3 PKIX), RFC 7301 (ALPN), RFC 7748 (X25519), RFC 8032 (Ed25519), RFC 8439 (ChaCha20-Poly1305), NIST SP 800-38D (AES-GCM), FIPS 180-4 (SHA-256/384).
 - **Hardening deliverables:**
   - Wycheproof-style edge-case vector suite for AES-GCM, ChaCha20-Poly1305, X25519, P-256, Ed25519, and SHA-256/384 (`RA8FW-1719`).
@@ -106,12 +106,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.7 LevelX Flash Power-Cut, Wear-Leveling & ENOSPC (`RA8FW-1754..1755`)
 
-- **Paths:** `libs/ra8_levelx/`
+- **Paths:** `libs/ra8_wear_level/`
 - **Hardening deliverables:**
   - **10,000+ Deterministic Power-Cut Fault Injector (`RA8FW-1754`):**
-    - `libs/ra8_levelx/tests/power_cut_10k_test.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
+    - `libs/ra8_wear_level/tests/power_cut_10k_test.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
   - **Wear-Leveling Uniformity, BBT Retirement & ENOSPC Recovery (`RA8FW-1755`):**
-    - `libs/ra8_levelx/tests/wear_bbt_enospc_test.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
+    - `libs/ra8_wear_level/tests/wear_bbt_enospc_test.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
 
 ### 2.8 Adversarial Media & Book Resilience (`RA8FW-1757`)
 
@@ -138,12 +138,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 | Area | Host Unit / Torture / Soak | Freestanding ARMv8-M Build | Emulator EIL | Physical EK-RA8D2 HIL |
 |---|---|---|---|---|
 | `tests/fuzz/` native Zig fuzzing | Verified (`std.testing.fuzz` + seed replay) | N/A (host harness) | N/A | N/A |
-| `fw_tls` & `fw_psa_crypto` | Verified (Wycheproof, X.509, mTLS, 1k SW sessions) | Verified | Applicable | **Pending Physical Hardware** (RSIP silicon endurance) |
+| `fw_tls` & `fw_crypto` | Verified (Wycheproof, X.509, mTLS, 1k SW sessions) | Verified | Applicable | **Pending Physical Hardware** (RSIP silicon endurance) |
 | `ra8_tcpip` | Verified (TCP/IPv6/HTTP/WS/MQTT/mDNS/SNTP torture) | Verified | Applicable | **Pending Physical Hardware** (on-board Eth/Wi-Fi soak) |
 | `ra8_usb_core` & `ra8_usb_pal` | Verified (Ch9, Composite, UAC2, HID, 2-tier Hub, USB/IP) | Verified (`check-freestanding`) | Virtual-bus verified; `vhci_hcd` emulator-dependent | **Pending Physical Hardware** (USB-IF electrical/host attach) |
 | `ra8_ble_host` | Verified (LESC, ATT/GATT, dual-role, virtual HCI) | Verified | Applicable (`ra8_c6proto` virtual) | **Pending Physical Hardware** (live ESP32-C6 radio on EK-RA8D2) |
 | `fw_rtos` | Verified (10k PI soak, 10k SVC fuzz, 100k IPC, 20k IRQ storm) | Verified (`arm-check` M85 + M33) | DWT `CYCCNT` ready | **Pending Physical Hardware** (silicon DWT `CYCCNT` capture) |
-| `ra8_levelx` | Verified (10,900+ power-cut points, WL CV, BBT, ENOSPC) | Verified (`lx_nor_driver_ra8_xspi`) | Applicable | **Pending Physical Hardware** (OSPI NOR flash power-cycle bench) |
+| `ra8_wear_level` | Verified (10,900+ power-cut points, WL CV, BBT, ENOSPC) | Verified (`lx_nor_driver_ra8_xspi`) | Applicable | **Pending Physical Hardware** (OSPI NOR flash power-cycle bench) |
 | `fw_imgdec`, `fw_webp`, `fw_reflow` | Verified (zip bombs, huge headers, deep HTML, OOM sweeps) | Verified (`freestanding-check` / `check-freestanding`) | Applicable | **Pending Physical Hardware** (e-ink reader long-soak bench) |
 
 ---
@@ -157,7 +157,7 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 (cd libs/fw_rtos && zig build test -j1 && zig build arm-check -j1)
 
 # LevelX 10,900+ power-cut sweep, wear-leveling uniformity, BBT retirement, ENOSPC recovery
-(cd libs/ra8_levelx && zig build test -j1)
+(cd libs/ra8_wear_level && zig build test -j1)
 
 # Adversarial media & book OOM resilience suites
 (cd libs/fw_imgdec && zig build test -j1 && zig build freestanding-check -j1)
@@ -165,8 +165,8 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 (cd apps/shared_libs/fw_reflow && zig build test -j1)
 
 # Repository-wide formatting, file-size, comment, and pure-Zig ledger gates
-zig fmt --check libs/fw_rtos libs/ra8_levelx libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
-python3 scripts/checks/check_file_size.py libs/fw_rtos libs/ra8_levelx libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
+zig fmt --check libs/fw_rtos libs/ra8_wear_level libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
+python3 scripts/checks/check_file_size.py libs/fw_rtos libs/ra8_wear_level libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
 python3 scripts/checks/check_language_ledger.py
 ```
 

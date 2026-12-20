@@ -26,12 +26,12 @@ const k_t_aes_plain = [k_test_aes_app_plain_bytes]u8{
 const k_t_aes_aad = [k_test_aes_app_aad_bytes]u8{ 'A', 'E', 'A', 'D' };
 
 fn prep() void {
-    _ = c.fw_psa_crypto_deinit();
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_deinit();
+    _ = c.fw_crypto_init();
 }
 
 fn teardown() void {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
 }
 
 fn doRoundTrip(recovered: []u8, rec_len: *usize) c.ra8_err_t {

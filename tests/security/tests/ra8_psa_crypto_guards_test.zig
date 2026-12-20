@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Zig port of `tests/security/src/test_ra8_psa_crypto_guards.c`.
-//! Exercises non-AEAD MC/DC vectors and single-condition error legs of `fw_psa_crypto.h`.
+//! Exercises non-AEAD MC/DC vectors and single-condition error legs of `fw_crypto.h`.
 
 const std = @import("std");
 const c = @import("security_test_compat");
@@ -28,12 +28,12 @@ const k_test_ecdsa_key = [32]u8{
 };
 
 fn prepInit() !void {
-    _ = c.fw_psa_crypto_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
+    _ = c.fw_crypto_deinit();
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
 }
 
 fn teardown() void {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
 }
 
 fn importAes(usage: c.fw_psa_key_usage_t) !c.fw_psa_key_t {
@@ -145,19 +145,19 @@ test "psa deinit frees a still-imported key" {
     defer teardown();
     const k = try importAes(c.k_ra8_psa_usage_encrypt);
     try std.testing.expect(k != null);
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_deinit());
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_deinit());
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
     try std.testing.expectEqual(c.k_ra8_err_invalid_arg, c.fw_psa_key_destroy(k));
 }
 
 test "psa destroy without init" {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     var fake: u8 align(8) = 0;
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_psa_key_destroy(@ptrCast(&fake)));
 }
 
 test "psa hash_compute without init" {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     var out: [c.k_ra8_psa_sha256_len]u8 = undefined;
     var ol: usize = 0;
     const inp: u8 = 'a';
@@ -169,7 +169,7 @@ test "psa sign_hash error legs (init/handle/usage)" {
     var sig: [c.k_ra8_psa_max_sig_bytes]u8 = undefined;
     var sl: usize = 0;
 
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_psa_sign_hash(@ptrFromInt(1), c.k_ra8_psa_alg_ecdsa_sha_256, &hash, hash.len, &sig, sig.len, &sl));
 
     try prepInit();
@@ -196,7 +196,7 @@ test "psa verify_hash error legs (init/handle/alg/usage/sizes)" {
     const hash: [c.k_ra8_psa_sha256_len]u8 = @splat(0);
     const sig: [c.k_ra8_psa_sha256_len]u8 = @splat(0);
 
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_psa_verify_hash(@ptrFromInt(1), c.k_ra8_psa_alg_ecdsa_sha_256, &hash, hash.len, &sig, sig.len));
 
     try prepInit();
@@ -220,7 +220,7 @@ test "psa aead_encrypt error legs (not-init, oversized plaintext)" {
     var ol: usize = 0;
     const plain2 = [2]u8{ 'h', 'i' };
 
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
         c.fw_psa_aead_encrypt(@ptrFromInt(1), c.k_ra8_psa_alg_aes_gcm, &nonce, nonce.len, null, 0, &plain2, plain2.len, &small_out, small_out.len, &ol),
@@ -244,7 +244,7 @@ test "psa aead_decrypt error legs (not-init, out_cap < plain_len)" {
     var small_out: [k_psa_leg_small_cap]u8 = @splat(0);
     var ol: usize = 0;
 
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     try std.testing.expectEqual(
         c.k_ra8_err_not_initialized,
         c.fw_psa_aead_decrypt(@ptrFromInt(1), c.k_ra8_psa_alg_aes_gcm, &nonce, nonce.len, null, 0, &cipher, cipher.len, &small_out, small_out.len, &ol),

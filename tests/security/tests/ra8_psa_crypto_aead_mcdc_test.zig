@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Zig port of `tests/security/src/test_ra8_psa_crypto_aead_mcdc.c`.
-//! Exercises AEAD MC/DC vectors and scratch overflow paths of `fw_psa_crypto.h`.
+//! Exercises AEAD MC/DC vectors and scratch overflow paths of `fw_crypto.h`.
 
 const std = @import("std");
 const c = @import("security_test_compat");
@@ -25,12 +25,12 @@ const k_test_nonce = [12]u8{
 };
 
 fn prepInit() !void {
-    _ = c.fw_psa_crypto_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
+    _ = c.fw_crypto_deinit();
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
 }
 
 fn teardown() void {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
 }
 
 fn importAes(usage: c.fw_psa_key_usage_t) !c.fw_psa_key_t {

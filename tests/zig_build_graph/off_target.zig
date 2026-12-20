@@ -22,14 +22,14 @@ const src_tree = @import("src_tree.zig");
 /// The define `OFF_TARGET_LIBS` puts on the named libraries' own translation
 /// units and on nothing else.
 ///
-/// It is the whole point of the keyword. `libs/fw_psa_crypto` is
+/// It is the whole point of the keyword. `libs/fw_crypto` is
 /// `#ifndef RA8_OFF_TARGET` / `#ifdef RA8_OFF_TARGET` from top to bottom: with
 /// the define its bodies are the deterministic host-side ones, without it the
 /// hardware-backed ones that call into TF-PSA-Crypto.
 ///
 /// MEASURED, both arms, on crypto_aes_demo under arm-none-eabi-gcc 13.3.1 at
 /// this app's own flags and include path: with the define both units compile;
-/// WITHOUT it both fail outright, `fw_psa_crypto_internal.h:44: fatal error:
+/// WITHOUT it both fail outright, `fw_crypto_internal.h:44: fatal error:
 /// psa/crypto.h: No such file or directory`, because the on-target arm reaches
 /// for the vendored TF-PSA-Crypto headers and THIS app's include path has no
 /// tf-psa-crypto in it. So for an app whose only crypto is the off-target
@@ -80,9 +80,9 @@ pub fn appendIncludeDirs(b: *std.Build, libraries: []const []const u8, out: *std
 
 test "the define is the one CMake hangs on those sources, and it is scoped to them" {
     try std.testing.expectEqualStrings("-DRA8_OFF_TARGET", off_target_define);
-    const declared: []const []const u8 = &.{"fw_psa_crypto"};
-    try std.testing.expect(isOffTargetSource(declared, "libs/fw_psa_crypto/src/fw_psa_crypto.c"));
-    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_psa_crypto/inc/fw_psa_crypto.h"));
+    const declared: []const []const u8 = &.{"fw_crypto"};
+    try std.testing.expect(isOffTargetSource(declared, "libs/fw_crypto/src/fw_crypto.c"));
+    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_crypto/inc/fw_crypto.h"));
     try std.testing.expect(!isOffTargetSource(declared, "libs/fw_core/src/ra8_scb.c"));
-    try std.testing.expect(!isOffTargetSource(&.{}, "libs/fw_psa_crypto/src/fw_psa_crypto.c"));
+    try std.testing.expect(!isOffTargetSource(&.{}, "libs/fw_crypto/src/fw_crypto.c"));
 }

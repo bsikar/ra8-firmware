@@ -423,7 +423,7 @@ pub extern fn ra8_kbd_key_glyph(kb: [*c]const ra8_kbd_layout_t, key_idx: u8) cal
 pub extern fn ra8_kbd_text_init(t: [*c]ra8_kbd_text_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_kbd_apply(t: [*c]ra8_kbd_text_t, kb: [*c]ra8_kbd_layout_t, key_idx: u8) callconv(.c) ra8_err_t;
 
-// ---- PSA Crypto (`fw_psa_crypto.h`) ----------------------------------------
+// ---- PSA Crypto (`fw_crypto.h`) ----------------------------------------
 pub const fw_psa_limits_t = u8;
 pub const k_ra8_psa_max_keys: fw_psa_limits_t = 16;
 pub const k_ra8_psa_max_key_bytes: fw_psa_limits_t = 96;
@@ -462,8 +462,8 @@ pub const fw_psa_key_attr_t = extern struct {
     usage: fw_psa_key_usage_t = 0,
 };
 
-pub extern fn fw_psa_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_deinit() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
 pub extern fn fw_psa_key_import(
     out_handle: [*c]fw_psa_key_t,
     attr: [*c]const fw_psa_key_attr_t,
@@ -522,7 +522,7 @@ pub extern fn fw_psa_aead_decrypt(
     out_cap: usize,
     out_len: [*c]usize,
 ) callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_random(out: [*c]u8, out_len: usize) callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_random(out: [*c]u8, out_len: usize) callconv(.c) ra8_err_t;
 
 // ---- Root of Trust (`ra8_rot.h`) -------------------------------------------
 pub const ra8_rot_size_t = u8;

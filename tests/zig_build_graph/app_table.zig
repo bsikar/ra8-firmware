@@ -380,7 +380,7 @@ pub const cross_apps = [_]CrossApp{
         .min_build_type = .relwithdebinfo,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_psa_crypto", "ra8_rot_launch", "ra8_rot" },
+        .libraries = &.{ "ra8_board_ek_ra8d2", "fw_crypto", "ra8_rot_launch", "ra8_rot" },
         // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
         // in CMakeLists.txt, so zig_libraries pulls it explicitly.
         .zig_libraries = &.{"ra8_dfu"},
@@ -394,7 +394,7 @@ pub const cross_apps = [_]CrossApp{
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
-                "libs/fw_psa_crypto/inc",
+                "libs/fw_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
             .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
@@ -543,7 +543,7 @@ pub const cross_apps = [_]CrossApp{
         // silently, which was measured and not assumed: without the define
         // both of the library's units stop compiling (its on-target arm
         // includes psa/crypto.h, which this app's include path does not
-        // carry), and without `libs/fw_psa_crypto/inc` the app's own main.c
+        // carry), and without `libs/fw_crypto/inc` the app's own main.c
         // stops compiling. See off_target_define for the configuration where
         // the same mistake IS silent. The include directory is the half worth
         // spelling out either way: it goes on the path of EVERY unit in the
@@ -562,7 +562,7 @@ pub const cross_apps = [_]CrossApp{
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
-        .off_target_libs = &.{"fw_psa_crypto"},
+        .off_target_libs = &.{"fw_crypto"},
         .zig_main = "src/main.zig",
     },
     .{

@@ -45,7 +45,7 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
 | `fuzz_fw_ttf` | `RA8FW-1715` | `fw_ttf` | SFNT/TTC directory bounds, table parsing, cmap/kern lookups, bounded-scratch glyph rasterization (includes committed `fuzz_ra8_stbtt` crash fixtures) |
 | `fuzz_fw_reflow` | `RA8FW-1715` | `fw_reflow` | CSS inline declarations/color/font-size, SVG viewBox/paint/path parsing, HTML entity lookup |
 | `fuzz_fw_epub` | `RA8FW-1715` | `fw_epub` | XML `container.xml`, OPF, NCX, NAV parsers and full `epub_open` over untrusted in-memory ZIP/EPUB media |
-| `fuzz_ra8_levelx` | `RA8FW-1716` | `ra8_levelx` | NOR block header & slot metadata, NAND spare/OOB & anchor pages, `BadBlockTable` deserialization, `SoftwareEcc` verify/correct, `NorStore` open recovery |
+| `fuzz_ra8_wear_level` | `RA8FW-1716` | `ra8_wear_level` | NOR block header & slot metadata, NAND spare/OOB & anchor pages, `BadBlockTable` deserialization, `SoftwareEcc` verify/correct, `NorStore` open recovery |
 | `fuzz_fw_fs` | `RA8FW-1716` | `fw_fs` | FAT12/FAT16/FAT32/exFAT + GPT mount, file open/read over fuzz-backed block device |
 | `fuzz_ra8_c6proto` | `RA8FW-1716` | `ra8_c6proto` | ESP-Hosted SPI frame classification, `SerialTlv`, `PrivInit`, protobuf3 `wire.Decoder`, `decodeRpc`, `decodeRpcSpiFrame`, `Transport.processRxFrame` |
 | `fuzz_fw_npu` | `RA8FW-1716` | `fw_npu` | FlatBuffer `Reader`, `.tflite` `Model.parse` subgraph/tensor/operator/quantization walk, Vela `COP1` unwrap, Ethos-U55 command-stream validation, `OfflineAlloc`, `NPUB` |

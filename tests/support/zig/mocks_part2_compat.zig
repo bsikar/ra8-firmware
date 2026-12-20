@@ -794,7 +794,7 @@ pub extern fn ra8_vsource_add_paged(
 pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: [*c]u8, frame_bytes: u32) callconv(.c) ra8_err_t;
 
 // ============================================================================
-// fw_modem_at / fw_ota / fw_power_profile / fw_psa_crypto / fw_touch_cal / fw_wifi
+// fw_modem_at / fw_ota / fw_power_profile / fw_crypto / fw_touch_cal / fw_wifi
 // ============================================================================
 
 pub const fw_modem_at_io_t = extern struct {
@@ -934,9 +934,9 @@ pub extern fn fw_power_profile_mark_enter(region_id: fw_power_profile_region_id_
 pub extern fn fw_power_profile_mark_exit(region_id: fw_power_profile_region_id_t) callconv(.c) ra8_err_t;
 pub extern fn fw_power_profile_get_stats(out_stats: [*c]fw_power_profile_stats_t) callconv(.c) ra8_err_t;
 
-pub extern fn fw_psa_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_deinit() callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_random(out: [*c]u8, out_len: usize) callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_random(out: [*c]u8, out_len: usize) callconv(.c) ra8_err_t;
 
 pub const fw_touch_cal_limits_t = u8;
 pub const k_ra8_touch_cal_blob_size: fw_touch_cal_limits_t = 36;

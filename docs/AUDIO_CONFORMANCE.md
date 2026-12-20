@@ -72,7 +72,7 @@ Owned by `libs/fw_audio/src/library/` (`RA8FW-1695..1701`):
   gapless delay/padding).
 - **CRC-32 Journaled On-Flash Catalog (`RA8FW-1697`):** Incremental music library
   catalog over a hardware-neutral block/page storage vtable (decoupled from
-  `ra8_levelx` / `fw_fs`), maintaining deterministic sorted Artist, Album, Track,
+  `ra8_wear_level` / `fw_fs`), maintaining deterministic sorted Artist, Album, Track,
   and Genre lookup tables with atomic journal commit and CRC-32 corruption
   recovery on power loss.
 - **CUE Sheet Multi-Track Playback (`RA8FW-1698`):** Parses single-file FLAC/WAV

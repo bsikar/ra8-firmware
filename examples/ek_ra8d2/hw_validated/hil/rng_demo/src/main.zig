@@ -21,8 +21,8 @@ extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn fw_psa_crypto_init() callconv(.c) u32;
-extern fn fw_psa_crypto_random(out_buf: [*]u8, out_len: usize) callconv(.c) u32;
+extern fn fw_crypto_init() callconv(.c) u32;
+extern fn fw_crypto_random(out_buf: [*]u8, out_len: usize) callconv(.c) u32;
 
 const s_rng_demo_prefix = "rng: ";
 const s_rng_demo_eol = "\r\n";
@@ -41,14 +41,14 @@ fn setupOrHalt() void {
     const cfg: Ra8BoardBringupCfg = .{ .console_baud = k_rng_demo_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out: Ra8BoardBringupOut = .{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (fw_psa_crypto_init() != k_ra8_ok) panicHalt();
+    if (fw_crypto_init() != k_ra8_ok) panicHalt();
 }
 
 fn emitOneLine() u32 {
     var rng: [k_rng_demo_bytes_per_line]u8 = @splat(0);
     var hex: [k_rng_demo_bytes_per_line * 2]u8 = @splat(0);
 
-    if (fw_psa_crypto_random(&rng, rng.len) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (fw_crypto_random(&rng, rng.len) != k_ra8_ok) return k_ra8_err_hw_error;
     var all_same = true;
     for (rng[1..]) |b| {
         if (b != rng[0]) {

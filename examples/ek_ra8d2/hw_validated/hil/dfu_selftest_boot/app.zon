@@ -8,14 +8,14 @@
         "ra8_dfu_device",
         "ra8_dfu",
         "ra8_rot",
-        "fw_psa_crypto",
+        "fw_crypto",
         "ra8_board_ek_ra8d2",
     },
     .threadx_heap = "SDRAM",
     .sram_text = .{"ra8_flash.c"},
     .local = .{
         .include_dirs = .{
-            "libs/fw_psa_crypto/inc",
+            "libs/fw_crypto/inc",
             "libs/ra8_dfu/inc",
         },
         .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},

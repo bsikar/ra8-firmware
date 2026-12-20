@@ -119,11 +119,11 @@ pub fn buildLxNorFakeRamLib(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
-    ra8_levelx: *std.Build.Dependency,
+    ra8_wear_level: *std.Build.Dependency,
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const lx_abi_mod = b.createModule(.{
-        .root_source_file = ra8_levelx.path("src/lx_abi_types.zig"),
+        .root_source_file = ra8_wear_level.path("src/lx_abi_types.zig"),
         .target = target,
         .optimize = optimize,
     });

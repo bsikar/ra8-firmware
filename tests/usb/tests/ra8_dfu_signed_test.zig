@@ -113,7 +113,7 @@ fn buildTestSignedTrailer(
 }
 
 test "dfu_signed: valid signed image accepted" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -155,7 +155,7 @@ test "dfu_signed: valid signed image accepted" {
 }
 
 test "dfu_signed: tampered body rejected" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -178,7 +178,7 @@ test "dfu_signed: tampered body rejected" {
 }
 
 test "dfu_signed: corrupted signature rejected" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -192,7 +192,7 @@ test "dfu_signed: corrupted signature rejected" {
 }
 
 test "dfu_signed: bad magic and version rejected" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -215,7 +215,7 @@ test "dfu_signed: bad magic and version rejected" {
 }
 
 test "dfu_signed: mismatched lengths rejected" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);
@@ -247,7 +247,7 @@ test "dfu_signed: mismatched lengths rejected" {
 }
 
 test "dfu_signed: NULL guards fail closed" {
-    _ = c.fw_psa_crypto_init();
+    _ = c.fw_crypto_init();
 
     var body: [k_test_signed_body_len]u8 = @splat(0);
     fillBodyPattern(&body);

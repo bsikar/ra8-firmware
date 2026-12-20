@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Zig port of `tests/security/src/test_ra8_psa_crypto_api.c`.
-//! Exercises the public-API contract of `fw_psa_crypto.h`.
+//! Exercises the public-API contract of `fw_crypto.h`.
 
 const std = @import("std");
 const c = @import("security_test_compat");
@@ -38,27 +38,27 @@ const k_test_nonce = [12]u8{
 };
 
 fn prepInit() !void {
-    _ = c.fw_psa_crypto_deinit();
-    try std.testing.expectEqual(c.k_ra8_ok, c.fw_psa_crypto_init());
+    _ = c.fw_crypto_deinit();
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_crypto_init());
 }
 
 fn teardown() void {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
 }
 
 test "psa init double-init guard" {
     try prepInit();
     defer teardown();
-    try std.testing.expectEqual(c.k_ra8_err_exists, c.fw_psa_crypto_init());
+    try std.testing.expectEqual(c.k_ra8_err_exists, c.fw_crypto_init());
 }
 
 test "psa deinit without init" {
-    _ = c.fw_psa_crypto_deinit();
-    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_psa_crypto_deinit());
+    _ = c.fw_crypto_deinit();
+    try std.testing.expectEqual(c.k_ra8_err_not_initialized, c.fw_crypto_deinit());
 }
 
 test "psa import without init" {
-    _ = c.fw_psa_crypto_deinit();
+    _ = c.fw_crypto_deinit();
     const attr: c.fw_psa_key_attr_t = .{
         .type = c.k_ra8_psa_key_type_aes,
         .alg = c.k_ra8_psa_alg_aes_gcm,
