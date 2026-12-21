@@ -11,7 +11,6 @@ const graph = @import("build_graph");
 const mw = graph.middleware;
 const arm_flags = graph.arm_flags;
 const device = graph.device;
-const cross_build = graph.cross_build;
 const app_local = graph.app_local;
 const cpu1_tx = graph.cross_image;
 
@@ -73,8 +72,6 @@ test "RA8FW-1474: nimble resolves to ra8_ble_host_runtime archive and headers" {
 }
 
 test "RA8FW-1475: mbedtls resolves to fw_tls archives and headers" {
-    try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>"));
-    try std.testing.expect(containsStr(mw.mbedtls.public_defines, "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>"));
     try std.testing.expectEqualStrings("fw_tls_crypto", mw.mbedtls.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("fw_tls_client_api", mw.mbedtls.zig_archives[1].artifact);
 }
@@ -88,16 +85,12 @@ test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
 }
 
-test "RA8FW-1479: ra8_warnings, ccache, and all four toolchain files match Zig flag sets" {
+test "RA8FW-1479: ra8_warnings and all four toolchain files match Zig flag sets" {
     try std.testing.expect(arm_flags.warning_flags.len > 0);
     try std.testing.expect(arm_flags.cxx_warning_flags.len > 0);
     try std.testing.expect(arm_flags.hasWarningDemotion(&.{ "-Wall", "-Wno-error" }));
     try std.testing.expect(arm_flags.hasWarningDemotion(&.{"-Wno-error=conversion"}));
     try std.testing.expect(!arm_flags.hasWarningDemotion(&arm_flags.warning_flags));
-
-    try std.testing.expectEqualStrings("/usr/bin/ccache", cross_build.resolveCompilerLauncher("/usr/bin/ccache", true, false).?);
-    try std.testing.expect(cross_build.resolveCompilerLauncher("/usr/bin/ccache", true, true) == null);
-    try std.testing.expect(cross_build.resolveCompilerLauncher("/usr/bin/ccache", false, false) == null);
 
     try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8P1", device.compileFlags("libs/ra8_board_ra8p1")[0]);
     try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8E1", device.compileFlags("libs/ra8_board_fpb_ra8e1")[0]);

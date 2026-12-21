@@ -121,31 +121,7 @@ pub fn addCrossBuild(
     toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) void {
-    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, false, false, toolchain, opt_override);
-}
-
-pub fn addCrossBuildWithOptions(
-    b: *std.Build,
-    arm_step: *std.Build.Step,
-    globals: build_type.Globals,
-    app_filter: ?[]const u8,
-    use_ccache: bool,
-    mcdc: bool,
-) void {
-    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, use_ccache, mcdc, .gcc, .default);
-}
-
-pub fn addCrossBuildWithOptionsAndToolchain(
-    b: *std.Build,
-    arm_step: *std.Build.Step,
-    globals: build_type.Globals,
-    app_filter: ?[]const u8,
-    use_ccache: bool,
-    mcdc: bool,
-    toolchain: lld_toolchain.Toolchain,
-    opt_override: lld_toolchain.OptOverride,
-) void {
-    const tools = cross_build.findToolsWithOptionsAndToolchain(b, use_ccache, mcdc, toolchain, opt_override) orelse {
+    const tools = cross_build.findToolsWithOptionsAndToolchain(b, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
             "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (pass -Dtoolchain=zigcc to build with Zig)",
@@ -655,10 +631,7 @@ pub fn addCrossAppWithExtra(
             continue;
         }
         const is_asm = lld_toolchain.isAsmSource(source);
-        const compile = if (tools.zigcc == null and tools.compiler_launcher != null)
-            b.addSystemCommand(&.{ tools.compiler_launcher.?, tools.gcc })
-        else
-            lld_toolchain.startCompile(b, tools.zigcc, tools.gcc, lld_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
+        const compile = lld_toolchain.startCompile(b, tools.zigcc, tools.gcc, lld_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.cpuFlags(app.board));
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.compileFlags(app.board));
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_globals.config_flags);

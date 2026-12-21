@@ -13,15 +13,14 @@
 //!   test-zig              Run the Zig-native suites of the migrated libraries
 //!   test-codecs           Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
 //!   test-soup             Alias for test-codecs (retained for CI compatibility)
-//!   netxduo-host          Compile first-party POSIX ThreadX compat + NetX Duo and run ra8_ipif
+//!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
+//!   netxduo-host          Alias for tcpip-host (retained for compatibility)
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
 //!   txm-hello-m33         Build the hello-world ThreadX module for CPU1 as arm/txm_hello_m33.elf
 //!   txm-tour-m33          Build the syscall-tour module for CPU1 as arm/txm_tour_m33.elf
 //!   txm-translate-m33     Build the translation module shell for CPU1 as arm/txm_translate_m33.elf
 //!   txm-touch-led-m33     Build the touch-to-LED demo module for CPU1 as arm/txm_touch_led_m33.elf
 //!   txm-module-check      Build the Zig-to-C module probes for both cores and check relocations
-//!   compile-db            Emit compile_commands.json covering the TUs this graph compiles
-//!   analysis              Prove every distinct command in the analysis database compiles a TU
 //!   shapes                Hold the committed app-shape ledger to ra8_add_app() declarations
 //!   parity                Print the slice manifest the CMake parity check reads
 //!
@@ -31,8 +30,6 @@
 //! Non-Secure image pairs, and vendored middleware stacks.
 
 const std = @import("std");
-pub const analysis = @import("tests/zig_build_graph/analysis.zig");
-pub const compile_db = @import("tests/zig_build_graph/compile_db.zig");
 pub const app_local = @import("tests/zig_build_graph/app_local.zig");
 pub const cpu1_image = @import("tests/zig_build_graph/cpu1_image.zig");
 pub const cpu1_txm_hello = @import("tests/zig_build_graph/cpu1_txm_hello.zig");
@@ -47,7 +44,6 @@ const ns_linker_script = @import("tests/zig_build_graph/ns_linker_script.zig");
 pub const command_surface = @import("tests/zig_build_graph/command_surface.zig");
 pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
-pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
 pub const arm_extra = @import("tests/zig_build_graph/arm_extra.zig");
 pub const codec_suites = @import("tests/zig_build_graph/codec_suites.zig");
 pub const tcpip_host = @import("tests/zig_build_graph/tcpip_host.zig");
@@ -62,11 +58,6 @@ pub const host_tests = @import("tests/zig_build_graph/host_tests.zig");
 pub const build_checks = @import("tests/zig_build_graph/build_checks.zig");
 pub const size_gates = @import("tests/zig_build_graph/size_gates.zig");
 pub const dfu_tool = @import("tests/zig_build_graph/dfu_tool.zig");
-
-/// The host C dialect and warning set every first-party host TU in this
-/// graph compiles at, shared with the vendored SOUP slice. Defined in
-/// tests/zig_build_graph/host_flags.zig.
-pub const c_flags = host_flags.c_flags;
 
 /// The root graph's own Zig test root, declared in .zig-test-contract.json
 /// so `check_zig.py --test` (bsikar/ra8-ci) covers this build root too.
@@ -106,8 +97,6 @@ pub fn build(b: *std.Build) void {
     const tool_filter = b.option([]const u8, "tool", "Build and test only the named host app or tool in tools");
     const shard_filter = b.option([]const u8, "shard", "Deterministic 1-based shard <k>/<n> for host-tests");
     const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
-    const use_ccache = b.option(bool, "ccache", "Use ccache as compiler launcher for cross builds when available (default: true)") orelse true;
-    const mcdc_build = b.option(bool, "mcdc", "MC/DC instrumentation active; disables ccache launcher per cmake/ccache.cmake") orelse false;
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-app consumer veneers") orelse false;
     const toolchain = b.option(
@@ -223,8 +212,10 @@ pub fn build(b: *std.Build) void {
     soup_step.dependOn(codecs_step);
     test_step.dependOn(codecs_step);
 
-    const tcpip_host_step = b.step("netxduo-host", "Compile first-party POSIX ThreadX compat and NetX Duo and run the ra8_ipif host harness");
+    const tcpip_host_step = b.step("tcpip-host", tcpip_host.step_description);
     tcpip_host.add(b, tcpip_host_step, target, optimize);
+    const netxduo_alias_step = b.step("netxduo-host", "Alias for tcpip-host (retained for compatibility)");
+    netxduo_alias_step.dependOn(tcpip_host_step);
     test_step.dependOn(tcpip_host_step);
 
     const tools_step = b.step("tools", host_tools.step_description);
@@ -232,7 +223,7 @@ pub fn build(b: *std.Build) void {
 
     const all_apps = cross_sources.allCrossApps(b);
     const arm_step = b.step("arm", b.fmt("Cross-build {d} example apps for RA8D2 and RA8P1 (Cortex-M85)", .{all_apps.len}));
-    cross_image.addCrossBuildWithOptionsAndToolchain(b, arm_step, arm, app_filter, use_ccache, mcdc_build, toolchain, zigcc_opt);
+    cross_image.addCrossBuild(b, arm_step, arm, app_filter, toolchain, zigcc_opt);
 
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);
@@ -258,23 +249,6 @@ pub fn build(b: *std.Build) void {
     ) orelse txm_module_target.default_toolchain_dir;
     const txm_module_check_step = b.step("txm-module-check", txm_module_check.step_description);
     cross_image.addTxmModuleCheck(b, txm_module_check_step, arm, arm_gnu_dir);
-
-    const compile_db_step = b.step(
-        "compile-db",
-        "Emit compile_commands.json covering the TUs this graph compiles",
-    );
-    const database_entries = addCompileDb(b, compile_db_step);
-
-    // The database is only an analysis INPUT if its commands still compile the
-    // files they describe. compileDbEntries() is a separate code path from the
-    // compile steps above, so this is the step that keeps the two honest.
-    const analysis_step = b.step(
-        "analysis",
-        "Prove every distinct command in the analysis database compiles a TU it names",
-    );
-    analysis_step.dependOn(compile_db_step);
-    const verified_commands = analysis.add(b, analysis_step, compileDbEntries(b));
-    test_step.dependOn(analysis_step);
 
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the
@@ -345,19 +319,6 @@ pub fn build(b: *std.Build) void {
     print_soup.addArg(codec_suites.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
 
-    // The analysis-input slice's own manifest row: the database, where it
-    // lands, and how many compile commands it carries. A row that read "-"
-    // here would be the interesting case -- it would mean the graph stopped
-    // describing its own translation units.
-    const print_database = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-    print_database.addArg("compile_db");
-    print_database.addArg(analysis.install_path);
-    print_database.addArg(b.fmt("{d} commands, {d} verified", .{
-        database_entries,
-        verified_commands,
-    }));
-    parity_step.dependOn(&print_database.step);
-
     // The app tree's row. Its third number is how many kinds of app the
     // cross-build table has never built: the distance left to RA8FW-332.
     app_shapes.addParityRow(b, parity_step, shape_summary);
@@ -396,9 +357,6 @@ pub const cross_build = @import("tests/zig_build_graph/cross_build.zig");
 pub const cross_image = @import("tests/zig_build_graph/cross_image.zig");
 pub const device = @import("tests/zig_build_graph/device.zig");
 pub const off_target = @import("tests/zig_build_graph/off_target.zig");
-const arm_cpu_flags = arm_flags.cpu_flags;
-const arm_dialect_flags = arm_flags.dialect_flags;
-const arm_target_dialect_flags = arm_flags.target_dialect_flags;
 pub const armWarningFlags = arm_flags.warningFlags;
 
 /// The global flag sets at the configuration THIS invocation selected, and the
@@ -410,61 +368,6 @@ pub const armWarningFlags = arm_flags.warningFlags;
 /// compile-database row cannot disagree about which configuration they are.
 var arm: build_type.Globals = undefined;
 
-/// The cross toolchain probe, kept here because the compile-database slice
-/// below asks the same question the `arm` step does: are the cross tools on
-/// PATH at all? The wiring they feed lives in cross_image.zig.
-const findArmTools = cross_build.findTools;
-
-// Analysis-input slice: compile_commands.json
-// The fourth slice of RA8FW-339, and the one RA8FW-332 most depends on, because the
-// static-analysis gates do not analyse source -- they analyse a compile
-// database, and only a CMake configure produces one today:
-//
-//   scripts/checks/tidy/compile_db.sh      configures tests/ with
-//                                          -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-//                                          into build/tidy, and derives the
-//                                          union of -I flags from it for the
-//                                          TUs clang-tidy has no command for
-//   scripts/builders/build_cross_compile_db.py
-//                                          merges the CROSS configures into one
-//                                          firmware database, and fails when a
-//                                          first-party firmware TU has no
-//                                          command -- the check that stops the
-//                                          firmware pass silently shrinking
-//   check_unused_includes.py (bsikar/ra8-ci) loads compile_commands.json from the
-//                                          repo root, build/tidy/ or build/
-//
-// So retiring CMake without this slice would take clang-tidy, the unused-include
-// check and every IDE's language server with it, and it would do so in the quiet
-// way: a gate that reports a clean run over code it never parsed.
-//
-// This step emits a standard JSON compilation database for exactly the
-// translation units THIS graph compiles, from the same in-graph lists the build
-// steps pass to the compiler. It is generated, never committed, and it covers
-// the three slices already here: the host suites, the vendored xz tree at its
-// asymmetric flag bars, and every ARM-cross TU with its real driver.
-//
-// What it deliberately does NOT claim to cover: the alternate reflow engine and
-// libFuzzer merges, the tool projects under tools/, and the whole-tree database
-// `just apps::compile_commands` builds. Those follow their code as later slices
-// move it. A database asserting coverage it does not have is worse than no
-// database, because the gates above treat coverage as proof.
-//
-// Nothing in CMake is changed or deleted; CMake stays authoritative.
-
-/// argv[0] for the host commands. The graph compiles host C through zig's own
-/// `cc` frontend, which IS clang, and every consumer above resolves argv[0] as
-/// a compiler driver, so the database names the driver rather than the wrapper:
-/// `zig cc` in argv[0] would leave a bare `cc` operand that clang tooling reads
-/// as an input file. A consumer that shells argv[0] literally needs a clang on
-/// PATH, exactly as CMake's database needs the compiler it recorded.
-const host_c_driver = "clang";
-
-/// Every compile command this graph issues, before deduplication. The
-/// mechanics of the database itself -- the record, its argument vector, how two
-/// records are told apart, and how the set is rendered and installed -- live in
-/// tests/zig_build_graph/compile_db.zig; what stays here is the part that
-/// cannot move, which translation units this graph compiles and at which bars.
 fn thumb_freestanding_target(
     b: *std.Build,
     requested: std.Build.ResolvedTarget,
@@ -490,121 +393,6 @@ fn thumb_freestanding_target(
         promoted.cpu_features_add = std.Target.arm.featureSet(&.{.fp_armv8d16sp});
     }
     return b.resolveTargetQuery(promoted);
-}
-
-fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
-    var candidates: std.ArrayList(compile_db.Entry) = .empty;
-
-    // --- the ARM cross slice ---------------------------------------
-    // The set a host database structurally cannot describe, and the reason
-    // build_cross_compile_db.py exists. Missing cross tools drop these rows
-    // rather than failing the step, the same skip the `arm` step takes; the
-    // count on `zig build parity` is what shows which of the two you got.
-    if (findArmTools(b)) |tools| {
-        const ns_memory_map_defines = ns_linker_script.memoryMapDefines(b);
-        for (cross_sources.allCrossApps(b)) |app| {
-            if (app.local.standalone_board_zig) continue;
-            if (std.mem.startsWith(u8, app.dir, "examples/_unsupported/")) continue;
-            const app_globals = build_type.globalsForTarget(b.allocator, arm, app.min_build_type, cross_image.base());
-            const global_defines = arm_flags.globalDefines(app_globals.production_build);
-            const middlewares = middleware.resolve(b.allocator, app.uses);
-            // A middleware's exports change the app's OWN rows, so an analysis
-            // gate reading this database sees the same preprocessor view the
-            // compiler had. Get this wrong and clang-tidy parses the app
-            // against a different tx_api.h than the build does.
-            var app_flags: std.ArrayList([]const u8) = .empty;
-            app_flags.appendSlice(b.allocator, device.cpuFlags(app.board)) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, device.compileFlags(app.board)) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, app_globals.config_flags) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, &arm_dialect_flags) catch @panic("OOM");
-            if (app_globals.production_build) app_flags.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
-            if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, middleware.appDefines(b.allocator, middlewares)) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, arm_extra.definesForLibraries(app.libraries)) catch @panic("OOM");
-            // Same reason for the app's own CMakeLists: its vendored
-            // library's PUBLIC defines and its own PRIVATE ones are part of
-            // the preprocessor view the compiler had.
-            app_flags.appendSlice(b.allocator, app_local.appDefines(b.allocator, app.local)) catch @panic("OOM");
-            if (app.local.ns_memory_map) app_flags.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
-            // Where a source-scope define belongs: after every target-scope
-            // one. The off-target rows are the same vector with it spliced in
-            // here, so an analysis gate reading this database preprocesses
-            // those two units the way the compiler did.
-            const defines_end = app_flags.items.len;
-            // At this app's own frame budget, in the position the compile step
-            // puts it: a database row whose -Wstack-usage disagrees with the
-            // build would hand clang-tidy a different bar than the compiler had.
-            app_flags.appendSlice(b.allocator, armWarningFlags(b.allocator, app)) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, &arm_target_dialect_flags) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, app.local.compile_options) catch @panic("OOM");
-            if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.cmse) catch @panic("OOM");
-            var include_dirs: std.ArrayList([]const u8) = .empty;
-            include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");
-            include_dirs.appendSlice(b.allocator, middleware.appIncludeDirs(b.allocator, middlewares)) catch @panic("OOM");
-            var system_dirs: std.ArrayList([]const u8) = .empty;
-            system_dirs.appendSlice(b.allocator, middleware.appSystemIncludeDirs(b.allocator, middlewares)) catch @panic("OOM");
-            system_dirs.appendSlice(b.allocator, app_local.appSystemIncludeDirs(app.local)) catch @panic("OOM");
-            var off_target_flags: std.ArrayList([]const u8) = .empty;
-            off_target_flags.appendSlice(b.allocator, app_flags.items[0..defines_end]) catch @panic("OOM");
-            off_target_flags.append(b.allocator, cross_sources.off_target_define) catch @panic("OOM");
-            off_target_flags.appendSlice(b.allocator, app_flags.items[defines_end..]) catch @panic("OOM");
-            var app_sources: std.ArrayList([]const u8) = .empty;
-            app_sources.appendSlice(b.allocator, cross_sources.crossSources(b, app)) catch @panic("OOM");
-            app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
-            app_local.appendExtraSources(b.allocator, app.local, &app_sources);
-            for (app_sources.items) |source| {
-                if (std.mem.endsWith(u8, source, ".zig")) continue;
-                const base_flags = if (cross_sources.isOffTargetSource(app, source)) off_target_flags.items else app_flags.items;
-                candidates.append(b.allocator, .{
-                    .file = source,
-                    .driver = tools.gcc,
-                    .flags = arm_extra.flagsForRow(b.allocator, source, app_local.flagsForSource(b.allocator, app.local, source, base_flags)),
-                    .include_dirs = include_dirs.items,
-                    .system_include_dirs = system_dirs.items,
-                    .object = b.fmt("arm/{s}/{s}.o", .{ app.name, std.fs.path.basename(source) }),
-                }) catch @panic("OOM");
-            }
-            // The middleware's own TUs, at their own bar. They are shared
-            // across every app that names the same middleware, so the
-            // deduplicator collapses them to one set of rows.
-            for (middlewares) |mw| {
-                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, mw, cross_build.middlewareToolchainForBoard(b.allocator, tools, app_globals, global_defines, app.board));
-            }
-            // And the app-local vendored library's, at the bar a target with
-            // no project profile really gets.
-            if (app.local.vendored) |lib| {
-                app_local.appendCompileDbEntries(b, compile_db.Entry, &candidates, lib, cross_build.appLocalToolchain(tools, app_globals, global_defines));
-            }
-            // The second image's TUs are compiled at a different bar entirely
-            // (no warning profile, -Os over -O0, an M33 -mcpu after the M85
-            // one), so they are their own rows rather than a repeat.
-            if (app.cpu1) |image| cpu1_image.appendCompileDbEntries(b, compile_db.Entry, &candidates, tools.gcc, .{
-                .gcc = tools.gcc,
-                .objcopy = tools.objcopy,
-                .size = tools.size,
-                .app = .{ .name = app.name, .dir = app.dir, .board = app.board },
-                .image = image,
-                .global_compile_flags = app_globals.c_flags,
-                .global_link_flags = app_globals.link_flags,
-            });
-            // And the Non-Secure image's, which are their own rows for the
-            // same reason: a different define set, a different include path,
-            // and per-set vendored suppressions the secure half never carries.
-            if (app.ns) |image| {
-                const ctx = cross_build.nsContext(b, tools, app, image, app_globals, global_defines);
-                ns_image.appendCompileDbEntries(b, compile_db.Entry, &candidates, ctx);
-                middleware.appendCompileDbEntries(b, compile_db.Entry, &candidates, ctx.middleware, cross_build.middlewareToolchain(tools, app_globals, global_defines));
-            }
-        }
-    }
-
-    return candidates.items;
-}
-
-/// Wire the database into `step` and hand back how many commands it carries,
-/// so `zig build parity` can print the count without rebuilding the list.
-fn addCompileDb(b: *std.Build, step: *std.Build.Step) usize {
-    return compile_db.add(b, step, compileDbEntries(b));
 }
 
 fn exportModule(b: *std.Build, name: []const u8, module: *std.Build.Module) void {

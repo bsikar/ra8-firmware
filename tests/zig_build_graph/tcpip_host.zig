@@ -10,25 +10,10 @@ const workspace = @import("workspace/all.zig");
 
 pub const step_description = "Run the ra8_ipif host harness over posix_runtime and NetX Duo";
 
-pub const vendored_dirs = [_][]const u8{};
-pub const vendored_flags = [_][]const u8{
-    "-std=gnu11",
-    "-D_GNU_SOURCE",
-    "-DTX_INCLUDE_USER_DEFINE_FILE",
-    "-fno-sanitize=undefined",
-};
-
 pub const first_party_sources = [_][]const u8{
     "libs/ra8_tcpip/src/ra8_ipif.zig",
     "libs/ra8_tcpip/tests/host/netx_ipif_harness.zig",
     "libs/fw_rtos/src/posix_runtime.zig",
-};
-pub const first_party_flags = [_][]const u8{ "-std=c23", "-DTX_INCLUDE_USER_DEFINE_FILE", "-fno-sanitize=undefined" };
-
-pub const include_paths = [_][]const u8{
-    "libs/fw_rtos/inc",
-    "libs/fw_core/inc",
-    "libs/fw_wifi/inc",
 };
 
 fn addIpifAndTx(

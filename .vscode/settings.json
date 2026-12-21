@@ -1,8 +1,5 @@
 {
   "C_Cpp.intelliSenseEngine": "disabled",
-  "clangd.arguments": [
-    "--compile-commands-dir=${workspaceFolder}/zig-out/analysis"
-  ],
   "editor.formatOnSave": true,
   "editor.rulers": [100],
   "files.insertFinalNewline": true,

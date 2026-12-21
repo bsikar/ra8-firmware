@@ -6,7 +6,6 @@
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
-const host_flags = @import("host_flags.zig");
 
 pub const Slice = struct {
     name: []const u8,
@@ -18,60 +17,6 @@ pub const slice = Slice{
     .name = "xz_embedded",
     .porting_header = "apps/shared_libs/fw_unarch/inc/xz_config.h",
     .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz_test.zig",
-};
-
-pub const c_sources = [_][]const u8{};
-
-pub const first_party_sources = [_][]const u8{};
-
-pub const include_paths = [_][]const u8{
-    "apps/shared_libs/fw_unarch/inc",
-    "apps/shared_libs/fw_unarch/tests/inc",
-    "libs/fw_core/inc",
-    "libs/fw_imgdec/inc",
-    "libs/fw_mem/inc",
-    "tests/support/inc",
-    "tests/fixtures/inc",
-    "tests/mocks/inc",
-};
-
-pub const first_party_flags = host_flags.c_flags ++ [_][]const u8{"-Wconversion"};
-
-pub const soup_flags = first_party_flags ++ [_][]const u8{
-    "-Wno-conversion",
-    "-fno-strict-aliasing",
-};
-
-pub const soup_wno_common = [_][]const u8{
-    "-Wno-cast-qual",
-    "-Wno-cast-align",
-    "-Wno-double-promotion",
-    "-Wno-unused-parameter",
-    "-Wno-type-limits",
-    "-Wno-duplicated-branches",
-    "-Wno-missing-declarations",
-    "-Wno-conversion",
-    "-Wno-sign-conversion",
-    "-Wno-stack-usage",
-};
-
-pub const soup_wno_c = [_][]const u8{
-    "-Wno-bad-function-cast",
-    "-Wno-missing-prototypes",
-};
-
-pub const soup_c_arm_flags = soup_wno_common ++ soup_wno_c ++ [_][]const u8{"-fno-strict-aliasing"};
-
-pub const stbtt_arm_flags = soup_c_arm_flags ++ [_][]const u8{
-    "-include",
-    "apps/shared_libs/fw_reflow/inc/ra8_stbtt_alloc.h",
-    "-DSTBTT_malloc(x,u)=ra8_stbtt_malloc(x)",
-    "-DSTBTT_free(x,u)=ra8_stbtt_free(x)",
-};
-
-pub const xz_arm_flags = [_][]const u8{
-    "-Wno-conversion",
-    "-fno-strict-aliasing",
 };
 
 pub const miniz_common_defines = [_][]const u8{
@@ -111,10 +56,6 @@ pub fn addSuite(
     module.addImport("fw_core", core_dep.module("fw_core"));
     module.addImport("fw_unarch", unarch_dep.module("fw_unarch"));
     module.addImport("fw_imgdec", imgdec_dep.module("fw_imgdec"));
-    module.addIncludePath(b.path("apps/shared_libs/fw_unarch/tests/inc"));
-    module.addIncludePath(b.path("tests/support/inc"));
-    module.addIncludePath(b.path("tests/fixtures/inc"));
-    module.addIncludePath(b.path("tests/mocks/inc"));
 
     const xz_fixture_obj = b.addObject(.{
         .name = "unarch_xz_fixture",
