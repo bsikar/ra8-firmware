@@ -4,7 +4,7 @@
 //! Coverage-focused unit tests for the native USB host-side MSC SCSI path.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const hal = @import("ra8_hal");
 
 const k_test_lun_ok: u8 = 0;

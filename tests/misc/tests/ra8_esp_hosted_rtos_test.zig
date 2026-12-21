@@ -4,12 +4,12 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_rtos.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 
-const k_t_rtos_exhaustion_period_ms: c_int = 10;
+const k_t_rtos_exhaustion_period_ms: i32 = 10;
 const k_t_rtos_ticks_pre_wrap: u32 = 0xFFFFFF00;
 const k_t_rtos_ticks_late_pre_wrap: u32 = 0xFFFFFFF0;
-const k_hosted_block_max_int: c_int = -1;
+const k_hosted_block_max_int: i32 = -1;
 
 var s_funcs: c.hosted_osi_funcs_t = std.mem.zeroes(c.hosted_osi_funcs_t);
 var s_timer_hits: u32 = 0;
@@ -141,7 +141,7 @@ test "each binder fills its own rows and rejects a null table" {
 test "thread create bounds, entry shim, cancel, fixed table" {
     defer internalCleanupPort();
     try internalResetPort();
-    var marker: c_int = 0;
+    var marker: i32 = 0;
     try std.testing.expect(s_funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, 4096, null, &marker) == null);
     try std.testing.expect(s_funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, 64, internalThreadBody, &marker) == null);
     try std.testing.expect(s_funcs._h_thread_create.?("t", c.DFLT_TASK_PRIO, 8192, internalThreadBody, &marker) == null);
@@ -251,18 +251,18 @@ test "sleeps advance the kernel clock; usleep splits; delays spin" {
     try internalResetPort();
     c.internal_ra8_esp_hosted_tx_shim_set_ticks(0);
 
-    try std.testing.expectEqual(@as(c_uint, 7), s_funcs._h_msleep.?(7));
+    try std.testing.expectEqual(@as(u32, 7), s_funcs._h_msleep.?(7));
     try std.testing.expectEqual(@as(c.ULONG, 7), c.g_ra8_esp_hosted_tx_shim.ticks);
-    try std.testing.expectEqual(@as(c_uint, 2), s_funcs._h_sleep.?(2));
+    try std.testing.expectEqual(@as(u32, 2), s_funcs._h_sleep.?(2));
     try std.testing.expectEqual(@as(c.ULONG, 2007), c.g_ra8_esp_hosted_tx_shim.ticks);
 
     const sleeps_before = c.g_ra8_esp_hosted_tx_shim.sleeps;
-    try std.testing.expectEqual(@as(c_uint, 0), s_funcs._h_usleep.?(0));
-    try std.testing.expectEqual(@as(c_uint, 250), s_funcs._h_usleep.?(250));
+    try std.testing.expectEqual(@as(u32, 0), s_funcs._h_usleep.?(0));
+    try std.testing.expectEqual(@as(u32, 250), s_funcs._h_usleep.?(250));
     try std.testing.expectEqual(sleeps_before, c.g_ra8_esp_hosted_tx_shim.sleeps);
     try std.testing.expectEqual(@as(c.ULONG, 2007), c.g_ra8_esp_hosted_tx_shim.ticks);
 
-    try std.testing.expectEqual(@as(c_uint, 2500), s_funcs._h_usleep.?(2500));
+    try std.testing.expectEqual(@as(u32, 2500), s_funcs._h_usleep.?(2500));
     try std.testing.expectEqual(sleeps_before + 1, c.g_ra8_esp_hosted_tx_shim.sleeps);
     try std.testing.expectEqual(@as(c.ULONG, 2009), c.g_ra8_esp_hosted_tx_shim.ticks);
 
@@ -270,12 +270,12 @@ test "sleeps advance the kernel clock; usleep splits; delays spin" {
     s_funcs._h_thread_yield.?();
     try std.testing.expectEqual(@as(u32, 1), c.g_ra8_esp_hosted_tx_shim.relinquishes);
 
-    try std.testing.expectEqual(@as(c_uint, 100), s_funcs._h_blocking_delay.?(100));
-    try std.testing.expectEqual(@as(c_uint, 2_000_000), s_funcs._h_blocking_delay.?(2_000_000));
+    try std.testing.expectEqual(@as(u32, 100), s_funcs._h_blocking_delay.?(100));
+    try std.testing.expectEqual(@as(u32, 2_000_000), s_funcs._h_blocking_delay.?(2_000_000));
     try std.testing.expectEqual(@as(c.ULONG, 2009), c.g_ra8_esp_hosted_tx_shim.ticks);
 
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_rtos_deinit());
-    try std.testing.expectEqual(@as(c_uint, 5), s_funcs._h_msleep.?(5));
+    try std.testing.expectEqual(@as(u32, 5), s_funcs._h_msleep.?(5));
     try std.testing.expectEqual(@as(c.ULONG, 2009), c.g_ra8_esp_hosted_tx_shim.ticks);
     s_funcs._h_thread_yield.?();
     try std.testing.expectEqual(@as(u32, 1), c.g_ra8_esp_hosted_tx_shim.relinquishes);

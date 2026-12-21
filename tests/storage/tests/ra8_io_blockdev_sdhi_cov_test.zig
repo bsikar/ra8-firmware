@@ -4,7 +4,7 @@
 //! Coverage-boost tests for ra8_io_blockdev_sdhi.c.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_sdhi_cov_fill_write: u8 = 0xA5;
 const k_sdhi_cov_fill_readback: u8 = 0x5A;

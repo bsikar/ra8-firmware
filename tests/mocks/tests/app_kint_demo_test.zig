@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_validated/hil/kint_demo/src/main.c bring-up flow.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
 const k_test_kint_app_irq_chan: u8 = 13;

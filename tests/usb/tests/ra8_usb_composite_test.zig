@@ -4,7 +4,7 @@
 //! Unit tests for the native USB device-side composite-class layer.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_breq_set_idle: u8 = 0x22;

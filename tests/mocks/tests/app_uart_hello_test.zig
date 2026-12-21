@@ -4,7 +4,7 @@
 //! Integration test: SCI8 init + write + LED heartbeat flow.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_uart_baud: u32 = 115200;

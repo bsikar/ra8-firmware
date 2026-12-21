@@ -4,7 +4,7 @@
 //! Microbenchmark: text rendering through `fw_gfx_text_out`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_test_compat");
+const c = @import("fuzz_bench_api");
 
 const k_bench_text_fb_w: u16 = 256;
 const k_bench_text_fb_h: u16 = 64;

@@ -7,10 +7,10 @@
 //! GLCDC, GPIO, GPT, HW_ERR, I2C, I3C, I3C_I2C, ICU, IPC, ISR, IWDT, LPM/ULPT,
 //! MIPI_CSI, and MIPI_DSI.
 
-pub const common = @import("hal_mocks_common_compat");
+pub const common = @import("hal_mocks_api");
 pub const soc = @import("soc_ra8");
 
-// ---- Re-exports from hal_mocks_common_compat -------------------------------
+// ---- Re-exports from hal_mocks_api -------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;

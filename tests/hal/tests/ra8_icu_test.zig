@@ -4,7 +4,7 @@
 //! Unit tests for ra8_icu.c (Interrupt Control Unit).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_icu_irqcr_all_bits: u8 = 0xFF;
 const k_icu_probe_wupen0: u32 = 0xCAFEBABE;

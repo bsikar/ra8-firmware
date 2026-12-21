@@ -4,7 +4,7 @@
 //! Integration test: ra8_eth NIC bring-up under the NetX-Duo demo.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_sys_oscsf_all_ready: u8 = 0xFF;

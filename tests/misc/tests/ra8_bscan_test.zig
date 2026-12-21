@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_bscan.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

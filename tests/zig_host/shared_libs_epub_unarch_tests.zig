@@ -52,7 +52,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     opts.addOption([]const u8, "repo_root", repo_root);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/fw_epub/tests/epub_test_compat.zig"),
+        .root_source_file = b.path("../apps/shared_libs/fw_epub/tests/epub_test_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -79,7 +79,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("epub_test_compat", compat_mod);
+        mod.addImport("epub_test_api", compat_mod);
         mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
         mod.addImport("fw_unarch", ctx.bundle.zig_archives.unarch_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.imgdec_mod);
@@ -106,7 +106,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         .link_libc = true,
         .sanitize_c = .off,
     });
-    probe_mod.addImport("epub_test_compat", compat_mod);
+    probe_mod.addImport("epub_test_api", compat_mod);
     paths.addCommonIncludes(b, probe_mod, ctx.bundle.c6proto);
     const probe_exe = b.addExecutable(.{ .name = "epub_probe", .root_module = probe_mod });
     probe_exe.use_llvm = true;

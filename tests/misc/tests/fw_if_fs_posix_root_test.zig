@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/fw_if_fs_posix_root_test.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_posix_root_test_path_bytes: usize = 512;
 const k_posix_root_test_file_mode: c.mode_t = 0o600;

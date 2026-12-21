@@ -211,14 +211,14 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     if (!wanted_any) return 0;
 
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const common_compat_mod = mocks_support.createHalMocksCommonCompatModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
-    const core_if_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/core_if_test_compat.zig"),
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const core_if_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/core_if_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    core_if_compat_mod.addImport("hal_mocks_common_compat", common_compat_mod);
-    core_if_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    core_if_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
+    core_if_api_mod.addImport("soc_ra8", soc_ra8_mod);
     var count: usize = 0;
 
     for (specs) |spec| {
@@ -237,9 +237,9 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             .sanitize_c = .off,
         });
         if (std.mem.eql(u8, spec.suite, "host")) {
-            test_mod.addImport("special_host_test_compat", special_tests.createSpecialHostCompatModule(b, ctx));
+            test_mod.addImport("special_host_api", special_tests.createSpecialHostApiModule(b, ctx));
         } else {
-            test_mod.addImport("core_if_test_compat", core_if_compat_mod);
+            test_mod.addImport("core_if_api", core_if_api_mod);
         }
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);

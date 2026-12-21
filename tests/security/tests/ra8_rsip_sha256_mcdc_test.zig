@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 test "rsip sha256_update data span (MC/DC)" {
     const data: u8 = 0;

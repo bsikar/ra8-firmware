@@ -4,7 +4,7 @@
 //! Host tests for ra8_tz_psar_set_ns().
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_psarb_addr: usize = c.k_ra8_pscu_psarb_addr;
 const k_t_usbfs_ns: u32 = 0x00000800;

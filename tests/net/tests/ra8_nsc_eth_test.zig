@@ -5,7 +5,7 @@
 //! (`ra8_nsc_eth_send` length validator).
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_test_eth_len_ok: u16 = 64;
 const k_test_eth_len_zero: u16 = 0;

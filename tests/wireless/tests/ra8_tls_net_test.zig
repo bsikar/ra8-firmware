@@ -6,7 +6,7 @@
 //! `ra8_net_pal` frames.
 
 const std = @import("std");
-const c = @import("wireless_test_compat");
+const c = @import("wireless_api");
 
 const k_conn_id_a: u16 = 7;
 const k_conn_id_b: u16 = 9;

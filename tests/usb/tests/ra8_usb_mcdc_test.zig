@@ -6,7 +6,7 @@
 //! ra8_usb.c and ra8_usb_xfer.c.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 
 const k_t_oversize_buf: u16 = 128;

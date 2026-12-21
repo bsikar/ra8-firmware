@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_error_handler.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 const k_fatal_error_code: u32 = 0xDEADBEEF;
 

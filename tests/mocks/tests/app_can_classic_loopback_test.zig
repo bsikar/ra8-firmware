@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/can_classic_loopback/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_can_sts_all_ones: u32 = 0xFFFFFFFF;
 const k_test_can_classic_bitrate: u32 = 250000;

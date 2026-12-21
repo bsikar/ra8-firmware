@@ -4,7 +4,7 @@
 //! DMA, runtime-PWM, and three-phase tests for ra8_gpt.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 const fake_dma = @import("fake_dma.zig").forC(c);
 
 const k_dma_ch_unset: u8 = 0xFF;

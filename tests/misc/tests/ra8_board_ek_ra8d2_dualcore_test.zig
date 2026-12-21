@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_dualcore.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_bd_shared_base: usize = 0x22100000;
 const k_bd_shared_size: u32 = 0x90000;

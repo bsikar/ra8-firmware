@@ -4,7 +4,7 @@
 //! Unit tests for the xSPI controller lifecycle, XIP/DTR/DQS, and MC/DC surface.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 const xspi_util = @import("xspi_test_util.zig");
 
 const k_xspi_ctrl_stamp_comstt: u32 = 0x12345678;

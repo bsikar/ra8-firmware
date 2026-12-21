@@ -4,7 +4,7 @@
 //! Unit tests for the native USB host-side HUB class layer.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 

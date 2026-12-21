@@ -4,7 +4,7 @@
 //! Unit tests for SDRAMC self-refresh entry and exit.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fw_core = @import("fw_core");
 
 const k_test_sdsr_srfst: u8 = 0x10;

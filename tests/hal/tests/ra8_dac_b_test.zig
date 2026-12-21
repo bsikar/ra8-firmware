@@ -4,7 +4,7 @@
 //! Unit tests for ra8_dac_b.c (12-bit DAC_B driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_dac_probe_ch0: u16 = 0xAAAA;
 const k_dac_probe_ch1: u16 = 0xBBBB;

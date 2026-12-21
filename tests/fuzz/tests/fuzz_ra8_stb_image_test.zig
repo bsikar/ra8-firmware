@@ -4,13 +4,13 @@
 //! Zig port of `tests/fuzz/src/fuzz_ra8_stb_image.c`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_test_compat");
+const c = @import("fuzz_bench_api");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1 << 20;
 const max_pixels: u64 = 512 * 512;
 const scratch_bytes: usize = 16 * 1024 * 1024;
-const req_rgb: c_int = 3;
+const req_rgb: i32 = 3;
 
 var s_in_buf: [max_input]u8 = undefined;
 var s_scratch: [scratch_bytes]u8 align(16) = undefined;

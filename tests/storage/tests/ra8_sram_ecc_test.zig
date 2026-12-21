@@ -4,7 +4,7 @@
 //! ECC and runtime-control tests for the SRAM driver.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_t_ear_bank_first: u32 = 0x1000;
 const k_t_ear_bank_mid: u32 = 0x2000;

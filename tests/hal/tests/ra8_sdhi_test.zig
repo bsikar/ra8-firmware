@@ -4,7 +4,7 @@
 //! Unit tests for ra8_sdhi.c (SD/MMC Host Interface).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_block_len: usize = 512;
 const k_t_fill_ones: u8 = 0xFF;

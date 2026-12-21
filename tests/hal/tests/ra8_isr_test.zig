@@ -4,7 +4,7 @@
 //! Unit tests for the NVIC + ICU IELSR allocator (ra8_isr.c).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_isr_handler_marker: i32 = 0xBEEF;
 const k_isr_slot_out_of_range: u16 = 500;

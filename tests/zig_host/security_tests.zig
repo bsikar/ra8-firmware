@@ -5,7 +5,7 @@
 //!
 //! Each suite runs as a `b.addTest(...)` artifact linked against `CoreHalBundle`
 //! (`ra8_fake_mmap.o`, `libra8_core_hal.a`, and all migrated Zig archives) with
-//! pure-Zig C-ABI bindings from `security_test_compat.zig`.
+//! pure-Zig C-ABI bindings from `security_api.zig`.
 
 const std = @import("std");
 const special_tests = @import("special_tests.zig");
@@ -50,7 +50,7 @@ const standard_specs = [_]SecurityTestSpec{
 fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Build.Module {
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -58,12 +58,12 @@ fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Bui
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/security_test_compat.zig"),
+        .root_source_file = b.path("support/zig/security_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
     });
-    compat_mod.addImport("host_common_compat", host_common_mod);
+    compat_mod.addImport("host_common_api", host_common_mod);
     compat_mod.addImport("soc_ra8", soc_ra8_mod);
     return compat_mod;
 }
@@ -104,7 +104,7 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("security_test_compat", compat_mod);
+        test_mod.addImport("security_api", compat_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{

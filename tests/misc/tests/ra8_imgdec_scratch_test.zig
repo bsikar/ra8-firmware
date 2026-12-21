@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_imgdec_scratch.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_flash_img_compat");
+const c = @import("misc_flash_img_api");
 
 const k_store_bytes: usize = 256;
 const k_small_bytes: usize = 8;

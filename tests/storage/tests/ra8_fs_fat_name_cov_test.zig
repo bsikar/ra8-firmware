@@ -4,7 +4,7 @@
 //! Coverage tests for name/dir_walk ABIs.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_ncov_sfn_name_len: usize = 11;
 const k_ncov_sfn_str_cap: usize = 13;

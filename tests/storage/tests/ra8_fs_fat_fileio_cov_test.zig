@@ -4,7 +4,7 @@
 //! Coverage tests for fat_fileio_abi.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_bpb_off_bytes_per_sec: usize = 11;
 const k_bpb_off_sec_per_clus: usize = 13;

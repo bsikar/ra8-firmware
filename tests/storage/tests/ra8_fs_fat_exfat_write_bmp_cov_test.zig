@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const wc_util = @import("fs_fat_exfat_write_test_util.zig").forC(c);
 
 test "exfat write cov: EOD hides bitmap -> not_found (lines 82,485,561)" {

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_ble.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const hal = @import("ra8_hal");
 
 const k_test_byte_pkt_cmd: u8 = 0x01;

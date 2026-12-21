@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_img_arena_cov.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_arena_fill_stale: u8 = 0xAB;
 const k_arena_stale_bytes: usize = 16;

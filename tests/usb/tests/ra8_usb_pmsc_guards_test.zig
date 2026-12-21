@@ -5,7 +5,7 @@
 //! in libs/ra8_hal/src/ra8_usb_pmsc.c.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 
 const k_test_pmsc_cbw_len: usize = 31;
 const k_test_pmsc_data_len: u32 = 16;

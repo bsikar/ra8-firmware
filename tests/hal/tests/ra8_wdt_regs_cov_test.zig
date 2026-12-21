@@ -4,7 +4,7 @@
 //! Coverage tests for the WDT register helpers (`ra8_soc.wdt`).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 test "ra8_wdt_for(k_ra8_wdt1) returns WDT1 base address" {
     c.ra8_fake_mmap_reset();

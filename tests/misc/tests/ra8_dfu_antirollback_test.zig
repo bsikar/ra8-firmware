@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_dfu_antirollback.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const ar = @import("ra8_rot").antirollback;
 
 const k_test_arb_stored: u32 = 5;

@@ -4,7 +4,7 @@
 //! Unit tests for adc.c (ADC_B polling driver, FSP-verified layout).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_adc_resolution_invalid: u8 = 9;
 const k_adc_trigger_invalid: u8 = 7;

@@ -4,10 +4,10 @@
 //! Pure-Zig host-test compatibility surface for the Ethernet / ETHA / RMAC
 //! tests in `tests/misc/tests/`.
 
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 const soc = @import("soc_ra8");
 
-// ---- fw_core.err (via ui_common_compat) ------------------------------------
+// ---- fw_core.err (via host_common_api) ------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_err_busy = common.k_ra8_err_busy;
@@ -19,7 +19,7 @@ pub const k_ra8_err_not_initialized = common.k_ra8_err_not_initialized;
 pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
 
-// ---- Host fake MMAP / MMIO / MSTP (via ui_common_compat) -------------------
+// ---- Host fake MMAP / MMIO / MSTP (via host_common_api) -------------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;

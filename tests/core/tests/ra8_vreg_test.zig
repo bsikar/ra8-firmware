@@ -4,7 +4,7 @@
 //! Unit tests for vreg_abi.zig (Internal Voltage Regulator driver).
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 const hal_vreg = @import("ra8_hal_ext").vreg(c);
 
 const k_t_vccsel_over: u8 = 0x07;

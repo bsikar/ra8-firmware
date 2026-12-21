@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const ff_util = @import("fs_fat_file_test_util.zig").forC(c);
 
 const k_oc_lfn_utf8_cap: usize = 742;

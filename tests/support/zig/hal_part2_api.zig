@@ -9,10 +9,11 @@
 //! `ra8_sci*`, `ra8_sdhi*`, `ra8_spi*`, `ra8_systick`, `ra8_time*`,
 //! `ra8_tz_*`, `ra8_usb_hcdc*`, `ra8_wdt*`, `ra8_xspi*`).
 
-const common = @import("hal_mocks_common_compat");
+const common = @import("hal_mocks_api");
+const hal_part1_api = @import("hal_part1_api");
 const soc = @import("soc_ra8");
 
-// ---- Common re-exports (hal_mocks_common_compat) ---------------------------
+// ---- Common re-exports (hal_mocks_api) ---------------------------
 pub const k_ra8_board_mram_base = common.k_ra8_board_mram_base;
 pub const k_ra8_board_noinit_base = common.k_ra8_board_noinit_base;
 pub const k_ra8_board_noinit_size = common.k_ra8_board_noinit_size;
@@ -535,210 +536,111 @@ pub const k_ra8_clock_id_pclke: ra8_clock_id_t = 7;
 pub const k_ra8_clock_id_fclk: ra8_clock_id_t = 8;
 pub const k_ra8_clock_id_mriclk: ra8_clock_id_t = 9;
 
-// ---- ra8_mipi_dsi_types.h & ra8_mipi_dsi_api.h -----------------------------
-pub const ra8_mipi_dsi_lane_count_t = u8;
-pub const k_ra8_mipi_dsi_lanes_1: ra8_mipi_dsi_lane_count_t = 1;
-pub const k_ra8_mipi_dsi_lanes_2: ra8_mipi_dsi_lane_count_t = 2;
-
-pub const ra8_mipi_dsi_clock_mode_t = u8;
-pub const k_ra8_mipi_dsi_clock_non_continuous: ra8_mipi_dsi_clock_mode_t = 0;
-pub const k_ra8_mipi_dsi_clock_continuous: ra8_mipi_dsi_clock_mode_t = 1;
-
-pub const ra8_mipi_dsi_vc_t = u8;
-pub const k_ra8_mipi_dsi_vc0: ra8_mipi_dsi_vc_t = 0;
-pub const k_ra8_mipi_dsi_vc1: ra8_mipi_dsi_vc_t = 1;
-pub const k_ra8_mipi_dsi_vc2: ra8_mipi_dsi_vc_t = 2;
-pub const k_ra8_mipi_dsi_vc3: ra8_mipi_dsi_vc_t = 3;
-
-pub const ra8_mipi_dsi_dt_t = u8;
-pub const k_ra8_mipi_dsi_dt_v_sync_start: ra8_mipi_dsi_dt_t = 0x01;
-pub const k_ra8_mipi_dsi_dt_v_sync_end: ra8_mipi_dsi_dt_t = 0x11;
-pub const k_ra8_mipi_dsi_dt_h_sync_start: ra8_mipi_dsi_dt_t = 0x21;
-pub const k_ra8_mipi_dsi_dt_h_sync_end: ra8_mipi_dsi_dt_t = 0x31;
-pub const k_ra8_mipi_dsi_dt_none: ra8_mipi_dsi_dt_t = 0x00;
-pub const k_ra8_mipi_dsi_dt_color_mode_off: ra8_mipi_dsi_dt_t = 0x02;
-pub const k_ra8_mipi_dsi_dt_color_mode_on: ra8_mipi_dsi_dt_t = 0x12;
-pub const k_ra8_mipi_dsi_dt_shutdown_peripheral: ra8_mipi_dsi_dt_t = 0x22;
-pub const k_ra8_mipi_dsi_dt_turn_on_peripheral: ra8_mipi_dsi_dt_t = 0x32;
-pub const k_ra8_mipi_dsi_dt_compression_mode: ra8_mipi_dsi_dt_t = 0x07;
-pub const k_ra8_mipi_dsi_dt_end_of_transmission: ra8_mipi_dsi_dt_t = 0x08;
-pub const k_ra8_mipi_dsi_dt_dcs_short_write_0: ra8_mipi_dsi_dt_t = 0x05;
-pub const k_ra8_mipi_dsi_dt_dcs_short_write_1: ra8_mipi_dsi_dt_t = 0x15;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_0: ra8_mipi_dsi_dt_t = 0x03;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_1: ra8_mipi_dsi_dt_t = 0x13;
-pub const k_ra8_mipi_dsi_dt_gen_short_write_2: ra8_mipi_dsi_dt_t = 0x23;
-pub const k_ra8_mipi_dsi_dt_gen_read_0: ra8_mipi_dsi_dt_t = 0x04;
-pub const k_ra8_mipi_dsi_dt_gen_read_1: ra8_mipi_dsi_dt_t = 0x14;
-pub const k_ra8_mipi_dsi_dt_gen_read_2: ra8_mipi_dsi_dt_t = 0x24;
-pub const k_ra8_mipi_dsi_dt_dcs_read: ra8_mipi_dsi_dt_t = 0x06;
-pub const k_ra8_mipi_dsi_dt_execute_queue: ra8_mipi_dsi_dt_t = 0x16;
-pub const k_ra8_mipi_dsi_dt_set_max_return_pkt: ra8_mipi_dsi_dt_t = 0x37;
-pub const k_ra8_mipi_dsi_dt_null_packet: ra8_mipi_dsi_dt_t = 0x09;
-pub const k_ra8_mipi_dsi_dt_blanking_packet: ra8_mipi_dsi_dt_t = 0x19;
-pub const k_ra8_mipi_dsi_dt_gen_long_write: ra8_mipi_dsi_dt_t = 0x29;
-pub const k_ra8_mipi_dsi_dt_dcs_long_write: ra8_mipi_dsi_dt_t = 0x39;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb565: ra8_mipi_dsi_dt_t = 0x0E;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb666: ra8_mipi_dsi_dt_t = 0x1E;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb666_loose: ra8_mipi_dsi_dt_t = 0x2E;
-pub const k_ra8_mipi_dsi_dt_pixel_rgb888: ra8_mipi_dsi_dt_t = 0x3E;
-
-pub const ra8_mipi_dsi_lane_sel_t = u8;
-pub const k_ra8_mipi_dsi_lane_none: ra8_mipi_dsi_lane_sel_t = 0;
-pub const k_ra8_mipi_dsi_lane_clock: ra8_mipi_dsi_lane_sel_t = 1 << 0;
-pub const k_ra8_mipi_dsi_lane_data: ra8_mipi_dsi_lane_sel_t = 1 << 1;
-pub const k_ra8_mipi_dsi_lane_all: ra8_mipi_dsi_lane_sel_t = (1 << 0) | (1 << 1);
-
-pub const ra8_mipi_dsi_event_t = u8;
-pub const k_ra8_mipi_dsi_event_seq0: ra8_mipi_dsi_event_t = 0;
-pub const k_ra8_mipi_dsi_event_seq1: ra8_mipi_dsi_event_t = 1;
-pub const k_ra8_mipi_dsi_event_video: ra8_mipi_dsi_event_t = 2;
-pub const k_ra8_mipi_dsi_event_receive: ra8_mipi_dsi_event_t = 3;
-pub const k_ra8_mipi_dsi_event_fatal: ra8_mipi_dsi_event_t = 4;
-pub const k_ra8_mipi_dsi_event_phy: ra8_mipi_dsi_event_t = 5;
-
-pub const ra8_mipi_dsi_timing_t = extern struct {
-    clock_stop_time: u16 = 0,
-    clock_beforehand_time: u8 = 0,
-    clock_keep_time: u8 = 0,
-    go_lp_and_back: u16 = 0,
-};
-
-pub const ra8_mipi_dsi_timeouts_t = extern struct {
-    hs_tx_timeout: u32 = 0,
-    lp_rx_host_timeout: u32 = 0,
-    turnaround_timeout: u32 = 0,
-    bta_timeout: u32 = 0,
-    lp_rw_timeout: u32 = 0,
-    hs_rw_timeout: u32 = 0,
-};
-
-pub const ra8_mipi_dsi_video_cfg_t = extern struct {
-    pixel_format: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
-    sync_pulse: bool = false,
-    hsa_no_lp: bool = false,
-    hbp_no_lp: bool = false,
-    hfp_no_lp: bool = false,
-    vsync_active_high: bool = false,
-    hsync_active_high: bool = false,
-    vertical_sync_lines: u16 = 0,
-    vertical_active_lines: u16 = 0,
-    vertical_back_porch: u16 = 0,
-    vertical_front_porch: u16 = 0,
-    horizontal_sync_lines: u16 = 0,
-    horizontal_active_pixels: u16 = 0,
-    horizontal_back_porch: u16 = 0,
-    horizontal_front_porch: u16 = 0,
-    video_mode_delay: u16 = 0,
-};
-
-pub const ra8_mipi_dsi_command_t = extern struct {
-    cmd_id: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
-    bta: ra8_mipi_dsi_bta_t = 0,
-    low_power: bool = false,
-    ack_request: bool = false,
-    aux_operation: bool = false,
-    action_code: u8 = 0,
-    tx_len: u16 = 0,
-    p_tx_buffer: [*c]const u8 = null,
-    p_rx_buffer: [*c]u8 = null,
-};
-
-pub const ra8_mipi_dsi_rx_result_t = extern struct {
-    data: [2]u8 = @splat(0),
-    cmd_id: ra8_mipi_dsi_dt_t = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
-    long_packet: bool = false,
-    rx_success: bool = false,
-    rx_fatal_error: bool = false,
-    rx_fail: bool = false,
-    rx_packet_data_fail: bool = false,
-    rx_correctable_error: bool = false,
-    rx_ack_and_error: bool = false,
-    info_overwritten: bool = false,
-};
-
-pub const ra8_mipi_dsi_link_status_t = extern struct {
-    sequence_ch0_running: bool = false,
-    sequence_ch1_running: bool = false,
-    video_running: bool = false,
-    hs_busy: bool = false,
-    lp_busy: bool = false,
-};
-
-pub const ra8_mipi_dsi_ack_error_t = extern struct {
-    error_report: u16 = 0,
-    virtual_channel: ra8_mipi_dsi_vc_t = 0,
-};
-
-pub const ra8_mipi_dsi_config_t = extern struct {
-    lane_count: ra8_mipi_dsi_lane_count_t = 0,
-    clock_mode: ra8_mipi_dsi_clock_mode_t = 0,
-    max_return_packet_size: u16 = 0,
-    ulps_wakeup_period: u8 = 0,
-    ecc_check_enable: bool = false,
-    eotp_enable: bool = false,
-    scramble_enable: bool = false,
-    tearing_detect_enable: bool = false,
-    crc_check_vc_mask: u8 = 0,
-    timing: ra8_mipi_dsi_timing_t = .{},
-    timeouts: ra8_mipi_dsi_timeouts_t = .{},
-};
-
-pub const ra8_mipi_dsi_video_timing_t = extern struct {
-    horizontal_sync: u16 = 0,
-    horizontal_back_porch: u16 = 0,
-    horizontal_active: u16 = 0,
-    horizontal_front_porch: u16 = 0,
-    vertical_sync: u16 = 0,
-    vertical_back_porch: u16 = 0,
-    vertical_active: u16 = 0,
-    vertical_front_porch: u16 = 0,
-};
-
-pub const ra8_mipi_dsi_event_fn_t = ?*const fn (?*anyopaque, ra8_mipi_dsi_event_t, u32) callconv(.c) void;
-
-pub extern fn ra8_mipi_dsi_init(cfg: [*c]const ra8_mipi_dsi_config_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_deinit() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_enter_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_exit_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_soft_reset() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_hs_clock_start() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_hs_clock_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_short_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, param0: u8, param1: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_long_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, data: [*c]const u8, tx_len: u16, low_power: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command(cmd: [*c]const ra8_mipi_dsi_command_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_read_packet(cmd_id: ra8_mipi_dsi_dt_t, vc: ra8_mipi_dsi_vc_t, param0: u8, param1: u8, p_rx_buffer: [*c]u8, rx_len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ulps_enter(lanes: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ulps_exit(lanes: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_configure(vcfg: [*c]const ra8_mipi_dsi_video_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_start(vcfg: [*c]const ra8_mipi_dsi_video_cfg_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_video_stop() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_get_status(out_mask: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_link_status_get(out_status: [*c]ra8_mipi_dsi_link_status_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_clear_status(mask: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_ack_error_get(out_err: [*c]ra8_mipi_dsi_ack_error_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_rx_result_get(slot: u8, out_result: [*c]ra8_mipi_dsi_rx_result_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_rx_payload_read(dest: [*c]u8, max_len: u16, out_len: [*c]u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_te_event_pending(out_pending: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_te_event_clear() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_irq_enable(event: ra8_mipi_dsi_event_t, mask: u32, enable: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_attach_handler(fn_cb: ra8_mipi_dsi_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_dispatch() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_seq0() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_seq1() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_video() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_receive() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_fatal() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_dispatch_phy() callconv(.c) void;
-pub extern fn ra8_mipi_dsi_set_video_timing(timing: [*c]const ra8_mipi_dsi_video_timing_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_short(dt: ra8_mipi_dsi_dt_t, params: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_long(dt: ra8_mipi_dsi_dt_t, payload: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_send_command_payload(packet_type: ra8_mipi_dsi_dt_t, payload: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_enter_ulps() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_exit_ulps() callconv(.c) ra8_err_t;
-pub extern fn ra8_mipi_dsi_get_link_status(out: [*c]ra8_mipi_dsi_link_status_t) callconv(.c) ra8_err_t;
+// ---- ra8_mipi_dsi (re-exported from hal_part1_api) ------------------------
+pub const ra8_mipi_dsi_lane_count_t = hal_part1_api.ra8_mipi_dsi_lane_count_t;
+pub const k_ra8_mipi_dsi_lanes_1 = hal_part1_api.k_ra8_mipi_dsi_lanes_1;
+pub const k_ra8_mipi_dsi_lanes_2 = hal_part1_api.k_ra8_mipi_dsi_lanes_2;
+pub const ra8_mipi_dsi_clock_mode_t = hal_part1_api.ra8_mipi_dsi_clock_mode_t;
+pub const k_ra8_mipi_dsi_clock_non_continuous = hal_part1_api.k_ra8_mipi_dsi_clock_non_continuous;
+pub const k_ra8_mipi_dsi_clock_continuous = hal_part1_api.k_ra8_mipi_dsi_clock_continuous;
+pub const ra8_mipi_dsi_vc_t = hal_part1_api.ra8_mipi_dsi_vc_t;
+pub const k_ra8_mipi_dsi_vc0 = hal_part1_api.k_ra8_mipi_dsi_vc0;
+pub const k_ra8_mipi_dsi_vc1 = hal_part1_api.k_ra8_mipi_dsi_vc1;
+pub const k_ra8_mipi_dsi_vc2 = hal_part1_api.k_ra8_mipi_dsi_vc2;
+pub const k_ra8_mipi_dsi_vc3 = hal_part1_api.k_ra8_mipi_dsi_vc3;
+pub const ra8_mipi_dsi_dt_t = hal_part1_api.ra8_mipi_dsi_dt_t;
+pub const k_ra8_mipi_dsi_dt_v_sync_start = hal_part1_api.k_ra8_mipi_dsi_dt_v_sync_start;
+pub const k_ra8_mipi_dsi_dt_v_sync_end = hal_part1_api.k_ra8_mipi_dsi_dt_v_sync_end;
+pub const k_ra8_mipi_dsi_dt_h_sync_start = hal_part1_api.k_ra8_mipi_dsi_dt_h_sync_start;
+pub const k_ra8_mipi_dsi_dt_h_sync_end = hal_part1_api.k_ra8_mipi_dsi_dt_h_sync_end;
+pub const k_ra8_mipi_dsi_dt_none = hal_part1_api.k_ra8_mipi_dsi_dt_none;
+pub const k_ra8_mipi_dsi_dt_color_mode_off = hal_part1_api.k_ra8_mipi_dsi_dt_color_mode_off;
+pub const k_ra8_mipi_dsi_dt_color_mode_on = hal_part1_api.k_ra8_mipi_dsi_dt_color_mode_on;
+pub const k_ra8_mipi_dsi_dt_shutdown_peripheral = hal_part1_api.k_ra8_mipi_dsi_dt_shutdown_peripheral;
+pub const k_ra8_mipi_dsi_dt_turn_on_peripheral = hal_part1_api.k_ra8_mipi_dsi_dt_turn_on_peripheral;
+pub const k_ra8_mipi_dsi_dt_compression_mode = hal_part1_api.k_ra8_mipi_dsi_dt_compression_mode;
+pub const k_ra8_mipi_dsi_dt_end_of_transmission = hal_part1_api.k_ra8_mipi_dsi_dt_end_of_transmission;
+pub const k_ra8_mipi_dsi_dt_dcs_short_write_0 = hal_part1_api.k_ra8_mipi_dsi_dt_dcs_short_write_0;
+pub const k_ra8_mipi_dsi_dt_dcs_short_write_1 = hal_part1_api.k_ra8_mipi_dsi_dt_dcs_short_write_1;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_0 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_short_write_0;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_1 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_short_write_1;
+pub const k_ra8_mipi_dsi_dt_gen_short_write_2 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_short_write_2;
+pub const k_ra8_mipi_dsi_dt_gen_read_0 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_read_0;
+pub const k_ra8_mipi_dsi_dt_gen_read_1 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_read_1;
+pub const k_ra8_mipi_dsi_dt_gen_read_2 = hal_part1_api.k_ra8_mipi_dsi_dt_gen_read_2;
+pub const k_ra8_mipi_dsi_dt_dcs_read = hal_part1_api.k_ra8_mipi_dsi_dt_dcs_read;
+pub const k_ra8_mipi_dsi_dt_execute_queue = hal_part1_api.k_ra8_mipi_dsi_dt_execute_queue;
+pub const k_ra8_mipi_dsi_dt_set_max_return_pkt = hal_part1_api.k_ra8_mipi_dsi_dt_set_max_return_pkt;
+pub const k_ra8_mipi_dsi_dt_null_packet = hal_part1_api.k_ra8_mipi_dsi_dt_null_packet;
+pub const k_ra8_mipi_dsi_dt_blanking_packet = hal_part1_api.k_ra8_mipi_dsi_dt_blanking_packet;
+pub const k_ra8_mipi_dsi_dt_gen_long_write = hal_part1_api.k_ra8_mipi_dsi_dt_gen_long_write;
+pub const k_ra8_mipi_dsi_dt_dcs_long_write = hal_part1_api.k_ra8_mipi_dsi_dt_dcs_long_write;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb565 = hal_part1_api.k_ra8_mipi_dsi_dt_pixel_rgb565;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb666 = hal_part1_api.k_ra8_mipi_dsi_dt_pixel_rgb666;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb666_loose = hal_part1_api.k_ra8_mipi_dsi_dt_pixel_rgb666_loose;
+pub const k_ra8_mipi_dsi_dt_pixel_rgb888 = hal_part1_api.k_ra8_mipi_dsi_dt_pixel_rgb888;
+pub const ra8_mipi_dsi_lane_sel_t = hal_part1_api.ra8_mipi_dsi_lane_sel_t;
+pub const k_ra8_mipi_dsi_lane_none = hal_part1_api.k_ra8_mipi_dsi_lane_none;
+pub const k_ra8_mipi_dsi_lane_clock = hal_part1_api.k_ra8_mipi_dsi_lane_clock;
+pub const k_ra8_mipi_dsi_lane_data = hal_part1_api.k_ra8_mipi_dsi_lane_data;
+pub const k_ra8_mipi_dsi_lane_all = hal_part1_api.k_ra8_mipi_dsi_lane_all;
+pub const ra8_mipi_dsi_event_t = hal_part1_api.ra8_mipi_dsi_event_t;
+pub const k_ra8_mipi_dsi_event_seq0 = hal_part1_api.k_ra8_mipi_dsi_event_seq0;
+pub const k_ra8_mipi_dsi_event_seq1 = hal_part1_api.k_ra8_mipi_dsi_event_seq1;
+pub const k_ra8_mipi_dsi_event_video = hal_part1_api.k_ra8_mipi_dsi_event_video;
+pub const k_ra8_mipi_dsi_event_receive = hal_part1_api.k_ra8_mipi_dsi_event_receive;
+pub const k_ra8_mipi_dsi_event_fatal = hal_part1_api.k_ra8_mipi_dsi_event_fatal;
+pub const k_ra8_mipi_dsi_event_phy = hal_part1_api.k_ra8_mipi_dsi_event_phy;
+pub const ra8_mipi_dsi_timing_t = hal_part1_api.ra8_mipi_dsi_timing_t;
+pub const ra8_mipi_dsi_timeouts_t = hal_part1_api.ra8_mipi_dsi_timeouts_t;
+pub const ra8_mipi_dsi_video_cfg_t = hal_part1_api.ra8_mipi_dsi_video_cfg_t;
+pub const ra8_mipi_dsi_command_t = hal_part1_api.ra8_mipi_dsi_command_t;
+pub const ra8_mipi_dsi_rx_result_t = hal_part1_api.ra8_mipi_dsi_rx_result_t;
+pub const ra8_mipi_dsi_link_status_t = hal_part1_api.ra8_mipi_dsi_link_status_t;
+pub const ra8_mipi_dsi_ack_error_t = hal_part1_api.ra8_mipi_dsi_ack_error_t;
+pub const ra8_mipi_dsi_config_t = hal_part1_api.ra8_mipi_dsi_config_t;
+pub const ra8_mipi_dsi_video_timing_t = hal_part1_api.ra8_mipi_dsi_video_timing_t;
+pub const ra8_mipi_dsi_event_fn_t = hal_part1_api.ra8_mipi_dsi_event_fn_t;
+pub const ra8_mipi_dsi_init = hal_part1_api.ra8_mipi_dsi_init;
+pub const ra8_mipi_dsi_deinit = hal_part1_api.ra8_mipi_dsi_deinit;
+pub const ra8_mipi_dsi_enter_stop = hal_part1_api.ra8_mipi_dsi_enter_stop;
+pub const ra8_mipi_dsi_exit_stop = hal_part1_api.ra8_mipi_dsi_exit_stop;
+pub const ra8_mipi_dsi_soft_reset = hal_part1_api.ra8_mipi_dsi_soft_reset;
+pub const ra8_mipi_dsi_hs_clock_start = hal_part1_api.ra8_mipi_dsi_hs_clock_start;
+pub const ra8_mipi_dsi_hs_clock_stop = hal_part1_api.ra8_mipi_dsi_hs_clock_stop;
+pub const ra8_mipi_dsi_send_short_packet = hal_part1_api.ra8_mipi_dsi_send_short_packet;
+pub const ra8_mipi_dsi_send_long_packet = hal_part1_api.ra8_mipi_dsi_send_long_packet;
+pub const ra8_mipi_dsi_send_command = hal_part1_api.ra8_mipi_dsi_send_command;
+pub const ra8_mipi_dsi_read_packet = hal_part1_api.ra8_mipi_dsi_read_packet;
+pub const ra8_mipi_dsi_ulps_enter = hal_part1_api.ra8_mipi_dsi_ulps_enter;
+pub const ra8_mipi_dsi_ulps_exit = hal_part1_api.ra8_mipi_dsi_ulps_exit;
+pub const ra8_mipi_dsi_video_configure = hal_part1_api.ra8_mipi_dsi_video_configure;
+pub const ra8_mipi_dsi_video_start = hal_part1_api.ra8_mipi_dsi_video_start;
+pub const ra8_mipi_dsi_video_stop = hal_part1_api.ra8_mipi_dsi_video_stop;
+pub const ra8_mipi_dsi_get_status = hal_part1_api.ra8_mipi_dsi_get_status;
+pub const ra8_mipi_dsi_link_status_get = hal_part1_api.ra8_mipi_dsi_link_status_get;
+pub const ra8_mipi_dsi_clear_status = hal_part1_api.ra8_mipi_dsi_clear_status;
+pub const ra8_mipi_dsi_ack_error_get = hal_part1_api.ra8_mipi_dsi_ack_error_get;
+pub const ra8_mipi_dsi_rx_result_get = hal_part1_api.ra8_mipi_dsi_rx_result_get;
+pub const ra8_mipi_dsi_rx_payload_read = hal_part1_api.ra8_mipi_dsi_rx_payload_read;
+pub const ra8_mipi_dsi_te_event_pending = hal_part1_api.ra8_mipi_dsi_te_event_pending;
+pub const ra8_mipi_dsi_te_event_clear = hal_part1_api.ra8_mipi_dsi_te_event_clear;
+pub const ra8_mipi_dsi_irq_enable = hal_part1_api.ra8_mipi_dsi_irq_enable;
+pub const ra8_mipi_dsi_attach_handler = hal_part1_api.ra8_mipi_dsi_attach_handler;
+pub const ra8_mipi_dsi_dispatch = hal_part1_api.ra8_mipi_dsi_dispatch;
+pub const ra8_mipi_dsi_dispatch_seq0 = hal_part1_api.ra8_mipi_dsi_dispatch_seq0;
+pub const ra8_mipi_dsi_dispatch_seq1 = hal_part1_api.ra8_mipi_dsi_dispatch_seq1;
+pub const ra8_mipi_dsi_dispatch_video = hal_part1_api.ra8_mipi_dsi_dispatch_video;
+pub const ra8_mipi_dsi_dispatch_receive = hal_part1_api.ra8_mipi_dsi_dispatch_receive;
+pub const ra8_mipi_dsi_dispatch_fatal = hal_part1_api.ra8_mipi_dsi_dispatch_fatal;
+pub const ra8_mipi_dsi_dispatch_phy = hal_part1_api.ra8_mipi_dsi_dispatch_phy;
+pub const ra8_mipi_dsi_set_video_timing = hal_part1_api.ra8_mipi_dsi_set_video_timing;
+pub const ra8_mipi_dsi_send_command_short = hal_part1_api.ra8_mipi_dsi_send_command_short;
+pub const ra8_mipi_dsi_send_command_long = hal_part1_api.ra8_mipi_dsi_send_command_long;
+pub const ra8_mipi_dsi_send_command_payload = hal_part1_api.ra8_mipi_dsi_send_command_payload;
+pub const ra8_mipi_dsi_enter_ulps = hal_part1_api.ra8_mipi_dsi_enter_ulps;
+pub const ra8_mipi_dsi_exit_ulps = hal_part1_api.ra8_mipi_dsi_exit_ulps;
+pub const ra8_mipi_dsi_get_link_status = hal_part1_api.ra8_mipi_dsi_get_link_status;
 
 // ---- ra8_mipi_phy_types.h, ra8_mipi_phy_api.h, ra8_mipi_phy_ops.h ----------
 pub const ra8_mipi_phy_mode_t = u8;

@@ -4,7 +4,7 @@
 //! Unit tests for the IIC_B (I3C in I2C-only mode) controller driver.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 const fixture = @import("test_ra8_i3c_i2c_fixture.zig");
 
 const s_payload = [_]u8{

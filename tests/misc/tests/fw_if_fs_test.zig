@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_fw_if_fs.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const posix_cases = @import("fw_if_fs_posix_cases_test.zig");
 
 const k_test_disk_blocks: u32 = 1024;

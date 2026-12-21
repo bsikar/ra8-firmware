@@ -4,7 +4,7 @@
 //! Integration test: IWDT refresh + reset-cause introspection.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_t_msg_pwr = "wdt: boot reason=power_on\r\n";
 const k_t_msg_wdt = "wdt: boot reason=iwdt\r\n";

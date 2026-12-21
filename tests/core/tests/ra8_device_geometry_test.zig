@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_geom_kib: u32 = 1024;
 const k_geom_16_kib: u32 = 0x4000;

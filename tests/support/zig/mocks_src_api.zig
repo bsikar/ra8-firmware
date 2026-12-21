@@ -5,7 +5,7 @@
 //! (`ra8_test_mocks`, `ra8_fake_mmap`, `ra8_c6_model`).
 
 const builtin = @import("builtin");
-const common = @import("hal_mocks_common_compat");
+const common = @import("hal_mocks_api");
 const soc = @import("soc_ra8");
 const rpc_types = @import("rpc_compat_types");
 

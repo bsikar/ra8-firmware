@@ -4,7 +4,7 @@
 //! Single-threaded host binding of the `fw_os` port.
 
 const std = @import("std");
-const c = @import("support_test_compat");
+const c = @import("support_api");
 
 const tick_hz_value: u32 = 1000;
 const mutex_magic: u32 = 0x6D7A4F53;

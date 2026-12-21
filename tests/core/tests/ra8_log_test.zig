@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_log_val_small_signed: i32 = 42;
 const k_log_val_single_digit: u32 = 7;

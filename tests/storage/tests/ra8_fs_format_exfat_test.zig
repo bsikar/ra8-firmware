@@ -4,7 +4,7 @@
 //! exFAT formatter tests: format, partition table, up-case, mount.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_mbr_pe_type_off: usize = 450;

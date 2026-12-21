@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_check.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_guard_fixture_success: i32 = 41;
 const k_guard_fixture_failure: i32 = -73;

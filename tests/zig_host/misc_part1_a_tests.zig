@@ -104,31 +104,38 @@ pub fn wireMiscSpecs(
     const fw_camera_mod = b.dependency("fw_camera", .{}).module("fw_camera");
     const fw_camera_io_mod = b.dependency("fw_camera_io", .{}).module("fw_camera_io");
 
-    const ui_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const misc_part1_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part1_test_compat.zig"),
+    const misc_part1_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    misc_part1_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    misc_part1_compat_mod.addImport("soc_ra8", soc_ra8_mod);
-    misc_part1_compat_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    misc_part1_compat_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
+    const support_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/support_api.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    support_api_mod.addImport("host_common_api", host_common_api_mod);
+    misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
+    misc_part1_api_mod.addImport("support_api", support_api_mod);
+    misc_part1_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    misc_part1_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
+    misc_part1_api_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
 
-    const misc_part1_ra8p1_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part1_ra8p1_compat.zig"),
+    const misc_ra8p1_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_ra8p1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    misc_part1_ra8p1_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    misc_part1_ra8p1_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    misc_ra8p1_api_mod.addImport("host_common_api", host_common_api_mod);
+    misc_ra8p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     var count: usize = 0;
     for (specs) |spec| {
@@ -145,8 +152,8 @@ pub fn wireMiscSpecs(
         for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
         paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
-        mod.addImport("misc_part1_test_compat", misc_part1_compat_mod);
-        mod.addImport("misc_part1_ra8p1_compat", misc_part1_ra8p1_compat_mod);
+        mod.addImport("misc_part1_api", misc_part1_api_mod);
+        mod.addImport("misc_ra8p1_api", misc_ra8p1_api_mod);
         mod.addImport("fw_camera", fw_camera_mod);
         mod.addImport("fw_camera_io", fw_camera_io_mod);
         mod.addImport("fw_app", ctx.bundle.zig_archives.fw_app.root_module);
@@ -201,7 +208,7 @@ pub fn wireMiscSpecs(
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_riic");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
             } else if (std.mem.eql(u8, spec.name, "test_ra8_board_ek_ra8d2_touch")) {
-                exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_i3c_compat");
+                exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_i3c");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
             }
             if (spec.needs_ra8p1_prefixed) exe.root_module.linkLibrary(ctx.bundle.zig_archives.board_ra8p1_prefixed);

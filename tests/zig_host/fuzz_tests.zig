@@ -18,7 +18,7 @@ const std = @import("std");
 const special_tests = @import("special_tests.zig");
 
 const FuzzKind = enum {
-    core_hal_compat,
+    core_hal_api,
     fw_tls_native,
     ra8_tcpip_native,
     ra8_usb_core_native,
@@ -39,7 +39,7 @@ const FuzzKind = enum {
 const FuzzTestSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    kind: FuzzKind = .core_hal_compat,
+    kind: FuzzKind = .core_hal_api,
 };
 
 pub const fuzz_specs = [_]FuzzTestSpec{
@@ -78,27 +78,27 @@ pub const fuzz_specs = [_]FuzzTestSpec{
 
 const SharedMods = struct {
     soc_ra8: *std.Build.Module,
-    fuzz_bench_compat: *std.Build.Module,
+    fuzz_bench_api: *std.Build.Module,
     fuzz_corpus: *std.Build.Module,
 };
 
 fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods {
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const ui_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const fuzz_bench_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fuzz_bench_test_compat.zig"),
+    const fuzz_bench_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
     });
-    fuzz_bench_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
+    fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
 
     const fuzz_corpus_mod = b.createModule(.{
         .root_source_file = b.path("fuzz/corpus_seeds.zig"),
@@ -108,7 +108,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
 
     return .{
         .soc_ra8 = soc_ra8_mod,
-        .fuzz_bench_compat = fuzz_bench_compat_mod,
+        .fuzz_bench_api = fuzz_bench_api_mod,
         .fuzz_corpus = fuzz_corpus_mod,
     };
 }
@@ -122,7 +122,7 @@ fn attachNativeImports(
 ) bool {
     test_mod.addImport("fuzz_corpus", shared.fuzz_corpus);
     return switch (spec.kind) {
-        .core_hal_compat => unreachable,
+        .core_hal_api => unreachable,
         .fw_tls_native => blk: {
             test_mod.addImport("fw_tls", b.dependency("fw_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("fw_tls"));
             break :blk false;
@@ -212,7 +212,7 @@ fn wireOneSpec(
     shared: SharedMods,
     spec: FuzzTestSpec,
 ) void {
-    const needs_core_hal = if (spec.kind == .core_hal_compat) true else blk: {
+    const needs_core_hal = if (spec.kind == .core_hal_api) true else blk: {
         const tm = b.createModule(.{
             .root_source_file = b.path(spec.root_source),
             .target = ctx.target,
@@ -242,7 +242,7 @@ fn wireOneSpec(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    test_mod.addImport("fuzz_bench_test_compat", shared.fuzz_bench_compat);
+    test_mod.addImport("fuzz_bench_api", shared.fuzz_bench_api);
     test_mod.addImport("soc_ra8", shared.soc_ra8);
     if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
         test_mod.addAnonymousImport("crash_glyf_oob", .{

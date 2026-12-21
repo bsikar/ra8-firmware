@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_camera_mode.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_camera_uyvy_bytes: u32 = 640 * 480 * 2;
 const k_camera_jpeg_bytes: u32 = 512 * 1024;

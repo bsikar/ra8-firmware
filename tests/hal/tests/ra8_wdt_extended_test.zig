@@ -4,7 +4,7 @@
 //! Extended unit tests for the HAL WDT driver covering additional paths.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_u8_unset: u8 = 0xFF;
 const k_t_count_unset: u16 = 0xFFFF;

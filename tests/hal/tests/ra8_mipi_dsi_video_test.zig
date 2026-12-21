@@ -4,7 +4,7 @@
 //! Unit tests for MIPI DSI-2 video mode, link status and timing setters.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_test_max_return_pkt: u16 = 64;
 const k_test_param0: u8 = 0xAA;

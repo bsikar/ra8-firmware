@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 const soc = @import("soc_ra8");
 
 const k_io_poison_written: u32 = 0xFFFFFFFF;

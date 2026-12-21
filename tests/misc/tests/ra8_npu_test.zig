@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_npu.c`.
 
 const std = @import("std");
-const c = @import("special_host_test_compat");
+const c = @import("special_host_api");
 
 const k_t_id_unset: u32 = 0xFFFFFFFF;
 const k_test_npu_cmd_bytes: u32 = 256;

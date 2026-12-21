@@ -9,7 +9,7 @@
 //! - uart_console_read_no_byte_available initializes the console for uart_console_read_byte_available.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 

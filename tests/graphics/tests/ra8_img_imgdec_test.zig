@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_img_imgdec.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_t_w: u32 = 2;
 const k_t_h: u32 = 2;

@@ -4,7 +4,7 @@
 //! Unit tests for IIC_B target discovery, error status, and interrupt dispatch.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ra8_i3c_i2c_test_target: u8 = 0x50;
 const k_ra8_i3c_i2c_test_ch_oor: u8 = 1;

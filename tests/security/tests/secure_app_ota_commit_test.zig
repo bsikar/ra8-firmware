@@ -5,7 +5,7 @@
 //! Verifies OTA bank commit shadow state, bank-config masking, and MC/DC target validation.
 
 const std = @import("std");
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_test_ota_bank_invalid: u8 = 99;
 const k_test_ota_raw_full: u32 = 0xFFFFFFFF;

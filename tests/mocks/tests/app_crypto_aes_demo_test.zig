@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/crypto_aes_demo/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_aes_flip_mask: u8 = 0xFF;
 const k_test_aes_app_key_bytes: usize = 16;

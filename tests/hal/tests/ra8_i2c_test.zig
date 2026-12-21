@@ -4,7 +4,7 @@
 //! Unit tests for the I2C (RIIC) controller driver.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_payload_byte: u8 = 0xA5;
 const k_payload_byte_alt: u8 = 0x12;

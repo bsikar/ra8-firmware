@@ -4,7 +4,7 @@
 //! MC/DC vectors for the ra8_mipi_dsi.c compound decisions.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_test_max_return_pkt: u16 = 64;
 const k_test_video_h_act: u16 = 1024;

@@ -4,7 +4,7 @@
 //! Scan-group / comparator / oversample tests for adc.c (ADC_B driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_adc_second_channel: u8 = 5;
 const k_adc_code_ch0: u16 = 0x0111;

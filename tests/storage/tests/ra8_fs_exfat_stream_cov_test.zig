@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const flt_util = @import("fs_exfat_stream_fault_test_util.zig").forC(c);
 
 const k_xsf_cross_len: u32 = 4200;

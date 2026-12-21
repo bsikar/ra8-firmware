@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/crc_demo/src/main.c`.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_crc_poison_out: u32 = 0xDEADBEEF;
 const k_t_crc_sw_poly_rev: u32 = 0xEDB88320;

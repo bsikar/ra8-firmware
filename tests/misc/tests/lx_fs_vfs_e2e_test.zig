@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_lx_fs_vfs_e2e.c`.
 
 const std = @import("std");
-const c = @import("special_host_test_compat");
+const c = @import("special_host_api");
 
 const k_e2e_sector_bytes: u32 = 512;
 const k_e2e_book_bytes: u32 = 8192;

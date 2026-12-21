@@ -4,7 +4,7 @@
 //! Integration test: NSC-veneer CGC + USB-FS bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_pll2_mul_int: u8 = 80;

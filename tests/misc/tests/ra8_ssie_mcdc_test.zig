@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_ssie_mcdc.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 const soc = @import("soc_ra8");
 
 const k_ssie_mcdc_thresh_in: u8 = 0x10;

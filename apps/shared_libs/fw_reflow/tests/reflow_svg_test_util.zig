@@ -35,6 +35,6 @@ pub fn fb_reset() !void {
     try std.testing.expectEqual(fw_core.err.k_ra8_ok, fw_gfx_clear(k_white));
 }
 
-pub fn render(svg: []const u8) c_int {
+pub fn render(svg: []const u8) i32 {
     return reflow.ra8_svg_render(svg.ptr, svg.len, 0, 0, k_w, k_h);
 }

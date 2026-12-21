@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_t_sig_cap: usize = 132;
 const k_t_body_fill: u32 = 0xB5B50000;

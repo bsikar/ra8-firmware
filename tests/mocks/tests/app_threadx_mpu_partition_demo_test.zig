@@ -4,7 +4,7 @@
 //! Integration test: ThreadX + Armv8-M MPU partition table bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_mpu_mram_base: usize = c.k_ra8_board_mram_base;

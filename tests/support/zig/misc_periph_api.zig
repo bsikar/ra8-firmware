@@ -7,9 +7,9 @@
 //! `ra8_i2c` (RIIC peripheral), `ra8_i3c`, `ra8_spi`, `ra8_sci_spi`,
 //! `ra8_smbus`, `ra8_ssie`, and `ra8_ulpt`.
 
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 
-// ---- Error codes & host fake seams (re-exported from ui_common_compat) -----
+// ---- Error codes & host fake seams (re-exported from host_common_api) -----
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_err_no_mem = common.k_ra8_err_no_mem;
@@ -219,7 +219,7 @@ pub extern fn ra8_io_i2c_bus_read(bus: ?*const ra8_io_i2c_bus_t, addr: u8, data:
 pub extern fn ra8_io_i2c_bus_transfer(bus: ?*const ra8_io_i2c_bus_t, addr: u8, wr: [*c]const u8, wr_len: u32, rd: [*c]u8, rd_len: u32) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_i2c_bus_as_ops(bus: ?*const ra8_io_i2c_bus_t, out: ?*ra8_i2c_bus_ops_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_i2c_bus_bind_riic(bus: ?*ra8_io_i2c_bus_t, channel: u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*ra8_io_i2c_bus_t, channel: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_i2c_bus_bind_i3c(bus: ?*ra8_io_i2c_bus_t, channel: u8) callconv(.c) ra8_err_t;
 
 pub const ra8_io_spi_bus_iface_t = opaque {};
 pub const ra8_io_spi_bus_t = extern struct {

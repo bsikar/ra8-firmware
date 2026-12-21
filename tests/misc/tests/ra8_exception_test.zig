@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_exception.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 const k_scb_cfsr_addr: usize = 0xE000ED28;
 const k_scb_hfsr_addr: usize = 0xE000ED2C;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 const fw_core = @import("fw_core");
 
 test "ra8_infrastructure_init runs without crashing" {

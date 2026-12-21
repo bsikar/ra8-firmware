@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_adc.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_test_adc_ch_in_range: u8 = 0;
 const k_test_adc_ch_max_idx: u8 = 23;

@@ -4,7 +4,7 @@
 //! Exact failure-output contracts for the minimal Unity compatibility layer.
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_unity_output_source_cap: usize = c.k_unity_minimal_detail_cap + 2;
 

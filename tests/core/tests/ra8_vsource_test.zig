@@ -4,7 +4,7 @@
 //! Unit tests for the fw_mem object-source registry (Layer 1).
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_t_store_stride: u32 = 7;
 const k_t_xip_mask: u8 = 0xA5;

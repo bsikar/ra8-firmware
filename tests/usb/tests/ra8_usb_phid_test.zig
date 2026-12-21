@@ -6,7 +6,7 @@
 //! request behavior, and MC/DC vectors with bounded device fixtures.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
@@ -94,12 +94,12 @@ test "ra8_usb_phid_init seeds protocol=report and idle=0" {
 }
 
 test "HID class request codes match USB HID 1.11 spec" {
-    try std.testing.expectEqual(@as(c_int, 0x01), usb_ext.k_ra8_phid_req_get_report);
-    try std.testing.expectEqual(@as(c_int, 0x02), usb_ext.k_ra8_phid_req_get_idle);
-    try std.testing.expectEqual(@as(c_int, 0x03), usb_ext.k_ra8_phid_req_get_protocol);
-    try std.testing.expectEqual(@as(c_int, 0x09), usb_ext.k_ra8_phid_req_set_report);
-    try std.testing.expectEqual(@as(c_int, 0x0A), usb_ext.k_ra8_phid_req_set_idle);
-    try std.testing.expectEqual(@as(c_int, 0x0B), usb_ext.k_ra8_phid_req_set_protocol);
+    try std.testing.expectEqual(@as(i32, 0x01), usb_ext.k_ra8_phid_req_get_report);
+    try std.testing.expectEqual(@as(i32, 0x02), usb_ext.k_ra8_phid_req_get_idle);
+    try std.testing.expectEqual(@as(i32, 0x03), usb_ext.k_ra8_phid_req_get_protocol);
+    try std.testing.expectEqual(@as(i32, 0x09), usb_ext.k_ra8_phid_req_set_report);
+    try std.testing.expectEqual(@as(i32, 0x0A), usb_ext.k_ra8_phid_req_set_idle);
+    try std.testing.expectEqual(@as(i32, 0x0B), usb_ext.k_ra8_phid_req_set_protocol);
 }
 
 test "PHID API rejects calls before init" {

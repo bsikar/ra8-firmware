@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/main.c` (CPU0-side).
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_test_ppong_magic_ping: u32 = 0x1234;

@@ -4,7 +4,7 @@
 //! Integration test: USB host MSC bring-up + SCSI browse path.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_hmsc_psel_usbhs: c.ra8_psel_t = 0x14;

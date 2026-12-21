@@ -4,7 +4,7 @@
 //! Coverage-extension unit tests for ra8_ether_phy.c.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_phy_ability_half_duplex: u16 = 0x0040;
 const k_phy_ability_full_duplex: u16 = 0x0080;

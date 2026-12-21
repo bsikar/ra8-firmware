@@ -4,7 +4,7 @@
 //! Integration test: GPT free-run + counter snapshot delta.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_timer_poison_out: u32 = 0xAAAA_AAAA;
 const k_t_timer_period: u32 = 0xFFFF_FFFF;

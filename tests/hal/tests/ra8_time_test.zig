@@ -4,7 +4,7 @@
 //! Unit tests for the SysTick tick counter (`fw_core.time`).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 extern fn SysTick_Handler() callconv(.c) void;
 

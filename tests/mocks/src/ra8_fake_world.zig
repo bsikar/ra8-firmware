@@ -3,7 +3,7 @@
 
 //! Host-side TrustZone partition mock.
 
-const c = @import("mocks_src_compat");
+const c = @import("mocks_src_api");
 
 const Region = struct {
     start: usize = 0,

@@ -2,16 +2,16 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_esp_hosted_*_test.zig`,
-//! replacing C header imports (`translate_c`) with `ui_common_compat` and exact C-ABI
+//! replacing C header imports (`translate_c`) with `host_common_api` and exact C-ABI
 //! declarations verified against `libs/ra8_c6proto`, `libs/fw_c6link`, `libs/fw_core`,
 //! `libs/ra8_hal`, `libs/ra8_io`, and `libs/ra8_board_ek_ra8d2`.
 
 const std = @import("std");
 const builtin = @import("builtin");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 const ra8_hal = @import("ra8_hal");
 
-// ---- Shared error codes, fake MMAP, and logging (`ui_common_compat`) -------
+// ---- Shared error codes, fake MMAP, and logging (`host_common_api`) -------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -151,7 +151,7 @@ pub const ra8_io_spi_bus_t = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-// ---- Cross-ABI va_list (`libs/ra8_c6proto/src/va_compat.zig`) --------------
+// ---- Cross-ABI va_list (`libs/ra8_c6proto/src/esp_hosted_valist.zig`) --------------
 const va_pass_by_ptr = (builtin.cpu.arch == .x86_64 and builtin.os.tag != .windows);
 pub const CValistParam = if (va_pass_by_ptr) *std.builtin.VaList else std.builtin.VaList;
 

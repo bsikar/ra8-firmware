@@ -6,7 +6,7 @@
 //! endpoint I/O, invalid requests, and MC/DC vectors with bounded fixtures.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_bmreq_class_out: u8 = 0x21;
@@ -63,9 +63,9 @@ test "ra8_usb_pprn_init rejects bogus speed" {
 }
 
 test "Printer class request codes match USB Printer 1.1 spec" {
-    try std.testing.expectEqual(@as(c_int, 0x00), usb_ext.k_ra8_pprn_req_get_device_id);
-    try std.testing.expectEqual(@as(c_int, 0x01), usb_ext.k_ra8_pprn_req_get_port_status);
-    try std.testing.expectEqual(@as(c_int, 0x02), usb_ext.k_ra8_pprn_req_soft_reset);
+    try std.testing.expectEqual(@as(i32, 0x00), usb_ext.k_ra8_pprn_req_get_device_id);
+    try std.testing.expectEqual(@as(i32, 0x01), usb_ext.k_ra8_pprn_req_get_port_status);
+    try std.testing.expectEqual(@as(i32, 0x02), usb_ext.k_ra8_pprn_req_soft_reset);
 }
 
 test "PPRN API rejects calls before init" {

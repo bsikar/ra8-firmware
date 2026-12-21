@@ -5,10 +5,10 @@
 //! Pure-Zig C-ABI compatibility surface for `tests/security/tests/*.zig`,
 //! replacing per-suite `translate-c` header imports without altering test behavior.
 
-const common = @import("host_common_compat");
+const common = @import("host_common_api");
 const soc = @import("soc_ra8");
 
-// ---- fw_core.err (via host_common_compat) ----------------------------------
+// ---- fw_core.err (via host_common_api) ----------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -67,7 +67,7 @@ pub const k_ra8_err_decomp_entries = common.k_ra8_err_decomp_entries;
 pub const k_ra8_err_decomp_depth = common.k_ra8_err_decomp_depth;
 pub const k_ra8_err_decomp_iterations = common.k_ra8_err_decomp_iterations;
 
-// ---- Host fake MMAP / MMIO / MSTP (via host_common_compat) -----------------
+// ---- Host fake MMAP / MMIO / MSTP (via host_common_api) -----------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;

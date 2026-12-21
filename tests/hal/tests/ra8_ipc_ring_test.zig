@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_ipc shared-memory ring buffer, channel helpers, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_ra8_ipc_test_ch_first: u8 = 0;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_embedded_fonts.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 const k_fonts_fill_garbage: u8 = 0xA5;
 const k_tef_epub_cap: usize = 65536;
