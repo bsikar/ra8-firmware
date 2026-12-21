@@ -320,14 +320,14 @@ pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
     }
     waitMilliseconds(device, core.delay.reset_guard_ms);
     status = writeVgaBase(device);
-    // Verbatim from the C: the JPEG overlay replaces the base-table status
-    // rather than short-circuiting on it, so a base-table fault in JPEG mode
-    // is reported only if the overlay faults too.
-    if (core.verifiesJpeg(mode)) {
-        status = configureJpeg(device);
-    }
     if (status != ok) {
         return status;
+    }
+    if (core.verifiesJpeg(mode)) {
+        status = configureJpeg(device);
+        if (status != ok) {
+            return status;
+        }
     }
     waitMilliseconds(device, core.delay.cfg_settle_ms);
     status = verify(device, &core.uyvy_expect);

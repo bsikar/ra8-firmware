@@ -153,8 +153,10 @@ test "FIFO depth combines the low byte with the status2 nibble" {
     try testing.expectEqual(@as(u32, 0x123), implementation.fifoDepth(0x23, 0x01));
 }
 
-test "FIFO depth ignores the upper nibble of FIFO_STATUS2" {
+test "FIFO depth ignores reserved and flag bits above DIFF_FIFO[9:8]" {
     try testing.expectEqual(@as(u32, 0x2AA), implementation.fifoDepth(0xAA, 0xF2));
+    try testing.expectEqual(@as(u32, 0x000), implementation.fifoDepth(0x00, 0xFC));
+    try testing.expectEqual(@as(u32, 0x3FF), implementation.fifoDepth(0xFF, 0xFF));
 }
 
 test "FIFO depth saturates the 10-bit field at 1023" {

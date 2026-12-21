@@ -229,12 +229,14 @@ pub export fn fw_lsm6dso_set_odr(dev: ?*Device, odr: u8) callconv(.c) u16 {
     }
 
     const odr_bits = implementation.odrBits(odr);
+    const prev_odr_bits = implementation.odrBits(device.odr_code);
     const rxl = rmwOdr(device, implementation.reg_ctrl1_xl, odr_bits);
     if (rxl != ok) {
         return rxl;
     }
     const rg = rmwOdr(device, implementation.reg_ctrl2_g, odr_bits);
     if (rg != ok) {
+        _ = rmwOdr(device, implementation.reg_ctrl1_xl, prev_odr_bits);
         return rg;
     }
     device.odr_code = odr;
