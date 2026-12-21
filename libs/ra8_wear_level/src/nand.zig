@@ -220,7 +220,9 @@ pub const NandStore = struct {
             var prev_ec: u32 = 0;
             if (self.readPageMetaOnly(blk, self.cfg.pages_per_block - 1)) |m_opt| {
                 if (m_opt) |m| prev_ec = m.erase_count;
-            } else |_| {}
+            } else |err| {
+                if (err == Error.PowerLoss) return err;
+            }
             self.erase_counts[blk] = prev_ec;
             self.block_usages[blk] = .free;
         }
@@ -339,9 +341,9 @@ pub const NandStore = struct {
             }
 
             const last_page = self.cfg.pages_per_block - 1;
-            const meta_opt = self.readAndValidateCommittedPage(blk, last_page) catch |err| blk_err: {
-                if (err == Error.PowerLoss) return err;
-                break :blk_err null;
+            const meta_opt = self.readAndValidateCommittedPage(blk, last_page) catch |err| {
+                if (err == Error.PowerLoss or err == Error.DriverError or err == Error.EccUncorrectable) return err;
+                return err;
             };
 
             if (meta_opt) |meta| {
@@ -843,7 +845,9 @@ pub const NandStore = struct {
     fn probeBbtAnchor(self: *NandStore, block: u32) Error!?u32 {
         try self.driver.readPage(block, 0, self.page_scratch, self.spare_scratch);
         if (self.cfg.ecc) |ecc| {
-            _ = ecc.verifyAndCorrect(self.page_scratch, self.spare_scratch[self.oob_header_bytes..]) catch {};
+            _ = ecc.verifyAndCorrect(self.page_scratch, self.spare_scratch[self.oob_header_bytes..]) catch |err| {
+                if (err == Error.PowerLoss or err == Error.DriverError) return err;
+            };
         }
         const geom = fmt.decodeAnchorPage(
             self.page_scratch,

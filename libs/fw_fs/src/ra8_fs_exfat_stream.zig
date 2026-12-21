@@ -161,6 +161,7 @@ const secflag_poss: u8 = @intCast(c.k_exfat_secflag_poss);
 /// always owns at least one cluster, so there is no owns-nothing case.
 pub fn internal_exfat_dir_survey(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat_dir_t, out_alloc: [*c]u32, out_tail: [*c]u32, out_nofat: [*c]u8) callconv(.c) u16 {
     if (dir[0].contig_end != 0) {
+        if (dir[0].contig_end <= dir[0].cluster) return c.k_ra8_err_protocol_error;
         out_nofat[0] = 1;
         out_alloc[0] = dir[0].contig_end - dir[0].cluster;
         out_tail[0] = dir[0].contig_end - 1;
@@ -173,21 +174,17 @@ pub fn internal_exfat_dir_survey(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c
     while (guard < m[0].count_of_clusters) : (guard += 1) {
         var next: u32 = 0;
         const e = fs_fat_entry.priv_fat_get(m, clus, &next);
-        if (e != ok) {
-            return e;
-        }
+        if (e != ok) return e;
         if (fs_prim.priv_is_eoc(m, next) != 0) {
-            break;
+            out_alloc[0] = held;
+            out_tail[0] = clus;
+            return ok;
         }
-        if (next < first_data) {
-            return c.k_ra8_err_protocol_error;
-        }
+        if (next < first_data or (next - first_data) >= m[0].count_of_clusters) return c.k_ra8_err_protocol_error;
         clus = next;
         held += 1;
     }
-    out_alloc[0] = held;
-    out_tail[0] = clus;
-    return ok;
+    return c.k_ra8_err_protocol_error;
 }
 
 /// Attach `next` to a directory's run. Staying contiguous writes nothing;
@@ -228,9 +225,8 @@ pub fn internal_exfat_dir_relen(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.
         return e;
     }
     const count: u32 = 1 + @as(u32, set[off_file_secnt]);
-    if (count > set_writable) {
-        return c.k_ra8_err_not_supported;
-    }
+    if (count < 2) return c.k_ra8_err_protocol_error;
+    if (count > set_writable) return c.k_ra8_err_not_supported;
     var k: u32 = 1;
     while (k < count) : (k += 1) {
         e = fs_exfat_read.priv_exfat_next_entry(m, &cur, set[k * entry_bytes ..].ptr);

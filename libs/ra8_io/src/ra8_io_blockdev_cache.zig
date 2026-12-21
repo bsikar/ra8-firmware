@@ -149,9 +149,8 @@ fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const rc = io_blockdev.ra8_io_blockdev_erase(st.under, lba, count);
     if (logged(rc, "backend erase") != ok) return rc;
-    const end = lba +% count;
     for (slotsOf(st)) |*s| {
-        if (s.valid and s.lba >= lba and s.lba < end) s.valid = false;
+        if (s.valid and (s.lba -% lba) < count) s.valid = false;
     }
     return ok;
 }

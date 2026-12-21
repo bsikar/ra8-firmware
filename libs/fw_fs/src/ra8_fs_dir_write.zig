@@ -71,7 +71,7 @@ pub fn internal_slot_advance(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.dir_slot_
     return fs_prim.priv_read_sector(m, lba_io.*, buf);
 }
 
-var zero_sector: [512]u8 = @splat(0);
+const fs_fat_state = @import("ra8_fs_fat_state.zig");
 
 /// Append one zeroed cluster to a directory's chain: walk to the chain's
 /// last cluster with the shared directory iterator (its cycle guard comes
@@ -102,7 +102,7 @@ pub fn internal_dir_grow(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc
     const base = fs_fat_entry.priv_cluster_to_lba(m, fresh);
     var s: u32 = 0;
     while (s < m.*.sectors_per_cluster) : (s += 1) {
-        err = fs_prim.priv_write_sector(m, base + s, &zero_sector);
+        err = fs_prim.priv_write_sector(m, base + s, &fs_fat_state.k_zero_sector);
         if (err != ok) {
             _ = fs_free_chain.priv_free_chain(m, fresh);
             return err;

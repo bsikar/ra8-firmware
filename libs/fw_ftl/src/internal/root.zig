@@ -114,7 +114,7 @@ pub fn checkCaps(caps: Caps, logical_blocks: u32, physical_blocks: u32) Outcome(
     if (caps.block_count < physical_blocks) {
         return .{ .fault = err_invalid_arg };
     }
-    if (physical_blocks < logical_blocks + min_spare) {
+    if (logical_blocks >= physical_blocks or physical_blocks - logical_blocks < min_spare) {
         return .{ .fault = err_invalid_arg };
     }
     return .{ .value = caps.erase_value };

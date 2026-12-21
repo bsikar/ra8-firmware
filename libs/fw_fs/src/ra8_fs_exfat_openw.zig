@@ -87,8 +87,13 @@ pub fn surveyAlloc(f: *File) u16 {
         f.no_fat_chain = 1;
         return ok;
     }
+    if (cbytes == 0 or (f.first_cluster - first_data) >= m.count_of_clusters) return err_protocol;
     if (f.no_fat_chain != 0) {
-        f.alloc_clusters = @intCast((f.size_bytes + cbytes - 1) / cbytes);
+        const cb64: u64 = cbytes;
+        const alloc64: u64 = (f.size_bytes / cb64) + @intFromBool(f.size_bytes % cb64 != 0);
+        const avail: u64 = m.count_of_clusters - (f.first_cluster - first_data);
+        if (alloc64 == 0 or alloc64 > avail) return err_protocol;
+        f.alloc_clusters = @intCast(alloc64);
         f.tail_cluster = f.first_cluster + f.alloc_clusters - 1;
         return ok;
     }
@@ -99,14 +104,16 @@ pub fn surveyAlloc(f: *File) u16 {
         var next: u32 = 0;
         const e = fs_fat_entry.priv_fat_get(m, clus, &next);
         if (e != ok) return e;
-        if (fs_prim.priv_is_eoc(m, next) != 0) break;
-        if (next < first_data) return err_protocol;
+        if (fs_prim.priv_is_eoc(m, next) != 0) {
+            f.alloc_clusters = owned;
+            f.tail_cluster = clus;
+            return ok;
+        }
+        if (next < first_data or (next - first_data) >= m.count_of_clusters) return err_protocol;
         clus = next;
         owned += 1;
     }
-    f.alloc_clusters = owned;
-    f.tail_cluster = clus;
-    return ok;
+    return err_protocol;
 }
 
 fn truncate(f: *File, strm: [*]const u8) u16 {

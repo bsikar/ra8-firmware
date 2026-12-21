@@ -143,10 +143,12 @@ fn emitTableRow(
 fn emitTable(
     records_ptr: ?[*]c_abi.JofAuditRecord,
     count: u32,
+    record_cap: u32,
     report: *const c_abi.Sink,
 ) c_abi.Ra8Err {
     var rc = fmt_report.put(report, "  tile      offset    length   payload   tw    th   hash\n");
-    const shown: u32 = if (count > max_rows) max_rows else count;
+    const cap: u32 = @min(max_rows, record_cap);
+    const shown: u32 = @min(count, cap);
     if (shown > 0 and records_ptr == null) return c_abi.k_ra8_err_null_ptr;
     var i: u32 = 0;
     while (i < shown and rc == c_abi.k_ra8_ok) : (i += 1) {
@@ -215,7 +217,7 @@ pub fn jofInspectStream(
         rc = emitHexDump(source, report, "footer", source.size - c_abi.k_jof_footer_bytes, c_abi.k_jof_footer_bytes);
     }
     if (verbose and rc == c_abi.k_ra8_ok) {
-        rc = emitTable(workspace.records, result.info.tile_count, report);
+        rc = emitTable(workspace.records, result.info.tile_count, workspace.record_cap, report);
     }
     if (result.duplicate_candidates != 0 and rc == c_abi.k_ra8_ok) {
         rc = fmt_report.putValueLine(

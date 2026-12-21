@@ -12,6 +12,7 @@
 //! FAT12 straddle helpers stay in C until the test fakes run on a real block
 //! backend (the next slice).
 
+const std = @import("std");
 const c = @import("fs_api.zig");
 
 const Mount = c.ra8_fs_mount_t;
@@ -73,14 +74,16 @@ pub export fn priv_read_sector(m: [*c]const Mount, lba: u64, buf: [*c]u8) callco
     // fail closed: a mount without a block backend is a configuration
     // error, not a crash; callers get not_supported and can report it.
     if (m[0].backend.read_block == null) return c.k_ra8_err_not_supported;
-    return m[0].backend.read_block.?(m[0].backend.ctx, lba + m[0].partition_base_lba, 1, buf);
+    const abs = std.math.add(u64, lba, m[0].partition_base_lba) catch return c.k_ra8_err_out_of_range;
+    return m[0].backend.read_block.?(m[0].backend.ctx, abs, 1, buf);
 }
 
 /// Write one sector through the mount's block backend, adding the partition
 /// base LBA so callers work in volume-relative sector numbers.
 pub fn priv_write_sector(m: [*c]const Mount, lba: u64, buf: [*c]const u8) callconv(.c) u16 {
     if (m[0].backend.write_block == null) return c.k_ra8_err_not_supported;
-    return m[0].backend.write_block.?(m[0].backend.ctx, lba + m[0].partition_base_lba, 1, buf);
+    const abs = std.math.add(u64, lba, m[0].partition_base_lba) catch return c.k_ra8_err_out_of_range;
+    return m[0].backend.write_block.?(m[0].backend.ctx, abs, 1, buf);
 }
 
 /// Whether `value` reads as an end-of-chain marker on this FAT type. The

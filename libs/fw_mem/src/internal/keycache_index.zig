@@ -56,7 +56,7 @@ pub const Table = struct {
 
     /// Cell `idx`'s stored key.
     pub fn keyOf(self: Table, idx: u32) []const u8 {
-        const start = idx * self.key_bytes;
+        const start = @as(usize, idx) * self.key_bytes;
         return self.keys[start..][0..self.key_bytes];
     }
 

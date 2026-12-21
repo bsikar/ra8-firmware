@@ -52,7 +52,7 @@ const tag: [*:0]const u8 = "TIME";
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) c_int;
+extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) i32;
 extern fn ra8_dwt_cyccnt_enable() void;
 extern fn ra8_dwt_cyccnt_read() u32;
 
@@ -70,7 +70,7 @@ fn arm(reload: u32) ?c_int {
     return null;
 }
 
-fn timeInit(cpu_hz: u32) callconv(.c) c_int {
+fn timeInit(cpu_hz: u32) callconv(.c) u16 {
     const reload = reload_math.reloadFor(cpu_hz) catch |e| switch (e) {
         error.ZeroClock => {
             ra8_log_emit_error(tag, "cpu_hz must be non-zero");

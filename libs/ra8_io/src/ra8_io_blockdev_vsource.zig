@@ -74,7 +74,7 @@ fn readHead(ctx: *Ctx, cur: *Cursor) u16 {
     if (head_in_block == 0) return ok;
     var head_n: u32 = @intCast(block_bytes - @as(u64, head_in_block));
     if (head_n > cur.remain) head_n = cur.remain;
-    const err = copySlice(ctx, @truncate(cur.cur / block_bytes), head_in_block, head_n, cur.out);
+    const err = copySlice(ctx, @intCast(cur.cur / block_bytes), head_in_block, head_n, cur.out);
     if (err != ok) return err;
     cur.cur += head_n;
     cur.out += head_n;
@@ -88,7 +88,7 @@ fn readHead(ctx: *Ctx, cur: *Cursor) u16 {
 fn readMiddle(ctx: *Ctx, cur: *Cursor) u16 {
     const mid_blocks: u32 = @intCast(@as(u64, cur.remain) / block_bytes);
     if (mid_blocks == 0) return ok;
-    const err = io_blockdev.ra8_io_blockdev_read(ctx.bd, @truncate(cur.cur / block_bytes), mid_blocks, cur.out);
+    const err = io_blockdev.ra8_io_blockdev_read(ctx.bd, @intCast(cur.cur / block_bytes), mid_blocks, cur.out);
     if (err != ok) return err;
     const mid_bytes: u32 = @intCast(@as(u64, mid_blocks) * block_bytes);
     cur.cur += mid_bytes;
@@ -102,7 +102,7 @@ fn readMiddle(ctx: *Ctx, cur: *Cursor) u16 {
 /// sector boundary, so the in-block offset is zero.
 fn readTail(ctx: *Ctx, cur: *Cursor) u16 {
     if (cur.remain == 0) return ok;
-    return copySlice(ctx, @truncate(cur.cur / block_bytes), 0, cur.remain, cur.out);
+    return copySlice(ctx, @intCast(cur.cur / block_bytes), 0, cur.remain, cur.out);
 }
 
 pub export fn ra8_io_blockdev_vsource_init(ctx: ?*Ctx, bd: ?*const Device) u16 {
@@ -119,6 +119,8 @@ pub export fn ra8_io_blockdev_vsource_read(ctx_v: ?*anyopaque, offset: u64, buf:
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     const ctx: *Ctx = @ptrCast(@alignCast(ctx_v.?));
     if (offset > std.math.maxInt(u64) - @as(u64, len)) return err_out_of_range;
+    const last_lba = (offset + @as(u64, len) - 1) / block_bytes;
+    if (last_lba > std.math.maxInt(u32)) return err_out_of_range;
 
     var cur = Cursor{ .cur = offset, .out = dst, .remain = len };
     const head_err = readHead(ctx, &cur);

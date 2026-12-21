@@ -265,9 +265,10 @@ pub fn RingLog(comptime capacity: usize) type {
             args: anytype,
         ) bool {
             if (!self.isEnabled(subsys, level)) return false;
-            var stack_buf: [max_msg_len]u8 = undefined;
-            const written = std.fmt.bufPrint(&stack_buf, fmt, args) catch stack_buf[0..max_msg_len];
-            return self.log(timestamp_us, level, subsys, task_id, written);
+            var stack_buf: [max_msg_len]u8 = @splat(0);
+            var w = std.Io.Writer.fixed(&stack_buf);
+            w.print(fmt, args) catch {};
+            return self.log(timestamp_us, level, subsys, task_id, w.buffered());
         }
 
         pub fn clear(self: *Self) void {
@@ -377,9 +378,9 @@ pub fn parseFlushed(bytes: []const u8, out_entries: []Entry) ParseError!FlushedS
     const payload_bytes = std.mem.readInt(u32, bytes[20..24], .little);
     const stored_crc = std.mem.readInt(u32, bytes[24..28], .little);
 
-    const expected_payload: usize = @as(usize, entry_count) * encoded_entry_bytes;
+    const expected_payload: usize = std.math.mul(usize, entry_count, encoded_entry_bytes) catch return error.InvalidEntry;
     if (payload_bytes != expected_payload) return error.InvalidEntry;
-    if (bytes.len < flush_header_bytes + expected_payload) return error.Truncated;
+    if (bytes.len < flush_header_bytes or bytes.len - flush_header_bytes < expected_payload) return error.Truncated;
 
     var hasher = std.hash.Crc32.init();
     hasher.update(bytes[0..24]);

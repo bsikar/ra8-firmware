@@ -42,7 +42,7 @@ pub const split = struct {
 /// share. A zero share selects `split.default_pct`.
 pub fn protectedCap(cell_count: u32, protected_pct: u8) u32 {
     const pct: u32 = if (protected_pct == 0) split.default_pct else protected_pct;
-    return (cell_count * pct) / split.full_pct;
+    return @intCast((@as(u64, cell_count) * pct) / split.full_pct);
 }
 
 /// The recency apparatus of one cache: both segments and the protected

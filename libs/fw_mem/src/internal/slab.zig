@@ -69,6 +69,7 @@ pub fn init(slab: *Slab, buffer: [*]u8, buffer_bytes: u32, cell_bytes: u32) Err 
 }
 
 pub fn alloc(slab: *Slab, out_cell: *?*anyopaque) Err {
+    if (slab.base == null) return .invalid_state;
     if (slab.free_head == Limits.nil) return .no_mem;
 
     const idx = slab.free_head;
@@ -84,6 +85,7 @@ pub fn alloc(slab: *Slab, out_cell: *?*anyopaque) Err {
 /// double free of an in-bounds cell is not detectable without a side table and
 /// corrupts the freelist, exactly as the C documents.
 pub fn free(slab: *Slab, cell_ptr: *anyopaque) Err {
+    if (slab.base == null) return .invalid_state;
     const cell_addr = @intFromPtr(cell_ptr);
     const base_addr = @intFromPtr(slab.base.?);
     if (cell_addr < base_addr) return .invalid_arg;

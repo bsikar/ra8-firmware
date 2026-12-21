@@ -491,11 +491,12 @@ fn internal_start(reader: [*c]xml_reader_t, end: usize, event: [*c]xml_event_t) 
             reader.*.root_closed = 1;
         }
     } else {
+        if (event.*.name.length > 0xFFFF) return k_ra8_err_invalid_size;
         const frame = &reader.*.workspace.*.frames[reader.*.stack_size];
         reader.*.stack_size += 1;
         frame.* = .{
             .name_offset = event.*.name.offset,
-            .name_length = @truncate(event.*.name.length),
+            .name_length = @intCast(event.*.name.length),
             .consumer = 0,
         };
     }

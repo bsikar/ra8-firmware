@@ -287,7 +287,7 @@ test "a dot entry and a volume label own no chain" {
     var stack = std.mem.zeroes(check.FatDirStack);
     var eod: u8 = 0;
     var dot = std.mem.zeroes([32]u8);
-    dot[0] = '.';
+    @memcpy(dot[0..11], ".          ");
     try std.testing.expectEqual(fe_ok, check.internal_fat_entry(&t.ctx, &stack, &dot, 100, 0, &eod));
     var label = std.mem.zeroes([32]u8);
     label[0] = 'V';

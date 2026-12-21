@@ -80,13 +80,13 @@ pub const State = extern struct {
 
     /// Cell `idx`'s payload.
     fn cellPtr(self: *State, idx: u32) [*]u8 {
-        return self.cfg.cell_mem.? + idx * self.cfg.cell_bytes;
+        return self.cfg.cell_mem.? + @as(usize, idx) * self.cfg.cell_bytes;
     }
 
     /// Cell `idx`'s user descriptor, or null when the cache carries none.
     fn userPtr(self: *State, idx: u32) ?*anyopaque {
         if (self.cfg.user_bytes == 0) return null;
-        return @ptrCast(self.cfg.user_mem.? + idx * self.cfg.user_bytes);
+        return @ptrCast(self.cfg.user_mem.? + @as(usize, idx) * self.cfg.user_bytes);
     }
 
     /// The key-to-cell map over this cache's storage.
@@ -94,7 +94,7 @@ pub const State = extern struct {
         return .{
             .buckets = self.cfg.buckets.?[0..self.cfg.bucket_count],
             .meta = self.meta(),
-            .keys = self.cfg.key_mem.?[0 .. self.cfg.cell_count * self.cfg.key_bytes],
+            .keys = self.cfg.key_mem.?[0 .. @as(usize, self.cfg.cell_count) * self.cfg.key_bytes],
             .key_bytes = self.cfg.key_bytes,
             .hash = self.cfg.hash,
             .hash_ctx = self.cfg.hash_ctx,
@@ -184,7 +184,7 @@ fn miss(self: *State, key: []const u8, out_view: *View) Err {
         return rerr;
     }
 
-    @memcpy(self.cfg.key_mem.?[v * self.cfg.key_bytes ..][0..self.cfg.key_bytes], key);
+    @memcpy(self.cfg.key_mem.?[@as(usize, v) * self.cfg.key_bytes ..][0..self.cfg.key_bytes], key);
     meta[v].valid = 1;
     meta[v].pin_count = 1;
     meta[v].seg = @backingInt(Seg.probation);
@@ -196,6 +196,7 @@ fn miss(self: *State, key: []const u8, out_view: *View) Err {
 
 /// Get (and pin) the cell for `key`, rendering it on a miss.
 pub fn get(self: *State, key: []const u8, out_view: *View) Err {
+    if (self.cfg.cell_mem == null) return .invalid_state;
     if (self.table().lookup(key)) |f| {
         const perr = pin(&self.meta()[f]);
         if (perr != .ok) return perr;
@@ -231,6 +232,7 @@ fn cellIndexOf(self: *State, data: [*]const u8) ?u32 {
 
 /// Release one pin taken by `get`.
 pub fn put(self: *State, data: [*]const u8) Err {
+    if (self.cfg.cell_mem == null) return .invalid_state;
     const idx = cellIndexOf(self, data) orelse return .invalid_arg;
     const cell = &self.meta()[idx];
     if (cell.pin_count == 0) return .invalid_arg;
