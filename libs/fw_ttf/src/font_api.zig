@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Clean-room MIT C-ABI implementation of the `stb_truetype.h` subset used by
+//! Native C-ABI font handle wrappers (`fw_ttf_*`) backed by
 //! `ra8-firmware`, backed by `fw_ttf`.
 
 const std = @import("std");
-const build_opts = @import("stb_compat_options");
+const build_opts = @import("font_api_options");
 const ttf = @import("fw_ttf");
 
 const k_scratch_bytes: usize = 32 * 1024;
@@ -122,13 +122,13 @@ fn toFont(cf: *const CompactFont) ?ttf.Font {
     };
 }
 
-export fn stbtt_GetNumberOfFonts(data: ?[*]const u8) callconv(.c) c_int {
+export fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
     const ptr = data orelse return 0;
     // Only inspect up to 12 bytes for ttcf/sfnt magic without assuming total length.
     return @intCast(ttf.getNumberOfFonts(ptr[0..12]));
 }
 
-export fn stbtt_GetFontOffsetForIndex(data: ?[*]const u8, index: c_int) callconv(.c) c_int {
+export fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32 {
     const ptr = data orelse return -1;
     if (index < 0) return -1;
     // Read header safely: up to 12 + 4 * (index + 1) bytes for ttcf offset table.
@@ -137,12 +137,12 @@ export fn stbtt_GetFontOffsetForIndex(data: ?[*]const u8, index: c_int) callconv
     return @intCast(off);
 }
 
-export fn stbtt_InitFont(
+export fn fw_ttf_init_font(
     info: ?*anyopaque,
     data: ?[*]const u8,
-    data_size: c_int,
-    offset: c_int,
-) callconv(.c) c_int {
+    data_size: i32,
+    offset: i32,
+) callconv(.c) i32 {
     const cf: *CompactFont = @ptrCast(@alignCast(info orelse return 0));
     cf.* = .{};
     const ptr = data orelse return 0;
@@ -206,7 +206,7 @@ export fn stbtt_InitFont(
     return 1;
 }
 
-export fn stbtt_ScaleForPixelHeight(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
+export fn fw_ttf_scale_for_pixel_height(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0.0));
     if (cf.magic != k_valid_magic) return 0.0;
     const span: i32 = @as(i32, cf.ascent) - @as(i32, cf.descent);
@@ -217,17 +217,17 @@ export fn stbtt_ScaleForPixelHeight(info: ?*const anyopaque, pixels: f32) callco
     return pixels / @as(f32, @floatFromInt(span));
 }
 
-export fn stbtt_ScaleForMappingEmToPixels(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
+export fn fw_ttf_scale_for_em_to_pixels(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0.0));
     if (cf.magic != k_valid_magic or cf.units_per_em == 0) return 0.0;
     return pixels / @as(f32, @floatFromInt(cf.units_per_em));
 }
 
-export fn stbtt_GetFontVMetrics(
+export fn fw_ttf_get_font_vmetrics(
     info: ?*const anyopaque,
-    ascent: ?*c_int,
-    descent: ?*c_int,
-    line_gap: ?*c_int,
+    ascent: ?*i32,
+    descent: ?*i32,
+    line_gap: ?*i32,
 ) callconv(.c) void {
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return));
     if (cf.magic != k_valid_magic) return;
@@ -236,18 +236,18 @@ export fn stbtt_GetFontVMetrics(
     if (line_gap) |lg| lg.* = cf.line_gap;
 }
 
-export fn stbtt_FindGlyphIndex(info: ?*const anyopaque, unicode_codepoint: c_int) callconv(.c) c_int {
+export fn fw_ttf_find_glyph_index(info: ?*const anyopaque, unicode_codepoint: i32) callconv(.c) i32 {
     if (unicode_codepoint < 0 or unicode_codepoint > 0x10_FFFF) return 0;
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0));
     const font = toFont(cf) orelse return 0;
     return @intCast(font.findGlyphIndex(@intCast(unicode_codepoint)));
 }
 
-export fn stbtt_GetGlyphHMetrics(
+export fn fw_ttf_get_glyph_hmetrics(
     info: ?*const anyopaque,
-    glyph_index: c_int,
-    advance_width: ?*c_int,
-    left_side_bearing: ?*c_int,
+    glyph_index: i32,
+    advance_width: ?*i32,
+    left_side_bearing: ?*i32,
 ) callconv(.c) void {
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return));
     const font = toFont(cf) orelse return;
@@ -257,25 +257,25 @@ export fn stbtt_GetGlyphHMetrics(
     if (left_side_bearing) |l| l.* = hm.left_side_bearing;
 }
 
-export fn stbtt_GetCodepointHMetrics(
+export fn fw_ttf_get_codepoint_hmetrics(
     info: ?*const anyopaque,
-    codepoint: c_int,
-    advance_width: ?*c_int,
-    left_side_bearing: ?*c_int,
+    codepoint: i32,
+    advance_width: ?*i32,
+    left_side_bearing: ?*i32,
 ) callconv(.c) void {
-    const gid = stbtt_FindGlyphIndex(info, codepoint);
-    stbtt_GetGlyphHMetrics(info, gid, advance_width, left_side_bearing);
+    const gid = fw_ttf_find_glyph_index(info, codepoint);
+    fw_ttf_get_glyph_hmetrics(info, gid, advance_width, left_side_bearing);
 }
 
-export fn stbtt_GetGlyphBitmapBox(
+export fn fw_ttf_get_glyph_bitmap_box(
     info: ?*const anyopaque,
-    glyph: c_int,
+    glyph: i32,
     scale_x: f32,
     scale_y: f32,
-    ix0: ?*c_int,
-    iy0: ?*c_int,
-    ix1: ?*c_int,
-    iy1: ?*c_int,
+    ix0: ?*i32,
+    iy0: ?*i32,
+    ix1: ?*i32,
+    iy1: ?*i32,
 ) callconv(.c) void {
     if (ix0) |p| p.* = 0;
     if (iy0) |p| p.* = 0;
@@ -291,29 +291,29 @@ export fn stbtt_GetGlyphBitmapBox(
     if (iy1) |p| p.* = box.y1;
 }
 
-export fn stbtt_GetCodepointBitmapBox(
+export fn fw_ttf_get_codepoint_bitmap_box(
     info: ?*const anyopaque,
-    codepoint: c_int,
+    codepoint: i32,
     scale_x: f32,
     scale_y: f32,
-    ix0: ?*c_int,
-    iy0: ?*c_int,
-    ix1: ?*c_int,
-    iy1: ?*c_int,
+    ix0: ?*i32,
+    iy0: ?*i32,
+    ix1: ?*i32,
+    iy1: ?*i32,
 ) callconv(.c) void {
-    const gid = stbtt_FindGlyphIndex(info, codepoint);
-    stbtt_GetGlyphBitmapBox(info, gid, scale_x, scale_y, ix0, iy0, ix1, iy1);
+    const gid = fw_ttf_find_glyph_index(info, codepoint);
+    fw_ttf_get_glyph_bitmap_box(info, gid, scale_x, scale_y, ix0, iy0, ix1, iy1);
 }
 
-export fn stbtt_MakeGlyphBitmap(
+export fn fw_ttf_make_glyph_bitmap(
     info: ?*const anyopaque,
     output: ?[*]u8,
-    out_w: c_int,
-    out_h: c_int,
-    out_stride: c_int,
+    out_w: i32,
+    out_h: i32,
+    out_stride: i32,
     scale_x: f32,
     scale_y: f32,
-    glyph: c_int,
+    glyph: i32,
 ) callconv(.c) void {
     const out = output orelse return;
     if (out_w <= 0 or out_h <= 0 or out_stride < out_w or glyph < 0 or glyph > std.math.maxInt(u16)) return;
@@ -345,45 +345,45 @@ export fn stbtt_MakeGlyphBitmap(
     };
 }
 
-export fn stbtt_MakeCodepointBitmap(
+export fn fw_ttf_make_codepoint_bitmap(
     info: ?*const anyopaque,
     output: ?[*]u8,
-    out_w: c_int,
-    out_h: c_int,
-    out_stride: c_int,
+    out_w: i32,
+    out_h: i32,
+    out_stride: i32,
     scale_x: f32,
     scale_y: f32,
-    codepoint: c_int,
+    codepoint: i32,
 ) callconv(.c) void {
-    const gid = stbtt_FindGlyphIndex(info, codepoint);
-    stbtt_MakeGlyphBitmap(info, output, out_w, out_h, out_stride, scale_x, scale_y, gid);
+    const gid = fw_ttf_find_glyph_index(info, codepoint);
+    fw_ttf_make_glyph_bitmap(info, output, out_w, out_h, out_stride, scale_x, scale_y, gid);
 }
 
-export fn stbtt_GetCodepointBitmap(
+export fn fw_ttf_get_codepoint_bitmap(
     info: ?*const anyopaque,
     scale_x: f32,
     scale_y: f32,
-    codepoint: c_int,
-    width: ?*c_int,
-    height: ?*c_int,
-    xoff: ?*c_int,
-    yoff: ?*c_int,
+    codepoint: i32,
+    width: ?*i32,
+    height: ?*i32,
+    xoff: ?*i32,
+    yoff: ?*i32,
 ) callconv(.c) ?[*]u8 {
     if (width) |p| p.* = 0;
     if (height) |p| p.* = 0;
     if (xoff) |p| p.* = 0;
     if (yoff) |p| p.* = 0;
-    var ix0: c_int = 0;
-    var iy0: c_int = 0;
-    var ix1: c_int = 0;
-    var iy1: c_int = 0;
-    stbtt_GetCodepointBitmapBox(info, codepoint, scale_x, scale_y, &ix0, &iy0, &ix1, &iy1);
+    var ix0: i32 = 0;
+    var iy0: i32 = 0;
+    var ix1: i32 = 0;
+    var iy1: i32 = 0;
+    fw_ttf_get_codepoint_bitmap_box(info, codepoint, scale_x, scale_y, &ix0, &iy0, &ix1, &iy1);
     const bw = ix1 - ix0;
     const bh = iy1 - iy0;
     if (bw <= 0 or bh <= 0) return null;
     const sz = std.math.mul(usize, @intCast(bw), @intCast(bh)) catch return null;
     const bmp = ArenaHooks.alloc(sz) orelse return null;
-    stbtt_MakeCodepointBitmap(info, bmp, bw, bh, bw, scale_x, scale_y, codepoint);
+    fw_ttf_make_codepoint_bitmap(info, bmp, bw, bh, bw, scale_x, scale_y, codepoint);
     if (width) |p| p.* = bw;
     if (height) |p| p.* = bh;
     if (xoff) |p| p.* = ix0;

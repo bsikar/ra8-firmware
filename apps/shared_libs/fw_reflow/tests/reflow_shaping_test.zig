@@ -20,11 +20,11 @@ const testing = std.testing;
 const ReflowEngine = reflow.ReflowEngine;
 const StbttFontinfo = sh.StbttFontinfo;
 
-extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
+extern fn fw_ttf_init_font(info: *StbttFontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
 
 fn initTestFont(blob: []const u8) !StbttFontinfo {
     var info: StbttFontinfo = std.mem.zeroes(StbttFontinfo);
-    if (stbtt_InitFont(&info, blob.ptr, @intCast(blob.len), 0) == 0) return error.InvalidTestFont;
+    if (fw_ttf_init_font(&info, blob.ptr, @intCast(blob.len), 0) == 0) return error.InvalidTestFont;
     return info;
 }
 
@@ -342,11 +342,11 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
     eng.* = std.mem.zeroes(ReflowEngine);
 
     // 1) Stacked combining marks on 'e' at 12px: must keep mark 1 above base and mark 2 above mark 1!
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_init(120, 60, blob.ptr, blob.len, 12, 0x000000, 0x0000FF, eng));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_init(120, 60, blob.ptr, blob.len, 12, 0x000000, 0x0000FF, eng));
     defer _ = drv.reflow_close(eng);
     var pages: u32 = 0;
     const xhtml_marks = "<p>e\xcc\x81\xcc\x80</p>";
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_layout_chapter(eng, xhtml_marks.ptr, xhtml_marks.len, &pages));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_layout_chapter(eng, xhtml_marks.ptr, xhtml_marks.len, &pages));
     try testing.expectEqual(@as(u32, 1), pages);
     try testing.expectEqual(@as(u32, 3), eng.glyph_count);
     try testing.expectEqual(@as(i32, 'e'), eng.glyphs[0].cp);
@@ -355,7 +355,7 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
     try testing.expect(eng.glyphs[2].y < eng.glyphs[1].y);
 
     seam.shapeCallsReset();
-    try testing.expectEqual(@as(c_int, 0), rnd.reflow_render_page(eng, 0, null));
+    try testing.expectEqual(@as(i32, 0), rnd.reflow_render_page(eng, 0, null));
     // Verify rendered rasterized pixels actually sit in 3 vertically separated bands inside 120x60!
     const all_px = collectPixelBounds(0, 60, 0, 120);
     try testing.expect(all_px.count >= 15);
@@ -364,14 +364,14 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
 
     // 2) Devanagari Pre-base Matra I (<p>&#x0915;&#x093F;</p>): MatraI glyph renders to LEFT of Ka!
     const xhtml_deva = "<p>\xe0\xa4\x95\xe0\xa4\xbf</p>";
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_layout_chapter(eng, xhtml_deva.ptr, xhtml_deva.len, &pages));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_layout_chapter(eng, xhtml_deva.ptr, xhtml_deva.len, &pages));
     try testing.expectEqual(@as(u32, 2), eng.glyph_count);
     try testing.expectEqual(@as(i32, 0x093F), eng.glyphs[0].cp);
     try testing.expectEqual(@as(i32, 0x0915), eng.glyphs[1].cp);
     try testing.expect(eng.glyphs[0].x < eng.glyphs[1].x);
 
     seam.shapeCallsReset();
-    try testing.expectEqual(@as(c_int, 0), rnd.reflow_render_page(eng, 0, null));
+    try testing.expectEqual(@as(i32, 0), rnd.reflow_render_page(eng, 0, null));
     const left_band = collectPixelBounds(0, 60, 16, eng.glyphs[1].x);
     const right_band = collectPixelBounds(0, 60, eng.glyphs[1].x, 120);
     try testing.expect(left_band.count >= 4 and right_band.count >= 4);
@@ -379,7 +379,7 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
     // 3) RTL Arabic Lam-Alef + ZWNJ + Beh with link hitbox on right-aligned RTL line!
     // Text: <p dir="rtl"><a href="chap2.xhtml">&#x0644;&#x0627; </a>&#x0628;</p>
     const xhtml_rtl = "<p dir=\"rtl\"><a href=\"chap2.xhtml\">\xd9\x84\xd8\xa7 </a>\xd8\xa8</p>";
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_layout_chapter(eng, xhtml_rtl.ptr, xhtml_rtl.len, &pages));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_layout_chapter(eng, xhtml_rtl.ptr, xhtml_rtl.len, &pages));
     // Visual order (L-to-R): isolated Beh (0628) on left, ' ', Lam-Alef ligature (FEFB) rightmost!
     try testing.expectEqual(@as(u32, 3), eng.glyph_count);
     try testing.expectEqual(@as(i32, 0x0628), eng.glyphs[0].cp);
@@ -392,12 +392,12 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
     const ly = eng.glyphs[2].y + 4;
     var href_off: u32 = 0;
     var href_len: u32 = 0;
-    try testing.expectEqual(@as(c_int, 0), link.reflow_hit_test_link(eng, 0, lx, ly, &href_off, &href_len));
+    try testing.expectEqual(@as(i32, 0), link.reflow_hit_test_link(eng, 0, lx, ly, &href_off, &href_len));
     try testing.expectEqual(@as(u32, 11), href_len); // "chap2.xhtml"
 
     // 4) ZWNJ + RLM bidi format chars emit zero glyph slots / no tofu!
     const xhtml_ctrl = "<p dir=\"rtl\">\xd8\xa8\xe2\x80\x8c\xd8\xa8\xe2\x80\x8f</p>";
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_layout_chapter(eng, xhtml_ctrl.ptr, xhtml_ctrl.len, &pages));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_layout_chapter(eng, xhtml_ctrl.ptr, xhtml_ctrl.len, &pages));
     try testing.expectEqual(@as(u32, 2), eng.glyph_count);
     try testing.expectEqual(@as(i32, 0x0628), eng.glyphs[0].cp);
     try testing.expectEqual(@as(i32, 0x0628), eng.glyphs[1].cp);
@@ -407,7 +407,7 @@ test "golden pixel rendering: combining mark stacking, Arabic RTL & Lam-Alef, De
         \\<p style="direction: rtl">&#x0628;&#x0644;&#x0627;</p>
         \\<table><tr><td>&#x0644;&#x0627; &#x0628;</td></tr></table>
     ;
-    try testing.expectEqual(@as(c_int, 0), drv.reflow_layout_chapter(eng, xhtml_tbl.ptr, xhtml_tbl.len, &pages));
+    try testing.expectEqual(@as(i32, 0), drv.reflow_layout_chapter(eng, xhtml_tbl.ptr, xhtml_tbl.len, &pages));
     try testing.expectEqual(@as(u32, 5), eng.glyph_count);
     try testing.expectEqual(@as(i32, 0xFEFB), eng.glyphs[4].cp); // Table cell Arabic Lam-Alef rightmost!
 }

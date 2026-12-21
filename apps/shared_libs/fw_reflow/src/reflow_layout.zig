@@ -75,20 +75,20 @@ const k_reflow_max_link_rects: usize = 512;
 const k_priv_min_word_w_px: i32 = 1;
 const k_priv_hr_thickness_px: i32 = 2;
 
-const k_ra8_ok: c_int = 0;
-const k_ra8_err_no_mem: c_int = 0x102;
-const k_ra8_err_validation_failed: c_int = 0x501;
+const k_ra8_ok: i32 = 0;
+const k_ra8_err_no_mem: i32 = 0x102;
+const k_ra8_err_validation_failed: i32 = 0x501;
 
 /// Opaque stand-in for `stbtt_fontinfo`: the layout pass only ever passes
 /// the handle through to the four `stbtt_*` entry points, so no field of
 /// the vendored struct is touched from Zig.
 pub const StbttFontinfo = opaque {};
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
-extern fn stbtt_ScaleForPixelHeight(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
-extern fn stbtt_GetCodepointHMetrics(info: *const StbttFontinfo, codepoint: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetGlyphHMetrics(info: *const StbttFontinfo, glyph_index: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_init_font(info: *StbttFontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
+extern fn fw_ttf_scale_for_pixel_height(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
+extern fn fw_ttf_get_codepoint_hmetrics(info: *const StbttFontinfo, codepoint: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_glyph_hmetrics(info: *const StbttFontinfo, glyph_index: i32, advance: *i32, lsb: *i32) callconv(.c) void;
 
 /// The image-layout sibling TU, Zig since RA8FW-1226 (its entry point
 /// keeps C linkage for any remaining C sibling).
@@ -154,13 +154,13 @@ pub fn priv_reflow_layout_byte_zero(dst: [*]u8, n: usize) callconv(.c) void {
 }
 
 /// Parse the TTF blob into `out_font` through the vendored stb_truetype.
-pub fn priv_reflow_layout_init_font(engine: *const ReflowEngine, out_font: *StbttFontinfo) callconv(.c) c_int {
+pub fn priv_reflow_layout_init_font(engine: *const ReflowEngine, out_font: *StbttFontinfo) callconv(.c) i32 {
     const data = engine.font_data orelse return k_ra8_err_validation_failed;
-    const offset = stbtt_GetFontOffsetForIndex(data, 0);
+    const offset = fw_ttf_get_font_offset(data, 0);
     if (offset < 0) {
         return k_ra8_err_validation_failed;
     }
-    if (stbtt_InitFont(out_font, data, @intCast(engine.font_len), offset) == 0) {
+    if (fw_ttf_init_font(out_font, data, @intCast(engine.font_len), offset) == 0) {
         return k_ra8_err_validation_failed;
     }
     return k_ra8_ok;
@@ -190,17 +190,17 @@ pub fn block_font_px(body_px: u16, tag: u8) u16 {
 /// Measure one code point (or shaped glyph sentinel `0x40000000 | gid`) advance width in pixels.
 pub fn priv_reflow_layout_glyph_advance(font: *const StbttFontinfo, font_px: u16, cp: i32) callconv(.c) i32 {
     const raw_cp: u32 = @bitCast(cp);
-    var advance_units: c_int = 0;
-    var lsb: c_int = 0;
+    var advance_units: i32 = 0;
+    var lsb: i32 = 0;
     if ((raw_cp & 0x4000_0000) != 0) {
-        stbtt_GetGlyphHMetrics(font, @intCast(raw_cp & 0xFFFF), &advance_units, &lsb);
+        fw_ttf_get_glyph_hmetrics(font, @intCast(raw_cp & 0xFFFF), &advance_units, &lsb);
     } else {
         if (raw_cp >= 0x0300 and u.isCombiningMark(raw_cp)) {
             return 0;
         }
-        stbtt_GetCodepointHMetrics(font, cp, &advance_units, &lsb);
+        fw_ttf_get_codepoint_hmetrics(font, cp, &advance_units, &lsb);
     }
-    const scale = stbtt_ScaleForPixelHeight(font, @floatFromInt(font_px));
+    const scale = fw_ttf_scale_for_pixel_height(font, @floatFromInt(font_px));
     return @intFromFloat(@as(f32, @floatFromInt(advance_units)) * scale);
 }
 
@@ -329,7 +329,7 @@ pub fn priv_reflow_layout_newline(engine: *ReflowEngine, cur: *PrivCursor, allow
 /// Append one code point at the cursor, wrapping if it would overflow the
 /// right margin. The advance is clamped to at least one pixel so a
 /// zero-width glyph cannot stall the greedy walk.
-fn emit_char(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, cp: i32, color: u32, link_id: u8) c_int {
+fn emit_char(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, cp: i32, color: u32, link_id: u8) i32 {
     const advance = priv_reflow_layout_glyph_advance(font, cur.active_font_px, cp);
     const advance_clamped = if (advance < k_priv_min_word_w_px) k_priv_min_word_w_px else advance;
 
@@ -354,7 +354,7 @@ fn emit_char(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo
 /// the emit pass agreeing on where each word ends. ASCII space is the only
 /// break byte and can never appear inside a multi-byte sequence, so word
 /// boundaries always land on a sequence boundary.
-fn layout_text(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) c_int {
+fn layout_text(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) i32 {
     const base = engine.text_pool[tok.text_off..].ptr;
     const len = tok.text_len;
     const link_id = tok.reserved; // 1-based `<a>` link id (0 = none)
@@ -550,7 +550,7 @@ pub fn priv_reflow_layout_build_link_rects(engine: *ReflowEngine, font: *const S
 /// fonts) is packed into the free high nibble of the style stamp; bits 0-2
 /// keep the bold/italic/underline emphasis. Single-face content carries
 /// face 0, so the style byte is unchanged.
-pub fn priv_reflow_layout_apply_token(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) callconv(.c) c_int {
+pub fn priv_reflow_layout_apply_token(engine: *ReflowEngine, cur: *PrivCursor, font: *const StbttFontinfo, tok: *const ReflowToken) callconv(.c) i32 {
     cur.active_style = tok.style | @as(u8, @intCast(((@as(u32, tok.reserved16) & k_reflow_face_mask) << k_reflow_face_shift) & 0xF0));
 
     switch (tok.kind) {

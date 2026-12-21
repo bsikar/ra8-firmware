@@ -97,28 +97,28 @@ pub fn build(b: *std.Build) void {
     const stb_tt_opts = b.addOptions();
     stb_tt_opts.addOption(bool, "use_arena", false);
     const stb_tt_compat_mod = b.createModule(.{
-        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
+        .root_source_file = zig_ttf_dep.path("src/font_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     stb_tt_compat_mod.addImport("fw_ttf", zig_ttf_dep.module("fw_ttf"));
-    stb_tt_compat_mod.addOptions("stb_compat_options", stb_tt_opts);
+    stb_tt_compat_mod.addOptions("font_api_options", stb_tt_opts);
     if (target.result.os.tag != .freestanding) stb_tt_compat_mod.link_libc = true;
-    const stb_tt_lib = b.addLibrary(.{ .name = "stb_truetype", .linkage = .static, .root_module = stb_tt_compat_mod });
+    const stb_tt_lib = b.addLibrary(.{ .name = "fw_ttf_font_api", .linkage = .static, .root_module = stb_tt_compat_mod });
     stb_tt_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
 
     const stb_tt_arena_opts = b.addOptions();
     stb_tt_arena_opts.addOption(bool, "use_arena", true);
     const stb_tt_arena_mod = b.createModule(.{
-        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
+        .root_source_file = zig_ttf_dep.path("src/font_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     stb_tt_arena_mod.addImport("fw_ttf", zig_ttf_dep.module("fw_ttf"));
-    stb_tt_arena_mod.addOptions("stb_compat_options", stb_tt_arena_opts);
-    const stb_tt_arena_lib = b.addLibrary(.{ .name = "stb_truetype_arena", .linkage = .static, .root_module = stb_tt_arena_mod });
+    stb_tt_arena_mod.addOptions("font_api_options", stb_tt_arena_opts);
+    const stb_tt_arena_lib = b.addLibrary(.{ .name = "fw_ttf_arena_api", .linkage = .static, .root_module = stb_tt_arena_mod });
     stb_tt_arena_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
 
     if (target.result.os.tag != .freestanding) {

@@ -14,13 +14,13 @@
 const std = @import("std");
 
 const render_mod = @import("reflow_render.zig");
-extern fn stbtt_FindGlyphIndex(info: *const anyopaque, unicode_codepoint: c_int) callconv(.c) c_int;
+extern fn fw_ttf_find_glyph_index(info: *const anyopaque, unicode_codepoint: i32) callconv(.c) i32;
 
 /// Mirror of the vendored stbtt__buf (stb_truetype.h).
 pub const StbttBuf = extern struct {
     data: ?[*]const u8,
-    cursor: c_int,
-    size: c_int,
+    cursor: i32,
+    size: i32,
 };
 
 /// Mirror of the vendored stbtt_fontinfo (stb_truetype.h, RA8 local patch
@@ -30,19 +30,19 @@ pub const StbttBuf = extern struct {
 pub const StbttFontinfo = extern struct {
     userdata: ?*anyopaque,
     data: ?[*]const u8,
-    fontstart: c_int,
-    data_size: c_int,
-    num_glyphs: c_int,
-    loca: c_int,
-    head: c_int,
-    glyf: c_int,
-    hhea: c_int,
-    hmtx: c_int,
-    kern: c_int,
-    gpos: c_int,
-    svg: c_int,
-    index_map: c_int,
-    index_to_loc_format: c_int,
+    fontstart: i32,
+    data_size: i32,
+    num_glyphs: i32,
+    loca: i32,
+    head: i32,
+    glyf: i32,
+    hhea: i32,
+    hmtx: i32,
+    kern: i32,
+    gpos: i32,
+    svg: i32,
+    index_map: i32,
+    index_to_loc_format: i32,
     cff: StbttBuf,
     charstrings: StbttBuf,
     gsubrs: StbttBuf,
@@ -58,15 +58,15 @@ const FaceCov = extern struct {
 };
 
 /// C ABI of priv_reflow_face_has_glyph_fn (reflow_internal.h).
-const HasGlyphFn = fn (?*const anyopaque, u8, c_int) callconv(.c) bool;
+const HasGlyphFn = fn (?*const anyopaque, u8, i32) callconv(.c) bool;
 
 /// Answer the coverage probe from a render face array: asks the face's own
-/// cmap through stbtt_FindGlyphIndex, where glyph index 0 is stb's "this
+/// cmap through fw_ttf_find_glyph_index, where glyph index 0 is stb's "this
 /// face has no glyph for that code point" answer.
-pub fn faceHasGlyph(ctx: ?*const anyopaque, face_idx: u8, cp: c_int) callconv(.c) bool {
+pub fn faceHasGlyph(ctx: ?*const anyopaque, face_idx: u8, cp: i32) callconv(.c) bool {
     const cov: *const FaceCov = @ptrCast(@alignCast(ctx orelse return false));
     const faces = cov.faces orelse return false;
-    return stbtt_FindGlyphIndex(&faces[face_idx], cp) != 0;
+    return fw_ttf_find_glyph_index(&faces[face_idx], cp) != 0;
 }
 
 /// Pick the face that draws cp out of one render pass's face set (see
@@ -78,7 +78,7 @@ pub fn priv_reflow_render_pick_face(
     ctx: ?*const anyopaque,
     face_count: u8,
     primary: u8,
-    cp: c_int,
+    cp: i32,
 ) callconv(.c) u8 {
     if (has_glyph == null or face_count <= 1 or primary >= face_count or
         render_mod.priv_reflow_render_is_blank_cp(cp))
@@ -107,7 +107,7 @@ pub fn priv_reflow_render_face_for(
     faces: ?[*]const StbttFontinfo,
     face_count: u8,
     primary: u8,
-    cp: c_int,
+    cp: i32,
 ) callconv(.c) u8 {
     const cov = FaceCov{ .faces = faces };
     return priv_reflow_render_pick_face(faceHasGlyph, &cov, face_count, primary, cp);

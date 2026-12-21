@@ -120,7 +120,7 @@
             .{ .dep = "fw_gfx", .artifact = "fw_gfx" },
             .{ .dep = "fw_zoom", .artifact = "fw_zoom" },
             .{ .dep = "fw_reflow", .artifact = "fw_reflow_v2" },
-            .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" },
+            .{ .dep = "fw_ttf", .artifact = "fw_ttf_arena_api" },
             .{ .dep = "fw_ui", .artifact = "fw_ui" },
             .{ .dep = "fw_epub", .artifact = "fw_epub_fs" },
             .{ .dep = "fw_epub", .artifact = "fw_epub_open" },

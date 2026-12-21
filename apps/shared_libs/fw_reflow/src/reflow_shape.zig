@@ -19,12 +19,12 @@ const shape_layout = @import("reflow_shape_layout.zig");
 
 pub const StbttFontinfo = face.StbttFontinfo;
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_FindGlyphIndex(info: *const StbttFontinfo, unicode_codepoint: c_int) callconv(.c) c_int;
-extern fn stbtt_ScaleForPixelHeight(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
-extern fn stbtt_GetCodepointHMetrics(info: *const StbttFontinfo, codepoint: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetGlyphHMetrics(info: *const StbttFontinfo, glyph_index: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetGlyphBitmapBox(font: *const StbttFontinfo, glyph: c_int, scale_x: f32, scale_y: f32, ix0: *c_int, iy0: *c_int, ix1: *c_int, iy1: *c_int) callconv(.c) void;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_find_glyph_index(info: *const StbttFontinfo, unicode_codepoint: i32) callconv(.c) i32;
+extern fn fw_ttf_scale_for_pixel_height(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
+extern fn fw_ttf_get_codepoint_hmetrics(info: *const StbttFontinfo, codepoint: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_glyph_hmetrics(info: *const StbttFontinfo, glyph_index: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_glyph_bitmap_box(font: *const StbttFontinfo, glyph: i32, scale_x: f32, scale_y: f32, ix0: *i32, iy0: *i32, ix1: *i32, iy1: *i32) callconv(.c) void;
 
 pub const k_gid_flag: u32 = 0x4000_0000;
 pub const k_gid_mask: u32 = 0x0000_FFFF;
@@ -73,7 +73,7 @@ var s_shaped: [k_shape_cap]ShapedItem = undefined;
 var s_gids: [16]u16 = undefined;
 var s_marks: [16]bool = undefined;
 
-pub fn decodeShapedGid(cp: i32) ?c_int {
+pub fn decodeShapedGid(cp: i32) ?i32 {
     const raw: u32 = @bitCast(cp);
     if ((raw & k_gid_flag) != 0) {
         return @intCast(raw & k_gid_mask);
@@ -145,7 +145,7 @@ pub fn needsComplexPipeline(bytes: []const u8, base_dir: bidi.BaseDir, tables: o
 }
 
 fn findGid(font: *const StbttFontinfo, cp: u32) u16 {
-    const g = stbtt_FindGlyphIndex(font, @intCast(cp));
+    const g = fw_ttf_find_glyph_index(font, @intCast(cp));
     if (g <= 0) return 0;
     return @intCast(@min(g, 0xFFFF));
 }
@@ -626,14 +626,14 @@ fn assignScriptAndGraphemeClusters(out: []ShapedItem, font: *const StbttFontinfo
 
 fn glyphAdvancePx(font: *const StbttFontinfo, item: *const ShapedItem, scale: f32) i16 {
     if (item.is_mark or item.is_break) return 0;
-    var adv: c_int = 0;
-    var lsb: c_int = 0;
+    var adv: i32 = 0;
+    var lsb: i32 = 0;
     if (decodeShapedGid(item.cp)) |gid| {
-        stbtt_GetGlyphHMetrics(font, gid, &adv, &lsb);
+        fw_ttf_get_glyph_hmetrics(font, gid, &adv, &lsb);
     } else if (item.gid != 0) {
-        stbtt_GetGlyphHMetrics(font, @intCast(item.gid), &adv, &lsb);
+        fw_ttf_get_glyph_hmetrics(font, @intCast(item.gid), &adv, &lsb);
     } else {
-        stbtt_GetCodepointHMetrics(font, item.cp, &adv, &lsb);
+        fw_ttf_get_codepoint_hmetrics(font, item.cp, &adv, &lsb);
     }
     var px: i32 = @intFromFloat(@as(f32, @floatFromInt(adv)) * scale);
     if (px < 0) px = 0;
@@ -644,12 +644,12 @@ fn glyphAdvancePx(font: *const StbttFontinfo, item: *const ShapedItem, scale: f3
 }
 
 fn scaleBox(font: *const StbttFontinfo, gid: u16, scale: f32) struct { x0: i32, y0: i32, x1: i32, y1: i32 } {
-    var x0: c_int = 0;
-    var y0: c_int = 0;
-    var x1: c_int = 0;
-    var y1: c_int = 0;
+    var x0: i32 = 0;
+    var y0: i32 = 0;
+    var x1: i32 = 0;
+    var y1: i32 = 0;
     if (gid != 0) {
-        stbtt_GetGlyphBitmapBox(font, @intCast(gid), scale, scale, &x0, &y0, &x1, &y1);
+        fw_ttf_get_glyph_bitmap_box(font, @intCast(gid), scale, scale, &x0, &y0, &x1, &y1);
     }
     return .{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
 }
@@ -670,7 +670,7 @@ fn computeMarkAndMetrics(items: []ShapedItem, font: *const StbttFontinfo, tables
     var prev_mark_idx: ?usize = null;
 
     for (items, 0..) |*it, idx| {
-        const scale = stbtt_ScaleForPixelHeight(font, @floatFromInt(it.font_px));
+        const scale = fw_ttf_scale_for_pixel_height(font, @floatFromInt(it.font_px));
         if (!it.is_mark) {
             it.advance = glyphAdvancePx(font, it, scale);
             it.dx = 0;
@@ -769,7 +769,7 @@ fn pickFaceSlot(faces: []const FaceEntry, primary: u8, cp: u32) u8 {
 
 pub fn tablesForBlob(blob: []const u8) ot.Tables {
     if (blob.len < 16) return ot.loadTables(&.{}, 0);
-    const off = stbtt_GetFontOffsetForIndex(blob.ptr, 0);
+    const off = fw_ttf_get_font_offset(blob.ptr, 0);
     if (off < 0 or @as(usize, @intCast(off)) >= blob.len) return ot.loadTables(&.{}, 0);
     return ot.loadTables(blob, @intCast(off));
 }
