@@ -24,8 +24,6 @@ default:
     @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
     @echo "  just zig::test_soup         Alias for test_codecs (CI compatibility)"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
-    @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
-    @echo "  just zig::analysis          Prove every compile command still compiles"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks""
@@ -34,7 +32,8 @@ default:
     @echo "  just zig::txm-tour-m33         Build the syscall-tour ZMOD module for CPU1"
     @echo "  just zig::txm-translate-m33    Build the translation module's shell for CPU1"
     @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
-    @echo "  just zig::netxduo-host        Compile the ThreadX Linux port and NetX, run the ra8_ipif harness"
+    @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
+    @echo "  just zig::netxduo-host        Alias for tcpip-host (retained for compatibility)"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
@@ -82,14 +81,6 @@ test_soup: _zig
 arm: _zig
     "${RA8_ZIG}" build arm
 
-# Emit zig-out/analysis/compile_commands.json for the TUs this graph compiles
-compile_commands: _zig
-    "${RA8_ZIG}" build compile-db
-
-# Re-run every distinct compile command of that database against its own TU
-analysis: _zig
-    "${RA8_ZIG}" build analysis
-
 # Hold the committed app-shape ledger to the tree's ra8_add_app() declarations
 shapes: _zig
     "${RA8_ZIG}" build shapes
@@ -121,8 +112,11 @@ txm-translate-m33: _zig
 txm-touch-led-m33: _zig
     "${RA8_ZIG}" build txm-touch-led-m33
 
-# The ra8_ipif host harness over the first-party Zig RTOS POSIX compat layer and NetX Duo
-# (RA8FW-1065).
+# The ra8_ipif host harness over the first-party Zig RTOS POSIX compat layer and ra8_tcpip.
+tcpip-host: _zig
+    "${RA8_ZIG}" build tcpip-host
+
+# Alias for tcpip-host (retained for compatibility).
 netxduo-host: _zig
     "${RA8_ZIG}" build netxduo-host
 

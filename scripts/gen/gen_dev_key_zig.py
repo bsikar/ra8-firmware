@@ -43,7 +43,7 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     lines = [
-        "// Generated at build time by cmake/gen_dev_key_zig.py.",
+        "// Generated at build time by scripts/gen/gen_dev_key_zig.py.",
         "pub const ra8_dfu_enc_key_record_t = extern struct {",
         "    magic: u32 = 0,",
         "    version: u32 = 0,",

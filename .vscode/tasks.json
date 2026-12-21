@@ -22,19 +22,6 @@
       ]
     },
     {
-      "label": "RA8: refresh compile_commands.json (zig build compile-db)",
-      "type": "shell",
-      "command": "zig",
-      "args": [
-        "build",
-        "compile-db"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
-    },
-    {
       "label": "RA8: run Zig build-graph & migrated tests",
       "type": "shell",
       "command": "zig",

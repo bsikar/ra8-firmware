@@ -38,38 +38,23 @@ pub const Tools = struct {
     /// app as a static archive, and a static link pulls only the members
     /// something references.
     ar: []const u8,
-    /// Optional compiler launcher (`ccache`) matching cmake/ccache.cmake.
-    compiler_launcher: ?[]const u8 = null,
     zigcc: ?lld_toolchain.Config = null,
 };
-
-/// Mirrors cmake/ccache.cmake: enable `ccache` when present and enabled, and
-/// unconditionally disable it when MC/DC instrumentation (`mcdc`) is active.
-pub fn resolveCompilerLauncher(
-    ccache_program: ?[]const u8,
-    use_ccache: bool,
-    mcdc: bool,
-) ?[]const u8 {
-    if (mcdc or !use_ccache) return null;
-    return ccache_program;
-}
 
 pub fn findToolsWithToolchain(
     b: *std.Build,
     toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) ?Tools {
-    return findToolsWithOptionsAndToolchain(b, false, false, toolchain, opt_override);
+    return findToolsWithOptionsAndToolchain(b, toolchain, opt_override);
 }
 
 pub fn findToolsWithOptionsAndToolchain(
     b: *std.Build,
-    use_ccache: bool,
-    mcdc: bool,
     toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) ?Tools {
-    if (toolchain == .gcc) return findToolsWithOptions(b, use_ccache, mcdc);
+    if (toolchain == .gcc) return findTools(b);
     // -Dtoolchain=zigcc compiles via `zig cc`/`c++`, archives via `zig ar`,
     // links via `zig ld.lld`, and converts/reports via `elf_tool`. If
     // `arm-none-eabi-gcc` happens to be present on PATH it is queried only
@@ -82,29 +67,22 @@ pub fn findToolsWithOptionsAndToolchain(
         .objcopy = "",
         .size = "",
         .ar = "",
-        .compiler_launcher = resolveCompilerLauncher(findProgram(b, "ccache"), use_ccache, mcdc),
         .zigcc = lld_toolchain.init(b, gcc, opt_override),
     };
 }
 
 pub fn findTools(b: *std.Build) ?Tools {
-    return findToolsWithOptions(b, false, false);
-}
-
-pub fn findToolsWithOptions(b: *std.Build, use_ccache: bool, mcdc: bool) ?Tools {
     const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
     const gxx = findProgram(b, "arm-none-eabi-g++") orelse return null;
     const objcopy = findProgram(b, "arm-none-eabi-objcopy") orelse return null;
     const size = findProgram(b, "arm-none-eabi-size") orelse return null;
     const ar = findProgram(b, "arm-none-eabi-ar") orelse return null;
-    const ccache_prog = if (use_ccache and !mcdc) findProgram(b, "ccache") else null;
     return .{
         .gcc = gcc,
         .gxx = gxx,
         .objcopy = objcopy,
         .size = size,
         .ar = ar,
-        .compiler_launcher = resolveCompilerLauncher(ccache_prog, use_ccache, mcdc),
     };
 }
 
@@ -262,7 +240,6 @@ pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: 
     return .{
         .gcc = tools.gcc,
         .ar = tools.ar,
-        .compiler_launcher = tools.compiler_launcher,
         .global_flags = arm.c_flags,
         .global_defines = global_defines,
         .zigcc = tools.zigcc,
@@ -274,7 +251,6 @@ pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines
         .gcc = tools.gcc,
         .gxx = tools.gxx,
         .ar = tools.ar,
-        .compiler_launcher = tools.compiler_launcher,
         .global_defines = global_defines,
         .c_flags = arm.c_flags,
         .asm_flags = arm.asm_flags,
@@ -308,7 +284,6 @@ pub fn middlewareToolchainForBoard(
         .gcc = tools.gcc,
         .gxx = tools.gxx,
         .ar = tools.ar,
-        .compiler_launcher = tools.compiler_launcher,
         .global_defines = defines,
         .c_flags = arm.c_flags,
         .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),

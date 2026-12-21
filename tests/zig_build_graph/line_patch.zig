@@ -10,7 +10,7 @@
 //! that moves or reformats the line fails the build instead of quietly
 //! shipping the upstream value.
 //!
-//!   header_patch IN OUT OLD NEW [OLD NEW]...
+//!   line_patch IN OUT OLD NEW [OLD NEW]...
 
 const std = @import("std");
 
@@ -62,7 +62,7 @@ pub fn main(init: std.process.Init) !void {
     const allocator = init.arena.allocator();
     const args = try init.minimal.args.toSlice(allocator);
     if (args.len < 5 or (args.len - 3) % 2 != 0) {
-        std.debug.print("usage: header_patch IN OUT OLD NEW [OLD NEW]...\n", .{});
+        std.debug.print("usage: line_patch IN OUT OLD NEW [OLD NEW]...\n", .{});
         std.process.exit(2);
     }
     var rewrites: std.ArrayList(Rewrite) = .empty;
@@ -71,7 +71,7 @@ pub fn main(init: std.process.Init) !void {
     const cwd = std.Io.Dir.cwd();
     const text = try cwd.readFileAlloc(io, args[1], allocator, .limited(1 << 20));
     const patched = apply(allocator, text, rewrites.items) catch |err| {
-        std.debug.print("header_patch: {s}: {t}\n", .{ args[1], err });
+        std.debug.print("line_patch: {s}: {t}\n", .{ args[1], err });
         std.process.exit(1);
     };
     try cwd.writeFile(io, .{ .sub_path = args[2], .data = patched });

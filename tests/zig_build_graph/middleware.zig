@@ -24,7 +24,7 @@ const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
 const soup = @import("middleware_extra.zig");
 const app_local = @import("app_local.zig");
-pub const header_patch = @import("header_patch.zig");
+pub const line_patch = @import("line_patch.zig");
 
 pub const Middleware = struct {
     name: []const u8,
@@ -138,7 +138,7 @@ pub const Middleware = struct {
 pub const HeaderPatch = struct {
     /// The vendored header, `pkg:`-prefixed like the other directories.
     header: []const u8,
-    rewrites: []const header_patch.Rewrite,
+    rewrites: []const line_patch.Rewrite,
 };
 
 /// One prefix-selected glob over a vendored source directory.
@@ -511,7 +511,6 @@ pub const Toolchain = struct {
     gcc: []const u8,
     gxx: []const u8 = "",
     ar: []const u8,
-    compiler_launcher: ?[]const u8 = null,
     global_defines: []const []const u8,
     c_flags: []const []const u8,
     cxx_flags: []const []const u8 = &.{},
@@ -571,10 +570,7 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
         const is_asm = unit.language == .assembly or unit.language == .assembly_cpp;
         const uflags = unitFlags(tc, mw, unit);
         const driver = unitDriver(tc, unit);
-        const compile = if (tc.zigcc == null and tc.compiler_launcher != null)
-            b.addSystemCommand(&.{ tc.compiler_launcher.?, driver })
-        else
-            lld_toolchain.startCompile(b, tc.zigcc, driver, lld_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
+        const compile = lld_toolchain.startCompile(b, tc.zigcc, driver, lld_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
         lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, tc.global_defines);
         lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, defines);
         for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);
@@ -644,9 +640,9 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
 pub fn patchedHeaderDirs(b: *std.Build, mw: Middleware) []const std.Build.LazyPath {
     if (mw.patched_headers.len == 0) return &.{};
     const tool = b.addExecutable(.{
-        .name = "header_patch",
+        .name = "line_patch",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("tests/zig_build_graph/header_patch.zig"),
+            .root_source_file = b.path("tests/zig_build_graph/line_patch.zig"),
             .target = b.graph.host,
         }),
     });
@@ -659,39 +655,4 @@ pub fn patchedHeaderDirs(b: *std.Build, mw: Middleware) []const std.Build.LazyPa
         dirs.append(b.allocator, out.dirname()) catch @panic("OOM");
     }
     return dirs.items;
-}
-
-/// Append this middleware's compile commands to the database. They are their
-/// own rows, not a repeat of the app's: same driver, same CPU, an entirely
-/// different flag bar and include path.
-pub fn appendCompileDbEntries(
-    b: *std.Build,
-    comptime Entry: type,
-    out: *std.ArrayList(Entry),
-    mw: Middleware,
-    tc: Toolchain,
-) void {
-    const include_dirs = includeDirs(b.allocator, mw);
-    for (units(b, mw)) |unit| {
-        var flags: std.ArrayList([]const u8) = .empty;
-        flags.appendSlice(b.allocator, tc.global_defines) catch @panic("OOM");
-        flags.appendSlice(b.allocator, unitDefines(b.allocator, mw)) catch @panic("OOM");
-        flags.appendSlice(b.allocator, unitFlags(tc, mw, unit)) catch @panic("OOM");
-        if (unit.language == .c or unit.language == .cxx_soup) {
-            flags.appendSlice(b.allocator, mw.soup_compile_options) catch @panic("OOM");
-            for (mw.soup_force_includes) |force_inc| {
-                flags.append(b.allocator, "-include") catch @panic("OOM");
-                flags.append(b.allocator, pkg_path.absolute(b, force_inc)) catch @panic("OOM");
-            }
-        }
-        flags.appendSlice(b.allocator, languageFlags(unit)) catch @panic("OOM");
-        out.append(b.allocator, .{
-            .file = unit.path,
-            .driver = unitDriver(tc, unit),
-            .flags = flags.items,
-            .include_dirs = include_dirs,
-            .system_include_dirs = systemIncludeDirs(b.allocator, mw),
-            .object = b.fmt("middleware/{s}/{s}.o", .{ mw.name, std.fs.path.basename(unit.path) }),
-        }) catch @panic("OOM");
-    }
 }

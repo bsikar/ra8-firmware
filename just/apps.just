@@ -30,7 +30,6 @@ default:
     @echo "COMMANDS:"
     @echo "  just apps::build <app>       Build one firmware application"
     @echo "  just apps::clean             Remove all build output directories"
-    @echo "  just apps::compile_commands  Regenerate compile_commands.json database"
     @echo ""
 
 # Build a single firmware application
@@ -143,16 +142,3 @@ clean:
             print(f"  rm -rf {p}")
             shutil.rmtree(p, ignore_errors=True)
 
-# Regenerate the repository-root compile_commands.json across all apps
-compile_commands:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ -z "${RA8_ZIG:-}" ] || ! command -v "${RA8_ZIG}" >/dev/null 2>&1; then
-        if ! command -v zig >/dev/null 2>&1; then
-            # shellcheck source=scripts/builders/find_tools.sh
-            . scripts/builders/find_tools.sh
-            ra8_find_tools_activate
-        fi
-    fi
-    "${RA8_ZIG:-zig}" build compile-db
-    cp zig-out/analysis/compile_commands.json compile_commands.json

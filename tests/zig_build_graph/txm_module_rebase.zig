@@ -23,7 +23,7 @@
 //! is told apart exactly as that function tells a GOT entry apart: below
 //! the data link base it is a code address, otherwise a data one.
 
-const header_patch = @import("header_patch.zig");
+const line_patch = @import("line_patch.zig");
 const cpu1_txm_hello = @import("cpu1_txm_hello.zig");
 
 /// The vendored file the copy is made from.
@@ -71,6 +71,6 @@ const pass =
 ;
 
 /// The one rewrite that turns the vendored file into the copy.
-pub const rewrites = [_]header_patch.Rewrite{
+pub const rewrites = [_]line_patch.Rewrite{
     .{ .old = restore_line, .new = pass ++ restore_line },
 };

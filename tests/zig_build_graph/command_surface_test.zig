@@ -103,21 +103,18 @@ test "no recipe passes anything to zig build but a step name" {
     try std.testing.expectEqual(@as(usize, 0), offenders.len);
 }
 
-test "the analysis step is reachable on the just command surface" {
+test "the core CI steps are reachable on the just command surface" {
     const allocator = std.testing.allocator;
 
     const recipes = try command_surface.parseRecipes(allocator, just_zig_source);
     defer allocator.free(recipes);
 
-    // Named directly so a slice that drops the analysis recipe fails
-    // here as well as in the mapping test above.
-    for ([_][]const u8{"analysis"}) |step| {
+    for ([_][]const u8{ "test-soup", "tcpip-host", "shapes" }) |step| {
         var found = false;
         for (recipes) |recipe| {
             const dispatch = recipe.dispatch orelse continue;
             if (std.mem.eql(u8, dispatch, step)) {
                 found = true;
-                try std.testing.expectEqualStrings(step, recipe.name);
             }
         }
         try std.testing.expect(found);

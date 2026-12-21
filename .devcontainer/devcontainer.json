@@ -11,9 +11,6 @@
       "settings": {
         "C_Cpp.intelliSenseEngine": "disabled",
         "clangd.path": "/usr/bin/clangd-18",
-        "clangd.arguments": [
-          "--compile-commands-dir=/workspace/zig-out/analysis"
-        ],
         "files.trimTrailingWhitespace": true,
         "files.insertFinalNewline": true,
         "editor.formatOnSave": true,
