@@ -62,8 +62,6 @@ pub const importJson = export_import.importJson;
 pub const exportMarkdown = export_import.exportMarkdown;
 pub const importMarkdown = export_import.importMarkdown;
 
-// --- tests ---
-
 test {
     _ = storage;
     _ = tokenizer;

@@ -39,8 +39,6 @@ pub fn macAcceptable(src_len: usize) bool {
     return src_len == Bound.mac_octets;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

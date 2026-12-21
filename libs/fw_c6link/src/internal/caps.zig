@@ -85,8 +85,6 @@ pub fn write(out: []u8) ?u8 {
     return at;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

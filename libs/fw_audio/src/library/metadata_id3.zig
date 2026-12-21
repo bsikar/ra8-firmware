@@ -522,8 +522,6 @@ fn decodeUtf16Bom(raw: []const u8, out: anytype) void {
     }
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "ID3v1 genre table and UTF-16BE decoding" {

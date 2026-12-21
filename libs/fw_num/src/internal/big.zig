@@ -119,8 +119,6 @@ pub fn subtract(self: *Big, other: *const Big) void {
     self.trim();
 }
 
-// --- tests ---
-
 test "a u64 normalizes to one or two words" {
     try std.testing.expectEqual(@as(u8, 1), Big.fromU64(0).used);
     try std.testing.expectEqual(@as(u8, 1), Big.fromU64(0xFFFF_FFFF).used);

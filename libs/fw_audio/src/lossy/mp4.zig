@@ -703,8 +703,6 @@ fn parseIlst(data: []const u8, ilst: Box, meta: *ItunesMeta) void {
     }
 }
 
-// --- tests ---
-
 fn appendBox(buf: []u8, pos: *usize, tag: *const [4]u8, body: []const u8) void {
     const total: u32 = @intCast(8 + body.len);
     std.mem.writeInt(u32, buf[pos.*..][0..4], total, .big);

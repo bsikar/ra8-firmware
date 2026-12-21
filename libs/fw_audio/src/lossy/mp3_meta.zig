@@ -577,8 +577,6 @@ pub const SeekIndex = union(enum) {
     }
 };
 
-// --- tests ---
-
 test "ID3v1.1 footer parsing extracts fields and track number" {
     var buf: [128]u8 = @splat(0);
     @memcpy(buf[0..3], "TAG");

@@ -70,8 +70,6 @@ const Pipe = struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

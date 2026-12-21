@@ -45,8 +45,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzRpcAndFrames(data);
 }
 
-// --- tests ---
-
 test "ra8_c6proto corpus seeds replay safely across SPI framing, TLV, and protobuf3 RPC" {
     for (fuzz_corpus.ra8_c6proto) |seed| {
         fuzzOne(seed);

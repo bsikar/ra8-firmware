@@ -515,8 +515,6 @@ fn extractFirstArrayString(obj: []const u8, key_quoted: []const u8) ?[]const u8 
     return slice[q1 + 1 .. q2];
 }
 
-// --- tests ---
-
 test "OpdsClient builds flavor-specific root catalog URLs" {
     const Dummy = struct {
         fn openFn(_: *anyopaque, _: traits.Endpoint) traits.TransportError!traits.Connection {

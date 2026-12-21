@@ -850,8 +850,6 @@ fn decodeProgress(in: []const u8) ?ReadingProgress {
     };
 }
 
-// --- tests ---
-
 test "journaled annotations store persists CRUD, compacts, and recovers from torn tail" {
     var flash: [16 * 1024]u8 = undefined;
     var slice_store = storage_mod.SliceStorage.initErased(&flash, 4096);

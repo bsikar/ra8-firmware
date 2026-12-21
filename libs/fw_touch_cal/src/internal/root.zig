@@ -357,8 +357,6 @@ comptime {
     if (offset.coeffs + (n_coeffs * 4) != offset.crc32) @compileError("coefficient span");
 }
 
-// --- tests ---
-
 /// Map a raw sample through a known-good synthetic ground-truth transform.
 fn truthMap(raw: Point, m: Matrix) Point {
     const xf: f32 = @floatFromInt(raw.x);

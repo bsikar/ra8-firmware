@@ -36,8 +36,6 @@ pub fn pinned() *const [pubkey_bytes]u8 {
     return &k_ra8_nsc_appimg_pubkey;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pubkey = @This();
 

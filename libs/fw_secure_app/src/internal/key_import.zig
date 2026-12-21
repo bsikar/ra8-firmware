@@ -177,8 +177,6 @@ pub fn buildBlob(material: *const [Blob.key_bytes]u8, out_blob: *Sealed) Err {
     );
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

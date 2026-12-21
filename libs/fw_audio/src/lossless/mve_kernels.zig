@@ -325,8 +325,6 @@ pub fn dsdStage1Accum(mode: KernelMode, bytes: *const [8]u8, lut: *const [8][256
     return dsdStage1AccumScalar(bytes, lut);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "lpcRestoreVector matches lpcRestoreScalar across orders 1..16" {

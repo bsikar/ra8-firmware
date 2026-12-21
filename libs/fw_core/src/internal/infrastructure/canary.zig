@@ -49,8 +49,6 @@ pub fn intact() bool {
     return true;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

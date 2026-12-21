@@ -55,8 +55,6 @@ pub fn escape(src: []const u8, out: []u8) error{NoSpace}![]u8 {
     return out[0..written];
 }
 
-// --- tests ---
-
 const std = @import("std");
 const entity = @This();
 

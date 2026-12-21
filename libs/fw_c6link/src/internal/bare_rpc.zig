@@ -52,8 +52,6 @@ fn isBare(req_id: u32) bool {
     return respFor(req_id) != null;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

@@ -492,8 +492,6 @@ fn computeSlotSize(storage: Storage) ?u64 {
     return half;
 }
 
-// --- tests ---
-
 test "reading stats computes EWMA pages/min, time-to-finish, daily log, and streaks" {
     var stats = ReadingStats.init();
     const day0: u64 = 20_000 * 86400; // deterministic UTC day 20000

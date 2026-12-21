@@ -402,8 +402,6 @@ pub fn parseFlushed(bytes: []const u8, out_entries: []Entry) ParseError!FlushedS
     };
 }
 
-// --- tests ---
-
 const MemFlash = struct {
     buf: [4096]u8 = @splat(0xFF),
     erased: bool = false,

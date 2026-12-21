@@ -154,8 +154,6 @@ pub const Rng = struct {
     }
 };
 
-// --- tests ---
-
 const tag_len = 16;
 
 fn hex(comptime s: []const u8) [s.len / 2]u8 {

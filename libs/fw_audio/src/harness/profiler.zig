@@ -553,8 +553,6 @@ pub fn runProfileSuite(
     };
 }
 
-// --- tests ---
-
 test "frame budget formulas match exact 48/96/192 kHz deadlines" {
     const b48 = computeFrameBudget(48_000, 1024, 480_000_000);
     // 1024 / 48000 = 21.333333 ms = 21_333_333 ns

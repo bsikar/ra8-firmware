@@ -429,8 +429,6 @@ pub const count1_table_a = [16]Count1Entry{
     .{ .len = 6, .code = 0b000001, .vwxy = 0xF },
 };
 
-// --- tests ---
-
 test "All MP3 Huffman tables satisfy exact Kraft inequality (sum 2^-len == 1.0)" {
     for (0..32) |t| {
         const info = getHuffTable(@intCast(t));

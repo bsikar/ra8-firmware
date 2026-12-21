@@ -94,8 +94,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const device = @This();
 const usbx = @import("usbx");
 

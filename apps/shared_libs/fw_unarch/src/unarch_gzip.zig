@@ -354,8 +354,6 @@ pub export fn unarch_gzip_unwrap(
     return k_ra8_ok;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 // ---- Package tests ---------------------------------------------------------

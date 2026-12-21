@@ -171,8 +171,6 @@ pub fn carveRemaining(
     return .ok;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

@@ -527,8 +527,6 @@ pub const FaultStorage = struct {
     }
 };
 
-// --- tests ---
-
 test "crc32 matches standard IEEE check value 0xCBF43926" {
     try std.testing.expectEqual(@as(u32, 0xCBF43926), crc32("123456789"));
     var streaming = Crc32{};

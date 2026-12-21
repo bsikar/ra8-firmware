@@ -178,8 +178,6 @@ comptime {
     if (@offsetOf(Limits, "max_mv") != 2) @compileError("fw_epd_cal_limits_mv_t max offset");
 }
 
-// --- tests ---
-
 const implementation = @This();
 
 test "crc32 matches the IEEE 802.3 check vector" {

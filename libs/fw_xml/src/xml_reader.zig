@@ -24,8 +24,6 @@ comptime {
     @export(&xml.priv_xml_doctype, .{ .name = "priv_xml_doctype" });
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

@@ -606,8 +606,6 @@ pub const Canvas = struct {
     }
 };
 
-// --- tests ---
-
 test "canvas drawing, clipping, hash determinism, and P6 PPM encoding" {
     var fb = StaticFramebuffer(32, 24){};
     var c = fb.canvas();

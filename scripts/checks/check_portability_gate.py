@@ -57,7 +57,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_targets import REPO_ROOT
 
-TESTS_MARKER = "// --- tests ---"
+_ZIG_TEST_START_RE = re.compile(
+    r'^test(?:\s+"(?:[^"\\]|\\.)*"|\s+[A-Za-z_][A-Za-z0-9_]*)?\s*\{(.*)$'
+)
 
 _IMPORT_RE = re.compile(r'@import\(\s*"([^"]+)"\s*\)')
 _CIMPORT_RE = re.compile(r"@cImport\b")
@@ -235,14 +237,13 @@ def _is_forbidden_dep(name: str, path: str = "") -> bool:
 
 
 def _production_lines(text: str) -> list[tuple[int, str]]:
-    """Return (1-based line_no, text) strictly above col-0 `// --- tests ---`."""
+    """Return (1-based line_no, text) strictly above the first col-0 `test` block."""
     out: list[tuple[int, str]] = []
     for idx, line in enumerate(text.splitlines(), 1):
-        if line.rstrip("\r") == TESTS_MARKER:
+        if _ZIG_TEST_START_RE.match(line.rstrip("\r")) is not None:
             break
         out.append((idx, line))
     return out
-
 
 def discover_portable_packages(repo_root: Path) -> tuple[list[Path], list[Path]]:
     """Return `(portable_libs, non_renesas_boards)` under `libs/`."""
@@ -445,7 +446,6 @@ def _run_selftest() -> int:
         )
         (root / "libs" / "fw_demo" / "src" / "root.zig").write_text(
             'const std = @import("std");\npub fn add(a: u32, b: u32) u32 { return a + b; }\n'
-            "// --- tests ---\n"
             'test "ok" { const x = 0x4002_0000; _ = x; }\n',
             encoding="utf-8",
         )

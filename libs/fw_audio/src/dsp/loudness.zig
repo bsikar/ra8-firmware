@@ -460,8 +460,6 @@ pub const ReplayGainPreamp = struct {
     }
 };
 
-// --- tests ---
-
 test "K-weighting at 48 kHz matches ITU-R BS.1770-4 reference coefficients" {
     const k = try designKWeighting(48000.0);
     try std.testing.expectApproxEqAbs(@as(f64, 1.53512485958697), k.stage1.b0, 1e-10);

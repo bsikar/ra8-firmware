@@ -411,8 +411,6 @@ pub const DocumentSession = struct {
     }
 };
 
-// --- tests ---
-
 const DummyAdapter = struct {
     pages: u32 = 3,
     closed: bool = false,

@@ -88,8 +88,6 @@ comptime {
 pub const k_err_invalid_arg: u16 = 0x103;
 pub const k_err_null_ptr: u16 = 0x504;
 
-// --- tests ---
-
 const verify = @This();
 
 test "range_accepts rejects zero length and null pointers" {

@@ -51,8 +51,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzContainerOpen(data);
 }
 
-// --- tests ---
-
 test "fw_epub corpus seeds replay safely across xml consumers and zip container open" {
     for (fuzz_corpus.fw_epub) |seed| {
         fuzzOne(seed);

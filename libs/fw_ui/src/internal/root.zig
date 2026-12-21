@@ -198,8 +198,6 @@ comptime {
     std.debug.assert(@offsetOf(Pager, "total") == 2);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 const ui = @This();
 

@@ -51,8 +51,6 @@ pub const DsdDecimator = dsd_decimator.DsdDecimator;
 pub const StereoDsdDecimator = dsd_decimator.StereoDsdDecimator;
 pub const MultiChannelDsdDecimator = dsd_decimator.MultiChannelDsdDecimator;
 
-// --- tests ---
-
 test {
     std.testing.refAllDecls(@This());
 }

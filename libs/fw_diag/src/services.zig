@@ -284,8 +284,6 @@ pub fn ringLogDmesgCallback(comptime RingLogType: type) *const fn (?*anyopaque, 
     }.call;
 }
 
-// --- tests ---
-
 test "FixedBufferOutput captures formatted output without heap" {
     var cap = FixedBufferOutput(64){};
     const out = cap.output();

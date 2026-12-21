@@ -263,8 +263,6 @@ pub fn normalizeScanRecords(dst: [*]core.Ap, src: [*]const ApInfo, n: u16) void 
     }
 }
 
-// --- tests ---
-
 test "the mirrored widths match the facade's" {
     try std.testing.expectEqual(core.mac_bytes, c6.mac_bytes);
     try std.testing.expectEqual(core.ssid_max, c6.ssid_max);

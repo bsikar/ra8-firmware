@@ -232,8 +232,6 @@ fn nullArgument(w: ?*Writer) XmlError {
     return .invalid_arg;
 }
 
-// --- tests ---
-
 test {
     _ = entity;
     _ = name;

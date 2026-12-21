@@ -416,8 +416,6 @@ pub fn parseIpv4(text: []const u8) ?[4]u8 {
     return octets;
 }
 
-// --- tests ---
-
 test "parseIpv4 accepts valid addresses and rejects malformed ones" {
     try std.testing.expectEqual([4]u8{ 192, 168, 1, 10 }, parseIpv4("192.168.1.10").?);
     try std.testing.expectEqual([4]u8{ 0, 0, 0, 0 }, parseIpv4("0.0.0.0").?);

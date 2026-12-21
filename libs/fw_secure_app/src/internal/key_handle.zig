@@ -57,8 +57,6 @@ pub fn current() u32 {
     return salt;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

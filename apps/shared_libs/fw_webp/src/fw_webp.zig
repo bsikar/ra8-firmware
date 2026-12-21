@@ -131,8 +131,6 @@ comptime {
     _ = imgdec.fw_webp_imgdec_bind;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "getInfo reads lossless dimensions" {

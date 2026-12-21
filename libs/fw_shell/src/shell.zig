@@ -185,8 +185,6 @@ pub const AppShell = struct {
     }
 };
 
-// --- tests ---
-
 test "shell renders and handles events safely even with null services" {
     var fb = canvas_mod.StaticFramebuffer(320, 240){};
     var canvas = fb.canvas();

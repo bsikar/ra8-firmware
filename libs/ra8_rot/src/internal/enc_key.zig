@@ -240,8 +240,6 @@ pub fn zeroizeBytes(buf: []u8) void {
     std.crypto.secureZero(u8, buf);
 }
 
-// --- tests ---
-
 const enc = @This();
 
 fn sampleScalar() [enc.Size.privkey_bytes]u8 {

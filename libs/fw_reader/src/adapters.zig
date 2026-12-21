@@ -652,8 +652,6 @@ pub const UnifiedAdapterPool = struct {
     }
 };
 
-// --- tests ---
-
 test "UnifiedAdapterPool dispatches all 6 formats via FormatRegistry" {
     var pool: UnifiedAdapterPool = .{};
     var reg: FormatRegistry = .{};

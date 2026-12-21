@@ -54,8 +54,6 @@ pub fn answers(wait: Wait, response: Response) bool {
     return response.msg_id == wait.resp_id;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

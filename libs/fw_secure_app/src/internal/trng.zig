@@ -75,8 +75,6 @@ pub fn read(out: []u8) Err {
     return .ok;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

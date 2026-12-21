@@ -588,8 +588,6 @@ fn allocAlignedSlice(comptime T: type, buf: []u8, cursor: *usize, count: usize) 
     return typed[0..count];
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const k_ms = "\xe2\x96\x81";

@@ -844,8 +844,6 @@ fn writeU32Le(dst: *[4]u8, value: u32) void {
     std.mem.writeInt(u32, dst, value, .little);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 fn testKey(lang: test_sut.Language) test_sut.SidecarKey {

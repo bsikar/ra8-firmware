@@ -449,8 +449,6 @@ const null_ops: ra8_audio_sink_ops = .{
     .get_stats = nullGetStats,
 };
 
-// --- tests ---
-
 test "StreamSpec validation rejects out-of-range parameters" {
     var spec = StreamSpec{};
     try std.testing.expectEqual(err.ok, spec.validate());

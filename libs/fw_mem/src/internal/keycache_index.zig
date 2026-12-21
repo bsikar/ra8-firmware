@@ -114,8 +114,6 @@ pub const Table = struct {
     }
 };
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

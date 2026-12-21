@@ -103,8 +103,6 @@ pub fn cfg() Cfg {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

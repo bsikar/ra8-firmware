@@ -126,8 +126,6 @@ pub fn readChecked(comptime Cache: type, stream: *const Stream, offset: u64, buf
     return .{ .copied = done };
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

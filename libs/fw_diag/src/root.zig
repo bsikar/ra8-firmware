@@ -12,8 +12,6 @@ pub const Shell = shell.Shell;
 pub const Services = services.Services;
 pub const Output = services.Output;
 
-// --- tests ---
-
 const std = @import("std");
 
 test {

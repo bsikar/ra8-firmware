@@ -2,15 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Enforce the 1000-line maintainability cap on first-party source files.
-//! For `.zig` files, enforces the strict column-0 `// --- tests ---` section
-//! marker (optional `\r`, no leading/trailing spaces or extra text, and no
-//! top-level `pub ` declarations below it) and excludes top-level inline
-//! `test` blocks from production line counts.
+//! For `.zig` files, the first column-0 `test` block (`test "..." {`,
+//! `test {`, or `test ident {`) marks the test-tail boundary: production code
+//! lives above it, every `test` block and private helper at or below it is
+//! excluded from production line counts, and any top-level `pub ` declaration
+//! below the first `test` block fails the gate.
 
 const std = @import("std");
 
 pub const threshold_lines: usize = 1000;
-pub const tests_marker = "// --- tests ---";
 const head_scan_lines: usize = 30;
 
 pub fn isCheckedPath(rel_path: []const u8) bool {
@@ -71,7 +71,7 @@ pub fn countLines(content: []const u8) usize {
     return lines;
 }
 
-fn isZigTestStart(line: []const u8) ?[]const u8 {
+pub fn isZigTestStart(line: []const u8) ?[]const u8 {
     if (!std.mem.startsWith(u8, line, "test")) return null;
     var i: usize = 4;
     while (i < line.len and (line[i] == ' ' or line[i] == '\t')) : (i += 1) {}
@@ -101,56 +101,30 @@ fn isZigTestStart(line: []const u8) ?[]const u8 {
 
 pub const ZigCount = struct {
     lines: usize,
-    pub_below_tests_marker: bool,
+    pub_below_first_test: bool,
 };
 
 pub fn countZigProductionLines(content: []const u8) ZigCount {
-    if (content.len == 0) return .{ .lines = 0, .pub_below_tests_marker = false };
+    if (content.len == 0) return .{ .lines = 0, .pub_below_first_test = false };
     const trimmed_end = if (content[content.len - 1] == '\n') content[0 .. content.len - 1] else content;
 
-    var prod_slice: []const u8 = trimmed_end;
-    var found_marker = false;
-    var offset: usize = 0;
+    var prod_lines: usize = 0;
     var it = std.mem.splitScalar(u8, trimmed_end, '\n');
     while (it.next()) |raw| {
         const line = stripOneCr(raw);
-        if (std.mem.eql(u8, line, tests_marker)) {
-            found_marker = true;
+        if (isZigTestStart(line) != null) {
             var tail_it = it;
             while (tail_it.next()) |tail_raw| {
                 const tail_line = stripOneCr(tail_raw);
                 if (std.mem.startsWith(u8, tail_line, "pub ")) {
-                    return .{ .lines = countLines(content), .pub_below_tests_marker = true };
+                    return .{ .lines = countLines(content), .pub_below_first_test = true };
                 }
             }
-            prod_slice = if (offset == 0) "" else trimmed_end[0 .. offset - 1];
-            break;
+            return .{ .lines = prod_lines, .pub_below_first_test = false };
         }
-        offset += raw.len + 1;
+        prod_lines += 1;
     }
-
-    if (found_marker and prod_slice.len == 0) {
-        return .{ .lines = 0, .pub_below_tests_marker = false };
-    }
-
-    var count: usize = 0;
-    var in_test_block = false;
-    var pit = std.mem.splitScalar(u8, prod_slice, '\n');
-    while (pit.next()) |raw| {
-        const line = stripOneCr(raw);
-        if (in_test_block) {
-            if (line.len > 0 and line[0] == '}') in_test_block = false;
-            continue;
-        }
-        if (isZigTestStart(line)) |rest| {
-            if (std.mem.indexOfScalar(u8, rest, '}') == null) {
-                in_test_block = true;
-            }
-            continue;
-        }
-        count += 1;
-    }
-    return .{ .lines = count, .pub_below_tests_marker = false };
+    return .{ .lines = prod_lines, .pub_below_first_test = false };
 }
 
 pub fn hasHeadWaiver(content: []const u8) bool {
@@ -172,18 +146,31 @@ pub fn hasHeadWaiver(content: []const u8) bool {
     return found_generated and saw_code_after_gen;
 }
 
-pub fn checkContent(rel_path: []const u8, content: []const u8) ?usize {
+pub const CheckIssue = union(enum) {
+    over_cap: usize,
+    pub_below_first_test: usize,
+};
+
+pub fn checkContentDetailed(rel_path: []const u8, content: []const u8) ?CheckIssue {
     if (!isCheckedPath(rel_path) or isVendoredOrIgnored(rel_path)) return null;
     if (hasHeadWaiver(content)) return null;
     if (std.mem.endsWith(u8, rel_path, ".zig")) {
         const z = countZigProductionLines(content);
-        if (z.pub_below_tests_marker) return z.lines;
-        if (z.lines > capFor(rel_path)) return z.lines;
+        if (z.pub_below_first_test) return .{ .pub_below_first_test = z.lines };
+        if (z.lines > capFor(rel_path)) return .{ .over_cap = z.lines };
         return null;
     }
     const n = countLines(content);
-    if (n > capFor(rel_path)) return n;
+    if (n > capFor(rel_path)) return .{ .over_cap = n };
     return null;
+}
+
+pub fn checkContent(rel_path: []const u8, content: []const u8) ?usize {
+    const issue = checkContentDetailed(rel_path, content) orelse return null;
+    return switch (issue) {
+        .over_cap => |n| n,
+        .pub_below_first_test => |n| n,
+    };
 }
 
 pub fn runRepo(
@@ -204,55 +191,29 @@ pub fn runRepo(
         scanned += 1;
         const content = root.readFileAlloc(io, entry.path, allocator, .limited(4 * 1024 * 1024)) catch continue;
         defer allocator.free(content);
-        if (checkContent(entry.path, content)) |n| {
-            try err.print("file-size: {s}: {d} lines (cap {d})\n", .{ entry.path, n, threshold_lines });
+        if (checkContentDetailed(entry.path, content)) |issue| {
+            switch (issue) {
+                .pub_below_first_test => try err.print("file-size: {s}: pub declaration below first test block\n", .{entry.path}),
+                .over_cap => |n| try err.print("file-size: {s}: {d} lines (cap {d})\n", .{ entry.path, n, capFor(entry.path) }),
+            }
             violations += 1;
         }
     }
-    try out.print("file-size: {d} file(s) scanned, {d} over {d}-line cap\n", .{ scanned, violations, threshold_lines });
+    try out.print("file-size: {d} file(s) scanned, {d} violation(s) (cap {d})\n", .{ scanned, violations, threshold_lines });
     return if (violations == 0) 0 else 1;
 }
 
-// --- tests ---
-
-test "strict column-0 tests marker excludes trailing lines" {
-    const ok = "const a: u32 = 1;\n// --- tests ---\nconst h: u32 = 2;\nconst k: u32 = 3;\n";
-    const r = countZigProductionLines(ok);
-    try std.testing.expectEqual(@as(usize, 1), r.lines);
-    try std.testing.expect(!r.pub_below_tests_marker);
-
-    const crlf = "const a: u32 = 1;\r\n// --- tests ---\r\nconst h: u32 = 2;\r\n";
-    const rc = countZigProductionLines(crlf);
-    try std.testing.expectEqual(@as(usize, 1), rc.lines);
-    try std.testing.expect(!rc.pub_below_tests_marker);
-}
-
-test "non-strict marker variants do not trigger exclusion" {
-    const lead = "const a: u32 = 1;\n // --- tests ---\nconst h: u32 = 2;\n";
-    try std.testing.expectEqual(@as(usize, 3), countZigProductionLines(lead).lines);
-
-    const trail = "const a: u32 = 1;\n// --- tests --- \nconst h: u32 = 2;\n";
-    try std.testing.expectEqual(@as(usize, 3), countZigProductionLines(trail).lines);
-
-    const extra = "const a: u32 = 1;\n// --- tests --- extra\nconst h: u32 = 2;\n";
-    try std.testing.expectEqual(@as(usize, 3), countZigProductionLines(extra).lines);
-}
-
-test "top-level pub below tests marker is rejected" {
-    const bad = "const a: u32 = 1;\n// --- tests ---\npub fn leaked() void {}\n";
-    const r = countZigProductionLines(bad);
-    try std.testing.expect(r.pub_below_tests_marker);
-    try std.testing.expect(checkContent("libs/foo/src/bar.zig", bad) != null);
-}
-
-test "inline zig test blocks are excluded from production line count" {
+test "first column-0 test block excludes trailing tests and private helpers" {
     const src =
         \\const a: u32 = 1;
         \\test "named" {
         \\    _ = a;
         \\}
+        \\fn helper() u32 {
+        \\    return a;
+        \\}
         \\test {
-        \\    _ = a;
+        \\    _ = helper();
         \\}
         \\test my_decl {
         \\    _ = a;
@@ -262,5 +223,46 @@ test "inline zig test blocks are excluded from production line count" {
     ;
     const r = countZigProductionLines(src);
     try std.testing.expectEqual(@as(usize, 1), r.lines);
-    try std.testing.expect(!r.pub_below_tests_marker);
+    try std.testing.expect(!r.pub_below_first_test);
+
+    const crlf = "const a: u32 = 1;\r\ntest \"crlf\" {\r\n    _ = a;\r\n}\r\nfn h() void {}\r\n";
+    const rc = countZigProductionLines(crlf);
+    try std.testing.expectEqual(@as(usize, 1), rc.lines);
+    try std.testing.expect(!rc.pub_below_first_test);
+}
+
+test "comment marker no longer acts as test boundary" {
+    const src = "const a: u32 = 1;\n// --- tests ---\nconst h: u32 = 2;\nconst k: u32 = 3;\n";
+    const r = countZigProductionLines(src);
+    try std.testing.expectEqual(@as(usize, 4), r.lines);
+    try std.testing.expect(!r.pub_below_first_test);
+}
+
+test "non-column-0 test or test-prefixed identifiers do not start test tail" {
+    const src =
+        \\const testing = @import("std").testing;
+        \\const test_val: u32 = 1;
+        \\// test "commented" {
+        \\    test "indented" {
+        \\const after: u32 = 2;
+        \\
+    ;
+    const r = countZigProductionLines(src);
+    try std.testing.expectEqual(@as(usize, 5), r.lines);
+    try std.testing.expect(!r.pub_below_first_test);
+}
+
+test "top-level pub below first test block is rejected" {
+    const bad = "const a: u32 = 1;\ntest \"first\" {}\npub fn leaked() void {}\n";
+    const r = countZigProductionLines(bad);
+    try std.testing.expect(r.pub_below_first_test);
+    try std.testing.expect(checkContent("libs/foo/src/bar.zig", bad) != null);
+    try std.testing.expectEqual(CheckIssue{ .pub_below_first_test = 3 }, checkContentDetailed("libs/foo/src/bar.zig", bad).?);
+}
+
+test "production test-at-line-1 returns zero production lines" {
+    const src = "test \"only\" {\n}\nconst helper: u32 = 1;\n";
+    const r = countZigProductionLines(src);
+    try std.testing.expectEqual(@as(usize, 0), r.lines);
+    try std.testing.expect(!r.pub_below_first_test);
 }

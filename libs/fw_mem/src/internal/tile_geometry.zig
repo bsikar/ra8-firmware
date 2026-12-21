@@ -157,8 +157,6 @@ comptime {
     std.debug.assert(@sizeOf(PrefetchReq) == 24);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

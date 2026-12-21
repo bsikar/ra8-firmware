@@ -279,8 +279,6 @@ pub fn DsdDecimator(comptime max_channels_cfg: usize) type {
 pub const StereoDsdDecimator = DsdDecimator(2);
 pub const MultiChannelDsdDecimator = DsdDecimator(8);
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "half-band and stage-1 FIR coefficients have exact DC unity gain" {

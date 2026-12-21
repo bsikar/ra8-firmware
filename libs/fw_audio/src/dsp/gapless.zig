@@ -387,8 +387,6 @@ pub fn GaplessPipeline(
 /// Default 4096-frame gapless pipeline supporting up to 2560-frame padding holdback.
 pub const DefaultGaplessPipeline = GaplessPipeline(4096, 2560, 16);
 
-// --- tests ---
-
 test "zero-drop multi-codec gapless pipeline stitches MP3 -> AAC -> Opus -> FLAC seamlessly" {
     var pipe: DefaultGaplessPipeline = .{};
     const fs: f64 = 48000.0;

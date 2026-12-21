@@ -95,16 +95,16 @@ short version:
    The board layer under `libs/ra8_board_<board>/` supplies the vector table,
    boot initialization, and linker script.
 3. Add `hil.conf` only when the app participates in HIL/EIL.
-4. Add unit tests (inline below `// --- tests ---` in `src/*.zig` or in a
-   standalone suite under `tests/`).
+4. Add unit tests (inline in `test` blocks at the bottom of `src/*.zig`, or
+   in a standalone integration/fixture suite under `tests/`).
 5. Run `just apps::build <newapp>` from the repository root. Discovery is
    automatic; no edit to the root `build.zig` is required.
 
 ## 6. Adding a test
 
-* Package unit tests may live inline below a column-0 `// --- tests ---`
-  marker in `src/*.zig` (no top-level `pub ` declarations below the marker),
-  or in standalone suites under `tests/`.
+* Package unit tests live inline starting at the first column-0 `test` block
+  in `src/*.zig` (no top-level `pub ` declarations below it); multi-module
+  integration, binary-fixture, and harness suites live under `tests/`.
 * **Every compound boolean decision** added to first-party code under `libs/`
   should have a paired test that demonstrates MC/DC, documented in a `///`
   doc comment on the test.

@@ -93,8 +93,6 @@ pub fn released(current: core.State) core.State {
     return .{ .format = current.format };
 }
 
-// --- tests ---
-
 const bind = @This();
 
 test "packedRow multiplies the edge by the format's bytes per pixel" {

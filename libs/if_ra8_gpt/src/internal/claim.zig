@@ -43,8 +43,6 @@ fn resetForTest() void {
     owners = @splat(.none);
 }
 
-// --- tests ---
-
 const std = @import("std");
 test "a free channel is claimed once, then reads busy to either port" {
     resetForTest();

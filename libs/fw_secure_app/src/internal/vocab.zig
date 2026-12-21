@@ -25,8 +25,6 @@ pub const Err = enum(u16) {
     }
 };
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

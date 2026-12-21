@@ -733,8 +733,6 @@ fn mergeMissing(dst: *TrackMeta, src: *const TrackMeta) void {
     if (!dst.cover_art.present and src.cover_art.present) dst.cover_art = src.cover_art;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 fn putSynchsafe(dst: *[4]u8, val: u32) void {

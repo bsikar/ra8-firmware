@@ -448,8 +448,6 @@ fn parseStrictUint(comptime T: type, s: []const u8) ?T {
     return @intCast(acc);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 const sample_cue =

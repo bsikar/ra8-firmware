@@ -73,8 +73,6 @@ pub fn encode(significand: u64, exponent: i32, negative: bool, class: Class) Ran
     return @bitCast(bits);
 }
 
-// --- tests ---
-
 test "signed zero carries only the sign" {
     try std.testing.expectEqual(@as(u64, 0), @as(u64, @bitCast(signedZero(false))));
     try std.testing.expectEqual(

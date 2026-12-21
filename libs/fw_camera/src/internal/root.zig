@@ -352,8 +352,6 @@ pub fn prepareRgb(
     }
 }
 
-// --- tests ---
-
 const core = @This();
 
 const rgb888 = core.format.rgb888;

@@ -53,8 +53,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzSvgAndEntities(data);
 }
 
-// --- tests ---
-
 test "fw_reflow corpus seeds replay safely across css, svg, and html entities" {
     for (fuzz_corpus.fw_reflow) |seed| {
         fuzzOne(seed);

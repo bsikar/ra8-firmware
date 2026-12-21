@@ -35,8 +35,6 @@ pub const Client = @import("client.zig").Client;
 pub const Server = @import("server.zig").Server;
 pub const Step = @import("server.zig").Step;
 
-// --- tests ---
-
 test {
     _ = @import("pending.zig");
     _ = @import("loopback.zig");

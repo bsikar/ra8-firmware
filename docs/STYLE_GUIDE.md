@@ -53,20 +53,18 @@ Production source files are capped at **1,000 lines** by
 `scripts/checks/check_file_size.py` (enforced across all tracked languages via
 `scripts/checks/lint_targets.py`).
 
-For `.zig` files, idiomatic inline unit tests are excluded from the production
-line count in two ways:
+For `.zig` files, the **first column-0 `test` block** (`test "..." {`,
+`test {`, or `test ident {`) marks the test-tail boundary:
 
-1. **Strict column-0 section marker:** Place the exact line
-   `// --- tests ---` at column 0 (no leading or trailing spaces, no extra
-   text) at the bottom of a `src/*.zig` file. Everything from that line to EOF
-   is excluded from the production line budget.
-   - **Hard policy rule:** No top-level `pub ` declaration may appear below
-     `// --- tests ---`. `check_file_size.py` fails the build if any top-level
-     `pub ` appears in the inline test section.
-   - Wire `test { _ = ...; }` in the package's `src/root.zig` so `zig build test`
-     executes every inlined test block.
-2. **Top-level `test` blocks:** Standalone column-0 `test "..." { ... }` and
-   `test { ... }` blocks are also excluded from production line counts.
+- Production code lives strictly above the first column-0 `test` block and is
+  counted against the 1,000-line budget.
+- Every `test` block and private helper at or below the first column-0 `test`
+  block is excluded from the production line count.
+- **Hard policy rule:** No top-level `pub ` declaration may appear below the
+  first column-0 `test` block. `check_file_size.py` fails the build if any
+  top-level `pub ` appears in the test tail.
+- Wire `test { _ = ...; }` in the package's `src/root.zig` so `zig build test`
+  executes every inlined test block.
 
 Generated files may carry a generator waiver header; hand-authored exceptions
 require an explicit `FILE-SIZE-OK: <reason>` standalone comment.
@@ -103,8 +101,8 @@ before any `# SHEBANG-SECURITY: ...` rationale on pinned shell entrypoints).
 | Linker symbols | `g_ra8_ls_<name>` | `g_ra8_ls_stack_top` |
 | Private helpers / types | Omit `pub` | `fn validateFreq(...)` |
 
-Keep `pub` minimal: declarations used only within a file or its inline tests
-below `// --- tests ---` must be non-`pub`. Do not keep dead flat
+Keep `pub` minimal: declarations used only within a file or its inline test
+tail below the first `test` block must be non-`pub`. Do not keep dead flat
 `pub const X = mod.X;` re-exports with zero external callers.
 
 ## Types, registers, and ABI boundaries

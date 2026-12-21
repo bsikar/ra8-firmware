@@ -206,8 +206,6 @@ pub fn missingRow(present: RowPresence) ?Row {
     return null;
 }
 
-// --- tests ---
-
 test {
     _ = @import("c6link.zig");
 }

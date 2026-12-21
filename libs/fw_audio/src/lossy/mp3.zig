@@ -749,8 +749,6 @@ pub fn analyzePolyphase(x: *[512]f32, pcm32: *const [32]f32, sb_out: *[32]f32) v
     }
 }
 
-// --- tests ---
-
 test "MP3 FrameHeader parses MPEG-1 and MPEG-2 Layer III sync headers accurately" {
     // MPEG-1 Layer III, no CRC, 128 kbps (idx 9), 44100 Hz (idx 0), no pad, stereo
     const h1 = [_]u8{ 0xFF, 0xFB, 0x90, 0x00 };

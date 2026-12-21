@@ -155,8 +155,6 @@ pub fn resolve(kind_raw: u8, index: u8) Fault!Row {
     };
 }
 
-// --- tests ---
-
 const map = @This();
 
 /// Module kinds this adapter is expected to resolve at index zero.

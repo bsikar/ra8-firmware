@@ -79,8 +79,6 @@ pub const Profiler = struct {
     }
 };
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

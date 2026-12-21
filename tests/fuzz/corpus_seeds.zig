@@ -115,8 +115,6 @@ pub const fw_npu = [_][]const u8{
     @embedFile("corpus/fuzz_fw_npu/vela_npub.bin"),
 };
 
-// --- tests ---
-
 test "all curated corpus seeds are non-empty" {
     const std = @import("std");
     const groups = .{

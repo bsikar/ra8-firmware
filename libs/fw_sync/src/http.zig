@@ -796,8 +796,6 @@ pub fn sendRequest(
     return ResponseReader.initAndReadHead(conn, io_buf);
 }
 
-// --- tests ---
-
 test "parseUrl handles schemes, ports, IPv6, credentials, and fragments" {
     const url1 = try parseUrl("https://calibre.local:8080/opds/new?page=2#top");
     try std.testing.expectEqual(traits.Scheme.https, url1.scheme);

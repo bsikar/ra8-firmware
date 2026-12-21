@@ -361,8 +361,6 @@ fn notifyProgress(
     }
 }
 
-// --- tests ---
-
 test "Sha256 computes standard empty and abc digests freestanding" {
     var h = Sha256.init(.{});
     h.update("abc");

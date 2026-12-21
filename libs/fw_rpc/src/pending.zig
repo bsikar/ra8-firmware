@@ -55,8 +55,6 @@ pub fn Pending(comptime capacity: usize) type {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

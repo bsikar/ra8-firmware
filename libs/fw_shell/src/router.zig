@@ -130,8 +130,6 @@ pub const Router = struct {
     }
 };
 
-// --- tests ---
-
 test "router manages push/pop stack and lock overlay restoration" {
     var r = Router.init(.home);
     try std.testing.expectEqual(ScreenId.home, r.active());

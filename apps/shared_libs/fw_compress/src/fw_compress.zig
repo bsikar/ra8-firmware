@@ -45,8 +45,6 @@ pub export fn ra8_decompress(
     return impl.ra8_decompress(src, src_len, out, out_cap, out_len);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

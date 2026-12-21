@@ -302,8 +302,6 @@ pub fn wireFuzzSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     return count;
 }
 
-// --- tests ---
-
 test "fuzz_specs names are unique and point to tests/fuzz/tests" {
     for (fuzz_specs, 0..) |spec, i| {
         try std.testing.expect(std.mem.startsWith(u8, spec.name, "fuzz_"));

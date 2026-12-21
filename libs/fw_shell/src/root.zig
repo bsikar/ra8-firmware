@@ -32,8 +32,6 @@ pub const TouchKind = input.TouchKind;
 pub const ServiceBundle = services.ServiceBundle;
 pub const MockPlatform = mock.MockPlatform;
 
-// --- tests ---
-
 test {
     _ = font;
     _ = canvas;

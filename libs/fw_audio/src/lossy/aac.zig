@@ -860,8 +860,6 @@ pub fn forwardMdctF32(windowed_time: []const f32, freq_out: []f32) void {
     }
 }
 
-// --- tests ---
-
 test "AudioSpecificConfig and ADTS header parsing" {
     // AAC-LC (2), 44.1 kHz (4), stereo (2) -> 0x12, 0x10
     const asc = try AudioSpecificConfig.parse(&.{ 0x12, 0x10 });

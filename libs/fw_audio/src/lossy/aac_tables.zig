@@ -317,8 +317,6 @@ pub fn getCodebook(cb: u4) ?CodebookSpec {
     };
 }
 
-// --- tests ---
-
 test "AAC Sine and KBD long/short windows satisfy exact Princen-Bradley complementarity" {
     for (0..1024) |i| {
         const s1 = win_sine_long[i];

@@ -29,8 +29,6 @@ pub export const fw_gfx_font_8x16: impl.Font = .{
     .last_codepoint = font.geometry.last_codepoint,
 };
 
-// --- tests ---
-
 const std = @import("std");
 const font_self = @This();
 

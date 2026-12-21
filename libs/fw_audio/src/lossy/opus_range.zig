@@ -412,8 +412,6 @@ pub const RangeEncoder = struct {
     }
 };
 
-// --- tests ---
-
 test "Opus RangeEncoder and RangeDecoder bit-exact symmetry" {
     var buf: [64]u8 = undefined;
     var enc = RangeEncoder.init(&buf);

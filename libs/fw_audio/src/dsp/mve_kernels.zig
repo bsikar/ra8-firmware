@@ -484,8 +484,6 @@ pub fn verifyParityF64(scalar: []const f64, vec: []const f64) ParityReport {
     };
 }
 
-// --- tests ---
-
 test "applyGainQ31Vec and mixAddQ31Vec are bit-exact with scalar including tail and saturation" {
     var src_a: [259]i32 = undefined;
     var src_b: [259]i32 = undefined;

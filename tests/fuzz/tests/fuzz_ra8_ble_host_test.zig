@@ -70,8 +70,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzHostIngress(data);
 }
 
-// --- tests ---
-
 test "ra8_ble_host corpus seeds replay safely across HCI, L2CAP, ATT, GATT, and SMP" {
     for (fuzz_corpus.ra8_ble_host) |seed| {
         fuzzOne(seed);

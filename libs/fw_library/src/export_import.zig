@@ -917,8 +917,6 @@ fn parseKvU64(haystack: []const u8, key: []const u8) ?u64 {
     return std.fmt.parseInt(u64, val, 10) catch null;
 }
 
-// --- tests ---
-
 test "JSON and Markdown export/import round-trip Unicode, escapes, bookmarks, and progress" {
     var a1 = Annotation{
         .id = 1,

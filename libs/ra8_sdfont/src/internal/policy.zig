@@ -108,8 +108,6 @@ pub fn readFont(fs: Fs, file: File, buf: [*]u8, cap: u32, out_len: *u32) u16 {
     return err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 /// A volume that answers from a script, and records what it was asked to do.

@@ -121,8 +121,6 @@ pub fn memReadImpl(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8
     return .ok;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const testing = std.testing;

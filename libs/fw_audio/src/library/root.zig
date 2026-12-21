@@ -65,8 +65,6 @@ pub const SleepAction = audiobook.SleepAction;
 pub const SleepTimer = audiobook.SleepTimer;
 pub const WsolaScaler = audiobook.WsolaScaler;
 
-// --- tests ---
-
 test "library umbrella references all submodule declarations and tests" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(metadata);

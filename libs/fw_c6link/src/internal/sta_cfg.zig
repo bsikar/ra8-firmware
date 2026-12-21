@@ -44,8 +44,6 @@ pub fn credentialsValid(ssid_len: u8, pass_len: u8) Refusal!void {
     if (pass_len > Bound.pass_max) return Refusal.InvalidSize;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

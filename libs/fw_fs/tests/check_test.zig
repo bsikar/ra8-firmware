@@ -50,8 +50,6 @@ fn freshCtx(t: *Ctx, total: u32, bitmap_bits: u32) void {
     t.rep.clusters_total = total;
 }
 
-// --- tests ---
-
 test "the recorder stamps the first finding and counts every finding" {
     var t: Ctx = undefined;
     freshCtx(&t, 4, 0);

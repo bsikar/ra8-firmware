@@ -571,8 +571,6 @@ fn appendOut(out: []u8, pos: *usize, s: []const u8) PlaylistError!void {
     pos.* += s.len;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "M3U8 and PLS parse/write round-trip including out-of-order PLS keys" {

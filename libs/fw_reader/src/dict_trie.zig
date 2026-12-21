@@ -482,8 +482,6 @@ fn isAsciiPunctOrSpace(b: u8) bool {
 
 pub const TrieBuilder = @import("dict_builder.zig").TrieBuilder;
 
-// --- tests ---
-
 test "Dictionary rejects invalid magic and truncated image" {
     try std.testing.expectError(error.TruncatedImage, Dictionary.open("RAD1"));
     var bad: [64]u8 = @splat(0);

@@ -331,8 +331,6 @@ pub inline fn clampI32(v: i64) i32 {
     return @intCast(v);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "BitReader reads mixed widths, signed values, and unary codes" {

@@ -119,7 +119,7 @@ Curated, minimized seeds for each native target live under
 ### Adding a New Harness
 
 1. Add `tests/fuzz/tests/fuzz_<name>_test.zig` using `fuzz_common.nextInput`
-   and `fuzz_common.frameAll` with a strict column-0 `// --- tests ---` marker.
+   and `fuzz_common.frameAll` with column-0 `test` blocks at the bottom of the file.
 2. Add minimized seed files under `tests/fuzz/corpus/fuzz_<name>/` and export
    them from `tests/fuzz/corpus_seeds.zig`.
 3. Register the target in `fuzz_specs` inside `tests/zig_host/fuzz_tests.zig`.

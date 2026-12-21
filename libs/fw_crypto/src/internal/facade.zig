@@ -177,8 +177,6 @@ fn resetForTest() void {
     state = .{};
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 test {

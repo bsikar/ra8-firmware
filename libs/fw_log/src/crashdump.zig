@@ -362,8 +362,6 @@ fn formatFlagList(value: u32, flags: anytype, buf: []u8) []const u8 {
     return buf[0..pos];
 }
 
-// --- tests ---
-
 const MockFlashSlot = struct {
     data: [1024]u8 = @splat(0xFF),
     erased_count: usize = 0,

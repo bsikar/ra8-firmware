@@ -20,8 +20,6 @@ pub const spi_bus_ops = @import("spi_bus_ops.zig");
 pub const blockdev = @import("blockdev.zig");
 pub const stream = @import("stream.zig");
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

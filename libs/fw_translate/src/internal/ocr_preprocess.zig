@@ -571,8 +571,6 @@ pub fn preprocessCropRotateToI8(
     return needed;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 fn expectedAffineI8(val: u8, input_scale: f32, mean: f32, inv_std: f32, qscale: f32, zp: i8) i8 {

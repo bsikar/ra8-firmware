@@ -229,8 +229,6 @@ pub fn lineHeight(scale: u8) u16 {
     return line_height_base * s;
 }
 
-// --- tests ---
-
 test "font measures width and renders printable glyphs deterministically" {
     try std.testing.expectEqual(@as(u16, 0), measureWidth("", 1));
     try std.testing.expectEqual(@as(u16, 5), measureWidth("A", 1));

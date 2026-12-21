@@ -48,8 +48,6 @@ comptime {
     std.debug.assert(SlabLimits.min_cell_bytes == @sizeOf(u32));
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

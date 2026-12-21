@@ -90,8 +90,6 @@ pub fn buildBuiltinJapanese(out_blob: []u8) DictError!usize {
     return builder.build(.ja, false, &ja_entries, out_blob);
 }
 
-// --- tests ---
-
 test "buildBuiltinEnglish and buildBuiltinJapanese open and resolve entries" {
     var en_blob: [8192]u8 = @splat(0);
     const en_len = try buildBuiltinEnglish(&en_blob);

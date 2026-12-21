@@ -15,8 +15,6 @@ pub const sau = @import("sau.zig");
 pub const nsimage = @import("nsimage.zig");
 pub const psar = @import("psar.zig");
 
-// --- tests ---
-
 const std = @import("std");
 const implementation = @This();
 

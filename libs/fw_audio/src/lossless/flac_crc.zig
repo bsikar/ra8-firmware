@@ -144,8 +144,6 @@ pub const StreamingMd5 = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "crc8 and crc16 match known FLAC check values" {

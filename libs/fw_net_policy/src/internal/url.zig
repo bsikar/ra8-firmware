@@ -119,8 +119,6 @@ fn indexOfAny(s: []const u8, set: []const u8) ?usize {
     return null;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

@@ -51,8 +51,6 @@ pub fn routeFor(if_type: u8) Route {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

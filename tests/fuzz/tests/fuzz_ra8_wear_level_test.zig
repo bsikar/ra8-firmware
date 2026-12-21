@@ -124,8 +124,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzEccAndStore(data);
 }
 
-// --- tests ---
-
 test "ra8_wear_level corpus seeds replay safely across NOR/NAND metadata, BBT, and ECC" {
     for (fuzz_corpus.ra8_wear_level) |seed| {
         fuzzOne(seed);

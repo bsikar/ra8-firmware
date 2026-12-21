@@ -266,8 +266,6 @@ comptime {
     std.debug.assert(!isPow2(boot_size_shram));
 }
 
-// --- tests ---
-
 const implementation = @This();
 
 fn region(base: usize, size: u32, priv: u8, unpriv: u8) Region {

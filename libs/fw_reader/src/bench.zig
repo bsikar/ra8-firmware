@@ -404,8 +404,6 @@ pub fn runAll(ws: *BenchWorkspace) !BenchmarkSuiteReport {
     return report;
 }
 
-// --- tests ---
-
 test "StaticMemoryAudit fits EK-RA8D2 SRAM budget and dwtCyclesToNs scales accurately" {
     const audit: StaticMemoryAudit = .{};
     try std.testing.expect(audit.fitsEkRa8d2Sram());

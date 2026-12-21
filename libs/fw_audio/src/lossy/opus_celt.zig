@@ -711,8 +711,6 @@ fn selectFeasibleK(width: usize, max_k: usize) usize {
     return 0;
 }
 
-// --- tests ---
-
 test "CWRS PVQ count and encode/decode bijection across (N, K)" {
     try std.testing.expectEqual(@as(?u32, 4), cwrsCount(2, 1));
     try std.testing.expectEqual(@as(?u32, 8), cwrsCount(2, 2));

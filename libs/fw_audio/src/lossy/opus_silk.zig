@@ -601,8 +601,6 @@ pub fn upsampleChannel(
     }
 }
 
-// --- tests ---
-
 test "LSF stabilization and LSF-to-LPC Q12 produce bounded stable coefficients" {
     var lsf = [10]i16{ 2000, 1000, 5000, 5010, 9000, 12000, 18000, 22000, 28000, 32700 };
     stabilizeLsfQ15(&lsf);

@@ -212,8 +212,6 @@ comptime {
     std.debug.assert(@offsetOf(Tile, "width") == @sizeOf(usize));
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

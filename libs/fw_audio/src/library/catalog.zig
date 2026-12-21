@@ -813,8 +813,6 @@ fn decodeEntry(buf: []const u8, out: *CatalogEntry) bool {
     return true;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 fn makeMeta(title: []const u8, artist: []const u8, album: []const u8, genre: []const u8, track: u16) TrackMeta {

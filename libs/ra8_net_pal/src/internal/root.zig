@@ -187,8 +187,6 @@ comptime {
     std.debug.assert(@sizeOf(LinkState) == 1);
 }
 
-// --- tests ---
-
 test "constants match the header contract" {
     try std.testing.expectEqual(@as(u16, 6), mac_addr_len);
     try std.testing.expectEqual(@as(u16, 1500), mtu);

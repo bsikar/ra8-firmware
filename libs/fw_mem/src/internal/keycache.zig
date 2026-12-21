@@ -284,8 +284,6 @@ comptime {
     std.debug.assert(@sizeOf(View) == 2 * ptr);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

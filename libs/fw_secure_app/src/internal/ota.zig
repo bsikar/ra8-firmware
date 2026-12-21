@@ -98,8 +98,6 @@ pub fn bankConfig() u32 {
     return bank_config;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

@@ -114,8 +114,6 @@ pub fn exportVeneer(
     }
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cmse = @This();
 

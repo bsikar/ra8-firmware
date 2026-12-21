@@ -92,8 +92,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzVela(data);
 }
 
-// --- tests ---
-
 test "fw_npu corpus seeds replay safely across FlatBuffer, TFLite, and Vela parsers" {
     for (fuzz_corpus.fw_npu) |seed| {
         fuzzOne(seed);

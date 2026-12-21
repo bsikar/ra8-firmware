@@ -117,8 +117,8 @@ A port is complete when:
 3. Heterogeneous backends expose `_get_caps()`.
 4. Board packages (`libs/ra8_board_*`, `libs/board_*`) own pin maps, clock
    profiles, memory maps, and backend wiring.
-5. Unit tests live in `tests/` or inline below the strict column-0
-   `// --- tests ---` marker and pass under `zig build test`.
+5. Unit tests live inline starting at the first column-0 `test` block (or in
+   `tests/` for multi-module/fixture suites) and pass under `zig build test`.
 
 ## Step-by-step guide: bringing up a new MCU family
 
@@ -149,7 +149,7 @@ libs/board_<mcu>/
   build.zig.zon      # depends ONLY on `../if` (no `ra8_*` deps)
   ld/<mcu>.ld        # flash/SRAM MEMORY regions, vector/entry section, stack bounds
   src/
-    root.zig         # re-exports board submodules + `// --- tests ---` anchor
+    root.zig         # re-exports board submodules + `test` discovery block
     startup.zig      # vector table or `_start`, `.data` copy, `.bss` zero
     context_switch.zig # timer tick + PendSV/trap context switch + Scheduler
     mpu.zig          # (optional) MPU/PMP region encoder & W^X validator
@@ -157,8 +157,8 @@ libs/board_<mcu>/
     demo_main.zig    # bootable freestanding demo exercising startup + HALs
 ```
 
-Keep every `.zig` file <= 1000 lines above a strict column-0 `// --- tests ---`
-marker, with no top-level `pub` declarations below that marker.
+Keep every `.zig` file <= 1000 lines above its first column-0 `test` block,
+with no top-level `pub` declarations below that block.
 
 ### Step 3: Implement startup, linker script, and trap / context switch
 
@@ -201,7 +201,7 @@ For each peripheral (`if_gpio`, `if_uart`, `if_spi`, `if_i2c`, `if_flash`):
    with `callconv(.c)` callbacks matching `libs/if/src/internal/*.zig`.
 4. Validate pin/instance bounds (`err_not_found`), unconfigured state
    (`err_invalid_state`), and invalid configs (`err_invalid_arg`) through the
-   neutral `fw_if_api` facade inside inline tests below `// --- tests ---`.
+   neutral `fw_if_api` facade inside inline `test` blocks at the bottom of the file.
 
 ### Step 5: Wire a bootable demo ELF in `build.zig`
 

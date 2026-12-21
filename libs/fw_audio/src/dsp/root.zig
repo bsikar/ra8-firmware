@@ -66,8 +66,6 @@ pub const GaplessPipeline = gapless.GaplessPipeline;
 pub const TrackTrimSpec = gapless.TrackTrimSpec;
 pub const CodecKind = gapless.CodecKind;
 
-// --- tests ---
-
 test {
     std.testing.refAllDecls(@This());
 }

@@ -497,8 +497,6 @@ pub const CompactTileCache = TileCache(16, 16 * 1024);
 /// Standard SDRAM-friendly tile cache: 32 slots x 32 KiB = 1 MiB pixel pool.
 pub const StandardTileCache = TileCache(32, 32 * 1024);
 
-// --- tests ---
-
 test "TileCache LRU eviction, pinning, and runtime RAM ceiling enforcement" {
     const SmallCache = TileCache(4, 64);
     var cache = SmallCache.initWithCeiling(128);

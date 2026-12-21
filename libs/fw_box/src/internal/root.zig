@@ -229,8 +229,6 @@ pub fn layout(tree: *Tree, root: i16, frame: Rect) bool {
     return true;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

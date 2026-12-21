@@ -510,8 +510,6 @@ pub const ReaderScreen = struct {
     }
 };
 
-// --- tests ---
-
 test "reader zoom levels clamp cleanly within bounds" {
     const r = ReaderScreen{};
     try std.testing.expectEqual(@as(u16, 100), r.currentZoom());

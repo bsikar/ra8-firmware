@@ -54,8 +54,6 @@ pub export fn unarch_mem_read(
     return n;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 const null_mem = unarch_mem_t{ .base = null, .len = 4 };

@@ -121,8 +121,6 @@ pub fn toBinary64(mantissa: u64, scale: i32, negative: bool) Refusal!f64 {
     return binary64.encode(quotient, exponent, negative, class) catch Refusal.OutOfRange;
 }
 
-// --- tests ---
-
 fn expectExact(expected: f64, mantissa: u64, scale: i32, negative: bool) !void {
     const actual = try toBinary64(mantissa, scale, negative);
     try std.testing.expectEqual(@as(u64, @bitCast(expected)), @as(u64, @bitCast(actual)));

@@ -400,8 +400,6 @@ pub fn book_chunked_validate_strict(
     return prod.book_chunked_validate_strict(rd, chunk, chunk_cap, scratch, scratch_cap, out_header);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 // ---- Stub of the strict validator seam (book_stream.c, stays C) -----------

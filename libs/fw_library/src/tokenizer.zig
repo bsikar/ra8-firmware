@@ -540,8 +540,6 @@ pub fn extractSnippet(
     };
 }
 
-// --- tests ---
-
 test "tokenizer emits Latin prefix2, trigrams, and CJK bigrams without collisions" {
     var tok = Tokenizer.init("Quantum 東京駅前");
     var keys: [16]u64 = undefined;

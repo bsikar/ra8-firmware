@@ -68,8 +68,6 @@ fn fuzzOne(data: []const u8) void {
     }
 }
 
-// --- tests ---
-
 test "fw_fs corpus seeds replay safely across FAT/exFAT/GPT mount and file open" {
     for (fuzz_corpus.fw_fs) |seed| {
         fuzzOne(seed);

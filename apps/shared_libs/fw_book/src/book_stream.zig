@@ -543,8 +543,6 @@ pub fn book_validate_stream_strict(
     return err;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const k_stream_hdr_crc: usize = 96;

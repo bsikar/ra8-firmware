@@ -116,8 +116,6 @@ comptime {
     std.debug.assert(@offsetOf(Slab, "free_count") == @sizeOf(usize) + 12);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

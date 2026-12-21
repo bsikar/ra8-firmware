@@ -73,8 +73,6 @@ pub fn writeOutcome(stream_err: u16, written: u32, frame_bytes: u32) u16 {
     return if (written == frame_bytes) err.ok else err.invalid_size;
 }
 
-// --- tests ---
-
 const core = @This();
 
 test "the C record layouts are what the header describes" {

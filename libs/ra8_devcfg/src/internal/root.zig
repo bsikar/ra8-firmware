@@ -340,8 +340,6 @@ pub fn signToken(
     return true;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

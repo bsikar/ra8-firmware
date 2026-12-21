@@ -153,8 +153,6 @@ pub fn capacityFits(capacity: u32, frame_bytes: u32) bool {
     return capacity >= frame_bytes;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

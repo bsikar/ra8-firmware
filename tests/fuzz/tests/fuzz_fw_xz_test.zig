@@ -39,8 +39,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzBcjAndVli(data);
 }
 
-// --- tests ---
-
 test "fw_xz corpus seeds replay safely under bounded dictionary and iteration caps" {
     for (fuzz_corpus.fw_xz) |seed| {
         fuzzOne(seed);

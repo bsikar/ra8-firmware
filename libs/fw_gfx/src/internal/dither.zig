@@ -112,8 +112,6 @@ pub fn packTile(
     }
 }
 
-// --- tests ---
-
 const dither_self = @This();
 
 test "dither constants match the C enums" {

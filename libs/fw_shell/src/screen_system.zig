@@ -615,8 +615,6 @@ pub const PasscodeLockScreen = struct {
     }
 };
 
-// --- tests ---
-
 test "passcode lock tracks digits and rejects wrong pin without system service" {
     var lock_screen = PasscodeLockScreen{};
     const empty_services = ServiceBundle{};

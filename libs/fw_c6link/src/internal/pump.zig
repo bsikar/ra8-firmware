@@ -121,8 +121,6 @@ pub fn run(port: anytype, max_transactions: u16, stats: *Stats) Outcome {
     return if (stats.transfers == 0) .timeout else .ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 const Frame = frame.Frame;

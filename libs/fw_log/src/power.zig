@@ -296,8 +296,6 @@ pub const Governor = struct {
     }
 };
 
-// --- tests ---
-
 const HookRecorder = struct {
     allow_prepare: bool = true,
     entered: [8]PowerState = @splat(.active),

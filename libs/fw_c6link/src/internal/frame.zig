@@ -237,8 +237,6 @@ pub fn classify(rx: []const u8) Class {
     return .bad_checksum;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 /// A transaction buffer, the only size the header writer accepts.
