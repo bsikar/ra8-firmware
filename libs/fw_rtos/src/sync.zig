@@ -108,6 +108,10 @@ pub fn Semaphore(comptime cfg: KernelConfig) type {
                 cfg_mod.exitCritical(irq);
                 return RtosError.NotStarted;
             };
+            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.InvalidState;
+            }
             self.kernel.blockCurrentOn(.blocked_semaphore, &self.wait_head, timeout_ticks) catch |err| {
                 cfg_mod.exitCritical(irq);
                 return err;
@@ -118,6 +122,7 @@ pub fn Semaphore(comptime cfg: KernelConfig) type {
                 const wr = self.kernel.tcbs[tid].wait_result;
                 if (wr == .timed_out) return RtosError.TimedOut;
                 if (wr == .aborted) return RtosError.WaitAborted;
+                if (wr == .none) return RtosError.InvalidState;
             }
         }
 
@@ -213,6 +218,10 @@ pub fn EventFlags(comptime cfg: KernelConfig) type {
             tcb.wait_event_clear = auto_clear;
             tcb.wait_event_matched = 0;
 
+            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.InvalidState;
+            }
             self.kernel.blockCurrentOn(.blocked_event_flags, &self.wait_head, timeout_ticks) catch |err| {
                 cfg_mod.exitCritical(irq);
                 return err;
@@ -223,6 +232,7 @@ pub fn EventFlags(comptime cfg: KernelConfig) type {
                 const wr = tcb.wait_result;
                 if (wr == .timed_out) return RtosError.TimedOut;
                 if (wr == .aborted) return RtosError.WaitAborted;
+                if (wr == .none) return RtosError.InvalidState;
                 return tcb.wait_event_matched;
             }
             return 0;
@@ -345,6 +355,10 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.QueueFull;
                 }
+                if (irq != 0) {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.InvalidState;
+                }
                 const tid = self.kernel.currentThread() orelse {
                     cfg_mod.exitCritical(irq);
                     return RtosError.NotStarted;
@@ -358,6 +372,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                 const wr = self.kernel.tcbs[tid].wait_result;
                 if (wr == .timed_out) return RtosError.TimedOut;
                 if (wr == .aborted) return RtosError.WaitAborted;
+                if (wr == .none) return RtosError.InvalidState;
             }
         }
 
@@ -387,6 +402,10 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.QueueEmpty;
                 }
+                if (irq != 0) {
+                    cfg_mod.exitCritical(irq);
+                    return RtosError.InvalidState;
+                }
                 const tid = self.kernel.currentThread() orelse {
                     cfg_mod.exitCritical(irq);
                     return RtosError.NotStarted;
@@ -400,6 +419,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                 const wr = self.kernel.tcbs[tid].wait_result;
                 if (wr == .timed_out) return RtosError.TimedOut;
                 if (wr == .aborted) return RtosError.WaitAborted;
+                if (wr == .none) return RtosError.InvalidState;
             }
         }
 

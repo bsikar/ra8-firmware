@@ -59,14 +59,20 @@ const Hw = struct {
 var s_gate: mstp.Gate = .{};
 
 export fn ra8_mstp_init() u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return mstp.init(Hw{}, &s_gate);
 }
 
 export fn ra8_mstp_enable(id: u16) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return mstp.enable(Hw{}, &s_gate, id);
 }
 
 export fn ra8_mstp_disable(id: u16) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return mstp.disable(Hw{}, &s_gate, id);
 }
 

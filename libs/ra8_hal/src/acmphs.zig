@@ -115,6 +115,8 @@ export fn ra8_acmphs_clear_status(channel: u8) u16 {
 }
 
 export fn ra8_acmphs_attach_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     handler = fn_ptr;
     handler_ctx = ctx;
     return common.k_ra8_ok;

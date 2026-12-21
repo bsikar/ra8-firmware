@@ -141,10 +141,10 @@ const tx = struct {
     extern fn fw_os_uptime_ms() callconv(.c) u32;
 
     fn fwOsPriority(priority: u32) u32 {
-        if (priority <= 3) return priority;
         if (priority <= 8) return 3;
         if (priority <= 16) return 2;
-        return 1;
+        if (priority < 31) return 1;
+        return 0;
     }
 
     pub fn mutexWaitOption(has_current_thread: bool) c_ulong {

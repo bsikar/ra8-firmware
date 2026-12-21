@@ -266,12 +266,18 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 return;
                             };
                         }
-                        const req_ptr: *const AppRequestFrame = @ptrFromInt(frame.r1);
+                        if (frame.r1 == 0 or (frame.r1 % @alignOf(AppRequestFrame)) != 0) {
+                            frame.r0 = @bitCast(@as(i32, -3));
+                            return;
+                        }
+                        var req: AppRequestFrame = undefined;
+                        const req_bytes: [*]const u8 = @ptrFromInt(frame.r1);
+                        @memcpy(std.mem.asBytes(&req), req_bytes[0..@sizeOf(AppRequestFrame)]);
                         const handler = mgr.app_request_handler orelse {
                             frame.r0 = @bitCast(@as(i32, -6));
                             return;
                         };
-                        const rc = handler(tcb.module_id, req_ptr.request, req_ptr.arg0, req_ptr.arg1, req_ptr.arg2);
+                        const rc = handler(tcb.module_id, req.request, req.arg0, req.arg1, req.arg2);
                         frame.r0 = @bitCast(rc);
                         return;
                     }
@@ -293,6 +299,10 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 frame.r0 = @bitCast(@as(i32, -6));
                                 return;
                             };
+                            if (frame.r2 == 0 and frame.r3 > 0) {
+                                frame.r0 = @bitCast(@as(i32, -3));
+                                return;
+                            }
                             const src: [*]const u8 = @ptrFromInt(frame.r2);
                             frame.r0 = @bitCast(qt.send(qt.ctx, frame.r1, src, frame.r3));
                         },
@@ -301,6 +311,10 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 frame.r0 = @bitCast(@as(i32, -6));
                                 return;
                             };
+                            if (frame.r2 == 0 and frame.r3 > 0) {
+                                frame.r0 = @bitCast(@as(i32, -3));
+                                return;
+                            }
                             const dst: [*]u8 = @ptrFromInt(frame.r2);
                             frame.r0 = @bitCast(qt.receive(qt.ctx, frame.r1, dst, frame.r3));
                         },
@@ -309,8 +323,15 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 frame.r0 = @bitCast(@as(i32, -6));
                                 return;
                             };
-                            const out: *QueueInfo = @ptrFromInt(frame.r2);
-                            frame.r0 = @bitCast(qt.info_get(qt.ctx, frame.r1, out));
+                            if (frame.r2 == 0 or (frame.r2 % @alignOf(QueueInfo)) != 0) {
+                                frame.r0 = @bitCast(@as(i32, -3));
+                                return;
+                            }
+                            var local_info: QueueInfo = .{};
+                            const rc = qt.info_get(qt.ctx, frame.r1, &local_info);
+                            const out_bytes: [*]u8 = @ptrFromInt(frame.r2);
+                            @memcpy(out_bytes[0..@sizeOf(QueueInfo)], std.mem.asBytes(&local_info));
+                            frame.r0 = @bitCast(rc);
                         },
                         else => {
                             frame.r0 = if (kind == .ticks and res.status == 0) res.value else @bitCast(res.status);

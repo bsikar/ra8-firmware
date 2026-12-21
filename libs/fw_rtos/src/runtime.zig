@@ -739,7 +739,7 @@ pub export fn _tx_thread_system_suspend(thread_opt: ?*TxThread) callconv(.c) voi
     }
     tp.tx_thread_suspending = 0;
     const ticks = waitTicks(tp.tx_thread_timer.tx_timer_internal_remaining_ticks);
-    if (ticks == cfg_mod.no_wait) {
+    if (ticks == cfg_mod.no_wait or irq != 0) {
         cfg_mod.exitCritical(irq);
         if (tp.tx_thread_suspend_cleanup) |cleanup| {
             cleanup(tp, tp.ra8_suspend_seq);

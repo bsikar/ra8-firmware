@@ -329,6 +329,19 @@ fn tickThreadLoop(_: ?*anyopaque) callconv(.c) ?*anyopaque {
         s_ticks += 1;
         _tx_timer_system_clock +%= 1;
 
+        const TimerDue = struct { cb: *const fn (ULONG) callconv(.c) void, param: ULONG };
+        const ThreadDue = struct {
+            tp: *TxThread,
+            cleanup: ?*const fn (*TxThread, ULONG) callconv(.c) void,
+            seq: ULONG,
+            tcb: ?*const fn (ULONG) callconv(.c) void,
+            param: ULONG,
+        };
+        var due_timers: [max_timers]TimerDue = undefined;
+        var due_timer_n: usize = 0;
+        var due_threads: [max_threads]ThreadDue = undefined;
+        var due_thread_n: usize = 0;
+
         for (s_timers) |tm_opt| {
             const tm = tm_opt orelse continue;
             if (tm.tx_timer_id != TX_TIMER_ID or tm.ra8_slot == 0) continue;
@@ -343,7 +356,10 @@ fn tickThreadLoop(_: ?*anyopaque) callconv(.c) ?*anyopaque {
                 } else {
                     tm.ra8_slot = 0;
                 }
-                if (cb) |f| f(param);
+                if (cb) |f| {
+                    due_timers[due_timer_n] = .{ .cb = f, .param = param };
+                    due_timer_n += 1;
+                }
             }
         }
 
@@ -353,18 +369,29 @@ fn tickThreadLoop(_: ?*anyopaque) callconv(.c) ?*anyopaque {
             if (sl.suspend_timeout_armed and s_ticks >= sl.suspend_until) {
                 sl.suspend_timeout_armed = false;
                 tp.tx_thread_timer.tx_timer_internal_remaining_ticks = 0;
-                if (tp.tx_thread_suspend_cleanup) |cleanup| {
-                    tp.tx_thread_suspend_cleanup = null;
-                    cleanup(tp, tp.ra8_suspend_seq);
-                }
-                if (tp.tx_thread_timer.tx_timer_internal_timeout_function) |tcb| {
-                    tcb(tp.tx_thread_timer.tx_timer_internal_timeout_param);
-                }
+                const cleanup = tp.tx_thread_suspend_cleanup;
+                if (cleanup != null) tp.tx_thread_suspend_cleanup = null;
+                due_threads[due_thread_n] = .{
+                    .tp = tp,
+                    .cleanup = cleanup,
+                    .seq = tp.ra8_suspend_seq,
+                    .tcb = tp.tx_thread_timer.tx_timer_internal_timeout_function,
+                    .param = tp.tx_thread_timer.tx_timer_internal_timeout_param,
+                };
+                due_thread_n += 1;
             }
         }
 
         lockNotify();
         lockRestore(prev);
+
+        for (due_timers[0..due_timer_n]) |dt| {
+            dt.cb(dt.param);
+        }
+        for (due_threads[0..due_thread_n]) |dt| {
+            if (dt.cleanup) |cleanup| cleanup(dt.tp, dt.seq);
+            if (dt.tcb) |tcb| tcb(dt.param);
+        }
     }
 }
 

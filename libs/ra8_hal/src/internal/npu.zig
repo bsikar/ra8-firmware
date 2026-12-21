@@ -272,7 +272,7 @@ pub fn irqArm(ops: anytype, st: *State) u16 {
         ops.err("npu_irq_arm: no job submitted");
         return invalid_state;
     }
-    st.irq_state = .armed;
+    @atomicStore(IrqState, &st.irq_state, .armed, .release);
     return ok;
 }
 
@@ -280,9 +280,9 @@ pub fn irqHandler(hw: anytype, ops: anytype, st: *State) void {
     var status = NpuStatus{};
     if (readStatus(hw, ops, st, &status) == ok) {
         if (status.fault) {
-            st.irq_state = .fault;
+            @atomicStore(IrqState, &st.irq_state, .fault, .release);
         } else if (status.cmd_end) {
-            st.irq_state = .done;
+            @atomicStore(IrqState, &st.irq_state, .done, .release);
         }
     }
     _ = clearIrq(hw, ops, st);
@@ -293,20 +293,43 @@ pub fn waitIrq(ops: anytype, st: *const State) u16 {
         ops.err("npu_wait_irq: not initialized");
         return not_initialized;
     }
-    if (st.irq_state == .idle) {
+    if (@atomicLoad(IrqState, &st.irq_state, .acquire) == .idle) {
         ops.err("npu_wait_irq: not armed");
         return invalid_state;
     }
-    const vol_ptr: *const volatile IrqState = &st.irq_state;
+    const builtin = @import("builtin");
+    const on_arm = comptime (builtin.os.tag == .freestanding and builtin.cpu.arch.isArm());
     var i: u32 = 0;
     while (i < job_poll_iters) : (i += 1) {
-        const cur = vol_ptr.*;
-        if (cur == .done) return ok;
+        const saved: u32 = if (on_arm) blk: {
+            const p = asm volatile ("mrs %[r], primask"
+                : [r] "=r" (-> u32),
+            );
+            asm volatile ("cpsid i" ::: .{ .memory = true });
+            break :blk p;
+        } else 0;
+        const cur = @atomicLoad(IrqState, &st.irq_state, .acquire);
+        if (cur == .done) {
+            if (on_arm) asm volatile ("msr primask, %[s]"
+                :
+                : [s] "r" (saved),
+                : .{ .memory = true });
+            return ok;
+        }
         if (cur == .fault) {
+            if (on_arm) asm volatile ("msr primask, %[s]"
+                :
+                : [s] "r" (saved),
+                : .{ .memory = true });
             ops.err("npu_wait_irq: fault latched");
             return hw_error;
         }
+        if (on_arm) asm volatile ("dsb sy" ::: .{ .memory = true });
         ops.wfi();
+        if (on_arm) asm volatile ("msr primask, %[s]"
+            :
+            : [s] "r" (saved),
+            : .{ .memory = true });
     }
     return hw_timeout;
 }

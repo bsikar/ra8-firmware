@@ -232,6 +232,10 @@ fn waitCommitDoneSram(limit: u32) linksection(sram_text) u16 {
 }
 
 fn programWindowSram(mram_addr: u32, src: [*]const u8, len: u32, world: u8) linksection(sram_text) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
+    const saved_prefetch = g_flash_rt.prefetch_on;
+
     setPrefetchInline(false);
     setHspModeInline(true);
     setProgramGateInline(world, true);
@@ -242,13 +246,13 @@ fn programWindowSram(mram_addr: u32, src: [*]const u8, len: u32, world: u8) link
         dst[i] = src[i];
     }
 
-    asm volatile ("" ::: .{ .memory = true });
+    common.dsb();
     mramReg16(flash.off_mrcflr).* = flash.mrcflr_key_flush;
 
     const err = waitCommitDoneSram(flash.busy_spin_limit);
     setProgramGateInline(world, false);
     setHspModeInline(false);
-    setPrefetchInline(true);
+    setPrefetchInline(saved_prefetch);
     return err;
 }
 
