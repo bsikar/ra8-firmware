@@ -339,7 +339,7 @@ pub const apps = [_]CrossApp{
     },
     .{
         .name = "webp_decode_demo",
-        .dir = "examples/ek_ra8d2/hw_pending/webp_decode_demo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/webp_decode_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "fw_webp", "ra8_board_ek_ra8d2" },
@@ -359,7 +359,7 @@ pub const apps = [_]CrossApp{
     },
     .{
         .name = "compress_demo",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/compress_demo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/compress_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_io", "fw_compress", "miniz", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },

@@ -274,10 +274,10 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_manga/inc"};
     } else if (std.mem.eql(u8, n, "test_app_translate_eval_e2e")) {
         e.extra_sources = &.{
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_core.zig",
-            "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_fixture.zig",
+            "../examples/ek_ra8d2/hw_validated/hil/translate_eval_e2e/src/translate_e2e_core.zig",
+            "../examples/ek_ra8d2/hw_validated/hil/translate_eval_e2e/src/translate_e2e_fixture.zig",
         };
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/translate_eval_e2e/inc"};
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/translate_eval_e2e/inc"};
     } else if (std.mem.eql(u8, n, "test_app_usb_cdc_echo")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/inc"};
     } else if (std.mem.eql(u8, n, "test_app_usb_printer_vendor")) {
@@ -288,8 +288,8 @@ fn applyTestOverrides(b: *std.Build, target: std.Build.ResolvedTarget, e: *TestE
         e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig"};
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/usb_role_flip/inc"};
     } else if (std.mem.eql(u8, n, "test_app_ereader_zoom")) {
-        e.extra_sources = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig"};
-        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/ereader_zoom/inc"};
+        e.extra_sources = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_zoom/src/ez_scene.zig"};
+        e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_validated/hil/ereader_zoom/inc"};
     } else if (std.mem.eql(u8, n, "test_app_blink_m33_hal")) {
         e.extra_include_dirs = &.{"../examples/ek_ra8d2/hw_pending/blink_m33_hal/inc"};
     }

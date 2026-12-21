@@ -438,7 +438,7 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         .name = "power_profiler",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/power_profiler",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/power_profiler",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "fw_power_profile", "ra8_board_ek_ra8d2" },

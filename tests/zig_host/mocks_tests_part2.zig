@@ -143,7 +143,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_translate_eval_e2e_test.zig",
         .zig_imports = &.{.{
             .name = "translate_e2e",
-            .root_source = "../examples/ek_ra8d2/hw_pending/translate_eval_e2e/src/translate_e2e_api.zig",
+            .root_source = "../examples/ek_ra8d2/hw_validated/hil/translate_eval_e2e/src/translate_e2e_api.zig",
         }},
     },
     .{

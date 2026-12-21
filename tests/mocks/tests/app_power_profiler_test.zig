@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: fw_power_profile init + cycle through 4 modes.
-//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/power_profiler/src/main.c.
+//! Mirrors examples/ek_ra8d2/hw_validated/hil/power_profiler/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");
