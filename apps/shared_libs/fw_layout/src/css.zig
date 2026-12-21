@@ -75,15 +75,17 @@ pub const Length = struct {
     pub const unset: Length = .{ .val_100 = 0, .unit = .none };
 
     pub noinline fn resolve(self: Length, font_px: i32, root_font_px: i32, ref_px: i32) i32 {
-        return switch (self.unit) {
+        const v: i64 = self.val_100;
+        const raw: i64 = switch (self.unit) {
             .none, .auto, .inherit => 0,
-            .px => @divTrunc(self.val_100 + (if (self.val_100 >= 0) @as(i32, 50) else @as(i32, -50)), 100),
-            .em => @divTrunc(self.val_100 * font_px + (if (self.val_100 >= 0) @as(i32, 50) else @as(i32, -50)), 100),
-            .rem => @divTrunc(self.val_100 * root_font_px + (if (self.val_100 >= 0) @as(i32, 50) else @as(i32, -50)), 100),
+            .px => @divTrunc(v + (if (v >= 0) @as(i64, 50) else @as(i64, -50)), 100),
+            .em => @divTrunc(v * @as(i64, font_px) + (if (v >= 0) @as(i64, 50) else @as(i64, -50)), 100),
+            .rem => @divTrunc(v * @as(i64, root_font_px) + (if (v >= 0) @as(i64, 50) else @as(i64, -50)), 100),
             // 1pt = 4/3 px
-            .pt => @divTrunc(self.val_100 * 4 + (if (self.val_100 >= 0) @as(i32, 150) else @as(i32, -150)), 300),
-            .pct => @divTrunc(self.val_100 * ref_px + (if (self.val_100 >= 0) @as(i32, 5000) else @as(i32, -5000)), 10000),
+            .pt => @divTrunc(v * 4 + (if (v >= 0) @as(i64, 150) else @as(i64, -150)), 300),
+            .pct => @divTrunc(v * @as(i64, ref_px) + (if (v >= 0) @as(i64, 5000) else @as(i64, -5000)), 10000),
         };
+        return @intCast(std.math.clamp(raw, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
     }
 };
 
@@ -688,8 +690,8 @@ pub fn parseColor(raw: []const u8) ?Color {
         if (it.next()) |a_str| {
             const len = parseLength(a_str);
             if (len.unit != .none and len.val_100 >= 0) {
-                const scaled = @divTrunc(len.val_100 * 255, 100);
-                a = @intCast(std.math.clamp(scaled, 0, 255));
+                const scaled = @divTrunc(@as(i64, len.val_100) * 255, 100);
+                a = @intCast(std.math.clamp(scaled, @as(i64, 0), @as(i64, 255)));
             }
         }
         return .{ .r = r, .g = g, .b = b, .a = a };

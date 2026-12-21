@@ -290,16 +290,19 @@ pub fn resolveImageSize(ctx: *const InlineContext, st: *const ComputedStyle, src
         0;
 
     if (w > 0 and h == 0 and intrinsic.w > 0) {
-        h = @max(1, @divTrunc(intrinsic.h * w, intrinsic.w));
+        const sh = @divTrunc(@as(i64, intrinsic.h) * @as(i64, w), @as(i64, intrinsic.w));
+        h = @intCast(std.math.clamp(sh, @as(i64, 1), @as(i64, std.math.maxInt(i32))));
     } else if (h > 0 and w == 0 and intrinsic.h > 0) {
-        w = @max(1, @divTrunc(intrinsic.w * h, intrinsic.h));
+        const sw = @divTrunc(@as(i64, intrinsic.w) * @as(i64, h), @as(i64, intrinsic.h));
+        w = @intCast(std.math.clamp(sw, @as(i64, 1), @as(i64, std.math.maxInt(i32))));
     } else if (w == 0 and h == 0) {
         w = intrinsic.w;
         h = intrinsic.h;
     }
 
     if (max_width > 0 and w > max_width and w > 0) {
-        h = @max(1, @divTrunc(h * max_width, w));
+        const sh = @divTrunc(@as(i64, h) * @as(i64, max_width), @as(i64, w));
+        h = @intCast(std.math.clamp(sh, @as(i64, 1), @as(i64, std.math.maxInt(i32))));
         w = max_width;
     }
     return .{ .w = @max(1, w), .h = @max(1, h) };

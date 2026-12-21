@@ -251,6 +251,7 @@ pub export fn fw_inflate_step(
 }
 
 var s_mem_decomp_storage: [k_tinfl_total_bytes]u8 align(8) = @splat(0);
+var s_mem_decomp_busy: std.atomic.Value(bool) = .init(false);
 
 pub export fn fw_inflate_mem(
     out_buf: ?*anyopaque,
@@ -261,6 +262,10 @@ pub export fn fw_inflate_mem(
 ) callconv(.c) usize {
     const out_ptr = out_buf orelse return TINFL_DECOMPRESS_MEM_TO_MEM_FAILED;
     const src_ptr = src_buf orelse return TINFL_DECOMPRESS_MEM_TO_MEM_FAILED;
+    if (s_mem_decomp_busy.cmpxchgStrong(false, true, .acquire, .monotonic) != null) {
+        return TINFL_DECOMPRESS_MEM_TO_MEM_FAILED;
+    }
+    defer s_mem_decomp_busy.store(false, .release);
 
     const state_ptr: *u32 = @ptrCast(@alignCast(&s_mem_decomp_storage));
     state_ptr.* = 0;
@@ -507,10 +512,20 @@ pub export fn fw_deflate_step(
             hdr_len = 2;
             c.zlib_hdr_written = true;
         }
-        c.adler.update(in_slice);
         var pos = hdr_len;
-        if (flush == TDEFL_FINISH) {
-            const body = c.deflater.finish(c.emit_buf[pos .. c.emit_buf.len - 4]) catch {
+        const max_chunk: usize = 16384;
+        const reserve_trailer: usize = if (flush == TDEFL_FINISH and (c.flags & TDEFL_WRITE_ZLIB_HEADER) != 0) 4 else 0;
+        const feed_slice = if (in_slice.len > max_chunk) in_slice[0..max_chunk] else in_slice;
+        c.adler.update(feed_slice);
+        if (feed_slice.len > 0) {
+            const body = c.deflater.update(feed_slice, c.emit_buf[pos .. c.emit_buf.len - reserve_trailer]) catch {
+                in_sz_ptr.* = 0;
+                return TDEFL_STATUS_PUT_BUF_FAILED;
+            };
+            pos += body;
+        }
+        if (flush == TDEFL_FINISH and feed_slice.len == in_slice.len) {
+            const body = c.deflater.finish(c.emit_buf[pos .. c.emit_buf.len - reserve_trailer]) catch {
                 in_sz_ptr.* = 0;
                 return TDEFL_STATUS_PUT_BUF_FAILED;
             };
@@ -520,13 +535,8 @@ pub export fn fw_deflate_step(
                 pos += 4;
             }
             c.finished = true;
-        } else {
-            const body = c.deflater.update(in_slice, c.emit_buf[pos..]) catch {
-                in_sz_ptr.* = 0;
-                return TDEFL_STATUS_PUT_BUF_FAILED;
-            };
-            pos += body;
         }
+        in_sz_ptr.* = feed_slice.len;
         c.pending_pos = 0;
         c.pending_len = pos;
     } else {
