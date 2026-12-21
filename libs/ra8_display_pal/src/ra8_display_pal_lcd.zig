@@ -29,8 +29,15 @@ const fw_core = @import("fw_core");
 const hal_abi = @import("ra8_hal").abi;
 const board_abi = @import("ra8_board_ek_ra8d2").abi;
 const ra8_log_emit_error = fw_core.log.emitError;
-const ra8_board_lcd_panel_power_on = board_abi.ra8_board_lcd_panel_power_on;
-const ra8_board_glcdc_init = board_abi.ra8_board_glcdc_init;
+fn narrowErr(rc: u32) u16 {
+    return std.math.cast(u16, rc) orelse core.err_invalid_arg;
+}
+fn ra8_board_lcd_panel_power_on() u16 {
+    return narrowErr(board_abi.ra8_board_lcd_panel_power_on());
+}
+fn ra8_board_glcdc_init(fmt: u8) u16 {
+    return narrowErr(board_abi.ra8_board_glcdc_init(fmt));
+}
 const ra8_delay_ms = fw_core.time.delayMs;
 fn ra8_glcdc_init(cfg: *const GlcdcConfig) u16 {
     return hal_abi.ra8_glcdc_init(cfg);
@@ -146,7 +153,8 @@ fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
     err = ra8_glcdc_start(true);
     if (err != core.err_ok) return err;
 
-    return ra8_glcdc_layer1_show(@intFromPtr(cfg.framebuffer));
+    const fb_addr = std.math.cast(u32, @intFromPtr(cfg.framebuffer)) orelse return core.err_invalid_arg;
+    return ra8_glcdc_layer1_show(fb_addr);
 }
 
 fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {

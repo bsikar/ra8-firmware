@@ -99,7 +99,7 @@ fn internalCopyName(
     }
     const rfn = rar.read orelse return 0;
     const got = rfn(rar.ctx, name_abs, nb, want);
-    return @intCast(got);
+    return @intCast(@min(got, want));
 }
 
 fn internalRar4File(
@@ -132,9 +132,10 @@ fn internalRar4File(
     out.method = if (method == k_rar4_method_stor) t.k_ra8_rar_method_store else t.k_ra8_rar_method_compressed;
     out.pack_size = pack;
     out.unp_size = unp;
-    out.data_off = off +% @as(u64, hsize);
-    out.next_off = out.data_off +% pack;
-    out.name_len = internalCopyName(rar, off + @as(u64, pos), scratch, n, pos, namesz, nbuf, ncap);
+    out.data_off = std.math.add(u64, off, @as(u64, hsize)) catch return false;
+    out.next_off = std.math.add(u64, out.data_off, pack) catch return false;
+    const name_off = std.math.add(u64, off, @as(u64, pos)) catch return false;
+    out.name_len = internalCopyName(rar, name_off, scratch, n, pos, namesz, nbuf, ncap);
     return true;
 }
 
@@ -238,7 +239,8 @@ fn internalRar5Block(
     var hsize: u64 = 0;
     if (!internalVint(&scratch, n, &pos, &hsize)) return t.k_ra8_err_validation_failed;
 
-    const data_off = off +% @as(u64, pos) +% hsize;
+    const hdr_off = std.math.add(u64, off, @as(u64, pos)) catch return t.k_ra8_err_validation_failed;
+    const data_off = std.math.add(u64, hdr_off, hsize) catch return t.k_ra8_err_validation_failed;
     var htype: u64 = 0;
     var hflags: u64 = 0;
     if (!internalVint(&scratch, n, &pos, &htype)) return t.k_ra8_err_validation_failed;
@@ -252,7 +254,7 @@ fn internalRar5Block(
     if ((hflags & k_rar5_hflag_data) != 0) {
         if (!internalVint(&scratch, n, &pos, &dsize)) return t.k_ra8_err_validation_failed;
     }
-    out.next_off = data_off +% dsize;
+    out.next_off = std.math.add(u64, data_off, dsize) catch return t.k_ra8_err_validation_failed;
     if (htype == k_rar5_type_file) {
         if (!internalRar5File(rar, off, &scratch, n, pos, data_off, dsize, nbuf, ncap, out)) {
             return t.k_ra8_err_validation_failed;

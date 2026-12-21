@@ -59,13 +59,17 @@ fn checkOutput(data: [*]const u8, size: usize, out_stride: usize, out_capacity: 
     const info = fw_webp_get_info(data, size, w, h);
     if (info != ok) return info;
 
-    const min_stride: usize = @as(usize, w.*) * bytes_per_px;
-    if (out_stride < min_stride or @as(usize, h.*) * out_stride > out_capacity) {
-        logError("output buffer too small");
-        return err_range_check_failed;
-    }
     if (out_stride > std.math.maxInt(c_int)) {
         logError("output stride exceeds INT_MAX");
+        return err_range_check_failed;
+    }
+    const min_stride: usize = @as(usize, w.*) * bytes_per_px;
+    const needed = std.math.mul(usize, @as(usize, h.*), out_stride) catch {
+        logError("output buffer size overflows");
+        return err_range_check_failed;
+    };
+    if (out_stride < min_stride or needed > out_capacity) {
+        logError("output buffer too small");
         return err_range_check_failed;
     }
     return ok;

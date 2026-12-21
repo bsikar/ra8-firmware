@@ -24,6 +24,12 @@ pub fn shFit(dst: []u8, src: [*:0]const u8, max_chars: i32) void {
         dst[len] = 0;
         return;
     }
+    if (dst.len < k_sh_ellipsis_min + 1) {
+        const keep_short = dst.len - 1;
+        sh.cBytesCopy(dst.ptr, src, keep_short);
+        dst[keep_short] = 0;
+        return;
+    }
     const keep: usize = if (limit < k_sh_ellipsis_min) 0 else limit - k_sh_ellipsis_min;
     sh.cBytesCopy(dst.ptr, src, keep);
     dst[keep] = '.';
@@ -46,7 +52,7 @@ pub fn shFmtUint(dst: []u8, start_pos: usize, value: u32) usize {
         v /= sh.k_sh_dec_base;
     }
     var k: usize = 0;
-    while (k < n) : (k += 1) {
+    while (k < n and pos < dst.len) : (k += 1) {
         dst[pos] = tmp[n - 1 - k];
         pos += 1;
     }

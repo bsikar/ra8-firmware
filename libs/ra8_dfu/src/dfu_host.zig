@@ -70,6 +70,10 @@ fn entry(mode: session.Mode, host_speed: hal.Speed, img: ?[*]const u8, img_len: 
         out.last_err = Err.invalid_arg.raw();
         return Err.invalid_arg.raw();
     }
+    if ((img_len / proto.Session.transfer_size) > std.math.maxInt(u16)) {
+        out.last_err = Err.invalid_size.raw();
+        return Err.invalid_size.raw();
+    }
 
     var report = session.Report{};
     const image = image_ptr[0..img_len];

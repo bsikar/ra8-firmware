@@ -134,8 +134,11 @@ pub export fn _tx_byte_allocate(
     if (!bytePoolValid(bp)) return TX_POOL_ERROR;
     if (memory_size == 0) return TX_SIZE_ERROR;
 
-    const req_payload = std.mem.alignForward(usize, @max(@as(usize, @intCast(memory_size)), 8), @alignOf(ChunkHdr));
-    const need_total = @sizeOf(ChunkHdr) + req_payload;
+    const mem_sz = std.math.cast(usize, memory_size) orelse return TX_SIZE_ERROR;
+    const min_payload = @max(mem_sz, 8);
+    if (min_payload > std.math.maxInt(usize) - (@alignOf(ChunkHdr) - 1)) return TX_SIZE_ERROR;
+    const req_payload = std.mem.alignForward(usize, min_payload, @alignOf(ChunkHdr));
+    const need_total = std.math.add(usize, @sizeOf(ChunkHdr), req_payload) catch return TX_SIZE_ERROR;
     var waited: u32 = 0;
 
     while (true) {
@@ -253,7 +256,8 @@ const BlockHdr = extern struct {
     next: ?[*]u8,
 };
 
-const block_magic: usize = 0x5A42_4C4B;
+const block_magic_free: usize = 0x5A42_4C4B;
+const block_magic_used: usize = 0x5A42_4C55;
 
 fn blockPoolValid(bp: *TxBlockPool) bool {
     return bp.tx_block_pool_id == TX_BLOCK_POOL_ID and bp.ra8_magic == RA8_MAGIC;
@@ -272,14 +276,18 @@ pub export fn _tx_block_pool_create(
     if (block_size == 0) return TX_SIZE_ERROR;
 
     const align_sz = @alignOf(BlockHdr);
-    const payload_aligned = std.mem.alignForward(usize, @as(usize, @intCast(block_size)), align_sz);
-    const stride = @sizeOf(BlockHdr) + payload_aligned;
+    const blk_sz = std.math.cast(usize, block_size) orelse return TX_SIZE_ERROR;
+    const pool_sz = std.math.cast(usize, pool_size) orelse return TX_SIZE_ERROR;
+    if (blk_sz > std.math.maxInt(usize) - (align_sz - 1)) return TX_SIZE_ERROR;
+    const payload_aligned = std.mem.alignForward(usize, blk_sz, align_sz);
+    const stride = std.math.add(usize, @sizeOf(BlockHdr), payload_aligned) catch return TX_SIZE_ERROR;
     const raw_addr = @intFromPtr(raw_start);
+    if (raw_addr > std.math.maxInt(usize) - (align_sz - 1)) return TX_SIZE_ERROR;
     const aligned_addr = std.mem.alignForward(usize, raw_addr, align_sz);
     const delta = aligned_addr - raw_addr;
-    if (pool_size <= delta + stride) return TX_SIZE_ERROR;
+    if (pool_sz <= delta or pool_sz - delta < stride) return TX_SIZE_ERROR;
 
-    const count = (@as(usize, @intCast(pool_size)) - delta) / stride;
+    const count = (pool_sz - delta) / stride;
     if (count == 0) return TX_SIZE_ERROR;
 
     bp.* = .{};
@@ -298,7 +306,7 @@ pub export fn _tx_block_pool_create(
         i -= 1;
         const blk_addr = aligned_addr + i * stride;
         const hdr: *BlockHdr = @ptrFromInt(blk_addr);
-        hdr.* = .{ .magic = block_magic, .pool = bp, .next = head };
+        hdr.* = .{ .magic = block_magic_free, .pool = bp, .next = head };
         head = @ptrFromInt(blk_addr);
     }
     bp.tx_block_pool_available_list = head;
@@ -349,8 +357,9 @@ pub export fn _tx_block_allocate(
         return TX_NO_MEMORY;
     };
     const hdr: *BlockHdr = @ptrCast(@alignCast(head));
-    if (hdr.magic != block_magic) return TX_POOL_ERROR;
+    if (hdr.magic != block_magic_free) return TX_POOL_ERROR;
     bp.tx_block_pool_available_list = hdr.next;
+    hdr.magic = block_magic_used;
     hdr.next = null;
     bp.tx_block_pool_available -= 1;
     out.* = @ptrFromInt(@intFromPtr(head) + @sizeOf(BlockHdr));
@@ -369,14 +378,26 @@ pub export fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
     const ptr = block_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(BlockHdr)) return TX_PTR_ERROR;
+    const hdr_addr = addr - @sizeOf(BlockHdr);
+    if ((hdr_addr % @alignOf(BlockHdr)) != 0) return TX_PTR_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
-    const hdr: *BlockHdr = @ptrFromInt(addr - @sizeOf(BlockHdr));
-    if (hdr.magic != block_magic) return TX_PTR_ERROR;
+    const hdr: *BlockHdr = @ptrFromInt(hdr_addr);
+    if (hdr.magic != block_magic_used) return TX_PTR_ERROR;
     const bp = hdr.pool orelse return TX_PTR_ERROR;
     if (!blockPoolValid(bp)) return TX_PTR_ERROR;
+    const start_ptr = bp.tx_block_pool_start orelse return TX_PTR_ERROR;
+    const start_addr = @intFromPtr(start_ptr);
+    const total_bytes = std.math.cast(usize, bp.tx_block_pool_size) orelse return TX_PTR_ERROR;
+    if (hdr_addr < start_addr or hdr_addr - start_addr >= total_bytes) return TX_PTR_ERROR;
+    const blk_sz = std.math.cast(usize, bp.tx_block_pool_block_size) orelse return TX_PTR_ERROR;
+    const payload_aligned = std.mem.alignForward(usize, blk_sz, @alignOf(BlockHdr));
+    const stride = std.math.add(usize, @sizeOf(BlockHdr), payload_aligned) catch return TX_PTR_ERROR;
+    if (((hdr_addr - start_addr) % stride) != 0) return TX_PTR_ERROR;
+    if (bp.tx_block_pool_available >= bp.tx_block_pool_total) return TX_PTR_ERROR;
+    hdr.magic = block_magic_free;
     hdr.next = bp.tx_block_pool_available_list;
-    bp.tx_block_pool_available_list = @ptrFromInt(addr - @sizeOf(BlockHdr));
+    bp.tx_block_pool_available_list = @ptrFromInt(hdr_addr);
     bp.tx_block_pool_available += 1;
     return TX_SUCCESS;
 }

@@ -197,7 +197,7 @@ pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i3
         (@as(u16, flat[AclLayout.off_handle_hi]) << 8);
     const len: u16 = @as(u16, flat[AclLayout.off_len_lo]) |
         (@as(u16, flat[AclLayout.off_len_hi]) << 8);
-    if (len + AclLayout.header_len > total) {
+    if (len > total - AclLayout.header_len) {
         return -1;
     }
 

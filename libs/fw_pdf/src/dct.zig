@@ -222,7 +222,7 @@ fn parseDqt(dec: *Decoder, seg: []const u8) PdfError!void {
         i += 1;
         const prec = pq_tq >> 4;
         const tid = pq_tq & 0x0F;
-        if (tid >= 4 or prec > 1) return PdfError.InvalidImage;
+        if (tid >= 4 or prec != 0) return PdfError.InvalidImage;
         const need: usize = if (prec == 0) 64 else 128;
         if (i + need > seg.len) return PdfError.InvalidImage;
         for (0..64) |k| {
@@ -314,8 +314,9 @@ fn decodeBlock(dec: *Decoder, comp_idx: usize, br: *JpegBitReader, pixels: *[64]
     const dc_cat = try dec.dc_tables[comp.dc_id].decode(br);
     if (dc_cat > 15) return PdfError.CorruptStream;
     const dc_diff = try br.receiveExtend(@intCast(dc_cat));
-    comp.dc_pred +|= dc_diff;
-    coeffs[0] = @floatFromInt(comp.dc_pred * @as(i32, qt[0]));
+    comp.dc_pred = std.math.add(i32, comp.dc_pred, dc_diff) catch return PdfError.CorruptStream;
+    const dc_val = std.math.mul(i32, comp.dc_pred, @as(i32, qt[0])) catch return PdfError.CorruptStream;
+    coeffs[0] = @floatFromInt(dc_val);
 
     var k: usize = 1;
     while (k < 64) {

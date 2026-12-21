@@ -452,7 +452,8 @@ pub export fn fw_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u
     const zip = pZip orelse return null;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return null;
     const rs: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return null));
-    const entry = rs.reader.entryAt(@intCast(file_index), &rs.name_buf) catch return null;
+    const idx16 = std.math.cast(u16, file_index) orelse return null;
+    const entry = rs.reader.entryAt(idx16, &rs.name_buf) catch return null;
     if ((entry.flags & zf.Flags.encrypted) != 0) {
         zip.m_last_error = MZ_ZIP_UNSUPPORTED_ENCRYPTION;
         return null;
@@ -708,7 +709,10 @@ pub export fn fw_zip_writer_add_mem_ex_v2(
         }
     }
 
-    const local_off: u32 = @intCast(st.data.len);
+    const local_off: u32 = std.math.cast(u32, st.data.len) orelse {
+        zip.m_last_error = MZ_ZIP_INVALID_PARAMETER;
+        return MZ_FALSE;
+    };
     const ver_needed: u16 = if (method == .deflate) zf.version_needed_deflate else zf.version_needed_store;
     const dos_date: u16 = 0x0021;
 
@@ -720,8 +724,16 @@ pub export fn fw_zip_writer_add_mem_ex_v2(
     zf.writeU16Le(&lfh, 10, 0);
     zf.writeU16Le(&lfh, 12, dos_date);
     zf.writeU32Le(&lfh, 14, entry_crc);
-    zf.writeU32Le(&lfh, 18, @intCast(payload.len));
-    zf.writeU32Le(&lfh, 22, @intCast(src.len));
+    const payload_u32 = std.math.cast(u32, payload.len) orelse {
+        zip.m_last_error = MZ_ZIP_INVALID_PARAMETER;
+        return MZ_FALSE;
+    };
+    const src_u32 = std.math.cast(u32, src.len) orelse {
+        zip.m_last_error = MZ_ZIP_INVALID_PARAMETER;
+        return MZ_FALSE;
+    };
+    zf.writeU32Le(&lfh, 18, payload_u32);
+    zf.writeU32Le(&lfh, 22, src_u32);
     zf.writeU16Le(&lfh, 26, @intCast(name.len));
     zf.writeU16Le(&lfh, 28, @intCast(local_extra.len));
 
@@ -739,8 +751,8 @@ pub export fn fw_zip_writer_add_mem_ex_v2(
     zf.writeU16Le(&cdh, 12, 0);
     zf.writeU16Le(&cdh, 14, dos_date);
     zf.writeU32Le(&cdh, 16, entry_crc);
-    zf.writeU32Le(&cdh, 20, @intCast(payload.len));
-    zf.writeU32Le(&cdh, 24, @intCast(src.len));
+    zf.writeU32Le(&cdh, 20, payload_u32);
+    zf.writeU32Le(&cdh, 24, src_u32);
     zf.writeU16Le(&cdh, 28, @intCast(name.len));
     zf.writeU16Le(&cdh, 30, @intCast(central_extra.len));
     zf.writeU16Le(&cdh, 32, @intCast(comment.len));
@@ -797,8 +809,8 @@ pub export fn fw_zip_writer_finalize_heap_archive(
     if (zip.m_zip_mode != MZ_ZIP_MODE_WRITING) return MZ_FALSE;
     const st: *WriterState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
 
-    const cd_offset: u32 = @intCast(st.data.len);
-    const cd_size: u32 = @intCast(st.cd.len);
+    const cd_offset: u32 = std.math.cast(u32, st.data.len) orelse return MZ_FALSE;
+    const cd_size: u32 = std.math.cast(u32, st.cd.len) orelse return MZ_FALSE;
     if (cd_size > 0) {
         if (!st.data.append(st.cd.ptr.?[0..st.cd.len])) return MZ_FALSE;
     }

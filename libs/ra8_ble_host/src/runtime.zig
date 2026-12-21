@@ -87,7 +87,14 @@ var s_mbuf_used: [k_mbuf_count]bool = @splat(false);
 var s_evt_bufs: [k_evt_buf_count][k_evt_buf_cap]u8 = @splat(@splat(0));
 var s_evt_used: [k_evt_buf_count]bool = @splat(false);
 
+pub const CsPrngFn = *const fn (out: [*]u8, len: usize) callconv(.c) bool;
+var s_csprng_fn: ?CsPrngFn = null;
 var s_prng_state: u64 = 0x243F6A8885A308D3;
+
+/// Install a hardware TRNG / CSPRNG fill callback for BLE LESC keys, nonces, and RPAs.
+pub fn setCsprngFn(cb: ?CsPrngFn) void {
+    @atomicStore(?CsPrngFn, &s_csprng_fn, cb, .release);
+}
 var s_gap_cb: ?GapEventFn = null;
 var s_gap_arg: ?*anyopaque = null;
 var s_dev_name: [32]u8 = init_name: {
@@ -100,6 +107,17 @@ var s_battery_pct: u8 = 85;
 var s_services_inited: bool = false;
 
 fn rngFill(_: ?*anyopaque, out: []u8) void {
+    if (out.len == 0) return;
+    if (@atomicLoad(?CsPrngFn, &s_csprng_fn, .acquire)) |cb| {
+        if (cb(out.ptr, out.len)) return;
+    }
+    if (comptime @import("builtin").os.tag != .freestanding) {
+        var threaded: std.Io.Threaded = .init_single_threaded;
+        threaded.io().random(out);
+        return;
+    }
+    const sr = ble_npl_hw_enter_critical();
+    defer ble_npl_hw_exit_critical(sr);
     s_prng_state ^= @as(u64, ble_npl_time_get()) +% 0x9E3779B97F4A7C15;
     for (out) |*b| {
         s_prng_state ^= s_prng_state << 13;

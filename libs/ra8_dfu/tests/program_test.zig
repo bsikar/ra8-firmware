@@ -384,10 +384,9 @@ test "dfu pipeline drives 64B DFU chunks of single and multi-image RA8U bundles 
     try std.testing.expectEqual(@as(u16, 0), streamDfuBlocks(&eng, &sim, container[0..total]));
     try std.testing.expect(eng.bundle_mode);
     try std.testing.expectEqual(@backingInt(upd_pl.PayloadKind.bundle), eng.session.cfg.decl.payload);
-    try std.testing.expectEqualSlices(u8, &ra8_img, sim.slot_b[0..ra8_img.len]);
-
     const padded_total: u32 = @intCast(std.mem.alignForward(usize, total, image.layout.page_size));
     try std.testing.expectEqual(@as(u16, 0), eng.commit(.b, padded_total, 12, sim.backend()));
+    try std.testing.expectEqualSlices(u8, &ra8_img, sim.slot_b[0..ra8_img.len]);
     try std.testing.expectEqual(@as(u32, 1), sim.ecdsa_calls);
     try std.testing.expect(sim.hdr_b != null);
     try std.testing.expectEqual(@as(u32, 320), sim.hdr_b.?.img_len);

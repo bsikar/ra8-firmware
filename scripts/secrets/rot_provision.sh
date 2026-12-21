@@ -7,7 +7,7 @@
 #
 # Generates a NIST P-256 root keypair, writes the PRIVATE key out of the repo
 # tree, emits the PUBLIC key as the s_rot_root_pubkey C initialiser, and (with
-# --patch) provisions it into libs/ra8_dfu/src/ra8_rot.c. The private key never
+# --patch) provisions it into libs/ra8_rot/src/rot.zig. The private key never
 # enters git; it is what scripts/secrets/rot_sign.py uses to sign every launched image.
 #
 # The signing key is the single anchor of the secure-boot chain of trust: if it
@@ -109,7 +109,7 @@ if [[ "$-" == *p* ]]; then
     esac
   done
 
-  ROT_C="${REPO_ROOT}/libs/ra8_dfu/src/ra8_rot.c"
+  ROT_C="${REPO_ROOT}/libs/ra8_rot/src/rot.zig"
   HEADER_TMP="$(mktemp)"
   trap 'rm -f "${HEADER_TMP}"' EXIT
 
@@ -120,18 +120,16 @@ if [[ "$-" == *p* ]]; then
   fi
 
   # 1. Generate the keypair and the C initialiser via the in-tree signer.
-  python3 "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-c "${HEADER_TMP}"
+  python3 "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
   chmod 600 "${KEY_FILE}"
 
   FINGERPRINT="$(openssl ec -in "${KEY_FILE}" -pubout 2>/dev/null | openssl dgst -sha256 | awk '{print $NF}')"
 
-  # 2. Optionally provision the public key into ra8_rot.c.
+  # 2. Optionally provision the public key into rot.zig.
   if [[ "${PATCH}" -eq 1 ]]; then
     /bin/bash -p "${REPO_ROOT}/scripts/ci/ra8_ci_tools.sh" rot-patch-pubkey "${ROT_C}" "${HEADER_TMP}"
-    if command -v clang-format-22 >/dev/null 2>&1; then
-      clang-format-22 -i "${ROT_C}"
-    elif command -v clang-format >/dev/null 2>&1; then
-      clang-format -i "${ROT_C}"
+    if command -v zig >/dev/null 2>&1; then
+      zig fmt "${ROT_C}"
     fi
   fi
 
@@ -148,7 +146,7 @@ if [[ "$-" == *p* ]]; then
 Root-of-trust key ceremony complete.
   Private key:  ${KEY_FILE}  (mode 0600 -- keep it secret)
   Pubkey SHA-256 fingerprint: ${FINGERPRINT}
-  Provisioned into ra8_rot.c:  $([[ "${PATCH}" -eq 1 ]] && echo yes || echo "no (re-run with --patch)")
+  Provisioned into rot.zig:  $([[ "${PATCH}" -eq 1 ]] && echo yes || echo "no (re-run with --patch)")
 
 BACK UP THE PRIVATE KEY NOW so it cannot be lost. Persist it into the
 versioned, tagged key store (OpenBao when reachable, else a local dir):

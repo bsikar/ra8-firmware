@@ -57,7 +57,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "fw_rtos", "usbx" },
         .threadx_heap = "SDRAM",
         .mram_length = "128K",
-        .sram_text = &.{"ra8_flash.c"},
+        .sram_text = &.{"flash.zig"},
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
@@ -114,7 +114,7 @@ pub const apps = [_]CrossApp{
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .stack_bytes = 3072,
-        .sram_text = &.{"ra8_flash.c"},
+        .sram_text = &.{"flash.zig"},
     },
     .{
         // Native USB composite printer + vendor device using SDRAM heap composition.
@@ -139,7 +139,7 @@ pub const apps = [_]CrossApp{
         .zig_main = "src/main.zig",
         .aux_srcs = &.{"src/payload.zig"},
         .mram_length = "128K",
-        .sram_text = &.{"ra8_flash.c"},
+        .sram_text = &.{"flash.zig"},
     },
     .{
         // Two-project TrustZone ThreadX demo (Secure + Non-Secure ThreadX).
@@ -171,7 +171,7 @@ pub const apps = [_]CrossApp{
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
-                "libs/fw_fw_arch_armv8m/inc",
+                "libs/fw_arch_armv8m/inc",
                 "libs/fw_core/inc",
                 "libs/ra8_soc/inc",
                 "libs/ra8_hal/inc",
@@ -302,9 +302,7 @@ pub const apps = [_]CrossApp{
         .threadx_heap = "SDRAM",
         .zig_main = "src/main.zig",
         .local = .{
-            .include_dirs = &.{
-                "examples/ek_ra8d2/common/network_provision/inc",
-            },
+            .include_dirs = &.{},
             .extra_sources = &.{
                 "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",
                 "libs/ra8_tcpip/src/ra8_ipif.zig",

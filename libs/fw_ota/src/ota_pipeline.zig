@@ -224,6 +224,7 @@ fn otaWrite(ctx: ?*anyopaque, offset: u32, data: [*]const u8, len: u32) callconv
     }
 
     if (offset < 4 and st.probe_len < 4 and st.session.expected_bytes >= bn.header_bytes) {
+        if (offset != st.probe_len) return Err.invalid_arg.raw();
         var idx: usize = 0;
         while (idx < slice.len and st.probe_len < 4) : (idx += 1) {
             st.probe[st.probe_len] = slice[idx];
@@ -292,5 +293,6 @@ fn otaCommitFloor(ctx: ?*anyopaque, new_floor: u32) callconv(.c) u16 {
 fn otaCommit(ctx: ?*anyopaque, _: u32, bank_idx: u32, _: bool, _: u8) callconv(.c) u16 {
     const st = stateFromCtx(ctx) orelse return Err.null_ptr.raw();
     const cfg = st.activeCfg() orelse return impl.err.not_initialized;
-    return cfg.flash.set_startup.?(cfg.flash.ctx, @truncate(bank_idx), true);
+    if (bank_idx > std.math.maxInt(u8)) return Err.invalid_arg.raw();
+    return cfg.flash.set_startup.?(cfg.flash.ctx, @intCast(bank_idx), true);
 }

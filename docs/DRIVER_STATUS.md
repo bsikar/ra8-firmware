@@ -78,7 +78,7 @@ Where each column comes from:
 | `ra8_i3c` | 22 | 80 | 38 | 17 |
 | `ra8_icu` | 2 | 7 | 10 | 3 |
 | `ra8_ipc` | 5 | 70 | 11 | 3 |
-| `ra8_isr` | 4 | 17 | 20 | 188 |
+| `ra8_isr` | 4 | 18 | 20 | 188 |
 | `ra8_iwdt` | 2 | 7 | 6 | 2 |
 | `ra8_layer3_switch` | 2 | 5 | 2 | 1 |
 | `ra8_lpm` | 7 | 68 | 15 | 11 |

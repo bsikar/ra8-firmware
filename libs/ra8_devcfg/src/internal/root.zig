@@ -213,17 +213,23 @@ pub fn copyValid(buf: *const [record_len]u8) bool {
 /// Choose the copy offset a new record overwrites. Prefers an invalid slot so
 /// a valid record is never clobbered; with both valid, targets the lower `seq`
 /// so the newest survives the write window.
+/// RFC-1982 modular comparison: true when `a` is newer than or equal to `b`.
+pub fn seqNewerOrEq(a: u32, b: u32) bool {
+    return (a -% b) < 0x8000_0000;
+}
+
 pub fn targetOffset(valid0: bool, seq0: u32, valid1: bool, seq1: u32) u32 {
     if (!valid0) return copy0_off;
     if (!valid1) return copy1_off;
-    return if (seq0 <= seq1) copy0_off else copy1_off;
+    return if (seqNewerOrEq(seq1, seq0)) copy0_off else copy1_off;
 }
 
 /// The sequence a new record is stamped with: one past the newest valid copy.
 pub fn nextSeq(valid0: bool, seq0: u32, valid1: bool, seq1: u32) u32 {
-    const s0: u32 = if (valid0) seq0 else 0;
-    const s1: u32 = if (valid1) seq1 else 0;
-    const newest = if (s0 >= s1) s0 else s1;
+    if (!valid0 and !valid1) return 1;
+    if (valid0 and !valid1) return seq0 +% 1;
+    if (!valid0 and valid1) return seq1 +% 1;
+    const newest = if (seqNewerOrEq(seq0, seq1)) seq0 else seq1;
     return newest +% 1;
 }
 
@@ -293,17 +299,15 @@ pub fn verifyToken(
 ) bool {
     if (token.magic != token_magic) return false;
     if (token.version != token_ver) return false;
+    if (token.reserved != 0) return false;
     if ((token.flags & token_flag_provision) == 0) return false;
+    if ((token.flags & ~token_flag_provision) != 0) return false;
 
-    // Challenge anti-replay: token nonce must match active issued challenge
-    if (!std.mem.eql(u8, &token.nonce, active_nonce)) return false;
-
-    // Serial binding: token serial must match proposed unit serial
-    if (!std.mem.eql(u8, &token.serial, &rec.body.serial)) return false;
-
-    // Payload integrity: token hash must match SHA-256 of proposed record
+    // Constant-time anti-replay, serial, and digest comparisons.
+    if (!std.crypto.timing_safe.eql([token_nonce_len]u8, token.nonce, active_nonce.*)) return false;
+    if (!std.crypto.timing_safe.eql([serial_len]u8, token.serial, rec.body.serial)) return false;
     const expected_hash = hashRecord(rec);
-    if (!std.mem.eql(u8, &token.payload_hash, &expected_hash)) return false;
+    if (!std.crypto.timing_safe.eql([token_hash_len]u8, token.payload_hash, expected_hash)) return false;
 
     // Cryptographic signature: Ed25519 verify over token header span [0..token_signed_len)
     const raw_token: [*]const u8 = @ptrCast(token);
@@ -334,7 +338,8 @@ pub fn signToken(
     const raw_token: [*]const u8 = @ptrCast(out_token);
     const signed_span = raw_token[0..token_signed_len];
 
-    const kp = Ed25519.KeyPair.generateDeterministic(secret_key[0..32].*) catch return false;
+    var kp = Ed25519.KeyPair.generateDeterministic(secret_key[0..32].*) catch return false;
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&kp));
     const sig = kp.sign(signed_span, null) catch return false;
     @memcpy(&out_token.signature, &sig.toBytes());
     return true;

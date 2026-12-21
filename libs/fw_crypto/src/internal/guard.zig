@@ -92,7 +92,7 @@ pub fn aeadEncrypt(
     if (alg != .aes_gcm) return Err.invalid_arg;
     if (!vocab.Usage.has(slot.?.usage, vocab.Usage.encrypt)) return Err.invalid_arg;
     if (nonce_len != Limits.gcm_nonce_len) return Err.invalid_size;
-    if (out_cap < plain_len + Limits.gcm_tag_len) return Err.invalid_size;
+    if (out_cap < Limits.gcm_tag_len or plain_len > out_cap - Limits.gcm_tag_len) return Err.invalid_size;
     return Err.ok;
 }
 

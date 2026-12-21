@@ -99,8 +99,8 @@ pub fn priv_check_visit(ctx: [*c]CheckCtx, cluster: u32, oor_kind: u8) callconv(
 
 /// Zero the scratch visited-bitmap over its valid bit range.
 pub fn priv_check_zero_bitmap(ctx: [*c]CheckCtx) callconv(.c) void {
-    const nbytes = (ctx[0].bitmap_bits + bit_mask) >> byte_shift;
-    var i: u32 = 0;
+    const nbytes: usize = @intCast((@as(u64, ctx[0].bitmap_bits) + bit_mask) >> byte_shift);
+    var i: usize = 0;
     while (i < nbytes) : (i += 1) {
         ctx[0].bitmap[i] = 0;
     }
@@ -146,13 +146,14 @@ pub fn internal_fat_classify_one(ctx: [*c]CheckCtx, cluster: u32, value: u32) ca
 /// Pass 1: read and classify every data cluster's FAT entry, one bounded
 /// sweep over the whole FAT.
 pub fn internal_fat_classify(ctx: [*c]CheckCtx) callconv(.c) u16 {
-    const last = first_data + ctx[0].rep[0].clusters_total;
-    var clus: u32 = first_data;
+    const last: u64 = @as(u64, first_data) + ctx[0].rep[0].clusters_total;
+    var clus: u64 = first_data;
     while (clus < last) : (clus += 1) {
+        const c32: u32 = @intCast(clus);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, clus, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, c32, &v));
         if (err != c.k_ra8_ok) return err;
-        internal_fat_classify_one(ctx, clus, v);
+        internal_fat_classify_one(ctx, c32, v);
     }
     return @intCast(c.k_ra8_ok);
 }
@@ -226,7 +227,7 @@ pub fn internal_fat_entry(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, ent: [*c]co
     }
     if (name0 == marker_free_used) return @intCast(c.k_ra8_ok);
     if (attr == attr_lfn) return @intCast(c.k_ra8_ok);
-    if (name0 == marker_dot) return @intCast(c.k_ra8_ok);
+    if (std.mem.eql(u8, ent[0..11], ".          ") or std.mem.eql(u8, ent[0..11], "..         ")) return @intCast(c.k_ra8_ok);
     const is_dir: u8 = @intFromBool((attr & attr_directory) != 0);
     if (is_dir == 0 and (attr & attr_volume_id) != 0) return @intCast(c.k_ra8_ok);
     const first: u32 = @intCast(fs_file.priv_entry_first_cluster(ent));
@@ -353,18 +354,19 @@ const off_f32_fsinfo: usize = @intCast(c.k_fmt_off_f32_fsinfo);
 /// over the FAT after the tree walk has run.
 pub fn internal_fat_diff(ctx: [*c]CheckCtx) callconv(.c) u16 {
     const marker = internal_fat_bad_marker(ctx[0].m);
-    const last = @as(u32, @intCast(c.k_cluster_first_data)) + ctx[0].rep[0].clusters_total;
-    var clus: u32 = @intCast(c.k_cluster_first_data);
+    const last: u64 = @as(u64, first_data) + ctx[0].rep[0].clusters_total;
+    var clus: u64 = first_data;
     while (clus < last) : (clus += 1) {
+        const c32: u32 = @intCast(clus);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, clus, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, c32, &v));
         if (err != c.k_ra8_ok) return err;
         if (v == c.k_cluster_free or v == marker) continue;
-        const idx = clus - first_data;
+        const idx = c32 - first_data;
         const mask = @as(u8, 1) << @intCast(idx & bit_mask);
         if (ctx[0].bitmap[idx >> byte_shift] & mask == 0) {
             ctx[0].rep[0].clusters_lost += 1;
-            priv_check_fault(ctx, lost_cluster, clus, 0, 0);
+            priv_check_fault(ctx, lost_cluster, c32, 0, 0);
         }
     }
     return @intCast(c.k_ra8_ok);
@@ -903,7 +905,7 @@ pub export fn ra8_fs_check_test_fat_scan_cluster_dir(ctx: [*c]CheckCtx, first: u
 /// `clusters_lost` reported as unknown.
 pub fn internal_check_bitmap_ok(total: u32, bitmap: ?[*]const u8, bitmap_bytes: u32) bool {
     if (bitmap == null) return false;
-    return bitmap_bytes >= (total + bit_mask) >> byte_shift;
+    return @as(u64, bitmap_bytes) >= (@as(u64, total) + bit_mask) >> byte_shift;
 }
 
 /// The guarded body of `ra8_fs_check`: validates the arguments, seeds the

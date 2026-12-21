@@ -54,9 +54,9 @@ fn missing(message: [*:0]const u8) u16 {
 pub export fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
     const b: *Ctx = @ptrCast(@alignCast(cb_ctx orelse return));
     const f = frame orelse return;
-    if (len == 0 or len > max_payload) return;
+    if (len == 0 or len > max_payload or b.slots == 0) return;
     if (b.count >= b.slots) {
-        b.dropped += 1;
+        b.dropped +|= 1;
         return;
     }
     const tail = (@as(usize, b.head) + @as(usize, b.count)) % b.slots;
@@ -76,8 +76,8 @@ fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
     // Pump one transaction so the sink stages whatever arrived, then drain
     // the oldest staged frame. A NULL link (bound before open) skips the
     // pump; staged frames still drain.
-    if (b.link != null) _ = fw_c6link_poll(b.link, 1, null);
-    if (b.count == 0) return err_no_data;
+    const poll_err: u16 = if (b.link != null) fw_c6link_poll(b.link, 1, null) else front.ok;
+    if (b.count == 0) return if (poll_err != front.ok) poll_err else err_no_data;
     const cap = inout_len orelse return missing("inout_len must not be nullptr");
     const slot = b.ring.? + @as(usize, b.head) * slot_bytes;
     const flen = std.mem.readInt(u16, slot[0..2], .little);

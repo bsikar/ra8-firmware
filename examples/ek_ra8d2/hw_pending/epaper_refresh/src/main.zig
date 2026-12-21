@@ -37,7 +37,7 @@ const k_ep_vcom_min_mv: u16 = 200;
 const k_ep_vcom_max_mv: u16 = 4000;
 
 const k_ra8_ok: c_int = 0;
-const k_ra8_err_invalid_arg: c_int = 2; // probe only compared against k_ra8_ok
+const k_ra8_err_invalid_arg: c_int = 0x103;
 const k_ra8_level_high: u8 = 1;
 const k_ra8_pull_up: u8 = 1;
 const k_ra8_spi_mode_0: u8 = 0;

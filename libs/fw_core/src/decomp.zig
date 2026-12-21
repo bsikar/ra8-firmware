@@ -18,21 +18,21 @@ const zip = @import("decomp_zip_eocd");
 
 /// `ra8_err_t` values this module returns.
 const err = struct {
-    pub const ok: c_int = 0;
-    pub const invalid_arg: c_int = 0x103;
-    pub const null_ptr: c_int = 0x504;
-    pub const decomp_output_cap: c_int = 0x505;
-    pub const decomp_ratio: c_int = 0x506;
-    pub const decomp_entries: c_int = 0x507;
-    pub const decomp_depth: c_int = 0x508;
-    pub const decomp_iterations: c_int = 0x509;
+    pub const ok: u16 = 0;
+    pub const invalid_arg: u16 = 0x103;
+    pub const null_ptr: u16 = 0x504;
+    pub const decomp_output_cap: u16 = 0x505;
+    pub const decomp_ratio: u16 = 0x506;
+    pub const decomp_entries: u16 = 0x507;
+    pub const decomp_depth: u16 = 0x508;
+    pub const decomp_iterations: u16 = 0x509;
 };
 
 const tag: [*:0]const u8 = "ra8_decomp";
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-fn errorFor(breach: budget.Breach) c_int {
+fn errorFor(breach: budget.Breach) u16 {
     return switch (breach) {
         budget.Breach.OutputCap => err.decomp_output_cap,
         budget.Breach.Ratio => err.decomp_ratio,
@@ -42,7 +42,7 @@ fn errorFor(breach: budget.Breach) c_int {
     };
 }
 
-fn rejectNull(message: [*:0]const u8) c_int {
+fn rejectNull(message: [*:0]const u8) u16 {
     ra8_log_emit_error(tag, message);
     return err.null_ptr;
 }
@@ -54,7 +54,7 @@ pub export fn ra8_decomp_limits_default() callconv(.c) policy.Limits {
 pub export fn ra8_decomp_budget_init(
     b: ?*budget.Budget,
     limits: ?*const policy.Limits,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const tracker = b orelse return rejectNull("budget init: null budget");
     tracker.* = .{};
 
@@ -71,25 +71,25 @@ pub export fn ra8_decomp_budget_charge_output(
     b: ?*budget.Budget,
     in_total: u64,
     out_delta: u64,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const tracker = b orelse return rejectNull("charge output: null budget");
     tracker.chargeOutput(in_total, out_delta) catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_charge_entry(b: ?*budget.Budget) callconv(.c) c_int {
+pub export fn ra8_decomp_budget_charge_entry(b: ?*budget.Budget) callconv(.c) u16 {
     const tracker = b orelse return rejectNull("charge entry: null budget");
     tracker.chargeEntry() catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_charge_iter(b: ?*budget.Budget) callconv(.c) c_int {
+pub export fn ra8_decomp_budget_charge_iter(b: ?*budget.Budget) callconv(.c) u16 {
     const tracker = b orelse return rejectNull("charge iter: null budget");
     tracker.chargeIter() catch |breach| return errorFor(breach);
     return err.ok;
 }
 
-pub export fn ra8_decomp_budget_enter(b: ?*budget.Budget) callconv(.c) c_int {
+pub export fn ra8_decomp_budget_enter(b: ?*budget.Budget) callconv(.c) u16 {
     const tracker = b orelse return rejectNull("enter: null budget");
     tracker.enter() catch |breach| return errorFor(breach);
     return err.ok;
@@ -104,7 +104,7 @@ pub export fn ra8_decomp_check_declared(
     limits: ?*const policy.Limits,
     comp_size: u64,
     out_size: u64,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const bound = limits orelse return rejectNull("check declared: null limits");
     budget.checkDeclared(bound.*, comp_size, out_size) catch |breach| return errorFor(breach);
     return err.ok;
@@ -130,7 +130,7 @@ pub export fn ra8_decomp_zip_entry_preflight(
     read: ?ReadFn,
     ctx: ?*anyopaque,
     archive_size: u64,
-) callconv(.c) c_int {
+) callconv(.c) u16 {
     const callback = read orelse return rejectNull("zip preflight: null reader");
 
     var bridge = Bridge{ .read = callback, .ctx = ctx };

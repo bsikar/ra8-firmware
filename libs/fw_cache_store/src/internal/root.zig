@@ -146,9 +146,9 @@ pub fn allocRun(entries: []const Entry, log_start: u32, logical_sectors: u32, co
 /// Run length for a payload of `len` bytes: the header sector plus the payload
 /// sectors. Null when the run would overflow the header's 16-bit field.
 pub fn runLength(len: u32) ?u32 {
-    const count: u32 = 1 + ((len + (sector_bytes - 1)) / sector_bytes);
+    const count: u64 = 1 + ((@as(u64, len) + (sector_bytes - 1)) / sector_bytes);
     if (count > max_run) return null;
-    return count;
+    return @intCast(count);
 }
 
 /// Bytes of payload to stage into one sector starting at `offset`.

@@ -108,6 +108,9 @@ const RegionFault = enum {
     bad_size,
     misaligned,
     unencodable_perms,
+    bad_shareable,
+    bad_attr_idx,
+    overflow,
 };
 
 /// True when `value` is a positive power of two.
@@ -132,8 +135,20 @@ pub fn encodeAp(priv: u8, unpriv: u8) u8 {
 pub fn checkRegion(r: *const Region) RegionFault {
     if (!isPow2(r.size) or r.size < min_region_size) return .bad_size;
     if ((r.base & (@as(usize, r.size) -% 1)) != 0) return .misaligned;
+    if (@as(u64, r.base) + @as(u64, r.size) > (@as(u64, 1) << 32)) return .overflow;
     if (encodeAp(r.priv, r.unpriv) == ap_invalid) return .unencodable_perms;
+    if (r.shareable == 1 or r.shareable > share_inner) return .bad_shareable;
+    if (r.attr_idx >= 8) return .bad_attr_idx;
     return .ok;
+}
+
+/// Return true when two non-empty 32-bit regions overlap in address space.
+pub fn regionsOverlap(a: *const Region, b: *const Region) bool {
+    const a_start: u64 = a.base;
+    const a_end: u64 = a_start + @as(u64, a.size);
+    const b_start: u64 = b.base;
+    const b_end: u64 = b_start + @as(u64, b.size);
+    return a_start < b_end and b_start < a_end;
 }
 
 /// Build the MPU_RBAR word for a descriptor.
@@ -209,12 +224,12 @@ pub const boot_regions = [boot_region_count]Region{
         .shareable = share_non,
         .attr_idx = 0,
     },
-    // 1: M85-private SRAM0+1, RW/XN, Normal WB/WA cacheable.
+    // 1: M85-private SRAM0+1, priv RW / unpriv none, XN, Normal WB/WA cacheable.
     .{
         .base = boot_base_sram,
         .size = boot_size_sram,
         .priv = perm_rw,
-        .unpriv = perm_rw,
+        .unpriv = perm_none,
         .executable = false,
         .shareable = share_non,
         .attr_idx = 0,
@@ -229,12 +244,12 @@ pub const boot_regions = [boot_region_count]Region{
         .shareable = share_non,
         .attr_idx = 0,
     },
-    // 3: Peripheral window, RW/XN, Device-nGnRE (AttrIdx 2).
+    // 3: Peripheral window, priv RW / unpriv none, XN, Device-nGnRE (AttrIdx 2).
     .{
         .base = boot_base_peri,
         .size = boot_size_peri,
         .priv = perm_rw,
-        .unpriv = perm_rw,
+        .unpriv = perm_none,
         .executable = false,
         .shareable = share_non,
         .attr_idx = 2,

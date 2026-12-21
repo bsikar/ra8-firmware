@@ -3,6 +3,7 @@
 //!
 //! POSIX ThreadX C-ABI compatibility sync, queue, timer, and pool primitives.
 
+const std = @import("std");
 const root = @import("posix_runtime.zig");
 const RA8_MAGIC = root.RA8_MAGIC;
 const TX_AND = root.TX_AND;
@@ -531,7 +532,9 @@ pub export fn _txe_timer_info_get(tm_opt: ?*TxTimer, name: ?*?[*:0]u8, active: ?
 
 // Byte & Block Pools (via libc malloc/free behind TX_*_POOL tracking)
 const ByteHdr = extern struct { magic: usize, pool: ?*TxBytePool, used: usize };
+const BlockHdr = extern struct { magic: usize, pool: ?*TxBlockPool, used: usize };
 const byte_magic: usize = 0x5A48_4259;
+const block_magic: usize = 0x5A48_424C;
 
 pub export fn _tx_byte_pool_create(bp_opt: ?*TxBytePool, name_ptr: ?[*:0]u8, start_p: ?*anyopaque, sz: ULONG) callconv(.c) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
@@ -559,10 +562,14 @@ pub export fn _tx_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, sz
     _ = wait_opt;
     const bp = bp_opt orelse return TX_POOL_ERROR;
     const out = mem_opt orelse return TX_PTR_ERROR;
+    const prev = lockAcquire();
+    defer lockRestore(prev);
     if (bp.tx_byte_pool_id != TX_BYTE_POOL_ID or sz == 0) return TX_POOL_ERROR;
-    const raw = c.malloc(@sizeOf(ByteHdr) + @as(usize, @intCast(sz))) orelse return TX_NO_MEMORY;
+    const sz_usize = std.math.cast(usize, sz) orelse return TX_NO_MEMORY;
+    const alloc_sz = std.math.add(usize, @sizeOf(ByteHdr), sz_usize) catch return TX_NO_MEMORY;
+    const raw = c.malloc(alloc_sz) orelse return TX_NO_MEMORY;
     const hdr: *ByteHdr = @ptrCast(@alignCast(raw));
-    hdr.* = .{ .magic = byte_magic, .pool = bp, .used = @intCast(sz) };
+    hdr.* = .{ .magic = byte_magic, .pool = bp, .used = sz_usize };
     out.* = @ptrFromInt(@intFromPtr(raw) + @sizeOf(ByteHdr));
     return TX_SUCCESS;
 }
@@ -571,7 +578,13 @@ pub export fn _txe_byte_allocate(bp_opt: ?*TxBytePool, mem_opt: ?*?*anyopaque, s
 }
 pub export fn _tx_byte_release(ptr_opt: ?*anyopaque) callconv(.c) UINT {
     const ptr = ptr_opt orelse return TX_PTR_ERROR;
-    const raw: *anyopaque = @ptrFromInt(@intFromPtr(ptr) - @sizeOf(ByteHdr));
+    const addr = @intFromPtr(ptr);
+    if (addr < @sizeOf(ByteHdr)) return TX_PTR_ERROR;
+    const raw_addr = addr - @sizeOf(ByteHdr);
+    if ((raw_addr % @alignOf(ByteHdr)) != 0) return TX_PTR_ERROR;
+    const prev = lockAcquire();
+    defer lockRestore(prev);
+    const raw: *anyopaque = @ptrFromInt(raw_addr);
     const hdr: *ByteHdr = @ptrCast(@alignCast(raw));
     if (hdr.magic != byte_magic) return TX_PTR_ERROR;
     hdr.magic = 0;
@@ -622,12 +635,16 @@ pub export fn _txe_block_pool_delete(bp_opt: ?*TxBlockPool) callconv(.c) UINT {
 pub export fn _tx_block_allocate(bp_opt: ?*TxBlockPool, out_opt: ?*?*anyopaque, _: ULONG) callconv(.c) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
     const out = out_opt orelse return TX_PTR_ERROR;
+    const prev = lockAcquire();
+    defer lockRestore(prev);
     if (bp.tx_block_pool_id != TX_BLOCK_POOL_ID or bp.tx_block_pool_available == 0) return TX_NO_MEMORY;
-    const raw = c.malloc(@sizeOf(ByteHdr) + @as(usize, bp.tx_block_pool_block_size)) orelse return TX_NO_MEMORY;
-    const hdr: *ByteHdr = @ptrCast(@alignCast(raw));
-    hdr.* = .{ .magic = byte_magic, .pool = @ptrCast(bp), .used = bp.tx_block_pool_block_size };
+    const blk_sz: usize = bp.tx_block_pool_block_size;
+    const alloc_sz = std.math.add(usize, @sizeOf(BlockHdr), blk_sz) catch return TX_NO_MEMORY;
+    const raw = c.malloc(alloc_sz) orelse return TX_NO_MEMORY;
+    const hdr: *BlockHdr = @ptrCast(@alignCast(raw));
+    hdr.* = .{ .magic = block_magic, .pool = bp, .used = blk_sz };
     bp.tx_block_pool_available -= 1;
-    out.* = @ptrFromInt(@intFromPtr(raw) + @sizeOf(ByteHdr));
+    out.* = @ptrFromInt(@intFromPtr(raw) + @sizeOf(BlockHdr));
     return TX_SUCCESS;
 }
 pub export fn _txe_block_allocate(bp_opt: ?*TxBlockPool, out_opt: ?*?*anyopaque, wait_opt: ULONG) callconv(.c) UINT {
@@ -635,11 +652,20 @@ pub export fn _txe_block_allocate(bp_opt: ?*TxBlockPool, out_opt: ?*?*anyopaque,
 }
 pub export fn _tx_block_release(ptr_opt: ?*anyopaque) callconv(.c) UINT {
     const ptr = ptr_opt orelse return TX_PTR_ERROR;
-    const raw: *anyopaque = @ptrFromInt(@intFromPtr(ptr) - @sizeOf(ByteHdr));
-    const hdr: *ByteHdr = @ptrCast(@alignCast(raw));
-    if (hdr.magic != byte_magic) return TX_PTR_ERROR;
-    const bp: *TxBlockPool = @ptrCast(@alignCast(hdr.pool.?));
-    bp.tx_block_pool_available += 1;
+    const addr = @intFromPtr(ptr);
+    if (addr < @sizeOf(BlockHdr)) return TX_PTR_ERROR;
+    const raw_addr = addr - @sizeOf(BlockHdr);
+    if ((raw_addr % @alignOf(BlockHdr)) != 0) return TX_PTR_ERROR;
+    const prev = lockAcquire();
+    defer lockRestore(prev);
+    const raw: *anyopaque = @ptrFromInt(raw_addr);
+    const hdr: *BlockHdr = @ptrCast(@alignCast(raw));
+    if (hdr.magic != block_magic) return TX_PTR_ERROR;
+    const bp = hdr.pool orelse return TX_PTR_ERROR;
+    if (bp.tx_block_pool_id != TX_BLOCK_POOL_ID) return TX_PTR_ERROR;
+    if (bp.tx_block_pool_available < bp.tx_block_pool_total) {
+        bp.tx_block_pool_available += 1;
+    }
     hdr.magic = 0;
     c.free(raw);
     return TX_SUCCESS;

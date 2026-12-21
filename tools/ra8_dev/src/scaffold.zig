@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Port of scripts/dev/scaffold.py: generate policy-compliant repository
-//! project skeletons for `app`, `host`, `lib`, `example`, and `shared_lib`.
+//! Pure-Zig project skeleton generator for `app`, `host`, `lib`, `example`,
+//! and `shared_lib`.
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
 
-const generated_file_count: usize = 18;
+const generated_file_count: usize = 16;
 pub const scaffold_types = [_][]const u8{ "app", "host", "lib", "example", "shared_lib" };
 
 pub fn isValidProjectName(value: []const u8) bool {
@@ -20,56 +20,32 @@ pub fn isValidProjectName(value: []const u8) bool {
     return true;
 }
 
-fn formatHeader(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
-    return std.fmt.allocPrint(alloc,
-        \\/**
-        \\ * @file inc/{s}.h
-        \\ * @brief {s}
-        \\ *
-        \\ * @copyright Copyright (c) 2026 Brighton Sikarskie
-        \\ * SPDX-License-Identifier: MIT
-        \\ */
-        \\
-        \\#pragma once
-        \\
-        \\/**
-        \\ * @brief Initialize {s} state.
-        \\ * @pre Call once before using this library.
-        \\ * @post The library is ready for use.
-        \\ * @since 0.1.0
-        \\ */
-        \\void {s}_init(void);
-        \\
-    , .{ name, desc, name, name });
-}
-
 fn formatLibSrc(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\/**
-        \\ * @file src/{s}.c
-        \\ * @brief {s}
-        \\ *
-        \\ * @copyright Copyright (c) 2026 Brighton Sikarskie
-        \\ * SPDX-License-Identifier: MIT
-        \\ */
+        \\//! SPDX-License-Identifier: MIT
+        \\//! Copyright (c) 2026 Brighton Sikarskie
+        \\//!
+        \\//! {s}
         \\
-        \\#include "{s}.h"
+        \\/// Initialize {s} state.
+        \\pub fn init() void {{}}
         \\
-        \\void {s}_init(void) {{
-        \\  /* The initial scaffold owns no process-wide state. */
-        \\}}
-        \\
-    , .{ name, desc, name, name });
+    , .{ desc, name });
 }
 
 fn formatSharedBuildZig(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
         \\//! SPDX-License-Identifier: MIT
         \\const std = @import("std");
+        \\
         \\pub fn build(b: *std.Build) void {{
         \\    const target = b.standardTargetOptions(.{{}});
         \\    const optimize = b.standardOptimizeOption(.{{}});
-        \\    _ = b.addModule("{s}", .{{ .root_source_file = b.path("src/{s}.zig"), .target = target, .optimize = optimize }});
+        \\    _ = b.addModule("{s}", .{{
+        \\        .root_source_file = b.path("src/{s}.zig"),
+        \\        .target = target,
+        \\        .optimize = optimize,
+        \\    }});
         \\}}
         \\
     , .{ name, name });
@@ -79,8 +55,16 @@ fn formatHostBuildZig(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
         \\//! SPDX-License-Identifier: MIT
         \\const std = @import("std");
+        \\
         \\pub fn build(b: *std.Build) void {{
-        \\    const exe = b.addExecutable(.{{ .name = "{s}", .root_module = b.createModule(.{{ .root_source_file = b.path("src/main.zig"), .target = b.graph.host, .optimize = b.standardOptimizeOption(.{{}}) }}) }});
+        \\    const exe = b.addExecutable(.{{
+        \\        .name = "{s}",
+        \\        .root_module = b.createModule(.{{
+        \\            .root_source_file = b.path("src/main.zig"),
+        \\            .target = b.graph.host,
+        \\            .optimize = b.standardOptimizeOption(.{{}}),
+        \\        }}),
+        \\    }});
         \\    b.installArtifact(exe);
         \\}}
         \\
@@ -89,51 +73,38 @@ fn formatHostBuildZig(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
 
 fn formatHostMain(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\/**
-        \\ * @file src/main.c
-        \\ * @brief {s}
-        \\ *
-        \\ * @copyright Copyright (c) 2026 Brighton Sikarskie
-        \\ * SPDX-License-Identifier: MIT
-        \\ */
+        \\//! SPDX-License-Identifier: MIT
+        \\//! Copyright (c) 2026 Brighton Sikarskie
+        \\//!
+        \\//! {s}
         \\
-        \\#include <stdio.h>
+        \\const std = @import("std");
+        \\const lib = @import("{s}.zig");
         \\
-        \\#include "{s}.h"
-        \\
-        \\int main(int argc, char** argv) {{
-        \\  (void)argc;
-        \\  (void)argv;
-        \\  {s}_init();
-        \\  printf("Hello from {s}!\n");
-        \\  return 0;
+        \\pub fn main() !void {{
+        \\    lib.init();
+        \\    std.debug.print("Hello from {s}!\n", .{{}});
         \\}}
         \\
-    , .{ desc, name, name, name });
+    , .{ desc, name, name });
 }
 
 fn formatHostTest(alloc: std.mem.Allocator, name: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\/**
-        \\ * @file tests/src/test_{s}.c
-        \\ * @brief Unit tests for {s}
-        \\ *
-        \\ * @copyright Copyright (c) 2026 Brighton Sikarskie
-        \\ * SPDX-License-Identifier: MIT
-        \\ */
+        \\//! SPDX-License-Identifier: MIT
+        \\//! Copyright (c) 2026 Brighton Sikarskie
+        \\//!
+        \\//! Unit tests for {s}
         \\
-        \\#include <stdio.h>
+        \\const std = @import("std");
+        \\const lib = @import("../src/{s}.zig");
         \\
-        \\#include "{s}.h"
-        \\
-        \\int main(void) {{
-        \\  {s}_init();
-        \\  printf("Running tests for {s}...\n");
-        \\  printf("All tests passed!\n");
-        \\  return 0;
+        \\test "{s} init runs" {{
+        \\    lib.init();
+        \\    try std.testing.expect(true);
         \\}}
         \\
-    , .{ name, name, name, name, name });
+    , .{ name, name, name });
 }
 
 fn formatFwAppZon(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
@@ -150,75 +121,42 @@ fn formatFwAppZon(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) 
 
 fn formatFwMain(alloc: std.mem.Allocator, name: []const u8, desc: []const u8) ![]u8 {
     return std.fmt.allocPrint(alloc,
-        \\/**
-        \\ * @file src/main.c
-        \\ * @brief {s}
-        \\ *
-        \\ * @copyright Copyright (c) 2026 Brighton Sikarskie
-        \\ * SPDX-License-Identifier: MIT
-        \\ */
+        \\//! SPDX-License-Identifier: MIT
+        \\//! Copyright (c) 2026 Brighton Sikarskie
+        \\//!
+        \\//! {s}
         \\
-        \\#include <stdint.h>
+        \\const app = @import("{s}.zig");
         \\
-        \\#include "{s}.h"
-        \\#include "ra8_boot_entry.h"
-        \\#include "ra8_log.h"
-        \\
-        \\void main(void) {{
-        \\  {s}_init();
-        \\  ra8_log_info("APP", "Hello from {s}!");
-        \\
-        \\  while (1) {{
-        \\    /* Application work belongs here. */
-        \\  }}
+        \\pub export fn main() callconv(.c) void {{
+        \\    app.init();
+        \\    while (true) {{
+        \\        asm volatile ("wfi");
+        \\    }}
         \\}}
         \\
-    , .{ desc, name, name, name });
+    , .{ desc, name });
 }
 
-fn maybeClangFormat(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, path: []const u8, content: []const u8) ![]const u8 {
-    if (!std.mem.endsWith(u8, path, ".c") and !std.mem.endsWith(u8, path, ".h")) {
-        return content;
-    }
-    const style_arg = try std.fmt.allocPrint(alloc, "--style=file:{s}/.clang-format", .{repo_root});
-    const assume_arg = try std.fmt.allocPrint(alloc, "--assume-filename={s}", .{path});
-    if (!fs_util.fileExists(io, try std.fs.path.join(alloc, &.{ repo_root, ".clang-format" }))) {
-        return content;
-    }
+fn maybeZigFormat(io: std.Io, path: []const u8) void {
+    if (!std.mem.endsWith(u8, path, ".zig")) return;
     var child = std.process.spawn(io, .{
-        .argv = &.{ "clang-format", style_arg, assume_arg },
-        .stdin = .pipe,
-        .stdout = .pipe,
+        .argv = &.{ "zig", "fmt", path },
+        .stdin = .ignore,
+        .stdout = .ignore,
         .stderr = .ignore,
-    }) catch return content;
-    if (child.stdin) |*sin| {
-        sin.writeStreamingAll(io, content) catch {};
-        sin.close(io);
-        child.stdin = null;
-    }
-    var out_buf: [64 * 1024]u8 = undefined;
-    var r = child.stdout.?.reader(io, &out_buf);
-    const formatted = r.interface.allocRemaining(alloc, .limited(1024 * 1024)) catch return content;
-    const term = child.wait(io) catch return content;
-    if (term == .exited and term.exited == 0 and formatted.len > 0) return formatted;
-    return content;
+    }) catch return;
+    _ = child.wait(io) catch return;
 }
 
-fn createFile(
-    alloc: std.mem.Allocator,
-    io: std.Io,
-    repo_root: []const u8,
-    path: []const u8,
-    content: []const u8,
-    stdout: *std.Io.Writer,
-) !void {
+fn createFile(io: std.Io, path: []const u8, content: []const u8, stdout: *std.Io.Writer) !void {
     if (fs_util.fileExists(io, path)) {
         try stdout.print("Skipped: {s} (already exists)\n", .{path});
         return;
     }
     const trimmed = std.mem.trimStart(u8, content, " \t\r\n");
-    const final_bytes = try maybeClangFormat(alloc, io, repo_root, path, trimmed);
-    try fs_util.writeFile(io, path, final_bytes);
+    try fs_util.writeFile(io, path, trimmed);
+    maybeZigFormat(io, path);
     try stdout.print("Created: {s}\n", .{path});
 }
 
@@ -231,27 +169,28 @@ pub fn scaffoldProject(
     name: []const u8,
     stdout: *std.Io.Writer,
 ) !void {
+    _ = repo_root;
     if (std.mem.eql(u8, project_type, "lib")) {
-        const lib_dir = try std.fs.path.join(alloc, &.{ target_root, "libs", name });
+        const dir = try std.fs.path.join(alloc, &.{ target_root, "libs", name });
         const desc = try std.fmt.allocPrint(alloc, "Library: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ lib_dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ lib_dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nLibrary {s} scaffolded! You can now depend on it via .libs in an app's app.zon.\n", .{name});
     } else if (std.mem.eql(u8, project_type, "shared_lib")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/shared_libs", name });
         const desc = try std.fmt.allocPrint(alloc, "Shared Library: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatSharedBuildZig(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     } else if (std.mem.eql(u8, project_type, "host")) {
         const dir = try std.fs.path.join(alloc, &.{ target_root, "apps/host", name });
-        const desc = try std.fmt.allocPrint(alloc, "macOS Host App: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatHostBuildZig(alloc, name), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src/main.c" }), try formatHostMain(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "tests/src", try std.fmt.allocPrint(alloc, "test_{s}.c", .{name}) }), try formatHostTest(alloc, name), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
+        const desc = try std.fmt.allocPrint(alloc, "Host App: {s}", .{name});
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "build.zig" }), try formatHostBuildZig(alloc, name), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src/main.zig" }), try formatHostMain(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "tests", try std.fmt.allocPrint(alloc, "{s}_test.zig", .{name}) }), try formatHostTest(alloc, name), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     } else {
         const is_ex = std.mem.eql(u8, project_type, "example");
@@ -263,10 +202,9 @@ pub fn scaffoldProject(
             try std.fmt.allocPrint(alloc, "Example: {s}", .{name})
         else
             try std.fmt.allocPrint(alloc, "Standalone App: {s}", .{name});
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "app.zon" }), try formatFwAppZon(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src/main.c" }), try formatFwMain(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.c", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
-        try createFile(alloc, io, repo_root, try std.fs.path.join(alloc, &.{ dir, "inc", try std.fmt.allocPrint(alloc, "{s}.h", .{name}) }), try formatHeader(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "app.zon" }), try formatFwAppZon(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src/main.zig" }), try formatFwMain(alloc, name, desc), stdout);
+        try createFile(io, try std.fs.path.join(alloc, &.{ dir, "src", try std.fmt.allocPrint(alloc, "{s}.zig", .{name}) }), try formatLibSrc(alloc, name, desc), stdout);
         try stdout.print("\nProject {s} scaffolded at {s}!\n", .{ name, dir });
     }
 }
@@ -280,9 +218,7 @@ pub fn run(
     stderr: *std.Io.Writer,
 ) !u8 {
     for (args) |arg| {
-        if (std.mem.eql(u8, arg, "--selftest")) {
-            return try runSelftest(alloc, io, repo_root, stdout, stderr);
-        }
+        if (std.mem.eql(u8, arg, "--selftest")) return try runSelftest(alloc, io, repo_root, stdout, stderr);
     }
     if (args.len < 2) {
         try stderr.writeAll("usage: ra8_dev scaffold <app|host|lib|example|shared_lib> <name>\n");
@@ -330,11 +266,9 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
             return 1;
         }
     }
-
     const tmp_base = "/tmp/ra8-dev-scaffold-selftest";
     _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
     defer _ = std.Io.Dir.cwd().deleteTree(io, tmp_base) catch {};
-
     var sink_buf: [1024]u8 = undefined;
     var sink = std.Io.Writer.Discarding.init(&sink_buf);
     for (scaffold_types) |kind| {
@@ -348,7 +282,14 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
         try stderr.flush();
         return 1;
     }
-    try stdout.print("ra8_dev scaffold --selftest: PASS (3 valid names, 7 unsafe names, {d} generated files)\n", .{files.items.len});
+    for (files.items) |f| {
+        if (std.mem.endsWith(u8, f, ".c") or std.mem.endsWith(u8, f, ".h")) {
+            try stderr.print("FAIL scaffold generated C file: {s}\n", .{f});
+            try stderr.flush();
+            return 1;
+        }
+    }
+    try stdout.print("ra8_dev scaffold --selftest: PASS (3 valid names, 7 unsafe names, {d} generated Zig/zon files)\n", .{files.items.len});
     try stdout.flush();
     return 0;
 }

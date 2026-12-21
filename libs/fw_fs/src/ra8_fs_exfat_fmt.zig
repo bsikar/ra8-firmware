@@ -419,6 +419,7 @@ pub const Placement = struct {
 /// plus the alignment gap is refused, and so is one whose partition would
 /// not fit the MBR's 32-bit fields (past-2-TiB media arrive GPT-mounted).
 pub fn internal_exfat_fmt_place(total_sectors: u64, bps: u32) ?Placement {
+    if (bps < sector_min or bps > 4096 or (bps & (bps - 1)) != 0) return null;
     var bps_shift: u8 = 0;
     var w = bps;
     while (w > 1) : (w >>= 1) {

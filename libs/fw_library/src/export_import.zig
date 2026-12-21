@@ -206,7 +206,7 @@ pub fn importJson(
             try p.expectByte(':');
 
             if (std.mem.eql(u8, key, "book_id")) {
-                summary.book_id = @intCast(try p.parseU64());
+                summary.book_id = std.math.cast(@TypeOf(summary.book_id), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "progress")) {
                 p.skipWs();
                 if (p.peek() == 'n') {
@@ -259,15 +259,15 @@ fn parseJsonProgress(p: *JsonParser) ExportImportError!ReadingProgress {
             const key = try p.parseStringInto(&key_buf);
             try p.expectByte(':');
             if (std.mem.eql(u8, key, "book_id")) {
-                prog.book_id = @intCast(try p.parseU64());
+                prog.book_id = std.math.cast(@TypeOf(prog.book_id), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "chapter")) {
-                prog.chapter_idx = @intCast(try p.parseU64());
+                prog.chapter_idx = std.math.cast(@TypeOf(prog.chapter_idx), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "page")) {
-                prog.page_idx = @intCast(try p.parseU64());
+                prog.page_idx = std.math.cast(@TypeOf(prog.page_idx), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "total_pages")) {
-                prog.total_pages = @intCast(try p.parseU64());
+                prog.total_pages = std.math.cast(@TypeOf(prog.total_pages), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "chapter_offset")) {
-                prog.chapter_offset = @intCast(try p.parseU64());
+                prog.chapter_offset = std.math.cast(@TypeOf(prog.chapter_offset), try p.parseU64()) orelse return error.InvalidJson;
             } else if (std.mem.eql(u8, key, "percent_x100")) {
                 prog.percent_x100 = @intCast(@min(try p.parseU64(), 10000));
             } else if (std.mem.eql(u8, key, "updated_at")) {
@@ -306,15 +306,15 @@ fn parseJsonHighlights(
                     const key = try p.parseStringInto(&key_buf);
                     try p.expectByte(':');
                     if (std.mem.eql(u8, key, "id")) {
-                        a.id = @intCast(try p.parseU64());
+                        a.id = std.math.cast(@TypeOf(a.id), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "book_id")) {
-                        a.book_id = @intCast(try p.parseU64());
+                        a.book_id = std.math.cast(@TypeOf(a.book_id), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "chapter")) {
-                        a.chapter_idx = @intCast(try p.parseU64());
+                        a.chapter_idx = std.math.cast(@TypeOf(a.chapter_idx), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "offset")) {
-                        a.page_offset = @intCast(try p.parseU64());
+                        a.page_offset = std.math.cast(@TypeOf(a.page_offset), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "length")) {
-                        a.length = @intCast(try p.parseU64());
+                        a.length = std.math.cast(@TypeOf(a.length), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "color")) {
                         var cbuf: [16]u8 = undefined;
                         const cname = try p.parseStringInto(&cbuf);
@@ -373,15 +373,15 @@ fn parseJsonBookmarks(
                     const key = try p.parseStringInto(&key_buf);
                     try p.expectByte(':');
                     if (std.mem.eql(u8, key, "id")) {
-                        b.id = @intCast(try p.parseU64());
+                        b.id = std.math.cast(@TypeOf(b.id), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "book_id")) {
-                        b.book_id = @intCast(try p.parseU64());
+                        b.book_id = std.math.cast(@TypeOf(b.book_id), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "chapter")) {
-                        b.chapter_idx = @intCast(try p.parseU64());
+                        b.chapter_idx = std.math.cast(@TypeOf(b.chapter_idx), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "page")) {
-                        b.page_idx = @intCast(try p.parseU64());
+                        b.page_idx = std.math.cast(@TypeOf(b.page_idx), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "offset")) {
-                        b.page_offset = @intCast(try p.parseU64());
+                        b.page_offset = std.math.cast(@TypeOf(b.page_offset), try p.parseU64()) orelse return error.InvalidJson;
                     } else if (std.mem.eql(u8, key, "created_at")) {
                         b.created_at_s = try p.parseU64();
                     } else if (std.mem.eql(u8, key, "label")) {
@@ -768,16 +768,16 @@ pub fn importMarkdown(
         const line = std.mem.trimEnd(u8, raw_line, "\r");
 
         if (std.mem.startsWith(u8, line, "<!-- fw_library:book ")) {
-            summary.book_id = @intCast(parseKvU64(line, "id") orelse 0);
+            summary.book_id = std.math.cast(@TypeOf(summary.book_id), parseKvU64(line, "id") orelse 0) orelse return error.InvalidMarkdown;
             continue;
         }
         if (std.mem.startsWith(u8, line, "<!-- fw_library:progress ")) {
             out_progress.* = .{
                 .book_id = summary.book_id,
-                .chapter_idx = @intCast(parseKvU64(line, "chapter") orelse 0),
-                .page_idx = @intCast(parseKvU64(line, "page") orelse 0),
-                .total_pages = @intCast(parseKvU64(line, "total_pages") orelse 0),
-                .chapter_offset = @intCast(parseKvU64(line, "offset") orelse 0),
+                .chapter_idx = @intCast(@min(parseKvU64(line, "chapter") orelse 0, std.math.maxInt(u32))),
+                .page_idx = @intCast(@min(parseKvU64(line, "page") orelse 0, std.math.maxInt(u32))),
+                .total_pages = @intCast(@min(parseKvU64(line, "total_pages") orelse 0, std.math.maxInt(u32))),
+                .chapter_offset = @intCast(@min(parseKvU64(line, "offset") orelse 0, std.math.maxInt(u32))),
                 .percent_x100 = @intCast(@min(parseKvU64(line, "percent_x100") orelse 0, 10000)),
                 .updated_at_s = parseKvU64(line, "updated_at") orelse 0,
                 .active = true,
@@ -794,11 +794,11 @@ pub fn importMarkdown(
                 color = HighlightColor.fromName(cname) orelse .yellow;
             }
             current_ann = .{
-                .id = @intCast(parseKvU64(line, "id") orelse 0),
+                .id = @intCast(@min(parseKvU64(line, "id") orelse 0, std.math.maxInt(u32))),
                 .book_id = summary.book_id,
-                .chapter_idx = @intCast(parseKvU64(line, "chapter") orelse 0),
-                .page_offset = @intCast(parseKvU64(line, "offset") orelse 0),
-                .length = @intCast(parseKvU64(line, "length") orelse 0),
+                .chapter_idx = @intCast(@min(parseKvU64(line, "chapter") orelse 0, std.math.maxInt(u32))),
+                .page_offset = @intCast(@min(parseKvU64(line, "offset") orelse 0, std.math.maxInt(u32))),
+                .length = @intCast(@min(parseKvU64(line, "length") orelse 0, std.math.maxInt(u32))),
                 .color = color,
                 .created_at_s = parseKvU64(line, "created_at") orelse 0,
                 .updated_at_s = parseKvU64(line, "updated_at") orelse 0,
@@ -859,11 +859,11 @@ pub fn importMarkdown(
                 if (summary.bookmarks_imported >= out_bookmarks.len) return error.CapacityExceeded;
                 const meta_part = line[meta_pos..];
                 var bm = Bookmark{
-                    .id = @intCast(parseKvU64(meta_part, "id") orelse 0),
+                    .id = @intCast(@min(parseKvU64(meta_part, "id") orelse 0, std.math.maxInt(u32))),
                     .book_id = summary.book_id,
-                    .chapter_idx = @intCast(parseKvU64(meta_part, "chapter") orelse 0),
-                    .page_idx = @intCast(parseKvU64(meta_part, "page") orelse 0),
-                    .page_offset = @intCast(parseKvU64(meta_part, "offset") orelse 0),
+                    .chapter_idx = @intCast(@min(parseKvU64(meta_part, "chapter") orelse 0, std.math.maxInt(u32))),
+                    .page_idx = @intCast(@min(parseKvU64(meta_part, "page") orelse 0, std.math.maxInt(u32))),
+                    .page_offset = @intCast(@min(parseKvU64(meta_part, "offset") orelse 0, std.math.maxInt(u32))),
                     .created_at_s = parseKvU64(meta_part, "created_at") orelse 0,
                     .active = true,
                 };

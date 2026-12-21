@@ -168,7 +168,8 @@ pub const Dictionary = struct {
 
         if (hdr.total_bytes > blob.len or hdr.total_bytes < k_header_bytes) return error.TruncatedImage;
         const active = blob[0..hdr.total_bytes];
-        const nodes_end: usize = k_header_bytes + @as(usize, hdr.node_count) * k_node_bytes;
+        const nodes_bytes = std.math.mul(usize, @as(usize, hdr.node_count), k_node_bytes) catch return error.CorruptLayout;
+        const nodes_end = std.math.add(usize, k_header_bytes, nodes_bytes) catch return error.CorruptLayout;
         if (hdr.node_count == 0 or nodes_end > hdr.edge_pool_offset) return error.CorruptLayout;
         if (hdr.edge_pool_offset > hdr.def_pool_offset or hdr.def_pool_offset > hdr.total_bytes) {
             return error.CorruptLayout;
@@ -278,33 +279,47 @@ pub const Dictionary = struct {
 
     fn collectSubtree(
         self: Dictionary,
-        node_idx: u32,
+        root_idx: u32,
         path_buf: *[96]u8,
-        path_len: usize,
+        root_path_len: usize,
         out_matches: []PrefixMatch,
         count: *usize,
     ) void {
-        if (count.* >= out_matches.len) return;
-        const node = self.readNode(node_idx);
-        if (node.def_off != k_no_def) {
-            var def: Definition = .{};
-            if (self.decodeDef(node.def_off, path_len, &def)) {
-                var m: PrefixMatch = .{ .headword_len = @intCast(path_len), .def = def };
-                @memcpy(m.headword_buf[0..path_len], path_buf[0..path_len]);
-                out_matches[count.*] = m;
-                count.* += 1;
-                if (count.* >= out_matches.len) return;
+        const Frame = struct { node_idx: u32, path_len: usize };
+        var stack: [64]Frame = undefined;
+        var sp: usize = 0;
+        stack[sp] = .{ .node_idx = root_idx, .path_len = root_path_len };
+        sp += 1;
+        var visits: usize = 0;
+        while (sp > 0 and count.* < out_matches.len and visits < 4096) {
+            visits += 1;
+            sp -= 1;
+            const frame = stack[sp];
+            const node = self.readNode(frame.node_idx);
+            const plen = frame.path_len;
+            if (node.def_off != k_no_def) {
+                var def: Definition = .{};
+                if (self.decodeDef(node.def_off, plen, &def)) {
+                    var m: PrefixMatch = .{ .headword_len = @intCast(plen), .def = def };
+                    @memcpy(m.headword_buf[0..plen], path_buf[0..plen]);
+                    out_matches[count.*] = m;
+                    count.* += 1;
+                    if (count.* >= out_matches.len) return;
+                }
             }
-        }
-        var c: u32 = 0;
-        while (c < node.child_count and count.* < out_matches.len) : (c += 1) {
-            const child_idx = node.first_child + c;
-            if (child_idx >= self.header.node_count) break;
-            const child = self.readNode(child_idx);
-            const label = self.edgeLabel(child);
-            if (path_len + label.len > path_buf.len) continue;
-            @memcpy(path_buf[path_len .. path_len + label.len], label);
-            self.collectSubtree(child_idx, path_buf, path_len + label.len, out_matches, count);
+            var c: u32 = node.child_count;
+            while (c > 0) {
+                c -= 1;
+                const child_idx = std.math.add(u32, node.first_child, c) catch continue;
+                if (child_idx >= self.header.node_count) continue;
+                if (sp >= stack.len) break;
+                const child = self.readNode(child_idx);
+                const label = self.edgeLabel(child);
+                if (label.len > path_buf.len - plen) continue;
+                @memcpy(path_buf[plen .. plen + label.len], label);
+                stack[sp] = .{ .node_idx = child_idx, .path_len = plen + label.len };
+                sp += 1;
+            }
         }
     }
 
@@ -405,8 +420,8 @@ pub const Dictionary = struct {
 
     fn edgeLabel(self: Dictionary, node: DiskNode) []const u8 {
         if (node.edge_len == 0) return "";
-        const start = @as(usize, self.header.edge_pool_offset) + node.edge_off;
-        const end = start + node.edge_len;
+        const start = std.math.add(usize, @as(usize, self.header.edge_pool_offset), node.edge_off) catch return "";
+        const end = std.math.add(usize, start, node.edge_len) catch return "";
         if (end > self.header.def_pool_offset) return "";
         return self.blob[start..end];
     }
@@ -418,7 +433,7 @@ pub const Dictionary = struct {
         var hi: u32 = parent.child_count;
         while (lo < hi) {
             const mid = lo + (hi - lo) / 2;
-            const child_idx = parent.first_child + mid;
+            const child_idx = std.math.add(u32, parent.first_child, mid) catch return null;
             if (child_idx >= self.header.node_count) return null;
             const child = self.readNode(child_idx);
             const label = self.edgeLabel(child);
@@ -436,16 +451,17 @@ pub const Dictionary = struct {
 
     fn decodeDef(self: Dictionary, def_off: u32, matched_len: usize, out: *Definition) bool {
         if (def_off == k_no_def) return false;
-        const base = @as(usize, self.header.def_pool_offset) + def_off;
-        if (base + 6 > self.blob.len) return false;
+        const base = std.math.add(usize, @as(usize, self.header.def_pool_offset), def_off) catch return false;
+        if (base > self.blob.len or self.blob.len - base < 6) return false;
         const pos_raw = self.blob[base];
         const freq = readU16Le(self.blob, base + 1);
         const reading_len: usize = self.blob[base + 3];
         const gloss_len: usize = readU16Le(self.blob, base + 4);
         const reading_start = base + 6;
+        if (reading_len > self.blob.len - reading_start) return false;
         const gloss_start = reading_start + reading_len;
+        if (gloss_len > self.blob.len - gloss_start) return false;
         const gloss_end = gloss_start + gloss_len;
-        if (gloss_end > self.blob.len) return false;
 
         out.* = .{
             .matched_len = matched_len,

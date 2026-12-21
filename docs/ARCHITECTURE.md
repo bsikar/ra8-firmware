@@ -48,7 +48,7 @@ libs/ra8_soc/                           canonical pure-Zig SoC register package 
   libs/ra8_soc/src/*.zig
   libs/ra8_soc/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
 
-libs/fw_fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
+libs/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
 libs/ra8_posix/                         host-side POSIX stream and filesystem adapters
 
 libs/ra8_board_<board>/            board-specific boot profiles and linker scripts

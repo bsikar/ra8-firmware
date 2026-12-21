@@ -143,17 +143,32 @@ pub const TlsProvider = struct {
 
 const TlsClient = zclient.TlsClient(TlsProvider, .{});
 
+pub const ClockFn = *const fn () callconv(.c) i64;
+var s_clock_fn: ?ClockFn = null;
+
+/// Install a Unix epoch clock callback used for X.509 validity checks and ticket expiry.
+pub fn setClockFn(cb: ?ClockFn) void {
+    @atomicStore(?ClockFn, &s_clock_fn, cb, .release);
+}
+
+fn currentNowUnix() i64 {
+    const cb = @atomicLoad(?ClockFn, &s_clock_fn, .acquire) orelse return 0;
+    return cb();
+}
+
 /// Per-session TLS 1.3 state living inside the facade's static pool.
 pub const SlotState = struct {
     provider: TlsProvider = .{},
     trust_store: zverify.TrustStore = .{},
     has_trust_store: bool = false,
     ca_der_buf: [2048]u8 = @splat(0),
+    server_name_buf: [256]u8 = @splat(0),
+    server_name_len: usize = 0,
     c_transport: zclient.Ra8TlsCTransport = .{},
     verify_mode: zclient.VerifyMode = .required,
     client: TlsClient = undefined,
     active: bool = false,
-    /// Optional wall-clock override used by deterministic tests (0 = epoch).
+    /// Optional wall-clock override used by deterministic tests (0 = query clock callback).
     now_unix: i64 = 0,
 };
 
@@ -197,12 +212,21 @@ pub fn sessionSetup(state: *SlotState, session: *const cfg.Session) u16 {
         .recv = session.transport.recv,
         .ctx = session.transport.ctx,
     };
-    const sname: ?[]const u8 = if (session.server_name) |sn| std.mem.span(sn) else null;
+    state.server_name_len = 0;
+    const sname: ?[]const u8 = if (session.server_name) |sn| blk: {
+        const span = std.mem.span(sn);
+        if (span.len > state.server_name_buf.len) return Err.invalid_arg;
+        @memcpy(state.server_name_buf[0..span.len], span);
+        state.server_name_len = span.len;
+        break :blk state.server_name_buf[0..span.len];
+    } else null;
+    const effective_now = if (state.now_unix > 0) state.now_unix else currentNowUnix();
+    state.now_unix = effective_now;
     state.client = TlsClient.init(&state.provider, .{
         .server_name = sname,
         .verify_mode = state.verify_mode,
         .trust_store = if (state.has_trust_store) &state.trust_store else null,
-        .now_unix = state.now_unix,
+        .now_unix = effective_now,
     });
     state.active = true;
     return Err.ok;
@@ -221,6 +245,12 @@ pub fn sessionFree(state: *SlotState) void {
 fn bindSessionPointers(state: *SlotState, session: *const cfg.Session) zclient.Transport {
     state.client.provider = &state.provider;
     state.client.cfg.trust_store = if (state.has_trust_store) &state.trust_store else null;
+    state.client.cfg.server_name = if (state.server_name_len > 0) state.server_name_buf[0..state.server_name_len] else null;
+    if (state.client.cfg.now_unix <= 0) {
+        const now = currentNowUnix();
+        state.now_unix = now;
+        state.client.cfg.now_unix = now;
+    }
     state.c_transport.send = session.transport.send;
     state.c_transport.recv = session.transport.recv;
     state.c_transport.ctx = session.transport.ctx;

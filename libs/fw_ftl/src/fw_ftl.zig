@@ -284,11 +284,12 @@ fn devSync(ctx: ?*anyopaque) callconv(.c) Err {
         ra8_log_emit_error(tag, "ctx must not be nullptr");
         return core.err_null_ptr;
     };
-    const ftl: *const Ftl = @ptrCast(@alignCast(raw_ctx));
+    const ftl: *Ftl = @ptrCast(@alignCast(raw_ctx));
     const raw = ftl.raw orelse {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
+    if (ftl.checkpoint != null) return fw_ftl_sync(ftl);
     return bdSync(raw);
 }
 
@@ -632,29 +633,64 @@ fn mountedTail(ftl: *const Ftl, erase_out: *u8) core.Outcome(u32) {
 /// `internal_resolve`: read the tail, cold-start on a blank one, otherwise
 /// offer it to the checkpoint loader whose error is returned as-is. Presenting
 /// a full medium as an empty one is worse than refusing to mount it.
+const ab_magic: u32 = 0x4241_5446; // "FTAB"
+const ab_header_bytes: u32 = 8;
+
+fn abSlotGeometry(ftl: *const Ftl, tail_bytes: u32, need: u32) ?struct { blocks: u32, bytes: u32 } {
+    if (ftl.reserved_blocks < 2) return null;
+    const slot_blocks = ftl.reserved_blocks / 2;
+    const slot_bytes = (tail_bytes / ftl.reserved_blocks) * slot_blocks;
+    if (slot_bytes < ab_header_bytes + need) return null;
+    return .{ .blocks = slot_blocks, .bytes = slot_bytes };
+}
+
+fn readAbSlot(ftl: *Ftl, lba: u32, blocks: u32, slot_bytes: u32, need: u32, staging: [*]u8, erase: u8) struct { valid: bool, erased: bool, gen: u32, err: Err } {
+    const rd = bdRead(ftl.raw.?, lba, blocks, staging);
+    if (rd != core.ok) return .{ .valid = false, .erased = false, .gen = 0, .err = rd };
+    if (mount_core.allErased(staging[0..slot_bytes], erase)) {
+        return .{ .valid = false, .erased = true, .gen = 0, .err = core.ok };
+    }
+    const magic = std.mem.readInt(u32, staging[0..4], .little);
+    const gen = std.mem.readInt(u32, staging[4..8], .little);
+    if (magic != ab_magic) return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_crc_mismatch };
+    const ld = fw_ftl_checkpoint_load(ftl, staging + ab_header_bytes, need);
+    if (ld != core.ok) return .{ .valid = false, .erased = false, .gen = 0, .err = ld };
+    return .{ .valid = true, .erased = false, .gen = gen, .err = core.ok };
+}
+
 fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mount.State) Err {
     const staging = ftl.checkpoint.?;
-    const rd = bdRead(ftl.raw.?, ftl.reserved_lba, ftl.reserved_blocks, staging);
-    if (rd != core.ok) {
-        return rd;
+    var need: u32 = 0;
+    const sz = fw_ftl_checkpoint_size(ftl, &need);
+    if (sz != core.ok) return sz;
+    if (abSlotGeometry(ftl, tail_bytes, need)) |g| {
+        const a = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
+        const b = readAbSlot(ftl, ftl.reserved_lba + g.blocks, g.blocks, g.bytes, need, staging, erase);
+        if (a.erased and b.erased) {
+            state_out.* = mount_core.mount.state_cold;
+            return core.ok;
+        }
+        if (a.valid and (!b.valid or a.gen >= b.gen)) {
+            _ = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
+            state_out.* = mount_core.mount.state_resumed;
+            return core.ok;
+        }
+        if (b.valid) {
+            state_out.* = mount_core.mount.state_resumed;
+            return core.ok;
+        }
+        return if (a.err != core.ok) a.err else b.err;
     }
+    const rd = bdRead(ftl.raw.?, ftl.reserved_lba, ftl.reserved_blocks, staging);
+    if (rd != core.ok) return rd;
     if (mount_core.allErased(staging[0..tail_bytes], erase)) {
         state_out.* = mount_core.mount.state_cold;
         return core.ok;
     }
-    var need: u32 = 0;
-    const sz = fw_ftl_checkpoint_size(ftl, &need);
-    if (sz != core.ok) {
-        return sz;
-    }
     const fits = mount_core.checkpointFits(need, tail_bytes);
-    if (fits != core.ok) {
-        return fits;
-    }
+    if (fits != core.ok) return fits;
     const ld = fw_ftl_checkpoint_load(ftl, staging, need);
-    if (ld != core.ok) {
-        return ld;
-    }
+    if (ld != core.ok) return ld;
     state_out.* = mount_core.mount.state_resumed;
     return core.ok;
 }
@@ -734,26 +770,61 @@ pub export fn fw_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
         return fits;
     }
     const staging = handle.checkpoint.?;
-    // Pad the whole tail to the erase value first, so the bytes past the
-    // checkpoint read back blank rather than as whatever the last save left.
+    if (abSlotGeometry(handle, tail_bytes, need)) |g| {
+        var next_gen: u32 = 1;
+        var target_slot: u32 = 0;
+        var valid_a = false;
+        var valid_b = false;
+        var gen_a: u32 = 0;
+        var gen_b: u32 = 0;
+        if (bdRead(handle.raw.?, handle.reserved_lba, g.blocks, staging) == core.ok and
+            std.mem.readInt(u32, staging[0..4], .little) == ab_magic and
+            core.validateHeader(staging[ab_header_bytes..g.bytes], g.bytes - ab_header_bytes, need, handle.logical_blocks, handle.physical_blocks) == core.ok)
+        {
+            valid_a = true;
+            gen_a = std.mem.readInt(u32, staging[4..8], .little);
+        }
+        if (bdRead(handle.raw.?, handle.reserved_lba + g.blocks, g.blocks, staging) == core.ok and
+            std.mem.readInt(u32, staging[0..4], .little) == ab_magic and
+            core.validateHeader(staging[ab_header_bytes..g.bytes], g.bytes - ab_header_bytes, need, handle.logical_blocks, handle.physical_blocks) == core.ok)
+        {
+            valid_b = true;
+            gen_b = std.mem.readInt(u32, staging[4..8], .little);
+        }
+        if (valid_a and valid_b) {
+            if (gen_a >= gen_b) {
+                target_slot = 1;
+                next_gen = gen_a +| 1;
+            } else {
+                target_slot = 0;
+                next_gen = gen_b +| 1;
+            }
+        } else if (valid_a) {
+            target_slot = 1;
+            next_gen = gen_a +| 1;
+        } else if (valid_b) {
+            target_slot = 0;
+            next_gen = gen_b +| 1;
+        }
+        @memset(staging[0..g.bytes], erase);
+        std.mem.writeInt(u32, staging[0..4], ab_magic, .little);
+        std.mem.writeInt(u32, staging[4..8], next_gen, .little);
+        const saved = fw_ftl_checkpoint_save(handle, staging + ab_header_bytes, g.bytes - ab_header_bytes);
+        if (saved != core.ok) return saved;
+        const lba = handle.reserved_lba + target_slot * g.blocks;
+        const erased = bdErase(handle.raw.?, lba, g.blocks);
+        if (erased != core.ok) return erased;
+        const written = bdWrite(handle.raw.?, lba, g.blocks, staging);
+        if (written != core.ok) return written;
+        return bdSync(handle.raw.?);
+    }
     @memset(staging[0..tail_bytes], erase);
     const saved = fw_ftl_checkpoint_save(handle, staging, tail_bytes);
-    if (saved != core.ok) {
-        return saved;
-    }
+    if (saved != core.ok) return saved;
     const erased = bdErase(handle.raw.?, handle.reserved_lba, handle.reserved_blocks);
-    if (erased != core.ok) {
-        return erased;
-    }
-    const written = bdWrite(
-        handle.raw.?,
-        handle.reserved_lba,
-        handle.reserved_blocks,
-        staging,
-    );
-    if (written != core.ok) {
-        return written;
-    }
+    if (erased != core.ok) return erased;
+    const written = bdWrite(handle.raw.?, handle.reserved_lba, handle.reserved_blocks, staging);
+    if (written != core.ok) return written;
     return bdSync(handle.raw.?);
 }
 

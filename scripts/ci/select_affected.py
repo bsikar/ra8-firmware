@@ -46,7 +46,7 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
 )
 FULL_PREFIXES: tuple[str, ...] = (
     ".github/workflows/",
-    "libs/fw_fw_arch_armv8m/",
+    "libs/fw_arch_armv8m/",
     "config/",
     "just/",
     "libs/ra8_posix/",
@@ -129,10 +129,11 @@ def _find_owning_example(path: str, examples_by_dir: dict[str, ExampleSpec]) -> 
 def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None:
     """Map edits under pure-Zig codec/archive libraries to owning modules."""
     if path.startswith("apps/shared_libs/fw_deflate/"):
-        mod = resolve_module_name(modules, "epub")
+        mod = resolve_module_name("fw_epub", modules)
         return {mod} if mod else set()
     if path.startswith(("libs/fw_imgdec/", "libs/fw_ttf/")):
-        return {m for n in ("reflow", "rabook_compile") if (m := resolve_module_name(modules, n))}
+        names = ("fw_reflow", "fw_rabook_compile")
+        return {m for n in names if (m := resolve_module_name(n, modules))}
     return None
 
 

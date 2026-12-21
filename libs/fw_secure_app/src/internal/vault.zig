@@ -64,8 +64,8 @@ var mac_key_len: u16 = 0;
 /// Zero every slot and drop the provisioned KAK.
 pub fn init() Err {
     if (!enabled) return .not_supported;
-    slots = @splat(@splat(0));
-    mac_key = @splat(0);
+    for (&slots) |*s| std.crypto.secureZero(u8, s);
+    std.crypto.secureZero(u8, &mac_key);
     mac_key_len = 0;
     return .ok;
 }
@@ -103,9 +103,9 @@ pub fn sha256XorChallenge(
 /// Provision the key-authentication key used to MAC key imports.
 pub fn setMacKey(key: []const u8) Err {
     if (!enabled) return .not_supported;
+    if (key.len != Limits.mac_key_128 and key.len != Limits.mac_key_256) return .invalid_arg;
     const len: u16 = @intCast(key.len);
-    if (len != Limits.mac_key_128 and len != Limits.mac_key_256) return .invalid_arg;
-    mac_key = @splat(0);
+    std.crypto.secureZero(u8, &mac_key);
     @memcpy(mac_key[0..key.len], key);
     mac_key_len = len;
     return .ok;

@@ -51,13 +51,18 @@ pub const GlcdcConfig = extern struct {
     framebuffer_addr: u32 = 0,
     width_px: u16 = 0,
     height_px: u16 = 0,
-    _words: [5]u32 = @splat(0),
+    format: u8 = 0,
+    _pad0: u8 = 0,
+    _timing: [8]u16 = @splat(0),
+    _pad1: u16 = 0,
 };
 
 pub const DrwConfig = extern struct {
     framebuffer_addr: usize = 0,
     pitch_px: u16 = 0,
     format: u8 = 0,
+    enable_caches: bool = false,
+    enable_buffered_writes: bool = false,
 };
 
 pub const DrwRect = extern struct {
@@ -120,7 +125,11 @@ comptime {
     std.debug.assert(@offsetOf(GlcdcConfig, "framebuffer_addr") == 0);
     std.debug.assert(@offsetOf(GlcdcConfig, "width_px") == 4);
     std.debug.assert(@offsetOf(GlcdcConfig, "height_px") == 6);
-    std.debug.assert(@sizeOf(DrwConfig) == (if (@sizeOf(usize) == 8) 16 else 8));
+    std.debug.assert(@offsetOf(GlcdcConfig, "format") == 8);
+    std.debug.assert(@offsetOf(GlcdcConfig, "_timing") == 10);
+    std.debug.assert(@sizeOf(DrwConfig) == (if (@sizeOf(usize) == 8) 16 else 12));
+    std.debug.assert(@offsetOf(DrwConfig, "enable_caches") == @sizeOf(usize) + 3);
+    std.debug.assert(@offsetOf(DrwConfig, "enable_buffered_writes") == @sizeOf(usize) + 4);
     std.debug.assert(@sizeOf(DrwRect) == 12);
     std.debug.assert(@sizeOf(LpmConfig) == 5);
     std.debug.assert(@sizeOf(IpcConfig) == 8);

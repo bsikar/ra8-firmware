@@ -51,10 +51,10 @@ fn locateLabel(m: *const Mount, out: *Located) u16 {
     var cur = std.mem.zeroes(Cursor);
     fs_exfat_read.priv_exfat_cursor_init(&root, &cur);
     while (cur.scanned < scan_limit) {
-        const at: SetPos = .{ .cluster = cur.cluster, .index = cur.entry_in_cluster };
         var e: [entry_bytes]u8 = @splat(0);
         const err = fs_exfat_read.priv_exfat_next_entry(m, &cur, &e);
         if (err != ok) return err;
+        const at: SetPos = .{ .cluster = cur.cluster, .index = cur.entry_in_cluster -% 1 };
         if (e[0] == entry_eod) {
             out.* = .{ .pos = at, .present = false };
             return ok;
@@ -70,6 +70,7 @@ fn locateLabel(m: *const Mount, out: *Located) u16 {
 /// Decode a label entry's UTF-16LE name into NUL-terminated ASCII (low byte
 /// of each code unit), truncated to the entry's cap and to `out_len`.
 pub fn decodeLabel(entry: *const [entry_bytes]u8, out: [*]u8, out_len: u32) void {
+    if (out_len == 0) return;
     const n: u32 = @min(@as(u32, entry[lbl_cnt]), label_max);
     var w: u32 = 0;
     var i: u32 = 0;
@@ -100,7 +101,7 @@ pub fn priv_exfat_get_label(m: *const Mount, out: [*]u8, out_len: u32) callconv(
     const err = locateLabel(m, &found);
     if (err != ok) return err;
     if (!found.present or found.entry[0] != entry_label) {
-        out[0] = 0; // no entry, or a cleared (0x03) one: unlabelled
+        if (out_len > 0) out[0] = 0; // no entry, or a cleared (0x03) one: unlabelled
         return ok;
     }
     decodeLabel(&found.entry, out, out_len);

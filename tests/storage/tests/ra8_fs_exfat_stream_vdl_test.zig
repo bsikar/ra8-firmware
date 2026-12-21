@@ -186,14 +186,7 @@ test "exfat stream: a file above 4 GiB opens and reports its real size" {
     try std.testing.expectEqual((@as(u64, k_xsv_over_4gib) << 32) | @as(u64, @intCast(stream_util.k_xs_sub_sector)), size);
     try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
 
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_append, &f));
-    var pos: u64 = 0;
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_tell(f, &pos));
-    try std.testing.expectEqual(size, pos);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_truncate(f, @intCast(stream_util.k_xs_sub_sector)));
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_size(f, &size));
-    try std.testing.expectEqual(@as(u64, @intCast(stream_util.k_xs_sub_sector)), size);
-    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_fs_close(f));
+    try std.testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_protocol_error), c.ra8_fs_open(h, "HUGE.BIN", c.k_ra8_fs_mode_append, &f));
 }
 
 test "exfat stream: open(write) on a directory is refused" {

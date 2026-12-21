@@ -336,7 +336,7 @@ export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u
     const dst = buf orelse return reject("buf", err_null_ptr);
     const reader: *const Reader = @ptrCast(@alignCast(raw_ctx));
     const store = reader.store orelse return reject("reader store", err_null_ptr);
-    if (offset + len > reader.byte_len) return err_out_of_range;
+    if (offset > reader.byte_len or len > reader.byte_len - offset) return err_out_of_range;
     return readStream(store, reader.data_start, reader.data_sectors, offset, dst, len);
 }
 
@@ -354,7 +354,7 @@ export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
     }
     store.live_sectors -= entry.sector_count;
     entry.* = .{};
-    return ok;
+    return checkpoint(store);
 }
 
 /// Set or clear the never-evict marker on an entry.
@@ -370,7 +370,7 @@ export fn fw_cache_store_pin(store_arg: ?*Store, key: u32, pin: bool) RawErr {
     } else {
         entry.flags &= ~implementation.flag_pinned;
     }
-    return ok;
+    return checkpoint(store);
 }
 
 /// Checkpoint the directory and stamp a clean superblock.

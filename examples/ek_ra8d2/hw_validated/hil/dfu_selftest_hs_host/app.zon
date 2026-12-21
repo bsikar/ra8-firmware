@@ -9,5 +9,5 @@
         "ra8_board_ek_ra8d2",
     },
     .threadx_heap = "SDRAM",
-    .sram_text = .{"ra8_flash.c"},
+    .sram_text = .{"flash.zig"},
 }

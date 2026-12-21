@@ -123,7 +123,7 @@ class SyntheticGraphTests(unittest.TestCase):
     def test_conservative_full_fallbacks(self) -> None:
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
-            "libs/fw_fw_arch_armv8m/startup.S",
+            "libs/fw_arch_armv8m/src/startup.zig",
             "libs/ra8_soc/inc/ra8.h",
             "libs/ra8_posix/src/host.zig",
             "config/tx_user.h",
@@ -317,6 +317,22 @@ class RealRepoGraphTests(unittest.TestCase):
         _expect_eq(
             plan["eil_fpb_ra4t1"],
             {"run": True, "mode": "scoped", "apps": ["blink_fpb_ra4t1"]},
+        )
+
+
+    def test_map_third_party_shared_lib_resolves_fw_modules(self) -> None:
+        """Pure-Zig codec/image edits resolve to fw_epub/fw_reflow/fw_rabook_compile."""
+        for src in ("apps/shared_libs/fw_deflate/src/a.zig", "libs/fw_imgdec/src/a.zig"):
+            plan = select_affected.plan_affected(self.graph, [src])
+            _expect(bool(plan["run_host_tests"]), f"{src} must run host tests")
+        ttf_plan = select_affected.plan_affected(self.graph, ["libs/fw_ttf/src/a.zig"])
+        _expect_eq(ttf_plan["mode"], "scoped")
+        _expect(bool(ttf_plan["run_host_tests"]), "fw_ttf must run host tests")
+        targets = set(ttf_plan["host_targets"])
+        _expect("fw_reflow_zig_library" in targets, "fw_ttf must select fw_reflow")
+        _expect(
+            "fw_rabook_compile_zig_library" in targets,
+            "fw_ttf must select fw_rabook_compile",
         )
 
     def test_real_build_zig_full_fallback(self) -> None:

@@ -472,7 +472,10 @@ pub const XingHeader = struct {
             const fa: u64 = toc[@min(idx, 99)];
             const fb: u64 = if (idx + 1 < 100) toc[idx + 1] else 256;
             // Interpolated table value in 1/2560th of total_bytes:
-            const interp_num = fa * 10 + (fb - fa) * frac;
+            const interp_num: u64 = if (fb >= fa)
+                fa * 10 + (fb - fa) * frac
+            else
+                (fa * 10) -| ((fa - fb) * frac);
             return @intCast((total_bytes * interp_num) / 2560);
         }
         return @intCast((total_bytes * permille) / 1000);

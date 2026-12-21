@@ -153,6 +153,7 @@ pub fn rehashSpan(
     scratch: []u8,
     out_digest: *[pl.sha256_bytes]u8,
 ) u16 {
+    if (scratch.len == 0 or scratch.len > std.math.maxInt(u32)) return Err.invalid_size.raw();
     var code = session.cfg.crypto.sha256_init.?(session.cfg.crypto.ctx);
     if (code != Err.ok.raw()) return code;
 
@@ -294,6 +295,9 @@ pub fn verify(session: *Session, req: *const VerifyReq, scratch: []u8) u16 {
         if (!pl.equalConstantTime(&digest, exp[0..pl.sha256_bytes])) {
             return transitionRollback(session, Err.crc_mismatch.raw());
         }
+    } else if (!session.cfg.decl.enforce_rot) {
+        // Fail closed: never mark an image verified with neither SHA-256 nor RoT signature check.
+        return transitionRollback(session, Err.invalid_arg.raw());
     }
 
     if (session.cfg.decl.enforce_rot) {
@@ -381,6 +385,7 @@ pub fn confirm(session: *Session) u16 {
 }
 
 pub fn rollback(session: *Session, reason: u16) u16 {
+    if (session.stage == @backingInt(pl.Stage.confirmed)) return Err.invalid_state.raw();
     const code = if (reason == Err.ok.raw()) Err.fail.raw() else reason;
     return transitionRollback(session, code);
 }

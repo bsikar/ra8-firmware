@@ -12,6 +12,7 @@
 //! signature over THAT material. The signature is the authority; the
 //! trailer's stored digest is only a fast pre-check.
 
+const std = @import("std");
 const builtin = @import("builtin");
 const rot = @import("rot");
 
@@ -185,7 +186,7 @@ pub export fn ra8_rot_verify_image(
     const sig_status = verifySignature(&bound, record.sig[0..record.sig_len]);
     if (sig_status != Err.ok) {
         ra8_log_emit_error(tag, "rot: signature verify failed");
-        return if (sig_status == Err.ok) Err.crc_mismatch else sig_status;
+        return sig_status;
     }
     return Err.ok;
 }
@@ -193,10 +194,9 @@ pub export fn ra8_rot_verify_image(
 pub export fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) ?*const rot.Trailer {
     const base = image_base orelse return null;
     const offset = rot.trailerOffset(body_len) orelse return null;
-    // Image bodies are placed at 32-byte (page) multiples, so this address
-    // satisfies the trailer's alignment.
-    const bytes: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(bytes + offset));
+    const addr = std.math.add(usize, @intFromPtr(base), offset) catch return null;
+    if ((addr & (@alignOf(rot.Trailer) - 1)) != 0) return null;
+    return @ptrFromInt(addr);
 }
 
 /// The version an authenticated trailer records, for the anti-rollback gate.

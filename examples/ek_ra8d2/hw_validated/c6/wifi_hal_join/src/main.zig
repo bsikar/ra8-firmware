@@ -55,7 +55,7 @@ const Ra8NetCredentials = extern struct {
 
 const Ra8NetProvisionUart = extern struct {
     write: ?*const fn ([*]const u8, usize) callconv(.c) u16 = null,
-    read: ?*const fn ([*]u8, usize, *usize, u32) callconv(.c) u16 = null,
+    read: ?*const fn ([*]u8, usize, *usize) callconv(.c) u16 = null,
     wait_ms: ?*const fn (u32) callconv(.c) void = null,
 };
 
@@ -81,7 +81,13 @@ const TX_AUTO_START: u32 = 1;
 
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_uart_console_read(data: [*]u8, max_len: usize, out_len: *usize, timeout_ms: u32) callconv(.c) u16;
+extern fn ra8_board_uart_console_read(data: ?[*]u8, max_len: usize, out_len: ?*usize) callconv(.c) u32;
+
+fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
+    const err = ra8_board_uart_console_read(data, max_len, out_len);
+    if (err == 0) return 0;
+    return if (err <= 0xFFFF) @intCast(err) else 0xFFFF;
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
@@ -90,7 +96,7 @@ extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
 extern fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, out_wcfg: *core.Ra8WifiCfg) callconv(.c) u16;
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
-extern fn nx_ether_driver_c6_rx() callconv(.c) void;
+extern fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
 extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
@@ -121,7 +127,7 @@ var s_scan_aps: [k_wifi_hal_scan_max]core.Ra8WifiAp = @splat(.{});
 
 const s_provision_uart = Ra8NetProvisionUart{
     .write = ra8_board_uart_console_write,
-    .read = ra8_board_uart_console_read,
+    .read = provisionConsoleRead,
     .wait_ms = ra8_delay_ms,
 };
 

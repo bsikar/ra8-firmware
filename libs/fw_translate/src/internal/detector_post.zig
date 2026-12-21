@@ -631,7 +631,7 @@ fn scaleComponentBox(acc: CompAccum, cfg: DetCfg) CompBox {
 }
 
 fn inferBoxOrient(b: CompBox, order: ReadingOrder) u8 {
-    if (order == .manga_rtl and b.h * 5 > b.w * 6) return 1; // Vertical RL
+    if (order == .manga_rtl and @as(u32, b.h) * 5 > @as(u32, b.w) * 6) return 1; // Vertical RL
     return 0; // Horizontal
 }
 

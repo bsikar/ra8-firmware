@@ -218,10 +218,17 @@ pub fn signedSpan(header: Header, len: usize) Error!Span {
 
 /// The payload run: everything after the header that the header declares.
 pub fn payloadSpan(header: Header, len: usize) Error!Span {
-    if (len < header.imageLen()) return Error.ShortImage;
+    const h_size = header.headerSize();
+    const code_data = std.math.add(usize, header.code_size, header.data_size) catch return Error.OutOfRange;
+    const plen = if (header.format_version >= Format.version_v2 and header.icon_length > 0) blk: {
+        const icon_end = std.math.add(usize, header.icon_offset, header.icon_length) catch return Error.OutOfRange;
+        break :blk @max(code_data, icon_end);
+    } else code_data;
+    const total = std.math.add(usize, h_size, plen) catch return Error.OutOfRange;
+    if (len < total) return Error.ShortImage;
     return .{
-        .offset = @intCast(header.headerSize()),
-        .length = @intCast(header.payloadLen()),
+        .offset = std.math.cast(u32, h_size) orelse return Error.OutOfRange,
+        .length = std.math.cast(u32, plen) orelse return Error.OutOfRange,
     };
 }
 
@@ -234,11 +241,11 @@ pub fn iconSpan(header: Header, len: usize) Error!Span {
         return Error.Validation;
     }
     const h_size = header.headerSize();
-    const abs_offset = h_size + @as(usize, header.icon_offset);
-    const abs_end = abs_offset + @as(usize, header.icon_length);
+    const abs_offset = std.math.add(usize, h_size, header.icon_offset) catch return Error.OutOfRange;
+    const abs_end = std.math.add(usize, abs_offset, header.icon_length) catch return Error.OutOfRange;
     if (len < abs_end) return Error.ShortImage;
     return .{
-        .offset = @intCast(abs_offset),
+        .offset = std.math.cast(u32, abs_offset) orelse return Error.OutOfRange,
         .length = header.icon_length,
     };
 }

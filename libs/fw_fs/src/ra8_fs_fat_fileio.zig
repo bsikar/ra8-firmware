@@ -347,7 +347,7 @@ pub fn internal_write_locked(file: [*c]File, buf: [*c]const u8, len: u32) callco
     // write that would push the file past 4 GiB - 1 cannot be recorded and
     // is refused whole -- truncating the count silently would corrupt the
     // entry on the next flush.
-    if (@as(u64, len) > max_file_bytes - file[0].offset) {
+    if (file[0].offset > max_file_bytes or @as(u64, len) > max_file_bytes - file[0].offset) {
         return err_invalid_size;
     }
     var err = internal_write_stream(file, buf, len);

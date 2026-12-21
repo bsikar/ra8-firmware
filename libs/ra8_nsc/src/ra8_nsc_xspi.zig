@@ -24,7 +24,10 @@ fn xspiRead(flash_off: u32, ns_dst: ?[*]u8, len: u32) callconv(.c) abi.Err {
 fn xspiStatus(instance: u8, out_mask: ?*u32) callconv(.c) abi.Err {
     if (abi.checkNullPtr(out_mask, s_tag, "xspi_status: out_mask")) |err| return err;
     if (!cmse.nsRangeRW(out_mask, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
-    return ra8_xspi_get_status(instance, out_mask);
+    var local_mask: u32 = 0;
+    const rc = ra8_xspi_get_status(instance, &local_mask);
+    if (rc == abi.k_ra8_ok) out_mask.?.* = local_mask;
+    return rc;
 }
 
 comptime {

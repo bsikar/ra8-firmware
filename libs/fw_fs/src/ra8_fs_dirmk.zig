@@ -181,7 +181,7 @@ fn rmdir_scan_sector(m: ?*const Mount, buf: [*]const u8) u8 {
         if (ent[off_attr] == attr_lfn) {
             continue;
         }
-        if (ent[off_name] == marker_dot) {
+        if (std.mem.eql(u8, ent[0..11], ".          ") or std.mem.eql(u8, ent[0..11], "..         ")) {
             continue;
         }
         return scan_used;
@@ -262,6 +262,9 @@ fn fat_rmdir(handle: ?*const Mount, path: [*c]const u8) u16 {
     err = dir_is_empty(handle, cluster, &empty);
     if (err != ok) {
         return err;
+    }
+    if ((t.entry[off_attr] & c.k_ra8_fs_attr_read_only) != 0) {
+        return c.k_ra8_err_access_denied;
     }
     if (empty == 0) {
         return c.k_ra8_err_not_empty;

@@ -71,6 +71,10 @@ pub const HostStack = struct {
         return .{ .hcd = hcd };
     }
 
+    pub fn initInPlace(self: *HostStack, hcd: Hcd) void {
+        self.* = .{ .hcd = hcd };
+    }
+
     pub fn start(self: *HostStack) UsbError!void {
         try self.hcd.init();
         try self.hcd.portPower(true);

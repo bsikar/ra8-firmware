@@ -148,6 +148,7 @@ pub fn validateOcrBubbles(items: []const OcrBubble, text_buf: []const u8, pw: u1
         if (sidecar.Shape.fromRaw(b.shape) == null) return Error.InvalidArg;
         if (sidecar.TextOrientation.fromRaw(b.text_orientation) == null) return Error.InvalidArg;
         if (b.ocr_confidence_bps > sidecar.max_confidence_bps) return Error.ValidationFailed;
+        if (items.len > 64) return Error.InvalidSize;
         if (b.reading_order >= items.len) return Error.ValidationFailed;
         const bit: u64 = @as(u64, 1) << @intCast(b.reading_order);
         if ((seen_mask & bit) != 0) return Error.ValidationFailed;
@@ -156,7 +157,7 @@ pub fn validateOcrBubbles(items: []const OcrBubble, text_buf: []const u8, pw: u1
         const end_u64: u64 = @as(u64, b.source_off) + b.source_len;
         if (end_u64 > text_buf.len) return Error.ValidationFailed;
         if (!std.unicode.utf8ValidateSlice(text_buf[b.source_off..][0..b.source_len])) return Error.ValidationFailed;
-        extra_pool += b.source_len;
+        extra_pool = std.math.add(u32, extra_pool, b.source_len) catch return Error.InvalidSize;
     }
     return extra_pool;
 }

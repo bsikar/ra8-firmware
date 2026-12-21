@@ -82,14 +82,21 @@ fn internalParse(m: *Mount, buf: [*]const u8) u16 {
     if ((@as(u32, 1) << @intCast(shift)) != m.bytes_per_sector) {
         return err_not_supported;
     }
+    const spc_shift = buf[@as(usize, @intCast(c.k_exfat_off_spc_shift))];
+    if (spc_shift > 25 - shift) return err_not_supported;
+    const num_fats: u32 = buf[@as(usize, @intCast(c.k_exfat_off_num_fats))];
+    const fat_len = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_fat_len)));
+    const root_clus = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_root_clus)));
+    const clus_count = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_clus_count)));
+    if (num_fats == 0 or fat_len == 0 or clus_count == 0 or root_clus < c.k_cluster_first_data or (root_clus - c.k_cluster_first_data) >= clus_count) return err_not_supported;
     m.type = c.k_ra8_fs_type_exfat;
-    m.sectors_per_cluster = @as(u32, 1) << @intCast(buf[@as(usize, @intCast(c.k_exfat_off_spc_shift))]);
-    m.num_fats = @as(u32, buf[@as(usize, @intCast(c.k_exfat_off_num_fats))]);
-    m.fat_size_sectors = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_fat_len)));
+    m.sectors_per_cluster = @as(u32, 1) << @intCast(spc_shift);
+    m.num_fats = num_fats;
+    m.fat_size_sectors = fat_len;
     m.first_fat_lba = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_fat_lba)));
     m.first_data_lba = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_heap_lba)));
-    m.root_cluster = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_root_clus)));
-    m.count_of_clusters = fs_prim.priv_rd32(buf + @as(usize, @intCast(c.k_exfat_off_clus_count)));
+    m.root_cluster = root_clus;
+    m.count_of_clusters = clus_count;
     m.reserved_sectors = 0;
     m.root_entries = 0;
     m.first_root_lba = 0;
@@ -159,7 +166,18 @@ pub fn priv_exfat_dir_from_set(m: *const Mount, strm: [*]const u8, out: *c.exfat
     }
     const cbytes = fs_prim.priv_cluster_bytes(m);
     const size = fs_prim.priv_rd64(strm + @as(usize, @intCast(c.k_exfat_strm_off_dlen)));
-    out.contig_end = out.cluster +% @as(u32, @truncate((size +% cbytes -% 1) / cbytes));
+    if (cbytes == 0 or out.cluster < c.k_cluster_first_data or (out.cluster - c.k_cluster_first_data) >= m.count_of_clusters) {
+        out.contig_end = out.cluster;
+        return;
+    }
+    const cbytes64: u64 = cbytes;
+    const count64: u64 = (size / cbytes64) + @intFromBool(size % cbytes64 != 0);
+    const avail: u64 = m.count_of_clusters - (out.cluster - c.k_cluster_first_data);
+    if (count64 == 0 or count64 > avail) {
+        out.contig_end = out.cluster;
+        return;
+    }
+    out.contig_end = @intCast(@as(u64, out.cluster) + count64);
 }
 
 /// Start a cursor at a directory's first cluster.
@@ -174,7 +192,7 @@ pub fn priv_exfat_cursor_init(dir: *const c.exfat_dir_t, out: *c.exfat_cursor_t)
 /// contiguous, else one FAT hop, with EOC ending the walk.
 pub fn priv_exfat_step_cluster(m: *const Mount, cluster: u32, contig_end: u32, out_next: *u32) callconv(.c) u16 {
     if (contig_end != 0) {
-        const adjacent = cluster +% 1;
+        const adjacent = std.math.add(u32, cluster, 1) catch return err_not_found;
         if (adjacent >= contig_end) {
             return err_not_found;
         }
@@ -188,6 +206,9 @@ pub fn priv_exfat_step_cluster(m: *const Mount, cluster: u32, contig_end: u32, o
     }
     if (fs_prim.priv_is_eoc(m, next) != 0) {
         return err_not_found;
+    }
+    if (next < c.k_cluster_first_data or (next - c.k_cluster_first_data) >= m.count_of_clusters) {
+        return c.k_ra8_err_protocol_error;
     }
     out_next.* = next;
     return ok;
@@ -369,7 +390,7 @@ fn seedRead(file: *File, handle: *Mount, strm: [*]const u8) void {
     file.offset = 0;
     file.dir_entry_lba = 0;
     file.dir_entry_idx = 0;
-    file.valid_bytes = fs_prim.priv_rd64(strm + @as(usize, @intCast(c.k_exfat_off_strm_valid)));
+    file.valid_bytes = @min(fs_prim.priv_rd64(strm + @as(usize, @intCast(c.k_exfat_off_strm_valid))), file.size_bytes);
     file.entry_set_cluster = 0;
     file.entry_set_index = 0;
     file.entry_set_count = 0;

@@ -16,6 +16,7 @@
     "src/flatten.zig",
     "src/raster.zig",
     "src/root.zig",
+    "src/font_api.zig",
     "tests/unit_test.zig",
     "tests/golden_test.zig",
     "tests/fuzz_test.zig",

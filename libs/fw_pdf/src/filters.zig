@@ -237,9 +237,17 @@ pub fn applyPredictor(src: []const u8, p: PredictorParams, out: []u8) PdfError![
         @memcpy(out[0..src.len], src);
         return out[0..src.len];
     }
-    if (p.colors == 0 or p.columns == 0 or p.bits_per_component == 0) return PdfError.CorruptStream;
-    const bpp: usize = @max(1, (p.colors * p.bits_per_component + 7) / 8);
-    const row_bytes: usize = (@as(usize, p.columns) * p.colors * p.bits_per_component + 7) / 8;
+    if (p.colors == 0 or p.columns == 0) return PdfError.CorruptStream;
+    switch (p.bits_per_component) {
+        1, 2, 4, 8, 16 => {},
+        else => return PdfError.UnsupportedFilter,
+    }
+    const color_bits = std.math.mul(usize, p.colors, p.bits_per_component) catch return PdfError.CorruptStream;
+    const color_bits_round = std.math.add(usize, color_bits, 7) catch return PdfError.CorruptStream;
+    const bpp: usize = @max(1, color_bits_round / 8);
+    const row_bits = std.math.mul(usize, @as(usize, p.columns), color_bits) catch return PdfError.CorruptStream;
+    const row_bits_round = std.math.add(usize, row_bits, 7) catch return PdfError.CorruptStream;
+    const row_bytes: usize = row_bits_round / 8;
     if (row_bytes == 0) return PdfError.CorruptStream;
 
     if (p.predictor == 2) {
@@ -435,18 +443,19 @@ pub fn decodeStreamChain(
         return decodeSingleFilter(names[0], raw, parms[0], out, scratch);
     }
 
-    if (scratch.len < 64) return PdfError.BufferTooSmall;
-    const half = scratch.len / 2;
-    const tmp_a = scratch[0..half];
-    const tmp_b = scratch[half..];
+    if (scratch.len < 96) return PdfError.BufferTooSmall;
+    const third = scratch.len / 3;
+    const tmp_a = scratch[0..third];
+    const tmp_b = scratch[third .. third * 2];
+    const work = scratch[third * 2 ..];
     var cur: []const u8 = raw;
     for (0..count) |idx| {
         const is_last = (idx + 1 == count);
         if (is_last) {
-            return decodeSingleFilter(names[idx], cur, parms[idx], out, tmp_b);
+            return decodeSingleFilter(names[idx], cur, parms[idx], out, work);
         }
-        const dst = if (idx % 2 == 0) tmp_a else out;
-        cur = try decodeSingleFilter(names[idx], cur, parms[idx], dst, tmp_b);
+        const dst = if (idx % 2 == 0) tmp_a else tmp_b;
+        cur = try decodeSingleFilter(names[idx], cur, parms[idx], dst, work);
     }
     return out[0..0];
 }

@@ -84,7 +84,7 @@ fn internal_flatten_cubic(t: *const SvgXform, p0: SvgPt, p1: SvgPt, p2: SvgPt, p
         const tt = @as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(k_svg_curve_seg));
         const bx = internal_bezier1(tt, @floatFromInt(p0.x), @floatFromInt(p1.x), @floatFromInt(p2.x), @floatFromInt(p3.x));
         const by = internal_bezier1(tt, @floatFromInt(p0.y), @floatFromInt(p1.y), @floatFromInt(p2.y), @floatFromInt(p3.y));
-        xf.priv_ra8_svgp_map_point(t, @intFromFloat(bx), @intFromFloat(by), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
+        xf.priv_ra8_svgp_map_point(t, clampF32(bx), clampF32(by), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
         n.* += 1;
     }
 }
@@ -97,7 +97,7 @@ fn internal_flatten_quad(t: *const SvgXform, p0: SvgPt, p1: SvgPt, p2: SvgPt, xs
         const tt = @as(f32, @floatFromInt(j)) / @as(f32, @floatFromInt(k_svg_curve_seg));
         const bx = internal_bezier_q1(tt, @floatFromInt(p0.x), @floatFromInt(p1.x), @floatFromInt(p2.x));
         const by = internal_bezier_q1(tt, @floatFromInt(p0.y), @floatFromInt(p1.y), @floatFromInt(p2.y));
-        xf.priv_ra8_svgp_map_point(t, @intFromFloat(bx), @intFromFloat(by), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
+        xf.priv_ra8_svgp_map_point(t, clampF32(bx), clampF32(by), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
         n.* += 1;
     }
 }
@@ -280,4 +280,11 @@ pub fn priv_ra8_svgp_draw_path(s: [*]const u8, len: usize, t: *const SvgXform) c
     } else {
         shape.priv_ra8_svgp_fill_poly(&xs, &ys, n, fill);
     }
+}
+
+fn clampF32(v: f32) i32 {
+    if (!@import("std").math.isFinite(v)) return 0;
+    if (v <= -2147483648.0) return -2147483648;
+    if (v >= 2147483520.0) return 2147483520;
+    return @intFromFloat(v);
 }

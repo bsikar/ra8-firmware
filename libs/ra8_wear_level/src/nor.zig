@@ -13,6 +13,7 @@
 //! - Zero dynamic heap allocation (bounded caller-provided L2P table or
 //! direct-mapped sector cache + scratch buffers)
 //! - Power-fail atomic recovery on `open()` including incomplete-erase healing
+const std = @import("std");
 
 const types = @import("types.zig");
 const bbt_mod = @import("bbt.zig");
@@ -228,7 +229,9 @@ pub const NorStore = struct {
             var prev_ec: u32 = 0;
             if (self.readBlockHeader(blk)) |hdr_opt| {
                 if (hdr_opt) |hdr| prev_ec = hdr.erase_count;
-            } else |_| {}
+            } else |err| {
+                if (err == Error.PowerLoss) return err;
+            }
 
             self.eraseAndFormatBlock(blk, prev_ec +| 1) catch |err| {
                 if (err == Error.PowerLoss) return err;
@@ -603,7 +606,10 @@ pub const NorStore = struct {
 
                 if (best == null or meta.seq > best.?.seq) {
                     if (is_valid) {
-                        self.readAndVerifySlotPayload(blk, slot, &meta, self.sector_scratch) catch continue;
+                        self.readAndVerifySlotPayload(blk, slot, &meta, self.sector_scratch) catch |err| {
+                            if (err == Error.PowerLoss) return err;
+                            continue;
+                        };
                     }
                     best = .{
                         .block = blk,
@@ -639,7 +645,7 @@ pub const NorStore = struct {
                 const is_valid = meta.state_commit == slot_commit_valid;
                 const is_tomb = meta.state_commit == slot_commit_tombstone;
                 if ((is_valid or is_tomb) and meta.isMetaCrcValid(&raw) and meta.logical_sector < self.usable_sectors) {
-                    if (meta.seq >= self.next_seq) self.next_seq = meta.seq + 1;
+                    if (meta.seq >= self.next_seq) self.next_seq = std.math.add(u64, meta.seq, 1) catch return Error.CorruptMetadata;
                 } else {
                     obs_c += 1;
                 }
@@ -678,7 +684,7 @@ pub const NorStore = struct {
                     }
                 } else {
                     var zero: [4]u8 = .{ 0, 0, 0, 0 };
-                    self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero) catch {};
+                    try self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero);
                     self.block_meta[blk].obsolete_slots += 1;
                 }
             }
@@ -698,7 +704,7 @@ pub const NorStore = struct {
                 if (!meta.isMetaCrcValid(&raw) or meta.logical_sector >= self.usable_sectors) continue;
 
                 var zero: [4]u8 = .{ 0, 0, 0, 0 };
-                self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero) catch {};
+                try self.driver.program(self.slotMetaOffset(blk, slot) + 44, &zero);
                 self.block_meta[blk].obsolete_slots += 1;
             }
             self.updateBlockUsage(blk);

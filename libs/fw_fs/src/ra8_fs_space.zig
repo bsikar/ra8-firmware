@@ -36,11 +36,12 @@ const free_unknown: u32 = @intCast(c.k_fs_free_unknown);
 /// Free clusters from a full FAT scan.
 fn fatFree(m: *const Mount, out: *u32) u16 {
     var free: u32 = 0;
-    var clus: u32 = first_data;
-    const last = first_data + m.count_of_clusters;
+    var clus: u64 = first_data;
+    const last: u64 = @as(u64, first_data) + m.count_of_clusters;
     while (clus < last) : (clus += 1) {
+        const c32: u32 = @intCast(clus);
         var v: u32 = 0;
-        const err = fs_fat_entry.priv_fat_get(m, clus, &v);
+        const err = fs_fat_entry.priv_fat_get(m, c32, &v);
         if (err != ok) return err;
         if (v == cluster_free) free += 1;
     }
@@ -59,7 +60,9 @@ fn exfatFree(m: *const Mount, out: *u32) u16 {
     const full_bytes = total >> 3;
     const rem_bits: u3 = @intCast(total & 7);
     const nbytes = full_bytes + @intFromBool(rem_bits != 0);
+    if (nbytes > bmp_len) return c.k_ra8_err_protocol_error;
     const bps = fs_prim.priv_bps(m);
+    if (bps == 0) return err_invalid_state;
     const sec = fs_fat_bytes.priv_sec_io();
     var loaded: u64 = ~@as(u64, 0);
     var used: u32 = 0;

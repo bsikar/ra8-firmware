@@ -146,13 +146,21 @@ pub export fn priv_ra8_esp_hosted_rtos_release(ptr_opt: ?*anyopaque) callconv(.c
         abi.ra8_log_emit_error(mem_tag, "release of a null pointer");
         return abi.k_ra8_err_null_ptr;
     };
+    const addr = @intFromPtr(ptr);
+    if (addr < hdr_bytes) {
+        abi.ra8_log_emit_error(mem_tag, "release of a pointer this port never handed out");
+        return abi.k_ra8_err_invalid_arg;
+    }
     var hdr: AllocHdr = undefined;
-    const src: [*]const u8 = @ptrFromInt(@intFromPtr(ptr) - hdr_bytes);
-    @memcpy(std.mem.asBytes(&hdr), src[0..@sizeOf(AllocHdr)]);
+    const hdr_ptr: [*]u8 = @ptrFromInt(addr - hdr_bytes);
+    @memcpy(std.mem.asBytes(&hdr), hdr_ptr[0..@sizeOf(AllocHdr)]);
     if (hdr.magic != hdr_magic) {
         abi.ra8_log_emit_error(mem_tag, "release of a pointer this port never handed out");
         return abi.k_ra8_err_invalid_arg;
     }
+    var cleared = hdr;
+    cleared.magic = 0;
+    @memcpy(hdr_ptr[0..@sizeOf(AllocHdr)], std.mem.asBytes(&cleared));
     if (tx.byteRelease(hdr.base) != tx.TX_SUCCESS) return abi.k_ra8_err_rtos_error;
     return abi.k_ra8_ok;
 }

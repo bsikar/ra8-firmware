@@ -247,7 +247,7 @@ const Ra8JobHooks = extern struct {
 
 extern const fw_gfx_font_8x16: u8;
 
-extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) c_int;
+extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) callconv(.c) u16;
 extern fn fw_translate_overlay_fit_text(
     paint: *const Ra8WidgetPaint,
     bubble: *const Ra8OverlayBubbleSpec,
@@ -272,10 +272,10 @@ extern fn fw_translate_sidecar_write(
     out_cap: usize,
     out_written: *usize,
 ) c_int;
-extern fn fw_translate_job_work_bytes(out_bytes: *usize) c_int;
-extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const Ra8JobPolicy) c_int;
-extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const Ra8JobChapter) c_int;
-extern fn fw_translate_job_step(work_buf: [*]u8, work_cap: usize, env: *const Ra8JobEnv, hooks: *const Ra8JobHooks, out_status: *Ra8JobStatus) c_int;
+extern fn fw_translate_job_work_bytes(out_bytes: *usize) callconv(.c) u16;
+extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const Ra8JobPolicy) callconv(.c) u16;
+extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const Ra8JobChapter) callconv(.c) u16;
+extern fn fw_translate_job_step(work_buf: [*]u8, work_cap: usize, env: *const Ra8JobEnv, hooks: *const Ra8JobHooks, out_status: *Ra8JobStatus) callconv(.c) u16;
 
 var s_job_work: [k_mg_fix_work_cap]u8 align(8) linksection(".sdram_data") = undefined;
 var s_trn1_ch1: [k_mg_fix_trn1_cap]u8 linksection(".sdram_data") = undefined;

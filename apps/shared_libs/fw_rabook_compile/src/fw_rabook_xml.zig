@@ -128,7 +128,9 @@ fn emitElement(
     const node = compile.fw_rabook_add_element(ctx, name, &ws.attributes, event.attribute_count);
     if (node == t.k_book_nil) return t.k_ra8_err_no_mem;
 
+    if (event.depth < selected_depth) return t.k_ra8_err_validation_failed;
     const level = event.depth - selected_depth;
+    if (level >= t.k_xml_workspace_frames) return t.k_ra8_err_validation_failed;
     if (level > 0) {
         if (linkNode(ctx, ws, level - 1, node) != t.k_ra8_ok) return t.k_ra8_err_no_mem;
     }
@@ -156,7 +158,9 @@ fn emitText(
     const node = compile.fw_rabook_add_text(ctx, text);
     if (node == t.k_book_nil) return t.k_ra8_err_no_mem;
 
+    if (event.depth <= selected_depth) return t.k_ra8_err_validation_failed;
     const parent_level = event.depth - selected_depth - 1;
+    if (parent_level >= t.k_xml_workspace_frames) return t.k_ra8_err_validation_failed;
     return if (linkNode(ctx, ws, parent_level, node) == t.k_ra8_ok) t.k_ra8_ok else t.k_ra8_err_no_mem;
 }
 
@@ -179,7 +183,7 @@ fn selectEvent(
         return t.k_ra8_ok;
     }
     if (event.kind != t.k_xml_event_start) return t.k_ra8_ok;
-    if (event.depth != root_depth.* + 1) return t.k_ra8_ok;
+    if (@as(u32, event.depth) != @as(u32, root_depth.*) + 1) return t.k_ra8_ok;
     if (direct_children.* >= t.k_rabook_xml_body_siblings) return t.k_ra8_err_validation_failed;
     if (xml_span_equal(source, length, event.name, "body")) {
         out.* = .{ .offset = event.markup.offset, .depth = event.depth };

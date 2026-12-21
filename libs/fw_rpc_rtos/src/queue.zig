@@ -84,7 +84,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
             const self = from(ctx);
             if (self.failure != null) return error.QueueDown;
 
-            var words: Words = undefined;
+            var words: Words = @splat(0);
             @memcpy(@as([*]u8, @ptrCast(&words))[0..self.message_bytes], message);
             switch (api.send(self.handle, &words, tx.Wait.none)) {
                 tx.Status.success => {},

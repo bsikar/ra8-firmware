@@ -76,6 +76,7 @@ pub fn internal_dir_collect_chain(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const 
 /// The addresses arrive in increasing order, so one buffer is enough: it is
 /// written back only when the next address moves to a different sector.
 pub fn internal_dir_erase_positions(m: [*c]const c.ra8_fs_mount_t, pos: [*c]const c.dir_pos_t, count: u32) callconv(.c) u16 {
+    if (count == 0) return ok;
     const buf = fs_fat_bytes.priv_sec_walk();
     var cur: u64 = pos[0].lba;
     var err = fs_prim.priv_read_sector(m, cur, buf);

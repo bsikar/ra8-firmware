@@ -62,6 +62,7 @@ fn findDescriptor(fw: []const u8, desc_type: u8, want_index: u8) ?[]const u8 {
             if (desc_type == k_desc_config or desc_type == k_desc_other_speed) {
                 if (pos + 4 > fw.len) break;
                 const total = @as(usize, le16(fw[pos + 2 ..].ptr));
+                if (total < 4) break;
                 const span = @min(total, fw.len - pos);
                 if (seen == want_index) return fw[pos .. pos + span];
                 seen +%= 1;
@@ -82,7 +83,9 @@ fn findConfigByValue(fw: []const u8, cfg_val: u8) ?[]const u8 {
         const len = fw[pos];
         if (len < 2 or pos + len > fw.len) break;
         if (fw[pos + 1] == k_desc_config and pos + 6 <= fw.len) {
-            const total = @min(@as(usize, le16(fw[pos + 2 ..].ptr)), fw.len - pos);
+            const raw_total = @as(usize, le16(fw[pos + 2 ..].ptr));
+            if (raw_total < 4) break;
+            const total = @min(raw_total, fw.len - pos);
             if (fw[pos + 5] == cfg_val) return fw[pos .. pos + total];
             pos += total;
             continue;
@@ -110,7 +113,7 @@ fn buildStringDescriptor(slave: *t.UxSystemSlave, str_index: u8, out: []u8) ?usi
         const text_len: usize = fw[pos + 3];
         if (pos + 4 + text_len > fw.len) break;
         if (idx == str_index) {
-            const desc_len: usize = @min(2 + text_len * 2, out.len & ~@as(usize, 1));
+            const desc_len: usize = @min(2 + text_len * 2, @min(out.len, 254) & ~@as(usize, 1));
             if (desc_len < 2) return null;
             out[0] = @truncate(desc_len);
             out[1] = k_desc_string;

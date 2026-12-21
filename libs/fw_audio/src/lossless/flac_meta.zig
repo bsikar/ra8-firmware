@@ -158,8 +158,8 @@ pub const SeekTable = struct {
     }
 
     pub fn get(self: SeekTable, idx: usize) LosslessError!SeekPoint {
+        if (idx >= self.count()) return error.SeekOutOfRange;
         const off = idx * 18;
-        if (off + 18 > self.raw.len) return error.SeekOutOfRange;
         return .{
             .sample_offset = try common.readBeU64(self.raw, off),
             .byte_offset = try common.readBeU64(self.raw, off + 8),

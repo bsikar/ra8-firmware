@@ -155,10 +155,12 @@ fn nativeDirOpen(mount: H, path: Path, state: *anyopaque, state_bytes: u32) call
     return ra8_fs_dir_open(mount, path, dir);
 }
 fn nativeDirNext(state: H, out: *anyopaque, out_entry: *bool) callconv(.c) u16 {
-    return ra8_fs_dir_next(@ptrCast(@alignCast(state.?)), @ptrCast(@alignCast(out)), out_entry);
+    const s = state orelse return err_null_ptr;
+    return ra8_fs_dir_next(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(out)), out_entry);
 }
 fn nativeDirClose(state: H) callconv(.c) u16 {
-    return ra8_fs_dir_close(@ptrCast(@alignCast(state.?)));
+    const s = state orelse return err_null_ptr;
+    return ra8_fs_dir_close(@ptrCast(@alignCast(s)));
 }
 fn nativeUnlink(mount: H, path: Path) callconv(.c) u16 {
     return ra8_fs_unlink(mount, path);

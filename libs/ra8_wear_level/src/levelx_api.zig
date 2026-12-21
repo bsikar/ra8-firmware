@@ -195,15 +195,16 @@ fn nandTrampolineMarkBad(ctx: ?*anyopaque, blk: u32) Error!void {
     }
 }
 
-fn alignUp(val: usize, alignment: usize) usize {
-    return (val + alignment - 1) & ~(alignment - 1);
+fn alignUp(val: usize, alignment: usize) Error!usize {
+    const padded = std.math.add(usize, val, alignment - 1) catch return Error.InvalidConfig;
+    return padded & ~(alignment - 1);
 }
 
 fn carveSlice(comptime T: type, arena: []u8, cursor: *usize, count: usize) Error![]T {
-    const base_addr = @intFromPtr(arena.ptr) + cursor.*;
-    const aligned_addr = alignUp(base_addr, @alignOf(T));
+    const base_addr = std.math.add(usize, @intFromPtr(arena.ptr), cursor.*) catch return Error.BufferTooSmall;
+    const aligned_addr = try alignUp(base_addr, @alignOf(T));
     const start = aligned_addr - @intFromPtr(arena.ptr);
-    const bytes = count * @sizeOf(T);
+    const bytes = std.math.mul(usize, count, @sizeOf(T)) catch return Error.BufferTooSmall;
     if (start > arena.len or bytes > arena.len - start) return Error.BufferTooSmall;
     cursor.* = start + bytes;
     const ptr: [*]T = @ptrFromInt(aligned_addr);
@@ -216,12 +217,12 @@ pub export fn fw_lx_nor_required_arena_bytes(cfg_opt: ?*const CNorConfig) callco
     const cache_n: usize = if (cfg.cache_entries == 0) 1 else cfg.cache_entries;
     const tb: usize = cfg.total_blocks;
     var total: usize = 64; // alignment slack
-    total += cache_n * @sizeOf(SectorCacheEntry);
-    total += tb * @sizeOf(u32);
-    total += tb * @sizeOf(NorBlockMeta);
-    total += tb * @sizeOf(BlockUsage);
-    total += BadBlockTable.requiredBytes(cfg.total_blocks);
-    total += cfg.sector_size;
+    total = std.math.add(usize, total, std.math.mul(usize, cache_n, @sizeOf(SectorCacheEntry)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(u32)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(NorBlockMeta)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(BlockUsage)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, BadBlockTable.requiredBytes(cfg.total_blocks)) catch return 0;
+    total = std.math.add(usize, total, cfg.sector_size) catch return 0;
     return total;
 }
 
@@ -230,13 +231,13 @@ pub export fn fw_lx_nand_required_arena_bytes(cfg_opt: ?*const CNandConfig) call
     const cfg = cfg_opt orelse return 0;
     const tb: usize = cfg.total_blocks;
     var total: usize = 64; // alignment slack
-    total += tb * @sizeOf(u32); // l2p_map
-    total += tb * @sizeOf(u32); // erase_counts
-    total += tb * @sizeOf(BlockUsage);
-    total += tb * @sizeOf(u32); // block_gens
-    total += BadBlockTable.requiredBytes(cfg.total_blocks);
-    total += cfg.page_size;
-    total += cfg.spare_size;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(u32)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(u32)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(BlockUsage)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, std.math.mul(usize, tb, @sizeOf(u32)) catch return 0) catch return 0;
+    total = std.math.add(usize, total, BadBlockTable.requiredBytes(cfg.total_blocks)) catch return 0;
+    total = std.math.add(usize, total, cfg.page_size) catch return 0;
+    total = std.math.add(usize, total, cfg.spare_size) catch return 0;
     return total;
 }
 

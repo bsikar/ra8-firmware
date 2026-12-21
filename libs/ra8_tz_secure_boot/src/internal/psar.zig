@@ -19,9 +19,27 @@ pub const Plan = union(enum) {
     apply: u32,
 };
 
+/// Valid RA8D2 PSCU peripheral security attribution registers (PSARB..PSARE).
+/// Mirrors `libs/ra8_hal/src/internal/mstp.zig` `psar_addrs`.
+const allowed_psar_addrs = [_]usize{
+    0x4020_4004, // PSARB
+    0x4020_4008, // PSARC
+    0x4020_400C, // PSARD
+    0x4020_4010, // PSARE
+};
+
+/// True when `addr` is word-aligned and names a documented PSCU PSAR register.
+pub fn isAllowedAddr(addr: usize) bool {
+    if (addr == 0 or (addr & 3) != 0) return false;
+    for (allowed_psar_addrs) |allowed| {
+        if (addr == allowed) return true;
+    }
+    return false;
+}
+
 /// Decide what a `set_ns` request should do.
 pub fn plan(addr: usize, ns_mask: u32) Plan {
-    if (addr == 0) return .{ .reject = regs.Err.invalid_arg };
+    if (!isAllowedAddr(addr)) return .{ .reject = regs.Err.invalid_arg };
     if (ns_mask == 0) return .observe;
     return .{ .apply = ns_mask };
 }

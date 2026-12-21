@@ -242,7 +242,8 @@ pub fn jsonU32(json: [*:0]const u8, key: [*:0]const u8, out_v: *u32) u16 {
     while (i < u32_decimal_digits) : (i += 1) {
         const c = json[p + i];
         if ((c < '0') or (c > '9')) break;
-        v = (v *% u32_decimal_base) +% @as(u32, c - '0');
+        const scaled = std.math.mul(u32, v, u32_decimal_base) catch return err.invalid_size;
+        v = std.math.add(u32, scaled, @as(u32, c - '0')) catch return err.invalid_size;
     }
     if (i == 0) return err.invalid_arg;
     out_v.* = v;
@@ -324,7 +325,7 @@ pub fn drainFilled(total: u32, cap: u32) bool {
 /// `content_len > k_ra8_ota_manifest_max_bytes`: the advertised-length gate the
 /// manifest fetch applies after a successful open (invalid_size, no log line).
 pub fn manifestPayloadTooLarge(content_len: u32) bool {
-    return content_len > manifest_max_bytes;
+    return content_len >= manifest_max_bytes;
 }
 
 /// `(remaining < k_ra8_ota_chunk_bytes) ? remaining : k_ra8_ota_chunk_bytes`,

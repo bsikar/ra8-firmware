@@ -3,8 +3,13 @@
 //!
 //! NSC veneers for EK-RA8D2 panel backlight, user push-buttons, and touch.
 
+const std = @import("std");
 const nsc_options = @import("nsc_options");
 const abi = @import("internal/types.zig");
+
+fn narrowErr(rc: u32) abi.Err {
+    return std.math.cast(abi.Err, rc) orelse abi.k_ra8_err_hw_init_failed;
+}
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "nsc.panel";
@@ -20,29 +25,33 @@ const board_abi = @import("ra8_board_ek_ra8d2").abi;
 const hal_abi = @import("ra8_hal").abi;
 const board = struct {
     fn ra8_board_backlight_init(initial_on: bool) abi.Err {
-        return @intCast(board_abi.ra8_board_backlight_init(initial_on));
+        return narrowErr(board_abi.ra8_board_backlight_init(initial_on));
     }
     fn ra8_board_backlight_set(on: bool) abi.Err {
-        return @intCast(board_abi.ra8_board_backlight_set(on));
+        return narrowErr(board_abi.ra8_board_backlight_set(on));
     }
     fn ra8_board_backlight_set_brightness(percent: u8) abi.Err {
-        return @intCast(board_abi.ra8_board_backlight_set_brightness(percent));
+        return narrowErr(board_abi.ra8_board_backlight_set_brightness(percent));
     }
     fn ra8_board_backlight_caps(out_caps: *abi.BacklightCaps) abi.Err {
-        return @intCast(board_abi.ra8_board_backlight_caps(out_caps));
+        return narrowErr(board_abi.ra8_board_backlight_caps(out_caps));
     }
     fn ra8_board_sw_init(sw_id: u8) abi.Err {
-        return @intCast(board_abi.ra8_board_sw_init(sw_id));
+        return narrowErr(board_abi.ra8_board_sw_init(sw_id));
     }
     fn ra8_board_sw_read(sw_id: u8, out_pressed: *u8) abi.Err {
-        return @intCast(board_abi.ra8_board_sw_read(sw_id, out_pressed));
+        return narrowErr(board_abi.ra8_board_sw_read(sw_id, out_pressed));
     }
-    const ra8_board_lcd_panel_power_on = board_abi.ra8_board_lcd_panel_power_on;
+    fn ra8_board_lcd_panel_power_on() abi.Err {
+        return narrowErr(board_abi.ra8_board_lcd_panel_power_on());
+    }
     const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
     const ra8_gpio_write = hal_abi.ra8_gpio_write;
-    const ra8_board_glcdc_init = board_abi.ra8_board_glcdc_init;
+    fn ra8_board_glcdc_init(fmt: u8) abi.Err {
+        return narrowErr(board_abi.ra8_board_glcdc_init(fmt));
+    }
     fn ra8_board_touch_open(cfg: *const abi.TouchCfg) abi.Err {
-        return @intCast(board_abi.ra8_board_touch_open(cfg));
+        return narrowErr(board_abi.ra8_board_touch_open(cfg));
     }
     fn ra8_touch_read(out_points: [*]abi.TouchPoint, max_count: u8, got_count: *u8) abi.Err {
         return hal_abi.ra8_touch_read(out_points, max_count, got_count);
@@ -141,6 +150,10 @@ fn touchRead(out_points: ?[*]abi.TouchPoint, max_count: u8, out_got_count: ?*u8)
     if (err != abi.k_ra8_ok) {
         out_got_count.?.* = 0;
         return err;
+    }
+    if (got > cap) {
+        out_got_count.?.* = 0;
+        return abi.k_ra8_err_invalid_arg;
     }
     var i: usize = 0;
     while (i < got) : (i += 1) {

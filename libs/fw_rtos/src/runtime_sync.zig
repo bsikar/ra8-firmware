@@ -641,7 +641,7 @@ fn queueSendCommon(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front
             cfg_mod.exitCritical(irq);
             return TX_SUCCESS;
         }
-        if (wait_option == TX_NO_WAIT or !root.s_kernel.started or root.s_kernel.currentThread() == null) {
+        if (irq != 0 or wait_option == TX_NO_WAIT or !root.s_kernel.started or root.s_kernel.currentThread() == null) {
             cfg_mod.exitCritical(irq);
             return TX_QUEUE_FULL;
         }
@@ -655,6 +655,7 @@ fn queueSendCommon(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front
         const wr = root.s_kernel.tcbs[tid].wait_result;
         if (wr == .timed_out) return TX_QUEUE_FULL;
         if (wr == .aborted) return TX_WAIT_ABORTED;
+        if (wr == .none) return TX_QUEUE_ERROR;
     }
 }
 
@@ -700,7 +701,7 @@ pub export fn _tx_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wai
             cfg_mod.exitCritical(irq);
             return TX_SUCCESS;
         }
-        if (wait_option == TX_NO_WAIT or !root.s_kernel.started or root.s_kernel.currentThread() == null) {
+        if (irq != 0 or wait_option == TX_NO_WAIT or !root.s_kernel.started or root.s_kernel.currentThread() == null) {
             cfg_mod.exitCritical(irq);
             return TX_QUEUE_EMPTY;
         }
@@ -714,6 +715,7 @@ pub export fn _tx_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wai
         const wr = root.s_kernel.tcbs[tid].wait_result;
         if (wr == .timed_out) return TX_QUEUE_EMPTY;
         if (wr == .aborted) return TX_WAIT_ABORTED;
+        if (wr == .none) return TX_QUEUE_ERROR;
     }
 }
 

@@ -14,7 +14,7 @@
       "--dep",
       "literata_latin1",
       "-Mroot=tests/fonts_test.zig",
-      "-Mra8_fonts=src/fonts.zig",
+      "-Mfw_fonts=src/fonts.zig",
       "-Mliterata_latin1=literata_latin1.zig"
     ]
   },

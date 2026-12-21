@@ -43,6 +43,7 @@ pub export fn jof_tile_dims(
     }
     const px: u32 = @as(u32, tile_x) * @as(u32, inf.tile_w);
     const py: u32 = @as(u32, tile_y) * @as(u32, inf.tile_h);
+    if (px >= inf.width or py >= inf.height) return jof_types.k_ra8_err_out_of_range;
     const rest_w: u32 = @as(u32, inf.width) - px;
     const rest_h: u32 = @as(u32, inf.height) - py;
     out_w.* = @intCast(@min(rest_w, @as(u32, inf.tile_w)));

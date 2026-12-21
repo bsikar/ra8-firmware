@@ -381,12 +381,12 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
                 if (owner != invalid_tid) self.recalculatePriority(owner);
             }
 
+            tcb.state = .terminated;
             while (tcb.held_mutex_count > 0) {
                 const mid = tcb.held_mutexes[tcb.held_mutex_count - 1];
                 self.releaseMutexInternal(mid, tid, true) catch break;
             }
 
-            tcb.state = .terminated;
             if (prev_state == .running or self.switch_pending) {
                 self.switch_pending = true;
                 self.dispatchIfAllowed();
@@ -415,6 +415,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         /// 3. Decrements the current thread's round-robin time slice if active.
         /// 4. Triggers preemption/rotation if needed.
         pub fn tick(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             self.enterIsr();
             defer self.exitIsr();
 
@@ -555,6 +557,17 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         }
 
         pub fn wakeSpecificFrom(self: *Self, wait_head: *ThreadId, tid: ThreadId, result: WaitResult) void {
+            if (tid >= cfg.max_threads) return;
+            switch (self.tcbs[tid].state) {
+                .blocked_mutex,
+                .blocked_semaphore,
+                .blocked_event_flags,
+                .blocked_queue_send,
+                .blocked_queue_recv,
+                => {},
+                else => return,
+            }
+            if (self.wait_queue_ref[tid] != wait_head) return;
             self.unlinkWaitNode(wait_head, tid);
             self.wait_queue_ref[tid] = null;
             if (self.tcbs[tid].in_sleep_wheel) {
@@ -648,6 +661,10 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
                 return RtosError.Deadlock;
             }
 
+            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+                cfg_mod.exitCritical(irq);
+                return RtosError.InvalidState;
+            }
             self.tcbs[tid].blocked_on_mutex = mid;
             self.inheritPriorityChain(mid, self.tcbs[tid].effective_priority);
             self.blockCurrentOn(.blocked_mutex, &slot.wait_head, timeout_ticks) catch |err| {
@@ -662,6 +679,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
                 const wr = self.tcbs[tid].wait_result;
                 if (wr == .timed_out) return RtosError.TimedOut;
                 if (wr == .aborted) return RtosError.WaitAborted;
+                if (wr == .none) return RtosError.InvalidState;
             }
         }
 

@@ -36,7 +36,14 @@ pub fn wait(read: Cycles, ms: u32) void {
     if (!cpu.on_target) return;
 
     if (cpu.interruptsMasked()) {
-        byCycles(read, ms * tick.cyclesPerMs());
+        const per_ms = tick.cyclesPerMs();
+        var rem = ms;
+        while (rem > 0) {
+            const step = if (per_ms > 0) @min(rem, @as(u32, 0xFFFF_FFFF) / per_ms) else rem;
+            if (step == 0) break;
+            byCycles(read, step * per_ms);
+            rem -= step;
+        }
     } else {
         byTick(ms);
     }

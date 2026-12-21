@@ -112,10 +112,11 @@ pub fn MemoryFlash(comptime capacity: usize) type {
         fn vtWrite(ctx: *anyopaque, _: u16, offset: usize, chunk: []const u8) DfuStatus {
             const self = fromCtx(ctx);
             if (self.inject_write_error) |e| return e;
-            if (offset + chunk.len > capacity) return .err_address;
+            if (offset > capacity or chunk.len > capacity - offset) return .err_address;
             @memcpy(self.data[offset .. offset + chunk.len], chunk);
-            if (offset + chunk.len > self.written_len) {
-                self.written_len = offset + chunk.len;
+            const end_off = offset + chunk.len;
+            if (end_off > self.written_len) {
+                self.written_len = end_off;
             }
             self.manifested = false;
             return .ok;
@@ -131,6 +132,7 @@ pub fn MemoryFlash(comptime capacity: usize) type {
 
         fn vtManifest(ctx: *anyopaque, total_bytes: usize) DfuStatus {
             const self = fromCtx(ctx);
+            if (total_bytes > capacity) return .err_address;
             self.written_len = total_bytes;
             self.manifested = true;
             return .ok;
@@ -293,8 +295,14 @@ pub const DfuDevice = struct {
                 }
                 if (self.state == .dfu_idle) self.bytes_uploaded = 0;
                 const req_len = @min(@as(usize, setup.w_length), @min(@as(usize, self.cfg.transfer_size), resp_buf.len));
-                const read_n = self.flash.readBlock(setup.w_value, self.bytes_uploaded, resp_buf[0..req_len]);
-                self.bytes_uploaded += read_n;
+                const block_off = std.math.mul(usize, setup.w_value, self.cfg.transfer_size) catch {
+                    self.enterError(.err_address);
+                    return .stall;
+                };
+                const read_n = self.flash.readBlock(setup.w_value, block_off, resp_buf[0..req_len]);
+                if (block_off + read_n > self.bytes_uploaded) {
+                    self.bytes_uploaded = block_off + read_n;
+                }
                 self.state = if (read_n < req_len) .dfu_idle else .dfu_upload_idle;
                 return .{ .send_in = resp_buf[0..read_n] };
             },
@@ -363,12 +371,22 @@ pub const DfuDevice = struct {
     ) dev_stack.ControlOutResult {
         const self = fromCtx(ctx);
         if (setup.b_request != DfuRequest.dnload) return .stall;
-        const st = self.flash.writeBlock(setup.w_value, self.bytes_downloaded, data);
+        const block_off = std.math.mul(usize, setup.w_value, self.cfg.transfer_size) catch {
+            self.enterError(.err_address);
+            return .stall;
+        };
+        const st = self.flash.writeBlock(setup.w_value, block_off, data);
         if (st != .ok) {
             self.enterError(st);
             return .stall;
         }
-        self.bytes_downloaded += data.len;
+        const end_off = std.math.add(usize, block_off, data.len) catch {
+            self.enterError(.err_address);
+            return .stall;
+        };
+        if (end_off > self.bytes_downloaded) {
+            self.bytes_downloaded = end_off;
+        }
         self.state = .dfu_dnload_sync;
         return .ack;
     }

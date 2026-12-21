@@ -386,65 +386,84 @@ pub fn verifyChainWithPurpose(
     if (chain_ders.len == 0) return VerifyError.EmptyChain;
     if (chain_ders.len > max_chain_depth) return VerifyError.ChainTooLong;
 
-    var certs: [max_chain_depth]x509.Certificate = undefined;
-    for (chain_ders, 0..) |der, i| {
-        certs[i] = x509.parseDer(der) catch return VerifyError.MalformedCertificate;
-    }
-
-    const leaf = &certs[0];
-    try checkValidityWindow(leaf, now_unix);
+    const leaf_cert = x509.parseDer(chain_ders[0]) catch return VerifyError.MalformedCertificate;
+    try checkValidityWindow(&leaf_cert, now_unix);
 
     // Leaf policy checks: hostname, EKU (if present), KeyUsage digitalSignature (if present).
     if (hostname) |host| {
-        if (!matchCertificateHost(leaf, host)) return VerifyError.HostnameMismatch;
+        if (!matchCertificateHost(&leaf_cert, host)) return VerifyError.HostnameMismatch;
     }
-    try checkEkuPurpose(leaf, purpose);
-    if (leaf.has_key_usage and !leaf.ku_digital_signature) return VerifyError.MissingKeyUsage;
+    try checkEkuPurpose(&leaf_cert, purpose);
+    if (leaf_cert.has_key_usage and !leaf_cert.ku_digital_signature) return VerifyError.MissingKeyUsage;
 
-    // Walk up from leaf toward a trust anchor.
+    // Walk up from leaf toward a trust anchor, keeping only current and issuer parsed on stack.
+    var cur_cert = leaf_cert;
     var idx: usize = 0;
     while (idx < chain_ders.len) : (idx += 1) {
-        const cur = &certs[idx];
+        const cur = &cur_cert;
         const intermediates_below: usize = idx;
 
         // Check if `cur` is directly issued by (or pinned as) a trust anchor in `trust_store`.
+        var last_anchor_err: ?VerifyError = null;
         for (trust_store.anchors[0..trust_store.count]) |*slot| {
             if (slot.*) |*anchor| {
                 if (std.mem.eql(u8, cur.issuer_raw, anchor.subject_raw)) {
-                    try checkValidityWindow(anchor, now_unix);
+                    checkValidityWindow(anchor, now_unix) catch |err| {
+                        last_anchor_err = err;
+                        continue;
+                    };
                     const exact_pinned = (idx == 0 and std.mem.eql(u8, cur.der_raw, anchor.der_raw));
                     if (!exact_pinned) {
-                        if (!anchor.is_ca) return VerifyError.NotACa;
-                        if (anchor.has_key_usage and !anchor.ku_key_cert_sign) return VerifyError.MissingKeyUsage;
-                        try checkEkuPurpose(anchor, purpose);
-                        if (anchor.path_len_constraint) |max_pl| {
-                            if (intermediates_below > max_pl) return VerifyError.PathLenExceeded;
+                        if (!anchor.is_ca) {
+                            last_anchor_err = VerifyError.NotACa;
+                            continue;
                         }
-                        try checkNameConstraints(anchor, leaf);
+                        if (anchor.has_key_usage and !anchor.ku_key_cert_sign) {
+                            last_anchor_err = VerifyError.MissingKeyUsage;
+                            continue;
+                        }
+                        checkEkuPurpose(anchor, purpose) catch |err| {
+                            last_anchor_err = err;
+                            continue;
+                        };
+                        if (anchor.path_len_constraint) |max_pl| {
+                            if (intermediates_below > max_pl) {
+                                last_anchor_err = VerifyError.PathLenExceeded;
+                                continue;
+                            }
+                        }
+                        checkNameConstraints(anchor, &leaf_cert) catch |err| {
+                            last_anchor_err = err;
+                            continue;
+                        };
                     }
-                    try verifySignature(provider, cur, anchor);
-                    return leaf.*;
+                    verifySignature(provider, cur, anchor) catch |err| {
+                        last_anchor_err = err;
+                        continue;
+                    };
+                    return leaf_cert;
                 }
             }
         }
 
         // Otherwise, verify against the next certificate in the presented chain.
         if (idx + 1 >= chain_ders.len) {
-            return VerifyError.UntrustedRoot;
+            return last_anchor_err orelse VerifyError.UntrustedRoot;
         }
-        const issuer = &certs[idx + 1];
+        const issuer = x509.parseDer(chain_ders[idx + 1]) catch return VerifyError.MalformedCertificate;
         if (!std.mem.eql(u8, cur.issuer_raw, issuer.subject_raw)) {
-            return VerifyError.IssuerMismatch;
+            return last_anchor_err orelse VerifyError.IssuerMismatch;
         }
-        try checkValidityWindow(issuer, now_unix);
+        try checkValidityWindow(&issuer, now_unix);
         if (!issuer.is_ca) return VerifyError.NotACa;
         if (issuer.has_key_usage and !issuer.ku_key_cert_sign) return VerifyError.MissingKeyUsage;
-        try checkEkuPurpose(issuer, purpose);
+        try checkEkuPurpose(&issuer, purpose);
         if (issuer.path_len_constraint) |max_pl| {
             if (intermediates_below > max_pl) return VerifyError.PathLenExceeded;
         }
-        try checkNameConstraints(issuer, leaf);
-        try verifySignature(provider, cur, issuer);
+        try checkNameConstraints(&issuer, &leaf_cert);
+        try verifySignature(provider, cur, &issuer);
+        cur_cert = issuer;
     }
 
     return VerifyError.UntrustedRoot;

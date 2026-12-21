@@ -177,6 +177,7 @@ pub fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
         const rc = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&byte));
         if (rc != core.err.ok) return rc;
         if (byte == core.token.data_start_single) return core.err.ok;
+        if ((byte & 0xF0) == 0) return core.err.protocol_error;
     }
     return core.err.hw_timeout;
 }
@@ -752,9 +753,13 @@ fn writeDataBlock(buf: [*]const u8, start_token: u8) u16 {
     _ = priv_sdmmc_spi_xfer_one(crc[0], null);
     _ = priv_sdmmc_spi_xfer_one(crc[1], null);
 
-    var response: u8 = 0;
-    code = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&response));
-    if (code != core.err.ok) return code;
+    var response: u8 = core.token.idle;
+    var polls: u32 = 0;
+    while (polls < core.proto.max_r1_wait_bytes) : (polls += 1) {
+        code = priv_sdmmc_spi_xfer_one(core.token.idle, @ptrCast(&response));
+        if (code != core.err.ok) return code;
+        if (response != core.token.idle) break;
+    }
     if (!core.dataResponseAccepted(response)) {
         _ = priv_sdmmc_spi_wait_not_busy();
         return core.err.protocol_error;
@@ -800,11 +805,20 @@ fn writeMultiStream(buf: [*]const u8, count: u32) u16 {
             buf + (@as(usize, i) * core.block_size),
             core.token.data_start_multi,
         );
-        if (code != core.err.ok) return code;
+        if (code != core.err.ok) {
+            _ = priv_sdmmc_spi_send_idle(1);
+            _ = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
+            _ = priv_sdmmc_spi_send_idle(1);
+            _ = priv_sdmmc_spi_wait_not_busy();
+            return code;
+        }
     }
-    _ = priv_sdmmc_spi_send_idle(1);
-    _ = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
-    _ = priv_sdmmc_spi_send_idle(1);
+    var stop_rc = priv_sdmmc_spi_send_idle(1);
+    if (stop_rc != core.err.ok) return stop_rc;
+    stop_rc = priv_sdmmc_spi_xfer_one(core.token.stop_multi, null);
+    if (stop_rc != core.err.ok) return stop_rc;
+    stop_rc = priv_sdmmc_spi_send_idle(1);
+    if (stop_rc != core.err.ok) return stop_rc;
     return priv_sdmmc_spi_wait_not_busy();
 }
 

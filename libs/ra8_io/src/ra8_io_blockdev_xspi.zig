@@ -7,6 +7,7 @@
 //! read-modify-write through a module-static 4 KiB scratch buffer (read the
 //! sector, overlay the touched blocks, erase, program back). Replaces
 //! ra8_io_blockdev_xspi.c, which is deleted.
+const std = @import("std");
 
 const blockdev = @import("ra8_io_blockdev.zig");
 const sdhi = @import("ra8_io_blockdev_sdhi.zig");
@@ -108,7 +109,7 @@ fn programChunked(instance: u8, flash_addr: u32, src: [*]const u8, len: u32) u16
 /// the sector to all-ones, then program the 4 KiB back. Keeps NOR's
 /// erase-before-program contract correct for arbitrary writes.
 fn writeOneSector(st: *const State, sector_lba: u32, first_blk: u32, n_blocks: u32, src: [*]const u8) u16 {
-    const sec_addr = st.base_off + sector_lba * block_bytes;
+    const sec_addr: u32 = @intCast(@as(u64, st.base_off) + @as(u64, sector_lba) * block_bytes);
     const r = readChunked(st.instance, sec_addr, &sector, sector_bytes);
     if (r != ok) return r;
     const dst_off: usize = first_blk * block_bytes;
@@ -125,7 +126,9 @@ fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st: *const State = @ptrCast(@alignCast(raw));
     const b = bounds(st, lba, count);
     if (b != ok) return b;
-    return readChunked(st.instance, st.base_off + lba * block_bytes, dst, count * block_bytes);
+    const addr: u32 = @intCast(@as(u64, st.base_off) + @as(u64, lba) * block_bytes);
+    const nbytes: u32 = @intCast(@as(u64, count) * block_bytes);
+    return readChunked(st.instance, addr, dst, nbytes);
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
@@ -165,9 +168,11 @@ fn erase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     if (count % blocks_per_sector != 0) return err_invalid_arg;
     const b = bounds(st, lba, count);
     if (b != ok) return b;
-    var blk = lba;
-    while (blk < lba + count) : (blk += blocks_per_sector) {
-        const e = ra8_xspi_flash_erase_sector(st.instance, st.base_off + blk * block_bytes);
+    var done: u32 = 0;
+    while (done < count) : (done += blocks_per_sector) {
+        const blk = lba + done;
+        const addr: u32 = @intCast(@as(u64, st.base_off) + @as(u64, blk) * block_bytes);
+        const e = ra8_xspi_flash_erase_sector(st.instance, addr);
         if (e != ok) return e;
     }
     return ok;
@@ -208,6 +213,7 @@ fn checkGeom(instance: u8, base_off: u32, block_count: u32) u16 {
     if (base_off % sector_bytes != 0) return err_invalid_arg;
     if (block_count == 0) return err_invalid_arg;
     if (block_count % blocks_per_sector != 0) return err_invalid_arg;
+    if (block_count > (std.math.maxInt(u32) - base_off) / block_bytes) return err_out_of_range;
     return ok;
 }
 

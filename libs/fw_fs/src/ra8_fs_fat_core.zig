@@ -67,16 +67,18 @@ fn allocStart(m: [*c]const Mount, hint: u32) u32 {
 /// Allocate one free cluster: scan from the hint, wrapping once over the
 /// whole data region, and take the first free entry.
 pub fn priv_alloc_cluster(m: [*c]const Mount, out_cluster: [*c]u32) callconv(.c) u16 {
-    const past_end: u32 = first_data + m[0].count_of_clusters;
-    var cur: u32 = allocStart(m, fs_alloc.priv_alloc_hint_get(m));
+    const past_end: u64 = @as(u64, first_data) + m[0].count_of_clusters;
+    var cur: u64 = allocStart(m, fs_alloc.priv_alloc_hint_get(m));
     var seen: u32 = 0;
     while (seen < m[0].count_of_clusters) : (seen += 1) {
+        const c32: u32 = @intCast(cur);
         var v: u32 = 0;
-        const err = fs_fat_entry.priv_fat_get(m, cur, &v);
+        const err = fs_fat_entry.priv_fat_get(m, c32, &v);
         if (err != ok) return err;
         if (v == cluster_free) {
-            out_cluster.* = cur;
-            fs_alloc.priv_alloc_hint_set(m, cur + 1);
+            out_cluster.* = c32;
+            const next_hint: u32 = if (cur + 1 >= past_end) first_data else @intCast(cur + 1);
+            fs_alloc.priv_alloc_hint_set(m, next_hint);
             fs_alloc.priv_free_count_took(m, 1);
             return ok;
         }

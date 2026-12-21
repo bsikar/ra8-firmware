@@ -114,6 +114,7 @@ pub export fn priv_exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) callconv(.c
     if (e != ok) {
         return e;
     }
+    if (clus < first_data or (clus - first_data) >= m.?.count_of_clusters) return c.k_ra8_err_protocol_error;
     const lba = fs_fat_entry.priv_cluster_to_lba(m, clus);
     if (st != null) {
         st.?.bitmap_lba = lba;
