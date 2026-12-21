@@ -49,11 +49,34 @@ const RtosState = struct {
     ready: bool = false,
 };
 
+const is_thumb = (@import("builtin").cpu.arch == .thumb);
+
+fn irqSave() u32 {
+    if (comptime is_thumb) {
+        const primask = asm volatile ("mrs %[out], primask"
+            : [out] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return primask;
+    }
+    return 0;
+}
+
+fn irqRestore(primask: u32) void {
+    if (comptime is_thumb) {
+        if ((primask & 1) == 0) {
+            asm volatile ("cpsie i" ::: .{ .memory = true });
+        }
+    }
+}
+
 var rtos_state: RtosState = .{};
 var thread_stacks: [max_threads][thread_stack_bytes]u8 = @splat(@splat(0));
 
 pub export fn priv_ra8_esp_hosted_rtos_slot_take(used_opt: ?[*]bool, count: u32) callconv(.c) u32 {
     const used = used_opt orelse return count;
+    const saved = irqSave();
+    defer irqRestore(saved);
     for (0..count) |i| {
         if (!used[i]) {
             used[i] = true;
@@ -275,6 +298,8 @@ fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
 }
 
 fn hGetTimeMs() callconv(.c) u64 {
+    const saved = irqSave();
+    defer irqRestore(saved);
     if (!rtos_state.ready) return 0;
     const now: u32 = @intCast(tx.timeGet());
     if (now < rtos_state.last_ticks) {
@@ -334,7 +359,9 @@ pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.ra8_err_t {
     }
     if (abi.priv_ra8_esp_hosted_rtos_sync_deinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
     if (abi.priv_ra8_esp_hosted_rtos_pool_deinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
-    rtos_state = .{};
+    if (worst == abi.k_ra8_ok) {
+        rtos_state = .{};
+    }
     return worst;
 }
 

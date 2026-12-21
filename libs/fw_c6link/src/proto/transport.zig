@@ -105,6 +105,10 @@ pub const Transport = struct {
         return .{};
     }
 
+    pub fn initInPlace(self: *Transport) void {
+        self.* = .{};
+    }
+
     pub fn allocateUid(self: *Transport) u32 {
         const uid = self.next_uid;
         self.next_uid +%= 1;
@@ -235,7 +239,9 @@ pub const Transport = struct {
             .none, .reserved => {},
         }
 
-        const payload: []const u8 = if (view.moreFragment() or self.reassembler.active) blk: {
+        const use_reasm = view.moreFragment() or
+            (self.reassembler.active and view.header.if_type == self.reassembler.if_type and view.header.if_num == self.reassembler.if_num);
+        const payload: []const u8 = if (use_reasm) blk: {
             switch (self.reassembler.feed(view, rx_buf)) {
                 .pending => return .fragment_pending,
                 .overflow_or_mismatch => {
@@ -298,7 +304,7 @@ pub const Transport = struct {
             self.stats.rx_rpc_decode_err +|= 1;
             return .rpc_decode_error;
         };
-        const matched = self.pending.matches(&msg);
+        const matched = (tlv.endpoint == .rsp) and self.pending.matches(&msg);
         if (matched) self.pending.disarm();
         self.stats.rx_rpc +|= 1;
         return .{ .rpc = .{

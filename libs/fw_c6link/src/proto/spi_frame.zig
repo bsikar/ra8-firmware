@@ -450,6 +450,13 @@ pub const Reassembler = struct {
         overflow_or_mismatch,
     };
 
+    pub fn initInPlace(self: *Reassembler) void {
+        self.len = 0;
+        self.active = false;
+        self.if_type = .invalid;
+        self.if_num = 0;
+    }
+
     pub fn reset(self: *Reassembler) void {
         self.len = 0;
         self.active = false;

@@ -453,8 +453,14 @@ pub fn encodeRpc(msg: *const schema.RpcMessage, out: []u8) Error![]u8 {
 }
 
 pub fn decodeRpc(data: []const u8) Error!schema.RpcMessage {
-    var dec = Decoder.init(data);
     var out: schema.RpcMessage = .{};
+    try decodeRpcInto(&out, data);
+    return out;
+}
+
+pub fn decodeRpcInto(out: *schema.RpcMessage, data: []const u8) Error!void {
+    var dec = Decoder.init(data);
+    out.* = .{};
 
     while (try dec.nextTag()) |tag| {
         switch (tag.field_number) {
@@ -491,7 +497,6 @@ pub fn decodeRpc(data: []const u8) Error!schema.RpcMessage {
             },
         }
     }
-    return out;
 }
 
 // End-to-End SPI Frame <-> Serial TLV <-> Rpc Protobuf Helpers
