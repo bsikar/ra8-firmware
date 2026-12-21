@@ -119,7 +119,7 @@ fn runModel() bool {
     return matches(output[0..golden.output.len]);
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     if (ra8_cgc_init() != ok) park();
     if (ra8_board_uart_console_init(baud) != ok) park();
     say(if (runModel()) pass_line else fail_line);

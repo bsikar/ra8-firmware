@@ -93,7 +93,7 @@ fn tryLoadFont() void {
     state.s_have_font = true;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     bringupClocks();
     bringupPanel();
     bringupGfx();

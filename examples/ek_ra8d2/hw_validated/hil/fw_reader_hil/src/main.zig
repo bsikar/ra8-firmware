@@ -120,7 +120,7 @@ fn runReaderChecks(cpu_hz: u32) bool {
     return true;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = k_baud };
     var out: BringupOut = .{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {

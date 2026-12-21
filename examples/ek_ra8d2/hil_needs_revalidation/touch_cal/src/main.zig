@@ -347,7 +347,7 @@ fn tcCalibrateAndReport(disp: ?*anyopaque) void {
     tcReportOk(maxerr, verify_ok);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     tcSetupOrHalt();
     ra8_isr_globals_enable();
     tcPrint(s_tc_msg_boot);

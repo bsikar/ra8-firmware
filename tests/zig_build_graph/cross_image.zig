@@ -121,31 +121,7 @@ pub fn addCrossBuild(
     toolchain: lld_toolchain.Toolchain,
     opt_override: lld_toolchain.OptOverride,
 ) void {
-    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, false, false, toolchain, opt_override);
-}
-
-pub fn addCrossBuildWithOptions(
-    b: *std.Build,
-    arm_step: *std.Build.Step,
-    globals: build_type.Globals,
-    app_filter: ?[]const u8,
-    use_ccache: bool,
-    mcdc: bool,
-) void {
-    addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, use_ccache, mcdc, .gcc, .default);
-}
-
-pub fn addCrossBuildWithOptionsAndToolchain(
-    b: *std.Build,
-    arm_step: *std.Build.Step,
-    globals: build_type.Globals,
-    app_filter: ?[]const u8,
-    use_ccache: bool,
-    mcdc: bool,
-    toolchain: lld_toolchain.Toolchain,
-    opt_override: lld_toolchain.OptOverride,
-) void {
-    const tools = cross_build.findToolsWithOptionsAndToolchain(b, use_ccache, mcdc, toolchain, opt_override) orelse {
+    const tools = cross_build.findToolsWithOptionsAndToolchain(b, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
             "echo",
             "arm: skipped -- no arm-none-eabi-gcc/objcopy/size on PATH (pass -Dtoolchain=zigcc to build with Zig)",
@@ -614,14 +590,31 @@ pub fn addCrossAppWithExtra(
     app_local.appendExtraSources(b.allocator, app.local, &app_sources);
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
-    // A Zig main goes first, where main.c would (RA8FW-408).
-    if (app.zig_main) |root| {
-        objects.append(b.allocator, cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    // Bind `app.zig_main`, `vector_table.zig`, and `system_init.zig` into one
+    // object via `vector_table.BindStartup` (no `export fn main` / `SystemInit`
+    // linker seam). Remaining boot units (`nmi_exception`, `secure_exception`,
+    // `trustzone_init`) stay standalone objects so strong handlers still beat
+    // `vector_table`'s weak aliases.
+    const boot_units = cross_sources.crossBootZigUnits(b, app);
+    var vt_unit: ?[]const u8 = null;
+    var sys_unit: ?[]const u8 = null;
+    for (boot_units) |unit| {
+        if (std.mem.endsWith(u8, unit, "/vector_table.zig")) {
+            vt_unit = unit;
+        } else if (std.mem.endsWith(u8, unit, "/system_init.zig")) {
+            sys_unit = unit;
+        }
     }
-    // Board boot units written in Zig, each its own object where the C one
-    // would sit (RA8FW-616): a strong handler has to beat the vector table's
-    // weak alias, which an archive member cannot.
-    for (cross_sources.crossBootZigUnits(b, app)) |unit| {
+    const fused_boot = app.zig_main != null and vt_unit != null and sys_unit != null;
+    if (app.zig_main) |root| {
+        const main_obj = if (fused_boot)
+            cross_image_zig.zigEntryWithBoot(b, app, root, vt_unit.?, sys_unit.?, arm_target, app_globals.configuration.zig_optimize)
+        else
+            cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize);
+        objects.append(b.allocator, main_obj) catch @panic("OOM");
+    }
+    for (boot_units) |unit| {
+        if (fused_boot and (std.mem.eql(u8, unit, vt_unit.?) or std.mem.eql(u8, unit, sys_unit.?))) continue;
         objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     if (cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface)) |nsc_opts| {
@@ -655,10 +648,7 @@ pub fn addCrossAppWithExtra(
             continue;
         }
         const is_asm = lld_toolchain.isAsmSource(source);
-        const compile = if (tools.zigcc == null and tools.compiler_launcher != null)
-            b.addSystemCommand(&.{ tools.compiler_launcher.?, tools.gcc })
-        else
-            lld_toolchain.startCompile(b, tools.zigcc, tools.gcc, lld_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
+        const compile = lld_toolchain.startCompile(b, tools.zigcc, tools.gcc, lld_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.cpuFlags(app.board));
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.compileFlags(app.board));
         lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_globals.config_flags);

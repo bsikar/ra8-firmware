@@ -29,7 +29,7 @@ fn requireOk(err: u32, label: [*:0]const u8) void {
     if (err != k_ra8_ok) ra8_fatal_error("BOOT", label, err);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     requireOk(ra8_time_init(k_reset_cause_cpu_hz_at_reset), "time_init");
     ra8_isr_globals_enable();
     requireOk(ra8_reset_init(), "reset_init");

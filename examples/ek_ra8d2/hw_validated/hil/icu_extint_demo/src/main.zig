@@ -69,7 +69,7 @@ fn arm() u16 {
     return ra8_icu_configure_irq_pin(k_icu_extint_demo_irq_num, &cfg);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

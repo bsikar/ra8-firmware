@@ -140,7 +140,7 @@ fn formatFail(out: []u8, diag: *const SdramDiag) usize {
     return off;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     var base: u32 = k_sdram_demo_pattern_seed;

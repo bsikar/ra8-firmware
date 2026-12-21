@@ -250,7 +250,7 @@ fn pcEngineInit(font_px: u16, font_len: u32) bool {
     return reflow_init(k_pc_view_w, k_pc_view_h, &s_font_buf, font_len, font_px, k_pc_ink_argb, k_pc_link_argb, &s_engine) == k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     pcSetupOrHalt(&pclka_hz);
     ra8_isr_globals_enable();

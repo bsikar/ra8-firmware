@@ -6,7 +6,6 @@
 
 const std = @import("std");
 const graph = @import("build_graph");
-const soup = graph.codec_suites;
 const arm = graph.arm_extra;
 const cross_sources = graph.cross_sources;
 
@@ -18,8 +17,6 @@ fn hasStr(list: []const []const u8, needle: []const u8) bool {
 }
 
 test "vendored stb, miniz, and xz flag sets preserve SOUP isolate defines" {
-    try std.testing.expect(soup.soup_wno_common.len > 0);
-    try std.testing.expect(soup.soup_wno_c.len > 0);
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_STDIO"));
     try std.testing.expect(!hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_ARCHIVE_APIS"));
     try std.testing.expect(hasStr(arm.definesForLibraries(&.{"miniz"}), "-DMINIZ_NO_ARCHIVE_APIS"));

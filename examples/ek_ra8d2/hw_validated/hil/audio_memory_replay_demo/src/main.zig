@@ -221,7 +221,7 @@ fn replayRoundTrip() u16 {
     return k_ra8_ok;
 }
 
-pub export fn main() void {
+pub fn main() void {
     ra8_log_init();
     const bringup_cfg = BringupCfg{ .console_baud = k_console_baud };
     var bringup_out = BringupOut{};

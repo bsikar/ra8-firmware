@@ -96,7 +96,7 @@ fn runOnce(out: *EthaPortStats) u16 {
     return ra8_etha_get_stats(k_ra8_etha_port_0, out);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

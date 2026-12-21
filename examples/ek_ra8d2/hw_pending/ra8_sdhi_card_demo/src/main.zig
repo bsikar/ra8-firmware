@@ -65,7 +65,7 @@ fn roundtrip() ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_uart_baud };
     var bout = ra8_board_bringup_out_t{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();

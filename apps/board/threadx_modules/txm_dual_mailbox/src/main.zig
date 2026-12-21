@@ -177,7 +177,7 @@ fn manager(_: usize) void {
     }
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     const block = shared.block();
     block.* = .{};
     asm volatile ("dsb" ::: .{ .memory = true });

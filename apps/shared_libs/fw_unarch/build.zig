@@ -186,7 +186,6 @@ pub fn build(b: *std.Build) void {
         .root_module = xz_fixture_mod,
     });
     xz_test.root_module.addObject(xz_fixture_obj);
-    xz_test.root_module.addIncludePath(b.path("tests/inc"));
     xz_test.root_module.link_libc = true;
 
     const run_xz_test = b.addRunArtifact(xz_test);

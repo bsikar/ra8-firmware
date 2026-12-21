@@ -140,7 +140,7 @@ fn gptEccServiceCapture(prev_latch: *u32) bool {
     return true;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     gptEccClocksOrHalt();
     gptEccRoutePinsOrHalt();
     gptEccTimersOrHalt();

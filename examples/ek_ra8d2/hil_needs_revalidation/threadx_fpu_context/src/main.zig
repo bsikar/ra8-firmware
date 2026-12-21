@@ -147,7 +147,7 @@ fn threadB(_: usize) void {
     worker('B', seed_b, 2);
 }
 
-export fn main() void {
+pub fn main() void {
     if (ra8_cgc_init() != 0) park();
     if (ra8_board_uart_console_init(console_baud) != 0) park();
 

@@ -313,7 +313,7 @@ fn eohParseOrHalt(mount: *ra8_fs_mount_t, out_crc: *u32) u16 {
     return chapters;
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     eohSetupOrHalt(&pclka_hz);
     ra8_isr_globals_enable();

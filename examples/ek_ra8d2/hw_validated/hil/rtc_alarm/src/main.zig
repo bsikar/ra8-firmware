@@ -66,7 +66,7 @@ fn armAlarm(now: *const Ra8RtcDatetime) u16 {
     return ra8_rtc_set_irq_enable(k_ra8_rtc_irq_alarm | k_ra8_rtc_irq_periodic);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     _ = ra8_board_uart_console_write(s_rtc_demo_boot_msg, s_rtc_demo_boot_msg.len);

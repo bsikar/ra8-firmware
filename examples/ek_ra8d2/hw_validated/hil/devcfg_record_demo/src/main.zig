@@ -240,7 +240,7 @@ fn probeUnit() void {
     print("devcfg_record_demo: unit provisioned, vcom not valid\r\n");
 }
 
-pub export fn main() void {
+pub fn main() void {
     ra8_log_init();
     const bringup_cfg = BringupCfg{ .console_baud = k_console_baud };
     var bringup_out = BringupOut{};

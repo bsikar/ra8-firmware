@@ -15,10 +15,6 @@ does not require a new launch entry.
 | `host-debug` | Native host apps and tests with debug information |
 | `host-release` | Optimized native host apps and tests |
 
-VS Code and CLion use `just` and `zig build compile-db` directly. The canonical
-whole-tree language-server database is the repository-root
-`compile_commands.json`; regenerate it with `just apps::compile_commands`.
-
 ## VS Code
 
 Install the recommendations in `.vscode/extensions.json`, select a configure

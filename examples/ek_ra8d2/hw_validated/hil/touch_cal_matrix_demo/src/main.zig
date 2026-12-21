@@ -112,7 +112,7 @@ fn blobRoundTrip(mtx: *const fw_touch_cal_matrix_t) ra8_err_t {
     return if (same) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_console_baud };
     var bout = ra8_board_bringup_out_t{};

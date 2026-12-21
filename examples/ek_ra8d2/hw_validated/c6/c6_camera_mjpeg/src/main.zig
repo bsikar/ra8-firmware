@@ -16,6 +16,6 @@ comptime {
 
 extern fn c6_cam_app_run() callconv(.c) i32;
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     _ = c6_cam_app_run();
 }

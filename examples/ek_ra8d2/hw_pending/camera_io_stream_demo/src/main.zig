@@ -242,7 +242,7 @@ fn runDemo() u16 {
     return refusalLegs(&codec, &captured);
 }
 
-pub export fn main() void {
+pub fn main() void {
     const bringup_cfg = BringupCfg{ .console_baud = k_console_baud };
     var bringup_out = BringupOut{};
     _ = ra8_board_bringup(&bringup_cfg, &bringup_out);

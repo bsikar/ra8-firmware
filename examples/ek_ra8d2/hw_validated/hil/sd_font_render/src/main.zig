@@ -212,7 +212,7 @@ fn renderOrHalt() void {
     _ = ra8_board_led_on(k_ra8_board_led_blue);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     bringupClocks();
     bringupPanel();
     loadFontOrHalt();

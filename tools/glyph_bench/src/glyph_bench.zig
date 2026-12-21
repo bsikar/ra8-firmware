@@ -290,10 +290,10 @@ fn runReport() err_mod.ra8_err_t {
     return err;
 }
 
-pub export fn main() c_int {
+pub fn main() u8 {
     if (outputInit() != err_mod.k_ra8_ok) return 1;
     const err = runReport();
-    var exit_status: c_int = 0;
+    var exit_status: u8 = 0;
     if (err != err_mod.k_ra8_ok) {
         _ = ra8_io_stream_puts(s_gb_host.diagnostic, "glyph_bench: workload or output failed\n");
         exit_status = 1;

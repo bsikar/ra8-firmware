@@ -163,7 +163,7 @@ export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) v
     _ = _txe_thread_create(&s_demo_thread, &s_thread_name, &threadEntry, 0, @ptrCast(&s_demo_stack), s_demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg = BringupCfg{ .console_baud = k_demo_baud };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();

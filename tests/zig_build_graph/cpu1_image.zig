@@ -447,28 +447,3 @@ fn objcopyTo(
 ) std.Build.LazyPath {
     return lld_toolchain.objcopyTo(b, null, objcopy_path, format, &.{}, elf, output_name);
 }
-
-/// The CPU1 translation units, as compile-database rows. Generic over the
-/// database's own entry type so this module does not depend on the emitter.
-pub fn appendCompileDbEntries(
-    b: *std.Build,
-    comptime Entry: type,
-    out: *std.ArrayList(Entry),
-    driver: []const u8,
-    options: Options,
-) void {
-    const name = imageName(b.allocator, options.app);
-    const flags = unitFlags(b.allocator, options.image, options.global_compile_flags);
-    const include_dirs = unitIncludeDirs(b.allocator, options.app, options.image);
-    const system_dirs = systemIncludeDirs(b.allocator, options.image);
-    for (sources(b.allocator, options.app, options.image)) |source| {
-        out.append(b.allocator, .{
-            .file = source,
-            .driver = driver,
-            .flags = flags,
-            .include_dirs = include_dirs,
-            .system_include_dirs = system_dirs,
-            .object = b.fmt("arm/{s}/{s}.o", .{ name, std.fs.path.basename(source) }),
-        }) catch @panic("OOM");
-    }
-}

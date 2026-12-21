@@ -514,36 +514,6 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     lld_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
 }
 
-/// The NS image's rows for `zig build compile-db`. Their own rows, not a
-/// repeat of the app's: a different define set, a different include path, a
-/// warning profile that arrives from a different call, and per-set
-/// suppressions the Secure half does not have.
-pub fn appendCompileDbEntries(
-    b: *std.Build,
-    comptime Entry: type,
-    out: *std.ArrayList(Entry),
-    ctx: Context,
-) void {
-    const image = ctx.image;
-    const include_dirs = includeDirs(b, ctx.app_dir, image, ctx.middleware);
-    const system_dirs = systemIncludeDirs(b.allocator, image, ctx.middleware);
-    const define_flags = defines(b.allocator, image, ctx.middleware, ctx.global_defines);
-    for (units(b, ctx.app_dir, image)) |unit| {
-        if (std.mem.endsWith(u8, unit.path, ".zig")) continue;
-        var flags: std.ArrayList([]const u8) = .empty;
-        flags.appendSlice(b.allocator, define_flags) catch @panic("OOM");
-        flags.appendSlice(b.allocator, compileFlags(b.allocator, ctx.global_compile_flags, ctx.warning_flags, unit)) catch @panic("OOM");
-        out.append(b.allocator, .{
-            .file = unit.path,
-            .driver = ctx.gcc,
-            .flags = flags.items,
-            .include_dirs = include_dirs,
-            .system_include_dirs = system_dirs,
-            .object = b.fmt("arm/{s}/{s}.o", .{ image.name, std.fs.path.basename(unit.path) }),
-        }) catch @panic("OOM");
-    }
-}
-
 pub fn resolveArchives(
     b: *std.Build,
     image: NsImage,

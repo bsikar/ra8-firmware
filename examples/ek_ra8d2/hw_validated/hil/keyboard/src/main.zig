@@ -115,7 +115,7 @@ fn kbStreq(buf: []const u8, expected: []const u8) bool {
     return buf[expected.len] == 0;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     kbSetupOrHalt();
     ra8_isr_globals_enable();
     kbPrint(k_msg_boot);

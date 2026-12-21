@@ -75,7 +75,7 @@ fn haltSecureClockFault() callconv(.c) noreturn {
 }
 
 /// Core bring-up entry called from `Reset_Handler`.
-fn systemInit() callconv(.c) void {
+pub fn systemInit() void {
     disableIrq();
     setVtor();
     enableFpu();
@@ -91,8 +91,4 @@ fn systemInit() callconv(.c) void {
     } else {
         _ = &ra8_trustzone_init;
     }
-}
-
-comptime {
-    @export(&systemInit, .{ .name = "SystemInit" });
 }

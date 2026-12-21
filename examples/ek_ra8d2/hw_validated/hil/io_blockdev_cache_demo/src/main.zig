@@ -386,7 +386,7 @@ fn demoRun(out_hits: *u32, out_misses: *u32) u16 {
     return ra8_io_blockdev_cache_stats(&s_cstate, out_hits, out_misses);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     demoSetupOrHalt();
     _ = ra8_io_log_attach(&s_uart);

@@ -113,7 +113,7 @@ fn emit(line: []const u8) void {
     _ = ra8_board_uart_console_flush();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("CACHE_MPU", "==== cache_mpu_hil: M85 L1 cache + MPU self-test ====");
 

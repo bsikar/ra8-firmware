@@ -154,7 +154,7 @@ fn readPayload(mount: ?*anyopaque, buf: []u8, out_len: *u32) u32 {
     return ra8_fs_close(f);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     const bcfg: BringupCfg = .{ .console_baud = k_sd_demo_uart_baud };
     var bout: BringupOut = .{};

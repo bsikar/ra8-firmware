@@ -226,7 +226,7 @@ fn imuDemoSampleAndEmit(dev: *Lsm6dso) void {
     imuDemoTx("\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     imuDemoSetupOrHalt();
     ra8_isr_globals_enable();
 

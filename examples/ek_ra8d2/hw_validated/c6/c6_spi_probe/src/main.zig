@@ -119,7 +119,7 @@ fn c6ProbeRun() void {
     if (!link_live) _ = ra8_board_led_on(k_ra8_board_led2);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     c6ProbeSetupOrHalt();
     ra8_isr_globals_enable();
     con.c6_probe_puts("\r\nc6_probe: EK-RA8D2 <-> ESP32-C6 esp-hosted SPI probe\r\n");

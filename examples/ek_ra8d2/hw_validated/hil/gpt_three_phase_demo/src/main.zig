@@ -73,7 +73,7 @@ fn arm() u16 {
     return ra8_gpt_three_phase_open(&cfg);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

@@ -189,7 +189,7 @@ fn formatLine(out: *[k_pp_demo_print_buf]u8, stats: *const Ra8PowerProfileStats)
     return off;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

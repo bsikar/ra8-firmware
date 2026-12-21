@@ -125,7 +125,7 @@ fn park_forever() noreturn {
     }
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     ra8_log_init();
     ra8_log_emit_info("M85", "==== RA8D2 dual-core mailbox demo ====");
     ra8_log_emit_info("M85", "Cortex-M85 primary core online");

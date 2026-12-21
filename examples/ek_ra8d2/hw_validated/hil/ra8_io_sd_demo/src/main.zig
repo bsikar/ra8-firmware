@@ -99,7 +99,7 @@ fn roundtrip() u32 {
     return rt.roundtripSubdirFile(&s_params);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const pclka_hz = setupOrHalt();
     ra8_isr_globals_enable();
     ra8_log_init();

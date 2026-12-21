@@ -155,7 +155,7 @@ fn runLadder(speed: u8) u16 {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     if (steps.print("ra8d2 fileops: ready, plug a USB drive into either USB jack\r\n") != k_ra8_ok) panicHalt();

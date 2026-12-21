@@ -147,7 +147,7 @@ fn probeRect(idx: u32, out_cross: *bool, out_frag: *bool) void {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bringup_cfg: abi.BringupCfg = .{ .console_baud = k_lk_uart_baud };
     var bringup_out: abi.BringupOut = .{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {

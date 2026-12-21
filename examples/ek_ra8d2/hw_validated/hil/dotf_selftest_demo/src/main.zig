@@ -84,7 +84,7 @@ fn sample(out_ok: *u8) u16 {
     return stat_err;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

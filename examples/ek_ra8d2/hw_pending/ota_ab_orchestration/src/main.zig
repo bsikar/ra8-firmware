@@ -373,7 +373,7 @@ fn appPrintBanner(staged: bool, committed: bool, rolled_back: bool) void {
     appPrint("\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     if (appSetup() != k_ra8_ok) {
         while (true) {}
     }

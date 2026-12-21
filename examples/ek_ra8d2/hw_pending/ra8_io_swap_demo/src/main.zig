@@ -214,7 +214,7 @@ fn setupOrHalt() void {
     if (ra8_sci_init(k_uart_chan, &scfg) != k_ra8_ok) while (true) {};
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     setupOrHalt();
     _ = ra8_io_stream_uart_init(&s_uart, &s_uart_state, k_uart_chan);

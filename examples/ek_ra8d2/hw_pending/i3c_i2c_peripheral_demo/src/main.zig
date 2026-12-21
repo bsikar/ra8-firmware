@@ -86,7 +86,7 @@ fn internalIicPeripheralService(last_byte: *u8) u16 {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     internalIicPeripheralSetupOrHalt();
     ra8_isr_globals_enable();
 

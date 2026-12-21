@@ -89,7 +89,7 @@ fn setupOrHalt() void {
     rttInit();
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     var counter: u32 = 0;

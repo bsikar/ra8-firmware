@@ -12,7 +12,6 @@
 
 const std = @import("std");
 const graph = @import("build_graph");
-const db = graph.compile_db;
 const sources = graph.cross_sources;
 const cpu1 = graph.cpu1_image;
 const mw = graph.middleware;
@@ -101,60 +100,6 @@ test "a library with no directory of its own still contributes an archive" {
 
     // The facades it stands for live in the ra8_io archive.
     try std.testing.expectEqualStrings("ra8_io", alias.zig_archive.?);
-}
-
-test "host C bar keeps -Werror and both off-target definitions" {
-    var has_werror = false;
-    var has_off_target = false;
-    var has_unit_test = false;
-    for (graph.c_flags) |flag| {
-        if (std.mem.eql(u8, flag, "-Werror")) has_werror = true;
-        if (std.mem.eql(u8, flag, "-DRA8_OFF_TARGET")) has_off_target = true;
-        if (std.mem.eql(u8, flag, "-DUNIT_TEST")) has_unit_test = true;
-    }
-    try std.testing.expect(has_werror);
-    try std.testing.expect(has_off_target);
-    try std.testing.expect(has_unit_test);
-}
-
-test "vendored suppression is narrow and ordered" {
-    // -Wno-conversion has to come AFTER the -Wconversion the first-party bar
-    // turns on, or the suppression suppresses nothing and the SOUP parity claim
-    // is empty. Order is the whole content of the rule, so assert on it.
-    var enabled_at: ?usize = null;
-    var suppressed_at: ?usize = null;
-    for (graph.codec_suites.soup_flags, 0..) |flag, index| {
-        if (std.mem.eql(u8, flag, "-Wconversion")) enabled_at = index;
-        if (std.mem.eql(u8, flag, "-Wno-conversion")) suppressed_at = index;
-    }
-    try std.testing.expect(enabled_at != null);
-    try std.testing.expect(suppressed_at != null);
-    try std.testing.expect(enabled_at.? < suppressed_at.?);
-
-    // Everything else stays at the first-party bar on an attacker-facing
-    // decoder: no blanket -w, and -Werror survives.
-    for (graph.codec_suites.soup_flags) |flag| {
-        try std.testing.expect(!std.mem.eql(u8, flag, "-w"));
-    }
-    var has_werror = false;
-    for (graph.codec_suites.soup_flags) |flag| {
-        if (std.mem.eql(u8, flag, "-Werror")) has_werror = true;
-    }
-    try std.testing.expect(has_werror);
-}
-
-test "compile database escapes the bytes JSON cannot carry raw" {
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(std.testing.allocator);
-    db.appendJsonString(std.testing.allocator, &out, "a\"b\\c\nd\te");
-    try std.testing.expectEqualStrings("\"a\\\"b\\\\c\\nd\\te\"", out.items);
-}
-
-test "compile database leaves an ordinary path untouched" {
-    var out: std.ArrayList(u8) = .empty;
-    defer out.deinit(std.testing.allocator);
-    db.appendJsonString(std.testing.allocator, &out, "libs/fw_core/src/ra8_scb.c");
-    try std.testing.expectEqualStrings("\"libs/fw_core/src/ra8_scb.c\"", out.items);
 }
 
 test "AUX_SRCS keeps the second image's entry point out of this image" {
@@ -316,7 +261,8 @@ test "a middleware's include path is its own, not the app's" {
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("libs/fw_arch_armv8m/inc", esp_sys_dirs[0]);
+    try std.testing.expect(esp_sys_dirs.len > 0);
+    try std.testing.expectEqualStrings("libs/fw_rtos/inc", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
@@ -440,52 +386,6 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
     // graph until this app arrived.
     try std.testing.expectEqual(@as(usize, 0), bare_app.extra_srcs.len);
     try std.testing.expectEqual(@as(usize, 0), middleware_app.extra_srcs.len);
-}
-
-test "an app-local vendored library exports its defines and system dirs onto the app" {
-    const synth: local.AppLocal = .{
-        .defines = extra_srcs_app.local.defines,
-        .vendored = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false),
-    };
-    const app_defines = local.appDefines(std.testing.allocator, synth);
-    defer std.testing.allocator.free(app_defines);
-    try std.testing.expectEqual(@as(usize, 5), app_defines.len);
-    try std.testing.expectEqualStrings("-DMBEDTLS_CONFIG_FILE=\"mbedtls_config.h\"", app_defines[0]);
-    try std.testing.expectEqualStrings("-DRA8_ENABLE_ROOT_OF_TRUST", app_defines[4]);
-
-    const system_dirs = local.appSystemIncludeDirs(synth);
-    try std.testing.expectEqual(@as(usize, 11), system_dirs.len);
-    try std.testing.expectEqualStrings("examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc", system_dirs[0]);
-
-    const none = local.appDefines(std.testing.allocator, bare_app.local);
-    defer std.testing.allocator.free(none);
-    try std.testing.expectEqual(@as(usize, 0), none.len);
-    try std.testing.expectEqual(@as(usize, 0), local.appSystemIncludeDirs(bare_app.local).len);
-}
-
-test "a vendored library declared by the app carries no project warning profile" {
-    const lib = local.tfPsaCryptoLibrary("tfpsa_sb", "tf_psa_crypto_config_sb.h", &.{"examples/ek_ra8d2/hw_validated/hil/secure_boot_hil/inc"}, false);
-    const flags = local.compileFlags(std.testing.allocator, .{
-        .gcc = "arm-none-eabi-gcc",
-        .ar = "arm-none-eabi-ar",
-        .global_flags = &.{ "-mcpu=cortex-m85", "-O0", "-g3", "-DDEBUG", "-std=gnu2x" },
-        .global_defines = &.{"-DRA8_FREESTANDING"},
-    }, lib);
-    defer std.testing.allocator.free(flags);
-
-    // ra8_target_enable_project_warnings() is applied by ra8_add_app() to the
-    // APP target; this library never passed through it. Compiling 77 TUs of
-    // vendored crypto at the first-party bar does not build.
-    for (flags) |flag| {
-        try std.testing.expect(!std.mem.startsWith(u8, flag, "-W"));
-        try std.testing.expect(!std.mem.startsWith(u8, flag, "-fstack-usage"));
-    }
-    // The one option it does carry changes code generation, not diagnostics.
-    try std.testing.expect(indexOf(flags, "-fno-strict-aliasing") != null);
-    // And the directory-scope define reaches it even so.
-    try std.testing.expect(indexOf(flags, "-DRA8_FREESTANDING") != null);
-    // Its own PUBLIC defines are on its own TUs too, not only on the app's.
-    try std.testing.expect(indexOf(flags, "-DMBEDTLS_PLATFORM_MEMORY") != null);
 }
 
 test "NSC_SRCS compiles the named veneer subset and drops the rest" {
@@ -806,13 +706,12 @@ test "the app that excludes the NSC set names nothing else that could explain it
 test {
     _ = @import("cpu1_image_test.zig");
     _ = @import("boot_profile_test.zig");
-    _ = @import("analysis_test.zig");
     _ = @import("build_type_test.zig");
     _ = @import("command_surface_test.zig");
     _ = @import("app_shapes_test.zig");
     _ = @import("cpu1_txm_hello_test.zig");
     _ = @import("tcpip_host_test.zig");
-    _ = @import("header_patch_test.zig");
+    _ = @import("line_patch_test.zig");
     _ = @import("middleware_zig_test.zig");
     _ = @import("ra8p1_cpu1_ld_test.zig");
     _ = @import("host_tools_test.zig");

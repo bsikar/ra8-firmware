@@ -172,7 +172,7 @@ fn appPaintBars(scroll_offset: u32) void {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     appBringupClocks();
     ra8_delay_ms(k_app_powerup_ms);
     appBringupDisplay();

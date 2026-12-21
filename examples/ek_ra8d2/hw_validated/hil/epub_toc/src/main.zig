@@ -340,7 +340,7 @@ fn etocCheckBad(mount: *ra8_fs_mount_t) void {
     _ = epub_close_streamed_fs(&s_epub_io, &s_book);
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     etocSetupOrHalt(&pclka_hz);
     ra8_isr_globals_enable();

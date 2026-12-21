@@ -76,7 +76,7 @@ fn sbnsConsoleSayReject(err: ra8_err_t) void {
     sbnsConsoleSay("\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     fw_tls_mem_init(&s_sbns_heap, s_sbns_heap.len);
     const psa_err = fw_crypto_init();
     if (psa_err != k_ra8_ok and psa_err != k_ra8_err_exists) {

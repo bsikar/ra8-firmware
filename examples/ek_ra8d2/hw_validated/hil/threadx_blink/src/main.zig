@@ -59,7 +59,7 @@ fn threadBEntry(_: usize) void {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2 };
     var out = BringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {

@@ -90,7 +90,7 @@ fn formatLine(out: *[k_elc_demo_print_buf]u8, enabled: bool, trig_count: u32) us
     return off;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

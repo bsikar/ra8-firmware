@@ -269,7 +269,7 @@ fn flipExecuteLadder() ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     flipSetupOrHalt();
     ra8_isr_globals_enable();
     flipLog("usb_role_flip: starting runtime USB role swap selftest...\r\n");

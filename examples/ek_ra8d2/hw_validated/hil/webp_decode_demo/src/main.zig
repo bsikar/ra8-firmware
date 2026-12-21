@@ -43,7 +43,7 @@ fn decodeOk() bool {
     return s_fb[off + 0] == k_probe_r and s_fb[off + 1] == k_probe_r and s_fb[off + 2] == k_probe_r and s_fb[off + 3] == k_probe_a;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg = ra8_board_bringup_cfg_t{ .console_baud = k_baud };
     var out = ra8_board_bringup_out_t{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();

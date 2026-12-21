@@ -454,7 +454,7 @@ fn mgPollTouch() void {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     mgBringupClocks();
     mgPrint("ereader-manga: boot\r\n");
     mgBringupPanel();

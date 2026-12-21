@@ -337,24 +337,12 @@ if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
   done
 fi
 
-# Warm zig-out/analysis/compile_commands.json BEFORE the pool starts so shared
-# Zig package dependencies and analysis entries settle serially.
 zig_bin="${RA8_ZIG:-zig}"
 if ! command -v "$zig_bin" >/dev/null 2>&1; then
   # shellcheck source=scripts/builders/find_tools.sh
   . "$REPO_ROOT/scripts/builders/find_tools.sh"
   ra8_find_tools_activate
   zig_bin="${RA8_ZIG:-zig}"
-fi
-
-echo "==> Warming zig build compile-db (serial, pre-pool)"
-
-if ! "$zig_bin" build compile-db >"$LOG_DIR/compile_commands.log" 2>&1; then
-  echo "error: failed to generate zig-out/analysis/compile_commands.json (log: $LOG_DIR/compile_commands.log)" >&2
-  tail -n 40 "$LOG_DIR/compile_commands.log" >&2 || true
-  echo "error: zig=$(command -v zig || echo missing) version=$(zig version 2>/dev/null || echo unknown)" >&2
-  df -h "$REPO_ROOT" "$LOG_DIR" 2>/dev/null || true
-  exit 1
 fi
 
 # Bounded worker pool across apps. Records are NUL-delimited so selected IDs are

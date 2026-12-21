@@ -19,10 +19,7 @@ pub const mbedtls = Middleware{
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
     .public_system_include_dirs = &.{},
-    .public_defines = &.{
-        "-DMBEDTLS_CONFIG_FILE=<mbedtls_config.h>",
-        "-DTF_PSA_CRYPTO_CONFIG_FILE=<tf_psa_crypto_config.h>",
-    },
+    .public_defines = &.{},
     .link_options = &.{},
     .link_objects = true,
     .zig_archives = &.{
@@ -41,14 +38,7 @@ pub const esp_hosted = Middleware{
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
     .soup_c_sources = &.{},
-    .public_system_include_dirs = &.{
-        "libs/fw_arch_armv8m/inc",
-        "libs/fw_core/inc",
-        "libs/ra8_board_ek_ra8d2/inc",
-        "libs/ra8_io/inc",
-        "libs/fw_c6link/inc",
-        "libs/ra8_soc/inc",
-    },
+    .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .private_defines = &.{},
     .link_options = &.{},
@@ -58,10 +48,7 @@ pub const esp_hosted = Middleware{
         .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto" },
         .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
-    .app_include_dirs = &.{
-        "libs/ra8_io/inc",
-        "libs/fw_c6link/inc",
-    },
+    .app_include_dirs = &.{},
     .zig_libraries = &.{"ra8_io"},
 };
 
