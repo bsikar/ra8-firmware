@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! EK-RA8D2 Cortex-M85 HIL endurance test for `fw_tls` (`RA8FW-1726`).
-//! Exercises `fw_tls_global_init`, `fw_tls_mss_clamp`, `psa_crypto_init`,
-//! and 1,000 TLS-record crypto cycles (`mbedtls_aes_crypt_ctr` +
-//! `psa_hash_compute` SHA-256 + `psa_aead_encrypt`/`decrypt` AES-128-GCM)
+//! Exercises `fw_tls_global_init`, `fw_tls_mss_clamp`, `fw_tls_crypto_init`,
+//! and 1,000 TLS-record crypto cycles (`fw_tls_aes_crypt_ctr` +
+//! `fw_tls_hash_compute` SHA-256 + `fw_tls_aead_encrypt`/`decrypt` AES-128-GCM)
 //! with real Armv8-M DWT `CYCCNT` timing and strict round-trip checks.
 
 const std = @import("std");
@@ -61,16 +61,16 @@ extern fn fw_tls_global_init() callconv(.c) u16;
 extern fn fw_tls_global_deinit() callconv(.c) u16;
 extern fn fw_tls_mss_clamp(mtu: u16, out_mss: *u16) callconv(.c) u16;
 
-extern fn psa_crypto_init() callconv(.c) i32;
-extern fn psa_key_attributes_init() callconv(.c) PsaKeyAttributes;
-extern fn psa_set_key_usage_flags(attr: *PsaKeyAttributes, usage: u32) callconv(.c) void;
-extern fn psa_set_key_algorithm(attr: *PsaKeyAttributes, alg: u32) callconv(.c) void;
-extern fn psa_set_key_type(attr: *PsaKeyAttributes, key_type: u16) callconv(.c) void;
-extern fn psa_set_key_bits(attr: *PsaKeyAttributes, bits: usize) callconv(.c) void;
-extern fn psa_import_key(attr: *const PsaKeyAttributes, data: [*]const u8, len: usize, key: *u32) callconv(.c) i32;
-extern fn psa_destroy_key(key: u32) callconv(.c) i32;
-extern fn psa_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
-extern fn psa_aead_encrypt(
+extern fn fw_tls_crypto_init() callconv(.c) i32;
+extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
+extern fn fw_tls_set_key_usage_flags(attr: *PsaKeyAttributes, usage: u32) callconv(.c) void;
+extern fn fw_tls_set_key_algorithm(attr: *PsaKeyAttributes, alg: u32) callconv(.c) void;
+extern fn fw_tls_set_key_type(attr: *PsaKeyAttributes, key_type: u16) callconv(.c) void;
+extern fn fw_tls_set_key_bits(attr: *PsaKeyAttributes, bits: usize) callconv(.c) void;
+extern fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, len: usize, key: *u32) callconv(.c) i32;
+extern fn fw_tls_key_destroy(key: u32) callconv(.c) i32;
+extern fn fw_tls_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
+extern fn fw_tls_aead_encrypt(
     key: u32,
     alg: u32,
     nonce: [*]const u8,
@@ -83,7 +83,7 @@ extern fn psa_aead_encrypt(
     ct_size: usize,
     ct_len: *usize,
 ) callconv(.c) i32;
-extern fn psa_aead_decrypt(
+extern fn fw_tls_aead_decrypt(
     key: u32,
     alg: u32,
     nonce: [*]const u8,
@@ -97,10 +97,10 @@ extern fn psa_aead_decrypt(
     pt_len: *usize,
 ) callconv(.c) i32;
 
-extern fn mbedtls_aes_init(ctx: *MbedtlsAesContext) callconv(.c) void;
-extern fn mbedtls_aes_free(ctx: *MbedtlsAesContext) callconv(.c) void;
-extern fn mbedtls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: c_uint) callconv(.c) c_int;
-extern fn mbedtls_aes_crypt_ctr(
+extern fn fw_tls_aes_init(ctx: *MbedtlsAesContext) callconv(.c) void;
+extern fn fw_tls_aes_free(ctx: *MbedtlsAesContext) callconv(.c) void;
+extern fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) callconv(.c) i32;
+extern fn fw_tls_aes_crypt_ctr(
     ctx: *MbedtlsAesContext,
     length: usize,
     nc_off: *usize,
@@ -108,7 +108,7 @@ extern fn mbedtls_aes_crypt_ctr(
     stream_block: *[16]u8,
     input: [*]const u8,
     output: [*]u8,
-) callconv(.c) c_int;
+) callconv(.c) i32;
 
 fn emit(s: []const u8) void {
     _ = ra8_board_uart_console_write(s.ptr, s.len);
@@ -144,7 +144,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     if (fw_tls_global_init() != k_ra8_ok) return false;
     var mss: u16 = 0;
     if (fw_tls_mss_clamp(1500, &mss) != k_ra8_ok or mss == 0) return false;
-    if (psa_crypto_init() != PSA_SUCCESS) return false;
+    if (fw_tls_crypto_init() != PSA_SUCCESS) return false;
 
     const key = [16]u8{
         0x2b, 0x7e, 0x15, 0x16, 0x28, 0xae, 0xd2, 0xa6,
@@ -157,22 +157,22 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     var digest: [32]u8 = undefined;
     var digest_ref: [32]u8 = undefined;
 
-    var attr = psa_key_attributes_init();
-    psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT);
-    psa_set_key_algorithm(&attr, PSA_ALG_GCM);
-    psa_set_key_type(&attr, PSA_KEY_TYPE_AES);
-    psa_set_key_bits(&attr, 128);
+    var attr = fw_tls_key_attributes_init();
+    fw_tls_set_key_usage_flags(&attr, PSA_KEY_USAGE_ENCRYPT | PSA_KEY_USAGE_DECRYPT);
+    fw_tls_set_key_algorithm(&attr, PSA_ALG_GCM);
+    fw_tls_set_key_type(&attr, PSA_KEY_TYPE_AES);
+    fw_tls_set_key_bits(&attr, 128);
     var key_id: u32 = 0;
-    if (psa_import_key(&attr, &key, key.len, &key_id) != PSA_SUCCESS) return false;
+    if (fw_tls_key_import(&attr, &key, key.len, &key_id) != PSA_SUCCESS) return false;
 
     var dlen: usize = 0;
-    if (psa_hash_compute(PSA_ALG_SHA_256, pt.ptr, pt.len, &digest_ref, digest_ref.len, &dlen) != PSA_SUCCESS or dlen != 32) {
+    if (fw_tls_hash_compute(PSA_ALG_SHA_256, pt.ptr, pt.len, &digest_ref, digest_ref.len, &dlen) != PSA_SUCCESS or dlen != 32) {
         return false;
     }
 
     var aes: MbedtlsAesContext = .{};
-    mbedtls_aes_init(&aes);
-    if (mbedtls_aes_setkey_enc(&aes, &key, 128) != 0) return false;
+    fw_tls_aes_init(&aes);
+    if (fw_tls_aes_setkey_enc(&aes, &key, 128) != 0) return false;
 
     dwtEnable();
     const t0 = k_dwt_cyccnt.*;
@@ -182,11 +182,11 @@ fn runTlsEndurance(cpu_hz: u32) bool {
         nonce[0] = @truncate(i);
         nonce[1] = @truncate(i >> 8);
         var ct_len: usize = 0;
-        if (psa_aead_encrypt(key_id, PSA_ALG_GCM, &nonce, nonce.len, aad.ptr, aad.len, pt.ptr, pt.len, &ct, ct.len, &ct_len) != PSA_SUCCESS) {
+        if (fw_tls_aead_encrypt(key_id, PSA_ALG_GCM, &nonce, nonce.len, aad.ptr, aad.len, pt.ptr, pt.len, &ct, ct.len, &ct_len) != PSA_SUCCESS) {
             return false;
         }
         var rt_len: usize = 0;
-        if (psa_aead_decrypt(key_id, PSA_ALG_GCM, &nonce, nonce.len, aad.ptr, aad.len, &ct, ct_len, &rt, rt.len, &rt_len) != PSA_SUCCESS) {
+        if (fw_tls_aead_decrypt(key_id, PSA_ALG_GCM, &nonce, nonce.len, aad.ptr, aad.len, &ct, ct_len, &rt, rt.len, &rt_len) != PSA_SUCCESS) {
             return false;
         }
         if (rt_len != pt.len or !std.mem.eql(u8, rt[0..rt_len], pt)) return false;
@@ -195,20 +195,20 @@ fn runTlsEndurance(cpu_hz: u32) bool {
         var ctr_stream_e: [16]u8 = @splat(0);
         var nc_e: usize = 0;
         ctr_nonce_e[0] = @truncate(i);
-        if (mbedtls_aes_crypt_ctr(&aes, pt.len, &nc_e, &ctr_nonce_e, &ctr_stream_e, pt.ptr, &ct) != 0) return false;
+        if (fw_tls_aes_crypt_ctr(&aes, pt.len, &nc_e, &ctr_nonce_e, &ctr_stream_e, pt.ptr, &ct) != 0) return false;
         var ctr_nonce_d: [16]u8 = @splat(0);
         var ctr_stream_d: [16]u8 = @splat(0);
         var nc_d: usize = 0;
         ctr_nonce_d[0] = @truncate(i);
-        if (mbedtls_aes_crypt_ctr(&aes, pt.len, &nc_d, &ctr_nonce_d, &ctr_stream_d, &ct, &rt) != 0) return false;
+        if (fw_tls_aes_crypt_ctr(&aes, pt.len, &nc_d, &ctr_nonce_d, &ctr_stream_d, &ct, &rt) != 0) return false;
         if (!std.mem.eql(u8, rt[0..pt.len], pt)) return false;
 
-        if (psa_hash_compute(PSA_ALG_SHA_256, rt[0..pt.len].ptr, pt.len, &digest, digest.len, &dlen) != PSA_SUCCESS) return false;
+        if (fw_tls_hash_compute(PSA_ALG_SHA_256, rt[0..pt.len].ptr, pt.len, &digest, digest.len, &dlen) != PSA_SUCCESS) return false;
         if (!std.mem.eql(u8, &digest, &digest_ref)) return false;
     }
     const cyc = k_dwt_cyccnt.* -% t0;
-    mbedtls_aes_free(&aes);
-    _ = psa_destroy_key(key_id);
+    fw_tls_aes_free(&aes);
+    _ = fw_tls_key_destroy(key_id);
     _ = fw_tls_global_deinit();
 
     emit("TLS_METRIC|cpu_hz=");

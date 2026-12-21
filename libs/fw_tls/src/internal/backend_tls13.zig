@@ -16,7 +16,7 @@ const vocab = @import("vocab.zig");
 const Err = vocab.Err;
 const Session = cfg.Session;
 
-extern fn mbedtls_psa_external_get_random(
+extern fn fw_tls_external_get_random(
     ctx: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
@@ -35,7 +35,7 @@ pub const TlsProvider = struct {
     pub fn fillRandom(_: *TlsProvider, out: []u8) zcrypto.CryptoError!void {
         if (builtin.os.tag == .freestanding) {
             var got: usize = 0;
-            if (mbedtls_psa_external_get_random(null, out.ptr, out.len, &got) != 0 or got != out.len) {
+            if (fw_tls_external_get_random(null, out.ptr, out.len, &got) != 0 or got != out.len) {
                 return zcrypto.CryptoError.EntropyUnavailable;
             }
             return;

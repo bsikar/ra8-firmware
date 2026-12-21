@@ -111,7 +111,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
             });
             mod.addImport("special_host_test_compat", compat_mod);
             const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
-            exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_compat"));
+            exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_crypto"));
             ctx.build_step.dependOn(&exe.step);
             ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
             recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");

@@ -10,19 +10,19 @@ const zcrypto = ztls.crypto;
 const zclient = ztls.client;
 const zx509 = ztls.x509;
 const zverify = ztls.x509_verify;
-extern fn psa_generate_random(out: ?[*]u8, out_size: usize) callconv(.c) i32;
+extern fn fw_tls_random(out: ?[*]u8, out_size: usize) callconv(.c) i32;
 
-const k_err_want_read: c_int = -0x6900;
-const k_err_want_write: c_int = -0x6880;
-const k_err_internal: c_int = -0x6C00;
-const k_err_close_notify: c_int = -0x7880;
+const k_err_want_read: i32 = -0x6900;
+const k_err_want_write: i32 = -0x6880;
+const k_err_internal: i32 = -0x6C00;
+const k_err_close_notify: i32 = -0x7880;
 
-const k_verify_none: c_int = 0;
-const k_verify_optional: c_int = 1;
-const k_verify_required: c_int = 2;
+const k_verify_none: i32 = 0;
+const k_verify_optional: i32 = 1;
+const k_verify_required: i32 = 2;
 
 pub const MbedtlsX509Buf = extern struct {
-    tag: c_int = 0,
+    tag: i32 = 0,
     len: usize = 0,
     p: ?[*]u8 = null,
 };
@@ -38,14 +38,14 @@ pub const MbedtlsSslContext = extern struct {
 };
 
 pub const MbedtlsSslConfig = extern struct {
-    authmode: c_int = k_verify_required,
+    authmode: i32 = k_verify_required,
     ca_crt: ?*const MbedtlsX509Crt = null,
-    _pad: [128 - @sizeOf(c_int) - @sizeOf(?*const MbedtlsX509Crt)]u8 = @splat(0),
+    _pad: [128 - @sizeOf(i32) - @sizeOf(?*const MbedtlsX509Crt)]u8 = @splat(0),
 };
 
-pub const SendFn = *const fn (?*anyopaque, ?[*]const u8, usize) callconv(.c) c_int;
-pub const RecvFn = *const fn (?*anyopaque, ?[*]u8, usize) callconv(.c) c_int;
-pub const RecvTimeoutFn = *const fn (?*anyopaque, ?[*]u8, usize, u32) callconv(.c) c_int;
+pub const SendFn = *const fn (?*anyopaque, ?[*]const u8, usize) callconv(.c) i32;
+pub const RecvFn = *const fn (?*anyopaque, ?[*]u8, usize) callconv(.c) i32;
+pub const RecvTimeoutFn = *const fn (?*anyopaque, ?[*]u8, usize, u32) callconv(.c) i32;
 
 const CompatProvider = struct {
     sw: zcrypto.SoftwareProvider = .{},
@@ -54,7 +54,7 @@ const CompatProvider = struct {
         return self.sw.backendFor(op);
     }
     pub fn fillRandom(_: *CompatProvider, out: []u8) zcrypto.CryptoError!void {
-        if (psa_generate_random(out.ptr, out.len) != 0) {
+        if (fw_tls_random(out.ptr, out.len) != 0) {
             return zcrypto.CryptoError.EntropyUnavailable;
         }
     }
@@ -191,21 +191,21 @@ fn getSlot(ssl_opt: ?*const MbedtlsSslContext) ?*TlsSlot {
     return if (slot.in_use) slot else null;
 }
 
-export fn mbedtls_platform_set_calloc_free(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_int {
+export fn fw_tls_client_set_alloc(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32 {
     return 0;
 }
 
-export fn mbedtls_x509_crt_init(crt_opt: ?*MbedtlsX509Crt) callconv(.c) void {
+export fn fw_tls_x509_crt_init(crt_opt: ?*MbedtlsX509Crt) callconv(.c) void {
     const crt = crt_opt orelse return;
     crt.* = .{};
 }
 
-export fn mbedtls_x509_crt_free(crt_opt: ?*MbedtlsX509Crt) callconv(.c) void {
+export fn fw_tls_x509_crt_free(crt_opt: ?*MbedtlsX509Crt) callconv(.c) void {
     const crt = crt_opt orelse return;
     crt.* = .{};
 }
 
-export fn mbedtls_x509_crt_parse(crt_opt: ?*MbedtlsX509Crt, buf_opt: ?[*]const u8, buflen: usize) callconv(.c) c_int {
+export fn fw_tls_x509_crt_parse(crt_opt: ?*MbedtlsX509Crt, buf_opt: ?[*]const u8, buflen: usize) callconv(.c) i32 {
     const crt = crt_opt orelse return -1;
     const buf = buf_opt orelse return -1;
     if (buflen == 0) return -1;
@@ -226,7 +226,7 @@ export fn mbedtls_x509_crt_parse(crt_opt: ?*MbedtlsX509Crt, buf_opt: ?[*]const u
     return 0;
 }
 
-export fn mbedtls_ssl_init(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
+export fn fw_tls_client_init(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
     const ssl = ssl_opt orelse return;
     ssl.* = .{};
     for (&s_tls_slots) |*slot| {
@@ -246,7 +246,7 @@ export fn mbedtls_ssl_init(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
     }
 }
 
-export fn mbedtls_ssl_free(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
+export fn fw_tls_client_free(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
     const ssl = ssl_opt orelse return;
     if (ssl.slot) |slot| {
         if (slot.in_use) {
@@ -257,33 +257,33 @@ export fn mbedtls_ssl_free(ssl_opt: ?*MbedtlsSslContext) callconv(.c) void {
     ssl.slot = null;
 }
 
-export fn mbedtls_ssl_config_init(conf_opt: ?*MbedtlsSslConfig) callconv(.c) void {
+export fn fw_tls_client_config_init(conf_opt: ?*MbedtlsSslConfig) callconv(.c) void {
     const conf = conf_opt orelse return;
     conf.* = .{};
 }
 
-export fn mbedtls_ssl_config_free(conf_opt: ?*MbedtlsSslConfig) callconv(.c) void {
+export fn fw_tls_client_config_free(conf_opt: ?*MbedtlsSslConfig) callconv(.c) void {
     const conf = conf_opt orelse return;
     conf.* = .{};
 }
 
-export fn mbedtls_ssl_config_defaults(conf_opt: ?*MbedtlsSslConfig, _: c_int, _: c_int, _: c_int) callconv(.c) c_int {
+export fn fw_tls_client_config_defaults(conf_opt: ?*MbedtlsSslConfig, _: i32, _: i32, _: i32) callconv(.c) i32 {
     const conf = conf_opt orelse return -1;
     conf.authmode = k_verify_required;
     return 0;
 }
 
-export fn mbedtls_ssl_conf_authmode(conf_opt: ?*MbedtlsSslConfig, authmode: c_int) callconv(.c) void {
+export fn fw_tls_client_conf_authmode(conf_opt: ?*MbedtlsSslConfig, authmode: i32) callconv(.c) void {
     const conf = conf_opt orelse return;
     conf.authmode = authmode;
 }
 
-export fn mbedtls_ssl_conf_ca_chain(conf_opt: ?*MbedtlsSslConfig, ca: ?*const MbedtlsX509Crt, _: ?*anyopaque) callconv(.c) void {
+export fn fw_tls_client_conf_ca_chain(conf_opt: ?*MbedtlsSslConfig, ca: ?*const MbedtlsX509Crt, _: ?*anyopaque) callconv(.c) void {
     const conf = conf_opt orelse return;
     conf.ca_crt = ca;
 }
 
-export fn mbedtls_ssl_setup(ssl_opt: ?*MbedtlsSslContext, conf_opt: ?*const MbedtlsSslConfig) callconv(.c) c_int {
+export fn fw_tls_client_setup(ssl_opt: ?*MbedtlsSslContext, conf_opt: ?*const MbedtlsSslConfig) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return -1;
     const conf = conf_opt orelse return -1;
     slot.verify_mode = switch (conf.authmode) {
@@ -308,7 +308,7 @@ export fn mbedtls_ssl_setup(ssl_opt: ?*MbedtlsSslContext, conf_opt: ?*const Mbed
     return 0;
 }
 
-export fn mbedtls_ssl_set_hostname(ssl_opt: ?*MbedtlsSslContext, host_opt: ?[*:0]const u8) callconv(.c) c_int {
+export fn fw_tls_client_set_hostname(ssl_opt: ?*MbedtlsSslContext, host_opt: ?[*:0]const u8) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return -1;
     const host = host_opt orelse {
         slot.hostname_len = 0;
@@ -323,7 +323,7 @@ export fn mbedtls_ssl_set_hostname(ssl_opt: ?*MbedtlsSslContext, host_opt: ?[*:0
     return 0;
 }
 
-export fn mbedtls_ssl_set_bio(
+export fn fw_tls_client_set_bio(
     ssl_opt: ?*MbedtlsSslContext,
     p_bio: ?*anyopaque,
     f_send: ?SendFn,
@@ -336,7 +336,7 @@ export fn mbedtls_ssl_set_bio(
     slot.recv_cb = f_recv;
 }
 
-export fn mbedtls_ssl_handshake(ssl_opt: ?*MbedtlsSslContext) callconv(.c) c_int {
+export fn fw_tls_client_handshake(ssl_opt: ?*MbedtlsSslContext) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return k_err_internal;
     const tr = slot.asTransport();
     if (slot.client.state == .init) {
@@ -352,7 +352,7 @@ export fn mbedtls_ssl_handshake(ssl_opt: ?*MbedtlsSslContext) callconv(.c) c_int
     return 0;
 }
 
-export fn mbedtls_ssl_write(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]const u8, len: usize) callconv(.c) c_int {
+export fn fw_tls_client_write(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]const u8, len: usize) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return k_err_internal;
     const buf = buf_opt orelse return k_err_internal;
     const n = slot.client.send(slot.asTransport(), buf[0..len]) catch |err| switch (err) {
@@ -362,7 +362,7 @@ export fn mbedtls_ssl_write(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]const u8,
     return @intCast(n);
 }
 
-export fn mbedtls_ssl_read(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]u8, len: usize) callconv(.c) c_int {
+export fn fw_tls_client_read(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]u8, len: usize) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return k_err_internal;
     const buf = buf_opt orelse return k_err_internal;
     const n = slot.client.recv(slot.asTransport(), buf[0..len]) catch |err| switch (err) {
@@ -373,7 +373,7 @@ export fn mbedtls_ssl_read(ssl_opt: ?*MbedtlsSslContext, buf_opt: ?[*]u8, len: u
     return @intCast(n);
 }
 
-export fn mbedtls_ssl_get_peer_cert(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) ?*const MbedtlsX509Crt {
+export fn fw_tls_client_get_peer_cert(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) ?*const MbedtlsX509Crt {
     const slot = getSlot(ssl_opt) orelse return null;
     if (slot.client.leaf_der_len == 0) return null;
     const len = slot.client.leaf_der_len;
@@ -383,7 +383,7 @@ export fn mbedtls_ssl_get_peer_cert(ssl_opt: ?*const MbedtlsSslContext) callconv
     return &slot.peer_crt;
 }
 
-export fn mbedtls_ssl_get_ciphersuite(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) ?[*:0]const u8 {
+export fn fw_tls_client_get_ciphersuite(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) ?[*:0]const u8 {
     const slot = getSlot(ssl_opt) orelse return null;
     const suite = slot.client.cipherSuite() orelse return null;
     return switch (suite) {
@@ -393,13 +393,13 @@ export fn mbedtls_ssl_get_ciphersuite(ssl_opt: ?*const MbedtlsSslContext) callco
     };
 }
 
-export fn mbedtls_ssl_get_ciphersuite_id_from_ssl(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) c_int {
+export fn fw_tls_client_get_ciphersuite_id(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) i32 {
     const slot = getSlot(ssl_opt) orelse return 0;
     const suite = slot.client.cipherSuite() orelse return 0;
     return @intCast(@backingInt(suite));
 }
 
-export fn mbedtls_ssl_get_verify_result(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) u32 {
+export fn fw_tls_client_get_verify_result(ssl_opt: ?*const MbedtlsSslContext) callconv(.c) u32 {
     const slot = getSlot(ssl_opt) orelse return 1;
     if (slot.verify_mode == .none) return 0;
     return if (slot.client.cert_verified) 0 else 0x08;

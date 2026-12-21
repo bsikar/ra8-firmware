@@ -35,9 +35,9 @@ pub const k_psa_alg_sha256: psa_algorithm_t = 0x02000009;
 pub const k_psa_alg_gcm: psa_algorithm_t = 0x05500200;
 pub const k_psa_alg_ecdsa_sha256: psa_algorithm_t = 0x06000609;
 
-pub const k_p256_success: c_int = 0;
-pub const k_p256_invalid_pubkey: c_int = -2;
-pub const k_p256_invalid_privkey: c_int = -3;
+pub const k_p256_success: i32 = 0;
+pub const k_p256_invalid_pubkey: i32 = -2;
+pub const k_p256_invalid_privkey: i32 = -3;
 
 pub const PsaKeyPolicy = extern struct {
     usage: u32 = 0,
@@ -87,7 +87,7 @@ var s_key_slots: [k_max_key_slots]KeySlot = @splat(.{});
 var s_prov: zcrypto.SoftwareProvider = .{};
 var s_fallback_rng: zcrypto.DeterministicRng = zcrypto.DeterministicRng.init(@splat(0x5A));
 
-extern fn mbedtls_psa_external_get_random(
+extern fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
@@ -116,7 +116,7 @@ fn defaultExternalGetRandom(
 
 comptime {
     @export(&defaultExternalGetRandom, .{
-        .name = "mbedtls_psa_external_get_random",
+        .name = "fw_tls_external_get_random",
         .linkage = .weak,
     });
 }
@@ -124,7 +124,7 @@ comptime {
 pub fn fillRandomBytes(out: []u8) psa_status_t {
     if (out.len == 0) return k_psa_success;
     var got: usize = 0;
-    const st = mbedtls_psa_external_get_random(null, out.ptr, out.len, &got);
+    const st = fw_tls_external_get_random(null, out.ptr, out.len, &got);
     if (st != k_psa_success) return st;
     if (got != out.len) return k_psa_error_hardware_failure;
     return k_psa_success;
@@ -136,39 +136,39 @@ fn findSlot(id: psa_key_id_t) ?*KeySlot {
     return if (slot.in_use) slot else null;
 }
 
-export fn psa_crypto_init() callconv(.c) psa_status_t {
+export fn fw_tls_crypto_init() callconv(.c) psa_status_t {
     s_psa_inited = true;
     return k_psa_success;
 }
 
-export fn mbedtls_psa_crypto_free() callconv(.c) void {
+export fn fw_tls_crypto_deinit() callconv(.c) void {
     for (&s_key_slots) |*slot| {
         if (slot.in_use) slot.wipe();
     }
     s_psa_inited = false;
 }
 
-export fn psa_key_attributes_init() callconv(.c) PsaKeyAttributes {
+export fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes {
     return .{};
 }
 
-export fn psa_set_key_type(attr_opt: ?*PsaKeyAttributes, key_type: psa_key_type_t) callconv(.c) void {
+export fn fw_tls_set_key_type(attr_opt: ?*PsaKeyAttributes, key_type: psa_key_type_t) callconv(.c) void {
     if (attr_opt) |a| a.type = key_type;
 }
 
-export fn psa_set_key_algorithm(attr_opt: ?*PsaKeyAttributes, alg: psa_algorithm_t) callconv(.c) void {
+export fn fw_tls_set_key_algorithm(attr_opt: ?*PsaKeyAttributes, alg: psa_algorithm_t) callconv(.c) void {
     if (attr_opt) |a| a.policy.alg = alg;
 }
 
-export fn psa_set_key_usage_flags(attr_opt: ?*PsaKeyAttributes, usage_flags: psa_key_usage_t) callconv(.c) void {
+export fn fw_tls_set_key_usage_flags(attr_opt: ?*PsaKeyAttributes, usage_flags: psa_key_usage_t) callconv(.c) void {
     if (attr_opt) |a| a.policy.usage = usage_flags;
 }
 
-export fn psa_set_key_bits(attr_opt: ?*PsaKeyAttributes, bits: usize) callconv(.c) void {
+export fn fw_tls_set_key_bits(attr_opt: ?*PsaKeyAttributes, bits: usize) callconv(.c) void {
     if (attr_opt) |a| a.bits = @intCast(@min(bits, std.math.maxInt(u16)));
 }
 
-export fn psa_import_key(
+export fn fw_tls_key_import(
     attr_opt: ?*const PsaKeyAttributes,
     data_opt: ?[*]const u8,
     data_len: usize,
@@ -194,14 +194,14 @@ export fn psa_import_key(
     return k_psa_error_insufficient_memory;
 }
 
-export fn psa_destroy_key(key: psa_key_id_t) callconv(.c) psa_status_t {
+export fn fw_tls_key_destroy(key: psa_key_id_t) callconv(.c) psa_status_t {
     if (key == 0) return k_psa_success;
     const slot = findSlot(key) orelse return k_psa_error_invalid_argument;
     slot.wipe();
     return k_psa_success;
 }
 
-export fn psa_hash_compute(
+export fn fw_tls_hash_compute(
     alg: psa_algorithm_t,
     input_opt: ?[*]const u8,
     input_len: usize,
@@ -219,7 +219,7 @@ export fn psa_hash_compute(
     return k_psa_success;
 }
 
-export fn psa_sign_hash(
+export fn fw_tls_sign_hash(
     key: psa_key_id_t,
     alg: psa_algorithm_t,
     hash_opt: ?[*]const u8,
@@ -243,7 +243,7 @@ export fn psa_sign_hash(
     return k_psa_success;
 }
 
-export fn psa_verify_hash(
+export fn fw_tls_verify_hash(
     key: psa_key_id_t,
     alg: psa_algorithm_t,
     hash_opt: ?[*]const u8,
@@ -266,7 +266,7 @@ export fn psa_verify_hash(
     return k_psa_success;
 }
 
-export fn psa_aead_encrypt(
+export fn fw_tls_aead_encrypt(
     key: psa_key_id_t,
     alg: psa_algorithm_t,
     nonce_opt: ?[*]const u8,
@@ -298,7 +298,7 @@ export fn psa_aead_encrypt(
     return k_psa_success;
 }
 
-export fn psa_aead_decrypt(
+export fn fw_tls_aead_decrypt(
     key: psa_key_id_t,
     alg: psa_algorithm_t,
     nonce_opt: ?[*]const u8,
@@ -334,36 +334,36 @@ export fn psa_aead_decrypt(
     return k_psa_success;
 }
 
-export fn psa_generate_random(out_opt: ?[*]u8, out_size: usize) callconv(.c) psa_status_t {
+export fn fw_tls_random(out_opt: ?[*]u8, out_size: usize) callconv(.c) psa_status_t {
     if (!s_psa_inited) return k_psa_error_generic;
     if (out_size == 0) return k_psa_success;
     const out = out_opt orelse return k_psa_error_invalid_argument;
     return fillRandomBytes(out[0..out_size]);
 }
 
-export fn mbedtls_platform_zeroize(buf_opt: ?*anyopaque, len: usize) callconv(.c) void {
+export fn fw_tls_zeroize(buf_opt: ?*anyopaque, len: usize) callconv(.c) void {
     if (len == 0) return;
     const p: [*]u8 = @ptrCast(buf_opt orelse return);
     zcrypto.secureZero(p[0..len]);
 }
 
-export fn mbedtls_memory_buffer_alloc_init(buf: ?[*]u8, len: usize) callconv(.c) void {
+export fn fw_tls_mem_init(buf: ?[*]u8, len: usize) callconv(.c) void {
     _ = buf;
     _ = len;
 }
 
-export fn mbedtls_aes_init(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
+export fn fw_tls_aes_init(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
     const ctx = ctx_opt orelse return;
     ctx.* = .{};
 }
 
-export fn mbedtls_aes_free(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
+export fn fw_tls_aes_free(ctx_opt: ?*MbedtlsAesContext) callconv(.c) void {
     const ctx = ctx_opt orelse return;
     zcrypto.secureZero(&ctx.key);
     ctx.bits = 0;
 }
 
-export fn mbedtls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8, keybits: c_uint) callconv(.c) c_int {
+export fn fw_tls_aes_setkey_enc(ctx_opt: ?*MbedtlsAesContext, key_opt: ?[*]const u8, keybits: u32) callconv(.c) i32 {
     const ctx = ctx_opt orelse return -1;
     const key = key_opt orelse return -1;
     if (keybits != 128 and keybits != 192 and keybits != 256) return -1;
@@ -378,7 +378,7 @@ fn aesEncryptBlock(ctx: *const MbedtlsAesContext, in_blk: *const [16]u8, out_blk
     aes_compact.encryptBlock(ctx.key[0..kbytes], in_blk, out_blk);
 }
 
-export fn mbedtls_aes_crypt_ctr(
+export fn fw_tls_aes_crypt_ctr(
     ctx_opt: ?*MbedtlsAesContext,
     length: usize,
     nc_off_opt: ?*usize,
@@ -386,7 +386,7 @@ export fn mbedtls_aes_crypt_ctr(
     stream_block_opt: ?*[16]u8,
     input_opt: ?[*]const u8,
     output_opt: ?[*]u8,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const ctx = ctx_opt orelse return -1;
     const nc_off = nc_off_opt orelse return -1;
     const nonce_counter = nonce_counter_opt orelse return -1;
@@ -415,11 +415,11 @@ export fn mbedtls_aes_crypt_ctr(
     return 0;
 }
 
-export fn p256_ecdh_shared_secret(
+export fn fw_tls_p256_ecdh_shared(
     shared_opt: ?[*]u8,
     priv_opt: ?[*]const u8,
     pub64_opt: ?[*]const u8,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const shared = shared_opt orelse return k_p256_invalid_pubkey;
     const priv = priv_opt orelse return k_p256_invalid_privkey;
     const pub64 = pub64_opt orelse return k_p256_invalid_pubkey;

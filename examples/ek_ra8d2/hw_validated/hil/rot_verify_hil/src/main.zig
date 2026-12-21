@@ -51,7 +51,7 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) callconv(.c) void;
+extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
 extern fn fw_crypto_init() callconv(.c) u32;
 extern fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) callconv(.c) ?*const Ra8RotTrailer;
 extern fn ra8_rot_verify_image(body: [*]const u8, body_len: u32, trailer: *const Ra8RotTrailer) callconv(.c) u32;
@@ -99,7 +99,7 @@ fn setupOrHalt() void {
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     rotWrite(k_rot_diag_boot);
-    mbedtls_memory_buffer_alloc_init(&s_rot_heap, s_rot_heap.len);
+    fw_tls_mem_init(&s_rot_heap, s_rot_heap.len);
     if (fw_crypto_init() != k_ra8_ok) {
         rotWrite(k_rot_diag_psa_fail);
         panicHalt();
