@@ -166,7 +166,7 @@ fn readBattery(soc: *u8, charging: *bool) bool {
     if (!s_fg_ready) {
         var bus: abi.Ra8IoI2cBus = .{};
         var ops: abi.Ra8I2cBusOps = .{};
-        if (abi.ra8_io_i2c_bus_bind_i3c_compat(&bus, abi.k_er_touch_channel) != abi.k_ra8_ok or
+        if (abi.ra8_io_i2c_bus_bind_i3c(&bus, abi.k_er_touch_channel) != abi.k_ra8_ok or
             abi.ra8_io_i2c_bus_as_ops(&bus, &ops) != abi.k_ra8_ok)
         {
             return false;

@@ -111,7 +111,7 @@ export fn ra8_fs_mount(fs_mount_backend: *const anyopaque, out: *?*anyopaque) u1
     return 0;
 }
 
-export fn ra8_fs_open(mount: ?*anyopaque, path: [*:0]const u8, mode: c_int, out: *?*anyopaque) u16 {
+export fn ra8_fs_open(mount: ?*anyopaque, path: [*:0]const u8, mode: i32, out: *?*anyopaque) u16 {
     _ = mount;
     _ = path;
     _ = mode;
@@ -119,7 +119,7 @@ export fn ra8_fs_open(mount: ?*anyopaque, path: [*:0]const u8, mode: c_int, out:
     return 0;
 }
 
-export fn ra8_fs_probe(fs_probe_backend: *const anyopaque, out_type: *c_int) u16 {
+export fn ra8_fs_probe(fs_probe_backend: *const anyopaque, out_type: *i32) u16 {
     _ = fs_probe_backend;
     _ = out_type;
     return 0;

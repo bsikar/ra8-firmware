@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for the I3C I2C-compatibility delegators (RA8FW-824): each guards
+//! HAL exports for the I3C I2C-mode delegators (RA8FW-824): each guards
 //! the channel and forwards to ra8_i3c_i2c_*.
 
 const common = @import("hal_common.zig");
-const compat = @import("internal/i3c_compat.zig");
+const compat = @import("internal/i3c_i2c_mode.zig");
 
 const tag = "I3C";
 const Chan = compat.Chan;

@@ -201,7 +201,7 @@ pub fn wireMiscSpecs(
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_riic");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
             } else if (std.mem.eql(u8, spec.name, "test_ra8_board_ek_ra8d2_touch")) {
-                exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_i3c_compat");
+                exe.forceUndefinedSymbol("ra8_io_i2c_bus_bind_i3c");
                 exe.forceUndefinedSymbol("ra8_io_i2c_bus_as_ops");
             }
             if (spec.needs_ra8p1_prefixed) exe.root_module.linkLibrary(ctx.bundle.zig_archives.board_ra8p1_prefixed);

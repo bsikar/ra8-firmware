@@ -854,7 +854,7 @@ pub fn addCrossAppWithExtra(
     {
         zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{
             "-Wl,-u,ra8_io_i2c_bus_as_ops",
-            "-Wl,-u,ra8_io_i2c_bus_bind_i3c_compat",
+            "-Wl,-u,ra8_io_i2c_bus_bind_i3c",
             "-Wl,-u,ra8_io_i2c_bus_bind_riic",
         });
     }

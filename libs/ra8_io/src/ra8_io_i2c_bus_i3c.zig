@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported ABI of `ra8_io_i2c_bus_i3c_compat` (RA8FW-711): binds the I3C
+//! Exported ABI of `ra8_io_i2c_bus_i3c` (RA8FW-711): binds the I3C
 //! block's legacy-I2C mode behind the ra8_io I2C bus vtable. Each trampoline
 //! forwards to the unmodified ra8_i3c_* data path with the channel carried in
 //! ctx. Iface and Bus
@@ -44,7 +44,7 @@ fn transfer(ctx: ?*anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u
 
 pub const iface = Iface{ .write = &write, .read = &read, .transfer = &transfer };
 
-pub export fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) u16 {
+pub export fn ra8_io_i2c_bus_bind_i3c(bus: ?*Bus, channel: u8) u16 {
     const b = bus orelse {
         ra8_log_emit_error(tag, "bus must not be nullptr");
         return err_null_ptr;

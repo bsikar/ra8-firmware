@@ -27,11 +27,11 @@ pub const fat_max_name_utf8: u16 = 741;
 pub const exfat_max_name_utf8: u16 = 192;
 
 /// ra8_fs_type_t values (ra8_fs_types.h).
-pub const fs_type_unknown: c_int = 0;
-pub const fs_type_fat12: c_int = 12;
-pub const fs_type_fat16: c_int = 16;
-pub const fs_type_fat32: c_int = 32;
-pub const fs_type_exfat: c_int = 64;
+pub const fs_type_unknown: i32 = 0;
+pub const fs_type_fat12: i32 = 12;
+pub const fs_type_fat16: i32 = 16;
+pub const fs_type_fat32: i32 = 32;
+pub const fs_type_exfat: i32 = 64;
 
 /// Mirror of ra8_fs_dir_t: 640 bytes of u64-aligned cursor state plus a guard.
 pub const FsDir = extern struct {
@@ -57,10 +57,10 @@ const Path = [*:0]const u8;
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_fs_probe(backend: *const anyopaque, out_type: *c_int) u16;
+extern fn ra8_fs_probe(backend: *const anyopaque, out_type: *i32) u16;
 extern fn ra8_fs_mount(backend: *const anyopaque, out: *H) u16;
 extern fn ra8_fs_unmount(mount: H) u16;
-extern fn ra8_fs_open(mount: H, path: Path, mode: c_int, out: *H) u16;
+extern fn ra8_fs_open(mount: H, path: Path, mode: i32, out: *H) u16;
 extern fn ra8_fs_close(file: H) u16;
 extern fn ra8_fs_read(file: H, buf: *anyopaque, bytes: u32, out_read: *u32) u16;
 extern fn ra8_fs_write(file: H, buf: *const anyopaque, bytes: u32) u16;
@@ -176,8 +176,8 @@ fn nativeFreeSpace(mount: H, out: *anyopaque) callconv(.c) u16 {
     return ra8_fs_free_space(mount, out);
 }
 
-fn probedType(backend: *const anyopaque) ?c_int {
-    var t: c_int = fs_type_unknown;
+fn probedType(backend: *const anyopaque) ?i32 {
+    var t: i32 = fs_type_unknown;
     if (ra8_fs_probe(backend, &t) != ok) return null;
     return t;
 }
@@ -316,7 +316,7 @@ pub export fn ra8_io_fsfmt_register(fmt: ?*const Format) u16 {
     return ok;
 }
 
-pub export fn ra8_io_fsfmt_get_builtin(fs_type: c_int, out: ?*?*const Format) u16 {
+pub export fn ra8_io_fsfmt_get_builtin(fs_type: i32, out: ?*?*const Format) u16 {
     const o = out orelse return nullPtr("out must not be nullptr");
     if (fs_type == fs_type_exfat) {
         o.* = &fmt_exfat;

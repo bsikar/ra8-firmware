@@ -13,10 +13,10 @@ const ra8_log_emit_info = common.ra8_log_emit_info;
 const ra8_log_emit_error = common.ra8_log_emit_error;
 
 /// `ra8_chmdc_mode_t`.
-const k_ra8_chmdc_operation: c_uint = 0;
-const k_ra8_chmdc_reset: c_uint = 1;
+const k_ra8_chmdc_operation: u32 = 0;
+const k_ra8_chmdc_reset: u32 = 1;
 
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: c_uint) u16;
+extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
 
 const canfd_tag = "CANFD";
 

@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8_io_i2c_bus_bind_i3c_compat and its trampolines against fake ra8_i3c_*
+//! ra8_io_i2c_bus_bind_i3c and its trampolines against fake ra8_i3c_*
 //! and ra8_log entry points (RA8FW-711).
 
 const std = @import("std");
 const io = @import("ra8_io");
-const i3c = io.i2c_bus_i3c_compat;
+const i3c = io.i2c_bus_i3c;
 const Bus = i3c.Bus;
 
 const err_nack: u16 = 0x10C;
@@ -85,7 +85,7 @@ export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: 
     return 0;
 }
 
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: ?*Bus, channel: u8) u16;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: ?*Bus, channel: u8) u16;
 
 fn reset() void {
     errors_logged = 0;
@@ -96,21 +96,21 @@ fn reset() void {
 
 fn bound(channel: u8) !Bus {
     var b = Bus{ .iface = null, .ctx = null };
-    try std.testing.expectEqual(i3c.ok, ra8_io_i2c_bus_bind_i3c_compat(&b, channel));
+    try std.testing.expectEqual(i3c.ok, ra8_io_i2c_bus_bind_i3c(&b, channel));
     return b;
 }
 
 test "bind rejects a null bus and logs once" {
     reset();
-    try std.testing.expectEqual(i3c.err_null_ptr, ra8_io_i2c_bus_bind_i3c_compat(null, 0));
+    try std.testing.expectEqual(i3c.err_null_ptr, ra8_io_i2c_bus_bind_i3c(null, 0));
     try std.testing.expectEqual(@as(u32, 1), errors_logged);
 }
 
 test "bind rejects channel 1 and up without touching the bus" {
     reset();
     var b = Bus{ .iface = null, .ctx = null };
-    try std.testing.expectEqual(i3c.err_invalid_arg, ra8_io_i2c_bus_bind_i3c_compat(&b, i3c.channel_count));
-    try std.testing.expectEqual(i3c.err_invalid_arg, ra8_io_i2c_bus_bind_i3c_compat(&b, 0xFF));
+    try std.testing.expectEqual(i3c.err_invalid_arg, ra8_io_i2c_bus_bind_i3c(&b, i3c.channel_count));
+    try std.testing.expectEqual(i3c.err_invalid_arg, ra8_io_i2c_bus_bind_i3c(&b, 0xFF));
     try std.testing.expect(b.iface == null and b.ctx == null);
     try std.testing.expectEqual(@as(u32, 0), errors_logged);
 }
