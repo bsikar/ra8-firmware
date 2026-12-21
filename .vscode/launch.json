@@ -19,7 +19,7 @@
       "name": "RA8: firmware in emulator (debug emulator host)",
       "type": "lldb",
       "request": "launch",
-      "program": "${workspaceFolder}/tools/ra8_emulator/zig-out/bin/ra8_emulator",
+      "program": "${env:RA8_EMULATOR}",
       "args": [
         "${workspaceFolder}/zig-out/arm/${input:firmwareApp}.elf"
       ],

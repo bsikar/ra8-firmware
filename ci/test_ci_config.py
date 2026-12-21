@@ -54,7 +54,7 @@ def _base_config() -> dict[str, object]:
     return {
         "schema_version": 1,
         "emulator": {
-            "commit": None,
+            "commit": "f59a637305a8662405a6b1e29fd74c1d04e3690b",
             "force_recompile": False,
             "cache_url": "auto",
         },
@@ -105,7 +105,10 @@ class RealRepoConfigTests(unittest.TestCase):
         _expect_eq(resolved["schema_version"], 1)
         emu = resolved["emulator"]
         _expect(isinstance(emu, dict), "emulator must be dict")
-        _expect(emu["commit"] is None, "default commit must be None")
+        _expect(
+            bool(re.match(r"^[0-9a-f]{40}$", str(emu["commit"]))),
+            "default commit must be a 40-hex SHA",
+        )
         _expect(emu["force_recompile"] is False, "default force_recompile must be False")
         _expect_eq(emu["cache_url"], "auto")
 
@@ -177,12 +180,21 @@ class RealRepoConfigTests(unittest.TestCase):
             ["examples/fpb_ra4t1/blink_fpb_ra4t1"],
         )
 
-    def test_real_submodule_resolution_and_overrides(self) -> None:
-        """Default emulator commit resolves to submodule SHA and honors overrides."""
+    def test_real_pinned_commit_resolution_and_overrides(self) -> None:
+        """Default emulator commit resolves to pinned SHA and honors overrides."""
         res = vcc.resolve_emulator_config(CONFIG_PATH, REPO_ROOT)
-        _expect(bool(re.match(r"^[0-9a-f]{40}$", str(res["commit"]))), "invalid submodule sha")
+        _expect(bool(re.match(r"^[0-9a-f]{40}$", str(res["commit"]))), "invalid pinned sha")
+        _expect_eq(res["commit"], res["pinned_commit"])
         _expect(res["custom_commit"] is False, "expected custom_commit=False")
         _expect(res["force_recompile"] is False, "expected force_recompile=False")
+
+        res_legacy = vcc.resolve_emulator_config(
+            CONFIG_PATH,
+            REPO_ROOT,
+            commit_override="submodule",
+        )
+        _expect_eq(res_legacy["commit"], res["pinned_commit"])
+        _expect(res_legacy["custom_commit"] is False, "expected custom_commit=False")
 
         custom_sha = "a" * 40
         res2 = vcc.resolve_emulator_config(
@@ -342,11 +354,15 @@ class SyntheticValidationTests(unittest.TestCase):
         )
 
     def test_rejects_invalid_emulator_commit(self) -> None:
-        """Invalid non-hex emulator commit strings fail validation."""
+        """Invalid or null emulator commit values fail validation."""
         cfg = _base_config()
         cfg["emulator"]["commit"] = "not-a-sha"  # type: ignore[index]
         cfg_path = self._write_cfg(cfg)
         _expect_config_error("40-hex SHA", lambda: vcc.validate_ci_config(cfg_path, self.root))
+
+        cfg["emulator"]["commit"] = None  # type: ignore[index]
+        cfg_path2 = self._write_cfg(cfg)
+        _expect_config_error("40-hex SHA", lambda: vcc.validate_ci_config(cfg_path2, self.root))
 
 
 

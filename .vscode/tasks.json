@@ -51,13 +51,13 @@
     {
       "label": "RA8: build emulator",
       "type": "shell",
-      "command": "zig",
+      "command": "/bin/bash",
       "args": [
-        "build",
-        "-Doptimize=ReleaseFast"
+        "-p",
+        "scripts/emu/resolve_emulator.sh"
       ],
       "options": {
-        "cwd": "${workspaceFolder}/tools/ra8_emulator"
+        "cwd": "${workspaceFolder}"
       },
       "problemMatcher": []
     },

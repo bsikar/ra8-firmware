@@ -57,7 +57,7 @@ development commands without modifying host packages.
 No step writes into the host's system Python. Use `scripts/dev/setup_python.sh` for the
 lighter Python-and-hooks refresh when the container image is already current.
 Linux fleet machines remain provisioned through the declared Ansible roles.
-`tools/ra8_emulator` builds directly with the pinned Zig toolchain (`just apps::emulator::build_emu`)
+`ra8-emulator` (`bsikar/ra8-emulator`) builds directly with the pinned Zig toolchain (`just apps::emulator::build_emu`)
 and requires no separate emulator dependency installer.
 Native Windows is limited to the tested uv bootstrap mapping; use WSL2 for the
 full repository. See
@@ -110,7 +110,7 @@ at or below the first column-0 `test` block) are enforced by
 ### 3.3 zig: pinned at 0.17.0
 
 `ZIG_VERSION=0.17.0` in `.devcontainer/Dockerfile` pins Zig for host tools
-(`tools/*/build.zig`), `tools/ra8_emulator`, and the root `zig build` graph.
+(`tools/*/build.zig`), `ra8-emulator`, and the root `zig build` graph.
 `check_tool_versions.py` enforces exact version parity against `ZIG_VERSION`.
 
 ### 3.4 ruff / shfmt / shellcheck on the dev box
@@ -168,10 +168,12 @@ opt-out.
 
 ### 3.6 libunicorn (ra8_emulator): removed
 
-ra8-emulator no longer uses Unicorn. It is a standalone Zig project, pinned at
-`tools/ra8_emulator`, and builds with `zig build`: no CMake, no libunicorn, no
-RA8_UNICORN_PREFIX, and nothing to pin. Its interactive UI is the Angular browser
-workbench (`tools/ra8_emulator/src/interfaces/gui/`) served against
+ra8-emulator no longer uses Unicorn. It is a standalone Zig project
+(`bsikar/ra8-emulator`), pinned by commit SHA in `ci/ci-config.json` and
+resolved via `scripts/emu/resolve_emulator.sh`, and builds with `zig build`:
+no CMake, no libunicorn, no RA8_UNICORN_PREFIX, and nothing to pin. Its
+interactive UI is the Angular browser workbench (`src/interfaces/gui/` in
+`bsikar/ra8-emulator`) served against
 `ra8_emulator serve` (`just apps::emulator::serve`). The old Unicorn pin,
 installer, and fail-loud version check (`scripts/ci/unicorn_pin.sh`,
 `scripts/ci/install_unicorn.sh`, `scripts/checks/check_unicorn_version.sh`)

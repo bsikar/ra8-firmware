@@ -35,7 +35,6 @@ APP="ereader_m33"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app_dir="$(cd "${script_dir}/../.." && pwd)"
 root="$(git -C "${app_dir}" rev-parse --show-toplevel)"
-emu_dir="${root}/tools/ra8_emulator"
 want="${APP}: rgb565 256x64 sdram crc=${GOLDEN_CRC} PASS"
 
 echo "ereader_m33 gate: cross-building ${APP} (Debug) ..."
@@ -47,13 +46,7 @@ if [ ! -f "${elf}" ] || [ ! -f "${cpu1_elf}" ]; then
   exit 1
 fi
 
-if [ -n "${RA8_EMULATOR:-}" ]; then
-  emu="${RA8_EMULATOR}"
-else
-  echo "ereader_m33 gate: building ra8_emulator ..."
-  (cd "${emu_dir}" && zig build -Doptimize=ReleaseFast) >/dev/null
-  emu="${emu_dir}/zig-out/bin/ra8_emulator"
-fi
+emu="${RA8_EMULATOR:-$(/bin/bash -p "${root}/scripts/emu/resolve_emulator.sh")}"
 
 echo "ereader_m33 gate: booting the M85 + M33 handoff on ra8_emulator ..."
 # The render completes well within 2000 ms of virtual time (the M85 then parks

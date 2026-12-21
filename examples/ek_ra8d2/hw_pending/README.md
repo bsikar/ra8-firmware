@@ -4,7 +4,7 @@ Apps that compile and pass every CI gate but have not been confirmed working on
 hardware end to end. Each app's own README carries its blocking reason and the
 evidence gathered so far.
 
-Most of them do boot headlessly in `tools/ra8_emulator`. What is missing is
+Most of them do boot headlessly in `ra8_emulator`. What is missing is
 usually the thing an emulator cannot model -- an analog comparator, an ECC bit
 flip, a rasterizer, a scope on a PWM edge, a reset-retained power domain -- which
 is why they are pending rather than validated.

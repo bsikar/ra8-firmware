@@ -12,7 +12,7 @@ leaves the CPU only reading the finished result, which stays stable across
 hundreds of iterations. `drw_fill_demo` is the immediate-mode sibling, and the
 two produce a byte-identical framebuffer.
 
-`tools/ra8_emulator` models the display-list reader, executing the list out of
+`ra8_emulator` models the display-list reader, executing the list out of
 emulated memory with each ORIGIN write triggering the same render a CPU ORIGIN
 write would, so the emulator and the bench agree byte for byte.
 

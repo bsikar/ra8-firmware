@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "emulator": {
-    "commit": null,
+    "commit": "f59a637305a8662405a6b1e29fd74c1d04e3690b",
     "force_recompile": false,
     "cache_url": "auto"
   },

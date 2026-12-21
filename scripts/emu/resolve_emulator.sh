@@ -4,7 +4,7 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # Resolve the target ra8_emulator binary via the lab LRU binary cache or build
-# from source at the configured commit (default: tools/ra8_emulator submodule).
+# from source at the commit pinned in ci/ci-config.json.
 # Outputs the resolved executable path on stdout.
 
 if [[ "$-" == *p* ]]; then
@@ -68,7 +68,7 @@ usage() {
   cat <<'EOF'
 Usage: resolve_emulator.sh [options]
   --config <path>             Path to ci-config.json (default: ci/ci-config.json)
-  --commit <sha>              Override emulator commit (40-hex SHA or "submodule")
+  --commit <sha>              Override emulator commit (40-hex SHA or "submodule" for pinned)
   --force-recompile <bool>    Force source build and cache refresh (true/false/1/0)
   --cache-url <url|auto|off>  Override lab cache URL
   --out-dir <dir>             Local output cache directory
@@ -219,16 +219,16 @@ upload_to_cache() {
 
 checkout_scratch_commit() {
   local target_commit="$1" scratch_dir="$2"
-  local sub_dir="${ROOT}/tools/ra8_emulator"
+  local local_dir="${RA8_EMULATOR_DIR:-}"
   local remote_url="${RA8_EMULATOR_REPO_URL:-https://github.com/bsikar/ra8-emulator.git}"
 
-  if [ -d "$sub_dir/.git" ] || [ -f "$sub_dir/.git" ]; then
-    if ! git -C "$sub_dir" cat-file -e "${target_commit}^{commit}" 2>/dev/null; then
-      git -C "$sub_dir" fetch --no-tags origin "$target_commit" >&2 2>&1 ||
-        git -C "$sub_dir" fetch --no-tags origin >&2 2>&1 || true
+  if [ -n "$local_dir" ] && { [ -d "$local_dir/.git" ] || [ -f "$local_dir/.git" ]; }; then
+    if ! git -C "$local_dir" cat-file -e "${target_commit}^{commit}" 2>/dev/null; then
+      git -C "$local_dir" fetch --no-tags origin "$target_commit" >&2 2>&1 ||
+        git -C "$local_dir" fetch --no-tags origin >&2 2>&1 || true
     fi
-    if git -C "$sub_dir" cat-file -e "${target_commit}^{commit}" 2>/dev/null; then
-      git clone --no-checkout "$sub_dir" "$scratch_dir" >/dev/null 2>&1
+    if git -C "$local_dir" cat-file -e "${target_commit}^{commit}" 2>/dev/null; then
+      git clone --no-checkout "$local_dir" "$scratch_dir" >/dev/null 2>&1
       git -C "$scratch_dir" checkout --detach "$target_commit" >/dev/null 2>&1
       return 0
     fi
@@ -243,7 +243,7 @@ checkout_scratch_commit() {
 
 build_from_source() {
   local target_commit="$1" custom_commit="$2" build_flags="$3" dest_bin="$4"
-  local sub_dir="${ROOT}/tools/ra8_emulator"
+  local local_dir="${RA8_EMULATOR_DIR:-}"
   local build_src="" stage_prefix="" built_bin=""
   _ra8_build_scratch_root="$(mktemp -d "${TMPDIR:-/tmp}/ra8_emu_build.XXXXXX")"
   stage_prefix="${_ra8_build_scratch_root}/prefix"
@@ -258,12 +258,13 @@ build_from_source() {
   }
   trap cleanup_build_scratch RETURN
 
-  if [ "$custom_commit" = "true" ] || [ ! -f "${sub_dir}/build.zig" ]; then
+  if [ "$custom_commit" != "true" ] && [ -n "$local_dir" ] && [ -f "${local_dir}/build.zig" ]; then
+    build_src="$local_dir"
+    log_info "building from local RA8_EMULATOR_DIR=${local_dir}"
+  else
     build_src="${_ra8_build_scratch_root}/src"
     log_info "checking out emulator commit ${target_commit} in isolated scratch dir"
     checkout_scratch_commit "$target_commit" "$build_src"
-  else
-    build_src="$sub_dir"
   fi
 
   if [ ! -f "${build_src}/build.zig" ]; then
@@ -437,6 +438,7 @@ PY
     "PATH=${fake_bin_dir}:${PATH}"
     "RA8_ZIG=${fake_bin_dir}/zig"
     "RA8_EMULATOR_REPO_URL=${repo_dir}"
+    "RA8_EMULATOR_DIR="
   )
 
   # Test A: cache miss -> compiles once and uploads .bin + .sha256.

@@ -31,7 +31,7 @@ Running `just` prints the grouped target reference derived from the justfiles, s
 
 ## The emulator
 
-The emulator lives in [ra8-emulator](https://github.com/bsikar/ra8-emulator) and is pinned here as a submodule at `tools/ra8_emulator` (`git submodule update --init`). It boots the unmodified cross-compiled `.elf` -- the same image that flashes to a board -- on an emulated Cortex-M over a modelled RA8 peripheral space, exposing the GLCDC framebuffer alongside live USB, UART, IRQ, touch, and Ethos-U55 NPU state. A browser workbench (`ra8_emulator serve` + `src/interfaces/gui/` in `tools/ra8_emulator`) provides an interactive time-travel debugger; booting, MMIO reporting, console capture, and frame dumps run headless from the CLI.
+The emulator lives in [ra8-emulator](https://github.com/bsikar/ra8-emulator) and is pinned by commit SHA in `ci/ci-config.json` (resolved and cached automatically by `scripts/emu/resolve_emulator.sh`; set `RA8_EMULATOR` to a prebuilt binary or `RA8_EMULATOR_DIR` to a local checkout for co-development). It boots the unmodified cross-compiled `.elf` -- the same image that flashes to a board -- on an emulated Cortex-M over a modelled RA8 peripheral space, exposing the GLCDC framebuffer alongside live USB, UART, IRQ, touch, and Ethos-U55 NPU state. A browser workbench (`ra8_emulator serve` + `src/interfaces/gui/` in `bsikar/ra8-emulator`) provides an interactive time-travel debugger; booting, MMIO reporting, console capture, and frame dumps run headless from the CLI.
 
 ## Hardware
 

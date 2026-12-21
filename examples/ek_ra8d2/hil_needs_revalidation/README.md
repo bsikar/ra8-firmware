@@ -36,7 +36,7 @@ tier. Re-validating one is a `git mv` back into `hw_validated/hil/`; its
 ## The coverage this tier gives up
 
 For every app here, the recorded run that caused its move passed in
-`tools/ra8_emulator` and failed on the bench. Under the EIL == HIL rule, that
+`ra8_emulator` and failed on the bench. Under the EIL == HIL rule, that
 historical divergence is worth keeping visible; it is not a current-pass claim.
 
 But the EIL run set and the parity gate discover apps only under

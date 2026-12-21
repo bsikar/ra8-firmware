@@ -4,7 +4,7 @@
 #
 # ra8_emulator_fb_crc.sh -- ra8_emulator GLCDC framebuffer-CRC gate for glcdc_render.
 #
-# Boots glcdc_render on the board emulator (tools/ra8_emulator) and proves the
+# Boots glcdc_render on the board emulator (ra8_emulator) and proves the
 # modelled GLCDC display controller exposes the active graphics-layer
 # framebuffer and that ra8_emulator composites the rendered pixels into its
 # deterministic panel scan content hash.
@@ -38,8 +38,7 @@ PANEL_GOLDEN_CRC="9D55CC75"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 ROOT="$(git -C "$APP_DIR" rev-parse --show-toplevel)"
-EMU_DIR="$ROOT/tools/ra8_emulator"
-EMU="${RA8_EMULATOR:-$EMU_DIR/zig-out/bin/ra8_emulator}"
+EMU="${RA8_EMULATOR:-$(/bin/bash -p "$ROOT/scripts/emu/resolve_emulator.sh")}"
 ELF="$APP_DIR/build/glcdc_render.elf"
 
 fail() {
@@ -47,12 +46,7 @@ fail() {
   exit 1
 }
 
-# Build the emulator if it is not already present (via Zig).
-if [ ! -x "$EMU" ]; then
-  echo "ra8_emulator_fb_crc: building ra8_emulator ..."
-  (cd "$EMU_DIR" && zig build -Doptimize=ReleaseFast) >/dev/null
-fi
-[ -x "$EMU" ] || fail "ra8_emulator did not build at $EMU"
+[ -x "$EMU" ] || fail "ra8_emulator missing or not executable: $EMU"
 
 # Build the firmware .elf if it is not already present.
 if [ ! -f "$ELF" ]; then

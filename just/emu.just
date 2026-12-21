@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
 #
-# The emulator is bsikar/ra8-emulator, pinned at tools/ra8_emulator. It builds
-# with Zig (`zig build`) and exposes a browser-based Angular workbench in
-# `tools/ra8_emulator/src/interfaces/gui/` backed by `ra8_emulator serve`.
+# The emulator is bsikar/ra8-emulator, pinned by commit SHA in ci/ci-config.json
+# and resolved/cached via scripts/emu/resolve_emulator.sh (set RA8_EMULATOR to a
+# prebuilt binary or RA8_EMULATOR_DIR to a local checkout for co-development).
 
 set working-directory := ".."
 
 # Show emulator help menu
 default:
-    @echo "EMULATOR - ra8-emulator (tools/ra8_emulator submodule)"
+    @echo "EMULATOR - ra8-emulator (bsikar/ra8-emulator, pinned in ci/ci-config.json)"
     @echo ""
     @echo "COMMANDS:"
+    @echo "  just apps::emulator::build_emu         Resolve/build ra8_emulator at the pinned commit"
     @echo "  just apps::emulator::run <app>         Build an app and run it on the emulator (headless)"
     @echo "  just apps::emulator::smoke_ra8p1       Build and run RA8P1 NPU + MVE smoke suite (--part ra8p1)"
     @echo "  just apps::emulator::serve [app]       Start ra8_emulator serve for the Angular workbench"
@@ -21,19 +22,18 @@ default:
     @echo ""
     @echo "Every other ra8_emulator flag (SD cards, frame dumps, tracing, consoles,"
     @echo "instruction budgets) is available directly:"
-    @echo "  tools/ra8_emulator/zig-out/bin/ra8_emulator --help"
+    @echo "  \$(/bin/bash -p scripts/emu/resolve_emulator.sh) --help"
     @echo ""
 
-# Build the ra8_emulator binary
+# Resolve or build the ra8_emulator binary
 build_emu:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ ! -f tools/ra8_emulator/build.zig ]; then
-        echo "tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
-        echo "Run 'git submodule update --init tools/ra8_emulator' and retry." >&2
-        exit 1
+    if [ -n "${RA8_EMULATOR_DIR:-}" ] && [ -f "${RA8_EMULATOR_DIR}/build.zig" ]; then
+        (cd "${RA8_EMULATOR_DIR}" && zig build -Doptimize=ReleaseFast)
+    else
+        /bin/bash -p scripts/emu/resolve_emulator.sh
     fi
-    (cd tools/ra8_emulator && zig build -Doptimize=ReleaseFast)
 
 # List all emulatable apps
 list:
@@ -47,7 +47,7 @@ search keyword="":
 run app="ereader_ui" build_type="RelWithDebInfo":
     #!/usr/bin/env bash
     set -euo pipefail
-    "{{ just_executable() }}" apps::emulator::build_emu
+    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
     app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
 
     resolve_emu_elf() {
@@ -65,26 +65,26 @@ run app="ereader_ui" build_type="RelWithDebInfo":
         extra_args=()
         [ -f "${elf%.elf}_ns.elf" ] && extra_args+=(--ns "${elf%.elf}_ns.elf")
         [ -f "${elf%.elf}_cpu1.elf" ] && extra_args+=(--cpu1 "${elf%.elf}_cpu1.elf")
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$elf" ${extra_args[@]+"${extra_args[@]}"}
+        "$emu" "$elf" ${extra_args[@]+"${extra_args[@]}"}
     elif [ "$app_name" = "dualcore_mailbox" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
         "{{ just_executable() }}" apps::build dualcore_mailbox Debug
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/dualcore_mailbox.elf"
+        "$emu" "$dir/build/dualcore_mailbox.elf"
     elif [ "$app_name" = "tz_threadx_demo" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir tz_threadx_demo)"
         "{{ just_executable() }}" apps::build tz_threadx_demo Debug
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/tz_threadx_demo.elf" --ns "$dir/build/tz_threadx_demo_ns.elf"
+        "$emu" "$dir/build/tz_threadx_demo.elf" --ns "$dir/build/tz_threadx_demo_ns.elf"
     else
         dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
         "{{ just_executable() }}" apps::build "{{ app }}" "{{ build_type }}"
-        tools/ra8_emulator/zig-out/bin/ra8_emulator "$dir/build/$app_name.elf"
+        "$emu" "$dir/build/$app_name.elf"
     fi
 
-# Start ra8_emulator serve for the Angular workbench (tools/ra8_emulator/src/interfaces/gui/)
+# Start ra8_emulator serve for the Angular workbench (bsikar/ra8-emulator src/interfaces/gui/)
 serve app="" listen="tcp:127.0.0.1:4567":
     #!/usr/bin/env bash
     set -euo pipefail
-    "{{ just_executable() }}" apps::emulator::build_emu
+    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
     extra=()
     if [ -n "{{ app }}" ]; then
         app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
@@ -92,20 +92,20 @@ serve app="" listen="tcp:127.0.0.1:4567":
         "{{ just_executable() }}" apps::build "{{ app }}"
         extra=("$app_dir/build/$app_name.elf")
     fi
-    echo "Angular workbench: (cd tools/ra8_emulator/src/interfaces/gui && npm ci && npm start)"
+    echo "Angular workbench: in your bsikar/ra8-emulator checkout run (cd src/interfaces/gui && npm ci && npm start)"
     echo "Connect to:        {{ listen }}"
-    tools/ra8_emulator/zig-out/bin/ra8_emulator serve --listen "{{ listen }}" ${extra[@]+"${extra[@]}"}
+    "$emu" serve --listen "{{ listen }}" ${extra[@]+"${extra[@]}"}
 
 # Profile an app and write folded stacks (pipe build/<app>.folded into flamegraph.pl)
 profile app="ereader_ui":
     #!/usr/bin/env bash
     set -euo pipefail
-    "{{ just_executable() }}" apps::emulator::build_emu
+    emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
     "{{ just_executable() }}" apps::build "{{ app }}"
     app_dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
     app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
     mkdir -p build
-    tools/ra8_emulator/zig-out/bin/ra8_emulator "$app_dir/build/$app_name.elf" --profile --profile-folded "build/$app_name.folded"
+    "$emu" "$app_dir/build/$app_name.elf" --profile --profile-folded "build/$app_name.folded"
     echo "folded profile: build/$app_name.folded"
 
 # Build and run the RA8P1 Ethos-U55 + Helium/MVE smoke suite under --part ra8p1

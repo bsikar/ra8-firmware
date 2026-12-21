@@ -35,7 +35,7 @@ Remote-rig J-Link debugging is owned by the separate lab automation rather than
 a checked-in launch entry (`hil::remote_gdb` is retired from `.vscode/` and
 this repository).
 
-`tools/ra8_emulator` provides a GDB RSP server for emulated firmware
+`ra8-emulator` provides a GDB RSP server for emulated firmware
 (`ra8_emulator app.elf --gdb <port>`, exposing each core as a GDB thread) as
 well as the Angular browser workbench (`just apps::emulator::serve`). The
 checked-in VS Code `CodeLLDB` launch configuration debugs the emulator host

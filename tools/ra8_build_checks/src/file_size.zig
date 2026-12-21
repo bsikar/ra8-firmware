@@ -40,7 +40,6 @@ pub fn isVendoredOrIgnored(rel_path: []const u8) bool {
     const skips = [_][]const u8{
         "third_party/",
         "/third_party/",
-        "tools/ra8_emulator/",
         "libs/fw_fonts/",
         "tools/vela/generated/",
         "zig-pkg/",

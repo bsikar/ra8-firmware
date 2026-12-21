@@ -48,8 +48,6 @@ APP="ereader_m33"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app_dir="$(cd "${script_dir}/../.." && pwd)"
 root="$(git -C "${app_dir}" rev-parse --show-toplevel)"
-emu_dir="${root}/tools/ra8_emulator"
-
 page0_banner="${APP}: rgb565 256x64 sdram crc=${GOLDEN_CRC} PASS"
 handoff_banner="${APP}: handoff turns=${TURNS} crc=${GOLDEN_CRC} PARKED"
 
@@ -62,13 +60,7 @@ if [ ! -f "${elf}" ] || [ ! -f "${cpu1_elf}" ]; then
   exit 1
 fi
 
-if [ -n "${RA8_EMULATOR:-}" ]; then
-  emu="${RA8_EMULATOR}"
-else
-  echo "ereader_m33 handoff gate: building ra8_emulator ..."
-  (cd "${emu_dir}" && zig build -Doptimize=ReleaseFast) >/dev/null
-  emu="${emu_dir}/zig-out/bin/ra8_emulator"
-fi
+emu="${RA8_EMULATOR:-$(/bin/bash -p "${root}/scripts/emu/resolve_emulator.sh")}"
 
 echo "ereader_m33 handoff gate: driving the M85-park / M33-hold / wake cycle ..."
 # The cycle (boot + page-0 render + 3 park/wake/re-render turns) completes well
