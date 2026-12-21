@@ -214,7 +214,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 exe.root_module.linkLibrary(ctx.bundle.c6_model);
             }
             if (spec.needs_nimble) {
-                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_compat"));
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_runtime"));
                 exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_nimble_host_port"));
             }
             ctx.bundle.attach(exe, ctx.target);

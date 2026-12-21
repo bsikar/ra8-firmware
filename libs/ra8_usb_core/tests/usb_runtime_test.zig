@@ -4,7 +4,7 @@
 //! Host unit tests for USBX C-ABI compatibility modules backed by `ra8_usb_core`.
 
 const std = @import("std");
-const compat = @import("ra8_usb_core_compat");
+const compat = @import("ra8_usb_core_runtime");
 const t = compat.types;
 const sys = compat.system;
 const dev = compat.device;
@@ -14,45 +14,45 @@ const msc = compat.msc;
 
 // Stub ThreadX primitives & storage inquiry for host-mode compat testing.
 var s_sem_puts: u32 = 0;
-var s_dcd_addr: c_ulong = 0;
+var s_dcd_addr: usize = 0;
 var s_dcd_stalled: bool = false;
 var s_dcd_ep0_tx_len: usize = 0;
 var s_dcd_ep0_tx_buf: [256]u8 = @splat(0);
 var s_created_eps: u32 = 0;
 
-export fn _tx_semaphore_create(sem: *t.TxSemaphore, _: [*:0]u8, init: c_ulong) callconv(.c) c_uint {
+export fn _tx_semaphore_create(sem: *t.TxSemaphore, _: [*:0]u8, init: usize) callconv(.c) u32 {
     sem[0] = init;
     return 0;
 }
-export fn _tx_semaphore_delete(_: *t.TxSemaphore) callconv(.c) c_uint {
+export fn _tx_semaphore_delete(_: *t.TxSemaphore) callconv(.c) u32 {
     return 0;
 }
-export fn _tx_semaphore_put(sem: *t.TxSemaphore) callconv(.c) c_uint {
+export fn _tx_semaphore_put(sem: *t.TxSemaphore) callconv(.c) u32 {
     sem[0] += 1;
     s_sem_puts += 1;
     return 0;
 }
-export fn _tx_semaphore_get(sem: *t.TxSemaphore, _: c_ulong) callconv(.c) c_uint {
+export fn _tx_semaphore_get(sem: *t.TxSemaphore, _: usize) callconv(.c) u32 {
     if (sem[0] > 0) sem[0] -= 1;
     return 0;
 }
-export fn _tx_thread_create(_: *t.TxThread, _: [*:0]u8, _: *const fn (c_ulong) callconv(.c) void, _: c_ulong, _: ?*anyopaque, _: c_ulong, _: c_uint, _: c_uint, _: c_ulong, _: c_uint) callconv(.c) c_uint {
+export fn _tx_thread_create(_: *t.TxThread, _: [*:0]u8, _: *const fn (usize) callconv(.c) void, _: usize, _: ?*anyopaque, _: usize, _: u32, _: u32, _: usize, _: u32) callconv(.c) u32 {
     return 0;
 }
-export fn _tx_thread_terminate(_: *t.TxThread) callconv(.c) c_uint {
+export fn _tx_thread_terminate(_: *t.TxThread) callconv(.c) u32 {
     return 0;
 }
-export fn _tx_thread_delete(_: *t.TxThread) callconv(.c) c_uint {
+export fn _tx_thread_delete(_: *t.TxThread) callconv(.c) u32 {
     return 0;
 }
-export fn _tx_thread_sleep(_: c_ulong) callconv(.c) c_uint {
+export fn _tx_thread_sleep(_: usize) callconv(.c) u32 {
     return 0;
 }
-export fn _ux_device_class_storage_inquiry(_: ?*t.UxSlaveClassStorage, _: c_ulong, _: ?*t.UxSlaveEndpoint, _: ?*t.UxSlaveEndpoint, _: ?[*]u8) callconv(.c) c_uint {
+export fn _ux_device_class_storage_inquiry(_: ?*t.UxSlaveClassStorage, _: usize, _: ?*t.UxSlaveEndpoint, _: ?*t.UxSlaveEndpoint, _: ?[*]u8) callconv(.c) u32 {
     return t.UX_SUCCESS;
 }
 
-fn mockDcdFn(_: ?*t.UxSlaveDcd, func: c_uint, param: ?*anyopaque) callconv(.c) c_uint {
+fn mockDcdFn(_: ?*t.UxSlaveDcd, func: u32, param: ?*anyopaque) callconv(.c) u32 {
     switch (func) {
         t.UX_DCD_SET_DEVICE_ADDRESS => s_dcd_addr = @intFromPtr(param),
         t.UX_DCD_CREATE_ENDPOINT => s_created_eps += 1,
@@ -74,7 +74,7 @@ fn mockDcdFn(_: ?*t.UxSlaveDcd, func: c_uint, param: ?*anyopaque) callconv(.c) c
     return t.UX_SUCCESS;
 }
 
-test "ux_compat: system init, utility descriptor parse, and Chapter 9 enumeration" {
+test "usb_runtime: system init, utility descriptor parse, and Chapter 9 enumeration" {
     var pool: [128]u8 = @splat(0);
     s_dcd_addr = 0;
     s_dcd_stalled = false;
@@ -117,7 +117,7 @@ test "ux_compat: system init, utility descriptor parse, and Chapter 9 enumeratio
     // SET_ADDRESS(7) & SET_CONFIGURATION(1)
     tr.ux_slave_transfer_request_setup = .{ 0x00, 0x05, 7, 0, 0, 0, 0, 0 };
     try std.testing.expectEqual(t.UX_SUCCESS, dev._ux_device_stack_control_request_process(tr));
-    try std.testing.expectEqual(@as(c_ulong, 7), s_dcd_addr);
+    try std.testing.expectEqual(@as(usize, 7), s_dcd_addr);
 
     tr.ux_slave_transfer_request_setup = .{ 0x00, 0x09, 1, 0, 0, 0, 0, 0 };
     try std.testing.expectEqual(t.UX_SUCCESS, dev._ux_device_stack_control_request_process(tr));
@@ -126,7 +126,7 @@ test "ux_compat: system init, utility descriptor parse, and Chapter 9 enumeratio
     try std.testing.expectEqual(@as(u32, 2), s_created_eps);
 }
 
-test "ux_compat: dfu class dnload, notify, and status flow" {
+test "usb_runtime: dfu class dnload, notify, and status flow" {
     var pool: [128]u8 = @splat(0);
     dfu.resetState();
     try std.testing.expectEqual(t.UX_SUCCESS, sys._ux_system_initialize(&pool, pool.len, null, 0));
@@ -136,12 +136,12 @@ test "ux_compat: dfu class dnload, notify, and status flow" {
     const DfuHooks = struct {
         var wrote: u32 = 0;
         var ended: bool = false;
-        fn writeFn(_: ?*anyopaque, _: c_ulong, _: [*]u8, len: c_ulong, st: *c_ulong) callconv(.c) c_uint {
+        fn writeFn(_: ?*anyopaque, _: usize, _: [*]u8, len: usize, st: *usize) callconv(.c) u32 {
             wrote += @truncate(len);
             st.* = 0;
             return t.UX_SUCCESS;
         }
-        fn notifyFn(_: ?*anyopaque, n: c_ulong) callconv(.c) c_uint {
+        fn notifyFn(_: ?*anyopaque, n: usize) callconv(.c) u32 {
             if (n == 0x02) ended = true;
             return t.UX_SUCCESS;
         }

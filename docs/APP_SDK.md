@@ -1,6 +1,6 @@
 # RA8 `.ra8app` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.ra8app` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall_compat.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`).
+This document specifies the signed `.ra8app` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`).
 
 ---
 
@@ -130,7 +130,7 @@ Implemented in `libs/fw_app/src/internal/watchdog_supervisor.zig` (`WatchdogSupe
 
 ## 6. Versioned Syscall ABI Reference
 
-Defined in `libs/fw_app/src/internal/syscall_compat.zig` and `libs/fw_app/src/internal/api/types.zig`. Request numbers are strictly append-only (0 is never valid).
+Defined in `libs/fw_app/src/internal/syscall_abi.zig` and `libs/fw_app/src/internal/api/types.zig`. Request numbers are strictly append-only (0 is never valid).
 
 | # | Request | Intro ABI | Capability | Arguments (`p1`, `p2`, `p3`) |
 |--:|---------|:---------:|------------|------------------------------|

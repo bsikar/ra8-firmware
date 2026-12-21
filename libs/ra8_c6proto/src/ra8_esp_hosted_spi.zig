@@ -7,7 +7,7 @@ const std = @import("std");
 const abi = @import("esp_hosted_types");
 
 const spi_tag: [*:0]const u8 = "eh_spi";
-const cs_setup_us: c_uint = 25;
+const cs_setup_us: u32 = 25;
 
 comptime {
     std.debug.assert(abi.k_ra8_esp_hosted_spi_mode == abi.k_ra8_spi_mode_3);
@@ -137,7 +137,7 @@ fn busInit() callconv(.c) ?*anyopaque {
     return &spi_bus;
 }
 
-fn busDeinit(bus_handle: ?*anyopaque) callconv(.c) c_int {
+fn busDeinit(bus_handle: ?*anyopaque) callconv(.c) i32 {
     if (bus_handle == null or bus_handle != @as(?*anyopaque, @ptrCast(&spi_bus))) {
         return abi.RET_INVALID;
     }
@@ -150,7 +150,7 @@ fn csSetupDelay() void {
     _ = usleep_fn(cs_setup_us);
 }
 
-fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) c_int {
+fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
     const ctx_ptr = transfer_context orelse return abi.RET_INVALID;
     const ctx: *abi.HostedTransportContext = @ptrCast(@alignCast(ctx_ptr));
     if (ctx.tx_buf == null or ctx.rx_buf == null) return abi.RET_INVALID;

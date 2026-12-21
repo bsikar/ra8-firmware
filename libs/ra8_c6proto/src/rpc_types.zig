@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C-ABI extern struct definitions mirroring `esp_hosted_rpc.pb-c.h.in` and
-//! `protobuf-c.h.in` for `rpc_compat.zig`.
+//! `protobuf-c.h.in` for native ESP-Hosted RPC wire interop.
 
 pub const Allocator = extern struct {
     alloc: ?*const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque = null,
@@ -22,10 +22,10 @@ pub const MessageDescriptor = extern struct {
     c_name: ?[*:0]const u8 = null,
     package_name: ?[*:0]const u8 = null,
     sizeof_message: usize = 0,
-    n_fields: c_uint = 0,
+    n_fields: u32 = 0,
     fields: ?*const anyopaque = null,
-    fields_sorted_by_name: ?*const c_uint = null,
-    n_field_ranges: c_uint = 0,
+    fields_sorted_by_name: ?*const u32 = null,
+    n_field_ranges: u32 = 0,
     field_ranges: ?*const anyopaque = null,
     message_init: ?*const fn (?*Message) callconv(.c) void = null,
     reserved1: ?*anyopaque = null,
@@ -35,7 +35,7 @@ pub const MessageDescriptor = extern struct {
 
 pub const Message = extern struct {
     descriptor: ?*const MessageDescriptor = null,
-    n_unknown_fields: c_uint = 0,
+    n_unknown_fields: u32 = 0,
     unknown_fields: ?*anyopaque = null,
 };
 
@@ -81,14 +81,14 @@ pub const WifiScanThreshold = extern struct {
 
 pub const WifiPmfConfig = extern struct {
     base: Message = .{},
-    capable: c_int = 0,
-    required: c_int = 0,
+    capable: i32 = 0,
+    required: i32 = 0,
 };
 
 pub const WifiBssMaxIdleConfig = extern struct {
     base: Message = .{},
     period: u32 = 0,
-    protected_keep_alive: c_int = 0,
+    protected_keep_alive: i32 = 0,
 };
 
 pub const WifiInitConfig = extern struct {
@@ -110,7 +110,7 @@ pub const WifiInitConfig = extern struct {
     beacon_max_len: i32 = 0,
     mgmt_sbuf_num: i32 = 0,
     feature_caps: u64 = 0,
-    sta_disconnected_pm: c_int = 0,
+    sta_disconnected_pm: i32 = 0,
     espnow_max_encrypt_num: i32 = 0,
     magic: i32 = 0,
     rx_mgmt_buf_type: i32 = 0,
@@ -124,7 +124,7 @@ pub const WifiScanConfig = extern struct {
     ssid: BinaryData = .{},
     bssid: BinaryData = .{},
     channel: u32 = 0,
-    show_hidden: c_int = 0,
+    show_hidden: i32 = 0,
     scan_type: i32 = 0,
     scan_time: ?*WifiScanTime = null,
     home_chan_dwell_time: u32 = 0,
@@ -161,7 +161,7 @@ pub const WifiApConfig = extern struct {
     max_connection: u32 = 0,
     beacon_interval: u32 = 0,
     pairwise_cipher: i32 = 0,
-    ftm_responder: c_int = 0,
+    ftm_responder: i32 = 0,
     pmf_cfg: ?*WifiPmfConfig = null,
     sae_pwe_h2e: i32 = 0,
     csa_count: u32 = 0,
@@ -177,7 +177,7 @@ pub const WifiStaConfig = extern struct {
     ssid: BinaryData = .{},
     password: BinaryData = .{},
     scan_method: i32 = 0,
-    bssid_set: c_int = 0,
+    bssid_set: i32 = 0,
     bssid: BinaryData = .{},
     channel: u32 = 0,
     listen_interval: u32 = 0,
@@ -194,7 +194,7 @@ pub const WifiStaConfig = extern struct {
 
 pub const WifiConfig = extern struct {
     base: Message = .{},
-    u_case: c_int = 0,
+    u_case: i32 = 0,
     u: extern union {
         ap: ?*WifiApConfig,
         sta: ?*WifiStaConfig,
@@ -249,7 +249,7 @@ pub const RpcReqWifiSetConfig = extern struct { base: Message = .{}, iface: i32 
 pub const RpcRespWifiSetConfig = extern struct { base: Message = .{}, resp: i32 = 0 };
 pub const RpcReqWifiGetConfig = extern struct { base: Message = .{}, iface: i32 = 0 };
 pub const RpcRespWifiGetConfig = extern struct { base: Message = .{}, resp: i32 = 0, iface: i32 = 0, cfg: ?*WifiConfig = null };
-pub const RpcReqWifiScanStart = extern struct { base: Message = .{}, config: ?*WifiScanConfig = null, block: c_int = 0, config_set: i32 = 0 };
+pub const RpcReqWifiScanStart = extern struct { base: Message = .{}, config: ?*WifiScanConfig = null, block: i32 = 0, config_set: i32 = 0 };
 pub const RpcRespWifiScanStart = extern struct { base: Message = .{}, resp: i32 = 0 };
 pub const RpcReqWifiScanStop = extern struct { base: Message = .{} };
 pub const RpcRespWifiScanStop = extern struct { base: Message = .{}, resp: i32 = 0 };
@@ -278,8 +278,8 @@ pub const RpcRespGetCoprocessorFwVersion = extern struct {
     chip_id: u32 = 0,
     idf_target: BinaryData = .{},
 };
-pub const RpcReqFeatureControl = extern struct { base: Message = .{}, feature: c_int = 0, command: c_int = 0, option: c_int = 0 };
-pub const RpcRespFeatureControl = extern struct { base: Message = .{}, resp: i32 = 0, feature: c_int = 0, command: c_int = 0, option: c_int = 0 };
+pub const RpcReqFeatureControl = extern struct { base: Message = .{}, feature: i32 = 0, command: i32 = 0, option: i32 = 0 };
+pub const RpcRespFeatureControl = extern struct { base: Message = .{}, resp: i32 = 0, feature: i32 = 0, command: i32 = 0, option: i32 = 0 };
 pub const RpcEventESPInit = extern struct { base: Message = .{}, init_data: BinaryData = .{}, cp_reset_reason: u32 = 0 };
 pub const RpcEventHeartbeat = extern struct { base: Message = .{}, hb_num: i32 = 0 };
 pub const RpcEventWifiEventNoArgs = extern struct { base: Message = .{}, resp: i32 = 0, event_id: i32 = 0 };
@@ -297,10 +297,10 @@ pub const RpcEventStaItwtSuspend = extern struct {
 
 pub const Rpc = extern struct {
     base: Message = .{},
-    msg_type: c_int = 0,
-    msg_id: c_int = 0,
+    msg_type: i32 = 0,
+    msg_id: i32 = 0,
     uid: u32 = 0,
-    payload_case: c_int = 0,
+    payload_case: i32 = 0,
     u: extern union {
         req_get_mac_address: ?*RpcReqGetMacAddress,
         req_get_wifi_mode: ?*RpcReqGetMode,

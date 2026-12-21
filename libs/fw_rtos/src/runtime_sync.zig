@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX C-ABI compatibility sync, queue, and timer primitives (`tx_compat`).
+//! ThreadX C-ABI compatibility sync, queue, and timer primitives (`rtos_runtime`).
 
-const root = @import("tx_compat.zig");
+const root = @import("runtime.zig");
 const EvFlags = root.EvFlags;
 const QueueSlot = root.QueueSlot;
 const RA8_MAGIC = root.RA8_MAGIC;

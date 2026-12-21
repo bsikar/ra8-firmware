@@ -5,7 +5,7 @@
 
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 
 fn checkCtx(ctx: *const nt.Ra8IpifWifi) u16 {
     if (ctx.ipif == null or ctx.cfg == null or ctx.link == null) {

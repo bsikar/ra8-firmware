@@ -26,7 +26,7 @@ fn endpointArmOutPid(pipe: u8, ep_addr: u8) void {
     }
 }
 
-fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) c_uint {
+fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
     state.volInc(u32, &state.g_diag.ep_create_calls);
     const ep = ep_opt orelse return ux.UX_ERROR;
 
@@ -68,14 +68,14 @@ fn endpointCreate(ep_opt: ?*ux.UxSlaveEndpoint) c_uint {
     return ux.UX_SUCCESS;
 }
 
-fn endpointStall(ep_opt: ?*ux.UxSlaveEndpoint) c_uint {
+fn endpointStall(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
     const ep = ep_opt orelse return ux.UX_ERROR;
     const pipe = state.epToPipe(ep.ux_slave_endpoint_descriptor.bEndpointAddress);
     if (pipe >= state.k_ux_dcd_ra8_usb_max_pipes) return ux.UX_ERROR;
     return if (ra8_hal.abi.ra8_usb_stall_endpoint(state.g_dcd.speed, pipe) == fw_core.err.k_ra8_ok) ux.UX_SUCCESS else ux.UX_ERROR;
 }
 
-fn endpointDestroy(ep_opt: ?*ux.UxSlaveEndpoint) c_uint {
+fn endpointDestroy(ep_opt: ?*ux.UxSlaveEndpoint) u32 {
     const ep = ep_opt orelse return ux.UX_ERROR;
     const pipe = state.epToPipe(ep.ux_slave_endpoint_descriptor.bEndpointAddress);
     if (pipe < state.k_ux_dcd_ra8_usb_max_pipes) {
@@ -84,7 +84,7 @@ fn endpointDestroy(ep_opt: ?*ux.UxSlaveEndpoint) c_uint {
     return ux.UX_SUCCESS;
 }
 
-fn countChangeState(target_state: c_ulong) void {
+fn countChangeState(target_state: usize) void {
     if (target_state == ux.UX_DEVICE_ATTACHED) {
         state.volInc(u32, &state.g_diag.chg_state_attached);
     }
@@ -96,9 +96,9 @@ fn countChangeState(target_state: c_ulong) void {
 /// USBX device-side DCD function dispatcher trampoline.
 pub export fn _ux_dcd_ra8_usb_function(
     dcd: ?*ux.UxSlaveDcd,
-    function: c_uint,
+    function: u32,
     parameter: ?*anyopaque,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     _ = dcd;
     if (state.g_dcd.state == state.k_ux_dcd_ra8_usb_state_uninit) {
         return ux.UX_CONTROLLER_UNKNOWN;
@@ -114,12 +114,12 @@ pub export fn _ux_dcd_ra8_usb_function(
         ux.UX_DCD_SET_DEVICE_ADDRESS => return ux.UX_SUCCESS,
         ux.UX_DCD_GET_FRAME_NUMBER => {
             if (parameter) |ptr| {
-                @as(*c_ulong, @ptrCast(@alignCast(ptr))).* = 0;
+                @as(*usize, @ptrCast(@alignCast(ptr))).* = 0;
             }
             return ux.UX_SUCCESS;
         },
         ux.UX_DCD_CHANGE_STATE => {
-            const target_state: c_ulong = @intFromPtr(parameter);
+            const target_state: usize = @intFromPtr(parameter);
             countChangeState(target_state);
             state.g_dcd.state = if (target_state != 0)
                 state.k_ux_dcd_ra8_usb_state_active

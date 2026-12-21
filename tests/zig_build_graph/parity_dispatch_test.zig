@@ -40,13 +40,13 @@ test "levelx_standalone exports LX_STANDALONE_ENABLE and ra8_wear_level_lx witho
 test "levelx and netxduo require threadx and export their port shims onto the app" {
     const lx = mw.find("levelx") orelse return error.TestUnexpectedResult;
     try std.testing.expect(lx.link_objects);
-    try std.testing.expectEqualStrings("rtos_tx_compat", lx.requires[0]);
+    try std.testing.expectEqualStrings("fw_rtos", lx.requires[0]);
     try std.testing.expectEqualStrings("libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig", lx.zig_sources[0].path);
     try std.testing.expectEqual(@as(usize, 0), lx.app_include_dirs.len);
 
     const nx = mw.find("netxduo") orelse return error.TestUnexpectedResult;
     try std.testing.expect(nx.link_objects);
-    try std.testing.expectEqualStrings("rtos_tx_compat", nx.requires[0]);
+    try std.testing.expectEqualStrings("fw_rtos", nx.requires[0]);
     try std.testing.expectEqualStrings("libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig", nx.app_sources[0]);
     try std.testing.expectEqual(@as(usize, 0), nx.app_include_dirs.len);
 }

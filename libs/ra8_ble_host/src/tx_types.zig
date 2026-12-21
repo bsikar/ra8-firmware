@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig ThreadX extern types, constants, and `_tx_*` bindings for `ra8_ble_host`.
-//! Matches `libs/fw_rtos/src/tx_compat.zig`.
+//! Matches `libs/fw_rtos/src/runtime.zig`.
 
-pub const ULONG = c_ulong;
-pub const UINT = c_uint;
+pub const ULONG = usize;
+pub const UINT = u32;
 pub const CHAR = u8;
 
 pub const TX_SUCCESS: UINT = 0x00;

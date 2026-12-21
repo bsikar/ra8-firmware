@@ -3,7 +3,7 @@
 //!
 //! Standalone freestanding Zig 0.17.0 package providing:
 //!   - First-party BLE host stack (`ra8_ble_host`)
-//!   - Apache NimBLE C-ABI compatibility layer + static SRAM pool (`ra8_ble_host_compat`)
+//!   - Apache NimBLE C-ABI compatibility layer + static SRAM pool (`ra8_ble_host_runtime`)
 //!   - ESP32-C6 SPI HCI bridge (`ra8_nimble_c6link`)
 //!   - Host off-target `ble_hci_ra8_ble` port archive (`ra8_nimble_host_port`)
 
@@ -40,7 +40,7 @@ fn registerFreestandingCheck(b: *std.Build) void {
         .optimize = .ReleaseSmall,
     });
     const cm85_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/compat_root.zig"),
+        .root_source_file = b.path("src/runtime.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
@@ -55,7 +55,7 @@ fn registerFreestandingCheck(b: *std.Build) void {
         .{ .name = "ra8_ble_c6link_cm85_check", .path = "src/ble_hci_c6link.zig" },
     };
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_ble_host_cm85_check", .root_module = cm85_ble_mod }).step);
-    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_ble_host_compat_cm85_check", .root_module = cm85_compat_mod }).step);
+    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_ble_host_runtime_cm85_check", .root_module = cm85_compat_mod }).step);
     for (checks) |chk| {
         const mod = b.createModule(.{
             .root_source_file = b.path(chk.path),
@@ -118,18 +118,18 @@ fn registerTests(
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "nimble_port", .root_module = port_test_mod })).step);
 
     const compat_raw_mod = b.createModule(.{
-        .root_source_file = b.path("src/nimble_compat.zig"),
+        .root_source_file = b.path("src/runtime.zig"),
         .target = target,
         .optimize = optimize,
     });
     compat_raw_mod.addImport("ra8_ble_host", ble_module);
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/nimble_compat_test.zig"),
+        .root_source_file = b.path("tests/runtime_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_test_mod.addImport("nimble_compat", compat_raw_mod);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "nimble_compat", .root_module = compat_test_mod })).step);
+    compat_test_mod.addImport("ble_runtime", compat_raw_mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .name = "ble_runtime", .root_module = compat_test_mod })).step);
 
     const hci_ra8_mod = b.createModule(.{
         .root_source_file = b.path("src/ble_hci_ra8_ble.zig"),
@@ -188,14 +188,14 @@ pub fn build(b: *std.Build) void {
     installStaticLib(b, "ra8_ble_host", lib_module, is_freestanding);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/compat_root.zig"),
+        .root_source_file = b.path("src/runtime.zig"),
         .target = target,
         .optimize = optimize,
         .pic = pic,
         .unwind_tables = unwind,
     });
     compat_mod.addImport("ra8_ble_host", ble_module);
-    installStaticLib(b, "ra8_ble_host_compat", compat_mod, is_freestanding);
+    installStaticLib(b, "ra8_ble_host_runtime", compat_mod, is_freestanding);
 
     const c6link_mod = b.createModule(.{
         .root_source_file = b.path("src/ble_hci_c6link.zig"),

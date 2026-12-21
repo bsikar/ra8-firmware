@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C-ABI compatibility layer for `esp_hosted_rpc.pb-c.h` and `protobuf-c.h`,
+//! C-ABI runtime bridge (retained for fw_c6link until post-PR#4545 native migration) for `esp_hosted_rpc.pb-c.h` and `protobuf-c.h`,
 //! backed by the pure-Zig `ra8_c6proto` protobuf encoder/decoder.
 
 const std = @import("std");
@@ -10,7 +10,7 @@ const proto = @import("ra8_c6proto");
 const schema = proto.schema;
 const codec_rpc = proto.codec_rpc;
 const wire = proto.wire;
-pub const ct = @import("rpc_compat_types.zig");
+pub const ct = proto.rpc_types;
 
 const k_null_slots: usize = if (builtin.os.tag == .freestanding) 2 else 8;
 const k_null_slot_bytes: usize = if (builtin.os.tag == .freestanding) 2048 else 4096;
@@ -1009,7 +1009,7 @@ fn testFree(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
     s_used = false;
 }
 
-test "rpc_compat pack/unpack round-trip with custom and null allocator" {
+test "rpc_runtime pack/unpack round-trip with custom and null allocator" {
     var fw_req: ct.RpcReqGetCoprocessorFwVersion = undefined;
     rpc__req__get_coprocessor_fw_version__init(&fw_req);
 
@@ -1029,8 +1029,8 @@ test "rpc_compat pack/unpack round-trip with custom and null allocator" {
     var alloc = ct.Allocator{ .alloc = testAlloc, .free = testFree, .allocator_data = null };
     const decoded = rpc__unpack(&alloc, sz, &wire_buf) orelse return error.DecodeFailed;
     try std.testing.expect(s_used);
-    try std.testing.expectEqual(@as(c_int, 1), decoded.msg_type);
-    try std.testing.expectEqual(@as(c_int, 350), decoded.msg_id);
+    try std.testing.expectEqual(@as(i32, 1), decoded.msg_type);
+    try std.testing.expectEqual(@as(i32, 350), decoded.msg_id);
     try std.testing.expectEqual(@as(u32, 42), decoded.uid);
     rpc__free_unpacked(decoded, &alloc);
     try std.testing.expect(!s_used);
@@ -1040,7 +1040,7 @@ test "rpc_compat pack/unpack round-trip with custom and null allocator" {
     rpc__free_unpacked(decoded_null, null);
 }
 
-test "rpc_compat UB regression vectors" {
+test "rpc_runtime UB regression vectors" {
     const k_tag5_cont = [_]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
     try std.testing.expect(rpc__unpack(null, k_tag5_cont.len, &k_tag5_cont) == null);
 

@@ -4,7 +4,7 @@
 //! NetX Duo C-ABI packet pool compatibility layer over caller-supplied memory.
 
 const std = @import("std");
-pub const nt = @import("netx_compat_types");
+pub const nt = @import("net_types");
 
 const k_headroom: usize = 32;
 
@@ -15,10 +15,10 @@ fn alignUp(v: usize, align_bytes: usize) usize {
 pub export fn _nx_packet_pool_create(
     pool_opt: ?*nt.NxPacketPool,
     name_opt: ?[*:0]u8,
-    payload_size: c_ulong,
+    payload_size: usize,
     pool_start_opt: ?*anyopaque,
-    pool_size: c_ulong,
-) callconv(.c) c_uint {
+    pool_size: usize,
+) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     const raw_mem = pool_start_opt orelse return nt.NX_PTR_ERROR;
     if (payload_size == 0 or pool_size == 0) return nt.NX_SIZE_ERROR;
@@ -66,32 +66,32 @@ pub export fn _nx_packet_pool_create(
 pub export fn _nxe_packet_pool_create(
     pool_opt: ?*nt.NxPacketPool,
     name_opt: ?[*:0]u8,
-    payload_size: c_ulong,
+    payload_size: usize,
     pool_start_opt: ?*anyopaque,
-    pool_size: c_ulong,
-    cb_size: c_uint,
-) callconv(.c) c_uint {
+    pool_size: usize,
+    cb_size: u32,
+) callconv(.c) u32 {
     if (cb_size != @sizeOf(nt.NxPacketPool)) return nt.NX_PTR_ERROR;
     return _nx_packet_pool_create(pool_opt, name_opt, payload_size, pool_start_opt, pool_size);
 }
 
-pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) c_uint {
+pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
     pool.* = .{};
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) c_uint {
+pub export fn _nxe_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     return nx_packet_pool_delete(pool_opt);
 }
 
 pub export fn nx_packet_allocate(
     pool_opt: ?*nt.NxPacketPool,
     packet_ptr_opt: ?*?*nt.NxPacket,
-    _: c_uint,
-    _: c_ulong,
-) callconv(.c) c_uint {
+    _: u32,
+    _: usize,
+) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     const out = packet_ptr_opt orelse return nt.NX_PTR_ERROR;
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
@@ -117,13 +117,13 @@ pub export fn nx_packet_allocate(
 pub export fn _nxe_packet_allocate(
     pool_opt: ?*nt.NxPacketPool,
     packet_ptr_opt: ?*?*nt.NxPacket,
-    packet_type: c_uint,
-    wait_option: c_ulong,
-) callconv(.c) c_uint {
+    packet_type: u32,
+    wait_option: usize,
+) callconv(.c) u32 {
     return nx_packet_allocate(pool_opt, packet_ptr_opt, packet_type, wait_option);
 }
 
-pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) c_uint {
+pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const pool = pkt.nx_packet_pool_owner orelse return nt.NX_PTR_ERROR;
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
@@ -136,28 +136,28 @@ pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) c_uint {
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) c_uint {
+pub export fn _nxe_packet_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
     const ptr = pkt_ptr_opt orelse return nt.NX_PTR_ERROR;
     const pkt = ptr.* orelse return nt.NX_PTR_ERROR;
     ptr.* = null;
     return nx_packet_release(pkt);
 }
 
-pub export fn nx_packet_transmit_release(pkt_opt: ?*nt.NxPacket) callconv(.c) c_uint {
+pub export fn nx_packet_transmit_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     return nx_packet_release(pkt_opt);
 }
 
-pub export fn _nxe_packet_transmit_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) c_uint {
+pub export fn _nxe_packet_transmit_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
     return _nxe_packet_release(pkt_ptr_opt);
 }
 
 pub export fn nx_packet_data_append(
     pkt_opt: ?*nt.NxPacket,
     data_opt: ?*const anyopaque,
-    data_size: c_ulong,
+    data_size: usize,
     _: ?*nt.NxPacketPool,
-    _: c_ulong,
-) callconv(.c) c_uint {
+    _: usize,
+) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     if (data_size == 0) return nt.NX_SUCCESS;
     const src: [*]const u8 = @ptrCast(data_opt orelse return nt.NX_PTR_ERROR);
@@ -174,20 +174,20 @@ pub export fn nx_packet_data_append(
 pub export fn _nxe_packet_data_append(
     pkt_opt: ?*nt.NxPacket,
     data_opt: ?*const anyopaque,
-    data_size: c_ulong,
+    data_size: usize,
     pool_opt: ?*nt.NxPacketPool,
-    wait_option: c_ulong,
-) callconv(.c) c_uint {
+    wait_option: usize,
+) callconv(.c) u32 {
     return nx_packet_data_append(pkt_opt, data_opt, data_size, pool_opt, wait_option);
 }
 
 pub export fn nx_packet_data_extract_offset(
     pkt_opt: ?*const nt.NxPacket,
-    offset: c_ulong,
+    offset: usize,
     buf_opt: ?*anyopaque,
-    buf_len: c_ulong,
-    copied_opt: ?*c_ulong,
-) callconv(.c) c_uint {
+    buf_len: usize,
+    copied_opt: ?*usize,
+) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const dst: [*]u8 = @ptrCast(buf_opt orelse return nt.NX_PTR_ERROR);
     const out_copied = copied_opt orelse return nt.NX_PTR_ERROR;
@@ -210,8 +210,8 @@ pub export fn nx_packet_data_extract_offset(
 pub export fn nx_packet_data_retrieve(
     pkt_opt: ?*const nt.NxPacket,
     buf_opt: ?*anyopaque,
-    copied_opt: ?*c_ulong,
-) callconv(.c) c_uint {
+    copied_opt: ?*usize,
+) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     return nx_packet_data_extract_offset(pkt, 0, buf_opt, pkt.nx_packet_length, copied_opt);
 }
@@ -219,12 +219,12 @@ pub export fn nx_packet_data_retrieve(
 pub export fn _nxe_packet_data_retrieve(
     pkt_opt: ?*const nt.NxPacket,
     buf_opt: ?*anyopaque,
-    copied_opt: ?*c_ulong,
-) callconv(.c) c_uint {
+    copied_opt: ?*usize,
+) callconv(.c) u32 {
     return nx_packet_data_retrieve(pkt_opt, buf_opt, copied_opt);
 }
 
-pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*c_ulong) callconv(.c) c_uint {
+pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*usize) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const out = length_opt orelse return nt.NX_PTR_ERROR;
     out.* = pkt.nx_packet_length;
@@ -233,7 +233,7 @@ pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*c
 
 // --- tests ---
 
-test "netx_compat_pool create, allocate, append, extract, release" {
+test "net_pool create, allocate, append, extract, release" {
     var mem: [8192]u8 align(8) = @splat(0);
     var pool: nt.NxPacketPool = .{};
     try std.testing.expectEqual(nt.NX_SUCCESS, _nxe_packet_pool_create(&pool, null, 1536, &mem, mem.len, @sizeOf(nt.NxPacketPool)));
@@ -245,12 +245,12 @@ test "netx_compat_pool create, allocate, append, extract, release" {
 
     const msg = "hello-netx";
     try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_data_append(pkt, msg.ptr, msg.len, &pool, nt.NX_NO_WAIT));
-    var len: c_ulong = 0;
+    var len: usize = 0;
     try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_length_get(pkt, &len));
-    try std.testing.expectEqual(@as(c_ulong, msg.len), len);
+    try std.testing.expectEqual(@as(usize, msg.len), len);
 
     var out: [16]u8 = @splat(0);
-    var copied: c_ulong = 0;
+    var copied: usize = 0;
     try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_data_retrieve(pkt, &out, &copied));
     try std.testing.expectEqualSlices(u8, msg, out[0..@intCast(copied)]);
 

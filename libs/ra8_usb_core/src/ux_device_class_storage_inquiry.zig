@@ -5,7 +5,7 @@
 //! (replaces vendored `ux_device_class_storage_inquiry.c`).
 
 const std = @import("std");
-const ux = @import("ux_compat_types");
+const ux = @import("usb_types");
 
 const k_inq_cdb_off_evpd: usize = 1;
 const k_inq_cdb_evpd_bit: u8 = 0x01;
@@ -21,23 +21,23 @@ const k_inq_vpd0_count_off: usize = 3;
 const k_inq_vpd0_first_off: usize = 4;
 const k_inq_vpd0_second_off: usize = 5;
 const k_inq_vpd0_pages: u8 = 2;
-const k_inq_vpd0_len: c_ulong = 6;
+const k_inq_vpd0_len: usize = 6;
 const k_inq_vpd_hdr_len: usize = 4;
-const k_inq_serial_len: c_ulong = 20;
-const k_inq_vendor_id_len: c_ulong = 8;
-const k_inq_product_id_len: c_ulong = 16;
-const k_inq_product_rev_len: c_ulong = 4;
-const k_inq_serial_resp_len: c_ulong = 24;
+const k_inq_serial_len: usize = 20;
+const k_inq_vendor_id_len: usize = 8;
+const k_inq_product_id_len: usize = 16;
+const k_inq_product_rev_len: usize = 4;
+const k_inq_serial_resp_len: usize = 24;
 const k_inq_dir_in_bit: u8 = 0x80;
 const k_inq_sense_illegal: u32 = 0x05;
 const k_inq_sense_asc_field: u32 = 0x26;
 const k_inq_sense_ascq: u32 = 0x01;
 
-fn senseStatus(key: u32, code: u32, qualifier: u32) c_ulong {
+fn senseStatus(key: u32, code: u32, qualifier: u32) usize {
     return (key & 0xFF) | ((code & 0xFF) << 8) | ((qualifier & 0xFF) << 16);
 }
 
-fn fillStandard(storage: *ux.UxSlaveClassStorage, lun: c_ulong, buf: [*]u8) void {
+fn fillStandard(storage: *ux.UxSlaveClassStorage, lun: usize, buf: [*]u8) void {
     const lun_idx: usize = @intCast(lun);
     const lun_entry = &storage.ux_slave_class_storage_lun[lun_idx];
     buf[ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_PERIPHERAL_TYPE] =
@@ -69,7 +69,7 @@ fn fillStandard(storage: *ux.UxSlaveClassStorage, lun: c_ulong, buf: [*]u8) void
     );
 }
 
-fn fillVpdPages(buf: [*]u8) c_ulong {
+fn fillVpdPages(buf: [*]u8) usize {
     buf[k_inq_off_page_code] = ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_STANDARD;
     buf[k_inq_vpd0_count_off] = k_inq_vpd0_pages;
     buf[k_inq_vpd0_first_off] = ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_STANDARD;
@@ -77,7 +77,7 @@ fn fillVpdPages(buf: [*]u8) c_ulong {
     return k_inq_vpd0_len;
 }
 
-fn fillSerial(storage: *ux.UxSlaveClassStorage, buf: [*]u8) c_ulong {
+fn fillSerial(storage: *ux.UxSlaveClassStorage, buf: [*]u8) usize {
     ux._ux_utility_short_put_big_endian(buf, ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_SERIAL);
     ux._ux_utility_short_put_big_endian(buf + k_inq_off_version, @truncate(k_inq_serial_len));
     ux._ux_utility_memory_copy(
@@ -90,9 +90,9 @@ fn fillSerial(storage: *ux.UxSlaveClassStorage, buf: [*]u8) c_ulong {
 
 fn rejectInquiry(
     storage: *ux.UxSlaveClassStorage,
-    lun: c_ulong,
+    lun: usize,
     endpoint_in: ?*ux.UxSlaveEndpoint,
-) c_uint {
+) u32 {
     _ = ux._ux_device_stack_endpoint_stall(endpoint_in);
     const lun_idx: usize = @intCast(lun);
     storage.ux_slave_class_storage_lun[lun_idx].ux_slave_class_storage_request_sense_status =
@@ -105,9 +105,9 @@ fn sendInquiry(
     storage: *ux.UxSlaveClassStorage,
     endpoint_in: ?*ux.UxSlaveEndpoint,
     transfer_request: *ux.UxSlaveTransfer,
-    inquiry_length: c_ulong,
+    inquiry_length: usize,
 ) void {
-    const status: c_uint = ux._ux_device_stack_transfer_request(
+    const status: u32 = ux._ux_device_stack_transfer_request(
         transfer_request,
         inquiry_length,
         storage.ux_slave_class_storage_host_length,
@@ -125,11 +125,11 @@ fn sendInquiry(
 /// Handle a SCSI INQUIRY command (`0x12`) with SPC-2 standard and VPD pages.
 pub export fn _ux_device_class_storage_inquiry(
     storage_opt: ?*ux.UxSlaveClassStorage,
-    lun: c_ulong,
+    lun: usize,
     endpoint_in_opt: ?*ux.UxSlaveEndpoint,
     endpoint_out_opt: ?*ux.UxSlaveEndpoint,
     cbwcb_opt: ?[*]u8,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     const storage = storage_opt orelse return ux.UX_ERROR;
     const endpoint_in = endpoint_in_opt orelse return ux.UX_ERROR;
     const cbwcb = cbwcb_opt orelse return ux.UX_ERROR;
@@ -146,7 +146,7 @@ pub export fn _ux_device_class_storage_inquiry(
     const buf = transfer_request.ux_slave_transfer_request_data_pointer orelse return ux.UX_ERROR;
     ux._ux_utility_memory_set(buf, 0, ux.UX_SLAVE_REQUEST_DATA_MAX_LENGTH);
 
-    var inquiry_length: c_ulong = ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH;
+    var inquiry_length: usize = ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_RESPONSE_LENGTH;
     if ((cbwcb[k_inq_cdb_off_evpd] & k_inq_cdb_evpd_bit) == 0) {
         fillStandard(storage, lun, buf);
     } else if (cbwcb[ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE] == ux.UX_SLAVE_CLASS_STORAGE_INQUIRY_PAGE_CODE_STANDARD) {

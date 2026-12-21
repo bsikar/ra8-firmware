@@ -52,10 +52,10 @@ pub const esp_hosted = Middleware{
     .public_defines = &.{},
     .private_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_compat" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_rpc_runtime" },
         .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
     .app_include_dirs = &.{
@@ -77,9 +77,9 @@ pub const nimble = Middleware{
     .public_system_include_dirs = &.{},
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .zig_archives = &.{
-        .{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_compat" },
+        .{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_runtime" },
     },
     .zig_sources = &.{
         .{

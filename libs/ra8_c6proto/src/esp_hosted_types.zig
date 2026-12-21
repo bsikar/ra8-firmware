@@ -6,7 +6,7 @@
 
 const err_mod = @import("err");
 const soc_ra8 = @import("soc_ra8");
-pub const va = @import("va_compat.zig");
+pub const va = @import("esp_hosted_valist.zig");
 
 pub const ra8_err_t = err_mod.ra8_err_t;
 pub const k_ra8_ok = err_mod.k_ra8_ok;
@@ -107,17 +107,17 @@ pub const RA8_LOG_LEVEL_INFO: u8 = 3;
 pub const RA8_LOG_LEVEL_DEBUG: u8 = 4;
 pub const RA8_LOG_LEVEL: u8 = RA8_LOG_LEVEL_WARN;
 
-pub const ESP_LOG_NONE: c_int = 0;
-pub const ESP_LOG_ERROR: c_int = 1;
-pub const ESP_LOG_WARN: c_int = 2;
-pub const ESP_LOG_INFO: c_int = 3;
-pub const ESP_LOG_DEBUG: c_int = 4;
-pub const ESP_LOG_VERBOSE: c_int = 5;
+pub const ESP_LOG_NONE: i32 = 0;
+pub const ESP_LOG_ERROR: i32 = 1;
+pub const ESP_LOG_WARN: i32 = 2;
+pub const ESP_LOG_INFO: i32 = 3;
+pub const ESP_LOG_DEBUG: i32 = 4;
+pub const ESP_LOG_VERBOSE: i32 = 5;
 
-pub const RET_OK: c_int = 0;
-pub const RET_FAIL: c_int = -1;
-pub const RET_INVALID: c_int = -2;
-pub const RET_FAIL_TIMEOUT: c_int = -3;
+pub const RET_OK: i32 = 0;
+pub const RET_FAIL: i32 = -1;
+pub const RET_INVALID: i32 = -2;
+pub const RET_FAIL_TIMEOUT: i32 = -3;
 
 pub const H_GPIO_MODE_DEF_INPUT: u32 = 0;
 pub const H_GPIO_MODE_DEF_OUTPUT: u32 = 1;
@@ -125,11 +125,11 @@ pub const H_GPIO_PULL_UP: u32 = 0;
 pub const H_GPIO_PULL_DOWN: u32 = 1;
 pub const H_HS_VAL_ACTIVE: i32 = 1;
 pub const H_HS_INTR_EDGE: u8 = 1;
-pub const H_DR_VAL_ACTIVE: c_int = 1;
+pub const H_DR_VAL_ACTIVE: i32 = 1;
 pub const H_DR_INTR_EDGE: u8 = 1;
 pub const H_RESET_VAL_INACTIVE: ra8_level_t = 1;
-pub const H_TIMER_TYPE_ONESHOT: c_int = 1;
-pub const H_TIMER_TYPE_PERIODIC: c_int = 2;
+pub const H_TIMER_TYPE_ONESHOT: i32 = 1;
+pub const H_TIMER_TYPE_PERIODIC: i32 = 2;
 pub const H_TRANSPORT_QUEUE_SIZE: u16 = 20;
 pub const H_SPI_FD_CLK_MHZ: u32 = 5;
 pub const H_SPI_HD_CONFIG_1_DATA_LINE: u32 = 1;
@@ -137,9 +137,9 @@ pub const H_SPI_HD_CONFIG_2_DATA_LINES: u32 = 2;
 pub const H_SPI_HD_CONFIG_4_DATA_LINES: u32 = 4;
 pub const MAX_TRANSPORT_BUFFER_SIZE: u32 = 1600;
 
-pub const HOSTED_WAKEUP_UNDEFINED: c_int = 0;
-pub const HOSTED_WAKEUP_NORMAL_REBOOT: c_int = 1;
-pub const HOSTED_WAKEUP_DEEP_SLEEP: c_int = 2;
+pub const HOSTED_WAKEUP_UNDEFINED: i32 = 0;
+pub const HOSTED_WAKEUP_NORMAL_REBOOT: i32 = 1;
+pub const HOSTED_WAKEUP_DEEP_SLEEP: i32 = 2;
 
 pub const k_ra8_esp_hosted_gpio_row_max: usize = 4;
 pub const k_ra8_esp_hosted_gpio_poll_ms_default: u16 = 2;
@@ -208,7 +208,7 @@ pub const Ra8EspHostedEventCb = ?*const fn (?*anyopaque, ?[*:0]const u8, i32, ?*
 
 pub const GpioPin = extern struct {
     port: ?*anyopaque = null,
-    pin: c_int = 0,
+    pin: i32 = 0,
 };
 
 pub const EspHostedSpiConfig = extern struct {
@@ -227,7 +227,7 @@ pub const EspHostedSpiConfig = extern struct {
 
 pub const HostedOsiFuncs = extern struct {
     _h_memcpy: ?*const fn (?*anyopaque, ?*const anyopaque, u32) callconv(.c) ?*anyopaque = null,
-    _h_memset: ?*const fn (?*anyopaque, c_int, usize) callconv(.c) ?*anyopaque = null,
+    _h_memset: ?*const fn (?*anyopaque, i32, usize) callconv(.c) ?*anyopaque = null,
     _h_malloc: ?*const fn (usize) callconv(.c) ?*anyopaque = null,
     _h_calloc: ?*const fn (usize, usize) callconv(.c) ?*anyopaque = null,
     _h_free: ?*const fn (?*anyopaque) callconv(.c) void = null,
@@ -235,64 +235,64 @@ pub const HostedOsiFuncs = extern struct {
     _h_malloc_align: ?*const fn (usize, usize) callconv(.c) ?*anyopaque = null,
     _h_free_align: ?*const fn (?*anyopaque) callconv(.c) void = null,
     _h_thread_create: ?*const fn (?[*:0]const u8, u32, u32, ?*const fn (?*const anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) ?*anyopaque = null,
-    _h_thread_cancel: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
+    _h_thread_cancel: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
     _h_thread_yield: ?*const fn () callconv(.c) void = null,
-    _h_msleep: ?*const fn (c_uint) callconv(.c) c_uint = null,
-    _h_usleep: ?*const fn (c_uint) callconv(.c) c_uint = null,
-    _h_sleep: ?*const fn (c_uint) callconv(.c) c_uint = null,
-    _h_blocking_delay: ?*const fn (c_uint) callconv(.c) c_uint = null,
-    _h_queue_item: ?*const fn (?*anyopaque, ?*anyopaque, c_int) callconv(.c) c_int = null,
+    _h_msleep: ?*const fn (u32) callconv(.c) u32 = null,
+    _h_usleep: ?*const fn (u32) callconv(.c) u32 = null,
+    _h_sleep: ?*const fn (u32) callconv(.c) u32 = null,
+    _h_blocking_delay: ?*const fn (u32) callconv(.c) u32 = null,
+    _h_queue_item: ?*const fn (?*anyopaque, ?*anyopaque, i32) callconv(.c) i32 = null,
     _h_create_queue: ?*const fn (u32, u32) callconv(.c) ?*anyopaque = null,
-    _h_dequeue_item: ?*const fn (?*anyopaque, ?*anyopaque, c_int) callconv(.c) c_int = null,
-    _h_queue_msg_waiting: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_destroy_queue: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_reset_queue: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_unlock_mutex: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
+    _h_dequeue_item: ?*const fn (?*anyopaque, ?*anyopaque, i32) callconv(.c) i32 = null,
+    _h_queue_msg_waiting: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_destroy_queue: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_reset_queue: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_unlock_mutex: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
     _h_create_mutex: ?*const fn () callconv(.c) ?*anyopaque = null,
-    _h_lock_mutex: ?*const fn (?*anyopaque, c_int) callconv(.c) c_int = null,
-    _h_destroy_mutex: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_post_semaphore: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_post_semaphore_from_isr: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_create_semaphore: ?*const fn (c_int) callconv(.c) ?*anyopaque = null,
-    _h_get_semaphore: ?*const fn (?*anyopaque, c_int) callconv(.c) c_int = null,
-    _h_destroy_semaphore: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_timer_stop: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_timer_start: ?*const fn (?[*:0]const u8, c_int, c_int, ?*const fn (?*anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) ?*anyopaque = null,
+    _h_lock_mutex: ?*const fn (?*anyopaque, i32) callconv(.c) i32 = null,
+    _h_destroy_mutex: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_post_semaphore: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_post_semaphore_from_isr: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_create_semaphore: ?*const fn (i32) callconv(.c) ?*anyopaque = null,
+    _h_get_semaphore: ?*const fn (?*anyopaque, i32) callconv(.c) i32 = null,
+    _h_destroy_semaphore: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_timer_stop: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_timer_start: ?*const fn (?[*:0]const u8, i32, i32, ?*const fn (?*anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) ?*anyopaque = null,
     _h_get_time_ms: ?*const fn () callconv(.c) u64 = null,
-    _h_config_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) c_int = null,
-    _h_config_gpio_as_interrupt: ?*const fn (?*anyopaque, u32, u32, ?*const fn (?*anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) c_int = null,
-    _h_teardown_gpio_interrupt: ?*const fn (?*anyopaque, u32) callconv(.c) c_int = null,
-    _h_read_gpio: ?*const fn (?*anyopaque, u32) callconv(.c) c_int = null,
-    _h_write_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) c_int = null,
-    _h_pull_gpio: ?*const fn (?*anyopaque, u32, u32, u32) callconv(.c) c_int = null,
-    _h_hold_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) c_int = null,
-    _h_get_host_wakeup_or_reboot_reason: ?*const fn () callconv(.c) c_int = null,
+    _h_config_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) i32 = null,
+    _h_config_gpio_as_interrupt: ?*const fn (?*anyopaque, u32, u32, ?*const fn (?*anyopaque) callconv(.c) void, ?*anyopaque) callconv(.c) i32 = null,
+    _h_teardown_gpio_interrupt: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
+    _h_read_gpio: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
+    _h_write_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) i32 = null,
+    _h_pull_gpio: ?*const fn (?*anyopaque, u32, u32, u32) callconv(.c) i32 = null,
+    _h_hold_gpio: ?*const fn (?*anyopaque, u32, u32) callconv(.c) i32 = null,
+    _h_get_host_wakeup_or_reboot_reason: ?*const fn () callconv(.c) i32 = null,
     _h_bus_init: ?*const fn () callconv(.c) ?*anyopaque = null,
-    _h_bus_deinit: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_do_bus_transfer: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_event_wifi_post: ?*const fn (i32, ?*anyopaque, usize, u32) callconv(.c) c_int = null,
-    _h_printf: ?*const fn (c_int, ?[*:0]const u8, ?[*:0]const u8, ...) callconv(.c) void = null,
+    _h_bus_deinit: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_do_bus_transfer: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_event_wifi_post: ?*const fn (i32, ?*anyopaque, usize, u32) callconv(.c) i32 = null,
+    _h_printf: ?*const fn (i32, ?[*:0]const u8, ?[*:0]const u8, ...) callconv(.c) void = null,
     _h_hosted_init_hook: ?*const fn () callconv(.c) void = null,
-    _h_sdio_card_init: ?*const fn (?*anyopaque, bool) callconv(.c) c_int = null,
-    _h_sdio_card_deinit: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_sdio_read_reg: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_sdio_write_reg: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_sdio_read_block: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_sdio_write_block: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_sdio_wait_slave_intr: ?*const fn (?*anyopaque, u32) callconv(.c) c_int = null,
-    _h_spi_hd_read_reg: ?*const fn (u32, ?*u32, c_int, bool) callconv(.c) c_int = null,
-    _h_spi_hd_write_reg: ?*const fn (u32, ?*u32, bool) callconv(.c) c_int = null,
-    _h_spi_hd_read_dma: ?*const fn (?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_spi_hd_write_dma: ?*const fn (?[*]u8, u16, bool) callconv(.c) c_int = null,
-    _h_spi_hd_set_data_lines: ?*const fn (u32) callconv(.c) c_int = null,
-    _h_spi_hd_send_cmd9: ?*const fn () callconv(.c) c_int = null,
-    _h_uart_read: ?*const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) c_int = null,
-    _h_uart_write: ?*const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) c_int = null,
-    _h_uart_flush_input: ?*const fn (?*anyopaque) callconv(.c) c_int = null,
-    _h_restart_host: ?*const fn () callconv(.c) c_int = null,
-    _h_config_host_power_save_hal_impl: ?*const fn (u32, ?*anyopaque, u32, c_int) callconv(.c) c_int = null,
-    _h_start_host_power_save_hal_impl: ?*const fn (u32) callconv(.c) c_int = null,
-    _h_event_post: ?*const fn (esp_event_base_t, i32, ?*anyopaque, usize, u32) callconv(.c) c_int = null,
+    _h_sdio_card_init: ?*const fn (?*anyopaque, bool) callconv(.c) i32 = null,
+    _h_sdio_card_deinit: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_sdio_read_reg: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_sdio_write_reg: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_sdio_read_block: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_sdio_write_block: ?*const fn (?*anyopaque, u32, ?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_sdio_wait_slave_intr: ?*const fn (?*anyopaque, u32) callconv(.c) i32 = null,
+    _h_spi_hd_read_reg: ?*const fn (u32, ?*u32, i32, bool) callconv(.c) i32 = null,
+    _h_spi_hd_write_reg: ?*const fn (u32, ?*u32, bool) callconv(.c) i32 = null,
+    _h_spi_hd_read_dma: ?*const fn (?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_spi_hd_write_dma: ?*const fn (?[*]u8, u16, bool) callconv(.c) i32 = null,
+    _h_spi_hd_set_data_lines: ?*const fn (u32) callconv(.c) i32 = null,
+    _h_spi_hd_send_cmd9: ?*const fn () callconv(.c) i32 = null,
+    _h_uart_read: ?*const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) i32 = null,
+    _h_uart_write: ?*const fn (?*anyopaque, ?[*]u8, u16) callconv(.c) i32 = null,
+    _h_uart_flush_input: ?*const fn (?*anyopaque) callconv(.c) i32 = null,
+    _h_restart_host: ?*const fn () callconv(.c) i32 = null,
+    _h_config_host_power_save_hal_impl: ?*const fn (u32, ?*anyopaque, u32, i32) callconv(.c) i32 = null,
+    _h_start_host_power_save_hal_impl: ?*const fn (u32) callconv(.c) i32 = null,
+    _h_event_post: ?*const fn (esp_event_base_t, i32, ?*anyopaque, usize, u32) callconv(.c) i32 = null,
 };
 
 pub const HostedConfig = extern struct {
@@ -336,10 +336,10 @@ pub extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, o
 
 pub extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
 pub extern fn ra8_esp_hosted_pin_irq_num(pin: ra8_port_pin_t) callconv(.c) u8;
-pub extern fn ra8_esp_hosted_log_write(level: c_int, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void;
+pub extern fn ra8_esp_hosted_log_write(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ...) callconv(.c) void;
 pub extern fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void;
 
-pub extern fn priv_ra8_esp_hosted_log_vwrite(level: c_int, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ap: va.CValistParam) callconv(.c) void;
+pub extern fn priv_ra8_esp_hosted_log_vwrite(level: i32, tag: ?[*:0]const u8, fmt: ?[*:0]const u8, ap: va.CValistParam) callconv(.c) void;
 pub extern fn priv_ra8_esp_hosted_fmt_utoa(buf: ?[*]u8, value: u64, base: u8, upper: bool) callconv(.c) u8;
 pub extern fn priv_ra8_esp_hosted_gpio_pin_interface() callconv(.c) *const Ra8PinInterface;
 pub extern fn priv_ra8_esp_hosted_gpio_edge_register(
@@ -374,4 +374,4 @@ pub extern fn priv_ra8_esp_hosted_rtos_slot_index(
     count: u32,
     used: ?[*]const bool,
 ) callconv(.c) u32;
-pub extern fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: c_int) callconv(.c) u32;
+pub extern fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32;

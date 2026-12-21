@@ -23,7 +23,7 @@ const std = @import("std");
 const rt = @import("app_runtime");
 const api = rt.api;
 const pkg = rt.package_v3;
-const sabi = rt.syscall_compat;
+const sabi = rt.syscall_abi;
 const installer_mod = rt.slot_installer;
 const supervisor_mod = rt.watchdog_supervisor;
 

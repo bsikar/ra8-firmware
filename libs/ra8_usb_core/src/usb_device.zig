@@ -15,8 +15,8 @@ const k_req_get_configuration: u8 = 8;
 const k_req_set_configuration: u8 = 9;
 const k_req_get_interface: u8 = 10;
 const k_req_set_interface: u8 = 11;
-const t = @import("ux_compat_types");
-const sys = @import("ux_compat_system.zig");
+const t = @import("usb_types");
+const sys = @import("usb_system.zig");
 
 const k_desc_device: u8 = 0x01;
 const k_desc_config: u8 = 0x02;
@@ -172,7 +172,7 @@ fn teardownConfiguration(slave: *t.UxSystemSlave) void {
     dev.ux_slave_device_configuration_selected = 0;
 }
 
-fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) c_uint {
+fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) u32 {
     const fw = activeFramework(slave) orelse return t.UX_ERROR;
     const cfg_slice = findConfigByValue(fw, cfg_val) orelse return t.UX_ERROR;
     const dev = &slave.ux_system_slave_device;
@@ -267,7 +267,7 @@ fn activateConfiguration(slave: *t.UxSystemSlave, cfg_val: u8) c_uint {
     return t.UX_SUCCESS;
 }
 
-fn dispatchClassSetup(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, iface_hint: u8) c_uint {
+fn dispatchClassSetup(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, iface_hint: u8) u32 {
     if (iface_hint < t.UX_MAX_SLAVE_INTERFACES) {
         if (slave.ux_system_slave_interface_class_array[iface_hint]) |cls| {
             if (cls.ux_slave_class_entry_function) |entry| {
@@ -300,7 +300,7 @@ fn dispatchClassSetup(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, iface_hin
     return t.UX_ERROR;
 }
 
-pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []const u8, w_length: u16) c_uint {
+pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []const u8, w_length: u16) u32 {
     const n: usize = @min(bytes.len, @min(@as(usize, w_length), sys.k_ep0_buf_bytes));
     const dst = tr.ux_slave_transfer_request_data_pointer orelse &sys.s_ep0_buf;
     if (n > 0) @memcpy(dst[0..n], bytes[0..n]);
@@ -314,15 +314,15 @@ pub fn replyEp0In(slave: *t.UxSystemSlave, tr: *t.UxSlaveTransfer, bytes: []cons
 
 pub export fn _ux_device_stack_initialize(
     hs_fw: ?[*]u8,
-    hs_len: c_ulong,
+    hs_len: usize,
     fs_fw: ?[*]u8,
-    fs_len: c_ulong,
+    fs_len: usize,
     str_fw: ?[*]u8,
-    str_len: c_ulong,
+    str_len: usize,
     lang_fw: ?[*]u8,
-    lang_len: c_ulong,
-    change_fn: ?*const fn (c_ulong) callconv(.c) c_uint,
-) callconv(.c) c_uint {
+    lang_len: usize,
+    change_fn: ?*const fn (usize) callconv(.c) u32,
+) callconv(.c) u32 {
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     slave.ux_system_slave_device_framework_high_speed = hs_fw;
     slave.ux_system_slave_device_framework_length_high_speed = hs_len;
@@ -348,10 +348,10 @@ pub export fn _ux_device_stack_initialize(
 pub export fn _ux_device_stack_class_register(
     class_name: ?[*:0]u8,
     class_entry_function: ?t.ClassEntryFn,
-    configuration_number: c_ulong,
-    interface_number: c_ulong,
+    configuration_number: usize,
+    interface_number: usize,
     parameter: ?*anyopaque,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const name = class_name orelse return t.UX_ERROR;
     const entry = class_entry_function orelse return t.UX_ERROR;
@@ -381,7 +381,7 @@ pub export fn _ux_device_stack_class_register(
     return t.UX_ERROR;
 }
 
-pub export fn _ux_device_stack_disconnect() callconv(.c) c_uint {
+pub export fn _ux_device_stack_disconnect() callconv(.c) u32 {
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     teardownConfiguration(slave);
     slave.ux_system_slave_device.ux_slave_device_state = t.UX_DEVICE_ATTACHED;
@@ -391,7 +391,7 @@ pub export fn _ux_device_stack_disconnect() callconv(.c) c_uint {
     return t.UX_SUCCESS;
 }
 
-pub export fn _ux_device_stack_endpoint_stall(endpoint: ?*t.UxSlaveEndpoint) callconv(.c) c_uint {
+pub export fn _ux_device_stack_endpoint_stall(endpoint: ?*t.UxSlaveEndpoint) callconv(.c) u32 {
     const ep = endpoint orelse return t.UX_ERROR;
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
@@ -401,15 +401,15 @@ pub export fn _ux_device_stack_endpoint_stall(endpoint: ?*t.UxSlaveEndpoint) cal
 
 pub export fn _ux_device_stack_transfer_request(
     transfer_request: ?*t.UxSlaveTransfer,
-    slave_length: c_ulong,
-    host_length: c_ulong,
-) callconv(.c) c_uint {
+    slave_length: usize,
+    host_length: usize,
+) callconv(.c) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;
     const dcd_fn = dcd.ux_slave_dcd_function orelse return t.UX_ERROR;
 
-    const req_len: c_ulong = @min(slave_length, host_length);
+    const req_len: usize = @min(slave_length, host_length);
     tr.ux_slave_transfer_request_requested_length = req_len;
     tr.ux_slave_transfer_request_in_transfer_length = req_len;
     tr.ux_slave_transfer_request_transfer_length = req_len;
@@ -419,7 +419,7 @@ pub export fn _ux_device_stack_transfer_request(
 
 pub export fn _ux_device_stack_control_request_process(
     transfer_request: ?*t.UxSlaveTransfer,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     const tr = transfer_request orelse return t.UX_ERROR;
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const dcd = &slave.ux_system_slave_dcd;

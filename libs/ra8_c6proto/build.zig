@@ -133,9 +133,8 @@ fn registerTests(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
     mod: *std.Build.Module,
-    compat_mod: *std.Build.Module,
 ) void {
-    const test_step = b.step("test", "Run ra8_c6proto unit, compat, and esp_hosted_port tests");
+    const test_step = b.step("test", "Run ra8_c6proto unit, codec, and esp_hosted_port tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 
     const fuzz_test_mod = b.createModule(.{
@@ -146,7 +145,13 @@ fn registerTests(
     fuzz_test_mod.addImport("ra8_c6proto", mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fuzz_test_mod })).step);
 
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_mod })).step);
+    const rpc_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/rpc_codec_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    rpc_test_mod.addImport("ra8_c6proto", mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = rpc_test_mod })).step);
 
     const esph_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/esp_hosted_unit_test.zig"),
@@ -224,15 +229,23 @@ pub fn build(b: *std.Build) void {
     });
     installStaticLib(b, "ra8_c6proto", mod);
 
-    const compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/rpc_compat.zig"),
+    _ = b.addModule("rpc_types", .{
+        .root_source_file = b.path("src/rpc_types.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
         .unwind_tables = unwind,
     });
-    compat_mod.addImport("ra8_c6proto", mod);
-    installStaticLib(b, "ra8_c6proto_compat", compat_mod);
+
+    const rpc_runtime_mod = b.createModule(.{
+        .root_source_file = b.path("src/rpc_runtime.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .unwind_tables = unwind,
+    });
+    rpc_runtime_mod.addImport("ra8_c6proto", mod);
+    installStaticLib(b, "ra8_c6proto_rpc_runtime", rpc_runtime_mod);
 
     if (is_freestanding) {
         b.installArtifact(addPortArchive(b, "ra8_esp_hosted_port", target, optimize, true));
@@ -242,6 +255,6 @@ pub fn build(b: *std.Build) void {
 
     registerFreestandingCheck(b);
     if (!is_freestanding) {
-        registerTests(b, target, optimize, mod, compat_mod);
+        registerTests(b, target, optimize, mod);
     }
 }

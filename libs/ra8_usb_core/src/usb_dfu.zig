@@ -3,9 +3,9 @@
 //!
 //! USBX DFU device class compatibility implementation (`_ux_device_class_dfu_entry`).
 
-const t = @import("ux_compat_types");
-const dev = @import("ux_compat_device.zig");
-const sys = @import("ux_compat_system.zig");
+const t = @import("usb_types");
+const dev = @import("usb_device.zig");
+const sys = @import("usb_system.zig");
 
 const DfuRequest = enum(u8) {
     detach = 0,
@@ -30,7 +30,7 @@ const DfuState = enum(u8) {
     dfu_error = 10,
 };
 
-const k_notify_end_download: c_ulong = 0x02;
+const k_notify_end_download: usize = 0x02;
 
 const DfuInstance = struct {
     in_use: bool = false,
@@ -45,7 +45,7 @@ pub fn resetState() void {
     s_dfu = .{};
 }
 
-fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
+fn handleRequest(tr: *t.UxSlaveTransfer) u32 {
     const slave = sys._ux_system_slave orelse return t.UX_ERROR;
     const setup = &tr.ux_slave_transfer_request_setup;
     const req_byte = setup[1];
@@ -64,7 +64,7 @@ fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
             }
             const write_fn = s_dfu.param.ux_slave_class_dfu_parameter_write orelse return t.UX_ERROR;
             const data = tr.ux_slave_transfer_request_data_pointer orelse return t.UX_ERROR;
-            var media_status: c_ulong = 0;
+            var media_status: usize = 0;
             const rc = write_fn(&s_dfu, w_val, data, tr.ux_slave_transfer_request_actual_length, &media_status);
             if (rc != t.UX_SUCCESS or media_status != 0) {
                 s_dfu.status = @truncate(media_status);
@@ -76,7 +76,7 @@ fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
         },
         @backingInt(DfuRequest.upload) => {
             const read_fn = s_dfu.param.ux_slave_class_dfu_parameter_read orelse return t.UX_ERROR;
-            var actual: c_ulong = 0;
+            var actual: usize = 0;
             const buf = tr.ux_slave_transfer_request_data_pointer orelse &sys.s_ep0_buf;
             if (read_fn(&s_dfu, w_val, buf, w_len, &actual) != t.UX_SUCCESS) {
                 s_dfu.state = .dfu_error;
@@ -86,7 +86,7 @@ fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
             return dev.replyEp0In(slave, tr, buf[0..@min(@as(usize, actual), sys.k_ep0_buf_bytes)], w_len);
         },
         @backingInt(DfuRequest.getstatus) => {
-            var media_status: c_ulong = s_dfu.status;
+            var media_status: usize = s_dfu.status;
             if (s_dfu.param.ux_slave_class_dfu_parameter_get_status) |gs| {
                 _ = gs(&s_dfu, &media_status);
             }
@@ -119,7 +119,7 @@ fn handleRequest(tr: *t.UxSlaveTransfer) c_uint {
     }
 }
 
-pub export fn _ux_device_class_dfu_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) c_uint {
+pub export fn _ux_device_class_dfu_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {

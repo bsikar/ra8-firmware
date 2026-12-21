@@ -9,8 +9,8 @@ pub const std = @import("std");
 pub const c = std.c;
 extern "c" fn pthread_exit(retval: ?*anyopaque) callconv(.c) noreturn;
 
-pub const ULONG = c_ulong;
-pub const UINT = c_uint;
+pub const ULONG = usize;
+pub const UINT = u32;
 pub const CHAR = u8;
 pub const UCHAR = u8;
 
@@ -708,5 +708,5 @@ pub export fn _tx_thread_system_preempt_check() callconv(.c) void {}
 pub export fn _tx_thread_timeout(_: ULONG) callconv(.c) void {}
 
 comptime {
-    _ = @import("tx_compat_posix_sync.zig");
+    _ = @import("posix_sync.zig");
 }

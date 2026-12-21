@@ -55,7 +55,7 @@ fn hCreateMutex() callconv(.c) ?*anyopaque {
     return &sync_state.mutexes[idx];
 }
 
-fn hLockMutex(handle: ?*anyopaque, timeout_ms: c_int) callconv(.c) c_int {
+fn hLockMutex(handle: ?*anyopaque, timeout_ms: i32) callconv(.c) i32 {
     const idx = findMutexIdx(handle);
     if (idx == @as(u32, @intCast(max_mutexes))) return abi.RET_INVALID;
     const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms));
@@ -65,7 +65,7 @@ fn hLockMutex(handle: ?*anyopaque, timeout_ms: c_int) callconv(.c) c_int {
         abi.RET_FAIL_TIMEOUT;
 }
 
-fn hUnlockMutex(handle: ?*anyopaque) callconv(.c) c_int {
+fn hUnlockMutex(handle: ?*anyopaque) callconv(.c) i32 {
     const idx = findMutexIdx(handle);
     if (idx == @as(u32, @intCast(max_mutexes))) return abi.RET_INVALID;
     return if (tx.mutexPut(&sync_state.mutexes[idx]) == tx.TX_SUCCESS)
@@ -74,10 +74,10 @@ fn hUnlockMutex(handle: ?*anyopaque) callconv(.c) c_int {
         abi.RET_FAIL;
 }
 
-fn hDestroyMutex(handle: ?*anyopaque) callconv(.c) c_int {
+fn hDestroyMutex(handle: ?*anyopaque) callconv(.c) i32 {
     const idx = findMutexIdx(handle);
     if (idx == @as(u32, @intCast(max_mutexes))) return abi.RET_INVALID;
-    const rc: c_int = if (tx.mutexDelete(&sync_state.mutexes[idx]) == tx.TX_SUCCESS)
+    const rc: i32 = if (tx.mutexDelete(&sync_state.mutexes[idx]) == tx.TX_SUCCESS)
         abi.RET_OK
     else
         abi.RET_FAIL;
@@ -85,7 +85,7 @@ fn hDestroyMutex(handle: ?*anyopaque) callconv(.c) c_int {
     return rc;
 }
 
-fn hCreateSemaphore(max_count: c_int) callconv(.c) ?*anyopaque {
+fn hCreateSemaphore(max_count: i32) callconv(.c) ?*anyopaque {
     if (!sync_state.ready or max_count <= 0) return null;
     const idx = abi.priv_ra8_esp_hosted_rtos_slot_take(&sync_state.sem_used, @intCast(max_sems));
     if (idx == @as(u32, @intCast(max_sems))) {
@@ -99,7 +99,7 @@ fn hCreateSemaphore(max_count: c_int) callconv(.c) ?*anyopaque {
     return &sync_state.sems[idx];
 }
 
-fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: c_int) callconv(.c) c_int {
+fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: i32) callconv(.c) i32 {
     const idx = findSemIdx(handle);
     if (idx == @as(u32, @intCast(max_sems))) return abi.RET_INVALID;
     const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms));
@@ -109,7 +109,7 @@ fn hGetSemaphore(handle: ?*anyopaque, timeout_ms: c_int) callconv(.c) c_int {
         abi.RET_FAIL_TIMEOUT;
 }
 
-fn hPostSemaphore(handle: ?*anyopaque) callconv(.c) c_int {
+fn hPostSemaphore(handle: ?*anyopaque) callconv(.c) i32 {
     const idx = findSemIdx(handle);
     if (idx == @as(u32, @intCast(max_sems))) return abi.RET_INVALID;
     return if (tx.semaphorePut(&sync_state.sems[idx]) == tx.TX_SUCCESS)
@@ -118,10 +118,10 @@ fn hPostSemaphore(handle: ?*anyopaque) callconv(.c) c_int {
         abi.RET_FAIL;
 }
 
-fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) c_int {
+fn hDestroySemaphore(handle: ?*anyopaque) callconv(.c) i32 {
     const idx = findSemIdx(handle);
     if (idx == @as(u32, @intCast(max_sems))) return abi.RET_INVALID;
-    const rc: c_int = if (tx.semaphoreDelete(&sync_state.sems[idx]) == tx.TX_SUCCESS)
+    const rc: i32 = if (tx.semaphoreDelete(&sync_state.sems[idx]) == tx.TX_SUCCESS)
         abi.RET_OK
     else
         abi.RET_FAIL;

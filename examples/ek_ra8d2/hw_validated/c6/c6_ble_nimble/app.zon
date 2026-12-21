@@ -3,7 +3,7 @@
     .stack_bytes = 8192,
     .description = "Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI (ble_hci_c6link)",
     .uses = .{
-        "rtos_tx_compat",
+        "fw_rtos",
         "esp_hosted",
         "nimble",
     },

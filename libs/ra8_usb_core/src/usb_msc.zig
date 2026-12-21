@@ -5,9 +5,9 @@
 //! Delegates SCSI INQUIRY (0x12) to `ux_device_class_storage_inquiry.zig`.
 
 const std = @import("std");
-const t = @import("ux_compat_types");
-const dev = @import("ux_compat_device.zig");
-const sys = @import("ux_compat_system.zig");
+const t = @import("usb_types");
+const dev = @import("usb_device.zig");
+const sys = @import("usb_system.zig");
 
 const k_thread_stack_bytes: usize = 2048;
 const k_data_buf_bytes: usize = 4096;
@@ -19,11 +19,11 @@ const k_csw_phase_error: u8 = 0x02;
 
 extern fn _ux_device_class_storage_inquiry(
     storage: ?*t.UxSlaveClassStorage,
-    lun: c_ulong,
+    lun: usize,
     ep_in: ?*t.UxSlaveEndpoint,
     ep_out: ?*t.UxSlaveEndpoint,
     cbwcb: ?[*]u8,
-) callconv(.c) c_uint;
+) callconv(.c) u32;
 
 var s_storage: t.UxSlaveClassStorage = .{};
 var s_thread_running: bool = false;
@@ -60,7 +60,7 @@ fn putLe32(p: [*]u8, v: u32) void {
     p[3] = @truncate(v >> 24);
 }
 
-fn sendBulkIn(ep_in: *t.UxSlaveEndpoint, ptr: [*]u8, len: c_ulong) c_uint {
+fn sendBulkIn(ep_in: *t.UxSlaveEndpoint, ptr: [*]u8, len: usize) u32 {
     const tr = &ep_in.ux_slave_endpoint_transfer_request;
     tr.ux_slave_transfer_request_data_pointer = ptr;
     tr.ux_slave_transfer_request_current_data_pointer = ptr;
@@ -68,7 +68,7 @@ fn sendBulkIn(ep_in: *t.UxSlaveEndpoint, ptr: [*]u8, len: c_ulong) c_uint {
     return dev._ux_device_stack_transfer_request(tr, len, len);
 }
 
-fn recvBulkOut(ep_out: *t.UxSlaveEndpoint, ptr: [*]u8, len: c_ulong) c_uint {
+fn recvBulkOut(ep_out: *t.UxSlaveEndpoint, ptr: [*]u8, len: usize) u32 {
     const tr = &ep_out.ux_slave_endpoint_transfer_request;
     tr.ux_slave_transfer_request_data_pointer = ptr;
     tr.ux_slave_transfer_request_current_data_pointer = ptr;
@@ -102,8 +102,8 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
 
     while (blocks > 0) {
         const chunk_blocks = @min(blocks, max_chunk_blocks);
-        const bytes: c_ulong = chunk_blocks * blk_len;
-        var media_status: c_ulong = 0;
+        const bytes: usize = chunk_blocks * blk_len;
+        var media_status: usize = 0;
         if (is_write) {
             if (recvBulkOut(ep_out, &s_data_buf, bytes) != t.UX_SUCCESS) {
                 s_storage.ux_slave_class_storage_csw_status = k_csw_failed;
@@ -146,7 +146,7 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
 pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []u8) void {
     if (cbw.len < k_cbw_len or cbw[0] != 'U' or cbw[1] != 'S' or cbw[2] != 'B' or cbw[3] != 'C') return;
     s_storage.ux_slave_class_storage_scsi_tag = @as(u32, cbw[4]) | (@as(u32, cbw[5]) << 8) | (@as(u32, cbw[6]) << 16) | (@as(u32, cbw[7]) << 24);
-    const host_len: c_ulong = @as(u32, cbw[8]) | (@as(u32, cbw[9]) << 8) | (@as(u32, cbw[10]) << 16) | (@as(u32, cbw[11]) << 24);
+    const host_len: usize = @as(u32, cbw[8]) | (@as(u32, cbw[9]) << 8) | (@as(u32, cbw[10]) << 16) | (@as(u32, cbw[11]) << 24);
     s_storage.ux_slave_class_storage_host_length = host_len;
     s_storage.ux_slave_class_storage_cbw_flags = cbw[12];
     const lun_idx: usize = cbw[13] & 0x0F;
@@ -168,7 +168,7 @@ pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []
             _ = _ux_device_class_storage_inquiry(&s_storage, lun_idx, ep_in, ep_out, cbw[15..].ptr);
         },
         0x00 => { // TEST_UNIT_READY
-            var ms: c_ulong = 0;
+            var ms: usize = 0;
             if (lun.ux_slave_class_storage_media_status) |fn_st| {
                 if (fn_st(&s_storage, lun_idx, lun.ux_slave_class_storage_media_id, &ms) != t.UX_SUCCESS) {
                     lun.ux_slave_class_storage_request_sense_status = ms;
@@ -225,7 +225,7 @@ pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []
         0x2A => handleReadWrite10(ep_in, ep_out, lun_idx, cbw, true),
         0x35 => {
             if (lun.ux_slave_class_storage_media_flush) |fl| {
-                var ms: c_ulong = 0;
+                var ms: usize = 0;
                 _ = fl(&s_storage, lun_idx, 0, 0, &ms);
             }
         },
@@ -241,7 +241,7 @@ pub fn processCbw(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, cbw: []
     sendCsw(ep_in);
 }
 
-fn storageThreadEntry(_: c_ulong) callconv(.c) void {
+fn storageThreadEntry(_: usize) callconv(.c) void {
     while (s_thread_running) {
         const ep_in = s_storage.ux_device_class_storage_ep_in orelse {
             _ = t._tx_thread_sleep(1);
@@ -257,7 +257,7 @@ fn storageThreadEntry(_: c_ulong) callconv(.c) void {
     }
 }
 
-pub export fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) c_uint {
+pub export fn _ux_device_class_storage_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {

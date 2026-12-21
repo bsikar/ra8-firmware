@@ -11,7 +11,7 @@ const sdk = @import("fw_app_sdk");
 const rt = @import("app_runtime");
 
 const api = rt.api;
-const sabi = rt.syscall_compat;
+const sabi = rt.syscall_abi;
 
 const SimFile = struct {
     used: bool = false,

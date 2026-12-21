@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig NimBLE C-ABI types and constants used by `nimble_compat`,
+//! Shared pure-Zig NimBLE C-ABI types and constants used by `runtime`,
 //! `ble_hci_ra8_ble`, and `nimble_npl_threadx`.
 
 const tx = @import("tx_types.zig");
@@ -30,7 +30,7 @@ pub const OsMbuf = extern struct {
 
 pub const BleNplTime = u32;
 pub const BleNplStime = i32;
-pub const BleNplError = c_uint;
+pub const BleNplError = u32;
 
 pub const npl_ok: BleNplError = 0;
 pub const npl_invalid_param: BleNplError = 3;

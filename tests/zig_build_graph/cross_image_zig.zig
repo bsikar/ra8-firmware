@@ -53,6 +53,14 @@ pub fn zigMain(
             .unwind_tables = .none,
         }));
     }
+    if (std.mem.eql(u8, app.name, "c6_fw_version")) {
+        module.addImport("ra8_c6proto", b.createModule(.{
+            .root_source_file = b.path("libs/ra8_c6proto/src/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        }));
+    }
     if (std.mem.eql(u8, app.name, "fw_reader_hil")) {
         module.addImport("fw_reader", b.createModule(.{
             .root_source_file = b.path("libs/fw_reader/src/root.zig"),

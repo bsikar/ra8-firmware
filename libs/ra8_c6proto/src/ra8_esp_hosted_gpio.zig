@@ -112,7 +112,7 @@ fn attachHardware(
     return err;
 }
 
-fn configGpio(gpio_port: ?*anyopaque, gpio_num: u32, mode: u32) callconv(.c) c_int {
+fn configGpio(gpio_port: ?*anyopaque, gpio_num: u32, mode: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -135,7 +135,7 @@ fn configGpioAsInterrupt(
     intr_type: u32,
     isr_opt: ?*const fn (?*anyopaque) callconv(.c) void,
     arg: ?*anyopaque,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -154,7 +154,7 @@ fn configGpioAsInterrupt(
     return if (err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-fn teardownGpioInterrupt(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) c_int {
+fn teardownGpioInterrupt(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -171,7 +171,7 @@ fn teardownGpioInterrupt(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) c_i
     return if (err == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-fn readGpio(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) c_int {
+fn readGpio(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -183,7 +183,7 @@ fn readGpio(gpio_port: ?*anyopaque, gpio_num: u32) callconv(.c) c_int {
     return if (level == abi.k_ra8_level_high) 1 else 0;
 }
 
-fn writeGpio(gpio_port: ?*anyopaque, gpio_num: u32, value: u32) callconv(.c) c_int {
+fn writeGpio(gpio_port: ?*anyopaque, gpio_num: u32, value: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -194,7 +194,7 @@ fn writeGpio(gpio_port: ?*anyopaque, gpio_num: u32, value: u32) callconv(.c) c_i
     return if (write_fn(pif.ctx, pin, level) == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-fn pullGpio(gpio_port: ?*anyopaque, gpio_num: u32, pull_value: u32, enable: u32) callconv(.c) c_int {
+fn pullGpio(gpio_port: ?*anyopaque, gpio_num: u32, pull_value: u32, enable: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -212,7 +212,7 @@ fn pullGpio(gpio_port: ?*anyopaque, gpio_num: u32, pull_value: u32, enable: u32)
     return if (input_init(pif.ctx, pin, pull) == abi.k_ra8_ok) abi.RET_OK else abi.RET_FAIL;
 }
 
-fn holdGpio(gpio_port: ?*anyopaque, gpio_num: u32, hold_value: u32) callconv(.c) c_int {
+fn holdGpio(gpio_port: ?*anyopaque, gpio_num: u32, hold_value: u32) callconv(.c) i32 {
     var pin: abi.ra8_port_pin_t = abi.k_ra8_pin_none;
     if (!priv_ra8_esp_hosted_gpio_decode_pin(gpio_port, gpio_num, &pin)) {
         return abi.RET_INVALID;
@@ -223,7 +223,7 @@ fn holdGpio(gpio_port: ?*anyopaque, gpio_num: u32, hold_value: u32) callconv(.c)
     return abi.RET_FAIL;
 }
 
-fn wakeupReason() callconv(.c) c_int {
+fn wakeupReason() callconv(.c) i32 {
     var cause: abi.ra8_reset_cause_t = abi.k_ra8_reset_cause_unknown;
     if (abi.ra8_reset_get_cause(&cause) != abi.k_ra8_ok) {
         return abi.HOSTED_WAKEUP_UNDEFINED;

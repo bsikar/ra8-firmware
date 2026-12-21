@@ -157,18 +157,18 @@ extern fn ble_hci_c6link_deinit() callconv(.c) u16;
 extern fn ble_hci_ra8_ble_init() callconv(.c) u16;
 extern fn ble_hci_ra8_ble_deinit() callconv(.c) u16;
 
-extern fn ble_gap_adv_set_fields(adv_fields: *const BleHsAdvFields) callconv(.c) c_int;
-extern fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) callconv(.c) c_int, cb_arg: ?*anyopaque) callconv(.c) c_int;
-extern fn ble_gap_conn_find(handle: u16, out_desc: *BleGapConnDesc) callconv(.c) c_int;
-extern fn ble_hs_util_ensure_addr(prefer_random: c_int) callconv(.c) c_int;
-extern fn ble_hs_id_infer_auto(privacy: c_int, out_addr_type: *u8) callconv(.c) c_int;
-extern fn ble_hs_id_copy_addr(addr_type: u8, out_id_addr: [*]u8, out_is_nrpa: ?*c_int) callconv(.c) c_int;
+extern fn ble_gap_adv_set_fields(adv_fields: *const BleHsAdvFields) callconv(.c) i32;
+extern fn ble_gap_adv_start(own_addr_type: u8, direct_addr: ?*const anyopaque, duration_ms: i32, adv_params: *const BleGapAdvParams, cb: ?*const fn (*BleGapEvent, ?*anyopaque) callconv(.c) i32, cb_arg: ?*anyopaque) callconv(.c) i32;
+extern fn ble_gap_conn_find(handle: u16, out_desc: *BleGapConnDesc) callconv(.c) i32;
+extern fn ble_hs_util_ensure_addr(prefer_random: i32) callconv(.c) i32;
+extern fn ble_hs_id_infer_auto(privacy: i32, out_addr_type: *u8) callconv(.c) i32;
+extern fn ble_hs_id_copy_addr(addr_type: u8, out_id_addr: [*]u8, out_is_nrpa: ?*i32) callconv(.c) i32;
 extern fn nimble_port_init() callconv(.c) void;
 extern fn ble_svc_gap_init() callconv(.c) void;
 extern fn ble_svc_gatt_init() callconv(.c) void;
 extern fn ble_svc_bas_init() callconv(.c) void;
-extern fn ble_svc_gap_device_name_set(name: [*:0]const u8) callconv(.c) c_int;
-extern fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) c_int;
+extern fn ble_svc_gap_device_name_set(name: [*:0]const u8) callconv(.c) i32;
+extern fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) i32;
 extern fn ble_store_config_read() callconv(.c) void;
 extern fn ble_store_config_write() callconv(.c) void;
 extern fn ble_store_config_delete() callconv(.c) void;
@@ -244,14 +244,14 @@ fn capturePeerAddr(conn_handle: u16) void {
     }
 }
 
-fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) c_int {
+fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) i32 {
     _ = arg;
     const event = event_opt orelse return 0;
     const raw: [*]const u8 = @ptrCast(event);
     switch (event.type) {
         BLE_GAP_EVENT_CONNECT => {
             s_state.advertising = false;
-            const status = readIntAt(c_int, raw, if (is_64) 8 else 4);
+            const status = readIntAt(i32, raw, if (is_64) 8 else 4);
             const handle = readIntAt(u16, raw, if (is_64) 12 else 8);
             s_state.last_status = status;
             if (status == 0) {
@@ -269,7 +269,7 @@ fn gapEventCb(event_opt: ?*BleGapEvent, arg: ?*anyopaque) callconv(.c) c_int {
         BLE_GAP_EVENT_DISCONNECT => {
             s_state.connected = false;
             s_state.advertising = false;
-            s_state.last_status = readIntAt(c_int, raw, if (is_64) 8 else 4);
+            s_state.last_status = readIntAt(i32, raw, if (is_64) 8 else 4);
             s_state.conn_handle = readIntAt(u16, raw, if (is_64) 44 else 40);
             s_state.disconnect_count +%= 1;
             emitNotify(.disconn);
@@ -317,7 +317,7 @@ fn onSync() callconv(.c) void {
     startAdvertising();
 }
 
-fn onReset(reason: c_int) callconv(.c) void {
+fn onReset(reason: i32) callconv(.c) void {
     s_state.synced = false;
     s_state.advertising = false;
     s_state.connected = false;

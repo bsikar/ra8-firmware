@@ -31,8 +31,8 @@ pub const FwOs = rtos.FwOsRuntime(compat_cfg);
 pub const Sem = rtos.Semaphore(compat_cfg);
 pub const EvFlags = rtos.EventFlags(compat_cfg);
 
-pub const ULONG = c_ulong;
-pub const UINT = c_uint;
+pub const ULONG = usize;
+pub const UINT = u32;
 pub const CHAR = u8;
 pub const UCHAR = u8;
 
@@ -782,8 +782,8 @@ pub export fn _tx_thread_system_preempt_check() callconv(.c) void {}
 
 pub export fn _tx_thread_timeout(_: ULONG) callconv(.c) void {}
 
-const sync_impl = @import("tx_compat_sync.zig");
-const pool_impl = @import("tx_compat_pool.zig");
+const sync_impl = @import("runtime_sync.zig");
+const pool_impl = @import("runtime_pool.zig");
 
 comptime {
     _ = sync_impl;
@@ -828,9 +828,9 @@ test {
 }
 
 const unit_tests = struct {
-    const tx = @import("tx_compat.zig");
+    const tx = @import("runtime.zig");
 
-    test "tx_compat mutex recursive pre-scheduler and started" {
+    test "rtos_runtime mutex recursive pre-scheduler and started" {
         tx.resetForTest();
         var m: tx.TxMutex = .{};
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_mutex_create(&m, null, 1, @sizeOf(tx.TxMutex)));
@@ -842,7 +842,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_mutex_delete(&m));
     }
 
-    test "tx_compat semaphore ceiling put and info" {
+    test "rtos_runtime semaphore ceiling put and info" {
         tx.resetForTest();
         var s: tx.TxSemaphore = .{};
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_semaphore_create(&s, null, 1, @sizeOf(tx.TxSemaphore)));
@@ -859,7 +859,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_semaphore_delete(&s));
     }
 
-    test "tx_compat event flags AND/OR set/clear" {
+    test "rtos_runtime event flags AND/OR set/clear" {
         tx.resetForTest();
         var g: tx.TxEventFlagsGroup = .{};
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_event_flags_create(&g, null, @sizeOf(tx.TxEventFlagsGroup)));
@@ -876,7 +876,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_delete(&g));
     }
 
-    test "tx_compat queue send front_send receive flush" {
+    test "rtos_runtime queue send front_send receive flush" {
         tx.resetForTest();
         var q: tx.TxQueue = .{};
         var buf: [6]tx.ULONG = @splat(0);
@@ -906,7 +906,7 @@ const unit_tests = struct {
         g_timer_hits += @intCast(arg);
     }
 
-    test "tx_compat timers periodic and deactivate" {
+    test "rtos_runtime timers periodic and deactivate" {
         tx.resetForTest();
         g_timer_hits = 0;
         var t: tx.TxTimer = .{};
@@ -926,7 +926,7 @@ const unit_tests = struct {
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_timer_delete(&t));
     }
 
-    test "tx_compat byte pool coalesce and block pool" {
+    test "rtos_runtime byte pool coalesce and block pool" {
         tx.resetForTest();
         var heap: [2048]u8 align(16) = @splat(0);
         var bp: tx.TxBytePool = .{};
