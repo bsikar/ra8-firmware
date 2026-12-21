@@ -205,7 +205,9 @@ fn internalEmitAttrs(base: [*]const u8, hdr: wire.BookHeader, node: *const BookN
     const attrs = bookAttrs(base, hdr);
     var i: u16 = 0;
     while (i < node.attr_count) : (i += 1) {
-        const a = &attrs[node.first_attr + i];
+        const aidx = std.math.add(u32, node.first_attr, i) catch return false;
+        if (aidx >= hdr.attr_count) return false;
+        const a = &attrs[aidx];
         const ok = internalEmit(out, cap, pos, " ") and
             internalEmitCstr(out, cap, pos, bookString(base, hdr, a.name_off)) and
             internalEmit(out, cap, pos, "=\"") and
@@ -275,6 +277,7 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
         if (e.value == k_book_nil) {
             continue;
         }
+        if (e.value >= hdr.node_count) return false;
         const node = &nodes[e.value];
         if (sp >= k_book_xhtml_stack) {
             return false;
@@ -378,6 +381,7 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
         if (n == k_book_nil) {
             continue;
         }
+        if (n >= hdr.node_count) return false;
         const node = &nodes[n];
         if (sp >= k_book_xhtml_stack) {
             return false;

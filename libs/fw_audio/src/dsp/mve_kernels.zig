@@ -219,7 +219,7 @@ pub const Biquad4ChQ31Vec = struct {
         const a1: Vec4i64 = @splat(@as(i64, self.coeffs.a1));
         const a2: Vec4i64 = @splat(@as(i64, self.coeffs.a2));
         const fb: u6 = @as(u6, self.coeffs.frac_bits);
-        const half: Vec4i64 = @splat(@as(i64, 1) << (fb - 1));
+        const half: Vec4i64 = @splat(if (fb == 0) @as(i64, 0) else @as(i64, 1) << (fb - 1));
         const shift: @Vector(4, u6) = @splat(fb);
 
         var z1 = self.z1;
