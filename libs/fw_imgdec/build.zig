@@ -69,29 +69,6 @@ pub fn build(b: *std.Build) void {
     library.root_module.pic = true;
     b.installArtifact(library);
 
-    const stb_specs = [_]struct { name: []const u8, mod: []const u8, src: []const u8 }{
-        .{ .name = "fw_imgdec_stb", .mod = "stb_image_compat", .src = "src/codec/stb_image_compat.zig" },
-        .{ .name = "fw_imgdec_stb_residual", .mod = "stb_image_residual_compat", .src = "src/codec/stb_image_residual_compat.zig" },
-    };
-    for (stb_specs) |spec| {
-        const stb_mod = b.addModule(spec.mod, .{
-            .root_source_file = b.path(spec.src),
-            .target = target,
-            .optimize = optimize,
-            .pic = true,
-        });
-        stb_mod.addImport("fw_imgdec", codec_mod);
-        const stb_lib = b.addLibrary(.{
-            .name = spec.name,
-            .linkage = .static,
-            .root_module = stb_mod,
-        });
-        stb_lib.bundle_compiler_rt = stb_lib.root_module.resolved_target.?.result.os.tag != .freestanding;
-        stb_lib.link_function_sections = true;
-        stb_lib.link_data_sections = true;
-        b.installArtifact(stb_lib);
-    }
-
     const test_step = b.step("test", "Run Zig fw_imgdec tests");
 
     const unit_sources = [_][]const u8{
@@ -156,20 +133,6 @@ pub fn build(b: *std.Build) void {
     arm_lib.bundle_compiler_rt = false;
     const freestanding_step = b.step("freestanding-check", "Verify Cortex-M85 thumb-freestanding-eabihf compilation");
     freestanding_step.dependOn(&arm_lib.step);
-    const arm_stb = b.createModule(.{
-        .root_source_file = b.path("src/codec/stb_image_compat.zig"),
-        .target = arm_target,
-        .optimize = .ReleaseSmall,
-    });
-    arm_stb.addImport("fw_imgdec", arm_codec_mod);
-    const arm_stb_lib = b.addLibrary(.{
-        .name = "fw_imgdec_stb_m85",
-        .linkage = .static,
-        .root_module = arm_stb,
-    });
-    arm_stb_lib.bundle_compiler_rt = false;
-    freestanding_step.dependOn(&arm_stb_lib.step);
-
     const codec_test_roots = [_][]const u8{
         "tests/codec/scratch_test.zig",
         "tests/codec/inflate_test.zig",

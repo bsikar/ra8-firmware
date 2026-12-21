@@ -18,6 +18,7 @@
 //! @since 0.1.0
 
 const std = @import("std");
+const codec = @import("fw_imgdec_codec");
 
 // ---- Error codes (ra8_err; ra8_err_t is a plain
 // ---- c_int in the C ABI, so these mirror the C enumerators) ----
@@ -67,11 +68,6 @@ comptime {
 }
 
 // ---- Extern seam: the decode stack stays C ----
-
-// stb_image (apps/shared_libs/third_party/stb/stb_image.h).
-extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8;
-extern fn stbi_failure_reason() callconv(.c) ?[*:0]const u8;
-extern fn stbi_image_free(retval_from_stbi_load: *anyopaque) callconv(.c) void;
 
 // fw_imgdec fabric (libs/fw_imgdec).
 extern fn fw_imgdec_dims(bytes: [*]const u8, byte_count: u32, out: *Ra8ImgdecGeom) callconv(.c) c_int;
@@ -204,31 +200,28 @@ pub fn internalDstOk(req: *const Ra8ImgdecReq, rows: u32, packed_row: u32, out_n
     return k_ra8_ok;
 }
 
-/// Copy stb's packed surface into the caller's (possibly padded) one.
-fn internalCopyRows(pixels: [*]const u8, dst: [*]u8, stride: u32, rows: u32, packed_row: u32) void {
-    var y: u32 = 0;
-    while (y < rows) : (y += 1) {
-        const dst_row = dst + @as(usize, y) * @as(usize, stride);
-        const src_row = pixels + @as(usize, y) * @as(usize, packed_row);
-        @memcpy(dst_row[0..packed_row], src_row[0..packed_row]);
-    }
+fn mapCodecErr(err: codec.DecodeError) c_int {
+    return switch (err) {
+        error.OutOfScratch => k_ra8_err_no_mem,
+        error.DestinationTooSmall, error.InvalidDimensions => k_ra8_err_invalid_size,
+        else => k_ra8_err_not_supported,
+    };
 }
 
-/// Map a failed stb decode to the closest ra8_err_t. stbi_load_from_memory()
-/// returns one null pointer for two quite different events: the arena ran
-/// out mid-decode, or the body is corrupt. The reason string is the only
-/// thing that tells them apart, and the distinction matters to a
-/// consumer: a shortage is fixed by handing the binder a bigger arena, a
-/// corrupt body never is. Same classification ra8_img_decode_blit() has
-/// always done, applied at the seam instead of inside the blit.
-fn internalDecodeFail() c_int {
-    const reason = stbi_failure_reason();
-    if (reason) |r| {
-        if (std.mem.indexOf(u8, std.mem.span(r), "outofmem") != null) {
-            return k_ra8_err_no_mem;
-        }
-    }
-    return k_ra8_err_not_supported;
+const RowCopyCtx = struct {
+    dst: [*]u8,
+    stride: usize,
+    height: u32,
+    packed_row: usize,
+    cap: usize,
+};
+
+fn copyDecodedRow(raw_ctx: ?*anyopaque, row_y: u32, row: []const u8) codec.DecodeError!void {
+    const ctx: *RowCopyCtx = @ptrCast(@alignCast(raw_ctx.?));
+    if (row_y >= ctx.height) return error.CorruptData;
+    const off = @as(usize, row_y) * ctx.stride;
+    if (row.len != ctx.packed_row or off + ctx.packed_row > ctx.cap) return error.DestinationTooSmall;
+    @memcpy(ctx.dst[off .. off + ctx.packed_row], row);
 }
 
 pub const TailSlice = struct {
@@ -326,30 +319,43 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Ra8ImgdecReq, out: *Ra8ImgdecIma
         return k_ra8_err_no_mem;
     };
 
-    var sx: c_int = 0;
-    var sy: c_int = 0;
-    var comp: c_int = 0;
-    ra8_img_arena_bind(&carved.tail);
-    const pixels = stbi_load_from_memory(req.bytes.?, @intCast(req.byte_count), &sx, &sy, &comp, @intCast(bpp));
-    if (pixels == null) {
-        const why = internalDecodeFail();
+    const px_fmt: codec.PixelFormat = switch (bpp) {
+        1 => .gray8,
+        3 => .rgb888,
+        4 => .rgba8888,
+        else => {
+            internalReleaseTail(arena, carved.tail_off, &carved.tail);
+            return k_ra8_err_not_supported;
+        },
+    };
+    const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
+    var scratch = codec.ScratchArena.init(carved.tail.base.?[0..carved.tail.cap]);
+    var row_ctx = RowCopyCtx{
+        .dst = req.dst.?,
+        .stride = stride,
+        .height = src_h,
+        .packed_row = packed_row,
+        .cap = req.dst_bytes,
+    };
+    const info = codec.decodeRowsSelected(
+        req.bytes.?[0..req.byte_count],
+        &scratch,
+        .{ .pixel_format = px_fmt },
+        .{ .ctx = &row_ctx, .on_row = copyDecodedRow },
+        false,
+    ) catch |err| {
+        carved.tail.high_water = scratch.high_water;
         internalReleaseTail(arena, carved.tail_off, &carved.tail);
-        logErr("decode: stb refused the image");
-        return why;
-    }
+        logErr("decode: fw_imgdec refused the image");
+        return mapCodecErr(err);
+    };
+    carved.tail.high_water = scratch.high_water;
+    internalReleaseTail(arena, carved.tail_off, &carved.tail);
 
-    if ((sx != @as(c_int, @intCast(src_w))) or (sy != @as(c_int, @intCast(src_h)))) {
-        stbi_image_free(@ptrCast(pixels.?));
-        internalReleaseTail(arena, carved.tail_off, &carved.tail);
+    if (info.width != src_w or info.height != src_h) {
         logErr("decode: decoded geometry disagrees with the header");
         return k_ra8_err_validation_failed;
     }
-
-    const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
-    internalCopyRows(pixels.?, req.dst.?, stride, src_h, packed_row);
-
-    stbi_image_free(@ptrCast(pixels.?));
-    internalReleaseTail(arena, carved.tail_off, &carved.tail);
 
     out.width_px = src_w;
     out.height_px = src_h;
@@ -357,7 +363,8 @@ fn internalDecode(ctx: ?*anyopaque, req: *const Ra8ImgdecReq, out: *Ra8ImgdecIma
     out.used_bytes = need;
     out.format = req.format;
     out.pixel = req.want;
-    out.had_alpha = (comp == k_stbdec_alpha_g) or (comp == k_stbdec_alpha_c);
+    const compat_comp: u32 = if (info.format == .gif) 4 else info.components;
+    out.had_alpha = (compat_comp == k_stbdec_alpha_g) or (compat_comp == k_stbdec_alpha_c);
     return k_ra8_ok;
 }
 

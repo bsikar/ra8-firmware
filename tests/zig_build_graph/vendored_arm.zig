@@ -236,9 +236,6 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "fw_jof") or hasLib(libraries, "fw_rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_compress", .artifact = "fw_compress" });
     }
-    if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec_stb" });
-    }
     if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_epub")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" });
     }

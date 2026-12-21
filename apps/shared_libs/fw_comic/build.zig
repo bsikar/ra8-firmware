@@ -128,7 +128,6 @@ pub fn build(b: *std.Build) void {
         const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");
         const imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
         const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
-        const imgdec_stb_lib = imgdec_dep.artifact("fw_imgdec_stb");
         const mem_lib = b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
         const unarch_fx_mod = b.createModule(.{
             .root_source_file = b.path("../fw_unarch/tests/unarch_xz_fixture.zig"),
@@ -175,7 +174,6 @@ pub fn build(b: *std.Build) void {
             smod.linkLibrary(epub_miniz_lib);
             smod.linkLibrary(cdep.artifact("miniz_archive"));
             smod.linkLibrary(imgdec_lib);
-            smod.linkLibrary(imgdec_stb_lib);
             smod.linkLibrary(mem_lib);
             smod.linkLibrary(unarch_dep.artifact("unarch_tar"));
             smod.linkLibrary(unarch_dep.artifact("unarch_io"));

@@ -55,9 +55,6 @@
     "tests/codec/png_test.zig",
     "tests/codec/scratch_test.zig",
     "src/codec/gif.zig",
-    "src/codec/stb_image_compat.zig",
-    "src/codec/stb_image_compat_core.zig",
-    "src/codec/stb_image_residual_compat.zig",
     "tests/codec/gif_test.zig",
     "tests/codec/adversarial_oom_test.zig"
   ],

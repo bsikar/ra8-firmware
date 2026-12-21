@@ -69,24 +69,6 @@ export fn fw_imgdec_mux_decode(
     return k_ra8_err_not_supported_u16;
 }
 
-export fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8 {
-    _ = buffer;
-    _ = len;
-    _ = x;
-    _ = y;
-    _ = channels_in_file;
-    _ = desired_channels;
-    return null;
-}
-
-export fn stbi_failure_reason() callconv(.c) ?[*:0]const u8 {
-    return null;
-}
-
-export fn stbi_image_free(retval_from_stbi_load: *anyopaque) callconv(.c) void {
-    _ = retval_from_stbi_load;
-}
-
 export fn ra8_img_arena_bind(arena: *anyopaque) callconv(.c) void {
     _ = arena;
 }

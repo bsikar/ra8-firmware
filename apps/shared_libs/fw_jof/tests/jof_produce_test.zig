@@ -12,8 +12,7 @@ const ja = jof.c_abi;
 const fw_imgdec = @import("fw_imgdec");
 const fw_jpeg = @import("fw_jpeg");
 const k_ra8_jpeg_sw_quality_high: u8 = 90;
-extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8;
-extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
+fn discardRow(_: ?*anyopaque, _: u32, _: []const u8) fw_imgdec.codec.DecodeError!void {}
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
@@ -342,17 +341,16 @@ test "internal_produce: PNG colour types 0/2/3/3+tRNS/4/6, filtered rows, parity
 
     for (cases) |tc| {
         try internalPngBuild(k_t_png_w, k_t_png_h, tc.ct, tc.trns, true);
-        var arena = fw_imgdec.Scratch{ .base = &s_stb_arena, .cap = s_stb_arena.len };
-        fw_imgdec.arena_hooks.bind(&arena);
-        var sw: c_int = 0;
-        var sh: c_int = 0;
-        var sc: c_int = 0;
-        const px = stbi_load_from_memory(&s_src, @intCast(s_src_len), &sw, &sh, &sc, 0);
-        try testing.expect(px != null);
-        try testing.expectEqual(@as(c_int, @intCast(k_t_png_w)), sw);
-        try testing.expectEqual(@as(c_int, @intCast(k_t_png_h)), sh);
-        stbi_image_free(px);
-        fw_imgdec.arena_hooks.unbind();
+        var scratch = fw_imgdec.codec.ScratchArena.init(&s_stb_arena);
+        const decoded_info = try fw_imgdec.codec.decodeRowsSelected(
+            s_src[0..s_src_len],
+            &scratch,
+            .{ .pixel_format = .rgba8888 },
+            .{ .ctx = null, .on_row = discardRow },
+            true,
+        );
+        try testing.expectEqual(@as(u32, @intCast(k_t_png_w)), decoded_info.width);
+        try testing.expectEqual(@as(u32, @intCast(k_t_png_h)), decoded_info.height);
 
         var info = std.mem.zeroes(jt.jof_info_t);
         try testing.expectEqual(jt.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, jt.k_jof_codec_deflate, 0, &info));
