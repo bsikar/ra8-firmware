@@ -39,19 +39,19 @@ pub const TilePrefetchReq = fw_mem.tile_cache.PrefetchReq;
 
 pub const RealSeams = struct {
     pub fn tileCacheGet(tc: ?*TileCache, key: ?*const TileKey, out_tile: ?*Tile) Err {
-        return @fromBackingInt(@intCast(fw_mem.abi.fw_tile_cache_get(tc, key, out_tile)));
+        return Err.fromCode(fw_mem.abi.fw_tile_cache_get(tc, key, out_tile));
     }
 
     pub fn tileCachePut(tc: ?*TileCache, pixels: ?[*]const u8) Err {
-        return @fromBackingInt(@intCast(fw_mem.abi.fw_tile_cache_put(tc, pixels)));
+        return Err.fromCode(fw_mem.abi.fw_tile_cache_put(tc, pixels));
     }
 
     pub fn tileCachePrefetchPan(tc: ?*TileCache, req: ?*const TilePrefetchReq, out_warmed: ?*u16) Err {
-        return @fromBackingInt(@intCast(fw_mem.abi.fw_tile_cache_prefetch_pan(tc, req, out_warmed)));
+        return Err.fromCode(fw_mem.abi.fw_tile_cache_prefetch_pan(tc, req, out_warmed));
     }
 
     pub fn tileRectOfPixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*TileRect) Err {
-        return @fromBackingInt(@intCast(fw_mem.abi.ra8_tile_rect_of_pixels(px, py, pw, ph, tile_w, tile_h, tile_cols, tile_rows, out)));
+        return Err.fromCode(fw_mem.abi.ra8_tile_rect_of_pixels(px, py, pw, ph, tile_w, tile_h, tile_cols, tile_rows, out));
     }
 };
 
@@ -191,8 +191,8 @@ pub fn For(comptime Seams: type) type {
             const exp_h = if (org_y + ts.tile_h > ts.height) ts.height - org_y else ts.tile_h;
             // Decision: a tile that did not decode to the declared gray8 geometry is
             // a format mismatch, not a picture (2 conditions).
-            if (@as(u32, tile.width) != exp_w or @as(u32, tile.height) != exp_h) {
-                _ = Seams.tileCachePut(ts.cache, tile.pixels);
+            if (tile.pixels == null or @as(u32, tile.width) != exp_w or @as(u32, tile.height) != exp_h) {
+                if (tile.pixels != null) _ = Seams.tileCachePut(ts.cache, tile.pixels);
                 logErr("tile decoded to an unexpected extent (wrong bpp or geometry)");
                 return .invalid_size;
             }
@@ -205,9 +205,9 @@ pub fn For(comptime Seams: type) type {
         /// stays inside the project's nesting bar; behaviourally it is the inner
         /// loop, unchanged.
         fn walkTileRow(ts: *TileSrc, ty: u16, tx0: u16, tx1: u16, span: Span, out: [*]u8, stride: u32) Err {
-            var tx = tx0;
+            var tx: u32 = tx0;
             while (tx <= tx1) : (tx += 1) {
-                const e = tileFetch(ts, tx, ty, span, out, stride);
+                const e = tileFetch(ts, @intCast(tx), ty, span, out, stride);
                 if (e != .ok) {
                     logErr("tile copy");
                     return e;
@@ -222,9 +222,9 @@ pub fn For(comptime Seams: type) type {
         /// pin count never exceeds one and a cache smaller than the rectangle
         /// degrades to re-decoding rather than to a no_mem error.
         fn walkTiles(ts: *TileSrc, tiles: *const TileRect, span: Span, out: [*]u8, stride: u32) Err {
-            var ty = tiles.ty0;
+            var ty: u32 = tiles.ty0;
             while (ty <= tiles.ty1) : (ty += 1) {
-                const e = walkTileRow(ts, ty, tiles.tx0, tiles.tx1, span, out, stride);
+                const e = walkTileRow(ts, @intCast(ty), tiles.tx0, tiles.tx1, span, out, stride);
                 if (e != .ok) {
                     logErr("tile row");
                     return e;
@@ -247,7 +247,7 @@ pub fn For(comptime Seams: type) type {
                 return .invalid_arg;
             }
             // Decision: the rectangle must lie wholly inside the bound image.
-            if (x + w > ts.width or y + h > ts.height) {
+            if (@as(u64, x) + @as(u64, w) > @as(u64, ts.width) or @as(u64, y) + @as(u64, h) > @as(u64, ts.height)) {
                 logErr("read rect leaves the bound image");
                 return .out_of_range;
             }
@@ -272,8 +272,8 @@ pub fn For(comptime Seams: type) type {
                 logErr("image extent and tile edges must all be non-zero");
                 return .invalid_arg;
             }
-            const cols = (width + tile_w - 1) / tile_w;
-            const rows = (height + tile_h - 1) / tile_h;
+            const cols: u64 = (@as(u64, width) + @as(u64, tile_w) - 1) / @as(u64, tile_w);
+            const rows: u64 = (@as(u64, height) + @as(u64, tile_h) - 1) / @as(u64, tile_h);
             // Decision: the derived grid must fit the cache key's 16-bit tile
             // indices.
             if (cols > std.math.maxInt(u16) or rows > std.math.maxInt(u16)) {

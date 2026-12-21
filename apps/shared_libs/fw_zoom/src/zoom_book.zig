@@ -38,10 +38,10 @@ fn logErr(comptime msg: [:0]const u8) void {
 
 pub const RealSeams = struct {
     pub fn bookSrcImage(src: ?*const anyopaque, idx: u32, out_img: ?*BookImage) Err {
-        return @fromBackingInt(@intCast(book.book_src_image(@ptrCast(@alignCast(src)), idx, out_img)));
+        return Err.fromCode(book.book_src_image(@ptrCast(@alignCast(src)), idx, out_img));
     }
     pub fn bookSrcImageRect(src: ?*const anyopaque, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) Err {
-        return @fromBackingInt(@intCast(book.book_src_image_rect(@ptrCast(@alignCast(src)), img, x, y, w, h, out, out_stride)));
+        return Err.fromCode(book.book_src_image_rect(@ptrCast(@alignCast(src)), img, x, y, w, h, out, out_stride));
     }
 };
 

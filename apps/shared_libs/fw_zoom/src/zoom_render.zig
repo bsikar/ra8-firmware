@@ -51,11 +51,11 @@ const Axis = zoom.Axis;
 
 pub const RealSeams = struct {
     pub fn ditherGray8ToGray4Tone(map: ?*const ToneMap, src: [*]const u8, w: i32, h: i32, origin_x: i32, origin_y: i32, out: [*]u8, out_cap: u32, out_size: *u32) Err {
-        return @fromBackingInt(@intCast(fw_gfx.abi.fw_gfx_dither_gray8_to_gray4_tone(map, src, w, h, origin_x, origin_y, out, out_cap, out_size)));
+        return Err.fromCode(fw_gfx.abi.fw_gfx_dither_gray8_to_gray4_tone(map, src, w, h, origin_x, origin_y, out, out_cap, out_size));
     }
 
     pub fn blitGray4Zoom(src: [*]const u8, src_w: i32, src_h: i32, sx: i32, sy: i32, sw: i32, sh: i32, zoom_val: i32, dst_x: i32, dst_y: i32) Err {
-        return @fromBackingInt(@intCast(fw_gfx.abi.fw_gfx_blit_gray4_zoom(src, src_w, src_h, sx, sy, sw, sh, zoom_val, dst_x, dst_y)));
+        return Err.fromCode(fw_gfx.abi.fw_gfx_blit_gray4_zoom(src, src_w, src_h, sx, sy, sw, sh, zoom_val, dst_x, dst_y));
     }
 };
 
@@ -87,12 +87,12 @@ fn logErr(comptime msg: [:0]const u8) void {
 /// on a paged source IS the diagnostic.
 fn logErrVal(comptime prefix: [:0]const u8, value: u32) void {
     var buf: [96]u8 = undefined;
-    const msg = std.fmt.bufPrint(&buf, prefix ++ "{d}", .{value}) catch {
+    const msg = std.fmt.bufPrint(buf[0 .. buf.len - 1], prefix ++ "{d}", .{value}) catch {
         logErr(prefix);
         return;
     };
     buf[msg.len] = 0;
-    emitLog(@ptrCast(msg.ptr));
+    emitLog(@ptrCast(&buf));
 }
 
 /// Fixed arguments of the per-strip packed-gray4 blit (zoom_blit_t). The
@@ -230,7 +230,7 @@ pub fn For(comptime Seams: type) type {
                 rows,
                 blit_native,
                 v.dst.x,
-                v.dst.y + top,
+                v.dst.y +| top,
             );
         }
 
@@ -267,12 +267,20 @@ pub fn For(comptime Seams: type) type {
                 return ready;
             }
             const view = v.?;
+            if (view.scale == 0) {
+                logErr("view has zero scale");
+                return .invalid_state;
+            }
+            if (view.scratch.row == null or view.scratch.strip == null or view.scratch.packed_buf == null) {
+                logErr("view scratch buffer missing");
+                return .null_ptr;
+            }
             const ax = zoom.axis(view.anchor_x, view.dst.w, @as(i32, view.scale), @as(i32, @intCast(view.src.width)));
 
             const rows_max: i32 = view.strip_rows;
             var cached_sy: i32 = -1;
             var top: i32 = 0;
-            while (top < view.dst.h) : (top += rows_max) {
+            while (top < view.dst.h) {
                 var rows: i32 = view.dst.h - top;
                 if (rows > rows_max) {
                     rows = rows_max;
@@ -282,6 +290,8 @@ pub fn For(comptime Seams: type) type {
                     logErr("strip emit");
                     return emit_err;
                 }
+                if (rows >= view.dst.h - top) break;
+                top += rows;
             }
             return .ok;
         }

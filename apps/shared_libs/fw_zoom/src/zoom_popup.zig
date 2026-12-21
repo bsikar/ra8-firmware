@@ -41,11 +41,11 @@ pub const RealSeams = struct {
     pub const blitGray4Zoom = render.RealSeams.blitGray4Zoom;
 
     pub fn gfxRect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) Err {
-        return @fromBackingInt(@intCast(fw_gfx.abi.fw_gfx_rect(x, y, w, h, color, filled)));
+        return Err.fromCode(fw_gfx.abi.fw_gfx_rect(x, y, w, h, color, filled));
     }
 
     pub fn gfxTextOutFace(x: i32, y: i32, str: [*:0]const u8, face: u8, fg: u32, bg: u32) Err {
-        return @fromBackingInt(@intCast(fw_gfx.abi.fw_gfx_text_out_face(x, y, str, face, fg, bg)));
+        return Err.fromCode(fw_gfx.abi.fw_gfx_text_out_face(x, y, str, face, fg, bg));
     }
 };
 
