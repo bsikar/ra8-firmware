@@ -234,7 +234,7 @@ pub const levelx = Middleware{
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{
-        "libs/fw_fw_arch_armv8m/inc",
+        "libs/fw_arch_armv8m/inc",
         "arch",
         "libs/fw_core/inc",
         "libs/ra8_soc/inc",

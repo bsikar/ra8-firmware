@@ -337,7 +337,7 @@ def _selftest_shared_libs_zig_archive_provenance(
     arch_lib = build / "zig" / "fw_arch_armv8m" / "cortex_m85+fp_armv8d16sp" / "lib"
     arch_lib.mkdir(parents=True)
     (arch_lib / "libfw_arch_armv8m.a").write_bytes(b"archive")
-    arch_member = "zig/fw_fw_arch_armv8m/cortex_m85+fp_armv8d16sp/lib/libfw_arch_armv8m.a(fw_arch_armv8m_zcu.o)"
+    arch_member = "zig/fw_arch_armv8m/cortex_m85+fp_armv8d16sp/lib/libfw_arch_armv8m.a(fw_arch_armv8m_zcu.o)"
     arch_map = f"Memory Map\n .text.zig 0x02000000 0x10 {arch_member}\n"
     if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"] != {
         "libfw_arch_armv8m.a"
