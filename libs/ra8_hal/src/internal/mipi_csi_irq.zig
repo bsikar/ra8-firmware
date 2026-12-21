@@ -216,8 +216,6 @@ pub fn setVirtualChannels(s: *State, csi: anytype, vc_mask: u16) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const irq = @This();
 

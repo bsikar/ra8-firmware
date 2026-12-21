@@ -414,8 +414,6 @@ fn sliceBytes(caller: *const CallerV3, address: Word, len: u32) ?[]u8 {
     return ptr[0..len];
 }
 
-// --- tests ---
-
 test "version skew matrix validates major/minor compatibility" {
     try std.testing.expectEqual(SkewVerdict.compatible, checkVersionSkew(AbiVersion.v1_0, AbiVersion.v3_0));
     try std.testing.expectEqual(SkewVerdict.compatible, checkVersionSkew(AbiVersion.v2_0, AbiVersion.v3_0));

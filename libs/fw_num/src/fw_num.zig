@@ -25,8 +25,6 @@ pub export fn fw_num_decimal_to_binary64(
     return true;
 }
 
-// --- tests ---
-
 test {
     _ = @import("internal/big.zig");
     _ = @import("internal/binary64.zig");

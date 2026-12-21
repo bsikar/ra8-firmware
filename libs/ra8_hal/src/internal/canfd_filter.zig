@@ -63,8 +63,6 @@ pub fn set(hw: anytype, id: u16, accept_id: u32, mask: u32, dlc: u8) Error!u16 {
     return 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

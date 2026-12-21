@@ -194,8 +194,6 @@ pub const vtable: blockdev.Iface = .{
     .sync = &ifaceSync,
 };
 
-// --- tests ---
-
 test "RP2350 Flash adapter enforces NOR erase-before-write and blockdev caps" {
     var backing: [8192]u8 = undefined;
     var flash = try FlashDevice.initMemory(&backing);

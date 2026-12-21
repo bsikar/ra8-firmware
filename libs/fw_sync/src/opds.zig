@@ -888,8 +888,6 @@ fn isXmlWs(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\r' or c == '\n';
 }
 
-// --- tests ---
-
 test "parseFeed classifies navigation feed with OpenSearch and pagination links" {
     const xml =
         \\<?xml version="1.0" encoding="UTF-8"?>

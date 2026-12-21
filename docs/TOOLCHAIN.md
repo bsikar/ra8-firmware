@@ -103,8 +103,8 @@ Zig `compiler_rt`, and `tests/zig_build_graph/elf_tool.zig`).
 
 `.clang-format` and `.clangd` were retired with the zero-`.h` pure-Zig cutoff.
 `zig fmt --check` is the sole source formatter for first-party code. Production
-line limits (1,000 lines max, excluding inline unit tests beneath the strict
-column-0 `// --- tests ---` marker) are enforced by
+line limits (1,000 lines max, excluding inline unit tests and private helpers
+at or below the first column-0 `test` block) are enforced by
 `scripts/checks/check_file_size.py`.
 
 ### 3.3 zig: pinned at 0.17.0

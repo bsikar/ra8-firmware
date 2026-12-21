@@ -56,8 +56,6 @@ pub fn resolve(bit_depth: u8, out: *Words) u32 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const audio_word = @This();
 

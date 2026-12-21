@@ -40,8 +40,6 @@ pub fn sendPayload(tx: anytype, dt: u8, payload: ?[*]const u8, len: u16) u16 {
     return tx.long(dt, vc0, payload, len, true);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cmd = @This();
 

@@ -50,8 +50,6 @@ pub fn waits(mode: u8) bool {
     return mode == opc_config or mode == opc_disable;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const life = @This();
 

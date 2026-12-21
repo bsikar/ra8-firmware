@@ -30,8 +30,6 @@ pub fn exitStop(hw: anytype, rcr2: *volatile u8) void {
     waitBit(hw, rcr2, rcr2_start, rcr2_start);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const s = @This();
 

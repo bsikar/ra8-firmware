@@ -57,8 +57,6 @@ pub fn fdcfgValue(old: u32, cfg: Cfg) u32 {
     return value;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const tdc = @This();
 

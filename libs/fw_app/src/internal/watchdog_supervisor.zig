@@ -412,8 +412,6 @@ pub fn WatchdogSupervisor(comptime max_apps: usize, comptime crash_log_cap: usiz
     };
 }
 
-// --- tests ---
-
 test "watchdog timeout containment, exponential backoff, quarantine, and healthy isolation" {
     var sup = WatchdogSupervisor(4, 8).init(.{
         .initial_backoff_ms = 500,

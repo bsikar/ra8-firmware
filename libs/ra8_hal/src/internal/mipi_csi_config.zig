@@ -93,8 +93,6 @@ pub fn setLrte(csi: anytype, vlsien: u8, eotp_enable: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cfg = @This();
 

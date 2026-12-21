@@ -198,8 +198,6 @@ pub fn recvIso(hw: anytype, ch: u8, buf_opt: ?[*]u32, max: u16, out_opt: ?*u16) 
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const s = @This();
 

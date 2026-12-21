@@ -256,8 +256,6 @@ pub const TxPipeline = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "TxPipeline serializes indications and pipelines notifications" {

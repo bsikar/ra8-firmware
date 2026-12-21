@@ -54,6 +54,14 @@ pub fn build(b: *std.Build) void {
 
     // Host unit tests (`zig build test`)
     const test_step = b.step("test", "Run deterministic host RTOS and isolation unit tests");
+    const perf_harness_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/perf_harness.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(perf_harness_tests).step);
 
     const test_files = [_][]const u8{
         "tests/scheduler_test.zig",
@@ -63,7 +71,6 @@ pub fn build(b: *std.Build) void {
         "tests/pi_deadlock_stress_test.zig",
         "tests/mpu_fault_torture_test.zig",
         "tests/ipc_ring_soak_test.zig",
-        "tests/perf_harness_test.zig",
     };
 
     for (test_files) |path| {

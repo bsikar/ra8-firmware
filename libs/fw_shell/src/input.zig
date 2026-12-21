@@ -177,8 +177,6 @@ pub const InputDispatcher = struct {
     }
 };
 
-// --- tests ---
-
 test "hit registry prefers newest overlapping overlay region" {
     var disp = InputDispatcher{};
     disp.registerHit(.{ .x = 0, .y = 0, .w = 100, .h = 100 }, 1, 10);

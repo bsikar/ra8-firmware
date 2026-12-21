@@ -30,8 +30,6 @@ fn fuzzOne(data: []const u8) void {
     std.debug.assert(scratch.offset == 0);
 }
 
-// --- tests ---
-
 test "fw_webp_core corpus seeds replay safely with scratch arena rewind" {
     for (fuzz_corpus.fw_webp_core) |seed| {
         fuzzOne(seed);

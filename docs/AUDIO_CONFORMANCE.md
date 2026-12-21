@@ -17,7 +17,7 @@ All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
 |---|---|---|
 | Language purity | **100% first-party Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
 | Heap discipline | **Zero heap allocation** in all core decoders, DSP kernels, library indexers, sinks, and gapless sequencer | Caller-owned static buffers + freestanding compile checks |
-| Production file size | `<= 1,000` lines above strict col-0 `// --- tests ---` (no top-level `pub ` below marker) | `scripts/checks/check_file_size.py` |
+| Production file size | `<= 1,000` lines above the first col-0 `test` block (no top-level `pub ` below it) | `scripts/checks/check_file_size.py` |
 | Formatting & licensing | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
 | Freestanding target | Compiles cleanly for `thumb-freestanding-eabihf` (`cortex_m85+fp_armv8d16sp`) | `zig build-obj -target thumb-freestanding-eabihf -mcpu cortex_m85+fp_armv8d16sp` |
 | Hardware honesty | Physical silicon & emulator cycle numbers are **never fabricated**; unmeasured silicon items stay explicitly tagged **`Pending Physical Hardware`** (`ek_ra8d2_silicon_hil_pending`) | `MeasurementProvenance` enum + Section 8 checklist |

@@ -650,8 +650,6 @@ pub const GaplessSequencer = struct {
     }
 };
 
-// --- tests ---
-
 test "FLAC -> Opus -> MP3 -> AAC gapless transition achieves zero drops and smooth splice" {
     const sr: u32 = 48_000;
     const per_track: u64 = 1200;

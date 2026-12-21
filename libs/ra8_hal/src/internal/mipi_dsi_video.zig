@@ -196,8 +196,6 @@ pub fn setVideoTiming(dsi: anytype, timing: ?*const VideoTiming) u16 {
     return configure(dsi, &v);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const vd = @This();
 

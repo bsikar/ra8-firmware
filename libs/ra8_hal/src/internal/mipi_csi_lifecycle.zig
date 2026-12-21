@@ -207,8 +207,6 @@ pub fn stopReceive(csi: anytype) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const lc = @This();
 

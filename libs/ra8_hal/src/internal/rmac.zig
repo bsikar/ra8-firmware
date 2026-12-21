@@ -139,8 +139,6 @@ pub fn extractPrd(mpsm: u32) u16 {
     return @truncate((mpsm >> 16) & 0xFFFF);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rmac = @This();
 

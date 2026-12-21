@@ -238,8 +238,6 @@ fn busTransfer(
     return core.ok;
 }
 
-// --- tests ---
-
 test "DW_apb_i2c SCL timing computes valid standard and fast mode counts" {
     const fast = computeSclTiming(150_000_000, i2c.Speed.fast).?;
     try std.testing.expectEqual(@as(u16, 150), fast.hcnt);

@@ -59,8 +59,6 @@ comptime {
     _ = virtual_net;
 }
 
-// --- tests ---
-
 test {
     _ = packet_pool;
     _ = tcp_options;

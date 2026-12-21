@@ -77,8 +77,6 @@ pub fn readId(regs: anytype, out: *u32) u16 {
     return 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cmd = @This();
 

@@ -575,8 +575,6 @@ pub fn AlacDecoder(comptime max_ch_cfg: usize, comptime max_frame_cfg: usize) ty
 pub const StereoAlacDecoder = AlacDecoder(2, 4096);
 pub const StandardAlacDecoder = AlacDecoder(8, 4096);
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "parseMagicCookie parses raw 24-byte and MP4 alac box cookies" {

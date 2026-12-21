@@ -403,8 +403,6 @@ fn seqGe(a: u32, b: u32) bool {
     return seqDiff(a, b) >= 0;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "icbrt exact integer cube roots" {

@@ -84,8 +84,6 @@ pub fn dispatchEsr(status: *const Status, sink: anytype) u16 {
     return fired;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sec = @This();
 

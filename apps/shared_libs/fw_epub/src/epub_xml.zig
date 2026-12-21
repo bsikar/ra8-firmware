@@ -608,8 +608,6 @@ pub export fn priv_epub_xml_parse_opf(xml_bytes: ?[*]const u8, xml_len: usize, b
     return err;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 const test_container_xml =

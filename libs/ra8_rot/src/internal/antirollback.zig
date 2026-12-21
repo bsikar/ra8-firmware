@@ -99,8 +99,6 @@ pub fn commitArcFloor(backend: anytype, new_version: u32) u16 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ar = @This();
 

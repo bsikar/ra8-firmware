@@ -162,7 +162,6 @@ pub fn probe(dec: *const Handle, bytes: []const u8, out: *Geom) u16 {
     return Err.ok;
 }
 
-// --- tests ---
 const Iface = abi.Iface;
 
 const std = @import("std");

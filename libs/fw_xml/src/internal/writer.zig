@@ -173,8 +173,6 @@ pub const Writer = struct {
     }
 };
 
-// --- tests ---
-
 const writer = @This();
 
 const Harness = struct {

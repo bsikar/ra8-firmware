@@ -74,8 +74,6 @@ pub const Pool = struct {
     }
 };
 
-// --- tests ---
-
 const max_keys = 16;
 
 test "a fresh pool hands out every slot exactly once" {

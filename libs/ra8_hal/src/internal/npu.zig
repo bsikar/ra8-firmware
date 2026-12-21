@@ -311,8 +311,6 @@ pub fn waitIrq(ops: anytype, st: *const State) u16 {
     return hw_timeout;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const n = @This();
 

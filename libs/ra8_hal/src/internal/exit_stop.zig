@@ -19,8 +19,6 @@ pub const eswm = id(2, 30);
 /// MSTPD21 ADC16H.
 pub const adc16h = id(3, 21);
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

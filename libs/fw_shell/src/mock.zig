@@ -879,8 +879,6 @@ fn defaultBooks() [5]StoredBook {
     };
 }
 
-// --- tests ---
-
 test "mock platform serves all traits deterministically with zero heap" {
     var mock = MockPlatform.init();
     const b = mock.bundle();

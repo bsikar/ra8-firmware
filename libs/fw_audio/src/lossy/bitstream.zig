@@ -261,8 +261,6 @@ pub fn crc16MpegUpdateBytes(crc_in: u16, data: []const u8) u16 {
     return crc;
 }
 
-// --- tests ---
-
 test "BitReader and BitWriter round-trip arbitrary widths" {
     var buf: [16]u8 = undefined;
     var w = BitWriter.init(&buf);

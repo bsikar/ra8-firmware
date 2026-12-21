@@ -52,8 +52,6 @@ pub fn clearMaskValid(mask: u16) bool {
     return mask & ~status_all == 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctrl = @This();
 

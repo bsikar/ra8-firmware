@@ -112,8 +112,6 @@ pub fn signedMaterial(img_version: u32, digest: [Size.digest_bytes]u8) [@sizeOf(
     return combined;
 }
 
-// --- tests ---
-
 const rot = @This();
 
 fn signedTrailer(body_len: u32) rot.Trailer {

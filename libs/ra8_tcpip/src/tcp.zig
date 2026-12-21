@@ -945,8 +945,6 @@ pub const TcpManager = struct {
     }
 };
 
-// --- tests ---
-
 const tcp_wire = @import("tcp_wire.zig");
 const testing = std.testing;
 

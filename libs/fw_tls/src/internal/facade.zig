@@ -138,8 +138,6 @@ fn resetForTest() void {
     initialized = false;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 test {

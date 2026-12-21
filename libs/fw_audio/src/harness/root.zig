@@ -42,8 +42,6 @@ pub const FrameBudget = profiler.FrameBudget;
 pub const KernelComparison = profiler.KernelComparison;
 pub const ProfileReport = profiler.ProfileReport;
 
-// --- tests ---
-
 test {
     _ = sink;
     _ = sink_adapters;

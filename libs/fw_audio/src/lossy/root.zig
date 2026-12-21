@@ -25,8 +25,6 @@ pub const mp4 = @import("mp4.zig");
 pub const aac_tables = @import("aac_tables.zig");
 pub const aac = @import("aac.zig");
 
-// --- tests ---
-
 test {
     std.testing.refAllDecls(@This());
 }

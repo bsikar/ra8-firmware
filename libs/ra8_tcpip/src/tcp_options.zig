@@ -201,8 +201,6 @@ pub fn encode(out: []u8, opts: Options) types.Error!usize {
     return aligned;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "tcp_options round-trip SYN options (MSS + WScale + SACK-Perm + TS)" {

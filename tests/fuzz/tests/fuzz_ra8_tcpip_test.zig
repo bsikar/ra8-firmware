@@ -94,8 +94,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzStackIngress(data);
 }
 
-// --- tests ---
-
 test "ra8_tcpip corpus seeds replay safely across all protocol layers" {
     for (fuzz_corpus.ra8_tcpip) |seed| {
         fuzzOne(seed);

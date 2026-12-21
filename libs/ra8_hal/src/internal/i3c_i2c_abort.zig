@@ -20,8 +20,6 @@ pub fn run(bus: anytype, bie: *volatile u32, ntie: *volatile u32, bus_held: *boo
     bus_held.* = false;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const a = @This();
 

@@ -185,8 +185,6 @@ pub fn Smbus(comptime Bus: type) type {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sm = @This();
 

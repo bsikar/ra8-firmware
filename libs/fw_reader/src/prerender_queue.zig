@@ -438,8 +438,6 @@ pub const PrefetchPlanner = struct {
 /// Default dual-core mailbox sized for compact EK-RA8D2 shared SRAM (4 x 16 KiB staging = 64 KiB).
 pub const CompactPrerenderMailbox = PrerenderMailbox(16, 4, 16 * 1024);
 
-// --- tests ---
-
 const adapters = @import("adapters.zig");
 
 test "SpscRing push/pop ordering and wraparound" {

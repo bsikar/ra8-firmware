@@ -37,8 +37,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzZip(data);
 }
 
-// --- tests ---
-
 test "fw_deflate corpus seeds replay safely across deflate, zlib, gzip, and zip" {
     for (fuzz_corpus.fw_deflate) |seed| {
         fuzzOne(seed);

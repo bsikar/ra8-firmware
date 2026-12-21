@@ -86,8 +86,6 @@ pub fn mrefreqWord(mhz: u8) u32 {
     return @as(u32, 0xE1) << 24 | mhz;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctl = @This();
 

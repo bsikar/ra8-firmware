@@ -37,8 +37,6 @@ pub fn total(tops: u8, cks: u8) ?u32 {
     return @as(u32, c) * d;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

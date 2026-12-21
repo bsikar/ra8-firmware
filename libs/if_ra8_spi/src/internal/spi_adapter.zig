@@ -136,8 +136,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const spi = @This();
 
 const FakeHal = struct {

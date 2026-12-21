@@ -21,8 +21,6 @@ pub const privacy = @import("privacy.zig");
 pub const host = @import("host.zig");
 pub const sim = @import("sim.zig");
 
-// --- tests ---
-
 test {
     _ = hci;
     _ = l2cap;

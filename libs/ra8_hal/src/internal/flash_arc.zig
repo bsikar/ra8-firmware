@@ -80,8 +80,6 @@ pub fn ofsCount(hw: anytype, id: u8) u32 {
     return popWords(hw, nsec_addr + @as(usize, span.first) * 4, span.words);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const arc = @This();
 

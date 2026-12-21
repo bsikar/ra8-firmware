@@ -190,8 +190,6 @@ pub fn setClutDoubleBuffered(regs: anytype, c: anytype, layer: u8, clut_opt: ?[*
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const g = @This();
 

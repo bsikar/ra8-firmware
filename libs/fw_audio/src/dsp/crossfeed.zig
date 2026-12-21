@@ -253,8 +253,6 @@ pub const CrossfeedQ31 = struct {
     }
 };
 
-// --- tests ---
-
 test "BS2B crossfeed preserves bit-flat 0 dB mono response across all presets" {
     for ([_]Preset{ .default, .cmoy, .jmeier, .subtle }) |preset| {
         var cf = try CrossfeedF64.initPreset(48000.0, preset);

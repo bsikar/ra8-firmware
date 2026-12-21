@@ -71,8 +71,6 @@ pub const Arena = extern struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

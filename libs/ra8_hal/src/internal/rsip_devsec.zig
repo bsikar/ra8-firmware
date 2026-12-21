@@ -101,8 +101,6 @@ pub fn dpaArm(hw: anytype, guarded: bool, enable: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const devsec = @This();
 

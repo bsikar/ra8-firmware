@@ -20,8 +20,6 @@ pub fn report(state: State, mask: u8) void {
     cb(state.ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const events = @This();
 

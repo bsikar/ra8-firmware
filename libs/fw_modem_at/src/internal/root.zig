@@ -268,8 +268,6 @@ pub fn UrcTable(comptime Handler: type) type {
     };
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

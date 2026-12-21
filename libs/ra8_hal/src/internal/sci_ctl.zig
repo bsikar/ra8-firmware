@@ -42,8 +42,6 @@ pub fn mstpId(channel: u8) u16 {
     return (mstp_reg_b << 8) | (31 - @as(u16, channel));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctl = @This();
 

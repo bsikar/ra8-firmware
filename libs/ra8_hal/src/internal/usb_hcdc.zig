@@ -196,8 +196,6 @@ pub fn step(ops: anytype, st: *State) u16 {
     }
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

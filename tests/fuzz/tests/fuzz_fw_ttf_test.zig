@@ -52,8 +52,6 @@ fn fuzzOne(data: []const u8) void {
     } else |_| {}
 }
 
-// --- tests ---
-
 test "fw_ttf corpus seeds and crash fixtures replay safely without panics" {
     for (fuzz_corpus.fw_ttf) |seed| {
         fuzzOne(seed);

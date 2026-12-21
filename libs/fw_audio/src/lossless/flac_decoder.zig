@@ -534,8 +534,6 @@ pub const StereoFlacDecoder = FlacDecoder(2, 4608);
 /// Full 8-channel FLAC subset decoder (bounded 144 KiB frame buffer, zero heap).
 pub const StandardFlacDecoder = FlacDecoder(8, 4608);
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "decodeUtf8Number handles 1..7 byte RFC 9639 frame/sample numbers" {

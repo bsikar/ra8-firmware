@@ -78,8 +78,6 @@ pub const Registry = struct {
     }
 };
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

@@ -59,8 +59,6 @@ pub fn packDcfg(t: Timing) u32 {
         (((t.sjw -% 1) & 0xF) << 24);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

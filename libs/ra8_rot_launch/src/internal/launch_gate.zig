@@ -51,8 +51,6 @@ pub fn encryptedSlotFits(img_len: u32) bool {
     return img_len > 0 and img_len <= (Layout.slot_img_max - overhead);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const gate = @This();
 

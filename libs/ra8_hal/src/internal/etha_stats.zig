@@ -100,8 +100,6 @@ fn failed(ops: anytype, msg: [*:0]const u8, e: u16) u16 {
     return e;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const st = @This();
 

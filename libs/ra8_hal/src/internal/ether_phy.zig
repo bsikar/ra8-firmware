@@ -179,8 +179,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const phy = @This();
 
 /// A PHY whose BMCR reset bit self-clears after `reset_reads` reads.

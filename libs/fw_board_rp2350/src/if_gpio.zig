@@ -165,8 +165,6 @@ pub const vtable: gpio.Iface = .{
     .read = &ifaceRead,
 };
 
-// --- tests ---
-
 test "RP2350 GPIO adapter binds to fw_if_api.gpio and enforces pin state" {
     var ctrl = Controller.init(false);
     var handle: gpio.Gpio = .{ .iface = null, .ctx = null, .bound = false };

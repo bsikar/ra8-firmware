@@ -136,8 +136,6 @@ pub fn readStats(mmio: anytype, ops: anytype, port: u8, out: ?*Stats) u16 {
     return err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const mg = @This();
 

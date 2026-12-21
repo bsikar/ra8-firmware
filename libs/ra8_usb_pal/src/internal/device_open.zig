@@ -99,8 +99,6 @@ pub fn execute(spec: OpenSpec, backend: anytype) !void {
     }
 }
 
-// --- tests ---
-
 fn validSpec() OpenSpec {
     return .{
         .port = @backingInt(Port.fs),

@@ -211,8 +211,6 @@ pub fn readPacket(dsi: anytype, cmd_id: u8, vc: u8, p0: u8, p1: u8, rx: ?[*]u8, 
     return sendCommandWithRxLen(dsi, &cmd, rx_len);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

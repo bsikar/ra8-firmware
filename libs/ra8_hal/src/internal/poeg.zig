@@ -131,8 +131,6 @@ pub fn dispatch(regs: anytype, slots: []const Slot, group: u8) void {
     if (slots[group].handler) |f| f(slots[group].ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const poeg = @This();
 

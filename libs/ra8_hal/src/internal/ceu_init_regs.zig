@@ -156,8 +156,6 @@ pub fn programDestination(regs: anytype, c: *const Config) void {
     regs.write32(off_cetcr, 0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ceu = @This();
 

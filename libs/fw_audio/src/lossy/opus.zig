@@ -390,8 +390,6 @@ fn expandChannels(in: []const i16, in_ch: u2, out: []i16, out_ch: u2) void {
     }
 }
 
-// --- tests ---
-
 test "Opus TOC parsing covers SILK, Hybrid, and CELT modes across all 32 configs" {
     const silk_nb = Toc.parse((0 << 3) | 0);
     try std.testing.expectEqual(Mode.silk_only, silk_nb.mode);

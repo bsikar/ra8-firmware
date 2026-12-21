@@ -97,8 +97,6 @@ pub fn clockInit(hw: anytype, v: View, src: u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const r = @This();
 

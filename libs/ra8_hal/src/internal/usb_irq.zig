@@ -168,8 +168,6 @@ pub fn hostSetupRequest(ops: anytype, speed: u8, setup: ?*const core.SetupPacket
     return core.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const irq = @This();
 

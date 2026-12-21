@@ -242,8 +242,6 @@ pub fn dotfRoute(hw: anytype, guarded: bool, which: u8, slot: u8, on: bool) u16 
     return rsip.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const asym = @This();
 

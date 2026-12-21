@@ -88,8 +88,6 @@ comptime {
     _ = Words;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ofs_words = @This();
 

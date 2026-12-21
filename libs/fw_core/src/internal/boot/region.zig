@@ -58,8 +58,6 @@ pub fn zero(bytes: []u8) void {
     @memset(bytes, 0);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

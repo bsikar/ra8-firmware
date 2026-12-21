@@ -167,8 +167,6 @@ pub fn verifyBiquadFreqPoint(
     };
 }
 
-// --- tests ---
-
 test "measureCoherentThdN reports <-280 dB on pure f64 sine and exact 16-bit SINAD on quantized sine" {
     const n: usize = 4096;
     const bin: usize = 85;

@@ -652,8 +652,6 @@ const emu_tap_ops: ra8_audio_sink_ops = .{
     .get_stats = emuGetStats,
 };
 
-// --- tests ---
-
 test "PcmCaptureSink deterministic digest and partial write pacing" {
     var buf: [64]u8 = undefined;
     var pcm = PcmCaptureSink.init(&buf);

@@ -789,8 +789,6 @@ fn formatHexLower(bytes: []const u8, out: []u8) void {
     }
 }
 
-// --- tests ---
-
 test "sanitizeFilename strips traversal paths and forbidden characters" {
     var buf: [64]u8 = undefined;
     try std.testing.expectEqualStrings("dune.epub", try sanitizeFilename("../../etc/dune.epub", &buf));

@@ -306,8 +306,6 @@ pub fn exp2QuarterF32(quarter_steps: i32) f32 {
     return pow2 * frac_lut[r];
 }
 
-// --- tests ---
-
 test "isqrtU64 exact boundary values" {
     try std.testing.expectEqual(@as(u32, 0), isqrtU64(0));
     try std.testing.expectEqual(@as(u32, 1), isqrtU64(1));

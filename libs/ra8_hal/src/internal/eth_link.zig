@@ -164,8 +164,6 @@ pub fn linkStatus(phy: anytype, out: ?*Link, opened: bool, channel: u8, resynced
     return resync(phy, port, o, resynced);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const el = @This();
 

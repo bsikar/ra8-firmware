@@ -56,8 +56,6 @@ pub fn sniff(bytes: []const u8) Fault!u32 {
     return Fault.NotFound;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

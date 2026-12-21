@@ -130,8 +130,6 @@ comptime {
     std.debug.assert(@offsetOf(Mux, "count") == mux_max * 2 * ptr_bytes);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 test "the capability record is five words and a flag" {

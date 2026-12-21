@@ -12,8 +12,6 @@ const ks = tls.key_schedule;
 const rec = tls.record;
 const rsip = tls.rsip_backend;
 
-// --- tests ---
-
 test "constantTimeIsZeroU8 and constantTimeSelectU8/U32 cover all edge values" {
     try std.testing.expectEqual(@as(u8, 0xFF), crypto.constantTimeIsZeroU8(0));
     for (1..256) |v| {

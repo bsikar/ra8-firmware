@@ -42,8 +42,6 @@ pub const limits = struct {
     pub const v6_mapped_v4: usize = 12;
 };
 
-// --- tests ---
-
 const testing = @import("std").testing;
 
 test {

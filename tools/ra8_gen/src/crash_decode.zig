@@ -861,8 +861,6 @@ fn writeShdr32(dst: *[40]u8, name_off: u32, sh_type: u32, offset: usize, size: u
     std.mem.writeInt(u32, dst[36..40], entsize, .little);
 }
 
-// --- tests ---
-
 test "decodeBinary validates CRC and rejects corrupted crashdump" {
     var blob = buildSampleCrashBlob();
     const dump = try decodeBinary(&blob);

@@ -69,8 +69,6 @@ pub fn convert(raw: u16, cal_hi_word: u32, cal_lo_word: u32, high_degc: i16, low
     return @truncate(result);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const tsn = @This();
 

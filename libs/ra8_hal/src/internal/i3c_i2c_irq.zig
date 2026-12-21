@@ -21,8 +21,6 @@ pub fn shouldDispatch(mask: u8, has_cb: bool) bool {
     return mask != 0 and has_cb;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const irq = @This();
 

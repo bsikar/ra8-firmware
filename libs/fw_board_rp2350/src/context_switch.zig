@@ -267,8 +267,6 @@ pub export fn rp2350SvcHandler() callconv(.c) void {
     pendContextSwitch();
 }
 
-// --- tests ---
-
 test "systickReloadFor validates frequencies and computes 150 MHz 1 kHz reload" {
     try std.testing.expectEqual(@as(u32, 149_999), try systickReloadFor(default_sysclk_hz, default_tick_hz));
     try std.testing.expectEqual(@as(u32, 11_999), try systickReloadFor(12_000_000, 1_000));

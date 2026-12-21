@@ -313,8 +313,6 @@ pub const CompactResampler = PolyphaseResampler(.{
     .cutoff_ratio = 0.455,
 });
 
-// --- tests ---
-
 test "prototype Kaiser-windowed sinc exceeds 120 dB stopband attenuation" {
     var rs: CompactResampler = undefined;
     try rs.initInPlace(44100, 192000);

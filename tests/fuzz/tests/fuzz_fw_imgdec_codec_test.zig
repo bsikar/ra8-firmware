@@ -33,8 +33,6 @@ fn fuzzOne(data: []const u8) void {
     std.debug.assert(scratch.offset == 0);
 }
 
-// --- tests ---
-
 test "fw_imgdec_codec corpus seeds replay safely across png, jpeg, bmp, and gif" {
     for (fuzz_corpus.fw_imgdec_codec) |seed| {
         fuzzOne(seed);

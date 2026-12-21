@@ -115,8 +115,6 @@ pub const Controller = struct {
     }
 };
 
-// --- tests ---
-
 test "readSplit64 retries across 32-bit hi rollover without tearing" {
     const Mock = struct {
         step: usize = 0,

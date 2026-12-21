@@ -121,8 +121,6 @@ pub fn program(hw: anytype, addr: usize, values: []const u32) void {
     lock(hw);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const gp = @This();
 

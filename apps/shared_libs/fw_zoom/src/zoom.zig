@@ -644,8 +644,6 @@ pub fn viewPresent(v: ?*View, out: ?*Present) Err {
     return .ok;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 fn testRead(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: [*]u8, out_stride: u32) callconv(.c) Err {

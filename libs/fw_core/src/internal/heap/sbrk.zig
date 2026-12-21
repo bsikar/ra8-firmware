@@ -25,8 +25,6 @@ pub const policy = struct {
     pub const err: u32 = 0;
 };
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

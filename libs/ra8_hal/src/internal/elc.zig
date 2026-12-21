@@ -73,8 +73,6 @@ pub fn trigger(w: Window, index: u8) Error!void {
     reg.* = step_trigger;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const elc = @This();
 

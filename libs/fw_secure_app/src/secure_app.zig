@@ -202,8 +202,6 @@ export fn priv_ra8_key_import_build_blob(material: ?[*]const u8, out_blob: ?[*]u
     ).code();
 }
 
-// --- tests ---
-
 test {
     _ = @import("internal/vocab.zig");
     _ = @import("internal/vault.zig");

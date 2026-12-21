@@ -242,8 +242,6 @@ pub fn setCr2Bit(hw: anytype, bit: u16, on: bool) void {
     hw.write16(gtdlycr2, if (on) v | bit else v & ~bit);
 }
 
-// --- tests ---
-
 const pdg = @This();
 
 const expectEqual = std.testing.expectEqual;

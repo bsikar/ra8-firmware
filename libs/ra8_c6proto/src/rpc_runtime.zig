@@ -991,24 +991,6 @@ pub export fn rpc__event__sta_itwt_suspend__free_unpacked(msg_opt: ?*ct.RpcEvent
     freeDecodeBuf(alloc_opt, msg_opt);
 }
 
-// --- tests ---
-
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
-
-var s_test_buf: [4096]u8 align(16) = @splat(0);
-var s_used: bool = false;
-
-fn testAlloc(_: ?*anyopaque, sz: usize) callconv(.c) ?*anyopaque {
-    if (s_used or sz > s_test_buf.len) return null;
-    s_used = true;
-    return &s_test_buf;
-}
-
-fn testFree(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
-    s_used = false;
-}
-
 test "rpc_runtime pack/unpack round-trip with custom and null allocator" {
     var fw_req: ct.RpcReqGetCoprocessorFwVersion = undefined;
     rpc__req__get_coprocessor_fw_version__init(&fw_req);
@@ -1056,4 +1038,17 @@ test "rpc_runtime UB regression vectors" {
 
     const gm = rpc__req__get_mode__unpack(null, 0, &k_packed_zero) orelse return error.DecodeFailed;
     rpc__req__get_mode__free_unpacked(gm, null);
+}
+
+var s_test_buf: [4096]u8 align(16) = @splat(0);
+var s_used: bool = false;
+
+fn testAlloc(_: ?*anyopaque, sz: usize) callconv(.c) ?*anyopaque {
+    if (s_used or sz > s_test_buf.len) return null;
+    s_used = true;
+    return &s_test_buf;
+}
+
+fn testFree(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {
+    s_used = false;
 }

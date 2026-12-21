@@ -573,8 +573,6 @@ pub fn decodeJpegStatus(raw: JpegStatusRaw) JpegStatus {
     };
 }
 
-// --- tests ---
-
 const testing = std.testing;
 const core = @This();
 

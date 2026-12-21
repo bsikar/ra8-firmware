@@ -90,8 +90,6 @@ pub fn pclkaMhz(hz: u32) ?u8 {
     return if (mhz > 255) null else @intCast(mhz);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ops = @This();
 

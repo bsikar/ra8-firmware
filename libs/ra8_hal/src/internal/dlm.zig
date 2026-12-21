@@ -126,8 +126,6 @@ pub fn isDebuggerAttachedHw(hw_opt: ?*const DlmHw, out_opt: ?*bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const d = @This();
 

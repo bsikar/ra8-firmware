@@ -210,8 +210,6 @@ pub fn finishTx(r: *volatile Regs) bool {
     return ended;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const t = @This();
 

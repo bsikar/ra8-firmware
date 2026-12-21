@@ -21,8 +21,6 @@ fn makeDeterministicBook(comptime size: usize) [size]u8 {
     return out;
 }
 
-// --- tests ---
-
 test "E2E OPDS 1.2: navigation -> acquisition -> pagination -> OpenSearch -> cover -> redirected book download" {
     const book_bytes = makeDeterministicBook(4096);
     var expected_sha: [32]u8 = undefined;

@@ -339,8 +339,6 @@ pub fn fakeTriggerStopDetection(state: *const State) void {
     if (state.ostd_handler) |cb| cb(state.ostd_ctx);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

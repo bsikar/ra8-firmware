@@ -570,8 +570,6 @@ pub fn book_src_prefetch_chapter(src: ?*const BookSrc, chapter_idx: u32) callcon
     return prod.book_src_prefetch_chapter(src, chapter_idx);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const impl = test_sut.For(FakeSeams);

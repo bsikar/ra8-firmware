@@ -455,10 +455,6 @@ pub export fn priv_epub_xml_parse_nav(xml_bytes: ?[*]const u8, xml_len: usize, b
     return k_ra8_ok;
 }
 
-// ---- tests -----------------------------------------------------------------
-
-// --- tests ---
-
 const testing = std.testing;
 
 fn expect_toc_entry(book: *const epub_book_t, index: usize, title: []const u8, href: []const u8) !void {

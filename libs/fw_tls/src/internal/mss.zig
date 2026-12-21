@@ -20,8 +20,6 @@ pub fn clamp(mtu: u16) ?u16 {
     return mss;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 // SPDX-License-Identifier: MIT

@@ -113,8 +113,6 @@ pub fn quantise(map: *const Map, gray8: u8, thr: u8) u8 {
     return if (@as(u16, thr) < map.up_threshold[gray8]) level + 1 else level;
 }
 
-// --- tests ---
-
 const impl = @This();
 
 const gfx = impl.core;

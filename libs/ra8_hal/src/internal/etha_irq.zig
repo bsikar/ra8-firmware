@@ -66,8 +66,6 @@ pub fn dispatch(regs: anytype) [block_count]u32 {
     return snap;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const irq = @This();
 

@@ -55,8 +55,6 @@ pub fn spcr2(cfg: Cfg) u32 {
     return if (cfg.loopback) spcr2_splp2 else 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const setup = @This();
 

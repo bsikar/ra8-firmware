@@ -390,8 +390,6 @@ pub fn parseMetadata(data: []const u8) LosslessError!MetadataSummary {
     };
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "parseStreamInfo parses 44.1kHz stereo 16-bit header" {

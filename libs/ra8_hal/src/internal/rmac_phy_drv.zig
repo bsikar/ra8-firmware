@@ -120,8 +120,6 @@ pub fn fromBmsr(bmsr: u16, out: *Link) bool {
     return out.link_up != 0 and out.auto_neg_done != 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const drv = @This();
 

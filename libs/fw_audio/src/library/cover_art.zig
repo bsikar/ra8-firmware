@@ -548,8 +548,6 @@ fn fitAspect(src_w: u32, src_h: u32, max_w: u16, max_h: u16) Dims {
     return .{ .w = @intCast(@min(w, max_w)), .h = max_h };
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "JPEG, PNG, and WebP (VP8/VP8L/VP8X) header sniffing" {

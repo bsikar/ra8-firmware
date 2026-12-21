@@ -93,8 +93,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzX509AndAsn1(data);
 }
 
-// --- tests ---
-
 test "fw_tls corpus seeds replay safely without panics" {
     for (fuzz_corpus.fw_tls) |seed| {
         fuzzOne(seed);

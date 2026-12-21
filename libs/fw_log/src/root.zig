@@ -15,8 +15,6 @@ pub const CrashDump = crashdump.CrashDump;
 pub const PowerGovernor = power.Governor;
 pub const PowerState = power.PowerState;
 
-// --- tests ---
-
 const std = @import("std");
 
 test {

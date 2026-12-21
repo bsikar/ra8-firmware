@@ -42,8 +42,6 @@ pub fn isValid(text: []const u8) bool {
     return true;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const name = @This();
 

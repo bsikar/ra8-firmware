@@ -661,8 +661,6 @@ fn asciiEqlIgnoreCase(a: []const u8, b: []const u8) bool {
     return true;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "DNS AAAA query build, response parse, resolver state, and v6 TTL cache" {

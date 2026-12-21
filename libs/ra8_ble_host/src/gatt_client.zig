@@ -460,8 +460,6 @@ pub const DiscoveryClient = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "DiscoveryClient discovers 16-bit & 128-bit services, chars, CCCDs, and descriptors at MTU=23" {

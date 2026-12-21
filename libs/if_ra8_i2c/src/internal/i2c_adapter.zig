@@ -120,8 +120,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const i2c = @This();
 
 const FakeHal = struct {

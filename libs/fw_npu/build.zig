@@ -80,10 +80,17 @@ pub fn build(b: *std.Build) void {
     });
 
     const test_step = b.step("test", "Run Zig fw_npu unit, bounds, and parity tests");
+    const mmio_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/mmio.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    test_step.dependOn(&b.addRunArtifact(mmio_tests).step);
     const test_suites = [_]struct { root: []const u8, needs_vela: bool, needs_abi: bool }{
         .{ .root = "tests/flatbuffer_test.zig", .needs_vela = false, .needs_abi = false },
         .{ .root = "tests/vela_test.zig", .needs_vela = true, .needs_abi = false },
-        .{ .root = "tests/mmio_test.zig", .needs_vela = false, .needs_abi = false },
         .{ .root = "tests/ops_test.zig", .needs_vela = false, .needs_abi = false },
         .{ .root = "tests/parity_test.zig", .needs_vela = true, .needs_abi = true },
     };

@@ -115,8 +115,6 @@ pub fn carveAlign(bytes: u32, align_req: u32) union(enum) { ok: u32, fault: u16 
     return .{ .ok = want };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -1,6 +1,6 @@
 {
   "test_roots": [
-    "tests/imgdec_test.zig",
+    "src/internal/imgdec.zig",
     "tests/encode_test.zig",
     "tests/decode_test.zig"
   ],
@@ -32,8 +32,7 @@
     "src/jpeg_imgdec.zig",
     "src/root.zig",
     "tests/decode_test.zig",
-    "tests/encode_test.zig",
-    "tests/imgdec_test.zig"
+    "tests/encode_test.zig"
   ],
   "standalone_source_args": {
     "src/internal/dct.zig": [

@@ -73,8 +73,6 @@ pub fn admitHci(open: bool, len: u16, pkt_type: u8, tx_len: u16) HciRefusal!void
     if (tx_len != 0) return HciRefusal.Busy;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

@@ -190,8 +190,6 @@ pub export fn fw_touch_cal_load(
     return err(.ok);
 }
 
-// --- tests ---
-
 test {
     _ = implementation;
 }

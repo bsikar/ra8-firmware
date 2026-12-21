@@ -726,8 +726,6 @@ pub const ServiceBundle = struct {
     ota: ?OtaService = null,
 };
 
-// --- tests ---
-
 test "service enums cycle deterministically and expose labels" {
     try std.testing.expectEqualStrings("EPUB", BookFormat.epub.badge());
     try std.testing.expectEqualStrings("RAB", BookFormat.rabook.badge());

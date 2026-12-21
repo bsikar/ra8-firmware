@@ -166,8 +166,6 @@ comptime {
     std.debug.assert(@sizeOf(Dims) == 4);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

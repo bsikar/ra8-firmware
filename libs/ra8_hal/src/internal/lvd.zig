@@ -205,8 +205,6 @@ pub fn setKind(hw: anytype, m: Map, kind: u8) void {
     hw.write8(m.cr1, v | (if (kind == irq_maskable) irqsel else 0));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const lvd = @This();
 

@@ -105,8 +105,6 @@ comptime {
     std.debug.assert(@sizeOf(Segment) == 8);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

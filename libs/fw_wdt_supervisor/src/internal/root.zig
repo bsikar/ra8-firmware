@@ -164,8 +164,6 @@ comptime {
     std.debug.assert(max_threads == 8);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

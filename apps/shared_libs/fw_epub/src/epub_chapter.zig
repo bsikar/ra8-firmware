@@ -546,8 +546,6 @@ pub export fn epub_render_glyph(book: ?*epub_book_t, codepoint: i32, font_size: 
 
 // Tests (stub-driven: no real archive, no real font).
 
-// --- tests ---
-
 const testing = std.testing;
 
 extern var teststub_locate_miss_prefixed: i32;

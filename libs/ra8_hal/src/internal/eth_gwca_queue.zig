@@ -219,8 +219,6 @@ pub fn reloadQueue(ops: anytype, q: u32) u16 {
     return hw_timeout;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -42,8 +42,6 @@ pub fn sizeExceeds(have: u64, add: u64, cap: u64) bool {
     return add > (cap - have);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

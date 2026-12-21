@@ -21,8 +21,6 @@ const rsip = tls.rsip_backend;
 const srv = tls.server;
 const verify = tls.x509_verify;
 
-// --- tests ---
-
 const EnduranceBufCfg: cli.BufferConfig = .{
     .record_buf_size = 4357,
     .hs_buf_size = 4096,

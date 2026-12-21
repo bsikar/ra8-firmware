@@ -50,8 +50,6 @@ pub fn setTestMode(hw: anytype, mode: u8) Error!u16 {
     return hw.setMode(.operation);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctrl = @This();
 

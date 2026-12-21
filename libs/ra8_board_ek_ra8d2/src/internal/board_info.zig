@@ -19,8 +19,6 @@ pub fn fill(out: *Info) u32 {
     return vocab.Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const board_info = @This();
 

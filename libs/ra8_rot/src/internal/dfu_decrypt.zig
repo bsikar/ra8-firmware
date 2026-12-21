@@ -416,8 +416,6 @@ pub const HostCrypto = struct {
     }
 };
 
-// --- tests ---
-
 const dec = @This();
 
 fn hexToBytes(comptime N: usize, comptime hex: []const u8) [N]u8 {

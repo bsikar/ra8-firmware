@@ -175,8 +175,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const dma = @This();
 
 const FakeHal = struct {

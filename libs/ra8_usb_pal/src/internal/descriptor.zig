@@ -390,8 +390,6 @@ pub fn dfu(device: Device, upgrade: Dfu, out: []u8) Error!usize {
     return finish(&cursor, config_at);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

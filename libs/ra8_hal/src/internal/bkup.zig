@@ -279,8 +279,6 @@ pub fn isrHandle(regs: anytype, c: anytype) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const b = @This();
 

@@ -150,8 +150,6 @@ pub fn ecdhCompute(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, cur
     return rsip.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ecc = @This();
 

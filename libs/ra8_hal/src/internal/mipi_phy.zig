@@ -347,8 +347,6 @@ pub fn pllStart(hw: anytype) u16 {
     return waitSet(hw, sfr_pllsf);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const phy = @This();
 

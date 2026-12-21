@@ -119,8 +119,6 @@ pub const RpaManager = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 const sim = @import("sim.zig");
 

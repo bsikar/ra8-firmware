@@ -399,11 +399,7 @@ pub export fn epub_entry_pread(book: ?*epub_book_t, path: ?[*:0]const u8, offset
     return k_ra8_ok;
 }
 
-// ---- tests ---------------------------------------------------------------------
-
 pub const k_reader_iter_sentinel: usize = 0x1000;
-
-// --- tests ---
 
 const testing = std.testing;
 

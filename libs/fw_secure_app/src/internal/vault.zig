@@ -124,8 +124,6 @@ pub fn loadMacKey(out: []u8, out_len: *u16) Err {
     return .ok;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

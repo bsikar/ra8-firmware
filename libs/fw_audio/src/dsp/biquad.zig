@@ -750,8 +750,6 @@ pub const CrossoverQ31 = struct {
     }
 };
 
-// --- tests ---
-
 test "peaking EQ hits exact gain at center frequency and 0 dB away from band" {
     const c = try CoeffsF64.peakingEq(48000.0, 1000.0, 2.0, 6.0);
     try std.testing.expectApproxEqAbs(@as(f64, 6.0), c.magnitudeDb(1000.0, 48000.0), 1e-9);

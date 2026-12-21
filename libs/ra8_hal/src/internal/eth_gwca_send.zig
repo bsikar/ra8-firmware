@@ -69,8 +69,6 @@ pub fn send(hw: anytype, state: ?*DefaultState, frame: ?[*]const u8, len: u32) u
     return waitTx0(hw, d);
 }
 
-// --- tests ---
-
 const t = @This();
 
 /// Records the call order; txDone reports done from iteration `done_at`.

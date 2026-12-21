@@ -44,8 +44,6 @@ pub fn usage(comptime Psa: type, bits: u32) @TypeOf(Psa.usage_sign_hash) {
     return out;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 /// Stands in for `psa_c.zig`. Every value is distinct so a crossed arm fails.

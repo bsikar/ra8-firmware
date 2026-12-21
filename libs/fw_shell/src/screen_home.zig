@@ -661,8 +661,6 @@ pub const FileBrowserScreen = struct {
     }
 };
 
-// --- tests ---
-
 test "library filter matches expected book formats" {
     const sample = BookMeta{
         .id = 1,

@@ -224,8 +224,6 @@ pub fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c
     return stageAndInflate(rd, @intCast(offset / @as(u64, rd.chunk_bytes)), buf.?, len);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const k_header_len: u32 = 24;

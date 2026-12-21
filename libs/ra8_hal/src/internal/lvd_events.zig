@@ -155,8 +155,6 @@ pub fn dispatch(state: *const State, lvd: anytype, channel: u8) void {
     lvd.write8(map.sr, lvd.read8(map.sr) & ~sr_det);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ev = @This();
 

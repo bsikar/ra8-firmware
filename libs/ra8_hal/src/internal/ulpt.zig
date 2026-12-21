@@ -116,8 +116,6 @@ pub fn exitStop(c: anytype, channel: u8) u16 {
     return c.mstpEnable(mstpId(channel));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ulpt = @This();
 

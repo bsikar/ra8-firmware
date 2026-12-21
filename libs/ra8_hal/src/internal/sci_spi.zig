@@ -89,8 +89,6 @@ pub fn ccr3(cfg: Cfg) u32 {
     return v;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const spi = @This();
 

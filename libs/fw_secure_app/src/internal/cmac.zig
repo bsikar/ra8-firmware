@@ -165,8 +165,6 @@ pub fn verify(key: []const u8, msg: []const u8, mac: []const u8) Err {
     return .ok;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

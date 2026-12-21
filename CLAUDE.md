@@ -48,10 +48,11 @@ zig build test-soup                 # verify external component checks
 ## Coding Rules
 
 - **Formatting:** `zig fmt --check` must pass on all `.zig` and `.zon` files.
-- **Inline unit tests:** Place inline unit tests in `.zig` files below a
-  strict column-0 `// --- tests ---` marker (exact line, no leading/trailing
-  spaces, no top-level `pub ` declarations below it). Enforced by
-  `scripts/checks/check_file_size.py`.
+- **Inline unit tests:** Start inline unit tests in `.zig` files at the first
+  column-0 `test` block (`test "..." {`, `test {`, or `test ident {`). Everything
+  from that block to EOF (tests and private helpers) is excluded from production
+  line counts, and no top-level `pub ` declarations may appear below it.
+  Enforced by `scripts/checks/check_file_size.py`.
 - **Character encoding:** Pure 7-bit ASCII only (U+0000..U+007F) across all
   source, config, script, and documentation files.
 - **No stubs:** Do not commit placeholder stubs returning fake success. Block

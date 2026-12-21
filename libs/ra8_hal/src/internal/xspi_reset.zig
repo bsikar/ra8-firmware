@@ -53,8 +53,6 @@ pub fn reset(ops: anytype, cmd_bytes: u8) Error!u16 {
     return 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rst = @This();
 

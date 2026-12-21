@@ -64,8 +64,6 @@ pub fn bssidLen(pinned: bool) usize {
     return if (pinned) field_copy.Bound.mac_octets else 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 

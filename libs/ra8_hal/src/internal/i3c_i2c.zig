@@ -306,8 +306,6 @@ pub fn transfer(hw: anytype, states: *[channel_count]State, channel: u8, target_
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const i2c = @This();
 

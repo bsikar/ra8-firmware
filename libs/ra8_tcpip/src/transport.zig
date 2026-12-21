@@ -210,8 +210,6 @@ pub fn MemoryPipe(comptime cap: usize) type {
     };
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "MemoryPipe StreamTransport bidirectional read/write and TLS flag" {

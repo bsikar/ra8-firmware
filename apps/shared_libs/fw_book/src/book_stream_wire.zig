@@ -295,8 +295,6 @@ pub fn priv_book_stream_validate_string_envelope(ctx: *const StreamValidate) cal
     return err;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 /// Minimal valid RABOOK1 blob: 100-byte header, one chapter, empty

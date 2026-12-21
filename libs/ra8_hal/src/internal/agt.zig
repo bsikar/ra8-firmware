@@ -149,8 +149,6 @@ pub fn armCascade(hw: anytype, reload32: u32, tck_lo: u8) void {
     hw.write8(lo + off_cr, cr_tstart);
 }
 
-// --- tests ---
-
 const agt = @This();
 
 const expectEqual = std.testing.expectEqual;

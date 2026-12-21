@@ -400,8 +400,6 @@ pub fn ecdhShared(priv32: [32]u8, pub64: *const [64]u8, out32: *[32]u8) enum { o
     return .ok;
 }
 
-// --- tests ---
-
 test "constant-time compact P-256 ECDH matches std.crypto across edge scalars" {
     const kp = try std.crypto.sign.ecdsa.EcdsaP256Sha256.KeyPair.generateDeterministic(@splat(0x73));
     const peer_pk = kp.public_key.toUncompressedSec1();

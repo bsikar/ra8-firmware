@@ -52,8 +52,6 @@ comptime {
     std.debug.assert(@backingInt(Source.provisioned) == 1);
 }
 
-// --- tests ---
-
 test "the source enum is a byte with the documented values" {
     try std.testing.expectEqual(@as(usize, 1), @sizeOf(Source));
     try std.testing.expectEqual(@as(u8, 0), @backingInt(Source.card));

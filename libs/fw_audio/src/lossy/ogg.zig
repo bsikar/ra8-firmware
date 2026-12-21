@@ -521,8 +521,6 @@ pub fn writeOggPage(
     return total;
 }
 
-// --- tests ---
-
 test "Ogg page framing, CRC rejection, multi-packet demux, and granule seek" {
     var stream: [2048]u8 = undefined;
     var off: usize = 0;

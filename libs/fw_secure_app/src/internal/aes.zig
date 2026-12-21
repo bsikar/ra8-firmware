@@ -202,8 +202,6 @@ pub fn encryptBlock(schedule: *const Schedule, in: Block) Block {
     return state;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

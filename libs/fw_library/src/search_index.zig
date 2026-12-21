@@ -850,8 +850,6 @@ fn readSegmentHeader(storage: Storage, offset: u64) IndexError!SegmentHeader {
     };
 }
 
-// --- tests ---
-
 test "search index builds, flushes, verifies CRC, and reads delta-varint postings" {
     var flash: [64 * 1024]u8 = undefined;
     var store = storage_mod.SliceStorage.initErased(&flash, 4096);

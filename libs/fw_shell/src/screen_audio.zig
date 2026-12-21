@@ -552,8 +552,6 @@ fn formatMmSs(buf: *[8]u8, secs: u16) []const u8 {
     return std.fmt.bufPrint(buf, "{d:0>2}:{d:0>2}", .{ secs / 60, secs % 60 }) catch "00:00";
 }
 
-// --- tests ---
-
 test "audio time formatter and tab cycling behave deterministically" {
     var buf: [8]u8 = undefined;
     try std.testing.expectEqualStrings("03:45", formatMmSs(&buf, 225));

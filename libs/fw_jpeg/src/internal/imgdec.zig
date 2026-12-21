@@ -66,3 +66,88 @@ pub fn destination(dst_stride: u32, dst_bytes: u32, stride: u32, need: u32) Dest
     if (dst_bytes < need) return .too_small;
     return .ok;
 }
+
+const std = @import("std");
+
+test "row stride and surface bytes are packed RGB888" {
+    try std.testing.expectEqual(@as(u32, 3), rowStride(1));
+    try std.testing.expectEqual(@as(u32, 48), rowStride(16));
+    try std.testing.expectEqual(@as(u32, 0), rowStride(0));
+    try std.testing.expectEqual(@as(u32, 768), surfaceBytes(16, 16));
+    try std.testing.expectEqual(@as(u32, 0), surfaceBytes(16, 0));
+}
+
+test "dim_max admits the ceiling and refuses one past it" {
+    const ceiling: u16 = @intCast(limits.dim_max);
+    try std.testing.expect(withinDimMax(1, 1));
+    try std.testing.expect(withinDimMax(ceiling, ceiling));
+    try std.testing.expect(!withinDimMax(ceiling + 1, 1));
+    try std.testing.expect(!withinDimMax(1, ceiling + 1));
+    try std.testing.expect(!withinDimMax(ceiling + 1, ceiling + 1));
+}
+
+test "a zero stride means packed and asks nothing of the codec" {
+    const stride = rowStride(16);
+    const need = surfaceBytes(16, 16);
+    try std.testing.expectEqual(Destination.ok, destination(0, need, stride, need));
+    try std.testing.expectEqual(
+        Destination.ok,
+        destination(0, need + 4096, stride, need),
+    );
+}
+
+test "a destination smaller than the surface is refused as too small" {
+    const stride = rowStride(16);
+    const need = surfaceBytes(16, 16);
+    try std.testing.expectEqual(
+        Destination.too_small,
+        destination(0, need - 1, stride, need),
+    );
+    try std.testing.expectEqual(Destination.too_small, destination(0, 0, stride, need));
+}
+
+test "a stride under one packed row is too small, not padded" {
+    const stride = rowStride(16);
+    const need = surfaceBytes(16, 16);
+    try std.testing.expectEqual(
+        Destination.too_small,
+        destination(stride - 1, need, stride, need),
+    );
+    try std.testing.expectEqual(
+        Destination.too_small,
+        destination(1, need, stride, need),
+    );
+}
+
+test "a stride over one packed row is the padded refusal, kept distinct" {
+    const stride = rowStride(16);
+    const need = surfaceBytes(16, 16);
+    try std.testing.expectEqual(
+        Destination.padded,
+        destination(stride + 1, need, stride, need),
+    );
+    // Padding is decided before capacity, so a huge padded destination is
+    // still the padded refusal rather than an accept.
+    try std.testing.expectEqual(
+        Destination.padded,
+        destination(stride * 2, need * 4, stride, need),
+    );
+}
+
+test "an exact matching stride is accepted" {
+    const stride = rowStride(640);
+    const need = surfaceBytes(640, 480);
+    try std.testing.expectEqual(Destination.ok, destination(stride, need, stride, need));
+    // ... and the same stride with a short buffer is still too small.
+    try std.testing.expectEqual(
+        Destination.too_small,
+        destination(stride, need - 1, stride, need),
+    );
+}
+
+test "a dim_max square surface fits a 32-bit byte count" {
+    const ceiling: u16 = @intCast(limits.dim_max);
+    const need = surfaceBytes(ceiling, ceiling);
+    try std.testing.expectEqual(@as(u32, 16384 * 16384 * 3), need);
+    try std.testing.expectEqual(Destination.ok, destination(0, need, rowStride(ceiling), need));
+}

@@ -136,8 +136,6 @@ pub fn random(initialized: bool, out_len: usize) u16 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 const ok: u16 = 0;

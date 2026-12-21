@@ -221,8 +221,6 @@ pub fn crc32(data: []const u8) u32 {
     return crc32Update(0, data);
 }
 
-// --- tests ---
-
 test "detectFormat identifies all five format families by magic and hint" {
     try std.testing.expectEqual(DocumentFormat.pdf, detectFormat("%PDF-1.7\n", ""));
     try std.testing.expectEqual(DocumentFormat.djvu, detectFormat("AT&TFORM\x00\x00\x01\x00DJVM", ""));

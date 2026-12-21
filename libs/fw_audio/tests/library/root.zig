@@ -11,8 +11,6 @@ comptime {
     _ = @import("library_test.zig");
 }
 
-// --- tests ---
-
 test "library test suite wired" {
     try std.testing.expect(true);
 }

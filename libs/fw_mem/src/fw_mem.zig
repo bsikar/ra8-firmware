@@ -114,8 +114,6 @@ pub const abi = struct {
     pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, key: ?*const anyopaque, frame_dst: ?[*]u8, frame_bytes: u32) callconv(.c) u16;
 };
 
-// --- tests ---
-
 test {
     _ = arena;
     _ = glyph_atlas;

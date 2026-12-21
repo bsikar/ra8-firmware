@@ -121,8 +121,6 @@ pub fn init(regs: anytype, ops: anytype, hz: *u32) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const e = @This();
 

@@ -66,8 +66,6 @@ pub fn rgmiiSelect(window: Window, port: u8) Error!void {
     window.miirr.* = window.miirr.* | rgrst;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const eth_media = @This();
 

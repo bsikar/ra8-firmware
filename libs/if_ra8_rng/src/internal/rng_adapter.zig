@@ -64,8 +64,6 @@ pub fn fill(ops: anytype, out: ?[*]u8, len: usize) u16 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const rng = @This();
 
 const FakeHal = struct {

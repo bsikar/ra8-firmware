@@ -517,8 +517,6 @@ pub const DsdReader = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "parseId3v2 extracts ID3v2.3 text tags and APIC cover art" {

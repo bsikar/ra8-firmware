@@ -55,8 +55,6 @@ pub fn getModuleInfo(csi: anytype, out: ?*ModuleInfo) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

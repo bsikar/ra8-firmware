@@ -237,8 +237,6 @@ pub fn dataIsr(regs: anytype, streams: *const [ch_count]Stream, ch: u8) void {
     if (count != 0) cb(s.ctx, &samples, count);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pdm = @This();
 

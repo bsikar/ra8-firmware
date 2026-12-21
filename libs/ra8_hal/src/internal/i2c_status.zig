@@ -53,8 +53,6 @@ pub fn clear(icsr2: *volatile u8) void {
     icsr2.* = icsr2.* & ~clear_mask;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const s = @This();
 

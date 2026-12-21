@@ -56,8 +56,6 @@ pub fn store(buf: [*]u8, idx: u32, width: u8, value: u32) void {
     }
 }
 
-// --- tests ---
-
 const xfer = @This();
 
 test "only the 8/16/32-bit SPB codes are supported" {

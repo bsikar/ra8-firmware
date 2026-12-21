@@ -748,8 +748,6 @@ fn extractJsonBool(obj: []const u8, key_quoted: []const u8) ?bool {
     return null;
 }
 
-// --- tests ---
-
 test "md5Hex matches RFC 1321 test vectors" {
     try std.testing.expectEqualStrings("d41d8cd98f00b204e9800998ecf8427e", &md5Hex(""));
     try std.testing.expectEqualStrings("900150983cd24fb0d6963f7d28e17f72", &md5Hex("abc"));

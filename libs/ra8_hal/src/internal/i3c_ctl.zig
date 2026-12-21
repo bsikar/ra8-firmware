@@ -42,8 +42,6 @@ pub fn stop(regs: anytype) void {
     regs.write32(off_cectl, 0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctl = @This();
 

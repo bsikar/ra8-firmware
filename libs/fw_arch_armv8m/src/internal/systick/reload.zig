@@ -40,8 +40,6 @@ pub fn fits(reload: u32) bool {
     return reload <= limits.rvr_max;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 test "reloadFor computes clock-driven reloads" {

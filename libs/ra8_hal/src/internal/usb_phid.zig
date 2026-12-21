@@ -204,8 +204,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const phid = @This();
 

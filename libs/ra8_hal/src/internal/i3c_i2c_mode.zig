@@ -19,8 +19,6 @@ pub fn guard(chans: []const Chan, channel: u8) ?u16 {
     return null;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const compat = @This();
 

@@ -84,8 +84,6 @@ pub fn applyInit(regs: [*]volatile u8, rate: Rate, fast_plus: bool) void {
     regs[off_iccr1] = iccr1_ice;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -441,8 +441,6 @@ fn containsI(haystack: []const u8, needle: []const u8) bool {
     return false;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "RFC 6455 Sec-WebSocket-Accept canonical test vector and client/server handshake" {

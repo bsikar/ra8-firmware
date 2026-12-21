@@ -123,8 +123,6 @@ pub const Hub = struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const h = @This();
 

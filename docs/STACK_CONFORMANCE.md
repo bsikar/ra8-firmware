@@ -14,7 +14,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 | Invariant | Policy | Enforcement |
 |---|---|---|
 | Language purity | **100% first-party Zig** (`0` `.c`/`.h`, `0` `@import("c")`, `0` `*_abi.zig`/`*_shim.zig`) | `scripts/checks/check_language_ledger.py` |
-| Production file size | `<= 1,000` lines above strict col-0 `// --- tests ---` (no `pub` below marker) | `scripts/checks/check_file_size.py` |
+| Production file size | `<= 1,000` lines above the first col-0 `test` block (no `pub` below it) | `scripts/checks/check_file_size.py` |
 | Formatting & headers | `zig fmt --check`, SPDX MIT + copyright header on every source/test file | `zig fmt --check` |
 | Freestanding readiness | Zero heap allocation on embedded hot paths; Cortex-M85 & Cortex-M33 cross-compile checks | `zig build arm-check` / `check-freestanding` / `freestanding-check` |
 | Hardware honesty | Physical silicon measurements are never fabricated; unmeasured bench items are explicitly tagged **Pending Physical EK-RA8D2 HIL** | Code provenance enums + Section 9 matrix |

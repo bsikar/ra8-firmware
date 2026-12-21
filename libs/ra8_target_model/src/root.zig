@@ -12,8 +12,6 @@ pub const device = @import("device.zig");
 pub const seam_symbols = @import("seam_symbols.zig");
 pub const sysc = @import("sysc.zig");
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

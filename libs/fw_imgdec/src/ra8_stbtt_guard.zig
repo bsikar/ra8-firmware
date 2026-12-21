@@ -20,8 +20,6 @@ pub export fn ra8_stbtt_sfnt_dir_in_bounds(
     return guard.sfntDirInBounds(buf, fontstart);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

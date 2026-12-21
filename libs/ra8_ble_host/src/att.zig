@@ -585,8 +585,6 @@ pub fn verifySignedWriteRaw(raw_pdu: []const u8, csrk_le: [16]u8) BleError!bool 
     return smp_crypto.verifyAttSignatureMac(csrk_le, raw_pdu[0..prefix_end], sign_counter, mac);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "ATT signed_write_cmd encode/decode/verify round-trip and tamper rejection" {

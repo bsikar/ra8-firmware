@@ -487,8 +487,6 @@ fn decodeSampleF32(bytes: []const u8, enc: SampleEncoding) LosslessError!f32 {
     };
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "WavAiffDecoder parses WAV PCM16 and seeks sample-accurately" {

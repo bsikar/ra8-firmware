@@ -518,8 +518,6 @@ fn validIdentityChars(id: []const u8) bool {
     return true;
 }
 
-// --- tests ---
-
 test "v3 pack, parse, Ed25519 verify, and tamper detection (zero heap)" {
     const seed: [32]u8 = @splat(0x42);
     const kp = try Ed25519.KeyPair.generateDeterministic(seed);

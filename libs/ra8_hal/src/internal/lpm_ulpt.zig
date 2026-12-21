@@ -136,8 +136,6 @@ pub fn disarm(ops: anytype) u16 {
     return first_err;
 }
 
-// --- tests ---
-
 const lu = @This();
 
 const Step = enum {

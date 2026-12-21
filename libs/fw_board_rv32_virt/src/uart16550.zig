@@ -235,8 +235,6 @@ pub const stream_vtable: stream.Iface = .{
     .flush = &streamFlush,
 };
 
-// --- tests ---
-
 test "NS16550A divisor and LCR encoding match standard 115200 8N1" {
     try std.testing.expectEqual(@as(u16, 2), computeDivisor(default_clk_hz, 115_200).?);
     const lcr = encodeLcr(.{

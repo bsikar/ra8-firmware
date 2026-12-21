@@ -25,8 +25,6 @@ pub const AuthConfig = traits.AuthConfig;
 pub const OpdsClient = opds_client.OpdsClient;
 pub const KosyncClient = kosync.KosyncClient;
 
-// --- tests ---
-
 test {
     _ = traits;
     _ = http;

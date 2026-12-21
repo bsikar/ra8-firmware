@@ -15,8 +15,6 @@ pub fn of(secure_base: usize, ns: bool) usize {
     return if (ns) secure_base | ns_bit else secure_base;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

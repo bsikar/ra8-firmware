@@ -251,8 +251,6 @@ pub const Table = struct {
     }
 };
 
-// --- tests ---
-
 test {
     _ = @import("descriptor.zig");
     _ = @import("compose.zig");

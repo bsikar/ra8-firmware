@@ -73,8 +73,6 @@ pub fn levelOf(cmpmon: u8) u8 {
     return if (cmpmon & mask_hcmon != 0) level_high else level_low;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const acmphs = @This();
 

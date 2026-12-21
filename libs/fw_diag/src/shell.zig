@@ -257,8 +257,6 @@ pub fn tokenizeLine(
     return argc;
 }
 
-// --- tests ---
-
 test "tokenizeLine parses plain and double-quoted arguments with zero heap" {
     var argv: [max_args][]const u8 = undefined;
     var scratch: [max_line_len]u8 = undefined;

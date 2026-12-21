@@ -428,8 +428,6 @@ pub fn dispatch(hw: anytype, slot: *const EventSlot, channel: u8) void {
     if (slot.func) |f| f(slot.ctx, channel, events, ssisr);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ssie = @This();
 

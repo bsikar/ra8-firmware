@@ -550,8 +550,6 @@ comptime {
     assertCryptoProvider(SoftwareProvider);
 }
 
-// --- tests ---
-
 fn wpHex(comptime hex: []const u8) [hex.len / 2]u8 {
     return comptime blk: {
         var out: [hex.len / 2]u8 = undefined;

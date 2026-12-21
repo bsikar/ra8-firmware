@@ -204,8 +204,6 @@ comptime {
     std.debug.assert(@offsetOf(State, "protected_cap") == @sizeOf(Cfg) + @sizeOf(keycache.State));
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

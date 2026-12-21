@@ -126,8 +126,6 @@ comptime {
     std.debug.assert(critical_rearm_pct == 13);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

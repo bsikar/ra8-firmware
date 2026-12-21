@@ -17,8 +17,6 @@ pub const dict_builder = @import("dict_builder.zig");
 pub const dict_builtin = @import("dict_builtin.zig");
 pub const bench = @import("bench.zig");
 
-// --- tests ---
-
 test {
     _ = format;
     _ = facade;

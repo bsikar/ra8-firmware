@@ -75,8 +75,6 @@ pub export fn priv_epub_zip_guard_entry(st: ?*const mz_zip_archive_file_stat) ca
     return ra8_decomp_check_declared(&limits, st.?.m_comp_size, st.?.m_uncomp_size);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 extern var teststub_num_files: c_uint;

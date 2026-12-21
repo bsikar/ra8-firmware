@@ -62,8 +62,6 @@ pub fn enterStop(ops: anytype, v: View) u16 {
     return ops.mstpDisable();
 }
 
-// --- tests ---
-
 const std = @import("std");
 const life = @This();
 

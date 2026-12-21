@@ -145,8 +145,6 @@ pub fn get(mode: u8, frame_bytes_max: u32, out_config: *BoardConfig) u32 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const camera_mode = @This();
 

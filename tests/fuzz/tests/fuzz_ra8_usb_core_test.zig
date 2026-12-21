@@ -183,8 +183,6 @@ fn fuzzOne(data: []const u8) void {
     fuzzDeviceStack(data);
 }
 
-// --- tests ---
-
 test "ra8_usb_core corpus seeds replay safely across ch9, descriptors, and classes" {
     for (fuzz_corpus.ra8_usb_core) |seed| {
         fuzzOne(seed);

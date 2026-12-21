@@ -121,8 +121,6 @@ pub fn statusMask(block: Block) u8 {
     return mask;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const p = @This();
 

@@ -37,8 +37,6 @@ pub fn clear(bst: *volatile u32) void {
     bst.* = bst.* & ~clear_mask;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const e = @This();
 

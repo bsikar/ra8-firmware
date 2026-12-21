@@ -372,8 +372,6 @@ fn intersectPostingList(
     return out_count;
 }
 
-// --- tests ---
-
 test "phrase, prefix, and all-terms search return exact chapter, page offset, and snippet" {
     const corpus =
         "Chapter 1: Quantum entanglement across optical lattices enables metrology.\n" ++

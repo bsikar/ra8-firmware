@@ -189,8 +189,6 @@ pub fn lineState(ops: anytype, speed: u8) u16 {
     return r16(base, off.syssts0).* & lnst_mask;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const hb = @This();
 

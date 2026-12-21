@@ -165,8 +165,6 @@ pub fn exitStop(ops: anytype) u16 {
     return ops.mstpEnable(mstp_dac1);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dac = @This();
 

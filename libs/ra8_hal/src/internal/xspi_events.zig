@@ -46,8 +46,6 @@ pub fn dispatch(regs: anytype, st: State) void {
     if (st.func) |f| f(st.ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ev = @This();
 

@@ -15,8 +15,6 @@ pub fn dispatch(f: ?EventFn, ctx: ?*anyopaque, channel: u8) void {
     if (f) |g| g(ctx, channel);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

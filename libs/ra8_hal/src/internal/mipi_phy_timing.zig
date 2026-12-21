@@ -172,8 +172,6 @@ pub fn findTiming(mode: u8, pclka_mhz: u8, rate_mbps: u16) FindError!Timing {
     return lookupTiming(tbl, pclka_mhz, rate_mbps, mode) orelse error.NotSupported;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const mt = @This();
 

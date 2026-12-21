@@ -166,8 +166,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const uart = @This();
 
 const FakeHal = struct {

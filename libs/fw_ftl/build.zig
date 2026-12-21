@@ -75,13 +75,7 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("abi", abi_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const mount_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/mount_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    mount_test_module.addImport("implementation", mount_module);
-    const mount_tests = b.addTest(.{ .root_module = mount_test_module });
+    const mount_tests = b.addTest(.{ .root_module = mount_module });
 
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_mount_tests = b.addRunArtifact(mount_tests);

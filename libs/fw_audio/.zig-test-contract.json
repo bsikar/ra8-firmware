@@ -71,7 +71,6 @@
     "tests/dsp/freestanding_smoke.zig",
     "tests/dsp/root.zig",
     "tests/harness/gapless_test.zig",
-    "tests/harness/profiler_test.zig",
     "tests/harness/root.zig",
     "tests/harness/sink_test.zig",
     "tests/library/freestanding_smoke.zig",

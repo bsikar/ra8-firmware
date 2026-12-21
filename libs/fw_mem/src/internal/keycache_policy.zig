@@ -144,8 +144,6 @@ comptime {
     std.debug.assert(@sizeOf(Sets) == 24);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

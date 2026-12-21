@@ -19,17 +19,11 @@ instance -- cannot escape by having no suffix.
 
 Zig inline test sections
 ------------------------
-For ``.zig`` files, two idiomatic test constructs are excluded from the
-production line count:
-
-1. The strict column-0 ``// --- tests ---`` section marker (exact line
-   ``"// --- tests ---"`` with optional ``\r``; NO leading/trailing whitespace
-   or extra text).  No top-level ``pub `` declaration may appear below the
-   marker -- any top-level ``pub `` below it is a hard policy violation.
-   When valid, the marker and all lines below it are excluded.
-2. Top-level Zig ``test`` blocks at column 0 (``test "..." {``, ``test {``,
-   ``test decl {`` through matching column-0 ``}``, and single-line
-   ``test { ... }``).
+For ``.zig`` files, the first column-0 ``test`` block (``test "..." {``,
+``test {``, or ``test decl {``) marks the test-tail boundary: production code
+lives strictly above it, every ``test`` block and private helper at or below
+it is excluded from the production line count, and any top-level ``pub ``
+declaration below the first ``test`` block is a hard policy violation.
 
 Waivers
 -------
@@ -58,7 +52,6 @@ from lint_targets import REPO_ROOT, files_for, language_of
 
 # Maintainability cap: a single source file should stay reviewable.
 THRESHOLD_LINES = 1000
-TESTS_MARKER = "// --- tests ---"
 
 _HEAD_SCAN_LINES = 40
 _COMMENT = r"(?:#|//|/\*+|\*)"
@@ -197,57 +190,24 @@ def _raw_lines(text: str) -> list[str]:
     return [line[:-1] if line.endswith("\r") else line for line in raw]
 
 
-def _split_zig_tests_marker(lines: list[str]) -> tuple[list[str], bool]:
-    """Split Zig lines at the strict column-0 ``// --- tests ---`` marker.
+def _count_zig_production_lines(text: str) -> tuple[int, bool]:
+    """Count production lines above the first column-0 Zig ``test`` block.
 
     Returns ``(production_lines, has_pub_violation)``.
-    The marker matches ONLY the exact line ``"// --- tests ---"`` (after
-    stripping at most one trailing ``\\r``), with no leading/trailing spaces
-    and no extra text.  If any line below the marker begins with ``"pub "``
+    The first column-0 ``test`` block (``test "..." {``, ``test {``, or
+    ``test decl {``) marks the test-tail boundary: every ``test`` block and
+    private helper at or below it is excluded from production line counts.
+    If any line strictly below that first ``test`` block begins with ``"pub "``
     at column 0, ``has_pub_violation`` is True and lines are NOT excluded.
     """
+    lines = _raw_lines(text)
     for idx, line in enumerate(lines):
-        if line == TESTS_MARKER:
+        if _ZIG_TEST_START_RE.match(line) is not None:
             tail = lines[idx + 1 :]
             if any(tline.startswith("pub ") for tline in tail):
-                return lines, True
-            return lines[:idx], False
-    return lines, False
-
-
-def _count_zig_production_lines(text: str) -> tuple[int, bool]:
-    """Count non-test production lines in a Zig file and detect marker violations.
-
-    Excludes:
-      1. The strict column-0 ``// --- tests ---`` marker and all lines below it
-         (unless a top-level ``pub `` declaration appears below it, which is
-         flagged as a violation).
-      2. Top-level column-0 ``test`` blocks (``test "..." {``, ``test {``,
-         ``test decl {`` through column-0 ``}``, and single-line ``test { ... }``).
-    """
-    lines = _raw_lines(text)
-    prod_lines, pub_violation = _split_zig_tests_marker(lines)
-    if pub_violation:
-        return len(lines), True
-
-    count = 0
-    in_test_block = False
-    for line in prod_lines:
-        if in_test_block:
-            if line == "}" or line.startswith("}"):
-                in_test_block = False
-            continue
-        match = _ZIG_TEST_START_RE.match(line)
-        if match is not None:
-            rest = match.group(1)
-            # Single-line test block: e.g. `test { ... }` or `test "x" {}`.
-            if "}" in rest:
-                continue
-            in_test_block = True
-            continue
-        count += 1
-    return count, False
-
+                return len(lines), True
+            return idx, False
+    return len(lines), False
 
 def _count_lines(path: Path) -> int:
     """Return the countable line count of `path`, or -1 if unreadable."""
@@ -262,7 +222,7 @@ def _count_lines(path: Path) -> int:
 
 
 def _check_file(path: Path) -> tuple[int, bool]:
-    """Return ``(countable_lines, pub_after_tests_marker_violation)``."""
+    """Return ``(countable_lines, pub_below_first_test_violation)``."""
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -301,7 +261,7 @@ def _all_targets() -> list[Path]:
 
 
 def over_cap(targets: list[Path]) -> list[tuple[int, str]]:
-    """The (line count, path) of every unwaived file above the cap or violating test-marker rules."""
+    """The (line count, path) of every unwaived file above the cap or violating test-tail rules."""
     over: list[tuple[int, str]] = []
     grouped = files_for()
     tracked_paths = frozenset(rel for paths in grouped.values() for rel in paths)
@@ -313,7 +273,7 @@ def over_cap(targets: list[Path]) -> list[tuple[int, str]]:
             continue
         count, pub_violation = _check_file(path)
         if pub_violation:
-            over.append((count, f"{_rel(path)} (pub declaration below // --- tests ---)"))
+            over.append((count, f"{_rel(path)} (pub declaration below first test block)"))
         elif count > THRESHOLD_LINES:
             over.append((count, _rel(path)))
     over.sort(reverse=True)
@@ -382,74 +342,73 @@ _SELFTEST_CASES = (
         1,
         "a generator-less marker does not waive",
     ),
-    # --- Strict `// --- tests ---` marker cases ---
+    # --- First column-0 `test` block boundary cases ---
     (
-        "marker_exact.zig",
+        "first_test_excludes_tail.zig",
         "const a: u32 = 1;\n" * _PROD_HALF
-        + "// --- tests ---\n"
+        + 'test "boundary" {\n    _ = a;\n}\n'
         + "const helper: u32 = 2;\n" * _TAIL_OVER,
         0,
-        "exact column-0 // --- tests --- excludes trailing lines",
+        "first column-0 test block excludes trailing tests and private helpers",
     ),
     (
-        "marker_crlf.zig",
+        "first_test_crlf.zig",
         "const a: u32 = 1;\r\n" * _PROD_HALF
-        + "// --- tests ---\r\n"
+        + 'test "boundary" {\r\n    _ = a;\r\n}\r\n'
         + "const helper: u32 = 2;\r\n" * _TAIL_OVER,
         0,
-        "exact column-0 // --- tests --- with optional \\r excludes trailing lines",
+        "first column-0 test block with CRLF excludes trailing lines",
     ),
     (
-        "marker_leading_space.zig",
+        "first_test_unnamed.zig",
         "const a: u32 = 1;\n" * _PROD_HALF
-        + " // --- tests ---\n"
-        + "const helper: u32 = 2;\n" * _TAIL_OVER,
-        1,
-        "non-strict leading-space ' // --- tests ---' does NOT trigger exclusion",
+        + "test {\n    _ = a;\n}\n"
+        + "fn helper() void {}\n" * _TAIL_OVER,
+        0,
+        "unnamed column-0 test block starts the excluded tail",
     ),
     (
-        "marker_trailing_space.zig",
+        "first_test_ident.zig",
         "const a: u32 = 1;\n" * _PROD_HALF
-        + "// --- tests --- \n"
-        + "const helper: u32 = 2;\n" * _TAIL_OVER,
-        1,
-        "non-strict trailing-space '// --- tests --- ' does NOT trigger exclusion",
+        + "test my_decl {\n    _ = a;\n}\n"
+        + "fn helper() void {}\n" * _TAIL_OVER,
+        0,
+        "decl-named column-0 test block starts the excluded tail",
     ),
     (
-        "marker_extra_text.zig",
+        "comment_marker_ignored.zig",
         "const a: u32 = 1;\n" * _PROD_HALF
-        + "// --- tests --- extra\n"
-        + "const helper: u32 = 2;\n" * _TAIL_OVER,
-        1,
-        "non-strict '// --- tests --- extra' does NOT trigger exclusion",
-    ),
-    (
-        "marker_pub_below.zig",
-        "const a: u32 = 1;\n" * 10
         + "// --- tests ---\n"
+        + "const helper: u32 = 2;\n" * _TAIL_OVER,
+        1,
+        "legacy // --- tests --- comment is no longer a boundary",
+    ),
+    (
+        "indented_test_ignored.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + '    test "indented" {}\n'
+        + "const after: u32 = 2;\n" * _TAIL_OVER,
+        1,
+        "indented test line does not start the excluded tail",
+    ),
+    (
+        "testing_ident_ignored.zig",
+        "const a: u32 = 1;\n" * _PROD_HALF
+        + "const testing_x = 1;\n"
+        + "test_helper = 2;\n" * _TAIL_OVER,
+        1,
+        "test-prefixed identifier does not start the excluded tail",
+    ),
+    (
+        "pub_below_first_test.zig",
+        "const a: u32 = 1;\n"
+        + 'test "first" {}\n'
         + "pub fn leaked() void {}\n",
         1,
-        "top-level pub declaration below // --- tests --- fails even under cap",
-    ),
-    # --- Inline Zig test block cases ---
-    (
-        "inline_tests.zig",
-        "const a: u32 = 1;\n" * _PROD_HALF
-        + 'test "named block" {\n'
-        + "    const v: u32 = 1;\n" * 200
-        + "}\n"
-        + "test {\n"
-        + "    const v: u32 = 2;\n" * 200
-        + "}\n"
-        + "test my_decl {\n"
-        + "    const v: u32 = 3;\n" * 200
-        + "}\n"
-        + "test { _ = a; }\n" * 50,
-        0,
-        "inline Zig test blocks (named, anon, decl, single-line) are excluded from the cap",
+        "top-level pub below first test block fails even under the line cap",
     ),
     (
-        "inline_tests_prod_over.zig",
+        "prod_over_cap_with_test.zig",
         "const a: u32 = 1;\n" * _OVER
         + 'test "named block" {\n    _ = a;\n}\n',
         1,

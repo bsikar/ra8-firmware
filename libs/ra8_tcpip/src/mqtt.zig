@@ -755,8 +755,6 @@ pub const MqttClient = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "MQTT Variable Byte Integer codec and 5-byte malformed rejection" {

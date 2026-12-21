@@ -128,8 +128,6 @@ pub fn deinit(regs: anytype) void {
     regs.write(ev.off_intc, ev.ints_mask_all);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ini = @This();
 

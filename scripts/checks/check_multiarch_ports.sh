@@ -49,7 +49,7 @@ echo "=== [2/7] Zig fmt check ==="
     "${REPO_ROOT}/libs/fw_board_rp2350" \
     "${REPO_ROOT}/libs/fw_board_rv32_virt"
 
-echo "=== [3/7] File-size & // --- tests --- policy check ==="
+echo "=== [3/7] File-size & first-test-block policy check ==="
 "${PYTHON_BIN}" "${REPO_ROOT}/scripts/checks/check_file_size.py" \
     "${REPO_ROOT}/libs/fw_board_rp2350" \
     "${REPO_ROOT}/libs/fw_board_rv32_virt" \

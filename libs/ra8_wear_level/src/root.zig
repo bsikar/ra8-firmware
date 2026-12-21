@@ -34,8 +34,6 @@ pub const NandBuffers = nand.NandBuffers;
 pub const BlockBackend = adapter.BlockBackend;
 pub const Capacity = adapter.Capacity;
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

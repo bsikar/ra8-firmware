@@ -537,22 +537,6 @@ fn verifyGuards(jof_len: usize) !void {
     try expectBool(used > 0);
 }
 
-test "portable arena supports JOF, CBZ, EPUB, RBKC, guards, and stbtt high-water" {
-    const jof_len = buildJof();
-    const cbz_len = buildCbz();
-    const epub_len = buildEpub();
-    const rbk_len = buildRbkc();
-
-    try verifyFormat(abi.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
-    try verifyFormat(abi.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
-    try verifyFormat(abi.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
-    try verifyFormat(abi.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
-    try verifyGuards(jof_len);
-
-    const stbtt_hw = abi.ra8_stbtt_alloc_high_water();
-    try expectBool(stbtt_hw > 0 and stbtt_hw <= (96 * 1024));
-}
-
 pub fn runPortableArenaAll() !void {
     const jof_len = buildJof();
     const cbz_len = buildCbz();
@@ -572,4 +556,20 @@ pub fn runPortableArenaAll() !void {
 export fn main(_: c_int, _: [*]?[*:0]u8) callconv(.c) c_int {
     runPortableArenaAll() catch return 1;
     return 0;
+}
+
+test "portable arena supports JOF, CBZ, EPUB, RBKC, guards, and stbtt high-water" {
+    const jof_len = buildJof();
+    const cbz_len = buildCbz();
+    const epub_len = buildEpub();
+    const rbk_len = buildRbkc();
+
+    try verifyFormat(abi.k_ra8_viewer_format_jof, s_jof_buf[0..jof_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_comic, s_cbz_buf[0..cbz_len], true);
+    try verifyFormat(abi.k_ra8_viewer_format_epub, s_epub_buf[0..epub_len], false);
+    try verifyFormat(abi.k_ra8_viewer_format_rabook, s_rbkc_buf[0..rbk_len], false);
+    try verifyGuards(jof_len);
+
+    const stbtt_hw = abi.ra8_stbtt_alloc_high_water();
+    try expectBool(stbtt_hw > 0 and stbtt_hw <= (96 * 1024));
 }

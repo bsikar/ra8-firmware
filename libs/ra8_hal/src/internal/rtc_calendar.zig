@@ -123,8 +123,6 @@ pub fn setAlarm(cal: *volatile Cal, alarm: *const Datetime) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

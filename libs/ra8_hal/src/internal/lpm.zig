@@ -246,8 +246,6 @@ pub fn dpsiState(hw: anytype, en: *[4]u8, fl: *[4]u8, eg: *[3]u8) void {
     for (off.dpsiegr, 0..) |o, i| eg[i] = hw.read8(sysc + o);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const lpm = @This();
 

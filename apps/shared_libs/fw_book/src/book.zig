@@ -438,8 +438,6 @@ pub fn testableInflate(view: *const ContainerView, inflate: InflateFn, scratch: 
     return internalInflateChunks(view, inflate, scratch);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const k_blob_total: u32 = 256;

@@ -77,8 +77,6 @@ pub fn decode(ofsm: u32) Decoded {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ofs = @This();
 

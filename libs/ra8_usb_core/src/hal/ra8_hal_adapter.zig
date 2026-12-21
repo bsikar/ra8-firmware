@@ -544,8 +544,6 @@ pub const Ra8HcdAdapter = struct {
     }
 };
 
-// --- tests ---
-
 const MockState = struct {
     dev_inited: bool = false,
     attached: bool = false,

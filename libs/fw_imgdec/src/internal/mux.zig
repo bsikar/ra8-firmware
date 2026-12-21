@@ -226,7 +226,6 @@ pub fn probe(
     return Err.ok;
 }
 
-// --- tests ---
 const Iface = abi.Iface;
 
 const std = @import("std");

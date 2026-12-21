@@ -60,8 +60,6 @@ pub export fn ra8_img_arena_realloc_sized(
     return @ptrCast(scratch_mod.realloc(arena, @ptrCast(ptr), old_bytes, new_bytes));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

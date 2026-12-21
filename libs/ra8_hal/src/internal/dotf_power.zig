@@ -113,8 +113,6 @@ pub fn exitStop(ops: anytype) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

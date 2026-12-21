@@ -19,8 +19,6 @@ pub const sta_policy = @import("sta_policy.zig");
 pub const arena = @import("arena.zig");
 pub const pump = @import("pump.zig");
 
-// --- tests ---
-
 const std = @import("std");
 
 test {

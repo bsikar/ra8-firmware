@@ -118,8 +118,6 @@ pub fn dispatchRxi(regs: anytype, st: *State) void {
     if (st.rx_fn) |cb| cb(st.rx_ctx, b);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sd = @This();
 

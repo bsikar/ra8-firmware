@@ -72,8 +72,6 @@ pub fn dispatch(w: Window, handler: Handler) void {
     if (handler.func) |func| func(handler.ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const iwdt = @This();
 

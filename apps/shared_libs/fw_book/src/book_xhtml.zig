@@ -442,8 +442,6 @@ pub fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, 
     return k_ra8_ok;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 // ---- In-memory blob builder --------------------------------------------------

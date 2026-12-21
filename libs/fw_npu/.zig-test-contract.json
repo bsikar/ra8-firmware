@@ -2,7 +2,7 @@
   "test_roots": [
     "tests/flatbuffer_test.zig",
     "tests/vela_test.zig",
-    "tests/mmio_test.zig",
+    "src/mmio.zig",
     "tests/ops_test.zig",
     "tests/parity_test.zig"
   ],
@@ -18,7 +18,6 @@
     "src/vela.zig",
     "tests/fb_builder.zig",
     "tests/flatbuffer_test.zig",
-    "tests/mmio_test.zig",
     "tests/ops_test.zig",
     "tests/parity_test.zig",
     "tests/vela_test.zig"

@@ -233,8 +233,6 @@ pub fn irqEnable(dsi: anytype, event: u8, mask: u32, enable: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const st = @This();
 

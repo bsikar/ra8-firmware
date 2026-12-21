@@ -298,8 +298,6 @@ pub fn copyBounded(dst: []u8, src: []const u8) usize {
     return n;
 }
 
-// --- tests ---
-
 test "Scheme default ports and names" {
     try std.testing.expectEqual(@as(u16, 80), Scheme.http.defaultPort());
     try std.testing.expectEqual(@as(u16, 443), Scheme.https.defaultPort());

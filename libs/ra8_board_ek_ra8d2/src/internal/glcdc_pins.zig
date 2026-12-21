@@ -158,8 +158,6 @@ pub fn isOutput(signal: []const u8) bool {
     return isColorData(signal);
 }
 
-// --- tests ---
-
 const glcdc_pins = @This();
 
 fn find(table: []const glcdc_pins.Entry, signal: []const u8) ?u16 {

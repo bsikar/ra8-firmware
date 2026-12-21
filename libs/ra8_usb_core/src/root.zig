@@ -61,8 +61,6 @@ comptime {
     _ = sim.usbip;
 }
 
-// --- tests ---
-
 test {
     _ = ra8_hal_adapter;
 }

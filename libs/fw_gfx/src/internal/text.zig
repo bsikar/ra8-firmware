@@ -513,8 +513,6 @@ fn blend(fg: u32, bg: u32, alpha: u32) u32 {
     return color;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 test "face metrics retain IBM dimensions and use Literata proportional runs" {

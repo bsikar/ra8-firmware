@@ -37,8 +37,6 @@ pub fn crc32WithZeroWindow(bytes: []const u8, zero_start: usize, zero_len: usize
     return ~crc;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -295,8 +295,6 @@ fn commonPrefixLen(a: []const u8, b: []const u8) usize {
     return i;
 }
 
-// --- tests ---
-
 test "TrieBuilder compiles EN and JA dictionaries with CRC integrity and tap lookup" {
     const en_entries = [_]dt.DictEntry{
         .{ .headword = "ephemeral", .reading = "/i-fem-er-al/", .pos = .adjective, .freq_rank = 420, .gloss = "lasting for a very short time" },

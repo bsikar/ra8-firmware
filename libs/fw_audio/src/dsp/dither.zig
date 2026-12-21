@@ -240,8 +240,6 @@ pub inline fn unpackS24Le(src: *const [3]u8) i32 {
     return @bitCast(sign_ext);
 }
 
-// --- tests ---
-
 test "bit-perfect passthrough in none mode reproduces every 16-bit and 24-bit boundary value" {
     var d = StereoDither.init(.none, 1);
     var v: i32 = -32768;

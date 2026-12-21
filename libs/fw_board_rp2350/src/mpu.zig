@@ -199,8 +199,6 @@ pub fn applyTable(regions: []const Region) MpuError!void {
     }
 }
 
-// --- tests ---
-
 test "canonical RP2350 MPU table validates and encodes cleanly" {
     try validateTable(&canonical_rp2350_regions);
 

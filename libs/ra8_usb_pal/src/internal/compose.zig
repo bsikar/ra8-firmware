@@ -78,8 +78,6 @@ pub fn compose(dev: descriptor.Device, class: Class, out: Buffers, len: *Lengths
     len.langid = try descriptor.langid(dev.langid, out.langid);
 }
 
-// --- tests ---
-
 const test_dev = descriptor.Device{
     .vid = 0x1209,
     .pid = 0x0001,

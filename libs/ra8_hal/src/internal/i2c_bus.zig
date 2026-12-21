@@ -110,8 +110,6 @@ pub fn sendAddress(regs: anytype, byte: u8) u16 {
     return status(regs.read8(off_icsr2));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

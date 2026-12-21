@@ -162,8 +162,6 @@ comptime {
     std.debug.assert(@sizeOf(Registry) == if (ptr_bytes == 8) 16 else 12);
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

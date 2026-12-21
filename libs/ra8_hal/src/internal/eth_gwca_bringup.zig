@@ -98,8 +98,6 @@ pub fn bringUp(ops: anytype, table: ?[*]volatile q.Desc, count: u32) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const b = @This();
 

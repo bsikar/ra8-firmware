@@ -747,8 +747,6 @@ pub const QueuedH4 = hci_flow.QueuedH4;
 pub const ConnCredits = hci_flow.ConnCredits;
 pub const FlowControl = hci_flow.FlowControl;
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "H4 command encode/decode round-trip" {

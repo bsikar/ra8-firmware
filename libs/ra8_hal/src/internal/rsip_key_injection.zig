@@ -148,8 +148,6 @@ pub fn validate(hw: anytype, guarded: bool, buf_opt: ?[*]const u8, expected_type
     return if (hw.ctEqual(buf + mac_off, &mac, wrapped_mac_bytes)) rsip.ok else rsip.err_hw_error;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ki = @This();
 

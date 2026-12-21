@@ -313,8 +313,6 @@ pub const BondStore = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "BondStore serialize/deserialize round-trip, corruption rejection, and RPA lookup" {

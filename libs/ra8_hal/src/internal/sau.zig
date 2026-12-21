@@ -159,8 +159,6 @@ pub const boot_cfg = Cfg{
     .all_ns = false,
 };
 
-// --- tests ---
-
 const std = @import("std");
 const sau = @This();
 

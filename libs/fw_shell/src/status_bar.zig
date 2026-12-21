@@ -80,8 +80,6 @@ pub const StatusBar = struct {
     }
 };
 
-// --- tests ---
-
 test "status bar renders deterministically within its 22px strip" {
     var fb = canvas_mod.StaticFramebuffer(320, 40){};
     var c = fb.canvas();

@@ -74,8 +74,6 @@ pub fn waitForInterrupt() void {
     asm volatile ("wfi" ::: .{ .memory = true });
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pwr = @This();
 

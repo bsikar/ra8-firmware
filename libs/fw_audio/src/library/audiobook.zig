@@ -656,8 +656,6 @@ fn ratioX10000(num: u32, den: u32) u16 {
     return @intCast(@min(v, 10_000));
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "ChapterList M4B chpl parsing, progress math, and navigation" {

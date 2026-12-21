@@ -15,8 +15,6 @@ const srv = tls.server;
 const x509 = tls.x509;
 const verify = tls.x509_verify;
 
-// --- tests ---
-
 const InteropBufCfg: cli.BufferConfig = .{
     .record_buf_size = 16645,
     .hs_buf_size = 8192,

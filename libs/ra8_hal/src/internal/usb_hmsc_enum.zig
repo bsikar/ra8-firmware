@@ -236,8 +236,6 @@ pub fn enumerate(ops: anytype, st: *hmsc.HmscState, out_device: ?*hmsc.HmscDevic
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const henum = @This();
 
