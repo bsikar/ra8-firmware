@@ -400,7 +400,8 @@ pub fn decode(src: []const u8, params: Params, out: []u8) PdfError![]u8 {
     const cols = params.columns;
     const stride: usize = (cols + 7) / 8;
     const max_rows: u32 = if (params.rows > 0) params.rows else @intCast(@min(out.len / stride, 4096));
-    if (out.len < stride * max_rows) return PdfError.BufferTooSmall;
+    const need_bytes = std.math.mul(usize, stride, @as(usize, max_rows)) catch return PdfError.BufferTooSmall;
+    if (out.len < need_bytes) return PdfError.BufferTooSmall;
 
     var br = MsbReader{ .data = src };
     var ref_row: [max_columns]u1 = @splat(0);

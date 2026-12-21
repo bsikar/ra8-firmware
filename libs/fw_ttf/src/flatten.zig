@@ -145,6 +145,7 @@ pub fn flattenQuad(
         const dx = 0.5 * (q.x0 + q.x2) - q.cx;
         const dy = 0.5 * (q.y0 + q.y2) - q.cy;
         const dist_sq = dx * dx + dy * dy;
+        if (!std.math.isFinite(dist_sq)) continue;
 
         if (dist_sq <= flat_limit_sq or q.depth >= max_subdiv_depth) {
             try emitEdge(edges, q.x0, q.y0, q.x2, q.y2);

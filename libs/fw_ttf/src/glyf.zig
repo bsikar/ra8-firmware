@@ -145,6 +145,7 @@ pub fn decodeOutline(
     scratch: *Scratch,
 ) Error![]const Vertex {
     var verts = try Scratch.FrontList(Vertex).init(scratch);
+    var component_budget: usize = 1024;
     try decodeGlyphInto(
         glyf_bytes,
         loca_bytes,
@@ -156,6 +157,7 @@ pub fn decodeOutline(
         &verts,
         scratch,
         null,
+        &component_budget,
     );
     return verts.constItems();
 }
@@ -171,6 +173,7 @@ fn decodeGlyphInto(
     verts: *Scratch.FrontList(Vertex),
     scratch: *Scratch,
     raw_pts: ?*RawPointBuf,
+    component_budget: *usize,
 ) Error!void {
     if (depth > max_compound_depth) return error.CompoundDepthExceeded;
 
@@ -196,6 +199,7 @@ fn decodeGlyphInto(
             verts,
             scratch,
             raw_pts,
+            component_budget,
         );
     }
 }
@@ -407,6 +411,7 @@ fn decodeCompoundGlyph(
     verts: *Scratch.FrontList(Vertex),
     scratch: *Scratch,
     parent_raw_pts: ?*RawPointBuf,
+    component_budget: *usize,
 ) Error!void {
     const needs_anchors = try compoundNeedsAnchorPoints(gdata);
     const anchor_mark = scratch.saveBack();
@@ -427,6 +432,8 @@ fn decodeCompoundGlyph(
 
     while (true) {
         if (comp_count >= max_compound_components) return error.InvalidOutline;
+        if (component_budget.* == 0) return error.InvalidOutline;
+        component_budget.* -= 1;
         comp_count += 1;
 
         const flags = try cur.readU16();
@@ -494,6 +501,7 @@ fn decodeCompoundGlyph(
                 verts,
                 scratch,
                 active_raw_pts,
+                component_budget,
             );
         } else {
             // Point-matching alignment: decode child with linear transform first,
@@ -514,6 +522,7 @@ fn decodeCompoundGlyph(
                 verts,
                 scratch,
                 rp,
+                component_budget,
             );
 
             const parent_idx = compound_pt_base + @as(usize, arg1_u16);

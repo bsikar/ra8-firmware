@@ -111,8 +111,8 @@ pub const PageLayoutScanner = struct {
             .has_ink = true,
             .x0 = self.min_x -| padding_px,
             .y0 = self.min_y -| padding_px,
-            .x1 = @min(self.width, self.max_x + 1 + padding_px),
-            .y1 = @min(self.page_height, self.max_y + 1 + padding_px),
+            .x1 = @min(self.width, (self.max_x +| 1) +| padding_px),
+            .y1 = @min(self.page_height, (self.max_y +| 1) +| padding_px),
         };
     }
 
@@ -133,8 +133,9 @@ pub const PageLayoutScanner = struct {
         };
         if (!crop.has_ink or self.bins < 16 or self.total_ink < 32) return layout;
 
-        const lo_bin = (crop.x0 * self.bins) / @max(1, self.width);
-        const hi_bin = @min(self.bins, (crop.x1 * self.bins + self.width - 1) / @max(1, self.width));
+        const w64: u64 = @max(@as(u64, 1), self.width);
+        const lo_bin: u32 = @intCast((@as(u64, crop.x0) * self.bins) / w64);
+        const hi_bin: u32 = @intCast(@min(@as(u64, self.bins), (@as(u64, crop.x1) * self.bins + w64 - 1) / w64));
         if (hi_bin <= lo_bin + 10) return layout;
 
         const span = hi_bin - lo_bin;
@@ -174,7 +175,7 @@ pub const PageLayoutScanner = struct {
         if (left_ink * 10 < self.total_ink or right_ink * 10 < self.total_ink) return layout;
 
         const gutter_bin = best_start + best_len / 2;
-        const gutter_px: u32 = @intCast((gutter_bin * self.width) / self.bins);
+        const gutter_px: u32 = @intCast((@as(u64, gutter_bin) * @as(u64, self.width)) / @as(u64, self.bins));
         layout.is_two_column = true;
         layout.gutter_x = gutter_px;
         layout.left_col = .{

@@ -280,7 +280,8 @@ pub fn lookupKernTable(kern_bytes: []const u8, g1: u16, g2: u16) i16 {
         while (i < n_tables and pos + 8 <= kern_bytes.len) : (i += 1) {
             const sub_len: usize = rd.u32At(pos) catch break;
             const coverage = rd.u16At(pos + 4) catch break;
-            if (sub_len < 8 or pos + sub_len > kern_bytes.len) break;
+            const sub_end = std.math.add(usize, pos, sub_len) catch break;
+            if (sub_len < 8 or sub_end > kern_bytes.len) break;
             const format = coverage & 0x00FF;
             const vertical = (coverage & 0x8000) != 0;
             const cross_stream = (coverage & 0x4000) != 0;
@@ -513,7 +514,8 @@ pub fn lookupKernTableVertical(kern_bytes: []const u8, g1: u16, g2: u16) i16 {
         while (i < n_tables and pos + 8 <= kern_bytes.len) : (i += 1) {
             const sub_len: usize = rd.u32At(pos) catch break;
             const coverage = rd.u16At(pos + 4) catch break;
-            if (sub_len < 8 or pos + sub_len > kern_bytes.len) break;
+            const sub_end = std.math.add(usize, pos, sub_len) catch break;
+            if (sub_len < 8 or sub_end > kern_bytes.len) break;
             const format = coverage & 0x00FF;
             const vertical = (coverage & 0x8000) != 0;
             const cross_stream = (coverage & 0x4000) != 0;
