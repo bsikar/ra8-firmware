@@ -112,13 +112,13 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const surface_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/surface_test.zig"),
-        .target = target,
-        .optimize = optimize,
+    const surface_tests = b.addTest(.{
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/internal/surface.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
     });
-    surface_test_module.addImport("fw_gfx", surface_module);
-    const surface_tests = b.addTest(.{ .root_module = surface_test_module });
 
     const eink_surface_tests = b.addTest(.{
         .root_module = b.createModule(.{

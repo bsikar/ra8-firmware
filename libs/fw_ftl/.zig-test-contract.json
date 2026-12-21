@@ -1,7 +1,7 @@
 {
   "test_roots": [
     "tests/internal_test.zig",
-    "tests/mount_test.zig",
+    "src/internal/mount.zig",
     "tests/abi_test.zig"
   ],
   "covered_sources": [
@@ -9,7 +9,6 @@
     "src/internal/mount.zig",
     "src/fw_ftl.zig",
     "tests/internal_test.zig",
-    "tests/mount_test.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {
