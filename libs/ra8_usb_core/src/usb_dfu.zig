@@ -76,14 +76,19 @@ fn handleRequest(tr: *t.UxSlaveTransfer) u32 {
         },
         @backingInt(DfuRequest.upload) => {
             const read_fn = s_dfu.param.ux_slave_class_dfu_parameter_read orelse return t.UX_ERROR;
+            if (w_len > sys.k_ep0_buf_bytes) {
+                s_dfu.state = .dfu_error;
+                return t.UX_ERROR;
+            }
             var actual: usize = 0;
             const buf = tr.ux_slave_transfer_request_data_pointer orelse &sys.s_ep0_buf;
             if (read_fn(&s_dfu, w_val, buf, w_len, &actual) != t.UX_SUCCESS) {
                 s_dfu.state = .dfu_error;
                 return t.UX_ERROR;
             }
-            s_dfu.state = if (actual < w_len) .dfu_idle else .dfu_upload_idle;
-            return dev.replyEp0In(slave, tr, buf[0..@min(@as(usize, actual), sys.k_ep0_buf_bytes)], w_len);
+            const safe_actual = @min(@as(usize, actual), sys.k_ep0_buf_bytes);
+            s_dfu.state = if (safe_actual < w_len) .dfu_idle else .dfu_upload_idle;
+            return dev.replyEp0In(slave, tr, buf[0..safe_actual], w_len);
         },
         @backingInt(DfuRequest.getstatus) => {
             var media_status: usize = s_dfu.status;

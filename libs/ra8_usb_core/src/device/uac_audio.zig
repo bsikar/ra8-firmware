@@ -83,6 +83,13 @@ pub const UacAudioDevice = struct {
         };
     }
 
+    pub fn initInPlace(self: *UacAudioDevice, cfg: UacConfig) void {
+        self.* = .{
+            .cfg = cfg,
+            .sample_rate_hz = cfg.default_sample_rate,
+        };
+    }
+
     pub fn classDriver(self: *UacAudioDevice) dev_stack.ClassDriver {
         return .{ .ptr = self, .vtable = &vtable };
     }
@@ -105,8 +112,13 @@ pub const UacAudioDevice = struct {
             .interface_subclass = 0x01,
             .interface_protocol = 0x00,
         });
-        // CS AC Interface Header (10 bytes, 2 streaming interfaces)
-        const ac_total: u16 = 10 + 12 + 9 + 9;
+        const spk_it_id: u8 = 1;
+        const fu_id: u8 = if (self.cfg.feature_unit_id == 0 or self.cfg.feature_unit_id == 1 or self.cfg.feature_unit_id == 3 or self.cfg.feature_unit_id == 4 or self.cfg.feature_unit_id == 5) 2 else self.cfg.feature_unit_id;
+        const spk_ot_id: u8 = 3;
+        const mic_it_id: u8 = 4;
+        const mic_ot_id: u8 = 5;
+        // CS AC Interface Header (10 bytes, 2 streaming interfaces + speaker IT/FU/OT + mic IT/OT)
+        const ac_total: u16 = 10 + 12 + 9 + 9 + 12 + 9;
         const ac_hdr = [_]u8{
             10, 0x24, 0x01, // CS_INTERFACE, HEADER
             0x00,                 0x01, // bcdADC 1.00
@@ -115,20 +127,26 @@ pub const UacAudioDevice = struct {
             self.cfg.as_in_iface,
         };
         try w.writeRaw(&ac_hdr);
-        // Input Terminal (ID 1: USB Streaming)
-        const it_desc = [_]u8{ 12, 0x24, 0x02, 1, 0x01, 0x01, 0, self.cfg.channels, 0x03, 0x00, 0, 0 };
+        // Input Terminal (ID 1: USB Streaming -> Speaker)
+        const it_desc = [_]u8{ 12, 0x24, 0x02, spk_it_id, 0x01, 0x01, 0, self.cfg.channels, 0x03, 0x00, 0, 0 };
         try w.writeRaw(&it_desc);
         // Feature Unit (ID 2: Mute + Volume on master channel)
-        const fu_desc = [_]u8{ 9, 0x24, 0x06, self.cfg.feature_unit_id, 1, 1, 0x03, 0x00, 0 };
+        const fu_desc = [_]u8{ 9, 0x24, 0x06, fu_id, spk_it_id, 1, 0x03, 0x00, 0 };
         try w.writeRaw(&fu_desc);
         // Output Terminal (ID 3: Speaker)
-        const ot_desc = [_]u8{ 9, 0x24, 0x03, 3, 0x01, 0x03, 0, self.cfg.feature_unit_id, 0 };
+        const ot_desc = [_]u8{ 9, 0x24, 0x03, spk_ot_id, 0x01, 0x03, 0, fu_id, 0 };
         try w.writeRaw(&ot_desc);
+        // Input Terminal (ID 4: Microphone 0x0201)
+        const mic_it_desc = [_]u8{ 12, 0x24, 0x02, mic_it_id, 0x01, 0x02, 0, self.cfg.channels, 0x03, 0x00, 0, 0 };
+        try w.writeRaw(&mic_it_desc);
+        // Output Terminal (ID 5: USB Streaming 0x0101 <- Microphone IT)
+        const mic_ot_desc = [_]u8{ 9, 0x24, 0x03, mic_ot_id, 0x01, 0x01, 0, mic_it_id, 0 };
+        try w.writeRaw(&mic_ot_desc);
 
         // Speaker Streaming Interface: Alt 0 (zero bandwidth) + Alt 1 (active Iso OUT)
-        try self.writeStreamingIface(w, self.cfg.as_out_iface, 1, self.cfg.ep_iso_out);
+        try self.writeStreamingIface(w, self.cfg.as_out_iface, spk_it_id, self.cfg.ep_iso_out);
         // Microphone Streaming Interface: Alt 0 (zero bandwidth) + Alt 1 (active Iso IN)
-        try self.writeStreamingIface(w, self.cfg.as_in_iface, 3, self.cfg.ep_iso_in);
+        try self.writeStreamingIface(w, self.cfg.as_in_iface, mic_ot_id, self.cfg.ep_iso_in);
     }
 
     fn writeStreamingIface(

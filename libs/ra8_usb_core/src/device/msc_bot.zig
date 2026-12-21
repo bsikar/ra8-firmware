@@ -357,6 +357,18 @@ pub const MscBotDevice = struct {
         }
 
         const op = cbw.cb[0];
+        // USB MSC BOT §6.7 direction & transfer length checks for key commands.
+        const need_data_in = (op == ScsiOp.inquiry or op == ScsiOp.request_sense or op == ScsiOp.read_capacity_10 or op == ScsiOp.read_format_capacities or op == ScsiOp.mode_sense_6 or op == ScsiOp.read_10);
+        const need_data_out = (op == ScsiOp.write_10);
+        if ((need_data_in and cbw.data_transfer_length > 0 and !cbw.isIn()) or
+            (need_data_out and cbw.data_transfer_length > 0 and cbw.isIn()) or
+            ((op == ScsiOp.test_unit_ready or op == ScsiOp.verify_10 or op == ScsiOp.prevent_allow_removal) and cbw.data_transfer_length != 0))
+        {
+            self.cur_status = .phase_error;
+            self.cur_residue = cbw.data_transfer_length;
+            self.sendCsw(dcd);
+            return;
+        }
         switch (op) {
             ScsiOp.test_unit_ready => {
                 if (!self.disk.isReady()) {
@@ -432,6 +444,20 @@ pub const MscBotDevice = struct {
                     self.sendCsw(dcd);
                     return;
                 }
+                const bs_r: usize = self.disk.blockSize();
+                if (bs_r == 0 or bs_r > self.sector_buf.len or self.cfg.bulk_mps == 0) {
+                    self.cur_status = .failed;
+                    self.cur_residue = cbw.data_transfer_length;
+                    self.sendCsw(dcd);
+                    return;
+                }
+                const expected_r = @as(u64, count) * @as(u64, bs_r);
+                if (!cbw.isIn() or cbw.data_transfer_length != expected_r) {
+                    self.cur_status = .phase_error;
+                    self.cur_residue = cbw.data_transfer_length;
+                    self.sendCsw(dcd);
+                    return;
+                }
                 if (!self.disk.isReady() or @as(u64, lba) + count > self.disk.blockCount()) {
                     self.failCommand(dcd, 0x05, 0x21, 0x00, cbw); // LBA out of range
                     return;
@@ -455,6 +481,20 @@ pub const MscBotDevice = struct {
                     self.failCommand(dcd, 0x07, 0x27, 0x00, cbw); // Data protect
                     return;
                 }
+                const bs_w: usize = self.disk.blockSize();
+                if (bs_w == 0 or bs_w > self.sector_buf.len or self.cfg.bulk_mps == 0) {
+                    self.cur_status = .failed;
+                    self.cur_residue = cbw.data_transfer_length;
+                    self.sendCsw(dcd);
+                    return;
+                }
+                const expected_w = @as(u64, count) * @as(u64, bs_w);
+                if (cbw.isIn() or cbw.data_transfer_length != expected_w) {
+                    self.cur_status = .phase_error;
+                    self.cur_residue = cbw.data_transfer_length;
+                    self.sendCsw(dcd);
+                    return;
+                }
                 if (!self.disk.isReady() or @as(u64, lba) + count > self.disk.blockCount()) {
                     self.failCommand(dcd, 0x05, 0x21, 0x00, cbw); // LBA out of range
                     return;
@@ -474,6 +514,11 @@ pub const MscBotDevice = struct {
 
     fn pumpReadBlock(self: *MscBotDevice, dcd: Dcd) void {
         const bs: usize = self.disk.blockSize();
+        if (bs == 0 or bs > self.sector_buf.len or self.cfg.bulk_mps == 0 or self.sector_offset >= bs) {
+            self.cur_status = .failed;
+            self.sendCsw(dcd);
+            return;
+        }
         if (self.sector_offset == 0) {
             if (self.xfer_blocks_left == 0) {
                 self.sendCsw(dcd);
@@ -501,6 +546,11 @@ pub const MscBotDevice = struct {
 
     fn armWriteChunk(self: *MscBotDevice, dcd: Dcd) void {
         const bs: usize = self.disk.blockSize();
+        if (bs == 0 or bs > self.sector_buf.len or self.cfg.bulk_mps == 0 or self.sector_offset >= bs) {
+            self.cur_status = .failed;
+            self.sendCsw(dcd);
+            return;
+        }
         const rem = bs - self.sector_offset;
         const chunk = @min(rem, @as(usize, self.cfg.bulk_mps));
         dcd.queueOut(self.cfg.ep_out, self.sector_buf[self.sector_offset .. self.sector_offset + chunk]) catch {};
@@ -598,6 +648,11 @@ pub const MscBotDevice = struct {
             .write_blocks => {
                 if (ep_addr.raw == self.cfg.ep_out.raw) {
                     const bs: usize = self.disk.blockSize();
+                    if (bs == 0 or bs > self.sector_buf.len) {
+                        self.cur_status = .failed;
+                        self.sendCsw(dcd);
+                        return;
+                    }
                     self.sector_offset += bytes;
                     if (self.sector_offset >= bs) {
                         self.disk.writeBlock(self.xfer_lba, self.sector_buf[0..bs]) catch {

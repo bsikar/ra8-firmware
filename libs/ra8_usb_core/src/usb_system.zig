@@ -124,14 +124,14 @@ pub export fn _ux_utility_descriptor_parse(
                 dst_off += 2;
             },
             4 => {
-                dst_off = std.mem.alignForward(usize, dst_off, @alignOf(usize));
-                const v: usize = @as(u32, raw[raw_off]) |
+                dst_off = std.mem.alignForward(usize, dst_off, @alignOf(u32));
+                const v: u32 = @as(u32, raw[raw_off]) |
                     (@as(u32, raw[raw_off + 1]) << 8) |
                     (@as(u32, raw[raw_off + 2]) << 16) |
                     (@as(u32, raw[raw_off + 3]) << 24);
-                @memcpy(dst[dst_off .. dst_off + @sizeOf(usize)], std.mem.asBytes(&v));
+                @memcpy(dst[dst_off .. dst_off + @sizeOf(u32)], std.mem.asBytes(&v));
                 raw_off += 4;
-                dst_off += @sizeOf(usize);
+                dst_off += @sizeOf(u32);
             },
             else => return t.UX_ERROR,
         }

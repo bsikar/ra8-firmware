@@ -223,6 +223,13 @@ pub const Uac2AudioDevice = struct {
         };
     }
 
+    pub fn initInPlace(self: *Uac2AudioDevice, cfg: Uac2Config) void {
+        self.* = .{
+            .cfg = cfg,
+            .sample_rate_hz = cfg.default_sample_rate,
+        };
+    }
+
     pub fn classDriver(self: *Uac2AudioDevice) dev_stack.ClassDriver {
         return .{ .ptr = self, .vtable = &vtable };
     }

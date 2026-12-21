@@ -92,7 +92,19 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
     const blk_len: u32 = if (lun.ux_slave_class_storage_media_block_length != 0) @truncate(lun.ux_slave_class_storage_media_block_length) else 512;
     var lba: u32 = be32(cbw[17..].ptr);
     var blocks: u32 = be16(cbw[22..].ptr);
-    const max_chunk_blocks: u32 = @max(@as(u32, 1), @as(u32, k_data_buf_bytes) / blk_len);
+    if (blk_len == 0 or blk_len > k_data_buf_bytes) {
+        s_storage.ux_slave_class_storage_csw_status = k_csw_failed;
+        return;
+    }
+    const last_lba: u64 = lun.ux_slave_class_storage_media_last_lba;
+    if (last_lba > 0) {
+        if (@as(u64, lba) > last_lba or @as(u64, blocks) > (last_lba - @as(u64, lba)) + 1) {
+            lun.ux_slave_class_storage_request_sense_status = 0x00052100; // ILLEGAL REQUEST / LBA out of range
+            s_storage.ux_slave_class_storage_csw_status = k_csw_failed;
+            return;
+        }
+    }
+    const max_chunk_blocks: u32 = @as(u32, k_data_buf_bytes) / blk_len;
 
     if (is_write and lun.ux_slave_class_storage_media_read_only_flag != 0) {
         lun.ux_slave_class_storage_request_sense_status = 0x00072700;
@@ -102,7 +114,7 @@ fn handleReadWrite10(ep_in: *t.UxSlaveEndpoint, ep_out: *t.UxSlaveEndpoint, lun_
 
     while (blocks > 0) {
         const chunk_blocks = @min(blocks, max_chunk_blocks);
-        const bytes: usize = chunk_blocks * blk_len;
+        const bytes: usize = @as(usize, chunk_blocks) * @as(usize, blk_len);
         var media_status: usize = 0;
         if (is_write) {
             if (recvBulkOut(ep_out, &s_data_buf, bytes) != t.UX_SUCCESS) {
