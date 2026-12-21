@@ -81,6 +81,7 @@ test "read errors propagate and nothing is written" {
 test "a directory with no label and no end marker hits the scan limit" {
     reset();
     for (dir) |*e| e[0] = 0x85;
+    fake.fat[5] = 5;
     var buf: [8]u8 = undefined;
     try std.testing.expectEqual(lbl.err_not_found, lbl.priv_exfat_get_label(mount(), &buf, buf.len));
 }

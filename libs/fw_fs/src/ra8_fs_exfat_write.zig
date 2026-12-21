@@ -107,7 +107,9 @@ pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32)
             return err_not_found;
         }
         if (e[0] == entry_bitmap) {
-            out_clus.?.* = fs_prim.priv_rd32(&e[strm_off_clus]);
+            const bclus = fs_prim.priv_rd32(&e[strm_off_clus]);
+            if (bclus < first_data or (bclus - first_data) >= m_ptr.count_of_clusters) return c.k_ra8_err_protocol_error;
+            out_clus.?.* = bclus;
             out_len.?.* = fs_prim.priv_rd32(&e[strm_off_dlen]);
             return ok;
         }
@@ -121,10 +123,12 @@ fn bitmapWindow(m: ?*const Mount, bmp_lba: u64, from: u32, need: u32, out_clus: 
     var run: u32 = 0;
     var start: u32 = 0;
     var loaded: u64 = std.math.maxInt(u64);
+    const bps = fs_prim.priv_bps(m);
+    if (bps == 0) return c.k_ra8_err_invalid_state;
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
     var idx: u32 = from;
     while (idx < m.?.count_of_clusters) : (idx += 1) {
-        const lba = bmp_lba + (@as(u64, idx >> bit_shift) / fs_prim.priv_bps(m));
+        const lba = bmp_lba + (@as(u64, idx >> bit_shift) / bps);
         if (lba != loaded) {
             const e = fs_prim.priv_read_sector(m, lba, sec);
             if (e != ok) {
@@ -193,28 +197,35 @@ pub export fn priv_exfat_bmp_switch(m: ?*const Mount, lba: u64, loaded: *u64, se
 /// Mark `count` clusters allocated in the bitmap, one read-modify-write per
 /// sector touched, with a single write-back at the end.
 pub fn priv_exfat_bitmap_mark(m: ?*const Mount, bmp_lba: u64, clus: u32, count: u32) callconv(.c) u16 {
+    if (count == 0) return ok;
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const bps = fs_prim.priv_bps(m_ptr);
+    if (bps == 0 or clus < first_data) return c.k_ra8_err_protocol_error;
+    const start_idx = clus - first_data;
+    if (start_idx >= m_ptr.count_of_clusters or count > m_ptr.count_of_clusters - start_idx) return c.k_ra8_err_protocol_error;
     var loaded: u64 = std.math.maxInt(u64);
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
     var k: u32 = 0;
     while (k < count) : (k += 1) {
-        const idx = (clus - first_data) + k;
-        const lba = bmp_lba + (@as(u64, idx >> bit_shift) / fs_prim.priv_bps(m));
-        const byte = (idx >> bit_shift) % fs_prim.priv_bps(m);
+        const idx = start_idx + k;
+        const lba = bmp_lba + (@as(u64, idx >> bit_shift) / bps);
+        const byte = (idx >> bit_shift) % bps;
         const bit: u5 = @intCast(idx & bit_mask);
-        const e = priv_exfat_bmp_switch(m, lba, &loaded, sec);
-        if (e != ok) {
-            return e;
-        }
+        const e = priv_exfat_bmp_switch(m_ptr, lba, &loaded, sec);
+        if (e != ok) return e;
         sec[byte] |= (@as(u8, 1) << @as(u3, @truncate(bit)));
     }
-    return fs_prim.priv_write_sector(m, loaded, sec);
+    return fs_prim.priv_write_sector(m_ptr, loaded, sec);
 }
 
 /// One sector read, one bit: is cluster `clus` free?
 pub fn priv_exfat_bitmap_test(m: ?*const Mount, bmp_lba: u64, clus: u32, out_free: ?*u8) callconv(.c) u16 {
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const bps = fs_prim.priv_bps(m_ptr);
+    if (bps == 0 or clus < first_data or (clus - first_data) >= m_ptr.count_of_clusters) return c.k_ra8_err_protocol_error;
     const idx = clus - first_data;
-    const lba = bmp_lba + (@as(u64, idx >> bit_shift) / fs_prim.priv_bps(m));
-    const byte = (idx >> bit_shift) % fs_prim.priv_bps(m);
+    const lba = bmp_lba + (@as(u64, idx >> bit_shift) / bps);
+    const byte = (idx >> bit_shift) % bps;
     const bit: u5 = @intCast(idx & bit_mask);
 
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();

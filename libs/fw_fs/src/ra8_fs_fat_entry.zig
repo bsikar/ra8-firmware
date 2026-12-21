@@ -63,8 +63,13 @@ fn fatEntryOffset(m: [*c]const Mount, cluster: u32) u64 {
 /// end-of-chain marker 0xFFFFFFFF down to 0x0FFFFFFF.
 pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32) callconv(.c) u16 {
     const bps64: u64 = prim.priv_bps(m);
+    if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
+        return c.k_ra8_err_protocol_error;
+    }
     const fat_offset = fatEntryOffset(m, cluster);
-    const sec_num: u64 = m.*.first_fat_lba + fat_offset / bps64;
+    const sec_rel = fat_offset / bps64;
+    if (sec_rel >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
+    const sec_num: u64 = m.*.first_fat_lba + sec_rel;
     const sec_off: u32 = @intCast(fat_offset % bps64);
 
     const buf: [*c]u8 = &scratch_sector;
@@ -80,6 +85,7 @@ pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32)
         if (sec_off + 1 < bps64) {
             b1 = buf[sec_off + 1];
         } else {
+            if (sec_rel + 1 >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
             const buf2: [*c]u8 = &scratch_sector2;
             const err2 = fatSectorRead(m, sec_num + 1, buf2);
             if (err2 != ok) {
@@ -217,11 +223,16 @@ fn exfatFatSetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u1
 /// Write one FAT entry into every FAT copy on the volume.
 pub export fn priv_fat_set(m: [*c]const Mount, cluster: u32, value: u32) callconv(.c) u16 {
     const bps64: u64 = prim.priv_bps(m);
+    if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
+        return c.k_ra8_err_protocol_error;
+    }
     const fat_offset = fatEntryOffset(m, cluster);
+    const sec_rel = fat_offset / bps64;
+    if (sec_rel >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
     var i: u32 = 0;
     while (i < m.*.num_fats) : (i += 1) {
         const fat_base: u64 = m.*.first_fat_lba + @as(u64, i) * m.*.fat_size_sectors;
-        const sec_num: u64 = fat_base + fat_offset / bps64;
+        const sec_num: u64 = fat_base + sec_rel;
         const sec_off: u32 = @intCast(fat_offset % bps64);
         const err = if (m.*.type == c.k_ra8_fs_type_fat12)
             fat12SetOne(m, sec_num, sec_off, cluster, value)

@@ -49,17 +49,17 @@ pub const log = struct {
 
 /// Pin-claim validator facade over the global `ra8_pin_validator` registry.
 pub const pin_validator = struct {
-    extern fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) c_int;
-    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) c_int;
+    extern fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) ra8_err_t;
+    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) ra8_err_t;
     extern fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool;
     extern fn ra8_pin_validator_reset() callconv(.c) void;
 
     pub inline fn claim(pin: u16, owner: ?*const anyopaque) ra8_err_t {
-        return @intCast(ra8_pin_validator_claim(pin, owner));
+        return ra8_pin_validator_claim(pin, owner);
     }
 
     pub inline fn release(pin: u16) ra8_err_t {
-        return @intCast(ra8_pin_validator_release(pin));
+        return ra8_pin_validator_release(pin);
     }
 
     pub inline fn isClaimed(pin: u16) bool {

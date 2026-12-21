@@ -156,7 +156,7 @@ fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) c
 
 fn mkMount() c.ra8_fs_mount_t {
     var m: c.ra8_fs_mount_t = std.mem.zeroes(c.ra8_fs_mount_t);
-    m.count_of_clusters = 16;
+    m.count_of_clusters = 1024;
     // priv_bps reads this: it was the only unset field the volume math
     // divides by, and zero here caused 32 division-by-zero crashes.
     m.bytes_per_sector = bps;

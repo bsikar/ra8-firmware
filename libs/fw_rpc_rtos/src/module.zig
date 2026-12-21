@@ -6,6 +6,7 @@
 //! forwarding over `fw_rtos` `SVC #2` (`queue_create`, `queue_send`,
 //! `queue_recv`, `queue_info`).
 
+const std = @import("std");
 const builtin = @import("builtin");
 const tx = @import("api.zig");
 
@@ -62,7 +63,7 @@ fn zmodSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
 pub fn zmodCreateQueue(msg_bytes: u32) ?*anyopaque {
     const qid = zmodSvc(14, msg_bytes, 0, 0);
     if (qid < 0) return null;
-    return @ptrFromInt(@as(usize, @intCast(qid + 1)));
+    return @ptrFromInt(@as(usize, @intCast(qid)) + 1);
 }
 
 const ZmodQueueInfo = extern struct {
@@ -82,25 +83,35 @@ fn mapSvcStatus(rc: i32) tx.Ulong {
 pub fn zmodDispatcher(comptime msg_bytes: u32) Dispatcher {
     const S = struct {
         fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) callconv(.c) tx.Ulong {
-            const qid: u32 = if (p1 > 0) @intCast(p1 - 1) else return 0xFF;
+            const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return 0xFF else return 0xFF;
             switch (request) {
                 Request.queue_send => {
-                    return mapSvcStatus(zmodSvc(6, qid, @intCast(p2), msg_bytes));
+                    if (p2 == 0) return 0xFF;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
+                    return mapSvcStatus(zmodSvc(6, qid, p2_u32, msg_bytes));
                 },
                 Request.queue_receive => {
-                    return mapSvcStatus(zmodSvc(7, qid, @intCast(p2), msg_bytes));
+                    if (p2 == 0) return 0xFF;
+                    const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
+                    return mapSvcStatus(zmodSvc(7, qid, p2_u32, msg_bytes));
                 },
                 Request.queue_info_get => {
-                    const extra: *[Extra.words]tx.Ulong = @ptrFromInt(@as(usize, @intCast(p3)));
+                    const p3_addr = std.math.cast(usize, p3) orelse return 0xFF;
+                    if (p3_addr == 0 or (p3_addr % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                    const extra: *[Extra.words]tx.Ulong = @ptrFromInt(p3_addr);
                     var info = ZmodQueueInfo{};
                     const rc = zmodSvc(13, qid, @intFromPtr(&info), 0);
                     if (rc != 0) return 0xFF;
                     if (extra[Extra.enqueued] != 0) {
-                        const out: *tx.Ulong = @ptrFromInt(@as(usize, @intCast(extra[Extra.enqueued])));
+                        const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return 0xFF;
+                        if ((ea % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                        const out: *tx.Ulong = @ptrFromInt(ea);
                         out.* = info.enqueued;
                     }
                     if (extra[Extra.available_storage] != 0) {
-                        const out: *tx.Ulong = @ptrFromInt(@as(usize, @intCast(extra[Extra.available_storage])));
+                        const aa = std.math.cast(usize, extra[Extra.available_storage]) orelse return 0xFF;
+                        if ((aa % @alignOf(tx.Ulong)) != 0) return 0xFF;
+                        const out: *tx.Ulong = @ptrFromInt(aa);
                         out.* = info.available;
                     }
                     return tx.Status.success;

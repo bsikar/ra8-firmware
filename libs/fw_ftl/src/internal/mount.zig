@@ -84,7 +84,7 @@ pub fn splitFor(caps: core.Caps, cfg: CfgView) core.Outcome(Split) {
         return .{ .fault = core.err_invalid_arg };
     }
     const phys = caps.block_count - cfg.reserved_tail_blocks;
-    if (phys < cfg.logical_blocks + core.min_spare) {
+    if (cfg.logical_blocks >= phys or phys - cfg.logical_blocks < core.min_spare) {
         return .{ .fault = core.err_invalid_arg };
     }
     const tail = tailBytes(cfg.reserved_tail_blocks, caps.logical_block_bytes);

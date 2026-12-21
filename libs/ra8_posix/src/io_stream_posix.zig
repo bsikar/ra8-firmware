@@ -89,7 +89,7 @@ fn nativeWrite(
     _ = context;
     const ptr = bytes orelse return -1;
     const result = std.c.write(fd, ptr, @as(usize, length));
-    out_errno.?.* = if (result < 0) std.c._errno().* else 0;
+    if (out_errno) |e| e.* = if (result < 0) std.c._errno().* else 0;
     return @as(i64, result);
 }
 

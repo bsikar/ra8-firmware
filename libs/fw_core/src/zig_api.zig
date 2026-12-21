@@ -133,17 +133,17 @@ pub const infrastructure = struct {
 };
 
 pub const pin_validator = struct {
-    extern fn ra8_pin_validator_claim(pin: u16, owner: ?[*:0]const u8) callconv(.c) c_int;
-    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) c_int;
+    extern fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) u16;
+    extern fn ra8_pin_validator_release(pin: u16) callconv(.c) u16;
     extern fn ra8_pin_validator_is_claimed(pin: u16) callconv(.c) bool;
     extern fn ra8_pin_validator_reset() callconv(.c) void;
 
-    pub fn claim(pin: u16, owner: ?[*:0]const u8) u16 {
-        return @intCast(ra8_pin_validator_claim(pin, owner));
+    pub fn claim(pin: u16, owner: ?*const anyopaque) u16 {
+        return ra8_pin_validator_claim(pin, owner);
     }
 
     pub fn release(pin: u16) u16 {
-        return @intCast(ra8_pin_validator_release(pin));
+        return ra8_pin_validator_release(pin);
     }
 
     pub fn isClaimed(pin: u16) bool {

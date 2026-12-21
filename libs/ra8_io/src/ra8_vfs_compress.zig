@@ -25,11 +25,11 @@ const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
 const compress = @import("fw_compress");
 
-const k_ra8_fs_mode_read: i32 = fw_fs.mode_read;
-const k_ra8_fs_mode_write: i32 = fw_fs.mode_write;
+const k_ra8_fs_mode_read: u8 = fw_fs.mode_read;
+const k_ra8_fs_mode_write: u8 = fw_fs.mode_write;
 const ra8_fs_file_t = fw_fs.File;
 
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: i32, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
     return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
 }
 const ra8_fs_close = fw_fs.abi.ra8_fs_close;

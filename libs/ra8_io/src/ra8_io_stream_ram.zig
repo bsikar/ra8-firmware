@@ -43,7 +43,8 @@ fn ramWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) c
     const raw = ctx orelse return nullPtr("ctx must not be nullptr");
     const src = buf orelse return nullPtr("buf must not be nullptr");
     const st: *State = @ptrCast(@alignCast(raw));
-    const room = st.cap -% st.len;
+    if (st.len > st.cap) return err_invalid_size;
+    const room = st.cap - st.len;
     const fits = len <= room;
     const accepted = if (fits) len else room;
     if (accepted != 0) @memcpy(st.buf.?[st.len..][0..accepted], src[0..accepted]);

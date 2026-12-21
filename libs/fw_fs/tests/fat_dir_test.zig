@@ -89,8 +89,8 @@ test "listdir skips the dot entries inside a subdirectory" {
     fake.lay83(0, "A          ", attr_directory, 4);
     fake.dir_lba = 1 + (4 - 2); // cluster 4 lands here under the fake's mapping
     // The subdir lives in the dir[] slots this serving model serves.
-    fake.dir[0][0] = '.';
-    fake.dir[1][0] = '.';
+    @memcpy(fake.dir[0][0..11], ".          ");
+    @memcpy(fake.dir[1][0..11], "..         ");
     fake.dir[2][0] = 'B'; // 8.3 padded name, the rest zeroed by reset
     fake.dir[2][11] = attr_archive;
     var col: Collector = .{};

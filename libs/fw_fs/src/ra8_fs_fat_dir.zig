@@ -105,7 +105,7 @@ fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_
             fs_lfn.priv_lfn_add(lfn, ent);
             continue;
         }
-        if (ent[off_name] == marker_dot) {
+        if (std.mem.eql(u8, ent[0..11], ".          ") or std.mem.eql(u8, ent[0..11], "..         ")) {
             fs_lfn.priv_lfn_reset(lfn); // synthetic "." / ".." -- not reported to the caller
             continue;
         }
@@ -223,7 +223,7 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: [*
             fs_lfn.priv_lfn_add(&state.fat_lfn, entry);
             continue;
         }
-        if (entry[off_name] == marker_dot) {
+        if (std.mem.eql(u8, entry[0..11], ".          ") or std.mem.eql(u8, entry[0..11], "..         ")) {
             fs_lfn.priv_lfn_reset(&state.fat_lfn);
             continue;
         }

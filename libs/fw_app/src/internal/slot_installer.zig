@@ -432,11 +432,11 @@ pub fn MscUploadSession(comptime max_image_bytes: usize) type {
                     pkg.Format.version_v3 => blk: {
                         var h: pkg.HeaderV3 = undefined;
                         @memcpy(std.mem.asBytes(&h), self.buf[0..pkg.Format.header_bytes_v3]);
-                        break :blk h.imageLen();
+                        break :blk h.imageLenChecked() orelse return InstallError.PayloadTooLarge;
                     },
                     else => return InstallError.UnsupportedFormat,
                 };
-                if (total > max_image_bytes) return InstallError.PayloadTooLarge;
+                if (total < pkg.Format.header_bytes_v3 or total > max_image_bytes) return InstallError.PayloadTooLarge;
                 self.expected_len = total;
                 self.header_checked = true;
                 if (self.written > total) self.written = total;
@@ -537,7 +537,7 @@ pub fn HttpUploadSession(comptime max_image_bytes: usize) type {
                             if (sz == 0) {
                                 self.phase = .done;
                             } else {
-                                if (self.body_len + sz > max_image_bytes) return InstallError.PayloadTooLarge;
+                                if (sz > max_image_bytes - self.body_len) return InstallError.PayloadTooLarge;
                                 self.chunk_remaining = sz;
                                 self.phase = .body_chunk_data;
                             }

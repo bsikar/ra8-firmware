@@ -110,16 +110,26 @@ pub const HeaderV3 = extern struct {
     payload_sha256: [Format.sha256_bytes]u8,
     signature: [Format.signature_bytes]u8,
 
-    pub fn payloadLen(self: HeaderV3) usize {
-        const code_data = @as(usize, self.code_size) + @as(usize, self.data_size);
+    pub fn payloadLenChecked(self: HeaderV3) ?usize {
+        const code_data = std.math.add(usize, self.code_size, self.data_size) catch return null;
         if (self.icon_length > 0) {
-            return @max(code_data, @as(usize, self.icon_offset) + @as(usize, self.icon_length));
+            const icon_end = std.math.add(usize, self.icon_offset, self.icon_length) catch return null;
+            return @max(code_data, icon_end);
         }
         return code_data;
     }
 
+    pub fn imageLenChecked(self: HeaderV3) ?usize {
+        const plen = self.payloadLenChecked() orelse return null;
+        return std.math.add(usize, Format.header_bytes_v3, plen) catch return null;
+    }
+
+    pub fn payloadLen(self: HeaderV3) usize {
+        return self.payloadLenChecked() orelse std.math.maxInt(usize);
+    }
+
     pub fn imageLen(self: HeaderV3) usize {
-        return Format.header_bytes_v3 + self.payloadLen();
+        return self.imageLenChecked() orelse std.math.maxInt(usize);
     }
 };
 
@@ -464,14 +474,17 @@ fn parseV3(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     if (hdr.icon_length != 0) {
         if (hdr.icon_length != Format.icon_bytes) return Error.OutOfRange;
         if (@as(u64, hdr.icon_offset) < code_data) return Error.OutOfRange;
+        const icon_end = std.math.add(u64, hdr.icon_offset, hdr.icon_length) catch return Error.OutOfRange;
+        if (icon_end > hdr.flash_cap_bytes) return Error.BudgetExceeded;
     } else if (hdr.icon_offset != 0) {
         return Error.OutOfRange;
     }
 
-    const total_len = hdr.imageLen();
+    const total_len = hdr.imageLenChecked() orelse return Error.OutOfRange;
     if (bytes.len < total_len) return Error.ShortImage;
+    const plen = hdr.payloadLenChecked() orelse return Error.OutOfRange;
 
-    const payload = bytes[Format.header_bytes_v3..][0..hdr.payloadLen()];
+    const payload = bytes[Format.header_bytes_v3..][0..plen];
     var computed: [Format.sha256_bytes]u8 = undefined;
     Sha256.hash(payload, &computed, .{});
     if (!std.mem.eql(u8, &computed, &hdr.payload_sha256)) return Error.DigestMismatch;

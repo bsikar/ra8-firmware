@@ -26,7 +26,8 @@ const err_protocol: u16 = c.k_ra8_err_protocol_error;
 
 /// Clusters a byte length needs: ceiling division by the cluster size.
 pub fn internal_trunc_clusters(bytes: u64, cbytes: u32) callconv(.c) u64 {
-    return (bytes + cbytes - 1) / cbytes;
+    if (cbytes == 0) return 0;
+    return (bytes / cbytes) + @intFromBool(bytes % cbytes != 0);
 }
 
 /// Walk `idx` clusters forward along a chain from `start`; a chain that
@@ -35,6 +36,8 @@ pub fn internal_trunc_clusters(bytes: u64, cbytes: u32) callconv(.c) u64 {
 pub fn internal_trunc_walk(m: [*c]const c.ra8_fs_mount_t, start: u32, idx: u32, out: [*c]u32) callconv(.c) u16 {
     var cur = start;
     var i: u32 = 0;
+    const first_data_c: u32 = @intCast(c.k_cluster_first_data);
+    if (idx > m[0].count_of_clusters) return err_protocol;
     while (i < idx) : (i += 1) {
         var next: u32 = 0;
         const e = fs_fat_entry.priv_fat_get(m, cur, &next);
@@ -44,6 +47,7 @@ pub fn internal_trunc_walk(m: [*c]const c.ra8_fs_mount_t, start: u32, idx: u32, 
         if (fs_prim.priv_is_eoc(m, next) != 0) {
             return err_protocol;
         }
+        if (next < first_data_c or (next - first_data_c) >= m[0].count_of_clusters) return err_protocol;
         cur = next;
     }
     out.* = cur;
@@ -182,10 +186,10 @@ pub fn internal_fat_trunc_grow(file: [*c]c.ra8_fs_file_t, new_size: u32, cbytes:
         if (we != ok) {
             return we;
         }
-        const base = (old_nclus - 1) * cbytes;
-        const cap = old_nclus * cbytes;
-        const span_hi = if (new_size < cap) new_size else cap;
-        const ze = internal_trunc_zero_span(m, tail, old_size - base, span_hi - base);
+        const base: u64 = @as(u64, old_nclus - 1) * cbytes;
+        const cap: u64 = @as(u64, old_nclus) * cbytes;
+        const span_hi: u64 = @min(@as(u64, new_size), cap);
+        const ze = internal_trunc_zero_span(m, tail, @intCast(@as(u64, old_size) - base), @intCast(span_hi - base));
         if (ze != ok) {
             return ze;
         }
@@ -274,7 +278,11 @@ pub fn internal_exfat_shrink_chain_tail(file: [*c]c.ra8_fs_file_t, new_nclus: u3
     if (e != ok) {
         return e;
     }
-    e = internal_exfat_free_run(m, succ, cbytes, 0);
+    const first_data_c: u32 = @intCast(c.k_cluster_first_data);
+    if (fs_prim.priv_is_eoc(m, succ) == 0) {
+        if (succ < first_data_c or (succ - first_data_c) >= m[0].count_of_clusters) return err_protocol;
+        e = internal_exfat_free_run(m, succ, cbytes, 0);
+    }
     if (e != ok) {
         return e;
     }

@@ -31,7 +31,7 @@ pub const Output = struct {
         while (off < data.len) {
             const n = self.writeFn(self.ctx, data[off..]);
             if (n == 0) break;
-            off += n;
+            off += @min(n, data.len - off);
         }
     }
 
@@ -41,9 +41,10 @@ pub const Output = struct {
     }
 
     pub fn print(self: *const Output, comptime fmt: []const u8, args: anytype) void {
-        var buf: [256]u8 = undefined;
-        const written = std.fmt.bufPrint(&buf, fmt, args) catch buf[0..buf.len];
-        self.writeAll(written);
+        var buf: [256]u8 = @splat(0);
+        var w = std.Io.Writer.fixed(&buf);
+        w.print(fmt, args) catch {};
+        self.writeAll(w.buffered());
     }
 };
 

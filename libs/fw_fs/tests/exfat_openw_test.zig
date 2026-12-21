@@ -89,7 +89,7 @@ fn existing(attr: u8, clus: u32, len: u64, valid: u64, flags: u8) void {
 fn existingCount(attr: u8, clus: u32, len: u64, valid: u64, flags: u8, secnt: u8) void {
     _ = valid;
     fake.reset(c.k_ra8_fs_type_exfat);
-    fake.mount_store.count_of_clusters = 30;
+    fake.mount_store.count_of_clusters = 128;
     // Root: reset stages the two system entries; "dir" follows at slot 2.
     laySet(std.mem.sliceAsBytes(fake.dir[2..5]), 0, "dir", @intCast(c.k_exfat_attr_directory), dir_clus, 512, no_fat, 2);
     // The dir cluster: two name entries the scan skips, then f.bin's set.

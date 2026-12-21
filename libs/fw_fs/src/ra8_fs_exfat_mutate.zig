@@ -79,21 +79,24 @@ inline fn rd64(p: [*c]const u8, at: u32) u64 {
 /// to the space just released, or the next create would step over it and
 /// only find it after a full rescan.
 pub fn priv_exfat_bitmap_clear(m: [*c]const c.ra8_fs_mount_t, bmp_lba: u64, clus: u32, count: u32) callconv(.c) u16 {
+    if (count == 0) return ok;
+    const bps = fs_prim.priv_bps(m);
+    if (bps == 0 or clus < first_data) return protocol_error;
+    const start_idx = clus - first_data;
+    if (start_idx >= m[0].count_of_clusters or count > m[0].count_of_clusters - start_idx) return protocol_error;
     var loaded: u64 = std.math.maxInt(u64);
     const sec = fs_fat_bytes.priv_sec_io();
     var k: u32 = 0;
     while (k < count) : (k += 1) {
-        const idx: u32 = (clus -% first_data) +% k;
+        const idx: u32 = start_idx + k;
         const byte_off: u32 = idx >> bit_shift;
-        const lba: u64 = bmp_lba +% @as(u64, byte_off / fs_prim.priv_bps(m));
-        const byte: u32 = byte_off % fs_prim.priv_bps(m);
+        const lba: u64 = bmp_lba + @as(u64, byte_off / bps);
+        const byte: u32 = byte_off % bps;
         const bit: u5 = @intCast(idx & bit_mask);
         const e = fs_exfat_write.priv_exfat_bmp_switch(m, lba, &loaded, sec);
-        if (e != ok) {
-            return e;
-        }
+        if (e != ok) return e;
         sec[byte] &= ~@as(u8, @truncate(@as(u32, 1) << bit));
-        fs_alloc.priv_alloc_hint_lower(m, idx +% first_data);
+        fs_alloc.priv_alloc_hint_lower(m, idx + first_data);
     }
     return fs_prim.priv_write_sector(m, loaded, sec);
 }
@@ -106,6 +109,7 @@ pub fn priv_exfat_bitmap_clear(m: [*c]const c.ra8_fs_mount_t, bmp_lba: u64, clus
 /// name. The cursor always consumes all `sc` entries so the caller's walk
 /// stays aligned. Helper of `priv_exfat_find_set`.
 pub fn internal_exfat_take_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, name: [*c]const u16, nlen: u32, sc: u32, pos: [*c]c.exfat_setpos_t, strm_copy: [*c]u8, out_match: [*c]u8) u16 {
+    if (sc < c.k_exfat_set_min_entries - 1) return protocol_error;
     var matched: u8 = 1;
     var k: u32 = 0;
     while (k < sc) : (k += 1) {
@@ -240,13 +244,17 @@ pub export fn priv_exfat_free_clusters(m: [*c]const c.ra8_fs_mount_t, strm: [*c]
     }
     const cluster_bytes = fs_prim.priv_cluster_bytes(m);
     const nofat: u8 = if ((strm[strm_off_flags] & secflag_no_fat) != 0) 1 else 0;
+    if (cluster_bytes == 0 or (first - first_data) >= m[0].count_of_clusters) return protocol_error;
     if (nofat == 1) {
-        const count: u32 = @truncate((size +% @as(u64, cluster_bytes) -% 1) / cluster_bytes);
-        return priv_exfat_bitmap_clear(m, bmp_lba, first, count);
+        const cb64: u64 = cluster_bytes;
+        const count64: u64 = (size / cb64) + @intFromBool(size % cb64 != 0);
+        if (count64 > m[0].count_of_clusters - (first - first_data)) return protocol_error;
+        return priv_exfat_bitmap_clear(m, bmp_lba, first, @intCast(count64));
     }
     var clus = first;
     var guard: u32 = 0;
     while (guard < m[0].count_of_clusters) : (guard += 1) {
+        if (clus < first_data or (clus - first_data) >= m[0].count_of_clusters) return protocol_error;
         const e2 = priv_exfat_bitmap_clear(m, bmp_lba, clus, 1);
         if (e2 != ok) {
             return e2;
@@ -476,9 +484,9 @@ pub fn priv_exfat_rename(m: [*c]const c.ra8_fs_mount_t, old_path: [*c]const u8, 
     }
     var e_strm: [entry_bytes]u8 = @splat(0);
     var e_attr: u8 = 0;
-    if (fs_exfat_read.priv_exfat_find(m, &parent, new_name, &e_strm, &e_attr) == ok) {
-        return exists;
-    }
+    const probe_e = fs_exfat_read.priv_exfat_find(m, &parent, new_name, &e_strm, &e_attr);
+    if (probe_e == ok) return exists;
+    if (probe_e != c.k_ra8_err_not_found) return probe_e;
     var pos: [set_max_entries]c.exfat_setpos_t = std.mem.zeroes([set_max_entries]c.exfat_setpos_t);
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
@@ -549,6 +557,7 @@ pub fn internal_exfat_gather_name(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfa
 /// mojibake.
 pub fn internal_exfat_list_emit(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, e: [*c]const u8, out: [*c]c.ra8_fs_dirent_t, out_entry: [*c]bool) u16 {
     const sc: u32 = e[off_file_secnt];
+    if (sc < c.k_exfat_set_min_entries - 1) return protocol_error;
     const attr: u8 = e[off_file_attr];
     var strm: [entry_bytes]u8 = @splat(0);
     const r = fs_exfat_read.priv_exfat_next_entry(m, cur, &strm);
