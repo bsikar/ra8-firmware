@@ -1,41 +1,38 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for `priv_c6link_rpc_consume`: unwrap one control-plane payload,
-//! decode it into the link's arena, and either satisfy the outstanding wait,
-//! deliver an announcement, or count it as undecodable and drop it. The
-//! arena is reset before returning however that goes. Request staging and
-//! the pump-driven call are in `fw_c6link_call.zig`.
+//! C ABI for `priv_c6link_rpc_consume`: unwrap one control-plane TLV payload,
+//! decode it on the stack via zero-allocation `ra8_c6proto.codec_rpc`, and
+//! either satisfy the outstanding wait, dispatch an event, or count it as
+//! undecodable.
 
+const ra8_c6proto = @import("ra8_c6proto");
+const event = @import("fw_c6link_event.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
+const schema = ra8_c6proto.schema;
+const codec_rpc = ra8_c6proto.codec_rpc;
 
-/// Count one payload that could not be acted on, when the pump is counting.
 fn countUndecodable(link: *c.fw_c6link_t) void {
     if (link.stats) |stats| stats.*.undecodable +%= 1;
 }
 
-/// Offer a decoded answer to the outstanding wait. It matches only when the
-/// wait is armed, the UID is the one sent, and the id is the expected answer;
-/// then the extractor runs exactly once. An armed wait without an extractor
-/// cannot happen (`priv_c6link_rpc_call` rejects one) and is treated as no
-/// match rather than called through.
-fn answer(link: *c.fw_c6link_t, msg: *const c.Rpc) bool {
+fn answer(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
     const wait = &link.wait;
-    if (!c.priv_c6link_rpc_answers(wait.armed, wait.uid, wait.resp_id, msg.uid, @intCast(msg.msg_id))) return false;
+    if (!c.priv_c6link_rpc_answers(wait.armed, wait.uid, wait.resp_id, msg.uid, @backingInt(msg.msg_id))) {
+        return false;
+    }
     const take = wait.take orelse return false;
     wait.result = take(wait.take_ctx, msg);
     wait.satisfied = true;
     return true;
 }
 
-/// Route one decoded message; true when it satisfied the outstanding wait. A
-/// request arriving at a host is a co-processor defect: counted, never acted on.
-fn route(link: *c.fw_c6link_t, msg: *const c.Rpc) bool {
+fn route(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) bool {
     switch (msg.msg_type) {
-        c.RPC_TYPE__Event => c.priv_c6link_rpc_event(link, msg),
-        c.RPC_TYPE__Resp => return answer(link, msg),
+        .event => event.dispatch(link, msg),
+        .resp => return answer(link, msg),
         else => countUndecodable(link),
     }
     return false;
@@ -54,18 +51,10 @@ pub export fn priv_c6link_rpc_consume(link: ?*c.fw_c6link_t, payload: ?[*]const 
         return false;
     }
 
-    var alloc = std.mem.zeroes(c.ProtobufCAllocator);
-    c.priv_c6link_arena_bind(&alloc, handle);
-    c.priv_c6link_arena_reset(handle);
-    defer c.priv_c6link_arena_reset(handle);
-
-    const msg = c.rpc__unpack(&alloc, proto_len, proto) orelse {
+    const msg = codec_rpc.decodeRpc(proto[0..proto_len]) catch {
         countUndecodable(handle);
         return false;
     };
-    defer c.rpc__free_unpacked(msg, &alloc);
     if (handle.stats) |stats| stats.*.rpc_in +%= 1;
-    return route(handle, msg);
+    return route(handle, &msg);
 }
-
-const std = @import("std");

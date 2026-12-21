@@ -170,6 +170,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("wireless_api", wireless_api_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("c6_model_api", c6_model_api_mod);
+        test_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
                 .root_source_file = b.path(imp.path),

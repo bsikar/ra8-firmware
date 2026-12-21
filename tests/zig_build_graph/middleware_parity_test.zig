@@ -83,7 +83,7 @@ test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
     try std.testing.expectEqual(@as(usize, 2), mw.esp_hosted.zig_archives.len);
-    try std.testing.expectEqualStrings("ra8_c6proto_rpc_runtime", mw.esp_hosted.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_c6proto", mw.esp_hosted.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("ra8_esp_hosted_port", mw.esp_hosted.zig_archives[1].artifact);
     try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
 }

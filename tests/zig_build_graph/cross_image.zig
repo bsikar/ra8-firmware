@@ -30,8 +30,8 @@ const txm_module_check = @import("txm_module_check.zig");
 const core_archive = @import("core_archive.zig");
 const board_archive = @import("board_archive.zig");
 const interface_archive = @import("interface_archive.zig");
-const migrated_libs = @import("migrated_libs.zig");
-const vendored_arm = @import("vendored_arm.zig");
+const lib_archives = @import("lib_archives.zig");
+const arm_extra = @import("arm_extra.zig");
 const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
 pub const mram_budget_check = @import("mram_budget_check.zig");
@@ -48,7 +48,7 @@ const universal_zig_libs = [_][]const u8{
 };
 const ns_image = @import("ns_image.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
-pub const zigcc_toolchain = @import("zigcc_toolchain.zig");
+pub const lld_toolchain = @import("lld_toolchain.zig");
 
 const CrossApp = cross_sources.CrossApp;
 
@@ -117,8 +117,8 @@ pub fn addCrossBuild(
     arm_step: *std.Build.Step,
     globals: build_type.Globals,
     app_filter: ?[]const u8,
-    toolchain: zigcc_toolchain.Toolchain,
-    opt_override: zigcc_toolchain.OptOverride,
+    toolchain: lld_toolchain.Toolchain,
+    opt_override: lld_toolchain.OptOverride,
 ) void {
     addCrossBuildWithOptionsAndToolchain(b, arm_step, globals, app_filter, false, false, toolchain, opt_override);
 }
@@ -141,8 +141,8 @@ pub fn addCrossBuildWithOptionsAndToolchain(
     app_filter: ?[]const u8,
     use_ccache: bool,
     mcdc: bool,
-    toolchain: zigcc_toolchain.Toolchain,
-    opt_override: zigcc_toolchain.OptOverride,
+    toolchain: lld_toolchain.Toolchain,
+    opt_override: lld_toolchain.OptOverride,
 ) void {
     const tools = cross_build.findToolsWithOptionsAndToolchain(b, use_ccache, mcdc, toolchain, opt_override) orelse {
         const notice = b.addSystemCommand(&.{
@@ -393,7 +393,7 @@ pub fn addCrossAppWithExtra(
         for (app.zig_libraries) |lib_name| {
             if (std.mem.eql(u8, lib_name, uni_lib)) already_named = true;
         }
-        if (!already_named and migrated_libs.contributesArchive(b, uni_lib)) {
+        if (!already_named and lib_archives.contributesArchive(b, uni_lib)) {
             const dependency = b.dependency(uni_lib, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
@@ -492,7 +492,7 @@ pub fn addCrossAppWithExtra(
         });
         archives.append(b.allocator, dependency.artifact(entry.artifact).getEmittedBin()) catch @panic("OOM");
     }
-    vendored_arm.appendLibraryArchives(
+    arm_extra.appendLibraryArchives(
         b,
         &archives,
         &seen_archives,
@@ -512,7 +512,7 @@ pub fn addCrossAppWithExtra(
             if (std.mem.eql(u8, named, library)) already = true;
         }
         if (already) continue;
-        if (!migrated_libs.contributesArchive(b, library)) continue;
+        if (!lib_archives.contributesArchive(b, library)) continue;
         const dependency = b.dependency(library, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
@@ -576,7 +576,7 @@ pub fn addCrossAppWithExtra(
             for (app.zig_libraries) |named| {
                 if (std.mem.eql(u8, named, library)) already = true;
             }
-            if (already or !migrated_libs.contributesArchive(b, library)) continue;
+            if (already or !lib_archives.contributesArchive(b, library)) continue;
             const dependency = b.dependency(library, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
@@ -653,27 +653,27 @@ pub fn addCrossAppWithExtra(
             )) catch @panic("OOM");
             continue;
         }
-        const is_asm = zigcc_toolchain.isAsmSource(source);
+        const is_asm = lld_toolchain.isAsmSource(source);
         const compile = if (tools.zigcc == null and tools.compiler_launcher != null)
             b.addSystemCommand(&.{ tools.compiler_launcher.?, tools.gcc })
         else
-            zigcc_toolchain.startCompile(b, tools.zigcc, tools.gcc, zigcc_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.cpuFlags(app.board));
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.compileFlags(app.board));
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_globals.config_flags);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_dialect_flags);
+            lld_toolchain.startCompile(b, tools.zigcc, tools.gcc, lld_toolchain.cpuForFlags(device.cpuFlags(app.board)), false, is_asm);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.cpuFlags(app.board));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, device.compileFlags(app.board));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_globals.config_flags);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_dialect_flags);
         if (app_globals.production_build) compile.addArg(arm_flags.production_define);
         if (app.trust_zone) compile.addArg(arm_flags.trust_zone.define);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, middleware_defines);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.definesForLibraries(app.libraries));
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, local_defines);
-        if (app.local.ns_memory_map) zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, ns_memory_map_defines);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, middleware_defines);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, arm_extra.definesForLibraries(app.libraries));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, local_defines);
+        if (app.local.ns_memory_map) lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, ns_memory_map_defines);
         if (cross_sources.isOffTargetSource(app, source)) compile.addArg(cross_sources.off_target_define);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, armWarningFlags(b.allocator, app));
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_target_dialect_flags);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app.local.compile_options);
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_local.suppressionsFor(app.local, source));
-        zigcc_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, vendored_arm.compileOptionsFor(source));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, armWarningFlags(b.allocator, app));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, &arm_target_dialect_flags);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app.local.compile_options);
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, app_local.suppressionsFor(app.local, source));
+        lld_toolchain.addCompileArgs(b, compile, tools.zigcc, is_asm, false, arm_extra.compileOptionsFor(source));
         if (app.trust_zone and !(tools.zigcc != null and is_asm)) compile.addArg(arm_flags.trust_zone.cmse);
         for (include_dirs.items) |include_dir| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
         for (middleware_system_dirs) |include_dir| {
@@ -735,12 +735,12 @@ pub fn addCrossAppWithExtra(
         return;
     }
 
-    const link = zigcc_toolchain.startLink(b, tools.zigcc, tools.gcc);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_cpu_flags);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, app_globals.config_flags);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_link_flags);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
+    const link = lld_toolchain.startLink(b, tools.zigcc, tools.gcc);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, &arm_cpu_flags);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
+    lld_toolchain.addLinkArgs(link, tools.zigcc, app_globals.config_flags);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, &arm_link_flags);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
     if (app.trust_zone and tools.zigcc == null) link.addArg(arm_flags.trust_zone.cmse);
     const fragments = ld_fragments.directory(b, app);
     link.addPrefixedDirectoryArg("-L", fragments);
@@ -749,10 +749,10 @@ pub fn addCrossAppWithExtra(
     } else {
         link.addPrefixedFileArg("-T", b.path(app.linker_script));
     }
-    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
     const implib: ?std.Build.LazyPath = if (app.cmse_implib) |name| blk: {
-        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{arm_flags.trust_zone.implib_flag});
-        break :blk link.addPrefixedOutputFileArg(zigcc_toolchain.outImplibPrefix(tools.zigcc), name);
+        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{arm_flags.trust_zone.implib_flag});
+        break :blk link.addPrefixedOutputFileArg(lld_toolchain.outImplibPrefix(tools.zigcc), name);
     } else null;
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
@@ -770,31 +770,31 @@ pub fn addCrossAppWithExtra(
         cross_sources.declaresLibrary(app, "ra8_io_bus") or
         cross_sources.declaresLibrary(app, "fw_camera"))
     {
-        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{
+        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{
             "-Wl,-u,ra8_io_i2c_bus_as_ops",
             "-Wl,-u,ra8_io_i2c_bus_bind_i3c",
             "-Wl,-u,ra8_io_i2c_bus_bind_riic",
         });
     }
     if (cross_sources.declaresLibrary(app, "ra8_io")) {
-        zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,-u,ra8_io_stream_uart_init"});
+        lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,-u,ra8_io_stream_uart_init"});
     }
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
+    lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--start-group"});
     if (extra_archive) |archive| link.addFileArg(archive);
     for (middleware_archives.items) |archive| link.addFileArg(archive);
     for (archives.items) |archive| link.addFileArg(archive);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
+    lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-Wl,--end-group"});
     if (tools.zigcc != null) {
-        zigcc_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85);
+        lld_toolchain.addRuntimeLib(link, tools.zigcc, .cortex_m85);
     } else {
         link.addArg("-lgcc");
     }
-    if (vendored_arm.needsMathLib(app.libraries)) zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
+    if (arm_extra.needsMathLib(app.libraries)) lld_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
     if (local_archive) |archive| link.addFileArg(archive);
-    const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
+    const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
-    const hex = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
+    const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
     if (app.mram_length) |mram_spec| {
         if (!app.cpu1_image) {
             const budget = build_type.parseMramBytes(mram_spec) orelse
@@ -845,5 +845,5 @@ pub fn addCrossAppWithExtra(
         ns_image.add(b, arm_step, ctx);
     }
 
-    zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
+    lld_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
 }

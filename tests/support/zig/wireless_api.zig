@@ -418,7 +418,7 @@ pub extern fn priv_c6link_tlv_open(out: [*c]u8, cap: u16, proto_len: u16, body_a
 pub extern fn priv_c6link_tlv_body(payload: [*c]const u8, len: u16, proto_len: ?*u16) callconv(.c) [*c]const u8;
 pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) ra8_err_t;
 pub extern fn priv_c6link_bare_req(link: ?*fw_c6link_t, req_id: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*Rpc, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) callconv(.c) ra8_err_t;
+pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*anyopaque, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn priv_c6link_rpc_consume(link: ?*fw_c6link_t, payload: [*c]const u8, len: u16) callconv(.c) bool;
 pub extern fn priv_c6link_resp(link: ?*fw_c6link_t, rpc_id: u32, resp: i32) callconv(.c) ra8_err_t;
 pub extern fn priv_c6link_pump(link: ?*fw_c6link_t, max_transactions: u16, stats: ?*fw_c6link_stats_t) callconv(.c) ra8_err_t;

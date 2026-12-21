@@ -24,7 +24,7 @@ const build_type = @import("build_type.zig");
 const device = @import("device.zig");
 const middleware = @import("middleware.zig");
 const ns_image = @import("ns_image.zig");
-const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const lld_toolchain = @import("lld_toolchain.zig");
 const cross_sources = @import("cross_sources.zig");
 const CrossApp = cross_sources.CrossApp;
 
@@ -40,7 +40,7 @@ pub const Tools = struct {
     ar: []const u8,
     /// Optional compiler launcher (`ccache`) matching cmake/ccache.cmake.
     compiler_launcher: ?[]const u8 = null,
-    zigcc: ?zigcc_toolchain.Config = null,
+    zigcc: ?lld_toolchain.Config = null,
 };
 
 /// Mirrors cmake/ccache.cmake: enable `ccache` when present and enabled, and
@@ -56,8 +56,8 @@ pub fn resolveCompilerLauncher(
 
 pub fn findToolsWithToolchain(
     b: *std.Build,
-    toolchain: zigcc_toolchain.Toolchain,
-    opt_override: zigcc_toolchain.OptOverride,
+    toolchain: lld_toolchain.Toolchain,
+    opt_override: lld_toolchain.OptOverride,
 ) ?Tools {
     return findToolsWithOptionsAndToolchain(b, false, false, toolchain, opt_override);
 }
@@ -66,8 +66,8 @@ pub fn findToolsWithOptionsAndToolchain(
     b: *std.Build,
     use_ccache: bool,
     mcdc: bool,
-    toolchain: zigcc_toolchain.Toolchain,
-    opt_override: zigcc_toolchain.OptOverride,
+    toolchain: lld_toolchain.Toolchain,
+    opt_override: lld_toolchain.OptOverride,
 ) ?Tools {
     if (toolchain == .gcc) return findToolsWithOptions(b, use_ccache, mcdc);
     // -Dtoolchain=zigcc compiles via `zig cc`/`c++`, archives via `zig ar`,
@@ -83,7 +83,7 @@ pub fn findToolsWithOptionsAndToolchain(
         .size = "",
         .ar = "",
         .compiler_launcher = resolveCompilerLauncher(findProgram(b, "ccache"), use_ccache, mcdc),
-        .zigcc = zigcc_toolchain.init(b, gcc, opt_override),
+        .zigcc = lld_toolchain.init(b, gcc, opt_override),
     };
 }
 
@@ -371,7 +371,7 @@ pub fn addSoupParityTests(
     build_graph_mod: *std.Build.Module,
 ) void {
     const soup_parity_module = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/soup_parity_test.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/middleware_parity_test.zig"),
         .target = b.graph.host,
     });
     soup_parity_module.addImport("build_graph", build_graph_mod);

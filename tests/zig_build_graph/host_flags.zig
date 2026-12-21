@@ -4,7 +4,7 @@
 //! The host C dialect and warning bar the root build graph compiles every
 //! first-party host translation unit at. It lives beside the graph's other
 //! flag sets rather than in build.zig because two slices need it: the host
-//! suites in the root graph and the vendored SOUP tree in `vendored_soup.zig`,
+//! suites in the root graph and the vendored SOUP tree in `codec_suites.zig`,
 //! whose first-party bar is this set plus `-Wconversion`.
 
 /// The host C dialect and warning set from tests/cmake/host_config.cmake.

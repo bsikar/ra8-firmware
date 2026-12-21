@@ -182,6 +182,7 @@ pub fn buildC6ModelLib(
     });
     mod.addImport("mocks_src_api", mocksSrcApiModule(b, target, optimize, c6proto));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
+    mod.addImport("ra8_c6proto", c6proto.module("ra8_c6proto"));
     mod.pic = true;
 
     const lib = b.addLibrary(.{

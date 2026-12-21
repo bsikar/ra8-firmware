@@ -48,3 +48,20 @@ pub export fn priv_c6link_copy_mac(dst: ?*c.fw_c6link_mac_t, src: ?*const Binary
     @memcpy(&out.octet, data[0..field_copy.Bound.mac_octets]);
     return true;
 }
+
+/// Copy a byte slice into a NUL-terminated fixed buffer, returning bytes copied.
+pub fn copyStrSlice(dst: []u8, src: []const u8) u8 {
+    if (dst.len == 0) return 0;
+    const take = field_copy.strTake(src.len, @intCast(dst.len));
+    @memcpy(dst[0..take], src[0..take]);
+    dst[take] = 0;
+    return @intCast(take);
+}
+
+/// Copy an exact 6-byte hardware address slice into `dst`; zeroes `dst` on mismatch.
+pub fn copyMacSlice(dst: *c.fw_c6link_mac_t, src: []const u8) bool {
+    dst.* = std.mem.zeroes(c.fw_c6link_mac_t);
+    if (!field_copy.macAcceptable(src.len)) return false;
+    @memcpy(&dst.octet, src[0..field_copy.Bound.mac_octets]);
+    return true;
+}

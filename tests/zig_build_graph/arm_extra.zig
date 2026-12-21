@@ -5,8 +5,8 @@
 //! `cmake/ra8_app/vendored.cmake`, and `cmake/ra8_webp_vendor.cmake` (RA8FW-1478).
 
 const std = @import("std");
-const migrated_libs = @import("migrated_libs.zig");
-const vendored_soup = @import("vendored_soup.zig");
+const lib_archives = @import("lib_archives.zig");
+const codec_suites = @import("codec_suites.zig");
 
 pub const epub_archives = [_][]const u8{
     "fw_epub_img_tiles",
@@ -118,8 +118,8 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
 }
 
 pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
-    if (hasLib(libs, "fw_epub")) return &vendored_soup.miniz_common_defines;
-    if (hasLib(libs, "miniz")) return &vendored_soup.miniz_bare_defines;
+    if (hasLib(libs, "fw_epub")) return &codec_suites.miniz_common_defines;
+    if (hasLib(libs, "miniz")) return &codec_suites.miniz_bare_defines;
     return &.{};
 }
 
@@ -208,7 +208,7 @@ pub fn appendLibraryArchives(
             addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "ra8_ble_host", .artifact = "ra8_nimble_c6link" });
             continue;
         }
-        if (!migrated_libs.contributesArchive(b, library)) continue;
+        if (!lib_archives.contributesArchive(b, library)) continue;
         const dep = if (std.mem.eql(u8, library, "fw_epd_cal")) b.dependency(library, .{
             .target = arm_target,
             .optimize = optimize,

@@ -237,16 +237,6 @@ pub fn build(b: *std.Build) void {
         .unwind_tables = unwind,
     });
 
-    const rpc_runtime_mod = b.createModule(.{
-        .root_source_file = b.path("src/rpc_runtime.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .unwind_tables = unwind,
-    });
-    rpc_runtime_mod.addImport("ra8_c6proto", mod);
-    installStaticLib(b, "ra8_c6proto_rpc_runtime", rpc_runtime_mod);
-
     if (is_freestanding) {
         b.installArtifact(addPortArchive(b, "ra8_esp_hosted_port", target, optimize, true));
     } else {

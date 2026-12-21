@@ -240,3 +240,49 @@ pub extern fn priv_epub_glyph_dim_invalid(w: c_int, h: c_int) callconv(.c) bool;
 pub extern fn priv_epub_book_not_ready(in_use: u8, zip_archive_active: u8) callconv(.c) bool;
 pub extern fn priv_epub_zip_guard_archive(zip: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn priv_epub_zip_guard_entry(st: ?*const anyopaque) callconv(.c) ra8_err_t;
+
+pub const tiles = struct {
+    pub fn init(binder: *EpubTileBinder, storage: *const anyopaque, scratch: []u8) ra8_err_t {
+        return epub_tile_binder_init(binder, storage, scratch.ptr, @intCast(scratch.len));
+    }
+
+    pub fn add(binder: *EpubTileBinder, book: *anyopaque, path: [*:0]const u8, image_id: u32) ra8_err_t {
+        return epub_tile_binder_add(binder, book, path, image_id);
+    }
+
+    pub fn addExt(binder: *EpubTileBinder, pread: JofPreadFn, pread_ctx: ?*anyopaque, total_size: u64, image_id: u32) ra8_err_t {
+        return epub_tile_binder_add_ext(binder, pread, pread_ctx, total_size, image_id);
+    }
+
+    pub fn importImage(binder: *EpubTileBinder, book: *anyopaque, href: [*:0]const u8, image_id: u32, cfg: *const EpubAtlasImportCfg) ra8_err_t {
+        return epub_tile_binder_import(binder, book, href, image_id, cfg);
+    }
+
+    pub fn info(binder: *const EpubTileBinder, image_id: u32, out_info: *anyopaque) ra8_err_t {
+        return epub_tile_binder_info(binder, image_id, out_info);
+    }
+
+    pub fn get(binder: *EpubTileBinder, image_id: u32, tile_x: u16, tile_y: u16, out_tile: *anyopaque) ra8_err_t {
+        return epub_tile_binder_get(binder, image_id, tile_x, tile_y, out_tile);
+    }
+
+    pub fn put(binder: *EpubTileBinder, pixels: []const u8) ra8_err_t {
+        return epub_tile_binder_put(binder, pixels.ptr);
+    }
+
+    pub fn prefetchPan(binder: *EpubTileBinder, image_id: u32, view: *const anyopaque, dir: u8, max_tiles: u16, out_warmed: *u16) ra8_err_t {
+        return epub_tile_binder_prefetch_pan(binder, image_id, view, dir, max_tiles, out_warmed);
+    }
+};
+
+pub const reflow = struct {
+    pub fn loadImage(ctx: *anyopaque, href: []const u8, out_bytes: *[*]const u8, out_len: *usize) ra8_err_t {
+        return epub_reflow_img_load(ctx, href.ptr, @intCast(href.len), @ptrCast(out_bytes), @ptrCast(out_len));
+    }
+};
+
+test "fw_epub facade exposes typed tile and reflow wrappers" {
+    try std.testing.expect(@hasDecl(tiles, "init"));
+    try std.testing.expect(@hasDecl(tiles, "get"));
+    try std.testing.expect(@hasDecl(reflow, "loadImage"));
+}

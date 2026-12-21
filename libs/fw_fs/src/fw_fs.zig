@@ -99,3 +99,70 @@ pub const abi = struct {
     pub extern fn ra8_fs_unlink(handle: ?*const anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
 };
+
+pub fn format(backend: *const Backend, opts: ?*const FormatOpts) Err {
+    return abi.ra8_fs_format(backend, opts);
+}
+
+pub fn mount(backend: *const Backend, out_handle: *?*Mount) Err {
+    return abi.ra8_fs_mount(backend, out_handle);
+}
+
+pub fn mountRaw(backend: *const Backend, out_handle: *?*anyopaque) Err {
+    return abi.ra8_fs_mount_raw(backend, out_handle);
+}
+
+pub fn unmount(handle: *anyopaque) Err {
+    return abi.ra8_fs_unmount(handle);
+}
+
+pub fn open(handle: *anyopaque, path: [*:0]const u8, mode: c_int, out_file: *?*File) Err {
+    return abi.ra8_fs_open(handle, path, mode, out_file);
+}
+
+pub fn close(file: *File) Err {
+    return abi.ra8_fs_close(file);
+}
+
+pub fn read(file: *File, buf: []u8, got_len: *u32) Err {
+    return abi.ra8_fs_read(file, buf.ptr, @intCast(buf.len), got_len);
+}
+
+pub fn write(file: *File, buf: []const u8) Err {
+    return abi.ra8_fs_write(file, buf.ptr, @intCast(buf.len));
+}
+
+pub fn writeFile(handle: *anyopaque, path: [*:0]const u8, data: []const u8) Err {
+    return abi.ra8_fs_write_file(handle, path, data.ptr, @intCast(data.len));
+}
+
+pub fn seek(file: *File, offset_bytes: u64) Err {
+    return abi.ra8_fs_seek(file, offset_bytes);
+}
+
+pub fn tell(file: *const File, out_offset: *u64) Err {
+    return abi.ra8_fs_tell(file, out_offset);
+}
+
+pub fn size(file: *const File, out_bytes: *u64) Err {
+    return abi.ra8_fs_size(file, out_bytes);
+}
+
+pub fn unlink(handle: *const anyopaque, path: [*:0]const u8) Err {
+    return abi.ra8_fs_unlink(handle, path);
+}
+
+pub fn rename(handle: *const anyopaque, old_path: [*:0]const u8, new_path: [*:0]const u8) Err {
+    return abi.ra8_fs_rename(handle, old_path, new_path);
+}
+
+test "fw_fs facade exposes typed wrappers" {
+    const std = @import("std");
+    try std.testing.expect(@hasDecl(@This(), "format"));
+    try std.testing.expect(@hasDecl(@This(), "mount"));
+    try std.testing.expect(@hasDecl(@This(), "open"));
+    try std.testing.expect(@hasDecl(@This(), "read"));
+    try std.testing.expect(@hasDecl(@This(), "write"));
+    try std.testing.expect(@hasDecl(@This(), "unlink"));
+    try std.testing.expect(@hasDecl(@This(), "rename"));
+}
