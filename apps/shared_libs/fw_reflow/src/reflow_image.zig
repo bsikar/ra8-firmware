@@ -445,6 +445,10 @@ pub fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize
         return k_ra8_err_no_mem;
     };
 
+    if (len > std.math.maxInt(u32) or geom.width_px > std.math.maxInt(i32) or geom.height_px > std.math.maxInt(i32)) {
+        arenaRelease(a);
+        return k_ra8_err_invalid_arg;
+    }
     var pixels: [*]u8 = undefined;
     const dec_err = decodeToArenaPrefix(a, b, @intCast(len), geom, want, canvas_bytes, &pixels);
     if (dec_err != k_ra8_ok) {

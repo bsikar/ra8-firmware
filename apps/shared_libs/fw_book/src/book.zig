@@ -121,11 +121,13 @@ fn internalTableFits(off: u32, count: u32, elem: u32, total: u32) bool {
 /// (book.c internal_image_pixfmts_known): fail-closed on an unknown depth
 /// rather than feed it to the wrong blit.
 fn internalImagePixfmtsKnown(base: [*]const u8, hdr: wire.BookHeader) bool {
-    const imgs: [*]const BookImage = @ptrCast(@alignCast(base + hdr.image_off));
     var known = true;
     var i: u32 = 0;
     while (i < hdr.image_count) : (i += 1) { // bound: validated image_count
-        if (imgs[i].pixel_format > k_book_pixfmt_gray8) {
+        var img: BookImage = undefined;
+        const off: usize = @as(usize, hdr.image_off) + @as(usize, i) * @sizeOf(BookImage);
+        @memcpy(std.mem.asBytes(&img), base[off .. off + @sizeOf(BookImage)]);
+        if (img.pixel_format > k_book_pixfmt_gray8) {
             known = false;
         }
     }
@@ -154,7 +156,10 @@ pub fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) ra8_err_
         return k_ra8_err_invalid_size;
     }
 
-    const hdr: *const wire.BookHeader = @ptrCast(@alignCast(base.?));
+    var hdr_copy: wire.BookHeader = undefined;
+    const raw_base: [*]const u8 = @ptrCast(base.?);
+    @memcpy(std.mem.asBytes(&hdr_copy), raw_base[0..k_book_sizeof_header]);
+    const hdr = &hdr_copy;
 
     if (!internalMagicOk(hdr)) {
         return k_ra8_err_invalid_arg;
@@ -218,6 +223,8 @@ pub fn priv_book_container_header_fields(
 ) callconv(.c) ra8_err_t {
     if (hdr_in == null) return k_ra8_err_null_ptr; // hdr fields: null hdr
     if (out_chunk_bytes == null) return k_ra8_err_null_ptr; // hdr fields: null out
+    if (out_total == null) return k_ra8_err_null_ptr; // hdr fields: null out_total
+    if (out_count == null) return k_ra8_err_null_ptr; // hdr fields: null out_count
     const hdr = hdr_in.?;
 
     const cmagic = [4]u8{ 'R', 'B', 'K', 'C' };
@@ -236,7 +243,7 @@ pub fn priv_book_container_header_fields(
         return k_ra8_err_invalid_arg;
     }
 
-    const want_count: u64 = (total + @as(u64, chunk_bytes) - 1) / @as(u64, chunk_bytes);
+    const want_count: u64 = ((total - 1) / @as(u64, chunk_bytes)) + 1;
     if (@as(u64, count) != want_count) {
         return k_ra8_err_invalid_arg;
     }
@@ -308,9 +315,9 @@ fn internalContainerView(
     if (prev != 0) {
         return k_ra8_err_invalid_arg;
     }
-    var i: u32 = 1;
-    while (i <= view.chunk_count) : (i += 1) { // bound: validated chunk_count
-        const cur = priv_book_container_table_entry(view.table, i);
+    var i: u64 = 1;
+    while (i <= @as(u64, view.chunk_count)) : (i += 1) { // bound: validated chunk_count
+        const cur = priv_book_container_table_entry(view.table, @intCast(i));
         if (cur <= prev) {
             return k_ra8_err_invalid_arg;
         }

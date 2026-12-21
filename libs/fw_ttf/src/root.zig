@@ -274,17 +274,26 @@ pub const Font = struct {
         shift_y: f32,
     ) Error!BitmapBox {
         try validateScale(scale_x, scale_y);
+        if (!std.math.isFinite(shift_x) or !std.math.isFinite(shift_y)) return Error.InvalidScale;
         const maybe_box = try self.glyphBox(glyph_id);
         const box = maybe_box orelse return .{ .x0 = 0, .y0 = 0, .x1 = 0, .y1 = 0 };
-        const fx0 = @as(f32, @floatFromInt(box.x0)) * scale_x + shift_x;
-        const fx1 = @as(f32, @floatFromInt(box.x1)) * scale_x + shift_x;
-        const fy0 = -@as(f32, @floatFromInt(box.y1)) * scale_y + shift_y;
-        const fy1 = -@as(f32, @floatFromInt(box.y0)) * scale_y + shift_y;
+        const fx0 = @floor(@as(f32, @floatFromInt(box.x0)) * scale_x + shift_x);
+        const fx1 = @ceil(@as(f32, @floatFromInt(box.x1)) * scale_x + shift_x);
+        const fy0 = @floor(-@as(f32, @floatFromInt(box.y1)) * scale_y + shift_y);
+        const fy1 = @ceil(-@as(f32, @floatFromInt(box.y0)) * scale_y + shift_y);
+        const lo_f: f32 = @floatFromInt(std.math.minInt(i32));
+        const hi_f: f32 = 2147483520.0;
+        if (!std.math.isFinite(fx0) or !std.math.isFinite(fx1) or !std.math.isFinite(fy0) or !std.math.isFinite(fy1)) {
+            return Error.InvalidScale;
+        }
+        if (fx0 < lo_f or fx0 > hi_f or fx1 < lo_f or fx1 > hi_f or fy0 < lo_f or fy0 > hi_f or fy1 < lo_f or fy1 > hi_f) {
+            return Error.InvalidScale;
+        }
         return .{
-            .x0 = @intFromFloat(@floor(fx0)),
-            .y0 = @intFromFloat(@floor(fy0)),
-            .x1 = @intFromFloat(@ceil(fx1)),
-            .y1 = @intFromFloat(@ceil(fy1)),
+            .x0 = @intFromFloat(fx0),
+            .y0 = @intFromFloat(fy0),
+            .x1 = @intFromFloat(fx1),
+            .y1 = @intFromFloat(fy1),
         };
     }
 

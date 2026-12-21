@@ -13,6 +13,7 @@
 //! documented contract in `fw_jpeg_sw.h`; every call zeroes its state on
 //! entry, so sequential reuse leaks nothing.
 
+const std = @import("std");
 const spec = @import("spec");
 const quant = @import("quant");
 const color = @import("color");
@@ -196,7 +197,8 @@ pub export fn fw_jpeg_sw_encode(
     state = .{};
     state.sink = .{ .dst = destination[0..out_buf_len] };
 
-    const pixels = @as(usize, width) * @as(usize, height) * spec.Limits.rgb_channels;
+    const px_count = std.math.mul(usize, @as(usize, width), @as(usize, height)) catch return @backingInt(Error.invalid_size);
+    const pixels = std.math.mul(usize, px_count, spec.Limits.rgb_channels) catch return @backingInt(Error.invalid_size);
     const result = run(&state, source[0..pixels], width, height, quality);
     if (result != .ok) return @backingInt(result);
 

@@ -122,6 +122,7 @@ pub const State = struct {
             if (got == 0) {
                 self.eof = true;
             } else {
+                if (got > self.window.len - self.win_len) return dec_ctx.Error.Protocol;
                 self.win_len += got;
             }
         }
@@ -147,12 +148,13 @@ const std = @import("std");
 /// a stripe buffer big enough for one MCU row.
 fn bindGeometry(st: *State, on_geom: GeomFn) Error!void {
     const d = &st.dec;
+    if (d.hmax == 0 or d.vmax == 0) return dec_ctx.Error.Protocol;
 
     st.channels = if (d.ncomp == 1) Limit.gray_channels else Limit.rgb_channels;
     st.mcu_w = spec.Block.dim * d.hmax;
     st.mcu_h = spec.Block.dim * d.vmax;
-    st.mcus_x = (d.width + st.mcu_w - 1) / st.mcu_w;
-    st.mcus_y = (d.height + st.mcu_h - 1) / st.mcu_h;
+    st.mcus_x = @intCast((@as(u32, d.width) + @as(u32, st.mcu_w) - 1) / @as(u32, st.mcu_w));
+    st.mcus_y = @intCast((@as(u32, d.height) + @as(u32, st.mcu_h) - 1) / @as(u32, st.mcu_h));
 
     var stripe: ?[*]u8 = null;
     var stripe_cap: u32 = 0;

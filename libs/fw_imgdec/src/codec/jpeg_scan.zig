@@ -29,8 +29,8 @@ pub fn decodeBaselineBlock(
     const dc_cat = try br.decodeSymbol(dc_tbl);
     if (dc_cat > 11) return error.CorruptData;
     const diff = if (dc_cat > 0) try br.receiveExtend(@intCast(dc_cat)) else 0;
-    dc_pred.* +%= diff;
-    out_block[0] = dc_pred.* * @as(i32, qtable[0]);
+    dc_pred.* = std.math.add(i32, dc_pred.*, diff) catch return error.CorruptData;
+    out_block[0] = std.math.mul(i32, dc_pred.*, @as(i32, qtable[0])) catch return error.CorruptData;
 
     var k: usize = 1;
     while (k < 64) {

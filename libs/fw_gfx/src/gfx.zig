@@ -167,26 +167,40 @@ fn fillRect(x: i32, y: i32, w: i32, h: i32, color: u32) void {
         fillRect565(x, y, w, h, color);
         return;
     }
-    var row: i32 = 0;
-    while (row < h) : (row += 1) {
-        var col: i32 = 0;
-        while (col < w) : (col += 1) {
-            priv_gfx_text_plot(x +% col, y +% row, color);
+    const box = impl.fillSpan(x, y, w, h, clip()) orelse return;
+    var row = box.y0;
+    while (row < box.y1) : (row += 1) {
+        var col = box.x0;
+        while (col < box.x1) : (col += 1) {
+            priv_gfx_text_plot(col, row, color);
         }
     }
 }
 
 /// `internal_rect_outline`
 fn rectOutline(x: i32, y: i32, w: i32, h: i32, color: u32) void {
-    var col: i32 = 0;
-    while (col < w) : (col += 1) {
-        priv_gfx_text_plot(x +% col, y, color);
-        priv_gfx_text_plot(x +% col, y +% h -% 1, color);
+    const c = clip();
+    if (impl.fillSpan(x, y, w, 1, c)) |top| {
+        var col = top.x0;
+        while (col < top.x1) : (col += 1) priv_gfx_text_plot(col, top.y0, color);
     }
-    var row: i32 = 0;
-    while (row < h) : (row += 1) {
-        priv_gfx_text_plot(x, y +% row, color);
-        priv_gfx_text_plot(x +% w -% 1, y +% row, color);
+    const bot_y = @as(i64, y) + @as(i64, h) - 1;
+    if (bot_y >= c.y0 and bot_y < c.y1) {
+        if (impl.fillSpan(x, @intCast(bot_y), w, 1, c)) |bot| {
+            var col = bot.x0;
+            while (col < bot.x1) : (col += 1) priv_gfx_text_plot(col, bot.y0, color);
+        }
+    }
+    if (impl.fillSpan(x, y, 1, h, c)) |left| {
+        var row = left.y0;
+        while (row < left.y1) : (row += 1) priv_gfx_text_plot(left.x0, row, color);
+    }
+    const right_x = @as(i64, x) + @as(i64, w) - 1;
+    if (right_x >= c.x0 and right_x < c.x1) {
+        if (impl.fillSpan(@intCast(right_x), y, 1, h, c)) |right| {
+            var row = right.y0;
+            while (row < right.y1) : (row += 1) priv_gfx_text_plot(right.x0, row, color);
+        }
     }
 }
 
@@ -879,12 +893,13 @@ pub export fn fw_gfx_dither_gray8_to_gray4_tone(
 
     const width: u32 = @intCast(w);
     const height: u32 = @intCast(h);
-    const needed = dither_impl.packedBytes(width, height);
+    const px_count = std.math.mul(usize, width, height) catch return impl.err.invalid_arg;
+    const needed = dither_impl.packedBytesChecked(width, height) orelse return impl.err.invalid_arg;
     if (out_cap < needed) {
         return impl.err.no_mem;
     }
 
-    dither_impl.packTile(map, source[0 .. width * height], w, h, origin_x, origin_y, sink[0..needed]);
+    dither_impl.packTile(map, source[0..px_count], w, h, origin_x, origin_y, sink[0..needed]);
     size.* = needed;
     return impl.err.ok;
 }
@@ -915,11 +930,15 @@ pub export fn fw_gfx_blit_gray8_dither_tone(
         return impl.err.invalid_arg;
     }
 
+    const wu: usize = @intCast(w);
+    const hu: usize = @intCast(h);
+    _ = std.math.mul(usize, wu, hu) catch return impl.err.invalid_arg;
     var row: i32 = 0;
     while (row < h) : (row += 1) {
+        const row_base = @as(usize, @intCast(row)) * wu;
         var col: i32 = 0;
         while (col < w) : (col += 1) {
-            const i = (@as(u32, @bitCast(row)) * @as(u32, @bitCast(w))) + @as(u32, @bitCast(col));
+            const i = row_base + @as(usize, @intCast(col));
             const x = dst_x +% col;
             const y = dst_y +% row;
             const level = dither_impl.quantiseAny(map, source[i], dither_impl.thresholdAt(x, y));

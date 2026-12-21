@@ -368,11 +368,11 @@ pub fn fillPath(
     if (edge_len == 0) return;
 
     const band_top: i32 = @intCast(canvas.band_y);
-    const band_bot: i32 = @intCast(@min(canvas.page_height, canvas.band_y + canvas.band_height));
-    const y_lo = @max(band_top, @as(i32, @intFromFloat(@floor(clip.y0))));
-    const y_hi = @min(band_bot - 1, @as(i32, @intFromFloat(@ceil(clip.y1))));
-    const x_min = @max(@as(i32, 0), @as(i32, @intFromFloat(@floor(clip.x0))));
-    const x_max = @min(@as(i32, @intCast(canvas.width)) - 1, @as(i32, @intFromFloat(@ceil(clip.x1))));
+    const band_bot: i32 = @intCast(@min(canvas.page_height, canvas.band_y +| canvas.band_height));
+    const y_lo = @max(band_top, clampI32(@floor(clip.y0)));
+    const y_hi = @min(band_bot - 1, clampI32(@ceil(clip.y1)));
+    const x_min = @max(@as(i32, 0), clampI32(@floor(clip.x0)));
+    const x_max = @min(@as(i32, @intCast(canvas.width)) - 1, clampI32(@ceil(clip.x1)));
 
     const Cross = struct { x: f32, dir: i8 };
     var crosses: [128]Cross = undefined;
@@ -405,8 +405,8 @@ pub fn fillPath(
             winding += crosses[i].dir;
             const inside = if (even_odd) (@mod(winding, 2) != 0) else (winding != 0);
             if (inside) {
-                const sx0 = @max(x_min, @as(i32, @intFromFloat(@floor(crosses[i].x))));
-                const sx1 = @min(x_max, @as(i32, @intFromFloat(@ceil(crosses[i + 1].x))) - 1);
+                const sx0 = @max(x_min, clampI32(@floor(crosses[i].x)));
+                const sx1 = @min(x_max, clampI32(@ceil(crosses[i + 1].x)) -| 1);
                 if (sx0 <= sx1) canvas.drawHLine(sx0, sx1, y, gray, 255);
             }
         }
@@ -423,7 +423,7 @@ pub fn strokePath(
 ) void {
     var cur = Point{};
     var start = Point{};
-    const rad: i32 = @max(0, @as(i32, @intFromFloat(@floor(width * 0.5))));
+    const rad: i32 = @max(0, clampI32(@floor(width * 0.5)));
     for (path.ops[0..path.len]) |op| {
         switch (op.kind) {
             .move_to => {
@@ -464,16 +464,17 @@ pub fn strokePath(
 fn drawThickSegment(canvas: *BandCanvas, a: Point, b: Point, rad: i32, clip: Rect, gray: u8) void {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const steps: i32 = @max(1, @as(i32, @intFromFloat(@ceil(@max(@abs(dx), @abs(dy))))));
+    const steps: i32 = @max(1, clampI32(@ceil(@max(@abs(dx), @abs(dy)))));
     const capped = @min(steps, 4096);
     var i: i32 = 0;
     while (i <= capped) : (i += 1) {
         const t = @as(f32, @floatFromInt(i)) / @as(f32, @floatFromInt(capped));
         const px = a.x + dx * t;
         const py = a.y + dy * t;
+        if (!std.math.isFinite(px) or !std.math.isFinite(py)) continue;
         if (px < clip.x0 or px > clip.x1 or py < clip.y0 or py > clip.y1) continue;
-        const ix: i32 = @intFromFloat(@round(px));
-        const iy: i32 = @intFromFloat(@round(py));
+        const ix: i32 = clampI32(@round(px));
+        const iy: i32 = clampI32(@round(py));
         if (rad == 0) {
             canvas.setPixel(ix, iy, gray);
         } else {
@@ -497,14 +498,17 @@ pub fn blitImage(
     const dst_box = (Rect{ .x0 = 0, .y0 = 0, .x1 = 1, .y1 = 1 }).transform(ctm).intersect(clip);
     if (dst_box.isEmpty()) return;
 
+    if (bpc != 1 and bpc != 8) return;
     const band_top: i32 = @intCast(canvas.band_y);
-    const band_bot: i32 = @intCast(@min(canvas.page_height, canvas.band_y + canvas.band_height));
-    const y0 = @max(band_top, @as(i32, @intFromFloat(@floor(dst_box.y0))));
-    const y1 = @min(band_bot - 1, @as(i32, @intFromFloat(@ceil(dst_box.y1))));
-    const x0 = @max(@as(i32, 0), @as(i32, @intFromFloat(@floor(dst_box.x0))));
-    const x1 = @min(@as(i32, @intCast(canvas.width)) - 1, @as(i32, @intFromFloat(@ceil(dst_box.x1))));
+    const band_bot: i32 = @intCast(@min(canvas.page_height, canvas.band_y +| canvas.band_height));
+    const y0 = @max(band_top, clampI32(@floor(dst_box.y0)));
+    const y1 = @min(band_bot - 1, clampI32(@ceil(dst_box.y1)));
+    const x0 = @max(@as(i32, 0), clampI32(@floor(dst_box.x0)));
+    const x1 = @min(@as(i32, @intCast(canvas.width)) - 1, clampI32(@ceil(dst_box.x1)));
 
-    const row_bytes = (@as(usize, img_w) * comps * bpc + 7) / 8;
+    const comp_bits = std.math.mul(usize, comps, bpc) catch return;
+    const row_bits = std.math.mul(usize, @as(usize, img_w), comp_bits) catch return;
+    const row_bytes = (std.math.add(usize, row_bits, 7) catch return) / 8;
 
     var y = y0;
     while (y <= y1) : (y += 1) {
@@ -514,18 +518,29 @@ pub fn blitImage(
                 .x = @as(f32, @floatFromInt(x)) + 0.5,
                 .y = @as(f32, @floatFromInt(y)) + 0.5,
             });
+            if (!std.math.isFinite(uv.x) or !std.math.isFinite(uv.y)) continue;
             if (uv.x < 0 or uv.x >= 1 or uv.y < 0 or uv.y >= 1) continue;
-            const sx: u32 = @min(img_w - 1, @as(u32, @intFromFloat(uv.x * @as(f32, @floatFromInt(img_w)))));
+            const fsx = uv.x * @as(f32, @floatFromInt(img_w));
+            const fsy = (1.0 - uv.y) * @as(f32, @floatFromInt(img_h));
+            if (!std.math.isFinite(fsx) or !std.math.isFinite(fsy) or fsx < 0 or fsy < 0) continue;
+            const sx: u32 = if (fsx >= @as(f32, @floatFromInt(img_w - 1))) img_w - 1 else @intFromFloat(fsx);
             // Image row 0 is at top of unit square (v = 1) in PDF image space.
-            const sy: u32 = @min(img_h - 1, @as(u32, @intFromFloat((1.0 - uv.y) * @as(f32, @floatFromInt(img_h)))));
+            const sy: u32 = if (fsy >= @as(f32, @floatFromInt(img_h - 1))) img_h - 1 else @intFromFloat(fsy);
             const g = sampleImageGray(pixels, row_bytes, sx, sy, bpc, comps);
             canvas.setPixel(x, y, g);
         }
     }
 }
 
+fn clampI32(v: f32) i32 {
+    if (!std.math.isFinite(v)) return 0;
+    if (v <= @as(f32, @floatFromInt(std.math.minInt(i32)))) return std.math.minInt(i32);
+    if (v >= 2147483520.0) return 2147483520;
+    return @intFromFloat(v);
+}
+
 fn sampleImageGray(pixels: []const u8, row_bytes: usize, x: u32, y: u32, bpc: u32, comps: u8) u8 {
-    const row_off = @as(usize, y) * row_bytes;
+    const row_off = std.math.mul(usize, @as(usize, y), row_bytes) catch return 255;
     if (bpc == 1 and comps == 1) {
         const byte_idx = row_off + (x >> 3);
         if (byte_idx >= pixels.len) return 255;
@@ -569,11 +584,12 @@ fn drawBitmapGlyph(canvas: *BandCanvas, cp: u21, origin: Point, top_pt: Point, c
             if (((rbits >> @intCast(4 - col)) & 1) == 0) continue;
             const px0 = bx0 + (@as(f32, @floatFromInt(col)) / 5.0) * bw;
             const px1 = bx0 + (@as(f32, @floatFromInt(col + 1)) / 5.0) * bw;
+            if (!std.math.isFinite(px0) or !std.math.isFinite(px1) or !std.math.isFinite(py0) or !std.math.isFinite(py1)) continue;
             if (px1 < clip.x0 or px0 > clip.x1 or py1 < clip.y0 or py0 > clip.y1) continue;
-            const ix0: i32 = @intFromFloat(@floor(px0));
-            const iy0: i32 = @intFromFloat(@floor(py0));
-            const iw: i32 = @max(1, @as(i32, @intFromFloat(@ceil(px1))) - ix0);
-            const ih: i32 = @max(1, @as(i32, @intFromFloat(@ceil(py1))) - iy0);
+            const ix0: i32 = clampI32(@floor(px0));
+            const iy0: i32 = clampI32(@floor(py0));
+            const iw: i32 = @max(1, clampI32(@ceil(px1)) -| ix0);
+            const ih: i32 = @max(1, clampI32(@ceil(py1)) -| iy0);
             canvas.fillRect(ix0, iy0, iw, ih, gray);
         }
     }

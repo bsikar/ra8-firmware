@@ -45,30 +45,29 @@ pub const Axis = extern struct {
 /// coordinate at viewport offset 0, `extent` the viewport size in destination
 /// pixels, `src_dim * scale` the magnified-plane extent on this axis.
 pub fn axis(anchor: i32, extent: i32, scale: i32, src_dim: i32) Axis {
-    const plane = src_dim * scale;
-    var d0: i32 = -anchor;
-    if (d0 < 0) {
-        d0 = 0;
-    }
-    var d1: i32 = plane - anchor;
-    if (d1 > extent) {
-        d1 = extent;
-    }
-    if (d1 < d0) {
-        d1 = d0;
-    }
-    var out = Axis{ .d0 = d0, .d1 = d1, .s0 = 0 };
-    // Beyond this point anchor + d0 >= 0 by construction, so the source-index
-    // divisions never touch a negative numerator.
+    if (scale <= 0 or src_dim <= 0 or extent <= 0) return .{ .d0 = 0, .d1 = 0, .s0 = 0, .count = 0 };
+    const anchor64: i64 = anchor;
+    const extent64: i64 = extent;
+    const scale64: i64 = scale;
+    const plane64: i64 = @as(i64, src_dim) * scale64;
+    var d0: i64 = -anchor64;
+    if (d0 < 0) d0 = 0;
+    var d1: i64 = plane64 - anchor64;
+    if (d1 > extent64) d1 = extent64;
+    if (d1 < d0) d1 = d0;
+    var out = Axis{
+        .d0 = @intCast(std.math.clamp(d0, @as(i64, 0), @as(i64, std.math.maxInt(i32)))),
+        .d1 = @intCast(std.math.clamp(d1, @as(i64, 0), @as(i64, std.math.maxInt(i32)))),
+        .s0 = 0,
+    };
     if (d1 <= d0) {
         out.count = 0;
         return out;
     }
-    const s0 = @divTrunc(anchor + d0, scale);
-    const s1 = @divTrunc(anchor + d1 - 1, scale);
-    // Positive by construction: s1 >= s0 whenever d1 > d0.
-    out.s0 = @intCast(s0);
-    out.count = @intCast(s1 - s0 + 1);
+    const s0: i64 = @divTrunc(anchor64 + d0, scale64);
+    const s1: i64 = @divTrunc(anchor64 + d1 - 1, scale64);
+    out.s0 = @intCast(std.math.clamp(s0, @as(i64, 0), @as(i64, std.math.maxInt(u32))));
+    out.count = @intCast(std.math.clamp(s1 - s0 + 1, @as(i64, 0), @as(i64, std.math.maxInt(u32))));
     return out;
 }
 
@@ -99,14 +98,16 @@ pub fn satAdd(a: i32, b: i32) i32 {
 /// smaller the image is centred and the anchor goes negative, which the
 /// render reads as a letterbox.
 pub fn clampAnchor(anchor: i32, plane: i32, extent: i32) i32 {
-    if (plane <= extent) {
-        return -@divTrunc(extent - plane, 2);
+    const plane64: i64 = plane;
+    const extent64: i64 = extent;
+    if (plane64 <= extent64) {
+        const c = -@divTrunc(extent64 - plane64, 2);
+        return @intCast(std.math.clamp(c, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
     }
-    if (anchor < 0) {
-        return 0;
-    }
-    if (anchor > plane - extent) {
-        return plane - extent;
+    if (anchor < 0) return 0;
+    const hi = plane64 - extent64;
+    if (@as(i64, anchor) > hi) {
+        return @intCast(@min(hi, @as(i64, std.math.maxInt(i32))));
     }
     return anchor;
 }
@@ -253,6 +254,10 @@ pub const Err = enum(u32) {
     invalid_size = 0x105, // k_ra8_err_invalid_size: the tiles adapter surfaces it (tile geometry mismatch).
     not_supported = 0x107, // k_ra8_err_not_supported: adapters surface it (zoom_book SVG reject).
     hw_error = 0x204, // k_ra8_err_hw_error: the render pipeline surfaces it (gfx blit/dither).
+
+    pub fn fromCode(code: anytype) Err {
+        return std.enums.fromInt(Err, @as(u32, code)) orelse .hw_error;
+    }
 };
 
 /// Component tag for the module's log lines (zoom.c s_tag).
@@ -322,7 +327,8 @@ pub fn cfgScratchOk(cfg: *const Cfg, out_strip_rows: *u16) Err {
     if (rows > @as(u32, @intCast(cfg.dst.h))) {
         rows = @intCast(cfg.dst.h);
     }
-    if (cfg.scratch.packed_cap < (width * rows + 1) / 2) {
+    const packed_need = (@as(u64, width) * @as(u64, rows) + 1) / 2;
+    if (@as(u64, cfg.scratch.packed_cap) < packed_need) {
         logErr("scratch packed buffer cannot hold one dithered strip");
         return .no_mem;
     }
@@ -399,8 +405,10 @@ fn viewAdopt(v: *View, cfg: *const Cfg, opening: u8, ceiling: u8, strip_rows: u1
     v.policy = cfg.policy;
     v.settle_ms = if (cfg.settle_ms == 0) settle_ms_default else cfg.settle_ms;
     v.strip_rows = strip_rows;
-    v.anchor_x = cfg.focus_x * @as(i32, opening) - @divTrunc(cfg.dst.w, 2);
-    v.anchor_y = cfg.focus_y * @as(i32, opening) - @divTrunc(cfg.dst.h, 2);
+    const ax64 = @as(i64, cfg.focus_x) * @as(i64, opening) - @divTrunc(@as(i64, cfg.dst.w), 2);
+    const ay64 = @as(i64, cfg.focus_y) * @as(i64, opening) - @divTrunc(@as(i64, cfg.dst.h), 2);
+    v.anchor_x = @intCast(std.math.clamp(ax64, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
+    v.anchor_y = @intCast(std.math.clamp(ay64, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
     v.last_input_ms = 0;
     v.settle_armed = false;
     v.pending = true;
@@ -511,15 +519,16 @@ pub fn viewSetScale(v: ?*View, scale: u8, focus_x: i32, focus_y: i32, now_ms: u3
     if (scale == v.?.scale) {
         return .ok;
     }
-    const off_x: i32 = focus_x - v.?.dst.x;
-    const off_y: i32 = focus_y - v.?.dst.y;
+    const off_x: i64 = @as(i64, focus_x) - @as(i64, v.?.dst.x);
+    const off_y: i64 = @as(i64, focus_y) - @as(i64, v.?.dst.y);
     const old: i64 = v.?.scale;
-    const plane_x: i64 = @as(i64, v.?.anchor_x + off_x) * @as(i64, scale);
-    const plane_y: i64 = @as(i64, v.?.anchor_y + off_y) * @as(i64, scale);
-    const scaled_x: i64 = @divTrunc(plane_x, old);
-    const scaled_y: i64 = @divTrunc(plane_y, old);
-    v.?.anchor_x = @intCast(scaled_x - off_x);
-    v.?.anchor_y = @intCast(scaled_y - off_y);
+    if (old <= 0) return .invalid_state;
+    const plane_x: i64 = (@as(i64, v.?.anchor_x) + off_x) * @as(i64, scale);
+    const plane_y: i64 = (@as(i64, v.?.anchor_y) + off_y) * @as(i64, scale);
+    const scaled_x: i64 = @divTrunc(plane_x, old) - off_x;
+    const scaled_y: i64 = @divTrunc(plane_y, old) - off_y;
+    v.?.anchor_x = @intCast(std.math.clamp(scaled_x, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
+    v.?.anchor_y = @intCast(std.math.clamp(scaled_y, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
     v.?.scale = scale;
     reclamp(v.?);
     touch(v.?, now_ms);

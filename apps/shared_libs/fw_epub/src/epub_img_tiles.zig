@@ -315,7 +315,7 @@ pub export fn epub_tile_binder_prefetch_pan(binder: ?*epub_tile_binder_t, image_
         .tile_rows = info.tile_rows,
         .zoom = 0,
         .max_tiles = max_tiles,
-        .dir = @fromBackingInt(@intCast(dir)),
+        .dir = if (dir <= 4) @fromBackingInt(dir) else return k_ra8_err_invalid_arg,
     };
     return fw_tile_cache_prefetch_pan(&b.cache, &req, out_warmed);
 }

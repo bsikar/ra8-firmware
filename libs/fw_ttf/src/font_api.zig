@@ -82,8 +82,9 @@ fn getSlice(data: []const u8, off: u32, len: u32) []const u8 {
     if (len == 0) return &.{};
     const o: usize = off;
     const l: usize = len;
-    if (o + l > data.len) return &.{};
-    return data[o .. o + l];
+    const end = std.math.add(usize, o, l) catch return &.{};
+    if (end > data.len) return &.{};
+    return data[o..end];
 }
 
 fn toFont(cf: *const CompactFont) ?ttf.Font {
@@ -131,10 +132,11 @@ export fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
 export fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32 {
     const ptr = data orelse return -1;
     if (index < 0) return -1;
-    // Read header safely: up to 12 + 4 * (index + 1) bytes for ttcf offset table.
-    const need: usize = 12 + (@as(usize, @intCast(index)) + 1) * 4;
+    const idx_plus = std.math.add(usize, @as(usize, @intCast(index)), 1) catch return -1;
+    const tbl_bytes = std.math.mul(usize, idx_plus, 4) catch return -1;
+    const need = std.math.add(usize, 12, tbl_bytes) catch return -1;
     const off = ttf.getFontOffsetForIndex(ptr[0..need], @intCast(index)) catch return -1;
-    return @intCast(off);
+    return std.math.cast(i32, off) orelse -1;
 }
 
 export fn fw_ttf_init_font(
@@ -378,10 +380,13 @@ export fn fw_ttf_get_codepoint_bitmap(
     var ix1: i32 = 0;
     var iy1: i32 = 0;
     fw_ttf_get_codepoint_bitmap_box(info, codepoint, scale_x, scale_y, &ix0, &iy0, &ix1, &iy1);
-    const bw = ix1 - ix0;
-    const bh = iy1 - iy0;
-    if (bw <= 0 or bh <= 0) return null;
+    const bw_i64 = @as(i64, ix1) - @as(i64, ix0);
+    const bh_i64 = @as(i64, iy1) - @as(i64, iy0);
+    if (bw_i64 <= 0 or bh_i64 <= 0) return null;
+    const bw = std.math.cast(i32, bw_i64) orelse return null;
+    const bh = std.math.cast(i32, bh_i64) orelse return null;
     const sz = std.math.mul(usize, @intCast(bw), @intCast(bh)) catch return null;
+    if (sz > 16 * 1024 * 1024) return null;
     const bmp = ArenaHooks.alloc(sz) orelse return null;
     fw_ttf_make_codepoint_bitmap(info, bmp, bw, bh, bw, scale_x, scale_y, codepoint);
     if (width) |p| p.* = bw;

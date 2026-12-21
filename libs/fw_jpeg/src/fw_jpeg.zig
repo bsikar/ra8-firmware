@@ -14,9 +14,9 @@ pub const Error = enum(u16) {
     null_ptr = 0x504,
 };
 
-pub const PullFn = *const fn (ctx: ?*anyopaque, dst: ?[*]u8, len: u32) callconv(.c) i32;
-pub const GeomFn = *const fn (ctx: ?*anyopaque, w: u16, h: u16) callconv(.c) u16;
-pub const RowsFn = *const fn (ctx: ?*anyopaque, y: u16, h: u16, rgb: ?[*]const u8, stride: u32) callconv(.c) u16;
+pub const PullFn = *const fn (ctx: ?*anyopaque, buf: [*]u8, cap: usize, got: *usize) callconv(.c) u16;
+pub const GeomFn = *const fn (ctx: ?*anyopaque, width: u16, height: u16, channels: u8, stripe_rows: u16, out_stripe: *?[*]u8, out_stripe_cap: *u32) callconv(.c) u16;
+pub const RowsFn = *const fn (ctx: ?*anyopaque, px: [*]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) u16;
 
 extern fn fw_jpeg_sw_decode(
     jpeg_buf: ?[*]const u8,
@@ -87,8 +87,8 @@ pub const abi = struct {
     pub fn swEncode(rgb_buf: ?[*]const u8, width: u16, height: u16, quality: u8, out_buf: ?[*]u8, out_buf_len: u32, out_len: ?*u32) u16 {
         return fw_jpeg_sw_encode(rgb_buf, width, height, quality, out_buf, out_buf_len, out_len);
     }
-    pub fn swDecodeStripes(pull: anytype, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: anytype, on_rows: anytype, cb_ctx: ?*anyopaque) u16 {
-        return fw_jpeg_sw_decode_stripes(@ptrCast(pull), pull_ctx, window, window_cap, @ptrCast(on_geom), @ptrCast(on_rows), cb_ctx);
+    pub fn swDecodeStripes(pull: ?PullFn, pull_ctx: ?*anyopaque, window: ?[*]u8, window_cap: u32, on_geom: ?GeomFn, on_rows: ?RowsFn, cb_ctx: ?*anyopaque) u16 {
+        return fw_jpeg_sw_decode_stripes(pull, pull_ctx, window, window_cap, on_geom, on_rows, cb_ctx);
     }
     pub fn swGetDimensions(jpeg_buf: ?[*]const u8, jpeg_len: u32, out_w: ?*u16, out_h: ?*u16) u16 {
         return fw_jpeg_sw_get_dimensions(jpeg_buf, jpeg_len, out_w, out_h);

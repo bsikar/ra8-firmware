@@ -83,7 +83,8 @@ pub fn For(comptime Seams: type) type {
             return render_impl.viewRender(v);
         }
         pub fn privAxis(anchor: i32, extent: i32, scale: i32, src_dim: i32, out: ?*Axis) void {
-            out.?.* = zoom.axis(anchor, extent, scale, src_dim);
+            const dst = out orelse return;
+            dst.* = zoom.axis(anchor, extent, scale, src_dim);
         }
         pub fn sourceInit(out: ?*Source, read: zoom.ReadFn, ctx: ?*anyopaque, width: u32, height: u32) Err {
             return zoom.sourceInit(out, read, ctx, width, height);

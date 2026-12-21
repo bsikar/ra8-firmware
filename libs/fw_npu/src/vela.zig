@@ -325,7 +325,7 @@ pub fn patchCommandStream(
                             if (sum >= (@as(u64, 1) << 40)) return error.AddressOverflow;
                             break :blk sum;
                         } else {
-                            const mag: u64 = @intCast(-delta);
+                            const mag: u64 = 0 -% @as(u64, @bitCast(delta));
                             if (mag > addr40) return error.AddressOverflow;
                             break :blk addr40 - mag;
                         }

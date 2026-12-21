@@ -8,7 +8,7 @@ const fw_core = @import("fw_core");
 const xml = @import("fw_xml");
 
 pub const ra8_err_t = fw_core.err.ra8_err_t;
-pub const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
+pub const k_c_max_align: usize = if (@sizeOf(usize) == 8) 16 else 8;
 
 pub const k_epub_max_chapters: usize = 64;
 pub const k_epub_max_toc: usize = 64;

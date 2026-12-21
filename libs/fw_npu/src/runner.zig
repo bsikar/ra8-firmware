@@ -194,7 +194,7 @@ pub const Interpreter = struct {
             }
             if (has_offline_scratch) {
                 offline_base = 0;
-                arena_cursor = alignUp(max_end, arena_align);
+                arena_cursor = try alignUp(max_end, arena_align);
                 if (arena_cursor > arena.len) return error.ArenaTooSmall;
             }
         }
@@ -232,7 +232,7 @@ pub const Interpreter = struct {
                         .byte_len = sz,
                     };
                 } else {
-                    const aligned = alignUp(arena_cursor, arena_align);
+                    const aligned = try alignUp(arena_cursor, arena_align);
                     const end = std.math.add(usize, aligned, sz) catch return error.ArithmeticOverflow;
                     if (end > arena.len) return error.ArenaTooSmall;
                     bindings[ti] = .{
@@ -342,7 +342,7 @@ pub const Interpreter = struct {
         // Bind inputs[1..] then outputs[0..] into BASEP0..7 (matching ra8_ethosu_kernel.cc).
         var job = mmio.Job{
             .cmd_stream_addr = @intFromPtr(stream.ptr),
-            .cmd_stream_bytes = @intCast(stream.len),
+            .cmd_stream_bytes = std.math.cast(u32, stream.len) orelse return error.ArithmeticOverflow,
             .region_count = 0,
         };
         var i: usize = 1;
@@ -362,6 +362,11 @@ pub const Interpreter = struct {
 
         _ = try dispatcher.dispatch(job);
         self.npu_dispatches += 1;
+    }
+
+    fn tensorAt(self: *const Interpreter, tid: i32) Error!tflite.Tensor {
+        if (tid < 0) return error.InvalidIndex;
+        return self.subgraph.tensor(@intCast(tid));
     }
 
     fn loadFilterQuant(
@@ -434,9 +439,9 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.subgraph.tensor(@intCast(in_id));
-        const f_t = try self.subgraph.tensor(@intCast(f_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const in_t = try self.tensorAt(in_id);
+        const f_t = try self.tensorAt(f_id);
+        const out_t = try self.tensorAt(out_id);
         const opt = try op.conv2dOptions();
         if (opt.stride_h <= 0 or opt.stride_w <= 0 or opt.dilation_h <= 0 or opt.dilation_w <= 0) {
             return error.InvalidParam;
@@ -489,9 +494,9 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.subgraph.tensor(@intCast(in_id));
-        const f_t = try self.subgraph.tensor(@intCast(f_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const in_t = try self.tensorAt(in_id);
+        const f_t = try self.tensorAt(f_id);
+        const out_t = try self.tensorAt(out_id);
         const opt = try op.depthwiseConv2dOptions();
         if (opt.stride_h <= 0 or opt.stride_w <= 0 or opt.depth_multiplier <= 0) {
             return error.InvalidParam;
@@ -545,9 +550,9 @@ pub const Interpreter = struct {
         const b_id: i32 = if (ins.len() >= 3) try ins.get(2) else -1;
         const out_id = try outs.get(0);
 
-        const in_t = try self.subgraph.tensor(@intCast(in_id));
-        const w_t = try self.subgraph.tensor(@intCast(w_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const in_t = try self.tensorAt(in_id);
+        const w_t = try self.tensorAt(w_id);
+        const out_t = try self.tensorAt(out_id);
         const opt = try op.fullyConnectedOptions();
 
         const w_shape = (try w_t.shape()) orelse return error.InvalidShape;
@@ -608,8 +613,8 @@ pub const Interpreter = struct {
 
         const in_id = try ins.get(0);
         const out_id = try outs.get(0);
-        const in_t = try self.subgraph.tensor(@intCast(in_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const in_t = try self.tensorAt(in_id);
+        const out_t = try self.tensorAt(out_id);
         const opt = try op.softmaxOptions();
         const in_q = try scalarQuant(in_t);
         const out_q = try scalarQuant(out_t);
@@ -639,9 +644,9 @@ pub const Interpreter = struct {
         const a_id = try ins.get(0);
         const b_id = try ins.get(1);
         const out_id = try outs.get(0);
-        const a_t = try self.subgraph.tensor(@intCast(a_id));
-        const b_t = try self.subgraph.tensor(@intCast(b_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const a_t = try self.tensorAt(a_id);
+        const b_t = try self.tensorAt(b_id);
+        const out_t = try self.tensorAt(out_id);
         if ((try a_t.tensorType()) != .int8) return error.UnsupportedType;
 
         const a_q = try scalarQuant(a_t);
@@ -675,8 +680,8 @@ pub const Interpreter = struct {
 
         const in_id = try ins.get(0);
         const out_id = try outs.get(0);
-        const in_t = try self.subgraph.tensor(@intCast(in_id));
-        const out_t = try self.subgraph.tensor(@intCast(out_id));
+        const in_t = try self.tensorAt(in_id);
+        const out_t = try self.tensorAt(out_id);
         if ((try in_t.tensorType()) != .int8) return error.UnsupportedType;
 
         const opt = try op.pool2dOptions();
@@ -706,6 +711,7 @@ pub const Interpreter = struct {
     }
 };
 
-fn alignUp(val: usize, alignment: usize) usize {
-    return (val + (alignment - 1)) & ~(alignment - 1);
+fn alignUp(val: usize, alignment: usize) Error!usize {
+    const bumped = std.math.add(usize, val, alignment - 1) catch return error.ArithmeticOverflow;
+    return bumped & ~(alignment - 1);
 }

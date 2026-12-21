@@ -113,6 +113,11 @@ pub export fn display_init(cfg: ?*const Config, out_handle: ?*?*Handle) callconv
     const out = out_handle orelse return nullPtr(tag, "out_handle must not be nullptr");
     const iface = config.iface orelse return nullPtr(tag, "cfg->iface must not be nullptr");
     const init_fn = iface.init orelse return nullPtr(tag, "iface->init must not be nullptr");
+    if (iface.get_caps == null) return nullPtr(tag, "iface->get_caps must not be nullptr");
+    if (iface.get_framebuffer == null) return nullPtr(tag, "iface->get_framebuffer must not be nullptr");
+    if (iface.flush == null) return nullPtr(tag, "iface->flush must not be nullptr");
+    if (iface.clear == null) return nullPtr(tag, "iface->clear must not be nullptr");
+    if (iface.deinit == null) return nullPtr(tag, "iface->deinit must not be nullptr");
 
     if (s_initialized) {
         ra8_log_emit_error(tag, "display_init: PAL already initialised");

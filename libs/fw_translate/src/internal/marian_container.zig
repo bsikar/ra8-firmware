@@ -514,6 +514,7 @@ pub fn writeContainerWithShortlistFirstK(
 
     var cursor: usize = weights_off;
     var offs: [512]u32 = undefined;
+    var lens: [512]u32 = @splat(0);
     if (exp_count > offs.len) return Error.InvalidSize;
 
     for (inputs, 0..) |inp, idx| {
@@ -521,13 +522,15 @@ pub fn writeContainerWithShortlistFirstK(
         if (inp.dtype == .none) {
             writeDesc(out, slot_off, 0, 0, 0, 0, 1.0, 0, 0);
             offs[idx] = 0;
+            lens[idx] = 0;
             continue;
         }
         if (inp.alias_slot) |src_idx| {
-            if (src_idx >= idx) return Error.InvalidArg;
+            if (src_idx >= idx or inputs[src_idx].dtype == .none) return Error.InvalidArg;
             const src_off = offs[src_idx];
-            const byte_len: u32 = @intCast(inputs[src_idx].i8_data.len);
+            const byte_len: u32 = lens[src_idx];
             offs[idx] = src_off;
+            lens[idx] = byte_len;
             writeDesc(out, slot_off, src_off, byte_len, inp.rows, inp.cols, inp.scale, @backingInt(inp.dtype), inp.zero_point);
             continue;
         }
@@ -535,7 +538,8 @@ pub fn writeContainerWithShortlistFirstK(
         cursor = alignUp4(cursor);
         const start_off = cursor;
         if (inp.dtype == .i8) {
-            if (cursor + inp.i8_data.len > out.len) return Error.InvalidSize;
+            lens[idx] = std.math.cast(u32, inp.i8_data.len) orelse return Error.InvalidSize;
+            if (inp.i8_data.len > out.len - cursor) return Error.InvalidSize;
             for (inp.i8_data, 0..) |v, k| {
                 out[cursor + k] = @bitCast(v);
             }
@@ -543,8 +547,9 @@ pub fn writeContainerWithShortlistFirstK(
             offs[idx] = @intCast(start_off);
             writeDesc(out, slot_off, @intCast(start_off), @intCast(inp.i8_data.len), inp.rows, inp.cols, inp.scale, 1, inp.zero_point);
         } else {
-            const byte_len = inp.f32_data.len * 4;
-            if (cursor + byte_len > out.len) return Error.InvalidSize;
+            const byte_len = std.math.mul(usize, inp.f32_data.len, 4) catch return Error.InvalidSize;
+            lens[idx] = std.math.cast(u32, byte_len) orelse return Error.InvalidSize;
+            if (byte_len > out.len - cursor) return Error.InvalidSize;
             for (inp.f32_data, 0..) |v, k| {
                 writeF32(out, cursor + k * 4, v);
             }

@@ -78,7 +78,7 @@ pub const PrerenderJob = extern struct {
             .tile_w = self.tile_w,
             .tile_h = self.tile_h,
             .zoom_q8_8 = self.zoom_q8_8,
-            .pixel_format = @fromBackingInt(@intCast(self.pixel_format)),
+            .pixel_format = std.enums.fromInt(PixelFormat, self.pixel_format) orelse .gray4,
             .margin_auto_crop = self.margin_auto_crop != 0,
         };
     }
@@ -338,7 +338,7 @@ pub fn PrerenderMailbox(
             const gen = self.currentGeneration();
             while (self.done_ring.pop()) |comp| {
                 defer self.releaseStagingSlot(comp.job.staging_slot);
-                const status: PrerenderStatus = @fromBackingInt(@intCast(comp.status));
+                const status: PrerenderStatus = std.enums.fromInt(PrerenderStatus, comp.status) orelse .render_error;
                 if (status == .cancelled or comp.job.generation != gen) {
                     summary.discarded_stale += 1;
                     continue;

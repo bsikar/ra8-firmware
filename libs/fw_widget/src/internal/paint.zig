@@ -74,5 +74,5 @@ pub fn fillFrac(value: u32, total: u32, width: i32) i32 {
     if (total == 0) return geometry.empty_fill;
     if (width <= geometry.empty_fill) return geometry.empty_fill;
     const clamped: u32 = @min(value, total);
-    return @intCast((@as(u32, @intCast(width)) * clamped) / total);
+    return @intCast((@as(u64, @intCast(width)) * @as(u64, clamped)) / @as(u64, total));
 }

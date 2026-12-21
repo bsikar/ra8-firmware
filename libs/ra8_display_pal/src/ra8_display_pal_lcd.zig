@@ -146,7 +146,8 @@ fn bringupPanel(cfg: *const pal.Config, timing: *const GlcdcTiming) u16 {
     err = ra8_glcdc_start(true);
     if (err != core.err_ok) return err;
 
-    return ra8_glcdc_layer1_show(@intFromPtr(cfg.framebuffer));
+    const fb_addr = std.math.cast(u32, @intFromPtr(cfg.framebuffer)) orelse return core.err_invalid_arg;
+    return ra8_glcdc_layer1_show(fb_addr);
 }
 
 fn lcdInit(cfg: ?*const pal.Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 {

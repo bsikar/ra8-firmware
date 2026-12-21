@@ -170,6 +170,7 @@ pub fn For(comptime Seams: type) type {
             if (!null_check("wt must not be nullptr", wt)) return ls_h.k_ra8_err_null_ptr;
             if (!null_check("out_band must not be nullptr", out_band)) return ls_h.k_ra8_err_null_ptr;
             const w = wt.?;
+            if (w.band_h == 0 or w.band_count == 0 or w.canvas_h == 0) return ls_h.k_ra8_err_invalid_arg;
             if (y >= w.canvas_h) return ls_h.k_ra8_err_out_of_range;
             out_band.?.* = @intCast(y / @as(u32, w.band_h));
             return ls_h.k_ra8_ok;
@@ -180,6 +181,7 @@ pub fn For(comptime Seams: type) type {
             if (!null_check("out_first must not be nullptr", out_first)) return ls_h.k_ra8_err_null_ptr;
             if (!null_check("out_last must not be nullptr", out_last)) return ls_h.k_ra8_err_null_ptr;
             const w = wt.?;
+            if (w.band_h == 0 or w.band_count == 0 or w.canvas_h == 0) return ls_h.k_ra8_err_invalid_arg;
             const sy: u32 = @intCast(clampScroll(w, scroll_y));
             const first: u16 = @intCast(sy / @as(u32, w.band_h));
             var bottom: u32 = sy + @as(u32, w.viewport_h);

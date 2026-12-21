@@ -90,7 +90,7 @@ fn encodeGray(
     out_size: *u32,
 ) t.ra8_err_t {
     const out = scr.image_raw orelse return t.k_ra8_err_null_ptr;
-    const cap: u32 = @intCast(scr.image_cap);
+    const cap: u32 = std.math.cast(u32, scr.image_cap) orelse return t.k_ra8_err_invalid_arg;
     if (scr.pixel_format == t.k_book_pixfmt_gray8) {
         return gray4.fw_rabook_gray8_encode(gray_src, ow, oh, out, cap, out_size);
     }
@@ -158,14 +158,16 @@ fn compileStylesheets(ctx: *t.Ctx, scr: *const t.PipelineScratch, epub: *t.EpubB
         const item = epub_manifest_item(epub, @intCast(i_usize)) orelse continue;
         if (!std.mem.eql(u8, t.fixedCStr(&item.media_type), "text/css")) continue;
 
+        const css_buf = scr.css orelse return t.k_ra8_err_null_ptr;
+        if (scr.css_cap == 0) return t.k_ra8_err_no_mem;
         var got: usize = 0;
-        const max_css = if (scr.css_cap > 0) scr.css_cap - 1 else 0;
-        const err = epub_get_resource(epub, @ptrCast(&item.href), scr.css.?, max_css, &got);
+        const err = epub_get_resource(epub, @ptrCast(&item.href), css_buf, scr.css_cap - 1, &got);
         if (err == t.k_ra8_err_not_found) continue;
         if (err != t.k_ra8_ok) return err;
+        if (got >= scr.css_cap) return t.k_ra8_err_no_mem;
 
-        scr.css.?[got] = 0;
-        const source_off = compile.fw_rabook_intern(ctx, @ptrCast(scr.css.?));
+        css_buf[got] = 0;
+        const source_off = compile.fw_rabook_intern(ctx, @ptrCast(css_buf));
         _ = compile.fw_rabook_add_stylesheet(ctx, source_off, t.k_book_nil);
     }
     return t.k_ra8_ok;
@@ -188,13 +190,15 @@ fn addManifestImage(
         }
     }
 
+    const raw_buf = scr.image_raw orelse return t.k_book_nil;
     var got: usize = 0;
-    const err = epub_get_resource(epub, @ptrCast(&item.href), scr.image_raw.?, scr.image_cap, &got);
+    const err = epub_get_resource(epub, @ptrCast(&item.href), raw_buf, scr.image_cap, &got);
     if (err != t.k_ra8_ok) return t.k_book_nil;
 
     const id_off = compile.fw_rabook_intern(ctx, @ptrCast(&item.href));
     if (is_svg) {
-        return compile.fw_rabook_add_image(ctx, id_off, 0, 0, t.k_book_image_svg, t.k_book_pixfmt_gray4, scr.image_raw, @intCast(got));
+        const got_u32 = std.math.cast(u32, got) orelse return t.k_book_nil;
+        return compile.fw_rabook_add_image(ctx, id_off, 0, 0, t.k_book_image_svg, t.k_book_pixfmt_gray4, raw_buf, got_u32);
     }
     if (comptime !build_options.no_raster) {
         return transcodeImage(ctx, scr, id_off, got);
@@ -233,15 +237,18 @@ fn compileChapters(epub: *t.EpubBook, scr: *const t.PipelineScratch, ctx: *t.Ctx
     _ = epub_get_toc_count(epub, &toc_count);
     var toc_entry = t.EpubTocEntry{};
 
+    if (chapter_count > t.k_epub_max_chapters) return t.k_ra8_err_validation_failed;
+    const xhtml_buf = scr.xhtml orelse return t.k_ra8_err_null_ptr;
+    const xml_ws = scr.xml_workspace orelse return t.k_ra8_err_null_ptr;
     for (0..chapter_count) |ci_usize| {
         const ci: u16 = @intCast(ci_usize);
         var got_len: usize = 0;
-        err = epub_load_chapter(epub, ci, scr.xhtml.?, scr.xhtml_cap, &got_len);
+        err = epub_load_chapter(epub, ci, xhtml_buf, scr.xhtml_cap, &got_len);
         if (err != t.k_ra8_ok) return err;
 
         const ch_title = chapterTitle(epub, ci, toc_count, &toc_entry);
         const ch_href: [*:0]const u8 = @ptrCast(&epub.chapter_paths[ci]);
-        err = xml_shim.fw_rabook_xml_parse_chapter(scr.xhtml.?, got_len, ctx, ch_href, ch_title, scr.xml_workspace.?);
+        err = xml_shim.fw_rabook_xml_parse_chapter(xhtml_buf, got_len, ctx, ch_href, ch_title, xml_ws);
         if (err != t.k_ra8_ok) return err;
     }
     return t.k_ra8_ok;

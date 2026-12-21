@@ -101,7 +101,8 @@ pub const SfntMetrics = struct {
         const off = @as(usize, self.hmtx_off) + idx * 4;
         if (off + 2 > self.data.len) return 500;
         const raw = std.mem.readInt(u16, self.data[off..][0..2], .big);
-        return @intCast((@as(u32, raw) * 1000) / self.units_per_em);
+        const scaled = (@as(u32, raw) * 1000) / @max(@as(u32, 1), self.units_per_em);
+        return @intCast(@min(scaled, std.math.maxInt(u16)));
     }
 
     /// Maps a Unicode codepoint to a glyph index using cmap format 4 or format 12.
@@ -117,8 +118,8 @@ pub const SfntMetrics = struct {
             const rec = self.data[base + 4 + i * 8 ..][0..8];
             const pid = std.mem.readInt(u16, rec[0..2], .big);
             const sub_rel = std.mem.readInt(u32, rec[4..8], .big);
-            const sub = base + sub_rel;
-            if (sub + 2 > self.data.len) continue;
+            const sub = std.math.add(usize, base, sub_rel) catch continue;
+            if (sub > self.data.len or self.data.len - sub < 2) continue;
             const fmt = std.mem.readInt(u16, self.data[sub..][0..2], .big);
             if (pid == 0 or pid == 3) {
                 if (fmt == 12) fmt12_off = sub;
@@ -169,14 +170,15 @@ fn lookupCmap12(data: []const u8, sub: usize, cp: u21) ?u16 {
     if (sub + 16 > data.len) return null;
     const num_groups = std.mem.readInt(u32, data[sub + 12 ..][0..4], .big);
     const groups_off = sub + 16;
-    if (groups_off + @as(usize, num_groups) * 12 > data.len) return null;
+    if (num_groups > (data.len - groups_off) / 12) return null;
     for (0..num_groups) |i| {
         const g = data[groups_off + i * 12 ..][0..12];
         const start_c = std.mem.readInt(u32, g[0..4], .big);
         const end_c = std.mem.readInt(u32, g[4..8], .big);
         const start_g = std.mem.readInt(u32, g[8..12], .big);
         if (cp >= start_c and cp <= end_c) {
-            return @truncate(start_g + (cp - start_c));
+            const gid = @as(u64, start_g) + @as(u64, cp - start_c);
+            return if (gid <= std.math.maxInt(u16)) @intCast(gid) else null;
         }
     }
     return null;
@@ -205,8 +207,8 @@ pub const Type1CffInfo = struct {
                     if (data_start <= data.len) {
                         const o0 = readBe(data[off_start..][0..off_size]);
                         const o1 = readBe(data[off_start + off_size ..][0..off_size]);
-                        if (o0 >= 1 and o1 >= o0 and data_start + o1 - 1 <= data.len) {
-                            const name = data[data_start + o0 - 1 .. data_start + o1 - 1];
+                        if (o0 >= 1 and o1 >= o0 and o1 - 1 <= data.len - data_start) {
+                            const name = data[data_start + (o0 - 1) .. data_start + (o1 - 1)];
                             info.font_name.appendSlice(name[0..@min(name.len, 64)]) catch {};
                         }
                     }
@@ -364,7 +366,7 @@ fn parseBfRange(lex: *lexer.Lexer, cmap: *ToUnicodeCMap) void {
                         cmap.char_len += 1;
                     }
                 }
-                code += 1;
+                code = std.math.add(u32, code, 1) catch break;
             }
         } else if (hexTokenToCodepoint(t3)) |dst_start| {
             if (cmap.range_len < cmap.ranges.len) {
@@ -596,12 +598,16 @@ fn parseCidWidths(arr_bytes: []const u8, f: *PdfFont) void {
         if (second.asArray()) |w_arr| {
             var wit = lexer.ArrayIter.init(w_arr);
             var cid = c1;
-            while (wit.next() catch null) |wv| : (cid += 1) {
-                const w = wv.asU32() orelse continue;
+            while (wit.next() catch null) |wv| {
+                const w = wv.asU32() orelse {
+                    cid = std.math.add(u32, cid, 1) catch break;
+                    continue;
+                };
                 if (f.cid_width_len < f.cid_widths.len) {
                     f.cid_widths[f.cid_width_len] = .{ .first = cid, .last = cid, .width = @intCast(@min(w, 4000)) };
                     f.cid_width_len += 1;
                 }
+                cid = std.math.add(u32, cid, 1) catch break;
             }
         } else if (second.asU32()) |c2| {
             const wv = (it.next() catch null) orelse break;
