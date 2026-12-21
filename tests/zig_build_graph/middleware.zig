@@ -18,10 +18,10 @@
 //! have left out. Only the source set fails loudly.
 
 const std = @import("std");
-const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const lld_toolchain = @import("lld_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
-const soup = @import("middleware_soup.zig");
+const soup = @import("middleware_extra.zig");
 const app_local = @import("app_local.zig");
 pub const header_patch = @import("header_patch.zig");
 
@@ -515,7 +515,7 @@ pub const Toolchain = struct {
     c_flags: []const []const u8,
     cxx_flags: []const []const u8 = &.{},
     asm_flags: []const []const u8,
-    zigcc: ?zigcc_toolchain.Config = null,
+    zigcc: ?lld_toolchain.Config = null,
 };
 
 pub fn unitDriver(tc: Toolchain, unit: Unit) []const u8 {
@@ -549,7 +549,7 @@ pub fn languageFlags(unit: Unit) []const []const u8 {
 }
 
 pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
-    const archive_step = zigcc_toolchain.startAr(b, tc.zigcc, tc.ar);
+    const archive_step = lld_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{mw.name}));
     for (addObjects(b, mw, tc)) |object| archive_step.addFileArg(object);
     return archive;
@@ -573,9 +573,9 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
         const compile = if (tc.zigcc == null and tc.compiler_launcher != null)
             b.addSystemCommand(&.{ tc.compiler_launcher.?, driver })
         else
-            zigcc_toolchain.startCompile(b, tc.zigcc, driver, zigcc_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
-        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, tc.global_defines);
-        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, defines);
+            lld_toolchain.startCompile(b, tc.zigcc, driver, lld_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
+        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, tc.global_defines);
+        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, defines);
         for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);
         for (include_dirs) |include_dir| {
             compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
@@ -584,15 +584,15 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
             compile.addArg("-isystem");
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
-        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, uflags);
+        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, uflags);
         if (unit.language == .c or unit.language == .cxx_soup) {
-            zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, mw.soup_compile_options);
+            lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, mw.soup_compile_options);
             for (mw.soup_force_includes) |force_inc| {
                 compile.addArg("-include");
                 compile.addFileArg(pkg_path.lazy(b, force_inc));
             }
         }
-        zigcc_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, languageFlags(unit));
+        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, languageFlags(unit));
         compile.addArg("-c");
         compile.addFileArg(pkg_path.lazy(b, unit.path));
         compile.addArg("-o");

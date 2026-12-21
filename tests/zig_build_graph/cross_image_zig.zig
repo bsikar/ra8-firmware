@@ -10,7 +10,7 @@ const arm_flags = @import("arm_flags.zig");
 const cross_build = @import("cross_build.zig");
 const cross_sources = @import("cross_sources.zig");
 const device = @import("device.zig");
-const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const lld_toolchain = @import("lld_toolchain.zig");
 const CrossApp = app_table.CrossApp;
 
 /// The app's Zig main as one relocatable M85 object. Unwind tables off, as
@@ -158,7 +158,7 @@ pub fn zigNscObject(
 
 const StandaloneTarget = struct {
     cpu_model: *const std.Target.Cpu.Model,
-    rt_cpu: zigcc_toolchain.Cpu,
+    rt_cpu: lld_toolchain.Cpu,
     select_flags: []const []const u8,
 };
 
@@ -197,12 +197,12 @@ pub fn addStandaloneBoardZigApp(
         b.fmt("{s}/{s}", .{ app.dir, app.zig_main orelse "src/main.zig" }),
     };
 
-    const link = zigcc_toolchain.startLink(b, tools.zigcc, tools.gcc);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, spec.select_flags);
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
-    zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_flags.link_flags);
+    const link = lld_toolchain.startLink(b, tools.zigcc, tools.gcc);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, spec.select_flags);
+    lld_toolchain.addLinkArgs(link, tools.zigcc, device.linkFlags(app.board));
+    lld_toolchain.addLinkArgs(link, tools.zigcc, &arm_flags.link_flags);
     link.addPrefixedFileArg("-T", b.path(app.linker_script));
-    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
     for (zig_sources) |src_path| {
@@ -219,13 +219,13 @@ pub fn addStandaloneBoardZigApp(
         link.addFileArg(obj.getEmittedBin());
     }
     if (tools.zigcc != null) {
-        zigcc_toolchain.addRuntimeLib(link, tools.zigcc, spec.rt_cpu);
+        lld_toolchain.addRuntimeLib(link, tools.zigcc, spec.rt_cpu);
     } else {
         link.addArg("-lgcc");
     }
-    const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
-    const hex = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
-    const bin = zigcc_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
+    const elf = lld_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
+    const hex = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "ihex", &.{}, elf, b.fmt("{s}.hex", .{app.name}));
+    const bin = lld_toolchain.objcopyTo(b, tools.zigcc, tools.objcopy, "binary", &.{}, elf, b.fmt("{s}.bin", .{app.name}));
 
     arm_step.dependOn(&b.addInstallFileWithDir(elf, .{ .custom = "arm" }, b.fmt("{s}.elf", .{app.name})).step);
     arm_step.dependOn(&b.addInstallFileWithDir(hex, .{ .custom = "arm" }, b.fmt("{s}.hex", .{app.name})).step);

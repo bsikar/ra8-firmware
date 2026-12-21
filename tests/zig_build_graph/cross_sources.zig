@@ -23,9 +23,9 @@ const cpu1_image = @import("cpu1_image.zig");
 const app_local_mod = @import("app_local.zig");
 const ns_image_mod = @import("ns_image.zig");
 const app_manifest = @import("app_manifest.zig");
-const migrated_libs = @import("migrated_libs.zig");
+const lib_archives = @import("lib_archives.zig");
 const off_target_mod = @import("off_target.zig");
-const vendored_arm = @import("vendored_arm.zig");
+const arm_extra = @import("arm_extra.zig");
 
 pub const app_table = @import("app_table.zig");
 
@@ -551,12 +551,12 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
     // decides those), so it lands as duplicates and is deduplicated below.
     for (app.libraries) |library| {
         if (std.mem.eql(u8, library, "fw_unarch")) continue;
-        if (migrated_libs.pathFor(b, library)) |lib_path| {
+        if (lib_archives.pathFor(b, library)) |lib_path| {
             const library_dir = b.fmt("{s}/src", .{lib_path});
             if (src_tree.exists(b, library_dir)) collectCSources(b, library_dir, &sources);
         }
     }
-    sources.appendSlice(b.allocator, vendored_arm.extraSources(b, app.libraries)) catch @panic("OOM");
+    sources.appendSlice(b.allocator, arm_extra.extraSources(b, app.libraries)) catch @panic("OOM");
 
     // OFF_TARGET_LIBS, last of the whole list and at their own preprocessor
     // view. See off_target.zig.
@@ -597,12 +597,12 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     }
 
     for (app.libraries) |library| {
-        if (migrated_libs.pathFor(b, library)) |lib_path| {
+        if (lib_archives.pathFor(b, library)) |lib_path| {
             const library_inc = b.fmt("{s}/inc", .{lib_path});
             if (src_tree.exists(b, library_inc)) dirs.append(b.allocator, library_inc) catch @panic("OOM");
         }
     }
-    dirs.appendSlice(b.allocator, vendored_arm.extraIncludeDirs(b, app.libraries)) catch @panic("OOM");
+    dirs.appendSlice(b.allocator, arm_extra.extraIncludeDirs(b, app.libraries)) catch @panic("OOM");
     for (library_source_gates) |gate| {
         if (declaresLibrary(app, gate.satisfied_by)) {
             dirs.append(b.allocator, gate.include_dir) catch @panic("OOM");
