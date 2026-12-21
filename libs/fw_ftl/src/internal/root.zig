@@ -213,13 +213,11 @@ pub fn blockOffset(i: u32) usize {
     return @as(usize, i) * @as(usize, block_size_bytes);
 }
 
-// ---------------------------------------------------------------------------
 // Checkpoint: the canonical persistent metadata format
 // (`src/fw_ftl_checkpoint.c`). Everything below is pure arithmetic over
 // caller-owned storage: the wire codec, CRC-32/ISO-HDLC, the bounded scratch
 // window validator, and the encode/commit passes. Pointer nullability, the
 // aliasing addresses and the log lines stay in the exported API.
-// ---------------------------------------------------------------------------
 
 pub const err_invalid_state: Err = 0x104;
 pub const err_not_supported: Err = 0x107;

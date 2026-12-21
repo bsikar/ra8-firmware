@@ -544,9 +544,7 @@ pub const NandStore = struct {
         };
     }
 
-    // =========================================================================
     // COW Block Update, Reclaim, Scrubbing & Static Wear-Leveling
-    // =========================================================================
 
     fn cowUpdateLogicalBlock(
         self: *NandStore,
@@ -726,9 +724,7 @@ pub const NandStore = struct {
         }
     }
 
-    // =========================================================================
     // OOB / ECC / Factory Bad-Block & Persistent BBT Anchor Helpers
-    // =========================================================================
 
     fn probeFactoryBad(self: *NandStore, block: u32) Error!bool {
         try self.driver.readPage(block, 0, self.page_scratch, self.spare_scratch);

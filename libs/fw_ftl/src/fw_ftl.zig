@@ -20,9 +20,7 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 const tag: [*:0]const u8 = "fw_ftl";
 
-// ---------------------------------------------------------------------------
 // The underlying device (ra8_io_blockdev.h / ra8_io_blockdev_backend.h).
-// ---------------------------------------------------------------------------
 
 const bd_if = @import("fw_if").blockdev;
 
@@ -101,9 +99,7 @@ fn bdGetCaps(bd: *const Blockdev, out: *core.Caps) Err {
     return bd_if.getCaps(bd, @ptrCast(out));
 }
 
-// ---------------------------------------------------------------------------
 // Physical-block allocation (wear-levelling + reclamation).
-// ---------------------------------------------------------------------------
 
 fn mapSlice(ftl: *const Ftl) []u16 {
     return ftl.map.?[0..ftl.logical_blocks];
@@ -193,9 +189,7 @@ fn writeOne(ftl: *Ftl, lbn: u32, src: [*]const u8) Err {
     return core.ok;
 }
 
-// ---------------------------------------------------------------------------
 // The presented vtable.
-// ---------------------------------------------------------------------------
 
 fn devRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) Err {
     const raw_ctx = ctx orelse {
@@ -307,9 +301,7 @@ pub const ftl_iface: BlockdevIface = .{
     .sync = devSync,
 };
 
-// ---------------------------------------------------------------------------
 // Public API.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_ftl_init(
     bd: ?*Ftl,
@@ -430,12 +422,10 @@ pub export fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) callco
     return core.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Checkpoint persistence (`fw_ftl_checkpoint.c`).
 //
 // Note the DIFFERENT log tag: the checkpoint translation unit logs under
 // "fw_ftl_checkpoint", not "fw_ftl", and every message below is verbatim.
-// ---------------------------------------------------------------------------
 
 const checkpoint_tag: [*:0]const u8 = "fw_ftl_checkpoint";
 
@@ -586,12 +576,10 @@ pub export fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32
     return core.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Mount lifecycle (`fw_ftl_mount.c`).
 //
 // Note the DIFFERENT log tag again: this translation unit logged under
 // "fw_ftl_mount", and every message below is verbatim.
-// ---------------------------------------------------------------------------
 
 const mount_tag: [*:0]const u8 = "fw_ftl_mount";
 

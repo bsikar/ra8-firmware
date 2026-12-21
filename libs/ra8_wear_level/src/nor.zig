@@ -405,9 +405,7 @@ pub const NorStore = struct {
         };
     }
 
-    // =========================================================================
     // Internal Geometry & Serialization Helpers
-    // =========================================================================
 
     fn blockBaseOffset(self: *const NorStore, block: u32) u64 {
         return @as(u64, block) * @as(u64, self.cfg.block_size);
@@ -540,9 +538,7 @@ pub const NorStore = struct {
         self.block_usages[block] = usage;
     }
 
-    // =========================================================================
     // Recovery & Mapping Cache
-    // =========================================================================
 
     fn invalidateCache(self: *NorStore) void {
         for (self.sector_cache) |*entry| entry.* = .{};
@@ -709,9 +705,7 @@ pub const NorStore = struct {
         }
     }
 
-    // =========================================================================
     // Write, Obsolete, Garbage Collection & Wear-Leveling
-    // =========================================================================
 
     fn obsoleteSlot(self: *NorStore, block: u32, slot: u16) Error!void {
         var zero: [4]u8 = .{ 0, 0, 0, 0 };

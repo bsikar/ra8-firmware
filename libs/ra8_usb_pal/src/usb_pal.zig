@@ -20,9 +20,7 @@ comptime {
 
 const tag: [*:0]const u8 = "USBPAL";
 
-// =============================================================================
 // ra8_err_t values used on this surface
-// =============================================================================
 
 const err_ok: u16 = 0;
 const err_no_mem: u16 = 0x102;
@@ -32,9 +30,7 @@ const err_no_data: u16 = 0x10A;
 const err_hw_init_failed: u16 = 0x201;
 const err_null_ptr: u16 = 0x504;
 
-// =============================================================================
 // Link-time seams
-// =============================================================================
 
 const log = @import("fw_core").log;
 const hal_abi = @import("ra8_hal").abi;
@@ -51,9 +47,7 @@ fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?UsbEventFn, ctx: ?*anyopaque) void
 pub const UsbEventFn = *const fn (ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void;
 pub const PalEventFn = *const fn (ctx: ?*anyopaque, speed: u8, event_mask: u16) callconv(.c) void;
 
-// =============================================================================
 // Singleton state
-// =============================================================================
 
 const State = struct {
     speed: u8 = 0,
@@ -74,9 +68,7 @@ fn rejectNull(ptr: ?*const anyopaque, message: [*:0]const u8) bool {
     return false;
 }
 
-// =============================================================================
 // Promoted predicates (ra8_usb_pal_internal.h)
-// =============================================================================
 
 // C23 bool is one byte; use u8 at the exported boundary and return only 0/1.
 pub fn priv_usb_pal_should_dispatch_event(
@@ -95,9 +87,7 @@ pub fn priv_usb_pal_translate_event(intsts0: u16) callconv(.c) u16 {
     return core.translateEvent(intsts0);
 }
 
-// =============================================================================
 // ra8_usb event handler installed at init
-// =============================================================================
 
 fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void {
     _ = ctx;
@@ -113,9 +103,7 @@ fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) 
     }
 }
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
     if (!core.speedValid(speed)) return err_invalid_arg;
@@ -172,9 +160,7 @@ pub export fn ra8_usb_pal_get_state(out_state: ?*u8) callconv(.c) u16 {
     return err_ok;
 }
 
-// =============================================================================
 // Endpoints
-// =============================================================================
 
 pub export fn ra8_usb_pal_ep_open(
     ep_addr_in: u8,
@@ -252,9 +238,7 @@ pub export fn ra8_usb_pal_set_event_handler(
     return err_ok;
 }
 
-// =============================================================================
 // Test-only views
-// =============================================================================
 
 pub fn testResetState() void {
     s_state = .{};

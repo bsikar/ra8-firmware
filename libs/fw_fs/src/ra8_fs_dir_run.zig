@@ -8,7 +8,7 @@
 //! the run keeps its own 0x00.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");

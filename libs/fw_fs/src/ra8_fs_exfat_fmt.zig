@@ -9,7 +9,7 @@
 //! (RA8FW-1121 boot half, RA8FW-1122 the rest); the C file is a stub.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 const fs_fmt = @import("ra8_fs_fmt.zig");

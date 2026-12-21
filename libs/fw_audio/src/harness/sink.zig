@@ -307,9 +307,7 @@ comptime {
     std.debug.assert(@sizeOf(AudioSink) == ptr_bytes * 2);
 }
 
-// ============================================================================
 // Streaming CRC-32 (IEEE 802.3) & FNV-1a 64-bit helpers (zero-heap, pure Zig)
-// ============================================================================
 
 /// Update a running IEEE 802.3 CRC-32 state (initialized to `0xFFFF_FFFF`).
 pub fn crc32Update(state: u32, bytes: []const u8) u32 {
@@ -342,9 +340,7 @@ pub fn fnv1a64Update(state: u64, bytes: []const u8) u64 {
 
 pub const fnv1a64_offset_basis: u64 = 0xcbf2_9ce4_8422_2325;
 
-// ============================================================================
 // Zero-Storage Null Timing Sink
-// ============================================================================
 
 /// Zero-storage sink for real-time throughput and cycle-budget benchmarks.
 pub const NullSink = struct {

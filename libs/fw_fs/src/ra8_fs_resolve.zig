@@ -11,7 +11,7 @@
 //! turned into the next location through its first cluster.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_file = @import("ra8_fs_file.zig");
 const fs_lfn_find = @import("ra8_fs_lfn_find.zig");
 

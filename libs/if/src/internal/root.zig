@@ -8,9 +8,7 @@
 
 const std = @import("std");
 
-// ---------------------------------------------------------------------------
 // ra8_err.h codes this interface can answer with (`typedef enum : uint16_t`).
-// ---------------------------------------------------------------------------
 
 pub const Err = u16;
 pub const ok: Err = 0;
@@ -71,9 +69,7 @@ pub const cap_created_time: u32 = 1 << 16;
 pub const cap_modified_time: u32 = 1 << 17;
 pub const cap_accessed_time: u32 = 1 << 18;
 
-// ---------------------------------------------------------------------------
 // Caller-owned value types of the public ABI.
-// ---------------------------------------------------------------------------
 
 /// fw_fs_caps_t.
 pub const Caps = extern struct {
@@ -165,9 +161,7 @@ comptime {
     std.debug.assert(@sizeOf(Space) == 24);
 }
 
-// ---------------------------------------------------------------------------
 // Workspace and alignment arithmetic.
-// ---------------------------------------------------------------------------
 
 /// internal_power_of_two: zero is NOT a power of two here.
 pub fn powerOfTwo(value: u32) bool {
@@ -189,9 +183,7 @@ pub fn workspace(address: usize, bytes: u32, need: u32, alignment: u8) Err {
     return ok;
 }
 
-// ---------------------------------------------------------------------------
 // Portable path syntax.
-// ---------------------------------------------------------------------------
 
 /// internal_component: reject an empty, `.` or `..` component.
 pub fn componentStatus(path: [*]const u8, start: u16, length: u16) Err {
@@ -247,9 +239,7 @@ pub fn isRoot(path: [*]const u8) bool {
     return path[1] == 0;
 }
 
-// ---------------------------------------------------------------------------
 // Backend answer coherence at the trust boundary.
-// ---------------------------------------------------------------------------
 
 /// The four fw_fs_stat coherence predicates, kept separate so each one is
 /// reachable on its own from the tests.
@@ -315,9 +305,7 @@ pub fn nulBoundedLen(name: *const [path_cap]u8) u16 {
     return path_cap;
 }
 
-// ---------------------------------------------------------------------------
 // Bind-time validation, expressed over vtable presence rather than pointers.
-// ---------------------------------------------------------------------------
 
 /// Which namespace operations a candidate vtable actually carries.
 pub const NamespacePresence = struct {
@@ -396,9 +384,7 @@ pub fn capsStatus(
     return ok;
 }
 
-// ---------------------------------------------------------------------------
 // Mode, policy and transaction preamble arithmetic.
-// ---------------------------------------------------------------------------
 
 /// fw_fs_open's mode range and exclusive-create capability rule.
 pub fn openModeStatus(mode: u8, flags: u32) Err {

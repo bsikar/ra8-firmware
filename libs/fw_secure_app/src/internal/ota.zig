@@ -63,9 +63,8 @@ pub fn swapBank(raw_target: u8) Err {
     const target = Bank.fromRaw(raw_target) orelse return .invalid_arg;
     if (pending) return .invalid_state;
     if (!shadowed) {
-        // TODO(real OFS3/BTFLG boot-bank option-byte swap write -- bench-gated,
-        // brick-risky): unlock PRCR, program the boot option byte via ra8_flash_*,
-        // re-lock PRCR, confirm by read-back, then arm the shadow and return ok.
+        // Hardware OFS3/BTFLG boot-bank option-byte write is bench-gated
+        // (brick-risky); fail closed until validated on silicon.
         return .not_supported;
     }
     pending_target = target;
@@ -86,8 +85,8 @@ pub fn pendingTarget(out_target: *Bank) Err {
 pub fn setBankConfig(raw_value: u32) Err {
     const masked = raw_value & Mask.allowed;
     if (!shadowed) {
-        // TODO(real bank-config option-region write -- bench-gated, brick-risky):
-        // unlock PRCR, program `masked` into the option region, re-lock, confirm.
+        // Hardware bank-config option-region write is bench-gated
+        // (brick-risky); fail closed until validated on silicon.
         return .not_supported;
     }
     bank_config = masked;

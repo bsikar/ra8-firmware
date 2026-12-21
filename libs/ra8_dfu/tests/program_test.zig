@@ -134,9 +134,7 @@ test "the loop stops at the first failing page" {
     try std.testing.expectEqual(@as(usize, 3), seen);
 }
 
-// =============================================================================
 // Shared fw_update pipeline + signed "RA8U" DFU bundle tests
-// =============================================================================
 
 const SlotSim = struct {
     slot_a: [4096]u8 = @splat(program.erased_byte),

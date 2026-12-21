@@ -40,8 +40,6 @@ const ld_fragments = @import("ld_fragments.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
-/// Universal libraries whose migrated Zig units ride beside the universal C
-/// glob for every app, matching cmake/ra8_app/sources.cmake.
 const universal_zig_libs = [_][]const u8{
     "ra8_usb_pal",
     "ra8_net_pal",
@@ -355,19 +353,8 @@ pub fn addCrossAppWithExtra(
     const app_globals = build_type.globalsForTarget(b.allocator, globals, app.min_build_type, base());
     const global_defines = arm_flags.globalDefines(app_globals.production_build);
 
-    // The target zig_libs.cmake derives from the toolchain's own -mcpu and
-    // -mfloat-abi (cortex-m85 + hard float -> thumb-freestanding-eabihf,
-    // cortex_m85), spelled here as a query instead of a string so the graph
-    // itself type-checks it.
     const arm_target = b.resolveTargetQuery(cross_sources.zig_target_query);
 
-    // At the optimisation THIS configuration asks for, not a fixed Debug:
-    // zig_libs.cmake maps a Debug configure onto a Debug archive and every
-    // other configure onto ReleaseSmall, so an archive built at one of the two
-    // and kept there is not the artifact CMake links in the other. The hook
-    // was written when the graph only had Debug (the build-type slice gave it the other two)
-    // and nothing failed in between, because an archive at the wrong
-    // optimisation links perfectly well.
     var archives: std.ArrayList(std.Build.LazyPath) = .empty;
     var names_core = false;
     var names_board = false;
@@ -382,15 +369,6 @@ pub fn addCrossAppWithExtra(
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
 
-    // fw_core, which is not optional and is not in the table above.
-    // cmake/ra8_app/sources.cmake registers it unconditionally and names the
-    // reason in its own guard string: "links fw_core into every app". Since
-    // the freestanding-primitives port, libs/fw_core/src holds no .c at
-    // all, so this archive is the only
-    // place an image gets memcpy / memset / str* / abs, which the compiler
-    // emits calls to from ordinary struct assignment, along with the log
-    // backend, the timebase and the fault block.
-    //
     // The dedupe mirrors _ra8_app_link_zig_libraries(), which runs
     // list(REMOVE_DUPLICATES) for the same reason: an app free to name a
     // library the universal set already carries would otherwise link it twice.
@@ -424,17 +402,6 @@ pub fn addCrossAppWithExtra(
         }
     }
 
-    // The selected board's own archive, on the same unconditional footing.
-    // cmake/ra8_app/sources.cmake:276 registers it as soon as the board layer
-    // has a build.zig, deliberately NOT gated on the board being fully
-    // ported: a partly-ported board links the archive beside its remaining C
-    // objects, and gating on the absence of board .c "silently dropped the
-    // ported half of such a board out of the link" (RA8FW-365). This graph globs
-    // the board's src/*.c but linked no archive, so every board symbol
-    // already moved to Zig -- ra8_board_uart_console_write, the four
-    // ra8_board_led_* entries, ra8_board_clock and the rest of the board ABI
-    // -- was undefined at link with no .c definition left to satisfy it.
-    //
     // Same dedupe as fw_core, for the same reason: a board named in LIBS
     // would otherwise be linked twice.
     if (!names_board and board_archive.has(b, app.board)) {
@@ -483,15 +450,6 @@ pub fn addCrossAppWithExtra(
         }
     }
 
-    // The portable interface archive, on the same unconditional footing and
-    // for the same reason. `fw_clock_bind` and `fw_clock_rate_for` are called
-    // from around twenty-five example main.c files; both are defined in
-    // `libs/if`, which no cross app names in LIBS, so the sweep below cannot
-    // reach it. Before RA8FW-362 the definitions were in
-    // `libs/if/src/fw_if_clock.c`, which nothing in the tree compiles --
-    // library_sources.cmake:60 records the RA8_IF_SOURCES glob being removed
-    // when libs/if was declared fully migrated -- so the symbols had no
-    // definition anywhere and every image calling them linked short.
     if (interface_archive.has(b)) {
         var names_interface = false;
         for (app.zig_libraries) |lib_name| {
@@ -509,25 +467,12 @@ pub fn addCrossAppWithExtra(
         }
     }
 
-    // Every OTHER library the app names in LIBS that contributes an archive,
-    // decided by cmake/ra8_app/sources.cmake's rule rather than by a copy of
-    // its output: build.zig present. See migrated_libs.zig for why a surviving
-    // primary src/<lib>.c does not keep the archive out.
-    //
     // app_table.zig's zig_libraries held the OUTPUT of that rule by hand, and
     // a hand-kept copy of a derived set cannot drift loudly: eleven of twelve
     // apps carried an empty list while six of the libraries the table names
     // qualify. zig_libraries stays as the explicit escape hatch and is unioned
     // with this; the board and fw_core are already linked above, so both are
     // skipped here rather than linked twice.
-    //
-    // Both lists, because sources.cmake runs the SAME rule over LIBS (:371)
-    // and over OFF_TARGET_LIBS (:437), as two copies of one block. An
-    // off-target library's units are compiled into the app like any other,
-    // just with RA8_OFF_TARGET defined on those units alone, and its archive
-    // is registered identically. crypto_aes_demo is the case in the table: it
-    // reaches fw_crypto through OFF_TARGET_LIBS, not LIBS, so a LIBS-only
-    // sweep leaves exactly that app's archive out.
     //
     // What RA8_OFF_TARGET is to the C units, `-Doff-target=true` is to the
     // archive. Every library that has both backends picks them at comptime
@@ -587,9 +532,6 @@ pub fn addCrossAppWithExtra(
         const dep = b.dependency("ra8_io", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
         archives.append(b.allocator, dep.artifact("ra8_io").getEmittedBin()) catch @panic("OOM");
     }
-    // A LIBS alias with no directory of its own (ra8_io_bus) still links the
-    // Zig archive of the library it borrows from, as sources.cmake does,
-    // unless the app names that library and so links it above (RA8FW-709).
     for (cross_sources.library_aliases) |alias| {
         const archive = alias.zig_archive orelse continue;
         if (!cross_sources.declaresLibrary(app, alias.name)) continue;
@@ -653,9 +595,6 @@ pub fn addCrossAppWithExtra(
     const middleware_include_dirs = middleware.appIncludeDirs(b.allocator, middlewares);
     const middleware_system_dirs = middleware.appSystemIncludeDirs(b.allocator, middlewares);
 
-    // A vendored static library the app's OWN CMakeLists declares, plus the
-    // defines and -isystem directories it exports onto the app's translation
-    // units. Silent when missed, see app_local.zig.
     const local_archive: ?std.Build.LazyPath = if (app.local.vendored) |lib|
         app_local.add(b, lib, cross_build.appLocalToolchain(tools, app_globals, global_defines))
     else
@@ -668,8 +607,6 @@ pub fn addCrossAppWithExtra(
     include_dirs.appendSlice(b.allocator, cross_sources.crossIncludeDirs(b, app)) catch @panic("OOM");
     include_dirs.appendSlice(b.allocator, middleware_include_dirs) catch @panic("OOM");
 
-    // The middleware's port sources (libs/ra8_usb_core/src) are the app's own TUs as
-    // far as CMake is concerned, compiled at the app's -Werror bar.
     var app_sources: std.ArrayList([]const u8) = .empty;
     app_sources.appendSlice(b.allocator, cross_sources.crossSourcesWithMain(b, app, include_c_main)) catch @panic("OOM");
     app_sources.appendSlice(b.allocator, middleware.appSources(b.allocator, middlewares)) catch @panic("OOM");
@@ -756,9 +693,6 @@ pub fn addCrossAppWithExtra(
         objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
 
-    // A dual-core app's second image is built first and linked in as an
-    // ordinary object: CMake adds the packed blob to the M85 target's sources,
-    // ahead of its own, and the app linker script pins the section.
     const cpu1_blob: ?std.Build.LazyPath = if (app.cpu1) |image| cpu1_image.add(b, arm_step, .{
         .gcc = tools.gcc,
         .objcopy = tools.objcopy,
@@ -808,16 +742,8 @@ pub fn addCrossAppWithExtra(
     zigcc_toolchain.addLinkArgs(link, tools.zigcc, &arm_link_flags);
     zigcc_toolchain.addLinkArgs(link, tools.zigcc, middleware.appLinkOptions(b.allocator, middlewares));
     if (app.trust_zone and tools.zigcc == null) link.addArg(arm_flags.trust_zone.cmse);
-    // Both board memory maps INCLUDE fw_app_pre_memory.ld and
-    // fw_app_pre_text.ld by bare name, and ra8_add_app() generates both into
-    // the directory the link runs in. There is no such directory here, so the
-    // pair is written into a generated one and that goes on the search path.
-    // Ahead of -T, because ld resolves an INCLUDE as it reads the script.
     const fragments = ld_fragments.directory(b, app);
     link.addPrefixedDirectoryArg("-L", fragments);
-    // THREADX_HEAP / CPU1_IMAGE do not inject through those two INCLUDE
-    // points: ra8_add_app() writes a third script that INCLUDEs the board map
-    // and appends to it, and -T takes that one (sources.cmake:1235-1238).
     if (ld_fragments.composes(b, app)) {
         link.addPrefixedFileArg("-T", fragments.path(b, ld_fragments.composed_name));
     } else {
@@ -840,14 +766,6 @@ pub fn addCrossAppWithExtra(
     for (ra8appModulesObjects(b, arm_step, app.ra8app_modules, tools, app_globals)) |blob| link.addFileArg(blob);
     for (objects.items) |object| link.addFileArg(object);
     for (middleware_objects.items) |object| link.addFileArg(object);
-    // Archives after the objects that reference them, then libgcc last, the
-    // order CMake's link line uses.
-    // One group, so ld rescans: a Zig ABI unit lives only in its library's
-    // archive, and a board archive later on the line can be the first to
-    // need it (RA8FW-560: io_expander -> ra8_mpc_set_open_drain). When its C
-    // predecessor was an app object this never came up. A rescan only
-    // resolves what is still undefined, so links that already closed pull
-    // the same members as before.
     if (cross_sources.declaresLibrary(app, "ra8_io") or
         cross_sources.declaresLibrary(app, "ra8_io_bus") or
         cross_sources.declaresLibrary(app, "fw_camera"))
@@ -872,10 +790,6 @@ pub fn addCrossAppWithExtra(
         link.addArg("-lgcc");
     }
     if (vendored_arm.needsMathLib(app.libraries)) zigcc_toolchain.addLinkArgs(link, tools.zigcc, &.{"-lm"});
-    // After -lgcc, which is where CMake puts it: target_link_libraries() in
-    // the app's own CMakeLists appends to a list that already holds -lgcc, and
-    // a static archive resolved on either side of libgcc can pull a different
-    // set of members.
     if (local_archive) |archive| link.addFileArg(archive);
     const elf = zigcc_toolchain.finalizeElf(b, tools.zigcc, raw_elf, b.fmt("{s}.elf", .{app.name}));
 
@@ -894,10 +808,6 @@ pub fn addCrossAppWithExtra(
     }
 
     arm_step.dependOn(&b.addInstallFileWithDir(elf, .{ .custom = "arm" }, b.fmt("{s}.elf", .{app.name})).step);
-    // Only when this app has no Non-Secure half. When it does, the hex a flash
-    // flow wants is the MERGED one, and CMake's own POST_BUILD writes it over
-    // the app's hex; ns_image.add installs that trio instead, so the two never
-    // race for the same output path.
     if (app.ns == null) {
         arm_step.dependOn(&b.addInstallFileWithDir(hex, .{ .custom = "arm" }, b.fmt("{s}.hex", .{app.name})).step);
     }
@@ -935,6 +845,5 @@ pub fn addCrossAppWithExtra(
         ns_image.add(b, arm_step, ctx);
     }
 
-    // The size report CMake prints as a post-build command.
     zigcc_toolchain.reportSize(b, tools.zigcc, tools.size, arm_step, elf);
 }

@@ -17,9 +17,7 @@ const StreamSpec = sink_mod.StreamSpec;
 const SinkCapabilities = sink_mod.SinkCapabilities;
 const SinkStats = sink_mod.SinkStats;
 
-// ============================================================================
 // Backend 1: Deterministic Zero-Heap PCM Capture Sink
-// ============================================================================
 
 /// Captures raw interleaved PCM into a caller-owned byte slice with streaming
 /// CRC-32 / FNV-1a digests, peak amplitude tracking, and optional backpressure
@@ -215,9 +213,7 @@ const pcm_capture_ops: ra8_audio_sink_ops = .{
     .get_stats = pcmGetStats,
 };
 
-// ============================================================================
 // Backend 2: Deterministic Freestanding RIFF/WAVE Sink
-// ============================================================================
 
 /// Standard canonical 44-byte RIFF/WAVE header length.
 pub const wav_header_bytes: usize = 44;
@@ -412,9 +408,7 @@ const wav_ops: ra8_audio_sink_ops = .{
     .get_stats = wavGetStats,
 };
 
-// ============================================================================
 // Backend 3: Emulator SSIE/I2S Tap Adapter (`ra8-emulator` EIL Tap)
-// ============================================================================
 
 /// EK-RA8D2 SSIE0 TX FIFO hardware depth in 32-bit words (`libs/ra8_hal/src/internal/ssie_stream.zig`).
 pub const ssie_tx_fifo_words: u32 = 32;

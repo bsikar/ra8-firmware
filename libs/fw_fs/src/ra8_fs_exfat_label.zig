@@ -28,7 +28,7 @@ pub const lbl_cnt: u32 = 1;
 pub const lbl_name: u32 = 2;
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 

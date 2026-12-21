@@ -17,9 +17,7 @@ const soc = @import("soc_ra8");
 const fw_epub = @import("fw_epub");
 const fw_comic = @import("fw_comic");
 
-// ============================================================================
 // Re-exports from ui_common_compat
-// ============================================================================
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -182,9 +180,7 @@ pub const ra8_log_emit_info_val = common.ra8_log_emit_info_val;
 pub const ra8_log_emit_debug = common.ra8_log_emit_debug;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
-// ============================================================================
 // Standard C / POSIX libc bindings (x86_64-linux-gnu & macOS)
-// ============================================================================
 pub const SIZE_MAX: usize = std.math.maxInt(usize);
 
 pub const max_align_t = extern struct {
@@ -238,9 +234,7 @@ pub extern "c" fn mkdtemp(template: [*c]u8) callconv(.c) [*c]u8;
 pub extern "c" fn chdir(path: [*c]const u8) callconv(.c) c_int;
 pub extern "c" fn fchdir(fd: c_int) callconv(.c) c_int;
 
-// ============================================================================
 // fw_if_fs*.h / fw_fs.h / ra8_io_*.h
-// ============================================================================
 pub const k_fw_fs_path_cap: u16 = 512;
 
 pub const fw_fs_node_type_t = u8;
@@ -593,9 +587,7 @@ pub extern fn ra8_test_fw_if_fs_check_contract_guards(fs: [*c]const fw_fs_t) cal
 pub extern fn ra8_test_fw_if_fs_vfs_init_guards(mount: [*c]ra8_fs_mount_t) callconv(.c) void;
 pub extern fn fw_if_fs_test_directory_cursors(fs: [*c]const fw_fs_t) callconv(.c) void;
 
-// ============================================================================
 // fw_os.h / fw_os_host_test.h
-// ============================================================================
 pub const K_FW_OS_THREAD_STORAGE_WORDS: usize = 32;
 pub const K_FW_OS_MUTEX_STORAGE_WORDS: usize = 16;
 pub const K_FW_OS_SEM_STORAGE_WORDS: usize = 16;
@@ -672,9 +664,7 @@ pub extern fn fw_os_host_test_irq_is_masked() callconv(.c) bool;
 pub extern fn fw_os_host_test_irq_lock_count() callconv(.c) u32;
 pub extern fn fw_os_host_test_irq_unlock_count() callconv(.c) u32;
 
-// ============================================================================
 // Port, GPIO, Time, Bit Constants, CGC, ISR, Fake IRQ, Exception
-// ============================================================================
 pub const ra8_port_t = u8;
 pub const k_ra8_port_0: ra8_port_t = 0;
 pub const k_ra8_port_1: ra8_port_t = 1;
@@ -809,9 +799,7 @@ pub const ra8_exception_frame_t = extern struct {
 
 pub extern fn ra8_exception_report(frame: [*c]const ra8_exception_frame_t, exc_number: u32) callconv(.c) noreturn;
 
-// ============================================================================
 // EK-RA8D2 Board, Panel, Touch, OV5640, Clock/PWM/Timer Interfaces, PDM
-// ============================================================================
 pub const k_ra8_board_sram_base: usize = 0x22000000;
 pub const k_ra8_board_sdram_base: usize = 0x68000000;
 pub const k_ra8_board_sdram_size: u32 = 0x04000000;
@@ -1262,9 +1250,7 @@ pub extern fn ra8_pdm_init() callconv(.c) ra8_err_t;
 pub extern fn ra8_pdm_deinit() callconv(.c) ra8_err_t;
 pub extern fn ra8_pdm_configure(ch: u8, cfg: [*c]const ra8_pdm_channel_cfg_t) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // HAL Peripherals: ADC, ACMPHS, SRAM, BLE, CRC, Dual-Core, I2C, Arena, GFX, JPEG
-// ============================================================================
 // ---- ra8_adc.h -------------------------------------------------------------
 pub const ra8_adc_trigger_src_t = u8;
 pub const k_ra8_adc_trig_src_software: ra8_adc_trigger_src_t = 0;
@@ -1489,9 +1475,7 @@ pub const k_ra8_jpeg_sw_quality_default: u8 = 75;
 pub extern fn fw_jpeg_sw_get_dimensions(jpeg_buf: [*c]const u8, jpeg_len: u32, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) ra8_err_t;
 pub extern fn fw_jpeg_sw_decode(jpeg_buf: [*c]const u8, jpeg_len: u32, out_buf: [*c]u8, out_buf_len: u32, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // Camera, CEU, and DRW
-// ============================================================================
 pub const fw_camera_format_t = u8;
 pub const k_ra8_camera_format_rgb888: fw_camera_format_t = 0;
 pub const k_ra8_camera_format_uyvy422: fw_camera_format_t = 1;
@@ -1791,9 +1775,7 @@ pub extern fn ra8_drw_perf_arm(event_ctr1: soc.drw.ra8_drw_perftrigger_t, event_
 pub extern fn ra8_drw_perf_read(id: soc.drw.ra8_drw_perfcounter_id_t, out: [*c]u32) callconv(.c) ra8_err_t;
 pub extern fn ra8_drw_perf_reset(id: soc.drw.ra8_drw_perfcounter_id_t) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // DFU, Decompression Limits, Comic, EPUB, and Miniz
-// ============================================================================
 // ---- ra8_dfu.h -------------------------------------------------------------
 pub const k_ra8_dfu_slot_a_base: u32 = 0x02020000;
 pub const k_ra8_dfu_slot_b_base: u32 = 0x0208F000;
@@ -2004,9 +1986,7 @@ pub extern fn mz_zip_writer_add_mem(pZip: [*c]mz_zip_archive, pArchive_name: [*c
 pub extern fn mz_zip_writer_finalize_heap_archive(pZip: [*c]mz_zip_archive, ppBuf: [*c]?*anyopaque, pSize: [*c]usize) callconv(.c) mz_bool;
 pub extern fn mz_zip_writer_end(pZip: [*c]mz_zip_archive) callconv(.c) mz_bool;
 
-// ============================================================================
 // ABI layout assertions
-// ============================================================================
 comptime {
     std.debug.assert(@sizeOf(ra8_dfu_boot_state_t) == 32);
     std.debug.assert(@sizeOf(ra8_dfu_img_hdr_t) == 32);

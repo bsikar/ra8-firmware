@@ -9,7 +9,7 @@
 //! test suites bind their role buffers onto its rows.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 
 /// Single max-sector scratch buffer reused across all I/O. Shared by every
 /// FAT/exFAT translation unit; sized to `k_ra8_fs_sector_max` so a 4Kn

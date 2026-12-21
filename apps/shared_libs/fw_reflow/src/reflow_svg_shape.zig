@@ -65,9 +65,7 @@ pub const SvgPt = extern struct {
     y: i32,
 };
 
-// ===========================================================================
 // Basic shapes (rect / circle / line)
-// ===========================================================================
 
 /// `priv_ra8_svgp_draw_rect`: draw one SVG 'rect' element using its fill
 /// colour or gradient. Axis-aligned solid rects use the fw_gfx_rect
@@ -172,9 +170,7 @@ pub fn priv_ra8_svgp_draw_line(s: [*]const u8, len: usize, t: *const SvgXform) c
     _ = fw_gfx_line(fx1, fy1, fx2, fy2, stroke);
 }
 
-// ===========================================================================
 // Polygon / polyline (a `points` list + a scanline polygon fill)
-// ===========================================================================
 
 /// `internal_parse_points`: parse a 'points' attribute value into
 /// framebuffer-space vertices. Scans v[0..vlen) for whitespace/comma
@@ -440,9 +436,7 @@ pub fn priv_ra8_svgp_draw_polyline(s: [*]const u8, len: usize, t: *const SvgXfor
     }
 }
 
-// ===========================================================================
 // Elliptical arc flatten (shared with the <path> A command)
-// ===========================================================================
 
 /// `internal_absf`: the absolute value of a float without using libm fabsf.
 fn internal_absf(v: f32) f32 {

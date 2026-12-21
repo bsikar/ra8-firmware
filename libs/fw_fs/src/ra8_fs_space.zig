@@ -14,7 +14,7 @@
 //! Bounded loops: the FAT scan runs `count_of_clusters` times, the bitmap
 //! walk `ceil(count_of_clusters / 8)` times.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");

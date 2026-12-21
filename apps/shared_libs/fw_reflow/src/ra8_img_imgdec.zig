@@ -15,7 +15,6 @@
 //! behind the extern seam; ra8_img_imgdec_bind keeps C linkage so the
 //! mux and the C callers link against it exactly as before.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 

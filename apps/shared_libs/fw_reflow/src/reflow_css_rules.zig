@@ -15,7 +15,6 @@
 //! the span length it walks. The dispatcher keeps C linkage (`@export`) so
 //! the cascade translation unit links against it exactly as before.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

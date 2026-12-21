@@ -8,7 +8,7 @@
 //! because no RA8P1 board is defined yet (no committed EK-RA8P1 User's Manual,
 //! no `ra8p1_kicad/` PCB). Every pin is a valid GPIO / SCI alternate on the
 //! RA8P1 (chip HUM R01UH1064EJ Ch 20 "I/O Ports").
-//! TODO(EK-RA8P1 UM / ra8p1_kicad): re-derive from the schematic.
+//! Pending schematic verification against EK-RA8P1 UM / ra8p1_kicad.
 
 /// Re-exported so a test rooted at this file reaches the shared vocabulary
 /// without pulling `vocab.zig` into a second module of the same binary.

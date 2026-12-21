@@ -14,7 +14,7 @@
 //! uses. The two scratch sectors below carry the old arena roles locally.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const prim = @import("ra8_fs_fat_prim.zig");
 const core = @import("ra8_fs_fat_core.zig");
 /// Scratch sectors, the same fixed-role discipline the C arena uses: one

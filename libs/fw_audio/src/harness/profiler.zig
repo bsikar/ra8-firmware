@@ -215,9 +215,7 @@ pub fn computeFrameBudget(
     };
 }
 
-// ============================================================================
 // Zero-Heap Statistical Aggregator
-// ============================================================================
 
 /// Summary statistics over a slice of measured durations (ns or cycles).
 pub const TimingStats = struct {
@@ -265,9 +263,7 @@ pub fn computeStats(samples: []u64) TimingStats {
     };
 }
 
-// ============================================================================
 // Paired Scalar vs MVE-Shaped (`@Vector(4, ...)`) Bit-Exact Audio DSP Kernels
-// ============================================================================
 
 /// Standard benchmark block length (1024 stereo samples = 512 stereo frames).
 pub const bench_samples: usize = 1024;

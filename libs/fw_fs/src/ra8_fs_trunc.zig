@@ -8,7 +8,7 @@
 //! sibling Zig modules (RA8FW-1115); the C file keeps the truncate
 //! bodies.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_mutate = @import("ra8_fs_exfat_mutate.zig");
 const fs_exfat_stream = @import("ra8_fs_exfat_stream.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");

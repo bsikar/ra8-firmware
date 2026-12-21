@@ -7,7 +7,7 @@
 //! whole from sibling Zig modules (RA8FW-1120); the C file is deleted.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 

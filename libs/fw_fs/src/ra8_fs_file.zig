@@ -16,7 +16,7 @@
 //! unit owns the handle lifecycle and the lock brackets.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_dir_write = @import("ra8_fs_dir_write.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");

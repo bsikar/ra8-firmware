@@ -215,7 +215,7 @@ fn screenRotTrailerBytes(trailer_ptr: [*]const u8, expected_body_len: u32) u16 {
     return Err.ok;
 }
 
-// --------------------------------------------------------------- exports --
+// exports --
 
 export fn ra8_dfu_enc_envelope_validate(env: ?*const dec.Envelope, expected_body_len: u32) u16 {
     const record = env orelse {

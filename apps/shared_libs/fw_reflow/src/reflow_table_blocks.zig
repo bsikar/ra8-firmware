@@ -410,9 +410,7 @@ pub fn layoutHtmlTable(
     return res;
 }
 
-// ---------------------------------------------------------------------------
 // Callout / Blockquote / Code-Block Styling
-// ---------------------------------------------------------------------------
 
 pub const BlockKind = enum(u3) {
     blockquote = 0,
@@ -732,9 +730,7 @@ pub fn expandCodeTabs(line: []const u8, tab_width: u8, out_buf: []u8) usize {
     return dst;
 }
 
-// ---------------------------------------------------------------------------
 // Internal helpers
-// ---------------------------------------------------------------------------
 
 fn expandedTabColumns(line: []const u8, tab_width: u8) u16 {
     const tw: usize = @max(@as(usize, tab_width), 1);

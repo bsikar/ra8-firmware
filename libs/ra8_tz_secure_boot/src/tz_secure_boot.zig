@@ -30,9 +30,7 @@ pub const sau = @import("internal/sau.zig");
 /// exactly as `RA8_ENABLE_ROOT_OF_TRUST` is in the C build.
 const root_of_trust: bool = build_options.root_of_trust;
 
-// ===========================================================================
 // The protection gate
-// ===========================================================================
 
 /// Open PRC4 so the CPSCU block accepts writes.
 fn gateOpen() void {
@@ -46,9 +44,7 @@ fn gateClose() void {
     mmio.write16(regs.Addr.prcr_s, regs.Prcr.close);
 }
 
-// ===========================================================================
 // ra8_tz_secure_boot.h
-// ===========================================================================
 
 /// Read the signed body length out of the NS image's root-of-trust header.
 pub export fn ra8_tz_ns_signed_body_len(ns_vector_table: ?[*]const u32) callconv(.c) u32 {
@@ -177,9 +173,7 @@ pub export fn ra8_tz_secure_boot_host_blxns_target() callconv(.c) u32 {
     return boot.host.blxns_target;
 }
 
-// ===========================================================================
 // ra8_tz_ipc_attr.h
-// ===========================================================================
 
 /// Encode a whole-device attribution map into its two register words.
 pub export fn ra8_tz_ipc_attribution_encode(
@@ -207,9 +201,7 @@ pub export fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: ?*ipc.Attribution) c
     return regs.Err.ok;
 }
 
-// ===========================================================================
 // ra8_tz_partition.h
-// ===========================================================================
 
 /// Check a descriptor without applying it.
 pub export fn ra8_tz_partition_validate(cfg: ?*const partition.Partition) callconv(.c) regs.ErrCode {
@@ -252,9 +244,7 @@ pub export fn ra8_tz_partition_board_map() callconv(.c) *const partition.Partiti
     return &partition.board_map;
 }
 
-// ===========================================================================
 // ra8_tz_psar.h
-// ===========================================================================
 
 /// Hand peripheral bits to the Non-Secure world, and report what stuck.
 pub export fn ra8_tz_psar_set_ns(psar_addr: usize, ns_mask: u32, out_seen: ?*u32) callconv(.c) regs.ErrCode {

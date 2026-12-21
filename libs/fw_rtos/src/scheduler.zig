@@ -510,9 +510,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             return false;
         }
 
-        // -------------------------------------------------------------------
         // Internal sync & wait-queue helpers used by `sync.zig`
-        // -------------------------------------------------------------------
 
         pub fn blockCurrentOn(
             self: *Self,

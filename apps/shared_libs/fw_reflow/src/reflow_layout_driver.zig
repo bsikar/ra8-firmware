@@ -197,9 +197,7 @@ fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) c_i
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Public API (declared in reflow) -- C linkage preserved.
-// ---------------------------------------------------------------------------
 
 pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) c_int {
     if (engine == null) {

@@ -11,7 +11,7 @@
 //! sibling Zig modules, now an include stub.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_exfat_dir = @import("ra8_fs_exfat_dir.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
@@ -139,13 +139,11 @@ pub fn priv_exfat_ensure_clusters(file: [*c]c.ra8_fs_file_t, need: u32) callconv
     return ok;
 }
 
-// ---------------------------------------------------------------------------
 // Directory growth (RA8FW-1119): the same allocation with the two things a
 // directory needs that a mid-write file does not -- the new cluster is ZEROED
 // before it is linked, and the directory's OWN Stream entry in its parent is
 // rewritten so DataLength and NoFatChain keep describing the run after the
 // mount that grew it is gone.
-// ---------------------------------------------------------------------------
 
 const max_set_bytes: u32 = @intCast(c.k_exfat_max_set_bytes);
 const set_writable: u32 = @intCast(c.k_exfat_set_writable);
@@ -309,9 +307,7 @@ pub fn priv_exfat_grow_dir(m: [*c]const c.ra8_fs_mount_t, dir: [*c]c.exfat_dir_t
     return ok;
 }
 
-// ============================================================
 // Stream write (RA8FW-1120)
-// ============================================================
 
 const strm_off_clus: u32 = @intCast(c.k_exfat_strm_off_clus);
 const off_file_attr: u32 = @intCast(c.k_exfat_off_file_attr);

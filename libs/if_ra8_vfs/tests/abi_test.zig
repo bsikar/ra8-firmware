@@ -27,9 +27,7 @@ const resetMedium = fake.resetMedium;
 const streams = fake.streams;
 const txns = fake.txns;
 
-// ---------------------------------------------------------------------------
 // init
-// ---------------------------------------------------------------------------
 
 test "init: every required pointer is checked before anything is touched" {
     var fixture = Fixture{};
@@ -154,9 +152,7 @@ test "init: a bind failure is returned verbatim" {
     );
 }
 
-// ---------------------------------------------------------------------------
 // namespace
-// ---------------------------------------------------------------------------
 
 test "stat: a hit reports size, type and translated timestamps" {
     var fixture = Fixture{};
@@ -254,9 +250,7 @@ test "space: a native failure leaves the output alone" {
     try expectEqual(@as(u64, 9), out.total_bytes);
 }
 
-// ---------------------------------------------------------------------------
 // listdir
-// ---------------------------------------------------------------------------
 
 const Collector = struct {
     seen: u32 = 0,
@@ -356,9 +350,7 @@ test "listdir: the native result stands when the callback is clean" {
     try expect(complete);
 }
 
-// ---------------------------------------------------------------------------
 // directory cursors
-// ---------------------------------------------------------------------------
 
 test "dir_open: a span too small for the cursor is no_mem" {
     var fixture = Fixture{};

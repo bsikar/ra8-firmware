@@ -14,7 +14,7 @@
 //! minimum array size), whatever the header claims.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 

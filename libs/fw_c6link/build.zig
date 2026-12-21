@@ -21,12 +21,12 @@ fn buildHeaders(
     optimize: std.lang.OptimizeMode,
 ) Headers {
     const public = b.createModule(.{
-        .root_source_file = b.path("src/internal/standalone_c6link_h.zig"),
+        .root_source_file = b.path("src/internal/c6link_types.zig"),
         .target = target,
         .optimize = optimize,
     });
     const rpc = b.createModule(.{
-        .root_source_file = b.path("src/internal/standalone_c6link_rpc_h.zig"),
+        .root_source_file = b.path("src/internal/c6link_rpc_types.zig"),
         .target = target,
         .optimize = optimize,
     });

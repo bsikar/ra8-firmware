@@ -201,9 +201,7 @@ const CBackend = struct {
     }
 };
 
-// =============================================================================
 // C ABI export
-// =============================================================================
 
 pub export fn ra8_usb_device_open(cfg: ?*const COpenConfig) callconv(.c) u16 {
     const c_cfg = cfg orelse return err_invalid_arg;

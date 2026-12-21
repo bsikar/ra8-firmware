@@ -17,7 +17,6 @@
 //! The functions keep C linkage (`export fn`) so the attribute / entities /
 //! CSS translation units and the C test suites keep linking against them.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

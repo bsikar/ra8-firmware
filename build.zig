@@ -359,9 +359,7 @@ pub fn build(b: *std.Build) void {
     app_shapes.addParityRow(b, parity_step, shape_summary);
 }
 
-// ===========================================================================
 // ARM cross-build slice
-// ===========================================================================
 // Example apps cross-built for RA8D2 and RA8P1 (Cortex-M85, plus dual-core
 // CPU1 Cortex-M33 and TrustZone NS images) with no CMake in the loop. Each row
 // in `cross_apps` produces the .elf / .hex / .bin artifacts matching its CMake
@@ -414,7 +412,6 @@ var arm: build_type.Globals = undefined;
 const findArmTools = cross_build.findTools;
 
 // Analysis-input slice: compile_commands.json
-// ===========================================================================
 // The fourth slice of RA8FW-339, and the one RA8FW-332 most depends on, because the
 // static-analysis gates do not analyse source -- they analyse a compile
 // database, and only a CMake configure produces one today:

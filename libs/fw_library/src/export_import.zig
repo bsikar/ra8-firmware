@@ -93,9 +93,7 @@ const FixedWriter = struct {
     }
 };
 
-// ============================================================================
 // JSON EXPORT & IMPORT (RFC 8259)
-// ============================================================================
 
 /// Serializes book metadata, reading progress, highlights/notes, and bookmarks
 /// to UTF-8 JSON into `out`. Returns the exact byte length written.
@@ -630,9 +628,7 @@ const JsonParser = struct {
     }
 };
 
-// ============================================================================
 // MARKDOWN EXPORT & IMPORT
-// ============================================================================
 
 /// Exports book highlights, notes, bookmarks, and reading progress as readable
 /// Markdown with structured HTML metadata comments enabling lossless round-trip

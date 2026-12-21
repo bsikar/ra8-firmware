@@ -7,7 +7,7 @@
 //! an arbitrary cluster).
 //! (RA8FW-1113); the C file keeps the name-lookup bodies.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");
 

@@ -6,7 +6,7 @@
 //! name and advances a reserved-slot cursor across a directory.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_run = @import("ra8_fs_dir_run.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
@@ -116,9 +116,7 @@ pub fn internal_dir_grow(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc
     return ok;
 }
 
-// ---------------------------------------------------------------------------
 // Reserve / commit: planning and writing a new entry's run of slots.
-// ---------------------------------------------------------------------------
 
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const chars_per_ent: u32 = @intCast(c.k_lfn_chars_per_ent);

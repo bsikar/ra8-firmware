@@ -28,9 +28,7 @@ const resetMedium = fake.resetMedium;
 const streams = fake.streams;
 const txns = fake.txns;
 
-// ---------------------------------------------------------------------------
 // streams
-// ---------------------------------------------------------------------------
 
 test "open: an undersized workspace is no_mem before any mode check" {
     var fixture = Fixture{};
@@ -158,9 +156,7 @@ test "stream: sync is deliberately absent" {
     try expectEqual(@as(u32, 0), fake.g_bound_caps.flags & core.cap_file_sync);
 }
 
-// ---------------------------------------------------------------------------
 // transactions
-// ---------------------------------------------------------------------------
 
 const Validator = struct {
     calls: u32 = 0,

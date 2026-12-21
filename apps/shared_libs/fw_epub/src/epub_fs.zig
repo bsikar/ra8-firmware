@@ -133,9 +133,7 @@ pub export fn epub_close_streamed_fs(io: ?*epub_stream_fs_ctx_t, book: ?*epub_bo
     return err;
 }
 
-// ---------------------------------------------------------------------------
 // Host tests against the teststub stand-ins.
-// ---------------------------------------------------------------------------
 
 // --- tests ---
 

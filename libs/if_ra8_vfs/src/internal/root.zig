@@ -6,9 +6,7 @@
 
 const std = @import("std");
 
-// ---------------------------------------------------------------------------
 // ra8_err_t values used by this adapter, verbatim from ra8_err.h.
-// ---------------------------------------------------------------------------
 
 pub const Err = u16;
 pub const ok: Err = 0;
@@ -21,9 +19,7 @@ pub const err_exists: Err = 0x10C;
 pub const err_not_initialized: Err = 0x10F;
 pub const err_null_ptr: Err = 0x504;
 
-// ---------------------------------------------------------------------------
 // Fixed limits. `full_path_cap` is the header's k_fw_fs_ra8_vfs_full_path_cap.
-// ---------------------------------------------------------------------------
 
 /// Mount name length including NUL (k_ra8_io_vfs_name_max).
 pub const io_vfs_name_max: u16 = 16;
@@ -99,9 +95,7 @@ pub const cap_created_time: u32 = 1 << 16;
 pub const cap_modified_time: u32 = 1 << 17;
 pub const cap_accessed_time: u32 = 1 << 18;
 
-// ---------------------------------------------------------------------------
 // Portable value types (fw_if_fs_types.h) mirrored for layout.
-// ---------------------------------------------------------------------------
 
 /// fw_fs_datetime_t.
 pub const Datetime = extern struct {
@@ -171,9 +165,7 @@ pub const Caps = extern struct {
     transaction_workspace_align: u8 = 0,
 };
 
-// ---------------------------------------------------------------------------
 // Native value types (ra8_fs_types.h / ra8_io_vfs.h) mirrored for layout.
-// ---------------------------------------------------------------------------
 
 /// ra8_fs_datetime_t.
 pub const NativeDatetime = extern struct {
@@ -231,9 +223,7 @@ pub const NativeDir = extern struct {
     is_open: bool = false,
 };
 
-// ---------------------------------------------------------------------------
 // Backend state stored in caller-owned workspaces.
-// ---------------------------------------------------------------------------
 
 /// Backend state in a caller's file workspace (vfs_file_state_t).
 pub const FileState = extern struct {
@@ -255,9 +245,7 @@ pub const TransactionState = extern struct {
     stage_exists: bool,
 };
 
-// ---------------------------------------------------------------------------
 // Pure helpers.
-// ---------------------------------------------------------------------------
 
 /// Translate one decoded FAT/exFAT civil timestamp without an epoch.
 ///
@@ -531,9 +519,7 @@ pub const ListState = struct {
     }
 };
 
-// ---------------------------------------------------------------------------
 // Layout assertions. These are the ABI, not implementation detail.
-// ---------------------------------------------------------------------------
 
 comptime {
     std.debug.assert(full_path_cap == 530);

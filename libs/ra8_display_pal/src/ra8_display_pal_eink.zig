@@ -14,9 +14,7 @@ const PixelFormat = implementation.PixelFormat;
 
 const tag: [*:0]const u8 = "ra8_display_pal_eink";
 
-// ---------------------------------------------------------------------------
 // C the backend leans on
-// ---------------------------------------------------------------------------
 
 const log = @import("fw_core").log;
 const hal_abi = @import("ra8_hal").abi;
@@ -56,9 +54,7 @@ const ra8_epaper_sleep = hal_abi.ra8_epaper_sleep;
 /// `k_ra8_epaper_endian_little`.
 const endian_little: u32 = 0;
 
-// ---------------------------------------------------------------------------
 // Module state
-// ---------------------------------------------------------------------------
 
 /// Single e-ink backend context.
 var s_eink_ctx: implementation.Ctx = .{};
@@ -71,9 +67,7 @@ var s_eink_ctx: implementation.Ctx = .{};
 /// the flush path only, and not reentrant.
 var s_eink_line: [implementation.eink.line_max_px]u8 = undefined;
 
-// ---------------------------------------------------------------------------
 // The view the vtable rows judge
-// ---------------------------------------------------------------------------
 
 /// `display_cfg_t`, as far as a panel backend reads it.
 const Cfg = extern struct {
@@ -97,9 +91,7 @@ fn viewOf(cfg: *const Cfg) core.CfgView {
     };
 }
 
-// ---------------------------------------------------------------------------
 // Conversion + streaming
-// ---------------------------------------------------------------------------
 
 /// Convert and stream each row of `rect` into the IT8951 frame RAM.
 ///
@@ -131,9 +123,7 @@ fn loadRect(ctx: *const implementation.Ctx, rect: core.Rect) u16 {
     return core.err_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Vtable rows
-// ---------------------------------------------------------------------------
 
 fn einkInit(cfg: ?*const Cfg, out_ctx: ?*?*anyopaque) callconv(.c) u16 {
     const c = cfg orelse return core.err_null_ptr;
@@ -203,9 +193,7 @@ fn einkDeinit(ctx: ?*implementation.Ctx) callconv(.c) u16 {
     return err;
 }
 
-// ---------------------------------------------------------------------------
 // Public vtable + helper
-// ---------------------------------------------------------------------------
 
 /// `display_backend_iface_t` for the IT8951 e-paper panel.
 const Iface = extern struct {

@@ -9,7 +9,7 @@
 //! RA8FW-1123); no C check code remains.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
@@ -106,9 +106,7 @@ pub fn priv_check_zero_bitmap(ctx: [*c]CheckCtx) callconv(.c) void {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Pass 1: classify every FAT entry (RA8FW-1109)
-// ---------------------------------------------------------------------------
 
 /// The FAT defective-cluster marker for the mounted variant (MS FAT spec
 /// sec 4): one below the end-of-chain threshold.
@@ -159,9 +157,7 @@ pub fn internal_fat_classify(ctx: [*c]CheckCtx) callconv(.c) u16 {
     return @intCast(c.k_ra8_ok);
 }
 
-// ---------------------------------------------------------------------------
 // Pass 2: chain marking and the directory worklist (RA8FW-1110)
-// ---------------------------------------------------------------------------
 
 const bad_chain: u8 = @intCast(c.k_ra8_fs_check_fault_bad_chain);
 const scan_truncated: u8 = @intCast(c.k_ra8_fs_check_fault_scan_truncated);
@@ -203,9 +199,7 @@ pub fn internal_fat_push(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, clus: u32) c
     stack[0].top += 1;
 }
 
-// ---------------------------------------------------------------------------
 // Pass 2: the directory-entry processor and the per-sector walk (RA8FW-1111)
-// ---------------------------------------------------------------------------
 
 const dir_off_name: u32 = @intCast(c.k_dir_off_name);
 const dir_off_attr: u32 = @intCast(c.k_dir_off_attr);
@@ -268,9 +262,7 @@ pub fn internal_fat_visit_sector(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, buf:
     return @intCast(c.k_ra8_ok);
 }
 
-// ---------------------------------------------------------------------------
 // Pass 2: the tree scan (RA8FW-1112)
-// ---------------------------------------------------------------------------
 
 /// Walk the FAT12/16 fixed root-directory region, sector by sector, until the
 /// end-of-directory marker or the region's last sector.
@@ -344,9 +336,7 @@ pub fn internal_fat_tree(ctx: [*c]CheckCtx) callconv(.c) u16 {
     return @intCast(c.k_ra8_ok);
 }
 
-// ---------------------------------------------------------------------------
 // Pass 3 and the FAT orchestrator (RA8FW-1113)
-// ---------------------------------------------------------------------------
 
 const lost_cluster: u8 = @intCast(c.k_ra8_fs_check_fault_lost_cluster);
 const free_count_bad: u8 = @intCast(c.k_ra8_fs_check_fault_free_count_bad);
@@ -419,10 +409,8 @@ pub fn priv_check_fat(ctx: [*c]CheckCtx) callconv(.c) u16 {
     return internal_fat_fsinfo(ctx);
 }
 
-// ---------------------------------------------------------------------------
 // exFAT check: marking referenced clusters and entry-set verification
 // (RA8FW-1114)
-// ---------------------------------------------------------------------------
 
 const bad_set_checksum: u8 = @intCast(c.k_ra8_fs_check_fault_bad_set_checksum);
 const bad_name_hash: u8 = @intCast(c.k_ra8_fs_check_fault_bad_name_hash);
@@ -555,9 +543,7 @@ pub fn internal_exchk_verify_set(ctx: [*c]CheckCtx, set: [*c]const u8, count: u3
     }
 }
 
-// =============================================================================
 // Directory-tree walk
-// =============================================================================
 
 const off_file_secnt: usize = @intCast(c.k_exfat_off_file_secnt);
 const off_file_attr: usize = @intCast(c.k_exfat_off_file_attr);
@@ -763,9 +749,7 @@ pub fn internal_exchk_tree(ctx: [*c]CheckCtx) callconv(.c) u16 {
     return @intCast(c.k_ra8_ok);
 }
 
-// =============================================================================
 // Allocation-bitmap population count, diff and the exFAT entry point
-// =============================================================================
 
 const bitmap_ref_unset: u8 = @intCast(c.k_ra8_fs_check_fault_bitmap_ref_unset);
 
@@ -855,9 +839,7 @@ pub fn priv_check_exfat(ctx: [*c]CheckCtx) callconv(.c) u16 {
     return internal_exchk_bitmap_pass(ctx, bmp_lba);
 }
 
-// ---------------------------------------------------------------------------
 // The public entry point, the lock bracket, and the test seams (RA8FW-1123)
-// ---------------------------------------------------------------------------
 
 /// Test-only seam: exercise the worklist overflow guard without building a
 /// 128-deep tree. Builds an already-full worklist (pre-marked truncated when

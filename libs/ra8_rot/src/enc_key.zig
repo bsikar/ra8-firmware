@@ -51,7 +51,7 @@ pub const Provider = extern struct {
     reserved2: u8,
 };
 
-// ------------------------------------------------------------ Extra-MRAM --
+// Extra-MRAM --
 
 /// Host-test RAM shadow of the 64-byte Extra-MRAM decryption key slot,
 /// initialized to 0xFF (erased OTP) so virgin reads return `not_found`.
@@ -112,7 +112,7 @@ const default_provider: Provider = .{
     .reserved2 = 0,
 };
 
-// --------------------------------------------------------------- helpers --
+// helpers --
 
 fn mapRecordVerdict(verdict: enc.RecordVerdict) u16 {
     return switch (verdict) {
@@ -150,7 +150,7 @@ fn validateRsipSlot(slot: *const enc.Slot, allow_dev: bool) u16 {
     return Err.ok;
 }
 
-// --------------------------------------------------------------- exports --
+// exports --
 
 export fn ra8_dfu_enc_key_validate_scalar(scalar32: ?[*]const u8) u16 {
     const ptr = scalar32 orelse {

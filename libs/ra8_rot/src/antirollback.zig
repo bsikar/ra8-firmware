@@ -33,7 +33,7 @@ pub const Store = extern struct {
     commit: ?*const fn (new_version: u32) callconv(.c) u16,
 };
 
-// ---------------------------------------------------------------- durable --
+// durable --
 
 /// Host-test RAM shadow of the 64-bit hardware `ARC_SEC` counter (`0..64`).
 var host_arc_sec: u32 = 0;
@@ -68,7 +68,7 @@ const HwArcBackend = struct {
 
 const default_backend = if (off_target) HostArcBackend{} else HwArcBackend{};
 
-// ------------------------------------------------------------ default store --
+// default store --
 
 fn defaultRead(out_min_version: ?*u32) callconv(.c) u16 {
     const out = out_min_version orelse {
@@ -92,7 +92,7 @@ fn defaultCommit(new_version: u32) callconv(.c) u16 {
 
 const default_store: Store = .{ .read = defaultRead, .commit = defaultCommit };
 
-// -------------------------------------------------------------- the exports --
+// the exports --
 
 pub export fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32) u16 {
     if (!ar.accepts(image_version, stored_min_version)) {

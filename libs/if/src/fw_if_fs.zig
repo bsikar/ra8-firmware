@@ -70,9 +70,7 @@ comptime {
 
 const Err = core.Err;
 
-// ---------------------------------------------------------------------------
 // The three private backend vtables (fw_if_fs_backend.h).
-// ---------------------------------------------------------------------------
 
 /// struct fw_fs_namespace_iface.
 pub const NamespaceIface = extern struct {
@@ -132,9 +130,7 @@ pub const TransactionIface = extern struct {
     abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) Err = null,
 };
 
-// ---------------------------------------------------------------------------
 // Caller-owned facades and handles (fw_if_fs_types.h).
-// ---------------------------------------------------------------------------
 
 /// fw_fs_namespace_t.
 pub const Namespace = extern struct {
@@ -226,9 +222,7 @@ comptime {
     std.debug.assert(@sizeOf(Transaction) == std.mem.alignForward(usize, ptr * 3 + 6, ptr));
 }
 
-// ---------------------------------------------------------------------------
 // Shared guards.
-// ---------------------------------------------------------------------------
 
 fn addressOf(pointer: ?*anyopaque) usize {
     return if (pointer) |value| @intFromPtr(value) else 0;
@@ -266,9 +260,7 @@ fn validatePath(caps: *const core.Caps, path: ?[*:0]const u8) Err {
     return core.pathValidate(caps, bytes);
 }
 
-// ---------------------------------------------------------------------------
 // Binding and capabilities.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_fs_path_validate(caps: ?*const core.Caps, path: ?[*:0]const u8) callconv(.c) Err {
     const limits = caps orelse return core.err_null_ptr;
@@ -368,9 +360,7 @@ pub export fn fw_fs_get_caps(fs: ?*const Fs, out: ?*core.Caps) callconv(.c) Err 
     return core.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Namespace operations.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_fs_stat(
     names: ?*const Namespace,
@@ -504,9 +494,7 @@ pub export fn fw_fs_space(names: ?*const Namespace, out: ?*core.Space) callconv(
     return result;
 }
 
-// ---------------------------------------------------------------------------
 // Incremental directory cursors.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_fs_dir_open(
     names: ?*const Namespace,
@@ -579,9 +567,7 @@ pub export fn fw_fs_dir_close(directory: ?*Dir) callconv(.c) Err {
     return closed;
 }
 
-// ---------------------------------------------------------------------------
 // Byte streams.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_fs_open(
     streams: ?*const StreamPort,
@@ -707,9 +693,7 @@ pub export fn fw_fs_close(file: ?*File) callconv(.c) Err {
     return closed;
 }
 
-// ---------------------------------------------------------------------------
 // Staged publication.
-// ---------------------------------------------------------------------------
 
 pub export fn fw_fs_transaction_begin(
     port: ?*const TransactionPort,

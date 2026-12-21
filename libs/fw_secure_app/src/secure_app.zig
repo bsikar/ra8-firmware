@@ -28,9 +28,7 @@ comptime {
     std.debug.assert(@sizeOf(Err) == 2);
 }
 
-// ---------------------------------------------------------------------------
 // key_vault.h
-// ---------------------------------------------------------------------------
 
 export fn fw_key_vault_init() u16 {
     return vault.init().code();
@@ -71,9 +69,7 @@ export fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: ?*u16) u
     return vault.loadMacKey(dst[0..out_cap], len).code();
 }
 
-// ---------------------------------------------------------------------------
 // secure_trng_internal.h
-// ---------------------------------------------------------------------------
 
 export fn priv_ra8_secure_trng_reset() u16 {
     return trng.reset().code();
@@ -88,9 +84,7 @@ export fn priv_ra8_secure_trng_read(out: ?[*]u8, len: u32) u16 {
     return trng.read(dst[0..len]).code();
 }
 
-// ---------------------------------------------------------------------------
 // ota_commit.h
-// ---------------------------------------------------------------------------
 
 export fn fw_ota_commit_reset() u16 {
     return ota.reset().code();
@@ -119,9 +113,7 @@ export fn fw_ota_commit_get_bank_config(out_value: ?*u32) u16 {
     return Err.ok.code();
 }
 
-// ---------------------------------------------------------------------------
 // sec_cmac_internal.h
-// ---------------------------------------------------------------------------
 //
 // The in-tree caller is Zig now, and reaches `cmac` directly. These stay
 // because `src/sec_cmac_internal.h` publishes them: the NSC veneer and the
@@ -174,9 +166,7 @@ export fn priv_ra8_sec_cmac_verify(
     return cmac.verify(key_ptr[0..key_len], message, mac_ptr[0..mac_len]).code();
 }
 
-// ---------------------------------------------------------------------------
 // key_import_internal.h
-// ---------------------------------------------------------------------------
 //
 // The blob is a fixed 48 bytes, so the header passes a bare pointer and a
 // length that it then requires to equal that. The length check happens here,

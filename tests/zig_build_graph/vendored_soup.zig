@@ -36,14 +36,11 @@ pub const include_paths = [_][]const u8{
 
 pub const first_party_flags = host_flags.c_flags ++ [_][]const u8{"-Wconversion"};
 
-/// Narrow xz-embedded SOUP flags (`tests/cmake/core_hal.cmake`).
 pub const soup_flags = first_party_flags ++ [_][]const u8{
     "-Wno-conversion",
     "-fno-strict-aliasing",
 };
 
-/// Narrow ARM SOUP suppressions common to miniz / stb C/C++ compiles
-/// (`_ra8_soup_wno_common` in `cmake/ra8_app/sources.cmake`).
 pub const soup_wno_common = [_][]const u8{
     "-Wno-cast-qual",
     "-Wno-cast-align",
@@ -57,7 +54,6 @@ pub const soup_wno_common = [_][]const u8{
     "-Wno-stack-usage",
 };
 
-/// C-only ARM SOUP suppressions (`_ra8_soup_wno_c` in `cmake/ra8_app/sources.cmake`).
 pub const soup_wno_c = [_][]const u8{
     "-Wno-bad-function-cast",
     "-Wno-missing-prototypes",

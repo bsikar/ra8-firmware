@@ -55,9 +55,7 @@ const rtos = root.rtos;
 const std = root.std;
 const waitTicks = root.waitTicks;
 
-// ---------------------------------------------------------------------------
 // Mutexes
-// ---------------------------------------------------------------------------
 
 fn mutexValid(mp: *TxMutex) bool {
     return mp.tx_mutex_id == TX_MUTEX_ID and
@@ -205,9 +203,7 @@ pub export fn _tx_mutex_prioritize(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     return if (mutexValid(mp)) TX_SUCCESS else TX_MUTEX_ERROR;
 }
 
-// ---------------------------------------------------------------------------
 // Semaphores
-// ---------------------------------------------------------------------------
 
 fn semValid(sp: *TxSemaphore) bool {
     return sp.tx_semaphore_id == TX_SEMAPHORE_ID and
@@ -359,9 +355,7 @@ pub export fn _tx_semaphore_prioritize(sem_opt: ?*TxSemaphore) callconv(.c) UINT
     return if (semValid(sp)) TX_SUCCESS else TX_SEMAPHORE_ERROR;
 }
 
-// ---------------------------------------------------------------------------
 // Event Flags
-// ---------------------------------------------------------------------------
 
 fn flagValid(gp: *TxEventFlagsGroup) bool {
     return gp.tx_event_flags_group_id == TX_EVENT_FLAGS_ID and
@@ -529,9 +523,7 @@ pub export fn _tx_event_flags_info_get(
     return TX_SUCCESS;
 }
 
-// ---------------------------------------------------------------------------
 // Queues
-// ---------------------------------------------------------------------------
 
 fn queueValid(qp: *TxQueue) bool {
     return qp.tx_queue_id == TX_QUEUE_ID and
@@ -785,9 +777,7 @@ pub export fn _tx_queue_prioritize(queue_opt: ?*TxQueue) callconv(.c) UINT {
     return if (queueValid(qp)) TX_SUCCESS else TX_QUEUE_ERROR;
 }
 
-// ---------------------------------------------------------------------------
 // Timers
-// ---------------------------------------------------------------------------
 
 fn timerValid(tp: *TxTimer) bool {
     return tp.tx_timer_id == TX_TIMER_ID and

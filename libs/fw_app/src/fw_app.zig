@@ -154,9 +154,7 @@ fn activeSlot(reg: *const Registry) ?*App {
     return slotAt(reg, reg.active);
 }
 
-// ============================================================================
 // Registry lifecycle
-// ============================================================================
 
 /// Bind a registry to caller-owned pointer storage (empty, no focus).
 pub export fn fw_app_registry_init(
@@ -208,9 +206,7 @@ pub export fn fw_app_register(reg: ?*Registry, app: ?*App) callconv(.c) u16 {
     return code(.ok);
 }
 
-// ============================================================================
 // Focus and routing
-// ============================================================================
 
 /// Focus the app with `id`, running the focus lifecycle.
 pub export fn fw_app_launch(reg: ?*Registry, id: u16) callconv(.c) u16 {
@@ -307,9 +303,7 @@ pub export fn fw_app_at(
     return code(.ok);
 }
 
-// ============================================================================
 // Navigation back-stack
-// ============================================================================
 
 /// Bind a navigation back-stack to a registry and caller-owned storage.
 pub export fn fw_app_nav_init(
@@ -389,9 +383,7 @@ pub export fn fw_app_nav_depth(nav: ?*const Nav, out_depth: ?*u16) callconv(.c) 
     return code(.ok);
 }
 
-// ============================================================================
 // Lifecycle state and uninstall
-// ============================================================================
 
 /// Report an app's lifecycle state, derived from the registry.
 pub export fn fw_app_state(
@@ -429,9 +421,7 @@ pub export fn fw_app_uninstall(reg: ?*Registry, id: u16) callconv(.c) u16 {
     return code(.ok);
 }
 
-// ============================================================================
 // `.ra8app` container format
-// ============================================================================
 
 /// The `.ra8app` file header, as laid out on disk (`ra8_appimg_header_t`).
 pub const AppImgHeader = appimg.Header;
@@ -628,9 +618,7 @@ pub export fn ra8_appimg_capabilities_permitted(
     };
 }
 
-// ============================================================================
 // `.ra8app` admission gate
-// ============================================================================
 
 /// Describe the signed material of an already-parsed image.
 pub export fn ra8_appimg_signed_message(

@@ -59,9 +59,7 @@ const xml_span_t = xml.xml_span_t;
 const xml_validate = xml.xml_validate;
 const xml_workspace_t = xml.xml_workspace_t;
 
-// ---------------------------------------------------------------------------
 // Zig-side unit tests. The library is pure, so these run with no seams.
-// ---------------------------------------------------------------------------
 
 fn decodedEqual(expect: []const u8, got: [*c]const u8, len: usize) bool {
     if (got == null) return false;

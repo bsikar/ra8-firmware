@@ -12,7 +12,7 @@
 //! Bounded loop: a chain can't be longer than `count_of_clusters`, so a
 //! longer walk is a cycle and returns `k_ra8_err_protocol_error`.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 const fs_prim = @import("ra8_fs_fat_prim.zig");

@@ -16,9 +16,7 @@ const desc_mod = @import("usb_desc.zig");
 /// the same C structure mirrors through one import.
 pub const desc = desc_mod;
 
-// =============================================================================
 // ra8_err_t values used on this surface
-// =============================================================================
 
 const err_ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
@@ -35,9 +33,7 @@ fn code(err: compose.Error) u16 {
     };
 }
 
-// =============================================================================
 // Extern layout structs for USB device composition
-// =============================================================================
 
 /// `ra8_usb_class_kind_t`. Zero is the unset value the C refuses.
 pub const CKind = enum(u8) {
@@ -95,9 +91,7 @@ comptime {
     std.debug.assert(compose.Limits.classes_max == 1);
 }
 
-// =============================================================================
 // C shapes to Zig shapes
-// =============================================================================
 
 /// One class entry as a tagged union. An unset or unknown kind has no arm,
 /// which is the C's `default:` refusal.
@@ -153,9 +147,7 @@ pub fn composeNullable(cfg: ?*const CConfig, fw: ?*CFrameworks) u16 {
     return err_ok;
 }
 
-// =============================================================================
 // C ABI export
-// =============================================================================
 
 pub export fn ra8_usb_device_compose(cfg: ?*const CConfig, fw: ?*CFrameworks) callconv(.c) u16 {
     return composeNullable(cfg, fw);

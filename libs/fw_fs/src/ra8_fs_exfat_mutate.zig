@@ -8,7 +8,7 @@
 //! stays C until the next slice.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_exfat_dir = @import("ra8_fs_exfat_dir.zig");
 const fs_exfat_hash = @import("ra8_fs_exfat_hash.zig");

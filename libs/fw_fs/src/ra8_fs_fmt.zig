@@ -7,7 +7,7 @@
 //! (RA8FW-1121); the C file is deleted.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
@@ -16,7 +16,7 @@ const fs_prim = @import("ra8_fs_fat_prim.zig");
 pub const ok: u16 = c.k_ra8_ok;
 pub const err_invalid_size: u16 = c.k_ra8_err_invalid_size;
 
-// Geometry + layout constants (ra8_fs_fat_types_internal.h, `standalone_fs_h.zig`).
+// Geometry + layout constants (ra8_fs_fat_types_internal.h, `fs_api.zig`).
 const num_fats: u32 = @intCast(c.k_fmt_num_fats);
 const resv_f16: u32 = @intCast(c.k_fmt_resv_f16);
 const resv_f32: u32 = @intCast(c.k_fmt_resv_f32);

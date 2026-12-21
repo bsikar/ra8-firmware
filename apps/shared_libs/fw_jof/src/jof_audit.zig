@@ -9,7 +9,6 @@ const parse = @import("jof_parse.zig");
 
 // (jof_tile_dims, jof_stored_bound) reached through; jof_parse and jof_read_tile
 // the translated seam.
-// =====================================================================
 
 const k_audit_fnv_basis: u32 = 2166136261;
 const k_audit_fnv_prime: u32 = 16777619;

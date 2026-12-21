@@ -14,7 +14,6 @@
 //! decoded canvases stay within the caller-owned `ra8_img_arena` bump arena,
 //! drained on every return path (NASA Rule 3).
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const imgdec = @import("ra8_img_imgdec.zig");
