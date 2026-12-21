@@ -170,6 +170,8 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
             self.resumption_master_secret.zeroize();
             self.read_cipher.reset();
             self.write_cipher.reset();
+            c.secureZero(&self.plain_buf);
+            c.secureZero(&self.hs_buf);
             self.connected = false;
         }
 
@@ -233,8 +235,8 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
         /// Step-wise HRR helper: reads ClientHello1, replaces transcript with synthetic `message_hash || HRR`,
         /// and sends RFC 8446 §4.1.4 HelloRetryRequest (with `require_group` and optional `hrr_cookie`).
         pub fn sendHelloRetry(self: *Self, transport: cli.Transport) cli.TlsError!void {
-            var ch_buf: [buf_cfg.hs_buf_size]u8 = undefined;
-            const ch_msg = try self.readPlaintextClientHello(transport, &ch_buf);
+            const ch_buf = self.tx_buf[0..@min(buf_cfg.hs_buf_size, self.tx_buf.len)];
+            const ch_msg = try self.readPlaintextClientHello(transport, ch_buf);
             if (ch_msg[0] != @backingInt(hs.HandshakeType.client_hello)) return cli.TlsError.UnexpectedMessage;
             const ch = try hs.parseClientHello(ch_msg[4..]);
             if (!ch.supports_tls13 or ch.cipher_suite_count == 0) return cli.TlsError.UnsupportedVersion;
@@ -242,8 +244,11 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
             const chosen_suite = self.selectSuite(ch);
             const target_group = self.cfg.require_group orelse .secp256r1;
             var hrr_buf: [256]u8 = undefined;
+            var sess_id_copy: [32]u8 = undefined;
+            const sess_id_len = @min(ch.legacy_session_id.len, sess_id_copy.len);
+            @memcpy(sess_id_copy[0..sess_id_len], ch.legacy_session_id[0..sess_id_len]);
             const hrr_msg = try hs.buildHelloRetryRequest(
-                ch.legacy_session_id,
+                sess_id_copy[0..sess_id_len],
                 chosen_suite,
                 target_group,
                 self.cfg.hrr_cookie,
@@ -268,8 +273,8 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
 
         /// Reads ClientHello (or ClientHello2 after `sendHelloRetry`) and sends ServerHello .. Server Finished flight.
         pub fn acceptClientHello(self: *Self, transport: cli.Transport) cli.TlsError!void {
-            var ch_buf: [buf_cfg.hs_buf_size]u8 = undefined;
-            const ch_msg = try self.readPlaintextClientHello(transport, &ch_buf);
+            const ch_buf = self.tx_buf[0..@min(buf_cfg.hs_buf_size, self.tx_buf.len)];
+            const ch_msg = try self.readPlaintextClientHello(transport, ch_buf);
             if (ch_msg[0] != @backingInt(hs.HandshakeType.client_hello)) {
                 return cli.TlsError.UnexpectedMessage;
             }
@@ -395,10 +400,13 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
                 try self.provider.fillRandom(&server_random);
             }
 
+            var sess_id_copy: [32]u8 = undefined;
+            const sess_id_len = @min(ch.legacy_session_id.len, sess_id_copy.len);
+            @memcpy(sess_id_copy[0..sess_id_len], ch.legacy_session_id[0..sess_id_len]);
             var sh_buf: [256]u8 = undefined;
             const sh_msg = try hs.buildServerHello(.{
                 .random = server_random,
-                .legacy_session_id_echo = ch.legacy_session_id,
+                .legacy_session_id_echo = sess_id_copy[0..sess_id_len],
                 .cipher_suite = chosen_suite,
                 .key_share = .{ .group = client_share.group, .key_exchange = server_pub },
                 .selected_version = if (self.cfg.faults.downgrade_version_12) hs.tls_version_12 else hs.tls_version_13,
@@ -420,6 +428,7 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
             else
                 try ks.KeySchedule.init(self.provider, chosen_suite);
             if (resumed_psk) |*psk| psk.zeroize();
+            errdefer sched.zeroize();
             try sched.advanceToHandshake(self.provider, &shared_secret);
             var th_buf: [c.Hasher.max_digest_len]u8 = undefined;
             try sched.deriveHandshakeTrafficSecrets(self.provider, self.transcript.peekDigest(&th_buf));
@@ -429,7 +438,7 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
             self.read_cipher.setKeys(try ks.deriveTrafficKeys(self.provider, chosen_suite, &self.key_schedule.?.client_handshake_secret));
 
             // EncryptedExtensions (+ ALPN if negotiated)
-            var flight: [buf_cfg.hs_buf_size]u8 = undefined;
+            const flight = self.plain_buf[0..@min(buf_cfg.hs_buf_size, self.plain_buf.len)];
             var flen: usize = 0;
 
             const ee_msg = try hs.buildEncryptedExtensionsWithAlpn(self.negotiatedAlpn(), flight[flen..]);
@@ -570,11 +579,11 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
         pub fn finishHandshake(self: *Self, transport: cli.Transport) cli.TlsError!void {
             const suite = self.suite orelse return cli.TlsError.InvalidState;
             const alg = suite.hashAlg();
-            var msg_buf: [buf_cfg.hs_buf_size]u8 = undefined;
+            const msg_buf = self.tx_buf[0..@min(buf_cfg.hs_buf_size, self.tx_buf.len)];
             var th_buf: [c.Hasher.max_digest_len]u8 = undefined;
 
             if (self.requested_client_cert) {
-                const cc_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+                const cc_msg = try self.readNextHandshakeMsg(transport, msg_buf);
                 if (cc_msg[0] != @backingInt(hs.HandshakeType.certificate)) {
                     return cli.TlsError.UnexpectedMessage;
                 }
@@ -602,7 +611,7 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
                         x509.parseDer(chain_ders[0]) catch return cli.TlsError.MalformedCertificate;
 
                     const th_cc = self.transcript.peekDigest(&th_buf);
-                    const cv_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+                    const cv_msg = try self.readNextHandshakeMsg(transport, msg_buf);
                     if (cv_msg[0] != @backingInt(hs.HandshakeType.certificate_verify)) {
                         return cli.TlsError.UnexpectedMessage;
                     }
@@ -618,7 +627,7 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
                 }
             }
 
-            const cf_msg = try self.readNextHandshakeMsg(transport, &msg_buf);
+            const cf_msg = try self.readNextHandshakeMsg(transport, msg_buf);
             if (cf_msg[0] != @backingInt(hs.HandshakeType.finished)) {
                 return cli.TlsError.UnexpectedMessage;
             }
@@ -690,7 +699,10 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
                 const payload = self.rx_buf[0..hdr.length];
                 try transport.readExact(payload);
 
-                const opened = try rec.openRecord(self.provider, &self.read_cipher, &hdr_bytes, payload, &self.plain_buf);
+                const opened = rec.openRecord(self.provider, &self.read_cipher, &hdr_bytes, payload, &self.plain_buf) catch |err| {
+                    if (err != cli.TlsError.WouldBlock) self.connected = false;
+                    return err;
+                };
                 switch (opened.content_type) {
                     .application_data => {
                         if (opened.data.len == 0) continue;

@@ -59,6 +59,26 @@ const State = struct {
 };
 
 var s_state: State = .{};
+const is_thumb = (@import("builtin").cpu.arch == .thumb);
+
+fn irqSave() u32 {
+    if (comptime is_thumb) {
+        const primask = asm volatile ("mrs %[out], primask"
+            : [out] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return primask;
+    }
+    return 0;
+}
+
+fn irqRestore(primask: u32) void {
+    if (comptime is_thumb) {
+        if ((primask & 1) == 0) {
+            asm volatile ("cpsie i" ::: .{ .memory = true });
+        }
+    }
+}
 
 fn rejectNull(ptr: ?*const anyopaque, message: [*:0]const u8) bool {
     if (ptr == null) {
@@ -91,15 +111,21 @@ pub fn priv_usb_pal_translate_event(intsts0: u16) callconv(.c) u16 {
 
 fn internalUsbEvent(ctx: ?*anyopaque, speed: u8, status_mask: u16) callconv(.c) void {
     _ = ctx;
-    if (!s_state.initialized) return;
-    if (speed != s_state.speed) return;
+    const saved = irqSave();
+    if (!s_state.initialized or speed != s_state.speed) {
+        irqRestore(saved);
+        return;
+    }
     const pal_mask = core.translateEvent(status_mask);
+    const handler = s_state.event_fn;
+    const handler_ctx = s_state.event_ctx;
+    irqRestore(saved);
     if (core.shouldDispatchEvent(
-        @as(?*const anyopaque, @ptrCast(s_state.event_fn)),
+        @as(?*const anyopaque, @ptrCast(handler)),
         pal_mask,
         core.event_none,
     )) {
-        s_state.event_fn.?(s_state.event_ctx, speed, pal_mask);
+        if (handler) |cb| cb(handler_ctx, speed, pal_mask);
     }
 }
 
@@ -114,12 +140,14 @@ pub export fn ra8_usb_pal_init(speed: u8) callconv(.c) u16 {
         return err_hw_init_failed;
     }
 
+    const saved = irqSave();
     s_state.speed = speed;
     s_state.state = .detached;
     s_state.event_fn = null;
     s_state.event_ctx = null;
-    s_state.initialized = true;
     s_state.table.resetAll();
+    s_state.initialized = true;
+    irqRestore(saved);
 
     ra8_usb_attach_handler(speed, internalUsbEvent, null);
 
@@ -134,11 +162,13 @@ pub export fn ra8_usb_pal_deinit() callconv(.c) u16 {
     ra8_usb_attach_handler(s_state.speed, null, null);
     const err = ra8_usb_device_deinit(s_state.speed);
 
+    const saved = irqSave();
     s_state.initialized = false;
     s_state.event_fn = null;
     s_state.event_ctx = null;
     s_state.state = .detached;
     s_state.table.resetAll();
+    irqRestore(saved);
     return err;
 }
 
@@ -198,8 +228,13 @@ pub export fn ra8_usb_pal_ep_send(ep_addr_in: u8, data: ?[*]const u8, len: u16) 
     const payload: []const u8 = if (len > 0) data.?[0..len] else &[_]u8{};
     slot.push(payload) catch return err_no_mem;
 
-    if (s_state.event_fn) |callback| {
-        callback(s_state.event_ctx, s_state.speed, core.event_ep_in);
+    const saved = irqSave();
+    const cb = s_state.event_fn;
+    const cb_ctx = s_state.event_ctx;
+    const cb_speed = s_state.speed;
+    irqRestore(saved);
+    if (cb) |callback| {
+        callback(cb_ctx, cb_speed, core.event_ep_in);
     }
     return err_ok;
 }
@@ -232,6 +267,8 @@ pub export fn ra8_usb_pal_set_event_handler(
     handler: ?PalEventFn,
     ctx: ?*anyopaque,
 ) callconv(.c) u16 {
+    const saved = irqSave();
+    defer irqRestore(saved);
     if (!s_state.initialized) return err_invalid_state;
     s_state.event_fn = handler;
     s_state.event_ctx = ctx;

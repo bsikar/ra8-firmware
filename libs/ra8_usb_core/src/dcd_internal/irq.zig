@@ -70,10 +70,12 @@ fn irqAutoEcho(i: u8) void {
 }
 
 fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
+    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) return false;
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
     const mps: u16 = state.g_dcd.pipes[i].max_pkt;
-    const rem: u16 = total -% sent;
+    if (mps == 0 or sent >= total) return false;
+    const rem: u16 = total - sent;
     const chunk: u16 = if (rem > mps) mps else rem;
     const ptr = tr.ux_slave_transfer_request_data_pointer orelse return false;
     if (ra8_hal.abi.ra8_usb_queue_in(
@@ -90,6 +92,7 @@ fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
 }
 
 fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.r_usb_regs_t) bool {
+    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) return false;
     const pipe_bit: u16 = @as(u16, 1) << @intCast(i);
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
@@ -115,6 +118,12 @@ fn irqRecoverInNak(tr: *ux.UxSlaveTransfer, i: u8, reg: *volatile soc.usb.r_usb_
 fn irqCompleteIn(tr: *ux.UxSlaveTransfer, i: u8) void {
     const reg = state.regBlock(state.g_dcd.speed) orelse return;
     const pipe_bit: u16 = @as(u16, 1) << @intCast(i);
+    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) {
+        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+        state.g_dcd.pipes[i].xfer = null;
+        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        return;
+    }
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const sent: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
 
@@ -165,14 +174,30 @@ fn irqFinishOut(tr: *ux.UxSlaveTransfer, i: u8, now: u16) void {
 }
 
 fn irqCompleteOut(tr: *ux.UxSlaveTransfer, i: u8) void {
+    if (tr.ux_slave_transfer_request_requested_length > 0xFFFF or tr.ux_slave_transfer_request_actual_length > 0xFFFF) {
+        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+        state.g_dcd.pipes[i].xfer = null;
+        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        return;
+    }
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const mps: u16 = state.g_dcd.pipes[i].max_pkt;
+    if (mps == 0) {
+        tr.ux_slave_transfer_request_completion_code = ux.UX_TRANSFER_ERROR;
+        state.g_dcd.pipes[i].xfer = null;
+        _ = ux._tx_semaphore_put(&tr.ux_slave_transfer_request_semaphore);
+        return;
+    }
     const ptr = tr.ux_slave_transfer_request_data_pointer orelse return;
 
     var pass: u32 = 0;
     while (pass < state.k_dcd_out_drain_max) : (pass += 1) {
         const got: u16 = @intCast(tr.ux_slave_transfer_request_actual_length);
-        var want: u16 = total -% got;
+        if (got >= total) {
+            irqFinishOut(tr, i, got);
+            return;
+        }
+        var want: u16 = total - got;
         if (want > mps) {
             want = mps;
         }
@@ -193,7 +218,7 @@ fn irqCompleteOut(tr: *ux.UxSlaveTransfer, i: u8) void {
         if (i == 2) {
             state.volInc(u32, &state.g_diag.irq_walk_pipe2_complete);
         }
-        const now: u16 = got +% len;
+        const now: u16 = got +| len;
         tr.ux_slave_transfer_request_actual_length = now;
         if (now >= total or len < mps) {
             irqFinishOut(tr, i, now);

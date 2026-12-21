@@ -377,7 +377,7 @@ pub const Host = struct {
 
     fn handleSmpFrame(self: *Host, conn_handle: u12, payload: []const u8) BleError!void {
         const conn = self.gap_sm.findConnConst(conn_handle) orelse return error.NotConnected;
-        const step = try self.smp_session.handlePdu(
+        const step = try self.smp_session.handlePduWithEnc(
             conn_handle,
             conn.role,
             self.gap_sm.local_addr_type,
@@ -387,6 +387,7 @@ pub const Host = struct {
             payload,
             self.rng,
             &self.bonds,
+            conn.encrypted,
         );
         try self.applySmpStep(conn_handle, step);
     }

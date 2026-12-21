@@ -63,7 +63,9 @@ pub fn keyImport(attr: *const vocab.KeyAttr, data: []const u8, out: **Slot) u16 
 
     slot.in_use = true;
     slot.attr = attr.*;
-    @memcpy(slot.key[0..data.len], data);
+    if (build_config.off_target) {
+        @memcpy(slot.key[0..data.len], data);
+    }
     slot.key_len = data.len;
     out.* = slot;
     return Err.ok;

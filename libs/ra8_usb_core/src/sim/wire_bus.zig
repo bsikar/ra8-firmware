@@ -314,6 +314,10 @@ pub const WireBus = struct {
         return .{};
     }
 
+    pub fn initInPlace(self: *WireBus) void {
+        self.* = .{};
+    }
+
     pub fn resetStats(self: *WireBus) void {
         self.stats = .{};
     }

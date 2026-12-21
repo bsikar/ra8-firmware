@@ -493,7 +493,7 @@ pub const Session = struct {
         return encode(out_buf, .{ .security_req = self.local_features.auth_req | AuthReq.sc });
     }
 
-    /// Process an inbound SMP PDU for `conn_handle`.
+    /// Fail-closed wrapper for callers without link encryption state (rejects key-distribution PDUs).
     pub fn handlePdu(
         self: *Session,
         conn_handle: u12,
@@ -506,6 +506,34 @@ pub const Session = struct {
         rng: types.Rng,
         bonds: *BondStore,
     ) BleError!StepOutput {
+        return self.handlePduWithEnc(
+            conn_handle,
+            role,
+            local_addr_type,
+            local_addr,
+            peer_addr_type,
+            peer_addr,
+            raw,
+            rng,
+            bonds,
+            false,
+        );
+    }
+
+    /// Process an inbound SMP PDU for `conn_handle` with explicit link encryption state.
+    pub fn handlePduWithEnc(
+        self: *Session,
+        conn_handle: u12,
+        role: Role,
+        local_addr_type: AddrType,
+        local_addr: BdAddr,
+        peer_addr_type: AddrType,
+        peer_addr: BdAddr,
+        raw: []const u8,
+        rng: types.Rng,
+        bonds: *BondStore,
+        link_encrypted: bool,
+    ) BleError!StepOutput {
         const pdu = decode(raw) catch {
             var out = StepOutput{};
             try out.setPdu1(.{ .pairing_failed = .invalid_parameters });
@@ -517,9 +545,10 @@ pub const Session = struct {
             return out;
         };
 
-        // Post-encryption key distribution PDUs may arrive on any bonded connection.
+        // Post-encryption key distribution PDUs MUST only be accepted over an encrypted link.
         switch (pdu) {
             .identity_info => |irk_le| {
+                if (!link_encrypted) return .{};
                 if (bonds.setPeerIrk(peer_addr_type, peer_addr, irk_le)) {
                     const b = bonds.find(peer_addr_type, peer_addr).?;
                     return .{ .event = .{ .keys_distributed = .{
@@ -531,10 +560,12 @@ pub const Session = struct {
                 return .{};
             },
             .identity_addr_info => |id| {
+                if (!link_encrypted) return .{};
                 _ = bonds.setPeerIdentityAddr(peer_addr_type, peer_addr, id.addr_type, id.addr);
                 return .{};
             },
             .signing_info => |csrk_le| {
+                if (!link_encrypted) return .{};
                 if (bonds.setPeerCsrk(peer_addr_type, peer_addr, csrk_le)) {
                     const b = bonds.find(peer_addr_type, peer_addr).?;
                     return .{ .event = .{ .keys_distributed = .{
@@ -1120,12 +1151,12 @@ test "SMP key distribution PDUs (IRK, IdentityAddr, CSRK) and Security Request" 
 
     const irk = [16]u8{ 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F };
     const id_pdu = try encode(&buf, .{ .identity_info = irk });
-    const id_out = try sess.handlePdu(2, .central, .public, local_a, .public, peer_a, id_pdu, rng.rng(), &bonds);
+    const id_out = try sess.handlePduWithEnc(2, .central, .public, local_a, .public, peer_a, id_pdu, rng.rng(), &bonds, true);
     try testing.expect(id_out.event.keys_distributed.has_irk);
 
     const csrk = [16]u8{ 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x2D, 0x2E, 0x2F };
     const sign_pdu = try encode(&buf, .{ .signing_info = csrk });
-    const sign_out = try sess.handlePdu(2, .central, .public, local_a, .public, peer_a, sign_pdu, rng.rng(), &bonds);
+    const sign_out = try sess.handlePduWithEnc(2, .central, .public, local_a, .public, peer_a, sign_pdu, rng.rng(), &bonds, true);
     try testing.expect(sign_out.event.keys_distributed.has_csrk);
 
     const entry = bonds.find(.public, peer_a).?;

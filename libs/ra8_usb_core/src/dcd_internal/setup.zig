@@ -9,6 +9,7 @@ const fw_core = state.fw_core;
 const ra8_hal = state.ra8_hal;
 const soc = state.soc;
 const ux = state.ux;
+const k_ep0_buf_bytes: usize = 4096;
 
 fn packSetupLe(buf: [*]volatile u8, setup: *const ra8_hal.usb.Setup) void {
     buf[state.k_setup_idx_bmrt] = setup.bm_request_type;
@@ -25,6 +26,10 @@ fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *ux.UxSlaveTransfer) boo
     state.volWrite(bool, &state.g_ctrl_out_pending, false);
     if ((setup.bm_request_type & state.k_ra8_usb_setup_dir_mask) == 0) {
         if (setup.w_length > 0) {
+            if (setup.w_length > k_ep0_buf_bytes) {
+                _ = ra8_hal.abi.ra8_usb_control_response(state.g_dcd.speed, false);
+                return true;
+            }
             state.g_ctrl_out_tr = tr;
             state.volWrite(u16, &state.g_ctrl_out_wlen, setup.w_length);
             state.volWrite(bool, &state.g_ctrl_out_pending, true);
@@ -69,11 +74,8 @@ pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) u32 {
     return rc;
 }
 
-fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64) void {
-    var setup: ra8_hal.usb.Setup = .{};
-    if (ra8_hal.abi.ra8_usb_read_setup_unconditional(speed, &setup) != fw_core.err.k_ra8_ok) {
-        return;
-    }
+fn ctrtDispatchFreshSetup(speed: u8, fingerprint: u64, captured_setup: ra8_hal.usb.Setup) void {
+    var setup = captured_setup;
     state.volInc(u32, &state.g_setup_dispatch_count);
     state.volWrite(u64, &state.g_last_dispatched_setup_fp, fingerprint);
     const ring_idx = state.volRead(u8, &state.g_dispatched_fp_ring_idx);
@@ -115,7 +117,14 @@ fn ctrtHandleValid(speed: u8) void {
         (@as(u64, usbindx_live) << 32) |
         (@as(u64, usbleng_live) << state.k_ra8_usb_fp_shift_usbleng);
 
-    reg.INTSTS0 = reg.INTSTS0 & ~soc.usb.k_ra8_intsts0_mask_valid;
+    const captured = ra8_hal.usb.Setup{
+        .bm_request_type = @truncate(usbreq_live & state.k_setup_byte_mask),
+        .b_request = @truncate((usbreq_live >> state.k_setup_byte_shift) & state.k_setup_byte_mask),
+        .w_value = usbval_live,
+        .w_index = usbindx_live,
+        .w_length = usbleng_live,
+    };
+    reg.INTSTS0 = ~soc.usb.k_ra8_intsts0_mask_valid;
 
     var is_set_address = false;
     if ((usbreq_live & state.k_ra8_usb_usbreq_breq_mask) == state.k_ra8_usb_usbreq_set_addr) {
@@ -127,7 +136,7 @@ fn ctrtHandleValid(speed: u8) void {
     }
     if (is_set_address) return;
 
-    ctrtDispatchFreshSetup(speed, fingerprint);
+    ctrtDispatchFreshSetup(speed, fingerprint, captured);
 }
 
 /// Handle the CTRT (control-transfer-stage) interrupt branch.
@@ -163,13 +172,19 @@ pub fn handleCtrlOutData(speed: u8) void {
     const valid_tr = tr orelse return;
     const data_ptr = valid_tr.ux_slave_transfer_request_data_pointer orelse return;
 
+    const wlen = state.volRead(u16, &state.g_ctrl_out_wlen);
+    if (wlen > k_ep0_buf_bytes) {
+        _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
+        return;
+    }
     var rx: u16 = 0;
     if (ra8_hal.abi.ra8_usb_dcp_out_read(
         speed,
         data_ptr,
-        state.volRead(u16, &state.g_ctrl_out_wlen),
+        wlen,
         &rx,
     ) != fw_core.err.k_ra8_ok) {
+        _ = ra8_hal.abi.ra8_usb_control_response(speed, false);
         return;
     }
     valid_tr.ux_slave_transfer_request_actual_length = rx;

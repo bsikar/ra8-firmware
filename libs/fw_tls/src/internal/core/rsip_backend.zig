@@ -117,6 +117,7 @@ pub const RsipHybridProvider = struct {
     sw: c.SoftwareProvider,
     policy: Policy = .{},
     stats: Telemetry = .{},
+    scratch_handle: RsipHandle = .{},
 
     pub fn init(hooks: RsipHooks, rng: ?*c.DeterministicRng, policy: Policy) RsipHybridProvider {
         return .{
@@ -236,15 +237,15 @@ pub const RsipHybridProvider = struct {
     ) CryptoError!bool {
         if (!self.wantHardware(.aes)) return false;
         const gcm = self.hooks.aes_gcm orelse return false;
-        var handle: RsipHandle = .{};
-        defer c.secureZero(std.mem.asBytes(&handle));
+        self.scratch_handle = .{};
+        defer c.secureZero(std.mem.asBytes(&self.scratch_handle));
 
         const rc_inst = if (key.len == 16) blk: {
             const inst = self.hooks.aes128_install_plain orelse return false;
-            break :blk inst(key.ptr, &handle);
+            break :blk inst(key.ptr, &self.scratch_handle);
         } else blk: {
             const inst = self.hooks.aes256_install_plain orelse return false;
-            break :blk inst(key.ptr, &handle);
+            break :blk inst(key.ptr, &self.scratch_handle);
         };
         if (rc_inst == RsipErr.not_supported) return false;
         if (rc_inst != RsipErr.ok) return CryptoError.HardwareError;
@@ -252,7 +253,7 @@ pub const RsipHybridProvider = struct {
         const aad_ptr: ?[*]const u8 = if (aad.len == 0) null else aad.ptr;
         const in_ptr: ?[*]const u8 = if (in.len == 0) null else in.ptr;
         const out_ptr: ?[*]u8 = if (in.len == 0) null else out.ptr;
-        const rc = gcm(&handle, dir, &nonce, aad_ptr, @intCast(aad.len), in_ptr, out_ptr, @intCast(in.len), tag_buf);
+        const rc = gcm(&self.scratch_handle, dir, &nonce, aad_ptr, @intCast(aad.len), in_ptr, out_ptr, @intCast(in.len), tag_buf);
         if (rc == RsipErr.ok) {
             self.stats.hw_aes_gcm_calls += 1;
             return true;
@@ -341,17 +342,17 @@ pub const RsipHybridProvider = struct {
         if (!self.wantHardware(.chacha20_poly1305)) return false;
         const inst = self.hooks.chacha20_install_plain orelse return false;
         const aead = self.hooks.chacha20_poly1305 orelse return false;
-        var handle: RsipHandle = .{};
-        defer c.secureZero(std.mem.asBytes(&handle));
+        self.scratch_handle = .{};
+        defer c.secureZero(std.mem.asBytes(&self.scratch_handle));
 
-        const rc_inst = inst(&key, &handle);
+        const rc_inst = inst(&key, &self.scratch_handle);
         if (rc_inst == RsipErr.not_supported) return false;
         if (rc_inst != RsipErr.ok) return CryptoError.HardwareError;
 
         const aad_ptr: ?[*]const u8 = if (aad.len == 0) null else aad.ptr;
         const in_ptr: ?[*]const u8 = if (in.len == 0) null else in.ptr;
         const out_ptr: ?[*]u8 = if (in.len == 0) null else out.ptr;
-        const rc = aead(&handle, dir, &nonce, aad_ptr, @intCast(aad.len), in_ptr, out_ptr, @intCast(in.len), tag_buf);
+        const rc = aead(&self.scratch_handle, dir, &nonce, aad_ptr, @intCast(aad.len), in_ptr, out_ptr, @intCast(in.len), tag_buf);
         if (rc == RsipErr.ok) {
             self.stats.hw_chacha_calls += 1;
             return true;

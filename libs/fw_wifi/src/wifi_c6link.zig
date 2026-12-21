@@ -84,7 +84,12 @@ fn opOpen(ctx: ?*anyopaque) callconv(.c) u16 {
     if (opened != core.err_ok) return opened;
 
     var fw: implementation.FwVersion = .{};
-    return fw_c6link_await_ready(self.link, implementation.c6.announce_transfers, &fw);
+    const ready_err = fw_c6link_await_ready(self.link, implementation.c6.announce_transfers, &fw);
+    if (ready_err != core.err_ok) {
+        _ = fw_c6link_close(self.link);
+        return ready_err;
+    }
+    return core.err_ok;
 }
 
 fn opClose(ctx: ?*anyopaque) callconv(.c) u16 {

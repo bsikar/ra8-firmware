@@ -58,13 +58,14 @@ pub export fn _nx_packet_pool_create(
     if (payload_size == 0 or pool_size == 0) return nt.NX_SIZE_ERROR;
 
     const base_addr = alignUp(@intFromPtr(raw_mem), @alignOf(nt.NxPacket));
-    const end_addr = @intFromPtr(raw_mem) + @as(usize, @intCast(pool_size));
+    const end_addr = std.math.add(usize, @intFromPtr(raw_mem), pool_size) catch return nt.NX_SIZE_ERROR;
     if (base_addr >= end_addr) return nt.NX_SIZE_ERROR;
 
     const pkt_hdr_sz = alignUp(@sizeOf(nt.NxPacket), 8);
-    const data_stride = alignUp(@as(usize, @intCast(payload_size)) + k_headroom, 8);
-    const slot_stride = pkt_hdr_sz + data_stride;
-    if (end_addr - base_addr < slot_stride) return nt.NX_SIZE_ERROR;
+    const payload_with_headroom = std.math.add(usize, payload_size, k_headroom) catch return nt.NX_SIZE_ERROR;
+    const data_stride = alignUp(payload_with_headroom, 8);
+    const slot_stride = std.math.add(usize, pkt_hdr_sz, data_stride) catch return nt.NX_SIZE_ERROR;
+    if (slot_stride == 0 or end_addr - base_addr < slot_stride) return nt.NX_SIZE_ERROR;
 
     const count: usize = (end_addr - base_addr) / slot_stride;
     pool.* = .{};
@@ -114,6 +115,7 @@ pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u3
     const guard = PoolGuard.enter();
     defer guard.leave();
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
+    if (pool.nx_packet_pool_available != pool.nx_packet_pool_total) return nt.NX_NOT_ENABLED;
     pool.* = .{};
     return nt.NX_SUCCESS;
 }
@@ -167,19 +169,24 @@ pub export fn _nxe_packet_allocate(
 
 pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
+    const guard = PoolGuard.enter();
+    defer guard.leave();
     const pool = pkt.nx_packet_pool_owner orelse return nt.NX_PTR_ERROR;
+    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
+    const start_addr = @intFromPtr(pool.nx_packet_pool_start orelse return nt.NX_PTR_ERROR);
+    const pkt_addr = @intFromPtr(pkt);
+    if (pkt_addr < start_addr or pkt_addr - start_addr >= pool.nx_packet_pool_size) return nt.NX_PTR_ERROR;
+    if (pool.nx_packet_pool_available >= pool.nx_packet_pool_total) return nt.NX_PTR_ERROR;
+    var cur = pool.nx_packet_pool_available_list;
+    while (cur) |node| : (cur = node.nx_packet_queue_next) {
+        if (node == pkt) return nt.NX_PTR_ERROR;
+    }
     pkt.nx_packet_next = null;
     pkt.nx_packet_last = null;
     pkt.nx_packet_length = 0;
-    const guard = PoolGuard.enter();
-    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) {
-        guard.leave();
-        return nt.NX_PTR_ERROR;
-    }
     pkt.nx_packet_queue_next = pool.nx_packet_pool_available_list;
     pool.nx_packet_pool_available_list = pkt;
     pool.nx_packet_pool_available += 1;
-    guard.leave();
     return nt.NX_SUCCESS;
 }
 
@@ -211,10 +218,11 @@ pub export fn nx_packet_data_append(
     const app = pkt.nx_packet_append_ptr orelse return nt.NX_PTR_ERROR;
     const end = pkt.nx_packet_data_end orelse return nt.NX_PTR_ERROR;
     const sz: usize = @intCast(data_size);
-    if (@intFromPtr(app) + sz > @intFromPtr(end)) return nt.NX_SIZE_ERROR;
+    if (@intFromPtr(app) > @intFromPtr(end) or sz > @intFromPtr(end) - @intFromPtr(app)) return nt.NX_SIZE_ERROR;
+    const new_len = std.math.add(usize, pkt.nx_packet_length, data_size) catch return nt.NX_SIZE_ERROR;
     @memcpy(app[0..sz], src[0..sz]);
     pkt.nx_packet_append_ptr = app + sz;
-    pkt.nx_packet_length += data_size;
+    pkt.nx_packet_length = new_len;
     return nt.NX_SUCCESS;
 }
 
