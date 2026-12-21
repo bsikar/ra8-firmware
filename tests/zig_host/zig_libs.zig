@@ -82,7 +82,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" },
     .{ .dep = "fw_imgdec", .artifact = "fw_imgdec_stb" },
     .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" },
-    .{ .dep = "fw_psa_crypto", .artifact = "fw_psa_crypto" },
+    .{ .dep = "fw_crypto", .artifact = "fw_crypto" },
     .{ .dep = "fw_tls", .artifact = "fw_tls" },
     .{ .dep = "fw_secure_app", .artifact = "fw_secure_app" },
     .{ .dep = "fw_mem", .artifact = "fw_mem" },

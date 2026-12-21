@@ -526,14 +526,14 @@ pub fn addCrossAppWithExtra(
     // off-target library's units are compiled into the app like any other,
     // just with RA8_OFF_TARGET defined on those units alone, and its archive
     // is registered identically. crypto_aes_demo is the case in the table: it
-    // reaches fw_psa_crypto through OFF_TARGET_LIBS, not LIBS, so a LIBS-only
+    // reaches fw_crypto through OFF_TARGET_LIBS, not LIBS, so a LIBS-only
     // sweep leaves exactly that app's archive out.
     //
     // What RA8_OFF_TARGET is to the C units, `-Doff-target=true` is to the
     // archive. Every library that has both backends picks them at comptime
     // from that option, and it defaults to OFF on a freestanding target. So an
     // OFF_TARGET_LIBS archive built with the defaults is the ON-target one:
-    // fw_psa_crypto then binds the vendored TF-PSA-Crypto, which this app
+    // fw_crypto then binds the vendored TF-PSA-Crypto, which this app
     // does not link, and crypto_aes_demo failed with ten undefined psa_*
     // symbols. Before a7193bf4 the same library was C, compiled into
     // this app under RA8_OFF_TARGET, i.e. on its software stand-ins; the

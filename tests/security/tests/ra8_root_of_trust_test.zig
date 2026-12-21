@@ -27,7 +27,7 @@ var psa_inited: bool = false;
 
 fn ensurePsaInit() void {
     if (!psa_inited) {
-        _ = c.fw_psa_crypto_init();
+        _ = c.fw_crypto_init();
         psa_inited = true;
     }
 }

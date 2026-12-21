@@ -3,7 +3,7 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/usb/**`.
 //! Replaces `translate_c` over `ra8_usb*.h`, `ra8_usb_pal.h`, `ra8_dfu.h`,
-//! `ra8_rot.h`, and `fw_psa_crypto.h` with verified C-ABI bindings backed by
+//! `ra8_rot.h`, and `fw_crypto.h` with verified C-ABI bindings backed by
 //! `host_common_compat`, `soc_ra8`, and `ra8_hal`.
 
 const common = @import("host_common_compat");
@@ -620,7 +620,7 @@ pub extern fn ra8_rot_root_public_key(
     out_len: [*c]u32,
 ) callconv(.c) ra8_err_t;
 
-// ---- fw_psa_crypto.h -------------------------------------------------------
+// ---- fw_crypto.h -------------------------------------------------------
 pub const fw_psa_limits_t = u8;
 pub const k_ra8_psa_max_keys: fw_psa_limits_t = 16;
 pub const k_ra8_psa_max_key_bytes: fw_psa_limits_t = 96;
@@ -659,8 +659,8 @@ pub const fw_psa_key_attr_t = extern struct {
     usage: fw_psa_key_usage_t align(4) = 0,
 };
 
-pub extern fn fw_psa_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_deinit() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
 pub extern fn fw_psa_key_import(
     out_handle: [*c]fw_psa_key_t,
     attr: [*c]const fw_psa_key_attr_t,

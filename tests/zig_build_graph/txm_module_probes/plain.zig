@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `table.zig` without the table: the same writable global and the same
-//! kernel call through fw_rpc_tx's module Api (`RA8FW-1621`).
+//! kernel call through fw_rpc_rtos's module Api (`RA8FW-1621`).
 
 const rtos = @import("fw_rtos");
-const rpc_tx = @import("fw_rpc_tx");
+const rpc_tx = @import("fw_rpc_rtos");
 const module = rpc_tx.module;
 const tx = rpc_tx.api;
 

@@ -13,7 +13,7 @@ txm_rpc_cpu1: add returned 101 202 303 404 PASS
 The module creates two ThreadX queues in its own memory, one each way, and
 hands them to the resident image as an application request. It runs an
 `fw_rpc` client over a `QueueTransport` on those queues, bound through
-`fw_rpc_tx`'s module Api, so every queue call goes through the module's
+`fw_rpc_rtos`'s module Api, so every queue call goes through the module's
 kernel-call dispatcher. The resident image runs an `fw_rpc` server on the
 same queues from its Module Manager thread, bound to the kernel's own entry
 points. The module greets the server, then calls `add(n, 100 n)` once a tick

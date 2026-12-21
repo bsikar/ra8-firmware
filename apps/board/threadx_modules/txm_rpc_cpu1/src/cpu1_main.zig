@@ -7,7 +7,7 @@ const std = @import("std");
 const _boot = @import("cpu1_boot");
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_tx");
+const rpc_tx = @import("fw_rpc_rtos");
 const shared = @import("shared.zig");
 const service = @import("service.zig");
 

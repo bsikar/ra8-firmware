@@ -88,7 +88,7 @@ pub const Cpu1Image = struct {
     txm_module: ?[]const u8 = null,
     /// True when CPU1 uses first-party `fw_rtos` + `cpu1_boot`.
     rtos: bool = false,
-    /// Whether the Zig entry imports `fw_rpc` and `fw_rpc_tx`, for an
+    /// Whether the Zig entry imports `fw_rpc` and `fw_rpc_rtos`, for an
     /// image that serves calls from its module (RA8FW-544).
     rpc: bool = false,
     /// Named Zig modules imported directly by a freestanding `.zig` CPU1 entry.
@@ -409,7 +409,7 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
     }
     if (options.image.rpc) {
         root.addImport("fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
-        root.addImport("fw_rpc_tx", b.dependency("fw_rpc_tx", .{}).module("fw_rpc_tx"));
+        root.addImport("fw_rpc_rtos", b.dependency("fw_rpc_rtos", .{}).module("fw_rpc_rtos"));
     }
     for (options.image.zig_imports) |import| {
         const imp_mod = if (import.dep) |dep_name|

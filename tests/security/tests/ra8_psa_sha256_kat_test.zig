@@ -13,7 +13,7 @@ const k_t_million_a_len: usize = 1_000_000;
 var s_million_a: [k_t_million_a_len]u8 = undefined;
 
 fn ensurePsaInit() !void {
-    const err = c.fw_psa_crypto_init();
+    const err = c.fw_crypto_init();
     if (err != c.k_ra8_ok) {
         try std.testing.expectEqual(c.k_ra8_err_exists, err);
     }

@@ -215,7 +215,7 @@ pub const k_ra8_pcntr_high_half_shift = soc.port.k_ra8_pcntr_high_half_shift;
 
 pub const ra8_sys_oscsf = soc.system.ra8_sys_oscsf;
 
-// ---- fw_psa_crypto.h -------------------------------------------------------
+// ---- fw_crypto.h -------------------------------------------------------
 pub const fw_psa_limits_t = u8;
 pub const k_ra8_psa_max_keys: fw_psa_limits_t = 16;
 pub const k_ra8_psa_max_key_bytes: fw_psa_limits_t = 96;
@@ -254,8 +254,8 @@ pub const fw_psa_key_attr_t = extern struct {
     usage: fw_psa_key_usage_t = 0,
 };
 
-pub extern fn fw_psa_crypto_init() callconv(.c) ra8_err_t;
-pub extern fn fw_psa_crypto_deinit() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_init() callconv(.c) ra8_err_t;
+pub extern fn fw_crypto_deinit() callconv(.c) ra8_err_t;
 pub extern fn fw_psa_key_import(
     out_handle: ?*fw_psa_key_t,
     attr: ?*const fw_psa_key_attr_t,

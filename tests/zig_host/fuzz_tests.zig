@@ -7,7 +7,7 @@
 //!   - 14 CoreHal-linked facade/peripheral fuzz suites (`fuzz_ra8_*`)
 //!   - 15 native pure-Zig module fuzz suites covering `fw_tls`, `ra8_tcpip`,
 //!     `ra8_usb_core`, `ra8_ble_host`, `fw_deflate`, `fw_xz`, `fw_webp`,
-//!     `fw_imgdec`, `fw_ttf`, `fw_reflow`, `fw_epub`, `ra8_levelx`, `fw_fs`,
+//!     `fw_imgdec`, `fw_ttf`, `fw_reflow`, `fw_epub`, `ra8_wear_level`, `fw_fs`,
 //!     `ra8_c6proto`, and `fw_npu`
 //!
 //! Running `zig build test -Dsuite=fuzz` replays every committed seed corpus
@@ -30,7 +30,7 @@ const FuzzKind = enum {
     fw_ttf_native,
     fw_reflow_native,
     fw_epub_native,
-    ra8_levelx_native,
+    ra8_wear_level_native,
     fw_fs_native,
     ra8_c6proto_native,
     fw_npu_native,
@@ -70,7 +70,7 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_fw_ttf", .root_source = "fuzz/tests/fuzz_fw_ttf_test.zig", .kind = .fw_ttf_native },
     .{ .name = "fuzz_fw_reflow", .root_source = "fuzz/tests/fuzz_fw_reflow_test.zig", .kind = .fw_reflow_native },
     .{ .name = "fuzz_fw_epub", .root_source = "fuzz/tests/fuzz_fw_epub_test.zig", .kind = .fw_epub_native },
-    .{ .name = "fuzz_ra8_levelx", .root_source = "fuzz/tests/fuzz_ra8_levelx_test.zig", .kind = .ra8_levelx_native },
+    .{ .name = "fuzz_ra8_wear_level", .root_source = "fuzz/tests/fuzz_ra8_wear_level_test.zig", .kind = .ra8_wear_level_native },
     .{ .name = "fuzz_fw_fs", .root_source = "fuzz/tests/fuzz_fw_fs_test.zig", .kind = .fw_fs_native },
     .{ .name = "fuzz_ra8_c6proto", .root_source = "fuzz/tests/fuzz_ra8_c6proto_test.zig", .kind = .ra8_c6proto_native },
     .{ .name = "fuzz_fw_npu", .root_source = "fuzz/tests/fuzz_fw_npu_test.zig", .kind = .fw_npu_native },
@@ -187,8 +187,8 @@ fn attachNativeImports(
             test_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
             break :blk true;
         },
-        .ra8_levelx_native => blk: {
-            test_mod.addImport("ra8_levelx", b.dependency("ra8_levelx", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("ra8_levelx"));
+        .ra8_wear_level_native => blk: {
+            test_mod.addImport("ra8_wear_level", b.dependency("ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("ra8_wear_level"));
             break :blk false;
         },
         .fw_fs_native => blk: {

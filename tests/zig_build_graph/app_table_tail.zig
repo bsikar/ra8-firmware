@@ -43,13 +43,13 @@ pub const apps = [_]CrossApp{
     },
     .{
         // RA8FW-353: immutable 128 KiB USB-DFU MRAM bootloader linking ThreadX,
-        // USBX, ra8_dfu_device, ra8_dfu, fw_psa_crypto, ra8_rot_launch, ra8_rot,
+        // USBX, ra8_dfu_device, ra8_dfu, fw_crypto, ra8_rot_launch, ra8_rot,
         // and the trimmed p256-m TF-PSA-Crypto archive.
         .name = "dfu_bootloader",
         .dir = "examples/ek_ra8d2/hw_validated/hil/dfu_bootloader",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
-        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "fw_psa_crypto", "ra8_rot_launch", "ra8_rot" },
+        .libraries = &.{ "ra8_dfu_device", "ra8_dfu", "fw_crypto", "ra8_rot_launch", "ra8_rot" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .min_build_type = .relwithdebinfo,
@@ -61,7 +61,7 @@ pub const apps = [_]CrossApp{
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
-                "libs/fw_psa_crypto/inc",
+                "libs/fw_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
             .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
@@ -232,7 +232,7 @@ pub const apps = [_]CrossApp{
         .uses = &.{ "rtos_tx_compat", "levelx" },
         .threadx_heap = "SDRAM",
         .local = .{
-            .extra_sources = &.{"libs/ra8_levelx/src/lx_fs_backend.zig"},
+            .extra_sources = &.{"libs/ra8_wear_level/src/lx_fs_backend.zig"},
         },
     },
     .{

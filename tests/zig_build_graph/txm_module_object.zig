@@ -78,7 +78,7 @@ fn cModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Module {
 pub fn rootModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Module {
     const root = cModule(b, core, source);
     root.addImport("fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
-    root.addImport("fw_rpc_tx", b.dependency("fw_rpc_tx", .{}).module("fw_rpc_tx"));
+    root.addImport("fw_rpc_rtos", b.dependency("fw_rpc_rtos", .{}).module("fw_rpc_rtos"));
     root.addImport("fw_rtos", b.createModule(.{
         .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
         .target = b.resolveTargetQuery(core.zigQuery()),

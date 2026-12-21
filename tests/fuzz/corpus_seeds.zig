@@ -87,11 +87,11 @@ pub const fw_epub = [_][]const u8{
     @embedFile("corpus/fuzz_fw_epub/minimal.epub"),
 };
 
-pub const ra8_levelx = [_][]const u8{
-    @embedFile("corpus/fuzz_ra8_levelx/nor_block_hdr.bin"),
-    @embedFile("corpus/fuzz_ra8_levelx/nand_anchor.bin"),
-    @embedFile("corpus/fuzz_ra8_levelx/bbt_image.bin"),
-    @embedFile("corpus/fuzz_ra8_levelx/ecc_sector_518.bin"),
+pub const ra8_wear_level = [_][]const u8{
+    @embedFile("corpus/fuzz_ra8_wear_level/nor_block_hdr.bin"),
+    @embedFile("corpus/fuzz_ra8_wear_level/nand_anchor.bin"),
+    @embedFile("corpus/fuzz_ra8_wear_level/bbt_image.bin"),
+    @embedFile("corpus/fuzz_ra8_wear_level/ecc_sector_518.bin"),
 };
 
 pub const fw_fs = [_][]const u8{
@@ -122,7 +122,7 @@ test "all curated corpus seeds are non-empty" {
     const groups = .{
         fw_tls,     ra8_tcpip,   ra8_usb_core, ra8_ble_host,
         fw_deflate, fw_xz,       fw_webp_core, fw_imgdec_codec,
-        fw_ttf,     fw_reflow,   fw_epub,      ra8_levelx,
+        fw_ttf,     fw_reflow,   fw_epub,      ra8_wear_level,
         fw_fs,      ra8_c6proto, fw_npu,
     };
     inline for (groups) |g| {

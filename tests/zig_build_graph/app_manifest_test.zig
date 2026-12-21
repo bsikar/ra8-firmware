@@ -23,7 +23,7 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
         .uses = &.{ "threadx", "usbx", "netxduo", "levelx", "nimble", "mbedtls", "esp_hosted" },
         .libs = &.{ "ra8_io", "fw_fs", "ra8_board_ra8p1" },
         .zig_libraries = &.{"fw_core"},
-        .off_target_libs = &.{"fw_psa_crypto"},
+        .off_target_libs = &.{"fw_crypto"},
         .threadx_heap = "SDRAM",
         .mram_length = "512K",
         .boot_profile = "ns_usb_handoff",

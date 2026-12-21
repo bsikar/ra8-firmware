@@ -8,7 +8,7 @@
 //! them to the resident image as an application request; the resident image
 //! carries their messages across the mailbox block to CPU1's server module.
 //! Over them it runs an `fw_rpc` client on a `QueueTransport`, each queue
-//! bound through `fw_rpc_tx`'s module Api. It greets the server, calls `add`
+//! bound through `fw_rpc_rtos`'s module Api. It greets the server, calls `add`
 //! `shared.pass_calls` times, a tick apart, and reports each sum. Then it
 //! calls `fault`, which kills CPU1's module, and waits for CPU1's resident
 //! image to refuse that call in its place; it reports that as `gone`.
@@ -20,7 +20,7 @@
 
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_tx");
+const rpc_tx = @import("fw_rpc_rtos");
 const service = @import("service.zig");
 const shared = @import("shared.zig");
 const module = rpc_tx.module;

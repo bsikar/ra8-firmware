@@ -4,12 +4,12 @@
     .description = "On-silicon root-of-trust image verify (ECDSA-P256 via tf-psa-crypto)",
     .libs = .{
         "ra8_board_ek_ra8d2",
-        "fw_psa_crypto",
+        "fw_crypto",
         "ra8_rot",
     },
     .local = .{
         .include_dirs = .{
-            "libs/fw_psa_crypto/inc",
+            "libs/fw_crypto/inc",
             "libs/ra8_dfu/inc",
         },
         .defines = .{

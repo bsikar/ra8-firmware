@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `ra8_hal` RSIP-E50D & TRNG hardware acceleration backend hooks + bounded static
-//! key vault (`fw_psa_crypto` replacement) + RoT/DFU crypto adapter (`RA8FW-1637`).
+//! key vault (`fw_crypto` replacement) + RoT/DFU crypto adapter (`RA8FW-1637`).
 
 const std = @import("std");
 const c = @import("crypto.zig");
@@ -516,7 +516,7 @@ comptime {
     c.assertCryptoProvider(RsipHybridProvider);
 }
 
-/// Bounded static key vault replacing `fw_psa_crypto` TF-PSA-Crypto slots
+/// Bounded static key vault replacing `fw_crypto` TF-PSA-Crypto slots
 /// for secure boot, vault, OTA, and DFU (NASA Power of 10 Rule 3).
 pub const KeyVault = struct {
     pub const max_keys: usize = 16;

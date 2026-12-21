@@ -45,7 +45,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const psa_mod = b.dependency("fw_psa_crypto", .{ .target = target, .optimize = optimize }).module("fw_psa_crypto");
+    const psa_mod = b.dependency("fw_crypto", .{ .target = target, .optimize = optimize }).module("fw_crypto");
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -96,7 +96,7 @@ pub fn build(b: *std.Build) void {
         }
         abi.addImport("fw_core", core_mod);
         abi.addImport("ra8_hal", hal_mod);
-        abi.addImport("fw_psa_crypto", psa_mod);
+        abi.addImport("fw_crypto", psa_mod);
         abi.addImport("ra8_rot", rot_facade);
         root_module.addImport(b.fmt("{s}_api", .{unit.name}), abi);
 

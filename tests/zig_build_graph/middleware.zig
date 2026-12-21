@@ -235,7 +235,7 @@ pub const usbx = Middleware{
     .app_include_dirs = &.{},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_levelx`) in standalone mode.
+/// First-party Zig NOR wear-levelling (`ra8_wear_level`) in standalone mode.
 pub const levelx_standalone = Middleware{
     .name = "levelx_standalone",
     .soup_c_dirs = &.{},
@@ -249,10 +249,10 @@ pub const levelx_standalone = Middleware{
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_levelx", .artifact = "ra8_levelx_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_levelx`) over ThreadX and `ra8_xspi`.
+/// First-party Zig NOR wear-levelling (`ra8_wear_level`) over ThreadX and `ra8_xspi`.
 pub const levelx = Middleware{
     .name = "levelx",
     .soup_c_dirs = &.{},
@@ -274,9 +274,9 @@ pub const levelx = Middleware{
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_levelx", .artifact = "ra8_levelx_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
     .zig_sources = &.{.{
-        .path = "libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig",
+        .path = "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     }},
     .app_include_dirs = &.{},

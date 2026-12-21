@@ -302,7 +302,7 @@ if ((!selected_mode)) || [ "${RA8_PREWARM:-0}" = "1" ]; then
   mkdir -p "$prewarm_dir"
   prewarm_attempts="${RA8_PREWARM_ATTEMPTS:-4}"
   prewarm_timeout_s="${RA8_PREWARM_TIMEOUT_S:-180}"
-  for lib_rel in libs/if libs/fw_c6link libs/fw_fs libs/fw_psa_crypto libs/fw_tls; do
+  for lib_rel in libs/if libs/fw_c6link libs/fw_fs libs/fw_crypto libs/fw_tls; do
     if [ -f "$REPO_ROOT/$lib_rel/build.zig" ]; then
       lib_name="${lib_rel##*/}"
       prewarm_log="$LOG_DIR/prewarm-${lib_name}.log"

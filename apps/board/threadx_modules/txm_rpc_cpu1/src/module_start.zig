@@ -7,7 +7,7 @@
 //! It creates two ThreadX queues in its own memory, one each way, and hands
 //! them to the resident image as an application request. Over them it runs
 //! an `fw_rpc` client on a `QueueTransport`, each queue bound through
-//! `fw_rpc_tx`'s module Api, which reaches the kernel through the module's
+//! `fw_rpc_rtos`'s module Api, which reaches the kernel through the module's
 //! dispatcher. It greets the server, then calls `add` once a tick and
 //! reports each sum.
 //!
@@ -18,7 +18,7 @@
 
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");
-const rpc_tx = @import("fw_rpc_tx");
+const rpc_tx = @import("fw_rpc_rtos");
 const service = @import("service.zig");
 const module = rpc_tx.module;
 const ModuleQueue = rpc_tx.TxQueue(module.api);

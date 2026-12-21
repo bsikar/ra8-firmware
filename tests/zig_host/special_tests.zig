@@ -225,10 +225,10 @@ fn wireStorageSpecialSuites(
     }
 
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
-    const ra8_levelx = b.lazyDependency("ra8_levelx", .{ .target = ctx.target, .optimize = ctx.c_optimize }) orelse return count;
-    const lx_lib = ra8_levelx.artifact("ra8_levelx_lx");
-    const lx_fs_be_lib = ra8_levelx.artifact("ra8_lx_fs_backend");
-    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_levelx);
+    const ra8_wear_level = b.lazyDependency("ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.c_optimize }) orelse return count;
+    const lx_lib = ra8_wear_level.artifact("ra8_wear_level_lx");
+    const lx_fs_be_lib = ra8_wear_level.artifact("ra8_lx_fs_backend");
+    const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_wear_level);
 
     if (want_cs) {
         const mod = b.createModule(.{

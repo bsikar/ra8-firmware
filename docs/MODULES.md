@@ -103,21 +103,21 @@ static pool (NASA Power-of-10 Rule 3) and reports `ra8_err_t`.
 * Main entry points: `fw_tls_global_init()`, then the per-session
   open / handshake / send / recv calls.
 
-## fw_psa_crypto
+## fw_crypto
 
 First-party pure-Zig PSA Crypto API implementation (key-import / sign /
 verify / AEAD encrypt+decrypt / random) returning `ra8_err_t`. Pairs with
 the secure-side key vault exposed through `ra8_nsc_key_vault`.
 
-* Module: `libs/fw_psa_crypto/src/root.zig`
-* Main entry points: `fw_psa_crypto_init()`, `fw_psa_key_import()`,
+* Module: `libs/fw_crypto/src/root.zig`
+* Main entry points: `fw_crypto_init()`, `fw_psa_key_import()`,
   and the `fw_psa_aead_*` pair.
 
 ## fw_ota
 
 Over-the-air firmware update orchestrator: manifest fetch,
 slot management against the dual-bank Octo-SPI flash layout, signed
-image verification (delegated to `fw_psa_crypto`), and the secure-
+image verification (delegated to `fw_crypto`), and the secure-
 side commit veneer in `ra8_nsc_ota`.
 
 * Module: `libs/fw_ota/src/root.zig`

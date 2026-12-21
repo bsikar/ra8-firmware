@@ -5,6 +5,6 @@
     .libs = .{"fw_fs"},
     .threadx_heap = "SDRAM",
     .local = .{
-        .extra_sources = .{"libs/ra8_levelx/src/lx_fs_backend.zig"},
+        .extra_sources = .{"libs/ra8_wear_level/src/lx_fs_backend.zig"},
     },
 }

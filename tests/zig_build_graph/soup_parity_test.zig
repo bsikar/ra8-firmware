@@ -54,14 +54,14 @@ test "RA8FW-1472: usbx resolves to ra8_usb_core_compat archive, headers, and bri
     try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig"));
 }
 
-test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_levelx" {
+test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
     try std.testing.expect(containsStr(mw.levelx.requires, "rtos_tx_compat"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
     try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
-    try std.testing.expectEqualStrings("ra8_levelx_lx", mw.levelx_standalone.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("ra8_levelx_lx", mw.levelx.zig_archives[0].artifact);
-    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_levelx/src/lx_nor_driver_ra8_xspi.zig"));
+    try std.testing.expectEqualStrings("ra8_wear_level_lx", mw.levelx_standalone.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_wear_level_lx", mw.levelx.zig_archives[0].artifact);
+    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig"));
 }
 
 test "RA8FW-1474: nimble resolves to ra8_ble_host_compat archive and headers" {

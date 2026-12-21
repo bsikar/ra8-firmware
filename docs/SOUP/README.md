@@ -27,7 +27,7 @@ MIT-licensed Zig implementations under `libs/` and `apps/shared_libs/`:
 | litehtml | `apps/shared_libs/fw_reflow` (`RA8FW-1635`) | Retired |
 | NetX Duo | `libs/ra8_tcpip` | [retired/netxduo.md](retired/netxduo.md) |
 | USBX | `libs/ra8_usb_core` | [retired/usbx.md](retired/usbx.md) |
-| LevelX | `libs/ra8_levelx` | [retired/levelx.md](retired/levelx.md) |
+| LevelX | `libs/ra8_wear_level` | [retired/levelx.md](retired/levelx.md) |
 | Mbed TLS & TF-PSA-Crypto | `libs/fw_tls` | [retired/mbedtls.md](retired/mbedtls.md), [retired/tf-psa-crypto.md](retired/tf-psa-crypto.md) |
 | Apache NimBLE | `libs/ra8_ble_host` | [retired/nimble.md](retired/nimble.md) |
 | esp-hosted host & protobuf-c | `libs/ra8_c6proto` | [retired/esp-hosted-host.md](retired/esp-hosted-host.md) |

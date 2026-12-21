@@ -432,9 +432,9 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
     try std.testing.expectEqual(@as(usize, 0), extra_srcs_app.extra_srcs.len);
 
     // ra8_dfu stays outside LIBS (linked via ra8_link_zig_library_for_cpu),
-    // while fw_psa_crypto, ra8_rot_launch, and ra8_rot moved into LIBS.
+    // while fw_crypto, ra8_rot_launch, and ra8_rot moved into LIBS.
     try std.testing.expect(!sources.declaresLibrary(extra_srcs_app, "ra8_dfu"));
-    try std.testing.expect(sources.declaresLibrary(extra_srcs_app, "fw_psa_crypto"));
+    try std.testing.expect(sources.declaresLibrary(extra_srcs_app, "fw_crypto"));
 
     // No other app in the table names any, so the keyword was dead code in the
     // graph until this app arrived.
@@ -651,16 +651,16 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
     // anyway both halves compile and the difference is silent. See
     // cross_sources.off_target_define for the measurement of both.
     try std.testing.expectEqual(@as(usize, 1), off_target_app.off_target_libs.len);
-    try std.testing.expectEqualStrings("fw_psa_crypto", off_target_app.off_target_libs[0]);
+    try std.testing.expectEqualStrings("fw_crypto", off_target_app.off_target_libs[0]);
     try std.testing.expectEqualStrings("-DRA8_OFF_TARGET", sources.off_target_define);
 
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/fw_psa_crypto/src/fw_psa_crypto.c",
+        "libs/fw_crypto/src/fw_crypto.c",
     ));
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/fw_psa_crypto/src/fw_psa_crypto_fake.c",
+        "libs/fw_crypto/src/fw_crypto_fake.c",
     ));
     // Its own main.c, a universal unit and a unit of the board it names in
     // LIBS all stay at the ordinary bar.
@@ -683,7 +683,7 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
         if (std.mem.eql(u8, app.name, off_target_app.name)) continue;
         try std.testing.expect(!sources.isOffTargetSource(
             app,
-            "libs/fw_psa_crypto/src/fw_psa_crypto.c",
+            "libs/fw_crypto/src/fw_crypto.c",
         ));
     }
 }

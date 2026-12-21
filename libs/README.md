@@ -113,11 +113,11 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `fw_num` | portable | no library imports |
 | `fw_ota` | portable | fw_core, fw_update |
 | `fw_power_profile` | portable | fw_core only |
-| `fw_psa_crypto` | portable | fw_core only |
+| `fw_crypto` | portable | fw_core only |
 | `ra8_rot` | RA8-only | binds ra8_hal ARC/extra-MRAM/RSIP primitives directly |
 | `ra8_rot_launch` | RA8-only | root launch gate binds ra8_dfu directly |
 | `fw_rpc` | portable | no import edges; transport arrives as injected vtables |
-| `fw_rpc_tx` | portable | no import edges; transport arrives as injected vtables |
+| `fw_rpc_rtos` | portable | no import edges; transport arrives as injected vtables |
 | `ra8_sdfont` | RA8-only | card/SPI bring-up binds ra8_hal SCI Simple-SPI and PFS routing |
 | `ra8_sdmmc_spi` | RA8-only | built-in SCI Simple-SPI factory binds ra8_hal PFS and SCI-SPI |
 | `fw_secure_app` | portable | fw_core only |
@@ -162,7 +162,7 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `ra8_target_model` | RA8-only | RA8 memory-map and chip register model |
 | `ra8_ble_host` | RA8-only | BLE host stack over ra8_hal/inc |
 | `ra8_c6proto` | RA8-only | ESP-Hosted RA8 SPI/GPIO/board pins over fw_c6link wire headers |
-| `ra8_levelx` | RA8-only | LevelX NOR driver over ra8_board_* XSPI |
+| `ra8_wear_level` | RA8-only | NOR/NAND flash wear-leveling driver over ra8_board_* XSPI |
 | `fw_npu` | portable | pure-Zig Ethos-U55 command stream & Vela parser |
 | `fw_rtos` | portable | freestanding RTOS kernel; ARMv8-M SCS/MPU MMIO allowed |
 | `ra8_tcpip` | RA8-only | NetX Duo driver over ra8_io / ra8_hal Ethernet |

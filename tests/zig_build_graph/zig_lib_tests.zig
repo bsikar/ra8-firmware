@@ -33,7 +33,7 @@ const zig_only_test_deps = [_][]const u8{
     "fw_ftl",
     "ra8_box_pair_zig",
     "fw_npu",
-    "ra8_levelx",
+    "ra8_wear_level",
     "fw_tls",
     "ra8_c6proto",
 };

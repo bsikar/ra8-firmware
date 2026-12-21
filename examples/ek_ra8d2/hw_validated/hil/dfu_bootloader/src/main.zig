@@ -219,7 +219,7 @@ extern fn ra8_flash_init(cfg: *const ra8_flash_cfg_t) ra8_err_t;
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_wdt_init(cfg: *const ra8_wdt_cfg_t) ra8_err_t;
 extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) void;
-extern fn fw_psa_crypto_init() ra8_err_t;
+extern fn fw_crypto_init() ra8_err_t;
 extern fn fw_psa_key_import(out_key: *?*anyopaque, attr: *const fw_psa_key_attr_t, data: [*]const u8, len: usize) ra8_err_t;
 extern fn fw_psa_verify_hash(key: ?*anyopaque, alg: u16, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) ra8_err_t;
 extern fn fw_psa_key_destroy(key: ?*anyopaque) ra8_err_t;
@@ -447,7 +447,7 @@ fn blc_setup_or_halt() void {
     const flash_cfg = ra8_flash_cfg_t{ .mrcfreq_mhz = k_blc_mrcfreq_mhz, .mrefreq_mhz = k_blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
     if (ra8_flash_init(&flash_cfg) != k_ra8_ok) blc_panic_halt();
     mbedtls_memory_buffer_alloc_init(&s_blc_psa_heap, s_blc_psa_heap.len);
-    if (fw_psa_crypto_init() != k_ra8_ok) blc_panic_halt();
+    if (fw_crypto_init() != k_ra8_ok) blc_panic_halt();
     if (decrypt.blc_decrypt_crypto_attach() != k_ra8_ok) blc_panic_halt();
     blc_route_usb_or_halt();
 }
