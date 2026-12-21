@@ -13,7 +13,7 @@ specific board), and it is the path that can program MRAM.
 the whole point if you cannot install the SEGGER package. It attaches and
 debugs, but read the MRAM limitation below before relying on it to flash.
 
-**ra8-emulator GDB RSP & browser workbench.** `tools/ra8_emulator` exposes a
+**ra8-emulator GDB RSP & browser workbench.** `ra8-emulator` exposes a
 built-in GDB remote stub (`ra8_emulator app.elf --gdb <port>`, with each core as
 a thread), an interactive terminal debugger (`--debug`), and the Angular browser
 workbench (`just apps::emulator::serve`).

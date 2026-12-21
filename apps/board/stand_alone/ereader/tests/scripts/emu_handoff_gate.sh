@@ -14,7 +14,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 APP_DIR="${ROOT}/apps/board/stand_alone/ereader"
-EMU="${RA8_EMULATOR:-${ROOT}/tools/ra8_emulator/zig-out/bin/ra8_emulator}"
+EMU="${RA8_EMULATOR:-$(/bin/bash -p "${ROOT}/scripts/emu/resolve_emulator.sh")}"
 
 if [[ ! -x "${EMU}" ]] && command -v ra8_emulator >/dev/null 2>&1; then
   EMU="$(command -v ra8_emulator)"

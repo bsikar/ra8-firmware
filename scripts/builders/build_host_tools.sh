@@ -32,11 +32,6 @@ list_tools() {
 
 build_one() {
   local dir="$1" name="${1##*/}"
-  if [ "$name" = ra8_emulator ] && [ ! -f "$dir/build.zig" ]; then
-    echo "tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
-    echo "Run 'git submodule update --init --recursive tools/ra8_emulator' and retry." >&2
-    return 1
-  fi
   echo "==> Building tools/$name"
   if [ -f "$dir/build.zig" ]; then
     # Built through the Zig graph, installing its binary under build/bin/.

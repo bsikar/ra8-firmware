@@ -30,7 +30,7 @@ learning workloads, and records the current silicon-validation boundary.
      and `RA8_HAS_NPUCLK`, which are enabled only when building with
      `-DRA8_DEVICE_RA8P1` (`tests/zig_build_graph/device.zig` or an `ra8p1` board
      entry in `tests/zig_build_graph/app_table.zig`).
-   - `tools/ra8_emulator` mirrors this separation: the default RA8D2 profile
+   - `ra8-emulator` mirrors this separation: the default RA8D2 profile
      leaves the `0x40140000` NPU window unmapped, while `--part ra8p1` (alias
      `--device ra8p1`) exposes the Ethos-U55 APB registers and command-stream
      executor.
@@ -102,7 +102,7 @@ Under `examples/ra8p1_foundation/`:
 
 ### 4.1 What Is Validated Today
 
-- **Functional Vela command-stream and MVE ISA parity:** The `tools/ra8_emulator`
+- **Functional Vela command-stream and MVE ISA parity:** The `ra8-emulator`
   Ethos-U55 and ARMv8.1-M MVE execution engines are cross-validated against
   physical **HX6538 (Cortex-M55 + Ethos-U55-64)** silicon goldens covering
   14 Vela 5.3.0 int8 kernels and 20 MVE instruction groups (including MVE T2

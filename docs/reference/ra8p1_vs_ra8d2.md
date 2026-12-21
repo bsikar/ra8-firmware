@@ -291,7 +291,7 @@ correction:
   ECC-initialize before the first read of those blocks. That audit has not been
   done.
 - 64 KB is what `ra8_emulator` maps (`k_dtcm_end == 0x20010000` in
-  `tools/ra8_emulator/inc/emu_memmap.h`), so expanding the linker region without
+  `inc/emu_memmap.h` in `bsikar/ra8-emulator`), so expanding the linker region without
   the emulator would silently split host and target behaviour.
 - The HIL-validated images under `examples/ek_ra8d2/hw_validated/` were all
   linked against the 64 KB windows. Re-linking them is a re-validation, which

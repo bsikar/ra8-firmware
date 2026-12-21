@@ -38,9 +38,9 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
         "VERSION",
         "build.zig",
         "build.zig.zon",
+        "ci/ci-config.json",
         "justfile",
         "pyproject.toml",
-        "tools/ra8_emulator",
         "uv.lock",
     }
 )
@@ -54,7 +54,6 @@ FULL_PREFIXES: tuple[str, ...] = (
     "scripts/ci/",
     "scripts/emu/",
     "libs/ra8_soc/",
-    "tools/ra8_emulator/",
     "tools/zig_build/",
 )
 SHARED_TEST_HARNESS_PREFIXES: tuple[str, ...] = (

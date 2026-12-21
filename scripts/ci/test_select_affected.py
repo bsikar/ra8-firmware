@@ -131,7 +131,7 @@ class SyntheticGraphTests(unittest.TestCase):
             "build.zig.zon",
             "scripts/builders/all_examples.sh",
             "scripts/emu/smoke_apps.sh",
-            "tools/ra8_emulator",
+            "ci/ci-config.json",
             ".github/workflows/ci.yml",
             "just/apps.just",
             "justfile",

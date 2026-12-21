@@ -71,7 +71,7 @@ LANGUAGE_EXCLUDED_PREFIXES = {
 #
 # This used to be thirteen copies of the substring ``"/build/"``, one per
 # checker, and the substring is the defect. ``"/build/" in path`` cannot
-# tell ``tools/ra8_emulator/build/`` -- genuine CMake output -- from a first-party
+# tell ``external/build/`` -- genuine third-party output -- from a first-party
 # source directory that happens to be called ``build``. When the scripts/
 # reorganisation created ``scripts/build/``, every file in it  # PATHREF-OK: reorg
 # became invisible to shellcheck, shfmt and the rest, while every gate still

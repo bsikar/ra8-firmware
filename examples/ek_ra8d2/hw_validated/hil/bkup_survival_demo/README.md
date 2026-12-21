@@ -26,7 +26,7 @@ On Boot 1 (`cause != k_ra8_reset_cause_software`), the demo verifies words
 On Boot 2 (`k_ra8_reset_cause_software`), it observes the retained sentinel,
 increments `boot=2`, and emits `bkup: rw=ok survived=Y boot=2` at 1 Hz.
 
-`tools/ra8_emulator` also models `PRCR.PRC1` gating and retains `VBTBKRn`
+`ra8_emulator` also models `PRCR.PRC1` gating and retains `VBTBKRn`
 across `AIRCR.SYSRESETREQ`, matching EK-RA8D2 silicon across both boots.
 
 ## Registers (HUM R01UH1065EJ0130 Rev.1.30)

@@ -32,7 +32,7 @@ The completion IRQ is deliberately left masked: the registered slot plus `DTCE`
 still activate the DTC, and taking the interrupt would let the completion ISR
 write `DTCSTS` while the copy is still in flight.
 
-`tools/ra8_emulator` does model the DTC engine and really moves the bytes, so
+`ra8_emulator` does model the DTC engine and really moves the bytes, so
 the whole `ra8_dtc` + ELC path runs off-target -- but its memory is byte-exact
 and it models no L1 D-cache, so the poll falls through on its first iteration.
 The hazard this app guards against is observable only on silicon.

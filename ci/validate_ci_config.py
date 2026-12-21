@@ -12,8 +12,6 @@ import json
 import os
 import re
 import shlex
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -169,10 +167,9 @@ def _validate_emulator_section(emu: object) -> dict[str, object]:
     if not isinstance(emu, dict):
         _fail("'emulator' must be an object")
     commit = emu.get("commit")
-    if commit is not None:
-        if not isinstance(commit, str) or not COMMIT_SHA_RE.match(commit):
-            _fail(f"emulator.commit must be null or 40-hex SHA, got {commit!r}")
-        commit = commit.lower()
+    if not isinstance(commit, str) or not COMMIT_SHA_RE.match(commit):
+        _fail(f"emulator.commit must be a 40-hex SHA, got {commit!r}")
+    commit = commit.lower()
     force_recompile = emu.get("force_recompile", False)
     if not isinstance(force_recompile, bool):
         _fail("emulator.force_recompile must be a boolean")
@@ -803,31 +800,6 @@ def validate_ci_config(config_path: Path, repo_root: Path) -> dict[str, object]:
     }
 
 
-def read_submodule_commit(repo_root: Path) -> str:
-    """Read the pinned commit SHA for tools/ra8_emulator from git index/HEAD or submodule."""
-    git_bin = shutil.which("git") or "git"
-    for cmd in (
-        [git_bin, "-C", str(repo_root), "ls-tree", "HEAD", "tools/ra8_emulator"],
-        [git_bin, "-C", str(repo_root), "ls-files", "--stage", "tools/ra8_emulator"],
-    ):
-        res = subprocess.run(cmd, capture_output=True, text=True, check=False)  # noqa: S603 -- fixed git command
-        if res.returncode == 0 and res.stdout.strip():
-            for token in res.stdout.strip().split():
-                if COMMIT_SHA_RE.match(token):
-                    return token.lower()
-    sub_dir = repo_root / "tools" / "ra8_emulator"
-    if (sub_dir / ".git").exists():
-        res = subprocess.run(  # noqa: S603 -- fixed git command
-            [git_bin, "-C", str(sub_dir), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if res.returncode == 0 and COMMIT_SHA_RE.match(res.stdout.strip()):
-            return res.stdout.strip().lower()
-    _fail("unable to resolve tools/ra8_emulator submodule commit SHA")
-
-
 def resolve_emulator_config(
     config_path: Path,
     repo_root: Path,
@@ -842,11 +814,11 @@ def resolve_emulator_config(
     if not isinstance(raw_emu, dict):
         _fail("invalid emulator config")
     emu = dict(raw_emu)
-    submodule_commit = read_submodule_commit(repo_root)
+    pinned_commit = str(emu["commit"])
 
     if commit_override is not None and commit_override != "":
         if commit_override.strip().lower() == "submodule":
-            emu["commit"] = None
+            emu["commit"] = pinned_commit
         elif not COMMIT_SHA_RE.match(commit_override.strip()):
             _fail(f"invalid emulator commit override: {commit_override!r}")
         else:
@@ -858,11 +830,11 @@ def resolve_emulator_config(
     if cache_url_override is not None and cache_url_override != "":
         emu["cache_url"] = _validate_cache_url(cache_url_override, field="cache_url override")
 
-    target_commit = str(emu["commit"] or submodule_commit)
+    target_commit = str(emu["commit"])
     return {
         "commit": target_commit,
-        "custom_commit": emu["commit"] is not None and emu["commit"] != submodule_commit,
-        "submodule_commit": submodule_commit,
+        "custom_commit": target_commit != pinned_commit,
+        "pinned_commit": pinned_commit,
         "force_recompile": bool(emu["force_recompile"]),
         "cache_url": str(emu["cache_url"]),
     }

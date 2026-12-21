@@ -4,7 +4,7 @@
 # SHEBANG-SECURITY: -p blocks BASH_ENV and exported-function startup injection.
 #
 # eil_all.sh -- EIL (emulator-in-the-loop): run every HIL app in the
-# tools/ra8_emulator HEADLESS and verify the SAME per-app hil.conf
+# ra8_emulator HEADLESS and verify the SAME per-app hil.conf
 # expectations the real-hardware suite (scripts/hil/all.sh) checks -- with NO
 # board attached. It is the hardware-free mirror of hil_all.sh, fast enough to
 # gate every push in CI.
