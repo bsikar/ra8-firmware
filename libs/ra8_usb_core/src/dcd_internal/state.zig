@@ -126,9 +126,7 @@ pub const DcdDiag = extern struct {
     chg_state_configured: u32 = 0,
 };
 
-// ---------------------------------------------------------------------------
 // Exported bridge singleton and JLink diagnostic state
-// ---------------------------------------------------------------------------
 
 pub export var g_syscfg_after_dcd_init: u16 = 0;
 pub export var g_lpsts_after_dcd_init: u16 = 0;

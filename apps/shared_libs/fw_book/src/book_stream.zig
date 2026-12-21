@@ -9,10 +9,6 @@
 //! stylesheets, images and pool tiling) plus the body CRC, all through the
 //! bounded caller scratch. Validation neither maps the source nor
 //! allocates memory.
-//!
-//! The five C ABI symbols (book_validate_stream_strict and the four
-//! `priv_book_stream_validate_*` seams are exported from `libfw_book.a` for
-//! host test suites and `book_chunked_validate.zig`.
 
 const std = @import("std");
 pub const wire = @import("book_stream_wire.zig");
@@ -73,8 +69,6 @@ const StreamValidate = wire.StreamValidate;
 /// seam the strict validator streams through.
 const VsourceReadFn = *const fn (?*anyopaque, u64, [*]u8, u32) callconv(.c) ra8_err_t;
 
-/// The shared incremental CRC-32/ISO-HDLC from book.c, which stays C as the
-/// shared header parser (book pins the 0xCBF43926 check value).
 /// Decode one little-endian 16-bit field from two bytes.
 fn le16(raw: []const u8) u16 {
     return @as(u16, raw[0]) | (@as(u16, raw[1]) << 8);

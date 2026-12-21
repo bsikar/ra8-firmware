@@ -47,9 +47,7 @@ pub const limits = struct {
     pub const extent_max: i32 = 32767;
 };
 
-// ---------------------------------------------------------------------------
 // fw_box, linked from the sibling archive through its published C ABI.
-// ---------------------------------------------------------------------------
 
 /// Box-tree sentinels of `fw_box.h` (`fw_box_const_t`).
 pub const box = struct {
@@ -123,9 +121,7 @@ comptime {
     if (@backingInt(Axis.row) != 1) @compileError("fw_widget_axis_t row value");
 }
 
-// ---------------------------------------------------------------------------
 // Pure geometry.
-// ---------------------------------------------------------------------------
 
 /// True when a rect covers no pixels. Such a rect is the identity of
 /// `rectUnion`, so a damage accumulator can start at all-zero.
@@ -176,9 +172,7 @@ pub fn measuredExtent(wg: *Widget, axis: Axis, avail_w: i32, avail_h: i32) i16 {
     return @intCast(ext);
 }
 
-// ---------------------------------------------------------------------------
 // Published C ABI.
-// ---------------------------------------------------------------------------
 
 /// Build the box tree a stack lays out through: one container, then one leaf
 /// per visible widget carrying its `fixed` / `flex`. A visible widget pinning

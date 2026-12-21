@@ -52,9 +52,7 @@ fn refuseNull(message: [*:0]const u8) u16 {
     return impl.err.null_ptr;
 }
 
-// =============================================================================
 // Shared mutable module state (ABI: declared extern in fw_ota_internal.h)
-// =============================================================================
 
 /// `g_ra8_ota_state`: single-byte cooperative state machine value.
 pub export var g_ra8_ota_state: u8 = impl.state.idle;
@@ -69,9 +67,7 @@ pub export var g_ra8_ota_initialized: bool = false;
 /// the download pass and the re-hash pass.
 pub export var g_ra8_ota_buf: [@as(usize, impl.chunk_bytes)]u8 = @splat(0);
 
-// -----------------------------------------------------------------------------
 // TU-private statics: these were `static` in fw_ota.c and stay unexported.
-// -----------------------------------------------------------------------------
 
 /// Cached decoded manifest from the most recent check.
 var s_manifest: impl.Manifest = std.mem.zeroes(impl.Manifest);
@@ -93,9 +89,7 @@ pub fn pipelineState() *const ota_pl.State {
     return &s_pipeline;
 }
 
-// =============================================================================
 // State transitions
-// =============================================================================
 
 /// `priv_ota_set_state`: latch the state plus the last error, then fan the
 /// snapshot out to the caller's progress callback when one is registered.
@@ -113,9 +107,7 @@ pub fn priv_ota_set_state(new_state: u8, e: u16) callconv(.c) void {
     }
 }
 
-// =============================================================================
 // Networking helpers
-// =============================================================================
 
 /// `internal_drain`: accumulate up to `cap` bytes, stopping at EOF. The
 /// iteration bound is the C's `cap + 1U`, so it wraps where the C's would.
@@ -162,9 +154,7 @@ fn fetchManifestPayload(out_got: *u32) u16 {
     return impl.err.ok;
 }
 
-// =============================================================================
 // Public API: lifecycle
-// =============================================================================
 
 pub export fn fw_ota_init(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
     if (g_ra8_ota_initialized) return impl.err.invalid_state;
@@ -201,9 +191,7 @@ pub export fn fw_ota_get_state() callconv(.c) u8 {
     return g_ra8_ota_state;
 }
 
-// =============================================================================
 // Public API: manifest check
-// =============================================================================
 
 pub export fn fw_ota_check_for_update(out_manifest_or_null: ?*impl.Manifest) callconv(.c) u16 {
     if (!g_ra8_ota_initialized) return impl.err.not_initialized;
@@ -229,9 +217,7 @@ pub export fn fw_ota_check_for_update(out_manifest_or_null: ?*impl.Manifest) cal
     return impl.err.ok;
 }
 
-// =============================================================================
 // Public API: download
-// =============================================================================
 
 /// `internal_download_chunk`: drain one chunk, stream-hash raw payloads, and
 /// push bytes through `s_pipeline.session` stage storage.
@@ -343,9 +329,7 @@ pub export fn fw_ota_download_to_inactive_bank(
     return impl.err.ok;
 }
 
-// =============================================================================
 // Public API: verify (shared fw_update pipeline)
-// =============================================================================
 
 pub export fn fw_ota_verify_signature(
     manifest_or_null: ?*const impl.Manifest,
@@ -414,9 +398,7 @@ pub export fn fw_ota_verify_signature(
     return impl.err.ok;
 }
 
-// =============================================================================
 // Public API: commit and the step driver
-// =============================================================================
 
 pub export fn fw_ota_commit_and_reboot() callconv(.c) u16 {
     if (!g_ra8_ota_initialized) return impl.err.not_initialized;
@@ -472,9 +454,7 @@ pub export fn fw_ota_run_full_update() callconv(.c) u16 {
     return s_last_err;
 }
 
-// =============================================================================
 // Weak system-reset hook
-// =============================================================================
 //
 // The weak default lives in `src/reset_hook.zig`, its own translation unit, so
 // a strong definition in the image (or in `tests/misc/src/test_ra8_ota.c`)

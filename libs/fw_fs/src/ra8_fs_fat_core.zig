@@ -14,7 +14,7 @@
 //! allocation: state lives in the mount and the allocator-state module.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");
 

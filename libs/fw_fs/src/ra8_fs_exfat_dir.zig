@@ -25,13 +25,13 @@
 //! entries of a NoFatChain run invalid, and the ones left behind here read as
 //! 0 -- not end-of-chain -- so a FAT-following walk would step into cluster 0.
 //!
-//! Cross-module calls go via `standalone_fs_h.zig`: the set lookup, entry-set drop
+//! Cross-module calls go via `fs_api.zig`: the set lookup, entry-set drop
 //! and cluster freeing are the mutate ABI's exports, the cursor machinery the
 //! read ABI's, the bitmap and slot work the write ABI's, and the sector
 //! primitives the prim ABI's.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_alloc = @import("ra8_fs_alloc.zig");
 const fs_exfat_hash = @import("ra8_fs_exfat_hash.zig");
 const fs_exfat_mutate = @import("ra8_fs_exfat_mutate.zig");

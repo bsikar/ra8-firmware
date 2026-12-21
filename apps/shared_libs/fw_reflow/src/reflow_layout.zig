@@ -18,7 +18,6 @@
 //! the vendored stb_truetype implementation TU remains C and is linked by
 //! CMake.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

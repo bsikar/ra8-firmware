@@ -159,9 +159,7 @@ comptime {
     std.debug.assert(@sizeOf(Progress) == 16);
 }
 
-// =============================================================================
 // The two promoted MC/DC predicates
-// =============================================================================
 
 /// `(c >= lo) && (c <= hi)`, judged with the platform's own `char` signedness.
 pub fn charInRange(c: c_char, lo: c_char, hi: c_char) bool {
@@ -174,9 +172,7 @@ pub fn downloadStateInvalid(state_idle_val: u32, state_downloading_val: u32, sta
     return (state_val != state_idle_val) and (state_val != state_downloading_val);
 }
 
-// =============================================================================
 // string.h replacements, C semantics, indices instead of pointers
-// =============================================================================
 
 pub fn strLen(s: [*:0]const u8) usize {
     var n: usize = 0;
@@ -209,9 +205,7 @@ pub fn strStr(haystack: [*:0]const u8, needle: [*:0]const u8) ?usize {
     }
 }
 
-// =============================================================================
 // JSON / hex scanning
-// =============================================================================
 
 /// `internal_json_str`: copy the quoted value that follows `key` into `dst`,
 /// NUL-terminated. `dst.len` is the C's `cap`.
@@ -282,9 +276,7 @@ pub fn hexDecode(in: [*:0]const u8, out: []u8) u32 {
     return bytes;
 }
 
-// =============================================================================
 // Configuration / manifest gates
-// =============================================================================
 
 /// `internal_validate_cfg_flash`'s two numeric gates, both invalid_arg.
 pub fn bankSizeStatus(bank_size_bytes: u32) u16 {
@@ -306,13 +298,11 @@ pub fn manifestUrlEmpty(first_byte: u8) bool {
     return first_byte == 0;
 }
 
-// =============================================================================
 // Orchestration / verify predicates and arithmetic
 //
 // The state machine itself lives in the ABI membrane (it mutates the module
 // statics the C suites poke); everything here is the pure decision material
 // that used to sit inline in `fw_ota.c` / `fw_ota_verify.c`.
-// =============================================================================
 
 /// `k_ra8_ota_manifest_max_bytes - 1U`: the drain cap the manifest fetch uses,
 /// leaving room for the NUL the JSON scanners need.

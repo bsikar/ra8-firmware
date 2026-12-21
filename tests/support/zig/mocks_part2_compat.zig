@@ -15,9 +15,7 @@ const std = @import("std");
 pub const common = @import("hal_mocks_common_compat");
 pub const soc = @import("soc_ra8");
 
-// ============================================================================
 // Re-exports from hal_mocks_common_compat
-// ============================================================================
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -324,9 +322,7 @@ pub const k_ra8_core_dcb_base_addr = common.k_ra8_core_dcb_base_addr;
 pub const k_ra8_core_scs_ns_base_addr = common.k_ra8_core_scs_ns_base_addr;
 pub const k_ra8_core_scb_ns_base_addr = common.k_ra8_core_scb_ns_base_addr;
 
-// ============================================================================
 // Re-exports from soc_ra8 (register structs, bit masks, accessors)
-// ============================================================================
 
 // ---- soc.cgc ---------------------------------------------------------------
 pub const ra8_plodiv_t = soc.cgc.ra8_plodiv_t;
@@ -397,9 +393,7 @@ pub const ra8_ssie = soc.ssie.ra8_ssie;
 pub const k_ra8_syscfg_bit_dprpu = soc.usb.k_ra8_syscfg_bit_dprpu;
 pub const ra8_usb_fs = soc.usb.ra8_usb_fs;
 
-// ============================================================================
 // fw_ui / fw_box / fw_gfx / fw_widget / fw_app
-// ============================================================================
 
 pub const fw_ui_rect_t = extern struct {
     x: i32 = 0,
@@ -607,9 +601,7 @@ pub extern fn fw_app_count(reg: [*c]const fw_app_registry_t, out_count: [*c]u16)
 pub extern fn fw_app_at(reg: [*c]const fw_app_registry_t, idx: u16, out_app: [*c][*c]fw_app_t) callconv(.c) ra8_err_t;
 pub extern fn fw_app_uninstall(reg: [*c]fw_app_registry_t, id: u16) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // fw_mem (arena, slab, keycache, tile_cache, vmem, vmem_stream, vsource)
-// ============================================================================
 
 pub const fw_arena_t = extern struct {
     base: [*c]u8 = null,
@@ -793,9 +785,7 @@ pub extern fn ra8_vsource_add_paged(
 ) callconv(.c) ra8_err_t;
 pub extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, frame: [*c]u8, frame_bytes: u32) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // fw_modem_at / fw_ota / fw_power_profile / fw_crypto / fw_touch_cal / fw_wifi
-// ============================================================================
 
 pub const fw_modem_at_io_t = extern struct {
     tx_byte: ?*const fn (?*anyopaque, u8) callconv(.c) ra8_err_t = null,
@@ -1038,9 +1028,7 @@ pub const fw_wifi_t = extern struct {
     mac_valid: bool = false,
 };
 
-// ============================================================================
 // fw_fs & ra8_io
-// ============================================================================
 
 pub const ra8_fs_mode_t = u8;
 pub const k_ra8_fs_mode_read: ra8_fs_mode_t = 0;
@@ -1190,9 +1178,7 @@ pub extern fn ra8_io_vfs_mount(name: [*c]const u8, mount: [*c]ra8_fs_mount_t) ca
 pub extern fn ra8_io_vfs_unmount(name: [*c]const u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_vfs_open(path: [*c]const u8, mode: ra8_fs_mode_t, out_file: [*c][*c]ra8_fs_file_t) callconv(.c) ra8_err_t;
 
-// ============================================================================
 // ra8_board_ek_ra8d2 / ra8_gpio_constants / ra8_port_utils / ra8_mpu / ra8_nsc / ra8_scb
-// ============================================================================
 
 pub const ra8_board_led_id_t = u8;
 pub const k_ra8_board_led1: ra8_board_led_id_t = 0;
@@ -1300,9 +1286,7 @@ pub extern fn ra8_scb_get_vtor() callconv(.c) usize;
 pub extern fn ra8_scb_trace_enabled() callconv(.c) bool;
 pub extern fn ra8_scb_trace_enable() callconv(.c) void;
 
-// ============================================================================
 // ra8_hal peripheral drivers
-// ============================================================================
 
 // ---- ra8_canfd -------------------------------------------------------------
 pub const ra8_canfd_frame_t = extern struct {

@@ -15,9 +15,7 @@ comptime {
     _ = @import("host_box_shims.zig");
 }
 
-// ---------------------------------------------------------------------------
 // Substitutes for the sibling archives.
-// ---------------------------------------------------------------------------
 
 var last_log: ?[*:0]const u8 = null;
 
@@ -82,9 +80,7 @@ fn resetSubstitutes() void {
     add_fails_at = null;
 }
 
-// ---------------------------------------------------------------------------
 // Widget fixtures.
-// ---------------------------------------------------------------------------
 
 var renders: u32 = 0;
 var rendered: [8]u16 = @splat(0);
@@ -146,9 +142,7 @@ fn reset() void {
     measure_answer_h = 0;
 }
 
-// ---------------------------------------------------------------------------
 // rectUnion / rectEmpty.
-// ---------------------------------------------------------------------------
 
 test "a rect with no width and no height is the union identity" {
     const empty: abi.Rect = .{ .x = 5, .y = 5, .w = 0, .h = 0 };
@@ -199,9 +193,7 @@ test "visibleCount counts only the visible widgets" {
     try std.testing.expectEqual(0, abi.visibleCount(&[_]abi.Widget{}));
 }
 
-// ---------------------------------------------------------------------------
 // measuredExtent.
-// ---------------------------------------------------------------------------
 
 test "a flexing widget is never measured" {
     reset();
@@ -264,9 +256,7 @@ test "a widget that asks for nothing usable keeps its flex sizing" {
     try std.testing.expectEqual(0, abi.measuredExtent(&w, .col, 100, 100));
 }
 
-// ---------------------------------------------------------------------------
 // layout_stack.
-// ---------------------------------------------------------------------------
 
 test "layout_stack refuses a null widget array, frame or scratch" {
     reset();
@@ -490,9 +480,7 @@ test "a stack of no widgets still lays its container out" {
     try std.testing.expectEqual(1, layout_calls);
 }
 
-// ---------------------------------------------------------------------------
 // dispatch.
-// ---------------------------------------------------------------------------
 
 fn touchAt(x: i32, y: i32) abi.Event {
     return .{ .kind = .touch, .reserved = 0, .button_id = 0, .x = x, .y = y };
@@ -627,9 +615,7 @@ test "hidden widgets and widgets with no input callback are skipped" {
     try std.testing.expectEqual(0, inputs);
 }
 
-// ---------------------------------------------------------------------------
 // invalidate.
-// ---------------------------------------------------------------------------
 
 test "invalidate refuses a null widget" {
     reset();
@@ -669,9 +655,7 @@ test "a stronger hint upgrades the one already asked for" {
     try std.testing.expectEqual(@backingInt(abi.Refresh.quality), w.refresh);
 }
 
-// ---------------------------------------------------------------------------
 // damage.
-// ---------------------------------------------------------------------------
 
 test "damage refuses any null out parameter" {
     reset();
@@ -779,9 +763,7 @@ test "a clean widget's hint is ignored however strong it is" {
     try std.testing.expectEqual(abi.Refresh.fast, hint);
 }
 
-// ---------------------------------------------------------------------------
 // render_dirty.
-// ---------------------------------------------------------------------------
 
 test "render_dirty refuses a null array only when it is asked to walk one" {
     reset();

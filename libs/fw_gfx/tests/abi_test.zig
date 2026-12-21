@@ -445,9 +445,7 @@ test "a padded surface clears only its visible pixels" {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Packed gray4 loupe zoom blit
-// ---------------------------------------------------------------------------
 
 /// Pack `levels` (one 0x0..0xF gray level per pixel, row-major) two per byte,
 /// even flat index in the high nibble, which is the reader's native format.
@@ -679,9 +677,7 @@ test "blit_gray4_zoom takes the per-pixel path on a non-RGB565 surface" {
     try std.testing.expectEqual(impl.grayToColor(0xCC), s.at(1, 0));
 }
 
-// ---------------------------------------------------------------------------
 // Opt-in hardware-acceleration hook (fw_gfx_set_accel)
-// ---------------------------------------------------------------------------
 
 const AccelSpy = struct {
     fills: u32 = 0,

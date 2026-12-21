@@ -8,7 +8,7 @@
 //! writing modes there.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_dir = @import("ra8_fs_exfat_dir.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_entry = @import("ra8_fs_fat_entry.zig");

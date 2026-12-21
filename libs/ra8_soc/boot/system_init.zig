@@ -29,9 +29,7 @@ const boot_options = @import("boot_options");
 /// `ra8_err_t` is `enum : uint16_t`; success is the only zero value.
 const ErrCode = u16;
 
-// ---------------------------------------------------------------------------
 // Core / SCB / NVIC register addresses (direct, no CMSIS dep).
-// ---------------------------------------------------------------------------
 
 const scb_vtor: usize = 0xE000ED08;
 const scb_ccr: usize = 0xE000ED14;
@@ -83,9 +81,7 @@ fn disableIrq() void {
     asm volatile ("cpsid i" ::: .{ .memory = true });
 }
 
-// ---------------------------------------------------------------------------
 // Core init steps
-// ---------------------------------------------------------------------------
 
 /// Point VTOR at the physical vector table base.
 fn setVtor() void {
@@ -186,9 +182,7 @@ fn setPriorityGrouping() void {
     write32(nvic_aircr, aircr_vectkey | aircr_prigroup_4);
 }
 
-// ---------------------------------------------------------------------------
 // MPU: five regions, MAIR0 0x000444FF, enabled with PRIVDEFENA.
-// ---------------------------------------------------------------------------
 
 // RBAR attribute bits[4:0] = { SH[4:3], AP[2:1], XN[0] }. The memory TYPE is
 // NOT here: it is the RLAR AttrIndx, which selects the MAIR byte.
@@ -305,9 +299,7 @@ fn haltSecureClockFault() noreturn {
     }
 }
 
-// ---------------------------------------------------------------------------
 // Public entry point
-// ---------------------------------------------------------------------------
 
 fn systemInit() callconv(.c) void {
     // Mask global IRQs so the application gets a deterministic init window.

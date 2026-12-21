@@ -12,7 +12,6 @@
 //! `reflow_svg_*.zig` modules; the public surface keeps C ABI linkage.
 //! No DOM, no heap. Mirrors slices RA8FW-1233/1234/1235/1236.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 pub const svg = @import("reflow_svg.zig");
@@ -53,9 +52,7 @@ pub const k_ra8_err_null_ptr: c_int = 0x504;
 /// Gradient parameter / offset upper clamp.
 const s_svg_unit: f32 = 1.0;
 
-// ===========================================================================
 // Document parsing + render walk
-// ===========================================================================
 
 /// Test whether an element keyword begins at `s[at]` with a valid delimiter:
 /// XML whitespace, `>` or `/` after the keyword (or end-of-buffer).
@@ -209,9 +206,7 @@ fn drawShapes(s: [*]const u8, len: usize, t: *const SvgXform) void {
     }
 }
 
-// ===========================================================================
 // Gradient definitions (<linearGradient> / <radialGradient> + <stop>)
-// ===========================================================================
 
 /// Read an SVG attribute as a float, returning `def` when the attribute is
 /// absent.
@@ -344,9 +339,7 @@ pub fn scanGrads(s: [*]const u8, len: usize, gs: *SvgGrads) void {
     }
 }
 
-// ===========================================================================
 // Public API (C linkage, reflow_svg.h)
-// ===========================================================================
 
 /// `ra8_svg_is_svg`: whether a buffer starts (after an optional UTF-8 BOM
 /// and whitespace) with `<?xml` or `<svg`.

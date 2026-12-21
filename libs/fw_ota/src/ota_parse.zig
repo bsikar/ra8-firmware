@@ -27,9 +27,7 @@ fn refuseNull(message: [*:0]const u8) u16 {
     return impl.err.null_ptr;
 }
 
-// =============================================================================
 // The two promoted MC/DC predicates
-// =============================================================================
 
 pub fn priv_ota_char_in_range(c: c_char, lo: c_char, hi: c_char) callconv(.c) u8 {
     return @intFromBool(impl.charInRange(c, lo, hi));
@@ -43,9 +41,7 @@ pub fn priv_ota_download_state_invalid(
     return @intFromBool(impl.downloadStateInvalid(state_idle_val, state_downloading_val, state));
 }
 
-// =============================================================================
 // Configuration validation
-// =============================================================================
 
 /// `internal_validate_cfg_net`.
 fn validateNet(cfg: *const impl.Cfg) u16 {
@@ -89,9 +85,7 @@ pub fn priv_ota_validate_cfg(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
     return impl.err.ok;
 }
 
-// =============================================================================
 // JSON scanning
-// =============================================================================
 
 pub fn priv_ota_json_u32(
     json: [*:0]const u8,
@@ -101,9 +95,7 @@ pub fn priv_ota_json_u32(
     return impl.jsonU32(json, key, out_v);
 }
 
-// =============================================================================
 // Manifest decode
-// =============================================================================
 
 /// `internal_manifest_decode_crypto`: the sha256 and signature hex blobs.
 fn decodeCrypto(json: [*:0]const u8, out: *impl.Manifest) u16 {

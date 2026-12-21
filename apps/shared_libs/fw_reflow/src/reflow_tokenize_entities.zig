@@ -21,7 +21,6 @@
 //! The functions keep C linkage (`export fn`) so the C test suites and the
 //! remaining C translation units keep linking against them.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 

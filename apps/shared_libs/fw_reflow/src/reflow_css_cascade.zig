@@ -17,7 +17,6 @@
 //! remaining C translation units (layout, render, the C test suite) link
 //! against them exactly as before.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

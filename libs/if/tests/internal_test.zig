@@ -121,7 +121,6 @@ test "an unterminated path runs out at path_max_bytes" {
     try std.testing.expectEqual(core.ok, validate(&caps, "/abcdef"));
 }
 
-// @par MC/DC:
 // Baseline is the coherent missing stat `{exists=false, type=none, size=0}`.
 // Each predicate is then made true alone: invalid type, missing with non-none
 // type, missing with nonzero size, present with none type, and directory with
@@ -155,7 +154,6 @@ test "stat coherence predicates are individually reachable" {
     try std.testing.expect(core.statDirectoryInvalid(&value));
 }
 
-// @par MC/DC:
 // A present file, missing none/zero, and present directory/zero each keep all
 // four `statIncoherent` disjuncts false. The following individually-invalid
 // vectors each make exactly one disjunct true.
@@ -176,7 +174,6 @@ test "a coherent stat answer survives" {
     try std.testing.expect(!core.statIncoherent(&value));
 }
 
-// @par MC/DC:
 // Baseline `{total=100, free=40, used=60}` is coherent. Holding used at 60,
 // free 101 independently makes the first disjunct true; holding free at 0,
 // used 101 independently makes the second true.
@@ -202,7 +199,6 @@ test "a well formed directory entry is accepted" {
     try std.testing.expectEqual(core.ok, core.entryStatus(&caps, &entry));
 }
 
-// @par MC/DC:
 // Accepted `name_bytes=2` is the baseline. Zero, greater than the configured
 // name limit, and equal to `path_cap` independently make each name-length
 // disjunct true (the last uses a cap equal to `path_cap`). For the type group,
@@ -331,7 +327,6 @@ test "space and sync stay optional for binding" {
     try std.testing.expectEqual(core.ok, core.interfacesStatus(names, streams, null));
 }
 
-// @par MC/DC:
 // `fullNames()` returns success. Clearing each required namespace slot in
 // turn independently changes the result to invalid-argument, covering both
 // operands in each grouped `or` decision (including dir_open/next/close,
@@ -352,7 +347,6 @@ test "every required namespace slot is checked" {
     }
 }
 
-// @par MC/DC:
 // `fullStreams()` returns success. Clearing each required stream slot in
 // turn independently changes the result to invalid-argument, covering both
 // operands in open/read, write/close, and all three seek/tell/size checks.
@@ -368,7 +362,6 @@ test "every required stream slot is checked" {
     }
 }
 
-// @par MC/DC:
 // A complete transaction table returns success. Clearing each field in turn
 // independently changes the result to invalid-argument, covering both
 // operands in begin/write, seek/validate, and commit/abort. Null is the
@@ -389,7 +382,6 @@ test "every transaction slot is checked once a table is offered" {
     }
 }
 
-// @par MC/DC:
 // With all other flags unchanged, namespace-only and stream-only each fail,
 // proving each required capability bit is independently necessary; both set
 // is the passing baseline.
@@ -403,7 +395,6 @@ test "caps validation demands the two mandatory capabilities" {
     try std.testing.expectEqual(core.ok, core.capsStatus(&caps, false, false, false));
 }
 
-// @par MC/DC:
 // Each pair has an unclaimed/operation-absent passing baseline, a claimed
 // capability with the operation absent that fails, and (for the operation
 // condition) the same claimed capability with the operation present that
@@ -436,7 +427,6 @@ test "a claimed capability must have its operation behind it" {
     try std.testing.expectEqual(core.ok, core.capsStatus(&caps, true, true, true));
 }
 
-// @par MC/DC:
 // Starting from valid workspace metadata, each directory validity term is
 // independently falsified: nonzero bytes to zero, nonzero open-directory
 // limit to zero, and power-of-two alignment to non-power-of-two. File and

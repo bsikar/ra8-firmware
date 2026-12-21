@@ -33,11 +33,9 @@ pub const xml_span_equal = decode.xml_span_equal;
 pub const xml_span_local_equal = decode.xml_span_local_equal;
 pub const xml_decoded_equal = decode.xml_decoded_equal;
 
-// ---------------------------------------------------------------------------
 // Markup-scanning half of the strict XML pull reader.
 // QName scanning, attribute parsing and duplicate rejection, start/end/text/
 // CDATA/comment/PI/declaration events, and the pull-reader driver.
-// ---------------------------------------------------------------------------
 
 // ---- xml.h reader types (extern layout matches the C header) ---------------
 pub const k_xml_max_element_depth: c_ushort = 499;
@@ -74,12 +72,10 @@ pub const xml_reader_t = extern struct {
     finished: u8,
 };
 
-// ---------------------------------------------------------------------------
 // DOCTYPE validator: rejects DOCTYPE declarations and enforces well-formedness.
 // verbatim. Accepts and ignores lexically valid bare, SYSTEM, and PUBLIC
 // declarations before the root without resolving external resources;
 // internal subsets and unsupported declaration forms fail closed.
-// ---------------------------------------------------------------------------
 
 /// Skip XML spacing and report whether at least one byte was consumed;
 /// advances only inside the supplied half-open byte range.

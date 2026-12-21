@@ -8,7 +8,7 @@
 //! fw_fs module-state holder. //! (RA8FW-1137); the test suites bind their role buffers straight onto
 //! these rows instead of faking the accessors.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 
 /// Row indices mirror `ra8_fs_sec_role_t` in ra8_fs_fat_types_internal.h
 /// (walk = 0, fat = 1, fat2 = 2, io = 3; `k_fs_sec_roles` = 4).

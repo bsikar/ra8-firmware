@@ -58,7 +58,7 @@ pub fn pwmToChip(index: u8, out_chip: ?*u8) ErrCode {
     return ok;
 }
 
-// ------------------------------------------------------------------ timer --
+// timer --
 
 /// The facade checks the index against `channel_count` before an op reaches
 /// here, so an out-of-range lookup cannot happen; it maps to GPT0 regardless,
@@ -132,7 +132,7 @@ const timer_iface: gpt.TimerIface = .{
     .take_wrap = timerTakeWrap,
 };
 
-// -------------------------------------------------------------------- pwm --
+// pwm --
 
 fn pwmChip(ch: PwmCh) PwmCh {
     return .{ .index = pwm_rows[ch.index].chip };
@@ -199,7 +199,7 @@ const pwm_iface: gpt.PwmIface = .{
     .set_duty = pwmSetDuty,
 };
 
-// ---------------------------------------------------------------- handles --
+// handles --
 
 /// Bind @p tmr to the board timer profile. The facade rejects a null handle.
 pub fn bindTimer(tmr: ?*FwTimer) ErrCode {

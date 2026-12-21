@@ -16,10 +16,8 @@ const err_not_initialized: u16 = 0x10F;
 const err_nack: u16 = 0x407;
 const err_null_ptr: u16 = 0x504;
 
-// ---------------------------------------------------------------------------
 // Log sink: the real build links libs/fw_core/src/ra8_log.c; here the test
 // binary substitutes its own recorder at the same link-time seam.
-// ---------------------------------------------------------------------------
 
 const log_fixture = @import("abi_fixture.zig");
 
@@ -31,9 +29,7 @@ fn lastLogIs(expected: []const u8) !void {
     try testing.expectEqualStrings(expected, std.mem.span(log_fixture.last()));
 }
 
-// ---------------------------------------------------------------------------
 // Mock transport over a flat register file.
-// ---------------------------------------------------------------------------
 
 const Mock = struct {
     regs: [256]u8 = @splat(0),
@@ -94,9 +90,7 @@ fn boundDevice(dev: *abi.Device) !void {
     try testing.expectEqual(ok, abi.fw_lsm6dso_init(dev, &bus));
 }
 
-// ---------------------------------------------------------------------------
 // Lifecycle
-// ---------------------------------------------------------------------------
 
 test "init binds the transport and seeds the reset defaults" {
     var dev: abi.Device = .{};
@@ -140,9 +134,7 @@ test "init rejects a bus with no write callback" {
     try testing.expect(!dev.initialized);
 }
 
-// ---------------------------------------------------------------------------
 // Identification
-// ---------------------------------------------------------------------------
 
 test "who_am_i returns the part's 0x6C signature" {
     var dev: abi.Device = .{};
@@ -193,9 +185,7 @@ test "who_am_i forwards a transport NAK unchanged" {
     try testing.expectEqual(err_nack, abi.fw_lsm6dso_who_am_i(&dev, &id));
 }
 
-// ---------------------------------------------------------------------------
 // Configuration: accelerometer full scale
-// ---------------------------------------------------------------------------
 
 test "set_accel_range programs FS_XL and leaves the ODR nibble alone" {
     var dev: abi.Device = .{};
@@ -258,9 +248,7 @@ test "set_accel_range propagates a write fault and leaves the cache stale" {
     try testing.expectEqual(@as(u8, 0x00), dev.accel_fs_code);
 }
 
-// ---------------------------------------------------------------------------
 // Configuration: gyroscope full scale
-// ---------------------------------------------------------------------------
 
 test "set_gyro_range selects the narrow 125 dps scale through FS_125" {
     var dev: abi.Device = .{};
@@ -309,9 +297,7 @@ test "set_gyro_range propagates a read fault" {
     try testing.expectEqual(@as(u8, 0x01), dev.gyro_fs_code);
 }
 
-// ---------------------------------------------------------------------------
 // Configuration: output data rate
-// ---------------------------------------------------------------------------
 
 test "set_odr writes the nibble into both control blocks" {
     var dev: abi.Device = .{};
@@ -386,9 +372,7 @@ test "set_odr leaves the cache stale when the gyro block write faults" {
     try testing.expectEqual(@as(u8, 0x00), dev.odr_code);
 }
 
-// ---------------------------------------------------------------------------
 // Sample reads
-// ---------------------------------------------------------------------------
 
 test "read_accel bursts six bytes from OUTX_L_A and combines them" {
     var dev: abi.Device = .{};
@@ -489,9 +473,7 @@ test "read_temp forwards a transport fault" {
     try testing.expectEqual(@as(i32, 123), centi);
 }
 
-// ---------------------------------------------------------------------------
 // FIFO drain
-// ---------------------------------------------------------------------------
 
 test "read_fifo drains the live depth and reports the word count" {
     var dev: abi.Device = .{};
@@ -601,9 +583,7 @@ test "read_fifo propagates a status-read fault with the count still zero" {
     try testing.expectEqual(@as(u32, 0), words);
 }
 
-// ---------------------------------------------------------------------------
 // Hardening beyond the C: a hand-built device with no transport
-// ---------------------------------------------------------------------------
 
 test "a device with a NULL read seam answers null_ptr instead of trapping" {
     _ = freshBus();

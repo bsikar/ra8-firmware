@@ -59,9 +59,7 @@ comptime {
     _ = &stbtt_guard.ra8_stbtt_sfnt_dir_in_bounds;
 }
 
-// =============================================================================
 // Vocabulary and the pure header readers
-// =============================================================================
 
 export fn fw_imgdec_pixel_bytes(pixel: u32) callconv(.c) u32 {
     return vocab.pixelBytes(pixel);
@@ -115,9 +113,7 @@ export fn fw_imgdec_identify(
     return Err.ok;
 }
 
-// =============================================================================
 // The seam
-// =============================================================================
 
 export fn fw_imgdec_get_caps(dec: ?*const Handle, out: ?*Caps) callconv(.c) u16 {
     const slot = out orelse return Err.null_ptr;
@@ -166,9 +162,7 @@ export fn fw_imgdec_probe(
     return fabric.probe(handle, raw[0..byte_count], slot);
 }
 
-// =============================================================================
 // Scratch
-// =============================================================================
 
 export fn fw_imgdec_scratch_init(
     scratch: ?*Scratch,
@@ -247,9 +241,7 @@ export fn fw_imgdec_scratch_carve(
     return scratch_mod.init(slot, raw[0..bytes]);
 }
 
-// =============================================================================
 // Mux
-// =============================================================================
 
 export fn fw_imgdec_mux_init(mux: ?*Mux) callconv(.c) u16 {
     const slot = mux orelse return Err.null_ptr;

@@ -5,7 +5,7 @@
 
 const internal = @import("internal_types");
 
-// ------------------------------------------------------------------ FIFO --
+// FIFO --
 
 fn internalFifoInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const hand: ?*u32 = @ptrCast(@alignCast(cache.*.policy_workspace));
@@ -37,7 +37,7 @@ const s_cb_policy_fifo: internal.cache_policy_t = .{
     .pick_victim = internalFifoVictim,
 };
 
-// ---------------------------------------------------------------- Random --
+// Random --
 
 const k_rand_seed: u64 = 0x123456789ABCDEF0;
 const k_rand_shift_a: u6 = 13;
@@ -80,7 +80,7 @@ const s_cb_policy_random: internal.cache_policy_t = .{
     .pick_victim = internalRandVictim,
 };
 
-// ------------------------------------------------------------------- LRU --
+// LRU --
 
 const CbLru = extern struct {
     prev: [*]i32,
@@ -171,7 +171,7 @@ const s_cb_policy_lru: internal.cache_policy_t = .{
     .pick_victim = internalLruVictim,
 };
 
-// ----------------------------------------------------------------- CLOCK --
+// CLOCK --
 
 fn internalClockInit(cache: [*c]internal.cb_cache_t) callconv(.c) c_int {
     const hand: ?*u32 = @ptrCast(@alignCast(cache.*.policy_workspace));
@@ -215,7 +215,7 @@ const s_cb_policy_clock: internal.cache_policy_t = .{
     .pick_victim = internalClockVictim,
 };
 
-// -------------------------------------------------------------- registry --
+// registry --
 
 export const g_cb_policies = [_][*c]const internal.cache_policy_t{
     &s_cb_policy_fifo,

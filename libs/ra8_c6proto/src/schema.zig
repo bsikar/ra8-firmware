@@ -85,9 +85,7 @@ pub fn BoundedList(comptime T: type, comptime cap: usize) type {
     };
 }
 
-// ---------------------------------------------------------------------------
 // Proto3 Enums (wire-exact ordinals from esp_hosted_rpc.proto)
-// ---------------------------------------------------------------------------
 
 pub const RpcWifiBw = enum(u32) {
     bw_invalid = 0,
@@ -308,9 +306,7 @@ pub fn respIdForReq(req_id: RpcId) ?RpcId {
     };
 }
 
-// ---------------------------------------------------------------------------
 // Wi-Fi & Event Submessages
-// ---------------------------------------------------------------------------
 
 pub const WifiInitConfig = struct {
     static_rx_buf_num: i32 = 0, // 1
@@ -481,9 +477,7 @@ pub const WifiEventStaDisconnected = struct {
     rssi: i32 = 0, // 5
 };
 
-// ---------------------------------------------------------------------------
 // Control Command (`ctrl_cmd` / `Req_*`) Payloads
-// ---------------------------------------------------------------------------
 
 pub const CtrlCmd = union(enum) {
     get_mac_address: struct { mode: i32 = 0 },
@@ -569,9 +563,7 @@ pub const CtrlCmd = union(enum) {
     }
 };
 
-// ---------------------------------------------------------------------------
 // Control Response (`ctrl_resp` / `Resp_*`) Payloads
-// ---------------------------------------------------------------------------
 
 pub const StatusOnly = struct {
     resp: i32 = 0,
@@ -717,9 +709,7 @@ pub const CtrlResp = union(enum) {
     }
 };
 
-// ---------------------------------------------------------------------------
 // Control Event (`ctrl_event` / `Event_*`) Payloads
-// ---------------------------------------------------------------------------
 
 pub const CtrlEvent = union(enum) {
     esp_init: struct { init_data: []const u8 = &.{}, cp_reset_reason: u32 = 0 },

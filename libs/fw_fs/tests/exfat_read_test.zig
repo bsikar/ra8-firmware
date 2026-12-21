@@ -27,7 +27,7 @@ const err_not_found: u16 = c.k_ra8_err_not_found;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var disk: [disk_sectors][bps]u8 = @splat(@splat(0));
 var read_err: u16 = 0;
@@ -93,7 +93,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
     return ok;
 }
 
-// --------------------------------------------------------------- helpers
+// helpers
 
 fn mount() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);
@@ -159,7 +159,7 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
     return units;
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 
 test "parse_volume reads the exFAT VBR into the mount" {
     reset();

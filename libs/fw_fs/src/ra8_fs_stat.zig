@@ -16,7 +16,7 @@
 //! lock brackets.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_dir = @import("ra8_fs_exfat_dir.zig");
 const fs_exfat_mutate = @import("ra8_fs_exfat_mutate.zig");
 const fs_file = @import("ra8_fs_file.zig");

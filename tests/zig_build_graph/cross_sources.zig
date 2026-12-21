@@ -27,7 +27,6 @@ const migrated_libs = @import("migrated_libs.zig");
 const off_target_mod = @import("off_target.zig");
 const vendored_arm = @import("vendored_arm.zig");
 
-/// The app this slice cross-builds, spelled the way ra8_add_app() resolves it.
 pub const app_table = @import("app_table.zig");
 
 /// One example app the graph cross-builds. The type and the table of apps
@@ -41,13 +40,6 @@ pub fn allCrossApps(b: *std.Build) []const CrossApp {
     return app_manifest.mergeWithTable(b.allocator, &app_table.cross_apps, app_manifest.discover(b));
 }
 
-/// A name in `LIBS` with no `libs/<name>` directory of its own. `ra8_io_bus`
-/// is the only one today: it is the narrow way to reach the ra8_io SPI/I2C bus
-/// facades without the rest of the ra8_io fabric (no fw_fs, no ra8_sdmmc_spi,
-/// no stream layer). Since RA8FW-714 those facades are all Zig, so the alias
-/// contributes no C translation units: cmake/ra8_app/sources.cmake puts
-/// `libs/ra8_io/inc` on the include path and links the ra8_io Zig archive.
-///
 /// Encoded here for the same reason the board opt-in gate is: nothing on disk
 /// says a library with no directory contributes an include path and an
 /// archive, and getting it wrong is a link failure at the end of a 200-TU
@@ -72,21 +64,6 @@ pub const library_aliases = [_]LibraryAlias{
     },
 };
 
-/// A translation unit a named library globs in that ra8_add_app() then drops
-/// again unless the app ALSO names the library whose headers it reaches for.
-/// `libs/ra8_io/src/ra8_io_blockdev_vsource.c` is the case today: a bare
-/// `ra8_io` globs it in, but it includes ra8_vsource.h from fw_mem, so
-/// cmake/ra8_app/sources.cmake keeps it (and puts `libs/fw_mem/inc` on the
-/// include path) only for an app that declares `fw_mem` as well.
-///
-/// Encoded for the same reason the board gate is: a directory-listing graph
-/// compiles the unit for every `ra8_io` consumer, and it does not fail on the
-/// missing header -- `libs/fw_mem/inc` happens to be reachable through
-/// nothing at all, so what you get is an extra object in an image CMake never
-/// put it in. The stack-budget slice measured the drop arm on ra8_io_swap_demo (which names
-/// `ra8_io` and not `fw_mem`): 261 units against CMake's 260, this one
-/// either-only. The KEEP arm is encoded from the listfile and is not yet
-/// measured -- no app in the table names `fw_mem`.
 pub const LibrarySourceGate = struct {
     /// The gated unit, repo-relative.
     source: []const u8,
@@ -123,15 +100,6 @@ pub fn isGatedOutLibrarySource(app: CrossApp, source: []const u8) bool {
     return false;
 }
 
-/// Board translation units that are opt-in rather than universal, and the
-/// library an app must name in `LIBS` to get them. The rule lives in
-/// cmake/ra8_app/sources.cmake, NOT in the board directory: the board glob
-/// compiles every BSP unit into every app, and these two are then filtered
-/// back out because they reach outside the unconditional include set
-/// (`..._console_stream.c` hands back an `ra8_io_stream_t` and needs the full
-/// `ra8_io`; `..._touch.c` binds GT911 through the ra8_io I2C facade, so
-/// either `ra8_io` or `ra8_io_bus` will do).
-///
 /// Encoded here because a directory listing cannot tell you about it: globbing
 /// the board's src/ and stopping there compiles `..._console_stream.c` into an
 /// app that never opted in, and it fails on a missing ra8_io_stream.h rather
@@ -146,13 +114,8 @@ pub const board_opt_in_sources = [_]BoardOptIn{
     .{ .suffix = "_touch.c", .satisfied_by = &.{ "ra8_io", "ra8_io_bus" } },
 };
 
-// ===========================================================================
 // The app table
-// ===========================================================================
 
-/// The universal first-party source set ra8_add_app() globs into every app,
-/// plus the board layer this app selects. Each entry is globbed for `*.c`
-/// non-recursively, exactly as the CMake `file(GLOB ...)` calls do.
 pub const cross_source_dirs = [_][]const u8{
     "libs/fw_core/src",
     "libs/ra8_hal/src",
@@ -160,12 +123,6 @@ pub const cross_source_dirs = [_][]const u8{
     "libs/ra8_net_pal/src",
     "libs/ra8_usb_pal/src",
     "libs/fw_secure_app/src",
-    // The board layer's own src/ is NOT listed here: it is `<app.board>/src`,
-    // appended per app by crossSources() below. Every app cross-built before
-    // the RA8P1 board landed is an ek_ra8d2 app, so the directory sat in this list looking like
-    // a constant; `ra8_add_app(BOARD ra8p1)` resolves it to a different layer
-    // entirely, and a hard-coded entry would compile the RA8D2 BSP into an
-    // RA8P1 image and omit the RA8P1 one.
 };
 
 /// The one directory in cross_source_dirs an app can narrow. Named so the
@@ -206,12 +163,6 @@ pub fn isGatedOutNscSource(app: CrossApp, relpath: []const u8) bool {
     return true;
 }
 
-/// Boot translation units resolved per app: the app's own copy under `src/`
-/// when it has one, otherwise the board layer's copy under `src/boot/`. This
-/// is the per-app override rule in ra8_add_app(), and it is why
-/// `libs/ra8_board_ek_ra8d2/src/boot` is NOT in cross_source_dirs above -- a
-/// blind glob of that directory would link the board's vector table into an
-/// app that ships its own.
 const cross_boot_sources = [_][]const u8{
     "vector_table.c",
     "system_init.c",
@@ -233,16 +184,6 @@ fn isBootSource(basename: []const u8) bool {
 
 /// True when `relative_path` (relative to the app directory) is named in this
 /// app's `AUX_SRCS`.
-///
-/// AUX_SRCS is the rule with the least presence on disk of any in this file:
-/// the file sits under the app's own `src/`, looks exactly like every other
-/// app-local helper, and compiles cleanly -- into the WRONG IMAGE. A dual-core
-/// app keeps its Cortex-M33 entry point beside its M85 one (`src/cpu1_main.c`),
-/// names it in AUX_SRCS, and ra8_add_app() then drops it from the primary
-/// image's source list; a second executable elsewhere in the app's CMakeLists
-/// compiles it for the M33. A graph that globs `<app>/src/*.c` and stops there
-/// links two `main`-shaped entry points and two copies of the shared state into
-/// the M85 image.
 pub fn isAuxSource(app: CrossApp, relative_path: []const u8) bool {
     for (app.aux_srcs) |aux| {
         if (std.mem.eql(u8, aux, relative_path)) return true;
@@ -259,9 +200,6 @@ pub fn isAuxSource(app: CrossApp, relative_path: []const u8) bool {
 ///                   between this copy and the board's; taking it again is a
 ///                   duplicate object.
 ///   an AUX_SRCS     belongs to another image entirely (see isAuxSource).
-///
-/// `relative_path` is spelled relative to the app directory ("src/main.c"),
-/// the way AUX_SRCS spells it in the app's CMakeLists.
 pub fn appLocalIsCompiled(app: CrossApp, relative_path: []const u8) bool {
     const basename = std.fs.path.basename(relative_path);
     if (std.mem.eql(u8, basename, "main.c")) return false;
@@ -311,10 +249,6 @@ pub const BootUnit = union(enum) {
     zig: []const u8,
 };
 
-/// What a Zig boot unit learns about the app it is linked into, as
-/// `@import("boot_options")`. CMake's `_ra8_app_zig_boot_object` writes the
-/// same fields from the app's `RA8_TRUSTZONE_ENABLE` and per-app
-/// `RA8_APP_BOOT_*` gates.
 pub const BootOptions = struct {
     trust_zone: bool,
     cache_mpu: bool,
@@ -415,9 +349,6 @@ pub fn socBootZigPath(allocator: std.mem.Allocator, boot: []const u8) []const u8
     return std.fmt.allocPrint(allocator, "{s}/{s}.zig", .{ soc_boot_dir, stem }) catch @panic("OOM");
 }
 
-/// Pure resolver matching `ra8_add_app()`'s non-profile rungs: app `src/` copy,
-/// then board `src/boot/` (`.zig`, then `.c`), then shared SoC `libs/ra8_soc/boot/`
-/// (`.zig`, then `.c`).
 pub fn resolveBootUnitWithBoard(
     allocator: std.mem.Allocator,
     app: CrossApp,
@@ -482,9 +413,6 @@ pub fn profileBootPath(allocator: std.mem.Allocator, app: CrossApp, boot: []cons
     return std.fmt.allocPrint(allocator, "{s}/src/boot/{s}/{s}", .{ app.board, profile, boot }) catch @panic("OOM");
 }
 
-/// The profile rung as cmake/ra8_app/sources.cmake walks it: the profile's C
-/// copy, else its Zig spelling (RA8FW-659), else null so the board default
-/// applies.
 fn profileBootUnit(b: *std.Build, app: CrossApp, boot: []const u8) ?BootUnit {
     const c_path = profileBootPath(b.allocator, app, boot) orelse return null;
     if (bootPathExists(b, c_path)) return .{ .c = c_path };
@@ -494,9 +422,6 @@ fn profileBootUnit(b: *std.Build, app: CrossApp, boot: []const u8) ?BootUnit {
     return null;
 }
 
-/// Include path, in the order ra8_add_app() adds it. Order is preserved
-/// because a header shadowed by an earlier directory resolves differently, and
-/// a parity claim that only holds for one ordering is not a parity claim.
 pub const cross_include_dirs = [_][]const u8{
     "libs/arch_armv8m/inc",
     "arch",
@@ -510,20 +435,8 @@ pub const cross_include_dirs = [_][]const u8{
     // universal include set (its archive stays out: the veneers reference it
     // weakly), so the directory goes on the path ahead of ra8_nsc.
     "libs/ra8_io/inc",
-    // ra8_mpu/inc is NOT on this list: no universal source spells ra8_mpu.h.
-    // cmake/ra8_add_app.cmake reaches it only through a LIBS row (the LIBS
-    // loop appends libs/<name>/inc to _ra8_lib_inc), so the Zig graph does
-    // the same via .libraries. tz_nsc_cgc_usb is the only app in the table
-    // whose boot unit spells the header; the RA8P1 board's boot unit opens
-    // its own only under RA8_BOOT_MPU_VIA_HAL, which no app defines.
     "libs/ra8_nsc/inc",
     "libs/fw_secure_app/inc",
-    // The neutral fw_if_* port contracts. The board umbrella publishes the
-    // board's clock profile, which is written against fw_if_clock.h, so every
-    // app that speaks board coordinates needs this on the path.
-    // cmake/ra8_add_app.cmake spells it here, after fw_secure_app and ahead
-    // of the board directory, and the order is load-bearing: a board header
-    // shadows a same-named one from this set.
     "libs/if/inc",
     // `<app.board>/inc` closes this list, appended per app by
     // crossIncludeDirs() below rather than spelled here: see the note on
@@ -531,16 +444,6 @@ pub const cross_include_dirs = [_][]const u8{
     // library directory, so a board header shadows a library's same-named one.
 };
 
-/// The include directories the Zig universal list carries without a CMake
-/// counterpart. Each one is a named seam, not an accident: `libs/ra8_io/inc`
-/// exists because ra8_nsc.h includes ra8_io_netif.h and the NSC sources
-/// compile into every app that does not name NO_NSC, while CMake reaches the
-/// same header through ra8_shared_lib_includes() on the NSC units' compile
-/// surface (RA8FW-318). A new seam joins this list only with its own comment.
-/// The chip adapter include directories every board app gets, in the order
-/// cmake/ra8_app/board_adapters.cmake appends them: the board's clock profile
-/// includes fw_if_clock_ra8.h and its GPT profile includes fw_if_pwm_ra8.h and
-/// fw_if_timer_ra8.h.
 pub const board_adapter_include_dirs = [_][]const u8{
     "libs/if_ra8_cgc/inc",
     "libs/if_ra8_gpt/inc",
@@ -596,9 +499,6 @@ pub fn includesCMain(app: CrossApp, include_c_main: bool) bool {
     return include_c_main and hasCMain(app);
 }
 
-/// Every C translation unit in the app's link, in ra8_add_app()'s own order:
-/// the app's main.c, the resolved boot files, the globbed universal set, then
-/// whatever the app's `LIBS` add on top.
 pub fn crossSources(b: *std.Build, app: CrossApp) []const []const u8 {
     return crossSourcesWithMain(b, app, hasCMain(app));
 }
@@ -619,11 +519,6 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
         }
     }
 
-    // Everything else the app keeps under `src/`: ra8_add_app() globs that
-    // directory and compiles what is left after main.c (added above), the boot
-    // units the resolver just placed, and the app's AUX_SRCS are taken out of
-    // it. Globbing without those three subtractions is not a smaller parity
-    // claim, it is a different image.
     var app_local: std.ArrayList([]const u8) = .empty;
     collectCSources(b, b.fmt("{s}/src", .{app.dir}), &app_local);
     for (app_local.items) |source| {
@@ -631,18 +526,9 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
         sources.append(b.allocator, source) catch @panic("OOM");
     }
 
-    // EXTRA_SRCS, appended in the order the app names them and BEFORE the
-    // library globs, which is the order cmake/ra8_app/sources.cmake builds the
-    // list in and therefore the order the objects reach the linker.
     for (app.extra_srcs) |source| sources.append(b.allocator, source) catch @panic("OOM");
 
     for (cross_source_dirs) |dir_path| {
-        // NO_NSC drops the whole libs/ra8_nsc/src glob, ahead of NSC_SRCS and
-        // for the same reason: cmake/ra8_app/sources.cmake decides that one
-        // directory three ways, and neither the glob nor the subset is what
-        // an app naming NO_NSC gets. Its include directory stays on the path
-        // regardless -- see CrossApp.no_nsc, and nscIsCompiled below for both
-        // decisions as one predicate.
         if (std.mem.eql(u8, dir_path, nsc_source_dir) and app.no_nsc) continue;
         // NSC_SRCS replaces the glob of libs/ra8_nsc/src with exactly the
         // files the app named, in the order it named them. See
@@ -690,16 +576,8 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
     return kept.items;
 }
 
-/// The app's include path, in the order ra8_add_app() adds it: the app's own
-/// directories, the universal first-party set, then one directory per named
-/// library that has headers.
 pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     var dirs: std.ArrayList([]const u8) = .empty;
-    // CMake adds `<app>/inc` UNCONDITIONALLY, and it is FIRST, ahead of the
-    // app's own src/ and every library: an app-local header shadows a
-    // same-named one further down the path. cpu1_pingpong is the app that
-    // ships one (inc/shared_pingpong.h, the dual-core mailbox contract).
-    //
     // It is emitted for an app that ships no inc/ too, which is a real
     // difference and not a formality: this list is also what
     // `zig build compile-db` writes, and a database row whose include path is
@@ -713,9 +591,6 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     dirs.appendSlice(b.allocator, &cross_include_dirs) catch @panic("OOM");
     dirs.append(b.allocator, b.fmt("{s}/inc", .{app.board})) catch @panic("OOM");
 
-    // The chip adapters' headers ride with the board, ahead of every named
-    // library, where cmake/ra8_app/sources.cmake puts them through
-    // _ra8_app_board_adapter_includes(). No app names an adapter in LIBS.
     for (board_adapter_include_dirs) |adapter_inc| {
         const exists = src_tree.exists(b, adapter_inc);
         if (exists) dirs.append(b.allocator, adapter_inc) catch @panic("OOM");
@@ -728,9 +603,6 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
         }
     }
     dirs.appendSlice(b.allocator, vendored_arm.extraIncludeDirs(b, app.libraries)) catch @panic("OOM");
-    // The include directory a gated library unit's companion brings with it,
-    // added where cmake/ra8_app/sources.cmake adds it: after the per-library
-    // directories, before the alias one.
     for (library_source_gates) |gate| {
         if (declaresLibrary(app, gate.satisfied_by)) {
             dirs.append(b.allocator, gate.include_dir) catch @panic("OOM");
@@ -749,15 +621,9 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
     // app and not only on the library's own. See off_target.zig.
     off_target_mod.appendIncludeDirs(b, app.off_target_libs, &dirs);
 
-    // One directory per EXTRA_SRCS entry, deduplicated, added LAST of
-    // everything ra8_add_app() puts on the path (cmake/ra8_add_app.cmake
-    // spells `${_ra8_extra_inc}` after `${_ra8_lib_inc}` in the same
-    // target_include_directories call).
     for (app.extra_srcs) |source| {
         dirs.append(b.allocator, std.fs.path.dirname(source) orelse ".") catch @panic("OOM");
     }
-    // Then whatever the app's own CMakeLists adds, which lands after
-    // ra8_add_app() has already run.
     dirs.appendSlice(b.allocator, app.local.include_dirs) catch @panic("OOM");
     if (app.local.baked_font) dirs.append(b.allocator, "libs/fw_fonts") catch @panic("OOM");
 

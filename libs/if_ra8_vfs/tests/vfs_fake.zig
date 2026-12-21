@@ -17,9 +17,7 @@ const std = @import("std");
 const abi = @import("abi");
 const core = abi.core;
 
-// ---------------------------------------------------------------------------
 // Fake VFS medium.
-// ---------------------------------------------------------------------------
 
 const max_nodes = 12;
 const node_name_cap = 64;
@@ -165,9 +163,7 @@ pub fn resetMedium() void {
     g_dir_cursor = 0;
 }
 
-// ---------------------------------------------------------------------------
 // Exported seams.
-// ---------------------------------------------------------------------------
 
 export fn ra8_io_vfs_stat(path: [*:0]const u8, out: *core.NativeStat) callconv(.c) u16 {
     g_stat_calls += 1;
@@ -433,9 +429,7 @@ export fn fw_fs_close(file: *abi.File) callconv(.c) u16 {
     return result;
 }
 
-// ---------------------------------------------------------------------------
 // Fixture.
-// ---------------------------------------------------------------------------
 
 pub const Fixture = struct {
     fs: abi.Fs = .{},

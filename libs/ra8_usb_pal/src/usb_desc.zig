@@ -10,9 +10,7 @@ const std = @import("std");
 const descriptor = @import("internal/descriptor.zig");
 const wire = @import("internal/wire.zig");
 
-// =============================================================================
 // ra8_err_t values used on this surface
-// =============================================================================
 
 const err_ok: u16 = 0;
 const err_invalid_arg: u16 = 0x103;
@@ -28,9 +26,7 @@ fn code(err: descriptor.Error) u16 {
     };
 }
 
-// =============================================================================
 // Mirrors of the C structures (ra8_usb_desc.h)
-// =============================================================================
 
 /// `ra8_usb_desc_device_t`. The three `bool` fields are `u8` here because the
 /// ABI checker keeps `bool` off this boundary; C's `_Bool` is one byte with
@@ -105,9 +101,7 @@ comptime {
     std.debug.assert(wire.Limits.strings_bytes_max == 204);
 }
 
-// =============================================================================
 // C shapes to Zig shapes
-// =============================================================================
 
 /// A C string as a slice, refused once it is longer than a descriptor can
 /// carry. Scanning stops one byte past the cap, so a run-on string is a
@@ -201,9 +195,7 @@ fn wrote(len: usize, out_len: *u32) u16 {
     return err_ok;
 }
 
-// =============================================================================
 // C ABI exports
-// =============================================================================
 
 pub export fn ra8_usb_desc_build_langid(
     langid: u16,

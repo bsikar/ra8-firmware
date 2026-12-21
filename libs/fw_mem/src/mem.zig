@@ -32,9 +32,7 @@ comptime {
     std.debug.assert(@sizeOf(Err) == 2);
 }
 
-// ---------------------------------------------------------------------------
 // fw_arena.h
-// ---------------------------------------------------------------------------
 
 export fn fw_arena_init(handle: ?*arena.Arena, base: ?*anyopaque, size: u32) u16 {
     const self = handle orelse return Err.null_ptr.code();
@@ -98,9 +96,7 @@ export fn fw_arena_reset(handle: ?*arena.Arena) u16 {
     return Err.ok.code();
 }
 
-// ---------------------------------------------------------------------------
 // ra8_slab.h
-// ---------------------------------------------------------------------------
 
 export fn ra8_slab_init(
     handle: ?*slab.Slab,
@@ -130,9 +126,7 @@ export fn ra8_slab_stats(handle: ?*const slab.Slab, out_free: ?*u32, out_total: 
     return slab.stats(self, out_free, out_total).code();
 }
 
-// ---------------------------------------------------------------------------
 // fw_vmem_stream.h
-// ---------------------------------------------------------------------------
 
 /// Adapts the page cache into what the stream adapter works in: a frame
 /// arrives as a slice of its real length, so the in-frame copy is
@@ -194,9 +188,7 @@ export fn fw_vmem_stream_read(
     return fw_vmem_stream_read_checked(@ptrCast(@alignCast(ctx)), offset, buf, len, out_read);
 }
 
-// ---------------------------------------------------------------------------
 // fw_glyph_atlas.h
-// ---------------------------------------------------------------------------
 
 /// The engine seam the facades are written against. Generic in the key, so
 /// the glyph atlas, the page cache and the tile cache share one seam.
@@ -233,9 +225,7 @@ const Engine = struct {
     }
 };
 
-// ---------------------------------------------------------------------------
 // fw_keycache.h
-// ---------------------------------------------------------------------------
 
 /// The key blob a C caller handed in, as the engine's `key_bytes` of it.
 fn keyBytes(state: *const keycache.State, key: *const anyopaque) []const u8 {
@@ -281,15 +271,11 @@ export fn fw_keycache_stats(
     return keycache.stats(self, out_hits, out_misses, out_evictions).code();
 }
 
-// ---------------------------------------------------------------------------
 // fw_glyph_atlas.h (continued)
-// ---------------------------------------------------------------------------
 
 const Atlas = glyph_atlas.Atlas(Engine);
 
-// ---------------------------------------------------------------------------
 // fw_vmem.h
-// ---------------------------------------------------------------------------
 
 /// The byte-range page cache: the second facade over the same four symbols,
 /// SLRU rather than LRU, keyed on (object id, frame-aligned offset).
@@ -387,9 +373,7 @@ export fn fw_glyph_atlas_stats(
     return self.stats(out_hits, out_misses, out_evictions).code();
 }
 
-// ---------------------------------------------------------------------------
 // fw_tile_cache.h
-// ---------------------------------------------------------------------------
 
 /// The image-tile cache: the third facade over the same engine, LRU like the
 /// glyph atlas but at tile scale, and the only one that warms through the
@@ -497,9 +481,7 @@ export fn fw_tile_cache_stats(
     return self.stats(out_hits, out_misses, out_evictions).code();
 }
 
-// ---------------------------------------------------------------------------
 // ra8_vsource.h
-// ---------------------------------------------------------------------------
 
 export fn ra8_vsource_init(
     handle: ?*vsource.Registry,

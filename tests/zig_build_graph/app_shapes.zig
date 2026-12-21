@@ -25,23 +25,6 @@
 //! refusal row naming the listfile and the reason, never a silently dropped
 //! app, and the ledger carries the refusals so a parser that stops
 //! understanding the tree cannot report a clean, smaller ledger.
-//!
-//! The keyword set is not lore. `keywordsFromCmake` extracts it from the
-//! `cmake_parse_arguments()` call in cmake/ra8_add_app.cmake, and
-//! app_shapes_test.zig holds the `Keyword` enum below to it, so a keyword
-//! added there and not here is a failing test rather than a value this parser
-//! silently files under nothing.
-//!
-//! `LIBS` is deliberately NOT part of a shape. Every app names a different
-//! set, so folding it in would turn 234 declarations into nearly as many
-//! shapes and say nothing. What a shape distinguishes is which ARMS of
-//! `ra8_add_app()`'s own
-//! decisions an app takes: the board opt-in gate (`BOARD`), the vendored
-//! middleware that rewrites the app's flags (`USES`), the three-way NSC source
-//! decision (`NSC_SRCS` / `NO_NSC` / neither), and whether the app compiles
-//! helper or sibling-image translation units (`EXTRA_SRCS`, `AUX_SRCS`,
-//! `OFF_TARGET_LIBS`). `libraries` is carried by app_table.zig, which is where
-//! the gate that reads it lives.
 
 const std = @import("std");
 const app_manifest = @import("app_manifest.zig");
@@ -51,22 +34,12 @@ const src_tree = @import("src_tree.zig");
 /// against this file.
 pub const ledger_path = "tests/zig_build_graph/app_shape_ledger.tsv";
 
-/// The trees the ledger covers. All eleven apps app_table.zig cross-builds
-/// live under these two; the `ra8_add_app()` calls under `libs/` and `port/`
-/// belong to test fixtures and a port shim, and no cross-build table claims
-/// them.
 pub const roots = [_][]const u8{ "examples", "apps" };
 
-/// The `BOARD` an app gets by saying nothing (cmake/ra8_add_app.cmake).
 pub const default_board = "ek_ra8d2";
 
-/// The `STACK_BYTES` an app gets by saying nothing. 2200, not the 2048
-/// cmake/ra8_warnings.cmake falls back to: `ra8_add_app()` always forwards the
-/// keyword, so its own default is what an app gets.
 pub const default_stack_bytes: u32 = 2200;
 
-/// Every keyword `ra8_add_app()` accepts. Held against the listfile that
-/// declares them by app_shapes_test.zig.
 pub const Keyword = enum {
     no_nsc,
     cpu1_image,
@@ -86,7 +59,6 @@ pub const Keyword = enum {
     aux_srcs,
     sram_text,
 
-    /// How cmake/ra8_add_app.cmake spells it.
     pub fn spelling(self: Keyword) []const u8 {
         return switch (self) {
             .no_nsc => "NO_NSC",
@@ -109,9 +81,6 @@ pub const Keyword = enum {
         };
     }
 
-    /// Which of `cmake_parse_arguments()`'s three lists the keyword belongs
-    /// to. An option takes no value at all, which is why `NO_NSC` cannot be
-    /// treated as "a keyword whose values happen to be empty".
     pub const Group = enum { option, one_value, multi_value };
 
     pub fn group(self: Keyword) Group {
@@ -147,10 +116,6 @@ pub fn keywordLike(token: []const u8) bool {
     return letters > 0;
 }
 
-/// One kind of app: everything about a declaration that changes which arms of
-/// `ra8_add_app()` it takes, and nothing that does not. `uses` is sorted, so
-/// two apps that name the same middleware in a different order are the same
-/// shape -- which they are, since the exports are unioned onto the app.
 pub const Shape = struct {
     board: []const u8 = default_board,
     uses: []const []const u8 = &.{},
@@ -253,15 +218,10 @@ pub const Entry = union(enum) {
     }
 };
 
-// ===========================================================================
 // Reading the declarations out of a listfile
-// ===========================================================================
 
 pub const Token = struct { text: []const u8, quoted: bool };
 
-/// CMake argument tokens: whitespace separated, `#` to end of line is a
-/// comment, and a double-quoted run is one token however much whitespace it
-/// holds (which is how `DESCRIPTION "two words"` survives).
 pub const Tokenizer = struct {
     text: []const u8,
     index: usize = 0,
@@ -298,10 +258,6 @@ pub const Tokenizer = struct {
     }
 };
 
-/// Walks the `ra8_add_app(...)` calls of one listfile, yielding each call's
-/// argument text. Commented-out calls are skipped, and the closing paren is
-/// found by depth so a call holding a `$<...>` generator expression or a
-/// nested `if()` block still ends where it ends.
 pub const BlockIterator = struct {
     text: []const u8,
     index: usize = 0,
@@ -545,9 +501,7 @@ fn lessThanEntry(_: void, a: Entry, b: Entry) bool {
     return std.mem.order(u8, a.name(), b.name()) == .lt;
 }
 
-// ===========================================================================
 // The ledger
-// ===========================================================================
 
 /// TSV, one line per declaration. `app` rows carry the shape; `refusal` rows
 /// carry the listfile and the reason. Both kinds are in one file on purpose:
@@ -715,9 +669,7 @@ pub fn rowsWithShape(entries: []const Entry, shape: Shape) usize {
     return total;
 }
 
-// ===========================================================================
 // What app_table.zig does NOT cross-build yet
-// ===========================================================================
 
 /// One kind of app the cross-build table has never built, with the app that
 /// would be the cheapest one to add and what adding it would cost. Held in
@@ -740,9 +692,7 @@ pub fn uncoveredFor(shape: Shape) ?Uncovered {
     return null;
 }
 
-// ===========================================================================
 // The keyword set, read from the listfile that declares it
-// ===========================================================================
 
 pub const CmakeKeywords = struct {
     options: []const []const u8,
@@ -750,11 +700,6 @@ pub const CmakeKeywords = struct {
     multi_value: []const []const u8,
 };
 
-/// Extract the three keyword lists `cmake/ra8_add_app.cmake` hands
-/// `cmake_parse_arguments()`: the first three double-quoted arguments of the
-/// first call in the file, each a `;`-separated list. Returns null when the
-/// call is not there in the shape this expects, which is a failing test rather
-/// than a guess.
 pub fn keywordsFromCmake(allocator: std.mem.Allocator, text: []const u8) !?CmakeKeywords {
     const at = std.mem.indexOf(u8, text, "cmake_parse_arguments") orelse return null;
     var cursor = at;
@@ -780,9 +725,7 @@ fn splitSemicolons(allocator: std.mem.Allocator, field: []const u8) ![]const []c
     return out.toOwnedSlice(allocator);
 }
 
-// ===========================================================================
 // The build step, and the parity row it reports
-// ===========================================================================
 
 /// Ceiling on one listfile read for the ledger. The largest app listfile in
 /// the tree is under 8 KiB; this is generous and finite rather than unbounded.
@@ -799,11 +742,6 @@ pub const Summary = struct {
     refusals: usize,
 };
 
-/// Every `ra8_add_app()` declaration under `roots`, parsed into entries and
-/// sorted by listfile. Read at configure time from the build root's own
-/// listfiles: a declaration this cannot read becomes a refusal row in the
-/// ledger rather than a missing app, which is what makes the committed ledger
-/// a check and not a summary.
 pub fn collect(b: *std.Build) []Entry {
     const discovered = app_manifest.discover(b);
     var entries: std.ArrayList(Entry) = .empty;

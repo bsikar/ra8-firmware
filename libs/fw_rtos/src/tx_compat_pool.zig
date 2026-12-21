@@ -27,9 +27,7 @@ const ensureInit = root.ensureInit;
 const min_chunk_split = root.min_chunk_split;
 const std = root.std;
 
-// ---------------------------------------------------------------------------
 // Byte Pools (free-list coalescing first-fit allocator)
-// ---------------------------------------------------------------------------
 
 fn bytePoolValid(bp: *TxBytePool) bool {
     return bp.tx_byte_pool_id == TX_BYTE_POOL_ID and
@@ -247,9 +245,7 @@ pub export fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) callconv(.c) UINT
     return if (bytePoolValid(bp)) TX_SUCCESS else TX_POOL_ERROR;
 }
 
-// ---------------------------------------------------------------------------
 // Block Pools
-// ---------------------------------------------------------------------------
 
 const BlockHdr = extern struct {
     magic: usize,

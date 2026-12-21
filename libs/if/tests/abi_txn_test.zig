@@ -11,9 +11,7 @@ comptime {
     _ = @import("abi_fake.zig");
 }
 
-// ---------------------------------------------------------------------------
 // Transactions.
-// ---------------------------------------------------------------------------
 
 test "begin guards its arguments, capability, policy and workspace" {
     var rig = fake.Rig{};
@@ -171,7 +169,6 @@ test "a staged write may not exceed the caller length" {
     try std.testing.expectEqual(@as(u32, 0), written);
 }
 
-// @par MC/DC:
 // Covers ``result == ok and !published_value``:
 // - backend error + unpublished -> false from the left condition alone
 // - success + published -> false from the right condition alone

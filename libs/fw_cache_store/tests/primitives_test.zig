@@ -28,9 +28,7 @@ const sector_bytes = fake.sector_bytes;
 const Fixture = fake.Fixture;
 const resetMedium = fake.resetMedium;
 const readSuper = fake.readSuper;
-// -------------------------------------------------------------------------
 // crc32
-// -------------------------------------------------------------------------
 
 test "crc32: a null pointer folds to zero" {
     try std.testing.expectEqual(@as(u32, 0), mount.priv_cache_store_crc32(null, 8));
@@ -57,9 +55,7 @@ test "crc32: only folds the requested prefix" {
     );
 }
 
-// -------------------------------------------------------------------------
 // sector helpers
-// -------------------------------------------------------------------------
 
 test "sector_read: a null store is rejected before the fake.medium is touched" {
     resetMedium();
@@ -179,9 +175,7 @@ test "sector_release: a driver failure is hardware failure" {
     );
 }
 
-// -------------------------------------------------------------------------
 // index helpers
-// -------------------------------------------------------------------------
 
 test "index_find: a null store or a null index array misses" {
     var fixture = Fixture{};
@@ -253,9 +247,7 @@ test "index_add: a full index refuses" {
     );
 }
 
-// -------------------------------------------------------------------------
 // superblock
-// -------------------------------------------------------------------------
 
 test "super_write: null store and null staging are rejected" {
     resetMedium();
@@ -310,9 +302,7 @@ test "superIsClean: rejects a foreign magic and a broken CRC" {
     try std.testing.expect(!mount.superIsClean(&sb));
 }
 
-// -------------------------------------------------------------------------
 // directory checkpoint
-// -------------------------------------------------------------------------
 
 test "dir_save: null store and null out-count are rejected" {
     resetMedium();

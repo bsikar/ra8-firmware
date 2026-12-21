@@ -432,9 +432,7 @@ pub const Host = struct {
         }
     }
 
-    // -------------------------------------------------------------------------
     // High-level GAP / GATT / SMP Convenience Methods
-    // -------------------------------------------------------------------------
 
     pub fn setAdvertisingData(self: *Host, data: []const u8) BleError!void {
         return self.gap_sm.setAdvertisingData(data);

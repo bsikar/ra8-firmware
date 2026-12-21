@@ -18,7 +18,6 @@
 //! (and the fw_layout v2 engine branch, RA8FW-1624)
 //! link against them exactly as before.
 //!
-//! @since 0.1.0
 
 const abi = @import("reflow_parse.zig");
 

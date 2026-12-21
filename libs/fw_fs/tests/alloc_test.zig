@@ -20,7 +20,7 @@ const err_not_found: u16 = c.k_ra8_err_not_found;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
 
@@ -65,7 +65,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
 
 var resolve_err: u16 = 0;
 
-// --------------------------------------------------------------- helpers
+// helpers
 
 fn mount() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);
@@ -113,7 +113,7 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
     return units;
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 // Link stubs for the other root units this binary analyzes (never exercised
 // here): the shared root pulls every abi module into every test root.
 var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
@@ -133,9 +133,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8
     return 0;
 }
 
-// ---------------------------------------------------------------------------
 // alloc tests
-// ---------------------------------------------------------------------------
 
 fn mkFat32() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);

@@ -22,9 +22,7 @@ const nrdy: u16 = 1 << 9;
 const speed_fs: u8 = 0;
 const speed_hs: u8 = 1;
 
-// =============================================================================
 // Log sink
-// =============================================================================
 
 var log_error_count: u32 = 0;
 var log_info_count: u32 = 0;
@@ -55,9 +53,7 @@ fn lastErrorIs(expected: []const u8) bool {
     return std.mem.eql(u8, std.mem.span(last_error_message), expected);
 }
 
-// =============================================================================
 // ra8_usb device-mode fake
-// =============================================================================
 
 var usb_init_rc: u16 = err_ok;
 var usb_deinit_rc: u16 = err_ok;
@@ -93,9 +89,7 @@ export fn ra8_usb_attach_handler(speed: u8, fn_ptr: ?abi.UsbEventFn, ctx: ?*anyo
     usb_handler = fn_ptr;
 }
 
-// =============================================================================
 // PAL event sink
-// =============================================================================
 
 var pal_event_count: u32 = 0;
 var pal_last_mask: u16 = 0;
@@ -139,9 +133,7 @@ fn openBulkIn(ep: u8, max_packet: u16) !void {
     try std.testing.expectEqual(err_ok, abi.ra8_usb_pal_ep_open(ep, 1, 2, max_packet));
 }
 
-// =============================================================================
 // Promoted predicates through the exported symbols
-// =============================================================================
 
 test "priv should_dispatch_event: all three C MC/DC vectors" {
     var sink: u8 = 0;
@@ -156,9 +148,7 @@ test "priv ep_out_of_range: all three C MC/DC vectors" {
     try std.testing.expect(abi.priv_usb_pal_ep_out_of_range(11, 10) != 0);
 }
 
-// =============================================================================
 // init / deinit
-// =============================================================================
 
 test "init rejects a speed that is neither FS nor HS" {
     resetAll();
@@ -248,9 +238,7 @@ test "deinit empties every endpoint ring" {
     try std.testing.expectEqual(err_no_data, abi.ra8_usb_pal_ep_recv(2, &buf, &len));
 }
 
-// =============================================================================
 // attach / get_state
-// =============================================================================
 
 test "attach before init is invalid_state" {
     resetAll();
@@ -290,9 +278,7 @@ test "get_state before init is invalid_state" {
     try std.testing.expectEqual(@as(u8, 0xFF), state);
 }
 
-// =============================================================================
 // ep_open
-// =============================================================================
 
 test "ep_open before init is invalid_state" {
     resetAll();
@@ -351,9 +337,7 @@ test "every endpoint from 1 to the limit opens" {
     }
 }
 
-// =============================================================================
 // ep_send
-// =============================================================================
 
 test "ep_send before init is invalid_state" {
     resetAll();
@@ -433,9 +417,7 @@ test "a rejected ep_send fires no event" {
     try std.testing.expectEqual(@as(u32, 0), pal_event_count);
 }
 
-// =============================================================================
 // ep_recv
-// =============================================================================
 
 test "ep_recv rejects a NULL out buffer first" {
     resetAll();
@@ -574,9 +556,7 @@ test "endpoints do not share a ring" {
     try std.testing.expectEqual(err_no_data, abi.ra8_usb_pal_ep_recv(2, &buf, &len));
 }
 
-// =============================================================================
 // set_event_handler and the installed ra8_usb handler
-// =============================================================================
 
 test "set_event_handler before init is invalid_state" {
     resetAll();

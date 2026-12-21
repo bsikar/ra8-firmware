@@ -9,9 +9,7 @@
 const std = @import("std");
 const ttf = @import("fw_ttf");
 
-// ---------------------------------------------------------------------------
 // Minimal synthetic TrueType / OpenType table builder for unit tests
-// ---------------------------------------------------------------------------
 
 const TableEntry = struct {
     tag: *const [4]u8,
@@ -173,9 +171,7 @@ fn makeCmapFormat4(alloc: std.mem.Allocator, mappings: []const struct { cp: u16,
     return cmap.toOwnedSlice(alloc);
 }
 
-// ---------------------------------------------------------------------------
 // Core Scratch & Reader tests
-// ---------------------------------------------------------------------------
 
 test "scratch double-ended allocation, alignment, high-water, and exhaustion" {
     var backing: [128]u8 align(16) = undefined;
@@ -210,9 +206,7 @@ test "reader bounds checking and big-endian F2Dot14 decoding" {
     try std.testing.expectError(error.UnexpectedEof, rd.sliceAt(std.math.maxInt(usize) - 1, 4));
 }
 
-// ---------------------------------------------------------------------------
 // Synthetic SFNT / TTC / hmtx / loca tests
-// ---------------------------------------------------------------------------
 
 test "synthetic SFNT, TrueType Collection (ttcf), hmtx tail, and short/long loca" {
     const alloc = std.testing.allocator;
@@ -313,9 +307,7 @@ test "synthetic SFNT, TrueType Collection (ttcf), hmtx tail, and short/long loca
     try std.testing.expectEqual(@as(u16, 1), font_from_ttc.findGlyphIndex('A'));
 }
 
-// ---------------------------------------------------------------------------
 // cmap Format 0, 4 (glyphIdArray), 6, 12, and 13 tests
-// ---------------------------------------------------------------------------
 
 test "cmap Format 4 glyphIdArray, Format 12 supplementary Unicode, Format 6 and Format 0" {
     const alloc = std.testing.allocator;
@@ -407,9 +399,7 @@ test "cmap Format 4 glyphIdArray, Format 12 supplementary Unicode, Format 6 and 
     try std.testing.expectEqual(@as(u16, 0), cm0.findGlyph(0x0100, 64));
 }
 
-// ---------------------------------------------------------------------------
 // kern (v0 & v1) + GPOS PairPos (Format 1, Format 2, Extension, dedup) tests
-// ---------------------------------------------------------------------------
 
 test "kern Format 0 (Windows v0 and Apple v1)" {
     const alloc = std.testing.allocator;
@@ -593,9 +583,7 @@ test "GPOS kern feature: PairPos Format 1, Format 2, Extension Type 9, and featu
     try std.testing.expectEqual(@as(i16, 0), kerner.glyphKernAdvance(50, 41));
 }
 
-// ---------------------------------------------------------------------------
 // glyf implicit midpoints, compound glyphs (2x2 + anchor points), cycle guard
-// ---------------------------------------------------------------------------
 
 test "glyf implicit on-curve midpoints for all-off-curve contour" {
     const alloc = std.testing.allocator;
@@ -719,9 +707,7 @@ test "glyf compound glyph with 2x2 scale, anchor point matching, and cycle guard
     );
 }
 
-// ---------------------------------------------------------------------------
 // Analytical 8-bit AA & 1-bit Monochrome Rasterizer tests
-// ---------------------------------------------------------------------------
 
 test "quadratic Bezier flattener produces bounded-error segments on exact parabola" {
     var backing: [4096]u8 align(16) = undefined;

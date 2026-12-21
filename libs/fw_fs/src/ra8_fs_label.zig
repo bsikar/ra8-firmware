@@ -21,7 +21,7 @@
 //! the 11-byte label field. No allocation: the walker's own sector buffer.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_exfat_label = @import("ra8_fs_exfat_label.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");

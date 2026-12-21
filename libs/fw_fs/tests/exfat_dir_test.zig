@@ -3,7 +3,7 @@
 //
 // Host tests for the exFAT directory ABI (path resolution, mkdir, rmdir).
 // The fakes stand in for every cross-module symbol the ABI reaches through
-// standalone_fs_h.zig: a scripted directory-image tree resolves paths, a flat byte disk
+// fs_api.zig: a scripted directory-image tree resolves paths, a flat byte disk
 // backs the sector primitives, and the counters record what mkdir and rmdir
 // did on the way.
 
@@ -55,10 +55,7 @@ const spc: u32 = 1; // one sector per cluster: cluster N maps to one LBA
 const root_cluster: u32 = 2;
 const data_start_lba: u64 = 64;
 
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
 // Scripted directory tree on a real disk backend
-// ---------------------------------------------------------------------------
 
 const fat_lba: u64 = 4;
 const fat_secs: u64 = 1;
@@ -234,13 +231,9 @@ fn rd32(p: []const u8, off: usize) u32 {
     return std.mem.readInt(u32, p[off..][0..4], .little);
 }
 
-// ---------------------------------------------------------------------------
 // Fakes
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // Tests
-// ---------------------------------------------------------------------------
 
 test "resolve_parent walks components and hands back parent plus leaf" {
     resetFs();

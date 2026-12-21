@@ -26,9 +26,7 @@ const ReflowFace = abi.ReflowFace;
 const ReflowLoaderFn = abi.ReflowLoaderFn;
 const StbttFontinfo = picker.StbttFontinfo;
 
-// ---------------------------------------------------------------------------
 // Internal sizing constants (no magic numbers).
-// ---------------------------------------------------------------------------
 
 const k_priv_alpha_threshold: u8 = 96;
 const k_priv_underline_offset_px: i32 = 2;
@@ -82,9 +80,7 @@ fn needsTofu(glyph_index: c_int, cp: c_int) bool {
     return (glyph_index == 0) and (!isBlankCodePoint(cp));
 }
 
-// ---------------------------------------------------------------------------
 // ABI mirrors.
-// ---------------------------------------------------------------------------
 
 /// Mirror of ra8_glyph_key_t: the
 /// padding-free byte-wise cache key.
@@ -170,9 +166,7 @@ const AtlasCfg = extern struct {
     render_ctx: ?*anyopaque,
 };
 
-// ---------------------------------------------------------------------------
 // Extern seam: the vendored stb_truetype and the cross-library entry points.
-// ---------------------------------------------------------------------------
 
 extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
 extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
@@ -194,9 +188,7 @@ const ra8_svg_image_href = svg_doc.ra8_svg_image_href;
 const ra8_svg_render = svg_doc.ra8_svg_render;
 const priv_reflow_render_face_for = picker.priv_reflow_render_face_for;
 
-// ---------------------------------------------------------------------------
 // File-static render state (single-threaded, like the C module).
-// ---------------------------------------------------------------------------
 
 /// Shared with the bound glyph atlas: set by the blit path immediately before
 /// every fw_glyph_atlas_get so a miss rasterises the right glyph at the known
@@ -212,9 +204,7 @@ var s_glyph_mask: [k_priv_glyph_dim_max * k_priv_glyph_dim_max]u8 = undefined;
 /// ~1.4 KB off the stack). Default at 0, embedded at 1..N.
 var s_faces: [1 + k_reflow_max_faces]StbttFontinfo = std.mem.zeroes([1 + k_reflow_max_faces]StbttFontinfo);
 
-// ---------------------------------------------------------------------------
 // Glyph-atlas render-on-miss callback.
-// ---------------------------------------------------------------------------
 
 /// Rasterise one glyph into an atlas cell (see reflow_render.c
 /// internal_atlas_render_glyph). The font, scale, and extent come from
@@ -241,9 +231,7 @@ fn atlasRenderGlyph(ctx: ?*anyopaque, key: ?*const GlyphKey, cell: ?[*]u8, cell_
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Font / glyph plumbing.
-// ---------------------------------------------------------------------------
 
 /// Initialise an stbtt_fontinfo from the engine's font blob.
 fn initFont(engine: *const ReflowEngine, out_font: *StbttFontinfo) c_int {
@@ -422,9 +410,7 @@ fn blitGlyph(atlas: ?*anyopaque, face_id: u8, font: *const StbttFontinfo, g: *co
 /// extern uses an opaque view of the same symbol).
 extern fn stbtt_FindGlyphIndex(info: *const StbttFontinfo, unicode_codepoint: c_int) callconv(.c) c_int;
 
-// ---------------------------------------------------------------------------
 // Image boxes.
-// ---------------------------------------------------------------------------
 
 /// Render an SVG image box: unwrap a cover `<image>` href, else draw shapes.
 /// The href string is copied into a stack buffer before re-invoking the
@@ -495,9 +481,7 @@ fn renderImages(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) vo
     }
 }
 
-// ---------------------------------------------------------------------------
 // Page render.
-// ---------------------------------------------------------------------------
 
 /// Build the per-render stbtt_fontinfo set: default at 0, faces at 1..N. A
 /// registered blob that fails init (already validated at register time, so
@@ -564,9 +548,7 @@ fn renderPage(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) c_in
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Public ABI -- render (unchanged C shape).
-// ---------------------------------------------------------------------------
 
 pub fn reflow_render_page(engine: ?*ReflowEngine, page_idx: c_uint, framebuffer: ?*anyopaque) callconv(.c) c_int {
     _ = framebuffer; // Reserved hook -- fw_gfx is bound externally.

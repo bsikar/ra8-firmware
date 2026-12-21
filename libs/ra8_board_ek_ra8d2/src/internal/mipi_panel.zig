@@ -121,7 +121,7 @@ const phy_nfmul_0_00: u8 = 0;
 const dsi_lanes_2: u8 = 2;
 const dsi_clock_non_continuous: u8 = 0;
 
-/// TODO(MIPI-DSI panel not yet on bench): Target panel is Focus LCDs E45RA-MW276-C
+/// Pending bench panel bringup: target panel is Focus LCDs E45RA-MW276-C
 /// (part of Renesas RTKAPPLCDMS01001BE MIPI Graphics Expansion Board 1, EK-RA8D2 UM
 /// Section 8.2 p 45 / Table 34). The physical panel expansion board is not attached
 /// to the bench rig (bench uses parallel 1024x600 TFT and HDMI capture). Exact DSI guard

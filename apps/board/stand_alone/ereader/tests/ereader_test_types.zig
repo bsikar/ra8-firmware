@@ -18,16 +18,12 @@ pub const k_ra8_err_hw_timeout: ra8_err_t = 0x0203;
 pub const k_ra8_err_out_of_range: ra8_err_t = 0x0208;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x0504;
 
-// ---------------------------------------------------------------------------
 // ra8_log
-// ---------------------------------------------------------------------------
 
 pub const ra8_log_byte_sink_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(fn_ptr: ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;
 
-// ---------------------------------------------------------------------------
 // ra8_display_pal
-// ---------------------------------------------------------------------------
 
 pub const display_pixfmt_t = u8;
 pub const k_display_pixfmt_rgb565: display_pixfmt_t = 0;
@@ -81,9 +77,7 @@ pub const display_backend_iface_t = extern struct {
     deinit: ?*const fn (?*anyopaque) callconv(.c) ra8_err_t = null,
 };
 
-// ---------------------------------------------------------------------------
 // fw_gfx
-// ---------------------------------------------------------------------------
 
 pub const fw_gfx_format_t = u8;
 pub const k_ra8_gfx_format_rgb565: fw_gfx_format_t = 2;
@@ -107,9 +101,7 @@ pub extern fn fw_gfx_blit(
 ) callconv(.c) ra8_err_t;
 pub extern fn fw_gfx_blit_gray8(src: ?[*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // fw_ui & fw_box
-// ---------------------------------------------------------------------------
 
 pub const fw_ui_rect_t = extern struct {
     x: i32 = 0,
@@ -148,9 +140,7 @@ pub extern fn fw_box_tree_init(tree: ?*fw_box_tree_t, storage: ?[*]fw_box_t, cap
 pub extern fn fw_box_add(tree: ?*fw_box_tree_t, parent: i16, node: ?*const fw_box_t) callconv(.c) i16;
 pub extern fn fw_box_layout(tree: ?*fw_box_tree_t, root: i16, frame: ?*const fw_ui_rect_t) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // fw_fs
-// ---------------------------------------------------------------------------
 
 pub const k_ra8_fs_mode_read: u8 = 0;
 pub const k_ra8_fs_attr_volume_id: u8 = 0x08;
@@ -204,9 +194,7 @@ pub extern fn ra8_fs_listdir(
     ctx: ?*anyopaque,
 ) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // fw_comic & reflow_image
-// ---------------------------------------------------------------------------
 
 pub const comic_read_fn = *const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
 
@@ -267,15 +255,11 @@ pub extern fn ra8_img_decode_blit(
     out_h: ?*i32,
 ) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // fw_zoom
-// ---------------------------------------------------------------------------
 
 pub const k_zoom_settle_ms_default: u32 = 350;
 
-// ---------------------------------------------------------------------------
 // fw_mem (keycache, tile_cache, vmem, vmem_stream, ra8_vsource)
-// ---------------------------------------------------------------------------
 
 pub const fw_keycache_cell_t = extern struct {
     prev: i32 = 0,
@@ -460,9 +444,7 @@ pub extern fn ra8_vsource_loader(
     frame_bytes: u32,
 ) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // fw_jof & manga fixture
-// ---------------------------------------------------------------------------
 
 pub const k_jof_hdr_bytes: u8 = 32;
 pub const k_jof_footer_bytes: u8 = 16;

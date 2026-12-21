@@ -37,7 +37,6 @@ pub const targets = [_]ToolTarget{
     .{ .name = "rabook_imagepack", .dir = "tools/rabook_imagepack" },
     .{ .name = "rabook_viewer", .dir = "tools/rabook_viewer" },
     .{ .name = "reader_vmem", .dir = "tools/reader_vmem" },
-    .{ .name = "roadmap_stats", .dir = "tools/roadmap_stats" },
     .{ .name = "translate_eval", .dir = "tools/translate_eval" },
     .{ .name = "translate_models", .dir = "tools/translate_models" },
     .{ .name = "zig_build", .dir = "tools/zig_build" },

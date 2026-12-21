@@ -18,9 +18,7 @@ const impl = abi.internal;
 
 const ok = impl.err.ok;
 
-// =============================================================================
 // Log sink (shared with abi_test.zig)
-// =============================================================================
 
 const log_stub = @import("abi_log_stub.zig");
 
@@ -47,9 +45,7 @@ export fn fw_ct_equal(a: *const anyopaque, b: *const anyopaque, len: usize) bool
     return same == 0;
 }
 
-// =============================================================================
 // Fake backends
-// =============================================================================
 
 const bank_bytes = 16 * 1024;
 
@@ -209,9 +205,7 @@ fn onProgress(snapshot: ?*const anyopaque) callconv(.c) void {
     model.last_progress = typed.*;
 }
 
-// =============================================================================
 // Fixture
-// =============================================================================
 
 fn baseCfg() impl.Cfg {
     var cfg = std.mem.zeroes(impl.Cfg);
@@ -269,9 +263,7 @@ const manifest_json =
     "\"sha256\": \"" ++ repeat("ab", 32) ++ "\", " ++
     "\"signature\": \"" ++ repeat("cd", 64) ++ "\"}";
 
-// =============================================================================
 // Lifecycle
-// =============================================================================
 
 test "init refuses a second init with invalid_state and mutates nothing" {
     reset();
@@ -336,9 +328,7 @@ test "the init flag is judged before the NULL guard on check and download" {
     try std.testing.expectEqualStrings("manifest", loggedMessage());
 }
 
-// =============================================================================
 // Manifest check
-// =============================================================================
 
 test "check_for_update caches the manifest and returns to idle" {
     reset();
@@ -398,9 +388,7 @@ test "check_for_update refuses a non-idle state" {
     try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_check_for_update(&manifest));
 }
 
-// =============================================================================
 // Progress fan-out
-// =============================================================================
 
 test "priv_ota_set_state latches the state and fans the snapshot out" {
     reset();
@@ -424,9 +412,7 @@ test "a config without a progress callback still latches the state" {
     try std.testing.expectEqual(@as(usize, 0), model.progress_calls);
 }
 
-// =============================================================================
 // Download
-// =============================================================================
 
 var image_backing: [8192]u8 = undefined;
 
@@ -545,9 +531,7 @@ test "a flash program failure propagates and closes the stream" {
     try std.testing.expectEqual(@as(usize, 1), model.close_calls);
 }
 
-// =============================================================================
 // Verify
-// =============================================================================
 
 fn armVerify(size: u32) impl.Manifest {
     const manifest = cachedManifest(size);
@@ -638,9 +622,7 @@ test "a zero-size image hashes nothing but still binds and verifies" {
     try std.testing.expectEqual(@as(usize, 324), model.fed_len);
 }
 
-// =============================================================================
 // Commit
-// =============================================================================
 
 test "commit latches the inactive bank and fires the reset hook" {
     reset();
@@ -670,9 +652,7 @@ test "a set_startup failure lands in error and skips the reset" {
     try std.testing.expectEqual(@as(usize, 0), reset_hook_calls);
 }
 
-// =============================================================================
 // Step driver
-// =============================================================================
 
 test "run_step from idle with nothing cached fetches the manifest" {
     reset();
@@ -739,9 +719,7 @@ test "run_full_update on an already-done machine reports the latched error" {
     try std.testing.expectEqual(ok, abi.fw_ota_run_full_update());
 }
 
-// =============================================================================
 // Signed N-image "RA8U" bundle transport over the shared pipeline
-// =============================================================================
 
 var bundle_stream_buf: [8192]u8 = @splat(0);
 var real_sha_ctx: std.crypto.hash.sha2.Sha256 = undefined;

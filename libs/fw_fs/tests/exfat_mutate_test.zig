@@ -27,7 +27,7 @@ const bmp_lba: u64 = 1002;
 const dir_cluster: u32 = 7;
 const eoc_test: u32 = 0xFFFF_FFFF;
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 var bmp_store: [4][bps]u8 = @splat(@splat(0));
@@ -227,7 +227,7 @@ fn mkUnits(name: []const u8) [16]u16 {
     return u;
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 
 fn dirDummy() c.exfat_dir_t {
     var d: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
@@ -528,7 +528,7 @@ test "unlink refuses an empty leaf and unlinks a file by path" {
 // rename/list paths that walk directories with it divided by it in priv_fat_get.
 var m0: c.ra8_fs_mount_t = mkMount();
 
-// ------------------------------------------------- rename / listdir state
+// rename / listdir state
 
 const exists: u16 = c.k_ra8_err_exists;
 const not_supported: u16 = c.k_ra8_err_not_supported;
@@ -594,7 +594,7 @@ fn listCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c
     cb_n += 1;
 }
 
-// ------------------------------------------------------------ rename tests
+// rename tests
 
 test "build rename set keeps every non-name field and pads to entry boundaries" {
     reset();
@@ -806,7 +806,7 @@ test "rename rebuilds the set and places it when the count is unchanged" {
     try std.testing.expectEqual(@as(u16, 0x51D2), rd16v(&last_writes[0], file_csum_i));
 }
 
-// --------------------------------------------------------- listdir tests
+// listdir tests
 
 test "gather name consumes secondaries and converts the units once" {
     reset();

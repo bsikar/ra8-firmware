@@ -7,9 +7,7 @@ const std = @import("std");
 const compress = @import("fw_compress");
 const jof_types = @import("jof_types.zig");
 
-// ---------------------------------------------------------------------------
 // jof.c retirement: memstore backing + tile-access helpers (RA8FW-1147).
-// ---------------------------------------------------------------------------
 
 /// Worst-case stored-stream expansion bound: raw + raw/8 + 256. The bound
 /// terms live only in jof.c's jof_bound_t enum, so they are restated here.
@@ -93,14 +91,12 @@ pub export fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len
     return jof_types.k_ra8_ok;
 }
 
-// =====================================================================
 // Parse section (`jof_parse`): header parsing and tile-table validation.
 // internal_parse_header_region,
 // internal_parse_hdr_fields, internal_check_reserved,
 // internal_check_cross, internal_rd_u16, internal_rd_u32,
 // internal_ceil_div, internal_pread_exact, jof_parse. Sibling C
 // (jof_read_tile) reached through the translated seam.
-// =====================================================================
 
 /// Read a little-endian uint16 from buf at off. Ports internal_rd_u16.
 fn parseRdU16(buf: []const u8, off: u8) u16 {

@@ -28,7 +28,7 @@ const err_not_found: u16 = c.k_ra8_err_not_found;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
 
@@ -96,7 +96,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
 
 var resolve_err: u16 = 0;
 
-// --------------------------------------------------------------- helpers
+// helpers
 
 fn mount() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);
@@ -186,7 +186,7 @@ fn foldRef(cs: u16, b: u8) u16 {
     return hi +% (cs >> 1) +% @as(u16, b);
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 
 test "name hash folds the upcased name one byte at a time" {
     reset();

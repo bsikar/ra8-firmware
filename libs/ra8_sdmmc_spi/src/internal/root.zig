@@ -300,9 +300,7 @@ pub fn wakeIdleBytes() u32 {
     return proto.init_dummy_clocks / 8;
 }
 
-// ---------------------------------------------------------------------------
 // Block I/O decisions
-// ---------------------------------------------------------------------------
 
 /// `ra8_sdmmc_spi_sci_pins_t`: four `ra8_port_pin_t` (a `uint16_t` enum).
 pub const SciPins = extern struct {

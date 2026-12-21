@@ -29,9 +29,7 @@ const resetMedium = fake.resetMedium;
 const readSuper = fake.readSuper;
 const writeHeaderAt = fake.writeHeaderAt;
 const writeSuperAt = fake.writeSuperAt;
-// -------------------------------------------------------------------------
 // init: validation
-// -------------------------------------------------------------------------
 
 test "init: a null store handle is rejected" {
     resetMedium();
@@ -103,9 +101,7 @@ test "init: a span too small for the layout is a size error" {
     try std.testing.expectEqual(err_invalid_size, mount.fw_cache_store_init(&fixture.store, &cfg));
 }
 
-// -------------------------------------------------------------------------
 // init: geometry
-// -------------------------------------------------------------------------
 
 test "geometry: the checkpoint span follows the index capacity" {
     var fixture = Fixture{};
@@ -141,9 +137,7 @@ test "geometry: a margin that rounds the budget to nothing still leaves one sect
     try std.testing.expectEqual(@as(u32, 1), fixture.store.data_capacity);
 }
 
-// -------------------------------------------------------------------------
 // init: bring-up
-// -------------------------------------------------------------------------
 
 test "init: a format mount comes up clean and empty" {
     resetMedium();
@@ -194,9 +188,7 @@ test "init: the index is cleared before the mount rebuilds it" {
     try std.testing.expectEqual(@as(u16, 0), implementation.indexUsed(&fixture.index));
 }
 
-// -------------------------------------------------------------------------
 // init: checkpoint recovery
-// -------------------------------------------------------------------------
 
 test "recovery: a clean checkpoint is loaded back into the index" {
     resetMedium();
@@ -369,9 +361,7 @@ test "recovery: a checkpoint claiming more entries than the index holds is inval
     );
 }
 
-// -------------------------------------------------------------------------
 // init: log replay
-// -------------------------------------------------------------------------
 
 test "replay: an absent superblock rebuilds the index from the log" {
     resetMedium();

@@ -207,9 +207,7 @@ test "block offset: 512-byte stride" {
     try expectEqual(@as(usize, 512 * 7), core.blockOffset(7));
 }
 
-// ---------------------------------------------------------------------------
 // Checkpoint core.
-// ---------------------------------------------------------------------------
 
 fn sized(logical: u32, physical: u32) !u32 {
     return switch (core.sizeValues(logical, physical)) {

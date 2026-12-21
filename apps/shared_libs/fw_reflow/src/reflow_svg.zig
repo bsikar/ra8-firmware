@@ -14,7 +14,6 @@
 //! and the shared geometry types are extern-struct mirrors of the header.
 //! No DOM, no heap.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 

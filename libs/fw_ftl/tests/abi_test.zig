@@ -519,9 +519,7 @@ test "zero-count transfers are accepted and touch nothing" {
     try expectEqual(@as(u32, 0), rig.fake.erases);
 }
 
-// ---------------------------------------------------------------------------
 // Checkpoint persistence.
-// ---------------------------------------------------------------------------
 
 /// A rig plus the caller-owned checkpoint buffer the C suite uses.
 const CkRig = struct {

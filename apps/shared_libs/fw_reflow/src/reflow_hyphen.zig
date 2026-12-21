@@ -202,9 +202,7 @@ pub const HyphenDict = struct {
     }
 };
 
-// ---------------------------------------------------------------------------
 // Zero-heap / comptime-compatible binary Trie compiler
-// ---------------------------------------------------------------------------
 
 const ParsedPattern = struct {
     key: [max_pattern_bytes]u8 = @splat(0),
@@ -381,9 +379,7 @@ pub fn compilePatterns(
     return total_len;
 }
 
-// ---------------------------------------------------------------------------
 // Built-in compact binary Trie dictionaries (en_US, de_DE, fr_FR, es_ES)
-// ---------------------------------------------------------------------------
 
 fn buildComptimeBlob(
     comptime lang: [4]u8,
@@ -631,9 +627,7 @@ pub fn builtinDict(lang_tag: []const u8) ?HyphenDict {
     return null;
 }
 
-// ---------------------------------------------------------------------------
 // Internal helpers
-// ---------------------------------------------------------------------------
 
 inline fn toAsciiLower(c: u8) u8 {
     return if (c >= 'A' and c <= 'Z') c + 32 else c;

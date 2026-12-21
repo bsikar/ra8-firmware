@@ -116,9 +116,7 @@ comptime {
     if (k_epub_max_path_len != 192) @compileError("k_epub_max_path_len must match epub.h");
 }
 
-// ---------------------------------------------------------------------------
 // Small helpers.
-// ---------------------------------------------------------------------------
 
 /// Find the registered source index for image_id, or -1.
 /// Linear scan bounded by both the live count and the source cap.
@@ -152,9 +150,7 @@ fn internal_measure_entry(book: *epub_book_t, path: [*:0]const u8, out_size: *u6
     return err;
 }
 
-// ---------------------------------------------------------------------------
 // Tile decode-on-miss.
-// ---------------------------------------------------------------------------
 
 /// Tile-cache decode-on-miss trampoline (ra8_tile_decode_fn). Resolves the
 /// key's image and decodes the tile off its backing via jof_read_tile. A tile
@@ -177,9 +173,7 @@ fn internal_tile_decode(ctx: ?*anyopaque, key: ?*const ra8_tile_key_t, cell: ?[*
     return err;
 }
 
-// ---------------------------------------------------------------------------
 // Public API -- tile binder.
-// ---------------------------------------------------------------------------
 
 pub export fn epub_tile_binder_init(binder: ?*epub_tile_binder_t, storage: ?*const fw_tile_cache_cfg_t, scratch: ?[*]u8, scratch_cap: u32) callconv(.c) ra8_err_t {
     if (binder == null) return k_ra8_err_null_ptr;
@@ -326,9 +320,7 @@ pub export fn epub_tile_binder_prefetch_pan(binder: ?*epub_tile_binder_t, image_
     return fw_tile_cache_prefetch_pan(&b.cache, &req, out_warmed);
 }
 
-// ---------------------------------------------------------------------------
 // Public API -- reflow img loader.
-// ---------------------------------------------------------------------------
 
 /// Validate a bound loader context and href length.
 fn internal_loader_args_ok(ld: *const epub_img_loader_t, href_len: u32) ra8_err_t {
@@ -365,9 +357,7 @@ pub export fn epub_reflow_img_load(ctx: ?*anyopaque, href: ?[*]const u8, href_le
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Tests (host; the teststub C file stands in for the extern surface).
-// ---------------------------------------------------------------------------
 
 // Test-only hooks the stub C file provides (never linked in production).
 
