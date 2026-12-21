@@ -361,6 +361,8 @@ pub export fn priv_ra8_esp_hosted_rtos_deinit() callconv(.c) abi.ra8_err_t {
     if (abi.priv_ra8_esp_hosted_rtos_pool_deinit() != abi.k_ra8_ok) worst = abi.k_ra8_err_rtos_error;
     if (worst == abi.k_ra8_ok) {
         rtos_state = .{};
+    } else {
+        rtos_state.ready = false;
     }
     return worst;
 }

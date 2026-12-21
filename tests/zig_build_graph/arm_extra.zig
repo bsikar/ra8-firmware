@@ -213,6 +213,10 @@ pub fn appendLibraryArchives(
             .target = arm_target,
             .optimize = optimize,
             .@"production-build" = production_build,
+        }) else if (std.mem.eql(u8, library, "ra8_devcfg") and !production_build) b.dependency(library, .{
+            .target = arm_target,
+            .optimize = optimize,
+            .@"enable-test-hooks" = true,
         }) else b.dependency(library, .{
             .target = arm_target,
             .optimize = optimize,

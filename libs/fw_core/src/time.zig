@@ -58,13 +58,13 @@ extern fn ra8_dwt_cyccnt_read() u32;
 
 /// Arm the timebase: SysTick at 1 kHz off the CPU clock, and the cycle counter
 /// the masked-interrupt delay falls back on.
-fn arm(reload: u32) ?c_int {
+fn arm(reload: u32) ?u16 {
     if (!cpu.on_target) return null;
 
     const code = ra8_systick_configure(reload, clock_source.cpu, true);
     if (code != err.ok) {
         ra8_log_emit_error(tag, "systick configure failed");
-        return code;
+        return if (code > 0 and code <= 0xFFFF) @intCast(code) else err.invalid_arg;
     }
     ra8_dwt_cyccnt_enable();
     return null;

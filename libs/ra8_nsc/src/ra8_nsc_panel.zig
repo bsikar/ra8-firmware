@@ -42,10 +42,14 @@ const board = struct {
     fn ra8_board_sw_read(sw_id: u8, out_pressed: *u8) abi.Err {
         return narrowErr(board_abi.ra8_board_sw_read(sw_id, out_pressed));
     }
-    const ra8_board_lcd_panel_power_on = board_abi.ra8_board_lcd_panel_power_on;
+    fn ra8_board_lcd_panel_power_on() abi.Err {
+        return narrowErr(board_abi.ra8_board_lcd_panel_power_on());
+    }
     const ra8_gpio_output_init = hal_abi.ra8_gpio_output_init;
     const ra8_gpio_write = hal_abi.ra8_gpio_write;
-    const ra8_board_glcdc_init = board_abi.ra8_board_glcdc_init;
+    fn ra8_board_glcdc_init(fmt: u8) abi.Err {
+        return narrowErr(board_abi.ra8_board_glcdc_init(fmt));
+    }
     fn ra8_board_touch_open(cfg: *const abi.TouchCfg) abi.Err {
         return narrowErr(board_abi.ra8_board_touch_open(cfg));
     }

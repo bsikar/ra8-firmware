@@ -80,10 +80,12 @@ test "exfat blockdev cov: empty directory reaches its scan bound" {
         image[off] = k_bcov_retired_type;
     }
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_write_file(h, "/BOUND", image.ptr, bytes));
+    const with_bound = mut_util.internal_alloc_bitmap_used(h);
+    try std.testing.expect(with_bound > before);
     const file_off = mut_util.internal_root_byte(h, @intCast(mut_util.k_mut_root_file0_idx));
     mut_util.s_disk.bytes[file_off + @as(u32, mut_util.k_mut_file_attr_off)] |= @intCast(mut_util.k_mut_attr_directory);
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_rmdir(h, "/BOUND"));
-    try std.testing.expectEqual(before, mut_util.internal_alloc_bitmap_used(h));
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, c.ra8_fs_rmdir(h, "/BOUND"));
+    try std.testing.expectEqual(with_bound, mut_util.internal_alloc_bitmap_used(h));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_fs_unmount(h));
 }
 

@@ -100,7 +100,7 @@ pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u1
     }
     pkt.nx_packet_prepend_ptr = p + common.rx_align;
     pkt.nx_packet_append_ptr = pkt.nx_packet_prepend_ptr;
-    if (nt.nx_packet_data_append(pkt, frame.?, len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+    if (nt.nx_packet_data_append(pkt, @constCast(frame.?), len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
         common.packetRelease(pkt);
         _ = @atomicRmw(@TypeOf(s_nx_c6_diag.rx_drop), &s_nx_c6_diag.rx_drop, .Add, 1, .monotonic);
         return;

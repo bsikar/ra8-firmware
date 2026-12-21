@@ -99,8 +99,8 @@ pub fn priv_check_visit(ctx: [*c]CheckCtx, cluster: u32, oor_kind: u8) callconv(
 
 /// Zero the scratch visited-bitmap over its valid bit range.
 pub fn priv_check_zero_bitmap(ctx: [*c]CheckCtx) callconv(.c) void {
-    const nbytes: u64 = (@as(u64, ctx[0].bitmap_bits) + bit_mask) >> byte_shift;
-    var i: u64 = 0;
+    const nbytes: usize = @intCast((@as(u64, ctx[0].bitmap_bits) + bit_mask) >> byte_shift);
+    var i: usize = 0;
     while (i < nbytes) : (i += 1) {
         ctx[0].bitmap[i] = 0;
     }

@@ -308,7 +308,7 @@ pub const abi = struct {
     pub extern fn ra8_lpm_prcr_unlock() callconv(.c) Err;
     pub extern fn ra8_lpm_prcr_relock() callconv(.c) Err;
     pub extern fn ra8_lpm_init(cfg: ?*const anyopaque) callconv(.c) Err;
-    pub extern fn ra8_lpm_ulpt_wake_prepare(cb: *const anyopaque, ctx: ?*anyopaque, isr_prio: u8) callconv(.c) Err;
+    pub extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, isr_prio: u8) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_ms_to_ticks(period_ms: u32, out_ticks: *u32) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_standby_ticks(ticks: u32) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) Err;
