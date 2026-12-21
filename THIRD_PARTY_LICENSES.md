@@ -3,27 +3,18 @@
 This file is the aggregated attribution artifact for every third-party code
 and data component referenced by the `ra8-firmware` tree. It accompanies the
 CycloneDX 1.5 SBOM at [`docs/sbom/ra8-firmware.cdx.json`](docs/sbom/ra8-firmware.cdx.json)
-and the qualification catalog under [`docs/SOUP/`](docs/SOUP/).
-
-All previously vendored C/C++ middleware, RTOS, layout, and codec packages
-(`threadx`, `litehtml`, `miniz`, `xz_embedded`, `stb`, `libwebp`,
-`tflite-micro`, `flatbuffers`, `gemmlowp`, `ruy`, `mbedtls`, `tf_psa_crypto`,
-`levelx`, `netxduo`, `usbx`, `nimble`, `esp_hosted`, `protobuf_c`) have been
-retired in favor of first-party MIT-licensed Zig libraries under `libs/` and
-`apps/shared_libs/` (`RA8FW-1621`, `RA8FW-1635`, `RA8FW-1639`, `RA8FW-1589`,
-`RA8FW-1591`).
+and the component qualification notes under [`docs/SOUP/`](docs/SOUP/).
 
 ---
 
 ## Scope
 
 - **Covered here:** Bundled open font assets under `libs/fw_fonts/`,
-  co-processor firmware (`esp-hosted-mcu`), and pinned host build tools
-  (`ethos-u-vela`, `uv`). Zero external C/C++ packages remain in
-  `build.zig.zon` or in-tree `third_party/` directories.
-- **First-party (MIT):** All code under `libs/`, `apps/`, `examples/`,
-  `tools/`, `tests/`, and `scripts/` is first-party MIT software
-  covered by [`LICENSE.txt`](LICENSE.txt).
+  ESP32-C6 co-processor firmware (`esp-hosted-mcu`), and pinned host build
+  tools (`ethos-u-vela`, `uv`).
+- **First-party (MIT):** All firmware, application, tool, test, and script
+  code under `libs/`, `apps/`, `examples/`, `tools/`, `tests/`, and
+  `scripts/` is first-party MIT software covered by [`LICENSE.txt`](LICENSE.txt).
 
 ---
 
@@ -42,6 +33,7 @@ The active tree is permissive-only (**MIT**, **Apache-2.0**, **OFL-1.1**,
 | DejaVu Sans (**bundled font**) | 2.37 | Bitstream-Vera | `libs/fw_fonts/RA8UISans/*.ttf` | <https://github.com/dejavu-fonts/dejavu-fonts> |
 | esp-hosted-mcu (`scope: excluded`) | 2.12.11 (`949bb30`) | Apache-2.0 | `coprocessor/esp32c6/pins.env` | <https://github.com/espressif/esp-hosted-mcu> |
 | Arm Ethos-U Vela (`scope: excluded`) | 5.1.0 | Apache-2.0 | `pyproject.toml` / `uv.lock` | <https://gitlab.arm.com/artificial-intelligence/ethos-u/ethos-u-vela> |
+| uv (host tool) | 0.12.5 | Apache-2.0 OR MIT | `scripts/dev/uv_release.json` | <https://github.com/astral-sh/uv> |
 
 ---
 
@@ -52,10 +44,10 @@ The active tree is permissive-only (**MIT**, **Apache-2.0**, **OFL-1.1**,
 - **DejaVu Sans (`RA8UISans`)** -- Bitstream Vera. "Copyright (c) 2003 by Bitstream, Inc."
   Text: [`libs/fw_fonts/DejaVu-LICENSE.txt`](libs/fw_fonts/DejaVu-LICENSE.txt).
 - **Espressif `esp-hosted-mcu`** -- Apache-2.0. Companion ESP32-C6 co-processor firmware
-  (not linked into the RA8 image). Recipe in `coprocessor/esp32c6/`; qualification in
+  (not linked into the RA8 image). Recipe in `coprocessor/esp32c6/`; notes in
   [`docs/SOUP/esp-hosted.md`](docs/SOUP/esp-hosted.md).
 - **Arm Ethos-U Vela** -- Apache-2.0. Host-side offline model compiler (`pyproject.toml` / `uv.lock`).
-  Qualification in [`docs/SOUP/vela.md`](docs/SOUP/vela.md).
+  Notes in [`docs/SOUP/vela.md`](docs/SOUP/vela.md).
 - **uv 0.12.5** -- `Apache-2.0 OR MIT`. Host environment tool (`scripts/dev/uv_release.json`).
 
 ---

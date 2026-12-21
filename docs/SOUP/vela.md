@@ -44,10 +44,8 @@ command streams it emits are a build input to the shipped firmware.
   Ethos-U55-optimized `.tflite`: NPU-supported operators are fused into a single
   `ethos-u` custom operator wrapping a Vela **command stream**; unsupported
   operators remain as CPU kernels for the on-device runtime.
-- The `_vela.tflite` output is baked into a Phase-2 `examples/ra8p1_foundation`
-  application and executed by the vendored TFLite-micro `MicroInterpreter`. The
-  `ethos-u` operator dispatches the command stream to the NPU via the
-  first-party `ra8_npu` driver (see `docs/SOUP/retired/tflite-micro.md`, "Phase 2").
+- The `_vela.tflite` output is executed by the first-party Zig `libs/fw_npu`
+  runtime, which dispatches the command stream to the NPU via `ra8_npu`.
 
 ## Qualification basis
 

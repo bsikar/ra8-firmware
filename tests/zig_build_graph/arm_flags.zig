@@ -199,7 +199,7 @@ pub const warning_flags = [_][]const u8{
 /// of the list above because the budget is per-app data, not a constant: see
 /// CrossApp.stack_bytes. -fstack-usage rides along with the gate because the
 /// same call in cmake/ra8_warnings.cmake adds both, and the `.su` files it
-/// writes are what scripts/checks/stack_usage_check.py aggregates.
+/// writes record per-function frame sizes (superseded by tools/ra8_size_gates).
 pub fn warningFlags(allocator: std.mem.Allocator, app: CrossApp) []const []const u8 {
     return warningFlagsForStack(allocator, app.stack_bytes);
 }

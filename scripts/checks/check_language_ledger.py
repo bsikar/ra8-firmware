@@ -10,10 +10,12 @@ What this gate enforces
 -----------------------
 1. Every first-party file ending in ``.c``, ``.h``, ``.cc``, ``.cpp``, ``.m``,
    ``.rs``, ``.go``, ``.h.in``, or ``.c.in`` (excluding vendored
-   third-party/external trees and build outputs) must appear in
-   ``config/first_party_language_allowlist.txt``.
-2. The allowlist is strictly shrinking relative to a base commit (``origin/dev``
-   or PR base SHA): adding entries vs base fails, removing entries passes.
+   third-party/external trees and build outputs) must appear in an explicit
+   ``--allowlist`` file; when omitted, an empty allowlist is assumed and zero
+   non-Zig first-party files are allowed.
+2. When an allowlist file is used, it is strictly shrinking relative to a base
+   commit (``origin/dev`` or PR base SHA): adding entries vs base fails,
+   removing entries passes.
 3. Stale entries in the allowlist that no longer exist in the tree fail, so
    deleted files cannot stay reserved for future re-introduction.
 
@@ -38,7 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lint_targets import REPO_ROOT, TRACKED_FLOOR, is_build_output, repo_files
 
-DEFAULT_ALLOWLIST_REL = "config/first_party_language_allowlist.txt"
+DEFAULT_ALLOWLIST_REL: str | None = None
 # Pure-Zig cutoff (RA8FW-1856): the repository allowlist is permanently locked
 # at zero first-party non-Zig files. Synthetic fixture repos under --repo-root
 # keep max_entries=None unless explicitly overridden via --max-entries.
@@ -267,7 +269,7 @@ def _detect_verified_renames(
 def evaluate_gate(
     *,
     root: Path = REPO_ROOT,
-    allowlist_rel: str = DEFAULT_ALLOWLIST_REL,
+    allowlist_rel: str | None = DEFAULT_ALLOWLIST_REL,
     base_ref: str | None = None,
     min_tracked: int | None = None,
     max_entries: int | None = None,
@@ -278,8 +280,11 @@ def evaluate_gate(
         if max_entries is None and root.resolve() == REPO_ROOT.resolve()
         else max_entries
     )
-    allowlist_path = root / allowlist_rel
-    allowlist = load_allowlist_file(allowlist_path)
+    if allowlist_rel is None:
+        allowlist: tuple[str, ...] = ()
+    else:
+        allowlist_path = root / allowlist_rel
+        allowlist = load_allowlist_file(allowlist_path)
     actual = tuple(collect_first_party_non_zig(root, min_tracked=min_tracked))
 
     allow_set = set(allowlist)
@@ -292,18 +297,24 @@ def evaluate_gate(
     renamed_vs_base: tuple[tuple[str, str], ...] = ()
     base_missing = False
     if base_ref is not None:
-        base_entries = _read_allowlist_at_ref(root, base_ref, allowlist_rel)
-        if base_entries is None:
+        if not _commit_exists(root, base_ref):
+            msg = f"base git ref {base_ref!r} does not resolve to a commit in {root}"
+            raise LedgerError(msg)
+        if allowlist_rel is None:
             base_missing = True
         else:
-            base_set = set(base_entries)
-            raw_added = allow_set - base_set
-            raw_removed = base_set - allow_set
-            renamed_vs_base = _detect_verified_renames(root, base_ref, raw_removed, raw_added)
-            renamed_old = {old for old, _ in renamed_vs_base}
-            renamed_new = {new for _, new in renamed_vs_base}
-            added_vs_base = tuple(sorted(raw_added - renamed_new))
-            removed_vs_base = tuple(sorted(raw_removed - renamed_old))
+            base_entries = _read_allowlist_at_ref(root, base_ref, allowlist_rel)
+            if base_entries is None:
+                base_missing = True
+            else:
+                base_set = set(base_entries)
+                raw_added = allow_set - base_set
+                raw_removed = base_set - allow_set
+                renamed_vs_base = _detect_verified_renames(root, base_ref, raw_removed, raw_added)
+                renamed_old = {old for old, _ in renamed_vs_base}
+                renamed_new = {new for _, new in renamed_vs_base}
+                added_vs_base = tuple(sorted(raw_added - renamed_new))
+                removed_vs_base = tuple(sorted(raw_removed - renamed_old))
 
     return GateResult(
         actual=actual,
@@ -322,10 +333,13 @@ def evaluate_gate(
 def update_allowlist(
     *,
     root: Path = REPO_ROOT,
-    allowlist_rel: str = DEFAULT_ALLOWLIST_REL,
+    allowlist_rel: str | None = DEFAULT_ALLOWLIST_REL,
     min_tracked: int | None = None,
 ) -> tuple[int, int, int]:
     """Regenerate ``allowlist_rel`` from current tree; return (total, added, removed)."""
+    if allowlist_rel is None:
+        msg = "--update requires an explicit --allowlist <path>"
+        raise LedgerError(msg)
     allowlist_path = root / allowlist_rel
     previous: set[str] = set()
     if allowlist_path.is_file():
@@ -420,7 +434,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--allowlist",
         default=DEFAULT_ALLOWLIST_REL,
-        help=f"Repo-relative allowlist path (default: {DEFAULT_ALLOWLIST_REL}).",
+        help="Optional repo-relative allowlist path (defaults to empty allowlist enforcing 0 non-Zig files).",
     )
     parser.add_argument(
         "--base",
@@ -489,13 +503,16 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"check_language_ledger: FATAL -- {exc}\n")
         return 2
 
+    allowlist_label = args.allowlist if args.allowlist is not None else "<empty>"
     if not result.ok:
-        _print_findings(result, args.allowlist)
+        _print_findings(result, allowlist_label)
         return 1
 
     base_note = ""
     if result.base_ref_checked is not None:
-        if result.base_missing_allowlist:
+        if args.allowlist is None:
+            base_note = f"; vs {result.base_ref_checked}: pure-Zig lock (0 allowed)"
+        elif result.base_missing_allowlist:
             base_note = f"; base {result.base_ref_checked} has no {args.allowlist} (initial seed)"
         else:
             rename_note = (

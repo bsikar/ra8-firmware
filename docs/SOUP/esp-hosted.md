@@ -11,7 +11,7 @@ as two components because they are qualified differently:
 | Half | Runs on | Vendored? | Document |
 |------|---------|-----------|----------|
 | Co-processor firmware (**this document**) | ESP32-C6, flashed as its own image | no, built from a pinned recipe | this file |
-| Host driver | RA8D2, linked into the RA8 image | no, pinned `build.zig.zon` package `esp_hosted` | [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md) |
+| Host driver | RA8D2, linked into the RA8 image | first-party Zig (`libs/ra8_c6proto`) | in-tree |
 
 Both halves come from the same upstream commit `949bb30` and report the same
 protocol version 2.12.11, which is what makes them wire-compatible.
@@ -30,10 +30,8 @@ protocol version 2.12.11, which is what makes them wire-compatible.
   build/flash scripts) lives in `coprocessor/esp32c6/`;
   `coprocessor/esp32c6/build.sh` fetches the pinned upstream into the
   git-ignored `coprocessor/esp32c6/esp-hosted-mcu/` at build time.
-  This is a statement about the C6 image only: the complementary **host
-  driver from the same upstream repository IS linked into the RA8 image**, as
-  the pinned `build.zig.zon` package `esp_hosted`, and is qualified separately in
-  [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md).
+  This is a statement about the C6 image only: the RA8-side host protocol
+  driver is implemented in pure Zig under `libs/ra8_c6proto`.
 
 ## Provenance
 
@@ -96,8 +94,7 @@ DO-178C Section 12.1.4 (previously developed software):
   verbatim `sdkconfig.defaults`), so the flashed image is reproducible.
 - Host-side access is mediated through first-party RA8 code -- the port at
   `port/esp-hosted/` and the driver `libs/fw_c6link/`, both landed -- keeping
-  one integration boundary. (Two bring-up applications still reach vendored
-  headers directly; see `retired/esp-hosted-host.md`.)
+  one integration boundary.
 
 ## Deviations / patches
 
@@ -132,6 +129,5 @@ OSV.dev alongside the vendored SOUP.
 
 ## See also
 
-- [`retired/esp-hosted-host.md`](retired/esp-hosted-host.md) -- the host-driver half, a
-  pinned `build.zig.zon` package (`esp_hosted`).
-  -- the design-level architecture.
+- `libs/ra8_c6proto/` -- pure-Zig RA8 host protocol driver.
+- `coprocessor/esp32c6/` -- ESP32-C6 co-processor build recipe and pins.

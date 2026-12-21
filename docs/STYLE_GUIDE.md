@@ -23,8 +23,7 @@ style reference**.
 ## Language policy and source layout
 
 First-party code is **100% Zig** (0 `.c` and 0 `.h` files), permanently locked
-by `scripts/checks/check_language_ledger.py` against the empty allowlist in
-`config/first_party_language_allowlist.txt`.
+to zero non-Zig files by `scripts/checks/check_language_ledger.py`.
 
 Every first-party Zig package under `libs/`, `apps/`, `examples/`, `tests/`,
 and `tools/` uses the same layout:
