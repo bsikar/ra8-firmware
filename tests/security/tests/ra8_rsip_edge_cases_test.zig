@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_t_ct_under_block: usize = 15;
 const k_t_out_over_block: usize = 17;

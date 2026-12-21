@@ -6,7 +6,7 @@
 //! mode-transition timeout legs, and driver MC/DC vectors.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_canfd_ctrl_stamp_cfdc: u32 = 0xDEADBEEF;
 const k_canfd_ctrl_stamp_cfdc2: u32 = 0xFFFFFFFF;

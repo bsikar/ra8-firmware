@@ -4,7 +4,7 @@
 //! Coverage tests for fat_mount_abi.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fm_util = @import("fs_fat_mount_test_util.zig").forC(c);
 
 const k_geo_probe_sectors: u32 = 20;

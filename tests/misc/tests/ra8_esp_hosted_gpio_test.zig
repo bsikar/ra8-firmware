@@ -7,7 +7,7 @@
 //! `ra8_pin_interface_t` seam plus fake-MMAP PORT/PFS/ICU blocks.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 

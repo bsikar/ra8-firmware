@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_gfx_tone.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_tt_domain: usize = 256;
 const k_tt_max_level: usize = 15;

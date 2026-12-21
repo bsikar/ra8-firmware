@@ -4,7 +4,7 @@
 //! Unit tests for the bounded wait-flag primitives (`ra8_soc.hw_err`).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_hw_probe_byte_top_bit: u8 = 0x80;
 const k_hw_probe_byte: u8 = 0xAA;

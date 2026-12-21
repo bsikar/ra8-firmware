@@ -3,9 +3,9 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/net/tests/*_test.zig`,
 //! replacing C header imports (`translate_c`) with canonical `fw_core` /
-//! `soc_ra8` / `host_common_compat` bindings and exact C-ABI declarations.
+//! `soc_ra8` / `host_common_api` bindings and exact C-ABI declarations.
 
-const common = @import("host_common_compat");
+const common = @import("host_common_api");
 const soc = @import("soc_ra8");
 
 // ---- Shared error codes, fake MMAP/MMIO/xSPI, MSTP -------------------------

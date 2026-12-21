@@ -4,7 +4,7 @@
 //! Unit tests for the ADC_B self-diagnosis + die-temperature path.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_adc_selfdiag_code_a: u16 = 0xAAAA;
 const k_adc_selfdiag_code_max: u16 = 0xFFFF;

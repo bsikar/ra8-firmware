@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_port.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 
 const k_t_port_channel_last_ok: u8 = 9;
 const k_t_port_channel_first_bad: u8 = 10;
@@ -74,7 +74,7 @@ test "esp-hosted shipped pin map" {
     try std.testing.expectEqual(c.k_ra8_ok, c.priv_ra8_esp_hosted_port_pins_check());
     try std.testing.expect(!c.ra8_esp_hosted_port_is_ready());
     try std.testing.expect(!c.ra8_esp_hosted_port_rx_pending());
-    try std.testing.expectEqual(@as(c_int, c.k_ra8_pin_none), c.k_ra8_esp_hosted_pin_reset);
+    try std.testing.expectEqual(@as(i32, c.k_ra8_pin_none), c.k_ra8_esp_hosted_pin_reset);
 }
 
 test "esp-hosted teardown guard" {

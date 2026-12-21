@@ -4,7 +4,7 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/zig_host/misc_part1_a_tests.zig`
 //! and `tests/zig_host/misc_part1_b_tests.zig` (except `ra8_board_ra8p1_cov_test.zig`,
-//! which uses `misc_part1_ra8p1_compat.zig`).
+//! which uses `misc_ra8p1_api.zig`).
 //!
 //! Every `extern struct` layout, enum width, constant value, and `extern fn`
 //! signature is verified directly against the authoritative C headers and Zig
@@ -12,12 +12,15 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
+const support = @import("support_api");
 const soc = @import("soc_ra8");
 const fw_epub = @import("fw_epub");
 const fw_comic = @import("fw_comic");
 
-// Re-exports from ui_common_compat
+// ============================================================================
+// Re-exports from host_common_api
+// ============================================================================
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -215,7 +218,7 @@ pub const EINTR: c_int = 4;
 pub const EIO: c_int = 5;
 pub const EINVAL: c_int = 22;
 
-pub const RA8_POSIX_CLOSE_WRAP_TEST: c_int = 1;
+pub const RA8_POSIX_CLOSE_WRAP_TEST: i32 = 1;
 
 pub extern "c" fn open(path: [*c]const u8, oflag: c_int, ...) callconv(.c) c_int;
 pub extern "c" fn openat(dirfd: c_int, path: [*c]const u8, oflag: c_int, ...) callconv(.c) c_int;
@@ -235,221 +238,111 @@ pub extern "c" fn chdir(path: [*c]const u8) callconv(.c) c_int;
 pub extern "c" fn fchdir(fd: c_int) callconv(.c) c_int;
 
 // fw_if_fs*.h / fw_fs.h / ra8_io_*.h
-pub const k_fw_fs_path_cap: u16 = 512;
+// ============================================================================
+pub const k_fw_fs_path_cap = support.k_fw_fs_path_cap;
 
-pub const fw_fs_node_type_t = u8;
-pub const k_fw_fs_node_none: fw_fs_node_type_t = 0;
-pub const k_fw_fs_node_file: fw_fs_node_type_t = 1;
-pub const k_fw_fs_node_directory: fw_fs_node_type_t = 2;
-pub const k_fw_fs_node_symlink: fw_fs_node_type_t = 3;
-pub const k_fw_fs_node_other: fw_fs_node_type_t = 4;
+pub const fw_fs_node_type_t = support.fw_fs_node_type_t;
+pub const k_fw_fs_node_none = support.k_fw_fs_node_none;
+pub const k_fw_fs_node_file = support.k_fw_fs_node_file;
+pub const k_fw_fs_node_directory = support.k_fw_fs_node_directory;
+pub const k_fw_fs_node_symlink = support.k_fw_fs_node_symlink;
+pub const k_fw_fs_node_other = support.k_fw_fs_node_other;
 
-pub const fw_fs_open_mode_t = u8;
-pub const k_fw_fs_open_read: fw_fs_open_mode_t = 0;
-pub const k_fw_fs_open_write_truncate: fw_fs_open_mode_t = 1;
-pub const k_fw_fs_open_append: fw_fs_open_mode_t = 2;
-pub const k_fw_fs_open_create_new: fw_fs_open_mode_t = 3;
+pub const fw_fs_open_mode_t = support.fw_fs_open_mode_t;
+pub const k_fw_fs_open_read = support.k_fw_fs_open_read;
+pub const k_fw_fs_open_write_truncate = support.k_fw_fs_open_write_truncate;
+pub const k_fw_fs_open_append = support.k_fw_fs_open_append;
+pub const k_fw_fs_open_create_new = support.k_fw_fs_open_create_new;
 
-pub const fw_fs_transaction_policy_t = u8;
-pub const k_fw_fs_txn_create_new: fw_fs_transaction_policy_t = 0;
-pub const k_fw_fs_txn_replace_atomic: fw_fs_transaction_policy_t = 1;
+pub const fw_fs_transaction_policy_t = support.fw_fs_transaction_policy_t;
+pub const k_fw_fs_txn_create_new = support.k_fw_fs_txn_create_new;
+pub const k_fw_fs_txn_replace_atomic = support.k_fw_fs_txn_replace_atomic;
 
-pub const fw_fs_capability_t = u32;
-pub const k_fw_fs_cap_namespace: fw_fs_capability_t = 1 << 0;
-pub const k_fw_fs_cap_stream: fw_fs_capability_t = 1 << 1;
-pub const k_fw_fs_cap_space_query: fw_fs_capability_t = 1 << 2;
-pub const k_fw_fs_cap_same_volume_rename: fw_fs_capability_t = 1 << 3;
-pub const k_fw_fs_cap_atomic_replace: fw_fs_capability_t = 1 << 4;
-pub const k_fw_fs_cap_atomic_noreplace: fw_fs_capability_t = 1 << 5;
-pub const k_fw_fs_cap_create_exclusive: fw_fs_capability_t = 1 << 6;
-pub const k_fw_fs_cap_file_sync: fw_fs_capability_t = 1 << 7;
-pub const k_fw_fs_cap_durable_file_sync: fw_fs_capability_t = 1 << 8;
-pub const k_fw_fs_cap_durable_directory_sync: fw_fs_capability_t = 1 << 9;
-pub const k_fw_fs_cap_transactions: fw_fs_capability_t = 1 << 10;
-pub const k_fw_fs_cap_symlinks: fw_fs_capability_t = 1 << 11;
-pub const k_fw_fs_cap_rejects_symlink_walk: fw_fs_capability_t = 1 << 12;
-pub const k_fw_fs_cap_case_sensitive: fw_fs_capability_t = 1 << 13;
-pub const k_fw_fs_cap_removable_media: fw_fs_capability_t = 1 << 14;
-pub const k_fw_fs_cap_thread_safe: fw_fs_capability_t = 1 << 15;
-pub const k_fw_fs_cap_created_time: fw_fs_capability_t = 1 << 16;
-pub const k_fw_fs_cap_modified_time: fw_fs_capability_t = 1 << 17;
-pub const k_fw_fs_cap_accessed_time: fw_fs_capability_t = 1 << 18;
+pub const fw_fs_capability_t = support.fw_fs_capability_t;
+pub const k_fw_fs_cap_namespace = support.k_fw_fs_cap_namespace;
+pub const k_fw_fs_cap_stream = support.k_fw_fs_cap_stream;
+pub const k_fw_fs_cap_space_query = support.k_fw_fs_cap_space_query;
+pub const k_fw_fs_cap_same_volume_rename = support.k_fw_fs_cap_same_volume_rename;
+pub const k_fw_fs_cap_atomic_replace = support.k_fw_fs_cap_atomic_replace;
+pub const k_fw_fs_cap_atomic_noreplace = support.k_fw_fs_cap_atomic_noreplace;
+pub const k_fw_fs_cap_create_exclusive = support.k_fw_fs_cap_create_exclusive;
+pub const k_fw_fs_cap_file_sync = support.k_fw_fs_cap_file_sync;
+pub const k_fw_fs_cap_durable_file_sync = support.k_fw_fs_cap_durable_file_sync;
+pub const k_fw_fs_cap_durable_directory_sync = support.k_fw_fs_cap_durable_directory_sync;
+pub const k_fw_fs_cap_transactions = support.k_fw_fs_cap_transactions;
+pub const k_fw_fs_cap_symlinks = support.k_fw_fs_cap_symlinks;
+pub const k_fw_fs_cap_rejects_symlink_walk = support.k_fw_fs_cap_rejects_symlink_walk;
+pub const k_fw_fs_cap_case_sensitive = support.k_fw_fs_cap_case_sensitive;
+pub const k_fw_fs_cap_removable_media = support.k_fw_fs_cap_removable_media;
+pub const k_fw_fs_cap_thread_safe = support.k_fw_fs_cap_thread_safe;
+pub const k_fw_fs_cap_created_time = support.k_fw_fs_cap_created_time;
+pub const k_fw_fs_cap_modified_time = support.k_fw_fs_cap_modified_time;
+pub const k_fw_fs_cap_accessed_time = support.k_fw_fs_cap_accessed_time;
 
-pub const fw_fs_caps_t = extern struct {
-    max_file_bytes: u64 = 0,
-    flags: u32 = 0,
-    file_workspace_bytes: u32 = 0,
-    directory_workspace_bytes: u32 = 0,
-    transaction_workspace_bytes: u32 = 0,
-    path_max_bytes: u16 = 0,
-    name_max_bytes: u16 = 0,
-    max_open_files: u16 = 0,
-    max_open_directories: u16 = 0,
-    file_workspace_align: u8 = 0,
-    directory_workspace_align: u8 = 0,
-    transaction_workspace_align: u8 = 0,
-};
+pub const fw_fs_caps_t = support.fw_fs_caps_t;
 
-pub const fw_fs_datetime_t = extern struct {
-    nanosecond: u32 = 0,
-    year: u16 = 0,
-    utc_offset_min: i16 = 0,
-    month: u8 = 0,
-    day: u8 = 0,
-    hour: u8 = 0,
-    minute: u8 = 0,
-    second: u8 = 0,
-};
+pub const fw_fs_datetime_t = support.fw_fs_datetime_t;
 
-pub const fw_fs_timestamp_t = extern struct {
-    value: fw_fs_datetime_t = .{},
-    valid: bool = false,
-    utc_offset_valid: bool = false,
-};
+pub const fw_fs_timestamp_t = support.fw_fs_timestamp_t;
 
-pub const fw_fs_stat_t = extern struct {
-    size_bytes: u64 = 0,
-    created: fw_fs_timestamp_t = .{},
-    modified: fw_fs_timestamp_t = .{},
-    accessed: fw_fs_timestamp_t = .{},
-    type: fw_fs_node_type_t = 0,
-    exists: bool = false,
-};
+pub const fw_fs_stat_t = support.fw_fs_stat_t;
 
-pub const fw_fs_dirent_t = extern struct {
-    name: [*c]const u8 = null,
-    size_bytes: u64 = 0,
-    name_bytes: u16 = 0,
-    type: fw_fs_node_type_t = 0,
-};
+pub const fw_fs_dirent_t = support.fw_fs_dirent_t;
 
-pub const fw_fs_dirent_value_t = extern struct {
-    name: [k_fw_fs_path_cap]u8 = @splat(0),
-    size_bytes: u64 = 0,
-    name_bytes: u16 = 0,
-    type: fw_fs_node_type_t = 0,
-};
+pub const fw_fs_dirent_value_t = support.fw_fs_dirent_value_t;
 
-pub const fw_fs_space_t = extern struct {
-    total_bytes: u64 = 0,
-    free_bytes: u64 = 0,
-    used_bytes: u64 = 0,
-};
+pub const fw_fs_space_t = support.fw_fs_space_t;
 
-pub const fw_fs_list_fn_t = ?*const fn (?*anyopaque, [*c]const fw_fs_dirent_t, [*c]bool) callconv(.c) ra8_err_t;
-pub const fw_fs_validate_fn_t = ?*const fn (?*anyopaque, [*c]fw_fs_file_t) callconv(.c) ra8_err_t;
+pub const fw_fs_list_fn_t = support.fw_fs_list_fn_t;
+pub const fw_fs_validate_fn_t = support.fw_fs_validate_fn_t;
 
-pub const fw_fs_namespace_iface_t = extern struct {
-    stat: ?*const fn (?*anyopaque, [*c]const u8, [*c]fw_fs_stat_t) callconv(.c) ra8_err_t = null,
-    listdir: ?*const fn (?*anyopaque, [*c]const u8, u32, fw_fs_list_fn_t, ?*anyopaque, [*c]u32, [*c]bool) callconv(.c) ra8_err_t = null,
-    dir_open: ?*const fn (?*anyopaque, [*c]const u8, ?*anyopaque, u32) callconv(.c) ra8_err_t = null,
-    dir_next: ?*const fn (?*anyopaque, ?*anyopaque, [*c]fw_fs_dirent_value_t, [*c]bool) callconv(.c) ra8_err_t = null,
-    dir_close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) ra8_err_t = null,
-    mkdir: ?*const fn (?*anyopaque, [*c]const u8) callconv(.c) ra8_err_t = null,
-    unlink: ?*const fn (?*anyopaque, [*c]const u8) callconv(.c) ra8_err_t = null,
-    rmdir: ?*const fn (?*anyopaque, [*c]const u8) callconv(.c) ra8_err_t = null,
-    rename: ?*const fn (?*anyopaque, [*c]const u8, [*c]const u8, bool) callconv(.c) ra8_err_t = null,
-    space: ?*const fn (?*anyopaque, [*c]fw_fs_space_t) callconv(.c) ra8_err_t = null,
-};
+pub const fw_fs_namespace_iface_t = support.fw_fs_namespace_iface_t;
 
-pub const fw_fs_stream_iface_t = extern struct {
-    open: ?*const fn (?*anyopaque, [*c]const u8, fw_fs_open_mode_t, ?*anyopaque, u32) callconv(.c) ra8_err_t = null,
-    read: ?*const fn (?*anyopaque, ?*anyopaque, [*c]u8, u32, [*c]u32) callconv(.c) ra8_err_t = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*c]const u8, u32, [*c]u32) callconv(.c) ra8_err_t = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) ra8_err_t = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque, [*c]u64) callconv(.c) ra8_err_t = null,
-    size: ?*const fn (?*anyopaque, ?*anyopaque, [*c]u64) callconv(.c) ra8_err_t = null,
-    sync: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) ra8_err_t = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) ra8_err_t = null,
-};
+pub const fw_fs_stream_iface_t = support.fw_fs_stream_iface_t;
 
-pub const fw_fs_transaction_iface_t = extern struct {
-    begin: ?*const fn (?*anyopaque, ?*anyopaque, u32, [*c]const u8, fw_fs_transaction_policy_t) callconv(.c) ra8_err_t = null,
-    write: ?*const fn (?*anyopaque, ?*anyopaque, [*c]const u8, u32, [*c]u32) callconv(.c) ra8_err_t = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, u64) callconv(.c) ra8_err_t = null,
-    validate: ?*const fn (?*anyopaque, ?*anyopaque, fw_fs_validate_fn_t, ?*anyopaque) callconv(.c) ra8_err_t = null,
-    commit: ?*const fn (?*anyopaque, ?*anyopaque, [*c]bool) callconv(.c) ra8_err_t = null,
-    abort: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) ra8_err_t = null,
-};
+pub const fw_fs_transaction_iface_t = support.fw_fs_transaction_iface_t;
 
-pub const fw_fs_namespace_t = extern struct {
-    iface: [*c]const fw_fs_namespace_iface_t = null,
-    ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
-};
+pub const fw_fs_namespace_t = support.fw_fs_namespace_t;
 
-pub const fw_fs_stream_port_t = extern struct {
-    iface: [*c]const fw_fs_stream_iface_t = null,
-    ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
-};
+pub const fw_fs_stream_port_t = support.fw_fs_stream_port_t;
 
-pub const fw_fs_transaction_port_t = extern struct {
-    iface: [*c]const fw_fs_transaction_iface_t = null,
-    ctx: ?*anyopaque = null,
-    caps: fw_fs_caps_t = .{},
-};
+pub const fw_fs_transaction_port_t = support.fw_fs_transaction_port_t;
 
-pub const fw_fs_t = extern struct {
-    names: fw_fs_namespace_t = .{},
-    streams: fw_fs_stream_port_t = .{},
-    transactions: fw_fs_transaction_port_t = .{},
-    caps: fw_fs_caps_t = .{},
-};
+pub const fw_fs_t = support.fw_fs_t;
 
-pub const fw_fs_file_t = extern struct {
-    iface: [*c]const fw_fs_stream_iface_t = null,
-    ctx: ?*anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    is_open: bool = false,
-};
+pub const fw_fs_file_t = support.fw_fs_file_t;
 
-pub const fw_fs_dir_t = extern struct {
-    iface: [*c]const fw_fs_namespace_iface_t = null,
-    ctx: ?*anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    caps: fw_fs_caps_t = .{},
-    is_open: bool = false,
-};
+pub const fw_fs_dir_t = support.fw_fs_dir_t;
 
-pub const fw_fs_transaction_t = extern struct {
-    iface: [*c]const fw_fs_transaction_iface_t = null,
-    ctx: ?*anyopaque = null,
-    state: ?*anyopaque = null,
-    state_bytes: u32 = 0,
-    active: bool = false,
-    validated: bool = false,
-};
+pub const fw_fs_transaction_t = support.fw_fs_transaction_t;
 
 pub extern fn fw_fs_path_validate(caps: [*c]const fw_fs_caps_t, path: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_get_caps(fs: [*c]const fw_fs_t, out: [*c]fw_fs_caps_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_stat(names: [*c]const fw_fs_namespace_t, path: [*c]const u8, out: [*c]fw_fs_stat_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_listdir(names: [*c]const fw_fs_namespace_t, path: [*c]const u8, max_entries: u32, callback: fw_fs_list_fn_t, callback_ctx: ?*anyopaque, out_count: [*c]u32, out_complete: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_dir_open(names: [*c]const fw_fs_namespace_t, path: [*c]const u8, directory: [*c]fw_fs_dir_t, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_dir_next(directory: [*c]fw_fs_dir_t, out: [*c]fw_fs_dirent_value_t, out_entry: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_dir_close(directory: [*c]fw_fs_dir_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_mkdir(names: [*c]const fw_fs_namespace_t, path: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_unlink(names: [*c]const fw_fs_namespace_t, path: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_rmdir(names: [*c]const fw_fs_namespace_t, path: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_rename(names: [*c]const fw_fs_namespace_t, old_path: [*c]const u8, new_path: [*c]const u8, replace: bool) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_space(names: [*c]const fw_fs_namespace_t, out: [*c]fw_fs_space_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_open(streams: [*c]const fw_fs_stream_port_t, path: [*c]const u8, mode: fw_fs_open_mode_t, file: [*c]fw_fs_file_t, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_read(file: [*c]fw_fs_file_t, dst: [*c]u8, cap: u32, out_read: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_write(file: [*c]fw_fs_file_t, source: [*c]const u8, length: u32, out_written: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_seek(file: [*c]fw_fs_file_t, absolute_offset: u64) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_tell(file: [*c]fw_fs_file_t, out_offset: [*c]u64) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_file_size(file: [*c]fw_fs_file_t, out_size: [*c]u64) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_sync(file: [*c]fw_fs_file_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_close(file: [*c]fw_fs_file_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_begin(port: [*c]const fw_fs_transaction_port_t, destination: [*c]const u8, policy: fw_fs_transaction_policy_t, transaction: [*c]fw_fs_transaction_t, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_write(transaction: [*c]fw_fs_transaction_t, source: [*c]const u8, length: u32, out_written: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_seek(transaction: [*c]fw_fs_transaction_t, absolute_offset: u64) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_validate(transaction: [*c]fw_fs_transaction_t, validator: fw_fs_validate_fn_t, validator_ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_commit(transaction: [*c]fw_fs_transaction_t, out_published: [*c]bool) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_transaction_abort(transaction: [*c]fw_fs_transaction_t) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_bind(out: [*c]fw_fs_t, namespace_iface: [*c]const fw_fs_namespace_iface_t, stream_iface: [*c]const fw_fs_stream_iface_t, transaction_iface: [*c]const fw_fs_transaction_iface_t, ctx: ?*anyopaque, caps: [*c]const fw_fs_caps_t) callconv(.c) ra8_err_t;
+pub const fw_fs_get_caps = support.fw_fs_get_caps;
+pub const fw_fs_stat = support.fw_fs_stat;
+pub const fw_fs_listdir = support.fw_fs_listdir;
+pub const fw_fs_dir_open = support.fw_fs_dir_open;
+pub const fw_fs_dir_next = support.fw_fs_dir_next;
+pub const fw_fs_dir_close = support.fw_fs_dir_close;
+pub const fw_fs_mkdir = support.fw_fs_mkdir;
+pub const fw_fs_unlink = support.fw_fs_unlink;
+pub const fw_fs_rmdir = support.fw_fs_rmdir;
+pub const fw_fs_rename = support.fw_fs_rename;
+pub const fw_fs_space = support.fw_fs_space;
+pub const fw_fs_open = support.fw_fs_open;
+pub const fw_fs_read = support.fw_fs_read;
+pub const fw_fs_write = support.fw_fs_write;
+pub const fw_fs_seek = support.fw_fs_seek;
+pub const fw_fs_tell = support.fw_fs_tell;
+pub const fw_fs_file_size = support.fw_fs_file_size;
+pub const fw_fs_sync = support.fw_fs_sync;
+pub const fw_fs_close = support.fw_fs_close;
+pub const fw_fs_transaction_begin = support.fw_fs_transaction_begin;
+pub const fw_fs_transaction_write = support.fw_fs_transaction_write;
+pub const fw_fs_transaction_seek = support.fw_fs_transaction_seek;
+pub const fw_fs_transaction_validate = support.fw_fs_transaction_validate;
+pub const fw_fs_transaction_commit = support.fw_fs_transaction_commit;
+pub const fw_fs_transaction_abort = support.fw_fs_transaction_abort;
+pub const fw_fs_bind = support.fw_fs_bind;
 
 // ---- fw_if_fs_posix.h / fw_if_fs_posix_internal.h --------------------------
 pub const fw_fs_posix_cfg_t = extern struct {
@@ -484,23 +377,17 @@ pub extern fn priv_fs_posix_root_alias_open(root_fd: c_int, alias: posix_root_al
 
 // ---- fw_fs.h / ra8_io_blockdev*.h / ra8_io_vfs.h / fw_if_fs_ra8_vfs.h ------
 pub const k_ra8_io_block_size_bytes: u16 = 512;
-pub const k_ra8_io_vfs_name_max: u8 = 16;
-pub const k_fw_fs_ra8_vfs_full_path_cap: u16 = k_fw_fs_path_cap + k_ra8_io_vfs_name_max + 2;
+pub const k_ra8_io_vfs_name_max = support.k_ra8_io_vfs_name_max;
+pub const k_fw_fs_ra8_vfs_full_path_cap = support.k_fw_fs_ra8_vfs_full_path_cap;
 
-pub const ra8_fs_type_t = u8;
+pub const ra8_fs_type_t = support.ra8_fs_type_t;
 pub const k_ra8_fs_type_unknown: ra8_fs_type_t = 0;
 pub const k_ra8_fs_type_fat12: ra8_fs_type_t = 12;
 pub const k_ra8_fs_type_fat16: ra8_fs_type_t = 16;
 pub const k_ra8_fs_type_fat32: ra8_fs_type_t = 32;
 pub const k_ra8_fs_type_exfat: ra8_fs_type_t = 64;
 
-pub const ra8_fs_backend_t = extern struct {
-    read_block: ?*const fn (?*anyopaque, u64, u32, [*c]u8) callconv(.c) ra8_err_t = null,
-    write_block: ?*const fn (?*anyopaque, u64, u32, [*c]const u8) callconv(.c) ra8_err_t = null,
-    get_capacity: ?*const fn (?*anyopaque, [*c]u64, [*c]u32) callconv(.c) ra8_err_t = null,
-    erase_blocks: ?*const fn (?*anyopaque, u64, u64) callconv(.c) ra8_err_t = null,
-    ctx: ?*anyopaque = null,
-};
+pub const ra8_fs_backend_t = support.ra8_fs_backend_t;
 
 pub const ra8_fs_format_opts_t = extern struct {
     type: ra8_fs_type_t = 0,
@@ -508,25 +395,7 @@ pub const ra8_fs_format_opts_t = extern struct {
     sectors_per_cluster: u8 = 0,
 };
 
-pub const ra8_fs_mount_t = extern struct {
-    backend: ra8_fs_backend_t = .{},
-    type: ra8_fs_type_t = 0,
-    bytes_per_sector: u32 = 0,
-    sectors_per_cluster: u32 = 0,
-    reserved_sectors: u32 = 0,
-    num_fats: u32 = 0,
-    root_entries: u32 = 0,
-    total_sectors: u64 = 0,
-    fat_size_sectors: u32 = 0,
-    root_cluster: u32 = 0,
-    first_fat_lba: u64 = 0,
-    first_root_lba: u64 = 0,
-    first_data_lba: u64 = 0,
-    count_of_clusters: u32 = 0,
-    partition_base_lba: u64 = 0,
-    in_use: u8 = 0,
-    exfat_upcase_ok: u8 = 0,
-};
+pub const ra8_fs_mount_t = support.ra8_fs_mount_t;
 
 pub const ra8_io_blockdev_iface_t = opaque {};
 pub const ra8_io_blockdev_t = extern struct {
@@ -552,23 +421,9 @@ pub const ra8_io_stream_ram_state_t = extern struct {
     len: u32 = 0,
 };
 
-pub const fw_fs_ra8_vfs_cfg_t = extern struct {
-    mount_name: [*c]const u8 = null,
-    mount: [*c]ra8_fs_mount_t = null,
-    removable_media: bool = false,
-};
+pub const fw_fs_ra8_vfs_cfg_t = support.fw_fs_ra8_vfs_cfg_t;
 
-pub const fw_fs_ra8_vfs_state_t = extern struct {
-    mount_name: [k_ra8_io_vfs_name_max]u8 = @splat(0),
-    path_a: [k_fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
-    path_b: [k_fw_fs_ra8_vfs_full_path_cap]u8 = @splat(0),
-    mount: [*c]ra8_fs_mount_t = null,
-    directory_workspace_bytes: u32 = 0,
-    transaction_id: u32 = 0,
-    max_open_directories: u16 = 0,
-    directory_workspace_align: u8 = 0,
-    removable_media: bool = false,
-};
+pub const fw_fs_ra8_vfs_state_t = support.fw_fs_ra8_vfs_state_t;
 
 pub extern fn ra8_fs_format(backend: [*c]const ra8_fs_backend_t, opts: [*c]const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_fs_mount(backend: [*c]const ra8_fs_backend_t, out_handle: [*c][*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
@@ -578,7 +433,7 @@ pub extern fn ra8_io_blockdev_ram_init(bd: [*c]ra8_io_blockdev_t, state: [*c]ra8
 pub extern fn ra8_io_vfs_init() callconv(.c) ra8_err_t;
 pub extern fn ra8_io_vfs_mount(name: [*c]const u8, mount: [*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_vfs_unmount(name: [*c]const u8) callconv(.c) ra8_err_t;
-pub extern fn fw_fs_ra8_vfs_init(out: [*c]fw_fs_t, state: [*c]fw_fs_ra8_vfs_state_t, cfg: [*c]const fw_fs_ra8_vfs_cfg_t) callconv(.c) ra8_err_t;
+pub const fw_fs_ra8_vfs_init = support.fw_fs_ra8_vfs_init;
 pub extern fn ra8_io_stream_puts(s: [*c]ra8_io_stream_t, str: [*c]const u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_stream_ram_init(s: [*c]ra8_io_stream_t, state: [*c]ra8_io_stream_ram_state_t, buf: [*c]u8, cap: u32) callconv(.c) ra8_err_t;
 

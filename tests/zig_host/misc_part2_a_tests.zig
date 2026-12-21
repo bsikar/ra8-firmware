@@ -69,55 +69,55 @@ pub fn wireMiscSpecs(
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const ra8_io_facade_mod = b.dependency("ra8_io", .{}).module("ra8_io");
 
-    const ui_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const core_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_test_compat.zig"),
+    const core_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_part2_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    core_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    core_compat_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    core_compat_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
+    core_api_mod.addImport("host_common_api", host_common_api_mod);
+    core_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
+    core_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 
-    const esp_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_esp_compat.zig"),
+    const esp_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_esp_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    esp_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    esp_compat_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+    esp_api_mod.addImport("host_common_api", host_common_api_mod);
+    esp_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
 
-    const eth_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_eth_compat.zig"),
+    const eth_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_eth_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    eth_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    eth_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    eth_api_mod.addImport("host_common_api", host_common_api_mod);
+    eth_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const flash_img_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_flash_img_compat.zig"),
+    const flash_img_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_flash_img_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    flash_img_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    flash_img_compat_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
-    flash_img_compat_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
-    flash_img_compat_mod.addImport("ra8_io", ra8_io_facade_mod);
+    flash_img_api_mod.addImport("host_common_api", host_common_api_mod);
+    flash_img_api_mod.addImport("fw_mem", ctx.bundle.zig_archives.fw_mem_mod);
+    flash_img_api_mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
+    flash_img_api_mod.addImport("ra8_io", ra8_io_facade_mod);
 
-    const periph_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_periph_compat.zig"),
+    const periph_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/misc_periph_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    periph_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
+    periph_api_mod.addImport("host_common_api", host_common_api_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
@@ -136,11 +136,11 @@ pub fn wireMiscSpecs(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("misc_part2_test_compat", core_compat_mod);
-        mod.addImport("misc_part2_esp_compat", esp_compat_mod);
-        mod.addImport("misc_part2_eth_compat", eth_compat_mod);
-        mod.addImport("misc_part2_flash_img_compat", flash_img_compat_mod);
-        mod.addImport("misc_part2_periph_compat", periph_compat_mod);
+        mod.addImport("misc_part2_api", core_api_mod);
+        mod.addImport("misc_esp_api", esp_api_mod);
+        mod.addImport("misc_eth_api", eth_api_mod);
+        mod.addImport("misc_flash_img_api", flash_img_api_mod);
+        mod.addImport("misc_periph_api", periph_api_mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         mod.addImport("soc_ra8", soc_ra8_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);

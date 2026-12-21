@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_validated/hil/pdg_delay_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_t_pdg_delay_code: u8 = 0x40;
 const k_t_pdg_delay_max: u8 = 0x7F;

@@ -4,7 +4,7 @@
 //! Surface test: M85 IPC HAL primitives used as a reference.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_ipc_ch_unset: u8 = 0xFF;

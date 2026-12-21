@@ -4,7 +4,7 @@
 //! Unit tests for the CPU1-safe PCNTR PORT primitive (`ra8_soc.port`).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_pcntr_test_port: u8 = 1;
 const k_pcntr_test_pin: u8 = 2;

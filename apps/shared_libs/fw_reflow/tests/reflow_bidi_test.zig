@@ -184,7 +184,7 @@ test "css direction property and html dir attribute populate token metadata" {
     eng.font_px = 18;
     const html = "<p dir=\"rtl\">Hi <span dir=\"ltr\">C++</span> \xd9\x85</p>";
     const rc = tok.priv_reflow_xml_walk(&eng, html.ptr, html.len);
-    try testing.expectEqual(@as(c_int, 0), rc);
+    try testing.expectEqual(@as(i32, 0), rc);
     try testing.expect(eng.token_count >= 4);
     // BLOCK_START stores block dir (rtl = 2) in bits 8..9 of reserved16.
     try testing.expectEqual(@as(u16, 2), (eng.tokens[0].reserved16 >> 8) & 0x03);

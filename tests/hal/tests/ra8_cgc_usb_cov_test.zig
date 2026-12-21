@@ -4,7 +4,7 @@
 //! White-box line-coverage tests for the PLL2 + USB clock driver (ra8_cgc_usb.c).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 var s_clear_result: c.ra8_err_t = c.k_ra8_ok;
 var s_set_fail_bit: i32 = -1;

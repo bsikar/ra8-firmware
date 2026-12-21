@@ -5,7 +5,7 @@
 //! Mirrors scb_demo_probe_and_report against the fake MMIO map.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_app_scb_vtor_addr: usize = c.k_ra8_core_scb_base_addr + 0x08;
 const k_app_scb_cfsr_addr: usize = c.k_ra8_core_scb_base_addr + 0x28;

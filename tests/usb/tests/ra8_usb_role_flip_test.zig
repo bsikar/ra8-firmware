@@ -6,7 +6,7 @@
 //! Config A (FS Device + HS Host) and Config B (FS Host + HS Device).
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const fw_core = @import("fw_core");
 const role_flip = @import("usb_role_flip");
 

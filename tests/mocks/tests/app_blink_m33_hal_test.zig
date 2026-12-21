@@ -5,7 +5,7 @@
 //! Exercises `blink_m33_hal_step()` against the `ra8_fake_mmap` peripheral-RAM backing.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 const blink = @import("blink_m33_hal");
 
 const k_blink_sibling_pin: u32 = 3;

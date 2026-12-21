@@ -4,7 +4,7 @@
 //! Integration test: USB host HID boot-keyboard bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 

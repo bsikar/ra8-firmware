@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_test_compat");
+const c = @import("security_api");
 const rsip_ext = @import("ra8_hal_ext").rsip_ext(c);
 
 const k_t_tamper_mask: u8 = 0xFF;

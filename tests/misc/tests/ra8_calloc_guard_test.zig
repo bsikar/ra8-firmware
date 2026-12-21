@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_calloc_guard.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_mock_pool_capacity: usize = 256;
 const k_elem_size_small: usize = 4;

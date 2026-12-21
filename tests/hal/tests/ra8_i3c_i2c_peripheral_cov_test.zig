@@ -4,7 +4,7 @@
 //! Coverage-extension tests for the IIC_B peripheral driver.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_cov_ch0: u8 = 0;
 const k_cov_ch_oor: u8 = 9;

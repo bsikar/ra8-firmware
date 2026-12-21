@@ -6,11 +6,11 @@
 //! (reflow/reflow_cache) tests in `misc_part2`.
 
 const builtin = @import("builtin");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 const fw_epub = @import("fw_epub");
 const fw_reflow = @import("fw_reflow");
 
-// ---- Re-exports from ui_common_compat --------------------------------------
+// ---- Re-exports from host_common_api --------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -124,16 +124,16 @@ pub extern fn ra8_exception_report_nmi(frame: ?*const ra8_exception_frame_t, nmi
 
 // ---- ra8_time.h / ra8_fake_time.h ------------------------------------------
 pub extern fn ra8_time_ms() callconv(.c) u32;
-pub extern fn ra8_fake_time_reset() callconv(.c) void;
-pub extern fn ra8_fake_time_advance_ms(n: u32) callconv(.c) void;
+pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
+pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
 
 // ---- ra8_fake_world.h ------------------------------------------------------
-pub const k_ra8_fake_world_max_regions: u8 = 16;
+pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
 
-pub extern fn ra8_fake_world_reset() callconv(.c) void;
-pub extern fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool;
+pub const ra8_fake_world_reset = common.ra8_fake_world_reset;
+pub const ra8_fake_world_mark_ns = common.ra8_fake_world_mark_ns;
+pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
+pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 
 // ---- ra8_spi.h / ra8_spi_bus_ops.h / ra8_io_spi_bus.h ----------------------
 pub const ra8_spi_mode_t = u8;

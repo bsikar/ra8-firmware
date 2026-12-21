@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_cov.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_jpeg_huff_symbol: u8 = 0x42;
 

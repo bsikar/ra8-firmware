@@ -10,13 +10,13 @@
 //! - `lx_fs_backend_test.zig`, `lx_fs_vfs_e2e_test.zig`
 
 const std = @import("std");
-const common = @import("ui_common_compat");
-const support = @import("support_test_compat");
+const common = @import("host_common_api");
+const support = @import("support_api");
 const soc = @import("soc_ra8");
 
 pub const max_align_t = u128;
 
-// ---- Re-exports from ui_common_compat --------------------------------------
+// ---- Re-exports from host_common_api --------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -51,7 +51,7 @@ pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_log_byte_sink_fn_t = common.ra8_log_byte_sink_fn_t;
 pub const ra8_log_set_byte_sink = common.ra8_log_set_byte_sink;
 
-// ---- Re-exports from support_test_compat (fw_if_fs & fw_if_fs_ra8_vfs) -----
+// ---- Re-exports from support_api (fw_if_fs & fw_if_fs_ra8_vfs) -----
 pub const k_fw_fs_path_cap = support.k_fw_fs_path_cap;
 pub const fw_fs_node_type_t = support.fw_fs_node_type_t;
 pub const k_fw_fs_node_none = support.k_fw_fs_node_none;

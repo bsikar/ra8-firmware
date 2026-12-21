@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_face_select.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 const k_face_fill_garbage: u8 = 0xA5;
 const k_tfs_viewport_w: u16 = 600;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_webp_imgdec.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_t_scratch_log2: u5 = 20;
 const k_t_dim: u32 = 8;

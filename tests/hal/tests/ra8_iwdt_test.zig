@@ -4,7 +4,7 @@
 //! Unit tests for the IWDT driver (ra8_iwdt.c).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_iwdt_refresh_rounds: u8 = 5;
 const k_iwdt_refresh_second: u8 = 0x5A;

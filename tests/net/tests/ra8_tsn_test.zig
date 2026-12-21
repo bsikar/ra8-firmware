@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_tsn driver (on-chip temperature sensor driver).
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_t_high_ref_valid: i16 = 80;
 const k_t_high_ref_over: i16 = 200;

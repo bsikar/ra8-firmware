@@ -5,7 +5,7 @@
 //! firmware VFS adapter's init/lifecycle guard vector.
 
 const std = @import("std");
-const c = @import("support_test_compat");
+const c = @import("support_api");
 
 const ContractResults = struct {
     stat: c.fw_fs_stat_t = .{},

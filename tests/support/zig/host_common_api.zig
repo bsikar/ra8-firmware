@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig host-test compatibility surface for error codes (`fw_core.err`),
+//! Shared pure-Zig host-test API surface for error codes (`fw_core.err`),
 //! host fake MMIO/MMAP/xSPI-flash seams, MSTP clock control, and `fw_core.log`.
 
 const fw_core = @import("fw_core");
@@ -87,6 +87,22 @@ pub const k_ra8_fake_xspi_flash_busy_forever: ra8_fake_xspi_flash_vals_t = 0xFFF
 
 pub extern fn ra8_fake_xspi_flash_install() callconv(.c) void;
 pub extern fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) ra8_err_t;
+
+// ---- Host fake time / world seams ------------------------------------------
+pub extern fn ra8_fake_time_reset() callconv(.c) void;
+pub extern fn ra8_fake_time_advance_ms(n: u32) callconv(.c) void;
+
+pub const ra8_fake_world_limits_t = u8;
+pub const k_ra8_fake_world_max_regions: ra8_fake_world_limits_t = 16;
+
+pub const ra8_fake_world_attr_t = u8;
+pub const k_ra8_fake_world_attr_secure: ra8_fake_world_attr_t = 0;
+pub const k_ra8_fake_world_attr_ns: ra8_fake_world_attr_t = 1;
+
+pub extern fn ra8_fake_world_reset() callconv(.c) void;
+pub extern fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool;
 
 // ---- MSTP ------------------------------------------------------------------
 pub const mstp = soc.mstp;

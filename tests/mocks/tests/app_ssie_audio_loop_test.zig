@@ -4,7 +4,7 @@
 //! Integration test: SSIE I2S internal-loopback bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_test_ssie_app_channel: u8 = 0;
 const k_test_ssie_app_bad_channel: u8 = 4;

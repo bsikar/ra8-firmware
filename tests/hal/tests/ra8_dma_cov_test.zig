@@ -4,7 +4,7 @@
 //! Coverage-gap tests for libs/ra8_hal/src/dma_abi.zig (internal/dma.zig).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_dma_ch_unset: u8 = 0xFF;
 const k_dma_alloc_attempts_after_one: u16 = 254;

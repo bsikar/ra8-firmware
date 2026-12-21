@@ -6,7 +6,7 @@
 //! exercises verify verdict MC/DC and argument validation via the C ABI.
 
 const std = @import("std");
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_kat_len_0: u32 = 0;
 const k_kat_len_16: u32 = 16;

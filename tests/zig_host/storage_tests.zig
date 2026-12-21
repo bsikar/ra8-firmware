@@ -47,7 +47,7 @@ const specs = [_]SuiteSpec{
 fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Module {
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -55,12 +55,12 @@ fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Mod
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/storage_test_compat.zig"),
+        .root_source_file = b.path("support/zig/storage_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
     });
-    compat_mod.addImport("host_common_compat", host_common_mod);
+    compat_mod.addImport("host_common_api", host_common_mod);
     compat_mod.addImport("soc_ra8", soc_ra8_mod);
     return compat_mod;
 }
@@ -92,7 +92,7 @@ pub fn wireSpecList(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("storage_test_compat", compat_mod);
+        test_mod.addImport("storage_api", compat_mod);
         test_mod.addImport("fw_fs", ctx.bundle.zig_archives.fw_fs.root_module);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
 

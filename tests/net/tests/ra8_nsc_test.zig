@@ -5,7 +5,7 @@
 //! Exercises XSPI, Ethernet, logging, substrate-initialization, and panel/switch veneers.
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 const ra8_io = @import("ra8_io");
 
 const k_t_buf_cap: usize = 64;

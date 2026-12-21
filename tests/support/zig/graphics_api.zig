@@ -4,11 +4,11 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/graphics/tests/*.zig`.
 //! Replaces per-suite `translate-c` header shims with direct `soc_ra8`,
-//! `ui_common_compat`, `fw_epub`, `fw_reflow`, and C-ABI `extern` declarations
+//! `host_common_api`, `fw_epub`, `fw_reflow`, and C-ABI `extern` declarations
 //! verified against the C headers and Zig `export fn` implementations.
 
 const std = @import("std");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 const soc = @import("soc_ra8");
 const fw_epub = @import("fw_epub");
 const fw_reflow = @import("fw_reflow");
@@ -17,7 +17,7 @@ const fw_reflow = @import("fw_reflow");
 pub const INT_MAX: c_int = std.math.maxInt(c_int);
 pub const SIZE_MAX: usize = std.math.maxInt(usize);
 
-// ---- fw_core.err (via ui_common_compat) ------------------------------------
+// ---- fw_core.err (via host_common_api) ------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -64,7 +64,7 @@ pub const k_ra8_err_checksum_mismatch = common.k_ra8_err_checksum_mismatch;
 pub const k_ra8_err_range_check_failed = common.k_ra8_err_range_check_failed;
 pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
-// ---- Host fake MMAP / MMIO / MSTP / Log (via ui_common_compat) -------------
+// ---- Host fake MMAP / MMIO / MSTP / Log (via host_common_api) -------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
 pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;

@@ -4,7 +4,7 @@
 //! Unit tests for the CANFD Acceptance-Filter-List config API.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ra8_canfd_afl_test_channel_0: u8 = 0;
 const k_ra8_canfd_afl_test_channel_1: u8 = 1;

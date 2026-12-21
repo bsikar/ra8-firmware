@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_touch.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 const ra8_io = @import("ra8_io");
 
 const k_t_point_cap: usize = 5;
@@ -105,7 +105,7 @@ fn prep() !void {
         .pclka_hz = k_test_pclka_hz,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&s_bus), 0));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&s_bus), 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&s_bus, &s_bus_ops));
 
     s_script_pid_armed = true;

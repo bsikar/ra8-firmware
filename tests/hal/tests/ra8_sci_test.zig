@@ -4,7 +4,7 @@
 //! Unit tests for the SCI_B driver (polling, IRQ dispatch, configuration).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_channel: u8 = 5;
 const k_t_channel_bad: u8 = 99;

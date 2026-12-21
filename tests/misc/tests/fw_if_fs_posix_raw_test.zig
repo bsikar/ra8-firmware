@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const is_linux = builtin.os.tag == .linux;
 const is_darwin = builtin.os.tag == .macos;

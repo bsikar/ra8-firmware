@@ -4,7 +4,7 @@
 //! Supplemental host coverage for the xSPI XIP enter/exit surface.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_test_xspi_cov_inst0: u8 = 0;
 const k_test_xspi_cov_bad: u8 = 99;

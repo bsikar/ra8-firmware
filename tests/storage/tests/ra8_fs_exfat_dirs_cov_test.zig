@@ -4,7 +4,7 @@
 //! exFAT directory error arms, MC/DC vectors, and structural scanner control.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 const list_util = @import("fs_exfat_dir_listing_test_util.zig").forC(c);
 const dir_util = @import("fs_exfat_dir_test_util.zig").forC(c);

@@ -4,7 +4,7 @@
 //! Coverage-gap tests for the receive path of ra8_canfd_frame.c.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_byte_mask: u32 = 0xFF;
 

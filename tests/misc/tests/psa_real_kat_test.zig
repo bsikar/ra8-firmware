@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_psa_real_kat.c`.
 
 const std = @import("std");
-const c = @import("special_host_test_compat");
+const c = @import("special_host_api");
 
 const k_t_kat_nonce_len: usize = 12;
 const k_t_kat_pt_len: usize = 64;

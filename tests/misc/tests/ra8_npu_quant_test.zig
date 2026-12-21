@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_npu_quant.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 
 const k_t_scale_negative: f32 = 0.5;
 const k_t_input_half_tie: f32 = 0.25;

@@ -4,7 +4,7 @@
 //! Integration test: ThreadX blink scheduler + GPIO toggle flow.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_blink_iters: u8 = 4;

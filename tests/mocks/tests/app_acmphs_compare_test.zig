@@ -6,7 +6,7 @@
 //! `ra8_acmphs_init -> ra8_acmphs_channel_init(channel 0) -> ra8_acmphs_read_output`.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_acmphs_app_channel: u8 = 0;
 const k_test_acmphs_app_bad_ch: u8 = 9;

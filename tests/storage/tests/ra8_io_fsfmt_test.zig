@@ -4,7 +4,7 @@
 //! End-to-end filesystem-format dispatch tests.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_t_native_blocks: u32 = 131072;
 const k_t_stub_blocks: u32 = 8;

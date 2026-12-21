@@ -4,14 +4,14 @@
 //! Zig port of `tests/misc/src/test_ra8_riic_peripheral.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 const soc = @import("soc_ra8");
 
 const k_t_ch: u8 = 0;
 const k_t_ch_bad: u8 = 3;
 const k_t_addr: u8 = 0x42;
 const k_t_addr_bad: u8 = 0x80;
-const k_t_slot_bad: c_uint = 3;
+const k_t_slot_bad: u32 = 3;
 const k_t_sarl_exp: u8 = 0x84;
 const k_t_byte_a: u8 = 0xAB;
 const k_t_byte_b: u8 = 0x55;

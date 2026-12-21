@@ -4,7 +4,7 @@
 //! Unit tests for the HAL WDT driver (wdt_*_abi.zig).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_wdtrr_sentinel: u8 = 0x42;
 

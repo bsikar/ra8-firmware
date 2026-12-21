@@ -4,7 +4,7 @@
 //! Focused contract tests for the bounded host-test output sink.
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_test_output_capacity: usize = 256;
 const k_test_output_short_chunk: usize = 2;

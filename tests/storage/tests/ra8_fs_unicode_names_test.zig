@@ -4,7 +4,7 @@
 //! Non-ASCII file name round-trip, case folding, alias, and malformed UTF-8 tests on FAT.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fat_dir = @import("fs_fat_dir_test_util.zig").forC(c);
 const lfn_util = @import("fs_lfn_write_test_util.zig").forC(c);
 

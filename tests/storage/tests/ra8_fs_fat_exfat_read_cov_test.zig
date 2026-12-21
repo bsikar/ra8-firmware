@@ -1,5 +1,5 @@
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_exfat_cov_fill_unformatted: u8 = 0xA5;
 const k_rc_block_size: usize = 512;

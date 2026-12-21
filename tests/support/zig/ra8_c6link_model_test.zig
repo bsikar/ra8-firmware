@@ -4,7 +4,7 @@
 //! Shared implementation of the bounded C6 link model-test fixture.
 
 const std = @import("std");
-const c = @import("support_test_compat");
+const c = @import("support_api");
 const c6m = @import("c6_model_api").forC(c);
 
 const internal_arena_bytes: usize = 4096;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_test_sequence_cap: usize = 20;
 const k_test_eintr_count: u32 = 17;

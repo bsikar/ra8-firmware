@@ -5,7 +5,7 @@
 //! Exercises the public-API contract of `fw_crypto.h`.
 
 const std = @import("std");
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_psa_fill_plaintext: u8 = 0x5A;
 const k_t_tamper_mask: u8 = 0xFF;

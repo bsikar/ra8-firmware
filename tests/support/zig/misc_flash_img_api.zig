@@ -6,12 +6,12 @@
 //! Imgdec (`fw_imgdec*.h`) tests in `tests/misc/tests/`.
 
 const std = @import("std");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 const fw_mem = @import("fw_mem");
 const fw_imgdec = @import("fw_imgdec");
 const ra8_io = @import("ra8_io");
 
-// ---- fw_core.err (via ui_common_compat) ------------------------------------
+// ---- fw_core.err (via host_common_api) ------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -31,7 +31,7 @@ pub const k_ra8_err_out_of_range = common.k_ra8_err_out_of_range;
 pub const k_ra8_err_crc_mismatch = common.k_ra8_err_crc_mismatch;
 pub const k_ra8_err_null_ptr = common.k_ra8_err_null_ptr;
 
-// ---- Host fake MMAP / MMIO / Logging (via ui_common_compat) ----------------
+// ---- Host fake MMAP / MMIO / Logging (via host_common_api) ----------------
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;

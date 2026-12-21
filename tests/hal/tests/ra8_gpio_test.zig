@@ -4,7 +4,7 @@
 //! Unit tests for gpio.c (high-level PORT + PFS GPIO driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 const fw_core = @import("fw_core");
 
 const k_gpio_poison_irqcr: u8 = 0xFF;

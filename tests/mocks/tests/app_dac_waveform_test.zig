@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dac_waveform/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_dac_app_steps: u16 = 64;
 const k_test_dac_app_max_code: u16 = 4095;

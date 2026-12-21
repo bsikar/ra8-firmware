@@ -4,7 +4,7 @@
 //! Transport, framing, RPC-guard, and remote-error facade tests.
 
 const std = @import("std");
-const c = @import("wireless_test_compat");
+const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 
 const k_stray_len: u16 = 16;

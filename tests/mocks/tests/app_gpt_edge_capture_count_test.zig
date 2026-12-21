@@ -6,7 +6,7 @@
 //! minimal MC/DC vector set and the input-capture / pulse-count driver sequences.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_gpt_ecc_capture_channel: u8 = 0;
 const k_test_gpt_ecc_count_channel: u8 = 1;

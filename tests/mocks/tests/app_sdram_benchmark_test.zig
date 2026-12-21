@@ -4,7 +4,7 @@
 //! Integration test: SDRAM init + mbps helper bench math.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_ms_per_second: u32 = 1000;

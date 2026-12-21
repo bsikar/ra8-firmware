@@ -4,13 +4,13 @@
 //! Pure-Zig host-test compatibility surface for `tests/usb/**`.
 //! Replaces `translate_c` over `ra8_usb*.h`, `ra8_usb_pal.h`, `ra8_dfu.h`,
 //! `ra8_rot.h`, and `fw_crypto.h` with verified C-ABI bindings backed by
-//! `host_common_compat`, `soc_ra8`, and `ra8_hal`.
+//! `host_common_api`, `soc_ra8`, and `ra8_hal`.
 
-const common = @import("host_common_compat");
+const common = @import("host_common_api");
 const ra8_hal = @import("ra8_hal");
 const soc = @import("soc_ra8");
 
-// ---- Re-exports from host_common_compat ------------------------------------
+// ---- Re-exports from host_common_api ------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;

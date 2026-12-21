@@ -3,7 +3,7 @@
 
 //! Host-side programmable MMIO fault seam.
 
-const c = @import("mocks_src_compat");
+const c = @import("mocks_src_api");
 
 const Mode = enum(u8) {
     none = 0,

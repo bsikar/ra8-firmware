@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dac_b_demo/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_dac_b_mid: u16 = 2048;
 const k_test_dac_b_over: u16 = 0xFFFF;

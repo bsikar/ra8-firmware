@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dtc_transfer_demo/src/main.c`.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_t_dtc_words: usize = 256;
 const k_t_dtc_byte_sh: u5 = 8;

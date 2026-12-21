@@ -10,7 +10,7 @@ const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
 const MZ_CRC32_INIT: c_ulong = 0;
-const TDEFL_DEFAULT_MAX_PROBES: c_int = 128;
+const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
 extern fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
 extern fn fw_deflate_mem(pOut_buf: ?*anyopaque, out_buf_len: usize, pSrc_buf: ?*const anyopaque, src_buf_len: usize, flags: c_int) callconv(.c) usize;
 

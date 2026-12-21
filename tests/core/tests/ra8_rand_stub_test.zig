@@ -7,10 +7,10 @@ const std = @import("std");
 const fs = @import("ra8_freestanding");
 
 const k_rand_range_iters: u8 = 16;
-const k_rand_seed_repro: c_uint = 42;
-const k_rand_seed_range: c_uint = 7;
-const k_rand_seed_differ1: c_uint = 1;
-const k_rand_seed_differ2: c_uint = 2;
+const k_rand_seed_repro: u32 = 42;
+const k_rand_seed_range: u32 = 7;
+const k_rand_seed_differ1: u32 = 1;
+const k_rand_seed_differ2: u32 = 2;
 
 // MC/DC:
 // Decision: ``s_state = (seed == 0U) ? default : seed``

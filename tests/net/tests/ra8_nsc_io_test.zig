@@ -6,7 +6,7 @@
 //! forwarding and null validation against host peripheral fakes.
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 const fw_core = @import("fw_core");
 
 const k_t_pwm_period: u16 = 1000;

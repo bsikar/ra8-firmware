@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2_panel.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_bp_align_bytes: u16 = 64;
 const k_bp_panel_w: u16 = 1024;

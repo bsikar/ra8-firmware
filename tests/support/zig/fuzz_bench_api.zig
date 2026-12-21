@@ -4,13 +4,13 @@
 //! Pure-Zig host-test compatibility surface for `tests/fuzz/tests/*.zig` and
 //! `tests/bench/{src,tests}/*.zig`. Replaces `translate_c` over the fuzz and
 //! benchmark C headers with verified C-ABI bindings backed by
-//! `ui_common_compat` and pure-Zig ports of the inline header helpers
+//! `host_common_api` and pure-Zig ports of the inline header helpers
 //! (`ra8_test_output.h`, `ra8_bench.h`, `eth_frame_fixture.h`).
 
 const std = @import("std");
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 
-// ---- Re-exports from ui_common_compat --------------------------------------
+// ---- Re-exports from host_common_api --------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;

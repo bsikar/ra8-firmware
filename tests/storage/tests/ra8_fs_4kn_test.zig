@@ -4,7 +4,7 @@
 //! 4096-byte-native sectors: format, mount, read/write on FAT and exFAT.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_fkn_bps: u32 = 4096;
 const k_fkn_bps_512: u32 = 512;

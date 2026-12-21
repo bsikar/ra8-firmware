@@ -3,9 +3,9 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/wireless/tests/*.zig`,
 //! replacing C header imports (`translate_c`) with canonical `fw_core`,
-//! `host_common_compat`, `ra8_c6proto`, and exact C-ABI declarations.
+//! `host_common_api`, `ra8_c6proto`, and exact C-ABI declarations.
 
-const common = @import("host_common_compat");
+const common = @import("host_common_api");
 const c6proto = @import("ra8_c6proto");
 
 // ---- Shared error codes & fake MMAP ----------------------------------------
@@ -113,45 +113,45 @@ pub const ESP_ERR_INVALID_MAC: i32 = 0x10B;
 pub const ESP_ERR_NOT_FINISHED: i32 = 0x10C;
 pub const ESP_ERR_NOT_ALLOWED: i32 = 0x10D;
 
-pub const ESP_STA_IF: c_uint = @backingInt(c6proto.IfType.sta);
-pub const ESP_AP_IF: c_uint = @backingInt(c6proto.IfType.ap);
-pub const ESP_SERIAL_IF: c_uint = @backingInt(c6proto.IfType.serial);
-pub const ESP_PRIV_IF: c_uint = @backingInt(c6proto.IfType.priv);
-pub const ESP_MAX_IF: c_uint = @backingInt(c6proto.IfType.max);
+pub const ESP_STA_IF: u32 = @backingInt(c6proto.IfType.sta);
+pub const ESP_AP_IF: u32 = @backingInt(c6proto.IfType.ap);
+pub const ESP_SERIAL_IF: u32 = @backingInt(c6proto.IfType.serial);
+pub const ESP_PRIV_IF: u32 = @backingInt(c6proto.IfType.priv);
+pub const ESP_MAX_IF: u32 = @backingInt(c6proto.IfType.max);
 
-pub const ESP_PRIV_EVENT_INIT: c_uint = c6proto.PrivInit.event_init;
-pub const ESP_PRIV_CAPABILITY: c_uint = 0x11;
-pub const ESP_PRIV_FIRMWARE_CHIP_ID: c_uint = 0x12;
-pub const ESP_PRIV_TEST_RAW_TP: c_uint = 0x13;
-pub const ESP_PRIV_RX_Q_SIZE: c_uint = 0x14;
-pub const ESP_PRIV_TX_Q_SIZE: c_uint = 0x15;
-pub const ESP_PRIV_CAP_EXT: c_uint = 0x16;
-pub const ESP_PRIV_FIRMWARE_VERSION: c_uint = 0x17;
+pub const ESP_PRIV_EVENT_INIT: u32 = c6proto.PrivInit.event_init;
+pub const ESP_PRIV_CAPABILITY: u32 = 0x11;
+pub const ESP_PRIV_FIRMWARE_CHIP_ID: u32 = 0x12;
+pub const ESP_PRIV_TEST_RAW_TP: u32 = 0x13;
+pub const ESP_PRIV_RX_Q_SIZE: u32 = 0x14;
+pub const ESP_PRIV_TX_Q_SIZE: u32 = 0x15;
+pub const ESP_PRIV_CAP_EXT: u32 = 0x16;
+pub const ESP_PRIV_FIRMWARE_VERSION: u32 = 0x17;
 
-pub const HOST_CAPABILITIES: c_uint = @backingInt(c6proto.PrivInit.Tag.host_capabilities);
-pub const RCVD_ESP_FIRMWARE_CHIP_ID: c_uint = @backingInt(c6proto.PrivInit.Tag.chip_id);
-pub const SLV_CONFIG_TEST_RAW_TP: c_uint = @backingInt(c6proto.PrivInit.Tag.test_raw_tp);
-pub const SLV_CONFIG_THROTTLE_HIGH_THRESHOLD: c_uint = @backingInt(c6proto.PrivInit.Tag.throttle_high);
-pub const SLV_CONFIG_THROTTLE_LOW_THRESHOLD: c_uint = @backingInt(c6proto.PrivInit.Tag.throttle_low);
+pub const HOST_CAPABILITIES: u32 = @backingInt(c6proto.PrivInit.Tag.host_capabilities);
+pub const RCVD_ESP_FIRMWARE_CHIP_ID: u32 = @backingInt(c6proto.PrivInit.Tag.chip_id);
+pub const SLV_CONFIG_TEST_RAW_TP: u32 = @backingInt(c6proto.PrivInit.Tag.test_raw_tp);
+pub const SLV_CONFIG_THROTTLE_HIGH_THRESHOLD: u32 = @backingInt(c6proto.PrivInit.Tag.throttle_high);
+pub const SLV_CONFIG_THROTTLE_LOW_THRESHOLD: u32 = @backingInt(c6proto.PrivInit.Tag.throttle_low);
 
-pub const RPC_TYPE__Req: c_int = @intCast(@backingInt(c6proto.RpcType.req));
-pub const RPC__PAYLOAD_EVENT_ESP_INIT: c_int = 769;
+pub const RPC_TYPE__Req: i32 = @intCast(@backingInt(c6proto.RpcType.req));
+pub const RPC__PAYLOAD_EVENT_ESP_INIT: i32 = 769;
 
-pub const RPC_ID__Req_GetMACAddress: c_int = @intCast(@backingInt(c6proto.RpcId.req_get_mac_address));
-pub const RPC_ID__Req_SetWifiMode: c_int = @intCast(@backingInt(c6proto.RpcId.req_set_wifi_mode));
-pub const RPC_ID__Req_WifiInit: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_init));
-pub const RPC_ID__Req_WifiDeinit: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_deinit));
-pub const RPC_ID__Req_WifiStart: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_start));
-pub const RPC_ID__Req_WifiStop: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_stop));
-pub const RPC_ID__Req_WifiConnect: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_connect));
-pub const RPC_ID__Req_WifiDisconnect: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_disconnect));
-pub const RPC_ID__Req_WifiSetConfig: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_set_config));
-pub const RPC_ID__Req_WifiScanStart: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_start));
-pub const RPC_ID__Req_WifiScanGetApNum: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_get_ap_num));
-pub const RPC_ID__Req_WifiScanGetApRecords: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_get_ap_records));
-pub const RPC_ID__Req_WifiStaGetApInfo: c_int = @intCast(@backingInt(c6proto.RpcId.req_wifi_sta_get_ap_info));
-pub const RPC_ID__Req_GetCoprocessorFwVersion: c_int = @intCast(@backingInt(c6proto.RpcId.req_get_coprocessor_fw_version));
-pub const RPC_ID__Req_FeatureControl: c_int = @intCast(@backingInt(c6proto.RpcId.req_feature_control));
+pub const RPC_ID__Req_GetMACAddress: i32 = @intCast(@backingInt(c6proto.RpcId.req_get_mac_address));
+pub const RPC_ID__Req_SetWifiMode: i32 = @intCast(@backingInt(c6proto.RpcId.req_set_wifi_mode));
+pub const RPC_ID__Req_WifiInit: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_init));
+pub const RPC_ID__Req_WifiDeinit: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_deinit));
+pub const RPC_ID__Req_WifiStart: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_start));
+pub const RPC_ID__Req_WifiStop: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_stop));
+pub const RPC_ID__Req_WifiConnect: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_connect));
+pub const RPC_ID__Req_WifiDisconnect: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_disconnect));
+pub const RPC_ID__Req_WifiSetConfig: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_set_config));
+pub const RPC_ID__Req_WifiScanStart: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_start));
+pub const RPC_ID__Req_WifiScanGetApNum: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_get_ap_num));
+pub const RPC_ID__Req_WifiScanGetApRecords: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_scan_get_ap_records));
+pub const RPC_ID__Req_WifiStaGetApInfo: i32 = @intCast(@backingInt(c6proto.RpcId.req_wifi_sta_get_ap_info));
+pub const RPC_ID__Req_GetCoprocessorFwVersion: i32 = @intCast(@backingInt(c6proto.RpcId.req_get_coprocessor_fw_version));
+pub const RPC_ID__Req_FeatureControl: i32 = @intCast(@backingInt(c6proto.RpcId.req_feature_control));
 
 pub const ProtobufCAllocator = extern struct {
     alloc: ?*const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque = null,

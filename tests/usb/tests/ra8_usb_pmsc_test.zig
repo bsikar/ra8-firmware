@@ -6,7 +6,7 @@
 //! resets, transport failures, and MC/DC vectors with bounded fixtures.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const hal = @import("ra8_hal");
 
 const k_t_cbw_sig_b0: u8 = 0x55;

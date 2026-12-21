@@ -6,7 +6,7 @@
 //! guards, and unsupported-path error contract.
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_l3_mtu_bytes: u16 = 1500;
 const k_test_l3_dst_ip: u32 = 0xC0A80100; // 192.168.1.0 in net order.

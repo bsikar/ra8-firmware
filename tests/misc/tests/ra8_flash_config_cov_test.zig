@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_flash_config_cov.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_flash_img_compat");
+const c = @import("misc_flash_img_api");
 const soc = @import("soc_ra8");
 
 const k_flash_poison_out: u32 = 0xFFFFFFFF;

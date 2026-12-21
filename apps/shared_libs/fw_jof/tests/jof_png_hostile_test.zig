@@ -58,7 +58,7 @@ var s_src_len: usize = 0;
 var s_store_buf: [k_t_store_cap]u8 = @splat(0);
 var s_raw: [k_t_raw_cap]u8 = @splat(0);
 
-const k_mz_ok: c_int = 0;
+const k_mz_ok: i32 = 0;
 
 extern fn fw_deflate_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
 extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_gfx_dither.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_dt_grad_w: u16 = 64;
 const k_dt_grad_h: u16 = 32;

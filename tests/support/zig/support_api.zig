@@ -5,7 +5,7 @@
 //! (`ra8_c6link_model_test.zig`, `fw_os_host_test.zig`, `fw_if_fs_contract_test.zig`,
 //! `fw_if_fs_cursor_test.zig`).
 
-const common = @import("ui_common_compat");
+const common = @import("host_common_api");
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const ra8_err_t = common.ra8_err_t;

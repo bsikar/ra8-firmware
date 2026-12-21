@@ -4,7 +4,7 @@
 //! Integration test: ULPT 1 Hz wake demo bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_test_ulpt_app_period: u32 = 0x8000;
 const k_test_ulpt_app_period_2: u32 = 0x4000;

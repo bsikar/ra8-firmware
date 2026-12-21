@@ -4,7 +4,7 @@
 //! Deterministic host-side NimBLE NPL backend for wireless integration tests.
 
 const std = @import("std");
-const c = @import("wireless_test_compat");
+const c = @import("wireless_api");
 
 const k_sem_pump_limit: u32 = 64;
 const k_max_callouts: usize = 32;

@@ -9,7 +9,7 @@ const jof = @import("fw_jof");
 const jt = jof.types;
 const ja = jof.c_abi;
 
-const k_mz_ok: c_int = 0;
+const k_mz_ok: i32 = 0;
 const k_mz_crc32_init: c_ulong = 0;
 
 extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;

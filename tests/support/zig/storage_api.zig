@@ -6,7 +6,7 @@
 //! replacing per-suite `translate_c` header translation without altering test behavior.
 
 const std = @import("std");
-const common = @import("host_common_compat");
+const common = @import("host_common_api");
 const soc = @import("soc_ra8");
 
 // ---- libc & C runtime helpers ----------------------------------------------
@@ -24,7 +24,7 @@ pub const max_align_t = extern struct {
     ld: c_longdouble = 0,
 };
 
-// ---- Shared host_common_compat re-exports ----------------------------------
+// ---- Shared host_common_api re-exports ----------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;
@@ -1141,7 +1141,7 @@ pub fn internal_test_output_text(output: ?*ra8_test_output_t, text: [*c]const u8
     return k_ra8_test_output_ok;
 }
 
-test "storage_test_compat C ABI layout invariants" {
+test "storage_api C ABI layout invariants" {
     comptime {
         std.debug.assert(@alignOf(ra8_fs_dir_t) == @alignOf(u64));
         std.debug.assert(@offsetOf(ra8_fs_dir_t, "is_open") == k_ra8_fs_dir_state_bytes);

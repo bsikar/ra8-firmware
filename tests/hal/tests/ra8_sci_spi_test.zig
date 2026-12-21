@@ -4,7 +4,7 @@
 //! Unit tests for the SCI Simple-SPI controller driver.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_spi_test_ch: u8 = 0;
 const k_spi_test_ch_alt: u8 = 3;

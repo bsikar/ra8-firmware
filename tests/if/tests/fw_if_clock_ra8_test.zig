@@ -4,7 +4,7 @@
 //! Vectors for the RA8 chip adapter behind the neutral clock port.
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 const soc = @import("soc_ra8");
 
 const k_resolvable = [_]c.fw_clock_module_kind_t{

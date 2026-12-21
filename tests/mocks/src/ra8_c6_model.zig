@@ -4,7 +4,7 @@
 //! Implementation of the modelled ESP32-C6 co-processor behind `fw_c6link`.
 
 const std = @import("std");
-const c = @import("mocks_src_compat");
+const c = @import("mocks_src_api");
 const c6m = @import("c6_model_api").forC(c);
 
 var s_c6: c6m.ra8_c6_model_t = .{};

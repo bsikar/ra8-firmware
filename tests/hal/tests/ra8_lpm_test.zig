@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_lpm ABI (libs/ra8_hal/src/lpm_abi.zig).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_lpm_probe_dpsifr3: u8 = 0x55;
 const k_lpm_probe_dpsifr0: u8 = 0xAA;

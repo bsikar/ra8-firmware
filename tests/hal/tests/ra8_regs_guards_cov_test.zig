@@ -4,7 +4,7 @@
 //! Coverage top-up for out-of-range nullptr guards in RA8D2 register-accessor headers.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_oor_index: u8 = 0xFF;
 

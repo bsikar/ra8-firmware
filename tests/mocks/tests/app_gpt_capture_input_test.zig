@@ -6,7 +6,7 @@
 //! the demo uses to approximate input capture.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_gpt_capture_period: u32 = 0xFFFF_FFFF;
 const k_test_gpt_capture_channel: u8 = 0;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Shared pure-Zig host-test compatibility surface for `tests/hal`, `tests/mocks`,
+//! Shared pure-Zig host-test API surface for `tests/hal`, `tests/mocks`,
 //! `tests/core`, and `tests/if` (`RA8FW-1851`).
 //!
 //! Re-exports canonical `fw_core.err` codes, host fake MMAP/MMIO/time/IRQ/world/
@@ -11,6 +11,7 @@
 
 pub const fw_core = @import("fw_core");
 pub const soc = @import("soc_ra8");
+const common = @import("host_common_api");
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const ra8_err_t = fw_core.err.ra8_err_t;
@@ -80,51 +81,51 @@ pub inline fn ra8_err_is_err(err: ra8_err_t) bool {
 pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*:0]const u8;
 
 // ---- Host fake MMAP / MMIO / Time / IRQ / World / DMA / xSPI seams ---------
-pub extern fn ra8_fake_mmap_reset() callconv(.c) void;
+pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 
-pub const ra8_fake_mmio_limits_t = u8;
-pub const k_ra8_fake_mmio_max_faults: ra8_fake_mmio_limits_t = 8;
+pub const ra8_fake_mmio_limits_t = common.ra8_fake_mmio_limits_t;
+pub const k_ra8_fake_mmio_max_faults = common.k_ra8_fake_mmio_max_faults;
 
-pub extern fn ra8_fake_mmio_reset() callconv(.c) void;
-pub extern fn ra8_fake_mmio_fail_wait(reg: ?*const volatile anyopaque) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_mmio_satisfy_after(reg: ?*const volatile anyopaque, n: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_mmio_fail_nth_wait(reg: ?*const volatile anyopaque, n: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_mmio_set_poll_hook(hook: ?*const fn () callconv(.c) void) callconv(.c) void;
-pub extern fn ra8_fake_mmio_set_wait_hook(hook: ?*const fn (?*const volatile anyopaque, u32) callconv(.c) void) callconv(.c) void;
+pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
+pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
+pub const ra8_fake_mmio_satisfy_after = common.ra8_fake_mmio_satisfy_after;
+pub const ra8_fake_mmio_fail_nth_wait = common.ra8_fake_mmio_fail_nth_wait;
+pub const ra8_fake_mmio_set_poll_hook = common.ra8_fake_mmio_set_poll_hook;
+pub const ra8_fake_mmio_set_wait_hook = common.ra8_fake_mmio_set_wait_hook;
 pub extern fn ra8_fake_mmio_wait_eval(reg: ?*const volatile anyopaque, iter: u32, real_cond: bool) callconv(.c) bool;
 pub extern fn ra8_fake_mmio_poll(reg: ?*const volatile anyopaque, iter: u32, flag_set: bool) callconv(.c) bool;
 pub extern fn ra8_fake_mmio_read_to_set32(reg: ?*volatile u32, set_mask: u32) callconv(.c) u32;
 pub extern fn ra8_fake_mmio_write1_clear32(reg: ?*volatile u32, w1c_mask: u32, value: u32) callconv(.c) void;
 
-pub extern fn ra8_fake_time_reset() callconv(.c) void;
-pub extern fn ra8_fake_time_advance_ms(n: u32) callconv(.c) void;
+pub const ra8_fake_time_reset = common.ra8_fake_time_reset;
+pub const ra8_fake_time_advance_ms = common.ra8_fake_time_advance_ms;
 
 pub const ra8_elc_event_t = soc.elc.ra8_elc_event_t;
 pub extern fn ra8_fake_irq_fire(event: ra8_elc_event_t) callconv(.c) ra8_err_t;
 
-pub const ra8_fake_world_limits_t = u8;
-pub const k_ra8_fake_world_max_regions: ra8_fake_world_limits_t = 16;
+pub const ra8_fake_world_limits_t = common.ra8_fake_world_limits_t;
+pub const k_ra8_fake_world_max_regions = common.k_ra8_fake_world_max_regions;
 
-pub const ra8_fake_world_attr_t = u8;
-pub const k_ra8_fake_world_attr_secure: ra8_fake_world_attr_t = 0;
-pub const k_ra8_fake_world_attr_ns: ra8_fake_world_attr_t = 1;
+pub const ra8_fake_world_attr_t = common.ra8_fake_world_attr_t;
+pub const k_ra8_fake_world_attr_secure = common.k_ra8_fake_world_attr_secure;
+pub const k_ra8_fake_world_attr_ns = common.k_ra8_fake_world_attr_ns;
 
-pub extern fn ra8_fake_world_reset() callconv(.c) void;
-pub extern fn ra8_fake_world_mark_ns(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_world_mark_s(ptr: ?*const anyopaque, len: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_fake_world_check_ns_range(ptr: ?*const anyopaque, len: u32) callconv(.c) bool;
+pub const ra8_fake_world_reset = common.ra8_fake_world_reset;
+pub const ra8_fake_world_mark_ns = common.ra8_fake_world_mark_ns;
+pub const ra8_fake_world_mark_s = common.ra8_fake_world_mark_s;
+pub const ra8_fake_world_check_ns_range = common.ra8_fake_world_check_ns_range;
 
 pub extern fn ra8_fake_dma_memcpy(channel: u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_fake_dma_complete(channel: u8) callconv(.c) ra8_err_t;
 
-pub const ra8_fake_xspi_flash_vals_t = u32;
-pub const k_ra8_fake_xspi_flash_bytes: ra8_fake_xspi_flash_vals_t = 0x100_0000;
-pub const k_ra8_fake_xspi_flash_jedec_id: ra8_fake_xspi_flash_vals_t = 0x9D5A1A;
-pub const k_ra8_fake_xspi_flash_status_idle: ra8_fake_xspi_flash_vals_t = 0x02;
-pub const k_ra8_fake_xspi_flash_busy_forever: ra8_fake_xspi_flash_vals_t = 0xFFFF_FFFF;
+pub const ra8_fake_xspi_flash_vals_t = common.ra8_fake_xspi_flash_vals_t;
+pub const k_ra8_fake_xspi_flash_bytes = common.k_ra8_fake_xspi_flash_bytes;
+pub const k_ra8_fake_xspi_flash_jedec_id = common.k_ra8_fake_xspi_flash_jedec_id;
+pub const k_ra8_fake_xspi_flash_status_idle = common.k_ra8_fake_xspi_flash_status_idle;
+pub const k_ra8_fake_xspi_flash_busy_forever = common.k_ra8_fake_xspi_flash_busy_forever;
 
-pub extern fn ra8_fake_xspi_flash_install() callconv(.c) void;
-pub extern fn ra8_fake_xspi_flash_set_busy_polls(instance: u8, n: u32) callconv(.c) ra8_err_t;
+pub const ra8_fake_xspi_flash_install = common.ra8_fake_xspi_flash_install;
+pub const ra8_fake_xspi_flash_set_busy_polls = common.ra8_fake_xspi_flash_set_busy_polls;
 
 // ---- ra8_hw_err.h ----------------------------------------------------------
 pub const ra8_hw_err_budget_t = u32;
@@ -187,11 +188,11 @@ pub extern fn ra8_sleep_ms(ms: u32) callconv(.c) void;
 
 // ---- ra8_mstp.h ------------------------------------------------------------
 pub const ra8_mstp_t = soc.mstp.ra8_mstp_t;
-pub extern fn ra8_mstp_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_enable(id: ra8_mstp_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_disable(id: ra8_mstp_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_get_refcount(id: ra8_mstp_t, out_ref: ?*u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_mstp_is_stopped(id: ra8_mstp_t, out_stopped: ?*bool) callconv(.c) ra8_err_t;
+pub const ra8_mstp_init = common.ra8_mstp_init;
+pub const ra8_mstp_enable = common.ra8_mstp_enable;
+pub const ra8_mstp_disable = common.ra8_mstp_disable;
+pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
+pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
 // ---- ra8_isr.h -------------------------------------------------------------
 pub const ra8_isr_slot_count_t = u16;
@@ -338,7 +339,7 @@ pub const RA8_LOG_LEVEL_NONE: c_int = 0;
 pub const RA8_LOG_LEVEL_ERROR: c_int = 1;
 pub const RA8_LOG_LEVEL_WARN: c_int = 2;
 pub const RA8_LOG_LEVEL_INFO: c_int = 3;
-pub const RA8_LOG_LEVEL_DEBUG: c_int = 4;
+pub const RA8_LOG_LEVEL_DEBUG: i32 = 4;
 
 pub const ra8_log_level_t = u8;
 pub const k_ra8_log_level_none: ra8_log_level_t = 0;

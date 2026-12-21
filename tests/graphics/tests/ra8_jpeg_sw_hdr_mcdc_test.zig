@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_jpeg_sw_hdr_mcdc.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_jpeg_marker_soi: u8 = 0xD8;
 const k_jpeg_out_small: usize = 64;

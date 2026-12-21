@@ -4,7 +4,7 @@
 //! Zig port of `tests/fuzz/src/fuzz_ra8_canfd.c`.
 
 const std = @import("std");
-const c = @import("fuzz_bench_test_compat");
+const c = @import("fuzz_bench_api");
 const soc = @import("soc_ra8");
 const fuzz_common = @import("fuzz_common.zig");
 

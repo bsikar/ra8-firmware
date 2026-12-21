@@ -4,7 +4,7 @@
 //! Integration test: SPI_B init + SPCR2.SPLP loopback bit + xfer8.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_test_spi_app_baud_hz: u32 = 1_000_000;
 const k_test_spi_app_pclka_hz: u32 = 125_000_000;

@@ -5,7 +5,7 @@
 //! `ble_hci_c6link`, and `fw_c6link` against `ra8_c6_model`.
 
 const std = @import("std");
-const c = @import("wireless_test_compat");
+const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 const ble_nimble = @import("c6_ble_nimble_core");
 const hal = @import("ra8_hal");

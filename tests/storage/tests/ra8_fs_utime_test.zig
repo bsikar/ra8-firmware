@@ -4,7 +4,7 @@
 //! Per-entry timestamp set (ra8_fs_utime) on FAT and exFAT.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 
 const k_ut_entry_size: u32 = 32;

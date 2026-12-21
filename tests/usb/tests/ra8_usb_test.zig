@@ -4,7 +4,7 @@
 //! Unit tests for the native USB device-mode driver (ra8_usb.c).
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 
 const k_t_fs_odd_b0: u8 = 0x11;

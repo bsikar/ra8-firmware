@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_err.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 test "k_ra8_ok is zero" {
     try std.testing.expectEqual(@as(c.ra8_err_t, 0), c.k_ra8_ok);

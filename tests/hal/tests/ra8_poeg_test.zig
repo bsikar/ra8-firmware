@@ -4,7 +4,7 @@
 //! Unit tests for ra8_poeg.c (Port Output Enable for GPT).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_ra8_poeg_test_group_valid: u8 = 0;
 const k_ra8_poeg_test_group_bad: u8 = 4;

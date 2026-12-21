@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_board_ek_ra8d2.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 
@@ -70,8 +70,8 @@ test "sw pins match UM Table 25" {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_board_sw_pin(c.k_ra8_board_sw2, &pin));
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_0, c.k_ra8_pin_8), pin);
 
-    try std.testing.expectEqual(@as(c_int, 13), c.k_ra8_board_sw1_irq);
-    try std.testing.expectEqual(@as(c_int, 12), c.k_ra8_board_sw2_irq);
+    try std.testing.expectEqual(@as(i32, 13), c.k_ra8_board_sw1_irq);
+    try std.testing.expectEqual(@as(i32, 12), c.k_ra8_board_sw2_irq);
 }
 
 test "sw_attach_irq rejects NULL callback" {
@@ -205,8 +205,8 @@ test "uart console pins match UM Table 13" {
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_13, c.k_ra8_pin_3), c.k_ra8_board_uart_console_pin_rxd);
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_13, c.k_ra8_pin_4), c.k_ra8_board_uart_console_pin_rts);
     try std.testing.expectEqual(c.RA8_PIN(c.k_ra8_port_13, c.k_ra8_pin_5), c.k_ra8_board_uart_console_pin_cts);
-    try std.testing.expectEqual(@as(c_int, 8), c.k_ra8_board_uart_console_sci_channel);
-    try std.testing.expectEqual(@as(c_int, 0), c.k_ra8_board_uart_console);
+    try std.testing.expectEqual(@as(i32, 8), c.k_ra8_board_uart_console_sci_channel);
+    try std.testing.expectEqual(@as(i32, 0), c.k_ra8_board_uart_console);
 }
 
 test "uart_console_init rejects baud == 0" {
@@ -255,9 +255,9 @@ test "ethernet pins match UM Table 26" {
 }
 
 test "ethernet ETHA/RMAC port + PHY addr defaults" {
-    try std.testing.expectEqual(@as(c_int, 1), c.k_ra8_board_eth_etha_port);
-    try std.testing.expectEqual(@as(c_int, 1), c.k_ra8_board_eth_rmac_port);
-    try std.testing.expectEqual(@as(c_int, 0), c.k_ra8_board_eth_phy_addr);
+    try std.testing.expectEqual(@as(i32, 1), c.k_ra8_board_eth_etha_port);
+    try std.testing.expectEqual(@as(i32, 1), c.k_ra8_board_eth_rmac_port);
+    try std.testing.expectEqual(@as(i32, 0), c.k_ra8_board_eth_phy_addr);
 }
 
 test "board_led_funcs forward to hal or return error" {

@@ -4,7 +4,7 @@
 //! Unit tests for ra8_canfd.c (RA8D2 CANFD driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_canfd_test_dlc_bad: u8 = 15;
 const k_canfd_test_shift_dlc: u5 = 28;

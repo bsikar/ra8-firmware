@@ -4,7 +4,7 @@
 //! Unit tests for the fw_mem unified page cache (Layer 2).
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_t_page_lo: u32 = 100;
 const k_t_page_hi: u32 = 130;

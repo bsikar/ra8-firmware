@@ -5,14 +5,14 @@
 //! `tests/mocks/tests/app_*_test.zig` integration test files (`RA8FW-1851`).
 //!
 //! Re-exports common error codes and host fake seams from
-//! `hal_mocks_common_compat`, peripheral register types/constants/accessors
+//! `hal_mocks_api`, peripheral register types/constants/accessors
 //! directly from `soc_ra8`, and verified C ABI declarations matching both
 //! `libs/*/inc/*.h` and the production Zig `export fn` implementations.
 
-const common = @import("hal_mocks_common_compat");
+const common = @import("hal_mocks_api");
 const soc = @import("soc_ra8");
 
-// ---- Re-exports from hal_mocks_common_compat -------------------------------
+// ---- Re-exports from hal_mocks_api -------------------------------
 pub const ra8_err_t = common.ra8_err_t;
 pub const k_ra8_ok = common.k_ra8_ok;
 pub const k_ra8_fail = common.k_ra8_fail;

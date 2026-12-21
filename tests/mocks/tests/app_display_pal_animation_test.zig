@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/manual/display_pal_animation/src/main.c`.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
 const k_fb_alignment_bytes: usize = 64;
