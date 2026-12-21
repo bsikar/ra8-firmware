@@ -16,6 +16,21 @@ const udp_mod = tcpip.udp;
 pub const k_max_ips: usize = 2;
 pub const k_tick_step_ms: u64 = 10;
 pub const k_tick_sleep_ticks: usize = 10;
+/// `ipv4.zig` drops fragmented packets safely; full 1500-byte Ethernet MTU and
+/// 1460-byte TCP MSS avoid IP fragmentation on standard Ethernet links.
+pub const fragmentation_supported: bool = false;
+
+pub fn effectiveMtu(iface_mtu: usize) usize {
+    if (iface_mtu == 0) return types.ethernet_mtu;
+    return @min(iface_mtu, types.ethernet_mtu);
+}
+
+pub fn effectiveTcpMss(iface_mtu: usize) u16 {
+    const hdr_overhead = types.ipv4_header_min_len + types.tcp_header_min_len;
+    const mtu = effectiveMtu(iface_mtu);
+    if (mtu <= hdr_overhead) return 0;
+    return @intCast(@min(mtu - hdr_overhead, types.default_tcp_mss));
+}
 
 pub export var _nx_ip_created_count: usize = 0;
 
@@ -216,12 +231,13 @@ pub export fn _nx_ip_create(
 
     ip.* = .{};
     ip.nx_ip_default_packet_pool = pool;
-    ip.nx_ip_interface[0].nx_interface_ip_mtu_size = 1500;
+    ip.nx_ip_interface[0].nx_interface_ip_mtu_size = types.ethernet_mtu;
     ip.nx_ip_interface[0].nx_interface_address_mapping_needed = nt.NX_TRUE;
 
     _ = callDriverSimple(driver, ip, nt.NX_LINK_INTERFACE_ATTACH);
     const init_st = callDriverSimple(driver, ip, nt.NX_LINK_INITIALIZE);
     if (init_st != nt.NX_SUCCESS) return init_st;
+    ip.nx_ip_interface[0].nx_interface_ip_mtu_size = effectiveMtu(ip.nx_ip_interface[0].nx_interface_ip_mtu_size);
     _ = callDriverSimple(driver, ip, nt.NX_LINK_ENABLE);
 
     const slot = &s_ip_slots[idx];
@@ -405,6 +421,10 @@ pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual
     }
 }
 
+/// Compatibility no-op for NetX callers (e.g. `threadx_netx_tcp_echo`).
+/// `ipv4.zig` intentionally rejects fragmented IPv4 packets safely without a
+/// reassembly engine, while full 1500-byte Ethernet MTU / 1460-byte TCP MSS
+/// matches the wire driver.
 pub export fn nx_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return if (findIpSlot(ip_opt) != null) nt.NX_SUCCESS else nt.NX_PTR_ERROR;
 }
@@ -585,4 +605,16 @@ pub export fn _nx_arp_packet_deferred_receive(ip_opt: ?*nt.NxIp, pkt_opt: ?*nt.N
 }
 pub export fn _nx_rarp_packet_deferred_receive(_: ?*nt.NxIp, pkt_opt: ?*nt.NxPacket) callconv(.c) void {
     _ = pool_compat.nx_packet_release(pkt_opt);
+}
+
+test "net_ip effective MTU and TCP MSS reconcile with Ethernet defaults" {
+    try std.testing.expect(!fragmentation_supported);
+    try std.testing.expectEqual(@as(usize, types.ethernet_mtu), effectiveMtu(0));
+    try std.testing.expectEqual(@as(usize, types.ethernet_mtu), effectiveMtu(1500));
+    try std.testing.expectEqual(@as(usize, types.ethernet_mtu), effectiveMtu(9000));
+    try std.testing.expectEqual(@as(usize, 1280), effectiveMtu(1280));
+    try std.testing.expectEqual(@as(u16, types.default_tcp_mss), effectiveTcpMss(1500));
+    try std.testing.expectEqual(@as(u16, 1460), effectiveTcpMss(1500));
+    try std.testing.expectEqual(@as(u16, 1240), effectiveTcpMss(1280));
+    try std.testing.expectEqual(@as(u16, 0), effectiveTcpMss(40));
 }

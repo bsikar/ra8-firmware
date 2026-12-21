@@ -40,11 +40,11 @@ pub const MeasurementEnv = enum(u8) {
 
 /// Explicit HIL verification status embedded into every benchmark summary.
 pub const HilStatus = enum(u8) {
-    ek_ra8d2_silicon_hil_pending = 0,
+    silicon_hil_pending = 0,
 
     pub fn label(self: HilStatus) []const u8 {
         return switch (self) {
-            .ek_ra8d2_silicon_hil_pending => "ek_ra8d2_silicon_hil_pending",
+            .silicon_hil_pending => "silicon_hil_pending",
         };
     }
 };
@@ -58,16 +58,16 @@ pub const StaticMemoryAudit = struct {
     compact_mailbox_bytes: usize = @sizeOf(prerender.CompactPrerenderMailbox),
     shared_header_bytes: usize = @sizeOf(prerender.SharedMailboxHeader),
     dictionary_handle_bytes: usize = @sizeOf(dict_trie.Dictionary),
-    ek_ra8d2_sram_bytes: usize = 1664 * 1024,
-    ek_ra8d2_sdram_bytes: usize = 64 * 1024 * 1024,
+    target_sram_bytes: usize = 1664 * 1024,
+    target_sdram_bytes: usize = 64 * 1024 * 1024,
 
     pub fn compactTotalSramBytes(self: StaticMemoryAudit) usize {
         return self.session_bytes + self.adapter_pool_bytes + self.compact_cache_bytes +
             self.compact_mailbox_bytes + self.dictionary_handle_bytes;
     }
 
-    pub fn fitsEkRa8d2Sram(self: StaticMemoryAudit) bool {
-        return self.compactTotalSramBytes() < (self.ek_ra8d2_sram_bytes / 2);
+    pub fn fitsTargetSram(self: StaticMemoryAudit) bool {
+        return self.compactTotalSramBytes() < (self.target_sram_bytes / 2);
     }
 };
 
@@ -75,7 +75,7 @@ pub const StaticMemoryAudit = struct {
 pub const WorkloadResult = struct {
     name: []const u8,
     measurement_env: MeasurementEnv = MeasurementEnv.current(),
-    hil_status: HilStatus = .ek_ra8d2_silicon_hil_pending,
+    hil_status: HilStatus = .silicon_hil_pending,
     iterations: u64 = 0,
     total_ns: u64 = 0,
     ns_per_op: u64 = 0,
@@ -124,7 +124,7 @@ pub const BenchmarkSuiteReport = struct {
             self.pdf_500p.ceiling_respected and
             self.epub_rabook_400p.ceiling_respected and
             self.dict_en_ja.ceiling_respected and
-            self.audit.fitsEkRa8d2Sram();
+            self.audit.fitsTargetSram();
     }
 };
 
@@ -406,7 +406,7 @@ pub fn runAll(ws: *BenchWorkspace) !BenchmarkSuiteReport {
 
 test "StaticMemoryAudit fits EK-RA8D2 SRAM budget and dwtCyclesToNs scales accurately" {
     const audit: StaticMemoryAudit = .{};
-    try std.testing.expect(audit.fitsEkRa8d2Sram());
+    try std.testing.expect(audit.fitsTargetSram());
     try std.testing.expectEqual(@as(usize, 64), audit.shared_header_bytes);
     try std.testing.expectEqual(@as(u64, 1_000_000), dwtCyclesToNs(1_000_000_000, 1_000_000_000) / 1000);
     try std.testing.expectEqual(@as(u64, 4_000), dwtCyclesToNs(1_000, 250_000_000));

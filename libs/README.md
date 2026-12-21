@@ -168,6 +168,19 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `ra8_tcpip` | RA8-only | NetX Duo driver over ra8_io / ra8_hal Ethernet |
 | `fw_ttf` | portable | pure-Zig TrueType font parser & rasterizer |
 | `ra8_usb_core` | RA8-only | USBX DCD/HCD over ra8_hal USB driver |
+| `fw_app_sdk` | portable | fw_app only; app manifest and syscall SDK |
+| `fw_arch_armv8m` | portable | no library imports; shared Armv8-M PPB/SCS/NVIC/SysTick primitives |
+| `fw_board_rp2350` | portable | `if` only; RP2350 implementation of portable `fw_if` seams |
+| `fw_board_rv32_virt` | portable | `if` only; RV32-virt implementation of portable `fw_if` seams |
+| `fw_diag` | portable | fw_log only; chip-agnostic diagnostics helpers |
+| `fw_library` | portable | no library imports; pure-Zig library catalog |
+| `fw_log` | portable | no library imports; pure-Zig logging facade |
+| `fw_pdf` | portable | no library imports; pure-Zig PDF parser and renderer |
+| `fw_reader` | portable | no library imports; pure-Zig reader engine and bench harness |
+| `fw_shell` | portable | no library imports; pure-Zig command shell |
+| `fw_sync` | portable | no library imports; pure-Zig synchronization primitives |
+| `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
+| `ra8_soc` | RA8-only | RA8 SoC register definitions and boot substrate |
 | `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
 | `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
 | `apps/shared_libs/fw_compress` | portable | zig_deflate only |

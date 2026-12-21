@@ -208,5 +208,22 @@ pub fn build(b: *std.Build) void {
     addFreestandingChecks(b);
     const test_step = b.step("test", "Run Zig ra8_tcpip unit, virtual-net, netx-compat, and fuzz tests");
     addUnitTests(b, target, optimize, module, host_deps.nt, test_step);
-    if (!is_freestanding) addNetifHostTest(b, target, optimize, host_deps, test_step);
+    if (!is_freestanding) {
+        addNetifHostTest(b, target, optimize, host_deps, test_step);
+        const ra8_eth_mod = b.createModule(.{ .root_source_file = b.path("src/nx_ether_driver_ra8_eth.zig"), .target = target, .optimize = optimize });
+        ra8_eth_mod.addImport("fw_core", host_deps.fw_core);
+        ra8_eth_mod.addImport("ra8_hal", host_deps.ra8_hal);
+        ra8_eth_mod.addImport("net_types", host_deps.nt);
+        ra8_eth_mod.addImport("nx_ether_common", host_deps.common);
+        const ip_mod = b.createModule(.{ .root_source_file = b.path("src/net_ip.zig"), .target = target, .optimize = optimize });
+        ip_mod.addImport("ra8_tcpip", module);
+        ip_mod.addImport("net_types", host_deps.nt);
+        const drv_test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/ra8_eth_driver_test.zig"), .target = target, .optimize = optimize });
+        drv_test_mod.addImport("fw_core", host_deps.fw_core);
+        drv_test_mod.addImport("ra8_hal", host_deps.ra8_hal);
+        drv_test_mod.addImport("net_types", host_deps.nt);
+        drv_test_mod.addImport("nx_ether_driver_ra8_eth", ra8_eth_mod);
+        drv_test_mod.addImport("net_ip", ip_mod);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = drv_test_mod })).step);
+    }
 }

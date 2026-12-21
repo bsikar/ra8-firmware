@@ -14,7 +14,7 @@
 //!   Cortex-M85 targets and are tagged `.emulator_dwt_cyccnt` only when actually
 //!   executed on target/emulator.
 //! - Physical EK-RA8D2 silicon HIL measurements are NEVER fabricated and stay
-//!   tagged `.ek_ra8d2_silicon_hil_pending` until captured on physical hardware.
+//!   tagged `.silicon_hil_pending` until captured on physical hardware.
 
 const builtin = @import("builtin");
 const std = @import("std");
@@ -27,17 +27,21 @@ pub const is_armv8m_target: bool =
     builtin.os.tag == .freestanding and
     (builtin.cpu.arch == .thumb or builtin.cpu.arch == .arm);
 
-/// Armv8-M Debug & Watchpoint Trace (DWT) cycle counter register addresses.
-pub const dwt_regs = struct {
-    pub const demcr: usize = 0xE000_EDFC;
-    pub const dwt_ctrl: usize = 0xE000_1000;
-    pub const dwt_cyccnt: usize = 0xE000_1004;
-    pub const demcr_trcena: u32 = 1 << 24;
-    pub const dwt_ctrl_cyccntena: u32 = 1 << 0;
+/// Injectable platform cycle-counter hooks so `fw_audio` stays free of SCS/DWT MMIO addresses.
+pub const CycleCounterHooks = struct {
+    enable: ?*const fn () void = null,
+    read_cycles: ?*const fn () u32 = null,
 };
 
+var s_cycle_hooks: CycleCounterHooks = .{};
+
+/// Register platform-provided cycle-counter enable/read hooks (e.g. from `fw_rtos` or board HAL).
+pub fn setCycleCounterHooks(hooks: CycleCounterHooks) void {
+    s_cycle_hooks = hooks;
+}
+
 /// EK-RA8D2 memory region bounds from `docs/MEMORY_MAP.md` (R01UH1065EJ).
-pub const ek_ra8d2_limits = struct {
+pub const target_limits = struct {
     /// Cortex-M85 Data Tightly Coupled Memory (`0x2000_0000`, 64 KiB).
     pub const dtcm_bytes: usize = 64 * 1024;
     /// Cortex-M85 Instruction Tightly Coupled Memory (`0x0000_0000`, 64 KiB).
@@ -57,30 +61,20 @@ pub const MeasurementProvenance = enum(u8) {
     host_monotonic_ns = 0,
     synthetic_clock = 1,
     emulator_dwt_cyccnt = 2,
-    ek_ra8d2_silicon_hil_pending = 3,
+    silicon_hil_pending = 3,
 };
 
 /// Pluggable monotonic timestamp reader (host ns, DWT cycles, or deterministic clock).
 pub const ClockFn = *const fn () u64;
 
-/// Enable Armv8-M DWT `CYCCNT` on Cortex-M85 / Cortex-M33 targets (no-op on host).
+/// Enable platform cycle counter through the registered hook (no-op when unregistered).
 pub fn enableDwtCycleCounter() void {
-    if (comptime is_armv8m_target) {
-        const demcr: *volatile u32 = @ptrFromInt(dwt_regs.demcr);
-        const ctrl: *volatile u32 = @ptrFromInt(dwt_regs.dwt_ctrl);
-        const cyccnt: *volatile u32 = @ptrFromInt(dwt_regs.dwt_cyccnt);
-        demcr.* |= dwt_regs.demcr_trcena;
-        cyccnt.* = 0;
-        ctrl.* |= dwt_regs.dwt_ctrl_cyccntena;
-        asm volatile ("dsb sy\nisb" ::: .{ .memory = true });
-    }
+    if (s_cycle_hooks.enable) |enable_fn| enable_fn();
 }
 
-/// Read 32-bit Armv8-M DWT `CYCCNT` (returns 0 on non-Armv8-M hosts).
+/// Read 32-bit platform cycle counter through the registered hook (returns 0 when unregistered).
 pub fn readDwtCycles() u32 {
-    if (comptime is_armv8m_target) {
-        return @as(*volatile u32, @ptrFromInt(dwt_regs.dwt_cyccnt)).*;
-    }
+    if (s_cycle_hooks.read_cycles) |read_fn| return read_fn();
     return 0;
 }
 
@@ -160,8 +154,8 @@ pub fn auditHarnessMemory(caller_budget_bytes: usize) MemoryBudgetReport {
         .components = entries,
         .total_harness_struct_bytes = total,
         .dtcm_recommended_bytes = dtcm_total,
-        .within_dtcm_budget = dtcm_total <= ek_ra8d2_limits.dtcm_bytes,
-        .within_m85_sram_budget = total <= ek_ra8d2_limits.m85_sram_bytes,
+        .within_dtcm_budget = dtcm_total <= target_limits.dtcm_bytes,
+        .within_m85_sram_budget = total <= target_limits.m85_sram_bytes,
         .caller_budget_bytes = caller_budget_bytes,
         .within_caller_budget = total <= caller_budget_bytes,
     };
@@ -383,7 +377,7 @@ pub const KernelComparison = struct {
 /// Complete `fw_audio` memory + real-time + host MVE-vs-scalar profile report.
 pub const ProfileReport = struct {
     provenance: MeasurementProvenance,
-    hil_status: MeasurementProvenance = .ek_ra8d2_silicon_hil_pending,
+    hil_status: MeasurementProvenance = .silicon_hil_pending,
     hil_note: []const u8 =
         "Physical EK-RA8D2 Cortex-M85 Helium MVE DWT CYCCNT HIL capture pending physical hardware.",
     memory_budget: MemoryBudgetReport,
@@ -544,9 +538,9 @@ pub fn runProfileSuite(
     return .{
         .provenance = provenance,
         .memory_budget = auditHarnessMemory(caller_memory_budget),
-        .budget_48k_1024 = computeFrameBudget(48_000, 1024, ek_ra8d2_limits.nominal_cpu_hz),
-        .budget_96k_1024 = computeFrameBudget(96_000, 1024, ek_ra8d2_limits.nominal_cpu_hz),
-        .budget_192k_1024 = computeFrameBudget(192_000, 1024, ek_ra8d2_limits.nominal_cpu_hz),
+        .budget_48k_1024 = computeFrameBudget(48_000, 1024, target_limits.nominal_cpu_hz),
+        .budget_96k_1024 = computeFrameBudget(96_000, 1024, target_limits.nominal_cpu_hz),
+        .budget_192k_1024 = computeFrameBudget(192_000, 1024, target_limits.nominal_cpu_hz),
         .gain_q31 = gain_cmp,
         .mix_q15 = mix_cmp,
         .fir8 = fir_cmp,
@@ -577,7 +571,7 @@ test "memory budget audit fits well inside EK-RA8D2 DTCM and M85 SRAM" {
 test "scalar and @Vector(4) kernels produce bit-exact parity and honest provenance" {
     const report = runProfileSuite(16, 4, 32 * 1024, defaultMonotonicClock, .host_monotonic_ns);
     try std.testing.expectEqual(MeasurementProvenance.host_monotonic_ns, report.provenance);
-    try std.testing.expectEqual(MeasurementProvenance.ek_ra8d2_silicon_hil_pending, report.hil_status);
+    try std.testing.expectEqual(MeasurementProvenance.silicon_hil_pending, report.hil_status);
     try std.testing.expect(report.gain_q31.bit_exact_parity);
     try std.testing.expect(report.mix_q15.bit_exact_parity);
     try std.testing.expect(report.fir8.bit_exact_parity);
@@ -619,7 +613,7 @@ test "host monotonic profile suite verifies bit-exact vector parity and honest H
     );
 
     try std.testing.expectEqual(MeasurementProvenance.host_monotonic_ns, report.provenance);
-    try std.testing.expectEqual(MeasurementProvenance.ek_ra8d2_silicon_hil_pending, report.hil_status);
+    try std.testing.expectEqual(MeasurementProvenance.silicon_hil_pending, report.hil_status);
     try std.testing.expect(std.mem.indexOf(u8, report.hil_note, "pending") != null);
 
     // Memory budgets must fit well inside EK-RA8D2 DTCM (64 KiB) and M85 SRAM (1024 KiB).
@@ -681,4 +675,26 @@ test "non-multiple-of-4 tail handling preserves bit-exact parity across all vect
     fir8Scalar(&src_a, &fir_sc, &taps);
     fir8Vec4(&src_a, &fir_vc, &taps);
     try std.testing.expectEqualSlices(i32, &fir_sc, &fir_vc);
+}
+
+test "cycle counter hooks delegate enable and read safely" {
+    const Fake = struct {
+        var enabled: bool = false;
+        var value: u32 = 42;
+        fn enable() void {
+            enabled = true;
+        }
+        fn read() u32 {
+            return value;
+        }
+    };
+    setCycleCounterHooks(.{});
+    enableDwtCycleCounter();
+    try std.testing.expectEqual(@as(u32, 0), readDwtCycles());
+
+    setCycleCounterHooks(.{ .enable = Fake.enable, .read_cycles = Fake.read });
+    defer setCycleCounterHooks(.{});
+    enableDwtCycleCounter();
+    try std.testing.expect(Fake.enabled);
+    try std.testing.expectEqual(@as(u32, 42), readDwtCycles());
 }
