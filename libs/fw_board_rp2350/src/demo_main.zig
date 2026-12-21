@@ -97,9 +97,5 @@ fn boardMain() noreturn {
         board.context_switch.default_tick_hz,
     ) catch {};
 
-    while (true) {
-        if (comptime board.startup.is_cortex_m33) {
-            asm volatile ("wfi");
-        }
-    }
+    board.context_switch.startFirstThread();
 }

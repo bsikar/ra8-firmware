@@ -30,7 +30,41 @@ pub extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) voi
 pub extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
 
 /// True when building host tests/simulators rather than freestanding Arm firmware.
-pub const hosted = @import("builtin").os.tag != .freestanding;
+const builtin = @import("builtin");
+pub const hosted = builtin.os.tag != .freestanding;
+pub const on_arm_target = builtin.os.tag == .freestanding and builtin.cpu.arch.isArm();
+
+pub inline fn irqSave() u32 {
+    if (comptime on_arm_target) {
+        const saved = asm volatile ("mrs %[r], primask"
+            : [r] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return saved;
+    }
+    return 0;
+}
+
+pub inline fn irqRestore(saved: u32) void {
+    if (comptime on_arm_target) {
+        asm volatile ("msr primask, %[s]"
+            :
+            : [s] "r" (saved),
+            : .{ .memory = true });
+    }
+}
+
+pub inline fn dsb() void {
+    if (comptime on_arm_target) {
+        asm volatile ("dsb sy" ::: .{ .memory = true });
+    }
+}
+
+pub inline fn isb() void {
+    if (comptime on_arm_target) {
+        asm volatile ("isb" ::: .{ .memory = true });
+    }
+}
 
 const seam = struct {
     extern fn ra8_fake_mmio_wait_eval(reg: *const volatile anyopaque, iter: u32, real_cond: bool) bool;

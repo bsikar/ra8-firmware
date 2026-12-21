@@ -32,6 +32,7 @@ pub const Span = struct { start: usize, lines: u32 };
 
 /// Line-aligned start and line count covering [addr, addr + size).
 pub fn span(addr: usize, size: u32, line: u32) Span {
+    if (size == 0 or line == 0) return .{ .start = addr, .lines = 0 };
     const mask: usize = @as(usize, line) -% 1;
     const start = addr & ~mask;
     const last = (addr +% @as(usize, size) -% 1) & ~mask;
@@ -63,11 +64,14 @@ pub fn setwayAll(hw: anytype, op_reg: usize) void {
     hw.dsb();
     const id = hw.read32(ccsidr);
     if (id == 0 or id == 0xFFFF_FFFF) return;
+    const line_shift: u5 = @intCast((id & 0x7) + 4);
+    const max_way: u32 = (id >> 3) & 0x3FF;
+    const way_shift: u5 = if (max_way == 0) 0 else @intCast(@clz(max_way));
     var sets: u32 = (id >> 13) & 0x7FFF;
     while (true) {
-        var ways: u32 = (id >> 3) & 0x3FF;
+        var ways: u32 = max_way;
         while (true) {
-            hw.write32(op_reg, (sets << 5) | (ways << 30));
+            hw.write32(op_reg, (sets << line_shift) | (ways << way_shift));
             if (ways == 0) break;
             ways -= 1;
         }
@@ -103,6 +107,8 @@ pub fn icacheDisable(hw: anytype) void {
 }
 
 pub fn dcacheEnable(hw: anytype) void {
+    hw.dsb();
+    hw.isb();
     setwayAll(hw, dcisw);
     hw.write32(ccr, hw.read32(ccr) | ccr_dc);
     hw.dsb();
@@ -111,6 +117,8 @@ pub fn dcacheEnable(hw: anytype) void {
 
 pub fn dcacheDisable(hw: anytype) void {
     hw.write32(ccr, hw.read32(ccr) & ~ccr_dc);
+    hw.dsb();
+    hw.isb();
     setwayAll(hw, dccisw);
 }
 
@@ -204,7 +212,7 @@ test "setway bails on missing geometry" {
 }
 
 test "setway walks sets and ways down to zero inclusive" {
-    var f = Fake{ .ccsidr_val = (1 << 13) | (3 << 3) };
+    var f = Fake{ .ccsidr_val = (1 << 13) | (3 << 3) | 1 };
     test_sut.setwayAll(&f, test_sut.dccisw);
     try std.testing.expectEqual(@as(usize, 2 + 8 + 2), f.n);
     try std.testing.expectEqual(@as(u32, (1 << 5) | (3 << 30)), f.log[2].value);
@@ -230,7 +238,7 @@ test "dcache enable invalidates first, disable cleans after" {
     var f = Fake{ .ccsidr_val = 0, .ccr_val = 0x200 };
     test_sut.dcacheEnable(&f);
     try std.testing.expectEqual(@as(u32, 0x200) | test_sut.ccr_dc, f.ccr_val);
-    try std.testing.expectEqual(test_sut.csselr, f.log[0].addr);
+    try std.testing.expectEqual(test_sut.csselr, f.log[2].addr);
     test_sut.dcacheDisable(&f);
     try std.testing.expectEqual(@as(u32, 0x200), f.ccr_val);
 }

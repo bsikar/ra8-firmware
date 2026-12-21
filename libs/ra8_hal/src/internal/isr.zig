@@ -75,6 +75,8 @@ pub fn unregister(pool: *Pool, hw: anytype, event: u16) u16 {
     const slot = findEvent(pool, event);
     if (slot == slot_none) return err_not_found;
     hw.nvicDisable(slot);
+    const HwT = if (@typeInfo(@TypeOf(hw)) == .pointer) @typeInfo(@TypeOf(hw)).pointer.child else @TypeOf(hw);
+    if (@hasDecl(HwT, "dsbIsb")) hw.dsbIsb();
     hw.ielsrWrite(slot, 0);
     hw.nvicClearPending(slot);
     pool[slot] = .{};

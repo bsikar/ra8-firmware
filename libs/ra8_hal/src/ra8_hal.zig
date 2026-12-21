@@ -272,9 +272,9 @@ pub const abi = struct {
     pub extern fn ra8_usb_dcp_out_arm(speed: u8) callconv(.c) Err;
     pub extern fn ra8_usb_dcp_out_read(speed: u8, buf: [*]u8, max_len: u16, out_received: *u16) callconv(.c) Err;
     pub extern fn ra8_epaper_init(cfg: ?*const anyopaque) callconv(.c) Err;
-    pub extern fn ra8_epaper_image_bytes(area: ?*const anyopaque, pf: u32, out_bytes: *usize) callconv(.c) Err;
-    pub extern fn ra8_epaper_load_image(area: ?*const anyopaque, buf: [*]const u8, buf_len: usize, pf: u32, endian: u32) callconv(.c) Err;
-    pub extern fn ra8_epaper_display_area(area: ?*const anyopaque, waveform: u32) callconv(.c) Err;
+    pub extern fn ra8_epaper_image_bytes(area: ?*const anyopaque, pf: u8, out_bytes: *usize) callconv(.c) Err;
+    pub extern fn ra8_epaper_load_image(area: ?*const anyopaque, buf: ?[*]const u8, buf_len: usize, pf: u8, endian: u8) callconv(.c) Err;
+    pub extern fn ra8_epaper_display_area(area: ?*const anyopaque, waveform: u8) callconv(.c) Err;
     pub extern fn ra8_epaper_sleep() callconv(.c) Err;
     pub extern fn ra8_glcdc_init(cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_glcdc_layer1_show(fb_addr: usize) callconv(.c) Err;
@@ -302,13 +302,13 @@ pub const abi = struct {
     pub extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) Err;
     pub extern fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_ipc_init(cfg: ?*const anyopaque) callconv(.c) Err;
-    pub extern fn ra8_ipc_attach_event_handler(channel: u8, cb: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_ipc_install_isr(unit: u8, prio: u8) callconv(.c) Err;
     pub extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) Err;
     pub extern fn ra8_lpm_prcr_unlock() callconv(.c) Err;
     pub extern fn ra8_lpm_prcr_relock() callconv(.c) Err;
     pub extern fn ra8_lpm_init(cfg: ?*const anyopaque) callconv(.c) Err;
-    pub extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, isr_prio: u8) callconv(.c) Err;
+    pub extern fn ra8_lpm_ulpt_wake_prepare(cb: *const anyopaque, ctx: ?*anyopaque, isr_prio: u8) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_ms_to_ticks(period_ms: u32, out_ticks: *u32) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_standby_ticks(ticks: u32) callconv(.c) Err;
     pub extern fn ra8_lpm_ulpt_wake_disarm() callconv(.c) Err;
@@ -342,7 +342,7 @@ pub const abi = struct {
     pub extern fn ra8_spi_read(channel: u8, rx: ?*anyopaque, len: u32, bit_width: u8) callconv(.c) Err;
     pub extern fn ra8_touch_open(cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_touch_read(out_points: ?*anyopaque, max_count: u8, got_count: *u8) callconv(.c) Err;
-    pub extern fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) callconv(.c) Err;
+    pub extern fn ra8_mpc_set_open_drain(port: u8, pin_index: u8, enable: bool) callconv(.c) Err;
     pub extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_mipi_phy_init(cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_mipi_dsi_init(cfg: ?*const anyopaque) callconv(.c) Err;

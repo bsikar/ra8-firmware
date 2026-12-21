@@ -75,10 +75,14 @@ export fn ra8_dmac_set_address_mode(channel: u8, src_mode: u8, dest_mode: u8) u1
 }
 
 export fn ra8_dmac_attach_half_complete_handler(channel: u8, f: ?dmac.CallbackFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return slots.attach(channel, true, f, ctx);
 }
 
 export fn ra8_dmac_attach_callback(channel: u8, f: ?dmac.CallbackFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return slots.attach(channel, false, f, ctx);
 }
 

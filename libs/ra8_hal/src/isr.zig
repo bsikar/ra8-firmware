@@ -47,10 +47,16 @@ const Hw = struct {
     pub fn ielsrWrite(_: Hw, slot: u16, value: u32) void {
         ielsr(slot).* = value;
     }
+    pub fn dsbIsb(_: Hw) void {
+        common.dsb();
+        common.isb();
+    }
 };
 
 export fn ra8_isr_init() u16 {
     common.ra8_log_emit_info(tag, "ra8_isr_init");
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     isr.init(&pool, Hw{});
     return common.k_ra8_ok;
 }
@@ -60,12 +66,16 @@ export fn ra8_isr_register(event: u16, handler: ?isr.Handler, ctx: ?*anyopaque, 
         common.ra8_log_emit_error(tag, "handler must not be NULL");
         return common.k_ra8_err_null_ptr;
     };
+    const irq = common.irqSave();
     const err = isr.register(&pool, Hw{}, event, h, ctx, priority, out_slot);
+    common.irqRestore(irq);
     if (err == isr.err_no_mem) common.ra8_log_emit_error(tag, "no free slot");
     return err;
 }
 
 export fn ra8_isr_unregister(event: u16) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return isr.unregister(&pool, Hw{}, event);
 }
 

@@ -113,14 +113,16 @@ export fn ra8_sram_init(cfg: ?*const sram.Config) u16 {
 }
 
 export fn ra8_sram_deinit() u16 {
+    const irq = common.irqSave();
     sram.deinitRegs(hw);
-    for (0..sram.bank_count) |i| _ = ra8_mstp_disable(@intCast(i));
     g_sram_on_error = null;
     g_sram_on_error_ctx = null;
     for (0..sram.bank_count) |i| {
         g_sram_on_error_bank[i] = null;
         g_sram_on_error_bank_ctx[i] = null;
     }
+    common.irqRestore(irq);
+    for (0..sram.bank_count) |i| _ = ra8_mstp_disable(@intCast(i));
     return ok;
 }
 

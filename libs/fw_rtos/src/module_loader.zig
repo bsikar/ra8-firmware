@@ -202,17 +202,22 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             if (hdr.entry_offset >= hdr.code_size) return LoaderError.EntryOutOfBounds;
             if (hdr.stack_size < tcb_mod.min_stack_bytes) return LoaderError.InvalidSegmentSize;
 
-            const reloc_bytes: usize = @as(usize, hdr.reloc_count) * @sizeOf(RelocEntry);
+            const reloc_bytes = std.math.mul(usize, hdr.reloc_count, @sizeOf(RelocEntry)) catch return LoaderError.InvalidSegmentSize;
             const payload_start: usize = @sizeOf(ModuleHeader);
-            const code_start: usize = payload_start + reloc_bytes;
-            const data_start: usize = code_start + @as(usize, hdr.code_size);
-            const expected_len: usize = data_start + @as(usize, hdr.data_size);
+            const code_start = std.math.add(usize, payload_start, reloc_bytes) catch return LoaderError.ImageTooSmall;
+            const data_start = std.math.add(usize, code_start, hdr.code_size) catch return LoaderError.ImageTooSmall;
+            const expected_len = std.math.add(usize, data_start, hdr.data_size) catch return LoaderError.ImageTooSmall;
             if (image.len < expected_len) return LoaderError.ImageTooSmall;
 
             const actual_crc = crc32(image[payload_start..expected_len]);
             if (actual_crc != hdr.payload_crc32) return LoaderError.ChecksumMismatch;
 
             // Compute 32-byte aligned PMSAv8 segment sizes (W^X separation).
+            if (hdr.code_size > std.math.maxInt(u32) - mpu.granule_bytes or
+                hdr.stack_size > std.math.maxInt(u32) - mpu.granule_bytes)
+            {
+                return LoaderError.InvalidSegmentSize;
+            }
             const code_region_size = alignUp32(hdr.code_size);
             const raw_data_total = @as(u64, hdr.data_size) + @as(u64, hdr.bss_size);
             if (raw_data_total > std.math.maxInt(u32) - mpu.granule_bytes) {
@@ -360,19 +365,26 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             if (hdr.entry_offset >= hdr.code_size) return LoaderError.EntryOutOfBounds;
             if (hdr.stack_size < tcb_mod.min_stack_bytes) return LoaderError.InvalidSegmentSize;
 
-            const reloc_bytes: usize = @as(usize, hdr.reloc_count) * @sizeOf(RelocEntry);
+            const reloc_bytes = std.math.mul(usize, hdr.reloc_count, @sizeOf(RelocEntry)) catch return LoaderError.InvalidSegmentSize;
             const payload_start: usize = @sizeOf(ModuleHeader);
-            const code_start: usize = payload_start + reloc_bytes;
-            const data_start: usize = code_start + @as(usize, hdr.code_size);
-            const expected_len: usize = data_start + @as(usize, hdr.data_size);
+            const code_start = std.math.add(usize, payload_start, reloc_bytes) catch return LoaderError.ImageTooSmall;
+            const data_start = std.math.add(usize, code_start, hdr.code_size) catch return LoaderError.ImageTooSmall;
+            const expected_len = std.math.add(usize, data_start, hdr.data_size) catch return LoaderError.ImageTooSmall;
             if (image.len < expected_len) return LoaderError.ImageTooSmall;
 
             const actual_crc = crc32(image[payload_start..expected_len]);
             if (actual_crc != hdr.payload_crc32) return LoaderError.ChecksumMismatch;
 
-            const code_base: u32 = image_base_addr + @as(u32, @intCast(code_start));
+            const code_start_u32 = std.math.cast(u32, code_start) orelse return LoaderError.InvalidSegmentSize;
+            const code_base: u32 = std.math.add(u32, image_base_addr, code_start_u32) catch return LoaderError.InvalidSegmentSize;
             const code_region_base: u32 = code_base & ~(mpu.granule_bytes - 1);
-            const code_region_size: u32 = alignUp32((code_base - code_region_base) + hdr.code_size);
+            const code_span = std.math.add(u32, code_base - code_region_base, hdr.code_size) catch return LoaderError.InvalidSegmentSize;
+            if (code_span > std.math.maxInt(u32) - mpu.granule_bytes or
+                hdr.stack_size > std.math.maxInt(u32) - mpu.granule_bytes)
+            {
+                return LoaderError.InvalidSegmentSize;
+            }
+            const code_region_size: u32 = alignUp32(code_span);
 
             const raw_data_total = @as(u64, hdr.data_size) + @as(u64, hdr.bss_size);
             if (raw_data_total > std.math.maxInt(u32) - mpu.granule_bytes) {
@@ -624,11 +636,11 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 .ticks => .{ .status = 0, .value = @truncate(self.kernel.ticks) },
                 .exit => blk: {
                     const mid = tcb.module_id;
-                    self.kernel.terminateThread(caller_tid) catch {};
                     if (mid < cfg.max_modules and self.modules[mid].entry_thread == caller_tid) {
                         self.modules[mid].entry_thread = cfg_mod.invalid_tid;
                     }
                     if (self.exit_callback) |cb| cb(mid, arg0);
+                    self.kernel.terminateThread(caller_tid) catch {};
                     break :blk .{ .status = 0, .value = arg0 };
                 },
                 .app_request => blk: {
