@@ -12,7 +12,7 @@
     },
     .threadx_heap = "SDRAM",
     .mram_length = "128K",
-    .sram_text = .{"ra8_flash.c"},
+    .sram_text = .{"flash.zig"},
     .min_build_type = .relwithdebinfo,
     .local = .{
         .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},

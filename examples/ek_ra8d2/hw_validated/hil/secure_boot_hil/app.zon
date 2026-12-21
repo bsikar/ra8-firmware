@@ -9,7 +9,7 @@
         "ra8_rot",
     },
     .mram_length = "128K",
-    .sram_text = .{"ra8_flash.c"},
+    .sram_text = .{"flash.zig"},
     .zig_libraries = .{"ra8_dfu"},
     .min_build_type = .relwithdebinfo,
     .local = .{

@@ -16,7 +16,6 @@
     .threadx_heap = "SDRAM",
     .local = .{
         .include_dirs = .{
-            "examples/ek_ra8d2/common/network_provision/inc",
         },
         .extra_sources = .{
             "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",
