@@ -4,7 +4,7 @@
 //! Unit tests for the USB mass-storage ra8_io block-device backend.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const ra8_io = @import("ra8_io");
 const hal = @import("ra8_hal");
 

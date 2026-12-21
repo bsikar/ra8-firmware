@@ -20,7 +20,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 
 const k_c_max_align: usize = @max(@alignOf(u64), @alignOf(c_longdouble));
-const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
+const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else i32;
 
 // ---- ra8_err_t (`fw_core` error codes) --------------
 const ra8_err_t = u16;
@@ -107,7 +107,7 @@ comptime {
 const mz_zip_archive = extern struct {
     m_archive_size: u64,
     m_central_directory_file_ofs: u64,
-    m_total_files: c_uint,
+    m_total_files: u32,
     m_zip_mode: mz_enum_t,
     m_zip_type: mz_enum_t,
     m_last_error: mz_enum_t,
@@ -118,7 +118,7 @@ const mz_zip_archive = extern struct {
     m_pAlloc_opaque: ?*anyopaque,
     m_pRead: ?*const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize,
     m_pWrite: ?*const fn (?*anyopaque, u64, ?*const anyopaque, usize) callconv(.c) usize,
-    m_pNeeds_keepalive: ?*const fn (?*anyopaque, u64, ?*const anyopaque, usize) callconv(.c) c_int,
+    m_pNeeds_keepalive: ?*const fn (?*anyopaque, u64, ?*const anyopaque, usize) callconv(.c) i32,
     m_pIO_opaque: ?*anyopaque,
     m_pState: ?*anyopaque,
 };
@@ -126,25 +126,25 @@ const mz_zip_archive = extern struct {
 // Full C layout (probed against the vendored miniz in the RA8FW-1165 slice):
 // 1112 bytes with the 512-byte filename, the 512-byte comment and the
 // trailing time slot. The earlier partial mirror undersized the struct while
-// a production link reaches the real mz_zip_reader_file_stat, which writes
+// a production link reaches the real fw_zip_reader_file_stat, which writes
 // the whole thing.
 const mz_zip_archive_file_stat = extern struct {
-    m_file_index: c_uint,
+    m_file_index: u32,
     m_central_dir_ofs: u64,
     m_version_made_by: c_ushort,
     m_version_needed: c_ushort,
     m_bit_flag: c_ushort,
     m_method: c_ushort,
-    m_crc32: c_uint,
+    m_crc32: u32,
     m_comp_size: u64,
     m_uncomp_size: u64,
     m_internal_attr: c_ushort,
-    m_external_attr: c_uint,
+    m_external_attr: u32,
     m_local_header_ofs: u64,
-    m_comment_size: c_uint,
-    m_is_directory: c_int,
-    m_is_encrypted: c_int,
-    m_is_supported: c_int,
+    m_comment_size: u32,
+    m_is_directory: i32,
+    m_is_encrypted: i32,
+    m_is_supported: i32,
     m_filename: [512]u8,
     m_comment: [512]u8,
     m_time: c_long, // MZ_TIME_T slot: m_time, or m_padding under MINIZ_NO_TIME.
@@ -157,19 +157,19 @@ const mz_zip_archive_file_stat = extern struct {
 const k_stbtt_fontinfo_bytes = 168;
 const stbtt_fontinfo = extern struct { storage: [k_stbtt_fontinfo_bytes]u8 align(8) };
 
-extern fn mz_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_reader_file_stat(pZip: *mz_zip_archive, index: c_uint, pStat: *mz_zip_archive_file_stat) callconv(.c) c_int;
-extern fn mz_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: c_uint, buf: [*]u8, len: usize, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: u32) callconv(.c) i32;
+extern fn fw_zip_reader_file_stat(pZip: *mz_zip_archive, index: u32, pStat: *mz_zip_archive_file_stat) callconv(.c) i32;
+extern fn fw_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: u32, buf: [*]u8, len: usize, flags: u32) callconv(.c) i32;
 
 extern fn priv_epub_zip_guard_entry(pStat: *const mz_zip_archive_file_stat) callconv(.c) ra8_err_t;
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_InitFont(info: *stbtt_fontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
-extern fn stbtt_ScaleForPixelHeight(info: *const stbtt_fontinfo, scale: f32) callconv(.c) f32;
-extern fn stbtt_GetCodepointBitmapBox(info: *const stbtt_fontinfo, codepoint: c_int, xs: f32, ys: f32, ix0: *c_int, iy0: *c_int, ix1: *c_int, iy1: *c_int) callconv(.c) void;
-extern fn stbtt_MakeCodepointBitmap(info: *const stbtt_fontinfo, output: [*]u8, out_w: c_int, out_h: c_int, stride: c_int, xs: f32, ys: f32, codepoint: c_int) callconv(.c) void;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_init_font(info: *stbtt_fontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
+extern fn fw_ttf_scale_for_pixel_height(info: *const stbtt_fontinfo, scale: f32) callconv(.c) f32;
+extern fn fw_ttf_get_codepoint_bitmap_box(info: *const stbtt_fontinfo, codepoint: i32, xs: f32, ys: f32, ix0: *i32, iy0: *i32, ix1: *i32, iy1: *i32) callconv(.c) void;
+extern fn fw_ttf_make_codepoint_bitmap(info: *const stbtt_fontinfo, output: [*]u8, out_w: i32, out_h: i32, stride: i32, xs: f32, ys: f32, codepoint: i32) callconv(.c) void;
 
-extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*]const u8, len: usize, fontstart: c_uint) callconv(.c) bool;
+extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
 // Test-only knobs, defined by teststub/chapter_test_stubs.c.
 
@@ -183,11 +183,11 @@ fn c_strlen(p: [*]const u8) usize {
 }
 
 // ---- priv_* helpers (exported; consumed by the entry archive and the open TU) ----
-export fn priv_epub_glyph_dim_invalid(w: c_int, h: c_int) callconv(.c) c_int {
+export fn priv_epub_glyph_dim_invalid(w: i32, h: i32) callconv(.c) i32 {
     return @intFromBool((w < 0) or (h < 0));
 }
 
-export fn priv_epub_book_not_ready(in_use: u8, zip_archive_active: u8) callconv(.c) c_int {
+export fn priv_epub_book_not_ready(in_use: u8, zip_archive_active: u8) callconv(.c) i32 {
     return @intFromBool((in_use == 0) or (zip_archive_active == 0));
 }
 
@@ -214,9 +214,9 @@ pub export fn priv_epub_join_path(dir: ?[*]const u8, name: ?[*]const u8, dst: ?[
 
 // ---- internals ---------------------------------------------------------------
 fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bare_path: [*]const u8, out_buf: [*]u8, max_len: usize, got_len: *usize) ra8_err_t {
-    var file_idx = mz_zip_reader_locate_file(zip, prefixed_path, null, 0);
+    var file_idx = fw_zip_reader_locate_file(zip, prefixed_path, null, 0);
     if (file_idx < 0) {
-        file_idx = mz_zip_reader_locate_file(zip, bare_path, null, 0);
+        file_idx = fw_zip_reader_locate_file(zip, bare_path, null, 0);
     }
     if (file_idx < 0) {
         return k_ra8_err_not_found;
@@ -224,7 +224,7 @@ fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bar
     var st = std.mem.zeroes(mz_zip_archive_file_stat);
     // Name lookup does not fully parse extended-size metadata, so malformed
     // central-directory fields may still fail at this validation boundary.
-    if (mz_zip_reader_file_stat(zip, @intCast(file_idx), &st) == 0) {
+    if (fw_zip_reader_file_stat(zip, @intCast(file_idx), &st) == 0) {
         return k_ra8_err_validation_failed;
     }
     const gerr = priv_epub_zip_guard_entry(&st);
@@ -236,7 +236,7 @@ fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bar
     }
     // Defensive: extract can only fail here if the compressed stream is
     // corrupt (bad CRC or LZ data), which requires a malformed archive.
-    if (mz_zip_reader_extract_to_mem(zip, @intCast(file_idx), out_buf, max_len, 0) == 0) {
+    if (fw_zip_reader_extract_to_mem(zip, @intCast(file_idx), out_buf, max_len, 0) == 0) {
         return k_ra8_err_validation_failed;
     }
     got_len.* = @intCast(st.m_uncomp_size);
@@ -244,20 +244,20 @@ fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bar
 }
 
 fn internal_font_init(book: *const epub_book_t, out_font: *stbtt_fontinfo) ra8_err_t {
-    // Guard against malformed font blobs: stbtt_GetFontOffsetForIndex
-    // returns -1 for non-TTF input, and stbtt_InitFont dereferences past
+    // Guard against malformed font blobs: fw_ttf_get_font_offset
+    // returns -1 for non-TTF input, and fw_ttf_init_font dereferences past
     // the buffer when handed that offset.
-    const offset = stbtt_GetFontOffsetForIndex(book.font_data.?, 0);
+    const offset = fw_ttf_get_font_offset(book.font_data.?, 0);
     if (offset < 0) {
         return k_ra8_err_validation_failed;
     }
-    // Bound-check the sfnt table directory before stbtt_InitFont walks it: the
+    // Bound-check the sfnt table directory before fw_ttf_init_font walks it: the
     // font bytes are attacker-controlled (an EPUB @font-face / epub_set_font
     // blob) and stb_truetype reads the directory with no length check.
     if (!ra8_stbtt_sfnt_dir_in_bounds(book.font_data.?, book.font_size, @intCast(offset))) {
         return k_ra8_err_validation_failed;
     }
-    if (stbtt_InitFont(out_font, book.font_data.?, @intCast(book.font_size), offset) == 0) {
+    if (fw_ttf_init_font(out_font, book.font_data.?, @intCast(book.font_size), offset) == 0) {
         return k_ra8_err_validation_failed;
     }
     return k_ra8_ok;
@@ -266,12 +266,12 @@ fn internal_font_init(book: *const epub_book_t, out_font: *stbtt_fontinfo) ra8_e
 fn internal_render_into(font: *const stbtt_fontinfo, codepoint: i32, font_size: f32, out_bitmap: [*]u8, max_pixels: usize, out_w: *u32, out_h: *u32) ra8_err_t {
     // No-allocation glyph rasterisation: the two-step Box + Make path that
     // writes into the caller's buffer (no STBTT_malloc inside).
-    const scale = stbtt_ScaleForPixelHeight(font, font_size);
-    var x0: c_int = 0;
-    var y0: c_int = 0;
-    var x1: c_int = 0;
-    var y1: c_int = 0;
-    stbtt_GetCodepointBitmapBox(font, codepoint, scale, scale, &x0, &y0, &x1, &y1);
+    const scale = fw_ttf_scale_for_pixel_height(font, font_size);
+    var x0: i32 = 0;
+    var y0: i32 = 0;
+    var x1: i32 = 0;
+    var y1: i32 = 0;
+    fw_ttf_get_codepoint_bitmap_box(font, codepoint, scale, scale, &x0, &y0, &x1, &y1);
     const w = x1 - x0;
     const h = y1 - y0;
     // The raw glyf bounding box remains untrusted after the font directory has
@@ -287,7 +287,7 @@ fn internal_render_into(font: *const stbtt_fontinfo, codepoint: i32, font_size: 
     if (total != 0) {
         // Stride = w (tightly packed alpha-8). MakeCodepointBitmap writes
         // directly into out_bitmap with no malloc.
-        stbtt_MakeCodepointBitmap(font, out_bitmap, w, h, w, scale, scale, codepoint);
+        fw_ttf_make_codepoint_bitmap(font, out_bitmap, w, h, w, scale, scale, codepoint);
     }
     out_w.* = @intCast(w);
     out_h.* = @intCast(h);
@@ -550,29 +550,29 @@ pub export fn epub_render_glyph(book: ?*epub_book_t, codepoint: i32, font_size: 
 
 const testing = std.testing;
 
-extern var teststub_locate_miss_prefixed: c_int;
+extern var teststub_locate_miss_prefixed: i32;
 
-extern var teststub_fail_stat: c_int;
+extern var teststub_fail_stat: i32;
 
-extern var teststub_guard_result: c_int;
+extern var teststub_guard_result: i32;
 
-extern var teststub_fail_extract: c_int;
+extern var teststub_fail_extract: i32;
 
 extern var teststub_entry_uncomp: u64;
 
-extern var teststub_font_offset: c_int;
+extern var teststub_font_offset: i32;
 
-extern var teststub_fail_sfnt_dir: c_int;
+extern var teststub_fail_sfnt_dir: i32;
 
-extern var teststub_fail_font_init: c_int;
+extern var teststub_fail_font_init: i32;
 
-extern var teststub_box_x0: c_int;
+extern var teststub_box_x0: i32;
 
-extern var teststub_box_y0: c_int;
+extern var teststub_box_y0: i32;
 
-extern var teststub_box_x1: c_int;
+extern var teststub_box_x1: i32;
 
-extern var teststub_box_y1: c_int;
+extern var teststub_box_y1: i32;
 
 extern fn teststub_located_prefixed() [*:0]const u8;
 
@@ -582,13 +582,13 @@ extern fn teststub_extract_len() usize;
 
 extern fn teststub_extract_buf() [*]const u8;
 
-extern fn teststub_locate_calls() c_int;
+extern fn teststub_locate_calls() i32;
 
 extern fn teststub_scale() f32;
 
-extern fn teststub_make_stride() c_int;
+extern fn teststub_make_stride() i32;
 
-extern fn teststub_make_codepoint() c_int;
+extern fn teststub_make_codepoint() i32;
 
 extern fn teststub_reset() void;
 
@@ -659,7 +659,7 @@ test "load_chapter happy path joins opf_dir, extracts and sets got_len" {
     try testing.expectEqualStrings("oebps/ch1.xhtml", std.mem.sliceTo(teststub_located_prefixed(), 0));
     try testing.expectEqual(@as(usize, 5), got);
     try testing.expectEqual(@as(usize, 5), teststub_extract_len());
-    try testing.expectEqual(@as(c_int, 1), teststub_locate_calls());
+    try testing.expectEqual(@as(i32, 1), teststub_locate_calls());
 }
 
 test "load_chapter falls back to the bare path on a prefixed miss" {
@@ -670,7 +670,7 @@ test "load_chapter falls back to the bare path on a prefixed miss" {
     defer teststub_locate_miss_prefixed = 0;
     try testing.expectEqual(k_ra8_ok, epub_load_chapter(&book, 1, &buf, buf.len, &got));
     try testing.expectEqualStrings("ch2.xhtml", std.mem.sliceTo(teststub_located_bare(), 0));
-    try testing.expectEqual(@as(c_int, 2), teststub_locate_calls());
+    try testing.expectEqual(@as(i32, 2), teststub_locate_calls());
 }
 
 test "load_chapter rejects a not-ready book, zero max_len and an out-of-range index" {
@@ -838,7 +838,7 @@ test "render_glyph rejects a bitmap over the pixel budget and renders under it" 
     try testing.expectEqual(k_ra8_ok, epub_render_glyph(&book, 65, 12, &bmp, bmp.len, &w, &h));
     try testing.expectEqual(@as(u32, 8), w);
     try testing.expectEqual(@as(u32, 16), h);
-    try testing.expectEqual(@as(c_int, 8), teststub_make_stride());
-    try testing.expectEqual(@as(c_int, 65), teststub_make_codepoint());
+    try testing.expectEqual(@as(i32, 8), teststub_make_stride());
+    try testing.expectEqual(@as(i32, 65), teststub_make_codepoint());
     try testing.expect(teststub_scale() > 0.0);
 }

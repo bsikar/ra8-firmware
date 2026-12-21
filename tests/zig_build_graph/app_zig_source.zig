@@ -40,7 +40,7 @@ fn addPureZigImports(
         module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
         module.addImport("soc_ra8", b.dependency("soc_ra8", dep_args).module("soc_ra8"));
         module.addImport("ra8_usb_pal", b.dependency("ra8_usb_pal", dep_args).module("ra8_usb_pal"));
-        module.addImport("ux_compat_types", b.dependency("ra8_usb_core", dep_args).module("ux_compat_types"));
+        module.addImport("usb_types", b.dependency("ra8_usb_core", dep_args).module("usb_types"));
         const opts = b.addOptions();
         opts.addOption(bool, "polled_only", hasDefine(defines, "RA8_USB_POLLED_ONLY"));
         opts.addOption(bool, "ns_alias", hasDefine(defines, "RA8_PERIPH_NS_ALIAS"));
@@ -49,7 +49,7 @@ fn addPureZigImports(
         return;
     }
     if (std.mem.endsWith(u8, source, "ux_device_class_storage_inquiry.zig")) {
-        module.addImport("ux_compat_types", b.dependency("ra8_usb_core", dep_args).module("ux_compat_types"));
+        module.addImport("usb_types", b.dependency("ra8_usb_core", dep_args).module("usb_types"));
         return;
     }
     if (std.mem.startsWith(u8, source, "libs/ra8_tcpip/src/")) {
@@ -60,7 +60,7 @@ fn addPureZigImports(
         module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
         module.addImport("ra8_io", b.dependency("ra8_io", dep_args).module("ra8_io"));
         module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
-        module.addImport("netx_compat_types", tcpip_dep.module("netx_compat_types"));
+        module.addImport("net_types", tcpip_dep.module("net_types"));
         module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
     }
 }

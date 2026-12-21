@@ -158,7 +158,7 @@ export fn ra8_i2c_transfer(_: u8, _: u8, _: ?[*]const u8, _: u32, _: ?[*]u8, _: 
     return 0;
 }
 
-// The i2c_bus_i3c_compat unit in the same archive needs these to link; unused here.
+// The i2c_bus_i3c unit in the same archive needs these to link; unused here.
 export fn ra8_i3c_write(_: u8, _: u8, _: ?[*]const u8, _: u32, _: bool) u16 {
     return 0;
 }

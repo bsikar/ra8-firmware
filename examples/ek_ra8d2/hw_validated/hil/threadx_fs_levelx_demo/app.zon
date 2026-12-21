@@ -1,7 +1,7 @@
 .{
     .name = "threadx_fs_levelx_demo",
     .description = "ThreadX + fw_fs-on-LevelX wear-levelled FAT demo for RA8D2",
-    .uses = .{ "rtos_tx_compat", "levelx" },
+    .uses = .{ "fw_rtos", "levelx" },
     .libs = .{ "ra8_board_ek_ra8d2", "fw_fs" },
     .threadx_heap = "SDRAM",
     .local = .{

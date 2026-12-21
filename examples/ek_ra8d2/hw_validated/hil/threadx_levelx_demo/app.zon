@@ -1,7 +1,7 @@
 .{
     .name = "threadx_levelx_demo",
     .description = "ThreadX + LevelX OSPI wear-levelling demo for RA8D2",
-    .uses = .{ "rtos_tx_compat", "levelx" },
+    .uses = .{ "fw_rtos", "levelx" },
     .threadx_heap = "SDRAM",
     .no_nsc = true,
 }

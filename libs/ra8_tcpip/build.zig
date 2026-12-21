@@ -3,7 +3,7 @@
 //!
 //! Standalone freestanding Zig 0.17.0 build graph for `ra8_tcpip`, the
 //! first-party embedded IPv4/ARP/ICMP/UDP/DHCP/DNS/TCP stack replacing NetX Duo.
-//! Also exports the NetX Duo C-ABI compatibility archive (`ra8_tcpip_compat`).
+//! Also exports the NetX Duo C-ABI compatibility archive (`ra8_tcpip_runtime`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -21,7 +21,7 @@ const Deps = struct {
 
 fn resolveDeps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.OptimizeMode) Deps {
     const nt = b.createModule(.{
-        .root_source_file = b.path("src/netx_compat_types.zig"),
+        .root_source_file = b.path("src/net_types.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -30,7 +30,7 @@ fn resolveDeps(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.la
         .target = target,
         .optimize = optimize,
     });
-    common.addImport("netx_compat_types", nt);
+    common.addImport("net_types", nt);
     return .{
         .fw_core = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core"),
         .fw_wifi = b.dependency("fw_wifi", .{ .target = target, .optimize = optimize }).module("fw_wifi"),
@@ -64,7 +64,7 @@ fn addDriverObject(
     mod.addImport("ra8_hal", deps.ra8_hal);
     mod.addImport("ra8_io", deps.ra8_io);
     mod.addImport("ra8_net_pal", deps.ra8_net_pal);
-    mod.addImport("netx_compat_types", deps.nt);
+    mod.addImport("net_types", deps.nt);
     mod.addImport("nx_ether_common", deps.common);
     step.dependOn(&b.addObject(.{ .name = name, .root_module = mod }).step);
 }
@@ -99,11 +99,11 @@ fn addUnitTests(
     }
 
     const np_mod = b.createModule(.{
-        .root_source_file = b.path("src/netx_compat_pool.zig"),
+        .root_source_file = b.path("src/net_pool.zig"),
         .target = target,
         .optimize = optimize,
     });
-    np_mod.addImport("netx_compat_types", nt_mod);
+    np_mod.addImport("net_types", nt_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = np_mod })).step);
 }
 
@@ -117,23 +117,23 @@ fn addNetifHostTest(
     const netif_mod = b.createModule(.{ .root_source_file = b.path("src/nx_ether_driver_netif.zig"), .target = target, .optimize = optimize });
     netif_mod.addImport("fw_core", deps.fw_core);
     netif_mod.addImport("ra8_io", deps.ra8_io);
-    netif_mod.addImport("netx_compat_types", deps.nt);
+    netif_mod.addImport("net_types", deps.nt);
     netif_mod.addImport("nx_ether_common", deps.common);
 
     const glue_c6_mod = b.createModule(.{ .root_source_file = b.path("src/nx_ether_driver_netif_glue_c6.zig"), .target = target, .optimize = optimize });
     glue_c6_mod.addImport("fw_core", deps.fw_core);
-    glue_c6_mod.addImport("netx_compat_types", deps.nt);
+    glue_c6_mod.addImport("net_types", deps.nt);
 
     const glue_np_mod = b.createModule(.{ .root_source_file = b.path("src/nx_ether_driver_netif_glue_net_pal.zig"), .target = target, .optimize = optimize });
     glue_np_mod.addImport("fw_core", deps.fw_core);
     glue_np_mod.addImport("ra8_net_pal", deps.ra8_net_pal);
-    glue_np_mod.addImport("netx_compat_types", deps.nt);
+    glue_np_mod.addImport("net_types", deps.nt);
 
     const test_mod = b.createModule(.{ .root_source_file = b.path("tests/host/nx_ether_driver_netif_test.zig"), .target = target, .optimize = optimize });
     test_mod.addImport("fw_core", deps.fw_core);
     test_mod.addImport("ra8_io", deps.ra8_io);
     test_mod.addImport("ra8_net_pal", deps.ra8_net_pal);
-    test_mod.addImport("netx_compat_types", deps.nt);
+    test_mod.addImport("net_types", deps.nt);
     test_mod.addImport("nx_ether_driver_netif", netif_mod);
     test_mod.addImport("glue_c6", glue_c6_mod);
     test_mod.addImport("glue_net_pal", glue_np_mod);
@@ -149,13 +149,13 @@ fn addFreestandingChecks(b: *std.Build) void {
     });
     const cm85_deps = resolveDeps(b, cm85_target, .ReleaseSmall);
     const cm85_mod = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = cm85_target, .optimize = .ReleaseSmall });
-    const cm85_compat_mod = b.createModule(.{ .root_source_file = b.path("src/compat_root.zig"), .target = cm85_target, .optimize = .ReleaseSmall });
+    const cm85_compat_mod = b.createModule(.{ .root_source_file = b.path("src/net_runtime.zig"), .target = cm85_target, .optimize = .ReleaseSmall });
     cm85_compat_mod.addImport("ra8_tcpip", cm85_mod);
-    cm85_compat_mod.addImport("netx_compat_types", cm85_deps.nt);
+    cm85_compat_mod.addImport("net_types", cm85_deps.nt);
 
     const check_freestanding = b.step("check-freestanding", "Verify freestanding Cortex-M85 compilation");
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_tcpip_cm85_check", .root_module = cm85_mod }).step);
-    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_tcpip_compat_cm85_check", .root_module = cm85_compat_mod }).step);
+    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_tcpip_runtime_cm85_check", .root_module = cm85_compat_mod }).step);
     addDriverObject(b, check_freestanding, "nx_ether_driver_netif_cm85", "src/nx_ether_driver_netif.zig", cm85_target, cm85_deps);
     addDriverObject(b, check_freestanding, "nx_ether_driver_netif_glue_c6_cm85", "src/nx_ether_driver_netif_glue_c6.zig", cm85_target, cm85_deps);
     addDriverObject(b, check_freestanding, "nx_ether_driver_netif_glue_net_pal_cm85", "src/nx_ether_driver_netif_glue_net_pal.zig", cm85_target, cm85_deps);
@@ -173,9 +173,9 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
 
     const host_deps = resolveDeps(b, target, optimize);
-    const exported_nt = b.addModule("netx_compat_types", .{ .root_source_file = b.path("src/netx_compat_types.zig"), .target = target, .optimize = optimize });
+    const exported_nt = b.addModule("net_types", .{ .root_source_file = b.path("src/net_types.zig"), .target = target, .optimize = optimize });
     const exported_common = b.addModule("nx_ether_common", .{ .root_source_file = b.path("src/nx_ether_common.zig"), .target = target, .optimize = optimize });
-    exported_common.addImport("netx_compat_types", exported_nt);
+    exported_common.addImport("net_types", exported_nt);
 
     const module = b.addModule("ra8_tcpip", .{
         .root_source_file = b.path("src/root.zig"),
@@ -191,15 +191,15 @@ pub fn build(b: *std.Build) void {
     b.step("check-lib", "Compile ra8_tcpip as a static library object").dependOn(&lib.step);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/compat_root.zig"),
+        .root_source_file = b.path("src/net_runtime.zig"),
         .target = target,
         .optimize = optimize,
         .pic = if (!is_freestanding) true else null,
         .unwind_tables = if (is_freestanding) .none else null,
     });
     compat_mod.addImport("ra8_tcpip", module);
-    compat_mod.addImport("netx_compat_types", host_deps.nt);
-    const compat_lib = b.addLibrary(.{ .name = "ra8_tcpip_compat", .linkage = .static, .root_module = compat_mod });
+    compat_mod.addImport("net_types", host_deps.nt);
+    const compat_lib = b.addLibrary(.{ .name = "ra8_tcpip_runtime", .linkage = .static, .root_module = compat_mod });
     compat_lib.bundle_compiler_rt = !is_freestanding;
     compat_lib.link_function_sections = true;
     compat_lib.link_data_sections = true;

@@ -61,22 +61,22 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const host_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+    const host_hal_mocks_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    host_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_hal_mocks_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_hal_mocks_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const usb_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/usb_test_compat.zig"),
+    const usb_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/usb_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    usb_compat_mod.addImport("host_common_compat", host_common_compat_mod);
-    usb_compat_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
-    usb_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    usb_api_mod.addImport("host_common_api", host_hal_mocks_mod);
+    usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
+    usb_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
@@ -95,7 +95,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("usb_test_compat", usb_compat_mod);
+        test_mod.addImport("usb_api", usb_api_mod);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         for (spec.zig_imports) |imp| {
@@ -106,7 +106,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .link_libc = true,
                 .sanitize_c = .off,
             });
-            zmod.addImport("usb_test_compat", usb_compat_mod);
+            zmod.addImport("usb_api", usb_api_mod);
             test_mod.addImport(imp.name, zmod);
         }
 

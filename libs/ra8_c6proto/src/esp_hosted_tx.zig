@@ -10,8 +10,8 @@ const std = @import("std");
 
 pub const is_freestanding = builtin.os.tag == .freestanding;
 
-pub const ULONG = if (is_freestanding) c_ulong else u32;
-pub const UINT = c_uint;
+pub const ULONG = if (is_freestanding) usize else u32;
+pub const UINT = u32;
 pub const CHAR = u8;
 pub const UCHAR = u8;
 

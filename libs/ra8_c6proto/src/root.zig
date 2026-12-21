@@ -12,6 +12,7 @@ pub const codec_resp = @import("codec_resp.zig");
 pub const codec_event = @import("codec_event.zig");
 pub const codec_rpc = @import("codec_rpc.zig");
 pub const transport = @import("transport.zig");
+pub const rpc_types = @import("rpc_types.zig");
 
 // Top-level convenience re-exports
 pub const Frame = spi_frame.Frame;

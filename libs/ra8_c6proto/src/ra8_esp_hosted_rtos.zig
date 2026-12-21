@@ -115,7 +115,7 @@ fn spinUs(usec: u32) void {
     }
 }
 
-pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: c_int) callconv(.c) u32 {
+pub export fn priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout_ms: i32) callconv(.c) u32 {
     if (timeout_ms < 0) return @intCast(tx.TX_WAIT_FOREVER);
     if (timeout_ms == 0) return @intCast(tx.TX_NO_WAIT);
     return @as(u32, @intCast(timeout_ms)) / ms_per_tick;
@@ -167,7 +167,7 @@ fn hThreadCreate(
     return slot;
 }
 
-fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) c_int {
+fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) i32 {
     const idx = priv_ra8_esp_hosted_rtos_slot_index(
         thread_handle,
         &rtos_state.threads,
@@ -176,7 +176,7 @@ fn hThreadCancel(thread_handle: ?*anyopaque) callconv(.c) c_int {
         &rtos_state.thread_used,
     );
     if (idx == @as(u32, @intCast(max_threads))) return abi.RET_INVALID;
-    var rc: c_int = abi.RET_OK;
+    var rc: i32 = abi.RET_OK;
     if (tx.threadTerminate(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     if (tx.threadDelete(&rtos_state.threads[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     rtos_state.threads[idx].entry = null;
@@ -188,19 +188,19 @@ fn hThreadYield() callconv(.c) void {
     if (rtos_state.ready) tx.threadRelinquish();
 }
 
-fn hMsleep(mseconds: c_uint) callconv(.c) c_uint {
+fn hMsleep(mseconds: u32) callconv(.c) u32 {
     if (rtos_state.ready) {
         _ = tx.threadSleep(@as(tx.ULONG, @intCast(mseconds)) * @as(tx.ULONG, ms_per_tick));
     }
     return mseconds;
 }
 
-fn hSleep(seconds: c_uint) callconv(.c) c_uint {
-    _ = hMsleep(seconds * @as(c_uint, ms_per_sec));
+fn hSleep(seconds: u32) callconv(.c) u32 {
+    _ = hMsleep(seconds * @as(u32, ms_per_sec));
     return seconds;
 }
 
-fn hUsleep(useconds: c_uint) callconv(.c) c_uint {
+fn hUsleep(useconds: u32) callconv(.c) u32 {
     if (useconds == 0) return 0;
     const whole_ms: u32 = @as(u32, @intCast(useconds)) / us_per_ms;
     const rem_us: u32 = @as(u32, @intCast(useconds)) % us_per_ms;
@@ -209,7 +209,7 @@ fn hUsleep(useconds: c_uint) callconv(.c) c_uint {
     return useconds;
 }
 
-fn hBlockingDelay(number: c_uint) callconv(.c) c_uint {
+fn hBlockingDelay(number: u32) callconv(.c) u32 {
     const iters: u32 = @min(@as(u32, @intCast(number)), delay_iters_max);
     var sink: u32 = 0;
     for (0..delay_iters_max) |i| {
@@ -221,8 +221,8 @@ fn hBlockingDelay(number: c_uint) callconv(.c) c_uint {
 
 fn hTimerStart(
     name: ?[*:0]const u8,
-    duration_ms: c_int,
-    timer_type: c_int,
+    duration_ms: i32,
+    timer_type: i32,
     timeout_opt: ?TimerCbFn,
     arg: ?*anyopaque,
 ) callconv(.c) ?*anyopaque {
@@ -257,7 +257,7 @@ fn hTimerStart(
     return slot;
 }
 
-fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) c_int {
+fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) i32 {
     const idx = priv_ra8_esp_hosted_rtos_slot_index(
         timer_handle,
         &rtos_state.timers,
@@ -266,7 +266,7 @@ fn hTimerStop(timer_handle: ?*anyopaque) callconv(.c) c_int {
         &rtos_state.timer_used,
     );
     if (idx == @as(u32, @intCast(max_timers))) return abi.RET_INVALID;
-    var rc: c_int = abi.RET_OK;
+    var rc: i32 = abi.RET_OK;
     if (tx.timerDeactivate(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     if (tx.timerDelete(&rtos_state.timers[idx].cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     rtos_state.timers[idx].cb_fn = null;

@@ -50,7 +50,7 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    "libs/arch_armv8m/",
+    "libs/fw_fw_arch_armv8m/",
     "libs/ra8_posix/",
     "libs/ra8_soc/",
     "tests/fixtures/",

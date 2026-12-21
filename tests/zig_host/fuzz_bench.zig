@@ -6,7 +6,7 @@
 //! All registered pure-Zig fuzz suites live as native Zig `b.addTest` artifacts in `fuzz_tests.zig`
 //! (run via `zig build test -Dsuite=fuzz` or `zig build fuzz`). The benchmarks
 //! compile `bench/src/*.zig` directly against `libra8_core_hal.a` and
-//! `fuzz_bench_test_compat.zig`.
+//! `fuzz_bench_api.zig`.
 
 const std = @import("std");
 const special = @import("special_tests.zig");
@@ -25,21 +25,21 @@ fn createFuzzBenchCompatModule(
     ctx: special.SpecialContext,
 ) *std.Build.Module {
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const ui_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fuzz_bench_test_compat.zig"),
+        .root_source_file = b.path("support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
     });
-    compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
+    compat_mod.addImport("host_common_api", host_common_api_mod);
     return compat_mod;
 }
 
@@ -68,7 +68,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("fuzz_bench_test_compat", compat_mod);
+        mod.addImport("fuzz_bench_api", compat_mod);
         const exe = b.addTest(.{ .name = "test_ra8_bench_output", .root_module = mod, .use_llvm = true, .use_lld = true });
         ctx.bundle.attach(exe, ctx.target);
         ctx.build_step.dependOn(&exe.step);
@@ -94,7 +94,7 @@ pub fn wireBench(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        mod.addImport("fuzz_bench_test_compat", compat_mod);
+        mod.addImport("fuzz_bench_api", compat_mod);
         const exe = b.addExecutable(.{
             .name = bt.name,
             .root_module = mod,

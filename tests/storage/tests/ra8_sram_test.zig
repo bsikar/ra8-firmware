@@ -4,7 +4,7 @@
 //! Unit tests for the SRAM driver init/deinit/stop lifecycle.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_t_ecc_mode_bad: u8 = 0xFF;
 const k_ra8_sram_test_bank_first: u8 = 0;

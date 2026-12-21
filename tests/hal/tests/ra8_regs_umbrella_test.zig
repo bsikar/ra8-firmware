@@ -4,7 +4,7 @@
 //! Unit tests for the RA8D2 register umbrella package (`ra8_soc`).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 comptime {
     if (c.k_ra8_mstp_base_addr == 0) @compileError("umbrella lost the MSTP window");

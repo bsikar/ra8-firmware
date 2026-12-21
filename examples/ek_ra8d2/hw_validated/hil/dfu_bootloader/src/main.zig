@@ -1,13 +1,13 @@
 const decrypt = @import("dfu_decrypt_crypto.zig");
 const psa_rng = @import("psa_verify_rng.zig");
 
-export fn mbedtls_psa_external_get_random(
+export fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,
     output_length: ?*usize,
 ) callconv(.c) i32 {
-    return psa_rng.mbedtls_psa_external_get_random(context, output, output_size, output_length);
+    return psa_rng.fw_tls_external_get_random(context, output, output_size, output_length);
 }
 
 export fn mbedtls_ms_time() callconv(.c) u64 {
@@ -28,7 +28,7 @@ const k_ra8_err_invalid_arg: ra8_err_t = 0x0103;
 const k_ra8_err_not_found: ra8_err_t = 0x0106;
 const k_ra8_err_null_ptr: ra8_err_t = 0x0504;
 
-const ra8_board_led_t = c_int;
+const ra8_board_led_t = i32;
 const k_ra8_board_led1: ra8_board_led_t = 0;
 
 const ra8_dfu_slot_t = u8;
@@ -54,8 +54,8 @@ const k_ra8_usb_desc_strings_bytes_max: usize = 204;
 const k_ra8_usb_desc_langid_bytes: usize = 2;
 const k_ra8_usb_class_dfu: u8 = 4;
 
-const k_ra8_board_usb_port_fs: c_int = 0;
-const k_ra8_board_usb_role_device: c_int = 0;
+const k_ra8_board_usb_port_fs: i32 = 0;
+const k_ra8_board_usb_role_device: i32 = 0;
 const k_ra8_board_uart_console_pin_txd: u16 = 0x0D02;
 const k_ra8_board_uart_console_pin_rxd: u16 = 0x0D03;
 const k_ra8_board_clock_uart_console: u8 = 3;
@@ -214,11 +214,11 @@ extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, name: [*:0]const u8) ra8_
 extern fn ra8_sci_init(ch: u8, cfg: *const ra8_sci_cfg_t) ra8_err_t;
 extern fn ra8_sci_write_polling(ch: u8, buf: [*]const u8, len: u32) ra8_err_t;
 extern fn ra8_board_led_init(led: ra8_board_led_t) ra8_err_t;
-extern fn ra8_board_usb_port_init(port: c_int, role: c_int) ra8_err_t;
+extern fn ra8_board_usb_port_init(port: i32, role: i32) ra8_err_t;
 extern fn ra8_flash_init(cfg: *const ra8_flash_cfg_t) ra8_err_t;
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_wdt_init(cfg: *const ra8_wdt_cfg_t) ra8_err_t;
-extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) void;
+extern fn fw_tls_mem_init(buf: [*]u8, len: usize) void;
 extern fn fw_crypto_init() ra8_err_t;
 extern fn fw_psa_key_import(out_key: *?*anyopaque, attr: *const fw_psa_key_attr_t, data: [*]const u8, len: usize) ra8_err_t;
 extern fn fw_psa_verify_hash(key: ?*anyopaque, alg: u16, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) ra8_err_t;
@@ -446,7 +446,7 @@ fn blc_setup_or_halt() void {
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) blc_panic_halt();
     const flash_cfg = ra8_flash_cfg_t{ .mrcfreq_mhz = k_blc_mrcfreq_mhz, .mrefreq_mhz = k_blc_mrefreq_mhz, .prefetch_en = true, .ecc_encoder_enable = true, .ecc_decoder_enable = true };
     if (ra8_flash_init(&flash_cfg) != k_ra8_ok) blc_panic_halt();
-    mbedtls_memory_buffer_alloc_init(&s_blc_psa_heap, s_blc_psa_heap.len);
+    fw_tls_mem_init(&s_blc_psa_heap, s_blc_psa_heap.len);
     if (fw_crypto_init() != k_ra8_ok) blc_panic_halt();
     if (decrypt.blc_decrypt_crypto_attach() != k_ra8_ok) blc_panic_halt();
     blc_route_usb_or_halt();

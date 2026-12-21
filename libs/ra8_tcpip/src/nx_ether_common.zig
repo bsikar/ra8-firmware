@@ -2,10 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Shared Ethernet II frame, MAC packing, packet linearisation, and NetX
-//! deferred-receive dispatch helpers backed by native `netx_compat_types`.
+//! deferred-receive dispatch helpers backed by native `net_types`.
 
 const std = @import("std");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 
 pub const max_frame: u16 = 1514;
 pub const min_frame: u16 = 60;

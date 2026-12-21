@@ -152,7 +152,7 @@ fn reset() !void {
     errors_logged = 0;
 }
 
-fn builtin(t: c_int) !*const ns.Format {
+fn builtin(t: i32) !*const ns.Format {
     var out: ?*const ns.Format = null;
     try std.testing.expectEqual(ns.ok, fsfmt.ra8_io_fsfmt_get_builtin(t, &out));
     return out.?;

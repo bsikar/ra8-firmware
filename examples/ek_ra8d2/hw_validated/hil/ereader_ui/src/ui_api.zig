@@ -733,7 +733,7 @@ pub extern fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) u32;
 
 pub extern fn fw_batt_monitor_init(mon: *Ra8BattMonitor) u32;
 pub extern fn fw_batt_update(mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u32;
-pub extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *Ra8IoI2cBus, channel: u8) u32;
+pub extern fn ra8_io_i2c_bus_bind_i3c(bus: *Ra8IoI2cBus, channel: u8) u32;
 pub extern fn ra8_io_i2c_bus_as_ops(bus: *const Ra8IoI2cBus, out: *Ra8I2cBusOps) u32;
 pub extern fn ra8_fuelgauge_open(fg: *Ra8Fuelgauge, cfg: *const Ra8FuelgaugeCfg) u32;
 pub extern fn ra8_fuelgauge_read(fg: *Ra8Fuelgauge, out: *Ra8FuelgaugeState) u32;

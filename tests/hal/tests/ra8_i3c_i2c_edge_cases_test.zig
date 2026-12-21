@@ -4,7 +4,7 @@
 //! Edge-case and stress unit tests for the IIC_B (I3C in I2C-mode) controller.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_i2c_probe_rounds: u8 = 5;
 const k_i2c_oversize_bytes: usize = 1_000_000;

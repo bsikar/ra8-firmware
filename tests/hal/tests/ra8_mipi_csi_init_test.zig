@@ -4,7 +4,7 @@
 //! Unit tests for MIPI CSI-2 receiver init, config setters and power.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_t_spacer_long: u16 = 0x100;
 const k_t_spacer_short: u16 = 0x200;

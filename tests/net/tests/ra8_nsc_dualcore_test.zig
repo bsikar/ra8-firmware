@@ -4,7 +4,7 @@
 //! Host unit tests for TrustZone dual-core NSC veneers (`ra8_nsc_dualcore`).
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_t_cpu1_mram_base: usize = 0x020C0000;
 const k_t_cpu1_stack_top: usize = 0x221A0000;

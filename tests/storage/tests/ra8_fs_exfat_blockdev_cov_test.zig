@@ -4,7 +4,7 @@
 //! Block-device and bounded-scan coverage for exFAT mutation helpers.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const mut_util = @import("fs_fat_exfat_mutate_test_util.zig").forC(c);
 
 const k_bcov_retired_type: u8 = 0x05;

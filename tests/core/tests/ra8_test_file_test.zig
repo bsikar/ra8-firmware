@@ -4,7 +4,7 @@
 //! Fault and real-POSIX tests for bounded host fixture I/O.
 
 const std = @import("std");
-const c = @import("core_if_test_compat");
+const c = @import("core_if_api");
 
 const k_mock_read_fd: c_int = 40;
 const k_mock_parent_fd: c_int = 41;

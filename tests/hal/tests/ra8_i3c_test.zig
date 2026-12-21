@@ -4,7 +4,7 @@
 //! Unit tests for ra8_i3c (I3C Bus Interface driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_dynamic_addr: u8 = 0x11;
 const k_payload_byte: u8 = 0xA5;

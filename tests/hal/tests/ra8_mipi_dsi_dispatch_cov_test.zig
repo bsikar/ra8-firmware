@@ -4,7 +4,7 @@
 //! Coverage-focused host unit tests for ra8_mipi_dsi_dispatch.c.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_cov_slot1_data0: u32 = 0xA1;
 const k_cov_slot1_data1: u32 = 0x22;

@@ -36,7 +36,7 @@ const k_priv_glyph_mode_aa: u16 = 0;
 const k_shaped_gid_flag: u32 = 0x4000_0000;
 const k_shaped_gid_mask: u32 = 0x0000_FFFF;
 
-fn shapedGidFromCp(cp: c_int) ?c_int {
+fn shapedGidFromCp(cp: i32) ?i32 {
     const raw: u32 = @bitCast(cp);
     if ((raw & k_shaped_gid_flag) != 0) {
         return @intCast(raw & k_shaped_gid_mask);
@@ -58,25 +58,25 @@ const k_reflow_face_shift: u5 = 4;
 const k_reflow_face_mask: u32 = 0x0F;
 const k_reflow_max_faces: usize = 8;
 
-const k_ra8_ok: c_int = 0;
-const k_ra8_err_invalid_size: c_int = 0x105;
-const k_ra8_err_not_initialized: c_int = 0x10F;
-const k_ra8_err_out_of_range: c_int = 0x208;
-const k_ra8_err_validation_failed: c_int = 0x501;
-const k_ra8_err_null_ptr: c_int = 0x504;
+const k_ra8_ok: i32 = 0;
+const k_ra8_err_invalid_size: i32 = 0x105;
+const k_ra8_err_not_initialized: i32 = 0x10F;
+const k_ra8_err_out_of_range: i32 = 0x208;
+const k_ra8_err_validation_failed: i32 = 0x501;
+const k_ra8_err_null_ptr: i32 = 0x504;
 
 /// Code points that must draw nothing even when the face has no glyph
 /// (reflow_render.c priv_render_blank_cp_t): space and the zero-width format
 /// characters carry no ink, so a face that maps them to glyph 0 stays blank
 /// rather than gaining a missing-glyph box.
-fn isBlankCodePoint(cp: c_int) bool {
+fn isBlankCodePoint(cp: i32) bool {
     return switch (@as(u32, @bitCast(cp))) {
         0x09, 0x0A, 0x0D, 0x20, 0xA0, 0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF => true,
         else => false,
     };
 }
 
-fn needsTofu(glyph_index: c_int, cp: c_int) bool {
+fn needsTofu(glyph_index: i32, cp: i32) bool {
     return (glyph_index == 0) and (!isBlankCodePoint(cp));
 }
 
@@ -146,13 +146,13 @@ pub const TofuRect = extern struct {
 const GlyphRenderCtx = extern struct {
     font: ?*const StbttFontinfo,
     scale: f32,
-    w: c_int,
-    h: c_int,
+    w: i32,
+    h: i32,
 };
 
 /// Mirror of fw_glyph_atlas_cfg_t:
 /// caller storage plus this engine's rasteriser as the render-on-miss callback.
-const GlyphRenderFn = *const fn (?*anyopaque, ?*const GlyphKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) c_int;
+const GlyphRenderFn = *const fn (?*anyopaque, ?*const GlyphKey, ?[*]u8, u32, ?*u16, ?*u16) callconv(.c) i32;
 const AtlasCfg = extern struct {
     cell_mem: ?[*]u8,
     cell_bytes: u32,
@@ -168,21 +168,21 @@ const AtlasCfg = extern struct {
 
 // Extern seam: the vendored stb_truetype and the cross-library entry points.
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
-extern fn stbtt_ScaleForPixelHeight(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
-extern fn stbtt_GetCodepointHMetrics(info: *const StbttFontinfo, codepoint: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetGlyphHMetrics(info: *const StbttFontinfo, glyph_index: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetFontVMetrics(info: *const StbttFontinfo, ascent: *c_int, descent: *c_int, line_gap: *c_int) callconv(.c) void;
-extern fn stbtt_GetCodepointBitmapBox(info: *const StbttFontinfo, codepoint: c_int, scale_x: f32, scale_y: f32, ix0: *c_int, iy0: *c_int, ix1: *c_int, iy1: *c_int) callconv(.c) void;
-extern fn stbtt_GetGlyphBitmapBox(info: *const StbttFontinfo, glyph: c_int, scale_x: f32, scale_y: f32, ix0: *c_int, iy0: *c_int, ix1: *c_int, iy1: *c_int) callconv(.c) void;
-extern fn stbtt_MakeCodepointBitmap(info: *const StbttFontinfo, output: [*]u8, out_w: c_int, out_h: c_int, out_stride: c_int, scale_x: f32, scale_y: f32, codepoint: c_int) callconv(.c) void;
-extern fn stbtt_MakeGlyphBitmap(info: *const StbttFontinfo, output: [*]u8, out_w: c_int, out_h: c_int, out_stride: c_int, scale_x: f32, scale_y: f32, glyph: c_int) callconv(.c) void;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_init_font(info: *StbttFontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
+extern fn fw_ttf_scale_for_pixel_height(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
+extern fn fw_ttf_get_codepoint_hmetrics(info: *const StbttFontinfo, codepoint: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_glyph_hmetrics(info: *const StbttFontinfo, glyph_index: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_font_vmetrics(info: *const StbttFontinfo, ascent: *i32, descent: *i32, line_gap: *i32) callconv(.c) void;
+extern fn fw_ttf_get_codepoint_bitmap_box(info: *const StbttFontinfo, codepoint: i32, scale_x: f32, scale_y: f32, ix0: *i32, iy0: *i32, ix1: *i32, iy1: *i32) callconv(.c) void;
+extern fn fw_ttf_get_glyph_bitmap_box(info: *const StbttFontinfo, glyph: i32, scale_x: f32, scale_y: f32, ix0: *i32, iy0: *i32, ix1: *i32, iy1: *i32) callconv(.c) void;
+extern fn fw_ttf_make_codepoint_bitmap(info: *const StbttFontinfo, output: [*]u8, out_w: i32, out_h: i32, out_stride: i32, scale_x: f32, scale_y: f32, codepoint: i32) callconv(.c) void;
+extern fn fw_ttf_make_glyph_bitmap(info: *const StbttFontinfo, output: [*]u8, out_w: i32, out_h: i32, out_stride: i32, scale_x: f32, scale_y: f32, glyph: i32) callconv(.c) void;
 
-extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
-extern fn fw_glyph_atlas_init(atlas: *anyopaque, cfg: *const AtlasCfg) callconv(.c) c_int;
-extern fn fw_glyph_atlas_get(atlas: *anyopaque, key: *const GlyphKey, out_glyph: *GlyphView) callconv(.c) c_int;
-extern fn fw_glyph_atlas_put(atlas: *anyopaque, bitmap: [*]const u8) callconv(.c) c_int;
+extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) i32;
+extern fn fw_glyph_atlas_init(atlas: *anyopaque, cfg: *const AtlasCfg) callconv(.c) i32;
+extern fn fw_glyph_atlas_get(atlas: *anyopaque, key: *const GlyphKey, out_glyph: *GlyphView) callconv(.c) i32;
+extern fn fw_glyph_atlas_put(atlas: *anyopaque, bitmap: [*]const u8) callconv(.c) i32;
 const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
 const ra8_svg_image_href = svg_doc.ra8_svg_image_href;
 const ra8_svg_render = svg_doc.ra8_svg_render;
@@ -209,10 +209,10 @@ var s_faces: [1 + k_reflow_max_faces]StbttFontinfo = std.mem.zeroes([1 + k_reflo
 /// Rasterise one glyph into an atlas cell (see reflow_render.c
 /// internal_atlas_render_glyph). The font, scale, and extent come from
 /// s_glyph_render_ctx, already computed and validated by the blit path before
-/// the get; the code point rides in key->glyph_id. stbtt_MakeCodepointBitmap
+/// the get; the code point rides in key->glyph_id. fw_ttf_make_codepoint_bitmap
 /// runs with stride == w exactly as the direct path, so a cached bitmap is
 /// byte-identical to a freshly rasterised one.
-fn atlasRenderGlyph(ctx: ?*anyopaque, key: ?*const GlyphKey, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) c_int {
+fn atlasRenderGlyph(ctx: ?*anyopaque, key: ?*const GlyphKey, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) i32 {
     const rc: *const GlyphRenderCtx = @ptrCast(@alignCast(ctx orelse return k_ra8_err_invalid_size));
     const k = key orelse return k_ra8_err_invalid_size;
     const c = cell orelse return k_ra8_err_invalid_size;
@@ -222,9 +222,9 @@ fn atlasRenderGlyph(ctx: ?*anyopaque, key: ?*const GlyphKey, cell: ?[*]u8, cell_
     }
     const font = rc.font orelse return k_ra8_err_invalid_size;
     if (shapedGidFromCp(@bitCast(k.glyph_id))) |gid| {
-        stbtt_MakeGlyphBitmap(font, c, rc.w, rc.h, rc.w, rc.scale, rc.scale, gid);
+        fw_ttf_make_glyph_bitmap(font, c, rc.w, rc.h, rc.w, rc.scale, rc.scale, gid);
     } else {
-        stbtt_MakeCodepointBitmap(font, c, rc.w, rc.h, rc.w, rc.scale, rc.scale, @bitCast(k.glyph_id));
+        fw_ttf_make_codepoint_bitmap(font, c, rc.w, rc.h, rc.w, rc.scale, rc.scale, @bitCast(k.glyph_id));
     }
     out_w.?.* = @intCast(rc.w);
     out_h.?.* = @intCast(rc.h);
@@ -234,13 +234,13 @@ fn atlasRenderGlyph(ctx: ?*anyopaque, key: ?*const GlyphKey, cell: ?[*]u8, cell_
 // Font / glyph plumbing.
 
 /// Initialise an stbtt_fontinfo from the engine's font blob.
-fn initFont(engine: *const ReflowEngine, out_font: *StbttFontinfo) c_int {
+fn initFont(engine: *const ReflowEngine, out_font: *StbttFontinfo) i32 {
     const data = engine.font_data orelse return k_ra8_err_validation_failed;
-    const offset = stbtt_GetFontOffsetForIndex(data, 0);
+    const offset = fw_ttf_get_font_offset(data, 0);
     if (offset < 0) {
         return k_ra8_err_validation_failed;
     }
-    if (stbtt_InitFont(out_font, data, @intCast(engine.font_len), offset) == 0) {
+    if (fw_ttf_init_font(out_font, data, @intCast(engine.font_len), offset) == 0) {
         return k_ra8_err_validation_failed;
     }
     return k_ra8_ok;
@@ -248,7 +248,7 @@ fn initFont(engine: *const ReflowEngine, out_font: *StbttFontinfo) c_int {
 
 /// Walk one glyph bitmap and blit any sufficiently-covered pixels into the
 /// bound framebuffer. Clipping is left to fw_gfx_pixel, as in C.
-fn blitAlphaMask(g: *const ReflowGlyph, bitmap: [*]const u8, w: c_int, h: c_int, xoff: c_int, yoff: c_int, ox: i32, oy: i32) void {
+fn blitAlphaMask(g: *const ReflowGlyph, bitmap: [*]const u8, w: i32, h: i32, xoff: i32, yoff: i32, ox: i32, oy: i32) void {
     const wu: usize = @intCast(w);
     const hu: usize = @intCast(h);
     var row: usize = 0;
@@ -269,12 +269,12 @@ fn blitAlphaMask(g: *const ReflowGlyph, bitmap: [*]const u8, w: c_int, h: c_int,
 /// Draw the underline strip for a link glyph: one pixel row, `advance` pixels
 /// wide, k_priv_underline_offset_px below the baseline.
 fn drawUnderline(font: *const StbttFontinfo, g: *const ReflowGlyph, scale: f32, ox: i32, oy: i32) void {
-    var advance_units: c_int = 0;
-    var lsb: c_int = 0;
+    var advance_units: i32 = 0;
+    var lsb: i32 = 0;
     if (shapedGidFromCp(g.cp)) |gid| {
-        stbtt_GetGlyphHMetrics(font, gid, &advance_units, &lsb);
+        fw_ttf_get_glyph_hmetrics(font, gid, &advance_units, &lsb);
     } else {
-        stbtt_GetCodepointHMetrics(font, g.cp, &advance_units, &lsb);
+        fw_ttf_get_codepoint_hmetrics(font, g.cp, &advance_units, &lsb);
     }
     const advance: i32 = @intFromFloat(@as(f32, @floatFromInt(advance_units)) * scale);
     const y_under = g.y + k_priv_underline_offset_px + oy;
@@ -286,13 +286,13 @@ fn drawUnderline(font: *const StbttFontinfo, g: *const ReflowGlyph, scale: f32, 
 
 /// Rasterise one glyph into the fixed mask and blit it: the heap-free fallback
 /// path used when no glyph cache is bound or a glyph is too large to cache.
-fn glyphRenderDirect(font: *const StbttFontinfo, scale: f32, g: *const ReflowGlyph, w: c_int, h: c_int, x0: c_int, y0: c_int, ox: i32, oy: i32) void {
+fn glyphRenderDirect(font: *const StbttFontinfo, scale: f32, g: *const ReflowGlyph, w: i32, h: i32, x0: i32, y0: i32, ox: i32, oy: i32) void {
     const total = @as(usize, @intCast(w)) * @as(usize, @intCast(h));
     if (total <= s_glyph_mask.len) {
         if (shapedGidFromCp(g.cp)) |gid| {
-            stbtt_MakeGlyphBitmap(font, &s_glyph_mask, w, h, w, scale, scale, gid);
+            fw_ttf_make_glyph_bitmap(font, &s_glyph_mask, w, h, w, scale, scale, gid);
         } else {
-            stbtt_MakeCodepointBitmap(font, &s_glyph_mask, w, h, w, scale, scale, g.cp);
+            fw_ttf_make_codepoint_bitmap(font, &s_glyph_mask, w, h, w, scale, scale, g.cp);
         }
         blitAlphaMask(g, &s_glyph_mask, w, h, x0, y0, ox, oy);
     }
@@ -302,7 +302,7 @@ fn glyphRenderDirect(font: *const StbttFontinfo, scale: f32, g: *const ReflowGly
 /// keyed by (face, size, code point, mode). Any atlas error (oversized glyph,
 /// or every cell pinned) returns false so the caller falls back to the direct
 /// path -- the cache is a pure optimisation and never changes output.
-fn glyphRenderCached(atlas: *anyopaque, face_id: u8, font: *const StbttFontinfo, scale: f32, g: *const ReflowGlyph, w: c_int, h: c_int, x0: c_int, y0: c_int, ox: i32, oy: i32) bool {
+fn glyphRenderCached(atlas: *anyopaque, face_id: u8, font: *const StbttFontinfo, scale: f32, g: *const ReflowGlyph, w: i32, h: i32, x0: i32, y0: i32, ox: i32, oy: i32) bool {
     s_glyph_render_ctx = .{ .font = font, .scale = scale, .w = w, .h = h };
     const key: GlyphKey = .{
         .glyph_id = @bitCast(g.cp),
@@ -342,13 +342,13 @@ fn drawBoxOutline(g: *const ReflowGlyph, r: *const TofuRect, ox: i32, oy: i32) v
 /// Metrics come from the face itself so the box matches the surrounding text
 /// size; the exported tofu_rect helper supplies the fallbacks.
 fn drawTofu(font: *const StbttFontinfo, g: *const ReflowGlyph, scale: f32, ox: i32, oy: i32) void {
-    var advance_units: c_int = 0;
-    var lsb: c_int = 0;
-    stbtt_GetCodepointHMetrics(font, g.cp, &advance_units, &lsb);
-    var ascent_units: c_int = 0;
-    var descent_units: c_int = 0;
-    var line_gap: c_int = 0;
-    stbtt_GetFontVMetrics(font, &ascent_units, &descent_units, &line_gap);
+    var advance_units: i32 = 0;
+    var lsb: i32 = 0;
+    fw_ttf_get_codepoint_hmetrics(font, g.cp, &advance_units, &lsb);
+    var ascent_units: i32 = 0;
+    var descent_units: i32 = 0;
+    var line_gap: i32 = 0;
+    fw_ttf_get_font_vmetrics(font, &ascent_units, &descent_units, &line_gap);
 
     var rect: TofuRect = .{ .x_off = 0, .y_off = 0, .w = 0, .h = 0 };
     if (priv_reflow_render_tofu_rect(
@@ -368,9 +368,9 @@ fn drawTofu(font: *const StbttFontinfo, g: *const ReflowGlyph, scale: f32, ox: i
 /// from (or rendered once into) the cache; otherwise rasterised directly.
 /// Underlined link glyphs additionally get an underline strip.
 fn blitGlyph(atlas: ?*anyopaque, face_id: u8, font: *const StbttFontinfo, g: *const ReflowGlyph, ox: i32, oy: i32) void {
-    const scale = stbtt_ScaleForPixelHeight(font, @floatFromInt(g.font_px));
+    const scale = fw_ttf_scale_for_pixel_height(font, @floatFromInt(g.font_px));
     const direct_gid = shapedGidFromCp(g.cp);
-    const resolved_gid = direct_gid orelse stbtt_FindGlyphIndex(font, g.cp);
+    const resolved_gid = direct_gid orelse fw_ttf_find_glyph_index(font, g.cp);
     if (needsTofu(resolved_gid, g.cp)) {
         drawTofu(font, g, scale, ox, oy);
         if ((g.style & k_reflow_style_underline) != 0) {
@@ -378,14 +378,14 @@ fn blitGlyph(atlas: ?*anyopaque, face_id: u8, font: *const StbttFontinfo, g: *co
         }
         return; // The face has no glyph: the box IS the rendering.
     }
-    var x0: c_int = 0;
-    var y0: c_int = 0;
-    var x1: c_int = 0;
-    var y1: c_int = 0;
+    var x0: i32 = 0;
+    var y0: i32 = 0;
+    var x1: i32 = 0;
+    var y1: i32 = 0;
     if (direct_gid) |gid| {
-        stbtt_GetGlyphBitmapBox(font, gid, scale, scale, &x0, &y0, &x1, &y1);
+        fw_ttf_get_glyph_bitmap_box(font, gid, scale, scale, &x0, &y0, &x1, &y1);
     } else {
-        stbtt_GetCodepointBitmapBox(font, g.cp, scale, scale, &x0, &y0, &x1, &y1);
+        fw_ttf_get_codepoint_bitmap_box(font, g.cp, scale, scale, &x0, &y0, &x1, &y1);
     }
     const w = x1 - x0;
     const h = y1 - y0;
@@ -406,9 +406,9 @@ fn blitGlyph(atlas: ?*anyopaque, face_id: u8, font: *const StbttFontinfo, g: *co
     }
 }
 
-/// stbtt_FindGlyphIndex, declared at this file's fontinfo type (the picker's
+/// fw_ttf_find_glyph_index, declared at this file's fontinfo type (the picker's
 /// extern uses an opaque view of the same symbol).
-extern fn stbtt_FindGlyphIndex(info: *const StbttFontinfo, unicode_codepoint: c_int) callconv(.c) c_int;
+extern fn fw_ttf_find_glyph_index(info: *const StbttFontinfo, unicode_codepoint: i32) callconv(.c) i32;
 
 // Image boxes.
 
@@ -488,7 +488,7 @@ fn renderImages(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) vo
 /// unexpected) is replaced by a copy of the default face so every slot is
 /// always initialised. The write loop clamps at the array bound; face_count
 /// beyond k_reflow_max_faces is a contract violation that C left undefined.
-fn initFaces(engine: *const ReflowEngine, faces: *[1 + k_reflow_max_faces]StbttFontinfo, out_n: *u8) c_int {
+fn initFaces(engine: *const ReflowEngine, faces: *[1 + k_reflow_max_faces]StbttFontinfo, out_n: *u8) i32 {
     const err = initFont(engine, &faces[0]);
     if (err != k_ra8_ok) {
         return err;
@@ -499,8 +499,8 @@ fn initFaces(engine: *const ReflowEngine, faces: *[1 + k_reflow_max_faces]StbttF
             faces[k + 1] = faces[0];
             continue;
         };
-        const offset = stbtt_GetFontOffsetForIndex(blob, 0);
-        if ((offset < 0) or (stbtt_InitFont(&faces[k + 1], blob, @intCast(engine.faces[k].len), offset) == 0)) {
+        const offset = fw_ttf_get_font_offset(blob, 0);
+        if ((offset < 0) or (fw_ttf_init_font(&faces[k + 1], blob, @intCast(engine.faces[k].len), offset) == 0)) {
             faces[k + 1] = faces[0]; // graceful: bad face -> default
         }
     }
@@ -513,7 +513,7 @@ fn initFaces(engine: *const ReflowEngine, faces: *[1 + k_reflow_max_faces]StbttF
 /// slice (clamping any out-of-range face index to the default face and
 /// re-resolving it by coverage so a code point the run's face cannot draw is
 /// taken by another registered face), then blits the page's image boxes.
-fn renderPage(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) c_int {
+fn renderPage(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) i32 {
     if (engine.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
@@ -550,18 +550,18 @@ fn renderPage(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) c_in
 
 // Public ABI -- render (unchanged C shape).
 
-pub fn reflow_render_page(engine: ?*ReflowEngine, page_idx: c_uint, framebuffer: ?*anyopaque) callconv(.c) c_int {
+pub fn reflow_render_page(engine: ?*ReflowEngine, page_idx: u32, framebuffer: ?*anyopaque) callconv(.c) i32 {
     _ = framebuffer; // Reserved hook -- fw_gfx is bound externally.
     const e = engine orelse return k_ra8_err_null_ptr;
     return renderPage(e, page_idx, 0, 0);
 }
 
-pub fn reflow_render_page_at(engine: ?*ReflowEngine, page_idx: c_uint, origin_x: i32, origin_y: i32) callconv(.c) c_int {
+pub fn reflow_render_page_at(engine: ?*ReflowEngine, page_idx: u32, origin_x: i32, origin_y: i32) callconv(.c) i32 {
     const e = engine orelse return k_ra8_err_null_ptr;
     return renderPage(e, page_idx, origin_x, origin_y);
 }
 
-pub fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, storage: ?*const AtlasStorage) callconv(.c) c_int {
+pub fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, storage: ?*const AtlasStorage) callconv(.c) i32 {
     const e = engine orelse return k_ra8_err_null_ptr;
     if (e.in_use == 0) {
         return k_ra8_err_not_initialized;
@@ -595,11 +595,11 @@ pub fn reflow_set_glyph_atlas(engine: ?*ReflowEngine, atlas: ?*anyopaque, storag
     return k_ra8_ok;
 }
 
-pub fn priv_reflow_render_is_blank_cp(cp: c_int) callconv(.c) bool {
+pub fn priv_reflow_render_is_blank_cp(cp: i32) callconv(.c) bool {
     return isBlankCodePoint(cp);
 }
 
-pub fn priv_reflow_render_needs_tofu(glyph_index: c_int, cp: c_int) callconv(.c) bool {
+pub fn priv_reflow_render_needs_tofu(glyph_index: i32, cp: i32) callconv(.c) bool {
     return needsTofu(glyph_index, cp);
 }
 

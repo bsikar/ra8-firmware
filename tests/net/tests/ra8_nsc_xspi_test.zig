@@ -5,7 +5,7 @@
 //! (`ra8_nsc_xspi_read` length validator).
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_t_dst_cap: usize = 5000;
 const k_test_xspi_len_ok: u32 = 256;

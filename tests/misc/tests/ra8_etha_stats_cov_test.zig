@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_etha_stats_cov.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_eth_compat");
+const c = @import("misc_eth_api");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

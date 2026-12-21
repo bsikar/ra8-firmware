@@ -4,7 +4,7 @@
 //! Unit tests for the BCD RTC driver (libs/ra8_hal/src/rtc_*_abi.zig).
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 const hal_rtc = @import("ra8_hal_ext").rtc(c);
 
 const k_t_hour_over: u8 = 24;

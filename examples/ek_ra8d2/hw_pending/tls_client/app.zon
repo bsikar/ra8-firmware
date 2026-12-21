@@ -3,7 +3,7 @@
     .stack_bytes = 4096,
     .description = "TLS client over fw_tls + ra8_net_pal (NetX Duo transport) for RA8D2",
     .uses = .{
-        "rtos_tx_compat",
+        "fw_rtos",
         "netxduo",
         "mbedtls",
     },

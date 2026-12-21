@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_ceu_config.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 const soc = @import("soc_ra8");
 

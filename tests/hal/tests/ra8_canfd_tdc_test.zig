@@ -4,7 +4,7 @@
 //! Unit tests for ra8_canfd_set_tdc (CANFD Transmitter Delay Compensation).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_tdc_ch0: u8 = 0;
 const k_tdc_ch1: u8 = 1;

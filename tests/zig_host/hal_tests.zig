@@ -155,22 +155,23 @@ pub fn wireSpecList(
 
     _ = prefix;
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const common_compat_mod = mocks_support.createHalMocksCommonCompatModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
-    const hal_p1_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/hal_part1_compat.zig"),
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const hal_p1_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/hal_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    hal_p1_compat_mod.addImport("hal_mocks_common_compat", common_compat_mod);
-    hal_p1_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    hal_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
+    hal_p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const hal_p2_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/hal_part2_compat.zig"),
+    const hal_p2_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/hal_part2_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    hal_p2_compat_mod.addImport("hal_mocks_common_compat", common_compat_mod);
-    hal_p2_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    hal_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
+    hal_p2_api_mod.addImport("hal_part1_api", hal_p1_api_mod);
+    hal_p2_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
@@ -190,8 +191,8 @@ pub fn wireSpecList(
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("hal_part1_compat", hal_p1_compat_mod);
-        test_mod.addImport("hal_part2_compat", hal_p2_compat_mod);
+        test_mod.addImport("hal_part1_api", hal_p1_api_mod);
+        test_mod.addImport("hal_part2_api", hal_p2_api_mod);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 

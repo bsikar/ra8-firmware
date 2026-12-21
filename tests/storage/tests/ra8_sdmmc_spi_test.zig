@@ -2,7 +2,7 @@
 //! Host unit tests for ra8_sdmmc_spi CRC, init, FS backend, and SCI transport factory.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fw_core = @import("fw_core");
 const sd_util = @import("sdmmc_spi_test_util.zig").forC(c);
 

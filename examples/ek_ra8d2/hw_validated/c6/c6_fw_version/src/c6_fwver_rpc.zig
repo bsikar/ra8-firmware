@@ -1,28 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ESP_SERIAL_IF RPC channel: request, response decode, and version-lock verdict.
+//! ESP_SERIAL_IF RPC channel: native `ra8_c6proto` request, response decode,
+//! and version-lock verdict.
 
+const proto = @import("ra8_c6proto");
+const schema = proto.schema;
+const codec_rpc = proto.codec_rpc;
 const con = @import("c6_fwver_console.zig");
 const priv = @import("c6_fwver_priv.zig");
-
-const HostedConfig = extern struct {
-    funcs: [*]const u8,
-};
-
-const ProtobufCAllocator = extern struct {
-    alloc: *const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque,
-    free: *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void,
-    allocator_data: ?*anyopaque = null,
-};
-
-const Rpc = extern struct {
-    raw: [32]u8 align(4) = @splat(0),
-};
-
-const RpcReqGetCoprocessorFwVersion = extern struct {
-    raw: [12]u8 align(4) = @splat(0),
-};
 
 const C6FwverRsp = struct {
     uid: u32 = 0,
@@ -48,13 +34,6 @@ const ESP_HOSTED_VERSION_MAJOR_1: u32 = 2;
 const ESP_HOSTED_VERSION_MINOR_1: u32 = 12;
 const ESP_HOSTED_VERSION_PATCH_1: u32 = 11;
 
-const RPC_TYPE__Req: i32 = 1;
-const RPC_TYPE__Resp: i32 = 2;
-const RPC_ID__Req_GetCoprocessorFwVersion: i32 = 350;
-const RPC_ID__Resp_GetCoprocessorFwVersion: i32 = 606;
-const RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION: u32 = 350;
-const RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION: u32 = 606;
-
 const RPC_EP_NAME_RSP = "RPCRsp";
 const RPC_EP_NAME_EVT = "RPCEvt";
 const k_tlv_t_epname: u8 = 0x01;
@@ -63,45 +42,7 @@ const k_tlv_value: usize = 3;
 const k_tlv_ep_len: usize = 6;
 const k_tlv_overhead: usize = k_tlv_value + k_tlv_ep_len + k_tlv_value;
 
-extern var g_h: HostedConfig;
-extern fn rpc__req__get_coprocessor_fw_version__init(message: *RpcReqGetCoprocessorFwVersion) callconv(.c) void;
-extern fn rpc__init(message: *Rpc) callconv(.c) void;
-extern fn rpc__get_packed_size(message: *const Rpc) callconv(.c) usize;
-extern fn rpc__pack(message: *const Rpc, out: [*]u8) callconv(.c) usize;
-extern fn rpc__unpack(allocator: *ProtobufCAllocator, len: usize, data: [*]const u8) callconv(.c) ?[*]const u8;
-extern fn rpc__free_unpacked(message: [*]const u8, allocator: *ProtobufCAllocator) callconv(.c) void;
-
 var s_c6_fwver_rsp = C6FwverRsp{};
-
-fn readT(comptime T: type, base: [*]const u8, off: usize) T {
-    return @as(*align(1) const T, @ptrCast(base + off)).*;
-}
-
-fn writeT(comptime T: type, base: [*]u8, off: usize, val: T) void {
-    @as(*align(1) T, @ptrCast(base + off)).* = val;
-}
-
-fn poolAlloc(allocator_data: ?*anyopaque, size: usize) callconv(.c) ?*anyopaque {
-    _ = allocator_data;
-    const MallocFn = *const fn (usize) callconv(.c) ?*anyopaque;
-    const f: MallocFn = @as(*const MallocFn, @ptrCast(@alignCast(&g_h.funcs[8]))).*;
-    return f(size);
-}
-
-fn poolFree(allocator_data: ?*anyopaque, ptr: ?*anyopaque) callconv(.c) void {
-    _ = allocator_data;
-    if (ptr) |p| {
-        const FreeFn = *const fn (?*anyopaque) callconv(.c) void;
-        const f: FreeFn = @as(*const FreeFn, @ptrCast(@alignCast(&g_h.funcs[16]))).*;
-        f(p);
-    }
-}
-
-var s_c6_fwver_allocator = ProtobufCAllocator{
-    .alloc = poolAlloc,
-    .free = poolFree,
-    .allocator_data = null,
-};
 
 fn tlvHead(out: [*]u8, at: usize, typ: u8, len: u16) usize {
     out[at] = typ;
@@ -115,18 +56,8 @@ pub export fn c6_fwver_rpc_request(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16
     const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
     out_len.* = 0;
 
-    var body = RpcReqGetCoprocessorFwVersion{};
-    rpc__req__get_coprocessor_fw_version__init(&body);
-
-    var req = Rpc{};
-    rpc__init(&req);
-    writeT(i32, &req.raw, 12, RPC_TYPE__Req);
-    writeT(i32, &req.raw, 16, RPC_ID__Req_GetCoprocessorFwVersion);
-    writeT(u32, &req.raw, 20, k_c6_fwver_rpc_uid);
-    writeT(u32, &req.raw, 24, RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION);
-    writeT(usize, &req.raw, 28, @intFromPtr(&body));
-
-    const proto_len = rpc__get_packed_size(&req);
+    const req = schema.RpcMessage.initCmd(k_c6_fwver_rpc_uid, .{ .get_coprocessor_fw_version = {} });
+    const proto_len = codec_rpc.encodedRpcSize(&req) catch return k_ra8_err_validation_failed;
     if (cap < proto_len + k_tlv_overhead) return k_ra8_err_invalid_size;
 
     var at = tlvHead(out, 0, k_tlv_t_epname, k_tlv_ep_len);
@@ -134,7 +65,8 @@ pub export fn c6_fwver_rpc_request(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16
     at += k_tlv_ep_len;
     at = tlvHead(out, at, k_tlv_t_data, @intCast(proto_len));
 
-    if (rpc__pack(&req, out + at) != proto_len) return k_ra8_err_validation_failed;
+    const encoded = codec_rpc.encodeRpc(&req, out[at..cap]) catch return k_ra8_err_validation_failed;
+    if (encoded.len != proto_len) return k_ra8_err_validation_failed;
     out_len.* = @intCast(at + proto_len);
     return k_ra8_ok;
 }
@@ -155,33 +87,25 @@ fn tlvBody(payload: [*]const u8, len: u16, proto_len: *u16) ?[*]const u8 {
     return payload + k_tlv_overhead;
 }
 
-fn takeMsg(msg: [*]const u8) bool {
-    const msg_type = readT(i32, msg, 12);
-    const msg_id = readT(i32, msg, 16);
-    const uid = readT(u32, msg, 20);
-    const payload_case = readT(u32, msg, 24);
-    const body_addr = readT(usize, msg, 28);
-    if (msg_type != RPC_TYPE__Resp or msg_id != RPC_ID__Resp_GetCoprocessorFwVersion or
-        payload_case != RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION or body_addr == 0)
-    {
-        return false;
-    }
-    const body: [*]const u8 = @ptrFromInt(body_addr);
-    s_c6_fwver_rsp.uid = uid;
-    s_c6_fwver_rsp.resp = readT(i32, body, 12);
-    s_c6_fwver_rsp.major = readT(u32, body, 16);
-    s_c6_fwver_rsp.minor = readT(u32, body, 20);
-    s_c6_fwver_rsp.patch = readT(u32, body, 24);
-    s_c6_fwver_rsp.chip_id = readT(u32, body, 40);
-    const target_len = readT(usize, body, 44);
-    const target_ptr = readT(usize, body, 48);
-    s_c6_fwver_rsp.target_len = 0;
-    if (target_ptr != 0) {
-        const src: [*]const u8 = @ptrFromInt(target_ptr);
-        const take = @min(target_len, con.k_c6_fwver_text_max);
-        @memcpy(s_c6_fwver_rsp.target[0..take], src[0..take]);
-        s_c6_fwver_rsp.target_len = @intCast(take);
-    }
+fn takeMsg(msg: *const schema.RpcMessage) bool {
+    if (msg.msg_type != .resp or msg.msg_id != .resp_get_coprocessor_fw_version) return false;
+    const fw = switch (msg.payload) {
+        .resp => |r| switch (r) {
+            .get_coprocessor_fw_version => |v| v,
+            else => return false,
+        },
+        else => return false,
+    };
+    s_c6_fwver_rsp.uid = msg.uid;
+    s_c6_fwver_rsp.resp = fw.resp;
+    s_c6_fwver_rsp.major = fw.major1;
+    s_c6_fwver_rsp.minor = fw.minor1;
+    s_c6_fwver_rsp.patch = fw.patch1;
+    s_c6_fwver_rsp.chip_id = fw.chip_id;
+    const src = fw.idf_target.slice();
+    const take = @min(src.len, con.k_c6_fwver_text_max);
+    @memcpy(s_c6_fwver_rsp.target[0..take], src[0..take]);
+    s_c6_fwver_rsp.target_len = @intCast(take);
     s_c6_fwver_rsp.seen = true;
     return true;
 }
@@ -192,31 +116,29 @@ pub export fn c6_fwver_rpc_consume(if_type: u8, if_num: u8, payload_opt: ?[*]con
     if (if_type != ESP_SERIAL_IF or s_c6_fwver_rsp.seen) return false;
 
     var proto_len: u16 = 0;
-    const proto = tlvBody(payload, len, &proto_len) orelse {
+    const rpc_bytes = tlvBody(payload, len, &proto_len) orelse {
         con.c6_fwver_puts("c6_fwver: serial frame is not an RPC envelope, len=");
         con.c6_fwver_put_u32(len);
         con.c6_fwver_puts("\r\n");
         return false;
     };
-    const msg = rpc__unpack(&s_c6_fwver_allocator, proto_len, proto) orelse {
+    const msg = codec_rpc.decodeRpc(rpc_bytes[0..proto_len]) catch {
         con.c6_fwver_puts("c6_fwver: protobuf decode refused ");
         con.c6_fwver_put_u32(proto_len);
         con.c6_fwver_puts(" bytes\r\n");
         return false;
     };
     con.c6_fwver_puts("c6_fwver: rpc in type=");
-    con.c6_fwver_put_u32(@bitCast(readT(i32, msg, 12)));
+    con.c6_fwver_put_u32(@backingInt(msg.msg_type));
     con.c6_fwver_puts(" id=");
-    con.c6_fwver_put_u32(@bitCast(readT(i32, msg, 16)));
+    con.c6_fwver_put_u32(@backingInt(msg.msg_id));
     con.c6_fwver_puts(" uid=");
-    con.c6_fwver_put_u32(readT(u32, msg, 20));
+    con.c6_fwver_put_u32(msg.uid);
     con.c6_fwver_puts(" proto_bytes=");
     con.c6_fwver_put_u32(proto_len);
     con.c6_fwver_puts("\r\n");
 
-    const matched = takeMsg(msg);
-    rpc__free_unpacked(msg, &s_c6_fwver_allocator);
-    return matched;
+    return takeMsg(&msg);
 }
 
 fn printCrosscheck() void {

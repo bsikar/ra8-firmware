@@ -2,7 +2,7 @@
     .name = "dfu_selftest_fs_host",
     .stack_bytes = 4000,
     .description = "USB self-loop B: FS host DFU-programs the inactive MRAM slot, verifies",
-    .uses = .{ "rtos_tx_compat", "usbx" },
+    .uses = .{ "fw_rtos", "usbx" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",

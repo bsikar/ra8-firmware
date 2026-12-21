@@ -4,7 +4,7 @@
 //! Backend-failure coverage for ra8_fs_truncate on FAT and exFAT.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_ter_block_size: u32 = 512;
 const k_ter_blocks_fat32: u32 = 73728;

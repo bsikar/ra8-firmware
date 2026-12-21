@@ -4,7 +4,7 @@
 //! Coverage-boost tests for ra8_io_blockdev_sdspi.c.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_sdspi_cov_fill: u8 = 0xA5;
 const k_sdspi_pattern_stride: u32 = 5;

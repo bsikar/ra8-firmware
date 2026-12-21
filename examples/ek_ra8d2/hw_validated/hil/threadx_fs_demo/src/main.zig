@@ -57,10 +57,10 @@ extern fn ra8_fs_unlink(handle: ?*anyopaque, path: [*:0]const u8) callconv(.c) u
 extern fn ra8_fs_stat(handle: ?*anyopaque, path: [*:0]const u8, out: *FsStat) callconv(.c) u16;
 extern fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) callconv(.c) u16;
 extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn _lx_nor_flash_initialize() callconv(.c) u32;
-extern fn _lx_nor_flash_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
-extern fn _lx_nor_flash_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
-extern fn _lx_nor_flash_close(nor_flash: *LxNorFlash) callconv(.c) u32;
+extern fn fw_wl_nor_initialize() callconv(.c) u32;
+extern fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
+extern fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
+extern fn fw_wl_nor_close(nor_flash: *LxNorFlash) callconv(.c) u32;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _txe_mutex_create(mutex_ptr: *TxMutex, name_ptr: [*:0]u8, inherit: u32, cb_size: u32) callconv(.c) u32;
 extern fn _txe_mutex_get(mutex_ptr: *TxMutex, wait_option: u32) callconv(.c) u32;
@@ -98,11 +98,11 @@ fn fsLockRelease(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn lxOpen() bool {
-    if (_lx_nor_flash_format(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
+    if (fw_wl_nor_format(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
         demoPrint("[fs] lx_nor_flash_format failed\r\n");
         return false;
     }
-    if (_lx_nor_flash_open(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
+    if (fw_wl_nor_open(&s_nor_flash, &s_lx_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
         demoPrint("[fs] lx_nor_flash_open failed\r\n");
         return false;
     }
@@ -197,18 +197,18 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
     var backend = FsBackend{};
     var mount: ?*anyopaque = null;
     if (!fsFormatMount(&backend, &mount)) {
-        _ = _lx_nor_flash_close(&s_nor_flash);
+        _ = fw_wl_nor_close(&s_nor_flash);
         return;
     }
     fileOps(mount);
     _ = ra8_fs_unmount(mount);
-    _ = _lx_nor_flash_close(&s_nor_flash);
+    _ = fw_wl_nor_close(&s_nor_flash);
     demoPrint("[fs] done\r\n");
 }
 
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
-    _ = _lx_nor_flash_initialize();
+    _ = fw_wl_nor_initialize();
     _ = _txe_mutex_create(&s_fs_mutex, &s_mutex_name, TX_NO_INHERIT, @sizeOf(TxMutex));
     const lock = FsLock{ .acquire = &fsLockAcquire, .release = &fsLockRelease, .ctx = &s_fs_mutex };
     if (ra8_fs_set_lock(&lock) != k_ra8_ok) demoPrint("[fs] ra8_fs_set_lock failed\r\n");

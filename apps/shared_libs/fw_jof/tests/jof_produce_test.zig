@@ -12,14 +12,13 @@ const ja = jof.c_abi;
 const fw_imgdec = @import("fw_imgdec");
 const fw_jpeg = @import("fw_jpeg");
 const k_ra8_jpeg_sw_quality_high: u8 = 90;
-extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8;
-extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
+fn discardRow(_: ?*anyopaque, _: u32, _: []const u8) fw_imgdec.codec.DecodeError!void {}
 
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 const k_t_be32_hi_shift: u5 = 24;
 const k_t_byte_mask: u32 = 0xFF;
@@ -114,7 +113,7 @@ fn internalPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) void
     if (len > 0) {
         @memcpy(p[8..][0..len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(mz_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
+    const crc: u32 = @truncate(fw_deflate_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
     p[8 + len] = @truncate(crc >> k_t_be32_hi_shift);
     p[k_t_chunk_crc_b1 + len] = @truncate((crc >> 16) & k_t_byte_mask);
     p[k_t_chunk_crc_b2 + len] = @truncate((crc >> 8) & k_t_byte_mask);
@@ -219,7 +218,7 @@ fn internalPngBuild(w: u32, h: u32, color_type: u8, with_trns: bool, use_filters
     }
     const rawn = internalPngFillRaw(w, h, ch, color_type == 3, use_filters);
     var zlen: c_ulong = s_zbuf.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(rawn)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(rawn)));
     const half: u32 = @intCast(zlen / 2);
     internalPngChunk("IDAT", &s_zbuf, half);
     internalPngChunk("IDAT", @ptrCast(&s_zbuf[half]), @as(u32, @intCast(zlen)) - half);
@@ -342,17 +341,16 @@ test "internal_produce: PNG colour types 0/2/3/3+tRNS/4/6, filtered rows, parity
 
     for (cases) |tc| {
         try internalPngBuild(k_t_png_w, k_t_png_h, tc.ct, tc.trns, true);
-        var arena = fw_imgdec.Scratch{ .base = &s_stb_arena, .cap = s_stb_arena.len };
-        fw_imgdec.arena_hooks.bind(&arena);
-        var sw: c_int = 0;
-        var sh: c_int = 0;
-        var sc: c_int = 0;
-        const px = stbi_load_from_memory(&s_src, @intCast(s_src_len), &sw, &sh, &sc, 0);
-        try testing.expect(px != null);
-        try testing.expectEqual(@as(c_int, @intCast(k_t_png_w)), sw);
-        try testing.expectEqual(@as(c_int, @intCast(k_t_png_h)), sh);
-        stbi_image_free(px);
-        fw_imgdec.arena_hooks.unbind();
+        var scratch = fw_imgdec.codec.ScratchArena.init(&s_stb_arena);
+        const decoded_info = try fw_imgdec.codec.decodeRowsSelected(
+            s_src[0..s_src_len],
+            &scratch,
+            .{ .pixel_format = .rgba8888 },
+            .{ .ctx = null, .on_row = discardRow },
+            true,
+        );
+        try testing.expectEqual(@as(u32, @intCast(k_t_png_w)), decoded_info.width);
+        try testing.expectEqual(@as(u32, @intCast(k_t_png_h)), decoded_info.height);
 
         var info = std.mem.zeroes(jt.jof_info_t);
         try testing.expectEqual(jt.k_ra8_ok, internalProduce(k_t_tile, k_t_tile, jt.k_jof_codec_deflate, 0, &info));

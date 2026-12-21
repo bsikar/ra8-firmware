@@ -9,11 +9,11 @@ const jof = @import("fw_jof");
 const jt = jof.types;
 const ja = jof.c_abi;
 
-const k_mz_ok: c_int = 0;
+const k_mz_ok: i32 = 0;
 const k_mz_crc32_init: c_ulong = 0;
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 const k_te_w: u32 = 90;
 const k_te_h: u32 = 70;
@@ -79,7 +79,7 @@ fn internalTPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) voi
     if (len > 0) {
         @memcpy(p[8..][0..len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(mz_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
+    const crc: u32 = @truncate(fw_deflate_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
     internalTPutBe32(p[8 + len ..][0..4], crc);
     s_src_len += k_te_chunk_ovh + len;
 }
@@ -97,7 +97,7 @@ fn internalTBuildPng() !void {
         }
     }
     var zlen: c_ulong = s_zbuf.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
 
     const sig = [_]u8{ 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };
     s_src_len = sig.len;

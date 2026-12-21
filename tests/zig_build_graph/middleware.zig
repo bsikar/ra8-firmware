@@ -163,17 +163,17 @@ pub fn globSelects(glob: SoupGlob, basename: []const u8) bool {
 }
 
 /// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
-/// `libs/fw_rtos/src/tx_compat.zig` (`RA8FW-1621`). Replaces both legacy
+/// `libs/fw_rtos/src/runtime.zig` (`RA8FW-1621`). Replaces both legacy
 /// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
-pub const rtos_tx_compat = Middleware{
-    .name = "rtos_tx_compat",
+pub const fw_rtos = Middleware{
+    .name = "fw_rtos",
     .soup_c_dirs = &.{},
     .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .zig_sources = &.{
         .{
-            .path = "libs/fw_rtos/src/tx_compat.zig",
+            .path = "libs/fw_rtos/src/runtime.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
         },
     },
@@ -200,8 +200,8 @@ pub const usbx = Middleware{
     .public_system_include_dirs = &.{},
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
-    .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_compat" }},
+    .requires = &.{"fw_rtos"},
+    .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" }},
     .app_sources = &.{
         "libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
         "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
@@ -223,7 +223,7 @@ pub const levelx_standalone = Middleware{
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
 };
 
 /// First-party Zig NOR wear-levelling (`ra8_wear_level`) over ThreadX and `ra8_xspi`.
@@ -234,7 +234,7 @@ pub const levelx = Middleware{
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{
-        "libs/arch_armv8m/inc",
+        "libs/fw_fw_arch_armv8m/inc",
         "arch",
         "libs/fw_core/inc",
         "libs/ra8_soc/inc",
@@ -246,9 +246,9 @@ pub const levelx = Middleware{
     .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
     .zig_sources = &.{.{
         .path = "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
@@ -268,9 +268,9 @@ pub const netxduo = Middleware{
     .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_compat" }},
+    .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_runtime" }},
     .app_sources = &.{"libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
     .app_include_dirs = &.{},
 };
@@ -279,14 +279,14 @@ pub const mbedtls = soup.mbedtls;
 pub const esp_hosted = soup.esp_hosted;
 pub const nimble = soup.nimble;
 
-const known = [_]Middleware{ rtos_tx_compat, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
+const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
 
 /// The middleware record for one `USES` entry, or null when the graph does not
 /// know it yet. An app naming an unknown middleware is a build error rather
 /// than an app quietly built without it (see `resolve`).
 pub fn find(name: []const u8) ?Middleware {
     if (std.mem.eql(u8, name, "threadx") or std.mem.eql(u8, name, "threadx_ns")) {
-        return rtos_tx_compat;
+        return fw_rtos;
     }
     for (known) |candidate| {
         if (std.mem.eql(u8, candidate.name, name)) return candidate;

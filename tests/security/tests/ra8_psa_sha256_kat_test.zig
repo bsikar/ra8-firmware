@@ -5,7 +5,7 @@
 //! Pins `fw_psa_hash_compute` to the published FIPS 180-4 / NIST SHA-256 vectors.
 
 const std = @import("std");
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_t_two_block_len: usize = 56;
 const k_t_million_a_len: usize = 1_000_000;

@@ -42,7 +42,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_rabook_compile", .artifact = "fw_rabook_compile" },
     .{ .dep = "ra8_io", .artifact = "vfs_compress" },
     .{ .dep = "fw_compress", .artifact = "fw_compress" },
-    .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" },
+    .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },
     .{ .dep = "fw_rabook_import", .artifact = "fw_rabook_import" },
     .{ .dep = "fw_fs", .artifact = "fw_fs" },
@@ -80,8 +80,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_reflow", .artifact = "fw_reflow_parse" },
     .{ .dep = "fw_webp", .artifact = "fw_webp" },
     .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" },
-    .{ .dep = "fw_imgdec", .artifact = "fw_imgdec_stb" },
-    .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" },
+    .{ .dep = "fw_ttf", .artifact = "fw_ttf_arena_api" },
     .{ .dep = "fw_crypto", .artifact = "fw_crypto" },
     .{ .dep = "fw_tls", .artifact = "fw_tls" },
     .{ .dep = "fw_secure_app", .artifact = "fw_secure_app" },
@@ -91,7 +90,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_gfx", .artifact = "fw_gfx" },
     .{ .dep = "fw_jpeg", .artifact = "fw_jpeg" },
     .{ .dep = "fw_core", .artifact = "fw_core_zig" },
-    .{ .dep = "ra8_arch", .artifact = "ra8_arch" },
+    .{ .dep = "fw_arch_armv8m", .artifact = "fw_arch_armv8m" },
     .{ .dep = "fw_jof", .artifact = "fw_jof" },
     .{ .dep = "fw_longstrip", .artifact = "fw_longstrip" },
     .{ .dep = "fw_zoom", .artifact = "fw_zoom" },
@@ -117,7 +116,7 @@ pub const ZigArchives = struct {
     /// Individual named archives needed by standalone/minimal targets.
     fw_fs: *std.Build.Step.Compile,
     fw_core_zig: *std.Build.Step.Compile,
-    ra8_arch: *std.Build.Step.Compile,
+    fw_arch_armv8m: *std.Build.Step.Compile,
     ra8_io: *std.Build.Step.Compile,
     fw_mem: *std.Build.Step.Compile,
     fw_if_fs: *std.Build.Step.Compile,
@@ -199,7 +198,7 @@ pub const ZigArchives = struct {
         }
 
         // Vendored protobuf codec + runtime required by fw_c6link's RPC ABI.
-        const c6link_soup = c6proto.artifact("ra8_c6proto_compat");
+        const c6link_soup = c6proto.artifact("ra8_c6proto_rpc_runtime");
         list.append(b.allocator, c6link_soup) catch @panic("OOM");
 
         const core_prefixed_dep = b.dependency("fw_core", .{
@@ -237,7 +236,7 @@ pub const ZigArchives = struct {
             .cache_store = cache_store_dep.artifact("fw_cache_store"),
             .fw_fs = deps.get("fw_fs").?.artifact("fw_fs"),
             .fw_core_zig = deps.get("fw_core").?.artifact("fw_core_zig"),
-            .ra8_arch = deps.get("ra8_arch").?.artifact("ra8_arch"),
+            .fw_arch_armv8m = deps.get("fw_arch_armv8m").?.artifact("fw_arch_armv8m"),
             .ra8_io = deps.get("ra8_io").?.artifact("ra8_io"),
             .fw_mem = deps.get("fw_mem").?.artifact("fw_mem"),
             .fw_if_fs = deps.get("if").?.artifact("if"),

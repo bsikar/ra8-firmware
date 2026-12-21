@@ -9,7 +9,7 @@ const state = @import("state.zig");
 const soc = state.soc;
 const ux = state.ux;
 
-pub fn mapDvsqToUxState(dvsq: u16) c_ulong {
+pub fn mapDvsqToUxState(dvsq: u16) usize {
     if ((dvsq & soc.usb.k_ra8_dvsq_suspend) != 0) {
         return ux.UX_DEVICE_SUSPENDED;
     }
@@ -36,7 +36,7 @@ fn recordHistory(dvsq: u16) void {
     state.traceEvent(state.k_dcd_trace_kind_dvst, packed_state, 0);
 }
 
-pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: c_ulong) bool {
+pub fn dvstPolicyApply(device: *ux.UxSlaveDevice, dvsq: u16, new_state: usize) bool {
     if (new_state == ux.UX_DEVICE_SUSPENDED) {
         return false;
     }

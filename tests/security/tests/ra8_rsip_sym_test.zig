@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_t_sha512_len: usize = 64;
 const k_t_shake_short: usize = 20;

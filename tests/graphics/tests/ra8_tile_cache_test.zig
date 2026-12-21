@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_tile_cache.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_t_image_id: u32 = 0x42;
 const k_t_tile_id: u16 = 99;

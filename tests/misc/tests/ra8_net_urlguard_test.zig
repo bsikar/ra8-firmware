@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_net_urlguard.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 
 const k_urlguard_test_buf: usize = 64;
 

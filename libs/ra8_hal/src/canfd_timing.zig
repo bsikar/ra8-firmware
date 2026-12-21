@@ -10,19 +10,19 @@ const timing = @import("internal/canfd_timing.zig");
 const tag = "CANFD";
 
 /// `ra8_chmdc_mode_t`.
-const chmdc_operation: c_uint = 0;
-const chmdc_reset: c_uint = 1;
+const chmdc_operation: u32 = 0;
+const chmdc_reset: u32 = 1;
 /// `k_ra8_clock_id_pclka`.
 const clock_id_pclka: u8 = 3;
 
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: c_uint) u16;
+extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
 extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: ?*u32) u16;
 
 fn word(base: usize, offset: usize) *volatile u32 {
     return @ptrFromInt(base + offset);
 }
 
-fn setMode(base: usize, mode: c_uint) u16 {
+fn setMode(base: usize, mode: u32) u16 {
     return priv_ra8_canfd_internal_set_channel_mode(@ptrFromInt(base), mode);
 }
 

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_cache_store_demo.c`.
 
 const std = @import("std");
-const c = @import("special_host_test_compat");
+const c = @import("special_host_api");
 const demo = @import("cache_store_demo");
 
 const k_t_demo_index_cap: u16 = 16;

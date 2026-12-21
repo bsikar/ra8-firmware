@@ -45,11 +45,11 @@ const MzZipArchive = extern struct {
     m_pState: ?*anyopaque,
 };
 
-extern fn mz_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
-extern fn mz_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*:0]const u8, pBuf: *const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
-extern fn mz_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
-extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
+extern fn fw_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
+extern fn fw_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*:0]const u8, pBuf: *const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
+extern fn fw_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
+extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
 
 const k_t_filler_stride: u8 = 31;
 
@@ -195,11 +195,11 @@ fn internalBuildBigEpub() !void {
     }
 
     var zip = std.mem.zeroes(MzZipArchive);
-    try testing.expectEqual(k_mz_true, mz_zip_writer_init_heap(&zip, 0, k_st_arc_cap));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_init_heap(&zip, 0, k_st_arc_cap));
     const mime = "application/epub+zip";
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "mimetype", mime.ptr, mime.len, k_mz_no_compression));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "META-INF/container.xml", container.ptr, container.len, k_mz_default_compression));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", opf.ptr, opf.len, k_mz_default_compression));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "mimetype", mime.ptr, mime.len, k_mz_no_compression));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "META-INF/container.xml", container.ptr, container.len, k_mz_default_compression));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", opf.ptr, opf.len, k_mz_default_compression));
     const filler_chunk = k_st_filler_bytes / 3;
     const filler_names = [_][*:0]const u8{
         "OEBPS/filler_a.bin",
@@ -209,20 +209,20 @@ fn internalBuildBigEpub() !void {
     for (chapter_names, chapters, 0..) |cname, cbody, idx| {
         if (idx > 0 and idx - 1 < filler_names.len) {
             const off = (idx - 1) * filler_chunk;
-            try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, filler_names[idx - 1], @ptrCast(&s_filler[off]), filler_chunk, k_mz_no_compression));
+            try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, filler_names[idx - 1], @ptrCast(&s_filler[off]), filler_chunk, k_mz_no_compression));
         }
-        try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, cname, cbody.ptr, cbody.len, k_mz_default_compression));
+        try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, cname, cbody.ptr, cbody.len, k_mz_default_compression));
     }
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(k_mz_true, mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz > k_st_filler_bytes and hsz <= s_arc.len);
     const src: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_arc[0..hsz], src[0..hsz]);
     s_arc_size = hsz;
-    mz_free(heap);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(heap);
+    _ = fw_zip_writer_end(&zip);
 }
 
 const StreamedCompilerStorage = struct {

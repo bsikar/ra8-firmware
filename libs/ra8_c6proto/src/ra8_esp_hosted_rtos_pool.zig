@@ -192,7 +192,7 @@ fn hMemcpy(dest_opt: ?*anyopaque, src_opt: ?*const anyopaque, size: u32) callcon
     return dest;
 }
 
-fn hMemset(buf_opt: ?*anyopaque, val: c_int, len: usize) callconv(.c) ?*anyopaque {
+fn hMemset(buf_opt: ?*anyopaque, val: i32, len: usize) callconv(.c) ?*anyopaque {
     const buf = buf_opt orelse return null;
     const b: [*]u8 = @ptrCast(buf);
     @memset(b[0..len], @truncate(@as(u32, @bitCast(val))));
@@ -276,7 +276,7 @@ fn hCreateQueue(qnum_elem: u32, qitem_size: u32) callconv(.c) ?*anyopaque {
     return null;
 }
 
-fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: c_int) callconv(.c) c_int {
+fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     const item = item_opt orelse return abi.RET_INVALID;
     const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout));
@@ -288,7 +288,7 @@ fn hQueueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: c_int) 
     return if (rc == tx.TX_QUEUE_FULL) abi.RET_FAIL_TIMEOUT else abi.RET_FAIL;
 }
 
-fn hDequeueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: c_int) callconv(.c) c_int {
+fn hDequeueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: i32) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     const item = item_opt orelse return abi.RET_INVALID;
     const ticks: tx.ULONG = @intCast(abi.priv_ra8_esp_hosted_rtos_ms_to_ticks(timeout));
@@ -300,21 +300,21 @@ fn hDequeueItem(queue_handle: ?*anyopaque, item_opt: ?*anyopaque, timeout: c_int
     return if (rc == tx.TX_QUEUE_EMPTY) abi.RET_FAIL_TIMEOUT else abi.RET_FAIL;
 }
 
-fn hQueueMsgWaiting(queue_handle: ?*anyopaque) callconv(.c) c_int {
+fn hQueueMsgWaiting(queue_handle: ?*anyopaque) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     return @intCast(slot.enqueued);
 }
 
-fn hResetQueue(queue_handle: ?*anyopaque) callconv(.c) c_int {
+fn hResetQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
     if (tx.queueFlush(&slot.cb) != tx.TX_SUCCESS) return abi.RET_FAIL;
     slot.enqueued = 0;
     return abi.RET_OK;
 }
 
-fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) c_int {
+fn hDestroyQueue(queue_handle: ?*anyopaque) callconv(.c) i32 {
     const slot = findQueueSlot(queue_handle) orelse return abi.RET_INVALID;
-    var rc: c_int = abi.RET_OK;
+    var rc: i32 = abi.RET_OK;
     if (tx.queueDelete(&slot.cb) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     if (tx.byteRelease(slot.storage) != tx.TX_SUCCESS) rc = abi.RET_FAIL;
     slot.storage = null;

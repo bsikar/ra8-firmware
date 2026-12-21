@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_err_to_str.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 test "hardware category strings" {
     try std.testing.expectEqualStrings("hw_init_failed", std.mem.span(c.ra8_err_to_str(c.k_ra8_err_hw_init_failed)));

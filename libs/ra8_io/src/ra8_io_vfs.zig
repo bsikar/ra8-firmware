@@ -114,7 +114,7 @@ var dbg_stores_from_auto: u32 = 0;
 var dbg_caller: u8 = 0;
 var dbg_stage: u8 = 0;
 var dbg_found_fmt: usize = 0;
-var dbg_mount_rc: c_int = -999;
+var dbg_mount_rc: i32 = -999;
 var dbg_after_in_use: u8 = 0;
 var dbg_after_name0: u8 = 0;
 

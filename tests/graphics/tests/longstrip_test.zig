@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_longstrip.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 
 const k_t_ftr_off_magic: usize = 12;
 const k_band_index_poison: u16 = 0xFF;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/graphics/src/test_ra8_vin_mcdc.c`.
 
 const std = @import("std");
-const c = @import("graphics_test_compat");
+const c = @import("graphics_api");
 const hal_vin = @import("ra8_hal_ext").vin(c);
 const vin_util = @import("vin_test_util.zig").forC(c);
 

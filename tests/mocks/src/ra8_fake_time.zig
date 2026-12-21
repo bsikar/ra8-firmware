@@ -3,7 +3,7 @@
 
 //! Host-test deterministic time source implementation.
 
-const c = @import("mocks_src_compat");
+const c = @import("mocks_src_api");
 
 const fake_time_cpu_hz: u32 = 1_000_000;
 

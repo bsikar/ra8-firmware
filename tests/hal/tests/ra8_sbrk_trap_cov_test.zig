@@ -5,7 +5,7 @@
 
 const builtin = @import("builtin");
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 const fw_core = @import("fw_core");
 
 const TrapMode = enum(u8) {
@@ -14,9 +14,9 @@ const TrapMode = enum(u8) {
 };
 
 const k_sbrk_incr: isize = 32;
-const k_child_returned: c_int = 43;
-const k_death_watchdog_s: c_uint = 10;
-const k_pr_set_dumpable: c_int = 4;
+const k_child_returned: i32 = 43;
+const k_death_watchdog_s: u32 = 10;
+const k_pr_set_dumpable: i32 = 4;
 
 var s_trap_mode: TrapMode = .die;
 var s_pipe_wr: std.posix.fd_t = -1;

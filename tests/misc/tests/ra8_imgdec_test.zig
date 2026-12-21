@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_imgdec.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_flash_img_compat");
+const c = @import("misc_flash_img_api");
 
 const Spy = struct {
     caps: c.fw_imgdec_caps_t = std.mem.zeroes(c.fw_imgdec_caps_t),

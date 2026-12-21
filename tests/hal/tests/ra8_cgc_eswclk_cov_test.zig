@@ -4,7 +4,7 @@
 //! Coverage-raising tests for ra8_cgc_eswclk.c.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_cgc_divider_settings: u16 = 255;
 const k_eswclk_wait_first: u32 = 0;

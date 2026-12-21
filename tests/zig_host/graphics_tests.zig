@@ -53,23 +53,23 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     if (!wanted_any) return 0;
 
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const ui_common_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    ui_common_compat_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    ui_common_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
+    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const graphics_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/graphics_test_compat.zig"),
+    const graphics_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/graphics_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    graphics_compat_mod.addImport("ui_common_compat", ui_common_compat_mod);
-    graphics_compat_mod.addImport("soc_ra8", soc_ra8_mod);
-    graphics_compat_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    graphics_compat_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
+    graphics_api_mod.addImport("host_common_api", host_common_api_mod);
+    graphics_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    graphics_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
+    graphics_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
@@ -89,7 +89,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("graphics_test_compat", graphics_compat_mod);
+        test_mod.addImport("graphics_api", graphics_api_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 

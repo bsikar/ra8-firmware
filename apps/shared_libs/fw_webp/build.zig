@@ -40,10 +40,10 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     webp_mod.addImport("fw_imgdec", imgdec_mod);
-    const arch_lib = b.dependency("ra8_arch", .{
+    const arch_lib = b.dependency("fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,
-    }).artifact("ra8_arch");
+    }).artifact("fw_arch_armv8m");
     const mem_lib = b.dependency("fw_mem", .{
         .target = target,
         .optimize = optimize,

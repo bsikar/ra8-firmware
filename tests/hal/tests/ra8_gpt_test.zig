@@ -4,7 +4,7 @@
 //! Unit tests for ra8_gpt (General PWM Timer).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_channel_valid: u8 = 0;
 const k_channel_middle: u8 = 7;

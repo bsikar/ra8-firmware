@@ -53,7 +53,7 @@ test "adversarial book: deeply nested HTML (500 and 2000 levels) never crashes a
 
     // Subsequent normal book chapter parses cleanly with exact reset state.
     const normal = "<p>clean recovery</p>";
-    try testing.expectEqual(@as(c_int, 0), abi.reflow_parse_xhtml(engine, normal.ptr, normal.len));
+    try testing.expectEqual(@as(i32, 0), abi.reflow_parse_xhtml(engine, normal.ptr, normal.len));
     try testing.expectEqualStrings("clean recovery", engine.text_pool[0..engine.text_pool_used]);
 }
 
@@ -134,7 +134,7 @@ test "adversarial book: token-pool, text-pool, and link-table saturation recover
 
     // Recovery after saturation: clean parse resets every counter.
     const ok = "<p>ok</p>";
-    try testing.expectEqual(@as(c_int, 0), abi.reflow_parse_xhtml(engine, ok.ptr, ok.len));
+    try testing.expectEqual(@as(i32, 0), abi.reflow_parse_xhtml(engine, ok.ptr, ok.len));
     try testing.expectEqualStrings("ok", engine.text_pool[0..engine.text_pool_used]);
 }
 

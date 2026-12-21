@@ -25,18 +25,18 @@ const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
 const compress = @import("fw_compress");
 
-const k_ra8_fs_mode_read: c_int = fw_fs.mode_read;
-const k_ra8_fs_mode_write: c_int = fw_fs.mode_write;
+const k_ra8_fs_mode_read: i32 = fw_fs.mode_read;
+const k_ra8_fs_mode_write: i32 = fw_fs.mode_write;
 const ra8_fs_file_t = fw_fs.File;
 
-inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: i32, out_file: ?*?*ra8_fs_file_t) ra8_err_t {
     return ra8_io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
 }
 const ra8_fs_close = fw_fs.abi.ra8_fs_close;
-inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) ra8_err_t {
+inline fn ra8_fs_read(file: ?*ra8_fs_file_t, buf: ?[*]u8, max_len: u32, got_len: ?*u32) ra8_err_t {
     return fw_fs.abi.ra8_fs_read(file, buf, @intCast(max_len), @ptrCast(got_len));
 }
-inline fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: c_uint) ra8_err_t {
+inline fn ra8_fs_write(file: ?*ra8_fs_file_t, buf: ?[*]const u8, len: u32) ra8_err_t {
     return fw_fs.abi.ra8_fs_write(file, buf, @intCast(len));
 }
 const fw_compress = compress.abi.fw_compress;
@@ -123,7 +123,7 @@ fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: 
     if (oerr != k_ra8_ok) {
         return oerr;
     }
-    var blob_len: c_uint = 0;
+    var blob_len: u32 = 0;
     const rerr = ra8_fs_read(f, blob_buf, blob_cap, &blob_len);
     const cerr = ra8_fs_close(f);
     if (rerr != k_ra8_ok) {

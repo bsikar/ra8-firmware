@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_smbus_cov.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 const soc = @import("soc_ra8");
 
 const k_t_byte_unset: u8 = 0xFF;
@@ -25,7 +25,7 @@ fn bindBus(out: *c.ra8_i2c_bus_ops_t) !void {
         .pclka_hz = 60000000,
     };
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_i3c_init(0, &iic_cfg));
-    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c_compat(&s_bus, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_bind_i3c(&s_bus, 0));
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_io_i2c_bus_as_ops(&s_bus, out));
 }
 

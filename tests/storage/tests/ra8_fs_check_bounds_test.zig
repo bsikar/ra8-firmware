@@ -4,7 +4,7 @@
 //! Exact-bound, truncation, and transactional filesystem-check vectors.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const fs = @import("fw_fs");
 const fmt_fix = @import("test_ra8_fs_format_fixture.zig").forC(c);
 const chk_util = @import("test_ra8_fs_check_util.zig").forC(c);

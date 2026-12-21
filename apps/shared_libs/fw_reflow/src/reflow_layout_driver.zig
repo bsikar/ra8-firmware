@@ -50,17 +50,17 @@ const k_reflow_tag_table: u8 = 20;
 const k_reflow_style_normal: u8 = 0;
 const k_reflow_align_left: u8 = 0;
 
-const k_ra8_ok: c_int = 0;
-const k_ra8_err_no_mem: c_int = 0x102;
-const k_ra8_err_invalid_arg: c_int = 0x103;
-const k_ra8_err_invalid_state: c_int = 0x104;
-const k_ra8_err_invalid_size: c_int = 0x105;
-const k_ra8_err_not_supported: c_int = 0x107;
-const k_ra8_err_not_initialized: c_int = 0x10F;
-const k_ra8_err_null_ptr: c_int = 0x504;
+const k_ra8_ok: i32 = 0;
+const k_ra8_err_no_mem: i32 = 0x102;
+const k_ra8_err_invalid_arg: i32 = 0x103;
+const k_ra8_err_invalid_state: i32 = 0x104;
+const k_ra8_err_invalid_size: i32 = 0x105;
+const k_ra8_err_not_supported: i32 = 0x107;
+const k_ra8_err_not_initialized: i32 = 0x10F;
+const k_ra8_err_null_ptr: i32 = 0x504;
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_init_font(info: *StbttFontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
 extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
 /// Stack storage for one `stbtt_fontinfo`: the mirror from
@@ -92,8 +92,8 @@ fn init_layout_faces(engine: *const ReflowEngine, default_font: *const FontInfo,
             count += 1;
             continue;
         };
-        const off = stbtt_GetFontOffsetForIndex(blob, 0);
-        if (off >= 0 and stbtt_InitFont(font_ptr(&s_layout_faces[count]), blob, @intCast(reg.len), off) != 0) {
+        const off = fw_ttf_get_font_offset(blob, 0);
+        if (off >= 0 and fw_ttf_init_font(font_ptr(&s_layout_faces[count]), blob, @intCast(reg.len), off) != 0) {
             out_faces[count] = .{ .font = &s_layout_faces[count], .data = blob[0..reg.len] };
         } else {
             s_layout_faces[count] = default_font.*;
@@ -115,7 +115,7 @@ fn dir_from_meta(meta: u16) bidi.BaseDir {
 /// Run one pass over the token stream populating engine.glyphs[] and
 /// engine.pages[]: <table> ranges go to the table grid, complex/bidi runs
 /// go to the shaper, every other token to the line/page engine.
-fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) c_int {
+fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) i32 {
     var face_entries: [1 + k_reflow_max_faces]shape.FaceEntry = undefined;
     const def_fi: *const FontInfo = @ptrCast(@alignCast(font));
     const nfaces = init_layout_faces(engine, def_fi, &face_entries);
@@ -199,7 +199,7 @@ fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) c_i
 
 // Public API (declared in reflow) -- C linkage preserved.
 
-pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) c_int {
+pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) i32 {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -246,7 +246,7 @@ pub fn reflow_init(
     body_color: u32,
     link_color: u32,
     out_engine: ?*ReflowEngine,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     if ((font_data == null) or (out_engine == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -273,7 +273,7 @@ pub fn reflow_init(
     return k_ra8_ok;
 }
 
-pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) c_int {
+pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) i32 {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -296,7 +296,7 @@ pub fn reflow_set_image_loader(
     loader: ?ReflowLoaderFn,
     ctx: ?*anyopaque,
     arena: ?*anyopaque,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -309,7 +309,7 @@ pub fn reflow_set_image_loader(
     return k_ra8_ok;
 }
 
-pub fn reflow_set_css_loader(engine: ?*ReflowEngine, loader: ?ReflowLoaderFn, ctx: ?*anyopaque) callconv(.c) c_int {
+pub fn reflow_set_css_loader(engine: ?*ReflowEngine, loader: ?ReflowLoaderFn, ctx: ?*anyopaque) callconv(.c) i32 {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -326,7 +326,7 @@ pub fn reflow_layout_chapter(
     xhtml_buf: ?[*]const u8,
     xhtml_len: usize,
     out_total_pages: ?*u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     if ((engine == null) or (xhtml_buf == null) or (out_total_pages == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -356,7 +356,7 @@ pub fn reflow_layout_chapter(
     return k_ra8_ok;
 }
 
-pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) callconv(.c) c_int {
+pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) callconv(.c) i32 {
     if ((engine == null) or (out_count == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -367,7 +367,7 @@ pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) cal
     return k_ra8_ok;
 }
 
-pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.c) c_int {
+pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.c) i32 {
     if (engine == null) {
         return k_ra8_err_null_ptr;
     }
@@ -388,7 +388,7 @@ pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.
 }
 
 /// Implementation of `reflow_bind_font()` -- validate then swap.
-pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_len: usize) callconv(.c) c_int {
+pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_len: usize) callconv(.c) i32 {
     if ((engine == null) or (font_data == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -402,8 +402,8 @@ pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_le
     // Validate the blob BEFORE swapping; on failure the current face is kept
     // (graceful degradation). The probe fontinfo is a stack temporary -- the
     // layout / render paths re-init their own per-call fontinfo from font_data.
-    const offset = stbtt_GetFontOffsetForIndex(font_data.?, 0);
-    // Bound-check the sfnt table directory before stbtt_InitFont walks it: the
+    const offset = fw_ttf_get_font_offset(font_data.?, 0);
+    // Bound-check the sfnt table directory before fw_ttf_init_font walks it: the
     // @font-face bytes are attacker-controlled and stb_truetype reads the
     // directory with no length check. A non-sfnt blob (offset < 0) is
     // left to the existing decision below.
@@ -413,7 +413,7 @@ pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_le
         }
     }
     var probe = std.mem.zeroes(FontInfo);
-    if ((offset < 0) or (stbtt_InitFont(font_ptr(&probe), font_data.?, @intCast(font_len), offset) == 0)) {
+    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), font_data.?, @intCast(font_len), offset) == 0)) {
         return k_ra8_err_not_supported;
     }
 
@@ -436,7 +436,7 @@ pub fn reflow_register_face(
     css_face_idx: u8,
     blob: ?[*]const u8,
     len: usize,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     if ((engine == null) or (blob == null)) {
         return k_ra8_err_null_ptr;
     }
@@ -452,8 +452,8 @@ pub fn reflow_register_face(
     // Validate the blob before recording it; a bad face is rejected so layout falls
     // back to the default face (graceful degradation). The probe is a stack
     // temporary -- the render pass re-inits its own per-face fontinfo.
-    const offset = stbtt_GetFontOffsetForIndex(blob.?, 0);
-    // Bound-check the sfnt table directory before stbtt_InitFont walks it: the
+    const offset = fw_ttf_get_font_offset(blob.?, 0);
+    // Bound-check the sfnt table directory before fw_ttf_init_font walks it: the
     // @font-face bytes are attacker-controlled and stb_truetype reads the
     // directory with no length check. A non-sfnt blob (offset < 0) is
     // left to the existing decision below.
@@ -463,7 +463,7 @@ pub fn reflow_register_face(
         }
     }
     var probe = std.mem.zeroes(FontInfo);
-    if ((offset < 0) or (stbtt_InitFont(font_ptr(&probe), blob.?, @intCast(len), offset) == 0)) {
+    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), blob.?, @intCast(len), offset) == 0)) {
         return k_ra8_err_not_supported;
     }
     const face = &engine.?.faces[engine.?.face_count];

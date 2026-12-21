@@ -4,7 +4,7 @@
 //! Unit tests for the MIPI D-PHY lane / clock / PLL setters + MC/DC vectors.
 
 const std = @import("std");
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 const k_t_nmul_below_min: u16 = 40;
 const k_t_nmul_low: u16 = 100;

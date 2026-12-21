@@ -5,7 +5,7 @@
 
 const fw_core = @import("fw_core");
 const fw_c6link = @import("fw_c6link");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 const common = @import("nx_ether_common");
 
 extern fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool;

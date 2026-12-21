@@ -4,7 +4,7 @@
 //! Unit tests for ra8_ipc.c (Inter-Processor Communication driver).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ipc_ch_unset: u8 = 0xFF;
 const k_ra8_ipc_test_ch_first: u8 = 0;

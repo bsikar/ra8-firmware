@@ -5,7 +5,7 @@
 //! Replays the SEGGER RTT control-block initialisation and ring-buffer write logic.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_rtt_read_offset: u32 = 5;
 const k_test_rtt_buf_bytes: u32 = 16;

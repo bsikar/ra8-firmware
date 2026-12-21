@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_decomp_retrofit.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 extern fn priv_epub_zip_guard_archive(zip: ?*anyopaque) callconv(.c) c.ra8_err_t;
 extern fn priv_epub_zip_guard_entry(st: ?*const anyopaque) callconv(.c) c.ra8_err_t;
@@ -75,7 +75,7 @@ fn internalComicOpen(comic: *c.comic_t) c.ra8_err_t {
 
 fn internalBuildZip(n: u32, prefix: u8, suffix: ?[]const u8) !void {
     var zip = std.mem.zeroes(c.mz_zip_archive);
-    try std.testing.expectEqual(c.MZ_TRUE, c.mz_zip_writer_init_heap(&zip, 0, 0));
+    try std.testing.expectEqual(c.MZ_TRUE, c.fw_zip_writer_init_heap(&zip, 0, 0));
     var name: [32]u8 = @splat(0);
     for (0..n) |idx| {
         const i: u32 = @intCast(idx);
@@ -93,18 +93,18 @@ fn internalBuildZip(n: u32, prefix: u8, suffix: ?[]const u8) !void {
         }
         try std.testing.expectEqual(
             c.MZ_TRUE,
-            c.mz_zip_writer_add_mem(&zip, &name, "x", 1, c.MZ_NO_COMPRESSION),
+            c.fw_zip_writer_add_mem(&zip, &name, "x", 1, c.MZ_NO_COMPRESSION),
         );
     }
     var buf: ?*anyopaque = null;
     var blen: usize = 0;
-    try std.testing.expectEqual(c.MZ_TRUE, c.mz_zip_writer_finalize_heap_archive(&zip, &buf, &blen));
+    try std.testing.expectEqual(c.MZ_TRUE, c.fw_zip_writer_finalize_heap_archive(&zip, &buf, &blen));
     try std.testing.expect(blen <= s_arc.len);
     const src: [*]const u8 = @ptrCast(buf.?);
     @memcpy(s_arc[0..blen], src[0..blen]);
     s_arc_len = blen;
-    c.mz_free(buf);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(buf);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn internalLieSizes(name: []const u8, comp: u32, uncomp: u32) !void {
@@ -179,9 +179,9 @@ test "retrofit: epub ZIP guard units" {
 
     try internalBuildZip(4, 'e', null);
     var zip = std.mem.zeroes(c.mz_zip_archive);
-    try std.testing.expectEqual(c.MZ_TRUE, c.mz_zip_reader_init_mem(&zip, &s_arc, s_arc_len, 0));
+    try std.testing.expectEqual(c.MZ_TRUE, c.fw_zip_reader_init_mem(&zip, &s_arc, s_arc_len, 0));
     try std.testing.expectEqual(c.k_ra8_ok, priv_epub_zip_guard_archive(&zip));
-    _ = c.mz_zip_reader_end(&zip);
+    _ = c.fw_zip_reader_end(&zip);
 }
 
 test "retrofit: epub open rejects entry flood" {

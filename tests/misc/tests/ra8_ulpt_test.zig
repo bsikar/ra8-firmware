@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_ulpt.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 const soc = @import("soc_ra8");
 
 const k_t_ulptcr_all_ones: u8 = 0xFF;

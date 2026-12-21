@@ -43,20 +43,20 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const compat_specs = [_]struct { name: []const u8, mod_name: []const u8, arena: bool }{
-        .{ .name = "fw_ttf_stb", .mod_name = "stb_truetype_compat", .arena = false },
-        .{ .name = "fw_ttf_stb_arena", .mod_name = "stb_truetype_arena_compat", .arena = true },
+        .{ .name = "fw_ttf_font_api", .mod_name = "fw_ttf_font_api", .arena = false },
+        .{ .name = "fw_ttf_arena_api", .mod_name = "fw_ttf_arena_api", .arena = true },
     };
     for (compat_specs) |cspec| {
         const opts = b.addOptions();
         opts.addOption(bool, "use_arena", cspec.arena);
         const cmod = b.addModule(cspec.mod_name, .{
-            .root_source_file = b.path("src/stb_truetype_compat.zig"),
+            .root_source_file = b.path("src/font_api.zig"),
             .target = target,
             .optimize = optimize,
             .pic = true,
         });
         cmod.addImport("fw_ttf", ttf_mod);
-        cmod.addOptions("stb_compat_options", opts);
+        cmod.addOptions("font_api_options", opts);
         if (!cspec.arena and target.result.os.tag != .freestanding) cmod.link_libc = true;
         const clib = b.addLibrary(.{
             .name = cspec.name,
@@ -98,14 +98,14 @@ pub fn build(b: *std.Build) void {
     const arm_arena_opts = b.addOptions();
     arm_arena_opts.addOption(bool, "use_arena", true);
     const arm_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/stb_truetype_compat.zig"),
+        .root_source_file = b.path("src/font_api.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
     arm_compat_mod.addImport("fw_ttf", ttf_mod);
-    arm_compat_mod.addOptions("stb_compat_options", arm_arena_opts);
+    arm_compat_mod.addOptions("font_api_options", arm_arena_opts);
     const arm_compat_lib = b.addLibrary(.{
-        .name = "fw_ttf_stb_arena_m85",
+        .name = "fw_ttf_arena_api_m85",
         .linkage = .static,
         .root_module = arm_compat_mod,
     });

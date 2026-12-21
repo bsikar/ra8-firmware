@@ -53,7 +53,7 @@ extern fn ra8_i3c_peripheral_open(channel: u8, cfg: *const I3cPeripheralCfg) cal
 extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *I2cBus, channel: u8) callconv(.c) u16;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: *I2cBus, channel: u8) callconv(.c) u16;
 extern fn ra8_io_i2c_bus_transfer(bus: *const I2cBus, addr: u8, wr: [*]const u8, wr_len: u32, rd: [*]u8, rd_len: u32) callconv(.c) u16;
 
 var s_iic_bus: I2cBus = .{};
@@ -188,7 +188,7 @@ export fn main() callconv(.c) void {
     iicPrint(k_msg_boot);
     const iic_cfg = I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_iic_bus_hz, .pclka_hz = pclka_hz };
     if (ra8_i3c_init(k_iic_channel, &iic_cfg) != k_ra8_ok) iicPanicHalt(k_msg_open);
-    if (ra8_io_i2c_bus_bind_i3c_compat(&s_iic_bus, k_iic_channel) != k_ra8_ok) iicPanicHalt(k_msg_open);
+    if (ra8_io_i2c_bus_bind_i3c(&s_iic_bus, k_iic_channel) != k_ra8_ok) iicPanicHalt(k_msg_open);
     var id0: u8 = 0;
     const ctrl = controllerPhase(&id0);
     const periph = peripheralPhase();

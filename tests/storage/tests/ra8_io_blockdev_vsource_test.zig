@@ -4,7 +4,7 @@
 //! Unit tests for the block-device -> ra8_vsource read adapter.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const ra8_io = @import("ra8_io");
 
 const k_vsrc_pattern_stride: u32 = 13;

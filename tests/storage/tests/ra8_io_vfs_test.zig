@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_io VFS mount table and path router.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_byte_mask: u32 = 0xFF;
 const k_t_disk_blocks: u32 = 16384;

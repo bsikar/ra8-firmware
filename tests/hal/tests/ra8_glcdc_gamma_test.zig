@@ -4,7 +4,7 @@
 //! Unit tests for the GLCDC gamma correction API.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_test_ch_r: u8 = 0;
 const k_test_ch_g: u8 = 1;

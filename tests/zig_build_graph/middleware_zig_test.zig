@@ -37,14 +37,14 @@ test "a Zig source's object is named after its file, like the C ones" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const source: middleware.ZigSource = .{
-        .path = "libs/fw_rtos/src/tx_compat.zig",
+        .path = "libs/fw_rtos/src/runtime.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     };
     const name = try std.fmt.allocPrint(arena.allocator(), "{s}.o", .{std.fs.path.stem(source.path)});
-    try std.testing.expectEqualStrings("tx_compat.o", name);
+    try std.testing.expectEqualStrings("runtime.o", name);
 }
 
-test "rtos_tx_compat carries tx_compat.zig as a first-party Zig source" {
-    try std.testing.expectEqual(@as(usize, 1), middleware.rtos_tx_compat.zig_sources.len);
-    try std.testing.expectEqualStrings("libs/fw_rtos/src/tx_compat.zig", middleware.rtos_tx_compat.zig_sources[0].path);
+test "fw_rtos carries runtime.zig as a first-party Zig source" {
+    try std.testing.expectEqual(@as(usize, 1), middleware.fw_rtos.zig_sources.len);
+    try std.testing.expectEqualStrings("libs/fw_rtos/src/runtime.zig", middleware.fw_rtos.zig_sources[0].path);
 }

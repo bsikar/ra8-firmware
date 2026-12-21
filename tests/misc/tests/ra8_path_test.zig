@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_path.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 
 const k_path_test_cap: usize = 64;
 const k_path_test_tiny: usize = 5;

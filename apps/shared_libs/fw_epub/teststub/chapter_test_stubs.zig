@@ -20,27 +20,27 @@ const mz_zip_archive_file_stat = extern struct {
     m_uncomp_size: u64,
 };
 
-export var teststub_locate_miss_prefixed: c_int = 0;
-export var teststub_fail_stat: c_int = 0;
-export var teststub_fail_extract: c_int = 0;
-export var teststub_guard_result: c_int = 0;
+export var teststub_locate_miss_prefixed: i32 = 0;
+export var teststub_fail_stat: i32 = 0;
+export var teststub_fail_extract: i32 = 0;
+export var teststub_guard_result: i32 = 0;
 export var teststub_entry_uncomp: u64 = 16;
-export var teststub_font_offset: c_int = 0;
-export var teststub_fail_sfnt_dir: c_int = 0;
-export var teststub_fail_font_init: c_int = 0;
-export var teststub_box_x0: c_int = 0;
-export var teststub_box_y0: c_int = 0;
-export var teststub_box_x1: c_int = 8;
-export var teststub_box_y1: c_int = 16;
+export var teststub_font_offset: i32 = 0;
+export var teststub_fail_sfnt_dir: i32 = 0;
+export var teststub_fail_font_init: i32 = 0;
+export var teststub_box_x0: i32 = 0;
+export var teststub_box_y0: i32 = 0;
+export var teststub_box_x1: i32 = 8;
+export var teststub_box_y1: i32 = 16;
 
 var capture_located_prefixed: [256]u8 = @splat(0);
 var capture_located_bare: [256]u8 = @splat(0);
 var capture_extract_buf: [512]u8 = @splat(0);
 var capture_extract_len: usize = 0;
-var capture_locate_calls: c_int = 0;
+var capture_locate_calls: i32 = 0;
 var capture_scale: f32 = 0.0;
-var capture_make_stride: c_int = 0;
-var capture_make_codepoint: c_int = 0;
+var capture_make_stride: i32 = 0;
+var capture_make_codepoint: i32 = 0;
 
 export fn teststub_reset() callconv(.c) void {
     capture_located_prefixed[0] = 0;
@@ -69,7 +69,7 @@ export fn teststub_extract_len() callconv(.c) usize {
     return capture_extract_len;
 }
 
-export fn teststub_locate_calls() callconv(.c) c_int {
+export fn teststub_locate_calls() callconv(.c) i32 {
     return capture_locate_calls;
 }
 
@@ -77,15 +77,15 @@ export fn teststub_scale() callconv(.c) f32 {
     return capture_scale;
 }
 
-export fn teststub_make_stride() callconv(.c) c_int {
+export fn teststub_make_stride() callconv(.c) i32 {
     return capture_make_stride;
 }
 
-export fn teststub_make_codepoint() callconv(.c) c_int {
+export fn teststub_make_codepoint() callconv(.c) i32 {
     return capture_make_codepoint;
 }
 
-export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: c_uint) callconv(.c) c_int {
+export fn fw_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: u32) callconv(.c) i32 {
     _ = zip;
     _ = comment;
     _ = flags;
@@ -104,7 +104,7 @@ export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comm
     return if (capture_locate_calls == 1) 2 else 3;
 }
 
-export fn mz_zip_reader_file_stat(zip: ?*anyopaque, index: c_uint, stat: ?*mz_zip_archive_file_stat) callconv(.c) c_int {
+export fn fw_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_archive_file_stat) callconv(.c) i32 {
     _ = zip;
     if (teststub_fail_stat != 0) return 0;
     const s = stat.?;
@@ -119,7 +119,7 @@ export fn priv_epub_zip_guard_entry(stat: ?*const mz_zip_archive_file_stat) call
     return @intCast(teststub_guard_result);
 }
 
-export fn mz_zip_reader_extract_to_mem(zip: ?*anyopaque, index: c_uint, buf: ?*anyopaque, len: usize, flags: c_uint) callconv(.c) c_int {
+export fn fw_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyopaque, len: usize, flags: u32) callconv(.c) i32 {
     _ = zip;
     _ = index;
     _ = flags;
@@ -132,13 +132,13 @@ export fn mz_zip_reader_extract_to_mem(zip: ?*anyopaque, index: c_uint, buf: ?*a
     return 1;
 }
 
-export fn stbtt_GetFontOffsetForIndex(data: ?[*]const u8, index: c_int) callconv(.c) c_int {
+export fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32 {
     _ = data;
     _ = index;
     return teststub_font_offset;
 }
 
-export fn stbtt_InitFont(info: ?*anyopaque, data: ?[*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int {
+export fn fw_ttf_init_font(info: ?*anyopaque, data: ?[*]const u8, data_size: i32, offset: i32) callconv(.c) i32 {
     _ = info;
     _ = data;
     _ = data_size;
@@ -146,28 +146,28 @@ export fn stbtt_InitFont(info: ?*anyopaque, data: ?[*]const u8, data_size: c_int
     return if (teststub_fail_font_init != 0) 0 else 1;
 }
 
-export fn ra8_stbtt_sfnt_dir_in_bounds(data: ?[*]const u8, len: usize, fontstart: c_uint) callconv(.c) c_int {
+export fn ra8_stbtt_sfnt_dir_in_bounds(data: ?[*]const u8, len: usize, fontstart: u32) callconv(.c) i32 {
     _ = data;
     _ = len;
     _ = fontstart;
     return if (teststub_fail_sfnt_dir != 0) 0 else 1;
 }
 
-export fn stbtt_ScaleForPixelHeight(info: ?*const anyopaque, height: f32) callconv(.c) f32 {
+export fn fw_ttf_scale_for_pixel_height(info: ?*const anyopaque, height: f32) callconv(.c) f32 {
     _ = info;
     capture_scale = height;
     return height / 32.0;
 }
 
-export fn stbtt_GetCodepointBitmapBox(
+export fn fw_ttf_get_codepoint_bitmap_box(
     info: ?*const anyopaque,
-    codepoint: c_int,
+    codepoint: i32,
     xs: f32,
     ys: f32,
-    ix0: ?*c_int,
-    iy0: ?*c_int,
-    ix1: ?*c_int,
-    iy1: ?*c_int,
+    ix0: ?*i32,
+    iy0: ?*i32,
+    ix1: ?*i32,
+    iy1: ?*i32,
 ) callconv(.c) void {
     _ = info;
     _ = codepoint;
@@ -179,15 +179,15 @@ export fn stbtt_GetCodepointBitmapBox(
     iy1.?.* = teststub_box_y1;
 }
 
-export fn stbtt_MakeCodepointBitmap(
+export fn fw_ttf_make_codepoint_bitmap(
     info: ?*const anyopaque,
     output: ?[*]u8,
-    w: c_int,
-    h: c_int,
-    stride: c_int,
+    w: i32,
+    h: i32,
+    stride: i32,
     xs: f32,
     ys: f32,
-    codepoint: c_int,
+    codepoint: i32,
 ) callconv(.c) void {
     _ = info;
     _ = xs;

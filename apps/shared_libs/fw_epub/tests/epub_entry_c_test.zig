@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("epub_test_compat");
+const c = @import("epub_test_api");
 const epub = @import("fw_epub");
 
 const k_epub_reread_poison: usize = 123;
@@ -79,42 +79,42 @@ fn fillSources() void {
 fn buildArchive() !void {
     fillSources();
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_arc_cap));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_arc_cap));
     const mimetype = "application/epub+zip";
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "mimetype", mimetype.ptr, mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "mimetype", mimetype.ptr, mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf.ptr, s_opf.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf.ptr, s_opf.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", s_chapter.ptr, s_chapter.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", s_chapter.ptr, s_chapter.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/big.dat", &s_big, k_big_bytes, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/big.dat", &s_big, k_big_bytes, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/page.raw", &s_raw, k_raw_bytes, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/page.raw", &s_raw, k_raw_bytes, @intCast(c.MZ_NO_COMPRESSION)),
     );
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz <= k_arc_cap);
     const heap_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_archive[0..hsz], heap_bytes[0..hsz]);
     s_archive_size = hsz;
-    c.mz_free(heap);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 const BufSrc = struct {
@@ -291,12 +291,12 @@ test "epub entry: argument + state guards" {
 
 fn localHeaderOfs(name: [:0]const u8) !usize {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_init_mem(&zip, &s_archive, s_archive_size, 0));
-    const idx = c.mz_zip_reader_locate_file(&zip, name.ptr, null, 0);
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_init_mem(&zip, &s_archive, s_archive_size, 0));
+    const idx = c.fw_zip_reader_locate_file(&zip, name.ptr, null, 0);
     try testing.expect(idx >= 0);
     var st: c.mz_zip_archive_file_stat = std.mem.zeroes(c.mz_zip_archive_file_stat);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_file_stat(&zip, @intCast(idx), &st));
-    _ = c.mz_zip_reader_end(&zip);
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_file_stat(&zip, @intCast(idx), &st));
+    _ = c.fw_zip_reader_end(&zip);
     return @intCast(st.m_local_header_ofs);
 }
 

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_io_spi_bus.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_periph_compat");
+const c = @import("misc_periph_api");
 const soc = @import("soc_ra8");
 
 const k_test_spi_b_ch: u8 = 0;

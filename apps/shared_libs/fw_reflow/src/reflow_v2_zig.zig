@@ -36,24 +36,24 @@ const k_v2_alpha_threshold: u8 = 64;
 const k_v2_underline_offset_px: i32 = 2;
 const k_v2_max_xhtml_dupe: usize = 128 * 1024;
 
-const k_ra8_ok: c_int = 0;
-const k_ra8_err_no_mem: c_int = 0x102;
-const k_ra8_err_invalid_arg: c_int = 0x103;
-const k_ra8_err_invalid_state: c_int = 0x104;
-const k_ra8_err_invalid_size: c_int = 0x105;
-const k_ra8_err_out_of_range: c_int = 0x208;
-const k_ra8_err_not_initialized: c_int = 0x10F;
-const k_ra8_err_null_ptr: c_int = 0x504;
+const k_ra8_ok: i32 = 0;
+const k_ra8_err_no_mem: i32 = 0x102;
+const k_ra8_err_invalid_arg: i32 = 0x103;
+const k_ra8_err_invalid_state: i32 = 0x104;
+const k_ra8_err_invalid_size: i32 = 0x105;
+const k_ra8_err_out_of_range: i32 = 0x208;
+const k_ra8_err_not_initialized: i32 = 0x10F;
+const k_ra8_err_null_ptr: i32 = 0x504;
 
-extern fn stbtt_GetFontOffsetForIndex(data: [*]const u8, index: c_int) callconv(.c) c_int;
-extern fn stbtt_InitFont(info: *StbttFontinfo, data: [*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
-extern fn stbtt_ScaleForPixelHeight(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
-extern fn stbtt_GetCodepointHMetrics(info: *const StbttFontinfo, codepoint: c_int, advance: *c_int, lsb: *c_int) callconv(.c) void;
-extern fn stbtt_GetCodepointBitmapBox(info: *const StbttFontinfo, codepoint: c_int, scale_x: f32, scale_y: f32, ix0: *c_int, iy0: *c_int, ix1: *c_int, iy1: *c_int) callconv(.c) void;
-extern fn stbtt_MakeCodepointBitmap(info: *const StbttFontinfo, output: [*]u8, out_w: c_int, out_h: c_int, out_stride: c_int, scale_x: f32, scale_y: f32, codepoint: c_int) callconv(.c) void;
+extern fn fw_ttf_get_font_offset(data: [*]const u8, index: i32) callconv(.c) i32;
+extern fn fw_ttf_init_font(info: *StbttFontinfo, data: [*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
+extern fn fw_ttf_scale_for_pixel_height(info: *const StbttFontinfo, height: f32) callconv(.c) f32;
+extern fn fw_ttf_get_codepoint_hmetrics(info: *const StbttFontinfo, codepoint: i32, advance: *i32, lsb: *i32) callconv(.c) void;
+extern fn fw_ttf_get_codepoint_bitmap_box(info: *const StbttFontinfo, codepoint: i32, scale_x: f32, scale_y: f32, ix0: *i32, iy0: *i32, ix1: *i32, iy1: *i32) callconv(.c) void;
+extern fn fw_ttf_make_codepoint_bitmap(info: *const StbttFontinfo, output: [*]u8, out_w: i32, out_h: i32, out_stride: i32, scale_x: f32, scale_y: f32, codepoint: i32) callconv(.c) void;
 extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
-extern fn fw_gfx_pixel(x: c_int, y: c_int, color: u32) callconv(.c) c_int;
+extern fn fw_gfx_pixel(x: i32, y: i32, color: u32) callconv(.c) i32;
 extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
 const ra8_img_probe_size = img_mod.ra8_img_probe_size;
 const ra8_svg_is_svg = svg_doc.ra8_svg_is_svg;
@@ -108,18 +108,18 @@ fn colorToArgb(c: zl.css.Color) u32 {
 fn initV2Font(engine: *const ReflowEngine, out_font: *FontInfo) bool {
     const data = engine.font_data orelse return false;
     if (engine.font_len < k_reflow_min_font_bytes) return false;
-    const off = stbtt_GetFontOffsetForIndex(data, 0);
+    const off = fw_ttf_get_font_offset(data, 0);
     if (off < 0) return false;
     if (!ra8_stbtt_sfnt_dir_in_bounds(data, engine.font_len, @intCast(off))) return false;
     const info: *StbttFontinfo = @ptrCast(out_font);
-    if (stbtt_InitFont(info, data, @intCast(engine.font_len), off) == 0) return false;
+    if (fw_ttf_init_font(info, data, @intCast(engine.font_len), off) == 0) return false;
     return true;
 }
 
-fn measureGlyphAdv(info: *const StbttFontinfo, scale: f32, cp: c_int) i32 {
-    var adv: c_int = 0;
-    var lsb: c_int = 0;
-    stbtt_GetCodepointHMetrics(info, cp, &adv, &lsb);
+fn measureGlyphAdv(info: *const StbttFontinfo, scale: f32, cp: i32) i32 {
+    var adv: i32 = 0;
+    var lsb: i32 = 0;
+    fw_ttf_get_codepoint_hmetrics(info, cp, &adv, &lsb);
     return @max(1, @as(i32, @intFromFloat(@round(@as(f32, @floatFromInt(adv)) * scale))));
 }
 
@@ -130,7 +130,7 @@ const FontMeasureCtx = struct {
         if (zl.bidi.isSoftHyphen(cp) or zl.bidi.isZeroWidthSpace(cp)) return 0;
         const self: *const FontMeasureCtx = @ptrCast(@alignCast(ctx_opt orelse return 1));
         const info: *const StbttFontinfo = @ptrCast(self.font);
-        const scale = stbtt_ScaleForPixelHeight(info, @floatFromInt(@max(font_px, 1)));
+        const scale = fw_ttf_scale_for_pixel_height(info, @floatFromInt(@max(font_px, 1)));
         const base = measureGlyphAdv(info, scale, @intCast(cp));
         return base + @as(i32, if (flags.bold and base > 0) 1 else 0);
     }
@@ -254,7 +254,7 @@ noinline fn syncEngineMetadata(engine: *ReflowEngine, dl: *const zl.DisplayList)
     }
 }
 
-fn runV2Layout(engine: *ReflowEngine) c_int {
+fn runV2Layout(engine: *ReflowEngine) i32 {
     const buf_ptr = engine.xhtml_buf orelse return k_ra8_err_invalid_state;
     if (engine.xhtml_len == 0) return k_ra8_err_invalid_size;
 
@@ -317,7 +317,7 @@ fn runV2Layout(engine: *ReflowEngine) c_int {
 fn renderTextOp(font: *const FontInfo, op: zl.display_list.PaintOp, ox: i32, oy: i32) void {
     const info: *const StbttFontinfo = @ptrCast(font);
     const px = @max(op.font_px, 1);
-    const scale = stbtt_ScaleForPixelHeight(info, @floatFromInt(px));
+    const scale = fw_ttf_scale_for_pixel_height(info, @floatFromInt(px));
     const col = colorToArgb(op.color);
     var pen_x = op.rect.x + ox;
     const base_y = op.baseline_y + oy;
@@ -331,17 +331,17 @@ fn renderTextOp(font: *const FontInfo, op: zl.display_list.PaintOp, ox: i32, oy:
 
         const adv_px = measureGlyphAdv(info, scale, @intCast(d.cp));
 
-        var ix0: c_int = 0;
-        var iy0: c_int = 0;
-        var ix1: c_int = 0;
-        var iy1: c_int = 0;
-        stbtt_GetCodepointBitmapBox(info, @intCast(d.cp), scale, scale, &ix0, &iy0, &ix1, &iy1);
+        var ix0: i32 = 0;
+        var iy0: i32 = 0;
+        var ix1: i32 = 0;
+        var iy1: i32 = 0;
+        fw_ttf_get_codepoint_bitmap_box(info, @intCast(d.cp), scale, scale, &ix0, &iy0, &ix1, &iy1);
         const bw = ix1 - ix0;
         const bh = iy1 - iy0;
         if (bw > 0 and bh > 0 and @as(usize, @intCast(bw)) <= k_v2_glyph_dim_max and @as(usize, @intCast(bh)) <= k_v2_glyph_dim_max) {
             const wu: usize = @intCast(bw);
             const hu: usize = @intCast(bh);
-            stbtt_MakeCodepointBitmap(info, &s_v2_glyph_mask, bw, bh, bw, scale, scale, @intCast(d.cp));
+            fw_ttf_make_codepoint_bitmap(info, &s_v2_glyph_mask, bw, bh, bw, scale, scale, @intCast(d.cp));
             var r: usize = 0;
             while (r < hu) : (r += 1) {
                 var c: usize = 0;
@@ -376,7 +376,7 @@ fn renderImageOp(engine: *const ReflowEngine, op: zl.display_list.PaintOp, ox: i
     _ = img_mod.ra8_img_decode_blit(@ptrCast(@alignCast(arena)), data.ptr, data.len, bx, by, op.rect.w, op.rect.h, null, null);
 }
 
-fn renderPageV2(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) c_int {
+fn renderPageV2(engine: *const ReflowEngine, page_idx: u32, ox: i32, oy: i32) i32 {
     if (engine.in_use == 0) return k_ra8_err_not_initialized;
     if (page_idx >= engine.page_count) return k_ra8_err_out_of_range;
     const hdr = stateHeaderConst(engine) orelse return k_ra8_ok;
@@ -425,7 +425,7 @@ pub fn reflow_init(
     body_color: u32,
     link_color: u32,
     out_engine: ?*ReflowEngine,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     if ((font_data == null) or (out_engine == null)) return k_ra8_err_null_ptr;
     const eng = out_engine.?;
     @memset(@as([*]u8, @ptrCast(eng))[0..@sizeOf(ReflowEngine)], 0);
@@ -448,7 +448,7 @@ pub fn reflow_init(
     return k_ra8_ok;
 }
 
-pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) c_int {
+pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     if (stateHeaderMut(eng)) |slot| {
@@ -473,7 +473,7 @@ pub fn reflow_layout_chapter(
     xhtml_buf: ?[*]const u8,
     xhtml_len: usize,
     out_total_pages: ?*u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     if ((xhtml_buf == null) or (out_total_pages == null)) return k_ra8_err_null_ptr;
@@ -487,7 +487,7 @@ pub fn reflow_layout_chapter(
     return k_ra8_ok;
 }
 
-pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) callconv(.c) c_int {
+pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     const out = out_count orelse return k_ra8_err_null_ptr;
@@ -495,7 +495,7 @@ pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) cal
     return k_ra8_ok;
 }
 
-pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.c) c_int {
+pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     if ((new_font_px < k_reflow_min_font_px) or (new_font_px > k_reflow_max_font_px)) {
@@ -506,7 +506,7 @@ pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.
     return runV2Layout(eng);
 }
 
-pub fn reflow_parse_xhtml(engine: ?*ReflowEngine, xhtml_buf: ?[*]const u8, xhtml_len: usize) callconv(.c) c_int {
+pub fn reflow_parse_xhtml(engine: ?*ReflowEngine, xhtml_buf: ?[*]const u8, xhtml_len: usize) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     if (xhtml_buf == null) return k_ra8_err_null_ptr;
@@ -516,19 +516,19 @@ pub fn reflow_parse_xhtml(engine: ?*ReflowEngine, xhtml_buf: ?[*]const u8, xhtml
     return k_ra8_ok;
 }
 
-pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) c_int {
+pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     if (eng.in_use == 0) return k_ra8_err_not_initialized;
     return runV2Layout(eng);
 }
 
-pub fn reflow_render_page(engine: ?*const ReflowEngine, page_idx: c_uint, framebuffer: ?*anyopaque) callconv(.c) c_int {
+pub fn reflow_render_page(engine: ?*const ReflowEngine, page_idx: u32, framebuffer: ?*anyopaque) callconv(.c) i32 {
     _ = framebuffer;
     const eng = engine orelse return k_ra8_err_null_ptr;
     return renderPageV2(eng, page_idx, 0, 0);
 }
 
-pub fn reflow_render_page_at(engine: ?*const ReflowEngine, page_idx: c_uint, origin_x: i32, origin_y: i32) callconv(.c) c_int {
+pub fn reflow_render_page_at(engine: ?*const ReflowEngine, page_idx: u32, origin_x: i32, origin_y: i32) callconv(.c) i32 {
     const eng = engine orelse return k_ra8_err_null_ptr;
     return renderPageV2(eng, page_idx, origin_x, origin_y);
 }

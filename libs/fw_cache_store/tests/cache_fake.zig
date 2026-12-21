@@ -39,11 +39,11 @@ pub fn For(comptime mount: type) type {
 
         pub var medium: [medium_sectors][sector_bytes]u8 = undefined;
         pub var present: [medium_sectors]bool = undefined;
-        pub var forced_read_rc: c_uint = 0;
-        pub var forced_write_rc: c_uint = 0;
-        pub var forced_release_rc: c_uint = 0;
-        pub var forced_format_rc: c_uint = 0;
-        pub var forced_open_rc: c_uint = 0;
+        pub var forced_read_rc: u32 = 0;
+        pub var forced_write_rc: u32 = 0;
+        pub var forced_release_rc: u32 = 0;
+        pub var forced_format_rc: u32 = 0;
+        pub var forced_open_rc: u32 = 0;
         pub var initialize_calls: u32 = 0;
         pub var driver_init_calls: u32 = 0;
 
@@ -61,17 +61,17 @@ pub fn For(comptime mount: type) type {
         pub var log_lines: u32 = 0;
 
         pub const Exports = struct {
-            export fn _lx_nor_flash_initialize() c_uint {
+            export fn fw_wl_nor_initialize() u32 {
                 initialize_calls += 1;
                 return 0;
             }
 
-            export fn _lx_nor_flash_format(
+            export fn fw_wl_nor_format(
                 flash: ?*anyopaque,
                 name: ?[*:0]u8,
                 driver_init: ?mount.NorInitFn,
                 driver_info: ?*anyopaque,
-            ) c_uint {
+            ) u32 {
                 _ = flash;
                 _ = name;
                 _ = driver_init;
@@ -81,22 +81,22 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn _lx_nor_flash_open(
+            export fn fw_wl_nor_open(
                 flash: ?*anyopaque,
                 name: ?[*:0]u8,
                 driver_init: ?mount.NorInitFn,
-            ) c_uint {
+            ) u32 {
                 _ = flash;
                 _ = name;
                 _ = driver_init;
                 return forced_open_rc;
             }
 
-            export fn _lx_nor_flash_sector_read(
+            export fn fw_wl_nor_sector_read(
                 flash: ?*anyopaque,
                 sector: c_ulong,
                 buffer: ?*anyopaque,
-            ) c_uint {
+            ) u32 {
                 _ = flash;
                 if (forced_read_rc != 0) return forced_read_rc;
                 const index: usize = @intCast(sector);
@@ -107,11 +107,11 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn _lx_nor_flash_sector_write(
+            export fn fw_wl_nor_sector_write(
                 flash: ?*anyopaque,
                 sector: c_ulong,
                 buffer: ?*anyopaque,
-            ) c_uint {
+            ) u32 {
                 _ = flash;
                 if (forced_write_rc != 0) return forced_write_rc;
                 const index: usize = @intCast(sector);
@@ -122,7 +122,7 @@ pub fn For(comptime mount: type) type {
                 return 0;
             }
 
-            export fn _lx_nor_flash_sector_release(flash: ?*anyopaque, sector: c_ulong) c_uint {
+            export fn fw_wl_nor_sector_release(flash: ?*anyopaque, sector: c_ulong) u32 {
                 _ = flash;
                 if (forced_release_rc != 0) return forced_release_rc;
                 const index: usize = @intCast(sector);
@@ -133,7 +133,7 @@ pub fn For(comptime mount: type) type {
 
             // The runtime half is compiled into this test binary through `mount.zig`'s
             // import of it, so its own externs need somewhere to land.
-            export fn _lx_nor_flash_close(flash: ?*anyopaque) c_uint {
+            export fn fw_wl_nor_close(flash: ?*anyopaque) u32 {
                 _ = flash;
                 return 0;
             }
@@ -154,7 +154,7 @@ pub fn For(comptime mount: type) type {
 
         // Fixtures
 
-        fn driverInit(flash: ?*anyopaque) callconv(.c) c_uint {
+        fn driverInit(flash: ?*anyopaque) callconv(.c) u32 {
             _ = flash;
             driver_init_calls += 1;
             return 0;

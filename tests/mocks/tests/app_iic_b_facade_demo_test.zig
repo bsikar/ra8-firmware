@@ -5,7 +5,7 @@
 //! examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 const ra8_io = @import("ra8_io");
 
 const k_i2c_mask_all: u8 = 0xFF;
@@ -82,7 +82,7 @@ test "iic_b_facade_demo: facade controller PRODUCT_ID transfer forwards" {
     try bringUpCtrl();
 
     var bus = std.mem.zeroes(c.ra8_io_i2c_bus_t);
-    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c_compat.ra8_io_i2c_bus_bind_i3c_compat(@ptrCast(&bus), k_t_channel));
+    try std.testing.expectEqual(c.k_ra8_ok, ra8_io.i2c_bus_i3c.ra8_io_i2c_bus_bind_i3c(@ptrCast(&bus), k_t_channel));
 
     const reg = c.i3c_i2c_regs(k_t_channel);
     reg.?.NTST = @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_tdbef0)) | @as(u32, @intCast(c.k_ra8_i3c_i2c_msk_ntst_rdbff0));

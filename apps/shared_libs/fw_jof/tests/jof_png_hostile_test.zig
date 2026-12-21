@@ -58,10 +58,10 @@ var s_src_len: usize = 0;
 var s_store_buf: [k_t_store_cap]u8 = @splat(0);
 var s_raw: [k_t_raw_cap]u8 = @splat(0);
 
-const k_mz_ok: c_int = 0;
+const k_mz_ok: i32 = 0;
 
-extern fn mz_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 var s_pull: t_pull_t = std.mem.zeroes(t_pull_t);
 var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
@@ -146,7 +146,7 @@ fn internalMakeZlib(w: u32, h: u32, filter: u8, out: []u8) !u32 {
         }
     }
     var zlen: c_ulong = k_t_zout_cap;
-    try testing.expectEqual(k_mz_ok, mz_compress(out.ptr, &zlen, &s_raw, @intCast(o)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(out.ptr, &zlen, &s_raw, @intCast(o)));
     return @intCast(zlen);
 }
 
@@ -367,7 +367,7 @@ test "png hostile: grid cap + pixel-path arena exhaustion" {
         }
     }
     var zl: c_ulong = s_zbig.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbig, &zl, &s_frame, @intCast(fo)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbig, &zl, &s_frame, @intCast(fo)));
     internalBeginPng(k_t_frame_dim, k_t_frame_dim, 0, 0, 0);
     internalPutChunk("IDAT", &s_zbig, @intCast(zl));
     internalPutChunk("IEND", null, 0);
@@ -456,7 +456,7 @@ fn internalDeflateStoredHeader(out: []u8, len: u16, final: bool) usize {
 }
 
 fn internalZlibAdlerTrailer(out: []u8, raw: usize) usize {
-    const adler = mz_adler32(mz_adler32(0, null, 0), &s_raw, @intCast(raw));
+    const adler = fw_deflate_adler32(fw_deflate_adler32(0, null, 0), &s_raw, @intCast(raw));
     out[0] = @truncate((adler >> k_t_be32_hi_shift) & k_t_byte_mask);
     out[1] = @truncate((adler >> 16) & k_t_byte_mask);
     out[2] = @truncate((adler >> 8) & k_t_byte_mask);
@@ -507,7 +507,7 @@ test "png hostile: partial-row + past-window IDAT residue" {
     o += 1;
     var z: [k_t_zout_cap]u8 = undefined;
     var zlen: c_ulong = k_t_zout_cap;
-    try testing.expectEqual(k_mz_ok, mz_compress(&z, &zlen, &s_raw, @intCast(o)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&z, &zlen, &s_raw, @intCast(o)));
     internalPutChunk("IDAT", &z, @intCast(zlen));
     internalPutChunk("IEND", null, 0);
     try testing.expectEqual(jt.k_ra8_err_validation_failed, internalCraftProduce(0));

@@ -8,24 +8,32 @@
 //! unchanged C ABI headers in `tests/mocks/inc/` and `tests/support/inc/`.
 
 const std = @import("std");
-pub fn createHalMocksCommonCompatModuleWithFwCore(
+pub fn createHalMocksApiModuleWithFwCore(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     fw_core_mod: *std.Build.Module,
 ) *std.Build.Module {
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const host_common_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    host_common_mod.addImport("fw_core", fw_core_mod);
+    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
     const common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/hal_mocks_common_compat.zig"),
+        .root_source_file = b.path("support/zig/hal_mocks_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     common_mod.addImport("fw_core", fw_core_mod);
     common_mod.addImport("soc_ra8", soc_ra8_mod);
+    common_mod.addImport("host_common_api", host_common_mod);
     return common_mod;
 }
 
-pub fn createHalMocksCommonCompatModule(
+pub fn createHalMocksApiModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
@@ -34,30 +42,30 @@ pub fn createHalMocksCommonCompatModule(
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    return createHalMocksCommonCompatModuleWithFwCore(b, target, optimize, fw_core_mod);
+    return createHalMocksApiModuleWithFwCore(b, target, optimize, fw_core_mod);
 }
 
-fn mocksSrcCompatModule(
+fn mocksSrcApiModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     c6proto: *std.Build.Dependency,
 ) *std.Build.Module {
-    const common_mod = createHalMocksCommonCompatModule(b, target, optimize);
+    const common_mod = createHalMocksApiModule(b, target, optimize);
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const rpc_types_mod = b.createModule(.{
-        .root_source_file = c6proto.path("src/rpc_compat_types.zig"),
+        .root_source_file = c6proto.path("src/rpc_types.zig"),
         .target = target,
         .optimize = optimize,
     });
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/mocks_src_compat.zig"),
+        .root_source_file = b.path("support/zig/mocks_src_api.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_mod.addImport("hal_mocks_common_compat", common_mod);
+    compat_mod.addImport("hal_mocks_api", common_mod);
     compat_mod.addImport("soc_ra8", soc_ra8_mod);
-    compat_mod.addImport("rpc_compat_types", rpc_types_mod);
+    compat_mod.addImport("rpc_types", rpc_types_mod);
     return compat_mod;
 }
 
@@ -74,7 +82,7 @@ pub fn buildTestMocksLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
+    mod.addImport("mocks_src_api", mocksSrcApiModule(b, target, optimize, c6proto));
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -104,7 +112,7 @@ pub fn buildFakeMmapObj(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
+    mod.addImport("mocks_src_api", mocksSrcApiModule(b, target, optimize, c6proto));
     mod.addImport("fake_mmap_options", opts.createModule());
     mod.pic = true;
 
@@ -172,7 +180,7 @@ pub fn buildC6ModelLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("mocks_src_compat", mocksSrcCompatModule(b, target, optimize, c6proto));
+    mod.addImport("mocks_src_api", mocksSrcApiModule(b, target, optimize, c6proto));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 
@@ -185,7 +193,7 @@ pub fn buildC6ModelLib(
     return lib;
 }
 
-fn supportCompatModule(
+fn supportApiModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
@@ -195,20 +203,20 @@ fn supportCompatModule(
         .optimize = optimize,
     }).module("fw_core");
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const ui_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ui_common_compat.zig"),
+    const host_common_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = target,
         .optimize = optimize,
     });
-    ui_common_mod.addImport("fw_core", fw_core_mod);
-    ui_common_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_mod.addImport("fw_core", fw_core_mod);
+    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/support_test_compat.zig"),
+        .root_source_file = b.path("support/zig/support_api.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_mod.addImport("ui_common_compat", ui_common_mod);
+    compat_mod.addImport("host_common_api", host_common_mod);
     return compat_mod;
 }
 
@@ -226,7 +234,7 @@ pub fn buildSupportC6linkModelLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
+    mod.addImport("support_api", supportApiModule(b, target, optimize));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
     mod.pic = true;
 
@@ -253,7 +261,7 @@ pub fn buildSupportFwOsLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
+    mod.addImport("support_api", supportApiModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{
@@ -279,7 +287,7 @@ pub fn buildSupportFwIfFsLib(
         .link_libc = true,
         .sanitize_c = .off,
     });
-    mod.addImport("support_test_compat", supportCompatModule(b, target, optimize));
+    mod.addImport("support_api", supportApiModule(b, target, optimize));
     mod.pic = true;
 
     const lib = b.addLibrary(.{

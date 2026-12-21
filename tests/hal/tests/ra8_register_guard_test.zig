@@ -3,7 +3,7 @@
 //!
 //! Unit tests for register guard nesting semantics.
 
-const c = @import("hal_part2_compat");
+const c = @import("hal_part2_api");
 
 test "register guard enter and exit compiles" {
     var guard: c.ra8_register_guard_t = .{};

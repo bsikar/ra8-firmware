@@ -6,7 +6,7 @@
 //! behavior, failure propagation, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 
 const k_t_bmreq_class_out: u8 = 0x21;
 const k_t_bmreq_class_in: u8 = 0xA2;
@@ -85,11 +85,11 @@ test "ra8_usb_paud_init rejects bogus speed" {
 }
 
 test "Audio class request codes match USB Audio 1.0 spec sec A.9" {
-    try std.testing.expectEqual(@as(c_int, 0x01), c.k_ra8_paud_req_set_cur);
-    try std.testing.expectEqual(@as(c_int, 0x81), c.k_ra8_paud_req_get_cur);
-    try std.testing.expectEqual(@as(c_int, 0x82), c.k_ra8_paud_req_get_min);
-    try std.testing.expectEqual(@as(c_int, 0x83), c.k_ra8_paud_req_get_max);
-    try std.testing.expectEqual(@as(c_int, 0xFF), c.k_ra8_paud_req_get_stat);
+    try std.testing.expectEqual(@as(i32, 0x01), c.k_ra8_paud_req_set_cur);
+    try std.testing.expectEqual(@as(i32, 0x81), c.k_ra8_paud_req_get_cur);
+    try std.testing.expectEqual(@as(i32, 0x82), c.k_ra8_paud_req_get_min);
+    try std.testing.expectEqual(@as(i32, 0x83), c.k_ra8_paud_req_get_max);
+    try std.testing.expectEqual(@as(i32, 0xFF), c.k_ra8_paud_req_get_stat);
 }
 
 test "PAUD API rejects calls before init" {

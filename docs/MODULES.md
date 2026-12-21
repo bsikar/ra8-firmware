@@ -10,7 +10,7 @@ under `apps/shared_libs/third_party/`) and are documented as SOUP under [`docs/S
 
 ## In-tree Zig module composition
 
-All first-party Zig packages (`libs/ra8_soc`, `libs/arch_armv8m`, `libs/ra8_posix`,
+All first-party Zig packages (`libs/ra8_soc`, `libs/fw_arch_armv8m`, `libs/ra8_posix`,
 `libs/ra8_*`, `libs/fw_*`, `libs/if*`, `apps/shared_libs/*`) live strictly in-tree
 inside `bsikar/ra8-firmware` (0 first-party `.c`/`.h` files), wired by path
 dependencies in `build.zig.zon` and consumed via direct Zig `@import`s (with

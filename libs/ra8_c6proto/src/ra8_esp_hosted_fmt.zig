@@ -120,7 +120,7 @@ inline fn nextUnsigned(ap: *std.builtin.VaList, len_mod: abi.FmtLen) u64 {
         .llong => @intCast(@cVaArg(ap, c_ulonglong)),
         .long => @intCast(@cVaArg(ap, c_ulong)),
         .size => @intCast(@cVaArg(ap, usize)),
-        .int => @intCast(@cVaArg(ap, c_uint)),
+        .int => @intCast(@cVaArg(ap, u32)),
     };
 }
 
@@ -129,7 +129,7 @@ inline fn nextSigned(ap: *std.builtin.VaList, len_mod: abi.FmtLen) i64 {
         .llong => @intCast(@cVaArg(ap, c_longlong)),
         .long => @intCast(@cVaArg(ap, c_long)),
         .size => @intCast(@cVaArg(ap, isize)),
-        .int => @intCast(@cVaArg(ap, c_int)),
+        .int => @intCast(@cVaArg(ap, i32)),
     };
 }
 
@@ -153,7 +153,7 @@ inline fn emitConv(cur: *Cursor, spec: *const abi.FmtSpec, ap: *std.builtin.VaLi
     switch (spec.conv) {
         '%' => cur.put('%'),
         'c' => {
-            digits[0] = @truncate(@as(u32, @bitCast(@cVaArg(ap, c_int))));
+            digits[0] = @truncate(@as(u32, @bitCast(@cVaArg(ap, i32))));
             emitToken(cur, spec, &digits, 1);
         },
         's' => {

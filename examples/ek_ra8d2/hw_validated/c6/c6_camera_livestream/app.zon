@@ -7,7 +7,7 @@
     .stack_bytes = 12288,
     .description = "Serve live OV5640 frames over the ESP32-C6 Wi-Fi link",
     .uses = .{
-        "rtos_tx_compat",
+        "fw_rtos",
         "netxduo",
         "esp_hosted",
     },

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_embedded_fonts.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 
 const k_fonts_fill_garbage: u8 = 0xA5;
 const k_tef_epub_cap: usize = 65536;
@@ -69,37 +69,37 @@ fn buildFontEpub() !void {
     var zip = std.mem.zeroes(c.mz_zip_archive);
     s_epub_size = 0;
 
-    try std.testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_tef_epub_cap));
+    try std.testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_tef_epub_cap));
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "mimetype", k_mimetype.ptr, k_mimetype.len, c.MZ_NO_COMPRESSION),
+        c.fw_zip_writer_add_mem(&zip, "mimetype", k_mimetype.ptr, k_mimetype.len, c.MZ_NO_COMPRESSION),
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", k_container.ptr, k_container.len, k_mz_default_compression),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", k_container.ptr, k_container.len, k_mz_default_compression),
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", k_opf.ptr, k_opf.len, k_mz_default_compression),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", k_opf.ptr, k_opf.len, k_mz_default_compression),
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", k_chapter.ptr, k_chapter.len, k_mz_default_compression),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", k_chapter.ptr, k_chapter.len, k_mz_default_compression),
     );
     try std.testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", c.fixtureAhemPtr(), c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/fonts/face.ttf", c.fixtureAhemPtr(), c.k_fixture_ahem_len, c.MZ_NO_COMPRESSION),
     );
 
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    try std.testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
+    try std.testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
     try std.testing.expect(heap_buf != null);
     try std.testing.expect(heap_size > 0 and heap_size <= s_epub_buf.len);
     const src: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_epub_buf[0..heap_size], src[0..heap_size]);
     s_epub_size = heap_size;
-    _ = c.mz_zip_writer_end(&zip);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn privFirstAdvance() !i32 {

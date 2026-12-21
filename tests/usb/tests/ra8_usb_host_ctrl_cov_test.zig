@@ -5,7 +5,7 @@
 //! (libs/ra8_hal/src/ra8_usb_host_ctrl.c).
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

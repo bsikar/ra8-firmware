@@ -16,14 +16,14 @@ const k_ra8_err_not_found: ra8_err_t = 0x106;
 const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
 // ra8_fs_types.h: k_ra8_fs_mode_read = 0, k_ra8_fs_mode_write = 1.
-const k_ra8_fs_mode_write: c_int = 1;
+const k_ra8_fs_mode_write: i32 = 1;
 
 var ram: [256]u8 = @splat(0);
 var ram_len: u32 = 0;
 var write_calls: u32 = 0;
 var open_write_calls: u32 = 0;
 
-export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?[*]?*anyopaque) callconv(.c) ra8_err_t {
+export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: i32, out_file: ?*?[*]?*anyopaque) callconv(.c) ra8_err_t {
     const p = path orelse return k_ra8_err_null_ptr;
     const out = out_file orelse return k_ra8_err_null_ptr;
     // Refuse "absent:/..." like a missing mount (k_ra8_err_not_found).
@@ -37,7 +37,7 @@ export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?[*]?*a
     return k_ra8_ok;
 }
 
-export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: c_uint) callconv(.c) ra8_err_t {
+export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) callconv(.c) ra8_err_t {
     _ = file;
     const b = buf orelse return k_ra8_err_null_ptr;
     const n: usize = @min(@as(usize, len), ram.len);
@@ -47,7 +47,7 @@ export fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: c_uint) callco
     return k_ra8_ok;
 }
 
-export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: c_uint, got_len: ?*c_uint) callconv(.c) ra8_err_t {
+export fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) callconv(.c) ra8_err_t {
     _ = file;
     const b = buf orelse return k_ra8_err_null_ptr;
     const got = got_len orelse return k_ra8_err_null_ptr;

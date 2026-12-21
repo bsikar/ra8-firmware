@@ -51,7 +51,7 @@ fn busInit() u32 {
 /// Both halves live in `ra8_io`, which an app is free not to link, so both
 /// are weak and an app without them gets a refusal instead of a link failure.
 fn bindBus(out: *hal.I2cBusOps) u32 {
-    const bind = hal.ra8_io_i2c_bus_bind_i3c_compat orelse return Err.not_supported;
+    const bind = hal.ra8_io_i2c_bus_bind_i3c orelse return Err.not_supported;
     const as_ops = hal.ra8_io_i2c_bus_as_ops orelse return Err.not_supported;
 
     const bind_err = bind(&touch_bus, Touch.i3c_channel);

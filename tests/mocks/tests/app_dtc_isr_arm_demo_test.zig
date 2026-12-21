@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_pending/dtc_isr_arm_demo/src/main.c`.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_t_arm_words: usize = 256;
 const k_t_arm_byte_sh: u5 = 8;

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_pins.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 
 const k_t_pins_irq_sideband: u8 = 11;
 const k_t_pins_irq_chip_select: u8 = 14;
@@ -96,7 +96,7 @@ test "pins map invariants" {
     try expectPinLegal(@intCast(c.k_ra8_esp_hosted_pin_sck));
     try expectPinLegal(@intCast(c.k_ra8_esp_hosted_pin_reset));
 
-    try std.testing.expectEqual(@as(c_int, c.k_ra8_pin_none), c.k_ra8_esp_hosted_pin_reset);
+    try std.testing.expectEqual(@as(i32, c.k_ra8_pin_none), c.k_ra8_esp_hosted_pin_reset);
 
     try std.testing.expect(@as(u16, @intCast(c.k_ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(c.k_ra8_esp_hosted_pin_cipo)));
     try std.testing.expect(@as(u16, @intCast(c.k_ra8_esp_hosted_pin_copi)) != @as(u16, @intCast(c.k_ra8_esp_hosted_pin_sck)));

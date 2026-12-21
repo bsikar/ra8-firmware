@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_crashlog.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
 
 const k_crashlog_cfsr_usage_fault: u32 = 0x02000000;

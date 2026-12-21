@@ -4,7 +4,7 @@
 //! Integration test: `ra8_ble` over `libs/ra8_ble_host/src/ble_hci_c6link.zig` and `fw_c6link`.
 
 const std = @import("std");
-const c = @import("wireless_test_compat");
+const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 const hal = @import("ra8_hal");
 

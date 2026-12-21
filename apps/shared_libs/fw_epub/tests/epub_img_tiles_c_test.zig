@@ -1,6 +1,6 @@
 const std = @import("std");
 const testing = std.testing;
-const c = @import("epub_test_compat");
+const c = @import("epub_test_api");
 const epub = @import("fw_epub");
 
 const k_tile_store_cap: u32 = 64;
@@ -115,7 +115,7 @@ fn internalPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) void
     if (len > 0) {
         @memcpy(p[8 .. 8 + len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(c.mz_crc32(c.MZ_CRC32_INIT, p[4..].ptr, @as(usize, len) + 4));
+    const crc: u32 = @truncate(c.fw_deflate_crc32(c.MZ_CRC32_INIT, p[4..].ptr, @as(usize, len) + 4));
     p[8 + len] = @intCast((crc >> k_shift_byte3) & k_byte_mask);
     p[k_png_off_crc_b1 + len] = @intCast((crc >> 16) & k_byte_mask);
     p[k_png_off_crc_b2 + len] = @intCast((crc >> 8) & k_byte_mask);
@@ -151,7 +151,7 @@ fn internalPngBuild(w: u32, h: u32) !void {
         }
     }
     var zlen: c.mz_ulong = s_zbuf.len;
-    try testing.expectEqual(@as(c_int, c.MZ_OK), c.mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
+    try testing.expectEqual(@as(c_int, c.MZ_OK), c.fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
     internalPngChunk("IDAT", &s_zbuf, @intCast(zlen));
     internalPngChunk("IEND", null, 0);
 }
@@ -195,7 +195,7 @@ fn internalZipAddHostile(zip: *c.mz_zip_archive) !void {
     bad[1] = 'O';
     bad[2] = 'F';
     bad[3] = '1';
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "OEBPS/bad.rta",
         &bad,
@@ -203,7 +203,7 @@ fn internalZipAddHostile(zip: *c.mz_zip_archive) !void {
         c.MZ_NO_COMPRESSION,
     ));
     const tiny_entry = [_]u8{ 0x42, 0x43 };
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "OEBPS/tiny.bin",
         &tiny_entry,
@@ -215,7 +215,7 @@ fn internalZipAddHostile(zip: *c.mz_zip_archive) !void {
 fn internalZipAddDocuments(zip: *c.mz_zip_archive) !void {
     const def_comp: c.mz_uint = @bitCast(@as(c_int, c.MZ_DEFAULT_COMPRESSION));
     const mime = "application/epub+zip";
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "mimetype",
         mime.ptr,
@@ -223,7 +223,7 @@ fn internalZipAddDocuments(zip: *c.mz_zip_archive) !void {
         c.MZ_NO_COMPRESSION,
     ));
     const container_s = std.mem.span(k_container_xml);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "META-INF/container.xml",
         container_s.ptr,
@@ -231,7 +231,7 @@ fn internalZipAddDocuments(zip: *c.mz_zip_archive) !void {
         def_comp,
     ));
     const opf_s = std.mem.span(k_opf_xml);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "OEBPS/content.opf",
         opf_s.ptr,
@@ -239,7 +239,7 @@ fn internalZipAddDocuments(zip: *c.mz_zip_archive) !void {
         def_comp,
     ));
     const ch_s = std.mem.span(k_chapter_xml);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         zip,
         "OEBPS/ch1.xhtml",
         ch_s.ptr,
@@ -259,32 +259,32 @@ fn internalBuildArchive() !void {
     try internalPngBuild(k_imp_w, k_imp_h);
 
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_arc_cap));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_arc_cap));
     try internalZipAddDocuments(&zip);
 
     const def_comp: c.mz_uint = @bitCast(@as(c_int, c.MZ_DEFAULT_COMPRESSION));
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         &zip,
         "OEBPS/big.rta",
         &s_fixture.big,
         big.len,
         c.MZ_NO_COMPRESSION,
     ));
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         &zip,
         "OEBPS/edge.rta",
         &s_fixture.edge,
         edge.len,
         c.MZ_NO_COMPRESSION,
     ));
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         &zip,
         "OEBPS/page1.png",
         &s_fixture.png,
         s_fixture.png_len,
         def_comp,
     ));
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_add_mem(
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_add_mem(
         &zip,
         "OEBPS/fig.png",
         &s_fixture.figure,
@@ -295,13 +295,13 @@ fn internalBuildArchive() !void {
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz <= k_arc_cap);
     const heap_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_fixture.archive[0..hsz], heap_bytes[0..hsz]);
     s_fixture.archive_size = hsz;
-    c.mz_free(heap);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn internalDirectRead(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: u32, out_read: [*c]u32) callconv(.c) c.ra8_err_t {

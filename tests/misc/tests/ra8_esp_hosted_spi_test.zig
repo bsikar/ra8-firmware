@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_spi.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 const fw_core = @import("fw_core");
 
 const k_spi_test_events_max: usize = 8;
@@ -17,7 +17,7 @@ const k_spi_test_bad_channel: u8 = 9;
 const k_spi_test_tx_stamp: u8 = 0xA5;
 const k_spi_test_rx_stamp: u8 = 0x5A;
 const k_spi_test_alien: usize = 0xDEAD;
-const k_spi_test_cs_setup_us: c_uint = 25;
+const k_spi_test_cs_setup_us: u32 = 25;
 
 const SpiTestEvent = enum(u8) {
     none = 0,
@@ -31,7 +31,7 @@ const SpiTestEvent = enum(u8) {
 
 var s_events: [k_spi_test_events_max]u8 = @splat(0);
 var s_event_count: u32 = 0;
-var s_seen_cs_setup_us: c_uint = 0;
+var s_seen_cs_setup_us: u32 = 0;
 var s_seen_len: u32 = 0;
 var s_seen_width: u8 = 0;
 var s_bus_result: c.ra8_err_t = 0;
@@ -363,14 +363,14 @@ test "esp_hosted spi: CS setup delay runs between CS-low and SCK xfer" {
     c.g_h.funcs = null;
     try std.testing.expectEqual(c.RET_OK, f._h_do_bus_transfer.?(&ctx));
     try std.testing.expectEqual(@as(u32, 3), s_event_count);
-    try std.testing.expectEqual(@as(c_uint, 0), s_seen_cs_setup_us);
+    try std.testing.expectEqual(@as(u32, 0), s_seen_cs_setup_us);
 
     internalResetState();
     spy_funcs._h_usleep = null;
     c.g_h.funcs = &spy_funcs;
     try std.testing.expectEqual(c.RET_OK, f._h_do_bus_transfer.?(&ctx));
     try std.testing.expectEqual(@as(u32, 3), s_event_count);
-    try std.testing.expectEqual(@as(c_uint, 0), s_seen_cs_setup_us);
+    try std.testing.expectEqual(@as(u32, 0), s_seen_cs_setup_us);
 
     c.g_h.funcs = saved_funcs;
 }

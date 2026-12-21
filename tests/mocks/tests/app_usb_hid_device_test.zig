@@ -4,7 +4,7 @@
 //! Integration test: USB device PAL bring-up + HID interrupt-IN flow.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 const fw_core = @import("fw_core");
 
 const k_test_usb_ep_hid_in: u8 = 0x81;

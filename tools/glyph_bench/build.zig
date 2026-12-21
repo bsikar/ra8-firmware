@@ -15,14 +15,14 @@ pub fn build(b: *std.Build) void {
     const io_dep = b.dependency("ra8_io", .{ .target = target, .optimize = optimize, .units = "stream" });
     const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
-    const arch_dep = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
+    const arch_dep = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize });
 
     const posix_lib = posix_dep.artifact("ra8_posix");
     const if_lib = if_dep.artifact("if");
     const io_lib = io_dep.artifact("ra8_io");
     const mem_lib = mem_dep.artifact("fw_mem");
     const core_lib = core_dep.artifact("fw_core_zig");
-    const arch_lib = arch_dep.artifact("ra8_arch");
+    const arch_lib = arch_dep.artifact("fw_arch_armv8m");
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/glyph_bench.zig"),

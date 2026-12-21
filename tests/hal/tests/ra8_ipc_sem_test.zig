@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_ipc hardware-semaphore family.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ra8_ipc_test_sem_bad: u8 = 16;
 const k_ipc_sem_test_idx_a: u8 = 5;

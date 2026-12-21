@@ -85,7 +85,7 @@
       "--dep",
       "fault_crc32",
       "-Mfault_crashlog=src/internal/fault/crashlog.zig",
-      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/fw_fw_arch_armv8m/src/internal/fault/record.zig",
       "-Mfault_crc32=src/internal/fault/crc32.zig"
     ],
     "src/decomp.zig": [
@@ -265,7 +265,7 @@
       "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig",
       "--dep",
       "fault_record",
-      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/fw_fw_arch_armv8m/src/internal/fault/record.zig",
       "--dep",
       "fault_crashlog",
       "--dep",
@@ -342,7 +342,7 @@
       "--dep",
       "fault_crc32",
       "-Mroot=src/internal/fault/crashlog.zig",
-      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/fw_fw_arch_armv8m/src/internal/fault/record.zig",
       "-Mfault_crc32=src/internal/fault/crc32.zig"
     ],
     "src/internal/log/line.zig": [
@@ -474,7 +474,7 @@
       "-Mdecomp_zip_eocd=src/internal/decomp/zip_eocd.zig",
       "--dep",
       "fault_record",
-      "-Mfault_record=../../libs/arch_armv8m/src/internal/fault/record.zig",
+      "-Mfault_record=../../libs/fw_fw_arch_armv8m/src/internal/fault/record.zig",
       "--dep",
       "fault_crashlog",
       "--dep",

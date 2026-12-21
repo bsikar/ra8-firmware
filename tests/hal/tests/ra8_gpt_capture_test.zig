@@ -4,7 +4,7 @@
 //! Unit tests for the GPT input-capture and external-event-count API.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_ch_valid: u8 = 0;
 const k_ch_last: u8 = 13;

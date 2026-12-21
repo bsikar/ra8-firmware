@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_fw_os.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_test_stack_bytes: u32 = 256;
 const k_test_sleep_ms: u32 = 25;

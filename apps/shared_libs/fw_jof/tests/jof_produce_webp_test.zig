@@ -13,8 +13,8 @@ const ja = jof.c_abi;
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 const k_png_chunk_overhead: usize = 12;
 const k_png_shift24: u5 = 24;
@@ -126,7 +126,7 @@ fn internalPngAppendChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32
     if (len > 0) {
         @memcpy(p[8..][0..len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(mz_crc32(k_mz_crc32_init, @ptrCast(&p[4]), 4 + @as(usize, len)));
+    const crc: u32 = @truncate(fw_deflate_crc32(k_mz_crc32_init, @ptrCast(&p[4]), 4 + @as(usize, len)));
     internalPngPutBe32(p[8 + len ..][0..4], crc);
     s_png_len += k_png_chunk_overhead + len;
 }
@@ -164,7 +164,7 @@ fn internalBuildRgbaPng() !void {
     internalPngAppendChunk("IHDR", &ihdr, ihdr.len);
 
     var zlen: c_ulong = s_zbuf.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(raw_len)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(raw_len)));
     internalPngAppendChunk("IDAT", &s_zbuf, @intCast(zlen));
     internalPngAppendChunk("IEND", null, 0);
 }

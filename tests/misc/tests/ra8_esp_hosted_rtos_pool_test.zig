@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_esp_hosted_rtos_pool.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_esp_compat");
+const c = @import("misc_esp_api");
 
 const k_t_pool_foreign_bytes: usize = 64;
 const k_t_pool_grow_bytes: usize = 128;
@@ -17,7 +17,7 @@ const k_t_pool_msg_over_bytes: u32 = 68;
 const k_t_pool_depth_over: u32 = 65;
 const k_t_pool_msg_seed: u8 = 0xA0;
 const k_t_pool_fill_byte: u8 = 0xAB;
-const k_hosted_block_max_int: c_int = -1;
+const k_hosted_block_max_int: i32 = -1;
 
 var s_funcs: c.hosted_osi_funcs_t = std.mem.zeroes(c.hosted_osi_funcs_t);
 
@@ -177,7 +177,7 @@ test "queue round-trip; empty dequeue fails without blocking" {
     try internalResetPort();
     const q = s_funcs._h_create_queue.?(2, k_t_pool_msg_bytes);
     try std.testing.expect(q != null);
-    try std.testing.expectEqual(@as(c_int, 0), s_funcs._h_queue_msg_waiting.?(q));
+    try std.testing.expectEqual(@as(i32, 0), s_funcs._h_queue_msg_waiting.?(q));
 
     var sent: [k_t_pool_msg_bytes]u8 = undefined;
     var got: [k_t_pool_msg_bytes]u8 = @splat(0);
@@ -185,10 +185,10 @@ test "queue round-trip; empty dequeue fails without blocking" {
         sent[i] = k_t_pool_msg_seed +% @as(u8, @truncate(i));
     }
     try std.testing.expectEqual(c.RET_OK, s_funcs._h_queue_item.?(q, &sent, k_hosted_block_max_int));
-    try std.testing.expectEqual(@as(c_int, 1), s_funcs._h_queue_msg_waiting.?(q));
+    try std.testing.expectEqual(@as(i32, 1), s_funcs._h_queue_msg_waiting.?(q));
     try std.testing.expectEqual(c.RET_OK, s_funcs._h_dequeue_item.?(q, &got, 0));
     try std.testing.expectEqualSlices(u8, &sent, &got);
-    try std.testing.expectEqual(@as(c_int, 0), s_funcs._h_queue_msg_waiting.?(q));
+    try std.testing.expectEqual(@as(i32, 0), s_funcs._h_queue_msg_waiting.?(q));
 
     try std.testing.expectEqual(c.RET_FAIL_TIMEOUT, s_funcs._h_dequeue_item.?(q, &got, 0));
 
@@ -216,9 +216,9 @@ test "full queue reports a timeout after asking to block forever" {
     const tq: *const c.TX_QUEUE = @ptrCast(@alignCast(q.?));
     try std.testing.expectEqual(c.TX_WAIT_FOREVER, tq.last_wait);
 
-    try std.testing.expectEqual(@as(c_int, 2), s_funcs._h_queue_msg_waiting.?(q));
+    try std.testing.expectEqual(@as(i32, 2), s_funcs._h_queue_msg_waiting.?(q));
     try std.testing.expectEqual(c.RET_OK, s_funcs._h_reset_queue.?(q));
-    try std.testing.expectEqual(@as(c_int, 0), s_funcs._h_queue_msg_waiting.?(q));
+    try std.testing.expectEqual(@as(i32, 0), s_funcs._h_queue_msg_waiting.?(q));
     try std.testing.expectEqual(c.RET_OK, s_funcs._h_destroy_queue.?(q));
 }
 

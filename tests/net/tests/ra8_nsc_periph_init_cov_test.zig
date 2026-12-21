@@ -5,7 +5,7 @@
 //! Link-wrapped fault tests + ordered s_initialized latch MC/DC vectors.
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const DepFault = enum(u8) {
     none = 0,

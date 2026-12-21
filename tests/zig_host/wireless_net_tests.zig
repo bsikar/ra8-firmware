@@ -130,28 +130,28 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
 
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_compat.zig"),
+        .root_source_file = b.path("support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const net_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/net_test_compat.zig"),
+    const net_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/net_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    net_compat_mod.addImport("host_common_compat", host_common_mod);
-    net_compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    net_api_mod.addImport("host_common_api", host_common_mod);
+    net_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
-    const wireless_compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/wireless_test_compat.zig"),
+    const wireless_api_mod = b.createModule(.{
+        .root_source_file = b.path("support/zig/wireless_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
-    wireless_compat_mod.addImport("host_common_compat", host_common_mod);
-    wireless_compat_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
+    wireless_api_mod.addImport("host_common_api", host_common_mod);
+    wireless_api_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
 
     const c6_model_api_mod = mocks_support.c6ModelApiModule(b, ctx.target, ctx.c_optimize);
     var count: usize = 0;
@@ -166,8 +166,8 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .link_libc = true,
             .sanitize_c = .off,
         });
-        test_mod.addImport("net_test_compat", net_compat_mod);
-        test_mod.addImport("wireless_test_compat", wireless_compat_mod);
+        test_mod.addImport("net_api", net_api_mod);
+        test_mod.addImport("wireless_api", wireless_api_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("c6_model_api", c6_model_api_mod);
         for (spec.zig_imports) |imp| {
@@ -214,7 +214,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 exe.root_module.linkLibrary(ctx.bundle.c6_model);
             }
             if (spec.needs_nimble) {
-                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_compat"));
+                exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_ble_host_runtime"));
                 exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_ble_host_dep.artifact("ra8_nimble_host_port"));
             }
             ctx.bundle.attach(exe, ctx.target);

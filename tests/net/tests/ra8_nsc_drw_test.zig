@@ -4,7 +4,7 @@
 //! Unit tests for libs/ra8_nsc/src/ra8_nsc_drw.
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_t_drw_w: u16 = 64;
 const k_t_drw_h: u16 = 32;

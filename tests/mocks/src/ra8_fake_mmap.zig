@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const c = @import("mocks_src_compat");
+const c = @import("mocks_src_api");
 const fake_mmap_options = @import("fake_mmap_options");
 
 const Region = struct {

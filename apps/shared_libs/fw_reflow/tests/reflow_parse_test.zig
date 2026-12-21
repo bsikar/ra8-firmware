@@ -37,10 +37,10 @@ const k_ra8_tok_block_end: u8 = 1;
 const k_ra8_tok_text: u8 = 2;
 const k_ra8_tag_p: u8 = 1;
 
-const k_ra8_err_invalid_size: c_int = 0x105;
-const k_ra8_err_not_initialized: c_int = 0x10F;
-const k_ra8_err_null_ptr: c_int = 0x504;
-const k_ra8_err_validation_failed: c_int = 0x501;
+const k_ra8_err_invalid_size: i32 = 0x105;
+const k_ra8_err_not_initialized: i32 = 0x10F;
+const k_ra8_err_null_ptr: i32 = 0x504;
+const k_ra8_err_validation_failed: i32 = 0x501;
 
 test "mirror layout sanity" {
     comptime {
@@ -76,7 +76,7 @@ test "pool reset then real walk" {
     engine.text_pool_used = 9;
     engine.link_target_count = 3;
 
-    try std.testing.expectEqual(@as(c_int, 0), abi.reflow_parse_xhtml(engine, "<p>hi</p>", 9));
+    try std.testing.expectEqual(@as(i32, 0), abi.reflow_parse_xhtml(engine, "<p>hi</p>", 9));
     try std.testing.expectEqual(@as(u32, 0), engine.text_pool_used - 2);
     try std.testing.expectEqualStrings("hi", engine.text_pool[0..2]);
     try std.testing.expectEqual(@as(u32, 3), engine.token_count);

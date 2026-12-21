@@ -15,7 +15,7 @@ var stub_sector_data: [512]u8 = @splat(0);
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 
-export fn _lx_nor_flash_sector_read(
+export fn fw_wl_nor_sector_read(
     _: ?*lx_types.LX_NOR_FLASH,
     _: lx_types.ULONG,
     buffer: [*]lx_types.ULONG,
@@ -27,7 +27,7 @@ export fn _lx_nor_flash_sector_read(
     return stub_read_rc;
 }
 
-export fn _lx_nor_flash_sector_write(
+export fn fw_wl_nor_sector_write(
     _: ?*lx_types.LX_NOR_FLASH,
     _: lx_types.ULONG,
     buffer: [*]lx_types.ULONG,

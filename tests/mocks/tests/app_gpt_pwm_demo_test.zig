@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hw_validated/hil/gpt_pwm_demo/src/main.c bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_test_gpt_pwm_period: u32 = 0x0000_FFFF;
 const k_test_gpt_pwm_step_pct: u32 = 1024;

@@ -4,7 +4,7 @@
 //! Allocator state "no bound slot" fallback tests.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_as_expect_hint: u32 = 2;
 const k_as_push_hint: u32 = 4096;

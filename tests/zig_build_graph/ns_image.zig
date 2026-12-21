@@ -304,7 +304,7 @@ pub const Context = struct {
     middleware_archive: ?std.Build.LazyPath = null,
 
     core_archive: ?std.Build.LazyPath = null,
-    /// ra8_arch's archive, linked alongside fw_core.
+    /// fw_arch_armv8m's archive, linked alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
     library_archives: []const std.Build.LazyPath = &.{},
     /// The import library the Secure link emitted (`--out-implib`). An input

@@ -4,7 +4,7 @@
 //! Host tests for bounded runtime network provisioning (`ra8_net_provision`).
 
 const std = @import("std");
-const c = @import("net_test_compat");
+const c = @import("net_api");
 
 const k_test_uart_bytes: usize = 1536;
 const k_test_uart_chunk_bytes: usize = 7;

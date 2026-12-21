@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_dual_core_cov.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 const k_dc_cov_dummy_entry: usize = 0x02080000;
 const k_dc_cov_dummy_sp: usize = 0x22180000;

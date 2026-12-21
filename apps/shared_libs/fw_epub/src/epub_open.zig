@@ -138,7 +138,7 @@ pub const mz_zip_archive = extern struct {
 // Full C layout (probed against the vendored miniz in the RA8FW-1165 slice):
 // 1112 bytes with the 512-byte filename, the 512-byte comment and the
 // trailing time slot. The earlier partial mirror undersized the struct while
-// a production link reaches the real mz_zip_reader_file_stat, which writes
+// a production link reaches the real fw_zip_reader_file_stat, which writes
 // the whole thing.
 const mz_zip_archive_file_stat = extern struct {
     m_file_index: c_uint,
@@ -170,12 +170,12 @@ comptime {
 }
 
 // ---- miniz reader externs ----------------------------------------------------
-extern fn mz_zip_reader_init_mem(pZip: *mz_zip_archive, pMem: *const anyopaque, size: usize, flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_reader_init(pZip: *mz_zip_archive, size: u64, flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_reader_end(pZip: *mz_zip_archive) callconv(.c) c_int;
-extern fn mz_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_reader_file_stat(pZip: *mz_zip_archive, index: c_uint, pStat: *mz_zip_archive_file_stat) callconv(.c) c_int;
-extern fn mz_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: c_uint, buf: [*]u8, len: usize, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_init_mem(pZip: *mz_zip_archive, pMem: *const anyopaque, size: usize, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_init(pZip: *mz_zip_archive, size: u64, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_end(pZip: *mz_zip_archive) callconv(.c) c_int;
+extern fn fw_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_file_stat(pZip: *mz_zip_archive, index: c_uint, pStat: *mz_zip_archive_file_stat) callconv(.c) c_int;
+extern fn fw_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: c_uint, buf: [*]u8, len: usize, flags: c_uint) callconv(.c) c_int;
 
 // ---- miniz arena (epub_miniz_alloc.c, stays C for now) ----------------------
 extern fn epub_miniz_arena_init(arena: *epub_miniz_arena_t, workspace: *anyopaque, workspace_bytes: usize) callconv(.c) ra8_err_t;
@@ -221,7 +221,7 @@ fn internal_byte_zero(dst: [*]u8, n: usize) void {
 }
 
 fn internal_zip_destroy(zip: *mz_zip_archive) void {
-    _ = mz_zip_reader_end(zip);
+    _ = fw_zip_reader_end(zip);
 }
 
 pub export fn priv_epub_mem_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
@@ -290,12 +290,12 @@ pub export fn priv_epub_dirname(path: ?[*]const u8, dst: ?[*]u8, cap: usize) cal
 
 fn internal_extract(zip: *mz_zip_archive, name: [*]const u8, buf: [*]u8, cap: usize, got: *usize) ra8_err_t {
     got.* = 0;
-    const idx = mz_zip_reader_locate_file(zip, name, null, 0);
+    const idx = fw_zip_reader_locate_file(zip, name, null, 0);
     if (idx < 0) {
         return k_ra8_err_not_found;
     }
     var st = std.mem.zeroes(mz_zip_archive_file_stat);
-    if (mz_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
+    if (fw_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
         return k_ra8_err_validation_failed; // stat cannot fail: locate found it
     }
     const gerr = priv_epub_zip_guard_entry(&st);
@@ -305,7 +305,7 @@ fn internal_extract(zip: *mz_zip_archive, name: [*]const u8, buf: [*]u8, cap: us
     if (@as(u64, st.m_uncomp_size) > @as(u64, cap)) {
         return k_ra8_err_no_mem;
     }
-    if (mz_zip_reader_extract_to_mem(zip, @intCast(idx), buf, cap, 0) == 0) {
+    if (fw_zip_reader_extract_to_mem(zip, @intCast(idx), buf, cap, 0) == 0) {
         return k_ra8_err_validation_failed;
     }
     got.* = @intCast(st.m_uncomp_size);
@@ -431,7 +431,7 @@ pub export fn epub_open(media: ?*const anyopaque, path: ?[*:0]const u8, out_book
         book.* = std.mem.zeroes(epub_book_t);
         return aerr; // embedded workspace is exact and aligned
     }
-    if (mz_zip_reader_init_mem(zip, @ptrCast(mem.data.?), mem.size, 0) == 0) {
+    if (fw_zip_reader_init_mem(zip, @ptrCast(mem.data.?), mem.size, 0) == 0) {
         _ = epub_miniz_arena_deinit(&book.miniz_arena);
         book.* = std.mem.zeroes(epub_book_t);
         return k_ra8_err_validation_failed;
@@ -476,7 +476,7 @@ pub export fn epub_open_streamed(media: ?*const epub_stream_media_t, path: ?[*:0
     }
     zip.m_pRead = priv_epub_stream_read;
     zip.m_pIO_opaque = @ptrCast(&book.stream_media);
-    if (mz_zip_reader_init(zip, m.size, 0) == 0) {
+    if (fw_zip_reader_init(zip, m.size, 0) == 0) {
         _ = epub_miniz_arena_deinit(&book.miniz_arena);
         book.* = std.mem.zeroes(epub_book_t);
         return k_ra8_err_validation_failed;

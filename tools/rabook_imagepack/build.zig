@@ -78,7 +78,7 @@ fn buildDeps(
         .jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg"),
         .core_lib = core_dep.artifact("fw_core_zig"),
         .core_mod = core_dep.module("fw_core"),
-        .arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"),
+        .arch_lib = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m"),
         .jof_lib = b.dependency("fw_jof", .{ .target = target, .optimize = optimize }).artifact("fw_jof"),
         .compress_lib = compress_dep.artifact("fw_compress"),
         .compress_mod = compress_dep.module("fw_compress"),

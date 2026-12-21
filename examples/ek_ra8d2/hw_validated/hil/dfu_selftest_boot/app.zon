@@ -3,7 +3,7 @@
     .stack_bytes = 4000,
     .zig_main = "src/main.zig",
     .description = "USB self-loop A: HS host DFU-programs the inactive MRAM slot, verifies",
-    .uses = .{ "rtos_tx_compat", "usbx" },
+    .uses = .{ "fw_rtos", "usbx" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",
@@ -18,6 +18,6 @@
             "libs/fw_crypto/inc",
             "libs/ra8_dfu/inc",
         },
-        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
     },
 }

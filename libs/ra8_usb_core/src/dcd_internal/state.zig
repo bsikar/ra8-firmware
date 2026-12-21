@@ -10,7 +10,7 @@ pub const fw_core = @import("fw_core");
 pub const ra8_hal = @import("ra8_hal");
 pub const soc = @import("soc_ra8");
 pub const usb_pal = @import("ra8_usb_pal");
-pub const ux = @import("ux_compat_types");
+pub const ux = @import("usb_types");
 pub const options = @import("usb_dcd_options");
 
 pub const is_freestanding = builtin.os.tag == .freestanding;

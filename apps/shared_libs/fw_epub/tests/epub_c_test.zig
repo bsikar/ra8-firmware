@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("epub_test_compat");
+const c = @import("epub_test_api");
 
 const k_epub_poison_chapter: u16 = 0xFFFF;
 const k_epub_poison_len: usize = 999;
@@ -105,83 +105,83 @@ fn defaultCompression() c.mz_uint {
 fn ensureSynthEpub() !void {
     if (s_epub_size != 0) return;
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_test_epub_buf_bytes));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_test_epub_buf_bytes));
 
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_xml.ptr, s_container_xml.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_xml.ptr, s_container_xml.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_content_opf.ptr, s_content_opf.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_content_opf.ptr, s_content_opf.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/nav.xhtml", s_navigation.ptr, s_navigation.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/nav.xhtml", s_navigation.ptr, s_navigation.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", s_chapter_one.ptr, s_chapter_one.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/ch1.xhtml", s_chapter_one.ptr, s_chapter_one.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/ch2.xhtml", s_chapter_two.ptr, s_chapter_two.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/ch2.xhtml", s_chapter_two.ptr, s_chapter_two.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/cover.png", &s_cover_bytes, s_cover_bytes.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/cover.png", &s_cover_bytes, s_cover_bytes.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/style.css", s_css.ptr, s_css.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/style.css", s_css.ptr, s_css.len, defaultCompression()),
     );
 
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
     try testing.expect(heap_buf != null and heap_size > 0 and heap_size <= s_epub_buf.len);
     const bytes: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_epub_buf[0..heap_size], bytes[0..heap_size]);
     s_epub_size = heap_size;
-    c.mz_free(heap_buf);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap_buf);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn ensureHostileEpub() !void {
     if (s_hostile_size != 0) return;
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_test_epub_buf_bytes));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_test_epub_buf_bytes));
 
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_xml.ptr, s_container_xml.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_xml.ptr, s_container_xml.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_hostile_opf.ptr, s_hostile_opf.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_hostile_opf.ptr, s_hostile_opf.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/../cover.png", &s_cover_bytes, s_cover_bytes.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/../cover.png", &s_cover_bytes, s_cover_bytes.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
 
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size));
     try testing.expect(heap_buf != null and heap_size <= s_hostile_buf.len);
     const bytes: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_hostile_buf[0..heap_size], bytes[0..heap_size]);
     s_hostile_size = heap_size;
-    c.mz_free(heap_buf);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap_buf);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 test "epub open + close" {

@@ -26,7 +26,7 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) ra8_err_t;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_i3c_init(channel: u8, cfg: *const ra8_i3c_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *ra8_io_i2c_bus_t, channel: u8) callconv(.c) ra8_err_t;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: *ra8_io_i2c_bus_t, channel: u8) callconv(.c) ra8_err_t;
 extern fn ra8_io_i2c_bus_as_ops(bus: *const ra8_io_i2c_bus_t, out: *ra8_i2c_bus_ops_t) callconv(.c) ra8_err_t;
 extern fn ra8_smbus_init(cfg: *const ra8_smbus_cfg_t) callconv(.c) ra8_err_t;
 extern fn ra8_smbus_read_byte_data(target_7b: u8, cmd: u8, out_data: *u8) callconv(.c) ra8_err_t;
@@ -66,7 +66,7 @@ pub export fn main() callconv(.c) void {
     const iic_cfg = ra8_i3c_cfg_t{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_bus_hz, .pclka_hz = bout.pclka_hz };
     var bus_ops = ra8_i2c_bus_ops_t{};
     if (ra8_i3c_init(k_iic_chan, &iic_cfg) != k_ra8_ok or
-        ra8_io_i2c_bus_bind_i3c_compat(&s_bus, k_iic_chan) != k_ra8_ok or
+        ra8_io_i2c_bus_bind_i3c(&s_bus, k_iic_chan) != k_ra8_ok or
         ra8_io_i2c_bus_as_ops(&s_bus, &bus_ops) != k_ra8_ok)
     {
         panicHalt("smbus: FAIL init\r\n");

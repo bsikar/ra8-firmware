@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_dfu_launch.c`.
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 
 var s_body: [c.k_ra8_dfu_page_size / @sizeOf(u32)]u32 = @splat(0);
 

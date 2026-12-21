@@ -5,7 +5,7 @@
 //! Test declaration order matches `s_test_roster` (MSTP acquire timeout tests must run first).
 
 const std = @import("std");
-const c = @import("misc_part1_test_compat");
+const c = @import("misc_part1_api");
 const soc = @import("soc_ra8");
 const hal = @import("ra8_hal");
 

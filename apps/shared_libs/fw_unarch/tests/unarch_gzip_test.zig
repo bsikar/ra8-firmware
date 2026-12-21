@@ -10,9 +10,9 @@ const unarch = @import("fw_unarch");
 const ua = unarch.c_abi;
 
 const MZ_CRC32_INIT: c_ulong = 0;
-const TDEFL_DEFAULT_MAX_PROBES: c_int = 128;
-extern fn mz_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn tdefl_compress_mem_to_mem(pOut_buf: ?*anyopaque, out_buf_len: usize, pSrc_buf: ?*const anyopaque, src_buf_len: usize, flags: c_int) callconv(.c) usize;
+const TDEFL_DEFAULT_MAX_PROBES: i32 = 128;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_mem(pOut_buf: ?*anyopaque, out_buf_len: usize, pSrc_buf: ?*const anyopaque, src_buf_len: usize, flags: c_int) callconv(.c) usize;
 
 const k_tg_off_extra: usize = 10;
 const k_tg_len_fname: usize = 9;
@@ -72,7 +72,7 @@ fn tgAppendOptionalFields(flg: u8, offset: *usize) !void {
         off += 8;
     }
     if ((flg & 0x02) != 0) {
-        const hc: u32 = @as(u32, @truncate(mz_crc32(MZ_CRC32_INIT, &s_member, off))) & 0xFFFF;
+        const hc: u32 = @as(u32, @truncate(fw_deflate_crc32(MZ_CRC32_INIT, &s_member, off))) & 0xFFFF;
         s_member[off] = @truncate(hc & k_t_byte_mask);
         off += 1;
         s_member[off] = @truncate((hc >> 8) & k_t_byte_mask);
@@ -94,7 +94,7 @@ fn tgBuild(payload: []const u8, flg: u8) !usize {
     @memset(s_member[off..][0..6], 0);
     off += 6;
     try tgAppendOptionalFields(flg, &off);
-    const comp = tdefl_compress_mem_to_mem(
+    const comp = fw_deflate_mem(
         &s_member[off],
         s_member.len - off - 8,
         if (payload.len == 0) &s_payload else payload.ptr,
@@ -103,7 +103,7 @@ fn tgBuild(payload: []const u8, flg: u8) !usize {
     );
     try testing.expect(comp > 0);
     off += comp;
-    const crc: u32 = @truncate(mz_crc32(
+    const crc: u32 = @truncate(fw_deflate_crc32(
         MZ_CRC32_INIT,
         if (payload.len == 0) &s_payload else payload.ptr,
         payload.len,

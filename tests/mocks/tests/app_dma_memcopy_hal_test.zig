@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/dma_memcopy_hal/src/main.c` bring-up.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_t_hal_words: usize = 256;
 const k_t_hal_channel: u8 = 0;

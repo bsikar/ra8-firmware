@@ -2,7 +2,7 @@
     .name = "dfu_bootloader",
     .stack_bytes = 32768,
     .description = "Immutable USB-DFU MRAM bootloader: A/B slot boot + jump, or DFU the inactive slot over USB-FS",
-    .uses = .{ "rtos_tx_compat", "usbx" },
+    .uses = .{ "fw_rtos", "usbx" },
     .libs = .{
         "ra8_dfu_device",
         "ra8_dfu",
@@ -20,6 +20,6 @@
             "libs/fw_crypto/inc",
             "libs/ra8_dfu/inc",
         },
-        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
     },
 }

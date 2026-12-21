@@ -5,7 +5,7 @@
 //! ra8_i3c_test.zig.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_payload_byte: u8 = 0xAA;
 const k_irq_out_of_range: u8 = 255;

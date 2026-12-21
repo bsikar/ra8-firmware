@@ -6,7 +6,7 @@
 //! handle resolution, and MC/DC slot matching via the C ABI.
 
 const std = @import("std");
-const c = @import("security_test_compat");
+const c = @import("security_api");
 
 const k_t_fill_arm_a: u8 = 0x22;
 const k_t_fill_arm_b: u8 = 0x42;

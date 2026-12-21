@@ -242,7 +242,7 @@ test "a shared SoC or board Zig boot unit replaces the C copy but never an app c
 }
 
 test "isReplaced matches whole basename, not by prefix" {
-    var sample = mw.rtos_tx_compat;
+    var sample = mw.fw_rtos;
     sample.replaced_basenames = &.{"tx_initialize_low_level.S"};
     try std.testing.expect(mw.isReplaced(sample, "tx_initialize_low_level.S"));
     try std.testing.expect(!mw.isReplaced(sample, "tx_initialize_kernel_enter.c"));
@@ -254,7 +254,7 @@ test "a middleware exports defines, include dirs and link options onto its app" 
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    const uses = mw.resolve(allocator, &.{"rtos_tx_compat"});
+    const uses = mw.resolve(allocator, &.{"fw_rtos"});
     const none = mw.resolve(allocator, bare_app.uses);
 
     const defines = mw.appDefines(allocator, uses);
@@ -285,11 +285,11 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
         .asm_flags = &.{ "-mcpu=cortex-m85", "-g3" },
     };
 
-    const c_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
-        .path = "libs/fw_rtos/src/tx_compat.zig",
+    const c_flags = mw.unitFlags(toolchain, mw.fw_rtos, .{
+        .path = "libs/fw_rtos/src/runtime.zig",
         .language = .c,
     });
-    const asm_flags = mw.unitFlags(toolchain, mw.rtos_tx_compat, .{
+    const asm_flags = mw.unitFlags(toolchain, mw.fw_rtos, .{
         .path = "libs/fw_rtos/src/boot.S",
         .language = .assembly,
     });
@@ -309,14 +309,14 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
 test "a middleware's include path is its own, not the app's" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const dirs = mw.includeDirs(arena.allocator(), mw.rtos_tx_compat);
+    const dirs = mw.includeDirs(arena.allocator(), mw.fw_rtos);
     try std.testing.expectEqual(@as(usize, 1), dirs.len);
     try std.testing.expectEqualStrings("libs/if/inc", dirs[0]);
 
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("libs/arch_armv8m/inc", esp_sys_dirs[0]);
+    try std.testing.expectEqualStrings("libs/fw_fw_arch_armv8m/inc", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
@@ -602,7 +602,7 @@ test "the NS image's defines are sorted and deduplicated, not declaration order"
     const flags = ns.defines(
         arena.allocator(),
         ns_image_of,
-        mw.rtos_tx_compat,
+        mw.fw_rtos,
         &.{"-DRA8_FREESTANDING"},
     );
     const expected = [_][]const u8{
@@ -636,7 +636,7 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     // The compose facade is Zig, so the NS image must name its archive; and
     // the MSTP gate is Zig in ra8_hal's archive, so it names ra8_hal's too.
     try std.testing.expectEqual(@as(usize, 3), ns_image_of.zig_archives.len);
-    try std.testing.expectEqualStrings("ra8_usb_core_compat", ns_image_of.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_usb_core_runtime", ns_image_of.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("ra8_usb_pal", ns_image_of.zig_archives[1].artifact);
     try std.testing.expectEqualStrings("ra8_hal", ns_image_of.zig_archives[2].artifact);
     try std.testing.expect(ns_image_of.zig_archives[2].periph_ns_alias);

@@ -287,9 +287,9 @@ pub fn ra8_touch_open(cfg: *const TouchCfg) ErrCode {
 /// that per-file gate.
 pub const IoI2cBindI3cCompat = fn (bus: *IoI2cBus, channel: u8) callconv(.c) ErrCode;
 
-pub const ra8_io_i2c_bus_bind_i3c_compat: ?*const IoI2cBindI3cCompat = @extern(
+pub const ra8_io_i2c_bus_bind_i3c: ?*const IoI2cBindI3cCompat = @extern(
     ?*const IoI2cBindI3cCompat,
-    .{ .name = "ra8_io_i2c_bus_bind_i3c_compat", .linkage = .weak },
+    .{ .name = "ra8_io_i2c_bus_bind_i3c", .linkage = .weak },
 );
 
 /// `ra8_pdm_channel_cfg_t`. Mirrored field for field because the board's host

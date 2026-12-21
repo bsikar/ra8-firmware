@@ -57,34 +57,34 @@ pub fn build(b: *std.Build) void {
     library.root_module.pic = true;
     b.installArtifact(library);
 
-    const crypto_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/internal/core/crypto_compat.zig"),
+    const crypto_api_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/core/crypto_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
-    crypto_compat_mod.addImport("fw_tls", tls_module);
+    crypto_api_mod.addImport("fw_tls", tls_module);
     const compat_lib = b.addLibrary(.{
-        .name = "fw_tls_compat",
+        .name = "fw_tls_crypto",
         .linkage = .static,
-        .root_module = crypto_compat_mod,
+        .root_module = crypto_api_mod,
     });
     compat_lib.bundle_compiler_rt = !is_freestanding;
     compat_lib.link_function_sections = true;
     compat_lib.link_data_sections = true;
     b.installArtifact(compat_lib);
 
-    const tls_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/internal/core/tls_compat.zig"),
+    const client_api_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/core/client_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
-    tls_compat_mod.addImport("fw_tls", tls_module);
+    client_api_mod.addImport("fw_tls", tls_module);
     const mbedtls_lib = b.addLibrary(.{
-        .name = "fw_tls_mbedtls",
+        .name = "fw_tls_client_api",
         .linkage = .static,
-        .root_module = tls_compat_mod,
+        .root_module = client_api_mod,
     });
     mbedtls_lib.bundle_compiler_rt = !is_freestanding;
     mbedtls_lib.link_function_sections = true;
@@ -94,8 +94,8 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run consolidated Zig fw_tls unit, vector, and handshake tests");
     const root_tests = b.addTest(.{ .root_module = tls_module });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
-    const crypto_compat_tests = b.addTest(.{ .root_module = crypto_compat_mod });
-    test_step.dependOn(&b.addRunArtifact(crypto_compat_tests).step);
+    const crypto_api_tests = b.addTest(.{ .root_module = crypto_api_mod });
+    test_step.dependOn(&b.addRunArtifact(crypto_api_tests).step);
 
     const internal_mod = b.createModule(.{
         .root_source_file = b.path("src/internal/facade.zig"),
@@ -131,14 +131,14 @@ pub fn build(b: *std.Build) void {
     }
 
     // Freestanding Cortex-M85 compile gate (forces full codegen with zero heap/OS).
-    const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/compat_test.zig"),
+    const api_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/crypto_client_api_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_test_mod.addImport("crypto_compat", crypto_compat_mod);
-    compat_test_mod.addImport("tls_compat", tls_compat_mod);
-    const compat_test = b.addTest(.{ .root_module = compat_test_mod });
+    api_test_mod.addImport("crypto_api", crypto_api_mod);
+    api_test_mod.addImport("client_api", client_api_mod);
+    const compat_test = b.addTest(.{ .root_module = api_test_mod });
     compat_test.root_module.linkLibrary(compat_lib);
     test_step.dependOn(&b.addRunArtifact(compat_test).step);
 

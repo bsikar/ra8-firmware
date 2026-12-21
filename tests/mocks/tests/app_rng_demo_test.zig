@@ -5,7 +5,7 @@
 //! Mirrors examples/ek_ra8d2/hil_needs_revalidation/rng_demo/src/main.c.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_hex_digit_span: u8 = 10;
 const k_t_rng_bytes_per_line: u8 = 32;

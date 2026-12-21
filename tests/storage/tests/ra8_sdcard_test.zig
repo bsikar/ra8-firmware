@@ -13,7 +13,7 @@
 //! drains.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 
 const k_t_cmd9_send_csd: u32 = 9;
 const k_t_acmd41_op_cond: u32 = 41;

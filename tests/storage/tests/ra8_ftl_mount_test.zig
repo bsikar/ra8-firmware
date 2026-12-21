@@ -4,7 +4,7 @@
 //! Unit tests for the FTL mount lifecycle.
 
 const std = @import("std");
-const c = @import("storage_test_compat");
+const c = @import("storage_api");
 const ra8_io = @import("ra8_io");
 
 const k_mount_total: u32 = 12;

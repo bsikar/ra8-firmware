@@ -8,7 +8,7 @@ const k_shim_top_shift: u5 = 24;
 
 var s_rng_state: u32 = k_shim_seed;
 
-export fn mbedtls_psa_external_get_random(
+export fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: [*]u8,
     output_size: usize,

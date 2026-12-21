@@ -63,14 +63,14 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) callconv(.c) void;
-extern fn psa_crypto_init() callconv(.c) i32;
-extern fn psa_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
-extern fn psa_import_key(attr: *const PsaKeyAttributes, data: [*]const u8, data_len: usize, key: *u32) callconv(.c) i32;
-extern fn psa_destroy_key(key: u32) callconv(.c) i32;
-extern fn psa_aead_encrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, pt: [*]const u8, pt_len: usize, ct: [*]u8, ct_size: usize, ct_len: *usize) callconv(.c) i32;
-extern fn psa_aead_decrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, ct: [*]const u8, ct_len: usize, pt: [*]u8, pt_size: usize, pt_len: *usize) callconv(.c) i32;
-extern fn psa_verify_hash(key: u32, alg: u32, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) callconv(.c) i32;
+extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
+extern fn fw_tls_crypto_init() callconv(.c) i32;
+extern fn fw_tls_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
+extern fn fw_tls_key_import(attr: *const PsaKeyAttributes, data: [*]const u8, data_len: usize, key: *u32) callconv(.c) i32;
+extern fn fw_tls_key_destroy(key: u32) callconv(.c) i32;
+extern fn fw_tls_aead_encrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, pt: [*]const u8, pt_len: usize, ct: [*]u8, ct_size: usize, ct_len: *usize) callconv(.c) i32;
+extern fn fw_tls_aead_decrypt(key: u32, alg: u32, nonce: [*]const u8, nonce_len: usize, ad: ?[*]const u8, ad_len: usize, ct: [*]const u8, ct_len: usize, pt: [*]u8, pt_size: usize, pt_len: *usize) callconv(.c) i32;
+extern fn fw_tls_verify_hash(key: u32, alg: u32, hash: [*]const u8, hash_len: usize, sig: [*]const u8, sig_len: usize) callconv(.c) i32;
 
 const k_kat_msg_ok = "psa crypto: KAT OK\r\n";
 const k_kat_msg_fail = "psa crypto: KAT FAIL\r\n";
@@ -97,7 +97,7 @@ fn katSha256() bool {
     unhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", &want);
     var got: [k_sha_len]u8 = undefined;
     var got_len: usize = 0;
-    const st = psa_hash_compute(PSA_ALG_SHA_256, "abc", 3, &got, got.len, &got_len);
+    const st = fw_tls_hash_compute(PSA_ALG_SHA_256, "abc", 3, &got, got.len, &got_len);
     return st == PSA_SUCCESS and got_len == k_sha_len and std.mem.eql(u8, &got, &want);
 }
 
@@ -119,17 +119,17 @@ fn katAesGcm() bool {
         },
     };
     var kid: u32 = 0;
-    if (psa_import_key(&attr, &key, key.len, &kid) != PSA_SUCCESS) return false;
-    defer _ = psa_destroy_key(kid);
+    if (fw_tls_key_import(&attr, &key, key.len, &kid) != PSA_SUCCESS) return false;
+    defer _ = fw_tls_key_destroy(kid);
 
     var ct: [k_gcm_ct]u8 = undefined;
     var n: usize = 0;
-    if (psa_aead_encrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &pt, k_gcm_pt, &ct, ct.len, &n) != PSA_SUCCESS) return false;
+    if (fw_tls_aead_encrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &pt, k_gcm_pt, &ct, ct.len, &n) != PSA_SUCCESS) return false;
     if (n != k_gcm_ct or !std.mem.eql(u8, &ct, &want_ct)) return false;
 
     var dec: [k_gcm_pt]u8 = undefined;
     var dn: usize = 0;
-    if (psa_aead_decrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &want_ct, k_gcm_ct, &dec, dec.len, &dn) != PSA_SUCCESS) return false;
+    if (fw_tls_aead_decrypt(kid, PSA_ALG_GCM, &nonce, k_gcm_nonce, null, 0, &want_ct, k_gcm_ct, &dec, dec.len, &dn) != PSA_SUCCESS) return false;
     return dn == k_gcm_pt and std.mem.eql(u8, &dec, &pt);
 }
 
@@ -145,7 +145,7 @@ fn katEcdsaP256() bool {
 
     var hash: [k_sha_len]u8 = undefined;
     var hl: usize = 0;
-    _ = psa_hash_compute(PSA_ALG_SHA_256, "sample", 6, &hash, hash.len, &hl);
+    _ = fw_tls_hash_compute(PSA_ALG_SHA_256, "sample", 6, &hash, hash.len, &hl);
 
     var attr = PsaKeyAttributes{
         .type = PSA_KEY_TYPE_ECC_PUB_R1,
@@ -155,13 +155,13 @@ fn katEcdsaP256() bool {
         },
     };
     var kid: u32 = 0;
-    if (psa_import_key(&attr, &pub_key, pub_key.len, &kid) != PSA_SUCCESS) return false;
-    defer _ = psa_destroy_key(kid);
+    if (fw_tls_key_import(&attr, &pub_key, pub_key.len, &kid) != PSA_SUCCESS) return false;
+    defer _ = fw_tls_key_destroy(kid);
 
     var ok = true;
-    if (psa_verify_hash(kid, PSA_ALG_ECDSA_SHA256, &hash, hash.len, &sig, sig.len) != PSA_SUCCESS) ok = false;
+    if (fw_tls_verify_hash(kid, PSA_ALG_ECDSA_SHA256, &hash, hash.len, &sig, sig.len) != PSA_SUCCESS) ok = false;
     sig[0] ^= 0x01;
-    if (psa_verify_hash(kid, PSA_ALG_ECDSA_SHA256, &hash, hash.len, &sig, sig.len) != PSA_ERROR_INVALID_SIGNATURE) ok = false;
+    if (fw_tls_verify_hash(kid, PSA_ALG_ECDSA_SHA256, &hash, hash.len, &sig, sig.len) != PSA_ERROR_INVALID_SIGNATURE) ok = false;
     return ok;
 }
 
@@ -179,8 +179,8 @@ fn setupOrHalt() void {
     var out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
     _ = ra8_board_uart_console_write(k_kat_diag_boot.ptr, k_kat_diag_boot.len);
-    mbedtls_memory_buffer_alloc_init(&s_kat_heap, s_kat_heap.len);
-    if (psa_crypto_init() != PSA_SUCCESS) {
+    fw_tls_mem_init(&s_kat_heap, s_kat_heap.len);
+    if (fw_tls_crypto_init() != PSA_SUCCESS) {
         _ = ra8_board_uart_console_write(k_kat_diag_init_fail.ptr, k_kat_diag_init_fail.len);
         panicHalt();
     }

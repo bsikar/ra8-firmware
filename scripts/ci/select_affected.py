@@ -46,7 +46,7 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
 )
 FULL_PREFIXES: tuple[str, ...] = (
     ".github/workflows/",
-    "libs/arch_armv8m/",
+    "libs/fw_fw_arch_armv8m/",
     "config/",
     "just/",
     "libs/ra8_posix/",

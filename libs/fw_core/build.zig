@@ -212,8 +212,8 @@ pub fn build(b: *std.Build) void {
     }
 
     // Cross-reset crash log: pure-C/Zig state machine + CRC-32 over the fault
-    // record layout owned by `libs/arch_armv8m` (`ra8_arch`, RA8FW-300).
-    const arch_dep = b.dependency("ra8_arch", .{
+    // record layout owned by `libs/fw_arch_armv8m` (`fw_arch_armv8m`, RA8FW-300).
+    const arch_dep = b.dependency("fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,
     });

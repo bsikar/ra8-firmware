@@ -124,28 +124,28 @@ pub const MzZipArchiveFileStat = extern struct {
     m_time: MzDummyTime = .{},
 };
 
-pub extern fn mz_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: c_uint) callconv(.c) c_int;
-pub extern fn mz_zip_reader_get_num_files(pZip: ?*MzZipArchive) callconv(.c) c_uint;
-pub extern fn mz_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index: c_uint) callconv(.c) c_int;
-pub extern fn mz_zip_reader_get_filename(
+pub extern fn fw_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: c_uint) callconv(.c) c_int;
+pub extern fn fw_zip_reader_get_num_files(pZip: ?*MzZipArchive) callconv(.c) c_uint;
+pub extern fn fw_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index: c_uint) callconv(.c) c_int;
+pub extern fn fw_zip_reader_get_filename(
     pZip: ?*MzZipArchive,
     file_index: c_uint,
     pFilename: ?[*]u8,
     filename_buf_size: c_uint,
 ) callconv(.c) c_uint;
-pub extern fn mz_zip_reader_file_stat(
+pub extern fn fw_zip_reader_file_stat(
     pZip: ?*MzZipArchive,
     file_index: c_uint,
     pStat: ?*MzZipArchiveFileStat,
 ) callconv(.c) c_int;
-pub extern fn mz_zip_reader_extract_to_mem(
+pub extern fn fw_zip_reader_extract_to_mem(
     pZip: ?*MzZipArchive,
     file_index: c_uint,
     pBuf: ?*anyopaque,
     buf_size: usize,
     flags: c_uint,
 ) callconv(.c) c_int;
-pub extern fn mz_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) c_int;
+pub extern fn fw_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) c_int;
 
 // ---- ra8_decomp & unarch (via @import("fw_core") / @import("fw_unarch")) ----
 

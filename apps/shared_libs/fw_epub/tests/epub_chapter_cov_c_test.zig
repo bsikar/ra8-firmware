@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const testing = std.testing;
-const c = @import("epub_test_compat");
+const c = @import("epub_test_api");
 
 const k_cov_font_min_bytes: usize = 16;
 const k_cov_glyph_pixels: usize = 4096;
@@ -63,8 +63,8 @@ fn fontSetBe16(offset: usize, value: u16) !void {
 
 fn letterAGlyphHeader() !usize {
     var font: c.stbtt_fontinfo = std.mem.zeroes(c.stbtt_fontinfo);
-    try testing.expect(c.stbtt_InitFont(&font, &s_font_buf, @intCast(s_font_len), 0) != 0);
-    const glyph = c.stbtt_FindGlyphIndex(&font, k_cov_cp_letter_a);
+    try testing.expect(c.fw_ttf_init_font(&font, &s_font_buf, @intCast(s_font_len), 0) != 0);
+    const glyph = c.fw_ttf_find_glyph_index(&font, k_cov_cp_letter_a);
     try testing.expect(glyph >= 0);
     try testing.expect(font.loca >= 0);
     try testing.expect(font.glyf >= 0);
@@ -74,7 +74,7 @@ fn letterAGlyphHeader() !usize {
         const loca: usize = @as(usize, @intCast(font.loca)) + (@as(usize, @intCast(glyph)) * k_cov_ttf_loca_short_bytes);
         relative = @as(u32, try fontBe16(loca)) * @as(u32, k_cov_ttf_loca_short_bytes);
     } else {
-        try testing.expectEqual(@as(c_int, 1), font.indexToLocFormat);
+        try testing.expectEqual(@as(i32, 1), font.indexToLocFormat);
         const loca: usize = @as(usize, @intCast(font.loca)) + (@as(usize, @intCast(glyph)) * k_cov_ttf_loca_long_bytes);
         relative = try fontBe32(loca);
     }
@@ -100,7 +100,7 @@ test "epub_manifest_item: out-of-range index -> nullptr" {
     try testing.expect(c.epub_manifest_item(&book, 0) == null);
 }
 
-test "epub_render_glyph: fake TTF sig -> stbtt_InitFont fails -> validation_failed" {
+test "epub_render_glyph: fake TTF sig -> fw_ttf_init_font fails -> validation_failed" {
     var s_fake_ttf_sig: [32]u8 = @splat(0);
     s_fake_ttf_sig[0] = 0x00;
     s_fake_ttf_sig[1] = 0x01;

@@ -5,7 +5,7 @@
 //! Mirrors `examples/ek_ra8d2/hw_validated/hil/canfd_loopback/src/main.c` bring-up flow.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 
 const k_canfd_sts_all_ones: u32 = 0xFFFFFFFF;
 const k_test_canfd_app_bitrate: u32 = 500000;

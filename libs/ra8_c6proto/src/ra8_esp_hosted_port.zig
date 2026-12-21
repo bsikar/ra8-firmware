@@ -128,8 +128,8 @@ pub export fn ra8_esp_hosted_port_init(cfg_opt: ?*const abi.Ra8EspHostedPortCfg)
         abi.ESP_LOG_INFO,
         esp_hosted_tag,
         "esp-hosted port up on SCI%u at %u Hz",
-        @as(c_uint, cfg.sci_channel),
-        @as(c_uint, cfg.sck_hz),
+        @as(u32, cfg.sci_channel),
+        @as(u32, cfg.sck_hz),
     );
     return abi.k_ra8_ok;
 }
@@ -148,6 +148,6 @@ pub export fn ra8_esp_hosted_port_rx_pending() callconv(.c) bool {
     const funcs = abi.g_h.funcs orelse return false;
     const read_gpio = funcs._h_read_gpio orelse return false;
     const dr = abi.k_ra8_esp_hosted_pin_data_ready;
-    const level: c_int = read_gpio(sidebandPort(dr), sidebandPin(dr));
+    const level: i32 = read_gpio(sidebandPort(dr), sidebandPin(dr));
     return level == abi.H_DR_VAL_ACTIVE;
 }

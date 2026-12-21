@@ -4,7 +4,7 @@
 //! Unit tests for the MAX17048 fuel-gauge driver.
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_fg_version_live: u16 = 0x0012;
 const k_fg_version_dead: u16 = 0x0000;

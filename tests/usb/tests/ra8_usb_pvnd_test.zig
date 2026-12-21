@@ -6,7 +6,7 @@
 //! invalid inputs, stall behavior, and MC/DC vectors.
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_bmreq_class_out: u8 = 0x21;
@@ -51,9 +51,9 @@ test "ra8_usb_pvnd_init rejects bogus speed" {
 }
 
 test "Vendor class code matches USB-IF registry (0xFF)" {
-    try std.testing.expectEqual(@as(c_int, 0xFF), usb_ext.k_ra8_pvnd_class_vendor);
-    try std.testing.expectEqual(@as(c_int, 0xC0), usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
-    try std.testing.expectEqual(@as(c_int, 0x40), usb_ext.k_ra8_pvnd_bm_vendor_dev_out);
+    try std.testing.expectEqual(@as(i32, 0xFF), usb_ext.k_ra8_pvnd_class_vendor);
+    try std.testing.expectEqual(@as(i32, 0xC0), usb_ext.k_ra8_pvnd_bm_vendor_dev_in);
+    try std.testing.expectEqual(@as(i32, 0x40), usb_ext.k_ra8_pvnd_bm_vendor_dev_out);
 }
 
 test "PVND API rejects calls before init" {

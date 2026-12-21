@@ -26,8 +26,8 @@ pub const mbedtls = Middleware{
     .link_options = &.{},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "fw_tls", .artifact = "fw_tls_compat" },
-        .{ .dep = "fw_tls", .artifact = "fw_tls_mbedtls" },
+        .{ .dep = "fw_tls", .artifact = "fw_tls_crypto" },
+        .{ .dep = "fw_tls", .artifact = "fw_tls_client_api" },
     },
 };
 
@@ -42,7 +42,7 @@ pub const esp_hosted = Middleware{
     .public_include_dirs = &.{},
     .soup_c_sources = &.{},
     .public_system_include_dirs = &.{
-        "libs/arch_armv8m/inc",
+        "libs/fw_fw_arch_armv8m/inc",
         "libs/fw_core/inc",
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_io/inc",
@@ -52,10 +52,10 @@ pub const esp_hosted = Middleware{
     .public_defines = &.{},
     .private_defines = &.{},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_compat" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_rpc_runtime" },
         .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
     .app_include_dirs = &.{
@@ -77,9 +77,9 @@ pub const nimble = Middleware{
     .public_system_include_dirs = &.{},
     .public_defines = &.{"-DRA8_TARGET_BUILD"},
     .link_options = &.{},
-    .requires = &.{"rtos_tx_compat"},
+    .requires = &.{"fw_rtos"},
     .zig_archives = &.{
-        .{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_compat" },
+        .{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_runtime" },
     },
     .zig_sources = &.{
         .{

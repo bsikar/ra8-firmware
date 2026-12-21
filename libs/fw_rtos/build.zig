@@ -78,11 +78,11 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&run_tests.step);
     }
 
-    _ = b.addModule("tx_compat", .{
-        .root_source_file = b.path("src/tx_compat.zig"),
+    _ = b.addModule("rtos_runtime", .{
+        .root_source_file = b.path("src/runtime.zig"),
     });
     const tx_test_mod = b.createModule(.{
-        .root_source_file = b.path("src/tx_compat.zig"),
+        .root_source_file = b.path("src/runtime.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -113,8 +113,8 @@ pub fn build(b: *std.Build) void {
 
     addArmCheckObject(b, arm_check_step, "fw_rtos_m85", m85_target);
     addArmCheckObject(b, arm_check_step, "fw_rtos_m33", m33_target);
-    addTxCompatArmCheck(b, arm_check_step, "tx_compat_m85", m85_target);
-    addTxCompatArmCheck(b, arm_check_step, "tx_compat_m33", m33_target);
+    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m85", m85_target);
+    addTxCompatArmCheck(b, arm_check_step, "rtos_runtime_m33", m33_target);
 }
 
 fn addTxCompatArmCheck(
@@ -124,7 +124,7 @@ fn addTxCompatArmCheck(
     arm_target: std.Build.ResolvedTarget,
 ) void {
     const obj_mod = b.createModule(.{
-        .root_source_file = b.path("src/tx_compat.zig"),
+        .root_source_file = b.path("src/runtime.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
     });

@@ -11,19 +11,19 @@ const MzZipArchive = extern struct {
     raw: [112]u8 align(8) = @splat(0),
 };
 
-extern fn tdefl_compress_mem_to_mem(
+extern fn fw_deflate_mem(
     pOut_buf: ?*anyopaque,
     out_buf_len: usize,
     pSrc_buf: ?*const anyopaque,
     src_buf_len: usize,
     flags: c_int,
 ) callconv(.c) usize;
-extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
-extern fn mz_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
-extern fn mz_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
-extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
+extern fn fw_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
+extern fn fw_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
+extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
 
 const TDEFL_DEFAULT_MAX_PROBES: c_int = 128;
 const MZ_CRC32_INIT: c_ulong = 0;
@@ -159,7 +159,7 @@ fn internalTcbGzipWrap(payload: []const u8) !void {
     off += 1;
     @memset(s_arc[off..][0..6], 0);
     off += 6;
-    const comp = tdefl_compress_mem_to_mem(
+    const comp = fw_deflate_mem(
         &s_arc[off],
         s_arc.len - off - 8,
         payload.ptr,
@@ -168,7 +168,7 @@ fn internalTcbGzipWrap(payload: []const u8) !void {
     );
     try std.testing.expect(comp > 0);
     off += comp;
-    const crc: u32 = @truncate(mz_crc32(MZ_CRC32_INIT, payload.ptr, payload.len));
+    const crc: u32 = @truncate(fw_deflate_crc32(MZ_CRC32_INIT, payload.ptr, payload.len));
     const n32: u32 = @truncate(payload.len);
     for (0..4) |i| {
         const sh: u5 = @intCast(8 * i);
@@ -250,16 +250,16 @@ test "cbt: gzip- and xz-wrapped comics open" {
     );
 
     var zip: MzZipArchive = .{};
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_init_heap(&zip, 0, 0));
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_add_mem(&zip, "page1.png", "PAGE-ONE", 8, MZ_NO_COMPRESSION));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_init_heap(&zip, 0, 0));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_add_mem(&zip, "page1.png", "PAGE-ONE", 8, MZ_NO_COMPRESSION));
     var zbuf: ?*anyopaque = null;
     var zlen: usize = 0;
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_finalize_heap_archive(&zip, &zbuf, &zlen));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_finalize_heap_archive(&zip, &zbuf, &zlen));
     const zsrc: [*]const u8 = @ptrCast(zbuf.?);
     @memcpy(s_arc[0..zlen], zsrc[0..zlen]);
     s_arc_len = zlen;
-    mz_free(zbuf);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(zbuf);
+    _ = fw_zip_writer_end(&zip);
     try std.testing.expectEqual(c.k_ra8_ok, internalTcbOpenWrapped(&comic));
     try std.testing.expectEqual(c.k_comic_kind_cbz, c.comic_kind(&comic));
     try std.testing.expectEqual(c.k_ra8_ok, c.comic_close(&comic));

@@ -5,7 +5,7 @@
 //! Host twin of examples/ek_ra8d2/hw_pending/mpu_boot_map_hal/src/main.c.
 
 const std = @import("std");
-const c = @import("mocks_part2_compat");
+const c = @import("mocks_part2_api");
 
 const k_app_mpu_dregion: u8 = 8;
 const k_app_mpu_few: u8 = 4;

@@ -56,12 +56,12 @@ pub const max_overprov: u8 = 90;
 pub const pct_full: u32 = 100;
 
 /// `LX_SUCCESS`.
-pub const lx_success: c_uint = 0;
+pub const lx_success: u32 = 0;
 /// `LX_SECTOR_NOT_FOUND`.
-pub const lx_sector_not_found: c_uint = 3;
+pub const lx_sector_not_found: u32 = 3;
 
 /// Injected physical-flash bind (`fw_cache_store_nor_init_fn`).
-pub const NorInitFn = *const fn (?*anyopaque) callconv(.c) c_uint;
+pub const NorInitFn = *const fn (?*anyopaque) callconv(.c) u32;
 
 /// On-flash superblock at logical sector 0 (`ra8_cs_super_t`).
 pub const Super = extern struct {
@@ -128,17 +128,17 @@ comptime {
     std.debug.assert(@offsetOf(Config, "format") == 5 * word + 11);
 }
 
-extern fn _lx_nor_flash_initialize() c_uint;
-extern fn _lx_nor_flash_format(
+extern fn fw_wl_nor_initialize() u32;
+extern fn fw_wl_nor_format(
     flash: ?*anyopaque,
     name: ?[*:0]u8,
     driver_init: ?NorInitFn,
     driver_info: ?*anyopaque,
-) c_uint;
-extern fn _lx_nor_flash_open(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) c_uint;
-extern fn _lx_nor_flash_sector_read(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) c_uint;
-extern fn _lx_nor_flash_sector_write(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) c_uint;
-extern fn _lx_nor_flash_sector_release(flash: ?*anyopaque, sector: c_ulong) c_uint;
+) u32;
+extern fn fw_wl_nor_open(flash: ?*anyopaque, name: ?[*:0]u8, driver_init: ?NorInitFn) u32;
+extern fn fw_wl_nor_sector_read(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32;
+extern fn fw_wl_nor_sector_write(flash: ?*anyopaque, sector: c_ulong, buffer: ?*anyopaque) u32;
+extern fn fw_wl_nor_sector_release(flash: ?*anyopaque, sector: c_ulong) u32;
 
 const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
@@ -181,7 +181,7 @@ pub export fn priv_cache_store_sector_read(
 ) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const out = out512 orelse return reject("out512", abi.err_null_ptr);
-    const rc = _lx_nor_flash_sector_read(store.flash, sector, @ptrCast(out));
+    const rc = fw_wl_nor_sector_read(store.flash, sector, @ptrCast(out));
     if (rc == lx_success) return abi.ok;
     if (rc == lx_sector_not_found) return abi.err_not_found;
     return abi.err_hw_init_failed;
@@ -196,7 +196,7 @@ pub export fn priv_cache_store_sector_write(
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const in = in512 orelse return reject("in512", abi.err_null_ptr);
     // LevelX writes take a mutable buffer pointer but do not modify it.
-    const rc = _lx_nor_flash_sector_write(store.flash, sector, @ptrCast(@constCast(in)));
+    const rc = fw_wl_nor_sector_write(store.flash, sector, @ptrCast(@constCast(in)));
     if (rc != lx_success) return abi.err_hw_init_failed;
     return abi.ok;
 }
@@ -207,7 +207,7 @@ pub export fn priv_cache_store_sector_write(
 pub export fn priv_cache_store_sector_release(store_arg: ?*Store, sector: u32) RawErr {
     const store = store_arg orelse return reject("store", abi.err_null_ptr);
     const flash = store.flash orelse return reject("flash", abi.err_null_ptr);
-    const rc = _lx_nor_flash_sector_release(flash, sector);
+    const rc = fw_wl_nor_sector_release(flash, sector);
     if (rc != lx_success) return abi.err_hw_init_failed;
     return abi.ok;
 }
@@ -493,18 +493,18 @@ pub fn geometry(store: *Store, cfg: *const Config) RawErr {
 /// request, open (`internal_open_levelx`).
 fn openLevelx(store: *Store, cfg: *const Config) RawErr {
     if (!lx_system_inited) {
-        _ = _lx_nor_flash_initialize();
+        _ = fw_wl_nor_initialize();
         lx_system_inited = true;
     }
     // LevelX takes a mutable CHAR* name but never writes it.
     const default_name: [*:0]const u8 = "ra8_cache";
     const name: ?[*:0]u8 = @constCast(cfg.name orelse default_name);
     if (cfg.format) {
-        if (_lx_nor_flash_format(store.flash, name, cfg.nor_driver_init, null) != lx_success) {
+        if (fw_wl_nor_format(store.flash, name, cfg.nor_driver_init, null) != lx_success) {
             return abi.err_hw_init_failed;
         }
     }
-    if (_lx_nor_flash_open(store.flash, name, cfg.nor_driver_init) != lx_success) {
+    if (fw_wl_nor_open(store.flash, name, cfg.nor_driver_init) != lx_success) {
         return abi.err_hw_init_failed;
     }
     // Stamp an empty clean superblock at format time so a fresh mount loads the

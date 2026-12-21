@@ -5,7 +5,7 @@
 //! layer (libs/ra8_hal/src/ra8_usb_paud.c).
 
 const std = @import("std");
-const c = @import("usb_test_compat");
+const c = @import("usb_api");
 const soc = @import("soc_ra8");
 
 const k_t_got_unset: u16 = 0xFFFF;

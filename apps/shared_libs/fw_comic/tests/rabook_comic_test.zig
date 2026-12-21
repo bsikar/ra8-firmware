@@ -10,7 +10,7 @@ const k_ra8_compress_scratch_bytes: usize = 229_376;
 const TINFL_FLAG_PARSE_ZLIB_HEADER: c_int = 1;
 const TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF: c_int = 4;
 
-extern fn tinfl_decompress_mem_to_mem(
+extern fn fw_inflate_mem(
     pOut_buf: ?*anyopaque,
     out_buf_len: usize,
     pSrc_buf: ?*const anyopaque,
@@ -203,7 +203,7 @@ fn internalInflate(
     out_size: [*c]usize,
 ) callconv(.c) fw_core.err.ra8_err_t {
     const flags: c_int = @intCast(TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-    const result = tinfl_decompress_mem_to_mem(destination, destination_cap, source, source_size, flags);
+    const result = fw_inflate_mem(destination, destination_cap, source, source_size, flags);
     if (result == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
         return fw_core.err.k_ra8_err_validation_failed;
     }

@@ -4,7 +4,7 @@
 //! Zig port of `tests/misc/src/test_ra8_epaper_pure.c`.
 
 const std = @import("std");
-const c = @import("misc_part2_test_compat");
+const c = @import("misc_part2_api");
 const hal = @import("ra8_hal");
 
 const k_test_panel_w: u16 = 800;

@@ -4,7 +4,7 @@
 //! Unit tests for the ra8_dmac driver (Direct Memory Access Controller).
 
 const std = @import("std");
-const c = @import("hal_part1_compat");
+const c = @import("hal_part1_api");
 
 const k_dmac_ctx_token_small: i32 = 7;
 const k_dmac_ctx_token_wide: i32 = 0xABCD;

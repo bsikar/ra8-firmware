@@ -4,7 +4,7 @@
 //! Integration test: IIC_B init + scan path mirrors i3c_loopback main.
 
 const std = @import("std");
-const c = @import("mocks_part1_compat");
+const c = @import("mocks_part1_api");
 const fw_core = @import("fw_core");
 
 const k_test_i3c_app_bus_hz: u32 = 100_000;

@@ -113,7 +113,7 @@ export fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u32 {
     return i3c_err;
 }
 
-export fn ra8_io_i2c_bus_bind_i3c_compat(bus: *anyopaque, channel: u8) u32 {
+export fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) u32 {
     note(.bind);
     bind_bus = bus;
     bind_channel = channel;
