@@ -22,7 +22,6 @@
 //! The exports keep C linkage so the C callers (the corpus round-trip
 //! test suite) link against them exactly as before.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");
@@ -90,9 +89,7 @@ const CacheKey = struct {
     body_checksum: u32 = 0,
 };
 
-// ===========================================================================
 // Little-endian byte cursors
-// ===========================================================================
 
 /// Append a little-endian u32 and advance the cursor. Caller pre-sizes
 /// the buffer, so there is no bounds check (mirrors internal_put_u32).
@@ -137,9 +134,7 @@ fn internal_get_u16(buf: [*]const u8, off: *usize) u16 {
     return half;
 }
 
-// ===========================================================================
 // Hash + record codecs
-// ===========================================================================
 
 /// 32-bit FNV-1a over a byte range; len == 0 yields the offset basis.
 /// Used for the font hash, the content hash and the body checksum.
@@ -197,9 +192,7 @@ fn internal_get_page(buf: [*]const u8, off: *usize, page: *ReflowPage) void {
     page.glyph_count = internal_get_u32(buf, off);
 }
 
-// ===========================================================================
 // Header codecs + key compare
-// ===========================================================================
 
 /// Hash the engine's font blob; 0 when no font is bound. Shared by
 /// serialise and key-compare so both see the same value.
@@ -340,9 +333,7 @@ fn internal_parse_header(
     return k_ra8_ok;
 }
 
-// ===========================================================================
 // Public API (C linkage, reflow_cache)
-// ===========================================================================
 
 /// Shared serialize/load precheck: init state, content args, and the
 /// embedded-font multi-face cache-bypass invariant. Per-glyph embedded

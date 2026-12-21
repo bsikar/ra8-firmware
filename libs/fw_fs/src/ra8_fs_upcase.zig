@@ -14,7 +14,7 @@
 //! `ceil(table_bytes / bps)` sectors of `bps` bytes.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_fmt = @import("ra8_fs_exfat_fmt.zig");
 const fs_fat_state = @import("ra8_fs_fat_state.zig");
 

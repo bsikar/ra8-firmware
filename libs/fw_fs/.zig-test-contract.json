@@ -82,7 +82,7 @@
     "src/ra8_fs_utf.zig",
     "src/ra8_fs_utime.zig",
     "src/root.zig",
-    "src/standalone_fs_h.zig",
+    "src/fs_api.zig",
     "src/standalone_fs_types.zig",
     "tests/alloc_test.zig",
     "tests/attr_test.zig",
@@ -129,247 +129,247 @@
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_alloc.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_attr.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_attr.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_check.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_check.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_dir_erase.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_dir_erase.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_dir_run.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_dir_run.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_dir_walk.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_dir_walk.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_dir_write.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_dir_write.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_dirmk.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_dirmk.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_dir.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_dir.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_fmt.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_fmt.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_hash.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_hash.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_label.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_label.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_mutate.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_mutate.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_openw.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_openw.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_read.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_read.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_stream.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_stream.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_exfat_write.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_exfat_write.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_bytes.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_bytes.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_core.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_core.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_dir.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_dir.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_entry.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_entry.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_fileio.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_fileio.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_mount.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_mount.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_prim.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_prim.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fat_state.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fat_state.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_file.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_file.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_fmt.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_fmt.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_free_chain.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_free_chain.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_gpt.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_gpt.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_label.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_label.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_lfn.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_lfn.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_lfn_find.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_lfn_find.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_resolve.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_resolve.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_space.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_space.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_stat.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_stat.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_time.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_time.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_trunc.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_trunc.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_upcase.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_upcase.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_utf.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_utf.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/ra8_fs_utime.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/ra8_fs_utime.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ],
     "src/root.zig": [
       "--dep",
       "fs_h",
       "-Mroot=src/root.zig",
-      "-Mfs_h=src/standalone_fs_h.zig"
+      "-Mfs_h=src/fs_api.zig"
     ]
   },
   "minimum_tests": 501

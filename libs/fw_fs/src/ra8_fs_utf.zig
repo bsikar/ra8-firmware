@@ -14,7 +14,7 @@
 //! Bounded loops: the decoder appends at least one unit per pass and stops at
 //! `cap`; the encoder consumes at least one unit per pass and stops at `units`.
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_upcase = @import("ra8_fs_upcase.zig");
 
 pub const ok: u16 = c.k_ra8_ok;

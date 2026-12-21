@@ -10,9 +10,6 @@
 //! linked against that import library at the Non-Secure addresses, and the two
 //! are merged into one flashable hex.
 //!
-//! Five rules live here that no `ra8_add_app()` app can show, four of them
-//! silent:
-//!
 //! 1. A raw `add_executable` target gets the toolchain's global flags and
 //!    whatever its own CMakeLists asks for, in ITS declaration order. Here
 //!    that order is the reverse of `ra8_add_app()`'s: `-fshort-enums`
@@ -39,9 +36,6 @@
 //!    and carries NO `-lgcc` at all, because the NS target names no link
 //!    libraries but `threadx_ns`. That is why the archive carries the three
 //!    `ra8_freestanding_*` shims: they are this image's libc.
-//!
-//! Every field below was measured from a real standalone configure's own
-//! `compile_commands.json` and `build.ninja`, not read off the listfiles.
 
 const std = @import("std");
 const zigcc_toolchain = @import("zigcc_toolchain.zig");
@@ -65,16 +59,11 @@ pub const VendoredSet = struct {
     /// Basename prefixes the app's `list(FILTER ... EXCLUDE REGEX)` removes.
     /// The two device/host simulators are not built for hardware.
     excluded_prefixes: []const []const u8 = &.{},
-    /// Warning suppressions this set alone carries, via
-    /// `set_source_files_properties(... COMPILE_OPTIONS ...)`. They land LAST
-    /// on the compile line, after the target's own options.
     suppressions: []const []const u8 = &.{},
 };
 
 /// The Non-Secure executable of a two-project TrustZone app.
 pub const NsImage = struct {
-    /// CMake's target name without the `.elf`, which is also the stem of every
-    /// artifact it writes.
     name: []const u8,
     /// The app's own sources, spelled relative to the app directory exactly as
     /// `add_executable` spells them. These are the same three files the SECURE
@@ -104,10 +93,6 @@ pub const NsImage = struct {
     system_include_dirs: []const []const u8,
     /// The middleware this image links, by name. `threadx_ns`, not `threadx`.
     uses: []const u8,
-    /// `ra8_target_enable_project_warnings(... STACK_USAGE_BYTES <n>)`: a raw
-    /// target does not get the profile for free, and the app's CMakeLists says
-    /// so in as many words. Without that call the NS image would compile with
-    /// no `-Wall`/`-Werror` at all.
     stack_bytes: u32 = 2200,
     /// `XIP`: run the read-only half from OSPI flash instead of copying it to
     /// SRAM2. The one axis `ns_image.ld.in` substitutes on, so it is one bool
@@ -115,13 +100,6 @@ pub const NsImage = struct {
     xip: bool = false,
     /// `LINKER`: an app-relative script that OVERRIDES the generated one, for a
     /// layout the board template does not express.
-    ///
-    /// Null is the ordinary case and means the script is CONFIGURED from
-    /// `ns_image.ld.in` (ns_linker_script.zig), which is what
-    /// `ra8_add_ns_image.cmake:148-154` does when the caller names no `LINKER`.
-    /// It is optional rather than a path because the generated script has no
-    /// path in the source tree at all: CMake writes it into the app's binary
-    /// directory, and this build has no such directory.
     linker_script: ?[]const u8 = null,
     /// Migrated libraries the target links as per-CPU Zig archives through
     /// `ra8_link_zig_library_for_cpu()`, in the app's call order, fw_core
@@ -152,26 +130,8 @@ pub const NsImage = struct {
 
 /// The RoT header unit every NS image carries (a Zig object since RA8FW-639),
 /// and the include directory the app sources read `ra8_tz_secure_boot.h` from.
-///
-/// `ra8_add_ns_image.cmake` adds both to the target it creates rather than
-/// asking each caller for them: the record is a compiled object so that its
-/// magic comes from the verifier's own constant (`regs.NsRot.magic`), instead
-/// of `LONG()` words hand-copied into each script. Forgetting it is an
-/// undefined `g_ra8_ns_rot_header` at link, which is loud but pointless, so the
-/// graph adds it by construction too.
-///
-/// It sits outside `libs/ra8_tz_secure_boot/src` deliberately: `ra8_add_app()`
-/// globs that directory into the four apps that name the library for their
-/// SECURE image, and a `.ns_rot_header` section in a Secure ELF is an orphan
-/// its script never places.
 pub const rot_header_include_dir = "libs/ra8_tz_secure_boot/inc";
 
-/// `-fshort-enums -ffreestanding`, in the order the NS target declares them
-/// and in the position CMake puts them: before the warning profile, because
-/// `target_compile_options()` runs before
-/// `ra8_target_enable_project_warnings()` in the app's CMakeLists. The same
-/// two flags sit AFTER the profile on every `ra8_add_app()` target, which is
-/// the whole reason this is a separate list rather than a shared constant.
 pub const target_dialect_flags = [_][]const u8{ "-fshort-enums", "-ffreestanding" };
 
 /// One translation unit of the NS image and the suppressions its own set
@@ -220,16 +180,11 @@ fn collectVendored(b: *std.Build, set: VendoredSet, out: *std.ArrayList(Unit)) v
     std.mem.sort(Unit, out.items[first..], {}, lessThanPath);
 }
 
-/// Every translation unit of the NS image, in CMake's own order: the app's own
-/// sources from `add_executable`, then each vendored set as `target_sources`
-/// appends it, then the named first-party recompiles.
 pub fn units(b: *std.Build, app_dir: []const u8, image: NsImage) []const Unit {
     var out: std.ArrayList(Unit) = .empty;
     for (image.app_sources) |source| {
         out.append(b.allocator, .{ .path = b.pathJoin(&.{ app_dir, source }) }) catch @panic("OOM");
     }
-    // The RoT header is a Zig object now (RA8FW-639): `add` links it right
-    // after these, where CMake's `add_executable` names it.
     for (image.vendored) |set| collectVendored(b, set, &out);
     for (image.vendored_units) |u| out.append(b.allocator, u) catch @panic("OOM");
     for (image.private_sources) |source| out.append(b.allocator, .{ .path = source }) catch @panic("OOM");
@@ -243,14 +198,6 @@ fn lessThanString(_: void, a: []const u8, b: []const u8) bool {
 /// The `-D` flags this image's TUs really carry: the toolchain's
 /// directory-scope defines, the target's own PRIVATE ones, and the middleware's
 /// PUBLIC ones, deduplicated and SORTED.
-///
-/// Sorted because CMake's generator keeps a target's compile definitions in a
-/// set, so it emits them in lexicographic order rather than declaration order.
-/// Measured, not assumed: this target declares `RA8_TRUSTZONE_ENABLE`
-/// `RA8_PERIPH_NS_ALIAS` `RA8_USB_POLLED_ONLY` in that order and the real
-/// command line carries `-DRA8_PERIPH_NS_ALIAS -DRA8_TRUSTZONE_ENABLE
-/// -DRA8_USB_POLLED_ONLY`. A graph that emitted declaration order would write
-/// compile-database rows no consumer could diff against a real configure.
 pub fn defines(
     allocator: std.mem.Allocator,
     image: NsImage,
@@ -271,9 +218,6 @@ pub fn defines(
     return deduped.items;
 }
 
-/// The `-I` path in compiler order: the app's own directories, the
-/// repo-relative ones the target names, then the middleware's PUBLIC ones,
-/// which CMake appends last because they arrive through the link interface.
 pub fn includeDirs(
     b: *std.Build,
     app_dir: []const u8,
@@ -281,8 +225,6 @@ pub fn includeDirs(
     mw: middleware_mod.Middleware,
 ) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    // First: ra8_add_ns_image.cmake:165 makes this call before it forwards the
-    // caller's own INCLUDES.
     out.append(b.allocator, rot_header_include_dir) catch @panic("OOM");
     for (image.app_include_dirs) |dir_path| {
         out.append(b.allocator, b.pathJoin(&.{ app_dir, dir_path })) catch @panic("OOM");
@@ -361,20 +303,9 @@ pub const Context = struct {
     /// image's compile commands, and a database row has no link.
     middleware_archive: ?std.Build.LazyPath = null,
 
-    /// fw_core's archive, which follows the kernel's on the link line.
-    /// cmake/threadx_ns.cmake:93 links it onto threadx_ns as INTERFACE rather
-    /// than PRIVATE, because an archive is not linked into a static library,
-    /// it is linked into the image that consumes one. Every consumer already
-    /// names threadx_ns, so propagating it puts fw_core immediately AFTER the
-    /// kernel, which is the order ld needs: the undefined memcpy comes out of
-    /// libthreadx_ns.a and is satisfied by an archive that follows it.
     core_archive: ?std.Build.LazyPath = null,
     /// fw_arch_armv8m's archive, linked alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
-    /// One archive per `NsImage.zig_libraries` entry, same order. They sit
-    /// between the kernel and fw_core on the link line, as the app's
-    /// CMakeLists orders its calls, because they reference fw_core (the
-    /// logger, the freestanding mem* shims) and ld reads archives once.
     library_archives: []const std.Build.LazyPath = &.{},
     /// The import library the Secure link emitted (`--out-implib`). An input
     /// of this link, which is why the Secure link declares it as an output
@@ -382,15 +313,10 @@ pub const Context = struct {
     implib: ?std.Build.LazyPath = null,
     /// The Secure ELF, needed by the hex merge rather than by the link.
     secure_elf: ?std.Build.LazyPath = null,
-    /// The defines cmake/toolchain-ra8d2.cmake adds at DIRECTORY scope, which
-    /// reach this raw target as surely as they reach an ra8_add_app() one.
     global_defines: []const []const u8 = &.{},
     global_compile_flags: []const []const u8,
     warning_flags: []const []const u8,
     global_link_flags: []const []const u8,
-    /// The repo's own ihex merger, the host tool CMake's POST_BUILD runs
-    /// (`ra8_add_ns_image.cmake:203-211`). Optional for the same reason as the
-    /// archives: a compile database has no merge.
     merge_tool: ?*std.Build.Step.Compile = null,
     /// The Arm target and optimize mode the RoT header's Zig object is built
     /// with. Optional for the compile database, which has no Zig rows.
@@ -424,8 +350,6 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
     return object.getEmittedBin();
 }
 
-/// The `.ns_rot_header` record as a Zig object, built the way CMake's
-/// `ra8_ns_rot_header_object()` builds it.
 fn rotHeaderObject(b: *std.Build, ctx: Context) std.Build.LazyPath {
     const target = ctx.zig_target orelse @panic("ra8: the NS link needs the Arm Zig target");
     const shim = b.addWriteFiles().add("ns_rot_header_shim.zig",
@@ -451,11 +375,6 @@ fn rotHeaderObject(b: *std.Build, ctx: Context) std.Build.LazyPath {
     return object.getEmittedBin();
 }
 
-/// `tools/merge_ihex` built for the machine running the build. The merge_ihex port moved the
-/// merger from `scripts/gen/merge_ihex.py` into that Zig tool, and CMake runs
-/// it as `$<TARGET_FILE:ra8_zig::merge_ihex> <secure.hex> <ns.hex> <out.hex>`.
-/// Built from source here rather than through a package dependency: the tool
-/// has no build options and imports only its own files.
 pub fn mergeTool(b: *std.Build) *std.Build.Step.Compile {
     return b.addExecutable(.{
         .name = "merge_ihex",
@@ -488,9 +407,6 @@ pub fn linkerScript(b: *std.Build, app_dir: []const u8, image: NsImage) std.Buil
     return ns_linker_script.path(b, image.name, layout);
 }
 
-/// Compile, link and merge the Non-Secure image, and install what CMake's own
-/// build writes: the NS ELF, bin and map, the two intermediate hex files, and
-/// the merged hex that overwrites the app's.
 pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     const image = ctx.image;
     const include_dirs = includeDirs(b, ctx.app_dir, image, ctx.middleware);
@@ -544,20 +460,11 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
     const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
-    // The import library sits here, as a positional input between the map and
-    // the middleware's --undefined options: CMake carries it in LINK_FLAGS,
-    // not in LINK_LIBRARIES.
     if (ctx.implib) |imp| link.addFileArg(imp);
     if (image.uses.len != 0) zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
-    // The archives last and NO -lgcc: this target names threadx_ns as its only
-    // link library, and fw_core rides in behind it as that library's
-    // INTERFACE dependency. Between them they are the whole of this image's
-    // libc. Until the port the freestanding primitives were three fw_core C
-    // files compiled into the kernel archive itself; they are Zig now and
-    // cmake/threadx_ns.cmake stopped naming them in the same change.
     zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
     if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
     const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;

@@ -52,9 +52,7 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(zmod_pack);
 
-    // -----------------------------------------------------------------------
     // Host unit tests (`zig build test`)
-    // -----------------------------------------------------------------------
     const test_step = b.step("test", "Run deterministic host RTOS and isolation unit tests");
 
     const test_files = [_][]const u8{
@@ -91,10 +89,8 @@ pub fn build(b: *std.Build) void {
     const tx_unit_tests = b.addTest(.{ .root_module = tx_test_mod });
     test_step.dependOn(&b.addRunArtifact(tx_unit_tests).step);
 
-    // -----------------------------------------------------------------------
     // ARMv8-M cross-compile check (`zig build arm-check`)
     // Compiles PendSV/SVC/SysTick inline assembly for both Cortex-M85 and M33.
-    // -----------------------------------------------------------------------
     const arm_check_step = b.step(
         "arm-check",
         "Cross-compile ARMv8-M PendSV/SVC/SysTick inline asm for Cortex-M85 and Cortex-M33",

@@ -16,7 +16,6 @@
 //! literals, attribute slicing) come from the reflow_svg.zig port.
 //! No DOM, no heap.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 pub const svg = @import("reflow_svg.zig");

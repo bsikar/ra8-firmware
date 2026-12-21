@@ -52,9 +52,7 @@ fn nullPtr(message: [*:0]const u8) u16 {
     return @backingInt(Error.null_ptr);
 }
 
-// ---------------------------------------------------------------------------
 // Public API
-// ---------------------------------------------------------------------------
 
 /// Parse state for the whole-buffer path. Static for the same reason the C
 /// kept it static: the context is several kilobytes and this path runs on
@@ -148,9 +146,7 @@ pub export fn fw_jpeg_sw_get_dimensions(
     return @backingInt(Error.ok);
 }
 
-// ---------------------------------------------------------------------------
 // Primitives the external coverage suite drives directly
-// ---------------------------------------------------------------------------
 
 /// Take `n` bits from the entropy stream. -1 when the stream is exhausted.
 pub export fn priv_jpeg_sw_br_get_bits(br: *bitreader.BitReader, n: u8) i32 {

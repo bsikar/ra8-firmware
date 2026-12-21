@@ -347,10 +347,8 @@ pub export fn fw_modem_at_poll() callconv(.c) u16 {
     return Err.ok;
 }
 
-// --------------------------------------------------------------------------
 // Test-access surface (src/fw_modem_at_internal.h). Kept exported under the
 // same names so the untouched C MC/DC suites link against this archive.
-// --------------------------------------------------------------------------
 
 pub fn priv_modem_str_len(s: [*:0]const u8) callconv(.c) u16 {
     return core.strLen(s);
@@ -415,10 +413,8 @@ comptime {
     }
 }
 
-// --------------------------------------------------------------------------
 // Test accessors: the singleton is private, so the Zig ABI test reads it
 // through these instead of a second declaration.
-// --------------------------------------------------------------------------
 
 pub fn testState() *Module {
     if (!builtin.is_test) @compileError("test-only accessor");

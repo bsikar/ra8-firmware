@@ -17,7 +17,7 @@
 //! permanently un-removable.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_erase = @import("ra8_fs_dir_erase.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_dir_write = @import("ra8_fs_dir_write.zig");

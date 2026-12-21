@@ -7,7 +7,7 @@
 //! module into test binaries collides with the fake harness's stubs.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const upcase = @import("ra8_fs_upcase.zig");
 
 const csum_hi_bit: u16 = @intCast(c.k_exfat_csum_hi_bit);

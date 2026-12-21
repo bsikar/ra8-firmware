@@ -10,9 +10,7 @@ pub fn For(comptime abi: type) type {
     const core = abi.core;
     return struct {
 
-        // ---------------------------------------------------------------------------
         // One programmable fake backend behind all three vtables.
-        // ---------------------------------------------------------------------------
 
         const Fake = struct {
             stat_result: core.Err = core.ok,

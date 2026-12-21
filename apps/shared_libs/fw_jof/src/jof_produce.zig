@@ -164,10 +164,8 @@ pub fn priv_jof_webp_transcode(
     return internal_webp_feed(st, frame, @intCast(w), @intCast(h));
 }
 
-// ---------------------------------------------------------------------------
 // Producer body slice 1 (RA8FW-1151): sink accounting, the prefix-replay
 // pull, header emission, the pixel-path carve and the geometry bind.
-// ---------------------------------------------------------------------------
 
 /// Store a uint16 little-endian at buf. Ports internal_wr_u16 (the C
 /// mask/shift come from k_jof_byte_mask and k_jof_le_sh8, TU-private there).
@@ -322,10 +320,8 @@ pub export fn priv_jof_on_geom(
     return jof_types.k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Producer body slice 2 (RA8FW-1152): tile encode, band flush and the
 // row-accumulate streaming entry.
-// ---------------------------------------------------------------------------
 
 /// Encode one packed tile payload and append it to the atlas. Raw codec
 /// sinks the payload verbatim; the deflate codec runs it through the
@@ -431,10 +427,8 @@ pub export fn priv_jof_on_rows(
     return jof_types.k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Producer body slice 3 (RA8FW-1153): sniff, dispatch, finish/epilogue and
 // the public entries. This retires jof_produce.c entirely.
-// ---------------------------------------------------------------------------
 
 /// Container formats fw_imgdec_sniff can report (fw_imgdec.h). Translated
 /// as a plain C int so the extern ABI matches the C enum exactly.

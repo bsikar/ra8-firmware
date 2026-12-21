@@ -24,9 +24,7 @@ pub const FrameRpcError = Error || error{
     InvalidTlvEnvelope,
 };
 
-// ---------------------------------------------------------------------------
 // Request (`ctrl_cmd`) Submessage Encoders / Decoders
-// ---------------------------------------------------------------------------
 
 fn encodeEmpty(_: *Encoder, _: void) Error!void {}
 
@@ -426,9 +424,7 @@ fn decodeCmdPayload(field: u29, s: *Decoder) Error!?schema.CtrlCmd {
     };
 }
 
-// ---------------------------------------------------------------------------
 // Top-Level `message Rpc` Encoder / Decoder
-// ---------------------------------------------------------------------------
 
 pub fn encodeRpcInto(enc: *Encoder, msg: *const schema.RpcMessage) Error!void {
     try enc.writeUint32(1, @backingInt(msg.msg_type));
@@ -498,9 +494,7 @@ pub fn decodeRpc(data: []const u8) Error!schema.RpcMessage {
     return out;
 }
 
-// ---------------------------------------------------------------------------
 // End-to-End SPI Frame <-> Serial TLV <-> Rpc Protobuf Helpers
-// ---------------------------------------------------------------------------
 
 /// Encode an `RpcMessage` directly into an outbound SPI transaction buffer
 /// (`12-byte esp_payload_header + 12-byte Serial TLV + protobuf body`),

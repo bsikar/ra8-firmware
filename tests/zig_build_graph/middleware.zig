@@ -16,12 +16,6 @@
 //! clean and never advances its time base (the USB-FS no-timer-tick bug), and objects linked
 //! directly instead of through an archive pull in members a static link would
 //! have left out. Only the source set fails loudly.
-//!
-//! The record below is therefore data with tests, and every field of it was
-//! measured from a real cross configure's own `compile_commands.json`, not
-//! read off `cmake/threadx.cmake`. ThreadX is the first middleware here; the
-//! remaining six (usbx, netxduo, mbedtls, levelx, nimble, esp_hosted) are
-//! later slices and each is a table entry rather than new code.
 
 const std = @import("std");
 const zigcc_toolchain = @import("zigcc_toolchain.zig");
@@ -31,14 +25,9 @@ const soup = @import("middleware_soup.zig");
 const app_local = @import("app_local.zig");
 pub const header_patch = @import("header_patch.zig");
 
-/// One vendored middleware, as `cmake/<name>.cmake` defines it.
 pub const Middleware = struct {
     name: []const u8,
 
-    /// Directories whose `*.c` are the vendored kernel and port. These carry
-    /// NO warning flags at all: cmake/threadx.cmake wipes COMPILE_OPTIONS on
-    /// exactly this set, and the library target never had the first-party
-    /// profile in the first place.
     soup_c_dirs: []const []const u8,
 
     /// Directories whose `*.S` are the vendored port's assembly.
@@ -87,15 +76,6 @@ pub const Middleware = struct {
     /// True when this middleware's listfile declares its PUBLIC include
     /// directory BEFORE its PRIVATE ones, so `-Iport/threadx/inc` lands ahead
     /// of `-Ilibs/fw_core/inc` on the middleware's own compile line.
-    ///
-    /// There is no universal rule here: CMake keeps a target's
-    /// INCLUDE_DIRECTORIES in the order of the `target_include_directories`
-    /// calls, and the two ThreadX listfiles happen to make those calls in
-    /// opposite orders (cmake/threadx.cmake: PRIVATE, then SYSTEM PUBLIC, then
-    /// PUBLIC; cmake/threadx_ns.cmake: SYSTEM PUBLIC, PUBLIC, then PRIVATE).
-    /// Measured from each configure's own database, because a private/public
-    /// convention is exactly the kind of assumption that reads fine and puts
-    /// the rows in the wrong order.
     public_include_dirs_first: bool = false,
 
     /// Vendored `*.c` selected by basename prefix rather than taken whole,
@@ -128,10 +108,6 @@ pub const Middleware = struct {
     /// itself; nothing here adds it to the link.
     requires: []const []const u8 = &.{},
 
-    /// True when CMake hands the app this middleware's OBJECTS rather than an
-    /// archive (an INTERFACE library over `$<TARGET_OBJECTS:...>`). Every
-    /// object then joins the link whether or not anything references it, so
-    /// archiving them here would link a smaller, different image.
     link_objects: bool = false,
 
     /// Project-owned sources the middleware adds to the APP's own sources
@@ -143,8 +119,6 @@ pub const Middleware = struct {
     /// after its public ones. Its own TUs never see them.
     app_include_dirs: []const []const u8 = &.{},
 
-    /// First-party Zig library archives required by the middleware's port
-    /// (matching `RA8_<NAME>_PORT_ZIG_LIBS` in CMake).
     zig_libraries: []const []const u8 = &.{},
 
     /// First-party Zig library packages supplying an archive by explicit dep/artifact name.
@@ -423,9 +397,6 @@ pub fn isReplaced(mw: Middleware, basename: []const u8) bool {
     return false;
 }
 
-/// One translation unit of a middleware, and whether it is assembled or
-/// compiled: the two take different flag sets, because CMAKE_ASM_FLAGS is not
-/// CMAKE_C_FLAGS and the assembler rejects most of what the C driver takes.
 pub const Unit = struct {
     path: []const u8,
     language: enum { c, cxx_soup, cxx_project, assembly, assembly_cpp },
@@ -513,12 +484,6 @@ pub fn units(b: *std.Build, mw: Middleware) []const Unit {
     return out.items;
 }
 
-/// The cross tools and the two global flag sets a middleware archive is built
-/// with. `c_flags` is CMAKE_C_FLAGS plus the Debug configuration; `asm_flags`
-/// is CMAKE_ASM_FLAGS plus the same configuration, which on this toolchain is
-/// the CPU selection and `-g3` and nothing else.
-/// One Zig root in a middleware archive. The CPU is named here because the
-/// toolchain carries only gcc and ar, never a Zig target.
 pub const ZigSource = struct {
     path: []const u8,
     cpu: *const std.Target.Cpu.Model,
@@ -546,13 +511,6 @@ pub const Toolchain = struct {
     gxx: []const u8 = "",
     ar: []const u8,
     compiler_launcher: ?[]const u8 = null,
-    /// Definitions the TOOLCHAIN adds to every translation unit in the
-    /// configure, app target or not. cmake/toolchain-ra8d2.cmake calls
-    /// add_compile_definitions(RA8_FREESTANDING) at directory scope, so a
-    /// middleware's TUs carry it as surely as the app's do. Leave it off and
-    /// the middleware is preprocessed against a different set of first-party
-    /// headers than the app that links it, with nothing to show for it until
-    /// something behaves oddly on hardware.
     global_defines: []const []const u8,
     c_flags: []const []const u8,
     cxx_flags: []const []const u8 = &.{},
@@ -590,11 +548,6 @@ pub fn languageFlags(unit: Unit) []const []const u8 {
     };
 }
 
-/// Build the middleware as a static archive, the artifact CMake's
-/// `add_library(<name> STATIC ...)` hands the app. An archive rather than a
-/// bag of objects on purpose: a static link pulls only the members something
-/// references, and several of the hand-written assembly units carry sections
-/// `--gc-sections` would otherwise keep.
 pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
     const archive_step = zigcc_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{mw.name}));

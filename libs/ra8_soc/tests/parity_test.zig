@@ -85,7 +85,8 @@ test "soc_ra8 extern structs and zero-arg MMIO pointers uphold ABI invariants" {
         soc.port,
         soc.reset,
         soc.rmac,
-        soc.rsip,
+        soc.rsip.offsets,
+        soc.rsip.fields,
         soc.rtc,
         soc.sau,
         soc.sci,
@@ -153,7 +154,7 @@ test "multi-arg MMIO pointer addresses match hardware register map" {
         @intFromPtr(soc.ether.ra8_gwca_gwdcc(5).?),
     );
     try std.testing.expectEqual(
-        @as(usize, soc.rsip.k_ra8_rsip_base_addr + soc.rsip.k_ra8_rsip_off_ctrl),
-        @intFromPtr(soc.rsip.ra8_rsip_reg32(soc.rsip.k_ra8_rsip_off_ctrl)),
+        @as(usize, soc.rsip.offsets.k_ra8_rsip_base_addr + soc.rsip.offsets.k_ra8_rsip_off_ctrl),
+        @intFromPtr(soc.rsip.fields.ra8_rsip_reg32(soc.rsip.offsets.k_ra8_rsip_off_ctrl)),
     );
 }

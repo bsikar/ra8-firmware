@@ -20,9 +20,7 @@ pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 
 pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*:0]const u8;
 
-// ---------------------------------------------------------------------------
 // c6_camera_server constants and structs
-// ---------------------------------------------------------------------------
 
 pub const k_c6_cam_uart_baud: u32 = 115200;
 pub const k_c6_cam_sck_hz: u32 = 10000000;
@@ -82,9 +80,7 @@ pub extern fn c6_cam_net_up(
 ) callconv(.c) ra8_err_t;
 pub extern fn c6_cam_http_serve() callconv(.c) void;
 
-// ---------------------------------------------------------------------------
 // Board, time, ISR, SDRAM
-// ---------------------------------------------------------------------------
 
 pub const k_ra8_board_pmod1_sci_channel: u8 = 2;
 
@@ -110,9 +106,7 @@ pub extern fn ra8_isr_init() callconv(.c) ra8_err_t;
 pub extern fn ra8_isr_globals_enable() callconv(.c) void;
 pub extern fn ra8_sdramc_init() callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // Audio & PDM
-// ---------------------------------------------------------------------------
 
 pub const k_ra8_audio_format_pcm_s32le: u8 = 1;
 pub const k_ra8_pdm_hpf_h_count: usize = 2;
@@ -209,9 +203,7 @@ pub extern fn fw_audio_source_stream_start(
 ) callconv(.c) ra8_err_t;
 pub extern fn fw_audio_source_stop(source: ?*fw_audio_source_t) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // ThreadX compatibility types
-// ---------------------------------------------------------------------------
 
 pub const TX_NO_TIME_SLICE: ULONG = 0;
 pub const TX_AUTO_START: UINT = 1;
@@ -287,9 +279,7 @@ pub const tx_kernel_enter = _tx_initialize_kernel_enter;
 pub const tx_thread_create = _tx_thread_create;
 pub const tx_thread_sleep = _tx_thread_sleep;
 
-// ---------------------------------------------------------------------------
 // ESP32-C6 link & ESP-Hosted port
-// ---------------------------------------------------------------------------
 
 pub const k_ra8_c6link_frame_bytes: usize = 1600;
 pub const k_ra8_c6link_mac_bytes: usize = 6;
@@ -445,9 +435,7 @@ pub extern fn fw_c6link_wifi_join(
     cfg: ?*const fw_c6link_sta_cfg_t,
 ) callconv(.c) ra8_err_t;
 
-// ---------------------------------------------------------------------------
 // Wi-Fi, NetX Duo, and IP interface bring-up (`ra8_ipif`)
-// ---------------------------------------------------------------------------
 
 pub const k_ra8_wifi_mac_bytes: usize = 6;
 pub const k_ra8_ipif_name_max: usize = 32;

@@ -188,9 +188,7 @@ pub export fn ux_dcd_ra8_usb_state() callconv(.c) u8 {
     return state.g_dcd.state;
 }
 
-// ---------------------------------------------------------------------------
 // USBX stack-ops seam implementation for ra8_usb_device_open
-// ---------------------------------------------------------------------------
 
 var s_port_error_cb: ?usb_pal.ErrorCb = null;
 var s_port_class_entry: ?usb_pal.ClassEntryFn = null;

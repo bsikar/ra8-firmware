@@ -27,7 +27,7 @@ const ok: u16 = c.k_ra8_ok;
 const eoc: u32 = c.k_cluster_eoc_write_exfat;
 const first_data: u32 = @intCast(c.k_cluster_first_data);
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var disk: [disk_sectors][bps]u8 = @splat(@splat(0));
 var fat: [8]u32 = @splat(0);
@@ -115,7 +115,7 @@ fn stageSet(cluster: u32, idx: u32, secnt: u8) void {
     disk[ci][so + 1] = 0x01; // AllocationPossible, NoFatChain clear
 }
 
-// --------------------------------------------------------------- helpers
+// helpers
 
 fn mount() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);
@@ -165,7 +165,7 @@ fn setChecksum(set: []const u8) u16 {
     return cs;
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 
 test "grow_one seeds an empty allocation at the first free cluster" {
     reset();
@@ -316,7 +316,7 @@ test "a backend write failure surfaces from grow_one before anything links" {
     try std.testing.expectEqual(@as(u32, 0), f.alloc_clusters);
 }
 
-// ------------------------------------------------------- directory growth
+// directory growth
 
 test "dir_survey reads a contiguous run arithmetically" {
     reset();
@@ -500,7 +500,7 @@ test "grow_dir extends a chained directory over the FAT" {
     try std.testing.expectEqual(@as(u32, 0), dir.contig_end);
 }
 
-// ------------------------------------------------- stream write (RA8FW-1120)
+// stream write (RA8FW-1120)
 
 fn rd16(buf: []const u8, off: usize) u16 {
     return @as(u16, buf[off]) | (@as(u16, buf[off + 1]) << 8);

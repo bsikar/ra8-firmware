@@ -13,9 +13,7 @@ comptime {
     _ = @import("abi_fake.zig");
 }
 
-// ---------------------------------------------------------------------------
 // Binding.
-// ---------------------------------------------------------------------------
 
 test "bind rejects each missing argument before validating anything" {
     var rig = fake.Rig{};
@@ -134,9 +132,7 @@ test "path validate rejects both NULLs" {
     try std.testing.expectEqual(core.ok, abi.fw_fs_path_validate(&caps, "/a"));
 }
 
-// ---------------------------------------------------------------------------
 // Namespace.
-// ---------------------------------------------------------------------------
 
 test "stat guard order is facade, out pointer, path" {
     var rig = fake.Rig{};
@@ -267,7 +263,6 @@ test "a namespace operation the backend omits answers not_supported" {
     try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_mkdir(&names, "/dir"));
 }
 
-// @par MC/DC:
 // Covers the production ``isRoot(old_path) or isRoot(new_path)`` decision:
 // - old root, new non-root -> deny (left condition independently true)
 // - old non-root, new root -> deny (right condition independently true)
@@ -299,7 +294,6 @@ test "rename checks capability first, then both paths, then the root" {
     );
 }
 
-// @par MC/DC:
 // Covers ``result == ok and spaceIncoherent(target)``:
 // - backend error + incoherent answer -> false (left condition independently false)
 // - success + coherent answer -> false (right condition independently false)
@@ -335,9 +329,7 @@ test "space needs the capability, the operation and a coherent answer" {
     try std.testing.expectEqual(@as(u64, 60), out.used_bytes);
 }
 
-// ---------------------------------------------------------------------------
 // Directory cursors.
-// ---------------------------------------------------------------------------
 
 test "dir_open guards the handle, the path and the workspace" {
     var rig = fake.Rig{};
@@ -404,7 +396,6 @@ test "a backend that refuses dir_open leaves the handle closed" {
     try std.testing.expectEqual(@as(?*const abi.NamespaceIface, null), dir.iface);
 }
 
-// @par MC/DC:
 // Covers ``result != ok or !present``:
 // - error + present -> true from the left condition alone; output stays zero
 // - success + absent -> true from the right condition alone; output stays zero
@@ -496,9 +487,7 @@ test "dir_close clears the handle even when the backend fails" {
     try std.testing.expectEqual(@as(?*anyopaque, null), dir.state);
 }
 
-// ---------------------------------------------------------------------------
 // Streams.
-// ---------------------------------------------------------------------------
 
 test "open guard order is port, handle, binding, busy, mode, path, workspace" {
     var rig = fake.Rig{};

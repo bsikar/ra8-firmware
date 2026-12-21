@@ -372,9 +372,7 @@ pub fn blitArgsOk(src_w: u16, src_h: u16, src_format: u8) bool {
     return (src_w != 0) and (src_h != 0) and formatOk(src_format);
 }
 
-// ---------------------------------------------------------------------------
 // Packed gray4 sampling for the reader-loupe zoom blit
-// ---------------------------------------------------------------------------
 
 /// Nibble unpacking of the reader's native packed-gray4 format: two pixels
 /// per byte at flat index `y * src_w + x`, even index in the high nibble.
@@ -458,9 +456,7 @@ pub fn gray4ZoomArgsOk(has_src: bool, zoom: i32, src_w: i32, src_h: i32) bool {
     return (src_w > 0) and (src_h > 0);
 }
 
-// ---------------------------------------------------------------------------
 // Monochrome glyph cells and text layout
-// ---------------------------------------------------------------------------
 
 /// Bit geometry of a packed 1-bpp glyph row (`fw_gfx_glyph_bits_t`).
 pub const glyph = struct {

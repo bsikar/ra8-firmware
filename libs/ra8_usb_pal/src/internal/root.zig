@@ -8,9 +8,7 @@
 
 const std = @import("std");
 
-// =============================================================================
 // Limits (mirror ra8_usb_pal_limits_t and the private ring dimensions)
-// =============================================================================
 
 pub const ep_max: u8 = 10;
 pub const ep0_max_packet: u16 = 64;
@@ -23,9 +21,7 @@ const ep_table_len: u16 = 11;
 pub const ring_slots: u16 = 4;
 pub const pkt_max: u16 = 1024;
 
-// =============================================================================
 // Enumerations carried across the C ABI
-// =============================================================================
 
 const EpDir = enum(u8) { out = 0, in = 1 };
 const EpType = enum(u8) { control = 0, iso = 1, bulk = 2, intr = 3 };
@@ -62,9 +58,7 @@ comptime {
     std.debug.assert(ep_table_len == @as(u16, ep_max) + 1);
 }
 
-// =============================================================================
 // Promoted predicates (the C exposes these so MC/DC vectors can drive them)
-// =============================================================================
 
 /// Dispatch gate for the ra8_usb event handler: a callback must be installed
 /// AND the translated mask must be something other than "no event".
@@ -167,9 +161,7 @@ pub fn typeAndPacketValid(raw_type: u8, max_packet: u16) bool {
     return !(raw_type > @backingInt(EpType.intr) or max_packet == 0 or max_packet > xfer_max);
 }
 
-// =============================================================================
 // Per-endpoint ring
-// =============================================================================
 
 pub const Packet = struct {
     len: u16 = 0,

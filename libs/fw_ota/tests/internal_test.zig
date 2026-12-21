@@ -203,9 +203,7 @@ test "the C ABI struct layouts hold" {
     try std.testing.expectEqual(@as(usize, 256), @offsetOf(impl.Cfg, "pubkey_handle"));
 }
 
-// =============================================================================
 // Orchestration / verify predicates
-// =============================================================================
 
 test "chunkWant caps at the chunk size and passes a short tail through" {
     try std.testing.expectEqual(@as(u32, 0), impl.chunkWant(0));

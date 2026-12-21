@@ -19,11 +19,11 @@
 //! name held an accent could not be opened by its real name.
 //!
 //! The directory walkers (init_loc / next_sector) stay in the C library;
-//! this unit reaches them, and every C type it touches, via `standalone_fs_h.zig`.
+//! this unit reaches them, and every C type it touches, via `fs_api.zig`.
 //! The sector read itself is already Zig (`ra8_fs_fat_prim.zig`).
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
@@ -184,7 +184,7 @@ pub fn priv_dir_lookup_any(
     return err;
 }
 
-// ------------------------------------------------------- the 8.3 find
+// the 8.3 find
 
 const ebytes: u32 = @intCast(dirent_len);
 const name_len: u32 = @intCast(c.k_dir_name_field_len);

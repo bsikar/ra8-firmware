@@ -21,7 +21,6 @@
 //! (rules + cascade) stays C: face matching is an extern C call; inline
 //! style parsing is Zig since RA8FW-1217.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

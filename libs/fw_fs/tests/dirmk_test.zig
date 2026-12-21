@@ -30,7 +30,7 @@ const err_not_found: u16 = c.k_ra8_err_not_found;
 const err_invalid_arg: u16 = c.k_ra8_err_invalid_arg;
 const err_no_mem: u16 = c.k_ra8_err_no_mem;
 
-// ---------------------------------------------------------------- fakes
+// fakes
 
 var g_fs_scratch: [c.k_ra8_fs_sector_max]u8 = @splat(0);
 
@@ -97,7 +97,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
     return ok;
 }
 
-// --------------------------------------------------------------- helpers
+// helpers
 
 fn mount() c.ra8_fs_mount_t {
     var m = std.mem.zeroes(c.ra8_fs_mount_t);
@@ -149,7 +149,7 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
     return units;
 }
 
-// ---------------------------------------------------------------- tests
+// tests
 
 test "the shared string helpers survived the port" {
     reset();
@@ -200,7 +200,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8
     return 0;
 }
 
-// ------------------------------------------------- dirmk fakes + stubs
+// dirmk fakes + stubs
 
 var err_io_val: u16 = 0;
 
@@ -227,7 +227,7 @@ fn resetDirmk() void {
     read_err = 0;
 }
 
-// --------------------------------------------------------------- tests
+// tests
 
 const err_exists: u16 = c.k_ra8_err_exists;
 const err_invalid_state: u16 = c.k_ra8_err_invalid_state;
@@ -375,7 +375,7 @@ test "mkdir dispatch: null args, idle mount, exFAT routing" {
     m.in_use = 1;
     m.type = type_exfat;
     // the route reaches the real exFAT layer (sibling Zig modules through
-    // standalone_fs_h.zig): the fake's exfat_rc/exfat_calls knobs lost their consumers when
+    // fs_api.zig): the fake's exfat_rc/exfat_calls knobs lost their consumers when
     // the root started linking the real units, so assert the divergence instead.
     // The FAT route on this fixture would allocate a cluster and write; the
     // exFAT route fails on its geometry before any write.

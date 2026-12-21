@@ -315,9 +315,7 @@ test "data-response classes sit behind the five-bit mask" {
     try testing.expect(core.data_response.write_err != core.data_response.accepted);
 }
 
-// ---------------------------------------------------------------------------
 // Block I/O decisions
-// ---------------------------------------------------------------------------
 
 test "lba_to_arg passes the block number through on a block-addressed card" {
     const sdhc = @backingInt(core.CardType.sdhc);

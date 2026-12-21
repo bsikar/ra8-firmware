@@ -344,9 +344,7 @@ pub fn layoutRubyHtml(
     };
 }
 
-// ---------------------------------------------------------------------------
 // Internal helpers
-// ---------------------------------------------------------------------------
 
 fn verticalRubyColumnX(cfg: RubyConfig, col_idx: usize) i32 {
     const col_adv = cfg.verticalColumnAdvance();

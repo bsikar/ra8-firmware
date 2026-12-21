@@ -10,9 +10,7 @@ const fw_if_fs = @import("fw_if_api").fs;
 const fw_fs = @import("fw_fs");
 const ra8_io = @import("ra8_io");
 
-// ---------------------------------------------------------------------------
 // Mirrors of the types this adapter is handed across the C boundary.
-// ---------------------------------------------------------------------------
 
 pub const Backend = fw_fs.Backend;
 pub const Mount = fw_fs.Mount;
@@ -122,9 +120,7 @@ pub const State = extern struct {
     removable_media: bool,
 };
 
-// ---------------------------------------------------------------------------
 // The seams. Everything below the adapter stays C and substitutes at link time.
-// ---------------------------------------------------------------------------
 
 const ra8_io_vfs_mkdir = ra8_io.abi.ra8_io_vfs_mkdir;
 const ra8_io_vfs_unlink = ra8_io.abi.ra8_io_vfs_unlink;
@@ -181,9 +177,7 @@ inline fn fw_fs_close(file: *File) u16 {
     return fw_if_fs.abi.fw_fs_close(@ptrCast(file));
 }
 
-// ---------------------------------------------------------------------------
 // Namespace operations.
-// ---------------------------------------------------------------------------
 
 inline fn adapter(ctx: ?*anyopaque) *State {
     return @ptrCast(@alignCast(ctx.?));
@@ -356,9 +350,7 @@ fn internalSpace(ctx: ?*anyopaque, out: *core.Space) callconv(.c) u16 {
     return core.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Stream operations.
-// ---------------------------------------------------------------------------
 
 fn internalOpen(
     ctx: ?*anyopaque,
@@ -442,9 +434,7 @@ fn internalClose(ctx: ?*anyopaque, file_state: ?*anyopaque) callconv(.c) u16 {
     return result;
 }
 
-// ---------------------------------------------------------------------------
 // Transaction operations.
-// ---------------------------------------------------------------------------
 
 /// Open an unused staging file after a bounded collision search.
 fn stageOpen(state: *State, txn: *core.TransactionState) u16 {
@@ -584,9 +574,7 @@ fn internalTxnAbort(ctx: ?*anyopaque, transaction_state: ?*anyopaque) callconv(.
     return first;
 }
 
-// ---------------------------------------------------------------------------
 // The three immutable vtables.
-// ---------------------------------------------------------------------------
 
 const s_namespace_iface = NamespaceIface{
     .stat = &internalStat,
@@ -621,9 +609,7 @@ const s_transaction_iface = TransactionIface{
     .abort = &internalTxnAbort,
 };
 
-// ---------------------------------------------------------------------------
 // Binding.
-// ---------------------------------------------------------------------------
 
 /// Query the named format and compose aligned adapter cursor requirements.
 fn dirRequirements(
@@ -690,9 +676,7 @@ pub export fn fw_fs_ra8_vfs_init(
     );
 }
 
-// ---------------------------------------------------------------------------
 // Layout assertions for the types the ABI hands us.
-// ---------------------------------------------------------------------------
 
 comptime {
     const ptr = @sizeOf(usize);

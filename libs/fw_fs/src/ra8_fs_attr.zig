@@ -8,10 +8,10 @@
 //! long name second. exFAT patches FileAttributes in the File entry, then
 //! recomputes the SetChecksum over the whole entry set and rewrites the File
 //! entry. The directory walkers stay in the C library; this unit reaches
-//! them, and every C type it touches, via `standalone_fs_h.zig`.
+//! them, and every C type it touches, via `fs_api.zig`.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_mutate = @import("ra8_fs_exfat_mutate.zig");
 const fs_exfat_read = @import("ra8_fs_exfat_read.zig");
 const fs_exfat_write = @import("ra8_fs_exfat_write.zig");

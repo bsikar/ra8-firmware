@@ -169,9 +169,7 @@ pub fn dregionOf(type_word: u32) u8 {
     return @truncate((type_word & type_dregion_mask) >> type_dregion_shift);
 }
 
-// =============================================================================
 // Canonical boot memory-attribute map
-// =============================================================================
 
 /// Regions in the canonical boot map (`k_ra8_mpu_boot_region_count`).
 pub const boot_region_count: u8 = 5;

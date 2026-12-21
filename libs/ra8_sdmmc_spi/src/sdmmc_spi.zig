@@ -51,9 +51,7 @@ fn logError(message: [*:0]const u8, code: u16) void {
 /// The module's one external definition of the shared driver state.
 pub export var g_sdmmc_spi_state: State = .{};
 
-// ---------------------------------------------------------------------------
 // CRC helpers (public API, exported for unit-test coverage)
-// ---------------------------------------------------------------------------
 
 pub export fn ra8_sdmmc_spi_crc7(data: ?[*]const u8, len: u32) callconv(.c) u8 {
     return core.crc7(data, len);
@@ -63,9 +61,7 @@ pub export fn ra8_sdmmc_spi_crc16(data: ?[*]const u8, len: u32) callconv(.c) u16
     return core.crc16(data, len);
 }
 
-// ---------------------------------------------------------------------------
 // Low-level byte exchange
-// ---------------------------------------------------------------------------
 
 fn xfer(tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16 {
     const f = g_sdmmc_spi_state.transport.xfer orelse return core.err.null_ptr;
@@ -108,9 +104,7 @@ pub fn priv_sdmmc_spi_cs_release() callconv(.c) u16 {
     return priv_sdmmc_spi_send_idle(1);
 }
 
-// ---------------------------------------------------------------------------
 // Command framing and responses
-// ---------------------------------------------------------------------------
 
 /// Poll bounded idle bytes until the card presents an R1 token.
 fn readR1(out_r1: ?[*]u8) u16 {
@@ -174,9 +168,7 @@ fn readR3OrR7Tail(out_word: *u32) u16 {
     return core.err.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Bounded waits
-// ---------------------------------------------------------------------------
 
 pub fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
     var i: u32 = 0;
@@ -204,17 +196,13 @@ pub fn priv_sdmmc_spi_wait_not_busy() callconv(.c) u16 {
     return priv_sdmmc_spi_wait_not_busy_bounded(core.proto.max_busy_poll_bytes);
 }
 
-// ---------------------------------------------------------------------------
 // Transport validation
-// ---------------------------------------------------------------------------
 
 pub fn priv_sdmmc_spi_validate_transport(transport: ?*const Transport) callconv(.c) u16 {
     return core.validateTransport(transport);
 }
 
-// ---------------------------------------------------------------------------
 // Identification sequence
-// ---------------------------------------------------------------------------
 
 /// Best-effort unstick of a card left mid-stream: release, clock idle, then
 /// stop-token, flush, CMD12 and release again. Every step's result is
@@ -403,9 +391,7 @@ pub fn priv_sdmmc_spi_run_init_sequence() callconv(.c) u16 {
     return core.err.ok;
 }
 
-// ===========================================================================
 // Block I/O and the SCI transport factory
-// ===========================================================================
 
 pub const SciPins = core.SciPins;
 pub const SciSpiCfg = core.SciSpiCfg;
@@ -435,9 +421,7 @@ fn ra8_pin_interface_default() *const PinInterface {
 }
 const ra8_pfs_route_peripheral = hal_abi.ra8_pfs_route_peripheral;
 
-// ---------------------------------------------------------------------------
 // Convenience SCI Simple-SPI transport factory (Pmod SD on EK-RA8D2)
-// ---------------------------------------------------------------------------
 
 /// Single-shot bus context backing the factory's transport callbacks. Only
 /// one SD bus may be brought up through the factory at a time, exactly as
@@ -524,9 +508,7 @@ pub export fn ra8_sdmmc_spi_transport_sci(
     return core.err.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Lifecycle
-// ---------------------------------------------------------------------------
 
 /// Adopt the transport, clear the probe results and drop the bus to the
 /// mandatory init clock. A second init without a deinit is refused.
@@ -583,9 +565,7 @@ pub export fn ra8_sdmmc_spi_deinit() callconv(.c) u16 {
     return core.err.ok;
 }
 
-// ---------------------------------------------------------------------------
 // Shared command / data helpers
-// ---------------------------------------------------------------------------
 
 fn lbaArg(lba: u32) u32 {
     return core.lbaToArg(g_sdmmc_spi_state.card_type, lba);
@@ -662,9 +642,7 @@ fn readDataPhase(lba: u32, buf: [*]u8) u16 {
     return readBlockCrcCheck(buf);
 }
 
-// ---------------------------------------------------------------------------
 // Read paths
-// ---------------------------------------------------------------------------
 
 pub export fn ra8_sdmmc_spi_read_block(lba: u32, buf: ?[*]u8) callconv(.c) u16 {
     const dst = buf orelse {
@@ -745,9 +723,7 @@ pub export fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callc
     return stop_code;
 }
 
-// ---------------------------------------------------------------------------
 // Write paths
-// ---------------------------------------------------------------------------
 
 /// One data block: N_WR pad, start token, payload, CRC16, then the
 /// data-response token and the programming busy wait.
@@ -864,9 +840,7 @@ pub export fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: ?[*]const u8, count: u32
     return result;
 }
 
-// ---------------------------------------------------------------------------
 // Erase and queries
-// ---------------------------------------------------------------------------
 
 pub export fn ra8_sdmmc_spi_erase_blocks(lba: u32, count: u32) callconv(.c) u16 {
     if (!g_sdmmc_spi_state.initialized) return core.err.invalid_state;
@@ -916,9 +890,7 @@ pub export fn ra8_sdmmc_spi_get_card_type(out_type: ?*u8) callconv(.c) u16 {
     return core.err.ok;
 }
 
-// ---------------------------------------------------------------------------
 // fw_fs backend adapter
-// ---------------------------------------------------------------------------
 
 fn fsReadBlock(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     _ = ctx;

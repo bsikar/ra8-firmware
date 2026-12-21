@@ -14,7 +14,7 @@
 //! Bounded loops: every loop runs at most 13, 11 or `k_lfn_write_max` times.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 
 pub const LfnState = c.lfn_state_t;
 

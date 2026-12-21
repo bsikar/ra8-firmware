@@ -15,7 +15,7 @@
 //! the exFAT halves are one dispatch away.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_dir_erase = @import("ra8_fs_dir_erase.zig");
 const fs_dir_walk = @import("ra8_fs_dir_walk.zig");
 const fs_dir_write = @import("ra8_fs_dir_write.zig");
@@ -479,9 +479,7 @@ fn internal_rename_locked(handle: [*c]const Mount, old_path: [*c]const u8, new_p
     return internal_fat_rename(handle, old_path, new_path);
 }
 
-// =============================================================================
 // Public entry points -- the lock brackets
-// =============================================================================
 
 pub export fn ra8_fs_listdir(handle: [*c]const Mount, path: [*c]const u8, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();

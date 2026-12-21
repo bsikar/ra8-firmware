@@ -15,7 +15,7 @@
 //! them through these exports.
 
 const std = @import("std");
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 const fs_exfat_stream = @import("ra8_fs_exfat_stream.zig");
 const fs_fat_bytes = @import("ra8_fs_fat_bytes.zig");
 const fs_fat_core = @import("ra8_fs_fat_core.zig");
@@ -444,9 +444,7 @@ pub fn internal_size_locked(file: [*c]const File, out_bytes: [*c]u64) callconv(.
     return ok;
 }
 
-// ============================================================================
 // Public entry points -- the lock brackets
-// ============================================================================
 
 pub export fn ra8_fs_read(file: [*c]File, buf: [*c]u8, max_len: u32, got_len: [*c]u32) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();

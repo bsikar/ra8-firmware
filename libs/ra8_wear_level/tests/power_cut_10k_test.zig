@@ -211,9 +211,7 @@ test "deterministic 10,000+ power-cut sweep across NOR and NAND write/overwrite/
     const modes = [_]sim.TornMode{ .cut_before, .torn_prefix, .torn_erase };
     var total_cuts: usize = 0;
 
-    // -----------------------------------------------------------------------
     // Phase 1: NOR deterministic cut-point sweep (>= 6,000 cut points)
-    // -----------------------------------------------------------------------
     {
         const nor_cfg: lx.NorConfig = .{
             .total_blocks = 6,
@@ -328,9 +326,7 @@ test "deterministic 10,000+ power-cut sweep across NOR and NAND write/overwrite/
         total_cuts += nor_cuts;
     }
 
-    // -----------------------------------------------------------------------
     // Phase 2: NAND deterministic cut-point sweep (>= 4,000 cut points)
-    // -----------------------------------------------------------------------
     {
         const nand_cfg: lx.NandConfig = .{
             .total_blocks = 10,
@@ -445,10 +441,8 @@ test "deterministic 10,000+ power-cut sweep across NOR and NAND write/overwrite/
     try std.testing.expect(total_cuts >= 10_400);
 }
 
-// ---------------------------------------------------------------------------
 // Crash-consistent FS superblock + data transaction model over BlockBackend
 // (exercises BlockBackend + NorStore without modifying `libs/fw_fs`).
-// ---------------------------------------------------------------------------
 const FsSuperblock = struct {
     const magic: u32 = 0x5241_3846; // "RA8F"
     epoch: u32,

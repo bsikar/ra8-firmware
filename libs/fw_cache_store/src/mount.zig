@@ -164,9 +164,7 @@ fn propagate(code: RawErr, message: [*:0]const u8) ?RawErr {
     return code;
 }
 
-// -------------------------------------------------------------------------
 // Shared low-level helpers (the seam the runtime half links against)
-// -------------------------------------------------------------------------
 
 /// CRC-32 over `data`; 0 for a null pointer or an empty span.
 pub export fn priv_cache_store_crc32(data: ?[*]const u8, len: u32) u32 {
@@ -252,9 +250,7 @@ pub export fn priv_cache_store_index_add(
     return -1;
 }
 
-// -------------------------------------------------------------------------
 // Superblock
-// -------------------------------------------------------------------------
 
 /// Stamp sector 0 with the current geometry and the `clean` marker.
 pub export fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawErr {
@@ -319,9 +315,7 @@ pub fn superIsClean(sb: *const Super) bool {
     return sb.clean == abi.clean_clean;
 }
 
-// -------------------------------------------------------------------------
 // Directory checkpoint save / load
-// -------------------------------------------------------------------------
 
 /// Pack the next run of in-use slots into one sector, advancing `slot`
 /// (`internal_dir_pack_sector`). Returns how many entries landed.
@@ -404,9 +398,7 @@ fn dirLoad(store: *Store, entry_count: u32) RawErr {
     return abi.ok;
 }
 
-// -------------------------------------------------------------------------
 // Append-log scan (unclean-shutdown replay)
-// -------------------------------------------------------------------------
 
 /// Read sector `s` and accept it only as a self-anchored, CRC-sealed, in-bounds
 /// entry header (`internal_hdr_read`).
@@ -467,9 +459,7 @@ fn scanLog(store: *Store) RawErr {
     return abi.ok;
 }
 
-// -------------------------------------------------------------------------
 // init
-// -------------------------------------------------------------------------
 
 /// Validate the config's required members and sizes (`internal_validate_cfg`).
 pub fn validateCfg(cfg_arg: ?*const Config) RawErr {

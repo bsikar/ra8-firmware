@@ -5,9 +5,7 @@
 
 const std = @import("std");
 
-// ---------------------------------------------------------------------------
 // PDM backend policy
-// ---------------------------------------------------------------------------
 
 /// `k_ra8_pdm_ch_count`: the channel selector is a bound, not an enum here,
 /// because it arrives as a byte inside a caller-built configuration.

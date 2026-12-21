@@ -533,9 +533,7 @@ test "priv_check_fat runs classify, tree, diff and fsinfo in order" {
     try std.testing.expectEqual(@as(u32, 3), t.rep.first_fault.cluster);
 }
 
-// ---------------------------------------------------------------------------
 // exFAT marking primitives (RA8FW-1114)
-// ---------------------------------------------------------------------------
 
 test "mark run stamps a contiguous run and reports its cross-link" {
     var t: Ctx = undefined;

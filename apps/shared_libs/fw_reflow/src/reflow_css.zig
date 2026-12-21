@@ -16,7 +16,6 @@
 //! own slice, so the shared primitives keep C linkage (`@export`) and the
 //! remaining C translation units link against them exactly as before.
 //!
-//! @since 0.1.0
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

@@ -12,7 +12,7 @@
 //! FAT12 straddle helpers stay in C until the test fakes run on a real block
 //! backend (the next slice).
 
-const c = @import("standalone_fs_h.zig");
+const c = @import("fs_api.zig");
 
 const Mount = c.ra8_fs_mount_t;
 /// Read a little-endian 16-bit field.

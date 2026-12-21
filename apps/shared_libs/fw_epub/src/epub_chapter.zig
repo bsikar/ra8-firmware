@@ -544,9 +544,7 @@ pub export fn epub_render_glyph(book: ?*epub_book_t, codepoint: i32, font_size: 
     return internal_render_into(&font, codepoint, font_size, out_bitmap.?, max_pixels, out_w.?, out_h.?);
 }
 
-// ---------------------------------------------------------------------------
 // Tests (stub-driven: no real archive, no real font).
-// ---------------------------------------------------------------------------
 
 // --- tests ---
 

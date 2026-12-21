@@ -56,8 +56,6 @@ pub fn needsMathLib(libs: []const []const u8) bool {
     return hasLib(libs, "fw_reflow") or hasLib(libs, "fw_npu");
 }
 
-/// Vendored third-party C translation units pulled in by `LIBS`, in
-/// `cmake/ra8_app/sources.cmake` order.
 pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
     return &.{};
 }
@@ -119,7 +117,6 @@ pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const
     return out.items;
 }
 
-/// Target-scope MINIZ_* ABI defines matching `cmake/ra8_app/vendored.cmake`.
 pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {
     if (hasLib(libs, "fw_epub")) return &vendored_soup.miniz_common_defines;
     if (hasLib(libs, "miniz")) return &vendored_soup.miniz_bare_defines;

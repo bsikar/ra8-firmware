@@ -28,9 +28,7 @@ fn monoMeasure(_: ?*anyopaque, text: []const u8) i32 {
     return n * 10;
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1774: Liang hyphenation engine & compact binary Trie dictionaries
-// ---------------------------------------------------------------------------
 
 test "RA8FW-1774: Liang built-in binary Trie dictionaries (en, de, fr, es) and exceptions" {
     const en = hy.builtinDict("en-US").?;
@@ -104,9 +102,7 @@ test "RA8FW-1774: runtime binary Trie compilation and round-trip parsing" {
     try std.testing.expectError(error.InvalidHeader, hy.HyphenDict.parse(blob[0..len]));
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1773: Knuth-Plass optimal line-breaking & hanging punctuation
-// ---------------------------------------------------------------------------
 
 test "RA8FW-1773: Knuth-Plass beats greedy demerits and supports hanging punctuation" {
     const prose =
@@ -157,9 +153,7 @@ test "RA8FW-1773: emergency fallback handles single overfull token without faili
     try std.testing.expect(res.placement_count >= 2);
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1775: Japanese/CJK vertical-rl, kinsoku shori, tate-chu-yoko
-// ---------------------------------------------------------------------------
 
 fn mockVertSubst(_: ?*anyopaque, cp: u21) u16 {
     return switch (cp) {
@@ -226,9 +220,7 @@ test "RA8FW-1775: vertical-rl column progression, kinsoku shori, tate-chu-yoko, 
     try std.testing.expect(found_tcy_2.?.x > found_tcy_1.?.x);
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1776: HTML <ruby>/<rt> furigana in horizontal & vertical modes
-// ---------------------------------------------------------------------------
 
 test "RA8FW-1776: ruby/rt furigana parser strips <rp> and lays out horizontally & vertically" {
     const html = "<p><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>と<ruby><rb>東京</rb><rt>とうきょう</rt></ruby></p>";
@@ -275,9 +267,7 @@ test "RA8FW-1776: ruby/rt furigana parser strips <rp> and lays out horizontally 
     try std.testing.expectEqual(base_x.? + 26, rt_x.?);
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1777: CSS table column-width solver & callout / blockquote / code block
-// ---------------------------------------------------------------------------
 
 test "RA8FW-1777: CSS table column-width solver handles unequal columns, colspan, and rowspan" {
     const html =
@@ -332,9 +322,7 @@ test "RA8FW-1777: callout, blockquote, and code-block styling with tab expansion
     try std.testing.expectEqualStrings("    const x = 1;", expanded[0..exp_len]);
 }
 
-// ---------------------------------------------------------------------------
 // RA8FW-1778: Footnote/endnote recognition & inline popup preview extraction
-// ---------------------------------------------------------------------------
 
 test "RA8FW-1778: epub:type=noteref scanning, preview extraction, backlink strip, and popup clamping" {
     const xhtml =

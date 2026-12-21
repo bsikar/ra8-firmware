@@ -404,9 +404,7 @@ pub export fn priv_epub_finish_open(zip: ?*mz_zip_archive, out_book: ?*epub_book
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Public API.
-// ---------------------------------------------------------------------------
 
 pub export fn epub_open(media: ?*const anyopaque, path: ?[*:0]const u8, out_book: ?*epub_book_t) callconv(.c) ra8_err_t {
     _ = path;
@@ -514,9 +512,7 @@ pub export fn epub_close(book: ?*epub_book_t) callconv(.c) ra8_err_t {
     return k_ra8_ok;
 }
 
-// ---------------------------------------------------------------------------
 // Tests.
-// ---------------------------------------------------------------------------
 
 // --- tests ---
 

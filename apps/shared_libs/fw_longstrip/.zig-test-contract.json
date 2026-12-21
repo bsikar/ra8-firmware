@@ -4,7 +4,7 @@
   ],
   "covered_sources": [
     "src/longstrip_exports.zig",
-    "src/standalone_longstrip_h.zig",
+    "src/longstrip_api.zig",
     "tests/abi_stubs.zig",
     "tests/longstrip_abi_test.zig"
   ],
@@ -13,7 +13,7 @@
       "--dep",
       "longstrip_h",
       "-Mroot=src/longstrip_exports.zig",
-      "-Mlongstrip_h=src/standalone_longstrip_h.zig"
+      "-Mlongstrip_h=src/longstrip_api.zig"
     ]
   },
   "minimum_tests": 12

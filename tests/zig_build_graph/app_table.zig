@@ -37,9 +37,6 @@ pub const CrossApp = struct {
     /// image and must stay out of this one, spelled relative to the app
     /// directory exactly as `AUX_SRCS` spells them. See aux_srcs below.
     aux_srcs: []const []const u8 = &.{},
-    /// The second (Cortex-M33) image this app embeds in its own ELF, when it
-    /// has one. Null for a single-core app, which is every app whose whole
-    /// CMakeLists is one ra8_add_app() call. See cpu1_image.zig.
     cpu1: ?cpu1_image.Cpu1Image = null,
     /// The ThreadX module an M85 Module Manager app loads, by its name in
     /// `cpu1_txm_hello.modules` (RA8FW-796). Set, the M85 image links
@@ -57,24 +54,11 @@ pub const CrossApp = struct {
     ra8app_module: ?[]const u8 = null,
     /// Carries signed `.ra8app` modules packed into `.txm_module` (RA8FW-1019).
     ra8app_modules: []const []const u8 = &.{},
-    /// The per-function stack-frame budget this app names in `STACK_BYTES`,
-    /// which ra8_add_app() forwards to ra8_target_enable_project_warnings() as
-    /// `STACK_USAGE_BYTES` and which becomes `-Wstack-usage=<n>` on every one
-    /// of the app's own translation units. The default is 2200, not the 2048
-    /// cmake/ra8_warnings.cmake falls back to: ra8_add_app() always passes the
-    /// keyword, so its own default is the one an app gets by saying nothing.
     stack_bytes: u32 = 2200,
-    /// True when the app names `THREADX_HEAP <region>`, which makes
-    /// ra8_add_app() compose the board linker script with a generated heap
-    /// fragment instead of linking the board's own script unchanged. A link
-    /// shape, not a source one, which is why it sits beside linker_script.
-    ///
     /// The REGION the call names (`THREADX_HEAP SDRAM` -> `"SDRAM"`), not a
     /// flag: the fragment is one PROVIDE of ORIGIN(<region>), so the region
     /// IS the content. Null means the app takes the board map as written.
     threadx_heap: ?[]const u8 = null,
-    /// The call passes CPU1_IMAGE, so ra8_add_app() composes the board linker
-    /// script with a generated CPU1 memory map instead of taking a fork.
     cpu1_image: bool = false,
     /// The M85 image's entry as a Zig root, relative to the app directory
     /// (RA8FW-408). Set, the app has no `src/main.c`: the graph builds this
@@ -120,58 +104,20 @@ pub const CrossApp = struct {
     /// so `zig build arm` reports a known upstream-equal limit instead of
     /// going red on a defect it did not introduce.
     links_in_debug: bool = true,
-    /// The app's `BOOT_PROFILE`: a directory under the board's `src/boot/`
-    /// holding the boot units a family of apps shares instead of the board
-    /// default. ra8_add_app() resolves each boot unit in three rungs (the
-    /// app's own `src/` copy, then `src/boot/<profile>/`, then `src/boot/`);
-    /// cross_sources.profileBootPath is the middle rung. Null for apps that
-    /// name none (RA8FW-626).
     boot_profile: ?[]const u8 = null,
-    /// What the app's own CMakeLists adds on top of its ra8_add_app() call:
-    /// extra defines, extra include directories, and a vendored static
-    /// library it declares and links. Null for an app that is one
-    /// ra8_add_app() call and nothing else. See app_local.zig.
     local: app_local_mod.AppLocal = .{},
     /// Vendored middleware named in `USES`, in the order the app names it.
     /// Each one compiles its own translation units at its own bar AND exports
     /// include directories, defines, and link options onto this app. See
     /// middleware.zig.
     uses: []const []const u8 = &.{},
-    /// The subset of `libs/ra8_nsc/src` this app compiles, named exactly as
-    /// `NSC_SRCS` names it (bare file names, no directory). Empty means the
-    /// app named none, and cmake/ra8_app/sources.cmake then globs the whole
-    /// directory -- which is what all six pre-TrustZone apps get.
-    ///
-    /// The narrowing exists because the NSC veneers are not one set: an app
-    /// pulls the CGC veneers without dragging in ra8_nsc_comms/ra8_nsc_eth,
-    /// which do not compile under its secure configuration. Nothing in the
-    /// directory listing says so, and globbing anyway puts nine extra
-    /// secure-world translation units into an image CMake never put them in.
     nsc_srcs: []const []const u8 = &.{},
-    /// True when the app names `NO_NSC`, which is the THIRD arm of one
-    /// decision cmake/ra8_app/sources.cmake makes about `libs/ra8_nsc/src`:
-    /// glob the whole directory (every app that says nothing), compile the
-    /// named subset (`NSC_SRCS`, above), or compile NONE of it. Only one app
-    /// in the tree takes this arm.
-    ///
     /// The include half does not follow the source half. `libs/ra8_nsc/inc`
     /// lives in the universal include set, so it stays on the path of every
     /// translation unit in an app that compiles none of those sources -- the
     /// app's headers still name the veneer prototypes it calls into the
     /// Non-Secure world with.
-    ///
-    /// Getting it wrong is silent. The app's own CMakeLists says the veneers
-    /// are excluded because gcc rejects their struct-by-pointer arguments
-    /// under -mcmse; compiling all ten at this app's exact flags and include
-    /// path says otherwise today, with and without -mcmse (both clean). So a
-    /// graph that ignored the keyword would not fail: it would put ten extra
-    /// secure-world units into an image CMake never put them in, and link.
     no_nsc: bool = false,
-    /// True when a standalone configure of this app has RA8_TRUSTZONE_ENABLE
-    /// ON, which is an app-local `option(... ON)` in its own CMakeLists and
-    /// not the repo-root default (OFF). It adds a define and -mcmse to every
-    /// one of the app's translation units and to its link; see
-    /// arm_flags.trust_zone for what each of those actually buys.
     trust_zone: bool = false,
     /// Per-app boot gates carried via RA8_APP_BOOT_* / target_compile_definitions:
     /// RA8_BOOT_ENABLE_CACHE_MPU, RA8_BOOT_MPU_VIA_HAL, RA8_BOOT_CACHE_VIA_HAL,
@@ -181,38 +127,18 @@ pub const CrossApp = struct {
     cache_via_hal: bool = false,
     cgc_before_tz: bool = false,
     ns_xip: bool = false,
-    /// The CMSE import library the app's own CMakeLists asks the link to
-    /// emit, named as the file name CMake gives it. Null for every app that
-    /// is not the secure half of a two-project TrustZone build.
     cmse_implib: ?[]const u8 = null,
-    /// The SECOND executable of a two-project TrustZone build: the Non-Secure
-    /// image, declared by the app's own CMakeLists with a raw add_executable()
-    /// and linked against the import library the secure link above emits. Null
-    /// for every app that is not the secure half of such a build. See
-    /// ns_image.zig.
     ns: ?ns_image_mod.NsImage = null,
     /// Minimum build type for shipping/MRAM-constrained apps; null keeps `-Dbuild-type`.
     min_build_type: ?@import("build_type.zig").BuildType = null,
-    /// Off-target libraries the app names in `OFF_TARGET_LIBS`, in the order it names
-    /// them. Their translation units are compiled INTO this app like any
-    /// `LIBS` unit, but with `RA8_OFF_TARGET` additionally defined on those
-    /// units alone (cmake/ra8_add_app.cmake does it with
-    /// set_source_files_properties, so it is a SOURCE-scope define, not a
-    /// target one). One executable, two preprocessor views. See
-    /// off_target_define for why forgetting it fails nothing at all.
     off_target_libs: []const []const u8 = &.{},
 };
 
-/// The two warnings the app's own CMakeLists suppresses on the VENDORED USBX
-/// sources and nowhere else. Measured there one flag at a time over all 187
 pub const cross_apps = [_]CrossApp{
     .{
         .name = "blink_hal",
         .dir = "examples/ek_ra8d2/hw_validated/hil/blink_hal",
         .board = "libs/ra8_board_ek_ra8d2",
-        // ra8_add_app() falls back to the board's canonical single-core map
-        // when the app has no linker_script.ld of its own, which this app
-        // does not.
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         // blink_hal names no LIBS at all: it is the universal first-party set
         // and nothing else, which is what made it the right FIRST app to
@@ -241,12 +167,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // The third app, for the rule NEITHER of the first two can see: both
-        // of them keep exactly one translation unit under their own `src/`
-        // (main.c), so every app-local decision ra8_add_app() makes was
-        // unobservable. cpu1_pingpong keeps three, and each takes a different
-        // arm:
-        //
         //   src/main.c            the primary entry point, added first.
         //   src/trustzone_init.c  an app-local override of a BOOT unit, so the
         //                         board's src/boot copy must NOT be linked --
@@ -258,27 +178,12 @@ pub const cross_apps = [_]CrossApp{
         //                         which must be kept out of the M85 image
         //                         entirely.
         //
-        // It also ships an `inc/` of its own (the dual-core mailbox contract
-        // shared_pingpong.h), which is the first directory on CMake's include
-        // path and had never been exercised either.
-        //
         // No LIBS, no USES, no migrated Zig archive, so the unwind-table link
         // failure does not block it.
-        //
-        // The app's CMakeLists hand-rolls a SECOND executable for the M33
-        // (cpu1_pingpong_cpu1.elf, four TUs at -mcpu=cortex-m33, its own
-        // linker script) and objcopies it into the M85 image as a .cpu1_image
-        // blob. That is app-local CMake outside ra8_add_app(), and the CPU1
-        // image work is the slice that brought it into the graph: see the .cpu1 field below.
         .name = "cpu1_pingpong",
         .dir = "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
-        // The fork this used to name was dropped by a365204a (RA8FW-309, "drop
-        // eight dual-core linker script forks"): the board's single-core map
-        // pins .cpu1_image at ORIGIN(MRAM_CPU1) itself, so the eight apps that
-        // carried a byte-identical copy now share it. ra8_add_app()'s app-dir
-        // -else-board rule resolves to the board script here.
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
@@ -295,14 +200,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // The fourth app, for the whole dimension the first three cannot see:
-        // vendored MIDDLEWARE. None of them names `USES`, so the graph had
-        // never compiled a line of it, and all four things ra8_add_app() does
-        // with a middleware dependency were unobserved -- its own source set
-        // and flag bar, the include directories and defines it exports onto
-        // the app's TUs, the options it forces onto the link, and the fact
-        // that the app links an ARCHIVE rather than a bag of objects.
-        //
         // threadx_blink is the smallest app that names one: `USES threadx`
         // and nothing else, no LIBS, no EXTRA_SRCS, no migrated Zig archive,
         // so the unwind-table link failure does not block it and its
@@ -321,21 +218,6 @@ pub const cross_apps = [_]CrossApp{
         .uses = &.{},
     },
     .{
-        // The fifth app, for a rule the graph has been treating as a CONSTANT.
-        // All four apps above take the default `STACK_BYTES` (2200), so the
-        // first-party warning profile hard-coded `-Wstack-usage=2200` as if
-        // every app shared one frame budget. 130 apps do; roughly ninety do
-        // not (27 at 4096, 19 at 4000, 13 at 16384, 12 at 32768, 11 at 8192,
-        // and a tail besides). Both directions of getting it wrong are quiet:
-        // a bigger budget means the graph holds the app to a TIGHTER bar than
-        // CMake and a legitimate frame fails only here, and a smaller one
-        // means the graph never rejects a frame CMake does.
-        //
-        // ra8_io_swap_demo names `STACK_BYTES 4096` and is otherwise the
-        // plainest app that can carry the rule: no USES, no EXTRA_SRCS, no
-        // AUX_SRCS, no app-local CMake, no migrated Zig archive, so the unwind-table failure does
-        // not block it.
-        //
         // It also opens the one arm of the board opt-in gate that no
         // app in this table has opened. `..._console_stream.c` is gated on the
         // app naming `ra8_io`, and until now every app here has been on the
@@ -356,17 +238,6 @@ pub const cross_apps = [_]CrossApp{
         .stack_bytes = 4096,
     },
     .{
-        // The sixth app, and the first whose own CMakeLists does real work of
-        // its own beyond one ra8_add_app() call plus a define. secure_boot_hil
-        // is the app for two rules nothing before it could see:
-        //
-        //   EXTRA_SRCS. Five shared helper TUs pulled in from two libraries
-        //   the app does NOT name in LIBS, each compiled into the app at the
-        //   full project profile, each contributing its own parent directory
-        //   to the include path. 8 app CMakeLists name EXTRA_SRCS; none of the
-        //   five apps before this one did, so the keyword was dead code in the
-        //   graph and the helper would have been missing from the image.
-        //
         //   A vendored static library the app declares itself (tfpsa_sb: 77
         //   tf-psa-crypto TUs) whose PUBLIC defines and SYSTEM include
         //   directories land on the app's own translation units. See
@@ -381,8 +252,6 @@ pub const cross_apps = [_]CrossApp{
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "fw_crypto", "ra8_rot_launch", "ra8_rot" },
-        // ra8_dfu is linked via ra8_link_zig_library_for_cpu() rather than LIBS
-        // in CMakeLists.txt, so zig_libraries pulls it explicitly.
         .zig_libraries = &.{"ra8_dfu"},
         .zig_main = "src/main.zig",
         .stack_bytes = 32768,
@@ -401,15 +270,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // The SEVENTH app, and the first TrustZone one. Everything above was
-        // built with RA8_TRUSTZONE_ENABLE OFF, so three rules had never been
-        // taken: NSC_SRCS narrowing the NSC set, the define and -mcmse the
-        // option adds to every app translation unit and to the link, and the
-        // CMSE import library the app's own CMakeLists asks for. It is the
-        // only app in the tree naming NSC_SRCS. Its first-party set is
-        // otherwise blink_hal's shape, so everything differing between the
-        // two images IS those rules: 200 - 9 NSC + 1 ra8_tz_secure_boot = 192.
-        //
         // It also overrides TWO boot units (src/system_init.c and
         // src/trustzone_init.c), where cpu1_pingpong overrode one, and its
         // AUX_SRCS name the three ns_*.c files that belong to the SEPARATE
@@ -424,9 +284,6 @@ pub const cross_apps = [_]CrossApp{
         // image's load home carved out of the rest.
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .mram_length = "512K",
-        // The CMakeLists spells LIBS ra8_mpu ra8_tz_secure_boot: the
-        // ns_usb_handoff boot unit includes ra8_mpu.h, so the board rides
-        // the same LIBS row here instead of a universal include directory.
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -439,8 +296,6 @@ pub const cross_apps = [_]CrossApp{
         // SAU and BLXNS-es into the Non-Secure image (RA8FW-626; the
         // TrustZone unit ported to Zig under RA8FW-365).
         .boot_profile = "ns_usb_handoff",
-        // ra8_ns_memory_map_defines(tz_nsc_cgc_usb.elf) in its CMakeLists:
-        // the handoff boot unit reads RA8_NS_MRAM_BASE and RA8_NS_SRAM_BASE.
         .local = .{ .ns_memory_map = true },
         // The Non-Secure half. The three ns_*.c files AUX_SRCS keeps
         // out of the secure image above are this image's own sources, which is
@@ -496,20 +351,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // The eighth app, and the first that is not an ek_ra8d2 app at all.
-        // `ra8_add_app(BOARD ra8p1)` is a keyword none of the seven above
-        // names, so everything keyed on the board was indistinguishable from a
-        // constant: the BSP source directory, the board include directory, the
-        // board's src/boot copies the per-app resolver falls back to, and the
-        // board linker script all read `libs/ra8_board_ek_ra8d2` off a literal.
-        // Two apps in the tree select the RA8P1 layer; this is the smaller.
-        //
-        // It also selects a different CMAKE TOOLCHAIN FILE, which is the half
-        // of the choice that is not visible in the app's CMakeLists at all:
-        // cmake/toolchain-ra8p1.cmake includes the RA8D2 body verbatim and
-        // appends the DP-FPU override and the device define. See device.zig
-        // for why both are silent when missed.
-        //
         // No LIBS, no USES, no EXTRA_SRCS, no migrated Zig archive (so the
         // unwind-table failure does not block it), and it ships its own src/vector_table.c -- the
         // second app in the table to override a
@@ -527,18 +368,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // The ninth app, and the one that takes the last source-set keyword
-        // ra8_add_app() has that nothing in this table names: OFF_TARGET_LIBS.
-        //
-        // It is not LIBS under another name. cmake/ra8_app/sources.cmake
-        // collects those libraries into a list of their own and
-        // cmake/ra8_add_app.cmake then hangs COMPILE_DEFINITIONS
-        // "RA8_OFF_TARGET" on exactly those source files, so ONE executable
-        // compiles its translation units at TWO preprocessor views: 200 at the
-        // ordinary bar, and this library's 2 with the define on top. Every
-        // source rule the graph modelled before this one is uniform across the
-        // app.
-        //
         // On THIS app both halves of the rule fail closed rather than
         // silently, which was measured and not assumed: without the define
         // both of the library's units stop compiling (its on-target arm
@@ -549,11 +378,6 @@ pub const cross_apps = [_]CrossApp{
         // spelling out either way: it goes on the path of EVERY unit in the
         // app, not just the library's own, because the off-target loop feeds
         // the same `_ra8_lib_inc` list the LIBS loop does.
-        //
-        // No USES, no EXTRA_SRCS, no app-local CMake, no migrated Zig archive
-        // (so the unwind-table failure does not block it) and the default 2200-byte frame budget:
-        // the first-party set is blink_hal's 200 units, so everything that
-        // differs between the two apps IS this keyword.
         .name = "crypto_aes_demo",
         .dir = "examples/ek_ra8d2/hw_validated/hil/crypto_aes_demo",
         .board = "libs/ra8_board_ek_ra8d2",
@@ -566,25 +390,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // The TENTH app, and the one that takes the last arm of the last
-        // source-set keyword: `NO_NSC`. cmake/ra8_app/sources.cmake decides
-        // the NSC set three ways and this table had two of them -- the whole
-        // ten-unit glob every pre-TrustZone app gets, and the named subset
-        // tz_nsc_cgc_usb narrows it to. cpu1_pingpong_ipc is the only app in
-        // the tree that compiles NONE of it. See CrossApp.no_nsc for why the
-        // mistake is silent rather than a compile failure, which was measured
-        // on all ten units at this app's own bar and contradicts the reason
-        // its CMakeLists gives.
-        //
-        // It is also the first app that is dual-core AND TrustZone at once,
-        // and the pair is what makes the CPU1 rules observable rather than
-        // assumed. The M33 image carries -DRA8_FREESTANDING, which is
-        // directory scope, and NOT -DRA8_TRUSTZONE_ENABLE and NOT -mcmse,
-        // which ride on the ra8_add_app() target this hand-rolled executable
-        // never is. Its include path is also one directory shorter than
-        // cpu1_pingpong's: four dirs, stopping before the board layer, which
-        // is why cpu1_image.Cpu1Image now carries that arm as data.
-        //
         // 192 units: blink_hal's universal 200, minus the ten NSC units,
         // plus ra8_tz_secure_boot from LIBS, plus src/ns_main.c. That last
         // one is the app-local glob rule taking an arm nothing else in
@@ -621,7 +426,6 @@ pub const cross_apps = [_]CrossApp{
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .entry_language = .zig,
-            // The file its CMakeLists hands ra8_cpu1_add_first_party_sources().
             .shared_sources = &.{},
             .linker_script = "linker_script_cpu1.ld",
             .board_include_dir = false,
@@ -633,40 +437,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // The eleventh app, and the first one in this table whose `LIBS`
-        // names a MIGRATED Zig library (fw_power_profile). That makes it the
-        // arm of cmake/ra8_app/zig_libs.cmake -- the last piece of
-        // ra8_add_app() no entry here took -- and it was not a free choice
-        // before now: the unwind-table failure held every such app out of the table, because the
-        // archive pulled libgcc's unwinder into a -nostdlib image and the
-        // link failed the same way under BOTH build systems. Taking the
-        // unwind tables off the three archives and giving the AEABI
-        // memory helpers a first-party home means the link completes and the
-        // rule can finally be held to a real image.
-        //
-        // What the keyword actually is: a migrated library keeps its public
-        // inc/ header and drops src/*.c, so the LIBS glob in
-        // cmake/ra8_app/sources.cmake finds NOTHING to compile for it and the
-        // library contributes no translation unit at all. Its headers still
-        // go on the app's include path, in the same per-library position an
-        // unmigrated library's do, and the implementation arrives as a static
-        // ARCHIVE cross-built by the library's own build.zig for this app's
-        // core, float ABI and optimisation.
-        //
-        // The silent half is the OPTIMISATION, not the archive. Losing the
-        // archive itself fails closed: every one of the app's own units still
-        // compiles, because the C ABI lives in the unchanged header, and the
-        // link then reports the missing ra8_power_profile_* symbols by name.
-        // Building the archive at the WRONG optimisation fails nothing at
-        // all: zig_libs.cmake builds every configure's archive at
-        // RA8_ZIG_OPTIMIZE's default, so a graph that asks for some
-        // other mode links a perfectly good image that is simply not the
-        // artifact CMake produces. See build_type.zig's zig_optimize.
-        //
-        // Otherwise it is blink_hal's shape: no USES, no EXTRA_SRCS, no
-        // app-local CMake, no AUX_SRCS, the default 2200-byte frame budget
-        // and the board's canonical single-core linker map, so everything
-        // that differs between the two apps IS this keyword.
         .name = "power_profiler",
         .dir = "examples/ek_ra8d2/hil_needs_revalidation/power_profiler",
         .board = "libs/ra8_board_ek_ra8d2",
@@ -757,10 +527,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // CPU1 runs one ThreadX thread; the M85 waits for its ticks
-        // (RA8FW-404). Both mains are Zig, so there is no CMakeLists:
-        // ra8_add_app() cannot declare a Zig main. Appended last so the graph
-        // tests' positional picks stay put.
         .name = "threadx_cpu1",
         .dir = "examples/ek_ra8d2/hw_pending/threadx_cpu1",
         .cpu1_image = true,
@@ -797,10 +563,6 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // CPU1 runs the ThreadX Module Manager and loads the hello-world
-        // module in place; the M85 waits for the module to run (RA8FW-431).
-        // Zig throughout, so no CMakeLists. Appended last so the graph tests'
-        // positional picks stay put.
         .name = "txm_manager_cpu1",
         .dir = "apps/board/threadx_modules/txm_manager_cpu1",
         .cpu1_image = true,
@@ -922,10 +684,6 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        // The load/unload round trip: CPU1's Module Manager loads, stops,
-        // unloads and reloads the hello-world module (RA8FW-774). Zig
-        // throughout, so no CMakeLists. Appended last so the positional
-        // picks stay put.
         .name = "txm_reload_cpu1",
         .dir = "apps/board/threadx_modules/txm_reload_cpu1",
         .cpu1_image = true,

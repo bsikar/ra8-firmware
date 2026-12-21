@@ -273,7 +273,6 @@ pub fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_type
     return jof_types.k_ra8_err_protocol_error;
 }
 
-// ---------------------------------------------------------------------------
 // PNG pixel layer. Ports jof_png.c whole (RA8FW-1143): the streaming PNG
 // scanline decoder (tinfl inflate, unfilter, translate) moves to Zig and the
 // TU is retired. fw_inflate_step is an extern against the vendored miniz the
@@ -670,7 +669,6 @@ pub export fn priv_jof_png_rows(
     return internal_png_walk_chunks(st, bump, max_w, max_h);
 }
 
-// =====================================================================
 // Audit section (`jof_audit`): internal_read_exact,
 // internal_rd_u32, internal_hash, internal_make_span, internal_spans_overlap,
 // internal_any_workspace_overlap, internal_check_workspace_spans,

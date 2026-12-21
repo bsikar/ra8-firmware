@@ -35,9 +35,7 @@ pub fn For(comptime mount: type) type {
         pub const sector_bytes: u32 = 512;
         pub const medium_sectors: u32 = 96;
 
-        // ---------------------------------------------------------------------
         // Fake LevelX medium
-        // ---------------------------------------------------------------------
 
         pub var medium: [medium_sectors][sector_bytes]u8 = undefined;
         pub var present: [medium_sectors]bool = undefined;
@@ -154,9 +152,7 @@ pub fn For(comptime mount: type) type {
             }
         };
 
-        // ---------------------------------------------------------------------
         // Fixtures
-        // ---------------------------------------------------------------------
 
         fn driverInit(flash: ?*anyopaque) callconv(.c) u32 {
             _ = flash;
