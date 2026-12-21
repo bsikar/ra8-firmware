@@ -67,13 +67,18 @@ pub fn table(comptime Target: type, comptime Paint: type, target: *Target, compt
             if (format == 0) {
                 if (comptime @hasDecl(Target, "blitGray4")) {
                     const row_bytes = (@as(usize, @intCast(w)) + 1) / 2;
-                    const len = (rows - 1) * pitch + row_bytes;
+                    if (row_bytes > pitch) return;
+                    const base = std.math.mul(usize, rows - 1, pitch) catch return;
+                    const len = std.math.add(usize, base, row_bytes) catch return;
                     c.blitGray4(.{ .x = x, .y = y, .w = w, .h = h }, pixels[0..len], pitch);
                 }
                 return;
             }
             const kind = std.enums.fromInt(gfx.Format, format) orelse return;
-            const len = (rows - 1) * pitch + @as(usize, @intCast(w)) * kind.bytes();
+            const row_bytes = std.math.mul(usize, @as(usize, @intCast(w)), kind.bytes()) catch return;
+            if (row_bytes > pitch) return;
+            const base = std.math.mul(usize, rows - 1, pitch) catch return;
+            const len = std.math.add(usize, base, row_bytes) catch return;
             c.blit(.{ .x = x, .y = y, .w = w, .h = h }, pixels[0..len], pitch, kind);
         }
 

@@ -321,7 +321,7 @@ fn assignContourIds(boxes: []CompBox, active_lines: []const u16, contours: []con
             const y_ov = axisOverlap(b.y, b.h, c.y, c.h);
             const ov_area = x_ov * y_ov;
             const center_in = cx >= c.x and cx < @as(u32, c.x) + c.w and cy >= c.y and cy < @as(u32, c.y) + c.h;
-            if (center_in or ov_area * 2 >= @as(u32, b.w) * b.h) {
+            if (center_in or @as(u64, ov_area) * 2 >= @as(u64, b.w) * @as(u64, b.h)) {
                 if (ov_area >= best_ov) {
                     best_ov = ov_area;
                     best_idx = ci;

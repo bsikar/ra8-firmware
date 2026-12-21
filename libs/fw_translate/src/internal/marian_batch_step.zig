@@ -388,6 +388,13 @@ pub fn advanceBeamSlot(
     var alive_n: usize = 0;
 
     var b: usize = 0;
+    if (cand_count == 0) {
+        const dst = mem.finished_toks[slot_idx * plan.max_tgt ..];
+        const hsrc = mem.beam_hist[slotHistOff(plan, slot_idx, 0)..];
+        @memcpy(dst[0..pos], hsrc[0..pos]);
+        dst[pos] = hdr.eos_id;
+        return .{ .done = true, .out_len = len, .stopped_eos = false };
+    }
     while (b < slot.alive_beams) : (b += 1) {
         const logits = mem.beam_logits[(lane_base + b) * plan.cand_cap ..][0..cand_count];
         var mx: f32 = logits[0];
@@ -434,7 +441,11 @@ pub fn advanceBeamSlot(
             dst[pos] = best_alive[0].tok;
             return .{ .done = true, .out_len = len, .stopped_eos = false };
         }
-        return .{ .done = true, .out_len = len, .stopped_eos = true };
+        const dst = mem.finished_toks[slot_idx * plan.max_tgt ..];
+        const hsrc = mem.beam_hist[slotHistOff(plan, slot_idx, 0)..];
+        @memcpy(dst[0..pos], hsrc[0..pos]);
+        dst[pos] = hdr.eos_id;
+        return .{ .done = true, .out_len = len, .stopped_eos = false };
     }
 
     var nb: usize = 0;
