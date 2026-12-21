@@ -2,26 +2,58 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Port of scripts/secrets/rot_patch_pubkey.py and scripts/secrets/rot_keystore.py:
-//! patch `s_rot_root_pubkey[32]` in `libs/ra8_dfu/src/ra8_rot.c` from generated
+//! patch `root_public_key` in `libs/ra8_rot/src/rot.zig` from generated
 //! pubkey headers, and manage versioned local PEM keystores (mode 0600).
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
 
-pub fn patchPubkeyInText(alloc: std.mem.Allocator, rot_c_text: []const u8, header_text: []const u8) ![]u8 {
-    const hdr_anchor = "static const uint8_t s_rot_root_pubkey[32] =";
-    const h_start = std.mem.indexOf(u8, header_text, hdr_anchor) orelse return error.HeaderPubkeyMissing;
-    const h_semi = std.mem.indexOfPos(u8, header_text, h_start, "};") orelse return error.HeaderPubkeyUnterminated;
-    const replacement = header_text[h_start .. h_semi + 2];
+const zig_pubkey_anchor = "const root_public_key = [rot.Size.pubkey_bytes]u8{";
+const legacy_c_pubkey_anchor = "static const uint8_t s_rot_root_pubkey[";
 
-    const r_start = std.mem.indexOf(u8, rot_c_text, hdr_anchor) orelse return error.TargetPubkeyMissing;
-    const r_semi = std.mem.indexOfPos(u8, rot_c_text, r_start, "};") orelse return error.TargetPubkeyUnterminated;
+fn findBlock(text: []const u8, anchor: []const u8) ?struct { start: usize, end: usize } {
+    const s = std.mem.indexOf(u8, text, anchor) orelse return null;
+    const brace = std.mem.indexOfScalarPos(u8, text, s, '{') orelse return null;
+    const semi = std.mem.indexOfPos(u8, text, brace, "};") orelse return null;
+    return .{ .start = s, .end = semi + 2 };
+}
+
+fn normalizePubkeyBody(alloc: std.mem.Allocator, snippet: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(alloc);
+    var lines = std.mem.splitScalar(u8, snippet, '\n');
+    while (lines.next()) |raw| {
+        const trimmed = std.mem.trim(u8, raw, " \t\r");
+        if (!std.mem.startsWith(u8, trimmed, "0x")) continue;
+        try out.appendSlice(alloc, "    ");
+        var i: usize = 0;
+        while (i < trimmed.len) : (i += 1) {
+            const ch = trimmed[i];
+            if ((ch == 'U' or ch == 'u') and i > 0 and std.ascii.isHex(trimmed[i - 1])) continue;
+            try out.append(alloc, ch);
+        }
+        try out.append(alloc, '\n');
+    }
+    if (out.items.len == 0) return error.HeaderPubkeyMissing;
+    return out.toOwnedSlice(alloc);
+}
+
+pub fn patchPubkeyInText(alloc: std.mem.Allocator, rot_text: []const u8, header_text: []const u8) ![]u8 {
+    const src_block = findBlock(header_text, zig_pubkey_anchor) orelse
+        findBlock(header_text, legacy_c_pubkey_anchor) orelse return error.HeaderPubkeyMissing;
+    const dst_block = findBlock(rot_text, zig_pubkey_anchor) orelse return error.TargetPubkeyMissing;
+    const src_brace = std.mem.indexOfScalarPos(u8, header_text, src_block.start, '{').?;
+    const body = try normalizePubkeyBody(alloc, header_text[src_brace + 1 .. src_block.end - 2]);
+    defer alloc.free(body);
 
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(alloc);
-    try out.appendSlice(alloc, rot_c_text[0..r_start]);
-    try out.appendSlice(alloc, replacement);
-    try out.appendSlice(alloc, rot_c_text[r_semi + 2 ..]);
+    try out.appendSlice(alloc, rot_text[0..dst_block.start]);
+    try out.appendSlice(alloc, zig_pubkey_anchor);
+    try out.append(alloc, '\n');
+    try out.appendSlice(alloc, body);
+    try out.appendSlice(alloc, "};");
+    try out.appendSlice(alloc, rot_text[dst_block.end..]);
     return out.toOwnedSlice(alloc);
 }
 
@@ -75,7 +107,7 @@ pub fn runPatchPubkey(
     stderr: *std.Io.Writer,
 ) !u8 {
     if (args.len < 2) {
-        try stderr.writeAll("usage: ra8_ci_tools rot-patch-pubkey <ra8_rot.c> <pubkey-c-header>\n");
+        try stderr.writeAll("usage: ra8_ci_tools rot-patch-pubkey <libs/ra8_rot/src/rot.zig> <pubkey-zig-or-h>\n");
         try stderr.flush();
         return 2;
     }
@@ -92,7 +124,7 @@ pub fn runPatchPubkey(
         try stdout.print("rot-patch-pubkey: {s} already carries that key (no change)\n", .{rot_c_path});
     } else {
         try fs_util.writeFile(io, rot_c_path, updated);
-        try stdout.print("rot-patch-pubkey: updated s_rot_root_pubkey in {s}\n", .{rot_c_path});
+        try stdout.print("rot-patch-pubkey: updated root_public_key in {s}\n", .{rot_c_path});
     }
     try stdout.flush();
     return 0;
@@ -209,10 +241,10 @@ pub fn runKeystore(
 }
 
 pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer, stderr: *std.Io.Writer) !u8 {
-    const hdr = "/* h */\nstatic const uint8_t s_rot_root_pubkey[32] = { 0x01 };\n";
-    const orig = "int a;\nstatic const uint8_t s_rot_root_pubkey[32] = { 0x00 };\nint b;\n";
+    const hdr = "const root_public_key = [rot.Size.pubkey_bytes]u8{\n    0x04, 0x01,\n};\n";
+    const orig = "const before = 1;\nconst root_public_key = [rot.Size.pubkey_bytes]u8{\n    0x00,\n};\nconst after = 2;\n";
     const patched = try patchPubkeyInText(alloc, orig, hdr);
-    if (std.mem.indexOf(u8, patched, "0x01") == null or std.mem.indexOf(u8, patched, "int b;") == null) {
+    if (std.mem.indexOf(u8, patched, "0x04, 0x01") == null or std.mem.indexOf(u8, patched, "const after = 2;") == null) {
         try stderr.writeAll("FAIL rot-keystore selftest: pubkey patch mismatch\n");
         try stderr.flush();
         return 1;

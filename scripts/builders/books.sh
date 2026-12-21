@@ -43,8 +43,6 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SRC_DIR="$ROOT/apps/board/stand_alone/ereader/content/library"
 OUT_DIR="$ROOT/apps/board/stand_alone/ereader/content/compiled"
 COMPILER="$ROOT/tools/epub_compile/src/epub_compile.py"
-MANIFEST_GEN="$ROOT/tools/epub_compile/src/gen_manifest.py"
-MANIFEST_HDR="$ROOT/apps/shared_libs/fw_book/inc/book_library.h"
 SHELF_ZIG="$ROOT/examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/fixtures/library_data.zig"
 MAX_EDGE="${RA8_BOOK_MAX_EDGE:-1024}"
 
@@ -67,13 +65,6 @@ elif [ $# -gt 0 ]; then
   echo "build_books: unknown argument '$1' (only --shelf-only is accepted)" >&2
   exit 2
 fi
-
-# Normalize trailing comment alignment on generated headers so regeneration
-# does not introduce formatting drift.
-format_generated() {
-  local hdr="$1"
-  /bin/bash -p "$ROOT/scripts/dev/ra8_dev.sh" comment-format --fix "$hdr" >/dev/null
-}
 
 # Compile one book's epub to its .rabook (basename shared between the two).
 compile_book() {
@@ -107,8 +98,6 @@ else
     python3 "$COMPILER" "$epub" "$OUT_DIR/$base.rabook" --max-edge "$MAX_EDGE"
     count=$((count + 1))
   done
-  python3 "$MANIFEST_GEN" "$OUT_DIR" "$MANIFEST_HDR"
-  format_generated "$MANIFEST_HDR"
 fi
 
 # Bake the ereader_shelf demo subset -- a few full books (cover + images) -- into
@@ -132,6 +121,5 @@ if [ "$SHELF_ONLY" -eq 1 ]; then
 else
   total_kb=$(du -sk "$OUT_DIR" | cut -f1)
   echo "build_books: $count book(s), max-edge=$MAX_EDGE, $((total_kb / 1024)) MB in $OUT_DIR"
-  echo "build_books: manifest -> $MANIFEST_HDR"
-  echo "build_books: ereader_shelf library -> $SHELF_HDR"
+  echo "build_books: ereader_shelf library -> $SHELF_ZIG"
 fi

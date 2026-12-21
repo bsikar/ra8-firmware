@@ -47,7 +47,7 @@ setup is documented in [`docs/IDE.md`](docs/IDE.md).
 ```bash
 git clone https://github.com/<your-fork>/ra8-firmware.git
 cd ra8-firmware
-python3 scripts/dev/setup_python.sh
+/bin/bash -p scripts/dev/setup_python.sh
 ```
 
 The bootstrap prerequisites are Git, `just`, **Zig 0.17.0**, a stdlib Python

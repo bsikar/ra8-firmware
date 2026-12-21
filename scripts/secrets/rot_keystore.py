@@ -34,9 +34,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_ROT_C = _REPO_ROOT / "libs" / "ra8_dfu" / "src" / "ra8_rot.c"
-_ROT_SIGN = _REPO_ROOT / "tools" / "rot" / "src" / "rot_sign.py"
-_ROT_PATCH = _REPO_ROOT / "tools" / "rot" / "src" / "rot_patch_pubkey.py"
+_ROT_C = _REPO_ROOT / "libs" / "ra8_rot" / "src" / "rot.zig"
+_ROT_SIGN = _REPO_ROOT / "scripts" / "secrets" / "rot_sign.py"
+_ROT_PATCH = _REPO_ROOT / "scripts" / "secrets" / "rot_patch_pubkey.py"
 _WORKING_KEY = Path.home() / "ra8d2-rot-signing-key.pem"
 _ALGORITHM = "ecdsa-p256"
 
@@ -202,7 +202,7 @@ def _keygen(key_path: Path, pubkey_c: Path) -> None:
             "keygen",
             "--key",
             str(key_path),
-            "--pubkey-c",
+            "--pubkey-zig",
             str(pubkey_c),
         ],
         check=True,
@@ -308,7 +308,7 @@ def cmd_rekey(args: argparse.Namespace) -> int:
     # 2. Generate the new keypair into a temp dir.
     with tempfile.TemporaryDirectory() as td:
         new_key = Path(td) / "rot-new.pem"
-        pubkey_c = Path(td) / "rot-new-pubkey.h"
+        pubkey_c = Path(td) / "rot-new-pubkey.zig"
         _keygen(new_key, pubkey_c)
         tags = _tags(new_key, args.note or "rekey")
         version = backend.store(new_key.read_text(encoding="ascii"), tags)
