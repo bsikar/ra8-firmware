@@ -52,8 +52,6 @@ pub fn icmr1WithCks(icmr1: u8, cks: u8) u8 {
     return (icmr1 & ~mask) | (cks << icmr1_cks_pos);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const br = @This();
 

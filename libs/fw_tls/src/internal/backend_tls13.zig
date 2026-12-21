@@ -278,8 +278,6 @@ pub fn verifyResult(state: *const SlotState) u32 {
     return if (state.client.cert_verified) 0 else 1;
 }
 
-// --- tests ---
-
 test "backend_tls13 end-to-end TLS 1.3 handshake, send/recv, cipherSuite, and verifyResult" {
     const asn1 = @import("core/asn1.zig");
     const srv = @import("core/server.zig");

@@ -658,8 +658,6 @@ pub fn SandboxTable(comptime max_apps: usize, comptime audit_capacity: usize) ty
     };
 }
 
-// --- tests ---
-
 test "default-deny admission enforces host policy and unknown capability bits" {
     var sb = try SandboxTable(4, 16).init(Cap.display | Cap.fs | Cap.audio);
     try std.testing.expectError(SandboxError.PolicyWithheld, sb.registerApp(.{

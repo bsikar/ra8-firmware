@@ -193,8 +193,6 @@ pub fn exitSelfRefresh(hw: anytype) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sd = @This();
 

@@ -114,8 +114,6 @@ pub fn xfer(regs: anytype, c: anytype, channel: u8, tx: u8, rx: ?*u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const tgt = @This();
 

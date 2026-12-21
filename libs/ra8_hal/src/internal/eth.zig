@@ -163,8 +163,6 @@ pub fn stampBasicDescFsingle(desc: *BasicDesc, copy_len: u32) void {
     desc.err_die_dt = (desc.err_die_dt & 0x0F) | (gwdcc_dt_fsingle << 4);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const eth = @This();
 

@@ -687,8 +687,6 @@ fn hexVal(c: u8) ?u4 {
     return null;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "HTTP/1.1 URL parser handles IPv4, IPv6, custom ports, and rejects bad URLs" {

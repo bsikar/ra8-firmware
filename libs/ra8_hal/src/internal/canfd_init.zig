@@ -80,8 +80,6 @@ pub fn deinit(hw: anytype, channel: u8) u16 {
     return 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ini = @This();
 

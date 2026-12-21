@@ -36,8 +36,6 @@ pub fn selfTest(regs: anytype, done: anytype) SelfTest {
     return .{ .done = ok, .status = status };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const st = @This();
 

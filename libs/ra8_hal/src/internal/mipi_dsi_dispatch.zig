@@ -97,8 +97,6 @@ pub fn dispatch(dsi: anytype, rx: PendingRx) void {
     if (snapshot & isr_all == 0) dsi.notify(st.event_phy, 0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dp = @This();
 

@@ -415,8 +415,6 @@ pub fn setOversampling(hw: anytype, ops: anytype, channel: u8, mode: u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const a = @This();
 

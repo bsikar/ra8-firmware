@@ -70,8 +70,6 @@ pub fn reset(st: *ChanState) void {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -167,8 +167,6 @@ pub fn enable(regs: anytype, on: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const tas = @This();
 

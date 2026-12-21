@@ -94,8 +94,6 @@ pub const Fake = extern struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const dc = @This();
 

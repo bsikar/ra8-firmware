@@ -138,8 +138,6 @@ pub const Builder = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "Declarative GATT table builder registers services, descriptors, CCCDs, and rolls back on overflow" {

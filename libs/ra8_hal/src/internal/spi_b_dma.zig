@@ -53,8 +53,6 @@ pub fn rxRequest(channel: u8, dst: usize, len: u16, cb: ?CompleteFn, ctx: ?*anyo
     return .{ .src_addr = spdrAddr(channel), .dst_addr = dst, .count = len, .width = width_byte, .src_inc = false, .dst_inc = true, .trigger = 0, .on_complete = cb, .ctx = ctx };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dma = @This();
 

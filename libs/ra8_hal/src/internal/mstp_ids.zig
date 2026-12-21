@@ -14,8 +14,6 @@ pub fn bit(id: u16) u8 {
     return @truncate(id);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ids = @This();
 

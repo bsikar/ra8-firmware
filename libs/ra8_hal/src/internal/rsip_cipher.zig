@@ -271,8 +271,6 @@ pub fn poly1305(hw: anytype, guarded: bool, otk_opt: ?[*]const u8, msg_opt: ?[*]
     return rsip.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cph = @This();
 

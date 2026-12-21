@@ -84,8 +84,6 @@ pub fn baudCalculate(baud: u32, pclk_hz: u32) ?Baud {
     return null;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sci = @This();
 

@@ -41,8 +41,6 @@ pub fn dispatch(rcr1: *volatile u8, h: *const Handler) void {
     if (h.func) |f| f(h.ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ev = @This();
 

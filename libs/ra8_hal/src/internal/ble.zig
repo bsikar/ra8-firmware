@@ -226,8 +226,6 @@ pub const State = struct {
     }
 };
 
-// --- tests ---
-
 const ble = @This();
 
 const Rec = struct {

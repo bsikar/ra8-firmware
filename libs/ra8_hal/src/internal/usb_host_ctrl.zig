@@ -336,8 +336,6 @@ pub fn controlXfer(
     return sterr;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const hc = @This();
 

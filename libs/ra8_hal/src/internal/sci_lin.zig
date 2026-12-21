@@ -126,8 +126,6 @@ pub fn programMode(hw: anytype, channel: u8, role: u8, tcss: u32, break_len: u16
     hw.write32(regAddr(channel, off_ccr0), ccr0_te_re);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const lin = @This();
 

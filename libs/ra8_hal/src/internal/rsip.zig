@@ -595,8 +595,6 @@ pub fn backendName(backend: u8) [*:0]const u8 {
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rsip = @This();
 

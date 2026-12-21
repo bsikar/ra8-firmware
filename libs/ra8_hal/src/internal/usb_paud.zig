@@ -171,8 +171,6 @@ pub fn handleSetup(s: *State, usb: anytype, setup: ?*const Setup) u16 {
     return usb.controlResponse(s.speed, true);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pa = @This();
 

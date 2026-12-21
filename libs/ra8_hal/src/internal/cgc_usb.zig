@@ -230,8 +230,6 @@ pub fn usbhsPllEnable(regs: anytype, ops: anytype, usb60ckcr_probe: *volatile u8
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cgc_usb = @This();
 const test_prcr = @This().off_prcr;

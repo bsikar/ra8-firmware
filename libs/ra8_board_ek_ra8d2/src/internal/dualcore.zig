@@ -38,8 +38,6 @@ pub fn describe(out: ?*SharedRam) u32 {
     return Err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dualcore = @This();
 

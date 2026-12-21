@@ -318,8 +318,6 @@ pub fn dispatch(hw: anytype, s: *const State) void {
     if (s.fn_cb) |cb| cb(s.ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const glcdc = @This();
 

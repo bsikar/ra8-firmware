@@ -207,8 +207,6 @@ pub fn HandleQueue(comptime cap: usize) type {
 /// Default pool sized for embedded RA8 Ethernet (16 x 1518-byte frames ~= 24 KiB).
 pub const DefaultPacketPool = PacketPool(16, types.ethernet_frame_max);
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "PacketPool allocates, copies, slices, and rejects exhaustion" {

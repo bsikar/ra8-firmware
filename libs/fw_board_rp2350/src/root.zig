@@ -14,8 +14,6 @@ pub const if_spi = @import("if_spi.zig");
 pub const if_i2c = @import("if_i2c.zig");
 pub const if_flash = @import("if_flash.zig");
 
-// --- tests ---
-
 test {
     _ = startup;
     _ = context_switch;

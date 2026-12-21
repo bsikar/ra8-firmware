@@ -387,8 +387,6 @@ pub fn tableLoad(ops: anytype, table_opt: ?*const NpuModelTable, model_index: u3
     return load(ops, entry.blob, entry.blob_bytes, arena, out_job);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const l = @This();
 

@@ -62,8 +62,6 @@ pub const Table = struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const subs = @This();
 

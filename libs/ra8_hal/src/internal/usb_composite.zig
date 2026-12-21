@@ -147,8 +147,6 @@ pub fn speedOk(speed: u8) bool {
     return speed == 0 or speed == 1;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 fn initOk(_: ?*anyopaque) callconv(.c) u16 {

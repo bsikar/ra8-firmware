@@ -594,8 +594,6 @@ pub const Gap = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "GAP AD builder and zero-alloc iterator match c6_ble_nimble wire bytes" {

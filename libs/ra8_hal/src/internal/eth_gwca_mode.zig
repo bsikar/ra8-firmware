@@ -40,8 +40,6 @@ pub fn axiInit(hw: anytype, gwarirm: *volatile u32) u16 {
     return hw_timeout;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const m = @This();
 

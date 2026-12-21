@@ -46,8 +46,6 @@ pub fn rxFrame(
     return q.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rx = @This();
 

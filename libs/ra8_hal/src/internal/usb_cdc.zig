@@ -173,8 +173,6 @@ pub fn handleSetup(s: *State, usb: anytype, setup: *const Setup) u16 {
     return dispatch(s, usb, setup);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -81,8 +81,6 @@ pub fn clearCounters(regs: anytype) void {
     for (0..counter_count) |i| regs.write32(off_counters + 4 * i, 0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cbs = @This();
 

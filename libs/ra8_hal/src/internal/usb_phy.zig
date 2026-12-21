@@ -149,8 +149,6 @@ pub fn usbfsModuleBringup(io: anytype) u16 {
     return err_hw_timeout;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const phy = @This();
 

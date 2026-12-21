@@ -821,8 +821,6 @@ pub const _tx_block_pool_delete = pool_impl._tx_block_pool_delete;
 pub const _tx_block_allocate = pool_impl._tx_block_allocate;
 pub const _tx_block_release = pool_impl._tx_block_release;
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

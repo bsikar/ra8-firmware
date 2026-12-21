@@ -468,8 +468,6 @@ pub const DualUdpTable = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "Ipv6Addr parse RFC 5952 formats and reject malformed literals" {

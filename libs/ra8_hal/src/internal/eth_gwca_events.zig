@@ -34,8 +34,6 @@ pub fn dispatch(regs: *volatile Regs, f: ?EventFn, ctx: ?*anyopaque) void {
     if (f) |g| g(ctx, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ev = @This();
 

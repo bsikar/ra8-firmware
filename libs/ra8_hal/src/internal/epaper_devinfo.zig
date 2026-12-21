@@ -53,8 +53,6 @@ pub fn decode(words: *const [word_count]u16) DevInfo {
     return info;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const devinfo = @This();
 

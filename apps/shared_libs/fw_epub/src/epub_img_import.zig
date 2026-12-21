@@ -210,8 +210,6 @@ pub export fn epub_tile_binder_import(binder: ?*epub_tile_binder_t, book: ?*epub
     return epub_tile_binder_add_ext(binder, c.store.pread, c.store.pread_ctx, @as(u64, info.total_size), image_id);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 var t_work_buf: [4096]u8 = undefined;

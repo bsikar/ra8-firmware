@@ -64,8 +64,6 @@ pub fn calibrate(regs: anytype) Error!void {
     return error.Timeout;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const xip = @This();
 

@@ -372,8 +372,6 @@ pub fn perfReset(regs: anytype, id: u8) u16 {
     return invalid_arg;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -371,8 +371,6 @@ pub fn captureStart(hw: anytype, st: *const State, num_frames: u32) u16 {
     return captureArm(hw, st, buf);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ceu = @This();
 

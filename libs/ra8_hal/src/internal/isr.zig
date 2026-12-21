@@ -106,8 +106,6 @@ pub fn setDtc(pool: *const Pool, hw: anytype, slot: u16, enable: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const isr = @This();
 

@@ -126,8 +126,6 @@ pub const Scheduler = struct {
     }
 };
 
-// --- tests ---
-
 test "RV32 Scheduler handles CLINT timer preemption, ecall yield, and fault capture" {
     var sched = Scheduler.init();
     var clint_dev = clint.Controller.init(clint.default_timebase_hz, false);

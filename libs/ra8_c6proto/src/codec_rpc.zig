@@ -548,8 +548,6 @@ pub fn decodeRpcSpiFrame(rx_buf: []const u8) FrameRpcError!schema.RpcMessage {
     return decodeRpc(tlv.body);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const testing = std.testing;
 const transport = @import("transport.zig");

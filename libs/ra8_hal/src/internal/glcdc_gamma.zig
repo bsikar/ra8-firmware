@@ -54,8 +54,6 @@ pub fn setEnable(w: Window, enable: bool) void {
     w.reg(off_out_gamsw).* = if (enable) gamsw_gamon else 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -71,8 +71,6 @@ fn edgeOf(microphone: u8) u8 {
     return edgeFor(microphone);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pdm_mic = @This();
 

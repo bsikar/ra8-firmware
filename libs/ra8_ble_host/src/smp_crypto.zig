@@ -262,8 +262,6 @@ pub fn h7(salt: [16]u8, w: [16]u8) [16]u8 {
     return aesCmac(salt, &w);
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "SMP crypto ah() matches Core Spec Vol 3 Part H Appendix D.7" {

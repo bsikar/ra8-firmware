@@ -235,8 +235,6 @@ pub fn clearFlags(hw: anytype, r: usize, mask: u32) void {
     hw.write32(r + off.gtst, cur & ~mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const gpt = @This();
 

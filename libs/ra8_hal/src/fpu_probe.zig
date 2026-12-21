@@ -12,8 +12,6 @@ pub export fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) f64 {
     return (a * b) + c;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const probe = @This();
 

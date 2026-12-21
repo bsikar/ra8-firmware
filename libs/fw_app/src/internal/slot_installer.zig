@@ -709,8 +709,6 @@ pub fn RamStorage(comptime total_bytes: u32, comptime sector_sz: u32) type {
     };
 }
 
-// --- tests ---
-
 fn testMakeApp(
     buf: []u8,
     app_id: []const u8,

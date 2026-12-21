@@ -89,8 +89,6 @@ pub fn verifyResult(state: *const SlotState) u32 {
     return 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 // SPDX-License-Identifier: MIT

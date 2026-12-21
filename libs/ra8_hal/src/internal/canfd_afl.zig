@@ -93,8 +93,6 @@ pub fn program(regs: anytype, rules: []const Rule) void {
     regs.write(off_ectr, 0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const afl = @This();
 

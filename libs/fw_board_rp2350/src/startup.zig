@@ -210,8 +210,6 @@ pub fn BindStartup(comptime cfg: struct {
     };
 }
 
-// --- tests ---
-
 test "Picobin IMAGE_DEF framing is valid and 20 bytes" {
     const def: PicobinImageDef = .{};
     try std.testing.expect(validateImageDef(def));

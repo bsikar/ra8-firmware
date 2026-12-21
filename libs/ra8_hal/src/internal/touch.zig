@@ -103,8 +103,6 @@ pub fn readFrame(bus: anytype, out: [*]Point, max_count: u8, cap: u8, got: *u8) 
     return ok;
 }
 
-// --- tests ---
-
 const t = @This();
 
 const Fake = struct {

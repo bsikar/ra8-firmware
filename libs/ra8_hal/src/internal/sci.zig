@@ -261,8 +261,6 @@ pub fn receiveResume(hw: anytype, channel: u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sci = @This();
 

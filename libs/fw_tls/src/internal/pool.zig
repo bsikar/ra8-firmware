@@ -74,8 +74,6 @@ pub fn Pool(comptime Slot: type, comptime capacity: usize) type {
     };
 }
 
-// --- tests ---
-
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 

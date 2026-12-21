@@ -248,8 +248,6 @@ pub export fn epub_miniz_realloc(opaque_: ?*anyopaque, address: ?*anyopaque, ite
 // ---- tests (self-contained: the TU has no externs, so the tests drive a
 // real workspace end to end) --------------------------------------------------
 
-// --- tests ---
-
 const testing = std.testing;
 
 var t_workspace: [k_epub_miniz_pool_bytes]u8 align(16) = undefined;

@@ -135,8 +135,6 @@ pub fn bringupEval(w: Window, ops: anytype) Error!void {
     enableAgents(w);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const coma = @This();
 

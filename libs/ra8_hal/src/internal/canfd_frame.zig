@@ -126,8 +126,6 @@ pub fn errorCounters(regs: anytype) Counters {
     return .{ .tec = @truncate(sts >> 24), .rec = @truncate(sts >> 16) };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cf = @This();
 

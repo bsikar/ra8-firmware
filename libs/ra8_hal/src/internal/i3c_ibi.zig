@@ -79,8 +79,6 @@ pub fn ibiRead(regs: anytype, out: *Ibi) bool {
     return true;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ibi = @This();
 

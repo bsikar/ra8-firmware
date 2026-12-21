@@ -42,8 +42,6 @@ pub fn takeStatus(regs: anytype) u32 {
     return mask;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const life = @This();
 

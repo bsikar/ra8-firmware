@@ -253,8 +253,6 @@ pub const stream_vtable: stream.Iface = .{
     .flush = &streamFlush,
 };
 
-// --- tests ---
-
 test "PL011 baud divisor calculation matches 150 MHz @ 115200 baud" {
     const d = computeBaudDivisors(150_000_000, 115_200).?;
     try std.testing.expectEqual(@as(u16, 81), d.ibrd);

@@ -223,8 +223,6 @@ pub fn exitStop(ops: anytype) u16 {
     return ops.mstpEnable(mstp_dmac0_dtc0);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dtc = @This();
 

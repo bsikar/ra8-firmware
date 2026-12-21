@@ -61,8 +61,6 @@ comptime {
     _ = transport;
 }
 
-// --- tests ---
-
 test {
     _ = spi_frame;
     _ = wire;

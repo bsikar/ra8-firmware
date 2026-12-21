@@ -46,8 +46,6 @@ pub fn run(bus: anytype, bst: *const volatile u32, target_7b: u8, out_acked: *bo
     return err;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const s = @This();
 

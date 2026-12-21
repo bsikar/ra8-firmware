@@ -150,8 +150,6 @@ pub fn write10(s: *const Storage, cdb: *const [16]u8, buf: [*]const u8, out_len:
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const scsi = @This();
 

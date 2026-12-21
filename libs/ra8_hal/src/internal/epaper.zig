@@ -369,8 +369,6 @@ pub fn sleep(hw: anytype, p: *Panel) u16 {
     return err;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const epaper = @This();
 

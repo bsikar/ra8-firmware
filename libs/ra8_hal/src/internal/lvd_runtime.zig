@@ -173,8 +173,6 @@ pub fn clearStatus(lvd: anytype, channel: u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rt = @This();
 

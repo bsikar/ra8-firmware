@@ -77,8 +77,6 @@ pub fn setKeySize(st: *state.ChanState, regs: anytype, size: u32) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ctrl = @This();
 

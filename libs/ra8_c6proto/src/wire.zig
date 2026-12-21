@@ -488,8 +488,6 @@ pub const Decoder = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "varint boundary round-trips and exact sizes" {

@@ -14,8 +14,6 @@ pub fn write(dst: []u8, text: []const u8) void {
     dst[taken] = 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 
 // SPDX-License-Identifier: MIT

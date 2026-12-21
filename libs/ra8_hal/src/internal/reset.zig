@@ -134,8 +134,6 @@ pub fn sourceMasked(hw: anytype, loc: Loc) bool {
     return hw.read8(loc.reg) & loc.mask != 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rs = @This();
 

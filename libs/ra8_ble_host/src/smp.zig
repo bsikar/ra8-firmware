@@ -868,8 +868,6 @@ pub const Session = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 const sim = @import("sim.zig");
 

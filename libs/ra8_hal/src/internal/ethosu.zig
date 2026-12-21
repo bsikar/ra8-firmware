@@ -75,8 +75,6 @@ pub fn buildJob(a: Invoke) Job {
     return job;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const shim = @This();
 

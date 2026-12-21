@@ -86,8 +86,6 @@ pub fn fillSamples(reader: anytype, samples: []i32, attempts: u32) FillStatus {
     return .timeout;
 }
 
-// --- tests ---
-
 const core = @This();
 
 test "the PDM alignment mask accepts only four-byte addresses" {

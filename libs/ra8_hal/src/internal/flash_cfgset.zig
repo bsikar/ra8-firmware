@@ -101,8 +101,6 @@ pub fn packWords(src: []const u8, done: u32) [word_count]u16 {
     return words;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cfg = @This();
 const expectEqual = std.testing.expectEqual;

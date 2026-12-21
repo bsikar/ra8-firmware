@@ -160,8 +160,6 @@ pub fn linkStatus(ops: anytype, port: u8, phy: u8, out: ?*Link) u16 {
     return err.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

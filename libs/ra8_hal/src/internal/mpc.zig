@@ -134,8 +134,6 @@ pub const Block = struct {
     }
 };
 
-// --- tests ---
-
 const std = @import("std");
 const mpc = @This();
 

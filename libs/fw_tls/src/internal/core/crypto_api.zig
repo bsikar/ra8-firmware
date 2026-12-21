@@ -431,8 +431,6 @@ export fn fw_tls_p256_ecdh_shared(
     return k_p256_success;
 }
 
-// --- tests ---
-
 test {
     _ = aes_compact;
     _ = p256_compact;

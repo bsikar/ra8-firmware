@@ -114,8 +114,6 @@ pub fn recv(regs: anytype, ccc: u8, addr: u8, buf: []u8) void {
     clearCmdqEmpty(regs);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

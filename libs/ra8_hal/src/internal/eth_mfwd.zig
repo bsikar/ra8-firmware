@@ -80,8 +80,6 @@ pub fn routeQueue(w: Window, port: u8, queue: u8) Error!void {
     r.* = (r.* & ~pbcsd_mask) | (@as(u32, queue) & pbcsd_mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const mfwd = @This();
 

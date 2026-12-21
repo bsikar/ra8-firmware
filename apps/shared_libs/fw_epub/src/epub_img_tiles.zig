@@ -361,8 +361,6 @@ pub export fn epub_reflow_img_load(ctx: ?*anyopaque, href: ?[*]const u8, href_le
 
 // Test-only hooks the stub C file provides (never linked in production).
 
-// --- tests ---
-
 const testing = std.testing;
 
 extern fn tiles_teststub_set_tile_err(code: u16) void;

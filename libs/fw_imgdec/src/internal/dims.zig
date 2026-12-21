@@ -277,8 +277,6 @@ pub fn dims(bytes: []const u8) Fault!Geom {
     return geom;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

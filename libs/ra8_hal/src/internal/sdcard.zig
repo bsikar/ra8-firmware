@@ -120,8 +120,6 @@ pub fn publishAndSelect(host: anytype, out_rca: *u16, out_blocks: *u32) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sd = @This();
 

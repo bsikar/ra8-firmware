@@ -167,8 +167,6 @@ pub fn disableDcdc(hw: anytype, keep_lcboost: bool) void {
     hw.write(off_dcdcctl, if (keep_lcboost) lcboost else 0);
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 /// Fake register block that records every DCDCCTL write.

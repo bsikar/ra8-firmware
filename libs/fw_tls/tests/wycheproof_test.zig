@@ -9,8 +9,6 @@ const std = @import("std");
 const tls = @import("fw_tls");
 const crypto = tls.crypto;
 
-// --- tests ---
-
 fn hex(comptime s: []const u8) [s.len / 2]u8 {
     return comptime blk: {
         var out: [s.len / 2]u8 = undefined;

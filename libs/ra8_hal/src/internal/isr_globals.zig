@@ -15,8 +15,6 @@ pub fn disable(comptime Hw: type) void {
     Hw.irqDisable();
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -73,8 +73,6 @@ pub export fn ra8_stbtt_alloc_high_water() callconv(.c) usize {
     return scratch_mod.highWater(&s_scratch);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

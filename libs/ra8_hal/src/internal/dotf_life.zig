@@ -37,8 +37,6 @@ pub fn deinit(ops: anytype) void {
     ops.clearHandler();
 }
 
-// --- tests ---
-
 const std = @import("std");
 const life = @This();
 

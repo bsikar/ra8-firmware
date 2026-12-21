@@ -55,8 +55,6 @@ pub fn dequantize(comptime T: type, in: []const T, out: []f32, scale: f32, zero_
     }
 }
 
-// --- tests ---
-
 const npu_quant = @This();
 
 test "roundClamp rounds half away from zero and adds the zero point" {

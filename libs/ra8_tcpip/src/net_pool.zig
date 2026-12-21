@@ -231,8 +231,6 @@ pub export fn nx_packet_length_get(pkt_opt: ?*const nt.NxPacket, length_opt: ?*u
     return nt.NX_SUCCESS;
 }
 
-// --- tests ---
-
 test "net_pool create, allocate, append, extract, release" {
     var mem: [8192]u8 align(8) = @splat(0);
     var pool: nt.NxPacketPool = .{};

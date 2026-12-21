@@ -40,8 +40,6 @@ pub fn dispatch(chan: *volatile Chan, channel: u8, handler: Handler) void {
     if (handler.func) |f| f(handler.ctx, channel, mask);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ev = @This();
 

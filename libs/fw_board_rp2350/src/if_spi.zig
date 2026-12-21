@@ -189,8 +189,6 @@ fn busXfer8(ctx: ?*anyopaque, tx: u8, rx: ?*u8) callconv(.c) u16 {
     return core.ok;
 }
 
-// --- tests ---
-
 test "PL022 SPI clock divider keeps actual clock <= target" {
     const div = computeClockDiv(150_000_000, 1_000_000).?;
     const actual = 150_000_000 / (@as(u32, div.cpsr) * (@as(u32, div.scr) + 1));

@@ -95,8 +95,6 @@ fn half(t: *const VlanTag) u32 {
     return (@as(u32, t.vid) & mask_vid) | ((@as(u32, t.pcp) & mask_pcp) << 12) | ((@as(u32, t.dei) & mask_dei) << 15);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const cfg = @This();
 

@@ -514,8 +514,6 @@ pub export fn epub_close(book: ?*epub_book_t) callconv(.c) ra8_err_t {
 
 // Tests.
 
-// --- tests ---
-
 const testing = std.testing;
 
 extern var teststub_fail_preflight: c_int;

@@ -270,8 +270,6 @@ pub fn selfTest(hw: anytype, bank: u8, offset: u32, two_bit: bool) bool {
     return hw.read16(reg.esr) & errBit(bank, @intFromBool(two_bit)) != 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sram = @This();
 

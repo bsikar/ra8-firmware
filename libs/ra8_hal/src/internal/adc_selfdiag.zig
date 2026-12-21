@@ -235,8 +235,6 @@ pub fn readInternalChannel(hw: anytype, chan: u8, out_raw: ?*u16) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ad = @This();
 

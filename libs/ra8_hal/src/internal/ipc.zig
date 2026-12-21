@@ -386,8 +386,6 @@ pub fn dispatch(hw: anytype, st: *const DispatcherState, channel: u8, ns_alias: 
     }
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ipc = @This();
 

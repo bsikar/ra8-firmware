@@ -106,8 +106,6 @@ pub fn open(hw: anytype, state: ?*DefaultState) u16 {
     return openStep(hw, 3, hw.reloadQueue(s.tx_queue_index));
 }
 
-// --- tests ---
-
 const std = @import("std");
 const o = @This();
 

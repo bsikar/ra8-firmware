@@ -196,8 +196,6 @@ pub const SntpClient = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "NtpTimestamp Unix ms round-trip and RFC 4330 offset/delay math" {

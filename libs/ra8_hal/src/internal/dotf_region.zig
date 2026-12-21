@@ -86,8 +86,6 @@ pub fn active(st: *const state.ChanState) ?state.Region {
     return st.regions[st.active_region_id];
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

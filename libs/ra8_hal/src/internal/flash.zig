@@ -208,8 +208,6 @@ pub fn commitDone(mrcps: u8) bool {
     return (mrcps & mrcps_abufemp) != 0 and (mrcps & mrcps_prgbsyc) == 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const flash = @This();
 

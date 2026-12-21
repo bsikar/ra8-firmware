@@ -96,8 +96,6 @@ pub fn nmiStatus(w: Window) u32 {
     return w.reg32(off_nmisr).*;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const icu = @This();
 

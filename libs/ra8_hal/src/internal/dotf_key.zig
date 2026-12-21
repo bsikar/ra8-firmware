@@ -79,8 +79,6 @@ pub fn rotate(st: *state.ChanState, regs: anytype, h: *const state.KeyHandle, iv
     if (was_enabled != 0) ctrl.enable(st, regs);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

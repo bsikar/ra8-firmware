@@ -71,8 +71,6 @@ pub fn scrub(buf: []u8) void {
     for (0..buf.len) |i| p[i] = 0;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -328,8 +328,6 @@ pub fn write10(ops: anytype, st: *HmscState, target_lun: u8, lba: u32, block_cou
     return runDataOut(ops, st, target_lun, &cdb, cdb10_len, in_buf, push_len);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const hmsc = @This();
 

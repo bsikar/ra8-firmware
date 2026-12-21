@@ -296,8 +296,6 @@ pub const SetupPacket = extern struct {
     w_length: u16,
 };
 
-// --- tests ---
-
 const std = @import("std");
 const core = @This();
 

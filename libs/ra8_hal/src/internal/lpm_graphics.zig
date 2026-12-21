@@ -97,8 +97,6 @@ pub fn powerOn(block: Block, timeout_iters: u32) Error!Outcome {
     return .powered_on;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const gfx = @This();
 

@@ -228,8 +228,6 @@ pub export fn rv32TrapEntry() align(4) callconv(.naked) void {
     }
 }
 
-// --- tests ---
-
 test "Mcause encodes and decodes interrupts and exceptions" {
     const timer = Mcause.decode(Mcause.encode(true, Mcause.irq_machine_timer));
     try std.testing.expect(timer.is_interrupt);

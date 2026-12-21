@@ -493,8 +493,6 @@ fn eqlIgnoreCase(a: []const u8, b: []const u8) bool {
     return true;
 }
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "mDNS + DNS-SD query/response, announcement, service discovery, and goodbye" {

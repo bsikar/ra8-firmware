@@ -206,8 +206,6 @@ pub fn controlResponse(ops: anytype, speed: u8, accept: bool) u16 {
     return core.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const xfer = @This();
 

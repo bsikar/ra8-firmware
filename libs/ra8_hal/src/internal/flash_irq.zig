@@ -180,8 +180,6 @@ pub fn decodeStatus(mrcps: u8, mastat: u8, mentryr: u16, mstatr: u32, prot0: u16
     };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const fi = @This();
 

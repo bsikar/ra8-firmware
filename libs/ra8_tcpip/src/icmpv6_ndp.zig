@@ -618,8 +618,6 @@ pub const SlaacState = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "SLAAC DAD -> RS -> RA autoconfigures global IPv6, router, MTU, and RDNSS" {

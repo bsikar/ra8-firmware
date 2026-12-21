@@ -79,8 +79,6 @@ pub fn eraseSector(regs: anytype, addr: u32) u16 {
     return pollWipClear(regs);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const pg = @This();
 

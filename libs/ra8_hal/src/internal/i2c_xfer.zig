@@ -134,8 +134,6 @@ pub fn scan(regs: anytype, held: *bool, addr7: u8, acked: *bool) u16 {
     return rc;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const xfer = @This();
 

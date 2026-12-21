@@ -165,8 +165,6 @@ pub fn markClosed(st: *State) void {
     st.bot_state = state_idle;
 }
 
-// --- tests ---
-
 const pmsc = @This();
 
 const Dev = struct {

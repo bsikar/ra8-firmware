@@ -168,8 +168,6 @@ pub fn setInputEnable(c: anytype, channel: u8, enable: bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const t = @This();
 

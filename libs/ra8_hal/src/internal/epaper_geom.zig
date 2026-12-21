@@ -119,8 +119,6 @@ pub fn validateCfg(cfg: *const Cfg) CfgError!void {
     return validateWaveform(cfg.waveform);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const geom = @This();
 

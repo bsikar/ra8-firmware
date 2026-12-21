@@ -151,8 +151,6 @@ pub fn unpackFifoWord(word: u32, dst: *[4]u8) void {
     dst[3] = @truncate((word >> 24) & 0xFF);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const sdhi = @This();
 

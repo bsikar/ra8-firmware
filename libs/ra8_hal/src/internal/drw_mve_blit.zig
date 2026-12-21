@@ -254,8 +254,6 @@ pub fn blitBand(ops: anytype, blit_opt: ?*const BandBlit) u16 {
     return blitStaged(ops, blit, &clip, sx, sy, budget);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const blit_mod = @This();
 

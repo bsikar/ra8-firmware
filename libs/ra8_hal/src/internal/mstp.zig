@@ -203,8 +203,6 @@ pub fn stopped(hw: anytype, gate: *const Gate, id: u16, out_stopped: ?*bool) u16
     return k_ra8_ok;
 }
 
-// --- tests ---
-
 const mstp = @This();
 
 const zero5: [5]u32 = @splat(0);

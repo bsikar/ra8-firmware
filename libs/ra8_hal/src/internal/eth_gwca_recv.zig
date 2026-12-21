@@ -56,8 +56,6 @@ pub fn recv(hw: anytype, state: ?*DefaultState, out: ?[*]u8, capacity: u32, out_
     return err;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const r = @This();
 

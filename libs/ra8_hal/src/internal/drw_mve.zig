@@ -182,8 +182,6 @@ pub fn convertRectToRgb565(ops: anytype, conv_opt: ?*const RectConv) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const test_sut = @This();
 
 const Ops = struct {

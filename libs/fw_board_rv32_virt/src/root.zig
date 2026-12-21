@@ -10,8 +10,6 @@ pub const clint = @import("clint.zig");
 pub const uart16550 = @import("uart16550.zig");
 pub const context_switch = @import("context_switch.zig");
 
-// --- tests ---
-
 test {
     _ = trap;
     _ = clint;

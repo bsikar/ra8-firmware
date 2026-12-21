@@ -514,8 +514,6 @@ pub fn setWindow(hw: anytype, x: u16, y: u16, w: u16, h: u16) u16 {
     return setPreclip(hw, &win);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const vin = @This();
 

@@ -139,8 +139,6 @@ fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: 
     return k_ra8_ok;
 }
 
-// --- tests ---
-
 test {
     _ = unit_tests;
 }

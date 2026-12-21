@@ -125,8 +125,6 @@ pub fn decrypt(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, size: u
     return rsip.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const rsa = @This();
 

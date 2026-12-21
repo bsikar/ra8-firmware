@@ -132,8 +132,6 @@ pub fn clearFifo(csi: anytype) u16 {
     return result;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const st = @This();
 

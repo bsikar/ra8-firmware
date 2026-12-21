@@ -226,8 +226,6 @@ pub fn exitStop(dsi: anytype, st: State) u16 {
     return err;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const lc = @This();
 

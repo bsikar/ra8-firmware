@@ -34,8 +34,6 @@ pub fn read(regs: anytype, addr: u8, buf: []u8) void {
     ccc.clearCmdqEmpty(regs);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const xfer = @This();
 

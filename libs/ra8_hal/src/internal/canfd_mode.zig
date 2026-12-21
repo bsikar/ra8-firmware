@@ -95,8 +95,6 @@ pub fn openChannel(hw: anytype) u16 {
     return setChannelMode(hw, operation);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

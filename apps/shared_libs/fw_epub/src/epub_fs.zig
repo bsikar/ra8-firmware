@@ -135,8 +135,6 @@ pub export fn epub_close_streamed_fs(io: ?*epub_stream_fs_ctx_t, book: ?*epub_bo
 
 // Host tests against the teststub stand-ins.
 
-// --- tests ---
-
 const testing = std.testing;
 
 extern var fs_open_err: c_int;

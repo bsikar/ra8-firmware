@@ -494,8 +494,6 @@ pub const Reassembler = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 fn zeroFrame() [Frame.bytes]u8 {

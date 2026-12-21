@@ -114,8 +114,6 @@ pub fn dcacheDisable(hw: anytype) void {
     setwayAll(hw, dccisw);
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -104,8 +104,6 @@ pub fn close(fg: *Handle) Status {
     return .ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

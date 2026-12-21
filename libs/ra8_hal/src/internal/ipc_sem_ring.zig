@@ -214,8 +214,6 @@ pub fn ringIsFull(hw: anytype, ring_opt: ?*const Ring, out_opt: ?*bool) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ipc = @This();
 

@@ -217,8 +217,6 @@ pub fn stallEndpoint(ops: anytype, speed: u8, pipe_num: u8) u16 {
     return core.ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const dev = @This();
 

@@ -53,8 +53,6 @@ pub fn toAbi(row: Row) abi.Name {
     return .{ .format = row.format, .ext = row.ext.ptr, .mime = row.mime.ptr };
 }
 
-// --- tests ---
-
 const std = @import("std");
 const test_sut = @This();
 

@@ -114,8 +114,6 @@ pub fn get(block: Block) Config {
     };
 }
 
-// --- tests ---
-
 const sec = @This();
 
 const Fake = struct {

@@ -39,8 +39,6 @@ pub fn errMask(spsr: u32) u8 {
     return m;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const clock = @This();
 

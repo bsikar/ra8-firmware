@@ -609,8 +609,6 @@ pub const L2cap = struct {
     }
 };
 
-// --- tests ---
-
 const testing = std.testing;
 
 test "L2CAP basic frame encode/decode" {

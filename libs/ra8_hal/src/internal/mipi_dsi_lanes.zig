@@ -114,8 +114,6 @@ pub fn ulpsExit(dsi: anytype, flags: Flags, lanes: u8) u16 {
     return ok;
 }
 
-// --- tests ---
-
 const std = @import("std");
 const ln = @This();
 
