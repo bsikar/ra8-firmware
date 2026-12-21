@@ -72,6 +72,7 @@ pub fn packetToBuffer(packet: *const nt.NxPacket, dst: []u8) ?u32 {
     while (cur) |node| {
         const prepend = node.nx_packet_prepend_ptr orelse return null;
         const append = node.nx_packet_append_ptr orelse return null;
+        if (@intFromPtr(append) < @intFromPtr(prepend)) return null;
         const seg_len: usize = @intFromPtr(append) - @intFromPtr(prepend);
         if (@as(u64, total) + seg_len > dst.len) {
             return null;

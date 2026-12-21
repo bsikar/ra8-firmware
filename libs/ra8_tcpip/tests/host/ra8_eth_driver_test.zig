@@ -180,6 +180,8 @@ test "ra8_eth driver locks staging buffers with TX_INHERIT and sets MTU=1500" {
     try std.testing.expectEqual(@as(i32, 0), Mock.active_mutexes);
     try std.testing.expectEqual(avail_before_rx, pool.nx_packet_pool_available);
 
+    // Mock _tx_thread_create never executes ipWorkerThread; signal worker exit before delete.
+    @atomicStore(bool, &net_ip.s_ip_slots[0].worker_done, true, .release);
     // Delete calls driver uninit which drains via both mutexes before closing.
     try std.testing.expectEqual(nt.NX_SUCCESS, net_ip.nx_ip_delete(&ip));
     try std.testing.expectEqual(@as(u32, 1), Mock.close_calls);

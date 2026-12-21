@@ -86,17 +86,23 @@ pub export fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u1
         s_nx_c6_diag.rx_drop += 1;
         return;
     };
-    @memcpy(s_rx_staging[0..len], frame.?[0..len]);
     const p = pkt.nx_packet_prepend_ptr orelse {
         common.packetRelease(pkt);
-        s_nx_c6_diag.rx_drop += 1;
+        _ = @atomicRmw(@TypeOf(s_nx_c6_diag.rx_drop), &s_nx_c6_diag.rx_drop, .Add, 1, .monotonic);
         return;
     };
+    if (pkt.nx_packet_data_end) |de| {
+        if (@intFromPtr(p) > @intFromPtr(de) or common.rx_align > @intFromPtr(de) - @intFromPtr(p)) {
+            common.packetRelease(pkt);
+            _ = @atomicRmw(@TypeOf(s_nx_c6_diag.rx_drop), &s_nx_c6_diag.rx_drop, .Add, 1, .monotonic);
+            return;
+        }
+    }
     pkt.nx_packet_prepend_ptr = p + common.rx_align;
     pkt.nx_packet_append_ptr = pkt.nx_packet_prepend_ptr;
-    if (nt.nx_packet_data_append(pkt, &s_rx_staging[0], len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+    if (nt.nx_packet_data_append(pkt, frame.?, len, pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
         common.packetRelease(pkt);
-        s_nx_c6_diag.rx_drop += 1;
+        _ = @atomicRmw(@TypeOf(s_nx_c6_diag.rx_drop), &s_nx_c6_diag.rx_drop, .Add, 1, .monotonic);
         return;
     }
     common.setPacketInterface(pkt, s_rx_iface);
@@ -182,23 +188,24 @@ fn handleSend(req: *nt.NxIpDriver) void {
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     }
+    _ = nt._tx_mutex_get(&s_c6_mtx, nt.TX_WAIT_FOREVER);
     common.writeEthHeader(&s_tx_staging, req, &s_local_mac);
     const body_len = common.packetToBuffer(pkt.?, s_tx_staging[common.hdr_bytes..]) orelse {
+        _ = nt._tx_mutex_put(&s_c6_mtx);
         common.packetTransmitRelease(pkt.?);
-        s_nx_c6_diag.tx_err += 1;
+        _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_err), &s_nx_c6_diag.tx_err, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
         return;
     };
     const len = common.padRunt(&s_tx_staging, body_len + common.hdr_bytes);
-    _ = nt._tx_mutex_get(&s_c6_mtx, nt.TX_WAIT_FOREVER);
     const err = fw_c6link.abi.fw_c6link_eth_send(s_c6_link, &s_tx_staging, @truncate(len));
     _ = nt._tx_mutex_put(&s_c6_mtx);
     common.packetTransmitRelease(pkt.?);
     if (err == fw_core.err.k_ra8_ok) {
-        s_nx_c6_diag.tx_total += 1;
+        _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_total), &s_nx_c6_diag.tx_total, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_SUCCESS;
     } else {
-        s_nx_c6_diag.tx_err += 1;
+        _ = @atomicRmw(@TypeOf(s_nx_c6_diag.tx_err), &s_nx_c6_diag.tx_err, .Add, 1, .monotonic);
         req.nx_ip_driver_status = nt.NX_NOT_SUCCESSFUL;
     }
 }
