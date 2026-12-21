@@ -5,6 +5,7 @@
 //! `cmake/ra8_app/vendored.cmake`, and `cmake/ra8_webp_vendor.cmake` (RA8FW-1478).
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const lib_archives = @import("lib_archives.zig");
 const codec_suites = @import("codec_suites.zig");
 
@@ -144,7 +145,7 @@ fn addArchiveUnique(
     const key = b.fmt("{s}|{s}", .{ spec.dep, spec.artifact });
     if (seen.contains(key)) return;
     seen.put(key, {}) catch @panic("OOM");
-    const dependency = b.dependency(spec.dep, .{
+    const dependency = workspace.dependency(b, spec.dep, .{
         .target = arm_target,
         .optimize = optimize,
     });
@@ -209,11 +210,11 @@ pub fn appendLibraryArchives(
             continue;
         }
         if (!lib_archives.contributesArchive(b, library)) continue;
-        const dep = if (std.mem.eql(u8, library, "fw_epd_cal")) b.dependency(library, .{
+        const dep = if (std.mem.eql(u8, library, "fw_epd_cal")) workspace.dependency(b, library, .{
             .target = arm_target,
             .optimize = optimize,
-            .@"production-build" = production_build,
-        }) else b.dependency(library, .{
+            .production_build = production_build,
+        }) else workspace.dependency(b, library, .{
             .target = arm_target,
             .optimize = optimize,
         });

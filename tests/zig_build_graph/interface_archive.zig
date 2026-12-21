@@ -18,6 +18,7 @@
 //! construction.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const src_tree = @import("src_tree.zig");
 
 /// The CMake library name, the directory under `libs/`, and the artifact
@@ -37,7 +38,7 @@ pub fn forTarget(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
-    const dependency = b.dependency(name, .{
+    const dependency = workspace.dependency(b, name, .{
         .target = target,
         .optimize = optimize,
     });

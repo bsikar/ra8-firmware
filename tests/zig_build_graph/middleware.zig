@@ -18,6 +18,7 @@
 //! have left out. Only the source set fails loudly.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
@@ -626,10 +627,10 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
     if (std.mem.endsWith(u8, source.path, "lx_nor_driver_ra8_xspi.zig")) {
         const root = @import("root");
         if (comptime @hasDecl(root, "dependencies")) {
-            const dep_args = .{ .target = target, .optimize = .ReleaseSmall };
-            module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
-            module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
-            module.addImport("soc_ra8", b.dependency("soc_ra8", dep_args).module("soc_ra8"));
+            const dep_args: workspace.Options = .{ .target = target, .optimize = .ReleaseSmall };
+            module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
+            module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
+            module.addImport("soc_ra8", workspace.dependency(b, "soc_ra8", dep_args).module("soc_ra8"));
         }
     }
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });

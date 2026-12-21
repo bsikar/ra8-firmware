@@ -6,6 +6,7 @@
 //! preserves full coverage across every affected library.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 
 const zig_only_test_deps = [_][]const u8{
     "fw_app",
@@ -61,22 +62,22 @@ pub fn wire(
 
     for (slice_zig_only) |entry| {
         const dep = if (entry.has_production_build)
-            b.dependency(entry.dep, .{
+            workspace.dependency(b, entry.dep, .{
                 .target = target,
                 .optimize = optimize,
-                .@"production-build" = production_build,
+                .production_build = production_build,
             })
         else
-            b.dependency(entry.dep, .{
+            workspace.dependency(b, entry.dep, .{
                 .target = target,
                 .optimize = optimize,
             });
         b.installArtifact(dep.artifact(entry.artifact));
-        zig_test_step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
+        zig_test_step.dependOn(dep.step("test"));
     }
 
     for (zig_only_test_deps) |dep_name| {
-        const dep = b.dependency(dep_name, .{});
-        zig_test_step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
+        const dep = workspace.dependency(b, dep_name, .{});
+        zig_test_step.dependOn(dep.step("test"));
     }
 }

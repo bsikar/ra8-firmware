@@ -8,6 +8,7 @@
 //! refuses a tampered and a truncated copy (txm_ra8app_check.zig).
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const build_type = @import("build_type.zig");
 const test_key = @import("../../libs/fw_app/tools/test_key.zig");
 /// One module's manifest identity: what `ra8app_pack` writes into the
@@ -69,7 +70,7 @@ pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.Laz
         .root_source_file = b.path("tests/zig_build_graph/txm_ra8app_check.zig"),
         .target = b.graph.host,
     });
-    const app_dep = b.dependency("fw_app", .{});
+    const app_dep = workspace.dependency(b, "fw_app", .{});
     root.addImport("module_pack", app_dep.module("module_pack"));
     root.addImport("test_key", app_dep.module("test_key"));
     root.addOptions("built", options);
@@ -77,7 +78,7 @@ pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.Laz
 }
 
 fn packTool(b: *std.Build) *std.Build.Step.Compile {
-    return b.dependency("fw_app", .{
+    return workspace.dependency(b, "fw_app", .{
         .optimize = build_type.release_tool_optimize,
     }).artifact("ra8app_pack");
 }
