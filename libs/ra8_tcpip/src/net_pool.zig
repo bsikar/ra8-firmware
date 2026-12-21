@@ -3,10 +3,44 @@
 //!
 //! NetX Duo C-ABI packet pool compatibility layer over caller-supplied memory.
 
+const builtin = @import("builtin");
 const std = @import("std");
 pub const nt = @import("net_types");
 
 const k_headroom: usize = 32;
+const is_arm_freestanding = builtin.os.tag == .freestanding and
+    (builtin.cpu.arch == .thumb or builtin.cpu.arch == .arm);
+
+var s_host_pool_lock: std.atomic.Value(u32) = std.atomic.Value(u32).init(0);
+
+/// Leaf critical section guarding packet-pool freelist and counters.
+/// Masks interrupts via PRIMASK on Armv8-M freestanding to avoid priority-1
+/// vs priority-4 spinlock deadlock; serializes host threads atomically.
+const PoolGuard = struct {
+    state: u32,
+    fn enter() PoolGuard {
+        if (comptime is_arm_freestanding) {
+            const primask = asm volatile ("mrs %[ret], primask"
+                : [ret] "=r" (-> u32),
+            );
+            asm volatile ("cpsid i" ::: .{ .memory = true });
+            return .{ .state = primask };
+        }
+        if (comptime builtin.os.tag != .freestanding) {
+            while (s_host_pool_lock.cmpxchgWeak(0, 1, .acquire, .monotonic) != null) {
+                std.atomic.spinLoopHint();
+            }
+        }
+        return .{ .state = 0 };
+    }
+    fn leave(self: PoolGuard) void {
+        if (comptime is_arm_freestanding) {
+            if ((self.state & 1) == 0) asm volatile ("cpsie i" ::: .{ .memory = true });
+        } else if (comptime builtin.os.tag != .freestanding) {
+            s_host_pool_lock.store(0, .release);
+        }
+    }
+};
 
 fn alignUp(v: usize, align_bytes: usize) usize {
     return (v + align_bytes - 1) & ~(align_bytes - 1);
@@ -77,6 +111,8 @@ pub export fn _nxe_packet_pool_create(
 
 pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
+    const guard = PoolGuard.enter();
+    defer guard.leave();
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
     pool.* = .{};
     return nt.NX_SUCCESS;
@@ -94,13 +130,19 @@ pub export fn nx_packet_allocate(
 ) callconv(.c) u32 {
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     const out = packet_ptr_opt orelse return nt.NX_PTR_ERROR;
-    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
+    const guard = PoolGuard.enter();
+    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) {
+        guard.leave();
+        return nt.NX_PTR_ERROR;
+    }
     const pkt = pool.nx_packet_pool_available_list orelse {
+        guard.leave();
         out.* = null;
         return nt.NX_NO_PACKET;
     };
     pool.nx_packet_pool_available_list = pkt.nx_packet_queue_next;
     pool.nx_packet_pool_available -= 1;
+    guard.leave();
     pkt.nx_packet_queue_next = null;
     pkt.nx_packet_next = null;
     pkt.nx_packet_last = null;
@@ -126,13 +168,18 @@ pub export fn _nxe_packet_allocate(
 pub export fn nx_packet_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u32 {
     const pkt = pkt_opt orelse return nt.NX_PTR_ERROR;
     const pool = pkt.nx_packet_pool_owner orelse return nt.NX_PTR_ERROR;
-    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) return nt.NX_PTR_ERROR;
     pkt.nx_packet_next = null;
     pkt.nx_packet_last = null;
     pkt.nx_packet_length = 0;
+    const guard = PoolGuard.enter();
+    if (pool.nx_packet_pool_id != nt.NX_POOL_ID) {
+        guard.leave();
+        return nt.NX_PTR_ERROR;
+    }
     pkt.nx_packet_queue_next = pool.nx_packet_pool_available_list;
     pool.nx_packet_pool_available_list = pkt;
     pool.nx_packet_pool_available += 1;
+    guard.leave();
     return nt.NX_SUCCESS;
 }
 
@@ -255,5 +302,62 @@ test "net_pool create, allocate, append, extract, release" {
     var rel_ptr: ?*nt.NxPacket = pkt;
     try std.testing.expectEqual(nt.NX_SUCCESS, _nxe_packet_release(&rel_ptr));
     try std.testing.expect(rel_ptr == null);
+    try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_pool_delete(&pool));
+}
+
+test "net_pool concurrent allocate and release preserves freelist integrity" {
+    if (comptime builtin.os.tag == .freestanding or builtin.single_threaded) return;
+    const Ctx = struct {
+        pool: *nt.NxPacketPool,
+        failed: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        ops: std.atomic.Value(u32) = std.atomic.Value(u32).init(0),
+        fn worker(self: *@This(), tid: u8) void {
+            var i: usize = 0;
+            while (i < 500) : (i += 1) {
+                var pkt_opt: ?*nt.NxPacket = null;
+                const st = nx_packet_allocate(self.pool, &pkt_opt, 0, nt.NX_NO_WAIT);
+                if (st == nt.NX_NO_PACKET) {
+                    std.atomic.spinLoopHint();
+                    continue;
+                }
+                if (st != nt.NX_SUCCESS or pkt_opt == null) {
+                    self.failed.store(true, .release);
+                    return;
+                }
+                const pkt = pkt_opt.?;
+                const stamp = [_]u8{ tid, @truncate(i) };
+                if (nx_packet_data_append(pkt, &stamp[0], stamp.len, self.pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+                    self.failed.store(true, .release);
+                    _ = nx_packet_release(pkt);
+                    return;
+                }
+                var out: [4]u8 = @splat(0);
+                var copied: usize = 0;
+                if (nx_packet_data_retrieve(pkt, &out, &copied) != nt.NX_SUCCESS or
+                    copied != stamp.len or out[0] != stamp[0] or out[1] != stamp[1])
+                {
+                    self.failed.store(true, .release);
+                    _ = nx_packet_release(pkt);
+                    return;
+                }
+                if (nx_packet_release(pkt) != nt.NX_SUCCESS) {
+                    self.failed.store(true, .release);
+                    return;
+                }
+                _ = self.ops.fetchAdd(1, .monotonic);
+            }
+        }
+    };
+    var mem: [64 * 256]u8 align(8) = @splat(0);
+    var pool: nt.NxPacketPool = .{};
+    try std.testing.expectEqual(nt.NX_SUCCESS, _nx_packet_pool_create(&pool, null, 128, &mem, mem.len));
+    const total = pool.nx_packet_pool_total;
+    var ctx = Ctx{ .pool = &pool };
+    var threads: [4]std.Thread = undefined;
+    for (&threads, 0..) |*t, idx| t.* = try std.Thread.spawn(.{}, Ctx.worker, .{ &ctx, @as(u8, @intCast(idx + 1)) });
+    for (&threads) |*t| t.join();
+    try std.testing.expect(!ctx.failed.load(.acquire));
+    try std.testing.expect(ctx.ops.load(.monotonic) > 0);
+    try std.testing.expectEqual(total, pool.nx_packet_pool_available);
     try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_pool_delete(&pool));
 }

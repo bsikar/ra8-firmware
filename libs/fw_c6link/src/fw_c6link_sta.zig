@@ -1,66 +1,32 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for the station credentials and the join: `fw_c6link_sta_cfg_set`
-//! and `fw_c6link_wifi_join`, as `fw_c6link_wifi.h` declares them. The
-//! credentials go up in `Req_WifiSetConfig`, built with the vendored codec's
-//! own initialisers, and a bare `Req_WifiConnect` follows through
-//! `priv_c6link_bare_req`. Both reach `priv_c6link_rpc_call`, which stays in C
-//! with the rest of the RPC layer for now.
-//!
-//! `WifiStaConfig` carries a scan threshold and a PMF configuration as nested
-//! messages that protobuf allows to be absent. Upstream's own host always
-//! sends both, so a co-processor that dereferences either without a null
-//! check has never seen them missing; sending them costs a few bytes.
+//! C ABI for station credential packing and association:
+//! `fw_c6link_sta_cfg_set` and `fw_c6link_wifi_join`.
 
 const std = @import("std");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
+const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 const field_copy = @import("internal/field_copy.zig");
 const sta_cfg = @import("internal/sta_cfg.zig");
 const sta_policy = @import("internal/sta_policy.zig");
 
-/// The private `fw_c6link_internal.h` view, codec types included.
 const c = header.c;
+const schema = c6proto.schema;
 
-/// The ids the join is issued and answered under.
 pub const Id = struct {
-    pub const set_config: u32 = c.RPC_ID__Req_WifiSetConfig;
-    pub const set_config_resp: u32 = c.RPC_ID__Resp_WifiSetConfig;
-    pub const connect: u32 = c.RPC_ID__Req_WifiConnect;
-};
-
-/// Writable copies of the credentials for the codec's binary fields, which
-/// are non-const because packing and unpacking share one type. Copying keeps
-/// the caller's record `const` instead of casting it away. Every field is
-/// sized to the protocol maximum, so a copy bounded by validated lengths fits.
-pub const WireBuf = struct {
-    ssid: [sta_cfg.Bound.ssid_max]u8 = @splat(0),
-    pass: [sta_cfg.Bound.pass_max]u8 = @splat(0),
-    bssid: [field_copy.Bound.mac_octets]u8 = @splat(0),
-
-    /// Copy the declared octets of `cfg`; its lengths were validated already.
-    pub fn stage(self: *WireBuf, cfg: *const c.fw_c6link_sta_cfg_t) void {
-        const ssid: [*]const u8 = @ptrCast(&cfg.ssid);
-        const pass: [*]const u8 = @ptrCast(&cfg.pass);
-        @memcpy(self.ssid[0..cfg.ssid_len], ssid[0..cfg.ssid_len]);
-        @memcpy(self.pass[0..cfg.pass_len], pass[0..cfg.pass_len]);
-        @memcpy(&self.bssid, cfg.bssid.octet[0..field_copy.Bound.mac_octets]);
-    }
-
-    /// Wipe the staged credentials once the request has been sent.
-    pub fn wipe(self: *WireBuf) void {
-        std.crypto.secureZero(u8, std.mem.asBytes(self));
-    }
+    pub const set_config: u32 = @backingInt(schema.RpcId.req_wifi_set_config);
+    pub const set_config_resp: u32 = @backingInt(schema.RpcId.resp_wifi_set_config);
+    pub const connect: u32 = @backingInt(schema.RpcId.req_wifi_connect);
 };
 
 fn wipeCfg(cfg: *c.fw_c6link_sta_cfg_t) void {
     std.crypto.secureZero(u8, std.mem.asBytes(cfg));
 }
 
-/// `fw_c6link_sta_cfg_set`: fill a station record from two strings. The
-/// record is wiped first, on every path, so a refusal never leaves a previous
-/// passphrase behind. A null `pass` is the open network.
+/// `fw_c6link_sta_cfg_set`: fill a station record from two strings.
 pub export fn fw_c6link_sta_cfg_set(
     cfg: ?*c.fw_c6link_sta_cfg_t,
     ssid: ?[*]const u8,
@@ -83,67 +49,37 @@ pub export fn fw_c6link_sta_cfg_set(
     return Err.ok;
 }
 
-/// The nested messages one `Req_WifiSetConfig` points into. They live in the
-/// caller's frame, which outlives the call that packs them.
-const Request = struct {
-    threshold: c.WifiScanThreshold = undefined,
-    pmf: c.WifiPmfConfig = undefined,
-    sta: c.WifiStaConfig = undefined,
-    wcfg: c.WifiConfig = undefined,
-    body: c.RpcReqWifiSetConfig = undefined,
-    rpc: c.Rpc = undefined,
-
-    /// Point every message at the next and at the staged credentials.
-    fn build(self: *Request, cfg: *const c.fw_c6link_sta_cfg_t, buf: *WireBuf) void {
-        const policy = sta_policy.policy();
-        c.wifi_scan_threshold__init(&self.threshold);
-        self.threshold.authmode = policy.auth_threshold;
-        c.wifi_pmf_config__init(&self.pmf);
-        self.pmf.capable = @intFromBool(policy.pmf_capable != 0);
-
-        c.wifi_sta_config__init(&self.sta);
-        self.sta.ssid = .{ .len = cfg.ssid_len, .data = &buf.ssid };
-        self.sta.password = .{ .len = cfg.pass_len, .data = &buf.pass };
-        self.sta.scan_method = policy.scan_method;
-        self.sta.sort_method = policy.sort_method;
-        self.sta.channel = cfg.channel;
-        self.sta.bssid_set = @intFromBool(cfg.bssid_set);
-        self.sta.bssid = .{ .len = sta_policy.bssidLen(cfg.bssid_set), .data = &buf.bssid };
-        self.sta.threshold = &self.threshold;
-        self.sta.pmf_cfg = &self.pmf;
-
-        c.wifi_config__init(&self.wcfg);
-        self.wcfg.u_case = c.WIFI_CONFIG__U_STA;
-        self.wcfg.unnamed_0.sta = &self.sta;
-        c.rpc__req__wifi_set_config__init(&self.body);
-        self.body.iface = policy.iface;
-        self.body.cfg = &self.wcfg;
-
-        c.rpc__init(&self.rpc);
-        self.rpc.msg_type = c.RPC_TYPE__Req;
-        self.rpc.msg_id = c.RPC_ID__Req_WifiSetConfig;
-        self.rpc.payload_case = c.RPC__PAYLOAD_REQ_WIFI_SET_CONFIG;
-        self.rpc.unnamed_0.req_wifi_set_config = &self.body;
-    }
-};
-
-/// Send the credentials and the search hints together: a known channel skips
-/// a full scan and a known BSSID pins the association to one radio. The
-/// strings go as counted binary fields, so an SSID with a zero octet, which
-/// 802.11 permits, survives. The staged copy is wiped on every path.
 fn setConfig(link: *c.fw_c6link_t, cfg: *const c.fw_c6link_sta_cfg_t) c.ra8_err_t {
-    var buf = WireBuf{};
-    buf.stage(cfg);
-    defer buf.wipe();
-    var req = Request{};
-    req.build(cfg, &buf);
+    const policy = sta_policy.policy();
+    const ssid_bytes: [*]const u8 = @ptrCast(&cfg.ssid);
+    const pass_bytes: [*]const u8 = @ptrCast(&cfg.pass);
+    const bssid_len = sta_policy.bssidLen(cfg.bssid_set);
+
+    var sta: schema.WifiStaConfig = .{
+        .scan_method = policy.scan_method,
+        .sort_method = policy.sort_method,
+        .channel = cfg.channel,
+        .bssid_set = cfg.bssid_set,
+        .threshold = .{ .authmode = policy.auth_threshold },
+        .pmf_cfg = .{ .capable = policy.pmf_capable != 0 },
+    };
+    sta.ssid.copyFrom(ssid_bytes[0..cfg.ssid_len]) catch return Err.invalid_size;
+    sta.password.copyFrom(pass_bytes[0..cfg.pass_len]) catch return Err.invalid_size;
+    if (bssid_len > 0) {
+        sta.bssid.copyFrom(cfg.bssid.octet[0..field_copy.Bound.mac_octets]) catch return Err.invalid_size;
+    }
+
+    var req = schema.RpcMessage.initCmd(0, .{ .wifi_set_config = .{
+        .iface = policy.iface,
+        .cfg = .{ .sta = sta },
+    } });
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&req));
+
     var take = c.fw_c6link_take_ctx_t{ .link = link, .out = null, .rpc_id = Id.set_config };
-    return c.priv_c6link_rpc_call(link, &req.rpc, Id.set_config_resp, c.priv_c6link_take_resp, &take);
+    return rpc_call.call(link, &req, .resp_wifi_set_config, c.priv_c6link_take_resp, &take);
 }
 
-/// `fw_c6link_wifi_join`: store the credentials, then ask to connect. The
-/// connect is not sent when the configuration was refused, and the lengths
-/// are checked again here because the record may have been filled by hand.
+/// `fw_c6link_wifi_join`: store the credentials, then ask to connect.
 pub export fn fw_c6link_wifi_join(link: ?*c.fw_c6link_t, cfg: ?*const c.fw_c6link_sta_cfg_t) callconv(.c) c.ra8_err_t {
     const handle = link orelse return Err.null_ptr;
     const record = cfg orelse return Err.null_ptr;

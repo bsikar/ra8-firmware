@@ -53,11 +53,7 @@ fn mocksSrcApiModule(
 ) *std.Build.Module {
     const common_mod = createHalMocksApiModule(b, target, optimize);
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const rpc_types_mod = b.createModule(.{
-        .root_source_file = c6proto.path("src/rpc_types.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
+    const rpc_types_mod = c6proto.module("rpc_types");
     const compat_mod = b.createModule(.{
         .root_source_file = b.path("support/zig/mocks_src_api.zig"),
         .target = target,
@@ -182,6 +178,7 @@ pub fn buildC6ModelLib(
     });
     mod.addImport("mocks_src_api", mocksSrcApiModule(b, target, optimize, c6proto));
     mod.addImport("c6_model_api", c6ModelApiModule(b, target, optimize));
+    mod.addImport("ra8_c6proto", c6proto.module("ra8_c6proto"));
     mod.pic = true;
 
     const lib = b.addLibrary(.{

@@ -57,3 +57,89 @@ pub const Setup = extern struct {
     w_index: u16 = 0,
     w_length: u16 = 0,
 };
+
+pub const cdc = struct {
+    extern fn ra8_usb_cdc_init(speed: u8) callconv(.c) u16;
+    extern fn ra8_usb_cdc_deinit() callconv(.c) u16;
+    extern fn ra8_usb_cdc_attach(attached: bool) callconv(.c) u16;
+    extern fn ra8_usb_cdc_send(data: ?[*]const u8, len: u16) callconv(.c) u16;
+    extern fn ra8_usb_cdc_recv(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
+    extern fn ra8_usb_cdc_get_line_state(out_dtr: ?*bool, out_rts: ?*bool) callconv(.c) u16;
+
+    pub fn init(speed: u8) u16 {
+        return ra8_usb_cdc_init(speed);
+    }
+
+    pub fn deinit() u16 {
+        return ra8_usb_cdc_deinit();
+    }
+
+    pub fn attach(attached: bool) u16 {
+        return ra8_usb_cdc_attach(attached);
+    }
+
+    pub fn send(data: []const u8) u16 {
+        return ra8_usb_cdc_send(data.ptr, @intCast(data.len));
+    }
+
+    pub fn recv(out_buf: []u8, inout_len: *u16) u16 {
+        return ra8_usb_cdc_recv(out_buf.ptr, inout_len);
+    }
+
+    pub fn getLineState(out_dtr: *bool, out_rts: *bool) u16 {
+        return ra8_usb_cdc_get_line_state(out_dtr, out_rts);
+    }
+};
+
+pub const device = struct {
+    extern fn ra8_usb_device_init(speed: u8) callconv(.c) u16;
+    extern fn ra8_usb_device_deinit(speed: u8) callconv(.c) u16;
+    extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
+    extern fn ra8_usb_get_status(speed: u8, out_mask: ?*u16) callconv(.c) u16;
+
+    pub fn init(speed: u8) u16 {
+        return ra8_usb_device_init(speed);
+    }
+
+    pub fn deinit(speed: u8) u16 {
+        return ra8_usb_device_deinit(speed);
+    }
+
+    pub fn attach(speed: u8, attached: bool) u16 {
+        return ra8_usb_device_attach(speed, attached);
+    }
+
+    pub fn getStatus(speed: u8, out_mask: *u16) u16 {
+        return ra8_usb_get_status(speed, out_mask);
+    }
+};
+
+pub const composite = struct {
+    extern fn ra8_usb_composite_init(speed: u8) callconv(.c) u16;
+    extern fn ra8_usb_composite_close() callconv(.c) u16;
+    extern fn ra8_usb_composite_step() callconv(.c) u16;
+    extern fn ra8_usb_composite_get_class_count(out_count: ?*u8) callconv(.c) u16;
+
+    pub fn init(speed: u8) u16 {
+        return ra8_usb_composite_init(speed);
+    }
+
+    pub fn close() u16 {
+        return ra8_usb_composite_close();
+    }
+
+    pub fn step() u16 {
+        return ra8_usb_composite_step();
+    }
+
+    pub fn getClassCount(out_count: *u8) u16 {
+        return ra8_usb_composite_get_class_count(out_count);
+    }
+};
+
+test "usb facade exposes cdc, device, and composite namespaces" {
+    const std = @import("std");
+    try std.testing.expect(@hasDecl(cdc, "send"));
+    try std.testing.expect(@hasDecl(device, "attach"));
+    try std.testing.expect(@hasDecl(composite, "step"));
+}

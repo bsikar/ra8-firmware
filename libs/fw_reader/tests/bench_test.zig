@@ -16,7 +16,7 @@ test "RA8FW-1798 host performance and RAM-ceiling benchmark suite" {
     const report = try bench.runAll(&g_bench_ws);
 
     try std.testing.expect(report.allCeilingsRespected());
-    try std.testing.expectEqual(bench.HilStatus.ek_ra8d2_silicon_hil_pending, report.cbz_200p.hil_status);
+    try std.testing.expectEqual(bench.HilStatus.silicon_hil_pending, report.cbz_200p.hil_status);
     try std.testing.expectEqual(@as(u64, 200), report.cbz_200p.iterations);
     try std.testing.expectEqual(@as(u64, 500), report.pdf_500p.iterations);
     try std.testing.expectEqual(@as(u64, 400), report.epub_rabook_400p.iterations);
@@ -36,5 +36,5 @@ test "RA8FW-1798 host performance and RAM-ceiling benchmark suite" {
     var row_buf: [256]u8 = undefined;
     const cbz_row = report.cbz_200p.formatCsvRow(&row_buf);
     try std.testing.expect(std.mem.indexOf(u8, cbz_row, "cbz_200p_tile_cache") != null);
-    try std.testing.expect(std.mem.indexOf(u8, cbz_row, "ek_ra8d2_silicon_hil_pending") != null);
+    try std.testing.expect(std.mem.indexOf(u8, cbz_row, "silicon_hil_pending") != null);
 }

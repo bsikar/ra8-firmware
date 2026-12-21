@@ -20,3 +20,17 @@ pub const flash = @import("zig_api/flash.zig");
 pub const lvd = @import("zig_api/lvd.zig");
 pub const sys = @import("zig_api/sys.zig");
 pub const usb = @import("zig_api/usb.zig");
+pub const i3c = @import("zig_api/i3c.zig");
+pub const ipc = @import("zig_api/ipc.zig");
+pub const lpm = @import("zig_api/lpm.zig");
+pub const mipi = @import("zig_api/mipi.zig");
+pub const rsip = @import("zig_api/rsip.zig");
+
+test {
+    _ = i3c;
+    _ = ipc;
+    _ = lpm;
+    _ = mipi;
+    _ = rsip;
+    _ = usb;
+}

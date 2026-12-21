@@ -6,8 +6,8 @@
 
 const std = @import("std");
 const graph = @import("build_graph");
-const soup = graph.vendored_soup;
-const arm = graph.vendored_arm;
+const soup = graph.codec_suites;
+const arm = graph.arm_extra;
 const cross_sources = graph.cross_sources;
 
 fn hasStr(list: []const []const u8, needle: []const u8) bool {

@@ -21,7 +21,8 @@ default:
     @echo "  just zig::build             Build the migrated Zig archives"
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
-    @echo "  just zig::test_soup         Run the pure-Zig replacement suites"
+    @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
+    @echo "  just zig::test_soup         Alias for test_codecs (CI compatibility)"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::compile_commands  Emit the graph's compile_commands.json"
     @echo "  just zig::analysis          Prove every compile command still compiles"
@@ -69,7 +70,11 @@ test: _zig
 test_zig: _zig
     "${RA8_ZIG}" build test-zig
 
-# Compile the vendored xz-embedded decoder and run its first-party suite
+# Run the pure-Zig codec suites
+test_codecs: _zig
+    "${RA8_ZIG}" build test-codecs
+
+# Alias for test_codecs (retained for CI compatibility)
 test_soup: _zig
     "${RA8_ZIG}" build test-soup
 

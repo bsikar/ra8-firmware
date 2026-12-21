@@ -123,7 +123,7 @@ test "vendored suppression is narrow and ordered" {
     // is empty. Order is the whole content of the rule, so assert on it.
     var enabled_at: ?usize = null;
     var suppressed_at: ?usize = null;
-    for (graph.vendored_soup.soup_flags, 0..) |flag, index| {
+    for (graph.codec_suites.soup_flags, 0..) |flag, index| {
         if (std.mem.eql(u8, flag, "-Wconversion")) enabled_at = index;
         if (std.mem.eql(u8, flag, "-Wno-conversion")) suppressed_at = index;
     }
@@ -133,11 +133,11 @@ test "vendored suppression is narrow and ordered" {
 
     // Everything else stays at the first-party bar on an attacker-facing
     // decoder: no blanket -w, and -Werror survives.
-    for (graph.vendored_soup.soup_flags) |flag| {
+    for (graph.codec_suites.soup_flags) |flag| {
         try std.testing.expect(!std.mem.eql(u8, flag, "-w"));
     }
     var has_werror = false;
-    for (graph.vendored_soup.soup_flags) |flag| {
+    for (graph.codec_suites.soup_flags) |flag| {
         if (std.mem.eql(u8, flag, "-Werror")) has_werror = true;
     }
     try std.testing.expect(has_werror);
@@ -811,7 +811,7 @@ test {
     _ = @import("command_surface_test.zig");
     _ = @import("app_shapes_test.zig");
     _ = @import("cpu1_txm_hello_test.zig");
-    _ = @import("netxduo_host_test.zig");
+    _ = @import("tcpip_host_test.zig");
     _ = @import("header_patch_test.zig");
     _ = @import("middleware_zig_test.zig");
     _ = @import("ra8p1_cpu1_ld_test.zig");
@@ -820,7 +820,7 @@ test {
     _ = graph.host_tests.affected;
     _ = @import("zig_main_test.zig");
     _ = @import("cross_build_test.zig");
-    _ = graph.cross_image.zigcc_toolchain;
+    _ = graph.cross_image.lld_toolchain;
     _ = @import("app_local_test.zig");
     _ = @import("parity_dispatch_test.zig");
     _ = @import("elf_tool_test.zig");

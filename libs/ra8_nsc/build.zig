@@ -76,6 +76,9 @@ pub fn build(b: *std.Build) void {
     _ = b.addModule("ra8_nsc_appimg_pubkey", .{
         .root_source_file = b.path("src/ra8_nsc_appimg_pubkey.zig"),
     });
+    _ = b.addModule("ra8_nsc_appimg_verify_facade", .{
+        .root_source_file = b.path("src/ra8_nsc_appimg_verify_facade.zig"),
+    });
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/ra8_nsc_appimg_verify.zig"),

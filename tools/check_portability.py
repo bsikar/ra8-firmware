@@ -66,8 +66,8 @@ TARGETS = {
 _FINDINGS_PREVIEW_LIMIT = 80
 PORTABLE_NAME_EXCEPTIONS = {"if", "if_stub"}
 # ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and libs/fw_arch_armv8m
-# architectural primitives permitted specifically for fw_rtos / fw_rtos (plus fw_core / fw_rpc).
-PORTABLE_ARCH_MMIO_LIBS = {"fw_rtos", "fw_rtos", "fw_core", "fw_core", "fw_rpc", "fw_rpc"}
+# architectural primitives permitted specifically for fw_rtos/fw_core/fw_rpc/fw_arch_armv8m/fw_board_rp2350.
+PORTABLE_ARCH_MMIO_LIBS = {"fw_rtos", "fw_core", "fw_rpc", "fw_arch_armv8m", "fw_board_rp2350"}
 ARCH_SCS_MMIO_RE = re.compile(r"\b0x[Ee]000_?[Ee0][0-9a-fA-F]{3}\b")
 
 
@@ -267,7 +267,7 @@ def scan_file(path: Path, lib: str, nonportable: list[str]) -> list[str]:
             for m in ARCH_SCS_MMIO_RE.finditer(text):
                 line = text.count("\n", 0, m.start()) + 1
                 findings.append(
-                    f"{path}:{line}: ARMv8-M SCS/MPU MMIO {m.group(0)} only allowed in fw_rtos/fw_core/fw_rpc"
+                    f"{path}:{line}: ARMv8-M SCS/MPU MMIO {m.group(0)} only allowed in fw_rtos/fw_core/fw_rpc/fw_arch_armv8m/fw_board_rp2350"
                 )
         if path.name == "build.zig":
             for m in BUILD_DEP_RE.finditer(text):

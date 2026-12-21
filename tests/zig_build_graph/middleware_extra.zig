@@ -55,7 +55,7 @@ pub const esp_hosted = Middleware{
     .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{
-        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto_rpc_runtime" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto" },
         .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
     },
     .app_include_dirs = &.{

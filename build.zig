@@ -11,7 +11,8 @@
 //!   uninstall             Remove build artifacts from the prefix path
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
-//!   test-soup             Run pure-Zig replacement suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
+//!   test-codecs           Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
+//!   test-soup             Alias for test-codecs (retained for CI compatibility)
 //!   netxduo-host          Compile first-party POSIX ThreadX compat + NetX Duo and run ra8_ipif
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
 //!   txm-hello-m33         Build the hello-world ThreadX module for CPU1 as arm/txm_hello_m33.elf
@@ -47,9 +48,9 @@ pub const command_surface = @import("tests/zig_build_graph/command_surface.zig")
 pub const app_manifest = @import("tests/zig_build_graph/app_manifest.zig");
 pub const app_shapes = @import("tests/zig_build_graph/app_shapes.zig");
 pub const host_flags = @import("tests/zig_build_graph/host_flags.zig");
-pub const vendored_arm = @import("tests/zig_build_graph/vendored_arm.zig");
-pub const vendored_soup = @import("tests/zig_build_graph/vendored_soup.zig");
-pub const netxduo_host = @import("tests/zig_build_graph/netxduo_host.zig");
+pub const arm_extra = @import("tests/zig_build_graph/arm_extra.zig");
+pub const codec_suites = @import("tests/zig_build_graph/codec_suites.zig");
+pub const tcpip_host = @import("tests/zig_build_graph/tcpip_host.zig");
 pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
 pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
 pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
@@ -109,14 +110,14 @@ pub fn build(b: *std.Build) void {
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-app consumer veneers") orelse false;
     const toolchain = b.option(
-        cross_image.zigcc_toolchain.Toolchain,
+        cross_image.lld_toolchain.Toolchain,
         "toolchain",
         "ARM C/C++/linker toolchain: gcc (when arm-none-eabi-gcc is on PATH) or zigcc",
     ) orelse if (cross_build.findProgram(b, "arm-none-eabi-gcc") != null)
-        cross_image.zigcc_toolchain.Toolchain.gcc
+        cross_image.lld_toolchain.Toolchain.gcc
     else
-        cross_image.zigcc_toolchain.Toolchain.zigcc;
-    const zigcc_opt = b.option(cross_image.zigcc_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
+        cross_image.lld_toolchain.Toolchain.zigcc;
+    const zigcc_opt = b.option(cross_image.lld_toolchain.OptOverride, "zigcc-opt", "Optimization override for zigcc toolchain: default (Release=-Os, Debug/RelWithDebInfo=-Oz), og, os, oz") orelse .default;
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
     arm.full_nsc_surface = full_nsc_surface;
@@ -161,7 +162,7 @@ pub fn build(b: *std.Build) void {
     dev_tools.addTests(b, zig_test_step, optimize);
     ci_tools.addTests(b, zig_test_step, optimize);
     emu_hil_tools.addTests(b, zig_test_step, optimize);
-    vendored_soup.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
+    codec_suites.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
@@ -215,13 +216,15 @@ pub fn build(b: *std.Build) void {
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
 
-    const soup_step = b.step("test-soup", "Run pure-Zig replacement suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
-    vendored_soup.addSuite(b, soup_step, target, optimize);
-    test_step.dependOn(soup_step);
+    const codecs_step = b.step("test-codecs", "Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
+    codec_suites.addSuite(b, codecs_step, target, optimize);
+    const soup_step = b.step("test-soup", "Alias for test-codecs (retained for CI compatibility)");
+    soup_step.dependOn(codecs_step);
+    test_step.dependOn(codecs_step);
 
-    const netxduo_host_step = b.step("netxduo-host", "Compile first-party POSIX ThreadX compat and NetX Duo and run the ra8_ipif host harness");
-    netxduo_host.add(b, netxduo_host_step, target, optimize);
-    test_step.dependOn(netxduo_host_step);
+    const tcpip_host_step = b.step("netxduo-host", "Compile first-party POSIX ThreadX compat and NetX Duo and run the ra8_ipif host harness");
+    tcpip_host.add(b, tcpip_host_step, target, optimize);
+    test_step.dependOn(tcpip_host_step);
 
     const tools_step = b.step("tools", host_tools.step_description);
     host_tools.add(b, tools_step, tool_filter);
@@ -336,9 +339,9 @@ pub fn build(b: *std.Build) void {
     // The vendored-C slice's own manifest row: the SOUP tree, the porting
     // header that configures it, and the C suite that exercises it.
     const print_soup = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-    print_soup.addArg(vendored_soup.slice.name);
-    print_soup.addArg(vendored_soup.slice.porting_header);
-    print_soup.addArg(vendored_soup.slice.zig_suite_path);
+    print_soup.addArg(codec_suites.slice.name);
+    print_soup.addArg(codec_suites.slice.porting_header);
+    print_soup.addArg(codec_suites.slice.zig_suite_path);
     parity_step.dependOn(&print_soup.step);
 
     // The analysis-input slice's own manifest row: the database, where it
@@ -516,7 +519,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
             if (app_globals.production_build) app_flags.append(b.allocator, arm_flags.production_define) catch @panic("OOM");
             if (app.trust_zone) app_flags.append(b.allocator, arm_flags.trust_zone.define) catch @panic("OOM");
             app_flags.appendSlice(b.allocator, middleware.appDefines(b.allocator, middlewares)) catch @panic("OOM");
-            app_flags.appendSlice(b.allocator, vendored_arm.definesForLibraries(app.libraries)) catch @panic("OOM");
+            app_flags.appendSlice(b.allocator, arm_extra.definesForLibraries(app.libraries)) catch @panic("OOM");
             // Same reason for the app's own CMakeLists: its vendored
             // library's PUBLIC defines and its own PRIVATE ones are part of
             // the preprocessor view the compiler had.
@@ -554,7 +557,7 @@ fn compileDbEntries(b: *std.Build) []const compile_db.Entry {
                 candidates.append(b.allocator, .{
                     .file = source,
                     .driver = tools.gcc,
-                    .flags = vendored_arm.flagsForRow(b.allocator, source, app_local.flagsForSource(b.allocator, app.local, source, base_flags)),
+                    .flags = arm_extra.flagsForRow(b.allocator, source, app_local.flagsForSource(b.allocator, app.local, source, base_flags)),
                     .include_dirs = include_dirs.items,
                     .system_include_dirs = system_dirs.items,
                     .object = b.fmt("arm/{s}/{s}.o", .{ app.name, std.fs.path.basename(source) }),

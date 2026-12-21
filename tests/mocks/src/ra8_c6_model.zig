@@ -1,33 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Implementation of the modelled ESP32-C6 co-processor behind `fw_c6link`.
+//! Modelled ESP32-C6 co-processor behind `fw_c6link`, using native
+//! `ra8_c6proto.{schema,codec_rpc}` (zero protobuf-c dependency).
 
 const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
 const c = @import("mocks_src_api");
 const c6m = @import("c6_model_api").forC(c);
 
+const schema = ra8_c6proto.schema;
+const codec_rpc = ra8_c6proto.codec_rpc;
+
 var s_c6: c6m.ra8_c6_model_t = .{};
-
-const RichStorage = struct {
-    fw: c.RpcRespGetCoprocessorFwVersion = .{},
-    mac: c.RpcRespGetMacAddress = .{},
-    ap: c.RpcRespWifiStaGetApInfo = .{},
-    rec: c.WifiApRecord = .{},
-    feature_ctl: c.RpcRespFeatureControl = .{},
-    scan_start: c.RpcRespWifiScanStart = .{},
-    scan_num: c.RpcRespWifiScanGetApNum = .{},
-    scan_recs: c.RpcRespWifiScanGetApRecords = .{},
-    scan_ap: [c6m.k_c6m_scan_count]c.WifiApRecord = @splat(.{}),
-    scan_ptrs: [c6m.k_c6m_scan_count]?*c.WifiApRecord = @splat(null),
-    octets: [c.k_ra8_c6link_mac_bytes]u8 = @splat(0),
-    scan_bssid1: [c.k_ra8_c6link_mac_bytes]u8 = @splat(0),
-    ssid: [4]u8 = @splat(0),
-    scan_ssid1: [4]u8 = @splat(0),
-    target: [8]u8 = @splat(0),
-};
-
-var s_rich: RichStorage = .{};
 
 fn assertCond(ok: bool, msg: []const u8) void {
     if (!ok) {
@@ -58,131 +43,107 @@ export fn ra8_c6_model_slot() callconv(.c) ?[*]u8 {
         s_c6.head = 0;
         s_c6.tail = rem;
     }
-    if (s_c6.tail >= c6m.k_c6m_queue) {
-        return null;
-    }
+    if (s_c6.tail >= c6m.k_c6m_queue) return null;
     const slot: [*]u8 = &s_c6.queue[s_c6.tail];
     s_c6.tail += 1;
     @memset(slot[0..c.k_ra8_c6link_frame_bytes], 0);
     return slot;
 }
 
-fn internalEmit(msg: *c.Rpc) void {
+fn internalEmit(msg: *const schema.RpcMessage) void {
     const slot = ra8_c6_model_slot() orelse return;
-    const payload = slot + c.k_ra8_c6link_header_bytes;
-    const packed_len = c.rpc__get_packed_size(msg);
+    const payload: [*]u8 = slot + c.k_ra8_c6link_header_bytes;
+    const packed_len = codec_rpc.encodedRpcSize(msg) catch {
+        assertCond(false, "encodedRpcSize");
+        unreachable;
+    };
     var body_at: u16 = 0;
     assertCond(
         c.priv_c6link_tlv_open(payload, c.k_ra8_c6link_max_payload, @intCast(packed_len), &body_at) == c.k_ra8_ok,
         "priv_c6link_tlv_open",
     );
-    assertCond(c.rpc__pack(msg, payload + body_at) == packed_len, "rpc__pack");
+    const out = (payload + body_at)[0..packed_len];
+    const enc = codec_rpc.encodeRpc(msg, out) catch {
+        assertCond(false, "encodeRpc");
+        unreachable;
+    };
+    assertCond(enc.len == packed_len, "encodeRpc len");
     c.priv_c6link_frame_seal(slot, c.ESP_SERIAL_IF, 0, @intCast(@as(u32, body_at) + @as(u32, @intCast(packed_len))));
 }
 
-fn internalFillBssid(bssid: *[c.k_ra8_c6link_mac_bytes]u8) void {
-    for (0..c.k_ra8_c6link_mac_bytes) |i| {
-        bssid[i] = @intCast(c6m.k_c6m_bssid_first + i);
-    }
+fn makeBssid(first: u8) schema.BoundedBytes(6) {
+    var octets: [6]u8 = undefined;
+    for (0..6) |i| octets[i] = @intCast(first + i);
+    return schema.BoundedBytes(6).fromSlice(&octets) catch unreachable;
+}
+
+fn makeMacDesc() schema.BoundedBytes(18) {
+    var octets: [6]u8 = undefined;
+    for (0..6) |i| octets[i] = @intCast(c6m.k_c6m_mac_first - i);
+    return schema.BoundedBytes(18).fromSlice(&octets) catch unreachable;
+}
+
+fn makeApRecord0() schema.WifiApRecord {
+    var rec: schema.WifiApRecord = .{
+        .primary = c6m.k_c6m_channel,
+        .rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag)),
+        .authmode = @intCast(c6m.k_c6m_scan_wpa2),
+    };
+    rec.ssid.copyFrom("benc") catch unreachable;
+    var mac: [6]u8 = undefined;
+    for (0..6) |i| mac[i] = @intCast(c6m.k_c6m_mac_first - i);
+    rec.bssid.copyFrom(&mac) catch unreachable;
+    return rec;
+}
+
+fn makeApRecord1() schema.WifiApRecord {
+    var rec: schema.WifiApRecord = .{
+        .primary = c6m.k_c6m_scan_alt_ch,
+        .rssi = -@as(i32, @intCast(c6m.k_c6m_scan_alt_rssi)),
+        .authmode = 0,
+    };
+    rec.ssid.copyFrom("ra8b") catch unreachable;
+    rec.bssid = makeBssid(c6m.k_c6m_scan_alt_first);
+    return rec;
 }
 
 export fn ra8_c6_model_emit_boot() callconv(.c) void {
-    var body: c.RpcEventESPInit = undefined;
-    c.rpc__event__espinit__init(&body);
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_ESPInit;
-    msg.payload_case = c.RPC__PAYLOAD_EVENT_ESP_INIT;
-    msg.u.event_esp_init = &body;
+    const msg = schema.RpcMessage.initEvent(0, .{ .esp_init = .{} });
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_connected() callconv(.c) void {
-    var ssid = [4]u8{ 'b', 'e', 'n', 'c' };
-    var bssid: [c.k_ra8_c6link_mac_bytes]u8 = @splat(0);
-    internalFillBssid(&bssid);
-
-    var inner: c.WifiEventStaConnected = undefined;
-    c.wifi_event_sta_connected__init(&inner);
-    inner.ssid.data = &ssid;
-    inner.ssid.len = ssid.len;
-    inner.bssid.data = &bssid;
-    inner.bssid.len = bssid.len;
-    inner.channel = c6m.k_c6m_channel;
-
-    var body: c.RpcEventStaConnected = undefined;
-    c.rpc__event__sta_connected__init(&body);
-    body.sta_connected = &inner;
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_StaConnected;
-    msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_CONNECTED;
-    msg.u.event_sta_connected = &body;
+    var inner: schema.WifiEventStaConnected = .{
+        .bssid = makeBssid(c6m.k_c6m_bssid_first),
+        .channel = c6m.k_c6m_channel,
+    };
+    inner.ssid.copyFrom("benc") catch unreachable;
+    const msg = schema.RpcMessage.initEvent(0, .{ .sta_connected = .{ .sta_connected = inner } });
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_wifi_event() callconv(.c) void {
-    var body: c.RpcEventWifiEventNoArgs = undefined;
-    c.rpc__event__wifi_event_no_args__init(&body);
-    body.event_id = @intCast(c6m.k_c6m_wifi_ev);
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_WifiEventNoArgs;
-    msg.payload_case = c.RPC__PAYLOAD_EVENT_WIFI_EVENT_NO_ARGS;
-    msg.u.event_wifi_event_no_args = &body;
+    const msg = schema.RpcMessage.initEvent(0, .{ .wifi_event_no_args = .{
+        .event_id = @intCast(c6m.k_c6m_wifi_ev),
+    } });
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_disconnected() callconv(.c) void {
-    var ssid = [4]u8{ 'b', 'e', 'n', 'c' };
-    var bssid: [c.k_ra8_c6link_mac_bytes]u8 = @splat(0);
-    internalFillBssid(&bssid);
-
-    var inner: c.WifiEventStaDisconnected = undefined;
-    c.wifi_event_sta_disconnected__init(&inner);
-    inner.ssid.data = &ssid;
-    inner.ssid.len = ssid.len;
-    inner.bssid.data = &bssid;
-    inner.bssid.len = bssid.len;
-    inner.reason = c6m.k_c6m_reason;
-    inner.rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag));
-
-    var body: c.RpcEventStaDisconnected = undefined;
-    c.rpc__event__sta_disconnected__init(&body);
-    body.sta_disconnected = &inner;
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_StaDisconnected;
-    msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_DISCONNECTED;
-    msg.u.event_sta_disconnected = &body;
+    var inner: schema.WifiEventStaDisconnected = .{
+        .bssid = makeBssid(c6m.k_c6m_bssid_first),
+        .reason = c6m.k_c6m_reason,
+        .rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag)),
+    };
+    inner.ssid.copyFrom("benc") catch unreachable;
+    const msg = schema.RpcMessage.initEvent(0, .{ .sta_disconnected = .{ .sta_disconnected = inner } });
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_scan_done(count: u32) callconv(.c) void {
-    var inner: c.WifiEventStaScanDone = undefined;
-    c.wifi_event_sta_scan_done__init(&inner);
-    inner.status = 0;
-    inner.number = count;
-    inner.scan_id = 1;
-
-    var body: c.RpcEventStaScanDone = undefined;
-    c.rpc__event__sta_scan_done__init(&body);
-    body.scan_done = &inner;
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_StaScanDone;
-    msg.payload_case = c.RPC__PAYLOAD_EVENT_STA_SCAN_DONE;
-    msg.u.event_sta_scan_done = &body;
+    const msg = schema.RpcMessage.initEvent(0, .{ .sta_scan_done = .{
+        .scan_done = .{ .status = 0, .number = count, .scan_id = 1 },
+    } });
     internalEmit(&msg);
 }
 
@@ -203,333 +164,184 @@ export fn ra8_c6_model_emit_hci(h4_pkt: ?[*]const u8, len: u16) callconv(.c) voi
 }
 
 export fn ra8_c6_model_emit_hollow_events() callconv(.c) void {
-    var connected: c.RpcEventStaConnected = undefined;
-    c.rpc__event__sta_connected__init(&connected);
-
-    var first: c.Rpc = undefined;
-    c.rpc__init(&first);
-    first.msg_type = c.RPC_TYPE__Event;
-    first.msg_id = c.RPC_ID__Event_StaConnected;
-    first.payload_case = c.RPC__PAYLOAD_EVENT_STA_CONNECTED;
-    first.u.event_sta_connected = &connected;
+    const first = schema.RpcMessage.initEvent(0, .{ .sta_connected = .{} });
     internalEmit(&first);
-
-    var disconnected: c.RpcEventStaDisconnected = undefined;
-    c.rpc__event__sta_disconnected__init(&disconnected);
-
-    var second: c.Rpc = undefined;
-    c.rpc__init(&second);
-    second.msg_type = c.RPC_TYPE__Event;
-    second.msg_id = c.RPC_ID__Event_StaDisconnected;
-    second.payload_case = c.RPC__PAYLOAD_EVENT_STA_DISCONNECTED;
-    second.u.event_sta_disconnected = &disconnected;
+    const second = schema.RpcMessage.initEvent(0, .{ .sta_disconnected = .{} });
     internalEmit(&second);
 }
 
 export fn ra8_c6_model_emit_unmodelled_event() callconv(.c) void {
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Event;
-    msg.msg_id = c.RPC_ID__Event_Heartbeat;
+    const msg = schema.RpcMessage.initEvent(0, .{ .heartbeat = .{} });
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_inbound_request() callconv(.c) void {
-    var body: c.RpcReqGetCoprocessorFwVersion = undefined;
-    c.rpc__req__get_coprocessor_fw_version__init(&body);
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Req;
-    msg.msg_id = c.RPC_ID__Req_GetCoprocessorFwVersion;
-    msg.uid = 1;
-    msg.payload_case = c.RPC__PAYLOAD_REQ_GET_COPROCESSOR_FWVERSION;
-    msg.u.req_get_coprocessor_fwversion = &body;
+    const msg = schema.RpcMessage.initCmd(1, .get_coprocessor_fw_version);
     internalEmit(&msg);
 }
 
 export fn ra8_c6_model_emit_stray() callconv(.c) void {
-    var body: c.RpcRespGetCoprocessorFwVersion = undefined;
-    c.rpc__resp__get_coprocessor_fw_version__init(&body);
-
-    var msg: c.Rpc = undefined;
-    c.rpc__init(&msg);
-    msg.msg_type = c.RPC_TYPE__Resp;
-    msg.msg_id = c.RPC_ID__Resp_GetCoprocessorFwVersion;
-    msg.uid = 1;
-    msg.payload_case = c.RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION;
-    msg.u.resp_get_coprocessor_fwversion = &body;
+    const msg = schema.RpcMessage.initResp(1, .{ .get_coprocessor_fw_version = .{} });
     internalEmit(&msg);
 }
 
-fn internalBare(out: *c.Rpc, req_id: u32, body: *c.RpcRespWifiStart, resp: i32) bool {
-    c.rpc__resp__wifi_start__init(body);
-    body.resp = resp;
-
-    switch (req_id) {
-        c.RPC_ID__Req_WifiInit => {
-            out.msg_id = c.RPC_ID__Resp_WifiInit;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_INIT;
-        },
-        c.RPC_ID__Req_SetWifiMode => {
-            out.msg_id = c.RPC_ID__Resp_SetWifiMode;
-            out.payload_case = c.RPC__PAYLOAD_RESP_SET_WIFI_MODE;
-        },
-        c.RPC_ID__Req_WifiSetConfig => {
-            out.msg_id = c.RPC_ID__Resp_WifiSetConfig;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SET_CONFIG;
-        },
-        c.RPC_ID__Req_WifiStart => {
-            out.msg_id = c.RPC_ID__Resp_WifiStart;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_START;
-        },
-        c.RPC_ID__Req_WifiStop => {
-            out.msg_id = c.RPC_ID__Resp_WifiStop;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_STOP;
-        },
-        c.RPC_ID__Req_WifiDeinit => {
-            out.msg_id = c.RPC_ID__Resp_WifiDeinit;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_DEINIT;
-        },
-        c.RPC_ID__Req_WifiConnect => {
-            out.msg_id = c.RPC_ID__Resp_WifiConnect;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_CONNECT;
-        },
-        c.RPC_ID__Req_WifiDisconnect => {
-            out.msg_id = c.RPC_ID__Resp_WifiDisconnect;
-            out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_DISCONNECT;
-        },
-        else => return false,
-    }
-    out.u.resp_wifi_start = body;
-    return true;
-}
-
-fn internalTakeConfig(body: *const c.RpcReqWifiSetConfig) void {
+fn internalTakeConfig(req: *const schema.RpcMessage) void {
     s_c6.ssid_len = 0;
     s_c6.pass_len = 0;
-    const cfg = body.cfg orelse return;
-    const sta = cfg.*.u.sta orelse return;
-    s_c6.ssid_len = c.priv_c6link_copy_str(&s_c6.ssid, s_c6.ssid.len, &sta.*.ssid);
-    s_c6.pass_len = c.priv_c6link_copy_str(&s_c6.pass, s_c6.pass.len, &sta.*.password);
-    assertCond(sta.*.threshold != null, "sta->threshold");
-    assertCond(sta.*.pmf_cfg != null, "sta->pmf_cfg");
+    const cmd = switch (req.payload) {
+        .cmd => |v| switch (v) {
+            .wifi_set_config => |sc| sc,
+            else => return,
+        },
+        else => return,
+    };
+    const cfg = cmd.cfg orelse return;
+    const sta = switch (cfg) {
+        .sta => |s| s,
+        else => return,
+    };
+    const ssid_n = @min(sta.ssid.len, s_c6.ssid.len - 1);
+    @memcpy(s_c6.ssid[0..ssid_n], sta.ssid.slice()[0..ssid_n]);
+    s_c6.ssid[ssid_n] = 0;
+    s_c6.ssid_len = @intCast(ssid_n);
+
+    const pass_n = @min(sta.password.len, s_c6.pass.len - 1);
+    @memcpy(s_c6.pass[0..pass_n], sta.password.slice()[0..pass_n]);
+    s_c6.pass[pass_n] = 0;
+    s_c6.pass_len = @intCast(pass_n);
+
+    assertCond(sta.threshold != null, "sta->threshold");
+    assertCond(sta.pmf_cfg != null, "sta->pmf_cfg");
 }
 
-fn internalApAnswer(out: *c.Rpc, resp: i32) void {
-    c.wifi_ap_record__init(&s_rich.rec);
-    s_rich.rec.ssid.data = &s_rich.ssid;
-    s_rich.rec.ssid.len = s_rich.ssid.len;
-    s_rich.rec.bssid.data = &s_rich.octets;
-    s_rich.rec.bssid.len = s_rich.octets.len;
-    s_rich.rec.primary = c6m.k_c6m_channel;
-    s_rich.rec.rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag));
-    c.rpc__resp__wifi_sta_get_ap_info__init(&s_rich.ap);
-    s_rich.ap.resp = resp;
-    s_rich.ap.ap_record = &s_rich.rec;
-    out.msg_id = c.RPC_ID__Resp_WifiStaGetApInfo;
-    out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_STA_GET_AP_INFO;
-    out.u.resp_wifi_sta_get_ap_info = &s_rich.ap;
-}
-
-fn internalRichAnswer(out: *c.Rpc, req_id: u32, resp: i32) bool {
-    for (0..c.k_ra8_c6link_mac_bytes) |i| {
-        s_rich.octets[i] = @intCast(c6m.k_c6m_mac_first - i);
-    }
-    @memcpy(&s_rich.ssid, "benc");
-    @memcpy(&s_rich.target, "esp32c6\x00");
-
-    if (req_id == c.RPC_ID__Req_GetCoprocessorFwVersion) {
-        c.rpc__resp__get_coprocessor_fw_version__init(&s_rich.fw);
-        s_rich.fw.resp = resp;
-        s_rich.fw.major1 = c6m.k_c6m_fw_major;
-        s_rich.fw.minor1 = c6m.k_c6m_fw_minor;
-        s_rich.fw.patch1 = c6m.k_c6m_fw_patch;
-        s_rich.fw.chip_id = c6m.k_c6m_chip_id;
-        s_rich.fw.idf_target.data = &s_rich.target;
-        s_rich.fw.idf_target.len = 7;
-        out.msg_id = c.RPC_ID__Resp_GetCoprocessorFwVersion;
-        out.payload_case = c.RPC__PAYLOAD_RESP_GET_COPROCESSOR_FWVERSION;
-        out.u.resp_get_coprocessor_fwversion = &s_rich.fw;
-        return true;
-    }
-    if (req_id == c.RPC_ID__Req_GetMACAddress) {
-        c.rpc__resp__get_mac_address__init(&s_rich.mac);
-        s_rich.mac.resp = resp;
-        s_rich.mac.mac.data = &s_rich.octets;
-        s_rich.mac.mac.len = s_rich.octets.len;
-        out.msg_id = c.RPC_ID__Resp_GetMACAddress;
-        out.payload_case = c.RPC__PAYLOAD_RESP_GET_MAC_ADDRESS;
-        out.u.resp_get_mac_address = &s_rich.mac;
-        return true;
-    }
-    if (req_id != c.RPC_ID__Req_WifiStaGetApInfo) {
-        return false;
-    }
-    internalApAnswer(out, resp);
-    return true;
-}
-
-fn internalFillScanAp() void {
-    for (0..c.k_ra8_c6link_mac_bytes) |i| {
-        s_rich.octets[i] = @intCast(c6m.k_c6m_mac_first - i);
-        s_rich.scan_bssid1[i] = @intCast(c6m.k_c6m_scan_alt_first + i);
-    }
-    @memcpy(&s_rich.ssid, "benc");
-    @memcpy(&s_rich.scan_ssid1, "ra8b");
-
-    c.wifi_ap_record__init(&s_rich.scan_ap[0]);
-    s_rich.scan_ap[0].ssid.data = &s_rich.ssid;
-    s_rich.scan_ap[0].ssid.len = s_rich.ssid.len;
-    s_rich.scan_ap[0].bssid.data = &s_rich.octets;
-    s_rich.scan_ap[0].bssid.len = s_rich.octets.len;
-    s_rich.scan_ap[0].primary = c6m.k_c6m_channel;
-    s_rich.scan_ap[0].rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag));
-    s_rich.scan_ap[0].authmode = @intCast(c6m.k_c6m_scan_wpa2);
-
-    c.wifi_ap_record__init(&s_rich.scan_ap[1]);
-    s_rich.scan_ap[1].ssid.data = &s_rich.scan_ssid1;
-    s_rich.scan_ap[1].ssid.len = s_rich.scan_ssid1.len;
-    s_rich.scan_ap[1].bssid.data = &s_rich.scan_bssid1;
-    s_rich.scan_ap[1].bssid.len = s_rich.scan_bssid1.len;
-    s_rich.scan_ap[1].primary = c6m.k_c6m_scan_alt_ch;
-    s_rich.scan_ap[1].rssi = -@as(i32, @intCast(c6m.k_c6m_scan_alt_rssi));
-    s_rich.scan_ap[1].authmode = 0;
-
-    s_rich.scan_ptrs[0] = &s_rich.scan_ap[0];
-    s_rich.scan_ptrs[1] = &s_rich.scan_ap[1];
-}
-
-fn internalScanAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
-    const req_id: u32 = @intCast(req.msg_id);
-    if (req_id == c.RPC_ID__Req_WifiScanStart) {
-        c.rpc__resp__wifi_scan_start__init(&s_rich.scan_start);
-        s_rich.scan_start.resp = resp;
-        out.msg_id = c.RPC_ID__Resp_WifiScanStart;
-        out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_START;
-        out.u.resp_wifi_scan_start = &s_rich.scan_start;
-        return true;
-    }
-    if (req_id == c.RPC_ID__Req_WifiScanGetApNum) {
-        c.rpc__resp__wifi_scan_get_ap_num__init(&s_rich.scan_num);
-        s_rich.scan_num.resp = resp;
-        s_rich.scan_num.number = if (s_c6.scan_empty) 0 else @intCast(c6m.k_c6m_scan_count);
-        out.msg_id = c.RPC_ID__Resp_WifiScanGetApNum;
-        out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_NUM;
-        out.u.resp_wifi_scan_get_ap_num = &s_rich.scan_num;
-        return true;
-    }
-    if (req_id != c.RPC_ID__Req_WifiScanGetApRecords) {
-        return false;
-    }
-    internalFillScanAp();
-    const asked: i32 = if (req.u.req_wifi_scan_get_ap_records) |r| r.*.number else 0;
-    const avail: usize = if (s_c6.scan_empty) 0 else c6m.k_c6m_scan_count;
-    const give: usize = if (asked > 0 and @as(usize, @intCast(asked)) < avail) @intCast(asked) else avail;
-    c.rpc__resp__wifi_scan_get_ap_records__init(&s_rich.scan_recs);
-    s_rich.scan_recs.resp = resp;
-    s_rich.scan_recs.number = @intCast(give);
-    s_rich.scan_recs.n_ap_records = give;
-    s_rich.scan_recs.ap_records = if (give > 0) @ptrCast(&s_rich.scan_ptrs[0]) else null;
-    out.msg_id = c.RPC_ID__Resp_WifiScanGetApRecords;
-    out.payload_case = c.RPC__PAYLOAD_RESP_WIFI_SCAN_GET_AP_RECORDS;
-    out.u.resp_wifi_scan_get_ap_records = &s_rich.scan_recs;
-    return true;
-}
-
-fn internalBtFeature(command: c.RpcFeatureCommand) i32 {
-    if (command == c.RPC_FEATURE_COMMAND__Feature_Command_BT_Init) {
-        if (s_c6.bt_already_inited) {
-            s_c6.bt_already_inited = false;
+fn internalBtFeature(command: schema.RpcFeatureCommand) i32 {
+    return switch (command) {
+        .bt_init => blk: {
+            if (s_c6.bt_already_inited) {
+                s_c6.bt_already_inited = false;
+                s_c6.bt_inited = true;
+                s_c6.bt_enabled = true;
+                break :blk c6m.k_c6m_esp_invalid_state;
+            }
+            if (s_c6.bt_inited) break :blk c6m.k_c6m_esp_invalid_state;
             s_c6.bt_inited = true;
+            s_c6.bt_enabled = false;
+            break :blk 0;
+        },
+        .bt_deinit => blk: {
+            s_c6.bt_inited = false;
+            s_c6.bt_enabled = false;
+            break :blk 0;
+        },
+        .bt_enable => blk: {
             s_c6.bt_enabled = true;
-            return c6m.k_c6m_esp_invalid_state;
-        }
-        if (s_c6.bt_inited) {
-            return c6m.k_c6m_esp_invalid_state;
-        }
-        s_c6.bt_inited = true;
-        s_c6.bt_enabled = false;
-        return 0;
-    }
-    if (command == c.RPC_FEATURE_COMMAND__Feature_Command_BT_Deinit) {
-        s_c6.bt_inited = false;
-        s_c6.bt_enabled = false;
-        return 0;
-    }
-    if (command == c.RPC_FEATURE_COMMAND__Feature_Command_BT_Enable) {
-        s_c6.bt_enabled = true;
-        return 0;
-    }
-    if (command == c.RPC_FEATURE_COMMAND__Feature_Command_BT_Disable) {
-        s_c6.bt_enabled = false;
-        return 0;
-    }
-    return c6m.k_c6m_esp_fail;
+            break :blk 0;
+        },
+        .bt_disable => blk: {
+            s_c6.bt_enabled = false;
+            break :blk 0;
+        },
+        else => c6m.k_c6m_esp_fail,
+    };
 }
 
-fn internalFeatureAnswer(out: *c.Rpc, req: *const c.Rpc, resp: i32) bool {
-    if (@as(u32, @intCast(req.msg_id)) != c.RPC_ID__Req_FeatureControl) {
-        return false;
-    }
-    c.rpc__resp__feature_control__init(&s_rich.feature_ctl);
-    var verdict: i32 = resp;
-    if (req.u.req_feature_control) |body| {
-        s_rich.feature_ctl.feature = body.*.feature;
-        s_rich.feature_ctl.command = body.*.command;
-        s_rich.feature_ctl.option = body.*.option;
-        if (verdict == 0) {
-            verdict = if (body.*.feature == c.RPC_FEATURE__Feature_Bluetooth)
-                internalBtFeature(body.*.command)
-            else
-                c6m.k_c6m_esp_fail;
-        }
-    } else {
-        verdict = c6m.k_c6m_esp_fail;
-    }
-    s_rich.feature_ctl.resp = verdict;
-    out.msg_id = c.RPC_ID__Resp_FeatureControl;
-    out.payload_case = c.RPC__PAYLOAD_RESP_FEATURE_CONTROL;
-    out.u.resp_feature_control = &s_rich.feature_ctl;
-    return true;
+fn buildResponse(req: *const schema.RpcMessage, resp: i32) ?schema.CtrlResp {
+    return switch (req.msg_id) {
+        .req_get_coprocessor_fw_version => blk: {
+            var fw: schema.CtrlResp = .{ .get_coprocessor_fw_version = .{
+                .resp = resp,
+                .major1 = c6m.k_c6m_fw_major,
+                .minor1 = c6m.k_c6m_fw_minor,
+                .patch1 = c6m.k_c6m_fw_patch,
+                .chip_id = c6m.k_c6m_chip_id,
+            } };
+            fw.get_coprocessor_fw_version.idf_target.copyFrom("esp32c6") catch unreachable;
+            break :blk fw;
+        },
+        .req_get_mac_address => .{ .get_mac_address = .{ .resp = resp, .mac = makeMacDesc() } },
+        .req_wifi_sta_get_ap_info => .{ .wifi_sta_get_ap_info = .{ .resp = resp, .ap_record = makeApRecord0() } },
+        .req_wifi_init => .{ .wifi_init = .{ .resp = resp } },
+        .req_set_wifi_mode => .{ .set_wifi_mode = .{ .resp = resp } },
+        .req_wifi_set_config => .{ .wifi_set_config = .{ .resp = resp } },
+        .req_wifi_start => .{ .wifi_start = .{ .resp = resp } },
+        .req_wifi_stop => .{ .wifi_stop = .{ .resp = resp } },
+        .req_wifi_deinit => .{ .wifi_deinit = .{ .resp = resp } },
+        .req_wifi_connect => .{ .wifi_connect = .{ .resp = resp } },
+        .req_wifi_disconnect => .{ .wifi_disconnect = .{ .resp = resp } },
+        .req_wifi_scan_start => .{ .wifi_scan_start = .{ .resp = resp } },
+        .req_wifi_scan_get_ap_num => .{ .wifi_scan_get_ap_num = .{
+            .resp = resp,
+            .number = if (s_c6.scan_empty) 0 else @intCast(c6m.k_c6m_scan_count),
+        } },
+        .req_wifi_scan_get_ap_records => blk: {
+            const asked: i32 = switch (req.payload) {
+                .cmd => |v| switch (v) {
+                    .wifi_scan_get_ap_records => |sc| sc.number,
+                    else => 0,
+                },
+                else => 0,
+            };
+            const avail: usize = if (s_c6.scan_empty) 0 else c6m.k_c6m_scan_count;
+            const give: usize = if (asked > 0 and @as(usize, @intCast(asked)) < avail) @intCast(asked) else avail;
+            var body: schema.CtrlResp = .{ .wifi_scan_get_ap_records = .{
+                .resp = resp,
+                .number = @intCast(give),
+            } };
+            if (give > 0) _ = body.wifi_scan_get_ap_records.ap_records.append(makeApRecord0());
+            if (give > 1) _ = body.wifi_scan_get_ap_records.ap_records.append(makeApRecord1());
+            break :blk body;
+        },
+        .req_feature_control => blk: {
+            var verdict: i32 = resp;
+            var feat: schema.RpcFeature = .none;
+            var cmd: schema.RpcFeatureCommand = .none;
+            var opt: schema.RpcFeatureOption = .none;
+            switch (req.payload) {
+                .cmd => |v| switch (v) {
+                    .feature_control => |fc| {
+                        feat = fc.feature;
+                        cmd = fc.command;
+                        opt = fc.option;
+                        if (verdict == 0) {
+                            verdict = if (fc.feature == .bluetooth)
+                                internalBtFeature(fc.command)
+                            else
+                                c6m.k_c6m_esp_fail;
+                        }
+                    },
+                    else => verdict = c6m.k_c6m_esp_fail,
+                },
+                else => verdict = c6m.k_c6m_esp_fail,
+            }
+            break :blk .{ .feature_control = .{
+                .resp = verdict,
+                .feature = feat,
+                .command = cmd,
+                .option = opt,
+            } };
+        },
+        else => null,
+    };
 }
 
-fn internalAnswer(req: *const c.Rpc) void {
-    const req_id: u32 = @intCast(req.msg_id);
+fn internalAnswer(req: *const schema.RpcMessage) void {
+    const req_id: u32 = @backingInt(req.msg_id);
     if (s_c6.seen_n < c6m.k_c6m_seen) {
         s_c6.seen[s_c6.seen_n] = req_id;
         s_c6.seen_n += 1;
     }
-    if (s_c6.mute or !s_c6.caps_seen) {
-        return;
-    }
+    if (s_c6.mute or !s_c6.caps_seen) return;
+
     const resp: i32 = if (s_c6.fail_req == req_id) c6m.k_c6m_esp_fail else 0;
+    if (req.msg_id == .req_wifi_set_config) internalTakeConfig(req);
 
-    var out: c.Rpc = undefined;
-    c.rpc__init(&out);
-    out.msg_type = c.RPC_TYPE__Resp;
-    out.uid = if (s_c6.wrong_uid) (req.uid + 1) else req.uid;
-
-    if (req_id == c.RPC_ID__Req_WifiSetConfig) {
-        if (req.u.req_wifi_set_config) |cfg_req| {
-            internalTakeConfig(cfg_req);
-        }
-    }
-
-    var bare: c.RpcRespWifiStart = undefined;
-    if (!internalRichAnswer(&out, req_id, resp) and
-        !internalScanAnswer(&out, req, resp) and
-        !internalFeatureAnswer(&out, req, resp) and
-        !internalBare(&out, req_id, &bare, resp))
-    {
-        return;
-    }
-
-    if (s_c6.wrong_id) {
-        out.msg_id = c.RPC_ID__Resp_WifiStop;
-    }
+    const payload = buildResponse(req, resp) orelse return;
+    const uid = if (s_c6.wrong_uid) req.uid +% 1 else req.uid;
+    var out = schema.RpcMessage.initResp(uid, payload);
+    if (s_c6.wrong_id) out.msg_id = .resp_wifi_stop;
     internalEmit(&out);
-    if (req_id == c.RPC_ID__Req_WifiScanStart and resp == 0 and !s_c6.wrong_id and !s_c6.wrong_uid and !s_c6.silent_scan) {
+
+    if (req.msg_id == .req_wifi_scan_start and resp == 0 and !s_c6.wrong_id and !s_c6.wrong_uid and !s_c6.silent_scan) {
         ra8_c6_model_emit_scan_done(if (s_c6.scan_empty) 0 else c6m.k_c6m_scan_count);
     }
 }
@@ -585,9 +397,7 @@ fn internalObserve(tx: [*]const u8) void {
         const take: usize = @min(hdr.len, c6m.k_c6m_caps_bytes);
         @memcpy(s_c6.caps[0..take], (tx + hdr.offset)[0..take]);
         s_c6.caps_len = @intCast(take);
-        if (!s_c6.silent_boot) {
-            ra8_c6_model_emit_boot();
-        }
+        if (!s_c6.silent_boot) ra8_c6_model_emit_boot();
         return;
     }
     if (hdr.if_type != c.ESP_SERIAL_IF) return;
@@ -595,21 +405,18 @@ fn internalObserve(tx: [*]const u8) void {
     var proto_len: u16 = 0;
     const proto = c.priv_c6link_tlv_body(tx + hdr.offset, hdr.len, &proto_len);
     assertCond(proto != null, "priv_c6link_tlv_body");
-    const req = c.rpc__unpack(null, proto_len, proto) orelse {
-        assertCond(false, "rpc__unpack");
+    const req = codec_rpc.decodeRpc(proto.?[0..proto_len]) catch {
+        assertCond(false, "decodeRpc");
         unreachable;
     };
-    assertCond(req.*.msg_type == c.RPC_TYPE__Req, "RPC_TYPE__Req");
-    internalAnswer(req);
-    c.rpc__free_unpacked(req, null);
+    assertCond(req.msg_type == .req, "msg_type == .req");
+    internalAnswer(&req);
 }
 
 fn internalTransfer(ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u16) callconv(.c) c.ra8_err_t {
     _ = ctx;
     assertCond(len == c.k_ra8_c6link_frame_bytes, "frame_bytes == len");
-    if (s_c6.fail_transfer) {
-        return c.k_ra8_err_spi_error;
-    }
+    if (s_c6.fail_transfer) return c.k_ra8_err_spi_error;
     s_c6.transfers += 1;
     if (s_c6.head < s_c6.tail) {
         @memcpy(rx[0..len], s_c6.queue[s_c6.head][0..len]);

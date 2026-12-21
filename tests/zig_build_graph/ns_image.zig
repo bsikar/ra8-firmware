@@ -38,7 +38,7 @@
 //!    `ra8_freestanding_*` shims: they are this image's libc.
 
 const std = @import("std");
-const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const lld_toolchain = @import("lld_toolchain.zig");
 const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
@@ -322,7 +322,7 @@ pub const Context = struct {
     /// with. Optional for the compile database, which has no Zig rows.
     zig_target: ?std.Build.ResolvedTarget = null,
     zig_optimize: std.lang.OptimizeMode = .ReleaseSmall,
-    zigcc: ?zigcc_toolchain.Config = null,
+    zigcc: ?lld_toolchain.Config = null,
 };
 
 fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.LazyPath {
@@ -394,7 +394,7 @@ fn objcopyTo(
     elf: std.Build.LazyPath,
     output_name: []const u8,
 ) std.Build.LazyPath {
-    return zigcc_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, format, remove_sections, elf, output_name);
+    return lld_toolchain.objcopyTo(b, ctx.zigcc, ctx.objcopy, format, remove_sections, elf, output_name);
 }
 
 /// The script this image links with: the app's own override when it names one,
@@ -419,10 +419,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
             objects.append(b.allocator, zigAppObject(b, ctx, unit.path)) catch @panic("OOM");
             continue;
         }
-        const is_asm = zigcc_toolchain.isAsmSource(unit.path);
-        const compile = zigcc_toolchain.startCompile(b, ctx.zigcc, ctx.gcc, .cortex_m85, false, is_asm);
-        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, define_flags);
-        zigcc_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, unit));
+        const is_asm = lld_toolchain.isAsmSource(unit.path);
+        const compile = lld_toolchain.startCompile(b, ctx.zigcc, ctx.gcc, .cortex_m85, false, is_asm);
+        lld_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, define_flags);
+        lld_toolchain.addCompileArgs(b, compile, ctx.zigcc, is_asm, false, compileFlagsForImage(b.allocator, ctx.global_compile_flags, ctx.warning_flags, image, unit));
         for (include_dirs) |dir_path| compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, dir_path));
         for (system_dirs) |dir_path| {
             compile.addArg("-isystem");
@@ -455,17 +455,17 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         objects.append(b.allocator, app_local.addLiterataLatin1Obj(b, zig_target, ctx.zig_optimize)) catch @panic("OOM");
     }
 
-    const link = zigcc_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
-    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
-    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
+    const link = lld_toolchain.startLink(b, ctx.zigcc, ctx.gcc);
+    lld_toolchain.addLinkArgs(link, ctx.zigcc, ctx.global_link_flags);
+    lld_toolchain.addLinkArgs(link, ctx.zigcc, image.link_flags);
     link.addPrefixedFileArg("-T", linkerScript(b, ctx.app_dir, image));
-    const map = link.addPrefixedOutputFileArg(zigcc_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
+    const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(ctx.zigcc), b.fmt("{s}.map", .{image.name}));
     if (ctx.implib) |imp| link.addFileArg(imp);
-    if (image.uses.len != 0) zigcc_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
+    if (image.uses.len != 0) lld_toolchain.addLinkArgs(link, ctx.zigcc, middleware_mod.appLinkOptions(b.allocator, &.{ctx.middleware}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{image.name}));
     for (objects.items) |object| link.addFileArg(object);
-    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
+    lld_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--start-group"});
     if (ctx.middleware_archive) |mw_arc| link.addFileArg(mw_arc);
     const expected_libs = if (image.zig_archives.len != 0) image.zig_archives.len else image.zig_libraries.len;
     if (ctx.library_archives.len != expected_libs) {
@@ -477,10 +477,10 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
     for (ctx.library_archives) |archive| link.addFileArg(archive);
     link.addFileArg(ctx.core_archive orelse @panic("ra8: the NS link needs fw_core's archive"));
     if (ctx.arch_archive) |arch| link.addFileArg(arch);
-    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
-    zigcc_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
-    zigcc_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
-    const elf = zigcc_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
+    lld_toolchain.addLinkArgs(link, ctx.zigcc, &.{"-Wl,--end-group"});
+    lld_toolchain.addRuntimeLib(link, ctx.zigcc, .cortex_m85);
+    lld_toolchain.addLinkArgs(link, ctx.zigcc, image.link_libs);
+    const elf = lld_toolchain.finalizeElf(b, ctx.zigcc, raw_elf, b.fmt("{s}.elf", .{image.name}));
 
     const bin = objcopyTo(b, ctx, "binary", &.{}, elf, b.fmt("{s}.bin", .{image.name}));
     const ns_hex = objcopyTo(b, ctx, "ihex", &.{}, elf, b.fmt("{s}.hex", .{image.name}));
@@ -510,7 +510,7 @@ pub fn add(b: *std.Build, arm_step: *std.Build.Step, ctx: Context) void {
         arm_step.dependOn(&b.addInstallFileWithDir(merged, .{ .custom = "arm" }, b.fmt("{s}.hex", .{ctx.app_name})).step);
     }
 
-    zigcc_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
+    lld_toolchain.reportSize(b, ctx.zigcc, ctx.size, arm_step, elf);
 }
 
 /// The NS image's rows for `zig build compile-db`. Their own rows, not a

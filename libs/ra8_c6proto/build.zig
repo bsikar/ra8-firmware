@@ -193,12 +193,21 @@ fn registerFreestandingCheck(b: *std.Build) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
+    const m85_c6proto = b.dependency("fw_c6link", .{ .target = m85_target, .optimize = .ReleaseSmall }).module("c6proto");
+    const m85_rpc_types = b.createModule(.{
+        .root_source_file = b.path("src/rpc_types.zig"),
+        .target = m85_target,
+        .optimize = .ReleaseSmall,
+        .unwind_tables = .none,
+    });
     const m85_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
         .target = m85_target,
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
     });
+    m85_mod.addImport("c6proto", m85_c6proto);
+    m85_mod.addImport("rpc_types", m85_rpc_types);
     const m85_lib = b.addLibrary(.{
         .name = "ra8_c6proto_m85",
         .linkage = .static,
@@ -220,6 +229,14 @@ pub fn build(b: *std.Build) void {
     const is_freestanding = target.result.os.tag == .freestanding;
     const unwind: ?std.lang.UnwindTables = if (is_freestanding) .none else null;
 
+    const c6proto_mod = b.dependency("fw_c6link", .{ .target = target, .optimize = optimize }).module("c6proto");
+    const rpc_types_mod = b.addModule("rpc_types", .{
+        .root_source_file = b.path("src/rpc_types.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .unwind_tables = unwind,
+    });
     const mod = b.addModule("ra8_c6proto", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
@@ -227,25 +244,9 @@ pub fn build(b: *std.Build) void {
         .pic = true,
         .unwind_tables = unwind,
     });
+    mod.addImport("c6proto", c6proto_mod);
+    mod.addImport("rpc_types", rpc_types_mod);
     installStaticLib(b, "ra8_c6proto", mod);
-
-    _ = b.addModule("rpc_types", .{
-        .root_source_file = b.path("src/rpc_types.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .unwind_tables = unwind,
-    });
-
-    const rpc_runtime_mod = b.createModule(.{
-        .root_source_file = b.path("src/rpc_runtime.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .unwind_tables = unwind,
-    });
-    rpc_runtime_mod.addImport("ra8_c6proto", mod);
-    installStaticLib(b, "ra8_c6proto_rpc_runtime", rpc_runtime_mod);
 
     if (is_freestanding) {
         b.installArtifact(addPortArchive(b, "ra8_esp_hosted_port", target, optimize, true));

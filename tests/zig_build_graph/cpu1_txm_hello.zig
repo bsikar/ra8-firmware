@@ -6,7 +6,7 @@ const std = @import("std");
 const middleware = @import("middleware.zig");
 const module_object = @import("txm_module_object.zig");
 const target = @import("txm_module_target.zig");
-const zigcc_toolchain = @import("zigcc_toolchain.zig");
+const lld_toolchain = @import("lld_toolchain.zig");
 
 pub const step_description = "Build the hello-world ZMOD module for CPU1 (Cortex-M33) as arm/txm_hello_m33.elf";
 
@@ -117,7 +117,7 @@ pub fn add(
     step: *std.Build.Step,
     base: middleware.Toolchain,
     objcopy: []const u8,
-    link_zigcc: ?zigcc_toolchain.Config,
+    link_zigcc: ?lld_toolchain.Config,
     module: Module,
 ) Artifacts {
     const built = image(b, base, objcopy, link_zigcc, module);
@@ -139,7 +139,7 @@ pub fn image(
     b: *std.Build,
     base: middleware.Toolchain,
     objcopy: []const u8,
-    link_zigcc: ?zigcc_toolchain.Config,
+    link_zigcc: ?lld_toolchain.Config,
     module: Module,
 ) Artifacts {
     const ctx: module_object.Context = .{
@@ -158,12 +158,12 @@ pub fn image(
 
 pub fn pack(
     b: *std.Build,
-    link_zigcc: ?zigcc_toolchain.Config,
+    link_zigcc: ?lld_toolchain.Config,
     objcopy: []const u8,
     module: Module,
     bin: std.Build.LazyPath,
 ) std.Build.LazyPath {
-    return zigcc_toolchain.packBinaryObject(
+    return lld_toolchain.packBinaryObject(
         b,
         link_zigcc,
         objcopy,

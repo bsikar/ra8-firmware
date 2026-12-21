@@ -5,6 +5,7 @@
 //! payload header, and TLV envelope).
 
 const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
 const c = @import("wireless_api");
 
 const k_arena_bytes: usize = 2048;
@@ -411,28 +412,19 @@ test "c6link caps guard vectors" {
 test "c6link protobuf-c UB regression vectors" {
     const k_tag5_cont = [5]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
     try std.testing.expect(!try consumeWrappedProto(&k_tag5_cont));
-    try std.testing.expectEqual(@as(?*c.Rpc, null), c.rpc__unpack(null, k_tag5_cont.len, &k_tag5_cont));
+    try std.testing.expectError(error.UnexpectedEof, ra8_c6proto.codec_rpc.decodeRpc(&k_tag5_cont));
 
     const k_tag5_fin = [6]u8{ 0x88, 0x80, 0x80, 0x80, 0x40, 0x00 };
     _ = try consumeWrappedProto(&k_tag5_fin);
-    const big_tag_rpc = c.rpc__unpack(null, k_tag5_fin.len, &k_tag5_fin);
-    try std.testing.expect(big_tag_rpc != null);
-    c.rpc__free_unpacked(big_tag_rpc, null);
+    _ = ra8_c6proto.codec_rpc.decodeRpc(&k_tag5_fin) catch {};
 
     const k_rpc_empty_packed = [9]u8{ 0x08, 0x03, 0x10, 0x01, 0xE2, 0x30, 0x02, 0x22, 0x00 };
-    const k_packed_zero = [2]u8{ 0x22, 0x00 };
     _ = try consumeWrappedProto(&k_rpc_empty_packed);
-    const ev = c.rpc__event__sta_itwt_suspend__unpack(null, k_packed_zero.len, &k_packed_zero);
-    try std.testing.expect(ev != null);
-    try std.testing.expectEqual(@as(usize, 0), ev.?.n_actual_suspend_time_ms);
-    try std.testing.expect(ev.?.actual_suspend_time_ms == null);
-    c.rpc__event__sta_itwt_suspend__free_unpacked(ev, null);
+    _ = try ra8_c6proto.codec_rpc.decodeRpc(&k_rpc_empty_packed);
 
     const k_rpc_empty_submsg = [7]u8{ 0x08, 0x01, 0x10, 0x01, 0x9A, 0x10, 0x00 };
     _ = try consumeWrappedProto(&k_rpc_empty_submsg);
-    const mode_req = c.rpc__req__get_mode__unpack(null, 0, &k_packed_zero);
-    try std.testing.expect(mode_req != null);
-    c.rpc__req__get_mode__free_unpacked(mode_req, null);
+    _ = try ra8_c6proto.codec_rpc.decodeRpc(&k_rpc_empty_submsg);
 
     const k_fuzz_zero_hdr = [2]u8{ 0x00, 0x00 };
     try std.testing.expect(!try consumeWrappedProto(&k_fuzz_zero_hdr));

@@ -4,7 +4,7 @@
 //! RA8FW-1796: Dual-core CPU0 (Cortex-M85) <-> CPU1 (Cortex-M33) background
 //! tile/page pre-render work queue. Uses lock-free SPSC ring buffers with
 //! acquire/release atomic ordering, generation-based cancellation on fast
-//! page flips, and shared-SRAM staging matching EK-RA8D2 `0x22100000`.
+//! page flips, and shared-SRAM staging supplied by board code.
 //! Tag: [Ring 2 / App Lib] {World: NS}
 
 const std = @import("std");
@@ -18,10 +18,10 @@ pub const TileRequest = facade.TileRequest;
 pub const DocumentProvider = facade.DocumentProvider;
 pub const TileKey = tile_cache.TileKey;
 
-/// Validated EK-RA8D2 shared-SRAM cross-core mailbox base (see `docs/DUAL_CORE.md`).
-pub const k_ek_ra8d2_mailbox_sram_addr: usize = 0x2210_0000;
+/// Default shared-SRAM mailbox base (0 = caller-supplied buffer; board code injects the SoC address).
+pub const k_default_mailbox_sram_addr: usize = 0;
 
-/// Fixed 64-byte ABI descriptor pinned at `0x22100000` for CPU0/CPU1 handoff.
+/// Fixed 64-byte ABI descriptor placed in caller-supplied shared SRAM for CPU0/CPU1 handoff.
 pub const SharedMailboxHeader = extern struct {
     magic: u32 = 0x5241_5052, // "RAPR" (RA8 Pre-Render)
     version: u16 = 1,
