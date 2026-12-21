@@ -5,6 +5,7 @@
 //! flag definitions kept for parity checks (RA8FW-339, RA8FW-1478).
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const host_flags = @import("host_flags.zig");
 
 pub const Slice = struct {
@@ -89,15 +90,15 @@ pub fn addSuite(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) void {
-    const unarch_dep = b.dependency("fw_unarch", .{
+    const unarch_dep = workspace.dependency(b, "fw_unarch", .{
         .target = target,
         .optimize = optimize,
     });
-    const core_dep = b.dependency("fw_core", .{
+    const core_dep = workspace.dependency(b, "fw_core", .{
         .target = target,
         .optimize = optimize,
     });
-    const imgdec_dep = b.dependency("fw_imgdec", .{
+    const imgdec_dep = workspace.dependency(b, "fw_imgdec", .{
         .target = target,
         .optimize = optimize,
     });
@@ -140,15 +141,15 @@ pub fn addSuite(
     const core_artifact_name: []const u8 =
         if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
     suite.root_module.linkLibrary(core_dep.artifact(core_artifact_name));
-    suite.root_module.linkLibrary(b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m"));
-    suite.root_module.linkLibrary(b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"));
+    suite.root_module.linkLibrary(workspace.dependency(b, "fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m"));
+    suite.root_module.linkLibrary(workspace.dependency(b, "fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"));
 
     const run_suite = b.addRunArtifact(suite);
     step.dependOn(&run_suite.step);
 
     for ([_][]const u8{ "fw_webp", "fw_compress", "fw_reflow" }) |pkg_name| {
-        const dep = b.dependency(pkg_name, .{ .target = target, .optimize = optimize });
-        step.dependOn(&dep.builder.top_level_steps.get("test").?.step);
+        const dep = workspace.dependency(b, pkg_name, .{ .target = target, .optimize = optimize });
+        step.dependOn(dep.step("test"));
     }
 }
 

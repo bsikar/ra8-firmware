@@ -16,6 +16,7 @@
 //! so a caller cannot wire two steps at configurations that disagree.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 
 const app_local = @import("app_local.zig");
 const arm_flags = @import("arm_flags.zig");
@@ -167,14 +168,14 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
     const target = b.resolveTargetQuery(cpu1_image.zig_target_query);
     var archives: std.ArrayList(std.Build.LazyPath) = .empty;
     for (image.zig_libraries) |lib_name| {
-        const dependency = b.dependency(lib_name, .{
+        const dependency = workspace.dependency(b, lib_name, .{
             .target = target,
             .optimize = globals.configuration.zig_optimize,
         });
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
     for (image.zig_archives) |entry| {
-        const dependency = b.dependency(entry.dep, .{
+        const dependency = workspace.dependency(b, entry.dep, .{
             .target = target,
             .optimize = globals.configuration.zig_optimize,
         });
@@ -362,7 +363,7 @@ pub fn addCrossAppWithExtra(
     for (app.zig_libraries) |lib_name| {
         if (std.mem.eql(u8, lib_name, core_archive.lib_name)) names_core = true;
         if (std.mem.eql(u8, lib_name, board_lib)) names_board = true;
-        const dependency = b.dependency(lib_name, .{
+        const dependency = workspace.dependency(b, lib_name, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
         });
@@ -394,7 +395,7 @@ pub fn addCrossAppWithExtra(
             if (std.mem.eql(u8, lib_name, uni_lib)) already_named = true;
         }
         if (!already_named and lib_archives.contributesArchive(b, uni_lib)) {
-            const dependency = b.dependency(uni_lib, .{
+            const dependency = workspace.dependency(b, uni_lib, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
             });
@@ -486,7 +487,7 @@ pub fn addCrossAppWithExtra(
     // and the dependency call fails loudly if it does not.
     var seen_archives = std.StringHashMap(void).init(b.allocator);
     for (app.local.zig_archives) |entry| {
-        const dependency = b.dependency(entry.dep, .{
+        const dependency = workspace.dependency(b, entry.dep, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
         });
@@ -513,23 +514,23 @@ pub fn addCrossAppWithExtra(
         }
         if (already) continue;
         if (!lib_archives.contributesArchive(b, library)) continue;
-        const dependency = b.dependency(library, .{
+        const dependency = workspace.dependency(b, library, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
-            .@"off-target" = true,
+            .off_target = true,
         });
         archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
     }
 
     if (cross_sources.declaresLibrary(app, "fw_camera") and !cross_sources.declaresLibrary(app, "fw_jpeg")) {
-        const dep = b.dependency("fw_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        const dep = workspace.dependency(b, "fw_jpeg", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
         archives.append(b.allocator, dep.artifact("fw_jpeg").getEmittedBin()) catch @panic("OOM");
     }
     if (cross_sources.declaresLibrary(app, "fw_camera") and
         !cross_sources.declaresLibrary(app, "ra8_io") and
         !cross_sources.declaresLibrary(app, "ra8_io_bus"))
     {
-        const dep = b.dependency("ra8_io", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
+        const dep = workspace.dependency(b, "ra8_io", .{ .target = arm_target, .optimize = app_globals.configuration.zig_optimize });
         archives.append(b.allocator, dep.artifact("ra8_io").getEmittedBin()) catch @panic("OOM");
     }
     for (cross_sources.library_aliases) |alias| {
@@ -540,7 +541,7 @@ pub fn addCrossAppWithExtra(
             if (cross_sources.declaresLibrary(app, fuller)) superseded = true;
         }
         if (superseded) continue;
-        const dependency = b.dependency(archive, .{
+        const dependency = workspace.dependency(b, archive, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
         });
@@ -577,14 +578,14 @@ pub fn addCrossAppWithExtra(
                 if (std.mem.eql(u8, named, library)) already = true;
             }
             if (already or !lib_archives.contributesArchive(b, library)) continue;
-            const dependency = b.dependency(library, .{
+            const dependency = workspace.dependency(b, library, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
             });
             archives.append(b.allocator, dependency.artifact(library).getEmittedBin()) catch @panic("OOM");
         }
         for (mw.zig_archives) |entry| {
-            const dependency = b.dependency(entry.dep, .{
+            const dependency = workspace.dependency(b, entry.dep, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
             });

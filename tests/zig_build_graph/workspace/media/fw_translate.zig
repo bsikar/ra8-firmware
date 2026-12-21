@@ -1,0 +1,465 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Build graph for `fw_translate`: freestanding per-chapter `TRN1` sidecar
+//! codec and future offline translation runtime primitives.
+
+const std = @import("std");
+const ws = @import("../workspace.zig");
+
+pub fn build(pb: *ws.PkgBuilder) void {
+    const b = pb.b;
+    const target = pb.target;
+    const optimize = pb.optimize;
+
+    const err_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/err.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const crc32_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/crc32.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const sidecar_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/sidecar.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    sidecar_mod.addImport("crc32", crc32_mod);
+    sidecar_mod.addImport("err", err_mod);
+
+    const lang_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/lang.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    lang_mod.addImport("err", err_mod);
+    lang_mod.addImport("sidecar", sidecar_mod);
+
+    const glossary_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/glossary.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    glossary_mod.addImport("crc32", crc32_mod);
+    glossary_mod.addImport("err", err_mod);
+    glossary_mod.addImport("sidecar", sidecar_mod);
+    glossary_mod.addImport("lang", lang_mod);
+
+    const ocr_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/ocr_preprocess.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ocr_mod.addImport("err", err_mod);
+
+    const vocab_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/vocab.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    vocab_mod.addImport("crc32", crc32_mod);
+    vocab_mod.addImport("err", err_mod);
+
+    const tok_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/tokenizer.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    tok_mod.addImport("vocab", vocab_mod);
+    tok_mod.addImport("err", err_mod);
+
+    const overlay_mask_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/overlay_mask.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    overlay_mask_mod.addImport("sidecar", sidecar_mod);
+
+    const overlay_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/overlay.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    overlay_mod.addImport("err", err_mod);
+    overlay_mod.addImport("sidecar", sidecar_mod);
+    overlay_mod.addImport("overlay_mask", overlay_mask_mod);
+
+    const ctc_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/ctc_decode.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ctc_mod.addImport("crc32", crc32_mod);
+    ctc_mod.addImport("err", err_mod);
+    ctc_mod.addImport("lang", lang_mod);
+
+    const det_grp_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/detector_group.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const det_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/detector_post.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    det_mod.addImport("detector_group", det_grp_mod);
+    det_mod.addImport("err", err_mod);
+
+    const ckpt_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/chapter_checkpoint.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ckpt_mod.addImport("crc32", crc32_mod);
+    ckpt_mod.addImport("err", err_mod);
+    ckpt_mod.addImport("glossary", glossary_mod);
+    ckpt_mod.addImport("sidecar", sidecar_mod);
+
+    const job_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/chapter_job.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    job_mod.addImport("chapter_checkpoint", ckpt_mod);
+    job_mod.addImport("err", err_mod);
+    job_mod.addImport("glossary", glossary_mod);
+    job_mod.addImport("lang", lang_mod);
+    job_mod.addImport("overlay", overlay_mod);
+    job_mod.addImport("sidecar", sidecar_mod);
+
+    const job_abi_mod = b.createModule(.{
+        .root_source_file = pb.path("src/chapter_job.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    job_abi_mod.addImport("err", err_mod);
+    job_abi_mod.addImport("chapter_job", job_mod);
+    job_abi_mod.addImport("sidecar", sidecar_mod);
+    job_abi_mod.addImport("overlay", overlay_mod);
+
+    const abi_mod = b.createModule(.{
+        .root_source_file = pb.path("src/translate.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    abi_mod.addImport("err", err_mod);
+    abi_mod.addImport("sidecar", sidecar_mod);
+    abi_mod.addImport("lang", lang_mod);
+    abi_mod.addImport("glossary", glossary_mod);
+    abi_mod.addImport("ocr", ocr_mod);
+    abi_mod.addImport("vocab", vocab_mod);
+    abi_mod.addImport("tokenizer", tok_mod);
+    abi_mod.addImport("overlay", overlay_mod);
+
+    const ctc_abi_mod = b.createModule(.{
+        .root_source_file = pb.path("src/ctc_decode.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    ctc_abi_mod.addImport("ctc_decode", ctc_mod);
+    ctc_abi_mod.addImport("err", err_mod);
+
+    const det_abi_mod = b.createModule(.{
+        .root_source_file = pb.path("src/detector_post.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    det_abi_mod.addImport("detector_post", det_mod);
+    det_abi_mod.addImport("err", err_mod);
+
+    const marian_ops_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian_ops.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const marian_cont_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian_container.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_cont_mod.addImport("crc32", crc32_mod);
+    marian_cont_mod.addImport("err", err_mod);
+
+    const marian_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_mod.addImport("marian_ops", marian_ops_mod);
+    marian_mod.addImport("marian_container", marian_cont_mod);
+    marian_mod.addImport("err", err_mod);
+
+    const marian_batch_plan_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian_batch_plan.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_batch_plan_mod.addImport("marian_container", marian_cont_mod);
+    marian_batch_plan_mod.addImport("err", err_mod);
+
+    const marian_batch_step_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian_batch_step.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_batch_step_mod.addImport("marian_ops", marian_ops_mod);
+    marian_batch_step_mod.addImport("marian_container", marian_cont_mod);
+    marian_batch_step_mod.addImport("marian_batch_plan", marian_batch_plan_mod);
+
+    const marian_batch_mod = b.createModule(.{
+        .root_source_file = pb.path("src/internal/marian_batch.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_batch_mod.addImport("marian_ops", marian_ops_mod);
+    marian_batch_mod.addImport("marian_batch_plan", marian_batch_plan_mod);
+    marian_batch_mod.addImport("marian_batch_step", marian_batch_step_mod);
+
+    const marian_abi_mod = b.createModule(.{
+        .root_source_file = pb.path("src/marian.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    marian_abi_mod.addImport("marian", marian_mod);
+    marian_abi_mod.addImport("marian_batch", marian_batch_mod);
+    marian_abi_mod.addImport("err", err_mod);
+
+    const root_mod = b.createModule(.{
+        .root_source_file = pb.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+    });
+    root_mod.addImport("fw_translate_abi", abi_mod);
+    root_mod.addImport("ctc_decode_abi", ctc_abi_mod);
+    root_mod.addImport("detector_post_abi", det_abi_mod);
+    root_mod.addImport("chapter_job_abi", job_abi_mod);
+    root_mod.addImport("marian_abi", marian_abi_mod);
+
+    const gfx_dep = pb.dependency("fw_gfx", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const widget_dep = pb.dependency("fw_widget", .{
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const fw_translate_mod = pb.addModule("fw_translate", .{
+        .root_source_file = pb.path("src/fw_translate.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    fw_translate_mod.addImport("sidecar", sidecar_mod);
+    fw_translate_mod.addImport("vocab", vocab_mod);
+    fw_translate_mod.addImport("overlay", overlay_mod);
+    fw_translate_mod.addImport("ctc_decode", ctc_mod);
+    fw_translate_mod.addImport("detector_post", det_mod);
+    fw_translate_mod.addImport("chapter_checkpoint", ckpt_mod);
+    fw_translate_mod.addImport("chapter_job", job_mod);
+    fw_translate_mod.addImport("marian_container", marian_cont_mod);
+    fw_translate_mod.addImport("marian_batch_plan", marian_batch_plan_mod);
+
+    const library = pb.addLibrary(.{
+        .name = "fw_translate",
+        .linkage = .static,
+        .root_module = root_mod,
+    });
+    library.bundle_compiler_rt = false;
+    library.link_function_sections = true;
+    library.link_data_sections = true;
+    library.root_module.pic = true;
+
+    // Keep the cross-target pure-Zig ABI layout smoke compile on default_step.
+    const smoke_mod = b.createModule(.{
+        .root_source_file = pb.path("tests/fw_translate_smoke_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    smoke_mod.addImport("fw_translate", fw_translate_mod);
+    const smoke = b.addObject(.{
+        .name = "fw_translate_smoke",
+        .root_module = smoke_mod,
+    });
+    _ = &smoke.step;
+
+    const test_step = pb.addStep("test", "Run Zig fw_translate unit and ABI tests");
+    if (target.result.os.tag != .freestanding) {
+        const smoke_test_mod = b.createModule(.{
+            .root_source_file = pb.path("tests/fw_translate_smoke_test.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        smoke_test_mod.addImport("fw_translate", fw_translate_mod);
+        smoke_test_mod.linkLibrary(library);
+        const smoke_tests = b.addTest(.{ .root_module = smoke_test_mod });
+        const run_smoke = b.addRunArtifact(smoke_tests);
+        pb.configureHostTestRun(test_step, smoke_tests, run_smoke);
+        test_step.dependOn(&run_smoke.step);
+    }
+
+    const crc_tests = b.addTest(.{ .root_module = crc32_mod });
+    const run_crc = b.addRunArtifact(crc_tests);
+    pb.configureHostTestRun(test_step, crc_tests, run_crc);
+    test_step.dependOn(&run_crc.step);
+
+    const sidecar_tests = b.addTest(.{ .root_module = sidecar_mod });
+    const run_sidecar = b.addRunArtifact(sidecar_tests);
+    pb.configureHostTestRun(test_step, sidecar_tests, run_sidecar);
+    test_step.dependOn(&run_sidecar.step);
+
+    const abi_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    abi_tmod.addImport("err", err_mod);
+    abi_tmod.addImport("fw_translate_abi", abi_mod);
+    abi_tmod.addImport("tokenizer", tok_mod);
+    const abi_tests = b.addTest(.{ .root_module = abi_tmod });
+    const run_abi = b.addRunArtifact(abi_tests);
+    pb.configureHostTestRun(test_step, abi_tests, run_abi);
+    test_step.dependOn(&run_abi.step);
+
+    const lang_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/lang_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    lang_tmod.addImport("lang", lang_mod);
+    lang_tmod.addImport("sidecar", sidecar_mod);
+    const lang_tests = b.addTest(.{ .root_module = lang_tmod });
+    const run_lang = b.addRunArtifact(lang_tests);
+    pb.configureHostTestRun(test_step, lang_tests, run_lang);
+    test_step.dependOn(&run_lang.step);
+
+    const glossary_tests = b.addTest(.{ .root_module = glossary_mod });
+    const run_glossary = b.addRunArtifact(glossary_tests);
+    pb.configureHostTestRun(test_step, glossary_tests, run_glossary);
+    test_step.dependOn(&run_glossary.step);
+
+    const ocr_tests = b.addTest(.{ .root_module = ocr_mod });
+    const run_ocr = b.addRunArtifact(ocr_tests);
+    pb.configureHostTestRun(test_step, ocr_tests, run_ocr);
+    test_step.dependOn(&run_ocr.step);
+
+    const tok_tests = b.addTest(.{ .root_module = tok_mod });
+    const run_tok = b.addRunArtifact(tok_tests);
+    pb.configureHostTestRun(test_step, tok_tests, run_tok);
+    test_step.dependOn(&run_tok.step);
+
+    const gfx_mod = gfx_dep.module("fw_gfx");
+    const panel_paint_mod = widget_dep.module("panel_paint");
+    const widget_paint_mod = widget_dep.module("widget_paint_abi");
+    const overlay_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/overlay_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    overlay_tmod.addImport("overlay", overlay_mod);
+    overlay_tmod.addImport("sidecar", sidecar_mod);
+    overlay_tmod.addImport("fw_gfx", gfx_mod);
+    overlay_tmod.addImport("panel_paint", panel_paint_mod);
+    overlay_tmod.addImport("widget_paint_abi", widget_paint_mod);
+    const overlay_tests = b.addTest(.{ .root_module = overlay_tmod });
+    const run_overlay = b.addRunArtifact(overlay_tests);
+    pb.configureHostTestRun(test_step, overlay_tests, run_overlay);
+    test_step.dependOn(&run_overlay.step);
+
+    const ctc_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/ctc_decode_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    ctc_tmod.addImport("ctc_decode_abi", ctc_abi_mod);
+    ctc_tmod.addImport("ctc_decode", ctc_mod);
+    ctc_tmod.addImport("err", err_mod);
+    const ctc_tests = b.addTest(.{ .root_module = ctc_tmod });
+    const run_ctc = b.addRunArtifact(ctc_tests);
+    pb.configureHostTestRun(test_step, ctc_tests, run_ctc);
+    test_step.dependOn(&run_ctc.step);
+
+    const det_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/detector_post_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    det_tmod.addImport("detector_post_abi", det_abi_mod);
+    det_tmod.addImport("detector_post", det_mod);
+    det_tmod.addImport("err", err_mod);
+    const det_tests = b.addTest(.{ .root_module = det_tmod });
+    const run_det = b.addRunArtifact(det_tests);
+    pb.configureHostTestRun(test_step, det_tests, run_det);
+    test_step.dependOn(&run_det.step);
+
+    const job_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/chapter_job_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    job_tmod.addImport("err", err_mod);
+    job_tmod.addImport("chapter_checkpoint", ckpt_mod);
+    job_tmod.addImport("chapter_job", job_mod);
+    job_tmod.addImport("chapter_job_abi", job_abi_mod);
+    job_tmod.addImport("sidecar", sidecar_mod);
+    job_tmod.addImport("glossary", glossary_mod);
+    job_tmod.addImport("overlay", overlay_mod);
+    job_tmod.addImport("fw_gfx", gfx_mod);
+    job_tmod.addImport("panel_paint", panel_paint_mod);
+    const job_tests = b.addTest(.{ .root_module = job_tmod });
+    const run_job = b.addRunArtifact(job_tests);
+    pb.configureHostTestRun(test_step, job_tests, run_job);
+    test_step.dependOn(&run_job.step);
+
+    const marian_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/marian_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_tmod.addImport("marian_ops", marian_ops_mod);
+    marian_tmod.addImport("marian_container", marian_cont_mod);
+    marian_tmod.addImport("marian", marian_mod);
+    marian_tmod.addImport("err", err_mod);
+    const marian_tests = b.addTest(.{ .root_module = marian_tmod });
+    const run_marian = b.addRunArtifact(marian_tests);
+    pb.configureHostTestRun(test_step, marian_tests, run_marian);
+    test_step.dependOn(&run_marian.step);
+
+    const marian_batch_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/marian_batch_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_batch_tmod.addImport("marian_ops", marian_ops_mod);
+    marian_batch_tmod.addImport("marian_container", marian_cont_mod);
+    marian_batch_tmod.addImport("marian", marian_mod);
+    marian_batch_tmod.addImport("marian_batch", marian_batch_mod);
+    const marian_batch_tests = b.addTest(.{ .root_module = marian_batch_tmod });
+    const run_marian_batch = b.addRunArtifact(marian_batch_tests);
+    pb.configureHostTestRun(test_step, marian_batch_tests, run_marian_batch);
+    test_step.dependOn(&run_marian_batch.step);
+    const marian_abi_tmod = b.createModule(.{
+        .root_source_file = pb.path("tests/marian_abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    marian_abi_tmod.addImport("err", err_mod);
+    marian_abi_tmod.addImport("marian_abi", marian_abi_mod);
+    const marian_abi_tests = b.addTest(.{ .root_module = marian_abi_tmod });
+    const run_marian_abi = b.addRunArtifact(marian_abi_tests);
+    pb.configureHostTestRun(test_step, marian_abi_tests, run_marian_abi);
+    test_step.dependOn(&run_marian_abi.step);
+}

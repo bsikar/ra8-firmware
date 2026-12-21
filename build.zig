@@ -52,6 +52,7 @@ pub const arm_extra = @import("tests/zig_build_graph/arm_extra.zig");
 pub const codec_suites = @import("tests/zig_build_graph/codec_suites.zig");
 pub const tcpip_host = @import("tests/zig_build_graph/tcpip_host.zig");
 pub const zig_lib_tests = @import("tests/zig_build_graph/zig_lib_tests.zig");
+const workspace = @import("tests/zig_build_graph/workspace/all.zig");
 pub const gen_tools = @import("tests/zig_build_graph/gen_tools.zig");
 pub const dev_tools = @import("tests/zig_build_graph/dev_tools.zig");
 pub const ci_tools = @import("tests/zig_build_graph/ci_tools.zig");
@@ -76,10 +77,10 @@ pub fn build(b: *std.Build) void {
     // ones in addWidgetModules). A consumer in another repository pins a
     // tarball of this one and calls `dependency.module("fw_rpc")`. No target
     // and no optimize mode: each takes both from whatever imports it.
-    exportModule(b, "fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
-    const soc_ra8_dep = b.dependency("soc_ra8", .{});
+    exportModule(b, "fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
+    const soc_ra8_dep = workspace.dependency(b, "soc_ra8", .{});
     exportModule(b, "soc_ra8", soc_ra8_dep.module("soc_ra8"));
-    const target_model_dep = b.dependency("ra8_target_model", .{});
+    const target_model_dep = workspace.dependency(b, "ra8_target_model", .{});
     exportModule(b, "ra8_target_model", target_model_dep.module("ra8_target_model"));
     addWidgetModules(b);
     // As a dependency, those modules are all this package offers: stop before any lazy dependency.
@@ -170,7 +171,7 @@ pub fn build(b: *std.Build) void {
     // so the pack, sign, verify and gate walkthrough runs under `zig build
     // test` against the same module_pack and test key the build graph packs
     // with.
-    const app_dep = b.dependency("fw_app", .{});
+    const app_dep = workspace.dependency(b, "fw_app", .{});
     const setup_example_module = b.createModule(.{
         .root_source_file = b.path("apps/board/threadx_modules/ra8app_setup_hello/setup_example.zig"),
         .target = b.graph.host,
@@ -187,9 +188,9 @@ pub fn build(b: *std.Build) void {
     const ra8app_setup_tests = b.addTest(.{ .root_module = ra8app_setup_module });
     zig_test_step.dependOn(&b.addRunArtifact(ra8app_setup_tests).step);
 
-    zig_test_step.dependOn(&soc_ra8_dep.builder.top_level_steps.get("test").?.step);
-    zig_test_step.dependOn(&soc_ra8_dep.builder.top_level_steps.get("freestanding-check").?.step);
-    zig_test_step.dependOn(&target_model_dep.builder.top_level_steps.get("test").?.step);
+    zig_test_step.dependOn(soc_ra8_dep.step("test"));
+    zig_test_step.dependOn(soc_ra8_dep.step("freestanding-check"));
+    zig_test_step.dependOn(target_model_dep.step("test"));
     const tm_parity_module = b.createModule(.{
         .root_source_file = b.path("tests/zig_build_graph/target_model_parity_test.zig"),
         .target = b.graph.host,
@@ -198,23 +199,23 @@ pub fn build(b: *std.Build) void {
     tm_parity_module.addImport("soc_ra8", soc_ra8_dep.module("soc_ra8"));
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
-    const arch_dep = b.dependency("fw_arch_armv8m", .{
+    const arch_dep = workspace.dependency(b, "fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,
     });
-    zig_test_step.dependOn(&arch_dep.builder.top_level_steps.get("test").?.step);
+    zig_test_step.dependOn(arch_dep.step("test"));
     zig_lib_tests.wire(b, zig_test_step, target, optimize, production_build);
-    const fw_update_dep = b.dependency("fw_update", .{
+    const fw_update_dep = workspace.dependency(b, "fw_update", .{
         .target = target,
         .optimize = optimize,
     });
-    zig_test_step.dependOn(&fw_update_dep.builder.top_level_steps.get("test").?.step);
-    const fw_layout_dep = b.dependency("fw_layout", .{
+    zig_test_step.dependOn(fw_update_dep.step("test"));
+    const fw_layout_dep = workspace.dependency(b, "fw_layout", .{
         .target = b.graph.host,
         .optimize = optimize,
     });
-    zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
-    zig_test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("freestanding-check").?.step);
+    zig_test_step.dependOn(fw_layout_dep.step("test"));
+    zig_test_step.dependOn(fw_layout_dep.step("freestanding-check"));
 
     const codecs_step = b.step("test-codecs", "Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
     codec_suites.addSuite(b, codecs_step, target, optimize);
@@ -623,8 +624,8 @@ fn exportModule(b: *std.Build, name: []const u8, module: *std.Build.Module) void
 /// symbols the widgets link against. Like `fw_rpc`, both take target and
 /// optimize from whatever imports them.
 fn addWidgetModules(b: *std.Build) void {
-    const widget_dep = b.dependency("fw_widget", .{});
-    const gfx_dep = b.dependency("fw_gfx", .{});
+    const widget_dep = workspace.dependency(b, "fw_widget", .{});
+    const gfx_dep = workspace.dependency(b, "fw_gfx", .{});
     exportModule(b, "fw_widget", widget_dep.module("fw_widget"));
     exportModule(b, "fw_gfx", gfx_dep.module("fw_gfx"));
     exportModule(b, "panel_paint", widget_dep.module("panel_paint"));

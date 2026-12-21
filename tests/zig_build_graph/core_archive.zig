@@ -18,6 +18,7 @@
 //! is therefore asking for both roots together, which is what an image wants.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const arm_flags = @import("arm_flags.zig");
 
 /// The dependency name, the artifact name and the archive basename are all
@@ -47,7 +48,7 @@ pub fn forTarget(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
-    const dependency = b.dependency(lib_name, .{
+    const dependency = workspace.dependency(b, lib_name, .{
         .target = target,
         .optimize = optimize,
     });
@@ -70,7 +71,7 @@ pub fn archForTarget(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
-    const dependency = b.dependency(arch_lib_name, .{
+    const dependency = workspace.dependency(b, arch_lib_name, .{
         .target = target,
         .optimize = optimize,
     });
