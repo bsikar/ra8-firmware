@@ -77,7 +77,7 @@ const common_suites = [_]SuiteSpec{
         .name = "test_app_ereader_zoom",
         .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_zoom_test.zig",
         .zig_imports = &.{
-            .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_pending/ereader_zoom/src/ez_scene.zig" },
+            .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_zoom/src/ez_scene.zig" },
         },
     },
     .{
