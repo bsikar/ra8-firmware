@@ -15,5 +15,5 @@ Executes all 18 error and layout vectors against `libfw_box.a` via its C ABI.
 ## Building and Flashing
 
 - Zig build graph: `just zig::arm`
-- CMake/Zig app build: `just apps::build ra8_box_pair_c`
+- App build: `just apps::build ra8_box_pair_c`
 - Flash (J-Link): `just apps::hardware::flash ra8_box_pair_c`

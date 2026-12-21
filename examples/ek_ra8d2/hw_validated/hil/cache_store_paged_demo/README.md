@@ -22,7 +22,7 @@ never touched, so it is a complement rather than a copy.
 ## Why a RAM-backed NOR driver
 
 The store's physical-flash bind is an injected callback. Production binds the
-Octo-SPI driver; this app binds the RAM driver in `src/main.c`, so the whole
+Octo-SPI driver; this app binds the RAM driver in `src/main.zig`, so the whole
 path runs in SRAM with no MMIO and an emulated run is byte-identical to an
 on-silicon run. The backing array survives the simulated power loss, which is
 the "control state lost, media survives" model the `replay` leg needs.
@@ -47,8 +47,7 @@ Stages are `1 mount`, `2 seed`, `3 paged`, `4 replay`, `5 guards`, `6 unwind`.
 ## Build
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug cache_store_paged_demo.elf
+just zig::arm
 ```
 
 ## Status

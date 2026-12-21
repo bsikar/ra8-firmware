@@ -68,7 +68,7 @@ once.
 
 ### What fails without them
 
-The current `libs/ra8_hal/src/internal/rsip.zig` (`rsip_abi.zig`) provides a software backend
+The current `libs/ra8_hal/src/internal/rsip.zig` (`rsip.zig`) provides a software backend
 (see the `RA8_RSIP_SOFTWARE_BACKEND` compile guard) that emulates the
 RSIP-E50D primitive surface for host unit tests and bring-up. It is
 NOT a hardware-equivalent RSIP and produces results that are
@@ -86,14 +86,14 @@ genuine RSIP-E50D firmware blobs:
 
 The public surface is the `ra8_rsip_*_install_plain` family (one per
 key type) plus `ra8_rsip_key_wrap` / `ra8_rsip_key_unwrap`, exposed via
-`libs/ra8_hal/src/rsip_abi.zig`, `rsip_cipher_abi.zig`, and
-`rsip_asym_abi.zig` (backed by `libs/ra8_hal/src/internal/rsip*.zig`).
+`libs/ra8_hal/src/rsip.zig`, `rsip_cipher.zig`, and
+`rsip_asym.zig` (backed by `libs/ra8_hal/src/internal/rsip*.zig`).
 
 Wrapper / consumer layers:
 
-- `libs/ra8_hal/src/rsip_protected_abi.zig` (drives the
+- `libs/ra8_hal/src/rsip_protected.zig` (drives the
   `*_install_plain` functions for AES, RSA, ECDSA flows)
-- `libs/ra8_hal/src/rsip_key_injection_abi.zig` / `internal/rsip_key_injection.zig` (wrapped-key blob
+- `libs/ra8_hal/src/rsip_key_injection.zig` / `internal/rsip_key_injection.zig` (wrapped-key blob
   pack / validate; the wrapping is explicitly not cryptographic)
 - `libs/fw_secure_app/src/internal/key_import.zig`
   (Ring-5 secure-side veneers that would call the RSIP wrap path

@@ -62,7 +62,7 @@ Three concrete architectural rules:
 ## Examples
 
 ```zig
-//! libs/ra8_hal/src/glcdc_abi.zig
+//! libs/ra8_hal/src/glcdc.zig
 //! Graphics LCD Controller driver
 //! Tag: [Ring 3 / HAL] {World: NS}
 ```

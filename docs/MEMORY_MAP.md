@@ -68,47 +68,47 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 | SDRAMC          | `0x40003C00`  | Bus.SDRAM sub-block                                   | `internal/sdramc.zig`                            |
 | ICU             | `0x40006000`  | Interrupt Controller Unit                            | `internal/icu.zig`                               |
 | CPSCU           | `0x40008000`  | Secure security control (LVD/SRAM CPSCU window)      | `lvd_events.zig`, `internal/sram.zig`      |
-| LPM SYSC alias  | `0x4001E000`  | SYSC base (also used by LVD, BKUP, RESET, VREG)      | `lpm_abi.zig`, `pwr.zig`                   |
+| LPM SYSC alias  | `0x4001E000`  | SYSC base (also used by LVD, BKUP, RESET, VREG)      | `lpm.zig`, `pwr.zig`                   |
 | BKUP / VBATT    | `0x4001E000`  | Battery backup, shares SYSC window                   | `internal/bkup.zig`                              |
-| SYSTEM (SYSC)   | `0x4001E000`  | R_SYSTEM register block                              | `pwr.zig`, `reset_abi.zig`                 |
-| VREG            | `0x4001E000`  | Voltage regulator (within SYSC)                      | `vreg_abi.zig`                            |
-| IPC             | `0x40020000`  | Inter-processor communication (M85 <-> M33)          | `ipc_abi.zig`                               |
-| LPM ICU/WUPEN   | `0x4000C000`  | Wake-up enable                                       | `lpm_abi.zig`                             |
+| SYSTEM (SYSC)   | `0x4001E000`  | R_SYSTEM register block                              | `pwr.zig`, `reset.zig`                 |
+| VREG            | `0x4001E000`  | Voltage regulator (within SYSC)                      | `vreg.zig`                            |
+| IPC             | `0x40020000`  | Inter-processor communication (M85 <-> M33)          | `ipc.zig`                               |
+| LPM ICU/WUPEN   | `0x4000C000`  | Wake-up enable                                       | `lpm.zig`                             |
 | DMAC0           | `0x4000A000`  | Direct Memory Access Controller, ch 0                | `dmac.zig`                              |
-| DMA shared      | `0x4000A800`  | Shared DMA module regs                               | `dma_abi.zig`                             |
+| DMA shared      | `0x4000A800`  | Shared DMA module regs                               | `dma.zig`                             |
 | DTC0            | `0x4000AC00`  | Data Transfer Controller                             | `dtc.zig`                                 |
-| RTC             | `0x40202000`  | Real-Time Clock                                      | `rtc_*_abi.zig`                           |
+| RTC             | `0x40202000`  | Real-Time Clock                                      | `rtc_*.zig`                           |
 | IWDT            | `0x40202200`  | Independent Watchdog                                 | `internal/iwdt.zig`                              |
 | CAC             | `0x40202400`  | Clock Frequency Accuracy Measurement Circuit         | `cac.zig`                                 |
-| WDT0            | `0x40202600`  | Watchdog (M85 side)                                  | `wdt_ctrl_abi.zig`                        |
-| WDT1            | `0x40202700`  | Watchdog (M33 side)                                  | `wdt_ctrl_abi.zig`                        |
-| MSTP            | `0x40203000`  | Module-stop (clock-gate) registers                   | `libs/ra8_hal/src/mstp_abi.zig`           |
-| ELC             | `0x40201000`  | Event Link Controller                                | `elc_abi.zig`                             |
-| MRMS / MRAM     | `0x4013C000`  | MRAM control / R_MRMS                                | `flash_abi.zig`                             |
-| RESET (SYSC)    | `0x4001E000`  | Reset control via SYSC                               | `reset_abi.zig`                           |
+| WDT0            | `0x40202600`  | Watchdog (M85 side)                                  | `wdt_ctrl.zig`                        |
+| WDT1            | `0x40202700`  | Watchdog (M33 side)                                  | `wdt_ctrl.zig`                        |
+| MSTP            | `0x40203000`  | Module-stop (clock-gate) registers                   | `libs/ra8_hal/src/mstp.zig`           |
+| ELC             | `0x40201000`  | Event Link Controller                                | `elc.zig`                             |
+| MRMS / MRAM     | `0x4013C000`  | MRAM control / R_MRMS                                | `flash.zig`                             |
+| RESET (SYSC)    | `0x4001E000`  | Reset control via SYSC                               | `reset.zig`                           |
 
 ### 2.2 General-purpose IO and timers
 
 | Peripheral | Secure base | Notes                          | HAL driver        |
 |------------|-------------|--------------------------------|-------------------|
-| PORT0      | `0x40400000`| 0x20-byte stride per PORTn     | `gpio_pins_abi.zig` |
-| PORT1      | `0x40400020`|                                | `gpio_pins_abi.zig` |
-| PORT2      | `0x40400040`|                                | `gpio_pins_abi.zig` |
-| PORT3      | `0x40400060`|                                | `gpio_pins_abi.zig` |
-| PORT4      | `0x40400080`|                                | `gpio_pins_abi.zig` |
-| PORT5      | `0x404000A0`|                                | `gpio_pins_abi.zig` |
-| PORT6      | `0x404000C0`|                                | `gpio_pins_abi.zig` |
-| PORT7      | `0x404000E0`|                                | `gpio_pins_abi.zig` |
-| PORT8      | `0x40400100`|                                | `gpio_pins_abi.zig` |
-| PORT9      | `0x40400120`|                                | `gpio_pins_abi.zig` |
-| PORT10     | `0x40400140`|                                | `gpio_pins_abi.zig` |
-| PORT11     | `0x40400160`|                                | `gpio_pins_abi.zig` |
-| PORT12     | `0x40400180`|                                | `gpio_pins_abi.zig` |
-| PORT13     | `0x404001A0`|                                | `gpio_pins_abi.zig` |
-| PORT14     | `0x404001C0`|                                | `gpio_pins_abi.zig` |
-| PFS        | `0x40400800`| Pin Function Select array      | `gpio_pins_abi.zig` |
-| PMISC      | `0x40400D00`| PWPR / PWPRS write-protect     | `gpio_pins_abi.zig` |
-| GPT0       | `0x40322000`| GPT channel 0 (rest by stride) | `internal/gpt.zig`, `gpt_abi.zig` |
+| PORT0      | `0x40400000`| 0x20-byte stride per PORTn     | `gpio_pins.zig` |
+| PORT1      | `0x40400020`|                                | `gpio_pins.zig` |
+| PORT2      | `0x40400040`|                                | `gpio_pins.zig` |
+| PORT3      | `0x40400060`|                                | `gpio_pins.zig` |
+| PORT4      | `0x40400080`|                                | `gpio_pins.zig` |
+| PORT5      | `0x404000A0`|                                | `gpio_pins.zig` |
+| PORT6      | `0x404000C0`|                                | `gpio_pins.zig` |
+| PORT7      | `0x404000E0`|                                | `gpio_pins.zig` |
+| PORT8      | `0x40400100`|                                | `gpio_pins.zig` |
+| PORT9      | `0x40400120`|                                | `gpio_pins.zig` |
+| PORT10     | `0x40400140`|                                | `gpio_pins.zig` |
+| PORT11     | `0x40400160`|                                | `gpio_pins.zig` |
+| PORT12     | `0x40400180`|                                | `gpio_pins.zig` |
+| PORT13     | `0x404001A0`|                                | `gpio_pins.zig` |
+| PORT14     | `0x404001C0`|                                | `gpio_pins.zig` |
+| PFS        | `0x40400800`| Pin Function Select array      | `gpio_pins.zig` |
+| PMISC      | `0x40400D00`| PWPR / PWPRS write-protect     | `gpio_pins.zig` |
+| GPT0       | `0x40322000`| GPT channel 0 (rest by stride) | `internal/gpt.zig`, `gpt.zig` |
 | GPT OPS    | `0x40323F00`| Output Phase Switching         | `internal/gpt.zig` |
 | GPT ODC    | `0x40324000`| Output Disable Control         | `internal/gpt.zig` |
 | AGT0       | `0x40221000`| Async General-Purpose Timer    | `agt.zig`          |
@@ -122,24 +122,24 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 
 | Peripheral | Secure base | Notes                        | HAL driver        |
 |------------|-------------|------------------------------|-------------------|
-| SCI0..SCI9 | `0x40358000` + `n*0x100` | UART/I2C/SPI super-mode | `sci_abi.zig`        |
-| SPI0       | `0x4035C000`| HUM Ch 43, SPI0              | `spi_b_*_abi.zig`  |
-| SPI1       | `0x4035C100`|                              | `spi_b_*_abi.zig`  |
-| IIC_B0     | `0x4035F000`| HUM Ch 40.2 p 2452           | `i2c_xfer_abi.zig` |
-| I3C0       | `0x4035F000`| Shares window with IIC_B0    | `i3c_*_abi.zig`    |
-| I3C1       | `0x4035F100`|                              | `i3c_*_abi.zig`    |
-| CANFD0     | `0x40380000`| HUM Ch 41 p 2702             | `canfd_*_abi.zig`  |
-| CANFD1     | `0x40382000`|                              | `canfd_*_abi.zig`  |
-| CNECC0     | `0x4036F200`| ECCMB0 (CAN0 MRAM ECC)       | `cnecc_abi.zig`    |
-| CNECC1     | `0x4036F300`| ECCMB1 (CAN1 MRAM ECC)       | `cnecc_abi.zig`    |
-| USB FS     | `0x40250000`| Full-Speed                   | `usb_core_abi.zig`, `usb_*_abi.zig` |
-| USB HS     | `0x40351000`| High-Speed                   | `usb_core_abi.zig`, `usb_*_abi.zig` |
-| ETHA0      | `0x403CA000`| Ethernet adapter ch 0        | `etha_*_abi.zig`, `eth_abi.zig` |
-| ETHA1      | `0x403CC000`|                              | `etha_*_abi.zig`   |
-| RMAC0      | `0x403CB000`| Reduced MAC ch 0             | `rmac_abi.zig`       |
-| RMAC1      | `0x403CD000`|                              | `rmac_abi.zig`       |
+| SCI0..SCI9 | `0x40358000` + `n*0x100` | UART/I2C/SPI super-mode | `sci.zig`        |
+| SPI0       | `0x4035C000`| HUM Ch 43, SPI0              | `spi_b_*.zig`  |
+| SPI1       | `0x4035C100`|                              | `spi_b_*.zig`  |
+| IIC_B0     | `0x4035F000`| HUM Ch 40.2 p 2452           | `i2c_xfer.zig` |
+| I3C0       | `0x4035F000`| Shares window with IIC_B0    | `i3c_*.zig`    |
+| I3C1       | `0x4035F100`|                              | `i3c_*.zig`    |
+| CANFD0     | `0x40380000`| HUM Ch 41 p 2702             | `canfd_*.zig`  |
+| CANFD1     | `0x40382000`|                              | `canfd_*.zig`  |
+| CNECC0     | `0x4036F200`| ECCMB0 (CAN0 MRAM ECC)       | `cnecc.zig`    |
+| CNECC1     | `0x4036F300`| ECCMB1 (CAN1 MRAM ECC)       | `cnecc.zig`    |
+| USB FS     | `0x40250000`| Full-Speed                   | `usb_core.zig`, `usb_*.zig` |
+| USB HS     | `0x40351000`| High-Speed                   | `usb_core.zig`, `usb_*.zig` |
+| ETHA0      | `0x403CA000`| Ethernet adapter ch 0        | `etha_*.zig`, `eth.zig` |
+| ETHA1      | `0x403CC000`|                              | `etha_*.zig`   |
+| RMAC0      | `0x403CB000`| Reduced MAC ch 0             | `rmac.zig`       |
+| RMAC1      | `0x403CD000`|                              | `rmac.zig`       |
 | GWCA0      | `0x403CE000`| Gateway CPU agent            | `eth_gwca_*.zig`   |
-| MFWD       | `0x403C0000`| MAC forwarding               | `eth_mfwd_abi.zig` |
+| MFWD       | `0x403C0000`| MAC forwarding               | `eth_mfwd.zig` |
 | ESWM       | `0x403C8000`| Ethernet switch mgmt         | `internal/layer3_switch.zig` |
 | GPTP       | `0x403E0000`| Generic PTP timer (HUM Ch 35)| `eth_gptp.zig`     |
 | TSN ctrl   | `0x40235000`| TSN control block            | `internal/tsn.zig` |
@@ -148,19 +148,19 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 
 | Peripheral | Secure base | Notes                 | HAL driver        |
 |------------|-------------|-----------------------|-------------------|
-| GLCDC      | `0x40342000`| Graphics LCD ctrl     | `glcdc_abi.zig`      |
-| DRW (S)    | `0x40444000`| 2D drawing engine     | `drw_abi.zig`        |
-| DRW (NS)   | `0x50444000`| Non-secure alias      | `drw_abi.zig`        |
-| MIPI DSI   | `0x40346000`| Display serial intf   | `mipi_dsi_*_abi.zig`   |
-| MIPI PHY   | `0x40346C00`| Shared D-PHY          | `mipi_phy_abi.zig`   |
-| MIPI CSI   | `0x40347000`| Camera serial intf    | `mipi_csi_*_abi.zig`   |
-| VIN0 (S)   | `0x40347400`| Video-in (HUM 67.2)   | `vin_abi.zig`        |
-| VIN0 (NS)  | `0x50347400`| Non-secure alias      | `vin_abi.zig`        |
-| CEU        | `0x40348000`| Capture Engine Unit (parallel camera) | `ceu_abi.zig` |
-| SSIE0      | `0x4025D000`| Serial Sound full-dup | `ssie_abi.zig`       |
-| SSIE1      | `0x4025D100`| Serial Sound half-dup | `ssie_abi.zig`       |
+| GLCDC      | `0x40342000`| Graphics LCD ctrl     | `glcdc.zig`      |
+| DRW (S)    | `0x40444000`| 2D drawing engine     | `drw.zig`        |
+| DRW (NS)   | `0x50444000`| Non-secure alias      | `drw.zig`        |
+| MIPI DSI   | `0x40346000`| Display serial intf   | `mipi_dsi_*.zig`   |
+| MIPI PHY   | `0x40346C00`| Shared D-PHY          | `mipi_phy.zig`   |
+| MIPI CSI   | `0x40347000`| Camera serial intf    | `mipi_csi_*.zig`   |
+| VIN0 (S)   | `0x40347400`| Video-in (HUM 67.2)   | `vin.zig`        |
+| VIN0 (NS)  | `0x50347400`| Non-secure alias      | `vin.zig`        |
+| CEU        | `0x40348000`| Capture Engine Unit (parallel camera) | `ceu.zig` |
+| SSIE0      | `0x4025D000`| Serial Sound full-dup | `ssie.zig`       |
+| SSIE1      | `0x4025D100`| Serial Sound half-dup | `ssie.zig`       |
 | PDM        | `0x40256000`| Pulse-density mic     | `internal/pdm.zig`        |
-| ADC_B      | `0x40338000`| FSP R_ADC_B0_BASE     | `adc_abi.zig`           |
+| ADC_B      | `0x40338000`| FSP R_ADC_B0_BASE     | `adc.zig`           |
 | DAC_B0     | `0x40233000`| FSP R_DAC_B0_BASE     | `dac_b.zig`        |
 | DAC_B1     | `0x40233100`| FSP R_DAC_B1_BASE     | `dac_b.zig`        |
 | ACMPHS0    | `0x40236000`| Hi-speed comparator   | `internal/acmphs.zig` |
@@ -169,16 +169,16 @@ the corresponding driver source under `libs/ra8_hal/src/`.
 
 | Peripheral   | Secure base   | Notes                                     | HAL driver               |
 |--------------|---------------|-------------------------------------------|--------------------------|
-| RSIP-E50D    | `0x403B0000`  | Renesas Secure IP mailbox                 | `rsip_abi.zig`, `rsip_protected_abi.zig`, `rsip_devsec_abi.zig`, `rsip_key_injection_abi.zig` |
+| RSIP-E50D    | `0x403B0000`  | Renesas Secure IP mailbox                 | `rsip.zig`, `rsip_protected.zig`, `rsip_devsec.zig`, `rsip_key_injection.zig` |
 | DOTF0 (S)    | `0x40268800`  | Decryption-on-the-fly ch 0 secure         | `dotf_*.zig`              |
 | DOTF0 (NS)   | `0x50268800`  | DOTF ch 0 non-secure alias                | `dotf_*.zig`              |
 | DOTF1 (S)    | `0x40268900`  | DOTF ch 1 secure                          | `dotf_*.zig`              |
 | DOTF1 (NS)   | `0x50268900`  | DOTF ch 1 non-secure alias                | `dotf_*.zig`              |
-| XSPI0 regs   | `0x40268000`  | xSPI / Octo-SPI controller 0 reg window   | `xspi_*_abi.zig`              |
-| XSPI1 regs   | `0x40268400`  | xSPI / Octo-SPI controller 1 reg window   | `xspi_*_abi.zig`              |
-| SDHI0        | `0x40252000`  | SD host interface ch 0                    | `sdhi_abi.zig`, `sdcard_abi.zig` |
-| SDHI1        | `0x40252400`  | SD host interface ch 1                    | `sdhi_abi.zig`              |
-| FLASH ctrl   | `0x4013C000`  | MRMS / MRAM control                       | `flash_abi.zig`             |
+| XSPI0 regs   | `0x40268000`  | xSPI / Octo-SPI controller 0 reg window   | `xspi_*.zig`              |
+| XSPI1 regs   | `0x40268400`  | xSPI / Octo-SPI controller 1 reg window   | `xspi_*.zig`              |
+| SDHI0        | `0x40252000`  | SD host interface ch 0                    | `sdhi.zig`, `sdcard.zig` |
+| SDHI1        | `0x40252400`  | SD host interface ch 1                    | `sdhi.zig`              |
+| FLASH ctrl   | `0x4013C000`  | MRMS / MRAM control                       | `flash.zig`             |
 
 ### 2.6 Misc
 

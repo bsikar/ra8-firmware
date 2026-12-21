@@ -18,7 +18,7 @@ identical bytes.
 
 The vendored USBX Cortex-M33 port defaults `UX_MAX_SLAVE_LUN` to **1**, and that
 value sizes the storage class's LUN arrays -- a device declaring more LUNs than
-the cap overruns the parameter struct. `cmake/usbx.cmake` raises the cap
+the cap overruns the parameter struct. the USB build configuration raises the cap
 tree-wide so the Mass-Storage class can expose more than one unit. Two is the
 smallest genuinely-multi-LUN device and is enough to exercise per-LUN addressing
 on both sides; single-LUN apps are unaffected, using LUN 0 of a slightly larger

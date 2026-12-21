@@ -9,11 +9,11 @@ does not imply that every later commit has been rerun. A current-pass claim
 requires a dated `just hil::suite` result for the commit being discussed.
 
 Each app's root-level `hil.conf`, paired with
-`examples/ek_ra8d2/hw_validated/hil/<app>/src/main.c`, is the source of truth for how
+`examples/ek_ra8d2/hw_validated/hil/<app>/src/main.zig`, is the source of truth for how
 it is verified -- the mode, the string or counter to look for, and the timeout.
 `scripts/hil/all.sh` reads them; there is no second list here to drift from
-them. `just apps::build <appname>` builds any app, and the top-level CMake discovers this
-directory, so adding one needs no edit anywhere else.
+them. `just apps::build <appname>` builds any app, and the Zig build graph discovers this
+directory through its `app.zon`, so adding one needs no edit anywhere else.
 
 ## How an app gets asserted
 

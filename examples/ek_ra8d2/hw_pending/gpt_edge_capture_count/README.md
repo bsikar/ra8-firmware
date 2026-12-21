@@ -21,7 +21,7 @@ encoder for the up/down variant.
 
 The stock EK-RA8D2 additionally has **no cleanly-broken-out GTIOCnA pad** -- the
 candidate pins collide with the debug UART per HUM Ch 20.6 pin tables. The pin assignments in
-`src/main.c` (`k_gpt_ecc_pin_capture` / `k_gpt_ecc_pin_count`) are illustrative
+`src/main.zig` (`k_gpt_ecc_pin_capture` / `k_gpt_ecc_pin_count`) are illustrative
 placeholders carrying a `TODO(board-rev)`; update them for a carrier board or
 jumper wiring before a bench run.
 

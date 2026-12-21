@@ -14,7 +14,7 @@ It then flips one body byte and requires the tampered image to be **rejected**,
 so the pass covers both directions.
 
 **This is a self-test and cannot brick the board.** `RA8_ENABLE_ROOT_OF_TRUST`
-is scoped to this app's CMake target only, so nothing here enables the root of
+is scoped to this app's build only, so nothing here enables the root of
 trust in the boot path. It is the on-silicon proof that has to pass before the
 production DFU / secure-boot path turns authentication on.
 

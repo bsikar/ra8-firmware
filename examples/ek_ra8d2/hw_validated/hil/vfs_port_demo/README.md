@@ -46,8 +46,7 @@ Footprint is dominated by the RAM disk and the FAT caches: about 290 KB of
 ## Build and run
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug vfs_port_demo.elf
+just zig::arm
 ```
 
 Flash and watch SCI8 (J-Link OB VCOM, 115200 8N1). A good run prints one
@@ -60,5 +59,5 @@ vfs_port_demo: ALL PASS
 ## Related
 
 - `libs/if_ra8_vfs/src/`
-- `libs/if/src/fw_if_fs_abi.zig`
+- `libs/if/src/fw_if_fs.zig`
 - `tests/misc/src/test_fw_if_fs.c`

@@ -48,7 +48,7 @@ Archived `ADR-0018` (`RA8FW-618` slice 4) evaluated three options:
    repositories is deferred as a future idea only, with no active extraction
    ticket or external `build.zig.zon` URL cutover.
 5. **Machine enforcement and execution sequencing:**
-   - `tools/check_portability.py` enforces the two-tier boundary (`portable` vs
+   - `scripts/checks/check_portability_gate.py` enforces the two-tier boundary (`portable` vs
      `RA8-only` / `port-through-interface`), blocks `ra8_*` / vendor SDK imports
      from portable code, and rejects compatibility alias re-exports.
    - Prerequisite seam moves and duplicate core/facade consolidations run
@@ -71,4 +71,4 @@ Archived `ADR-0018` (`RA8FW-618` slice 4) evaluated three options:
 
 - `RA8FW-974`, `RA8FW-301`, `RA8FW-618`, `RA8FW-1641`
 - [`libs/README.md`](../../libs/README.md)
-- [`tools/check_portability.py`](../../tools/check_portability.py)
+- [`scripts/checks/check_portability_gate.py`](../../scripts/checks/check_portability_gate.py)

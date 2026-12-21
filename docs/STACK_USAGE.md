@@ -96,7 +96,7 @@ frame is the per-app `STACK_USAGE_BYTES` override that sizes the
 consuming app's main stack -- not an edit to `libs/third_party/`.
 
 The largest first-party frames are the RSIP protected-mode routines in
-`libs/ra8_hal/src/rsip_protected_abi.zig`, and that is deliberate: each
+`libs/ra8_hal/src/rsip_protected.zig`, and that is deliberate: each
 holds an unwrapped key or modulus scratch buffer plus a full
 `ra8_rsip_key_handle_t` on the stack, so the secret material is scrubbed
 via `scrub` (internal/rsip_protected.zig) when the frame unwinds. Moving those buffers into `.bss`

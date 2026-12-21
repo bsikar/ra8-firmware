@@ -151,7 +151,7 @@ rather than silence, this is the first thing to re-derive.
 ## Boot and vector tables
 
 **Two weak definitions of the same handler is a silent bug.** Both the
-per-app vector table and `libs/fw_core/src/time_abi.zig` once defined `SysTick_Handler`
+per-app vector table and `libs/fw_core/src/time.zig` once defined `SysTick_Handler`
 weakly; the linker took the vector table's alias to `Default_Handler`
 and quietly discarded the real implementation, so every delay spun
 forever. Nothing in the build warns. If a handler appears not to fire,

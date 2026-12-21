@@ -16,7 +16,7 @@ vectors:
 | AES-128-GCM encrypt + decrypt | GCM spec (McGrew/Viega) Test Case 3 |
 | ECDSA-P256/SHA-256 verify | RFC 6979 A.2.5 ("sample"), plus a tamper case |
 
-The per-app `CMakeLists.txt` compiles the vendored TF-PSA-Crypto sources into a
+The app build compiles the vendored TF-PSA-Crypto sources into a
 software-only static library with no hardware-accelerator dispatch, configured
 for an external RNG.
 

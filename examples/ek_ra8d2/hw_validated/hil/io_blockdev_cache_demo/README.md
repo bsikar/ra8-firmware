@@ -48,8 +48,7 @@ belong to that leg alone.
 ## Build and run
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug io_blockdev_cache_demo.elf
+just zig::arm
 ```
 
 Nothing outside the SoC is needed: the medium is RAM and the only peripheral is

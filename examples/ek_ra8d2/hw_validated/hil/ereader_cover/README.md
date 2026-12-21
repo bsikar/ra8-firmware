@@ -37,4 +37,4 @@ or the toolchain trips the same deterministic hash gate.
 
 Regenerate the fixture with
 `examples/ek_ra8d2/hw_validated/hil/ereader_cover/scripts/make_cover_fixture.py` for
-`src/main.c`, then re-read the CRC the board prints and update `hil.conf`.
+`src/main.zig`, then re-read the CRC the board prints and update `hil.conf`.

@@ -60,8 +60,7 @@ anything sensitive in the tree.
 ## Build and run
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug secure_app_vault_demo.elf
+just zig::arm
 ```
 
 Flash and watch SCI8 (J-Link OB VCOM, 115200 8N1). A good run prints one
