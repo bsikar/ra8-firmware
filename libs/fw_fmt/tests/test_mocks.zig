@@ -300,6 +300,6 @@ pub fn defaultStubDeps() c_abi.Deps {
         .book_chunked_validate_strict = H.bookValidate,
         .fw_imgdec_sniff = H.sniff,
         .fw_webp_get_info = H.webpInfo,
-        .tinfl_decompress_mem_to_mem = H.tinfl,
+        .fw_inflate_mem = H.tinfl,
     };
 }

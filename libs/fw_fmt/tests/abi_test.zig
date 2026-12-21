@@ -182,7 +182,7 @@ export fn fw_webp_get_info(data: [*]const u8, size: usize, ow: *u32, oh: *u32) c
     return c_abi.k_ra8_err_not_supported;
 }
 
-export fn tinfl_decompress_mem_to_mem(
+export fn fw_inflate_mem(
     out_buf: ?*anyopaque,
     out_len: usize,
     src: ?*const anyopaque,

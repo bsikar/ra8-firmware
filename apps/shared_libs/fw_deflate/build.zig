@@ -35,8 +35,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(lib);
 
     const compat_specs = [_]struct { name: []const u8, mod_name: []const u8, root: []const u8 }{
-        .{ .name = "fw_deflate_miniz_core", .mod_name = "miniz_compat_core", .root = "src/miniz_compat_core.zig" },
-        .{ .name = "fw_deflate_miniz", .mod_name = "miniz_compat_archive", .root = "src/miniz_compat_archive.zig" },
+        .{ .name = "fw_deflate_core_api", .mod_name = "deflate_api", .root = "src/deflate_api.zig" },
+        .{ .name = "fw_deflate_archive_api", .mod_name = "archive_api", .root = "src/archive_api.zig" },
     };
     for (compat_specs) |spec| {
         const cmod = b.addModule(spec.mod_name, .{
@@ -82,13 +82,13 @@ pub fn build(b: *std.Build) void {
     });
     probe_lib.bundle_compiler_rt = false;
     const free_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/miniz_compat_archive.zig"),
+        .root_source_file = b.path("src/archive_api.zig"),
         .target = cortex_m85,
         .optimize = .ReleaseSmall,
     });
     free_compat_mod.addImport("fw_deflate", free_deflate_mod);
     const free_compat_lib = b.addLibrary(.{
-        .name = "fw_deflate_miniz_freestanding",
+        .name = "fw_deflate_archive_api_freestanding",
         .linkage = .static,
         .root_module = free_compat_mod,
     });
@@ -123,19 +123,19 @@ pub fn build(b: *std.Build) void {
     }
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/miniz_compat_archive.zig"),
+        .root_source_file = b.path("src/archive_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     compat_mod.addImport("fw_deflate", fw_deflate_mod);
     if (target.result.os.tag != .freestanding) compat_mod.link_libc = true;
     const compat_lib = b.addLibrary(.{
-        .name = "fw_deflate_miniz_testlib",
+        .name = "fw_deflate_archive_api_testlib",
         .linkage = .static,
         .root_module = compat_mod,
     });
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/miniz_compat_test.zig"),
+        .root_source_file = b.path("tests/archive_api_test.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

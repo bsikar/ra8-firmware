@@ -32,19 +32,19 @@ pub const TdeflCompressor = extern struct {
     m_opaque: [28672]u64,
 };
 
-extern fn tdefl_init(
+extern fn fw_deflate_init(
     d: *tdefl_compressor,
     pPut_buf_func: ?tdefl_put_buf_func_ptr,
     pPut_buf_user: ?*anyopaque,
     flags: c_int,
 ) tdefl_status;
-extern fn tdefl_compress_buffer(
+extern fn fw_deflate_buffer(
     d: *tdefl_compressor,
     pSrc_buf: ?*const anyopaque,
     src_buf_len: usize,
     finish: tdefl_flush,
 ) tdefl_status;
-extern fn tinfl_decompress_mem_to_mem(
+extern fn fw_inflate_mem(
     pOut_buf: ?*anyopaque,
     out_buf_len: usize,
     pSrc_buf: ?*const anyopaque,
@@ -112,10 +112,10 @@ fn internal_compress_drive(
     flags: c_int,
     out_len: *u32,
 ) ra8_err_t {
-    if (tdefl_init(d, internal_compress_put, ctx, flags) != TDEFL_STATUS_OKAY) {
+    if (fw_deflate_init(d, internal_compress_put, ctx, flags) != TDEFL_STATUS_OKAY) {
         return k_ra8_fail;
     }
-    const st = tdefl_compress_buffer(d, @ptrCast(src), src_len, TDEFL_FINISH);
+    const st = fw_deflate_buffer(d, @ptrCast(src), src_len, TDEFL_FINISH);
     if (ctx.overflow != 0) {
         return k_ra8_err_no_mem;
     }
@@ -177,7 +177,7 @@ pub fn ra8_decompress(
     if (src == null) return k_ra8_err_null_ptr;
     if (out == null) return k_ra8_err_null_ptr;
     if (out_len == null) return k_ra8_err_null_ptr;
-    const n = tinfl_decompress_mem_to_mem(@ptrCast(out.?), out_cap, @ptrCast(src.?), src_len, 0);
+    const n = fw_inflate_mem(@ptrCast(out.?), out_cap, @ptrCast(src.?), src_len, 0);
     if (n == TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
         return k_ra8_err_no_mem;
     }

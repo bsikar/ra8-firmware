@@ -36,7 +36,7 @@ export var teststub_parse_called: c_int = 0;
 export var teststub_arena_deinit_called: c_int = 0;
 export var teststub_zip_end_called: c_int = 0;
 
-export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: u32) callconv(.c) c_int {
+export fn fw_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: u32) callconv(.c) c_int {
     _ = zip;
     _ = name;
     _ = comment;
@@ -44,7 +44,7 @@ export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comm
     return if (teststub_locate_found != 0) 0 else -1;
 }
 
-export fn mz_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_archive_file_stat_prefix) callconv(.c) c_int {
+export fn fw_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_archive_file_stat_prefix) callconv(.c) c_int {
     _ = zip;
     _ = index;
     const s = stat.?;
@@ -62,7 +62,7 @@ export fn mz_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_a
     return 1;
 }
 
-export fn mz_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyopaque, len: usize, flags: u32) callconv(.c) c_int {
+export fn fw_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyopaque, len: usize, flags: u32) callconv(.c) c_int {
     _ = zip;
     _ = index;
     _ = buf;
@@ -71,7 +71,7 @@ export fn mz_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyo
     return if (teststub_fail_extract != 0) 0 else 1;
 }
 
-export fn mz_zip_reader_init_mem(zip: ?*anyopaque, mem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) c_int {
+export fn fw_zip_reader_init_mem(zip: ?*anyopaque, mem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) c_int {
     _ = zip;
     _ = mem;
     _ = size;
@@ -79,14 +79,14 @@ export fn mz_zip_reader_init_mem(zip: ?*anyopaque, mem: ?*const anyopaque, size:
     return if (teststub_fail_init != 0) 0 else 1;
 }
 
-export fn mz_zip_reader_init(zip: ?*anyopaque, size: u64, flags: u32) callconv(.c) c_int {
+export fn fw_zip_reader_init(zip: ?*anyopaque, size: u64, flags: u32) callconv(.c) c_int {
     _ = zip;
     _ = size;
     _ = flags;
     return if (teststub_fail_init != 0) 0 else 1;
 }
 
-export fn mz_zip_reader_end(zip: ?*anyopaque) callconv(.c) c_int {
+export fn fw_zip_reader_end(zip: ?*anyopaque) callconv(.c) c_int {
     _ = zip;
     teststub_zip_end_called = 1;
     return 1;

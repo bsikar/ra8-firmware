@@ -46,7 +46,7 @@ fn internalInflate(
     var in_n: usize = src_len;
     var out_n: usize = dst_cap;
     const dst_ptr: [*c]abi.mz_uint8 = @ptrCast(dst.?);
-    const status = abi.tinfl_decompress(
+    const status = abi.fw_inflate_step(
         &decomp,
         @ptrCast(src.?),
         &in_n,

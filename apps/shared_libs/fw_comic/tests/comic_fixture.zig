@@ -4,8 +4,8 @@ const std = @import("std");
 const fw_imgdec = @import("fw_imgdec");
 
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress2(
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress2(
     pDest: [*c]u8,
     pDest_len: [*c]c_ulong,
     pSource: [*c]const u8,
@@ -51,7 +51,7 @@ pub fn cfPngChunk(out: []u8, tag: *const [4]u8, data: ?[]const u8) usize {
             @memcpy(out[8..][0..d.len], d);
         }
     }
-    const crc = mz_crc32(MZ_CRC32_INIT, &out[4], 4 + @as(usize, dlen));
+    const crc = fw_deflate_crc32(MZ_CRC32_INIT, &out[4], 4 + @as(usize, dlen));
     cfPutBe32(out[8 + @as(usize, dlen) ..][0..4], @truncate(crc));
     return png_chunk_overhead + @as(usize, dlen);
 }
@@ -72,7 +72,7 @@ pub fn cfMakePng(w: u16, h: u16, seed: u8, out: []u8) usize {
 
     var comp: [cf_comp_max]u8 = @splat(0);
     var clen: c_ulong = comp.len;
-    if (mz_compress2(&comp[0], &clen, &raw[0], @intCast(rawlen), MZ_DEFAULT_LEVEL) != MZ_OK) {
+    if (fw_deflate_compress2(&comp[0], &clen, &raw[0], @intCast(rawlen), MZ_DEFAULT_LEVEL) != MZ_OK) {
         return 0;
     }
     if (out.len < cf_png_max) return 0;

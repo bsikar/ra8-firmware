@@ -8,9 +8,9 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else c_int;
+const mz_enum_t = if (builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding) u8 else i32;
 const fw_deflate = @import("fw_deflate");
-const core = @import("miniz_compat_core.zig");
+const core = @import("deflate_api.zig");
 
 comptime {
     _ = core;
@@ -54,7 +54,7 @@ pub const mz_free_func = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
 pub const mz_realloc_func = *const fn (?*anyopaque, ?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;
 pub const mz_file_read_func = *const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
 pub const mz_file_write_func = *const fn (?*anyopaque, u64, ?*const anyopaque, usize) callconv(.c) usize;
-pub const mz_file_needs_keepalive = *const fn (?*anyopaque) callconv(.c) c_int;
+pub const mz_file_needs_keepalive = *const fn (?*anyopaque) callconv(.c) i32;
 
 pub const MzZipArchive = extern struct {
     m_archive_size: u64 = 0,
@@ -89,9 +89,9 @@ pub const MzZipArchiveFileStat = extern struct {
     m_external_attr: u32 = 0,
     m_local_header_ofs: u64 = 0,
     m_comment_size: u32 = 0,
-    m_is_directory: c_int = 0,
-    m_is_encrypted: c_int = 0,
-    m_is_supported: c_int = 0,
+    m_is_directory: i32 = 0,
+    m_is_encrypted: i32 = 0,
+    m_is_supported: i32 = 0,
     m_filename: [512]u8 = @splat(0),
     m_comment: [512]u8 = @splat(0),
     m_time: c_long = 0,
@@ -161,7 +161,7 @@ fn findEntryAndCdOfs(st: *ReaderState, target_index: u32) zf.ZipError!EntryLooku
     return error.EntryNotFound;
 }
 
-pub export fn mz_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: u32) callconv(.c) c_int {
+pub export fn fw_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: u32) callconv(.c) i32 {
     _ = flags;
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_pRead == null or size < zf.eocd_min_size) {
@@ -198,7 +198,7 @@ pub export fn mz_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: u32) ca
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_reader_init_mem(pZip: ?*MzZipArchive, pMem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) c_int {
+pub export fn fw_zip_reader_init_mem(pZip: ?*MzZipArchive, pMem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) i32 {
     _ = flags;
     const zip = pZip orelse return MZ_FALSE;
     const mem = pMem orelse {
@@ -242,7 +242,7 @@ pub export fn mz_zip_reader_init_mem(pZip: ?*MzZipArchive, pMem: ?*const anyopaq
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) c_int {
+pub export fn fw_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_pState) |raw| {
         zipFree(zip, raw);
@@ -252,13 +252,13 @@ pub export fn mz_zip_reader_end(pZip: ?*MzZipArchive) callconv(.c) c_int {
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_reader_get_num_files(pZip: ?*MzZipArchive) callconv(.c) u32 {
+pub export fn fw_zip_reader_get_num_files(pZip: ?*MzZipArchive) callconv(.c) u32 {
     const zip = pZip orelse return 0;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return 0;
     return zip.m_total_files;
 }
 
-pub export fn mz_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index: u32) callconv(.c) c_int {
+pub export fn fw_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index: u32) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
     const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
@@ -266,7 +266,7 @@ pub export fn mz_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index
     return if (entry.isDirectory()) MZ_TRUE else MZ_FALSE;
 }
 
-pub export fn mz_zip_reader_get_filename(
+pub export fn fw_zip_reader_get_filename(
     pZip: ?*MzZipArchive,
     file_index: u32,
     pFilename: ?[*]u8,
@@ -285,12 +285,12 @@ pub export fn mz_zip_reader_get_filename(
     return @intCast(copy_len + 1);
 }
 
-pub export fn mz_zip_reader_locate_file(
+pub export fn fw_zip_reader_locate_file(
     pZip: ?*MzZipArchive,
     pName: ?[*:0]const u8,
     pComment: ?[*:0]const u8,
     flags: u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = pComment;
     _ = flags;
     const zip = pZip orelse return -1;
@@ -304,11 +304,11 @@ pub export fn mz_zip_reader_locate_file(
     return -1;
 }
 
-pub export fn mz_zip_reader_file_stat(
+pub export fn fw_zip_reader_file_stat(
     pZip: ?*MzZipArchive,
     file_index: u32,
     pStat: ?*MzZipArchiveFileStat,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     const stat = pStat orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
@@ -357,13 +357,13 @@ fn extractMemSink(raw_ctx: ?*anyopaque, chunk: []const u8) zf.IoError!void {
     ctx.pos += chunk.len;
 }
 
-pub export fn mz_zip_reader_extract_to_mem(
+pub export fn fw_zip_reader_extract_to_mem(
     pZip: ?*MzZipArchive,
     file_index: u32,
     pBuf: ?*anyopaque,
     buf_size: usize,
     flags: u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = flags;
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
@@ -447,7 +447,7 @@ const IterState = struct {
     failed: bool,
 };
 
-pub export fn mz_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u32, flags: u32) callconv(.c) ?*IterState {
+pub export fn fw_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u32, flags: u32) callconv(.c) ?*IterState {
     _ = flags;
     const zip = pZip orelse return null;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return null;
@@ -492,7 +492,7 @@ pub export fn mz_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u
     return it;
 }
 
-pub export fn mz_zip_reader_extract_iter_read(pState: ?*IterState, pvBuf: ?*anyopaque, buf_size: usize) callconv(.c) usize {
+pub export fn fw_zip_reader_extract_iter_read(pState: ?*IterState, pvBuf: ?*anyopaque, buf_size: usize) callconv(.c) usize {
     const it = pState orelse return 0;
     const raw_out = pvBuf orelse return 0;
     if (buf_size == 0 or it.done or it.failed) return 0;
@@ -565,7 +565,7 @@ pub export fn mz_zip_reader_extract_iter_read(pState: ?*IterState, pvBuf: ?*anyo
     return written_total;
 }
 
-pub export fn mz_zip_reader_extract_iter_free(pState: ?*IterState) callconv(.c) c_int {
+pub export fn fw_zip_reader_extract_iter_free(pState: ?*IterState) callconv(.c) i32 {
     const it = pState orelse return MZ_FALSE;
     const zip = it.zip;
     var ok = !it.failed;
@@ -626,11 +626,11 @@ const WriterState = struct {
     entry_count: u16 = 0,
 };
 
-pub export fn mz_zip_writer_init_heap(
+pub export fn fw_zip_writer_init_heap(
     pZip: ?*MzZipArchive,
     size_to_reserve_at_beginning: usize,
     initial_allocation_size: usize,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = size_to_reserve_at_beginning;
     const zip = pZip orelse return MZ_FALSE;
     const raw = core.hostMalloc(@sizeOf(WriterState)) orelse {
@@ -648,7 +648,7 @@ pub export fn mz_zip_writer_init_heap(
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_writer_add_mem_ex_v2(
+pub export fn fw_zip_writer_add_mem_ex_v2(
     pZip: ?*MzZipArchive,
     pArchive_name: ?[*:0]const u8,
     pBuf: ?*const anyopaque,
@@ -663,7 +663,7 @@ pub export fn mz_zip_writer_add_mem_ex_v2(
     user_extra_data_local_len: u32,
     user_extra_data_central: ?[*]const u8,
     user_extra_data_central_len: u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = uncomp_size;
     _ = uncomp_crc32;
     _ = pLast_modified;
@@ -759,14 +759,14 @@ pub export fn mz_zip_writer_add_mem_ex_v2(
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_writer_add_mem(
+pub export fn fw_zip_writer_add_mem(
     pZip: ?*MzZipArchive,
     pArchive_name: ?[*:0]const u8,
     pBuf: ?*const anyopaque,
     buf_size: usize,
     level_and_flags: u32,
-) callconv(.c) c_int {
-    return mz_zip_writer_add_mem_ex_v2(
+) callconv(.c) i32 {
+    return fw_zip_writer_add_mem_ex_v2(
         pZip,
         pArchive_name,
         pBuf,
@@ -784,11 +784,11 @@ pub export fn mz_zip_writer_add_mem(
     );
 }
 
-pub export fn mz_zip_writer_finalize_heap_archive(
+pub export fn fw_zip_writer_finalize_heap_archive(
     pZip: ?*MzZipArchive,
     ppBuf: ?*?*anyopaque,
     pSize: ?*usize,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     const out_buf = ppBuf orelse return MZ_FALSE;
     const out_sz = pSize orelse return MZ_FALSE;
@@ -823,7 +823,7 @@ pub export fn mz_zip_writer_finalize_heap_archive(
     return MZ_TRUE;
 }
 
-pub export fn mz_zip_writer_end(pZip: ?*MzZipArchive) callconv(.c) c_int {
+pub export fn fw_zip_writer_end(pZip: ?*MzZipArchive) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_pState) |raw| {
         const st: *WriterState = @ptrCast(@alignCast(raw));

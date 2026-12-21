@@ -296,7 +296,7 @@ pub var g_sh: ShState = .{};
 pub var s_framebuffer: [k_sh_fb_h * k_sh_fb_w]u16 align(64) linksection(".sdram_data") = undefined;
 var s_tinfl: TinflDecompressor = .{};
 
-extern fn tinfl_decompress(r: *TinflDecompressor, in_buf: [*]const u8, in_buf_size: *usize, out_buf_start: [*]u8, out_buf_next: [*]u8, out_buf_size: *usize, decomp_flags: u32) callconv(.c) i32;
+extern fn fw_inflate_step(r: *TinflDecompressor, in_buf: [*]const u8, in_buf_size: *usize, out_buf_start: [*]u8, out_buf_next: [*]u8, out_buf_size: *usize, decomp_flags: u32) callconv(.c) i32;
 
 pub fn shInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap: usize, out_len: *usize) callconv(.c) u32 {
     const s = src orelse return k_ra8_err_null_ptr;
@@ -305,7 +305,7 @@ pub fn shInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_c
     var in_n: usize = src_len;
     var out_n: usize = dst_cap;
     const d_bytes: [*]u8 = @ptrCast(d);
-    if (tinfl_decompress(&s_tinfl, @ptrCast(s), &in_n, d_bytes, d_bytes, &out_n, k_tinfl_flags) != 0) {
+    if (fw_inflate_step(&s_tinfl, @ptrCast(s), &in_n, d_bytes, d_bytes, &out_n, k_tinfl_flags) != 0) {
         return k_ra8_err_invalid_size;
     }
     out_len.* = out_n;

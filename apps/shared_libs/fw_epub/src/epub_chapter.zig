@@ -126,7 +126,7 @@ const mz_zip_archive = extern struct {
 // Full C layout (probed against the vendored miniz in the RA8FW-1165 slice):
 // 1112 bytes with the 512-byte filename, the 512-byte comment and the
 // trailing time slot. The earlier partial mirror undersized the struct while
-// a production link reaches the real mz_zip_reader_file_stat, which writes
+// a production link reaches the real fw_zip_reader_file_stat, which writes
 // the whole thing.
 const mz_zip_archive_file_stat = extern struct {
     m_file_index: u32,
@@ -157,9 +157,9 @@ const mz_zip_archive_file_stat = extern struct {
 const k_stbtt_fontinfo_bytes = 168;
 const stbtt_fontinfo = extern struct { storage: [k_stbtt_fontinfo_bytes]u8 align(8) };
 
-extern fn mz_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: u32) callconv(.c) i32;
-extern fn mz_zip_reader_file_stat(pZip: *mz_zip_archive, index: u32, pStat: *mz_zip_archive_file_stat) callconv(.c) i32;
-extern fn mz_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: u32, buf: [*]u8, len: usize, flags: u32) callconv(.c) i32;
+extern fn fw_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: u32) callconv(.c) i32;
+extern fn fw_zip_reader_file_stat(pZip: *mz_zip_archive, index: u32, pStat: *mz_zip_archive_file_stat) callconv(.c) i32;
+extern fn fw_zip_reader_extract_to_mem(pZip: *mz_zip_archive, index: u32, buf: [*]u8, len: usize, flags: u32) callconv(.c) i32;
 
 extern fn priv_epub_zip_guard_entry(pStat: *const mz_zip_archive_file_stat) callconv(.c) ra8_err_t;
 
@@ -214,9 +214,9 @@ pub export fn priv_epub_join_path(dir: ?[*]const u8, name: ?[*]const u8, dst: ?[
 
 // ---- internals ---------------------------------------------------------------
 fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bare_path: [*]const u8, out_buf: [*]u8, max_len: usize, got_len: *usize) ra8_err_t {
-    var file_idx = mz_zip_reader_locate_file(zip, prefixed_path, null, 0);
+    var file_idx = fw_zip_reader_locate_file(zip, prefixed_path, null, 0);
     if (file_idx < 0) {
-        file_idx = mz_zip_reader_locate_file(zip, bare_path, null, 0);
+        file_idx = fw_zip_reader_locate_file(zip, bare_path, null, 0);
     }
     if (file_idx < 0) {
         return k_ra8_err_not_found;
@@ -224,7 +224,7 @@ fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bar
     var st = std.mem.zeroes(mz_zip_archive_file_stat);
     // Name lookup does not fully parse extended-size metadata, so malformed
     // central-directory fields may still fail at this validation boundary.
-    if (mz_zip_reader_file_stat(zip, @intCast(file_idx), &st) == 0) {
+    if (fw_zip_reader_file_stat(zip, @intCast(file_idx), &st) == 0) {
         return k_ra8_err_validation_failed;
     }
     const gerr = priv_epub_zip_guard_entry(&st);
@@ -236,7 +236,7 @@ fn internal_locate_extract(zip: *mz_zip_archive, prefixed_path: [*]const u8, bar
     }
     // Defensive: extract can only fail here if the compressed stream is
     // corrupt (bad CRC or LZ data), which requires a malformed archive.
-    if (mz_zip_reader_extract_to_mem(zip, @intCast(file_idx), out_buf, max_len, 0) == 0) {
+    if (fw_zip_reader_extract_to_mem(zip, @intCast(file_idx), out_buf, max_len, 0) == 0) {
         return k_ra8_err_validation_failed;
     }
     got_len.* = @intCast(st.m_uncomp_size);

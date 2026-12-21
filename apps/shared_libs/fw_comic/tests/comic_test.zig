@@ -10,11 +10,11 @@ const MzZipArchive = extern struct {
     raw: [112]u8 align(8) = @splat(0),
 };
 
-extern fn mz_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
-extern fn mz_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
-extern fn mz_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
-extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
+extern fn fw_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
+extern fn fw_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
+extern fn fw_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
+extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
 
 const MZ_TRUE: c_int = 1;
 const MZ_NO_COMPRESSION: c_uint = 0;
@@ -71,7 +71,7 @@ fn internalTcAddImg(zip: *MzZipArchive, im: *const TcImg, level: c_uint) !void {
     const cname: [*:0]const u8 = @ptrCast(im.name.ptr);
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(zip, cname, &im.png[0], im.plen, level),
+        fw_zip_writer_add_mem(zip, cname, &im.png[0], im.plen, level),
     );
 }
 
@@ -88,7 +88,7 @@ fn internalTcBuild() !void {
     }
 
     var zip: MzZipArchive = .{};
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_init_heap(&zip, 0, tc_arc_cap));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_init_heap(&zip, 0, tc_arc_cap));
 
     try internalTcAddImg(&zip, &s_imgs[2], MZ_NO_COMPRESSION);
     try internalTcAddImg(&zip, &s_imgs[0], MZ_NO_COMPRESSION);
@@ -98,11 +98,11 @@ fn internalTcBuild() !void {
     const k_txt = "not an image";
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(&zip, "readme.txt", k_txt.ptr, k_txt.len, MZ_DEFAULT_COMPRESSION),
+        fw_zip_writer_add_mem(&zip, "readme.txt", k_txt.ptr, k_txt.len, MZ_DEFAULT_COMPRESSION),
     );
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(&zip, "__MACOSX/._page000.png", k_txt.ptr, k_txt.len, MZ_DEFAULT_COMPRESSION),
+        fw_zip_writer_add_mem(&zip, "__MACOSX/._page000.png", k_txt.ptr, k_txt.len, MZ_DEFAULT_COMPRESSION),
     );
 
     for (0..s_filler.len) |i| {
@@ -110,18 +110,18 @@ fn internalTcBuild() !void {
     }
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(&zip, "big_filler.bin", &s_filler[0], s_filler.len, MZ_NO_COMPRESSION),
+        fw_zip_writer_add_mem(&zip, "big_filler.bin", &s_filler[0], s_filler.len, MZ_NO_COMPRESSION),
     );
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try std.testing.expect(heap != null and hsz <= tc_arc_cap);
     const src_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_arc[0..hsz], src_bytes[0..hsz]);
     s_arc_size = hsz;
-    mz_free(heap);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(heap);
+    _ = fw_zip_writer_end(&zip);
 }
 
 fn internalTcOpenStd(comic: *c.comic_t, pages: []c.comic_page_t, names: []u8, size: u64) c.ra8_err_t {

@@ -85,7 +85,7 @@ export fn teststub_make_codepoint() callconv(.c) i32 {
     return capture_make_codepoint;
 }
 
-export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: u32) callconv(.c) i32 {
+export fn fw_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: u32) callconv(.c) i32 {
     _ = zip;
     _ = comment;
     _ = flags;
@@ -104,7 +104,7 @@ export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comm
     return if (capture_locate_calls == 1) 2 else 3;
 }
 
-export fn mz_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_archive_file_stat) callconv(.c) i32 {
+export fn fw_zip_reader_file_stat(zip: ?*anyopaque, index: u32, stat: ?*mz_zip_archive_file_stat) callconv(.c) i32 {
     _ = zip;
     if (teststub_fail_stat != 0) return 0;
     const s = stat.?;
@@ -119,7 +119,7 @@ export fn priv_epub_zip_guard_entry(stat: ?*const mz_zip_archive_file_stat) call
     return @intCast(teststub_guard_result);
 }
 
-export fn mz_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyopaque, len: usize, flags: u32) callconv(.c) i32 {
+export fn fw_zip_reader_extract_to_mem(zip: ?*anyopaque, index: u32, buf: ?*anyopaque, len: usize, flags: u32) callconv(.c) i32 {
     _ = zip;
     _ = index;
     _ = flags;

@@ -17,7 +17,7 @@ fn fw_webp_decode_rgba(data: [*c]const u8, size: usize, arena: [*c]jof_h.ra8_web
     return jof_h.k_ra8_err_invalid_size;
 }
 
-fn tinfl_decompress(r: [*c]jof_h.struct_tinfl_decompressor_tag, pIn_buf_next: [*c]const u8, pIn_buf_size: [*c]usize, pOut_buf_start: [*c]u8, pOut_buf_next: [*c]u8, pOut_buf_size: [*c]usize, decomp_flags: c_uint) callconv(.c) c_int {
+fn fw_inflate_step(r: [*c]jof_h.struct_tinfl_decompressor_tag, pIn_buf_next: [*c]const u8, pIn_buf_size: [*c]usize, pOut_buf_start: [*c]u8, pOut_buf_next: [*c]u8, pOut_buf_size: [*c]usize, decomp_flags: c_uint) callconv(.c) c_int {
     _ = .{ r, pIn_buf_next, pIn_buf_size, pOut_buf_start, pOut_buf_next, pOut_buf_size, decomp_flags };
     return 0;
 }
@@ -111,7 +111,7 @@ pub const Exports = struct {
     comptime {
         @export(&fw_webp_get_info, .{ .name = "fw_webp_get_info" });
         @export(&fw_webp_decode_rgba, .{ .name = "fw_webp_decode_rgba" });
-        @export(&tinfl_decompress, .{ .name = "tinfl_decompress" });
+        @export(&fw_inflate_step, .{ .name = "fw_inflate_step" });
         @export(&ra8_log_emit_error, .{ .name = "ra8_log_emit_error" });
         @export(&ra8_decompress, .{ .name = "ra8_decompress" });
         @export(&fw_compress, .{ .name = "fw_compress" });

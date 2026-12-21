@@ -380,17 +380,17 @@ def _selftest_shared_libs_zig_archive_provenance(
     deflate_dir = root / "apps" / "shared_libs" / "fw_deflate"
     deflate_dir.mkdir(parents=True)
     (deflate_dir / "build.zig").write_text(
-        'const specs = [_]struct{ name: []const u8 }{ .{ .name = "fw_deflate_miniz" } };\n'
+        'const specs = [_]struct{ name: []const u8 }{ .{ .name = "fw_deflate_archive_api" } };\n'
         'for (specs) |spec| { _ = b.addLibrary(.{ .name = spec.name, .linkage = .static, .root_module = m }); }\n',
         encoding="ascii",
     )
-    (epub_out / "libfw_deflate_miniz.a").write_bytes(b"archive")
-    deflate_member = "zig/fw_epub/cortex_m33/lib/libfw_deflate_miniz.a(miniz_zcu.o)"
+    (epub_out / "libfw_deflate_archive_api.a").write_bytes(b"archive")
+    deflate_member = "zig/fw_epub/cortex_m33/lib/libfw_deflate_archive_api.a(miniz_zcu.o)"
     if core.parse_map_file(
         f"Memory Map\n .text.zig 0x02000000 0x10 {deflate_member}\n",
         map_dir=build,
         repo_root=root,
-    )["project_zig_archives"] != {"libfw_deflate_miniz.a"}:
+    )["project_zig_archives"] != {"libfw_deflate_archive_api.a"}:
         failures.append("table-driven Zig spec archive name not recognized")
     forged_member = "zig/fw_epub/cortex_m33/lib/libforged.a(forged_zcu.o)"
     if core.parse_map_file(

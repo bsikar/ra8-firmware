@@ -242,7 +242,7 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "fw_epub") or hasLib(libraries, "fw_rabook_compile") or hasLib(libraries, "fw_jof") or
         usesUnarch(libraries) or hasLib(libraries, "miniz"))
     {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" });
     }
     if (usesWebp(libraries) or hasLib(libraries, "fw_rabook_compile") or usesUnarch(libraries)) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" });

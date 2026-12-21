@@ -349,7 +349,7 @@ pub const Deps = struct {
     ) callconv(.c) Ra8Err,
     fw_imgdec_sniff: *const fn (bytes: [*]const u8, byte_count: u32, out: *u32) callconv(.c) Ra8Err,
     fw_webp_get_info: *const fn (data: [*]const u8, size: usize, out_w: *u32, out_h: *u32) callconv(.c) Ra8Err,
-    tinfl_decompress_mem_to_mem: *const fn (
+    fw_inflate_mem: *const fn (
         out_buf: ?*anyopaque,
         out_buf_len: usize,
         src_buf: ?*const anyopaque,
@@ -396,7 +396,7 @@ fn fw_imgdec_sniff(bytes: [*]const u8, byte_count: u32, out: *u32) callconv(.c) 
 fn fw_webp_get_info(data: [*]const u8, size: usize, out_w: *u32, out_h: *u32) callconv(.c) Ra8Err {
     return webp.fw_webp_get_info(data, size, out_w, out_h);
 }
-extern fn tinfl_decompress_mem_to_mem(
+extern fn fw_inflate_mem(
     out_buf: ?*anyopaque,
     out_buf_len: usize,
     src_buf: ?*const anyopaque,
@@ -416,5 +416,5 @@ pub const live_deps = Deps{
     .book_chunked_validate_strict = book_chunked_validate_strict,
     .fw_imgdec_sniff = fw_imgdec_sniff,
     .fw_webp_get_info = fw_webp_get_info,
-    .tinfl_decompress_mem_to_mem = tinfl_decompress_mem_to_mem,
+    .fw_inflate_mem = fw_inflate_mem,
 };

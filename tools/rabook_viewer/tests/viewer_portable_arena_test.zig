@@ -53,14 +53,14 @@ const k_pt_white_565: u16 = 0xFFFF;
 
 const TdeflCompressor = abi.tdefl_compressor;
 
-extern fn tdefl_init(
+extern fn fw_deflate_init(
     d: *anyopaque,
     pPut_buf_func: ?*const anyopaque,
     pPut_buf_user: ?*anyopaque,
     flags: c_int,
 ) callconv(.c) c_int;
 
-extern fn tdefl_compress(
+extern fn fw_deflate_step(
     d: *anyopaque,
     pIn_buf: ?*const anyopaque,
     pIn_buf_size: *usize,
@@ -356,12 +356,12 @@ fn buildStaticFlatBook() TestFlatBook {
 fn buildRbkc() usize {
     var blob = buildStaticFlatBook();
 
-    if (tdefl_init(&s_tdefl, null, null, TDEFL_WRITE_ZLIB_HEADER | 256) != TDEFL_STATUS_OKAY) {
+    if (fw_deflate_init(&s_tdefl, null, null, TDEFL_WRITE_ZLIB_HEADER | 256) != TDEFL_STATUS_OKAY) {
         return 0;
     }
     var in_len: usize = @sizeOf(TestFlatBook);
     var out_len: usize = s_comp_buf.len;
-    if (tdefl_compress(&s_tdefl, &blob, &in_len, &s_comp_buf, &out_len, TDEFL_FINISH) != TDEFL_STATUS_DONE or
+    if (fw_deflate_step(&s_tdefl, &blob, &in_len, &s_comp_buf, &out_len, TDEFL_FINISH) != TDEFL_STATUS_DONE or
         in_len != @sizeOf(TestFlatBook) or
         (40 + out_len) > s_rbkc_buf.len)
     {

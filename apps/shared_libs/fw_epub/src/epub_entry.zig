@@ -18,7 +18,7 @@
 //! with the 512-byte filename, the 512-byte comment and the trailing time
 //! slot, probed against the vendored miniz (offsets 0/8/16/18/20/22/24/32/
 //! 40/48/52/56/64/68/72/76/80/592/1104, alignment 8). A production link
-//! reaches the real mz_zip_reader_file_stat, which writes the whole struct,
+//! reaches the real fw_zip_reader_file_stat, which writes the whole struct,
 //! so the undersized mirrors the open and chapter TUs carried were widened
 //! to this same full layout in this slice before anything called file_stat
 //! with a short buffer.
@@ -171,11 +171,11 @@ comptime {
 // ---- miniz reader + iterator externs ----------------------------------------
 const mz_zip_reader_extract_iter_state = opaque {};
 
-extern fn mz_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_reader_file_stat(pZip: *mz_zip_archive, index: c_uint, pStat: *mz_zip_archive_file_stat) callconv(.c) c_int;
-extern fn mz_zip_reader_extract_iter_new(pZip: *mz_zip_archive, index: c_uint, flags: c_uint) callconv(.c) ?*mz_zip_reader_extract_iter_state;
-extern fn mz_zip_reader_extract_iter_read(pState: *mz_zip_reader_extract_iter_state, buf: [*]u8, buf_size: usize) callconv(.c) usize;
-extern fn mz_zip_reader_extract_iter_free(pState: *mz_zip_reader_extract_iter_state) callconv(.c) c_int;
+extern fn fw_zip_reader_locate_file(pZip: *mz_zip_archive, name: [*]const u8, comment: ?[*]const u8, flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_reader_file_stat(pZip: *mz_zip_archive, index: c_uint, pStat: *mz_zip_archive_file_stat) callconv(.c) c_int;
+extern fn fw_zip_reader_extract_iter_new(pZip: *mz_zip_archive, index: c_uint, flags: c_uint) callconv(.c) ?*mz_zip_reader_extract_iter_state;
+extern fn fw_zip_reader_extract_iter_read(pState: *mz_zip_reader_extract_iter_state, buf: [*]u8, buf_size: usize) callconv(.c) usize;
+extern fn fw_zip_reader_extract_iter_free(pState: *mz_zip_reader_extract_iter_state) callconv(.c) c_int;
 
 // ---- sibling-archive helpers --------------------------------------------------
 extern fn priv_epub_zip_guard_entry(pStat: *const mz_zip_archive_file_stat) callconv(.c) ra8_err_t;
@@ -195,9 +195,9 @@ inline fn internal_zip(book: *epub_book_t) *mz_zip_archive {
 fn internal_locate(zip: *mz_zip_archive, book: *epub_book_t, path: [*:0]const u8, out_idx: *i32) ra8_err_t {
     var full_path: [k_epub_max_path_len]u8 = undefined;
     priv_epub_join_path(&book.opf_dir, path, &full_path, full_path.len);
-    var idx: i32 = mz_zip_reader_locate_file(zip, &full_path, null, 0);
+    var idx: i32 = fw_zip_reader_locate_file(zip, &full_path, null, 0);
     if (idx < 0) {
-        idx = mz_zip_reader_locate_file(zip, path, null, 0);
+        idx = fw_zip_reader_locate_file(zip, path, null, 0);
     }
     if (idx < 0) {
         return k_ra8_err_not_found;
@@ -246,14 +246,14 @@ fn internal_open_iter(book: *epub_book_t, path: [*:0]const u8, out_iter: *?*mz_z
         return err;
     }
     var st: mz_zip_archive_file_stat = undefined;
-    if (mz_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
+    if (fw_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
         return k_ra8_err_validation_failed; // stat cannot fail on a located entry
     }
     const gerr = priv_epub_zip_guard_entry(&st);
     if (gerr != k_ra8_ok) {
         return gerr; // lying header / declared bomb: reject before inflation
     }
-    const iter = mz_zip_reader_extract_iter_new(zip, @intCast(idx), 0) orelse return k_ra8_err_validation_failed;
+    const iter = fw_zip_reader_extract_iter_new(zip, @intCast(idx), 0) orelse return k_ra8_err_validation_failed;
     out_iter.* = iter;
     out_uncomp.* = st.m_uncomp_size;
     return k_ra8_ok;
@@ -267,7 +267,7 @@ fn internal_stored_data_offset(book: *epub_book_t, path: [*:0]const u8, out_data
         return err;
     }
     var st: mz_zip_archive_file_stat = undefined;
-    if (mz_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
+    if (fw_zip_reader_file_stat(zip, @intCast(idx), &st) == 0) {
         return k_ra8_err_validation_failed; // stat cannot fail on a located entry
     }
     const gerr = priv_epub_zip_guard_entry(&st);
@@ -328,7 +328,7 @@ pub export fn epub_entry_read(reader: ?*epub_entry_reader_t, buf: ?[*]u8, cap: u
     if (reader.?.done != 0) {
         return k_ra8_ok; // clean EOF already reported; *got stays 0
     }
-    const n = mz_zip_reader_extract_iter_read(reader.?.iter.?, buf.?, cap);
+    const n = fw_zip_reader_extract_iter_read(reader.?.iter.?, buf.?, cap);
     reader.?.consumed +%= n;
     got.?.* = n;
     if (n < cap) {
@@ -354,7 +354,7 @@ pub export fn epub_entry_close(reader: ?*epub_entry_reader_t) callconv(.c) ra8_e
             full = true;
         }
     }
-    const ok = mz_zip_reader_extract_iter_free(reader.?.iter.?);
+    const ok = fw_zip_reader_extract_iter_free(reader.?.iter.?);
     reader.?.iter = null;
     if (full) {
         if (ok == 0) {

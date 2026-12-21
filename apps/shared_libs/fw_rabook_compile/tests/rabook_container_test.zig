@@ -8,7 +8,7 @@ const testing = std.testing;
 
 const k_tinfl_flag_parse_zlib_header: c_int = 1;
 
-extern fn tinfl_decompress_mem_to_mem(
+extern fn fw_inflate_mem(
     pOut_buf: ?*anyopaque,
     out_buf_len: usize,
     pSrc_buf: ?*const anyopaque,
@@ -221,7 +221,7 @@ test "rabook container multi-chunk round-trip" {
         const flat_off = i * k_t_chunk_bytes;
         const remaining = k_t_flat_bytes - flat_off;
         const expected: u32 = if (remaining < k_t_chunk_bytes) remaining else k_t_chunk_bytes;
-        const got = tinfl_decompress_mem_to_mem(
+        const got = fw_inflate_mem(
             &s_storage.restored[flat_off],
             expected,
             &s_storage.packed_buf[@intCast(payload_off + begin)],

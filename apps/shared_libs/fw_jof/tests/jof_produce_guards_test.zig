@@ -13,7 +13,7 @@ const ja = jof.c_abi;
 
 const k_mz_ok: c_int = 0;
 
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 const k_t_png_ihdr_len: usize = 13;
 const k_t_ihdr_off_h_b1: usize = 5;
@@ -132,7 +132,7 @@ fn internalBuildGrayPng(w: u32, h: u32) !void {
         }
     }
     var zlen: c_ulong = s_zbuf.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(o)));
     internalPutChunk("IDAT", &s_zbuf, @intCast(zlen));
     internalPutChunk("IEND", null, 0);
 }

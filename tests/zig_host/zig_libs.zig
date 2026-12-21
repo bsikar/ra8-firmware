@@ -42,7 +42,7 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_rabook_compile", .artifact = "fw_rabook_compile" },
     .{ .dep = "ra8_io", .artifact = "vfs_compress" },
     .{ .dep = "fw_compress", .artifact = "fw_compress" },
-    .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" },
+    .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" },
     .{ .dep = "ra8_io", .artifact = "ra8_io" },
     .{ .dep = "fw_rabook_import", .artifact = "fw_rabook_import" },
     .{ .dep = "fw_fs", .artifact = "fw_fs" },

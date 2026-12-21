@@ -23,11 +23,11 @@ const MZ_TRUE: c_int = 1;
 const MZ_NO_COMPRESSION: c_uint = 0;
 const MZ_DEFAULT_COMPRESSION: c_uint = @bitCast(@as(c_int, -1));
 
-extern "c" fn mz_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) c_int;
-extern "c" fn mz_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) c_int;
-extern "c" fn mz_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) c_int;
-extern "c" fn mz_zip_writer_end(pZip: *MzZipArchive) c_int;
-extern "c" fn mz_free(p: ?*anyopaque) void;
+extern "c" fn fw_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) c_int;
+extern "c" fn fw_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) c_int;
+extern "c" fn fw_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) c_int;
+extern "c" fn fw_zip_writer_end(pZip: *MzZipArchive) c_int;
+extern "c" fn fw_deflate_free(p: ?*anyopaque) void;
 
 const k_c_vp_w: u16 = 600;
 const k_c_vp_h: u16 = 800;
@@ -242,7 +242,7 @@ const g_chapter2 =
 fn buildGutenbergEpub() bool {
     var zip: MzZipArchive = .{};
     s_epub_size = 0;
-    if (mz_zip_writer_init_heap(&zip, 0, k_c_epub_cap) != MZ_TRUE) {
+    if (fw_zip_writer_init_heap(&zip, 0, k_c_epub_cap) != MZ_TRUE) {
         return false;
     }
     const Entry = struct {
@@ -259,27 +259,27 @@ fn buildGutenbergEpub() bool {
         .{ .path = "OEBPS/c2.xhtml", .data = g_chapter2, .flags = MZ_DEFAULT_COMPRESSION },
     };
     for (entries) |entry| {
-        if (mz_zip_writer_add_mem(&zip, entry.path.ptr, entry.data.ptr, entry.data.len, entry.flags) != MZ_TRUE) {
-            _ = mz_zip_writer_end(&zip);
+        if (fw_zip_writer_add_mem(&zip, entry.path.ptr, entry.data.ptr, entry.data.len, entry.flags) != MZ_TRUE) {
+            _ = fw_zip_writer_end(&zip);
             return false;
         }
     }
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    if (mz_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size) != MZ_TRUE) {
-        _ = mz_zip_writer_end(&zip);
+    if (fw_zip_writer_finalize_heap_archive(&zip, &heap_buf, &heap_size) != MZ_TRUE) {
+        _ = fw_zip_writer_end(&zip);
         return false;
     }
     if (heap_buf == null or heap_size == 0 or heap_size > s_epub_buf.len) {
-        mz_free(heap_buf);
-        _ = mz_zip_writer_end(&zip);
+        fw_deflate_free(heap_buf);
+        _ = fw_zip_writer_end(&zip);
         return false;
     }
     const src: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_epub_buf[0..heap_size], src[0..heap_size]);
     s_epub_size = heap_size;
-    mz_free(heap_buf);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(heap_buf);
+    _ = fw_zip_writer_end(&zip);
     return true;
 }
 

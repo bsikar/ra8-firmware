@@ -13,8 +13,8 @@ const ja = jof.c_abi;
 const k_mz_ok: c_int = 0;
 const k_mz_crc32_init: c_ulong = 0;
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) c_int;
 
 const k_tap_fill_jpeg_body: u8 = 0xAA;
 const k_tap_jpeg_body_len: usize = 32;
@@ -118,7 +118,7 @@ fn internalPngChunk(chunk_type: *const [4]u8, data: ?[*]const u8, len: u32) void
     if (len > 0) {
         @memcpy(p[8..][0..len], data.?[0..len]);
     }
-    const crc: u32 = @truncate(mz_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
+    const crc: u32 = @truncate(fw_deflate_crc32(k_mz_crc32_init, @ptrCast(&p[4]), @as(usize, len) + 4));
     p[8 + len] = @truncate(crc >> k_t_be32_hi_shift);
     p[k_t_chunk_crc_b1 + len] = @truncate((crc >> 16) & k_t_byte_mask);
     p[k_t_chunk_crc_b2 + len] = @truncate((crc >> 8) & k_t_byte_mask);
@@ -181,7 +181,7 @@ fn internalPngBuild(w: u32, h: u32, color_type: u8, with_trns: bool) !void {
 
     const rawn = internalPngFillRaw(w, h, ch, palette);
     var zlen: c_ulong = s_zbuf.len;
-    try testing.expectEqual(k_mz_ok, mz_compress(&s_zbuf, &zlen, &s_raw, @intCast(rawn)));
+    try testing.expectEqual(k_mz_ok, fw_deflate_compress(&s_zbuf, &zlen, &s_raw, @intCast(rawn)));
     const half: u32 = @intCast(zlen / 2);
     internalPngChunk("IDAT", &s_zbuf, half);
     internalPngChunk("IDAT", @ptrCast(&s_zbuf[half]), @as(u32, @intCast(zlen)) - half);

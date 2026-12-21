@@ -8,7 +8,7 @@
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
 
-fn addMinizZigLibrary(
+fn addDeflateZigLibrary(
     b: *std.Build,
     name: []const u8,
     fw_deflate_dep: *std.Build.Dependency,
@@ -80,9 +80,9 @@ pub fn build(b: *std.Build) void {
     const fw_deflate_mod = fw_deflate_dep.module("fw_deflate");
 
     // First-party Zig miniz C-ABI compatibility archives backed by fw_deflate:
-    const miniz_lib = addMinizZigLibrary(b, "miniz", fw_deflate_dep, "miniz_compat_core", target);
-    const miniz_archive_lib = addMinizZigLibrary(b, "miniz_archive", fw_deflate_dep, "miniz_compat_archive", target);
-    const miniz_host_lib = addMinizZigLibrary(b, "miniz_host", fw_deflate_dep, "miniz_compat_archive", target);
+    const miniz_lib = addDeflateZigLibrary(b, "miniz", fw_deflate_dep, "deflate_api", target);
+    const miniz_archive_lib = addDeflateZigLibrary(b, "miniz_archive", fw_deflate_dep, "archive_api", target);
+    const miniz_host_lib = addDeflateZigLibrary(b, "miniz_host", fw_deflate_dep, "archive_api", target);
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(miniz_lib);
         b.installArtifact(miniz_archive_lib);

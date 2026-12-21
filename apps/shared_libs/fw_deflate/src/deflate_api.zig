@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! First-party C ABI implementation of core miniz primitives (`mz_crc32`,
-//! `mz_adler32`, `tinfl_*`, `tdefl_*`, `mz_compress*`) backed entirely by
+//! First-party C ABI implementation of core miniz primitives (`fw_deflate_crc32`,
+//! `fw_deflate_adler32`, `tinfl_*`, `tdefl_*`, `fw_deflate_compress*`) backed entirely by
 //! `fw_deflate` with zero upstream third-party C code (RA8FW-1605).
 
 const std = @import("std");
@@ -16,12 +16,12 @@ const Deflater = fw_deflate.deflate.Deflater;
 
 // ---- Error / status constants matching miniz -------------------------
 
-pub const MZ_FALSE: c_int = 0;
-pub const MZ_TRUE: c_int = 1;
-pub const MZ_OK: c_int = 0;
-pub const MZ_MEM_ERROR: c_int = -4;
-pub const MZ_BUF_ERROR: c_int = -5;
-pub const MZ_PARAM_ERROR: c_int = -10000;
+pub const MZ_FALSE: i32 = 0;
+pub const MZ_TRUE: i32 = 1;
+pub const MZ_OK: i32 = 0;
+pub const MZ_MEM_ERROR: i32 = -4;
+pub const MZ_BUF_ERROR: i32 = -5;
+pub const MZ_PARAM_ERROR: i32 = -10000;
 
 pub const TINFL_FLAG_PARSE_ZLIB_HEADER: u32 = 1;
 pub const TINFL_FLAG_HAS_MORE_INPUT: u32 = 2;
@@ -37,8 +37,8 @@ pub const TINFL_STATUS_DONE: i32 = 0;
 pub const TINFL_STATUS_NEEDS_MORE_INPUT: i32 = 1;
 pub const TINFL_STATUS_HAS_MORE_OUTPUT: i32 = 2;
 
-pub const TDEFL_WRITE_ZLIB_HEADER: c_int = 0x01000;
-pub const TDEFL_FORCE_ALL_RAW_BLOCKS: c_int = 0x80000;
+pub const TDEFL_WRITE_ZLIB_HEADER: i32 = 0x01000;
+pub const TDEFL_FORCE_ALL_RAW_BLOCKS: i32 = 0x80000;
 
 pub const TDEFL_STATUS_BAD_PARAM: i32 = -2;
 pub const TDEFL_STATUS_PUT_BUF_FAILED: i32 = -1;
@@ -51,9 +51,9 @@ pub const TDEFL_FULL_FLUSH: i32 = 3;
 pub const TDEFL_FINISH: i32 = 4;
 
 const is_arm_short_enums = builtin.target.cpu.arch.isArm() and builtin.os.tag == .freestanding;
-pub const tdefl_status_t = if (is_arm_short_enums) i8 else c_int;
-pub const tdefl_flush_t = if (is_arm_short_enums) u8 else c_int;
-pub const TdeflPutBufFn = *const fn (?*const anyopaque, c_int, ?*anyopaque) callconv(.c) c_int;
+pub const tdefl_status_t = if (is_arm_short_enums) i8 else i32;
+pub const tdefl_flush_t = if (is_arm_short_enums) u8 else i32;
+pub const TdeflPutBufFn = *const fn (?*const anyopaque, i32, ?*anyopaque) callconv(.c) i32;
 
 // ---- Host libc heap helpers (disabled on freestanding firmware) ------------
 
@@ -77,13 +77,13 @@ pub fn hostRealloc(ptr: ?*anyopaque, size: usize) ?*anyopaque {
     return std.c.realloc(ptr, size);
 }
 
-pub export fn mz_free(p: ?*anyopaque) callconv(.c) void {
+pub export fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void {
     hostFree(p);
 }
 
 // ---- Checksums -------------------------------------------------------------
 
-pub export fn mz_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
+pub export fn fw_deflate_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
     const p = ptr orelse return 1;
     var acc = Adler32{
         .s1 = @truncate(adler & 0xFFFF),
@@ -94,7 +94,7 @@ pub export fn mz_adler32(adler: c_ulong, ptr: ?[*]const u8, buf_len: usize) call
     return @intCast(acc.final());
 }
 
-pub export fn mz_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
+pub export fn fw_deflate_crc32(crc: c_ulong, ptr: ?[*]const u8, buf_len: usize) callconv(.c) c_ulong {
     const p = ptr orelse return 0;
     var acc = Crc32{ .state = @as(u32, @truncate(crc)) ^ 0xFFFF_FFFF };
     acc.update(p[0..buf_len]);
@@ -126,7 +126,7 @@ comptime {
     }
 }
 
-pub export fn tinfl_decompress(
+pub export fn fw_inflate_step(
     r: ?*anyopaque,
     in_buf_next: ?[*]const u8,
     in_buf_size: ?*usize,
@@ -252,12 +252,12 @@ pub export fn tinfl_decompress(
 
 var s_mem_decomp_storage: [k_tinfl_total_bytes]u8 align(8) = @splat(0);
 
-pub export fn tinfl_decompress_mem_to_mem(
+pub export fn fw_inflate_mem(
     out_buf: ?*anyopaque,
     out_buf_len: usize,
     src_buf: ?*const anyopaque,
     src_buf_len: usize,
-    flags: c_int,
+    flags: i32,
 ) callconv(.c) usize {
     const out_ptr = out_buf orelse return TINFL_DECOMPRESS_MEM_TO_MEM_FAILED;
     const src_ptr = src_buf orelse return TINFL_DECOMPRESS_MEM_TO_MEM_FAILED;
@@ -268,7 +268,7 @@ pub export fn tinfl_decompress_mem_to_mem(
     var in_sz: usize = src_buf_len;
     var out_sz: usize = out_buf_len;
     const f: u32 = (@as(u32, @bitCast(flags)) & ~TINFL_FLAG_HAS_MORE_INPUT) | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
-    const status = tinfl_decompress(
+    const status = fw_inflate_step(
         &s_mem_decomp_storage,
         @ptrCast(src_ptr),
         &in_sz,
@@ -281,7 +281,7 @@ pub export fn tinfl_decompress_mem_to_mem(
     return out_sz;
 }
 
-// ---- tdefl & mz_compress ---------------------------------------------------
+// ---- tdefl & fw_deflate_compress ---------------------------------------------------
 
 const k_tdefl_total_bytes: usize = 229376;
 const k_tdefl_emit_cap: usize = 36 * 1024;
@@ -293,7 +293,7 @@ pub const CompatDeflater = struct {
     pending_len: usize = 0,
     put_buf_func: ?TdeflPutBufFn = null,
     put_buf_user: ?*anyopaque = null,
-    flags: c_int = 0,
+    flags: i32 = 0,
     opts: fw_deflate.deflate.Options = .{},
     adler: Adler32 = .{},
     zlib_hdr_written: bool = false,
@@ -309,7 +309,7 @@ comptime {
     }
 }
 
-fn optsFromFlags(flags: c_int) fw_deflate.deflate.Options {
+fn optsFromFlags(flags: i32) fw_deflate.deflate.Options {
     const probes = flags & 0x0FFF;
     const level: fw_deflate.deflate.Level = if (probes == 0)
         .store
@@ -326,7 +326,7 @@ fn optsFromFlags(flags: c_int) fw_deflate.deflate.Options {
     return .{ .level = level, .block_mode = block_mode };
 }
 
-fn optsFromLevel(level: c_int) fw_deflate.deflate.Options {
+fn optsFromLevel(level: i32) fw_deflate.deflate.Options {
     if (level == 0) return .{ .level = .store, .block_mode = .stored_only };
     if (level < 0) return .{ .level = .default };
     if (level <= 3) return .{ .level = .fast };
@@ -364,11 +364,11 @@ fn writeZlibHeaderBytes(opts: fw_deflate.deflate.Options) [2]u8 {
     return .{ cmf, (flevel << 6) | fcheck };
 }
 
-pub export fn tdefl_init(
+pub export fn fw_deflate_init(
     d: ?*anyopaque,
     put_buf_func: ?TdeflPutBufFn,
     put_buf_user: ?*anyopaque,
-    flags: c_int,
+    flags: i32,
 ) callconv(.c) tdefl_status_t {
     const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
     const c: *CompatDeflater = @ptrCast(@alignCast(raw));
@@ -385,7 +385,7 @@ pub export fn tdefl_init(
     return TDEFL_STATUS_OKAY;
 }
 
-pub export fn tdefl_compress_buffer(
+pub export fn fw_deflate_buffer(
     d: ?*anyopaque,
     in_buf: ?*const anyopaque,
     in_buf_size: usize,
@@ -418,7 +418,7 @@ pub export fn tdefl_compress_buffer(
                         return TDEFL_STATUS_PUT_BUF_FAILED;
                     }
                 } else {
-                    // Unbuffered caller uses tdefl_compress directly.
+                    // Unbuffered caller uses fw_deflate_step directly.
                     return TDEFL_STATUS_BAD_PARAM;
                 }
             }
@@ -451,7 +451,7 @@ pub export fn tdefl_compress_buffer(
     return TDEFL_STATUS_OKAY;
 }
 
-pub export fn tdefl_compress(
+pub export fn fw_deflate_step(
     d: ?*anyopaque,
     in_buf: ?*const anyopaque,
     in_buf_size: ?*usize,
@@ -467,7 +467,7 @@ pub export fn tdefl_compress(
     if (c.put_buf_func != null) {
         const in_len = in_sz_ptr.*;
         out_sz_ptr.* = 0;
-        const st = tdefl_compress_buffer(raw, in_buf, in_len, flush);
+        const st = fw_deflate_buffer(raw, in_buf, in_len, flush);
         if (st < 0) in_sz_ptr.* = 0;
         return st;
     }
@@ -547,12 +547,12 @@ pub export fn tdefl_compress(
     return TDEFL_STATUS_OKAY;
 }
 
-pub export fn tdefl_compress_mem_to_mem(
+pub export fn fw_deflate_mem(
     out_buf: ?*anyopaque,
     out_buf_len: usize,
     src_buf: ?*const anyopaque,
     src_buf_len: usize,
-    flags: c_int,
+    flags: i32,
 ) callconv(.c) usize {
     const out_ptr: [*]u8 = @ptrCast(out_buf orelse return 0);
     const src_ptr: [*]const u8 = @ptrCast(src_buf orelse return 0);
@@ -567,14 +567,14 @@ pub export fn tdefl_compress_mem_to_mem(
     return d.compress(src_ptr[0..src_buf_len], out_ptr[0..out_buf_len], opts) catch 0;
 }
 
-pub export fn tdefl_create_comp_flags_from_zip_params(
-    level: c_int,
-    window_bits: c_int,
-    strategy: c_int,
-) callconv(.c) c_uint {
+pub export fn fw_deflate_zip_flags(
+    level: i32,
+    window_bits: i32,
+    strategy: i32,
+) callconv(.c) u32 {
     _ = strategy;
     const opts = optsFromLevel(level);
-    var flags: c_int = switch (opts.level) {
+    var flags: i32 = switch (opts.level) {
         .store => 0,
         .fast => 8,
         .default => 128,
@@ -584,13 +584,13 @@ pub export fn tdefl_create_comp_flags_from_zip_params(
     return @intCast(flags);
 }
 
-pub export fn mz_compress2(
+pub export fn fw_deflate_compress2(
     dest: ?[*]u8,
     dest_len: ?*c_ulong,
     source: ?[*]const u8,
     source_len: c_ulong,
-    level: c_int,
-) callconv(.c) c_int {
+    level: i32,
+) callconv(.c) i32 {
     const d_ptr = dest orelse return MZ_PARAM_ERROR;
     const dlen_ptr = dest_len orelse return MZ_PARAM_ERROR;
     const s_ptr = source orelse if (source_len == 0) @as([*]const u8, &.{}) else return MZ_PARAM_ERROR;
@@ -611,11 +611,11 @@ pub export fn mz_compress2(
     return MZ_OK;
 }
 
-pub export fn mz_compress(
+pub export fn fw_deflate_compress(
     dest: ?[*]u8,
     dest_len: ?*c_ulong,
     source: ?[*]const u8,
     source_len: c_ulong,
-) callconv(.c) c_int {
-    return mz_compress2(dest, dest_len, source, source_len, 6);
+) callconv(.c) i32 {
+    return fw_deflate_compress2(dest, dest_len, source, source_len, 6);
 }
