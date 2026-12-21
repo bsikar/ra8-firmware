@@ -129,8 +129,7 @@ pub fn build(b: *std.Build) void {
         const miniz_host_lib = compress_dep.artifact("miniz_host");
         const compress_lib = compress_dep.artifact("fw_compress");
         const rabook_compile_lib = rabook_compile_dep.artifact("fw_rabook_compile");
-        const stb_image_lib = reflow_dep.artifact("stb_image");
-        const stb_truetype_lib = reflow_dep.artifact("stb_truetype");
+        const fw_ttf_font_api_lib = reflow_dep.artifact("fw_ttf_font_api");
         const webp_lib = webp_dep.artifact("fw_webp");
 
         const TestCase = struct {
@@ -179,8 +178,7 @@ pub fn build(b: *std.Build) void {
                 mod.linkLibrary(book_lib);
                 mod.linkLibrary(xml_lib);
                 mod.linkLibrary(reflow_lib);
-                mod.linkLibrary(stb_image_lib);
-                mod.linkLibrary(stb_truetype_lib);
+                mod.linkLibrary(fw_ttf_font_api_lib);
                 mod.linkLibrary(compress_lib);
                 mod.linkLibrary(webp_lib);
                 mod.linkLibrary(jpeg_lib);

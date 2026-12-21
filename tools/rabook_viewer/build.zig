@@ -47,8 +47,7 @@ fn linkZigLibs(
     mod.linkLibrary(longstrip_lib);
     mod.linkLibrary(jof_lib);
     mod.linkLibrary(webp_lib);
-    mod.linkLibrary(reflow_dep.artifact("stb_image"));
-    mod.linkLibrary(reflow_dep.artifact("stb_truetype_arena"));
+    mod.linkLibrary(reflow_dep.artifact("fw_ttf_arena_api"));
     mod.linkLibrary(imgdec_lib);
     mod.linkLibrary(gfx_lib);
     mod.linkLibrary(jpeg_lib);
