@@ -139,3 +139,155 @@ pub const abi = struct {
         out_len: ?*u32,
     ) callconv(.c) Err;
 };
+
+pub const netif = struct {
+    pub fn send(iface: *const Netif, frame: []const u8) Err {
+        return abi.ra8_io_netif_send(iface, frame.ptr, @intCast(frame.len));
+    }
+
+    pub fn poll(iface: *const Netif, out_buf: []u8, inout_len: *u16) Err {
+        return abi.ra8_io_netif_poll(iface, out_buf.ptr, inout_len);
+    }
+};
+
+pub const stream = struct {
+    pub fn write(s: *Stream, buf: []const u8, out_written: ?*u32) Err {
+        return abi.ra8_io_stream_write(s, buf.ptr, @intCast(buf.len), out_written);
+    }
+
+    pub fn flush(s: *Stream) Err {
+        return abi.ra8_io_stream_flush(s);
+    }
+
+    pub fn uartInit(s: *Stream, state: *StreamUartState, channel: u8) Err {
+        return abi.ra8_io_stream_uart_init(s, state, channel);
+    }
+
+    pub fn usbcdcInit(s: *Stream, state: *StreamUsbcdcState, ep_addr: u8) Err {
+        return abi.ra8_io_stream_usbcdc_init(s, state, ep_addr);
+    }
+};
+
+pub const blockdev = struct {
+    pub fn read(bd: *const Blockdev, lba: u32, count: u32, buf: []u8) Err {
+        return abi.ra8_io_blockdev_read(bd, lba, count, buf.ptr);
+    }
+
+    pub fn write(bd: *const Blockdev, lba: u32, count: u32, buf: []const u8) Err {
+        return abi.ra8_io_blockdev_write(bd, lba, count, buf.ptr);
+    }
+
+    pub fn erase(bd: *const Blockdev, lba: u32, count: u32) Err {
+        return abi.ra8_io_blockdev_erase(bd, lba, count);
+    }
+
+    pub fn sync(bd: *const Blockdev) Err {
+        return abi.ra8_io_blockdev_sync(bd);
+    }
+
+    pub fn getCaps(bd: *const Blockdev, out: *BlockdevCaps) Err {
+        return abi.ra8_io_blockdev_get_caps(bd, out);
+    }
+
+    pub fn ramInit(bd: *Blockdev, state: *BlockdevRamState, storage: []u8, block_count: u32, read_only: bool) Err {
+        return abi.ra8_io_blockdev_ram_init(bd, state, storage.ptr, block_count, read_only);
+    }
+
+    pub fn asFsBackend(bd: *const Blockdev, out: *anyopaque) Err {
+        return abi.ra8_io_blockdev_as_fs_backend(bd, out);
+    }
+};
+
+pub const vfs = struct {
+    pub fn init() Err {
+        return abi.ra8_io_vfs_init();
+    }
+
+    pub fn mount(name: [*:0]const u8, m: *anyopaque) Err {
+        return abi.ra8_io_vfs_mount(name, m);
+    }
+
+    pub fn open(path: [*:0]const u8, mode: i32, out_file: *?*anyopaque) Err {
+        return abi.ra8_io_vfs_open(path, mode, out_file);
+    }
+
+    pub fn stat(path: [*:0]const u8, out: *VfsStat) Err {
+        return abi.ra8_io_vfs_stat(path, out);
+    }
+
+    pub fn rename(old_path: [*:0]const u8, new_path: [*:0]const u8) Err {
+        return abi.ra8_io_vfs_rename(old_path, new_path);
+    }
+
+    pub fn mkdir(path: [*:0]const u8) Err {
+        return abi.ra8_io_vfs_mkdir(path);
+    }
+
+    pub fn unlink(path: [*:0]const u8) Err {
+        return abi.ra8_io_vfs_unlink(path);
+    }
+
+    pub fn rmdir(path: [*:0]const u8) Err {
+        return abi.ra8_io_vfs_rmdir(path);
+    }
+
+    pub fn listdir(
+        path: [*:0]const u8,
+        cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void,
+        ctx: ?*anyopaque,
+    ) Err {
+        return abi.ra8_io_vfs_listdir(path, cb, ctx);
+    }
+
+    pub fn freeSpace(name: [*:0]const u8, out: *anyopaque) Err {
+        return abi.ra8_io_vfs_free_space(name, out);
+    }
+
+    pub fn dirOpen(path: [*:0]const u8, directory: *anyopaque, workspace: []u8) Err {
+        return abi.ra8_io_vfs_dir_open(path, directory, workspace.ptr, @intCast(workspace.len));
+    }
+
+    pub fn dirNext(directory: *anyopaque, out: *anyopaque, out_entry: *bool) Err {
+        return abi.ra8_io_vfs_dir_next(directory, out, out_entry);
+    }
+
+    pub fn dirClose(directory: *anyopaque) Err {
+        return abi.ra8_io_vfs_dir_close(directory);
+    }
+};
+
+pub const compress = struct {
+    pub fn write(path: [*:0]const u8, src: []const u8, scratch: []u8, blob_buf: []u8, out_blob_len: *u32) Err {
+        return abi.ra8_vfs_compress_write(
+            path,
+            src.ptr,
+            @intCast(src.len),
+            scratch.ptr,
+            @intCast(scratch.len),
+            blob_buf.ptr,
+            @intCast(blob_buf.len),
+            out_blob_len,
+        );
+    }
+
+    pub fn read(path: [*:0]const u8, blob_buf: []u8, out: []u8, out_len: *u32) Err {
+        return abi.ra8_vfs_compress_read(
+            path,
+            blob_buf.ptr,
+            @intCast(blob_buf.len),
+            out.ptr,
+            @intCast(out.len),
+            out_len,
+        );
+    }
+};
+
+test "ra8_io facade exposes typed namespaces" {
+    const std = @import("std");
+    try std.testing.expect(@hasDecl(netif, "send"));
+    try std.testing.expect(@hasDecl(stream, "write"));
+    try std.testing.expect(@hasDecl(blockdev, "read"));
+    try std.testing.expect(@hasDecl(vfs, "open"));
+    try std.testing.expect(@hasDecl(compress, "read"));
+    try std.testing.expectEqual(@as(u16, 512), block_bytes);
+}
