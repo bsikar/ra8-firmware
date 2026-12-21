@@ -49,7 +49,6 @@ NON_ZIG_SUFFIXES: tuple[str, ...] = (".c", ".h", ".cc", ".cpp", ".m", ".rs", ".g
 EXCLUDED_PREFIXES: tuple[str, ...] = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "tools/ra8_emulator/",
 )
 EXCLUDED_DIR_NAMES: frozenset[str] = frozenset({"third_party", "vendor", "external"})
 EXTRA_BUILD_DIR_NAMES: frozenset[str] = frozenset({"zig-out", "zig-pkg"})

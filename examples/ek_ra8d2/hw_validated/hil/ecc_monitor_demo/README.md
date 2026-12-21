@@ -15,7 +15,7 @@ and the stack in the first 1 MiB (banks 0-1), and the upper banks are unused.
 The `on_error` action stays NMI, but nothing injects an error here so it never
 fires.
 
-`tools/ra8_emulator` shadows the SRAM ECC control window but does not model ECC
+`ra8_emulator` shadows the SRAM ECC control window but does not model ECC
 itself, so the bring-up and the round-trip run off-target while the actual
 error-detection path cannot. Confirming that a real 1-bit flip latches
 `SRAMESR` (corrected) and that a 2-bit flip drives the NMI needs an error source

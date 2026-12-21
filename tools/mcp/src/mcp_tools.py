@@ -92,7 +92,7 @@ def tool_app_info(args: dict[str, Any]) -> str:
         "",
         "build:    just apps::build " + app["id"],
         "flash:    just apps::hardware::flash " + app["id"] + "   (local J-Link)",
-        "run on the emulator: just apps::emulator::run " + app["id"] + "     (tools/ra8_emulator)",
+        "run on the emulator: just apps::emulator::run " + app["id"] + "     (bsikar/ra8-emulator)",
     ]
     readme = app_dir / "README.md"
     if readme.is_file():

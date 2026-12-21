@@ -24,7 +24,7 @@ const max_baud: i64 = 4_000_000;
 pub const EmulatorResolved = struct {
     commit: []const u8,
     custom_commit: bool,
-    submodule_commit: []const u8,
+    pinned_commit: []const u8,
     force_recompile: bool,
     cache_url: []const u8,
 };
@@ -382,25 +382,10 @@ pub fn resolveBoardHil(
     };
 }
 
-pub fn readSubmoduleCommit(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8) ![]const u8 {
-    const commands = [_][]const []const u8{
-        &.{ "git", "-C", repo_root, "ls-tree", "HEAD", "tools/ra8_emulator" },
-        &.{ "git", "-C", repo_root, "ls-files", "--stage", "tools/ra8_emulator" },
-    };
-    for (commands) |argv| {
-        const res = fs_util.runCmd(alloc, io, argv, null) catch continue;
-        if (res.term == .exited and res.term.exited == 0) {
-            var it = std.mem.tokenizeAny(u8, res.stdout, " \t\r\n");
-            while (it.next()) |tok| {
-                if (isHexStr(tok, 40)) {
-                    const out = try alloc.dupe(u8, tok);
-                    for (out) |*c| c.* = std.ascii.toLower(c.*);
-                    return out;
-                }
-            }
-        }
-    }
-    return error.SubmoduleCommitUnavailable;
+fn dupeLower(alloc: std.mem.Allocator, s: []const u8) ![]u8 {
+    const out = try alloc.dupe(u8, s);
+    for (out) |*c| c.* = std.ascii.toLower(c.*);
+    return out;
 }
 
 pub fn resolveEmulator(
@@ -412,19 +397,25 @@ pub fn resolveEmulator(
     force_ovr: ?[]const u8,
     cache_ovr: ?[]const u8,
 ) !EmulatorResolved {
+    _ = repo_root;
     const cfg_text = try fs_util.readFileAlloc(alloc, io, config_path, 1024 * 1024);
     const parsed = try std.json.parseFromSlice(std.json.Value, alloc, cfg_text, .{});
-    const emu = parsed.value.object.get("emulator").?.object;
-    const sub_commit = try readSubmoduleCommit(alloc, io, repo_root);
+    const emu_val = parsed.value.object.get("emulator") orelse return error.MissingEmulatorConfig;
+    if (emu_val != .object) return error.InvalidEmulatorConfig;
+    const emu = emu_val.object;
+    const commit_val = emu.get("commit") orelse return error.InvalidEmulatorCommit;
+    if (commit_val != .string or !isHexStr(commit_val.string, 40)) return error.InvalidEmulatorCommit;
+    const pinned_commit = try dupeLower(alloc, commit_val.string);
 
-    var eff_commit: ?[]const u8 = if (emu.get("commit")) |cv| (if (cv == .string) cv.string else null) else null;
+    var target_commit: []const u8 = pinned_commit;
     if (commit_ovr) |co| {
-        if (co.len > 0) {
-            if (std.ascii.eqlIgnoreCase(co, "submodule")) {
-                eff_commit = null;
+        const trimmed = std.mem.trim(u8, co, " \t\r\n");
+        if (trimmed.len > 0) {
+            if (std.ascii.eqlIgnoreCase(trimmed, "submodule")) {
+                target_commit = pinned_commit;
             } else {
-                if (!isHexStr(co, 40)) return error.InvalidCommitOverride;
-                eff_commit = co;
+                if (!isHexStr(trimmed, 40)) return error.InvalidCommitOverride;
+                target_commit = try dupeLower(alloc, trimmed);
             }
         }
     }
@@ -436,11 +427,10 @@ pub fn resolveEmulator(
     if (cache_ovr) |cu| {
         if (cu.len > 0) cache_url = cu;
     }
-    const target_commit = eff_commit orelse sub_commit;
     return .{
         .commit = target_commit,
-        .custom_commit = eff_commit != null and !std.mem.eql(u8, eff_commit.?, sub_commit),
-        .submodule_commit = sub_commit,
+        .custom_commit = !std.mem.eql(u8, target_commit, pinned_commit),
+        .pinned_commit = pinned_commit,
         .force_recompile = force_recomp,
         .cache_url = cache_url,
     };
@@ -503,8 +493,8 @@ pub fn run(
         };
         try stdout.writeAll("{\n  \"commit\": ");
         try fs_util.writeJsonString(stdout, res.commit);
-        try stdout.print(",\n  \"custom_commit\": {s},\n  \"submodule_commit\": ", .{if (res.custom_commit) "true" else "false"});
-        try fs_util.writeJsonString(stdout, res.submodule_commit);
+        try stdout.print(",\n  \"custom_commit\": {s},\n  \"pinned_commit\": ", .{if (res.custom_commit) "true" else "false"});
+        try fs_util.writeJsonString(stdout, res.pinned_commit);
         try stdout.print(",\n  \"force_recompile\": {s},\n  \"cache_url\": ", .{if (res.force_recompile) "true" else "false"});
         try fs_util.writeJsonString(stdout, res.cache_url);
         try stdout.writeAll("\n}\n");

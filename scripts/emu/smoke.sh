@@ -5,7 +5,7 @@
 # scripts/emu/smoke.sh -- boot each display/peripheral example on the board
 # emulator and assert it runs to its budget without faulting.
 #
-# For every app it builds the firmware .elf and runs tools/ra8_emulator headlessly,
+# For every app it builds the firmware .elf and runs ra8_emulator headlessly,
 # checking that no fault / BKPT occurred, the run finished cleanly, and the final
 # PC is not parked in a halt loop. For display apps in $render_assert_apps it
 # also captures panel frames via --frames-out and checks distinct pixel colors
@@ -19,9 +19,6 @@ export LC_ALL=C
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
-# shellcheck disable=SC2034  # documented in sibling sourced headers
-emu_dir="$ROOT/tools/ra8_emulator"
-
 # shellcheck source=scripts/lib/parallelism.sh
 . "$ROOT/scripts/lib/parallelism.sh"
 
@@ -499,7 +496,7 @@ if [ -n "${RA8_EMULATOR:-}" ]; then
   emu="$RA8_EMULATOR"
   echo "ra8_emulator smoke: using prebuilt RA8_EMULATOR -> $emu"
 else
-  emu="$("$ROOT/scripts/emu/resolve_emulator.sh")"
+  emu="$(/bin/bash -p "$ROOT/scripts/emu/resolve_emulator.sh")"
   export RA8_EMULATOR="$emu"
   echo "ra8_emulator smoke: resolved RA8_EMULATOR -> $emu"
 fi

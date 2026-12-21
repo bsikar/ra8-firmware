@@ -10,7 +10,7 @@ paired example applications exercising the same Zig library ABI.
 
 A paired example proves that one pure-Zig library (`libs/<lib>/src/`)
 delivers identical behavior across peer firmware clients on the EK-RA8D2 bench
-and in headless emulation (`tools/ra8_emulator`).
+and in headless emulation (`ra8_emulator`).
 Both clients execute the exact same canonical behavior vectors rather than
 maintaining separate test suites.
 
@@ -154,6 +154,6 @@ its UART/RTT/J-Link check.
   - Include a failure marker covered by `HIL_EXPECT_NEGATIVE` so failing builds
     fail immediately instead of timing out.
 - **Emulator parity**: before bench promotion into `hw_validated/hil/`, run the
-  built ELF binaries through `tools/ra8_emulator` (`scripts/emu/eil_all.sh`
+  built ELF binaries through `ra8_emulator` (`scripts/emu/eil_all.sh`
   for validated HIL apps) to verify the `HIL_EXPECT` line is emitted cleanly on
   SCI8 with zero negative matches or CPU faults.

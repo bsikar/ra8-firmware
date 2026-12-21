@@ -12,7 +12,7 @@
 # The classifier is HONEST by construction:
 #
 #   * The emulator build is hard-checked (`zig build` + executable binary at
-#     tools/ra8_emulator/zig-out/bin/ra8_emulator) before any app is judged.
+#     scripts/emu/resolve_emulator.sh) before any app is judged.
 #   * Two-image TrustZone apps link a separate Non-Secure executable
 #     (`<app>_ns.elf`) booted with `--ns <ns-elf>`. Dual-core apps with a
 #     separate Cortex-M33 executable (`<app>_cpu1.elf`) are booted with
@@ -51,7 +51,6 @@ cd "$ROOT" || exit 1
 # shellcheck source=scripts/lib/parallelism.sh
 . "$ROOT/scripts/lib/parallelism.sh"
 
-emu_dir="$ROOT/tools/ra8_emulator"
 report="$ROOT/build/ra8_emulator_matrix.txt"
 mkdir -p "$ROOT/build"
 
@@ -285,23 +284,16 @@ fi
 . "$ROOT/scripts/builders/find_tools.sh"
 ra8_find_tools_activate
 
-# -- Locate or build the Zig ra8_emulator binary, and HARD-CHECK it. ----------
-emu_build_log="$ROOT/build/ra8_emulator_matrix_emu_build.log"
+# -- Locate or resolve the Zig ra8_emulator binary, and HARD-CHECK it. --------
 if [ -n "${RA8_EMULATOR:-}" ]; then
   emu="$RA8_EMULATOR"
   log "using prebuilt RA8_EMULATOR -> $emu"
 else
-  if [ ! -f "$emu_dir/build.zig" ]; then
-    echo "FATAL: tools/ra8_emulator is a submodule (bsikar/ra8-emulator) and is not checked out." >&2
-    echo "       Run 'git submodule update --init tools/ra8_emulator' and retry." >&2
+  emu="$(/bin/bash -p "$ROOT/scripts/emu/resolve_emulator.sh")" || {
+    echo "FATAL: scripts/emu/resolve_emulator.sh failed to resolve ra8_emulator" >&2
     exit 2
-  fi
-  log "building the emulator with zig build ..."
-  if ! (cd "$emu_dir" && zig build -Doptimize=ReleaseFast) >"$emu_build_log" 2>&1; then
-    echo "FATAL: ra8_emulator zig build failed (see $emu_build_log)" >&2
-    exit 2
-  fi
-  emu="$emu_dir/zig-out/bin/ra8_emulator"
+  }
+  log "resolved RA8_EMULATOR -> $emu"
 fi
 if [ ! -x "$emu" ]; then
   echo "FATAL: ra8_emulator binary missing or not executable: $emu" >&2
