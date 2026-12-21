@@ -28,7 +28,7 @@
             "-DRA8_USB_POLLED_ONLY",
         },
         .zig_archives = .{
-            .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_compat" },
+            .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" },
             .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
             .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
         },
@@ -43,7 +43,7 @@
             "libs/ra8_board_ek_ra8d2/inc",
         },
         .system_include_dirs = .{},
-        .uses = "rtos_tx_compat",
+        .uses = "fw_rtos",
         .stack_bytes = 2200,
         .link_flags = .{"-nostartfiles"},
     },

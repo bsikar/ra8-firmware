@@ -11,7 +11,7 @@ const rt = @import("app_runtime");
 const api = rt.api;
 const appimg_pack = rt.appimg_pack;
 const pkg = rt.package_v3;
-const sabi = rt.syscall_compat;
+const sabi = rt.syscall_abi;
 
 const Ed25519 = std.crypto.sign.Ed25519;
 

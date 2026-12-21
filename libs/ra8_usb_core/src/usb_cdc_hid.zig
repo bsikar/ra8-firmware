@@ -4,11 +4,11 @@
 //! USBX CDC-ACM and HID device class compatibility implementations.
 
 const std = @import("std");
-const t = @import("ux_compat_types");
-const dev = @import("ux_compat_device.zig");
-const sys = @import("ux_compat_system.zig");
+const t = @import("usb_types");
+const dev = @import("usb_device.zig");
+const sys = @import("usb_system.zig");
 
-const k_max_pkt: c_ulong = 64;
+const k_max_pkt: usize = 64;
 
 const CdcInstance = struct {
     in_use: bool = false,
@@ -59,7 +59,7 @@ fn findEndpoints(
     }
 }
 
-pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) c_uint {
+pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
@@ -139,9 +139,9 @@ pub export fn _ux_device_class_cdc_acm_entry(command: ?*t.UxSlaveClassCommand) c
 pub export fn _ux_device_class_cdc_acm_read(
     cdc_acm: ?*CdcInstance,
     buffer: ?[*]u8,
-    requested_length: c_ulong,
-    actual_length: ?*c_ulong,
-) callconv(.c) c_uint {
+    requested_length: usize,
+    actual_length: ?*usize,
+) callconv(.c) u32 {
     const inst = cdc_acm orelse return t.UX_ERROR;
     const ep = inst.ep_out orelse return t.UX_ERROR;
     const tr = &ep.ux_slave_endpoint_transfer_request;
@@ -156,9 +156,9 @@ pub export fn _ux_device_class_cdc_acm_read(
 pub export fn _ux_device_class_cdc_acm_write(
     cdc_acm: ?*CdcInstance,
     buffer: ?[*]u8,
-    requested_length: c_ulong,
-    actual_length: ?*c_ulong,
-) callconv(.c) c_uint {
+    requested_length: usize,
+    actual_length: ?*usize,
+) callconv(.c) u32 {
     const inst = cdc_acm orelse return t.UX_ERROR;
     const ep = inst.ep_in orelse return t.UX_ERROR;
     const tr = &ep.ux_slave_endpoint_transfer_request;
@@ -170,7 +170,7 @@ pub export fn _ux_device_class_cdc_acm_write(
     return rc;
 }
 
-pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) c_uint {
+pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callconv(.c) u32 {
     const cmd = command orelse return t.UX_ERROR;
     switch (cmd.ux_slave_class_command_request) {
         t.UX_SLAVE_CLASS_COMMAND_INITIALIZE => {
@@ -260,7 +260,7 @@ pub export fn _ux_device_class_hid_entry(command: ?*t.UxSlaveClassCommand) callc
 pub export fn _ux_device_class_hid_event_set(
     hid: ?*HidInstance,
     hid_event: ?*const t.UxSlaveClassHidEvent,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     const inst = hid orelse return t.UX_ERROR;
     const ev = hid_event orelse return t.UX_ERROR;
     const ep = inst.ep_in orelse return t.UX_ERROR;

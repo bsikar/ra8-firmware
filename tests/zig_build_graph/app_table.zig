@@ -473,7 +473,7 @@ pub const cross_apps = [_]CrossApp{
             // C carries RA8_PERIPH_NS_ALIAS, so its HAL view must sit at the
             // IDAU bit[28]=1 alias, and usb_pal stays the default archive.
             .zig_archives = &.{
-                .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_compat" },
+                .{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" },
                 .{ .dep = "ra8_usb_pal", .artifact = "ra8_usb_pal" },
                 .{ .dep = "ra8_hal", .artifact = "ra8_hal", .periph_ns_alias = true },
             },
@@ -694,7 +694,7 @@ pub const cross_apps = [_]CrossApp{
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
-        .uses = &.{ "rtos_tx_compat", "usbx" },
+        .uses = &.{ "fw_rtos", "usbx" },
         .threadx_heap = "SDRAM",
         .stack_bytes = 4000,
     },

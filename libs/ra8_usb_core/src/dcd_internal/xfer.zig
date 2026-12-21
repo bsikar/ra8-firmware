@@ -9,7 +9,7 @@ const fw_core = state.fw_core;
 const ra8_hal = state.ra8_hal;
 const ux = state.ux;
 
-fn ep0Transfer(tr: *ux.UxSlaveTransfer) c_uint {
+fn ep0Transfer(tr: *ux.UxSlaveTransfer) u32 {
     if (tr.ux_slave_transfer_request_in_transfer_length != 0 and
         tr.ux_slave_transfer_request_data_pointer != null)
     {
@@ -30,8 +30,8 @@ fn ep0Transfer(tr: *ux.UxSlaveTransfer) c_uint {
     return ux.UX_SUCCESS;
 }
 
-fn waitCompletion(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
-    var timeout: c_ulong = tr.ux_slave_transfer_request_timeout;
+fn waitCompletion(tr: *ux.UxSlaveTransfer, pipe: u8) u32 {
+    var timeout: usize = tr.ux_slave_transfer_request_timeout;
     if (timeout == 0) {
         timeout = ux.TX_WAIT_FOREVER;
     }
@@ -50,7 +50,7 @@ fn waitCompletion(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
     return @intCast(tr.ux_slave_transfer_request_completion_code);
 }
 
-fn submitConsumeOrphan(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
+fn submitConsumeOrphan(tr: *ux.UxSlaveTransfer, pipe: u8) u32 {
     const req: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const mps: u16 = state.g_dcd.pipes[pipe].max_pkt;
     const held: u16 = state.g_orphan_len;
@@ -99,7 +99,7 @@ fn fifoUnlock(primask: u32) void {
     }
 }
 
-fn submitInPipe(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
+fn submitInPipe(tr: *ux.UxSlaveTransfer, pipe: u8) u32 {
     const total: u16 = @intCast(tr.ux_slave_transfer_request_requested_length);
     const mps: u16 = state.g_dcd.pipes[pipe].max_pkt;
     const chunk: u16 = if (total > mps) mps else total;
@@ -119,7 +119,7 @@ fn submitInPipe(tr: *ux.UxSlaveTransfer, pipe: u8) c_uint {
     return ux.UX_SUCCESS;
 }
 
-fn submitPipe(tr: *ux.UxSlaveTransfer, pipe: u8, ep_addr: u8) c_uint {
+fn submitPipe(tr: *ux.UxSlaveTransfer, pipe: u8, ep_addr: u8) u32 {
     if ((ep_addr & state.k_ra8_usb_ep_addr_dir_in_bit) != 0) {
         return submitInPipe(tr, pipe);
     }
@@ -136,7 +136,7 @@ fn submitPipe(tr: *ux.UxSlaveTransfer, pipe: u8, ep_addr: u8) c_uint {
 }
 
 /// Dispatch USBX UX_DCD_TRANSFER_REQUEST onto EP0 or a data pipe.
-pub fn transferRequest(tr_opt: ?*ux.UxSlaveTransfer) c_uint {
+pub fn transferRequest(tr_opt: ?*ux.UxSlaveTransfer) u32 {
     state.volInc(u32, &state.g_diag.xfer_req_total);
     const tr = tr_opt orelse {
         state.volInc(u32, &state.g_diag.xfer_req_null_arg);

@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_net_pal = @import("ra8_net_pal");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 
 fn netPalOpen(mac: ?[*]const u8) callconv(.c) u16 {
     const src = mac orelse return fw_core.err.k_ra8_err_null_ptr;

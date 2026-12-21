@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX C-ABI compatibility byte/block pool primitives (`tx_compat`).
+//! ThreadX C-ABI compatibility byte/block pool primitives (`rtos_runtime`).
 
-const root = @import("tx_compat.zig");
+const root = @import("runtime.zig");
 const ChunkHdr = root.ChunkHdr;
 const RA8_MAGIC = root.RA8_MAGIC;
 const TX_BLOCK_POOL_ID = root.TX_BLOCK_POOL_ID;

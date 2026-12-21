@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 
 const k_unbound_ip: u32 = 0;
 const k_default_name = "ra8_ipif";

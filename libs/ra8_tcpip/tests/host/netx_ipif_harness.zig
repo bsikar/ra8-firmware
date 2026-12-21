@@ -7,10 +7,10 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const fw_wifi = @import("fw_wifi");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 
-extern fn printf(fmt: [*:0]const u8, ...) callconv(.c) c_int;
-extern fn fflush(stream: ?*anyopaque) callconv(.c) c_int;
+extern fn printf(fmt: [*:0]const u8, ...) callconv(.c) i32;
+extern fn fflush(stream: ?*anyopaque) callconv(.c) i32;
 extern fn ra8_ipif_dhcp(ipif: ?*nt.Ra8Ipif, out: ?*fw_wifi.Lease) callconv(.c) u16;
 extern var _nx_ip_created_count: nt.ULONG;
 
@@ -38,7 +38,7 @@ fn check(idx: i32, cond: bool, what: [*:0]const u8) void {
 fn dn(tag: [*:0]const u8, ipif: *nt.Ra8Ipif) void {
     _ = nt._tx_thread_sleep(10);
     const e = nt.ra8_ipif_down(ipif);
-    _ = printf("  down %s -> 0x%x, ip_created_count=%lu\n", tag, @as(c_uint, e), _nx_ip_created_count);
+    _ = printf("  down %s -> 0x%x, ip_created_count=%lu\n", tag, @as(u32, e), _nx_ip_created_count);
 }
 
 fn fakeDriver(req_opt: ?*nt.NxIpDriver) callconv(.c) void {

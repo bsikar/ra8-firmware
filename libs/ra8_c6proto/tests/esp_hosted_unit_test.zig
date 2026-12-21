@@ -15,7 +15,7 @@ export fn ra8_log_emit_warn(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) voi
 export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 export fn ra8_log_emit_debug(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
 export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
-export fn ra8_esp_hosted_log_write(_: c_int, _: ?[*:0]const u8, _: ?[*:0]const u8, ...) callconv(.c) void {}
+export fn ra8_esp_hosted_log_write(_: i32, _: ?[*:0]const u8, _: ?[*:0]const u8, ...) callconv(.c) void {}
 export fn priv_ra8_esp_hosted_rtos_pool_init() callconv(.c) u16 {
     return 0;
 }
@@ -63,7 +63,7 @@ export var g_hosted_osi_funcs: [72]?*const anyopaque = @splat(null);
 export var g_h: extern struct { funcs: ?*anyopaque } = .{ .funcs = &g_hosted_osi_funcs };
 const TxShimStub = extern struct {
     ticks: u32,
-    status: [6]c_uint,
+    status: [6]u32,
     armed: [6]bool,
     calls: [6]u32,
     sleeps: u32,

@@ -13,7 +13,7 @@ const dump_cost: usize = 3;
 const digits_max: usize = abi.k_ra8_esp_hosted_fmt_digits_max;
 const default_tag: [*:0]const u8 = "C6LINK";
 
-var log_level: c_int = abi.ESP_LOG_INFO;
+var log_level: i32 = abi.ESP_LOG_INFO;
 
 extern fn priv_ra8_esp_hosted_fmt_vformat(
     out: ?[*]u8,
@@ -22,7 +22,7 @@ extern fn priv_ra8_esp_hosted_fmt_vformat(
     ap: abi.va.CValistParam,
 ) callconv(.c) u32;
 
-fn emitLine(level: c_int, tag: [*:0]const u8, line: [*:0]const u8) void {
+fn emitLine(level: i32, tag: [*:0]const u8, line: [*:0]const u8) void {
     if (level <= abi.ESP_LOG_ERROR) {
         if (comptime abi.RA8_LOG_LEVEL >= abi.RA8_LOG_LEVEL_ERROR) {
             abi.ra8_log_emit_error(tag, line);
@@ -42,12 +42,12 @@ fn emitLine(level: c_int, tag: [*:0]const u8, line: [*:0]const u8) void {
     }
 }
 
-pub export fn priv_ra8_esp_hosted_log_accepts(level: c_int) callconv(.c) bool {
+pub export fn priv_ra8_esp_hosted_log_accepts(level: i32) callconv(.c) bool {
     return (level > abi.ESP_LOG_NONE) and (level <= log_level);
 }
 
 pub export fn priv_ra8_esp_hosted_log_vwrite(
-    level: c_int,
+    level: i32,
     tag: ?[*:0]const u8,
     fmt_opt: ?[*:0]const u8,
     ap_in: abi.va.CValistParam,
@@ -61,7 +61,7 @@ pub export fn priv_ra8_esp_hosted_log_vwrite(
 }
 
 pub export fn ra8_esp_hosted_log_write(
-    level: c_int,
+    level: i32,
     tag: ?[*:0]const u8,
     fmt: ?[*:0]const u8,
     ...,
@@ -72,7 +72,7 @@ pub export fn ra8_esp_hosted_log_write(
 }
 
 pub export fn ra8_esp_hosted_log_hexdump(
-    level: c_int,
+    level: i32,
     tag: ?[*:0]const u8,
     buf_opt: ?*const anyopaque,
     len: u32,
@@ -108,19 +108,19 @@ pub export fn ra8_esp_hosted_log_hexdump(
     emitLine(level, tag orelse default_tag, @ptrCast(&line));
 }
 
-pub export fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: c_int) callconv(.c) void {
+pub export fn ra8_esp_hosted_log_level_set(tag: ?[*:0]const u8, level: i32) callconv(.c) void {
     _ = tag;
     log_level = @max(abi.ESP_LOG_NONE, @min(abi.ESP_LOG_VERBOSE, level));
 }
 
-pub export fn priv_ra8_esp_hosted_log_level_get() callconv(.c) c_int {
+pub export fn priv_ra8_esp_hosted_log_level_get() callconv(.c) i32 {
     return log_level;
 }
 
 pub export fn ra8_esp_hosted_log_fatal(
     tag: ?[*:0]const u8,
     expr: ?[*:0]const u8,
-    code: c_int,
+    code: i32,
 ) callconv(.c) noreturn {
     ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
@@ -145,8 +145,8 @@ pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
         default_tag,
         "%s: pool free %u bytes in %u fragments",
         label orelse "(unnamed)",
-        @as(c_uint, available),
-        @as(c_uint, fragments),
+        @as(u32, available),
+        @as(u32, fragments),
     );
 }
 

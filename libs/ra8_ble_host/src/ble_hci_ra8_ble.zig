@@ -13,15 +13,15 @@ const is_freestanding = builtin.os.tag == .freestanding;
 const EventFn = *const fn (?*anyopaque, u8, [*c]const u8, u8) callconv(.c) void;
 const AclFn = *const fn (?*anyopaque, u16, [*c]const u8, u16) callconv(.c) void;
 
-extern fn ble_transport_alloc_evt(discardable: c_int) callconv(.c) ?*anyopaque;
+extern fn ble_transport_alloc_evt(discardable: i32) callconv(.c) ?*anyopaque;
 extern fn ble_transport_free(buf: ?*anyopaque) callconv(.c) void;
-extern fn ble_transport_to_hs_evt(buf: ?*anyopaque) callconv(.c) c_int;
+extern fn ble_transport_to_hs_evt(buf: ?*anyopaque) callconv(.c) i32;
 extern fn ble_transport_alloc_acl_from_ll() callconv(.c) ?*abi.OsMbuf;
-extern fn ble_transport_to_hs_acl(om: ?*abi.OsMbuf) callconv(.c) c_int;
-extern fn os_mbuf_append(om: ?*abi.OsMbuf, data: ?*const anyopaque, len: u16) callconv(.c) c_int;
-extern fn os_mbuf_copydata(om: ?*const abi.OsMbuf, off: c_int, len: c_int, dst: ?*anyopaque) callconv(.c) c_int;
+extern fn ble_transport_to_hs_acl(om: ?*abi.OsMbuf) callconv(.c) i32;
+extern fn os_mbuf_append(om: ?*abi.OsMbuf, data: ?*const anyopaque, len: u16) callconv(.c) i32;
+extern fn os_mbuf_copydata(om: ?*const abi.OsMbuf, off: i32, len: i32, dst: ?*anyopaque) callconv(.c) i32;
 extern fn os_mbuf_len(om: ?*const abi.OsMbuf) callconv(.c) u16;
-extern fn os_mbuf_free_chain(om: ?*abi.OsMbuf) callconv(.c) c_int;
+extern fn os_mbuf_free_chain(om: ?*abi.OsMbuf) callconv(.c) i32;
 
 extern fn ra8_ble_attach_event_handler(fn_ptr: ?EventFn, ctx: ?*anyopaque) callconv(.c) abi.ra8_err_t;
 extern fn ra8_ble_attach_acl_handler(fn_ptr: ?AclFn, ctx: ?*anyopaque) callconv(.c) abi.ra8_err_t;
@@ -163,7 +163,7 @@ pub export fn ble_transport_ll_init() callconv(.c) void {
 }
 
 /// Forward an HCI command buffer from NimBLE host to `ra8_ble`.
-pub export fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) c_int {
+pub export fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) i32 {
     const ptr = buf orelse return -1;
     const bytes: [*]const u8 = @ptrCast(ptr);
     const opcode: u16 = @as(u16, bytes[0]) | (@as(u16, bytes[1]) << 8);
@@ -178,7 +178,7 @@ pub export fn ble_transport_to_ll_cmd_impl(buf: ?*anyopaque) callconv(.c) c_int 
 }
 
 /// Forward an ACL mbuf chain from NimBLE host to `ra8_ble`.
-pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) c_int {
+pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     const total = os_mbuf_len(om);
     if (total < AclLayout.header_len or total > abi.acl_buf_max) {
@@ -209,7 +209,7 @@ pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) c_
 }
 
 /// Accept and free ISO mbuf chains until BLE Audio ISO is supported.
-pub export fn ble_transport_to_ll_iso_impl(om_opt: ?*abi.OsMbuf) callconv(.c) c_int {
+pub export fn ble_transport_to_ll_iso_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i32 {
     if (om_opt) |om| {
         _ = os_mbuf_free_chain(om);
     }

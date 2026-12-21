@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Standalone freestanding Zig 0.17.0 USB 2.0 Device & Host stack (`ra8_usb_core`).
-//! Exports first-party stack and USBX C-ABI compatibility archive (`ra8_usb_core_compat`).
+//! Exports first-party stack and USBX C-ABI compatibility archive (`ra8_usb_core_runtime`).
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -21,17 +21,17 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
         .optimize = .ReleaseSmall,
     });
     const cm85_ux_types_mod = b.createModule(.{
-        .root_source_file = b.path("src/ux_compat_types.zig"),
+        .root_source_file = b.path("src/usb_types.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
     const cm85_compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/compat_root.zig"),
+        .root_source_file = b.path("src/usb_runtime.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
     cm85_compat_mod.addImport("ra8_usb_core", cm85_mod);
-    cm85_compat_mod.addImport("ux_compat_types", cm85_ux_types_mod);
+    cm85_compat_mod.addImport("usb_types", cm85_ux_types_mod);
     const cm85_fw_core = b.dependency("fw_core", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("fw_core");
     const cm85_ra8_hal = b.dependency("ra8_hal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_hal");
     const cm85_soc_ra8 = b.dependency("soc_ra8", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("soc_ra8");
@@ -45,18 +45,18 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     cm85_dcd_mod.addImport("ra8_hal", cm85_ra8_hal);
     cm85_dcd_mod.addImport("soc_ra8", cm85_soc_ra8);
     cm85_dcd_mod.addImport("ra8_usb_pal", cm85_usb_pal);
-    cm85_dcd_mod.addImport("ux_compat_types", cm85_ux_types_mod);
+    cm85_dcd_mod.addImport("usb_types", cm85_ux_types_mod);
     cm85_dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
     const cm85_inq_mod = b.createModule(.{
         .root_source_file = b.path("src/ux_device_class_storage_inquiry.zig"),
         .target = cm85_target,
         .optimize = .ReleaseSmall,
     });
-    cm85_inq_mod.addImport("ux_compat_types", cm85_ux_types_mod);
+    cm85_inq_mod.addImport("usb_types", cm85_ux_types_mod);
 
     const check_freestanding = b.step("check-freestanding", "Verify thumb-freestanding Cortex-M85 build");
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_core_cm85", .root_module = cm85_mod }).step);
-    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_core_compat_cm85", .root_module = cm85_compat_mod }).step);
+    check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_core_runtime_cm85", .root_module = cm85_compat_mod }).step);
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_dcd_cm85", .root_module = cm85_dcd_mod }).step);
     check_freestanding.dependOn(&b.addObject(.{ .name = "ra8_usb_inq_cm85", .root_module = cm85_inq_mod }).step);
 }
@@ -68,7 +68,7 @@ fn addTests(
     is_freestanding: bool,
     usb_mod: *std.Build.Module,
     compat_mod: *std.Build.Module,
-    ux_compat_types_mod: *std.Build.Module,
+    usb_types_mod: *std.Build.Module,
     fw_core_mod: *std.Build.Module,
     ra8_hal_mod: *std.Build.Module,
     soc_ra8_mod: *std.Build.Module,
@@ -106,11 +106,11 @@ fn addTests(
     }
 
     const compat_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/ux_compat_test.zig"),
+        .root_source_file = b.path("tests/usb_runtime_test.zig"),
         .target = target,
         .optimize = optimize,
     });
-    compat_test_mod.addImport("ra8_usb_core_compat", compat_mod);
+    compat_test_mod.addImport("ra8_usb_core_runtime", compat_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = compat_test_mod })).step);
 
     if (!is_freestanding) {
@@ -123,7 +123,7 @@ fn addTests(
         dcd_mod.addImport("ra8_hal", ra8_hal_mod);
         dcd_mod.addImport("soc_ra8", soc_ra8_mod);
         dcd_mod.addImport("ra8_usb_pal", ra8_usb_pal_mod);
-        dcd_mod.addImport("ux_compat_types", ux_compat_types_mod);
+        dcd_mod.addImport("usb_types", usb_types_mod);
         dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
 
         const inq_mod = b.createModule(.{
@@ -131,7 +131,7 @@ fn addTests(
             .target = target,
             .optimize = optimize,
         });
-        inq_mod.addImport("ux_compat_types", ux_compat_types_mod);
+        inq_mod.addImport("usb_types", usb_types_mod);
 
         const port_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/usbx_port_test.zig"),
@@ -151,8 +151,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     const is_freestanding = target.result.os.tag == .freestanding;
 
-    const ux_compat_types_mod = b.addModule("ux_compat_types", .{
-        .root_source_file = b.path("src/ux_compat_types.zig"),
+    const usb_types_mod = b.addModule("usb_types", .{
+        .root_source_file = b.path("src/usb_types.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -175,16 +175,16 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(lib);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("src/compat_root.zig"),
+        .root_source_file = b.path("src/usb_runtime.zig"),
         .target = target,
         .optimize = optimize,
         .pic = if (!is_freestanding) true else null,
         .unwind_tables = if (is_freestanding) .none else null,
     });
     compat_mod.addImport("ra8_usb_core", usb_mod);
-    compat_mod.addImport("ux_compat_types", ux_compat_types_mod);
+    compat_mod.addImport("usb_types", usb_types_mod);
     const compat_lib = b.addLibrary(.{
-        .name = "ra8_usb_core_compat",
+        .name = "ra8_usb_core_runtime",
         .linkage = .static,
         .root_module = compat_mod,
     });
@@ -205,5 +205,5 @@ pub fn build(b: *std.Build) void {
     const dcd_opts_mod = dcd_opts.createModule();
 
     addFreestandingChecks(b, dcd_opts_mod);
-    addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, ux_compat_types_mod, fw_core_mod, ra8_hal_mod, soc_ra8_mod, ra8_usb_pal_mod, dcd_opts_mod);
+    addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, usb_types_mod, fw_core_mod, ra8_hal_mod, soc_ra8_mod, ra8_usb_pal_mod, dcd_opts_mod);
 }

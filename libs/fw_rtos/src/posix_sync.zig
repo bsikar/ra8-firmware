@@ -3,7 +3,7 @@
 //!
 //! POSIX ThreadX C-ABI compatibility sync, queue, timer, and pool primitives.
 
-const root = @import("tx_compat_posix.zig");
+const root = @import("posix_runtime.zig");
 const RA8_MAGIC = root.RA8_MAGIC;
 const TX_AND = root.TX_AND;
 const TX_AND_CLEAR = root.TX_AND_CLEAR;

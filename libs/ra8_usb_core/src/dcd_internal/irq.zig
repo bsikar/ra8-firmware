@@ -85,7 +85,7 @@ fn irqStageNextIn(tr: *ux.UxSlaveTransfer, i: u8) bool {
         state.volInc(u32, &state.g_diag.in_stage_fail);
         return false;
     }
-    tr.ux_slave_transfer_request_actual_length = @as(c_ulong, sent) + @as(c_ulong, chunk);
+    tr.ux_slave_transfer_request_actual_length = @as(usize, sent) + @as(usize, chunk);
     return true;
 }
 

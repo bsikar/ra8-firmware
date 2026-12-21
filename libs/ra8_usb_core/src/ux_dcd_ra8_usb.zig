@@ -196,13 +196,13 @@ var s_port_error_cb: ?usb_pal.ErrorCb = null;
 var s_port_class_entry: ?usb_pal.ClassEntryFn = null;
 var s_port_class_name: [64]u8 = @splat(0);
 
-fn portErrorTrampoline(system_level: c_uint, system_context: c_uint, error_code: c_uint) callconv(.c) void {
+fn portErrorTrampoline(system_level: u32, system_context: u32, error_code: u32) callconv(.c) void {
     if (s_port_error_cb) |cb| {
         cb(system_level, system_context, error_code);
     }
 }
 
-fn portClassTrampoline(command: ?*ux.UxSlaveClassCommand) callconv(.c) c_uint {
+fn portClassTrampoline(command: ?*ux.UxSlaveClassCommand) callconv(.c) u32 {
     const entry = s_port_class_entry orelse return ux.UX_ERROR;
     return entry(@ptrCast(command));
 }

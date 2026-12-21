@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) void {
     _ = b.addModule("app_resident", .{ .root_source_file = b.path("src/internal/app_resident.zig") });
     _ = b.addModule("app_api", .{ .root_source_file = b.path("src/internal/api/module.zig") });
     _ = b.addModule("package_v3", .{ .root_source_file = b.path("src/internal/package_v3.zig") });
-    _ = b.addModule("syscall_compat", .{ .root_source_file = b.path("src/internal/syscall_compat.zig") });
+    _ = b.addModule("syscall_abi", .{ .root_source_file = b.path("src/internal/syscall_abi.zig") });
     _ = b.addModule("slot_installer", .{ .root_source_file = b.path("src/internal/slot_installer.zig") });
     _ = b.addModule("watchdog_supervisor", .{ .root_source_file = b.path("src/internal/watchdog_supervisor.zig") });
     _ = b.addModule("app_runtime", .{ .root_source_file = b.path("src/internal/app_runtime.zig") });
@@ -202,7 +202,7 @@ pub fn build(b: *std.Build) void {
     });
     inline for (.{
         "src/internal/package_v3.zig",
-        "src/internal/syscall_compat.zig",
+        "src/internal/syscall_abi.zig",
         "src/internal/slot_installer.zig",
         "src/internal/watchdog_supervisor.zig",
     }) |src_path| {

@@ -2,7 +2,7 @@
     .name = "usb_msc_sdcard",
     .stack_bytes = 4000,
     .description = "USB MSC device serving the live full-capacity Pmod2 SD card read/write",
-    .uses = .{ "rtos_tx_compat", "usbx" },
+    .uses = .{ "fw_rtos", "usbx" },
     .libs = .{
         "ra8_sdmmc_spi",
         "fw_fs",

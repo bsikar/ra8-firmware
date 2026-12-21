@@ -12,6 +12,6 @@
 pub const api = @import("app_api.zig");
 pub const appimg_pack = @import("appimg_pack.zig");
 pub const package_v3 = @import("package_v3.zig");
-pub const syscall_compat = @import("syscall_compat.zig");
+pub const syscall_abi = @import("syscall_abi.zig");
 pub const slot_installer = @import("slot_installer.zig");
 pub const watchdog_supervisor = @import("watchdog_supervisor.zig");

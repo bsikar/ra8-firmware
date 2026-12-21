@@ -5,8 +5,8 @@
 
 const std = @import("std");
 const tcpip = @import("ra8_tcpip");
-const nt = @import("netx_compat_types");
-const pool_compat = @import("netx_compat_pool.zig");
+const nt = @import("net_types");
+const pool_compat = @import("net_pool.zig");
 
 const types = tcpip.types;
 const stack_mod = tcpip.stack;
@@ -15,29 +15,29 @@ const udp_mod = tcpip.udp;
 
 pub const k_max_ips: usize = 2;
 pub const k_tick_step_ms: u64 = 10;
-pub const k_tick_sleep_ticks: c_ulong = 10;
+pub const k_tick_sleep_ticks: usize = 10;
 
-pub export var _nx_ip_created_count: c_ulong = 0;
+pub export var _nx_ip_created_count: usize = 0;
 
 pub extern fn _tx_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*]u8,
-    entry_function: *const fn (c_ulong) callconv(.c) void,
-    entry_input: c_ulong,
+    entry_function: *const fn (usize) callconv(.c) void,
+    entry_input: usize,
     stack_start: ?*anyopaque,
-    stack_size: c_ulong,
-    priority: c_uint,
-    preempt_threshold: c_uint,
-    time_slice: c_ulong,
-    auto_start: c_uint,
-) callconv(.c) c_uint;
-pub extern fn _tx_thread_terminate(thread_ptr: *anyopaque) callconv(.c) c_uint;
-pub extern fn _tx_thread_delete(thread_ptr: *anyopaque) callconv(.c) c_uint;
-pub extern fn _tx_thread_sleep(timer_ticks: c_ulong) callconv(.c) c_uint;
-pub extern fn _tx_mutex_create(mutex_ptr: *anyopaque, name_ptr: [*]u8, inherit: c_uint) callconv(.c) c_uint;
-pub extern fn _tx_mutex_delete(mutex_ptr: *anyopaque) callconv(.c) c_uint;
-pub extern fn _tx_mutex_get(mutex_ptr: *anyopaque, wait_option: c_ulong) callconv(.c) c_uint;
-pub extern fn _tx_mutex_put(mutex_ptr: *anyopaque) callconv(.c) c_uint;
+    stack_size: usize,
+    priority: u32,
+    preempt_threshold: u32,
+    time_slice: usize,
+    auto_start: u32,
+) callconv(.c) u32;
+pub extern fn _tx_thread_terminate(thread_ptr: *anyopaque) callconv(.c) u32;
+pub extern fn _tx_thread_delete(thread_ptr: *anyopaque) callconv(.c) u32;
+pub extern fn _tx_thread_sleep(timer_ticks: usize) callconv(.c) u32;
+pub extern fn _tx_mutex_create(mutex_ptr: *anyopaque, name_ptr: [*]u8, inherit: u32) callconv(.c) u32;
+pub extern fn _tx_mutex_delete(mutex_ptr: *anyopaque) callconv(.c) u32;
+pub extern fn _tx_mutex_get(mutex_ptr: *anyopaque, wait_option: usize) callconv(.c) u32;
+pub extern fn _tx_mutex_put(mutex_ptr: *anyopaque) callconv(.c) u32;
 
 pub const DriverFn = *const fn (?*nt.NxIpDriver) callconv(.c) void;
 
@@ -119,7 +119,7 @@ fn readMacFromIface(iface: *const nt.NxInterface) types.MacAddr {
     });
 }
 
-fn callDriverSimple(driver: DriverFn, ip: *nt.NxIp, cmd: c_uint) c_uint {
+fn callDriverSimple(driver: DriverFn, ip: *nt.NxIp, cmd: u32) u32 {
     var req = nt.NxIpDriver{
         .nx_ip_driver_command = cmd,
         .nx_ip_driver_ptr = ip,
@@ -150,11 +150,11 @@ pub fn flushTx(slot: *IpSlot) void {
             continue;
         }
         const et: u16 = (@as(u16, slot.tx_buf[12]) << 8) | @as(u16, slot.tx_buf[13]);
-        const msw: c_ulong = (@as(c_ulong, slot.tx_buf[0]) << 8) | @as(c_ulong, slot.tx_buf[1]);
-        const lsw: c_ulong = (@as(c_ulong, slot.tx_buf[2]) << 24) |
-            (@as(c_ulong, slot.tx_buf[3]) << 16) |
-            (@as(c_ulong, slot.tx_buf[4]) << 8) |
-            @as(c_ulong, slot.tx_buf[5]);
+        const msw: usize = (@as(usize, slot.tx_buf[0]) << 8) | @as(usize, slot.tx_buf[1]);
+        const lsw: usize = (@as(usize, slot.tx_buf[2]) << 24) |
+            (@as(usize, slot.tx_buf[3]) << 16) |
+            (@as(usize, slot.tx_buf[4]) << 8) |
+            @as(usize, slot.tx_buf[5]);
         var req = nt.NxIpDriver{
             .nx_ip_driver_command = if (et == 0x0806) nt.NX_LINK_ARP_SEND else nt.NX_LINK_PACKET_SEND,
             .nx_ip_driver_ptr = ip,
@@ -168,7 +168,7 @@ pub fn flushTx(slot: *IpSlot) void {
     }
 }
 
-fn ipWorkerThread(arg: c_ulong) callconv(.c) void {
+fn ipWorkerThread(arg: usize) callconv(.c) void {
     const idx: usize = @intCast(arg);
     const slot = &s_ip_slots[idx];
     while (@atomicLoad(bool, &slot.running, .acquire)) {
@@ -192,14 +192,14 @@ pub export fn _nx_system_initialize() callconv(.c) void {}
 pub export fn _nx_ip_create(
     ip_opt: ?*nt.NxIp,
     _: ?[*:0]u8,
-    ip_address: c_ulong,
-    network_mask: c_ulong,
+    ip_address: usize,
+    network_mask: usize,
     pool_opt: ?*nt.NxPacketPool,
     driver_opt: ?DriverFn,
     memory_opt: ?*anyopaque,
-    memory_size: c_ulong,
-    priority: c_uint,
-) callconv(.c) c_uint {
+    memory_size: usize,
+    priority: u32,
+) callconv(.c) u32 {
     const ip = ip_opt orelse return nt.NX_PTR_ERROR;
     const pool = pool_opt orelse return nt.NX_PTR_ERROR;
     const driver = driver_opt orelse return nt.NX_PTR_ERROR;
@@ -277,20 +277,20 @@ pub export fn _nx_ip_create(
 pub export fn _nxe_ip_create(
     ip_opt: ?*nt.NxIp,
     name: ?[*:0]u8,
-    ip_address: c_ulong,
-    network_mask: c_ulong,
+    ip_address: usize,
+    network_mask: usize,
     pool_opt: ?*nt.NxPacketPool,
     driver_opt: ?DriverFn,
     memory_opt: ?*anyopaque,
-    memory_size: c_ulong,
-    priority: c_uint,
-    cb_size: c_uint,
-) callconv(.c) c_uint {
+    memory_size: usize,
+    priority: u32,
+    cb_size: u32,
+) callconv(.c) u32 {
     if (cb_size != @sizeOf(nt.NxIp)) return nt.NX_PTR_ERROR;
     return _nx_ip_create(ip_opt, name, ip_address, network_mask, pool_opt, driver_opt, memory_opt, memory_size, priority);
 }
 
-pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
     @atomicStore(bool, &slot.running, false, .release);
@@ -320,7 +320,7 @@ pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_ip_address_get(ip_opt: ?*nt.NxIp, ip_out_opt: ?*c_ulong, mask_out_opt: ?*c_ulong) callconv(.c) c_uint {
+pub export fn nx_ip_address_get(ip_opt: ?*nt.NxIp, ip_out_opt: ?*usize, mask_out_opt: ?*usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const ip_out = ip_out_opt orelse return nt.NX_PTR_ERROR;
     const mask_out = mask_out_opt orelse return nt.NX_PTR_ERROR;
@@ -332,7 +332,7 @@ pub export fn nx_ip_address_get(ip_opt: ?*nt.NxIp, ip_out_opt: ?*c_ulong, mask_o
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: c_ulong) callconv(.c) c_uint {
+pub export fn nx_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
     slot.lock();
@@ -340,11 +340,11 @@ pub export fn nx_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: c_ulong) callconv
     slot.stack.config.gateway = types.Ipv4Addr.fromU32(@truncate(gw));
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: c_ulong) callconv(.c) c_uint {
+pub export fn _nxe_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: usize) callconv(.c) u32 {
     return nx_ip_gateway_address_set(ip_opt, gw);
 }
 
-pub export fn nx_ip_gateway_address_get(ip_opt: ?*nt.NxIp, gw_out_opt: ?*c_ulong) callconv(.c) c_uint {
+pub export fn nx_ip_gateway_address_get(ip_opt: ?*nt.NxIp, gw_out_opt: ?*usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const gw_out = gw_out_opt orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
@@ -356,11 +356,11 @@ pub export fn nx_ip_gateway_address_get(ip_opt: ?*nt.NxIp, gw_out_opt: ?*c_ulong
 
 pub export fn nx_ip_interface_physical_address_set(
     ip_opt: ?*nt.NxIp,
-    iface_idx: c_uint,
-    msw: c_ulong,
-    lsw: c_ulong,
-    _: c_uint,
-) callconv(.c) c_uint {
+    iface_idx: u32,
+    msw: usize,
+    lsw: usize,
+    _: u32,
+) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     if (iface_idx >= 2) return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
@@ -374,12 +374,12 @@ pub export fn nx_ip_interface_physical_address_set(
     slot.unlock();
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_ip_interface_physical_address_set(ip_opt: ?*nt.NxIp, iface_idx: c_uint, msw: c_ulong, lsw: c_ulong, update: c_uint) callconv(.c) c_uint {
+pub export fn _nxe_ip_interface_physical_address_set(ip_opt: ?*nt.NxIp, iface_idx: u32, msw: usize, lsw: usize, update: u32) callconv(.c) u32 {
     return nx_ip_interface_physical_address_set(ip_opt, iface_idx, msw, lsw, update);
 }
 
-fn currentStatusFlags(slot: *IpSlot) c_ulong {
-    var st: c_ulong = nt.NX_IP_INITIALIZE_DONE | nt.NX_IP_LINK_ENABLED;
+fn currentStatusFlags(slot: *IpSlot) usize {
+    var st: usize = nt.NX_IP_INITIALIZE_DONE | nt.NX_IP_LINK_ENABLED;
     if (slot.resolved or !slot.stack.config.ip.isUnspecified()) st |= nt.NX_IP_ADDRESS_RESOLVED;
     if (slot.arp_enabled) st |= nt.NX_IP_ARP_ENABLED;
     if (slot.udp_enabled) st |= nt.NX_IP_UDP_ENABLED;
@@ -387,11 +387,11 @@ fn currentStatusFlags(slot: *IpSlot) c_ulong {
     return st;
 }
 
-pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: c_ulong, actual_opt: ?*c_ulong, wait_option: c_ulong) callconv(.c) c_uint {
+pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual_opt: ?*usize, wait_option: usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const actual = actual_opt orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
-    var elapsed: c_ulong = 0;
+    var elapsed: usize = 0;
     while (true) {
         slot.lock();
         const cur = currentStatusFlags(slot);
@@ -405,58 +405,58 @@ pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: c_ulong, actu
     }
 }
 
-pub export fn nx_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn nx_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return if (findIpSlot(ip_opt) != null) nt.NX_SUCCESS else nt.NX_PTR_ERROR;
 }
-pub export fn _nxe_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn _nxe_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_ip_fragment_enable(ip_opt);
 }
 
-pub export fn nx_arp_enable(ip_opt: ?*nt.NxIp, _: ?*anyopaque, size: c_ulong) callconv(.c) c_uint {
+pub export fn nx_arp_enable(ip_opt: ?*nt.NxIp, _: ?*anyopaque, size: usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     if (size == 0) return nt.NX_SIZE_ERROR;
     s_ip_slots[idx].arp_enabled = true;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_arp_enable(ip_opt: ?*nt.NxIp, mem: ?*anyopaque, size: c_ulong) callconv(.c) c_uint {
+pub export fn _nxe_arp_enable(ip_opt: ?*nt.NxIp, mem: ?*anyopaque, size: usize) callconv(.c) u32 {
     return nx_arp_enable(ip_opt, mem, size);
 }
 
-pub export fn nx_icmp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn nx_icmp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     s_ip_slots[idx].icmp_enabled = true;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_icmp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn _nxe_icmp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_icmp_enable(ip_opt);
 }
 
-pub export fn nx_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn nx_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     s_ip_slots[idx].udp_enabled = true;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn _nxe_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_udp_enable(ip_opt);
 }
 
-pub export fn nx_tcp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn nx_tcp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     s_ip_slots[idx].tcp_enabled = true;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_tcp_enable(ip_opt: ?*nt.NxIp) callconv(.c) c_uint {
+pub export fn _nxe_tcp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_tcp_enable(ip_opt);
 }
 
 pub export fn nx_icmp_ping(
     ip_opt: ?*nt.NxIp,
-    ip_address: c_ulong,
+    ip_address: usize,
     data_opt: ?[*]const u8,
-    data_size: c_ulong,
+    data_size: usize,
     resp_ptr_opt: ?*?*nt.NxPacket,
-    wait_option: c_ulong,
-) callconv(.c) c_uint {
+    wait_option: usize,
+) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const resp_out = resp_ptr_opt orelse return nt.NX_PTR_ERROR;
     resp_out.* = null;
@@ -474,7 +474,7 @@ pub export fn nx_icmp_ping(
     sent catch return nt.NX_NOT_SUCCESSFUL;
     flushTx(slot);
 
-    var elapsed: c_ulong = 0;
+    var elapsed: usize = 0;
     while (true) {
         slot.lock();
         const rtt = slot.stack.ping.getReplyRtt(id, seq);
@@ -492,11 +492,11 @@ pub export fn nx_icmp_ping(
         elapsed +|= k_tick_sleep_ticks;
     }
 }
-pub export fn _nxe_icmp_ping(ip_opt: ?*nt.NxIp, ip_address: c_ulong, data_opt: ?[*]const u8, data_size: c_ulong, resp_ptr_opt: ?*?*nt.NxPacket, wait_option: c_ulong) callconv(.c) c_uint {
+pub export fn _nxe_icmp_ping(ip_opt: ?*nt.NxIp, ip_address: usize, data_opt: ?[*]const u8, data_size: usize, resp_ptr_opt: ?*?*nt.NxPacket, wait_option: usize) callconv(.c) u32 {
     return nx_icmp_ping(ip_opt, ip_address, data_opt, data_size, resp_ptr_opt, wait_option);
 }
 
-pub export fn nx_dhcp_create(dhcp_opt: ?*nt.NxDhcp, ip_opt: ?*nt.NxIp, _: ?[*:0]u8) callconv(.c) c_uint {
+pub export fn nx_dhcp_create(dhcp_opt: ?*nt.NxDhcp, ip_opt: ?*nt.NxIp, _: ?[*:0]u8) callconv(.c) u32 {
     const d = dhcp_opt orelse return nt.NX_PTR_ERROR;
     const ip_idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     for (&s_dhcp_slots) |*ds| {
@@ -509,7 +509,7 @@ pub export fn nx_dhcp_create(dhcp_opt: ?*nt.NxDhcp, ip_opt: ?*nt.NxIp, _: ?[*:0]
     return nt.NX_SIZE_ERROR;
 }
 
-pub export fn nx_dhcp_start(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
+pub export fn nx_dhcp_start(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
     const di = findDhcpSlot(dhcp_opt) orelse return nt.NX_PTR_ERROR;
     const ds = &s_dhcp_slots[di];
     const slot = &s_ip_slots[ds.ip_slot_idx];
@@ -522,7 +522,7 @@ pub export fn nx_dhcp_start(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_dhcp_stop(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
+pub export fn nx_dhcp_stop(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
     const di = findDhcpSlot(dhcp_opt) orelse return nt.NX_PTR_ERROR;
     const ds = &s_dhcp_slots[di];
     const slot = &s_ip_slots[ds.ip_slot_idx];
@@ -533,7 +533,7 @@ pub export fn nx_dhcp_stop(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_dhcp_delete(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
+pub export fn nx_dhcp_delete(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
     const di = findDhcpSlot(dhcp_opt) orelse return nt.NX_PTR_ERROR;
     const ds = &s_dhcp_slots[di];
     if (ds.started) _ = nx_dhcp_stop(dhcp_opt);
@@ -542,7 +542,7 @@ pub export fn nx_dhcp_delete(dhcp_opt: ?*nt.NxDhcp) callconv(.c) c_uint {
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_dhcp_server_address_get(dhcp_opt: ?*nt.NxDhcp, srv_out_opt: ?*c_ulong) callconv(.c) c_uint {
+pub export fn nx_dhcp_server_address_get(dhcp_opt: ?*nt.NxDhcp, srv_out_opt: ?*usize) callconv(.c) u32 {
     const di = findDhcpSlot(dhcp_opt) orelse return nt.NX_PTR_ERROR;
     const srv_out = srv_out_opt orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[s_dhcp_slots[di].ip_slot_idx];

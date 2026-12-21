@@ -36,7 +36,7 @@ fn tryDeferCtrlOut(setup: *const ra8_hal.usb.Setup, tr: *ux.UxSlaveTransfer) boo
 }
 
 /// Push a decoded SETUP packet into the USBX chapter-9 dispatcher.
-pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) c_uint {
+pub fn dispatchSetup(setup_opt: ?*const ra8_hal.usb.Setup) u32 {
     const s = setup_opt orelse return ux.UX_ERROR;
 
     packSetupLe(@ptrCast(@volatileCast(&state.g_setup_packet_buffer)), s);

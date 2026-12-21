@@ -4,7 +4,7 @@
 //! USBX system globals, pool initialization, descriptor parser, and utility C ABI.
 
 const std = @import("std");
-const t = @import("ux_compat_types");
+const t = @import("usb_types");
 
 pub const k_max_classes: usize = 8;
 pub const k_max_ifaces: usize = t.UX_MAX_SLAVE_INTERFACES;
@@ -21,7 +21,7 @@ pub var s_classes: [k_max_classes]t.UxSlaveClass = @splat(.{});
 pub var s_ifaces: [k_max_ifaces]t.UxSlaveInterface = @splat(.{});
 pub var s_endpoints: [k_max_endpoints]t.UxSlaveEndpoint = @splat(.{});
 pub var s_ep0_buf: [k_ep0_buf_bytes]u8 = @splat(0);
-pub var s_error_cb: ?*const fn (c_uint, c_uint, c_uint) callconv(.c) void = null;
+pub var s_error_cb: ?*const fn (u32, u32, u32) callconv(.c) void = null;
 
 pub fn resetState() void {
     s_slave = .{};
@@ -35,10 +35,10 @@ pub fn resetState() void {
 
 pub export fn _ux_system_initialize(
     regular_memory_pool_start: ?*anyopaque,
-    regular_memory_size: c_ulong,
+    regular_memory_size: usize,
     cache_safe_memory_pool_start: ?*anyopaque,
-    cache_safe_memory_size: c_ulong,
-) callconv(.c) c_uint {
+    cache_safe_memory_size: usize,
+) callconv(.c) u32 {
     _ = cache_safe_memory_pool_start;
     _ = cache_safe_memory_size;
     if (regular_memory_pool_start == null or regular_memory_size == 0) {
@@ -64,7 +64,7 @@ pub export fn _ux_system_initialize(
 }
 
 pub export fn _ux_utility_error_callback_register(
-    error_callback: ?*const fn (c_uint, c_uint, c_uint) callconv(.c) void,
+    error_callback: ?*const fn (u32, u32, u32) callconv(.c) void,
 ) callconv(.c) void {
     s_error_cb = error_callback;
 }
@@ -72,7 +72,7 @@ pub export fn _ux_utility_error_callback_register(
 pub export fn _ux_utility_memory_copy(
     destination: ?*anyopaque,
     source: ?*const anyopaque,
-    length: c_ulong,
+    length: usize,
 ) callconv(.c) void {
     if (length == 0) return;
     const d: [*]u8 = @ptrCast(destination orelse return);
@@ -83,7 +83,7 @@ pub export fn _ux_utility_memory_copy(
 pub export fn _ux_utility_memory_set(
     destination: ?*anyopaque,
     value: u8,
-    length: c_ulong,
+    length: usize,
 ) callconv(.c) void {
     if (length == 0) return;
     const d: [*]u8 = @ptrCast(destination orelse return);
@@ -99,9 +99,9 @@ pub export fn _ux_utility_short_put_big_endian(address: ?[*]u8, value: u16) call
 pub export fn _ux_utility_descriptor_parse(
     raw_descriptor: ?[*]const u8,
     descriptor_structure: ?[*]const u8,
-    descriptor_entries: c_uint,
+    descriptor_entries: u32,
     descriptor: ?[*]u8,
-) callconv(.c) c_uint {
+) callconv(.c) u32 {
     const raw = raw_descriptor orelse return t.UX_ERROR;
     const structure = descriptor_structure orelse return t.UX_ERROR;
     const dst = descriptor orelse return t.UX_ERROR;
@@ -124,14 +124,14 @@ pub export fn _ux_utility_descriptor_parse(
                 dst_off += 2;
             },
             4 => {
-                dst_off = std.mem.alignForward(usize, dst_off, @alignOf(c_ulong));
-                const v: c_ulong = @as(u32, raw[raw_off]) |
+                dst_off = std.mem.alignForward(usize, dst_off, @alignOf(usize));
+                const v: usize = @as(u32, raw[raw_off]) |
                     (@as(u32, raw[raw_off + 1]) << 8) |
                     (@as(u32, raw[raw_off + 2]) << 16) |
                     (@as(u32, raw[raw_off + 3]) << 24);
-                @memcpy(dst[dst_off .. dst_off + @sizeOf(c_ulong)], std.mem.asBytes(&v));
+                @memcpy(dst[dst_off .. dst_off + @sizeOf(usize)], std.mem.asBytes(&v));
                 raw_off += 4;
-                dst_off += @sizeOf(c_ulong);
+                dst_off += @sizeOf(usize);
             },
             else => return t.UX_ERROR,
         }

@@ -37,7 +37,7 @@ pub export fn priv_ra8_esp_hosted_osi_dispatch_event(
     event_id: i32,
     data: ?*const anyopaque,
     data_len: usize,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const cb = event_cb orelse return abi.RET_FAIL;
     if (data == null and data_len != 0) return abi.RET_INVALID;
     cb(event_ctx, base_opt orelse "", event_id, data, data_len);
@@ -50,7 +50,7 @@ fn eventPost(
     event_data: ?*anyopaque,
     event_data_size: usize,
     ticks_to_wait: u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = ticks_to_wait;
     return priv_ra8_esp_hosted_osi_dispatch_event(event_base, event_id, event_data, event_data_size);
 }
@@ -60,12 +60,12 @@ fn eventWifiPost(
     event_data: ?*anyopaque,
     event_data_size: usize,
     ticks_to_wait: u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     _ = ticks_to_wait;
     return priv_ra8_esp_hosted_osi_dispatch_event(event_base_wifi, event_id, event_data, event_data_size);
 }
 
-fn hPrintf(level: c_int, tag: ?[*:0]const u8, format: ?[*:0]const u8, ...) callconv(.c) void {
+fn hPrintf(level: i32, tag: ?[*:0]const u8, format: ?[*:0]const u8, ...) callconv(.c) void {
     var ap = @cVaStart();
     defer @cVaEnd(&ap);
     abi.priv_ra8_esp_hosted_log_vwrite(level, tag, format, abi.va.fromLocal(&ap));
@@ -83,7 +83,7 @@ fn hInitHook() callconv(.c) void {
     abi.ra8_esp_hosted_mem_dump("hosted_init_hook");
 }
 
-fn hRestartHost() callconv(.c) c_int {
+fn hRestartHost() callconv(.c) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_ERROR,
         esp_hosted_tag,
@@ -96,26 +96,26 @@ fn hConfigHostPowerSave(
     power_save_type: u32,
     gpio_port: ?*anyopaque,
     gpio_num: u32,
-    level: c_int,
-) callconv(.c) c_int {
+    level: i32,
+) callconv(.c) i32 {
     _ = gpio_port;
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,
         "host power save %u not enabled (pin %u level %d)",
-        @as(c_uint, power_save_type),
-        @as(c_uint, gpio_num),
+        @as(u32, power_save_type),
+        @as(u32, gpio_num),
         level,
     );
     return abi.RET_FAIL;
 }
 
-fn hStartHostPowerSave(power_save_type: u32) callconv(.c) c_int {
+fn hStartHostPowerSave(power_save_type: u32) callconv(.c) i32 {
     abi.ra8_esp_hosted_log_write(
         abi.ESP_LOG_WARN,
         esp_hosted_tag,
         "host power save %u not enabled",
-        @as(c_uint, power_save_type),
+        @as(u32, power_save_type),
     );
     return abi.RET_FAIL;
 }

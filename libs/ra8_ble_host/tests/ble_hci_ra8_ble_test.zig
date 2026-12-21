@@ -36,13 +36,13 @@ fn resetMocks() void {
     mock_mbuf = .{ .om_data = &mock_mbuf_storage, .om_len = 0 };
 }
 
-export fn ble_transport_alloc_evt(_: c_int) callconv(.c) ?*anyopaque {
+export fn ble_transport_alloc_evt(_: i32) callconv(.c) ?*anyopaque {
     return &mock_hs_evt_buf;
 }
 
 export fn ble_transport_free(_: ?*anyopaque) callconv(.c) void {}
 
-export fn ble_transport_to_hs_evt(_: ?*anyopaque) callconv(.c) c_int {
+export fn ble_transport_to_hs_evt(_: ?*anyopaque) callconv(.c) i32 {
     mock_hs_evt_called += 1;
     return 0;
 }
@@ -52,12 +52,12 @@ export fn ble_transport_alloc_acl_from_ll() callconv(.c) ?*abi.OsMbuf {
     return &mock_mbuf;
 }
 
-export fn ble_transport_to_hs_acl(_: ?*abi.OsMbuf) callconv(.c) c_int {
+export fn ble_transport_to_hs_acl(_: ?*abi.OsMbuf) callconv(.c) i32 {
     mock_hs_acl_called += 1;
     return 0;
 }
 
-export fn os_mbuf_append(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) c_int {
+export fn os_mbuf_append(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len: u16) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     const data = data_opt orelse return if (len == 0) 0 else -1;
     if (@as(usize, om.om_len) + @as(usize, len) > mock_mbuf_storage.len) return -1;
@@ -67,7 +67,7 @@ export fn os_mbuf_append(om_opt: ?*abi.OsMbuf, data_opt: ?*const anyopaque, len:
     return 0;
 }
 
-export fn os_mbuf_copydata(om_opt: ?*const abi.OsMbuf, off: c_int, len: c_int, dst_opt: ?*anyopaque) callconv(.c) c_int {
+export fn os_mbuf_copydata(om_opt: ?*const abi.OsMbuf, off: i32, len: i32, dst_opt: ?*anyopaque) callconv(.c) i32 {
     const om = om_opt orelse return -1;
     const dst = dst_opt orelse return -1;
     if (off < 0 or len < 0) return -1;
@@ -84,7 +84,7 @@ export fn os_mbuf_len(om_opt: ?*const abi.OsMbuf) callconv(.c) u16 {
     return om.om_len;
 }
 
-export fn os_mbuf_free_chain(_: ?*abi.OsMbuf) callconv(.c) c_int {
+export fn os_mbuf_free_chain(_: ?*abi.OsMbuf) callconv(.c) i32 {
     return 0;
 }
 
@@ -130,7 +130,7 @@ test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
     try std.testing.expect(mock_acl_cb != null);
 
     var cmd = [_]u8{ 0x03, 0x0C, 0x01, 0xAA };
-    try std.testing.expectEqual(@as(c_int, 0), hci_ra8.ble_transport_to_ll_cmd_impl(&cmd));
+    try std.testing.expectEqual(@as(i32, 0), hci_ra8.ble_transport_to_ll_cmd_impl(&cmd));
     try std.testing.expectEqual(@as(u16, 0x0C03), mock_sent_opcode);
     try std.testing.expectEqual(@as(u8, 1), mock_sent_cmd_len);
 
@@ -144,7 +144,7 @@ test "ble_hci_ra8_ble init, command, acl, callbacks, and deinit" {
     mock_acl_cb.?(mock_acl_ctx, 0x0042, &acl_payload, acl_payload.len);
     try std.testing.expectEqual(@as(u32, 1), mock_hs_acl_called);
     try std.testing.expectEqual(@as(u16, 6), mock_mbuf.om_len);
-    try std.testing.expectEqual(@as(c_int, 0), hci_ra8.ble_transport_to_ll_acl_impl(&mock_mbuf));
+    try std.testing.expectEqual(@as(i32, 0), hci_ra8.ble_transport_to_ll_acl_impl(&mock_mbuf));
     try std.testing.expectEqual(@as(u16, 0x0042), mock_sent_acl_handle);
     try std.testing.expectEqual(@as(u16, 2), mock_sent_acl_len);
 

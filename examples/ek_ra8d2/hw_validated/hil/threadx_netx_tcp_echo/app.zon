@@ -1,6 +1,6 @@
 .{
     .name = "threadx_netx_tcp_echo",
     .description = "ThreadX + NetX Duo TCP echo demo for RA8D2",
-    .uses = .{ "rtos_tx_compat", "netxduo" },
+    .uses = .{ "fw_rtos", "netxduo" },
     .threadx_heap = "SDRAM",
 }

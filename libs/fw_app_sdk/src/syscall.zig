@@ -11,7 +11,7 @@ const builtin = @import("builtin");
 const rt = @import("app_runtime");
 
 pub const abi = rt.api.abi;
-pub const sabi = rt.syscall_compat;
+pub const sabi = rt.syscall_abi;
 pub const Word = abi.Word;
 pub const Rect = abi.Rect;
 pub const ScreenInfo = abi.ScreenInfo;

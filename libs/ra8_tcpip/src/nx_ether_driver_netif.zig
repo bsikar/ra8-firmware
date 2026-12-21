@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_io = @import("ra8_io");
-const nt = @import("netx_compat_types");
+const nt = @import("net_types");
 const common = @import("nx_ether_common");
 
 const k_worker_stack_bytes: usize = 4096;
