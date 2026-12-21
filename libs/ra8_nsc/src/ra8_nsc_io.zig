@@ -3,9 +3,35 @@
 //!
 //! NSC veneers for timer, analog, CRC, display, audio, and Ethernet I/O drivers.
 
+const std = @import("std");
 const nsc_options = @import("nsc_options");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
+
+const GlcdcFbState = struct {
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    bpp: u8 = 0,
+    ready: bool = false,
+};
+
+var s_glcdc_fb: GlcdcFbState = .{};
+
+fn glcdcFormatBpp(fmt: u8) u8 {
+    // Matches `libs/ra8_soc/src/glcdc.zig` k_ra8_glcdc_fmt_* encoding.
+    return switch (fmt) {
+        0x0, 0x1 => 4, // ARGB8888, RGB888
+        0x2, 0x3, 0x4 => 2, // RGB565, ARGB1555, ARGB4444
+        0x5, 0x6, 0x7 => 1, // CLUT8/4/1
+        else => 0,
+    };
+}
+
+fn glcdcFbSpanBytes(w: u16, h: u16, bpp: u8) ?u32 {
+    const bytes: u64 = @as(u64, w) * @as(u64, h) * @as(u64, bpp);
+    if (bytes == 0 or bytes > std.math.maxInt(u32)) return null;
+    return @truncate(bytes);
+}
 
 const s_tag: [*:0]const u8 = "NSCIO";
 
@@ -39,7 +65,8 @@ const ra8_eth_init = hal_abi.ra8_eth_init;
 fn gptInit(channel: u8, cfg: ?*const abi.GptCfg) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "gpt_init: cfg")) |err| return err;
     if (!cmse.nsRangeR(cfg, @sizeOf(abi.GptCfg))) return abi.k_ra8_err_invalid_arg;
-    return ra8_gpt_init(channel, cfg.?);
+    const local_cfg = cfg.?.*;
+    return ra8_gpt_init(channel, &local_cfg);
 }
 
 fn gptRead(channel: u8, out: ?*u32) callconv(.c) abi.Err {
@@ -91,14 +118,30 @@ fn crcCompute(data: ?[*]const u8, len: u32, out_crc: ?*u32) callconv(.c) abi.Err
 fn glcdcInit(cfg: ?*const abi.GlcdcConfig) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "glcdc_init: cfg")) |err| return err;
     if (!cmse.nsRangeR(cfg, @sizeOf(abi.GlcdcConfig))) return abi.k_ra8_err_invalid_arg;
-    const c = cfg.?;
-    if (c.framebuffer_addr != 0 and c.width_px > 0 and c.height_px > 0) {
-        const fb_min_bytes: u32 = @as(u32, c.width_px) * @as(u32, c.height_px) * 2;
-        if (!cmse.nsRangeRW(@ptrFromInt(c.framebuffer_addr), fb_min_bytes)) {
+    // Copy onto Secure stack before validating/forwarding (eliminates NS TOCTOU).
+    const local_cfg = cfg.?.*;
+    const bpp = glcdcFormatBpp(local_cfg.format);
+    if (bpp == 0) return abi.k_ra8_err_invalid_arg;
+    if (local_cfg.framebuffer_addr != 0 and local_cfg.width_px > 0 and local_cfg.height_px > 0) {
+        const fb_bytes = glcdcFbSpanBytes(local_cfg.width_px, local_cfg.height_px, bpp) orelse {
+            return abi.k_ra8_err_invalid_arg;
+        };
+        if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), fb_bytes)) {
             return abi.k_ra8_err_invalid_arg;
         }
     }
-    return ra8_glcdc_init(c);
+    const err = ra8_glcdc_init(&local_cfg);
+    if (err != abi.k_ra8_ok) {
+        s_glcdc_fb = .{};
+        return err;
+    }
+    s_glcdc_fb = .{
+        .width_px = local_cfg.width_px,
+        .height_px = local_cfg.height_px,
+        .bpp = bpp,
+        .ready = (local_cfg.width_px > 0 and local_cfg.height_px > 0),
+    };
+    return abi.k_ra8_ok;
 }
 
 fn glcdcSetBackgroundColor(argb: u32) callconv(.c) abi.Err {
@@ -111,11 +154,16 @@ fn glcdcStart(enable: bool) callconv(.c) abi.Err {
 
 fn glcdcLayer1Show(fb_addr: usize) callconv(.c) abi.Err {
     if (fb_addr == 0) return abi.k_ra8_err_null_ptr;
-    if (!cmse.nsRangeR(@ptrFromInt(fb_addr), @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!s_glcdc_fb.ready) return abi.k_ra8_err_not_initialized;
+    const fb_bytes = glcdcFbSpanBytes(s_glcdc_fb.width_px, s_glcdc_fb.height_px, s_glcdc_fb.bpp) orelse {
+        return abi.k_ra8_err_invalid_arg;
+    };
+    if (!cmse.nsRangeR(@ptrFromInt(fb_addr), fb_bytes)) return abi.k_ra8_err_invalid_arg;
     return ra8_glcdc_layer1_show(fb_addr);
 }
 
 fn glcdcDeinit() callconv(.c) abi.Err {
+    s_glcdc_fb = .{};
     return ra8_glcdc_deinit();
 }
 
@@ -125,9 +173,8 @@ fn sdramcInit() callconv(.c) abi.Err {
 
 fn dcacheCleanByAddr(addr: ?*const anyopaque, size: u32) callconv(.c) abi.Err {
     if (abi.checkNullPtr(addr, s_tag, "dcache_clean: addr")) |err| return err;
-    if (size > 0) {
-        if (!cmse.nsRangeR(addr, size)) return abi.k_ra8_err_invalid_arg;
-    }
+    if (size == 0) return abi.k_ra8_ok;
+    if (!cmse.nsRangeR(addr, size)) return abi.k_ra8_err_invalid_arg;
     return ra8_cache_dcache_clean_by_addr(addr, size);
 }
 

@@ -51,10 +51,10 @@ fn run() void {
     const clk: ?*const fw_if.clock.Clock = @ptrCast(&clk_handle);
 
     var hz: u32 = 0;
-    if (fw_if.clock.fw_clock_rate_for(clk, .{ .kind = 0, .index = 0 }, &hz) != 0) fail(1);
+    if (fw_if.clock.fw_clock_rate_for(clk, .{ .kind = 1, .index = 0 }, &hz) != 0) fail(1);
     if (hz == 0) fail(2);
-    if (fw_if.clock.fw_clock_enable(clk, .{ .kind = 0, .index = 0 }) != 0) fail(3);
-    if (fw_if.clock.fw_clock_disable(clk, .{ .kind = 0, .index = 0 }) != 0) fail(4);
+    if (fw_if.clock.fw_clock_enable(clk, .{ .kind = 1, .index = 0 }) != 0) fail(3);
+    if (fw_if.clock.fw_clock_disable(clk, .{ .kind = 1, .index = 0 }) != 0) fail(4);
 
     // Random bytes: bind, then take the deterministic pattern through the
     // facade and confirm the binding reports itself ready.

@@ -3,12 +3,13 @@
 //!
 //! NSC veneers for the Secure-owned 2D Drawing Engine (DRW).
 
+const std = @import("std");
 const abi = @import("internal/types.zig");
 const cmse = @import("internal/cmse.zig");
 
 const s_tag: [*:0]const u8 = "NSCDRW";
 const k_nsc_drw_poll_budget: u32 = 1_000_000;
-const k_nsc_drw_max_dim_px: u16 = 4096;
+const k_nsc_drw_max_dim_px: u16 = 1024;
 const k_nsc_drw_align_mask: usize = 3;
 
 const k_ra8_drw_writefmt_a8: u8 = 0;
@@ -68,8 +69,9 @@ fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
     const x_usize: usize = @intCast(rect.x);
 
     if (rect.x == 0 and rect.width_px == s_drw_state.pitch_px) {
-        const start = s_drw_state.fb_addr + y_usize * pitch_b;
-        const total = @as(u32, rect.height_px) * row_bytes;
+        const y_off = std.math.mul(usize, y_usize, pitch_b) catch return abi.k_ra8_err_invalid_arg;
+        const start = std.math.add(usize, s_drw_state.fb_addr, y_off) catch return abi.k_ra8_err_invalid_arg;
+        const total = std.math.mul(u32, @as(u32, rect.height_px), row_bytes) catch return abi.k_ra8_err_invalid_arg;
         const ptr: *const anyopaque = @ptrFromInt(start);
         return if (clean_before)
             ra8_cache_dcache_clean_invalidate_by_addr(ptr, total)
@@ -79,7 +81,10 @@ fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
 
     var r: u16 = 0;
     while (r < rect.height_px) : (r += 1) {
-        const row_addr = s_drw_state.fb_addr + (y_usize + @as(usize, r)) * pitch_b + x_usize * @as(usize, s_drw_state.bpp);
+        const row_off = std.math.mul(usize, y_usize + @as(usize, r), pitch_b) catch return abi.k_ra8_err_invalid_arg;
+        const col_off = std.math.mul(usize, x_usize, @as(usize, s_drw_state.bpp)) catch return abi.k_ra8_err_invalid_arg;
+        const row_base = std.math.add(usize, s_drw_state.fb_addr, row_off) catch return abi.k_ra8_err_invalid_arg;
+        const row_addr = std.math.add(usize, row_base, col_off) catch return abi.k_ra8_err_invalid_arg;
         const ptr: *const anyopaque = @ptrFromInt(row_addr);
         const rc = if (clean_before)
             ra8_cache_dcache_clean_invalidate_by_addr(ptr, row_bytes)
@@ -105,8 +110,11 @@ fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err {
         return abi.k_ra8_err_invalid_arg;
     }
 
-    const fb_bytes: u32 = @as(u32, local_cfg.pitch_px) * @as(u32, height_px) * @as(u32, bpp);
-    if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), fb_bytes)) {
+    const fb_bytes_wide: u64 = @as(u64, local_cfg.pitch_px) * @as(u64, height_px) * @as(u64, bpp);
+    if (fb_bytes_wide == 0 or fb_bytes_wide > std.math.maxInt(u32)) {
+        return abi.k_ra8_err_invalid_arg;
+    }
+    if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), @truncate(fb_bytes_wide))) {
         return abi.k_ra8_err_invalid_arg;
     }
 

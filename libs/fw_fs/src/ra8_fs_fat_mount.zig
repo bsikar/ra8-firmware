@@ -50,13 +50,20 @@ pub fn internal_compute_geometry(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err
         return c.k_ra8_err_validation_failed;
     }
     const data_sectors: u64 = m.*.total_sectors - m.*.first_data_lba;
-    m.*.count_of_clusters = @intCast(data_sectors / m.*.sectors_per_cluster);
+    const clusters64: u64 = data_sectors / m.*.sectors_per_cluster;
+    if (clusters64 == 0 or clusters64 >= 0x0FFF_FFF5) {
+        return c.k_ra8_err_validation_failed;
+    }
+    m.*.count_of_clusters = @intCast(clusters64);
     if (m.*.count_of_clusters < c.k_cluster_count_fat12_max) {
         m.*.type = c.k_ra8_fs_type_fat12;
     } else if (m.*.count_of_clusters < c.k_cluster_count_fat16_max) {
         m.*.type = c.k_ra8_fs_type_fat16;
     } else {
         m.*.type = c.k_ra8_fs_type_fat32;
+        if (m.*.root_cluster < c.k_cluster_first_data or (m.*.root_cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
+            return c.k_ra8_err_validation_failed;
+        }
     }
     return c.k_ra8_ok;
 }
@@ -259,6 +266,9 @@ pub export fn priv_parse_bpb_into_mount(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.
     m.*.root_entries = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_root_ent_cnt]);
     if (bpb_bps != m.*.bytes_per_sector or
         m.*.sectors_per_cluster == 0 or
+        m.*.sectors_per_cluster > 128 or
+        (m.*.sectors_per_cluster & (m.*.sectors_per_cluster - 1)) != 0 or
+        m.*.reserved_sectors == 0 or
         m.*.num_fats == 0)
     {
         return c.k_ra8_err_validation_failed;
@@ -268,6 +278,9 @@ pub export fn priv_parse_bpb_into_mount(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.
     const tot_sec_16: u32 = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_tot_sec_16]);
     const tot_sec_32: u32 = fs_prim.priv_rd32(&st.g_fs_scratch[c.k_bpb_off_tot_sec_32]);
     m.*.fat_size_sectors = if (fat_sz_16 != 0) fat_sz_16 else fat_sz_32;
+    if (m.*.fat_size_sectors == 0) {
+        return c.k_ra8_err_validation_failed;
+    }
     const tot_sec: u32 = if (tot_sec_16 != 0) tot_sec_16 else tot_sec_32;
     m.*.total_sectors = tot_sec;
     m.*.root_cluster = fs_prim.priv_rd32(&st.g_fs_scratch[c.k_bpb_off_root_clus]);

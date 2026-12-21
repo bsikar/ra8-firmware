@@ -414,9 +414,9 @@ fn opSpace(ctx: ?*anyopaque, out_opt: ?*t.fw_fs_space_t) callconv(.c) t.ra8_err_
     var space: sys.Statvfs = .{};
     if (sys.fstatvfs(state.root_fd, &space) != 0) return common.mapErrno(std.c._errno().*);
     const out = out_opt.?;
-    out.total_bytes = @as(u64, space.f_blocks) * @as(u64, space.f_frsize);
-    out.free_bytes = @as(u64, space.f_bavail) * @as(u64, space.f_frsize);
-    out.used_bytes = out.total_bytes - (@as(u64, space.f_bfree) * @as(u64, space.f_frsize));
+    out.total_bytes = @as(u64, space.f_blocks) *| @as(u64, space.f_frsize);
+    out.free_bytes = @as(u64, space.f_bavail) *| @as(u64, space.f_frsize);
+    out.used_bytes = out.total_bytes -| (@as(u64, space.f_bfree) *| @as(u64, space.f_frsize));
     return t.k_ra8_ok;
 }
 

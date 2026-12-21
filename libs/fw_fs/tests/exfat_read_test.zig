@@ -106,6 +106,7 @@ fn mount() c.ra8_fs_mount_t {
     m.first_fat_lba = fat_lba;
     m.fat_size_sectors = fat_secs;
     m.num_fats = 1;
+    m.count_of_clusters = 16;
     al.priv_fat_cache_reset();
     m.root_cluster = 2;
     return m;
@@ -198,6 +199,7 @@ test "parse_volume falls back to the BPB when the signature is not exFAT" {
     fs.fat_state.g_fs_scratch[0x0B] = 0x00; // 512-byte sectors
     fs.fat_state.g_fs_scratch[0x0C] = 0x02;
     fs.fat_state.g_fs_scratch[0x0D] = 1; // one sector per cluster
+    fs.fat_state.g_fs_scratch[0x0E] = 1; // reserved sectors
     fs.fat_state.g_fs_scratch[0x10] = 2; // two FATs
     fs.fat_state.g_fs_scratch[0x13] = 0x00; // 4096 total sectors
     fs.fat_state.g_fs_scratch[0x14] = 0x10;
@@ -467,6 +469,7 @@ test "open routes writing modes to the openw path" {
     // Real root layout: the system entries lead, the file set follows, and
     // the cluster count covers the run the truncate frees.
     disk[0][0] = 0x81;
+    wr32(&disk[0], 0x14, 2);
     disk[0][32] = 0x82;
     wr32(&disk[0], 32 + 4, upcase.priv_exfat_upcase_checksum());
     stageSet(&disk[0], 1, "notes.txt", 0x20, 5, 777, 777, 0x02);

@@ -65,6 +65,26 @@ const State = struct {
 var state: State = .{};
 
 const ok = @backingInt(NetPalError.ok);
+const is_thumb = (@import("builtin").cpu.arch == .thumb);
+
+fn irqSave() u32 {
+    if (comptime is_thumb) {
+        const primask = asm volatile ("mrs %[out], primask"
+            : [out] "=r" (-> u32),
+        );
+        asm volatile ("cpsid i" ::: .{ .memory = true });
+        return primask;
+    }
+    return 0;
+}
+
+fn irqRestore(primask: u32) void {
+    if (comptime is_thumb) {
+        if ((primask & 1) == 0) {
+            asm volatile ("cpsie i" ::: .{ .memory = true });
+        }
+    }
+}
 
 /// Reject a NULL argument with the log line and `ra8_err_t` code.
 fn rejectNull(message: [*:0]const u8) u16 {
@@ -107,13 +127,20 @@ fn refreshLink() u32 {
 /// behind MDIO and this runs in ISR context.
 fn ethEvent(ctx: ?*anyopaque, status_mask: u32) callconv(.c) void {
     _ = ctx;
+    const saved = irqSave();
     if (!state.initialized) {
+        irqRestore(saved);
         return;
     }
     const pal_mask = implementation.translateEvent(status_mask) |
         implementation.ringEvent(state.ring.count);
-    if (state.event_fn != null and pal_mask != implementation.event_none) {
-        state.event_fn.?(state.event_ctx, pal_mask);
+    const handler = state.event_fn;
+    const handler_ctx = state.event_ctx;
+    irqRestore(saved);
+    if (handler) |cb| {
+        if (pal_mask != implementation.event_none) {
+            cb(handler_ctx, pal_mask);
+        }
     }
 }
 
@@ -129,16 +156,18 @@ pub export fn ra8_net_pal_init(mac: ?*const Mac) callconv(.c) u16 {
         return @backingInt(NetPalError.hw_init_failed);
     }
 
+    const saved = irqSave();
     state.mac = Mac.zero;
     state.link_state = .down;
     state.event_fn = null;
     state.event_ctx = null;
-    state.initialized = true;
     state.ring.reset();
 
     if (mac) |supplied| {
         state.mac = supplied.*;
     }
+    state.initialized = true;
+    irqRestore(saved);
 
     ra8_eth_attach_handler(ethEvent, null);
 
@@ -157,11 +186,13 @@ pub export fn ra8_net_pal_deinit() callconv(.c) u16 {
     }
     ra8_eth_attach_handler(null, null);
     const err = ra8_eth_deinit();
+    const saved = irqSave();
     state.initialized = false;
     state.event_fn = null;
     state.event_ctx = null;
     state.link_state = .down;
     state.ring.reset();
+    irqRestore(saved);
     return err;
 }
 
@@ -203,11 +234,17 @@ pub export fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c)
     if (!implementation.sendLenValid(len)) {
         return @backingInt(NetPalError.invalid_arg);
     }
+    const saved = irqSave();
     if (state.ring.isFull()) {
+        irqRestore(saved);
         return @backingInt(NetPalError.no_mem);
     }
-    std.debug.assert(state.ring.push(bytes[0..len]));
-    raise(implementation.event_tx_done);
+    const pushed = state.ring.push(bytes[0..len]);
+    const handler = state.event_fn;
+    const handler_ctx = state.event_ctx;
+    irqRestore(saved);
+    std.debug.assert(pushed);
+    if (handler) |cb| cb(handler_ctx, implementation.event_tx_done);
     return ok;
 }
 
@@ -224,9 +261,12 @@ pub export fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv
     if (!implementation.recvCapacityValid(length.*)) {
         return @backingInt(NetPalError.invalid_arg);
     }
+    const saved = irqSave();
     const written = state.ring.pop(buffer[0..implementation.frame_max]) orelse {
+        irqRestore(saved);
         return @backingInt(NetPalError.no_data);
     };
+    irqRestore(saved);
     length.* = written;
     return ok;
 }

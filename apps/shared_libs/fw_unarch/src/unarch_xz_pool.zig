@@ -3,6 +3,7 @@
 //!
 //! Zero-heap allocation pool for vendored xz-embedded (RA8FW-1202), using
 //! `fw_imgdec.scratch` directly via Zig `@import`.
+const std = @import("std");
 
 const core_err = @import("fw_core").err;
 const imgdec = @import("fw_imgdec");
@@ -22,6 +23,7 @@ pub export fn unarch_xz_pool_install(base: ?*anyopaque, len: usize) callconv(.c)
     const ptr = base orelse return k_ra8_err_null_ptr;
     if (len == 0) return k_ra8_err_invalid_size;
     if (@intFromPtr(ptr) % pool_align != 0) return k_ra8_err_invalid_size;
+    if (len > std.math.maxInt(u32)) return @import("fw_core").err.k_ra8_err_invalid_arg;
     if (s_pool.base != null) return k_ra8_err_busy;
     const raw: [*]u8 = @ptrCast(ptr);
     return imgdec.scratch.init(&s_pool, raw[0..len]);

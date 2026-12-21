@@ -231,17 +231,53 @@ pub export fn rp2350SysTickHandler() callconv(.c) void {
     }
 }
 
+/// Bootstrap the first task on RP2350 by setting `PSP = 0` and pending `PendSV`.
+pub fn startFirstThread() noreturn {
+    if (comptime is_cortex_m33) {
+        if (g_active_sched) |sched| {
+            if (sched.startFirst()) |first| {
+                asm volatile ("msr psplim, %[lim]\nisb"
+                    :
+                    : [lim] "r" (first.limit),
+                    : .{ .memory = true });
+            }
+        }
+        asm volatile (
+            \\movs r0, #0
+            \\msr psp, r0
+            \\isb
+            \\cpsie i
+            ::: .{ .r0 = true, .memory = true });
+        pendContextSwitch();
+    }
+    while (true) {
+        if (comptime is_cortex_m33) {
+            asm volatile ("wfi");
+        }
+    }
+}
+
 /// Helper invoked from `PendSV` assembly to select the next PSP and program `PSPLIM`.
 export fn rp2350PendSvSelect(saved_psp: usize) callconv(.c) usize {
     const sched = g_active_sched orelse return saved_psp;
-    const next = sched.switchFrom(saved_psp);
+    var next_sp: usize = 0;
+    var next_limit: usize = 0;
+    if (saved_psp == 0) {
+        const first = sched.startFirst() orelse return 0;
+        next_sp = first.sp;
+        next_limit = first.limit;
+    } else {
+        const switched = sched.switchFrom(saved_psp);
+        next_sp = switched.sp;
+        next_limit = switched.limit;
+    }
     if (comptime is_cortex_m33) {
-        asm volatile ("msr psplim, %[lim]"
+        asm volatile ("msr psplim, %[lim]\ndsb sy\nisb"
             :
-            : [lim] "r" (next.limit),
+            : [lim] "r" (next_limit),
             : .{ .memory = true });
     }
-    return next.sp;
+    return next_sp;
 }
 
 /// Pure-Zig Armv8-M `PendSV` naked context-switch handler.
@@ -250,10 +286,21 @@ pub export fn rp2350PendSvHandler() callconv(.naked) void {
         asm volatile (
             \\cpsid i
             \\mrs r0, psp
+            \\cbz r0, 1f
+            \\tst lr, #0x10
+            \\it eq
+            \\vstmdbeq r0!, {s16-s31}
             \\stmdb r0!, {r4-r11, lr}
+            \\1:
             \\bl rp2350PendSvSelect
+            \\cbz r0, 2f
             \\ldmia r0!, {r4-r11, lr}
+            \\tst lr, #0x10
+            \\it eq
+            \\vldmiaeq r0!, {s16-s31}
             \\msr psp, r0
+            \\isb
+            \\2:
             \\cpsie i
             \\bx lr
         );

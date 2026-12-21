@@ -478,7 +478,8 @@ fn internal_jpeg_geom(ctx: ?*anyopaque, width: u16, height: u16, channels: u8, s
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
-    const cap: u32 = @as(u32, width) * @as(u32, stripe_rows) * @as(u32, channels);
+    const row_bytes = std.math.mul(u32, @as(u32, width), @as(u32, channels)) catch return jof_types.k_ra8_err_invalid_size;
+    const cap = std.math.mul(u32, row_bytes, @as(u32, stripe_rows)) catch return jof_types.k_ra8_err_invalid_size;
     const buf = priv_jof_bump_take(st.*.bump, cap);
     if (buf == null) {
         return jof_types.k_ra8_err_invalid_size;

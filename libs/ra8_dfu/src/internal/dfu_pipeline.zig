@@ -50,6 +50,9 @@ pub const Engine = struct {
     ra8_size: u32 = 0,
     aligned_ra8_size: u32 = 0,
     aligned_bundle_tail: u32 = 0,
+    page_buf: [image.layout.page_size]u8 = @splat(program.erased_byte),
+    page_base: u32 = 0,
+    page_fill: u8 = 0,
     scratch: [256]u8 = @splat(0),
 
     pub fn setBundleHooks(
@@ -86,6 +89,9 @@ pub const Engine = struct {
         self.ra8_size = 0;
         self.aligned_ra8_size = 0;
         self.aligned_bundle_tail = 0;
+        self.page_buf = @splat(program.erased_byte);
+        self.page_base = 0;
+        self.page_fill = 0;
     }
 
     pub fn prepare(self: *Engine, which: slot.Slot, backend: Backend) u16 {
@@ -145,38 +151,42 @@ pub const Engine = struct {
         const staging = self.session.stage == @backingInt(upd_pl.Stage.staging) and
             which == self.target_slot;
 
-        if (!self.bundle_mode and offset == 0 and data.len >= 4 and
-            std.mem.readInt(u32, data[0..4], .little) == upd_bn.magic)
-        {
-            if (self.crypto == null) return dfu_err.Err.null_ptr.raw();
-            if (!staging) return dfu_err.Err.invalid_state.raw();
-            if (data.len < upd_bn.header_bytes) return dfu_err.Err.invalid_size.raw();
-            const hdr = upd_bn.parseHeader(
-                data[0..upd_bn.header_bytes],
-                image.layout.img_max,
-            ) catch |e| return upd_bn.mapParseErr(e);
-            self.bundle_mode = true;
-            self.bundle_hdr = hdr;
-            self.bundle_total = hdr.total_bytes;
-            self.meta_pay_off = hdr.payloads_offset;
-            self.session.cfg.decl.payload = @backingInt(upd_pl.PayloadKind.bundle);
-            self.session.cfg.decl.enforce_rot = true;
-            self.session.cfg.pubkey_handle = self.pubkey_handle;
-            self.session.expected_bytes = hdr.total_bytes;
+        if (data.len > std.math.maxInt(u32)) return dfu_err.Err.invalid_size.raw();
+        if (!staging) return dfu_err.Err.invalid_state.raw();
+        if (offset != self.session.bytes_written) return dfu_err.Err.invalid_arg.raw();
+
+        if (!self.bundle_mode and offset == 0) {
+            const is_bundle = data.len >= 4 and
+                std.mem.readInt(u32, data[0..4], .little) == upd_bn.magic;
+            if (is_bundle) {
+                if (self.crypto == null) return dfu_err.Err.null_ptr.raw();
+                if (data.len < upd_bn.header_bytes) return dfu_err.Err.invalid_size.raw();
+                const hdr = upd_bn.parseHeader(
+                    data[0..upd_bn.header_bytes],
+                    image.layout.img_max,
+                ) catch |e| return upd_bn.mapParseErr(e);
+                self.bundle_mode = true;
+                self.bundle_hdr = hdr;
+                self.bundle_total = hdr.total_bytes;
+                self.meta_pay_off = hdr.payloads_offset;
+                self.session.cfg.decl.payload = @backingInt(upd_pl.PayloadKind.bundle);
+                self.session.cfg.decl.enforce_rot = true;
+                self.session.cfg.pubkey_handle = self.pubkey_handle;
+                self.session.expected_bytes = hdr.total_bytes;
+            } else if (self.crypto != null) {
+                // Fail closed: when signed bundle crypto hooks are installed,
+                // refuse unsigned raw image downgrade at offset 0.
+                return upd_sess.transitionRollback(&self.session, upd_err.Err.validation_failed.raw());
+            }
         }
 
         if (self.bundle_mode) {
-            if (!staging or offset >= self.bundle_total or offset != self.session.bytes_written) {
-                return dfu_err.Err.invalid_arg.raw();
-            }
+            if (offset >= self.bundle_total) return dfu_err.Err.invalid_arg.raw();
             const logical_len: u32 = @min(@as(u32, @intCast(data.len)), self.bundle_total - offset);
             return upd_sess.stageWrite(&self.session, offset, data.ptr, logical_len);
         }
 
-        if (staging and offset == self.session.bytes_written) {
-            return upd_sess.stageWrite(&self.session, offset, data.ptr, @intCast(data.len));
-        }
-        return backend.write(backend.ctx, which, offset, data);
+        return upd_sess.stageWrite(&self.session, offset, data.ptr, @intCast(data.len));
     }
 
     pub fn commit(
@@ -199,6 +209,10 @@ pub const Engine = struct {
             }
             if (self.crypto == null) {
                 return upd_sess.transitionRollback(&self.session, dfu_err.Err.null_ptr.raw());
+            }
+            const flush_err = self.flushPendingPage();
+            if (flush_err != dfu_err.Err.ok.raw()) {
+                return upd_sess.transitionRollback(&self.session, flush_err);
             }
             const fin_err = upd_sess.stageFinish(&self.session);
             if (fin_err != upd_err.Err.ok.raw()) return fin_err;
@@ -235,6 +249,12 @@ pub const Engine = struct {
             return upd_sess.commit(&self.session, seq);
         }
 
+        // Fail closed: when signed-bundle crypto hooks are enabled, never
+        // commit an unverified non-bundle image.
+        if (self.crypto != null) {
+            return upd_sess.transitionRollback(&self.session, upd_err.Err.validation_failed.raw());
+        }
+
         const hdr = image.Header{
             .magic = image.layout.hdr_magic,
             .seq = seq,
@@ -251,12 +271,12 @@ pub const Engine = struct {
         if (self.session.stage == @backingInt(upd_pl.Stage.staging) and which == self.target_slot) {
             self.session.expected_bytes = img_len;
             self.session.bytes_written = img_len;
-            if (upd_sess.stageFinish(&self.session) == upd_err.Err.ok.raw()) {
-                self.session.verified_version = seq;
-                self.session.verified = 1;
-                self.session.stage = @backingInt(upd_pl.Stage.verified);
-                _ = upd_sess.commit(&self.session, seq);
-            }
+            const fin_err = upd_sess.stageFinish(&self.session);
+            if (fin_err != upd_err.Err.ok.raw()) return fin_err;
+            self.session.verified_version = seq;
+            self.session.verified = 1;
+            self.session.stage = @backingInt(upd_pl.Stage.verified);
+            return upd_sess.commit(&self.session, seq);
         }
         return dfu_err.Err.ok.raw();
     }
@@ -277,19 +297,63 @@ pub const Engine = struct {
         return self.aligned_bundle_tail + (container_off - self.meta_pay_off);
     }
 
-    fn writeAlignedSlot(self: *const Engine, slot_off: u32, bytes: []const u8) u16 {
+    fn flushPendingPage(self: *Engine) u16 {
+        if (self.page_fill == 0) return dfu_err.Err.ok.raw();
+        const be = self.backend orelse return dfu_err.Err.invalid_state.raw();
+        const end_off = std.math.add(u32, self.page_base, image.layout.page_size) catch {
+            return dfu_err.Err.invalid_size.raw();
+        };
+        if (end_off > image.layout.img_max) return dfu_err.Err.invalid_size.raw();
+        @memset(self.page_buf[self.page_fill..], program.erased_byte);
+        const w_err = be.write(be.ctx, self.target_slot, self.page_base, &self.page_buf);
+        if (w_err != dfu_err.Err.ok.raw()) return w_err;
+        self.page_fill = 0;
+        self.page_buf = @splat(program.erased_byte);
+        return dfu_err.Err.ok.raw();
+    }
+
+    fn writeAlignedSlot(self: *Engine, slot_off: u32, bytes: []const u8) u16 {
         const be = self.backend orelse return dfu_err.Err.invalid_state.raw();
         if (bytes.len == 0) return dfu_err.Err.ok.raw();
-        const rem_tail = bytes.len % image.layout.page_size;
-        const full_len = bytes.len - rem_tail;
+        const end_check = std.math.add(u64, slot_off, bytes.len) catch {
+            return dfu_err.Err.invalid_size.raw();
+        };
+        if (end_check > image.layout.img_max) return dfu_err.Err.invalid_size.raw();
+
+        var cur_off: u32 = slot_off;
+        var src = bytes;
+
+        // If a partial page is pending, flush when switching spans or append if contiguous.
+        if (self.page_fill > 0) {
+            if (cur_off != self.page_base + @as(u32, self.page_fill)) {
+                const f_err = self.flushPendingPage();
+                if (f_err != dfu_err.Err.ok.raw()) return f_err;
+            } else {
+                const room = image.layout.page_size - self.page_fill;
+                const take: usize = @min(src.len, @as(usize, room));
+                @memcpy(self.page_buf[self.page_fill .. self.page_fill + take], src[0..take]);
+                self.page_fill += @intCast(take);
+                cur_off += @intCast(take);
+                src = src[take..];
+                if (self.page_fill == image.layout.page_size) {
+                    const f_err = self.flushPendingPage();
+                    if (f_err != dfu_err.Err.ok.raw()) return f_err;
+                }
+                if (src.len == 0) return dfu_err.Err.ok.raw();
+            }
+        }
+
+        const rem_tail = src.len % image.layout.page_size;
+        const full_len = src.len - rem_tail;
         if (full_len > 0) {
-            const w_err = be.write(be.ctx, self.target_slot, slot_off, bytes[0..full_len]);
+            const w_err = be.write(be.ctx, self.target_slot, cur_off, src[0..full_len]);
             if (w_err != dfu_err.Err.ok.raw()) return w_err;
         }
         if (rem_tail > 0) {
-            var pad_page: [image.layout.page_size]u8 = @splat(program.erased_byte);
-            @memcpy(pad_page[0..rem_tail], bytes[full_len..]);
-            return be.write(be.ctx, self.target_slot, slot_off + @as(u32, @intCast(full_len)), &pad_page);
+            self.page_base = cur_off + @as(u32, @intCast(full_len));
+            self.page_buf = @splat(program.erased_byte);
+            @memcpy(self.page_buf[0..rem_tail], src[full_len..]);
+            self.page_fill = @intCast(rem_tail);
         }
         return dfu_err.Err.ok.raw();
     }
@@ -334,6 +398,13 @@ pub const Engine = struct {
                         self.bundle_total - hit.offset,
                         image.layout.page_size,
                     ));
+                    const pre_len = hit.offset - self.meta_pay_off;
+                    const mapped_end = std.math.add(u64, self.aligned_bundle_tail, pre_len) catch {
+                        return dfu_err.Err.invalid_size.raw();
+                    };
+                    if (mapped_end > image.layout.img_max) {
+                        return dfu_err.Err.invalid_size.raw();
+                    }
                     self.descs_ready = true;
                 }
             } else {
@@ -393,6 +464,17 @@ fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) 
             else
                 rem;
             const mapped = eng.mapBundlePayloadOff(pos);
+            if (eng.page_fill > 0 and mapped >= eng.page_base and
+                mapped < eng.page_base + @as(u32, eng.page_fill))
+            {
+                const p_off: usize = mapped - eng.page_base;
+                const avail: usize = @as(usize, eng.page_fill) - p_off;
+                const copy_n: usize = @min(take, avail);
+                @memcpy(dst[cursor .. cursor + copy_n], eng.page_buf[p_off .. p_off + copy_n]);
+                pos += @intCast(copy_n);
+                cursor += copy_n;
+                continue;
+            }
             const r_err = be.read(be.ctx, eng.target_slot, mapped, dst[cursor .. cursor + take]);
             if (r_err != dfu_err.Err.ok.raw()) return r_err;
             pos += @intCast(take);

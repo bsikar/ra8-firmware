@@ -39,7 +39,9 @@ fn seedValidBpb() void {
     c.g_fs_scratch[@intCast(c.k_bpb_off_signature_hi)] = @intCast(c.k_bpb_sig_hi);
     scratchPut16(@intCast(c.k_bpb_off_bytes_per_sec), @intCast(c.k_ra8_fs_sector_min));
     c.g_fs_scratch[@intCast(c.k_bpb_off_sec_per_clus)] = 1;
+    scratchPut16(@intCast(c.k_bpb_off_rsvd_sec_cnt), 1);
     c.g_fs_scratch[@intCast(c.k_bpb_off_num_fats)] = 2;
+    scratchPut16(@intCast(c.k_bpb_off_fat_sz_16), 1);
 }
 
 fn clrErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) c.ra8_err_t {

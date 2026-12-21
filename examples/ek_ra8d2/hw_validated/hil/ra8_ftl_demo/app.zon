@@ -9,5 +9,5 @@
         "ra8_sdmmc_spi",
         "ra8_usb_pal",
     },
-    .sram_text = .{"ra8_flash.c"},
+    .sram_text = .{"flash.zig"},
 }

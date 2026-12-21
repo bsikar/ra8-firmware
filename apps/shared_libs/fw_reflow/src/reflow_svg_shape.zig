@@ -138,7 +138,7 @@ pub fn priv_ra8_svgp_draw_circle(s: [*]const u8, len: usize, t: *const SvgXform)
         const ang = (s_svg_2pi * @as(f32, @floatFromInt(k))) / @as(f32, @floatFromInt(k_svg_circle_seg));
         const dx = @as(f32, @floatFromInt(r)) * std.math.cos(ang);
         const dy = @as(f32, @floatFromInt(r)) * std.math.sin(ang);
-        xf.priv_ra8_svgp_map_point(t, cx + @as(i32, @intFromFloat(dx)), cy + @as(i32, @intFromFloat(dy)), &xs[@intCast(k)], &ys[@intCast(k)]);
+        xf.priv_ra8_svgp_map_point(t, cx +| clampF32(dx), cy +| clampF32(dy), &xs[@intCast(k)], &ys[@intCast(k)]);
     }
     if (gi >= 0) {
         priv_ra8_svgp_fill_poly_grad(&xs, &ys, k_svg_circle_seg, &t.grads.?.g[@intCast(gi)]);
@@ -370,20 +370,25 @@ pub fn priv_ra8_svgp_fill_poly_grad(xs: [*]const i32, ys: [*]const i32, n: i32, 
     }
     const bw = if (xmax > xmin) @as(f32, @floatFromInt(@as(i64, xmax) - @as(i64, xmin))) else 1.0;
     const bh = if (ymax > ymin) @as(f32, @floatFromInt(@as(i64, ymax) - @as(i64, ymin))) else 1.0;
-    // Bounded: ymax - ymin <= the framebuffer-box height.
-    var y = ymin;
-    while (y <= ymax) : (y += 1) {
+    const max_dim: i32 = 4096;
+    const y_lo = @max(ymin, -max_dim);
+    const y_hi = @min(ymax, max_dim);
+    var y: i64 = y_lo;
+    while (y <= @as(i64, y_hi)) : (y += 1) {
         var xint: [k_svg_poly_max]i32 = @splat(0);
-        const m = internal_scanline_x(xs[0..@intCast(n)], ys[0..@intCast(n)], y, &xint);
+        const yi: i32 = @intCast(y);
+        const m = internal_scanline_x(xs[0..@intCast(n)], ys[0..@intCast(n)], yi, &xint);
         internal_sort_i32(xint[0..@intCast(m)]);
-        const py = @as(f32, @floatFromInt(@as(i64, y) - @as(i64, ymin))) / bh;
+        const py = @as(f32, @floatFromInt(y - @as(i64, ymin))) / bh;
         var k: i32 = 0;
         while ((k + 1) < m) : (k += 2) {
-            // Bounded: xint[k+1] - xint[k] <= the framebuffer-box width.
-            var x = xint[@intCast(k)];
-            while (x <= xint[@intCast(k + 1)]) : (x += 1) {
-                const px = @as(f32, @floatFromInt(@as(i64, x) - @as(i64, xmin))) / bw;
-                _ = fw_gfx_pixel(x, y, internal_grad_eval(g, px, py));
+            const x_lo = @max(xint[@intCast(k)], -max_dim);
+            const x_hi = @min(xint[@intCast(k + 1)], max_dim);
+            var x: i64 = x_lo;
+            while (x <= @as(i64, x_hi)) : (x += 1) {
+                const xi: i32 = @intCast(x);
+                const px = @as(f32, @floatFromInt(x - @as(i64, xmin))) / bw;
+                _ = fw_gfx_pixel(xi, yi, internal_grad_eval(g, px, py));
             }
         }
     }
@@ -535,7 +540,7 @@ pub fn internal_arc_center(p0: SvgPt, p_end: SvgPt, rx_in: i32, ry_in: i32, rot_
 /// segment. Clamped to k_svg_arc_seg_max so the vertex count stays bounded.
 pub fn internal_arc_segs(dt: f32) i32 {
     const k_arc_step: f32 = 0.39269908;
-    var segs = @as(i32, @intFromFloat(internal_absf(dt) / k_arc_step)) + 1;
+    var segs = clampF32(internal_absf(dt) / k_arc_step) +| 1;
     if (segs > k_svg_arc_seg_max) {
         segs = k_svg_arc_seg_max;
     }
@@ -584,7 +589,14 @@ pub fn priv_ra8_svgp_flatten_arc(
         const ey = a.ry * std.math.sin(th);
         const px = a.cx + (a.cos_phi * ex) - (a.sin_phi * ey);
         const py = a.cy + (a.sin_phi * ex) + (a.cos_phi * ey);
-        xf.priv_ra8_svgp_map_point(t, @as(i32, @intFromFloat(px)), @as(i32, @intFromFloat(py)), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
+        xf.priv_ra8_svgp_map_point(t, clampF32(px), clampF32(py), &xs[@intCast(n.*)], &ys[@intCast(n.*)]);
         n.* += 1;
     }
+}
+
+fn clampF32(v: f32) i32 {
+    if (!std.math.isFinite(v)) return 0;
+    if (v <= -2147483648.0) return -2147483648;
+    if (v >= 2147483520.0) return 2147483520;
+    return @intFromFloat(v);
 }

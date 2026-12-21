@@ -40,19 +40,19 @@ comptime {
 }
 
 const ra8_epaper_init = hal_abi.ra8_epaper_init;
-fn ra8_epaper_image_bytes(area: *const EpaperArea, pf: u32, out_bytes: *usize) u16 {
+fn ra8_epaper_image_bytes(area: *const EpaperArea, pf: u8, out_bytes: *usize) u16 {
     return hal_abi.ra8_epaper_image_bytes(area, pf, out_bytes);
 }
-fn ra8_epaper_load_image(area: *const EpaperArea, buf: [*]const u8, buf_len: usize, pf: u32, endian: u32) u16 {
+fn ra8_epaper_load_image(area: *const EpaperArea, buf: [*]const u8, buf_len: usize, pf: u8, endian: u8) u16 {
     return hal_abi.ra8_epaper_load_image(area, buf, buf_len, pf, endian);
 }
-fn ra8_epaper_display_area(area: *const EpaperArea, waveform: u32) u16 {
+fn ra8_epaper_display_area(area: *const EpaperArea, waveform: u8) u16 {
     return hal_abi.ra8_epaper_display_area(area, waveform);
 }
 const ra8_epaper_sleep = hal_abi.ra8_epaper_sleep;
 
 /// `k_ra8_epaper_endian_little`.
-const endian_little: u32 = 0;
+const endian_little: u8 = 0;
 
 // Module state
 
@@ -99,18 +99,21 @@ fn viewOf(cfg: *const Cfg) core.CfgView {
 /// recomputed here, so the PAL's packing and the driver's expectation cannot
 /// drift apart. The panel is refreshed once by the caller after all rows land.
 fn loadRect(ctx: *const implementation.Ctx, rect: core.Rect) u16 {
-    const pixels: [*]const u16 = @ptrCast(@alignCast(ctx.fb.pixels.?));
+    const raw_pixels = ctx.fb.pixels orelse return core.err_null_ptr;
+    const pixels: [*]const u16 = @ptrCast(@alignCast(raw_pixels));
     var row: u16 = 0;
     while (row < rect.h) : (row += 1) {
+        const bytes = implementation.packedRowBytes(rect.w);
+        if (bytes > s_eink_line.len) return core.err_invalid_arg;
         const first = implementation.rowOffsetPx(ctx.fb.width_px, rect, row);
         const span = pixels[first .. first + rect.w];
-        const bytes = implementation.packedRowBytes(rect.w);
         implementation.packRow4bpp(span, s_eink_line[0..bytes]);
 
         const area: EpaperArea = .{ .x = rect.x, .y = rect.y + row, .width = rect.w, .height = 1 };
         var need: usize = 0;
         const serr = ra8_epaper_image_bytes(&area, @backingInt(PixelFormat.bpp4), &need);
         if (serr != core.err_ok) return serr;
+        if (need > s_eink_line.len) return core.err_invalid_arg;
         const err = ra8_epaper_load_image(
             &area,
             &s_eink_line,
@@ -170,14 +173,15 @@ fn einkFlush(ctx: ?*implementation.Ctx, rect: core.Rect, hint: u8) callconv(.c) 
     const lerr = loadRect(c, rect);
     if (lerr != core.err_ok) return lerr;
     const area: EpaperArea = .{ .x = rect.x, .y = rect.y, .width = rect.w, .height = rect.h };
-    return ra8_epaper_display_area(&area, @backingInt(implementation.waveformFor(hint)));
+    return ra8_epaper_display_area(&area, @intCast(@backingInt(implementation.waveformFor(hint))));
 }
 
 /// Per the PAL contract `display_clear` only writes the framebuffer; the
 /// caller follows with `display_flush`. So this mirrors the LCD backend.
 fn einkClear(ctx: ?*implementation.Ctx, color: u32) callconv(.c) u16 {
     const c = ctx orelse return core.err_null_ptr;
-    const pixels: [*]u16 = @ptrCast(@alignCast(c.fb.pixels.?));
+    const raw_pixels = c.fb.pixels orelse return core.err_null_ptr;
+    const pixels: [*]u16 = @ptrCast(@alignCast(raw_pixels));
     const total = implementation.pixelCount(c.fb);
     const rgb565: u16 = @truncate(color);
     @memset(pixels[0..total], rgb565);

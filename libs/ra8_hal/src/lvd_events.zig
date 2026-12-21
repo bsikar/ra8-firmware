@@ -71,10 +71,14 @@ export fn ra8_lvd_filter_delay_us(div: u8, loco_hz: u32) u32 {
 }
 
 export fn ra8_lvd_attach_handler(f: ev.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return ev.attachHandler(&state, f, ctx);
 }
 
 export fn ra8_lvd_attach_channel_handler(channel: u8, f: ev.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return ev.attachChannelHandler(&state, Lvd{}, channel, f, ctx);
 }
 

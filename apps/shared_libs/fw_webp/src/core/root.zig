@@ -74,16 +74,16 @@ pub fn probeWithLimit(data: []const u8, max_dim: u32) container.ParseError!Info 
 pub fn recommendedScratchBytes(info: Info) usize {
     const w: usize = info.width;
     const h: usize = info.height;
-    const px = w * h;
+    const px = w *| h;
     return switch (info.format) {
-        .vp8l => px * 4 + (px / 2) + 128 * 1024,
+        .vp8l => (px *| 4) +| (px / 2) +| (128 * 1024),
         .vp8 => blk: {
-            const mb_w = (w + 15) >> 4;
-            const mb_h = (h + 15) >> 4;
-            const y_bytes = (mb_w * 16 + 16) * (mb_h * 16 + 4);
-            const uv_bytes = 2 * (mb_w * 8 + 16) * (mb_h * 8 + 4);
-            const alph_bytes: usize = if (info.has_alpha) px * 5 + 64 * 1024 else 0;
-            break :blk y_bytes + uv_bytes + alph_bytes + 32 * 1024;
+            const mb_w = (w +| 15) >> 4;
+            const mb_h = (h +| 15) >> 4;
+            const y_bytes = ((mb_w *| 16) +| 16) *| ((mb_h *| 16) +| 4);
+            const uv_bytes = 2 *| (((mb_w *| 8) +| 16) *| ((mb_h *| 8) +| 4));
+            const alph_bytes: usize = if (info.has_alpha) (px *| 5) +| (64 * 1024) else 0;
+            break :blk y_bytes +| uv_bytes +| alph_bytes +| (32 * 1024);
         },
     };
 }

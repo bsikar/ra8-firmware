@@ -26,9 +26,86 @@ pub const psar = @import("internal/psar.zig");
 pub const regs = @import("internal/regs.zig");
 pub const sau = @import("internal/sau.zig");
 
-/// Whether the NS image must authenticate before the jump. Off by default,
-/// exactly as `RA8_ENABLE_ROOT_OF_TRUST` is in the C build.
+/// Whether the NS image must authenticate before the jump.
+/// Callers enabling `-Denable-root-of-trust=true` must link `ra8_rot`.
 const root_of_trust: bool = build_options.root_of_trust;
+
+const rot_abi = if (root_of_trust) struct {
+    pub extern fn ra8_rot_trailer_after(image_base: ?*const anyopaque, body_len: u32) callconv(.c) ?*const anyopaque;
+    pub extern fn ra8_rot_verify_image(body: ?[*]const u8, body_len: u32, trailer: ?*const anyopaque) callconv(.c) u16;
+    pub extern fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) callconv(.c) u32;
+    pub extern fn ra8_rot_antirollback_default_store() callconv(.c) ?*const anyopaque;
+    pub extern fn ra8_rot_antirollback_verify(store: ?*const anyopaque, image_version: u32) callconv(.c) u16;
+} else struct {};
+
+const k_rot_trailer_bytes: usize = 116;
+
+fn nsRegionEnd(addr: usize) ?usize {
+    inline for ([_]sau.Region{ .ns_mram, .ns_sram }) |r| {
+        const w = sau.window(r);
+        const end = w.base + @as(usize, w.size);
+        if (addr >= w.base and addr < end) return end;
+    }
+    return null;
+}
+
+fn validateNsVectorTable(table: [*]const u32) regs.ErrCode {
+    const base = @intFromPtr(table);
+    if (comptime mmio.on_target) {
+        if ((base & 0x7F) != 0) return regs.Err.invalid_arg;
+        const end = nsRegionEnd(base) orelse return regs.Err.invalid_arg;
+        if (end - base < 2 * @sizeOf(u32)) return regs.Err.invalid_arg;
+    } else {
+        if (base % 4 != 0) return regs.Err.invalid_arg;
+    }
+
+    const initial_sp = table[0];
+    const reset_entry = table[1];
+    if (reset_entry == 0 or reset_entry == std.math.maxInt(u32)) return regs.Err.invalid_arg;
+    if ((initial_sp & 7) != 0 or initial_sp == 0) return regs.Err.invalid_arg;
+    if ((reset_entry & 1) == 0) return regs.Err.invalid_arg;
+
+    if (comptime mmio.on_target) {
+        const exec_addr = reset_entry & ~@as(u32, 1);
+        if (nsRegionEnd(exec_addr) == null) return regs.Err.invalid_arg;
+        const sram_win = sau.window(.ns_sram);
+        if (initial_sp <= sram_win.base or initial_sp > sram_win.base + @as(usize, sram_win.size)) {
+            return regs.Err.invalid_arg;
+        }
+    }
+    return regs.Err.ok;
+}
+
+fn verifyNsRootOfTrust(table: [*]const u32) regs.ErrCode {
+    if (comptime !root_of_trust) return regs.Err.ok;
+    const base = @intFromPtr(table);
+    const region_len: usize = if (comptime mmio.on_target) blk: {
+        const end = nsRegionEnd(base) orelse return regs.Err.validation_failed;
+        break :blk end - base;
+    } else nsimage.min_header_span;
+
+    const body_len = nsimage.signedBodyLenBounded(@ptrCast(table), region_len);
+    if (body_len == 0) return regs.Err.validation_failed;
+    if (comptime mmio.on_target) {
+        const total = std.math.add(usize, @as(usize, body_len), k_rot_trailer_bytes) catch {
+            return regs.Err.validation_failed;
+        };
+        if (total > region_len) return regs.Err.validation_failed;
+    }
+    const trailer = rot_abi.ra8_rot_trailer_after(@ptrCast(table), body_len) orelse {
+        return regs.Err.validation_failed;
+    };
+    const verify_err = rot_abi.ra8_rot_verify_image(@ptrCast(table), body_len, trailer);
+    if (verify_err != regs.Err.ok) return regs.Err.validation_failed;
+
+    const img_ver = rot_abi.ra8_rot_trailer_image_version(trailer);
+    const arb_store = rot_abi.ra8_rot_antirollback_default_store() orelse {
+        return regs.Err.validation_failed;
+    };
+    const arb_err = rot_abi.ra8_rot_antirollback_verify(arb_store, img_ver);
+    if (arb_err != regs.Err.ok) return regs.Err.validation_failed;
+    return regs.Err.ok;
+}
 
 // The protection gate
 
@@ -98,21 +175,15 @@ pub export fn ra8_tz_secure_boot_security_init_map(cfg: ?*const ipc.Attribution)
 /// Point VTOR_NS at the NS image and branch into it.
 pub export fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) callconv(.c) regs.ErrCode {
     const table = ns_vector_table orelse return regs.Err.null_ptr;
-    const base = @intFromPtr(table);
-    // Kept for the C callers, who can hand over a misaligned pointer. There is
-    // no test for it because a Zig caller cannot construct one: `[*]const u32`
-    // carries 4-byte alignment, and `@ptrFromInt` to an odd address traps in
-    // safe builds before the call is ever made.
-    if (base % 4 != 0) return regs.Err.invalid_arg;
+    const vt_err = validateNsVectorTable(table);
+    if (vt_err != regs.Err.ok) return vt_err;
 
+    const rot_err = verifyNsRootOfTrust(table);
+    if (rot_err != regs.Err.ok) return rot_err;
+
+    const base = @intFromPtr(table);
     const initial_sp = table[0];
     const reset_entry = table[1];
-    // 0 is an all-zero image, 0xFFFFFFFF is erased MRAM. Neither is a vector.
-    if (reset_entry == 0 or reset_entry == std.math.maxInt(u32)) return regs.Err.invalid_arg;
-
-    if (root_of_trust and nsimage.signedBodyLen(@ptrCast(table)) == 0) {
-        return regs.Err.validation_failed;
-    }
 
     mmio.write32(regs.Addr.vtor_ns, @truncate(base));
     boot.step = .blxns_armed;
@@ -131,7 +202,10 @@ pub export fn ra8_tz_secure_boot_jump_ns(ns_vector_table: ?[*]const u32) callcon
             : [sp] "r" (initial_sp),
               [entry] "r" (ns_entry),
             : .{ .memory = true });
-        return regs.Err.ok; // Unreachable on target.
+        // Fail closed if BLXNS ever returns on silicon.
+        while (true) {
+            asm volatile ("wfi" ::: .{ .memory = true });
+        }
     }
 
     boot.host.blxns_msp_ns = initial_sp;
@@ -147,6 +221,10 @@ pub export fn ra8_tz_secure_boot_run(
     ns_vector_table: ?[*]const u32,
 ) callconv(.c) regs.ErrCode {
     const table = ns_vector_table orelse return regs.Err.null_ptr;
+    const vt_err = validateNsVectorTable(table);
+    if (vt_err != regs.Err.ok) return vt_err;
+    const rot_err = verifyNsRootOfTrust(table);
+    if (rot_err != regs.Err.ok) return rot_err;
 
     const sau_err = ra8_tz_secure_boot_sau_init();
     if (sau_err != regs.Err.ok) return sau_err;
@@ -162,15 +240,22 @@ pub export fn ra8_tz_secure_boot_get_step() callconv(.c) u8 {
     return @backingInt(boot.step);
 }
 
-/// Return the host fixtures to their power-on state.
-pub export fn ra8_tz_secure_boot_host_reset() callconv(.c) void {
+/// Return the host fixtures to their power-on state (off-target export only).
+pub fn ra8_tz_secure_boot_host_reset() callconv(.c) void {
     boot.reset();
     hal.reset();
 }
 
-/// What the off-target build would have branched to.
-pub export fn ra8_tz_secure_boot_host_blxns_target() callconv(.c) u32 {
+/// What the off-target build would have branched to (off-target export only).
+pub fn ra8_tz_secure_boot_host_blxns_target() callconv(.c) u32 {
     return boot.host.blxns_target;
+}
+
+comptime {
+    if (!mmio.on_target) {
+        @export(&ra8_tz_secure_boot_host_reset, .{ .name = "ra8_tz_secure_boot_host_reset" });
+        @export(&ra8_tz_secure_boot_host_blxns_target, .{ .name = "ra8_tz_secure_boot_host_blxns_target" });
+    }
 }
 
 // ra8_tz_ipc_attr.h
@@ -236,6 +321,7 @@ pub export fn ra8_tz_partition_apply(cfg: ?*const partition.Partition) callconv(
         }
     }
     gateClose();
+    mmio.barrier();
     return failed;
 }
 

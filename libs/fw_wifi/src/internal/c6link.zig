@@ -219,6 +219,8 @@ pub fn armJoin(self: *Handle) void {
 pub fn noteEvent(self: *Handle, ev: *const Event) void {
     if (ev.kind == .sta_connected) {
         self.connected = true;
+        self.disconnected = false;
+        self.reason = 0;
         return;
     }
     if (ev.kind == .sta_disconnected) {

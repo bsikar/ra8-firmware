@@ -89,7 +89,7 @@ pub fn render(
     ops.pushClip(backend, rect);
     defer ops.popClip(backend);
     const crop: Crop = .{ .x = crop_x, .y = crop_y, .w = crop_w, .h = crop_h };
-    if (ops.capabilities(backend).blit != 0 and unscaled(target, crop)) {
+    if (ops.capabilities(backend).blit != 0 and unscaled(target, crop) and image.width <= std.math.maxInt(i32)) {
         const first = image.pixels[@as(usize, crop_y) * image.width + crop_x ..];
         if (ops.blit(backend, target, first.ptr, @intCast(image.width), .gray8)) return;
     }

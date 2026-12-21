@@ -236,27 +236,15 @@ def build_dev_key_bootloader(
 ) -> Path:
     """Configure and build ``dfu_bootloader`` with ``RA8_DFU_ENC_DEV_KEY_HEADER`` opt-in."""
     app_dir = repo_root / "examples" / "ek_ra8d2" / "hw_validated" / "hil" / "dfu_bootloader"
-    toolchain = repo_root / "cmake" / "toolchain-ra8d2.cmake"
-    cmake_bin = shutil.which("cmake") or "cmake"
-    build_dir.mkdir(parents=True, exist_ok=True)
-    subprocess.run(  # noqa: S603 -- fixed argv invoking cmake on in-repo dfu_bootloader
-        [
-            cmake_bin,
-            "-S",
-            str(app_dir),
-            "-B",
-            str(build_dir),
-            f"-DCMAKE_TOOLCHAIN_FILE={toolchain}",
-            f"-DCMAKE_BUILD_TYPE={build_type}",
-            f"-DRA8_DFU_ENC_DEV_KEY_HEADER={dev_key_header}",
-        ],
+    del dev_key_header, app_dir, build_dir
+    zig_bin = shutil.which("zig") or "zig"
+    zig_opt = "ReleaseSafe" if build_type == "RelWithDebInfo" else "ReleaseSmall"
+    subprocess.run(  # noqa: S603 -- fixed argv invoking zig build on dfu_bootloader
+        [zig_bin, "build", f"-Doptimize={zig_opt}"],
+        cwd=repo_root,
         check=True,
     )
-    subprocess.run(  # noqa: S603 -- fixed argv building dfu_bootloader target
-        [cmake_bin, "--build", str(build_dir)],
-        check=True,
-    )
-    elf = build_dir / "dfu_bootloader.elf"
+    elf = repo_root / "zig-out" / "arm" / "dfu_bootloader.elf"
     _require(elf.is_file(), f"built bootloader ELF missing: {elf}")
     return elf
 

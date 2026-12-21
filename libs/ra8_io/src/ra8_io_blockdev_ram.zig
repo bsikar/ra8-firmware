@@ -6,6 +6,7 @@
 //! memset over 512-byte blocks; a read-only device rejects write and erase.
 //! There is no write buffering, so sync stays null. Replaces
 //! ra8_io_blockdev_ram.c, which is deleted.
+const std = @import("std");
 
 const sdhi = @import("ra8_io_blockdev_sdhi.zig");
 
@@ -125,6 +126,7 @@ pub export fn ra8_io_blockdev_ram_init(
     const st = state orelse return nullPtr("state must not be nullptr");
     const bytes = storage orelse return nullPtr("storage must not be nullptr");
     if (block_count < min_blocks) return err_invalid_size;
+    if (block_count > std.math.maxInt(usize) / block_bytes) return err_invalid_size;
     st.* = .{ .storage = bytes, .block_count = block_count, .read_only = read_only };
     device.* = .{ .iface = &iface, .ctx = st };
     return ok;

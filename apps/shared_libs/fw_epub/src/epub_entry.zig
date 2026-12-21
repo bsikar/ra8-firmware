@@ -208,7 +208,7 @@ fn internal_locate(zip: *mz_zip_archive, book: *epub_book_t, path: [*:0]const u8
 
 fn internal_backing_read(book: *epub_book_t, archive_ofs: u64, buf: [*]u8, n: usize) bool {
     if (book.zip_bytes) |zip_bytes| {
-        if (archive_ofs +% n > @as(u64, book.zip_size)) {
+        if (archive_ofs > @as(u64, book.zip_size) or n > @as(u64, book.zip_size) - archive_ofs) {
             return false; // offsets come from a validated central-directory entry
         }
         const ofs: usize = @intCast(archive_ofs); // bounded by the zip_size check above
@@ -234,7 +234,9 @@ fn internal_data_offset(hdr: *const [k_epub_ldh_size]u8, local_header_ofs: u64, 
     }
     const fname: u32 = @as(u32, hdr[k_epub_ldh_fname_len_ofs]) | (@as(u32, hdr[k_epub_ldh_fname_len_ofs + 1]) << 8);
     const extra: u32 = @as(u32, hdr[k_epub_ldh_extra_len_ofs]) | (@as(u32, hdr[k_epub_ldh_extra_len_ofs + 1]) << 8);
-    out_data_ofs.* = local_header_ofs +% k_epub_ldh_size +% fname +% extra;
+    const a = std.math.add(u64, local_header_ofs, k_epub_ldh_size) catch return false;
+    const b = std.math.add(u64, a, fname) catch return false;
+    out_data_ofs.* = std.math.add(u64, b, extra) catch return false;
     return true;
 }
 
@@ -392,7 +394,8 @@ pub export fn epub_entry_pread(book: ?*epub_book_t, path: ?[*:0]const u8, offset
     }
     const avail = uncomp - offset;
     const n: usize = if (len > avail) @intCast(avail) else len;
-    if (!internal_backing_read(book.?, data_ofs +% offset, buf.?, n)) {
+    const read_ofs = std.math.add(u64, data_ofs, offset) catch return k_ra8_err_validation_failed;
+    if (!internal_backing_read(book.?, read_ofs, buf.?, n)) {
         return k_ra8_err_validation_failed; // data window is within the archive
     }
     got.?.* = n;

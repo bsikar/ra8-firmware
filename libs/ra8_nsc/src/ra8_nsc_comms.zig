@@ -41,7 +41,8 @@ const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 fn sciInit(channel: u8, cfg: ?*const abi.SciCfg) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "sci_init: cfg")) |err| return err;
     if (!cmse.nsRangeR(cfg, @sizeOf(abi.SciCfg))) return abi.k_ra8_err_invalid_arg;
-    return ra8_sci_init(channel, cfg.?);
+    const local_cfg = cfg.?.*;
+    return ra8_sci_init(channel, &local_cfg);
 }
 
 fn sciPutc(channel: u8, byte: u8) callconv(.c) abi.Err {
@@ -77,7 +78,8 @@ fn iicRead(channel: u8, target_7b: u8, out_buf: ?[*]u8, len: u32) callconv(.c) a
 fn spiInit(channel: u8, cfg: ?*const abi.SpiCfg) callconv(.c) abi.Err {
     if (abi.checkNullPtr(cfg, s_tag, "spi_init: cfg")) |err| return err;
     if (!cmse.nsRangeR(cfg, @sizeOf(abi.SpiCfg))) return abi.k_ra8_err_invalid_arg;
-    return ra8_spi_init(channel, cfg.?);
+    const local_cfg = cfg.?.*;
+    return ra8_spi_init(channel, &local_cfg);
 }
 
 fn spiXfer8(channel: u8, tx: u8, rx: ?*u8) callconv(.c) abi.Err {

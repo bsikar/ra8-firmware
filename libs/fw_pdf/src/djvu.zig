@@ -194,9 +194,11 @@ const ZpEncoder = struct {
             self.range -= mid;
             ctx.prob = @max(@as(u16, 0x0100), ctx.prob - (ctx.prob >> 4));
         }
-        while ((self.low ^ (self.low + self.range)) < 0x0100_0000 or self.range < 0x0001_0000) {
+        var renorm_guard: u8 = 0;
+        while (((self.low ^ (self.low +% self.range)) < 0x0100_0000 or self.range < 0x0001_0000) and renorm_guard < 8) : (renorm_guard += 1) {
             if (self.range < 0x0001_0000) {
-                self.range = @truncate((0 -% self.low) & 0xFFFF);
+                const lim: u32 = @truncate((0 -% self.low) & 0xFFFF);
+                if (lim != 0 and lim < self.range) self.range = lim;
             }
             if (self.pos >= self.out.len) return PdfError.BufferTooSmall;
             self.out[self.pos] = @truncate(self.low >> 24);
@@ -245,20 +247,23 @@ const ZpDecoder = struct {
     }
 
     pub fn decodeBit(self: *ZpDecoder, ctx: *ZpCtx) u1 {
+        if (self.range < 2) self.range = 2;
         const split: u32 = @intCast((@as(u64, self.range) * ctx.prob) >> 16);
         const mid = @max(@as(u32, 1), @min(self.range - 1, split));
-        const bit: u1 = if (@as(u64, self.code) - self.low < mid) 1 else 0;
+        const bit: u1 = if (self.code >= self.low and @as(u64, self.code) - self.low < mid) 1 else 0;
         if (bit == 1) {
             self.range = mid;
             ctx.prob = ctx.prob + ((0xFF00 -| ctx.prob) >> 4);
         } else {
-            self.low += mid;
+            self.low +%= mid;
             self.range -= mid;
             ctx.prob = @max(@as(u16, 0x0100), ctx.prob - (ctx.prob >> 4));
         }
-        while ((self.low ^ (self.low + self.range)) < 0x0100_0000 or self.range < 0x0001_0000) {
+        var renorm_guard: u8 = 0;
+        while (((self.low ^ (self.low +% self.range)) < 0x0100_0000 or self.range < 0x0001_0000) and renorm_guard < 8) : (renorm_guard += 1) {
             if (self.range < 0x0001_0000) {
-                self.range = @truncate((0 -% self.low) & 0xFFFF);
+                const lim: u32 = @truncate((0 -% self.low) & 0xFFFF);
+                if (lim != 0 and lim < self.range) self.range = lim;
             }
             self.code = (self.code << 8) | self.nextByte();
             self.low = (self.low << 8) & 0xFFFF_FFFF;
@@ -426,14 +431,25 @@ fn blitJb2Mask(
 ) void {
     const sx_scale = @as(f32, @floatFromInt(canvas.width)) / @as(f32, @floatFromInt(@max(1, img_w)));
     const sy_scale = @as(f32, @floatFromInt(canvas.page_height)) / @as(f32, @floatFromInt(@max(1, img_h)));
+    const clampI32 = struct {
+        fn f(v: f32) i32 {
+            if (!std.math.isFinite(v)) return 0;
+            if (v <= @as(f32, @floatFromInt(std.math.minInt(i32)))) return std.math.minInt(i32);
+            if (v >= 2147483520.0) return 2147483520;
+            return @intFromFloat(v);
+        }
+    }.f;
+    const pw: i32 = @max(1, clampI32(@ceil(sx_scale)));
+    const ph: i32 = @max(1, clampI32(@ceil(sy_scale)));
     for (0..sh) |y| {
         for (0..sw) |x| {
             if (bits[y * sw + x] == 0) continue;
-            const px: i32 = @intFromFloat(@as(f32, @floatFromInt(bx + x)) * sx_scale);
-            const py: i32 = @intFromFloat(@as(f32, @floatFromInt(by + y)) * sy_scale);
-            const pw: i32 = @max(1, @as(i32, @intFromFloat(@ceil(sx_scale))));
-            const ph: i32 = @max(1, @as(i32, @intFromFloat(@ceil(sy_scale))));
-            canvas.fillRect(px, py, pw, ph, 0);
+            const fpx = @as(f32, @floatFromInt(bx + x)) * sx_scale;
+            const fpy = @as(f32, @floatFromInt(by + y)) * sy_scale;
+            if (!std.math.isFinite(fpx) or !std.math.isFinite(fpy)) continue;
+            if (fpx >= @as(f32, @floatFromInt(canvas.width)) or fpy >= @as(f32, @floatFromInt(canvas.page_height))) continue;
+            if (fpx + @as(f32, @floatFromInt(pw)) <= 0 or fpy + @as(f32, @floatFromInt(ph)) <= 0) continue;
+            canvas.fillRect(clampI32(fpx), clampI32(fpy), pw, ph, 0);
         }
     }
 }

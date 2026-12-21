@@ -71,7 +71,13 @@ export fn ra8_nsc_appimg_ed25519_verify_body(
     if (!ns_range_readable(sig_addr, 64)) return k_err_invalid_arg;
     if (!ns_range_readable(key_addr, 32)) return k_err_invalid_arg;
 
-    return shared.ra8_appimg_ed25519_verify(ctx, msg, signature, public_key);
+    // Copy signature and public key onto the Secure stack and forward &wire
+    // (NOT the original NS pointer `msg`) to eliminate TOCTOU double-fetch.
+    var local_sig: [64]u8 = undefined;
+    var local_key: [32]u8 = undefined;
+    @memcpy(&local_sig, sig_ptr[0..64]);
+    @memcpy(&local_key, key_ptr[0..32]);
+    return shared.ra8_appimg_ed25519_verify(ctx, &wire, &local_sig, &local_key);
 }
 
 comptime {
@@ -100,14 +106,13 @@ comptime {
         \\.type ra8_nsc_appimg_ed25519_verify, %function
         \\ra8_nsc_appimg_ed25519_verify:
         \\.inst 0xE97FE97F // sg: the secure gateway
+        \\vstr FPCXTNS, [sp, #-4]!
         \\push {r7, lr}
         \\bl ra8_nsc_appimg_ed25519_verify_body
         \\pop.w {r7, lr}
-        \\mov r1, lr
-        \\mov r2, lr
-        \\mov r3, lr
-        \\mov r12, lr
-        \\msr apsr_nzcvq, lr
+        \\vscclrm {s0-s15, VPR}
+        \\clrm {r1, r2, r3, ip, APSR}
+        \\vldr FPCXTNS, [sp], #4
         \\bxns lr
         \\.section .text
     );

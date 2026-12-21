@@ -113,7 +113,7 @@ fn renderWrapped(backend: *const Paint, rect: *const Rect, text: [*:0]const u8, 
     const visible = @min(max_lines, line_count);
     const block_height: i32 = @intCast(visible * line_height);
     var y = rect.y + label.pad + @divFloor(inner_height - block_height, 2);
-    var line_buffer: [4097]u8 = undefined;
+    var line_buffer: [513]u8 = undefined;
     var offset: usize = 0;
     var index: usize = 0;
     while (offset < bytes.len and index < visible) : (index += 1) {
@@ -154,11 +154,16 @@ fn measureScalar(context: MeasureContext, bytes: []const u8) u32 {
 
 const Extent = struct { width: u32, height: u32 };
 
+fn terminateScalar(bytes: []const u8, out: *[5:0]u8) [*:0]const u8 {
+    const n = @min(bytes.len, out.len - 1);
+    @memcpy(out[0..n], bytes[0..n]);
+    out[n] = 0;
+    return @ptrCast(out);
+}
+
 fn measureBytes(context: MeasureContext, bytes: []const u8) Extent {
     var terminated: [5:0]u8 = undefined;
-    @memcpy(terminated[0..bytes.len], bytes);
-    terminated[bytes.len] = 0;
-    const text: [*:0]const u8 = @ptrCast(&terminated);
+    const text: [*:0]const u8 = terminateScalar(bytes, &terminated);
     const backend = context.backend;
     const label = context.label;
     if (ops.hasMeasure(backend)) {
@@ -168,7 +173,7 @@ fn measureBytes(context: MeasureContext, bytes: []const u8) Extent {
     return .{ .width = @intCast(bytes.len * 8), .height = 16 };
 }
 
-fn drawLine(context: MeasureContext, bytes: []const u8, line: text_layout.Line, x: i32, y: i32, storage: *[4097]u8) void {
+fn drawLine(context: MeasureContext, bytes: []const u8, line: text_layout.Line, x: i32, y: i32, storage: *[513]u8) void {
     var length = @min(line.end - line.start, storage.len - 1);
     @memcpy(storage[0..length], bytes[line.start .. line.start + length]);
     if (line.ellipsis and length + 3 < storage.len) {
@@ -185,9 +190,7 @@ fn drawRun(backend: *const Paint, label: *const Label, size: paint_abi.TextSize,
 
 fn drawScalar(backend: *const Paint, label: *const Label, size: paint_abi.TextSize, x: i32, y: i32, bytes: []const u8) void {
     var terminated: [5:0]u8 = undefined;
-    @memcpy(terminated[0..bytes.len], bytes);
-    terminated[bytes.len] = 0;
-    drawRun(backend, label, size, x, y, @ptrCast(&terminated));
+    drawRun(backend, label, size, x, y, terminateScalar(bytes, &terminated));
 }
 
 /// The single immutable vtable shared by every text label: display only, so

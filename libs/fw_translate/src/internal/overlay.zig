@@ -343,7 +343,7 @@ fn drawLineSlice(
         drawCstr(paint, rung, face, weight, pen_x, y, cstr, fg, bg);
         if (off + chunk_len < line_bytes.len) {
             const dim = measureCstr(paint, rung, face, weight, cstr);
-            pen_x +|= @intCast(dim.w);
+            pen_x +|= std.math.cast(i32, dim.w) orelse std.math.maxInt(i32);
         }
         off += chunk_len;
     }

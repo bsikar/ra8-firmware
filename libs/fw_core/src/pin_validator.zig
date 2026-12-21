@@ -25,14 +25,14 @@ extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 var state: registry.Registry = .{};
 
-fn errorFor(e: registry.IndexError) c_int {
+fn errorFor(e: registry.IndexError) u16 {
     return switch (e) {
         registry.IndexError.InvalidPort => err.gpio_invalid_port,
         registry.IndexError.InvalidPin => err.gpio_invalid_pin,
     };
 }
 
-pub export fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) c_int {
+pub export fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callconv(.c) u16 {
     const held = owner orelse {
         ra8_log_emit_error(tag, "owner must not be nullptr");
         return err.null_ptr;
@@ -47,7 +47,7 @@ pub export fn ra8_pin_validator_claim(pin: u16, owner: ?*const anyopaque) callco
     return err.ok;
 }
 
-pub export fn ra8_pin_validator_release(pin: u16) callconv(.c) c_int {
+pub export fn ra8_pin_validator_release(pin: u16) callconv(.c) u16 {
     const slot = registry.slotOf(pin) catch |e| return errorFor(e);
     state.release(slot);
     return err.ok;

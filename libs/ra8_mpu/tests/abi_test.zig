@@ -419,10 +419,10 @@ test "apply_boot_map accepts silicon with exactly the map's region count" {
     try std.testing.expect(abi.ra8_mpu_is_enabled() != 0);
 }
 
-test "apply_boot_map does not touch SHCSR" {
+test "apply_boot_map enables SHCSR.MEMFAULTENA" {
     setup(16);
     try std.testing.expectEqual(ok, abi.ra8_mpu_apply_boot_map());
-    try std.testing.expectEqual(@as(u32, 0), abi.testShcsr().*);
+    try std.testing.expectEqual(abi.shcsr_memfaultena, abi.testShcsr().* & abi.shcsr_memfaultena);
 }
 
 test "is_enabled tracks CTRL.ENABLE" {

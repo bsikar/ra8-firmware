@@ -27,8 +27,15 @@ pub fn build(b: *std.Build) void {
         "Back the default store with a host RAM shadow instead of the extra-MRAM window",
     ) orelse (target.result.os.tag != .freestanding);
 
+    const enable_test_hooks = b.option(
+        bool,
+        "enable-test-hooks",
+        "Export devcfg test/provisioning helper hooks (default: true off-target, false on silicon)",
+    ) orelse off_target;
+
     const build_options = b.addOptions();
     build_options.addOption(bool, "off_target", off_target);
+    build_options.addOption(bool, "enable_test_hooks", enable_test_hooks);
 
     const library_module = b.addModule("ra8_devcfg", .{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },

@@ -60,14 +60,17 @@ pub const Canvas = struct {
         if (w <= 0 or h <= 0) return;
         const x0 = @max(x, 0);
         const y0 = @max(y, 0);
-        const x1 = @min(x +| w, @as(i32, @intCast(self.width)));
-        const y1 = @min(y +| h, @as(i32, @intCast(self.height)));
-        if (x0 >= x1 or y0 >= y1) return;
+        const x1 = @min(@as(i64, x) + @as(i64, w), @as(i64, @intCast(@min(self.width, @as(usize, std.math.maxInt(i32))))));
+        const y1 = @min(@as(i64, y) + @as(i64, h), @as(i64, @intCast(@min(self.height, @as(usize, std.math.maxInt(i32))))));
+        if (@as(i64, x0) >= x1 or @as(i64, y0) >= y1) return;
         const value = shade(color);
-        var row: i32 = y0;
-        while (row < y1) : (row += 1) {
-            const start: usize = @intCast(row * @as(i32, @intCast(self.width)) + x0);
-            @memset(self.pixels[start .. start + @as(usize, @intCast(x1 - x0))], value);
+        const ux0: usize = @intCast(x0);
+        const span: usize = @intCast(x1 - @as(i64, x0));
+        var row: usize = @intCast(y0);
+        const uy1: usize = @intCast(y1);
+        while (row < uy1) : (row += 1) {
+            const start = row * @as(usize, self.width) + ux0;
+            @memset(self.pixels[start .. start + span], value);
         }
     }
 

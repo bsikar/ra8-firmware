@@ -67,6 +67,7 @@ pub const BitReader = extern struct {
     /// stream cannot supply them; the C signature reports that as -1.
     pub fn getBits(self: *BitReader, n: u8) ?u32 {
         if (n == 0) return 0;
+        if (n > 31) return null;
 
         if (self.nbits < n) {
             self.fill();

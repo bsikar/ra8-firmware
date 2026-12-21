@@ -7,7 +7,7 @@ notices which one it was built against.
 ## What is here today
 
 The contract (`arch/arch.h`), core capability answers (`arch/core/*/caps.h`),
-and the Armv8-M backend (`libs/fw_fw_arch_armv8m/`, package `fw_arch_armv8m`) holding the
+and the Armv8-M backend (`libs/fw_arch_armv8m/`, package `fw_arch_armv8m`) holding the
 CPU-core primitives extracted out of `libs/fw_core/` plus the Armv8-M
 implementation of the `arch/arch.h` MUST contract.
 
@@ -75,7 +75,7 @@ foot of this page names, and re-run by
 so the migration order is argued from the tree rather than from a number someone
 pasted once:
 
-| Header moved to `libs/fw_fw_arch_armv8m/inc/` | First-party files including it |
+| Header moved to `libs/fw_arch_armv8m/inc/` | First-party files including it |
 |---|---:|
 | `ra8_boot_entry.h` | 267 |
 | `ra8_exception.h` | 6 |
@@ -172,7 +172,7 @@ answer are this one's.
 
 ## Status
 
-`libs/fw_fw_arch_armv8m/` (`fw_arch_armv8m`) now implements the `arch/arch.h` MUST contract and
+`libs/fw_arch_armv8m/` (`fw_arch_armv8m`) now implements the `arch/arch.h` MUST contract and
 owns the four Armv8-M headers (`ra8_scb.h`, `ra8_systick.h`, `ra8_exception.h`,
 `ra8_boot_entry.h`) extracted from `libs/fw_core/`. The optional capability
 leaves (`ARCH_HAS_RTOS_CONTEXT`, `ARCH_HAS_MEM_PROTECT`, `ARCH_HAS_CACHE`,

@@ -107,76 +107,12 @@ fn fmtOf(slot: *const Slot) *const Format {
     return slot.format.?;
 }
 
-var dbg_store_calls: u32 = 0;
-var dbg_last_slot: usize = 0;
-var dbg_stores_from_mount: u32 = 0;
-var dbg_stores_from_auto: u32 = 0;
-var dbg_caller: u8 = 0;
-var dbg_stage: u8 = 0;
-var dbg_found_fmt: usize = 0;
-var dbg_mount_rc: i32 = -999;
-var dbg_after_in_use: u8 = 0;
-var dbg_after_name0: u8 = 0;
-
-pub export fn ra8_io_vfs_debug_dump(out: [*]u8) u16 {
-    var n: usize = 0;
-    const t: usize = @intFromPtr(&table);
-    for (0..8) |i| {
-        out[n] = @truncate(t >> @intCast(8 * i));
-        n += 1;
-    }
-    for (0..8) |i| {
-        out[n] = @truncate(dbg_last_slot >> @intCast(8 * i));
-        n += 1;
-    }
-    out[n] = @truncate(dbg_store_calls);
-    n += 1;
-    out[n] = @truncate(dbg_stores_from_mount);
-    n += 1;
-    out[n] = @truncate(dbg_stores_from_auto);
-    n += 1;
-    out[n] = dbg_after_in_use;
-    n += 1;
-    out[n] = dbg_after_name0;
-    n += 1;
-    out[n] = dbg_stage;
-    n += 1;
-    for (0..4) |i| {
-        out[n] = @truncate(@as(u32, @bitCast(dbg_mount_rc)) >> @intCast(8 * i));
-        n += 1;
-    }
-    for (0..8) |i| {
-        out[n] = @truncate(dbg_found_fmt >> @intCast(8 * i));
-        n += 1;
-    }
-    const da: usize = @intFromPtr(&dbg_last_slot);
-    for (0..8) |i| {
-        out[n] = @truncate(da >> @intCast(8 * i));
-        n += 1;
-    }
-    for (&table) |*slot| {
-        out[n] = @intFromBool(slot.in_use);
-        n += 1;
-        out[n] = @intFromBool(slot.owned);
-        n += 1;
-        out[n] = @intFromBool(slot.native);
-        n += 1;
-        out[n] = if (slot.format != null) 1 else 0;
-        n += 1;
-        for (slot.name) |c| {
-            out[n] = c;
-            n += 1;
-        }
-    }
-    return @intCast(n);
-}
-
 pub fn priv_ra8_io_vfs_streq(a: [*:0]const u8, b: [*:0]const u8) bool {
     for (0..name_max) |i| {
         if (a[i] != b[i]) return false;
         if (a[i] == 0) return true;
     }
-    return true;
+    return false;
 }
 
 /// A mount name: 1..15 bytes, no ':' and no '/'.
@@ -251,18 +187,12 @@ fn isNative(format: *const Format) bool {
 }
 
 fn storeMount(slot: *Slot, name: [*:0]const u8, format: *const Format, mount_ctx: ?*anyopaque, owned: bool) void {
-    dbg_store_calls += 1;
-    dbg_last_slot = @intFromPtr(slot);
-    if (dbg_caller == 1) dbg_stores_from_mount += 1;
-    if (dbg_caller == 2) dbg_stores_from_auto += 1;
     copyName(&slot.name, name);
     slot.format = format;
     slot.mount_ctx = mount_ctx;
     slot.owned = owned;
     slot.native = isNative(format);
     slot.in_use = true;
-    dbg_after_in_use = @intFromBool(slot.in_use);
-    dbg_after_name0 = slot.name[0];
 }
 
 fn canOpen(format: *const Format, mode: u8) u16 {
@@ -323,7 +253,6 @@ pub export fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*FsMount) u16 {
     var format: ?*const Format = null;
     const rc = fsfmt.ra8_io_fsfmt_get_builtin(m.type, &format);
     if (rc != ok) return logged(rc, "native type");
-    dbg_caller = 1;
     storeMount(slot, n, format.?, m, false);
     return ok;
 }
@@ -334,21 +263,13 @@ pub export fn ra8_io_vfs_mount_auto(name: ?[*:0]const u8, backend: ?*const anyop
     var slot: *Slot = undefined;
     const c = claim(n, &slot);
     if (c != ok) return c;
-    dbg_stage = 1;
     var format: ?*const Format = null;
     const probed = fsfmt.ra8_io_fsfmt_probe(b, &format);
     if (probed != ok) return logged(probed, "probe format");
-    dbg_stage = 2;
-    dbg_found_fmt = if (format) |f| @intFromPtr(f) else 0;
     var ctx: ?*anyopaque = null;
-    dbg_stage = 5;
     const mounted = op(MountFn, format.?.ops.mount).?(b, &ctx);
-    dbg_mount_rc = mounted;
     if (mounted != ok) return logged(mounted, "mount format");
-    dbg_stage = 3;
-    dbg_caller = 2;
     storeMount(slot, n, format.?, ctx, true);
-    dbg_stage = 4;
     return ok;
 }
 

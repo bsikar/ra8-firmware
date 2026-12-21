@@ -141,6 +141,8 @@ export fn ra8_ipc_can_access(channel: u8, required: ?*const ipc.Attr, out_can_ac
 }
 
 export fn ra8_ipc_attach_handler(func: ?ipc.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     s_state.callback = func;
     s_state.context = ctx;
     return ipc.ok;
@@ -148,6 +150,8 @@ export fn ra8_ipc_attach_handler(func: ?ipc.EventFn, ctx: ?*anyopaque) u16 {
 
 export fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, func: ?ipc.IrqFn, ctx: ?*anyopaque) u16 {
     if (channel >= ipc.channel_count or event_id >= ipc.irq_event_count) return ipc.invalid_arg;
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     s_state.channels[channel].per_event[event_id] = .{ .func = func, .ctx = ctx };
     return ipc.ok;
 }

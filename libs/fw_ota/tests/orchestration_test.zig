@@ -424,6 +424,8 @@ fn scriptedImage() []const u8 {
 
 fn cachedManifest(size: u32) impl.Manifest {
     var manifest = std.mem.zeroes(impl.Manifest);
+    const ver = "1.2.3";
+    @memcpy(manifest.version[0..ver.len], ver);
     const url = "https://example.invalid/fw.bin";
     @memcpy(manifest.image_url[0..url.len], url);
     manifest.image_size_bytes = size;
@@ -535,9 +537,15 @@ test "a flash program failure propagates and closes the stream" {
 
 fn armVerify(size: u32) impl.Manifest {
     const manifest = cachedManifest(size);
+    var img: [8192]u8 = undefined;
     var i: usize = 0;
-    while (i < size) : (i += 1) model.bank[i] = @truncate(i * 3);
-    abi.g_ra8_ota_state = impl.state.verifying;
+    while (i < size) : (i += 1) img[i] = @truncate(i * 3);
+    model.stream = img[0..size];
+    model.advertised_len = size;
+    abi.g_ra8_ota_state = impl.state.idle;
+    std.debug.assert(abi.fw_ota_download_to_inactive_bank(&manifest) == ok);
+    model.sha_init_calls = 0;
+    model.fed_len = 0;
     return manifest;
 }
 
@@ -614,12 +622,12 @@ test "a readback failure fails the verify with the backend's own code" {
     try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
 }
 
-test "a zero-size image hashes nothing but still binds and verifies" {
+test "a zero-size image is rejected before staging" {
     reset();
     try initModule();
-    const manifest = armVerify(0);
-    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
-    try std.testing.expectEqual(@as(usize, 324), model.fed_len);
+    const manifest = cachedManifest(0);
+    try std.testing.expectEqual(impl.err.invalid_arg, abi.fw_ota_download_to_inactive_bank(&manifest));
+    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
 }
 
 // Commit
@@ -627,12 +635,22 @@ test "a zero-size image hashes nothing but still binds and verifies" {
 test "commit latches the inactive bank and fires the reset hook" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.committing;
+    const manifest = armVerify(4096);
+    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
     try std.testing.expectEqual(ok, abi.fw_ota_commit_and_reboot());
     try std.testing.expectEqual(impl.state.done, abi.fw_ota_get_state());
     try std.testing.expectEqual(@as(u8, 1), model.startup_index);
     try std.testing.expect(model.startup_enabled);
     try std.testing.expectEqual(@as(usize, 1), reset_hook_calls);
+}
+
+test "commit refuses forged committing state when session is unverified" {
+    reset();
+    try initModule();
+    abi.g_ra8_ota_state = impl.state.committing;
+    try std.testing.expectEqual(impl.err.invalid_state, abi.fw_ota_commit_and_reboot());
+    try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());
+    try std.testing.expectEqual(@as(usize, 0), reset_hook_calls);
 }
 
 test "commit refuses a state other than committing" {
@@ -644,7 +662,8 @@ test "commit refuses a state other than committing" {
 test "a set_startup failure lands in error and skips the reset" {
     reset();
     try initModule();
-    abi.g_ra8_ota_state = impl.state.committing;
+    const manifest = armVerify(4096);
+    try std.testing.expectEqual(ok, abi.fw_ota_verify_signature(&manifest));
     model.set_startup_status = 0x205;
     try std.testing.expectEqual(@as(u16, 0x205), abi.fw_ota_commit_and_reboot());
     try std.testing.expectEqual(impl.state.failed, abi.fw_ota_get_state());

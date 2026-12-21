@@ -183,7 +183,7 @@ pub fn decodeAnchorPage(
     if (types.readU32Le(page_in[12..16]) != expected_pages_per_block) return null;
 
     const bbt_len = types.readU32Le(page_in[24..28]);
-    if (nand_anchor_header_bytes + bbt_len > page_in.len) return null;
+    if (bbt_len > page_in.len - nand_anchor_header_bytes) return null;
 
     var hasher = types.Crc32Hasher{};
     hasher.update(page_in[0..28]);

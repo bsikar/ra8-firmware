@@ -95,7 +95,7 @@ fn dispatchScsi(st: *State, buf: [*]u8, capacity: u32, data_len: *u32, csw: *u8)
         0x03 => scsi.requestSense(buf, capacity, data_len),
         0x1A => scsi.modeSense(buf, capacity, data_len),
         0x28 => scsi.read10(&st.storage, &st.cbw_cdb, buf, capacity, data_len),
-        0x2A => scsi.write10(&st.storage, &st.cbw_cdb, buf, data_len),
+        0x2A => scsi.write10(&st.storage, &st.cbw_cdb, buf, capacity, data_len),
         else => blk: {
             csw.* = csw_failed;
             break :blk ok;

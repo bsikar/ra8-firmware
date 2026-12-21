@@ -219,18 +219,20 @@ test "psar refuses a null register address before the gate opens" {
 
 test "an empty mask observes without opening the gate" {
     fresh();
-    boot.host.write32(0x4000_8000, 0x30);
+    boot.host.write32(0x4020_4004, 0x30);
     var seen: u32 = 0;
-    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4000_8000, 0, &seen));
+    try std.testing.expectEqual(regs.Err.invalid_arg, abi.ra8_tz_psar_set_ns(0x4000_8000, 0b1, &seen));
+    try std.testing.expectEqual(regs.Err.invalid_arg, abi.ra8_tz_psar_set_ns(0x4020_4005, 0b1, &seen));
+    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4020_4004, 0, &seen));
     try std.testing.expectEqual(@as(u32, 0x30), seen);
     try std.testing.expectEqual(@as(u8, 0), boot.host.prcr_unlock_count);
 }
 
 test "psar ORs the mask in, reports what stuck and closes the gate" {
     fresh();
-    boot.host.write32(0x4000_8000, 0b0100);
+    boot.host.write32(0x4020_4004, 0b0100);
     var seen: u32 = 0;
-    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4000_8000, 0b0011, &seen));
+    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4020_4004, 0b0011, &seen));
     // Bits already handed over stay handed over.
     try std.testing.expectEqual(@as(u32, 0b0111), seen);
     try std.testing.expect(boot.host.balanced());
@@ -239,7 +241,7 @@ test "psar ORs the mask in, reports what stuck and closes the gate" {
 
 test "psar tolerates a caller that does not want the read-back" {
     fresh();
-    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4000_8000, 0b1, null));
+    try std.testing.expectEqual(regs.Err.ok, abi.ra8_tz_psar_set_ns(0x4020_4004, 0b1, null));
     try std.testing.expect(boot.host.balanced());
 }
 

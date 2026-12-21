@@ -162,15 +162,17 @@ fn accumulateEdgeCoverage(
     const x_r_floor = @floor(x_right);
 
     if (dx_span < 1e-6 or x_l_floor == x_r_floor) {
-        const ix: i32 = @intFromFloat(@floor(0.5 * (x_left + x_right)));
-        if (ix < 0) {
+        const x_mid = 0.5 * (x_left + x_right);
+        if (!std.math.isFinite(x_mid)) return;
+        if (x_mid < 0.0) {
             scanline_fill[0] += dir * dy_seg;
-        } else if (ix < @as(i32, @intCast(w))) {
-            const ux: usize = @intCast(ix);
-            const x_mid = 0.5 * (x_left + x_right);
-            const frac = std.math.clamp(@as(f32, @floatFromInt(ix + 1)) - x_mid, 0.0, 1.0);
-            scanline[ux] += dir * dy_seg * frac;
-            scanline_fill[ux + 1] += dir * dy_seg;
+        } else if (x_mid < w_f) {
+            const ux: usize = @intFromFloat(@floor(x_mid));
+            if (ux < w) {
+                const frac = std.math.clamp(@as(f32, @floatFromInt(ux + 1)) - x_mid, 0.0, 1.0);
+                scanline[ux] += dir * dy_seg * frac;
+                scanline_fill[ux + 1] += dir * dy_seg;
+            }
         }
         return;
     }

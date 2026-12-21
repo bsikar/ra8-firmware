@@ -137,9 +137,8 @@ fn enter(m: *const Mount, cur: *const c.exfat_dir_t, comp: []const u8, out: *c.e
     if (file_e[off_file_attr] & attr_directory == 0) {
         return err_invalid_arg; // a file cannot be an intermediate component
     }
-    if (rd32(&strm, strm_off_clus) < first_data) {
-        return err_protocol; // a directory always owns a cluster
-    }
+    const dclus = rd32(&strm, strm_off_clus);
+    if (dclus < first_data or (dclus - first_data) >= m.count_of_clusters) return err_protocol;
     fs_exfat_read.priv_exfat_dir_from_set(m, &strm, out);
     out.*.self_cluster = pos[0].cluster;
     out.*.self_index = pos[0].index;
@@ -481,8 +480,7 @@ fn dirIsEmpty(m: *const Mount, dir: *const c.exfat_dir_t, out_empty: *u8) u16 {
         out_empty.* = 0;
         return ok;
     }
-    out_empty.* = 1;
-    return ok;
+    return err_protocol;
 }
 
 /// Resolve a path to a removable exFAT directory's entry set: resolve the
@@ -508,9 +506,8 @@ fn rmdirLocate(m: *const Mount, path: [*c]const u8, pos: [*c]c.exfat_setpos_t, o
     if (file_e[off_file_attr] & attr_directory == 0) {
         return err_invalid_arg; // a file: ra8_fs_unlink() is the verb for it
     }
-    if (rd32(strm, strm_off_clus) < first_data) {
-        return err_protocol; // a directory always owns a cluster
-    }
+    const dclus = rd32(strm, strm_off_clus);
+    if (dclus < first_data or (dclus - first_data) >= m.count_of_clusters) return err_protocol;
     fs_exfat_read.priv_exfat_dir_from_set(m, strm, out_dir);
     return ok;
 }

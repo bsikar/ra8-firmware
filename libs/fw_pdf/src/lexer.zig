@@ -638,15 +638,16 @@ fn extractStreamSlice(data: []const u8, start: usize, dict_bytes: []const u8) Pd
     if (start > data.len) return PdfError.UnexpectedEof;
     if (try dictLookup(dict_bytes, "Length")) |len_val| {
         if (len_val.asU32()) |decl_len| {
-            const end = start + decl_len;
-            if (end <= data.len) {
-                var check = end;
-                if (check < data.len and data[check] == '\r') check += 1;
-                if (check < data.len and data[check] == '\n') check += 1;
-                if (check + 9 <= data.len and std.mem.eql(u8, data[check .. check + 9], "endstream")) {
-                    return .{ .data = data[start..end], .end_pos = check + 9 };
+            if (std.math.add(usize, start, decl_len)) |end| {
+                if (end <= data.len) {
+                    var check = end;
+                    if (check < data.len and data[check] == '\r') check += 1;
+                    if (check < data.len and data[check] == '\n') check += 1;
+                    if (std.mem.startsWith(u8, data[check..], "endstream")) {
+                        return .{ .data = data[start..end], .end_pos = check + 9 };
+                    }
                 }
-            }
+            } else |_| {}
         }
     }
     const found = std.mem.indexOfPos(u8, data, start, "endstream") orelse return PdfError.UnexpectedEof;

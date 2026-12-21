@@ -330,16 +330,16 @@ pub export fn fw_app_nav_go(nav: ?*Nav, id: u16) callconv(.c) u16 {
 
     const current = activeSlot(registry);
     const plan = implementation.pushPlan(if (current) |app| app.id else null, id);
-    if (plan.push and implementation.stackFull(navigation.depth, navigation.cap)) {
-        return code(.no_mem);
+    if (plan.push) {
+        if (navigation.stack == null) return rejectNull("nav->stack must not be nullptr");
+        if (implementation.stackFull(navigation.depth, navigation.cap)) return code(.no_mem);
     }
 
     const launch_err = fw_app_launch(registry, id);
     if (launch_err != code(.ok)) return launch_err;
 
     if (plan.push) {
-        const trail = navigation.stack orelse return rejectNull("nav->stack must not be nullptr");
-        trail[navigation.depth] = plan.prev_id;
+        navigation.stack.?[navigation.depth] = plan.prev_id;
         navigation.depth +%= 1;
     }
     return code(.ok);

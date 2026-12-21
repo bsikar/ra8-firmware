@@ -152,7 +152,7 @@ pub fn For(comptime Seams: type) type {
         pub fn book_src_resident(out: ?*BookSrc, base: ?*const anyopaque, size: u32) ra8_err_t {
             if (out == null) return k_ra8_err_null_ptr;
             if (base == null) return k_ra8_err_null_ptr;
-            if (size == 0) return k_ra8_err_invalid_size;
+            if (size < k_book_sizeof_header) return k_ra8_err_invalid_size;
             const o = out.?;
             o.base = @ptrCast(base.?);
             o.vm = null;
@@ -303,7 +303,9 @@ pub fn For(comptime Seams: type) type {
             if (idx >= src.?.hdr.image_count) {
                 return k_ra8_err_invalid_arg;
             }
-            const off: u32 = src.?.hdr.image_off +% (idx *% k_book_sizeof_image);
+            const off64: u64 = @as(u64, src.?.hdr.image_off) + @as(u64, idx) * @as(u64, k_book_sizeof_image);
+            if (off64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
+            const off: u32 = @intCast(off64);
             return Self.book_src_read(src, off, out_img, k_book_sizeof_image);
         }
 
@@ -354,7 +356,9 @@ pub fn For(comptime Seams: type) type {
 
         /// Read one DOM node record out of a paged/resident book source by index.
         fn internalPagedNode(src: *const BookSrc, idx: u32, out: *BookNode) ra8_err_t {
-            const off: u32 = src.hdr.node_off +% (idx *% k_book_sizeof_node);
+            const off64: u64 = @as(u64, src.hdr.node_off) + @as(u64, idx) * @as(u64, k_book_sizeof_node);
+            if (off64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
+            const off: u32 = @intCast(off64);
             return Self.book_src_read(src, off, @ptrCast(out), k_book_sizeof_node);
         }
 
@@ -432,10 +436,12 @@ pub fn For(comptime Seams: type) type {
             stack[sp.*] = node.next_sibling; // sibling chain after this subtree
             sp.* += 1;
             if (node.kind == k_book_node_text) {
-                return internalPagedEmitRun(src, src.hdr.string_off +% node.text_off, out, cap, pos, at_break, io_err);
+                const str_off = std.math.add(u32, src.hdr.string_off, node.text_off) catch return false;
+                return internalPagedEmitRun(src, str_off, out, cap, pos, at_break, io_err);
             }
             var tag: [k_book_paged_tagbuf]u8 = std.mem.zeroes([k_book_paged_tagbuf]u8);
-            const te = internalPagedStrShort(src, src.hdr.string_off +% node.name_off, &tag, k_book_paged_tagbuf);
+            const tag_off = std.math.add(u32, src.hdr.string_off, node.name_off) catch return false;
+            const te = internalPagedStrShort(src, tag_off, &tag, k_book_paged_tagbuf);
             if (te != k_ra8_ok) {
                 io_err.* = te;
                 return false;
@@ -500,7 +506,9 @@ pub fn For(comptime Seams: type) type {
 
             // Paged source: read the chapter record, then walk the DOM frame-by-frame.
             var chap: BookChapter = std.mem.zeroes(BookChapter);
-            const coff: u32 = src.?.hdr.chapter_off +% (chapter_idx *% k_book_sizeof_chapter);
+            const coff64: u64 = @as(u64, src.?.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
+            if (coff64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
+            const coff: u32 = @intCast(coff64);
             const ce = Self.book_src_read(src, coff, @ptrCast(&chap), k_book_sizeof_chapter);
             if (ce != k_ra8_ok) {
                 return ce;
@@ -527,7 +535,9 @@ pub fn For(comptime Seams: type) type {
                 return k_ra8_err_invalid_arg;
             }
             var chap: BookChapter = std.mem.zeroes(BookChapter);
-            const coff: u32 = src.?.hdr.chapter_off +% (chapter_idx *% k_book_sizeof_chapter);
+            const coff64: u64 = @as(u64, src.?.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
+            if (coff64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
+            const coff: u32 = @intCast(coff64);
             const ce = Self.book_src_read(src, coff, @ptrCast(&chap), k_book_sizeof_chapter);
             if (ce != k_ra8_ok) {
                 return ce;

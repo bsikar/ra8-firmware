@@ -19,7 +19,7 @@ Lower ring = closer to the metal; higher ring = consumer of lower-ring services.
 
 | Ring | Layer | Where it lives | What it does |
 |---:|---|---|---|
-| **A** | Arch | `libs/fw_fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/fw_fw_arch_armv8m/README.md`](../libs/fw_fw_arch_armv8m/README.md). |
+| **A** | Arch | `libs/fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/fw_arch_armv8m/README.md`](../libs/fw_arch_armv8m/README.md). |
 | **0** | BSP | `libs/ra8_soc/boot/` (shared RA8 Cortex-M85 boot default) + `libs/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.zig` / linker-script overrides | Vector table, `SystemInit`, linker script, `.data` copy and `.bss` zero. Apps inherit SoC and board defaults unless they explicitly diverge. |
 | **1** | Core fundamentals | `libs/fw_core/` | Pure-Zig freestanding utilities with no hardware dependencies (error codes, log, time, pin validator, freestanding memory/string primitives). Compiles identically on host and target. |
 | **2** | Register layer & neutral interfaces | `libs/ra8_soc/src/*.zig` (SoC registers) and `libs/if/src/` (neutral hardware interfaces) | Hand-written register definitions derived from the HUM (`libs/ra8_soc/`) and hardware-neutral interface seams (`libs/if/`). |
@@ -29,7 +29,7 @@ Lower ring = closer to the metal; higher ring = consumer of lower-ring services.
 | **6** | Application | Canonical inventory from `scripts/dev/ra8_apps.py` (for example, `examples/ek_ra8d2/hw_validated/hil/blink/src/main.zig`), `apps/`, plus test mocks (`tests/mocks/`) | Firmware applications, demos, and host test harnesses. |
 
 Ring A sits below Ring 0 and every ring may depend downward into it. Nothing
-crosses upward: `libs/fw_fw_arch_armv8m/` must never depend on a board, HAL driver,
+crosses upward: `libs/fw_arch_armv8m/` must never depend on a board, HAL driver,
 or application. Crossing **down** is fine; crossing **up** -- a Ring 3 driver
 calling Ring 6 application code -- is a layering violation.
 

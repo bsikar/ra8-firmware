@@ -212,7 +212,7 @@ pub fn priv_book_stream_validate_element(
     if (count == 0) {
         return if (first == k_book_nil) k_ra8_ok else k_ra8_err_invalid_arg;
     }
-    if ((first != attr_cursor.*) or (count > (ctx.hdr.attr_count - attr_cursor.*))) {
+    if ((attr_cursor.* > ctx.hdr.attr_count) or (first != attr_cursor.*) or (count > (ctx.hdr.attr_count - attr_cursor.*))) {
         return k_ra8_err_invalid_arg;
     }
     attr_cursor.* += count;

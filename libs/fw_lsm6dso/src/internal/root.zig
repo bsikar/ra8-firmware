@@ -35,6 +35,7 @@ pub const mask_odr: u8 = 0xF0;
 pub const mask_fs_xl: u8 = 0x0C;
 pub const mask_fs_g_full: u8 = 0x0E;
 pub const mask_nibble: u8 = 0x0F;
+pub const mask_diff_fifo_hi: u8 = 0x03;
 pub const shift_odr: u3 = 4;
 pub const shift_fs_xl: u3 = 2;
 pub const shift_fs_g: u3 = 2;
@@ -117,7 +118,7 @@ pub fn tempCentiC(raw: i16) i32 {
 
 /// Extract DIFF_FIFO[9:0] from FIFO_STATUS1 + FIFO_STATUS2 (sec 9.44 / 9.45).
 pub fn fifoDepth(status1: u8, status2: u8) u32 {
-    return @as(u32, status1) | (@as(u32, status2 & mask_nibble) << 8);
+    return @as(u32, status1) | (@as(u32, status2 & mask_diff_fifo_hi) << 8);
 }
 
 /// Clamp the live FIFO depth to the caller's word cap.
@@ -128,5 +129,5 @@ pub fn wordsToRead(live: u32, max_words: u32) u32 {
 /// Byte span of `n_words` FIFO records. Wrapping matches the C's uint32_t
 /// multiply; the 10-bit depth field caps the real value at 7161 bytes.
 pub fn fifoTotalBytes(n_words: u32) u32 {
-    return n_words *% fifo_bytes_word;
+    return n_words * fifo_bytes_word;
 }

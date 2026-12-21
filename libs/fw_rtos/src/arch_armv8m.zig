@@ -277,15 +277,12 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
             if (fault_handler) |cb| {
                 if (cb(frame, cfsr, mmfar, bfar, shcsr)) {
                     if (comptime is_armv8m_target) {
-                        mmioWrite(0xE000_ED28, cfsr & 0xFFFF);
+                        mmioWrite(0xE000_ED28, cfsr);
                         mmioWrite(scs.fpccr, mmioRead(scs.fpccr) & ~@as(u32, 1));
                         asm volatile (
-                            \\mrs r0, control
-                            \\bic r0, r0, #1
-                            \\msr control, r0
                             \\dsb sy
                             \\isb
-                            ::: .{ .r0 = true, .memory = true });
+                            ::: .{ .memory = true });
                         pendContextSwitch();
                     }
                     return;
@@ -298,14 +295,16 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
         pub fn faultHandler() callconv(.naked) void {
             if (comptime is_armv8m_target) {
                 asm volatile (
+                    \\mrs r12, primask
                     \\cpsid i
                     \\tst lr, #4
                     \\ite eq
                     \\mrseq r0, msp
                     \\mrsne r0, psp
                     \\push {r4, lr}
+                    \\mov r4, r12
                     \\bl ra8_rtos_fault_dispatch
-                    \\cpsie i
+                    \\msr primask, r4
                     \\pop {r4, pc}
                 );
             }

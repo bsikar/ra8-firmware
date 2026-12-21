@@ -22,7 +22,7 @@ the board prints and update hil.conf in the SAME change, or the gate fails on a
 fixture that is perfectly correct.
 
 Usage:
-    python3 examples/ek_ra8d2/hw_pending/ereader_cover/scripts/make_cover_fixture.py
+    python3 examples/ek_ra8d2/hw_validated/hil/ereader_cover/scripts/make_cover_fixture.py
 """
 
 from __future__ import annotations
@@ -205,10 +205,18 @@ def main() -> int:
     updated in the same change.
     """
     epub = make_epub()
-    header = bake_header(epub)
-    output = Path(__file__).resolve().parent.parent / "inc" / "epub_cover_fixture.h"
-    with output.open("w", encoding="ascii") as f:
-        f.write(header)
+    rows = [
+        "    " + ", ".join(f"0x{b:02X}" for b in epub[i : i + 16]) + ","
+        for i in range(0, len(epub), 16)
+    ]
+    zig_src = (
+        "//! Baked cover-bearing EPUB fixture.\n"
+        f"pub const bytes = [{len(epub)}]u8{{\n"
+        + "\n".join(rows)
+        + "\n};\n"
+    )
+    output = Path(__file__).resolve().parent.parent / "src" / "epub_cover_fixture.zig"
+    output.write_text(zig_src, encoding="ascii")
     print(f"wrote {output} ({len(epub)} epub bytes)")
 
 

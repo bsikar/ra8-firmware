@@ -1,5 +1,5 @@
 const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 0x102;
+const k_ra8_err_invalid_arg: u16 = 0x103;
 
 const k_ra8_usb_speed_fs: u8 = 0;
 const k_ra8_usb_device_port_fs: u8 = 0;

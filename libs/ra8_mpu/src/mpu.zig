@@ -161,6 +161,10 @@ fn validateCfg(cfg: *const Config) MpuError {
     var i: u8 = 0;
     while (i < cfg.region_count) : (i += 1) {
         if (implementation.checkRegion(&regions[i]) != .ok) return .invalid_arg;
+        var j: u8 = 0;
+        while (j < i) : (j += 1) {
+            if (implementation.regionsOverlap(&regions[j], &regions[i])) return .invalid_arg;
+        }
     }
     return .ok;
 }
@@ -180,8 +184,10 @@ pub export fn ra8_mpu_configure(cfg: ?*const Config) callconv(.c) u16 {
     const verdict = validateCfg(config);
     if (verdict != .ok) return @backingInt(verdict);
 
-    // Arm Cortex-M85 TRM "MPU_CTRL": disable before reprogramming.
+    // Arm Cortex-M85 TRM "MPU_CTRL": disable and synchronize before reprogramming.
     writeCtrl(0);
+    dsb();
+    isb();
     writeMair(config.mair0, config.mair1);
 
     if (config.regions) |regions| {
@@ -195,7 +201,10 @@ pub export fn ra8_mpu_configure(cfg: ?*const Config) callconv(.c) u16 {
     while (i < implemented) : (i += 1) {
         clearRegion(i);
     }
+    dsb();
     writeCtrl(implementation.buildCtrl(config));
+    dsb();
+    isb();
 
     // Without SHCSR.MEMFAULTENA every MPU permission violation escalates to
     // HardFault and the strong MemManage_Handler the application installed
@@ -208,14 +217,20 @@ pub export fn ra8_mpu_configure(cfg: ?*const Config) callconv(.c) u16 {
 /// Set MPU_CTRL.ENABLE.
 pub export fn ra8_mpu_enable() callconv(.c) u16 {
     const mpu = regs();
+    dsb();
     mpu.CTRL = mpu.CTRL | implementation.ctrl_enable;
+    dsb();
+    isb();
     return @backingInt(MpuError.ok);
 }
 
 /// Clear MPU_CTRL.ENABLE.
 pub export fn ra8_mpu_disable() callconv(.c) u16 {
     const mpu = regs();
+    dsb();
     mpu.CTRL = mpu.CTRL & ~implementation.ctrl_enable;
+    dsb();
+    isb();
     return @backingInt(MpuError.ok);
 }
 
@@ -231,7 +246,11 @@ pub export fn ra8_mpu_set_region(region: u8, region_cfg: ?*const Region) callcon
     };
     if (region >= dregionCount()) return @backingInt(MpuError.invalid_arg);
     if (implementation.checkRegion(descriptor) != .ok) return @backingInt(MpuError.invalid_arg);
+    clearRegion(region);
+    dsb();
     programRegion(region, descriptor);
+    dsb();
+    isb();
     return @backingInt(MpuError.ok);
 }
 
@@ -266,10 +285,11 @@ pub export fn ra8_mpu_apply_boot_map() callconv(.c) u16 {
         programRegion(j, &implementation.boot_regions[j]);
     }
 
-    // Retire the region writes, enable with PRIVDEFENA, then flush the
-    // pipeline so the very next access sees the new attribute map.
+    // Retire the region writes, enable with PRIVDEFENA and MemManage delivery,
+    // then flush the pipeline so the very next access sees the new map.
     dsb();
     writeCtrl(implementation.ctrl_enable | implementation.ctrl_privdefena);
+    shcsr().* |= shcsr_memfaultena;
     dsb();
     isb();
     return @backingInt(MpuError.ok);

@@ -11,6 +11,9 @@ const regs = @import("regs.zig");
 pub const Region = enum(u8) {
     code_nsc = 0,
     ns_mram = 1,
+    /// Legacy published alias name: maps the MRAM NSC window at 0x12000000
+    /// (bit-28 NS MRAM alias, NOT SRAM 0x32000000). Verify against RA8D2 HUM
+    /// before altering region order or bounds.
     sram_nsc = 2,
     ns_sram = 3,
     /// Bit-28 NS peripheral alias (0x50000000..0x5FFFFFFF). CPU1 configures

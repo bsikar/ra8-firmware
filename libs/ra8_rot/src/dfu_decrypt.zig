@@ -83,15 +83,24 @@ fn ra8_dfu_enc_key_default_provider() *const anyopaque {
     return enc_key_api.ra8_dfu_enc_key_default_provider();
 }
 fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*EncKeySlot) u16 {
+    if (provider) |p| {
+        if ((@intFromPtr(p) & (@alignOf(enc_key_api.Provider) - 1)) != 0) return Err.invalid_arg;
+    }
     return enc_key_api.ra8_dfu_enc_key_load(@ptrCast(@alignCast(provider)), slot_id, @ptrCast(@alignCast(out_slot)));
 }
 fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void {
     enc_key_api.ra8_dfu_enc_key_zeroize(@ptrCast(@alignCast(slot)));
 }
 fn ra8_rot_verify_image(image_base: ?[*]const u8, body_len: u32, out_trailer: ?*const anyopaque) u16 {
+    if (out_trailer) |tr| {
+        if ((@intFromPtr(tr) & 3) != 0) return Err.validation_failed;
+    }
     return rot_api.ra8_rot_verify_image(image_base, body_len, @ptrCast(@alignCast(out_trailer)));
 }
 fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32 {
+    if (trailer) |tr| {
+        if ((@intFromPtr(tr) & 3) != 0) return 0;
+    }
     return rot_api.ra8_rot_trailer_image_version(@ptrCast(@alignCast(trailer)));
 }
 
@@ -339,27 +348,42 @@ export fn ra8_dfu_decrypt_copy_and_verify(
     }
 
     const src_bytes: [*]const u8 = @ptrCast(base_any);
-    if (dec.rangesOverlap(@intFromPtr(src_bytes), body_len, @intFromPtr(dst_ptr), body_len)) {
-        ra8_log_emit_error(tag, "decrypt: slot_base and run_dst overlap");
+    const src_addr = @intFromPtr(src_bytes);
+    const dst_addr = @intFromPtr(dst_ptr);
+    const dst_slice = dst_ptr[0..body_len];
+
+    _ = std.math.add(usize, src_addr, @as(usize, body_len) + 4) catch {
+        enc_key.zeroizeBytes(dst_slice);
+        return Err.invalid_size;
+    };
+    const kind = dec.classifyMagic(readMagicAt(src_bytes, body_len));
+
+    const full_src_len: usize = switch (kind) {
+        .plaintext => @as(usize, body_len) + dec.Size.rot_trailer_bytes,
+        .encrypted => @as(usize, body_len) + dec.Size.envelope_bytes + dec.Size.rot_trailer_bytes,
+        .unknown => body_len,
+    };
+    _ = std.math.add(usize, src_addr, full_src_len) catch {
+        enc_key.zeroizeBytes(dst_slice);
+        return Err.invalid_size;
+    };
+    if (dec.rangesOverlap(src_addr, @intCast(full_src_len), dst_addr, body_len)) {
+        ra8_log_emit_error(tag, "decrypt: slot_base (incl. trailers) and run_dst overlap");
         return Err.invalid_arg;
     }
 
-    const dst_slice = dst_ptr[0..body_len];
-    const kind = dec.classifyMagic(readMagicAt(src_bytes, body_len));
-
     if (kind == .plaintext) {
-        const trailer_ptr = src_bytes + body_len;
-        if ((@intFromPtr(trailer_ptr) & 3) != 0) {
-            enc_key.zeroizeBytes(dst_slice);
-            return Err.validation_failed;
-        }
-        const trailer_any: *const anyopaque = @ptrCast(trailer_ptr);
-        const verify_err = ra8_rot_verify_image(src_bytes, body_len, trailer_any);
+        // Copy body and trailer into destination / aligned stack copy FIRST so
+        // verification runs on the copied bytes (no TOCTOU against writable src).
+        var rot_copy: [dec.Size.rot_trailer_bytes]u8 align(4) = undefined;
+        @memcpy(&rot_copy, src_bytes[body_len .. body_len + dec.Size.rot_trailer_bytes]);
+        @memcpy(dst_slice, src_bytes[0..body_len]);
+        const trailer_any: *const anyopaque = @ptrCast(&rot_copy);
+        const verify_err = ra8_rot_verify_image(dst_ptr, body_len, trailer_any);
         if (verify_err != Err.ok) {
             enc_key.zeroizeBytes(dst_slice);
             return verify_err;
         }
-        @memcpy(dst_slice, src_bytes[0..body_len]);
         if (out_img_version) |ver_out| {
             ver_out.* = ra8_rot_trailer_image_version(trailer_any);
         }

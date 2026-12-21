@@ -52,25 +52,25 @@ const tag: [*:0]const u8 = "TIME";
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) c_int;
+extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) i32;
 extern fn ra8_dwt_cyccnt_enable() void;
 extern fn ra8_dwt_cyccnt_read() u32;
 
 /// Arm the timebase: SysTick at 1 kHz off the CPU clock, and the cycle counter
 /// the masked-interrupt delay falls back on.
-fn arm(reload: u32) ?c_int {
+fn arm(reload: u32) ?u16 {
     if (!cpu.on_target) return null;
 
     const code = ra8_systick_configure(reload, clock_source.cpu, true);
     if (code != err.ok) {
         ra8_log_emit_error(tag, "systick configure failed");
-        return code;
+        return if (code > 0 and code <= 0xFFFF) @intCast(code) else err.invalid_arg;
     }
     ra8_dwt_cyccnt_enable();
     return null;
 }
 
-fn timeInit(cpu_hz: u32) callconv(.c) c_int {
+fn timeInit(cpu_hz: u32) callconv(.c) u16 {
     const reload = reload_math.reloadFor(cpu_hz) catch |e| switch (e) {
         error.ZeroClock => {
             ra8_log_emit_error(tag, "cpu_hz must be non-zero");

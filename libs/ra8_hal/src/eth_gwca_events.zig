@@ -36,6 +36,8 @@ export fn ra8_eth_gwca_clear_status(mask: u32) u16 {
 }
 
 export fn ra8_eth_gwca_attach_handler(f: ?ev.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     s_gwca_fn = f;
     s_gwca_ctx = ctx;
     return common.k_ra8_ok;

@@ -484,7 +484,7 @@ pub fn geometry(store: *Store, cfg: *const Config) RawErr {
     if (cfg.logical_sectors < store.log_start + min_sectors) return abi.err_invalid_size;
     const op: u32 = if (cfg.overprovision_pct != 0) cfg.overprovision_pct else overprov_pct_default;
     const usable = cfg.logical_sectors - store.log_start;
-    store.data_capacity = (usable * (pct_full - op)) / pct_full;
+    store.data_capacity = @intCast((@as(u64, usable) * (pct_full - op)) / pct_full);
     if (store.data_capacity == 0) store.data_capacity = 1;
     return abi.ok;
 }

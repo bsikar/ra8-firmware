@@ -305,8 +305,8 @@ pub fn AlacDecoder(comptime max_ch_cfg: usize, comptime max_frame_cfg: usize) ty
         pred_v: [max_frame_length]i32 = undefined,
         mix_u: [max_frame_length]i32 = undefined,
         mix_v: [max_frame_length]i32 = undefined,
-        shift_u: [max_frame_length]u16 = undefined,
-        shift_v: [max_frame_length]u16 = undefined,
+        shift_u: [max_frame_length]u32 = undefined,
+        shift_v: [max_frame_length]u32 = undefined,
         channel_buf: [max_channels][max_frame_length]i32 = undefined,
 
         pub fn init(cookie: []const u8) LosslessError!Self {

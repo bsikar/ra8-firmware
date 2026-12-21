@@ -298,7 +298,7 @@ fn parseAiffOrAifc(data: []const u8) LosslessError!StreamInfo {
         } else if (std.mem.eql(u8, chunk_id, "SSND")) {
             if (chunk_size < 8) return error.InvalidChunk;
             const ssnd_off: usize = try common.readBeU32(data, pos);
-            if (8 + ssnd_off > chunk_size) return error.InvalidChunk;
+            if (ssnd_off > chunk_size - 8) return error.InvalidChunk;
             data_offset = pos + 8 + ssnd_off;
             data_size = chunk_size - 8 - ssnd_off;
             has_ssnd = true;

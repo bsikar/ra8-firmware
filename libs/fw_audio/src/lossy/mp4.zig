@@ -665,8 +665,8 @@ fn parseQuickTimeChapters(data: []const u8, ct: SampleTable, out: []Chapter) usi
         const off: usize = @intCast(info.file_offset);
         if (info.size < 2 or info.size > data.len - off) continue;
         const sample = data[off .. off + info.size];
-        const str_len = bs.readU16Be(sample, 0) catch continue;
-        if (2 + str_len > sample.len) continue;
+        const str_len: usize = bs.readU16Be(sample, 0) catch continue;
+        if (str_len > sample.len - 2) continue;
         out[written] = .{
             .start_ms = (info.dts * 1000) / ts,
             .title = sample[2 .. 2 + str_len],

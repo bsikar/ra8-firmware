@@ -86,15 +86,26 @@ fn internal_deg2rad(deg: f32) f32 {
 /// Apply the axis-aligned user transform (a / translate) to a user-space x.
 /// Valid only where shear terms ub and uc are both zero; use
 /// priv_ra8_svgp_map_point for the general case.
+fn clampF32ToI32(v: f32) i32 {
+    if (!std.math.isFinite(v)) return 0;
+    if (v <= -2147483648.0) return -2147483648;
+    if (v >= 2147483520.0) return 2147483520;
+    return @intFromFloat(v);
+}
+
+fn clampI64ToI32(v: i64) i32 {
+    return @intCast(std.math.clamp(v, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
+}
+
 fn internal_ux(t: *const SvgXform, sx: i32) i32 {
     const fx: f32 = (@as(f32, @floatFromInt(sx)) * t.ua) + t.ue;
-    return @intFromFloat(fx);
+    return clampF32ToI32(fx);
 }
 
 /// Apply the axis-aligned user transform (d / translate) to a user-space y.
 fn internal_uy(t: *const SvgXform, sy: i32) i32 {
     const fy: f32 = (@as(f32, @floatFromInt(sy)) * t.ud) + t.uf;
-    return @intFromFloat(fy);
+    return clampF32ToI32(fy);
 }
 
 /// Test whether the user transform contains rotation or shear: either
@@ -110,30 +121,35 @@ pub fn priv_ra8_svgp_has_rot(t: *const SvgXform) callconv(.c) bool {
 pub fn priv_ra8_svgp_map_point(t: *const SvgXform, ux: i32, uy: i32, fx: *i32, fy: *i32) callconv(.c) void {
     const pxf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ua) + (@as(f32, @floatFromInt(uy)) * t.uc)) + t.ue;
     const pyf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ub) + (@as(f32, @floatFromInt(uy)) * t.ud)) + t.uf;
-    const px: i32 = @intFromFloat(pxf);
-    const py: i32 = @intFromFloat(pyf);
-    fx.* = t.bx + @as(i32, @intCast(@divTrunc(@as(i64, px - t.vx) * @as(i64, t.bw), @as(i64, t.vw))));
-    fy.* = t.by + @as(i32, @intCast(@divTrunc(@as(i64, py - t.vy) * @as(i64, t.bh), @as(i64, t.vh))));
+    const px: i64 = clampF32ToI32(pxf);
+    const py: i64 = clampF32ToI32(pyf);
+    const dx: i64 = if (t.vw != 0) @divTrunc((px - @as(i64, t.vx)) * @as(i64, t.bw), @as(i64, t.vw)) else 0;
+    const dy: i64 = if (t.vh != 0) @divTrunc((py - @as(i64, t.vy)) * @as(i64, t.bh), @as(i64, t.vh)) else 0;
+    fx.* = clampI64ToI32(@as(i64, t.bx) + dx);
+    fy.* = clampI64ToI32(@as(i64, t.by) + dy);
 }
 
 /// Map a user-space x coordinate to a framebuffer x coordinate:
 /// bx + (ux - vx) * bw / vw with 64-bit intermediates.
 pub fn priv_ra8_svgp_mx(t: *const SvgXform, sx: i32) callconv(.c) i32 {
-    const ux = internal_ux(t, sx);
-    return t.bx + @as(i32, @intCast(@divTrunc(@as(i64, ux - t.vx) * @as(i64, t.bw), @as(i64, t.vw))));
+    const ux: i64 = internal_ux(t, sx);
+    const dx: i64 = if (t.vw != 0) @divTrunc((ux - @as(i64, t.vx)) * @as(i64, t.bw), @as(i64, t.vw)) else 0;
+    return clampI64ToI32(@as(i64, t.bx) + dx);
 }
 
 /// Map a user-space y coordinate to a framebuffer y coordinate:
 /// by + (uy - vy) * bh / vh with 64-bit intermediates.
 pub fn priv_ra8_svgp_my(t: *const SvgXform, sy: i32) callconv(.c) i32 {
-    const uy = internal_uy(t, sy);
-    return t.by + @as(i32, @intCast(@divTrunc(@as(i64, uy - t.vy) * @as(i64, t.bh), @as(i64, t.vh))));
+    const uy: i64 = internal_uy(t, sy);
+    const dy: i64 = if (t.vh != 0) @divTrunc((uy - @as(i64, t.vy)) * @as(i64, t.bh), @as(i64, t.vh)) else 0;
+    return clampI64ToI32(@as(i64, t.by) + dy);
 }
 
 /// Scale a user-space length by the user x scale and the viewBox x ratio.
 pub fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
-    const uw: i32 = @intFromFloat(@as(f32, @floatFromInt(sw)) * t.ua);
-    return @intCast(@divTrunc(@as(i64, uw) * @as(i64, t.bw), @as(i64, t.vw)));
+    const uw: i64 = clampF32ToI32(@as(f32, @floatFromInt(sw)) * t.ua);
+    const dx: i64 = if (t.vw != 0) @divTrunc(uw * @as(i64, t.bw), @as(i64, t.vw)) else 0;
+    return clampI64ToI32(dx);
 }
 
 // ---- SVG floating-point number parsing ----

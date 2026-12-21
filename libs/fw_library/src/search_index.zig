@@ -250,10 +250,17 @@ pub const SearchIndex = struct {
         }
 
         for (chosen.segments[0..chosen.segment_count]) |seg| {
-            if (seg.offset + seg.byte_len > storage.capacity()) {
+            if (seg.offset > storage.capacity() or seg.byte_len > storage.capacity() - seg.offset) {
                 return error.CorruptManifest;
             }
-            _ = try readSegmentHeader(storage, seg.offset);
+            const hdr = try readSegmentHeader(storage, seg.offset);
+            if (hdr.total_bytes > seg.byte_len or
+                hdr.doc_table_offset > hdr.total_bytes or
+                hdr.term_dict_offset > hdr.total_bytes or
+                hdr.postings_offset > hdr.total_bytes)
+            {
+                return error.CorruptManifest;
+            }
         }
 
         return .{
@@ -393,8 +400,10 @@ pub const SearchIndex = struct {
 
         const seg_offset = alignUp8(self.manifest.write_cursor);
         const doc_table_rel: u32 = SEGMENT_HEADER_BYTES;
-        const term_dict_rel: u32 = doc_table_rel + doc_count * DOC_META_BYTES;
-        const postings_rel: u32 = term_dict_rel + term_count * TERM_ENTRY_BYTES;
+        const doc_tbl_bytes = std.math.mul(u32, doc_count, DOC_META_BYTES) catch return error.StorageFull;
+        const term_dict_rel = std.math.add(u32, doc_table_rel, doc_tbl_bytes) catch return error.StorageFull;
+        const term_tbl_bytes = std.math.mul(u32, term_count, TERM_ENTRY_BYTES) catch return error.StorageFull;
+        const postings_rel = std.math.add(u32, term_dict_rel, term_tbl_bytes) catch return error.StorageFull;
 
         var postings_byte_len: u32 = 0;
         var idx: usize = 0;
@@ -412,8 +421,8 @@ pub const SearchIndex = struct {
             }
         }
 
-        const total_bytes: u32 = postings_rel + postings_byte_len;
-        if (seg_offset + total_bytes > self.storage.capacity()) {
+        const total_bytes = std.math.add(u32, postings_rel, postings_byte_len) catch return error.StorageFull;
+        if (seg_offset > self.storage.capacity() or total_bytes > self.storage.capacity() - seg_offset) {
             return error.StorageFull;
         }
 
@@ -545,7 +554,7 @@ pub const SearchIndex = struct {
         hdr: SegmentHeader,
         doc_id: u32,
     ) IndexError!DocMeta {
-        if (doc_id < hdr.base_doc_id or doc_id >= hdr.base_doc_id + hdr.doc_count) {
+        if (doc_id < hdr.base_doc_id or doc_id - hdr.base_doc_id >= hdr.doc_count) {
             return error.OutOfBounds;
         }
         const rel_idx: u64 = doc_id - hdr.base_doc_id;
@@ -654,11 +663,11 @@ pub const PostingReader = struct {
         }
         const dec = try storage_mod.decodeVarintU32(self.buf[self.buf_pos..self.buf_len]);
         self.buf_pos += dec.len;
-        const rel = if (!self.started) dec.value else self.prev_rel_doc + dec.value;
+        const rel = if (!self.started) dec.value else (std.math.add(u32, self.prev_rel_doc, dec.value) catch return error.CorruptSegment);
         self.started = true;
         self.prev_rel_doc = rel;
         self.remaining -= 1;
-        return self.base_doc_id + rel;
+        return std.math.add(u32, self.base_doc_id, rel) catch return error.CorruptSegment;
     }
 };
 

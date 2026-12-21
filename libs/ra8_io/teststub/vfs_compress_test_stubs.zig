@@ -23,7 +23,7 @@ var ram_len: u32 = 0;
 var write_calls: u32 = 0;
 var open_write_calls: u32 = 0;
 
-export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: i32, out_file: ?*?[*]?*anyopaque) callconv(.c) ra8_err_t {
+export fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?[*]?*anyopaque) callconv(.c) ra8_err_t {
     const p = path orelse return k_ra8_err_null_ptr;
     const out = out_file orelse return k_ra8_err_null_ptr;
     // Refuse "absent:/..." like a missing mount (k_ra8_err_not_found).

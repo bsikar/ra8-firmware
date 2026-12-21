@@ -94,6 +94,7 @@ test "a FAT12 entry packs and straddles the sector boundary" {
     m.first_fat_lba = 10;
     m.fat_size_sectors = 2;
     m.num_fats = 1;
+    m.count_of_clusters = 400;
     const Wrap = struct {
         fn read(_: ?*anyopaque, lba: u64, _: u32, buf: [*c]u8) callconv(.c) u16 {
             const i: usize = @intCast(lba - 10);

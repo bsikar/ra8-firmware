@@ -264,7 +264,7 @@ pub export fn _ux_device_class_hid_event_set(
     const inst = hid orelse return t.UX_ERROR;
     const ev = hid_event orelse return t.UX_ERROR;
     const ep = inst.ep_in orelse return t.UX_ERROR;
-    const len = @min(@as(usize, ev.ux_device_class_hid_event_length), inst.in_buf.len);
+    const len = @min(@as(usize, ev.ux_device_class_hid_event_length), @min(inst.in_buf.len, ev.ux_device_class_hid_event_buffer.len));
     @memcpy(inst.in_buf[0..len], ev.ux_device_class_hid_event_buffer[0..len]);
 
     const tr = &ep.ux_slave_endpoint_transfer_request;

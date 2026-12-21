@@ -169,8 +169,9 @@ pub const Document = struct {
                         return PdfError.InvalidXref,
                     else => return PdfError.InvalidXref,
                 };
+                const obj_num = std.math.add(u32, first_num, i) catch return PdfError.InvalidXref;
                 try self.insertIfAbsent(.{
-                    .obj_num = first_num + i,
+                    .obj_num = obj_num,
                     .kind = kind,
                     .offset_or_stm = ent_off,
                     .gen_or_index = ent_gen,
@@ -270,11 +271,13 @@ pub const Document = struct {
                     2 => .compressed,
                     else => continue,
                 };
+                const obj_num = std.math.add(u32, first, i) catch return PdfError.InvalidXref;
+                if (f3 > std.math.maxInt(u16)) return PdfError.InvalidXref;
                 try self.insertIfAbsent(.{
-                    .obj_num = first + i,
+                    .obj_num = obj_num,
                     .kind = kind,
                     .offset_or_stm = f2,
-                    .gen_or_index = @truncate(f3),
+                    .gen_or_index = @intCast(f3),
                 });
             }
         }
@@ -336,7 +339,7 @@ pub const Document = struct {
                 return obj.value;
             },
             .compressed => {
-                const stm_num: u32 = @intCast(entry.offset_or_stm);
+                const stm_num = std.math.cast(u32, entry.offset_or_stm) orelse return PdfError.InvalidXref;
                 if (stm_num == ref.num) return PdfError.CycleDetected;
                 const stm_val = try self.resolveObjInner(.{ .num = stm_num, .gen = 0 }, scratch, depth + 1);
                 const stm = switch (stm_val) {
@@ -373,11 +376,11 @@ pub const Document = struct {
             _ = try hdr_lex.nextToken(); // obj num
             const off_tok = try hdr_lex.nextToken();
             target_rel = switch (off_tok) {
-                .integer => |o| if (o >= 0) @intCast(o) else return PdfError.CorruptStream,
+                .integer => |o| if (o >= 0 and o < raw_bytes.len) @intCast(o) else return PdfError.CorruptStream,
                 else => return PdfError.CorruptStream,
             };
         }
-        const abs_off = first_off + target_rel;
+        const abs_off = std.math.add(usize, first_off, target_rel) catch return PdfError.CorruptStream;
         if (abs_off >= raw_bytes.len) return PdfError.CorruptStream;
         var obj_lex = lexer.Lexer.initAt(raw_bytes, abs_off);
         return obj_lex.parseValue(0);

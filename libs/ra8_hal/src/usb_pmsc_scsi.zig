@@ -37,5 +37,6 @@ export fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
 }
 
 export fn priv_handle_write10(buf: [*]const u8, out_len: *u32) u16 {
-    return scsi.write10(&g_usb_pmsc_state.storage, &g_usb_pmsc_state.cbw_cdb, buf, out_len);
+    // Legacy 2-arg seam kept for tests/usb caller; overflow check still enforced.
+    return scsi.write10(&g_usb_pmsc_state.storage, &g_usb_pmsc_state.cbw_cdb, buf, @import("std").math.maxInt(u32), out_len);
 }

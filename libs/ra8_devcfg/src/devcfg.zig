@@ -16,8 +16,11 @@
 //! by which check fires first, so the checks below run in exactly the order
 //! the C wrote them.
 
+const builtin = @import("builtin");
 const std = @import("std");
+const build_config = @import("build_config");
 const implementation = @import("internal/root.zig");
+const hal_abi = @import("ra8_hal").abi;
 
 /// Decoded per-unit payload (`ra8_devcfg_body_t`).
 pub const constants = implementation;
@@ -95,7 +98,28 @@ var s_record: Record = .{};
 var s_challenge_nonce: [implementation.token_nonce_len]u8 = @splat(0);
 var s_challenge_active: bool = false;
 var s_test_pubkey: ?[implementation.token_pubkey_len]u8 = null;
-var s_challenge_counter: u32 = 0x5A000001;
+var s_entropy_fallback_seed: u64 = 0;
+
+fn fillChallengeEntropy(out: *[implementation.token_nonce_len]u8) bool {
+    if (comptime builtin.target.os.tag == .freestanding) {
+        return hal_abi.ra8_rsip_trng_read(out, implementation.token_nonce_len) == raw(.ok);
+    }
+    if (comptime builtin.target.os.tag == .linux) {
+        var filled: usize = 0;
+        while (filled < out.len) {
+            const rc = std.os.linux.getrandom(out[filled..].ptr, out.len - filled, 0);
+            const signed: isize = @bitCast(rc);
+            if (signed <= 0) return false;
+            filled += @intCast(signed);
+        }
+        return true;
+    }
+    // Non-Linux host fallback for unit tests only: mix monotonic entropy counter.
+    s_entropy_fallback_seed +%= 0x9E37_79B9_7F4A_7C15;
+    std.mem.writeInt(u64, out[0..8], s_entropy_fallback_seed, .little);
+    std.mem.writeInt(u64, out[8..16], ~s_entropy_fallback_seed, .little);
+    return true;
+}
 
 fn raw(err: CfgError) RawErr {
     return @backingInt(err);
@@ -134,7 +158,7 @@ pub export fn ra8_devcfg_load(store: ?*const Store) callconv(.c) RawErr {
 
     if (valid0 and valid1) {
         // Both survive -- the higher sequence is the newer record; a tie takes 0.
-        s_record = if (rec0.seq >= rec1.seq) rec0 else rec1;
+        s_record = if (implementation.seqNewerOrEq(rec0.seq, rec1.seq)) rec0 else rec1;
     } else if (valid0) {
         s_record = rec0;
     } else if (valid1) {
@@ -194,7 +218,7 @@ pub export fn ra8_devcfg_is_blank() callconv(.c) bool {
 /// Commit a new record to the stale copy slot with header-last ordering, so a
 /// power cut before the header lands leaves that slot header-invalid and the
 /// other copy the sole survivor.
-pub export fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) callconv(.c) RawErr {
+pub fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) callconv(.c) RawErr {
     const s = store orelse {
         ra8_log_emit_error(tag, "commit: store null");
         return raw(.null_ptr);
@@ -221,6 +245,12 @@ pub export fn ra8_devcfg_commit(store: ?*const Store, rec: ?*const Record) callc
     var cur1: Record = .{};
     const valid0 = probe(read, implementation.copy0_off, &cur0);
     const valid1 = probe(read, implementation.copy1_off, &cur1);
+    if ((valid0 and (cur0.flags & implementation.flag_provisioned) != 0) or
+        (valid1 and (cur1.flags & implementation.flag_provisioned) != 0))
+    {
+        ra8_log_emit_error(tag, "commit: store holds provisioned record -- refused");
+        return raw(.access_denied);
+    }
     const seq0: u32 = if (valid0) cur0.seq else 0;
     const seq1: u32 = if (valid1) cur1.seq else 0;
     const new_seq = implementation.nextSeq(valid0, seq0, valid1, seq1);
@@ -254,7 +284,7 @@ pub export fn ra8_devcfg_reset() callconv(.c) void {
     s_state = .unloaded;
     s_record = .{};
     s_challenge_active = false;
-    @memset(&s_challenge_nonce, 0);
+    std.crypto.secureZero(u8, &s_challenge_nonce);
     s_test_pubkey = null;
 }
 
@@ -270,13 +300,13 @@ pub export fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) callconv(.c)
         return raw(.access_denied);
     }
     if (!s_challenge_active) {
-        s_challenge_counter +%= 1;
-        var seed: [16]u8 = undefined;
-        std.mem.writeInt(u32, seed[0..4], s_challenge_counter, .little);
-        std.mem.writeInt(u32, seed[4..8], s_challenge_counter ^ 0x55AA55AA, .little);
-        std.mem.writeInt(u32, seed[8..12], ~s_challenge_counter, .little);
-        std.mem.writeInt(u32, seed[12..16], s_challenge_counter +% 0x12345678, .little);
-        @memcpy(&s_challenge_nonce, &seed);
+        var nonce: [implementation.token_nonce_len]u8 = @splat(0);
+        if (!fillChallengeEntropy(&nonce)) {
+            ra8_log_emit_error(tag, "get_challenge: entropy unavailable -- fail closed");
+            return raw(.not_initialized);
+        }
+        @memcpy(&s_challenge_nonce, &nonce);
+        std.crypto.secureZero(u8, &nonce);
         s_challenge_active = true;
     }
     @memcpy(out[0..implementation.token_nonce_len], &s_challenge_nonce);
@@ -335,13 +365,27 @@ pub export fn ra8_devcfg_provision(
         return raw(.access_denied);
     }
 
+    // Copy caller-owned inputs once to close TOCTOU window between verify and write.
+    const local_rec = record.*;
+    const local_tok = tok.*;
+
+    // Never silently trust the RFC 8032 test vector pubkey on freestanding silicon.
+    const pubkey = s_test_pubkey orelse blk: {
+        if (comptime builtin.target.os.tag == .freestanding) {
+            s_challenge_active = false;
+            std.crypto.secureZero(u8, &s_challenge_nonce);
+            ra8_log_emit_error(tag, "provision: no production factory pubkey configured");
+            return raw(.access_denied);
+        }
+        break :blk implementation.default_factory_pubkey;
+    };
+
     // Gate 3: Cryptographic & parameter token verification
-    const pubkey = s_test_pubkey orelse implementation.default_factory_pubkey;
-    const verified = implementation.verifyToken(tok, record, &s_challenge_nonce, &pubkey);
+    const verified = implementation.verifyToken(&local_tok, &local_rec, &s_challenge_nonce, &pubkey);
 
     // Active challenge nonce is consumed on every attempt (anti-replay)
     s_challenge_active = false;
-    @memset(&s_challenge_nonce, 0);
+    std.crypto.secureZero(u8, &s_challenge_nonce);
 
     if (!verified) {
         ra8_log_emit_error(tag, "provision: token verification failed (forged, tampered, or replayed)");
@@ -349,7 +393,7 @@ pub export fn ra8_devcfg_provision(
     }
 
     // Mark record as provisioned
-    var rec_to_commit = record.*;
+    var rec_to_commit = local_rec;
     rec_to_commit.flags |= implementation.flag_provisioned;
 
     const seq0: u32 = if (valid0) cur0.seq else 0;
@@ -363,7 +407,7 @@ pub export fn ra8_devcfg_provision(
     // 1. Write signature headroom (64 bytes) to target + record_len
     const sig_err = write(
         target + implementation.record_len,
-        &tok.signature,
+        &local_tok.signature,
         implementation.sig_headroom,
     );
     if (sig_err != raw(.ok)) {
@@ -403,7 +447,7 @@ pub export fn ra8_devcfg_provision(
 }
 
 /// Helper for factory fixtures and tests to build and sign a factory token.
-pub export fn ra8_devcfg_build_token(
+pub fn ra8_devcfg_build_token(
     rec: ?*const Record,
     nonce: ?[*]const u8,
     secret_key: ?[*]const u8,
@@ -425,7 +469,7 @@ pub export fn ra8_devcfg_build_token(
 }
 
 /// Test-only hook to override the factory verification public key.
-pub export fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: ?[*]const u8) callconv(.c) void {
+pub fn ra8_devcfg_set_token_pubkey_for_test(pubkey_32: ?[*]const u8) callconv(.c) void {
     if (pubkey_32) |p| {
         var k: [implementation.token_pubkey_len]u8 = undefined;
         @memcpy(&k, p[0..implementation.token_pubkey_len]);
@@ -442,7 +486,15 @@ pub fn ra8_devcfg_set_challenge_for_test(nonce: ?[*]const u8) callconv(.c) void 
         s_challenge_active = true;
     } else {
         s_challenge_active = false;
-        @memset(&s_challenge_nonce, 0);
+        std.crypto.secureZero(u8, &s_challenge_nonce);
+    }
+}
+
+comptime {
+    if (build_config.enable_test_hooks) {
+        @export(&ra8_devcfg_commit, .{ .name = "ra8_devcfg_commit" });
+        @export(&ra8_devcfg_build_token, .{ .name = "ra8_devcfg_build_token" });
+        @export(&ra8_devcfg_set_token_pubkey_for_test, .{ .name = "ra8_devcfg_set_token_pubkey_for_test" });
     }
 }
 

@@ -104,6 +104,8 @@ export fn ra8_dtc_clear_status(mask: u16) u16 {
 }
 
 export fn ra8_dtc_attach_handler(f: ?dtc.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return state.attach(f, ctx);
 }
 

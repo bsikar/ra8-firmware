@@ -148,10 +148,10 @@ pub noinline fn emitBoxChrome(
             .kind = .border_rect,
             .rect = rect,
             .color = border_color,
-            .border_top = @intCast(border.top),
-            .border_right = @intCast(border.right),
-            .border_bottom = @intCast(border.bottom),
-            .border_left = @intCast(border.left),
+            .border_top = @intCast(std.math.clamp(border.top, 0, std.math.maxInt(u16))),
+            .border_right = @intCast(std.math.clamp(border.right, 0, std.math.maxInt(u16))),
+            .border_bottom = @intCast(std.math.clamp(border.bottom, 0, std.math.maxInt(u16))),
+            .border_left = @intCast(std.math.clamp(border.left, 0, std.math.maxInt(u16))),
         });
     }
 }
@@ -314,10 +314,10 @@ fn layoutBlock(
             .kind = .border_rect,
             .rect = .{ .x = box_x, .y = cur_y, .w = border_box_w, .h = box_h },
             .color = st.resolvedBorderColor(),
-            .border_top = @intCast(border.top),
-            .border_right = @intCast(border.right),
-            .border_bottom = @intCast(border.bottom),
-            .border_left = @intCast(border.left),
+            .border_top = @intCast(std.math.clamp(border.top, 0, std.math.maxInt(u16))),
+            .border_right = @intCast(std.math.clamp(border.right, 0, std.math.maxInt(u16))),
+            .border_bottom = @intCast(std.math.clamp(border.bottom, 0, std.math.maxInt(u16))),
+            .border_left = @intCast(std.math.clamp(border.left, 0, std.math.maxInt(u16))),
         });
     }
 

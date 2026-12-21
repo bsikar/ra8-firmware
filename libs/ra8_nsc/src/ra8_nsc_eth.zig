@@ -58,12 +58,16 @@ fn ethRecv(ns_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) abi.Err {
     const cap = inout_len.?.*;
     if (cap < k_ra8_nsc_eth_frame_max) return abi.k_ra8_err_invalid_arg;
     if (!cmse.nsRangeRW(ns_buf, cap)) return abi.k_ra8_err_invalid_arg;
-    if (s_netif) |netif| {
+    var local_len: u16 = cap;
+    const rc = if (s_netif) |netif| blk: {
         if (ra8_io_netif_poll) |poll_fn| {
-            return poll_fn(netif, ns_buf, inout_len);
+            break :blk poll_fn(netif, ns_buf, &local_len);
         }
-    }
-    return ra8_net_pal_recv_frame(ns_buf.?, inout_len.?);
+        break :blk ra8_net_pal_recv_frame(ns_buf.?, &local_len);
+    } else ra8_net_pal_recv_frame(ns_buf.?, &local_len);
+    if (local_len > cap) return abi.k_ra8_err_invalid_arg;
+    inout_len.?.* = local_len;
+    return rc;
 }
 
 comptime {

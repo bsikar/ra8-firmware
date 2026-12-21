@@ -20,8 +20,8 @@ const err_invalid_state: u16 = 0x104;
 const err_null_ptr: u16 = 0x504;
 
 /// Class registration arguments, in the order the C passed them.
-const reg_interface: c_ulong = 1;
-const reg_config: c_ulong = 0;
+const reg_interface: usize = 1;
+const reg_config: usize = 0;
 
 const dfu_abi = @import("ra8_dfu").abi;
 const hal_abi = @import("ra8_hal").abi;
@@ -31,12 +31,12 @@ const ra8_dfu_program_commit = dfu_abi.ra8_dfu_program_commit;
 const ra8_dfu_slot_seq = dfu_abi.ra8_dfu_slot_seq;
 const ra8_dfu_other_slot = dfu_abi.ra8_dfu_other_slot;
 const ra8_dfu_slot_base = dfu_abi.ra8_dfu_slot_base;
-extern fn ux_dcd_ra8_usb_initialize(speed: u8) u16;
+extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 const ra8_usb_device_attach = hal_abi.ra8_usb_device_attach;
 
 /// The single device instance, shared by the USBX callbacks and the worker.
 var state: device.State = .{};
-var class_name = "ux_slave_class_dfu".*;
+var class_name: [18:0]u8 = "ux_slave_class_dfu".*;
 
 /// Binds `device.State` to the real `ra8_dfu` programmer.
 const Mram = struct {
@@ -56,7 +56,7 @@ const Mram = struct {
     }
 };
 
-fn mediaStatus() c_ulong {
+fn mediaStatus() usize {
     return if (state.mediaOk()) usbx.media_status_ok else usbx.media_status_error;
 }
 
@@ -64,35 +64,47 @@ fn mediaStatus() c_ulong {
 /// deactivate keeps the captured image for the worker to inspect.
 fn onActivate(_: ?*anyopaque) callconv(.c) void {}
 
-fn onWrite(_: ?*anyopaque, block: c_ulong, data: [*]u8, length: c_ulong, status: *c_ulong) callconv(.c) c_uint {
-    const len: usize = @intCast(@min(length, device.block_bytes));
-    state.write(Mram{}, @truncate(block), data[0..len]);
+fn onWrite(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, status: *usize) callconv(.c) u32 {
+    if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
+        state.prog_err = device.err_invalid_size;
+        status.* = usbx.media_status_error;
+        return usbx.success;
+    }
+    state.write(Mram{}, @intCast(block), data[0..length]);
     status.* = mediaStatus();
     return usbx.success;
 }
 
-fn onRead(_: ?*anyopaque, block: c_ulong, data: [*]u8, length: c_ulong, actual: *c_ulong) callconv(.c) c_uint {
-    const span = state.readSpan(@truncate(block), @truncate(length)) orelse {
-        actual.* = 0;
+fn onRead(_: ?*anyopaque, block: usize, data: [*]u8, length: usize, actual: *usize) callconv(.c) u32 {
+    actual.* = 0;
+    if (block >= device.slot_img_max / device.block_bytes or length > device.block_bytes) {
+        return usbx.success;
+    }
+    const base = ra8_dfu_slot_base(@backingInt(state.target));
+    if (base == 0) return usbx.success;
+    const span = state.readSpan(@intCast(block), @intCast(length)) orelse {
         return usbx.success;
     };
-    const src: [*]const u8 = @ptrFromInt(ra8_dfu_slot_base(@backingInt(state.target)) + span.offset);
+    if (@as(u64, span.offset) + @as(u64, span.len) > device.slot_img_max) {
+        return usbx.success;
+    }
+    const src: [*]const u8 = @ptrFromInt(base + span.offset);
     @memcpy(data[0..span.len], src[0..span.len]);
     actual.* = span.len;
     return usbx.success;
 }
 
-fn onGetStatus(_: ?*anyopaque, status: *c_ulong) callconv(.c) c_uint {
+fn onGetStatus(_: ?*anyopaque, status: *usize) callconv(.c) u32 {
     status.* = mediaStatus();
     return usbx.success;
 }
 
-fn onNotify(_: ?*anyopaque, notification: c_ulong) callconv(.c) c_uint {
+fn onNotify(_: ?*anyopaque, notification: usize) callconv(.c) u32 {
     if (notification == usbx.notification_end_download) state.manifest = true;
     return usbx.success;
 }
 
-fn registerClass(framework: [*]u8, framework_len: u32) c_uint {
+fn registerClass(framework: [*]u8, framework_len: u32) u32 {
     var parameter = usbx.DfuParameter{
         .will_detach = 0,
         .capabilities = usbx.capability_can_download | usbx.capability_can_upload,

@@ -347,7 +347,7 @@ pub inline fn q31ToF64(sample: i32) f64 {
 
 /// Saturating shift-and-round from `i64` accumulator to Q1.31 `i32`.
 pub inline fn roundShiftSatQ31(acc: i64, frac_bits: u5) i32 {
-    const half: i64 = @as(i64, 1) << (@as(u6, frac_bits) - 1);
+    const half: i64 = if (frac_bits == 0) 0 else @as(i64, 1) << (@as(u6, frac_bits) - 1);
     const rounded = acc +| half;
     const shifted = rounded >> @as(u6, frac_bits);
     if (shifted > math.maxInt(i32)) return math.maxInt(i32);

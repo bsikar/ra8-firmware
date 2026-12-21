@@ -80,8 +80,14 @@ pub fn levelToColor(level: u8) u32 {
 
 /// The packed-gray4 byte count a `w * h` tile needs: two pixels per byte, the
 /// odd pixel rounding up into a byte of its own.
+pub fn packedBytesChecked(w: u32, h: u32) ?u32 {
+    const px = @as(u64, w) * @as(u64, h);
+    const needed = (px + 1) / dither.ppb;
+    return if (needed <= std.math.maxInt(u32)) @intCast(needed) else null;
+}
+
 pub fn packedBytes(w: u32, h: u32) u32 {
-    return ((w * h) + 1) / dither.ppb;
+    return packedBytesChecked(w, h) orelse std.math.maxInt(u32);
 }
 
 /// Quantise a gray8 tile into packed gray4, high nibble first. `origin` is the

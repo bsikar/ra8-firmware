@@ -67,6 +67,8 @@ export fn ra8_poeg_clear_status(group: u8, mask: u32) u16 {
 }
 
 export fn ra8_poeg_attach_handler(group: u8, handler: poeg.Handler, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     return poeg.attachHandler(&s_slots, group, handler, ctx);
 }
 

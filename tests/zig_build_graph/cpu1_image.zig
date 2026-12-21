@@ -214,7 +214,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     var out: std.ArrayList([]const u8) = .empty;
     out.append(allocator, join(allocator, app.dir, "inc")) catch @panic("OOM");
     out.append(allocator, join(allocator, app.dir, "src")) catch @panic("OOM");
-    out.append(allocator, "libs/fw_fw_arch_armv8m/inc") catch @panic("OOM");
+    out.append(allocator, "libs/fw_arch_armv8m/inc") catch @panic("OOM");
     out.append(allocator, "arch") catch @panic("OOM");
     out.append(allocator, "libs/fw_core/inc") catch @panic("OOM");
     out.append(allocator, "libs/ra8_soc/inc") catch @panic("OOM");

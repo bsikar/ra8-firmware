@@ -71,9 +71,10 @@ test "the step values are the contract a bench probe indexes against" {
     try std.testing.expectEqual(@as(u8, 6), @backingInt(boot.Step.branched));
 }
 
-test "a PSAR request on the IPC block plans an apply, not a reject" {
-    switch (psar.plan(regs.Addr.ipcsar, 0b1010)) {
+test "a PSAR request on PSARB plans an apply and non-PSAR IPC addr is rejected" {
+    switch (psar.plan(0x4020_4004, 0b1010)) {
         .apply => |bits| try std.testing.expectEqual(@as(u32, 0b1010), bits),
         else => return error.TestUnexpectedResult,
     }
+    try std.testing.expectEqual(psar.Plan{ .reject = regs.Err.invalid_arg }, psar.plan(regs.Addr.ipcsar, 0b1010));
 }

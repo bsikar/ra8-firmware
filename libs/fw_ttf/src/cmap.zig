@@ -43,7 +43,8 @@ pub const Cmap = struct {
             const platform_id = try rd.u16At(rec);
             const encoding_id = try rd.u16At(rec + 2);
             const sub_off: usize = try rd.u32At(rec + 4);
-            if (sub_off + 2 > cmap_bytes.len) continue;
+            const sub_end = std.math.add(usize, sub_off, 2) catch continue;
+            if (sub_end > cmap_bytes.len) continue;
 
             const sub = cmap_bytes[sub_off..];
             const fmt_id = Reader.init(sub).u16At(0) catch continue;
@@ -217,7 +218,7 @@ fn lookupFormat12(sub: []const u8, codepoint: u21) u16 {
             lo = mid + 1;
         } else {
             const start_gid = rd.u32At(g_off + 8) catch return 0;
-            const gid = start_gid + (@as(u32, codepoint) - start_cp);
+            const gid = std.math.add(u32, start_gid, @as(u32, codepoint) - start_cp) catch return 0;
             return if (gid <= std.math.maxInt(u16)) @intCast(gid) else 0;
         }
     }

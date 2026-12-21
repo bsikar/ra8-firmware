@@ -349,8 +349,14 @@ export fn ra8_dfu_enc_key_provision_otp(record: ?*const enc.Record) u16 {
     return Err.ok;
 }
 
-export fn ra8_dfu_enc_key_reset_host_otp() void {
+fn ra8_dfu_enc_key_reset_host_otp() callconv(.c) void {
     if (off_target) {
         @memset(&host_otp_shadow, enc.Format.blank_byte);
+    }
+}
+
+comptime {
+    if (off_target) {
+        @export(&ra8_dfu_enc_key_reset_host_otp, .{ .name = "ra8_dfu_enc_key_reset_host_otp" });
     }
 }

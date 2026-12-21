@@ -14,6 +14,8 @@ export var s_dotf_fn: ?handler.EventFn = null;
 export var s_dotf_ctx: ?*anyopaque = null;
 
 export fn ra8_dotf_attach_handler(f: ?handler.EventFn, ctx: ?*anyopaque) u16 {
+    const irq = common.irqSave();
+    defer common.irqRestore(irq);
     s_dotf_fn = f;
     s_dotf_ctx = ctx;
     return common.k_ra8_ok;

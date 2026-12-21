@@ -6,3 +6,5 @@
 //! build.zig instead.
 
 pub const off_target: bool = true;
+
+pub const enable_test_hooks: bool = true;

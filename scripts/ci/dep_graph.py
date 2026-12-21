@@ -21,6 +21,7 @@ UNIVERSAL_APP_MODULES: tuple[str, ...] = (
 )
 
 _INCLUDE_RE = re.compile(r'#\s*include\s*[<"]([^>"]+)[>"]')
+_ZIG_IMPORT_RE = re.compile(r'@import\(\s*"([^"]+)"\s*\)')
 _ZON_PATH_RE = re.compile(r'\.path\s*=\s*"([^"]+)"')
 _ZON_STR_LIST_RE = lambda key: re.compile(rf'\.{re.escape(key)}\s*=\s*\.\{{([^}}]*)\}}', re.DOTALL)
 _ZON_FIELD_RE = lambda key: re.compile(rf'^\s*\.{re.escape(key)}\s*=\s*"([^"]+)"', re.MULTILINE)
@@ -186,9 +187,22 @@ def _collect_module_deps(
             if dep_mod and dep_mod != mod_rel:
                 deps.add(dep_mod)
     for src_file in mod_dir.rglob("*"):
-        if not src_file.is_file() or src_file.suffix not in (".c", ".h", ".cpp", ".cc"):
+        if not src_file.is_file():
             continue
         if "tests" in src_file.relative_to(mod_dir).parts or "build" in src_file.parts:
+            continue
+        if src_file.suffix == ".zig":
+            try:
+                zig_text = src_file.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for imp in _ZIG_IMPORT_RE.findall(zig_text):
+                if imp in ("std", "builtin", "root") or imp.endswith(".zig"):
+                    continue
+                if (dep_mod := resolve_module_name(imp, modules)) and dep_mod != mod_rel:
+                    deps.add(dep_mod)
+            continue
+        if src_file.suffix not in (".c", ".h", ".cpp", ".cc"):
             continue
         for hdr in parse_c_includes(src_file):
             if hdr in own_headers.get(mod_rel, ()):
@@ -202,10 +216,10 @@ def _collect_module_deps(
 def _expand_transitive_app_libs(libs: set[str], modules: set[str]) -> None:
     """Add transitive library dependencies required by shared Zig/C libraries."""
     expansions: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
-        (("apps/shared_libs/fw_comic",), ("unarch",)),
-        (("apps/shared_libs/fw_epub",), ("xml",)),
+        (("apps/shared_libs/fw_comic",), ("fw_unarch",)),
+        (("apps/shared_libs/fw_epub",), ("fw_xml",)),
         (("apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile"), ("fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem")),
-        (("libs/fw_camera", "libs/ra8_io_bus"), ("ra8_io", "fw_jpeg")),
+        (("libs/fw_camera",), ("ra8_io", "fw_jpeg")),
     )
     for triggers, extras in expansions:
         if any(t in libs for t in triggers):
@@ -282,10 +296,30 @@ def _collect_test_targets(
                 continue
             reg.ensure_ctest(cfile.stem, cfile.stem)
             reg.register_source(cfile.stem, rel_c)
-    exfat_src = "tests/host/src/exfat_fs_test.c"
-    if (repo_root / exfat_src).is_file():
-        reg.ensure_ctest("test_ra8_fs_exfat", "test_ra8_fs_exfat")
-        reg.register_source("test_ra8_fs_exfat", exfat_src)
+    for auto_root in (repo_root / "tests", repo_root / "libs", repo_root / "apps/shared_libs"):
+        if not auto_root.is_dir():
+            continue
+        for zfile in sorted(auto_root.rglob("*.zig")):
+            if "build" in zfile.parts or ".zig-cache" in zfile.parts or "zig-out" in zfile.parts:
+                continue
+            name = zfile.stem
+            if not (name.endswith("_test") or name.startswith(("test_", "fuzz_"))):
+                continue
+            rel_z = zfile.relative_to(repo_root).as_posix()
+            if auto_root.name != "tests" and "/tests/" not in rel_z:
+                continue
+            reg.ensure_ctest(name, name)
+            reg.source_to_tests.setdefault(rel_z, set()).add(name)
+            try:
+                ztext = zfile.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            for imp in _ZIG_IMPORT_RE.findall(ztext):
+                if imp in ("std", "builtin", "root") or imp.endswith(".zig"):
+                    continue
+                if dep_mod := resolve_module_name(imp, modules):
+                    reg.test_targets[name].modules.add(dep_mod)
+                    reg.module_to_tests.setdefault(dep_mod, set()).add(name)
     if (repo_root / "libs/ra8_board_ra8p1").is_dir():
         reg.ensure_ctest("ra8_board_ra8p1_prefixed_zig_library", "test_ra8_board_ra8p1_cov")
         reg.module_to_tests.setdefault("libs/ra8_board_ra8p1", set()).update({

@@ -150,26 +150,35 @@ pub fn flushTx(slot: *IpSlot) void {
     const ip = slot.ip_ptr orelse return;
     const pool = ip.nx_ip_default_packet_pool orelse return;
     for (0..16) |_| {
-        slot.lock();
-        const maybe_n = slot.stack.popTxFrame(&slot.tx_buf);
-        slot.unlock();
-        const n = maybe_n orelse break;
-        if (n < types.ethernet_header_len) continue;
-
         var pkt_opt: ?*nt.NxPacket = null;
         if (pool_compat.nx_packet_allocate(pool, &pkt_opt, 0, nt.NX_NO_WAIT) != nt.NX_SUCCESS) break;
         const pkt = pkt_opt orelse break;
-        const payload = slot.tx_buf[types.ethernet_header_len..n];
-        if (pool_compat.nx_packet_data_append(pkt, payload.ptr, @intCast(payload.len), pool, nt.NX_NO_WAIT) != nt.NX_SUCCESS) {
+
+        slot.lock();
+        const maybe_n = slot.stack.popTxFrame(&slot.tx_buf);
+        const n = maybe_n orelse {
+            slot.unlock();
+            _ = pool_compat.nx_packet_release(pkt);
+            break;
+        };
+        if (n < types.ethernet_header_len) {
+            slot.unlock();
             _ = pool_compat.nx_packet_release(pkt);
             continue;
         }
+        const payload = slot.tx_buf[types.ethernet_header_len..n];
+        const append_st = pool_compat.nx_packet_data_append(pkt, payload.ptr, @intCast(payload.len), pool, nt.NX_NO_WAIT);
         const et: u16 = (@as(u16, slot.tx_buf[12]) << 8) | @as(u16, slot.tx_buf[13]);
         const msw: usize = (@as(usize, slot.tx_buf[0]) << 8) | @as(usize, slot.tx_buf[1]);
         const lsw: usize = (@as(usize, slot.tx_buf[2]) << 24) |
             (@as(usize, slot.tx_buf[3]) << 16) |
             (@as(usize, slot.tx_buf[4]) << 8) |
             @as(usize, slot.tx_buf[5]);
+        slot.unlock();
+        if (append_st != nt.NX_SUCCESS) {
+            _ = pool_compat.nx_packet_release(pkt);
+            continue;
+        }
         var req = nt.NxIpDriver{
             .nx_ip_driver_command = if (et == 0x0806) nt.NX_LINK_ARP_SEND else nt.NX_LINK_PACKET_SEND,
             .nx_ip_driver_ptr = ip,
@@ -310,15 +319,20 @@ pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
     @atomicStore(bool, &slot.running, false, .release);
+    var worker_stopped = !slot.thread_created;
     if (slot.thread_created) {
         var waits: usize = 0;
-        while (!@atomicLoad(bool, &slot.worker_done, .acquire) and waits < 30) : (waits += 1) {
+        while (!@atomicLoad(bool, &slot.worker_done, .acquire) and waits < 100) : (waits += 1) {
             _ = _tx_thread_sleep(5);
         }
-        _ = _tx_thread_terminate(&slot.thread);
-        _ = _tx_thread_delete(&slot.thread);
-        slot.thread_created = false;
+        worker_stopped = @atomicLoad(bool, &slot.worker_done, .acquire);
+        if (worker_stopped) {
+            _ = _tx_thread_terminate(&slot.thread);
+            _ = _tx_thread_delete(&slot.thread);
+            slot.thread_created = false;
+        }
     }
+    if (!worker_stopped) return nt.NX_NOT_SUCCESSFUL;
     if (slot.driver) |drv| {
         if (slot.ip_ptr) |ip| {
             _ = callDriverSimple(drv, ip, nt.NX_LINK_DISABLE);
@@ -330,9 +344,9 @@ pub export fn nx_ip_delete(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
         _ = _tx_mutex_delete(&slot.mutex);
         slot.mutex_created = false;
     }
-    slot.in_use = false;
+    @atomicStore(bool, &slot.in_use, false, .release);
     slot.ip_ptr = null;
-    if (_nx_ip_created_count > 0) _nx_ip_created_count -= 1;
+    if (_nx_ip_created_count > 0) _ = @atomicRmw(usize, &_nx_ip_created_count, .Sub, 1, .acq_rel);
     return nt.NX_SUCCESS;
 }
 
@@ -582,10 +596,17 @@ fn handleDeferredFrame(ip_opt: ?*nt.NxIp, pkt_opt: ?*nt.NxPacket) void {
     const hdr_bytes: usize = types.ethernet_header_len;
     if (pkt.nx_packet_prepend_ptr) |prep| {
         if (pkt.nx_packet_data_start) |ds| {
-            if (@intFromPtr(prep) >= @intFromPtr(ds) + hdr_bytes) {
-                const frame_ptr: [*]const u8 = @ptrFromInt(@intFromPtr(prep) - hdr_bytes);
-                const total_len: usize = @as(usize, @intCast(pkt.nx_packet_length)) + hdr_bytes;
-                if (total_len <= types.ethernet_frame_max) {
+            const prep_addr = @intFromPtr(prep);
+            const ds_addr = @intFromPtr(ds);
+            if (prep_addr >= ds_addr and prep_addr - ds_addr >= hdr_bytes) {
+                const frame_addr = prep_addr - hdr_bytes;
+                const frame_ptr: [*]const u8 = @ptrFromInt(frame_addr);
+                const total_len = std.math.add(usize, pkt.nx_packet_length, hdr_bytes) catch types.ethernet_frame_max + 1;
+                const in_bounds = if (pkt.nx_packet_data_end) |de|
+                    @intFromPtr(de) >= frame_addr and total_len <= @intFromPtr(de) - frame_addr
+                else
+                    true;
+                if (in_bounds and total_len <= types.ethernet_frame_max) {
                     slot.lock();
                     slot.stack.injectFrame(frame_ptr[0..total_len], slot.now_ms);
                     slot.unlock();

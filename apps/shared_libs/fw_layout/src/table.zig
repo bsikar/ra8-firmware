@@ -401,7 +401,7 @@ fn distributeColumnWidths(
         // Scale down proportionally to fit target width (minimum 4px per col)
         var used: i32 = 0;
         for (0..n) |k| {
-            const scaled = if (sum_min > 0) @divTrunc(col_min[k] * target, sum_min) else @divTrunc(target, @as(i32, @intCast(n)));
+            const scaled: i32 = if (sum_min > 0) @intCast(std.math.clamp(@divTrunc(@as(i64, col_min[k]) * @as(i64, target), @as(i64, sum_min)), @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32)))) else @divTrunc(target, @as(i32, @intCast(n)));
             col_w[k] = @max(4, scaled);
             used += col_w[k];
         }
@@ -414,7 +414,7 @@ fn distributeColumnWidths(
         var used: i32 = 0;
         const extra = target - sum_max;
         for (0..n) |k| {
-            const share = if (sum_max > 0) @divTrunc(col_max[k] * extra, sum_max) else @divTrunc(extra, @as(i32, @intCast(n)));
+            const share = if (sum_max > 0) @as(i32, @intCast(std.math.clamp(@divTrunc(@as(i64, col_max[k]) * @as(i64, extra), @as(i64, sum_max)), @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))))) else @divTrunc(extra, @as(i32, @intCast(n)));
             col_w[k] = col_max[k] + share;
             used += col_w[k];
         }

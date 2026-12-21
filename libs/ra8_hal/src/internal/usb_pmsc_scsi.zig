@@ -7,6 +7,7 @@
 
 pub const ok: u16 = 0;
 pub const err_invalid_size: u16 = 0x105;
+pub const err_null_ptr: u16 = 0x504;
 
 pub const inquiry_len: u32 = 36;
 pub const read_capacity_len: u32 = 8;
@@ -127,15 +128,16 @@ pub fn read10(s: *const Storage, cdb: *const [16]u8, buf: [*]u8, capacity: u32, 
     var size: u32 = 0;
     const cap_err = blockSize(s, &size);
     if (cap_err != ok) return cap_err;
-    const bytes = rw.count *% size;
+    const bytes = std.math.mul(u32, rw.count, size) catch return err_invalid_size;
     if (bytes > capacity) return err_invalid_size;
-    const err = s.read_block.?(s.ctx, rw.lba, rw.count, buf);
+    const read_fn = s.read_block orelse return err_null_ptr;
+    const err = read_fn(s.ctx, rw.lba, rw.count, buf);
     if (err != ok) return err;
     out_len.* = bytes;
     return ok;
 }
 
-pub fn write10(s: *const Storage, cdb: *const [16]u8, buf: [*]const u8, out_len: *u32) u16 {
+pub fn write10(s: *const Storage, cdb: *const [16]u8, buf: [*]const u8, capacity: u32, out_len: *u32) u16 {
     const rw = decodeRw10(cdb);
     if (rw.count == 0) {
         out_len.* = 0;
@@ -144,9 +146,12 @@ pub fn write10(s: *const Storage, cdb: *const [16]u8, buf: [*]const u8, out_len:
     var size: u32 = 0;
     const cap_err = blockSize(s, &size);
     if (cap_err != ok) return cap_err;
-    const err = s.write_block.?(s.ctx, rw.lba, rw.count, buf);
+    const bytes = std.math.mul(u32, rw.count, size) catch return err_invalid_size;
+    if (bytes > capacity) return err_invalid_size;
+    const write_fn = s.write_block orelse return err_null_ptr;
+    const err = write_fn(s.ctx, rw.lba, rw.count, buf);
     if (err != ok) return err;
-    out_len.* = rw.count *% size;
+    out_len.* = bytes;
     return ok;
 }
 
@@ -284,12 +289,13 @@ test "write10 writes and reports the byte count, passing errors through" {
     const buf: [4]u8 = @splat(0);
     var n: u32 = 0;
     const c = cdb10(0x10, 4);
-    try std.testing.expectEqual(scsi.ok, scsi.write10(&s, &c, &buf, &n));
+    try std.testing.expectEqual(scsi.err_invalid_size, scsi.write10(&s, &c, &buf, 16383, &n));
+    try std.testing.expectEqual(scsi.ok, scsi.write10(&s, &c, &buf, 16384, &n));
     try std.testing.expectEqual(@as(u32, 16384), n);
     try std.testing.expectEqual(@as(u32, 4), d.blocks);
     d.fail = 0x203;
     n = 1;
-    try std.testing.expectEqual(@as(u16, 0x203), scsi.write10(&s, &c, &buf, &n));
+    try std.testing.expectEqual(@as(u16, 0x203), scsi.write10(&s, &c, &buf, 16384, &n));
     try std.testing.expectEqual(@as(u32, 1), n);
 }
 

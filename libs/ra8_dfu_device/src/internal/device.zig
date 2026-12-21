@@ -17,6 +17,13 @@ const std = @import("std");
 
 /// wTransferSize: bytes per DFU block.
 pub const block_bytes: u32 = 64;
+/// Maximum DFU slot body bytes (444 KiB slot less 32B header).
+pub const slot_img_max: u32 = 0x0006_EFE0;
+/// `k_ra8_err_invalid_arg`.
+pub const err_invalid_arg: u16 = 0x103;
+/// `k_ra8_err_invalid_size`.
+pub const err_invalid_size: u16 = 0x105;
+const err_invalid_state_val: u16 = 0x104;
 /// MRAM programs whole 32-byte pages.
 const page_mask: u32 = 0x1F;
 /// MRAM's erased value, used to pad a short final block.
@@ -53,29 +60,46 @@ pub const State = struct {
 
     /// An empty block is the host's end-of-download.
     pub fn write(self: *State, programmer: anytype, block_number: u32, data: []const u8) void {
+        if (self.committed or self.prog_err != ok) return;
         if (data.len == 0) {
             self.manifest = true;
             return;
         }
-        const len: u32 = @intCast(@min(data.len, block_bytes));
-        @memcpy(self.stage[0..len], data[0..len]);
+        if (data.len > block_bytes) {
+            self.prog_err = err_invalid_size;
+            return;
+        }
+        const offset = std.math.mul(u32, block_number, block_bytes) catch {
+            self.prog_err = err_invalid_arg;
+            return;
+        };
+        const len: u32 = @intCast(data.len);
         const padded = (len + page_mask) & ~page_mask;
+        const end = std.math.add(u32, offset, padded) catch {
+            self.prog_err = err_invalid_size;
+            return;
+        };
+        if (end > slot_img_max) {
+            self.prog_err = err_invalid_size;
+            return;
+        }
+        @memcpy(self.stage[0..len], data[0..len]);
         @memset(self.stage[len..padded], erased_byte);
-        const offset = block_number *% block_bytes;
         const err = programmer.image(self.target, offset, self.stage[0..padded]);
         if (err != ok) {
             self.prog_err = err;
             return;
         }
-        self.writes +%= 1;
-        self.img_len = @max(self.img_len, offset +% padded);
+        self.writes +|= 1;
+        self.img_len = @max(self.img_len, end);
     }
 
-    /// Null once `block_number` is past the image.
+    /// Null once `block_number` is past the image or overflows slot geometry.
     pub fn readSpan(self: *const State, block_number: u32, length: u32) ?Span {
-        const offset = block_number *% block_bytes;
-        if (offset >= self.img_len) return null;
-        return .{ .offset = offset, .len = @min(self.img_len - offset, length) };
+        const offset = std.math.mul(u32, block_number, block_bytes) catch return null;
+        if (offset >= self.img_len or offset >= slot_img_max) return null;
+        const clamped = @min(self.img_len, slot_img_max) - offset;
+        return .{ .offset = offset, .len = @min(clamped, length) };
     }
 
     pub fn mediaOk(self: *const State) bool {
@@ -86,7 +110,12 @@ pub const State = struct {
         if (!self.manifest or self.committed or !self.prepared or self.prog_err != ok) {
             return self.prog_err;
         }
-        const seq = programmer.otherSeq(self.target) +% 1;
+        const other_seq = programmer.otherSeq(self.target);
+        if (other_seq == std.math.maxInt(u32)) {
+            self.prog_err = err_invalid_state_val;
+            return err_invalid_state_val;
+        }
+        const seq = other_seq + 1;
         const err = programmer.commit(self.target, self.img_len, seq);
         if (err != ok) self.prog_err = err;
         self.committed = true;
@@ -210,11 +239,9 @@ test "set_target accepts only slot A or B" {
     try std.testing.expectEqual(device.Slot.a, state.target);
 }
 
-test "the USBX parameter block is packed cleanly per target C ABI" {
-    const flags_span = 2 * @sizeOf(c_ulong);
-    const expected_size = flags_span + 7 * @sizeOf([*]u8) + @alignOf(usbx.DfuParameter);
-    try std.testing.expectEqual(expected_size, @sizeOf(usbx.DfuParameter));
-    try std.testing.expectEqual(flags_span + 6 * @sizeOf([*]u8), @offsetOf(usbx.DfuParameter, "framework"));
+test "the USBX parameter block matches usize-aligned USBX C ABI" {
+    try std.testing.expectEqual(10 * @sizeOf(usize), @sizeOf(usbx.DfuParameter));
+    try std.testing.expectEqual(8 * @sizeOf(usize), @offsetOf(usbx.DfuParameter, "framework"));
 }
 
 test "device diagnostic fields start at zero and latch after blocks and manifest" {

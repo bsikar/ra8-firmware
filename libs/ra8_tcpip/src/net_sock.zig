@@ -3,6 +3,7 @@
 //!
 //! NetX Duo C-ABI UDP/TCP socket compatibility layer backed by `ra8_tcpip`.
 
+const std = @import("std");
 const tcpip = @import("ra8_tcpip");
 const nt = @import("net_types");
 const pool_compat = @import("net_pool.zig");
@@ -171,6 +172,10 @@ pub export fn nx_tcp_client_socket_connect(
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
 
     slot.lock();
+    if (server_port > std.math.maxInt(u16)) {
+        slot.unlock();
+        return nt.NX_NOT_SUCCESSFUL;
+    }
     const res = slot.stack.tcpConnect(.{
         .ip = types.Ipv4Addr.fromU32(@truncate(server_ip)),
         .port = @intCast(server_port),
@@ -210,6 +215,7 @@ pub export fn nx_tcp_server_socket_listen(
     if (ts.ip_slot_idx != ip_idx) return nt.NX_PTR_ERROR;
     const slot = &ip_compat.s_ip_slots[ip_idx];
 
+    if (port > std.math.maxInt(u16)) return nt.NX_NOT_SUCCESSFUL;
     slot.lock();
     const h = slot.stack.tcpListen(@intCast(port)) catch {
         slot.unlock();
@@ -281,16 +287,25 @@ pub export fn nx_tcp_socket_send(sock_opt: ?*nt.NxTcpSocket, pkt_opt: ?*nt.NxPac
     const h = ts.conn_handle orelse return nt.NX_NOT_CONNECTED;
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
 
-    var buf: [types.ethernet_mtu]u8 = undefined;
-    var copied: usize = 0;
-    _ = pool_compat.nx_packet_data_retrieve(pkt, &buf, &copied);
-    const data = buf[0..@intCast(copied)];
+    const total_len: usize = pkt.nx_packet_length;
+    var chunk_buf: [256]u8 = undefined;
     var sent: usize = 0;
     var elapsed: usize = 0;
 
-    while (sent < data.len) {
+    while (sent < total_len) {
+        var copied: usize = 0;
+        const ext_st = pool_compat.nx_packet_data_extract_offset(
+            pkt,
+            sent,
+            &chunk_buf,
+            @min(chunk_buf.len, total_len - sent),
+            &copied,
+        );
+        if (ext_st != nt.NX_SUCCESS) return ext_st;
+        if (copied == 0) break;
+
         slot.lock();
-        const chunk = slot.stack.tcpSend(h, data[sent..]) catch |err| {
+        const chunk = slot.stack.tcpSend(h, chunk_buf[0..copied]) catch |err| {
             slot.unlock();
             return if (err == error.NotConnected or err == error.InvalidState) nt.NX_NOT_CONNECTED else nt.NX_WINDOW_OVERFLOW;
         };
@@ -383,9 +398,9 @@ pub export fn nx_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out_opt
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
     slot.lock();
     defer slot.unlock();
-    const tcb = &slot.stack.tcp_mgr.tcbs[h.index];
-    ip_out.* = @intCast(tcb.remote.ip.toU32());
-    port_out.* = @intCast(tcb.remote.port);
+    const remote = slot.stack.tcp_mgr.remoteEndpoint(h) catch return nt.NX_NOT_CONNECTED;
+    ip_out.* = @intCast(remote.ip.toU32());
+    port_out.* = @intCast(remote.port);
     return nt.NX_SUCCESS;
 }
 pub export fn _nxe_tcp_socket_peer_info_get(sock_opt: ?*nt.NxTcpSocket, ip_out: ?*usize, port_out: ?*usize) callconv(.c) u32 {

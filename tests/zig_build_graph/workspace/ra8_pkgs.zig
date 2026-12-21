@@ -782,7 +782,9 @@ fn buildRa8Devcfg(pb: *ws.PkgBuilder) void {
         .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
     };
     const opts = pb.b.addOptions();
-    opts.addOption(bool, "off_target", pb.opts.off_target orelse !isFree(pb));
+    const off_target = pb.opts.off_target orelse !isFree(pb);
+    opts.addOption(bool, "off_target", off_target);
+    opts.addOption(bool, "enable_test_hooks", pb.opts.enable_test_hooks orelse off_target);
     const lib_mod = pb.addModule("ra8_devcfg", .{
         .imports = imps,
         .root_source_file = pb.path("src/devcfg.zig"),
