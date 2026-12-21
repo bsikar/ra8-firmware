@@ -107,11 +107,6 @@ pub fn build(b: *std.Build) void {
 
     const bind_tests = b.addTest(.{ .root_module = bind_module });
 
-    const surface_module = b.createModule(.{
-        .root_source_file = b.path("src/fw_gfx.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
     const surface_tests = b.addTest(.{
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/internal/surface.zig"),
