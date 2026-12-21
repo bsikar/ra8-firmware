@@ -6,6 +6,7 @@
 //! target's exact `-I`, `-isystem`, and `-D` view.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
@@ -28,19 +29,19 @@ fn addPureZigImports(
 ) void {
     const root = @import("root");
     if (!comptime @hasDecl(root, "dependencies")) return;
-    const dep_args = .{ .target = target, .optimize = optimize };
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
 
     if (std.mem.endsWith(u8, source, "lx_fs_backend.zig")) {
-        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
-        module.addImport("fw_fs", b.dependency("fw_fs", dep_args).module("fw_fs"));
+        module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
+        module.addImport("fw_fs", workspace.dependency(b, "fw_fs", dep_args).module("fw_fs"));
         return;
     }
     if (std.mem.endsWith(u8, source, "ux_dcd_ra8_usb.zig")) {
-        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
-        module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
-        module.addImport("soc_ra8", b.dependency("soc_ra8", dep_args).module("soc_ra8"));
-        module.addImport("ra8_usb_pal", b.dependency("ra8_usb_pal", dep_args).module("ra8_usb_pal"));
-        module.addImport("usb_types", b.dependency("ra8_usb_core", dep_args).module("usb_types"));
+        module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
+        module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
+        module.addImport("soc_ra8", workspace.dependency(b, "soc_ra8", dep_args).module("soc_ra8"));
+        module.addImport("ra8_usb_pal", workspace.dependency(b, "ra8_usb_pal", dep_args).module("ra8_usb_pal"));
+        module.addImport("usb_types", workspace.dependency(b, "ra8_usb_core", dep_args).module("usb_types"));
         const opts = b.addOptions();
         opts.addOption(bool, "polled_only", hasDefine(defines, "RA8_USB_POLLED_ONLY"));
         opts.addOption(bool, "ns_alias", hasDefine(defines, "RA8_PERIPH_NS_ALIAS"));
@@ -49,17 +50,17 @@ fn addPureZigImports(
         return;
     }
     if (std.mem.endsWith(u8, source, "ux_device_class_storage_inquiry.zig")) {
-        module.addImport("usb_types", b.dependency("ra8_usb_core", dep_args).module("usb_types"));
+        module.addImport("usb_types", workspace.dependency(b, "ra8_usb_core", dep_args).module("usb_types"));
         return;
     }
     if (std.mem.startsWith(u8, source, "libs/ra8_tcpip/src/")) {
-        const tcpip_dep = b.dependency("ra8_tcpip", dep_args);
-        module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
-        module.addImport("fw_wifi", b.dependency("fw_wifi", dep_args).module("fw_wifi"));
-        module.addImport("fw_c6link", b.dependency("fw_c6link", dep_args).module("fw_c6link"));
-        module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
-        module.addImport("ra8_io", b.dependency("ra8_io", dep_args).module("ra8_io"));
-        module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
+        const tcpip_dep = workspace.dependency(b, "ra8_tcpip", dep_args);
+        module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
+        module.addImport("fw_wifi", workspace.dependency(b, "fw_wifi", dep_args).module("fw_wifi"));
+        module.addImport("fw_c6link", workspace.dependency(b, "fw_c6link", dep_args).module("fw_c6link"));
+        module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
+        module.addImport("ra8_io", workspace.dependency(b, "ra8_io", dep_args).module("ra8_io"));
+        module.addImport("ra8_net_pal", workspace.dependency(b, "ra8_net_pal", dep_args).module("ra8_net_pal"));
         module.addImport("net_types", tcpip_dep.module("net_types"));
         module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
     }

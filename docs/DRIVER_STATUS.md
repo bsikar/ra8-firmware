@@ -36,7 +36,7 @@ Where each column comes from:
 | Driver | Src | API | Tests | Apps |
 |---|---:|---:|---:|---:|
 | `ra8_acmphs` | 2 | 12 | 5 | 1 |
-| `ra8_adc` | 4 | 28 | 11 | 3 |
+| `ra8_adc` | 4 | 28 | 12 | 3 |
 | `ra8_agt` | 2 | 14 | 2 | 4 |
 | `ra8_audio_source_pdm` | 2 | 2 | 15 | 2 |
 | `ra8_bkup` | 7 | 38 | 22 | 3 |
@@ -57,13 +57,13 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 2 | 19 | 8 | 3 |
 | `ra8_doc` | 2 | 5 | 3 | 1 |
-| `ra8_dotf` | 17 | 42 | 48 | 7 |
+| `ra8_dotf` | 17 | 42 | 53 | 7 |
 | `ra8_drw` | 9 | 63 | 7 | 5 |
 | `ra8_dtc` | 3 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
 | `ra8_elc` | 2 | 6 | 2 | 4 |
 | `ra8_epaper` | 7 | 25 | 4 | 1 |
-| `ra8_eth` | 32 | 110 | 18 | 10 |
+| `ra8_eth` | 32 | 110 | 21 | 10 |
 | `ra8_etha` | 13 | 43 | 8 | 2 |
 | `ra8_ether_phy` | 2 | 6 | 3 | 0 |
 | `ra8_ethosu` | 2 | 3 | 0 | 0 |

@@ -28,6 +28,7 @@
 //! be handed the M85 archive.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const src_tree = @import("src_tree.zig");
 
 /// `libs/ra8_board_ek_ra8d2` -> `ra8_board_ek_ra8d2`. The directory basename
@@ -54,7 +55,7 @@ pub fn forTarget(
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
     const name = nameFor(board_dir);
-    const dependency = b.dependency(name, .{
+    const dependency = workspace.dependency(b, name, .{
         .target = target,
         .optimize = optimize,
     });
@@ -93,7 +94,7 @@ pub fn chipClockAdapterForTarget(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
-    const dependency = b.dependency(chip_clock_adapter, .{
+    const dependency = workspace.dependency(b, chip_clock_adapter, .{
         .target = target,
         .optimize = optimize,
     });
@@ -115,7 +116,7 @@ pub fn chipGptAdapterForTarget(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
-    const dependency = b.dependency(chip_gpt_adapter, .{
+    const dependency = workspace.dependency(b, chip_gpt_adapter, .{
         .target = target,
         .optimize = optimize,
     });

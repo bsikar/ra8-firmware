@@ -29,6 +29,7 @@
 //! real configure's `compile_commands.json`, not read off the listfile.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const arm_flags = @import("arm_flags.zig");
 const src_tree = @import("src_tree.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
@@ -408,12 +409,12 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
         root.addImport("fw_rtos", zigModule(b, options, "libs/fw_rtos/src/root.zig"));
     }
     if (options.image.rpc) {
-        root.addImport("fw_rpc", b.dependency("fw_rpc", .{}).module("fw_rpc"));
-        root.addImport("fw_rpc_rtos", b.dependency("fw_rpc_rtos", .{}).module("fw_rpc_rtos"));
+        root.addImport("fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
+        root.addImport("fw_rpc_rtos", workspace.dependency(b, "fw_rpc_rtos", .{}).module("fw_rpc_rtos"));
     }
     for (options.image.zig_imports) |import| {
         const imp_mod = if (import.dep) |dep_name|
-            b.dependency(dep_name, .{}).module(import.module.?)
+            workspace.dependency(b, dep_name, .{}).module(import.module.?)
         else
             zigModule(b, options, import.path.?);
         root.addImport(import.name, imp_mod);

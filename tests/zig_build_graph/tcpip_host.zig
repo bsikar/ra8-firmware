@@ -6,6 +6,7 @@
 //! Zero Eclipse ThreadX code is compiled or linked (`RA8FW-1621`).
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 
 pub const step_description = "Run the ra8_ipif host harness over posix_runtime and NetX Duo";
 
@@ -69,10 +70,10 @@ pub fn add(
     const root = @import("root");
     if (!comptime @hasDecl(root, "dependencies")) return;
 
-    const dep_args = .{ .target = target, .optimize = optimize };
-    const tcpip_dep = b.dependency("ra8_tcpip", dep_args);
-    const fw_core_mod = b.dependency("fw_core", dep_args).module("fw_core");
-    const fw_wifi_mod = b.dependency("fw_wifi", dep_args).module("fw_wifi");
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    const tcpip_dep = workspace.dependency(b, "ra8_tcpip", dep_args);
+    const fw_core_mod = workspace.dependency(b, "fw_core", dep_args).module("fw_core");
+    const fw_wifi_mod = workspace.dependency(b, "fw_wifi", dep_args).module("fw_wifi");
     const nt_mod = tcpip_dep.module("net_types");
 
     const objs = addIpifAndTx(b, target, optimize, fw_core_mod, fw_wifi_mod, nt_mod);

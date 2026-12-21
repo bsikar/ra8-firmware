@@ -5,6 +5,7 @@
 //! units, TrustZone NSC veneers).
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const app_table = @import("app_table.zig");
 const arm_flags = @import("arm_flags.zig");
 const cross_build = @import("cross_build.zig");
@@ -35,7 +36,7 @@ pub fn zigMain(
     for (app.zig_main_imports) |import| {
         if (std.mem.eql(u8, import.name, "fw_rtos")) has_rtos = true;
         const imp_mod = if (import.dep) |dep_name|
-            b.dependency(dep_name, .{}).module(import.module.?)
+            workspace.dependency(b, dep_name, .{}).module(import.module.?)
         else
             b.createModule(.{
                 .root_source_file = b.path(import.path.?),
@@ -158,12 +159,12 @@ pub fn zigNscObject(
     options.addOption(bool, "full_nsc_surface", nsc_opts.full_nsc_surface);
     options.addOption([]const []const u8, "modules", nsc_opts.modules);
     module.addOptions("nsc_options", options);
-    const dep_args = .{ .target = target, .optimize = optimize };
-    module.addImport("fw_core", b.dependency("fw_core", dep_args).module("fw_core"));
-    module.addImport("ra8_hal", b.dependency("ra8_hal", dep_args).module("ra8_hal"));
-    module.addImport("ra8_board_ek_ra8d2", b.dependency("ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
-    module.addImport("ra8_net_pal", b.dependency("ra8_net_pal", dep_args).module("ra8_net_pal"));
-    module.addImport("fw_secure_app", b.dependency("fw_secure_app", dep_args).module("fw_secure_app"));
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
+    module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
+    module.addImport("ra8_board_ek_ra8d2", workspace.dependency(b, "ra8_board_ek_ra8d2", dep_args).module("ra8_board_ek_ra8d2"));
+    module.addImport("ra8_net_pal", workspace.dependency(b, "ra8_net_pal", dep_args).module("ra8_net_pal"));
+    module.addImport("fw_secure_app", workspace.dependency(b, "fw_secure_app", dep_args).module("fw_secure_app"));
     const object = b.addObject(.{
         .name = b.fmt("{s}_ra8_nsc", .{app.name}),
         .root_module = module,

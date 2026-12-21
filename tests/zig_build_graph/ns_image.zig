@@ -38,6 +38,7 @@
 //!    `ra8_freestanding_*` shims: they are this image's libc.
 
 const std = @import("std");
+const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const app_zig_source = @import("app_zig_source.zig");
 const middleware_mod = @import("middleware.zig");
@@ -365,7 +366,7 @@ fn rotHeaderObject(b: *std.Build, ctx: Context) std.Build.LazyPath {
         .unwind_tables = .none,
         .imports = &.{.{
             .name = "ns_rot_header",
-            .module = b.dependency("ra8_tz_secure_boot", .{}).module("ns_rot_header"),
+            .module = workspace.dependency(b, "ra8_tz_secure_boot", .{}).module("ns_rot_header"),
         }},
     });
     const object = b.addObject(.{
@@ -553,9 +554,9 @@ pub fn resolveArchives(
         const out = b.allocator.alloc(std.Build.LazyPath, image.zig_archives.len) catch @panic("OOM");
         for (image.zig_archives, 0..) |entry, i| {
             const dep = if (entry.periph_ns_alias)
-                b.dependency(entry.dep, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
+                workspace.dependency(b, entry.dep, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
             else
-                b.dependency(entry.dep, .{ .target = arm_target, .optimize = optimize });
+                workspace.dependency(b, entry.dep, .{ .target = arm_target, .optimize = optimize });
             out[i] = dep.artifact(entry.artifact).getEmittedBin();
         }
         return out;
@@ -564,9 +565,9 @@ pub fn resolveArchives(
     for (image.zig_libraries, 0..) |library, index| {
         const ns_alias = index < image.zig_libraries_ns_alias.len and image.zig_libraries_ns_alias[index];
         const dep = if (ns_alias)
-            b.dependency(library, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
+            workspace.dependency(b, library, .{ .target = arm_target, .optimize = optimize, .periph_ns_alias = true })
         else
-            b.dependency(library, .{ .target = arm_target, .optimize = optimize });
+            workspace.dependency(b, library, .{ .target = arm_target, .optimize = optimize });
         out[index] = dep.artifact(library).getEmittedBin();
     }
     return out;

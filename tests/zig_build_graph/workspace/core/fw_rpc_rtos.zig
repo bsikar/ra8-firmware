@@ -1,0 +1,45 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Build graph for `fw_rpc_rtos`. Like `fw_rpc` it is a Zig module and
+//! nothing else: it exports no symbol, so there is no archive to install.
+//! A consumer adds the `fw_rpc_rtos` module to its own root.
+//!
+//! The tests run on the host against fake ThreadX entry points. The real
+//! ones are named in `src/kernel.zig` and resolve only in an image that
+//! links the ThreadX kernel.
+
+const std = @import("std");
+const ws = @import("../workspace.zig");
+
+pub fn build(pb: *ws.PkgBuilder) void {
+    const b = pb.b;
+    const target = pb.target;
+    const optimize = pb.optimize;
+
+    const rpc = pb.dependency("fw_rpc", .{});
+    const module = pb.addModule("fw_rpc_rtos", .{
+        .root_source_file = pb.path("src/fw_rpc_rtos.zig"),
+    });
+    module.addImport("fw_rpc", rpc.module("fw_rpc"));
+
+    const test_step = pb.addStep("test", "Run Zig fw_rpc_rtos tests");
+
+    const roots = [_][]const u8{
+        "tests/queue_test.zig",
+        "tests/session_test.zig",
+        "tests/module_test.zig",
+        "tests/module_session_test.zig",
+    };
+    for (roots) |root| {
+        const test_module = b.createModule(.{
+            .root_source_file = pb.path(root),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_module.addImport("fw_rpc", rpc.module("fw_rpc"));
+        test_module.addImport("fw_rpc_rtos", module);
+        const tests = b.addTest(.{ .root_module = test_module });
+        test_step.dependOn(&b.addRunArtifact(tests).step);
+    }
+}
