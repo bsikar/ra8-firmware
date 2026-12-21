@@ -3,7 +3,6 @@
 const std = @import("std");
 const fw_imgdec = @import("fw_imgdec");
 
-
 extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
 extern fn fw_deflate_compress2(
     pDest: [*c]u8,
