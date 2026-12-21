@@ -127,7 +127,7 @@ fn lcdBringupPanel() void {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     lcdBringupClocks();
     ra8_delay_ms(k_lcd_powerup_delay_ms);
     lcdFbFill(k_color_bg);

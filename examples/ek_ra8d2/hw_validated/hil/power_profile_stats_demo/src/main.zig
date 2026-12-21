@@ -196,7 +196,7 @@ fn internalCheckReset() u16 {
     return if (clean) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     const bringup_cfg = BringupCfg{ .console_baud = k_pp_console_baud };
     var bringup_out = BringupOut{};

@@ -5,6 +5,7 @@
 
 const firmware = @import("firmware.zig");
 
+pub const main = firmware.target_entry.main;
 comptime {
     _ = firmware.target_entry;
 }

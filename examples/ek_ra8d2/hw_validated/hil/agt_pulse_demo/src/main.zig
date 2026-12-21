@@ -84,7 +84,7 @@ fn emitTick(tick: u32) u16 {
     return ra8_board_uart_console_write(s_tail.ptr, s_tail.len);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     if (arm() != k_ra8_ok) panicHalt();

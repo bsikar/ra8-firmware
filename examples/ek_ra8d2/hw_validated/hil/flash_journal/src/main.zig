@@ -130,7 +130,7 @@ fn setupOrHalt() void {
     @as(*volatile u32, &g_fj_jedec_id).* = jedec_id;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

@@ -538,7 +538,7 @@ fn wlunSetupOrHalt() void {
     wlunRouteUsbOrHalt();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     wlunSetupOrHalt();
     ra8_isr_globals_enable();
     _tx_initialize_kernel_enter();

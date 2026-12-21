@@ -178,7 +178,7 @@ fn dtc_demo_run_once(out_ok: *u8) ra8_err_t {
     return k_ra8_ok;
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     dtc_demo_setup_or_halt();
     dtc_demo_bringup_or_halt();
 

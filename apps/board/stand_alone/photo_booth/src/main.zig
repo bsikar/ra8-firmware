@@ -360,7 +360,7 @@ fn pollInputs() booth.InputEvent {
     return .none;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: BringupCfg = .{ .console_baud = 115_200, .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3, .enable_interrupts = true };
     var bout: BringupOut = .{};
     _ = ra8_board_bringup(&bcfg, &bout);

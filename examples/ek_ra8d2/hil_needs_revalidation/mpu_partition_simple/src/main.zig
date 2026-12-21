@@ -107,7 +107,7 @@ export fn internal_mpu_simple_fault_recover(frame: [*]u32) callconv(.c) void {
     fp.* = 1;
 }
 
-export fn MemManage_Handler() callconv(.naked) void {
+pub export fn MemManage_Handler() callconv(.naked) void {
     asm volatile (
         \\tst lr, #4
         \\ite eq
@@ -120,7 +120,7 @@ export fn MemManage_Handler() callconv(.naked) void {
     );
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

@@ -182,7 +182,7 @@ fn internal_report(ok: u8) void {
     }
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     internal_setup_or_halt();
     ra8_isr_globals_enable();
 

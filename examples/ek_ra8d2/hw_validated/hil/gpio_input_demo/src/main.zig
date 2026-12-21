@@ -53,7 +53,7 @@ fn oneIter(out_state: *u8) u16 {
     return ra8_board_led_off(k_ra8_board_led1);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

@@ -402,7 +402,7 @@ fn cspReport(res: *const CspResult) void {
     cspPrint("\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     cspSetupOrHalt();
     ra8_isr_globals_enable();
     cspPrint("[csp] cache_store paged demo: formatting RAM-backed LevelX...\r\n");

@@ -462,7 +462,7 @@ fn cmPrintBanner() void {
     cmPrint(" ok\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     cmBringupClocks();
     cmPrint("ereader-comic: boot\r\n");
     cmBringupPanel();

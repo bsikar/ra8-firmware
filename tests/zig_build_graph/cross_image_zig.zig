@@ -17,13 +17,13 @@ const CrossApp = app_table.CrossApp;
 /// The app's Zig main as one relocatable M85 object. Unwind tables off, as
 /// in fw_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
 /// which the app's link does not resolve.
-pub fn zigMain(
+fn createAppMainModule(
     b: *std.Build,
     app: CrossApp,
     root: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
-) std.Build.LazyPath {
+) *std.Build.Module {
     const module = b.createModule(.{
         .root_source_file = b.path(b.pathJoin(&.{ app.dir, root })),
         .target = target,
@@ -105,9 +105,84 @@ pub fn zigMain(
     if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
         module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
     }
+    return module;
+}
+
+pub fn zigMain(
+    b: *std.Build,
+    app: CrossApp,
+    root: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const module = createAppMainModule(b, app, root, target, optimize);
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(root) }),
         .root_module = module,
+    });
+    return object.getEmittedBin();
+}
+
+/// Build `app_main`, `vector_table`, and `system_init` together in one object
+/// via `vector_table.BindStartup`, calling `app_main.main()` and
+/// `system_init.systemInit()` directly with no `export fn main` / `SystemInit`
+/// linker seam.
+pub fn zigEntryWithBoot(
+    b: *std.Build,
+    app: CrossApp,
+    root: []const u8,
+    vector_table_unit: []const u8,
+    system_init_unit: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const app_mod = createAppMainModule(b, app, root, target, optimize);
+    const vt_mod = b.createModule(.{
+        .root_source_file = b.path(vector_table_unit),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const sys_mod = b.createModule(.{
+        .root_source_file = b.path(system_init_unit),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const options = b.addOptions();
+    const values = cross_sources.bootOptions(app);
+    const boot = @typeInfo(cross_sources.BootOptions).@"struct";
+    inline for (boot.field_names, boot.field_types) |name, field_type| {
+        options.addOption(field_type, name, @field(values, name));
+    }
+    sys_mod.addOptions("boot_options", options);
+
+    const wf = b.addWriteFiles();
+    const entry_src = wf.add("ra8_entry.zig",
+        \\const app_main = @import("app_main");
+        \\const vector_table = @import("vector_table");
+        \\const system_init = @import("system_init");
+        \\const Startup = vector_table.BindStartup(
+        \\    app_main,
+        \\    system_init.systemInit,
+        \\);
+        \\comptime {
+        \\    Startup.exportVectors();
+        \\}
+        \\
+    );
+    const entry_mod = b.createModule(.{
+        .root_source_file = entry_src,
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    entry_mod.addImport("app_main", app_mod);
+    entry_mod.addImport("vector_table", vt_mod);
+    entry_mod.addImport("system_init", sys_mod);
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(root) }),
+        .root_module = entry_mod,
     });
     return object.getEmittedBin();
 }
@@ -207,11 +282,9 @@ pub fn addStandaloneBoardZigApp(
     const spec = standaloneTargetFor(b, app.board);
     const arm_target = b.resolveTargetQuery(arm_flags.hardFloatQuery(spec.cpu_model, null));
     const board_name = std.fs.path.basename(app.board);
-    const zig_sources = [_][]const u8{
-        b.fmt("{s}/src/boot/startup.zig", .{app.board}),
-        b.fmt("{s}/src/{s}.zig", .{ app.board, board_name }),
-        b.fmt("{s}/{s}", .{ app.dir, app.zig_main orelse "src/main.zig" }),
-    };
+    const startup_path = b.fmt("{s}/src/boot/startup.zig", .{app.board});
+    const board_path = b.fmt("{s}/src/{s}.zig", .{ app.board, board_name });
+    const main_path = b.fmt("{s}/{s}", .{ app.dir, app.zig_main orelse "src/main.zig" });
 
     const link = lld_toolchain.startLink(b, tools.zigcc, tools.gcc);
     lld_toolchain.addLinkArgs(link, tools.zigcc, spec.select_flags);
@@ -221,19 +294,53 @@ pub fn addStandaloneBoardZigApp(
     const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
-    for (zig_sources) |src_path| {
-        const module = b.createModule(.{
-            .root_source_file = b.path(src_path),
-            .target = arm_target,
-            .optimize = .ReleaseSmall,
-            .unwind_tables = .none,
-        });
-        const obj = b.addObject(.{
-            .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(src_path) }),
-            .root_module = module,
-        });
-        link.addFileArg(obj.getEmittedBin());
-    }
+    const board_mod = b.createModule(.{
+        .root_source_file = b.path(board_path),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+        .unwind_tables = .none,
+    });
+    const board_obj = b.addObject(.{
+        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(board_path) }),
+        .root_module = board_mod,
+    });
+    link.addFileArg(board_obj.getEmittedBin());
+
+    const startup_mod = b.createModule(.{
+        .root_source_file = b.path(startup_path),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+        .unwind_tables = .none,
+    });
+    const main_mod = b.createModule(.{
+        .root_source_file = b.path(main_path),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+        .unwind_tables = .none,
+    });
+    const wf = b.addWriteFiles();
+    const entry_src = wf.add("standalone_entry.zig",
+        \\const app_main = @import("app_main");
+        \\const startup = @import("startup");
+        \\const Startup = startup.BindStartup(app_main.main);
+        \\comptime {
+        \\    Startup.exportVectors();
+        \\}
+        \\
+    );
+    const entry_mod = b.createModule(.{
+        .root_source_file = entry_src,
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+        .unwind_tables = .none,
+    });
+    entry_mod.addImport("app_main", main_mod);
+    entry_mod.addImport("startup", startup_mod);
+    const entry_obj = b.addObject(.{
+        .name = b.fmt("{s}_entry", .{app.name}),
+        .root_module = entry_mod,
+    });
+    link.addFileArg(entry_obj.getEmittedBin());
     if (tools.zigcc != null) {
         lld_toolchain.addRuntimeLib(link, tools.zigcc, spec.rt_cpu);
     } else {

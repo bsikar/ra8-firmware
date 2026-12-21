@@ -73,7 +73,7 @@ fn run(block: *volatile shared.Block) bool {
     return waitSet(&block.irq_count);
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     const block = shared.block();
     block.* = .{ .armed = 0, .irq_count = 0 };
     asm volatile ("dsb" ::: .{ .memory = true });

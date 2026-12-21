@@ -414,7 +414,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     c6WifiSetupOrHalt();
     ra8_isr_globals_enable();
     con.c6_wifi_print_banner(s_c6_wifi_cpuclk_hz, s_c6_wifi_pclka_hz);

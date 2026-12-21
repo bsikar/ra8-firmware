@@ -218,7 +218,7 @@ fn runDisarmed(out_ok: *u8) u16 {
     return k_ra8_ok;
 }
 
-pub export fn main() void {
+pub fn main() void {
     setupOrHalt();
     bringupOrHalt();
 

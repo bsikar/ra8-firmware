@@ -108,7 +108,7 @@ fn oneWake() ra8_err_t {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     while (true) {

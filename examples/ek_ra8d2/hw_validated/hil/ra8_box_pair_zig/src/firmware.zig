@@ -78,7 +78,7 @@ pub const target_entry = if (builtin.os.tag == .freestanding) struct {
         }
     }
 
-    pub export fn main() callconv(.c) noreturn {
+    pub fn main() noreturn {
         if (ffi.board.bringup(console_baud) != vectors.k_ra8_ok) {
             haltLoop();
         }

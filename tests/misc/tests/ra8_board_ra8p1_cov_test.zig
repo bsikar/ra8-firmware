@@ -483,7 +483,7 @@ pub fn runAllTests() !void {
     try wrapCase10();
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() u8 {
     runAllTests() catch return 1;
     return 0;
 }

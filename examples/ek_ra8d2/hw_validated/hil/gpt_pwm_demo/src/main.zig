@@ -66,7 +66,7 @@ fn arm() u16 {
     return ra8_gpt_init(k_gpt_pwm_demo_channel, &cfg);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

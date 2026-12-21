@@ -138,7 +138,7 @@ fn workerB(_: usize) void {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) halt();

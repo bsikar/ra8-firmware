@@ -614,14 +614,31 @@ pub fn addCrossAppWithExtra(
     app_local.appendExtraSources(b.allocator, app.local, &app_sources);
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
-    // A Zig main goes first, where main.c would (RA8FW-408).
-    if (app.zig_main) |root| {
-        objects.append(b.allocator, cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+    // Bind `app.zig_main`, `vector_table.zig`, and `system_init.zig` into one
+    // object via `vector_table.BindStartup` (no `export fn main` / `SystemInit`
+    // linker seam). Remaining boot units (`nmi_exception`, `secure_exception`,
+    // `trustzone_init`) stay standalone objects so strong handlers still beat
+    // `vector_table`'s weak aliases.
+    const boot_units = cross_sources.crossBootZigUnits(b, app);
+    var vt_unit: ?[]const u8 = null;
+    var sys_unit: ?[]const u8 = null;
+    for (boot_units) |unit| {
+        if (std.mem.endsWith(u8, unit, "/vector_table.zig")) {
+            vt_unit = unit;
+        } else if (std.mem.endsWith(u8, unit, "/system_init.zig")) {
+            sys_unit = unit;
+        }
     }
-    // Board boot units written in Zig, each its own object where the C one
-    // would sit (RA8FW-616): a strong handler has to beat the vector table's
-    // weak alias, which an archive member cannot.
-    for (cross_sources.crossBootZigUnits(b, app)) |unit| {
+    const fused_boot = app.zig_main != null and vt_unit != null and sys_unit != null;
+    if (app.zig_main) |root| {
+        const main_obj = if (fused_boot)
+            cross_image_zig.zigEntryWithBoot(b, app, root, vt_unit.?, sys_unit.?, arm_target, app_globals.configuration.zig_optimize)
+        else
+            cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize);
+        objects.append(b.allocator, main_obj) catch @panic("OOM");
+    }
+    for (boot_units) |unit| {
+        if (fused_boot and (std.mem.eql(u8, unit, vt_unit.?) or std.mem.eql(u8, unit, sys_unit.?))) continue;
         objects.append(b.allocator, cross_image_zig.zigBootObject(b, app, unit, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
     }
     if (cross_sources.nscOptionsForAppWithFullSurface(b.allocator, app, app_globals.full_nsc_surface)) |nsc_opts| {

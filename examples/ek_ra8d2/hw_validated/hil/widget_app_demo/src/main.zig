@@ -389,7 +389,7 @@ fn selfcheck(out_lib: *u32, out_rdr: *u32) bool {
     return true;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: abi.BringupCfg = .{ .console_baud = k_uart_baud };
     var bout: abi.BringupOut = .{};
     if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) failHalt("widget-app-demo: FAIL init\r\n");

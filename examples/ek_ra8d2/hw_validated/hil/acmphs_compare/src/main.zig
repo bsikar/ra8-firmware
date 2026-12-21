@@ -74,7 +74,7 @@ fn oneIter() u16 {
     return ra8_board_led_toggle(k_ra8_board_led2);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     if (setup() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();
 

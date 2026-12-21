@@ -117,7 +117,7 @@ fn internal_run_copy() ra8_err_t {
     return stop_err;
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     internal_setup_or_halt();
     ra8_isr_globals_enable();
 

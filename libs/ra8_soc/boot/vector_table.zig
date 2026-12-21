@@ -55,8 +55,6 @@ inline fn lpmSafeBoot() void {
     dpsbycr.* = 0x14;
     prcr.* = 0xA500;
 }
-extern fn SystemInit() callconv(.c) void;
-extern fn main() callconv(.c) void;
 extern fn ra8_exception_report(frame: ?*const anyopaque, exc: u32) callconv(.c) noreturn;
 extern fn ra8_isr_dispatch(slot: u16) callconv(.c) void;
 extern fn SysTick_Handler() callconv(.c) void;
@@ -100,47 +98,6 @@ fn zeroDtcm64(dst_start: usize, dst_end: usize) void {
     var d = dst_start;
     while (d < dst_end) : (d += 8) {
         @as(*volatile u64, @ptrFromInt(d)).* = 0;
-    }
-}
-
-/// Enter an RA8 Cortex-M85 firmware image after processor reset.
-fn resetHandler() callconv(.c) void {
-    // Must be first: clear LPSCR / SBYCR / DPSBYCR before any code executes WFI.
-    lpmSafeBoot();
-
-    // Step 1: copy initialized data from MRAM to SRAM BEFORE SystemInit()
-    // (TrustZone variants may BLXNS to Non-Secure without returning).
-    copyWords32(@intFromPtr(&g_ra8_ls_sidata), @intFromPtr(&g_ra8_ls_sdata), @intFromPtr(&g_ra8_ls_edata));
-
-    // Step 2: zero BSS.
-    zeroWords32(@intFromPtr(&g_ra8_ls_sbss), @intFromPtr(&g_ra8_ls_ebss));
-
-    // Step 3: copy optional `.sram_text` from MRAM into SRAM (weak symbols -> 0 if absent).
-    copyWords32(
-        weakAddr("g_ra8_ls_sram_text_load"),
-        weakAddr("g_ra8_ls_ssram_text"),
-        weakAddr("g_ra8_ls_esram_text"),
-    );
-
-    // Step 3b: copy `.dtcm_data` and zero `.dtcm_bss` with 64-bit stores so
-    // Cortex-M85 DTCM 64-bit ECC is valid before any sub-width access.
-    copyDtcm64(
-        weakAddr("g_ra8_ls_sdtcm_load"),
-        weakAddr("g_ra8_ls_sdtcm"),
-        weakAddr("g_ra8_ls_edtcm"),
-    );
-    zeroDtcm64(
-        weakAddr("g_ra8_ls_sdtcm_bss"),
-        weakAddr("g_ra8_ls_edtcm_bss"),
-    );
-
-    // Step 4: core-level init (VTOR, FPU, caches, priority grouping, IRQs masked).
-    SystemInit();
-
-    // Step 5: enter application main().
-    main();
-    while (true) {
-        asm volatile ("wfi");
     }
 }
 
@@ -254,32 +211,109 @@ fn vectorTableAsm() []const u8 {
     }
 }
 
-comptime {
-    // Keep external undefined symbols visible to the linker.
-    _ = &g_ra8_ls_stack_top;
-    _ = &ra8_exception_report;
-    _ = &SysTick_Handler;
+/// Comptime startup binder: emits `.vectors`, `Reset_Handler`, weak core
+/// exceptions, and weak ICU IRQ stubs wired directly to Zig `system_init` and
+/// `entry_fn` (no `extern fn SystemInit()` / `extern fn main()` linker seam).
+pub fn BindStartup(
+    comptime app_mod: type,
+    comptime system_init: fn () void,
+) type {
+    const entry_fn = app_mod.main;
+    return struct {
+        /// Enter an RA8 Cortex-M85 firmware image after processor reset.
+        fn resetHandler() callconv(.c) noreturn {
+            // Must be first: clear LPSCR / SBYCR / DPSBYCR before any code executes WFI.
+            lpmSafeBoot();
 
-    @export(&resetHandler, .{ .name = "Reset_Handler" });
-    @export(&defaultHandler, .{ .name = "Default_Handler" });
+            // Step 1: copy initialized data from MRAM to SRAM BEFORE system_init()
+            // (TrustZone variants may BLXNS to Non-Secure without returning).
+            copyWords32(@intFromPtr(&g_ra8_ls_sidata), @intFromPtr(&g_ra8_ls_sdata), @intFromPtr(&g_ra8_ls_edata));
 
-    @export(&defaultHandler, .{ .name = "NMI_Handler", .linkage = .weak });
-    @export(&defaultHandler, .{ .name = "SecureFault_Handler", .linkage = .weak });
-    @export(&defaultHandler, .{ .name = "SVC_Handler", .linkage = .weak });
-    @export(&defaultHandler, .{ .name = "DebugMon_Handler", .linkage = .weak });
-    @export(&defaultHandler, .{ .name = "PendSV_Handler", .linkage = .weak });
+            // Step 2: zero BSS.
+            zeroWords32(@intFromPtr(&g_ra8_ls_sbss), @intFromPtr(&g_ra8_ls_ebss));
 
-    @export(makeFaultTrampoline(.hardfault), .{ .name = "HardFault_Handler", .linkage = .weak });
-    @export(makeFaultTrampoline(.memmanage), .{ .name = "MemManage_Handler", .linkage = .weak });
-    @export(makeFaultTrampoline(.busfault), .{ .name = "BusFault_Handler", .linkage = .weak });
-    @export(makeFaultTrampoline(.usagefault), .{ .name = "UsageFault_Handler", .linkage = .weak });
+            // Step 3: copy optional `.sram_text` from MRAM into SRAM (weak symbols -> 0 if absent).
+            copyWords32(
+                weakAddr("g_ra8_ls_sram_text_load"),
+                weakAddr("g_ra8_ls_ssram_text"),
+                weakAddr("g_ra8_ls_esram_text"),
+            );
 
-    for (0..irq_count) |i| {
-        @export(makeIrqStub(@intCast(i)), .{
-            .name = irqName(i),
-            .linkage = .weak,
-        });
-    }
+            // Step 3b: copy `.dtcm_data` and zero `.dtcm_bss` with 64-bit stores so
+            // Cortex-M85 DTCM 64-bit ECC is valid before any sub-width access.
+            copyDtcm64(
+                weakAddr("g_ra8_ls_sdtcm_load"),
+                weakAddr("g_ra8_ls_sdtcm"),
+                weakAddr("g_ra8_ls_edtcm"),
+            );
+            zeroDtcm64(
+                weakAddr("g_ra8_ls_sdtcm_bss"),
+                weakAddr("g_ra8_ls_edtcm_bss"),
+            );
 
-    asm (vectorTableAsm());
+            // Step 4: core-level init (VTOR, FPU, caches, priority grouping, IRQs masked).
+            system_init();
+
+            // Step 5: enter application main().
+            const ret_type = @typeInfo(@TypeOf(entry_fn)).@"fn".return_type;
+            if (ret_type == noreturn) {
+                entry_fn();
+            } else if (ret_type == void) {
+                entry_fn();
+                while (true) {
+                    asm volatile ("wfi");
+                }
+            } else {
+                @compileError("RA8 entry_fn must return void or noreturn");
+            }
+        }
+
+        pub fn exportVectors() void {
+            const Emitter = struct {
+                comptime {
+                    // Keep external undefined symbols visible to the linker.
+                    _ = &g_ra8_ls_stack_top;
+                    _ = &ra8_exception_report;
+                    _ = &SysTick_Handler;
+
+                    @export(&resetHandler, .{ .name = "Reset_Handler" });
+                    @export(&defaultHandler, .{ .name = "Default_Handler" });
+
+                    const weak_defaults = .{
+                        .{ "NMI_Handler", &defaultHandler },
+                        .{ "SecureFault_Handler", &defaultHandler },
+                        .{ "SVC_Handler", &defaultHandler },
+                        .{ "DebugMon_Handler", &defaultHandler },
+                        .{ "PendSV_Handler", &defaultHandler },
+                        .{ "HardFault_Handler", makeFaultTrampoline(.hardfault) },
+                        .{ "MemManage_Handler", makeFaultTrampoline(.memmanage) },
+                        .{ "BusFault_Handler", makeFaultTrampoline(.busfault) },
+                        .{ "UsageFault_Handler", makeFaultTrampoline(.usagefault) },
+                    };
+                    for (weak_defaults) |entry| {
+                        if (@hasDecl(app_mod, entry[0])) {
+                            _ = &@field(app_mod, entry[0]);
+                        } else {
+                            @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+                        }
+                    }
+
+                    for (0..irq_count) |i| {
+                        const name = irqName(i);
+                        if (@hasDecl(app_mod, name)) {
+                            _ = &@field(app_mod, name);
+                        } else {
+                            @export(makeIrqStub(@intCast(i)), .{
+                                .name = name,
+                                .linkage = .weak,
+                            });
+                        }
+                    }
+
+                    asm (vectorTableAsm());
+                }
+            };
+            _ = Emitter;
+        }
+    };
 }

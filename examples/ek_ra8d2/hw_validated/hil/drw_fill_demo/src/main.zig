@@ -128,7 +128,7 @@ fn drw_demo_fill_and_check(out_ok: *u8) ra8_err_t {
     return k_ra8_ok;
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     drw_demo_setup_or_halt();
     ra8_isr_globals_enable();
 

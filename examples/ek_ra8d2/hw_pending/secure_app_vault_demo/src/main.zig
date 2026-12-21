@@ -175,7 +175,7 @@ fn reportVerdict(label: [*:0]const u8, err: ra8_err_t, pass: *bool) void {
     pass.* = false;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_console_baud };
     var bout = ra8_board_bringup_out_t{};

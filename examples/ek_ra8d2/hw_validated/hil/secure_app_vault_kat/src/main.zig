@@ -202,7 +202,7 @@ fn katSetupOrHalt() void {
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) katPanicHalt();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     katSetupOrHalt();
     const init_rc = fw_key_vault_init();
     const dev_eval = (init_rc != k_ra8_err_not_supported);

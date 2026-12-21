@@ -75,7 +75,7 @@ fn dwtClock() u64 {
     return perf.readDwtCycles();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = k_baud };
     var out: BringupOut = .{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {

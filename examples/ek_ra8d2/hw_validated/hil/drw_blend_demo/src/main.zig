@@ -246,7 +246,7 @@ fn drw_blend_print_pass(crc: u32) void {
     _ = ra8_board_uart_console_write(k_drw_blend_pass_sfx.ptr, k_drw_blend_pass_sfx.len);
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     drw_blend_setup_or_halt();
     ra8_isr_globals_enable();
 

@@ -308,7 +308,7 @@ fn parkForever() noreturn {
     while (true) asm volatile ("nop");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     vcomInit();
     ra8_log_emit_info("M85", "==== RA8D2 ereader_m33 demo (RA8FW-250 M85-park / M33-hold) ====");

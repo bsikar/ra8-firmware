@@ -5,7 +5,7 @@
 
 pub export var g_tz_threadx_demo_fallback_count: u32 = 0;
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     @as(*volatile u32, &g_tz_threadx_demo_fallback_count).* = 1;
     while (true) {
         asm volatile ("nop");

@@ -84,7 +84,7 @@ fn setupOrHalt() void {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     ra8_log_set_byte_sink(logSink, null);

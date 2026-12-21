@@ -386,7 +386,7 @@ fn runExfat() u16 {
     return k_ra8_ok;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     setupOrHalt(&pclka_hz);
     ra8_isr_globals_enable();

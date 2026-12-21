@@ -69,7 +69,7 @@ fn emit(line: []const u8) void {
     _ = ra8_board_uart_console_flush();
 }
 
-pub export fn main() void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("CACHE_HAL", "==== cache_hal_enable_demo: L1 cache via ra8_cache HAL ====");
 

@@ -30,7 +30,7 @@ fn idleForever() noreturn {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const clk_err = ra8_cgc_init();
     ra8_log_init();
     ra8_log_emit_info("M85", "==== RA8D2 dual-core blink (HAL PCNTR primitive) ====");

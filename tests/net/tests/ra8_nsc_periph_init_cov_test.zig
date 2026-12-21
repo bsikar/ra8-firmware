@@ -64,7 +64,7 @@ fn testSuccessAndIdempotency() !void {
     try std.testing.expectEqual(c.k_ra8_ok, c.ra8_nsc_periph_init());
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() u8 {
     testMstpFaultFirstCall() catch return 1;
     testDepFaults() catch return 1;
     testSuccessAndIdempotency() catch return 1;

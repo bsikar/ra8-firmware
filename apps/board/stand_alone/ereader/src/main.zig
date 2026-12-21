@@ -11,7 +11,7 @@
 
 pub export var g_ra8_secure_fallback_count: u32 = 0;
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     @as(*volatile u32, &g_ra8_secure_fallback_count).* = 1;
     while (true) {
         asm volatile ("nop");

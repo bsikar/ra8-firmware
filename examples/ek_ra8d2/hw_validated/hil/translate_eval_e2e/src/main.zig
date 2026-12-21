@@ -120,7 +120,7 @@ fn mainRunSdOrMini(out_stats: *t.translate_e2e_tpak_stats_t, out_from_sd: *bool)
     return core.translate_e2e_run_tpak(&s_tpak_buf, tpak_len, &s_arena.model_work, s_arena.model_work.len, mainEmitNoop, null, out_stats);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     mainBringup();
     mainPrintStr("translate_eval_e2e: boot\r\n");
 

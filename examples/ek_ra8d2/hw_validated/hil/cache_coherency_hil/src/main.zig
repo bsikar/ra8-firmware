@@ -98,7 +98,7 @@ fn doRound(shared: *volatile CacheCoherencyShared, round: u32, next_seq: *u32) v
     next_seq.* +%= 1;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("M85", "cache_coherency_hil: D-cache ON, non-cacheable shared SRAM");
 

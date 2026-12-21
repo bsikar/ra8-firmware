@@ -72,7 +72,7 @@ fn verifyAll() bool {
     return true;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     if (ra8_cgc_init() != k_ra8_ok) panicHalt();
     var cpuclk0_hz: u32 = 0;
     const clk_core: FwClockModule = .{ .kind = k_fw_clock_module_core, .index = 0 };

@@ -162,7 +162,7 @@ fn l3SetupOrHalt() void {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     l3SetupOrHalt();
     ra8_isr_globals_enable();
 

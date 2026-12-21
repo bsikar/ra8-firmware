@@ -135,7 +135,7 @@ fn disarmAll() ra8_err_t {
     return snapshotCause();
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     _ = ra8_board_uart_console_write(s_lpm_wake_boot_msg.ptr, s_lpm_wake_boot_msg.len);

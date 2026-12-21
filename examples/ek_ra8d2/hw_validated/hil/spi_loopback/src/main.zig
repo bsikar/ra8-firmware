@@ -68,7 +68,7 @@ fn roundTripOk() bool {
     return true;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     while (true) {

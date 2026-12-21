@@ -139,7 +139,7 @@ fn runOnce() u16 {
     return open_rc;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const cpuclk0_hz = setupOrHalt();
     ra8_isr_globals_enable();
     ra8_log_set_byte_sink(logSink, null);

@@ -17,7 +17,7 @@ const uart_report_limit: u32 = 5;
 /// External liveness counter incremented on each LED1 toggle (HIL_PROBE_SYMBOL).
 export var g_blink_fpb_ra4t1_tick: u32 = 0;
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_board_fpb_ra4t1_init();
 
     ra8_board_fpb_ra4t1_uart_write_str("blink_fpb_ra4t1: boot cpuid=0x");

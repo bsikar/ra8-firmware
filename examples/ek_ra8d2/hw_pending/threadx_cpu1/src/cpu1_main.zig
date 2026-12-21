@@ -26,7 +26,6 @@ const Kernel = rtos.Kernel(rtos_cfg);
 const Port = rtos.Armv8mPort(rtos_cfg);
 
 comptime {
-    _ = cpu1_boot;
     Port.exportHandlers();
 }
 
@@ -42,7 +41,7 @@ fn ticker(_: usize) void {
     }
 }
 
-export fn ra8_cpu1_main() callconv(.c) void {
+fn cpu1Main() void {
     kernel = Kernel.init();
     Port.bind(&kernel);
     Port.initLowLevel(cpu1_hz, rtos_cfg.tick_hz) catch while (true) asm volatile ("wfi");
@@ -54,4 +53,8 @@ export fn ra8_cpu1_main() callconv(.c) void {
     }) catch while (true) asm volatile ("wfi");
     _ = kernel.start() catch while (true) asm volatile ("wfi");
     Port.startFirstThread();
+}
+
+comptime {
+    cpu1_boot.BindCpu1(cpu1Main).exportVectors();
 }

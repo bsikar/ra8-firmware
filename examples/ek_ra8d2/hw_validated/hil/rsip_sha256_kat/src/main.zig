@@ -100,7 +100,7 @@ fn katReport(ok: bool, backend: u8) void {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     const sha_backend = ra8_rsip_get_backend(k_ra8_rsip_op_sha256);

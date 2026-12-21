@@ -146,7 +146,7 @@ fn manager(_: usize) void {
     while (true) kernel.sleep(tick_limit) catch {};
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     if (ra8_cgc_init() != 0) park();
     var cpu_hz: u32 = 1_000_000_000;
     if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;

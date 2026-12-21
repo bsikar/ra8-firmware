@@ -4,13 +4,9 @@
 //! txm_fault_cpu1, CPU1 half (`fw_rtos`, `RA8FW-1621`).
 
 const std = @import("std");
-const _boot = @import("cpu1_boot");
+const cpu1_boot = @import("cpu1_boot");
 const rtos = @import("fw_rtos");
 const shared = @import("shared.zig");
-
-comptime {
-    _ = _boot;
-}
 
 pub const cpu1_hz: u32 = 250_000_000;
 pub const stack_bytes = 2048;
@@ -79,7 +75,7 @@ fn manager(_: usize) void {
     }
 }
 
-export fn ra8_cpu1_main() callconv(.c) void {
+fn cpu1Main() void {
     Port.exportHandlers();
     Port.exportModuleFaultHandlers();
     kernel.initInPlace();
@@ -95,4 +91,8 @@ export fn ra8_cpu1_main() callconv(.c) void {
     Port.initLowLevel(cpu1_hz, cfg.tick_hz) catch return;
     _ = kernel.start() catch return;
     Port.startFirstThread();
+}
+
+comptime {
+    cpu1_boot.BindCpu1(cpu1Main).exportVectors();
 }

@@ -168,7 +168,7 @@ fn ecRenderCoverOrHalt(out_w: *i32, out_h: *i32) usize {
     return cover_len;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ecSetupOrHalt();
     ra8_isr_globals_enable();
     ecPrint(k_msg_boot);
