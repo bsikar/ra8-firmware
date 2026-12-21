@@ -64,35 +64,44 @@ pub fn writeHeader(wav: []u8, samples: u32) void {
 }
 
 pub fn appendFrame(ring: []i32, meta: *AudioBank, samples: []const i32, timestamp_ms: u32) void {
+    const cap: usize = @min(ring.len, ring_samples);
+    if (cap == 0) return;
+    if (meta.write_index >= cap) meta.write_index %= @intCast(cap);
     for (samples) |s| {
         ring[meta.write_index] = s;
         meta.write_index += 1;
-        if (meta.write_index == ring_samples) {
+        if (meta.write_index == cap) {
             meta.write_index = 0;
         }
     }
-    if (meta.sample_count < ring_samples) {
-        const room = ring_samples - meta.sample_count;
-        const count_u32: u32 = @intCast(samples.len);
-        meta.sample_count += @min(count_u32, room);
+    const cap_u32: u32 = @intCast(cap);
+    if (meta.sample_count < cap_u32) {
+        const room: u64 = cap_u32 - meta.sample_count;
+        const add_u32: u32 = @intCast(@min(@as(u64, samples.len), room));
+        meta.sample_count += add_u32;
     }
-    const retained_ms: u32 = (meta.sample_count * ms_per_second) / rate_hz;
-    const frame_ms: u32 = (@as(u32, @intCast(samples.len)) * ms_per_second) / rate_hz;
+    const retained_ms: u32 = @intCast((@as(u64, meta.sample_count) * ms_per_second) / rate_hz);
+    const frame_ms: u32 = @intCast((@as(u64, samples.len) * ms_per_second) / rate_hz);
     const frame_end_ms: u32 = timestamp_ms +% frame_ms;
     meta.oldest_timestamp_ms = frame_end_ms -% retained_ms;
 }
 
 pub fn encodeSnapshot(ring: []const i32, samples: u32, write_index: u32, wav: []u8) u32 {
-    const oldest: u32 = if (samples == ring_samples) write_index else 0;
-    writeHeader(wav, samples);
-    for (0..samples) |i| {
+    if (wav.len < header_bytes) return 0;
+    const max_from_wav: usize = (wav.len - header_bytes) / sample_bytes;
+    const max_ring: usize = @min(ring.len, ring_samples);
+    const count_usize: usize = @min(@as(usize, samples), @min(max_from_wav, max_ring));
+    const count: u32 = @intCast(count_usize);
+    const oldest: u32 = if (count == ring_samples and max_ring > 0) write_index % @as(u32, @intCast(max_ring)) else 0;
+    writeHeader(wav, count);
+    for (0..count_usize) |i| {
         var ring_index = oldest + @as(u32, @intCast(i));
-        if (ring_index >= ring_samples) {
-            ring_index -= ring_samples;
+        if (ring_index >= max_ring) {
+            ring_index -= @intCast(max_ring);
         }
         const pcm: u16 = @bitCast(pcmS16(ring[ring_index]));
         const off = header_bytes + (i * sample_bytes);
         putU16(wav[off .. off + 2], pcm);
     }
-    return @as(u32, header_bytes) + (samples * @as(u32, sample_bytes));
+    return @as(u32, header_bytes) + (count * @as(u32, sample_bytes));
 }

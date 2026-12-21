@@ -59,7 +59,7 @@ extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
 
 extern fn ra8_usb_host_init(speed: u8) callconv(.c) u16;
 extern fn ra8_usb_host_deinit(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_line_state(speed: u8) callconv(.c) u8;
+extern fn ra8_usb_host_line_state(speed: u8) callconv(.c) u16;
 extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) callconv(.c) u16;
 extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) callconv(.c) u16;
 extern fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) u16;
