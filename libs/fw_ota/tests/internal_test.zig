@@ -115,18 +115,17 @@ test "jsonU32 refuses a missing key and a key with no digits, leaving the out va
     try std.testing.expectEqual(@as(u32, 0x1234), v);
 }
 
-test "jsonU32 stops after twelve digits and wraps like the C uint32_t accumulate" {
-    var v: u32 = 0;
-    // Thirteen digits: only the first twelve are consumed.
+test "jsonU32 rejects u32 overflow instead of wrapping" {
+    var v: u32 = 0x55AA;
     try std.testing.expectEqual(
-        impl.err.ok,
+        impl.err.invalid_size,
+        impl.jsonU32("{\"size\": 4294967297}", "\"size\"", &v),
+    );
+    try std.testing.expectEqual(@as(u32, 0x55AA), v);
+    try std.testing.expectEqual(
+        impl.err.invalid_size,
         impl.jsonU32("{\"size\": 1234567890123}", "\"size\"", &v),
     );
-    var expected: u32 = 0;
-    for ("123456789012") |c| {
-        expected = (expected *% 10) +% @as(u32, c - '0');
-    }
-    try std.testing.expectEqual(expected, v);
 }
 
 test "jsonU32 gives up skipping after eight separator characters" {
@@ -213,9 +212,10 @@ test "chunkWant caps at the chunk size and passes a short tail through" {
     try std.testing.expectEqual(impl.chunk_bytes, impl.chunkWant(impl.max_image_bytes));
 }
 
-test "manifestPayloadTooLarge fires strictly above the manifest cap" {
+test "manifestPayloadTooLarge rejects payloads at or above the manifest cap" {
     try std.testing.expect(!impl.manifestPayloadTooLarge(0));
-    try std.testing.expect(!impl.manifestPayloadTooLarge(impl.manifest_max_bytes));
+    try std.testing.expect(!impl.manifestPayloadTooLarge(impl.manifest_max_bytes - 1));
+    try std.testing.expect(impl.manifestPayloadTooLarge(impl.manifest_max_bytes));
     try std.testing.expect(impl.manifestPayloadTooLarge(impl.manifest_max_bytes + 1));
 }
 

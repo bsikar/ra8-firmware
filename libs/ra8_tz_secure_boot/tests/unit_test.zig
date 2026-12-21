@@ -244,11 +244,13 @@ test "psar: a null address is refused before the gate opens" {
 }
 
 test "psar: an empty mask observes without opening the gate" {
-    try std.testing.expectEqual(psar.Plan.observe, psar.plan(0x4000_0000, 0));
+    try std.testing.expectEqual(psar.Plan.observe, psar.plan(0x4020_4004, 0));
 }
 
 test "psar: a real request carries its bits through" {
-    try std.testing.expectEqual(psar.Plan{ .apply = 0xF0 }, psar.plan(0x4000_0000, 0xF0));
+    try std.testing.expectEqual(psar.Plan{ .apply = 0xF0 }, psar.plan(0x4020_4004, 0xF0));
+    try std.testing.expectEqual(psar.Plan{ .reject = regs.Err.invalid_arg }, psar.plan(0x4000_0000, 0xF0));
+    try std.testing.expectEqual(psar.Plan{ .reject = regs.Err.invalid_arg }, psar.plan(0x4020_4005, 0xF0));
 }
 
 test "psar: merging only ever adds bits" {

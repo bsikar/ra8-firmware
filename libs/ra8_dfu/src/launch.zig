@@ -31,15 +31,19 @@ fn barrier() void {
 
 export fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
     if (!launch.mayCopy(src, img_len, entry)) return;
+    if (src != image.layout.run_base) {
+        const run_start: u64 = image.layout.run_base;
+        const run_end: u64 = run_start + @as(u64, img_len);
+        const src_start: u64 = src;
+        const src_end: u64 = src_start + @as(u64, img_len);
+        if (src_start < run_end and run_start < src_end) return;
+    }
     if (off_target) return;
 
     const words = img_len / @sizeOf(u32);
     const run: []volatile u32 = @as([*]volatile u32, @ptrFromInt(image.layout.run_base))[0..words];
 
     asm volatile ("cpsid i" ::: .{ .memory = true });
-    // Bounded by img_len, which `mayCopy` has already held to
-    // `image.layout.img_max`: a statically bounded copy, NASA Rule 2.
-    // Skip the copy when decrypt-on-copy already populated the SRAM run base.
     if (src != image.layout.run_base) {
         const source: []const volatile u32 = @as([*]const volatile u32, @ptrFromInt(src))[0..words];
         for (run, source) |*word, value| word.* = value;
@@ -48,6 +52,15 @@ export fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
 
     const initial_sp = run[0];
     const reset_entry = run[1];
+    const exec_addr = reset_entry & ~@as(u32, 1);
+    if (initial_sp == 0 or (initial_sp & 7) != 0 or
+        (reset_entry & 1) == 0 or
+        exec_addr < image.layout.run_base or
+        exec_addr >= image.layout.run_base + img_len)
+    {
+        asm volatile ("cpsie i" ::: .{ .memory = true });
+        return;
+    }
 
     // Point the Secure VTOR at the run base, then fence: the vector fetch on
     // the coming branch must see the new base.

@@ -53,13 +53,34 @@ fn launchWithGate(src: usize, img_len: u32, entry: u32, is_trial: bool) void {
 
     if (kind == gate.ImageKind.plaintext) {
         // Plaintext signed image: [ body (img_len) ][ ROT1 trailer ].
-        const trailer = ra8_rot_trailer_after(@ptrFromInt(src), img_len) orelse return;
-        if (!gate.passed(ra8_rot_verify_image(@ptrFromInt(src), img_len, trailer))) return;
-
-        const img_ver = ra8_rot_trailer_image_version(trailer);
-        if (!checkAntiRollback(img_ver, is_trial)) return;
-
-        ra8_dfu_launch_unverified(src, img_len, entry);
+        if (off_target) {
+            const trailer = ra8_rot_trailer_after(@ptrFromInt(src), img_len) orelse return;
+            if (!gate.passed(ra8_rot_verify_image(@ptrFromInt(src), img_len, trailer))) return;
+            const img_ver = ra8_rot_trailer_image_version(trailer);
+            if (!checkAntiRollback(img_ver, is_trial)) return;
+            ra8_dfu_launch_unverified(src, img_len, entry);
+            return;
+        }
+        // On target: copy body to SRAM run_base FIRST, verify ROT1 over the SRAM
+        // copy (closing the TOCTOU window on writable src), zeroize on any failure.
+        const run_dst: [*]u8 = @ptrFromInt(gate.Layout.run_base);
+        var img_ver: u32 = 0;
+        if (!gate.passed(ra8_dfu_decrypt_copy_and_verify(
+            @ptrFromInt(src),
+            img_len,
+            run_dst,
+            img_len,
+            null,
+            &img_ver,
+        ))) {
+            ra8_dfu_decrypt_zeroize(run_dst, img_len);
+            return;
+        }
+        if (!checkAntiRollback(img_ver, is_trial)) {
+            ra8_dfu_decrypt_zeroize(run_dst, img_len);
+            return;
+        }
+        ra8_dfu_launch_unverified(gate.Layout.run_base, img_len, entry);
         return;
     }
 

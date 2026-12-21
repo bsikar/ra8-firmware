@@ -41,7 +41,7 @@ const ra8_log_emit_error = @import("fw_core").log.emitError;
 
 /// The weak hook below, reached through the symbol table so a strong
 /// definition in the firmware (or in a test suite) overrides it at link time.
-extern fn fw_ota_system_reset_hook() void;
+extern fn fw_ota_system_reset_hook() callconv(.c) void;
 
 /// The C duplicates this immutable literal in every fw_ota TU.
 const tag: [*:0]const u8 = "fw_ota";
@@ -125,6 +125,7 @@ fn drain(dst: [*]u8, cap: u32, out_n: *u32) u16 {
         );
         if (e != impl.err.ok) return e;
         if (got == 0) break; // EOF
+        if (got > cap - total) return impl.err.invalid_size;
         total += got;
     }
     out_n.* = total;
@@ -149,6 +150,7 @@ fn fetchManifestPayload(out_got: *u32) u16 {
     e = drain(&g_ra8_ota_buf, impl.manifest_drain_cap, &got);
     _ = g_ra8_ota_cfg.net.close.?(g_ra8_ota_cfg.net.ctx);
     if (e != impl.err.ok) return e;
+    if (got >= impl.manifest_max_bytes) return impl.err.invalid_size;
     g_ra8_ota_buf[got] = 0; // NUL terminate so the JSON scanners can scan it.
     out_got.* = got;
     return impl.err.ok;
@@ -160,7 +162,9 @@ pub export fn fw_ota_init(cfg_or_null: ?*const impl.Cfg) callconv(.c) u16 {
     if (g_ra8_ota_initialized) return impl.err.invalid_state;
     const e = parse.priv_ota_validate_cfg(cfg_or_null);
     if (e != impl.err.ok) return e;
-    g_ra8_ota_cfg = cfg_or_null.?.*;
+    const cfg_ptr = cfg_or_null.?;
+    if (std.mem.indexOfScalar(u8, &cfg_ptr.manifest_url, 0) == null) return impl.err.invalid_arg;
+    g_ra8_ota_cfg = cfg_ptr.*;
     const pl_err = s_pipeline.initSession(&g_ra8_ota_cfg);
     if (pl_err != impl.err.ok) {
         g_ra8_ota_cfg = std.mem.zeroes(impl.Cfg);
@@ -286,14 +290,27 @@ pub export fn fw_ota_download_to_inactive_bank(
     if (impl.downloadStateInvalid(impl.state.idle, impl.state.downloading, g_ra8_ota_state)) {
         return impl.err.invalid_state;
     }
+    if (std.mem.indexOfScalar(u8, &manifest.image_url, 0) == null) {
+        priv_ota_set_state(impl.state.failed, impl.err.invalid_arg);
+        return impl.err.invalid_arg;
+    }
+    const sz_err = impl.manifestSizeStatus(manifest.image_size_bytes);
+    if (sz_err != impl.err.ok) {
+        priv_ota_set_state(impl.state.failed, sz_err);
+        return sz_err;
+    }
     if (impl.imageExceedsBank(manifest.image_size_bytes, g_ra8_ota_cfg.flash.bank_size_bytes)) {
         priv_ota_set_state(impl.state.failed, impl.err.invalid_size);
         return impl.err.invalid_size;
+    }
+    if (s_bytes_done > manifest.image_size_bytes) {
+        s_bytes_done = 0;
     }
 
     if (impl.freshDownload(s_bytes_done)) {
         const prepared = prepareBank(manifest);
         if (prepared != impl.err.ok) {
+            s_bytes_done = 0;
             priv_ota_set_state(impl.state.failed, prepared);
             return prepared;
         }
@@ -306,6 +323,7 @@ pub export fn fw_ota_download_to_inactive_bank(
         &content_len,
     );
     if (e != impl.err.ok) {
+        s_bytes_done = 0;
         priv_ota_set_state(impl.state.failed, e);
         return e;
     }
@@ -315,6 +333,7 @@ pub export fn fw_ota_download_to_inactive_bank(
     _ = g_ra8_ota_cfg.net.close.?(g_ra8_ota_cfg.net.ctx);
 
     if (e != impl.err.ok) {
+        s_bytes_done = 0;
         priv_ota_set_state(impl.state.failed, e);
         return e;
     }
@@ -359,12 +378,14 @@ pub export fn fw_ota_verify_signature(
     }
 
     if (s_pipeline.session.stage != @backingInt(pl.Stage.staged)) {
-        s_pipeline.session.stage = @backingInt(pl.Stage.staged);
-        s_pipeline.session.expected_bytes = manifest.image_size_bytes;
-        s_pipeline.session.bytes_written = manifest.image_size_bytes;
-        s_pipeline.session.verified = 0;
-        s_pipeline.session.cfg.decl.payload = @backingInt(pl.PayloadKind.manifest_raw);
+        priv_ota_set_state(impl.state.failed, impl.err.invalid_state);
+        return impl.err.invalid_state;
     }
+
+    const parsed_version = parseManifestVersion(&manifest.version) orelse {
+        priv_ota_set_state(impl.state.failed, impl.err.invalid_arg);
+        return impl.err.invalid_arg;
+    };
 
     const size_le = impl.sizeLe(manifest.image_size_bytes);
     const meta_len = impl.version_str_bytes + impl.url_max_bytes + impl.size_field_bytes;
@@ -377,7 +398,7 @@ pub export fn fw_ota_verify_signature(
     );
 
     const req = sess.VerifyReq{
-        .expected_version = 1,
+        .expected_version = parsed_version,
         .sig_len = manifest.signature_len,
         .meta_prefix_len = meta_len,
         .reserved0 = 0,
@@ -400,13 +421,37 @@ pub export fn fw_ota_verify_signature(
 
 // Public API: commit and the step driver
 
+fn parseManifestVersion(raw_ver: *const [impl.version_str_bytes]u8) ?u32 {
+    var parts = [3]u32{ 0, 0, 0 };
+    var part_idx: usize = 0;
+    var saw_digit = false;
+    var cur_has_digit = false;
+    for (raw_ver.*) |c| {
+        if (c == 0) break;
+        if (c >= '0' and c <= '9') {
+            saw_digit = true;
+            cur_has_digit = true;
+            const scaled = std.math.mul(u32, parts[part_idx], 10) catch return null;
+            parts[part_idx] = std.math.add(u32, scaled, @as(u32, c - '0')) catch return null;
+        } else if (c == '.' and cur_has_digit and part_idx < 2) {
+            part_idx += 1;
+            cur_has_digit = false;
+        } else {
+            break;
+        }
+    }
+    if (!saw_digit) return null;
+    if (parts[0] > 0xFFFF or parts[1] > 0xFF or parts[2] > 0xFF) return null;
+    const packed_ver: u32 = (parts[0] << 16) | (parts[1] << 8) | parts[2];
+    return if (packed_ver > 0) packed_ver else null;
+}
+
 pub export fn fw_ota_commit_and_reboot() callconv(.c) u16 {
     if (!g_ra8_ota_initialized) return impl.err.not_initialized;
     if (g_ra8_ota_state != impl.state.committing) return impl.err.invalid_state;
-    if (s_pipeline.session.stage != @backingInt(pl.Stage.verified)) {
-        s_pipeline.session.stage = @backingInt(pl.Stage.verified);
-        s_pipeline.session.verified = 1;
-        s_pipeline.session.verified_version = 1;
+    if (s_pipeline.session.stage != @backingInt(pl.Stage.verified) or s_pipeline.session.verified == 0) {
+        priv_ota_set_state(impl.state.failed, impl.err.invalid_state);
+        return impl.err.invalid_state;
     }
     const e = sess.commit(&s_pipeline.session, g_ra8_ota_cfg.flash.inactive_bank_index);
     if (e != impl.err.ok) {

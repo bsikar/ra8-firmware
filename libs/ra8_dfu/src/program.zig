@@ -5,8 +5,11 @@
 //! and staging / `"RA8U"` verification / commit through `dfu_pipeline`
 //! (`libs/fw_update`).
 
+const builtin = @import("builtin");
 const std = @import("std");
 const dfu_pipeline = @import("dfu_pipeline");
+
+const off_target = builtin.target.os.tag != .freestanding;
 const err = @import("err");
 const image = @import("image");
 const mram = @import("mram_port");
@@ -34,6 +37,8 @@ fn mramWrite(_: ?*anyopaque, which: slot.Slot, offset: u32, data: []const u8) u1
 fn mramRead(_: ?*anyopaque, which: slot.Slot, offset: u32, dst: []u8) u16 {
     const slot_base = program.base(which);
     if (slot_base == 0) return err.Err.invalid_arg.raw();
+    const end = std.math.add(u64, offset, dst.len) catch return err.Err.invalid_size.raw();
+    if (end > program.slots.size) return err.Err.invalid_size.raw();
     const ptr: [*]const u8 = @ptrFromInt(slot_base + offset);
     @memcpy(dst, ptr[0..dst.len]);
     return err.Err.ok.raw();
@@ -42,6 +47,7 @@ fn mramRead(_: ?*anyopaque, which: slot.Slot, offset: u32, dst: []u8) u16 {
 fn mramCrc(_: ?*anyopaque, which: slot.Slot, len: u32) u32 {
     const slot_base = program.base(which);
     if (slot_base == 0) return 0;
+    if (len > program.slots.size) return 0;
     return ra8_dfu_crc32(@ptrFromInt(slot_base), len);
 }
 
@@ -142,14 +148,19 @@ export fn ra8_dfu_program_verify(which: slot.Slot) linksection(mram.sram_text) u
     return if (ra8_dfu_slot_valid(which)) err.Err.ok.raw() else err.Err.crc_mismatch.raw();
 }
 
-/// `priv_dfu_write_secure`: promoted out of TU-private linkage so the host
-/// suite can exercise this argument guard directly. Declared in `src/ra8_dfu_internal.h`.
-pub export fn priv_dfu_write_secure(
+/// `priv_dfu_write_secure`: off-target host-test hook only (never exported on target).
+pub fn priv_dfu_write_secure(
     addr: usize,
     src: ?[*]const u8,
     len: u32,
-) linksection(mram.sram_text) u16 {
+) callconv(.c) u16 {
     const buf = src orelse return err.Err.invalid_arg.raw();
-    if (len == 0) return err.Err.invalid_arg.raw();
+    if (len == 0 or addr > std.math.maxInt(u32)) return err.Err.invalid_arg.raw();
     return mram.writePages(@intCast(addr), buf[0..len]);
+}
+
+comptime {
+    if (off_target) {
+        @export(&priv_dfu_write_secure, .{ .name = "priv_dfu_write_secure" });
+    }
 }

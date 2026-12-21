@@ -23,7 +23,7 @@ pub const SauRegion = extern struct {
 pub const Limits = struct {
     /// SRAMSABAR0..3.
     pub const sram_bank_count: usize = 4;
-    /// SRAMSABARn reserves the low 13 bits, so a boundary is 4 KB aligned.
+    /// SRAMSABARn reserves the low 13 bits, so a boundary is 8 KiB aligned.
     pub const sram_granule: u32 = 0x2000;
     /// SAU alignment and minimum size.
     pub const sau_granule: u32 = 32;

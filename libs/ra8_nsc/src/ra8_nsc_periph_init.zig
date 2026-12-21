@@ -17,8 +17,8 @@ extern fn ra8_isr_init() callconv(.c) abi.Err;
 extern fn ra8_dma_init() callconv(.c) abi.Err;
 extern fn ra8_cgc_get_clock_hz(id: u8, hz_out: *u32) callconv(.c) abi.Err;
 extern fn ra8_time_init(cpuclk_hz: u32) callconv(.c) abi.Err;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) abi.Err;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: u32) callconv(.c) abi.Err;
+extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_log_set_byte_sink(
     sink: ?*const fn (?*anyopaque, u8) callconv(.c) void,
     ctx: ?*anyopaque,
