@@ -18,9 +18,9 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    ".github/workflows/",  "libs/fw_fw_arch_armv8m/", "config/",
-    "just/",               "libs/ra8_posix/",         "scripts/builders/",
-    "scripts/ci/",         "scripts/emu/",            "libs/ra8_soc/",
+    ".github/workflows/",  "libs/fw_arch_armv8m/", "config/",
+    "just/",               "libs/ra8_posix/",      "scripts/builders/",
+    "scripts/ci/",         "scripts/emu/",         "libs/ra8_soc/",
     "tools/ra8_emulator/", "tools/zig_build/",
 };
 
@@ -478,7 +478,7 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
         try stderr.flush();
         return 1;
     }
-    const box_plan = try planAffected(alloc, &graph, &.{"libs/fw_box/src/fw_box.c"});
+    const box_plan = try planAffected(alloc, &graph, &.{"libs/fw_box/src/fw_box.zig"});
     if (!std.mem.eql(u8, box_plan.mode, "scoped") or !box_plan.run_host_tests or box_plan.host_targets.len == 0) {
         try stderr.writeAll("FAIL affected selftest: libs/fw_box did not produce scoped host plan\n");
         try stderr.flush();

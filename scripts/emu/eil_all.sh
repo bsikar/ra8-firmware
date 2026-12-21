@@ -12,7 +12,7 @@
 # For each app under examples/ek_ra8d2/hw_validated/hil/ -- plus any RA8P1/NPU
 # foundation app under examples/ra8p1_foundation/ that carries a hil.conf, which
 # ra8_emulator emulates via `--device ra8p1` (declared per app as HIL_EMU_ARGS) --
-# eil_all.sh sources the same hil.conf (via scripts/hil/lib/hil_conf.sh, shared with
+# eil_all.sh discovers and sources each app's hil.conf directly (shared schema with
 # hil_all.sh) and dispatches by HIL_MODE:
 #
 #   uart_scrape / alive   Build the .elf, boot it in ra8_emulator headless with
@@ -117,9 +117,26 @@ if [[ "$-" == *p* ]]; then
   # shellcheck source=scripts/lib/parallelism.sh
   source "${REPO_ROOT}/scripts/lib/parallelism.sh"
 
-  # Shared app discovery + hil.conf sourcing (also used by scripts/hil/all.sh).
-  # shellcheck source=scripts/hil/lib/hil_conf.sh
-  source "${REPO_ROOT}/scripts/hil/lib/hil_conf.sh"
+  # Local app discovery + hil.conf sourcing (replaces deleted scripts/hil/lib/hil_conf.sh).
+  hil_discover_apps() { # <tier_dir> -> app names on stdout (one per line)
+    local dir="$1" d
+    [ -d "$dir" ] || return 0
+    for d in "$dir"/*/; do
+      [ -d "$d" ] || continue
+      if [ -f "${d}app.zon" ] || [ -f "${d}hil.conf" ]; then
+        basename "$d"
+      fi
+    done | LC_ALL=C sort
+  }
+
+  hil_conf_load() { # <hil.conf> -> reset and source HIL_* keys
+    unset HIL_MODE HIL_EXPECT HIL_EXPECT_NEGATIVE HIL_PROBE_SYMBOL \
+      HIL_PROBE_MIN_ADVANCE HIL_PROBE_FAILURE_SYMBOL HIL_PROBE_MAX_FAILURE \
+      HIL_PROBE_BOOT_S HIL_PROBE_SECONDS HIL_EMU_ARGS HIL_EMU_MAX_CHUNKS \
+      HIL_TIMEOUT_S HIL_BOOT_TIMEOUT_S HIL_PART HIL_ELF_NAME
+    # shellcheck disable=SC1090
+    source "$1"
+  }
 
   export LC_ALL=C
 

@@ -197,17 +197,17 @@ pub const MgTranslateCtx = extern struct {
 
 extern const fw_gfx_font_8x16: u8;
 
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
-extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) c_int;
-extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) c_int;
-extern fn fw_gfx_reset_clip() c_int;
+extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
+extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
+extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) callconv(.c) u16;
+extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u16;
+extern fn fw_gfx_reset_clip() callconv(.c) u16;
 
-extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *Ra8TranslateSidecarHeader) c_int;
-extern fn fw_translate_sidecar_key_matches(header: *const Ra8TranslateSidecarHeader, expected: *const Ra8TranslateSidecarKey, out_matches: *bool) c_int;
-extern fn fw_translate_sidecar_page_at(bytes: [*]const u8, len: usize, page_index: u16, out_page: *Ra8TranslateSidecarPage) c_int;
-extern fn fw_translate_sidecar_bubble_at(bytes: [*]const u8, len: usize, bubble_index: u32, out_bubble: *Ra8TranslateSidecarBubble) c_int;
-extern fn fw_translate_sidecar_source_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) c_int;
+extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *Ra8TranslateSidecarHeader) callconv(.c) u16;
+extern fn fw_translate_sidecar_key_matches(header: *const Ra8TranslateSidecarHeader, expected: *const Ra8TranslateSidecarKey, out_matches: *bool) callconv(.c) u16;
+extern fn fw_translate_sidecar_page_at(bytes: [*]const u8, len: usize, page_index: u16, out_page: *Ra8TranslateSidecarPage) callconv(.c) u16;
+extern fn fw_translate_sidecar_bubble_at(bytes: [*]const u8, len: usize, bubble_index: u32, out_bubble: *Ra8TranslateSidecarBubble) callconv(.c) u16;
+extern fn fw_translate_sidecar_source_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) callconv(.c) u16;
 extern fn fw_translate_overlay_render_page(
     paint: *const Ra8WidgetPaint,
     trn1_buf: ?[*]const u8,
@@ -217,14 +217,14 @@ extern fn fw_translate_overlay_render_page(
     out_damage_rects: [*]Ra8UiRect,
     damage_cap: usize,
     out_damage_count: *usize,
-) c_int;
+) callconv(.c) u16;
 extern fn fw_translate_job_query_chapter(
     work_buf: [*]const u8,
     work_cap: usize,
     title_id: u32,
     chapter_order: u32,
     out_state: *u8,
-) c_int;
+) callconv(.c) u16;
 
 fn mgTrnStrCat(buf_opt: ?[*]u8, cap: u32, pos_in: u32, s: []const u8) u32 {
     const buf = buf_opt orelse return pos_in;
@@ -680,7 +680,7 @@ pub export fn mg_translate_render_overlays(ctx_opt: ?*MgTranslateCtx, view_opt: 
     _ = fw_gfx_set_clip(0, view.content_y0, view.fb_w, view.fb_h - view.content_y0);
     const rc = fw_translate_overlay_render_page(&paint, ch.sidecar_buf, ch.sidecar_len, ch.page_index, &ctx.overlay_style, &ctx.last_damage, k_mg_trn_damage_cap, &ctx.last_damage_count);
     _ = fw_gfx_reset_clip();
-    return rc;
+    return @intCast(rc);
 }
 
 fn mgTrnDrawPill(x: i32, y: i32, w: i32, h: i32, text: [*:0]const u8, fg: u32, bg: u32) c_int {
@@ -694,7 +694,7 @@ fn mgTrnDrawPill(x: i32, y: i32, w: i32, h: i32, text: [*:0]const u8, fg: u32, b
     _ = fw_gfx_set_clip(x + 2, y + 2, w - 4, h - 4);
     const rc = fw_gfx_text_out(tx, ty, text, &fw_gfx_font_8x16, fg, bg);
     _ = fw_gfx_reset_clip();
-    return rc;
+    return @intCast(rc);
 }
 
 fn mgTrnRenderPopup(ctx: *const MgTranslateCtx, fb_w: i32, fb_h: i32) c_int {

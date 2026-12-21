@@ -37,7 +37,7 @@ and `tools/` uses the same layout:
 - Consolidated platform packages live under `libs/`:
   - `libs/ra8_soc/` -- RA8 SoC register definitions (`src/*.zig`) and shared
     Cortex-M85 boot code (`boot/*.zig`).
-  - `libs/fw_fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
+  - `libs/fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
     exception handling).
   - `libs/ra8_posix/` -- host-side POSIX filesystem and stream adapters.
   - `libs/if/` and `libs/if_ra8_*` -- hardware-neutral interfaces and RA8

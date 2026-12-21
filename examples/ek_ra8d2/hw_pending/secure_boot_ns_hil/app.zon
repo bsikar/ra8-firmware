@@ -30,7 +30,7 @@
         .defines = .{},
         .app_include_dirs = .{},
         .include_dirs = .{
-            "libs/fw_fw_arch_armv8m/inc",
+            "libs/fw_arch_armv8m/inc",
             "libs/fw_core/inc",
             "libs/ra8_tz_secure_boot/inc",
         },

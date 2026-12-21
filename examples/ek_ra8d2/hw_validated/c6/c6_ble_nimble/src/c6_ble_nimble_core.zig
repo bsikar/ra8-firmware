@@ -169,10 +169,10 @@ extern fn ble_svc_gatt_init() callconv(.c) void;
 extern fn ble_svc_bas_init() callconv(.c) void;
 extern fn ble_svc_gap_device_name_set(name: [*:0]const u8) callconv(.c) i32;
 extern fn ble_svc_bas_battery_level_set(level: u8) callconv(.c) i32;
-extern fn ble_store_config_read() callconv(.c) void;
-extern fn ble_store_config_write() callconv(.c) void;
-extern fn ble_store_config_delete() callconv(.c) void;
-extern fn ble_store_util_status_rr() callconv(.c) void;
+extern fn ble_store_config_read(_: i32, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) i32;
+extern fn ble_store_config_write(_: i32, _: ?*const anyopaque) callconv(.c) i32;
+extern fn ble_store_config_delete(_: i32, _: ?*const anyopaque) callconv(.c) i32;
+extern fn ble_store_util_status_rr(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32;
 
 var s_state = C6BleNimbleState{};
 var s_notify_cb: ?*const fn (?*anyopaque, u8, *const C6BleNimbleState) callconv(.c) void = null;

@@ -162,6 +162,21 @@ def sign_body(key_path: Path, body: bytes, img_version: int) -> bytes:
     return body + trailer
 
 
+def _pubkey_zig_snippet(pubkey: bytes) -> str:
+    """Render the 65-byte pubkey as a Zig array for root_public_key."""
+    rows = [
+        "    " + ", ".join(f"0x{b:02X}" for b in pubkey[i : i + 13]) + ","
+        for i in range(0, PUBKEY_BYTES, 13)
+    ]
+    body = "\n".join(rows)
+    return (
+        "// Provisioned root public key -- paste into "
+        "libs/ra8_rot/src/rot.zig::root_public_key.\n"
+        "const root_public_key = [rot.Size.pubkey_bytes]u8{\n"
+        f"{body}\n}};\n"
+    )
+
+
 def _pubkey_c_header(pubkey: bytes) -> str:
     """Render the 65-byte pubkey as a C initialiser for s_rot_root_pubkey."""
     rows = [
@@ -171,7 +186,7 @@ def _pubkey_c_header(pubkey: bytes) -> str:
     body = "\n".join(rows)
     return (
         "/* Provisioned root public key -- paste into "
-        "libs/ra8_dfu/src/ra8_rot.c::s_rot_root_pubkey. */\n"
+        "libs/ra8_rot/src/rot.zig::root_public_key. */\n"
         "static const uint8_t s_rot_root_pubkey[k_ra8_rot_pubkey_bytes] = {\n"
         f"{body}\n}};\n"
     )
@@ -188,7 +203,7 @@ def cmd_keygen(args: argparse.Namespace) -> int:
     job, not this tool's.
 
     The public half is emitted as a C array for
-    `libs/ra8_dfu/src/ra8_rot.c::s_rot_root_pubkey`. Without `--pubkey-c` it
+    `libs/ra8_rot/src/rot.zig::root_public_key`. Without `--pubkey-c` it
     goes to stdout, so the ceremony can be eyeballed before anything is pasted.
 
     An existing `--key` path is overwritten without confirmation.
@@ -201,11 +216,14 @@ def cmd_keygen(args: argparse.Namespace) -> int:
     """
     pubkey = keygen(Path(args.key))
     sys.stdout.write(f"wrote private key: {args.key}\n")
-    if args.pubkey_c:
+    if args.pubkey_zig:
+        Path(args.pubkey_zig).write_text(_pubkey_zig_snippet(pubkey), encoding="ascii")
+        sys.stdout.write(f"wrote public-key Zig snippet: {args.pubkey_zig}\n")
+    elif args.pubkey_c:
         Path(args.pubkey_c).write_text(_pubkey_c_header(pubkey), encoding="ascii")
         sys.stdout.write(f"wrote public-key C header: {args.pubkey_c}\n")
     else:
-        sys.stdout.write(_pubkey_c_header(pubkey))
+        sys.stdout.write(_pubkey_zig_snippet(pubkey))
     return 0
 
 
@@ -327,7 +345,8 @@ def main() -> int:
 
     keygen_p = sub.add_parser("keygen", help="generate a P-256 root keypair")
     keygen_p.add_argument("--key", required=True, help="output private-key PEM path")
-    keygen_p.add_argument("--pubkey-c", help="output C header with s_rot_root_pubkey")
+    keygen_p.add_argument("--pubkey-zig", help="output Zig array for root_public_key")
+    keygen_p.add_argument("--pubkey-c", help="output legacy C header with s_rot_root_pubkey")
     keygen_p.set_defaults(func=cmd_keygen)
 
     sign_p = sub.add_parser("sign", help="append a signed ra8_rot_trailer_t to an image")

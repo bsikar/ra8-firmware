@@ -258,7 +258,7 @@ pub const cross_apps = [_]CrossApp{
         // RA8FW-309: the bootloader bank, and the two sources that run from SRAM.
         // Both replaced its 377-line linker_script.ld fork.
         .mram_length = "128K",
-        .sram_text = &.{"ra8_flash.c"},
+        .sram_text = &.{"flash.zig"},
         .extra_srcs = &.{},
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
@@ -288,7 +288,7 @@ pub const cross_apps = [_]CrossApp{
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
         .aux_srcs = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
-        .nsc_srcs = &.{"ra8_nsc_cgc.c"},
+        .nsc_srcs = &.{"ra8_nsc_cgc.zig"},
         .trust_zone = true,
         .cmse_implib = "tz_nsc_cgc_usb_cmse_import.o",
         // BOOT_PROFILE ns_usb_handoff: system_init.c and trustzone_init.zig
@@ -334,7 +334,7 @@ pub const cross_apps = [_]CrossApp{
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
-                "libs/fw_fw_arch_armv8m/inc",
+                "libs/fw_arch_armv8m/inc",
                 "libs/fw_core/inc",
                 "libs/ra8_soc/inc",
                 "libs/ra8_hal/inc",

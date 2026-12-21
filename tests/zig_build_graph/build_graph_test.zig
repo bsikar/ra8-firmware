@@ -316,7 +316,7 @@ test "a middleware's include path is its own, not the app's" {
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("libs/fw_fw_arch_armv8m/inc", esp_sys_dirs[0]);
+    try std.testing.expectEqualStrings("libs/fw_arch_armv8m/inc", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{
@@ -494,12 +494,12 @@ test "NSC_SRCS compiles the named veneer subset and drops the rest" {
     // configuration, and a glob puts them in an image CMake never put them in.
     try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
     try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_eth.c"));
-    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
 
     // The other arm: an app naming no NSC_SRCS gets the whole directory, so
     // the rule is a narrowing and not a filter every app pays.
     try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
-    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/ra8_nsc/src/ra8_nsc_cgc.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
 
     // And it is scoped to that one directory: a same-named file elsewhere is
     // not swept up by an app that narrowed the NSC set.
@@ -714,7 +714,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     // NO_NSC compiles none of the directory.
     try std.testing.expect(no_nsc_app.no_nsc);
     for ([_][]const u8{
-        "libs/ra8_nsc/src/ra8_nsc_cgc.c",
+        "libs/ra8_nsc/src/ra8_nsc_cgc.zig",
         "libs/ra8_nsc/src/ra8_nsc_comms.c",
         "libs/ra8_nsc/src/ra8_nsc_xspi.c",
     }) |unit| {
@@ -723,7 +723,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
 
     // NSC_SRCS compiles exactly the named subset: the same first unit the
     // app above drops is the one unit this app keeps.
-    try std.testing.expect(sources.nscIsCompiled(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.c"));
+    try std.testing.expect(sources.nscIsCompiled(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
     try std.testing.expect(!sources.nscIsCompiled(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
 
     // And an app that names neither keyword compiles the whole directory,
@@ -731,7 +731,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     try std.testing.expect(!bare_app.no_nsc);
     try std.testing.expectEqual(@as(usize, 0), bare_app.nsc_srcs.len);
     for ([_][]const u8{
-        "libs/ra8_nsc/src/ra8_nsc_cgc.c",
+        "libs/ra8_nsc/src/ra8_nsc_cgc.zig",
         "libs/ra8_nsc/src/ra8_nsc_comms.c",
         "libs/ra8_nsc/src/ra8_nsc_xspi.c",
     }) |unit| {

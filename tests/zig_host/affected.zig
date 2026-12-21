@@ -5,8 +5,8 @@
 //!
 //! Replaces `scripts/ci/dep_graph.py`, `scripts/ci/select_affected.py`, and
 //! `ctest_regex` for Zig host tests by parsing `libs/*` and
-//! `apps/shared_libs/*` module headers, `build.zig.zon` path deps, and
-//! `CMakeLists.txt` references directly in Zig.
+//! `apps/shared_libs/*` `build.zig` / `build.zig.zon` deps, Zig `@import()`
+//! edges, and test sources directly in Zig.
 
 const std = @import("std");
 
@@ -50,7 +50,7 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    "libs/fw_fw_arch_armv8m/",
+    "libs/fw_arch_armv8m/",
     "libs/ra8_posix/",
     "libs/ra8_soc/",
     "tests/fixtures/",
@@ -164,6 +164,42 @@ pub fn parseIncludeBasenames(allocator: std.mem.Allocator, text: []const u8) ![]
     return out.toOwnedSlice(allocator);
 }
 
+/// Extract module names from `@import("mod_name")` calls in Zig source.
+pub fn parseZigImports(allocator: std.mem.Allocator, text: []const u8) ![][]const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    errdefer out.deinit(allocator);
+
+    const needle = "@import(";
+    var cursor: usize = 0;
+    while (std.mem.indexOfPos(u8, text, cursor, needle)) |hit| {
+        cursor = hit + needle.len;
+        const q1 = std.mem.indexOfScalarPos(u8, text, cursor, '"') orelse break;
+        const q2 = std.mem.indexOfScalarPos(u8, text, q1 + 1, '"') orelse break;
+        const between = std.mem.trim(u8, text[cursor..q1], " \t\r\n");
+        cursor = q2 + 1;
+        if (between.len != 0) continue;
+        const name = text[q1 + 1 .. q2];
+        if (name.len == 0 or std.mem.eql(u8, name, "std") or std.mem.eql(u8, name, "builtin") or std.mem.eql(u8, name, "root")) continue;
+        if (std.mem.endsWith(u8, name, ".zig") or std.mem.indexOfScalar(u8, name, '/') != null) continue;
+        try appendUnique(allocator, &out, name);
+    }
+    return out.toOwnedSlice(allocator);
+}
+
+fn findModuleByName(name: []const u8, modules: []const []const u8) ?[]const u8 {
+    for (modules) |cand| {
+        if (std.mem.eql(u8, std.fs.path.basename(cand), name)) return cand;
+    }
+    return null;
+}
+
+fn isZigTestFileName(base: []const u8) bool {
+    if (!std.mem.endsWith(u8, base, ".zig")) return false;
+    return std.mem.endsWith(u8, base, "_test.zig") or
+        std.mem.startsWith(u8, base, "test_") or
+        std.mem.startsWith(u8, base, "fuzz_");
+}
+
 fn parseZonModuleDeps(
     allocator: std.mem.Allocator,
     repo_root: std.Io.Dir,
@@ -212,6 +248,9 @@ fn collectFilesWithExt(
     var it = dir.iterate();
     while (try it.next(io)) |entry| {
         if (entry.kind == .directory) {
+            if (std.mem.eql(u8, entry.name, ".zig-cache") or std.mem.eql(u8, entry.name, "zig-out") or std.mem.eql(u8, entry.name, "zig-pkg")) {
+                continue;
+            }
             if (skip_tests_dir and (std.mem.eql(u8, entry.name, "tests") or std.mem.eql(u8, entry.name, "build"))) {
                 continue;
             }
@@ -274,9 +313,29 @@ pub fn buildRepoGraph(
     }
 
     for (modules) |mod| {
+        const bzig_rel = try std.fmt.allocPrint(arena, "{s}/build.zig", .{mod});
+        if (repo_root.openFile(io, bzig_rel, .{})) |f| {
+            f.close(io);
+            const target = try std.fmt.allocPrint(arena, "{s}_zig_library", .{std.fs.path.basename(mod)});
+            try addMapListItem(arena, &module_to_tests, mod, target);
+        } else |_| {}
+
         const zon_deps = try parseZonModuleDeps(arena, repo_root, io, mod, modules);
         for (zon_deps) |dst| {
             try addMapListItem(arena, &module_rdeps, dst, mod);
+        }
+
+        var zig_srcs: std.ArrayList([]const u8) = .empty;
+        try collectFilesWithExt(arena, repo_root, io, mod, &.{".zig"}, true, &zig_srcs);
+        for (zig_srcs.items) |zrel| {
+            const bytes = repo_root.readFileAlloc(io, zrel, arena, .limited(512 * 1024)) catch continue;
+            const imps = try parseZigImports(arena, bytes);
+            for (imps) |imp_name| {
+                const dst = findModuleByName(imp_name, modules) orelse continue;
+                if (!std.mem.eql(u8, dst, mod)) {
+                    try addMapListItem(arena, &module_rdeps, dst, mod);
+                }
+            }
         }
 
         var srcs: std.ArrayList([]const u8) = .empty;
@@ -295,7 +354,41 @@ pub fn buildRepoGraph(
         }
     }
 
-    // Index unit test and fuzz sources -> test target names and modules.
+    // Index Zig unit tests and fuzzers -> test target names and modules.
+    var zig_tests: std.ArrayList([]const u8) = .empty;
+    try collectFilesWithExt(arena, repo_root, io, "tests", &.{".zig"}, false, &zig_tests);
+    for (zig_tests.items) |trel| {
+        const base = std.fs.path.basename(trel);
+        if (!isZigTestFileName(base)) continue;
+        const stem = std.fs.path.stem(base);
+        try addMapListItem(arena, &source_to_tests, trel, stem);
+        const bytes = repo_root.readFileAlloc(io, trel, arena, .limited(512 * 1024)) catch continue;
+        const imps = try parseZigImports(arena, bytes);
+        for (imps) |imp_name| {
+            const owner = findModuleByName(imp_name, modules) orelse continue;
+            try addMapListItem(arena, &module_to_tests, owner, stem);
+        }
+    }
+    for (modules) |mod| {
+        const mod_tests_rel = try std.fmt.allocPrint(arena, "{s}/tests", .{mod});
+        var mod_zig_tests: std.ArrayList([]const u8) = .empty;
+        try collectFilesWithExt(arena, repo_root, io, mod_tests_rel, &.{".zig"}, false, &mod_zig_tests);
+        for (mod_zig_tests.items) |trel| {
+            const base = std.fs.path.basename(trel);
+            if (!isZigTestFileName(base)) continue;
+            const stem = std.fs.path.stem(base);
+            try addMapListItem(arena, &source_to_tests, trel, stem);
+            try addMapListItem(arena, &module_to_tests, mod, stem);
+            const bytes = repo_root.readFileAlloc(io, trel, arena, .limited(512 * 1024)) catch continue;
+            const imps = try parseZigImports(arena, bytes);
+            for (imps) |imp_name| {
+                const owner = findModuleByName(imp_name, modules) orelse continue;
+                try addMapListItem(arena, &module_to_tests, owner, stem);
+            }
+        }
+    }
+
+    // Index legacy unit test and fuzz sources -> test target names and modules.
     var test_srcs: std.ArrayList([]const u8) = .empty;
     try collectFilesWithExt(arena, repo_root, io, "tests", &.{ ".c", ".cpp", ".cc" }, false, &test_srcs);
     for (modules) |mod| {
@@ -460,6 +553,16 @@ pub fn planAffected(
         }
     }.lt);
 
+    // Fail-open to full host tests if a module edit maps to zero tests.
+    if (seed_mods.items.len > 0 and selected.items.len == 0) {
+        return .{
+            .mode = .full,
+            .run_host_tests = true,
+            .affected_modules = closure,
+            .selected_tests = &.{},
+        };
+    }
+
     return .{
         .mode = .scoped,
         .run_host_tests = selected.items.len > 0,
@@ -538,4 +641,40 @@ test "scoped plan follows module header dependencies and transitive reverse clos
 
     const json = try formatJsonPlan(a, plan);
     try std.testing.expect(std.mem.indexOf(u8, json, "\"test_mid_b\"") != null);
+}
+
+test "scoped plan tracks pure-Zig modules, @import edges, and fails open when unmapped" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+
+    try tmp.dir.createDirPath(std.testing.io, "libs/zleaf/src");
+    try tmp.dir.createDirPath(std.testing.io, "libs/zmid/src");
+    try tmp.dir.createDirPath(std.testing.io, "libs/zmid/tests");
+    try tmp.dir.createDirPath(std.testing.io, "libs/zbaren/src");
+
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zleaf/build.zig", .data = "// zig\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zleaf/src/leaf.zig", .data = "pub const x = 1;\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/build.zig", .data = "// zig\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/src/mid.zig", .data = "const z = @import(\"zleaf\");\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zmid/tests/mid_test.zig", .data = "const std = @import(\"std\");\n" });
+    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "libs/zbaren/src/b.zig", .data = "pub const y = 2;\n" });
+
+    const graph = try buildRepoGraph(a, tmp.dir, std.testing.io);
+    const plan = try planAffected(a, &graph, &.{"libs/zleaf/src/leaf.zig"});
+    try std.testing.expectEqual(Mode.scoped, plan.mode);
+    try std.testing.expect(plan.run_host_tests);
+    try std.testing.expectEqual(@as(usize, 2), plan.affected_modules.len);
+    try std.testing.expect(plan.selected_tests.len >= 3);
+
+    const arch_plan = try planAffected(a, &graph, &.{"libs/fw_arch_armv8m/src/scb.zig"});
+    try std.testing.expectEqual(Mode.full, arch_plan.mode);
+    try std.testing.expect(arch_plan.run_host_tests);
+
+    const unmapped_plan = try planAffected(a, &graph, &.{"libs/zbaren/src/b.zig"});
+    try std.testing.expectEqual(Mode.full, unmapped_plan.mode);
+    try std.testing.expect(unmapped_plan.run_host_tests);
 }

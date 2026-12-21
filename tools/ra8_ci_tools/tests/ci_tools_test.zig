@@ -37,14 +37,14 @@ test "wifi_provision frames RA8NET1 packet and parses env lines" {
     try std.testing.expectEqualStrings("secret", parsed.psk);
 }
 
-test "rot_keystore patches s_rot_root_pubkey safely" {
+test "rot_keystore patches root_public_key in rot.zig safely" {
     const alloc = std.testing.allocator;
-    const hdr = "static const uint8_t s_rot_root_pubkey[32] = { 0xaa, 0xbb };\n";
-    const src = "int x;\nstatic const uint8_t s_rot_root_pubkey[32] = { 0x00 };\nint y;\n";
+    const hdr = "const root_public_key = [rot.Size.pubkey_bytes]u8{\n    0x04, 0xaa, 0xbb,\n};\n";
+    const src = "const x = 1;\nconst root_public_key = [rot.Size.pubkey_bytes]u8{\n    0x00,\n};\nconst y = 2;\n";
     const out = try ci_tools.rot_keystore.patchPubkeyInText(alloc, src, hdr);
     defer alloc.free(out);
-    try std.testing.expect(std.mem.indexOf(u8, out, "0xaa, 0xbb") != null);
-    try std.testing.expect(std.mem.indexOf(u8, out, "int y;") != null);
+    try std.testing.expect(std.mem.indexOf(u8, out, "0x04, 0xaa, 0xbb") != null);
+    try std.testing.expect(std.mem.indexOf(u8, out, "const y = 2;") != null);
 }
 
 test "ci_config computes collision-free artifact_key and validates paths" {

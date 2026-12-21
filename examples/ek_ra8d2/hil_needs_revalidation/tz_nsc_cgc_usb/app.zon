@@ -4,7 +4,7 @@
     .libs = .{ "ra8_mpu", "ra8_tz_secure_boot" },
     .mram_length = "512K",
     .boot_profile = "ns_usb_handoff",
-    .nsc_srcs = .{"ra8_nsc_cgc.c"},
+    .nsc_srcs = .{"ra8_nsc_cgc.zig"},
     .aux_srcs = .{
         "src/ns_main.zig",
         "src/ns_usb.zig",
@@ -34,7 +34,7 @@
         },
         .app_include_dirs = .{ "inc", "src" },
         .include_dirs = .{
-            "libs/fw_fw_arch_armv8m/inc",
+            "libs/fw_arch_armv8m/inc",
             "libs/fw_core/inc",
             "libs/ra8_soc/inc",
             "libs/ra8_hal/inc",
