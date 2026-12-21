@@ -27,10 +27,10 @@ if [[ -n "${ZIG:-}" ]]; then
     ZIG_BIN="${ZIG}"
 elif command -v zig >/dev/null 2>&1; then
     ZIG_BIN="$(command -v zig)"
-elif [[ -x "/home/bsikar/opt/zig-0.17.0/zig" ]]; then
-    ZIG_BIN="/home/bsikar/opt/zig-0.17.0/zig"
+elif [[ -x "${HOME}/opt/zig-0.17.0/zig" ]]; then
+    ZIG_BIN="${HOME}/opt/zig-0.17.0/zig"
 else
-    echo "ERROR: zig toolchain not found in PATH or /home/bsikar/opt/zig-0.17.0/zig" >&2
+    echo "ERROR: zig toolchain not found in PATH or ${HOME}/opt/zig-0.17.0/zig" >&2
     exit 1
 fi
 

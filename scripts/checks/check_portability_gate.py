@@ -256,10 +256,10 @@ def discover_portable_packages(repo_root: Path) -> tuple[list[Path], list[Path]]
         if not entry.is_dir():
             continue
         name = entry.name
-        if name.startswith("fw_") or name in ("if", "if_stub"):
-            portable.append(entry)
-        elif name.startswith("board_"):
+        if name.startswith(("fw_board_", "board_")):
             boards.append(entry)
+        elif name.startswith("fw_") or name in ("if", "if_stub"):
+            portable.append(entry)
     return (portable, boards)
 
 

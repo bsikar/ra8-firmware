@@ -28,9 +28,8 @@ ignored:
   # revision lands, so an exact apt pin makes the image UNBUILDABLE within
   # weeks rather than reproducible. The Dockerfile's own reproducibility
   # posture note says this already, and applies exact pins precisely where
-  # they survive: the base image by immutable index digest, the ARM toolchain
-  # by URL + sha256, and the four `universe` packages that do not rotate
-  # within an LTS (cppcheck, gcovr) by exact version ARG.
+  # they survive: the base image by immutable index digest, the Zig and tool
+  # downloads by URL + sha256.
   #
   # The packages this rule fires on are git, curl, ca-certificates and
   # compiler packages -- none of which any gate's BEHAVIOUR depends on, and
