@@ -374,7 +374,7 @@ test "a blended fill composites source-over" {
     try std.testing.expectEqual(@as(u32, 0xFF80_4000), s.at(0, 0));
     s.fillAlpha(.{ .x = 1, .y = 0, .w = 1, .h = 1 }, 0xFFFFFF, 0);
     try std.testing.expectEqual(@as(u32, 0xFF00_0000), s.at(1, 0));
-    try std.testing.expectEqual(@as(u32, 0xFF12_3456), surface.over(0xFF00_0000, 0x123456, 255));
+    try std.testing.expectEqual(@as(u32, 0xFF12_3456), over(0xFF00_0000, 0x123456, 255));
 }
 
 test "a line draws both ends and a diagonal one pixel a step" {
@@ -408,9 +408,9 @@ test "pushes past the clip depth stay balanced" {
     var s = try surface(8, 8);
     defer s.deinit(std.testing.allocator);
     var i: usize = 0;
-    while (i < surface.clip_depth + 3) : (i += 1) s.pushClip(.{ .x = 1, .y = 1, .w = 6, .h = 6 });
+    while (i < clip_depth + 3) : (i += 1) s.pushClip(.{ .x = 1, .y = 1, .w = 6, .h = 6 });
     i = 0;
-    while (i < surface.clip_depth + 3) : (i += 1) s.popClip();
+    while (i < clip_depth + 3) : (i += 1) s.popClip();
     try std.testing.expectEqual(s.bounds(), s.clip());
 }
 
