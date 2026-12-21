@@ -26,7 +26,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 ### 2.1 Pure-Zig Native Fuzzing (`RA8FW-1709..1717`)
 
 - **Paths:** `tests/fuzz/`, `tests/zig_host/fuzz_tests.zig`, `scripts/checks/run_fuzz.sh`, `docs/FUZZING.md`
-- **Engine:** Pure-Zig `std.testing.fuzz` / `zig build test --fuzz` (retired legacy C libFuzzer shims).
+- **Engine:** Pure-Zig `std.testing.fuzz` / `zig build test --fuzz`.
 - **Target surface:**
   - `fw_tls`: TLS 1.3 record framing, handshake messages, extensions, X.509/ASN.1 DER (`RA8FW-1711`).
   - `ra8_tcpip`: Ethernet, ARP, IPv4, ICMP, UDP, TCP, DHCP, DNS, HTTP parsers (`RA8FW-1712`).
@@ -66,12 +66,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 - **Paths:** `libs/ra8_usb_core/`, `libs/ra8_usb_pal/`
 - **Standards:** USB 2.0 Specification (Chapter 9), USB CDC-ACM 1.2, USB MSC BOT/SCSI, USB DFU 1.1, USB HID 1.11, USB Audio Class 2.0 (Audio20), USB/IP v1.1.1.
 - **Hardening deliverables:**
-  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`tests/ch9_conformance_test.zig`, `RA8FW-1737`).
-  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `tests/composite_cdc_msc_dfu_test.zig`, `RA8FW-1738`).
-  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `tests/device_uac2_test.zig`, `RA8FW-1739`).
-  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`tests/hid_classes_test.zig`, `RA8FW-1740`).
-  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`tests/host_hub_stress_test.zig`, `RA8FW-1741`).
-  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `tests/eil_throughput_test.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
+  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`libs/ra8_usb_core/tests/ch9_conformance_test.zig`, `RA8FW-1737`).
+  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `libs/ra8_usb_core/tests/composite_cdc_msc_dfu_test.zig`, `RA8FW-1738`).
+  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `libs/ra8_usb_core/tests/device_uac2_test.zig`, `RA8FW-1739`).
+  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`libs/ra8_usb_core/tests/hid_classes_test.zig`, `RA8FW-1740`).
+  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`libs/ra8_usb_core/tests/host_hub_stress_test.zig`, `RA8FW-1741`).
+  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `libs/ra8_usb_core/tests/eil_throughput_test.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
 
 ### 2.5 BLE Host Stack (`RA8FW-1743..1749`)
 
@@ -99,12 +99,12 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
     - Added cache-line-aligned (`align(32)`), freestanding, acquire/release + `dmb ish` `SpscRing`, `IpcFrame` (CRC-32), and bidirectional `DualCoreChannel` with coalesced doorbells in `libs/fw_rtos/src/ipc_ring.zig`.
     - Verified in `libs/fw_rtos/tests/ipc_ring_soak_test.zig`: 32-bit index wraparound (`0xFFFF_FFFF -> 0`), multi-threaded 100,000-frame full-duplex CPU0<->CPU1 linearizability stress, and a 20,000-step interrupt-storm soak with nested ISRs, spurious doorbells, ring saturation backpressure, and `fw_rtos` scheduler wakeups.
   - **IRQ Latency & Context-Switch Characterization (`RA8FW-1756`):**
-    - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/fw_rtos/src/perf_harness.zig` and `libs/fw_rtos/tests/perf_harness_test.zig`.
+    - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/fw_rtos/src/perf_harness.zig`.
     - Characterizes 7 paths (context switch, PMSAv8 MPU table compile, uncontended mutex, PI boost+unwind, ISR semaphore wakeup, SysTick O(1) wheel, SPSC IPC round-trip) with min/p50/p95/p99/max/mean + 8-bucket power-of-2 histograms matching `ra8-emulator` NVIC buckets.
     - Explicitly tags `hil_status = .ek_ra8d2_silicon_hil_pending` — physical EK-RA8D2 silicon DWT `CYCCNT` capture is **Pending Physical Hardware**.
   - **ARMv8-M Cross-Compilation:** `zig build arm-check -j1` verified for both `cortex_m85` and `cortex_m33` (`thumb-freestanding-eabihf`).
 
-### 2.7 LevelX Flash Power-Cut, Wear-Leveling & ENOSPC (`RA8FW-1754..1755`)
+### 2.7 Flash Power-Cut, Wear-Leveling & ENOSPC (`RA8FW-1754..1755`)
 
 - **Paths:** `libs/ra8_wear_level/`
 - **Hardening deliverables:**
@@ -156,7 +156,7 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 # RTOS kernel, PI/deadlock soak, MPU torture, dual-core IPC, perf harness, M85/M33 arm-check
 (cd libs/fw_rtos && zig build test -j1 && zig build arm-check -j1)
 
-# LevelX 10,900+ power-cut sweep, wear-leveling uniformity, BBT retirement, ENOSPC recovery
+# Flash 10,900+ power-cut sweep, wear-leveling uniformity, BBT retirement, ENOSPC recovery
 (cd libs/ra8_wear_level && zig build test -j1)
 
 # Adversarial media & book OOM resilience suites

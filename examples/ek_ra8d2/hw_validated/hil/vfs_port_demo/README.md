@@ -38,7 +38,7 @@ than assuming a filesystem offers them.
 The medium is a 256 KB RAM disk in `.bss` that this file owns, formatted
 fresh on every boot, so no card has to be inserted and every leg is
 repeatable. A board is needed only to confirm the console path, which is why
-this lives in `hw_pending`.
+this is not yet bench-validated.
 
 Footprint is dominated by the RAM disk and the FAT caches: about 290 KB of
 `.bss`, 27% of SRAM. Shrink `k_vfs_disk_blocks` if that gets in the way.

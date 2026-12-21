@@ -65,6 +65,6 @@ of the first leg that broke, and the run parks either way.
 
 ## Bench state
 
-`hw_pending`: compiled but not yet run on an EK-RA8D2, so there is no
+Not yet bench-validated: compiled but not yet run on an EK-RA8D2, so there is no
 `hil.conf`. Promote it to `hw_validated/hil` once a bench run shows the PASS
 line.

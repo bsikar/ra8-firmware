@@ -43,7 +43,7 @@ nothing touches PDM, DMA or a codec. Only the SCI8 / J-Link OB VCOM console is
 used, to report the verdict. That makes the app deterministic, so
 `ra8_emulator` runs it as is.
 
-It sits under `hw_pending` because it has not been captured on the bench yet,
+It is not yet bench-validated because it has not been captured on the bench yet,
 not because it needs a peripheral.
 
 ## Expected output

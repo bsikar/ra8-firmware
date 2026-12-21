@@ -42,5 +42,5 @@ patches.
    offline and reproducible.
 
 The registry derives vendored locations from `tools/ra8_gen/src/sbom_registry.zig`.
-That includes a future explicitly registered `tools/<tool>/third_party/<dep>`
+That includes a future explicitly registered a registered third-party path
 component without teaching this checker a new hard-coded root.

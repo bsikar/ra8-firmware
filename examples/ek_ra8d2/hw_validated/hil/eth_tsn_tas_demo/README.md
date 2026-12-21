@@ -57,4 +57,4 @@ Ch 31 "Ethernet Common Agent (COMA)" (`RRC`, `RCEC`, `CABPIRM`) and Ch 32
 ## Status
 
 Awaiting confirmation on physical EK-RA8D2 silicon before promotion out of
-`hw_pending`.
+not yet bench-validated.

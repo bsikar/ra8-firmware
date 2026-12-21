@@ -53,5 +53,5 @@ ninja -C cmake-build-debug cache_store_paged_demo.elf
 
 ## Status
 
-`hw_pending`: it compiles for the target and is self-checking, but it has not
+Not yet bench-validated: it compiles for the target and is self-checking, but it has not
 been run on the bench yet, so it carries no `hil.conf`.

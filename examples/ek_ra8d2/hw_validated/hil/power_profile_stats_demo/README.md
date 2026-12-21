@@ -44,7 +44,7 @@ slot (entries 1, exits 1, total 75 us).
 Nothing here is measured off real silicon. The time base is a counter this
 file owns and no GPIO is configured, so the expected totals are arithmetic on
 the constants in `pp_const_t` rather than a measurement. A board is needed
-only to confirm the console path, which is why this lives in `hw_pending`.
+only to confirm the console path, which is why this is not yet bench-validated.
 
 ## Build and run
 

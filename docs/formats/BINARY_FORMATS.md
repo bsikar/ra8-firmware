@@ -321,7 +321,7 @@ person extending this section does the same thing:
 **Do not use `@startuml` anywhere in the tree.** `PLANTUML_JAR_PATH` is not
 configured and no JVM is provisioned, so doxygen ignores every `@startuml`
 block -- they render nowhere. Use `@dot`, which does.
-`scripts/checks/check_doc_diagrams.py` holds the authored half: it rejects
+the retired `check_doc_diagrams.py` holds the authored half: it rejects
 `@startuml` outright. Its other half counted authored `@dot` blocks against the
 diagrams that reached the generated HTML, and there is no generated HTML any
 more; the script is also wired into no gate body, so neither half runs today.

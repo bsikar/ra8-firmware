@@ -38,27 +38,23 @@ protocol version 2.12.11, which is what makes them wire-compatible.
 - **Origin**: Espressif Systems, the esp-hosted-mcu project.
 - **License**: Apache-2.0 (upstream `LICENSE`).
 - **How it enters our build**: `coprocessor/esp32c6/build.sh` clones the upstream
-  repository, checks out the pinned commit `949bb30`, applies the reviewed
-  `0001-custom-rpc-sync-response-hook.patch`, stages the first-party
-  `mdl_service` component, drops in the proven
+  repository, checks out the pinned commit `949bb30`, drops in the proven
   `coprocessor/esp32c6/sdkconfig.defaults`, and builds the `network_adapter`
-  peripheral-side application with the pinned esp-idf. The fetched SOUP is not
-  vendored; the patch, component, and recipe are the reviewable record.
+  peripheral-side application with the pinned esp-idf. The fetched upstream is
+  neither vendored nor patched; the pin and recipe are the reviewable record.
 
 ## Use case in this project
 
 - The ESP32-C6 is a **wireless co-processor** reached over a SPI transport,
   running the esp-hosted-mcu peripheral-side firmware with the RA8D2 as host.
   **Wi-Fi is what works today** and is bench-proven (station join + DHCP on
-  `hw_validated/c6/`). Bluetooth is planned, not delivered: `tests/zig_build_graph/middleware_extra.zig`
-  excludes the host `drivers/bt/` bridge, `coprocessor/esp32c6/sdkconfig.defaults`
+  `hw_validated/c6/`). Bluetooth is planned, not delivered: the host-side BT bridge does not exist
+  yet, `coprocessor/esp32c6/sdkconfig.defaults`
   says nothing about the BT stack so what the C6 image contains is
   undetermined, and the RA8-side BLE work is still open.
-- The C6 image is mixed: pinned esp-hosted-mcu SOUP plus the first-party
-  `mdl_service` component. A small checked patch exposes a synchronous,
-  bounded CustomRpc response hook; the first-party component implements a
-  pull-based HTTPS artifact transfer behind it. The C6 image remains separate
-  from the RA8D2 image, and only the upstream portion is accepted as SOUP.
+- The C6 image is the pinned, unmodified esp-hosted-mcu upstream: no patches
+  and no first-party components are applied. The C6 image remains separate
+  from the RA8D2 image.
 - This project uses "co-processor" / "peripheral-side" for the C6 app to match its inclusive terminology standard, in place of the upstream role name.
 - Integrity-claim category: none. No safety signal in this project depends on
   the C6 link; it is a connectivity convenience.
@@ -80,9 +76,7 @@ DO-178C Section 12.1.4 (previously developed software):
   project uses.
 - **Black-box treatment**: the upstream portion is admitted as a pre-developed
   component whose internal structure is not re-verified here (no source-level
-  MC/DC, MISRA, or Doxygen audit). The patch and `mdl_service` are
-  first-party code and remain subject to normal source review and tests. The
-  C6 is reachable only through the RA8-side host driver's integration boundary
+  MC/DC, MISRA, or Doxygen audit). The C6 is reachable only through the RA8-side host driver's integration boundary
   and carries no integrity claim.
 
 ## Risk mitigation
@@ -92,31 +86,22 @@ DO-178C Section 12.1.4 (previously developed software):
   fault to the connectivity/download path.
 - The build is fully pinned (esp-idf `v5.5.4` + commit `949bb30` +
   verbatim `sdkconfig.defaults`), so the flashed image is reproducible.
-- Host-side access is mediated through first-party RA8 code -- the port at
-  `port/esp-hosted/` and the driver `libs/fw_c6link/`, both landed -- keeping
-  one integration boundary.
+- Host-side access is mediated through the first-party RA8 driver
+  `libs/ra8_c6proto`, keeping one integration boundary.
 
 ## Deviations / patches
 
-- **Modified**: yes. The build applies
-  `coprocessor/esp32c6/patches/0001-custom-rpc-sync-response-hook.patch` to the
-  exact pinned commit. It adds a weak bounded CustomRpc hook and registers the
-  first-party component; it does not alter radio, transport, or Wi-Fi logic.
-  The per-push offline patch gate requires the full pin, numbered series, and
-  build entry point to remain connected. `git apply --check` makes upstream
-  drift a hard build failure, and the build asserts that the strong first-party
-  handler symbol is present in the final ELF. Independently, the controlled
-  weekly SOUP refresh fetches only that exact 40-hex commit into a disposable
-  checkout, sequentially applies the numbered series, then reverses it and
-  requires the pinned checkout to be clean again. That continuous proof is
-  apply-only: it never flashes or contacts the bench.
+- **Modified**: no. The build uses the exact pinned commit with no patch
+  series and no first-party component. The only local input is the verbatim
+  `coprocessor/esp32c6/sdkconfig.defaults`. If a patch is ever added, it must
+  be a numbered series registered in `docs/sbom/patches/registry.toml`, and
+  this record and `modified` in the SBOM registry must be updated with it.
 
 ## CVE monitoring
 
 The pinned commit is recorded in the SBOM registry
-(`tools/ra8_gen/src/sbom_registry.zig`) with its upstream commit, so the weekly OSV scan
-(`scripts/checks/osv_scan.sh`) issues a commit-range query for it against
-OSV.dev alongside the vendored SOUP.
+(`tools/ra8_gen/src/sbom_registry.zig`) with its upstream commit, so the SBOM-driven
+OSV scan issues a commit-range query for it against OSV.dev.
 
 ## Last review date
 

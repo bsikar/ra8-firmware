@@ -97,7 +97,7 @@ apps/                  Standalone reference applications (never shared back into
 examples/              Per-library and per-board demos (auto-discovered via app.zon)
 tests/                 Host-side unit, integration, and build-graph tests
 tools/                 Host tooling (ra8_emulator submodule, ra8_dev, ra8_gen, ra8_size_gates)
-scripts/               checks/, fix/, gen/, builders/, report/, emu/, dev/, hil/, ci/
+scripts/               builders/, checks/, ci/, dev/, emu/, gen/, git/, hil/, lib/, report/, secrets/
 coprocessor/           ESP32-C6 co-processor build recipe and pins
 docs/                  Durable reference docs, architecture, style guide, and PDFs
 ```

@@ -72,5 +72,5 @@ becomes `ALL FAIL`.
 
 ## Status
 
-`hw_pending`: compiles against the pinned arm-gnu-toolchain 13.3.rel1 and is
+Not yet bench-validated: compiles against the pinned arm-gnu-toolchain 13.3.rel1 and is
 fully self-checking, but has not been run on a bench board yet.
