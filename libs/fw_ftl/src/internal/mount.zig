@@ -133,7 +133,7 @@ pub fn checkpointFits(need: u32, tail_bytes: u32) core.Err {
     return if (need > tail_bytes) core.err_invalid_size else core.ok;
 }
 
-fn goodCfg() implementation.CfgView {
+fn goodCfg() CfgView {
     return .{
         .has_raw = true,
         .has_map = true,
@@ -146,7 +146,7 @@ fn goodCfg() implementation.CfgView {
     };
 }
 
-fn caps(block_count: u32, block_bytes: u16) core.Caps {
+fn makeCaps(block_count: u32, block_bytes: u16) core.Caps {
     return .{
         .block_count = block_count,
         .erase_unit_blocks = 1,
@@ -158,7 +158,7 @@ fn caps(block_count: u32, block_bytes: u16) core.Caps {
     };
 }
 
-fn mountedHandle() implementation.HandleView {
+fn mountedHandle() HandleView {
     return .{
         .has_raw = true,
         .has_checkpoint = true,
@@ -170,7 +170,7 @@ fn mountedHandle() implementation.HandleView {
 }
 
 test "a good cfg is accepted" {
-    try std.testing.expectEqual(core.ok, implementation.validateCfg(goodCfg()));
+    try std.testing.expectEqual(core.ok, validateCfg(goodCfg()));
 }
 
 test "each null storage pointer is refused on its own" {
@@ -178,32 +178,32 @@ test "each null storage pointer is refused on its own" {
     inline for (fields) |field| {
         var cfg = goodCfg();
         @field(cfg, field) = false;
-        try std.testing.expectEqual(core.err_null_ptr, implementation.validateCfg(cfg));
+        try std.testing.expectEqual(core.err_null_ptr, validateCfg(cfg));
     }
 }
 
 test "zero logical blocks is a sizing fault, not a null one" {
     var cfg = goodCfg();
     cfg.logical_blocks = 0;
-    try std.testing.expectEqual(core.err_invalid_size, implementation.validateCfg(cfg));
+    try std.testing.expectEqual(core.err_invalid_size, validateCfg(cfg));
 }
 
 test "a tail below the floor is refused" {
     var cfg = goodCfg();
     cfg.reserved_tail_blocks = mount.reserved_tail_min - 1;
-    try std.testing.expectEqual(core.err_invalid_size, implementation.validateCfg(cfg));
+    try std.testing.expectEqual(core.err_invalid_size, validateCfg(cfg));
     cfg.reserved_tail_blocks = mount.reserved_tail_min;
-    try std.testing.expectEqual(core.ok, implementation.validateCfg(cfg));
+    try std.testing.expectEqual(core.ok, validateCfg(cfg));
 }
 
 test "zero staging capacity is refused" {
     var cfg = goodCfg();
     cfg.checkpoint_bytes = 0;
-    try std.testing.expectEqual(core.err_invalid_size, implementation.validateCfg(cfg));
+    try std.testing.expectEqual(core.err_invalid_size, validateCfg(cfg));
 }
 
 test "the split puts the tail at the top and the FTL below it" {
-    const split = switch (implementation.splitFor(caps(16, 512), goodCfg())) {
+    const split = switch (splitFor(makeCaps(16, 512), goodCfg())) {
         .value => |v| v,
         .fault => return error.TestUnexpectedResult,
     };
@@ -212,7 +212,7 @@ test "the split puts the tail at the top and the FTL below it" {
 }
 
 test "a device no larger than its tail cannot host the FTL" {
-    switch (implementation.splitFor(caps(1, 512), goodCfg())) {
+    switch (splitFor(makeCaps(1, 512), goodCfg())) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_arg, f),
         .value => return error.TestUnexpectedResult,
     }
@@ -222,18 +222,18 @@ test "the span must leave at least one spare block above the logical count" {
     var cfg = goodCfg();
     cfg.logical_blocks = 15;
     // 16 blocks less a 1-block tail is exactly 15, so there is no spare.
-    switch (implementation.splitFor(caps(16, 512), cfg)) {
+    switch (splitFor(makeCaps(16, 512), cfg)) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_arg, f),
         .value => return error.TestUnexpectedResult,
     }
     cfg.logical_blocks = 15 - core.min_spare;
-    try std.testing.expect(implementation.splitFor(caps(16, 512), cfg) == .value);
+    try std.testing.expect(splitFor(makeCaps(16, 512), cfg) == .value);
 }
 
 test "a staging buffer smaller than the tail is refused" {
     var cfg = goodCfg();
     cfg.checkpoint_bytes = 511;
-    switch (implementation.splitFor(caps(16, 512), cfg)) {
+    switch (splitFor(makeCaps(16, 512), cfg)) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_size, f),
         .value => return error.TestUnexpectedResult,
     }
@@ -242,11 +242,11 @@ test "a staging buffer smaller than the tail is refused" {
 test "tail bytes are computed wide, so a huge tail cannot wrap into range" {
     // 0x800000 blocks of 512 B is 4 GiB exactly, which no u32 byte count can
     // cover; in 32-bit arithmetic it would wrap to 0 and look satisfiable.
-    try std.testing.expectEqual(@as(u64, 0x1_0000_0000), implementation.tailBytes(0x80_0000, 512));
+    try std.testing.expectEqual(@as(u64, 0x1_0000_0000), tailBytes(0x80_0000, 512));
     var cfg = goodCfg();
     cfg.reserved_tail_blocks = 0x80_0000;
     cfg.checkpoint_bytes = 0xFFFF_FFFF;
-    switch (implementation.splitFor(caps(0x90_0000, 512), cfg)) {
+    switch (splitFor(makeCaps(0x90_0000, 512), cfg)) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_size, f),
         .value => return error.TestUnexpectedResult,
     }
@@ -254,54 +254,54 @@ test "tail bytes are computed wide, so a huge tail cannot wrap into range" {
 
 test "a blank tail reads as erased" {
     const blank: [8]u8 = @splat(0xFF);
-    try std.testing.expect(implementation.allErased(&blank, 0xFF));
-    try std.testing.expect(!implementation.allErased(&blank, 0x00));
+    try std.testing.expect(allErased(&blank, 0xFF));
+    try std.testing.expect(!allErased(&blank, 0x00));
 }
 
 test "one programmed byte anywhere means the tail is not blank" {
     var buf: [8]u8 = @splat(0xFF);
     buf[7] = 0xFE;
-    try std.testing.expect(!implementation.allErased(&buf, 0xFF));
-    try std.testing.expect(implementation.allErased(buf[0..7], 0xFF));
+    try std.testing.expect(!allErased(&buf, 0xFF));
+    try std.testing.expect(allErased(buf[0..7], 0xFF));
 }
 
 test "an empty span is vacuously erased" {
     const empty: []const u8 = &.{};
-    try std.testing.expect(implementation.allErased(empty, 0xFF));
+    try std.testing.expect(allErased(empty, 0xFF));
 }
 
 test "a mounted handle passes its own shape check" {
-    try std.testing.expectEqual(core.ok, implementation.mountedShape(mountedHandle()));
+    try std.testing.expectEqual(core.ok, mountedShape(mountedHandle()));
 }
 
 test "an unbound device is not initialized, an unmounted one is invalid_state" {
     var h = mountedHandle();
     h.has_raw = false;
-    try std.testing.expectEqual(core.err_not_initialized, implementation.mountedShape(h));
+    try std.testing.expectEqual(core.err_not_initialized, mountedShape(h));
 
     var never = mountedHandle();
     never.has_checkpoint = false;
-    try std.testing.expectEqual(core.err_invalid_state, implementation.mountedShape(never));
+    try std.testing.expectEqual(core.err_invalid_state, mountedShape(never));
 
     var zero = mountedHandle();
     zero.reserved_blocks = 0;
-    try std.testing.expectEqual(core.err_invalid_state, implementation.mountedShape(zero));
+    try std.testing.expectEqual(core.err_invalid_state, mountedShape(zero));
 }
 
 test "a handle re-bound with a different geometry is caught" {
     // fw_ftl_init over a different span leaves reserved_lba pointing into it.
     var rebound = mountedHandle();
     rebound.physical_blocks = 20;
-    try std.testing.expectEqual(core.err_invalid_state, implementation.mountedShape(rebound));
+    try std.testing.expectEqual(core.err_invalid_state, mountedShape(rebound));
 }
 
 test "the recorded tail must still lie inside the device" {
     const h = mountedHandle();
-    switch (implementation.mountedAgainstDevice(h, caps(16, 512))) {
+    switch (mountedAgainstDevice(h, makeCaps(16, 512))) {
         .value => |tail| try std.testing.expectEqual(@as(u32, 512), tail),
         .fault => return error.TestUnexpectedResult,
     }
-    switch (implementation.mountedAgainstDevice(h, caps(15, 512))) {
+    switch (mountedAgainstDevice(h, makeCaps(15, 512))) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_state, f),
         .value => return error.TestUnexpectedResult,
     }
@@ -310,15 +310,15 @@ test "the recorded tail must still lie inside the device" {
 test "a staging buffer that no longer covers the tail is refused" {
     var h = mountedHandle();
     h.ck_bytes = 511;
-    switch (implementation.mountedAgainstDevice(h, caps(16, 512))) {
+    switch (mountedAgainstDevice(h, makeCaps(16, 512))) {
         .fault => |f| try std.testing.expectEqual(core.err_invalid_size, f),
         .value => return error.TestUnexpectedResult,
     }
 }
 
 test "a checkpoint longer than its tail is refused" {
-    try std.testing.expectEqual(core.ok, implementation.checkpointFits(512, 512));
-    try std.testing.expectEqual(core.err_invalid_size, implementation.checkpointFits(513, 512));
+    try std.testing.expectEqual(core.ok, checkpointFits(512, 512));
+    try std.testing.expectEqual(core.err_invalid_size, checkpointFits(513, 512));
 }
 
 test "the mount states keep the C's numbering" {
