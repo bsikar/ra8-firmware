@@ -8,7 +8,7 @@
     "tests/abi_test.zig",
     "src/internal/text.zig",
     "tests/surface_test.zig",
-    "tests/eink_surface_test.zig"
+    "src/internal/eink_surface.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
@@ -29,8 +29,7 @@
     "src/gfx_font.zig",
     "tests/internal_test.zig",
     "tests/abi_test.zig",
-    "tests/surface_test.zig",
-    "tests/eink_surface_test.zig"
+    "tests/surface_test.zig"
   ],
   "minimum_tests": 217
 }

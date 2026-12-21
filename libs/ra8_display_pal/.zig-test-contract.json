@@ -1,10 +1,10 @@
 {
   "test_roots": [
     "tests/internal_test.zig",
-    "tests/lcd_test.zig",
-    "tests/eink_test.zig",
+    "src/internal/lcd.zig",
+    "src/internal/eink.zig",
     "tests/abi_test.zig",
-    "tests/backlight_test.zig",
+    "src/internal/backlight.zig",
     "tests/backlight_abi_test.zig"
   ],
   "covered_sources": [
@@ -17,11 +17,8 @@
     "src/ra8_display_pal_eink.zig",
     "src/internal/backlight.zig",
     "src/ra8_display_pal_backlight.zig",
-    "tests/backlight_test.zig",
     "tests/backlight_abi_test.zig",
     "tests/internal_test.zig",
-    "tests/lcd_test.zig",
-    "tests/eink_test.zig",
     "tests/abi_test.zig"
   ],
   "standalone_source_args": {

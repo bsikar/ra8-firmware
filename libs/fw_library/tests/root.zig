@@ -6,6 +6,5 @@
 comptime {
     _ = @import("search_test.zig");
     _ = @import("annotations_test.zig");
-    _ = @import("export_import_test.zig");
     _ = @import("stress_recovery_test.zig");
 }

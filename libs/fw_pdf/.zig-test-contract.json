@@ -2,7 +2,7 @@
   "test_roots": [
     "tests/core_test.zig",
     "tests/render_test.zig",
-    "tests/djvu_test.zig",
+    "src/djvu.zig",
     "tests/fuzz_test.zig"
   ],
   "covered_sources": [
@@ -24,7 +24,6 @@
     "tests/pdf_builder.zig",
     "tests/core_test.zig",
     "tests/render_test.zig",
-    "tests/djvu_test.zig",
     "tests/fuzz_test.zig"
   ],
   "minimum_tests": 30

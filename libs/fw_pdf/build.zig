@@ -63,11 +63,14 @@ pub fn build(b: *std.Build) void {
     freestanding_step.dependOn(&freestanding_lib.step);
 
     const test_step = b.step("test", "Run fw_pdf unit, conformance, DjVu, and fuzz tests");
+    const inline_tests = b.addTest(.{ .root_module = pdf_mod });
+    const run_inline_tests = b.addRunArtifact(inline_tests);
+    ra8_build.configureHostTestRun(b, test_step, inline_tests, run_inline_tests);
+    test_step.dependOn(&run_inline_tests.step);
 
     const test_roots = [_][]const u8{
         "tests/core_test.zig",
         "tests/render_test.zig",
-        "tests/djvu_test.zig",
         "tests/fuzz_test.zig",
     };
 

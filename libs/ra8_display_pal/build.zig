@@ -127,34 +127,16 @@ pub fn build(b: *std.Build) void {
     abi_test_module.addImport("abi", abi_module);
     const abi_tests = b.addTest(.{ .root_module = abi_test_module });
 
-    const lcd_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/lcd_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    lcd_test_module.addImport("implementation", lcd_module);
-    const lcd_tests = b.addTest(.{ .root_module = lcd_test_module });
+    const lcd_tests = b.addTest(.{ .root_module = lcd_module });
 
-    const eink_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/eink_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    eink_test_module.addImport("implementation", eink_module);
-    const eink_tests = b.addTest(.{ .root_module = eink_test_module });
+    const eink_tests = b.addTest(.{ .root_module = eink_module });
 
     const backlight_module = b.createModule(.{
         .root_source_file = b.path("src/internal/backlight.zig"),
         .target = target,
         .optimize = optimize,
     });
-    const backlight_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/backlight_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    backlight_test_module.addImport("backlight", backlight_module);
-    const backlight_tests = b.addTest(.{ .root_module = backlight_test_module });
+    const backlight_tests = b.addTest(.{ .root_module = backlight_module });
 
     const backlight_abi_module = b.createModule(.{
         .imports = pal_imports,

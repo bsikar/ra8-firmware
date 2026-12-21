@@ -107,15 +107,7 @@ pub fn build(b: *std.Build) void {
     pipeline_test_mod.addImport("pipeline", pipeline_mod);
     const pipeline_tests = b.addTest(.{ .root_module = pipeline_test_mod });
 
-    const bundle_test_mod = b.createModule(.{
-        .root_source_file = b.path("tests/bundle_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    bundle_test_mod.addImport("err", err_mod);
-    bundle_test_mod.addImport("pipeline", pipeline_mod);
-    bundle_test_mod.addImport("bundle", bundle_mod);
-    const bundle_tests = b.addTest(.{ .root_module = bundle_test_mod });
+    const bundle_tests = b.addTest(.{ .root_module = bundle_mod });
 
     const reconcile_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/reconcile_test.zig"),
