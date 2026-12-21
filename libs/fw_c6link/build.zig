@@ -45,8 +45,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     const headers = buildHeaders(b, target, optimize);
-    const c6proto_dep = b.dependency("ra8_c6proto", .{ .target = target, .optimize = optimize });
-    const c6proto_mod = c6proto_dep.module("ra8_c6proto");
+    const c6proto_mod = b.addModule("c6proto", .{
+        .root_source_file = b.path("src/proto/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
 
     const library_module = b.createModule(.{
         .root_source_file = b.path("src/fw_c6link_lib.zig"),
@@ -55,7 +58,7 @@ pub fn build(b: *std.Build) void {
     });
     addHeaders(library_module, headers);
     addVendorHeaders(library_module, headers);
-    library_module.addImport("ra8_c6proto", c6proto_mod);
+    library_module.addImport("c6proto", c6proto_mod);
 
     const library = b.addLibrary(.{
         .name = "fw_c6link",
@@ -91,6 +94,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_c6link tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = c6proto_mod })).step);
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump.zig", "tests/pump_abi_test.zig", "pump_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_dispatch.zig", "tests/dispatch_abi_test.zig", "dispatch_abi");
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_field.zig", "tests/field_abi_test.zig", "field_abi");
@@ -130,12 +134,12 @@ fn addCodecAbiTest(
     const abi = b.createModule(.{ .root_source_file = b.path(source), .target = target, .optimize = optimize });
     addHeaders(abi, headers);
     addVendorHeaders(abi, headers);
-    abi.addImport("ra8_c6proto", c6proto_mod);
+    abi.addImport("c6proto", c6proto_mod);
     const tests = b.createModule(.{ .root_source_file = b.path(test_source), .target = target, .optimize = optimize });
     tests.addImport(import_name, abi);
     addHeaders(tests, headers);
     addVendorHeaders(tests, headers);
-    tests.addImport("ra8_c6proto", c6proto_mod);
+    tests.addImport("c6proto", c6proto_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tests })).step);
 }
 

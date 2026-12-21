@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `priv_c6link_rpc_event` over native `ra8_c6proto.schema.RpcMessage`.
+//! `priv_c6link_rpc_event` over native `c6proto.schema.RpcMessage`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const event_abi = @import("event_abi");
 const c = @import("c6link_rpc_h");
 
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 const Seen = struct {
     emits: usize = 0,

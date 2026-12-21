@@ -54,12 +54,27 @@ pub fn zigMain(
         }));
     }
     if (std.mem.eql(u8, app.name, "c6_fw_version")) {
-        module.addImport("ra8_c6proto", b.createModule(.{
+        const c6proto_mod = b.createModule(.{
+            .root_source_file = b.path("libs/fw_c6link/src/proto/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        });
+        const ra8_c6proto_mod = b.createModule(.{
             .root_source_file = b.path("libs/ra8_c6proto/src/root.zig"),
             .target = target,
             .optimize = optimize,
             .unwind_tables = .none,
-        }));
+        });
+        const rpc_types_mod = b.createModule(.{
+            .root_source_file = b.path("libs/ra8_c6proto/src/rpc_types.zig"),
+            .target = target,
+            .optimize = optimize,
+            .unwind_tables = .none,
+        });
+        ra8_c6proto_mod.addImport("c6proto", c6proto_mod);
+        ra8_c6proto_mod.addImport("rpc_types", rpc_types_mod);
+        module.addImport("ra8_c6proto", ra8_c6proto_mod);
     }
     if (std.mem.eql(u8, app.name, "fw_reader_hil")) {
         module.addImport("fw_reader", b.createModule(.{

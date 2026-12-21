@@ -2,16 +2,16 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for `priv_c6link_bare_req`: issue one of the five empty-body Wi-Fi
-//! requests through `ra8_c6proto.{schema,codec_rpc}`.
+//! requests through `c6proto.{schema,codec_rpc}`.
 
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 const bare_rpc = @import("internal/bare_rpc.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 fn cmdFor(req_id: u32) ?schema.CtrlCmd {
     return switch (req_id) {

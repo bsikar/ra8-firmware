@@ -4,14 +4,14 @@
 //! C ABI for the firmware-version query: `fw_c6link_fw_version`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const field = @import("fw_c6link_field.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 pub const Id = struct {
     pub const request: u32 = @backingInt(schema.RpcId.req_get_coprocessor_fw_version);

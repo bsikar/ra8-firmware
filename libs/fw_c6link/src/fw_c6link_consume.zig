@@ -2,17 +2,17 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! C ABI for `priv_c6link_rpc_consume`: unwrap one control-plane TLV payload,
-//! decode it on the stack via zero-allocation `ra8_c6proto.codec_rpc`, and
+//! decode it on the stack via zero-allocation `c6proto.codec_rpc`, and
 //! either satisfy the outstanding wait, dispatch an event, or count it as
 //! undecodable.
 
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const event = @import("fw_c6link_event.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = c6proto.schema;
+const codec_rpc = c6proto.codec_rpc;
 
 fn countUndecodable(link: *c.fw_c6link_t) void {
     if (link.stats) |stats| stats.*.undecodable +%= 1;

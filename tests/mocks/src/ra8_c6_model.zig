@@ -98,9 +98,9 @@ fn makeApRecord0() schema.WifiApRecord {
 
 fn makeApRecord1() schema.WifiApRecord {
     var rec: schema.WifiApRecord = .{
-        .primary = c6m.k_c6m_channel,
-        .rssi = -@as(i32, @intCast(c6m.k_c6m_rssi_mag)),
-        .authmode = @intCast(c6m.k_c6m_scan_wpa2),
+        .primary = c6m.k_c6m_scan_alt_ch,
+        .rssi = -@as(i32, @intCast(c6m.k_c6m_scan_alt_rssi)),
+        .authmode = 0,
     };
     rec.ssid.copyFrom("ra8b") catch unreachable;
     rec.bssid = makeBssid(c6m.k_c6m_scan_alt_first);
@@ -405,7 +405,7 @@ fn internalObserve(tx: [*]const u8) void {
     var proto_len: u16 = 0;
     const proto = c.priv_c6link_tlv_body(tx + hdr.offset, hdr.len, &proto_len);
     assertCond(proto != null, "priv_c6link_tlv_body");
-    const req = codec_rpc.decodeRpc(proto[0..proto_len]) catch {
+    const req = codec_rpc.decodeRpc(proto.?[0..proto_len]) catch {
         assertCond(false, "decodeRpc");
         unreachable;
     };

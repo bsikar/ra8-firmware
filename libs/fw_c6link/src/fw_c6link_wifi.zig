@@ -4,14 +4,14 @@
 //! C ABI for Wi-Fi driver lifecycle: `fw_c6link_wifi_start`,
 //! `fw_c6link_wifi_stop`, and `fw_c6link_wifi_leave`.
 
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 const wifi_init = @import("internal/wifi_init.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 pub const Id = struct {
     pub const init: u32 = @backingInt(schema.RpcId.req_wifi_init);

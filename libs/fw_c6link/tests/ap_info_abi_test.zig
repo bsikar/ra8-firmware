@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const ap_info = @import("ap_info_abi");
 const c = @import("c6link_rpc_h");
 const stub = @import("rpc_test_stub.zig");
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 comptime {
     _ = stub.exports;
 }

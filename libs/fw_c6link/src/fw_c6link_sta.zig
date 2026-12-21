@@ -5,7 +5,7 @@
 //! `fw_c6link_sta_cfg_set` and `fw_c6link_wifi_join`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
@@ -14,7 +14,7 @@ const sta_cfg = @import("internal/sta_cfg.zig");
 const sta_policy = @import("internal/sta_policy.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 pub const Id = struct {
     pub const set_config: u32 = @backingInt(schema.RpcId.req_wifi_set_config);

@@ -105,7 +105,6 @@ const standard_archive_specs = [_]ArchiveSpec{
 
 pub const ZigArchives = struct {
     /// All standard host Zig static libraries (including `fw_modem_at_test_helpers`
-    /// and the `fw_c6link_soup` vendored protobuf archive).
     standard: []const *std.Build.Step.Compile,
     /// `fw_core` freestanding primitives built with `-Dabi-prefix=ra8_`.
     core_freestanding_prefixed: *std.Build.Step.Compile,
@@ -132,7 +131,6 @@ pub const ZigArchives = struct {
     ra8_dfu_boot: *std.Build.Step.Compile,
     fw_update_bundle: *std.Build.Module,
     fw_update_pipeline: *std.Build.Module,
-    c6link_soup: *std.Build.Step.Compile,
     fw_reflow_v2: *std.Build.Step.Compile,
     fw_core_mod: *std.Build.Module,
     ra8_freestanding_prefixed_mod: *std.Build.Module,
@@ -251,7 +249,6 @@ pub const ZigArchives = struct {
             .ra8_dfu_boot = deps.get("ra8_dfu").?.artifact("ra8_dfu_boot"),
             .fw_update_bundle = fw_update_dep.module("bundle"),
             .fw_update_pipeline = fw_update_dep.module("pipeline"),
-            .c6link_soup = c6link_soup,
             .fw_reflow_v2 = deps.get("fw_reflow").?.artifact("fw_reflow_v2"),
             .fw_core_mod = deps.get("fw_core").?.module("fw_core"),
             .ra8_freestanding_prefixed_mod = core_prefixed_dep.module("ra8_freestanding"),

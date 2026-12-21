@@ -4,14 +4,14 @@
 //! C ABI for the station scan: `fw_c6link_wifi_scan`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const record = @import("fw_c6link_ap_record.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 pub const Id = struct {
     pub const start: u32 = @backingInt(schema.RpcId.req_wifi_scan_start);

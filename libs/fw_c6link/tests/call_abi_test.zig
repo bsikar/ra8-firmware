@@ -1,16 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `fw_c6link_call` encodes native `ra8_c6proto.schema.RpcMessage` into the
+//! `fw_c6link_call` encodes native `c6proto.schema.RpcMessage` into the
 //! transmit buffer via `codec_rpc`, manages the wait slot, and wipes `tx`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const call_abi = @import("call_abi");
 const c = @import("c6link_rpc_h");
 
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = c6proto.schema;
+const codec_rpc = c6proto.codec_rpc;
 
 const ok: c.ra8_err_t = 0;
 const timeout: c.ra8_err_t = 0x108;

@@ -1,16 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Decode native `ra8_c6proto.schema.RpcMessage` event announcements and emit
+//! Decode native `c6proto.schema.RpcMessage` event announcements and emit
 //! each modelled event through `priv_c6link_emit`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const field = @import("fw_c6link_field.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 fn decode(ev: *c.fw_c6link_event_t, msg: *const schema.RpcMessage) bool {
     const event = switch (msg.payload) {
@@ -57,7 +57,7 @@ pub fn dispatch(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) void {
 }
 
 /// `priv_c6link_rpc_event`: decode one announcement and emit it once.
-/// `msg_v` points to a `ra8_c6proto.schema.RpcMessage`.
+/// `msg_v` points to a `c6proto.schema.RpcMessage`.
 pub export fn priv_c6link_rpc_event(link: ?*c.fw_c6link_t, msg_v: ?*const anyopaque) callconv(.c) void {
     const handle = link orelse return;
     const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return));

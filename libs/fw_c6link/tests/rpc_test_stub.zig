@@ -2,14 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Shared codec-verifying `priv_c6link_pump` harness for `fw_c6link` ABI tests:
-//! decodes the real protobuf bytes staged in `link.tx` via `ra8_c6proto.codec_rpc`
+//! decodes the real protobuf bytes staged in `link.tx` via `c6proto.codec_rpc`
 //! and delivers scripted `schema.RpcMessage` responses to `link.wait.take`.
 
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const c = @import("c6link_rpc_h");
 
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = c6proto.schema;
+const codec_rpc = c6proto.codec_rpc;
 
 pub const tlv_hdr: u16 = 4;
 pub const ok: c.ra8_err_t = 0;

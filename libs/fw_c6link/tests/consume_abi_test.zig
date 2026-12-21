@@ -4,12 +4,12 @@
 //! `priv_c6link_rpc_consume` decodes real protobuf bytes via `codec_rpc`.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const consume_abi = @import("consume_abi");
 const c = @import("c6link_rpc_h");
 
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = c6proto.schema;
+const codec_rpc = c6proto.codec_rpc;
 
 const Seen = struct {
     envelope_ok: bool = true,

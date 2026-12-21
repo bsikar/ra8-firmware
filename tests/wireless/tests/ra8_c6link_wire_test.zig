@@ -412,7 +412,7 @@ test "c6link caps guard vectors" {
 test "c6link protobuf-c UB regression vectors" {
     const k_tag5_cont = [5]u8{ 0x88, 0x80, 0x80, 0x80, 0xC0 };
     try std.testing.expect(!try consumeWrappedProto(&k_tag5_cont));
-    try std.testing.expectError(error.TruncatedInput, ra8_c6proto.codec_rpc.decodeRpc(&k_tag5_cont));
+    try std.testing.expectError(error.UnexpectedEof, ra8_c6proto.codec_rpc.decodeRpc(&k_tag5_cont));
 
     const k_tag5_fin = [6]u8{ 0x88, 0x80, 0x80, 0x80, 0x40, 0x00 };
     _ = try consumeWrappedProto(&k_tag5_fin);

@@ -4,13 +4,13 @@
 //! C ABI for Bluetooth controller lifecycle exports over esp-hosted
 //! `Req_FeatureControl`: `fw_c6link_bt_start` and `fw_c6link_bt_stop`.
 
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
+const schema = c6proto.schema;
 
 pub const Id = struct {
     pub const req: u32 = @backingInt(schema.RpcId.req_feature_control);

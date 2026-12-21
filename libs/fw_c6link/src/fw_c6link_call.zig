@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Encode a `ra8_c6proto.schema.RpcMessage` directly into the link transmit
-//! buffer via `ra8_c6proto.codec_rpc`, arm the single wait slot, and pump
+//! Encode a `c6proto.schema.RpcMessage` directly into the link transmit
+//! buffer via `c6proto.codec_rpc`, arm the single wait slot, and pump
 //! until the response arrives or the transfer budget runs out.
 
 const std = @import("std");
-const ra8_c6proto = @import("ra8_c6proto");
+const c6proto = @import("c6proto");
 const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
-const schema = ra8_c6proto.schema;
-const codec_rpc = ra8_c6proto.codec_rpc;
+const schema = c6proto.schema;
+const codec_rpc = c6proto.codec_rpc;
 
 const header_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
 const max_payload: u16 = @intCast(c.k_ra8_c6link_max_payload);
@@ -85,7 +85,7 @@ pub fn call(
     return result;
 }
 
-/// C ABI wrapper for `call`; `req_v` points to a `ra8_c6proto.schema.RpcMessage`.
+/// C ABI wrapper for `call`; `req_v` points to a `c6proto.schema.RpcMessage`.
 pub export fn priv_c6link_rpc_call(
     link: ?*c.fw_c6link_t,
     req_v: ?*anyopaque,
