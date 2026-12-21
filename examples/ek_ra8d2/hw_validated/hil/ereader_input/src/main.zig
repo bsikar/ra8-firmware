@@ -153,7 +153,7 @@ fn setupOrHalt() void {
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) iuPanicHalt();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     iuPrint(k_msg_boot);

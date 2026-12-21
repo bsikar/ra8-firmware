@@ -161,7 +161,7 @@ fn armAdcAndTsn() u16 {
     return ra8_tsn_init(&cfg);
 }
 
-pub export fn main() void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

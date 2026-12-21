@@ -113,7 +113,7 @@ fn runChecks(out_idcode: ?*u32) u32 {
     return k_bs_checks_total;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const bringup_cfg: Ra8BoardBringupCfg = .{ .console_baud = k_bs_uart_baud };
     var bringup_out: Ra8BoardBringupOut = .{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt(s_msg_fail);

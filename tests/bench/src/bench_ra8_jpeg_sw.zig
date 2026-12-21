@@ -27,7 +27,7 @@ fn fillGradient() void {
     }
 }
 
-pub export fn main() c_int {
+pub fn main() u8 {
     var output: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);
     var output_state: c.ra8_test_output_fd_t = std.mem.zeroes(c.ra8_test_output_fd_t);
     var errors: c.ra8_test_output_t = std.mem.zeroes(c.ra8_test_output_t);

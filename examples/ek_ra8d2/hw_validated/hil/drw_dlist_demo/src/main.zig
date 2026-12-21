@@ -184,7 +184,7 @@ fn demo_report(crc: u32, match: bool) void {
     }
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     demo_setup_or_halt();
     ra8_isr_globals_enable();
 

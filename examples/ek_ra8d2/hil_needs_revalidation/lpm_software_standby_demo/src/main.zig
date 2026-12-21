@@ -114,7 +114,7 @@ fn armWake(now: *const ra8_rtc_datetime_t) ra8_err_t {
     return ra8_lpm_arm_wupen0_bits(k_ra8_lpm_wupen0_rtcalm);
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     _ = ra8_board_uart_console_write(s_lpm_swstd_boot_msg.ptr, s_lpm_swstd_boot_msg.len);

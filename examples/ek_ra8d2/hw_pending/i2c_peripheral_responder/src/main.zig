@@ -114,7 +114,7 @@ var s_ctx = RiicTargetCtx{
     .rx = .{ k_riic_target_seed_byte, 0, 0, 0, 0, 0, 0, 0 },
 };
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     riicTargetSetupOrHalt();
     ra8_isr_globals_enable();
 

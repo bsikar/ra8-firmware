@@ -83,7 +83,7 @@ fn iter() bool {
     return true;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: BringupCfg = .{
         .console_baud = k_baud,
         .leds_mask = k_ra8_board_bringup_led1,

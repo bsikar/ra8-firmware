@@ -109,7 +109,7 @@ const k_app_vt: abi.AppVtable = .{
     .on_leave = appLeave,
 };
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: abi.BringupCfg = .{ .console_baud = k_wa_uart_baud };
     var bout: abi.BringupOut = .{};
     if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) panicHalt("widget-app-hil: FAIL init\r\n");

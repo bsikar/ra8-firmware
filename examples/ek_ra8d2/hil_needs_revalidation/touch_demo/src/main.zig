@@ -98,7 +98,7 @@ fn tdSetupOrHalt() void {
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) tdPanicHalt(s_msg_fail);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     tdSetupOrHalt();
     ra8_isr_globals_enable();
     tdPrint(s_msg_boot);

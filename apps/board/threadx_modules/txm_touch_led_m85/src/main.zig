@@ -127,7 +127,7 @@ fn park() noreturn {
     while (true) asm volatile ("wfi");
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     const cfg: BringupCfg = .{
         .console_baud = baud,
         .leds_mask = led1_mask,

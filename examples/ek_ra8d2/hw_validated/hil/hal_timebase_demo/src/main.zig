@@ -114,7 +114,7 @@ fn demoEmitMeasurement(cpuclk_hz: u32) void {
     demoEmit("\r\n");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     var cpuclk0_hz: u32 = 0;
     demoSetupOrHalt(&cpuclk0_hz);
     ra8_isr_globals_enable();

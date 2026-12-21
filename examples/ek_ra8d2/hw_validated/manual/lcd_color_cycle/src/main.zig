@@ -76,7 +76,7 @@ fn bringupPanel() void {
     if (ra8_board_panel_backdrop_begin(k_bgc_red) != k_ra8_ok) panicHalt();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     bringupClocks();
     bringupPanel();
     var i: usize = 0;

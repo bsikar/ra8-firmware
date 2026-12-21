@@ -158,7 +158,7 @@ fn emit(id: u32, load_ok: bool, run_ok: bool, check: u32, pass: bool) void {
     _ = ra8_board_uart_console_flush();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     var load_ok = false;
     var run_ok = false;

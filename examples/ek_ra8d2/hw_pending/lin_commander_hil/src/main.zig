@@ -112,7 +112,7 @@ fn linHilSendFrame(id: u8) u16 {
     );
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     linHilSetupOrHalt();
     ra8_isr_globals_enable();
     _ = ra8_board_uart_console_write(k_lin_hil_banner.ptr, k_lin_hil_banner.len);

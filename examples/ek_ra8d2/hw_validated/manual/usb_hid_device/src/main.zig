@@ -415,7 +415,7 @@ fn demoPanicHalt() noreturn {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
     var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();

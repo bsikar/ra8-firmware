@@ -440,7 +440,7 @@ pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     _ = _txe_thread_create(&s_demo_thread, &s_thread_name, demoThreadEntry, 0, &s_demo_stack, @intCast(s_demo_stack.len), k_demo_app_thread_pri, k_demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     demoSetupOrHalt();
     ra8_isr_globals_enable();
     demoPrint("[tls] booting ThreadX + NetX Duo + fw_tls...\r\n");

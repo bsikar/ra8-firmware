@@ -491,7 +491,7 @@ fn dfu_setup_or_halt() void {
     dfu_route_usb_or_halt();
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     dfu_setup_or_halt();
     ra8_isr_globals_enable();
     _tx_initialize_kernel_enter();

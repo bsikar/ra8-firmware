@@ -287,7 +287,7 @@ fn demoUsbBringup() u16 {
     return ra8_usb_device_attach(k_ra8_usb_speed_fs, true);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_demo_console_baud };
     var bringup_out = Ra8BoardBringupOut{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();

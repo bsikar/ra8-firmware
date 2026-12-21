@@ -57,7 +57,7 @@ fn parkForever() noreturn {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("M85", "==== RA8D2 low-power hold-page demo ====");
     ra8_log_emit_info("M85", "Cortex-M85 primary core online");

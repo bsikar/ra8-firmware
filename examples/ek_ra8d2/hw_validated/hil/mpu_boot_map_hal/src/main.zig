@@ -104,7 +104,7 @@ fn mpuBootEmit(line: []const u8) void {
     _ = ra8_board_uart_console_flush();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("MPU_BOOT", "==== mpu_boot_map_hal: MPU boot map via ra8_mpu HAL ====");
 

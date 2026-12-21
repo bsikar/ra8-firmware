@@ -553,7 +553,7 @@ pub fn runPortableArenaAll() !void {
     if (!(stbtt_hw > 0 and stbtt_hw <= (96 * 1024))) return error.InvalidHighWater;
 }
 
-export fn main(_: c_int, _: [*]?[*:0]u8) callconv(.c) c_int {
+pub fn main() u8 {
     runPortableArenaAll() catch return 1;
     return 0;
 }

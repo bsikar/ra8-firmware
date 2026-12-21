@@ -84,7 +84,7 @@ fn detectEdge(prev: *u8) bool {
     return fell;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

@@ -78,7 +78,7 @@ fn armWake() ra8_err_t {
     return ra8_lpm_ulpt_wake_prepare(ulptIsr, null, k_ra8_isr_prio_default);
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     if (armWake() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();

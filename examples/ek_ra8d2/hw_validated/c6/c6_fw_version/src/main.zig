@@ -193,7 +193,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     c6FwverSetupOrHalt();
     ra8_isr_globals_enable();
     con.c6_fwver_print_banner(s_c6_fwver_cpuclk_hz, s_c6_fwver_pclka_hz);

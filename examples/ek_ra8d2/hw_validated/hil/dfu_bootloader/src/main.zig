@@ -516,7 +516,7 @@ fn blc_probe_decryption_key() void {
     }
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     blc_setup_or_halt();
     ra8_isr_globals_enable();
     _ = blc_print("\r\nra8d2 dfu-bootloader (immutable, 128K @ 0x02000000)\r\n");

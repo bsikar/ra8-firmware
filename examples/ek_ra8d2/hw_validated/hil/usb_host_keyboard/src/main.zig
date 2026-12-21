@@ -226,7 +226,7 @@ fn panicHalt() noreturn {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: abi.BringupCfg = .{
         .console_baud = abi.k_hid_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,

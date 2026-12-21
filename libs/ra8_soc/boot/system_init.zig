@@ -301,7 +301,7 @@ fn haltSecureClockFault() noreturn {
 
 // Public entry point
 
-fn systemInit() callconv(.c) void {
+pub fn systemInit() void {
     // Mask global IRQs so the application gets a deterministic init window.
     disableIrq();
     setVtor();
@@ -335,8 +335,4 @@ fn systemInit() callconv(.c) void {
         // Retain symbol linkability when TrustZone is compiled out.
         _ = &ra8_trustzone_init;
     }
-}
-
-comptime {
-    @export(&systemInit, .{ .name = "SystemInit" });
 }

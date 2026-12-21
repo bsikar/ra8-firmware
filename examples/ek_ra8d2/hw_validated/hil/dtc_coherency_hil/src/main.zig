@@ -204,7 +204,7 @@ fn dtc_coh_report(ok: u8) void {
     }
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     ra8_log_init();
     ra8_log_emit_info("dtc_coherency_hil", "==== dtc_coherency_hil: M85 D-cache DTC descriptor coherency ====");
 

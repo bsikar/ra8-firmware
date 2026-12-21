@@ -30,7 +30,7 @@ fn panicHalt() noreturn {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg: BringupCfg = .{
         .console_baud = k_uart_hello_baud,
         .leds_mask = k_ra8_board_bringup_led1,

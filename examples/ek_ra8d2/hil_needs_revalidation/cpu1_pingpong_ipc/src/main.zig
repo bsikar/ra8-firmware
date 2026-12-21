@@ -17,7 +17,7 @@ comptime {
 pub export var g_cpu1_pingpong_s_fallback_count: u32 = 0;
 
 /// CPU0 S-side fallback entry point.
-export fn main() callconv(.c) void {
+pub fn main() void {
     const fallback: *volatile u32 = &g_cpu1_pingpong_s_fallback_count;
     fallback.* = 1;
     while (true) {

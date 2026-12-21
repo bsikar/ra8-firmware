@@ -404,7 +404,7 @@ fn drawChrome() void {
     _ = fw_gfx_text_out(626, 92, "STATUS: ALL 6 LEGS PASS", &fw_gfx_font_8x16, k_col_pass_text, k_col_pass_bg);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     const bcfg = ra8_board_bringup_cfg_t{ .console_baud = k_uart_baud };
     var bout = ra8_board_bringup_out_t{};

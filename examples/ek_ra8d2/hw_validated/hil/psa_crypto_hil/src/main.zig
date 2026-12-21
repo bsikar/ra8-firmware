@@ -187,7 +187,7 @@ fn setupOrHalt() void {
     _ = ra8_board_uart_console_write(k_kat_diag_init_ok.ptr, k_kat_diag_init_ok.len);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

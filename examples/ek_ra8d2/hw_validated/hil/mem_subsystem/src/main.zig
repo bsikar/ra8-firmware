@@ -391,7 +391,7 @@ fn memSetupOrHalt() void {
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) memPanicHalt(k_msg_fail_init);
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     memSetupOrHalt();
     ra8_isr_globals_enable();
     memPrint(k_msg_boot);

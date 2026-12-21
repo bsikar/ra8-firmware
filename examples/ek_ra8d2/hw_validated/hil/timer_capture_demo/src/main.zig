@@ -69,7 +69,7 @@ fn oneCapture() u16 {
     return ra8_board_uart_console_write(k_eol.ptr, k_eol.len);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     while (true) {

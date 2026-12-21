@@ -93,7 +93,7 @@ fn rxCb(_: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ra8_sci_read(k_uart_irq_sci_chan, (&s_uart_irq_rx_byte)[0..1], 1);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: BringupCfg = .{};
     var bout: BringupOut = .{};
     if (ra8_board_bringup(&bcfg, &bout) != k_ra8_ok) panicHalt();

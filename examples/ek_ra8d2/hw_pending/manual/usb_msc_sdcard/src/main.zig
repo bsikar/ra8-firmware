@@ -199,7 +199,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     );
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     sdmscSetupOrHalt();
     ra8_isr_globals_enable();
     _tx_initialize_kernel_enter();

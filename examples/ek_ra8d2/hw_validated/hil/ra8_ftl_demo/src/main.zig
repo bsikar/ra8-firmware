@@ -396,7 +396,7 @@ fn demoRun() u16 {
     return k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     demoSetupOrHalt();
     _ = ra8_io_stream_uart_init(&s_uart, &s_ust, k_demo_uart_chan);

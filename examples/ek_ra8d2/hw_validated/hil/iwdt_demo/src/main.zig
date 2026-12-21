@@ -40,7 +40,7 @@ fn inWindow(counter: u16) bool {
     return counter >= k_iwdt_demo_window_low and counter <= k_iwdt_demo_window_high;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     _ = ra8_board_uart_console_write(s_msg_boot.ptr, s_msg_boot.len);

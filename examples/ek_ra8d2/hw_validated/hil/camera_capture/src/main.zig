@@ -511,7 +511,7 @@ fn runCamera() void {
     captureAndVerdict();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     if (bringup() != k_ra8_ok) {
         camPuts("cam: bringup ERROR verdict=FAIL\r\n");
         park();

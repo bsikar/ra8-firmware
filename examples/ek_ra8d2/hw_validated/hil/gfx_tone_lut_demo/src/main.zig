@@ -200,7 +200,7 @@ fn renderToneDemo() void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     bringupClocks();
     bringupDisplay();
     renderToneDemo();

@@ -248,7 +248,7 @@ fn selfcheck(crc0: *u32, crc1: *u32) bool {
     return crc0.* != crc1.*;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bcfg: abi.BringupCfg = .{ .console_baud = k_uart_baud };
     var bout: abi.BringupOut = .{};
     if (abi.ra8_board_bringup(&bcfg, &bout) != abi.k_ra8_ok) failHalt("widget-kit-demo: FAIL init\r\n");

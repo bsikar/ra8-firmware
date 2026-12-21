@@ -22,7 +22,7 @@ fn blinkPanicHalt() noreturn {
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     if (ra8_time_init(k_blink_cpu_hz_at_reset) != k_ra8_ok) blinkPanicHalt();
     if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) blinkPanicHalt();
     ra8_isr_globals_enable();

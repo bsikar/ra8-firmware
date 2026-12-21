@@ -70,7 +70,7 @@ export fn ra8_rtos_on_stkof() callconv(.c) noreturn {
     park();
 }
 
-export fn main() void {
+pub fn main() void {
     if (ra8_cgc_init() != 0) park();
     _ = ra8_board_uart_console_init(console_baud);
     say("stkof: start\r\n");
@@ -91,7 +91,7 @@ export fn main() void {
     Port.startFirstThread();
 }
 
-export fn UsageFault_Handler() callconv(.naked) void {
+pub export fn UsageFault_Handler() callconv(.naked) void {
     asm volatile (
         \\ movw  r0, #0xED28
         \\ movt  r0, #0xE000

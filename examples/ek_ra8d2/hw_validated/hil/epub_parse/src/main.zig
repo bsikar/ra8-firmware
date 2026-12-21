@@ -163,7 +163,7 @@ fn epParseOrHalt(out_crc: *u32) u16 {
     return chapters;
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     epSetupOrHalt();
     ra8_isr_globals_enable();
     epPrint(k_msg_boot);

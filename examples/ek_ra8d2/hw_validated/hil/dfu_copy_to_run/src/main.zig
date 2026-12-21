@@ -25,7 +25,7 @@ fn readLe32(bytes: *const [4]u8) u32 {
     return @bitCast(bytes.*);
 }
 
-export fn main() callconv(.c) noreturn {
+pub fn main() noreturn {
     comptime {
         if (s_payload_image.len < 2 * @sizeOf(u32)) {
             @compileError("payload image must contain at least the 2-word vector table");

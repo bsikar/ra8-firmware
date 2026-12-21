@@ -195,7 +195,7 @@ fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     return verify(out_check);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     var id: u32 = 0;
     var tflm: bool = false;

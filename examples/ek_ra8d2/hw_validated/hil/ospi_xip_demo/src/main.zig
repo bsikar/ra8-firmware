@@ -351,7 +351,7 @@ fn emitPassBanner(r: *const RunReport) void {
     _ = ra8_board_uart_console_flush();
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     var report = RunReport{ .cold = 0, .pc = 0, .mram_cyc = 0, .xip_off_cyc = 0, .xip_on_cyc = 0 };
     if (!initBoardAndOspi()) haltForever();
     if (!ensureFlashPayload(&report.cold)) haltForever();

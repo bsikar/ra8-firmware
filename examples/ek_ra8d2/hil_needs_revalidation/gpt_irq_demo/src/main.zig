@@ -83,7 +83,7 @@ fn arm() ra8_err_t {
     return ra8_gpt_start_free_run(k_gpt_irq_demo_channel, k_gpt_irq_demo_period);
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     if (arm() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();

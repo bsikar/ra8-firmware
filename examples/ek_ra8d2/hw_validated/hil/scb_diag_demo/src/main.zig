@@ -72,7 +72,7 @@ fn probeAndReport() bool {
     return err == k_ra8_ok and fs.cfsr == 0 and fs.hfsr == 0;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const cfg = ra8_board_bringup_cfg_t{ .console_baud = k_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = ra8_board_bringup_out_t{};
     if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) while (true) asm volatile ("wfi");

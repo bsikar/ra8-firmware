@@ -156,7 +156,7 @@ fn makeSynth(out: *ExcLast) void {
     out.diag.cfsr = k_fc_synth_cfsr;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     ra8_log_set_byte_sink(logSink, null);

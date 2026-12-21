@@ -479,7 +479,7 @@ fn tsnArm() u16 {
     return ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     tsnSetupOrHalt();
     ra8_isr_globals_enable();
 

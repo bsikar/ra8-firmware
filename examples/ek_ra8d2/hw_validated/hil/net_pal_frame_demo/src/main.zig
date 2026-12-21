@@ -292,7 +292,7 @@ fn internalSetup() u16 {
     return ra8_board_bringup(&cfg, &rates);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     const setup_err = internalSetup();
     _ = ra8_board_console_stream(&s_uart);

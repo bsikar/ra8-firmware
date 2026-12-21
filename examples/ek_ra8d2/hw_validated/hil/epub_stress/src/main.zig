@@ -123,7 +123,7 @@ fn estOpenOrHalt(out_chap: *u16, out_toc: *u16) void {
     out_toc.* = toc;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     estSetupOrHalt();
     ra8_isr_globals_enable();
     estPrint(k_msg_boot);

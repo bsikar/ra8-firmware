@@ -357,7 +357,7 @@ fn ezSetupScene() bool {
     return ez_scene_init(&s_scene, &cfg) == k_ra8_ok;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ezBringupClocks();
     ezPrint("ereader-zoom: boot\r\n");
     ezBringupPanel();

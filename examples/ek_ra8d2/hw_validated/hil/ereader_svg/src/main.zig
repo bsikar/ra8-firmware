@@ -92,7 +92,7 @@ fn framebufferHash() u32 {
     return hsh;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const bringup_cfg: BringupCfg = .{ .console_baud = k_es_uart_baud };
     var bringup_out: BringupOut = .{};
     if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {

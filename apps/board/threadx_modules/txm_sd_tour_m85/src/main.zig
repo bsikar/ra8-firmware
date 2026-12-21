@@ -92,7 +92,7 @@ fn park() noreturn {
     while (true) asm volatile ("wfi");
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     if (ra8_cgc_init() != 0) park();
     _ = ra8_board_uart_console_init(baud);
     var cpu_hz: u32 = 1_000_000_000;

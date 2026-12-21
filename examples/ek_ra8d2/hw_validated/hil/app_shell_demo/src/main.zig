@@ -302,7 +302,7 @@ fn banner() void {
     hilEmitPass();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     ra8_log_init();
     ra8_log_emit_info("app_shell", "boot");
 

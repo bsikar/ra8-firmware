@@ -40,7 +40,7 @@ fn waitForPong(shared: *const volatile Cpu1PingpongShared, target: u32) bool {
     return false;
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     const shared = sharedBlock();
     shared.ping_seq = 0;
     shared.pong_seq = 0;

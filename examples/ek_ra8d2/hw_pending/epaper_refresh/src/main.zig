@@ -409,7 +409,7 @@ fn epRunRefreshCycle(disp: *const anyopaque, full_err: *c_int, part_err: *c_int)
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     epBringupCore(&pclka_hz);
     ra8_isr_globals_enable();

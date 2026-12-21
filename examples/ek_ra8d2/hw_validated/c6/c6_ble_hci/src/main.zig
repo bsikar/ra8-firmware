@@ -202,7 +202,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
     }
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     console.c6_ble_print_banner(s_cpuclk_hz, s_pclka_hz);

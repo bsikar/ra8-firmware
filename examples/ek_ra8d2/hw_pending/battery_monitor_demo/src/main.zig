@@ -172,7 +172,7 @@ fn readOrHalt(out_soc: *u8, out_chg: *u8) void {
     out_chg.* = if (st.charging) 1 else 0;
 }
 
-pub export fn main() void {
+pub fn main() void {
     const pclka_hz = setupOrHalt();
     ra8_isr_globals_enable();
     printSlice("battery-monitor: boot\r\n");

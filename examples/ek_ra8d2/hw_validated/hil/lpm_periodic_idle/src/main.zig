@@ -91,7 +91,7 @@ fn doWork() ra8_err_t {
     return ra8_board_uart_console_flush();
 }
 
-pub export fn main() callconv(.c) c_int {
+pub fn main() void {
     setupOrHalt();
     if (armWake() != k_ra8_ok) panicHalt();
     ra8_isr_globals_enable();

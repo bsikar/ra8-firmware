@@ -529,7 +529,7 @@ fn shRun() noreturn {
     }
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     book.comicOpenHook = comic.shComicOpen;
     book.comicCloseHook = comic.shComicClose;
     book.decodeCoverHook = shelf.shDecodeCover;

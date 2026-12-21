@@ -135,7 +135,7 @@ fn setupOrHalt() void {
     if (ra8_sdramc_init() != k_ra8_ok) rcPanicHalt(s_msg_fail);
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     rcPrint(s_msg_boot);

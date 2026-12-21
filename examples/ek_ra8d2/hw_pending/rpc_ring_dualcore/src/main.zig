@@ -212,7 +212,7 @@ fn run(ctrl: *volatile shared.Control) bool {
     return node.svc.calls == 2 and ctrl.m33_round1_calls == 1 and ctrl.m33_round2_calls == 1;
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     if (ra8_cgc_init() != ok) park();
     const console = ra8_board_uart_console_init(baud) == ok;
     const passed = run(shared.control());

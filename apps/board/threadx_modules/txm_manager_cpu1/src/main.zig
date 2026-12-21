@@ -45,7 +45,7 @@ fn park() noreturn {
     while (true) asm volatile ("wfi");
 }
 
-export fn main() callconv(.c) c_int {
+pub fn main() void {
     const block = shared.block();
     block.* = .{ .signature = 0, .failed_step = shared.Step.none, .result = 0, .module_runs = 0 };
     asm volatile ("dsb" ::: .{ .memory = true });

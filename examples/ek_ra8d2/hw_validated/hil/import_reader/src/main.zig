@@ -696,7 +696,7 @@ fn impRun(mount: *FsMount) void {
     if (impWalkBook(cache_len) != k_ra8_ok) impPanic("book walk");
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     var pclka_hz: u32 = 0;
     impSetupOrHalt(&pclka_hz);
     ra8_isr_globals_enable();

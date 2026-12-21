@@ -53,7 +53,7 @@ fn armSwitchIrq() u16 {
     return ra8_icu_configure_irq_pin(k_kint_demo_irq_channel, &cfg);
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
     if (armSwitchIrq() != k_ra8_ok) panicHalt();

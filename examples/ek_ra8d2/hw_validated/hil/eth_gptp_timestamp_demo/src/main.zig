@@ -172,7 +172,7 @@ fn armGptp() u16 {
     return ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
 }
 
-pub export fn main() void {
+pub fn main() void {
     setupOrHalt();
     ra8_isr_globals_enable();
 

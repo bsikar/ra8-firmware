@@ -182,7 +182,7 @@ fn setupOrHalt() u32 {
     return out.pclka_hz;
 }
 
-export fn main() callconv(.c) void {
+pub fn main() void {
     const pclka_hz = setupOrHalt();
     ra8_isr_globals_enable();
     iicPrint(k_msg_boot);

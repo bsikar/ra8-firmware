@@ -356,7 +356,7 @@ fn emitReport(rep: *const Report) void {
     _ = ra8_board_uart_console_flush();
 }
 
-pub export fn main() callconv(.c) void {
+pub fn main() void {
     setupOrHalt();
 
     var report: Report = .{};
