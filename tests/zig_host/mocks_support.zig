@@ -54,7 +54,7 @@ fn mocksSrcApiModule(
     const common_mod = createHalMocksApiModule(b, target, optimize);
     const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
     const rpc_types_mod = b.createModule(.{
-        .root_source_file = c6proto.path("src/rpc_compat_types.zig"),
+        .root_source_file = c6proto.path("src/rpc_types.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -65,7 +65,7 @@ fn mocksSrcApiModule(
     });
     compat_mod.addImport("hal_mocks_api", common_mod);
     compat_mod.addImport("soc_ra8", soc_ra8_mod);
-    compat_mod.addImport("rpc_compat_types", rpc_types_mod);
+    compat_mod.addImport("rpc_types", rpc_types_mod);
     return compat_mod;
 }
 

@@ -614,23 +614,6 @@ pub const ra8_webp_arena_t = fw_imgdec_scratch_t;
 pub extern fn ra8_img_arena_bind(arena: ?*ra8_img_arena_t) callconv(.c) void;
 pub extern fn ra8_img_arena_unbind() callconv(.c) void;
 
-pub extern fn stbi_info_from_memory(
-    buffer: [*c]const u8,
-    len: c_int,
-    x: ?*c_int,
-    y: ?*c_int,
-    comp: ?*c_int,
-) callconv(.c) c_int;
-pub extern fn stbi_load_from_memory(
-    buffer: [*c]const u8,
-    len: c_int,
-    x: ?*c_int,
-    y: ?*c_int,
-    channels_in_file: ?*c_int,
-    desired_channels: c_int,
-) callconv(.c) [*c]u8;
-pub extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
-
 pub extern fn fw_webp_get_info(
     data: [*c]const u8,
     size: usize,
@@ -684,33 +667,33 @@ pub extern fn ra8_stbtt_sfnt_dir_in_bounds(
     len: usize,
     fontstart: u32,
 ) callconv(.c) bool;
-pub extern fn stbtt_GetFontOffsetForIndex(data: [*c]const u8, index: c_int) callconv(.c) c_int;
-pub extern fn stbtt_InitFont(
+pub extern fn fw_ttf_get_font_offset(data: [*c]const u8, index: i32) callconv(.c) i32;
+pub extern fn fw_ttf_init_font(
     info: ?*stbtt_fontinfo,
     data: [*c]const u8,
-    data_size: c_int,
-    offset: c_int,
-) callconv(.c) c_int;
-pub extern fn stbtt_ScaleForPixelHeight(info: ?*const stbtt_fontinfo, pixels: f32) callconv(.c) f32;
-pub extern fn stbtt_GetCodepointBitmapBox(
+    data_size: i32,
+    offset: i32,
+) callconv(.c) i32;
+pub extern fn fw_ttf_scale_for_pixel_height(info: ?*const stbtt_fontinfo, pixels: f32) callconv(.c) f32;
+pub extern fn fw_ttf_get_codepoint_bitmap_box(
     font: ?*const stbtt_fontinfo,
-    codepoint: c_int,
+    codepoint: i32,
     scale_x: f32,
     scale_y: f32,
-    ix0: ?*c_int,
-    iy0: ?*c_int,
-    ix1: ?*c_int,
-    iy1: ?*c_int,
+    ix0: ?*i32,
+    iy0: ?*i32,
+    ix1: ?*i32,
+    iy1: ?*i32,
 ) callconv(.c) void;
-pub extern fn stbtt_MakeCodepointBitmap(
+pub extern fn fw_ttf_make_codepoint_bitmap(
     info: ?*const stbtt_fontinfo,
     output: [*c]u8,
-    out_w: c_int,
-    out_h: c_int,
-    out_stride: c_int,
+    out_w: i32,
+    out_h: i32,
+    out_stride: i32,
     scale_x: f32,
     scale_y: f32,
-    codepoint: c_int,
+    codepoint: i32,
 ) callconv(.c) void;
 
 // ---- apps/shared_libs/fw_comic/inc/fw_rar.h & fw_rar5.h --------------------

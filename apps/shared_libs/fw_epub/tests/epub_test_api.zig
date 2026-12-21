@@ -155,8 +155,8 @@ pub const stbtt_fontinfo = extern struct {
     indexToLocFormat: c_int = 0,
     _bufs: [128]u8 = @splat(0),
 };
-pub extern fn stbtt_InitFont(info: ?*stbtt_fontinfo, data: ?[*]const u8, data_size: c_int, offset: c_int) callconv(.c) c_int;
-pub extern fn stbtt_FindGlyphIndex(info: ?*const stbtt_fontinfo, unicode_codepoint: c_int) callconv(.c) c_int;
+pub extern fn fw_ttf_init_font(info: ?*stbtt_fontinfo, data: ?[*]const u8, data_size: i32, offset: i32) callconv(.c) i32;
+pub extern fn fw_ttf_find_glyph_index(info: ?*const stbtt_fontinfo, unicode_codepoint: i32) callconv(.c) i32;
 
 // ---- miniz C-ABI (fw_deflate_miniz) ----------------------------------------
 pub const mz_bool = c_int;

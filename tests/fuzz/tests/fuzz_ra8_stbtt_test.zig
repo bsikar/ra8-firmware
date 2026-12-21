@@ -24,25 +24,25 @@ fn fuzzOne(data: []const u8) void {
     fuzz_common.installLogSink();
     if (data.len == 0 or data.len > max_input) return;
 
-    const offset = c.stbtt_GetFontOffsetForIndex(data.ptr, 0);
+    const offset = c.fw_ttf_get_font_offset(data.ptr, 0);
     if (offset < 0) return;
     if (!c.ra8_stbtt_sfnt_dir_in_bounds(data.ptr, data.len, @intCast(offset))) return;
 
     var font: c.stbtt_fontinfo = undefined;
-    if (c.stbtt_InitFont(&font, data.ptr, @intCast(data.len), offset) == 0) return;
+    if (c.fw_ttf_init_font(&font, data.ptr, @intCast(data.len), offset) == 0) return;
 
-    const scale = c.stbtt_ScaleForPixelHeight(&font, ttf_px);
+    const scale = c.fw_ttf_scale_for_pixel_height(&font, ttf_px);
     for (s_codepoints) |cp| {
-        var x0: c_int = 0;
-        var y0: c_int = 0;
-        var x1: c_int = 0;
-        var y1: c_int = 0;
-        c.stbtt_GetCodepointBitmapBox(&font, cp, scale, scale, &x0, &y0, &x1, &y1);
+        var x0: i32 = 0;
+        var y0: i32 = 0;
+        var x1: i32 = 0;
+        var y1: i32 = 0;
+        c.fw_ttf_get_codepoint_bitmap_box(&font, cp, scale, scale, &x0, &y0, &x1, &y1);
         const w = @as(i64, x1) - @as(i64, x0);
         const h = @as(i64, y1) - @as(i64, y0);
         if (w <= 0 or h <= 0 or w > glyph_max_dim or h > glyph_max_dim) continue;
         if (@as(usize, @intCast(w)) * @as(usize, @intCast(h)) > s_bitmap.len) continue;
-        c.stbtt_MakeCodepointBitmap(
+        c.fw_ttf_make_codepoint_bitmap(
             &font,
             &s_bitmap,
             @intCast(w),

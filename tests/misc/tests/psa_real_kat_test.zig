@@ -18,21 +18,21 @@ fn unhex(hex: []const u8, out: []u8) !void {
 }
 
 test "psa real kat: sha256 fips 180-4" {
-    try std.testing.expectEqual(c.PSA_SUCCESS, c.psa_crypto_init());
+    try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_crypto_init());
 
     var want: [32]u8 = undefined;
     try unhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", &want);
     var got: [32]u8 = undefined;
     var got_len: usize = 0;
     const msg = "abc";
-    const st = c.psa_hash_compute(c.PSA_ALG_SHA_256, msg.ptr, msg.len, &got, got.len, &got_len);
+    const st = c.fw_tls_hash_compute(c.PSA_ALG_SHA_256, msg.ptr, msg.len, &got, got.len, &got_len);
     try std.testing.expectEqual(c.PSA_SUCCESS, st);
     try std.testing.expectEqual(@as(usize, 32), got_len);
     try std.testing.expectEqualSlices(u8, &want, &got);
 }
 
 test "psa real kat: aes-128-gcm test case 3" {
-    try std.testing.expectEqual(c.PSA_SUCCESS, c.psa_crypto_init());
+    try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_crypto_init());
 
     var key: [16]u8 = undefined;
     try unhex("feffe9928665731c6d6a8f9467308308", &key);
@@ -51,19 +51,19 @@ test "psa real kat: aes-128-gcm test case 3" {
         &want_ct,
     );
 
-    var attr = c.psa_key_attributes_init();
-    c.psa_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_ENCRYPT | c.PSA_KEY_USAGE_DECRYPT);
-    c.psa_set_key_algorithm(&attr, c.PSA_ALG_GCM);
-    c.psa_set_key_type(&attr, c.PSA_KEY_TYPE_AES);
+    var attr = c.fw_tls_key_attributes_init();
+    c.fw_tls_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_ENCRYPT | c.PSA_KEY_USAGE_DECRYPT);
+    c.fw_tls_set_key_algorithm(&attr, c.PSA_ALG_GCM);
+    c.fw_tls_set_key_type(&attr, c.PSA_KEY_TYPE_AES);
     var kid: c.psa_key_id_t = 0;
-    try std.testing.expectEqual(c.PSA_SUCCESS, c.psa_import_key(&attr, &key, key.len, &kid));
-    defer _ = c.psa_destroy_key(kid);
+    try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_key_import(&attr, &key, key.len, &kid));
+    defer _ = c.fw_tls_key_destroy(kid);
 
     var ct: [k_t_kat_ct_len]u8 = undefined;
     var ct_len: usize = 0;
     try std.testing.expectEqual(
         c.PSA_SUCCESS,
-        c.psa_aead_encrypt(kid, c.PSA_ALG_GCM, &nonce, nonce.len, null, 0, &pt, pt.len, &ct, ct.len, &ct_len),
+        c.fw_tls_aead_encrypt(kid, c.PSA_ALG_GCM, &nonce, nonce.len, null, 0, &pt, pt.len, &ct, ct.len, &ct_len),
     );
     try std.testing.expectEqual(k_t_kat_ct_len, ct_len);
     try std.testing.expectEqualSlices(u8, &want_ct, &ct);
@@ -72,7 +72,7 @@ test "psa real kat: aes-128-gcm test case 3" {
     var dec_len: usize = 0;
     try std.testing.expectEqual(
         c.PSA_SUCCESS,
-        c.psa_aead_decrypt(
+        c.fw_tls_aead_decrypt(
             kid,
             c.PSA_ALG_GCM,
             &nonce,
@@ -91,7 +91,7 @@ test "psa real kat: aes-128-gcm test case 3" {
 }
 
 test "psa real kat: ecdsa-p256 sha-256 rfc 6979 a.2.5" {
-    try std.testing.expectEqual(c.PSA_SUCCESS, c.psa_crypto_init());
+    try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_crypto_init());
 
     var pub_key: [k_t_kat_pub_len]u8 = undefined;
     pub_key[0] = 0x04;
@@ -110,25 +110,25 @@ test "psa real kat: ecdsa-p256 sha-256 rfc 6979 a.2.5" {
     const sample = "sample";
     try std.testing.expectEqual(
         c.PSA_SUCCESS,
-        c.psa_hash_compute(c.PSA_ALG_SHA_256, sample.ptr, sample.len, &hash, hash.len, &hl),
+        c.fw_tls_hash_compute(c.PSA_ALG_SHA_256, sample.ptr, sample.len, &hash, hash.len, &hl),
     );
 
-    var attr = c.psa_key_attributes_init();
-    c.psa_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_VERIFY_HASH);
-    c.psa_set_key_algorithm(&attr, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256));
-    c.psa_set_key_type(&attr, c.PSA_KEY_TYPE_ECC_PUBLIC_KEY(c.PSA_ECC_FAMILY_SECP_R1));
+    var attr = c.fw_tls_key_attributes_init();
+    c.fw_tls_set_key_usage_flags(&attr, c.PSA_KEY_USAGE_VERIFY_HASH);
+    c.fw_tls_set_key_algorithm(&attr, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256));
+    c.fw_tls_set_key_type(&attr, c.PSA_KEY_TYPE_ECC_PUBLIC_KEY(c.PSA_ECC_FAMILY_SECP_R1));
     var kid: c.psa_key_id_t = 0;
-    try std.testing.expectEqual(c.PSA_SUCCESS, c.psa_import_key(&attr, &pub_key, pub_key.len, &kid));
-    defer _ = c.psa_destroy_key(kid);
+    try std.testing.expectEqual(c.PSA_SUCCESS, c.fw_tls_key_import(&attr, &pub_key, pub_key.len, &kid));
+    defer _ = c.fw_tls_key_destroy(kid);
 
     try std.testing.expectEqual(
         c.PSA_SUCCESS,
-        c.psa_verify_hash(kid, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256), &hash, hash.len, &sig, sig.len),
+        c.fw_tls_verify_hash(kid, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256), &hash, hash.len, &sig, sig.len),
     );
 
     sig[0] ^= 0x01;
     try std.testing.expectEqual(
         c.PSA_ERROR_INVALID_SIGNATURE,
-        c.psa_verify_hash(kid, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256), &hash, hash.len, &sig, sig.len),
+        c.fw_tls_verify_hash(kid, c.PSA_ALG_ECDSA(c.PSA_ALG_SHA_256), &hash, hash.len, &sig, sig.len),
     );
 }

@@ -1833,13 +1833,13 @@ pub const mz_zip_archive_file_stat = extern struct {
     m_time: c_long = 0,
 };
 
-pub extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
-pub extern fn mz_zip_reader_init_mem(pZip: [*c]mz_zip_archive, pMem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) mz_bool;
-pub extern fn mz_zip_reader_end(pZip: [*c]mz_zip_archive) callconv(.c) mz_bool;
-pub extern fn mz_zip_writer_init_heap(pZip: [*c]mz_zip_archive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) mz_bool;
-pub extern fn mz_zip_writer_add_mem(pZip: [*c]mz_zip_archive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: mz_uint) callconv(.c) mz_bool;
-pub extern fn mz_zip_writer_finalize_heap_archive(pZip: [*c]mz_zip_archive, ppBuf: [*c]?*anyopaque, pSize: [*c]usize) callconv(.c) mz_bool;
-pub extern fn mz_zip_writer_end(pZip: [*c]mz_zip_archive) callconv(.c) mz_bool;
+pub extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
+pub extern fn fw_zip_reader_init_mem(pZip: [*c]mz_zip_archive, pMem: ?*const anyopaque, size: usize, flags: u32) callconv(.c) mz_bool;
+pub extern fn fw_zip_reader_end(pZip: [*c]mz_zip_archive) callconv(.c) mz_bool;
+pub extern fn fw_zip_writer_init_heap(pZip: [*c]mz_zip_archive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) mz_bool;
+pub extern fn fw_zip_writer_add_mem(pZip: [*c]mz_zip_archive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: mz_uint) callconv(.c) mz_bool;
+pub extern fn fw_zip_writer_finalize_heap_archive(pZip: [*c]mz_zip_archive, ppBuf: [*c]?*anyopaque, pSize: [*c]usize) callconv(.c) mz_bool;
+pub extern fn fw_zip_writer_end(pZip: [*c]mz_zip_archive) callconv(.c) mz_bool;
 
 // ABI layout assertions
 comptime {

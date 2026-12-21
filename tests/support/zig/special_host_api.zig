@@ -249,7 +249,7 @@ pub extern fn ra8_io_vfs_init() callconv(.c) ra8_err_t;
 pub extern fn ra8_io_vfs_mount(name: [*c]const u8, mount: ?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_io_vfs_unmount(name: [*c]const u8) callconv(.c) ra8_err_t;
 
-// ---- PSA Crypto (implemented by fw_tls_compat) -----------------------------
+// ---- PSA Crypto (implemented by fw_tls_crypto) -----------------------------
 pub const psa_status_t = i32;
 pub const psa_key_id_t = u32;
 pub const psa_key_type_t = u16;
@@ -289,17 +289,17 @@ pub const PSA_KEY_USAGE_ENCRYPT: psa_key_usage_t = 0x00000100;
 pub const PSA_KEY_USAGE_DECRYPT: psa_key_usage_t = 0x00000200;
 pub const PSA_KEY_USAGE_VERIFY_HASH: psa_key_usage_t = 0x00002000;
 
-pub extern fn psa_crypto_init() callconv(.c) psa_status_t;
-pub extern fn psa_key_attributes_init() callconv(.c) psa_key_attributes_t;
-pub extern fn psa_set_key_type(attributes: *psa_key_attributes_t, key_type: psa_key_type_t) callconv(.c) void;
-pub extern fn psa_set_key_algorithm(attributes: *psa_key_attributes_t, alg: psa_algorithm_t) callconv(.c) void;
-pub extern fn psa_set_key_usage_flags(attributes: *psa_key_attributes_t, usage_flags: psa_key_usage_t) callconv(.c) void;
-pub extern fn psa_import_key(attributes: *const psa_key_attributes_t, data: [*]const u8, data_length: usize, key: *psa_key_id_t) callconv(.c) psa_status_t;
-pub extern fn psa_destroy_key(key: psa_key_id_t) callconv(.c) psa_status_t;
-pub extern fn psa_hash_compute(alg: psa_algorithm_t, input: [*]const u8, input_length: usize, hash: [*]u8, hash_size: usize, hash_length: *usize) callconv(.c) psa_status_t;
-pub extern fn psa_verify_hash(key: psa_key_id_t, alg: psa_algorithm_t, hash: [*]const u8, hash_length: usize, signature: [*]const u8, signature_length: usize) callconv(.c) psa_status_t;
-pub extern fn psa_aead_encrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) psa_status_t;
-pub extern fn psa_aead_decrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) psa_status_t;
+pub extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
+pub extern fn fw_tls_key_attributes_init() callconv(.c) psa_key_attributes_t;
+pub extern fn fw_tls_set_key_type(attributes: *psa_key_attributes_t, key_type: psa_key_type_t) callconv(.c) void;
+pub extern fn fw_tls_set_key_algorithm(attributes: *psa_key_attributes_t, alg: psa_algorithm_t) callconv(.c) void;
+pub extern fn fw_tls_set_key_usage_flags(attributes: *psa_key_attributes_t, usage_flags: psa_key_usage_t) callconv(.c) void;
+pub extern fn fw_tls_key_import(attributes: *const psa_key_attributes_t, data: [*]const u8, data_length: usize, key: *psa_key_id_t) callconv(.c) psa_status_t;
+pub extern fn fw_tls_key_destroy(key: psa_key_id_t) callconv(.c) psa_status_t;
+pub extern fn fw_tls_hash_compute(alg: psa_algorithm_t, input: [*]const u8, input_length: usize, hash: [*]u8, hash_size: usize, hash_length: *usize) callconv(.c) psa_status_t;
+pub extern fn fw_tls_verify_hash(key: psa_key_id_t, alg: psa_algorithm_t, hash: [*]const u8, hash_length: usize, signature: [*]const u8, signature_length: usize) callconv(.c) psa_status_t;
+pub extern fn fw_tls_aead_encrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) psa_status_t;
+pub extern fn fw_tls_aead_decrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) psa_status_t;
 
 // ---- NPU registers (soc_ra8.npu) & HAL/loader/blob -------------------------
 pub const k_ra8_mem_mram_base: u32 = 0x0200_0000;
@@ -537,15 +537,15 @@ pub const LX_NOR_FLASH = extern struct {
     _tail: if (@sizeOf(ULONG) == 8) [64]u64 else [79]u32 = @splat(0),
 };
 
-pub extern fn _lx_nor_flash_initialize() callconv(.c) UINT;
-pub extern fn _lx_nor_flash_format(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn, extended_info: ?*anyopaque) callconv(.c) UINT;
-pub extern fn _lx_nor_flash_open(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn) callconv(.c) UINT;
-pub extern fn _lx_nor_flash_close(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
+pub extern fn fw_wl_nor_initialize() callconv(.c) UINT;
+pub extern fn fw_wl_nor_format(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn, extended_info: ?*anyopaque) callconv(.c) UINT;
+pub extern fn fw_wl_nor_open(nor_flash: ?*LX_NOR_FLASH, name: [*c]u8, driver_init: ?LxInitFn) callconv(.c) UINT;
+pub extern fn fw_wl_nor_close(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;
 
-pub const lx_nor_flash_initialize = _lx_nor_flash_initialize;
-pub const lx_nor_flash_format = _lx_nor_flash_format;
-pub const lx_nor_flash_open = _lx_nor_flash_open;
-pub const lx_nor_flash_close = _lx_nor_flash_close;
+pub const lx_nor_flash_initialize = fw_wl_nor_initialize;
+pub const lx_nor_flash_format = fw_wl_nor_format;
+pub const lx_nor_flash_open = fw_wl_nor_open;
+pub const lx_nor_flash_close = fw_wl_nor_close;
 
 pub extern fn lx_fs_backend_bind(nor_flash: ?*LX_NOR_FLASH, out: ?*ra8_fs_backend_t) callconv(.c) ra8_err_t;
 pub extern fn lx_nor_fake_ram_init(nor_flash: ?*LX_NOR_FLASH) callconv(.c) UINT;

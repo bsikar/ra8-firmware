@@ -52,7 +52,7 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_ra8_canfd", .root_source = "fuzz/tests/fuzz_ra8_canfd_test.zig" },
     .{ .name = "fuzz_ra8_etha", .root_source = "fuzz/tests/fuzz_ra8_etha_test.zig" },
     .{ .name = "fuzz_ra8_fs_fat", .root_source = "fuzz/tests/fuzz_ra8_fs_fat_test.zig" },
-    .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image_test.zig" },
+    .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image_test.zig", .kind = .fw_imgdec_codec_native },
     .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt_test.zig" },
     .{ .name = "fuzz_ra8_rar", .root_source = "fuzz/tests/fuzz_ra8_rar_test.zig" },
     .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp_test.zig" },

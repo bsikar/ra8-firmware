@@ -267,13 +267,13 @@ pub const mz_zip_archive = extern struct {
     m_pState: ?*anyopaque = null,
 };
 
-pub extern fn mz_zip_writer_init_heap(
+pub extern fn fw_zip_writer_init_heap(
     pZip: ?*mz_zip_archive,
     size_to_reserve_at_beginning: usize,
     initial_allocation_size: usize,
 ) callconv(.c) mz_bool;
 
-pub extern fn mz_zip_writer_add_mem(
+pub extern fn fw_zip_writer_add_mem(
     pZip: ?*mz_zip_archive,
     pArchive_name: ?[*:0]const u8,
     pBuf: ?*const anyopaque,
@@ -281,10 +281,10 @@ pub extern fn mz_zip_writer_add_mem(
     level_and_flags: mz_uint,
 ) callconv(.c) mz_bool;
 
-pub extern fn mz_zip_writer_finalize_heap_archive(
+pub extern fn fw_zip_writer_finalize_heap_archive(
     pZip: ?*mz_zip_archive,
     ppBuf: ?*?*anyopaque,
     pSize: ?*usize,
 ) callconv(.c) mz_bool;
 
-pub extern fn mz_zip_writer_end(pZip: ?*mz_zip_archive) callconv(.c) mz_bool;
+pub extern fn fw_zip_writer_end(pZip: ?*mz_zip_archive) callconv(.c) mz_bool;
