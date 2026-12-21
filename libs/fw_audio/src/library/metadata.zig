@@ -115,9 +115,8 @@ pub const CoverArtRef = struct {
     pub fn bytes(self: *const CoverArtRef, source: []const u8) ?[]const u8 {
         if (!self.present) return null;
         const start: usize = self.offset;
-        const end: usize = start + self.length;
-        if (end > source.len) return null;
-        return source[start..end];
+        if (start > source.len or self.length > source.len - start) return null;
+        return source[start .. start + self.length];
     }
 };
 
@@ -204,7 +203,7 @@ pub fn extract(data: []const u8, out: *TrackMeta) ParseError!void {
 pub fn parseVorbisComment(data: []const u8, out: *TrackMeta) ParseError!void {
     if (data.len < 8) return error.Truncated;
     const vendor_len: usize = std.mem.readInt(u32, data[0..4], .little);
-    if (4 + vendor_len + 4 > data.len) return error.Truncated;
+    if (vendor_len > data.len - 8) return error.Truncated;
     var pos: usize = 4 + vendor_len;
     const count: usize = std.mem.readInt(u32, data[pos .. pos + 4][0..4], .little);
     pos += 4;
@@ -216,7 +215,7 @@ pub fn parseVorbisComment(data: []const u8, out: *TrackMeta) ParseError!void {
         if (pos + 4 > data.len) return error.Truncated;
         const entry_len: usize = std.mem.readInt(u32, data[pos .. pos + 4][0..4], .little);
         pos += 4;
-        if (pos + entry_len > data.len) return error.Truncated;
+        if (entry_len > data.len - pos) return error.Truncated;
         const entry = data[pos .. pos + entry_len];
         pos += entry_len;
         if (std.mem.indexOfScalar(u8, entry, '=')) |eq| {

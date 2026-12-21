@@ -119,8 +119,9 @@ pub fn parseId3v2(data: []const u8) LosslessError!Id3v2Tags {
             readSyncsafeU32(data[pos..][0..4]) catch return error.InvalidHeader
         else
             try common.readBeU32(data, pos);
-        const skip: usize = if (major == 4) ext_size else ext_size + 4;
-        if (skip > total_len - pos) return error.UnexpectedEof;
+        const extra: usize = if (major == 4) 0 else 4;
+        if (ext_size > total_len - pos or extra > (total_len - pos) - ext_size) return error.UnexpectedEof;
+        const skip: usize = @as(usize, ext_size) + extra;
         pos += skip;
     }
 
@@ -181,12 +182,15 @@ fn parseApicFrame(body: []const u8, tags: *Id3v2Tags) void {
     var desc_pos = pic_type_pos + 1;
     if (desc_pos >= body.len) return;
     if (encoding == 1 or encoding == 2) {
+        var found_end = false;
         while (desc_pos + 1 < body.len) : (desc_pos += 2) {
             if (body[desc_pos] == 0 and body[desc_pos + 1] == 0) {
                 desc_pos += 2;
+                found_end = true;
                 break;
             }
         }
+        if (!found_end) return;
     } else {
         const nul = std.mem.indexOfScalarPos(u8, body, desc_pos, 0) orelse return;
         desc_pos = nul + 1;
@@ -403,10 +407,10 @@ fn parseDff(data: []const u8) LosslessError!DsdInfo {
                 const s_len: usize = @intCast(ssize);
                 if (std.mem.eql(u8, sid, "DIAR") and s_len >= 4) {
                     const tlen = try common.readBeU32(data, p);
-                    if (4 + tlen <= s_len) diin_artist = data[p + 4 .. p + 4 + tlen];
+                    if (tlen <= s_len - 4) diin_artist = data[p + 4 .. p + 4 + tlen];
                 } else if (std.mem.eql(u8, sid, "DITI") and s_len >= 4) {
                     const tlen = try common.readBeU32(data, p);
-                    if (4 + tlen <= s_len) diin_title = data[p + 4 .. p + 4 + tlen];
+                    if (tlen <= s_len - 4) diin_title = data[p + 4 .. p + 4 + tlen];
                 }
                 p += s_len;
                 if ((s_len & 1) != 0 and p < cend) p += 1;

@@ -28,12 +28,20 @@ pub const QuantParams = struct {
 
     pub fn scaleAt(self: QuantParams, ch: usize) f32 {
         if (self.scales.len == 0) return 1.0;
-        return if (self.scales.len == 1) self.scales[0] else self.scales[ch];
+        if (self.scales.len == 1) return self.scales[0];
+        return if (ch < self.scales.len) self.scales[ch] else 1.0;
     }
 
     pub fn zeroPointAt(self: QuantParams, ch: usize) i32 {
         if (self.zero_points.len == 0) return 0;
-        return if (self.zero_points.len == 1) self.zero_points[0] else self.zero_points[ch];
+        if (self.zero_points.len == 1) return self.zero_points[0];
+        return if (ch < self.zero_points.len) self.zero_points[ch] else 0;
+    }
+
+    pub fn validForChannels(self: QuantParams, out_c: usize) bool {
+        const s_ok = self.scales.len == 0 or self.scales.len == 1 or self.scales.len >= out_c;
+        const z_ok = self.zero_points.len == 0 or self.zero_points.len == 1 or self.zero_points.len >= out_c;
+        return s_ok and z_ok;
     }
 };
 
@@ -359,7 +367,7 @@ pub fn softmax(
     beta: f32,
 ) Error!void {
     if (depth == 0) return error.InvalidShape;
-    if (in_scale <= 0.0 or out_scale <= 0.0 or beta < 0.0) return error.InvalidQuantization;
+    if (!std.math.isFinite(in_scale) or !std.math.isFinite(out_scale) or !std.math.isFinite(beta) or in_scale <= 0.0 or out_scale <= 0.0 or beta < 0.0) return error.InvalidQuantization;
     const total = std.math.mul(usize, outer_size, depth) catch return error.InvalidShape;
     if (input.len < total or output.len < total) return error.BufferTooSmall;
 
@@ -385,7 +393,13 @@ pub fn softmax(
             const diff = @as(f64, @floatFromInt(@as(i32, input[base + c]) - max_q));
             const prob = @exp(diff * scale_beta) * inv_sum;
             const q_real = @round(prob * inv_out_scale);
-            const q_int: i32 = @as(i32, @intFromFloat(q_real)) +| out_zp;
+            const q_base: i32 = if (!std.math.isFinite(q_real) or q_real <= @as(f64, @floatFromInt(std.math.minInt(i32))))
+                std.math.minInt(i32)
+            else if (q_real >= @as(f64, @floatFromInt(std.math.maxInt(i32))))
+                std.math.maxInt(i32)
+            else
+                @intFromFloat(q_real);
+            const q_int: i32 = q_base +| out_zp;
             output[base + c] = @intCast(std.math.clamp(q_int, qmin, qmax));
         }
     }
