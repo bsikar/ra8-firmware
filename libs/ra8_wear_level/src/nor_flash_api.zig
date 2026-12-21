@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! LevelX NOR C-ABI compatibility layer (`_lx_nor_flash_*`) backed directly by
+//! Native NOR flash wear-leveling entry points (`fw_wl_nor_*`) backed directly by
 //! first-party `ra8_wear_level.NorStore`. Zero heap allocation.
 
 const std = @import("std");
@@ -197,11 +197,11 @@ fn mapErr(err: lx.Error) UINT {
     };
 }
 
-export fn _lx_nor_flash_initialize() callconv(.c) UINT {
+export fn fw_wl_nor_initialize() callconv(.c) UINT {
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_format(
+export fn fw_wl_nor_format(
     nor_flash_opt: ?*LX_NOR_FLASH,
     name: ?[*:0]u8,
     driver_init_opt: ?InitFn,
@@ -218,7 +218,7 @@ export fn _lx_nor_flash_format(
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_open(
+export fn fw_wl_nor_open(
     nor_flash_opt: ?*LX_NOR_FLASH,
     name: ?[*:0]u8,
     driver_init_opt: ?InitFn,
@@ -233,7 +233,7 @@ export fn _lx_nor_flash_open(
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_close(nor_flash_opt: ?*LX_NOR_FLASH) callconv(.c) UINT {
+export fn fw_wl_nor_close(nor_flash_opt: ?*LX_NOR_FLASH) callconv(.c) UINT {
     const nf = nor_flash_opt orelse return k_lx_error;
     const slot = findSlot(nf) orelse return k_lx_error;
     slot.store.close();
@@ -243,7 +243,7 @@ export fn _lx_nor_flash_close(nor_flash_opt: ?*LX_NOR_FLASH) callconv(.c) UINT {
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_sector_read(
+export fn fw_wl_nor_sector_read(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
     buffer_opt: ?*anyopaque,
@@ -256,7 +256,7 @@ export fn _lx_nor_flash_sector_read(
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_sector_write(
+export fn fw_wl_nor_sector_write(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
     buffer_opt: ?*anyopaque,
@@ -269,7 +269,7 @@ export fn _lx_nor_flash_sector_write(
     return k_lx_success;
 }
 
-export fn _lx_nor_flash_sector_release(
+export fn fw_wl_nor_sector_release(
     nor_flash_opt: ?*LX_NOR_FLASH,
     logical_sector: ULONG,
 ) callconv(.c) UINT {

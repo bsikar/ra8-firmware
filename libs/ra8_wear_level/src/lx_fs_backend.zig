@@ -55,7 +55,7 @@ fn internalReadBlock(
     var i: u32 = 0;
     while (i < count) : (i += 1) {
         const dst = buf + @as(usize, i) * sector_bytes;
-        const rc = lx_types._lx_nor_flash_sector_read(
+        const rc = lx_types.fw_wl_nor_sector_read(
             nor_flash,
             @as(lx_types.ULONG, @intCast(lba + @as(u64, i))),
             &s_lx_fsbe_bounce,
@@ -93,7 +93,7 @@ fn internalWriteBlock(
         const src = buf + @as(usize, i) * sector_bytes;
         const dst_bytes: [*]u8 = @ptrCast(&s_lx_fsbe_bounce);
         @memcpy(dst_bytes[0..sector_bytes], src[0..sector_bytes]);
-        const rc = lx_types._lx_nor_flash_sector_write(
+        const rc = lx_types.fw_wl_nor_sector_write(
             nor_flash,
             @as(lx_types.ULONG, @intCast(lba + @as(u64, i))),
             &s_lx_fsbe_bounce,

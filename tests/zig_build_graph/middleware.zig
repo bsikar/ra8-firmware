@@ -249,7 +249,7 @@ pub const levelx_standalone = Middleware{
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
 };
 
 /// First-party Zig NOR wear-levelling (`ra8_wear_level`) over ThreadX and `ra8_xspi`.
@@ -274,7 +274,7 @@ pub const levelx = Middleware{
     .link_options = &.{},
     .requires = &.{"rtos_tx_compat"},
     .link_objects = true,
-    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_lx" }},
+    .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
     .zig_sources = &.{.{
         .path = "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,

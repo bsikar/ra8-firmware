@@ -59,8 +59,8 @@ test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
     try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
     try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
-    try std.testing.expectEqualStrings("ra8_wear_level_lx", mw.levelx_standalone.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("ra8_wear_level_lx", mw.levelx.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx_standalone.zig_archives[0].artifact);
+    try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx.zig_archives[0].artifact);
     try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig"));
 }
 

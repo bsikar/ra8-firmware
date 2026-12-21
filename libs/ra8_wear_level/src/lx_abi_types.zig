@@ -7,7 +7,7 @@
 const builtin = @import("builtin");
 
 pub const ULONG = c_ulong;
-pub const UINT = c_uint;
+pub const UINT = u32;
 
 pub const k_lx_false: UINT = 0;
 pub const k_lx_true: UINT = 1;
@@ -75,5 +75,5 @@ comptime {
     }
 }
 
-pub extern fn _lx_nor_flash_sector_read(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
-pub extern fn _lx_nor_flash_sector_write(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
+pub extern fn fw_wl_nor_sector_read(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
+pub extern fn fw_wl_nor_sector_write(nor_flash: ?*LX_NOR_FLASH, logical_sector: ULONG, buffer: [*]ULONG) callconv(.c) UINT;
