@@ -427,9 +427,9 @@ test "gray4Window collapses a sub-rectangle that starts past the image" {
     try std.testing.expect(w.isEmpty());
 }
 
-test "gray4Window wraps the far edge the way the C int32 addition did" {
+test "gray4Window clamps far edge in i64 without wrapping" {
     const w = impl.gray4Window(std.math.maxInt(i32), 0, 1, 4, 4, 4);
-    try std.testing.expectEqual(std.math.minInt(i32), w.x1);
+    try std.testing.expectEqual(@as(i32, 4), w.x1);
     try std.testing.expect(w.isEmpty());
 }
 

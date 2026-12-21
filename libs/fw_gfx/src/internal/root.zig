@@ -171,10 +171,8 @@ pub fn clampClip(x: i32, y: i32, w: i32, h: i32, fb_w: i32, fb_h: i32) Box {
 
     const xr = @as(i64, x) + @as(i64, w);
     const yr = @as(i64, y) + @as(i64, h);
-    var x1: i32 = if (xr < @as(i64, fb_w)) @intCast(xr) else fb_w;
-    var y1: i32 = if (yr < @as(i64, fb_h)) @intCast(yr) else fb_h;
-    if (x1 < x0) x1 = x0;
-    if (y1 < y0) y1 = y0;
+    const x1: i32 = @intCast(std.math.clamp(xr, @as(i64, x0), @as(i64, fb_w)));
+    const y1: i32 = @intCast(std.math.clamp(yr, @as(i64, y0), @as(i64, fb_h)));
 
     return .{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
 }
@@ -186,8 +184,8 @@ pub fn fillSpan(x: i32, y: i32, w: i32, h: i32, clip: Box) ?Box {
     const y0 = if (y >= clip.y0) y else clip.y0;
     const xr = @as(i64, x) + @as(i64, w);
     const yr = @as(i64, y) + @as(i64, h);
-    const x1: i32 = if (xr < @as(i64, clip.x1)) @intCast(xr) else clip.x1;
-    const y1: i32 = if (yr < @as(i64, clip.y1)) @intCast(yr) else clip.y1;
+    const x1: i32 = if (xr <= @as(i64, x0)) x0 else @intCast(@min(xr, @as(i64, clip.x1)));
+    const y1: i32 = if (yr <= @as(i64, y0)) y0 else @intCast(@min(yr, @as(i64, clip.y1)));
     const box = Box{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
     return if (box.isEmpty()) null else box;
 }
@@ -197,10 +195,11 @@ pub fn fillSpan(x: i32, y: i32, w: i32, h: i32, clip: Box) ?Box {
 pub fn blitWindow(dst_x: i32, dst_y: i32, w: i32, h: i32, clip: Box) ?Box {
     const x0 = if (dst_x > clip.x0) dst_x else clip.x0;
     const y0 = if (dst_y > clip.y0) dst_y else clip.y0;
-    const xw = dst_x +% w;
-    const yh = dst_y +% h;
-    const x1 = if (xw < clip.x1) xw else clip.x1;
-    const y1 = if (yh < clip.y1) yh else clip.y1;
+    const xw = @as(i64, dst_x) + @as(i64, w);
+    const yh = @as(i64, dst_y) + @as(i64, h);
+    if (xw <= @as(i64, x0) or yh <= @as(i64, y0)) return null;
+    const x1: i32 = @intCast(@min(xw, @as(i64, clip.x1)));
+    const y1: i32 = @intCast(@min(yh, @as(i64, clip.y1)));
     if ((x0 < x1) and (y0 < y1)) {
         return .{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
     }
@@ -433,13 +432,15 @@ pub const Gray4Window = struct {
 /// the range so nothing is drawn. The far edges are summed with wrapping
 /// arithmetic because the C's `sx + sw` was plain `int32_t` addition.
 pub fn gray4Window(sx: i32, sy: i32, sw: i32, sh: i32, src_w: i32, src_h: i32) Gray4Window {
-    const x_hi = sx +% sw;
-    const y_hi = sy +% sh;
+    const x0 = if (sx > 0) sx else 0;
+    const y0 = if (sy > 0) sy else 0;
+    const x_hi = @as(i64, sx) + @as(i64, sw);
+    const y_hi = @as(i64, sy) + @as(i64, sh);
     return .{
-        .x0 = if (sx > 0) sx else 0,
-        .y0 = if (sy > 0) sy else 0,
-        .x1 = if (x_hi < src_w) x_hi else src_w,
-        .y1 = if (y_hi < src_h) y_hi else src_h,
+        .x0 = x0,
+        .y0 = y0,
+        .x1 = if (x_hi <= @as(i64, x0)) x0 else @intCast(@min(x_hi, @as(i64, src_w))),
+        .y1 = if (y_hi <= @as(i64, y0)) y0 else @intCast(@min(y_hi, @as(i64, src_h))),
     };
 }
 

@@ -45,6 +45,7 @@ pub const Table = extern struct {
         for (self.bits, 0..) |count, i| {
             var j: u8 = 0;
             while (j < count) : (j += 1) {
+                if (k >= self.huffsize.len) return k;
                 self.huffsize[k] = @intCast(i + 1);
                 k += 1;
             }
@@ -120,6 +121,7 @@ pub const Table = extern struct {
 /// "EXTEND".
 pub fn extend(value: i32, n: u8) i32 {
     if (n == 0) return 0;
+    if (n >= 32) return value;
 
     const threshold = @as(i32, 1) << @intCast(n - 1);
     if (value >= threshold) return value;

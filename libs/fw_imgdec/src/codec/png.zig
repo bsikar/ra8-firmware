@@ -166,9 +166,9 @@ fn scanChunks(data: []const u8, hdr: PngHeader, opts: DecodeOptions) DecodeError
         const len = readU32BE(data, pos);
         if (len > 0x7FFF_FFFF) return error.CorruptData;
         const payload_start = pos + 8;
+        if (@as(usize, len) > data.len - payload_start - 4) return error.TruncatedData;
         const payload_end = payload_start + @as(usize, len);
         const crc_pos = payload_end;
-        if (crc_pos + 4 > data.len) return error.TruncatedData;
 
         const tag = data[pos + 4 .. pos + 8];
         const payload = data[payload_start..payload_end];
@@ -265,6 +265,7 @@ const IdatSource = struct {
             const len = readU32BE(self.data, self.pos);
             const tag = self.data[self.pos + 4 .. self.pos + 8];
             const payload_start = self.pos + 8;
+            if (@as(usize, len) > self.data.len - payload_start - 4) return error.TruncatedData;
             const payload_end = payload_start + @as(usize, len);
             if (!std.mem.eql(u8, tag, "IDAT")) {
                 self.done = true;

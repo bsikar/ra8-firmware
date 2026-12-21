@@ -8,6 +8,7 @@
 //! under a memory bound; this one trades that for a single pass and no
 //! callbacks.
 
+const std = @import("std");
 const bitreader = @import("bitreader");
 const dec_ctx = @import("dec_ctx");
 const dispatch = @import("dispatch");
@@ -71,7 +72,8 @@ fn emitMcu(
 /// Run the entropy-coded scan the cursor is sitting on, MCU by MCU in raster
 /// order, into `out`.
 fn decodeScan(d: *Ctx, out: []u8) Error!void {
-    const needed = @as(usize, d.width) * @as(usize, d.height) * spec.Limits.rgb_channels;
+    const px_count = std.math.mul(usize, @as(usize, d.width), @as(usize, d.height)) catch return Error.InvalidSize;
+    const needed = std.math.mul(usize, px_count, spec.Limits.rgb_channels) catch return Error.InvalidSize;
     if (out.len < needed) return Error.InvalidSize;
 
     // SOF0 acceptance guarantees both are at least 1, so the MCU geometry
@@ -90,8 +92,8 @@ fn decodeScan(d: *Ctx, out: []u8) Error!void {
 
     const mcu_w: u16 = spec.Block.dim * d.hmax;
     const mcu_h: u16 = spec.Block.dim * d.vmax;
-    const mcus_x = (d.width + mcu_w - 1) / mcu_w;
-    const mcus_y = (d.height + mcu_h - 1) / mcu_h;
+    const mcus_x: u16 = @intCast((@as(u32, d.width) + @as(u32, mcu_w) - 1) / @as(u32, mcu_w));
+    const mcus_y: u16 = @intCast((@as(u32, d.height) + @as(u32, mcu_h) - 1) / @as(u32, mcu_h));
 
     var tiles = mcu.Tiles{};
 

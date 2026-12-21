@@ -55,7 +55,10 @@ pub export fn ra8_img_arena_realloc_sized(
     old_bytes: usize,
     new_bytes: usize,
 ) callconv(.c) ?*anyopaque {
-    if (new_bytes == 0) return ra8_img_arena_malloc(0);
+    if (new_bytes == 0) {
+        ra8_img_arena_free(ptr);
+        return ra8_img_arena_malloc(0);
+    }
     const arena = s_arena orelse return null;
     return @ptrCast(scratch_mod.realloc(arena, @ptrCast(ptr), old_bytes, new_bytes));
 }
