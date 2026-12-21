@@ -63,7 +63,7 @@ const k_priv_hex_nib: u5 = 4;
 const k_priv_hex_chan: u5 = 8;
 
 /// ::k_priv_col_t sentinels and CSS Level 1/2 named colours.
-pub const k_priv_col_invalid: u32 = 0xFFFFFFFF;
+const k_priv_col_invalid: u32 = 0xFFFFFFFF;
 const k_priv_col_black: u32 = 0x000000;
 const k_priv_col_white: u32 = 0xFFFFFF;
 const k_priv_col_red: u32 = 0xFF0000;

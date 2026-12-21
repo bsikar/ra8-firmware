@@ -73,7 +73,7 @@ pub fn validateCfg(cfg: CfgView) core.Err {
 /// Bytes a reserved tail of `blocks` occupies. Widened to 64 bits so a tail no
 /// `uint32_t` byte count could describe is rejected below rather than wrapping
 /// into one that looks satisfiable.
-pub fn tailBytes(blocks: u32, logical_block_bytes: u16) u64 {
+fn tailBytes(blocks: u32, logical_block_bytes: u16) u64 {
     return @as(u64, blocks) * @as(u64, logical_block_bytes);
 }
 

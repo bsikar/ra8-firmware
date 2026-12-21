@@ -11,7 +11,7 @@ const types = @import("types.zig");
 const PdfError = types.PdfError;
 const BandCanvas = types.BandCanvas;
 
-pub const FormKind = enum { djvu, djvm, djvi, thum };
+const FormKind = enum { djvu, djvm, djvi, thum };
 
 pub const PageInfo = struct {
     width: u16 = 0,
@@ -169,11 +169,11 @@ fn parseDjvuPage(body: []const u8, chunk_offset: usize, chunk_len: usize) PdfErr
 // --- ZP-Coder (Binary Adaptive Arithmetic Coder) ---
 // Clean zero-heap binary arithmetic coder supporting DjVu ZP/BZZ/JB2 streams.
 
-pub const ZpCtx = struct {
+const ZpCtx = struct {
     prob: u16 = 0x8000, // 16-bit probability of bit=1 in [256, 65280]
 };
 
-pub const ZpEncoder = struct {
+const ZpEncoder = struct {
     out: []u8,
     pos: usize = 0,
     low: u64 = 0,
@@ -222,7 +222,7 @@ pub const ZpEncoder = struct {
     }
 };
 
-pub const ZpDecoder = struct {
+const ZpDecoder = struct {
     data: []const u8,
     pos: usize = 0,
     low: u64 = 0,
@@ -285,7 +285,7 @@ pub const ZpDecoder = struct {
 // --- BZZ (Burrows-Wheeler + MTF + ZP) Codec ---
 
 /// Inverse Move-To-Front + Inverse Burrows-Wheeler Transform (zero-heap, bounded block).
-pub fn bzzDecodeBlock(bwt_mtf: []const u8, primary_idx: usize, out: []u8) PdfError![]u8 {
+fn bzzDecodeBlock(bwt_mtf: []const u8, primary_idx: usize, out: []u8) PdfError![]u8 {
     const n = bwt_mtf.len;
     if (n == 0) return out[0..0];
     if (n > 4096 or primary_idx >= n) return PdfError.InvalidDjVu;
@@ -477,7 +477,7 @@ pub fn parseIw44Header(data: []const u8) PdfError!Iw44Header {
 }
 
 /// 1D inverse lifting step for IW44 Deslauriers-Dubuc (4,2) wavelet transform.
-pub fn iw44InverseLift1D(line: []i32, stride: usize) void {
+fn iw44InverseLift1D(line: []i32, stride: usize) void {
     const n = line.len;
     if (n < 2 * stride) return;
     // Step 1: update even samples from odd neighbors: e[i] -= (o[i-1] + o[i] + 2) >> 2
@@ -499,7 +499,7 @@ pub fn iw44InverseLift1D(line: []i32, stride: usize) void {
 }
 
 /// Forward 1D lifting step (exact inverse of `iw44InverseLift1D`).
-pub fn iw44ForwardLift1D(line: []i32, stride: usize) void {
+fn iw44ForwardLift1D(line: []i32, stride: usize) void {
     const n = line.len;
     if (n < 2 * stride) return;
     var i: usize = stride;

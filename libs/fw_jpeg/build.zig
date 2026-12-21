@@ -100,13 +100,7 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
-    const imgdec_test_module = b.createModule(.{
-        .root_source_file = b.path("tests/imgdec_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    imgdec_test_module.addImport("policy", policy_module);
-    const imgdec_tests = b.addTest(.{ .root_module = imgdec_test_module });
+    const imgdec_tests = b.addTest(.{ .root_module = policy_module });
     test_step.dependOn(&b.addRunArtifact(imgdec_tests).step);
 
     const encoder_test_module = b.createModule(.{

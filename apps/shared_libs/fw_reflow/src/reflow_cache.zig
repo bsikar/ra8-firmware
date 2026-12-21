@@ -63,7 +63,7 @@ const k_reflow_max_pages: u32 = 256;
 // ---- Internal constants (no magic numbers) ----
 
 /// FNV-1a 32-bit offset basis.
-pub const k_priv_fnv_offset: u32 = 0x811C9DC5;
+const k_priv_fnv_offset: u32 = 0x811C9DC5;
 /// FNV-1a 32-bit prime.
 const k_priv_fnv_prime: u32 = 0x01000193;
 /// Low-byte mask.
@@ -138,7 +138,7 @@ fn internal_get_u16(buf: [*]const u8, off: *usize) u16 {
 
 /// 32-bit FNV-1a over a byte range; len == 0 yields the offset basis.
 /// Used for the font hash, the content hash and the body checksum.
-pub fn internal_fnv1a(data: ?[*]const u8, len: usize) u32 {
+fn internal_fnv1a(data: ?[*]const u8, len: usize) u32 {
     var hash: u32 = k_priv_fnv_offset;
     if (data == null) {
         return hash;

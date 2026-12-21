@@ -65,7 +65,7 @@ fn internal_utf_identity() SvgUtf {
 
 /// Compose two 2x3 affines: `a` (outer) over `b` (inner), so a point is
 /// first mapped by `b` and then by `a`.
-pub fn internal_utf_compose(a: SvgUtf, b: SvgUtf) SvgUtf {
+fn internal_utf_compose(a: SvgUtf, b: SvgUtf) SvgUtf {
     return .{
         .a = (a.a * b.a) + (a.c * b.b),
         .b = (a.b * b.a) + (a.d * b.b),

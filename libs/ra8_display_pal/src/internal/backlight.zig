@@ -12,8 +12,8 @@ const core = @import("root.zig");
 pub const mode_binary: u8 = 0;
 pub const mode_pwm: u8 = 1;
 
-pub const state_active: u8 = 0;
-pub const state_dimmed: u8 = 1;
+const state_active: u8 = 0;
+const state_dimmed: u8 = 1;
 pub const state_off: u8 = 2;
 
 pub const pwm_duty_full: u32 = 65536;
@@ -82,7 +82,7 @@ pub fn percentToQ16(percent: u8) ?u32 {
 /// Validates a policy configuration before initializing state.
 /// Binary panels (`supports_dim == 0`) require `active_pct == 100` so intermediate
 /// levels are rejected fail-closed rather than silently clamped to full ON.
-pub fn validatePolicyCfg(cfg: *const BacklightPolicyCfg) u16 {
+fn validatePolicyCfg(cfg: *const BacklightPolicyCfg) u16 {
     if (cfg.off_after_ms == 0) return err_invalid_arg;
     if (cfg.dim_after_ms > cfg.off_after_ms) return err_invalid_arg;
     if (cfg.active_pct == 0 or cfg.active_pct > 100) return err_invalid_arg;
