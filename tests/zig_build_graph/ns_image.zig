@@ -369,7 +369,7 @@ pub const Context = struct {
     /// kernel, which is the order ld needs: the undefined memcpy comes out of
     /// libthreadx_ns.a and is satisfied by an archive that follows it.
     core_archive: ?std.Build.LazyPath = null,
-    /// ra8_arch's archive, linked alongside fw_core.
+    /// fw_arch_armv8m's archive, linked alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
     /// One archive per `NsImage.zig_libraries` entry, same order. They sit
     /// between the kernel and fw_core on the link line, as the app's

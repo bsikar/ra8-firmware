@@ -11,15 +11,15 @@ const scb = @import("fault_scb");
 
 /// `ra8_err_t` values this module returns.
 const err = struct {
-    pub const ok: c_int = 0;
-    pub const null_ptr: c_int = 0x504;
+    pub const ok: i32 = 0;
+    pub const null_ptr: i32 = 0x504;
 };
 
 const tag: [*:0]const u8 = "ra8_scb";
 
 extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
-pub export fn ra8_scb_read_fault_status(out: ?*scb.FaultStatus) callconv(.c) c_int {
+pub export fn ra8_scb_read_fault_status(out: ?*scb.FaultStatus) callconv(.c) i32 {
     const slot = out orelse {
         ra8_log_emit_error(tag, "read_fault_status: out");
         return err.null_ptr;

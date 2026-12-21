@@ -122,7 +122,7 @@ pub fn build(b: *std.Build) void {
         });
         test_step.dependOn(&b.addRunArtifact(zig_tests).step);
 
-        const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
+        const arch_lib = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m");
         const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
         const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
         const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });

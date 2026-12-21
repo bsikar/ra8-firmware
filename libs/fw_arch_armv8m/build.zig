@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `ra8_arch` (Armv8-M backend under `libs/arch_armv8m/`, RA8FW-300).
+//! Build graph for `fw_arch_armv8m` (Armv8-M backend under `libs/fw_fw_arch_armv8m/`, RA8FW-300).
 //!
 //! Owns the CPU-core primitives extracted from `libs/fw_core/` (`ra8_scb`,
 //! `ra8_systick`, `ra8_exception`, `ra8_boot_entry`) and the Armv8-M
@@ -99,7 +99,7 @@ pub fn build(b: *std.Build) void {
     exception_unit.addImport("fault_decode", fault_decode);
     exception_unit.addImport("fault_halt", fault_halt);
 
-    const root = b.addModule("arch_armv8m", .{
+    const root = b.addModule("fw_arch_armv8m", .{
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
@@ -111,7 +111,7 @@ pub fn build(b: *std.Build) void {
     root.addImport("exception_unit", exception_unit);
 
     const library = b.addLibrary(.{
-        .name = "ra8_arch",
+        .name = "fw_arch_armv8m",
         .linkage = .static,
         .root_module = root,
     });
@@ -124,7 +124,7 @@ pub fn build(b: *std.Build) void {
     }
     b.installArtifact(library);
 
-    const test_step = b.step("test", "Run Zig ra8_arch tests");
+    const test_step = b.step("test", "Run Zig fw_arch_armv8m tests");
 
     const arch_tests = b.createModule(.{
         .root_source_file = b.path("tests/arch_test.zig"),

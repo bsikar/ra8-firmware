@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root of the `ra8_arch` Armv8-M backend archive.
+//! Root of the `fw_arch_armv8m` Armv8-M backend archive.
 //!
 //! Composes the portable `arch/arch.h` MUST contract (`arch_abi`) with the
 //! Armv8-M CPU-core primitives (`scb_abi`, `systick_abi`, `exception_abi`)

@@ -123,7 +123,7 @@ class SyntheticGraphTests(unittest.TestCase):
     def test_conservative_full_fallbacks(self) -> None:
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
-            "libs/arch_armv8m/startup.S",
+            "libs/fw_fw_arch_armv8m/startup.S",
             "libs/ra8_soc/inc/ra8.h",
             "libs/ra8_posix/src/host.zig",
             "config/tx_user.h",

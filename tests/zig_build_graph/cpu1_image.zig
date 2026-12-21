@@ -213,7 +213,7 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     var out: std.ArrayList([]const u8) = .empty;
     out.append(allocator, join(allocator, app.dir, "inc")) catch @panic("OOM");
     out.append(allocator, join(allocator, app.dir, "src")) catch @panic("OOM");
-    out.append(allocator, "libs/arch_armv8m/inc") catch @panic("OOM");
+    out.append(allocator, "libs/fw_fw_arch_armv8m/inc") catch @panic("OOM");
     out.append(allocator, "arch") catch @panic("OOM");
     out.append(allocator, "libs/fw_core/inc") catch @panic("OOM");
     out.append(allocator, "libs/ra8_soc/inc") catch @panic("OOM");
@@ -263,7 +263,7 @@ pub const Options = struct {
     /// refuses to run without it, the same way the NS image treats the
     /// kernel's archive.
     core_archive: ?std.Build.LazyPath = null,
-    /// ra8_arch's archive built for cortex_m33 alongside fw_core.
+    /// fw_arch_armv8m's archive built for cortex_m33 alongside fw_core.
     arch_archive: ?std.Build.LazyPath = null,
     /// The archives of `image.uses`, from `cpu1_threadx.archives`, in order.
     /// Empty on the compile-database path.

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RISC-V RV32IMC M-mode trap handler, `TrapFrame` ABI, `mcause` decoder, and
-//! CSR control helpers for `libs/board_rv32_virt` (RA8FW-1830).
+//! CSR control helpers for `libs/fw_board_rv32_virt` (RA8FW-1830).
 //!
 //! Pure freestanding Zig: inline assembly is gated on `is_riscv32_target` so
 //! trap decoding and dispatch run deterministically on the host under `zig test`.

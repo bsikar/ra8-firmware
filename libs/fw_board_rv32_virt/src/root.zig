@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root module for `libs/board_rv32_virt` — QEMU `virt` RISC-V RV32IMC
+//! Root module for `libs/fw_board_rv32_virt` — QEMU `virt` RISC-V RV32IMC
 //! M-mode trap handler, context switch, CLINT timer, and NS16550A UART
 //! (RA8FW-1830, RA8FW-1831).
 

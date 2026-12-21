@@ -171,7 +171,7 @@ pub const apps = [_]CrossApp{
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
-                "libs/arch_armv8m/inc",
+                "libs/fw_fw_arch_armv8m/inc",
                 "libs/fw_core/inc",
                 "libs/ra8_soc/inc",
                 "libs/ra8_hal/inc",

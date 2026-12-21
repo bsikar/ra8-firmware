@@ -331,16 +331,16 @@ def _selftest_shared_libs_zig_archive_provenance(
     arch_dir.mkdir(parents=True)
     arch_recipe = arch_dir / "build.zig"
     arch_recipe.write_text(
-        'const lib = b.addLibrary(.{\n    .name = "ra8_arch",\n});\n',
+        'const lib = b.addLibrary(.{\n    .name = "fw_arch_armv8m",\n});\n',
         encoding="ascii",
     )
-    arch_lib = build / "zig" / "ra8_arch" / "cortex_m85+fp_armv8d16sp" / "lib"
+    arch_lib = build / "zig" / "fw_arch_armv8m" / "cortex_m85+fp_armv8d16sp" / "lib"
     arch_lib.mkdir(parents=True)
-    (arch_lib / "libra8_arch.a").write_bytes(b"archive")
-    arch_member = "zig/ra8_arch/cortex_m85+fp_armv8d16sp/lib/libra8_arch.a(ra8_arch_zcu.o)"
+    (arch_lib / "libfw_arch_armv8m.a").write_bytes(b"archive")
+    arch_member = "zig/fw_fw_arch_armv8m/cortex_m85+fp_armv8d16sp/lib/libfw_arch_armv8m.a(fw_arch_armv8m_zcu.o)"
     arch_map = f"Memory Map\n .text.zig 0x02000000 0x10 {arch_member}\n"
     if core.parse_map_file(arch_map, map_dir=build, repo_root=root)["project_zig_archives"] != {
-        "libra8_arch.a"
+        "libfw_arch_armv8m.a"
     }:
         failures.append("arch/ multi-archive Zig package provenance not recognized")
 

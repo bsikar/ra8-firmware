@@ -197,7 +197,7 @@ pub fn build(b: *std.Build) void {
     tm_parity_module.addImport("soc_ra8", soc_ra8_dep.module("soc_ra8"));
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
-    const arch_dep = b.dependency("ra8_arch", .{
+    const arch_dep = b.dependency("fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,
     });

@@ -9,7 +9,7 @@
         .ra8_io = .{ .path = "../../../libs/ra8_io" },
         .fw_mem = .{ .path = "../../../libs/fw_mem" },
         .fw_core = .{ .path = "../../../libs/fw_core" },
-        .ra8_arch = .{ .path = "../../../libs/arch_armv8m" },
+        .fw_arch_armv8m = .{ .path = "../../../libs/fw_arch_armv8m" },
         .ra8_posix = .{ .path = "../../../libs/ra8_posix" },
     },
     .paths = .{

@@ -10,7 +10,7 @@
 
 const fw_if_api = @import("fw_if_api");
 const fw_if = @import("fw_if");
-const board = @import("board_rp2350");
+const board = @import("fw_board_rp2350");
 
 const Startup = board.startup.BindStartup(.{
     .entry_fn = boardMain,
@@ -60,7 +60,7 @@ fn boardMain() noreturn {
         .parity = fw_if_api.uart.Parity.none,
         .stop_bits = fw_if_api.uart.StopBits.one,
     });
-    const banner = "board_rp2350: Cortex-M33 boot OK (MPU+SysTick+HAL)\r\n";
+    const banner = "fw_board_rp2350: Cortex-M33 boot OK (MPU+SysTick+HAL)\r\n";
     _ = fw_if_api.uart.write(&uart_h, 0, banner.ptr, banner.len);
 
     var spi_h: fw_if_api.spi.Spi = .{ .iface = null, .ctx = null, .bound = false };

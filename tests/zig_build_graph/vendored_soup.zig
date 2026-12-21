@@ -144,7 +144,7 @@ pub fn addSuite(
     const core_artifact_name: []const u8 =
         if (target.result.os.tag == .freestanding) "fw_core" else "fw_core_zig";
     suite.root_module.linkLibrary(core_dep.artifact(core_artifact_name));
-    suite.root_module.linkLibrary(b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch"));
+    suite.root_module.linkLibrary(b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m"));
     suite.root_module.linkLibrary(b.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem"));
 
     const run_suite = b.addRunArtifact(suite);

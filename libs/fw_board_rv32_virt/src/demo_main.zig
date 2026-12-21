@@ -4,7 +4,7 @@
 //! Minimal bootable RISC-V RV32IMC firmware demo for QEMU `virt` (RA8FW-1831).
 
 const fw_if_api = @import("fw_if_api");
-const board = @import("board_rv32_virt");
+const board = @import("fw_board_rv32_virt");
 
 const sifive_test_finisher: usize = 0x0010_0000;
 const finisher_pass: u32 = 0x5555;
@@ -34,7 +34,7 @@ fn poweroffPass() noreturn {
 fn trapDispatch(frame: *board.trap.TrapFrame) callconv(.c) *board.trap.TrapFrame {
     const next = g_sched.handleTrap(frame, &g_clint, demo_tick_delta);
     if (g_sched.ticks >= demo_target_ticks) {
-        g_uart.writeSlice("board_rv32_virt: scheduler ticks complete, shutting down\r\n");
+        g_uart.writeSlice("fw_board_rv32_virt: scheduler ticks complete, shutting down\r\n");
         poweroffPass();
     }
     return next;
@@ -78,7 +78,7 @@ export fn rv32Reset() callconv(.c) noreturn {
         .parity = fw_if_api.uart.Parity.none,
         .stop_bits = fw_if_api.uart.StopBits.one,
     });
-    const banner = "board_rv32_virt: RV32IMC M-mode boot OK (CLINT+UART16550+trap)\r\n";
+    const banner = "fw_board_rv32_virt: RV32IMC M-mode boot OK (CLINT+UART16550+trap)\r\n";
     _ = fw_if_api.uart.write(&uart_h, 0, banner.ptr, banner.len);
 
     _ = g_sched.addTask(&g_stack_a, @intFromPtr(&workerA), 1, @intFromPtr(&poweroffPass)) catch {};

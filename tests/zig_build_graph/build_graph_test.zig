@@ -316,7 +316,7 @@ test "a middleware's include path is its own, not the app's" {
     const esp_mw = mw.find("esp_hosted").?;
     const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
     const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expectEqualStrings("libs/arch_armv8m/inc", esp_sys_dirs[0]);
+    try std.testing.expectEqualStrings("libs/fw_fw_arch_armv8m/inc", esp_sys_dirs[0]);
     try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
 
     for ([_][]const u8{

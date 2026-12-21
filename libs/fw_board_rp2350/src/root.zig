@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root module for `libs/board_rp2350` — generic Raspberry Pi RP2350
+//! Root module for `libs/fw_board_rp2350` — generic Raspberry Pi RP2350
 //! (Armv8-M Cortex-M33) board support and neutral `libs/if` HAL adapters
 //! (RA8FW-1828, RA8FW-1829).
 

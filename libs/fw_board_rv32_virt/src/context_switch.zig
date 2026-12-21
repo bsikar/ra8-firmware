@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! RISC-V RV32IMC preemptive (CLINT timer) & cooperative (`ecall`) task
-//! context switcher and trap dispatcher for `libs/board_rv32_virt`
+//! context switcher and trap dispatcher for `libs/fw_board_rv32_virt`
 //! (RA8FW-1830, RA8FW-1831).
 
 const std = @import("std");

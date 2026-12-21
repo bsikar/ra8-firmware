@@ -1,7 +1,7 @@
 .{
-    .name = .board_rv32_virt,
+    .name = .fw_board_rp2350,
     .version = "0.1.0",
-    .fingerprint = 0xc9077b0ccadc55dc,
+    .fingerprint = 0x37999fa08ef1a972,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .@"if" = .{ .path = "../if" },

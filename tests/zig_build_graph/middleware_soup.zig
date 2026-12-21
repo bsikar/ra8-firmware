@@ -42,7 +42,7 @@ pub const esp_hosted = Middleware{
     .public_include_dirs = &.{},
     .soup_c_sources = &.{},
     .public_system_include_dirs = &.{
-        "libs/arch_armv8m/inc",
+        "libs/fw_fw_arch_armv8m/inc",
         "libs/fw_core/inc",
         "libs/ra8_board_ek_ra8d2/inc",
         "libs/ra8_io/inc",

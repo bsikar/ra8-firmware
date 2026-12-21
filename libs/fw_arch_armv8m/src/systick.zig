@@ -17,10 +17,10 @@ const scb = @import("scb_unit");
 
 /// `ra8_err_t` values this module returns.
 const err = struct {
-    pub const ok: c_int = 0;
-    pub const invalid_arg: c_int = 0x103;
-    pub const out_of_range: c_int = 0x208;
-    pub const null_ptr: c_int = 0x504;
+    pub const ok: i32 = 0;
+    pub const invalid_arg: i32 = 0x103;
+    pub const out_of_range: i32 = 0x208;
+    pub const null_ptr: i32 = 0x504;
 };
 
 /// `ra8_systick_clock_source_t` values.
@@ -35,7 +35,7 @@ extern fn ra8_log_emit_error(tag: [*:0]const u8, message: [*:0]const u8) void;
 
 /// Refuse a reload wider than SYST_RVR rather than truncating it, which would
 /// silently make the tick far too fast.
-fn rejectWideReload(reload: u32) ?c_int {
+fn rejectWideReload(reload: u32) ?i32 {
     if (reload_math.fits(reload)) return null;
     ra8_log_emit_error(tag, "reload exceeds 24-bit SysTick range");
     return err.out_of_range;
@@ -45,7 +45,7 @@ pub export fn ra8_systick_reload_for(
     cpu_hz: u32,
     tick_hz: u32,
     out_reload: ?*u32,
-) callconv(.c) c_int {
+) callconv(.c) i32 {
     const slot = out_reload orelse {
         ra8_log_emit_error(tag, "out_reload is NULL");
         return err.null_ptr;
@@ -70,7 +70,7 @@ pub export fn ra8_systick_reload_for(
     return err.ok;
 }
 
-pub export fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) c_int {
+pub export fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) i32 {
     if (rejectWideReload(reload)) |code| return code;
 
     // Arm v8-M ARM: clear ENABLE first so the reload and current writes land
@@ -87,7 +87,7 @@ pub export fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callco
     return err.ok;
 }
 
-pub export fn ra8_systick_set_reload(reload: u32) callconv(.c) c_int {
+pub export fn ra8_systick_set_reload(reload: u32) callconv(.c) i32 {
     if (rejectWideReload(reload)) |code| return code;
 
     // Arm v8-M ARM: re-arm the reload, then any write to SYST_CVR clears it so

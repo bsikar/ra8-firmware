@@ -3,7 +3,7 @@
 //!
 //! Generic Armv8-M (Cortex-M33) SysTick timer setup, PendSV/SVC context switch
 //! assembly, initial task stack frame layout, and deterministic round-robin
-//! scheduler for `libs/board_rp2350` (RA8FW-1828).
+//! scheduler for `libs/fw_board_rp2350` (RA8FW-1828).
 //!
 //! Pure freestanding Zig: inline assembly is gated on `is_cortex_m33` so the
 //! entire frame builder, SysTick math, and scheduler run natively under host

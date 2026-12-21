@@ -349,7 +349,7 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_io);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_mem);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_core_zig);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_arch);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_arch_armv8m);
     ctx.build_step.dependOn(&exe.step);
     ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
     recordTest(b, ctx.manifest, "host", "test_alphabet_soup");
