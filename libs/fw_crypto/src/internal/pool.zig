@@ -53,6 +53,9 @@ pub const Pool = struct {
         const end = base + (Limits.max_keys * @sizeOf(Slot));
         const at = @intFromPtr(slot);
         if (at < base or at >= end) return false;
+        const offset = at - base;
+        if (offset % @sizeOf(Slot) != 0) return false;
+        if (offset / @sizeOf(Slot) >= Limits.max_keys) return false;
         return slot.in_use;
     }
 
