@@ -42,7 +42,7 @@ fn hw(reg: *volatile anyopaque) Hw {
     return .{ .base = @intFromPtr(reg) };
 }
 
-export fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, m: c_uint) u16 {
+export fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, m: u32) u16 {
     return mode.setChannelMode(hw(reg), m);
 }
 

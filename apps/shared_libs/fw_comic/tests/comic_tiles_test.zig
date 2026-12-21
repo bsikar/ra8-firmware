@@ -25,13 +25,13 @@ const MzZipArchive = extern struct {
     raw: [112]u8 align(8) = @splat(0),
 };
 
-extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress(pDest: [*c]u8, pDest_len: [*c]c_ulong, pSource: [*c]const u8, source_len: c_ulong) callconv(.c) c_int;
-extern fn mz_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
-extern fn mz_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
-extern fn mz_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
-extern fn mz_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
-extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress(pDest: [*c]u8, pDest_len: [*c]c_ulong, pSource: [*c]const u8, source_len: c_ulong) callconv(.c) c_int;
+extern fn fw_zip_writer_init_heap(pZip: *MzZipArchive, size_to_reserve_at_beginning: usize, initial_allocation_size: usize) callconv(.c) c_int;
+extern fn fw_zip_writer_add_mem(pZip: *MzZipArchive, pArchive_name: [*c]const u8, pBuf: ?*const anyopaque, buf_size: usize, level_and_flags: c_uint) callconv(.c) c_int;
+extern fn fw_zip_writer_finalize_heap_archive(pZip: *MzZipArchive, ppBuf: *?*anyopaque, pSize: *usize) callconv(.c) c_int;
+extern fn fw_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
+extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
 
 const MZ_CRC32_INIT: c_ulong = 0;
 const MZ_OK: c_int = 0;
@@ -114,7 +114,7 @@ fn internalPngChunk(tag: *const [4]u8, data: ?[]const u8) void {
     if (data) |d| {
         if (d.len > 0) @memcpy(p[8..][0..d.len], d);
     }
-    const crc: u32 = @truncate(mz_crc32(MZ_CRC32_INIT, &p[4], @as(usize, len) + 4));
+    const crc: u32 = @truncate(fw_deflate_crc32(MZ_CRC32_INIT, &p[4], @as(usize, len) + 4));
     std.mem.writeInt(u32, p[8 + @as(usize, len) ..][0..4], crc, .big);
     s_png_len += png_overhead + @as(usize, len);
 }
@@ -143,33 +143,33 @@ fn internalPngBuildRgb(w: u32, h: u32) !void {
         }
     }
     var zlen: c_ulong = s_zbuf.len;
-    try std.testing.expectEqual(MZ_OK, mz_compress(&s_zbuf[0], &zlen, &s_raw[0], @intCast(o)));
+    try std.testing.expectEqual(MZ_OK, fw_deflate_compress(&s_zbuf[0], &zlen, &s_raw[0], @intCast(o)));
     internalPngChunk("IDAT", s_zbuf[0..@intCast(zlen)]);
     internalPngChunk("IEND", null);
 }
 
 fn internalBuildCbz() !void {
     var zip: MzZipArchive = .{};
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_init_heap(&zip, 0, arc_cap));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_init_heap(&zip, 0, arc_cap));
     try internalPngBuildRgb(big_w, big_h);
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(&zip, "01_big.png", &s_png[0], s_png_len, MZ_NO_COMPRESSION),
+        fw_zip_writer_add_mem(&zip, "01_big.png", &s_png[0], s_png_len, MZ_NO_COMPRESSION),
     );
     try internalPngBuildRgb(small_w, small_h);
     try std.testing.expectEqual(
         MZ_TRUE,
-        mz_zip_writer_add_mem(&zip, "02_small.png", &s_png[0], s_png_len, MZ_DEFAULT_COMPRESSION),
+        fw_zip_writer_add_mem(&zip, "02_small.png", &s_png[0], s_png_len, MZ_DEFAULT_COMPRESSION),
     );
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try std.testing.expectEqual(MZ_TRUE, mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try std.testing.expectEqual(MZ_TRUE, fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try std.testing.expect(hsz <= arc_cap);
     const src_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_arc[0..hsz], src_bytes[0..hsz]);
     s_arc_size = hsz;
-    mz_free(heap);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(heap);
+    _ = fw_zip_writer_end(&zip);
 }
 
 fn internalArcRead(ctx: ?*anyopaque, off: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {

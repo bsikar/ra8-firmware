@@ -87,24 +87,24 @@ fn ensureBigEpub() !void {
         s_filler[i] = @truncate((i * k_epub_filler_stride) + (i >> 3));
     }
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_arc_cap));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_arc_cap));
 
     const mimetype = "application/epub+zip";
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "mimetype", mimetype.ptr, mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "mimetype", mimetype.ptr, mimetype.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf.ptr, s_opf.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf.ptr, s_opf.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/cover.png", s_cover.ptr, s_cover.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/cover.png", s_cover.ptr, s_cover.len, defaultCompression()),
     );
     const ch_paths = [_][:0]const u8{
         "OEBPS/ch1.xhtml",
@@ -115,23 +115,23 @@ fn ensureBigEpub() !void {
     for (ch_paths, 0..) |path, index| {
         try testing.expectEqual(
             @as(c.mz_bool, c.MZ_TRUE),
-            c.mz_zip_writer_add_mem(&zip, path.ptr, s_chapters[index].ptr, s_chapters[index].len, defaultCompression()),
+            c.fw_zip_writer_add_mem(&zip, path.ptr, s_chapters[index].ptr, s_chapters[index].len, defaultCompression()),
         );
     }
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/filler.bin", &s_filler, k_filler_bytes, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/filler.bin", &s_filler, k_filler_bytes, @intCast(c.MZ_NO_COMPRESSION)),
     );
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz > k_filler_bytes and hsz <= s_archive.len);
     const heap_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_archive[0..hsz], heap_bytes[0..hsz]);
     s_archive_size = hsz;
-    c.mz_free(heap);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn countValidFrames() u32 {

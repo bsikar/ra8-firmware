@@ -22,8 +22,8 @@ pub fn build(b: *std.Build) void {
     const core = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     app_module.linkLibrary(core.artifact("fw_core_zig"));
 
-    const arch = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize });
-    app_module.linkLibrary(arch.artifact("ra8_arch"));
+    const arch = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize });
+    app_module.linkLibrary(arch.artifact("fw_arch_armv8m"));
     app_module.link_libc = true;
 
     const executable = b.addExecutable(.{ .name = "image_pyramid", .root_module = app_module });

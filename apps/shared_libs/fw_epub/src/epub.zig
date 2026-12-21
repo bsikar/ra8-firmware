@@ -40,7 +40,7 @@ pub const mz_zip_archive_file_stat = extern struct {
     m_uncomp_size: u64,
 };
 
-extern fn mz_zip_reader_get_num_files(pZip: ?*mz_zip_archive) c_uint;
+extern fn fw_zip_reader_get_num_files(pZip: ?*mz_zip_archive) c_uint;
 
 // ---- ra8_decomp_limits.h (libs/fw_core/inc) -------------------------------
 const ra8_decomp_limits_t = fw_core.decomp.Limits;
@@ -59,7 +59,7 @@ pub export fn priv_epub_zip_guard_archive(zip: ?*mz_zip_archive) callconv(.c) ra
         return k_ra8_err_null_ptr;
     }
     const limits = ra8_decomp_limits_default();
-    const num: u64 = @intCast(mz_zip_reader_get_num_files(zip));
+    const num: u64 = @intCast(fw_zip_reader_get_num_files(zip));
     if (num > @as(u64, limits.max_entries)) {
         return k_ra8_err_decomp_entries;
     }

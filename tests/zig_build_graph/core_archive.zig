@@ -24,9 +24,9 @@ const arm_flags = @import("arm_flags.zig");
 /// this one string; see the build.zig comment above for why they must be.
 pub const lib_name = "fw_core";
 
-/// The Armv8-M arch backend archive (`libs/arch_armv8m/`, RA8FW-300), linked
+/// The Armv8-M arch backend archive (`libs/fw_fw_arch_armv8m/`, RA8FW-300), linked
 /// alongside `fw_core` into every firmware image.
-pub const arch_lib_name = "ra8_arch";
+pub const arch_lib_name = "fw_arch_armv8m";
 
 /// An image's own core. `cpu_model` is the consumer's, not the app's: the M33
 /// half of a dual-core app links an archive built for cortex_m33 even though
@@ -54,7 +54,7 @@ pub fn forTarget(
     return dependency.artifact(lib_name).getEmittedBin();
 }
 
-/// `ra8_arch` built for a specific Cortex-M CPU model (M85 or M33).
+/// `fw_arch_armv8m` built for a specific Cortex-M CPU model (M85 or M33).
 pub fn archForCpu(
     b: *std.Build,
     cpu_model: *const std.Target.Cpu.Model,
@@ -64,7 +64,7 @@ pub fn archForCpu(
     return archForTarget(b, target, optimize);
 }
 
-/// `ra8_arch` for an already-resolved target.
+/// `fw_arch_armv8m` for an already-resolved target.
 pub fn archForTarget(
     b: *std.Build,
     target: std.Build.ResolvedTarget,

@@ -5,7 +5,7 @@
 
 const PSA_ERROR_INSUFFICIENT_ENTROPY: i32 = -148;
 
-pub export fn mbedtls_psa_external_get_random(
+pub export fn fw_tls_external_get_random(
     _: ?*anyopaque,
     _: ?[*]u8,
     _: usize,

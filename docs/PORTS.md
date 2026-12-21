@@ -2,7 +2,7 @@
 
 A **port** in this tree is a hardware-neutral seam under `libs/if/` that
 portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
-or host adapters (`libs/if_ra8_*`, `libs/board_rp2350/`, `libs/board_rv32_virt/`,
+or host adapters (`libs/if_ra8_*`, `libs/fw_board_rp2350/`, `libs/fw_board_rv32_virt/`,
 `libs/ra8_io/`, `libs/ra8_posix/`).
 
 ## The shape of a port
@@ -57,14 +57,14 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 | Clock / CGC | `internal/clock.zig`, `fw_if_clock.zig` | `libs/if_ra8_cgc/` |
 | DMA | `internal/dma.zig`, `fw_if_dma.zig` | `libs/if_ra8_dma/` |
 | Filesystem / VFS | `fw_if_fs.zig`, `internal/path.zig` | `libs/if_ra8_vfs/`, `libs/ra8_posix/` |
-| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/if_ra8_gpio/`, `libs/board_rp2350/src/if_gpio.zig` |
-| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/if_ra8_i2c/`, `libs/ra8_io/`, `libs/board_rp2350/src/if_i2c.zig` |
+| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/if_ra8_gpio/`, `libs/fw_board_rp2350/src/if_gpio.zig` |
+| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/if_ra8_i2c/`, `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_i2c.zig` |
 | PWM | `internal/pwm.zig`, `fw_if_pwm.zig` | `libs/if_ra8_gpt/` |
 | RNG | `internal/rng.zig`, `fw_if_rng.zig` | `libs/if_ra8_rng/` |
-| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/if_ra8_spi/`, `libs/ra8_io/`, `libs/board_rp2350/src/if_spi.zig` |
+| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/if_ra8_spi/`, `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_spi.zig` |
 | Timer | `internal/timer.zig`, `fw_if_timer.zig` | `libs/if_ra8_gpt/` |
-| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/if_ra8_uart/`, `libs/ra8_io/`, `libs/ra8_posix/`, `libs/board_rp2350/src/if_uart.zig`, `libs/board_rv32_virt/src/uart16550.zig` |
-| Blockdev / Flash | `blockdev.zig` | `libs/ra8_io/`, `libs/ra8_sdmmc_spi/`, `libs/ra8_wear_level/`, `libs/board_rp2350/src/if_flash.zig` |
+| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/if_ra8_uart/`, `libs/ra8_io/`, `libs/ra8_posix/`, `libs/fw_board_rp2350/src/if_uart.zig`, `libs/fw_board_rv32_virt/src/uart16550.zig` |
+| Blockdev / Flash | `blockdev.zig` | `libs/ra8_io/`, `libs/ra8_sdmmc_spi/`, `libs/ra8_wear_level/`, `libs/fw_board_rp2350/src/if_flash.zig` |
 | Display / framebuffer | `libs/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
 | Networking / USB / BLE | `libs/ra8_net_pal/`, `libs/ra8_usb_pal/`, `libs/ra8_ble_host/` | `libs/ra8_tcpip/`, `libs/ra8_usb_core/`, `libs/fw_c6link/` |
 | Crypto | `libs/fw_crypto/` | Pure-Zig PSA Crypto / `libs/fw_tls/` / `libs/fw_secure_app/` |
@@ -77,8 +77,8 @@ zero C sources:
 
 | Board package | Target triple / CPU | Startup & scheduling | Neutral `libs/if` adapters | Demo ELF |
 | --- | --- | --- | --- | --- |
-| `libs/board_rp2350/` | `thumb-freestanding-eabihf` (`-mcpu=cortex_m33`, Armv8-M) | Vector table + Picobin `IMAGE_DEF`, SysTick + `PendSV`/`SVC` context switch (`PSPLIM`), PMSAv8 8-region MPU, `ld/rp2350.ld` | `if_gpio` (SIO/IO_BANK0/PADS_BANK0), `if_uart` (PL011 + stream), `if_spi` (PL022 + `BusOps`), `if_i2c` (DW_apb_i2c + `BusOps`), `if_flash` (QMI XIP `blockdev`) | `zig-out/bin/rp2350_demo.elf` |
-| `libs/board_rv32_virt/` | `riscv32-freestanding-none` (`generic_rv32+m+c`, RV32IMC) | `.text.init` `_start` at `0x80000000`, M-mode `mtvec` direct trap handler saving 31 GP regs + CSRs, CLINT 64-bit split-word timer, preemptive + `ecall` context switcher, `ld/virt_rv32.ld` | `uart16550` (NS16550A + `fw_if_api.uart` + `fw_if.stream`) | `zig-out/bin/rv32_virt_demo.elf` |
+| `libs/fw_board_rp2350/` | `thumb-freestanding-eabihf` (`-mcpu=cortex_m33`, Armv8-M) | Vector table + Picobin `IMAGE_DEF`, SysTick + `PendSV`/`SVC` context switch (`PSPLIM`), PMSAv8 8-region MPU, `ld/rp2350.ld` | `if_gpio` (SIO/IO_BANK0/PADS_BANK0), `if_uart` (PL011 + stream), `if_spi` (PL022 + `BusOps`), `if_i2c` (DW_apb_i2c + `BusOps`), `if_flash` (QMI XIP `blockdev`) | `zig-out/bin/rp2350_demo.elf` |
+| `libs/fw_board_rv32_virt/` | `riscv32-freestanding-none` (`generic_rv32+m+c`, RV32IMC) | `.text.init` `_start` at `0x80000000`, M-mode `mtvec` direct trap handler saving 31 GP regs + CSRs, CLINT 64-bit split-word timer, preemptive + `ecall` context switcher, `ld/virt_rv32.ld` | `uart16550` (NS16550A + `fw_if_api.uart` + `fw_if.stream`) | `zig-out/bin/rv32_virt_demo.elf` |
 
 ## Portability audit & multi-arch smoke gates
 
@@ -91,7 +91,7 @@ Two scripts enforce portability across the repository:
      RA8 silicon/board addresses in production `src/`.
    - Uses a strictly shrinking `KNOWN_BASELINE_FINDINGS` baseline for the 4
      pre-existing `libs/fw_*` packages that still carry legacy RA8/Armv8-M
-     defaults (`fw_core` -> `arch_armv8m` fault record, `fw_npu` RA8P1 default
+     defaults (`fw_core` -> `fw_arch_armv8m` fault record, `fw_npu` RA8P1 default
      MMIO base `0x4014_0000`, `fw_rpc` RA8D2 IPC/shared SRAM bases, `fw_rtos`
      EK-RA8D2 shared SRAM / TZ preset constants). Any new violation or stale
      baseline entry fails the gate immediately.
@@ -101,7 +101,7 @@ Two scripts enforce portability across the repository:
 2. **`scripts/checks/check_multiarch_ports.sh`** (RA8FW-1832):
    - Runs `check_portability_gate.py`, `zig fmt --check`, `check_file_size.py`,
      host `zig build test -j1`, freestanding cross-compilation (`zig build demo -j1`)
-     for both `board_rp2350` and `board_rv32_virt`, ELF32 header verification,
+     for both `fw_board_rp2350` and `fw_board_rv32_virt`, ELF32 header verification,
      and an optional `qemu-system-riscv32` boot smoke test when QEMU is installed.
    - Note: wiring `check_multiarch_ports.sh` into `.github/workflows/*` requires
      a workflow-scoped GitHub token and is tracked separately.
@@ -122,7 +122,7 @@ A port is complete when:
 
 ## Step-by-step guide: bringing up a new MCU family
 
-Use `libs/board_rp2350/` (Armv8-M) or `libs/board_rv32_virt/` (RISC-V RV32IMC)
+Use `libs/fw_board_rp2350/` (Armv8-M) or `libs/fw_board_rv32_virt/` (RISC-V RV32IMC)
 as a template when porting this firmware stack to a new microcontroller family.
 
 ### Step 1: Verify architecture & neutral interface prerequisites

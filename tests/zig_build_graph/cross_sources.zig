@@ -498,7 +498,7 @@ fn profileBootUnit(b: *std.Build, app: CrossApp, boot: []const u8) ?BootUnit {
 /// because a header shadowed by an earlier directory resolves differently, and
 /// a parity claim that only holds for one ordering is not a parity claim.
 pub const cross_include_dirs = [_][]const u8{
-    "libs/arch_armv8m/inc",
+    "libs/fw_fw_arch_armv8m/inc",
     "arch",
     "libs/fw_core/inc",
     "libs/ra8_soc/inc",

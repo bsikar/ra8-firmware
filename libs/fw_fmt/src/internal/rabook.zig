@@ -40,7 +40,7 @@ fn makeInflateCallback(comptime deps: c_abi.Deps) c_abi.BookInflateFn {
             const out_ptr = out_len orelse return c_abi.k_ra8_err_null_ptr;
             if (src == null or dst == null) return c_abi.k_ra8_err_null_ptr;
             const flags: c_int = c_abi.TINFL_FLAG_PARSE_ZLIB_HEADER | c_abi.TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
-            const result = deps.tinfl_decompress_mem_to_mem(dst, dst_cap, src, src_len, flags);
+            const result = deps.fw_inflate_mem(dst, dst_cap, src, src_len, flags);
             if (result == c_abi.TINFL_DECOMPRESS_MEM_TO_MEM_FAILED) {
                 return c_abi.k_ra8_err_validation_failed;
             }

@@ -62,25 +62,25 @@ fn defaultCompression() c.mz_uint {
 fn finalise(zip: *c.mz_zip_archive) !void {
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(zip, &heap_buf, &heap_size));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(zip, &heap_buf, &heap_size));
     try testing.expect(heap_buf != null);
     try testing.expect(heap_size > 0);
     try testing.expect(heap_size <= k_ext_zip_buf);
     const bytes: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_zip_buf[0..heap_size], bytes[0..heap_size]);
     s_zip_size = heap_size;
-    c.mz_free(heap_buf);
-    _ = c.mz_zip_writer_end(zip);
+    c.fw_deflate_free(heap_buf);
+    _ = c.fw_zip_writer_end(zip);
 }
 
 fn corruptEntryPayload(name: [:0]const u8) !void {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_init_mem(&zip, &s_zip_buf, s_zip_size, 0));
-    const idx = c.mz_zip_reader_locate_file(&zip, name.ptr, null, 0);
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_init_mem(&zip, &s_zip_buf, s_zip_size, 0));
+    const idx = c.fw_zip_reader_locate_file(&zip, name.ptr, null, 0);
     try testing.expect(idx >= 0);
     var st: c.mz_zip_archive_file_stat = std.mem.zeroes(c.mz_zip_archive_file_stat);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_file_stat(&zip, @intCast(idx), &st));
-    _ = c.mz_zip_reader_end(&zip);
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_file_stat(&zip, @intCast(idx), &st));
+    _ = c.fw_zip_reader_end(&zip);
 
     const lho: usize = @intCast(st.m_local_header_ofs);
     const fname: usize = @as(usize, s_zip_buf[lho + k_ext_fname_ofs + k_ext_le_lo]) |
@@ -100,7 +100,7 @@ fn addWithCentralExtra(
 ) !void {
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem_ex_v2(
+        c.fw_zip_writer_add_mem_ex_v2(
             zip,
             name.ptr,
             payload.ptr,
@@ -121,15 +121,15 @@ fn addWithCentralExtra(
 
 fn centralRecordOffset(name: [:0]const u8) !usize {
     var reader: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_init_mem(&reader, &s_zip_buf, s_zip_size, 0));
-    const index = c.mz_zip_reader_locate_file(&reader, name.ptr, null, 0);
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_init_mem(&reader, &s_zip_buf, s_zip_size, 0));
+    const index = c.fw_zip_reader_locate_file(&reader, name.ptr, null, 0);
     try testing.expect(index >= 0);
     var stat: c.mz_zip_archive_file_stat = std.mem.zeroes(c.mz_zip_archive_file_stat);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_file_stat(&reader, @intCast(index), &stat));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_file_stat(&reader, @intCast(index), &stat));
     const offset: usize = @as(usize, @intCast(reader.m_central_directory_file_ofs)) +
         @as(usize, @intCast(stat.m_central_dir_ofs));
     try testing.expect(offset + k_ext_cdh_uncomp_size_ofs + k_ext_le_u32_bytes <= s_zip_size);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_reader_end(&reader));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_reader_end(&reader));
     return offset;
 }
 
@@ -144,10 +144,10 @@ fn setCentralUncompressedSize(record: usize, value: u32) void {
 test "epub_open: damaged container.xml payload -> validation_failed" {
     _ = k_ext_le_shift;
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
     );
     try finalise(&zip);
 
@@ -166,18 +166,18 @@ test "epub_open: damaged container.xml payload -> validation_failed" {
 
 test "epub embedded font: damaged payload -> validation_failed" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf_with_font.ptr, s_opf_with_font.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf_with_font.ptr, s_opf_with_font.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/font.ttf", &s_font_payload, s_font_payload.len, @intCast(c.MZ_NO_COMPRESSION)),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/font.ttf", &s_font_payload, s_font_payload.len, @intCast(c.MZ_NO_COMPRESSION)),
     );
     try finalise(&zip);
 
@@ -206,7 +206,7 @@ test "epub embedded font: damaged payload -> validation_failed" {
 
 fn buildExtendedMetadataArchive() !void {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_ext_zip_buf));
     const dummy = [1]u8{0x5A};
     const zip64_complete = [k_ext_zip64_complete_bytes]u8{
         0x01, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -217,11 +217,11 @@ fn buildExtendedMetadataArchive() !void {
     try addWithCentralExtra(&zip, "dummy.bin", &dummy, &zip64_complete);
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container_good.ptr, s_container_good.len, defaultCompression()),
     );
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf_with_font.ptr, s_opf_with_font.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", s_opf_with_font.ptr, s_opf_with_font.len, defaultCompression()),
     );
     try addWithCentralExtra(&zip, "OEBPS/font.ttf", &s_font_payload, &zip64_short);
     try finalise(&zip);

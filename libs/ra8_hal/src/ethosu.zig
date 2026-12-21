@@ -10,8 +10,8 @@ const common = @import("hal_common.zig");
 const shim = @import("internal/ethosu.zig");
 
 const tag = "ETHOSU";
-const ret_ok: c_int = 0;
-const ret_err: c_int = -1;
+const ret_ok: i32 = 0;
+const ret_err: i32 = -1;
 
 extern fn ra8_npu_init() u16;
 extern fn ra8_npu_submit(job: *const shim.Job) u16;
@@ -40,12 +40,12 @@ export fn ethosu_reserve_driver() ?*shim.Driver {
 export fn ethosu_invoke_v3(
     drv: ?*shim.Driver,
     custom_data_ptr: ?*const anyopaque,
-    custom_data_size: c_int,
+    custom_data_size: i32,
     base_addr: ?[*]const u64,
     base_addr_size: ?[*]const usize,
-    num_base_addr: c_int,
+    num_base_addr: i32,
     user_arg: ?*anyopaque,
-) c_int {
+) i32 {
     _ = base_addr_size;
     _ = user_arg;
     const args = shim.Invoke{
@@ -76,7 +76,7 @@ export fn ethosu_release_driver(drv: ?*shim.Driver) void {
     d.reserved = false;
 }
 
-fn fail(msg: [*:0]const u8) c_int {
+fn fail(msg: [*:0]const u8) i32 {
     common.ra8_log_emit_error(tag, msg);
     return ret_err;
 }

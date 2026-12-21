@@ -4,7 +4,7 @@ const k_ra8_err_hw_timeout: ra8_err_t = 0x0203;
 const k_ra8_err_crc_mismatch: ra8_err_t = 0x0405;
 const k_ra8_err_invalid_arg: ra8_err_t = 0x0103;
 
-const ra8_board_led_t = c_int;
+const ra8_board_led_t = i32;
 const k_ra8_board_led1: ra8_board_led_t = 0;
 const k_ra8_board_led2: ra8_board_led_t = 1;
 
@@ -19,8 +19,8 @@ const ra8_dfu_slot_t = u8;
 const k_ra8_dfu_slot_a: ra8_dfu_slot_t = 0;
 const k_ra8_dfu_slot_b: ra8_dfu_slot_t = 1;
 
-const k_ra8_board_usb_port_fs: c_int = 0;
-const k_ra8_board_usb_role_device: c_int = 0;
+const k_ra8_board_usb_port_fs: i32 = 0;
+const k_ra8_board_usb_role_device: i32 = 0;
 const k_ra8_board_usbhs_pin_vbus: u16 = 0x0408;
 const k_ra8_board_usbfs_pin_vbus: u16 = 0x0407;
 const k_ra8_board_usbfs_pin_vbusen: u16 = 0x0500;
@@ -146,7 +146,7 @@ extern fn ra8_dfu_device_start(
 ) ra8_err_t;
 extern fn ra8_dfu_device_worker_step() ra8_err_t;
 
-extern fn ra8_board_usb_port_init(port: c_int, role: c_int) ra8_err_t;
+extern fn ra8_board_usb_port_init(port: i32, role: i32) ra8_err_t;
 extern fn ra8_board_io_expander_set_usbhs_host_mode() ra8_err_t;
 extern fn ra8_board_usbhs_pwr_set(enable: bool) ra8_err_t;
 extern fn ra8_dfu_host_program(host_speed: ra8_usb_speed_t, img: [*]const u8, img_len: u32, out: *ra8_dfu_host_result_t) ra8_err_t;
@@ -247,7 +247,7 @@ var s_language_id_framework_len: u32 = 0;
 var s_device_thread_name: [10:0]u8 = "dfu_device".*;
 var s_host_thread_name: [8:0]u8 = "dfu_host".*;
 
-export fn mbedtls_psa_external_get_random(
+export fn fw_tls_external_get_random(
     context: ?*anyopaque,
     output: ?[*]u8,
     output_size: usize,

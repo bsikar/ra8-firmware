@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const fw_core_mod = core_dep.module("fw_core");
     const core_lib = core_dep.artifact("fw_core_zig");
-    const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
+    const arch_lib = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m");
 
     const worker_mod = b.createModule(.{
         .root_source_file = b.path("src/main.zig"),

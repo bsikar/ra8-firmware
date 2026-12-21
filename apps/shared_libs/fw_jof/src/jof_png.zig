@@ -8,7 +8,7 @@ const fw_core = @import("fw_core");
 const jof_types = @import("jof_types.zig");
 const parse = @import("jof_parse.zig");
 
-extern fn tinfl_decompress(
+extern fn fw_inflate_step(
     r: [*c]jof_types.struct_tinfl_decompressor_tag,
     pIn_buf_next: [*c]const u8,
     pIn_buf_size: [*c]usize,
@@ -276,7 +276,7 @@ pub fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_type
 // ---------------------------------------------------------------------------
 // PNG pixel layer. Ports jof_png.c whole (RA8FW-1143): the streaming PNG
 // scanline decoder (tinfl inflate, unfilter, translate) moves to Zig and the
-// TU is retired. tinfl_decompress is an extern against the vendored miniz the
+// TU is retired. fw_inflate_step is an extern against the vendored miniz the
 // consumers already link; the seam shim carries the real tinfl type surface
 // (struct layout, statuses, flags) so the carve and the call are exact.
 
@@ -531,7 +531,7 @@ fn internal_png_inflate_step(st: *jof_types.ra8_png_state_t, it: *ra8_png_iter_t
     var out_sz: usize = @as(usize, @as(u32, @intCast(jof_types.k_ra8_png_ring_bytes)) - st.*.ring_wr);
     const flags: u32 = @as(u32, @intCast(jof_types.TINFL_FLAG_PARSE_ZLIB_HEADER)) |
         (if (st.*.source_done == 0) @as(u32, @intCast(jof_types.TINFL_FLAG_HAS_MORE_INPUT)) else 0);
-    const status: i32 = tinfl_decompress(
+    const status: i32 = fw_inflate_step(
         st.*.inflator,
         st.*.inbuf + it.*.in_pos,
         &in_sz,

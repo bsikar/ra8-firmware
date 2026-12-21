@@ -8,7 +8,7 @@
     .dependencies = .{
         .ra8_zig_build = .{ .path = "../tools/zig_build" },
         // First-party migrated Zig libraries (libs/, arch/, apps/shared_libs/)
-        .ra8_arch = .{ .path = "../libs/arch_armv8m" },
+        .fw_arch_armv8m = .{ .path = "../libs/fw_arch_armv8m" },
         .fw_app = .{ .path = "../libs/fw_app" },
         .fw_audio = .{ .path = "../libs/fw_audio" },
         .fw_batt = .{ .path = "../libs/fw_batt" },

@@ -397,7 +397,7 @@ pub const cross_apps = [_]CrossApp{
                 "libs/fw_crypto/inc",
                 "libs/ra8_dfu/inc",
             },
-            .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
+            .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
         },
     },
     .{
@@ -479,7 +479,7 @@ pub const cross_apps = [_]CrossApp{
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
-                "libs/arch_armv8m/inc",
+                "libs/fw_fw_arch_armv8m/inc",
                 "libs/fw_core/inc",
                 "libs/ra8_soc/inc",
                 "libs/ra8_hal/inc",

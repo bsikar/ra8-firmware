@@ -236,16 +236,13 @@ pub fn appendLibraryArchives(
     if (hasLib(libraries, "fw_jof") or hasLib(libraries, "fw_rabook_compile")) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_compress", .artifact = "fw_compress" });
     }
-    if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_rabook_compile")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec_stb" });
-    }
     if (hasLib(libraries, "fw_reflow") or hasLib(libraries, "fw_epub")) {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_ttf", .artifact = "fw_ttf_stb_arena" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_ttf", .artifact = "fw_ttf_arena_api" });
     }
     if (hasLib(libraries, "fw_epub") or hasLib(libraries, "fw_rabook_compile") or hasLib(libraries, "fw_jof") or
         usesUnarch(libraries) or hasLib(libraries, "miniz"))
     {
-        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" });
+        addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" });
     }
     if (usesWebp(libraries) or hasLib(libraries, "fw_rabook_compile") or usesUnarch(libraries)) {
         addArchiveUnique(b, archives, seen, arm_target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" });

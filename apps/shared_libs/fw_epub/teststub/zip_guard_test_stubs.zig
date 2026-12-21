@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Test-only stand-ins for the symbols the zip-guard port links against:
-//! miniz (`mz_zip_reader_get_num_files`), decompression-limits policy, and
+//! miniz (`fw_zip_reader_get_num_files`), decompression-limits policy, and
 //! error logging. Referenced only by `build.zig`'s test step.
 
 const ra8_err_t = u16;
@@ -18,7 +18,7 @@ const ra8_decomp_limits_t = extern struct {
 
 export var teststub_num_files: c_uint = 0;
 
-export fn mz_zip_reader_get_num_files(zip: ?*anyopaque) callconv(.c) c_uint {
+export fn fw_zip_reader_get_num_files(zip: ?*anyopaque) callconv(.c) c_uint {
     _ = zip;
     return teststub_num_files;
 }

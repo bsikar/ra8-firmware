@@ -5,7 +5,7 @@
 # build_confirm_payload.sh -- build the confirming copy-to-run sample payload.
 #
 # Links confirm_payload.zig at k_ra8_dfu_run_base (0x22020000) against
-# libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libra8_arch.a so the
+# libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libfw_arch_armv8m.a so the
 # sample payload performs its self-test and calls ra8_dfu_confirm().
 #
 # Usage: examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/build_confirm_payload.sh [build_dir] [out.bin]
@@ -24,14 +24,14 @@ ZIG="${ZIG_BIN:-zig}"
 
 mkdir -p "$BLD" "$(dirname "$OUT")"
 
-# Build libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libra8_arch.a for cortex_m85 via Zig.
+# Build libra8_dfu_boot.a, libra8_hal.a, libfw_core.a, and libfw_arch_armv8m.a for cortex_m85 via Zig.
 (cd "$REPO_ROOT/libs/ra8_dfu" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/dfu")
 (cd "$REPO_ROOT/libs/ra8_hal" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/hal")
 (cd "$REPO_ROOT/libs/fw_core" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/core")
-(cd "$REPO_ROOT/libs/arch_armv8m" && \
+(cd "$REPO_ROOT/libs/fw_arch_armv8m" && \
   "$ZIG" build -Dtarget=thumb-freestanding-eabihf -Dcpu=cortex_m85 -Doptimize=ReleaseSmall -p "$BLD/arch")
 
 "$ZIG" build-obj \
@@ -53,7 +53,7 @@ mkdir -p "$BLD" "$(dirname "$OUT")"
     "$BLD/dfu/lib/libra8_dfu_boot.a" \
     "$BLD/hal/lib/libra8_hal.a" \
     "$BLD/core/lib/libfw_core.a" \
-    "$BLD/arch/lib/libra8_arch.a" \
+    "$BLD/arch/lib/libfw_arch_armv8m.a" \
     -lgcc \
   -Wl,--end-group \
   -o "$ELF"

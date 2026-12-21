@@ -122,15 +122,14 @@ pub fn build(b: *std.Build) void {
         });
         test_step.dependOn(&b.addRunArtifact(zig_tests).step);
 
-        const arch_lib = b.dependency("ra8_arch", .{ .target = target, .optimize = optimize }).artifact("ra8_arch");
+        const arch_lib = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m");
         const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
         const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
         const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });
         const miniz_host_lib = compress_dep.artifact("miniz_host");
         const compress_lib = compress_dep.artifact("fw_compress");
         const rabook_compile_lib = rabook_compile_dep.artifact("fw_rabook_compile");
-        const stb_image_lib = reflow_dep.artifact("stb_image");
-        const stb_truetype_lib = reflow_dep.artifact("stb_truetype");
+        const fw_ttf_font_api_lib = reflow_dep.artifact("fw_ttf_font_api");
         const webp_lib = webp_dep.artifact("fw_webp");
 
         const TestCase = struct {
@@ -179,8 +178,7 @@ pub fn build(b: *std.Build) void {
                 mod.linkLibrary(book_lib);
                 mod.linkLibrary(xml_lib);
                 mod.linkLibrary(reflow_lib);
-                mod.linkLibrary(stb_image_lib);
-                mod.linkLibrary(stb_truetype_lib);
+                mod.linkLibrary(fw_ttf_font_api_lib);
                 mod.linkLibrary(compress_lib);
                 mod.linkLibrary(webp_lib);
                 mod.linkLibrary(jpeg_lib);

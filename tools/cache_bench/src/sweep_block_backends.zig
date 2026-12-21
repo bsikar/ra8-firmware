@@ -52,24 +52,24 @@ const TINFL_FAST_LOOKUP_SIZE = 1 << TINFL_FAST_LOOKUP_BITS;
 
 const TinflDecompressor = extern struct { m_state: u32, m_reserved: u32, m_opaque: [5119]u64 };
 
-extern fn tdefl_init(
+extern fn fw_deflate_init(
     d: *TdeflCompressor,
     pPut_buf_func: ?tdefl_put_buf_func_ptr,
     pPut_buf_user: ?*anyopaque,
     flags: c_int,
 ) c_int;
-extern fn tdefl_compress_buffer(
+extern fn fw_deflate_buffer(
     d: *TdeflCompressor,
     pIn_buf: ?*const anyopaque,
     in_buf_size: usize,
     flush: c_int,
 ) c_int;
-extern fn tdefl_create_comp_flags_from_zip_params(
+extern fn fw_deflate_zip_flags(
     level: c_int,
     window_bits: c_int,
     strategy: c_int,
 ) c_uint;
-extern fn tinfl_decompress(
+extern fn fw_inflate_step(
     r: *TinflDecompressor,
     pIn_buf_next: [*]const u8,
     pIn_buf_size: *usize,
@@ -195,12 +195,12 @@ fn internalRbkcPackChunk(
     offset: u32,
     length: u32,
 ) c_int {
-    const flags = tdefl_create_comp_flags_from_zip_params(
+    const flags = fw_deflate_zip_flags(
         MZ_BEST_COMPRESSION,
         k_cbs_codec_window_bits,
         MZ_DEFAULT_STRATEGY,
     );
-    if (tdefl_init(compressor, internalPackWrite, sink, @intCast(flags)) != TDEFL_STATUS_OKAY) {
+    if (fw_deflate_init(compressor, internalPackWrite, sink, @intCast(flags)) != TDEFL_STATUS_OKAY) {
         return 1;
     }
     var complete: u32 = 0;
@@ -211,13 +211,13 @@ fn internalRbkcPackChunk(
             span = input_capacity;
         }
         if (read_fn(payload_ctx, @as(u64, offset) + complete, input, span) != err.k_ra8_ok or
-            tdefl_compress_buffer(compressor, input, span, TDEFL_NO_FLUSH) < TDEFL_STATUS_OKAY)
+            fw_deflate_buffer(compressor, input, span, TDEFL_NO_FLUSH) < TDEFL_STATUS_OKAY)
         {
             return 1;
         }
         complete += span;
     }
-    const status = tdefl_compress_buffer(compressor, null, 0, TDEFL_FINISH);
+    const status = fw_deflate_buffer(compressor, null, 0, TDEFL_FINISH);
     return if (status == TDEFL_STATUS_DONE and !sink.failed) 0 else 1;
 }
 
@@ -344,7 +344,7 @@ fn internalRbkcInflate(
         const flags: u32 = TINFL_FLAG_PARSE_ZLIB_HEADER |
             TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF |
             more_flag;
-        status = tinfl_decompress(
+        status = fw_inflate_step(
             rb.inflater,
             rb.input,
             &consumed,

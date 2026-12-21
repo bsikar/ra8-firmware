@@ -50,6 +50,7 @@ pub fn build(b: *std.Build) void {
     });
     library_module.addOptions("reflow_build_options", build_options);
     library_module.addImport("fw_layout", fw_layout_mod);
+    library_module.addImport("fw_imgdec_codec", imgdec_dep.module("codec"));
 
     const v2_options = b.addOptions();
     v2_options.addOption(bool, "reflow_v2_engine", true);
@@ -62,6 +63,7 @@ pub fn build(b: *std.Build) void {
     });
     v2_module.addOptions("reflow_build_options", v2_options);
     v2_module.addImport("fw_layout", fw_layout_mod);
+    v2_module.addImport("fw_imgdec_codec", imgdec_dep.module("codec"));
 
     const pure_options = b.addOptions();
     pure_options.addOption(bool, "reflow_v2_engine", reflow_v2_engine);
@@ -74,6 +76,7 @@ pub fn build(b: *std.Build) void {
     });
     pure_module.addOptions("reflow_build_options", pure_options);
     pure_module.addImport("fw_layout", fw_layout_mod);
+    pure_module.addImport("fw_imgdec_codec", imgdec_dep.module("codec"));
 
     const pure_v2_options = b.addOptions();
     pure_v2_options.addOption(bool, "reflow_v2_engine", true);
@@ -86,51 +89,41 @@ pub fn build(b: *std.Build) void {
     });
     pure_v2_module.addOptions("reflow_build_options", pure_v2_options);
     pure_v2_module.addImport("fw_layout", fw_layout_mod);
+    pure_v2_module.addImport("fw_imgdec_codec", imgdec_dep.module("codec"));
 
     // First-party Zig stb compatibility archives backed by fw_ttf & fw_imgdec.
-    const zig_imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
     const zig_ttf_dep = b.dependency("fw_ttf", .{ .target = target, .optimize = optimize });
 
     const stb_tt_opts = b.addOptions();
     stb_tt_opts.addOption(bool, "use_arena", false);
     const stb_tt_compat_mod = b.createModule(.{
-        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
+        .root_source_file = zig_ttf_dep.path("src/font_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     stb_tt_compat_mod.addImport("fw_ttf", zig_ttf_dep.module("fw_ttf"));
-    stb_tt_compat_mod.addOptions("stb_compat_options", stb_tt_opts);
+    stb_tt_compat_mod.addOptions("font_api_options", stb_tt_opts);
     if (target.result.os.tag != .freestanding) stb_tt_compat_mod.link_libc = true;
-    const stb_tt_lib = b.addLibrary(.{ .name = "stb_truetype", .linkage = .static, .root_module = stb_tt_compat_mod });
+    const stb_tt_lib = b.addLibrary(.{ .name = "fw_ttf_font_api", .linkage = .static, .root_module = stb_tt_compat_mod });
     stb_tt_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
 
     const stb_tt_arena_opts = b.addOptions();
     stb_tt_arena_opts.addOption(bool, "use_arena", true);
     const stb_tt_arena_mod = b.createModule(.{
-        .root_source_file = zig_ttf_dep.path("src/stb_truetype_compat.zig"),
+        .root_source_file = zig_ttf_dep.path("src/font_api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
     stb_tt_arena_mod.addImport("fw_ttf", zig_ttf_dep.module("fw_ttf"));
-    stb_tt_arena_mod.addOptions("stb_compat_options", stb_tt_arena_opts);
-    const stb_tt_arena_lib = b.addLibrary(.{ .name = "stb_truetype_arena", .linkage = .static, .root_module = stb_tt_arena_mod });
+    stb_tt_arena_mod.addOptions("font_api_options", stb_tt_arena_opts);
+    const stb_tt_arena_lib = b.addLibrary(.{ .name = "fw_ttf_arena_api", .linkage = .static, .root_module = stb_tt_arena_mod });
     stb_tt_arena_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
 
-    const stb_img_mod = b.createModule(.{
-        .root_source_file = zig_imgdec_dep.path("src/codec/stb_image_compat.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    stb_img_mod.addImport("fw_imgdec", zig_imgdec_dep.module("codec"));
-    const stb_img_lib = b.addLibrary(.{ .name = "stb_image", .linkage = .static, .root_module = stb_img_mod });
-    stb_img_lib.bundle_compiler_rt = target.result.os.tag != .freestanding;
     if (target.result.os.tag != .freestanding) {
         b.installArtifact(stb_tt_lib);
         b.installArtifact(stb_tt_arena_lib);
-        b.installArtifact(stb_img_lib);
     }
 
     const library = b.addLibrary(.{
@@ -169,7 +162,6 @@ pub fn build(b: *std.Build) void {
     const reflow_parse_test = b.addTest(.{ .root_module = test_module });
     test_step.dependOn(&b.addRunArtifact(reflow_parse_test).step);
     test_step.dependOn(&stb_tt_arena_lib.step);
-    test_step.dependOn(&stb_img_lib.step);
     test_step.dependOn(&fw_layout_dep.builder.top_level_steps.get("test").?.step);
     test_step.dependOn(&v2_library.step);
 
@@ -183,6 +175,10 @@ pub fn build(b: *std.Build) void {
     const cm85_opts = b.addOptions();
     cm85_opts.addOption(bool, "reflow_v2_engine", false);
     cm85_opts.addOption(bool, "emit_c_abi", false);
+    const cm85_imgdec_dep = b.dependency("fw_imgdec", .{
+        .target = cm85_target,
+        .optimize = .ReleaseSmall,
+    });
     const cm85_layout_dep = b.dependency("fw_layout", .{
         .target = cm85_target,
         .optimize = .ReleaseSmall,
@@ -194,6 +190,7 @@ pub fn build(b: *std.Build) void {
     });
     cm85_mod.addOptions("reflow_build_options", cm85_opts);
     cm85_mod.addImport("fw_layout", cm85_layout_dep.module("fw_layout"));
+    cm85_mod.addImport("fw_imgdec_codec", cm85_imgdec_dep.module("codec"));
     const cm85_lib = b.addLibrary(.{
         .name = "fw_reflow_freestanding",
         .linkage = .static,

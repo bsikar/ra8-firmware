@@ -9,8 +9,8 @@
 //! reserved bits, bounded FEXTRA/FNAME/FCOMMENT, FHCRC), the windowed
 //! inflate loop charged against the unified decompression budget, and the
 //! CRC32+ISIZE trailer verifier. The DEFLATE bitstream itself stays with
-//! the vendored miniz tinfl core (SOUP, stays C): tinfl_decompress and
-//! mz_crc32 are externs resolved against the miniz the consumers already
+//! the vendored miniz tinfl core (SOUP, stays C): fw_inflate_step and
+//! fw_deflate_crc32 are externs resolved against the miniz the consumers already
 //! link, the same seam pattern the jof port established. The inflator is
 //! held as a byte-exact block derived from miniz's tinfl_decompressor layout
 //! (8376 bytes on 64-bit, 8364 bytes on 32-bit ARM); tinfl_init is an inline
@@ -37,7 +37,7 @@ pub const Budget = fw_core.decomp.Budget;
 // tinfl_decompressor is sized from a target-exact mirror of miniz.h's
 // `struct tinfl_decompressor_tag` (8376 bytes on 64-bit, 8364 bytes on 32-bit
 // ARM). The C side owns the runtime fields and this file hands the whole
-// aligned block to tinfl_decompress. miniz flags/statuses pinned from the
+// aligned block to fw_inflate_step. miniz flags/statuses pinned from the
 // vendored miniz.h enum: TINFL_FLAG_HAS_MORE_INPUT 2,
 // TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF 4, TINFL_STATUS_FAILED.. -4,
 // NEEDS_MORE_INPUT 1, HAS_MORE_OUTPUT 2, DONE 0. MZ_CRC32_INIT is 0.
@@ -55,7 +55,7 @@ comptime {
 
 var s_gz_inflator: [k_gz_tinfl_size]u8 align(8) = std.mem.zeroes([k_gz_tinfl_size]u8);
 
-extern fn tinfl_decompress(
+extern fn fw_inflate_step(
     r: [*c]u8,
     in_buf_next: [*c]const u8,
     in_buf_size: *usize,
@@ -64,7 +64,7 @@ extern fn tinfl_decompress(
     out_buf_size: *usize,
     decomp_flags: c_uint,
 ) callconv(.c) c_int;
-pub extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+pub extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
 
 const k_tinfl_status_done: c_int = 0;
 const k_tinfl_status_needs_more_input: c_int = 1;
@@ -112,7 +112,7 @@ const GzSrc = struct {
             return k_ra8_err_validation_failed; // backing truncated
         }
         if (s.track_crc) {
-            s.crc = @truncate(mz_crc32(s.crc, dst.ptr, dst.len));
+            s.crc = @truncate(fw_deflate_crc32(s.crc, dst.ptr, dst.len));
         }
         s.pos += dst.len;
         return k_ra8_ok;
@@ -244,7 +244,7 @@ fn inflatePass(st: *GzInflate) u16 {
     if (more_input) {
         flags |= k_tinfl_flag_has_more_input;
     }
-    const ts = tinfl_decompress(
+    const ts = fw_inflate_step(
         &s_gz_inflator,
         st.win[st.win_ofs..].ptr,
         &in_bytes,
@@ -255,7 +255,7 @@ fn inflatePass(st: *GzInflate) u16 {
     );
     st.win_ofs += in_bytes;
     if (out_bytes != 0) {
-        st.crc = @truncate(mz_crc32(st.crc, st.out + st.total, out_bytes));
+        st.crc = @truncate(fw_deflate_crc32(st.crc, st.out + st.total, out_bytes));
     }
     st.total += out_bytes;
     const oerr = fw_core.decomp.budgetChargeOutput(&st.budget, st.src.pos, out_bytes);
@@ -408,7 +408,7 @@ fn buildGzip(payload: []const u8, flg: u8, extra: []const u8, name: []const u8, 
         n += 1;
     }
     if ((flg & k_gz_flg_fhcrc) != 0) {
-        var crc: u32 = @truncate(mz_crc32(0, mb[0..n].ptr, n));
+        var crc: u32 = @truncate(fw_deflate_crc32(0, mb[0..n].ptr, n));
         if (opts.corrupt_fhcrc) {
             crc ^= 1;
         }
@@ -424,7 +424,7 @@ fn buildGzip(payload: []const u8, flg: u8, extra: []const u8, name: []const u8, 
     n += 5;
     @memcpy(mb[n..][0..payload.len], payload);
     n += payload.len;
-    var tcrc: u32 = @truncate(mz_crc32(0, payload.ptr, payload.len));
+    var tcrc: u32 = @truncate(fw_deflate_crc32(0, payload.ptr, payload.len));
     if (opts.corrupt_trailer_crc) {
         tcrc ^= 1;
     }

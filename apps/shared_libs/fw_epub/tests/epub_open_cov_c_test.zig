@@ -151,25 +151,25 @@ fn defaultCompression() c.mz_uint {
 fn finalise(zip: *c.mz_zip_archive) !void {
     var heap_buf: ?*anyopaque = null;
     var heap_size: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(zip, &heap_buf, &heap_size));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(zip, &heap_buf, &heap_size));
     try testing.expect(heap_buf != null and heap_size > 0 and heap_size <= s_zip_buf.len);
     const bytes: [*]const u8 = @ptrCast(heap_buf.?);
     @memcpy(s_zip_buf[0..heap_size], bytes[0..heap_size]);
     s_zip_size = heap_size;
-    c.mz_free(heap_buf);
-    _ = c.mz_zip_writer_end(zip);
+    c.fw_deflate_free(heap_buf);
+    _ = c.fw_zip_writer_end(zip);
 }
 
 fn addStr(zip: *c.mz_zip_archive, name: [:0]const u8, text: []const u8) !void {
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(zip, name.ptr, text.ptr, text.len, defaultCompression()),
+        c.fw_zip_writer_add_mem(zip, name.ptr, text.ptr, text.len, defaultCompression()),
     );
 }
 
 test "epub_open: no container.xml -> not_found" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "mimetype", "application/epub+zip");
     try finalise(&zip);
 
@@ -194,10 +194,10 @@ test "epub_open: container.xml > 4096 B -> no_mem" {
     pos += s_container_good.len;
 
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try testing.expectEqual(
         @as(c.mz_bool, c.MZ_TRUE),
-        c.mz_zip_writer_add_mem(&zip, "META-INF/container.xml", &big_container, pos, defaultCompression()),
+        c.fw_zip_writer_add_mem(&zip, "META-INF/container.xml", &big_container, pos, defaultCompression()),
     );
     try finalise(&zip);
 
@@ -209,7 +209,7 @@ test "epub_open: container.xml > 4096 B -> no_mem" {
 
 test "epub_open: invalid container.xml XML -> validation_failed" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_garbage);
     try finalise(&zip);
 
@@ -221,7 +221,7 @@ test "epub_open: invalid container.xml XML -> validation_failed" {
 
 test "epub_open: OPF missing -> not_found" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try finalise(&zip);
 
@@ -233,7 +233,7 @@ test "epub_open: OPF missing -> not_found" {
 
 test "epub_open: OPF not valid XML -> validation_failed" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try addStr(&zip, "OEBPS/content.opf", s_opf_garbage);
     try finalise(&zip);
@@ -246,7 +246,7 @@ test "epub_open: OPF not valid XML -> validation_failed" {
 
 test "epub_open: OPF at archive root (no slash) -> priv_dirname early return" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_root_opf);
     try addStr(&zip, "content.opf", s_opf_good);
     try addStr(&zip, "ch1.xhtml", s_chapter_xhtml);
@@ -262,7 +262,7 @@ test "epub_open: OPF at archive root (no slash) -> priv_dirname early return" {
 
 test "epub_open: nav href=\"\" -> toc_path empty" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try addStr(&zip, "OEBPS/content.opf", s_opf_nav_empty_href);
     try addStr(&zip, "OEBPS/ch1.xhtml", s_chapter_xhtml);
@@ -278,7 +278,7 @@ test "epub_open: nav href=\"\" -> toc_path empty" {
 
 test "epub_open: TOC absent -> both extractions fail" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try addStr(&zip, "OEBPS/content.opf", s_opf_nav_missing);
     try addStr(&zip, "OEBPS/ch1.xhtml", s_chapter_xhtml);
@@ -294,7 +294,7 @@ test "epub_open: TOC absent -> both extractions fail" {
 
 test "epub_open: nav at bare path; OEBPS/ join fails -> fallback succeeds" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try addStr(&zip, "OEBPS/content.opf", s_opf_nav_bare);
     try addStr(&zip, "OEBPS/ch1.xhtml", s_chapter_xhtml);
@@ -311,7 +311,7 @@ test "epub_open: nav at bare path; OEBPS/ join fails -> fallback succeeds" {
 
 test "epub_open: EPUB2 NCX toc_kind -> NCX branch" {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_cov_zip_buf));
     try addStr(&zip, "META-INF/container.xml", s_container_good);
     try addStr(&zip, "OEBPS/content.opf", s_opf_ncx);
     try addStr(&zip, "OEBPS/ch1.xhtml", s_chapter_xhtml);

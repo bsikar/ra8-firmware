@@ -85,7 +85,7 @@ extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *IoI2cBus, channel: u8) callconv(.c) u16;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: *IoI2cBus, channel: u8) callconv(.c) u16;
 extern fn ra8_io_i2c_bus_as_ops(bus: *const IoI2cBus, out: *I2cBusOps) callconv(.c) u16;
 extern fn fw_lsm6dso_bind_i2c(out_dev: *Lsm6dso, out_ctx: *Lsm6dsoI2cCtx, ops: *const I2cBusOps, target_7b: u8) callconv(.c) u16;
 extern fn fw_lsm6dso_who_am_i(dev: *Lsm6dso, out_id: *u8) callconv(.c) u16;
@@ -231,7 +231,7 @@ pub export fn main() callconv(.c) void {
     ra8_isr_globals_enable();
 
     var bus_ops = I2cBusOps{};
-    if (ra8_io_i2c_bus_bind_i3c_compat(&s_imu_bus, k_imu_demo_iic_channel) != k_ra8_ok or
+    if (ra8_io_i2c_bus_bind_i3c(&s_imu_bus, k_imu_demo_iic_channel) != k_ra8_ok or
         ra8_io_i2c_bus_as_ops(&s_imu_bus, &bus_ops) != k_ra8_ok)
     {
         imuDemoTx(k_banner_err);

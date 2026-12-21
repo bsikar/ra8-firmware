@@ -18,9 +18,9 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    ".github/workflows/",  "libs/arch_armv8m/", "config/",
-    "just/",               "libs/ra8_posix/",   "scripts/builders/",
-    "scripts/ci/",         "scripts/emu/",      "libs/ra8_soc/",
+    ".github/workflows/",  "libs/fw_fw_arch_armv8m/", "config/",
+    "just/",               "libs/ra8_posix/",         "scripts/builders/",
+    "scripts/ci/",         "scripts/emu/",            "libs/ra8_soc/",
     "tools/ra8_emulator/", "tools/zig_build/",
 };
 

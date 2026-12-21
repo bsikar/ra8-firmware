@@ -14,7 +14,7 @@ toolchain setup, binary format specs, and the third-party inventory.
 | --- | --- | --- |
 | `/api/zig/<lib>/` | first-party Zig libraries under `libs/` and `apps/shared_libs/` | `zig build-lib -femit-docs` |
 
-Every first-party library is pure Zig (`libs/ra8_soc`, `libs/arch_armv8m`,
+Every first-party library is pure Zig (`libs/ra8_soc`, `libs/fw_arch_armv8m`,
 `libs/ra8_posix`, `libs/if*`, `libs/ra8_*`, `libs/fw_*`). Public APIs are
 documented inline with Zig doc comments (`//!` module headers and `///`
 declarations).

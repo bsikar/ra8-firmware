@@ -11,7 +11,7 @@ const tdc = @import("internal/canfd_tdc.zig");
 
 const tag = "CANFD";
 
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: c_uint) u16;
+extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 
@@ -34,7 +34,7 @@ const Hw = struct {
     }
 };
 
-export fn ra8_canfd_set_test_mode(channel: u8, mode: c_uint) u16 {
+export fn ra8_canfd_set_test_mode(channel: u8, mode: u32) u16 {
     if (channel >= tdc.channel_bases.len) {
         common.ra8_log_emit_error(tag, "channel out of range");
         return common.k_ra8_err_null_ptr;

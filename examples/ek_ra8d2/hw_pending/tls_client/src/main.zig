@@ -109,11 +109,11 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) callconv(.c) ra8_err_t;
 extern fn ra8_rsip_trng_read(buf: [*]u8, len: u32) callconv(.c) ra8_err_t;
-extern fn psa_crypto_init() callconv(.c) psa_status_t;
-extern fn mbedtls_platform_set_calloc_free(
+extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
+extern fn fw_tls_client_set_alloc(
     calloc_func: *const fn (usize, usize) callconv(.c) ?*anyopaque,
     free_func: *const fn (?*anyopaque) callconv(.c) void,
-) callconv(.c) c_int;
+) callconv(.c) i32;
 
 extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
 extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
@@ -244,7 +244,7 @@ fn demoPackMac(msw: *u32, lsw: *u32) void {
     lsw.* = (@as(u32, k_demo_mac[2]) << 24) | (@as(u32, k_demo_mac[3]) << 16) | (@as(u32, k_demo_mac[4]) << 8) | @as(u32, k_demo_mac[5]);
 }
 
-pub export fn mbedtls_psa_external_get_random(
+pub export fn fw_tls_external_get_random(
     _: ?*anyopaque,
     output_opt: ?[*]u8,
     output_size: usize,
@@ -415,8 +415,8 @@ fn demoRunTls() ra8_err_t {
 }
 
 fn demoThreadEntry(_: u32) callconv(.c) void {
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        demoPrint("[tls] psa_crypto_init failed\r\n");
+    if (fw_tls_crypto_init() != PSA_SUCCESS) {
+        demoPrint("[tls] fw_tls_crypto_init failed\r\n");
         return;
     }
     demoPrint("[tls] bringing NetX Duo up...\r\n");
@@ -435,7 +435,7 @@ fn demoThreadEntry(_: u32) callconv(.c) void {
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     _ = _txe_byte_pool_create(&s_byte_pool, &s_byte_pool_name, &s_byte_pool_memory, @intCast(s_byte_pool_memory.len), @sizeOf(TX_BYTE_POOL));
-    _ = mbedtls_platform_set_calloc_free(demoCalloc, demoFree);
+    _ = fw_tls_client_set_alloc(demoCalloc, demoFree);
     _nx_system_initialize();
     _ = _txe_thread_create(&s_demo_thread, &s_thread_name, demoThreadEntry, 0, &s_demo_stack, @intCast(s_demo_stack.len), k_demo_app_thread_pri, k_demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));
 }

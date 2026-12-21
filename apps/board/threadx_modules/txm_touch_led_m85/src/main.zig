@@ -63,7 +63,7 @@ extern const g_ra8_ls_txm_module_end: u8;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
 extern fn ra8_board_touch_open(cfg: *const BoardTouchCfg) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *anyopaque, channel: u8) callconv(.c) u16;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) callconv(.c) u16;
 extern fn ra8_io_i2c_bus_as_ops(bus: *anyopaque, out: *anyopaque) callconv(.c) u16;
 extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
@@ -94,7 +94,7 @@ fn admit() anyerror!App {
 
 fn run() anyerror!void {
     const app = try loaded;
-    std.mem.doNotOptimizeAway(&ra8_io_i2c_bus_bind_i3c_compat);
+    std.mem.doNotOptimizeAway(&ra8_io_i2c_bus_bind_i3c);
     std.mem.doNotOptimizeAway(&ra8_io_i2c_bus_as_ops);
     const touch_cfg: BoardTouchCfg = .{};
     const touch_err = ra8_board_touch_open(&touch_cfg);

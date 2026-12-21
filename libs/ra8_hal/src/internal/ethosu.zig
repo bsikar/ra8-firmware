@@ -25,9 +25,9 @@ pub const Driver = extern struct {
 pub const Invoke = struct {
     drv: ?*const Driver,
     cmd: ?*const anyopaque,
-    size: c_int,
+    size: i32,
     bases: ?[*]const u64,
-    count: c_int,
+    count: i32,
 };
 
 pub const ArgError = error{

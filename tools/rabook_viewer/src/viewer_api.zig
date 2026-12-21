@@ -439,7 +439,7 @@ pub const tdefl_compressor = extern struct {
 pub const TINFL_FLAG_PARSE_ZLIB_HEADER: u32 = 1;
 pub const TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF: u32 = 4;
 pub const TINFL_STATUS_DONE: i32 = 0;
-pub extern fn tinfl_decompress(r: ?*tinfl_decompressor, in_buf_next: ?[*]const u8, in_buf_size: ?*usize, out_buf_start: ?[*]u8, out_buf_next: ?[*]u8, out_buf_size: ?*usize, decomp_flags: u32) callconv(.c) i32;
+pub extern fn fw_inflate_step(r: ?*tinfl_decompressor, in_buf_next: ?[*]const u8, in_buf_size: ?*usize, out_buf_start: ?[*]u8, out_buf_next: ?[*]u8, out_buf_size: ?*usize, decomp_flags: u32) callconv(.c) i32;
 
 // ---- Viewer public & internal API -----------------------------------------
 pub const k_ra8_viewer_fb_width: u16 = 720;

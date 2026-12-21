@@ -113,7 +113,7 @@ extern fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) RawE
 
 // `lx_api.h` maps the public `lx_nor_flash_close()` name onto this symbol, so
 // the Zig side has to name the implementation rather than the macro.
-extern fn _lx_nor_flash_close(flash: ?*anyopaque) c_uint;
+extern fn fw_wl_nor_close(flash: ?*anyopaque) u32;
 
 const log = @import("fw_core").log;
 const ra8_log_emit_error = log.emitError;
@@ -385,7 +385,7 @@ export fn fw_cache_store_close(store_arg: ?*Store) RawErr {
     const store = store_arg orelse return reject("store", err_null_ptr);
     if (!store.inited) return reject("store", err_not_initialized);
     if (propagate(checkpoint(store), "checkpoint")) |code| return code;
-    _ = _lx_nor_flash_close(store.flash);
+    _ = fw_wl_nor_close(store.flash);
     store.inited = false;
     return ok;
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig PSA Crypto 1.x ABI declarations implemented by `fw_tls_compat`.
+//! Pure-Zig PSA Crypto 1.x ABI declarations implemented by `fw_tls_crypto`.
 
 pub const PsaKeyPolicy = extern struct {
     usage: u32 = 0,
@@ -48,20 +48,20 @@ pub const c = struct {
     pub const PSA_KEY_USAGE_VERIFY_HASH: u32 = 0x00002000;
     pub const PSA_KEY_USAGE_DERIVE: u32 = 0x00004000;
 
-    pub extern fn psa_crypto_init() callconv(.c) psa_status_t;
-    pub extern fn mbedtls_psa_crypto_free() callconv(.c) void;
-    pub extern fn psa_key_attributes_init() callconv(.c) psa_key_attributes_t;
-    pub extern fn psa_set_key_type(*psa_key_attributes_t, u16) callconv(.c) void;
-    pub extern fn psa_set_key_algorithm(*psa_key_attributes_t, u32) callconv(.c) void;
-    pub extern fn psa_set_key_usage_flags(*psa_key_attributes_t, u32) callconv(.c) void;
-    pub extern fn psa_import_key(*const psa_key_attributes_t, [*]const u8, usize, *psa_key_id_t) callconv(.c) psa_status_t;
-    pub extern fn psa_destroy_key(psa_key_id_t) callconv(.c) psa_status_t;
-    pub extern fn psa_hash_compute(u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn psa_sign_hash(psa_key_id_t, u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn psa_verify_hash(psa_key_id_t, u32, [*]const u8, usize, [*]const u8, usize) callconv(.c) psa_status_t;
-    pub extern fn psa_aead_encrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn psa_aead_decrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
-    pub extern fn psa_generate_random([*]u8, usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
+    pub extern fn fw_tls_crypto_deinit() callconv(.c) void;
+    pub extern fn fw_tls_key_attributes_init() callconv(.c) psa_key_attributes_t;
+    pub extern fn fw_tls_set_key_type(*psa_key_attributes_t, u16) callconv(.c) void;
+    pub extern fn fw_tls_set_key_algorithm(*psa_key_attributes_t, u32) callconv(.c) void;
+    pub extern fn fw_tls_set_key_usage_flags(*psa_key_attributes_t, u32) callconv(.c) void;
+    pub extern fn fw_tls_key_import(*const psa_key_attributes_t, [*]const u8, usize, *psa_key_id_t) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_key_destroy(psa_key_id_t) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_hash_compute(u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_sign_hash(psa_key_id_t, u32, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_verify_hash(psa_key_id_t, u32, [*]const u8, usize, [*]const u8, usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_aead_encrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_aead_decrypt(psa_key_id_t, u32, [*]const u8, usize, ?[*]const u8, usize, [*]const u8, usize, [*]u8, usize, *usize) callconv(.c) psa_status_t;
+    pub extern fn fw_tls_random([*]u8, usize) callconv(.c) psa_status_t;
 };
 
 pub const status_t = c.psa_status_t;

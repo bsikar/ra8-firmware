@@ -44,11 +44,11 @@ fn internalSetAlloc(comic: *t.Comic, zip: *t.MzZipArchive) t.ra8_err_t {
 }
 
 fn internalAddEntry(comic: *t.Comic, zip: *t.MzZipArchive, i: c_uint) t.ra8_err_t {
-    if (t.mz_zip_reader_is_file_a_directory(zip, i) != 0) {
+    if (t.fw_zip_reader_is_file_a_directory(zip, i) != 0) {
         return t.k_ra8_ok;
     }
     var nb: [k_cbz_name_max]u8 = @splat(0);
-    _ = t.mz_zip_reader_get_filename(zip, i, &nb, @intCast(nb.len));
+    _ = t.fw_zip_reader_get_filename(zip, i, &nb, @intCast(nb.len));
     nb[nb.len - 1] = 0;
     var nl: usize = 0;
     while (nl < nb.len and nb[nl] != 0) : (nl += 1) {}
@@ -56,7 +56,7 @@ fn internalAddEntry(comic: *t.Comic, zip: *t.MzZipArchive, i: c_uint) t.ra8_err_
         return t.k_ra8_ok;
     }
     var st: t.MzZipArchiveFileStat = .{};
-    if (t.mz_zip_reader_file_stat(zip, i, &st) == 0) {
+    if (t.fw_zip_reader_file_stat(zip, i, &st) == 0) {
         return t.k_ra8_ok;
     }
     const lim = t.ra8_decomp_limits_default();
@@ -95,12 +95,12 @@ pub fn priv_comic_cbz_open(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
 
     zip.m_pRead = internalStreamRead;
     zip.m_pIO_opaque = &comic.stream;
-    if (t.mz_zip_reader_init(zip, comic.size, 0) == 0) {
+    if (t.fw_zip_reader_init(zip, comic.size, 0) == 0) {
         t.epub_miniz_arena_deinit(&comic.miniz_arena);
         return t.k_ra8_err_validation_failed;
     }
     comic.zip_active = 1;
-    const num = t.mz_zip_reader_get_num_files(zip);
+    const num = t.fw_zip_reader_get_num_files(zip);
     const lim = t.ra8_decomp_limits_default();
     if (@as(u64, num) > @as(u64, lim.max_entries)) {
         _ = priv_comic_cbz_close(comic);
@@ -145,7 +145,7 @@ pub fn priv_comic_cbz_extract(
     if (@as(u64, cap) < page.raw_size) return t.k_ra8_err_no_mem;
 
     const zip = internalZip(comic);
-    if (t.mz_zip_reader_extract_to_mem(zip, @intCast(page.zip_index), out_buf, cap, 0) == 0) {
+    if (t.fw_zip_reader_extract_to_mem(zip, @intCast(page.zip_index), out_buf, cap, 0) == 0) {
         return t.k_ra8_err_validation_failed;
     }
     out_got.* = @intCast(page.raw_size);
@@ -158,7 +158,7 @@ pub fn priv_comic_cbz_close(c: ?*t.Comic) callconv(.c) t.ra8_err_t {
         return t.k_ra8_err_null_ptr;
     };
     if (comic.zip_active != 0) {
-        _ = t.mz_zip_reader_end(internalZip(comic));
+        _ = t.fw_zip_reader_end(internalZip(comic));
         comic.zip_active = 0;
     }
     t.epub_miniz_arena_deinit(&comic.miniz_arena);

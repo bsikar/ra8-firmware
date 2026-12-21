@@ -6,6 +6,6 @@
     .libs = .{ "ra8_board_ek_ra8d2", "fw_tls" },
     .local = .{
         .defines = .{"-DRA8_BOOT_ENABLE_CACHE_MPU"},
-        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_compat" }},
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
     },
 }

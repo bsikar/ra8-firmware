@@ -12,7 +12,7 @@ pub const spi_bus = @import("ra8_io_spi_bus.zig");
 pub const spi_bus_spi_b = @import("ra8_io_spi_bus_spi_b.zig");
 pub const spi_bus_sci_spi = @import("ra8_io_spi_bus_sci_spi.zig");
 pub const i2c_bus_riic = @import("ra8_io_i2c_bus_riic.zig");
-pub const i2c_bus_i3c_compat = @import("ra8_io_i2c_bus_i3c_compat.zig");
+pub const i2c_bus_i3c = @import("ra8_io_i2c_bus_i3c.zig");
 pub const i2c_bus = @import("ra8_io_i2c_bus.zig");
 pub const netif = @import("ra8_io_netif.zig");
 pub const netif_net_pal = @import("ra8_io_netif_net_pal.zig");
@@ -42,7 +42,7 @@ comptime {
     _ = spi_bus_spi_b;
     _ = spi_bus_sci_spi;
     _ = i2c_bus_riic;
-    _ = i2c_bus_i3c_compat;
+    _ = i2c_bus_i3c;
     _ = i2c_bus;
     _ = netif;
     _ = netif_net_pal;

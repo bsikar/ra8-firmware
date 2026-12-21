@@ -111,7 +111,7 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
             });
             mod.addImport("special_host_test_compat", compat_mod);
             const exe = b.addTest(.{ .name = "test_psa_real_kat", .root_module = mod, .use_llvm = true, .use_lld = true });
-            exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_compat"));
+            exe.root_module.linkLibrary(fw_tls.artifact("fw_tls_crypto"));
             ctx.build_step.dependOn(&exe.step);
             ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
             recordTest(b, ctx.manifest, "crypto", "test_psa_real_kat");
@@ -226,7 +226,7 @@ fn wireStorageSpecialSuites(
 
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
     const ra8_wear_level = b.lazyDependency("ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.c_optimize }) orelse return count;
-    const lx_lib = ra8_wear_level.artifact("ra8_wear_level_lx");
+    const lx_lib = ra8_wear_level.artifact("ra8_wear_level_nor");
     const lx_fs_be_lib = ra8_wear_level.artifact("ra8_lx_fs_backend");
     const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_wear_level);
 
@@ -349,7 +349,7 @@ fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_io);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_mem);
     exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_core_zig);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_arch);
+    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_arch_armv8m);
     ctx.build_step.dependOn(&exe.step);
     ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
     recordTest(b, ctx.manifest, "host", "test_alphabet_soup");

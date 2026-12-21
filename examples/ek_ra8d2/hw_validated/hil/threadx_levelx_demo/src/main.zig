@@ -29,12 +29,12 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_board_uart_console_flush() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn _lx_nor_flash_initialize() callconv(.c) u32;
-extern fn _lx_nor_flash_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
-extern fn _lx_nor_flash_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
-extern fn _lx_nor_flash_close(nor_flash: *LxNorFlash) callconv(.c) u32;
-extern fn _lx_nor_flash_sector_write(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
-extern fn _lx_nor_flash_sector_read(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
+extern fn fw_wl_nor_initialize() callconv(.c) u32;
+extern fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;
+extern fn fw_wl_nor_open(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32) callconv(.c) u32;
+extern fn fw_wl_nor_close(nor_flash: *LxNorFlash) callconv(.c) u32;
+extern fn fw_wl_nor_sector_write(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
+extern fn fw_wl_nor_sector_read(nor_flash: *LxNorFlash, logical_sector: u32, buffer: ?*anyopaque) callconv(.c) u32;
 extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(t: *TxThread, n: [*:0]u8, e: *const fn (u32) callconv(.c) void, i: u32, s: ?*anyopaque, l: u32, p: u32, r: u32, c: u32, a: u32, sz: u32) callconv(.c) u32;
@@ -81,11 +81,11 @@ fn demoPrintStat(label: []const u8, byte_off: usize) void {
 }
 
 fn lxFormatOrPanic() void {
-    if (_lx_nor_flash_format(&s_nor_flash, &s_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
+    if (fw_wl_nor_format(&s_nor_flash, &s_flash_name, &lx_nor_driver_ra8_xspi_initialize, null) != LX_SUCCESS) {
         demoPrint("[lx] format failed\r\n");
         panicHalt();
     }
-    if (_lx_nor_flash_open(&s_nor_flash, &s_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
+    if (fw_wl_nor_open(&s_nor_flash, &s_flash_name, &lx_nor_driver_ra8_xspi_initialize) != LX_SUCCESS) {
         demoPrint("[lx] open failed\r\n");
         panicHalt();
     }
@@ -93,10 +93,10 @@ fn lxFormatOrPanic() void {
 
 fn heartbeat(counter: u32) u32 {
     s_demo_sector_io[0] = counter;
-    const st = _lx_nor_flash_sector_write(&s_nor_flash, k_demo_sector_index, @ptrCast(&s_demo_sector_io[0]));
+    const st = fw_wl_nor_sector_write(&s_nor_flash, k_demo_sector_index, @ptrCast(&s_demo_sector_io[0]));
     if (st != LX_SUCCESS) return st;
     s_demo_sector_io[0] = 0;
-    return _lx_nor_flash_sector_read(&s_nor_flash, k_demo_sector_index, @ptrCast(&s_demo_sector_io[0]));
+    return fw_wl_nor_sector_read(&s_nor_flash, k_demo_sector_index, @ptrCast(&s_demo_sector_io[0]));
 }
 
 fn printWearStats() void {
@@ -153,13 +153,13 @@ fn threadEntry(thread_input: u32) callconv(.c) void {
     }
     demoPrint("[lx] burn-in complete\r\n");
     printWearStats();
-    _ = _lx_nor_flash_close(&s_nor_flash);
+    _ = fw_wl_nor_close(&s_nor_flash);
     demoPrint("[lx] done\r\n");
 }
 
 export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.c) void {
     _ = first_unused_memory;
-    _ = _lx_nor_flash_initialize();
+    _ = fw_wl_nor_initialize();
     _ = _txe_thread_create(&s_demo_thread, &s_thread_name, &threadEntry, 0, @ptrCast(&s_demo_stack), s_demo_stack.len, 8, 8, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TxThread));
 }
 

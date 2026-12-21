@@ -178,7 +178,7 @@ export fn priv_cache_store_dir_save(store: ?*Store, out_entry_count: ?*u32) u16 
     return abi.ok;
 }
 
-export fn _lx_nor_flash_close(flash: ?*anyopaque) c_uint {
+export fn fw_wl_nor_close(flash: ?*anyopaque) u32 {
     _ = flash;
     closes += 1;
     return 0;

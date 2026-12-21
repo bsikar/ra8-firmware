@@ -86,7 +86,7 @@ extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u16;
 extern fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u16;
-extern fn ra8_io_i2c_bus_bind_i3c_compat(bus: *I2cBus, channel: u8) u16;
+extern fn ra8_io_i2c_bus_bind_i3c(bus: *I2cBus, channel: u8) u16;
 extern fn ra8_io_i2c_bus_as_ops(bus: *const I2cBus, out: *I2cBusOps) u16;
 extern fn ra8_fuelgauge_open(fg: *Fuelgauge, cfg: *const FuelgaugeCfg) u16;
 extern fn ra8_fuelgauge_read(fg: *Fuelgauge, out: *FuelgaugeState) u16;
@@ -186,7 +186,7 @@ pub export fn main() void {
     if (ra8_i3c_init(k_iic_chan, &iic_cfg) != k_ra8_ok) {
         panicHalt("battery: FAIL open\r\n");
     }
-    if (ra8_io_i2c_bus_bind_i3c_compat(&s_bus, k_iic_chan) != k_ra8_ok) {
+    if (ra8_io_i2c_bus_bind_i3c(&s_bus, k_iic_chan) != k_ra8_ok) {
         panicHalt("battery: FAIL open\r\n");
     }
     if (ra8_io_i2c_bus_as_ops(&s_bus, &bus_ops) != k_ra8_ok) {

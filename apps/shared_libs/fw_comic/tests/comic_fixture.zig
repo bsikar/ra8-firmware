@@ -3,18 +3,8 @@
 const std = @import("std");
 const fw_imgdec = @import("fw_imgdec");
 
-extern fn stbi_load_from_memory(
-    buffer: [*]const u8,
-    len: c_int,
-    x: *c_int,
-    y: *c_int,
-    channels_in_file: *c_int,
-    desired_channels: c_int,
-) callconv(.c) ?[*]u8;
-extern fn stbi_image_free(retval_from_stbi_load: ?*anyopaque) callconv(.c) void;
-
-extern fn mz_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
-extern fn mz_compress2(
+extern fn fw_deflate_crc32(crc: c_ulong, ptr: [*c]const u8, buf_len: usize) callconv(.c) c_ulong;
+extern fn fw_deflate_compress2(
     pDest: [*c]u8,
     pDest_len: [*c]c_ulong,
     pSource: [*c]const u8,
@@ -60,7 +50,7 @@ pub fn cfPngChunk(out: []u8, tag: *const [4]u8, data: ?[]const u8) usize {
             @memcpy(out[8..][0..d.len], d);
         }
     }
-    const crc = mz_crc32(MZ_CRC32_INIT, &out[4], 4 + @as(usize, dlen));
+    const crc = fw_deflate_crc32(MZ_CRC32_INIT, &out[4], 4 + @as(usize, dlen));
     cfPutBe32(out[8 + @as(usize, dlen) ..][0..4], @truncate(crc));
     return png_chunk_overhead + @as(usize, dlen);
 }
@@ -81,7 +71,7 @@ pub fn cfMakePng(w: u16, h: u16, seed: u8, out: []u8) usize {
 
     var comp: [cf_comp_max]u8 = @splat(0);
     var clen: c_ulong = comp.len;
-    if (mz_compress2(&comp[0], &clen, &raw[0], @intCast(rawlen), MZ_DEFAULT_LEVEL) != MZ_OK) {
+    if (fw_deflate_compress2(&comp[0], &clen, &raw[0], @intCast(rawlen), MZ_DEFAULT_LEVEL) != MZ_OK) {
         return 0;
     }
     if (out.len < cf_png_max) return 0;
@@ -104,23 +94,16 @@ pub fn cfMakePng(w: u16, h: u16, seed: u8, out: []u8) usize {
 
 var s_cf_scratch: [cf_scratch_kib * cf_bytes_per_kib]u8 = @splat(0);
 
-pub fn cfDecodeOk(png: []const u8, exp_w: c_int, exp_h: c_int) bool {
-    var arena: fw_imgdec.Scratch = .{
-        .base = &s_cf_scratch,
-        .cap = s_cf_scratch.len,
-        .offset = 0,
-        .live = 0,
-    };
-    fw_imgdec.arena_hooks.bind(&arena);
-    defer fw_imgdec.arena_hooks.unbind();
+fn cfDiscardRow(_: ?*anyopaque, _: u32, _: []const u8) fw_imgdec.codec.DecodeError!void {}
 
-    var w: c_int = 0;
-    var h: c_int = 0;
-    var comp: c_int = 0;
-    const px = stbi_load_from_memory(png.ptr, @intCast(png.len), &w, &h, &comp, 1);
-    const ok = (px != null) and (w == exp_w) and (h == exp_h);
-    if (px != null) {
-        stbi_image_free(px);
-    }
-    return ok;
+pub fn cfDecodeOk(png: []const u8, exp_w: i32, exp_h: i32) bool {
+    var scratch = fw_imgdec.codec.ScratchArena.init(&s_cf_scratch);
+    const info = fw_imgdec.codec.decodeRowsSelected(
+        png,
+        &scratch,
+        .{ .pixel_format = .gray8 },
+        .{ .ctx = null, .on_row = cfDiscardRow },
+        true,
+    ) catch return false;
+    return (@as(i32, @intCast(info.width)) == exp_w) and (@as(i32, @intCast(info.height)) == exp_h);
 }

@@ -93,7 +93,7 @@ pub fn build(b: *std.Build) void {
         "tests/blockdev_sdram_test.zig",
         "tests/blockdev_usbmsc_test.zig",
         "tests/i2c_bus_riic_test.zig",
-        "tests/i2c_bus_i3c_compat_test.zig",
+        "tests/i2c_bus_i3c_test.zig",
         "tests/i2c_bus_test.zig",
         "tests/netif_test.zig",
         "tests/netif_net_pal_test.zig",

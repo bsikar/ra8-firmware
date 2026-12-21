@@ -9,8 +9,8 @@ const std = @import("std");
 const build_options = @import("rabook_build_options");
 const t = @import("rabook_types");
 
+const fw_imgdec = @import("fw_imgdec");
 const s_tag: [*:0]const u8 = "fw_rabook_pipeline";
-const k_stbi_grey: c_int = 1;
 
 extern fn epub_manifest_count(book: *const t.EpubBook) callconv(.c) u16;
 extern fn epub_manifest_item(book: *const t.EpubBook, index: u16) callconv(.c) ?*const t.EpubManifestItem;
@@ -28,10 +28,40 @@ const xml_shim = @import("fw_rabook_xml.zig");
 const gray4 = @import("fw_rabook_gray4.zig");
 
 const RasterHooks = if (build_options.no_raster) struct {} else struct {
-    extern fn ra8_img_arena_bind(arena: ?*t.ImgdecScratch) callconv(.c) void;
-    extern fn ra8_img_arena_unbind() callconv(.c) void;
-    extern fn stbi_load_from_memory(buffer: [*]const u8, len: c_int, x: *c_int, y: *c_int, channels_in_file: *c_int, desired_channels: c_int) callconv(.c) ?[*]u8;
-    extern fn stbi_image_free(retval: ?*anyopaque) callconv(.c) void;
+    const codec = fw_imgdec.codec;
+
+    const SinkCtx = struct {
+        dst: []u8,
+        stride: usize,
+        height: u32,
+    };
+
+    fn onRow(raw_ctx: ?*anyopaque, row_y: u32, row: []const u8) codec.DecodeError!void {
+        const ctx: *SinkCtx = @ptrCast(@alignCast(raw_ctx.?));
+        if (row_y >= ctx.height) return error.CorruptData;
+        const off = @as(usize, row_y) * ctx.stride;
+        if (row.len != ctx.stride or off + row.len > ctx.dst.len) return error.DestinationTooSmall;
+        @memcpy(ctx.dst[off .. off + row.len], row);
+    }
+
+    fn decodeGrayFromArena(arena: *t.ImgdecScratch, raw: []const u8) ?struct { pixels: [*]const u8, w: u16, h: u16 } {
+        const base = arena.base orelse return null;
+        if (arena.offset >= arena.cap) return null;
+        const info = codec.probeSelected(raw, true) catch return null;
+        if (info.width == 0 or info.height == 0 or info.width > std.math.maxInt(u16) or info.height > std.math.maxInt(u16)) return null;
+        const px_bytes = std.math.mul(usize, info.width, info.height) catch return null;
+        const avail = arena.cap - arena.offset;
+        if (px_bytes >= avail) return null;
+        const start = arena.offset;
+        const dst = base[start .. start + px_bytes];
+        const scratch_buf = base[start + px_bytes .. arena.cap];
+        var scratch = codec.ScratchArena.init(scratch_buf);
+        var sink_ctx = SinkCtx{ .dst = dst, .stride = info.width, .height = info.height };
+        _ = codec.decodeRowsSelected(raw, &scratch, .{ .pixel_format = .gray8 }, .{ .ctx = &sink_ctx, .on_row = onRow }, true) catch return null;
+        const peak = start + px_bytes + scratch.high_water;
+        if (peak > arena.high_water) arena.high_water = peak;
+        return .{ .pixels = dst.ptr, .w = @intCast(info.width), .h = @intCast(info.height) };
+    }
 };
 
 fn downscaleIfNeeded(
@@ -75,34 +105,29 @@ fn transcodeImage(
 ) u32 {
     if (comptime build_options.no_raster) return t.k_book_nil;
 
-    var sw: c_int = 0;
-    var sh: c_int = 0;
-    var comp: c_int = 0;
-    RasterHooks.ra8_img_arena_bind(scr.img_arena);
-    const pixels = RasterHooks.stbi_load_from_memory(scr.image_raw.?, @intCast(raw_len), &sw, &sh, &comp, k_stbi_grey) orelse {
-        RasterHooks.ra8_img_arena_unbind();
-        t.logError(s_tag, "stb_image decode failed");
+    const arena = scr.img_arena orelse {
+        t.logError(s_tag, "missing img_arena");
+        return t.k_book_nil;
+    };
+    const decoded = RasterHooks.decodeGrayFromArena(arena, scr.image_raw.?[0..raw_len]) orelse {
+        t.logError(s_tag, "fw_imgdec decode failed");
         return t.k_book_nil;
     };
 
-    const sw16: u16 = @intCast(sw);
-    const sh16: u16 = @intCast(sh);
+    const sw16 = decoded.w;
+    const sh16 = decoded.h;
     var ow = sw16;
     var oh = sh16;
     if (scr.max_image_edge != 0) {
         gray4.fw_rabook_gray4_output_dims(sw16, sh16, scr.max_image_edge, &ow, &oh);
     }
 
-    const gray_src = downscaleIfNeeded(scr, pixels, sw16, sh16, ow, oh) orelse {
-        RasterHooks.stbi_image_free(pixels);
-        RasterHooks.ra8_img_arena_unbind();
+    const gray_src = downscaleIfNeeded(scr, decoded.pixels, sw16, sh16, ow, oh) orelse {
         return t.k_book_nil;
     };
 
     var encoded_size: u32 = 0;
     const enc_err = encodeGray(scr, gray_src, ow, oh, &encoded_size);
-    RasterHooks.stbi_image_free(pixels);
-    RasterHooks.ra8_img_arena_unbind();
 
     if (enc_err != t.k_ra8_ok) return t.k_book_nil;
     return compile.fw_rabook_add_image(ctx, id_off, ow, oh, t.k_book_image_gray4, scr.pixel_format, scr.image_raw, encoded_size);

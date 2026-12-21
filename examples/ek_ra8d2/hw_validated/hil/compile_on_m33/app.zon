@@ -41,7 +41,7 @@
             .{ .dep = "fw_epub", .artifact = "fw_epub_xml" },
             .{ .dep = "fw_epub", .artifact = "fw_epub_toc" },
             .{ .dep = "fw_epub", .artifact = "fw_epub_miniz" },
-            .{ .dep = "fw_deflate", .artifact = "fw_deflate_miniz" },
+            .{ .dep = "fw_deflate", .artifact = "fw_deflate_archive_api" },
             .{ .dep = "fw_epub", .artifact = "fw_epub_img_import" },
             .{ .dep = "fw_epub", .artifact = "fw_epub" },
             .{ .dep = "fw_rabook_compile", .artifact = "rabook_compile_no_raster" },

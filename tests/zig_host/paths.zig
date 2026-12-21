@@ -112,7 +112,7 @@ pub const test_shared_include_dirs = [_][]const u8{
 /// Covers every first-party `inc/`, private MC/DC `src/`, port, and third-party
 /// include directory required by `ra8_core_hal` and standard unit tests.
 pub const common_include_dirs = [_][]const u8{
-    "../libs/arch_armv8m/inc",
+    "../libs/fw_fw_arch_armv8m/inc",
     "../arch",
     "../libs/fw_core/inc",
     "../libs/fw_xml/inc",

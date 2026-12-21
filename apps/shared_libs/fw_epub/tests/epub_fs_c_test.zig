@@ -132,7 +132,7 @@ var s_read_buf: [k_read_cap]u8 = undefined;
 
 fn buildEpub() !void {
     var zip: c.mz_zip_archive = std.mem.zeroes(c.mz_zip_archive);
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_init_heap(&zip, 0, k_epub_cap));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_init_heap(&zip, 0, k_epub_cap));
     const entries = [_]struct { path: [:0]const u8, data: []const u8, flags: c.mz_uint }{
         .{ .path = "mimetype", .data = s_mimetype, .flags = @intCast(c.MZ_NO_COMPRESSION) },
         .{ .path = "META-INF/container.xml", .data = s_container, .flags = @bitCast(@as(c_int, c.MZ_DEFAULT_COMPRESSION)) },
@@ -143,18 +143,18 @@ fn buildEpub() !void {
     for (entries) |e| {
         try testing.expectEqual(
             @as(c.mz_bool, c.MZ_TRUE),
-            c.mz_zip_writer_add_mem(&zip, e.path.ptr, e.data.ptr, e.data.len, e.flags),
+            c.fw_zip_writer_add_mem(&zip, e.path.ptr, e.data.ptr, e.data.len, e.flags),
         );
     }
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(@as(c.mz_bool, c.MZ_TRUE), c.fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz > 0 and hsz <= s_epub_buf.len);
     const heap_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_epub_buf[0..hsz], heap_bytes[0..hsz]);
     s_epub_len = hsz;
-    c.mz_free(heap);
-    _ = c.mz_zip_writer_end(&zip);
+    c.fw_deflate_free(heap);
+    _ = c.fw_zip_writer_end(&zip);
 }
 
 fn writeEpub(mount: *c.ra8_fs_mount_t, path: [:0]const u8) !void {

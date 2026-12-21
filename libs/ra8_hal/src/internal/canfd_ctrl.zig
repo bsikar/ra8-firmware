@@ -18,7 +18,7 @@ pub const off_gfdcfg: usize = 0x0B0;
 pub const niso: u32 = 1 << 0;
 
 /// `ra8_chmdc_mode_t`.
-pub const Mode = enum(c_uint) { operation = 0, reset = 1, halt = 2 };
+pub const Mode = enum(u32) { operation = 0, reset = 1, halt = 2 };
 
 /// MSTPC27 (CANFD0) and MSTPC26 (CANFD1), `k_ra8_mstp_canfd0/1`.
 pub const mstp_ids = [_]u16{ (2 << 8) | 27, (2 << 8) | 26 };

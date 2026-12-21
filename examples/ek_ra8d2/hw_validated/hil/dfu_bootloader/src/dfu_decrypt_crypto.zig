@@ -4,11 +4,11 @@ const k_ra8_err_hw_error: ra8_err_t = 0x0204;
 const k_ra8_err_null_ptr: ra8_err_t = 0x0504;
 const k_ra8_err_validation_failed: ra8_err_t = 0x0501;
 
-const P256_SUCCESS: c_int = 0;
-const P256_INVALID_PUBKEY: c_int = -2;
-const P256_INVALID_PRIVKEY: c_int = -3;
+const P256_SUCCESS: i32 = 0;
+const P256_INVALID_PUBKEY: i32 = -2;
+const P256_INVALID_PRIVKEY: i32 = -3;
 
-const k_blc_aes128_bits: c_uint = 128;
+const k_blc_aes128_bits: u32 = 128;
 const k_blc_sec1_tag_idx: usize = 0;
 const k_blc_sec1_xy_offset: usize = 1;
 const k_blc_sec1_uncompressed_tag: u8 = 0x04;
@@ -63,11 +63,11 @@ const mbedtls_aes_context = extern struct {
     opaque_bytes: [256]u8 align(4) = @splat(0),
 };
 
-extern fn p256_ecdh_shared_secret(shared_secret: [*]u8, private_key: [*]const u8, peer_public_key: [*]const u8) callconv(.c) c_int;
-extern fn mbedtls_aes_init(ctx: *mbedtls_aes_context) callconv(.c) void;
-extern fn mbedtls_aes_free(ctx: *mbedtls_aes_context) callconv(.c) void;
-extern fn mbedtls_aes_setkey_enc(ctx: *mbedtls_aes_context, key: [*]const u8, keybits: c_uint) callconv(.c) c_int;
-extern fn mbedtls_aes_crypt_ctr(
+extern fn fw_tls_p256_ecdh_shared(shared_secret: [*]u8, private_key: [*]const u8, peer_public_key: [*]const u8) callconv(.c) i32;
+extern fn fw_tls_aes_init(ctx: *mbedtls_aes_context) callconv(.c) void;
+extern fn fw_tls_aes_free(ctx: *mbedtls_aes_context) callconv(.c) void;
+extern fn fw_tls_aes_setkey_enc(ctx: *mbedtls_aes_context, key: [*]const u8, keybits: u32) callconv(.c) i32;
+extern fn fw_tls_aes_crypt_ctr(
     ctx: *mbedtls_aes_context,
     length: usize,
     nc_off: *usize,
@@ -75,8 +75,8 @@ extern fn mbedtls_aes_crypt_ctr(
     stream_block: *[16]u8,
     input: [*]const u8,
     output: [*]u8,
-) callconv(.c) c_int;
-extern fn mbedtls_platform_zeroize(buf: *anyopaque, len: usize) callconv(.c) void;
+) callconv(.c) i32;
+extern fn fw_tls_zeroize(buf: *anyopaque, len: usize) callconv(.c) void;
 extern fn ra8_rsip_sha256(data: [*]const u8, len: u32, out32: [*]u8) callconv(.c) ra8_err_t;
 extern fn ra8_dfu_enc_key_default_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t;
 extern fn ra8_dfu_decrypt_set_crypto(crypto: *const ra8_dfu_decrypt_crypto_t) callconv(.c) ra8_err_t;
@@ -102,7 +102,7 @@ fn blc_p256m_ecdh(
     if (peer[k_blc_sec1_tag_idx] != k_blc_sec1_uncompressed_tag) {
         return k_ra8_err_validation_failed;
     }
-    const rc = p256_ecdh_shared_secret(out, priv, peer + k_blc_sec1_xy_offset);
+    const rc = fw_tls_p256_ecdh_shared(out, priv, peer + k_blc_sec1_xy_offset);
     if (rc == P256_SUCCESS) return k_ra8_ok;
     if (rc == P256_INVALID_PUBKEY or rc == P256_INVALID_PRIVKEY) return k_ra8_err_validation_failed;
     return k_ra8_err_hw_error;
@@ -122,21 +122,21 @@ fn blc_tfpsa_aes128_ctr(
     if (len == 0) return k_ra8_ok;
 
     var ctx = mbedtls_aes_context{};
-    mbedtls_aes_init(&ctx);
+    fw_tls_aes_init(&ctx);
 
     var nonce_ctr: [k_ra8_dfu_enc_nonce_iv_bytes]u8 = @splat(0);
     var stream_block: [k_ra8_dfu_enc_nonce_iv_bytes]u8 = @splat(0);
     @memcpy(&nonce_ctr, iv[0..k_ra8_dfu_enc_nonce_iv_bytes]);
 
     var nc_off: usize = 0;
-    var rc = mbedtls_aes_setkey_enc(&ctx, k, k_blc_aes128_bits);
+    var rc = fw_tls_aes_setkey_enc(&ctx, k, k_blc_aes128_bits);
     if (rc == 0) {
-        rc = mbedtls_aes_crypt_ctr(&ctx, len, &nc_off, &nonce_ctr, &stream_block, src, dst);
+        rc = fw_tls_aes_crypt_ctr(&ctx, len, &nc_off, &nonce_ctr, &stream_block, src, dst);
     }
 
-    mbedtls_platform_zeroize(&stream_block, stream_block.len);
-    mbedtls_platform_zeroize(&nonce_ctr, nonce_ctr.len);
-    mbedtls_aes_free(&ctx);
+    fw_tls_zeroize(&stream_block, stream_block.len);
+    fw_tls_zeroize(&nonce_ctr, nonce_ctr.len);
+    fw_tls_aes_free(&ctx);
 
     return if (rc == 0) k_ra8_ok else k_ra8_err_hw_error;
 }
@@ -159,7 +159,7 @@ var s_blc_dev_provider: ra8_dfu_enc_key_provider_t = .{};
 pub fn blc_decrypt_key_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t {
     var probe = ra8_dfu_enc_key_record_t{};
     if (blc_opt_in_dev_key_get(&probe)) {
-        mbedtls_platform_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
+        fw_tls_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
         if (s_blc_dev_provider.read_dev == null) {
             s_blc_dev_provider = ra8_dfu_enc_key_default_provider().*;
             s_blc_dev_provider.read_otp = null;
@@ -182,7 +182,7 @@ pub fn blc_decrypt_crypto_attach() callconv(.c) ra8_err_t {
     if (crypto_err != k_ra8_ok) return crypto_err;
     var probe = ra8_dfu_enc_key_record_t{};
     if (blc_opt_in_dev_key_get(&probe)) {
-        mbedtls_platform_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
+        fw_tls_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
         return ra8_dfu_decrypt_set_key_provider(blc_decrypt_key_provider());
     }
     return k_ra8_ok;

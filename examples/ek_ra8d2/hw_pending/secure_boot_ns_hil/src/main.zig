@@ -22,7 +22,7 @@ const k_sbns_step_armed: u32 = 2;
 const k_sbns_step_denied: u32 = 3;
 const k_sbns_step_psa_fail: u32 = 9;
 
-extern fn mbedtls_memory_buffer_alloc_init(buf: [*]u8, len: usize) callconv(.c) void;
+extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
 extern fn fw_crypto_init() callconv(.c) ra8_err_t;
 extern fn ra8_mstp_init() callconv(.c) ra8_err_t;
 extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
@@ -77,7 +77,7 @@ fn sbnsConsoleSayReject(err: ra8_err_t) void {
 }
 
 pub export fn main() callconv(.c) void {
-    mbedtls_memory_buffer_alloc_init(&s_sbns_heap, s_sbns_heap.len);
+    fw_tls_mem_init(&s_sbns_heap, s_sbns_heap.len);
     const psa_err = fw_crypto_init();
     if (psa_err != k_ra8_ok and psa_err != k_ra8_err_exists) {
         setStep(k_sbns_step_psa_fail);

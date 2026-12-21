@@ -30,7 +30,7 @@ export var mz_zip_reader_locate_file_zip_dummy: ?*anyopaque = null;
 
 var iter_storage: mz_zip_reader_extract_iter_state = std.mem.zeroes(mz_zip_reader_extract_iter_state);
 
-export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: c_uint) callconv(.c) c_int {
+export fn fw_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comment: ?[*:0]const u8, flags: c_uint) callconv(.c) c_int {
     _ = zip;
     _ = name;
     _ = comment;
@@ -40,7 +40,7 @@ export fn mz_zip_reader_locate_file(zip: ?*anyopaque, name: ?[*:0]const u8, comm
     return teststub_locate_idx;
 }
 
-export fn mz_zip_reader_file_stat(zip: ?*anyopaque, index: c_uint, pStat: ?*anyopaque) callconv(.c) c_int {
+export fn fw_zip_reader_file_stat(zip: ?*anyopaque, index: c_uint, pStat: ?*anyopaque) callconv(.c) c_int {
     _ = zip;
     _ = index;
     if (teststub_fail_stat != 0) return 0;
@@ -86,7 +86,7 @@ export fn priv_epub_join_path(dir: ?[*:0]const u8, name: ?[*:0]const u8, dst: ?[
     out[used] = 0;
 }
 
-export fn mz_zip_reader_extract_iter_new(zip: ?*anyopaque, index: c_uint, flags: c_uint) callconv(.c) ?*mz_zip_reader_extract_iter_state {
+export fn fw_zip_reader_extract_iter_new(zip: ?*anyopaque, index: c_uint, flags: c_uint) callconv(.c) ?*mz_zip_reader_extract_iter_state {
     _ = zip;
     _ = index;
     _ = flags;
@@ -94,7 +94,7 @@ export fn mz_zip_reader_extract_iter_new(zip: ?*anyopaque, index: c_uint, flags:
     return &iter_storage;
 }
 
-export fn mz_zip_reader_extract_iter_read(st: ?*mz_zip_reader_extract_iter_state, buf: ?[*]u8, cap: usize) callconv(.c) usize {
+export fn fw_zip_reader_extract_iter_read(st: ?*mz_zip_reader_extract_iter_state, buf: ?[*]u8, cap: usize) callconv(.c) usize {
     _ = st;
     const n = @min(cap, teststub_iter_remaining);
     if (n > 0) {
@@ -104,7 +104,7 @@ export fn mz_zip_reader_extract_iter_read(st: ?*mz_zip_reader_extract_iter_state
     return n;
 }
 
-export fn mz_zip_reader_extract_iter_free(st: ?*mz_zip_reader_extract_iter_state) callconv(.c) c_int {
+export fn fw_zip_reader_extract_iter_free(st: ?*mz_zip_reader_extract_iter_state) callconv(.c) c_int {
     _ = st;
     return teststub_iter_free_result;
 }

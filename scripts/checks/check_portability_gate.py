@@ -74,7 +74,7 @@ _FORBIDDEN_DEP_TOKENS: tuple[str, ...] = (
     "if_ra8_",
     "renesas",
     "fsp",
-    "arch_armv8m",
+    "fw_arch_armv8m",
     "ek_ra",
     "fpb_ra",
 )
@@ -99,13 +99,13 @@ KNOWN_BASELINE_FINDINGS: dict[tuple[str, str, str], str] = {
     (
         "libs/fw_core/build.zig.zon",
         "zon-ra8-dep",
-        "ra8_arch -> ../arch_armv8m",
-    ): "fw_core crashlog imports Armv8-M fault_record layout from libs/arch_armv8m",
+        "fw_arch_armv8m -> ../fw_arch_armv8m",
+    ): "fw_core crashlog imports Armv8-M fault_record layout from libs/fw_arch_armv8m",
     (
         "libs/fw_core/build.zig",
         "build-ra8-dep",
-        "ra8_arch",
-    ): "fw_core build wires ra8_arch fault_record module into crashlog",
+        "fw_arch_armv8m",
+    ): "fw_core build wires fw_arch_armv8m fault_record module into crashlog",
     (
         "libs/fw_npu/src/mmio.zig",
         "ra8-silicon-const",

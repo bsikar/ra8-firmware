@@ -40,25 +40,25 @@ const MzZipArchive = extern struct {
     m_pState: ?*anyopaque,
 };
 
-extern fn mz_free(p: ?*anyopaque) callconv(.c) void;
-extern fn mz_zip_writer_init_heap(
+extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
+extern fn fw_zip_writer_init_heap(
     pZip: *MzZipArchive,
     size_to_reserve_at_beginning: usize,
     initial_allocation_size: usize,
 ) callconv(.c) c_int;
-extern fn mz_zip_writer_add_mem(
+extern fn fw_zip_writer_add_mem(
     pZip: *MzZipArchive,
     pArchive_name: [*:0]const u8,
     pBuf: ?*const anyopaque,
     buf_size: usize,
     level_and_flags: c_uint,
 ) callconv(.c) c_int;
-extern fn mz_zip_writer_finalize_heap_archive(
+extern fn fw_zip_writer_finalize_heap_archive(
     pZip: *MzZipArchive,
     ppBuf: *?*anyopaque,
     pSize: *usize,
 ) callconv(.c) c_int;
-extern fn mz_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
+extern fn fw_zip_writer_end(pZip: *MzZipArchive) callconv(.c) c_int;
 
 const k_disk_block_size: u32 = 512;
 const k_disk_blocks: u32 = 8192;
@@ -177,24 +177,24 @@ fn internalBuildEpub(with_cover: bool) !void {
     const default_lvl: c_uint = @bitCast(k_mz_default_compression);
 
     var zip: MzZipArchive = std.mem.zeroes(MzZipArchive);
-    try testing.expectEqual(k_mz_true, mz_zip_writer_init_heap(&zip, 0, k_epub_cap));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, k_mz_no_compression));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, default_lvl));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/content.opf", opf.ptr, opf.len, default_lvl));
-    try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/c1.xhtml", s_chapter_xhtml.ptr, s_chapter_xhtml.len, default_lvl));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_init_heap(&zip, 0, k_epub_cap));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "mimetype", s_mimetype.ptr, s_mimetype.len, k_mz_no_compression));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "META-INF/container.xml", s_container.ptr, s_container.len, default_lvl));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "OEBPS/content.opf", opf.ptr, opf.len, default_lvl));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "OEBPS/c1.xhtml", s_chapter_xhtml.ptr, s_chapter_xhtml.len, default_lvl));
     if (with_cover) {
-        try testing.expectEqual(k_mz_true, mz_zip_writer_add_mem(&zip, "OEBPS/cover.bin", &garbage_cover, garbage_cover.len, k_mz_no_compression));
+        try testing.expectEqual(k_mz_true, fw_zip_writer_add_mem(&zip, "OEBPS/cover.bin", &garbage_cover, garbage_cover.len, k_mz_no_compression));
     }
 
     var heap: ?*anyopaque = null;
     var hsz: usize = 0;
-    try testing.expectEqual(k_mz_true, mz_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
+    try testing.expectEqual(k_mz_true, fw_zip_writer_finalize_heap_archive(&zip, &heap, &hsz));
     try testing.expect(heap != null and hsz > 0 and hsz <= s_pipe.epub.len);
     const heap_bytes: [*]const u8 = @ptrCast(heap.?);
     @memcpy(s_pipe.epub[0..hsz], heap_bytes[0..hsz]);
     s_pipe.epub_len = hsz;
-    mz_free(heap);
-    _ = mz_zip_writer_end(&zip);
+    fw_deflate_free(heap);
+    _ = fw_zip_writer_end(&zip);
 }
 
 fn internalFreshVolume() !*fw_fs.Mount {

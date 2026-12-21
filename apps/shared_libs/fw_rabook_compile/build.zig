@@ -211,7 +211,6 @@ pub fn build(b: *std.Build) void {
         const imgdec_dep = b.dependency("fw_imgdec", .{ .target = target, .optimize = optimize });
         const mem_lib = imgdec_dep.builder.dependency("fw_mem", .{ .target = target, .optimize = optimize }).artifact("fw_mem");
         const imgdec_lib = imgdec_dep.artifact("fw_imgdec");
-        const imgdec_stb_lib = imgdec_dep.artifact("fw_imgdec_stb");
         const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
         const webp_lib = b.dependency("fw_webp", .{ .target = target, .optimize = optimize }).artifact("fw_webp");
         const xml_lib = b.dependency("fw_xml", .{ .target = target, .optimize = optimize }).artifact("fw_xml");
@@ -261,7 +260,6 @@ pub fn build(b: *std.Build) void {
             smod.linkLibrary(book_lib);
             smod.linkLibrary(imgdec_lib);
             smod.linkLibrary(mem_lib);
-            smod.linkLibrary(imgdec_stb_lib);
             smod.linkLibrary(jpeg_lib);
             smod.linkLibrary(webp_lib);
             smod.linkLibrary(xml_lib);

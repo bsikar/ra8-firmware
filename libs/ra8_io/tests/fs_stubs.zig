@@ -13,7 +13,7 @@ const fsfmt = io.fsfmt;
 const not_supported: u16 = 0x107;
 
 /// The type ra8_fs_probe reports, or null for a failing probe.
-pub var probe_type: ?c_int = null;
+pub var probe_type: ?i32 = null;
 /// Entries ra8_fs_dir_next hands out before reporting the end.
 pub var dir_entries: u32 = 0;
 /// ra8_fs_dir_close calls since the last reset.
@@ -26,7 +26,7 @@ pub fn reset() void {
 }
 
 pub const Exports = struct {
-    export fn ra8_fs_probe(_: *const anyopaque, out: *c_int) u16 {
+    export fn ra8_fs_probe(_: *const anyopaque, out: *i32) u16 {
         out.* = probe_type orelse return not_supported;
         return 0;
     }
@@ -36,7 +36,7 @@ pub const Exports = struct {
     export fn ra8_fs_unmount(_: ?*anyopaque) u16 {
         return not_supported;
     }
-    export fn ra8_fs_open(_: ?*anyopaque, _: [*:0]const u8, _: c_int, _: *?*anyopaque) u16 {
+    export fn ra8_fs_open(_: ?*anyopaque, _: [*:0]const u8, _: i32, _: *?*anyopaque) u16 {
         return not_supported;
     }
     export fn ra8_fs_close(_: ?*anyopaque) u16 {

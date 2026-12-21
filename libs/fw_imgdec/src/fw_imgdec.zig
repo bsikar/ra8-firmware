@@ -9,6 +9,7 @@
 const fw_mem = @import("fw_mem");
 
 pub const abi = @import("internal/types.zig");
+pub const codec = @import("codec/root.zig");
 pub const arena = @import("internal/arena.zig");
 pub const dims = @import("internal/dims.zig");
 pub const fabric = @import("internal/fabric.zig");

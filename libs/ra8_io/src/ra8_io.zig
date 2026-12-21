@@ -88,7 +88,7 @@ pub const abi = struct {
     pub extern fn ra8_io_blockdev_sync(bd: ?*const Blockdev) callconv(.c) Err;
     pub extern fn ra8_io_blockdev_get_caps(bd: ?*const Blockdev, out: ?*BlockdevCaps) callconv(.c) Err;
 
-    pub extern fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: c_int, out_file: ?*?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: i32, out_file: ?*?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*anyopaque) callconv(.c) Err;
     pub extern fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) callconv(.c) Err;

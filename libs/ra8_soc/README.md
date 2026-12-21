@@ -13,7 +13,7 @@ un-fused from the HAL driver library `libs/ra8_hal/`.
 
 ## Layering
 
-- Register layouts (`libs/ra8_soc/src/`) are SoC silicon facts, separate from CPU-core primitives (`libs/arch_armv8m/`)
+- Register layouts (`libs/ra8_soc/src/`) are SoC silicon facts, separate from CPU-core primitives (`libs/fw_fw_arch_armv8m/`)
   and portable driver logic (`libs/ra8_hal/`).
 - Ring 2 register headers carry no TrustZone `{World: ...}` tag: they describe silicon layouts
   used by both Secure and Non-Secure drivers (via `RA8_PERIPH_NS_ALIAS`).
