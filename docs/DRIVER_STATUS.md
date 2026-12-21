@@ -31,7 +31,7 @@ Where each column comes from:
 - **Apps** -- app directories under `examples/` and `apps/` calling one of its
   symbols.
 
-82 drivers: 77 named by a host test, 64 named by an app, 4 by neither.
+80 drivers: 75 named by a host test, 64 named by an app, 4 by neither.
 
 | Driver | Src | API | Tests | Apps |
 |---|---:|---:|---:|---:|
@@ -75,17 +75,15 @@ Where each column comes from:
 | `ra8_gpio` | 3 | 13 | 16 | 44 |
 | `ra8_gpt` | 2 | 32 | 17 | 9 |
 | `ra8_i2c` | 11 | 19 | 13 | 4 |
-| `ra8_i3c` | 21 | 60 | 21 | 16 |
+| `ra8_i3c` | 22 | 80 | 39 | 17 |
 | `ra8_icu` | 2 | 7 | 10 | 3 |
-| `ra8_ipc` | 4 | 48 | 11 | 3 |
+| `ra8_ipc` | 5 | 70 | 11 | 3 |
 | `ra8_isr` | 4 | 17 | 20 | 188 |
 | `ra8_iwdt` | 2 | 7 | 6 | 2 |
 | `ra8_layer3_switch` | 2 | 5 | 2 | 1 |
-| `ra8_lpm` | 6 | 51 | 15 | 11 |
+| `ra8_lpm` | 7 | 68 | 15 | 11 |
 | `ra8_lvd` | 7 | 38 | 3 | 1 |
-| `ra8_mipi_csi` | 10 | 55 | 3 | 0 |
-| `ra8_mipi_dsi` | 14 | 54 | 5 | 1 |
-| `ra8_mipi_phy` | 6 | 44 | 5 | 0 |
+| `ra8_mipi` | 31 | 169 | 62 | 1 |
 | `ra8_mpc` | 2 | 7 | 2 | 2 |
 | `ra8_mstp` | 4 | 15 | 167 | 3 |
 | `ra8_npu` | 6 | 33 | 5 | 4 |
@@ -97,7 +95,7 @@ Where each column comes from:
 | `ra8_pwr` | 2 | 9 | 2 | 0 |
 | `ra8_reset` | 2 | 15 | 6 | 4 |
 | `ra8_rmac` | 8 | 41 | 11 | 0 |
-| `ra8_rsip` | 16 | 82 | 14 | 4 |
+| `ra8_rsip` | 17 | 102 | 14 | 5 |
 | `ra8_rtc` | 8 | 21 | 3 | 6 |
 | `ra8_sau` | 2 | 8 | 5 | 2 |
 | `ra8_sci` | 12 | 60 | 19 | 28 |
@@ -112,7 +110,7 @@ Where each column comes from:
 | `ra8_touch` | 2 | 8 | 5 | 9 |
 | `ra8_tsn` | 2 | 9 | 4 | 1 |
 | `ra8_ulpt` | 2 | 20 | 7 | 1 |
-| `ra8_usb` | 45 | 216 | 65 | 34 |
+| `ra8_usb` | 45 | 225 | 65 | 35 |
 | `ra8_vin` | 2 | 46 | 4 | 0 |
 | `ra8_vreg` | 2 | 19 | 2 | 0 |
 | `ra8_wdt` | 8 | 22 | 6 | 5 |
