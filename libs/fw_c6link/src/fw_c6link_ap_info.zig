@@ -1,62 +1,50 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for the associated-AP query: `fw_c6link_wifi_ap_info`, as
-//! `fw_c6link_wifi.h` declares it, and the response extractor it hands the
-//! RPC layer. The request is built with the vendored codec's own initialisers
-//! and issued through `priv_c6link_rpc_call`, which stays in C with the rest
-//! of the RPC layer for now.
+//! C ABI for the associated-AP query: `fw_c6link_wifi_ap_info`.
 
 const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
 const Err = @import("abi_err.zig");
 const record = @import("fw_c6link_ap_record.zig");
+const rpc_call = @import("fw_c6link_call.zig");
 const header = @import("c6link_rpc_c.zig");
 
-/// The private `fw_c6link_internal.h` view, codec types included.
 const c = header.c;
+const schema = ra8_c6proto.schema;
 
-/// The ids this query is issued and answered under.
 pub const Id = struct {
-    pub const request: u32 = c.RPC_ID__Req_WifiStaGetApInfo;
-    pub const response: u32 = c.RPC_ID__Resp_WifiStaGetApInfo;
+    pub const request: u32 = @backingInt(schema.RpcId.req_wifi_sta_get_ap_info);
+    pub const response: u32 = @backingInt(schema.RpcId.resp_wifi_sta_get_ap_info);
 };
 
-/// Response extractor. An unassociated station is answered with a failure
-/// code rather than an empty record, so the verdict is checked before the
-/// record is read; on failure the caller's record stays cleared.
 fn takeAp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
     const take: *c.fw_c6link_take_ctx_t = @ptrCast(@alignCast(ctx.?));
-    const msg: *const c.Rpc = @ptrCast(@alignCast(msg_v.?));
+    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v.?));
     const out: *c.fw_c6link_ap_info_t = @ptrCast(@alignCast(take.out.?));
 
-    const body: *const c.RpcRespWifiStaGetApInfo =
-        msg.unnamed_0.resp_wifi_sta_get_ap_info orelse return Err.protocol_error;
+    const body = switch (msg.payload) {
+        .resp => |r| switch (r) {
+            .wifi_sta_get_ap_info => |v| v,
+            else => return Err.protocol_error,
+        },
+        else => return Err.protocol_error,
+    };
     const reported = c.priv_c6link_resp(take.link, take.rpc_id, body.resp);
     if (reported != Err.ok) return reported;
-    const rec: *const c.WifiApRecord = body.ap_record orelse return Err.protocol_error;
-
-    record.fill(out, rec);
+    const rec = body.ap_record orelse return Err.protocol_error;
+    record.fill(out, &rec);
     return Err.ok;
 }
 
-/// `fw_c6link_wifi_ap_info`: read back the access point the station is
-/// associated with. `out` is zeroed before the request goes out, so a failed
-/// query never leaves a previous answer behind.
+/// `fw_c6link_wifi_ap_info`: read back the associated access point.
 pub export fn fw_c6link_wifi_ap_info(link: ?*c.fw_c6link_t, out: ?*c.fw_c6link_ap_info_t) callconv(.c) c.ra8_err_t {
     const handle = link orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if (!handle.open) return Err.not_initialized;
     dst.* = std.mem.zeroes(c.fw_c6link_ap_info_t);
 
-    var body: c.RpcReqWifiStaGetApInfo = undefined;
-    c.rpc__req__wifi_sta_get_ap_info__init(&body);
-    var req: c.Rpc = undefined;
-    c.rpc__init(&req);
-    req.msg_type = c.RPC_TYPE__Req;
-    req.msg_id = c.RPC_ID__Req_WifiStaGetApInfo;
-    req.payload_case = c.RPC__PAYLOAD_REQ_WIFI_STA_GET_AP_INFO;
-    req.unnamed_0.req_wifi_sta_get_ap_info = &body;
-
+    var req = schema.RpcMessage.initCmd(0, .wifi_sta_get_ap_info);
     var take = c.fw_c6link_take_ctx_t{ .link = handle, .out = dst, .rpc_id = Id.request };
-    return c.priv_c6link_rpc_call(handle, &req, Id.response, takeAp, &take);
+    return rpc_call.call(handle, &req, .resp_wifi_sta_get_ap_info, takeAp, &take);
 }

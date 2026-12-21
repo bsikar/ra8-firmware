@@ -197,9 +197,8 @@ pub const ZigArchives = struct {
             list.append(b.allocator, gop.value_ptr.*.artifact(spec.artifact)) catch @panic("OOM");
         }
 
-        // Vendored protobuf codec + runtime required by fw_c6link's RPC ABI.
-        const c6link_soup = c6proto.artifact("ra8_c6proto_rpc_runtime");
-        list.append(b.allocator, c6link_soup) catch @panic("OOM");
+        // Pure-Zig ESP-Hosted framing and RPC protobuf codec.
+        list.append(b.allocator, c6proto.artifact("ra8_c6proto")) catch @panic("OOM");
 
         const core_prefixed_dep = b.dependency("fw_core", .{
             .target = target,

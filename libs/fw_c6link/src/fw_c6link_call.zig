@@ -1,89 +1,99 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for `priv_c6link_rpc_call`: stamp a request with the next UID, pack
-//! it behind its envelope in the transmit transaction, arm the single wait
-//! slot, and pump until the answer lands or the transfer budget runs out.
-//! One request is outstanding at a time; a second is refused as busy rather
-//! than queued. The transmit buffer is wiped on every exit.
-//! The frame-geometry assertions that used to sit beside this in C now live
-//! in `fw_c6link_internal.h`, so its translation still checks them.
+//! Encode a `ra8_c6proto.schema.RpcMessage` directly into the link transmit
+//! buffer via `ra8_c6proto.codec_rpc`, arm the single wait slot, and pump
+//! until the response arrives or the transfer budget runs out.
 
 const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
 const Err = @import("abi_err.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
+const schema = ra8_c6proto.schema;
+const codec_rpc = ra8_c6proto.codec_rpc;
 
 const header_bytes: usize = @intCast(c.k_ra8_c6link_header_bytes);
 const max_payload: u16 = @intCast(c.k_ra8_c6link_max_payload);
 
-/// Pack `req` straight into the transmit transaction behind its envelope, so
-/// the encoder writes where the transport reads. On failure `tx_len` is zero.
-fn stage(link: *c.fw_c6link_t, req: *c.Rpc) c.ra8_err_t {
+fn stage(link: *c.fw_c6link_t, req: *const schema.RpcMessage) c.ra8_err_t {
     link.tx_len = 0;
-    const packed_len = c.rpc__get_packed_size(req);
+    const packed_len = codec_rpc.encodedRpcSize(req) catch return Err.invalid_size;
     if (packed_len > max_payload) return Err.invalid_size;
 
     const payload: [*]u8 = link.tx[header_bytes..].ptr;
     var body_at: u16 = 0;
     const opened = c.priv_c6link_tlv_open(payload, max_payload, @intCast(packed_len), &body_at);
     if (opened != Err.ok) return opened;
-    if (c.rpc__pack(req, payload + body_at) != packed_len) return Err.validation_failed;
+    const start: usize = @intCast(body_at);
+    const out = link.tx[header_bytes + start .. header_bytes + start + packed_len];
+    const encoded = codec_rpc.encodeRpc(req, out) catch return Err.validation_failed;
+    if (encoded.len != packed_len) return Err.validation_failed;
 
-    link.tx_len = @intCast(@as(usize, body_at) + packed_len);
+    link.tx_len = @intCast(start + packed_len);
     link.tx_if = @intCast(c.ESP_SERIAL_IF);
     return Err.ok;
 }
 
-/// Drop the wait slot and wipe whatever was staged for transmit.
 fn clear(link: *c.fw_c6link_t) void {
     link.wait = std.mem.zeroes(c.fw_c6link_wait_t);
     link.tx_len = 0;
     std.crypto.secureZero(u8, &link.tx);
 }
 
-/// `priv_c6link_rpc_call`: issue one request and wait for its answer.
+/// Idiomatic Zig helper: stamp `req.uid`, encode, pump, and wipe tx buffer.
+pub fn call(
+    link: *c.fw_c6link_t,
+    req: *schema.RpcMessage,
+    resp_id: schema.RpcId,
+    take: c.fw_c6link_take_fn_t,
+    take_ctx: ?*anyopaque,
+) c.ra8_err_t {
+    if (take == null) return Err.null_ptr;
+    const issuable = c.priv_c6link_rpc_issuable(link.open, link.wait.armed, link.tx_len);
+    if (issuable != Err.ok) return issuable;
+
+    link.next_uid +%= 1;
+    req.uid = link.next_uid;
+    const staged = stage(link, req);
+    if (staged != Err.ok) {
+        std.crypto.secureZero(u8, &link.tx);
+        return staged;
+    }
+
+    link.wait = std.mem.zeroes(c.fw_c6link_wait_t);
+    link.wait.uid = req.uid;
+    link.wait.resp_id = @backingInt(resp_id);
+    link.wait.take = take;
+    link.wait.take_ctx = take_ctx;
+    link.wait.result = Err.ok;
+    link.wait.armed = true;
+
+    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
+    const pumped = c.priv_c6link_pump(link, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
+    const got = link.wait.satisfied;
+    const result = link.wait.result;
+    clear(link);
+
+    if (pumped != Err.ok) return pumped;
+    if (!got) {
+        link.fault.rpc_id = @backingInt(req.msg_id);
+        link.fault.resp = 0;
+        return Err.timeout;
+    }
+    return result;
+}
+
+/// C ABI wrapper for `call`; `req_v` points to a `ra8_c6proto.schema.RpcMessage`.
 pub export fn priv_c6link_rpc_call(
     link: ?*c.fw_c6link_t,
-    req: ?*c.Rpc,
+    req_v: ?*anyopaque,
     resp_id: u32,
     take: c.fw_c6link_take_fn_t,
     take_ctx: ?*anyopaque,
 ) callconv(.c) c.ra8_err_t {
     const handle = link orelse return Err.null_ptr;
-    const request = req orelse return Err.null_ptr;
-    if (take == null) return Err.null_ptr;
-    const issuable = c.priv_c6link_rpc_issuable(handle.open, handle.wait.armed, handle.tx_len);
-    if (issuable != Err.ok) return issuable;
-
-    handle.next_uid +%= 1;
-    request.uid = handle.next_uid;
-    const staged = stage(handle, request);
-    if (staged != Err.ok) {
-        std.crypto.secureZero(u8, &handle.tx);
-        return staged;
-    }
-
-    handle.wait = std.mem.zeroes(c.fw_c6link_wait_t);
-    handle.wait.uid = request.uid;
-    handle.wait.resp_id = resp_id;
-    handle.wait.take = take;
-    handle.wait.take_ctx = take_ctx;
-    handle.wait.result = Err.ok;
-    handle.wait.armed = true;
-
-    var stats = std.mem.zeroes(c.fw_c6link_stats_t);
-    const pumped = c.priv_c6link_pump(handle, @intCast(c.k_ra8_c6link_rpc_transfers), &stats);
-    const got = handle.wait.satisfied;
-    const result = handle.wait.result;
-    clear(handle);
-
-    if (pumped != Err.ok) return pumped;
-    if (!got) {
-        handle.fault.rpc_id = @intCast(request.msg_id);
-        handle.fault.resp = 0;
-        return Err.timeout;
-    }
-    return result;
+    const req: *schema.RpcMessage = @ptrCast(@alignCast(req_v orelse return Err.null_ptr));
+    return call(handle, req, @fromBackingInt(resp_id), take, take_ctx);
 }

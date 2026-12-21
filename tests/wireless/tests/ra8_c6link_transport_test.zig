@@ -4,6 +4,7 @@
 //! Transport, framing, RPC-guard, and remote-error facade tests.
 
 const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
 const c = @import("wireless_api");
 const c6m = @import("c6_model_api").forC(c);
 
@@ -287,13 +288,12 @@ test "c6link rejected and unmodelled frames" {
 test "c6link request guards" {
     c6m.priv_c6link_test_bringup();
 
-    var req = std.mem.zeroes(c.Rpc);
+    var req = ra8_c6proto.schema.RpcMessage.initCmd(0, .wifi_start);
     var take = c.fw_c6link_take_ctx_t{
         .link = c6m.priv_c6link_test_link(),
         .out = null,
         .rpc_id = 0,
     };
-    c.rpc__init(&req);
     try std.testing.expectEqual(
         errCode(c.k_ra8_err_null_ptr),
         c.priv_c6link_rpc_call(null, &req, 0, c.priv_c6link_take_resp, &take),
@@ -326,17 +326,7 @@ test "c6link request guards" {
     try std.testing.expectEqual(errCode(c.k_ra8_err_null_ptr), c.priv_c6link_pump(link, 1, null));
 
     c6m.priv_c6link_test_bringup();
-    var huge = std.mem.zeroes(c.RpcEventESPInit);
-    c.rpc__event__espinit__init(&huge);
-    huge.init_data.data = &s_oversize;
-    huge.init_data.len = s_oversize.len;
-
-    var big = std.mem.zeroes(c.Rpc);
-    c.rpc__init(&big);
-    big.msg_type = c.RPC_TYPE__Req;
-    big.msg_id = c.RPC_ID__Req_GetCoprocessorFwVersion;
-    big.payload_case = c.RPC__PAYLOAD_EVENT_ESP_INIT;
-    big.unnamed_0.event_esp_init = &huge;
+    var big = ra8_c6proto.schema.RpcMessage.initCmd(0, .{ .ota_write = .{ .ota_data = &s_oversize } });
     const link2 = &c6m.priv_c6link_test_link()[0];
     @memset(&link2.tx, k_junk_octet);
     try std.testing.expectEqual(
@@ -390,13 +380,12 @@ test "c6link facade guard vectors" {
     try std.testing.expectEqual(@as(u16, @intCast(c6m.k_c6m_eth_len)), c6m.priv_c6link_test_rx_len());
 
     c6m.priv_c6link_test_reset();
-    var req = std.mem.zeroes(c.Rpc);
+    var req = ra8_c6proto.schema.RpcMessage.initCmd(0, .wifi_start);
     var take = c.fw_c6link_take_ctx_t{
         .link = c6m.priv_c6link_test_link(),
         .out = null,
         .rpc_id = 0,
     };
-    c.rpc__init(&req);
     const link = &c6m.priv_c6link_test_link()[0];
     link.wait.armed = true;
     link.tx_len = 0;

@@ -1,71 +1,65 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C ABI for `priv_c6link_rpc_event`: turn one decoded `Event_*` message into
-//! a first-party `fw_c6link_event_t` and hand it to `priv_c6link_emit`. Five
-//! announcements are modelled; every other event id is ignored rather than
-//! half-decoded into a record no caller can interpret. All RPC modules live alongside this file in `libs/fw_c6link/src/`.
+//! Decode native `ra8_c6proto.schema.RpcMessage` event announcements and emit
+//! each modelled event through `priv_c6link_emit`.
 
+const std = @import("std");
+const ra8_c6proto = @import("ra8_c6proto");
+const field = @import("fw_c6link_field.zig");
 const header = @import("c6link_rpc_c.zig");
 
 const c = header.c;
+const schema = ra8_c6proto.schema;
 
-/// Room in the record's SSID buffer, terminator included.
-const ssid_cap: u8 = @sizeOf(@FieldType(c.fw_c6link_event_t, "ssid"));
-
-/// Which AP the station reached, by the association's own account. A null
-/// body leaves the record with its kind only.
-fn connected(ev: *c.fw_c6link_event_t, body: [*c]const c.WifiEventStaConnected) void {
-    if (body == null) return;
-    ev.ssid_len = c.priv_c6link_copy_str(&ev.ssid, ssid_cap, &body.*.ssid);
-    ev.channel = @truncate(body.*.channel);
-    _ = c.priv_c6link_copy_mac(&ev.bssid, &body.*.bssid);
-}
-
-/// The AP the station lost and the 802.11 reason code, which is how a
-/// vanished AP is told from a rejected passphrase.
-fn disconnected(ev: *c.fw_c6link_event_t, body: [*c]const c.WifiEventStaDisconnected) void {
-    if (body == null) return;
-    ev.ssid_len = c.priv_c6link_copy_str(&ev.ssid, ssid_cap, &body.*.ssid);
-    ev.reason = @truncate(body.*.reason);
-    ev.rssi = @truncate(body.*.rssi);
-    _ = c.priv_c6link_copy_mac(&ev.bssid, &body.*.bssid);
-}
-
-/// Fill `ev` for a modelled announcement; false for any other event id.
-fn decode(ev: *c.fw_c6link_event_t, msg: *const c.Rpc) bool {
-    const p = msg.unnamed_0;
-    switch (msg.msg_id) {
-        c.RPC_ID__Event_ESPInit => {
+fn decode(ev: *c.fw_c6link_event_t, msg: *const schema.RpcMessage) bool {
+    const event = switch (msg.payload) {
+        .event => |e| e,
+        else => return false,
+    };
+    switch (event) {
+        .esp_init => |body| {
             ev.kind = c.k_ra8_c6link_event_boot;
-            if (p.event_esp_init != null) ev.reset_reason = p.event_esp_init.*.cp_reset_reason;
+            ev.reset_reason = body.cp_reset_reason;
         },
-        c.RPC_ID__Event_StaConnected => {
+        .sta_connected => |body| {
             ev.kind = c.k_ra8_c6link_event_sta_connected;
-            if (p.event_sta_connected != null) connected(ev, p.event_sta_connected.*.sta_connected);
+            if (body.sta_connected) |inner| {
+                ev.ssid_len = field.copyStrSlice(&ev.ssid, inner.ssid.slice());
+                ev.channel = @truncate(inner.channel);
+                _ = field.copyMacSlice(@ptrCast(&ev.bssid), inner.bssid.slice());
+            }
         },
-        c.RPC_ID__Event_StaDisconnected => {
+        .sta_disconnected => |body| {
             ev.kind = c.k_ra8_c6link_event_sta_disconnected;
-            if (p.event_sta_disconnected != null) disconnected(ev, p.event_sta_disconnected.*.sta_disconnected);
+            if (body.sta_disconnected) |inner| {
+                ev.ssid_len = field.copyStrSlice(&ev.ssid, inner.ssid.slice());
+                ev.reason = @truncate(inner.reason);
+                ev.rssi = @truncate(inner.rssi);
+                _ = field.copyMacSlice(@ptrCast(&ev.bssid), inner.bssid.slice());
+            }
         },
-        c.RPC_ID__Event_WifiEventNoArgs => {
+        .wifi_event_no_args => |body| {
             ev.kind = c.k_ra8_c6link_event_wifi;
-            if (p.event_wifi_event_no_args != null) ev.wifi_event_id = p.event_wifi_event_no_args.*.event_id;
+            ev.wifi_event_id = body.event_id;
         },
-        c.RPC_ID__Event_StaScanDone => ev.kind = c.k_ra8_c6link_event_scan_done,
+        .sta_scan_done => ev.kind = c.k_ra8_c6link_event_scan_done,
         else => return false,
     }
     return true;
 }
 
-/// `priv_c6link_rpc_event`: decode one announcement and emit it exactly once.
-/// A null link or message, or an unmodelled event id, emits nothing.
-pub export fn priv_c6link_rpc_event(link: ?*c.fw_c6link_t, msg_v: ?*const anyopaque) callconv(.c) void {
-    const handle = link orelse return;
-    const msg: *const c.Rpc = @ptrCast(@alignCast(msg_v orelse return));
-    if (msg.msg_id == c.RPC_ID__Event_StaScanDone) handle.scan_done = true;
+/// Dispatch one decoded event message to the link callback.
+pub fn dispatch(link: *c.fw_c6link_t, msg: *const schema.RpcMessage) void {
+    if (msg.msg_id == .event_sta_scan_done) link.scan_done = true;
     var ev = std.mem.zeroes(c.fw_c6link_event_t);
-    if (decode(&ev, msg)) c.priv_c6link_emit(handle, &ev);
+    if (decode(&ev, msg)) c.priv_c6link_emit(link, &ev);
 }
 
-const std = @import("std");
+/// `priv_c6link_rpc_event`: decode one announcement and emit it once.
+/// `msg_v` points to a `ra8_c6proto.schema.RpcMessage`.
+pub export fn priv_c6link_rpc_event(link: ?*c.fw_c6link_t, msg_v: ?*const anyopaque) callconv(.c) void {
+    const handle = link orelse return;
+    const msg: *const schema.RpcMessage = @ptrCast(@alignCast(msg_v orelse return));
+    dispatch(handle, msg);
+}
