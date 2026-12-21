@@ -146,7 +146,7 @@ fn bookChapters(base: [*]const u8, hdr: wire.BookHeader) [*]const BookChapter {
 /// the buffer is left unchanged and the function returns false so callers can
 /// chain with `and` and abort the entire serialisation on first overflow.
 fn internalEmit(out: [*]u8, cap: usize, pos: *usize, src: []const u8) bool {
-    if (src.len > (cap - pos.*)) {
+    if (pos.* > cap or src.len > (cap - pos.*)) {
         return false;
     }
     @memcpy(out[pos.*..][0..src.len], src);

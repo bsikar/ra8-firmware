@@ -94,7 +94,7 @@ inline fn fw_jpeg_imgdec_bind(out: *ImgdecHandle) t.ra8_err_t {
 inline fn fw_webp_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) t.ra8_err_t {
     return webp.abi.webpImgdecBind(out, scratch);
 }
-extern fn ra8_img_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) callconv(.c) t.ra8_err_t;
+extern fn ra8_img_imgdec_bind(out: *ImgdecHandle, scratch: *t.ImgdecScratch) callconv(.c) c_int;
 
 const gray4 = @import("fw_rabook_gray4.zig");
 
@@ -170,7 +170,7 @@ fn initMux(mux: *ImgdecMux, ws: *t.RasterWorkspace) t.ra8_err_t {
         if (rc != t.k_ra8_ok) return rc;
     }
     if (ws.stb_arena) |arena| {
-        rc = ra8_img_imgdec_bind(&dec, arena);
+        rc = std.math.cast(t.ra8_err_t, ra8_img_imgdec_bind(&dec, arena)) orelse t.k_ra8_err_validation_failed;
         if (rc != t.k_ra8_ok) return rc;
         rc = fw_imgdec_mux_add(mux, &dec);
         if (rc != t.k_ra8_ok) return rc;
@@ -213,6 +213,7 @@ fn decodeWebp(
     out_gray: *[*]const u8,
 ) t.ra8_err_t {
     const frame_size = @as(u64, geom.width_px) * geom.height_px * k_rgba_bytes_per_px;
+    if (frame_size == 0 or frame_size > std.math.maxInt(u32)) return t.k_ra8_err_invalid_arg;
     if (frame_size > ws.rgba_cap) return t.k_ra8_err_no_mem;
     const rgba = ws.rgba orelse return t.k_ra8_err_no_mem;
 

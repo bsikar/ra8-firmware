@@ -257,7 +257,8 @@ fn internal_font_init(book: *const epub_book_t, out_font: *stbtt_fontinfo) ra8_e
     if (!ra8_stbtt_sfnt_dir_in_bounds(book.font_data.?, book.font_size, @intCast(offset))) {
         return k_ra8_err_validation_failed;
     }
-    if (fw_ttf_init_font(out_font, book.font_data.?, @intCast(book.font_size), offset) == 0) {
+    const font_sz_i32 = std.math.cast(i32, book.font_size) orelse return k_ra8_err_invalid_arg;
+    if (fw_ttf_init_font(out_font, book.font_data.?, font_sz_i32, offset) == 0) {
         return k_ra8_err_validation_failed;
     }
     return k_ra8_ok;
@@ -272,15 +273,17 @@ fn internal_render_into(font: *const stbtt_fontinfo, codepoint: i32, font_size: 
     var x1: i32 = 0;
     var y1: i32 = 0;
     fw_ttf_get_codepoint_bitmap_box(font, codepoint, scale, scale, &x0, &y0, &x1, &y1);
-    const w = x1 - x0;
-    const h = y1 - y0;
+    const w64 = @as(i64, x1) - @as(i64, x0);
+    const h64 = @as(i64, y1) - @as(i64, y0);
+    const w = std.math.cast(i32, w64) orelse return k_ra8_err_validation_failed;
+    const h = std.math.cast(i32, h64) orelse return k_ra8_err_validation_failed;
     // The raw glyf bounding box remains untrusted after the font directory has
     // initialized; reject reversed coordinates before the signed dimensions are
     // converted to size_t.
     if (priv_epub_glyph_dim_invalid(w, h) != 0) {
         return k_ra8_err_validation_failed;
     }
-    const total = @as(usize, @intCast(w)) * @as(usize, @intCast(h));
+    const total = std.math.mul(usize, @as(usize, @intCast(w)), @as(usize, @intCast(h))) catch return k_ra8_err_no_mem;
     if (total > max_pixels) {
         return k_ra8_err_no_mem;
     }

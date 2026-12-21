@@ -152,7 +152,7 @@ pub fn For(comptime Seams: type) type {
         pub fn book_src_resident(out: ?*BookSrc, base: ?*const anyopaque, size: u32) ra8_err_t {
             if (out == null) return k_ra8_err_null_ptr;
             if (base == null) return k_ra8_err_null_ptr;
-            if (size == 0) return k_ra8_err_invalid_size;
+            if (size < k_book_sizeof_header) return k_ra8_err_invalid_size;
             const o = out.?;
             o.base = @ptrCast(base.?);
             o.vm = null;

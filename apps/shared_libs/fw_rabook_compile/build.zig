@@ -221,7 +221,7 @@ pub fn build(b: *std.Build) void {
             \\    return 0;
             \\}
             \\pub export fn ra8_exception_set_persist_hook(_: ?*const anyopaque) callconv(.c) void {}
-            \\pub export fn ra8_img_imgdec_bind(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) u16 {
+            \\pub export fn ra8_img_imgdec_bind(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_int {
             \\    return 0x107;
             \\}
             \\
