@@ -57,7 +57,7 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 2 | 19 | 8 | 3 |
 | `ra8_doc` | 2 | 5 | 3 | 1 |
-| `ra8_dotf` | 17 | 42 | 47 | 7 |
+| `ra8_dotf` | 17 | 42 | 48 | 7 |
 | `ra8_drw` | 9 | 63 | 7 | 5 |
 | `ra8_dtc` | 3 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
@@ -84,10 +84,10 @@ Where each column comes from:
 | `ra8_lpm` | 6 | 51 | 15 | 11 |
 | `ra8_lvd` | 7 | 38 | 3 | 1 |
 | `ra8_mipi_csi` | 10 | 55 | 3 | 0 |
-| `ra8_mipi_dsi` | 14 | 54 | 6 | 1 |
+| `ra8_mipi_dsi` | 14 | 54 | 5 | 1 |
 | `ra8_mipi_phy` | 6 | 44 | 5 | 0 |
 | `ra8_mpc` | 2 | 7 | 2 | 2 |
-| `ra8_mstp` | 4 | 15 | 169 | 3 |
+| `ra8_mstp` | 4 | 15 | 167 | 3 |
 | `ra8_npu` | 6 | 33 | 5 | 4 |
 | `ra8_ofs` | 1 | 0 | 0 | 0 |
 | `ra8_pdg` | 2 | 27 | 3 | 1 |
