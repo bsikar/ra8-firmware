@@ -4,15 +4,16 @@
 //! Typed Zig module facade for `ra8_display_pal` (zero `export fn` emissions).
 
 pub const internal = @import("internal/root.zig");
+pub const backlight = @import("internal/backlight.zig");
 pub const Rect = internal.Rect;
 pub const Caps = internal.Caps;
 pub const Fb = internal.Fb;
 pub const Policy = internal.Policy;
 pub const Decision = internal.Decision;
 pub const CfgView = internal.CfgView;
-pub const BacklightPolicy = internal.BacklightPolicy;
-pub const BacklightPolicyCfg = internal.BacklightPolicyCfg;
-pub const BacklightPolicyDecision = internal.BacklightPolicyDecision;
+pub const BacklightPolicy = backlight.BacklightPolicy;
+pub const BacklightPolicyCfg = backlight.BacklightPolicyCfg;
+pub const BacklightPolicyDecision = backlight.BacklightPolicyDecision;
 
 pub const BackendIface = extern struct {
     init: ?*const fn (cfg: ?*const Config, out_ctx: ?*?*anyopaque) callconv(.c) u16 = null,

@@ -50,6 +50,7 @@ pub const universal_firmware_modules = [_]ModuleBinding{
     .{ .import_name = "fw_tls", .pkg_name = "fw_tls", .module_name = "fw_tls" },
     .{ .import_name = "fw_crypto", .pkg_name = "fw_crypto", .module_name = "fw_crypto" },
     .{ .import_name = "fw_secure_app", .pkg_name = "fw_secure_app", .module_name = "fw_secure_app" },
+    .{ .import_name = "fw_mem", .pkg_name = "fw_mem", .module_name = "fw_mem" },
 };
 
 /// Optional clean zero-export workspace modules wired automatically whenever
@@ -357,6 +358,7 @@ pub fn zigBootObject(
         options.addOption(field_type, name, @field(values, name));
     }
     module.addOptions("boot_options", options);
+    addFirmwareImports(b, module, app.board, app.libraries, app.zig_libraries, app.off_target_libs, target, optimize);
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(unit) }),
         .root_module = module,
