@@ -4,8 +4,11 @@
 //! App-shell chrome: launch reader / library / settings apps.
 //! [Ring 6 / APP] {World: S}
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_not_supported: u16 = 0x0107;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_err_not_supported: u16 = core.err.not_supported;
 const k_app_shell_hil_baud: u32 = 115200;
 const k_app_shell_pass_banner = "app_shell_demo: demo PASS\r\n";
 
@@ -20,17 +23,6 @@ const k_app_btn_back: u16 = 1;
 const k_ra8_widget_ev_button: u8 = 1;
 const k_ra8_app_state_unmounted: u8 = 0;
 const k_ra8_app_state_foreground: u8 = 2;
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
 
 const Ra8WidgetEvent = extern struct {
     kind: u8 = 0,
@@ -100,27 +92,6 @@ var s_reader_app = Ra8App{};
 var s_settings_ctx = AppShellCtx{ .name = "settings" };
 var s_settings_app = Ra8App{};
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_info(tag: ?[*:0]const u8, msg: ?[*:0]const u8) callconv(.c) void;
-extern fn ra8_log_emit_info_val(tag: ?[*:0]const u8, label: ?[*:0]const u8, val: u32) callconv(.c) void;
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
 extern fn fw_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
 extern fn fw_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
 extern fn fw_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
@@ -143,26 +114,26 @@ fn ctxFrom(a: ?*const Ra8App) *AppShellCtx {
 fn stubInit(a: ?*Ra8App) callconv(.c) u16 {
     const c = ctxFrom(a);
     c.inits +%= 1;
-    ra8_log_emit_info(c.name, "init");
+    core.log.emitInfo(c.name, "init");
     return k_ra8_ok;
 }
 
 fn stubOnEnter(a: ?*Ra8App) callconv(.c) void {
     const c = ctxFrom(a);
     c.enters +%= 1;
-    ra8_log_emit_info(c.name, "on_enter");
+    core.log.emitInfo(c.name, "on_enter");
 }
 
 fn stubOnLeave(a: ?*Ra8App) callconv(.c) void {
     const c = ctxFrom(a);
     c.leaves +%= 1;
-    ra8_log_emit_info(c.name, "on_leave");
+    core.log.emitInfo(c.name, "on_leave");
 }
 
 fn stubRender(a: ?*const Ra8App) callconv(.c) void {
     const c = ctxFrom(a);
     c.renders +%= 1;
-    ra8_log_emit_info(c.name, "render");
+    core.log.emitInfo(c.name, "render");
 }
 
 fn stubOnInput(a: ?*Ra8App, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
@@ -172,14 +143,14 @@ fn stubOnInput(a: ?*Ra8App, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
     if (ev.kind != k_ra8_widget_ev_button or ev.button_id != k_app_btn_back) {
         return false;
     }
-    ra8_log_emit_info(c.name, "back requested");
+    core.log.emitInfo(c.name, "back requested");
     return true;
 }
 
 fn stubDeinit(a: ?*Ra8App) callconv(.c) void {
     const c = ctxFrom(a);
     c.deinits +%= 1;
-    ra8_log_emit_info(c.name, "deinit");
+    core.log.emitInfo(c.name, "deinit");
 }
 
 const k_app_stub_vt = Ra8AppVtable{
@@ -193,14 +164,14 @@ const k_app_stub_vt = Ra8AppVtable{
 };
 
 fn hilConsoleInit() bool {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_app_shell_hil_baud };
-    var out = Ra8BoardBringupOut{};
-    return ra8_board_bringup(&cfg, &out) == k_ra8_ok;
+    const cfg: board.bringup.Cfg = .{ .console_baud = k_app_shell_hil_baud };
+    var out: board.bringup.Rates = .{};
+    return board.bringup.run(&cfg, &out) == k_ra8_ok;
 }
 
 fn hilEmitPass() void {
-    _ = ra8_board_uart_console_write(k_app_shell_pass_banner.ptr, k_app_shell_pass_banner.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(k_app_shell_pass_banner);
+    _ = board.console.flush();
 }
 
 fn addApp(app: *Ra8App, ctx: *AppShellCtx, id: u16, name: [*:0]const u8, removable: bool) bool {
@@ -233,7 +204,7 @@ fn logMenu() void {
         var app_opt: ?*Ra8App = null;
         if (fw_app_at(&s_reg, i, &app_opt) == k_ra8_ok) {
             if (app_opt) |app| {
-                ra8_log_emit_info_val(app.name, if (app.removable) "removable" else "core", app.id);
+                core.log.emitInfoVal(app.name orelse "", if (app.removable) "removable" else "core", app.id);
             }
         }
     }
@@ -311,26 +282,26 @@ fn selfcheck() bool {
 fn banner() void {
     var n: u16 = 0;
     _ = fw_app_count(&s_reg, &n);
-    ra8_log_emit_info_val("app_shell", "apps", n);
-    ra8_log_emit_info_val("app_shell", "library enters", s_library_ctx.enters);
-    ra8_log_emit_info("app_shell", "app_shell_demo PASS");
+    core.log.emitInfoVal("app_shell", "apps", n);
+    core.log.emitInfoVal("app_shell", "library enters", s_library_ctx.enters);
+    core.log.emitInfo("app_shell", "app_shell_demo PASS");
     hilEmitPass();
 }
 
 pub fn main() void {
-    ra8_log_init();
-    ra8_log_emit_info("app_shell", "boot");
+    core.log.init();
+    core.log.emitInfo("app_shell", "boot");
 
     if (!hilConsoleInit()) {
-        ra8_log_emit_info("app_shell", "VCOM console init failed -- HIL banner unavailable");
+        core.log.emitInfo("app_shell", "VCOM console init failed -- HIL banner unavailable");
     }
 
     var ok = registerApps();
     if (!ok) {
-        ra8_log_emit_info("app_shell", "FAIL register");
+        core.log.emitInfo("app_shell", "FAIL register");
     } else {
         ok = selfcheck();
-        if (!ok) ra8_log_emit_info("app_shell", "FAIL selfcheck");
+        if (!ok) core.log.emitInfo("app_shell", "FAIL selfcheck");
     }
     if (ok) banner();
 

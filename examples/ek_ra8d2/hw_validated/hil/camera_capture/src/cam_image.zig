@@ -11,9 +11,12 @@ pub const k_cam_rgb_bytes_per_px: u32 = 3;
 pub const k_cam_rgb_frame_bytes: u32 = 921600;
 pub const k_cam_image_cache_line_bytes: u32 = 32;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_null_ptr: u16 = 0x0504;
-const k_ra8_err_invalid_arg: u16 = 0x0103;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_err_null_ptr: u16 = core.err.null_ptr;
+const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
 
 const k_cam_yuv_luma_black: i32 = 16;
 const k_cam_yuv_chroma_mid: i32 = 128;
@@ -36,8 +39,6 @@ pub export var g_cam_rgb_90: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_l
 pub export var g_cam_rgb_180: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
 pub export var g_cam_rgb_270: [k_cam_rgb_frame_bytes]u8 align(k_cam_image_cache_line_bytes) linksection(".sdram_data") = @splat(0);
 pub export const g_cam_rgb_frame_bytes: u32 = k_cam_rgb_frame_bytes;
-
-extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, bytes: u32) callconv(.c) u16;
 
 fn clamp(component: i32) u8 {
     if (component < 0) return 0;
@@ -97,13 +98,13 @@ fn convert(uyvy: [*]const u8) void {
 }
 
 fn cleanOutputs() u16 {
-    const e0 = ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, k_cam_rgb_frame_bytes);
+    const e0 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_0, k_cam_rgb_frame_bytes);
     if (e0 != k_ra8_ok) return e0;
-    const e90 = ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, k_cam_rgb_frame_bytes);
+    const e90 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_90, k_cam_rgb_frame_bytes);
     if (e90 != k_ra8_ok) return e90;
-    const e180 = ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, k_cam_rgb_frame_bytes);
+    const e180 = hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_180, k_cam_rgb_frame_bytes);
     if (e180 != k_ra8_ok) return e180;
-    return ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, k_cam_rgb_frame_bytes);
+    return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, k_cam_rgb_frame_bytes);
 }
 
 pub export fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) callconv(.c) u16 {

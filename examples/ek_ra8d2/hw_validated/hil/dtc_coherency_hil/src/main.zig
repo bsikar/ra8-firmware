@@ -3,8 +3,12 @@
 
 //! Zig port of `examples/ek_ra8d2/hw_validated/hil/dtc_coherency_hil/src/main.c`.
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
+const ra8_err_t = core.ra8_err_t;
+const k_ra8_ok: ra8_err_t = core.err.ok;
 const k_ra8_err_hw_timeout: ra8_err_t = 0x0203;
 const k_ra8_err_hw_error: ra8_err_t = 0x0204;
 
@@ -33,77 +37,13 @@ const k_ra8_icu_off_ielsr0: usize = 0x6300;
 const k_ra8_icu_num_ielsr: u16 = 96;
 const k_ra8_ielsr_dtce_mask: u32 = 0x01000000;
 
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const ra8_board_bringup_out_t = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const r_dtc_xfer_info_t = extern struct {
-    MR: u32 = 0,
-    SAR: u32 = 0,
-    DAR: u32 = 0,
-    CRB: u16 = 0,
-    CRA: u16 = 0,
-};
-
-const ra8_dtc_event_fn_t = *const fn (?*anyopaque, u16) callconv(.c) void;
-const ra8_isr_fn_t = *const fn (?*anyopaque) callconv(.c) void;
-
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
-}
-inline fn ra8_board_uart_console_flush() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_init() callconv(.c) ra8_err_t;
-extern fn ra8_elc_init() callconv(.c) ra8_err_t;
-extern fn ra8_elc_software_trigger(index: u8) callconv(.c) ra8_err_t;
-extern fn ra8_isr_register(event: u16, handler: ra8_isr_fn_t, ctx: ?*anyopaque, prio: u8, out_slot: *u16) callconv(.c) ra8_err_t;
-extern fn ra8_dtc_init(vector_base: *anyopaque) callconv(.c) ra8_err_t;
-extern fn ra8_dtc_enable() callconv(.c) ra8_err_t;
-extern fn ra8_dtc_attach_handler(fn_ptr: ra8_dtc_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-extern fn ra8_dtc_dispatch() callconv(.c) void;
-extern fn ra8_cache_dcache_clean_by_addr(addr: *const anyopaque, size: u32) callconv(.c) ra8_err_t;
-extern fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) callconv(.c) ra8_err_t;
-
 const k_dtc_coh_pass_banner = "dtc_coherency_hil: dtc coherent PASS\r\n";
 const k_dtc_coh_fail_banner = "dtc_coherency_hil: dtc coherent FAIL\r\n";
 
 var s_src: [k_dtc_coh_buf_words]u32 align(k_dtc_coh_align) = @splat(0);
 var s_dst: [k_dtc_coh_buf_words]u32 align(k_dtc_coh_align) = @splat(0);
 var s_dtc_vt: [k_dtc_coh_vt_entries]u32 align(k_dtc_coh_vt_align) = @splat(0);
-var s_dtc_ti: r_dtc_xfer_info_t align(k_dtc_coh_align) = .{};
+var s_dtc_ti: hal.dtc.Ti align(k_dtc_coh_align) = .{};
 var s_dtc_slot: u16 = 0;
 
 fn dtc_coh_park() noreturn {
@@ -119,7 +59,7 @@ fn dtc_coh_complete_cb(ctx: ?*anyopaque, status: u16) callconv(.c) void {
 
 fn dtc_coh_swevt_isr(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
-    ra8_dtc_dispatch();
+    hal.dtc.ra8_dtc_dispatch();
 }
 
 fn ra8_icu_ielsr(index: u16) ?*volatile u32 {
@@ -128,20 +68,20 @@ fn ra8_icu_ielsr(index: u16) ?*volatile u32 {
 }
 
 fn dtc_coh_setup_or_halt() void {
-    const cfg = ra8_board_bringup_cfg_t{};
-    var out = ra8_board_bringup_out_t{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) dtc_coh_park();
-    if (ra8_isr_init() != k_ra8_ok) dtc_coh_park();
-    if (ra8_elc_init() != k_ra8_ok) dtc_coh_park();
-    if (ra8_board_uart_console_init(k_dtc_coh_baud) != k_ra8_ok) dtc_coh_park();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) dtc_coh_park();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) dtc_coh_park();
+    const cfg = board.bringup.Cfg{};
+    var out = board.bringup.Rates{};
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) dtc_coh_park();
+    if (hal.isr.init() != k_ra8_ok) dtc_coh_park();
+    if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) dtc_coh_park();
+    if (board.console.init(k_dtc_coh_baud) != k_ra8_ok) dtc_coh_park();
+    if (board.leds.init(board.leds.led1) != k_ra8_ok) dtc_coh_park();
+    if (board.leds.init(board.leds.led2) != k_ra8_ok) dtc_coh_park();
 }
 
 fn dtc_coh_bringup_or_halt() void {
-    if (ra8_dtc_init(&s_dtc_vt) != k_ra8_ok) dtc_coh_park();
-    if (ra8_dtc_attach_handler(&dtc_coh_complete_cb, null) != k_ra8_ok) dtc_coh_park();
-    if (ra8_isr_register(k_dtc_coh_event_swevt0, &dtc_coh_swevt_isr, null, k_dtc_coh_isr_prio, &s_dtc_slot) != k_ra8_ok) {
+    if (hal.dtc.ra8_dtc_init(&s_dtc_vt) != k_ra8_ok) dtc_coh_park();
+    if (hal.dtc.ra8_dtc_attach_handler(&dtc_coh_complete_cb, null) != k_ra8_ok) dtc_coh_park();
+    if (hal.isr.register(k_dtc_coh_event_swevt0, @ptrCast(&dtc_coh_swevt_isr), null, k_dtc_coh_isr_prio, &s_dtc_slot) != k_ra8_ok) {
         dtc_coh_park();
     }
     if (s_dtc_slot >= k_dtc_coh_vt_entries) dtc_coh_park();
@@ -181,23 +121,23 @@ fn dtc_coh_verify() u8 {
 
 fn dtc_coh_run_once(out_ok: *u8) ra8_err_t {
     out_ok.* = 0;
-    if (ra8_cache_dcache_clean_by_addr(&s_src, @intCast(@sizeOf(@TypeOf(s_src)))) != k_ra8_ok) {
+    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&s_src, @intCast(@sizeOf(@TypeOf(s_src)))) != k_ra8_ok) {
         return k_ra8_err_hw_error;
     }
-    if (ra8_cache_dcache_clean_by_addr(&s_dtc_ti, @intCast(@sizeOf(@TypeOf(s_dtc_ti)))) != k_ra8_ok) {
+    if (hal.sys.cache.ra8_cache_dcache_clean_by_addr(&s_dtc_ti, @intCast(@sizeOf(@TypeOf(s_dtc_ti)))) != k_ra8_ok) {
         return k_ra8_err_hw_error;
     }
-    const en = ra8_dtc_enable();
+    const en = hal.dtc.ra8_dtc_enable();
     if (en != k_ra8_ok) return en;
     const arm = dtc_coh_arm_slot();
     if (arm != k_ra8_ok) return arm;
-    const trig = ra8_elc_software_trigger(k_dtc_coh_swevt_index);
+    const trig = hal.sys.elc.ra8_elc_software_trigger(k_dtc_coh_swevt_index);
     if (trig != k_ra8_ok) return trig;
 
     var done = false;
     var i: u32 = 0;
     while (i < k_dtc_coh_poll_limit) : (i += 1) {
-        if (ra8_cache_dcache_invalidate_by_addr(&s_dst, @intCast(@sizeOf(@TypeOf(s_dst)))) != k_ra8_ok) {
+        if (hal.sys.cache.ra8_cache_dcache_invalidate_by_addr(&s_dst, @intCast(@sizeOf(@TypeOf(s_dst)))) != k_ra8_ok) {
             return k_ra8_err_hw_error;
         }
         if (dtc_coh_verify() != 0) {
@@ -212,21 +152,21 @@ fn dtc_coh_run_once(out_ok: *u8) ra8_err_t {
 
 fn dtc_coh_report(ok: u8) void {
     if (ok != 0) {
-        _ = ra8_board_uart_console_write(k_dtc_coh_pass_banner.ptr, k_dtc_coh_pass_banner.len);
-        _ = ra8_board_uart_console_flush();
-        ra8_log_emit_info("dtc_coherency_hil", "dtc coherent PASS");
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
+        _ = board.console.write(k_dtc_coh_pass_banner);
+        _ = board.console.flush();
+        core.log.emitInfo("dtc_coherency_hil", "dtc coherent PASS");
+        _ = board.leds.toggle(board.leds.led1);
     } else {
-        _ = ra8_board_uart_console_write(k_dtc_coh_fail_banner.ptr, k_dtc_coh_fail_banner.len);
-        _ = ra8_board_uart_console_flush();
-        ra8_log_emit_info("dtc_coherency_hil", "dtc coherent FAIL");
-        _ = ra8_board_led_toggle(k_ra8_board_led2);
+        _ = board.console.write(k_dtc_coh_fail_banner);
+        _ = board.console.flush();
+        core.log.emitInfo("dtc_coherency_hil", "dtc coherent FAIL");
+        _ = board.leds.toggle(board.leds.led2);
     }
 }
 
 pub fn main() noreturn {
-    ra8_log_init();
-    ra8_log_emit_info("dtc_coherency_hil", "==== dtc_coherency_hil: M85 D-cache DTC descriptor coherency ====");
+    core.log.init();
+    core.log.emitInfo("dtc_coherency_hil", "==== dtc_coherency_hil: M85 D-cache DTC descriptor coherency ====");
 
     dtc_coh_setup_or_halt();
     dtc_coh_bringup_or_halt();

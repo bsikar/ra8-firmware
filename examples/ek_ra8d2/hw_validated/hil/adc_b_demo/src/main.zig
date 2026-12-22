@@ -1,6 +1,7 @@
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_led1: u8 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_adc_res_12bit: u8 = 2;
 const k_ra8_adc_trig_software: u8 = 0;
 
@@ -17,17 +18,6 @@ const s_log_prefix = "adc: raw=";
 const s_mv_sep = " mv=";
 const s_pass_msg = "adc: read PASS\r\n";
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
 const Ra8AdcCfg = extern struct {
     resolution: u8,
     trigger: u8,
@@ -35,28 +25,7 @@ const Ra8AdcCfg = extern struct {
     scan_mode: bool,
 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
 extern fn ra8_adc_init_configured(cfg: *const Ra8AdcCfg) callconv(.c) u16;
-extern fn ra8_adc_read_channel(ch: u8, out_raw: *u16) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 fn u16ToDec(buf: []u8, val: u16) usize {
     if (val == 0) {
@@ -85,12 +54,12 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg: Ra8BoardBringupCfg = .{
+    const bringup_cfg: board.bringup.Cfg = .{
         .console_baud = k_adc_b_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = board.bringup.Leds.led1,
     };
-    var bringup_out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    var bringup_out: board.bringup.Rates = .{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
 }
 
 fn arm() u16 {
@@ -105,12 +74,12 @@ fn arm() u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
-    if (arm() != k_ra8_ok) panicHalt();
+    hal.isr.enableGlobals();
+    if (arm() != core.err.ok) panicHalt();
 
     while (true) {
         var raw: u16 = 0;
-        if (ra8_adc_read_channel(k_adc_b_demo_channel, &raw) != k_ra8_ok) break;
+        if (hal.abi.ra8_adc_read_channel(k_adc_b_demo_channel, &raw) != core.err.ok) break;
         const mv: u16 = @intCast((@as(u32, raw) * k_adc_b_demo_vref_mv) / k_adc_b_demo_full_scale);
 
         var line: [k_adc_b_demo_line_max]u8 = undefined;
@@ -126,10 +95,10 @@ pub fn main() void {
         line[pos] = '\n';
         pos += 1;
 
-        _ = ra8_board_uart_console_write(&line, pos);
-        _ = ra8_board_uart_console_write(s_pass_msg.ptr, s_pass_msg.len);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        ra8_delay_ms(k_adc_b_demo_period_ms);
+        _ = board.console.write(line[0..pos]);
+        _ = board.console.write(s_pass_msg);
+        if (board.leds.toggle(board.leds.led1) != core.err.ok) break;
+        core.time.delayMs(k_adc_b_demo_period_ms);
     }
     panicHalt();
 }

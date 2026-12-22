@@ -1,9 +1,9 @@
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_hw_error: u16 = 0x204;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
 const k_ra8_crc_poly_32_ieee802_3: u8 = 4;
 
 const k_crc_demo_baud: u32 = 115200;
@@ -23,40 +23,7 @@ const s_ok_tag = " match=Y\r\n";
 const s_bad_tag = " match=N\r\n";
 const s_pass_msg = "crc: selftest PASS\r\n";
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_crc_init(poly: u8) callconv(.c) u16;
 extern fn ra8_crc_reset() callconv(.c) void;
-extern fn ra8_crc_compute(data: [*]const u8, len: u32, out_crc: *u32) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -95,19 +62,19 @@ fn swCrc32(data: []const u8) u32 {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg: Ra8BoardBringupCfg = .{
+    const bringup_cfg: board.bringup.Cfg = .{
         .console_baud = k_crc_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
-    var bringup_out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (ra8_crc_init(k_ra8_crc_poly_32_ieee802_3) != k_ra8_ok) panicHalt();
+    var bringup_out: board.bringup.Rates = .{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_crc_init(k_ra8_crc_poly_32_ieee802_3) != k_ra8_ok) panicHalt();
 }
 
 fn oneIter(out_match: *u8) u16 {
     var hw: u32 = 0;
     ra8_crc_reset();
-    if (ra8_crc_compute(&k_payload, k_payload.len, &hw) != k_ra8_ok) return k_ra8_err_hw_error;
+    if (hal.abi.ra8_crc_compute(&k_payload, k_payload.len, &hw) != k_ra8_ok) return k_ra8_err_hw_error;
     const sw = swCrc32(&k_payload);
 
     var hwhex: [8]u8 = undefined;
@@ -115,30 +82,30 @@ fn oneIter(out_match: *u8) u16 {
     wordToHex(hw, &hwhex);
     wordToHex(sw, &swhex);
 
-    _ = ra8_board_uart_console_write(s_prefix.ptr, s_prefix.len);
-    _ = ra8_board_uart_console_write(&hwhex, hwhex.len);
-    _ = ra8_board_uart_console_write(s_sw_tag.ptr, s_sw_tag.len);
-    _ = ra8_board_uart_console_write(&swhex, swhex.len);
+    _ = board.console.write(s_prefix);
+    _ = board.console.write(&hwhex);
+    _ = board.console.write(s_sw_tag);
+    _ = board.console.write(&swhex);
     out_match.* = if (hw == sw) 1 else 0;
     if (out_match.* != 0) {
-        _ = ra8_board_uart_console_write(s_ok_tag.ptr, s_ok_tag.len);
-        _ = ra8_board_uart_console_write(s_pass_msg.ptr, s_pass_msg.len);
+        _ = board.console.write(s_ok_tag);
+        _ = board.console.write(s_pass_msg);
         return k_ra8_ok;
     }
-    _ = ra8_board_uart_console_write(s_bad_tag.ptr, s_bad_tag.len);
+    _ = board.console.write(s_bad_tag);
     return k_ra8_ok;
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     while (true) {
         var match: u8 = 0;
         if (oneIter(&match) != k_ra8_ok) break;
-        const led = if (match != 0) k_ra8_board_led1 else k_ra8_board_led2;
-        _ = ra8_board_led_toggle(led);
-        ra8_delay_ms(k_crc_demo_period_ms);
+        const led = if (match != 0) board.leds.led1 else board.leds.led2;
+        _ = board.leds.toggle(led);
+        core.time.delayMs(k_crc_demo_period_ms);
     }
     panicHalt();
 }

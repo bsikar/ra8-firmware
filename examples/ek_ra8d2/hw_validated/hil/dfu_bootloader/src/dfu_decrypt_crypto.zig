@@ -1,7 +1,11 @@
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const rot = @import("ra8_rot");
+
+const ra8_err_t = core.ra8_err_t;
+const k_ra8_ok: ra8_err_t = core.err.ok;
 const k_ra8_err_hw_error: ra8_err_t = 0x0204;
-const k_ra8_err_null_ptr: ra8_err_t = 0x0504;
+const k_ra8_err_null_ptr: ra8_err_t = core.err.null_ptr;
 const k_ra8_err_validation_failed: ra8_err_t = 0x0501;
 
 const P256_SUCCESS: i32 = 0;
@@ -77,8 +81,6 @@ extern fn fw_tls_aes_crypt_ctr(
     output: [*]u8,
 ) callconv(.c) i32;
 extern fn fw_tls_zeroize(buf: *anyopaque, len: usize) callconv(.c) void;
-extern fn ra8_rsip_sha256(data: [*]const u8, len: u32, out32: [*]u8) callconv(.c) ra8_err_t;
-extern fn ra8_dfu_enc_key_default_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t;
 extern fn ra8_dfu_decrypt_set_crypto(crypto: *const ra8_dfu_decrypt_crypto_t) callconv(.c) ra8_err_t;
 extern fn ra8_dfu_decrypt_set_key_provider(provider: *const ra8_dfu_enc_key_provider_t) callconv(.c) ra8_err_t;
 const OptInDevKeyFn = *const fn (*ra8_dfu_enc_key_record_t) callconv(.c) bool;
@@ -144,7 +146,7 @@ fn blc_tfpsa_aes128_ctr(
 fn blc_rsip_sha256_oneshot(data: ?[*]const u8, len: u32, out32: ?[*]u8) callconv(.c) ra8_err_t {
     const out = out32 orelse return k_ra8_err_null_ptr;
     const s_empty_byte = [1]u8{0};
-    return ra8_rsip_sha256(data orelse &s_empty_byte, len, out);
+    return hal.abi.ra8_rsip_sha256(data orelse &s_empty_byte, len, out);
 }
 
 fn blc_read_dev_enc_key(out_record: *ra8_dfu_enc_key_record_t) callconv(.c) ra8_err_t {
@@ -156,19 +158,23 @@ fn blc_read_dev_enc_key(out_record: *ra8_dfu_enc_key_record_t) callconv(.c) ra8_
 
 var s_blc_dev_provider: ra8_dfu_enc_key_provider_t = .{};
 
+fn defaultKeyProvider() *const ra8_dfu_enc_key_provider_t {
+    return @ptrCast(@alignCast(rot.abi.ra8_dfu_enc_key_default_provider()));
+}
+
 pub fn blc_decrypt_key_provider() callconv(.c) *const ra8_dfu_enc_key_provider_t {
     var probe = ra8_dfu_enc_key_record_t{};
     if (blc_opt_in_dev_key_get(&probe)) {
         fw_tls_zeroize(&probe, @sizeOf(ra8_dfu_enc_key_record_t));
         if (s_blc_dev_provider.read_dev == null) {
-            s_blc_dev_provider = ra8_dfu_enc_key_default_provider().*;
+            s_blc_dev_provider = defaultKeyProvider().*;
             s_blc_dev_provider.read_otp = null;
             s_blc_dev_provider.read_dev = &blc_read_dev_enc_key;
             s_blc_dev_provider.allow_dev = 1;
         }
         return &s_blc_dev_provider;
     }
-    return ra8_dfu_enc_key_default_provider();
+    return defaultKeyProvider();
 }
 
 const k_blc_decrypt_crypto = ra8_dfu_decrypt_crypto_t{
