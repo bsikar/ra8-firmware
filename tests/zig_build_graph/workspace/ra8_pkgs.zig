@@ -155,9 +155,19 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     const fw_if_mod = pb.dependency("if", dep_opts).module("fw_if");
     const audio_abi_mod = pb.dependency("fw_audio", dep_opts).module("audio_abi_types");
     const camera_abi_mod = pb.dependency("fw_camera", dep_opts).module("camera_abi_types");
+    const ra8_ext_mod = pb.addModule("ra8_ext", .{
+        .root_source_file = pb.path("src/ext/root.zig"),
+    });
+    const ra8_regs_mod = pb.addModule("ra8_regs", .{
+        .root_source_file = pb.path("src/regs/root.zig"),
+        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
+    });
     _ = pb.addModule("ra8_hal", .{
         .root_source_file = pb.path("src/ra8_hal.zig"),
-        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
+        .imports = &.{
+            .{ .name = "fw_if", .module = fw_if_mod },
+            .{ .name = "ra8_regs", .module = ra8_regs_mod },
+        },
     });
     const opts = pb.b.addOptions();
     opts.addOption(bool, "periph_ns_alias", pb.opts.periph_ns_alias orelse false);
@@ -183,6 +193,28 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
         obj.link_function_sections = true;
         obj.link_data_sections = true;
         lib.root_module.addObject(obj);
+    }
+    if (!isFree(pb)) {
+        const arm_mod = pb.b.createModule(.{
+            .root_source_file = pb.path("tests/regs_freestanding_check.zig"),
+            .target = cm85Target(pb.b),
+            .optimize = .ReleaseSmall,
+            .imports = &.{.{ .name = "ra8_regs", .module = ra8_regs_mod }},
+        });
+        const arm_lib = pb.addLibrary(.{
+            .name = "ra8_regs_freestanding_check",
+            .linkage = .static,
+            .root_module = arm_mod,
+        });
+        arm_lib.bundle_compiler_rt = false;
+        const freestanding_step = pb.addStep(
+            "freestanding-check",
+            "Verify pure-Zig thumb-freestanding-eabihf Cortex-M85 ra8_regs compilation",
+        );
+        freestanding_step.dependOn(&arm_lib.step);
+        const test_step = pb.addStep("test", "Run pure-Zig ra8_regs unit and parity tests");
+        addImportTest(pb, test_step, "tests/regs_test.zig", "ra8_regs", ra8_regs_mod);
+        addImportTest(pb, test_step, "tests/regs_parity_test.zig", "ra8_regs", ra8_regs_mod);
     }
 }
 
@@ -640,8 +672,9 @@ fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
     const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
     const fw_core_mod = pb.dependency("fw_core", dep_opts).module("fw_core");
     const fw_fs_mod = pb.dependency("fw_fs", dep_opts).module("fw_fs");
-    const hal_mod = pb.dependency("ra8_hal", dep_opts).module("ra8_hal");
-    const soc_mod = pb.dependency("soc_ra8", dep_opts).module("soc_ra8");
+    const hal_dep = pb.dependency("ra8_hal", dep_opts);
+    const hal_mod = hal_dep.module("ra8_hal");
+    const ra8_regs_mod = hal_dep.module("ra8_regs");
     const core_mod = pb.addModule("ra8_wear_level", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
@@ -657,7 +690,7 @@ fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
     const xspi_mod = addMod(pb, "src/lx_nor_driver_ra8_xspi.zig", &.{
         .{ .name = "fw_core", .module = fw_core_mod },
         .{ .name = "ra8_hal", .module = hal_mod },
-        .{ .name = "soc_ra8", .module = soc_mod },
+        .{ .name = "ra8_regs", .module = ra8_regs_mod },
     }, null, null);
     const xspi_obj = pb.b.addObject(.{ .name = "ra8_lx_nor_driver_ra8_xspi_check", .root_module = xspi_mod });
     const test_step = pb.addStep("test", "Run ra8_wear_level tests");
@@ -705,7 +738,7 @@ fn buildC6PortArchive(pb: *ws.PkgBuilder, name: []const u8, include_target_only:
     const unwind = freeUnwind(pb);
     const abi = addMod(pb, "src/esp_hosted_types.zig", &.{
         .{ .name = "err", .module = pb.dependency("fw_core", dep_opts).module("err") },
-        .{ .name = "soc_ra8", .module = pb.dependency("soc_ra8", dep_opts).module("soc_ra8") },
+        .{ .name = "ra8_regs", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_regs") },
     }, true, unwind);
     const tx = addMod(pb, "src/esp_hosted_tx.zig", &.{}, true, unwind);
     const lib = addLib(pb, name, addMod(pb, "src/esp_hosted_root.zig", &.{}, true, unwind), true, false);
@@ -756,7 +789,7 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
         addImportTest(pb, test_step, "tests/rpc_codec_test.zig", "ra8_c6proto", mod);
         const esph_abi = addMod(pb, "src/esp_hosted_types.zig", &.{
             .{ .name = "err", .module = pb.dependency("fw_core", dep_opts).module("err") },
-            .{ .name = "soc_ra8", .module = pb.dependency("soc_ra8", dep_opts).module("soc_ra8") },
+            .{ .name = "ra8_regs", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_regs") },
         }, true, null);
         const esph_tx = addMod(pb, "src/esp_hosted_tx.zig", &.{}, true, null);
         const esph = addMod(pb, "tests/esp_hosted_unit_test.zig", &.{}, null, null);

@@ -238,7 +238,6 @@ pub const levelx = Middleware{
         "libs/fw_arch_armv8m/inc",
         "arch",
         "libs/fw_core/inc",
-        "libs/ra8_soc/inc",
         "libs/ra8_hal/inc",
         "libs/ra8_board_ek_ra8d2/inc",
     },
@@ -621,7 +620,7 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
             const dep_args: workspace.Options = .{ .target = target, .optimize = .ReleaseSmall };
             module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
             module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
-            module.addImport("soc_ra8", workspace.dependency(b, "soc_ra8", dep_args).module("soc_ra8"));
+            module.addImport("ra8_regs", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_regs"));
         }
     }
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });

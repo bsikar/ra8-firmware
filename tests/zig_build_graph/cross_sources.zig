@@ -217,7 +217,7 @@ pub fn appBootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const
 /// Shared RA8 Cortex-M85 SoC boot directory, used as the fourth and final
 /// rung after app-local `src/`, board `src/boot/<profile>/`, and board
 /// `src/boot/` overrides.
-pub const soc_boot_dir = "libs/ra8_soc/boot";
+pub const soc_boot_dir = "libs/ra8_hal/src/boot";
 
 /// Which copy of one C boot unit this app links when no Zig unit wins: its own
 /// when it ships one, otherwise the board override or the shared SoC default.
@@ -343,7 +343,7 @@ pub fn bootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8
     return std.fmt.allocPrint(allocator, "{s}/src/boot/{s}.zig", .{ app.board, stem }) catch @panic("OOM");
 }
 
-/// Shared SoC default path for one Zig boot unit (`libs/ra8_soc/boot/<stem>.zig`).
+/// Shared SoC default path for one Zig boot unit (`libs/ra8_hal/src/boot/<stem>.zig`).
 pub fn socBootZigPath(allocator: std.mem.Allocator, boot: []const u8) []const u8 {
     const stem = boot[0 .. boot.len - ".c".len];
     return std.fmt.allocPrint(allocator, "{s}/{s}.zig", .{ soc_boot_dir, stem }) catch @panic("OOM");
@@ -426,7 +426,6 @@ pub const cross_include_dirs = [_][]const u8{
     "libs/fw_arch_armv8m/inc",
     "arch",
     "libs/fw_core/inc",
-    "libs/ra8_soc/inc",
     "libs/ra8_hal/inc",
     "libs/ra8_net_pal/inc",
     "libs/ra8_usb_pal/inc",

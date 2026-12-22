@@ -65,14 +65,14 @@ pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []con
 }
 
 pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build.Module {
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const support_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/support_api.zig"),
@@ -89,7 +89,7 @@ pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build
     });
     compat_mod.addImport("host_common_api", host_common_mod);
     compat_mod.addImport("support_api", support_mod);
-    compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    compat_mod.addImport("ra8_regs", ra8_regs_mod);
     return compat_mod;
 }
 

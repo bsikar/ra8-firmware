@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host parity tests pinning the pure-Zig `ra8_target_model` package to `soc_ra8`.
+//! Host parity tests pinning the pure-Zig `ra8_target_model` package to `ra8_regs`.
 
 const std = @import("std");
 const tm = @import("ra8_target_model");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
-test "ra8_target_model SYSC base and offsets match soc_ra8" {
+test "ra8_target_model SYSC base and offsets match ra8_regs" {
     try std.testing.expectEqual(soc.system.k_ra8_system_base_addr, tm.sysc.base);
     try std.testing.expectEqual(soc.system.k_ra8_sys_off_vscr, tm.sysc.offset.vscr);
     try std.testing.expectEqual(soc.system.k_ra8_sys_off_sckdivcr, tm.sysc.offset.sckdivcr);

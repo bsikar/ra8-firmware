@@ -121,14 +121,14 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_common_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const net_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/net_api.zig"),
@@ -136,7 +136,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         .optimize = ctx.c_optimize,
     });
     net_api_mod.addImport("host_common_api", host_common_mod);
-    net_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    net_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const wireless_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/wireless_api.zig"),

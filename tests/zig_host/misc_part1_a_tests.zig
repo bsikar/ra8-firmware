@@ -96,7 +96,7 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
     const fw_camera_mod = workspace.dependency(b, "fw_camera", .{}).module("fw_camera");
     const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{}).module("fw_camera_io");
 
@@ -106,7 +106,7 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const misc_part1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_part1_api.zig"),
@@ -121,7 +121,7 @@ pub fn wireMiscSpecs(
     support_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("support_api", support_api_mod);
-    misc_part1_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    misc_part1_api_mod.addImport("ra8_regs", ra8_regs_mod);
     misc_part1_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
     misc_part1_api_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
 
@@ -131,7 +131,7 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     misc_ra8p1_api_mod.addImport("host_common_api", host_common_api_mod);
-    misc_ra8p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    misc_ra8p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     var count: usize = 0;
     for (specs) |spec| {
@@ -155,7 +155,7 @@ pub fn wireMiscSpecs(
         mod.addImport("ra8_dfu_boot", ctx.bundle.zig_archives.ra8_dfu_boot.root_module);
         mod.addImport("fw_bundle", ctx.bundle.zig_archives.fw_update_bundle);
         mod.addImport("fw_update_pipeline", ctx.bundle.zig_archives.fw_update_pipeline);
-        mod.addImport("soc_ra8", soc_ra8_mod);
+        mod.addImport("ra8_regs", ra8_regs_mod);
 
         if (spec.wrap_symbols.len > 0 or (spec.is_posix_raw and ctx.target.result.os.tag == .linux)) {
             const test_obj = b.addObject(.{ .name = b.fmt("{s}_obj", .{spec.name}), .root_module = mod });

@@ -69,8 +69,8 @@ pub fn build(b: *std.Build) void {
     // tarball of this one and calls `dependency.module("fw_rpc")`. No target
     // and no optimize mode: each takes both from whatever imports it.
     exportModule(b, "fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
-    const soc_ra8_dep = workspace.dependency(b, "soc_ra8", .{});
-    exportModule(b, "soc_ra8", soc_ra8_dep.module("soc_ra8"));
+    const ra8_hal_dep = workspace.dependency(b, "ra8_hal", .{});
+    exportModule(b, "ra8_regs", ra8_hal_dep.module("ra8_regs"));
     const target_model_dep = workspace.dependency(b, "ra8_target_model", .{});
     exportModule(b, "ra8_target_model", target_model_dep.module("ra8_target_model"));
     addWidgetModules(b);
@@ -177,15 +177,15 @@ pub fn build(b: *std.Build) void {
     const ra8app_setup_tests = b.addTest(.{ .root_module = ra8app_setup_module });
     zig_test_step.dependOn(&b.addRunArtifact(ra8app_setup_tests).step);
 
-    zig_test_step.dependOn(soc_ra8_dep.step("test"));
-    zig_test_step.dependOn(soc_ra8_dep.step("freestanding-check"));
+    zig_test_step.dependOn(ra8_hal_dep.step("test"));
+    zig_test_step.dependOn(ra8_hal_dep.step("freestanding-check"));
     zig_test_step.dependOn(target_model_dep.step("test"));
     const tm_parity_module = b.createModule(.{
         .root_source_file = b.path("tests/zig_build_graph/target_model_parity_test.zig"),
         .target = b.graph.host,
     });
     tm_parity_module.addImport("ra8_target_model", target_model_dep.module("ra8_target_model"));
-    tm_parity_module.addImport("soc_ra8", soc_ra8_dep.module("soc_ra8"));
+    tm_parity_module.addImport("ra8_regs", ra8_hal_dep.module("ra8_regs"));
     zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = tm_parity_module })).step);
 
     const arch_dep = workspace.dependency(b, "fw_arch_armv8m", .{

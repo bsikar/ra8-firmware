@@ -41,7 +41,7 @@ test "an app with no profile has no middle rung" {
     try std.testing.expectEqual(@as(?[]const u8, null), sources.profileBootPath(std.testing.allocator, app, "system_init.c"));
 }
 
-test "EK-RA8D2 and RA8P1 apps share the libs/ra8_soc/boot fallback" {
+test "EK-RA8D2 and RA8P1 apps share the libs/ra8_hal/src/boot fallback" {
     const allocator = std.testing.allocator;
     const ek_app = appNamed("blink_hal");
     const p1_app = appNamed("blink_ra8p1");
@@ -50,13 +50,13 @@ test "EK-RA8D2 and RA8P1 apps share the libs/ra8_soc/boot fallback" {
     defer allocator.free(ek_vec);
     const p1_vec = sources.bootSourcePath(allocator, p1_app, "vector_table.c", false);
     defer allocator.free(p1_vec);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/vector_table.c", ek_vec);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/vector_table.c", ek_vec);
     try std.testing.expectEqualStrings(ek_vec, p1_vec);
 
     const ek_sys = sources.resolveBootUnit(allocator, ek_app, "system_init.c", false, true);
     defer allocator.free(ek_sys.zig);
     const p1_sys = sources.resolveBootUnit(allocator, p1_app, "system_init.c", false, true);
     defer allocator.free(p1_sys.zig);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/system_init.zig", ek_sys.zig);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/system_init.zig", ek_sys.zig);
     try std.testing.expectEqualStrings(ek_sys.zig, p1_sys.zig);
 }

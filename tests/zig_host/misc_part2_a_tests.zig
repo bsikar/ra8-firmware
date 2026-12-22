@@ -66,7 +66,7 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
     const ra8_io_facade_mod = workspace.dependency(b, "ra8_io", .{}).module("ra8_io");
 
     const host_common_api_mod = b.createModule(.{
@@ -75,7 +75,7 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const core_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_part2_api.zig"),
@@ -100,7 +100,7 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     eth_api_mod.addImport("host_common_api", host_common_api_mod);
-    eth_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    eth_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const flash_img_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_flash_img_api.zig"),
@@ -142,7 +142,7 @@ pub fn wireMiscSpecs(
         mod.addImport("misc_flash_img_api", flash_img_api_mod);
         mod.addImport("misc_periph_api", periph_api_mod);
         mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
-        mod.addImport("soc_ra8", soc_ra8_mod);
+        mod.addImport("ra8_regs", ra8_regs_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.fw_imgdec_mod);
         mod.addImport("ra8_hal_ext", hal_ext_mod);
 

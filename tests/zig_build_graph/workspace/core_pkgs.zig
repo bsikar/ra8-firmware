@@ -1,11 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Workspace package registrations for the `core` group (15 packages).
+//! Workspace package registrations for the `core` group (13 packages).
 
 const ws = @import("workspace.zig");
 
-const soc_ra8 = @import("core/soc_ra8.zig");
 const ra8_target_model = @import("core/ra8_target_model.zig");
 const fw_core = @import("core/fw_core.zig");
 const fw_mem = @import("core/fw_mem.zig");
@@ -21,7 +20,6 @@ const if_ra8_gpt = @import("core/if_ra8_gpt.zig");
 const if_ra8_vfs = @import("core/if_ra8_vfs.zig");
 
 pub const specs: []const ws.Spec = &.{
-    .{ .name = "soc_ra8", .root = "libs/ra8_soc", .build_fn = soc_ra8.build },
     .{ .name = "ra8_target_model", .root = "libs/ra8_target_model", .build_fn = ra8_target_model.build },
     .{ .name = "fw_core", .root = "libs/fw_core", .build_fn = fw_core.build },
     .{ .name = "fw_mem", .root = "libs/fw_mem", .build_fn = fw_mem.build },
