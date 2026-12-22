@@ -37,7 +37,13 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "off_target", off_target);
     build_options.addOption(bool, "enable_test_hooks", enable_test_hooks);
 
-    const library_module = b.addModule("ra8_devcfg", .{
+    _ = b.addModule("ra8_devcfg", .{
+        .root_source_file = b.path("src/ra8_devcfg.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const library_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/devcfg.zig"),
         .target = target,

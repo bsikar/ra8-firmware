@@ -118,6 +118,33 @@ pub const abi = struct {
 
     pub extern fn ra8_io_stream_flush(s: ?*Stream) callconv(.c) Err;
     pub extern fn ra8_io_stream_uart_init(s: ?*Stream, state: ?*StreamUartState, channel: u8) callconv(.c) Err;
+    pub extern fn ra8_io_stream_putc(s: ?*Stream, c: u8) callconv(.c) Err;
+    pub extern fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) callconv(.c) Err;
+    pub extern fn ra8_io_stream_put_u32(s: ?*Stream, value: u32) callconv(.c) Err;
+    pub extern fn ra8_io_stream_put_u64(s: ?*Stream, value: u64) callconv(.c) Err;
+    pub extern fn ra8_io_stream_put_hex(s: ?*Stream, value: u32, min_digits: u8) callconv(.c) Err;
+    pub extern fn ra8_io_stream_ram_init(s: ?*Stream, state: ?*anyopaque, buf: ?[*]u8, cap: u32) callconv(.c) Err;
+    pub extern fn ra8_io_stream_ram_used(state: ?*const anyopaque, out_used: ?*u32) callconv(.c) Err;
+    pub extern fn ra8_io_log_attach(s: ?*Stream) callconv(.c) Err;
+    pub extern fn ra8_io_log_detach() callconv(.c) void;
+    pub extern fn ra8_io_i2c_bus_bind_i3c(bus: ?*anyopaque, channel: u8) callconv(.c) Err;
+    pub extern fn ra8_io_i2c_bus_bind_riic(bus: ?*anyopaque, channel: u8) callconv(.c) Err;
+    pub extern fn ra8_io_i2c_bus_as_ops(bus: ?*const anyopaque, out: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_io_i2c_bus_transfer(bus: ?*const anyopaque, addr: u8, wr: ?[*]const u8, wr_len: u32, rd: ?[*]u8, rd_len: u32) callconv(.c) Err;
+    pub extern fn ra8_io_spi_bus_bind_spi_b(bus: ?*anyopaque, channel: u8) callconv(.c) Err;
+    pub extern fn ra8_io_spi_bus_as_ops(bus: ?*const anyopaque, out: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_sdspi_init(bd: ?*Blockdev) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_usbmsc_init(bd: ?*Blockdev, state: ?*anyopaque, lun: u8) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_mram_init(bd: ?*Blockdev, state: ?*anyopaque, base_addr: usize, block_count: u32, read_only: bool) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_sdram_init(bd: ?*Blockdev, state: ?*anyopaque, block_count: u32) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_xspi_init(bd: ?*Blockdev, state: ?*anyopaque, instance: u8, base_off: u32, block_count: u32, read_only: bool) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_cache_init(bd: ?*Blockdev, state: ?*anyopaque, under: ?*const Blockdev, data: ?[*]u8, slots: ?*anyopaque, n_slots: u32) callconv(.c) Err;
+    pub extern fn ra8_io_blockdev_cache_stats(state: ?*const anyopaque, out_hits: ?*u32, out_misses: ?*u32) callconv(.c) Err;
+    pub extern fn ra8_io_vfs_unmount(name: ?[*:0]const u8) callconv(.c) Err;
+    pub extern fn ra8_io_fsfmt_init() callconv(.c) Err;
+    pub extern fn ra8_io_fsfmt_register(fmt: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_io_fsfmt_probe(backend: ?*const anyopaque, out: ?*?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_io_stream_usbcdc_init(s: ?*Stream, state: ?*StreamUsbcdcState, ep_addr: u8) callconv(.c) Err;
 
     pub extern fn ra8_vfs_compress_write(

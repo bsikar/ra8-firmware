@@ -2,7 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Zig compilation unit builders for ARM firmware images (`main.zig`, board boot
-//! units, TrustZone NSC veneers).
+//! units, TrustZone NSC veneers) and native Zig `@import(...)` module graph
+//! wiring (`RA8FW-1923`).
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
@@ -14,9 +15,145 @@ const device = @import("device.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const CrossApp = app_table.CrossApp;
 
-/// The app's Zig main as one relocatable M85 object. Unwind tables off, as
-/// in fw_core's archive: an .ARM.exidx entry names __aeabi_unwind_cpp_pr0,
-/// which the app's link does not resolve.
+const ModuleBinding = struct {
+    import_name: []const u8,
+    pkg_name: []const u8,
+    module_name: []const u8,
+};
+
+/// Core and shared workspace modules exposed natively via `@import(...)` to
+/// every ARM firmware Zig compilation unit. All entries resolve to zero-export
+/// facades or pure-Zig libraries so importing them never collides with the
+/// static archives linked during Stage-2 migration.
+pub const universal_firmware_modules = [_]ModuleBinding{
+    .{ .import_name = "fw_core", .pkg_name = "fw_core", .module_name = "fw_core" },
+    .{ .import_name = "fw_if", .pkg_name = "if", .module_name = "fw_if" },
+    .{ .import_name = "fw_if_api", .pkg_name = "if", .module_name = "fw_if_api" },
+    .{ .import_name = "ra8_hal", .pkg_name = "ra8_hal", .module_name = "ra8_hal" },
+    .{ .import_name = "ra8_regs", .pkg_name = "ra8_hal", .module_name = "ra8_regs" },
+    .{ .import_name = "ra8_io", .pkg_name = "ra8_io", .module_name = "ra8_io" },
+    .{ .import_name = "fw_rtos", .pkg_name = "fw_rtos", .module_name = "fw_rtos" },
+    .{ .import_name = "ra8_display_pal", .pkg_name = "ra8_display_pal", .module_name = "ra8_display_pal" },
+    .{ .import_name = "ra8_net_pal", .pkg_name = "ra8_net_pal", .module_name = "ra8_net_pal" },
+    .{ .import_name = "ra8_usb_pal", .pkg_name = "ra8_usb_pal", .module_name = "ra8_usb_pal" },
+    .{ .import_name = "ra8_usb_core", .pkg_name = "ra8_usb_core", .module_name = "ra8_usb_core" },
+    .{ .import_name = "usb_types", .pkg_name = "ra8_usb_core", .module_name = "usb_types" },
+    .{ .import_name = "ra8_tcpip", .pkg_name = "ra8_tcpip", .module_name = "ra8_tcpip" },
+    .{ .import_name = "net_types", .pkg_name = "ra8_tcpip", .module_name = "net_types" },
+    .{ .import_name = "ra8_wear_level", .pkg_name = "ra8_wear_level", .module_name = "ra8_wear_level" },
+    .{ .import_name = "ra8_devcfg", .pkg_name = "ra8_devcfg", .module_name = "ra8_devcfg" },
+    .{ .import_name = "ra8_rot", .pkg_name = "ra8_rot", .module_name = "ra8_rot" },
+    .{ .import_name = "ra8_mpu", .pkg_name = "ra8_mpu", .module_name = "ra8_mpu" },
+    .{ .import_name = "ra8_c6proto", .pkg_name = "ra8_c6proto", .module_name = "ra8_c6proto" },
+    .{ .import_name = "fw_gfx", .pkg_name = "fw_gfx", .module_name = "fw_gfx" },
+    .{ .import_name = "fw_fs", .pkg_name = "fw_fs", .module_name = "fw_fs" },
+    .{ .import_name = "fw_tls", .pkg_name = "fw_tls", .module_name = "fw_tls" },
+    .{ .import_name = "fw_crypto", .pkg_name = "fw_crypto", .module_name = "fw_crypto" },
+    .{ .import_name = "fw_secure_app", .pkg_name = "fw_secure_app", .module_name = "fw_secure_app" },
+};
+
+/// Optional clean zero-export workspace modules wired automatically whenever
+/// an app declares the matching library in `libraries`, `zig_libraries`, or
+/// `off_target_libs`.
+pub const declared_workspace_modules = [_][]const u8{
+    "fw_app",         "fw_audio",          "fw_batt",       "fw_book",
+    "fw_c6link",      "fw_cache_store",    "fw_camera",     "fw_camera_io",
+    "fw_comic",       "fw_compress",       "fw_deflate",    "fw_epd_cal",
+    "fw_epub",        "fw_fmt",            "fw_fonts",      "fw_ftl",
+    "fw_imgdec",      "fw_jpeg",           "fw_keyboard",   "fw_layout",
+    "fw_lsm6dso",     "fw_mem",            "fw_npu",        "fw_ota",
+    "fw_ov5640",      "fw_power_profile",  "fw_rpc",        "fw_rpc_rtos",
+    "fw_touch_cal",   "fw_translate",      "fw_ttf",        "fw_unarch",
+    "fw_update",      "fw_wdt_supervisor", "fw_webp",       "fw_wifi",
+    "fw_xml",         "ra8_ble_host",      "ra8_dfu",       "ra8_dfu_device",
+    "ra8_rot_launch", "ra8_sdfont",        "ra8_sdmmc_spi", "ra8_tz_secure_boot",
+};
+
+fn addImportIfMissing(module: *std.Build.Module, name: []const u8, dep_mod: *std.Build.Module) void {
+    if (module.import_table.contains(name)) return;
+    module.addImport(name, dep_mod);
+}
+
+fn isDeclaredWorkspaceModule(name: []const u8) bool {
+    for (declared_workspace_modules) |candidate| {
+        if (std.mem.eql(u8, name, candidate)) return true;
+    }
+    return false;
+}
+
+/// Resolve the target board's zero-export Zig facade module from `board_dir`.
+pub fn resolveBoardModule(
+    b: *std.Build,
+    board_dir: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) ?struct { concrete_name: []const u8, module: *std.Build.Module } {
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    const board_name = std.fs.path.basename(board_dir);
+    if (std.mem.eql(u8, board_name, "ra8_board_ek_ra8d2") or
+        std.mem.eql(u8, board_name, "ra8_board_ra8p1"))
+    {
+        return .{
+            .concrete_name = board_name,
+            .module = workspace.dependency(b, board_name, dep_args).module(board_name),
+        };
+    }
+    if (std.mem.eql(u8, board_name, "ra8_board_fpb_ra8e1") or
+        std.mem.eql(u8, board_name, "ra8_board_fpb_ra4t1"))
+    {
+        const board_path = b.fmt("{s}/src/{s}.zig", .{ board_dir, board_name });
+        return .{
+            .concrete_name = board_name,
+            .module = b.createModule(.{
+                .root_source_file = b.path(board_path),
+                .target = target,
+                .optimize = optimize,
+                .unwind_tables = .none,
+            }),
+        };
+    }
+    return null;
+}
+
+/// Wire the native Zig `@import(...)` firmware module graph (`fw_core`,
+/// `ra8_hal`, `ra8_regs`, polymorphic `ra8_board`, `ra8_io`, `fw_rtos`, shared
+/// `libs/*`, and declared app libraries) onto `module` without overwriting any
+/// explicit imports already bound on `module`.
+pub fn addFirmwareImports(
+    b: *std.Build,
+    module: *std.Build.Module,
+    board_dir: []const u8,
+    libraries: []const []const u8,
+    zig_libraries: []const []const u8,
+    off_target_libs: []const []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) void {
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    for (universal_firmware_modules) |binding| {
+        if (module.import_table.contains(binding.import_name)) continue;
+        const mod = workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name);
+        module.addImport(binding.import_name, mod);
+    }
+    if (target.result.os.tag != .freestanding and !module.import_table.contains("ra8_posix")) {
+        module.addImport("ra8_posix", workspace.dependency(b, "ra8_posix", dep_args).module("ra8_posix"));
+    }
+    if (resolveBoardModule(b, board_dir, target, optimize)) |board| {
+        addImportIfMissing(module, "ra8_board", board.module);
+        addImportIfMissing(module, board.concrete_name, board.module);
+    }
+    const lib_lists = [_][]const []const u8{ libraries, zig_libraries, off_target_libs };
+    for (lib_lists) |list| {
+        for (list) |raw_name| {
+            const lib_name = if (std.mem.eql(u8, raw_name, "ra8_nimble_c6link")) "ra8_ble_host" else raw_name;
+            if (!isDeclaredWorkspaceModule(lib_name)) continue;
+            if (module.import_table.contains(lib_name)) continue;
+            const mod = workspace.dependency(b, lib_name, dep_args).module(lib_name);
+            module.addImport(lib_name, mod);
+        }
+    }
+}
+
 fn createAppMainModule(
     b: *std.Build,
     app: CrossApp,
@@ -30,11 +167,7 @@ fn createAppMainModule(
         .optimize = optimize,
         .unwind_tables = .none,
     });
-    // Generated Zig and library package modules sit outside the app's src/,
-    // so they arrive by name.
-    var has_rtos = false;
     for (app.zig_main_imports) |import| {
-        if (std.mem.eql(u8, import.name, "fw_rtos")) has_rtos = true;
         const imp_mod = if (import.dep) |dep_name|
             workspace.dependency(b, dep_name, .{}).module(import.module.?)
         else
@@ -46,39 +179,18 @@ fn createAppMainModule(
             });
         module.addImport(import.name, imp_mod);
     }
-    if (!has_rtos) {
-        module.addImport("fw_rtos", b.createModule(.{
-            .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        }));
-    }
-    if (std.mem.eql(u8, app.name, "c6_fw_version")) {
-        const c6proto_mod = b.createModule(.{
-            .root_source_file = b.path("libs/fw_c6link/src/proto/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        });
-        const ra8_c6proto_mod = b.createModule(.{
-            .root_source_file = b.path("libs/ra8_c6proto/src/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        });
-        const rpc_types_mod = b.createModule(.{
-            .root_source_file = b.path("libs/ra8_c6proto/src/rpc_types.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        });
-        ra8_c6proto_mod.addImport("c6proto", c6proto_mod);
-        ra8_c6proto_mod.addImport("rpc_types", rpc_types_mod);
-        module.addImport("ra8_c6proto", ra8_c6proto_mod);
-    }
+    addFirmwareImports(
+        b,
+        module,
+        app.board,
+        app.libraries,
+        app.zig_libraries,
+        app.off_target_libs,
+        target,
+        optimize,
+    );
     if (std.mem.eql(u8, app.name, "fw_reader_hil")) {
-        module.addImport("fw_reader", b.createModule(.{
+        addImportIfMissing(module, "fw_reader", b.createModule(.{
             .root_source_file = b.path("libs/fw_reader/src/root.zig"),
             .target = target,
             .optimize = optimize,
@@ -99,8 +211,8 @@ fn createAppMainModule(
             .unwind_tables = .none,
         });
         fw_diag_mod.addImport("fw_log", fw_log_mod);
-        module.addImport("fw_log", fw_log_mod);
-        module.addImport("fw_diag", fw_diag_mod);
+        addImportIfMissing(module, "fw_log", fw_log_mod);
+        addImportIfMissing(module, "fw_diag", fw_diag_mod);
     }
     if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
         module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
@@ -332,18 +444,13 @@ pub fn addStandaloneBoardZigApp(
     const map = link.addPrefixedOutputFileArg(lld_toolchain.mapPrefix(tools.zigcc), b.fmt("{s}.map", .{app.name}));
     link.addArg("-o");
     const raw_elf = link.addOutputFileArg(b.fmt("{s}_raw.elf", .{app.name}));
+
     const board_mod = b.createModule(.{
         .root_source_file = b.path(board_path),
         .target = arm_target,
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
     });
-    const board_obj = b.addObject(.{
-        .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(board_path) }),
-        .root_module = board_mod,
-    });
-    link.addFileArg(board_obj.getEmittedBin());
-
     const startup_mod = b.createModule(.{
         .root_source_file = b.path(startup_path),
         .target = arm_target,
@@ -356,12 +463,17 @@ pub fn addStandaloneBoardZigApp(
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
     });
+    main_mod.addImport("ra8_board", board_mod);
+    main_mod.addImport(board_name, board_mod);
+
     const wf = b.addWriteFiles();
     const entry_src = wf.add("standalone_entry.zig",
         \\const app_main = @import("app_main");
+        \\const ra8_board = @import("ra8_board");
         \\const startup = @import("startup");
         \\const Startup = startup.BindStartup(app_main.main);
         \\comptime {
+        \\    _ = ra8_board;
         \\    Startup.exportVectors();
         \\}
         \\
@@ -373,6 +485,7 @@ pub fn addStandaloneBoardZigApp(
         .unwind_tables = .none,
     });
     entry_mod.addImport("app_main", main_mod);
+    entry_mod.addImport("ra8_board", board_mod);
     entry_mod.addImport("startup", startup_mod);
     const entry_obj = b.addObject(.{
         .name = b.fmt("{s}_entry", .{app.name}),

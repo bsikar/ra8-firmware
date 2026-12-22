@@ -3,13 +3,7 @@
 //!
 //! FPB-RA8E1 freestanding blink and UART VCOM smoke firmware.
 
-extern fn ra8_board_fpb_ra8e1_init() callconv(.c) void;
-extern fn ra8_board_fpb_ra8e1_led1_toggle() callconv(.c) void;
-extern fn ra8_board_fpb_ra8e1_uart_write_str(str: ?[*:0]const u8) callconv(.c) void;
-extern fn ra8_board_fpb_ra8e1_uart_write_hex32(value: u32) callconv(.c) void;
-extern fn ra8_board_fpb_ra8e1_uart_write_u32(value: u32) callconv(.c) void;
-extern fn ra8_board_fpb_ra8e1_cpuid() callconv(.c) u32;
-extern fn ra8_board_fpb_ra8e1_delay_cycles(cycles: u32) callconv(.c) void;
+const board = @import("ra8_board");
 
 const blink_delay_cycles: u32 = 50000;
 const uart_report_limit: u32 = 5;
@@ -18,22 +12,22 @@ const uart_report_limit: u32 = 5;
 export var g_blink_fpb_ra8e1_tick: u32 = 0;
 
 pub fn main() void {
-    ra8_board_fpb_ra8e1_init();
+    board.init();
 
-    ra8_board_fpb_ra8e1_uart_write_str("blink_fpb_ra8e1: boot cpuid=0x");
-    ra8_board_fpb_ra8e1_uart_write_hex32(ra8_board_fpb_ra8e1_cpuid());
-    ra8_board_fpb_ra8e1_uart_write_str("\r\n");
+    board.uartWriteStr("blink_fpb_ra8e1: boot cpuid=0x");
+    board.uartWriteHex32(board.cpuid());
+    board.uartWriteStr("\r\n");
 
     const tick_ptr: *volatile u32 = &g_blink_fpb_ra8e1_tick;
     while (true) {
-        ra8_board_fpb_ra8e1_led1_toggle();
+        board.led1Toggle();
         const tick = tick_ptr.* +% 1;
         tick_ptr.* = tick;
         if (tick <= uart_report_limit) {
-            ra8_board_fpb_ra8e1_uart_write_str("blink_fpb_ra8e1: tick=");
-            ra8_board_fpb_ra8e1_uart_write_u32(tick);
-            ra8_board_fpb_ra8e1_uart_write_str("\r\n");
+            board.uartWriteStr("blink_fpb_ra8e1: tick=");
+            board.uartWriteU32(tick);
+            board.uartWriteStr("\r\n");
         }
-        ra8_board_fpb_ra8e1_delay_cycles(blink_delay_cycles);
+        board.delayCycles(blink_delay_cycles);
     }
 }

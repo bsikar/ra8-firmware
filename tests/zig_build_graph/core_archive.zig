@@ -1,38 +1,26 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `fw_core` Zig archive, which every image links.
+//! Static archive wiring for `fw_core` and `fw_arch_armv8m`, linked into every
+//! firmware image for freestanding runtime primitives (`memcpy`, `memset`,
+//! `str*`, `abs`), singleton runtime services (log backend, timebase, fault
+//! block), and Armv8-M fault/arch primitives.
 //!
-//! `cmake/ra8_app/sources.cmake` registers it unconditionally and says so in
-//! the guard it hands to `_ra8_app_require_compilable_lib()`: "links fw_core
-//! into every app". That is not a convenience. `libs/fw_core/src` holds no
-//! `.c` at all, so the archive is the ONLY place an image can get
-//! the freestanding runtime primitives (`memcpy`, `memset`, `str*`, `abs`) the
-//! compiler emits calls to from ordinary struct assignment, alongside every
-//! other fw_core port: the log backend, the timebase, the fault block.
-//!
-//! `libs/fw_core/build.zig` composes the two host archives into ONE named
-//! `fw_core` when the target is freestanding, because
-//! `_ra8_zig_build_archive()` names a cross-built archive `lib<lib>.a` and so
-//! can only ever fetch `libfw_core.a`. Asking for `fw_core` at an ARM target
-//! is therefore asking for both roots together, which is what an image wants.
+//! Apps import `fw_core` natively via `@import("fw_core")` (wired in
+//! `cross_image_zig.zig`); this archive provides the single linked runtime
+//! instance per CPU target (Cortex-M85 vs. Cortex-M33).
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const arm_flags = @import("arm_flags.zig");
 
-/// The dependency name, the artifact name and the archive basename are all
-/// this one string; see the build.zig comment above for why they must be.
+/// Workspace dependency name and archive artifact name for `fw_core`.
 pub const lib_name = "fw_core";
 
-/// The Armv8-M arch backend archive (`libs/fw_arch_armv8m/`, RA8FW-300), linked
-/// alongside `fw_core` into every firmware image.
+/// Workspace dependency name and archive artifact name for `fw_arch_armv8m`.
 pub const arch_lib_name = "fw_arch_armv8m";
 
-/// An image's own core. `cpu_model` is the consumer's, not the app's: the M33
-/// half of a dual-core app links an archive built for cortex_m33 even though
-/// the app's main image is M85, because these names have to be present in each
-/// image's own instruction set (cmake/ra8_add_app.cmake, the CPU1 expansion).
+/// `fw_core` archive built for a specific Cortex-M CPU model (M85 or M33).
 pub fn forCpu(
     b: *std.Build,
     cpu_model: *const std.Target.Cpu.Model,
@@ -42,7 +30,7 @@ pub fn forCpu(
     return forTarget(b, target, optimize);
 }
 
-/// The same archive when the caller already resolved the target.
+/// `fw_core` archive for an already-resolved target.
 pub fn forTarget(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
@@ -55,7 +43,7 @@ pub fn forTarget(
     return dependency.artifact(lib_name).getEmittedBin();
 }
 
-/// `fw_arch_armv8m` built for a specific Cortex-M CPU model (M85 or M33).
+/// `fw_arch_armv8m` archive built for a specific Cortex-M CPU model (M85 or M33).
 pub fn archForCpu(
     b: *std.Build,
     cpu_model: *const std.Target.Cpu.Model,
@@ -65,7 +53,7 @@ pub fn archForCpu(
     return archForTarget(b, target, optimize);
 }
 
-/// `fw_arch_armv8m` for an already-resolved target.
+/// `fw_arch_armv8m` archive for an already-resolved target.
 pub fn archForTarget(
     b: *std.Build,
     target: std.Build.ResolvedTarget,

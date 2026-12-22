@@ -150,6 +150,31 @@ pub const abi = struct {
     pub extern fn ra8_mstp_enable(id: u16) callconv(.c) Err;
     pub extern fn ra8_mstp_disable(id: u16) callconv(.c) Err;
     pub extern fn ra8_isr_globals_enable() callconv(.c) void;
+    pub extern fn ra8_isr_globals_disable() callconv(.c) void;
+    pub extern fn ra8_rtc_init() callconv(.c) Err;
+    pub extern fn ra8_rtc_deinit() callconv(.c) Err;
+    pub extern fn ra8_rtc_set(dt: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_rtc_get(out: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_rtc_set_alarm(alarm: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_rtc_set_irq_enable(mask: u8) callconv(.c) Err;
+    pub extern fn ra8_npu_init() callconv(.c) Err;
+    pub extern fn ra8_npu_deinit() callconv(.c) Err;
+    pub extern fn ra8_npu_reset() callconv(.c) Err;
+    pub extern fn ra8_npu_read_id(out_id: ?*u32) callconv(.c) Err;
+    pub extern fn ra8_npu_submit(job: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_npu_run() callconv(.c) Err;
+    pub extern fn ra8_npu_wait() callconv(.c) Err;
+    pub extern fn ra8_sdcard_init(cfg: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) Err;
+    pub extern fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) Err;
+    pub extern fn ra8_sdcard_get_capacity(out_blocks: ?*u32) callconv(.c) Err;
+    pub extern fn ra8_flash_init(cfg: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn ra8_reset_init() callconv(.c) Err;
+    pub extern fn ra8_reset_get_cause(out: ?*u8) callconv(.c) Err;
+    pub extern fn ra8_wdt_refresh_for(which: u8) callconv(.c) Err;
+    pub extern fn fw_audio_source_pdm_init(source: ?*anyopaque, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn fw_camera_source_ceu_init(source: ?*anyopaque, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) Err;
+    pub extern fn fw_camera_ov5640_open(source: ?*anyopaque, state: ?*anyopaque, sensor: ?*anyopaque, mode: u8, cfg: ?*const anyopaque) callconv(.c) Err;
     pub extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) callconv(.c) Err;
     pub extern fn ra8_pin_interface_default() callconv(.c) *const pfs.PinInterface;
@@ -374,3 +399,27 @@ pub const ipc = zig_api.ipc;
 pub const lpm = zig_api.lpm;
 pub const mipi = zig_api.mipi;
 pub const rsip = zig_api.rsip;
+
+pub const isr = struct {
+    pub inline fn init() Err {
+        return abi.ra8_isr_init();
+    }
+    pub inline fn enableGlobals() void {
+        abi.ra8_isr_globals_enable();
+    }
+    pub inline fn disableGlobals() void {
+        abi.ra8_isr_globals_disable();
+    }
+    pub inline fn register(
+        event: u16,
+        handler: ?*const anyopaque,
+        ctx: ?*anyopaque,
+        priority: u8,
+        out_slot: ?*u16,
+    ) Err {
+        return abi.ra8_isr_register(event, handler, ctx, priority, out_slot);
+    }
+    pub inline fn lookupSlot(event: u16, out_slot: *u16) Err {
+        return abi.ra8_isr_lookup_slot(event, out_slot);
+    }
+};

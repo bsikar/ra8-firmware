@@ -35,6 +35,7 @@ const src_tree = @import("src_tree.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const middleware = @import("middleware.zig");
 const app_local = @import("app_local.zig");
+const cross_image_zig = @import("cross_image_zig.zig");
 const pkg_path = @import("pkg_path.zig");
 
 /// The dual-core app this image belongs to, spelled as `CrossApp` spells it.
@@ -418,6 +419,17 @@ fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPat
             zigModule(b, options, import.path.?);
         root.addImport(import.name, imp_mod);
     }
+    const m33_target = b.resolveTargetQuery(zig_target_query);
+    cross_image_zig.addFirmwareImports(
+        b,
+        root,
+        options.app.board,
+        &.{},
+        options.image.zig_libraries,
+        &.{},
+        m33_target,
+        options.zig_optimize,
+    );
     // The RPC stack's message copies lower to `__aeabi_memcpy` and
     // `__aeabi_memclr`. fw_core's archive, which this link always carries,
     // exports them for ARM; bundling compiler_rt here would also drag in its

@@ -41,6 +41,7 @@ const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const app_zig_source = @import("app_zig_source.zig");
+const cross_image_zig = @import("cross_image_zig.zig");
 const middleware_mod = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 const app_local = @import("app_local.zig");
@@ -335,12 +336,16 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .unwind_tables = .none,
     });
     app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
-    module.addImport("fw_rtos", b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, "libs/fw_rtos/src/root.zig"),
-        .target = target,
-        .optimize = ctx.zig_optimize,
-        .unwind_tables = .none,
-    }));
+    cross_image_zig.addFirmwareImports(
+        b,
+        module,
+        "libs/ra8_board_ek_ra8d2",
+        &.{},
+        ctx.image.zig_libraries,
+        &.{},
+        target,
+        ctx.zig_optimize,
+    );
     const stem = std.fs.path.stem(std.fs.path.basename(rel_path));
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ ctx.image.name, stem }),

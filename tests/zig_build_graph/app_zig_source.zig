@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
+const cross_image_zig = @import("cross_image_zig.zig");
 const middleware = @import("middleware.zig");
 const pkg_path = @import("pkg_path.zig");
 
@@ -63,6 +64,14 @@ fn addPureZigImports(
         module.addImport("ra8_net_pal", workspace.dependency(b, "ra8_net_pal", dep_args).module("ra8_net_pal"));
         module.addImport("net_types", tcpip_dep.module("net_types"));
         module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
+        return;
+    }
+    if (std.mem.startsWith(u8, source, "examples/") or std.mem.startsWith(u8, source, "apps/")) {
+        const board_dir: []const u8 = if (std.mem.indexOf(u8, source, "ra8p1") != null)
+            "libs/ra8_board_ra8p1"
+        else
+            "libs/ra8_board_ek_ra8d2";
+        cross_image_zig.addFirmwareImports(b, module, board_dir, &.{}, &.{}, &.{}, target, optimize);
     }
 }
 

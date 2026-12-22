@@ -26,7 +26,13 @@ pub fn build(b: *std.Build) void {
     const build_options = b.addOptions();
     build_options.addOption(bool, "off_target", off_target);
 
-    const library_module = b.addModule("ra8_mpu", .{
+    _ = b.addModule("ra8_mpu", .{
+        .root_source_file = b.path("src/ra8_mpu.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const library_module = b.createModule(.{
         .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
         .root_source_file = b.path("src/mpu.zig"),
         .target = target,

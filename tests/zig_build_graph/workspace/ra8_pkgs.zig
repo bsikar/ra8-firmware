@@ -243,13 +243,12 @@ fn buildBoardRa8p1(pb: *ws.PkgBuilder) void {
     const hal_mod = pb.dependency("ra8_hal", .{ .target = pb.target, .optimize = pb.optimize }).module("ra8_hal");
     const opts = pb.b.addOptions();
     opts.addOption([]const u8, "abi_prefix", pb.opts.abi_prefix orelse "ra8_");
-    const lib_mod = pb.addModule("ra8_board_ra8p1", .{
-        .imports = &.{.{ .name = "ra8_hal", .module = hal_mod }},
-        .root_source_file = pb.path("src/root.zig"),
+    _ = pb.addModule("ra8_board_ra8p1", .{
+        .root_source_file = pb.path("src/zig_api.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .pic = true,
     });
+    const lib_mod = addMod(pb, "src/root.zig", &.{.{ .name = "ra8_hal", .module = hal_mod }}, true, null);
     lib_mod.addOptions("build_config", opts);
     _ = addLib(pb, "ra8_board_ra8p1", lib_mod, false, !isFree(pb));
 }
@@ -479,13 +478,12 @@ fn buildRa8Mpu(pb: *ws.PkgBuilder) void {
     };
     const opts = pb.b.addOptions();
     opts.addOption(bool, "off_target", pb.opts.off_target orelse !isFree(pb));
-    const lib_mod = pb.addModule("ra8_mpu", .{
-        .imports = imps,
-        .root_source_file = pb.path("src/mpu.zig"),
+    _ = pb.addModule("ra8_mpu", .{
+        .root_source_file = pb.path("src/ra8_mpu.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .pic = true,
     });
+    const lib_mod = addMod(pb, "src/mpu.zig", imps, true, null);
     lib_mod.addOptions("build_config", opts);
     _ = addLib(pb, "ra8_mpu", lib_mod, false, !isFree(pb));
     const test_step = pb.addStep("test", "Run Zig ra8_mpu tests");
@@ -816,13 +814,12 @@ fn buildRa8Devcfg(pb: *ws.PkgBuilder) void {
     const off_target = pb.opts.off_target orelse !isFree(pb);
     opts.addOption(bool, "off_target", off_target);
     opts.addOption(bool, "enable_test_hooks", pb.opts.enable_test_hooks orelse off_target);
-    const lib_mod = pb.addModule("ra8_devcfg", .{
-        .imports = imps,
-        .root_source_file = pb.path("src/devcfg.zig"),
+    _ = pb.addModule("ra8_devcfg", .{
+        .root_source_file = pb.path("src/ra8_devcfg.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .pic = true,
     });
+    const lib_mod = addMod(pb, "src/devcfg.zig", imps, true, null);
     lib_mod.addOptions("build_config", opts);
     _ = addLib(pb, "ra8_devcfg", lib_mod, false, !isFree(pb));
 }
@@ -838,7 +835,7 @@ fn buildRa8DisplayPal(pb: *ws.PkgBuilder) void {
     const opts = pb.b.addOptions();
     opts.addOption(bool, "off_target", pb.opts.off_target orelse !free);
     opts.addOption(bool, "boot_enable_cache_mpu", pb.opts.boot_enable_cache_mpu orelse free);
-    _ = pb.addModule("ra8_display_pal", .{ .root_source_file = pb.path("src/internal/root.zig") });
+    _ = pb.addModule("ra8_display_pal", .{ .root_source_file = pb.path("src/facade.zig") });
     const lib_mod = addMod(pb, "src/ra8_display_pal.zig", imps, true, null);
     lib_mod.addOptions("build_config", opts);
     const lib = addLib(pb, "ra8_display_pal", lib_mod, true, !free);
@@ -884,6 +881,8 @@ fn buildC6CamServer(pb: *ws.PkgBuilder) void {
                 .{ .name = "wav", .module = wav },
                 .{ .name = "http", .module = http },
                 .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
+                .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
+                .{ .name = "ra8_board", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
                 .{ .name = "ra8_board_ek_ra8d2", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
             },
         });

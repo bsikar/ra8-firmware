@@ -21,4 +21,7 @@ pub const abi = struct {
     pub extern fn ra8_net_pal_link_status(out_state: *u8) callconv(.c) Err;
     pub extern fn ra8_net_pal_send_frame(frame: [*]const u8, len: u16) callconv(.c) Err;
     pub extern fn ra8_net_pal_recv_frame(out_buf: [*]u8, inout_len: *u16) callconv(.c) Err;
+    pub extern fn ra8_net_pal_set_mac_addr(mac: ?*const Mac) callconv(.c) Err;
+    pub extern fn ra8_net_pal_get_mac_addr(out_mac: ?*Mac) callconv(.c) Err;
+    pub extern fn ra8_net_pal_set_event_handler(handler: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) Err;
 };

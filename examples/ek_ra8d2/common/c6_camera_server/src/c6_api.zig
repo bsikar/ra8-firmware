@@ -4,21 +4,25 @@
 //! Pure-Zig API declarations for `ra8_c6_camera_server`:
 //! extern structs, constants, and extern function prototypes for `libs/` exports.
 
-pub const ra8_err_t = u16;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
+pub const ra8_err_t = core.ra8_err_t;
 pub const ULONG = c_ulong;
 pub const UINT = c_uint;
 pub const CHAR = u8;
 pub const UCHAR = u8;
 pub const VOID = void;
 
-pub const k_ra8_ok: ra8_err_t = 0;
-pub const k_ra8_err_invalid_state: ra8_err_t = 0x104;
-pub const k_ra8_err_timeout: ra8_err_t = 0x108;
+pub const k_ra8_ok: ra8_err_t = core.err.ok;
+pub const k_ra8_err_invalid_state: ra8_err_t = core.err.invalid_state;
+pub const k_ra8_err_timeout: ra8_err_t = core.err.timeout;
 pub const k_ra8_err_no_data: ra8_err_t = 0x10A;
-pub const k_ra8_err_not_initialized: ra8_err_t = 0x10F;
-pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
+pub const k_ra8_err_not_initialized: ra8_err_t = core.err.not_initialized;
+pub const k_ra8_err_null_ptr: ra8_err_t = core.err.null_ptr;
 
-pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*:0]const u8;
+pub const ra8_err_to_str = core.errToStr;
 
 // c6_camera_server constants and structs
 
@@ -80,41 +84,23 @@ pub extern fn c6_cam_net_up(
 ) callconv(.c) ra8_err_t;
 pub extern fn c6_cam_http_serve() callconv(.c) void;
 
-// Board, time, ISR, SDRAM
+// Board, time, ISR, SDRAM (imported natively from fw_core, ra8_board, ra8_hal)
 
-pub const k_ra8_board_pmod1_sci_channel: u8 = 2;
+pub const k_ra8_board_pmod1_sci_channel: u8 = board.pmod1_sci_channel;
+pub const ra8_board_bringup_cfg_t = board.bringup.Cfg;
+pub const ra8_board_bringup_out_t = board.bringup.Rates;
 
-pub const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-pub const ra8_board_bringup_out_t = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-pub extern fn ra8_board_bringup(
-    cfg: ?*const ra8_board_bringup_cfg_t,
-    out: ?*ra8_board_bringup_out_t,
-) callconv(.c) ra8_err_t;
+pub const ra8_board_bringup = board.bringup.run;
 pub inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
 pub inline fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_read(out, cap, out_len));
+    return @truncate(board.abi.ra8_board_uart_console_read(out, cap, out_len));
 }
-pub extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-pub extern fn ra8_isr_init() callconv(.c) ra8_err_t;
-pub extern fn ra8_isr_globals_enable() callconv(.c) void;
-pub extern fn ra8_sdramc_init() callconv(.c) ra8_err_t;
+pub const ra8_delay_ms = core.time.delayMs;
+pub const ra8_isr_init = hal.isr.init;
+pub const ra8_isr_globals_enable = hal.isr.enableGlobals;
+pub const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
 
 // Audio & PDM
 

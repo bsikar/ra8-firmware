@@ -82,6 +82,9 @@ pub const abi = struct {
     pub extern fn ra8_fs_size(file: ?*const File, out_bytes: ?*u64) callconv(.c) Err;
     pub extern fn ra8_fs_unlink(handle: ?*const anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
+    pub extern fn ra8_fs_mkdir(handle: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
+    pub extern fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) Err;
+    pub extern fn ra8_fs_set_lock(lock_fn: ?*const fn (?*anyopaque) callconv(.c) void, unlock_fn: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) void;
 };
 
 pub fn format(backend: *const Backend, opts: ?*const FormatOpts) Err {

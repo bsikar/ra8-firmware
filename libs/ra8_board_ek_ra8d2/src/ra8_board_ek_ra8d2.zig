@@ -18,10 +18,25 @@ pub const abi = struct {
     pub extern fn ra8_board_uart_console_flush() callconv(.c) u32;
     pub extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u32;
     pub extern fn ra8_board_clocks_init(out_rates: ?*anyopaque) callconv(.c) u32;
+    pub extern fn ra8_board_clock() callconv(.c) *const anyopaque;
+    pub extern fn ra8_board_bringup(cfg: ?*const anyopaque, out: ?*anyopaque) callconv(.c) u32;
+    pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u32;
     pub extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
+    pub extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    pub extern fn ra8_board_led_off(led: u8) callconv(.c) u32;
+    pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    pub extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u32;
+    pub extern fn ra8_board_get_info(out: ?*anyopaque) callconv(.c) u32;
+    pub extern fn ra8_board_shared_ram(out: ?*anyopaque) callconv(.c) u32;
 };
 
 const zig_api = @import("zig_api.zig");
+pub const pmod1_sci_channel = zig_api.pmod1_sci_channel;
+pub const bringup = zig_api.bringup;
+pub const clock = zig_api.clock;
+pub const info = zig_api.info;
+pub const shared_ram = zig_api.shared_ram;
+pub const camera = zig_api.camera;
 pub const backdrop = zig_api.backdrop;
 pub const pdm = zig_api.pdm;
 pub const console_stream = zig_api.console_stream;
