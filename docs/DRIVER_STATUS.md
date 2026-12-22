@@ -38,8 +38,8 @@ Where each column comes from:
 | `ra8_acmphs` | 3 | 12 | 5 | 1 |
 | `ra8_adc` | 5 | 28 | 12 | 3 |
 | `ra8_agt` | 3 | 14 | 2 | 4 |
-| `ra8_audio_source_pdm` | 2 | 2 | 15 | 2 |
-| `ra8_bkup` | 8 | 38 | 22 | 3 |
+| `ra8_audio_source_pdm` | 2 | 2 | 15 | 10 |
+| `ra8_bkup` | 8 | 38 | 22 | 134 |
 | `ra8_ble` | 3 | 16 | 5 | 2 |
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
@@ -58,7 +58,7 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 3 | 19 | 8 | 3 |
 | `ra8_doc` | 3 | 5 | 3 | 1 |
-| `ra8_dotf` | 18 | 42 | 49 | 7 |
+| `ra8_dotf` | 18 | 42 | 49 | 79 |
 | `ra8_drw` | 10 | 63 | 7 | 5 |
 | `ra8_dtc` | 4 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
@@ -79,12 +79,12 @@ Where each column comes from:
 | `ra8_i3c` | 24 | 80 | 37 | 17 |
 | `ra8_icu` | 3 | 7 | 10 | 3 |
 | `ra8_ipc` | 6 | 70 | 11 | 3 |
-| `ra8_isr` | 4 | 18 | 20 | 188 |
+| `ra8_isr` | 4 | 18 | 20 | 59 |
 | `ra8_iwdt` | 3 | 7 | 6 | 2 |
 | `ra8_layer3_switch` | 2 | 5 | 2 | 1 |
-| `ra8_lpm` | 8 | 68 | 15 | 11 |
+| `ra8_lpm` | 8 | 68 | 15 | 7 |
 | `ra8_lvd` | 8 | 38 | 3 | 1 |
-| `ra8_mipi` | 34 | 169 | 62 | 1 |
+| `ra8_mipi` | 34 | 169 | 62 | 4 |
 | `ra8_mpc` | 2 | 7 | 2 | 2 |
 | `ra8_mpu` | 1 | 1 | 4 | 4 |
 | `ra8_mrms` | 1 | 3 | 1 | 0 |
@@ -98,7 +98,7 @@ Where each column comes from:
 | `ra8_pfs` | 1 | 5 | 6 | 0 |
 | `ra8_poeg` | 3 | 16 | 4 | 1 |
 | `ra8_port` | 1 | 16 | 8 | 0 |
-| `ra8_prcr` | 1 | 2 | 30 | 2 |
+| `ra8_prcr` | 1 | 2 | 30 | 16 |
 | `ra8_pwr` | 2 | 9 | 2 | 0 |
 | `ra8_reset` | 3 | 15 | 6 | 4 |
 | `ra8_rmac` | 9 | 41 | 11 | 0 |
