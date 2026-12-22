@@ -6,8 +6,7 @@
 //! `-Dsuite=xml_cpp`, and `-Dfilter=...` contract.
 
 const std = @import("std");
-const fs_glob = @import("fs_glob.zig");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -47,12 +46,12 @@ const common_suites = [_]SuiteSpec{
 
 pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const repo_root = fs_glob.absolutePath(b, "..");
+    const repo_root = repo.rootPath(b);
     const opts = b.addOptions();
     opts.addOption([]const u8, "repo_root", repo_root);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/fw_epub/tests/epub_test_api.zig"),
+        .root_source_file = repo.path(b, "../apps/shared_libs/fw_epub/tests/epub_test_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -73,7 +72,7 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         if (!matched) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source_file),
+            .root_source_file = repo.path(b, spec.root_source_file),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -84,7 +83,6 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
         mod.addImport("fw_unarch", ctx.bundle.zig_archives.unarch_mod);
         mod.addImport("fw_imgdec", ctx.bundle.zig_archives.imgdec_mod);
         mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });
         exe.use_llvm = true;
@@ -100,14 +98,13 @@ pub fn wireEpubAndUnarchTests(b: *std.Build, ctx: special.SpecialContext) usize 
     if (ctx.collect_names != null) return count;
 
     const probe_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/fw_epub/tests/epub_probe.zig"),
+        .root_source_file = repo.path(b, "../apps/shared_libs/fw_epub/tests/epub_probe.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
         .sanitize_c = .off,
     });
     probe_mod.addImport("epub_test_api", compat_mod);
-    paths.addCommonIncludes(b, probe_mod, ctx.bundle.c6proto);
     const probe_exe = b.addExecutable(.{ .name = "epub_probe", .root_module = probe_mod });
     probe_exe.use_llvm = true;
     probe_exe.use_lld = true;

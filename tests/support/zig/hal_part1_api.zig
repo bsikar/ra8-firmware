@@ -1039,16 +1039,6 @@ pub extern fn ra8_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: ra8
 pub extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) ra8_err_t;
 pub extern fn ra8_cgc_fake_trigger_stop_detection() callconv(.c) void;
 
-// White-box coverage wrappers for ra8_cgc_usb_cov / ra8_cgc_usb_cov2
-pub extern fn ra8_cgc_pll2_enable_cov(mul_int: u8, mul_quarters: u8, p_div_code: ra8_plodiv_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_ensure_hoco_running_for_usb_ck_cov() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbfs_clock_enable_cov() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbhs_pll_enable_cov() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_pll2_enable_cov2(mul_int: u8, mul_quarters: u8, p_div_code: ra8_plodiv_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_ensure_hoco_running_for_usb_ck_cov2() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbfs_clock_enable_cov2() callconv(.c) ra8_err_t;
-pub extern fn ra8_cgc_usbhs_pll_enable_cov2() callconv(.c) ra8_err_t;
-
 // ---- ra8_dac_b.h -----------------------------------------------------------
 pub const ra8_dac_b_vref_t = u8;
 pub const k_ra8_dac_b_vref_normal: ra8_dac_b_vref_t = 0;

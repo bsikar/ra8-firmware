@@ -38,10 +38,6 @@ fn regsOf(reg: *volatile anyopaque) Regs {
     return .{ .base = @intFromPtr(reg) };
 }
 
-export fn priv_ra8_xspi_make_cdt(opcode: u8, cmd_bytes: u8, addr_bytes: u8, data_bytes: u8, is_write: u8) u32 {
-    return cmd.makeCdt(opcode, cmd_bytes, addr_bytes, data_bytes, is_write);
-}
-
 export fn priv_ra8_xspi_kick_command(reg: *volatile anyopaque) u16 {
     return cmd.kick(regsOf(reg));
 }

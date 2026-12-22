@@ -30,18 +30,6 @@ const Hw = struct {
     }
 };
 
-export fn internal_zero_handle_tail(handle: *rsip.Handle, words: u32) void {
-    rsip.zeroHandleTail(handle, words);
-}
-
-export fn internal_asym_push(off: u16, buf: [*]const u8, len: u32) void {
-    rsip.asymPush(Hw{}, off, buf, len);
-}
-
-export fn internal_asym_pull(off: u16, buf: [*]u8, len: u32) void {
-    rsip.asymPull(Hw{}, off, buf, len);
-}
-
 export fn ra8_rsip_hash(alg: u32, msg: ?[*]const u8, msg_len: u32, digest: ?[*]u8, digest_len: u32) u16 {
     return asym.hash(Hw{}, guarded, alg, msg, msg_len, digest, digest_len);
 }

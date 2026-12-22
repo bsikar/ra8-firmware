@@ -3,7 +3,7 @@
 ThreadX on CPU0 (Cortex-M85) with one thread that overflows its stack on
 purpose. It's the firmware image behind the emulator's ThreadX stack-limit
 check, and the first example with a Zig entry instead of a
-`main.c`.
+C `main`.
 
 ## What it does
 
@@ -31,5 +31,4 @@ instead. The image parks after its verdict either way.
 
 ## Build
 
-`zig build arm` builds it with the rest of the cross table. There's no
-`CMakeLists.txt`: an app with a Zig entry exists only in the Zig graph.
+`zig build arm` builds it with the rest of the cross table. An app with a Zig entry exists only in the Zig graph.

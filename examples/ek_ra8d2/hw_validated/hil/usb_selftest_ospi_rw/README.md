@@ -25,7 +25,7 @@ and rewritten every run, so the test never touches another app's data.
 ## The driver fix this validates
 
 A host-to-device bulk-OUT data phase needs four things working together, all in
-`ra8_usb`, the DCD and `cmake/usbx.cmake`:
+`ra8_usb`, the DCD and the USB build configuration:
 
 1. **Host MPS** -- chunk the data-out at the device's enumerated endpoint
    `wMaxPacketSize` (FS = 64), not the host controller's speed ceiling (HS =

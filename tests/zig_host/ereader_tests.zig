@@ -5,7 +5,7 @@
 //! Matches the `-Dsuite=apps` / `-Dsuite=board_ereader` / `-Dfilter=...` contract.
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const ZigImportSpec = struct {
@@ -20,7 +20,6 @@ const SuiteSpec = struct {
     zig_imports: []const ZigImportSpec = &.{},
     needs_er_types: bool = false,
     extra_sources: []const []const u8 = &.{},
-    extra_include_dirs: []const []const u8 = &.{},
 };
 
 const common_suites = [_]SuiteSpec{
@@ -112,7 +111,7 @@ const common_suites = [_]SuiteSpec{
 pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
     const er_types_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/board/stand_alone/ereader/src/er_types.zig"),
+        .root_source_file = repo.path(b, "../apps/board/stand_alone/ereader/src/er_types.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -121,7 +120,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
         if (!special.matchesAnySuite(ctx, spec.name, &.{ "apps", "board_ereader" })) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source_file),
+            .root_source_file = repo.path(b, spec.root_source_file),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -133,7 +132,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
         }
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
-                .root_source_file = b.path(imp.path),
+                .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
@@ -142,12 +141,10 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             mod.addImport(imp.name, zmod);
         }
 
-        for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         for (spec.extra_sources) |src| {
             if (std.mem.endsWith(u8, src, ".zig")) {
                 const zmod = b.createModule(.{
-                    .root_source_file = b.path(src),
+                    .root_source_file = repo.path(b, src),
                     .target = ctx.target,
                     .optimize = ctx.c_optimize,
                     .link_libc = true,

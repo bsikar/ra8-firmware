@@ -7,7 +7,6 @@
   "covered_sources": [
     "src/bcj.zig",
     "src/budget.zig",
-    "src/fw_xz.zig",
     "src/crc.zig",
     "src/lzma.zig",
     "src/lzma2.zig",

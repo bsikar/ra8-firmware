@@ -9,6 +9,8 @@
 //! `fuzz_bench_api.zig`.
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const bench_targets = [_]struct {
@@ -24,9 +26,9 @@ fn createFuzzBenchCompatModule(
     b: *std.Build,
     ctx: special.SpecialContext,
 ) *std.Build.Module {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -34,7 +36,7 @@ fn createFuzzBenchCompatModule(
     host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fuzz_bench_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -62,7 +64,7 @@ pub fn wireBenchTests(b: *std.Build, ctx: special.SpecialContext) usize {
     if (special.matchesAnySuite(ctx, "test_ra8_bench_output", &.{"bench"})) {
         const compat_mod = createFuzzBenchCompatModule(b, ctx);
         const mod = b.createModule(.{
-            .root_source_file = b.path("bench/tests/ra8_bench_output_test.zig"),
+            .root_source_file = repo.path(b, "bench/tests/ra8_bench_output_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -88,7 +90,7 @@ pub fn wireBench(
     const compat_mod = createFuzzBenchCompatModule(b, ctx);
     for (bench_targets) |bt| {
         const mod = b.createModule(.{
-            .root_source_file = b.path(bt.src),
+            .root_source_file = repo.path(b, bt.src),
             .target = ctx.target,
             .optimize = .ReleaseFast,
             .link_libc = true,

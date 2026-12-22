@@ -4,6 +4,8 @@
 //! Native Zig `storage` test suites ported from C (`RA8FW-1567`, part 1).
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const SuiteSpec = struct {
@@ -45,9 +47,9 @@ const specs = [_]SuiteSpec{
 };
 
 fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Module {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -55,7 +57,7 @@ fn createCompatModule(b: *std.Build, ctx: special.SpecialContext) *std.Build.Mod
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/storage_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/storage_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -86,7 +88,7 @@ pub fn wireSpecList(
         if (!special.matchesAnySuite(ctx, spec.name, &.{"storage"})) continue;
 
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

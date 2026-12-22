@@ -23,7 +23,7 @@ same stream, so any failing step is visible.
   16 KiB scratch window to `0x020F_C000..0x020F_FFFF`, a runtime guard verifies
   `g_ra8_ls_etext` and the `.data` load image end strictly below `0x020F_C000`,
   and `ra8_flash_set_window` enforces the same fence inside `ra8_hal`.
-- **SRAM-resident programming:** `CMakeLists.txt` links `ra8_flash.c` into
+- **SRAM-resident programming:** the app build links the flash driver into
   `.sram_text`, and `ra8_io_blockdev_mram` stages each 32-byte chunk on the
   SRAM stack with interrupts masked while `ra8_flash_write_block` commits.
 

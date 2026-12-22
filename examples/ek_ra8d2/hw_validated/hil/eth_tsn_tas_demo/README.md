@@ -7,7 +7,7 @@ no other example referenced (a recon gap): the time-aware shaper (TAS,
 ## `ra8_tsn` is the temperature sensor, not TSN networking
 
 The recon named `ra8_tsn` as the time-sensitive-networking driver, but
-`libs/ra8_hal/src/tsn_abi.zig` is the on-die **temperature sensor** (demonstrated by
+`libs/ra8_hal/src/tsn.zig` is the on-die **temperature sensor** (demonstrated by
 `adc_diag_tsn_demo`). The real TSN networking surface on this part is the ETHA
 shaper block, which is what this example drives.
 
@@ -57,4 +57,4 @@ Ch 31 "Ethernet Common Agent (COMA)" (`RRC`, `RCEC`, `CABPIRM`) and Ch 32
 ## Status
 
 Awaiting confirmation on physical EK-RA8D2 silicon before promotion out of
-`hw_pending`.
+not yet bench-validated.

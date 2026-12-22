@@ -24,8 +24,8 @@ fixed IPv4 and TCP header overhead to yield an MSS that keeps every TCP segment
 also enabled, so any oversized datagram is split into frames the MAC transmits
 cleanly.
 
-The per-app CMakeLists.txt pins the ThreadX, NetX Duo and Mbed TLS options on, and the
-top-level configure **skips this app** unless all three are enabled -- which is
+The app's build requires the ThreadX, NetX Duo and Mbed TLS options, and the
+build graph **skips this app** unless all three are enabled -- which is
 what keeps the bare-metal default configuration building cleanly.
 
 ## Blocked on

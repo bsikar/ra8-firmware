@@ -4,7 +4,7 @@ Technical reference for the RA8 multi-chip build (both `R7KA8D2KFLCAC` and
 `R7KA8P1KFLCAC` from one tree). This file is the durable memory-map /
 register-base map; the **plan, rationale, and follow-ups live in the GitHub
 epic** (search issues for "RA8P1 support: RA8D2-vs-RA8P1 difference analysis").
-The device-selection code is `libs/fw_core/inc/ra8_device.h`.
+The device-selection code is the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`).
 
 ## Document numbers
 
@@ -23,7 +23,7 @@ device-conditional edits; only new peripherals get new headers.
 
 ## Device selection
 
-The build selects exactly one device through `libs/fw_core/inc/ra8_device.h`:
+The build selects exactly one device through the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`):
 
 | Define | Set by | Meaning |
 |--------|--------|---------|
@@ -78,7 +78,7 @@ Vela-compiled-model validation require an RA8P1 evaluation kit.
 
 Delta 3 above used to read "M85 double-precision-capable FPU (datasheet) vs FSP
 CMSIS `__FPU_DP=0`", resolved in the datasheet's favour, and
-`cmake/toolchain-ra8p1.cmake` acted on that by overriding `-mfpu` to
+the retired CMake RA8P1 toolchain file acted on that by overriding `-mfpu` to
 `fpv5-d16` for every RA8P1 build, behind a live `[CONFIRM]` marker. Both sources
 have now been read directly, and neither supports an RA8P1-specific
 double-precision build.
@@ -112,7 +112,7 @@ option on a part whose vendor header declares no DP FPU: `.f64` opcodes are
 UNDEFINED on a single-precision FPU, i.e. a HardFault on first silicon. The DP
 build survives as an explicit evaluation switch,
 `-DRA8P1_DP_FPU=ON`, which appends `-mfpu=fpv5-d16` and defines
-`RA8_FPU_DP_ENABLED`; `libs/ra8_hal/inc/ra8_fpu_probe.h` refuses any build where
+`RA8_FPU_DP_ENABLED`; the retired C-era `ra8_fpu_probe.h` refuses any build where
 that define and the compiler's actual `__ARM_FP` disagree. Both newlib-nano
 multilibs ship in the pinned Arm GNU Toolchain 13.3.Rel1 (`fpv5-d16` selects
 `thumb/v8-m.main+dp/hard`, `fpv5-sp-d16` selects `thumb/v8-m.main+fp/hard`), so
@@ -145,7 +145,7 @@ no such peripheral.** Verified by full-text search of both primary manuals:
   bases (ETHA0 `0x403CA000`, etc.).
 
 Consequently there is no `RA8_HAS_ETHERC_EDMAC` flag in
-`libs/fw_core/inc/ra8_device.h`, no `ra8_etherc` / `ra8_edmac` driver, and no
+the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`), no `ra8_etherc` / `ra8_edmac` driver, and no
 ra8_emulator ETHERC model to add. Because the "MAC" that motivated the "#21 large-
 frame TX defect is a different IP" angle does not exist, that angle is moot: the
 RA8P1's clean-vs-defect Ethernet story is identical to the RA8D2's R-Switch.
@@ -182,7 +182,7 @@ The old "option-setting region `0x0300A000`" address in the memory-map table was
 also wrong -- that string appears **zero** times in either HUM.
 
 Consequently there is no `RA8_HAS_OFS3` flag, no `k_ra8_feat_ofs3`, and no
-`ra8_ofs_has_ofs3()`. `scripts/checks/check_linker_scripts.py` rule **LD008**
+`ra8_ofs_has_ofs3()`. the retired `check_linker_scripts.py` rule **LD008**
 enforces that the option-setting family is all-or-nothing per script, so this
 cannot regress a third time.
 
@@ -277,7 +277,7 @@ SRAM + 256 KB M85 TCM + no M33 TCM = the same 2048 KB (DS Table 1.15 p 11).
 
 ### Silicon capacity is not supported allocation
 
-`libs/fw_core/inc/ra8_device.h` now keeps the two apart:
+the retired C-era `ra8_device.h` (device selection now lives in the Zig board packages under `libs/ra8_board_*`) now keeps the two apart:
 `ra8_device_mem_capacity_t` holds the capacities above;
 `ra8_device_mem_size_t` holds what this firmware declares. The M85 TCM entries
 in the second **stay at the 64 KB per-bank floor** that every app's
@@ -300,13 +300,13 @@ correction:
 So: **do not expand a region or enable a cache on the strength of this table.**
 Region growth belongs to the startup/ECC audit plus a silicon run; linker/target composition and broader M85 cache and
 MPU conversion belongs to the system_init cache and boot-map conversions.
-`tests/core/src/test_ra8_device_geometry.c`
+the retired C-era geometry test
 pins the capacities, pins the floor, and fails if supported allocation ever
 exceeds capacity, so the distinction cannot quietly erode.
 
 ### Board-layer and linker alignment (`libs/ra8_board_ra8p1/`)
 
-- `libs/ra8_board_ra8p1/inc/ra8_board_memmap.h` and `inc/ra8_board_ra8p1.h`
+- `libs/ra8_board_ra8p1/src/ra8_board_ra8p1.zig`
   publish the `MEMORY { }` allocation constants
   (`ra8_board_memmap_{base,size}_t`, retaining the 64 KiB M85 ITCM/DTCM floor)
   and `ra8_board_ra8p1_limit_t` (silicon capacities, M85 16 KiB I/D-cache, M33
@@ -325,7 +325,7 @@ exceeds capacity, so the distinction cannot quietly erode.
   that M33 C-Cache / S-Cache are external bus caches disabled by default (not a
   cacheless core).
 - `libs/ra8_board_ra8p1/tests/memmap_test.zig` and
-  `tests/misc/src/test_ra8_board_ra8p1_cov.c` cross-pin the board headers,
+  the retired C-era board coverage tests cross-pin the board headers,
   linker scripts, and `ra8_device.h` capacities; final on-silicon verification
   waits on RA8P1 hardware.
 

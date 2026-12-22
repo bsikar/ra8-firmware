@@ -5,7 +5,7 @@
 //! Matches the `-Dsuite=apps`, `-Dsuite=app_reflow`, `-Dsuite=fuzz`, and `-Dfilter=...` contract.
 
 const std = @import("std");
-const fs_glob = @import("fs_glob.zig");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -178,7 +178,7 @@ const common_suites = [_]SuiteSpec{
 
 pub fn wireReflowTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const repo_root = fs_glob.absolutePath(b, "..");
+    const repo_root = repo.rootPath(b);
     const test_opts = b.addOptions();
     test_opts.addOption([]const u8, "repo_root", repo_root);
     const za = ctx.bundle.zig_archives;
@@ -191,7 +191,7 @@ pub fn wireReflowTests(b: *std.Build, ctx: special.SpecialContext) usize {
         if (!matched) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source_file),
+            .root_source_file = repo.path(b, spec.root_source_file),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

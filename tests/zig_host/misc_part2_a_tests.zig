@@ -4,13 +4,13 @@
 //! Native Zig misc test suites (part 2a, pure-Zig compat).
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
     is_host: bool = false,
 };
 
@@ -66,11 +66,11 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const ra8_io_facade_mod = b.dependency("ra8_io", .{}).module("ra8_io");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_io_facade_mod = workspace.dependency(b, "ra8_io", .{}).module("ra8_io");
 
     const host_common_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -78,7 +78,7 @@ pub fn wireMiscSpecs(
     host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const core_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part2_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_part2_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -87,7 +87,7 @@ pub fn wireMiscSpecs(
     core_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 
     const esp_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_esp_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_esp_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -95,7 +95,7 @@ pub fn wireMiscSpecs(
     esp_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
 
     const eth_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_eth_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_eth_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -103,7 +103,7 @@ pub fn wireMiscSpecs(
     eth_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const flash_img_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_flash_img_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_flash_img_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -113,14 +113,14 @@ pub fn wireMiscSpecs(
     flash_img_api_mod.addImport("ra8_io", ra8_io_facade_mod);
 
     const periph_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_periph_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_periph_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     periph_api_mod.addImport("host_common_api", host_common_api_mod);
 
     const hal_ext_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -130,7 +130,7 @@ pub fn wireMiscSpecs(
         if (!special.matchesAnySuite(ctx, spec.name, &.{"misc"})) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

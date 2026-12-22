@@ -1,16 +1,11 @@
 {
   "test_roots": [
-    "src/fw_xml_writer.zig",
     "src/xml_reader.zig"
   ],
   "covered_sources": [
-    "src/internal/entity.zig",
-    "src/internal/name.zig",
-    "src/internal/writer.zig",
-    "src/fw_xml_writer.zig",
     "src/xml_decode.zig",
     "src/xml_reader.zig",
     "src/xml.zig"
   ],
-  "minimum_tests": 59
+  "minimum_tests": 15
 }

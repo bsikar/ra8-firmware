@@ -1,9 +1,8 @@
 #
 # ra8-firmware development container.
 #
-# Ships an Ubuntu 26.04 base with the pinned Zig toolchain, gcc-14, cmake,
-# clang-format, and the J-Link toolchain
-# prerequisites. Everything needed to build, test, and flash the
+# Ships an Ubuntu 26.04 base with the pinned Zig toolchain, gcc-14, and the
+# J-Link toolchain prerequisites. Everything needed to build, test, and flash the
 # firmware. SEGGER J-Link package is NOT baked in because it
 # requires an EULA click-through -- install manually after first
 # container start if you want local J-Link flash recipes to work.
@@ -100,22 +99,6 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git-lfs \
     && rm -rf /var/lib/apt/lists/*
 
-# clang-format-22 -- the exact binary the CI format gate pins
-# (CLANG_FORMAT=clang-format-22 in .github/workflows/firmware.yml, and the tree
-# is formatted to it). Ubuntu 26.04 ships a different default,
-# so the gate suite's format gate would be unfaithful without
-# it. Pulled from the official LLVM apt repository for resolute. If LLVM 22 ever
-# disappears from the snapshot mirror, the ra8-ci runner falls back to the highest
-# clang-format-NN present and prints a clear warning rather than skipping.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends gnupg \
-    && curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
-         | gpg --dearmor -o /usr/share/keyrings/llvm-snapshot.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/llvm-snapshot.gpg] http://apt.llvm.org/resolute/ llvm-toolchain-resolute-22 main" \
-         > /etc/apt/sources.list.d/llvm-toolchain-resolute-22.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends clang-format-22 \
-    && rm -rf /var/lib/apt/lists/*
 
 # Python-managed gate dependencies live in one isolated environment. Their
 # direct and transitive versions come only from pyproject.toml and uv.lock. uv
@@ -161,24 +144,6 @@ ENV PYTHONDONTWRITEBYTECODE="1" \
     UV_PYTHON_DOWNLOADS="never" \
     PATH="${PYTHON_TOOL_VENV}/bin:${PATH}"
 
-# ccache -- the compiler cache cmake/ccache.cmake wires in as
-# CMAKE_<LANG>_COMPILER_LAUNCHER. It must exist INSIDE the image because every
-# gate build runs in this container against a throwaway snapshot tree; without
-# it each the gate suite recompiles the whole tree from scratch, which on the shared
-# verification box means several agents doing that simultaneously on 12 cores.
-#
-# The cache itself is a bind-mounted host directory (the ra8-ci runner mounts it at
-# /ccache and sets CCACHE_DIR), so hits survive the container being --rm'd and
-# are shared across agents. CCACHE_BASEDIR + CCACHE_NOHASHDIR, also set by
-# ci.sh, are what let a snapshot at a fresh mktemp path still hit entries
-# produced under a different path.
-#
-# Deliberately a late layer: appending it here leaves the expensive apt and
-# apt layers above cached on rebuild.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ccache \
-    && rm -rf /var/lib/apt/lists/* \
-    && ccache --version
 
 # ruff / shellcheck / shfmt -- the three tools the `lint-py-shell` gate needs.
 #
@@ -223,30 +188,6 @@ RUN set -eux; \
 RUN set -eux; \
     yamllint --version
 
-# Go -- the host CLI toolchain. apps/host/cbz2jof is Go: its CMake
-# find_program(go REQUIRED), the lint-go gate (gofmt + go vet), and the
-# tools-build generic-project arm that builds and ctests the package all fail
-# loudly without it. Pinned by version and per-architecture sha256 from the
-# official release archives, on both Linux arches this image builds for
-# (amd64 runners, arm64 Apple-Silicon the gate suite). Keep in step with
-# docs/TOOLCHAIN.md and apps/host/cbz2jof/go.mod.
-ARG GO_VERSION=1.27.1
-ARG GO_SHA256_AMD64=63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445
-ARG GO_SHA256_ARM64=3450b45a3f9ee8568792736a5c5e70a1f2e9b36c35a8f74958c03e51d7d92bec
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64) goarch=amd64; gosha="${GO_SHA256_AMD64}" ;; \
-      aarch64) goarch=arm64; gosha="${GO_SHA256_ARM64}" ;; \
-      *) echo "unsupported host arch $(uname -m) for Go" >&2; exit 1 ;; \
-    esac; \
-    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o /tmp/go.tar.gz \
-      "https://go.dev/dl/go${GO_VERSION}.linux-${goarch}.tar.gz"; \
-    printf '%s  %s\n' "${gosha}" /tmp/go.tar.gz | sha256sum -c -; \
-    rm -rf /usr/local/go; \
-    tar -xzf /tmp/go.tar.gz -C /usr/local; \
-    rm /tmp/go.tar.gz; \
-    test "$(/usr/local/go/bin/go version | awk '{print $3}')" = "go${GO_VERSION}"
-ENV PATH="/usr/local/go/bin:${PATH}"
 
 # zig -- compiler for the reg_gen host code generation tool.
 # Official releases: https://ziglang.org/download/
@@ -269,30 +210,6 @@ RUN set -eux; \
     test "$(/usr/local/zig/zig version)" = "${ZIG_VERSION}"
 ENV PATH="/usr/local/zig:${PATH}"
 
-# Rust -- native tests and C-ABI consumer/provider fixtures. The complete
-# official distribution supplies rustc, Cargo, rustfmt, and Clippy as one
-# version-coherent toolchain on both CI architectures.
-ARG RUST_VERSION=1.89.0
-ARG RUST_SHA256_X86_64=c4f2796b10ee886001f0799bc40caea38746403a33c379d77878c4f4683f9b51
-ARG RUST_SHA256_AARCH64=ae6f35b027cb32339fa4ac94dab37a21194e9a5c680491d01e54aa61e9da4de7
-RUN set -eux; \
-    case "$(uname -m)" in \
-      x86_64)  rustarch=x86_64;  rustsha="${RUST_SHA256_X86_64}" ;; \
-      aarch64) rustarch=aarch64; rustsha="${RUST_SHA256_AARCH64}" ;; \
-      *) echo "unsupported host arch $(uname -m) for Rust" >&2; exit 1 ;; \
-    esac; \
-    curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL -o /tmp/rust.tar.xz \
-      "https://static.rust-lang.org/dist/rust-${RUST_VERSION}-${rustarch}-unknown-linux-gnu.tar.xz"; \
-    printf '%s  %s\n' "${rustsha}" /tmp/rust.tar.xz | sha256sum -c -; \
-    mkdir /tmp/rust; \
-    tar -xf /tmp/rust.tar.xz --strip-components=1 -C /tmp/rust; \
-    /tmp/rust/install.sh --prefix=/usr/local --disable-ldconfig \
-      --components="rustc,cargo,rust-std-${rustarch}-unknown-linux-gnu,rustfmt-preview,clippy-preview"; \
-    rm -rf /tmp/rust /tmp/rust.tar.xz; \
-    test "$(rustc --version | awk '{print $2}')" = "${RUST_VERSION}"; \
-    test "$(cargo --version | awk '{print $2}')" = "${RUST_VERSION}"; \
-    cargo clippy --version; \
-    cargo fmt --version
 
 # just -- command runner for CI gates and repository recipes.
 ARG JUST_VERSION=1.58.0

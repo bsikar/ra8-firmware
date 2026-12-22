@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Comprehensive unit, parity, BCJ, corpus, budget, and C ABI tests for
+//! Comprehensive unit, parity, BCJ, corpus, and budget tests for
 //! `fw_xz`. Includes exact parity checks against all committed `unarch_xz`
 //! fixtures and xz(1)/liblzma-generated ARM/Thumb BCJ, multi-block, wrap,
 //! LZMA property-boundary, and uncompressed-chunk corpus fixtures.
@@ -9,7 +9,6 @@
 const std = @import("std");
 const testing = std.testing;
 const xz = @import("fw_xz");
-const c_abi = @import("fw_xz_c_abi");
 const unarch_fx = @import("unarch_fixtures");
 
 // Embedded corpus fixtures generated with xz(1) 5.4.5 / Python lzma.
@@ -406,68 +405,4 @@ test "corpus: empty stream, CHECK_NONE policy, and concatenated streams" {
     const nc = try decodeChunked(fx_concat, &s_out, &s_dict, .{ .allow_concatenated = true }, 19, 31);
     const line = "hello xz stream, bounded and fail-closed\n";
     try testing.expectEqual(line.len * 16, nc);
-}
-
-test "C ABI: magic, stream begin/run/end, unwrap, and over-reporting reader clamp" {
-    try testing.expect(c_abi.fw_xz_magic(unarch_fx.crc32.ptr, unarch_fx.crc32.len));
-    try testing.expect(!c_abi.fw_xz_magic(null, 6));
-    try testing.expect(c_abi.fw_xz_decoder_size() <= xz.k_state_reserve);
-    try testing.expect(c_abi.fw_xz_decoder_align() <= 16);
-
-    const Mem = struct {
-        data: []const u8,
-        lie: usize = 0,
-        fn read(raw: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
-            const m: *@This() = @ptrCast(@alignCast(raw.?));
-            if (offset >= m.data.len) return 0;
-            const off: usize = @intCast(offset);
-            const n = @min(m.data.len - off, len);
-            const dst: [*]u8 = @ptrCast(buf.?);
-            @memcpy(dst[0..n], m.data[off .. off + n]);
-            return n + m.lie;
-        }
-    };
-
-    var mem = Mem{ .data = unarch_fx.crc64_4k, .lie = 7 };
-    var out_len: usize = 0;
-    const rc = c_abi.fw_xz_unwrap(
-        Mem.read,
-        &mem,
-        unarch_fx.crc64_4k.len,
-        &s_out,
-        s_out.len,
-        &s_scratch,
-        s_scratch.len,
-        null,
-        &out_len,
-    );
-    try testing.expectEqual(@backingInt(c_abi.ZigXzErr.ok), rc);
-    try testing.expectEqual(@as(usize, 4096), out_len);
-
-    lcgFill(s_expect[0..4096], 0x12345678);
-    try testing.expectEqualSlices(u8, s_expect[0..4096], s_out[0..out_len]);
-
-    var xs = c_abi.ZigXzStream{};
-    try testing.expectEqual(
-        @backingInt(c_abi.ZigXzErr.null_ptr),
-        c_abi.fw_xz_stream_begin(null, &s_scratch, s_scratch.len, null),
-    );
-    try testing.expectEqual(
-        @backingInt(c_abi.ZigXzErr.invalid_size),
-        c_abi.fw_xz_stream_begin(&xs, &s_scratch, 1024, null),
-    );
-    try testing.expectEqual(
-        @backingInt(c_abi.ZigXzErr.ok),
-        c_abi.fw_xz_stream_begin(&xs, &s_scratch, s_scratch.len, null),
-    );
-    var iu: usize = 0;
-    var ou: usize = 0;
-    var ended = false;
-    try testing.expectEqual(
-        @backingInt(c_abi.ZigXzErr.ok),
-        c_abi.fw_xz_stream_run(&xs, unarch_fx.crc32.ptr, unarch_fx.crc32.len, &iu, &s_out, s_out.len, &ou, &ended),
-    );
-    try testing.expect(ended);
-    try testing.expectEqual(unarch_fx.crc32.len, iu);
-    c_abi.fw_xz_stream_end(&xs);
 }

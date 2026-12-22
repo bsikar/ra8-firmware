@@ -2,6 +2,11 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host-side MMIO backing store for RA8D2 HAL unit tests.
+//!
+//! Maps the fixed-address register, SRAM, SDRAM, and MRAM windows the HAL
+//! dereferences before `main` runs. Linux and macOS map them with `mmap`
+//! (`MAP_FIXED`) from an `.init_array` / `__mod_init_func` constructor; Windows
+//! reserves and commits them with `VirtualAlloc` from a `.CRT$XCU` constructor.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -71,16 +76,36 @@ var s_ra8_fake_mapped: u8 = 0;
 
 const under_asan: bool = fake_mmap_options.under_asan;
 
+const os_tag = builtin.target.os.tag;
+const is_windows = os_tag == .windows;
+
+// Linux-only: the loaded-image bounds and the ASLR-off re-exec.
 extern const __executable_start: u8;
 extern fn sbrk(increment: isize) ?*anyopaque;
 extern fn personality(persona: c_ulong) c_int;
 extern fn getenv(name: [*:0]const u8) ?[*:0]u8;
 extern fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
 extern fn execv(path: [*:0]const u8, argv: [*c][*c]u8) c_int;
-extern fn abort() noreturn;
-extern fn write(fd: c_int, buf: [*]const u8, count: usize) isize;
+
+// Windows-only: fixed-address commit of a window.
+const win = struct {
+    const mem_commit: u32 = 0x1000;
+    const mem_reserve: u32 = 0x2000;
+    const page_readwrite: u32 = 0x04;
+    extern "kernel32" fn VirtualAlloc(
+        address: ?*anyopaque,
+        size: usize,
+        allocation_type: u32,
+        protect: u32,
+    ) callconv(.winapi) ?*anyopaque;
+};
 
 const addr_no_randomize: c_ulong = 0x0040_000;
+
+fn fail(comptime fmt: []const u8, args: anytype) noreturn {
+    std.debug.print(fmt, args);
+    std.process.abort();
+}
 
 fn internalRegionMappable(asan_shadow_gap: bool) bool {
     if (under_asan) return !asan_shadow_gap;
@@ -91,51 +116,53 @@ fn internalCheckOverlap(image_lo: usize, image_hi: usize) void {
     for (s_ra8_fake_regions) |region| {
         if (!internalRegionMappable(region.asan_shadow_gap)) continue;
         if (region.base < image_hi and image_lo < (region.base + region.size)) {
-            var buf: [256]u8 = undefined;
-            const msg = std.fmt.bufPrint(
-                &buf,
+            fail(
                 "ra8_fake_mmap: window 0x{x}..0x{x} overlaps the loaded image/heap 0x{x}..0x{x} -- relink the test binary clear of the backing windows\n",
                 .{ region.base, region.base + region.size, image_lo, image_hi },
-            ) catch "ra8_fake_mmap: window overlaps loaded image/heap\n";
-            _ = write(2, msg.ptr, msg.len);
-            abort();
+            );
         }
+    }
+}
+
+/// Map one window at exactly `region.base`; false if the OS put it elsewhere
+/// or refused.
+fn mapRegionAtBase(region: Region) bool {
+    if (comptime is_windows) {
+        const p = win.VirtualAlloc(
+            @ptrFromInt(region.base),
+            region.size,
+            win.mem_reserve | win.mem_commit,
+            win.page_readwrite,
+        );
+        return p != null and @intFromPtr(p.?) == region.base;
+    } else {
+        const prot: c_int = c.PROT_READ | c.PROT_WRITE;
+        const map_flags: c_int = c.MAP_FIXED | c.MAP_ANONYMOUS | c.MAP_PRIVATE;
+        const map_failed: *anyopaque = @ptrFromInt(std.math.maxInt(usize));
+        const p = c.mmap(@ptrFromInt(region.base), region.size, prot, map_flags, -1, 0);
+        return p != map_failed and @intFromPtr(p) == region.base;
     }
 }
 
 fn internalMapRegions() void {
-    const prot: c_int = c.PROT_READ | c.PROT_WRITE;
-    const map_flags: c_int = c.MAP_FIXED | c.MAP_ANONYMOUS | c.MAP_PRIVATE;
-    const map_failed: *anyopaque = @ptrFromInt(std.math.maxInt(usize));
-
     for (s_ra8_fake_regions) |region| {
         if (!internalRegionMappable(region.asan_shadow_gap)) continue;
-        const p = c.mmap(@ptrFromInt(region.base), region.size, prot, map_flags, -1, 0);
-        if (p == map_failed or @intFromPtr(p) != region.base) {
-            var buf: [160]u8 = undefined;
-            const msg = std.fmt.bufPrint(
-                &buf,
-                "ra8_fake_mmap: failed to map 0x{x}..0x{x}\n",
-                .{ region.base, region.base + region.size },
-            ) catch "ra8_fake_mmap: failed to map\n";
-            _ = write(2, msg.ptr, msg.len);
-            abort();
+        if (!mapRegionAtBase(region)) {
+            fail("ra8_fake_mmap: failed to map 0x{x}..0x{x}\n", .{ region.base, region.base + region.size });
         }
-        const slice: [*]u8 = @ptrCast(p);
+        const slice: [*]u8 = @ptrFromInt(region.base);
         @memset(slice[0..region.size], 0);
     }
 }
 
-fn internalInstall(argc: c_int, argv: [*c][*c]u8, envp: [*c][*c]u8) callconv(.c) void {
-    _ = argc;
-    _ = envp;
+fn internalInstall(argv: ?[*c][*c]u8) void {
     if (s_ra8_fake_mapped != 0) return;
 
-    if (builtin.target.os.tag == .linux) {
+    if (comptime os_tag == .linux) {
         if (getenv("RA8_FAKE_NO_ASLR") == null) {
             _ = personality(addr_no_randomize);
             _ = setenv("RA8_FAKE_NO_ASLR", "1", 1);
-            _ = execv("/proc/self/exe", argv);
+            _ = execv("/proc/self/exe", argv.?);
         }
         if (sbrk(0)) |brk_now| {
             const image_lo = @intFromPtr(&__executable_start);
@@ -148,9 +175,32 @@ fn internalInstall(argc: c_int, argv: [*c][*c]u8, envp: [*c][*c]u8) callconv(.c)
     s_ra8_fake_mapped = 1;
 }
 
-const init_section = if (builtin.target.os.tag == .macos) "__DATA,__mod_init_func" else ".init_array";
+/// ELF/Mach-O loaders pass `(argc, argv, envp)` to `.init_array` entries.
+fn internalInstallPosix(argc: c_int, argv: [*c][*c]u8, envp: [*c][*c]u8) callconv(.c) void {
+    _ = argc;
+    _ = envp;
+    internalInstall(argv);
+}
 
-export const ra8_fake_mmap_init_array: *const fn (c_int, [*c][*c]u8, [*c][*c]u8) callconv(.c) void linksection(init_section) = &internalInstall;
+/// The CRT runs `.CRT$XCU` entries with no arguments before `main`.
+fn internalInstallWindows() callconv(.c) void {
+    internalInstall(null);
+}
+
+const InitFn = if (is_windows)
+    *const fn () callconv(.c) void
+else
+    *const fn (c_int, [*c][*c]u8, [*c][*c]u8) callconv(.c) void;
+
+const init_fn: InitFn = if (is_windows) &internalInstallWindows else &internalInstallPosix;
+
+const init_section = switch (os_tag) {
+    .windows => ".CRT$XCU",
+    .macos => "__DATA,__mod_init_func",
+    else => ".init_array",
+};
+
+export const ra8_fake_mmap_init_array: InitFn linksection(init_section) = init_fn;
 
 export fn ra8_fake_mmap_reset() callconv(.c) void {
     for (s_ra8_fake_regions) |region| {

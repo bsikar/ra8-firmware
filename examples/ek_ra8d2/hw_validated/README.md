@@ -13,7 +13,7 @@ them**, not by how mature they are.
 whichever subdir the app lives in.
 
 Promoting an app is a `git mv` here plus a root-level `hil.conf` for its
-`examples/ek_ra8d2/hw_validated/<lane>/<app>/src/main.c`.
+`examples/ek_ra8d2/hw_validated/<lane>/<app>/src/main.zig`.
 `hil/` is the default and carries an obligation: `check_hil_eil_parity.py`
 requires every app in it to be exercised by `ra8_emulator` too, in a mode the
 EIL suite can assert, with no skips -- which is what stops a new HIL app from

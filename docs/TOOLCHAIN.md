@@ -46,7 +46,7 @@ prerequisites. It:
 
 1. creates or updates the ignored `.venv` from exact runtime pins in
    `pyproject.toml` and the complete transitive set in `uv.lock`;
-2. installs only the pinned Python tools it names (`ruff`, `yamllint`); it never invokes system pip.
+2. installs the pinned Python tools declared in `pyproject.toml` / `uv.lock` (`uv sync --all-groups`); it never invokes system pip.
 
 The immutable-HEAD Git hook launchers are the separate `just hooks` step. The
 container image is built straight from `.devcontainer/Dockerfile` (use
@@ -74,15 +74,11 @@ target; the "status" column flags the known skews.
 | Tool | Target (CI) | Mac | dev box | Status |
 |------|-------------|-----|---------|--------|
 | `zig` (`zig build` + `ld.lld` ARM cross-builds & host tests) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | **CONVERGED** -- sole first-party compiler & formatter (`zig fmt`); see 3.1 and 3.3 |
-| host `gcc` / `g++` (host tools / tests) | **gcc-14** / **g++-14** (Ubuntu 26.04 devcontainer) | n/a (host tests SIGKILL) | **gcc-14** / **g++-14** | CONVERGED -- pinned major in `.devcontainer/Dockerfile` and `check_tool_versions.py` |
-| `zig` (host tools, emulator, Zig build graph) | **0.17.0** (`ZIG_VERSION`, devcontainer `/usr/local/zig`) | 0.17.0 | 0.17.0 | CONVERGED -- checked by `check_tool_versions.py` |
 | `just` | **1.58.0** (`JUST_VERSION`, devcontainer) | 1.58.0 | 1.58.0 (`/usr/local/bin`) | CONVERGED -- checked by `check_tool_versions.py` |
 | `zig fmt` | **0.17.0** (bundled with `zig`) | 0.17.0 | 0.17.0 | CONVERGED -- sole source formatter (`.clang-format` retired; see 3.2) |
 | `ruff` | **0.16.10** (`pyproject.toml` / `uv.lock`) | 0.16.10 (`.venv`) | 0.16.10 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.4 |
 | `shfmt` | **3.13.1** | 3.13.1 | 3.13.1 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
 | `shellcheck` | **0.11.0** | 0.11.0 | 0.11.0 (`/usr/local/bin`) | CONVERGED -- see 3.4 |
-| `go` (host CLI toolchain) | **1.27.1** (`GO_VERSION`, devcontainer `/usr/local/go`) | 1.27.1 (Homebrew) | 1.27.1 (`/usr/local/go`, provisioned) | CONVERGED -- checked by `check_tool_versions.py` |
-| `rustc` / `cargo` (host tests and ABI fixtures) | **1.89.0** (`RUST_VERSION`, official distribution in the devcontainer) | use the devcontainer until locally installed | **1.89.0** | CONVERGED -- checked by `check_tool_versions.py` |
 | `yamllint` | **1.38.0** (`pyproject.toml` / `uv.lock`) | 1.38.0 (`.venv`) | 1.38.0 (`/opt/ra8-python-tools`) | CONVERGED -- see 3.5 |
 | `hadolint` | **2.15.1** (`HADOLINT_VERSION`, devcontainer `/usr/local/bin`) | 2.15.1 | 2.15.1 (`/usr/local/bin`) | CONVERGED -- checked by `check_tool_versions.py` |
 
@@ -144,7 +140,7 @@ are the single pin authorities checked by `scripts/checks/check_tool_versions.py
 
 Configuration lives at the repo root: `.yamllint.yaml`, and `.hadolint.yaml`.
 
-### 3.5 ccache: shared across agents, bypassed for instrumented builds
+### 3.6 ccache: shared across agents, bypassed for instrumented builds
 
 `tests/zig_build_graph/cross_build.zig` wires ccache in as the compiler launcher for the
 host builds, the ARM cross builds and the containerised gate run
@@ -183,8 +179,6 @@ were retired and removed from this repository.
 
 gcovr was retired when gcov-era coverage instrumentation and
 gates were removed. It is no longer declared in `pyproject.toml` or `uv.lock`.
-
----
 
 ---
 

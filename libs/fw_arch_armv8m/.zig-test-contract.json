@@ -1,47 +1,22 @@
 {
   "test_roots": [
-    "tests/arch_test.zig",
     "tests/fault_test.zig",
     "src/internal/systick/reload.zig"
   ],
   "covered_sources": [
-    "src/arch.zig",
     "src/exception.zig",
     "src/internal/fault/decode.zig",
     "src/internal/fault/halt.zig",
     "src/internal/fault/record.zig",
-    "src/internal/fault_classify.zig",
-    "src/internal/nvic.zig",
     "src/internal/scb.zig",
     "src/internal/systick/regs.zig",
     "src/internal/systick/reload.zig",
     "src/root.zig",
     "src/scb.zig",
     "src/systick.zig",
-    "tests/arch_test.zig",
     "tests/fault_test.zig"
   ],
   "standalone_source_args": {
-    "src/arch.zig": [
-      "--dep",
-      "fault_classify",
-      "--dep",
-      "fault_scb",
-      "--dep",
-      "nvic",
-      "--dep",
-      "systick_regs",
-      "--dep",
-      "systick_reload",
-      "-Mroot=src/arch.zig",
-      "--dep",
-      "fault_scb",
-      "-Mfault_classify=src/internal/fault_classify.zig",
-      "-Mfault_scb=src/internal/scb.zig",
-      "-Mnvic=src/internal/nvic.zig",
-      "-Msystick_regs=src/internal/systick/regs.zig",
-      "-Msystick_reload=src/internal/systick/reload.zig"
-    ],
     "src/exception.zig": [
       "--dep",
       "fault_scb",
@@ -57,15 +32,7 @@
       "-Mfault_decode=src/internal/fault/decode.zig",
       "-Mfault_halt=src/internal/fault/halt.zig"
     ],
-    "src/internal/fault_classify.zig": [
-      "--dep",
-      "fault_scb",
-      "-Mroot=src/internal/fault_classify.zig",
-      "-Mfault_scb=src/internal/scb.zig"
-    ],
     "src/root.zig": [
-      "--dep",
-      "arch_unit",
       "--dep",
       "scb_unit",
       "--dep",
@@ -73,22 +40,7 @@
       "--dep",
       "exception_unit",
       "-Mroot=src/root.zig",
-      "--dep",
-      "fault_classify",
-      "--dep",
-      "fault_scb",
-      "--dep",
-      "nvic",
-      "--dep",
-      "systick_regs",
-      "--dep",
-      "systick_reload",
-      "-March_unit=src/arch.zig",
-      "--dep",
-      "fault_scb",
-      "-Mfault_classify=src/internal/fault_classify.zig",
       "-Mfault_scb=src/internal/scb.zig",
-      "-Mnvic=src/internal/nvic.zig",
       "-Msystick_regs=src/internal/systick/regs.zig",
       "-Msystick_reload=src/internal/systick/reload.zig",
       "--dep",
@@ -136,5 +88,5 @@
       "-Mfault_scb=src/internal/scb.zig"
     ]
   },
-  "minimum_tests": 20
+  "minimum_tests": 15
 }

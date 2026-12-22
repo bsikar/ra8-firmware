@@ -5,7 +5,7 @@ built directly on the first-party `ra8_usb_cdc` class layer and `ra8_usb`
 controller driver (HUM Ch 36 "USBFS") -- no ThreadX and no Eclipse USBX.
 
 Because the native `ra8_usb` / `ra8_usb_cdc` layers do not embed a chapter-9
-responder, `src/main.c` runs a small polled chapter-9 loop (pure SETUP router,
+responder, `src/main.zig` runs a small polled chapter-9 loop (pure SETUP router,
 CDC-ACM descriptor tables, and 7-byte line-coding codec in
 `src/`, host-tested) answering standard
 `GET_DESCRIPTOR` / `SET_ADDRESS` / `SET_CONFIGURATION` requests and forwarding

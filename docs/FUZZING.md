@@ -1,7 +1,7 @@
 # Fuzzing
 
 This repository uses **100% pure-Zig native fuzzing** powered by Zig 0.17.0's
-in-process coverage-guided fuzzer (`std.testing.fuzz` / `zig build test --fuzz`).
+in-process coverage-guided fuzzer (`std.testing.fuzz` / `zig build host-tests --fuzz`).
 Zero `.c`, `.h`, `.c.in`, or `.h.in` files remain anywhere in the repository, and
 neither `clang` nor `libFuzzer` is required.
 
@@ -21,9 +21,9 @@ live under `tests/fuzz/corpus/<target>/` and are embedded at comptime through
      or `tests/zig_host/fuzz_tests.zig` so no regression input silently escapes CI replay.
 - **Dual execution mode:** Every harness exposes both:
   1. A deterministic corpus + seeded-PRNG mutation `test "..."` block (runs in
-     `zig build test -Dsuite=fuzz` and `scripts/checks/run_fuzz.sh --replay`).
+     `zig build host-tests -Dsuite=fuzz` and `scripts/checks/run_fuzz.sh --replay`).
   2. A native `std.testing.fuzz({}, one, .{ .corpus = &seeds })` block (runs
-     under `zig build test -Dsuite=fuzz --fuzz[=limit]`).
+     under `zig build host-tests -Dsuite=fuzz --fuzz[=limit]`).
 - **App-local fuzz targets:** Additional app-local Zig fuzz suites wired under
   `-Dsuite=fuzz` live in `apps/shared_libs/` (`fuzz_unarch_{gzip,tar,xz}`,
   `fuzz_epub`, `fuzz_jof`, `fuzz_jof_produce`, `fuzz_reflow_xml`).
@@ -74,7 +74,7 @@ bash scripts/checks/run_fuzz.sh --replay
 bash scripts/checks/run_fuzz.sh --replay fuzz_fw_tls
 
 # Direct Zig invocation inside tests/:
-cd tests && zig build test -Dsuite=fuzz -Dfilter=fuzz_fw_tls -j1
+zig build host-tests -Dsuite=fuzz -Dfilter=fuzz_fw_tls -j1
 ```
 
 ### Coverage-Guided Native Zig Fuzzing (`--fuzz`)
@@ -90,7 +90,7 @@ bash scripts/checks/run_fuzz.sh fuzz_ra8_tcpip 120
 FUZZ_LIMIT=10K bash scripts/checks/run_fuzz.sh --all 60
 
 # Direct Zig invocation:
-cd tests && zig build test -Dsuite=fuzz -Dfilter=fuzz_fw_npu --fuzz=10K -j1
+zig build host-tests -Dsuite=fuzz -Dfilter=fuzz_fw_npu --fuzz=10K -j1
 ```
 
 ### Monotonic Clock Budget Selftest
@@ -133,7 +133,7 @@ When `--fuzz` or a regression run uncovers a panic or safety failure:
 1. Minimize the crashing input and save it under
    `tests/fuzz/corpus/<target>/crash-<short-id>.bin`.
 2. Add the file to `tests/fuzz/corpus_seeds.zig` (or the target's embedded
-   corpus) so `zig build test -Dsuite=fuzz` reproduces the failure deterministically.
+   corpus) so `zig build host-tests -Dsuite=fuzz` reproduces the failure deterministically.
 3. Fix the underlying parser and confirm `bash scripts/checks/run_fuzz.sh --replay`
    passes green.
 4. Keep the minimized reproducer checked into `tests/fuzz/corpus/<target>/`

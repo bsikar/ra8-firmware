@@ -357,7 +357,6 @@ pub extern fn longstrip_tick(wt: [*c]longstrip_t) bool;
 pub extern fn longstrip_prefetch(wt: [*c]longstrip_t, depth: u16) ra8_err_t;
 pub extern fn longstrip_render(wt: [*c]longstrip_t, stats: [*c]longstrip_render_stats_t) ra8_err_t;
 pub extern fn longstrip_clip_band(dst_x: i32, dst_y: i32, src_w: u16, src_h: u16, view_w: u16, view_h: u16, out: [*c]longstrip_clip_rect_t) ra8_err_t;
-pub extern fn longstrip_sw_blit_rgb565(fb565: [*c]u16, fb_pitch_px: u16, view_w: u16, view_h: u16, pixels: [*c]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) ra8_err_t;
 pub extern fn longstrip_target_blit(target_ctx: ?*anyopaque, pixels: [*c]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) ra8_err_t;
 pub extern fn longstrip_target_fill(target: [*c]const longstrip_target_t, x: i32, y: i32, w: u16, h: u16, argb8888: u32) ra8_err_t;
 

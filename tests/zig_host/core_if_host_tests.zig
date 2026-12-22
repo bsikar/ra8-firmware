@@ -4,7 +4,8 @@
 //! Native Zig `core`, `if` (`*_ra8`), and `host` test suites ported from C.
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
 
@@ -24,7 +25,6 @@ const SuiteSpec = struct {
     name: []const u8,
     root_source: []const u8,
     headers: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
     extra_defines: []const MacroDef = &.{},
     link_mode: LinkMode = .core_hal,
 };
@@ -85,7 +85,6 @@ const specs = [_]SuiteSpec{
         .name = "test_ra8_io_stream_posix",
         .root_source = "core/tests/ra8_io_stream_posix_test.zig",
         .headers = "",
-        .extra_include_dirs = &.{ "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
     },
     .{
         .suite = "core",
@@ -167,7 +166,6 @@ const specs = [_]SuiteSpec{
         .name = "test_ra8p1_ereader_budget",
         .root_source = "core/tests/ra8p1_ereader_budget_test.zig",
         .headers = "",
-        .extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"},
     },
     .{
         .suite = "if",
@@ -210,10 +208,10 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
     const core_if_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/core_if_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/core_if_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -230,7 +228,7 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
             continue;
         }
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -243,10 +241,10 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
         }
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("soc_ra8", soc_ra8_mod);
-        test_mod.addImport("fw_mem", b.dependency("fw_mem", .{}).module("fw_mem"));
+        test_mod.addImport("fw_mem", workspace.dependency(b, "fw_mem", .{}).module("fw_mem"));
         test_mod.addImport("ra8_board_ra8p1", ctx.bundle.zig_archives.board_ra8p1_prefixed.root_module);
         const hal_ext_mod = b.createModule(.{
-            .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+            .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
         });

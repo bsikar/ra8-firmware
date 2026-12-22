@@ -64,11 +64,11 @@ pub const registry = [_]Component{
         .spdx = "Apache-2.0",
         .license_note = "Built from source at flash time onto the ESP32-C6; not linked into the RA8 firmware binary.",
         .upstream_commit = "949bb30612747a3bd9e402eda8d01fbfa1f8503e",
-        .modified = true,
+        .modified = false,
         .scope = "excluded",
         .extra_notes = &.{
-            "NOT vendored: coprocessor/esp32c6/build.sh fetches the pinned upstream commit at build time into the git-ignored coprocessor/esp32c6/esp-hosted-mcu/. The build recipe, reviewed CustomRpc patch, first-party media component, pins, and proven sdkconfig.defaults are the record; see coprocessor/esp32c6/README.md and docs/SOUP/esp-hosted.md.",
-            "Co-processor firmware: it runs on the ESP32-C6, not on the RA8D2, and is not part of the RA8 linked image -- hence scope=excluded. The image is pinned esp-hosted-mcu SOUP plus a reviewed first-party media component.",
+            "NOT vendored: coprocessor/esp32c6/build.sh fetches the pinned upstream commit at build time into the git-ignored coprocessor/esp32c6/esp-hosted-mcu/. The build recipe, pins, and proven sdkconfig.defaults are the record; the image is the unmodified pinned upstream (no patches, no first-party components); see coprocessor/esp32c6/README.md and docs/SOUP/esp-hosted.md.",
+            "Co-processor firmware: it runs on the ESP32-C6, not on the RA8D2, and is not part of the RA8 linked image -- hence scope=excluded. The image is the pinned esp-hosted-mcu upstream built unmodified.",
             "esp-idf toolchain pinned at v5.5.4; firmware version 2.12.11.",
         },
     },
@@ -89,7 +89,7 @@ pub const registry = [_]Component{
         .scope = "excluded",
         .extra_notes = &.{
             "NOT vendored: pinned as the `vela` dependency group in pyproject.toml and resolved by uv.lock; scripts/dev/setup_python.sh installs it into the git-ignored .venv and check_python_lock_policy.py holds the pin. Usage notes in tools/vela/README.md; qualification in docs/SOUP/vela.md.",
-            "Host build tool: it shapes a build input (the Ethos-U command stream) but is not part of the RA8 linked image -- hence scope=excluded. Recorded here so the SBOM-driven osv-scan issues a pkg:pypi query for the pin; PyPI is an OSV-supported ecosystem, so this purl resolves advisories today, unlike the pkg:github purls of the git-vendored C/C++ components.",
+            "Host build tool: it shapes a build input (the Ethos-U command stream) but is not part of the RA8 linked image -- hence scope=excluded. Recorded here so the SBOM-driven osv-scan issues a pkg:pypi query for the pin; PyPI is an OSV-supported ecosystem, so this purl resolves advisories today, unlike pkg:github purls, which OSV resolves only by commit range.",
         },
     },
     .{

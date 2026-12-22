@@ -48,8 +48,7 @@ belong to that leg alone.
 ## Build and run
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug io_blockdev_cache_demo.elf
+just zig::arm
 ```
 
 Nothing outside the SoC is needed: the medium is RAM and the only peripheral is
@@ -65,6 +64,6 @@ of the first leg that broke, and the run parks either way.
 
 ## Bench state
 
-`hw_pending`: compiled but not yet run on an EK-RA8D2, so there is no
+Not yet bench-validated: compiled but not yet run on an EK-RA8D2, so there is no
 `hil.conf`. Promote it to `hw_validated/hil` once a bench run shows the PASS
 line.

@@ -444,7 +444,7 @@ and delete the old path. There is no dual-version loader.
 ## See also
 
 - `libs/ra8_hal/src/internal/npu_loader.zig` -- format constants, validation, and turning a validated blob into an `ra8_npu_job_t`
-- `libs/ra8_hal/src/npu_loader_abi.zig` -- ABI boundary exports
+- `libs/ra8_hal/src/npu_loader.zig` -- ABI boundary exports
 - `tools/vela/src/vela_gen.py` -- the producing tool
 - @ref md_docs_2formats_2ROT1 -- the signed wrapper to use when a model must be
   authentic and not merely uncorrupted

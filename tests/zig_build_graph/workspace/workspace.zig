@@ -35,6 +35,7 @@ pub const Options = struct {
     enable_root_of_trust: ?bool = null,
     host_capture: ?bool = null,
     enable_test_hooks: ?bool = null,
+    posix_test: ?bool = null,
 };
 
 pub const BuildFn = *const fn (*PkgBuilder) void;

@@ -2,7 +2,7 @@
 
 > **Hard rule, no exceptions.** Zero AI attribution anywhere in this
 > codebase. The pre-commit gate
-> `scripts/checks/check_no_ai_attribution.py` enforces this STRICTLY.
+> the `scripts/git/commit-msg` hook (the former `check_no_ai_attribution.py` tree scan was retired) enforces this STRICTLY.
 
 This is a personal, hand-written firmware project. Every line of code,
 every test, every comment, every doc page is presented as the work of a
@@ -88,7 +88,7 @@ reason (i.e. "I just wanted to write Claude here" is not acceptable).
 
 ## How the gate works
 
-`scripts/checks/check_no_ai_attribution.py` walks every tracked file in
+the `scripts/git/commit-msg` hook (the former `check_no_ai_attribution.py` tree scan was retired) walks every tracked file in
 the repository, enumerated from `git ls-files` through the shared
 `first_party_paths` helper. The hand-written directory list this used to
 carry silently exempted `tools/`, `.github/`, `.devcontainer/`

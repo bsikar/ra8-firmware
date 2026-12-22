@@ -73,7 +73,6 @@ test "RA8FW-1474: nimble resolves to ra8_ble_host_runtime archive and headers" {
 
 test "RA8FW-1475: mbedtls resolves to fw_tls archives and headers" {
     try std.testing.expectEqualStrings("fw_tls_crypto", mw.mbedtls.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("fw_tls_client_api", mw.mbedtls.zig_archives[1].artifact);
 }
 
 test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {

@@ -89,15 +89,6 @@ pub fn build(b: *std.Build) void {
     root_mod.addImport("bundle_api", bundle_abi_mod);
     root_mod.addImport("reconcile_api", reconcile_abi_mod);
 
-    const library = b.addLibrary(.{
-        .name = "fw_update",
-        .linkage = .static,
-        .root_module = root_mod,
-    });
-    library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
-    library.root_module.pic = true;
-    b.installArtifact(library);
-
     const pipeline_test_mod = b.createModule(.{
         .root_source_file = b.path("tests/pipeline_test.zig"),
         .target = target,
@@ -119,7 +110,7 @@ pub fn build(b: *std.Build) void {
     reconcile_test_mod.addImport("reconcile", reconcile_mod);
     const reconcile_tests = b.addTest(.{ .root_module = reconcile_test_mod });
 
-    const test_step = b.step("test", "Run Zig and C fw_update tests");
+    const test_step = b.step("test", "Run Zig fw_update tests");
     test_step.dependOn(&b.addRunArtifact(pipeline_tests).step);
     test_step.dependOn(&b.addRunArtifact(bundle_tests).step);
     test_step.dependOn(&b.addRunArtifact(reconcile_tests).step);

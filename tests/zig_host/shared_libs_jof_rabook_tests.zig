@@ -5,15 +5,13 @@
 //! Matches the `-Dsuite=apps`, `-Dsuite=app_{jof,rabook_compile,rabook_import}`, `-Dsuite=fuzz`, and `-Dfilter=...` contract.
 
 const std = @import("std");
-const fs_glob = @import("fs_glob.zig");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
     name: []const u8,
     suite_name: []const u8,
     root_source_file: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
     needs_rabook_fixture: bool = false,
     is_fuzz: bool = false,
 };
@@ -110,7 +108,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
 
     const fix_mod = b.createModule(.{
-        .root_source_file = b.path("../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test_fixture.zig"),
+        .root_source_file = repo.path(b, "../apps/shared_libs/fw_rabook_compile/tests/rabook_compile_test_fixture.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -125,7 +123,7 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
 
         const za = ctx.bundle.zig_archives;
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source_file),
+            .root_source_file = repo.path(b, spec.root_source_file),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -142,8 +140,6 @@ pub fn wireJofAndRabookTests(b: *std.Build, ctx: special.SpecialContext) usize {
         mod.addImport("fw_rabook_compile", za.rabook_compile_mod);
         mod.addImport("fw_rabook_import", za.rabook_import_mod);
         mod.addImport("rabook_parity_fixtures", za.rabook_parity_fixtures_mod);
-        for (spec.extra_include_dirs) |inc| mod.addIncludePath(b.path(inc));
-        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
         if (spec.needs_rabook_fixture) mod.addImport("rabook_compile_test_fixture", fix_mod);
 
         const exe = b.addTest(.{ .name = spec.name, .root_module = mod });

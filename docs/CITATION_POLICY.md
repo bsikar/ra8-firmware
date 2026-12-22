@@ -17,7 +17,7 @@ Use the function or symbol name instead:
 - `ra8_dmac::priv_ra8_dmac_internal_mode_disables_dts`
 - `see priv_ra8_dmac_internal_mode_disables_dts in libs/ra8_hal/src/internal/dmac.zig`
 
-The `check_line_citations.py` gate that enforced this rule strictly at
+The line-citation gate that enforced this rule strictly at
 commit time was retired with the CI-era gates. The rule itself stands as
 policy: a new in-tree `<file>:<line>` reference inside a C/C++ comment,
 Markdown doc, or plain-text doc is a violation. The `// CITES-OK: <reason>`
@@ -35,7 +35,7 @@ spec without guessing. Acceptable forms:
 - `/* Datasheet R01DS0493EJ table 6.4 */`
 
 References to anything under `docs/reference/` (the committed PDFs),
-`libs/third_party/`, or `apps/shared_libs/third_party/` (SOUP) are exempt from
+or vendored third-party (SOUP) paths are exempt from
 rule 1 -- those line numbers belong to artifacts we do not edit.
 
 ## Per-line opt-out: `CITES-OK: <reason>`
@@ -55,6 +55,6 @@ exempt automatically.
 
 ## Tooling
 
-- Gate: `scripts/checks/check_line_citations.py` -- pre-commit
+- Gate: the retired `check_line_citations.py` -- pre-commit
   enforcement and a whole-tree scan on demand; retired with the CI-era
   gates, kept here as the rule the policy names.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Exercises `ra8_update_*`, `ra8_bundle_*`, and `ra8_reconcile_*` C ABI.
+//! Exercises the `fw_update_*`, `fw_bundle_*`, and `fw_reconcile_*` pointer-style session API.
 
 const std = @import("std");
 const err_mod = @import("err");

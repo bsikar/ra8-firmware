@@ -5,8 +5,7 @@ order, not an index: [`libs/README.md`](../libs/README.md) lists every library
 in the tree, and each package's `src/root.zig` exposes its pure-Zig API
 with inline `//!` / `///` doc comments.
 
-Third-party libraries are pinned packages in `build.zig.zon` (or vendored
-under `apps/shared_libs/third_party/`) and are documented as SOUP under [`docs/SOUP/`](SOUP/); they are not covered here.
+Third-party libraries are pinned packages in `build.zig.zon` and are documented as SOUP under [`docs/SOUP/`](SOUP/); they are not covered here.
 
 ## In-tree Zig module composition
 
@@ -61,7 +60,7 @@ declare an MPU layout as a static `ra8_mpu_cfg_t` table at
 init-time and have the helper program the regions in the right
 order, then enable the MPU.
 
-* Module: `libs/ra8_mpu/src/root.zig`
+* Module: `libs/ra8_mpu/src/mpu.zig`
 * Main entry points: `ra8_mpu_configure()`, `ra8_mpu_enable()`.
 
 ## ra8_nsc
@@ -80,7 +79,7 @@ the DMA descriptor rings, MAC bring-up, and the byte pump up to
 whatever IP stack sits above it. Stack-agnostic by design: the first-party
 pure-Zig TCP/IP stack in `libs/ra8_tcpip/` builds on it.
 
-* Module: `libs/ra8_net_pal/src/root.zig`
+* Module: `libs/ra8_net_pal/src/ra8_net_pal.zig`
 * Main entry points: `ra8_net_pal_init()`, `ra8_net_pal_set_mac_addr()`.
 
 ## ra8_usb_pal
@@ -90,7 +89,7 @@ controller choice, the MSTP / clock-gate dance, and per-endpoint
 software ring buffers behind a small stack-agnostic API. No USB stack is
 bound via `libs/ra8_usb_core/`, the first-party pure-Zig USB core.
 
-* Module: `libs/ra8_usb_pal/src/root.zig`
+* Module: `libs/ra8_usb_pal/src/ra8_usb_pal.zig`
 * Main entry points: `ra8_usb_pal_init()` / `_attach()`, then the
   per-endpoint `_ep_*` calls.
 
@@ -109,7 +108,7 @@ First-party pure-Zig PSA Crypto API implementation (key-import / sign /
 verify / AEAD encrypt+decrypt / random) returning `ra8_err_t`. Pairs with
 the secure-side key vault exposed through `ra8_nsc_key_vault`.
 
-* Module: `libs/fw_crypto/src/root.zig`
+* Module: `libs/fw_crypto/src/fw_crypto.zig`
 * Main entry points: `fw_crypto_init()`, `fw_psa_key_import()`,
   and the `fw_psa_aead_*` pair.
 
@@ -120,7 +119,7 @@ slot management against the dual-bank Octo-SPI flash layout, signed
 image verification (delegated to `fw_crypto`), and the secure-
 side commit veneer in `ra8_nsc_ota`.
 
-* Module: `libs/fw_ota/src/root.zig`
+* Module: `libs/fw_ota/src/fw_ota.zig`
 * Main entry points: `fw_ota_init()`,
   `fw_ota_check_for_update()`.
 
@@ -131,7 +130,7 @@ and monotonic-time callbacks. The production modem demo binds those callbacks
 to RA8 SCI transport; tests use in-memory fakes. The module owns the line
 buffer, response parser, and URC dispatcher.
 
-* Module: `libs/fw_modem_at/src/root.zig`
+* Module: `libs/fw_modem_at/src/modem_at.zig`
 * Main entry points: `fw_modem_at_init()`, `fw_modem_at_send_cmd()`,
   `fw_modem_at_poll()`.
 
@@ -151,7 +150,7 @@ so the codec is handed a bump allocator over a caller-supplied array
 that is emptied after every message -- which keeps the whole control
 plane inside NASA Power of 10 Rule 3.
 
-* Module: `libs/fw_c6link/src/root.zig`
+* Module: `libs/fw_c6link/src/fw_c6link.zig`
 * Main entry points: `fw_c6link_open()` and `fw_c6link_poll()` for the
   link itself, `fw_c6link_eth_send()` for the data plane, and the
   `fw_c6link_wifi_*` calls for station control.
@@ -174,7 +173,7 @@ EPUB (.epub) reader and chapter iterator. Walks the ZIP container
 through miniz, parses the OPF manifest + NCX spine, and hands
 chapter XHTML to `reflow` for layout.
 
-* Module: `apps/shared_libs/fw_epub/src/root.zig`
+* Module: `apps/shared_libs/fw_epub/src/epub_api.zig`
 * Main entry points: `epub_open()`, `epub_get_chapter_count()`,
   `epub_load_chapter()`.
 
@@ -196,7 +195,7 @@ Software 2D graphics primitives for the parallel TFT: framebuffer
 clear, pixel/line/rect/circle, bitmap blits, and bundled bitmap
 fonts. Sits on top of the GLCDC driver in `ra8_hal`.
 
-* Module: `libs/fw_gfx/src/root.zig`
+* Module: `libs/fw_gfx/src/fw_gfx.zig`
 * Main entry points: `fw_gfx_clear()`, `fw_gfx_line()`,
   `fw_gfx_text_out()`.
 
@@ -206,7 +205,7 @@ Resistive/capacitive touch-screen calibration utility. Runs the
 classic 3- or 5-point capture sequence, computes the affine
 transform, and applies it to live raw samples.
 
-* Module: `libs/fw_touch_cal/src/root.zig`
+* Module: `libs/fw_touch_cal/src/fw_touch_cal.zig`
 * Main entry points: `fw_touch_cal_run()`, `fw_touch_cal_apply()`.
 
 ## fw_power_profile
@@ -216,7 +215,7 @@ firmware so power-rail captures (Joulescope or J-Link energy probe)
 can be correlated to firmware activity. Trivially small, but used
 across most of the example apps.
 
-* Module: `libs/fw_power_profile/src/root.zig`
+* Module: `libs/fw_power_profile/src/fw_power_profile.zig`
 * Main entry points: `fw_power_profile_init()`,
   `fw_power_profile_mark_enter()`, `fw_power_profile_mark_exit()`.
 
@@ -227,6 +226,6 @@ registry so a hung thread starves the watchdog refresh and triggers
 a reset, instead of one healthy thread keeping the watchdog happy
 indefinitely. Falls back to a plain refresh path in non-RTOS apps.
 
-* Module: `libs/fw_wdt_supervisor/src/root.zig`
+* Module: `libs/fw_wdt_supervisor/src/fw_wdt_supervisor.zig`
 * Main entry points: `fw_wdt_supervisor_init()`,
   `fw_wdt_supervisor_register_thread()`, `fw_wdt_supervisor_checkin()`.

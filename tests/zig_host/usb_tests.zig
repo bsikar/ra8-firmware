@@ -4,6 +4,8 @@
 //! Native Zig `usb` test suites ported from C (`RA8FW-1570`, pure-Zig compat `RA8FW-1852`).
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -60,9 +62,9 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_hal_mocks_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -70,7 +72,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     host_hal_mocks_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const usb_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/usb_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/usb_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -79,7 +81,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     usb_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const hal_ext_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -89,7 +91,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         if (!special.matchesAnySuite(ctx, spec.name, &.{"usb"})) continue;
 
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -100,7 +102,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
-                .root_source_file = b.path(imp.path),
+                .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,

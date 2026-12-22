@@ -45,8 +45,6 @@ run name="":
         exit $?
     fi
 
-    "{{ just_executable() }}" tests::build
-
     if [ "${REGEX}" = "all" ] || [ "{{ name }}" = "all" ]; then
         "${RA8_ZIG:-zig}" build host-tests
         exit $?

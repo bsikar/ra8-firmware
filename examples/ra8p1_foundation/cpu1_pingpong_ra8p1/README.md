@@ -20,8 +20,7 @@ CPU1 links with `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld` (MRAM_CPU1
 0x020C_0000, 256K; SRAM_CPU1 0x2219_0000, 64K) and the M85 image keeps the
 dual-core 768K MRAM length.
 
-There is no CMakeLists.txt: `ra8_add_app()` cannot declare a Zig main, so this
-app exists only in the Zig build graph. `zig build arm` emits
+This is a Zig-entry app, so it exists only in the Zig build graph. `zig build arm` emits
 `cpu1_pingpong_ra8p1.elf` (with CPU1's image embedded) and
 `cpu1_pingpong_ra8p1_cpu1.elf`. There is no RA8P1 board on the bench, so it is
 checked in the emulator only.

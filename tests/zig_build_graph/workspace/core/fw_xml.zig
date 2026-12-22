@@ -1,8 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_xml` (both the bounded XML writer and strict XML pull
-//! reader as separate archive objects so callers link only what they use).
+//! Build graph for `fw_xml` (strict XML pull reader archive).
 
 const std = @import("std");
 const ws = @import("../workspace.zig");
@@ -25,44 +24,24 @@ pub fn build(pb: *ws.PkgBuilder) void {
     });
     xml_mod.addImport("fw_core", core_mod);
 
-    const reader_module = b.createModule(.{
+    const library_module = b.createModule(.{
         .root_source_file = pb.path("src/xml_reader.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
     });
-    reader_module.addImport("fw_core", core_mod);
-    const reader_obj = b.addObject(.{
-        .name = "xml_reader_abi",
-        .root_module = reader_module,
-    });
-
-    const library_module = b.createModule(.{
-        .root_source_file = pb.path("src/fw_xml_writer.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
+    library_module.addImport("fw_core", core_mod);
     const library = pb.addLibrary(.{
         .name = "fw_xml",
         .linkage = .static,
         .root_module = library_module,
     });
-    library_module.addObject(reader_obj);
     // A cortex-m image links with -lgcc -lm; compiler_rt's libm there is
     // soft-float and would shadow newlib's hard-float one (RA8FW-943).
     library.bundle_compiler_rt = library.root_module.resolved_target.?.result.os.tag != .freestanding;
     library.root_module.pic = true;
 
-    const test_step = pb.addStep("test", "Run Zig fw_xml writer and reader tests");
-
-    const writer_test_mod = b.createModule(.{
-        .root_source_file = pb.path("src/fw_xml_writer.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    const writer_tests = b.addTest(.{ .root_module = writer_test_mod });
-    test_step.dependOn(&b.addRunArtifact(writer_tests).step);
+    const test_step = pb.addStep("test", "Run Zig fw_xml reader tests");
 
     const reader_test_mod = b.createModule(.{
         .root_source_file = pb.path("src/xml_reader.zig"),

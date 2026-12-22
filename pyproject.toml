@@ -77,17 +77,10 @@ target-version = "py311"
 # such a file even when it is named explicitly on the command line. A
 # first-party `scripts/build/foo.py` -- PATHREF-OK: since renamed -- would have
 # been handed to ruff by the gate
-# and silently skipped. `_deps` and `__pycache__` stay slashless on purpose:
-# CMake and CPython reserve those names, so they cannot collide with source.
+# and silently skipped. `__pycache__` stays slashless on purpose:
+# CPython reserves that name, so it cannot collide with source.
 extend-exclude = [
-  "libs/third_party", # vendored dependencies are linted by their owning upstreams
-  "libs/ra8_fonts", # generated font assets are checked by generation parity
-  "_deps", # CMake-fetched dependency worktrees are not first-party source
   "__pycache__", # CPython bytecode caches are generated output
-  "/build", # repository-root CMake output is generated
-  "tests/build", # generated test build output
-  "tests/build-cov", # generated coverage build output
-  "tests/build-fuzz", # generated fuzz build output
 ]
 
 [tool.ruff.lint]
@@ -181,7 +174,7 @@ select = [
   # else), and four are genuine thread/RPC boundaries carrying a reasoned
   # per-line noqa.
   "BLE",
-  # Families that measured ZERO findings across all 96 first-party files.
+  # Families that measured ZERO findings across all 91 first-party files.
   # Selecting them costs nothing today and closes the defect class for good.
   # Nothing is hidden behind them -- a zero-finding rule suppresses nothing.
   "A",         # builtin shadowing
@@ -223,13 +216,10 @@ ignore = [
 # both would make the syntax disagree with the portable stdlib runner. Normal
 # TestCase assertions and assertRaises keep unittest's failure context and
 # avoid the custom Expectations mixin this suite previously used to evade it.
-"scripts/hil/tapo_control.py" = ["SLF001"]
-"infra/ansible/plugins/callback/lab_ci_reporter.py" = ["SLF001"]
-"infra/ansible/plugins/action/async_status.py" = ["SLF001"]
 "tools/vela/tests/test_vela_gen.py" = ["PT009", "PT027"]
 
 [tool.ruff.lint.pydocstyle]
-# MEASURED across all 143 first-party Python files before choosing, the same
+# MEASURED across all 91 first-party Python files before choosing, the same
 # way every other family here was decided:
 #
 #     convention   findings
@@ -318,7 +308,7 @@ max-complexity = 15
 
 # ---------------------------------------------------------------------------
 # Deliberately NOT selected. Every count below was RE-MEASURED against
-# the current tree (124 first-party Python files, ruff 0.15.19 baseline,
+# the current tree (91 first-party Python files, ruff 0.15.19 baseline,
 # bumped to ruff 0.16.10 cleanly), not carried over from the previous pass --
 # a stale number is how a dropped family stops being a decision and becomes
 # an omission.

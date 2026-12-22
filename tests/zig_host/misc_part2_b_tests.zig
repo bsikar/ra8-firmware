@@ -17,7 +17,6 @@ const specs_b = [_]part2a.MiscSpec{
     .{
         .name = "test_ra8_host",
         .root_source = "misc/tests/ra8_host_test.zig",
-        .extra_include_dirs = &.{ "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
         .is_host = true,
     },
     .{ .name = "test_ra8_imgdec", .root_source = "misc/tests/ra8_imgdec_test.zig" },

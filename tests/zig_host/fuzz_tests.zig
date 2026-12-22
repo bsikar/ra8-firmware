@@ -15,6 +15,8 @@
 //! Zig's native in-process coverage-guided fuzzer (`std.testing.fuzz`).
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special_tests = @import("special_tests.zig");
 
 const FuzzKind = enum {
@@ -83,9 +85,9 @@ const SharedMods = struct {
 };
 
 fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -93,7 +95,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const fuzz_bench_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fuzz_bench_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -101,7 +103,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     fuzz_bench_api_mod.addImport("host_common_api", host_common_api_mod);
 
     const fuzz_corpus_mod = b.createModule(.{
-        .root_source_file = b.path("fuzz/corpus_seeds.zig"),
+        .root_source_file = repo.path(b, "fuzz/corpus_seeds.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -124,12 +126,12 @@ fn attachNativeImports(
     return switch (spec.kind) {
         .core_hal_api => unreachable,
         .fw_tls_native => blk: {
-            test_mod.addImport("fw_tls", b.dependency("fw_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("fw_tls"));
+            test_mod.addImport("fw_tls", workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_tls"));
             break :blk false;
         },
         .ra8_tcpip_native => blk: {
             test_mod.addImport("ra8_tcpip", b.createModule(.{
-                .root_source_file = b.path("../libs/ra8_tcpip/src/root.zig"),
+                .root_source_file = repo.path(b, "../libs/ra8_tcpip/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -137,7 +139,7 @@ fn attachNativeImports(
         },
         .ra8_usb_core_native => blk: {
             test_mod.addImport("ra8_usb_core", b.createModule(.{
-                .root_source_file = b.path("../libs/ra8_usb_core/src/root.zig"),
+                .root_source_file = repo.path(b, "../libs/ra8_usb_core/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -153,7 +155,7 @@ fn attachNativeImports(
         },
         .fw_xz_native => blk: {
             test_mod.addImport("fw_xz", b.createModule(.{
-                .root_source_file = b.path("../apps/shared_libs/fw_xz/src/root.zig"),
+                .root_source_file = repo.path(b, "../apps/shared_libs/fw_xz/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -161,7 +163,7 @@ fn attachNativeImports(
         },
         .fw_webp_core_native => blk: {
             test_mod.addImport("fw_webp_core", b.createModule(.{
-                .root_source_file = b.path("../apps/shared_libs/fw_webp/src/core/root.zig"),
+                .root_source_file = repo.path(b, "../apps/shared_libs/fw_webp/src/core/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -169,14 +171,14 @@ fn attachNativeImports(
         },
         .fw_imgdec_codec_native => blk: {
             test_mod.addImport("fw_imgdec_codec", b.createModule(.{
-                .root_source_file = b.path("../libs/fw_imgdec/src/codec/root.zig"),
+                .root_source_file = repo.path(b, "../libs/fw_imgdec/src/codec/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
             break :blk false;
         },
         .fw_ttf_native => blk: {
-            test_mod.addImport("fw_ttf", b.dependency("fw_ttf", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("fw_ttf"));
+            test_mod.addImport("fw_ttf", workspace.dependency(b, "fw_ttf", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ttf"));
             break :blk false;
         },
         .fw_reflow_native => blk: {
@@ -188,7 +190,7 @@ fn attachNativeImports(
             break :blk true;
         },
         .ra8_wear_level_native => blk: {
-            test_mod.addImport("ra8_wear_level", b.dependency("ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("ra8_wear_level"));
+            test_mod.addImport("ra8_wear_level", workspace.dependency(b, "ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_wear_level"));
             break :blk false;
         },
         .fw_fs_native => blk: {
@@ -200,7 +202,7 @@ fn attachNativeImports(
             break :blk false;
         },
         .fw_npu_native => blk: {
-            test_mod.addImport("fw_npu", b.dependency("fw_npu", .{ .target = ctx.target, .optimize = ctx.c_optimize }).module("fw_npu"));
+            test_mod.addImport("fw_npu", workspace.dependency(b, "fw_npu", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_npu"));
             break :blk false;
         },
     };
@@ -214,7 +216,7 @@ fn wireOneSpec(
 ) void {
     const needs_core_hal = if (spec.kind == .core_hal_api) true else blk: {
         const tm = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -236,7 +238,7 @@ fn wireOneSpec(
     if (!needs_core_hal) return;
 
     const test_mod = b.createModule(.{
-        .root_source_file = b.path(spec.root_source),
+        .root_source_file = repo.path(b, spec.root_source),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -246,10 +248,10 @@ fn wireOneSpec(
     test_mod.addImport("soc_ra8", shared.soc_ra8);
     if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
         test_mod.addAnonymousImport("crash_glyf_oob", .{
-            .root_source_file = b.path("fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),
+            .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),
         });
         test_mod.addAnonymousImport("crash_arena_null", .{
-            .root_source_file = b.path("fuzz/corpus/fuzz_ra8_stbtt/crash-88158f714d4c18ef9f1740da25c4e8413512ae3d"),
+            .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-88158f714d4c18ef9f1740da25c4e8413512ae3d"),
         });
     }
 
