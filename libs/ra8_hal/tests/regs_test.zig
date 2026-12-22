@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Pure-Zig unit tests for `soc_ra8` register layouts, bases, bounds, and descriptors.
+//! Pure-Zig unit tests for `ra8_regs` register layouts, bases, bounds, and descriptors.
 
 const std = @import("std");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 test "every peripheral domain exposes non-empty declarations" {
     @setEvalBranchQuota(50000);

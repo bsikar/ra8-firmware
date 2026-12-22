@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig ABI, layout, and MMIO address contract test for `soc_ra8`.
+//! Pure-Zig ABI, layout, and MMIO address contract test for `ra8_regs`.
 //! Verifies every peripheral domain's extern register structs, parameterless
 //! MMIO pointers, and multi-argument MMIO address helpers without C headers.
 
 const std = @import("std");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 fn checkDomainContracts(comptime mod: type) !void {
     @setEvalBranchQuota(200000);
@@ -33,7 +33,7 @@ fn checkDomainContracts(comptime mod: type) !void {
     }
 }
 
-test "soc_ra8 extern structs and zero-arg MMIO pointers uphold ABI invariants" {
+test "ra8_regs extern structs and zero-arg MMIO pointers uphold ABI invariants" {
     @setEvalBranchQuota(500000);
     try checkDomainContracts(soc.common);
     inline for (.{

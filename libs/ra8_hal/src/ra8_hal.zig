@@ -5,6 +5,8 @@
 
 pub const Err = u16;
 
+pub const regs = @import("ra8_regs");
+
 pub const dmac = struct {
     const impl = @import("internal/dma.zig");
     pub const Config = impl.Config;

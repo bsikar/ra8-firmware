@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Freestanding Cortex-M85 compile smoke test for `soc_ra8`.
+//! Freestanding Cortex-M85 compile smoke test for `ra8_regs`.
 
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
-export fn soc_ra8_freestanding_smoke() callconv(.c) usize {
+export fn ra8_regs_freestanding_smoke() callconv(.c) usize {
     inline for (.{
         soc.common,
         soc.acmphs,
@@ -75,7 +75,7 @@ export fn soc_ra8_freestanding_smoke() callconv(.c) usize {
         soc.wdt,
     }) |mod| {
         const decls = @typeInfo(mod).@"struct".decl_names;
-        if (decls.len == 0) @compileError("empty soc_ra8 domain module");
+        if (decls.len == 0) @compileError("empty ra8_regs domain module");
     }
     const gpt0 = soc.gpt.ra8_gpt(0);
     const crc = soc.crc.ra8_crc();
