@@ -31,7 +31,7 @@ Running `just` prints the grouped target reference derived from the justfiles, s
 
 ## The emulator
 
-The emulator lives in [ra8-emulator](https://github.com/bsikar/ra8-emulator) and is pinned by commit SHA in `ci/ci-config.json` (resolved and cached automatically by `scripts/emu/resolve_emulator.sh`; set `RA8_EMULATOR` to a prebuilt binary or `RA8_EMULATOR_DIR` to a local checkout for co-development). It boots the unmodified cross-compiled `.elf` -- the same image that flashes to a board -- on an emulated Cortex-M over a modelled RA8 peripheral space, exposing the GLCDC framebuffer alongside live USB, UART, IRQ, touch, and Ethos-U55 NPU state. A browser workbench (`ra8_emulator serve` + `src/interfaces/gui/` in `bsikar/ra8-emulator`) provides an interactive time-travel debugger; booting, MMIO reporting, console capture, and frame dumps run headless from the CLI.
+The emulator lives in [ra8-emulator](https://github.com/bsikar/ra8-emulator) and is pinned by commit SHA in `ci/ci-config.json` (resolved and cached automatically by `scripts/emu/resolve_emulator.sh`; set `RA8_EMULATOR` to a prebuilt binary or `RA8_EMULATOR_DIR` to a local checkout for co-development). It boots the unmodified cross-compiled `.elf` -- the same image that flashes to a board -- on an emulated Cortex-M over a modelled RA8 peripheral space, exposing the GLCDC framebuffer alongside live USB, UART, IRQ, touch, and Ethos-U55 NPU state. Interactive debugging runs via GDB, DAP, or `ra8_emulator --debug` / `serve`; booting, MMIO reporting, console capture, and frame dumps run headless from the CLI.
 
 ## Hardware
 
@@ -49,7 +49,7 @@ Flashing and debugging physical hardware require the SEGGER J-Link tools (or Ope
 | Repository | Description |
 | :--- | :--- |
 | [`bsikar/ra8-firmware`](https://github.com/bsikar/ra8-firmware) | Pure-Zig bare-metal firmware for Renesas RA MCUs (`EK-RA8D2`, `FPB-RA8E1`, `FPB-RA4T1`, `RA8P1`): register-level HAL, first-party RTOS/USB/TCP-IP/BLE/TLS stacks, EIL & HIL |
-| [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) | Cortex-M85/M55/M33 emulator & time-travel debugger in Zig (Ethos-U55 NPU, GDB/DAP, Angular PWA workbench) |
+| [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) | Cortex-M85/M55/M33 emulator & time-travel debugger in Zig (Ethos-U55 NPU, GDB/DAP, WebSocket RPC) |
 | [`bsikar/ra8-ci`](https://github.com/bsikar/ra8-ci) | Self-hosted multi-tier GitHub Actions scale-set plane (Azure, GCP Spot, Proxmox, Hyper-V), shared Zig cache, telemetry dashboard & leased HIL bench |
 | [`bsikar/ra8-hardware`](https://github.com/bsikar/ra8-hardware) | Rev 1 RA8P1 e-reader & portable/desktop audiophile DAP hardware design (KiCad schematics, PCB, math checks & `ngspice` sims) |
 
