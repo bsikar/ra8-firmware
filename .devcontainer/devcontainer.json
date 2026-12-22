@@ -9,8 +9,6 @@
   "customizations": {
     "vscode": {
       "settings": {
-        "C_Cpp.intelliSenseEngine": "disabled",
-        "clangd.path": "/usr/bin/clangd-18",
         "files.trimTrailingWhitespace": true,
         "files.insertFinalNewline": true,
         "editor.formatOnSave": true,
@@ -19,7 +17,6 @@
         "terminal.integrated.fontFamily": "MesloLGS NF, Consolas, monospace"
       },
       "extensions": [
-        "llvm-vs-code-extensions.vscode-clangd",
         "ziglang.vscode-zig",
         "marus25.cortex-debug",
         "skellock.just",

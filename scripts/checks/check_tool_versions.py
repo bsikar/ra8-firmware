@@ -280,7 +280,6 @@ def build_specs() -> list[ToolSpec]:
     """
     text = _read_dockerfile()
     args = _dockerfile_args(text)
-    cf = _pkg_major(text, "clang-format", "clang-format")
     gc = _pkg_major(text, "gcc", "gcc")
     return [
         _spec(args, "just", "JUST_VERSION", MODE_EXACT),
@@ -289,13 +288,8 @@ def build_specs() -> list[ToolSpec]:
         _spec(args, "shfmt", "SHFMT_VERSION", MODE_EXACT),
         _python_spec("yamllint", "yamllint"),
         _spec(args, "hadolint", "HADOLINT_VERSION", MODE_EXACT),
-        # `go --version` is not a thing: the toolchain spells it `go version`.
-        ToolSpec("go", _arg(args, "GO_VERSION"), MODE_EXACT, "ARG GO_VERSION", ("version",)),
         # `zig --version` is not a thing: the toolchain spells it `zig version`.
         ToolSpec("zig", _arg(args, "ZIG_VERSION"), MODE_EXACT, "ARG ZIG_VERSION", ("version",)),
-        _spec(args, "rustc", "RUST_VERSION", MODE_EXACT),
-        _spec(args, "cargo", "RUST_VERSION", MODE_EXACT),
-        ToolSpec(f"clang-format-{cf}", cf, MODE_MAJOR, f"clang-format-{cf}"),
         # gcc-14 is the second host-tool compiler arm; the tools-build
         # gate resolves it by exact binary name, so pin its major like clang's.
         # `gcc-14 --version` prints a dotted "14.2.0"; `-dumpversion` prints a

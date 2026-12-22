@@ -3,9 +3,8 @@
 # yamllint configuration -- yamllint 1.38.0, the pin the lint-yaml gate, the
 # devcontainer image and the CI runners all install.
 #
-# Scope is the 10 first-party workflow / config YAML files. Vendored trees
-# (libs/third_party/, libs/fw_fonts/) are excluded by the gate's file list, not
-# here, so this config never has to know about SOUP.
+# Scope is the first-party workflow / config YAML files. The gate's file list,
+# not this config, decides which files are linted.
 
 ---
 extends: default

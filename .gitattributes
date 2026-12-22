@@ -1,10 +1,6 @@
 # Auto-detect text files and perform LF normalization
 * text=auto eol=lf
 # Source files
-*.c     text eol=lf diff=c
-*.h     text eol=lf diff=c
-*.cpp   text eol=lf diff=cpp
-*.hpp   text eol=lf diff=cpp
 *.s     text eol=lf
 *.S     text eol=lf
 # Build files
@@ -21,10 +17,8 @@ justfile       text eol=lf
 # Unified-diff payloads carry literal leading context markers, including a
 # single-space line for blank context. Their exact replay is validated offline.
 docs/sbom/patches/**/*.patch -whitespace
-coprocessor/**/patches/*.patch -whitespace
 # Binary files
 *.pdf binary
-infra/network/fortigate-bench.conf binary
 *.png binary
 *.jpg binary
 *.jpeg binary
@@ -43,8 +37,6 @@ infra/network/fortigate-bench.conf binary
 *.tmnt binary
 *.tvoc binary
 *.tslt binary
-libs/third_party/** -text
-apps/shared_libs/third_party/** -text
 # Fuzz corpus seeds: every byte (including CRLF in AT responses and
 # the raw frame bytes for ARP/IPv4) must be preserved verbatim or the
 # parsers under test see a different input than the seed generator

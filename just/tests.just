@@ -23,7 +23,7 @@ default:
     @echo "  just tests::usb            USB Device, Host, and Class drivers (CDC, MSC, HID)"
     @echo "  just tests::wireless       ESP32-C6 Wi-Fi, BLE, and Modem abstraction"
     @echo "  just tests::security       Security, Crypto, RSIP, and Key Vault"
-    @echo "  just tests::net            Networking, LwIP, and Ethernet"
+    @echo "  just tests::net            Networking and Ethernet"
     @echo "  just tests::alphabet_soup  Run the alphabet-soup test lane"
     @echo ""
     @echo "  just tests::shared         App-Level Shared Libraries (Portable)"

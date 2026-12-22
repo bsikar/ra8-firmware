@@ -26,7 +26,7 @@ default:
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
-    @echo "  just zig::gen-check         Run native Zig generator checks""
+    @echo "  just zig::gen-check         Run native Zig generator checks"
     @echo "  just zig::parity            Print the slice manifest"
     @echo "  just zig::txm-hello-m33        Build the hello-world ZMOD module for CPU1"
     @echo "  just zig::txm-tour-m33         Build the syscall-tour ZMOD module for CPU1"
@@ -35,7 +35,7 @@ default:
     @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
     @echo "  just zig::netxduo-host        Alias for tcpip-host (retained for compatibility)"
     @echo "  just zig::tools               Build and test every host app and developer tool"
-    @echo "  just zig::host-tests          Run the full host C/C++/fuzz test suite via tests/build.zig"
+    @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
     @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
     @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
@@ -128,7 +128,7 @@ txm-module-check: _zig
 # Build and test every host app and developer tool with a build.zig (RA8FW-1489).
 tools: _zig
     "${RA8_ZIG}" build tools
-# Run the full host C/C++/fuzz test suite via tests/build.zig (RA8FW-1486/1487).
+# Run the full host test suite via tests/build.zig (RA8FW-1486/1487).
 host-tests: _zig
     "${RA8_ZIG}" build host-tests
 # Run native Zig build checks (RA8FW-1497).
