@@ -16,8 +16,9 @@ implemented to retire vendored Eclipse ThreadX LevelX (`RA8FW-1611`).
   and runtime Bad-Block Table (`BadBlockTable`) with optional dual-slot BBT
   persistence, pluggable `EccHook` + built-in Hamming SEC-DED `SoftwareEcc`,
   read-disturb scrubbing, and dynamic + static wear-leveling.
-- **C ABI (`src/levelx_api.zig`):** Freestanding `libra8_wear_level.a` seam
-  compatible with `ra8_fs_backend`, `fw_cache_store`, and `fw_ftl`.
+- **Pointer-style handle API (`src/levelx_api.zig`):** `fw_lx_nor_*` / `fw_lx_nand_*`
+  Zig functions over caller-owned arenas (exercised by `tests/c_abi_test.zig`;
+  the unreferenced `libra8_wear_level.a` C-ABI archive was retired in RA8FW-1885).
 
 ## Verification
 

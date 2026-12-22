@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_arch_armv8m` (Armv8-M backend under `libs/fw_fw_arch_armv8m/`, RA8FW-300).
+//! Build graph for `fw_arch_armv8m` (Armv8-M backend under `libs/fw_arch_armv8m/`, RA8FW-300).
 //!
 //! Owns the CPU-core primitives extracted from `libs/fw_core/` (`ra8_scb`,
 //! `ra8_systick`, `ra8_exception`, `ra8_boot_entry`) and the Armv8-M
@@ -37,19 +37,6 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .target = target,
         .optimize = optimize,
     });
-    const fault_classify = b.createModule(.{
-        .root_source_file = pb.path("src/internal/fault_classify.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    fault_classify.addImport("fault_scb", fault_scb);
-
-    const nvic = b.createModule(.{
-        .root_source_file = pb.path("src/internal/nvic.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-
     const systick_reload = b.createModule(.{
         .root_source_file = pb.path("src/internal/systick/reload.zig"),
         .target = target,
@@ -60,17 +47,6 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .target = target,
         .optimize = optimize,
     });
-
-    const arch_unit = b.createModule(.{
-        .root_source_file = pb.path("src/arch.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    arch_unit.addImport("fault_classify", fault_classify);
-    arch_unit.addImport("fault_scb", fault_scb);
-    arch_unit.addImport("nvic", nvic);
-    arch_unit.addImport("systick_regs", systick_regs);
-    arch_unit.addImport("systick_reload", systick_reload);
 
     const scb_unit = b.createModule(.{
         .root_source_file = pb.path("src/scb.zig"),
@@ -104,7 +80,6 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
         .unwind_tables = unwind,
     });
-    root.addImport("arch_unit", arch_unit);
     root.addImport("scb_unit", scb_unit);
     root.addImport("systick_unit", systick_unit);
     root.addImport("exception_unit", exception_unit);
@@ -123,17 +98,6 @@ pub fn build(pb: *ws.PkgBuilder) void {
     }
 
     const test_step = pb.addStep("test", "Run Zig fw_arch_armv8m tests");
-
-    const arch_tests = b.createModule(.{
-        .root_source_file = pb.path("tests/arch_test.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    arch_tests.addImport("nvic", nvic);
-    arch_tests.addImport("fault_classify", fault_classify);
-    arch_tests.addImport("fault_scb", fault_scb);
-    arch_tests.addImport("arch_unit", arch_unit);
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = arch_tests })).step);
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = systick_reload })).step);
 

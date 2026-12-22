@@ -55,10 +55,6 @@ export fn priv_pick(speed: u8) ?*volatile anyopaque {
     return null;
 }
 
-export fn priv_mstp(speed: u8) u16 {
-    return core.mstpId(speed);
-}
-
 export fn priv_rmw16(reg: *volatile u16, set_mask: u16, clr_mask: u16) void {
     reg.* = (reg.* & ~clr_mask) | set_mask;
 }

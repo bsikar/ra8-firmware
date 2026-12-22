@@ -212,7 +212,7 @@ fn carveSlice(comptime T: type, arena: []u8, cursor: *usize, count: usize) Error
 }
 
 /// Compute the exact worst-case scratch/RAM arena bytes required for `fw_lx_nor_init`.
-pub export fn fw_lx_nor_required_arena_bytes(cfg_opt: ?*const CNorConfig) callconv(.c) usize {
+pub fn fw_lx_nor_required_arena_bytes(cfg_opt: ?*const CNorConfig) usize {
     const cfg = cfg_opt orelse return 0;
     const cache_n: usize = if (cfg.cache_entries == 0) 1 else cfg.cache_entries;
     const tb: usize = cfg.total_blocks;
@@ -227,7 +227,7 @@ pub export fn fw_lx_nor_required_arena_bytes(cfg_opt: ?*const CNorConfig) callco
 }
 
 /// Compute the exact worst-case scratch/RAM arena bytes required for `fw_lx_nand_init`.
-pub export fn fw_lx_nand_required_arena_bytes(cfg_opt: ?*const CNandConfig) callconv(.c) usize {
+pub fn fw_lx_nand_required_arena_bytes(cfg_opt: ?*const CNandConfig) usize {
     const cfg = cfg_opt orelse return 0;
     const tb: usize = cfg.total_blocks;
     var total: usize = 64; // alignment slack
@@ -241,13 +241,13 @@ pub export fn fw_lx_nand_required_arena_bytes(cfg_opt: ?*const CNandConfig) call
     return total;
 }
 
-pub export fn fw_lx_nor_init(
+pub fn fw_lx_nor_init(
     handle_opt: ?*CNorHandle,
     driver_opt: ?*const CNorDriver,
     cfg_opt: ?*const CNorConfig,
     arena_opt: ?[*]u8,
     arena_bytes: usize,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const c_drv = driver_opt orelse return @backingInt(Status.invalid_arg);
     const c_cfg = cfg_opt orelse return @backingInt(Status.invalid_arg);
@@ -294,32 +294,32 @@ pub export fn fw_lx_nor_init(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_format(handle_opt: ?*CNorHandle) callconv(.c) i32 {
+pub fn fw_lx_nor_format(handle_opt: ?*CNorHandle) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.format() catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_open(handle_opt: ?*CNorHandle) callconv(.c) i32 {
+pub fn fw_lx_nor_open(handle_opt: ?*CNorHandle) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.open() catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_close(handle_opt: ?*CNorHandle) callconv(.c) void {
+pub fn fw_lx_nor_close(handle_opt: ?*CNorHandle) void {
     const handle = handle_opt orelse return;
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.close();
 }
 
-pub export fn fw_lx_nor_read_sector(
+pub fn fw_lx_nor_read_sector(
     handle_opt: ?*CNorHandle,
     lba: u32,
     dst_opt: ?[*]u8,
     dst_len: u32,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const dst = dst_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -327,12 +327,12 @@ pub export fn fw_lx_nor_read_sector(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_write_sector(
+pub fn fw_lx_nor_write_sector(
     handle_opt: ?*CNorHandle,
     lba: u32,
     src_opt: ?[*]const u8,
     src_len: u32,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const src = src_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -340,14 +340,14 @@ pub export fn fw_lx_nor_write_sector(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_release_sector(handle_opt: ?*CNorHandle, lba: u32) callconv(.c) i32 {
+pub fn fw_lx_nor_release_sector(handle_opt: ?*CNorHandle, lba: u32) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.releaseSector(lba) catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nor_stats(handle_opt: ?*const CNorHandle, out_opt: ?*CWearStats) callconv(.c) i32 {
+pub fn fw_lx_nor_stats(handle_opt: ?*const CNorHandle, out_opt: ?*CWearStats) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const out = out_opt orelse return @backingInt(Status.invalid_arg);
     const box: *const NorHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -356,13 +356,13 @@ pub export fn fw_lx_nor_stats(handle_opt: ?*const CNorHandle, out_opt: ?*CWearSt
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_init(
+pub fn fw_lx_nand_init(
     handle_opt: ?*CNandHandle,
     driver_opt: ?*const CNandDriver,
     cfg_opt: ?*const CNandConfig,
     arena_opt: ?[*]u8,
     arena_bytes: usize,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const c_drv = driver_opt orelse return @backingInt(Status.invalid_arg);
     const c_cfg = cfg_opt orelse return @backingInt(Status.invalid_arg);
@@ -412,32 +412,32 @@ pub export fn fw_lx_nand_init(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_format(handle_opt: ?*CNandHandle) callconv(.c) i32 {
+pub fn fw_lx_nand_format(handle_opt: ?*CNandHandle) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.format() catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_open(handle_opt: ?*CNandHandle) callconv(.c) i32 {
+pub fn fw_lx_nand_open(handle_opt: ?*CNandHandle) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.open() catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_close(handle_opt: ?*CNandHandle) callconv(.c) void {
+pub fn fw_lx_nand_close(handle_opt: ?*CNandHandle) void {
     const handle = handle_opt orelse return;
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.close();
 }
 
-pub export fn fw_lx_nand_read_sector(
+pub fn fw_lx_nand_read_sector(
     handle_opt: ?*CNandHandle,
     lba: u64,
     dst_opt: ?[*]u8,
     dst_len: u32,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const dst = dst_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -445,12 +445,12 @@ pub export fn fw_lx_nand_read_sector(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_write_sector(
+pub fn fw_lx_nand_write_sector(
     handle_opt: ?*CNandHandle,
     lba: u64,
     src_opt: ?[*]const u8,
     src_len: u32,
-) callconv(.c) i32 {
+) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const src = src_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
@@ -458,21 +458,14 @@ pub export fn fw_lx_nand_write_sector(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_release_sector(handle_opt: ?*CNandHandle, lba: u64) callconv(.c) i32 {
-    const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
-    const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
-    box.store.releaseSector(lba) catch |e| return @backingInt(mapError(e));
-    return @backingInt(Status.ok);
-}
-
-pub export fn fw_lx_nand_release_block(handle_opt: ?*CNandHandle, logical_block: u32) callconv(.c) i32 {
+pub fn fw_lx_nand_release_block(handle_opt: ?*CNandHandle, logical_block: u32) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const box: *NandHandleBox = @ptrCast(@alignCast(&handle._opaque));
     box.store.releaseBlock(logical_block) catch |e| return @backingInt(mapError(e));
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_lx_nand_stats(handle_opt: ?*const CNandHandle, out_opt: ?*CWearStats) callconv(.c) i32 {
+pub fn fw_lx_nand_stats(handle_opt: ?*const CNandHandle, out_opt: ?*CWearStats) i32 {
     const handle = handle_opt orelse return @backingInt(Status.invalid_arg);
     const out = out_opt orelse return @backingInt(Status.invalid_arg);
     const box: *const NandHandleBox = @ptrCast(@alignCast(&handle._opaque));

@@ -29,42 +29,6 @@ const Hw = struct {
     }
 };
 
-export fn priv_pack_le(p: [*]const u8) u32 {
-    return rsip.packLe(p);
-}
-
-export fn priv_unpack_le(word: u32, p: [*]u8) void {
-    rsip.unpackLe(word, p);
-}
-
-export fn priv_handle_words_for(cmd: u32) u32 {
-    return rsip.handleWordsFor(cmd);
-}
-
-export fn priv_complete(done_mask: u32) u16 {
-    return rsip.complete(Hw{}, done_mask);
-}
-
-export fn priv_push_bytes_to_port(off: u16, in: [*]const u8, len: u32) void {
-    rsip.pushBytesToPort(Hw{}, off, in, len);
-}
-
-export fn priv_push_iv_lanes(base_off: u16, iv: [*]const u8, iv_len: u32) void {
-    rsip.pushIvLanes(Hw{}, base_off, iv, iv_len);
-}
-
-export fn priv_push_handle_body(handle: *const rsip.Handle) void {
-    rsip.pushHandleBody(Hw{}, handle);
-}
-
-export fn priv_load_handle(handle: ?*const rsip.Handle) void {
-    rsip.loadHandle(Hw{}, handle);
-}
-
-export fn priv_aes_alg_byte(alg: u32) u8 {
-    return rsip.aesAlgByte(alg);
-}
-
 export fn ra8_rsip_aes128_install_plain(key: ?[*]const u8, out: ?*rsip.Handle) u16 {
     return cipher.installPlain(Hw{}, guarded, rsip.oem_cmd_aes128, 16, key, out);
 }

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root module and archive entry for `libs/fw_update`.
+//! Root module for `libs/fw_update` (Zig API only; no static archive).
 
 pub const update = @import("update_api");
 pub const bundle = @import("bundle_api");

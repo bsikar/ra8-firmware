@@ -24,7 +24,6 @@ pub const mbedtls = Middleware{
     .link_objects = true,
     .zig_archives = &.{
         .{ .dep = "fw_tls", .artifact = "fw_tls_crypto" },
-        .{ .dep = "fw_tls", .artifact = "fw_tls_client_api" },
     },
 };
 

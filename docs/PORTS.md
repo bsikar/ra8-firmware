@@ -55,15 +55,15 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 | --- | --- | --- |
 | OSAL (`fw_os`) | `fw_os.zig` | `libs/fw_rtos/`, host stubs (`libs/if_stub/`) |
 | Clock / CGC | `internal/clock.zig`, `fw_if_clock.zig` | `libs/if_ra8_cgc/` |
-| DMA | `internal/dma.zig`, `fw_if_dma.zig` | `libs/if_ra8_dma/` |
+| DMA | `internal/dma.zig`, `fw_if_dma.zig` | _none (unwired adapter retired)_ |
 | Filesystem / VFS | `fw_if_fs.zig`, `internal/path.zig` | `libs/if_ra8_vfs/`, `libs/ra8_posix/` |
-| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/if_ra8_gpio/`, `libs/fw_board_rp2350/src/if_gpio.zig` |
-| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/if_ra8_i2c/`, `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_i2c.zig` |
+| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/fw_board_rp2350/src/if_gpio.zig` |
+| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_i2c.zig` |
 | PWM | `internal/pwm.zig`, `fw_if_pwm.zig` | `libs/if_ra8_gpt/` |
-| RNG | `internal/rng.zig`, `fw_if_rng.zig` | `libs/if_ra8_rng/` |
-| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/if_ra8_spi/`, `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_spi.zig` |
+| RNG | `internal/rng.zig`, `fw_if_rng.zig` | _none (unwired adapter retired)_ |
+| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_spi.zig` |
 | Timer | `internal/timer.zig`, `fw_if_timer.zig` | `libs/if_ra8_gpt/` |
-| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/if_ra8_uart/`, `libs/ra8_io/`, `libs/ra8_posix/`, `libs/fw_board_rp2350/src/if_uart.zig`, `libs/fw_board_rv32_virt/src/uart16550.zig` |
+| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/ra8_io/`, `libs/ra8_posix/`, `libs/fw_board_rp2350/src/if_uart.zig`, `libs/fw_board_rv32_virt/src/uart16550.zig` |
 | Blockdev / Flash | `blockdev.zig` | `libs/ra8_io/`, `libs/ra8_sdmmc_spi/`, `libs/ra8_wear_level/`, `libs/fw_board_rp2350/src/if_flash.zig` |
 | Display / framebuffer | `libs/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
 | Networking / USB / BLE | `libs/ra8_net_pal/`, `libs/ra8_usb_pal/`, `libs/ra8_ble_host/` | `libs/ra8_tcpip/`, `libs/ra8_usb_core/`, `libs/fw_c6link/` |

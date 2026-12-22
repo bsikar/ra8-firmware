@@ -74,23 +74,6 @@ pub fn build(b: *std.Build) void {
     compat_lib.link_data_sections = true;
     b.installArtifact(compat_lib);
 
-    const client_api_mod = b.createModule(.{
-        .root_source_file = b.path("src/internal/core/client_api.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    client_api_mod.addImport("fw_tls", tls_module);
-    const mbedtls_lib = b.addLibrary(.{
-        .name = "fw_tls_client_api",
-        .linkage = .static,
-        .root_module = client_api_mod,
-    });
-    mbedtls_lib.bundle_compiler_rt = !is_freestanding;
-    mbedtls_lib.link_function_sections = true;
-    mbedtls_lib.link_data_sections = true;
-    b.installArtifact(mbedtls_lib);
-
     const test_step = b.step("test", "Run consolidated Zig fw_tls unit, vector, and handshake tests");
     const root_tests = b.addTest(.{ .root_module = tls_module });
     test_step.dependOn(&b.addRunArtifact(root_tests).step);
@@ -137,7 +120,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     api_test_mod.addImport("crypto_api", crypto_api_mod);
-    api_test_mod.addImport("client_api", client_api_mod);
     const compat_test = b.addTest(.{ .root_module = api_test_mod });
     compat_test.root_module.linkLibrary(compat_lib);
     test_step.dependOn(&b.addRunArtifact(compat_test).step);

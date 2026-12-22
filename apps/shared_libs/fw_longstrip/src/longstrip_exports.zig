@@ -48,11 +48,6 @@ pub export fn longstrip_clip_band(dst_x: i32, dst_y: i32, src_w: u16, src_h: u16
     const out_ptr = out orelse return ls_h.k_ra8_err_null_ptr;
     return compositor.clipBand(dst_x, dst_y, src_w, src_h, view_w, view_h, out_ptr);
 }
-pub export fn longstrip_sw_blit_rgb565(fb565: ?[*]u16, fb_pitch_px: u16, view_w: u16, view_h: u16, pixels: ?[*]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) callconv(.c) ls_h.ra8_err_t {
-    const fb = fb565 orelse return ls_h.k_ra8_err_null_ptr;
-    const px = pixels orelse return ls_h.k_ra8_err_null_ptr;
-    return compositor.swBlitRgb565(fb, fb_pitch_px, view_w, view_h, px, src_w, src_h, bpp, dst_x, dst_y);
-}
 pub export fn longstrip_target_blit(target_ctx: ?*anyopaque, pixels: ?[*]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) callconv(.c) ls_h.ra8_err_t {
     const ctx = target_ctx orelse return ls_h.k_ra8_err_null_ptr;
     const px = pixels orelse return ls_h.k_ra8_err_null_ptr;

@@ -68,10 +68,6 @@ fn logErr(err: u16, msg: [*:0]const u8) u16 {
     return err;
 }
 
-export fn priv_ra8_eth_channel_to_port(channel: u8) u8 {
-    return eth.channelToPort(channel);
-}
-
 fn bringUpRmac(cfg: *const eth.Cfg) u16 {
     const rmac_port = eth.channelToPort(cfg.channel);
     const etha_port: u8 = if (cfg.channel == 0) 0 else 1;

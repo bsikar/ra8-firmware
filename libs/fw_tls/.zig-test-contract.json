@@ -34,7 +34,6 @@
     "src/internal/core/rsip_backend.zig",
     "src/internal/core/server.zig",
     "src/internal/core/sha256_compact.zig",
-    "src/internal/core/client_api.zig",
     "src/internal/core/wire.zig",
     "src/internal/core/x509.zig",
     "src/internal/core/x509_verify.zig",
