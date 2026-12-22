@@ -3,6 +3,9 @@
 //!
 //! HAL-based ESWM/COMA Ethernet media bring-up demo on EK-RA8D2.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_mstp_eswm: u16 = 542;
 const k_ra8_eth_mii_port_1: u8 = 1;
@@ -18,37 +21,12 @@ const msg_fail = "eth-hal: bringup FAIL\r\n";
 const msg_hw_fail = "eth-hal: hw_init_failed\r\n";
 const msg_crlf = "\r\n";
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_cgc_eswclk_init() u16;
-extern fn ra8_mstp_enable(id: u16) u16;
-extern fn ra8_eth_coma_bringup() u16;
-extern fn ra8_eth_rgmii_select(port: u8) u16;
-extern fn ra8_isr_globals_enable() void;
+const BringupOut = board.bringup.Rates;
 
 fn writeStr(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn writeU32Line(val_in: u32) void {
@@ -79,26 +57,26 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = k_ehb_baud };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }
 
 fn runOnce() u16 {
-    var rc = ra8_cgc_eswclk_init();
+    var rc = hal.abi.ra8_cgc_eswclk_init();
     writeStr(msg_eswclk);
     writeU32Line(rc);
     if (rc != k_ra8_ok) return rc;
 
-    rc = ra8_mstp_enable(k_ra8_mstp_eswm);
+    rc = hal.abi.ra8_mstp_enable(k_ra8_mstp_eswm);
     writeStr(msg_mstp);
     writeU32Line(rc);
     if (rc != k_ra8_ok) return rc;
 
-    rc = ra8_eth_coma_bringup();
+    rc = hal.abi.ra8_eth_coma_bringup();
     writeStr(msg_coma);
     writeU32Line(rc);
     if (rc != k_ra8_ok) return rc;
 
-    rc = ra8_eth_rgmii_select(k_ra8_eth_mii_port_1);
+    rc = hal.abi.ra8_eth_rgmii_select(k_ra8_eth_mii_port_1);
     writeStr(msg_rgmii);
     writeU32Line(rc);
     return rc;
@@ -106,7 +84,7 @@ fn runOnce() u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     writeStr(msg_boot);
 
     if (runOnce() != k_ra8_ok) {

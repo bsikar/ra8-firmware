@@ -2,6 +2,12 @@
 
 const std = @import("std");
 const drw_target = @import("ls_drw_target.zig");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
+const mem = @import("fw_mem");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_err_out_of_range: u32 = 3;
@@ -82,16 +88,9 @@ const k_ls_palette = [_]u32{
     0x800000, 0x808000, 0x000075, 0xA9A9A9,
 };
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 const GlcdcTiming = extern struct {
     h_active: u16 = 1024,
@@ -122,12 +121,7 @@ const DisplayFb = extern struct {
     pixfmt: u8 = 0,
 };
 
-const DisplayRect = extern struct {
-    x: u16 = 0,
-    y: u16 = 0,
-    w: u16 = 0,
-    h: u16 = 0,
-};
+const DisplayRect = display_pal.Rect;
 
 const GfxSurface = extern struct {
     pixels: ?*anyopaque,
@@ -288,98 +282,78 @@ comptime {
 extern const k_display_backend_lcd_ra8_glcdc: anyopaque;
 extern const fw_gfx_font_8x16: anyopaque;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_board_led_on(led: u8) u32;
-extern fn ra8_board_led_toggle(led: u8) u32;
-extern fn ra8_board_touch_open(cfg: *const BoardTouchCfg) u32;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return @intCast(board.bringup.run(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return @intCast(board.abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_on(led: u8) u32 {
+    return @intCast(board.leds.on(led));
+}
+inline fn ra8_board_led_toggle(led: u8) u32 {
+    return @intCast(board.leds.toggle(led));
+}
+inline fn ra8_board_touch_open(cfg: *const BoardTouchCfg) u32 {
+    return @intCast(board.abi.ra8_board_touch_open(cfg));
+}
 inline fn ra8_touch_read(out_points: [*]TouchPoint, max_count: u8, got_count: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_touch_read(out_points: [*]TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_touch_read(out_points, max_count, got_count));
+    return @intCast(hal.abi.ra8_touch_read(out_points, max_count, got_count));
 }
-extern fn ra8_board_sw_init(sw: u8) u32;
-extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u32;
+inline fn ra8_board_sw_init(sw: u8) u32 {
+    return @intCast(board.switches.init(sw));
+}
+inline fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u32 {
+    return @intCast(board.switches.read(sw, out_pressed));
+}
 inline fn ra8_sdramc_init() u32 {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+    return @intCast(hal.abi.ra8_sdramc_init());
 }
-extern fn ra8_delay_ms(ms: u32) void;
+inline fn ra8_delay_ms(ms: u32) void {
+    core.time.delayMs(ms);
+}
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_init(cfg, out_handle));
+    return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(@alignCast(out_handle))));
 }
 inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) u32 {
-    const Abi = struct {
-        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_get_framebuffer(d, out));
+    return @intCast(display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(out)));
 }
 inline fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) u32 {
-    const Abi = struct {
-        extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_flush(d, rect, hint));
+    return @intCast(display_pal.abi.display_flush(@ptrCast(@alignCast(d)), rect, hint));
 }
-extern fn display_full_rect(d: *const anyopaque) DisplayRect;
+inline fn display_full_rect(d: *const anyopaque) DisplayRect {
+    return display_pal.abi.display_full_rect(@ptrCast(@alignCast(d)));
+}
 inline fn fw_gfx_init_surface(s: *const GfxSurface) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init_surface(s));
+    return @intCast(gfx.abi.fw_gfx_init_surface(s));
 }
 inline fn fw_gfx_reset_clip() u32 {
-    const Abi = struct {
-        extern fn fw_gfx_reset_clip() callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_reset_clip());
+    return @intCast(gfx.abi.fw_gfx_reset_clip());
 }
 inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+    return @intCast(gfx.abi.fw_gfx_text_out(x, y, str, font, fg, bg));
 }
 inline fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_text_size(str, font, out_w, out_h));
+    return @intCast(gfx.abi.fw_gfx_text_size(str, font, out_w, out_h));
 }
 fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) u32 {
-    const Abi = struct {
-        extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.jof_memstore_pread(ctx, offset, buf, len, got));
+    const f = @extern(*const fn (ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) u16, .{ .name = "jof_memstore_pread" });
+    return @intCast(f(ctx, offset, buf, len, got));
 }
 inline fn fw_tile_cache_init(tc: *TileCache, cfg: *const TileCacheCfg) u32 {
-    const Abi = struct {
-        extern fn fw_tile_cache_init(tc: *TileCache, cfg: *const TileCacheCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_tile_cache_init(tc, cfg));
+    return @intCast(mem.abi.fw_tile_cache_init(tc, @ptrCast(cfg)));
 }
 inline fn longstrip_open(wt: *Longstrip, cfg: *const LongstripCfg) u32 {
-    const Abi = struct {
-        extern fn longstrip_open(wt: *Longstrip, cfg: *const LongstripCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.longstrip_open(wt, cfg));
+    const f = @extern(*const fn (wt: *Longstrip, cfg: *const LongstripCfg) callconv(.c) u16, .{ .name = "longstrip_open" });
+    return @intCast(f(wt, cfg));
 }
 inline fn longstrip_scroll_by(wt: *Longstrip, delta: i32) u32 {
-    const Abi = struct {
-        extern fn longstrip_scroll_by(wt: *Longstrip, delta: i32) callconv(.c) u16;
-    };
-    return @intCast(Abi.longstrip_scroll_by(wt, delta));
+    const f = @extern(*const fn (wt: *Longstrip, delta: i32) callconv(.c) u16, .{ .name = "longstrip_scroll_by" });
+    return @intCast(f(wt, delta));
 }
 inline fn longstrip_render(wt: *Longstrip, stats: *LongstripRenderStats) u32 {
-    const Abi = struct {
-        extern fn longstrip_render(wt: *Longstrip, stats: *LongstripRenderStats) callconv(.c) u16;
-    };
-    return @intCast(Abi.longstrip_render(wt, stats));
+    const f = @extern(*const fn (wt: *Longstrip, stats: *LongstripRenderStats) callconv(.c) u16, .{ .name = "longstrip_render" });
+    return @intCast(f(wt, stats));
 }
 extern fn longstrip_target_blit(
     target_ctx: ?*anyopaque,

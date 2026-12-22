@@ -3,6 +3,13 @@
 //!
 //! Demonstration of per-panel gray-level tone LUT calibration on EK-RA8D2.
 
+const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
+
 const k_ra8_board_led_blue: u8 = 0;
 const k_display_pixfmt_rgb565: u8 = 0;
 const k_tone_fb_w: u16 = 1024;
@@ -27,72 +34,27 @@ const GlcdcTiming = extern struct {
     v_sync: u16 = 3,
 };
 
-const DisplayBackendIface = opaque {};
-const DisplayHandle = opaque {};
+const DisplayBackendIface = display_pal.BackendIface;
+const DisplayHandle = display_pal.Handle;
 const GfxFont = opaque {};
 
-const DisplayCfg = extern struct {
-    iface: *const DisplayBackendIface,
-    framebuffer: ?*anyopaque = null,
-    framebuffer_bytes: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pixfmt: u8 = 0,
-    panel_timing: ?*const anyopaque = null,
-};
+const DisplayCfg = display_pal.Config;
 
-const DisplayFb = extern struct {
-    pixels: ?*anyopaque = null,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    stride_bytes: u32 = 0,
-    pixfmt: u8 = 0,
-};
+const DisplayFb = display_pal.Fb;
 
 const ToneLut = extern struct {
     level_gray8: [16]u8 = .{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 };
 
-const ToneMap = extern struct {
-    level: [256]u8 = @splat(0),
-    up_threshold: [256]u16 = @splat(0),
-};
+const ToneMap = gfx.ToneMap;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
 extern const fw_gfx_font_8x16: GfxFont;
 extern const k_ra8_gfx_tone_lut_nominal: ToneLut;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_sdramc_init() u16;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*DisplayHandle) u16;
-extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) u16;
 const GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
@@ -100,8 +62,6 @@ const GfxSurface = extern struct {
     stride_bytes: u32 = 0,
     fmt: u8 = 0,
 };
-
-extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
 
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
@@ -118,14 +78,8 @@ fn display_bind_gfx(fb: *const DisplayFb) u16 {
         .stride_bytes = fb.stride_bytes,
         .fmt = gfx_fmt,
     };
-    return fw_gfx_init_surface(&surface);
+    return gfx.abi.fw_gfx_init_surface(&surface);
 }
-extern fn fw_gfx_clear(color: u32) u16;
-extern fn fw_gfx_tone_prepare(lut: *const ToneLut, out: *ToneMap) u16;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) u16;
-extern fn fw_gfx_blit_gray8_dither_tone(map: *const ToneMap, src: [*]const u8, w: i32, h: i32, dx: i32, dy: i32) u16;
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) u16;
-extern fn ra8_delay_ms(ms: u32) void;
 
 const s_panel_timing = GlcdcTiming{};
 var s_framebuffer: [@as(usize, k_tone_fb_h) * @as(usize, k_tone_fb_w)]u16 align(64) linksection(".sdram_data") = undefined;
@@ -138,13 +92,13 @@ const k_calibrated_s_curve = ToneLut{
     .level_gray8 = .{ 0, 8, 18, 32, 50, 72, 98, 128, 158, 184, 206, 224, 238, 248, 252, 255 },
 };
 
-var s_map_nominal: ToneMap = .{};
-var s_map_calibrated: ToneMap = .{};
+var s_map_nominal: ToneMap = std.mem.zeroes(ToneMap);
+var s_map_calibrated: ToneMap = std.mem.zeroes(ToneMap);
 
 fn bringupClocks() void {
     const bringup_cfg = BringupCfg{ .console_baud = 115_200 };
     var bringup_out = BringupOut{};
-    _ = ra8_board_bringup(&bringup_cfg, &bringup_out);
+    _ = board.bringup.run(&bringup_cfg, &bringup_out);
 }
 
 fn bringupDisplay() void {
@@ -157,12 +111,12 @@ fn bringupDisplay() void {
         .pixfmt = k_display_pixfmt_rgb565,
         .panel_timing = @ptrCast(&s_panel_timing),
     };
-    ra8_delay_ms(k_tone_settle_ms);
-    _ = ra8_sdramc_init();
-    _ = display_init(&cfg, &s_display);
-    if (s_display) |d| _ = display_get_framebuffer(d, &s_fb);
+    core.time.delayMs(k_tone_settle_ms);
+    _ = hal.abi.ra8_sdramc_init();
+    _ = display_pal.abi.display_init(&cfg, &s_display);
+    if (s_display) |d| _ = display_pal.abi.display_get_framebuffer(d, &s_fb);
     _ = display_bind_gfx(&s_fb);
-    _ = fw_gfx_clear(k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_clear(k_tone_paper_argb);
 }
 
 fn renderToneDemo() void {
@@ -175,21 +129,21 @@ fn renderToneDemo() void {
         }
     }
 
-    _ = fw_gfx_tone_prepare(&k_ra8_gfx_tone_lut_nominal, &s_map_nominal);
-    _ = fw_gfx_tone_prepare(&k_calibrated_s_curve, &s_map_calibrated);
+    _ = gfx.abi.fw_gfx_tone_prepare(&k_ra8_gfx_tone_lut_nominal, &s_map_nominal);
+    _ = gfx.abi.fw_gfx_tone_prepare(&k_calibrated_s_curve, &s_map_calibrated);
 
-    _ = fw_gfx_text_out(40, 22, "Panel Gray-Level Tone LUT Calibration", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
-    _ = fw_gfx_text_out(40, 44, "Per-panel glass response calibration with blue-noise dither quantisation", &fw_gfx_font_8x16, k_tone_sub_argb, k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_text_out(40, 22, "Panel Gray-Level Tone LUT Calibration", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_text_out(40, 44, "Per-panel glass response calibration with blue-noise dither quantisation", &fw_gfx_font_8x16, k_tone_sub_argb, k_tone_paper_argb);
 
-    _ = fw_gfx_text_out(40, 80, "[1] Nominal Even Palette (Linear: level n * 17)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
-    _ = fw_gfx_blit_gray8_dither_tone(&s_map_nominal, &s_gradient_ramp, k_tone_ramp_w, k_tone_ramp_h, 40, 102);
-    _ = fw_gfx_rect(39, 101, @intCast(k_tone_ramp_w + 2), @intCast(k_tone_ramp_h + 2), k_tone_edge_argb, false);
+    _ = gfx.abi.fw_gfx_text_out(40, 80, "[1] Nominal Even Palette (Linear: level n * 17)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_blit_gray8_dither_tone(&s_map_nominal, &s_gradient_ramp, k_tone_ramp_w, k_tone_ramp_h, 40, 102);
+    _ = gfx.abi.fw_gfx_rect(39, 101, @intCast(k_tone_ramp_w + 2), @intCast(k_tone_ramp_h + 2), k_tone_edge_argb, false);
 
-    _ = fw_gfx_text_out(40, 178, "[2] Calibrated Glass S-Curve LUT (Per-Panel Tone Mapping)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
-    _ = fw_gfx_blit_gray8_dither_tone(&s_map_calibrated, &s_gradient_ramp, k_tone_ramp_w, k_tone_ramp_h, 40, 200);
-    _ = fw_gfx_rect(39, 199, @intCast(k_tone_ramp_w + 2), @intCast(k_tone_ramp_h + 2), k_tone_edge_argb, false);
+    _ = gfx.abi.fw_gfx_text_out(40, 178, "[2] Calibrated Glass S-Curve LUT (Per-Panel Tone Mapping)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_blit_gray8_dither_tone(&s_map_calibrated, &s_gradient_ramp, k_tone_ramp_w, k_tone_ramp_h, 40, 200);
+    _ = gfx.abi.fw_gfx_rect(39, 199, @intCast(k_tone_ramp_w + 2), @intCast(k_tone_ramp_h + 2), k_tone_edge_argb, false);
 
-    _ = fw_gfx_text_out(40, 276, "[3] 16 Discrete Panel Steps: Nominal (Top) vs Calibrated (Bottom)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
+    _ = gfx.abi.fw_gfx_text_out(40, 276, "[3] 16 Discrete Panel Steps: Nominal (Top) vs Calibrated (Bottom)", &fw_gfx_font_8x16, k_tone_ink_argb, k_tone_paper_argb);
 
     const patch_w: i32 = 48;
     var i: usize = 0;
@@ -197,22 +151,22 @@ fn renderToneDemo() void {
         const px = 40 + @as(i32, @intCast(i)) * patch_w;
         const nom_g: u32 = k_ra8_gfx_tone_lut_nominal.level_gray8[i];
         const nom_c: u32 = 0xFF00_0000 | (nom_g << 16) | (nom_g << 8) | nom_g;
-        _ = fw_gfx_rect(px, 298, patch_w, 24, nom_c, true);
-        _ = fw_gfx_rect(px, 298, patch_w, 24, k_tone_edge_argb, false);
+        _ = gfx.abi.fw_gfx_rect(px, 298, patch_w, 24, nom_c, true);
+        _ = gfx.abi.fw_gfx_rect(px, 298, patch_w, 24, k_tone_edge_argb, false);
 
         const cal_g: u32 = k_calibrated_s_curve.level_gray8[i];
         const cal_c: u32 = 0xFF00_0000 | (cal_g << 16) | (cal_g << 8) | cal_g;
-        _ = fw_gfx_rect(px, 326, patch_w, 24, cal_c, true);
-        _ = fw_gfx_rect(px, 326, patch_w, 24, k_tone_edge_argb, false);
+        _ = gfx.abi.fw_gfx_rect(px, 326, patch_w, 24, cal_c, true);
+        _ = gfx.abi.fw_gfx_rect(px, 326, patch_w, 24, k_tone_edge_argb, false);
     }
 
-    _ = fw_gfx_rect(40, 375, @intCast(k_tone_ramp_w), 42, 0xFFEB_F5EE, true);
-    _ = fw_gfx_rect(40, 375, @intCast(k_tone_ramp_w), 42, 0xFF2E_7D32, false);
-    _ = fw_gfx_text_out(56, 388, "PASS: 16-knot LUT strictly monotonic & unbiased blue-noise dither verified", &fw_gfx_font_8x16, 0xFF1B_5E20, 0xFFEB_F5EE);
+    _ = gfx.abi.fw_gfx_rect(40, 375, @intCast(k_tone_ramp_w), 42, 0xFFEB_F5EE, true);
+    _ = gfx.abi.fw_gfx_rect(40, 375, @intCast(k_tone_ramp_w), 42, 0xFF2E_7D32, false);
+    _ = gfx.abi.fw_gfx_text_out(56, 388, "PASS: 16-knot LUT strictly monotonic & unbiased blue-noise dither verified", &fw_gfx_font_8x16, 0xFF1B_5E20, 0xFFEB_F5EE);
 
-    _ = ra8_board_led_on(k_ra8_board_led_blue);
+    _ = board.leds.on(k_ra8_board_led_blue);
     const msg = "gfx-tone-lut-demo: lut=strictly_monotonic PASS\r\n";
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 pub fn main() void {
@@ -221,6 +175,6 @@ pub fn main() void {
     renderToneDemo();
 
     while (true) {
-        ra8_delay_ms(k_tone_frame_ms);
+        core.time.delayMs(k_tone_frame_ms);
     }
 }

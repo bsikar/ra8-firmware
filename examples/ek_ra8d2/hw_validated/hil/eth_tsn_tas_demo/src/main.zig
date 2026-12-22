@@ -3,6 +3,11 @@
 
 //! TSN scheduled-traffic demo: 802.1Qbv time-aware + 802.1Qav credit shaper.
 
+const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_tsn_baud: u32 = 115200;
 const k_tsn_period_ms: u32 = 1000;
 const k_tsn_win_units: u32 = 125000;
@@ -45,88 +50,21 @@ const k_ra8_etha_opc_operation: u8 = 3;
 const k_ra8_etha_ops_reset: u8 = 0;
 const k_ra8_etha_ops_operation: u8 = 3;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const EthGptpCfg = extern struct {
-    clk_hz: u32 = 0,
-};
+const EthGptpCfg = hal.eth.gptp.Cfg;
 
-const EthaConfig = extern struct {
-    initial_mode: u8 = 0,
-    eaeie0_mask: u32 = 0,
-    eaeie1_mask: u32 = 0,
-    eaeie2_mask: u32 = 0,
-};
+const EthaConfig = hal.etha.Config;
 
-const EthaStatus = extern struct {
-    ops: u8 = 0,
-    eaeis0: u32 = 0,
-    eaeis1: u32 = 0,
-    eaeis2: u32 = 0,
-    tas_cycle: u32 = 0,
-};
+const EthaStatus = hal.etha.Status;
 
-const EthaCbsParam = extern struct {
-    increment: u32 = 0,
-    upper_lim: u32 = 0,
-};
+const EthaCbsParam = hal.etha.CbsParam;
 
-const EthaTasEntry = extern struct {
-    gate_time_ns: u32 = 0,
-    gate_open: bool = false,
-};
+const EthaTasEntry = hal.etha.TasEntry;
 
-const EthaTasQueue = extern struct {
-    entries: ?[*]const EthaTasEntry = null,
-    count: u16 = 0,
-};
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_cgc_eswclk_init() callconv(.c) u16;
-extern fn ra8_cgc_eswclk_hz(out_hz: *u32) callconv(.c) u16;
-extern fn ra8_mstp_enable(periph: u16) callconv(.c) u16;
-extern fn ra8_eth_coma_bringup() callconv(.c) u16;
-extern fn ra8_eth_gptp_init(cfg: *const EthGptpCfg) callconv(.c) u16;
-extern fn ra8_eth_gptp_timer_enable(timer: u8) callconv(.c) u16;
-extern fn ra8_eth_gptp_get_time(timer: u8, out_sec: *u64, out_nsec: *u32) callconv(.c) u16;
-extern fn ra8_etha_init(port: u8, cfg: *const EthaConfig) callconv(.c) u16;
-extern fn ra8_etha_set_mode(port: u8, mode: u8) callconv(.c) u16;
-extern fn ra8_etha_get_status(port: u8, out: *EthaStatus) callconv(.c) u16;
-extern fn ra8_etha_configure_cbs(port: u8, tc: u8, enable: u8, param: *const EthaCbsParam) callconv(.c) u16;
-extern fn ra8_etha_get_cbs_state(port: u8, tc: u8, enabled: *u8, gate_open: *u8, oper: *EthaCbsParam) callconv(.c) u16;
-extern fn ra8_etha_set_tas_schedule(port: u8, queues: [*]const EthaTasQueue, init_gate_states: u8, cycle_time_ns: u32, start_time: u64) callconv(.c) u16;
-extern fn ra8_etha_tas_ram_reset(port: u8) callconv(.c) u16;
-extern fn ra8_etha_read_tas_entry(port: u8, address: u8, out: *EthaTasEntry) callconv(.c) u16;
-extern fn ra8_etha_enable_tas(port: u8, enable: u8) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_time_ms() callconv(.c) u32;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const EthaTasQueue = hal.etha.TasQueue;
 
 const k_tsn_tas_prefix = "tsn: tas_entries=";
 const k_tsn_cbs_prefix = "tsn: cbs_en=";
@@ -154,7 +92,7 @@ fn tsnPanicHalt() noreturn {
 
 fn tsnWrite(bytes: []const u8) void {
     if (bytes.len == 0) return;
-    _ = ra8_board_uart_console_write(bytes.ptr, bytes.len);
+    _ = board.console.write(bytes);
 }
 
 fn tsnWriteU32(val: u32) void {
@@ -264,19 +202,19 @@ fn tsnCheckTimeBase() bool {
     var nsec1: u32 = 0;
     var ok = true;
 
-    const ms0 = ra8_time_ms();
-    const t0_err = ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec0, &nsec0);
+    const ms0 = core.time.ms();
+    const t0_err = hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec0, &nsec0);
     if (t0_err != k_ra8_ok) {
         tsnFailErr("gptp_get_time", t0_err);
         ok = false;
     }
-    ra8_delay_ms(k_tsn_gptp_window_ms);
-    const t1_err = ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1);
+    core.time.delayMs(k_tsn_gptp_window_ms);
+    const t1_err = hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1);
     if (t1_err != k_ra8_ok) {
         tsnFailErr("gptp_get_time", t1_err);
         ok = false;
     }
-    const elapsed_ms = ra8_time_ms() -% ms0;
+    const elapsed_ms = core.time.ms() -% ms0;
     const ns0 = tsnFlattenNs(sec0, nsec0);
     const ns1 = tsnFlattenNs(sec1, nsec1);
     const advance_ns: u64 = if (ns1 > ns0) (ns1 - ns0) else 0;
@@ -307,8 +245,8 @@ fn tsnCheckTimeBase() bool {
 }
 
 fn tsnTasEntryMatches(index: u8, want: *const EthaTasEntry) bool {
-    var got = EthaTasEntry{};
-    const err = ra8_etha_read_tas_entry(k_ra8_etha_port_0, index, &got);
+    var got = std.mem.zeroes(EthaTasEntry);
+    const err = hal.etha.ra8_etha_read_tas_entry(k_ra8_etha_port_0, index, &got);
     const same = (err == k_ra8_ok) and (got.gate_time_ns == want.gate_time_ns) and (got.gate_open == want.gate_open);
     if (!same) {
         tsnFailEntry(index, err, &got, want);
@@ -322,16 +260,16 @@ fn tsnProgramTas() bool {
         .{ .gate_time_ns = k_tsn_win_units, .gate_open = true },
         .{ .gate_time_ns = k_tsn_win_units, .gate_open = false },
     };
-    var queues: [k_ra8_etha_tc_count]EthaTasQueue = @splat(.{});
+    var queues: [k_ra8_etha_tc_count]EthaTasQueue = std.mem.zeroes([k_ra8_etha_tc_count]EthaTasQueue);
     queues[k_ra8_etha_tc_7].entries = &entries;
     queues[k_ra8_etha_tc_7].count = @intCast(k_tsn_gate_entries);
 
-    const reset_err = ra8_etha_tas_ram_reset(k_ra8_etha_port_0);
+    const reset_err = hal.etha.ra8_etha_tas_ram_reset(k_ra8_etha_port_0);
     if (reset_err != k_ra8_ok) {
         tsnFailErr("tas_ram_reset", reset_err);
         ok = false;
     }
-    const sched_err = ra8_etha_set_tas_schedule(
+    const sched_err = hal.etha.ra8_etha_set_tas_schedule(
         k_ra8_etha_port_0,
         &queues,
         k_tsn_gate_ptp_only,
@@ -347,7 +285,7 @@ fn tsnProgramTas() bool {
             ok = false;
         }
     }
-    const enable_err = ra8_etha_enable_tas(k_ra8_etha_port_0, 1);
+    const enable_err = hal.etha.ra8_etha_enable_tas(k_ra8_etha_port_0, 1);
     if (enable_err != k_ra8_ok) {
         tsnFailErr("enable_tas", enable_err);
         ok = false;
@@ -360,8 +298,8 @@ fn tsnProgramTas() bool {
 
 fn tsnWaitOps(target: u8) u16 {
     for (0..k_tsn_mode_poll_max) |_| {
-        var sts = EthaStatus{};
-        const err = ra8_etha_get_status(k_ra8_etha_port_0, &sts);
+        var sts = std.mem.zeroes(EthaStatus);
+        const err = hal.etha.ra8_etha_get_status(k_ra8_etha_port_0, &sts);
         if (err != k_ra8_ok) return err;
         if (sts.ops == target) return k_ra8_ok;
     }
@@ -369,11 +307,11 @@ fn tsnWaitOps(target: u8) u16 {
 }
 
 fn tsnEnterConfig() bool {
-    var err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
-    if (err == k_ra8_ok) err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_reset);
+    var err = hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
+    if (err == k_ra8_ok) err = hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_reset);
     if (err == k_ra8_ok) err = tsnWaitOps(k_ra8_etha_ops_reset);
-    if (err == k_ra8_ok) err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
-    if (err == k_ra8_ok) err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_config);
+    if (err == k_ra8_ok) err = hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
+    if (err == k_ra8_ok) err = hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_config);
     if (err != k_ra8_ok) {
         tsnFailErr("enter_config", err);
         return false;
@@ -382,7 +320,7 @@ fn tsnEnterConfig() bool {
 }
 
 fn tsnEnterOperation() bool {
-    var err = ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_operation);
+    var err = hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_operation);
     if (err == k_ra8_ok) err = tsnWaitOps(k_ra8_etha_ops_operation);
     if (err != k_ra8_ok) {
         tsnFailErr("enter_operation", err);
@@ -397,15 +335,15 @@ fn tsnProgramCbs() bool {
         .increment = k_tsn_cbs_increment,
         .upper_lim = k_tsn_cbs_upper_lim,
     };
-    const cfg_err = ra8_etha_configure_cbs(k_ra8_etha_port_0, k_ra8_etha_tc_2, 1, &param);
+    const cfg_err = hal.etha.ra8_etha_configure_cbs(k_ra8_etha_port_0, k_ra8_etha_tc_2, 1, &param);
     if (cfg_err != k_ra8_ok) {
         tsnFailErr("configure_cbs", cfg_err);
         ok = false;
     }
     var enabled: u8 = 0;
     var gate_open: u8 = 0;
-    var oper = EthaCbsParam{};
-    const st_err = ra8_etha_get_cbs_state(k_ra8_etha_port_0, k_ra8_etha_tc_2, &enabled, &gate_open, &oper);
+    var oper = std.mem.zeroes(EthaCbsParam);
+    const st_err = hal.etha.ra8_etha_get_cbs_state(k_ra8_etha_port_0, k_ra8_etha_tc_2, &enabled, &gate_open, &oper);
     if (st_err != k_ra8_ok) {
         tsnFailErr("get_cbs_state", st_err);
         ok = false;
@@ -425,9 +363,9 @@ fn tsnProgramCbs() bool {
 
 fn tsnLogStatus() bool {
     var ok = true;
-    var sts = EthaStatus{};
+    var sts = std.mem.zeroes(EthaStatus);
     for (0..k_tsn_mode_poll_max) |_| {
-        const err = ra8_etha_get_status(k_ra8_etha_port_0, &sts);
+        const err = hal.etha.ra8_etha_get_status(k_ra8_etha_port_0, &sts);
         if (err != k_ra8_ok) {
             tsnFailErr("get_status", err);
             ok = false;
@@ -462,24 +400,24 @@ fn tsnSetupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) tsnPanicHalt();
-    if (ra8_cgc_eswclk_init() != k_ra8_ok) tsnPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) tsnPanicHalt();
+    if (hal.abi.ra8_cgc_eswclk_init() != k_ra8_ok) tsnPanicHalt();
 }
 
 fn tsnArmTimeBase() u16 {
     var eswclk_hz: u32 = 0;
-    const hz_err = ra8_cgc_eswclk_hz(&eswclk_hz);
+    const hz_err = hal.abi.ra8_cgc_eswclk_hz(&eswclk_hz);
     if (hz_err != k_ra8_ok) return hz_err;
     const cfg = EthGptpCfg{ .clk_hz = eswclk_hz };
-    const init_err = ra8_eth_gptp_init(&cfg);
+    const init_err = hal.eth.gptp.ra8_eth_gptp_init(&cfg);
     if (init_err != k_ra8_ok) return init_err;
-    return ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
+    return hal.eth.gptp.ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
 }
 
 fn tsnArm() u16 {
-    const mstp_err = ra8_mstp_enable(k_ra8_mstp_eswm);
+    const mstp_err = hal.abi.ra8_mstp_enable(k_ra8_mstp_eswm);
     if (mstp_err != k_ra8_ok) return mstp_err;
-    const coma_err = ra8_eth_coma_bringup();
+    const coma_err = hal.abi.ra8_eth_coma_bringup();
     if (coma_err != k_ra8_ok) return coma_err;
     const gptp_err = tsnArmTimeBase();
     if (gptp_err != k_ra8_ok) return gptp_err;
@@ -489,22 +427,22 @@ fn tsnArm() u16 {
         .eaeie1_mask = 0,
         .eaeie2_mask = 0,
     };
-    const etha_err = ra8_etha_init(k_ra8_etha_port_0, &cfg);
+    const etha_err = hal.etha.ra8_etha_init(k_ra8_etha_port_0, &cfg);
     if (etha_err != k_ra8_ok) return etha_err;
-    return ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
+    return hal.etha.ra8_etha_set_mode(k_ra8_etha_port_0, k_ra8_etha_opc_disable);
 }
 
 pub fn main() void {
     tsnSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     if (tsnArm() != k_ra8_ok) tsnPanicHalt();
 
     while (true) {
         const healthy = tsnRunCycle();
         tsnWrite(if (healthy) k_tsn_verdict_pass else k_tsn_verdict_fail);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        ra8_delay_ms(k_tsn_period_ms);
+        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        core.time.delayMs(k_tsn_period_ms);
     }
     tsnPanicHalt();
 }

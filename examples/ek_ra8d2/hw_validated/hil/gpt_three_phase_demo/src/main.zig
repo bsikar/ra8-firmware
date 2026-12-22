@@ -3,6 +3,10 @@
 //!
 //! GPT three-phase complementary PWM HIL demo for EK-RA8D2.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
@@ -19,16 +23,9 @@ const k_gpt_3p_demo_ch_u: u8 = 0;
 const k_gpt_3p_demo_ch_v: u8 = 1;
 const k_gpt_3p_demo_ch_w: u8 = 2;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 const ThreePhaseCfg = extern struct {
     channels: [3]u8 = .{ 0, 0, 0 },
@@ -40,22 +37,8 @@ const ThreePhaseCfg = extern struct {
     initial_duty_w: u32 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
 extern fn ra8_gpt_three_phase_open(cfg: *const ThreePhaseCfg) u16;
 extern fn ra8_gpt_three_phase_set_duty(u_duty: u32, v_duty: u32, w_duty: u32) u16;
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_delay_ms(ms: u32) void;
 
 export var g_gpt_three_phase_match: u32 = 0;
 export var g_gpt_three_phase_mismatch: u32 = 0;
@@ -67,7 +50,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }
 
 fn arm() u16 {
@@ -85,7 +68,7 @@ fn arm() u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     if (arm() != k_ra8_ok) panicHalt();
 
@@ -98,12 +81,12 @@ pub fn main() void {
         if (ra8_gpt_three_phase_set_duty(u_duty, v_duty, w_duty) == k_ra8_ok) {
             const p: *volatile u32 = &g_gpt_three_phase_match;
             p.* += 1;
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(k_ra8_board_led1);
         } else {
             const mp: *volatile u32 = &g_gpt_three_phase_mismatch;
             mp.* += 1;
         }
         duty_offset = (duty_offset + k_gpt_duty_advance) & period;
-        ra8_delay_ms(k_gpt_3p_demo_step_ms);
+        core.time.delayMs(k_gpt_3p_demo_step_ms);
     }
 }

@@ -4,6 +4,11 @@
 //! On-silicon HIL: EPUB2 NCX + EPUB3 nav TOC parsing + fallback on SD.
 
 const fixture = @import("fixture.zig");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fs = @import("fw_fs");
+const sdmmc_spi = @import("ra8_sdmmc_spi");
 
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
@@ -45,31 +50,20 @@ const k_etoc_path_ncx: [*:0]const u8 = "TOCNCX.EPB";
 const k_etoc_path_nav: [*:0]const u8 = "TOCNAV.EPB";
 const k_etoc_path_bad: [*:0]const u8 = "TOCBAD.EPB";
 
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-const ra8_board_bringup_out_t = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const ra8_board_bringup_cfg_t = board.bringup.Cfg;
+const ra8_board_bringup_out_t = board.bringup.Rates;
 const fw_clock_module_t = extern struct { kind: u8, index: u8 };
-const ra8_sci_spi_cfg_t = extern struct { baud_hz: u32, pclk_hz: u32, mode: u8, lsb_first: bool };
+const ra8_sci_spi_cfg_t = hal.sci_spi.Cfg;
 const ra8_sdmmc_spi_transport_t = extern struct {
     set_clock: ?*const fn (?*anyopaque, u32) callconv(.c) ra8_err_t,
     cs: ?*const fn (?*anyopaque, bool) callconv(.c) ra8_err_t,
     xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) ra8_err_t,
     ctx: ?*anyopaque,
 };
-const ra8_fs_backend_t = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const ra8_fs_format_opts_t = extern struct {
-    type: u8 = 0,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
-const ra8_fs_mount_t = opaque {};
-const ra8_fs_file_t = opaque {};
+const ra8_fs_backend_t = fs.Backend;
+const ra8_fs_format_opts_t = fs.FormatOpts;
+const ra8_fs_mount_t = fs.Mount;
+const ra8_fs_file_t = fs.File;
 const epub_stream_fs_ctx_t = extern struct { file: ?*ra8_fs_file_t = null };
 const epub_book_t = extern struct { raw: [233424]u8 align(8) = @splat(0) };
 const epub_toc_entry_t = extern struct {
@@ -83,42 +77,7 @@ comptime {
     if (@sizeOf(epub_book_t) != 233424) @compileError("epub_book_t");
 }
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_board_clock() callconv(.c) *const anyopaque;
 extern fn fw_clock_rate_for(clk: *const anyopaque, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
-inline fn ra8_board_pmod2_spi_bus_init() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pmod2_spi_bus_init());
-}
-inline fn ra8_board_pmod2_spi_cs_set(asserted: bool) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pmod2_spi_cs_set(asserted));
-}
-inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
-}
-extern fn ra8_sci_spi_init(channel: u8, cfg: *const ra8_sci_spi_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_sci_spi_set_clock(channel: u8, hz: u32, pclk_hz: u32) callconv(.c) ra8_err_t;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) ra8_err_t;
-extern fn ra8_sdmmc_spi_init(transport: *const ra8_sdmmc_spi_transport_t) callconv(.c) ra8_err_t;
-extern fn ra8_sdmmc_spi_bind_fs_backend(out: *ra8_fs_backend_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_mount: *?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_open(mount: *ra8_fs_mount_t, path: [*:0]const u8, mode: c_int, out_file: *?*ra8_fs_file_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_close(file: *ra8_fs_file_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_write_file(mount: *ra8_fs_mount_t, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) ra8_err_t;
 extern fn epub_open_streamed_fs(mount: *ra8_fs_mount_t, path: [*:0]const u8, io: *epub_stream_fs_ctx_t, out_book: *epub_book_t) callconv(.c) ra8_err_t;
 extern fn epub_close_streamed_fs(io: *epub_stream_fs_ctx_t, book: *epub_book_t) callconv(.c) ra8_err_t;
 extern fn epub_get_toc_kind(book: *const epub_book_t, out_kind: *u8) callconv(.c) ra8_err_t;
@@ -126,9 +85,6 @@ extern fn epub_get_toc_count(book: *const epub_book_t, out_count: *u16) callconv
 extern fn epub_get_toc_entry(book: *const epub_book_t, index: u16, out_entry: *epub_toc_entry_t) callconv(.c) ra8_err_t;
 extern fn epub_toc_entry_to_chapter(book: *const epub_book_t, index: u16, out_chap: *u16) callconv(.c) ra8_err_t;
 extern fn epub_get_chapter_count(book: *const epub_book_t, out_count: *u16) callconv(.c) ra8_err_t;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 pub export var g_etoc_err: u32 = 0;
 pub export var g_etoc_ncx_kind: u32 = 0;
@@ -167,7 +123,7 @@ fn readVol(ptr: *const u32) u32 {
 }
 
 fn etocPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn etocFail(err: u32, msg: []const u8) noreturn {
@@ -199,15 +155,15 @@ fn etocTitleCrc(title: []const u8) u32 {
 
 fn etocSpiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) ra8_err_t {
     const pclka_ptr: *const u32 = @ptrCast(@alignCast(ctx.?));
-    return ra8_sci_spi_set_clock(k_etoc_spi_chan, hz, pclka_ptr.*);
+    return hal.abi.ra8_sci_spi_set_clock(k_etoc_spi_chan, hz, pclka_ptr.*);
 }
 
 fn etocSpiCs(_: ?*anyopaque, asserted: bool) callconv(.c) ra8_err_t {
-    return ra8_board_pmod2_spi_cs_set(asserted);
+    return board.pins.pmod2SpiCsSet(asserted);
 }
 
 fn etocSpiXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
-    return ra8_sci_spi_xfer(k_etoc_spi_chan, tx, rx, len);
+    return hal.abi.ra8_sci_spi_xfer(k_etoc_spi_chan, tx, rx, len);
 }
 
 fn etocSetupOrHalt(out_pclka_hz: *u32) void {
@@ -218,21 +174,21 @@ fn etocSetupOrHalt(out_pclka_hz: *u32) void {
         .kind = k_fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_pmod2,
     };
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok or
-        fw_clock_rate_for(ra8_board_clock(), spi_module, &pclka_hz) != k_ra8_ok)
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok or
+        fw_clock_rate_for(board.clock.handle(), spi_module, &pclka_hz) != k_ra8_ok)
     {
         etocFail(k_etoc_err_init, k_msg_finit);
     }
-    if (ra8_board_pmod2_spi_bus_init() != k_ra8_ok) {
+    if (board.pins.pmod2SpiInit() != k_ra8_ok) {
         etocFail(k_etoc_err_init, k_msg_finit);
     }
     const spi_cfg: ra8_sci_spi_cfg_t = .{
         .baud_hz = k_ra8_sdmmc_spi_clock_init_hz,
         .pclk_hz = pclka_hz,
-        .mode = k_ra8_spi_mode_0,
+        .mode = .cpol0_cpha0,
         .lsb_first = false,
     };
-    if (ra8_sci_spi_init(k_etoc_spi_chan, &spi_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_sci_spi_init(k_etoc_spi_chan, &spi_cfg) != k_ra8_ok) {
         etocFail(k_etoc_err_init, k_msg_finit);
     }
     out_pclka_hz.* = pclka_hz;
@@ -245,24 +201,24 @@ fn etocInitCardOrHalt(pclka_hz: *u32) void {
         .xfer = etocSpiXfer,
         .ctx = pclka_hz,
     };
-    if (ra8_sdmmc_spi_init(&transport) != k_ra8_ok) {
+    if (sdmmc_spi.abi.ra8_sdmmc_spi_init(&transport) != k_ra8_ok) {
         etocFail(k_etoc_err_card, k_msg_fcard);
     }
     etocPrint(k_msg_cardok);
 }
 
 fn etocMountOrHalt() *ra8_fs_mount_t {
-    if (ra8_sdmmc_spi_bind_fs_backend(&s_backend) != k_ra8_ok) {
+    if (sdmmc_spi.abi.ra8_sdmmc_spi_bind_fs_backend(&s_backend) != k_ra8_ok) {
         etocFail(k_etoc_err_mount, k_msg_fmount);
     }
     var mount: ?*ra8_fs_mount_t = null;
-    if (ra8_fs_mount(&s_backend, &mount) != k_ra8_ok) {
+    if (fs.abi.ra8_fs_mount(&s_backend, &mount) != k_ra8_ok) {
         const opts: ra8_fs_format_opts_t = .{
             .type = k_ra8_fs_type_fat32,
             .label = "RATOC",
         };
-        if (ra8_fs_format(&s_backend, &opts) != k_ra8_ok or
-            ra8_fs_mount(&s_backend, &mount) != k_ra8_ok)
+        if (fs.abi.ra8_fs_format(&s_backend, &opts) != k_ra8_ok or
+            fs.abi.ra8_fs_mount(&s_backend, &mount) != k_ra8_ok)
         {
             etocFail(k_etoc_err_mount, k_msg_fmount);
         }
@@ -272,11 +228,11 @@ fn etocMountOrHalt() *ra8_fs_mount_t {
 
 fn etocWriteIfAbsent(mount: *ra8_fs_mount_t, path: [*:0]const u8, data: []const u8) void {
     var file: ?*ra8_fs_file_t = null;
-    if (ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
-        if (file) |f| _ = ra8_fs_close(f);
+    if (fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
+        if (file) |f| _ = fs.abi.ra8_fs_close(f);
         return;
     }
-    if (ra8_fs_write_file(mount, path, data.ptr, @intCast(data.len)) != k_ra8_ok) {
+    if (fs.abi.ra8_fs_write_file(mount, path, data.ptr, @intCast(data.len)) != k_ra8_ok) {
         etocFail(k_etoc_err_prov, k_msg_fprov);
     }
 }
@@ -363,8 +319,8 @@ fn etocCheckBad(mount: *ra8_fs_mount_t) void {
 pub fn main() void {
     var pclka_hz: u32 = 0;
     etocSetupOrHalt(&pclka_hz);
-    ra8_isr_globals_enable();
-    ra8_log_init();
+    hal.isr.enableGlobals();
+    core.log.init();
     etocPrint(k_msg_boot);
 
     etocInitCardOrHalt(&pclka_hz);
@@ -380,7 +336,7 @@ pub fn main() void {
     etocPrint(k_msg_ok);
 
     while (true) {
-        ra8_delay_ms(k_etoc_frame_ms);
+        core.time.delayMs(k_etoc_frame_ms);
         writeVol(&g_etoc_heartbeat, readVol(&g_etoc_heartbeat) + 1);
     }
 }

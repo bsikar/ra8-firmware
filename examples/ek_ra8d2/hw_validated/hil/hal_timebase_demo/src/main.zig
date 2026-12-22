@@ -3,6 +3,10 @@
 
 //! HAL SysTick + DWT timebase demo for EK-RA8D2 (SCI8 @ 115200).
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_demo_baud: u32 = 115200;
 const k_demo_period_ms: u32 = 1000;
 const k_demo_tick_hz: u32 = 1000;
@@ -15,42 +19,15 @@ const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_systick_clk_cpu: u8 = 1;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
 extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: *u32) callconv(.c) u16;
 extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) u16;
 extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 
 fn demoPanicHalt() noreturn {
     while (true) {
@@ -60,7 +37,7 @@ fn demoPanicHalt() noreturn {
 
 fn demoEmit(data: []const u8) void {
     if (data.len == 0) return;
-    _ = ra8_board_uart_console_write(data.ptr, data.len);
+    _ = board.console.write(data);
 }
 
 fn demoEmitU32(value_in: u32) void {
@@ -89,7 +66,7 @@ fn demoSetupOrHalt(out_cpuclk_hz: *u32) void {
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         demoPanicHalt();
     }
     const cpuclk0_hz = bringup_out.cpuclk0_hz;
@@ -116,7 +93,7 @@ fn demoEmitMeasurement(cpuclk_hz: u32) void {
     if (cycles_per_us == 0) cycles_per_us = 1;
 
     ra8_dwt_cyccnt_reset();
-    ra8_delay_ms(k_demo_period_ms);
+    core.time.delayMs(k_demo_period_ms);
     const cycles = ra8_dwt_cyccnt_read();
     const micros = cycles / cycles_per_us;
 
@@ -132,11 +109,11 @@ fn demoEmitMeasurement(cpuclk_hz: u32) void {
 pub fn main() void {
     var cpuclk0_hz: u32 = 0;
     demoSetupOrHalt(&cpuclk0_hz);
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     while (true) {
         demoEmitMeasurement(cpuclk0_hz);
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) {
+        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) {
             break;
         }
     }

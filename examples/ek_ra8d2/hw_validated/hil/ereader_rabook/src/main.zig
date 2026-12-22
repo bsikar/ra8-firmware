@@ -3,6 +3,10 @@
 const std = @import("std");
 const abi = @import("reflow_api.zig");
 const rabook = @import("rabook_fixture.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
+
 extern const k_ahem_ttf: u8;
 extern const k_ahem_ttf_len: u32;
 extern const k_rabook_gray8_fixture: u8;
@@ -72,39 +76,7 @@ comptime {
     if (@sizeOf(BookImage) != 24) @compileError("BookImage size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u32;
-inline fn ra8_sdramc_init() u32 {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
-}
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_isr_globals_enable() void;
-inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
-}
-inline fn fw_gfx_clear(color: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_clear(color));
-}
-inline fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_blit_gray8(src, w, h, dst_x, dst_y));
-}
-inline fn book_validate(base: *const anyopaque, size: usize) u32 {
-    const Abi = struct {
-        extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.book_validate(base, size));
-}
+extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u32;
 extern fn book_chapter_to_xhtml(
     base: *const anyopaque,
     chapter_idx: u32,
@@ -148,7 +120,7 @@ fn bookImageData(base: [*]const u8, img: *const BookImage) [*]const u8 {
 }
 
 fn print(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn panicHalt(msg: []const u8) noreturn {
@@ -202,7 +174,7 @@ fn renderAll(out_hash: *u32) u32 {
     _ = reflow_get_page_count(&s_engine, &pages);
     var hsh: u32 = k_erb_fnv_offset;
     for (0..pages) |p| {
-        _ = fw_gfx_clear(k_erb_bg);
+        _ = gfx.abi.fw_gfx_clear(k_erb_bg);
         _ = reflow_render_page(&s_engine, @intCast(p), &s_framebuffer);
         hsh = hashFb(hsh);
     }
@@ -267,8 +239,8 @@ fn renderImage() void {
         panicHalt("ereader-rabook-hil: FAIL book\r\n");
     }
 
-    _ = fw_gfx_clear(k_erb_bg);
-    _ = fw_gfx_blit_gray8(px, im.width, im.height, 0, 0);
+    _ = gfx.abi.fw_gfx_clear(k_erb_bg);
+    _ = gfx.abi.fw_gfx_blit_gray8(px, im.width, im.height, 0, 0);
 
     print(" img ");
     printUint(im.width);
@@ -280,13 +252,13 @@ fn renderImage() void {
 pub fn main() void {
     const bringup_cfg: abi.BringupCfg = .{ .console_baud = k_erb_uart_baud };
     var bringup_out: abi.BringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt("ereader-rabook-hil: FAIL init\r\n");
     }
-    if (ra8_sdramc_init() != k_ra8_ok) {
+    if (hal.abi.ra8_sdramc_init() != k_ra8_ok) {
         panicHalt("ereader-rabook-hil: FAIL init\r\n");
     }
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     print("ereader-rabook-hil: boot\r\n");
 
     const book: [*]const u8 = &rabook.k_rabook_fixture;
@@ -295,7 +267,7 @@ pub fn main() void {
     }
     const chapters = bookHeader(book).chapter_count;
 
-    if (fw_gfx_init(&s_framebuffer, k_erb_fb_w, k_erb_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (gfx.abi.fw_gfx_init(&s_framebuffer, k_erb_fb_w, k_erb_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         panicHalt("ereader-rabook-hil: FAIL init\r\n");
     }
     if (reflow_init(

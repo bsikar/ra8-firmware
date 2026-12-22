@@ -3,6 +3,10 @@
 //!
 //! GPT PWM duty-cycle LED demo for EK-RA8D2.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_gpt_mode_saw_pwm: u8 = 0;
@@ -14,37 +18,11 @@ const k_gpt_pwm_demo_step_ms: u32 = 20;
 const k_gpt_pwm_demo_step_pct: u32 = 1024;
 const k_gpt_pwm_demo_channel: u8 = 0;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const GptCfg = extern struct {
-    mode: u8 = 0,
-    prescaler: u8 = 0,
-    period: u32 = 0,
-    duty_a: u32 = 0,
-    duty_b: u32 = 0,
-    auto_start: bool = false,
-};
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) u16;
-extern fn ra8_gpt_set_duty(channel: u8, which: u8, value: u32) u16;
-extern fn ra8_gpt_read(channel: u8, out: *u32) u16;
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_delay_ms(ms: u32) void;
+const GptCfg = hal.gpt.Cfg;
 
 export var g_gpt_pwm_match: u32 = 0;
 export var g_gpt_pwm_mismatch: u32 = 0;
@@ -56,7 +34,7 @@ fn panicHalt() noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }
 
 fn arm() u16 {
@@ -68,12 +46,12 @@ fn arm() u16 {
         .duty_b = 0,
         .auto_start = true,
     };
-    return ra8_gpt_init(k_gpt_pwm_demo_channel, &cfg);
+    return hal.abi.ra8_gpt_init(k_gpt_pwm_demo_channel, &cfg);
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     if (arm() != k_ra8_ok) panicHalt();
 
@@ -83,13 +61,13 @@ pub fn main() void {
     var have_prev = false;
 
     while (true) {
-        if (ra8_gpt_set_duty(k_gpt_pwm_demo_channel, k_ra8_gpt_ccr_a, duty) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_set_duty(k_gpt_pwm_demo_channel, k_ra8_gpt_ccr_a, duty) != k_ra8_ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
             break;
         }
         var now_count: u32 = 0;
-        if (ra8_gpt_read(k_gpt_pwm_demo_channel, &now_count) != k_ra8_ok) {
+        if (hal.abi.ra8_gpt_read(k_gpt_pwm_demo_channel, &now_count) != k_ra8_ok) {
             const mp: *volatile u32 = &g_gpt_pwm_mismatch;
             mp.* += 1;
         } else if (have_prev and (now_count == prev_count)) {
@@ -117,7 +95,7 @@ pub fn main() void {
                 duty -= k_gpt_pwm_demo_step_pct;
             }
         }
-        ra8_delay_ms(k_gpt_pwm_demo_step_ms);
+        core.time.delayMs(k_gpt_pwm_demo_step_ms);
     }
     panicHalt();
 }

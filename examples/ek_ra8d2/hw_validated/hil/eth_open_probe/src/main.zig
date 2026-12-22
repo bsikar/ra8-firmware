@@ -1,7 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bare-metal ra8_eth_open() bring-up probe (EK-RA8D2).
+//! Bare-metal hal.abi.ra8_eth_open() bring-up probe (EK-RA8D2).
+
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
 const k_eop_uart_baud: u32 = 115_200;
@@ -21,7 +25,7 @@ const msg_clock = "eth-open-probe: cpuclk0=";
 const msg_pad = " bss_pad=";
 const msg_padlen = " pad_bytes=";
 const msg_board = "eth-open-probe: board_eth rc=";
-const msg_opening = "eth-open-probe: calling ra8_eth_open ch=1\r\n";
+const msg_opening = "eth-open-probe: calling hal.abi.ra8_eth_open ch=1\r\n";
 const msg_open_rc = "eth-open-probe: eth_open rc=";
 const msg_pass = "eth-open-probe: PASS\r\n";
 const msg_fail = "eth-open-probe: FAIL\r\n";
@@ -30,57 +34,22 @@ const msg_newline = "\r\n";
 const hex_digits = "0123456789ABCDEF";
 const msg_hex_lead = "0x";
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const EthCfg = extern struct {
-    mac_address: [6]u8 = .{ 0, 0, 0, 0, 0, 0 },
-    channel: u8 = 0,
-    num_tx_descriptors: u16 = 0,
-    num_rx_descriptors: u16 = 0,
-    buffer_size: u16 = 0,
-};
+const EthCfg = hal.eth.Cfg;
 
 const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_ethernet_init() u16 {
-    const Abi = struct {
-        extern fn ra8_board_ethernet_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_ethernet_init());
-}
-extern fn ra8_eth_open(cfg: *const EthCfg) u16;
-extern fn ra8_log_set_byte_sink(sink_fn: LogSinkFn, ctx: ?*anyopaque) void;
-extern fn ra8_isr_globals_enable() void;
-
 fn printStr(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
-    var b = byte;
-    _ = ra8_board_uart_console_write(@ptrCast(&b), 1);
+    const b = byte;
+    _ = board.console.write(&.{b});
 }
 
 fn printHex(value: u32) void {
@@ -127,12 +96,12 @@ fn panicHalt() noreturn {
 fn setupOrHalt() u32 {
     const bringup_cfg = BringupCfg{ .console_baud = k_eop_uart_baud };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
     return bringup_out.cpuclk0_hz;
 }
 
 fn runOnce() u16 {
-    const board_rc = ra8_board_ethernet_init();
+    const board_rc = board.ethernet.init();
     printStr(msg_board);
     printUint(board_rc);
     printStr(msg_newline);
@@ -147,7 +116,7 @@ fn runOnce() u16 {
     };
 
     printStr(msg_opening);
-    const open_rc = ra8_eth_open(&cfg);
+    const open_rc = hal.abi.ra8_eth_open(&cfg);
     printStr(msg_open_rc);
     printUint(open_rc);
     printStr(msg_newline);
@@ -156,8 +125,8 @@ fn runOnce() u16 {
 
 pub fn main() void {
     const cpuclk0_hz = setupOrHalt();
-    ra8_isr_globals_enable();
-    ra8_log_set_byte_sink(logSink, null);
+    hal.isr.enableGlobals();
+    core.log.setByteSink(logSink, null);
 
     printStr(msg_boot);
     printStr(msg_clock);

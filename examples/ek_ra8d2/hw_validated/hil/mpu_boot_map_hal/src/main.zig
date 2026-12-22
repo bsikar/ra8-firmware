@@ -3,6 +3,10 @@
 
 //! MPU boot map brought up through the ra8_mpu HAL self-test.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const mpu = @import("ra8_mpu");
+
 const k_mpu_boot_baud: u32 = 115200;
 const k_mpu_boot_sckdivcr_exp: u32 = 0x32233432;
 const k_mpu_boot_shram_base: usize = 0x22100000;
@@ -21,49 +25,11 @@ const MpuBootResult = enum(u8) {
     fail_mmio = 3,
 };
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const MpuRegion = extern struct {
-    base: usize = 0,
-    size: u32 = 0,
-    priv: u8 = 0,
-    unpriv: u8 = 0,
-    executable: bool = false,
-    shareable: u8 = 0,
-    attr_idx: u8 = 0,
-};
-
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_mpu_is_enabled() callconv(.c) bool;
-extern fn ra8_mpu_boot_map(out_count: *u8) callconv(.c) ?[*]const MpuRegion;
+const MpuRegion = mpu.Region;
 
 const k_pass_banner = "mpu_boot_map_hal: mpu-via-hal PASS\r\n";
 const k_fail_setup = "mpu_boot_map_hal: setup FAIL\r\n";
@@ -78,12 +44,12 @@ fn mpuBootWfiForever() noreturn {
 }
 
 fn mpuBootTestEnabled() bool {
-    return ra8_mpu_is_enabled();
+    return mpu.abi.ra8_mpu_is_enabled() != 0;
 }
 
 fn mpuBootTestMap() bool {
     var count: u8 = 0;
-    const map = ra8_mpu_boot_map(&count) orelse return false;
+    const map = mpu.abi.ra8_mpu_boot_map(&count) orelse return false;
     if (count != k_ra8_mpu_boot_region_count) return false;
     const shram = &map[k_mpu_boot_idx_shram];
     if (shram.base != k_mpu_boot_shram_base) return false;
@@ -110,40 +76,40 @@ fn mpuBootRunSelftest() MpuBootResult {
 fn mpuBootSetup() bool {
     const bringup_cfg = BringupCfg{ .console_baud = k_mpu_boot_baud };
     var bringup_out = BringupOut{};
-    return ra8_board_bringup(&bringup_cfg, &bringup_out) == k_ra8_ok;
+    return board.bringup.run(&bringup_cfg, &bringup_out) == k_ra8_ok;
 }
 
 fn mpuBootEmit(line: []const u8) void {
     if (line.len == 0) return;
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(line);
+    _ = board.console.flush();
 }
 
 pub fn main() void {
-    ra8_log_init();
-    ra8_log_emit_info("MPU_BOOT", "==== mpu_boot_map_hal: MPU boot map via ra8_mpu HAL ====");
+    core.log.init();
+    core.log.emitInfo("MPU_BOOT", "==== mpu_boot_map_hal: MPU boot map via ra8_mpu HAL ====");
 
     if (!mpuBootSetup()) {
-        ra8_log_emit_info("MPU_BOOT", "setup FAILED (CGC / console) -- halting");
+        core.log.emitInfo("MPU_BOOT", "setup FAILED (CGC / console) -- halting");
         mpuBootEmit(k_fail_setup);
         mpuBootWfiForever();
     }
 
     switch (mpuBootRunSelftest()) {
         .pass => {
-            ra8_log_emit_info("MPU_BOOT", "mpu-via-hal PASS (enabled + canonical map + Device MMIO)");
+            core.log.emitInfo("MPU_BOOT", "mpu-via-hal PASS (enabled + canonical map + Device MMIO)");
             mpuBootEmit(k_pass_banner);
         },
         .fail_mpu => {
-            ra8_log_emit_info("MPU_BOOT", "MPU-enabled step FAILED (apply_boot_map did not enable)");
+            core.log.emitInfo("MPU_BOOT", "MPU-enabled step FAILED (apply_boot_map did not enable)");
             mpuBootEmit(k_fail_mpu);
         },
         .fail_map => {
-            ra8_log_emit_info("MPU_BOOT", "boot-map step FAILED (region table mismatch)");
+            core.log.emitInfo("MPU_BOOT", "boot-map step FAILED (region table mismatch)");
             mpuBootEmit(k_fail_map);
         },
         .fail_mmio => {
-            ra8_log_emit_info("MPU_BOOT", "device-MMIO step FAILED");
+            core.log.emitInfo("MPU_BOOT", "device-MMIO step FAILED");
             mpuBootEmit(k_fail_mmio);
         },
     }

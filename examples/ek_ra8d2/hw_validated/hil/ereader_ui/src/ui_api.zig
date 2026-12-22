@@ -1,5 +1,12 @@
 //! Pure-Zig structs, constants, and library externs for ereader_ui.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
+
 pub const k_ra8_ok: u32 = 0;
 
 pub const k_panel_width_px: u16 = 1024;
@@ -163,16 +170,9 @@ pub const k_zoom_popup_act_none: u8 = 0;
 pub const k_zoom_popup_act_redrawn: u8 = 1;
 pub const k_zoom_popup_act_closed: u8 = 2;
 
-pub const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+pub const BringupCfg = board.bringup.Cfg;
 
-pub const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+pub const BringupOut = board.bringup.Rates;
 
 pub const GlcdcTiming = extern struct {
     h_active: u16 = 1024,
@@ -203,12 +203,7 @@ pub const DisplayFb = extern struct {
     pixfmt: u8 = 0,
 };
 
-pub const DisplayRect = extern struct {
-    x: u16 = 0,
-    y: u16 = 0,
-    w: u16 = 0,
-    h: u16 = 0,
-};
+pub const DisplayRect = display_pal.Rect;
 
 pub const DisplayPolicy = extern struct {
     kind: u8 = 0,
@@ -675,157 +670,113 @@ pub extern const fw_gfx_font_8x16: anyopaque;
 pub extern const g_ra8_font_literata_latin1: [1]u8;
 pub extern const g_ra8_font_literata_latin1_len: c_uint;
 
-pub extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-pub extern fn ra8_board_led_on(led: u8) u32;
-pub extern fn ra8_board_led_toggle(led: u8) u32;
-pub extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) u32;
-pub extern fn ra8_board_sw_init(sw: u8) u32;
-pub extern fn ra8_board_sw_pin(sw: u8, out_pin: *u16) u32;
-pub extern fn ra8_pin_interface_default() *const Ra8PinInterface;
+pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return @intCast(board.bringup.run(@ptrCast(cfg), @ptrCast(out)));
+}
+pub inline fn ra8_board_led_on(led: u8) u32 {
+    return @intCast(board.leds.on(led));
+}
+pub inline fn ra8_board_led_toggle(led: u8) u32 {
+    return @intCast(board.leds.toggle(led));
+}
+pub inline fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) u32 {
+    return @intCast(board.abi.ra8_board_touch_open(cfg));
+}
+pub inline fn ra8_board_sw_init(sw: u8) u32 {
+    return @intCast(board.switches.init(sw));
+}
+pub inline fn ra8_board_sw_pin(sw: u8, out_pin: *u16) u32 {
+    return @intCast(board.switches.pin(sw, out_pin));
+}
+pub inline fn ra8_pin_interface_default() *const Ra8PinInterface {
+    return @ptrCast(hal.abi.ra8_pin_interface_default());
+}
 pub inline fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) u32 {
-    const Abi = struct {
-        extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_get_clock_hz(id, out_hz));
+    return @intCast(hal.abi.ra8_cgc_get_clock_hz(id, out_hz));
 }
 pub inline fn ra8_sdramc_init() u32 {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+    return @intCast(hal.abi.ra8_sdramc_init());
 }
-pub extern fn ra8_time_ms() u32;
-pub extern fn ra8_delay_ms(ms: u32) void;
+pub inline fn ra8_time_ms() u32 {
+    return @intCast(core.time.ms());
+}
+pub inline fn ra8_delay_ms(ms: u32) void {
+    core.time.delayMs(ms);
+}
 pub inline fn ra8_touch_read(out_points: [*]Ra8TouchPoint, max_count: u8, got_count: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_touch_read(out_points: [*]Ra8TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_touch_read(out_points, max_count, got_count));
+    return @intCast(hal.abi.ra8_touch_read(out_points, max_count, got_count));
 }
 
 pub inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_init(cfg, out_handle));
+    return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(@alignCast(out_handle))));
 }
 pub inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) u32 {
-    const Abi = struct {
-        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_get_framebuffer(d, out));
+    return @intCast(display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(out)));
 }
 pub inline fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) u32 {
-    const Abi = struct {
-        extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_flush(d, rect, hint));
+    return @intCast(display_pal.abi.display_flush(@ptrCast(@alignCast(d)), rect, hint));
 }
-pub extern fn display_full_rect(d: *const anyopaque) DisplayRect;
+pub inline fn display_full_rect(d: *const anyopaque) DisplayRect {
+    return display_pal.abi.display_full_rect(@ptrCast(@alignCast(d)));
+}
 pub inline fn display_policy_init(p: *DisplayPolicy, kind: u8, clean_every: u16) u32 {
-    const Abi = struct {
-        extern fn display_policy_init(p: *DisplayPolicy, kind: u8, clean_every: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_policy_init(p, kind, clean_every));
+    return @intCast(display_pal.abi.display_policy_init(@ptrCast(p), kind, clean_every));
 }
 pub inline fn display_policy_decide(p: *DisplayPolicy, event: u8, out: *DisplayPolicyDecision) u32 {
-    const Abi = struct {
-        extern fn display_policy_decide(p: *DisplayPolicy, event: u8, out: *DisplayPolicyDecision) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_policy_decide(p, event, out));
+    return @intCast(display_pal.abi.display_policy_decide(@ptrCast(p), event, @ptrCast(out)));
 }
 pub inline fn display_policy_full_rect(w: u16, h: u16, out: *DisplayRect) u32 {
-    const Abi = struct {
-        extern fn display_policy_full_rect(w: u16, h: u16, out: *DisplayRect) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_policy_full_rect(w, h, out));
+    return @intCast(display_pal.abi.display_policy_full_rect(w, h, @ptrCast(out)));
 }
 
 pub inline fn fw_gfx_init_surface(s: *const GfxSurface) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init_surface(s));
+    return @intCast(gfx.abi.fw_gfx_init_surface(s));
 }
 pub inline fn fw_gfx_clear(color: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_clear(color));
+    return @intCast(gfx.abi.fw_gfx_clear(color));
 }
 pub inline fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_set_clip(x, y, w, h));
+    return @intCast(gfx.abi.fw_gfx_set_clip(x, y, w, h));
 }
 pub inline fn fw_gfx_reset_clip() u32 {
-    const Abi = struct {
-        extern fn fw_gfx_reset_clip() callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_reset_clip());
+    return @intCast(gfx.abi.fw_gfx_reset_clip());
 }
 pub inline fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_line(x0: i32, y0: i32, x1: i32, y1: i32, color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_line(x0, y0, x1, y1, color));
+    return @intCast(gfx.abi.fw_gfx_line(x0, y0, x1, y1, color));
 }
 pub inline fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_rect(x, y, w, h, color, filled));
+    return @intCast(gfx.abi.fw_gfx_rect(x, y, w, h, color, filled));
 }
 pub inline fn fw_gfx_circle(cx: i32, cy: i32, r: i32, color: u32, filled: bool) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_circle(cx: i32, cy: i32, r: i32, color: u32, filled: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_circle(cx, cy, r, color, filled));
+    return @intCast(gfx.abi.fw_gfx_circle(cx, cy, r, color, @intFromBool(filled)));
 }
 pub inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+    return @intCast(gfx.abi.fw_gfx_text_out(x, y, str, font, fg, bg));
 }
 pub inline fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_text_size(str, font, out_w, out_h));
+    return @intCast(gfx.abi.fw_gfx_text_size(str, font, out_w, out_h));
 }
 
 pub extern fn fw_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
 pub inline fn fw_ui_hit_test(targets: [*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: *u16, out_hit: *bool) u32 {
-    const Abi = struct {
-        extern fn fw_ui_hit_test(targets: [*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: *u16, out_hit: *bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_ui_hit_test(targets, count, px, py, out_action, out_hit));
+    const f = @extern(*const fn (targets: [*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: *u16, out_hit: *bool) callconv(.c) u16, .{ .name = "fw_ui_hit_test" });
+    return @intCast(f(targets, count, px, py, out_action, out_hit));
 }
 pub inline fn fw_ui_nav_init(nav: *Ra8UiNav, root_screen: u16) u32 {
-    const Abi = struct {
-        extern fn fw_ui_nav_init(nav: *Ra8UiNav, root_screen: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_ui_nav_init(nav, root_screen));
+    const f = @extern(*const fn (nav: *Ra8UiNav, root_screen: u16) callconv(.c) u16, .{ .name = "fw_ui_nav_init" });
+    return @intCast(f(nav, root_screen));
 }
 pub inline fn fw_ui_nav_push(nav: *Ra8UiNav, screen: u16) u32 {
-    const Abi = struct {
-        extern fn fw_ui_nav_push(nav: *Ra8UiNav, screen: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_ui_nav_push(nav, screen));
+    const f = @extern(*const fn (nav: *Ra8UiNav, screen: u16) callconv(.c) u16, .{ .name = "fw_ui_nav_push" });
+    return @intCast(f(nav, screen));
 }
 pub inline fn fw_ui_nav_pop(nav: *Ra8UiNav, out_screen: *u16) u32 {
-    const Abi = struct {
-        extern fn fw_ui_nav_pop(nav: *Ra8UiNav, out_screen: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_ui_nav_pop(nav, out_screen));
+    const f = @extern(*const fn (nav: *Ra8UiNav, out_screen: *u16) callconv(.c) u16, .{ .name = "fw_ui_nav_pop" });
+    return @intCast(f(nav, out_screen));
 }
 pub inline fn fw_ui_nav_top(nav: *const Ra8UiNav, out_screen: *u16) u32 {
-    const Abi = struct {
-        extern fn fw_ui_nav_top(nav: *const Ra8UiNav, out_screen: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_ui_nav_top(nav, out_screen));
+    const f = @extern(*const fn (nav: *const Ra8UiNav, out_screen: *u16) callconv(.c) u16, .{ .name = "fw_ui_nav_top" });
+    return @intCast(f(nav, out_screen));
 }
 
 pub extern fn fw_box_tree_init(tree: *Ra8BoxTree, storage: [*]Ra8Box, cap: u16) u32;
@@ -833,150 +784,102 @@ pub extern fn fw_box_add(tree: *Ra8BoxTree, parent: i16, node: *const Ra8Box) i1
 pub extern fn fw_box_layout(tree: *Ra8BoxTree, root: i16, frame: *const Ra8UiRect) u32;
 
 pub inline fn fw_widget_layout_stack(widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) u32 {
-    const Abi = struct {
-        extern fn fw_widget_layout_stack(widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_widget_layout_stack(widgets, count, frame, axis, gap, pad, box_scratch, box_cap));
+    const f = @extern(*const fn (widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) callconv(.c) u16, .{ .name = "fw_widget_layout_stack" });
+    return @intCast(f(widgets, count, frame, axis, gap, pad, box_scratch, box_cap));
 }
 pub inline fn fw_widget_invalidate(w: *Ra8Widget, refresh: u8) u32 {
-    const Abi = struct {
-        extern fn fw_widget_invalidate(w: *Ra8Widget, refresh: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_widget_invalidate(w, refresh));
+    const f = @extern(*const fn (w: *Ra8Widget, refresh: u8) callconv(.c) u16, .{ .name = "fw_widget_invalidate" });
+    return @intCast(f(w, refresh));
 }
 pub inline fn fw_widget_render_dirty(widgets: [*]Ra8Widget, count: u16) u32 {
-    const Abi = struct {
-        extern fn fw_widget_render_dirty(widgets: [*]Ra8Widget, count: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_widget_render_dirty(widgets, count));
+    const f = @extern(*const fn (widgets: [*]Ra8Widget, count: u16) callconv(.c) u16, .{ .name = "fw_widget_render_dirty" });
+    return @intCast(f(widgets, count));
 }
 
 pub inline fn fw_app_registry_init(reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) u32 {
-    const Abi = struct {
-        extern fn fw_app_registry_init(reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_app_registry_init(reg, storage, cap));
+    const f = @extern(*const fn (reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) callconv(.c) u16, .{ .name = "fw_app_registry_init" });
+    return @intCast(f(reg, storage, cap));
 }
 pub inline fn fw_app_register(reg: *Ra8AppRegistry, app: *Ra8App) u32 {
-    const Abi = struct {
-        extern fn fw_app_register(reg: *Ra8AppRegistry, app: *Ra8App) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_app_register(reg, app));
+    const f = @extern(*const fn (reg: *Ra8AppRegistry, app: *Ra8App) callconv(.c) u16, .{ .name = "fw_app_register" });
+    return @intCast(f(reg, app));
 }
 pub inline fn fw_app_launch(reg: *Ra8AppRegistry, id: u16) u32 {
-    const Abi = struct {
-        extern fn fw_app_launch(reg: *Ra8AppRegistry, id: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_app_launch(reg, id));
+    const f = @extern(*const fn (reg: *Ra8AppRegistry, id: u16) callconv(.c) u16, .{ .name = "fw_app_launch" });
+    return @intCast(f(reg, id));
 }
 pub inline fn fw_app_render(reg: *Ra8AppRegistry) u32 {
-    const Abi = struct {
-        extern fn fw_app_render(reg: *Ra8AppRegistry) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_app_render(reg));
+    const f = @extern(*const fn (reg: *Ra8AppRegistry) callconv(.c) u16, .{ .name = "fw_app_render" });
+    return @intCast(f(reg));
 }
 
 pub inline fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const Ra8UiRect) u32 {
-    const Abi = struct {
-        extern fn ra8_kbd_layout_init(kb: *Ra8KbdLayout, frame: *const Ra8UiRect) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_kbd_layout_init(kb, frame));
+    const f = @extern(*const fn (kb: *Ra8KbdLayout, frame: *const Ra8UiRect) callconv(.c) u16, .{ .name = "ra8_kbd_layout_init" });
+    return @intCast(f(kb, frame));
 }
 pub extern fn ra8_kbd_key_glyph(kb: *const Ra8KbdLayout, key_idx: u8) u8;
 pub inline fn ra8_kbd_text_init(t: *Ra8KbdText) u32 {
-    const Abi = struct {
-        extern fn ra8_kbd_text_init(t: *Ra8KbdText) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_kbd_text_init(t));
+    const f = @extern(*const fn (t: *Ra8KbdText) callconv(.c) u16, .{ .name = "ra8_kbd_text_init" });
+    return @intCast(f(t));
 }
 pub inline fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_kbd_apply(t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_kbd_apply(t, kb, key_idx));
+    const f = @extern(*const fn (t: *Ra8KbdText, kb: *Ra8KbdLayout, key_idx: u8) callconv(.c) u16, .{ .name = "ra8_kbd_apply" });
+    return @intCast(f(t, kb, key_idx));
 }
 
 pub inline fn fw_batt_monitor_init(mon: *Ra8BattMonitor) u32 {
-    const Abi = struct {
-        extern fn fw_batt_monitor_init(mon: *Ra8BattMonitor) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_batt_monitor_init(mon));
+    const f = @extern(*const fn (mon: *Ra8BattMonitor) callconv(.c) u16, .{ .name = "fw_batt_monitor_init" });
+    return @intCast(f(mon));
 }
 pub inline fn fw_batt_update(mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) u32 {
-    const Abi = struct {
-        extern fn fw_batt_update(mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_batt_update(mon, soc_pct, charging, out_nag));
+    const f = @extern(*const fn (mon: *Ra8BattMonitor, soc_pct: u8, charging: bool, out_nag: *u8) callconv(.c) u16, .{ .name = "fw_batt_update" });
+    return @intCast(f(mon, soc_pct, charging, out_nag));
 }
 pub inline fn ra8_io_i2c_bus_bind_i3c(bus: *Ra8IoI2cBus, channel: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_i2c_bus_bind_i3c(bus: *Ra8IoI2cBus, channel: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_i2c_bus_bind_i3c(bus, channel));
+    return @intCast(io.abi.ra8_io_i2c_bus_bind_i3c(bus, channel));
 }
 pub inline fn ra8_io_i2c_bus_as_ops(bus: *const Ra8IoI2cBus, out: *Ra8I2cBusOps) u32 {
-    const Abi = struct {
-        extern fn ra8_io_i2c_bus_as_ops(bus: *const Ra8IoI2cBus, out: *Ra8I2cBusOps) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_i2c_bus_as_ops(bus, out));
+    return @intCast(io.abi.ra8_io_i2c_bus_as_ops(bus, out));
 }
 pub inline fn ra8_fuelgauge_open(fg: *Ra8Fuelgauge, cfg: *const Ra8FuelgaugeCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_fuelgauge_open(fg: *Ra8Fuelgauge, cfg: *const Ra8FuelgaugeCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fuelgauge_open(fg, cfg));
+    const f = @extern(*const fn (fg: *Ra8Fuelgauge, cfg: *const Ra8FuelgaugeCfg) callconv(.c) u16, .{ .name = "ra8_fuelgauge_open" });
+    return @intCast(f(fg, cfg));
 }
 pub inline fn ra8_fuelgauge_read(fg: *Ra8Fuelgauge, out: *Ra8FuelgaugeState) u32 {
-    const Abi = struct {
-        extern fn ra8_fuelgauge_read(fg: *Ra8Fuelgauge, out: *Ra8FuelgaugeState) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fuelgauge_read(fg, out));
+    const f = @extern(*const fn (fg: *Ra8Fuelgauge, out: *Ra8FuelgaugeState) callconv(.c) u16, .{ .name = "ra8_fuelgauge_read" });
+    return @intCast(f(fg, out));
 }
 pub inline fn ra8_sdfont_load(cfg: *const Ra8SdfontCfg, buf: [*]u8, cap: u32, out_len: *u32, out_source: ?*u8) u32 {
-    const Abi = struct {
-        extern fn ra8_sdfont_load(cfg: *const Ra8SdfontCfg, buf: [*]u8, cap: u32, out_len: *u32, out_source: ?*u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdfont_load(cfg, buf, cap, out_len, out_source));
+    const f = @extern(*const fn (cfg: *const Ra8SdfontCfg, buf: [*]u8, cap: u32, out_len: *u32, out_source: ?*u8) callconv(.c) u16, .{ .name = "ra8_sdfont_load" });
+    return @intCast(f(cfg, buf, cap, out_len, out_source));
 }
 
 pub extern fn ra8_img_decode_gray8(arena: *Ra8ImgArena, bytes: [*]const u8, len: usize, dst: [*]u8, dst_cap: usize, out_w: *u32, out_h: *u32) u32;
 pub inline fn zoom_mem_src_init(out: *ZoomMemSrc, pixels: [*]const u8, width: u32, height: u32, stride: u32) u32 {
-    const Abi = struct {
-        extern fn zoom_mem_src_init(out: *ZoomMemSrc, pixels: [*]const u8, width: u32, height: u32, stride: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_mem_src_init(out, pixels, width, height, stride));
+    const f = @extern(*const fn (out: *ZoomMemSrc, pixels: [*]const u8, width: u32, height: u32, stride: u32) callconv(.c) u16, .{ .name = "zoom_mem_src_init" });
+    return @intCast(f(out, pixels, width, height, stride));
 }
 pub inline fn zoom_mem_src_bind(src: *const ZoomMemSrc, out: *ZoomSource) u32 {
-    const Abi = struct {
-        extern fn zoom_mem_src_bind(src: *const ZoomMemSrc, out: *ZoomSource) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_mem_src_bind(src, out));
+    const f = @extern(*const fn (src: *const ZoomMemSrc, out: *ZoomSource) callconv(.c) u16, .{ .name = "zoom_mem_src_bind" });
+    return @intCast(f(src, out));
 }
 pub inline fn zoom_popup_open(p: *ZoomPopup, cfg: *const ZoomPopupCfg) u32 {
-    const Abi = struct {
-        extern fn zoom_popup_open(p: *ZoomPopup, cfg: *const ZoomPopupCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_popup_open(p, cfg));
+    const f = @extern(*const fn (p: *ZoomPopup, cfg: *const ZoomPopupCfg) callconv(.c) u16, .{ .name = "zoom_popup_open" });
+    return @intCast(f(p, cfg));
 }
 pub extern fn zoom_popup_active(p: *const ZoomPopup) bool;
 pub inline fn zoom_popup_tap(p: *ZoomPopup, x: i32, y: i32, now_ms: u32, out_action: *u8) u32 {
-    const Abi = struct {
-        extern fn zoom_popup_tap(p: *ZoomPopup, x: i32, y: i32, now_ms: u32, out_action: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_popup_tap(p, x, y, now_ms, out_action));
+    const f = @extern(*const fn (p: *ZoomPopup, x: i32, y: i32, now_ms: u32, out_action: *u8) callconv(.c) u16, .{ .name = "zoom_popup_tap" });
+    return @intCast(f(p, x, y, now_ms, out_action));
 }
 pub extern fn zoom_popup_tick(p: *ZoomPopup, now_ms: u32) bool;
 pub inline fn zoom_popup_present(p: *ZoomPopup, out: *ZoomPresent) u32 {
-    const Abi = struct {
-        extern fn zoom_popup_present(p: *ZoomPopup, out: *ZoomPresent) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_popup_present(p, out));
+    const f = @extern(*const fn (p: *ZoomPopup, out: *ZoomPresent) callconv(.c) u16, .{ .name = "zoom_popup_present" });
+    return @intCast(f(p, out));
 }
 pub inline fn zoom_popup_render(p: *ZoomPopup) u32 {
-    const Abi = struct {
-        extern fn zoom_popup_render(p: *ZoomPopup) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_popup_render(p));
+    const f = @extern(*const fn (p: *ZoomPopup) callconv(.c) u16, .{ .name = "zoom_popup_render" });
+    return @intCast(f(p));
 }
 
 pub extern fn reflow_init(viewport_w: u16, viewport_h: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: *Reflow) u32;

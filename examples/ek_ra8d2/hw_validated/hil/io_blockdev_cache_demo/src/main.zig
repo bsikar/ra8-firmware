@@ -3,6 +3,11 @@
 
 //! ra8_io caching block device contract demo.
 
+const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const io = @import("ra8_io");
+
 const k_demo_uart_baud: u32 = 115200;
 const k_demo_disk_blocks: u32 = 64;
 const k_demo_cache_slots: u32 = 4;
@@ -34,32 +39,15 @@ const k_ra8_err_null_ptr: u16 = 1284;
 const k_ra8_io_block_size_bytes: usize = 512;
 const k_ra8_io_erase_value_zero: u8 = 0;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoStream = io.Stream;
 
-const IoBlockdev = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoBlockdev = io.Blockdev;
 
-const IoBlockdevRamState = extern struct {
-    storage: ?[*]u8 = null,
-    block_count: u32 = 0,
-    read_only: bool = false,
-};
+const IoBlockdevRamState = io.BlockdevRamState;
 
 const IoBlockdevCacheSlot = extern struct {
     lba: u32 = 0,
@@ -77,74 +65,29 @@ const IoBlockdevCacheState = extern struct {
     misses: u32 = 0,
 };
 
-const IoBlockdevCaps = extern struct {
-    block_count: u32 = 0,
-    erase_unit_blocks: u32 = 0,
-    program_size_bytes: u32 = 0,
-    logical_block_bytes: u16 = 0,
-    erase_value: u8 = 0,
-    must_erase_before_write: bool = false,
-    read_only: bool = false,
-};
-
-extern fn ra8_log_init() callconv(.c) void;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_console_stream(out: *IoStream) u16 {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_stream_put_u32(s: *IoStream, value: u32) callconv(.c) u16;
-extern fn ra8_io_blockdev_ram_init(bd: *IoBlockdev, state: *IoBlockdevRamState, storage: [*]u8, block_count: u32, read_only: bool) callconv(.c) u16;
-extern fn ra8_io_blockdev_cache_init(
-    bd: ?*IoBlockdev,
-    state: ?*IoBlockdevCacheState,
-    under: ?*const IoBlockdev,
-    data: ?[*]u8,
-    slots: ?[*]IoBlockdevCacheSlot,
-    n_slots: u32,
-) callconv(.c) u16;
-extern fn ra8_io_blockdev_cache_stats(state: ?*const IoBlockdevCacheState, out_hits: ?*u32, out_misses: ?*u32) callconv(.c) u16;
-extern fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) callconv(.c) u16;
-extern fn ra8_io_blockdev_get_caps(bd: *const IoBlockdev, out: *IoBlockdevCaps) callconv(.c) u16;
+const IoBlockdevCaps = io.BlockdevCaps;
 
 var s_disk: [k_demo_disk_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_under: IoBlockdev = .{};
+var s_under: IoBlockdev = .{ .iface = null, .ctx = null };
 var s_ustate: IoBlockdevRamState = .{};
-var s_cached: IoBlockdev = .{};
+var s_cached: IoBlockdev = .{ .iface = null, .ctx = null };
 var s_cstate: IoBlockdevCacheState = .{};
 var s_cache_data: [k_demo_cache_slots * k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_cache_slots: [k_demo_cache_slots]IoBlockdevCacheSlot = @splat(.{});
 var s_blk: [k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_pay: [k_ra8_io_block_size_bytes]u8 = @splat(0);
 var s_span: [k_demo_span_blocks * k_ra8_io_block_size_bytes]u8 = @splat(0);
-var s_uart: IoStream = .{};
+var s_uart: IoStream = .{ .iface = null, .ctx = null };
 
 fn demoPrint(msg: [*:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, msg);
+    _ = io.abi.ra8_io_stream_puts(&s_uart, msg);
 }
 
 fn demoSetupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = k_demo_uart_baud };
     var bringup_out = BringupOut{};
-    if ((ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) or
-        (ra8_board_console_stream(&s_uart) != k_ra8_ok))
+    if ((board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) or
+        (board.console_stream.open(@ptrCast(&s_uart)) != k_ra8_ok))
     {
         while (true) {}
     }
@@ -176,10 +119,10 @@ fn demoExpectPattern(buf: [*]const u8, lba: u32, count: u32) u16 {
 }
 
 fn demoRebindCache() u16 {
-    s_cached = .{};
+    s_cached = .{ .iface = null, .ctx = null };
     s_cstate = .{};
     s_cache_slots = @splat(.{});
-    return ra8_io_blockdev_cache_init(
+    return io.abi.ra8_io_blockdev_cache_init(
         &s_cached,
         &s_cstate,
         &s_under,
@@ -192,7 +135,7 @@ fn demoRebindCache() u16 {
 fn demoExpectStats(hits: u32, misses: u32) u16 {
     var h: u32 = 0;
     var m: u32 = 0;
-    const err = ra8_io_blockdev_cache_stats(&s_cstate, &h, &m);
+    const err = io.abi.ra8_io_blockdev_cache_stats(&s_cstate, &h, &m);
     if (err != k_ra8_ok) return err;
     if (h != hits or m != misses) return k_ra8_err_checksum_mismatch;
     return k_ra8_ok;
@@ -206,9 +149,9 @@ fn demoLegBind() u16 {
 
     var want = IoBlockdevCaps{};
     var got = IoBlockdevCaps{};
-    err = ra8_io_blockdev_get_caps(&s_under, &want);
+    err = io.abi.ra8_io_blockdev_get_caps(&s_under, &want);
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_get_caps(&s_cached, &got);
+    err = io.abi.ra8_io_blockdev_get_caps(&s_cached, &got);
     if (err != k_ra8_ok) return err;
     if (got.block_count != want.block_count or
         got.erase_unit_blocks != want.erase_unit_blocks or
@@ -226,7 +169,7 @@ fn demoLegBind() u16 {
 fn demoLegHitmiss() u16 {
     var err = demoRebindCache();
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_probe, 1, &s_blk);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_probe, 1, &s_blk);
     if (err != k_ra8_ok) return err;
     err = demoExpectPattern(&s_blk, k_demo_lba_probe, 1);
     if (err != k_ra8_ok) return err;
@@ -234,7 +177,7 @@ fn demoLegHitmiss() u16 {
     if (err != k_ra8_ok) return err;
 
     s_blk = @splat(0);
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_probe, 1, &s_blk);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_probe, 1, &s_blk);
     if (err != k_ra8_ok) return err;
     err = demoExpectPattern(&s_blk, k_demo_lba_probe, 1);
     if (err != k_ra8_ok) return err;
@@ -247,7 +190,7 @@ fn demoLegWritethrough() u16 {
     for (0..k_ra8_io_block_size_bytes) |off| {
         s_pay[off] = @truncate((@as(u32, @intCast(off)) *% k_demo_payload_mul) +% k_demo_payload_add);
     }
-    err = ra8_io_blockdev_write(&s_cached, k_demo_lba_write, 1, &s_pay);
+    err = io.abi.ra8_io_blockdev_write(&s_cached, k_demo_lba_write, 1, &s_pay);
     if (err != k_ra8_ok) return err;
 
     const at = k_demo_lba_write * k_ra8_io_block_size_bytes;
@@ -255,7 +198,7 @@ fn demoLegWritethrough() u16 {
         return k_ra8_err_checksum_mismatch;
     }
 
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_write, 1, &s_blk);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_write, 1, &s_blk);
     if (err != k_ra8_ok) return err;
     if (!bytesEqual(&s_blk, &s_pay)) return k_ra8_err_checksum_mismatch;
     return demoExpectStats(1, 0);
@@ -271,7 +214,7 @@ fn demoLegLru() u16 {
     var err = demoRebindCache();
     if (err != k_ra8_ok) return err;
     for (k_fill) |lba| {
-        err = ra8_io_blockdev_read(&s_cached, lba, 1, &s_blk);
+        err = io.abi.ra8_io_blockdev_read(&s_cached, lba, 1, &s_blk);
         if (err != k_ra8_ok) return err;
         err = demoExpectPattern(&s_blk, lba, 1);
         if (err != k_ra8_ok) return err;
@@ -280,7 +223,7 @@ fn demoLegLru() u16 {
     if (err != k_ra8_ok) return err;
 
     for (k_after) |lba| {
-        err = ra8_io_blockdev_read(&s_cached, lba, 1, &s_blk);
+        err = io.abi.ra8_io_blockdev_read(&s_cached, lba, 1, &s_blk);
         if (err != k_ra8_ok) return err;
         err = demoExpectPattern(&s_blk, lba, 1);
         if (err != k_ra8_ok) return err;
@@ -292,17 +235,17 @@ fn demoLegErase() u16 {
     const erase_count: u32 = 2;
     var err = demoRebindCache();
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_erase, erase_count, &s_span);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_erase, erase_count, &s_span);
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_keep, 1, &s_blk);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_keep, 1, &s_blk);
     if (err != k_ra8_ok) return err;
     err = demoExpectStats(0, 3);
     if (err != k_ra8_ok) return err;
 
-    err = ra8_io_blockdev_erase(&s_cached, k_demo_lba_erase, erase_count);
+    err = io.abi.ra8_io_blockdev_erase(&s_cached, k_demo_lba_erase, erase_count);
     if (err != k_ra8_ok) return err;
 
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_keep, 1, &s_blk);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_keep, 1, &s_blk);
     if (err != k_ra8_ok) return err;
     err = demoExpectPattern(&s_blk, k_demo_lba_keep, 1);
     if (err != k_ra8_ok) return err;
@@ -310,7 +253,7 @@ fn demoLegErase() u16 {
     if (err != k_ra8_ok) return err;
 
     for (0..erase_count) |i| {
-        err = ra8_io_blockdev_read(&s_cached, k_demo_lba_erase + @as(u32, @intCast(i)), 1, &s_blk);
+        err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_erase + @as(u32, @intCast(i)), 1, &s_blk);
         if (err != k_ra8_ok) return err;
         for (s_blk) |b| {
             if (b != k_ra8_io_erase_value_zero) return k_ra8_err_checksum_mismatch;
@@ -323,7 +266,7 @@ fn demoLegSpan() u16 {
     const n = k_demo_span_blocks;
     var err = demoRebindCache();
     if (err != k_ra8_ok) return err;
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_span, n, &s_span);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_span, n, &s_span);
     if (err != k_ra8_ok) return err;
     err = demoExpectPattern(&s_span, k_demo_lba_span, n);
     if (err != k_ra8_ok) return err;
@@ -331,7 +274,7 @@ fn demoLegSpan() u16 {
     if (err != k_ra8_ok) return err;
 
     s_span = @splat(0);
-    err = ra8_io_blockdev_read(&s_cached, k_demo_lba_span, n, &s_span);
+    err = io.abi.ra8_io_blockdev_read(&s_cached, k_demo_lba_span, n, &s_span);
     if (err != k_ra8_ok) return err;
     err = demoExpectPattern(&s_span, k_demo_lba_span, n);
     if (err != k_ra8_ok) return err;
@@ -339,37 +282,37 @@ fn demoLegSpan() u16 {
 }
 
 fn demoLegGuards() u16 {
-    var bd = IoBlockdev{};
+    var bd: IoBlockdev = .{ .iface = null, .ctx = null };
     var st = IoBlockdevCacheState{};
     const slots = k_demo_cache_slots;
 
-    if (ra8_io_blockdev_cache_init(null, &st, &s_under, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_init(null, &st, &s_under, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
-    if (ra8_io_blockdev_cache_init(&bd, null, &s_under, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_init(&bd, null, &s_under, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
-    if (ra8_io_blockdev_cache_init(&bd, &st, null, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, null, &s_cache_data, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
-    if (ra8_io_blockdev_cache_init(&bd, &st, &s_under, null, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &s_under, null, &s_cache_slots, slots) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
-    if (ra8_io_blockdev_cache_init(&bd, &st, &s_under, &s_cache_data, null, slots) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &s_under, &s_cache_data, null, slots) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
-    if (ra8_io_blockdev_cache_init(&bd, &st, &s_under, &s_cache_data, &s_cache_slots, 0) != k_ra8_err_invalid_size) {
+    if (io.abi.ra8_io_blockdev_cache_init(&bd, &st, &s_under, &s_cache_data, &s_cache_slots, 0) != k_ra8_err_invalid_size) {
         return k_ra8_err_invalid_state;
     }
     if (bd.iface != null) return k_ra8_err_invalid_state;
 
     var h: u32 = 0;
-    if (ra8_io_blockdev_cache_stats(null, &h, null) != k_ra8_err_null_ptr) {
+    if (io.abi.ra8_io_blockdev_cache_stats(null, &h, null) != k_ra8_err_null_ptr) {
         return k_ra8_err_invalid_state;
     }
     const err = demoRebindCache();
     if (err != k_ra8_ok) return err;
-    return ra8_io_blockdev_cache_stats(&s_cstate, null, null);
+    return io.abi.ra8_io_blockdev_cache_stats(&s_cstate, null, null);
 }
 
 fn bytesEqual(a: []const u8, b: []const u8) bool {
@@ -382,7 +325,7 @@ fn bytesEqual(a: []const u8, b: []const u8) bool {
 
 fn demoRun(out_hits: *u32, out_misses: *u32) u16 {
     demoSeedDisk();
-    var err = ra8_io_blockdev_ram_init(&s_under, &s_ustate, &s_disk, k_demo_disk_blocks, false);
+    var err = io.abi.ra8_io_blockdev_ram_init(&s_under, &s_ustate, &s_disk, k_demo_disk_blocks, false);
     if (err != k_ra8_ok) return err;
     err = demoLegBind();
     if (err != k_ra8_ok) return err;
@@ -398,13 +341,13 @@ fn demoRun(out_hits: *u32, out_misses: *u32) u16 {
     if (err != k_ra8_ok) return err;
     err = demoLegGuards();
     if (err != k_ra8_ok) return err;
-    return ra8_io_blockdev_cache_stats(&s_cstate, out_hits, out_misses);
+    return io.abi.ra8_io_blockdev_cache_stats(&s_cstate, out_hits, out_misses);
 }
 
 pub fn main() void {
-    ra8_log_init();
+    core.log.init();
     demoSetupOrHalt();
-    _ = ra8_io_log_attach(&s_uart);
+    _ = io.abi.ra8_io_log_attach(&s_uart);
     demoPrint("io_blockdev_cache_demo: boot\r\n");
 
     var hits: u32 = 0;
@@ -412,17 +355,17 @@ pub fn main() void {
     const e = demoRun(&hits, &misses);
     if (e == k_ra8_ok) {
         demoPrint("io_blockdev_cache_demo: legs=");
-        _ = ra8_io_stream_put_u32(&s_uart, k_demo_legs);
+        _ = io.abi.ra8_io_stream_put_u32(&s_uart, k_demo_legs);
         demoPrint(" hits=");
-        _ = ra8_io_stream_put_u32(&s_uart, hits);
+        _ = io.abi.ra8_io_stream_put_u32(&s_uart, hits);
         demoPrint(" misses=");
-        _ = ra8_io_stream_put_u32(&s_uart, misses);
+        _ = io.abi.ra8_io_stream_put_u32(&s_uart, misses);
         demoPrint(" PASS\r\n");
     } else {
         demoPrint("io_blockdev_cache_demo: err=");
-        _ = ra8_io_stream_put_u32(&s_uart, e);
+        _ = io.abi.ra8_io_stream_put_u32(&s_uart, e);
         demoPrint(" FAIL\r\n");
     }
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
     while (true) {}
 }

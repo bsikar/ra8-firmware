@@ -3,6 +3,10 @@
 //!
 //! PDG (PWM Delay Generation Circuit) bring-up demo for EK-RA8D2.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_board_bringup_led1: u32 = 0x1;
@@ -20,12 +24,8 @@ const k_pdg_demo_channel: u8 = 0;
 const k_pdg_demo_chan_mask: u8 = 0x01;
 const k_pdg_demo_delay_code: u8 = 0x40;
 
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const ra8_board_bringup_cfg_t = board.bringup.Cfg;
+const ra8_board_bringup_out_t = board.bringup.Rates;
 const ra8_pdg_config_t = extern struct {
     frange: u8,
     channel_mask: u8,
@@ -42,30 +42,10 @@ const ra8_pdg_status_full_t = extern struct {
     raw_gtdlycr2: u16 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
-}
-inline fn ra8_board_led_toggle(led: u8) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_pdg_init(cfg: *const ra8_pdg_config_t) callconv(.c) ra8_err_t;
 extern fn ra8_pdg_set_delay(channel: u8, pin: u8, edge: u8, code: u8) callconv(.c) ra8_err_t;
 extern fn ra8_pdg_get_delay(channel: u8, pin: u8, edge: u8, out_code: *u8) callconv(.c) ra8_err_t;
 extern fn ra8_pdg_get_status_full(out_status: *ra8_pdg_status_full_t) callconv(.c) ra8_err_t;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 pub export var g_pdg_cfg_ok: u32 = 0;
 pub export var g_pdg_delay_readback: u32 = 0;
@@ -95,7 +75,7 @@ fn setupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out: ra8_board_bringup_out_t = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
 fn configure() ra8_err_t {
@@ -130,7 +110,7 @@ fn sample(out_ok: *u8) ra8_err_t {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     if (configure() != k_ra8_ok) panicHalt();
 
     while (true) {
@@ -139,13 +119,13 @@ pub fn main() void {
         const good: u32 = if (err == k_ra8_ok and ok != 0) 1 else 0;
         writeVol(&g_pdg_cfg_ok, good);
         if (good != 0) {
-            _ = ra8_board_uart_console_write(s_pdg_demo_ok_msg.ptr, s_pdg_demo_ok_msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.console.write(s_pdg_demo_ok_msg);
+            _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = ra8_board_uart_console_write(s_pdg_demo_bad_msg.ptr, s_pdg_demo_bad_msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = board.console.write(s_pdg_demo_bad_msg);
+            _ = board.leds.toggle(k_ra8_board_led2);
         }
         writeVol(&g_pdg_heartbeat, readVol(&g_pdg_heartbeat) + 1);
-        ra8_delay_ms(k_pdg_demo_period_ms);
+        core.time.delayMs(k_pdg_demo_period_ms);
     }
 }

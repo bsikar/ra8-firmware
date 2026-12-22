@@ -3,6 +3,11 @@
 
 //! First consumer of fw_power_profile: region accounting end to end.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+
 const k_pp_uart_chan: u8 = 8;
 const k_pp_console_baud: u32 = 115200;
 const k_pp_t0_us: u64 = 1000;
@@ -21,21 +26,11 @@ const k_ra8_power_profile_region_active: u8 = 0;
 const k_ra8_power_profile_region_sleep: u8 = 1;
 const k_ra8_power_profile_region_software_standby: u8 = 2;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoStream = io.Stream;
 
 const RegionStats = extern struct {
     entries: u64 = 0,
@@ -65,22 +60,6 @@ const PpProbe = struct {
     exit_edges: u32 = 0,
 };
 
-extern fn ra8_log_init() callconv(.c) void;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_console_stream(out: *IoStream) u16 {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
-}
-extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) u16;
 extern fn fw_power_profile_init(cfg: *const ProfileConfig) callconv(.c) u16;
 extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
 extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
@@ -88,10 +67,10 @@ extern fn fw_power_profile_get_stats(out_stats: *ProfileStats) callconv(.c) u16;
 extern fn fw_power_profile_reset_stats() callconv(.c) u16;
 
 var s_probe = PpProbe{};
-var s_uart = IoStream{};
+var s_uart: IoStream = .{ .iface = null, .ctx = null };
 
 fn internalPrint(text: [*:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, text);
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
 }
 
 fn internalNowUs(ctx: ?*anyopaque) callconv(.c) u64 {
@@ -207,16 +186,16 @@ fn internalCheckReset() u16 {
 }
 
 pub fn main() void {
-    ra8_log_init();
+    core.log.init();
     const bringup_cfg = BringupCfg{ .console_baud = k_pp_console_baud };
     var bringup_out = BringupOut{};
-    const bringup_err = ra8_board_bringup(&bringup_cfg, &bringup_out);
-    _ = ra8_board_console_stream(&s_uart);
-    _ = ra8_io_log_attach(&s_uart);
+    const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
+    _ = board.console_stream.open(@ptrCast(&s_uart));
+    _ = io.abi.ra8_io_log_attach(&s_uart);
     internalPrint("power_profile_stats_demo: boot\r\n");
     if (bringup_err != k_ra8_ok) {
         internalPrint("power_profile_stats_demo: bringup FAIL\r\n");
-        _ = ra8_sci_flush(k_pp_uart_chan);
+        _ = hal.abi.ra8_sci_flush(k_pp_uart_chan);
         while (true) {}
     }
 
@@ -250,6 +229,6 @@ pub fn main() void {
     }
 
     internalPrint(if (pass) "power_profile_stats_demo: ALL PASS\r\n" else "power_profile_stats_demo: ALL FAIL\r\n");
-    _ = ra8_sci_flush(k_pp_uart_chan);
+    _ = hal.abi.ra8_sci_flush(k_pp_uart_chan);
     while (true) {}
 }

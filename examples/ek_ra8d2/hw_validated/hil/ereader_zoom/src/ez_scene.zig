@@ -4,6 +4,8 @@
 //! Scene graph + four-stage CRC self-test for ereader_zoom.
 
 const std = @import("std");
+const gfx = @import("fw_gfx");
+const mem = @import("fw_mem");
 
 pub const k_ez_page_w: u32 = 4096;
 pub const k_ez_page_h: u32 = 3072;
@@ -270,86 +272,58 @@ pub const EzSelftest = extern struct {
 };
 
 inline fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int {
-    const Abi = struct {
-        extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_rect(x, y, w, h, color, filled));
+    return @intCast(gfx.abi.fw_gfx_rect(x, y, w, h, color, filled));
 }
 extern fn fw_ui_rect_contains(r: *const Ra8UiRect, px: i32, py: i32) bool;
 inline fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int {
-    const Abi = struct {
-        extern fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_tile_cache_init(tc, cfg));
+    return @intCast(mem.abi.fw_tile_cache_init(tc, @ptrCast(cfg)));
 }
 inline fn fw_tile_cache_stats(tc: *const Ra8TileCache, hits: *u32, misses: *u32, evictions: *u32) c_int {
-    const Abi = struct {
-        extern fn fw_tile_cache_stats(tc: *const Ra8TileCache, hits: *u32, misses: *u32, evictions: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_tile_cache_stats(tc, hits, misses, evictions));
+    const f = @extern(*const fn (tc: *const Ra8TileCache, hits: *u32, misses: *u32, evictions: *u32) callconv(.c) u16, .{ .name = "fw_tile_cache_stats" });
+    return @intCast(f(tc, hits, misses, evictions));
 }
 
 inline fn zoom_tile_src_init(ts: *ZoomTileSrc, cache: *Ra8TileCache, image_id: u32, w: u32, h: u32, tw: u16, th: u16) c_int {
-    const Abi = struct {
-        extern fn zoom_tile_src_init(ts: *ZoomTileSrc, cache: *Ra8TileCache, image_id: u32, w: u32, h: u32, tw: u16, th: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_tile_src_init(ts, cache, image_id, w, h, tw, th));
+    const f = @extern(*const fn (ts: *ZoomTileSrc, cache: *Ra8TileCache, image_id: u32, w: u32, h: u32, tw: u16, th: u16) callconv(.c) u16, .{ .name = "zoom_tile_src_init" });
+    return @intCast(f(ts, cache, image_id, w, h, tw, th));
 }
 inline fn zoom_tile_src_bind(ts: *ZoomTileSrc, out: *ZoomSource) c_int {
-    const Abi = struct {
-        extern fn zoom_tile_src_bind(ts: *ZoomTileSrc, out: *ZoomSource) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_tile_src_bind(ts, out));
+    const f = @extern(*const fn (ts: *ZoomTileSrc, out: *ZoomSource) callconv(.c) u16, .{ .name = "zoom_tile_src_bind" });
+    return @intCast(f(ts, out));
 }
 inline fn zoom_tiles_prefetch(ts: *ZoomTileSrc, v: *const ZoomView, dir: u8, max_tiles: u16, out_warmed: ?*u16) c_int {
-    const Abi = struct {
-        extern fn zoom_tiles_prefetch(ts: *ZoomTileSrc, v: *const ZoomView, dir: u8, max_tiles: u16, out_warmed: ?*u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_tiles_prefetch(ts, v, dir, max_tiles, out_warmed));
+    const f = @extern(*const fn (ts: *ZoomTileSrc, v: *const ZoomView, dir: u8, max_tiles: u16, out_warmed: ?*u16) callconv(.c) u16, .{ .name = "zoom_tiles_prefetch" });
+    return @intCast(f(ts, v, dir, max_tiles, out_warmed));
 }
 inline fn zoom_view_open(v: *ZoomView, cfg: *const ZoomViewCfg) c_int {
-    const Abi = struct {
-        extern fn zoom_view_open(v: *ZoomView, cfg: *const ZoomViewCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_open(v, cfg));
+    const f = @extern(*const fn (v: *ZoomView, cfg: *const ZoomViewCfg) callconv(.c) u16, .{ .name = "zoom_view_open" });
+    return @intCast(f(v, cfg));
 }
 inline fn zoom_view_invalidate(v: *ZoomView, now_ms: u32) c_int {
-    const Abi = struct {
-        extern fn zoom_view_invalidate(v: *ZoomView, now_ms: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_invalidate(v, now_ms));
+    const f = @extern(*const fn (v: *ZoomView, now_ms: u32) callconv(.c) u16, .{ .name = "zoom_view_invalidate" });
+    return @intCast(f(v, now_ms));
 }
 inline fn zoom_view_set_scale(v: *ZoomView, scale: u8, focus_x: i32, focus_y: i32, now_ms: u32) c_int {
-    const Abi = struct {
-        extern fn zoom_view_set_scale(v: *ZoomView, scale: u8, focus_x: i32, focus_y: i32, now_ms: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_set_scale(v, scale, focus_x, focus_y, now_ms));
+    const f = @extern(*const fn (v: *ZoomView, scale: u8, focus_x: i32, focus_y: i32, now_ms: u32) callconv(.c) u16, .{ .name = "zoom_view_set_scale" });
+    return @intCast(f(v, scale, focus_x, focus_y, now_ms));
 }
 extern fn zoom_scale_cycle(scale: u8, min: u8, max: u8) u8;
 inline fn zoom_view_pan_dir(v: *ZoomView, dir: u8, now_ms: u32) c_int {
-    const Abi = struct {
-        extern fn zoom_view_pan_dir(v: *ZoomView, dir: u8, now_ms: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_pan_dir(v, dir, now_ms));
+    const f = @extern(*const fn (v: *ZoomView, dir: u8, now_ms: u32) callconv(.c) u16, .{ .name = "zoom_view_pan_dir" });
+    return @intCast(f(v, dir, now_ms));
 }
 inline fn zoom_view_window(v: *const ZoomView, out: *Ra8UiRect) c_int {
-    const Abi = struct {
-        extern fn zoom_view_window(v: *const ZoomView, out: *Ra8UiRect) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_window(v, out));
+    const f = @extern(*const fn (v: *const ZoomView, out: *Ra8UiRect) callconv(.c) u16, .{ .name = "zoom_view_window" });
+    return @intCast(f(v, out));
 }
 extern fn zoom_view_tick(v: *ZoomView, now_ms: u32) bool;
 inline fn zoom_view_present(v: *ZoomView, out: *ZoomPresent) c_int {
-    const Abi = struct {
-        extern fn zoom_view_present(v: *ZoomView, out: *ZoomPresent) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_present(v, out));
+    const f = @extern(*const fn (v: *ZoomView, out: *ZoomPresent) callconv(.c) u16, .{ .name = "zoom_view_present" });
+    return @intCast(f(v, out));
 }
 inline fn zoom_view_render(v: *ZoomView) c_int {
-    const Abi = struct {
-        extern fn zoom_view_render(v: *ZoomView) callconv(.c) u16;
-    };
-    return @intCast(Abi.zoom_view_render(v));
+    const f = @extern(*const fn (v: *ZoomView) callconv(.c) u16, .{ .name = "zoom_view_render" });
+    return @intCast(f(v));
 }
 
 pub export fn ez_page_sample(x: u32, y: u32) callconv(.c) u8 {

@@ -3,6 +3,10 @@
 //!
 //! Headless on-silicon HIL gate for the GLCDC layer-1 render path.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
+
 const k_ra8_ok: u16 = 0;
 const k_display_pixfmt_rgb565: u8 = 0;
 const k_gh_fb_w: u16 = 512;
@@ -27,55 +31,19 @@ const GlcdcTiming = extern struct {
     v_sync: u16 = 3,
 };
 
-const DisplayBackendIface = opaque {};
-const DisplayHandle = opaque {};
+const DisplayBackendIface = display_pal.BackendIface;
+const DisplayHandle = display_pal.Handle;
 
-const DisplayCfg = extern struct {
-    iface: *const DisplayBackendIface,
-    framebuffer: ?*anyopaque = null,
-    framebuffer_bytes: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pixfmt: u8 = 0,
-    panel_timing: ?*const anyopaque = null,
-};
+const DisplayCfg = display_pal.Config;
 
-const DisplayFb = extern struct {
-    pixels: ?*anyopaque = null,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    stride_bytes: u32 = 0,
-    pixfmt: u8 = 0,
-};
+const DisplayFb = display_pal.Fb;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*DisplayHandle) u16;
-extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) u16;
 extern fn ra8_glcdc_get_status(out_mask: *u32) u16;
-extern fn ra8_isr_globals_enable() void;
 
 const s_panel_timing = GlcdcTiming{};
 var s_framebuffer: [k_gh_fb_pixels]u16 align(64) = undefined;
@@ -94,7 +62,7 @@ const msg_pass = " PASS\r\n";
 const hex_digits = "0123456789ABCDEF";
 
 fn printStr(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn panicHalt() noreturn {
@@ -183,10 +151,10 @@ fn glcdcProgrammed() bool {
         .panel_timing = @ptrCast(&s_panel_timing),
     };
     var d: ?*DisplayHandle = null;
-    if (display_init(&cfg, &d) != k_ra8_ok) return false;
+    if (display_pal.abi.display_init(&cfg, &d) != k_ra8_ok) return false;
     if (d == null) return false;
     var fb = DisplayFb{};
-    if (display_get_framebuffer(d.?, &fb) != k_ra8_ok) return false;
+    if (display_pal.abi.display_get_framebuffer(d.?, &fb) != k_ra8_ok) return false;
     if (fb.pixels != @as(?*anyopaque, @ptrCast(&s_framebuffer))) return false;
     var status_mask: u32 = 0;
     if (ra8_glcdc_get_status(&status_mask) != k_ra8_ok) return false;
@@ -197,12 +165,12 @@ fn glcdcProgrammed() bool {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = k_gh_uart_baud };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     printStr(msg_boot);
 
     renderPattern();

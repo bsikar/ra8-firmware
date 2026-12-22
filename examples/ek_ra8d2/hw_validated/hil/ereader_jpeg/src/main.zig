@@ -5,6 +5,9 @@
 //! [Ring 7 / App] {World: NS}
 
 const jpeg_fixture = @import("jpeg_fixture.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_gfx_format_rgb565: u8 = 2;
@@ -18,16 +21,9 @@ const k_iv_hex_nibbles: usize = 8;
 const k_iv_dec_ten: usize = 10;
 const k_iv_col_bg: u32 = 0x202028;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8ImgArena = extern struct {
     base: ?[*]u8 = null,
@@ -48,25 +44,10 @@ const k_msg_x = "x";
 const k_msg_crc = " crc=";
 const k_msg_eol = "\r\n";
 
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn fw_gfx_init(fb: ?*anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
-extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
 extern fn ra8_img_decode_blit(arena: ?*Ra8ImgArena, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) u16;
 
 fn ivPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn ivPanicHalt() noreturn {
@@ -119,18 +100,18 @@ fn framebufferHash() u32 {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = k_iv_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) ivPanicHalt();
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) ivPanicHalt();
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     ivPrint(k_msg_boot);
 
-    if (fw_gfx_init(&s_framebuffer, @intCast(k_iv_fb_w), @intCast(k_iv_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (gfx.abi.fw_gfx_init(&s_framebuffer, @intCast(k_iv_fb_w), @intCast(k_iv_fb_h), k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         ivPanicHalt();
     }
-    _ = fw_gfx_clear(k_iv_col_bg);
+    _ = gfx.abi.fw_gfx_clear(k_iv_col_bg);
 
     var arena = Ra8ImgArena{
         .base = &s_img_arena,

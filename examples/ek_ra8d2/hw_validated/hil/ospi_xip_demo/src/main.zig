@@ -4,6 +4,9 @@
 //! Octo-SPI CS1 (0x90000000) Thumb-2 XIP validation demo for EK-RA8D2.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const mpu = @import("ra8_mpu");
 
 const k_baud: u32 = 115200;
 const k_ra8_ok_u16: u16 = 0;
@@ -48,26 +51,11 @@ const k_mpu_perm_ro: u8 = 1;
 const k_mpu_share_non: u8 = 0;
 const k_mpu_attr_normal_wb: u8 = 0;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const MpuRegion = extern struct {
-    base: usize = 0,
-    size: u32 = 0,
-    priv: u8 = 0,
-    unpriv: u8 = 0,
-    executable: bool = false,
-    shareable: u8 = 0,
-    attr_idx: u8 = 0,
-};
+const MpuRegion = mpu.Region;
 
 const XipKernelFn = *const fn (seed: u32, iters: u32, out_pc: *u32) callconv(.c) u32;
 
@@ -82,32 +70,6 @@ const k_xip_code align(4) = [k_xip_code_words]u16{
     0x301D, 0x3901, 0xE7F7, 0x4770,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
-extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
-extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) u16;
-extern fn ra8_xspi_flash_read_id(instance: u8, out_id: *u32) callconv(.c) u16;
-extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) callconv(.c) u16;
-extern fn ra8_xspi_flash_program(instance: u8, flash_addr: u32, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_xspi_flash_read(instance: u8, flash_addr: u32, buf: [*]u8, len: u32) callconv(.c) u16;
-extern fn ra8_mpu_apply_boot_map() callconv(.c) u16;
-extern fn ra8_mpu_set_region(region: u8, cfg: *const MpuRegion) callconv(.c) u16;
-extern fn ra8_mpu_is_enabled() callconv(.c) u8;
-extern fn ra8_cache_icache_enable() callconv(.c) void;
-extern fn ra8_cache_icache_disable() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
@@ -126,7 +88,7 @@ fn haltForever() noreturn {
 
 fn emit(s: []const u8) void {
     if (s.len == 0) return;
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn emitHex32(val: u32) void {
@@ -165,7 +127,7 @@ fn failMsg(step: []const u8, code: u32) void {
     emit(" code=");
     emitHex32(code);
     emit("\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 fn expectedResult(seed: u32, iters: u32) u32 {
@@ -194,7 +156,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     var flash_buf: [k_xip_image_bytes]u8 = undefined;
     buildExpectedImage(&expected);
 
-    const r_err = ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
+    const r_err = hal.abi.ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
     if (r_err != k_ra8_ok_u16) {
         failMsg("flash_read", r_err);
         return false;
@@ -205,17 +167,17 @@ fn ensureFlashPayload(cold_out: *u32) bool {
     }
     cold_out.* = 0;
 
-    const e_err = ra8_xspi_flash_erase_sector(k_xspi_inst, k_xip_flash_off);
+    const e_err = hal.abi.ra8_xspi_flash_erase_sector(k_xspi_inst, k_xip_flash_off);
     if (e_err != k_ra8_ok_u16) {
         failMsg("flash_erase", e_err);
         return false;
     }
-    const p_err = ra8_xspi_flash_program(k_xspi_inst, k_xip_flash_off, &expected, k_xip_image_bytes);
+    const p_err = hal.abi.ra8_xspi_flash_program(k_xspi_inst, k_xip_flash_off, &expected, k_xip_image_bytes);
     if (p_err != k_ra8_ok_u16) {
         failMsg("flash_program", p_err);
         return false;
     }
-    const v_err = ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
+    const v_err = hal.abi.ra8_xspi_flash_read(k_xspi_inst, k_xip_flash_off, &flash_buf, k_xip_image_bytes);
     if (v_err != k_ra8_ok_u16 or !std.mem.eql(u8, &flash_buf, &expected)) {
         failMsg("flash_verify", v_err);
         return false;
@@ -224,7 +186,7 @@ fn ensureFlashPayload(cold_out: *u32) bool {
 }
 
 fn configureMpuForOspiXip() bool {
-    const boot_err = ra8_mpu_apply_boot_map();
+    const boot_err = mpu.abi.ra8_mpu_apply_boot_map();
     if (boot_err != k_ra8_ok_u16) {
         failMsg("mpu_boot", boot_err);
         return false;
@@ -238,13 +200,13 @@ fn configureMpuForOspiXip() bool {
         .shareable = k_mpu_share_non,
         .attr_idx = k_mpu_attr_normal_wb,
     };
-    const set_err = ra8_mpu_set_region(k_mpu_region_ospi, &region);
+    const set_err = mpu.abi.ra8_mpu_set_region(k_mpu_region_ospi, &region);
     if (set_err != k_ra8_ok_u16) {
         failMsg("mpu_ospi", set_err);
         return false;
     }
     asm volatile ("dsb sy\nisb sy" ::: .{ .memory = true });
-    if (ra8_mpu_is_enabled() == 0) {
+    if (mpu.abi.ra8_mpu_is_enabled() == 0) {
         failMsg("mpu_enable", 1);
         return false;
     }
@@ -295,7 +257,7 @@ fn runXipChecks(report: *RunReport) bool {
     var xip_pc_warm: u32 = 0;
     var xip_pc_on: u32 = 0;
 
-    ra8_cache_icache_disable();
+    hal.sys.cache.ra8_cache_icache_disable();
     const mram_res = measureKernel(@intFromPtr(&k_xip_code), &mram_pc, &report.mram_cyc);
     if (mram_res != want or mram_pc < k_mram_base or mram_pc >= k_mram_limit) {
         failMsg("mram_exec", mram_pc);
@@ -308,7 +270,7 @@ fn runXipChecks(report: *RunReport) bool {
         return false;
     }
 
-    ra8_cache_icache_enable();
+    hal.sys.cache.ra8_cache_icache_enable();
     var fill_cyc: u32 = 0;
     const xip_res_warm = measureKernel(k_xip_fn_addr, &xip_pc_warm, &fill_cyc);
     const xip_res_on = measureKernel(k_xip_fn_addr, &xip_pc_on, &report.xip_on_cyc);
@@ -323,22 +285,22 @@ fn runXipChecks(report: *RunReport) bool {
 fn initBoardAndOspi() bool {
     const cfg = BringupCfg{ .console_baud = k_baud, .leds_mask = k_bringup_led1 };
     var rates = BringupOut{};
-    if (ra8_board_bringup(&cfg, &rates) != k_ra8_ok_u32) return false;
+    if (board.bringup.run(&cfg, &rates) != k_ra8_ok_u32) return false;
     ra8_dwt_cyccnt_enable();
-    _ = ra8_board_io_expander_set_octospi_active();
+    _ = board.io_expander.setOctospiActive();
 
-    const pin_err = ra8_board_xspi_pins_init();
+    const pin_err = board.pins.xspiInit();
     if (pin_err != k_ra8_ok_u32) {
         failMsg("xspi_pins", pin_err);
         return false;
     }
-    const init_err = ra8_xspi_init(k_xspi_inst, k_xspi_lio_1s1s1s);
+    const init_err = hal.abi.ra8_xspi_init(k_xspi_inst, k_xspi_lio_1s1s1s);
     if (init_err != k_ra8_ok_u16) {
         failMsg("xspi_init", init_err);
         return false;
     }
     var jedec_id: u32 = 0;
-    const id_err = ra8_xspi_flash_read_id(k_xspi_inst, &jedec_id);
+    const id_err = hal.abi.ra8_xspi_flash_read_id(k_xspi_inst, &jedec_id);
     if (id_err != k_ra8_ok_u16 or jedec_id == 0 or jedec_id == 0x00FF_FFFF) {
         failMsg("jedec_id", jedec_id);
         return false;
@@ -358,7 +320,7 @@ fn emitPassBanner(r: *const RunReport) void {
     emit(" xip_on_cyc=");
     emitU32(r.xip_on_cyc);
     emit(" PASS\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 pub fn main() void {
@@ -370,6 +332,6 @@ pub fn main() void {
     if (!runXipChecks(&report)) haltForever();
 
     emitPassBanner(&report);
-    _ = ra8_board_led_toggle(k_board_led1);
+    _ = board.leds.toggle(k_board_led1);
     haltForever();
 }

@@ -4,6 +4,10 @@
 //! SRAM ECC bring-up + error-status monitor demo (EK-RA8D2).
 //! [Ring 6 / APP] {World: S}
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_initialized: u16 = 0x0501;
 const k_ra8_board_led1: u8 = 0;
@@ -23,16 +27,9 @@ const k_ecc_demo_test_words: u32 = 64;
 const s_ecc_demo_ok_msg = "ecc: sram2 ecc=on rw=ok ok=Y\r\n";
 const s_ecc_demo_bad_msg = "ecc: sram2 rw=BAD ok=N\r\n";
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8SramBankCfg = extern struct {
     ecc_mode: u8 = 0,
@@ -84,29 +81,9 @@ pub export var g_ecc_heartbeat: u32 = 0;
 
 var s_ecc_buf: ?[*]volatile u32 = null;
 
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(id: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(id: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(id));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_sram_init(cfg: ?*const Ra8SramConfig) callconv(.c) u16;
 extern fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) callconv(.c) u16;
 extern fn ra8_sram_get_status(out_status: ?*Ra8SramStatus) callconv(.c) u16;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -124,7 +101,7 @@ fn setupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
 }
 
 fn configure() u16 {
@@ -169,7 +146,7 @@ fn sample(out_ok: *u8) u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     if (configure() != k_ra8_ok) panicHalt();
 
     while (true) {
@@ -178,14 +155,14 @@ pub fn main() void {
         const good = err == k_ra8_ok and ok != 0;
         @as(*volatile u32, @ptrCast(&g_ecc_ok)).* = if (good) 1 else 0;
         if (good) {
-            _ = ra8_board_uart_console_write(s_ecc_demo_ok_msg.ptr, s_ecc_demo_ok_msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.console.write(s_ecc_demo_ok_msg);
+            _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = ra8_board_uart_console_write(s_ecc_demo_bad_msg.ptr, s_ecc_demo_bad_msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = board.console.write(s_ecc_demo_bad_msg);
+            _ = board.leds.toggle(k_ra8_board_led2);
         }
         const hb: *volatile u32 = @ptrCast(&g_ecc_heartbeat);
         hb.* +%= 1;
-        ra8_delay_ms(k_ecc_demo_period_ms);
+        core.time.delayMs(k_ecc_demo_period_ms);
     }
 }

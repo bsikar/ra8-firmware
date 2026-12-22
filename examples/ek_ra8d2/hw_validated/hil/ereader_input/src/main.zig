@@ -4,6 +4,9 @@
 //! Headless on-silicon HIL gate for e-reader interaction / hit-test.
 //! [Ring 7 / App] {World: NS}
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_iu_uart_baud: u32 = 115200;
 const k_iu_dec_ten: usize = 10;
@@ -34,16 +37,9 @@ const k_iu_toolbar_y: i32 = 4;
 const k_iu_toolbar_w: i32 = 60;
 const k_iu_toolbar_h: i32 = 28;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8UiRect = extern struct {
     x: i32 = 0,
@@ -85,19 +81,6 @@ const k_msg_nav = " nav_ok=";
 const k_msg_pass = " PASS\r\n";
 const k_msg_failr = " FAIL\r\n";
 
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn fw_ui_hit_test(targets: ?[*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: ?*u16, out_hit: ?*bool) callconv(.c) u16;
 extern fn fw_ui_nav_init(nav: ?*Ra8UiNav, root_screen: u16) callconv(.c) u16;
 extern fn fw_ui_nav_push(nav: ?*Ra8UiNav, screen: u16) callconv(.c) u16;
@@ -105,7 +88,7 @@ extern fn fw_ui_nav_pop(nav: ?*Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
 extern fn fw_ui_nav_top(nav: ?*const Ra8UiNav, out_top: ?*u16) callconv(.c) u16;
 
 fn iuPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn iuPanicHalt() noreturn {
@@ -160,12 +143,12 @@ fn iuNavCheck() bool {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = k_iu_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) iuPanicHalt();
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) iuPanicHalt();
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     iuPrint(k_msg_boot);
 
     var taps: u32 = 0;

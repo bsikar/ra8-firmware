@@ -1,5 +1,7 @@
 //! DRW + Helium MVE longstrip compositor callbacks for ereader_longstrip.
 
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u32 = 0;
 const k_ra8_err_invalid_arg: u32 = 1;
 const k_ra8_drw_writefmt_rgb565: u8 = 1;
@@ -84,40 +86,22 @@ comptime {
 }
 
 inline fn ra8_cache_dcache_clean_invalidate_by_addr(addr: *const anyopaque, size: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: *const anyopaque, size: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cache_dcache_clean_invalidate_by_addr(addr, size));
+    return @intCast(hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(addr, size));
 }
 inline fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cache_dcache_invalidate_by_addr(addr, size));
+    return @intCast(hal.abi.ra8_cache_dcache_invalidate_by_addr(addr, size));
 }
 inline fn ra8_drw_mve_blit_band(blit: *const DrwMveBandBlit) u32 {
-    const Abi = struct {
-        extern fn ra8_drw_mve_blit_band(blit: *const DrwMveBandBlit) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_drw_mve_blit_band(blit));
+    return @intCast(hal.drw.ra8_drw_mve_blit_band(@ptrCast(blit)));
 }
 inline fn ra8_drw_fill_rect(rect: *const DrwRect) u32 {
-    const Abi = struct {
-        extern fn ra8_drw_fill_rect(rect: *const DrwRect) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_drw_fill_rect(rect));
+    return @intCast(hal.abi.ra8_drw_fill_rect(rect));
 }
 inline fn ra8_drw_wait_idle(poll_budget: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_drw_wait_idle(poll_budget: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_drw_wait_idle(poll_budget));
+    return @intCast(hal.abi.ra8_drw_wait_idle(poll_budget));
 }
 inline fn ra8_drw_init(cfg: *const DrwConfig) u32 {
-    const Abi = struct {
-        extern fn ra8_drw_init(cfg: *const DrwConfig) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_drw_init(cfg));
+    return @intCast(hal.abi.ra8_drw_init(cfg));
 }
 
 var s_fb565: ?[*]u16 = null;

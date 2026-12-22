@@ -1,5 +1,8 @@
 //! On-silicon HIL for the on-screen keyboard widget `fw_keyboard`.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_kbd_no_hit: u8 = 255;
 const k_ra8_kbd_key_char: u8 = 0;
@@ -16,8 +19,8 @@ const k_kb_frame_h: i32 = 360;
 const k_kb_half: i32 = 2;
 const k_kb_dec_ten: u32 = 10;
 
-const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const BringupCfg = board.bringup.Cfg;
+const BringupOut = board.bringup.Rates;
 const UiRect = extern struct { x: i32 = 0, y: i32 = 0, w: i32 = 0, h: i32 = 0 };
 const KbdKey = extern struct { rect: UiRect = .{}, ch_lower: u8 = 0, ch_upper: u8 = 0, kind: u8 = 0, aux: u8 = 0 };
 const KbdLayout = extern struct { keys: [40]KbdKey = @splat(.{}), count: u8 = 0, shift: bool = false, layer: u8 = 0, frame: UiRect = .{} };
@@ -28,19 +31,6 @@ comptime {
     if (@sizeOf(KbdText) != 66) @compileError("KbdText size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_kbd_layout_init(kb: *KbdLayout, frame: *const UiRect) callconv(.c) u16;
 extern fn ra8_kbd_hit(kb: *const KbdLayout, px: i32, py: i32) callconv(.c) u8;
 extern fn ra8_kbd_text_init(t: *KbdText) callconv(.c) u16;
@@ -59,7 +49,7 @@ const k_msg_taps = " taps=";
 const k_msg_ok = " PASS\r\n";
 
 fn kbPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn kbPanicHalt(msg: []const u8) noreturn {
@@ -115,7 +105,7 @@ fn kbTap(t: *KbdText, idx: u8, taps: *u32) void {
 fn kbSetupOrHalt() void {
     const cfg = BringupCfg{ .console_baud = k_kb_uart_baud };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) kbPanicHalt(k_msg_fail);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) kbPanicHalt(k_msg_fail);
 }
 
 fn kbStreq(buf: []const u8, expected: []const u8) bool {
@@ -127,7 +117,7 @@ fn kbStreq(buf: []const u8, expected: []const u8) bool {
 
 pub fn main() void {
     kbSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     kbPrint(k_msg_boot);
     const frame = UiRect{ .x = k_kb_frame_x, .y = k_kb_frame_y, .w = k_kb_frame_w, .h = k_kb_frame_h };
     if (ra8_kbd_layout_init(&s_kb, &frame) != k_ra8_ok) kbPanicHalt(k_msg_lay);

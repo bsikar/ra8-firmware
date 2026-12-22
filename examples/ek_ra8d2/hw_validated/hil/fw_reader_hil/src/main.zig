@@ -9,6 +9,7 @@
 
 const std = @import("std");
 const fw_reader = @import("fw_reader");
+const board = @import("ra8_board");
 
 pub const panic = std.debug.no_panic;
 
@@ -19,35 +20,9 @@ const k_demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
 const k_dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
 const k_dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
+const BringupOut = board.bringup.Rates;
 
 var s_en_dict: [16 * 1024]u8 = @splat(0);
 var s_ja_dict: [16 * 1024]u8 = @splat(0);
@@ -55,8 +30,8 @@ const SmallCache = fw_reader.tile_cache.TileCache(4, 256);
 var s_cache: SmallCache = SmallCache.init();
 
 fn emit(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(s);
+    _ = board.console.flush();
 }
 
 fn emitU32(val_in: u32) void {
@@ -138,7 +113,7 @@ fn runReaderChecks(cpu_hz: u32) bool {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = k_baud };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_reader_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

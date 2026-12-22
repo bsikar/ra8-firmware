@@ -2,12 +2,15 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! EK-RA8D2 Cortex-M85 HIL endurance test for `fw_tls` (`RA8FW-1726`).
-//! Exercises `fw_tls_global_init`, `fw_tls_mss_clamp`, `fw_tls_crypto_init`,
+//! Exercises `tls.abi.fw_tls_global_init`, `tls.abi.fw_tls_mss_clamp`, `fw_tls_crypto_init`,
 //! and 1,000 TLS-record crypto cycles (`fw_tls_aes_crypt_ctr` +
 //! `fw_tls_hash_compute` SHA-256 + `fw_tls_aead_encrypt`/`decrypt` AES-128-GCM)
 //! with real Armv8-M DWT `CYCCNT` timing and strict round-trip checks.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const tls = @import("fw_tls");
+
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = 0;
@@ -24,16 +27,9 @@ const k_demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
 const k_dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
 const k_dwt_cyccnt: *volatile u32 = @ptrFromInt(0xE000_1004);
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 const MbedtlsAesContext = extern struct {
     words: [128]u32 = @splat(0),
@@ -52,29 +48,6 @@ const PsaKeyAttributes = extern struct {
     policy: PsaKeyPolicy = .{},
     id: u32 = 0,
 };
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-
-extern fn fw_tls_global_init() callconv(.c) u16;
-extern fn fw_tls_global_deinit() callconv(.c) u16;
-extern fn fw_tls_mss_clamp(mtu: u16, out_mss: *u16) callconv(.c) u16;
 
 extern fn fw_tls_crypto_init() callconv(.c) i32;
 extern fn fw_tls_key_attributes_init() callconv(.c) PsaKeyAttributes;
@@ -126,8 +99,8 @@ extern fn fw_tls_aes_crypt_ctr(
 ) callconv(.c) i32;
 
 fn emit(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(s);
+    _ = board.console.flush();
 }
 
 fn emitU32(val_in: u32) void {
@@ -156,9 +129,9 @@ fn dwtEnable() void {
 }
 
 fn runTlsEndurance(cpu_hz: u32) bool {
-    if (fw_tls_global_init() != k_ra8_ok) return false;
+    if (tls.abi.fw_tls_global_init() != k_ra8_ok) return false;
     var mss: u16 = 0;
-    if (fw_tls_mss_clamp(1500, &mss) != k_ra8_ok or mss == 0) return false;
+    if (tls.abi.fw_tls_mss_clamp(1500, &mss) != k_ra8_ok or mss == 0) return false;
     if (fw_tls_crypto_init() != PSA_SUCCESS) return false;
 
     const key = [16]u8{
@@ -224,7 +197,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
     const cyc = k_dwt_cyccnt.* -% t0;
     fw_tls_aes_free(&aes);
     _ = fw_tls_key_destroy(key_id);
-    _ = fw_tls_global_deinit();
+    _ = tls.abi.fw_tls_global_deinit();
 
     emit("TLS_METRIC|cpu_hz=");
     emitU32(cpu_hz);
@@ -244,7 +217,7 @@ fn runTlsEndurance(cpu_hz: u32) bool {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = k_baud };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_tls_endurance_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }
