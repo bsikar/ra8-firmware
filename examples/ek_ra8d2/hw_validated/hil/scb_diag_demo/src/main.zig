@@ -1,5 +1,9 @@
 //! SCB diagnostic register probe + heartbeat demo.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 const k_baud: u32 = 115200;
 const k_period_ms: u32 = 1000;
 const k_hex_digits: u32 = 8;
@@ -13,25 +17,14 @@ const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u
 const ra8_scb_fault_status_t = extern struct { cfsr: u32 = 0, hfsr: u32 = 0, dfsr: u32 = 0, mmfar: u32 = 0, bfar: u32 = 0, afsr: u32 = 0, sfsr: u32 = 0, sfar: u32 = 0 };
 
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-inline fn ra8_board_led_toggle(led: u8) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 extern fn ra8_scb_trace_enable() callconv(.c) void;
 extern fn ra8_scb_trace_enabled() callconv(.c) bool;
 extern fn ra8_scb_get_vtor() callconv(.c) usize;

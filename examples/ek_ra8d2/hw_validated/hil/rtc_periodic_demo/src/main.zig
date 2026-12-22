@@ -4,6 +4,10 @@
 //! RTC alarm / periodic demo for EK-RA8D2 (rtc_periodic_demo).
 //! [Ring 6 / APP] {World: S}
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_rtc_clk_loco: u8 = 1;
 const k_rtc_demo_baud: u32 = 115200;
@@ -21,16 +25,20 @@ const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const Ra8RtcDatetime = extern struct { year: u16 = 0, month: u8 = 0, day: u8 = 0, weekday: u8 = 0, hour: u8 = 0, minute: u8 = 0, second: u8 = 0 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(buf, len);
+}
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 extern fn ra8_rtc_clock_init(src: u8) callconv(.c) u16;
-extern fn ra8_rtc_init() callconv(.c) u16;
-extern fn ra8_rtc_set(dt: *const Ra8RtcDatetime) callconv(.c) u16;
-extern fn ra8_rtc_get(out_dt: *Ra8RtcDatetime) callconv(.c) u16;
-extern fn ra8_rtc_set_alarm(dt: *const Ra8RtcDatetime) callconv(.c) u16;
-extern fn ra8_rtc_set_irq_enable(mask: u8) callconv(.c) u16;
+const ra8_rtc_init = hal.abi.ra8_rtc_init;
+const ra8_rtc_set = hal.abi.ra8_rtc_set;
+const ra8_rtc_get = hal.abi.ra8_rtc_get;
+const ra8_rtc_set_alarm = hal.abi.ra8_rtc_set_alarm;
+const ra8_rtc_set_irq_enable = hal.abi.ra8_rtc_set_irq_enable;
 extern fn ra8_rtc_get_status(out_mask: *u8) callconv(.c) u16;
 extern fn ra8_rtc_clear_status(mask: u8) callconv(.c) u16;
 

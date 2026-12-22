@@ -1,5 +1,8 @@
 const lx = @import("lx_nor_ram.zig");
 const demo = @import("cache_store_demo.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
 
 const k_ra8_ok: u32 = 0;
 
@@ -22,11 +25,15 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
+}
+const ra8_board_uart_console_flush = board.console.flush;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 
 var s_nor_flash = lx.LxNorFlash{};
 var s_index: [k_rcs_index_cap]demo.Ra8CacheStoreEntry = @splat(demo.Ra8CacheStoreEntry{});

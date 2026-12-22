@@ -1,4 +1,9 @@
 const rt = @import("ra8_io_roundtrip.zig");
+const if_api = @import("fw_if_api");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const core = @import("fw_core");
+const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_fs_type_fat12: u8 = 12;
@@ -29,63 +34,32 @@ const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 =
 const Ra8IoStream = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
 const Ra8IoStreamUartState = extern struct { bytes: [1]u8 = @splat(0) };
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
+const ra8_log_init = core.log.init;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
-}
+const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
 inline fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_init(chan, cfg));
+    return hal.abi.ra8_sci_init(chan, @ptrCast(@alignCast(cfg)));
 }
-inline fn ra8_sci_flush(chan: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_flush(chan: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_flush(chan));
-}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
 inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_stream_uart_init(s, st, chan));
+    return io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(st)), chan);
 }
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    const Abi = struct {
-        extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_log_attach(s));
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
 inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_stream_puts(s, msg));
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
 }
-extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
-inline fn ra8_xspi_init(inst: u8, mode: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_xspi_init(inst: u8, mode: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_xspi_init(inst, mode));
-}
+const ra8_board_xspi_pins_init = board.pins.xspiInit;
+const ra8_xspi_init = hal.abi.ra8_xspi_init;
 inline fn ra8_io_blockdev_xspi_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevXspiState, inst: u8, base: u32, blocks: u32, ro: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_xspi_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevXspiState, inst: u8, base: u32, blocks: u32, ro: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_xspi_init(bd, state, inst, base, blocks, ro));
+    return io.abi.ra8_io_blockdev_xspi_init(@ptrCast(@alignCast(bd)), state, inst, base, blocks, ro);
 }
 
 const s_tag: [*:0]const u8 = "ra8_io_xspi_demo";

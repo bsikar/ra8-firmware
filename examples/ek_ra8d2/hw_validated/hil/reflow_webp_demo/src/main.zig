@@ -1,6 +1,11 @@
 //! Demonstration of inline WebP image decoding in reflow text layout.
 
 const abi = @import("reflow_api.zig");
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const display = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led_blue: u8 = 0;
@@ -31,27 +36,20 @@ extern const g_ra8_font_literata_latin1: [1]u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
 inline fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+const ra8_board_led_on = board.leds.on;
+const ra8_delay_ms = core.time.delayMs;
+const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u16 {
+    return display.abi.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));
 }
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) callconv(.c) u16;
+inline fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) u16 {
+    return display.abi.display_get_framebuffer(if (d) |p| @ptrCast(@alignCast(p)) else null, @ptrCast(@alignCast(out)));
+}
 const GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
@@ -60,7 +58,7 @@ const GfxSurface = extern struct {
     fmt: u8 = 0,
 };
 
-extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
+const fw_gfx_init_surface = gfx.abi.fw_gfx_init_surface;
 
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
@@ -79,7 +77,7 @@ fn display_bind_gfx(fb: *const DisplayFb) u16 {
     };
     return fw_gfx_init_surface(&surface);
 }
-extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+const fw_gfx_clear = gfx.abi.fw_gfx_clear;
 extern fn reflow_init(viewport_w: u16, viewport_h: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: *abi.Reflow) callconv(.c) u16;
 extern fn reflow_set_image_loader(engine: *abi.Reflow, loader: ImageLoaderFn, ctx: ?*anyopaque, arena: *ImgArena) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: *abi.Reflow, xhtml_buf: [*]const u8, xhtml_len: usize, out_total_pages: *u32) callconv(.c) u16;

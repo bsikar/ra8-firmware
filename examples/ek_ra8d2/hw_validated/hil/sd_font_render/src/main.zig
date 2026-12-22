@@ -1,6 +1,12 @@
 //! Load a TTF/OTF font off an SD card and render text with reflow.
 
 const abi = @import("reflow_api.zig");
+const board = @import("ra8_board");
+const if_api = @import("fw_if_api");
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const display = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led_red: u8 = 2;
@@ -62,23 +68,21 @@ extern const g_ra8_font_literata_latin1: [1]u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
 inline fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) u16;
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+const ra8_board_clock = board.clock.handle;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) callconv(.c) u16;
+const ra8_board_led_on = board.leds.on;
+const ra8_delay_ms = core.time.delayMs;
+const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u16 {
+    return display.abi.display_init(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out_handle)));
+}
+inline fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) u16 {
+    return display.abi.display_get_framebuffer(if (d) |p| @ptrCast(@alignCast(p)) else null, @ptrCast(@alignCast(out)));
+}
 const GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
@@ -87,7 +91,7 @@ const GfxSurface = extern struct {
     fmt: u8 = 0,
 };
 
-extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
+const fw_gfx_init_surface = gfx.abi.fw_gfx_init_surface;
 
 fn display_bind_gfx(fb: *const DisplayFb) u16 {
     if (fb.pixels == null) return 1284;
@@ -106,7 +110,7 @@ fn display_bind_gfx(fb: *const DisplayFb) u16 {
     };
     return fw_gfx_init_surface(&surface);
 }
-extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+const fw_gfx_clear = gfx.abi.fw_gfx_clear;
 extern fn ra8_sdfont_load(cfg: *const SdfontCfg, buf: [*]u8, cap: u32, out_len: *u32, out_source: *u8) callconv(.c) u16;
 extern fn reflow_init(viewport_w: u16, viewport_h: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: *abi.Reflow) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: *abi.Reflow, xhtml_buf: [*]const u8, xhtml_len: usize, out_total_pages: *u32) callconv(.c) u16;

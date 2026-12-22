@@ -1,5 +1,10 @@
 //! Affine 5-point touch calibration solve, apply, and blob serialization demo.
 
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const io = @import("ra8_io");
+const hal = @import("ra8_hal");
+
 const k_uart_chan: u8 = 8;
 const k_console_baud: u32 = 115200;
 const k_screen_w: u16 = 800;
@@ -41,22 +46,20 @@ const fw_touch_cal_run_cfg_t = extern struct {
 };
 const tc_panel_t = struct { last_target: fw_touch_cal_point_t = .{}, draws: i32 = 0, reads: i32 = 0, ordered: bool = true };
 
-extern fn ra8_log_init() callconv(.c) void;
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
+    return board.console_stream.open(@ptrCast(@alignCast(out)));
 }
-extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
+inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
+}
+inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
 extern fn fw_touch_cal_run(cfg: *const fw_touch_cal_run_cfg_t, out_matrix: *fw_touch_cal_matrix_t) callconv(.c) ra8_err_t;
 extern fn fw_touch_cal_apply(raw: fw_touch_cal_point_t, matrix: *const fw_touch_cal_matrix_t, screen_width: u16, screen_height: u16, out_screen: *fw_touch_cal_point_t) callconv(.c) ra8_err_t;
 extern fn fw_touch_cal_save(matrix: *const fw_touch_cal_matrix_t, dst: [*]u8, dst_size: usize) callconv(.c) ra8_err_t;

@@ -1,6 +1,8 @@
 //! First-party Zig RTOS CANFD heartbeat / RX-logger demo for RA8D2.
 
 const rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_no_data: u16 = 266;
@@ -46,23 +48,15 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
+const ra8_board_led_toggle = board.leds.toggle;
 extern fn ra8_canfd_init(channel: u8) callconv(.c) u16;
 extern fn ra8_canfd_set_bitrate(channel: u8, bitrate_bps: u32, data_bitrate_bps: u32) callconv(.c) u16;
 extern fn ra8_canfd_set_test_mode(channel: u8, mode: u8) callconv(.c) u16;
 extern fn ra8_canfd_transmit(channel: u8, frame: *const CanfdFrame) callconv(.c) u16;
 extern fn ra8_canfd_receive(channel: u8, out_frame: *CanfdFrame) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 
 var s_kernel: Kernel = undefined;
 var s_thread_tx_stack: [k_canfd_thread_stack_bytes]u8 align(8) = undefined;

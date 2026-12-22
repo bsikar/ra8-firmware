@@ -1,5 +1,12 @@
 //! Portable fw_fs VFS adapter demo over RAM disk + FAT12.
 
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const io = @import("ra8_io");
+const hal = @import("ra8_hal");
+const fs = @import("fw_fs");
+const if_api = @import("fw_if_api");
+
 const k_uart_chan: u8 = 8;
 const k_console_baud: u32 = 115200;
 const k_disk_blocks: u32 = 512;
@@ -58,30 +65,36 @@ const fw_fs_timestamp_t = extern struct { value: fw_fs_datetime_t = .{}, valid: 
 const fw_fs_stat_t = extern struct { size_bytes: u64 = 0, created: fw_fs_timestamp_t = .{}, modified: fw_fs_timestamp_t = .{}, accessed: fw_fs_timestamp_t = .{}, type: u8 = 0, exists: bool = false };
 const fw_fs_dirent_value_t = extern struct { name: [512]u8 = @splat(0), size_bytes: u64 = 0, name_bytes: u16 = 0, type: u8 = 0 };
 
-extern fn ra8_log_init() callconv(.c) void;
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
+    return board.console_stream.open(@ptrCast(@alignCast(out)));
 }
-extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
-extern fn ra8_io_blockdev_ram_init(bd: *ra8_io_blockdev_t, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) callconv(.c) ra8_err_t;
-extern fn ra8_io_blockdev_as_fs_backend(bd: *const ra8_io_blockdev_t, out: *ra8_fs_backend_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_unmount(handle: *ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_init() callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_mount(name: [*:0]const u8, mount: *ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_unmount(name: [*:0]const u8) callconv(.c) ra8_err_t;
+inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
+}
+inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
+inline fn ra8_io_blockdev_ram_init(bd: *ra8_io_blockdev_t, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) ra8_err_t {
+    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), storage, block_count, read_only);
+}
+inline fn ra8_io_blockdev_as_fs_backend(bd: *const ra8_io_blockdev_t, out: *ra8_fs_backend_t) ra8_err_t {
+    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), out);
+}
+inline fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) ra8_err_t {
+    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
+}
+inline fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*ra8_fs_mount_t) ra8_err_t {
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
+}
+const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
+const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
+const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
 extern fn fw_fs_ra8_vfs_init(out: *fw_fs_t, state: *fw_fs_ra8_vfs_state_t, cfg: *const fw_fs_ra8_vfs_cfg_t) callconv(.c) ra8_err_t;
 extern fn fw_fs_get_caps(fs: *const fw_fs_t, out: *fw_fs_caps_t) callconv(.c) ra8_err_t;
 extern fn fw_fs_mkdir(names: *const fw_fs_namespace_t, path: [*:0]const u8) callconv(.c) ra8_err_t;
@@ -90,7 +103,9 @@ extern fn fw_fs_unlink(names: *const fw_fs_namespace_t, path: [*:0]const u8) cal
 extern fn fw_fs_open(streams: *const fw_fs_namespace_t, path: [*:0]const u8, mode: u8, file: *fw_fs_file_t, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) ra8_err_t;
 extern fn fw_fs_read(file: *fw_fs_file_t, dst: [*]u8, cap: u32, out_read: *u32) callconv(.c) ra8_err_t;
 extern fn fw_fs_write(file: *fw_fs_file_t, source: [*]const u8, length: u32, out_written: *u32) callconv(.c) ra8_err_t;
-extern fn fw_fs_close(file: *fw_fs_file_t) callconv(.c) ra8_err_t;
+inline fn fw_fs_close(file: *fw_fs_file_t) ra8_err_t {
+    return if_api.fs.abi.fw_fs_close(@ptrCast(@alignCast(file)));
+}
 extern fn fw_fs_dir_open(names: *const fw_fs_namespace_t, path: [*:0]const u8, directory: *fw_fs_dir_t, workspace: ?*anyopaque, workspace_size: u32) callconv(.c) ra8_err_t;
 extern fn fw_fs_dir_next(directory: *fw_fs_dir_t, out: *fw_fs_dirent_value_t, out_entry: *bool) callconv(.c) ra8_err_t;
 extern fn fw_fs_dir_close(directory: *fw_fs_dir_t) callconv(.c) ra8_err_t;

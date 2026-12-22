@@ -3,6 +3,11 @@
 
 //! ra8_io fabric over a fenced upper Code-MRAM scratch window.
 
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const io = @import("ra8_io");
+const hal = @import("ra8_hal");
+
 const k_ra8_flash_code_start: usize = 0x02000000;
 const k_ra8_flash_code_size: usize = 0x00100000;
 const k_ra8_mram_block_size_bytes: usize = 32;
@@ -79,33 +84,34 @@ extern const g_ra8_ls_sdata: u8;
 extern const g_ra8_ls_edata: u8;
 extern const g_ra8_ls_sidata: u8;
 
-extern fn ra8_log_init() callconv(.c) void;
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_console_stream(out: *IoStream) u16 {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
+    return board.console_stream.open(@ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
+const ra8_board_uart_console_flush = board.console.flush;
+inline fn ra8_io_log_attach(s: *IoStream) u16 {
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
-extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
-extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) u16;
-extern fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState, base_addr: usize, block_count: u32, read_only: bool) callconv(.c) u16;
-extern fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) callconv(.c) u16;
+inline fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+}
+const ra8_flash_init = hal.abi.ra8_flash_init;
+const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+inline fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState, base_addr: usize, block_count: u32, read_only: bool) u16 {
+    return io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(bd)), state, base_addr, block_count, read_only);
+}
+inline fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) u16 {
+    return io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(bd)), lba, count, buf);
+}
+inline fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) u16 {
+    return io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(bd)), lba, count, buf);
+}
+inline fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) u16 {
+    return io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(bd)), lba, count);
+}
 
 var s_bd: IoBlockdev = .{};
 var s_mstate: IoBlockdevMramState = .{};

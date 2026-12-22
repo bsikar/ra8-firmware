@@ -3,6 +3,12 @@
 
 //! Wear-levelled block I/O + power-cycle survival over the FTL.
 
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const if_api = @import("fw_if_api");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+
 const k_ra8_flash_code_start: usize = 0x02000000;
 const k_ra8_flash_code_size: usize = 0x00100000;
 const k_ra8_io_mram_scratch_start: usize = 0x02080000;
@@ -143,24 +149,33 @@ extern const g_ra8_ls_sdata: u8;
 extern const g_ra8_ls_edata: u8;
 extern const g_ra8_ls_sidata: u8;
 
-extern fn ra8_log_init() callconv(.c) void;
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u16;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) u16;
-extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
-extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) u16;
-extern fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState, base_addr: usize, block_count: u32, read_only: bool) callconv(.c) u16;
-extern fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) callconv(.c) u16;
-extern fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) callconv(.c) u16;
+const ra8_board_clock = board.clock.handle;
+inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
+}
+const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
+inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u16 {
+    return hal.abi.ra8_sci_init(channel, @ptrCast(@alignCast(cfg)));
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_flash_init = hal.abi.ra8_flash_init;
+const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
+inline fn ra8_io_blockdev_mram_init(bd: *IoBlockdev, state: *IoBlockdevMramState, base_addr: usize, block_count: u32, read_only: bool) u16 {
+    return io.abi.ra8_io_blockdev_mram_init(@ptrCast(@alignCast(bd)), state, base_addr, block_count, read_only);
+}
+inline fn ra8_io_blockdev_read(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]u8) u16 {
+    return io.abi.ra8_io_blockdev_read(@ptrCast(@alignCast(bd)), lba, count, buf);
+}
+inline fn ra8_io_blockdev_write(bd: *const IoBlockdev, lba: u32, count: u32, buf: [*]const u8) u16 {
+    return io.abi.ra8_io_blockdev_write(@ptrCast(@alignCast(bd)), lba, count, buf);
+}
+inline fn ra8_io_blockdev_erase(bd: *const IoBlockdev, lba: u32, count: u32) u16 {
+    return io.abi.ra8_io_blockdev_erase(@ptrCast(@alignCast(bd)), lba, count);
+}
 extern fn fw_ftl_init(bd: *Ftl, raw: *const IoBlockdev, map: [*]u16, logical_blocks: u32, pblocks: [*]FtlPblock, physical_blocks: u32, scratch: [*]u8) callconv(.c) u16;
 extern fn fw_ftl_mount(ftl: *Ftl, cfg: *const FtlCfg, state_out: *u8) callconv(.c) u16;
 extern fn fw_ftl_as_blockdev(ftl: *Ftl, out: *IoBlockdev) callconv(.c) u16;
@@ -168,10 +183,18 @@ extern fn fw_ftl_phys_of(ftl: *const Ftl, lbn: u32, phys_out: *u16) callconv(.c)
 extern fn fw_ftl_wear_stats(ftl: *const Ftl, max_out: *u32, min_out: *u32) callconv(.c) u16;
 extern fn fw_ftl_sync(ftl: *Ftl) callconv(.c) u16;
 extern fn fw_ftl_unmount(ftl: *Ftl) callconv(.c) u16;
-extern fn ra8_io_stream_uart_init(s: *IoStream, state: *IoStreamUartState, channel: u8) callconv(.c) u16;
-extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_io_stream_put_u32(s: *IoStream, value: u32) callconv(.c) u16;
+inline fn ra8_io_stream_uart_init(s: *IoStream, state: *IoStreamUartState, channel: u8) u16 {
+    return io.abi.ra8_io_stream_uart_init(@ptrCast(@alignCast(s)), @ptrCast(@alignCast(state)), channel);
+}
+inline fn ra8_io_log_attach(s: *IoStream) u16 {
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
+}
+inline fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16 {
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), str);
+}
+inline fn ra8_io_stream_put_u32(s: *IoStream, value: u32) u16 {
+    return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), value);
+}
 
 var s_bd: IoBlockdev = .{};
 var s_mstate: IoBlockdevMramState = .{};

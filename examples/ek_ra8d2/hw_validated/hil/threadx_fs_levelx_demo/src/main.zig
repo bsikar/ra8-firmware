@@ -1,5 +1,9 @@
 //! ThreadX + fw_fs-on-LevelX-on-OSPI wear-levelled FAT demo for EK-RA8D2.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fs = @import("fw_fs");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_fs_mode_read: u8 = 0;
 const k_ra8_fs_type_fat12: u8 = 12;
@@ -37,32 +41,31 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const ra8_board_uart_console_flush = board.console.flush;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn ra8_fs_set_lock(lock: *const FsLock) callconv(.c) u16;
-extern fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) callconv(.c) u16;
-extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) callconv(.c) u16;
-extern fn ra8_fs_unmount(handle: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16;
-extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) u16;
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u16;
-extern fn ra8_fs_write_file(handle: ?*anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u16;
+inline fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) u16 {
+    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(opts)));
+}
+inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u16 {
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
+}
+const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u16 {
+    return fs.abi.ra8_fs_open(handle, path, mode, @ptrCast(@alignCast(out_file)));
+}
+inline fn ra8_fs_close(file: ?*anyopaque) u16 {
+    return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
+}
+inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u16 {
+    return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
+}
+const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
 extern fn lx_fs_backend_bind(nor_flash: *LxNorFlash, out: *FsBackend) callconv(.c) u16;
 extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
 extern fn fw_wl_nor_initialize() callconv(.c) u32;

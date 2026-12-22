@@ -1,5 +1,9 @@
 //! Minimal SEGGER RTT logging demo for EK-RA8D2.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1 << 0;
@@ -16,19 +20,11 @@ const RttBuf = extern struct { name: ?[*:0]const u8 = null, buf: ?[*]u8 = null, 
 const RttCb = extern struct { id: [16]u8 = @splat(0), max_up: u32 = 0, max_down: u32 = 0, up: [1]RttBuf = @splat(.{}), down: [1]RttBuf = @splat(.{}) };
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 
 export var s_rtt_up_buf: [k_rtt_up_buf_bytes]u8 = undefined;
 var s_rtt_down_buf: [k_rtt_down_buf_bytes]u8 = undefined;

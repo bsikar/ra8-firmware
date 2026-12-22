@@ -1,5 +1,10 @@
 //! Interrupt-driven SCI8 UART echo for EK-RA8D2 (RXI / TXI / TEI).
 
+const if_api = @import("fw_if_api");
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
+const core = @import("fw_core");
+
 const k_ra8_ok: u32 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_clock_uart_console: u8 = 3;
@@ -44,69 +49,32 @@ const SciCfg = extern struct {
 const IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
 const SciRxFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_board_clock() ?*const anyopaque;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
-}
+const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
 inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_init(channel, cfg));
+    return hal.abi.ra8_sci_init(channel, @ptrCast(@alignCast(cfg)));
 }
-inline fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_write_polling(channel, data, len));
-}
-inline fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_attach_rx_handler(channel, f, ctx));
-}
-inline fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_write(channel, data, len));
-}
-inline fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_read(channel, buf, len));
-}
+const ra8_sci_write_polling = hal.abi.ra8_sci_write_polling;
+extern fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) callconv(.c) u16;
+extern fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
+extern fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
 extern fn ra8_sci_dispatch_txi(channel: u8) callconv(.c) void;
 extern fn ra8_sci_dispatch_rxi(channel: u8) callconv(.c) void;
 extern fn ra8_sci_dispatch_eri(channel: u8) callconv(.c) void;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-inline fn ra8_isr_init() u32 {
-    const Abi = struct {
-        extern fn ra8_isr_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_isr_init());
-}
+const ra8_board_led_init = board.leds.init;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_init = hal.isr.init;
 inline fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) u32 {
-    const Abi = struct {
-        extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_isr_register(event, handler, ctx, prio, out_slot));
+    return hal.abi.ra8_isr_register(event, @ptrCast(@alignCast(handler)), if (ctx) |p| @ptrCast(@alignCast(p)) else null, prio, out_slot);
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 
 pub export var g_uart_irq_echoes: u32 = 0;
 var s_uart_irq_rx_byte: u8 = 0;

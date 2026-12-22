@@ -1,5 +1,9 @@
 //! IWDT watchdog + reset-cause demo for EK-RA8D2.
 
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
+const core = @import("fw_core");
+
 const k_ra8_ok: u32 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_reset_cause_unknown: u8 = 0;
@@ -26,32 +30,21 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-inline fn ra8_reset_init() u32 {
-    const Abi = struct {
-        extern fn ra8_reset_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_reset_init());
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_reset_get_cause(out: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_reset_get_cause(out: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_reset_get_cause(out));
+const ra8_board_uart_console_init = board.console.init;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-inline fn ra8_iwdt_init() u32 {
-    const Abi = struct {
-        extern fn ra8_iwdt_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_iwdt_init());
-}
+const ra8_board_led_init = board.leds.init;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_reset_init = hal.abi.ra8_reset_init;
+const ra8_reset_get_cause = hal.abi.ra8_reset_get_cause;
+extern fn ra8_iwdt_init() callconv(.c) u16;
 extern fn ra8_iwdt_refresh_deferred() callconv(.c) void;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 
 fn panicHalt() noreturn {
     while (true) {

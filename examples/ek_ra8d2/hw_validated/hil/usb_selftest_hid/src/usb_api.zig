@@ -1,5 +1,10 @@
 //! Shared API structs, constants & externs for usb_selftest_hid.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const core = @import("fw_core");
+
 pub const k_ra8_ok: u32 = 0;
 pub const k_ra8_err_invalid_arg: u32 = 259;
 pub const k_ra8_err_invalid_state: u32 = 260;
@@ -121,113 +126,37 @@ pub const HidParam = extern struct {
 };
 
 pub extern var _ux_system_slave: ?*align(4) anyopaque;
-pub extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-pub extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-pub extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-pub extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-pub inline fn ra8_board_io_expander_set_usbhs_host_mode() u32 {
-    const Abi = struct {
-        extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_board_io_expander_set_usbhs_host_mode());
+pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-pub extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
-pub inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
+pub inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-pub inline fn ra8_cgc_usbfs_clock_enable() u32 {
-    const Abi = struct {
-        extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_usbfs_clock_enable());
-}
-pub inline fn ra8_cgc_usbhs_pll_enable() u32 {
-    const Abi = struct {
-        extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_usbhs_pll_enable());
-}
-pub extern fn ra8_isr_globals_enable() callconv(.c) void;
-pub extern fn ra8_time_ms() callconv(.c) u32;
-pub extern fn ra8_time_on_tick() callconv(.c) void;
-pub extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-pub inline fn ra8_usb_host_init(speed: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_init(speed: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_init(speed));
-}
-pub inline fn ra8_usb_host_deinit(speed: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_deinit(speed: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_deinit(speed));
-}
-pub inline fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_bus_reset(speed, assert_reset));
-}
-pub inline fn ra8_usb_host_set_uact(speed: u8, enable: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_set_uact(speed, enable));
-}
-pub inline fn ra8_usb_host_control_xfer(speed: u8, setup: *const UsbSetup, data: ?[*]u8, len: u16, out_rx: ?*u16) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_control_xfer(speed: u8, setup: *const UsbSetup, data: ?[*]u8, len: u16, out_rx: ?*u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_control_xfer(speed, setup, data, len, out_rx));
-}
-pub extern fn ra8_usb_host_line_state(speed: u8) u16;
-pub inline fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_set_target(speed, dev_addr));
-}
-pub inline fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_pipe_setup(speed, pipe_num, dev_addr, ep_num, d2h, mps));
-}
-pub inline fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_host_bulk_in(speed, pipe_num, buf, max_len, out_rx));
-}
-pub inline fn ra8_usb_device_compose(cfg: *const UsbDeviceCfg, fw: *UsbFrameworks) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_compose(cfg: *const UsbDeviceCfg, fw: *UsbFrameworks) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_compose(cfg, fw));
-}
-pub inline fn ra8_usb_device_open(cfg: *const DeviceOpenCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_open(cfg: *const DeviceOpenCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_open(cfg));
-}
-pub inline fn ra8_usb_device_attach(speed: u8, attached: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_attach(speed, attached));
-}
-pub inline fn ux_dcd_ra8_usb_initialize(speed: u8) u32 {
-    const Abi = struct {
-        extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ux_dcd_ra8_usb_initialize(speed));
-}
+pub const ra8_board_led_on = board.leds.on;
+pub const ra8_board_led_toggle = board.leds.toggle;
+pub const ra8_board_usb_port_init = board.usb.portInit;
+pub const ra8_board_io_expander_set_usbhs_host_mode = board.io_expander.setUsbhsHostMode;
+pub const ra8_board_usbhs_pwr_set = board.usb.hsPowerSet;
+pub const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
+pub const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+pub const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
+pub const ra8_isr_globals_enable = hal.isr.enableGlobals;
+pub const ra8_time_ms = core.time.ms;
+pub const ra8_time_on_tick = core.time.onTick;
+pub const ra8_delay_ms = core.time.delayMs;
+pub const ra8_usb_host_init = hal.abi.ra8_usb_host_init;
+pub const ra8_usb_host_deinit = hal.abi.ra8_usb_host_deinit;
+pub const ra8_usb_host_bus_reset = hal.abi.ra8_usb_host_bus_reset;
+pub const ra8_usb_host_set_uact = hal.abi.ra8_usb_host_set_uact;
+pub const ra8_usb_host_control_xfer = hal.abi.ra8_usb_host_control_xfer;
+pub const ra8_usb_host_line_state = hal.abi.ra8_usb_host_line_state;
+pub const ra8_usb_host_set_target = hal.abi.ra8_usb_host_set_target;
+pub extern fn ra8_usb_host_pipe_setup(speed: u8, pipe_num: u8, dev_addr: u8, ep_num: u8, d2h: bool, mps: u16) callconv(.c) u16;
+pub extern fn ra8_usb_host_bulk_in(speed: u8, pipe_num: u8, buf: [*]u8, max_len: u16, out_rx: *u16) callconv(.c) u16;
+pub const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
+pub const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
+pub const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+pub extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 pub extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
 pub extern fn ux_device_port_stack_ops() *const anyopaque;
 pub extern fn _ux_device_class_hid_entry(cmd: ?*anyopaque) callconv(.c) u32;

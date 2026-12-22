@@ -1,4 +1,8 @@
 const std = @import("std");
+const io = @import("ra8_io");
+const fs = @import("fw_fs");
+const core = @import("fw_core");
+const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_err_invalid_size: u32 = 0x105;
@@ -63,94 +67,48 @@ const Ra8FsFormatOpts = extern struct {
     sectors_per_cluster: u8 = 0,
 };
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_error_val(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_console_stream(out: *Ra8IoStream) callconv(.c) u32;
-extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+const ra8_log_init = core.log.init;
+const ra8_log_emit_error_val = core.log.emitErrorVal;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_console_stream(out: *Ra8IoStream) u32 {
+    return board.console_stream.open(@ptrCast(@alignCast(out)));
+}
+const ra8_board_uart_console_flush = board.console.flush;
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    const Abi = struct {
-        extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_log_attach(s));
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
 inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_stream_puts(s, msg));
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
 }
 inline fn ra8_io_stream_put_u32(s: *Ra8IoStream, v: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_io_stream_put_u32(s: *Ra8IoStream, v: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_stream_put_u32(s, v));
+    return io.abi.ra8_io_stream_put_u32(@ptrCast(@alignCast(s)), v);
 }
 inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_ram_init(bd, state, buf, blocks, ro));
+    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), buf, blocks, ro);
 }
 inline fn ra8_io_blockdev_cache_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevCacheState, under: *const Ra8IoBlockdev, data: [*]u8, slots: [*]Ra8IoBlockdevCacheSlot, n_slots: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_cache_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevCacheState, under: *const Ra8IoBlockdev, data: [*]u8, slots: [*]Ra8IoBlockdevCacheSlot, n_slots: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_cache_init(bd, state, under, data, slots, n_slots));
+    return io.abi.ra8_io_blockdev_cache_init(@ptrCast(@alignCast(bd)), state, @ptrCast(@alignCast(under)), data, slots, n_slots);
 }
-inline fn ra8_io_blockdev_cache_stats(state: *const Ra8IoBlockdevCacheState, out_hits: *u32, out_misses: *u32) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_cache_stats(state: *const Ra8IoBlockdevCacheState, out_hits: *u32, out_misses: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_cache_stats(state, out_hits, out_misses));
-}
+const ra8_io_blockdev_cache_stats = io.abi.ra8_io_blockdev_cache_stats;
 inline fn ra8_io_blockdev_as_fs_backend(bd: *const Ra8IoBlockdev, be: *Ra8FsBackend) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_as_fs_backend(bd: *const Ra8IoBlockdev, be: *Ra8FsBackend) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_as_fs_backend(bd, be));
+    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), be);
 }
 inline fn ra8_fs_format(be: *const Ra8FsBackend, opts: *const Ra8FsFormatOpts) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_format(be: *const Ra8FsBackend, opts: *const Ra8FsFormatOpts) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_format(be, opts));
+    return fs.abi.ra8_fs_format(@ptrCast(@alignCast(be)), @ptrCast(@alignCast(opts)));
 }
 inline fn ra8_fs_mount(be: *const Ra8FsBackend, out: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_mount(be: *const Ra8FsBackend, out: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_mount(be, out));
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(be)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_io_vfs_mount(prefix: [*:0]const u8, mnt: ?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_io_vfs_mount(prefix: [*:0]const u8, mnt: ?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_mount(prefix, mnt));
-}
-inline fn ra8_fs_write_file(mnt: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_write_file(mnt: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_write_file(mnt, name, data, len));
-}
-inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_f: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_f: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_open(path, mode, out_f));
-}
+const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
+const ra8_fs_write_file = fs.abi.ra8_fs_write_file;
+const ra8_io_vfs_open = io.abi.ra8_io_vfs_open;
 inline fn ra8_fs_read(f: ?*anyopaque, buf: [*]u8, bytes: u32, out_len: *u32) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_read(f: ?*anyopaque, buf: [*]u8, bytes: u32, out_len: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_read(f, buf, bytes, out_len));
+    return fs.abi.ra8_fs_read(if (f) |p| @ptrCast(@alignCast(p)) else null, buf, bytes, out_len);
 }
 inline fn ra8_fs_close(f: ?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_close(f: ?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_close(f));
+    return fs.abi.ra8_fs_close(if (f) |p| @ptrCast(@alignCast(p)) else null);
 }
 
 const s_tag: [*:0]const u8 = "ra8_io_cache_demo";
