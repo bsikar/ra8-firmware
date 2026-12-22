@@ -3,7 +3,6 @@
 
 const std = @import("std");
 const cc = @import("crypto_api");
-const tc = @import("client_api");
 
 extern fn fw_tls_crypto_init() callconv(.c) i32;
 extern fn fw_tls_crypto_deinit() callconv(.c) void;
@@ -95,5 +94,4 @@ test "Mbed TLS AES-CTR chunked and fw_tls_p256_ecdh_shared" {
     try std.testing.expectEqual(@as(i32, 0), fw_tls_p256_ecdh_shared(&sh_ab, &kp_a.secret_key.toBytes(), pk_b[1..65].ptr));
     try std.testing.expectEqual(@as(i32, 0), fw_tls_p256_ecdh_shared(&sh_ba, &kp_b.secret_key.toBytes(), pk_a[1..65].ptr));
     try std.testing.expectEqualSlices(u8, &sh_ab, &sh_ba);
-    _ = tc;
 }

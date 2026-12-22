@@ -110,10 +110,6 @@ extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) callconv(.c) ra8_err_t;
 extern fn ra8_rsip_trng_read(buf: [*]u8, len: u32) callconv(.c) ra8_err_t;
 extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
-extern fn fw_tls_client_set_alloc(
-    calloc_func: *const fn (usize, usize) callconv(.c) ?*anyopaque,
-    free_func: *const fn (?*anyopaque) callconv(.c) void,
-) callconv(.c) i32;
 
 extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
 extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
@@ -257,22 +253,6 @@ pub export fn fw_tls_external_get_random(
     }
     output_length.* = output_size;
     return PSA_SUCCESS;
-}
-
-fn demoCalloc(n: usize, size: usize) callconv(.c) ?*anyopaque {
-    if (n == 0 or size == 0) return null;
-    if (n > (std.math.maxInt(usize) / size)) return null;
-    const total = n * size;
-    var p: ?*anyopaque = null;
-    if (_txe_byte_allocate(&s_byte_pool, &p, @intCast(total), TX_NO_WAIT) != TX_SUCCESS) return null;
-    const bytes: [*]u8 = @ptrCast(p.?);
-    @memset(bytes[0..total], 0);
-    return p;
-}
-
-fn demoFree(p: ?*anyopaque) callconv(.c) void {
-    if (p == null) return;
-    _ = _txe_byte_release(p);
 }
 
 fn tlsTransportSend(_: ?*anyopaque, buf_opt: ?[*]const u8, len: usize, out_sent_opt: ?*usize) callconv(.c) ra8_err_t {
@@ -435,7 +415,6 @@ fn demoThreadEntry(_: u32) callconv(.c) void {
 
 pub export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     _ = _txe_byte_pool_create(&s_byte_pool, &s_byte_pool_name, &s_byte_pool_memory, @intCast(s_byte_pool_memory.len), @sizeOf(TX_BYTE_POOL));
-    _ = fw_tls_client_set_alloc(demoCalloc, demoFree);
     _nx_system_initialize();
     _ = _txe_thread_create(&s_demo_thread, &s_thread_name, demoThreadEntry, 0, &s_demo_stack, @intCast(s_demo_stack.len), k_demo_app_thread_pri, k_demo_app_thread_pri, TX_NO_TIME_SLICE, TX_AUTO_START, @sizeOf(TX_THREAD));
 }

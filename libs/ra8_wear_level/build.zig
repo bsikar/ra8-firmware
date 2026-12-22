@@ -6,7 +6,6 @@
 //!
 //! Exports:
 //! - Zig module `ra8_wear_level` (`src/root.zig`)
-//! - Static library `libra8_wear_level.a` (`src/levelx_api.zig`)
 //! - Static library `libra8_wear_level_nor.a` (`src/nor_flash_api.zig`)
 //! - Static library `libra8_lx_fs_backend.a` (`src/lx_fs_backend.zig`)
 //! - Host simulation, port, & torn-write fault-injection tests (`zig build test`)
@@ -87,15 +86,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     abi_mod.addImport("ra8_wear_level", core_mod);
-
-    const lib = b.addLibrary(.{
-        .name = "ra8_wear_level",
-        .linkage = .static,
-        .root_module = abi_mod,
-    });
-    lib.bundle_compiler_rt = !is_freestanding;
-    lib.root_module.pic = true;
-    b.installArtifact(lib);
 
     const lx_mod = b.createModule(.{
         .root_source_file = b.path("src/nor_flash_api.zig"),

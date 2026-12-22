@@ -44,14 +44,6 @@ const Hw = struct {
     }
 };
 
-export fn priv_wait_bit(offset: u16, mask: u32) u16 {
-    return rsip.waitBit(Hw{}, offset, mask);
-}
-
-export fn priv_hash_wait_done() u16 {
-    return rsip.waitBit(Hw{}, rsip.off_hash_status, rsip.mask_isr_done);
-}
-
 export fn ra8_rsip_init(cfg: ?*const rsip.Config) u16 {
     return rsip.init(Hw{}, cfg);
 }

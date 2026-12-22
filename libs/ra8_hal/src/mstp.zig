@@ -84,10 +84,6 @@ export fn ra8_mstp_is_stopped(id: u16, out_stopped: ?*bool) u16 {
     return mstp.stopped(Hw{}, &s_gate, id, out_stopped);
 }
 
-export fn priv_ra8_mstp_wait_reg_settle_internal(reg: u8, expect: u32, care_mask: u32) u16 {
-    return mstp.waitRegSettle(Hw{}, reg, expect, care_mask);
-}
-
 export fn priv_ra8_mstp_ns_mask_internal(reg: u8) u32 {
     return mstp.nsMask(Hw{}, reg);
 }

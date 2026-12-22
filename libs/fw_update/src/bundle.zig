@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported entry points for `fw_bundle`: parses, validates, and verifies
+//! Pointer-style entry points (Zig API; C-ABI exports retired) for `fw_bundle`: parses, validates, and verifies
 //! `"RA8U"` N-image signed firmware containers over injected crypto hooks.
 
 const Err = @import("err").Err;
@@ -10,61 +10,12 @@ const bundle = @import("bundle");
 const sess = @import("session");
 const update_abi = @import("update_api");
 
-pub export fn fw_bundle_parse_header(
-    raw_opt: ?[*]const u8,
-    raw_len: u32,
-    max_bytes: u32,
-    out_hdr_opt: ?*bundle.Header,
-) callconv(.c) u16 {
-    const out_hdr = out_hdr_opt orelse return Err.null_ptr.raw();
-    const raw = raw_opt orelse return Err.null_ptr.raw();
-    const hdr = bundle.parseHeader(raw[0..raw_len], max_bytes) catch |e| {
-        return bundle.mapParseErr(e);
-    };
-    out_hdr.* = hdr;
-    return Err.ok.raw();
-}
-
-pub export fn fw_bundle_parse_and_validate(
-    container_opt: ?[*]const u8,
-    container_len: u32,
-    max_bytes: u32,
-    out_hdr_opt: ?*bundle.Header,
-    out_descs_opt: ?[*]bundle.ImageDesc,
-    descs_cap: u32,
-) callconv(.c) u16 {
-    const out_hdr = out_hdr_opt orelse return Err.null_ptr.raw();
-    const out_descs = out_descs_opt orelse return Err.null_ptr.raw();
-    const container = container_opt orelse return Err.null_ptr.raw();
-    if (descs_cap == 0) return Err.invalid_size.raw();
-
-    const raw = container[0..container_len];
-    const hdr = bundle.parseHeader(raw, max_bytes) catch |e| {
-        return bundle.mapParseErr(e);
-    };
-    if (hdr.total_bytes != container_len) return Err.invalid_size.raw();
-    if (@as(u32, hdr.image_count) > descs_cap) return Err.invalid_size.raw();
-
-    var local_descs: [bundle.max_images]bundle.ImageDesc = undefined;
-    const desc_start: usize = bundle.header_bytes;
-    const desc_bytes: usize = @as(usize, hdr.image_count) * bundle.desc_bytes;
-    bundle.parseAndValidateDescs(&hdr, raw[desc_start .. desc_start + desc_bytes], &local_descs) catch |e| {
-        return bundle.mapParseErr(e);
-    };
-
-    out_hdr.* = hdr;
-    for (0..@as(usize, hdr.image_count)) |i| {
-        out_descs[i] = local_descs[i];
-    }
-    return Err.ok.raw();
-}
-
-pub export fn fw_bundle_find_target(
+pub fn fw_bundle_find_target(
     descs_opt: ?[*]const bundle.ImageDesc,
     image_count: u16,
     target_raw: u32,
     out_desc_opt: ?*bundle.ImageDesc,
-) callconv(.c) u16 {
+) u16 {
     const out_desc = out_desc_opt orelse return Err.null_ptr.raw();
     const descs = descs_opt orelse return Err.null_ptr.raw();
     if (image_count == 0 or image_count > bundle.max_images) return Err.invalid_arg.raw();
@@ -75,7 +26,7 @@ pub export fn fw_bundle_find_target(
     return Err.ok.raw();
 }
 
-pub export fn fw_bundle_verify_mem(
+pub fn fw_bundle_verify_mem(
     container_opt: ?[*]const u8,
     container_len: u32,
     pubkey_handle: u32,
@@ -86,7 +37,7 @@ pub export fn fw_bundle_verify_mem(
     out_hdr_opt: ?*bundle.Header,
     out_descs_opt: ?[*]bundle.ImageDesc,
     descs_cap: u32,
-) callconv(.c) u16 {
+) u16 {
     _ = scratch_opt;
     _ = scratch_cap;
     const out_hdr = out_hdr_opt orelse return Err.null_ptr.raw();
@@ -144,7 +95,7 @@ pub export fn fw_bundle_verify_mem(
     return Err.ok.raw();
 }
 
-pub export fn fw_update_verify_bundle(
+pub fn fw_update_verify_bundle(
     session_opt: ?*sess.Session,
     req_compat_proto: u32,
     scratch_opt: ?[*]u8,
@@ -152,7 +103,7 @@ pub export fn fw_update_verify_bundle(
     out_hdr_opt: ?*bundle.Header,
     out_descs_opt: ?[*]bundle.ImageDesc,
     descs_cap: u32,
-) callconv(.c) u16 {
+) u16 {
     const out_hdr = out_hdr_opt orelse return Err.null_ptr.raw();
     const out_descs = out_descs_opt orelse return Err.null_ptr.raw();
     const session = session_opt orelse return Err.null_ptr.raw();

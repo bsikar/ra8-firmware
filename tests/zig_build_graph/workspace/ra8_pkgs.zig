@@ -647,8 +647,6 @@ fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
         .target = pb.target,
         .optimize = pb.optimize,
     });
-    const abi_mod = addMod(pb, "src/levelx_api.zig", &.{.{ .name = "ra8_wear_level", .module = core_mod }}, true, null);
-    _ = addLib(pb, "ra8_wear_level", abi_mod, false, !free);
     const lx_mod = addMod(pb, "src/nor_flash_api.zig", &.{.{ .name = "ra8_wear_level", .module = core_mod }}, true, null);
     _ = addLib(pb, "ra8_wear_level_nor", lx_mod, true, !free);
     const fs_imps = &[_]Import{

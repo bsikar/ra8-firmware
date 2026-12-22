@@ -117,25 +117,6 @@ pub export fn priv_ra8_esp_hosted_log_level_get() callconv(.c) i32 {
     return log_level;
 }
 
-pub export fn ra8_esp_hosted_log_fatal(
-    tag: ?[*:0]const u8,
-    expr: ?[*:0]const u8,
-    code: i32,
-) callconv(.c) noreturn {
-    ra8_esp_hosted_log_write(
-        abi.ESP_LOG_ERROR,
-        tag orelse default_tag,
-        "fatal: %s -> %d",
-        expr orelse "(expr)",
-        code,
-    );
-    while (true) {
-        if (is_freestanding) {
-            asm volatile ("wfi");
-        }
-    }
-}
-
 pub export fn ra8_esp_hosted_mem_dump(label: ?[*:0]const u8) callconv(.c) void {
     var available: u32 = 0;
     var fragments: u32 = 0;

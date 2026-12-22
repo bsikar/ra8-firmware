@@ -20,27 +20,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    // C ABI static library (`libfw_xz.a`) with `fw_xz`.
-    const c_abi_mod = b.createModule(.{
-        .root_source_file = b.path("src/fw_xz.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    c_abi_mod.addImport("fw_xz", fw_xz_mod);
-    const lib = b.addLibrary(.{
-        .name = "fw_xz",
-        .linkage = .static,
-        .root_module = c_abi_mod,
-    });
-    lib.bundle_compiler_rt = lib.root_module.resolved_target.?.result.os.tag != .freestanding;
-    lib.link_function_sections = true;
-    lib.link_data_sections = true;
-    lib.root_module.pic = true;
-    b.installArtifact(lib);
-
     // Host test suite: unit, corpus, unarch_xz fixture parity, ARM/Thumb BCJ,
-    // header/index/footer/LZMA2 edge cases, C ABI, budget limits, and fuzzing.
+    // header/index/footer/LZMA2 edge cases, budget limits, and fuzzing.
     const test_step = b.step("test", "Run fw_xz unit, corpus, parity, BCJ, edge, and fuzz tests");
 
     const unarch_fixtures_mod = b.createModule(.{
@@ -55,7 +36,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     core_test_mod.addImport("fw_xz", fw_xz_mod);
-    core_test_mod.addImport("fw_xz_c_abi", c_abi_mod);
     core_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
     const core_tests = b.addTest(.{ .root_module = core_test_mod });
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
