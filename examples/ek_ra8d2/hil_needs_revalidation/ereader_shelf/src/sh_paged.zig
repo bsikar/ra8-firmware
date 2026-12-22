@@ -76,7 +76,7 @@ extern fn book_chunked_open(
     staging: [*]u8,
     staging_cap: u32,
 ) callconv(.c) u32;
-inline fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) u32 {
+fn bookChunkedRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
     const Abi = struct {
         extern fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
     };
@@ -122,7 +122,7 @@ fn shPagedHdrOk(hdr: *const sh.BookHeader, inflated_total: u64) bool {
 fn shPagedBind() bool {
     if (ra8_vsource_init(&s_shp_vs, @ptrCast(&s_shp_obj), 1) != sh.k_ra8_ok) return false;
     var oid: u32 = 0;
-    if (ra8_vsource_add_paged(&s_shp_vs, book_chunked_read, &s_shp_rd, 0, s_shp_rd.inflated_total, &oid) != sh.k_ra8_ok) {
+    if (ra8_vsource_add_paged(&s_shp_vs, bookChunkedRead, &s_shp_rd, 0, s_shp_rd.inflated_total, &oid) != sh.k_ra8_ok) {
         return false;
     }
     const cfg: sh.Ra8VmemCfg = .{
