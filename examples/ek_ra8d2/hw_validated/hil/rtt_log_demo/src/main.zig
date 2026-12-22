@@ -15,8 +15,18 @@ const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const RttBuf = extern struct { name: ?[*:0]const u8 = null, buf: ?[*]u8 = null, size: u32 = 0, wr_off: u32 = 0, rd_off: u32 = 0, flags: u32 = 0 };
 const RttCb = extern struct { id: [16]u8 = @splat(0), max_up: u32 = 0, max_down: u32 = 0, up: [1]RttBuf = @splat(.{}), down: [1]RttBuf = @splat(.{}) };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 

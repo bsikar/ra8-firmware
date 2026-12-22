@@ -30,8 +30,18 @@ const I3cPeripheralCfg = extern struct {
     general_call: u8 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_i3c_peripheral_open(channel: u8, cfg: *const I3cPeripheralCfg) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;

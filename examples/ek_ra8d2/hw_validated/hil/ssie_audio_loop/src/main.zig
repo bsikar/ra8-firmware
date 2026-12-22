@@ -38,8 +38,18 @@ comptime {
     if (@sizeOf(SsieCfg) != 16) @compileError("SsieCfg size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_ssie_init(channel: u8, cfg: *const SsieCfg) callconv(.c) u16;
 extern fn ra8_ssie_start(channel: u8, dir: u8) callconv(.c) u16;
 extern fn ra8_ssie_write_sample(channel: u8, sample: u32) callconv(.c) u16;

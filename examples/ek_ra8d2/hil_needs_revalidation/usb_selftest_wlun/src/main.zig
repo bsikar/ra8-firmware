@@ -221,12 +221,32 @@ extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
 
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u16;
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
-extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u16;
+inline fn ra8_board_usbhs_pwr_set(on: bool) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usbhs_pwr_set(on));
+}
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;

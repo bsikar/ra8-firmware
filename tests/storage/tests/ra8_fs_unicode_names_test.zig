@@ -41,10 +41,7 @@ fn releaseVolume() void {
 }
 
 fn maybeDumpImage(tag: [*:0]const u8) !void {
-    const base_c = c.getenv("RA8_FS606_DUMP");
-    if (base_c == null) {
-        return;
-    }
+    const base_c = c.getenv("RA8_FS606_DUMP") orelse return;
     var path_buf: [k_un_path_cap]u8 = @splat(0);
     const path = try std.mem.printSentinel(&path_buf, "{s}.{s}", .{
         std.mem.sliceTo(base_c, 0),

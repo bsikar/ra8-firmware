@@ -502,11 +502,6 @@ pub fn splitDefine(flag: []const u8) ?Define {
     return .{ .name = body[0..eq], .value = body[eq + 1 ..] };
 }
 
-/// The object a Zig source becomes, named like the C objects beside it.
-pub fn zigObjectName(b: *std.Build, source: ZigSource) []const u8 {
-    return b.fmt("{s}.o", .{std.fs.path.stem(source.path)});
-}
-
 pub const Toolchain = struct {
     gcc: []const u8,
     gxx: []const u8 = "",

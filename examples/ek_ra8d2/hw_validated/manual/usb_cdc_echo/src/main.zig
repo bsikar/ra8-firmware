@@ -76,9 +76,24 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_log_init() callconv(.c) void;

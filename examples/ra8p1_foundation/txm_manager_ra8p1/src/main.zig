@@ -48,8 +48,18 @@ const App = struct {
 extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_txm_module_end: u8;
 
-extern fn ra8_cgc_init() c_int;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
+inline fn ra8_cgc_init() c_int {
+    const Abi = struct {
+        extern fn ra8_cgc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cgc_init());
+}
+inline fn ra8_board_uart_console_init(baud_rate: u32) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud_rate: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud_rate));
+}
 extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {

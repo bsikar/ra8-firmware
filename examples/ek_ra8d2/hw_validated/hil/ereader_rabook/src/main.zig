@@ -73,13 +73,38 @@ comptime {
 }
 
 extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u32;
-extern fn ra8_sdramc_init() u32;
+inline fn ra8_sdramc_init() u32 {
+    const Abi = struct {
+        extern fn ra8_sdramc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdramc_init());
+}
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
 extern fn ra8_isr_globals_enable() void;
-extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
-extern fn fw_gfx_clear(color: u32) u32;
-extern fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) u32;
-extern fn book_validate(base: *const anyopaque, size: usize) u32;
+inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
+}
+inline fn fw_gfx_clear(color: u32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
+inline fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_blit_gray8(src: [*]const u8, w: i32, h: i32, dst_x: i32, dst_y: i32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_blit_gray8(src, w, h, dst_x, dst_y));
+}
+inline fn book_validate(base: *const anyopaque, size: usize) u32 {
+    const Abi = struct {
+        extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
+    };
+    return @intCast(Abi.book_validate(base, size));
+}
 extern fn book_chapter_to_xhtml(
     base: *const anyopaque,
     chapter_idx: u32,

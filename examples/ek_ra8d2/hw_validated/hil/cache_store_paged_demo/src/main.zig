@@ -98,9 +98,24 @@ const CspResult = struct {
     guards_ok: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 

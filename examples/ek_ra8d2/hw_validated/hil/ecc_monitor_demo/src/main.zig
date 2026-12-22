@@ -84,9 +84,24 @@ pub export var g_ecc_heartbeat: u32 = 0;
 
 var s_ecc_buf: ?[*]volatile u32 = null;
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_toggle(id: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_toggle(id: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(id: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(id));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_sram_init(cfg: ?*const Ra8SramConfig) callconv(.c) u16;
 extern fn ra8_sram_get_bank_info(bank: u8, out_info: ?*Ra8SramBankInfo) callconv(.c) u16;

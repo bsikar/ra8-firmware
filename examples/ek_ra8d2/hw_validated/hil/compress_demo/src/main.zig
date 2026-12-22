@@ -70,7 +70,12 @@ comptime {
 }
 
 extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_board_clock() callconv(.c) *const anyopaque;
 extern fn fw_clock_rate_for(clk: *const anyopaque, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
 extern fn ra8_pfs_route_peripheral(pin: u16, func: u8, tag: [*:0]const u8) callconv(.c) ra8_err_t;

@@ -13,7 +13,12 @@ const k_wlun_hex_digit_split: u32 = 10;
 const k_wlun_nibble_mask: u32 = 0xF;
 const k_wlun_dec_radix: u32 = 10;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 pub export fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) callconv(.c) void {
     var i: u32 = 0;

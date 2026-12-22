@@ -35,7 +35,6 @@ pub const ra8_decomp_check_declared = fw_core.decomp.abi.ra8_decomp_check_declar
 
 pub const ra8_log_byte_sink_fn_t = *const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: ?ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;
-pub const mz_uint8 = u8;
 
 pub const fw_arena_t = fw_mem.arena.Arena;
 pub const fw_arena_carve = fw_mem.abi.fw_arena_carve;

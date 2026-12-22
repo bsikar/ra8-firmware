@@ -9,8 +9,6 @@ const c = soup_mod.api;
 const soup = soup_mod.soup;
 const soup_cli = soup_mod.cli;
 
-extern "c" fn mkdtemp(template: [*:0]u8) ?[*:0]u8;
-
 const alphabet_count: u32 = 26;
 const file_work_capacity: usize = 64;
 const path_buf_capacity: usize = 64;
@@ -120,8 +118,12 @@ fn writeAndCheckLetter(fs: *c.fw_fs_t, letter: u8) !void {
 }
 
 test "alphabet files roundtrip over POSIX fw_if_fs" {
-    var root_tmpl = "/tmp/ra8_alphabet_soup_XXXXXX".*;
-    const temp_root = mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const root_len = try tmp.dir.realPath(std.testing.io, &root_buf);
+    root_buf[root_len] = 0;
+    const temp_root: [*:0]const u8 = @ptrCast(&root_buf);
 
     var fs: c.fw_fs_t = .{};
     var posix_state: c.fw_fs_posix_state_t = .{};
@@ -203,8 +205,12 @@ fn checkFileSeeking(fs: *c.fw_fs_t) !void {
 }
 
 test "alphabet space query and file seek/tell contracts" {
-    var root_tmpl = "/tmp/ra8_alphabet_seek_XXXXXX".*;
-    const temp_root = mkdtemp(&root_tmpl) orelse return error.MkdtempFailed;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    const root_len = try tmp.dir.realPath(std.testing.io, &root_buf);
+    root_buf[root_len] = 0;
+    const temp_root: [*:0]const u8 = @ptrCast(&root_buf);
 
     var fs: c.fw_fs_t = .{};
     var posix_state: c.fw_fs_posix_state_t = .{};

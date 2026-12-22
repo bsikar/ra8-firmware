@@ -79,8 +79,18 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_board_uart_console_read(data: ?[*]u8, max_len: usize, out_len: ?*usize) callconv(.c) u32;
 
 fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
@@ -97,7 +107,13 @@ extern fn fw_wifi_c6link_setup(self: *anyopaque, cfg: *const Ra8WifiC6linkCfg, o
 extern fn ra8_net_provision_receive(uart: *const Ra8NetProvisionUart, timeout_ms: u32, out: *Ra8NetCredentials) callconv(.c) u16;
 extern fn ra8_net_provision_clear(creds: *Ra8NetCredentials) callconv(.c) void;
 extern fn nx_ether_driver_c6_rx(_: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,

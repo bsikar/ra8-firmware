@@ -46,20 +46,65 @@ const SciRxFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 extern fn ra8_board_clock() ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) callconv(.c) u32;
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u32;
-extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u32;
-extern fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) callconv(.c) u32;
-extern fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) callconv(.c) u32;
-extern fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) callconv(.c) u32;
-extern fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) callconv(.c) u32;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
+    const Abi = struct {
+        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+}
+inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
+    const Abi = struct {
+        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
+}
+inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_init(channel, cfg));
+}
+inline fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_write_polling(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_write_polling(channel, data, len));
+}
+inline fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_attach_rx_handler(channel: u8, f: SciRxFn, ctx: ?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_attach_rx_handler(channel, f, ctx));
+}
+inline fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_write(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_write(channel, data, len));
+}
+inline fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_read(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_read(channel, buf, len));
+}
 extern fn ra8_sci_dispatch_txi(channel: u8) callconv(.c) void;
 extern fn ra8_sci_dispatch_rxi(channel: u8) callconv(.c) void;
 extern fn ra8_sci_dispatch_eri(channel: u8) callconv(.c) void;
 extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_init() callconv(.c) u32;
-extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) callconv(.c) u32;
+inline fn ra8_isr_init() u32 {
+    const Abi = struct {
+        extern fn ra8_isr_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_isr_init());
+}
+inline fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) u32 {
+    const Abi = struct {
+        extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_isr_register(event, handler, ctx, prio, out_slot));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 

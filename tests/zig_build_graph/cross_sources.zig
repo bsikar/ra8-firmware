@@ -75,9 +75,9 @@ pub const LibrarySourceGate = struct {
 
 pub const library_source_gates = [_]LibrarySourceGate{
     .{
-        .source = "libs/ra8_io/src/ra8_io_blockdev_vsource.c",
+        .source = "libs/ra8_io/src/ra8_io_blockdev_vsource.zig",
         .satisfied_by = "fw_mem",
-        .include_dir = "libs/fw_mem/inc",
+        .include_dir = "",
     },
 };
 

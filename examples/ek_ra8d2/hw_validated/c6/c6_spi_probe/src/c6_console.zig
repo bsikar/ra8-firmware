@@ -11,7 +11,12 @@ const k_c6_fmt_hex_bits: u3 = 4;
 const k_c6_fmt_hex_mask: u32 = 0x0F;
 const k_c6_fmt_hex_alpha: u8 = 10;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 pub export fn c6_probe_puts(text: ?[*:0]const u8) callconv(.c) void {
     const ptr = text orelse return;

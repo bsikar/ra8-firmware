@@ -213,8 +213,18 @@ extern fn ra8_time_init(cpu_hz: u32) ra8_err_t;
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, name: [*:0]const u8) ra8_err_t;
 extern fn ra8_sci_init(ch: u8, cfg: *const ra8_sci_cfg_t) ra8_err_t;
 extern fn ra8_sci_write_polling(ch: u8, buf: [*]const u8, len: u32) ra8_err_t;
-extern fn ra8_board_led_init(led: ra8_board_led_t) ra8_err_t;
-extern fn ra8_board_usb_port_init(port: i32, role: i32) ra8_err_t;
+inline fn ra8_board_led_init(led: ra8_board_led_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: ra8_board_led_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
+inline fn ra8_board_usb_port_init(port: i32, role: i32) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: i32, role: i32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_flash_init(cfg: *const ra8_flash_cfg_t) ra8_err_t;
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_wdt_init(cfg: *const ra8_wdt_cfg_t) ra8_err_t;

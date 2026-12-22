@@ -35,8 +35,18 @@ const BringupOut = extern struct {
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
 extern fn ra8_isr_globals_enable() void;
-extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32;
-extern fn fw_gfx_clear(color: u32) u32;
+inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
+}
+inline fn fw_gfx_clear(color: u32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
 extern fn ra8_svg_size(svg: [*]const u8, len: usize, out_w: *i32, out_h: *i32) u32;
 extern fn ra8_svg_render(svg: [*]const u8, len: usize, x: i32, y: i32, w: i32, h: i32) u32;
 

@@ -22,11 +22,36 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_sw_init(sw: u8) u16;
-extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u16;
-extern fn ra8_board_led_on(led: u8) u16;
-extern fn ra8_board_led_off(led: u8) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_sw_init(sw: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_init(sw));
+}
+inline fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_read(sw, out_pressed));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_led_off(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_off(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_off(led));
+}
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 

@@ -14,7 +14,7 @@ pub const FILE = opaque {};
 pub const malloc = std.c.malloc;
 pub const calloc = std.c.calloc;
 pub const free = std.c.free;
-pub extern "c" fn getenv(name: [*c]const u8) callconv(.c) [*c]u8;
+pub extern "c" fn getenv(name: [*:0]const u8) callconv(.c) ?[*:0]const u8;
 pub extern "c" fn fopen(path: [*c]const u8, mode: [*c]const u8) callconv(.c) ?*FILE;
 pub extern "c" fn fwrite(ptr: ?*const anyopaque, size: usize, nmemb: usize, stream: ?*FILE) callconv(.c) usize;
 pub extern "c" fn fclose(stream: ?*FILE) callconv(.c) c_int;

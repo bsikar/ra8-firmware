@@ -30,8 +30,18 @@ const Ra8BoardBringupOut = extern struct {
 pub export var g_doc_match: u32 = 0;
 pub export var g_doc_mismatch: u32 = 0;
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(id: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(id: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(id: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(id));
+}
 extern fn ra8_doc_init() callconv(.c) u16;
 extern fn ra8_doc_add16(a: u16, b: u16, out: ?*u16) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;

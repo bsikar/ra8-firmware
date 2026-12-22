@@ -8,7 +8,7 @@ pub const fnv_offset_basis: u64 = 0xcbf2_9ce4_8422_2325;
 /// FNV-1a 64-bit prime.
 pub const fnv_prime: u64 = 0x0000_0100_0000_01b3;
 
-/// Stable values returned through the public C23 representation (`firmware_report_summary_t`).
+/// Stable values returned in `ReportSummary`.
 pub const ReportSummary = extern struct {
     /// Complete input size in bytes.
     byte_count: u64,

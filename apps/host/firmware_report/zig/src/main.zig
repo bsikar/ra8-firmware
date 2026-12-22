@@ -7,12 +7,6 @@
 const std = @import("std");
 const abi = @import("api");
 
-extern fn priv_firmware_report_parse_args(
-    argc: c_int,
-    argv: ?[*]?[*:0]u8,
-    out_path: ?*?[*:0]const u8,
-) callconv(.c) c_int;
-
 extern fn firmware_report_create(
     data: ?[*]const u8,
     size: usize,
@@ -34,21 +28,9 @@ fn fail(stderr: *std.Io.Writer, message: []const u8) u8 {
     return 2;
 }
 
-fn parsePath(allocator: std.mem.Allocator, arguments: []const [:0]const u8) ?[:0]const u8 {
-    if (arguments.len > std.math.maxInt(c_int)) return null;
-    const ptrs = allocator.alloc(?[*:0]u8, arguments.len + 1) catch return null;
-    defer allocator.free(ptrs);
-    for (arguments, 0..) |arg, i| {
-        ptrs[i] = @constCast(arg.ptr);
-    }
-    ptrs[arguments.len] = null;
-
-    var path_ptr: ?[*:0]const u8 = null;
-    if (priv_firmware_report_parse_args(@intCast(arguments.len), ptrs.ptr, &path_ptr) != 0) {
-        return null;
-    }
-    const raw = path_ptr orelse return null;
-    return std.mem.span(raw);
+fn parsePath(arguments: []const [:0]const u8) ?[:0]const u8 {
+    if (arguments.len != 2 or arguments[1].len == 0) return null;
+    return arguments[1];
 }
 
 fn readBoundedImage(allocator: std.mem.Allocator, io: std.Io, path: []const u8) ![]u8 {
@@ -75,7 +57,7 @@ pub fn execute(
     stdout: *std.Io.Writer,
     stderr: *std.Io.Writer,
 ) u8 {
-    const path = parsePath(allocator, arguments) orelse {
+    const path = parsePath(arguments) orelse {
         stderr.writeAll("usage: firmware_report <firmware-image>\n") catch {};
         stderr.flush() catch {};
         return 2;
@@ -92,13 +74,13 @@ pub fn execute(
     var handle: ?*abi.ReportHandle = null;
     const data_ptr: ?[*]const u8 = if (image.len == 0) null else image.ptr;
     if (firmware_report_create(data_ptr, image.len, &handle) != .ok) {
-        return fail(stderr, "language pipeline failed");
+        return fail(stderr, "report generation failed");
     }
     var summary = std.mem.zeroes(abi.ReportSummary);
     const query_status = firmware_report_query(handle, &summary);
     const release_status = firmware_report_release(&handle);
     if (query_status != .ok or release_status != .ok) {
-        return fail(stderr, "language pipeline failed");
+        return fail(stderr, "report generation failed");
     }
 
     stdout.print(

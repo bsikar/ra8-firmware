@@ -52,8 +52,18 @@ const NetPalMac = extern struct {
 const NetPalEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
 extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_console_stream(out: *IoStream) u16 {
+    const Abi = struct {
+        extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_console_stream(out));
+}
 extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
 extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_sci_flush(channel: u8) callconv(.c) u16;

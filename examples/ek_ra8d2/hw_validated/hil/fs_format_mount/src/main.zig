@@ -118,12 +118,32 @@ const FsMount = extern struct {
 const FsFile = opaque {};
 const ListdirCb = ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_board_clock() ?*const FwClock;
 extern fn fw_clock_rate_for(clk: ?*const FwClock, module: ClockModule, out_hz: *u32) u16;
-extern fn ra8_board_pmod2_spi_bus_init() u16;
-extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) u16;
+inline fn ra8_board_pmod2_spi_bus_init() u16 {
+    const Abi = struct {
+        extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pmod2_spi_bus_init());
+}
+inline fn ra8_board_pmod2_spi_cs_set(asserted: bool) u16 {
+    const Abi = struct {
+        extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pmod2_spi_cs_set(asserted));
+}
 extern fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u16;
 extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u16;
 extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u16;

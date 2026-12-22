@@ -27,10 +27,5 @@ pub const mipi = @import("zig_api/mipi.zig");
 pub const rsip = @import("zig_api/rsip.zig");
 
 test {
-    _ = i3c;
-    _ = ipc;
-    _ = lpm;
-    _ = mipi;
-    _ = rsip;
-    _ = usb;
+    @import("std").testing.refAllDecls(@This());
 }

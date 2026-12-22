@@ -32,7 +32,12 @@ extern fn ra8_tz_secure_boot_get_step() callconv(.c) u8;
 extern fn ra8_tz_ipc_attribution_cpu1_pingpong(out_cfg: *Ra8TzIpcAttribution) callconv(.c) u32;
 extern fn ra8_tz_secure_boot_security_init_map(cfg: *const Ra8TzIpcAttribution) callconv(.c) u32;
 extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: [*]const u32) callconv(.c) u32;
-extern fn ra8_cpu1_release(entry_addr: *const anyopaque, sp: *const anyopaque) callconv(.c) u32;
+inline fn ra8_cpu1_release(entry_addr: *const anyopaque, sp: *const anyopaque) u32 {
+    const Abi = struct {
+        extern fn ra8_cpu1_release(entry_addr: *const anyopaque, sp: *const anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cpu1_release(entry_addr, sp));
+}
 extern fn ra8_log_emit_error_val(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) callconv(.c) void;
 
 pub export var g_cpu1_pingpong_ipc_ipcsar_post: u32 = 0;

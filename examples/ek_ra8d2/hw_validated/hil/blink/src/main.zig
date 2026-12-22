@@ -4,8 +4,18 @@ const k_blink_cpu_hz_at_reset: u32 = 8_400_000;
 const k_blink_half_period_ms: u32 = 500;
 
 extern fn ra8_time_init(cpu_hz: u32) callconv(.c) u16;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_led_init(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 

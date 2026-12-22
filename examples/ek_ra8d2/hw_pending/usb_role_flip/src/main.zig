@@ -131,9 +131,24 @@ comptime {
     if (@sizeOf(ra8_usb_device_frameworks_t) != 36) @compileError("usb fw size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_led_on(led: u8) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_on(led: u8) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) ra8_err_t;
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) ra8_err_t;
 extern fn ra8_isr_globals_enable() callconv(.c) void;

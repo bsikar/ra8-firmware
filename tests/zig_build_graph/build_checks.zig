@@ -6,7 +6,7 @@
 
 const std = @import("std");
 
-pub const step_description = "Run native Zig build checks (file sizes, freestanding runtime, CMake paths, tool versions)";
+pub const step_description = "Run native Zig build checks (file sizes, freestanding runtime, build paths, tool versions)";
 
 pub fn add(
     b: *std.Build,

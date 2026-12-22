@@ -49,7 +49,12 @@ extern fn ra8_usb_hmsc_enumerate(device: *Ra8UsbHmscDevice) callconv(.c) u16;
 extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) callconv(.c) u16;
 extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, block_count: u16, buf: [*]const u8) callconv(.c) u16;
 extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, block_count: u16, buf: [*]u8) callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
 extern fn _tx_thread_sleep(timer_input: u32) callconv(.c) u32;
 
 export var s_dbg_phase: u32 = 0;

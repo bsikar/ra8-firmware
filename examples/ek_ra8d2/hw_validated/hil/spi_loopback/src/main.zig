@@ -20,12 +20,42 @@ comptime {
     if (@sizeOf(SpiCfg) != 12) @compileError("SpiCfg size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_init(baud: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_init(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_spi_init(channel: u8, cfg: *const SpiCfg) callconv(.c) u16;
 extern fn ra8_spi_xfer8(channel: u8, tx: u8, rx: *u8) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;

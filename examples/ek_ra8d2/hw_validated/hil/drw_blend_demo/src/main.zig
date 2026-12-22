@@ -82,9 +82,24 @@ const ra8_drw_blend_t = extern struct {
     global_alpha: u8,
 };
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t;
-extern fn ra8_board_led_toggle(led: ra8_board_led_t) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
+}
+inline fn ra8_board_led_toggle(led: ra8_board_led_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: ra8_board_led_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 extern fn ra8_drw_init(cfg: *const ra8_drw_config_t) ra8_err_t;

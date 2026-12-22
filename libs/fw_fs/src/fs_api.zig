@@ -1,10 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Standalone `fs_h` entry points and type re-exports for syntax checking.
+//! Shared `fw_fs` ABI types and constants.
 
 const types = @import("standalone_fs_types.zig");
-const __root = @This();
 pub const k_ra8_ok = types.k_ra8_ok;
 pub const k_ra8_err_no_mem = types.k_ra8_err_no_mem;
 pub const k_ra8_err_invalid_arg = types.k_ra8_err_invalid_arg;
@@ -389,21 +388,6 @@ pub const ra8_fs_backend_t = extern struct {
     get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) ra8_err_t,
     erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) ra8_err_t,
     ctx: ?*anyopaque,
-    pub const ra8_fs_format = __root.ra8_fs_format;
-    pub const ra8_fs_probe = __root.ra8_fs_probe;
-    pub const ra8_fs_mount = __root.ra8_fs_mount;
-    pub const ra8_fs_mount_partition = __root.ra8_fs_mount_partition;
-    pub const priv_exfat_format = __root.priv_exfat_format;
-    pub const priv_exfat_write_upcase = __root.priv_exfat_write_upcase;
-    pub const priv_fmt_clear_region = __root.priv_fmt_clear_region;
-    pub const priv_fmt_emit_volume = __root.priv_fmt_emit_volume;
-    pub const format = __root.ra8_fs_format;
-    pub const probe = __root.ra8_fs_probe;
-    pub const mount = __root.ra8_fs_mount;
-    pub const partition = __root.ra8_fs_mount_partition;
-    pub const upcase = __root.priv_exfat_write_upcase;
-    pub const region = __root.priv_fmt_clear_region;
-    pub const volume = __root.priv_fmt_emit_volume;
 };
 pub const ra8_fs_mount_t = extern struct {
     backend: ra8_fs_backend_t,
@@ -423,178 +407,10 @@ pub const ra8_fs_mount_t = extern struct {
     partition_base_lba: u64,
     in_use: u8,
     exfat_upcase_ok: u8,
-    pub const ra8_fs_unmount = __root.ra8_fs_unmount;
-    pub const ra8_fs_open = __root.ra8_fs_open;
-    pub const ra8_fs_write_file = __root.ra8_fs_write_file;
-    pub const ra8_fs_stat = __root.ra8_fs_stat;
-    pub const ra8_fs_listdir = __root.ra8_fs_listdir;
-    pub const ra8_fs_dir_open = __root.ra8_fs_dir_open;
-    pub const ra8_fs_unlink = __root.ra8_fs_unlink;
-    pub const ra8_fs_rename = __root.ra8_fs_rename;
-    pub const ra8_fs_mkdir = __root.ra8_fs_mkdir;
-    pub const ra8_fs_rmdir = __root.ra8_fs_rmdir;
-    pub const priv_alloc_state_bind = __root.priv_alloc_state_bind;
-    pub const priv_alloc_state_release = __root.priv_alloc_state_release;
-    pub const priv_fat_sector_read = __root.priv_fat_sector_read;
-    pub const priv_fat_sector_wrote = __root.priv_fat_sector_wrote;
-    pub const priv_alloc_hint_get = __root.priv_alloc_hint_get;
-    pub const priv_alloc_hint_set = __root.priv_alloc_hint_set;
-    pub const priv_alloc_hint_lower = __root.priv_alloc_hint_lower;
-    pub const priv_free_count_took = __root.priv_free_count_took;
-    pub const priv_free_count_gave = __root.priv_free_count_gave;
-    pub const priv_free_count_peek = __root.priv_free_count_peek;
-    pub const priv_free_count_cache = __root.priv_free_count_cache;
-    pub const priv_fsinfo_seed = __root.priv_fsinfo_seed;
-    pub const priv_fsinfo_flush = __root.priv_fsinfo_flush;
-    pub const priv_exfat_bitmap_lba = __root.priv_exfat_bitmap_lba;
-    pub const priv_bps = __root.priv_bps;
-    pub const priv_cluster_bytes = __root.priv_cluster_bytes;
-    pub const priv_dir_eps = __root.priv_dir_eps;
-    pub const priv_exfat_dir_root = __root.priv_exfat_dir_root;
-    pub const priv_exfat_dir_from_set = __root.priv_exfat_dir_from_set;
-    pub const priv_exfat_step_cluster = __root.priv_exfat_step_cluster;
-    pub const priv_exfat_resolve_parent = __root.priv_exfat_resolve_parent;
-    pub const priv_exfat_resolve_dir = __root.priv_exfat_resolve_dir;
-    pub const priv_exfat_lookup = __root.priv_exfat_lookup;
-    pub const priv_exfat_mkdir = __root.priv_exfat_mkdir;
-    pub const priv_exfat_rmdir = __root.priv_exfat_rmdir;
-    pub const priv_exfat_bitmap_clear = __root.priv_exfat_bitmap_clear;
-    pub const priv_exfat_zero_cluster = __root.priv_exfat_zero_cluster;
-    pub const priv_exfat_seal_cluster = __root.priv_exfat_seal_cluster;
-    pub const priv_exfat_find_dir_space = __root.priv_exfat_find_dir_space;
-    pub const priv_exfat_drop_set = __root.priv_exfat_drop_set;
-    pub const priv_exfat_unlink_at = __root.priv_exfat_unlink_at;
-    pub const priv_exfat_get_label = __root.priv_exfat_get_label;
-    pub const priv_exfat_set_label = __root.priv_exfat_set_label;
-    pub const priv_exfat_bitmap_test = __root.priv_exfat_bitmap_test;
-    pub const internal_exfat_put_entry = __root.internal_exfat_put_entry;
-    pub const priv_exfat_bitmap_scan = __root.priv_exfat_bitmap_scan;
-    pub const priv_exfat_bitmap_mark = __root.priv_exfat_bitmap_mark;
-    pub const priv_exfat_grow_dir = __root.priv_exfat_grow_dir;
-    pub const priv_exfat_find_set = __root.priv_exfat_find_set;
-    pub const priv_exfat_free_clusters = __root.priv_exfat_free_clusters;
-    pub const priv_exfat_link = __root.priv_exfat_link;
-    pub const priv_exfat_open_write = __root.priv_exfat_open_write;
-    pub const priv_gpt_locate_volume = __root.priv_gpt_locate_volume;
-    pub const priv_gpt_locate_partition = __root.priv_gpt_locate_partition;
-    pub const priv_dir_find_free_run = __root.priv_dir_find_free_run;
-    pub const priv_dir_reserve = __root.priv_dir_reserve;
-    pub const priv_dir_commit = __root.priv_dir_commit;
-    pub const priv_dir_lookup_any = __root.priv_dir_lookup_any;
-    pub const priv_dir_erase_chain = __root.priv_dir_erase_chain;
-    pub const priv_alloc_cluster = __root.priv_alloc_cluster;
-    pub const priv_alloc_eoc_cluster = __root.priv_alloc_eoc_cluster;
-    pub const priv_cluster_to_lba = __root.priv_cluster_to_lba;
-    pub const priv_dir_find = __root.priv_dir_find;
-    pub const priv_dir_find_long = __root.priv_dir_find_long;
-    pub const priv_dir_walk_init_loc = __root.priv_dir_walk_init_loc;
-    pub const priv_dir_walk_next_sector = __root.priv_dir_walk_next_sector;
-    pub const priv_eoc_write = __root.priv_eoc_write;
-    pub const priv_exfat_bmp_switch = __root.priv_exfat_bmp_switch;
-    pub const priv_exfat_find = __root.priv_exfat_find;
-    pub const priv_exfat_find_bitmap = __root.priv_exfat_find_bitmap;
-    pub const priv_exfat_listdir = __root.priv_exfat_listdir;
-    pub const priv_exfat_dir_next = __root.priv_exfat_dir_next;
-    pub const priv_exfat_name_to_units = __root.priv_exfat_name_to_units;
-    pub const priv_exfat_needle_units = __root.priv_exfat_needle_units;
-    pub const priv_exfat_next_entry = __root.priv_exfat_next_entry;
-    pub const priv_exfat_open = __root.priv_exfat_open;
-    pub const priv_exfat_rename = __root.priv_exfat_rename;
-    pub const priv_exfat_unlink = __root.priv_exfat_unlink;
-    pub const priv_exfat_upcase_verify = __root.priv_exfat_upcase_verify;
-    pub const priv_exfat_write_dir_set = __root.priv_exfat_write_dir_set;
-    pub const priv_fat_get = __root.priv_fat_get;
-    pub const priv_fat_set = __root.priv_fat_set;
-    pub const priv_free_chain = __root.priv_free_chain;
-    pub const priv_is_eoc = __root.priv_is_eoc;
-    pub const priv_open_locked = __root.priv_open_locked;
-    pub const priv_parse_bpb_into_mount = __root.priv_parse_bpb_into_mount;
-    pub const priv_parse_volume = __root.priv_parse_volume;
-    pub const priv_read_sector = __root.priv_read_sector;
-    pub const priv_resolve_dir = __root.priv_resolve_dir;
-    pub const priv_resolve_parent = __root.priv_resolve_parent;
-    pub const priv_write_into_sector = __root.priv_write_into_sector;
-    pub const priv_write_sector = __root.priv_write_sector;
-    pub const ra8_fs_free_space = __root.ra8_fs_free_space;
-    pub const ra8_fs_get_label = __root.ra8_fs_get_label;
-    pub const ra8_fs_set_label = __root.ra8_fs_set_label;
-    pub const ra8_fs_utime = __root.ra8_fs_utime;
-    pub const ra8_fs_set_attr = __root.ra8_fs_set_attr;
-    pub const ra8_fs_check = __root.ra8_fs_check;
-    pub const internal_fat_bad_marker = __root.internal_fat_bad_marker;
-    pub const unmount = __root.ra8_fs_unmount;
-    pub const open = __root.ra8_fs_open;
-    pub const file = __root.ra8_fs_write_file;
-    pub const stat = __root.ra8_fs_stat;
-    pub const listdir = __root.ra8_fs_listdir;
-    pub const unlink = __root.ra8_fs_unlink;
-    pub const rename = __root.ra8_fs_rename;
-    pub const mkdir = __root.ra8_fs_mkdir;
-    pub const rmdir = __root.ra8_fs_rmdir;
-    pub const bind = __root.priv_alloc_state_bind;
-    pub const release = __root.priv_alloc_state_release;
-    pub const read = __root.priv_fat_sector_read;
-    pub const wrote = __root.priv_fat_sector_wrote;
-    pub const get = __root.priv_alloc_hint_get;
-    pub const set = __root.priv_alloc_hint_set;
-    pub const lower = __root.priv_alloc_hint_lower;
-    pub const took = __root.priv_free_count_took;
-    pub const gave = __root.priv_free_count_gave;
-    pub const peek = __root.priv_free_count_peek;
-    pub const cache = __root.priv_free_count_cache;
-    pub const seed = __root.priv_fsinfo_seed;
-    pub const flush = __root.priv_fsinfo_flush;
-    pub const lba = __root.priv_exfat_bitmap_lba;
-    pub const bps = __root.priv_bps;
-    pub const bytes = __root.priv_cluster_bytes;
-    pub const eps = __root.priv_dir_eps;
-    pub const root = __root.priv_exfat_dir_root;
-    pub const cluster = __root.priv_exfat_step_cluster;
-    pub const parent = __root.priv_exfat_resolve_parent;
-    pub const dir = __root.priv_exfat_resolve_dir;
-    pub const lookup = __root.priv_exfat_lookup;
-    pub const clear = __root.priv_exfat_bitmap_clear;
-    pub const space = __root.priv_exfat_find_dir_space;
-    pub const at = __root.priv_exfat_unlink_at;
-    pub const label = __root.priv_exfat_get_label;
-    pub const @"test" = __root.priv_exfat_bitmap_test;
-    pub const entry = __root.internal_exfat_put_entry;
-    pub const scan = __root.priv_exfat_bitmap_scan;
-    pub const mark = __root.priv_exfat_bitmap_mark;
-    pub const clusters = __root.priv_exfat_free_clusters;
-    pub const link = __root.priv_exfat_link;
-    pub const write = __root.priv_exfat_open_write;
-    pub const volume = __root.priv_gpt_locate_volume;
-    pub const partition = __root.priv_gpt_locate_partition;
-    pub const run = __root.priv_dir_find_free_run;
-    pub const reserve = __root.priv_dir_reserve;
-    pub const commit = __root.priv_dir_commit;
-    pub const any = __root.priv_dir_lookup_any;
-    pub const chain = __root.priv_dir_erase_chain;
-    pub const find = __root.priv_dir_find;
-    pub const long = __root.priv_dir_find_long;
-    pub const loc = __root.priv_dir_walk_init_loc;
-    pub const sector = __root.priv_dir_walk_next_sector;
-    pub const @"switch" = __root.priv_exfat_bmp_switch;
-    pub const bitmap = __root.priv_exfat_find_bitmap;
-    pub const next = __root.priv_exfat_dir_next;
-    pub const units = __root.priv_exfat_name_to_units;
-    pub const verify = __root.priv_exfat_upcase_verify;
-    pub const eoc = __root.priv_is_eoc;
-    pub const locked = __root.priv_open_locked;
-    pub const mount = __root.priv_parse_bpb_into_mount;
-    pub const utime = __root.ra8_fs_utime;
-    pub const attr = __root.ra8_fs_set_attr;
-    pub const check = __root.ra8_fs_check;
-    pub const marker = __root.internal_fat_bad_marker;
 };
 pub const ra8_fs_dir_t = extern struct {
     state: [640]u8 align(8),
     is_open: bool,
-    pub const ra8_fs_dir_next = __root.ra8_fs_dir_next;
-    pub const ra8_fs_dir_close = __root.ra8_fs_dir_close;
-    pub const next = __root.ra8_fs_dir_next;
-    pub const close = __root.ra8_fs_dir_close;
 };
 pub const ra8_fs_file_t = extern struct {
     mount: [*c]ra8_fs_mount_t,
@@ -616,53 +432,21 @@ pub const ra8_fs_file_t = extern struct {
     in_use: u8,
     no_fat_chain: u8,
     dirty: u8,
-    pub const ra8_fs_close = __root.ra8_fs_close;
-    pub const ra8_fs_read = __root.ra8_fs_read;
-    pub const ra8_fs_write = __root.ra8_fs_write;
-    pub const ra8_fs_seek = __root.ra8_fs_seek;
-    pub const ra8_fs_tell = __root.ra8_fs_tell;
-    pub const ra8_fs_size = __root.ra8_fs_size;
-    pub const priv_exfat_write_stream = __root.priv_exfat_write_stream;
-    pub const priv_exfat_ensure_clusters = __root.priv_exfat_ensure_clusters;
-    pub const priv_exfat_flush_set = __root.priv_exfat_flush_set;
-    pub const priv_close_locked = __root.priv_close_locked;
-    pub const ra8_fs_truncate = __root.ra8_fs_truncate;
-    pub const close = __root.ra8_fs_close;
-    pub const read = __root.ra8_fs_read;
-    pub const write = __root.ra8_fs_write;
-    pub const seek = __root.ra8_fs_seek;
-    pub const tell = __root.ra8_fs_tell;
-    pub const size = __root.ra8_fs_size;
-    pub const stream = __root.priv_exfat_write_stream;
-    pub const clusters = __root.priv_exfat_ensure_clusters;
-    pub const set = __root.priv_exfat_flush_set;
-    pub const locked = __root.priv_close_locked;
-    pub const truncate = __root.ra8_fs_truncate;
 };
 pub const ra8_fs_clock_t = extern struct {
     now: ?*const fn (ctx: ?*anyopaque, out: [*c]ra8_fs_datetime_t) callconv(.c) ra8_err_t,
     ctx: ?*anyopaque,
-    pub const ra8_fs_set_clock = __root.ra8_fs_set_clock;
-    pub const clock = __root.ra8_fs_set_clock;
 };
 pub const lfn_state_t = extern struct {
     units: [247]u16,
     checksum: u8,
     have: u8,
-    pub const priv_lfn_add = __root.priv_lfn_add;
-    pub const priv_lfn_units_for = __root.priv_lfn_units_for;
-    pub const priv_lfn_reset = __root.priv_lfn_reset;
-    pub const add = __root.priv_lfn_add;
-    pub const @"for" = __root.priv_lfn_units_for;
-    pub const reset = __root.priv_lfn_reset;
 };
 pub const exfat_dir_t = extern struct {
     cluster: u32,
     contig_end: u32,
     self_cluster: u32,
     self_index: u32,
-    pub const priv_exfat_cursor_init = __root.priv_exfat_cursor_init;
-    pub const init = __root.priv_exfat_cursor_init;
 };
 pub const exfat_dir_stack_t = extern struct {
     items: [*c]exfat_dir_t,
@@ -679,55 +463,12 @@ pub const ra8_fs_fmt_geom_t = extern struct {
     root_entries: u32,
     root_sectors: u32,
     count_of_clusters: u32,
-    pub const priv_fmt_choose_geometry = __root.priv_fmt_choose_geometry;
-    pub const geometry = __root.priv_fmt_choose_geometry;
 };
 pub const ra8_fs_check_ctx_t = extern struct {
     m: [*c]ra8_fs_mount_t,
     rep: [*c]ra8_fs_check_report_t,
     bitmap: [*c]u8,
     bitmap_bits: u32,
-    pub const priv_check_fault = __root.priv_check_fault;
-    pub const priv_check_in_range = __root.priv_check_in_range;
-    pub const priv_check_mark = __root.priv_check_mark;
-    pub const priv_check_visit = __root.priv_check_visit;
-    pub const priv_check_zero_bitmap = __root.priv_check_zero_bitmap;
-    pub const internal_fat_classify_one = __root.internal_fat_classify_one;
-    pub const internal_fat_classify = __root.internal_fat_classify;
-    pub const internal_fat_mark_chain = __root.internal_fat_mark_chain;
-    pub const internal_fat_push = __root.internal_fat_push;
-    pub const internal_fat_entry = __root.internal_fat_entry;
-    pub const internal_fat_visit_sector = __root.internal_fat_visit_sector;
-    pub const internal_fat_scan_fixed_root = __root.internal_fat_scan_fixed_root;
-    pub const internal_fat_scan_cluster_dir = __root.internal_fat_scan_cluster_dir;
-    pub const internal_fat_tree = __root.internal_fat_tree;
-    pub const priv_check_fat = __root.priv_check_fat;
-    pub const ra8_fs_check_test_fat_scan_cluster_dir = __root.ra8_fs_check_test_fat_scan_cluster_dir;
-    pub const ra8_fs_check_test_fat_push_overflow = __root.ra8_fs_check_test_fat_push_overflow;
-    pub const ra8_fs_check_test_exfat_push_overflow = __root.ra8_fs_check_test_exfat_push_overflow;
-    pub const ra8_fs_check_test_exfat_mark_run = __root.ra8_fs_check_test_exfat_mark_run;
-    pub const ra8_fs_check_test_exfat_mark_fatchain = __root.ra8_fs_check_test_exfat_mark_fatchain;
-    pub const ra8_fs_check_test_exfat_mark_dir_alloc = __root.ra8_fs_check_test_exfat_mark_dir_alloc;
-    pub const priv_check_exfat = __root.priv_check_exfat;
-    pub const fault = __root.priv_check_fault;
-    pub const range = __root.priv_check_in_range;
-    pub const mark = __root.priv_check_mark;
-    pub const visit = __root.priv_check_visit;
-    pub const one = __root.internal_fat_classify_one;
-    pub const classify = __root.internal_fat_classify;
-    pub const chain = __root.internal_fat_mark_chain;
-    pub const push = __root.internal_fat_push;
-    pub const entry = __root.internal_fat_entry;
-    pub const sector = __root.internal_fat_visit_sector;
-    pub const root = __root.internal_fat_scan_fixed_root;
-    pub const dir = __root.internal_fat_scan_cluster_dir;
-    pub const tree = __root.internal_fat_tree;
-    pub const fat = __root.priv_check_fat;
-    pub const overflow = __root.ra8_fs_check_test_fat_push_overflow;
-    pub const run = __root.ra8_fs_check_test_exfat_mark_run;
-    pub const fatchain = __root.ra8_fs_check_test_exfat_mark_fatchain;
-    pub const alloc = __root.ra8_fs_check_test_exfat_mark_dir_alloc;
-    pub const exfat = __root.priv_check_exfat;
 };
 
 pub const k_ra8_err_hw_error = types.k_ra8_err_hw_error;

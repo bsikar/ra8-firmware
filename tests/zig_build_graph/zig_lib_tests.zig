@@ -22,7 +22,6 @@ const zig_only_test_deps = [_][]const u8{
     "if",
     "fw_batt",
     "fw_xml",
-    "fw_num",
     "fw_lsm6dso",
     "fw_ov5640",
     "fw_touch_cal",

@@ -128,11 +128,31 @@ extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringu
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) callconv(.c) u32;
-extern fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) callconv(.c) u32;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u32;
-extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u32;
+inline fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_touch_read(pts, max_pts, out_count));
+}
+inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_init(cfg, out_handle));
+}
+inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) u32 {
+    const Abi = struct {
+        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_framebuffer(d, out));
+}
 extern fn display_full_rect(d: *const anyopaque) callconv(.c) DisplayRect;
-extern fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u32;
+inline fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) u32 {
+    const Abi = struct {
+        extern fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_flush(d, rect, hint));
+}
 extern fn fw_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u32;
 extern fn fw_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u32;
 extern fn fw_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u32;

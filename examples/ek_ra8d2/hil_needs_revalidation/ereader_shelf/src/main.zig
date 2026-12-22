@@ -56,9 +56,24 @@ extern const k_library: [sh.k_sh_max_books]sh.LibraryBook;
 extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_bringup(cfg: *const sh.Ra8BoardBringupCfg, out: *sh.Ra8BoardBringupOut) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) u32;
-extern fn display_init(cfg: *const sh.DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u32;
-extern fn display_get_framebuffer(handle: *anyopaque, out_fb: *sh.DisplayFb) callconv(.c) u32;
+inline fn ra8_sdramc_init() u32 {
+    const Abi = struct {
+        extern fn ra8_sdramc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdramc_init());
+}
+inline fn display_init(cfg: *const sh.DisplayCfg, out_handle: *?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn display_init(cfg: *const sh.DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_init(cfg, out_handle));
+}
+inline fn display_get_framebuffer(handle: *anyopaque, out_fb: *sh.DisplayFb) u32 {
+    const Abi = struct {
+        extern fn display_get_framebuffer(handle: *anyopaque, out_fb: *sh.DisplayFb) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_framebuffer(handle, out_fb));
+}
 const Ra8GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
     w: u16 = 0,
@@ -66,7 +81,12 @@ const Ra8GfxSurface = extern struct {
     stride_bytes: u32 = 0,
     fmt: u8 = 0,
 };
-extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u32;
+inline fn fw_gfx_init_surface(s: *const Ra8GfxSurface) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init_surface(s));
+}
 fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
     const px = fb.pixels orelse return sh.k_ra8_err_null_ptr;
     const gfx_fmt: u8 = switch (fb.pixfmt) {
@@ -84,20 +104,70 @@ fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
     };
     return fw_gfx_init_surface(&surface);
 }
-extern fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) callconv(.c) u32;
-extern fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) callconv(.c) u32;
-extern fn ra8_wdt_refresh_for(wdt: u8) callconv(.c) u32;
+inline fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) u32 {
+    const Abi = struct {
+        extern fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_flush(handle, rect, mode));
+}
+inline fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_init(cfg));
+}
+inline fn ra8_wdt_refresh_for(wdt: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_refresh_for(wdt: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_refresh_for(wdt));
+}
 extern fn ra8_board_touch_open(cfg: *const sh.Ra8BoardTouchCfg) callconv(.c) u32;
 extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
 extern fn ra8_board_sw_read(sw: u8, out_state: *u8) callconv(.c) u32;
-extern fn ra8_touch_read(pts: [*]sh.Ra8TouchPoint, max_pts: u8, out_got: *u8) callconv(.c) u32;
+inline fn ra8_touch_read(pts: [*]sh.Ra8TouchPoint, max_pts: u8, out_got: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_touch_read(pts: [*]sh.Ra8TouchPoint, max_pts: u8, out_got: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_touch_read(pts, max_pts, out_got));
+}
 extern fn ra8_board_backlight_set(on: bool) callconv(.c) u32;
-extern fn display_backlight_init(dev: *sh.DisplayBacklight, cfg: *const sh.DisplayBacklightCfg) callconv(.c) u32;
-extern fn display_backlight_set_brightness(dev: *sh.DisplayBacklight, pct: u8) callconv(.c) u32;
-extern fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) callconv(.c) u32;
-extern fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u32;
-extern fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u32;
-extern fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) callconv(.c) u32;
+inline fn display_backlight_init(dev: *sh.DisplayBacklight, cfg: *const sh.DisplayBacklightCfg) u32 {
+    const Abi = struct {
+        extern fn display_backlight_init(dev: *sh.DisplayBacklight, cfg: *const sh.DisplayBacklightCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_init(dev, cfg));
+}
+inline fn display_backlight_set_brightness(dev: *sh.DisplayBacklight, pct: u8) u32 {
+    const Abi = struct {
+        extern fn display_backlight_set_brightness(dev: *sh.DisplayBacklight, pct: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_set_brightness(dev, pct));
+}
+inline fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) u32 {
+    const Abi = struct {
+        extern fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_policy_init(pol, cfg, now_ms));
+}
+inline fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) u32 {
+    const Abi = struct {
+        extern fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_policy_activity(pol, now_ms, out_dec));
+}
+inline fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) u32 {
+    const Abi = struct {
+        extern fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_policy_step(pol, now_ms, out_dec));
+}
+inline fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) u32 {
+    const Abi = struct {
+        extern fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_backlight_apply_decision(dev, dec));
+}
 
 fn shPrint(msg: [*]const u8, len: u32) void {
     _ = ra8_board_uart_console_write(msg, len);

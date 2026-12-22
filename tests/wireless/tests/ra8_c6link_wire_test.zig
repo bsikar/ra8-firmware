@@ -239,8 +239,7 @@ test "c6link TLV round trip" {
     }
 
     var got: u16 = 0;
-    const body = c.priv_c6link_tlv_body(&env, body_at + k_proto_len, &got);
-    try std.testing.expect(body != null);
+    const body = c.priv_c6link_tlv_body(&env, body_at + k_proto_len, &got) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_proto_len, got);
     try std.testing.expectEqualSlices(u8, env[body_at .. body_at + k_proto_len], body[0..k_proto_len]);
 }

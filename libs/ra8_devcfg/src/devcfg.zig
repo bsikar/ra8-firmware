@@ -102,9 +102,13 @@ var s_entropy_fallback_seed: u64 = 0;
 
 fn fillChallengeEntropy(out: *[implementation.token_nonce_len]u8) bool {
     if (comptime builtin.target.os.tag == .freestanding) {
-        return hal_abi.ra8_rsip_trng_read(out, implementation.token_nonce_len) == raw(.ok);
-    }
-    if (comptime builtin.target.os.tag == .linux) {
+        if (hal_abi.ra8_rsip_trng_read(out, implementation.token_nonce_len) == raw(.ok)) {
+            return true;
+        }
+        if (comptime !build_config.enable_test_hooks) {
+            return false;
+        }
+    } else if (comptime builtin.target.os.tag == .linux) {
         var filled: usize = 0;
         while (filled < out.len) {
             const rc = std.os.linux.getrandom(out[filled..].ptr, out.len - filled, 0);
@@ -114,7 +118,9 @@ fn fillChallengeEntropy(out: *[implementation.token_nonce_len]u8) bool {
         }
         return true;
     }
-    // Non-Linux host fallback for unit tests only: mix monotonic entropy counter.
+    // Non-Linux host or test-hook freestanding fallback only (e.g.
+    // devcfg_record_demo while ra8_rsip_trng_read returns err_not_supported):
+    // mix monotonic entropy counter. Production freestanding builds fail closed.
     s_entropy_fallback_seed +%= 0x9E37_79B9_7F4A_7C15;
     std.mem.writeInt(u64, out[0..8], s_entropy_fallback_seed, .little);
     std.mem.writeInt(u64, out[8..16], ~s_entropy_fallback_seed, .little);

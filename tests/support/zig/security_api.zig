@@ -419,7 +419,12 @@ pub const ra8_kbd_text_t = extern struct {
 
 pub extern fn ra8_kbd_layout_init(kb: [*c]ra8_kbd_layout_t, frame: [*c]const fw_ui_rect_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_kbd_hit(kb: [*c]const ra8_kbd_layout_t, px: i32, py: i32) callconv(.c) u8;
-pub extern fn ra8_kbd_key_glyph(kb: [*c]const ra8_kbd_layout_t, key_idx: u8) callconv(.c) u8;
+pub inline fn ra8_kbd_key_glyph(kb: [*c]const ra8_kbd_layout_t, key_idx: u8) u8 {
+    const Abi = struct {
+        extern fn ra8_kbd_key_glyph(kb: [*c]const ra8_kbd_layout_t, key_idx: u8) callconv(.c) c_char;
+    };
+    return @bitCast(Abi.ra8_kbd_key_glyph(kb, key_idx));
+}
 pub extern fn ra8_kbd_text_init(t: [*c]ra8_kbd_text_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_kbd_apply(t: [*c]ra8_kbd_text_t, kb: [*c]ra8_kbd_layout_t, key_idx: u8) callconv(.c) ra8_err_t;
 

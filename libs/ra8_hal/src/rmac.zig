@@ -11,7 +11,7 @@ const rmac = @import("internal/rmac.zig");
 
 const tag: [*:0]const u8 = "RMAC";
 const ok = common.k_ra8_ok;
-const is_arm = builtin.cpu.arch.isArm() or builtin.cpu.arch.isThumb();
+const is_arm = builtin.cpu.arch.isArm();
 
 const EventFn = *const fn (ctx: ?*anyopaque, port: u8, err_mask: u32, m0: u32, m1: u32, m2: u32) callconv(.c) void;
 

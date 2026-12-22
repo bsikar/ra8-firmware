@@ -21,7 +21,7 @@ pub const k_ra8_err_invalid_size = core_err.k_ra8_err_invalid_size;
 pub const k_ra8_err_validation_failed = core_err.k_ra8_err_validation_failed;
 
 // ---- xml.h public types (extern layout matches the C header) ---------------
-pub const xml_span_t = extern struct { offset: c_uint, length: c_uint };
+pub const xml_span_t = extern struct { offset: u32, length: u32 };
 
 // ---- xml_internal.h constants (priv_xml_encoding_t, enum : uint32_t) -------
 const k_priv_xml_tab: u32 = 0x09;
@@ -70,7 +70,7 @@ const PrivDecodeCursor = struct {
 };
 
 /// C `strlen` over the caller's NUL-terminated literal.
-fn c_strlen(literal: [*c]const u8) usize {
+fn c_strlen(literal: [*]const u8) usize {
     var i: usize = 0;
     while (literal[i] != 0) : (i += 1) {}
     return i;
@@ -210,11 +210,14 @@ fn internal_digit(c: u8, base: u32) u32 {
 /// Compare bounded source bytes against a literal of known length, one byte at
 /// a time so no essentially-character operand ever reaches memcmp.
 pub fn priv_xml_bytes_equal(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     offset: usize,
-    literal: [*c]const u8,
+    literal_opt: ?[*]const u8,
     length: usize,
 ) callconv(.c) bool {
+    if (length == 0) return true;
+    const source = source_opt orelse return false;
+    const literal = literal_opt orelse return false;
     var i: usize = 0;
     while (i < length) : (i += 1) {
         if (source[offset + i] != literal[i]) {
@@ -408,16 +411,16 @@ fn internal_decoded_byte(
 
 /// Entity-decode a source span into a bounded NUL-terminated buffer.
 pub fn xml_decode(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     span: xml_span_t,
-    destination: [*c]u8,
+    destination_opt: ?[*]u8,
     capacity: usize,
-    out_length: [*c]usize,
+    out_length_opt: ?*usize,
 ) callconv(.c) ra8_err_t {
-    if ((source == null) or (destination == null) or (out_length == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const source = source_opt orelse return k_ra8_err_null_ptr;
+    const destination = destination_opt orelse return k_ra8_err_null_ptr;
+    const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
     if (!priv_xml_span_valid(source_len, span)) {
         return k_ra8_err_validation_failed;
     }
@@ -431,16 +434,16 @@ pub fn xml_decode(
 /// never splits an entity or UTF-8 sequence, and the entire encoded span is
 /// still validated after output clips.
 pub fn xml_decode_prefix(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     span: xml_span_t,
-    destination: [*c]u8,
+    destination_opt: ?[*]u8,
     capacity: usize,
-    out_length: [*c]usize,
+    out_length_opt: ?*usize,
 ) callconv(.c) ra8_err_t {
-    if ((source == null) or (destination == null) or (out_length == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const source = source_opt orelse return k_ra8_err_null_ptr;
+    const destination = destination_opt orelse return k_ra8_err_null_ptr;
+    const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
     if (!priv_xml_span_valid(source_len, span)) {
         return k_ra8_err_validation_failed;
     }
@@ -452,14 +455,13 @@ pub fn xml_decode_prefix(
 
 /// Measure the entity-decoded byte count of a bounded span.
 pub fn xml_decoded_size(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     span: xml_span_t,
-    out_length: [*c]usize,
+    out_length_opt: ?*usize,
 ) callconv(.c) ra8_err_t {
-    if ((source == null) or (out_length == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const source = source_opt orelse return k_ra8_err_null_ptr;
+    const out_length = out_length_opt orelse return k_ra8_err_null_ptr;
     if (!priv_xml_span_valid(source_len, span)) {
         return k_ra8_err_validation_failed;
     }
@@ -471,12 +473,14 @@ pub fn xml_decoded_size(
 
 /// Compare a bounded span with an exact ASCII literal.
 pub fn xml_span_equal(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     span: xml_span_t,
-    literal: [*c]const u8,
+    literal_opt: ?[*]const u8,
 ) callconv(.c) bool {
-    if ((source == null) or (literal == null) or !priv_xml_span_valid(source_len, span)) {
+    const source = source_opt orelse return false;
+    const literal = literal_opt orelse return false;
+    if (!priv_xml_span_valid(source_len, span)) {
         return false;
     }
     const length = c_strlen(literal);
@@ -487,17 +491,19 @@ pub fn xml_span_equal(
 /// Compare the namespace-local tail of a bounded span with an ASCII literal:
 /// the bytes after the optional colon.
 pub fn xml_span_local_equal(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     span: xml_span_t,
-    literal: [*c]const u8,
+    literal_opt: ?[*]const u8,
 ) callconv(.c) bool {
-    if ((source == null) or !priv_xml_span_valid(source_len, span)) {
+    const source = source_opt orelse return false;
+    const literal = literal_opt orelse return false;
+    if (!priv_xml_span_valid(source_len, span)) {
         return false;
     }
-    var offset: c_uint = span.offset;
-    var length: c_uint = span.length;
-    var i: c_uint = 0;
+    var offset: u32 = span.offset;
+    var length: u32 = span.length;
+    var i: u32 = 0;
     while (i < span.length) : (i += 1) {
         if (source[span.offset + i] == ':') {
             offset = span.offset + i + 1;
@@ -509,14 +515,12 @@ pub fn xml_span_local_equal(
 
 /// Compare two entity-decoded spans from the same immutable source.
 pub fn xml_decoded_equal(
-    source: [*c]const u8,
+    source_opt: ?[*]const u8,
     source_len: usize,
     left: xml_span_t,
     right: xml_span_t,
 ) callconv(.c) bool {
-    if (source == null) {
-        return false;
-    }
+    const source = source_opt orelse return false;
     var left_size: usize = 0;
     var right_size: usize = 0;
     if ((xml_decoded_size(source, source_len, left, &left_size) != k_ra8_ok) or
@@ -547,7 +551,8 @@ pub fn xml_decoded_equal(
 
 /// Validate canonical UTF-8 XML 1.0 characters over a byte range: rejects
 /// overlong encoding, invalid continuations, controls, and surrogates.
-pub fn priv_xml_raw(source: [*c]const u8, start: usize, end: usize) callconv(.c) ra8_err_t {
+pub fn priv_xml_raw(source_opt: ?[*]const u8, start: usize, end: usize) callconv(.c) ra8_err_t {
+    const source = source_opt orelse return k_ra8_err_null_ptr;
     var cursor = start;
     while (cursor < end) {
         var cp: u32 = 0;

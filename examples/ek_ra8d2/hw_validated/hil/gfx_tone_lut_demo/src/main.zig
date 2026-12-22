@@ -72,9 +72,24 @@ const BringupOut = extern struct {
 extern const k_display_backend_lcd_ra8_glcdc: DisplayBackendIface;
 extern const fw_gfx_font_8x16: GfxFont;
 extern const k_ra8_gfx_tone_lut_nominal: ToneLut;
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_led_on(led: u8) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_sdramc_init() u16;
 extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*DisplayHandle) u16;
 extern fn display_get_framebuffer(d: *const DisplayHandle, out: *DisplayFb) u16;

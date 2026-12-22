@@ -27,7 +27,12 @@ const Ra8DacBCfg = extern struct {
     enable_channel1: bool = false,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_dac_b_init_configured(cfg: *const Ra8DacBCfg) callconv(.c) u16;
 extern fn ra8_dac_b_set_output_enable(ch: u8, enable: bool) callconv(.c) u16;
 extern fn ra8_dac_b_write(ch: u8, code: u16) callconv(.c) u16;

@@ -46,7 +46,7 @@ pub fn priv_strlen(s: [*:0]const u8) callconv(.c) u32 {
 }
 
 /// ASCII case fold for 8.3 name comparisons; anything outside a-z is itself.
-pub export fn priv_ascii_upper(ch: c_char) callconv(.c) c_char {
+pub export fn priv_ascii_upper(ch: u8) callconv(.c) u8 {
     if (ch >= 'a' and ch <= 'z') {
         return ch - ('a' - 'A');
     }

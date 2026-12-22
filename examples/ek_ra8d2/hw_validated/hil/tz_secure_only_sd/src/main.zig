@@ -67,20 +67,80 @@ const FsBackend = extern struct {
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_clock() ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) callconv(.c) u32;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) u32 {
+    const Abi = struct {
+        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: ClockMod, out_hz: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+}
 extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
 extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
-extern fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) callconv(.c) u32;
-extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) callconv(.c) u32;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u32;
-extern fn ra8_sdmmc_spi_init(t: *const Transport) callconv(.c) u32;
-extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u32;
-extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) callconv(.c) u32;
-extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) callconv(.c) u32;
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u32;
-extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) u32;
-extern fn ra8_fs_write_file(handle: ?*anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u32;
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u32;
+inline fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_spi_init(channel: u8, cfg: *const SciSpiCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_spi_init(channel, cfg));
+}
+inline fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_spi_set_clock(channel: u8, baud_hz: u32, pclk_hz: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_spi_set_clock(channel, baud_hz, pclk_hz));
+}
+inline fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_spi_xfer(channel, tx, rx, len));
+}
+inline fn ra8_sdmmc_spi_init(t: *const Transport) u32 {
+    const Abi = struct {
+        extern fn ra8_sdmmc_spi_init(t: *const Transport) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdmmc_spi_init(t));
+}
+inline fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) u32 {
+    const Abi = struct {
+        extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdmmc_spi_get_capacity(out_blocks));
+}
+inline fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) u32 {
+    const Abi = struct {
+        extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdmmc_spi_bind_fs_backend(out_backend));
+}
+inline fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_fs_mount(backend, out_handle));
+}
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_fs_open(handle, path, mode, out_file));
+}
+inline fn ra8_fs_close(file: ?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_fs_close(file));
+}
+inline fn ra8_fs_write_file(handle: ?*anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_fs_write_file(handle: ?*anyopaque, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_fs_write_file(handle, path, data, len));
+}
+inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) u32 {
+    const Abi = struct {
+        extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_fs_read(file, buf, max_len, got_len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 
 var s_payload: [k_sd_demo_payload_bytes]u8 = undefined;

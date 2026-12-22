@@ -110,7 +110,6 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `fw_modem_at` | portable | fw_core only; UART arrives as injected vtables |
 | `ra8_net_pal` | RA8-only | Ethernet PAL wrapper directly bound to ra8_hal.eth |
 | `fw_net_policy` | portable | fw_core only |
-| `fw_num` | portable | no library imports |
 | `fw_ota` | portable | fw_core, fw_update |
 | `fw_power_profile` | portable | fw_core only |
 | `fw_crypto` | portable | fw_core only |

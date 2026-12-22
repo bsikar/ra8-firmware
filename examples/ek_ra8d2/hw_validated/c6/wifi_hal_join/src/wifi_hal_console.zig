@@ -15,7 +15,12 @@ const k_wifi_hal_hex_digits: usize = 8;
 const k_ra8_c6link_frame_bytes: u32 = 1600;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 pub export fn wifi_hal_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;

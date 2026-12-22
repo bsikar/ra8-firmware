@@ -122,27 +122,6 @@ pub fn cpuFlags(board: []const u8) []const []const u8 {
     return forBoard(board).cpu_flags;
 }
 
-/// CPU selection flags (`-mcpu=... -mthumb -mfloat-abi=... -mfpu=...`).
-pub fn cpuSelectFlags(board: []const u8) []const []const u8 {
-    return forBoard(board).cpu_select_flags;
-}
-
-/// Assembler base flags for a board (`cpu_select_flags` + `-g3`).
-pub fn asmFlags(board: []const u8) []const []const u8 {
-    return forBoard(board).asm_flags;
-}
-
-/// Build-type Base flag sets specialized for a board's CPU family.
-pub fn baseForBoard(board: []const u8) build_type.Base {
-    const dev = forBoard(board);
-    return .{
-        .c_flags = dev.cpu_flags,
-        .c_dialect = &.{"-std=gnu2x"},
-        .asm_flags = dev.cpu_select_flags,
-        .link_flags = &arm_flags.link_flags,
-    };
-}
-
 test "the RA8D2 is the base and adds nothing" {
     const d2 = forBoard("libs/ra8_board_ek_ra8d2");
     try std.testing.expectEqual(@as(usize, 0), d2.compile_flags.len);

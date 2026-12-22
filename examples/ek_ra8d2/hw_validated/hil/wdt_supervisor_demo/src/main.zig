@@ -52,12 +52,37 @@ const WdtCfg = extern struct { timeout: u8 = 0, clock_div: u8 = 0, window_start:
 const WdtSupCfg = extern struct { stack: ?*anyopaque = null, stack_size_bytes: u32 = 0, priority: u32 = 0, refresh_period_ms: u32 = 0, refresh: ?*const fn () callconv(.c) void = null };
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u32;
+inline fn ra8_wdt_init(cfg: *const WdtCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_init(cfg));
+}
 extern fn ra8_wdt_refresh_deferred() callconv(.c) void;
-extern fn fw_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) u32;
-extern fn fw_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) callconv(.c) u32;
-extern fn fw_wdt_supervisor_checkin(handle: u8) callconv(.c) u32;
-extern fn fw_wdt_supervisor_start() callconv(.c) u32;
+inline fn fw_wdt_supervisor_init(cfg: *const WdtSupCfg) u32 {
+    const Abi = struct {
+        extern fn fw_wdt_supervisor_init(cfg: *const WdtSupCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_wdt_supervisor_init(cfg));
+}
+inline fn fw_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) u32 {
+    const Abi = struct {
+        extern fn fw_wdt_supervisor_register_thread(name: [*:0]const u8, deadline_ms: u32, out_handle: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_wdt_supervisor_register_thread(name, deadline_ms, out_handle));
+}
+inline fn fw_wdt_supervisor_checkin(handle: u8) u32 {
+    const Abi = struct {
+        extern fn fw_wdt_supervisor_checkin(handle: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_wdt_supervisor_checkin(handle));
+}
+inline fn fw_wdt_supervisor_start() u32 {
+    const Abi = struct {
+        extern fn fw_wdt_supervisor_start() callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_wdt_supervisor_start());
+}
 
 var s_kernel: Kernel = undefined;
 var s_thread_a_stack: [k_stack_bytes]u8 align(8) = undefined;

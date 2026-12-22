@@ -4,13 +4,12 @@
 
 set -euo pipefail
 
-if (($# != 2)); then
-  echo "usage: integration.sh MKBOOKIMG CMAKE" >&2
+if (($# != 1)); then
+  echo "usage: integration.sh MKBOOKIMG" >&2
   exit 2
 fi
 
 tool=$1
-cmake_cmd=$2
 work=$(mktemp -d "${TMPDIR:-/tmp}/mkbookimg-test.XXXXXX")
 
 cleanup() {
@@ -38,7 +37,7 @@ dd if=/dev/zero bs=1 count=9000 2>/dev/null | tr '\000' 'Z' >"$work/input/Second
 
 golden="$work/golden.img"
 "$tool" "$golden" "$work/input/alpha.rabook" "$work/input/Second Book.rabook" >/dev/null 2>&1
-read -r actual_hash _ < <("$cmake_cmd" -E sha256sum "$golden")
+read -r actual_hash _ < <(sha256sum "$golden")
 expected_hash=0a028a558cac7ced26b928f1f9c9d8d8cd36dc364f970a387eb5c429e48e4f73
 [[ $actual_hash == "$expected_hash" ]] || fail "image differs from legacy golden: $actual_hash"
 [[ $(wc -c <"$golden") -eq 67108864 ]] || fail "image length is not exactly 64 MiB"

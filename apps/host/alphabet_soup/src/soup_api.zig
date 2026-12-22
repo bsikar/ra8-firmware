@@ -47,22 +47,22 @@ pub const fw_fs_posix_init = posix.abi.fw_fs_posix_init;
 pub const fw_fs_posix_deinit = posix.abi.fw_fs_posix_deinit;
 pub const ra8_io_stream_posix_init = posix.abi.ra8_io_stream_posix_init;
 
-pub extern "c" fn ra8_io_stream_write(s: ?*ra8_io_stream_t, buf: ?[*]const u8, len: u32, out_written: ?*u32) ra8_err_t;
-pub extern "c" fn ra8_io_stream_flush(s: ?*ra8_io_stream_t) ra8_err_t;
-pub extern "c" fn ra8_io_stream_putc(s: ?*ra8_io_stream_t, ch: u8) ra8_err_t;
-pub extern "c" fn ra8_io_stream_puts(s: ?*ra8_io_stream_t, str: ?[*:0]const u8) ra8_err_t;
-pub extern "c" fn ra8_io_stream_put_u32(s: ?*ra8_io_stream_t, value: u32) ra8_err_t;
-pub extern "c" fn ra8_io_stream_ram_init(
+pub extern fn ra8_io_stream_write(s: ?*ra8_io_stream_t, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_stream_flush(s: ?*ra8_io_stream_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_stream_putc(s: ?*ra8_io_stream_t, ch: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_stream_puts(s: ?*ra8_io_stream_t, str: ?[*:0]const u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_stream_put_u32(s: ?*ra8_io_stream_t, value: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_io_stream_ram_init(
     s: ?*ra8_io_stream_t,
     state: ?*ra8_io_stream_ram_state_t,
     buf: ?[*]u8,
     cap: u32,
-) ra8_err_t;
+) callconv(.c) ra8_err_t;
 
-pub extern "c" fn fw_fs_mkdir(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) ra8_err_t;
-pub extern "c" fn fw_fs_unlink(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) ra8_err_t;
-pub extern "c" fn fw_fs_rmdir(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) ra8_err_t;
-pub extern "c" fn fw_fs_listdir(
+pub extern fn fw_fs_mkdir(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_unlink(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_rmdir(names: ?*const fw_fs_namespace_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_listdir(
     names: ?*const fw_fs_namespace_t,
     path: ?[*:0]const u8,
     max_entries: u32,
@@ -70,19 +70,19 @@ pub extern "c" fn fw_fs_listdir(
     callback_ctx: ?*anyopaque,
     out_count: ?*u32,
     out_complete: ?*bool,
-) ra8_err_t;
-pub extern "c" fn fw_fs_space(names: ?*const fw_fs_namespace_t, out: ?*fw_fs_space_t) ra8_err_t;
-pub extern "c" fn fw_fs_open(
+) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_space(names: ?*const fw_fs_namespace_t, out: ?*fw_fs_space_t) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_open(
     streams: ?*const fw_fs_stream_port_t,
     path: ?[*:0]const u8,
     mode: t.fw_fs_open_mode_t,
     file: ?*fw_fs_file_t,
     workspace: ?*anyopaque,
     workspace_size: u32,
-) ra8_err_t;
-pub extern "c" fn fw_fs_read(file: ?*fw_fs_file_t, dst: ?[*]u8, cap: u32, out_read: ?*u32) ra8_err_t;
-pub extern "c" fn fw_fs_write(file: ?*fw_fs_file_t, source: ?[*]const u8, length: u32, out_written: ?*u32) ra8_err_t;
-pub extern "c" fn fw_fs_seek(file: ?*fw_fs_file_t, absolute_offset: u64) ra8_err_t;
-pub extern "c" fn fw_fs_tell(file: ?*fw_fs_file_t, out_offset: ?*u64) ra8_err_t;
-pub extern "c" fn fw_fs_file_size(file: ?*fw_fs_file_t, out_size: ?*u64) ra8_err_t;
-pub extern "c" fn fw_fs_close(file: ?*fw_fs_file_t) ra8_err_t;
+) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_read(file: ?*fw_fs_file_t, dst: ?[*]u8, cap: u32, out_read: ?*u32) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_write(file: ?*fw_fs_file_t, source: ?[*]const u8, length: u32, out_written: ?*u32) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_seek(file: ?*fw_fs_file_t, absolute_offset: u64) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_tell(file: ?*fw_fs_file_t, out_offset: ?*u64) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_file_size(file: ?*fw_fs_file_t, out_size: ?*u64) callconv(.c) ra8_err_t;
+pub extern fn fw_fs_close(file: ?*fw_fs_file_t) callconv(.c) ra8_err_t;

@@ -99,12 +99,42 @@ comptime {
     if (@sizeOf(AudioFrame) != 24) @compileError("AudioFrame size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_pdm_mic_route() callconv(.c) u16;
-extern fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_pdm_mic_route() u16 {
+    const Abi = struct {
+        extern fn ra8_board_pdm_mic_route() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pdm_mic_route());
+}
+inline fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) u16 {
+    const Abi = struct {
+        extern fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pdm_mic_get_config(mic, out_cfg));
+}
+inline fn ra8_board_uart_console_init(baud: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_init(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
 extern fn fw_audio_source_pdm_init(src: *AudioSource, state: *AudioSourcePdmState, cfg: *const AudioSourcePdmCfg) callconv(.c) u16;
 extern fn fw_audio_source_capture(src: *AudioSource, buf: *const AudioBuffer, out_frame: *AudioFrame) callconv(.c) u16;
 

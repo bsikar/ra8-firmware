@@ -112,10 +112,30 @@ extern const g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
-extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int;
-extern fn fw_gfx_clear(color: u32) c_int;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
-extern fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int;
+inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
+}
+inline fn fw_gfx_clear(color: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+}
+inline fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ipc_send_event(channel, event_id));
+}
 
 var s_framebuffer: [k_erm33_fb_bytes]u8 align(8) linksection(".sdram_bss") = undefined;
 

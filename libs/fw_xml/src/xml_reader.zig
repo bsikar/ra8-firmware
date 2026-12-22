@@ -59,15 +59,6 @@ const xml_workspace_t = xml.xml_workspace_t;
 
 // Zig-side unit tests. The library is pure, so these run with no seams.
 
-fn decodedEqual(expect: []const u8, got: [*c]const u8, len: usize) bool {
-    if (got == null) return false;
-    var i: usize = 0;
-    while (i < len) : (i += 1) {
-        if (got[i] != expect[i]) return false;
-    }
-    return (len < expect.len) or (expect[len] == 0) or true;
-}
-
 test "utf8 scalar validation accepts canonical runs and rejects the rest" {
     const ok_src = "a\t\n\r" ++ "\xC3\xA9" ++ "\xE2\x82\xAC" ++ "\xF0\x9F\x92\xA9";
     try testing.expectEqual(k_ra8_ok, priv_xml_raw(ok_src.ptr, 0, ok_src.len));
@@ -218,7 +209,7 @@ test "attribute iteration walks a start event in source order" {
     var event: xml_event_t = undefined;
     try testing.expectEqual(k_ra8_ok, xml_reader_next(&reader, &event));
     try testing.expectEqual(k_xml_event_start, event.kind);
-    try testing.expectEqual(@as(c_ushort, 2), event.attribute_count);
+    try testing.expectEqual(@as(u16, 2), event.attribute_count);
     try testing.expectEqual(@as(u8, 1), event.self_closing);
     var cursor: xml_attr_cursor_t = undefined;
     xml_attr_begin(&event, &cursor);
@@ -226,16 +217,16 @@ test "attribute iteration walks a start event in source order" {
     var has_value = false;
     try testing.expectEqual(k_ra8_ok, xml_attr_next(doc.ptr, doc.len, &event, &cursor, &attribute, &has_value));
     try testing.expect(has_value);
-    try testing.expectEqual(@as(c_uint, 6), attribute.name.offset);
-    try testing.expectEqual(@as(c_uint, 1), attribute.name.length);
-    try testing.expectEqual(@as(c_uint, 9), attribute.value.offset);
-    try testing.expectEqual(@as(c_uint, 1), attribute.value.length);
+    try testing.expectEqual(@as(u32, 6), attribute.name.offset);
+    try testing.expectEqual(@as(u32, 1), attribute.name.length);
+    try testing.expectEqual(@as(u32, 9), attribute.value.offset);
+    try testing.expectEqual(@as(u32, 1), attribute.value.length);
     try testing.expectEqual(k_ra8_ok, xml_attr_next(doc.ptr, doc.len, &event, &cursor, &attribute, &has_value));
     try testing.expect(has_value);
-    try testing.expectEqual(@as(c_uint, 12), attribute.name.offset);
-    try testing.expectEqual(@as(c_uint, 5), attribute.name.length);
-    try testing.expectEqual(@as(c_uint, 19), attribute.value.offset);
-    try testing.expectEqual(@as(c_uint, 5), attribute.value.length);
+    try testing.expectEqual(@as(u32, 12), attribute.name.offset);
+    try testing.expectEqual(@as(u32, 5), attribute.name.length);
+    try testing.expectEqual(@as(u32, 19), attribute.value.offset);
+    try testing.expectEqual(@as(u32, 5), attribute.value.length);
     try testing.expectEqual(k_ra8_ok, xml_attr_next(doc.ptr, doc.len, &event, &cursor, &attribute, &has_value));
     try testing.expect(!has_value);
 }
@@ -260,7 +251,7 @@ test "duplicate attributes and a literal less-than in a value fail closed" {
     try testing.expectEqual(k_ra8_err_validation_failed, xml_validate(lt.ptr, lt.len, &workspace));
 }
 
-test "DOCTYPE passthrough reaches the C validator through the seam" {
+test "DOCTYPE passthrough reaches the validator through the facade" {
     var workspace: xml_workspace_t = undefined;
     const good = "<!DOCTYPE r SYSTEM \"r.dtd\"><r/>";
     try testing.expectEqual(k_ra8_ok, xml_validate(good.ptr, good.len, &workspace));

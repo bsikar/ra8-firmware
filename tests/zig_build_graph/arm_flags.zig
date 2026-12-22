@@ -75,11 +75,6 @@ pub fn isPinnedArmGccVersion(version: []const u8) bool {
     return false;
 }
 
-pub const ra8p1_dp_fpu = struct {
-    pub const flag = "-mfpu=fpv5-d16";
-    pub const define = "-DRA8_FPU_DP_ENABLED";
-};
-
 pub const global_defines = [_][]const u8{"-DRA8_FREESTANDING"};
 pub const production_define = "-DRA8_PRODUCTION_BUILD";
 const global_defines_production = [_][]const u8{ "-DRA8_FREESTANDING", production_define };
@@ -186,7 +181,6 @@ pub const trust_zone = struct {
     pub const define = "-DRA8_TRUSTZONE_ENABLE";
     pub const cmse = "-mcmse";
     pub const implib_flag = "-Wl,--cmse-implib";
-    pub const out_implib_prefix = "-Wl,--out-implib=";
 };
 
 pub fn hasWarningDemotion(flags: []const []const u8) bool {

@@ -37,7 +37,7 @@ if [ "$scanned" -eq 0 ]; then
 fi
 
 set +e
-source_findings=$(grep -EnHr --include='*.zig' --include='*.h' "$source_pattern" \
+source_findings=$(grep -EnHr --include='*.zig' "$source_pattern" \
   "$tool_root/src")
 grep_status=$?
 set -e

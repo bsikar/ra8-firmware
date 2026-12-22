@@ -9,7 +9,6 @@ const soc_ra8 = @import("core/soc_ra8.zig");
 const ra8_target_model = @import("core/ra8_target_model.zig");
 const fw_core = @import("core/fw_core.zig");
 const fw_mem = @import("core/fw_mem.zig");
-const fw_num = @import("core/fw_num.zig");
 const fw_xml = @import("core/fw_xml.zig");
 const fw_box = @import("core/fw_box.zig");
 const fw_arch_armv8m = @import("core/fw_arch_armv8m.zig");
@@ -26,7 +25,6 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "ra8_target_model", .root = "libs/ra8_target_model", .build_fn = ra8_target_model.build },
     .{ .name = "fw_core", .root = "libs/fw_core", .build_fn = fw_core.build },
     .{ .name = "fw_mem", .root = "libs/fw_mem", .build_fn = fw_mem.build },
-    .{ .name = "fw_num", .root = "libs/fw_num", .build_fn = fw_num.build },
     .{ .name = "fw_xml", .root = "libs/fw_xml", .build_fn = fw_xml.build },
     .{ .name = "fw_box", .root = "libs/fw_box", .build_fn = fw_box.build },
     .{ .name = "fw_arch_armv8m", .root = "libs/fw_arch_armv8m", .build_fn = fw_arch_armv8m.build },
