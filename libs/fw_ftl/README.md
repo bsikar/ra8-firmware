@@ -1,31 +1,14 @@
-# libs/fw_ftl -- fw_ftl vs LevelX
+# fw_ftl -- `fw_ftl` vs `ra8_wear_level`
 
-Two wear-levelling layers over erase-before-write flash, split by **which
-medium** and by **who wrote them**.
+Two first-party wear-leveling layers split by storage medium (see
+[`libs/README.md`](../README.md)):
 
-`fw_ftl` is first-party and serves the **on-chip** extra MRAM: it wraps an
-erase-before-write `ra8_io_blockdev_t` and presents a free-overwrite one upward,
-so `fw_fs` can rewrite a FAT entry in place. LevelX is vendored SOUP and serves
-the **external Octo-SPI NOR** (`lx_nor_flash_open()`), reached through the
-`fw_fs` block-device backend `lx_fs_backend_bind()` in `port/levelx/` (or
-driven raw, as `libs/fw_cache_store/` does).
-
-| | `fw_ftl` | LevelX |
+| | `fw_ftl` | `ra8_wear_level` |
 |---|---|---|
-| Medium | on-chip MRAM / data flash | external MX25LM512 Octo-SPI NOR |
-| Provenance | first-party Zig, gated like the rest of `libs/` | first-party Zig (`libs/ra8_wear_level/`) |
-| Sits under | `ra8_io` / `fw_fs` | `fw_fs` (via `port/levelx/`) or raw (`fw_cache_store`) |
-| Needs ThreadX | no | yes, unless built via `RA8_USE_LEVELX_STANDALONE` |
+| Medium | On-chip MRAM / data flash | External MX25LM512 Octo-SPI NOR / NAND |
+| Sits under | `ra8_io` / `fw_fs` | `fw_fs` or raw (`fw_cache_store`) |
+| Role | Wraps erase-before-write `ra8_io_blockdev_t` into free-overwrite blocks | Sector-mapped NOR and block-mapped NAND FTL (`NorStore` / `NandStore`) |
 
-**Which do I use?** It follows from the medium, not from preference: on-chip
-MRAM -> `fw_ftl`; the Octo-SPI part -> LevelX. Neither stacks on the other.
-
-<!-- disambig
-this: libs/fw_ftl
-that: levelx (pinned in build.zig.zon)
-symbol: fw_ftl_init
-symbol: ra8_io_blockdev_t
-symbol: lx_nor_flash_open
-users: fw_ftl = 1
-users: levelx = 3
--->
+Choose by medium: on-chip MRAM uses `fw_ftl`; external Octo-SPI flash uses
+[`libs/ra8_wear_level`](../ra8_wear_level/README.md). Neither stacks on the
+other.

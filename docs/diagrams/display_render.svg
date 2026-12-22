@@ -1,74 +1,96 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" width="900" role="img" aria-label="Display and render -- two halves that do not touch. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) down: reflow - to  ra8_core (50), ra8_widget - to  ra8_core (22), ra8_display_pal - to  ra8_core (19), ra8_gfx - to  ra8_core (9)       ra8_display_pal - to  ra8_hal (3), reflow - to  ra8_mem (3), ra8_display_pal - to  ra8_board_ek_ra8d2 (1) in:   rabook_compile - to  reflow (5), zoom - to  ra8_ui (3), zoom - to  ra8_gfx (2), epub - to  reflow (1) The honest finding: there is no include edge between the DISPLAY half (grey) and the RENDER half. ra8_display_pal reaches ra8_hal and ra8_core and nothing else in this cluster; ra8_fonts is generated data with no edges at all. The two halves meet only in an application, which owns the framebuffer and hands it to both. 5 internal edges across 9 libraries. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/ lib to /src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 554" width="940" role="img" aria-label="Display and render pure-Zig dependency graph. The render and UI half (fw_widget, fw_keyboard, fw_reflow, fw_box, fw_ui, fw_gfx, fw_layout, fw_ttf) has 6 internal @import edges and zero edges to the display hardware half (ra8_display_pal, fw_fonts, fw_epd_cal, fw_touch_cal). Both halves meet only in the application owning the framebuffer.">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="900" height="628" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="940" height="554" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Display and render -- two halves that do not touch</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="860" height="348" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- ra8_widget -> ra8_ui (7) : lands top edge x=344 -->
-    <line x1="250" y1="138" x2="344" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="274" y="170" width="12" height="12" fill="#fdfdfb"/>
-    <text x="280" y="179" text-anchor="middle" fill="#1b1f24" font-size="9">7</text>
-    <!-- ra8_widget -> ra8_box (1) : lands top edge x=420 -->
-    <line x1="300" y1="138" x2="420" y2="171" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="384" y="156" width="12" height="12" fill="#fdfdfb"/>
-    <text x="390" y="166" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- ra8_keyboard -> ra8_ui (2) : routed left of ra8_box, not through it -->
-    <polyline points="360,138 360,160 300,160 300,257" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="289" y="233" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- reflow -> ra8_gfx (3) : lands top edge x=556 -->
-    <line x1="660" y1="138" x2="556" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="594" y="200" width="12" height="12" fill="#fdfdfb"/>
-    <text x="600" y="209" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
-    <!-- ra8_box -> ra8_ui (2) : lands top edge x=400 -->
-    <line x1="420" y1="224" x2="400" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="407" y="229" width="12" height="12" fill="#fdfdfb"/>
-    <text x="413" y="238" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <rect x="140" y="86" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="238" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_widget</text>
-    <text x="238" y="126" text-anchor="middle" fill="#57606a" font-size="9">toolbar, nav, views</text>
-    <rect x="351" y="86" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_keyboard</text>
-    <text x="450" y="126" text-anchor="middle" fill="#57606a" font-size="9">on-screen keys</text>
-    <rect x="562" y="86" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="660" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">reflow</text>
-    <text x="660" y="126" text-anchor="middle" fill="#57606a" font-size="9">HTML/CSS pagination</text>
-    <rect x="351" y="172" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="196" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_box</text>
-    <text x="450" y="212" text-anchor="middle" fill="#57606a" font-size="9">box-model layout</text>
-    <rect x="246" y="258" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="344" y="282" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_ui</text>
-    <text x="344" y="298" text-anchor="middle" fill="#57606a" font-size="9">hit-test, screen stack</text>
-    <rect x="457" y="258" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="556" y="282" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_gfx</text>
-    <text x="556" y="298" text-anchor="middle" fill="#57606a" font-size="9">software 2D</text>
-    <rect x="35" y="344" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="134" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_display_pal</text>
-    <text x="134" y="384" text-anchor="middle" fill="#57606a" font-size="9">GLCDC + e-paper</text>
-    <rect x="246" y="344" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="344" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_fonts</text>
-    <text x="344" y="384" text-anchor="middle" fill="#57606a" font-size="9">font data (generated)</text>
-    <rect x="457" y="344" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="556" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_epd_cal</text>
-    <text x="556" y="384" text-anchor="middle" fill="#57606a" font-size="9">VCOM calibration</text>
-    <rect x="668" y="344" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="766" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_touch_cal</text>
-    <text x="766" y="384" text-anchor="middle" fill="#57606a" font-size="9">touch calibration</text>
-    <rect x="20" y="442" width="860" height="74" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="460" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="478" fill="#57606a" font-size="9">down: reflow -&gt; ra8_core (50), ra8_widget -&gt; ra8_core (22), ra8_display_pal -&gt; ra8_core (19), ra8_gfx -&gt; ra8_core (9)</text>
-    <text x="34" y="494" fill="#57606a" font-size="9">      ra8_display_pal -&gt; ra8_hal (3), reflow -&gt; ra8_mem (3), ra8_display_pal -&gt; ra8_board_ek_ra8d2 (1)</text>
-    <text x="34" y="510" fill="#57606a" font-size="9">in:   rabook_compile -&gt; reflow (5), zoom -&gt; ra8_ui (3), zoom -&gt; ra8_gfx (2), epub -&gt; reflow (1)</text>
-    <text x="24" y="538" fill="#57606a" font-size="9">The honest finding: there is no include edge between the DISPLAY half (grey) and the RENDER half. ra8_display_pal reaches</text>
-    <text x="24" y="554" fill="#57606a" font-size="9">ra8_hal and ra8_core and nothing else in this cluster; ra8_fonts is generated data with no edges at all. The two halves meet</text>
-    <text x="24" y="570" fill="#57606a" font-size="9">only in an application, which owns the framebuffer and hands it to both. 5 internal edges across 9 libraries.</text>
-    <text x="24" y="586" fill="#57606a" font-size="9">Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are</text>
-    <text x="24" y="602" fill="#57606a" font-size="9">no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no target_link_libraries edges to read.</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
+    <rect x="20" y="70" width="900" height="304" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="122" y1="140" x2="122" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="110" y="170" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="195" y1="140" x2="275" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="228" y="158" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="235" y="168" text-anchor="middle" fill="#1b1f24" font-size="9">4</text>
+    <line x1="245" y1="140" x2="445" y2="196" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="341" y="157" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="348" y="167" text-anchor="middle" fill="#1a7f37" font-size="9">9</text>
+    <line x1="415" y1="140" x2="320" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="373" y="166" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="380" y="176" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="706" y1="140" x2="644" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="665" y="160" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="672" y="170" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="796" y1="140" x2="818" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="820" y="170" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="640" y1="140" x2="505" y2="196" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="566" y="158" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="578" y="168" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <rect x="44" y="88" width="250" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="169" y="111" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_widget</text>
+    <text x="169" y="127" text-anchor="middle" fill="#57606a" font-size="9">toolbar, nav, views</text>
+    <rect x="345" y="88" width="220" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="455" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">fw_keyboard</text>
+    <text x="455" y="127" text-anchor="middle" fill="#57606a" font-size="9">on-screen keys</text>
+    <rect x="616" y="88" width="280" height="52" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
+    <text x="756" y="111" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">fw_reflow</text>
+    <text x="756" y="127" text-anchor="middle" fill="#57606a" font-size="9">HTML/CSS pagination</text>
+    <rect x="42" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="122" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_box</text>
+    <text x="122" y="237" text-anchor="middle" fill="#57606a" font-size="9">box-model layout</text>
+    <rect x="216" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="296" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ui</text>
+    <text x="296" y="237" text-anchor="middle" fill="#57606a" font-size="9">hit-test, screens</text>
+    <rect x="390" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="470" y="221" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_gfx</text>
+    <text x="470" y="237" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig 2D</text>
+    <rect x="564" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="644" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_layout</text>
+    <text x="644" y="237" text-anchor="middle" fill="#57606a" font-size="9">line/block flow</text>
+    <rect x="738" y="198" width="160" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="818" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ttf</text>
+    <text x="818" y="237" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TrueType</text>
+    <line x1="36" y1="278" x2="904" y2="278" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="4 4"/>
+    <rect x="330" y="270" width="280" height="16" fill="#fdfdfb"/>
+    <text x="470" y="281" text-anchor="middle" fill="#57606a" font-size="9">no @import edge crosses this boundary</text>
+    <rect x="42" y="302" width="202" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="143" y="325" text-anchor="middle" fill="#57606a" font-size="10">ra8_display_pal</text>
+    <text x="143" y="341" text-anchor="middle" fill="#57606a" font-size="9">GLCDC + MIPI + EPD</text>
+    <rect x="260" y="302" width="202" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="361" y="325" text-anchor="middle" fill="#57606a" font-size="10">fw_fonts</text>
+    <text x="361" y="341" text-anchor="middle" fill="#57606a" font-size="9">generated font data</text>
+    <rect x="478" y="302" width="202" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="579" y="325" text-anchor="middle" fill="#57606a" font-size="10">fw_epd_cal</text>
+    <text x="579" y="341" text-anchor="middle" fill="#57606a" font-size="9">VCOM calibration</text>
+    <rect x="696" y="302" width="202" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="797" y="325" text-anchor="middle" fill="#57606a" font-size="10">fw_touch_cal</text>
+    <text x="797" y="341" text-anchor="middle" fill="#57606a" font-size="9">touch calibration</text>
+    <rect x="20" y="394" width="900" height="84" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="412" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="430" fill="#57606a" font-size="9">down: ra8_display_pal -&gt; fw_core (4), fw_reflow -&gt; fw_core (4), ra8_display_pal -&gt; ra8_hal (2), fw_reflow -&gt; fw_imgdec (2),</text>
+    <text x="34" y="446" fill="#57606a" font-size="9">      ra8_display_pal -&gt; ra8_board_ek_ra8d2 (1), fw_reflow -&gt; fw_mem (1), fw_widget/fw_ui/fw_keyboard/fw_epd_cal -&gt; fw_core (1)</text>
+    <text x="34" y="462" fill="#57606a" font-size="9">in:   fw_zoom -&gt; fw_gfx (4), fw_translate -&gt; fw_gfx (2); fw_rabook_import -&gt; fw_reflow (zon), fw_translate -&gt; fw_widget (zon)</text>
+    <text x="24" y="500" fill="#57606a" font-size="9">The honest finding holds in pure Zig: zero @import edges cross between the DISPLAY half (grey) and the RENDER half.</text>
+    <text x="24" y="516" fill="#57606a" font-size="9">ra8_display_pal reaches ra8_hal, ra8_board_ek_ra8d2, and fw_core only; fw_fonts is pure generated data with zero deps.</text>
+    <text x="24" y="532" fill="#57606a" font-size="9">Both halves meet only in an application (e.g. apps/board/stand_alone/ereader) owning the framebuffer. 6 direct edges across 12 packages.</text>
   </g>
-<text x="12" y="648" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>

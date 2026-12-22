@@ -9,6 +9,7 @@
 > checklist.
 >
 > Existing format-specific contracts remain authoritative and intact:
+> - Shared first-party binary format conventions & inventory: [`docs/formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md)
 > - EPUB element & degradation contract: [`docs/EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md)
 > - Chunked `.rabook` container spec: [`docs/formats/RBKC.md`](formats/RBKC.md)
 > - Banded grayscale JOF image spec: [`docs/formats/JOF.md`](formats/JOF.md)
@@ -18,6 +19,10 @@
 ---
 
 ## 1. Unified Multi-Format Reader Architecture (`libs/fw_reader`)
+
+<img src="diagrams/book_pipeline.svg" alt="Book pipeline coupling map: EPUB, PDF, and comic producers, compiled containers, and codecs" width="100%">
+
+<img src="diagrams/display_render.svg" alt="Display and render coupling map: reflow, widget, and graphics rendering stack alongside the independent display PAL" width="100%">
 
 `libs/fw_reader` (`RA8FW-1795`) provides a single freestanding, zero-heap facade over all
 supported document families using runtime-polymorphic vtable traits (`DocumentProvider` +
@@ -64,7 +69,7 @@ container magic bytes first, falling back to ASCII case-insensitive extension ma
 
 | Format | Magic Signature | Secondary / Container Check | Extension Fallback | MIME Type |
 |--------|-----------------|-----------------------------|--------------------|-----------|
-| **PDF** | `%PDF-` (`25 50 44 46 2D`) | PDF 1.0–2.0 header | `.pdf` | `application/pdf` |
+| **PDF** | `%PDF-` (`25 50 44 46 2D`) | PDF 1.0-2.0 header | `.pdf` | `application/pdf` |
 | **DjVu** | `AT&TFORM` (`41 54 26 54 46 4F 52 4D`) | Form ID `DJVU`/`DJVM`/`PM44`/`BM44`/`DJVI` at offset 12 | `.djvu`, `.djv` | `image/vnd.djvu` |
 | **`.rabook`** | `RBKC` (`52 42 4B 43`) | Chunked flat-blob container | `.rabook`, `.rbkc` | `application/x-ra8-rabook` |
 | **CB7** | `7z BC AF 27 1C` | 7-Zip / LZMA2 comic archive | `.cb7`, `.7z` | `application/x-cb7` |
@@ -79,18 +84,18 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
 - `format() -> DocumentFormat` & `capabilities() -> FormatCapabilities` (packed `u16` bitfield:
   `reflowable`, `fixed_layout`, `has_toc`, `has_text_layer`, `supports_margin_crop`,
   `supports_vertical_cjk`, `tile_native`, `supports_annotations`).
-- `metadata(*DocumentMetadata)` — bounded inline UTF-8 strings (`title[128]`, `author[96]`,
+- `metadata(*DocumentMetadata)` -- bounded inline UTF-8 strings (`title[128]`, `author[96]`,
   `language[16]`, `identifier[64]`), `reading_direction` (`ltr`, `rtl`, `vertical_rl`),
   `page_count`, and `chapter_count`.
-- `pageCount() -> u32` & `pageMetrics(page_index, *PageMetrics)` — dimensions, DPI, rotation,
+- `pageCount() -> u32` & `pageMetrics(page_index, *PageMetrics)` -- dimensions, DPI, rotation,
   crop-box margins, text availability, and two-page spread flags.
-- `tocCount() -> u32` & `tocEntry(index, *TocEntry)` — hierarchical outline navigation.
-- `renderTile(TileRequest, out_pixels) -> TileRenderResult` — renders rectangular viewport
+- `tocCount() -> u32` & `tocEntry(index, *TocEntry)` -- hierarchical outline navigation.
+- `renderTile(TileRequest, out_pixels) -> TileRenderResult` -- renders rectangular viewport
   tiles in `gray8` (8 bpp), `gray4` (4 bpp EPD native), or `mono1` (1 bpp) with zoom
   (`zoom_q8_8`, where `256 == 1.0x`), optional `margin_auto_crop`, and IEEE 802.3 CRC-32.
-- `extractText(page_index, out_utf8)` & `hitTestWord(page_index, x_px, y_px, out_word)` —
+- `extractText(page_index, out_utf8)` & `hitTestWord(page_index, x_px, y_px, out_word)` --
   text-layer integration for full-text search and tap-to-define dictionary lookups.
-- `close()` — deterministic zero-leak resource release.
+- `close()` -- deterministic zero-leak resource release.
 
 ---
 
@@ -171,7 +176,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
 | **OpenType Shaping** | `libs/fw_ttf` | `kern` table, `GPOS` pair positioning, `GSUB` standard ligatures, and vertical `vert`/`vrt2` glyph substitution for Japanese vertical punctuation and brackets. |
 | **Optimal Line Breaking** | `apps/shared_libs/fw_reflow` | Zero-heap bounded sliding-window Knuth-Plass paragraph justification with optical hanging punctuation. |
 | **Hyphenation** | `apps/shared_libs/fw_reflow` | Liang hyphenation engine backed by compact binary prefix-trie pattern dictionaries (English + multi-language). |
-| **Vertical CJK (`vertical-rl`)** | `apps/shared_libs/fw_reflow` | Right-to-left vertical columns, JIS X 4051 *kinsoku shori* line-start/line-end prohibition rules, and *tate-chu-yoko* (upright horizontal 2–3 digit numerals in vertical runs). |
+| **Vertical CJK (`vertical-rl`)** | `apps/shared_libs/fw_reflow` | Right-to-left vertical columns, JIS X 4051 *kinsoku shori* line-start/line-end prohibition rules, and *tate-chu-yoko* (upright horizontal 2-3 digit numerals in vertical runs). |
 | **Ruby / Furigana** | `apps/shared_libs/fw_reflow` | HTML `<ruby>` / `<rt>` phonetic gloss positioning in both horizontal (`horizontal-tb`) and vertical (`vertical-rl`) writing modes. |
 | **Structured Blocks** | `apps/shared_libs/fw_reflow` | HTML/CSS `<table>`/`<tr>`/`<td>` column-width solver, callouts, blockquotes, and monospace code-block styling. |
 | **Footnotes** | `apps/shared_libs/fw_reflow` | `epub:type="noteref"` link recognition with inline popup preview card extraction. |
@@ -305,21 +310,19 @@ compressed prefix (radix) trie engineered for zero-copy flash XIP (`0x80000000` 
 
 ## 8. EK-RA8D2 Silicon HIL Validation Plan & Checklist (`RA8FW-1799`)
 
-> [!WARNING]
-> **Physical Silicon HIL Status: PENDING PHYSICAL HARDWARE.**
-> All host unit/integration tests, RAM-ceiling benchmarks, and freestanding Cortex-M85
-> (`thumb-freestanding-eabihf`, `-mcpu=cortex_m85`) compilation checks have been executed and
-> verified. Physical bench execution on an **EK-RA8D2 v1** (`R7KA8D2KFLCAC`, SEGGER J-Link
-> `001086567198` on `star-hil`) has **not** yet been run and must be completed before marking
-> silicon HIL sign-off complete.
+> [!NOTE]
+> **Physical Silicon HIL Status:** Core dictionary + LRU bench smoke (`fw_reader_hil`) was
+> validated on physical EK-RA8D2 silicon (`star`, J-Link `001086567198`, 2026-12-19; metrics
+> below). Full multi-format / dual-core / OSPI XIP bench items (`HIL-R1..HIL-R8`) remain
+> tracked as extended silicon checklist items.
 
 ### 8.1 Target Bench Hardware Configuration
 
-- **MCU:** Renesas RA8D2 (`R7KA8D2KFLCAC`) — CPU0 Cortex-M85 @ 1 GHz + CPU1 Cortex-M33 @ 250 MHz.
+- **MCU:** Renesas RA8D2 (`R7KA8D2KFLCAC`) -- CPU0 Cortex-M85 @ 1 GHz + CPU1 Cortex-M33 @ 250 MHz.
 - **Memory Regions (`docs/MEMORY_MAP.md`):**
   - CPU0 MRAM `0x02000000` (768 KiB) / CPU1 MRAM `0x020C0000` (256 KiB)
   - CPU0 SRAM `0x22000000` (1024 KiB) / Shared Mailbox `0x22100000` / CPU1 SRAM `0x22190000` (64 KiB)
-  - External SDRAM `0x68000000` (64 MiB via SDRAMC — hosts `StandardTileCache` for large CBZ/PDF)
+  - External SDRAM `0x68000000` (64 MiB via SDRAMC -- hosts `StandardTileCache` for large CBZ/PDF)
   - OSPI Flash XIP `0x80000000` (hosts `RAD1` EN & JA dictionary blobs and sample books)
 - **Instrumentation:** Armv8-M DWT `CYCCNT` on CPU0 (`1 GHz`) and CPU1 (`250 MHz`) converted via
   `fw_reader.bench.dwtCyclesToNs()`, RTT/UART telemetry log capture over SEGGER J-Link.

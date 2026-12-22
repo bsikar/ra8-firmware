@@ -52,11 +52,13 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.3 TCP/IP & Application Protocols (`RA8FW-1727..1735`)
 
+<img src="diagrams/networking.svg" alt="Networking coupling map: fw_tls, ra8_tcpip, fw_wifi, fw_c6link, and ra8_c6proto boundaries" width="100%">
+
 - **Paths:** `libs/ra8_tcpip/`
 - **Standards & RFCs:**
   - Transport: RFC 793 / RFC 9293 (TCP), RFC 5681 / RFC 6582 / RFC 9438 (NewReno/CUBIC congestion control), RFC 2018 (SACK), RFC 7323 (Window Scaling & PAWS timestamps) (`RA8FW-1728`).
   - IPv6: RFC 8200 (IPv6), RFC 4443 (ICMPv6), RFC 4861 (NDP), RFC 4862 (SLAAC), RFC 3596 (DNS AAAA) (`RA8FW-1730`).
-  - Application layer: RFC 9112 (HTTP/1.1 keep-alive, chunked transfer, range requests, redirects, pluggable TLS transport — `RA8FW-1731`), RFC 6455 (WebSocket client & server framing — `RA8FW-1732`), OASIS MQTT 3.1.1 / 5.0 (QoS 0/1/2, keep-alive, LWT — `RA8FW-1733`), RFC 6762 (mDNS), RFC 6763 (DNS-SD), RFC 4330 (SNTP) (`RA8FW-1734`).
+  - Application layer: RFC 9112 (HTTP/1.1 keep-alive, chunked transfer, range requests, redirects, pluggable TLS transport -- `RA8FW-1731`), RFC 6455 (WebSocket client & server framing -- `RA8FW-1732`), OASIS MQTT 3.1.1 / 5.0 (QoS 0/1/2, keep-alive, LWT -- `RA8FW-1733`), RFC 6762 (mDNS), RFC 6763 (DNS-SD), RFC 4330 (SNTP) (`RA8FW-1734`).
 - **Torture & resilience:**
   - Impaired-link virtual TCP torture suite covering loss, reordering, duplication, MTU blackholes, and resets (`RA8FW-1729`).
   - Network pool exhaustion, SYN-flood, and malformed-packet resilience stress suite (`RA8FW-1735`).
@@ -101,7 +103,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
   - **IRQ Latency & Context-Switch Characterization (`RA8FW-1756`):**
     - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/fw_rtos/src/perf_harness.zig`.
     - Characterizes 7 paths (context switch, PMSAv8 MPU table compile, uncontended mutex, PI boost+unwind, ISR semaphore wakeup, SysTick O(1) wheel, SPSC IPC round-trip) with min/p50/p95/p99/max/mean + 8-bucket power-of-2 histograms matching `ra8-emulator` NVIC buckets.
-    - Explicitly tags `hil_status = .ek_ra8d2_silicon_hil_pending` — physical EK-RA8D2 silicon DWT `CYCCNT` capture is **Pending Physical Hardware**.
+    - Explicitly tags `hil_status = .ek_ra8d2_silicon_hil_pending` -- physical EK-RA8D2 silicon DWT `CYCCNT` capture is **Pending Physical Hardware**.
   - **ARMv8-M Cross-Compilation:** `zig build arm-check -j1` verified for both `cortex_m85` and `cortex_m33` (`thumb-freestanding-eabihf`).
 
 ### 2.7 Flash Power-Cut, Wear-Leveling & ENOSPC (`RA8FW-1754..1755`)

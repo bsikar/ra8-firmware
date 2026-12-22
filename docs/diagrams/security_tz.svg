@@ -1,69 +1,99 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 746" width="900" role="img" aria-label="Security and TrustZone -- the veneer is the whole seam. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) down: ra8_nsc - to  ra8_hal (33), ra8_nsc - to  ra8_core (27), ra8_secure_app - to  ra8_core (24), ra8_dfu - to  ra8_core (17)       ra8_ota - to  ra8_core (14), ra8_dfu - to  ra8_hal (8), ra8_devcfg - to  ra8_core (8), ra8_psa_crypto - to  ra8_core (7) in:   none -- no library outside this set includes a header owned by any of it; sixteen edges leave and the eight largest are above. The load-bearing number is not an internal one: ra8_nsc - to  ra8_hal (33). The veneers are thin on each other and thick on hardware, which is what a secure gateway should look like. The one edge into the secure app runs from the veneers and never back: ra8_secure_app includes nothing but ra8_core, so the S/NS contract is one-directional by construction. Three internal edges across nine libraries; the grey four have none. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/ lib to /src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 658" width="960" role="img" aria-label="Security and TrustZone pure-Zig dependency graph. ra8_nsc imports fw_secure_app (1 file) in a strictly one-way S/NS seam. ra8_rot_launch imports ra8_rot (1) and ra8_dfu (1), ra8_dfu_device imports ra8_dfu (1), ra8_rot imports fw_crypto (1), and ra8_dfu and fw_ota declare fw_update in build.zig.zon. Four leaves (ra8_tz_secure_boot, ra8_mpu, ra8_devcfg, fw_tls) have zero internal edges.">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="900" height="714" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="960" height="658" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Security and TrustZone -- the veneer is the whole seam</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="860" height="434" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- ra8_nsc -> ra8_secure_app (2) : the only edge into the secure substrate -->
-    <line x1="370" y1="171" x2="424" y2="140" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="391" y="149" width="12" height="12" fill="#fdfdfb"/>
-    <text x="397" y="158" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- A one-way seam is the claim worth making at the edge itself, not only
-         in the footer. Kept left of x=326: the space right of the arrow belongs
-         to the two boxes, and any leader into it would cross the edge. -->
-    <text x="322" y="130" text-anchor="end" fill="#1b1f24" font-size="9">the only edge inside this cluster that crosses</text>
-    <text x="322" y="144" text-anchor="end" fill="#1b1f24" font-size="9">the S/NS boundary: the veneers include the</text>
-    <text x="322" y="158" text-anchor="end" fill="#1b1f24" font-size="9">secure app's headers, and nothing comes back.</text>
-    <!-- ra8_tz_secure_boot -> ra8_dfu (1) : lands top edge x=450 -->
-    <line x1="556" y1="224" x2="450" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="504" y="232" width="12" height="12" fill="#fdfdfb"/>
-    <text x="510" y="241" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- ra8_dfu -> ra8_psa_crypto (1) : lands top edge x=450 -->
-    <line x1="450" y1="310" x2="450" y2="343" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="438" y="330" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <rect x="351" y="86" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_secure_app</text>
-    <text x="450" y="126" text-anchor="middle" fill="#57606a" font-size="9">key vault, OTA commit</text>
-    <rect x="246" y="172" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="344" y="196" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_nsc</text>
-    <text x="344" y="212" text-anchor="middle" fill="#57606a" font-size="9">NSC veneers</text>
-    <rect x="457" y="172" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="556" y="196" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_tz_secure_boot</text>
-    <text x="556" y="212" text-anchor="middle" fill="#57606a" font-size="9">CPU0 bring-up</text>
-    <rect x="351" y="258" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="282" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_dfu</text>
-    <text x="450" y="298" text-anchor="middle" fill="#57606a" font-size="9">DFU + root of trust</text>
-    <rect x="351" y="344" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="368" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_psa_crypto</text>
-    <text x="450" y="384" text-anchor="middle" fill="#57606a" font-size="9">PSA facade</text>
-    <rect x="35" y="430" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="134" y="454" text-anchor="middle" fill="#57606a" font-size="10">ra8_ota</text>
-    <text x="134" y="470" text-anchor="middle" fill="#57606a" font-size="9">update orchestration</text>
-    <rect x="246" y="430" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="344" y="454" text-anchor="middle" fill="#57606a" font-size="10">ra8_mpu</text>
-    <text x="344" y="470" text-anchor="middle" fill="#57606a" font-size="9">MPU config</text>
-    <rect x="457" y="430" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="556" y="454" text-anchor="middle" fill="#57606a" font-size="10">ra8_devcfg</text>
-    <text x="556" y="470" text-anchor="middle" fill="#57606a" font-size="9">per-unit record</text>
-    <rect x="668" y="430" width="197" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="766" y="454" text-anchor="middle" fill="#57606a" font-size="10">ra8_tls</text>
-    <text x="766" y="470" text-anchor="middle" fill="#57606a" font-size="9">Mbed TLS facade</text>
-    <rect x="20" y="528" width="860" height="74" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="546" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="564" fill="#57606a" font-size="9">down: ra8_nsc -&gt; ra8_hal (33), ra8_nsc -&gt; ra8_core (27), ra8_secure_app -&gt; ra8_core (24), ra8_dfu -&gt; ra8_core (17)</text>
-    <text x="34" y="580" fill="#57606a" font-size="9">      ra8_ota -&gt; ra8_core (14), ra8_dfu -&gt; ra8_hal (8), ra8_devcfg -&gt; ra8_core (8), ra8_psa_crypto -&gt; ra8_core (7)</text>
-    <text x="34" y="596" fill="#57606a" font-size="9">in:   none -- nothing outside this set includes a header it owns; sixteen edges leave, and the eight largest are above</text>
-    <text x="24" y="624" fill="#57606a" font-size="9">The load-bearing number is not an internal one: ra8_nsc -&gt; ra8_hal (33). The veneers are thin on each other and thick on hardware, which is</text>
-    <text x="24" y="640" fill="#57606a" font-size="9">what a secure gateway should look like. The one edge into the secure app runs from the veneers and never back: ra8_secure_app</text>
-    <text x="24" y="656" fill="#57606a" font-size="9">includes nothing but ra8_core, so the S/NS contract is one-directional by construction. Three internal edges across nine libraries;</text>
-    <text x="24" y="672" fill="#57606a" font-size="9">the grey four have none. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this --</text>
-    <text x="24" y="688" fill="#57606a" font-size="9">libs/*/CMakeLists.txt are no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no link edges to read.</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
+    <rect x="20" y="70" width="920" height="408" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="149" y1="198" x2="149" y2="142" stroke="#8250df" stroke-width="1.2" marker-end="url(#aVnr)"/>
+    <text x="136" y="172" text-anchor="middle" fill="#8250df" font-size="9">1</text>
+    <line x1="520" y1="140" x2="470" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="487" y="159" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="494" y="169" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="600" y1="140" x2="645" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="617" y="159" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="624" y="169" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="780" y1="140" x2="690" y2="196" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="731" y="159" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="738" y="169" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="458" y1="250" x2="472" y2="304" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <text x="452" y="279" text-anchor="middle" fill="#1a7f37" font-size="9">1</text>
+    <line x1="675" y1="250" x2="725" y2="304" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="686" y="269" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="698" y="279" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <line x1="825" y1="250" x2="785" y2="304" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="796" y="269" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="808" y="279" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <text x="268" y="106" fill="#8250df" font-size="9" font-weight="bold">S/NS boundary (one-way):</text>
+    <text x="268" y="120" fill="#57606a" font-size="9">ra8_nsc calls fw_secure_app;</text>
+    <text x="268" y="134" fill="#57606a" font-size="9">fw_secure_app has 0 deps.</text>
+    <rect x="44" y="88" width="210" height="52" rx="5" fill="#fdfdfb" stroke="#8250df" stroke-width="1.4" stroke-dasharray="5 3"/>
+    <text x="149" y="111" text-anchor="middle" fill="#8250df" font-size="10" font-weight="bold">fw_secure_app</text>
+    <text x="149" y="127" text-anchor="middle" fill="#57606a" font-size="9">key vault, OTA commit</text>
+    <rect x="460" y="88" width="206" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="563" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_rot_launch</text>
+    <text x="563" y="127" text-anchor="middle" fill="#57606a" font-size="9">verified launch gate</text>
+    <rect x="706" y="88" width="206" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="809" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_dfu_device</text>
+    <text x="809" y="127" text-anchor="middle" fill="#57606a" font-size="9">USB DFU device</text>
+    <rect x="44" y="198" width="210" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="149" y="221" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">ra8_nsc</text>
+    <text x="149" y="237" text-anchor="middle" fill="#57606a" font-size="9">TrustZone NSC veneers</text>
+    <rect x="360" y="198" width="196" height="52" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
+    <text x="458" y="221" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">ra8_rot</text>
+    <text x="458" y="237" text-anchor="middle" fill="#57606a" font-size="9">RoT, rollback, decrypt</text>
+    <rect x="576" y="198" width="164" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="658" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_dfu</text>
+    <text x="658" y="237" text-anchor="middle" fill="#57606a" font-size="9">DFU + MRAM slot</text>
+    <rect x="760" y="198" width="152" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="836" y="221" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ota</text>
+    <text x="836" y="237" text-anchor="middle" fill="#57606a" font-size="9">OTA orchestration</text>
+    <rect x="360" y="306" width="230" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="475" y="329" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_crypto</text>
+    <text x="475" y="345" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig SHA/AES/Ed25519</text>
+    <rect x="640" y="306" width="230" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="755" y="329" text-anchor="middle" fill="#1b1f24" font-size="10">fw_update</text>
+    <text x="755" y="345" text-anchor="middle" fill="#57606a" font-size="9">bundle + reconcile state</text>
+    <rect x="42" y="404" width="204" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="144" y="427" text-anchor="middle" fill="#57606a" font-size="10">ra8_tz_secure_boot</text>
+    <text x="144" y="443" text-anchor="middle" fill="#57606a" font-size="9">CPU0 SAU/IDAU bring-up</text>
+    <rect x="266" y="404" width="204" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="368" y="427" text-anchor="middle" fill="#57606a" font-size="10">ra8_mpu</text>
+    <text x="368" y="443" text-anchor="middle" fill="#57606a" font-size="9">PMSAv8 MPU config</text>
+    <rect x="490" y="404" width="204" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="592" y="427" text-anchor="middle" fill="#57606a" font-size="10">ra8_devcfg</text>
+    <text x="592" y="443" text-anchor="middle" fill="#57606a" font-size="9">per-unit signed record</text>
+    <rect x="714" y="404" width="204" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="816" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_tls</text>
+    <text x="816" y="443" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TLS 1.3</text>
+    <rect x="20" y="498" width="920" height="84" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="516" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="534" fill="#57606a" font-size="9">down: ra8_nsc -&gt; ra8_hal (8), ra8_rot -&gt; fw_core (4), ra8_dfu -&gt; ra8_hal (4), ra8_rot -&gt; ra8_hal (3), fw_ota -&gt; fw_core (3),</text>
+    <text x="34" y="550" fill="#57606a" font-size="9">      ra8_nsc -&gt; ra8_board_ek_ra8d2 (2), ra8_dfu/ra8_devcfg -&gt; fw_core (2), ra8_devcfg -&gt; ra8_hal (2), ra8_nsc -&gt; ra8_net_pal (1)</text>
+    <text x="34" y="566" fill="#57606a" font-size="9">in:   none -- nothing outside this cluster imports a security package; 18 edges leave, top edges listed above</text>
+    <text x="24" y="604" fill="#57606a" font-size="9">The load-bearing number is still ra8_nsc -&gt; ra8_hal (8): veneers are thin on peers and thick on hardware. The single S/NS edge</text>
+    <text x="24" y="620" fill="#57606a" font-size="9">(ra8_nsc -&gt; fw_secure_app) is one-way by construction because fw_secure_app declares zero dependencies in build.zig.zon.</text>
+    <text x="24" y="636" fill="#57606a" font-size="9">First-party pure-Zig fw_crypto and fw_tls replace legacy PSA/C crypto wrappers; four grey leaves stay decoupled.</text>
   </g>
-<text x="12" y="734" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>

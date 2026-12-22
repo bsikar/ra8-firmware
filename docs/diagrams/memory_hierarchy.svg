@@ -1,51 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 676" width="900" role="img" aria-label="Memory hierarchy -- who consumes the arenas and caches. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) in (the real story): rabook_compile - to  book (6), epub - to  jof (5), comic - to  jof (4)       rabook_import - to  ra8_mem (4), zoom - to  book (4), mdl_storage_vfs - to  ra8_io (4)       ra8_ftl - to  ra8_io (3), port/esp-hosted - to  ra8_io (3), reflow - to  ra8_mem (3), comic - to  ra8_mem (2) down: ra8_io - to  ra8_core (111), ra8_mem - to  ra8_core (30), ra8_io - to  ra8_hal (24), ra8_io - to  ra8_fs (9) Only three edges inside the layer stack, and that is the point: ra8_mem is a leaf that many unrelated libraries reach for. The interesting traffic is inbound, so the seam panel above is longer than the diagram. ra8_cache_store is grey because nothing in this set includes it and it includes none of them -- it reaches ra8_core only. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/ lib to /src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 590" width="900" role="img" aria-label="Memory hierarchy pure-Zig dependency graph. fw_book imports fw_mem (7 files) and fw_jof declares fw_mem in build.zig.zon. fw_mem is a zero-dependency leaf consumed by 9+ packages across the tree; ra8_io and fw_cache_store have no edge to fw_mem.">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="900" height="644" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="900" height="590" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Memory hierarchy -- who consumes the arenas and caches</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="860" height="348" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- book -> ra8_mem (3) : routed left of ra8_io, not through it; lands top edge x=320 -->
-    <polyline points="150,138 150,240 320,240 320,257" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="161" y="193" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
-    <!-- jof -> ra8_io (2) : lands top edge x=450 -->
-    <line x1="662" y1="138" x2="450" y2="171" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="560" y="147" width="12" height="12" fill="#fdfdfb"/>
-    <text x="566" y="156" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- ra8_io -> ra8_mem (2) : lands top edge x=450 -->
-    <line x1="450" y1="224" x2="450" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="438" y="244" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <rect x="34" y="86" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="238" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">book</text>
-    <text x="238" y="126" text-anchor="middle" fill="#57606a" font-size="9">XIP container</text>
-    <rect x="457" y="86" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="662" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">jof</text>
-    <text x="662" y="126" text-anchor="middle" fill="#57606a" font-size="9">band-tile atlas</text>
-    <rect x="245" y="172" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="196" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_io</text>
-    <text x="450" y="212" text-anchor="middle" fill="#57606a" font-size="9">block + page cache</text>
-    <rect x="245" y="258" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="450" y="282" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_mem</text>
-    <text x="450" y="298" text-anchor="middle" fill="#57606a" font-size="9">arenas, slabs, vmem</text>
-    <rect x="245" y="344" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="450" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_cache_store</text>
-    <text x="450" y="384" text-anchor="middle" fill="#57606a" font-size="9">persistent blob cache</text>
-    <rect x="20" y="442" width="860" height="90" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="460" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="478" fill="#57606a" font-size="9">in (the real story): rabook_compile -&gt; book (6), epub -&gt; jof (5), comic -&gt; jof (4)</text>
-    <text x="34" y="494" fill="#57606a" font-size="9">      rabook_import -&gt; ra8_mem (4), zoom -&gt; book (4), mdl_storage_vfs -&gt; ra8_io (4)</text>
-    <text x="34" y="510" fill="#57606a" font-size="9">      ra8_ftl -&gt; ra8_io (3), port/esp-hosted -&gt; ra8_io (3), reflow -&gt; ra8_mem (3), comic -&gt; ra8_mem (2)</text>
-    <text x="34" y="526" fill="#57606a" font-size="9">down: ra8_io -&gt; ra8_core (111), ra8_mem -&gt; ra8_core (30), ra8_io -&gt; ra8_hal (24), ra8_io -&gt; ra8_fs (9)</text>
-    <text x="24" y="554" fill="#57606a" font-size="9">Only three edges inside the layer stack, and that is the point: ra8_mem is a leaf that many unrelated libraries reach for.</text>
-    <text x="24" y="570" fill="#57606a" font-size="9">The interesting traffic is inbound, so the seam panel above is longer than the diagram. ra8_cache_store is grey because</text>
-    <text x="24" y="586" fill="#57606a" font-size="9">nothing in this set includes it and it includes none of them -- it reaches ra8_core only.</text>
-    <text x="24" y="602" fill="#57606a" font-size="9">Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are</text>
-    <text x="24" y="618" fill="#57606a" font-size="9">no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no target_link_libraries edges to read.</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
+    <rect x="20" y="70" width="860" height="308" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="270" y1="142" x2="385" y2="198" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="319" y="160" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="326" y="170" text-anchor="middle" fill="#1a7f37" font-size="9">7</text>
+    <line x1="630" y1="142" x2="515" y2="198" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="562" y="160" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="574" y="170" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <rect x="130" y="90" width="280" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="270" y="113" text-anchor="middle" fill="#1b1f24" font-size="10">fw_book</text>
+    <text x="270" y="129" text-anchor="middle" fill="#57606a" font-size="9">XIP paged container</text>
+    <rect x="490" y="90" width="280" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="630" y="113" text-anchor="middle" fill="#1b1f24" font-size="10">fw_jof</text>
+    <text x="630" y="129" text-anchor="middle" fill="#57606a" font-size="9">band-tile image atlas</text>
+    <rect x="280" y="200" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="450" y="223" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_mem</text>
+    <text x="450" y="239" text-anchor="middle" fill="#57606a" font-size="9">arenas, slabs, vmem (0 deps)</text>
+    <rect x="130" y="304" width="280" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="270" y="327" text-anchor="middle" fill="#57606a" font-size="10">ra8_io</text>
+    <text x="270" y="343" text-anchor="middle" fill="#57606a" font-size="9">block + stream fabric (caller bufs)</text>
+    <rect x="490" y="304" width="280" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="630" y="327" text-anchor="middle" fill="#57606a" font-size="10">fw_cache_store</text>
+    <text x="630" y="343" text-anchor="middle" fill="#57606a" font-size="9">persistent blob cache</text>
+    <rect x="20" y="398" width="860" height="116" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="416" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="434" fill="#57606a" font-size="9">in (the real story): fw_rabook_compile -&gt; fw_book (5), fw_epub -&gt; fw_jof (4), fw_zoom -&gt; fw_book (3),</text>
+    <text x="34" y="450" fill="#57606a" font-size="9">      fw_rabook_import -&gt; fw_book (3), fw_rabook_import -&gt; fw_mem (3), fw_epub -&gt; fw_mem (3), ra8_tcpip -&gt; ra8_io (2),</text>
+    <text x="34" y="466" fill="#57606a" font-size="9">      fw_comic/fw_longstrip/fw_zoom/fw_imgdec -&gt; fw_mem (2), fw_comic/fw_longstrip -&gt; fw_jof (2), ra8_posix -&gt; ra8_io (1)</text>
+    <text x="34" y="482" fill="#57606a" font-size="9">down: fw_book -&gt; fw_core (15), ra8_io -&gt; if (6), fw_jof -&gt; fw_core/fw_compress (3), fw_book -&gt; fw_deflate (3),</text>
+    <text x="34" y="498" fill="#57606a" font-size="9">      ra8_io -&gt; fw_fs/fw_compress (2), fw_cache_store -&gt; fw_core (2)</text>
+    <text x="24" y="536" fill="#57606a" font-size="9">Only one direct internal edge (fw_book -&gt; fw_mem), and that is the point: fw_mem is a zero-dependency leaf reached by 9+ packages.</text>
+    <text x="24" y="552" fill="#57606a" font-size="9">ra8_io and fw_cache_store are grey because neither imports fw_mem -- ra8_io uses caller-owned buffers via libs/if, and fw_cache_store</text>
+    <text x="24" y="568" fill="#57606a" font-size="9">reaches fw_core only. Derivation: build.zig.zon path dependencies and @import counts across libs/ and apps/shared_libs/.</text>
   </g>
-<text x="12" y="664" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>

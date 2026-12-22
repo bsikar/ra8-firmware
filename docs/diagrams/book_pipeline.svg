@@ -1,118 +1,144 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 794" width="980" role="img" aria-label="Book pipeline -- EPUB and comics into a paged container. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) down: epub -to ra8_core (31), comic -to ra8_core (28), rabook_compile -to ra8_core (25), jof -to ra8_core (23)       rabook_compile -to reflow (5), rabook_import -to ra8_fs (4), rabook_import -to ra8_mem (4) in:   mdl_storage_vfs -to book (2), ra8_camera -to ra8_jpeg (1), ra8_c6link -to ra8_mdl (1) The densest cluster in the tree: 16 internal edges, and every one points downward -- producers above, containers in the middle, codecs at the bottom. ra8_mdl and ra8_cache_store sit in this subject area but have no include edge to any of it. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/libto/src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 682" width="1040" role="img" aria-label="Book pipeline pure-Zig dependency graph. Top-level readers and compilers (fw_rabook_import, fw_comic, fw_zoom, fw_longstrip, fw_rabook_compile, fw_epub, fw_unarch) converge onto containers (fw_book, fw_jof) and first-party pure-Zig codecs (fw_imgdec, fw_webp, fw_xml, fw_compress, fw_deflate, fw_xz).">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="980" height="762" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="1040" height="682" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Book pipeline -- EPUB and comics into a paged container</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="940" height="514" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- import -> compile (2) -->
-    <line x1="450" y1="138" x2="200" y2="191" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="324" y="157" width="12" height="12" fill="#fdfdfb"/>
-    <text x="330" y="166" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- import -> epub (2) -->
-    <polyline points="490,138 490,252 452,252 452,297" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="479" y="178" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- import -> book (1) -->
-    <polyline points="560,138 560,165 721,165 721,278 660,278 660,297" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="634" y="160" width="12" height="12" fill="#fdfdfb"/>
-    <text x="640" y="169" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- compile -> book (6) -->
-    <line x1="200" y1="244" x2="540" y2="297" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="414" y="272" width="12" height="12" fill="#fdfdfb"/>
-    <text x="420" y="281" text-anchor="middle" fill="#1b1f24" font-size="9">6</text>
-    <!-- compile -> epub (2) -->
-    <line x1="144" y1="244" x2="340" y2="297" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="244" y="266" width="12" height="12" fill="#fdfdfb"/>
-    <text x="250" y="275" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- compile -> xml (1) -->
-    <polyline points="100,244 100,362 430,362 430,403" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="111" y="320" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- compile -> webp (2) -->
-    <polyline points="70,244 70,536 265,536" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="81" y="460" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- comic -> unarch (7) -->
-    <polyline points="470,244 470,264 745,264 745,403" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="756" y="340" text-anchor="middle" fill="#1b1f24" font-size="9">7</text>
-    <!-- comic -> jof (4) -->
-    <polyline points="300,244 300,262 200,262 200,403" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="211" y="340" text-anchor="middle" fill="#1b1f24" font-size="9">4</text>
-    <!-- comic -> epub (2) -->
-    <line x1="374" y1="244" x2="374" y2="297" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="368" y="247" width="12" height="12" fill="#fdfdfb"/>
-    <text x="374" y="256" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- zoom -> book (4) -->
-    <line x1="606" y1="244" x2="606" y2="297" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="600" y="247" width="12" height="12" fill="#fdfdfb"/>
-    <text x="606" y="256" text-anchor="middle" fill="#1b1f24" font-size="9">4</text>
-    <!-- longstrip -> jof (2) -->
-    <polyline points="800,244 800,383 330,383 330,403" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="811" y="320" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- epub -> xml (6) -->
-    <line x1="420" y1="350" x2="500" y2="403" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="439" y="360" width="12" height="12" fill="#fdfdfb"/>
-    <text x="445" y="369" text-anchor="middle" fill="#1b1f24" font-size="9">6</text>
-    <!-- epub -> jof (5) -->
-    <line x1="340" y1="350" x2="300" y2="403" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="304" y="383" width="12" height="12" fill="#fdfdfb"/>
-    <text x="310" y="392" text-anchor="middle" fill="#1b1f24" font-size="9">5</text>
-    <!-- jof -> webp (3) -->
-    <line x1="280" y1="456" x2="374" y2="509" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
-    <rect x="314" y="472" width="12" height="12" fill="#fdfdfb"/>
-    <text x="320" y="481" text-anchor="middle" fill="#1a7f37" font-size="9">3</text>
-    <!-- jof -> jpeg (1) -->
-    <line x1="310" y1="456" x2="606" y2="509" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="474" y="480" width="12" height="12" fill="#fdfdfb"/>
-    <text x="480" y="489" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <rect x="381" y="86" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="489" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">rabook_import</text>
-    <text x="489" y="126" text-anchor="middle" fill="#57606a" font-size="9">on-device import seam</text>
-    <rect x="35" y="192" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="143" y="216" text-anchor="middle" fill="#1a7f37" font-size="10">rabook_compile</text>
-    <text x="143" y="232" text-anchor="middle" fill="#57606a" font-size="9">EPUB -&gt; RABOOK1</text>
-    <rect x="266" y="192" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="374" y="216" text-anchor="middle" fill="#1b1f24" font-size="10">comic</text>
-    <text x="374" y="232" text-anchor="middle" fill="#57606a" font-size="9">CBZ / CBR</text>
-    <rect x="497" y="192" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="605" y="216" text-anchor="middle" fill="#1b1f24" font-size="10">zoom</text>
-    <text x="605" y="232" text-anchor="middle" fill="#57606a" font-size="9">tap-to-zoom</text>
-    <rect x="728" y="192" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="836" y="216" text-anchor="middle" fill="#1b1f24" font-size="10">longstrip</text>
-    <text x="836" y="232" text-anchor="middle" fill="#57606a" font-size="9">manhwa scroll</text>
-    <rect x="266" y="298" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="374" y="322" text-anchor="middle" fill="#1b1f24" font-size="10">epub</text>
-    <text x="374" y="338" text-anchor="middle" fill="#57606a" font-size="9">reader + chapters</text>
-    <rect x="497" y="298" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="605" y="322" text-anchor="middle" fill="#1a7f37" font-size="10">book</text>
-    <text x="605" y="338" text-anchor="middle" fill="#57606a" font-size="9">XIP container</text>
-    <rect x="150" y="404" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="258" y="428" text-anchor="middle" fill="#1a7f37" font-size="10">jof</text>
-    <text x="258" y="444" text-anchor="middle" fill="#57606a" font-size="9">band-tile atlas</text>
-    <rect x="381" y="404" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="489" y="428" text-anchor="middle" fill="#1b1f24" font-size="10">xml</text>
-    <text x="489" y="444" text-anchor="middle" fill="#57606a" font-size="9">no-heap pull reader</text>
-    <rect x="612" y="404" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="720" y="428" text-anchor="middle" fill="#1b1f24" font-size="10">unarch</text>
-    <text x="720" y="444" text-anchor="middle" fill="#57606a" font-size="9">xz / gzip / tar</text>
-    <rect x="266" y="510" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="374" y="534" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_webp</text>
-    <text x="374" y="550" text-anchor="middle" fill="#57606a" font-size="9">libwebp wrapper</text>
-    <rect x="497" y="510" width="217" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="605" y="534" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_jpeg</text>
-    <text x="605" y="550" text-anchor="middle" fill="#57606a" font-size="9">software JPEG</text>
-    <rect x="20" y="608" width="940" height="74" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="626" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="644" fill="#57606a" font-size="9">down: epub -&gt; ra8_core (31), comic -&gt; ra8_core (28), rabook_compile -&gt; ra8_core (25), jof -&gt; ra8_core (23)</text>
-    <text x="34" y="660" fill="#57606a" font-size="9">      rabook_compile -&gt; reflow (5), rabook_import -&gt; ra8_fs (4), rabook_import -&gt; ra8_mem (4)</text>
-    <text x="34" y="676" fill="#57606a" font-size="9">in:   mdl_storage_vfs -&gt; book (2), ra8_camera -&gt; ra8_jpeg (1), ra8_c6link -&gt; ra8_mdl (1)</text>
-    <text x="24" y="704" fill="#57606a" font-size="9">The densest cluster in the tree: 16 internal edges, and every one points downward -- producers above, containers in the</text>
-    <text x="24" y="720" fill="#57606a" font-size="9">middle, codecs at the bottom. ra8_mdl and ra8_cache_store sit in this subject area but have no include edge to any of it.</text>
-    <text x="24" y="736" fill="#57606a" font-size="9">Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are</text>
-    <text x="24" y="752" fill="#57606a" font-size="9">no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no target_link_libraries edges to read.</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means A declares B in build.zig.zon; the number is how many .zig files in A @import B (apps/shared_libs/ + libs/)</text>
+    <rect x="20" y="70" width="1000" height="432" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="160" y1="136" x2="160" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="148" y="167" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <line x1="220" y1="136" x2="360" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="283" y="155" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="290" y="165" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <path d="M 66,136 L 34,136 L 34,339 L 50,339" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="27" y="230" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="34" y="240" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <path d="M 254,136 L 278,162 L 278,402 L 560,402 L 560,430" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="271" y="228" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="278" y="238" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <path d="M 332,136 L 332,168 L 284,168 L 284,284 L 190,284 L 190,312" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="277" y="204" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="284" y="214" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <line x1="640" y1="136" x2="640" y2="312" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="628" y="226" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="700" y1="136" x2="840" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="763" y="155" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="770" y="165" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <path d="M 560,136 L 560,276 L 524,276 L 524,414 L 598,414 L 598,430" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="517" y="342" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="524" y="352" text-anchor="middle" fill="#1b1f24" font-size="9">5</text>
+    <path d="M 800,136 L 732,176 L 732,282 L 680,282 L 680,312" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="725" y="222" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="732" y="232" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="145" y1="246" x2="145" y2="312" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="133" y="281" text-anchor="middle" fill="#1b1f24" font-size="9">5</text>
+    <line x1="212" y1="246" x2="345" y2="312" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="247" y="260" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="254" y="270" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <path d="M 244,246 L 244,260 L 516,260 L 516,390 L 626,390 L 626,430" fill="none" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="443" y="252" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="450" y="262" text-anchor="middle" fill="#1a7f37" font-size="9">7</text>
+    <path d="M 260,246 L 260,296 L 818,296 L 818,312" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="748" y="288" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="755" y="298" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="400" y1="246" x2="400" y2="312" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="388" y="281" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <line x1="465" y1="246" x2="595" y2="312" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="537" y="278" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="544" y="288" text-anchor="middle" fill="#1b1f24" font-size="9">4</text>
+    <path d="M 964,246 L 1004,246 L 1004,457 L 990,457" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="997" y="344" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="1004" y="354" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <path d="M 796,246 L 760,270 L 760,402 L 684,402 L 684,430" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="753" y="358" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="760" y="368" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="160" y1="364" x2="160" y2="430" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="148" y="399" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <path d="M 575,364 L 575,378 L 400,378 L 400,430" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="458" y="370" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="465" y="380" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <line x1="654" y1="364" x2="654" y2="430" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="642" y="399" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="748" y1="339" x2="770" y2="339" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="759" y="330" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="860" y1="364" x2="712" y2="430" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="789" y="387" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="796" y="397" text-anchor="middle" fill="#1a7f37" font-size="9">3</text>
+    <line x1="292" y1="457" x2="270" y2="457" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="281" y="448" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <rect x="52" y="86" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="160" y="109" text-anchor="middle" fill="#1b1f24" font-size="10">fw_rabook_import</text>
+    <text x="160" y="125" text-anchor="middle" fill="#57606a" font-size="9">on-device import seam</text>
+    <rect x="292" y="86" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="400" y="109" text-anchor="middle" fill="#1b1f24" font-size="10">fw_zoom</text>
+    <text x="400" y="125" text-anchor="middle" fill="#57606a" font-size="9">tap-to-zoom viewer</text>
+    <rect x="532" y="86" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="640" y="109" text-anchor="middle" fill="#1b1f24" font-size="10">fw_comic</text>
+    <text x="640" y="125" text-anchor="middle" fill="#57606a" font-size="9">CBZ / CBR manga</text>
+    <rect x="772" y="86" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="880" y="109" text-anchor="middle" fill="#1b1f24" font-size="10">fw_longstrip</text>
+    <text x="880" y="125" text-anchor="middle" fill="#57606a" font-size="9">manhwa scroll</text>
+    <rect x="52" y="196" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
+    <text x="160" y="219" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">fw_rabook_compile</text>
+    <text x="160" y="235" text-anchor="middle" fill="#57606a" font-size="9">EPUB -&gt; RABOOK1</text>
+    <rect x="292" y="196" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="400" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">fw_epub</text>
+    <text x="400" y="235" text-anchor="middle" fill="#57606a" font-size="9">EPUB reader + chapters</text>
+    <rect x="772" y="196" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="880" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">fw_unarch</text>
+    <text x="880" y="235" text-anchor="middle" fill="#57606a" font-size="9">tar / gzip / xz unpack</text>
+    <rect x="52" y="314" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
+    <text x="160" y="337" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">fw_book</text>
+    <text x="160" y="353" text-anchor="middle" fill="#57606a" font-size="9">XIP container</text>
+    <rect x="292" y="314" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="400" y="337" text-anchor="middle" fill="#1b1f24" font-size="10">fw_xml</text>
+    <text x="400" y="353" text-anchor="middle" fill="#57606a" font-size="9">no-heap pull parser</text>
+    <rect x="532" y="314" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="640" y="337" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_jof</text>
+    <text x="640" y="353" text-anchor="middle" fill="#57606a" font-size="9">band-tile atlas</text>
+    <rect x="772" y="314" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="880" y="337" text-anchor="middle" fill="#1b1f24" font-size="10">fw_webp</text>
+    <text x="880" y="353" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig WebP codec</text>
+    <rect x="52" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="160" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_deflate</text>
+    <text x="160" y="471" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig inflate/deflate</text>
+    <rect x="292" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="400" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_compress</text>
+    <text x="400" y="471" text-anchor="middle" fill="#57606a" font-size="9">compression facade</text>
+    <rect x="532" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="640" y="455" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_imgdec</text>
+    <text x="640" y="471" text-anchor="middle" fill="#57606a" font-size="9">unified image decode</text>
+    <rect x="772" y="432" width="216" height="50" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="880" y="455" text-anchor="middle" fill="#1b1f24" font-size="10">fw_xz</text>
+    <text x="880" y="471" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig LZMA2 / XZ</text>
+    <rect x="20" y="522" width="1000" height="84" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="540" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="558" fill="#57606a" font-size="9">down: fw_book -&gt; fw_core (15), fw_unarch -&gt; fw_core (11), fw_rabook_compile -&gt; fw_core (11), fw_epub -&gt; fw_core (7),</text>
+    <text x="34" y="574" fill="#57606a" font-size="9">      fw_book -&gt; fw_mem (7), fw_rabook_import -&gt; fw_core (5), fw_zoom -&gt; fw_gfx (4), fw_rabook_import -&gt; fw_fs (4), fw_jof -&gt; fw_jpeg (2)</text>
+    <text x="34" y="590" fill="#57606a" font-size="9">in:   ra8_io -&gt; fw_compress (2), fw_reflow -&gt; fw_imgdec (2), fw_jpeg -&gt; fw_imgdec (1), fw_fmt -&gt; fw_book/fw_jof/fw_webp/fw_imgdec (1)</text>
+    <text x="24" y="628" fill="#57606a" font-size="9">All 15 packages are first-party pure Zig: legacy C codecs (miniz, xz, WebP wrappers) are retired into fw_deflate, fw_xz, and fw_webp.</text>
+    <text x="24" y="644" fill="#57606a" font-size="9">fw_imgdec (21 inbound @imports across 6 callers) and fw_book / fw_jof form the convergence waist; top readers stay decoupled from raw codecs.</text>
+    <text x="24" y="660" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across apps/shared_libs/ and libs/ (build.zig workspace graph).</text>
   </g>
-<text x="12" y="782" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>

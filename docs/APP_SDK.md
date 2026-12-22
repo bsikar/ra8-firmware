@@ -1,10 +1,12 @@
 # RA8 `.ra8app` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.ra8app` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`).
+This document specifies the signed `.ra8app` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
 ## 1. End-to-End Lifecycle
+
+<img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .ra8app Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
 
 ```
 Zig App (libs/fw_app_sdk)
@@ -176,11 +178,11 @@ Defined in `libs/fw_app/src/internal/syscall.zig` and `libs/fw_app/src/internal/
 
 `libs/fw_app_sdk/` provides a zero-heap freestanding Zig SDK:
 
-- `manifest.zig` — `AppManifest` with compile-time validation (`validateComptime`) and `toPackSpec`.
-- `syscall.zig` — `Client(entry)` typed syscall wrappers plus ARMv8-M `targetTrap` (`svc #0`).
-- `gfx.zig` — `Canvas(Host)` immediate-mode rectangles, borders, buttons, progress bars, and built-in 3x5 bitmap font.
-- `input.zig` — `hitTest` and `GestureDetector` (tap + 4-way swipe recognition).
-- `storage.zig` — `Store(Host)` sandboxed `readAll`/`writeAll` and CRC32C-framed `saveRecord`/`loadRecord`.
+- `manifest.zig` -- `AppManifest` with compile-time validation (`validateComptime`) and `toPackSpec`.
+- `syscall.zig` -- `Client(entry)` typed syscall wrappers plus ARMv8-M `targetTrap` (`svc #0`).
+- `gfx.zig` -- `Canvas(Host)` immediate-mode rectangles, borders, buttons, progress bars, and built-in 3x5 bitmap font.
+- `input.zig` -- `hitTest` and `GestureDetector` (tap + 4-way swipe recognition).
+- `storage.zig` -- `Store(Host)` sandboxed `readAll`/`writeAll` and CRC32C-framed `saveRecord`/`loadRecord`.
 
 ### Minimal App Skeleton
 

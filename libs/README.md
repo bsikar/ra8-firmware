@@ -3,90 +3,66 @@
 First-party pure-Zig libraries, one directory per package (`build.zig` +
 `build.zig.zon` + `src/`). Per [`ADR-0027`](../docs/adr/0027-portable-libraries-fw-prefix.md),
 chip-agnostic portable libraries use the `fw_` prefix (with `libs/if` and
-`libs/if_stub` as the interface seams), and Renesas RA8-coupled libraries use
-`ra8_` or `if_ra8_`. `ls libs/` is the registry; nothing in this file restates it.
+`libs/if_stub` as neutral interface seams), and Renesas RA8-coupled libraries
+use `ra8_` or `if_ra8_`. `ls libs/` is the registry; this file summarizes
+layering, subsystem maps, and the enforced portability table.
 
-All previously vendored C/C++ third-party packages have been retired into
-first-party MIT-licensed Zig libraries in-tree. Bundled open font assets live
-under `libs/fw_fonts/` (see [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)).
+Every package builds and tests via standard Zig package commands
+(`zig build test`, `zig fmt --check`, and `just tests::build` from the repo
+root; see [`AGENTS.md`](../AGENTS.md)). Bundled open font assets live under
+`libs/fw_fonts/` (see [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)).
 
 ## Layering
 
-```mermaid
-graph TD
-    DOM["domain, UI, content, sensors"]
-    PAL["PALs and fabrics"]
-    NSC["ra8_nsc<br/>TrustZone Non-Secure callable veneers"]
-    HAL["ra8_hal<br/>HUM-derived register layouts + drivers<br/>the only layer that touches MMIO"]
-    CORE["fw_core<br/>pure Zig, no hardware, identical on the unit-test host"]
+<img src="../docs/diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/fw_* packages, hardware-neutral libs/if* seams, silicon/board libs/ra8_* drivers, and apps/ and examples/ consumers" width="100%">
 
-    DOM --> PAL
-    DOM --> NSC
-    PAL --> HAL
-    NSC --> HAL
-    HAL --> CORE
-```
+Dependencies flow strictly downward via explicit `build.zig.zon` path
+dependencies, enforced by `tools/check_portability.py` and
+`scripts/checks/check_portability_gate.py`. Full ring numbering and TrustZone
+world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 
-Code may depend on anything lower, never on anything higher, via explicit
-`build.zig.zon` path dependencies. The portability boundary is enforced by
-`tools/check_portability.py`. Full ring numbering and the `{World: S/NS/NSC}`
-TrustZone rules are documented in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
+## Families Above the HAL
 
-## The families above the HAL
+- **Foundation and hardware:** Error codes, logging, time, pin validation,
+  Armv8-M primitives, and peripheral facades (`fw_core`, `fw_arch_armv8m`,
+  `ra8_hal`, `ra8_io`).
+- **Memory:** Zero-heap arenas, slabs, and software caches (`fw_mem`,
+  `fw_cache_store`).
+- **Content pipeline:** Document/image decoding, reflow, pagination, compiled
+  containers, and PDF/comic/EPUB readers (`fw_reader`, `fw_pdf`, `fw_ttf`,
+  `apps/shared_libs/fw_*`).
+- **UI:** Interaction core, widget tree, box layout, and loadable app runtime
+  (`fw_ui`, `fw_box`, `fw_widget`, `fw_app`, `fw_app_sdk`).
+- **Capture and sensors:** Audio, camera, and IMU facades behind injected
+  seams (`fw_audio`, `fw_camera`, `fw_lsm6dso`, `fw_ov5640`).
+- **System services and connectivity:** RTOS, TLS 1.3, PSA crypto, TCP/IP,
+  USB, BLE, Wi-Fi/C6 link, OTA, DFU, watchdog, and power management.
 
-The grouping below is a reading aid for someone opening `ls libs/` for the first time.
+## Subsystem Coupling Maps
 
-- **Foundation and hardware.** Error codes, logging, time, the pin validator
-  and the peripheral facades.
-- **Memory.** Zero-heap arenas, slabs and caches. Nothing above them allocates.
-- **Content pipeline.** Markup and image decoding, reflow and pagination, the
-  compiled-book containers, and the comic and long-strip readers.
-- **UI.** The interaction core, the widget tree, allocation-free box-model
-  layout, and the application framework the shell is built from.
-- **Capture and sensors.** Camera, audio and IMU facades, each with its
-  concrete device driver behind an injected seam rather than compiled in.
-- **System services.** The DFU bootloader core, OTA orchestration, the watchdog
-  supervisor, and the power and battery policies.
+Pure-Zig package coupling maps under `docs/diagrams/`:
 
-## Coupling maps
-
-Historical coupling diagrams illustrating subsystem relationships across `libs/`:
-
-- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io` and the adapters above it, down to `fw_fs` and the SD driver.
-- [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB and comics into a paged container; the densest cluster in the tree.
-- [Display and render](../docs/diagrams/display_render.svg) -- The widget/reflow stack, and the display PAL that shares no edge with it.
-- [Networking](../docs/diagrams/networking.svg) -- Everything converging on `fw_c6link`, the one boundary to the radio.
-- [Memory hierarchy](../docs/diagrams/memory_hierarchy.svg) -- Arenas and caches, and the libraries that reach for them.
-- [Security and TrustZone](../docs/diagrams/security_tz.svg) -- The NSC veneers, the secure app, and the DFU/root-of-trust chain.
-- [Audio and camera](../docs/diagrams/audio_camera.svg) -- Sparse on purpose: the transports arrive as injected vtables.
-
-The whole system, cores and all, is in
-[`docs/diagrams/system_map.svg`](../docs/diagrams/system_map.svg).
+- [System map](../docs/diagrams/system_map.svg) -- dual-core RA8D2, TrustZone S/NS split, loadable modules, ESP32-C6 link, and `apps/` categories.
+- [Repository architecture](../docs/diagrams/repo_architecture.svg) -- layered pure-Zig workspace map (`fw_*` -> `if*` -> `ra8_*` -> `apps/` & `examples/`).
+- [RTOS modules](../docs/diagrams/rtos_modules.svg) -- `.ra8app` Ed25519 verify, capability grant, W^X MPU arena, `SVC` syscall gate, and IPC queues.
+- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io`, `libs/if` seams, `fw_fs`, and storage/bus adapters.
+- [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB, PDF, and comics through compiled containers and codecs.
+- [Display and render](../docs/diagrams/display_render.svg) -- reflow/widget/graphics stack alongside the independent display PAL.
+- [Networking](../docs/diagrams/networking.svg) -- TLS 1.3, TCP/IP, BLE, Wi-Fi, and the `fw_c6link`/`ra8_c6proto` radio boundary.
+- [Memory hierarchy](../docs/diagrams/memory_hierarchy.svg) -- arenas, caches, and storage consumers.
+- [Security and TrustZone](../docs/diagrams/security_tz.svg) -- `fw_secure_app`, `ra8_nsc` veneers, secure boot, DFU, and `fw_crypto`.
+- [Audio and camera](../docs/diagrams/audio_camera.svg) -- sparse by construction; transports arrive as injected vtables.
 
 ## Portability
 
-Which libraries would survive a port to another MCU (TI, ESP32-C, RX72N): the
-portability classification. Classes come from the import edges, not from
-intent. `portable` imports nothing outside `ra8_core` and the other portable
-libraries. `port-through-interface` touches hardware only through an interface
-that lives in a non-portable home today, so it is one seam move from portable.
-`RA8-only` carries a direct HAL, NSC, board, MPU, TrustZone or cache
-dependency, or is itself a per-chip implementation of an `if_` interface. The
-last column names the edge that sets the class. The portability build gate enforces the
-`portable` rows against drift. Run it with `just checks::portability` (or
-`python3 tools/check_portability.py`, `RA8_ZIG` picks the toolchain): it
-re-reads this table as the source of truth, rejects any portable row whose
-include or import names a non-portable library or a vendor SDK header (FSP,
-BSP, CMSIS), ast-checks every Zig source under the portable rows, and compiles
-the portable C rows for the host, riscv32 (ESP32-C) and thumbv7em
-(TI / Cortex-M4). Freestanding targets cross-compile all portable Zig rows directly with no C
-libc header shim required. Semantic Zig cross-target builds run behind `--image-builds`: the real freestanding image build for each portable library with a build.zig, riscv32-freestanding-none and thumb-freestanding-eabi cortex_m4, ReleaseSmall, via `just checks::portability-image-builds`.
-
-> **Naming decision ([ADR-0027](../docs/adr/0027-portable-libraries-fw-prefix.md) / `RA8FW-974`):**
-> Portable libraries adopt the uniform `fw_` prefix (keeping `libs/if` and
-> `libs/if_stub` as-is and reserving `ra8_*` / `if_ra8_*` strictly for
-> RA8-coupled code), strictly in-tree with zero compatibility aliases.
-> Table row and directory names below stay unchanged until `RA8FW-1641` / `RA8FW-301` execute.
+Classes reflect actual import edges (`portable` imports only `fw_core`,
+`if`/`if_stub`, and other portable packages; `port-through-interface` uses an
+adapter seam; `RA8-only` binds HAL, NSC, board, MPU, or TrustZone directly).
+`just checks::portability` (`python3 tools/check_portability.py`) parses this
+table as the single source of truth, checks two-tier `fw_*`/`ra8_*` naming and
+import edges, runs `zig ast-check`, and (with `--image-builds`) cross-compiles
+portable libraries for `riscv32-freestanding-none` and
+`thumb-freestanding-eabi` (`cortex_m4`).
 
 | Library | Class | Decided by |
 |---|---|---|
@@ -189,43 +165,11 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `apps/shared_libs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
 | `apps/shared_libs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |
 
-Findings the port work should act on:
+## Adding a Library
 
-- `ra8_i2c_bus_ops.h` and `ra8_spi_bus_ops.h` live in `ra8_hal/inc`, and
-  `ra8_io`'s blockdev/stream ops are the other half of the seam. Consumers
-  that only touch these (`ra8_lsm6dso`, `ra8_ov5640`, `ra8_ftl`) are one
-  header move from portable; homing the seam headers in `libs/if` is slice 3
-  work.
-- The capture facades keep their drivers behind injected seams, but the
-  in-tree PDM and CEU source adapters import HAL types in public headers, so
-  the libraries fail an import gate until the adapters move out.
-- `ra8_rot`, `ra8_rot_launch`, `ra8_rpc` and `ra8_rpc_tx` carry no import
-  edges at all; their transport and boot glue arrives as linked symbols, so
-  the compile gate, not the import scan, is what proves them.
-| `apps/shared_libs/fw_book` | portable | shared portable application library (`apps/shared_libs/fw_book` -> `apps/shared_libs/fw_book`) |
-| `apps/shared_libs/fw_comic` | portable | shared portable application library (`apps/shared_libs/fw_comic` -> `apps/shared_libs/fw_comic`) |
-| `apps/shared_libs/fw_compress` | portable | shared portable application library (`apps/shared_libs/fw_compress` -> `apps/shared_libs/fw_compress`) |
-| `apps/shared_libs/fw_epub` | portable | shared portable application library (`apps/shared_libs/fw_epub` -> `apps/shared_libs/fw_epub`) |
-| `apps/shared_libs/fw_jof` | portable | shared portable application library (`apps/shared_libs/fw_jof` -> `apps/shared_libs/fw_jof`) |
-| `apps/shared_libs/fw_longstrip` | portable | shared portable application library (`apps/shared_libs/fw_longstrip` -> `apps/shared_libs/fw_longstrip`) |
-| `apps/shared_libs/fw_rabook_compile` | portable | shared portable application library (`apps/shared_libs/fw_rabook_compile` -> `apps/shared_libs/fw_rabook_compile`) |
-| `apps/shared_libs/fw_rabook_import` | portable | shared portable application library (`apps/shared_libs/fw_rabook_import` -> `apps/shared_libs/fw_rabook_import`) |
-| `apps/shared_libs/fw_reflow` | portable | shared portable application library (`apps/shared_libs/fw_reflow` -> `apps/shared_libs/fw_reflow`) |
-| `apps/shared_libs/fw_unarch` | portable | shared portable application library (`apps/shared_libs/fw_unarch` -> `apps/shared_libs/fw_unarch`) |
-| `apps/shared_libs/fw_webp` | portable | shared portable application library (`apps/shared_libs/fw_webp` -> `apps/shared_libs/fw_webp`) |
-| `apps/shared_libs/fw_deflate` | portable | shared portable application library (`apps/shared_libs/fw_deflate` -> `apps/shared_libs/fw_deflate`) |
-| `apps/shared_libs/fw_layout` | portable | shared portable application library (`apps/shared_libs/fw_layout` -> `apps/shared_libs/fw_layout`) |
-| `apps/shared_libs/fw_xz` | portable | shared portable application library (`apps/shared_libs/fw_xz` -> `apps/shared_libs/fw_xz`) |
-| `apps/shared_libs/fw_zoom` | portable | shared portable application library (`apps/shared_libs/fw_zoom` -> `apps/shared_libs/fw_zoom`) |
-
-## Adding one
-
-A new top-level directory is warranted when the code is a genuinely new library
-boundary -- its own symbol namespace, its own ring and world, and a reason no
-existing library should absorb it. Hardware-specific code with nothing new
-architecturally is a HAL driver: add files under `ra8_hal/`. When you do add
-one, tag every file's header per
-[`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md) and give every exported
-symbol the `ra8_foo_*` naming. Do not add it to a list in this file, and never
-write a running total of libraries anywhere -- both rot the day the next one
-lands.
+Create a new directory only for a distinct library boundary (own namespace,
+ring/world, and non-overlapping responsibility); hardware peripheral drivers
+belong inside `libs/ra8_hal/`. Tag every source header per
+[`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md), use the `fw_` prefix
+for portable packages or `ra8_`/`if_ra8_` for RA8-specific packages, and
+register the package in the `## Portability` table above.

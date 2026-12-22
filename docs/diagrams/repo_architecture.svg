@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 776" width="1060" role="img" aria-label="Repository architecture layered pure-Zig workspace map. Four downward-only tiers wired by explicit build.zig.zon path dependencies and enforced by tools/check_portability.py: (1) apps/ and examples/ (7 host tools, 15 shared_libs product cores, board stand_alone and rtos_modules, 4 board example tiers), (2) libs/fw_* (52 portable chip-agnostic packages), (3) libs/if* (5 hardware-neutral vtable seams and RA8 adapters), and (4) libs/ra8_* (26 Renesas RA8 silicon, TrustZone, PAL, and board packages with ra8_hal as the sole MMIO owner).">
+  <defs>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1060" height="776" fill="#fdfdfb"/>
+
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
+    <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Repository architecture -- layered pure-Zig workspace map</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">83 packages in libs/ + 15 in apps/shared_libs/ wired via build.zig.zon; downward dependencies only</text>
+
+    <!-- ================= Tier 1: apps/ & examples/ ================= -->
+    <rect x="20" y="70" width="830" height="122" rx="8" fill="none" stroke="#0969da" stroke-width="1.4"/>
+    <text x="34" y="92" fill="#0969da" font-size="11" font-weight="bold">Tier 1 -- apps/ &amp; examples/ (products, loadable modules, HIL demos)</text>
+
+    <rect x="36" y="104" width="188" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="130" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">apps/host/ (7)</text>
+    <text x="130" y="142" text-anchor="middle" fill="#57606a" font-size="9">cbz2jof, reg_gen,</text>
+    <text x="130" y="158" text-anchor="middle" fill="#57606a" font-size="9">pipeline, pyramid</text>
+
+    <rect x="238" y="104" width="194" height="74" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.3"/>
+    <text x="335" y="124" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">apps/shared_libs/ (15)</text>
+    <text x="335" y="142" text-anchor="middle" fill="#57606a" font-size="9">fw_book, fw_epub, fw_jof,</text>
+    <text x="335" y="158" text-anchor="middle" fill="#57606a" font-size="9">fw_comic, fw_reflow, ...</text>
+
+    <rect x="446" y="104" width="192" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="542" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">apps/board/</text>
+    <text x="542" y="142" text-anchor="middle" fill="#57606a" font-size="9">stand_alone (ereader,</text>
+    <text x="542" y="158" text-anchor="middle" fill="#57606a" font-size="9">photo_booth) + rtos_mods</text>
+
+    <rect x="652" y="104" width="182" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="743" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">examples/ (4 tiers)</text>
+    <text x="743" y="142" text-anchor="middle" fill="#57606a" font-size="9">ek_ra8d2, ra8p1_found.,</text>
+    <text x="743" y="158" text-anchor="middle" fill="#57606a" font-size="9">fpb_ra8e1, fpb_ra4t1</text>
+
+    <!-- Arrows Tier 1 -> Tier 2 -->
+    <line x1="210" y1="192" x2="210" y2="220" stroke="#1b1f24" stroke-width="1.3" marker-end="url(#aInk)"/>
+    <line x1="435" y1="192" x2="435" y2="220" stroke="#1b1f24" stroke-width="1.3" marker-end="url(#aInk)"/>
+    <line x1="660" y1="192" x2="660" y2="220" stroke="#1b1f24" stroke-width="1.3" marker-end="url(#aInk)"/>
+
+    <!-- ================= Tier 2: libs/fw_* ================= -->
+    <rect x="20" y="222" width="830" height="162" rx="8" fill="none" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="34" y="244" fill="#1a7f37" font-size="11" font-weight="bold">Tier 2 -- libs/fw_* (52 portable pure-Zig packages; zero RA8 MMIO)</text>
+
+    <rect x="36" y="256" width="192" height="114" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="132" y="276" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Foundation &amp; RTOS</text>
+    <text x="132" y="294" text-anchor="middle" fill="#57606a" font-size="9">fw_core, fw_mem,</text>
+    <text x="132" y="310" text-anchor="middle" fill="#57606a" font-size="9">fw_rtos, fw_app,</text>
+    <text x="132" y="326" text-anchor="middle" fill="#57606a" font-size="9">fw_app_sdk, fw_rpc,</text>
+    <text x="132" y="342" text-anchor="middle" fill="#57606a" font-size="9">fw_log, fw_shell,</text>
+    <text x="132" y="358" text-anchor="middle" fill="#57606a" font-size="9">fw_arch_armv8m</text>
+
+    <rect x="240" y="256" width="192" height="114" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="336" y="276" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">UI, Gfx &amp; Codecs</text>
+    <text x="336" y="294" text-anchor="middle" fill="#57606a" font-size="9">fw_gfx, fw_ui, fw_box,</text>
+    <text x="336" y="310" text-anchor="middle" fill="#57606a" font-size="9">fw_widget, fw_keyboard,</text>
+    <text x="336" y="326" text-anchor="middle" fill="#57606a" font-size="9">fw_ttf, fw_fonts,</text>
+    <text x="336" y="342" text-anchor="middle" fill="#57606a" font-size="9">fw_imgdec, fw_jpeg,</text>
+    <text x="336" y="358" text-anchor="middle" fill="#57606a" font-size="9">fw_pdf, fw_xml, fw_fmt</text>
+
+    <rect x="444" y="256" width="192" height="114" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="540" y="276" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Security &amp; Comms</text>
+    <text x="540" y="294" text-anchor="middle" fill="#57606a" font-size="9">fw_crypto, fw_tls,</text>
+    <text x="540" y="310" text-anchor="middle" fill="#57606a" font-size="9">fw_secure_app, fw_ota,</text>
+    <text x="540" y="326" text-anchor="middle" fill="#57606a" font-size="9">fw_update, fw_c6link,</text>
+    <text x="540" y="342" text-anchor="middle" fill="#57606a" font-size="9">fw_wifi, fw_modem_at,</text>
+    <text x="540" y="358" text-anchor="middle" fill="#57606a" font-size="9">fw_net_policy, fw_sync</text>
+
+    <rect x="648" y="256" width="186" height="114" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="741" y="276" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Storage, Media &amp; AI</text>
+    <text x="741" y="294" text-anchor="middle" fill="#57606a" font-size="9">fw_fs, fw_ftl,</text>
+    <text x="741" y="310" text-anchor="middle" fill="#57606a" font-size="9">fw_cache_store,</text>
+    <text x="741" y="326" text-anchor="middle" fill="#57606a" font-size="9">fw_audio, fw_camera,</text>
+    <text x="741" y="342" text-anchor="middle" fill="#57606a" font-size="9">fw_ov5640, fw_lsm6dso,</text>
+    <text x="741" y="358" text-anchor="middle" fill="#57606a" font-size="9">fw_npu, fw_translate</text>
+
+    <!-- Arrows Tier 2 -> Tier 3 -->
+    <line x1="210" y1="384" x2="210" y2="412" stroke="#8250df" stroke-width="1.3" marker-end="url(#aVnr)"/>
+    <line x1="435" y1="384" x2="435" y2="412" stroke="#8250df" stroke-width="1.3" marker-end="url(#aVnr)"/>
+    <line x1="660" y1="384" x2="660" y2="412" stroke="#8250df" stroke-width="1.3" marker-end="url(#aVnr)"/>
+
+    <!-- ================= Tier 3: libs/if* seams ================= -->
+    <rect x="20" y="414" width="830" height="108" rx="8" fill="none" stroke="#8250df" stroke-width="1.4"/>
+    <text x="34" y="436" fill="#8250df" font-size="11" font-weight="bold">Tier 3 -- libs/if* (5 hardware-neutral vtable seams &amp; adapters)</text>
+
+    <rect x="36" y="448" width="268" height="60" rx="5" fill="#fdfdfb" stroke="#8250df" stroke-width="1.2"/>
+    <text x="170" y="470" text-anchor="middle" fill="#8250df" font-size="10" font-weight="bold">libs/if + libs/if_stub</text>
+    <text x="170" y="488" text-anchor="middle" fill="#57606a" font-size="9">GPIO, SPI, I2C, UART, VFS + host fakes</text>
+
+    <rect x="318" y="448" width="256" height="60" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="446" y="470" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">if_ra8_cgc, if_ra8_gpt, if_ra8_vfs</text>
+    <text x="446" y="488" text-anchor="middle" fill="#57606a" font-size="9">RA8 adapters implementing libs/if</text>
+
+    <rect x="588" y="448" width="246" height="60" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.1" stroke-dasharray="5 3"/>
+    <text x="711" y="470" text-anchor="middle" fill="#57606a" font-size="10">fw_board_rp2350, rv32_virt</text>
+    <text x="711" y="488" text-anchor="middle" fill="#57606a" font-size="9">off-RA8 portability proofs (via if)</text>
+
+    <!-- Arrows Tier 3 -> Tier 4 -->
+    <line x1="210" y1="522" x2="210" y2="550" stroke="#bc4c00" stroke-width="1.3" marker-end="url(#aWarm)"/>
+    <line x1="435" y1="522" x2="435" y2="550" stroke="#bc4c00" stroke-width="1.3" marker-end="url(#aWarm)"/>
+    <line x1="660" y1="522" x2="660" y2="550" stroke="#bc4c00" stroke-width="1.3" marker-end="url(#aWarm)"/>
+
+    <!-- ================= Tier 4: libs/ra8_* ================= -->
+    <rect x="20" y="552" width="830" height="154" rx="8" fill="none" stroke="#bc4c00" stroke-width="1.4"/>
+    <text x="34" y="574" fill="#bc4c00" font-size="11" font-weight="bold">Tier 4 -- libs/ra8_* (26 Renesas RA8 silicon, TrustZone, PAL &amp; board packages)</text>
+
+    <rect x="36" y="588" width="190" height="102" rx="5" fill="#fdfdfb" stroke="#bc4c00" stroke-width="1.4"/>
+    <text x="131" y="610" text-anchor="middle" fill="#bc4c00" font-size="10" font-weight="bold">ra8_hal (sole MMIO)</text>
+    <text x="131" y="628" text-anchor="middle" fill="#57606a" font-size="9">HUM-derived register</text>
+    <text x="131" y="644" text-anchor="middle" fill="#57606a" font-size="9">layouts + peripheral</text>
+    <text x="131" y="660" text-anchor="middle" fill="#57606a" font-size="9">drivers (550+ files)</text>
+    <text x="131" y="676" text-anchor="middle" fill="#57606a" font-size="9">owns all silicon regs</text>
+
+    <rect x="240" y="588" width="192" height="102" rx="5" fill="#fdfdfb" stroke="#8250df" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <text x="336" y="610" text-anchor="middle" fill="#8250df" font-size="10" font-weight="bold">TrustZone &amp; Boot</text>
+    <text x="336" y="628" text-anchor="middle" fill="#57606a" font-size="9">ra8_nsc, ra8_mpu,</text>
+    <text x="336" y="644" text-anchor="middle" fill="#57606a" font-size="9">ra8_tz_secure_boot,</text>
+    <text x="336" y="660" text-anchor="middle" fill="#57606a" font-size="9">ra8_rot, ra8_rot_launch,</text>
+    <text x="336" y="676" text-anchor="middle" fill="#57606a" font-size="9">ra8_dfu, ra8_devcfg</text>
+
+    <rect x="446" y="588" width="192" height="102" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="542" y="610" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">PALs &amp; Fabrics</text>
+    <text x="542" y="628" text-anchor="middle" fill="#57606a" font-size="9">ra8_io, ra8_display_pal,</text>
+    <text x="542" y="644" text-anchor="middle" fill="#57606a" font-size="9">ra8_net_pal, ra8_tcpip,</text>
+    <text x="542" y="660" text-anchor="middle" fill="#57606a" font-size="9">ra8_usb_core/pal,</text>
+    <text x="542" y="676" text-anchor="middle" fill="#57606a" font-size="9">ra8_c6proto, ra8_ble_host</text>
+
+    <rect x="652" y="588" width="182" height="102" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
+    <text x="743" y="610" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Boards &amp; Model</text>
+    <text x="743" y="628" text-anchor="middle" fill="#57606a" font-size="9">ra8_board_ek_ra8d2,</text>
+    <text x="743" y="644" text-anchor="middle" fill="#57606a" font-size="9">ra8_board_ra8p1,</text>
+    <text x="743" y="660" text-anchor="middle" fill="#57606a" font-size="9">fpb_ra8e1 / fpb_ra4t1,</text>
+    <text x="743" y="676" text-anchor="middle" fill="#57606a" font-size="9">ra8_posix, target_model</text>
+
+    <!-- ================= Right sidebar: Invariants & Tooling ================= -->
+    <rect x="868" y="70" width="172" height="452" rx="8" fill="none" stroke="#1a7f37" stroke-width="1.2" stroke-dasharray="5 3"/>
+    <text x="954" y="94" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">Host-Testable</text>
+    <text x="954" y="110" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">Boundary</text>
+    <text x="954" y="134" text-anchor="middle" fill="#57606a" font-size="9">Tiers 1..3 compile</text>
+    <text x="954" y="150" text-anchor="middle" fill="#57606a" font-size="9">and unit-test on</text>
+    <text x="954" y="166" text-anchor="middle" fill="#57606a" font-size="9">x86_64/arm64 host</text>
+    <text x="954" y="182" text-anchor="middle" fill="#57606a" font-size="9">using libs/if_stub</text>
+
+    <line x1="884" y1="208" x2="1024" y2="208" stroke="#aeb4bb" stroke-width="1"/>
+    <text x="954" y="232" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Build &amp; Guards</text>
+    <text x="954" y="254" text-anchor="middle" fill="#57606a" font-size="9">build.zig +</text>
+    <text x="954" y="270" text-anchor="middle" fill="#57606a" font-size="9">build.zig.zon</text>
+    <text x="954" y="286" text-anchor="middle" fill="#57606a" font-size="9">tools/zig_build/</text>
+    <text x="954" y="308" text-anchor="middle" fill="#0969da" font-size="9">check_portability.py</text>
+    <text x="954" y="324" text-anchor="middle" fill="#57606a" font-size="9">forbids fw_* -&gt; ra8_*</text>
+
+    <line x1="884" y1="350" x2="1024" y2="350" stroke="#aeb4bb" stroke-width="1"/>
+    <text x="954" y="374" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Dependency Rule</text>
+    <text x="954" y="396" text-anchor="middle" fill="#57606a" font-size="9">strictly downward</text>
+    <text x="954" y="412" text-anchor="middle" fill="#57606a" font-size="9">no cycles</text>
+    <text x="954" y="428" text-anchor="middle" fill="#57606a" font-size="9">zero vendor C/C++</text>
+    <text x="954" y="444" text-anchor="middle" fill="#57606a" font-size="9">MIT first-party Zig</text>
+
+    <!-- Off-package radio box in lower right -->
+    <rect x="868" y="552" width="172" height="154" rx="8" fill="none" stroke="#bc4c00" stroke-width="1.2"/>
+    <text x="954" y="576" text-anchor="middle" fill="#bc4c00" font-size="10" font-weight="bold">Off-Package</text>
+    <text x="954" y="592" text-anchor="middle" fill="#bc4c00" font-size="10" font-weight="bold">Coprocessor</text>
+    <text x="954" y="618" text-anchor="middle" fill="#57606a" font-size="9">coprocessor/esp32c6/</text>
+    <text x="954" y="638" text-anchor="middle" fill="#57606a" font-size="9">separate chip;</text>
+    <text x="954" y="654" text-anchor="middle" fill="#57606a" font-size="9">reached only over</text>
+    <text x="954" y="670" text-anchor="middle" fill="#57606a" font-size="9">SPI fw_c6link /</text>
+    <text x="954" y="686" text-anchor="middle" fill="#57606a" font-size="9">ra8_c6proto</text>
+
+    <!-- Footnotes -->
+    <text x="24" y="734" fill="#57606a" font-size="9">Per ADR-0027, chip-agnostic libraries use the fw_* prefix and never import ra8_* silicon code; hardware reaches them only through libs/if.</text>
+    <text x="24" y="750" fill="#57606a" font-size="9">ra8_hal is the sole MMIO register owner. Every library package carries its own build.zig, build.zig.zon, src/, and host tests.</text>
+  </g>
+</svg>

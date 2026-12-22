@@ -12,6 +12,8 @@ in this tree (the shared RA8D2 board map at
 and the base addresses under `libs/ra8_hal/src/regs/*.zig`).
 Anything not grounded in the codebase is intentionally omitted.
 
+<img src="diagrams/memory_hierarchy.svg" alt="Memory hierarchy coupling map: zero-heap arenas, caches, and storage consumers across libs/" width="100%">
+
 ## 1. System memory regions
 
 | Region        | Base         | Length on RA8D2 | Notes                                        | Code reference                          |
