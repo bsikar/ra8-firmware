@@ -19,9 +19,12 @@
 //!
 //! The `.vectors` table itself is emitted via assembly `.word` directives so
 //! relocations reference the global/weak handler symbols (`R_ARM_ABS32`),
-//! allowing strong overrides in separate boot objects (such as
-//! `nmi_exception.zig`, `secure_exception.zig`, or app handlers) to replace
-//! the weak slots at link time.
+//! allowing strong overrides (such as `nmi_exception.zig`,
+//! `secure_exception.zig`, or app/RTOS handlers) to replace the weak slots
+//! at link time. `exportWeakHandlers()` emits `Default_Handler` and all weak
+//! exception/IRQ defaults in a separate object file so strong `@export`
+//! handlers inside `app_mod` (e.g. `fw_rtos` `Port.exportHandlers()`) never
+//! collide with weak aliases in the same compilation unit.
 
 /// Number of peripheral IRQ slots exposed by the RA8 ICU (HUM Ch 13 + 14).
 const irq_count: usize = 112;
@@ -273,28 +276,27 @@ pub fn BindStartup(
                 comptime {
                     // Keep external undefined symbols visible to the linker.
                     _ = &g_ra8_ls_stack_top;
-                    _ = &ra8_exception_report;
                     _ = &SysTick_Handler;
 
                     @export(&resetHandler, .{ .name = "Reset_Handler" });
-                    @export(&defaultHandler, .{ .name = "Default_Handler" });
 
-                    const weak_defaults = .{
-                        .{ "NMI_Handler", &defaultHandler },
-                        .{ "SecureFault_Handler", &defaultHandler },
-                        .{ "SVC_Handler", &defaultHandler },
-                        .{ "DebugMon_Handler", &defaultHandler },
-                        .{ "PendSV_Handler", &defaultHandler },
-                        .{ "HardFault_Handler", makeFaultTrampoline(.hardfault) },
-                        .{ "MemManage_Handler", makeFaultTrampoline(.memmanage) },
-                        .{ "BusFault_Handler", makeFaultTrampoline(.busfault) },
-                        .{ "UsageFault_Handler", makeFaultTrampoline(.usagefault) },
+                    // Reference any handler decls on `app_mod` so they are analyzed;
+                    // weak defaults are emitted separately by `exportWeakHandlers()`
+                    // to avoid same-ZCU weak/strong `@export` collisions in Zig 0.17.
+                    const core_handlers = .{
+                        "NMI_Handler",
+                        "SecureFault_Handler",
+                        "SVC_Handler",
+                        "DebugMon_Handler",
+                        "PendSV_Handler",
+                        "HardFault_Handler",
+                        "MemManage_Handler",
+                        "BusFault_Handler",
+                        "UsageFault_Handler",
                     };
-                    for (weak_defaults) |entry| {
-                        if (@hasDecl(app_mod, entry[0])) {
-                            _ = &@field(app_mod, entry[0]);
-                        } else {
-                            @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+                    for (core_handlers) |name| {
+                        if (@hasDecl(app_mod, name)) {
+                            _ = &@field(app_mod, name);
                         }
                     }
 
@@ -302,11 +304,6 @@ pub fn BindStartup(
                         const name = irqName(i);
                         if (@hasDecl(app_mod, name)) {
                             _ = &@field(app_mod, name);
-                        } else {
-                            @export(makeIrqStub(@intCast(i)), .{
-                                .name = name,
-                                .linkage = .weak,
-                            });
                         }
                     }
 
@@ -316,4 +313,39 @@ pub fn BindStartup(
             _ = Emitter;
         }
     };
+}
+
+/// Emit `Default_Handler` and all weak core-exception / ICU IRQ defaults.
+/// Compiled into its own object file (separate from `BindStartup`) so strong
+/// `@export` handlers in `app_mod` always override weak aliases at link time.
+pub fn exportWeakHandlers() void {
+    const Emitter = struct {
+        comptime {
+            _ = &ra8_exception_report;
+            @export(&defaultHandler, .{ .name = "Default_Handler" });
+
+            const weak_defaults = .{
+                .{ "NMI_Handler", &defaultHandler },
+                .{ "SecureFault_Handler", &defaultHandler },
+                .{ "SVC_Handler", &defaultHandler },
+                .{ "DebugMon_Handler", &defaultHandler },
+                .{ "PendSV_Handler", &defaultHandler },
+                .{ "HardFault_Handler", makeFaultTrampoline(.hardfault) },
+                .{ "MemManage_Handler", makeFaultTrampoline(.memmanage) },
+                .{ "BusFault_Handler", makeFaultTrampoline(.busfault) },
+                .{ "UsageFault_Handler", makeFaultTrampoline(.usagefault) },
+            };
+            for (weak_defaults) |entry| {
+                @export(entry[1], .{ .name = entry[0], .linkage = .weak });
+            }
+
+            for (0..irq_count) |i| {
+                @export(makeIrqStub(@intCast(i)), .{
+                    .name = irqName(i),
+                    .linkage = .weak,
+                });
+            }
+        }
+    };
+    _ = Emitter;
 }

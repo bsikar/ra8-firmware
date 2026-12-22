@@ -592,9 +592,9 @@ pub fn addCrossAppWithExtra(
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     // Bind `app.zig_main`, `vector_table.zig`, and `system_init.zig` into one
     // object via `vector_table.BindStartup` (no `export fn main` / `SystemInit`
-    // linker seam). Remaining boot units (`nmi_exception`, `secure_exception`,
-    // `trustzone_init`) stay standalone objects so strong handlers still beat
-    // `vector_table`'s weak aliases.
+    // linker seam). Weak defaults (`exportWeakHandlers()`) and remaining boot
+    // units (`nmi_exception`, `secure_exception`, `trustzone_init`) stay in
+    // separate objects so strong `@export` handlers always beat weak aliases.
     const boot_units = cross_sources.crossBootZigUnits(b, app);
     var vt_unit: ?[]const u8 = null;
     var sys_unit: ?[]const u8 = null;
@@ -612,6 +612,10 @@ pub fn addCrossAppWithExtra(
         else
             cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize);
         objects.append(b.allocator, main_obj) catch @panic("OOM");
+    }
+    if (fused_boot) {
+        const weak_obj = cross_image_zig.zigWeakVectorsObject(b, app, vt_unit.?, arm_target, app_globals.configuration.zig_optimize);
+        objects.append(b.allocator, weak_obj) catch @panic("OOM");
     }
     for (boot_units) |unit| {
         if (fused_boot and (std.mem.eql(u8, unit, vt_unit.?) or std.mem.eql(u8, unit, sys_unit.?))) continue;
