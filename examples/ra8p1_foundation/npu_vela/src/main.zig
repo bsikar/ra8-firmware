@@ -4,8 +4,11 @@
 //! RA8P1 Ethos-U55 .npub container loader end-to-end.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
-const k_ra8_ok: u16 = 0;
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_no_mem: u16 = 258;
 const k_ra8_npu_region_1: usize = 1;
 const k_ra8_npu_region_2: usize = 2;
@@ -55,32 +58,8 @@ const Ra8NpuArena = extern struct {
     bytes: u32 = 0,
 };
 
-extern fn ra8_cgc_init() callconv(.c) u16;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_npu_init() callconv(.c) u16;
-extern fn ra8_npu_read_id(out_id: *u32) callconv(.c) u16;
 extern fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out_bytes: *u32) callconv(.c) u16;
 extern fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) callconv(.c) u16;
-extern fn ra8_npu_submit(job: *const Ra8NpuJob) callconv(.c) u16;
-extern fn ra8_npu_run() callconv(.c) u16;
-extern fn ra8_npu_wait() callconv(.c) u16;
 
 var s_npu_vela_arena: [k_npu_vela_arena]u8 = @splat(0);
 
@@ -102,8 +81,8 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_npu_vela_baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_npu_vela_baud) != k_ra8_ok) panicHalt();
 }
 
 fn readCmdWord(job: *const Ra8NpuJob, widx: usize) u32 {
@@ -137,15 +116,15 @@ fn runJob(out_job: *Ra8NpuJob) u16 {
     const arena = Ra8NpuArena{ .base = &s_npu_vela_arena, .bytes = k_npu_vela_arena };
     err = ra8_npu_load(&s_addk_fake_data, s_addk_fake_data.len, &arena, out_job);
     if (err != k_ra8_ok) return err;
-    err = ra8_npu_submit(out_job);
+    err = hal.abi.ra8_npu_submit(out_job);
     if (err != k_ra8_ok) return err;
-    err = ra8_npu_run();
+    err = hal.abi.ra8_npu_run();
     if (err != k_ra8_ok) return err;
-    return ra8_npu_wait();
+    return hal.abi.ra8_npu_wait();
 }
 
 fn writeConsole(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn writeHex32(value: u32) void {
@@ -170,7 +149,7 @@ fn emit(id: u32, load_ok: bool, run_ok: bool, check: u32, pass: bool) void {
     writeConsole(" verdict=");
     writeConsole(if (pass) "PASS" else "FAIL");
     writeConsole("\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 pub fn main() void {
@@ -181,8 +160,8 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (ra8_npu_init() == k_ra8_ok) {
-        _ = ra8_npu_read_id(&id);
+    if (hal.abi.ra8_npu_init() == k_ra8_ok) {
+        _ = hal.abi.ra8_npu_read_id(&id);
         @as(*volatile u32, &g_npu_vela_id).* = id;
         var job = Ra8NpuJob{};
         const rc = runJob(&job);

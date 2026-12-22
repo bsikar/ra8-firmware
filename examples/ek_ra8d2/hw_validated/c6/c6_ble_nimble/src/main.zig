@@ -3,22 +3,14 @@
 //!
 //! Apache NimBLE GATT peripheral over ESP32-C6 SPI HCI on EK-RA8D2.
 
+const core_fw = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const console = @import("c6_ble_nimble_console.zig");
 const core = @import("c6_ble_nimble_core.zig");
 
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 const Ra8EspHostedPortCfg = extern struct {
@@ -51,27 +43,12 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) callconv(.c) u16;
 extern fn ra8_esp_hosted_mem_dump(tag: [*:0]const u8) callconv(.c) void;
 extern fn ble_hci_ra8_ble_dispatch() callconv(.c) u16;
 extern fn nimble_port_run() callconv(.c) void;
-inline fn _tx_initialize_kernel_enter() noreturn {
-    const Abi = struct {
-        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-    };
-    Abi._tx_initialize_kernel_enter();
-    while (true) {}
-}
+extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,
@@ -109,9 +86,9 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_c6_ble_nimble_uart_baud };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = k_c6_ble_nimble_uart_baud };
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
     s_cpuclk_hz = bringup_out.cpuclk0_hz;
     s_pclka_hz = bringup_out.pclka_hz;
 }
@@ -215,14 +192,14 @@ fn hostEntry(arg: u32) callconv(.c) void {
     _ = arg;
     console.c6_ble_nimble_console_lock();
     console.c6_ble_nimble_puts("c6_nimble: port_init=");
-    console.c6_ble_nimble_puts(ra8_err_to_str(s_init_err));
+    console.c6_ble_nimble_puts(core_fw.errToStr(s_init_err));
     console.c6_ble_nimble_puts("\r\n");
     console.c6_ble_nimble_console_unlock();
     if (s_init_err != k_ra8_ok) {
         console.c6_ble_nimble_puts("c6_nimble: FAIL port init failed\r\n");
         return;
     }
-    ra8_delay_ms(k_c6_ble_nimble_boot_wait_ms);
+    core_fw.time.delayMs(k_c6_ble_nimble_boot_wait_ms);
     var lcfg = core.C6BleNimbleLinkCfg{
         .link = &s_link,
         .arena = &s_arena,
@@ -237,7 +214,7 @@ fn hostEntry(arg: u32) callconv(.c) void {
         core.c6_ble_nimble_get_state(&st);
         const fail_err = if (!st.link_opened) st.open_err else if (!st.ready_ok) st.ready_err else st.ble_err;
         console.c6_ble_nimble_puts("c6_nimble: FAIL transport setup err=");
-        console.c6_ble_nimble_puts(ra8_err_to_str(fail_err));
+        console.c6_ble_nimble_puts(core_fw.errToStr(fail_err));
         console.c6_ble_nimble_puts("\r\n");
         return;
     }
@@ -290,7 +267,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     console.c6_ble_nimble_print_banner(s_cpuclk_hz, s_pclka_hz);
     console.c6_ble_nimble_puts("c6_nimble: entering ThreadX\r\n");
     _tx_initialize_kernel_enter();

@@ -3,6 +3,8 @@
 //!
 //! Bounded console formatters for the HAL Wi-Fi join application.
 
+const board = @import("ra8_board");
+
 pub const Ra8WifiMac = extern struct {
     octet: [6]u8 = @splat(0),
 };
@@ -15,18 +17,11 @@ const k_wifi_hal_hex_digits: usize = 8;
 const k_ra8_c6link_frame_bytes: u32 = 1600;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-
 pub export fn wifi_hal_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;
     var len: usize = 0;
     while (len < k_wifi_hal_str_max and t[len] != 0) : (len += 1) {}
-    _ = ra8_board_uart_console_write(t, len);
+    _ = board.console.write(t[0..len]);
 }
 
 pub export fn wifi_hal_put_u32(value: u32) callconv(.c) void {
@@ -43,7 +38,7 @@ pub export fn wifi_hal_put_u32(value: u32) callconv(.c) void {
     for (0..count) |i| {
         out[i] = digits[count - 1 - i];
     }
-    _ = ra8_board_uart_console_write(&out, count);
+    _ = board.console.write(out[0..count]);
 }
 
 pub export fn wifi_hal_put_i32(value: i32) callconv(.c) void {
@@ -64,7 +59,7 @@ pub export fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) voi
         const ch = t[i];
         out[i] = if (ch >= 0x20 and ch <= 0x7E) ch else '.';
     }
-    _ = ra8_board_uart_console_write(&out, capped);
+    _ = board.console.write(out[0..capped]);
 }
 
 pub export fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
@@ -75,7 +70,7 @@ pub export fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
         const nibble: u8 = @intCast((value >> shift) & 0x0F);
         out[i] = if (nibble < 10) '0' + nibble else 'a' + (nibble - 10);
     }
-    _ = ra8_board_uart_console_write(&out, digits);
+    _ = board.console.write(out[0..digits]);
 }
 
 pub export fn wifi_hal_put_ip(ip: u32) callconv(.c) void {

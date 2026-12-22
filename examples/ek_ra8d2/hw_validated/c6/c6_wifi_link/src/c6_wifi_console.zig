@@ -3,6 +3,8 @@
 //!
 //! Bounded console formatters for the fw_c6link bring-up application.
 
+const board = @import("ra8_board");
+
 pub const Ra8C6linkMac = extern struct {
     octet: [6]u8 = @splat(0),
 };
@@ -39,18 +41,11 @@ const k_c6_wifi_ascii_low: u8 = 0x20;
 const k_c6_wifi_ascii_high: u8 = 0x7E;
 const k_c6_wifi_ascii_sub: u8 = '.';
 
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-
 pub export fn c6_wifi_puts(text: ?[*:0]const u8) callconv(.c) void {
     const ptr = text orelse return;
     var len: usize = 0;
     while (len < k_c6_wifi_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = ra8_board_uart_console_write(ptr, len);
+    _ = board.console.write(ptr[0..len]);
 }
 
 pub export fn c6_wifi_put_u32(value: u32) callconv(.c) void {
@@ -65,7 +60,7 @@ pub export fn c6_wifi_put_u32(value: u32) callconv(.c) void {
     }
     var out: [k_c6_wifi_dec_digits]u8 = @splat(0);
     for (0..count) |i| out[i] = digits[count - 1 - i];
-    _ = ra8_board_uart_console_write(&out, count);
+    _ = board.console.write(out[0..count]);
 }
 
 pub export fn c6_wifi_put_i32(value: i32) callconv(.c) void {
@@ -86,7 +81,7 @@ pub export fn c6_wifi_put_hex(value: u32, digits: u8) callconv(.c) void {
         const nib: u8 = @intCast((value >> shift) & k_c6_wifi_hex_mask);
         out[i] = if (nib < k_c6_wifi_hex_alpha) '0' + nib else 'a' + (nib - k_c6_wifi_hex_alpha);
     }
-    _ = ra8_board_uart_console_write(&out, digits);
+    _ = board.console.write(out[0..digits]);
 }
 
 pub export fn c6_wifi_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
@@ -98,7 +93,7 @@ pub export fn c6_wifi_put_text(text: ?[*]const u8, len: usize) callconv(.c) void
         const b = ptr[i];
         out[i] = if (b >= k_c6_wifi_ascii_low and b <= k_c6_wifi_ascii_high) b else k_c6_wifi_ascii_sub;
     }
-    _ = ra8_board_uart_console_write(&out, take);
+    _ = board.console.write(out[0..take]);
 }
 
 pub export fn c6_wifi_put_mac(mac: ?*const Ra8C6linkMac) callconv(.c) void {

@@ -7,6 +7,10 @@
 //! while converting BT.601 YCbCr to RGB888, then uses the repository's
 //! baseline software JPEG encoder. CEU, RGB, and JPEG buffers live in SDRAM.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_null_ptr: u16 = 0x504;
 
@@ -183,45 +187,15 @@ const Ra8CameraCodecJpegSwState = extern struct {
     cfg: Ra8CameraCodecJpegSwCfg = .{},
 };
 
-inline fn ra8_board_camera_i2c_ops(out: *Ra8I2cBusOps) u16 {
-    const Abi = struct {
-        extern fn ra8_board_camera_i2c_ops(out: *Ra8I2cBusOps) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_camera_i2c_ops(out));
+fn cameraDelayMs(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void {
+    board.camera.delayMs(ctx, milliseconds);
 }
-extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
-inline fn ra8_board_camera_xclk_start(frequency_hz: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_camera_xclk_start(frequency_hz));
-}
-inline fn ra8_board_camera_select_parallel() u16 {
-    const Abi = struct {
-        extern fn ra8_board_camera_select_parallel() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_camera_select_parallel());
-}
-inline fn ra8_board_camera_reset() u16 {
-    const Abi = struct {
-        extern fn ra8_board_camera_reset() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_camera_reset());
-}
-inline fn ra8_board_camera_route_parallel_pins() u16 {
-    const Abi = struct {
-        extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_camera_route_parallel_pins());
-}
+
 extern fn fw_ov5640_bind_i2c(dev: *Ra8Ov5640, ctx: *Ra8Ov5640I2cCtx, ops: *const Ra8I2cBusOps, delay_ms: ?DelayFn) callconv(.c) u16;
-extern fn fw_camera_ov5640_open(source: *Ra8CameraSource, state: *Ra8CameraSourceCeuState, sensor: *Ra8Ov5640, mode: u8, cfg: *const Ra8CameraSourceCeuCfg) callconv(.c) u16;
 extern fn fw_camera_source_capture(source: *Ra8CameraSource, buffer: *const Ra8CameraBuffer, out_frame: *Ra8CameraFrame) callconv(.c) u16;
 extern fn fw_camera_source_ceu_get_last_events(state: *const Ra8CameraSourceCeuState, out_events: *u32) callconv(.c) u16;
 extern fn fw_camera_codec_jpeg_sw_init(codec: *Ra8CameraCodec, state: *Ra8CameraCodecJpegSwState, cfg: *const Ra8CameraCodecJpegSwCfg) callconv(.c) u16;
 extern fn fw_camera_codec_encode(codec: *Ra8CameraCodec, input: *const Ra8CameraFrame, output: *const Ra8CameraBuffer, out_frame: *Ra8CameraFrame) callconv(.c) u16;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_time_ms() callconv(.c) u32;
 extern fn c6_cam_puts(text: [*:0]const u8) callconv(.c) void;
 extern fn c6_cam_put_u32(value: u32) callconv(.c) void;
 
@@ -238,9 +212,9 @@ var s_codec_state: Ra8CameraCodecJpegSwState = .{};
 
 fn bindSensor() u16 {
     var ops: Ra8I2cBusOps = .{};
-    const ops_err = ra8_board_camera_i2c_ops(&ops);
+    const ops_err = board.camera.i2cOps(&ops);
     if (ops_err != k_ra8_ok) return ops_err;
-    return fw_ov5640_bind_i2c(&s_camera_sensor, &s_c6_cam_sensor_i2c, &ops, ra8_board_camera_delay_ms);
+    return fw_ov5640_bind_i2c(&s_camera_sensor, &s_c6_cam_sensor_i2c, &ops, cameraDelayMs);
 }
 
 fn sourceConfig() Ra8CameraSourceCeuCfg {
@@ -291,20 +265,20 @@ fn sourceConfig() Ra8CameraSourceCeuCfg {
 }
 
 pub export fn c6_cam_camera_init() callconv(.c) u16 {
-    var err = ra8_board_camera_xclk_start(k_sw_cam_xclk_hz);
+    var err = board.camera.xclkStart(k_sw_cam_xclk_hz);
     if (err != k_ra8_ok) return err;
-    err = ra8_board_camera_select_parallel();
+    err = board.camera.selectParallel();
     if (err != k_ra8_ok) return err;
-    ra8_delay_ms(k_sw_cam_mode_settle_ms);
-    err = ra8_board_camera_reset();
+    core.time.delayMs(k_sw_cam_mode_settle_ms);
+    err = board.camera.reset();
     if (err != k_ra8_ok) return err;
     err = bindSensor();
     if (err != k_ra8_ok) return err;
 
     const source_cfg = sourceConfig();
-    err = fw_camera_ov5640_open(&s_source, &s_source_state, &s_camera_sensor, k_ra8_ov5640_mode_vga_uyvy, &source_cfg);
+    err = hal.abi.fw_camera_ov5640_open(&s_source, &s_source_state, &s_camera_sensor, k_ra8_ov5640_mode_vga_uyvy, &source_cfg);
     if (err != k_ra8_ok) return err;
-    err = ra8_board_camera_route_parallel_pins();
+    err = board.camera.routeParallelPins();
     if (err != k_ra8_ok) return err;
 
     const codec_cfg = Ra8CameraCodecJpegSwCfg{
@@ -330,7 +304,7 @@ pub export fn c6_cam_camera_capture_jpeg(
     out_len.* = 0;
     timing.* = .{};
 
-    const capture_start = ra8_time_ms();
+    const capture_start = core.time.ms();
     timing.timestamp_ms = capture_start;
 
     const capture_buffer = Ra8CameraBuffer{
@@ -339,7 +313,7 @@ pub export fn c6_cam_camera_capture_jpeg(
     };
     var captured: Ra8CameraFrame = .{};
     var err = fw_camera_source_capture(&s_source, &capture_buffer, &captured);
-    const capture_end = ra8_time_ms();
+    const capture_end = core.time.ms();
     timing.capture_ms = capture_end -% capture_start;
     if (err != k_ra8_ok) return err;
 
@@ -349,7 +323,7 @@ pub export fn c6_cam_camera_capture_jpeg(
     };
     var encoded: Ra8CameraFrame = .{};
     err = fw_camera_codec_encode(&s_codec, &captured, &encoded_buffer, &encoded);
-    timing.encode_ms = ra8_time_ms() -% capture_end;
+    timing.encode_ms = core.time.ms() -% capture_end;
     if (err != k_ra8_ok) return err;
 
     out_ptr.* = encoded.data;

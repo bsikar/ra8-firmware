@@ -4,6 +4,9 @@
 //! Bring the esp-hosted RA8 port up against the ESP32-C6 over SPI.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const con = @import("c6_hosted_console.zig");
 const rep = @import("c6_hosted_report.zig");
 const frm = @import("c6_hosted_frame.zig");
@@ -12,17 +15,6 @@ pub const panic = std.debug.no_panic;
 
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 const Ra8EspHostedPortCfg = extern struct {
@@ -48,15 +40,6 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_set_event_cb(cb: *const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_port_is_ready() callconv(.c) bool;
@@ -89,9 +72,9 @@ fn c6HostedPanicHalt() noreturn {
 }
 
 fn c6HostedSetupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_c6_hosted_uart_baud };
-    var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) c6HostedPanicHalt();
+    const cfg = board.bringup.Cfg{ .console_baud = k_c6_hosted_uart_baud };
+    var out = board.bringup.Rates{};
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6HostedPanicHalt();
     s_c6_hosted_cpuclk_hz = out.cpuclk0_hz;
     s_c6_hosted_pclka_hz = out.pclka_hz;
 }
@@ -117,13 +100,13 @@ fn c6HostedHeartbeat() noreturn {
 fn c6HostedWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_hosted_puts("c6_hosted_init: port_init=");
-    con.c6_hosted_puts(ra8_err_to_str(s_c6_hosted_init_err));
+    con.c6_hosted_puts(core.errToStr(s_c6_hosted_init_err));
     con.c6_hosted_puts("\r\n");
     if (s_c6_hosted_init_err != k_ra8_ok) {
         con.c6_hosted_puts("c6_hosted_init: FAIL port init failed -- no transaction attempted\r\n");
         c6HostedHeartbeat();
     }
-    ra8_delay_ms(k_c6_hosted_boot_wait_ms);
+    core.time.delayMs(k_c6_hosted_boot_wait_ms);
     rep.c6_hosted_report_sideband();
     frm.c6_hosted_run_transaction();
     ra8_esp_hosted_mem_dump("c6_hosted_init");
@@ -161,7 +144,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 
 pub fn main() void {
     c6HostedSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     rep.c6_hosted_print_banner(s_c6_hosted_cpuclk_hz, s_c6_hosted_pclka_hz);
     rep.c6_hosted_print_pin_map();
     con.c6_hosted_puts("c6_hosted_init: entering ThreadX; port init runs from tx_application_define\r\n");

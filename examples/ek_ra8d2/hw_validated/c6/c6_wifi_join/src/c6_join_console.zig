@@ -3,6 +3,8 @@
 //!
 //! Bounded console formatters for the C6 Wi-Fi join application.
 
+const board = @import("ra8_board");
+
 pub const Ra8C6linkMac = extern struct {
     octet: [6]u8 = @splat(0),
 };
@@ -23,18 +25,11 @@ pub const k_c6_join_hex_byte: u8 = 2;
 const k_c6_join_ip_shifts = [4]u5{ 24, 16, 8, 0 };
 const k_c6_join_ip_mask: u32 = 0xFF;
 
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-
 pub export fn c6_join_puts(text: ?[*:0]const u8) callconv(.c) void {
     const ptr = text orelse return;
     var len: usize = 0;
     while (len < k_c6_join_str_max and ptr[len] != 0) : (len += 1) {}
-    _ = ra8_board_uart_console_write(ptr, len);
+    _ = board.console.write(ptr[0..len]);
 }
 
 pub export fn c6_join_put_u32(value: u32) callconv(.c) void {
@@ -49,7 +44,7 @@ pub export fn c6_join_put_u32(value: u32) callconv(.c) void {
     }
     var out: [k_c6_join_dec_digits]u8 = @splat(0);
     for (0..count) |i| out[i] = digits[count - 1 - i];
-    _ = ra8_board_uart_console_write(&out, count);
+    _ = board.console.write(out[0..count]);
 }
 
 pub export fn c6_join_put_hex(value: u32, digits: u8) callconv(.c) void {
@@ -61,7 +56,7 @@ pub export fn c6_join_put_hex(value: u32, digits: u8) callconv(.c) void {
         const nib: u8 = @intCast((value >> shift) & k_c6_join_hex_mask);
         out[i] = if (nib < k_c6_join_hex_alpha) '0' + nib else 'a' + (nib - k_c6_join_hex_alpha);
     }
-    _ = ra8_board_uart_console_write(&out, digits);
+    _ = board.console.write(out[0..digits]);
 }
 
 pub export fn c6_join_put_ip(ip: u32) callconv(.c) void {

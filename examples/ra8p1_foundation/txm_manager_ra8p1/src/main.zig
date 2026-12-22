@@ -14,6 +14,9 @@
 //! Zig throughout, so no CMakeLists.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const backend = @import("backend.zig");
 const rtos = @import("fw_rtos");
 const module = @import("module.zig");
@@ -47,20 +50,6 @@ const App = struct {
 /// `.txm_module` in MRAM, set by this app's linker_append.ld.
 extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_txm_module_end: u8;
-
-inline fn ra8_cgc_init() c_int {
-    const Abi = struct {
-        extern fn ra8_cgc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_init());
-}
-inline fn ra8_board_uart_console_init(baud_rate: u32) c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud_rate: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud_rate));
-}
-extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {
     var line: [64]u8 = undefined;
@@ -114,10 +103,10 @@ fn park() noreturn {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != 0) park();
-    _ = ra8_board_uart_console_init(baud);
+    if (hal.abi.ra8_cgc_init() != core.err.ok) park();
+    _ = board.console.init(baud);
     var cpu_hz: u32 = 1_000_000_000;
-    if (ra8_cgc_get_clock_hz(0, &cpu_hz) != 0 or cpu_hz == 0) cpu_hz = 1_000_000_000;
+    if (hal.abi.ra8_cgc_get_clock_hz(0, &cpu_hz) != core.err.ok or cpu_hz == 0) cpu_hz = 1_000_000_000;
     loaded = admit();
     module.init() catch park();
     _ = module.kernel.createThread(.{

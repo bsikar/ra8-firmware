@@ -15,6 +15,7 @@
 //! evidence.
 
 const std = @import("std");
+const board = @import("ra8_board");
 /// The resident image's whole fw_app surface, bound once (the two
 /// internal roots import each other's files).
 const app_api = @import("app_resident").api;
@@ -57,18 +58,6 @@ var start_tick: u32 = 0;
 
 var ctx_token: u8 = 0;
 
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
 fn noopSleep(_: u32) void {}
 fn zeroTicks() u32 {
     return 0;
@@ -82,8 +71,8 @@ pub fn setOsOps(s: *const fn (u32) void, tf: *const fn () u32) void {
 
 /// One console line, the shell's evidence.
 pub fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(line);
+    _ = board.console.flush();
 }
 
 /// Names the module the app admitted, before the manager loads it.
