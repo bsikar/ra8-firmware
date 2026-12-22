@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_flash_poison_out: u32 = 0xFFFFFFFF;
 const k_arc_page_arccs: usize = 0x02E17000;

@@ -15,22 +15,22 @@ pub fn createHalMocksApiModuleWithFwCore(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     fw_core_mod: *std.Build.Module,
+    ra8_regs_mod: *std.Build.Module,
 ) *std.Build.Module {
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     host_common_mod.addImport("fw_core", fw_core_mod);
-    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
     const common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/hal_mocks_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     common_mod.addImport("fw_core", fw_core_mod);
-    common_mod.addImport("soc_ra8", soc_ra8_mod);
+    common_mod.addImport("ra8_regs", ra8_regs_mod);
     common_mod.addImport("host_common_api", host_common_mod);
     return common_mod;
 }
@@ -44,7 +44,11 @@ pub fn createHalMocksApiModule(
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    return createHalMocksApiModuleWithFwCore(b, target, optimize, fw_core_mod);
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
+    return createHalMocksApiModuleWithFwCore(b, target, optimize, fw_core_mod, ra8_regs_mod);
 }
 
 fn mocksSrcApiModule(
@@ -54,7 +58,10 @@ fn mocksSrcApiModule(
     c6proto: workspace.Package,
 ) *std.Build.Module {
     const common_mod = createHalMocksApiModule(b, target, optimize);
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
     const rpc_types_mod = c6proto.module("rpc_types");
     const compat_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_src_api.zig"),
@@ -62,7 +69,7 @@ fn mocksSrcApiModule(
         .optimize = optimize,
     });
     compat_mod.addImport("hal_mocks_api", common_mod);
-    compat_mod.addImport("soc_ra8", soc_ra8_mod);
+    compat_mod.addImport("ra8_regs", ra8_regs_mod);
     compat_mod.addImport("rpc_types", rpc_types_mod);
     return compat_mod;
 }
@@ -201,14 +208,17 @@ fn supportApiModule(
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     host_common_mod.addImport("fw_core", fw_core_mod);
-    host_common_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const compat_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/support_api.zig"),

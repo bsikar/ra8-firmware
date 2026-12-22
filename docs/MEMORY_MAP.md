@@ -9,7 +9,7 @@ population is from the EK-RA8D2 v1 User's Manual (R20UT5523EG0101 Rev
 This document only lists addresses that are actually referenced by code
 in this tree (the shared RA8D2 board map at
 `libs/ra8_board_ek_ra8d2/ld/linker_script.ld`
-and the base addresses under `libs/ra8_soc/src/*.zig`).
+and the base addresses under `libs/ra8_hal/src/regs/*.zig`).
 Anything not grounded in the codebase is intentionally omitted.
 
 ## 1. System memory regions
@@ -18,13 +18,13 @@ Anything not grounded in the codebase is intentionally omitted.
 |---------------|--------------|-----------------|----------------------------------------------|------------------------------------------|
 | ITCM          | `0x00000000` | 64 KiB          | Cortex-M85 instruction tightly-coupled mem   | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`ITCM`) |
 | MRAM (code)   | `0x02000000` | 1 MiB           | Non-volatile code + rodata + vectors + OFS   | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`MRAM`) |
-| Factory cal   | `0x02C1EDA0` | (TSN cal block) | TSN factory-calibration data window          | `libs/ra8_soc/src/tsn.zig`      |
+| Factory cal   | `0x02C1EDA0` | (TSN cal block) | TSN factory-calibration data window          | `libs/ra8_hal/src/regs/tsn.zig`      |
 | DTCM          | `0x20000000` | 64 KiB          | Cortex-M85 data tightly-coupled mem          | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`DTCM`) |
 | SRAM (ECC)    | `0x22000000` | 1664 KiB        | Main SRAM, ECC-protected, secure alias       | `libs/ra8_target_model/src/`; `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SRAM`, the low 1024 KiB less the 256-byte NOINIT carve-out) |
 | SRAM NS alias | `0x22100000` | 640 KiB         | Non-secure single-image alias of SRAM        | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_SRAM`) |
 | MRAM NS alias | `0x02080000` | 512 KiB         | Non-secure single-image alias of MRAM        | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`NS_MRAM`) |
 | External SDRAM| `0x68000000` | 64 MiB on EK    | Driven by SDRAMC, EK-RA8D2 v1 populates 64MB | `libs/ra8_board_ek_ra8d2/ld/linker_script.ld` (`SDRAM`) |
-| System ctrl   | `0xE000ED90` | (MPU/SCS)       | Cortex-M85 MPU control (core MPU)            | `libs/ra8_soc/src/mpu.zig`      |
+| System ctrl   | `0xE000ED90` | (MPU/SCS)       | Cortex-M85 MPU control (core MPU)            | `libs/ra8_hal/src/regs/mpu.zig`      |
 
 Notes on the core memory layout:
 
@@ -33,7 +33,7 @@ Notes on the core memory layout:
   `MRAM` and `NS_MRAM` regions for the single-image TrustZone build.
 - SRAM is mapped at the secure alias `0x22000000` (also exposed via the
   data alias enum `k_ra8_sram_data_base_addr = 0x22000000` in
-  `libs/ra8_soc/src/sram.zig`). The non-secure alias is at
+  `libs/ra8_hal/src/regs/sram.zig`). The non-secure alias is at
   `0x22100000`. The part carries 1664 KiB of system SRAM
   (`k_ra8_mem_sram_size = 0x001A0000`); the board map claims only the
   low 1024 KiB, and carves the top 256 bytes of that off into the
@@ -49,13 +49,13 @@ Notes on the core memory layout:
   names the populated part at CS0 (`k_ra8_board_xspi_flash_base` in
   `libs/ra8_board_ek_ra8d2/src/`). The xSPI
   register windows (`0x40268000` / `0x40268400`) are separate and live in
-  `libs/ra8_soc/src/ospi.zig`.
+  `libs/ra8_hal/src/regs/ospi.zig`.
 
-## 2. Peripheral base addresses (cited from `libs/ra8_soc/src/`)
+## 2. Peripheral base addresses (cited from `libs/ra8_hal/src/regs/`)
 
 Every value below is a verbatim copy of a typed enum
 `k_ra8_<peripheral>_base_addr` declared in
-`libs/ra8_soc/src/<peripheral>.zig`. The "HAL driver" column is
+`libs/ra8_hal/src/regs/<peripheral>.zig`. The "HAL driver" column is
 the corresponding driver source under `libs/ra8_hal/src/`.
 
 ### 2.1 Bus / system / DMA

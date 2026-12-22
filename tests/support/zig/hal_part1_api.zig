@@ -8,7 +8,7 @@
 //! MIPI_CSI, and MIPI_DSI.
 
 pub const common = @import("hal_mocks_api");
-pub const soc = @import("soc_ra8");
+pub const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -294,7 +294,7 @@ pub const k_ra8_core_dcb_base_addr = common.k_ra8_core_dcb_base_addr;
 pub const k_ra8_core_scs_ns_base_addr = common.k_ra8_core_scs_ns_base_addr;
 pub const k_ra8_core_scb_ns_base_addr = common.k_ra8_core_scb_ns_base_addr;
 
-// ---- Re-exports from soc_ra8 ----------------------------------------------
+// ---- Re-exports from ra8_regs ----------------------------------------------
 
 // soc.adc_b
 pub const k_ra8_adc_avg_16x = soc.adc_b.k_ra8_adc_avg_16x;
@@ -432,7 +432,7 @@ pub const ra8_dmac = soc.dmac.ra8_dmac;
 pub const k_ra8_elc_event_none = soc.elc.k_ra8_elc_event_none;
 pub const k_ra8_elc_event_ulpt0_ulpti = soc.elc.k_ra8_elc_event_ulpt0_ulpti;
 
-// soc.fuelgauge_max17048
+// soc.fuelgauge_max17048 (libs/ra8_hal/src/ext/fuelgauge_max17048.zig)
 pub const k_ra8_fuelgauge_max17048_addr_7b = soc.fuelgauge_max17048.k_ra8_fuelgauge_max17048_addr_7b;
 pub const k_ra8_fuelgauge_max17048_reg_bytes = soc.fuelgauge_max17048.k_ra8_fuelgauge_max17048_reg_bytes;
 pub const k_ra8_fuelgauge_max17048_reg_crate = soc.fuelgauge_max17048.k_ra8_fuelgauge_max17048_reg_crate;

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const usb_ext = @import("ra8_hal_ext").usb_ext(c);
 
 const k_t_cfifo_word_a: u16 = 0xCAFE;

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_flash_cfg_mrefreq_mhz: u8 = 0xFF;
 const k_flash_stamp_mrcps: u8 = 0x21;

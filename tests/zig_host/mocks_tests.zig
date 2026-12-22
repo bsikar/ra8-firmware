@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
@@ -233,15 +232,15 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const mocks_p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     mocks_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    mocks_p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    mocks_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const mocks_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
@@ -249,7 +248,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         .optimize = ctx.c_optimize,
     });
     mocks_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    mocks_p2_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    mocks_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
@@ -272,7 +271,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         });
         test_mod.addImport("mocks_part1_api", mocks_p1_api_mod);
         test_mod.addImport("mocks_part2_api", mocks_p2_api_mod);
-        test_mod.addImport("soc_ra8", soc_ra8_mod);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("ra8_io", ctx.bundle.zig_archives.ra8_io.root_module);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 

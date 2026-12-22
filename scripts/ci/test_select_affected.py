@@ -124,7 +124,6 @@ class SyntheticGraphTests(unittest.TestCase):
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
             "libs/fw_arch_armv8m/src/startup.zig",
-            "libs/ra8_soc/inc/ra8.h",
             "libs/ra8_posix/src/host.zig",
             "config/tx_user.h",
             "build.zig",

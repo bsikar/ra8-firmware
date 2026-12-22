@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -62,14 +61,14 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const host_hal_mocks_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_hal_mocks_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_hal_mocks_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_hal_mocks_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const usb_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/usb_api.zig"),
@@ -78,7 +77,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     });
     usb_api_mod.addImport("host_common_api", host_hal_mocks_mod);
     usb_api_mod.addImport("ra8_hal", ctx.bundle.zig_archives.ra8_hal_mod);
-    usb_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    usb_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
@@ -98,7 +97,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
         test_mod.addImport("usb_api", usb_api_mod);
-        test_mod.addImport("soc_ra8", soc_ra8_mod);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{

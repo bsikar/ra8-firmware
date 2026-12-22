@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_drw_probe_irqctl: u16 = 0xABCD;
 const k_drw_probe_perfcount2: u32 = 0xCAFEBABE;

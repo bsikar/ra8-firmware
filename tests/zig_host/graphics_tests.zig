@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -54,14 +53,14 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const graphics_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/graphics_api.zig"),
@@ -69,7 +68,7 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         .optimize = ctx.c_optimize,
     });
     graphics_api_mod.addImport("host_common_api", host_common_api_mod);
-    graphics_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    graphics_api_mod.addImport("ra8_regs", ra8_regs_mod);
     graphics_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
     graphics_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 

@@ -79,20 +79,20 @@ pub const fuzz_specs = [_]FuzzTestSpec{
 };
 
 const SharedMods = struct {
-    soc_ra8: *std.Build.Module,
+    ra8_regs: *std.Build.Module,
     fuzz_bench_api: *std.Build.Module,
     fuzz_corpus: *std.Build.Module,
 };
 
 fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods {
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     host_common_api_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);
-    host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    host_common_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const fuzz_bench_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/fuzz_bench_api.zig"),
@@ -109,7 +109,7 @@ fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods 
     });
 
     return .{
-        .soc_ra8 = soc_ra8_mod,
+        .ra8_regs = ra8_regs_mod,
         .fuzz_bench_api = fuzz_bench_api_mod,
         .fuzz_corpus = fuzz_corpus_mod,
     };
@@ -245,7 +245,7 @@ fn wireOneSpec(
         .sanitize_c = .off,
     });
     test_mod.addImport("fuzz_bench_api", shared.fuzz_bench_api);
-    test_mod.addImport("soc_ra8", shared.soc_ra8);
+    test_mod.addImport("ra8_regs", shared.ra8_regs);
     if (std.mem.eql(u8, spec.name, "fuzz_ra8_stbtt")) {
         test_mod.addAnonymousImport("crash_glyf_oob", .{
             .root_source_file = repo.path(b, "fuzz/corpus/fuzz_ra8_stbtt/crash-3c1c53513113a34cbe60414887e1632540bade93"),

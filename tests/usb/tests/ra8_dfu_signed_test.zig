@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_t_dfu_stride: u8 = 7;
 const k_t_tamper_body_mask: u8 = 0xA5;

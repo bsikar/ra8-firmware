@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the bounded wait-flag primitives (`ra8_soc.hw_err`).
+//! Unit tests for the bounded wait-flag primitives (`ra8_regs.hw_err`).
 
 const std = @import("std");
 const c = @import("hal_part1_api");

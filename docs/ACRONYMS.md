@@ -6,7 +6,7 @@ under `libs/ra8_hal/src/` that implements the peripheral (when
 applicable). Entries are grouped by category for browsing.
 
 Acronym scope: only acronyms that actually appear in
-`libs/ra8_soc/src/`, `libs/ra8_hal/src/`, or `examples/` source. Where an
+`libs/ra8_hal/src/regs/`, `libs/ra8_hal/src/`, or `examples/` source. Where an
 acronym means different things in different vendors' docs, the
 expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
@@ -175,7 +175,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | FPU   | Floating-Point Unit (Cortex-M85 single+double precision)  | (toolchain flags) |
 | MVE   | M-profile Vector Extension (a.k.a. Helium)                | (toolchain flags) |
 | Helium| ARM marketing name for MVE                                | (toolchain flags) |
-| SAU   | Security Attribution Unit (TrustZone partitioning)        | `libs/ra8_soc/boot/trustzone_init.zig` (or per-app `trustzone_init.zig`) |
+| SAU   | Security Attribution Unit (TrustZone partitioning)        | `libs/ra8_hal/src/boot/trustzone_init.zig` (or per-app `trustzone_init.zig`) |
 | NSC   | Non-Secure Callable (TrustZone veneers)                   | `libs/ra8_nsc/` |
 
 ## 11. Touch and sensors

@@ -106,8 +106,9 @@ pub fn build(b: *std.Build) void {
 
     const fw_core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
     const fw_fs_mod = b.dependency("fw_fs", .{ .target = target, .optimize = optimize }).module("fw_fs");
-    const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const soc_ra8_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
+    const ra8_hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
+    const ra8_hal_mod = ra8_hal_dep.module("ra8_hal");
+    const ra8_regs_mod = ra8_hal_dep.module("ra8_regs");
 
     const fs_mod = b.createModule(.{
         .root_source_file = b.path("src/lx_fs_backend.zig"),
@@ -134,7 +135,7 @@ pub fn build(b: *std.Build) void {
     });
     xspi_drv_mod.addImport("fw_core", fw_core_mod);
     xspi_drv_mod.addImport("ra8_hal", ra8_hal_mod);
-    xspi_drv_mod.addImport("soc_ra8", soc_ra8_mod);
+    xspi_drv_mod.addImport("ra8_regs", ra8_regs_mod);
     const xspi_drv_obj = b.addObject(.{
         .name = "ra8_lx_nor_driver_ra8_xspi_check",
         .root_module = xspi_drv_mod,

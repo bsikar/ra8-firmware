@@ -6,7 +6,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_t_got_unset: u16 = 0xFFFF;
 const k_test_paud_iso_out_bit: u16 = 0x0004;

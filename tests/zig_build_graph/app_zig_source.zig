@@ -39,7 +39,7 @@ fn addPureZigImports(
     if (std.mem.endsWith(u8, source, "ux_dcd_ra8_usb.zig")) {
         module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
         module.addImport("ra8_hal", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_hal"));
-        module.addImport("soc_ra8", workspace.dependency(b, "soc_ra8", dep_args).module("soc_ra8"));
+        module.addImport("ra8_regs", workspace.dependency(b, "ra8_hal", dep_args).module("ra8_regs"));
         module.addImport("ra8_usb_pal", workspace.dependency(b, "ra8_usb_pal", dep_args).module("ra8_usb_pal"));
         module.addImport("usb_types", workspace.dependency(b, "ra8_usb_core", dep_args).module("usb_types"));
         const opts = b.addOptions();

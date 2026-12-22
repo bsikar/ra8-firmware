@@ -5,7 +5,7 @@
 //! `libs/ra8_c6proto`'s `ra8_esp_hosted_*` port modules. Contains zero `export`s.
 
 const err_mod = @import("err");
-const soc_ra8 = @import("soc_ra8");
+const ra8_regs = @import("ra8_regs");
 pub const va = @import("esp_hosted_valist.zig");
 
 pub const ra8_err_t = err_mod.ra8_err_t;
@@ -22,11 +22,11 @@ pub const k_ra8_err_rtos_error = err_mod.k_ra8_err_rtos_error;
 pub const k_ra8_err_spi_error = err_mod.k_ra8_err_spi_error;
 pub const k_ra8_err_null_ptr = err_mod.k_ra8_err_null_ptr;
 
-pub const k_ra8_icu_irqmd_falling = soc_ra8.icu.k_ra8_icu_irqmd_falling;
-pub const k_ra8_icu_irqmd_rising = soc_ra8.icu.k_ra8_icu_irqmd_rising;
-pub const k_ra8_icu_irqmd_both = soc_ra8.icu.k_ra8_icu_irqmd_both;
-pub const k_ra8_icu_irqmd_low = soc_ra8.icu.k_ra8_icu_irqmd_low;
-pub const k_ra8_icu_fclksel_pclkb = soc_ra8.icu.k_ra8_icu_fclksel_pclkb;
+pub const k_ra8_icu_irqmd_falling = ra8_regs.icu.k_ra8_icu_irqmd_falling;
+pub const k_ra8_icu_irqmd_rising = ra8_regs.icu.k_ra8_icu_irqmd_rising;
+pub const k_ra8_icu_irqmd_both = ra8_regs.icu.k_ra8_icu_irqmd_both;
+pub const k_ra8_icu_irqmd_low = ra8_regs.icu.k_ra8_icu_irqmd_low;
+pub const k_ra8_icu_fclksel_pclkb = ra8_regs.icu.k_ra8_icu_fclksel_pclkb;
 
 pub const ra8_port_pin_t = u16;
 pub const ra8_level_t = u8;

@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
 const k_flash_probe_end: u32 = 64;

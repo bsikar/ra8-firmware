@@ -10,7 +10,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_bringup_oscsf_all_ready: u8 = 0xFF;
 const k_bringup_console_baud: u32 = 115200;

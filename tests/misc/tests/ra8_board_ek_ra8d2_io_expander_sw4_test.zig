@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_u15_riic_channel: u8 = 1;
 const k_test_u15_sw4_probe_byte: u8 = 0x5A;

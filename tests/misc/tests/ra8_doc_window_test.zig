@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const hal = @import("ra8_hal");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_doc_wt_lower: u16 = 0x1000;
 const k_doc_wt_upper: u16 = 0x2000;

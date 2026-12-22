@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_periph_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_t_byte_unset: u8 = 0xFF;
 const k_t_marker_seed: i32 = 42;

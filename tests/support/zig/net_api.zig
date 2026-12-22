@@ -3,10 +3,10 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/net/tests/*_test.zig`,
 //! replacing C header imports (`translate_c`) with canonical `fw_core` /
-//! `soc_ra8` / `host_common_api` bindings and exact C-ABI declarations.
+//! `ra8_regs` / `host_common_api` bindings and exact C-ABI declarations.
 
 const common = @import("host_common_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- Shared error codes, fake MMAP/MMIO/xSPI, MSTP -------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -47,7 +47,7 @@ pub const ra8_mstp_init = common.ra8_mstp_init;
 pub const ra8_mstp_enable = common.ra8_mstp_enable;
 pub const ra8_mstp_disable = common.ra8_mstp_disable;
 
-// ---- soc_ra8 register structs, constants, and MMIO accessors ---------------
+// ---- ra8_regs register structs, constants, and MMIO accessors ---------------
 pub const ra8_level_t = soc.common.ra8_level_t;
 pub const k_ra8_level_low = soc.common.k_ra8_level_low;
 

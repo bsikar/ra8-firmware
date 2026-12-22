@@ -2,6 +2,8 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! Canonical pure-Zig register package for all RA8 SoC peripherals.
 
+const ext = @import("ra8_ext");
+
 pub const common = @import("common.zig");
 pub const acmphs = @import("acmphs.zig");
 pub const adc_b = @import("adc_b.zig");
@@ -25,7 +27,7 @@ pub const elc = @import("elc.zig");
 pub const etha = @import("etha.zig");
 pub const ether = @import("ether.zig");
 pub const flash = @import("flash.zig");
-pub const fuelgauge_max17048 = @import("fuelgauge_max17048.zig");
+pub const fuelgauge_max17048 = ext.fuelgauge_max17048;
 pub const glcdc = @import("glcdc.zig");
 pub const gpt = @import("gpt.zig");
 pub const i2c = @import("i2c.zig");
@@ -61,7 +63,7 @@ pub const spi = @import("spi.zig");
 pub const sram = @import("sram.zig");
 pub const ssie = @import("ssie.zig");
 pub const system = @import("system.zig");
-pub const touch_gt911 = @import("touch_gt911.zig");
+pub const touch_gt911 = ext.touch_gt911;
 pub const tsn = @import("tsn.zig");
 pub const ulpt = @import("ulpt.zig");
 pub const usb = @import("usb.zig");

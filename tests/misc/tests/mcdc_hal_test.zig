@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_gfx_dim: i32 = 64;
 const k_gfx_src_dim: i32 = 8;

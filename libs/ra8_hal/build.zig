@@ -29,9 +29,19 @@ pub fn build(b: *std.Build) void {
     // bit[28]=1 alias (`periph_ns_alias`, RA8FW-833). Units read it
     // as `@import("ra8_hal_options").periph_ns_alias` at comptime, so the
     // default archive is unchanged.
+    const ra8_ext_mod = b.addModule("ra8_ext", .{
+        .root_source_file = b.path("src/ext/root.zig"),
+    });
+    const ra8_regs_mod = b.addModule("ra8_regs", .{
+        .root_source_file = b.path("src/regs/root.zig"),
+        .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
+    });
     _ = b.addModule("ra8_hal", .{
         .root_source_file = b.path("src/ra8_hal.zig"),
-        .imports = &.{.{ .name = "fw_if", .module = fw_if_mod }},
+        .imports = &.{
+            .{ .name = "fw_if", .module = fw_if_mod },
+            .{ .name = "ra8_regs", .module = ra8_regs_mod },
+        },
     });
 
     const ns_alias = b.option(bool, "periph_ns_alias", "Reach peripherals through the IDAU bit[28]=1 Non-secure alias") orelse false;
@@ -375,6 +385,50 @@ pub fn build(b: *std.Build) void {
         test_step.dependOn(&b.addRunArtifact(tests).step);
     }
     addFpuLoweringCheck(b, test_step);
+
+    // Pure-Zig register package unit and ABI/layout contract tests.
+    const regs_unit_mod = b.createModule(.{
+        .root_source_file = b.path("tests/regs_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    regs_unit_mod.addImport("ra8_regs", ra8_regs_mod);
+    const regs_unit_tests = b.addTest(.{ .root_module = regs_unit_mod });
+    test_step.dependOn(&b.addRunArtifact(regs_unit_tests).step);
+
+    const regs_parity_mod = b.createModule(.{
+        .root_source_file = b.path("tests/regs_parity_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    regs_parity_mod.addImport("ra8_regs", ra8_regs_mod);
+    const regs_parity_tests = b.addTest(.{ .root_module = regs_parity_mod });
+    test_step.dependOn(&b.addRunArtifact(regs_parity_tests).step);
+
+    // Freestanding Cortex-M85 verification for ra8_regs: ensures zero @cImport / libc deps.
+    const arm_target = b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+    });
+    const regs_arm_mod = b.createModule(.{
+        .root_source_file = b.path("tests/regs_freestanding_check.zig"),
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    });
+    regs_arm_mod.addImport("ra8_regs", ra8_regs_mod);
+    const regs_arm_lib = b.addLibrary(.{
+        .name = "ra8_regs_freestanding_check",
+        .linkage = .static,
+        .root_module = regs_arm_mod,
+    });
+    regs_arm_lib.bundle_compiler_rt = false;
+    const freestanding_step = b.step(
+        "freestanding-check",
+        "Verify pure-Zig thumb-freestanding-eabihf Cortex-M85 compilation of ra8_regs",
+    );
+    freestanding_step.dependOn(&regs_arm_lib.step);
 }
 
 /// Compile the FPU probe for the default cortex_m85 target (single-precision

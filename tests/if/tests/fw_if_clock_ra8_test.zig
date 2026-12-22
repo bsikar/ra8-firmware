@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("core_if_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_resolvable = [_]c.fw_clock_module_kind_t{
     c.k_fw_clock_module_core,

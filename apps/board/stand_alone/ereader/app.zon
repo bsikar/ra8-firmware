@@ -84,7 +84,6 @@
             "libs/fw_imgdec/inc",
             "libs/fw_jpeg/inc",
             "apps/shared_libs/fw_webp/inc",
-            "libs/ra8_soc/inc",
             "libs/ra8_hal/inc",
             "libs/ra8_nsc/inc",
             "libs/ra8_board_ek_ra8d2/inc",

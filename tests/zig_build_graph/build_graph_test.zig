@@ -148,11 +148,11 @@ test "an app-local boot copy replaces the board copy, and only when it exists" {
     // from the shared RA8 SoC boot layer instead.
     const soc_copy = sources.bootSourcePath(allocator, dual_core_app, "vector_table.c", false);
     defer allocator.free(soc_copy);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/vector_table.c", soc_copy);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/vector_table.c", soc_copy);
 
     const bare_copy = sources.bootSourcePath(allocator, bare_app, "trustzone_init.c", false);
     defer allocator.free(bare_copy);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/trustzone_init.c", bare_copy);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/trustzone_init.c", bare_copy);
 }
 
 test "a shared SoC or board Zig boot unit replaces the C copy but never an app copy" {
@@ -160,7 +160,7 @@ test "a shared SoC or board Zig boot unit replaces the C copy but never an app c
 
     const zig_unit = sources.resolveBootUnit(allocator, bare_app, "secure_exception.c", false, true);
     defer allocator.free(zig_unit.zig);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/secure_exception.zig", zig_unit.zig);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/secure_exception.zig", zig_unit.zig);
 
     // A board-level Zig override still beats the shared SoC default.
     const board_zig = sources.resolveBootUnitWithBoard(allocator, bare_app, "system_init.c", false, true, false, true);
@@ -183,7 +183,7 @@ test "a shared SoC or board Zig boot unit replaces the C copy but never an app c
     // With no Zig unit the shared SoC C copy is linked.
     const c_unit = sources.resolveBootUnit(allocator, bare_app, "nmi_exception.c", false, false);
     defer allocator.free(c_unit.c);
-    try std.testing.expectEqualStrings("libs/ra8_soc/boot/nmi_exception.c", c_unit.c);
+    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/nmi_exception.c", c_unit.c);
 }
 
 test "isReplaced matches whole basename, not by prefix" {

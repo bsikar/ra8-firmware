@@ -3,7 +3,7 @@
 
 const std = @import("std");
 const c = @import("core_if_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_io_poison_written: u32 = 0xFFFFFFFF;
 const k_uart_cov_channel: u8 = 0;

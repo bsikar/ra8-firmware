@@ -10,7 +10,7 @@
 //! `ra8_board_memmap` / `ra8_target_model` bus constants.
 
 pub const fw_core = @import("fw_core");
-pub const soc = @import("soc_ra8");
+pub const soc = @import("ra8_regs");
 const common = @import("host_common_api");
 
 // ---- fw_core.err -----------------------------------------------------------

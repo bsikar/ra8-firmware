@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_usbport_bad_port: c.ra8_board_usb_port_t = 7;
 const k_test_usbport_bad_role: c.ra8_board_usb_role_t = 9;

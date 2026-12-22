@@ -6,7 +6,7 @@
 
 const builtin = @import("builtin");
 const common = @import("hal_mocks_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const rpc_types = @import("rpc_types");
 
 // ---- Common error codes, fakes, DMA, ISR, time, board memmap, target model --

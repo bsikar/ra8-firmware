@@ -5,7 +5,7 @@
 //! host fake MMIO/MMAP/xSPI-flash seams, MSTP clock control, and `fw_core.log`.
 
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- fw_core.err -----------------------------------------------------------
 pub const ra8_err_t = fw_core.err.ra8_err_t;

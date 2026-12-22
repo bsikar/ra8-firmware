@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_crc_probe_crcdor: u32 = 0x12345678;
 const k_crc_poison_out: u32 = 0xDEADBEEF;

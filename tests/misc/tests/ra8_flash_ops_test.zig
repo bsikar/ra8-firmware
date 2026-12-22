@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_flash_img_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_flash_ops_stamp_mrcrtea: u32 = 0xC0DECAFE;
 const k_flash_ops_stamp_mrcpea: u32 = 0x42424242;

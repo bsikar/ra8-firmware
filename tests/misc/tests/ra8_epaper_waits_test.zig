@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part2_api");
 const ra8_io = @import("ra8_io");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
 const k_epaper_wait_cmd_second: u32 = 1;

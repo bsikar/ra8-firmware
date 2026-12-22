@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_t_oversize_buf: u16 = 128;
 

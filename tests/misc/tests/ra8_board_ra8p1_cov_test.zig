@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_ra8p1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_fixture_baud: u32 = 115200;
 const k_fixture_pclka_hz: u32 = 120000000;

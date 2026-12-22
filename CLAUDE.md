@@ -87,7 +87,7 @@ zig build test-soup                 # verify external component checks
 
 ```text
 libs/                  Platform libraries, SoC registers, HAL, and portable stacks
-  ra8_soc/             SoC register definitions (src/*.zig) and shared boot (boot/*.zig)
+  ra8_hal/             HAL drivers, SoC registers (src/regs/*.zig), ext chips (src/ext/*.zig), and shared boot (src/boot/*.zig)
   fw_arch_armv8m/         Armv8-M core primitives (SCB, SysTick, exception handling)
   ra8_posix/           Host-side POSIX filesystem and stream adapters
   ra8_board_*/         Board profiles, vector tables, and linker scripts

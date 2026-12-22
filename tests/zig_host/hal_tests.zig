@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
@@ -155,15 +154,15 @@ pub fn wireSpecList(
     if (!wanted_any) return 0;
 
     _ = prefix;
-    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const hal_p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/hal_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     hal_p1_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
-    hal_p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    hal_p1_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const hal_p2_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/hal_part2_api.zig"),
@@ -172,7 +171,7 @@ pub fn wireSpecList(
     });
     hal_p2_api_mod.addImport("hal_mocks_api", hal_mocks_mod);
     hal_p2_api_mod.addImport("hal_part1_api", hal_p1_api_mod);
-    hal_p2_api_mod.addImport("soc_ra8", soc_ra8_mod);
+    hal_p2_api_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
@@ -194,7 +193,7 @@ pub fn wireSpecList(
         });
         test_mod.addImport("hal_part1_api", hal_p1_api_mod);
         test_mod.addImport("hal_part2_api", hal_p2_api_mod);
-        test_mod.addImport("soc_ra8", soc_ra8_mod);
+        test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         const exe = b.addTest(.{

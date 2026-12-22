@@ -34,7 +34,7 @@ pub const Domain = enum(u8) {
 
 /// `ra8_mstp_t`, a packed `(register << 8) | bit` module-stop identifier.
 /// Only the bases this table names are spelled out; the host test suite
-/// verifies parity against `libs/ra8_soc` MSTP definitions.
+/// verifies parity against `libs/ra8_hal/src/regs` MSTP definitions.
 pub const Mstp = struct {
     pub const Reg = enum(u16) { a = 0, b = 1, c = 2, d = 3, e = 4 };
 
