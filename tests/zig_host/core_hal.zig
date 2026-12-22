@@ -12,8 +12,9 @@
 //! from it.
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
-const paths = @import("paths.zig");
 const zig_libs = @import("zig_libs.zig");
 
 pub const CoreHalBundle = struct {
@@ -26,7 +27,7 @@ pub const CoreHalBundle = struct {
     c6_model: *std.Build.Step.Compile,
     support_c6link_model: *std.Build.Step.Compile,
     zig_archives: zig_libs.ZigArchives,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 
     /// Build `libra8_core_hal.a`, `ra8_fake_mmap.o`, and all migrated Zig archives once.
     pub fn init(
@@ -35,7 +36,7 @@ pub const CoreHalBundle = struct {
         c_optimize: std.lang.Optimize,
         zig_optimize: std.lang.Optimize,
     ) CoreHalBundle {
-        const c6proto = b.dependency("ra8_c6proto", .{ .target = target, .optimize = zig_optimize });
+        const c6proto = workspace.dependency(b, "ra8_c6proto", .{ .target = target, .optimize = zig_optimize });
         const archives = zig_libs.ZigArchives.init(b, target, zig_optimize, c6proto);
 
         _ = c_optimize;
@@ -57,7 +58,7 @@ pub const CoreHalBundle = struct {
         var fixture_objs: [4]*std.Build.Step.Compile = undefined;
         for (fixture_specs, 0..) |spec, idx| {
             const fmod = b.createModule(.{
-                .root_source_file = b.path(spec.path),
+                .root_source_file = repo.path(b, spec.path),
                 .target = target,
                 .optimize = .ReleaseSafe,
             });
@@ -99,7 +100,7 @@ pub const CoreHalBundle = struct {
             exe.root_module.addImport("ra8_hal", self.zig_archives.ra8_hal_mod);
         }
         exe.root_module.linkSystemLibrary("m", .{});
-        paths.applyHostImagePin(exe, target);
+        applyHostImagePin(exe, target);
     }
 
     pub fn attachWithReflowV2(
@@ -113,6 +114,15 @@ pub const CoreHalBundle = struct {
         exe.root_module.linkLibrary(self.mocks_lib);
         self.zig_archives.linkAllReflowV2(exe.root_module);
         exe.root_module.linkSystemLibrary("m", .{});
-        paths.applyHostImagePin(exe, target);
+        applyHostImagePin(exe, target);
     }
 };
+
+/// Apply the Linux non-PIE image base pin above the host fake-MMIO peripheral
+/// windows `[0x02000000, 0x68100000)` when linking executables that map them.
+pub fn applyHostImagePin(exe: *std.Build.Step.Compile, target: std.Build.ResolvedTarget) void {
+    if (target.result.os.tag == .linux) {
+        exe.pie = false;
+        exe.image_base = 0x70000000;
+    }
+}

@@ -4,7 +4,8 @@
 //! Native Zig mock/app-integration test suites ported from `tests/mocks/src/test_*.c`.
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
@@ -18,7 +19,6 @@ pub const MockTestSpec = struct {
     name: []const u8,
     root_source: []const u8,
     headers: []const u8 = "",
-    extra_include_dirs: []const []const u8 = &.{},
     zig_imports: []const ZigImportSpec = &.{},
     suites: []const []const u8 = &.{"mocks"},
 };
@@ -233,10 +233,10 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
     const mocks_p1_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/mocks_part1_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/mocks_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -244,7 +244,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     mocks_p1_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const mocks_p2_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/mocks_part2_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/mocks_part2_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -252,7 +252,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     mocks_p2_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const hal_ext_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -264,7 +264,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
             continue;
         }
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -278,7 +278,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
 
         for (spec.zig_imports) |zi| {
             const zmod = b.createModule(.{
-                .root_source_file = b.path(zi.root_source),
+                .root_source_file = repo.path(b, zi.root_source),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,

@@ -4,7 +4,8 @@
 //! Native Zig misc test suites (part 1: a-elc).
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special = @import("special_tests.zig");
 
 pub const ra8p1_wrap_symbols = [_][]const u8{
@@ -26,7 +27,6 @@ pub const ra8p1_wrap_symbols = [_][]const u8{
 pub const MiscSpec = struct {
     name: []const u8,
     root_source: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
     needs_ra8p1_prefixed: bool = false,
     is_posix_raw: bool = false,
     wrap_symbols: []const []const u8 = &.{},
@@ -37,18 +37,15 @@ const specs_a = [_]MiscSpec{
     .{
         .name = "test_fw_if_fs",
         .root_source = "misc/tests/fw_if_fs_test.zig",
-        .extra_include_dirs = &.{ "misc/inc", "../libs/if/inc", "../libs/if_ra8_vfs/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
     },
     .{
         .name = "test_fw_if_fs_posix_raw",
         .root_source = "misc/tests/fw_if_fs_posix_raw_test.zig",
-        .extra_include_dirs = &.{ "../libs/if/inc", "../libs/ra8_posix/inc", "../libs/ra8_posix/src" },
         .is_posix_raw = true,
     },
     .{
         .name = "test_fw_os",
         .root_source = "misc/tests/fw_os_test.zig",
-        .extra_include_dirs = &.{"../libs/if/inc"},
     },
     .{ .name = "test_lx_nor_driver_ra8_xspi", .root_source = "misc/tests/lx_nor_driver_ra8_xspi_test.zig" },
     .{ .name = "test_mcdc_hal", .root_source = "misc/tests/mcdc_hal_test.zig" },
@@ -80,7 +77,6 @@ const specs_a = [_]MiscSpec{
     .{
         .name = "test_ra8_board_ra8p1_cov",
         .root_source = "misc/tests/ra8_board_ra8p1_cov_test.zig",
-        .extra_include_dirs = &.{"../libs/ra8_board_ra8p1/inc"},
         .needs_ra8p1_prefixed = true,
         .wrap_symbols = &ra8p1_wrap_symbols,
     },
@@ -100,12 +96,12 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
-    const fw_camera_mod = b.dependency("fw_camera", .{}).module("fw_camera");
-    const fw_camera_io_mod = b.dependency("fw_camera_io", .{}).module("fw_camera_io");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
+    const fw_camera_mod = workspace.dependency(b, "fw_camera", .{}).module("fw_camera");
+    const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{}).module("fw_camera_io");
 
     const host_common_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -113,12 +109,12 @@ pub fn wireMiscSpecs(
     host_common_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const misc_part1_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_part1_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_part1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     const support_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/support_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/support_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -130,7 +126,7 @@ pub fn wireMiscSpecs(
     misc_part1_api_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
 
     const misc_ra8p1_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/misc_ra8p1_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/misc_ra8p1_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -142,15 +138,12 @@ pub fn wireMiscSpecs(
         if (!special.matchesAnySuite(ctx, spec.name, &.{"misc"})) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
             .sanitize_c = .off,
         });
-        for (paths.test_shared_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-        for (spec.extra_include_dirs) |dir| mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, mod, ctx.bundle.c6proto);
 
         mod.addImport("misc_part1_api", misc_part1_api_mod);
         mod.addImport("misc_ra8p1_api", misc_ra8p1_api_mod);

@@ -8,22 +8,24 @@
 //! unchanged C ABI headers in `tests/mocks/inc/` and `tests/support/inc/`.
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 pub fn createHalMocksApiModuleWithFwCore(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     fw_core_mod: *std.Build.Module,
 ) *std.Build.Module {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,
         .optimize = optimize,
     });
     host_common_mod.addImport("fw_core", fw_core_mod);
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
     const common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/hal_mocks_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/hal_mocks_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -38,7 +40,7 @@ pub fn createHalMocksApiModule(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
 ) *std.Build.Module {
-    const fw_core_mod = b.dependency("fw_core", .{
+    const fw_core_mod = workspace.dependency(b, "fw_core", .{
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
@@ -49,13 +51,13 @@ fn mocksSrcApiModule(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Module {
     const common_mod = createHalMocksApiModule(b, target, optimize);
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const rpc_types_mod = c6proto.module("rpc_types");
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/mocks_src_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/mocks_src_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -69,10 +71,10 @@ pub fn buildTestMocksLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Step.Compile {
     const mod = b.createModule(.{
-        .root_source_file = b.path("mocks/src/root.zig"),
+        .root_source_file = repo.path(b, "mocks/src/root.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -94,7 +96,7 @@ pub fn buildFakeMmapObj(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
     under_asan: bool,
 ) *std.Build.Step.Compile {
     const obj_name = if (under_asan) "ra8_fake_mmap_asan" else "ra8_fake_mmap";
@@ -102,7 +104,7 @@ pub fn buildFakeMmapObj(
     opts.addOption(bool, "under_asan", under_asan);
 
     const mod = b.createModule(.{
-        .root_source_file = b.path("mocks/src/ra8_fake_mmap.zig"),
+        .root_source_file = repo.path(b, "mocks/src/ra8_fake_mmap.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -122,8 +124,8 @@ pub fn buildLxNorFakeRamLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
-    ra8_wear_level: *std.Build.Dependency,
+    c6proto: workspace.Package,
+    ra8_wear_level: workspace.Package,
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const lx_abi_mod = b.createModule(.{
@@ -133,7 +135,7 @@ pub fn buildLxNorFakeRamLib(
     });
 
     const mod = b.createModule(.{
-        .root_source_file = b.path("mocks/src/lx_nor_fake_ram.zig"),
+        .root_source_file = repo.path(b, "mocks/src/lx_nor_fake_ram.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -157,7 +159,7 @@ pub fn c6ModelApiModule(
     optimize: std.lang.Optimize,
 ) *std.Build.Module {
     return b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_c6_model_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_c6_model_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -167,10 +169,10 @@ pub fn buildC6ModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Step.Compile {
     const mod = b.createModule(.{
-        .root_source_file = b.path("mocks/src/ra8_c6_model.zig"),
+        .root_source_file = repo.path(b, "mocks/src/ra8_c6_model.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -195,13 +197,13 @@ fn supportApiModule(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
 ) *std.Build.Module {
-    const fw_core_mod = b.dependency("fw_core", .{
+    const fw_core_mod = workspace.dependency(b, "fw_core", .{
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -209,7 +211,7 @@ fn supportApiModule(
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/support_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/support_api.zig"),
         .target = target,
         .optimize = optimize,
     });
@@ -221,11 +223,11 @@ pub fn buildSupportC6linkModelLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_c6link_model_test.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_c6link_model_test.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -248,11 +250,11 @@ pub fn buildSupportFwOsLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fw_os_host_test.zig"),
+        .root_source_file = repo.path(b, "support/zig/fw_os_host_test.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -274,11 +276,11 @@ pub fn buildSupportFwIfFsLib(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    c6proto: *std.Build.Dependency,
+    c6proto: workspace.Package,
 ) *std.Build.Step.Compile {
     _ = c6proto;
     const mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/fw_if_fs_root.zig"),
+        .root_source_file = repo.path(b, "support/zig/fw_if_fs_root.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,

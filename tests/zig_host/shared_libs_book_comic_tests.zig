@@ -5,6 +5,7 @@
 //! Matches the `-Dsuite=apps`, `-Dsuite=app_{book,comic,compress,xml,zoom}`, `-Dsuite=xml_cpp`, and `-Dfilter=...` contract.
 
 const std = @import("std");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = struct {
@@ -178,7 +179,7 @@ pub fn wireBookComicAndMiscTests(b: *std.Build, ctx: special.SpecialContext) usi
         if (!matched) continue;
 
         const mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source_file),
+            .root_source_file = repo.path(b, spec.root_source_file),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

@@ -6,8 +6,8 @@
 # replay runner (RA8FW-1710, RA8FW-1717).
 #
 # Drives `std.testing.fuzz` suites registered in `tests/zig_host/fuzz_tests.zig`
-# via `zig build test -Dsuite=fuzz` (deterministic corpus replay) and
-# `zig build test -Dsuite=fuzz --fuzz[=<limit>]` (coverage-guided native fuzzing).
+# via `zig build host-tests -Dsuite=fuzz` (deterministic corpus replay) and
+# `zig build host-tests -Dsuite=fuzz --fuzz[=<limit>]` (coverage-guided native fuzzing).
 # Zero C/C++ compiler or libFuzzer toolchain is required.
 #
 # Usage:
@@ -234,12 +234,12 @@ replay_target() {
   local zig_bin="${RA8_ZIG:-zig}"
   local jobs
   jobs="$(fuzz_jobs)"
-  local args=(build test -Dsuite=fuzz "-j${jobs}")
+  local args=(build host-tests -Dsuite=fuzz "-j${jobs}")
   if [[ -n "${target}" ]]; then
     args+=("-Dfilter=${target}")
   fi
   echo "Replaying deterministic pure-Zig fuzz corpus: ${zig_bin} ${args[*]}"
-  (cd "${ROOT}/tests" && "${zig_bin}" "${args[@]}")
+  (cd "${ROOT}" && "${zig_bin}" "${args[@]}")
 }
 
 run_one_fuzz() {
@@ -252,7 +252,7 @@ run_one_fuzz() {
   local t0 t1 elapsed status=0 rc=0 verdict reported=""
 
   mkdir -p "${log_dir}"
-  local zig_args=(build test -Dsuite=fuzz "-Dfilter=${target}" "-j${jobs}")
+  local zig_args=(build host-tests -Dsuite=fuzz "-Dfilter=${target}" "-j${jobs}")
   if [[ -n "${limit}" ]]; then
     zig_args+=("--fuzz=${limit}")
   else
@@ -262,14 +262,14 @@ run_one_fuzz() {
   echo "Fuzzing ${target} for ${seconds}s (limit=${limit:-time-bounded}, log=${log})..."
   t0="$(monotonic_ms)"
   if [[ -n "${limit}" ]]; then
-    if ! (cd "${ROOT}/tests" && "${zig_bin}" "${zig_args[@]}") 2>&1 | tee "${log}"; then
+    if ! (cd "${ROOT}" && "${zig_bin}" "${zig_args[@]}") 2>&1 | tee "${log}"; then
       status="${PIPESTATUS[0]}"
       [[ "${status}" -eq 0 ]] && status=1
     fi
   else
     # Time-bounded continuous native fuzzing via timeout(1); SIGINT/SIGTERM=124 is normal budget expiry.
     set +e
-    (cd "${ROOT}/tests" && timeout -s INT "${seconds}" "${zig_bin}" "${zig_args[@]}") 2>&1 | tee "${log}"
+    (cd "${ROOT}" && timeout -s INT "${seconds}" "${zig_bin}" "${zig_args[@]}") 2>&1 | tee "${log}"
     status="${PIPESTATUS[0]}"
     set -e
     if [[ "${status}" -eq 124 || "${status}" -eq 130 ]]; then

@@ -1,30 +1,16 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Root graph bridge to `tests/build.zig` (`zig build host-tests`), forwarding
+//! Root graph bridge to the host test graph (`zig build host-tests`): wires
+//! `tests/zig_host/graph.zig` into the root build in-process, forwarding the
 //! optional `-Dshard=<k>/<n>` and `-Dchanged=<paths>` selection (RA8FW-1487).
 
 const std = @import("std");
+const graph = @import("../zig_host/graph.zig");
 pub const shard = @import("../zig_host/shard.zig");
 pub const affected = @import("../zig_host/affected.zig");
 
-pub const step_description = "Run the full host C/C++/fuzz test suite via tests/build.zig";
-
-pub const ShardSelector = struct {
-    active: bool = false,
-    index_zero: usize = 0,
-    total: usize = 1,
-
-    pub fn init(raw: ?[]const u8) ShardSelector {
-        const spec_str = raw orelse return .{};
-        const spec = shard.parseShardSpec(spec_str) catch std.debug.panic("ra8: invalid -Dshard={s}", .{spec_str});
-        return .{ .active = true, .index_zero = spec.index - 1, .total = spec.total };
-    }
-
-    pub fn includes(self: ShardSelector, pos: usize) bool {
-        return !self.active or (pos % self.total) == self.index_zero;
-    }
-};
+pub const step_description = graph.step_description;
 
 pub fn add(
     b: *std.Build,
@@ -32,16 +18,5 @@ pub fn add(
     shard_filter: ?[]const u8,
     changed_filter: ?[]const u8,
 ) void {
-    var argv: std.ArrayList([]const u8) = .empty;
-    argv.appendSlice(b.allocator, &.{ b.graph.zig_exe, "build", "test" }) catch @panic("OOM");
-    if (shard_filter) |s| {
-        argv.append(b.allocator, b.fmt("-Dshard={s}", .{s})) catch @panic("OOM");
-    }
-    if (changed_filter) |c| {
-        argv.append(b.allocator, b.fmt("-Dchanged={s}", .{c})) catch @panic("OOM");
-    }
-    const cmd = b.addSystemCommand(argv.items);
-    cmd.setName("host-tests");
-    cmd.setCwd(b.path("tests"));
-    host_tests_step.dependOn(&cmd.step);
+    graph.add(b, host_tests_step, shard_filter, changed_filter);
 }

@@ -11,6 +11,7 @@ const fw_pkgs = @import("fw_pkgs.zig");
 const media_pkgs = @import("media_pkgs.zig");
 const ra8_pkgs = @import("ra8_pkgs.zig");
 const book_pkgs = @import("book_pkgs.zig");
+const host_pkgs = @import("host_pkgs.zig");
 
 pub const Workspace = ws.Workspace;
 pub const Package = ws.Package;
@@ -30,6 +31,7 @@ pub fn forBuild(b: *std.Build) *ws.Workspace {
         media_pkgs.specs,
         ra8_pkgs.specs,
         book_pkgs.specs,
+        host_pkgs.specs,
     });
     cached_build = b;
     cached_ws = created;

@@ -1,77 +1,80 @@
 # tests/zig_host/
 
-Standalone Zig 0.17.0 build-graph implementation for the host C and C++ unit
-test suites, invoked from `tests/build.zig` without CMake.
+Zig 0.17.0 build-graph implementation for the host unit, fuzz, and benchmark
+suites. `graph.zig` is wired into the **root** build
+(`tests/zig_build_graph/host_tests.zig` -> `zig build host-tests`), so every
+in-tree package comes from the root `Workspace` registry
+(`tests/zig_build_graph/workspace`): there is no nested package, no
+`tests/build.zig.zon` path dependency, and no second `zig build` process.
 
 ## Usage
 
-Run all commands from the `tests/` directory:
+Run from the repository root:
 
 ```sh
-# Build libra8_core_hal.a, ra8_fake_mmap.o, and all migrated Zig archives only
-zig build check-core-hal -j2
+# Build ra8_fake_mmap.o and all migrated Zig archives only
+zig build host-check-core-hal -j2
 
 # Run a single domain suite
-zig build test -Dsuite=core -j2
-zig build test -Dsuite=security -j2
-zig build test -Dsuite=hal -j2
+zig build host-tests -Dsuite=core -j2
+zig build host-tests -Dsuite=security -j2
+zig build host-tests -Dsuite=hal -j2
 
 # Filter to matching test names within a suite (or across all suites)
-zig build test -Dsuite=security -Dfilter=psa -j2
-zig build test -Dsuite=all -Dfilter=fw_vmem -j2
+zig build host-tests -Dsuite=security -Dfilter=psa -j2
+zig build host-tests -Dsuite=all -Dfilter=fw_vmem -j2
 
-# Build standalone executables instead of per-module consolidated runners
-zig build test -Dsuite=if -Dconsolidate=false -j2
+# Deterministic shard k of n (CI runs 1/4 .. 4/4) and affected-test selection
+zig build host-tests -Dshard=1/4
+zig build host-tests -Dchanged=libs/fw_box/src/box.zig
+zig build host-select-affected -Dchanged=libs/fw_box/src/box.zig
 
 # Compile without executing
-zig build build-only -Dsuite=all -j2
+zig build host-build-only -Dsuite=all -j2
 
 # Print discovered test inventory for a selector
-zig build list -Dsuite=all -j2
+zig build host-list -Dsuite=all
 
-# Run the entire host C/C++ unit test suite (740 tests)
-zig build test -Dsuite=all -j2
+# Fuzz corpus replay, native fuzzing, and microbenchmarks
+zig build host-tests -Dsuite=fuzz
+zig build host-tests -Dsuite=fuzz -Dfilter=fuzz_fw_tls --fuzz=10K -j1
+zig build host-bench
+
+# Zig unit tests of the sharding and affected-target helpers
+zig build host-unit-tests
+
+# Windows loader seam: cross-compile ra8_fake_mmap.o for x86_64-windows-gnu
+zig build host-fake-mmap-windows
 ```
+
+`-Dzig-optimize=<mode>` (default `safe`) selects the optimization mode of every
+in-tree package instantiated through the workspace; `-Dhost-optimize=<mode>`
+(default `debug`) selects it for the test executables and their glue modules.
+
+`tests/build.zig` forwards `cd tests && zig build <step>` (`test`, `build-only`,
+`fuzz`, `bench`, `unit-tests`, `select-affected`, `list`, `mocks-support`,
+`check-core-hal`, `epub-probe`) and the `-D` options above to the `host-*`
+steps of the root build, so existing invocations keep working. `--fuzz` and `-j`
+apply to the root invocation only.
 
 ## Architecture
 
 | File | Role |
 |---|---|
-| `fs_glob.zig` | Deterministic `.c` and directory discovery helpers relative to `tests/` and package dependencies. |
-| `paths.zig` | First-party C23 warning profile, measured SOUP warning suppressions, include roots, and Linux host image-base pinning (`0x70000000`). |
-| `zig_libs.zig` | Instantiates all migrated first-party Zig static archives (including multi-artifact packages, prefixed freestanding/RA8P1 variants, test-helper `fw_modem_at`, and the `fw_c6link` protobuf-c codec soup). |
-| `core_hal.zig` | Builds `libra8_core_hal.a` once and `ra8_fake_mmap.o` as a separate object so its `[[gnu::constructor]]` is unconditionally linked into every host test binary. |
-| `test_catalog.zig` | Auto-discovers standard tests under `tests/<domain>/src/`, `apps/board/stand_alone/*/tests/src/`, `apps/shared_libs/*/tests/src/`, and `examples/ek_ra8d2/common/network_provision/tests/src/`, plus per-test overrides and standalone flags. |
-| `runner.zig` | Generates consolidated per-module runner binaries (forking per test case for isolation) and builds standalone targets, including `zig cc -Wl,--wrap=...` linking for symbol-wrapping coverage tests. |
-| `security_tests.zig` | Native Zig unit suites ported from `tests/security/src/*.c` using `translate-c`, `CoreHalBundle`, and `tf_psa_crypto`. |
-| `special_tests.zig` | Special C targets outside the auto-glob: freestanding core primitives, standalone exFAT fixture test, real TF-PSA-Crypto suites, RA8P1-gated NPU suites, LevelX storage suites, and `test_alphabet_soup`. |
-| `special_wireless_cxx.zig` | Special wireless targets (`fw_c6link`, NimBLE BLE host, `fw_wifi` C6 backend, `wifi_hal_join`) and C++17 targets (EPUB/RABOOK XML shims, TFLite-micro op-subset and interpreter suites). |
-
-## Verified Suite Parity (739 Host Tests)
-
-| Suite Selector | Tests | Notes |
-|---|---:|---|
-| `bench` | 1 | `test_ra8_bench_output` |
-| `core` | 22 | Includes standalone `test_ra8_freestanding`, `test_ra8_rand_stub`, `test_ra8_io_stream_posix` |
-| `if` | 6 | `fw_if` clock/timer/PWM ports and RA8 adapters |
-| `security` | 30 | 29 native Zig suites in `tests/security/tests/*_test.zig` plus `test_psa_real_kat` |
-| `host` | 2 | `test_ra8_fs_exfat` (decompressed `.gz` fixture) and `test_alphabet_soup` |
-| `hal` | 99 | Peripheral HAL unit and MC/DC suites |
-| `graphics` | 45 | GLCDC, DRW2D, e-paper, camera, display PAL, OV5640 |
-| `net` | 19 | Ethernet, net PAL, URL guard, and `test_ra8_net_provision` |
-| `usb` | 39 | USBFS/USBHS, descriptors, classes, and standalone `test_ra8_usb_role_flip` |
-| `wireless` | 13 | Standard wireless tests plus all 5 `c6link` (with NimBLE) and 2 `wifi` suites |
-| `storage` | 99 | Consolidated `storage`/`storage_io`/`storage_fs`, 5 LevelX/VFS suites, and exFAT |
-| `mocks` | 96 | Host fakes, app host twins, and `test_app_wifi_hal_join` |
-| `misc` | 159 | General subsystem suites, POSIX FS/host tests, RA8P1 `--wrap`, NPU, TFLM C++, crypto KAT |
-| `apps` | 118 | `board_ereader` (11), `app_*` shared libraries (103), `xml_cpp` (3), `test_alphabet_soup` (1) |
-| **`all`** | **739** | Deduplicated total across all domain, app, and special suites |
+| `graph.zig` | Declares the `-Dsuite` / `-Dfilter` / `-Dzig-optimize` / `-Dhost-optimize` options and the `host-*` steps, plans `-Dshard` / `-Dchanged` selection, and wires every suite file below. |
+| `repo.zig` | Maps the `tests/`-relative source paths in the suite tables (`../` reaches the repository root) onto the root build, and resolves the repository root. |
+| `zig_libs.zig` | Instantiates all migrated first-party Zig static archives through the workspace (multi-artifact packages, prefixed freestanding/RA8P1 variants, test-helper `fw_modem_at`, `ra8_posix` with and without `posix_test`). |
+| `core_hal.zig` | Builds `ra8_fake_mmap.o` as a separate object so its constructor is unconditionally linked into every host test binary, and pins the Linux host image base (`0x70000000`). |
+| `mocks_support.zig` | Zig host mock and support libraries (`ra8_test_mocks`, `ra8_c6_model`, `ra8_support_*`, `lx_nor_fake_ram`, `ra8_fake_mmap`). |
+| `*_tests.zig` | Per-domain suite tables and wiring (`mocks`, `core_if`, `usb`, `graphics`, `hal`, `storage`, `fuzz`, `security`, `special`, `wireless_net`, `misc_*`, `shared_libs_*`, `ereader`). |
+| `fuzz_bench.zig` | Fuzz harness and benchmark wiring. |
+| `shard.zig`, `affected.zig` | Deterministic sharding and affected-test planning (with unit tests; `zig build host-unit-tests`). |
+| `print_file.zig` | Host tool behind `host-select-affected` and `host-list`; prints a file to stdout without `cat`. |
 
 ## Intentional Scope Boundaries
 
-The following targets live outside the `tests/build.zig` C suites:
+The following targets live outside the host suites:
 
-- `test_coverage_compile_all`: retired MC/DC coverage aggregator.
 - `test_reflow_v2`: `fw_layout`-backed reflow v2 host unit and golden parity suite (`fw_reflow_v2`, included in `apps` / `app_reflow`).
 - `test_alphabet_soup_cli_*`: shell/CLI exit-code wrapper checks over the `alphabet_soup` executable.
 - Per-library native Zig unit tests (`*_zig_tests`): owned by each library's `build.zig` and the root `zig build test-zig` step.

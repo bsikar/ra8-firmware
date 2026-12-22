@@ -4,7 +4,8 @@
 //! Native Zig `net` and `wireless` test suites ported from C (`RA8FW-1572`).
 
 const std = @import("std");
-const paths = @import("paths.zig");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
@@ -13,7 +14,6 @@ const SuiteSpec = struct {
     extra_suite: ?[]const u8 = null,
     name: []const u8,
     root_source: []const u8,
-    extra_include_dirs: []const []const u8 = &.{},
     zig_imports: []const struct { name: []const u8, path: []const u8 } = &.{},
     needs_c6link: bool = false,
     needs_ble: bool = false,
@@ -29,7 +29,6 @@ const specs = [_]SuiteSpec{
         .suite = "net",
         .name = "test_ra8_net_provision",
         .root_source = "net/tests/ra8_net_provision_test.zig",
-        .extra_include_dirs = &.{"../examples/ek_ra8d2/common/network_provision/inc"},
     },
     .{ .suite = "net", .name = "test_ra8_nsc", .root_source = "net/tests/ra8_nsc_test.zig" },
     .{ .suite = "net", .name = "test_ra8_nsc_comms", .root_source = "net/tests/ra8_nsc_comms_test.zig" },
@@ -67,7 +66,6 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_ra8_c6link",
         .root_source = "wireless/tests/ra8_c6link_test.zig",
-        .extra_include_dirs = &.{"wireless/inc"},
         .needs_c6link = true,
     },
     .{
@@ -95,7 +93,6 @@ const specs = [_]SuiteSpec{
         .extra_suite = "c6link",
         .name = "test_app_c6_ble_nimble",
         .root_source = "wireless/tests/app_c6_ble_nimble_test.zig",
-        .extra_include_dirs = &.{"wireless/inc/nimble_host"},
         .zig_imports = &.{.{
             .name = "c6_ble_nimble_core",
             .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
@@ -109,10 +106,6 @@ const specs = [_]SuiteSpec{
         .extra_suite = "wifi",
         .name = "test_ra8_wifi_c6link",
         .root_source = "wireless/tests/ra8_wifi_c6link_test.zig",
-        .extra_include_dirs = &.{
-            "../libs/fw_wifi/inc",
-            "../libs/fw_wifi/src",
-        },
         .needs_c6link = true,
     },
 };
@@ -128,9 +121,9 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -138,7 +131,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const net_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/net_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/net_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -146,7 +139,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     net_api_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const wireless_api_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/wireless_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/wireless_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -160,7 +153,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         const suites: []const []const u8 = if (spec.extra_suite) |es| &.{ spec.suite, es } else &.{spec.suite};
         if (!special.matchesAnySuite(ctx, spec.name, suites)) continue;
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -173,16 +166,13 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("ra8_c6proto", ctx.bundle.c6proto.module("ra8_c6proto"));
         for (spec.zig_imports) |imp| {
             const zmod = b.createModule(.{
-                .root_source_file = b.path(imp.path),
+                .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
             });
             test_mod.addImport(imp.name, zmod);
         }
-
-        for (spec.extra_include_dirs) |dir| test_mod.addIncludePath(b.path(dir));
-        paths.addCommonIncludes(b, test_mod, ctx.bundle.c6proto);
 
         if (spec.wrap_symbols.len > 0) {
             test_mod.addImport("fw_core", ctx.bundle.zig_archives.fw_core_mod);

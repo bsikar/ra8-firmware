@@ -8,6 +8,8 @@
 //! pure-Zig C-ABI bindings from `security_api.zig`.
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const special_tests = @import("special_tests.zig");
 
 const SecurityTestSpec = struct {
@@ -48,9 +50,9 @@ const standard_specs = [_]SecurityTestSpec{
 };
 
 fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Build.Module {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -58,7 +60,7 @@ fn createCompatModule(b: *std.Build, ctx: special_tests.SpecialContext) *std.Bui
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/security_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/security_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -87,7 +89,7 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
 
     const compat_mod = createCompatModule(b, ctx);
     const hal_ext_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/ra8_hal_ext.zig"),
+        .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -98,7 +100,7 @@ pub fn wireSecuritySuites(b: *std.Build, ctx: special_tests.SpecialContext) usiz
             continue;
         }
         const test_mod = b.createModule(.{
-            .root_source_file = b.path(spec.root_source),
+            .root_source_file = repo.path(b, spec.root_source),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,

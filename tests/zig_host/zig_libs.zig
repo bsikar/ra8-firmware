@@ -3,12 +3,13 @@
 
 //! Migrated first-party Zig library archives for the host C unit test build.
 //!
-//! Instantiates every Zig library dependency once via `b.dependency(...)` and
+//! Instantiates every Zig library dependency once via `workspace.dependency(b, ...)` and
 //! builds the vendored protobuf-c / esp-hosted RPC codec soup required by
 //! `fw_c6link`. Mirrors `tests/cmake/zig_libraries.cmake` and
 //! `tests/cmake/zig_link_order.cmake`.
 
 const std = @import("std");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 
 const ArchiveSpec = struct {
     dep: []const u8,
@@ -124,7 +125,7 @@ pub const ZigArchives = struct {
     ra8_posix_test: *std.Build.Step.Compile,
     fw_wifi: *std.Build.Step.Compile,
     ra8_nimble_c6link: *std.Build.Step.Compile,
-    ra8_ble_host_dep: *std.Build.Dependency,
+    ra8_ble_host_dep: workspace.Package,
     fw_app: *std.Build.Step.Compile,
     ra8_devcfg: *std.Build.Step.Compile,
     ra8_rot: *std.Build.Step.Compile,
@@ -171,23 +172,23 @@ pub const ZigArchives = struct {
         b: *std.Build,
         target: std.Build.ResolvedTarget,
         optimize: std.lang.Optimize,
-        c6proto: *std.Build.Dependency,
+        c6proto: workspace.Package,
     ) ZigArchives {
-        var deps = std.StringHashMap(*std.Build.Dependency).init(b.allocator);
+        var deps = std.StringHashMap(workspace.Package).init(b.allocator);
         var list: std.ArrayList(*std.Build.Step.Compile) = .empty;
 
         // Test-helper variant of fw_modem_at (carries both public ABI and priv_modem_* helpers).
-        const modem_dep = b.dependency("fw_modem_at", .{
+        const modem_dep = workspace.dependency(b, "fw_modem_at", .{
             .target = target,
             .optimize = optimize,
-            .@"test-helpers" = true,
+            .test_helpers = true,
         });
         list.append(b.allocator, modem_dep.artifact("fw_modem_at_test_helpers")) catch @panic("OOM");
 
         for (standard_archive_specs) |spec| {
             const gop = deps.getOrPut(spec.dep) catch @panic("OOM");
             if (!gop.found_existing) {
-                gop.value_ptr.* = b.dependency(spec.dep, .{
+                gop.value_ptr.* = workspace.dependency(b, spec.dep, .{
                     .target = target,
                     .optimize = optimize,
                 });
@@ -198,29 +199,29 @@ pub const ZigArchives = struct {
         // Pure-Zig ESP-Hosted framing and RPC protobuf codec.
         list.append(b.allocator, c6proto.artifact("ra8_c6proto")) catch @panic("OOM");
 
-        const core_prefixed_dep = b.dependency("fw_core", .{
+        const core_prefixed_dep = workspace.dependency(b, "fw_core", .{
             .target = target,
             .optimize = optimize,
-            .@"abi-prefix" = "ra8_",
+            .abi_prefix = "ra8_",
         });
-        const ra8p1_prefixed_dep = b.dependency("ra8_board_ra8p1", .{
+        const ra8p1_prefixed_dep = workspace.dependency(b, "ra8_board_ra8p1", .{
             .target = target,
             .optimize = optimize,
-            .@"abi-prefix" = "ra8p1_test_",
+            .abi_prefix = "ra8p1_test_",
         });
-        const cache_store_dep = b.dependency("fw_cache_store", .{
-            .target = target,
-            .optimize = optimize,
-        });
-        const ra8_posix_dep = b.dependency("ra8_posix", .{
+        const cache_store_dep = workspace.dependency(b, "fw_cache_store", .{
             .target = target,
             .optimize = optimize,
         });
-        const fw_update_dep = b.dependency("fw_update", .{
+        const ra8_posix_dep = workspace.dependency(b, "ra8_posix", .{
             .target = target,
             .optimize = optimize,
         });
-        const ra8_posix_test_dep = b.dependency("ra8_posix", .{
+        const fw_update_dep = workspace.dependency(b, "fw_update", .{
+            .target = target,
+            .optimize = optimize,
+        });
+        const ra8_posix_test_dep = workspace.dependency(b, "ra8_posix", .{
             .target = target,
             .optimize = optimize,
             .posix_test = true,

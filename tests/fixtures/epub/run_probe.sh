@@ -10,5 +10,5 @@ cd "$ROOT"
 EPUB="${1:?usage: run_probe.sh <file.epub>}"
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
-zig build --build-file tests/build.zig epub-probe --prefix "$OUT" >/dev/null
+zig build epub-probe --prefix "$OUT" >/dev/null
 "$OUT/bin/epub_probe" "$EPUB"

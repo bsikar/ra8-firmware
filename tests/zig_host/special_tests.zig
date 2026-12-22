@@ -9,6 +9,8 @@
 //! - hosted Alphabet Soup unit suite (`test_alphabet_soup`)
 
 const std = @import("std");
+const repo = @import("repo.zig");
+const workspace = @import("../zig_build_graph/workspace/all.zig");
 const core_hal = @import("core_hal.zig");
 const mocks_support = @import("mocks_support.zig");
 
@@ -16,6 +18,8 @@ pub const SpecialContext = struct {
     bundle: core_hal.CoreHalBundle,
     target: std.Build.ResolvedTarget,
     c_optimize: std.lang.Optimize,
+    /// Optimize mode of every in-tree package instantiated through the workspace.
+    zig_optimize: std.lang.Optimize,
     suite: []const u8,
     filter: ?[]const u8,
     build_step: *std.Build.Step,
@@ -61,9 +65,9 @@ pub fn recordTest(b: *std.Build, manifest: *std.ArrayList(u8), suite_name: []con
 }
 
 pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build.Module {
-    const soc_ra8_mod = b.dependency("soc_ra8", .{}).module("soc_ra8");
+    const soc_ra8_mod = workspace.dependency(b, "soc_ra8", .{}).module("soc_ra8");
     const host_common_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/host_common_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
@@ -71,14 +75,14 @@ pub fn createSpecialHostApiModule(b: *std.Build, ctx: SpecialContext) *std.Build
     host_common_mod.addImport("soc_ra8", soc_ra8_mod);
 
     const support_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/support_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/support_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     support_mod.addImport("host_common_api", host_common_mod);
 
     const compat_mod = b.createModule(.{
-        .root_source_file = b.path("support/zig/special_host_api.zig"),
+        .root_source_file = repo.path(b, "support/zig/special_host_api.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
@@ -96,14 +100,15 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
     // 3. Real TF-PSA-Crypto KAT suite
     const want_kat = matchesAnySuite(ctx, "test_psa_real_kat", &.{ "misc", "security", "crypto" });
     if (want_kat) {
-        if (b.lazyDependency("fw_tls", .{ .target = ctx.target, .optimize = ctx.c_optimize })) |fw_tls| {
+        {
+            const fw_tls = workspace.dependency(b, "fw_tls", .{ .target = ctx.target, .optimize = ctx.zig_optimize });
             const compat_mod = compat_mod_cache orelse blk: {
                 const m = createSpecialHostApiModule(b, ctx);
                 compat_mod_cache = m;
                 break :blk m;
             };
             const mod = b.createModule(.{
-                .root_source_file = b.path("misc/tests/psa_real_kat_test.zig"),
+                .root_source_file = repo.path(b, "misc/tests/psa_real_kat_test.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
@@ -147,7 +152,7 @@ fn wireNpuSuites(
             break :blk m;
         };
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/ra8_npu_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_npu_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -169,7 +174,7 @@ fn wireNpuSuites(
             break :blk m;
         };
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/ra8_npu_loader_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_npu_loader_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -209,7 +214,7 @@ fn wireStorageSpecialSuites(
 
     if (want_vfs) {
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/vfs_port_demo_consumer_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/vfs_port_demo_consumer_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -225,14 +230,14 @@ fn wireStorageSpecialSuites(
     }
 
     if (!(want_cs or want_lx or want_e2e or want_demo)) return count;
-    const ra8_wear_level = b.lazyDependency("ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.c_optimize }) orelse return count;
+    const ra8_wear_level = workspace.dependency(b, "ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.zig_optimize });
     const lx_lib = ra8_wear_level.artifact("ra8_wear_level_nor");
     const lx_fs_be_lib = ra8_wear_level.artifact("ra8_lx_fs_backend");
     const lx_fake_ram = mocks_support.buildLxNorFakeRamLib(b, ctx.target, ctx.c_optimize, ctx.bundle.c6proto, ra8_wear_level);
 
     if (want_cs) {
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/ra8_cache_store_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/ra8_cache_store_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -253,7 +258,7 @@ fn wireStorageSpecialSuites(
 
     if (want_lx) {
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/lx_fs_backend_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/lx_fs_backend_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -273,7 +278,7 @@ fn wireStorageSpecialSuites(
 
     if (want_e2e) {
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/lx_fs_vfs_e2e_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/lx_fs_vfs_e2e_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -294,7 +299,7 @@ fn wireStorageSpecialSuites(
     if (want_demo) {
         const demo_dir = "../examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo";
         const mod = b.createModule(.{
-            .root_source_file = b.path("misc/tests/cache_store_demo_test.zig"),
+            .root_source_file = repo.path(b, "misc/tests/cache_store_demo_test.zig"),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
             .link_libc = true,
@@ -302,7 +307,7 @@ fn wireStorageSpecialSuites(
         });
         mod.addImport("special_host_api", compat_mod);
         const demo_zig_mod = b.createModule(.{
-            .root_source_file = b.path(b.fmt("{s}/src/cache_store_demo.zig", .{demo_dir})),
+            .root_source_file = repo.path(b, b.fmt("{s}/src/cache_store_demo.zig", .{demo_dir})),
             .target = ctx.target,
             .optimize = ctx.c_optimize,
         });
@@ -325,14 +330,14 @@ fn wireStorageSpecialSuites(
 fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
     const app_dir = "../apps/host/alphabet_soup";
     const mod = b.createModule(.{
-        .root_source_file = b.path("../apps/host/alphabet_soup/tests/alphabet_soup_test.zig"),
+        .root_source_file = repo.path(b, "../apps/host/alphabet_soup/tests/alphabet_soup_test.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
         .sanitize_c = .off,
     });
     const soup_mod = b.createModule(.{
-        .root_source_file = b.path(b.fmt("{s}/src/soup_root.zig", .{app_dir})),
+        .root_source_file = repo.path(b, b.fmt("{s}/src/soup_root.zig", .{app_dir})),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
         .link_libc = true,
