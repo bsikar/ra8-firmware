@@ -52,18 +52,18 @@ examples/ek_ra8d2/<tier>/
 1. **Bringup (`examples/ek_ra8d2/hw_pending/`)**: new clients start here until
    they pass both local builds and physical bench validation. Every `hil.conf` under `examples/` follows the typed manifest
    schema.
-2. **Bench Promotion (`examples/ek_ra8d2/hw_validated/hil/`)**: once both C
-   and Rust clients pass bench verification on EK-RA8D2 hardware, promote the
+2. **Bench Promotion (`examples/ek_ra8d2/hw_validated/hil/`)**: once both paired
+   clients pass bench verification on EK-RA8D2 hardware, promote the
    peer directories together into `examples/ek_ra8d2/hw_validated/hil/` via
    `git mv` and regenerate the build-graph shape ledger.
 
-### Shared Behavior Contract (`tests/zig_abi_pairs/`)
+### Shared Behavior Contract (historical)
 
 Behavior specifications are shared in one directory per pair rather than
 duplicated inside the two example apps:
 
 ```text
-tests/zig_abi_pairs/
+<shared-contract-dir>/
   <pair>/
     README.md          Human-readable contract, state setup, and assertions
     vectors.json       Canonical machine-readable inputs and expected results
@@ -87,7 +87,7 @@ Firmware images built through the root `build.zig` graph are declared as
 - `.board`: `"libs/ra8_board_ek_ra8d2"`, paired with its linker script.
 - `.libraries` and `.zig_libraries`: declare the target Zig library and any
   compiled C dependencies; include-only companion headers (or shared vector
-  headers under `tests/zig_abi_pairs/`) belong in `.local.include_dirs` unless
+  headers) belong in `.local.include_dirs` unless
   the companion archive itself is registered in `build.zig.zon`.
 
 Useful root Zig build commands (`just/zig.just`):
@@ -96,7 +96,7 @@ Useful root Zig build commands (`just/zig.just`):
   `zig-out/arm/`).
 - `just zig::shapes` -- verify `tests/zig_build_graph/app_shape_ledger.tsv`
   matches all `app.zon` declarations in the tree (`zig build shapes`).
-- `just zig::test` -- run host build-graph and C/Zig unit suites.
+- `just zig::test` -- run host build-graph and Zig unit suites.
 
 ### Zig and `just`
 

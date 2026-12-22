@@ -2,7 +2,7 @@
 
 Silicon-validated C6 BLE HCI bring-up application.
 
-Binds `ra8_ble` (`libs/ra8_hal/src/ble_abi.zig`) onto `fw_c6link` (`ESP_HCI_IF`)
+Binds `ra8_ble` (`libs/ra8_hal/src/ble.zig`) onto `fw_c6link` (`ESP_HCI_IF`)
 via `libs/ra8_ble_host/`, probes ESP32-C6 co-processor readiness,
 and issues real Bluetooth Core H4 commands over SPI:
 

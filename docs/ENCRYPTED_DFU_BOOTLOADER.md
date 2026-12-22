@@ -25,7 +25,7 @@ Without payload encryption, application binaries remain plaintext over USB-DFU
 and at rest inside the A/B MRAM staging slots. Encrypted DFU closes this gap
 by protecting firmware confidentiality in transit and at rest when the target
 MCU runs in a locked Device Lifecycle Management state (`OEM_LOCKED` /
-`DBGAUTH0 = 0`, see `libs/ra8_hal/src/dlm_abi.zig`).
+`DBGAUTH0 = 0`, see `libs/ra8_hal/src/dlm.zig`).
 
 ## 2. Cryptographic Scheme Decision
 
@@ -161,8 +161,8 @@ Deterministic interop golden vectors pinning `d_dev`, `Q_dev`, `d_e`, `Q_e`,
 
 **Decision:** Route all bootloader key reads through a bounded **RSIP key-slot
 abstraction backed by Secure Extra-MRAM OTP and an opt-in development
-fallback** (`libs/ra8_rot/src/enc_key_abi.zig`, implemented in
-`libs/ra8_rot/src/internal/enc_key.zig` and `libs/ra8_rot/src/enc_key_abi.zig`).
+fallback** (`libs/ra8_rot/src/enc_key.zig`, implemented in
+`libs/ra8_rot/src/internal/enc_key.zig` and `libs/ra8_rot/src/enc_key.zig`).
 
 ### 3.1 Three-Tier Resolution Contract
 
@@ -208,7 +208,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 - **TrustZone and SWD isolation:** Extra-MRAM (`0x02E07000..0x02E17FFF`) is
   mapped Secure-only (`{World: S}`). Non-Secure payloads cannot read
   `0x02E076A0` across the SAU/IDAU boundary, and closing debug ports via
-  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm_abi.zig`) blocks external SWD readout.
+  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm.zig`) blocks external SWD readout.
 - **No DFU erase overlap:** Application DFU writes target only Slot A
   (`0x02020000`) and Slot B (`0x0208F000`), so the provisioned decryption key
   survives updates and rollbacks untouched.
@@ -224,7 +224,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
   target 64-byte Extra-MRAM slot reads all-`0xFF` before writing and returns
   `k_ra8_err_exists` if already programmed.
 - **Mandatory RAM zeroization:** Every transient key buffer inside
-  `enc_key_abi.zig` is scrubbed via `std.crypto.secureZero`, and callers scrub
+  `enc_key.zig` is scrubbed via `std.crypto.secureZero`, and callers scrub
   their `ra8_dfu_enc_key_slot_t` via `ra8_dfu_enc_key_zeroize()` before
   returning or launching the payload.
 - **Provisioning tool discipline:** `scripts/secrets/dfu_enc_key_provision.py`
@@ -279,9 +279,9 @@ and `AES-128-CTR` in pure Zig.
 
 ## 5. Related Files
 
-- `libs/ra8_rot/src/enc_key_abi.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
+- `libs/ra8_rot/src/enc_key.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
 - `libs/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
-- `libs/ra8_rot/src/enc_key_abi.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
+- `libs/ra8_rot/src/enc_key.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
 - `scripts/secrets/dfu_enc_key_provision.py` -- host key generation, OTP binary/HEX sealing, and verification CLI
 - `scripts/secrets/dfu_image_encrypt.py` -- ECIES-P256 + AES-128-CTR image encryption/decryption engine and CLI
 - `examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`

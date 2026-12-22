@@ -47,7 +47,7 @@ learning workloads, and records the current silicon-validation boundary.
 
 ### 3.1 Cortex-M85 Helium/MVE (Shared Across RA8D2 and RA8P1)
 
-- **Graphics pixel conversion (`libs/ra8_hal/src/drw_mve_abi.zig`,
+- **Graphics pixel conversion (`libs/ra8_hal/src/drw_mve.zig`,
   `libs/ra8_hal/src/internal/drw_mve.zig`):** Predicated MVE gather-and-pack loops
   (`vctp16q`, `vshrq_n_u16`, `vshlq_n_u16`, `vstrhq_p_u16`) converting
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
@@ -66,7 +66,7 @@ learning workloads, and records the current silicon-validation boundary.
 - **Register window (`libs/ra8_soc/src/npu.zig`):** Ethos-U55 APB interface
   at `0x40140000` (4 KiB), module-stop `MSTPCRA` bit 16, clock domain `NPUCLK`
   (`SCKDIVCR2[11:8]`), and interrupt event `ELC_EVENT_NPU_IRQ = 0x067`.
-- **Command/queue driver (`libs/ra8_hal/src/npu_abi.zig`,
+- **Command/queue driver (`libs/ra8_hal/src/npu.zig`,
   `libs/ra8_hal/src/internal/npu.zig`):** Soft-reset (`NPU_RESET`), identity/status
   probing (`NPU_ID`, `NPU_STATUS`, `NPU_PROT`, `QREAD`), queue and AXI region
   programming (`QBASE`, `QSIZE`, `BASEP0..7`), job launch (`NPU_CMD`), and both

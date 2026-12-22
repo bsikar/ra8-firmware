@@ -25,7 +25,7 @@ but reports are taken seriously and acknowledged as time permits.
 CI runs on self-hosted runners -- the maintainer's own hardware, some of it
 wired to a board it can flash. Untrusted code must therefore never execute on
 them. Fork PRs instead receive a bounded, read-only check set on GitHub-hosted
-ephemeral runners through `.github/workflows/fork-pr-checks.yml`. Three
+ephemeral runners through the fork-PR workflow. Three
 controls keep that feedback path separate from the trusted suite:
 
 - **Self-hosted jobs are gated to this repository.** Each runs only for pushes

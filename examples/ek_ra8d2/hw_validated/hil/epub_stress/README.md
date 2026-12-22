@@ -34,5 +34,5 @@ book of many tiny files and many metadata entries exercises both without shippin
 copyrighted content, and it is small enough to bake into MRAM -- committable and
 CI-able, unlike the git-ignored real books under `tests/fixtures/epub/real/`.
 Regenerate it with
-`examples/ek_ra8d2/hw_pending/epub_stress/scripts/make_stress_fixture.py` for
-`src/main.c`.
+`examples/ek_ra8d2/hw_validated/hil/epub_stress/scripts/make_stress_fixture.py` for
+`src/main.zig`.

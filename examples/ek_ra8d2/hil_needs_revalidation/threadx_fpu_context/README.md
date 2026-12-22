@@ -25,6 +25,6 @@ zig build arm
 ```
 
 The image is `zig-out/arm/threadx_fpu_context.elf`. It remains in
-`hil_needs_revalidation` because the current HIL staging path only accepts
-CMake/C application entries; its consumer-visible acceptance run is the
+`hil_needs_revalidation` because the current HIL staging path has not yet been
+wired for Zig-entry applications; its consumer-visible acceptance run is the
 emulator console and RTOS-trace check.

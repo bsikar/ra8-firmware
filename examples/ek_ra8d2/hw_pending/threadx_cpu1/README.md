@@ -17,8 +17,7 @@ Both halves are Zig:
   `threadx_cpu1` because the image names `uses = threadx_m33`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000.
 
-There is no CMakeLists.txt: `ra8_add_app()` cannot declare a Zig main, so this
-app exists only in the Zig build graph. `zig build arm` emits
+This is a Zig-entry app, so it exists only in the Zig build graph. `zig build arm` emits
 `threadx_cpu1.elf` (with CPU1's image embedded) and `threadx_cpu1_cpu1.elf`.
 
 Not yet validated on hardware, hence `hw_pending`.

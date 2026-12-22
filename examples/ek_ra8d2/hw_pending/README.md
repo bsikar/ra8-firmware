@@ -11,7 +11,7 @@ is why they are pending rather than validated.
 
 `just apps::build <appname>` builds any of them from the repo root. Promotion is a `git mv`
 into [`../hw_validated/hil/`](../hw_validated/hil/) with a `hil.conf` beside
-`examples/ek_ra8d2/hw_validated/hil/<app>/src/main.c` once a hardware probe
+`examples/ek_ra8d2/hw_validated/hil/<app>/src/main.zig` once a hardware probe
 passes; discovery is the filesystem, so nothing
 else needs editing.
 

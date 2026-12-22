@@ -12,4 +12,4 @@ controller to initiate transactions; the external test peer needs I2C
 controller capability
 on its own header, but there is no jumper wiring to the EVM's IIC_B pins today.
 Closing the gap needs both that wiring and a probe-able transfer counter in
-`src/main.c`, since the LED alone gives an automated rig nothing to read.
+`src/main.zig`, since the LED alone gives an automated rig nothing to read.

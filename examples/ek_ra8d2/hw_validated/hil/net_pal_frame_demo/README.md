@@ -57,8 +57,7 @@ one hardware touch is the ESWM module-stop release inside `ra8_eth_init`.
 ## Build and run
 
 ```sh
-cmake --preset ra8d2-debug
-ninja -C cmake-build-debug net_pal_frame_demo.elf
+just zig::arm
 ```
 
 Flash and watch SCI8 (J-Link OB VCOM, 115200 8N1). A good run ends with:
@@ -72,5 +71,5 @@ becomes `ALL FAIL`.
 
 ## Status
 
-`hw_pending`: compiles against the pinned arm-gnu-toolchain 13.3.rel1 and is
+Not yet bench-validated: compiles against the pinned arm-gnu-toolchain 13.3.rel1 and is
 fully self-checking, but has not been run on a bench board yet.

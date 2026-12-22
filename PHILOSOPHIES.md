@@ -5,6 +5,16 @@ SPDX-License-Identifier: MIT
 
 # Philosophies
 
+> [!NOTE]
+> **Historical framing.** This essay was written when the tree was freestanding
+> C with ThreadX, vendored third-party SOUP, and a CMake/Kconfig build. The
+> first-party code is now pure Zig built by `build.zig` (see ADR-0023 to ADR-0027
+> and `docs/SOUP/`). References below to `tx_thread_create()`, `stbi_load()`,
+> vendored "Layer 3" code, ports, CMake and Kconfig describe that earlier
+> architecture. The underlying principles (logic versus mechanism, namespacing,
+> bounded and justified third-party surface) still apply and are kept as
+> written.
+
 ## What this codebase actually is, underneath its name
 
 This codebase looks, at first read, like the firmware for one specific
@@ -77,7 +87,7 @@ gets rewritten when you change chips. It is supposed to be small relative to
 Layer 1, and it is: essentially one library out of the whole set carries the
 overwhelming majority of the register-level code.
 
-### Layer 3--Vendored SOUP plus glue
+### Layer 3--Vendored SOUP plus glue (historical)
 
 Third-party "software of unknown provenance" that was written elsewhere to be
 freestanding, vendored into the tree, and adapted to this hardware by a small

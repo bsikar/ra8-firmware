@@ -76,7 +76,7 @@ them as "formats" would imply a stability guarantee none of them has.
 | Magic | What it actually is | Why no spec |
 |-------|--------------------|-------------|
 | `RBK1` | A four-byte stamp (`k_rabook_import_stamp_magic`, `0x52424B31`) the importer writes to mark a blob as having passed import | Not a container. It is one word inside a structure the same library owns end to end -- there is no independent reader, so there is no wire contract. Covered where it is used, in `apps/shared_libs/fw_rabook_import/src/`. |
-| `NPUQ` | A four-character tag on the NPU quantisation helper (`tag` in `libs/ra8_hal/src/npu_quant_abi.zig`) | A logging/identification string in one translation unit. It is never serialised to a file. |
+| `NPUQ` | A four-character tag on the NPU quantisation helper (`tag` in `libs/ra8_hal/src/npu_quant.zig`) | A logging/identification string in one translation unit. It is never serialised to a file. |
 | `SE55` | "Emu-Ethos-U55" marker in the high bits of a emulated NPU command word (`libs/ra8_hal/src/internal/npu.zig`) | A *register-level convention* between the firmware and `ra8_emulator`, not an on-disk format. It exists so a host test can distinguish an emulated command from noise. Specified where it belongs, in `libs/ra8_hal/src/internal/npu.zig`. |
 
 Two more four-character strings turn up in a naive grep and are **not** magics
@@ -321,7 +321,7 @@ person extending this section does the same thing:
 **Do not use `@startuml` anywhere in the tree.** `PLANTUML_JAR_PATH` is not
 configured and no JVM is provisioned, so doxygen ignores every `@startuml`
 block -- they render nowhere. Use `@dot`, which does.
-`scripts/checks/check_doc_diagrams.py` holds the authored half: it rejects
+the retired `check_doc_diagrams.py` holds the authored half: it rejects
 `@startuml` outright. Its other half counted authored `@dot` blocks against the
 diagrams that reached the generated HTML, and there is no generated HTML any
 more; the script is also wired into no gate body, so neither half runs today.

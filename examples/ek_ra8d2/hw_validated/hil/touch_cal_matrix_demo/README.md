@@ -46,7 +46,7 @@ touch_cal_matrix_demo: ALL PASS
 
 ## Status
 
-`hw_pending`: compiles against the pinned arm-gnu-toolchain 13.3.rel1 under
+Not yet bench-validated: compiles against the pinned arm-gnu-toolchain 13.3.rel1 under
 the `ra8d2-debug` preset (12428 B text, 1296 B bss), not yet run on a board.
 Every leg is deterministic and self-checking, so the run needs a board only to
 confirm the console path.

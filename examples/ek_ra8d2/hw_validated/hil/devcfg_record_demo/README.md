@@ -49,5 +49,5 @@ devcfg_record_demo: unit UNPROVISIONED (read-only probe)
 
 ## Status
 
-`hw_pending`. The RAM leg touches no peripheral beyond the console, so
+not yet bench-validated. The RAM leg touches no peripheral beyond the console, so
 ra8_emulator runs it as-is, but it has not been captured on the bench.
