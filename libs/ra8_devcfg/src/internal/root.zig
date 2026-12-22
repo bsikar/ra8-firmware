@@ -11,7 +11,7 @@
 
 const std = @import("std");
 
-/// Record geometry, magic and extra-MRAM placement (`ra8_devcfg_layout_t`).
+/// Record geometry, magic and backing-store slot offsets (`ra8_devcfg_layout_t`).
 pub const magic: u32 = 0x52413843; // "RA8C"
 pub const schema_ver: u16 = 1;
 pub const hdr_bytes: u32 = 32;
