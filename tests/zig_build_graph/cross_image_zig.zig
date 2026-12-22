@@ -187,6 +187,44 @@ pub fn zigEntryWithBoot(
     return object.getEmittedBin();
 }
 
+/// Build `Default_Handler` and all weak exception/IRQ defaults from
+/// `vector_table.exportWeakHandlers()` in a standalone object file so strong
+/// `@export` handlers inside `app_main` always beat weak defaults at link time.
+pub fn zigWeakVectorsObject(
+    b: *std.Build,
+    app: CrossApp,
+    vector_table_unit: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) std.Build.LazyPath {
+    const vt_mod = b.createModule(.{
+        .root_source_file = b.path(vector_table_unit),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const wf = b.addWriteFiles();
+    const weak_src = wf.add("ra8_weak_vectors.zig",
+        \\const vector_table = @import("vector_table");
+        \\comptime {
+        \\    vector_table.exportWeakHandlers();
+        \\}
+        \\
+    );
+    const weak_mod = b.createModule(.{
+        .root_source_file = weak_src,
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    weak_mod.addImport("vector_table", vt_mod);
+    const object = b.addObject(.{
+        .name = b.fmt("{s}_weak_vectors", .{app.name}),
+        .root_module = weak_mod,
+    });
+    return object.getEmittedBin();
+}
+
 pub fn zigBootObject(
     b: *std.Build,
     app: CrossApp,
