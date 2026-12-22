@@ -1,29 +1,17 @@
-# `ra8_c6proto`
+# ra8_c6proto
 
-First-party freestanding Zig 0.17.0 implementation of the ESP-Hosted MCU SPI
-transport framing and fixed-schema RPC protobuf3 codec (RA8FW-1613), designed
-to retire the third-party `esp-hosted` host C stack and `protobuf-c`.
+First-party freestanding ESP-Hosted MCU SPI transport framing and fixed-schema
+Protobuf3 RPC codec (`RA8FW-1613`). See [`libs/README.md`](../README.md) for
+build/test conventions and [`libs/fw_c6link/README.md`](../fw_c6link/README.md)
+for the upper link boundary.
 
 ## Properties
 
-- **Freestanding & zero heap allocation:** All framing, TLV envelope,
-  fragmentation reassembly, protobuf wire encoding/decoding, and fixed-schema
-  RPC tables operate strictly on caller-owned buffers and fixed-capacity stack
-  structures.
-- **Wire-exact ESP-Hosted SPI framing:** Implements the 12-byte packed
-  `esp_payload_header`, wrapping 16-bit checksum verification, RA8FW-276
-  `ESP_PRIV_EVENT_INIT` boot-frame checksum tolerance, `MORE_FRAGMENT`
-  reassembly, serial TLV envelopes (`RPCRsp` / `RPCEvt`), and host capability
-  announcement TLVs.
-- **Fixed-schema Protobuf3 codec:** Full varint, ZigZag, fixed32/64,
-  length-delimited bytes/strings/submessages, bounded-depth unknown-field
-  skipping, and exact two-pass zero-alloc submessage sizing covering
-  `ctrl_cmd` (`Req_*`), `ctrl_resp` (`Resp_*`), and `ctrl_event` (`Event_*`)
-  messages from `esp_hosted_rpc.proto`.
-
-## Verification
-
-```sh
-zig build test
-zig build check-freestanding
-```
+- **Zero heap:** All framing, TLV envelopes, fragment reassembly, and protobuf
+  encoding/decoding operate on caller-owned buffers and fixed stack structs.
+- **ESP-Hosted SPI framing:** 12-byte packed `esp_payload_header`, wrapping
+  16-bit checksum (including `RA8FW-276` `ESP_PRIV_EVENT_INIT` boot-frame
+  tolerance), `MORE_FRAGMENT` reassembly, and serial TLV envelopes.
+- **Fixed-schema Protobuf3:** Varint, ZigZag, fixed32/64, length-delimited
+  fields, bounded unknown-field skipping, and two-pass zero-alloc submessage
+  sizing for `esp_hosted_rpc.proto` (`Req_*`, `Resp_*`, `Event_*`).

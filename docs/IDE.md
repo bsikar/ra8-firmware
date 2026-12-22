@@ -1,12 +1,14 @@
 # Developer IDE Integration
 
-The command line and Just recipes remain authoritative. The checked-in editor
-configuration selects Just/Zig targets dynamically, so adding or renaming an app
-does not require a new launch entry.
+The command line and Just recipes remain authoritative. Checked-in editor
+configs select Just/Zig targets dynamically so adding or renaming an app needs
+no launch-entry edit. See [`DEBUG.md`](DEBUG.md) for J-Link, OpenOCD, and
+`ra8-emulator` (`--gdb`, `--debug`, `serve`) details.
 
-## Build configurations
+## Build Configurations
 
-`build.zig` declares build-type configurations (`-Dbuild-type=Debug|RelWithDebInfo|Release`):
+`build.zig` declares build-type configurations
+(`-Dbuild-type=Debug|RelWithDebInfo|Release`):
 
 | Preset | Purpose |
 |---|---|
@@ -17,37 +19,22 @@ does not require a new launch entry.
 
 ## VS Code
 
-Install the recommendations in `.vscode/extensions.json`, select a configure
-task/launch target and choose one of the checked-in
-launch configurations:
+Install the recommendations in `.vscode/extensions.json` and choose one of the
+checked-in launch configurations:
 
-- `RA8: local board (OpenOCD)` builds the selected firmware target, applies the
-  pre-flash guard, and launches Cortex-Debug against a locally attached board.
-- `RA8: firmware in emulator (debug emulator host)` builds the selected
-  firmware and emulator, then debugs the emulator process with CodeLLDB.
-- `RA8: native host target (LLDB)` builds and debugs the selected native host target.
-
-Remote-rig J-Link debugging is owned by the separate lab automation rather than
-a checked-in launch entry (`hil::remote_gdb` is retired from `.vscode/` and
-this repository).
-
-`ra8-emulator` provides a GDB RSP server for emulated firmware
-(`ra8_emulator app.elf --gdb <port>`, exposing each core as a GDB thread) as
-well as the Angular browser workbench (`just apps::emulator::serve`). The
-checked-in VS Code `CodeLLDB` launch configuration debugs the emulator host
-process directly; attach `arm-none-eabi-gdb` to `--gdb <port>` when debugging
-emulated firmware symbols.
+- `RA8: local board (OpenOCD)` -- builds the target, runs the pre-flash guard,
+  and launches Cortex-Debug against a locally attached board.
+- `RA8: firmware in emulator (debug emulator host)` -- builds firmware and
+  emulator, then debugs the emulator host process with CodeLLDB (attach
+  `arm-none-eabi-gdb` to `--gdb <port>` to debug guest firmware symbols).
+- `RA8: native host target (LLDB)` -- builds and debugs a native host target.
 
 ## CLion
 
-CLion consumes the same Just recipes without generated `.idea/workspace.xml`
-or `.run` files. Those files contain user-local state and are not a stable
-repository interface.
+CLion consumes the same Just recipes without committing user-local
+`.idea/workspace.xml` or `.run` files. Select `host-debug` for native host
+tests/tools, or `ra8d2-debug` with an Embedded GDB Server entry pointing at
+`scripts/dev/openocd/ek-ra8d2.cfg` and the target ELF for local boards.
 
-For a native host target, select `host-debug`, choose the Zig host-test or tool target. For a local board, select
-`ra8d2-debug` and configure an Embedded GDB Server entry using
-`scripts/dev/openocd/ek-ra8d2.cfg` and the selected target's ELF.
-
-Remote-rig GDB tunnel orchestration (`hil::remote_gdb` and its `just` server
-wrapper) has been retired from this repository; remote HIL bench execution runs
-from the lab automation rather than CLion's checked-in workflows.
+Remote HIL bench debugging runs in external lab automation rather than
+checked-in IDE launch configs (`hil::remote_gdb` is retired).

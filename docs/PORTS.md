@@ -5,6 +5,8 @@ portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
 or host adapters (`libs/if_ra8_*`, `libs/fw_board_rp2350/`, `libs/fw_board_rv32_virt/`,
 `libs/ra8_io/`, `libs/ra8_posix/`).
 
+<img src="diagrams/io_fabric.svg" alt="I/O fabric coupling map: ra8_io, libs/if seams, fw_fs, and storage/bus adapters" width="100%">
+
 ## The shape of a port
 
 The pattern converged on in `libs/if/` and `libs/ra8_io/` uses three cleanly

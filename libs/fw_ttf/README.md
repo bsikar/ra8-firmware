@@ -1,34 +1,18 @@
-# `fw_ttf`
+# fw_ttf
 
-First-party freestanding Zig 0.17.0 TrueType/OpenType (`sfnt`) outline parser
-and glyph scanline rasterizer (YouTrack `RA8FW-1609`), built to retire
-`stb_truetype` across `fw_gfx`, `fw_fonts`, `ra8_sdfont`, `reflow`, and `epub`.
+First-party freestanding TrueType/OpenType (`sfnt` / `ttcf`) outline parser and
+scanline rasterizer (`RA8FW-1609`), used by `fw_gfx`, `fw_fonts`, `ra8_sdfont`,
+`fw_reflow`, and `fw_epub`. See [`libs/README.md`](../README.md) for build/test
+conventions.
 
 ## Features
 
-- **Zero heap allocation / freestanding**: All outline decoding, Bezier
-  flattening, and scanline rasterization run strictly inside a caller-supplied
-  bounded `[]u8` scratch buffer (`Scratch`). Compiles cleanly for
-  `thumb-freestanding-eabihf` (`cortex_m85`).
-- **Bounds-checked SFNT parser**: Single SFNT fonts and TrueType Collections
-  (`ttcf`), validating table directories and offsets (`head`, `hhea`, `hmtx`,
-  `maxp`, `loca`, `glyf`, `cmap`, optional `kern`, `GPOS`, `OS/2`).
-- **Character mapping (`cmap`)**: Format 12 (full Unicode), Format 4 (BMP),
-  plus Format 0, 6, and 13 fallbacks.
-- **Kerning**: `kern` Format 0 (Windows v0 & Apple v1) and OpenType `GPOS`
-  `kern` feature `PairPos` Format 1 (pair sets), Format 2 (class pairs), and
-  Extension Positioning (LookupType 9).
-- **Outlines (`loca`/`glyf`)**: Short/long `loca`, simple contours with
-  implicit on-curve midpoint reconstruction, and recursive compound glyphs with
-  2x2 affine transforms and point-matching anchors.
-- **Rasterization**: Adaptive quadratic Bezier flattening, exact analytical
-  8-bit antialiased area-coverage scanline rasterizer, and crisp 1-bit
-  monochrome scanline rasterizer (MSB-first / LSB-first).
-
-## Build & Test
-
-```bash
-cd libs/fw_ttf
-zig build test
-zig build check-freestanding
-```
+- **Zero heap:** All outline decoding, Bezier flattening, and rasterization run
+  in a caller-supplied bounded `[]u8` `Scratch` buffer.
+- **SFNT & `cmap`:** Bounds-checked single SFNT and `ttcf` table directories;
+  `cmap` Formats 12, 4, 0, 6, and 13.
+- **Kerning & GPOS:** `kern` Format 0 and OpenType `GPOS` PairPos Format 1/2
+  plus Extension LookupType 9.
+- **Outlines & rasterization:** Short/long `loca`, simple and compound `glyf`
+  contours with 2x2 affine transforms, analytical 8-bit antialiased area
+  coverage, and 1-bit monochrome scanline rasterizers.

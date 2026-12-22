@@ -4,21 +4,7 @@ How the firmware is put together, from reset vector to `main()`.
 
 ## Layers
 
-```mermaid
-graph TD
-    APP["application main()<br/>an examples/ app or an apps/ product"]
-    DRV["peripheral drivers<br/>libs/ra8_hal/src/ -- one per on-chip peripheral<br/>(timers, serial, analog, storage, graphics, DMA, ...)"]
-    REG["SoC register module (ra8_regs)<br/>libs/ra8_hal/src/regs/*.zig -- hand-written from the HUM"]
-    CORE["fw_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
-    BOOT["boot<br/>libs/ra8_hal/src/boot/ + libs/ra8_board_*/ld/"]
-    HW["Renesas R7KA8D2KFLCAC"]
-
-    APP --> DRV
-    DRV --> REG
-    DRV --> CORE
-    REG --> HW
-    BOOT --> HW
-```
+<img src="diagrams/repo_architecture.svg" alt="Layered pure-Zig workspace map: portable libs/fw_* packages, hardware-neutral libs/if* seams, silicon/board libs/ra8_* drivers, and apps/ and examples/ consumers" width="100%">
 
 `fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
@@ -149,14 +135,14 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
 
 - **Startup & Bootstrap**: The project owns `Reset_Handler`, the vector table, `SystemInit`, cache/MPU setup, `.data` section relocation from MRAM to SRAM, and `.bss` zeroing. Normal newlib C runtime startup (`crt0`, `crtbegin`, `crtend`) is neither used nor linked.
 - **Zero-Heap / NASA Power of 10 Rule 3**: No general-purpose heap exists. Target images omit linker symbols `end` and `_end` and declare no `.heap` section. Standard allocators (`malloc`, `calloc`, `realloc`, `free`, `reallocarray`, `strdup`, `asprintf`) are forbidden and unavailable on the target. Any accidental call fails at link time with an unresolved reference.
-- **Approved Allocation Models**: Bounded, deterministic allocation is permitted through ThreadX byte pools (`TX_BYTE_POOL`), ThreadX block pools (`TX_BLOCK_POOL`), NetX packet pools, caller-owned arenas, and bounded static workspaces.
+- **Approved Allocation Models**: Bounded, deterministic allocation is permitted through `fw_rtos` fixed pools, `fw_mem` caller-owned arenas/slabs, and bounded static workspaces.
 - **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`, `memchr`, string helpers, and `abs`) are implemented directly in pure Zig in `libs/fw_core/src/freestanding.zig` and `libs/fw_core/src/freestanding_api.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
 - **External Library Policy**:
   - `newlib` and `newlib-nano` (`libg_nano.a`, `libc_nano.a`, `libc.a`): forbidden in target firmware.
   - `libnosys` (`libnosys.a`, including its unbounded bump-`sbrk`): forbidden.
   - `libgcc` (`libgcc.a`): approved compiler runtime support (`__aeabi_*` division and floating-point helpers).
   - `libm` (`libm.a`): approved compiler math runtime (transcendental functions), explicitly gated to the 26-member allowlist in `_allowed_libm_members()` of `check_freestanding_runtime.py` to prevent introduction of `malloc`/`stdio`.
-  - First-party archives (`libthreadx.a`, `libthreadx_ns.a`, `libra8_shared_ek_ra8d2.a`): approved project-domain build products, gated by `_allowed_project_archives()`.
+  - First-party project archives (gated by `_allowed_project_archives()` in `scripts/checks/check_freestanding_runtime.py`).
   - Any other live archive member fails closed: trust is never inferred from toolchain path substrings. Extracted-but-discarded and LOAD-only mentions are not live and do not fail.
 - **Invariants & Assertions**:
   - `comptime` assertions (`if (!cond) @compileError(...)`): compile-time invariants.

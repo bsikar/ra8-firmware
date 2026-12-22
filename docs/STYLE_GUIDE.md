@@ -2,7 +2,7 @@
 
 Authoritative reference for source-code conventions in this pure-Zig repository
 (0 first-party `.c`/`.h` files). Code review and CI checks expect everything
-below; `CLAUDE.md` summarizes the most-violated rules, while **this file is the
+below; [`AGENTS.md`](../AGENTS.md) summarizes the most-violated rules, while **this file is the
 style reference**.
 
 ## Table of contents

@@ -2,44 +2,37 @@
 
 All three physical boards (**EK-RA8D2**, **FPB-RA8E1**, and **FPB-RA4T1**)
 carry an on-board SEGGER J-Link OB, and emulated targets (including **RA8P1**)
-can be debugged directly through `ra8_emulator`.
+debug directly through `ra8_emulator`.
 
-**SEGGER J-Link / Ozone.** Proprietary, free for evaluation, with a polished GUI
-debugger. This is what the project develops against day to day across all
-physical boards (set `JLINK_DEVICE` / `JLINK_SN` in `.env` when targeting a
-specific board), and it is the path that can program MRAM.
+## Debug Paths
 
-**OpenOCD + arm-none-eabi-gdb.** GPL, and needs no vendor download -- which is
-the whole point if you cannot install the SEGGER package. It attaches and
-debugs, but read the MRAM limitation below before relying on it to flash.
+- **SEGGER J-Link / Ozone (primary for silicon):** Day-to-day path across all
+  physical boards and the path that programs MRAM. Configure `JLINK_DEVICE` /
+  `JLINK_SN` in `.env` (`.env.example`) when targeting a specific board.
+- **OpenOCD + `arm-none-eabi-gdb`:** GPL alternative requiring no vendor
+  download. Attaches and debugs RAM-resident images (`load` into SRAM), using
+  `scripts/dev/openocd/ek-ra8d2.cfg`.
+- **`ra8-emulator` GDB RSP, DAP & browser workbench:** Exposes a built-in GDB
+  remote stub (`ra8_emulator app.elf --gdb <port>`, each core as a GDB thread),
+  an interactive terminal debugger (`--debug`), and the browser workbench
+  (`just apps::emulator::serve`).
 
-**ra8-emulator GDB RSP & browser workbench.** `ra8-emulator` exposes a
-built-in GDB remote stub (`ra8_emulator app.elf --gdb <port>`, with each core as
-a thread), an interactive terminal debugger (`--debug`), and the Angular browser
-workbench (`just apps::emulator::serve`).
-
-Wrapper scripts for physical hardware live in `scripts/dev/` (`flash.sh`,
-`debug.sh`, and `ozone.sh` for SEGGER; `openocd_flash.sh` and
-`openocd_debug.sh` for OpenOCD), wrapped by `just apps::hardware`. The checked-in
-OpenOCD board config is `scripts/dev/openocd/ek-ra8d2.cfg`, which targets
-EK-RA8D2 and documents its limits inline.
+Hardware wrapper scripts live in `scripts/dev/` (`flash.sh`, `debug.sh`,
+`ozone.sh`, `openocd_flash.sh`, `openocd_debug.sh`), exposed via
+`just apps::hardware`. Editor launch configs live in [`IDE.md`](IDE.md).
 
 ## Gotchas
 
-- **OpenOCD has no MRAM flash driver.** The RA8D2 boots from MRAM at
-  `0x02000000`, and there is no upstream OpenOCD driver for the RA-series MRAM
-  controller. RAM-resident loads work today, including `load` from gdb into
-  SRAM, but persistent MRAM programming falls back to the SEGGER path. This is
-  the one reason the two paths are not interchangeable.
-- **Cortex-M85 CPUID.** OpenOCD recognises the M85 from 0.12 onward. An older
-  build still attaches, but logs "Cortex-M unknown" -- easy to misread as a
-  broken connection.
-- **The secondary M33 is not configured.** The board config declares only the
-  M85 target. Debugging the M33 requires a second target declaration.
-- **DAP / IDCODE validation is not part of the OpenOCD configuration.** Treat
-  its target-identification settings as compatibility values, not evidence of
-  a measured board identity.
-- **Linux needs libusb permissions** for the on-board probe. The SEGGER udev
-  rules cover it, or add a generic rule for SEGGER's USB vendor ID `1366`.
+- **OpenOCD has no MRAM flash driver.** RA8D2 boots from MRAM at `0x02000000`
+  and upstream OpenOCD has no RA MRAM driver; use SEGGER J-Link for persistent
+  MRAM programming.
+- **Cortex-M85 CPUID:** OpenOCD 0.12+ recognises M85; older builds attach but
+  log `"Cortex-M unknown"`.
+- **Secondary M33:** `ek-ra8d2.cfg` declares only the M85 target; debugging the
+  M33 requires a second target declaration.
+- **DAP / IDCODE:** OpenOCD target-ID values are compatibility settings, not a
+  measured board identity check.
+- **Linux USB permissions:** Install SEGGER udev rules (USB VID `1366`) for the
+  on-board J-Link OB.
 
 When in doubt during hardware bring-up, use the SEGGER path.

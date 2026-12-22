@@ -85,6 +85,10 @@ Three concrete architectural rules:
 //! Tag: [Ring 6 / APP] {World: S}
 ```
 
+## Security & TrustZone Coupling Map
+
+<img src="diagrams/security_tz.svg" alt="Security and TrustZone coupling map: fw_secure_app, ra8_nsc veneers, secure boot, DFU, and fw_crypto" width="100%">
+
 ## Why bother
 
 Explicit ring and world boundaries prevent:

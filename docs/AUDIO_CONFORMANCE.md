@@ -8,6 +8,8 @@
 
 ---
 
+<img src="diagrams/audio_camera.svg" alt="Audio and camera coupling map: fw_audio, fw_camera, and sensor drivers over injected transport seams" width="100%">
+
 ## 1. Repository & Embedded Hardening Invariants
 
 All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
@@ -167,7 +169,7 @@ Measured directly via `profiler.auditHarnessMemory` (`64-bit` host pointer sizes
 | `WavSink` | 88 B | 8 B | SRAM |
 | `EmulatorTapSink` | 120 B | 8 B | SRAM |
 | `GaplessSequencer` (incl. 16-track queue + decode/stage/s16/s32 buffers) | 15,456 B | 8 B | SRAM |
-| **Total audited harness structs** | **16,036 B (~15.7 KiB)** | — | **268 B DTCM + 15,768 B SRAM** (well within 64 KiB DTCM / 1,024 KiB M85 SRAM) |
+| **Total audited harness structs** | **16,036 B (~15.7 KiB)** | -- | **268 B DTCM + 15,768 B SRAM** (well within 64 KiB DTCM / 1,024 KiB M85 SRAM) |
 
 ### 6.3 Derived Real-Time Audio Frame Deadlines (Budget Ceilings, NOT Measurements)
 
@@ -280,7 +282,7 @@ zig build-obj -j1 -O ReleaseSmall \
 | **HIL-AUD-01** | `AudioSink` / `ra8_audio_sink_ops` ABI & zero-heap adapters | 0 heap allocs, all C-ABI offset asserts pass, CRC-32 deterministic | **Verified** (`zig test -j1`) | **Verified** (`cortex_m85`) | Ready (`EmulatorTapSink`) | **Pending Physical Hardware** |
 | **HIL-AUD-02** | Gapless `FLAC -> Opus -> MP3 -> AAC` + active EQ/gain | `0` drops, `0` EQ resets, bit-exact WAV CRC-32 vs continuous ref | **Verified** (`zig test -j1`) | **Verified** (`cortex_m85`) | Ready (`EmulatorTapSink`) | **Pending Physical Hardware** |
 | **HIL-AUD-03** | Static memory footprint vs EK-RA8D2 DTCM/SRAM | DTCM hot state `< 64 KiB`, total pipeline `< 512 KiB` M85 SRAM | **Verified** (16,036 B harness) | **Verified** (`cortex_m85`) | Applicable | **Pending Physical Hardware** (`.map` ELF check on full app) |
-| **HIL-AUD-04** | Cortex-M85 Helium MVE vs scalar DSP parity & DWT `CYCCNT` | Bit-exact CRC-32 parity; MVE speedup measured via `DWT_CYCCNT` | **Verified** (host `@Vector(4)`: 1.56x–2.67x) | **Verified** (`cortex_m85`) | DWT `CYCCNT` ready | **Pending Physical Hardware** |
+| **HIL-AUD-04** | Cortex-M85 Helium MVE vs scalar DSP parity & DWT `CYCCNT` | Bit-exact CRC-32 parity; MVE speedup measured via `DWT_CYCCNT` | **Verified** (host `@Vector(4)`: 1.56x-2.67x) | **Verified** (`cortex_m85`) | DWT `CYCCNT` ready | **Pending Physical Hardware** |
 | **HIL-AUD-05** | Real-time decode + full DSP CPU headroom (48 kHz / 96 kHz / 192 kHz) | `p99` frame cycles `< 70%` of real-time ceiling @ 480 MHz | Formula verified (`profiler.zig`) | **Verified** (`cortex_m85`) | Applicable | **Pending Physical Hardware** |
 | **HIL-AUD-06** | SSIE0 + DMAC0 + DA7212 10-minute gapless playback soak | `underrun_count == 0`, `overrun_count == 0`, clean scope splice | Simulated via `PcmCaptureSink` / `EmulatorTapSink` | N/A (board driver) | Applicable (`ra8-emulator` SSIE) | **Pending Physical Hardware** |
 | **HIL-AUD-07** | DA7212 analog loopback SNR & channel-balance check | 1 kHz `-1 dBFS` sine within DA7212 DAC/ADC THD+N spec | N/A (analog) | N/A | N/A | **Pending Physical Hardware** |
