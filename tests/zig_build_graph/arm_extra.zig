@@ -64,56 +64,11 @@ pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
 /// Transitive include directories pulled in alongside `extraSources`.
 pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    if (hasLib(libs, "fw_reflow")) {
-        for ([_][]const u8{
-            "apps/shared_libs/fw_reflow/src",
-            "libs/fw_imgdec/inc",
-            "libs/fw_jpeg/inc",
-            "apps/shared_libs/fw_webp/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    } else if (hasLib(libs, "fw_rabook_compile")) {
-        for ([_][]const u8{
-            "apps/shared_libs/fw_reflow/inc",
-            "apps/shared_libs/fw_reflow/src",
-            "libs/fw_imgdec/inc",
-            "libs/fw_jpeg/inc",
-            "apps/shared_libs/fw_webp/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (hasLib(libs, "fw_rabook_compile")) {
-        for ([_][]const u8{
-            "apps/shared_libs/fw_compress/inc",
-            "apps/shared_libs/fw_webp/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (hasLib(libs, "fw_epub") or hasLib(libs, "fw_rabook_compile")) {
-        appendUnique(b.allocator, &out, "libs/fw_xml/inc");
+    if (hasLib(libs, "fw_reflow") or hasLib(libs, "fw_rabook_compile")) {
+        appendUnique(b.allocator, &out, "apps/shared_libs/fw_reflow/src");
     }
     if (hasLib(libs, "fw_epub")) {
         appendUnique(b.allocator, &out, "apps/shared_libs/fw_epub/src");
-    }
-    if (hasLib(libs, "fw_jof")) {
-        for ([_][]const u8{
-            "apps/shared_libs/fw_compress/inc",
-            "libs/fw_jpeg/inc",
-            "libs/ra8_io/inc",
-            "apps/shared_libs/fw_webp/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (usesWebp(libs)) {
-        for ([_][]const u8{
-            "libs/fw_imgdec/inc",
-            "libs/fw_mem/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (usesUnarch(libs)) {
-        for ([_][]const u8{
-            "apps/shared_libs/fw_unarch/inc",
-            "libs/fw_imgdec/inc",
-        }) |dir| appendUnique(b.allocator, &out, dir);
-    }
-    if (hasLib(libs, "fw_mem")) {
-        appendUnique(b.allocator, &out, "libs/fw_mem/inc");
     }
     return out.items;
 }

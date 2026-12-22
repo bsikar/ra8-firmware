@@ -8,7 +8,7 @@
 //! (Microsoft exFAT spec rev 1.00, sec 7.7). It has no secondary entries and
 //! no SetChecksum, so reading and rewriting it is a single-entry operation.
 //! The FAT half and the lock-bracketed public entry points stay in
-//! sibling Zig modules; the directory walkers stay in the C library and are
+//! sibling Zig modules; the directory walkers live in sibling Zig modules and are
 //! reached through the extern declarations below.
 //!
 //! Bounded loops: the root scan stops at `scan_limit` entries; the decode and

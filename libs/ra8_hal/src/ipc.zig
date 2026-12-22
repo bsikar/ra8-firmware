@@ -28,7 +28,7 @@ const Hw = struct {
         @as(*volatile u32, @ptrFromInt(addr)).* = val;
     }
     pub fn barrier(_: Hw) void {
-        if (comptime (builtin.cpu.arch.isArm() or builtin.cpu.arch.isThumb())) {
+        if (comptime (builtin.cpu.arch.isArm())) {
             asm volatile ("dmb 0xF" ::: .{ .memory = true });
         }
     }

@@ -401,32 +401,6 @@ pub fn packBinaryObject(
     return run.addOutputFileArg(output_name);
 }
 
-/// Strip named sections from a relocatable object.
-pub fn stripSections(
-    b: *std.Build,
-    zigcc: ?Config,
-    objcopy_fallback: []const u8,
-    remove_sections: []const []const u8,
-    in_obj: std.Build.LazyPath,
-    output_name: []const u8,
-) std.Build.LazyPath {
-    if (zigcc) |cfg| {
-        const run = b.addRunArtifact(cfg.elf_tool);
-        run.addArg("strip");
-        for (remove_sections) |sec| {
-            run.addArg(b.fmt("--remove-section={s}", .{sec}));
-        }
-        run.addFileArg(in_obj);
-        return run.addOutputFileArg(output_name);
-    }
-    const run = b.addSystemCommand(&.{objcopy_fallback});
-    for (remove_sections) |sec| {
-        run.addArgs(&.{ "-R", sec });
-    }
-    run.addFileArg(in_obj);
-    return run.addOutputFileArg(output_name);
-}
-
 /// Print section sizes (`text`, `data`, `bss`) for `elf`.
 pub fn reportSize(
     b: *std.Build,

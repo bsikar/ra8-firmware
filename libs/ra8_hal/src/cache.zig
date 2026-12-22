@@ -9,7 +9,7 @@ const common = @import("hal_common.zig");
 const cache = @import("internal/cache.zig");
 
 const tag = "ra8_cache";
-const is_arm = builtin.cpu.arch.isArm() or builtin.cpu.arch.isThumb();
+const is_arm = builtin.cpu.arch.isArm();
 
 const Hw = struct {
     pub fn read32(_: Hw, addr: usize) u32 {

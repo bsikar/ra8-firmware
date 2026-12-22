@@ -41,14 +41,6 @@ pub const Tools = struct {
     zigcc: ?lld_toolchain.Config = null,
 };
 
-pub fn findToolsWithToolchain(
-    b: *std.Build,
-    toolchain: lld_toolchain.Toolchain,
-    opt_override: lld_toolchain.OptOverride,
-) ?Tools {
-    return findToolsWithOptionsAndToolchain(b, toolchain, opt_override);
-}
-
 pub fn findToolsWithOptionsAndToolchain(
     b: *std.Build,
     toolchain: lld_toolchain.Toolchain,

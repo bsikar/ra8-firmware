@@ -155,8 +155,8 @@ test "the shared string helpers survived the port" {
     reset();
     try std.testing.expectEqual(@as(u32, 9), ex.priv_strlen("notes.txt"));
     try std.testing.expectEqual(@as(u32, 0), ex.priv_strlen(""));
-    try std.testing.expectEqual(@as(c_char, 'C'), ex.priv_ascii_upper('c'));
-    try std.testing.expectEqual(@as(c_char, '3'), ex.priv_ascii_upper('3'));
+    try std.testing.expectEqual(@as(u8, 'C'), ex.priv_ascii_upper('c'));
+    try std.testing.expectEqual(@as(u8, '3'), ex.priv_ascii_upper('3'));
 }
 
 // Link stubs for the other root units this binary analyzes (never exercised

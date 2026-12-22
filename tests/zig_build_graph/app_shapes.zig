@@ -692,39 +692,6 @@ pub fn uncoveredFor(shape: Shape) ?Uncovered {
     return null;
 }
 
-// The keyword set, read from the listfile that declares it
-
-pub const CmakeKeywords = struct {
-    options: []const []const u8,
-    one_value: []const []const u8,
-    multi_value: []const []const u8,
-};
-
-pub fn keywordsFromCmake(allocator: std.mem.Allocator, text: []const u8) !?CmakeKeywords {
-    const at = std.mem.indexOf(u8, text, "cmake_parse_arguments") orelse return null;
-    var cursor = at;
-    var lists: [3][]const []const u8 = undefined;
-    var found: usize = 0;
-    while (found < lists.len) {
-        const open = std.mem.indexOfScalarPos(u8, text, cursor, '"') orelse return null;
-        const close = std.mem.indexOfScalarPos(u8, text, open + 1, '"') orelse return null;
-        lists[found] = try splitSemicolons(allocator, text[open + 1 .. close]);
-        found += 1;
-        cursor = close + 1;
-    }
-    return .{ .options = lists[0], .one_value = lists[1], .multi_value = lists[2] };
-}
-
-fn splitSemicolons(allocator: std.mem.Allocator, field: []const u8) ![]const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    var parts = std.mem.splitScalar(u8, field, ';');
-    while (parts.next()) |part| {
-        const trimmed = std.mem.trim(u8, part, " \t\r\n");
-        if (trimmed.len != 0) try out.append(allocator, trimmed);
-    }
-    return out.toOwnedSlice(allocator);
-}
-
 // The build step, and the parity row it reports
 
 /// Ceiling on one listfile read for the ledger. The largest app listfile in

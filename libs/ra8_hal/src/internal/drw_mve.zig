@@ -32,7 +32,7 @@ pub const RectConv = extern struct {
 };
 
 pub fn isHardwareEnabled() bool {
-    return (builtin.cpu.arch.isArm() or builtin.cpu.arch.isThumb()) and
+    return (builtin.cpu.arch.isArm()) and
         std.Target.arm.featureSetHas(builtin.cpu.features, .mve);
 }
 

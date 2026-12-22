@@ -337,7 +337,7 @@ test "the console-stream gate opens only for the app that names ra8_io" {
 }
 
 test "a gated library unit is dropped unless its companion library is named" {
-    const vsource = "libs/ra8_io/src/ra8_io_blockdev_vsource.c";
+    const vsource = "libs/ra8_io/src/ra8_io_blockdev_vsource.zig";
 
     // ra8_io globs it in; fw_mem is what keeps it. ra8_io_swap_demo names
     // the first and not the second, which is the arm CMake was measured on.
@@ -347,13 +347,13 @@ test "a gated library unit is dropped unless its companion library is named" {
 
     // Every other unit out of the same directory stays.
     try std.testing.expect(
-        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/ra8_io/src/ra8_io_blockdev_xspi.c"),
+        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/ra8_io/src/ra8_io_blockdev_xspi.zig"),
     );
 
     // And the gate is keyed on the whole path, not on a name fragment: an
     // app-local file that merely ends the same way is untouched.
     try std.testing.expect(
-        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/fw_mem/src/ra8_io_blockdev_vsource.c"),
+        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/fw_mem/src/ra8_io_blockdev_vsource.zig"),
     );
 }
 
