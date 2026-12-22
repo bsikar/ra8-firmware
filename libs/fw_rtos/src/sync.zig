@@ -108,7 +108,7 @@ pub fn Semaphore(comptime cfg: KernelConfig) type {
                 cfg_mod.exitCritical(irq);
                 return RtosError.NotStarted;
             };
-            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+            if (self.kernel.pend_switch_hook != null and irq != 0 and timeout_ticks != cfg_mod.no_wait) {
                 cfg_mod.exitCritical(irq);
                 return RtosError.InvalidState;
             }
@@ -218,7 +218,7 @@ pub fn EventFlags(comptime cfg: KernelConfig) type {
             tcb.wait_event_clear = auto_clear;
             tcb.wait_event_matched = 0;
 
-            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+            if (self.kernel.pend_switch_hook != null and irq != 0 and timeout_ticks != cfg_mod.no_wait) {
                 cfg_mod.exitCritical(irq);
                 return RtosError.InvalidState;
             }
@@ -355,7 +355,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.QueueFull;
                 }
-                if (irq != 0) {
+                if (self.kernel.pend_switch_hook != null and irq != 0) {
                     cfg_mod.exitCritical(irq);
                     return RtosError.InvalidState;
                 }
@@ -402,7 +402,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.QueueEmpty;
                 }
-                if (irq != 0) {
+                if (self.kernel.pend_switch_hook != null and irq != 0) {
                     cfg_mod.exitCritical(irq);
                     return RtosError.InvalidState;
                 }

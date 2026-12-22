@@ -661,7 +661,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
                 return RtosError.Deadlock;
             }
 
-            if (irq != 0 and timeout_ticks != cfg_mod.no_wait) {
+            if (self.pend_switch_hook != null and irq != 0 and timeout_ticks != cfg_mod.no_wait) {
                 cfg_mod.exitCritical(irq);
                 return RtosError.InvalidState;
             }
