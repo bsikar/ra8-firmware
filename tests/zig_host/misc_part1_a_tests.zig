@@ -96,7 +96,7 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const fw_camera_mod = workspace.dependency(b, "fw_camera", .{}).module("fw_camera");
     const fw_camera_io_mod = workspace.dependency(b, "fw_camera_io", .{}).module("fw_camera_io");
 

@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_support = @import("mocks_support.zig");
 const special = @import("special_tests.zig");
 
@@ -121,7 +120,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,

@@ -85,7 +85,7 @@ const SharedMods = struct {
 };
 
 fn buildSharedMods(b: *std.Build, ctx: special_tests.SpecialContext) SharedMods {
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const host_common_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = ctx.target,

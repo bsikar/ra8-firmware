@@ -208,8 +208,8 @@ pub fn wireCoreIfHostSuites(b: *std.Build, ctx: special_tests.SpecialContext) us
     }
     if (!wanted_any) return 0;
 
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const core_if_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/core_if_api.zig"),
         .target = ctx.target,

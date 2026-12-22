@@ -66,7 +66,7 @@ pub fn wireMiscSpecs(
     }
     if (!wanted_any) return 0;
 
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
     const ra8_io_facade_mod = workspace.dependency(b, "ra8_io", .{}).module("ra8_io");
 
     const host_common_api_mod = b.createModule(.{

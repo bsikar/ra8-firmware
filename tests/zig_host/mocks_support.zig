@@ -15,8 +15,8 @@ pub fn createHalMocksApiModuleWithFwCore(
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     fw_core_mod: *std.Build.Module,
+    ra8_regs_mod: *std.Build.Module,
 ) *std.Build.Module {
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,
@@ -44,7 +44,11 @@ pub fn createHalMocksApiModule(
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    return createHalMocksApiModuleWithFwCore(b, target, optimize, fw_core_mod);
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
+    return createHalMocksApiModuleWithFwCore(b, target, optimize, fw_core_mod, ra8_regs_mod);
 }
 
 fn mocksSrcApiModule(
@@ -54,7 +58,10 @@ fn mocksSrcApiModule(
     c6proto: workspace.Package,
 ) *std.Build.Module {
     const common_mod = createHalMocksApiModule(b, target, optimize);
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
     const rpc_types_mod = c6proto.module("rpc_types");
     const compat_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_src_api.zig"),
@@ -201,7 +208,10 @@ fn supportApiModule(
         .target = target,
         .optimize = optimize,
     }).module("fw_core");
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
+    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("ra8_regs");
     const host_common_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/host_common_api.zig"),
         .target = target,

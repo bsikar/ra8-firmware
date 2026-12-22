@@ -5,7 +5,6 @@
 
 const std = @import("std");
 const repo = @import("repo.zig");
-const workspace = @import("../zig_build_graph/workspace/all.zig");
 const mocks_tests_part2 = @import("mocks_tests_part2.zig");
 const mocks_support = @import("mocks_support.zig");
 const special_tests = @import("special_tests.zig");
@@ -233,8 +232,8 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
     }
     if (!wanted_any) return 0;
 
-    const ra8_regs_mod = workspace.dependency(b, "ra8_hal", .{}).module("ra8_regs");
-    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod);
+    const ra8_regs_mod = ctx.bundle.zig_archives.ra8_regs_mod;
+    const hal_mocks_mod = mocks_support.createHalMocksApiModuleWithFwCore(b, ctx.target, ctx.c_optimize, ctx.bundle.zig_archives.fw_core_mod, ra8_regs_mod);
     const mocks_p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/mocks_part1_api.zig"),
         .target = ctx.target,
