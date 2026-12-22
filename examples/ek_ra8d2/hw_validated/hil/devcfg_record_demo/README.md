@@ -19,16 +19,17 @@ all. This app is that consumer.
    re-loaded, and compared field for field, which exercises the token gate,
    anti-replay, permanent lock, encode, CRC, the two-copy resolver, and the
    VCOM validity gate end to end from firmware rather than from a host test.
-3. The production extra-MRAM store is then loaded **read-only** to report
+3. The production Code-MRAM store (`0x020F_F000..0x020F_FFFF`, reserved above
+   DFU Slot B and `boot_state`) is then loaded **read-only** to report
    whether this unit is provisioned.
 
 ## Why the unit probe never writes
 
-The extra-MRAM window is one-time-programmable on this silicon
-(HUM Ch 59.7.4.5): there is no rewritable data flash to erase and re-use, and
-each commit consumes a fresh slot. An example that committed to the real store
-would burn a provisioning slot on every run, so the write path here is bound to
-the RAM medium and the real store is only ever read.
+The default store reserves the top 4 KiB page of 1 MiB Code MRAM
+(`0x020F_F000..0x020F_FFFF`), clear of the 96-byte GPOTP window and the
+unmapped `0x02E0_7700..0x02E1_76FF` hole (RA8FW-1891). Keeping the demo
+probe strictly read-only avoids mutating unit provisioning state on bench
+boards; the write path is exercised against the RAM medium.
 
 ## Run
 

@@ -153,7 +153,12 @@ test "the schema constants are the ones the C header publishes" {
     try std.testing.expectEqual(@as(u32, 0x100), store.copy1_off);
     try std.testing.expectEqual(@as(u32, 192), store.slot_bytes);
     try std.testing.expectEqual(@as(u32, 32), store.page_bytes);
-    try std.testing.expectEqual(@as(u32, 0x02E07600), store.flash_extra_start);
+    try std.testing.expectEqual(@as(u32, 0x020F_F000), store.store_base);
+    try std.testing.expectEqual(@as(u32, 0x0000_1000), store.region_size);
+    try std.testing.expect(store.store_base >= 0x020F_F000);
+    try std.testing.expect(store.store_base + store.span <= 0x0210_0000);
+    // Must never overlap the unmapped extra-MRAM hole (0x02E0_7700..0x02E1_76FF).
+    try std.testing.expect(store.store_base + store.copy1_off < 0x02E0_7600);
 }
 
 test "inRegion accepts what fits and rejects what does not" {
