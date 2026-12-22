@@ -1,46 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" width="900" role="img" aria-label="Audio and camera -- sparse by construction. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) down: ra8_jpeg - to  ra8_core (23), ra8_camera - to  ra8_core (17), ra8_ov5640 - to  ra8_core (4)       ra8_audio - to  ra8_core (3), ra8_camera - to  ra8_hal (3), ra8_camera_io - to  ra8_io (2), ra8_audio - to  ra8_hal (1) in:   jof - to  ra8_jpeg (1) Two internal edges across five libraries, and that is the design working rather than a gap. ra8_ov5640 never includes ra8_camera and ra8_audio includes nothing here: both take their transport as a vtable in the config struct passed to *_init(), which is the project's Dependency-Inversion seam. Coupling that would show up as an #include is absent on purpose. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/ lib to /src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 584" width="900" role="img" aria-label="Audio and camera pure-Zig dependency graph. fw_camera_io imports fw_camera (1 file), fw_camera imports fw_jpeg (1 file) and declares fw_ov5640 in build.zig.zon. fw_audio has zero internal edges; sensor and bus transports enter via libs/if vtables.">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="900" height="628" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="900" height="584" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
     <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Audio and camera -- sparse by construction</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="860" height="348" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- ra8_camera_io -> ra8_camera (2) -->
-    <line x1="450" y1="138" x2="450" y2="171" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="438" y="158" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- ra8_camera -> ra8_jpeg (1) -->
-    <line x1="450" y1="224" x2="450" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="438" y="244" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <rect x="245" y="86" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_camera_io</text>
-    <text x="450" y="126" text-anchor="middle" fill="#57606a" font-size="9">frames to streams</text>
-    <rect x="245" y="172" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="450" y="196" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_camera</text>
-    <text x="450" y="212" text-anchor="middle" fill="#57606a" font-size="9">source + codec facade</text>
-    <rect x="245" y="258" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="282" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_jpeg</text>
-    <text x="450" y="298" text-anchor="middle" fill="#57606a" font-size="9">software JPEG</text>
-    <rect x="34" y="344" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="238" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_audio</text>
-    <text x="238" y="384" text-anchor="middle" fill="#57606a" font-size="9">capture facade</text>
-    <rect x="457" y="344" width="409" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="662" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_ov5640</text>
-    <text x="662" y="384" text-anchor="middle" fill="#57606a" font-size="9">OV5640 sensor</text>
-    <rect x="20" y="442" width="860" height="74" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="460" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="478" fill="#57606a" font-size="9">down: ra8_jpeg -&gt; ra8_core (23), ra8_camera -&gt; ra8_core (17), ra8_ov5640 -&gt; ra8_core (4)</text>
-    <text x="34" y="494" fill="#57606a" font-size="9">      ra8_audio -&gt; ra8_core (3), ra8_camera -&gt; ra8_hal (3), ra8_camera_io -&gt; ra8_io (2), ra8_audio -&gt; ra8_hal (1)</text>
-    <text x="34" y="510" fill="#57606a" font-size="9">in:   jof -&gt; ra8_jpeg (1)</text>
-    <text x="24" y="538" fill="#57606a" font-size="9">Two internal edges across five libraries, and that is the design working rather than a gap. ra8_ov5640 never includes</text>
-    <text x="24" y="554" fill="#57606a" font-size="9">ra8_camera and ra8_audio includes nothing here: both take their transport as a vtable in the config struct passed to</text>
-    <text x="24" y="570" fill="#57606a" font-size="9">*_init(), which is the project's Dependency-Inversion seam. Coupling that would show up as an #include is absent on purpose.</text>
-    <text x="24" y="586" fill="#57606a" font-size="9">Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are</text>
-    <text x="24" y="602" fill="#57606a" font-size="9">no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no target_link_libraries edges to read.</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (declared in build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
+    <rect x="20" y="70" width="860" height="350" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="450" y1="140" x2="450" y2="173" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="436" y="158" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="360" y1="226" x2="260" y2="260" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="301" y="233" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="308" y="243" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="540" y1="226" x2="640" y2="260" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="582" y="233" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="594" y="243" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <rect x="280" y="88" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="450" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">fw_camera_io</text>
+    <text x="450" y="127" text-anchor="middle" fill="#57606a" font-size="9">frames to streams (libs/if)</text>
+    <rect x="280" y="174" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="450" y="197" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_camera</text>
+    <text x="450" y="213" text-anchor="middle" fill="#57606a" font-size="9">source + codec facade</text>
+    <rect x="80" y="262" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="250" y="285" text-anchor="middle" fill="#1b1f24" font-size="10">fw_jpeg</text>
+    <text x="250" y="301" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig software JPEG</text>
+    <rect x="480" y="262" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="650" y="285" text-anchor="middle" fill="#1b1f24" font-size="10">fw_ov5640</text>
+    <text x="650" y="301" text-anchor="middle" fill="#57606a" font-size="9">OV5640 sensor driver</text>
+    <rect x="280" y="348" width="340" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="450" y="371" text-anchor="middle" fill="#57606a" font-size="10">fw_audio</text>
+    <text x="450" y="387" text-anchor="middle" fill="#57606a" font-size="9">capture + lossless/lossy DSP</text>
+    <rect x="20" y="440" width="860" height="68" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="458" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="476" fill="#57606a" font-size="9">down: fw_jpeg -&gt; fw_core (3), fw_ov5640 -&gt; fw_core (2), fw_ov5640 -&gt; if (1), fw_jpeg -&gt; fw_imgdec (1), fw_camera_io -&gt; if (1)</text>
+    <text x="34" y="492" fill="#57606a" font-size="9">in:   fw_rabook_compile -&gt; fw_jpeg (2), fw_jof -&gt; fw_jpeg (2); ra8_hal declares fw_camera + fw_audio in build.zig.zon</text>
+    <text x="24" y="530" fill="#57606a" font-size="9">Two direct @import edges across five pure-Zig packages, and that is dependency inversion working rather than a gap.</text>
+    <text x="24" y="546" fill="#57606a" font-size="9">fw_ov5640 never imports fw_camera and fw_audio imports nothing here: bus/stream transports arrive via libs/if vtables.</text>
+    <text x="24" y="562" fill="#57606a" font-size="9">Derivation: build.zig.zon path dependencies and @import counts across libs/ and apps/shared_libs/ (no C or vendor wrappers).</text>
   </g>
-<text x="12" y="648" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>

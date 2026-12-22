@@ -1,70 +1,82 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 660" width="900" role="img" aria-label="Networking -- one radio behind one boundary library. an arrow from A to B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/) down: port/esp-hosted - to  ra8_core (62), ra8_c6link - to  ra8_core (24), port/esp-hosted - to  ra8_hal (9)       port/esp-hosted - to  ra8_io (3), port/esp-hosted - to  ra8_board_ek_ra8d2 (3), ra8_c6link - to  ra8_mdl (1) in:   mdl_storage_vfs - to  ra8_c6link (2), ra8_nsc - to  ra8_net_pal (1) Every path to the radio converges on ra8_c6link -- the facade, the NetX driver and the RPC contract all include it, and nothing reaches esp-hosted without going through it. The grey libraries are the honest part: ra8_net_pal, ra8_tls and ra8_modem_at are networking by subject but share no include edge with the C6 stack or with each other. Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are no-ops and consumers glob libs/ lib to /src/*.c into one object library, so there are no target_link_libraries edges to read.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 658" width="920" role="img" aria-label="Networking pure-Zig dependency graph. ra8_tcpip imports fw_wifi (3), ra8_net_pal (2), and fw_c6link (1); fw_wifi imports fw_c6link (1); ra8_ble_host imports ra8_c6proto (1) which declares fw_c6link in build.zig.zon. fw_tls, fw_modem_at, and fw_net_policy are independent grey leaves with no edge to the radio or TCP/IP stack.">
   <defs>
-    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/></marker>
-    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0969da"/></marker>
-    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/></marker>
-    <marker id="aWrm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/></marker>
+    <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
+    </marker>
+    <marker id="aAcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0969da"/>
+    </marker>
+    <marker id="aWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bc4c00"/>
+    </marker>
+    <marker id="aGrn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1a7f37"/>
+    </marker>
+    <marker id="aVnr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8250df"/>
+    </marker>
+    <marker id="aMut" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#57606a"/>
+    </marker>
   </defs>
-  <rect x="0" y="0" width="900" height="628" fill="#fdfdfb"/>
+
+  <rect x="0" y="0" width="920" height="658" fill="#fdfdfb"/>
+
   <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">
-    <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Networking -- one radio behind one boundary library</text>
-    <text x="24" y="52" fill="#57606a" font-size="9">an arrow A -&gt; B means files in A #include a header owned by B; the number is how many of A's files do so (counted across libs/ and port/)</text>
-    <rect x="20" y="70" width="860" height="348" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
-    <!-- port/netxduo -> port/esp-hosted (1) : lands top edge x=368 -->
-    <line x1="230" y1="138" x2="368" y2="171" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="293" y="149" width="12" height="12" fill="#fdfdfb"/>
-    <text x="299" y="158" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- port/netxduo -> ra8_c6link (2) : clears esp-hosted, lands top edge x=352 -->
-    <line x1="120" y1="138" x2="352" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="230" y="192" width="12" height="12" fill="#fdfdfb"/>
-    <text x="236" y="201" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- port/esp32_c6 -> port/esp-hosted (2) : lands top edge x=470 -->
-    <line x1="470" y1="138" x2="470" y2="171" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="459" y="158" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
-    <!-- port/esp32_c6 -> ra8_c6link (1) : routed right of esp-hosted, lands right edge y=284 -->
-    <polyline points="536,138 536,156 648,156 648,284 585,284" fill="none" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <text x="659" y="253" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
-    <!-- ra8_wifi -> ra8_c6link (3) : clears esp-hosted, lands top edge x=548 -->
-    <line x1="780" y1="138" x2="548" y2="257" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
-    <rect x="600" y="221" width="12" height="12" fill="#fdfdfb"/>
-    <text x="606" y="230" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
-    <!-- port/esp-hosted -> ra8_c6link (3) : lands top edge x=450 -->
-    <line x1="450" y1="224" x2="450" y2="257" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
-    <text x="439" y="244" text-anchor="middle" fill="#1a7f37" font-size="9">3</text>
-    <rect x="34" y="86" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="168" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">port/netxduo</text>
-    <text x="168" y="126" text-anchor="middle" fill="#57606a" font-size="9">NetX Duo driver</text>
-    <rect x="316" y="86" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">port/esp32_c6</text>
-    <text x="450" y="126" text-anchor="middle" fill="#57606a" font-size="9">media RPC contract</text>
-    <rect x="598" y="86" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="732" y="110" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_wifi</text>
-    <text x="732" y="126" text-anchor="middle" fill="#57606a" font-size="9">uniform Wi-Fi facade</text>
-    <rect x="316" y="172" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="450" y="196" text-anchor="middle" fill="#1b1f24" font-size="10">port/esp-hosted</text>
-    <text x="450" y="212" text-anchor="middle" fill="#57606a" font-size="9">vendored core port</text>
-    <rect x="316" y="258" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
-    <text x="450" y="282" text-anchor="middle" fill="#1a7f37" font-size="10">ra8_c6link</text>
-    <text x="450" y="298" text-anchor="middle" fill="#57606a" font-size="9">the one C6 boundary</text>
-    <rect x="34" y="344" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="168" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_net_pal</text>
-    <text x="168" y="384" text-anchor="middle" fill="#57606a" font-size="9">Ethernet PAL</text>
-    <rect x="316" y="344" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="450" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_tls</text>
-    <text x="450" y="384" text-anchor="middle" fill="#57606a" font-size="9">Mbed TLS facade</text>
-    <rect x="598" y="344" width="268" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
-    <text x="732" y="368" text-anchor="middle" fill="#57606a" font-size="10">ra8_modem_at</text>
-    <text x="732" y="384" text-anchor="middle" fill="#57606a" font-size="9">cellular AT</text>
-    <rect x="20" y="442" width="860" height="74" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
-    <text x="34" y="460" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
-    <text x="34" y="478" fill="#57606a" font-size="9">down: port/esp-hosted -&gt; ra8_core (62), ra8_c6link -&gt; ra8_core (24), port/esp-hosted -&gt; ra8_hal (9)</text>
-    <text x="34" y="494" fill="#57606a" font-size="9">      port/esp-hosted -&gt; ra8_io (3), port/esp-hosted -&gt; ra8_board_ek_ra8d2 (3), ra8_c6link -&gt; ra8_mdl (1)</text>
-    <text x="34" y="510" fill="#57606a" font-size="9">in:   mdl_storage_vfs -&gt; ra8_c6link (2), ra8_nsc -&gt; ra8_net_pal (1)</text>
-    <text x="24" y="538" fill="#57606a" font-size="9">Every path to the radio converges on ra8_c6link -- the facade, the NetX driver and the RPC contract all include it, and</text>
-    <text x="24" y="554" fill="#57606a" font-size="9">nothing reaches esp-hosted without going through it. The grey libraries are the honest part: ra8_net_pal, ra8_tls and</text>
-    <text x="24" y="570" fill="#57606a" font-size="9">ra8_modem_at are networking by subject but share no include edge with the C6 stack or with each other.</text>
-    <text x="24" y="586" fill="#57606a" font-size="9">Derivation: every arrow is an #include of a header owned by the target unit. CMake cannot answer this -- libs/*/CMakeLists.txt are</text>
-    <text x="24" y="602" fill="#57606a" font-size="9">no-ops and consumers glob libs/&lt;lib&gt;/src/*.c into one object library, so there are no target_link_libraries edges to read.</text>
+    <text x="24" y="32" fill="#1b1f24" font-size="14" font-weight="bold">Networking -- one radio behind one pure-Zig boundary</text>
+    <text x="24" y="52" fill="#57606a" font-size="9">solid A -&gt; B: .zig files in A @import B (build.zig.zon); dashed: zon dependency with 0 direct @imports</text>
+    <rect x="20" y="70" width="880" height="408" rx="8" fill="none" stroke="#aeb4bb" stroke-width="1.2"/>
+    <line x1="210" y1="140" x2="160" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="177" y="158" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="184" y="168" text-anchor="middle" fill="#1b1f24" font-size="9">2</text>
+    <line x1="320" y1="140" x2="400" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <rect x="355" y="158" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="362" y="168" text-anchor="middle" fill="#1b1f24" font-size="9">3</text>
+    <path d="M 278,140 L 278,330 L 308,330" fill="none" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="271" y="252" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="278" y="262" text-anchor="middle" fill="#1a7f37" font-size="9">1</text>
+    <line x1="420" y1="248" x2="445" y2="302" stroke="#1a7f37" stroke-width="1.2" marker-end="url(#aGrn)"/>
+    <rect x="413" y="268" width="14" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="420" y="278" text-anchor="middle" fill="#1a7f37" font-size="9">1</text>
+    <line x1="700" y1="140" x2="715" y2="194" stroke="#1b1f24" stroke-width="1.2" marker-end="url(#aInk)"/>
+    <text x="720" y="169" text-anchor="middle" fill="#1b1f24" font-size="9">1</text>
+    <line x1="700" y1="248" x2="540" y2="302" stroke="#57606a" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#aMut)"/>
+    <rect x="612" y="267" width="24" height="13" rx="2" fill="#fdfdfb"/>
+    <text x="624" y="277" text-anchor="middle" fill="#57606a" font-size="9">zon</text>
+    <rect x="130" y="88" width="260" height="52" rx="5" fill="#fdfdfb" stroke="#0969da" stroke-width="1.4"/>
+    <text x="260" y="111" text-anchor="middle" fill="#0969da" font-size="10" font-weight="bold">ra8_tcpip</text>
+    <text x="260" y="127" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TCP/IP stack</text>
+    <rect x="570" y="88" width="260" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="700" y="111" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_ble_host</text>
+    <text x="700" y="127" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig BLE host</text>
+    <rect x="44" y="196" width="220" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="154" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_net_pal</text>
+    <text x="154" y="235" text-anchor="middle" fill="#57606a" font-size="9">RA8 Ethernet PAL</text>
+    <rect x="310" y="196" width="220" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="420" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">fw_wifi</text>
+    <text x="420" y="235" text-anchor="middle" fill="#57606a" font-size="9">portable Wi-Fi facade</text>
+    <rect x="590" y="196" width="260" height="52" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1.1"/>
+    <text x="720" y="219" text-anchor="middle" fill="#1b1f24" font-size="10">ra8_c6proto</text>
+    <text x="720" y="235" text-anchor="middle" fill="#57606a" font-size="9">C6 SPI wire protocol</text>
+    <rect x="310" y="304" width="300" height="52" rx="5" fill="#fdfdfb" stroke="#1a7f37" stroke-width="1.4"/>
+    <text x="460" y="327" text-anchor="middle" fill="#1a7f37" font-size="10" font-weight="bold">fw_c6link</text>
+    <text x="460" y="343" text-anchor="middle" fill="#57606a" font-size="9">the one C6 RPC boundary</text>
+    <rect x="44" y="404" width="256" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="172" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_tls</text>
+    <text x="172" y="443" text-anchor="middle" fill="#57606a" font-size="9">pure-Zig TLS 1.3</text>
+    <rect x="332" y="404" width="256" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="460" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_modem_at</text>
+    <text x="460" y="443" text-anchor="middle" fill="#57606a" font-size="9">cellular AT facade</text>
+    <rect x="620" y="404" width="256" height="52" rx="5" fill="#fdfdfb" stroke="#57606a" stroke-width="1.4"/>
+    <text x="748" y="427" text-anchor="middle" fill="#57606a" font-size="10">fw_net_policy</text>
+    <text x="748" y="443" text-anchor="middle" fill="#57606a" font-size="9">TLS/port sandbox policy</text>
+    <rect x="20" y="498" width="880" height="84" rx="6" fill="none" stroke="#aeb4bb" stroke-width="1" stroke-dasharray="5 3"/>
+    <text x="34" y="516" fill="#1b1f24" font-size="10" font-weight="bold">seams to the rest of the tree</text>
+    <text x="34" y="534" fill="#57606a" font-size="9">down: ra8_tcpip -&gt; fw_core (10), ra8_tcpip -&gt; ra8_io (2), ra8_tcpip -&gt; ra8_hal (2), fw_wifi -&gt; fw_core (2),</text>
+    <text x="34" y="550" fill="#57606a" font-size="9">      ra8_net_pal -&gt; ra8_hal/fw_core (1), fw_tls -&gt; fw_core (1), fw_modem_at -&gt; fw_core (1), ra8_c6proto -&gt; ra8_hal (zon)</text>
+    <text x="34" y="566" fill="#57606a" font-size="9">in:   ra8_nsc -&gt; ra8_net_pal (1)</text>
+    <text x="24" y="604" fill="#57606a" font-size="9">Every legacy C networking stack is retired into pure Zig: ra8_tcpip, ra8_c6proto, fw_c6link, ra8_ble_host, and fw_tls.</text>
+    <text x="24" y="620" fill="#57606a" font-size="9">Every path to the ESP32-C6 radio still converges on fw_c6link; the grey row (fw_tls, fw_modem_at, fw_net_policy) shares no</text>
+    <text x="24" y="636" fill="#57606a" font-size="9">compile-time edge with the C6 stack or with each other. Derivation: build.zig.zon + @import counts across libs/.</text>
   </g>
-<text x="12" y="648" font-family="sans-serif" font-size="10" font-weight="bold" fill="#b00020">HISTORICAL: pre-ADR-0027 C-era include graph (ra8_* names, CMake/port/ layout). Retained for structure only; the current tree is pure Zig with fw_*/ra8_* packages built by build.zig.</text>
 </svg>
