@@ -21,8 +21,18 @@ const ra8_io_i2c_bus_t = extern struct { iface: ?*const anyopaque = null, ctx: ?
 const ra8_i2c_bus_ops_t = extern struct { write: ?*const anyopaque = null, read: ?*const anyopaque = null, transfer: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 const ra8_smbus_cfg_t = extern struct { bus: ra8_i2c_bus_ops_t = .{}, pec_enabled: bool = false };
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) ra8_err_t;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_i3c_init(channel: u8, cfg: *const ra8_i3c_cfg_t) callconv(.c) ra8_err_t;

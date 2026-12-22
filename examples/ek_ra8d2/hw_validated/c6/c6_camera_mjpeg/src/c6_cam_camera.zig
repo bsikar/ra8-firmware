@@ -212,12 +212,37 @@ const Ra8CameraSourceCeuState = extern struct {
     initialized: bool = false,
 };
 
-extern fn ra8_board_camera_i2c_ops(out: *Ra8I2cBusOps) callconv(.c) u16;
+inline fn ra8_board_camera_i2c_ops(out: *Ra8I2cBusOps) u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_i2c_ops(out: *Ra8I2cBusOps) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_i2c_ops(out));
+}
 extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
-extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u16;
-extern fn ra8_board_camera_select_parallel() callconv(.c) u16;
-extern fn ra8_board_camera_reset() callconv(.c) u16;
-extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u16;
+inline fn ra8_board_camera_xclk_start(frequency_hz: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_xclk_start(frequency_hz));
+}
+inline fn ra8_board_camera_select_parallel() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_select_parallel() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_select_parallel());
+}
+inline fn ra8_board_camera_reset() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_reset() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_reset());
+}
+inline fn ra8_board_camera_route_parallel_pins() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_route_parallel_pins());
+}
 extern fn fw_ov5640_bind_i2c(dev: *Ra8Ov5640, ctx: *Ra8Ov5640I2cCtx, ops: *const Ra8I2cBusOps, delay_ms: ?DelayFn) callconv(.c) u16;
 extern fn fw_ov5640_stream_set(dev: *Ra8Ov5640, enabled: u8) callconv(.c) u16;
 extern fn fw_ov5640_jpeg_status_get(dev: *Ra8Ov5640, out_status: *Ra8Ov5640JpegStatus) callconv(.c) u16;

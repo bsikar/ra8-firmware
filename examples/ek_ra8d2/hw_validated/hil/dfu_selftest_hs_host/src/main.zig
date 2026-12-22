@@ -124,9 +124,24 @@ extern fn _txe_thread_create(
     tcb_bytes: u32,
 ) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_irq_reenable() void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t;
-extern fn ra8_board_led_on(led: ra8_board_led_t) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
+}
+inline fn ra8_board_led_on(led: ra8_board_led_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: ra8_board_led_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
 extern fn ra8_cgc_usbfs_clock_enable() ra8_err_t;
 extern fn ra8_cgc_usbhs_pll_enable() ra8_err_t;
 extern fn ra8_isr_globals_enable() void;
@@ -146,9 +161,19 @@ extern fn ra8_dfu_device_start(
 ) ra8_err_t;
 extern fn ra8_dfu_device_worker_step() ra8_err_t;
 
-extern fn ra8_board_usb_port_init(port: c_int, role: c_int) ra8_err_t;
+inline fn ra8_board_usb_port_init(port: c_int, role: c_int) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: c_int, role: c_int) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_board_io_expander_set_usbhs_host_mode() ra8_err_t;
-extern fn ra8_board_usbhs_pwr_set(enable: bool) ra8_err_t;
+inline fn ra8_board_usbhs_pwr_set(enable: bool) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_usbhs_pwr_set(enable: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usbhs_pwr_set(enable));
+}
 extern fn ra8_dfu_host_run(host_speed: ra8_usb_speed_t, img: [*]const u8, img_len: u32, out: *ra8_dfu_host_result_t) ra8_err_t;
 
 const k_dfu_thread_stack: u32 = 4096;

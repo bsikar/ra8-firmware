@@ -53,12 +53,42 @@ extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringu
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_gpt_init(channel: u8, cfg: *const Ra8GptCfg) callconv(.c) u32;
-extern fn ra8_gpt_read(channel: u8, out_count: *u32) callconv(.c) u32;
-extern fn ra8_poeg_init(group: u8, cfg: *const Ra8PoegCfg) callconv(.c) u32;
-extern fn ra8_poeg_trigger_stop(group: u8) callconv(.c) u32;
-extern fn ra8_poeg_get_status(group: u8, out_status: *u32) callconv(.c) u32;
-extern fn ra8_poeg_clear_status(group: u8, mask: u32) callconv(.c) u32;
+inline fn ra8_gpt_init(channel: u8, cfg: *const Ra8GptCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_gpt_init(channel: u8, cfg: *const Ra8GptCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_gpt_init(channel, cfg));
+}
+inline fn ra8_gpt_read(channel: u8, out_count: *u32) u32 {
+    const Abi = struct {
+        extern fn ra8_gpt_read(channel: u8, out_count: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_gpt_read(channel, out_count));
+}
+inline fn ra8_poeg_init(group: u8, cfg: *const Ra8PoegCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_poeg_init(group: u8, cfg: *const Ra8PoegCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_poeg_init(group, cfg));
+}
+inline fn ra8_poeg_trigger_stop(group: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_poeg_trigger_stop(group: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_poeg_trigger_stop(group));
+}
+inline fn ra8_poeg_get_status(group: u8, out_status: *u32) u32 {
+    const Abi = struct {
+        extern fn ra8_poeg_get_status(group: u8, out_status: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_poeg_get_status(group, out_status));
+}
+inline fn ra8_poeg_clear_status(group: u8, mask: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_poeg_clear_status(group: u8, mask: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_poeg_clear_status(group, mask));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 pub export var g_poeg_shutoffs: u32 = 0;

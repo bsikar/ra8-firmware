@@ -56,7 +56,7 @@ pub fn main(init: std.process.Init) u8 {
         return fail(if (status == c.k_firmware_pipeline_empty_image)
             "empty image rejected"
         else
-            "language pipeline failed");
+            "analysis failed");
     }
     var stdout_buffer: [256]u8 = undefined;
     var stdout = std.Io.File.stdout().writer(init.io, &stdout_buffer);

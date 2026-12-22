@@ -30,9 +30,24 @@ extern const k_display_backend_lcd_ra8_glcdc: u8;
 extern const g_ra8_font_literata_latin1: [1]u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
-extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_sdramc_init() callconv(.c) u16;
 extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;

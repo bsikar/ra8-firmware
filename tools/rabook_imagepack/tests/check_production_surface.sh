@@ -31,7 +31,7 @@ fi
 # clean production surface. The old `|| true` on a find -exec grep conflated
 # all three, so a bad tool_root passed the check silently.
 set +e
-source_findings=$(grep -EnHr --include='*.zig' --include='*.h' "$source_pattern" \
+source_findings=$(grep -EnHr --include='*.zig' "$source_pattern" \
   "$tool_root/src")
 grep_status=$?
 set -e

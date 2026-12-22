@@ -35,8 +35,18 @@ const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u
 const ra8_io_stream_t = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 
 extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_console_stream(out));
+}
 extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
 extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
 extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;

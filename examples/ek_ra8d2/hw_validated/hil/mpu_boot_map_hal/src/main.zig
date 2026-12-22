@@ -44,9 +44,24 @@ const MpuRegion = extern struct {
 
 extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
 extern fn ra8_mpu_is_enabled() callconv(.c) bool;
 extern fn ra8_mpu_boot_map(out_count: *u8) callconv(.c) ?[*]const MpuRegion;
 

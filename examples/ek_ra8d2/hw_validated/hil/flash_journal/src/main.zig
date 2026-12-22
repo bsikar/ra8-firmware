@@ -39,10 +39,30 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_io_expander_set_octospi_active() u16;
-extern fn ra8_board_xspi_pins_init() u16;
-extern fn ra8_board_led_toggle(led: u8) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_io_expander_set_octospi_active() u16 {
+    const Abi = struct {
+        extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_io_expander_set_octospi_active());
+}
+inline fn ra8_board_xspi_pins_init() u16 {
+    const Abi = struct {
+        extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_xspi_pins_init());
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_xspi_init(instance: u8, mode: u16) u16;
 extern fn ra8_xspi_flash_read_id(instance: u8, out_id: *u32) u16;
 extern fn ra8_xspi_flash_erase_sector(instance: u8, flash_addr: u32) u16;

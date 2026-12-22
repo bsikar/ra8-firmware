@@ -55,8 +55,18 @@ comptime {
     if (@sizeOf(epub_book_t) != 233424 or @alignOf(epub_book_t) != 8) @compileError("epub_book_t");
 }
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn epub_open(media: *const epub_mem_media_t, path: [*:0]const u8, out_book: *epub_book_t) callconv(.c) ra8_err_t;
 extern fn epub_get_chapter_count(book: *const epub_book_t, out_count: *u16) callconv(.c) ra8_err_t;

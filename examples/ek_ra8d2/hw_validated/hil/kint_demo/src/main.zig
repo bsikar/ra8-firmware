@@ -19,12 +19,37 @@ comptime {
     if (@sizeOf(IcuIrqCfg) != 3) @compileError("IcuIrqCfg size mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_icu_init() callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_sw_init(sw: u8) callconv(.c) u16;
-extern fn ra8_board_sw_read(sw: u8, out_state: *u8) callconv(.c) u16;
+inline fn ra8_board_uart_console_init(baud: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_sw_init(sw: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_init(sw));
+}
+inline fn ra8_board_sw_read(sw: u8, out_state: *u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_read(sw: u8, out_state: *u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_read(sw, out_state));
+}
 extern fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const IcuIrqCfg) callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;

@@ -13,7 +13,12 @@ const k_c6_ble_hex_digits: usize = 8;
 const k_c6_ble_text_max: usize = 32;
 const k_ra8_ble_addr_bytes: usize = 6;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 pub export fn c6_ble_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;

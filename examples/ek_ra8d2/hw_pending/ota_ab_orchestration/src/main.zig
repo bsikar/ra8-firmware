@@ -126,8 +126,18 @@ const OtaCfg = extern struct {
 };
 
 extern fn ra8_cgc_init() callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_init(baud: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
 extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) u16;
 extern fn ra8_flash_erase_block(addr: u32, world: u8) callconv(.c) u16;

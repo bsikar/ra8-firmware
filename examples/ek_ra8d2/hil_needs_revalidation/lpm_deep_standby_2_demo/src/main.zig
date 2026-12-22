@@ -45,8 +45,18 @@ const ra8_lpm_config_t = extern struct {
     sscr_low_power: u8,
 };
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_rtc_init() callconv(.c) ra8_err_t;
 extern fn ra8_rtc_set(dt: *const ra8_rtc_datetime_t) callconv(.c) ra8_err_t;

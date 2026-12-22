@@ -184,9 +184,24 @@ const k_demo_thread_stack: u32 = 4096;
 const k_demo_usbx_pool_bytes: u32 = 32768;
 
 extern var _ux_system_slave: ?[*]u8;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+inline fn ra8_board_usbhs_pwr_set(on: bool) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usbhs_pwr_set(on));
+}
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
@@ -198,7 +213,13 @@ extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
 extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
 extern fn ux_device_port_stack_ops_with_dcd() callconv(.c) ?*const anyopaque;
 extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_resume(thread_ptr: *TxThread) callconv(.c) u32;
 extern fn _txe_thread_create(

@@ -125,8 +125,18 @@ const fw_gfx_surface_t = extern struct { pixels: ?*anyopaque = null, w: u16 = 0,
 
 extern const fw_gfx_font_8x16: fw_gfx_font_t;
 extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_console_stream(out));
+}
 extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
 extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
 extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;

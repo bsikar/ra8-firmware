@@ -35,7 +35,12 @@ extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringu
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) callconv(.c) u32;
-extern fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) callconv(.c) u32;
+inline fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_touch_read(pts, max_pts, out_count));
+}
 
 const s_msg_boot = "touch-demo: boot\r\n";
 const s_msg_fail = "touch: FAIL setup\r\n";

@@ -15,8 +15,18 @@ const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask
 const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const ra8_webp_arena_t = extern struct { base: [*]u8, cap: usize, offset: usize = 0, live: usize = 0, high_water: usize = 0 };
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn fw_webp_decode_rgba(data: [*]const u8, size: usize, arena: *ra8_webp_arena_t, out_rgba: [*]u8, out_stride: usize, out_capacity: usize, out_w: *u32, out_h: *u32) callconv(.c) ra8_err_t;
 
 const k_webp_lossless = [_]u8{

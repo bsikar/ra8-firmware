@@ -127,8 +127,18 @@ comptime {
     if (@sizeOf(ra8_vsource_t) != 12) @compileError("vsource");
 }
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_slab_init(s: *ra8_slab_t, buf: *anyopaque, bytes: u32, cell_bytes: u32) callconv(.c) ra8_err_t;
 extern fn ra8_slab_alloc(s: *ra8_slab_t, out_cell: *?*anyopaque) callconv(.c) ra8_err_t;

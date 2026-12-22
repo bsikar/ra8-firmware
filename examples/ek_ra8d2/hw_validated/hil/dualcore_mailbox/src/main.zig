@@ -36,9 +36,24 @@ extern var g_ra8_ls_cpu1_stack_top: u32;
 extern fn ra8_log_init() void;
 extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t;
-extern fn ra8_board_uart_console_flush() ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
+}
+inline fn ra8_board_uart_console_flush() ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
 extern fn ra8_cpu1_release(vtor: *const u32, stack_top: *const u32) ra8_err_t;
 
 const k_dualcore_mailbox_pass_banner = "dualcore_mailbox: 6 rounds PASS\r\n";

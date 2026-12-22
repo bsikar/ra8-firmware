@@ -30,14 +30,54 @@ const Ra8IoStreamUartState = extern struct { bytes: [1]u8 = @splat(0) };
 extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
 extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u32;
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u32;
-extern fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) callconv(.c) u32;
-extern fn ra8_sci_flush(chan: u8) callconv(.c) u32;
-extern fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) callconv(.c) u32;
-extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u32;
-extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u32;
-extern fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, blocks: u32) callconv(.c) u32;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
+    const Abi = struct {
+        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+}
+inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
+    const Abi = struct {
+        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
+}
+inline fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_init(chan: u8, cfg: *const Ra8SciCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_init(chan, cfg));
+}
+inline fn ra8_sci_flush(chan: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_sci_flush(chan: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sci_flush(chan));
+}
+inline fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_io_stream_uart_init(s: *Ra8IoStream, st: *Ra8IoStreamUartState, chan: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_stream_uart_init(s, st, chan));
+}
+inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
+    const Abi = struct {
+        extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_log_attach(s));
+}
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
+    const Abi = struct {
+        extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_stream_puts(s, msg));
+}
+inline fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, blocks: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_io_blockdev_sdram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, blocks: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_blockdev_sdram_init(bd, state, blocks));
+}
 
 const s_tag: [*:0]const u8 = "ra8_io_sdram_demo";
 const s_params = rt.RoundtripParams{

@@ -131,8 +131,18 @@ extern const g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
-extern fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) c_int;
-extern fn epub_close(book: *EpubBook) c_int;
+inline fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) c_int {
+    const Abi = struct {
+        extern fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
+    };
+    return @intCast(Abi.epub_open(media, path, out_book));
+}
+inline fn epub_close(book: *EpubBook) c_int {
+    const Abi = struct {
+        extern fn epub_close(book: *EpubBook) callconv(.c) u16;
+    };
+    return @intCast(Abi.epub_close(book));
+}
 extern fn rabook_compile_from_epub_to_buffer(
     epub: *EpubBook,
     bufs: *const Ra8RabookBuffers,
@@ -140,7 +150,12 @@ extern fn rabook_compile_from_epub_to_buffer(
     out_blob: *?*const anyopaque,
     out_len: *u32,
 ) c_int;
-extern fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int;
+inline fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ipc_send_event(channel, event_id));
+}
 
 var s_book: EpubBook align(8) linksection(".sdram_bss") = undefined;
 var s_chapters: [k_arena_chapters]BookChapter align(8) linksection(".sdram_bss") = undefined;

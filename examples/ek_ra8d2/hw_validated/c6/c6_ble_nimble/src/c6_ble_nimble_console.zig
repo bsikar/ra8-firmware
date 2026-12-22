@@ -16,7 +16,12 @@ const TX_SUCCESS: u32 = 0;
 const TX_INHERIT: u32 = 1;
 const TX_WAIT_FOREVER: u32 = 0xFFFFFFFF;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn _tx_thread_identify() callconv(.c) ?*anyopaque;
 extern fn _txe_mutex_create(mutex_ptr: *TxMutex, name_ptr: [*:0]u8, inherit: u32, size: u32) callconv(.c) u32;
 extern fn _txe_mutex_get(mutex_ptr: *TxMutex, wait_option: u32) callconv(.c) u32;

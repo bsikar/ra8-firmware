@@ -44,10 +44,30 @@ const WdtCfg = extern struct {
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u32;
-extern fn ra8_wdt_get_counter(out_count: *u16) callconv(.c) u32;
-extern fn ra8_wdt_refresh_for(which: u8) callconv(.c) u32;
-extern fn ra8_wdt_clear_status() callconv(.c) u32;
+inline fn ra8_wdt_init(cfg: *const WdtCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_init(cfg));
+}
+inline fn ra8_wdt_get_counter(out_count: *u16) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_get_counter(out_count: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_get_counter(out_count));
+}
+inline fn ra8_wdt_refresh_for(which: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_refresh_for(which: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_refresh_for(which));
+}
+inline fn ra8_wdt_clear_status() u32 {
+    const Abi = struct {
+        extern fn ra8_wdt_clear_status() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_wdt_clear_status());
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 

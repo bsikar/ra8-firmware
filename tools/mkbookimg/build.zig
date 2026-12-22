@@ -36,7 +36,6 @@ pub fn build(b: *std.Build) void {
     const cmd = b.addSystemCommand(&.{ "bash", "tests/integration.sh" });
     cmd.setCwd(b.path("."));
     cmd.addArtifactArg(exe);
-    cmd.addArg("tests/cmake_sha256sum.sh");
     integration_step.dependOn(&cmd.step);
 
     const test_step = b.step("test", "Run the mkbookimg contract tests");

@@ -150,14 +150,44 @@ pub const MgReader = extern struct {
 
 extern const fw_gfx_font_8x16: u8;
 
-extern fn fw_gfx_clear(color: u32) c_int;
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+inline fn fw_gfx_clear(color: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
+inline fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_rect(x, y, w, h, color, filled));
+}
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+}
 
-extern fn fw_tile_cache_get(tc: *anyopaque, key: *const Ra8TileKey, out_tile: *Ra8Tile) c_int;
-extern fn fw_tile_cache_put(tc: *anyopaque, pixels: ?[*]const u8) c_int;
+inline fn fw_tile_cache_get(tc: *anyopaque, key: *const Ra8TileKey, out_tile: *Ra8Tile) c_int {
+    const Abi = struct {
+        extern fn fw_tile_cache_get(tc: *anyopaque, key: *const Ra8TileKey, out_tile: *Ra8Tile) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_tile_cache_get(tc, key, out_tile));
+}
+inline fn fw_tile_cache_put(tc: *anyopaque, pixels: ?[*]const u8) c_int {
+    const Abi = struct {
+        extern fn fw_tile_cache_put(tc: *anyopaque, pixels: ?[*]const u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_tile_cache_put(tc, pixels));
+}
 extern fn fw_tile_cache_capacity(tc: *const anyopaque) u32;
-extern fn fw_tile_cache_prefetch_pan(tc: *anyopaque, req: *const Ra8TilePrefetchReq, out_warmed: ?*u16) c_int;
+inline fn fw_tile_cache_prefetch_pan(tc: *anyopaque, req: *const Ra8TilePrefetchReq, out_warmed: ?*u16) c_int {
+    const Abi = struct {
+        extern fn fw_tile_cache_prefetch_pan(tc: *anyopaque, req: *const Ra8TilePrefetchReq, out_warmed: ?*u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_tile_cache_prefetch_pan(tc, req, out_warmed));
+}
 
 extern fn jof_read_tile(
     pread: ?*const anyopaque,

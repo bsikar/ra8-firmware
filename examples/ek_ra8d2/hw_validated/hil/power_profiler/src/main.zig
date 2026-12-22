@@ -69,20 +69,75 @@ extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.
 extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
 extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_init() callconv(.c) u32;
+inline fn ra8_isr_init() u32 {
+    const Abi = struct {
+        extern fn ra8_isr_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_isr_init());
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_time_ms() callconv(.c) u32;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_lpm_prcr_unlock() callconv(.c) u32;
-extern fn ra8_lpm_prcr_relock() callconv(.c) u32;
-extern fn ra8_lpm_init(cfg: *const Ra8LpmConfig) callconv(.c) u32;
-extern fn ra8_lpm_enter_sleep(mode: u8) callconv(.c) u32;
-extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, prio: u8) callconv(.c) u32;
-extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u32;
-extern fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u32;
-extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u32;
-extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u32;
-extern fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u32;
+inline fn ra8_lpm_prcr_unlock() u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_prcr_unlock() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_prcr_unlock());
+}
+inline fn ra8_lpm_prcr_relock() u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_prcr_relock() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_prcr_relock());
+}
+inline fn ra8_lpm_init(cfg: *const Ra8LpmConfig) u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_init(cfg: *const Ra8LpmConfig) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_init(cfg));
+}
+inline fn ra8_lpm_enter_sleep(mode: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_enter_sleep(mode: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_enter_sleep(mode));
+}
+inline fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, prio: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_ulpt_wake_prepare(cb: ?*const anyopaque, ctx: ?*anyopaque, prio: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_ulpt_wake_prepare(cb, ctx, prio));
+}
+inline fn ra8_lpm_ulpt_standby_ms(ms: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_lpm_ulpt_standby_ms(ms));
+}
+inline fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) u32 {
+    const Abi = struct {
+        extern fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_power_profile_init(cfg));
+}
+inline fn fw_power_profile_mark_enter(region_id: u8) u32 {
+    const Abi = struct {
+        extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_power_profile_mark_enter(region_id));
+}
+inline fn fw_power_profile_mark_exit(region_id: u8) u32 {
+    const Abi = struct {
+        extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_power_profile_mark_exit(region_id));
+}
+inline fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) u32 {
+    const Abi = struct {
+        extern fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_power_profile_get_stats(out));
+}
 
 const k_pp_demo_pass_msg = "pp: profile OK\r\n";
 

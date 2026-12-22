@@ -40,12 +40,37 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_isr_globals_enable() void;
-extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) c_int;
-extern fn epub_get_chapter_count(book: *const EpubBook, out_count: *u16) c_int;
-extern fn epub_get_toc_count(book: *const EpubBook, out_count: *u16) c_int;
+inline fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) c_int {
+    const Abi = struct {
+        extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
+    };
+    return @intCast(Abi.epub_open(media, path, out_book));
+}
+inline fn epub_get_chapter_count(book: *const EpubBook, out_count: *u16) c_int {
+    const Abi = struct {
+        extern fn epub_get_chapter_count(book: *const EpubBook, out_count: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.epub_get_chapter_count(book, out_count));
+}
+inline fn epub_get_toc_count(book: *const EpubBook, out_count: *u16) c_int {
+    const Abi = struct {
+        extern fn epub_get_toc_count(book: *const EpubBook, out_count: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.epub_get_toc_count(book, out_count));
+}
 
 var s_book: EpubBook = undefined;
 

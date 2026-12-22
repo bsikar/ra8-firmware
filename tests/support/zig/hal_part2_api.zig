@@ -1180,7 +1180,12 @@ pub const ra8_scb_fault_status_t = extern struct {
     sfar: u32 = 0,
 };
 
-pub extern fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) callconv(.c) ra8_err_t;
+pub inline fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) callconv(.c) i32;
+    };
+    return @intCast(Abi.ra8_scb_read_fault_status(out));
+}
 pub extern fn ra8_scb_set_vtor(base: usize) callconv(.c) void;
 pub extern fn ra8_scb_get_vtor() callconv(.c) usize;
 pub extern fn ra8_scb_trace_enabled() callconv(.c) bool;
@@ -1382,9 +1387,24 @@ pub const ra8_systick_clock_source_t = u8;
 pub const k_ra8_systick_clk_external: ra8_systick_clock_source_t = 0;
 pub const k_ra8_systick_clk_cpu: ra8_systick_clock_source_t = 1;
 
-pub extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: [*c]u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_systick_configure(reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) callconv(.c) ra8_err_t;
-pub extern fn ra8_systick_set_reload(reload: u32) callconv(.c) ra8_err_t;
+pub inline fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: [*c]u32) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: [*c]u32) callconv(.c) i32;
+    };
+    return @intCast(Abi.ra8_systick_reload_for(cpu_hz, tick_hz, out_reload));
+}
+pub inline fn ra8_systick_configure(reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_systick_configure(reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) callconv(.c) i32;
+    };
+    return @intCast(Abi.ra8_systick_configure(reload, src, tick_irq));
+}
+pub inline fn ra8_systick_set_reload(reload: u32) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_systick_set_reload(reload: u32) callconv(.c) i32;
+    };
+    return @intCast(Abi.ra8_systick_set_reload(reload));
+}
 pub extern fn ra8_systick_current_value() callconv(.c) u32;
 pub extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 pub extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;

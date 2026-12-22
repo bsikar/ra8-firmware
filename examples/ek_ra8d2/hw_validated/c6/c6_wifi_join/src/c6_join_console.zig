@@ -23,7 +23,12 @@ pub const k_c6_join_hex_byte: u8 = 2;
 const k_c6_join_ip_shifts = [4]u5{ 24, 16, 8, 0 };
 const k_c6_join_ip_mask: u32 = 0xFF;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 pub export fn c6_join_puts(text: ?[*:0]const u8) callconv(.c) void {
     const ptr = text orelse return;

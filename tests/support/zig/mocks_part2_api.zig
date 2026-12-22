@@ -1191,12 +1191,42 @@ pub const k_ra8_board_led_count: ra8_board_led_id_t = 3;
 pub const ra8_board_uart_sci_channel_t = u8;
 pub const k_ra8_board_uart_console_sci_channel: ra8_board_uart_sci_channel_t = 8;
 
-pub extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
-pub extern fn ra8_board_uart_console_flush() callconv(.c) ra8_err_t;
-pub extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
+pub inline fn ra8_board_led_init(led: ra8_board_led_id_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
+pub inline fn ra8_board_led_toggle(led: ra8_board_led_id_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+pub inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+pub inline fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+pub inline fn ra8_board_uart_console_flush() ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
+pub inline fn ra8_board_ethernet_init() ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_ethernet_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_ethernet_init());
+}
 
 pub const ra8_psel_t = u8;
 pub const k_ra8_psel_gpio: ra8_psel_t = 0x00;
@@ -1250,7 +1280,12 @@ pub extern fn ra8_mpu_enable() callconv(.c) ra8_err_t;
 pub extern fn ra8_mpu_disable() callconv(.c) ra8_err_t;
 pub extern fn ra8_mpu_apply_boot_map() callconv(.c) ra8_err_t;
 pub extern fn ra8_mpu_boot_map(out_count: [*c]u8) callconv(.c) [*c]const ra8_mpu_region_t;
-pub extern fn ra8_mpu_is_enabled() callconv(.c) bool;
+pub inline fn ra8_mpu_is_enabled() bool {
+    const Abi = struct {
+        extern fn ra8_mpu_is_enabled() callconv(.c) u8;
+    };
+    return Abi.ra8_mpu_is_enabled() != 0;
+}
 
 pub const ra8_clock_id_t = u8;
 pub const k_ra8_clock_id_cpuclk0: ra8_clock_id_t = 0;
@@ -1282,7 +1317,12 @@ pub const ra8_scb_fault_status_t = extern struct {
     sfar: u32 = 0,
 };
 
-pub extern fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) callconv(.c) ra8_err_t;
+pub inline fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_scb_read_fault_status(out: [*c]ra8_scb_fault_status_t) callconv(.c) i32;
+    };
+    return @intCast(Abi.ra8_scb_read_fault_status(out));
+}
 pub extern fn ra8_scb_set_vtor(base: usize) callconv(.c) void;
 pub extern fn ra8_scb_get_vtor() callconv(.c) usize;
 pub extern fn ra8_scb_trace_enabled() callconv(.c) bool;

@@ -21,8 +21,18 @@ extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn fw_crypto_init() callconv(.c) u32;
-extern fn fw_crypto_random(out_buf: [*]u8, out_len: usize) callconv(.c) u32;
+inline fn fw_crypto_init() u32 {
+    const Abi = struct {
+        extern fn fw_crypto_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_crypto_init());
+}
+inline fn fw_crypto_random(out_buf: [*]u8, out_len: usize) u32 {
+    const Abi = struct {
+        extern fn fw_crypto_random(out_buf: [*]u8, out_len: usize) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_crypto_random(out_buf, out_len));
+}
 
 const s_rng_demo_prefix = "rng: ";
 const s_rng_demo_eol = "\r\n";

@@ -175,9 +175,24 @@ const DemoPhase = enum(u8) {
     up = 3,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, fw: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
@@ -187,7 +202,13 @@ extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 extern fn _ux_device_class_hid_entry(command: ?*anyopaque) callconv(.c) u32;
 extern fn _ux_device_class_hid_event_set(hid: ?*anyopaque, hid_event: *UxSlaveClassHidEvent) callconv(.c) u32;
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,

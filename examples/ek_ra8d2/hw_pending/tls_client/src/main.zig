@@ -103,15 +103,36 @@ const fw_tls_session_cfg_t = extern struct {
 const fw_tls_session_handle = opaque {};
 const fw_tls_session_t = ?*fw_tls_session_handle;
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
-extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_ethernet_init() ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_ethernet_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_ethernet_init());
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) callconv(.c) ra8_err_t;
 extern fn ra8_rsip_trng_read(buf: [*]u8, len: u32) callconv(.c) ra8_err_t;
 extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
 
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
 extern fn _txe_byte_allocate(pool: *TX_BYTE_POOL, ptr: *?*anyopaque, size: u32, wait_opt: u32) callconv(.c) u32;
 extern fn _txe_byte_release(ptr: ?*anyopaque) callconv(.c) u32;

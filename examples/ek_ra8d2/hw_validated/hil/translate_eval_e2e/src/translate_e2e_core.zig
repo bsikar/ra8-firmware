@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");
+const fixture = @import("translate_e2e_fixture.zig");
 
 const k_core_max_marian_seq: usize = 16;
 const k_core_max_enc_ids: usize = 32;
@@ -90,9 +91,6 @@ extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const
 extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const t.fw_translate_job_chapter_t) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_job_restore_checkpoint(work_buf: [*]u8, work_cap: usize, ckpt_bytes: [*]const u8, ckpt_len: usize) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_job_step(work_buf: [*]u8, work_cap: usize, env: *const t.fw_translate_job_env_t, hooks: *const t.fw_translate_job_hooks_t, out_status: *t.fw_translate_job_status_t) callconv(.c) t.ra8_err_t;
-extern fn translate_e2e_populate_chapter_fixtures(arena: ?*t.translate_e2e_arena_t) callconv(.c) t.ra8_err_t;
-extern fn translate_e2e_crc32(bytes: ?[*]const u8, len: usize) callconv(.c) u32;
-extern fn translate_e2e_crc32_zero_win(bytes: ?[*]const u8, len: usize, zero_start: usize, zero_len: usize) callconv(.c) u32;
 
 fn coreReadU16(src: [*]const u8, off: usize) u16 {
     return @as(u16, src[off]) | (@as(u16, src[off + 1]) << 8);
@@ -610,7 +608,7 @@ pub export fn translate_e2e_run_chapter_suite(
     if (err != t.k_ra8_ok or job_need > arena.job_work.len) {
         return if (err != t.k_ra8_ok) err else t.k_ra8_err_invalid_size;
     }
-    err = translate_e2e_populate_chapter_fixtures(arena);
+    err = fixture.translate_e2e_populate_chapter_fixtures(arena);
     if (err != t.k_ra8_ok) return err;
 
     var hooks = t.fw_translate_job_hooks_t{
@@ -672,7 +670,7 @@ pub export fn translate_e2e_run_chapter_suite(
     err = coreVerifyTrn1(&arena.trn1_clean, arena.trn1_clean_len, &out_report.bubble_count);
     if (err != t.k_ra8_ok) return err;
     out_report.trn1_bytes = @intCast(arena.trn1_clean_len);
-    out_report.trn1_crc32 = translate_e2e_crc32(&arena.trn1_clean, arena.trn1_clean_len);
+    out_report.trn1_crc32 = fixture.translate_e2e_crc32(&arena.trn1_clean, arena.trn1_clean_len);
     return t.k_ra8_ok;
 }
 
@@ -685,7 +683,7 @@ fn coreValidateTpak(tpak_buf: [*]const u8, tpak_len: usize, out_pages: *u32) t.r
     const crc = coreReadU32(tpak_buf, 16);
     if (magic != t.k_te2e_tpak_magic or version != t.k_te2e_tpak_version) return t.k_ra8_err_not_supported;
     if (pcount == 0 or total != tpak_len) return t.k_ra8_err_invalid_size;
-    if (crc != translate_e2e_crc32_zero_win(tpak_buf, tpak_len, 16, 4)) return t.k_ra8_err_crc_mismatch;
+    if (crc != fixture.translate_e2e_crc32_zero_win(tpak_buf, tpak_len, 16, 4)) return t.k_ra8_err_crc_mismatch;
 
     const pages_off = t.k_te2e_tpak_header_bytes;
     if (@as(u64, pcount) * @as(u64, t.k_te2e_tpak_page_bytes) > (tpak_len - pages_off)) return t.k_ra8_err_invalid_size;

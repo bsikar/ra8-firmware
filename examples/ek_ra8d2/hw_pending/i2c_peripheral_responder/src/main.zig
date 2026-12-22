@@ -44,12 +44,42 @@ const RiicTargetCtx = struct {
     rx: [k_riic_target_buf_len]u8,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_io_expander_apply_project_sw4_defaults() callconv(.c) u16;
-extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_init(baud: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_io_expander_apply_project_sw4_defaults() u16 {
+    const Abi = struct {
+        extern fn ra8_board_io_expander_apply_project_sw4_defaults() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_io_expander_apply_project_sw4_defaults());
+}
+inline fn ra8_board_led_init(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_init(led));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_i2c_peripheral_attach_handler(channel: u8, func: EventFn, ctx: ?*anyopaque) callconv(.c) u16;
 extern fn ra8_i2c_peripheral_init(channel: u8, cfg: *const I2cPeripheralCfg) callconv(.c) u16;
 extern fn ra8_i2c_peripheral_receive(channel: u8, buf: [*]u8, capacity: u32, out_received: *u32) callconv(.c) u16;

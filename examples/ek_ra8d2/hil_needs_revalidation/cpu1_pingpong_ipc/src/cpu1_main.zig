@@ -65,7 +65,12 @@ extern var g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
 
-extern fn ra8_sau_configure(cfg: *const Ra8SauCfg) callconv(.c) u32;
+inline fn ra8_sau_configure(cfg: *const Ra8SauCfg) u32 {
+    const Abi = struct {
+        extern fn ra8_sau_configure(cfg: *const Ra8SauCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sau_configure(cfg));
+}
 
 inline fn write32(addr: usize, val: u32) void {
     @as(*volatile u32, @ptrFromInt(addr)).* = val;
