@@ -4,6 +4,8 @@
 //! Native (bare-metal) USB printer + vendor composite device for EK-RA8D2.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_supported: u16 = 263;
@@ -73,25 +75,16 @@ const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u
 const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u16;
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
 inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+    return board.usb.portInit(port, role);
 }
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn ra8_usb_pprn_init(speed: u8) callconv(.c) u16;
 extern fn ra8_usb_pprn_set_descriptors(desc: [*]const u8, desc_len: u16, device_id: [*]const u8, device_id_len: u16) callconv(.c) u16;
 extern fn ra8_usb_pprn_attach_setup_handler(setup_fn: PprnSetupFn, ctx: ?*anyopaque) callconv(.c) u16;
@@ -104,15 +97,15 @@ extern fn ra8_usb_pvnd_attach_setup_handler(setup_fn: PvndSetupFn, ctx: ?*anyopa
 extern fn ra8_usb_pvnd_handle_setup(setup: *const Ra8UsbSetup) callconv(.c) u16;
 extern fn ra8_usb_pvnd_recv(buf: [*]u8, max_len: u16, got_len: *u16) callconv(.c) u16;
 extern fn ra8_usb_pvnd_send(data: [*]const u8, len: u16) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
-extern fn ra8_usb_get_status(speed: u8, out_mask: *u16) callconv(.c) u16;
-extern fn ra8_usb_clear_status(speed: u8, mask: u16) callconv(.c) u16;
+const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+const ra8_usb_get_status = hal.usb.device.getStatus;
+const ra8_usb_clear_status = hal.abi.ra8_usb_clear_status;
 extern fn ra8_usb_read_setup_if_valid(speed: u8, out_setup: *Ra8UsbSetup) callconv(.c) u16;
-extern fn ra8_usb_dcp_in_data(speed: u8, data: [*]const u8, len: u16) callconv(.c) u16;
+const ra8_usb_dcp_in_data = hal.abi.ra8_usb_dcp_in_data;
 extern fn ra8_usb_set_address(speed: u8, address: u8) callconv(.c) u16;
-extern fn ra8_usb_control_response(speed: u8, accept: bool) callconv(.c) u16;
+const ra8_usb_control_response = hal.abi.ra8_usb_control_response;
 extern fn ra8_usb_get_device_state(speed: u8, out_state: *u8) callconv(.c) u16;
-extern fn ra8_usb_device_busreset_rearm(speed: u8) callconv(.c) u16;
+const ra8_usb_device_busreset_rearm = hal.abi.ra8_usb_device_busreset_rearm;
 
 const k_pv_device_desc = [_]u8{
     0x12, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 0x40,

@@ -1,4 +1,7 @@
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+
+const k_ra8_ok: u16 = core.err.ok;
 
 const k_wlun_print_cap: u32 = 160;
 const k_wlun_block_size: u32 = 512;
@@ -12,13 +15,6 @@ const k_wlun_nibble_bits: u8 = 4;
 const k_wlun_hex_digit_split: u32 = 10;
 const k_wlun_nibble_mask: u32 = 0xF;
 const k_wlun_dec_radix: u32 = 10;
-
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
 
 pub export fn wlun_pattern_fill(lun: u32, lba: u32, out: [*]u8) callconv(.c) void {
     var i: u32 = 0;
@@ -46,7 +42,7 @@ pub export fn wlun_str_len(text: [*:0]const u8) callconv(.c) u32 {
 }
 
 pub export fn wlun_sci_write(data: [*]const u8, len: u32) callconv(.c) u16 {
-    return ra8_board_uart_console_write(data, len);
+    return board.console.write(data[0..len]);
 }
 
 pub export fn wlun_print(text: [*:0]const u8) callconv(.c) u16 {

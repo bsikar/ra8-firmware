@@ -4,6 +4,11 @@
 //! USB runtime role-flip self-loop application.
 
 const steps = @import("usb_role_flip_steps.zig");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const usb_types = @import("usb_types");
 comptime {
     _ = steps;
 }
@@ -132,40 +137,21 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_led_on(led: u8) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+    return board.leds.on(led);
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) ra8_err_t;
-extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) ra8_err_t;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_usb_device_compose(cfg: *const ra8_usb_device_cfg_t, fw: *ra8_usb_device_frameworks_t) callconv(.c) ra8_err_t;
-extern fn _ux_system_initialize(non_cached_memory_pool_start: ?*anyopaque, non_cached_memory_size: u32, cached_memory_pool_start: ?*anyopaque, cached_memory_size: u32) callconv(.c) u32;
-extern fn _ux_device_stack_initialize(
-    device_framework_high_speed: [*]u8,
-    device_framework_length_high_speed: u32,
-    device_framework_full_speed: [*]u8,
-    device_framework_length_full_speed: u32,
-    string_framework: [*]u8,
-    string_framework_length: u32,
-    language_id_framework: [*]u8,
-    language_id_framework_length: u32,
-    ux_system_slave_change_function: ?*const fn (u32) callconv(.c) u32,
-) callconv(.c) u32;
+const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
+const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
+const _ux_system_initialize = usb_types._ux_system_initialize;
+const _ux_device_stack_initialize = usb_types._ux_device_stack_initialize;
 
 var s_usbx_pool: [32768]u8 = @splat(0);
 var s_device_framework: [k_ra8_usb_desc_framework_bytes_max]u8 = @splat(0);

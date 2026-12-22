@@ -1,3 +1,9 @@
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const usb_types = @import("usb_types");
+const net_types = @import("net_types");
 const console = @import("usb_selftest_wlun_console.zig");
 const host = @import("usb_selftest_wlun_host.zig");
 
@@ -6,7 +12,7 @@ comptime {
     _ = host;
 }
 
-const k_ra8_ok: u16 = 0;
+const k_ra8_ok: u16 = core.err.ok;
 
 const k_wlun_thread_stack: u32 = 4096;
 const k_wlun_host_stack: u32 = 8192;
@@ -62,16 +68,8 @@ const k_ra8_board_bringup_led2: u32 = 2;
 const k_ra8_board_usbhs_pin_vbus: u16 = (4 << 8) | 8;
 const k_ra8_psel_usb_hs: u8 = 0x14;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32,
-    leds_mask: u32,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8UsbDescDevice = extern struct {
     vid: u16,
@@ -195,11 +193,9 @@ comptime {
     if (@offsetOf(UxSlaveClassStorageParameter, "product_rev") != 156) @compileError("product_rev offset");
 }
 
-extern fn ra8_time_on_tick() callconv(.c) void;
 extern fn _tx_timer_interrupt() callconv(.c) void;
 extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _txe_thread_create(
+inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,
     entry_function: *const fn (u32) callconv(.c) void,
@@ -211,45 +207,13 @@ extern fn _txe_thread_create(
     time_slice: u32,
     auto_start: u32,
     tcb_size: u32,
-) callconv(.c) u32;
-extern fn _tx_thread_sleep(timer_input: u32) callconv(.c) u32;
+) u32 {
+    return net_types._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
+}
 
-extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, out: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
-extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
 extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
 extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
-
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_usb_port_init(port, role));
-}
-extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
-inline fn ra8_board_usbhs_pwr_set(on: bool) u16 {
-    const Abi = struct {
-        extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_usbhs_pwr_set(on));
-}
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [k_tx_thread_size]u8 align(4) = @splat(0);
@@ -309,7 +273,7 @@ const s_wlun_msc_driver: Ra8UsbDeviceClassDriver = .{
 };
 
 pub export fn SysTick_Handler() callconv(.c) void {
-    ra8_time_on_tick();
+    core.time.onTick();
     const kup: *const volatile bool = &s_tx_kernel_up;
     if (kup.*) {
         _tx_timer_interrupt();
@@ -335,7 +299,7 @@ fn demoUsbBuildFrameworks() u16 {
         .langid = &s_language_id_framework,
         .langid_cap = s_language_id_framework.len,
     };
-    const composed = ra8_usb_device_compose(&cfg, &fw);
+    const composed = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (composed != k_ra8_ok) return composed;
     s_device_framework_len = fw.device_len;
     s_string_framework_len = fw.strings_len;
@@ -363,7 +327,7 @@ export fn wlun_msc_read(
     const len = number_blocks * k_wlun_block_size;
     @memcpy(data_pointer[0..len], s_disk[offset .. offset + len]);
     media_status.* = 0;
-    _ = ra8_board_led_toggle(k_ra8_board_led1);
+    _ = board.leds.toggle(k_ra8_board_led1);
     return k_ux_success;
 }
 
@@ -389,7 +353,7 @@ export fn wlun_msc_write(
     const wb: *volatile u32 = &s_dbg_write_blocks;
     wb.* += number_blocks;
     media_status.* = 0;
-    _ = ra8_board_led_toggle(k_ra8_board_led2);
+    _ = board.leds.toggle(k_ra8_board_led2);
     return k_ux_success;
 }
 
@@ -454,7 +418,7 @@ fn wlunUsbOpen() u16 {
         .class_driver = &s_wlun_msc_driver,
         .class_param = &msc_params,
     };
-    return ra8_usb_device_open(&cfg);
+    return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
 export fn wlun_device_worker(arg: u32) callconv(.c) void {
@@ -474,7 +438,7 @@ export fn wlun_device_worker(arg: u32) callconv(.c) void {
         return;
     }
     ds.* = k_wlun_dev_step_dcd;
-    e = ra8_usb_device_attach(k_ra8_usb_speed_fs, true);
+    e = hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true);
     if (e != k_ra8_ok) {
         const ep: *volatile u32 = &s_dbg_dev_err;
         ep.* = e;
@@ -483,7 +447,7 @@ export fn wlun_device_worker(arg: u32) callconv(.c) void {
     ds.* = k_wlun_dev_step_attach;
     while (true) {
         ds.* = k_wlun_dev_step_parked;
-        _ = _tx_thread_sleep(k_wlun_idle_ticks);
+        _ = usb_types._tx_thread_sleep(k_wlun_idle_ticks);
     }
 }
 
@@ -526,16 +490,16 @@ fn wlunPanicHalt() noreturn {
 }
 
 fn wlunRouteUsbOrHalt() void {
-    if (ra8_board_usb_port_init(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) {
+    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) {
         wlunPanicHalt();
     }
-    if (ra8_board_io_expander_set_usbhs_host_mode() != k_ra8_ok) {
+    if (board.io_expander.setUsbhsHostMode() != k_ra8_ok) {
         wlunPanicHalt();
     }
-    if (ra8_board_usbhs_pwr_set(true) != k_ra8_ok) {
+    if (board.usb.hsPowerSet(true) != k_ra8_ok) {
         wlunPanicHalt();
     }
-    if (ra8_pfs_route_peripheral(k_ra8_board_usbhs_pin_vbus, k_ra8_psel_usb_hs, "wlun.hs_vbus") != k_ra8_ok) {
+    if (hal.abi.ra8_pfs_route_peripheral(k_ra8_board_usbhs_pin_vbus, k_ra8_psel_usb_hs, "wlun.hs_vbus") != k_ra8_ok) {
         wlunPanicHalt();
     }
 }
@@ -546,13 +510,13 @@ fn wlunSetupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var bringup_out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         wlunPanicHalt();
     }
-    if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) {
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) {
         wlunPanicHalt();
     }
-    if (ra8_cgc_usbhs_pll_enable() != k_ra8_ok) {
+    if (hal.abi.ra8_cgc_usbhs_pll_enable() != k_ra8_ok) {
         wlunPanicHalt();
     }
     wlunRouteUsbOrHalt();
@@ -560,7 +524,7 @@ fn wlunSetupOrHalt() void {
 
 pub fn main() void {
     wlunSetupOrHalt();
-    ra8_isr_globals_enable();
-    _tx_initialize_kernel_enter();
+    hal.isr.enableGlobals();
+    net_types._tx_initialize_kernel_enter();
     wlunPanicHalt();
 }

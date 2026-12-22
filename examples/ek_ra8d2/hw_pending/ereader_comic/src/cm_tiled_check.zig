@@ -116,56 +116,16 @@ extern fn comic_open(
     names: [*]u8,
     names_cap: u32,
 ) c_int;
-inline fn comic_page_read(c: *ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) c_int {
-    const Abi = struct {
-        extern fn comic_page_read(c: *ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_page_read(c, page, buf, cap, got));
-}
-inline fn comic_close(c: *ComicT) c_int {
-    const Abi = struct {
-        extern fn comic_close(c: *ComicT) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_close(c));
-}
+extern fn comic_page_read(c: *ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) callconv(.c) u16;
+extern fn comic_close(c: *ComicT) callconv(.c) u16;
 
-inline fn comic_tiles_footprint(enc: [*]const u8, len: usize, out_w: *u16, out_h: *u16, out_dec: *u64) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_footprint(enc: [*]const u8, len: usize, out_w: *u16, out_h: *u16, out_dec: *u64) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_footprint(enc, len, out_w, out_h, out_dec));
-}
+extern fn comic_tiles_footprint(enc: [*]const u8, len: usize, out_w: *u16, out_h: *u16, out_dec: *u64) callconv(.c) u16;
 extern fn comic_tiles_over_budget(decoded_bytes: u64, budget_bytes: u64) bool;
-inline fn comic_tiles_init(r: *ComicTileReaderT, storage: *const Ra8TileCacheCfg, scratch: [*]u8, scratch_cap: u32) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_init(r: *ComicTileReaderT, storage: *const Ra8TileCacheCfg, scratch: [*]u8, scratch_cap: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_init(r, storage, scratch, scratch_cap));
-}
-inline fn comic_tiles_import(r: *ComicTileReaderT, enc: [*]const u8, enc_len: usize, cfg: *const ComicTilesImportCfg) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_import(r: *ComicTileReaderT, enc: [*]const u8, enc_len: usize, cfg: *const ComicTilesImportCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_import(r, enc, enc_len, cfg));
-}
-inline fn comic_tiles_info(r: *const ComicTileReaderT, out_info: *JofInfo) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_info(r: *const ComicTileReaderT, out_info: *JofInfo) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_info(r, out_info));
-}
-inline fn comic_tiles_tile(r: *ComicTileReaderT, tx: u16, ty: u16, out_tile: *Ra8Tile) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_tile(r: *ComicTileReaderT, tx: u16, ty: u16, out_tile: *Ra8Tile) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_tile(r, tx, ty, out_tile));
-}
-inline fn comic_tiles_release(r: *ComicTileReaderT, pixels: ?[*]const u8) c_int {
-    const Abi = struct {
-        extern fn comic_tiles_release(r: *ComicTileReaderT, pixels: ?[*]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_tiles_release(r, pixels));
-}
+extern fn comic_tiles_init(r: *ComicTileReaderT, storage: *const Ra8TileCacheCfg, scratch: [*]u8, scratch_cap: u32) callconv(.c) u16;
+extern fn comic_tiles_import(r: *ComicTileReaderT, enc: [*]const u8, enc_len: usize, cfg: *const ComicTilesImportCfg) callconv(.c) u16;
+extern fn comic_tiles_info(r: *const ComicTileReaderT, out_info: *JofInfo) callconv(.c) u16;
+extern fn comic_tiles_tile(r: *ComicTileReaderT, tx: u16, ty: u16, out_tile: *Ra8Tile) callconv(.c) u16;
+extern fn comic_tiles_release(r: *ComicTileReaderT, pixels: ?[*]const u8) callconv(.c) u16;
 
 var s_ct_pagebuf: [k_ct_pagebuf]u8 linksection(".sdram_data") = undefined;
 var s_ct_work: [k_ct_work]u8 linksection(".sdram_data") = undefined;

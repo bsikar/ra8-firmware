@@ -4,12 +4,15 @@
 //! ADC_B self-diagnosis (modes 1/2/3) + on-die temperature demo.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_led1: u8 = 0;
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_board_bringup_led1: u32 = board.bringup.Leds.led1;
+const k_ra8_board_led1: u8 = board.leds.led1;
 const k_ra8_adc_chan_int_ref_volt: u8 = 0x65;
 const k_ra8_tsn_cal_temp_high_125: i16 = 125;
 const k_ra8_tsn_cal_temp_low_n40: i16 = -40;
@@ -22,16 +25,8 @@ const k_dec_max: usize = 10;
 const k_stab_us: u16 = 30;
 const k_modes = [k_num_modes]u8{ 1, 2, 3 };
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupCfg = board.bringup.Cfg;
+const BringupOut = board.bringup.Rates;
 
 const TsnConfig = extern struct {
     high_ref_degc: i16,
@@ -39,12 +34,6 @@ const TsnConfig = extern struct {
     stab_us: u16,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_board_led_toggle(led: u8) u32;
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_delay_ms(ms: u32) void;
-extern fn ra8_adc_init() u16;
 extern fn ra8_adc_self_diagnose(mode: u8, out_code: *u16, out_pass: *bool) u16;
 extern fn ra8_adc_read_internal_channel(chan: u8, out_raw: *u16) u16;
 extern fn ra8_tsn_init(cfg: *const TsnConfig) u16;
@@ -57,7 +46,7 @@ fn panicHalt() noreturn {
 }
 
 fn writeSlice(data: []const u8) void {
-    _ = ra8_board_uart_console_write(data.ptr, data.len);
+    _ = board.console.write(data);
 }
 
 fn u32ToDec(buf: *[k_dec_max]u8, val: u32) usize {
@@ -143,13 +132,13 @@ fn setupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         panicHalt();
     }
 }
 
 fn armAdcAndTsn() u16 {
-    const adc_err = ra8_adc_init();
+    const adc_err = hal.abi.ra8_adc_init();
     if (adc_err != k_ra8_ok) {
         return adc_err;
     }
@@ -163,7 +152,7 @@ fn armAdcAndTsn() u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     if (armAdcAndTsn() != k_ra8_ok) {
         panicHalt();
@@ -172,10 +161,10 @@ pub fn main() void {
     while (true) {
         const healthy = runCycle();
         writeSlice(if (healthy) "diag: selftest PASS\r\n" else "diag: selftest FAIL\r\n");
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) {
+        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) {
             break;
         }
-        ra8_delay_ms(k_period_ms);
+        core.time.delayMs(k_period_ms);
     }
     panicHalt();
 }

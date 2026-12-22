@@ -34,31 +34,35 @@ const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask
 const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const ra8_io_stream_t = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 
-extern fn ra8_log_init() callconv(.c) void;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const sec_app = @import("fw_secure_app");
+
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
+    return board.console_stream.open(@ptrCast(out));
 }
-extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
+inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+    return io.abi.ra8_io_log_attach(@ptrCast(s));
+}
+inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+    return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
 extern fn fw_key_vault_init() callconv(.c) ra8_err_t;
 extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) ra8_err_t;
-extern fn fw_key_vault_sha256_xor_challenge(slot: u16, challenge: ?[*]const u8, out: ?[*]u8) callconv(.c) ra8_err_t;
+const fw_key_vault_sha256_xor_challenge = sec_app.abi.fw_key_vault_sha256_xor_challenge;
 extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) ra8_err_t;
 extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) ra8_err_t;
 extern fn fw_ota_commit_reset() callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_swap_bank(target: u8) callconv(.c) ra8_err_t;
+const fw_ota_commit_swap_bank = sec_app.abi.fw_ota_commit_swap_bank;
 extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_set_bank_config(raw_value: u32) callconv(.c) ra8_err_t;
+const fw_ota_commit_set_bank_config = sec_app.abi.fw_ota_commit_set_bank_config;
 extern fn fw_ota_commit_get_bank_config(out_value: *u32) callconv(.c) ra8_err_t;
 
 var s_uart: ra8_io_stream_t = .{};

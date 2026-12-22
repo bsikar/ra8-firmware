@@ -4,6 +4,7 @@
 //! Translation sidecar, bubble popup, and bar chrome controller for ereader_manga.
 
 const std = @import("std");
+const gfx = @import("fw_gfx");
 pub const MgTrnView = extern struct {
     fb_w: i32 = 0,
     fb_h: i32 = 0,
@@ -197,11 +198,15 @@ pub const MgTranslateCtx = extern struct {
 
 extern const fw_gfx_font_8x16: u8;
 
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
-extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) callconv(.c) u16;
-extern fn fw_gfx_set_clip(x: i32, y: i32, w: i32, h: i32) callconv(.c) u16;
-extern fn fw_gfx_reset_clip() callconv(.c) u16;
+const fw_gfx_rect = gfx.abi.fw_gfx_rect;
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) u16 {
+    return gfx.abi.fw_gfx_text_out(x, y, str, @ptrCast(@alignCast(font)), fg, bg);
+}
+inline fn fw_gfx_text_size(str: [*:0]const u8, font: *const anyopaque, out_w: *u32, out_h: *u32) u16 {
+    return gfx.abi.fw_gfx_text_size(str, @ptrCast(@alignCast(font)), out_w, out_h);
+}
+const fw_gfx_set_clip = gfx.abi.fw_gfx_set_clip;
+const fw_gfx_reset_clip = gfx.abi.fw_gfx_reset_clip;
 
 extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *Ra8TranslateSidecarHeader) callconv(.c) u16;
 extern fn fw_translate_sidecar_key_matches(header: *const Ra8TranslateSidecarHeader, expected: *const Ra8TranslateSidecarKey, out_matches: *bool) callconv(.c) u16;

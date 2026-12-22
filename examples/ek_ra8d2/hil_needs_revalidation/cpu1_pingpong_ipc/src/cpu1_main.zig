@@ -4,7 +4,10 @@
 //! CPU1 (Cortex-M33) ping-pong responder for cpu1_pingpong_ipc.
 //! [Ring 1 / app] {World: NS}
 
-const k_ra8_ok: u32 = 0;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u32 = core.err.ok;
 
 const k_magic_ping: u32 = 0x1234;
 const k_magic_pong: u32 = 0x4321;
@@ -46,17 +49,8 @@ const k_probe_main_val: u32 = 0x11111111;
 const k_probe_sau_val: u32 = 0x33333333;
 const k_probe_pre_val: u32 = 0xAAAAAAAA;
 
-const Ra8SauRegion = extern struct {
-    base: usize,
-    size: u32,
-    attr: u8,
-};
-
-const Ra8SauCfg = extern struct {
-    regions: [*]const Ra8SauRegion,
-    region_count: u8,
-    all_ns: bool,
-};
+const Ra8SauRegion = hal.sau.Region;
+const Ra8SauCfg = hal.sau.Cfg;
 
 extern var g_ra8_ls_cpu1_stack_top: u32;
 extern var g_ra8_ls_cpu1_data_start: u32;
@@ -64,13 +58,6 @@ extern var g_ra8_ls_cpu1_data_end: u32;
 extern var g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern var g_ra8_ls_cpu1_bss_end: u32;
-
-inline fn ra8_sau_configure(cfg: *const Ra8SauCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_sau_configure(cfg: *const Ra8SauCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sau_configure(cfg));
-}
 
 inline fn write32(addr: usize, val: u32) void {
     @as(*volatile u32, @ptrFromInt(addr)).* = val;
@@ -98,7 +85,7 @@ const sau_cfg = Ra8SauCfg{
 };
 
 fn cpu1SauInit() void {
-    if (ra8_sau_configure(&sau_cfg) != k_ra8_ok) {
+    if (hal.abi.ra8_sau_configure(&sau_cfg) != k_ra8_ok) {
         return;
     }
     write32(k_probe_sau_addr, k_probe_sau_val);

@@ -125,33 +125,43 @@ const OtaCfg = extern struct {
     run_as_thread: bool = false,
 };
 
-extern fn ra8_cgc_init() callconv(.c) u16;
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const ota = @import("fw_ota");
+
+const ra8_cgc_init = hal.abi.ra8_cgc_init;
 inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
+    return board.console.init(baud);
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
-extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
-extern fn ra8_flash_set_window(low: usize, high: usize) callconv(.c) u16;
+const ra8_flash_init = hal.abi.ra8_flash_init;
+const ra8_flash_set_window = hal.abi.ra8_flash_set_window;
 extern fn ra8_flash_erase_block(addr: u32, world: u8) callconv(.c) u16;
-extern fn ra8_flash_write_block(addr: u32, src: [*]const u8, len: u32, world: u8) callconv(.c) u16;
-extern fn ra8_rsip_sha256(msg: [*]const u8, msg_len: u32, digest: [*]u8) callconv(.c) u16;
-extern fn ra8_rsip_sha256_init(ctx: *RsipSha256Ctx) callconv(.c) u16;
-extern fn ra8_rsip_sha256_update(ctx: *RsipSha256Ctx, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_rsip_sha256_final(ctx: *RsipSha256Ctx, digest_out: [*]u8) callconv(.c) u16;
-extern fn fw_ota_init(cfg: *const OtaCfg) callconv(.c) u16;
-extern fn fw_ota_deinit() callconv(.c) u16;
-extern fn fw_ota_download_to_inactive_bank(manifest: *const OtaManifest) callconv(.c) u16;
-extern fn fw_ota_verify_signature(manifest: *const OtaManifest) callconv(.c) u16;
-extern fn fw_ota_commit_and_reboot() callconv(.c) u16;
-extern fn fw_ota_get_state() callconv(.c) u8;
+const ra8_flash_write_block = hal.abi.ra8_flash_write_block;
+const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
+inline fn ra8_rsip_sha256_init(ctx: *RsipSha256Ctx) u16 {
+    return hal.rsip.sha256Init(@ptrCast(ctx));
+}
+inline fn ra8_rsip_sha256_update(ctx: *RsipSha256Ctx, data: [*]const u8, len: u32) u16 {
+    return hal.rsip.sha256Update(@ptrCast(ctx), data[0..len]);
+}
+inline fn ra8_rsip_sha256_final(ctx: *RsipSha256Ctx, digest_out: [*]u8) u16 {
+    return hal.rsip.sha256Final(@ptrCast(ctx), digest_out[0..32]);
+}
+inline fn fw_ota_init(cfg: *const OtaCfg) u16 {
+    return ota.abi.fw_ota_init(@ptrCast(cfg));
+}
+const fw_ota_deinit = ota.abi.fw_ota_deinit;
+inline fn fw_ota_download_to_inactive_bank(manifest: *const OtaManifest) u16 {
+    return ota.abi.fw_ota_download_to_inactive_bank(@ptrCast(manifest));
+}
+inline fn fw_ota_verify_signature(manifest: *const OtaManifest) u16 {
+    return ota.abi.fw_ota_verify_signature(@ptrCast(manifest));
+}
+const fw_ota_commit_and_reboot = ota.abi.fw_ota_commit_and_reboot;
+const fw_ota_get_state = ota.abi.fw_ota_get_state;
 
 var s_net_source: AppNetSource = .{};
 var s_sha_ctx: RsipSha256Ctx = .{};

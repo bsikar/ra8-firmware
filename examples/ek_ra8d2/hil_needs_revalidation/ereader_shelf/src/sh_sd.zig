@@ -4,105 +4,72 @@
 //! Optional SD-card book source for ereader_shelf.
 //! [Ring 6 / App] {World: NS}
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fw_if_api = @import("fw_if_api");
+const sdmmc = @import("ra8_sdmmc_spi");
+const fs = @import("fw_fs");
 const sh = @import("sh_types.zig");
 
 const k_sd_spi_chan: u8 = sh.k_ra8_board_pmod2_sci_channel;
 const k_sd_spi_module_index: u8 = 0;
 
 var s_pclka_hz: u32 = 0;
-var s_backend: sh.Ra8FsBackend = .{};
+var s_backend: sh.Ra8FsBackend align(4) = .{};
 var s_mount: ?*anyopaque = null;
 var s_book: ?*anyopaque = null;
 var s_epub_io: sh.EpubStreamFsCtx = .{};
 
-extern fn ra8_board_clock() callconv(.c) *const anyopaque;
-inline fn fw_clock_rate_for(clk: *const anyopaque, module: sh.FwClockModule, out_hz: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_clock_rate_for(clk: *const anyopaque, module: sh.FwClockModule, out_hz: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_clock_rate_for(clk, module, out_hz));
+inline fn ra8_board_clock() *const anyopaque {
+    return board.clock.handle();
 }
-extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
-extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
+inline fn fw_clock_rate_for(clk: *const anyopaque, module: sh.FwClockModule, out_hz: *u32) u32 {
+    return fw_if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
+}
+inline fn ra8_board_pmod2_spi_bus_init() u32 {
+    return board.pins.pmod2SpiInit();
+}
+inline fn ra8_board_pmod2_spi_cs_set(asserted: bool) u32 {
+    return board.pins.pmod2SpiCsSet(asserted);
+}
 inline fn ra8_sci_spi_init(chan: u8, cfg: *const sh.Ra8SciSpiCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_spi_init(chan: u8, cfg: *const sh.Ra8SciSpiCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_spi_init(chan, cfg));
+    return hal.abi.ra8_sci_spi_init(chan, @ptrCast(cfg));
 }
 inline fn ra8_sci_spi_set_clock(chan: u8, baud_hz: u32, pclk_hz: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_spi_set_clock(chan: u8, baud_hz: u32, pclk_hz: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_spi_set_clock(chan, baud_hz, pclk_hz));
+    return hal.abi.ra8_sci_spi_set_clock(chan, baud_hz, pclk_hz);
 }
 inline fn ra8_sci_spi_xfer(chan: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_sci_spi_xfer(chan: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sci_spi_xfer(chan, tx, rx, len));
+    return hal.abi.ra8_sci_spi_xfer(chan, tx, rx, len);
 }
 inline fn ra8_sdmmc_spi_init(transport: *const sh.Ra8SdmmcSpiTransport) u32 {
-    const Abi = struct {
-        extern fn ra8_sdmmc_spi_init(transport: *const sh.Ra8SdmmcSpiTransport) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdmmc_spi_init(transport));
+    return sdmmc.abi.ra8_sdmmc_spi_init(transport);
 }
 inline fn ra8_sdmmc_spi_bind_fs_backend(out: *sh.Ra8FsBackend) u32 {
-    const Abi = struct {
-        extern fn ra8_sdmmc_spi_bind_fs_backend(out: *sh.Ra8FsBackend) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdmmc_spi_bind_fs_backend(out));
+    return sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend(out);
 }
 inline fn ra8_fs_mount(backend: *const sh.Ra8FsBackend, out_handle: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_mount(backend: *const sh.Ra8FsBackend, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_mount(backend, out_handle));
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(out_handle));
 }
-extern fn ra8_fs_listdir(mount: *anyopaque, path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u32;
+inline fn ra8_fs_listdir(mount: *anyopaque, path: [*:0]const u8, cb: *const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u32 {
+    return fs.abi.ra8_fs_listdir(mount, path, cb, ctx);
+}
 inline fn ra8_fs_open(mount: *anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_open(mount: *anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_open(mount, path, mode, out_file));
+    return fs.abi.ra8_fs_open(mount, path, mode, @ptrCast(out_file));
 }
 inline fn ra8_fs_size(file: *anyopaque, out_size: *u64) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_size(file: *anyopaque, out_size: *u64) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_size(file, out_size));
+    return fs.abi.ra8_fs_size(@ptrCast(file), out_size);
 }
 inline fn ra8_fs_seek(file: *anyopaque, offset: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_seek(file: *anyopaque, offset: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_seek(file, offset));
+    return fs.abi.ra8_fs_seek(@ptrCast(file), offset);
 }
 inline fn ra8_fs_read(file: *anyopaque, buf: [*]u8, len: u32, out_got: *u32) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_read(file: *anyopaque, buf: [*]u8, len: u32, out_got: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_read(file, buf, len, out_got));
+    return fs.abi.ra8_fs_read(@ptrCast(file), buf, len, out_got);
 }
 inline fn ra8_fs_close(file: *anyopaque) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_close(file: *anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_close(file));
+    return fs.abi.ra8_fs_close(@ptrCast(file));
 }
-inline fn epub_open_streamed_fs(mount: *anyopaque, path: [*:0]const u8, io: *sh.EpubStreamFsCtx, out_book: *sh.EpubBook) u32 {
-    const Abi = struct {
-        extern fn epub_open_streamed_fs(mount: *anyopaque, path: [*:0]const u8, io: *sh.EpubStreamFsCtx, out_book: *sh.EpubBook) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_open_streamed_fs(mount, path, io, out_book));
-}
-inline fn epub_close_streamed_fs(io: *sh.EpubStreamFsCtx, book: *sh.EpubBook) u32 {
-    const Abi = struct {
-        extern fn epub_close_streamed_fs(io: *sh.EpubStreamFsCtx, book: *sh.EpubBook) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_close_streamed_fs(io, book));
-}
+extern fn epub_open_streamed_fs(mount: *anyopaque, path: [*:0]const u8, io: *sh.EpubStreamFsCtx, out_book: *sh.EpubBook) callconv(.c) u16;
+extern fn epub_close_streamed_fs(io: *sh.EpubStreamFsCtx, book: *sh.EpubBook) callconv(.c) u16;
 
 fn asciiLower(c: u8) u8 {
     return if (c >= 'A' and c <= 'Z') c + ('a' - 'A') else c;

@@ -3,13 +3,18 @@
 
 //! Secure side: authenticate the NS image, then BLXNS -- the TrustZone RoT proof.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const crypto = @import("fw_crypto");
+const tz_sb = @import("ra8_tz_secure_boot");
 const psa_verify_rng = @import("psa_verify_rng.zig");
 comptime {
     _ = psa_verify_rng;
 }
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
+const ra8_err_t = core.ra8_err_t;
+const k_ra8_ok: ra8_err_t = core.err.ok;
 const k_ra8_err_exists: ra8_err_t = 268;
 
 const k_sbns_heap_bytes: usize = 0x10000;
@@ -23,21 +28,6 @@ const k_sbns_step_denied: u32 = 3;
 const k_sbns_step_psa_fail: u32 = 9;
 
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
-extern fn fw_crypto_init() callconv(.c) ra8_err_t;
-extern fn ra8_mstp_init() callconv(.c) ra8_err_t;
-inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: *const u32) callconv(.c) ra8_err_t;
 
 pub export var g_sbns_step: u32 = k_sbns_step_idle;
 pub export var g_sbns_denied: u32 = 0;
@@ -57,14 +47,14 @@ fn sbnsPark() noreturn {
 }
 
 fn sbnsConsoleBringup() void {
-    if (ra8_mstp_init() != k_ra8_ok) return;
-    if (ra8_board_uart_console_init(k_sbns_uart_baud) != k_ra8_ok) return;
+    if (hal.abi.ra8_mstp_init() != k_ra8_ok) return;
+    if (board.console.init(k_sbns_uart_baud) != k_ra8_ok) return;
     s_sbns_console_up = true;
 }
 
 fn sbnsConsoleSay(msg: []const u8) void {
     if (!s_sbns_console_up) return;
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn sbnsConsolePrintHex32(value: u32) void {
@@ -77,7 +67,7 @@ fn sbnsConsolePrintHex32(value: u32) void {
     }
     var first: usize = 0;
     while (first < 7 and buf[first] == '0') : (first += 1) {}
-    _ = ra8_board_uart_console_write(buf[first..].ptr, 8 - first);
+    _ = board.console.write(buf[first..8]);
 }
 
 fn sbnsConsoleSayReject(err: ra8_err_t) void {
@@ -88,7 +78,7 @@ fn sbnsConsoleSayReject(err: ra8_err_t) void {
 
 pub fn main() void {
     fw_tls_mem_init(&s_sbns_heap, s_sbns_heap.len);
-    const psa_err = fw_crypto_init();
+    const psa_err = crypto.abi.fw_crypto_init();
     if (psa_err != k_ra8_ok and psa_err != k_ra8_err_exists) {
         setStep(k_sbns_step_psa_fail);
         sbnsPark();
@@ -99,7 +89,7 @@ pub fn main() void {
 
     setStep(k_sbns_step_armed);
     sbnsConsoleSay("sbns: verify+enter NS\r\n");
-    const jump_err = ra8_tz_secure_boot_jump_ns(@ptrFromInt(k_sbns_ns_run_base));
+    const jump_err = tz_sb.abi.ra8_tz_secure_boot_jump_ns(@ptrFromInt(k_sbns_ns_run_base));
 
     @as(*volatile u32, &g_sbns_jump_err).* = jump_err;
     @as(*volatile u32, &g_sbns_denied).* = 1;

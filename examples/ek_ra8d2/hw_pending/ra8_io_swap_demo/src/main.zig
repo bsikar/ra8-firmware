@@ -49,38 +49,82 @@ const ra8_fs_backend_t = extern struct { raw: [20]u8 align(4) = @splat(0) };
 const ra8_fs_format_opts_t = extern struct { type: u8 = 0, label: ?[*:0]const u8 = null, sectors_per_cluster: u8 = 0 };
 const swap_backend_t = struct { bd: *ra8_io_blockdev_t, name: [*:0]const u8, label: [*:0]const u8, file: [*:0]const u8 };
 
-extern fn ra8_log_init() callconv(.c) void;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const fs = @import("fw_fs");
+const if_api = @import("fw_if_api");
+
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-extern fn ra8_board_clock() callconv(.c) *const fw_clock_t;
-extern fn fw_clock_rate_for(clk: *const fw_clock_t, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_pfs_route_peripheral(pin: ra8_port_pin_t, psel: u8, owner: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_sci_init(channel: u8, cfg: *const ra8_sci_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_uart_init(s: *ra8_io_stream_t, state: [*]u8, channel: u8) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_ram_init(s: *ra8_io_stream_t, state: *ra8_io_stream_ram_state_t, buf: [*]u8, cap: u32) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_ram_used(state: *const ra8_io_stream_ram_state_t, out_used: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_put_u32(s: *ra8_io_stream_t, value: u32) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_write(s: *ra8_io_stream_t, buf: [*]const u8, len: u32, out_written: ?*u32) callconv(.c) ra8_err_t;
-extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_blockdev_ram_init(bd: *ra8_io_blockdev_t, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) callconv(.c) ra8_err_t;
-extern fn ra8_xspi_init(instance: u8, mode: u16) callconv(.c) ra8_err_t;
-extern fn ra8_io_blockdev_xspi_init(bd: *ra8_io_blockdev_t, state: [*]u8, instance: u8, base_off: u32, block_count: u32, read_only: bool) callconv(.c) ra8_err_t;
-extern fn ra8_io_blockdev_as_fs_backend(bd: *const ra8_io_blockdev_t, out: *ra8_fs_backend_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_unmount(handle: *ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_mount(name: [*:0]const u8, mount: *ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_unmount(name: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*ra8_fs_file_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_write(file: *ra8_fs_file_t, buf: [*]const u8, len: u32) callconv(.c) ra8_err_t;
-extern fn ra8_fs_read(file: *ra8_fs_file_t, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_fs_close(file: *ra8_fs_file_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_clock() *const fw_clock_t {
+    return @ptrCast(board.clock.handle());
+}
+inline fn fw_clock_rate_for(clk: *const fw_clock_t, module: fw_clock_module_t, out_hz: *u32) ra8_err_t {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
+}
+const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
+inline fn ra8_sci_init(channel: u8, cfg: *const ra8_sci_cfg_t) ra8_err_t {
+    return hal.abi.ra8_sci_init(channel, @ptrCast(cfg));
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
+inline fn ra8_io_stream_uart_init(s: *ra8_io_stream_t, state: [*]u8, channel: u8) ra8_err_t {
+    return io.abi.ra8_io_stream_uart_init(@ptrCast(s), @ptrCast(@alignCast(state)), channel);
+}
+inline fn ra8_io_stream_ram_init(s: *ra8_io_stream_t, state: *ra8_io_stream_ram_state_t, buf: [*]u8, cap: u32) ra8_err_t {
+    return io.abi.ra8_io_stream_ram_init(@ptrCast(s), state, buf, cap);
+}
+inline fn ra8_io_stream_ram_used(state: *const ra8_io_stream_ram_state_t, out_used: *u32) ra8_err_t {
+    return io.abi.ra8_io_stream_ram_used(state, out_used);
+}
+inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+    return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
+}
+inline fn ra8_io_stream_put_u32(s: *ra8_io_stream_t, value: u32) ra8_err_t {
+    return io.abi.ra8_io_stream_put_u32(@ptrCast(s), value);
+}
+inline fn ra8_io_stream_write(s: *ra8_io_stream_t, buf: [*]const u8, len: u32, out_written: ?*u32) ra8_err_t {
+    return io.abi.ra8_io_stream_write(s, buf, len, out_written);
+}
+inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+    return io.abi.ra8_io_log_attach(@ptrCast(s));
+}
+inline fn ra8_io_blockdev_ram_init(bd: *ra8_io_blockdev_t, state: [*]u8, storage: [*]u8, block_count: u32, read_only: bool) ra8_err_t {
+    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(bd), @ptrCast(@alignCast(state)), storage, block_count, read_only);
+}
+inline fn ra8_xspi_init(instance: u8, mode: u16) ra8_err_t {
+    return hal.abi.ra8_xspi_init(instance, @as(u32, mode));
+}
+inline fn ra8_io_blockdev_xspi_init(bd: *ra8_io_blockdev_t, state: [*]u8, instance: u8, base_off: u32, block_count: u32, read_only: bool) ra8_err_t {
+    return io.abi.ra8_io_blockdev_xspi_init(@ptrCast(bd), state, instance, base_off, block_count, read_only);
+}
+inline fn ra8_io_blockdev_as_fs_backend(bd: *const ra8_io_blockdev_t, out: *ra8_fs_backend_t) ra8_err_t {
+    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(bd), out);
+}
+inline fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) ra8_err_t {
+    return fs.abi.ra8_fs_format(@ptrCast(backend), @ptrCast(opts));
+}
+inline fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*ra8_fs_mount_t) ra8_err_t {
+    return fs.abi.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle));
+}
+const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+const ra8_io_vfs_mount = io.abi.ra8_io_vfs_mount;
+const ra8_io_vfs_unmount = io.abi.ra8_io_vfs_unmount;
+inline fn ra8_io_vfs_open(path: [*:0]const u8, mode: u8, out_file: *?*ra8_fs_file_t) ra8_err_t {
+    return io.abi.ra8_io_vfs_open(path, mode, @ptrCast(out_file));
+}
+inline fn ra8_fs_write(file: *ra8_fs_file_t, buf: [*]const u8, len: u32) ra8_err_t {
+    return fs.abi.ra8_fs_write(@ptrCast(@alignCast(file)), buf, len);
+}
+inline fn ra8_fs_read(file: *ra8_fs_file_t, buf: [*]u8, max_len: u32, got_len: *u32) ra8_err_t {
+    return fs.abi.ra8_fs_read(@ptrCast(@alignCast(file)), buf, max_len, got_len);
+}
+inline fn ra8_fs_close(file: *ra8_fs_file_t) ra8_err_t {
+    return fs.abi.ra8_fs_close(@ptrCast(@alignCast(file)));
+}
 
 const s_swap_txd: ra8_port_pin_t = (k_ra8_port_13 << k_pin_shift) | k_ra8_pin_2;
 const s_swap_rxd: ra8_port_pin_t = (k_ra8_port_13 << k_pin_shift) | k_ra8_pin_3;

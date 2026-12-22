@@ -3,6 +3,11 @@
 
 //! LSM6DSO 6-DoF IMU bring-up demo over IIC_B.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+
 const k_imu_decimal_base: u32 = 10;
 const k_imu_demo_baud: u32 = 115200;
 const k_imu_demo_period_ms: u32 = 250;
@@ -12,9 +17,9 @@ const k_imu_demo_pin_scl: u16 = 1292;
 const k_imu_demo_pin_sda: u16 = 1291;
 const k_imu_demo_int_str_cap: usize = 8;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_board_led1: u8 = board.leds.led1;
+const k_ra8_board_led2: u8 = board.leds.led2;
 const k_ra8_psel_iic: u8 = 7;
 const k_ra8_i3c_mode_i2c: u8 = 1;
 const k_lsm6dso_who_am_i_value: u8 = 0x6C;
@@ -23,16 +28,8 @@ const k_lsm6dso_xl_fs_2g: u8 = 0x00;
 const k_lsm6dso_g_fs_250dps: u8 = 0x01;
 const k_lsm6dso_odr_104hz: u8 = 0x04;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupCfg = board.bringup.Cfg;
+const BringupOut = board.bringup.Rates;
 
 const I3cCfg = extern struct {
     mode: u8 = 0,
@@ -77,46 +74,6 @@ const Lsm6dsoXyz = extern struct {
     z: i16 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
-}
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c(bus: *IoI2cBus, channel: u8) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_as_ops(bus: *const IoI2cBus, out: *I2cBusOps) callconv(.c) u16;
 extern fn fw_lsm6dso_bind_i2c(out_dev: *Lsm6dso, out_ctx: *Lsm6dsoI2cCtx, ops: *const I2cBusOps, target_7b: u8) callconv(.c) u16;
 extern fn fw_lsm6dso_who_am_i(dev: *Lsm6dso, out_id: *u8) callconv(.c) u16;
 extern fn fw_lsm6dso_set_accel_range(dev: *Lsm6dso, fs: u8) callconv(.c) u16;
@@ -125,8 +82,6 @@ extern fn fw_lsm6dso_set_odr(dev: *Lsm6dso, odr: u8) callconv(.c) u16;
 extern fn fw_lsm6dso_read_accel(dev: *Lsm6dso, out: *Lsm6dsoXyz) callconv(.c) u16;
 extern fn fw_lsm6dso_read_gyro(dev: *Lsm6dso, out: *Lsm6dsoXyz) callconv(.c) u16;
 extern fn fw_lsm6dso_read_temp(dev: *Lsm6dso, out_centi_c: *i32) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 const k_banner_ok = "lsm6dso: who_am_i=0x6c\r\n";
 const k_banner_bad = "lsm6dso: who_am_i mismatch\r\n";
@@ -175,7 +130,7 @@ fn imuDemoI32ToDec(value: i32, out: *[k_imu_demo_int_str_cap]u8) usize {
 
 fn imuDemoTx(bytes: []const u8) void {
     if (bytes.len == 0) return;
-    _ = ra8_board_uart_console_write(bytes.ptr, bytes.len);
+    _ = board.console.write(bytes);
 }
 
 fn imuDemoEmitKv(label: []const u8, value: i32) void {
@@ -188,32 +143,32 @@ fn imuDemoEmitKv(label: []const u8, value: i32) void {
 fn imuDemoSetupOrHalt() void {
     const bringup_cfg = BringupCfg{};
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) imuDemoPanicHalt();
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) imuDemoPanicHalt();
     const pclka_hz = bringup_out.pclka_hz;
-    if (ra8_pfs_route_peripheral(k_imu_demo_pin_scl, k_ra8_psel_iic, "imu_demo.scl1") != k_ra8_ok) imuDemoPanicHalt();
-    if (ra8_pfs_route_peripheral(k_imu_demo_pin_sda, k_ra8_psel_iic, "imu_demo.sda1") != k_ra8_ok) imuDemoPanicHalt();
-    if (ra8_board_uart_console_init(k_imu_demo_baud) != k_ra8_ok) imuDemoPanicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(k_imu_demo_pin_scl, k_ra8_psel_iic, "imu_demo.scl1") != k_ra8_ok) imuDemoPanicHalt();
+    if (hal.abi.ra8_pfs_route_peripheral(k_imu_demo_pin_sda, k_ra8_psel_iic, "imu_demo.sda1") != k_ra8_ok) imuDemoPanicHalt();
+    if (board.console.init(k_imu_demo_baud) != k_ra8_ok) imuDemoPanicHalt();
 
     const iic_cfg = I3cCfg{
         .mode = k_ra8_i3c_mode_i2c,
         .bus_hz = k_imu_demo_bus_hz,
         .pclka_hz = pclka_hz,
     };
-    if (ra8_i3c_init(k_imu_demo_iic_channel, &iic_cfg) != k_ra8_ok) imuDemoPanicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) imuDemoPanicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) imuDemoPanicHalt();
+    if (hal.abi.ra8_i3c_init(k_imu_demo_iic_channel, &iic_cfg) != k_ra8_ok) imuDemoPanicHalt();
+    if (board.leds.init(k_ra8_board_led1) != k_ra8_ok) imuDemoPanicHalt();
+    if (board.leds.init(k_ra8_board_led2) != k_ra8_ok) imuDemoPanicHalt();
 }
 
 fn imuDemoCheckWhoAmI(dev: *Lsm6dso) void {
     var who: u8 = 0;
     if (fw_lsm6dso_who_am_i(dev, &who) != k_ra8_ok) {
         imuDemoTx(k_banner_nak);
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
     if (who != k_lsm6dso_who_am_i_value) {
         imuDemoTx(k_banner_bad);
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
     imuDemoTx(k_banner_ok);
@@ -221,15 +176,15 @@ fn imuDemoCheckWhoAmI(dev: *Lsm6dso) void {
 
 fn imuDemoConfigure(dev: *Lsm6dso) void {
     if (fw_lsm6dso_set_accel_range(dev, k_lsm6dso_xl_fs_2g) != k_ra8_ok) {
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
     if (fw_lsm6dso_set_gyro_range(dev, k_lsm6dso_g_fs_250dps) != k_ra8_ok) {
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
     if (fw_lsm6dso_set_odr(dev, k_lsm6dso_odr_104hz) != k_ra8_ok) {
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
 }
@@ -243,7 +198,7 @@ fn imuDemoSampleAndEmit(dev: *Lsm6dso) void {
     const rt = fw_lsm6dso_read_temp(dev, &tcenti);
     if (ra != k_ra8_ok or rg != k_ra8_ok or rt != k_ra8_ok) {
         imuDemoTx(k_banner_err);
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         return;
     }
     imuDemoEmitKv("lsm6dso: ax=", a.x);
@@ -258,21 +213,21 @@ fn imuDemoSampleAndEmit(dev: *Lsm6dso) void {
 
 pub fn main() void {
     imuDemoSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     var bus_ops = I2cBusOps{};
-    if (ra8_io_i2c_bus_bind_i3c(&s_imu_bus, k_imu_demo_iic_channel) != k_ra8_ok or
-        ra8_io_i2c_bus_as_ops(&s_imu_bus, &bus_ops) != k_ra8_ok)
+    if (io.abi.ra8_io_i2c_bus_bind_i3c(&s_imu_bus, k_imu_demo_iic_channel) != k_ra8_ok or
+        io.abi.ra8_io_i2c_bus_as_ops(&s_imu_bus, &bus_ops) != k_ra8_ok)
     {
         imuDemoTx(k_banner_err);
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
 
     var dev = Lsm6dso{};
     if (fw_lsm6dso_bind_i2c(&dev, &s_imu_ctx, &bus_ops, k_lsm6dso_i2c_addr_sa0_high) != k_ra8_ok) {
         imuDemoTx(k_banner_err);
-        _ = ra8_board_led_on(k_ra8_board_led2);
+        _ = board.leds.on(k_ra8_board_led2);
         imuDemoPanicHalt();
     }
 
@@ -281,7 +236,7 @@ pub fn main() void {
 
     while (true) {
         imuDemoSampleAndEmit(&dev);
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
-        ra8_delay_ms(k_imu_demo_period_ms);
+        _ = board.leds.toggle(k_ra8_board_led1);
+        core.time.delayMs(k_imu_demo_period_ms);
     }
 }

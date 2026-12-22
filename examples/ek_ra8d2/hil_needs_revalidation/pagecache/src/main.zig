@@ -4,13 +4,18 @@
 //! On-silicon HIL: reflow pagination-cache round-trip on SD.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fw_if_api = @import("fw_if_api");
+const sdmmc = @import("ra8_sdmmc_spi");
+const fs = @import("fw_fs");
 
-const ra8_err_t = u16;
-const k_ra8_ok: ra8_err_t = 0;
-const k_ra8_err_invalid_state: ra8_err_t = 0x104;
-const k_ra8_fs_mode_read: c_int = 0;
-const k_ra8_fs_type_fat32: u8 = 32;
-const k_ra8_spi_mode_0: u8 = 0;
+const ra8_err_t = core.ra8_err_t;
+const k_ra8_ok: ra8_err_t = core.err.ok;
+const k_ra8_err_invalid_state: ra8_err_t = core.err.invalid_state;
+const k_ra8_fs_mode_read: u8 = fs.mode_read;
+const k_ra8_fs_type_fat32: u8 = fs.fs_type_fat32;
 const k_ra8_sdmmc_spi_clock_init_hz: u32 = 400000;
 const k_fw_clock_module_uart: u8 = 2;
 const k_ra8_board_clock_uart_pmod2: u8 = 0;
@@ -49,28 +54,15 @@ const s_pc_body =
     "<p>Pagination cache round-trip on silicon.</p>" ++
     "<p>Second paragraph for the break engine.</p></body></html>";
 
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
-const fw_clock_module_t = extern struct { kind: u8, index: u8 };
-const ra8_sci_spi_cfg_t = extern struct { baud_hz: u32, pclk_hz: u32, mode: u8, lsb_first: bool };
-const ra8_sdmmc_spi_transport_t = extern struct {
-    set_clock: ?*const fn (?*anyopaque, u32) callconv(.c) ra8_err_t,
-    cs: ?*const fn (?*anyopaque, bool) callconv(.c) ra8_err_t,
-    xfer: ?*const fn (?*anyopaque, ?[*]const u8, ?[*]u8, u32) callconv(.c) ra8_err_t,
-    ctx: ?*anyopaque,
-};
-const ra8_fs_backend_t = extern struct { raw: [20]u8 align(4) = @splat(0) };
-const ra8_fs_format_opts_t = extern struct {
-    type: u8 = 0,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
-const ra8_fs_mount_t = opaque {};
-const ra8_fs_file_t = opaque {};
+const ra8_board_bringup_cfg_t = board.bringup.Cfg;
+const ra8_board_bringup_out_t = board.bringup.Rates;
+const fw_clock_module_t = fw_if_api.clock.Module;
+const ra8_sci_spi_cfg_t = hal.sci_spi.Cfg;
+const ra8_sdmmc_spi_transport_t = sdmmc.Transport;
+const ra8_fs_backend_t = fs.Backend;
+const ra8_fs_format_opts_t = fs.FormatOpts;
+const ra8_fs_mount_t = fs.Mount;
+const ra8_fs_file_t = fs.File;
 const reflow_t = extern struct { raw: [836512]u8 align(4) = @splat(0) };
 
 comptime {
@@ -80,50 +72,10 @@ comptime {
 extern const g_ra8_font_literata_latin1: [1]u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_board_clock() callconv(.c) *const anyopaque;
-extern fn fw_clock_rate_for(clk: *const anyopaque, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
-inline fn ra8_board_pmod2_spi_bus_init() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pmod2_spi_bus_init());
-}
-inline fn ra8_board_pmod2_spi_cs_set(asserted: bool) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pmod2_spi_cs_set(asserted));
-}
-inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
-}
-extern fn ra8_sci_spi_init(channel: u8, cfg: *const ra8_sci_spi_cfg_t) callconv(.c) ra8_err_t;
-extern fn ra8_sci_spi_set_clock(channel: u8, hz: u32, pclk_hz: u32) callconv(.c) ra8_err_t;
-extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) ra8_err_t;
-extern fn ra8_sdmmc_spi_init(transport: *const ra8_sdmmc_spi_transport_t) callconv(.c) ra8_err_t;
-extern fn ra8_sdmmc_spi_bind_fs_backend(out: *ra8_fs_backend_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_mount: *?*ra8_fs_mount_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_format(backend: *const ra8_fs_backend_t, opts: *const ra8_fs_format_opts_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_open(mount: *ra8_fs_mount_t, path: [*:0]const u8, mode: c_int, out_file: *?*ra8_fs_file_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_read(file: *ra8_fs_file_t, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_fs_close(file: *ra8_fs_file_t) callconv(.c) ra8_err_t;
-extern fn ra8_fs_write_file(mount: *ra8_fs_mount_t, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) ra8_err_t;
 extern fn reflow_init(vw: u16, vh: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_col: u32, link_col: u32, out_engine: *reflow_t) callconv(.c) ra8_err_t;
 extern fn reflow_layout_chapter(e: *reflow_t, html: [*]const u8, len: usize, out_pages: *u32) callconv(.c) ra8_err_t;
 extern fn reflow_cache_serialize(e: *const reflow_t, html: [*]const u8, len: usize, buf: [*]u8, cap: usize, out_len: *usize) callconv(.c) ra8_err_t;
 extern fn reflow_cache_load(e: *reflow_t, html: [*]const u8, len: usize, buf: [*]const u8, len_bytes: usize) callconv(.c) ra8_err_t;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 pub export var g_pc_err: u32 = 0;
 pub export var g_pc_hit: u32 = 0;
@@ -154,7 +106,7 @@ fn readVol(ptr: *const u32) u32 {
 }
 
 fn pcPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn pcFail(err: u32) noreturn {
@@ -179,15 +131,15 @@ fn pcCrc32(data: []const u8) u32 {
 
 fn pcSpiSetClock(ctx: ?*anyopaque, hz: u32) callconv(.c) ra8_err_t {
     const p: *const u32 = @ptrCast(@alignCast(ctx.?));
-    return ra8_sci_spi_set_clock(k_pc_spi_chan, hz, p.*);
+    return hal.abi.ra8_sci_spi_set_clock(k_pc_spi_chan, hz, p.*);
 }
 
 fn pcSpiCs(_: ?*anyopaque, asserted: bool) callconv(.c) ra8_err_t {
-    return ra8_board_pmod2_spi_cs_set(asserted);
+    return board.pins.pmod2SpiCsSet(asserted);
 }
 
 fn pcSpiXfer(_: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
-    return ra8_sci_spi_xfer(k_pc_spi_chan, tx, rx, len);
+    return hal.abi.ra8_sci_spi_xfer(k_pc_spi_chan, tx, rx, len);
 }
 
 fn pcSetupOrHalt(out_pclka_hz: *u32) void {
@@ -198,19 +150,19 @@ fn pcSetupOrHalt(out_pclka_hz: *u32) void {
         .kind = k_fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_pmod2,
     };
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok or
-        fw_clock_rate_for(ra8_board_clock(), spi_module, &pclka_hz) != k_ra8_ok)
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok or
+        fw_if_api.clock.rateFor(@ptrCast(board.clock.handle()), spi_module, &pclka_hz) != k_ra8_ok)
     {
         pcFail(k_pc_err_init);
     }
-    if (ra8_board_pmod2_spi_bus_init() != k_ra8_ok) pcFail(k_pc_err_init);
+    if (board.pins.pmod2SpiInit() != k_ra8_ok) pcFail(k_pc_err_init);
     const spi_cfg: ra8_sci_spi_cfg_t = .{
         .baud_hz = k_ra8_sdmmc_spi_clock_init_hz,
         .pclk_hz = pclka_hz,
-        .mode = k_ra8_spi_mode_0,
+        .mode = .cpol0_cpha0,
         .lsb_first = false,
     };
-    if (ra8_sci_spi_init(k_pc_spi_chan, &spi_cfg) != k_ra8_ok) pcFail(k_pc_err_init);
+    if (hal.abi.ra8_sci_spi_init(k_pc_spi_chan, &spi_cfg) != k_ra8_ok) pcFail(k_pc_err_init);
     out_pclka_hz.* = pclka_hz;
 }
 
@@ -221,16 +173,16 @@ fn pcInitCardOrHalt(pclka_hz: *u32) void {
         .xfer = pcSpiXfer,
         .ctx = pclka_hz,
     };
-    if (ra8_sdmmc_spi_init(&transport) != k_ra8_ok) pcFail(k_pc_err_card);
+    if (sdmmc.abi.ra8_sdmmc_spi_init(&transport) != k_ra8_ok) pcFail(k_pc_err_card);
 }
 
 fn pcMountOrHalt() *ra8_fs_mount_t {
-    if (ra8_sdmmc_spi_bind_fs_backend(&s_backend) != k_ra8_ok) pcFail(k_pc_err_mount);
+    if (sdmmc.abi.ra8_sdmmc_spi_bind_fs_backend(&s_backend) != k_ra8_ok) pcFail(k_pc_err_mount);
     var mount: ?*ra8_fs_mount_t = null;
-    if (ra8_fs_mount(&s_backend, &mount) != k_ra8_ok) {
+    if (fs.mount(&s_backend, &mount) != k_ra8_ok) {
         const opts: ra8_fs_format_opts_t = .{ .type = k_ra8_fs_type_fat32, .label = "RAPCACHE" };
-        if (ra8_fs_format(&s_backend, &opts) != k_ra8_ok or
-            ra8_fs_mount(&s_backend, &mount) != k_ra8_ok)
+        if (fs.format(&s_backend, &opts) != k_ra8_ok or
+            fs.mount(&s_backend, &mount) != k_ra8_ok)
         {
             pcFail(k_pc_err_mount);
         }
@@ -240,29 +192,29 @@ fn pcMountOrHalt() *ra8_fs_mount_t {
 
 fn pcFontOrHalt(mount: *ra8_fs_mount_t, out_len: *u32) void {
     var file: ?*ra8_fs_file_t = null;
-    if (ra8_fs_open(mount, s_pc_font_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
-        if (ra8_fs_write_file(mount, s_pc_font_path, &g_ra8_font_literata_latin1, g_ra8_font_literata_latin1_len) != k_ra8_ok) {
+    if (fs.open(mount, s_pc_font_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
+        if (fs.abi.ra8_fs_write_file(mount, s_pc_font_path, &g_ra8_font_literata_latin1, g_ra8_font_literata_latin1_len) != k_ra8_ok) {
             pcFail(k_pc_err_font);
         }
-        if (ra8_fs_open(mount, s_pc_font_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
+        if (fs.open(mount, s_pc_font_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) {
             pcFail(k_pc_err_font);
         }
     }
     var got: u32 = 0;
-    if (ra8_fs_read(file.?, &s_font_buf, k_pc_font_cap, &got) != k_ra8_ok or got == 0) {
-        _ = ra8_fs_close(file.?);
+    if (fs.abi.ra8_fs_read(file.?, &s_font_buf, k_pc_font_cap, &got) != k_ra8_ok or got == 0) {
+        _ = fs.close(file.?);
         pcFail(k_pc_err_font);
     }
-    _ = ra8_fs_close(file.?);
+    _ = fs.close(file.?);
     out_len.* = got;
 }
 
 fn pcReadCache(mount: *ra8_fs_mount_t, buf: []u8) u32 {
     var file: ?*ra8_fs_file_t = null;
-    if (ra8_fs_open(mount, s_pc_cache_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) return 0;
+    if (fs.open(mount, s_pc_cache_path, k_ra8_fs_mode_read, &file) != k_ra8_ok) return 0;
     var got: u32 = 0;
-    if (ra8_fs_read(file.?, buf.ptr, @intCast(buf.len), &got) != k_ra8_ok) got = 0;
-    _ = ra8_fs_close(file.?);
+    if (fs.abi.ra8_fs_read(file.?, buf.ptr, @intCast(buf.len), &got) != k_ra8_ok) got = 0;
+    _ = fs.close(file.?);
     return got;
 }
 
@@ -273,8 +225,8 @@ fn pcEngineInit(font_px: u16, font_len: u32) bool {
 pub fn main() void {
     var pclka_hz: u32 = 0;
     pcSetupOrHalt(&pclka_hz);
-    ra8_isr_globals_enable();
-    ra8_log_init();
+    hal.isr.enableGlobals();
+    core.log.init();
     pcPrint(s_msg_boot);
 
     pcInitCardOrHalt(&pclka_hz);
@@ -294,7 +246,7 @@ pub fn main() void {
     const live_crc = pcCrc32(s_live_blob[0..n]);
     writeVol(&g_pc_live_crc, live_crc);
 
-    if (ra8_fs_write_file(mount, s_pc_cache_path, &s_live_blob, @intCast(n)) != k_ra8_ok) pcFail(k_pc_err_persist);
+    if (fs.abi.ra8_fs_write_file(mount, s_pc_cache_path, &s_live_blob, @intCast(n)) != k_ra8_ok) pcFail(k_pc_err_persist);
     const got = pcReadCache(mount, &s_read_blob);
     if (got != @as(u32, @intCast(n))) pcFail(k_pc_err_persist);
     if (!std.mem.eql(u8, s_live_blob[0..n], s_read_blob[0..n])) pcFail(k_pc_err_readback);
@@ -317,7 +269,7 @@ pub fn main() void {
     pcPrint(s_msg_ok);
 
     while (true) {
-        ra8_delay_ms(k_pc_frame_ms);
+        core.time.delayMs(k_pc_frame_ms);
         writeVol(&g_pc_heartbeat, readVol(&g_pc_heartbeat) + 1);
     }
 }

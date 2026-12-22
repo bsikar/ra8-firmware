@@ -1,6 +1,9 @@
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const usb_types = @import("usb_types");
 const console = @import("usb_selftest_wlun_console.zig");
 
-const k_ra8_ok: u16 = 0;
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_invalid_state: u16 = 0x104;
 const k_ra8_err_invalid_size: u16 = 0x105;
 
@@ -49,13 +52,6 @@ extern fn ra8_usb_hmsc_enumerate(device: *Ra8UsbHmscDevice) callconv(.c) u16;
 extern fn ra8_usb_hmsc_read_capacity(lun: u8, block_count: *u32, block_size: *u32) callconv(.c) u16;
 extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, block_count: u16, buf: [*]const u8) callconv(.c) u16;
 extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, block_count: u16, buf: [*]u8) callconv(.c) u16;
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
-extern fn _tx_thread_sleep(timer_input: u32) callconv(.c) u32;
 
 export var s_dbg_phase: u32 = 0;
 export var s_dbg_luns_ok: u32 = 0;
@@ -192,20 +188,20 @@ fn wlunHostPass() u16 {
     pp.* += 1;
     err = console.wlun_print("ra8d2 wlun: USB SELFTEST WRITABLE-LUN PASS\r\n");
     if (err != k_ra8_ok) return err;
-    _ = ra8_board_led_on(k_ra8_board_led2);
+    _ = board.leds.on(board.leds.led2);
     return k_ra8_ok;
 }
 
 pub export fn wlun_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    _ = _tx_thread_sleep(k_wlun_boot_wait_ticks);
+    _ = usb_types._tx_thread_sleep(k_wlun_boot_wait_ticks);
     while (true) {
         if (wlunHostPass() == k_ra8_ok) {
             break;
         }
-        _ = _tx_thread_sleep(k_wlun_retry_ticks);
+        _ = usb_types._tx_thread_sleep(k_wlun_retry_ticks);
     }
     while (true) {
-        _ = _tx_thread_sleep(k_wlun_idle_ticks);
+        _ = usb_types._tx_thread_sleep(k_wlun_idle_ticks);
     }
 }

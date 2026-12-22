@@ -9,33 +9,25 @@ const ra8_board_bringup_cfg_t = extern struct { console_baud: u32 = 0, leds_mask
 const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 const ra8_sdcard_cfg_t = extern struct { instance: u8 = 0, bus_width: u8 = 0 };
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_sdhi_pins_init() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_sdhi_pins_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_sdhi_pins_init());
+    return board.pins.sdhiInit();
 }
-extern fn ra8_sdcard_init(cfg: *const ra8_sdcard_cfg_t) callconv(.c) ra8_err_t;
+const ra8_sdcard_init = hal.abi.ra8_sdcard_init;
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
 inline fn ra8_board_uart_console_flush() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
+    return board.console.flush();
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_log_init() callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_log_init = core.log.init;
 extern fn sdhi_demo_run() callconv(.c) ra8_err_t;
 
 fn puts(msg: []const u8) void {

@@ -3,11 +3,14 @@
 
 //! CPU0 (Cortex-M85 primary core) driver for the low-power hold-page demo.
 
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+
 const k_lowpower_mailbox_addr: usize = 0x22100000;
 const k_lowpower_magic: u32 = 0x484F4C44;
 const k_lowpower_core_m33: u32 = 1;
 const k_m85_park_log_every: u32 = 240;
-const k_ra8_ok: u16 = 0;
+const k_ra8_ok: u16 = core.err.ok;
 
 const LowpowerMailbox = extern struct {
     magic: u32,
@@ -19,11 +22,6 @@ const LowpowerMailbox = extern struct {
 
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
-
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
-extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
-extern fn ra8_cpu1_release(entry: ?*anyopaque, sp: ?*anyopaque) callconv(.c) u16;
 
 fn lowpowerMailbox() *volatile LowpowerMailbox {
     return @ptrFromInt(k_lowpower_mailbox_addr);
@@ -46,7 +44,7 @@ fn parkLowPower(mb: *volatile LowpowerMailbox) noreturn {
         asm volatile ("wfi");
         wakes +%= 1;
         if ((wakes % k_m85_park_log_every) == 0) {
-            ra8_log_emit_info_val("M85", "parked (WFI); M33 hold heartbeat", mb.m33_heartbeat);
+            core.log.emitInfoVal("M85", "parked (WFI); M33 hold heartbeat", mb.m33_heartbeat);
         }
     }
 }
@@ -58,23 +56,23 @@ fn parkForever() noreturn {
 }
 
 pub fn main() void {
-    ra8_log_init();
-    ra8_log_emit_info("M85", "==== RA8D2 low-power hold-page demo ====");
-    ra8_log_emit_info("M85", "Cortex-M85 primary core online");
-    ra8_log_emit_info("M85", "mailbox in shared SRAM at 0x22100000");
+    core.log.init();
+    core.log.emitInfo("M85", "==== RA8D2 low-power hold-page demo ====");
+    core.log.emitInfo("M85", "Cortex-M85 primary core online");
+    core.log.emitInfo("M85", "mailbox in shared SRAM at 0x22100000");
 
     const mb = lowpowerMailbox();
     renderPage0(mb);
-    ra8_log_emit_info("M85", "rendered page 0; handing the held page to the M33");
+    core.log.emitInfo("M85", "rendered page 0; handing the held page to the M33");
 
-    ra8_log_emit_info("M85", "releasing Cortex-M33 secondary core ...");
-    const err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
-    ra8_log_emit_info_val("M85", "ra8_cpu1_release rc (0 = ok)", err);
+    core.log.emitInfo("M85", "releasing Cortex-M33 secondary core ...");
+    const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
+    core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
     if (err != k_ra8_ok) {
-        ra8_log_emit_info("M85", "release FAILED -- halting");
+        core.log.emitInfo("M85", "release FAILED -- halting");
         parkForever();
     }
 
-    ra8_log_emit_info("M85", "low-power: page handed to M33; M85 parking (clock-gated posture)");
+    core.log.emitInfo("M85", "low-power: page handed to M33; M85 parking (clock-gated posture)");
     parkLowPower(mb);
 }
