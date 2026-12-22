@@ -70,8 +70,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - run: /bin/bash -p scripts/dev/setup_python.sh
       - name: Ensure Pillow RAQM libraries
         run: |
@@ -91,8 +89,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
@@ -102,14 +98,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-host-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-host-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - run: ra8-ci host-builds
 
   build-examples-pr:
@@ -121,8 +109,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
@@ -132,14 +118,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-examples-pr-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-examples-pr-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - run: ra8-ci build-examples-pr
 
   build-cross:
@@ -151,8 +129,6 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
@@ -162,14 +138,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-cross-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-cross-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Build non-EIL/HIL cross-build remainder
         run: /bin/bash -p scripts/ci/run_main_build_cross.sh
 
@@ -188,8 +156,6 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Cache Zig toolchain artifacts
@@ -199,23 +165,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache Cargo crates
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: ra8-fw-cargo-v1-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ra8-fw-cargo-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-tests-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-tests-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name == 'pull_request'
         env:
@@ -224,7 +173,7 @@ jobs:
         run: /bin/bash -p scripts/ci/run_affected_gate.sh test-suites "$PR_BASE_SHA"
       - name: Run Zig build-graph tests and shapes ledger (shard 1)
         if: github.event_name != 'pull_request' && matrix.shard == 1
-        run: zig build test test-soup shapes
+        run: zig build test test-codecs shapes
       - name: Build and run host tests (shard ${{ matrix.shard }}/4)
         if: github.event_name != 'pull_request'
         run: zig build host-tests -Dshard=${{ matrix.shard }}/4
@@ -240,8 +189,6 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
@@ -270,14 +217,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-eil-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (ek-ra8d2)
         if: github.event_name == 'pull_request'
         env:
@@ -303,8 +242,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
@@ -333,14 +270,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-eil-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (fpb-ra8e1)
         if: github.event_name == 'pull_request'
         env:
@@ -370,8 +299,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
       - name: Configure Zig global cache directory
         run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
       - name: Apply workflow_dispatch emulator overrides
@@ -400,14 +327,6 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
-      - name: Cache ccache objects
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ccache
-          key: ra8-fw-ccache-v1-${{ runner.os }}-eil-${{ github.sha }}
-          restore-keys: |
-            ra8-fw-ccache-v1-${{ runner.os }}-eil-
-            ra8-fw-ccache-v1-${{ runner.os }}-
       - name: Run affected or full EIL (fpb-ra4t1)
         if: github.event_name == 'pull_request'
         env:
