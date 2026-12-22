@@ -553,12 +553,7 @@ pub extern fn priv_wr16(p: [*c]u8, v: u16) callconv(.c) void;
 pub extern fn priv_wr32(p: [*c]u8, v: u32) callconv(.c) void;
 pub extern fn priv_wr64(p: [*c]u8, v: u64) callconv(.c) void;
 pub extern fn priv_83_to_str(in11: [*c]const u8, ntres: u8, out13: [*c]u8) callconv(.c) void;
-pub inline fn priv_ascii_upper(ch: u8) u8 {
-    const Abi = struct {
-        extern fn priv_ascii_upper(ch: u8) callconv(.c) c_char;
-    };
-    return @bitCast(Abi.priv_ascii_upper(ch));
-}
+pub extern fn priv_ascii_upper(ch: u8) callconv(.c) u8;
 pub extern fn priv_to_upper(ch: u8) callconv(.c) u8;
 pub extern fn priv_path_to_83(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8;
 pub extern fn priv_parse_bpb_into_mount(m: [*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;
