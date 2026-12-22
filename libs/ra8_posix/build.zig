@@ -110,6 +110,7 @@ pub fn build(b: *std.Build) void {
         .link_libc = true,
     });
     wireZigDeps(posix_api_mod, if_dep, io_dep, mem_dep, core_dep);
+    posix_api_mod.addImport("build_options", options_mod);
 
     const root_mod = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),

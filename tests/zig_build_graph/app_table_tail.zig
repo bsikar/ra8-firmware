@@ -105,7 +105,7 @@ pub const apps = [_]CrossApp{
         .stack_bytes = 4096,
     },
     .{
-        // A/B OTA orchestration firmware running ra8_flash.c out of SRAM.
+        // A/B OTA orchestration firmware running flash programming out of SRAM.
         .name = "ota_ab_orchestration",
         .dir = "examples/ek_ra8d2/hw_pending/ota_ab_orchestration",
         .board = "libs/ra8_board_ek_ra8d2",

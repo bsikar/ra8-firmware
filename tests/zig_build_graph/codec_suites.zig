@@ -73,7 +73,7 @@ pub fn addSuite(
     });
     // The bounded XZ wrapper itself is the unarch_xz archive now (RA8FW-1205:
     // unarch_xz.c is deleted and the wrapper port lives in unarch_xz_abi.zig).
-    // It drives the owned vendored xz_embedded decoder archive and calls
+    // It drives the pure-Zig xz decoder archive and calls
     // unarch_xz_pool_install/reset (RA8FW-1204) and unarch_io (unarch_io_abi.zig).
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz"));
     suite.root_module.linkLibrary(unarch_dep.artifact("unarch_xz_pool"));

@@ -71,6 +71,7 @@ fn buildPosix(pb: *ws.PkgBuilder) void {
         .link_libc = true,
     });
     deps.wire(api_mod);
+    api_mod.addImport("build_options", options_mod);
 
     const root_mod = b.createModule(.{
         .root_source_file = pb.path("src/root.zig"),

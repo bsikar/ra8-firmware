@@ -96,7 +96,6 @@ const standard_archive_specs = [_]ArchiveSpec{
     .{ .dep = "fw_longstrip", .artifact = "fw_longstrip" },
     .{ .dep = "fw_zoom", .artifact = "fw_zoom" },
     .{ .dep = "fw_book", .artifact = "fw_book" },
-    .{ .dep = "fw_num", .artifact = "fw_num" },
     .{ .dep = "fw_unarch", .artifact = "unarch_io" },
     .{ .dep = "fw_unarch", .artifact = "unarch_tar" },
     .{ .dep = "fw_unarch", .artifact = "unarch_gzip" },
