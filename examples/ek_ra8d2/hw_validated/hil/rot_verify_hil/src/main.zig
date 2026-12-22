@@ -76,23 +76,28 @@ const k_rot_diag_no_gen = "rot: genuine image REJECTED (bug)\r\n";
 const k_rot_diag_tamper = "rot: tampered image REJECTED\r\n";
 const k_rot_diag_no_tamp = "rot: tampered image ACCEPTED (bug)\r\n";
 
+const k_rot_align_pad: usize = (4 - (k_rot_fixture_body_len % 4)) % 4;
+
 var s_rot_heap: [k_rot_heap_bytes]u8 = @splat(0);
-var s_rot_tamper: [k_rot_fixture_image.len]u8 = @splat(0);
+var s_rot_buf: [k_rot_align_pad + k_rot_fixture_image.len]u8 align(4) = @splat(0);
 
 fn rotWrite(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
 }
 
 fn rotGenuineOk() bool {
-    const trailer = ra8_rot_trailer_after(&k_rot_fixture_image, k_rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(&k_rot_fixture_image, k_rot_fixture_body_len, trailer) == k_ra8_ok;
+    const img = s_rot_buf[k_rot_align_pad..];
+    @memcpy(img, &k_rot_fixture_image);
+    const trailer = ra8_rot_trailer_after(img.ptr, k_rot_fixture_body_len) orelse return false;
+    return ra8_rot_verify_image(img.ptr, k_rot_fixture_body_len, trailer) == k_ra8_ok;
 }
 
 fn rotTamperRejected() bool {
-    @memcpy(&s_rot_tamper, &k_rot_fixture_image);
-    s_rot_tamper[0] ^= k_rot_tamper_bit;
-    const trailer = ra8_rot_trailer_after(&s_rot_tamper, k_rot_fixture_body_len) orelse return false;
-    return ra8_rot_verify_image(&s_rot_tamper, k_rot_fixture_body_len, trailer) != k_ra8_ok;
+    const img = s_rot_buf[k_rot_align_pad..];
+    @memcpy(img, &k_rot_fixture_image);
+    img[0] ^= k_rot_tamper_bit;
+    const trailer = ra8_rot_trailer_after(img.ptr, k_rot_fixture_body_len) orelse return false;
+    return ra8_rot_verify_image(img.ptr, k_rot_fixture_body_len, trailer) != k_ra8_ok;
 }
 
 fn panicHalt() noreturn {
