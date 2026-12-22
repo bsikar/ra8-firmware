@@ -29,8 +29,18 @@ const TimerCh = extern struct {
 
 const FwTimer = opaque {};
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_led_toggle(led: u8) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_board_timer() ?*const FwTimer;
 extern fn fw_timer_open(tmr: ?*const FwTimer, ch: TimerCh, mode: u8, period: u32) u16;
 extern fn fw_timer_start(tmr: ?*const FwTimer, ch: TimerCh) u16;

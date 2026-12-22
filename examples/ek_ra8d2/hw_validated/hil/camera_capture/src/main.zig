@@ -199,15 +199,50 @@ var s_camera_source_state = Ra8CameraSourceCeuState{};
 var s_camera_frame = Ra8CameraFrame{};
 var s_camera_capture: [cam_image.k_cam_uyvy_frame_bytes]u8 align(k_cam_cache_line) = @splat(0);
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn ra8_board_camera_xclk_start(freq_hz: u32) callconv(.c) u16;
-extern fn ra8_board_camera_select_parallel() callconv(.c) u16;
-extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u16;
-extern fn ra8_board_camera_reset() callconv(.c) u16;
+inline fn ra8_board_camera_xclk_start(freq_hz: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_xclk_start(freq_hz: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_xclk_start(freq_hz));
+}
+inline fn ra8_board_camera_select_parallel() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_select_parallel() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_select_parallel());
+}
+inline fn ra8_board_camera_route_parallel_pins() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_route_parallel_pins());
+}
+inline fn ra8_board_camera_reset() u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_reset() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_reset());
+}
 extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, ms: u32) callconv(.c) void;
-extern fn ra8_board_camera_i2c_ops(out: ?*Ra8I2cBusOps) callconv(.c) u16;
+inline fn ra8_board_camera_i2c_ops(out: ?*Ra8I2cBusOps) u16 {
+    const Abi = struct {
+        extern fn ra8_board_camera_i2c_ops(out: ?*Ra8I2cBusOps) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_camera_i2c_ops(out));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_gpt_read(channel: u8, out: ?*u32) callconv(.c) u16;
 extern fn ra8_i2c_scan(channel: u8, peripheral_7b: u8, out_acked: ?*bool) callconv(.c) u16;

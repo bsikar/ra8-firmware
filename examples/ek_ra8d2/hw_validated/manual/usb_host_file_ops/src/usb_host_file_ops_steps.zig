@@ -88,8 +88,18 @@ const ListdirCtx = extern struct {
     count: u32 = 0,
 };
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_io_blockdev_usbmsc_init(dev: *Ra8IoBlockdev, state: *Ra8IoBlockdevUsbmscState, lun: u8) callconv(.c) u16;
 extern fn ra8_io_blockdev_as_fs_backend(dev: *Ra8IoBlockdev, out_backend: *Ra8FsBackend) callconv(.c) u16;
 extern fn ra8_io_blockdev_read(dev: *Ra8IoBlockdev, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16;

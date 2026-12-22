@@ -1,8 +1,8 @@
 # Firmware Pipeline
 
-`firmware_pipeline` is a C23-and-Zig host application. `firmware_pipeline_zig_main` starts in Zig, calls the C-owned argument and bounded-file support, and executes the pure Zig public C23 ABI stage (`inc/firmware_pipeline.h`).
+`firmware_pipeline` is a pure-Zig host application that reads a bounded firmware image (at most 16 MiB) and prints its byte count, zero-byte count, erased-flash (`0xff`) count, FNV-1a 64-bit change-detection digest, XOR-8 checksum, and stage marker.
 
-The command accepts exactly one non-empty firmware image of at most 16 MiB. Its output reports byte count, zero-byte count, erased-flash (`0xff`) count, FNV-1a 64-bit digest, XOR-8, and stage marker (`0x5a`). FNV-1a is not a cryptographic authenticity check.
+FNV-1a is not a cryptographic authenticity check. Usage, I/O, capacity, ABI, and output failures return status `2` and write a diagnostic to standard error.
 
 ```bash
 zig build --build-file apps/host/firmware_pipeline/build.zig

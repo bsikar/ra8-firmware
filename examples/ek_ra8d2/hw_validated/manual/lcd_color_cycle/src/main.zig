@@ -33,15 +33,50 @@ const Ra8BoardBringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn ra8_board_lcd_panel_power_on() callconv(.c) u16;
-extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
-extern fn ra8_board_panel_backdrop_begin(rgb888: u32) callconv(.c) u16;
-extern fn ra8_board_panel_backdrop_set(rgb888: u32) callconv(.c) u16;
+inline fn ra8_board_lcd_panel_power_on() u16 {
+    const Abi = struct {
+        extern fn ra8_board_lcd_panel_power_on() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_lcd_panel_power_on());
+}
+inline fn ra8_board_glcdc_init(fmt: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_glcdc_init(fmt));
+}
+inline fn ra8_board_panel_backdrop_begin(rgb888: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_panel_backdrop_begin(rgb888: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_panel_backdrop_begin(rgb888));
+}
+inline fn ra8_board_panel_backdrop_set(rgb888: u32) u16 {
+    const Abi = struct {
+        extern fn ra8_board_panel_backdrop_set(rgb888: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_panel_backdrop_set(rgb888));
+}
 
 const s_lcd_bgc_cycle = [k_bgc_cycle_count]u32{
     k_bgc_red,

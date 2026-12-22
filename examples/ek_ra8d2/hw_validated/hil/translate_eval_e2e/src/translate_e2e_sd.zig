@@ -25,7 +25,12 @@ const ra8_fs_backend_t = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-extern fn ra8_board_sdhi_pins_init() callconv(.c) t.ra8_err_t;
+inline fn ra8_board_sdhi_pins_init() t.ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_sdhi_pins_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sdhi_pins_init());
+}
 extern fn ra8_sdcard_init(cfg: *const ra8_sdcard_cfg_t) callconv(.c) t.ra8_err_t;
 extern fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) t.ra8_err_t;
 extern fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) t.ra8_err_t;

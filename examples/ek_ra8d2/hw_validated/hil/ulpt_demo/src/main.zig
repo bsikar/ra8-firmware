@@ -22,10 +22,30 @@ const BringupOut = extern struct {
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_ulpt_init() callconv(.c) u32;
-extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) u32;
-extern fn ra8_ulpt_stop(channel: u8) callconv(.c) u32;
-extern fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) callconv(.c) u32;
+inline fn ra8_ulpt_init() u32 {
+    const Abi = struct {
+        extern fn ra8_ulpt_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ulpt_init());
+}
+inline fn ra8_ulpt_start(channel: u8, period: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ulpt_start(channel, period));
+}
+inline fn ra8_ulpt_stop(channel: u8) u32 {
+    const Abi = struct {
+        extern fn ra8_ulpt_stop(channel: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ulpt_stop(channel));
+}
+inline fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_ulpt_get_status(channel, out_mask));
+}
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 
 fn panicHalt() noreturn {

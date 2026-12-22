@@ -31,9 +31,24 @@ extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_reset_init() callconv(.c) u32;
-extern fn ra8_reset_get_cause(out: *u8) callconv(.c) u32;
-extern fn ra8_iwdt_init() callconv(.c) u32;
+inline fn ra8_reset_init() u32 {
+    const Abi = struct {
+        extern fn ra8_reset_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_reset_init());
+}
+inline fn ra8_reset_get_cause(out: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_reset_get_cause(out: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_reset_get_cause(out));
+}
+inline fn ra8_iwdt_init() u32 {
+    const Abi = struct {
+        extern fn ra8_iwdt_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_iwdt_init());
+}
 extern fn ra8_iwdt_refresh_deferred() callconv(.c) void;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;

@@ -85,8 +85,18 @@ const k_msg_nav = " nav_ok=";
 const k_msg_pass = " PASS\r\n";
 const k_msg_failr = " FAIL\r\n";
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn fw_ui_hit_test(targets: ?[*]const Ra8UiTarget, count: u16, px: i32, py: i32, out_action: ?*u16, out_hit: ?*bool) callconv(.c) u16;
 extern fn fw_ui_nav_init(nav: ?*Ra8UiNav, root_screen: u16) callconv(.c) u16;

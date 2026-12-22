@@ -415,7 +415,7 @@ pub extern fn priv_c6link_frame_seal(tx: [*c]u8, if_type: u8, if_num: u8, len: u
 pub extern fn priv_c6link_frame_classify(rx: [*c]u8, view: ?*fw_c6link_rx_view_t) callconv(.c) fw_c6link_frame_class_t;
 pub extern fn priv_c6link_caps(out: [*c]u8, cap: u8) callconv(.c) u8;
 pub extern fn priv_c6link_tlv_open(out: [*c]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) ra8_err_t;
-pub extern fn priv_c6link_tlv_body(payload: [*c]const u8, len: u16, proto_len: ?*u16) callconv(.c) [*c]const u8;
+pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) callconv(.c) ?[*]const u8;
 pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) ra8_err_t;
 pub extern fn priv_c6link_bare_req(link: ?*fw_c6link_t, req_id: u32) callconv(.c) ra8_err_t;
 pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*anyopaque, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) callconv(.c) ra8_err_t;

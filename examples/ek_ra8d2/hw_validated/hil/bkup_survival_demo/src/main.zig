@@ -71,10 +71,30 @@ pub export var g_bkup_survived: u32 = 0;
 pub export var g_bkup_boot_count: u32 = 0;
 pub export var g_bkup_heartbeat: u32 = 0;
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_uart_console_flush() callconv(.c) u16;
-extern fn ra8_board_led_toggle(id: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
+inline fn ra8_board_led_toggle(id: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(id: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(id));
+}
 extern fn ra8_bkup_init(cfg: ?*const Ra8BkupConfig) callconv(.c) u16;
 extern fn ra8_bkup_write_word(index: u8, value: u32) callconv(.c) u16;
 extern fn ra8_bkup_read_word(index: u8, out_value: ?*u32) callconv(.c) u16;

@@ -34,7 +34,12 @@ const GptCfg = extern struct {
     auto_start: bool = false,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) u16;
 extern fn ra8_gpt_set_duty(channel: u8, which: u8, value: u32) u16;
 extern fn ra8_gpt_read(channel: u8, out: *u32) u16;

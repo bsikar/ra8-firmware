@@ -24,14 +24,30 @@ const k_ra8_board_bringup_led1: u32 = 1;
 const k_ra8_board_usbhs_pin_vbus: u16 = 0x0408;
 const k_ra8_psel_usb_hs: u8 = 20;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u16;
+inline fn ra8_board_usbhs_pwr_set(on: bool) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usbhs_pwr_set(on));
+}
 extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 
 fn demoPanicHalt() noreturn {
     while (true) {

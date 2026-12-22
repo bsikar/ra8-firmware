@@ -72,9 +72,24 @@ const Ra8BoardBringupOut = extern struct {
 const PprnSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u16;
 const PvndSetupFn = ?*const fn (?*anyopaque, ?*const Ra8UsbSetup) callconv(.c) u16;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_usb_pprn_init(speed: u8) callconv(.c) u16;

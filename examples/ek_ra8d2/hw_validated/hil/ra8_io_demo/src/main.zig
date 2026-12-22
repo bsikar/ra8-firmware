@@ -24,9 +24,24 @@ extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
 extern fn ra8_board_console_stream(out: *Ra8IoStream) callconv(.c) u32;
 extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u32;
-extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u32;
-extern fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) callconv(.c) u32;
+inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
+    const Abi = struct {
+        extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_log_attach(s));
+}
+inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
+    const Abi = struct {
+        extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_stream_puts(s, msg));
+}
+inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) u32 {
+    const Abi = struct {
+        extern fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_blockdev_ram_init(bd, state, buf, blocks, ro));
+}
 
 const s_tag: [*:0]const u8 = "ra8_io_demo";
 const s_params = rt.RoundtripParams{

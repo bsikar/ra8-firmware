@@ -69,7 +69,7 @@ pub const k_ra8_err_decomp_entries = common.k_ra8_err_decomp_entries;
 pub const k_ra8_err_decomp_depth = common.k_ra8_err_decomp_depth;
 pub const k_ra8_err_decomp_iterations = common.k_ra8_err_decomp_iterations;
 
-pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*c]const u8;
+pub extern fn ra8_err_to_str(err: ra8_err_t) callconv(.c) [*:0]const u8;
 pub const ra8_fake_mmap_reset = common.ra8_fake_mmap_reset;
 pub const ra8_time_ms = common.ra8_time_ms;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;

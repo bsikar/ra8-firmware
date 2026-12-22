@@ -292,41 +292,171 @@ pub extern fn ra8_board_sw_pin(sw: u8, out_pin: *u16) callconv(.c) u32;
 pub extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
 pub extern fn ra8_pin_interface_default() *const PinInterface;
 
-pub extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u32;
-pub extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) callconv(.c) u32;
-pub extern fn display_flush(d: ?*const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u32;
+pub inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32 {
+    const Abi = struct {
+        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_init(cfg, out_handle));
+}
+pub inline fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) u32 {
+    const Abi = struct {
+        extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_framebuffer(d, out));
+}
+pub inline fn display_flush(d: ?*const anyopaque, rect: DisplayRect, hint: u8) u32 {
+    const Abi = struct {
+        extern fn display_flush(d: ?*const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_flush(d, rect, hint));
+}
 pub extern fn display_full_rect(d: ?*const anyopaque) callconv(.c) DisplayRect;
 
-pub extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u32;
-pub extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u32;
-pub extern fn fw_gfx_clear(color: u32) callconv(.c) u32;
-pub extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u32;
-pub extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) callconv(.c) u32;
-pub extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) u32;
+pub inline fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_init(fb: ?*anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
+}
+pub inline fn fw_gfx_init_surface(s: *const GfxSurface) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_init_surface(s: *const GfxSurface) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init_surface(s));
+}
+pub inline fn fw_gfx_clear(color: u32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
+pub inline fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_rect(x, y, w, h, color, filled));
+}
+pub inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const GfxFont, fg: u32, bg: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+}
+pub inline fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) u32 {
+    const Abi = struct {
+        extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_text_size(str, font, out_w, out_h));
+}
 
-pub extern fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) callconv(.c) u32;
-pub extern fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
-pub extern fn fw_widget_invalidate(w: *Widget, refresh: u8) callconv(.c) u32;
-pub extern fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) callconv(.c) u32;
-pub extern fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u32;
-pub extern fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) callconv(.c) u32;
-pub extern fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) callconv(.c) u32;
+pub inline fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) u32 {
+    const Abi = struct {
+        extern fn fw_widget_layout_stack(widgets: [*]Widget, count: u16, frame: *const Rect, axis: u8, gap: i16, pad: i16, scratch: [*]Box, cap: u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_layout_stack(widgets, count, frame, axis, gap, pad, scratch, cap));
+}
+pub inline fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) u32 {
+    const Abi = struct {
+        extern fn fw_widget_dispatch(widgets: [*]Widget, count: u16, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_dispatch(widgets, count, ev, out_handled));
+}
+pub inline fn fw_widget_invalidate(w: *Widget, refresh: u8) u32 {
+    const Abi = struct {
+        extern fn fw_widget_invalidate(w: *Widget, refresh: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_invalidate(w, refresh));
+}
+pub inline fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) u32 {
+    const Abi = struct {
+        extern fn fw_widget_damage(widgets: [*]const Widget, count: u16, out_rect: *Rect, out_hint: *u8, out_count: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_damage(widgets, count, out_rect, out_hint, out_count));
+}
+pub inline fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) u32 {
+    const Abi = struct {
+        extern fn fw_widget_render_dirty(widgets: [*]Widget, count: u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_render_dirty(widgets, count));
+}
+pub inline fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) u32 {
+    const Abi = struct {
+        extern fn fw_widget_panel_init(w: *Widget, panel: *WidgetPanel) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_panel_init(w, panel));
+}
+pub inline fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) u32 {
+    const Abi = struct {
+        extern fn fw_widget_panel_compose(panel_w: *Widget, frame: *const Rect, dmg: *Rect, hint: *u8, dirty: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_panel_compose(panel_w, frame, dmg, hint, dirty));
+}
 pub extern fn fw_widget_status_bar_vtable() *const WidgetVtable;
 pub extern fn fw_widget_toolbar_vtable() *const WidgetVtable;
 pub extern fn fw_widget_book_grid_vtable() *const WidgetVtable;
 pub extern fn fw_widget_progress_bar_vtable() *const WidgetVtable;
 pub extern fn fw_widget_nav_bar_vtable() *const WidgetVtable;
-pub extern fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) callconv(.c) u32;
-pub extern fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) callconv(.c) u32;
+pub inline fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) u32 {
+    const Abi = struct {
+        extern fn fw_widget_label_init(w: *Widget, lbl: *WidgetLabel) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_label_init(w, lbl));
+}
+pub inline fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) u32 {
+    const Abi = struct {
+        extern fn fw_widget_button_init(w: *Widget, btn: *WidgetButton) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_widget_button_init(w, btn));
+}
 
-pub extern fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) callconv(.c) u32;
-pub extern fn fw_app_register(reg: *AppRegistry, app: *App) callconv(.c) u32;
-pub extern fn fw_app_launch(reg: *AppRegistry, id: u16) callconv(.c) u32;
-pub extern fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) callconv(.c) u32;
-pub extern fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u32;
-pub extern fn fw_app_render(reg: *AppRegistry) callconv(.c) u32;
-pub extern fn fw_app_count(reg: *const AppRegistry, out_count: *u16) callconv(.c) u32;
-pub extern fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) callconv(.c) u32;
+pub inline fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) u32 {
+    const Abi = struct {
+        extern fn fw_app_registry_init(reg: *AppRegistry, storage: [*]?*App, cap: u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_registry_init(reg, storage, cap));
+}
+pub inline fn fw_app_register(reg: *AppRegistry, app: *App) u32 {
+    const Abi = struct {
+        extern fn fw_app_register(reg: *AppRegistry, app: *App) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_register(reg, app));
+}
+pub inline fn fw_app_launch(reg: *AppRegistry, id: u16) u32 {
+    const Abi = struct {
+        extern fn fw_app_launch(reg: *AppRegistry, id: u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_launch(reg, id));
+}
+pub inline fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) u32 {
+    const Abi = struct {
+        extern fn fw_app_active(reg: *const AppRegistry, out_app: *?*App) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_active(reg, out_app));
+}
+pub inline fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) u32 {
+    const Abi = struct {
+        extern fn fw_app_route_input(reg: *AppRegistry, ev: *const WidgetEvent, out_handled: *bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_route_input(reg, ev, out_handled));
+}
+pub inline fn fw_app_render(reg: *AppRegistry) u32 {
+    const Abi = struct {
+        extern fn fw_app_render(reg: *AppRegistry) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_render(reg));
+}
+pub inline fn fw_app_count(reg: *const AppRegistry, out_count: *u16) u32 {
+    const Abi = struct {
+        extern fn fw_app_count(reg: *const AppRegistry, out_count: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_count(reg, out_count));
+}
+pub inline fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) u32 {
+    const Abi = struct {
+        extern fn fw_app_at(reg: *const AppRegistry, idx: u16, out_app: *?*App) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_app_at(reg, idx, out_app));
+}
 
 pub fn displayBindGfx(fb: *const DisplayFb) u32 {
     if (fb.pixels == null) return k_ra8_err_null_ptr;

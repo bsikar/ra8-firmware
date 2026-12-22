@@ -43,10 +43,25 @@ const k_fileops_pin_fs_vbusen: u16 = 0x0500;
 const k_fileops_pin_fs_dp: u16 = 0x080E;
 const k_fileops_pin_fs_dm: u16 = 0x080F;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
-extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u16;
-extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+inline fn ra8_board_usbhs_pwr_set(on: bool) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usbhs_pwr_set(on));
+}
+inline fn ra8_board_led_on(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
 extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;

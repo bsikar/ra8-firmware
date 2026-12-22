@@ -20,7 +20,12 @@ const k_ra8_board_usbfs_pin_vbus: u16 = 1031;
 const k_ra8_board_usbfs_pin_vbusen: u16 = 1280;
 const k_ra8_board_usbhs_pin_pwr: u16 = 3335;
 
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) ra8_err_t;
+inline fn ra8_board_usb_port_init(port: u8, role: u8) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_pin_validator_release(pin: u16) callconv(.c) ra8_err_t;
 extern fn ra8_usb_pal_init(speed: u8) callconv(.c) ra8_err_t;
 extern fn ra8_usb_pal_deinit() callconv(.c) ra8_err_t;

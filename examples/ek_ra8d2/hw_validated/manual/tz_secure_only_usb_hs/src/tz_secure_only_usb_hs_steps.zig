@@ -76,7 +76,12 @@ const k_demo_echo_buf_bytes: usize = 512;
 const k_demo_idle_ticks: u32 = 1;
 
 extern var _ux_system_slave: ?[*]u8;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
 extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
 extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;

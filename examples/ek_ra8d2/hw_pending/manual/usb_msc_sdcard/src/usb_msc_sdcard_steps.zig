@@ -154,7 +154,12 @@ const UxSlaveClassStorageParameter = extern struct {
 
 extern var s_usb_msc_sdcard_blocks: u32;
 
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) callconv(.c) u16;
 extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, fw: *Ra8UsbDeviceFrameworks) callconv(.c) u16;

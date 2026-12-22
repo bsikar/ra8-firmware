@@ -23,7 +23,12 @@ const k_sh_u8_sh6: u5 = 6;
 const k_sh_u8_sh12: u5 = 12;
 const k_sh_content_min: usize = 1200;
 
-extern fn book_src_prefetch_chapter(src: *const sh.BookSrc, chapter: u32) callconv(.c) u32;
+inline fn book_src_prefetch_chapter(src: *const sh.BookSrc, chapter: u32) u32 {
+    const Abi = struct {
+        extern fn book_src_prefetch_chapter(src: *const sh.BookSrc, chapter: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.book_src_prefetch_chapter(src, chapter));
+}
 
 const ShFold = struct { cp: u32, rep: []const u8 };
 const k_sh_fold = [_]ShFold{

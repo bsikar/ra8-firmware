@@ -135,26 +135,16 @@ fn internalTraceReadByte(cursor: *internal.cb_trace_cursor_t, out: *u8, eof: *bo
 }
 
 fn internalParseTraceLine(line: [*:0]const u8, object_id: *u32, page: *u32) bool {
-    var end: [*c]u8 = null;
-    std.c._errno().* = 0;
-    const object = std.c.strtoul(@ptrCast(line), @ptrCast(&end), k_cb_base_dec);
-    if (end == @as([*c]const u8, line) or std.c._errno().* != 0) {
-        return false;
-    }
-    if (object > std.math.maxInt(u32)) {
-        return false;
-    }
-    const second: [*c]const u8 = end;
-    std.c._errno().* = 0;
-    const page_value = std.c.strtoul(@ptrCast(second), @ptrCast(&end), k_cb_base_dec);
-    if (end == second or std.c._errno().* != 0) {
-        return false;
-    }
-    if (page_value > std.math.maxInt(u32)) {
-        return false;
-    }
-    object_id.* = @intCast(object);
-    page.* = @intCast(page_value);
+    const slice = std.mem.span(line);
+    var it = std.mem.tokenizeAny(u8, slice, " \t\r\n\x0b\x0c");
+    const first_tok = it.next() orelse return false;
+    const second_tok = it.next() orelse return false;
+    const obj_str = if (std.mem.startsWith(u8, first_tok, "+")) first_tok[1..] else first_tok;
+    const page_str = if (std.mem.startsWith(u8, second_tok, "+")) second_tok[1..] else second_tok;
+    const object = std.fmt.parseUnsigned(u32, obj_str, k_cb_base_dec) catch return false;
+    const page_value = std.fmt.parseUnsigned(u32, page_str, k_cb_base_dec) catch return false;
+    object_id.* = object;
+    page.* = page_value;
     return true;
 }
 

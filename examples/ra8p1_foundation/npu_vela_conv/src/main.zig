@@ -43,22 +43,82 @@ const k_ra8_isr_prio_default: u8 = 8;
 const k_sckdivcr2_addr: usize = 0x4001_E024;
 const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
 
-extern fn ra8_cgc_init() c_int;
-extern fn ra8_cgc_npuclk_init() c_int;
+inline fn ra8_cgc_init() c_int {
+    const Abi = struct {
+        extern fn ra8_cgc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cgc_init());
+}
+inline fn ra8_cgc_npuclk_init() c_int {
+    const Abi = struct {
+        extern fn ra8_cgc_npuclk_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cgc_npuclk_init());
+}
 extern fn ra8_isr_init() u16;
 extern fn ra8_isr_register(event: u16, handler: IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) u16;
 extern fn ra8_isr_globals_enable() void;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
-extern fn ra8_npu_init() c_int;
-extern fn ra8_npu_arena_bytes(blob: *const anyopaque, blob_bytes: u32, out: *u32) c_int;
-extern fn ra8_npu_load(blob: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) c_int;
-extern fn ra8_npu_submit(job: *const Job) c_int;
-extern fn ra8_npu_irq_arm() c_int;
+inline fn ra8_board_uart_console_init(baud_rate: u32) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud_rate: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud_rate));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
+inline fn ra8_npu_init() c_int {
+    const Abi = struct {
+        extern fn ra8_npu_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_init());
+}
+inline fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) c_int {
+    const Abi = struct {
+        extern fn ra8_npu_arena_bytes(blob_ptr: *const anyopaque, blob_bytes: u32, out: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_arena_bytes(blob_ptr, blob_bytes, out));
+}
+inline fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) c_int {
+    const Abi = struct {
+        extern fn ra8_npu_load(blob_ptr: *const anyopaque, blob_bytes: u32, arena: *const Arena, job: *Job) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_load(blob_ptr, blob_bytes, arena, job));
+}
+inline fn ra8_npu_submit(job: *const Job) c_int {
+    const Abi = struct {
+        extern fn ra8_npu_submit(job: *const Job) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_submit(job));
+}
+inline fn ra8_npu_irq_arm() c_int {
+    const Abi = struct {
+        extern fn ra8_npu_irq_arm() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_irq_arm());
+}
 extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
-extern fn ra8_npu_run() c_int;
-extern fn ra8_npu_wait_irq() c_int;
+inline fn ra8_npu_run() c_int {
+    const Abi = struct {
+        extern fn ra8_npu_run() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_run());
+}
+inline fn ra8_npu_wait_irq() c_int {
+    const Abi = struct {
+        extern fn ra8_npu_wait_irq() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_npu_wait_irq());
+}
 
 const blob: [model.bytes.len]u8 align(16) = model.bytes;
 var arena_buf: [arena_bytes]u8 align(16) = undefined;

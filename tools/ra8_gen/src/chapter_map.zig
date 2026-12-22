@@ -111,7 +111,7 @@ const tail_text =
     \\
     \\- **SAU / IDAU and Armv8-M security extension**
     \\ - Ch 2 "CPU", subsection 2.3 "Implementation Options" -- declares Armv8-M Security Extension and the Cortex-M85 PMSAv8 / Secure MPU layout.
-    \\ - Ch 16 "Memory Protection Unit (MPU)" -- Secure MPU (MPU_S) and Non-Secure MPU (MPU_NS) region rules; this is where `system_init.c` writes its SAU regions in tandem with the CPU's PMSAv8.
+    \\ - Ch 16 "Memory Protection Unit (MPU)" -- Secure MPU (MPU_S) and Non-Secure MPU (MPU_NS) region rules; this is where `libs/ra8_soc/boot/system_init.zig` / `libs/ra8_hal/src/sau.zig` writes its SAU regions in tandem with the CPU's PMSAv8.
     \\- **Per-peripheral security attribution registers**
     \\ - Ch 6 "Resets", register 6.2.1 `RSTSAR` (Reset Security Attribution Register).
     \\ - Ch 8 "Programmable Voltage Detection (PVD)", register 8.2.1 `PVDSAR`.
@@ -128,7 +128,7 @@ const tail_text =
     \\ - Ch 16 "Memory Protection Unit (MPU)" -- the `.gnu.sgstubs` linker section must land in a region the Secure MPU marks as Secure-execute-only and Non-Secure-callable; wires this up.
     \\- **Security feature overview (cross-cutting)**
     \\ - Ch 51 "Security Features" -- top-level security feature index; pointer to RSIP, secure debug, lifecycle.
-    \\ - Ch 52 "Renesas Secure IP (RSIP-E50D)" -- key vault, AES, SHA, TRNG -- `key_vault.c` lives behind these.
+    \\ - Ch 52 "Renesas Secure IP (RSIP-E50D)" -- key vault, AES, SHA, TRNG -- `libs/ra8_nsc/src/ra8_nsc_key_vault.zig` lives behind these.
     \\
     \\
 ;

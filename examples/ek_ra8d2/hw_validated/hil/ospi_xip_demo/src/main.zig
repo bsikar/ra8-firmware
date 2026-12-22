@@ -83,8 +83,18 @@ const k_xip_code align(4) = [k_xip_code_words]u16{
 };
 
 extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_uart_console_flush() callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
 extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
 extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
 extern fn ra8_board_xspi_pins_init() callconv(.c) u32;

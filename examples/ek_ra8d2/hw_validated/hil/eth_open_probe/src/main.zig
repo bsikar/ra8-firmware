@@ -51,9 +51,24 @@ const EthCfg = extern struct {
 
 const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
-extern fn ra8_board_ethernet_init() u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_ethernet_init() u16 {
+    const Abi = struct {
+        extern fn ra8_board_ethernet_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_ethernet_init());
+}
 extern fn ra8_eth_open(cfg: *const EthCfg) u16;
 extern fn ra8_log_set_byte_sink(sink_fn: LogSinkFn, ctx: ?*anyopaque) void;
 extern fn ra8_isr_globals_enable() void;

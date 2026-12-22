@@ -83,12 +83,42 @@ comptime {
     if (@sizeOf(DrwConfig) != 12) @compileError("DrwConfig size mismatch");
 }
 
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: *const anyopaque, size: u32) u32;
-extern fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) u32;
-extern fn ra8_drw_mve_blit_band(blit: *const DrwMveBandBlit) u32;
-extern fn ra8_drw_fill_rect(rect: *const DrwRect) u32;
-extern fn ra8_drw_wait_idle(poll_budget: u32) u32;
-extern fn ra8_drw_init(cfg: *const DrwConfig) u32;
+inline fn ra8_cache_dcache_clean_invalidate_by_addr(addr: *const anyopaque, size: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: *const anyopaque, size: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cache_dcache_clean_invalidate_by_addr(addr, size));
+}
+inline fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_cache_dcache_invalidate_by_addr(addr: *const anyopaque, size: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cache_dcache_invalidate_by_addr(addr, size));
+}
+inline fn ra8_drw_mve_blit_band(blit: *const DrwMveBandBlit) u32 {
+    const Abi = struct {
+        extern fn ra8_drw_mve_blit_band(blit: *const DrwMveBandBlit) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_drw_mve_blit_band(blit));
+}
+inline fn ra8_drw_fill_rect(rect: *const DrwRect) u32 {
+    const Abi = struct {
+        extern fn ra8_drw_fill_rect(rect: *const DrwRect) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_drw_fill_rect(rect));
+}
+inline fn ra8_drw_wait_idle(poll_budget: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_drw_wait_idle(poll_budget: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_drw_wait_idle(poll_budget));
+}
+inline fn ra8_drw_init(cfg: *const DrwConfig) u32 {
+    const Abi = struct {
+        extern fn ra8_drw_init(cfg: *const DrwConfig) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_drw_init(cfg));
+}
 
 var s_fb565: ?[*]u16 = null;
 var s_stage_565: ?[*]u16 = null;

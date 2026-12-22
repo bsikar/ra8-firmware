@@ -80,12 +80,32 @@ comptime {
 extern const g_ra8_font_literata_latin1: [1]u8;
 extern const g_ra8_font_literata_latin1_len: c_uint;
 
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_board_clock() callconv(.c) *const anyopaque;
 extern fn fw_clock_rate_for(clk: *const anyopaque, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) ra8_err_t;
-extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_pmod2_spi_bus_init() ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pmod2_spi_bus_init());
+}
+inline fn ra8_board_pmod2_spi_cs_set(asserted: bool) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_pmod2_spi_cs_set(asserted));
+}
+inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
+}
 extern fn ra8_sci_spi_init(channel: u8, cfg: *const ra8_sci_spi_cfg_t) callconv(.c) ra8_err_t;
 extern fn ra8_sci_spi_set_clock(channel: u8, hz: u32, pclk_hz: u32) callconv(.c) ra8_err_t;
 extern fn ra8_sci_spi_xfer(channel: u8, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) ra8_err_t;

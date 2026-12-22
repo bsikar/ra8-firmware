@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Explicit reg_gen build and test graph. CI discovers this root and invokes
-//! `zig build test`; CMake remains the host-tool integration boundary.
+//! `zig build test`.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

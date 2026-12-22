@@ -35,13 +35,23 @@ const Ra8CanfdFrame = extern struct {
     data: [64]u8 = @splat(0),
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_canfd_init(ch: u8) callconv(.c) u16;
 extern fn ra8_canfd_set_bitrate(ch: u8, nominal: u32, data: u32) callconv(.c) u16;
 extern fn ra8_canfd_set_test_mode(ch: u8, mode: u8) callconv(.c) u16;
 extern fn ra8_canfd_transmit(ch: u8, frame: *const Ra8CanfdFrame) callconv(.c) u16;
 extern fn ra8_canfd_receive(ch: u8, frame: *Ra8CanfdFrame) callconv(.c) u16;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 

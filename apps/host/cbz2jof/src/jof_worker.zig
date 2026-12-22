@@ -15,8 +15,8 @@ const c = struct {
     pub const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
     pub const k_jof_codec_deflate: u8 = 1;
 
-    pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) ra8_err_t;
-    pub const jof_sink_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
+    pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) ra8_err_t;
+    pub const jof_sink_fn = ?*const fn (ctx: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) ra8_err_t;
 
     pub const jof_info_t = extern struct {
         width: u16 = 0,
@@ -42,16 +42,16 @@ const c = struct {
         codec: u8 = 0,
         max_width: u16 = 0,
         max_height: u16 = 0,
-        work: [*c]u8 = null,
+        work: ?[*]u8 = null,
         work_cap: usize = 0,
-        webp_work: [*c]u8 = null,
+        webp_work: ?[*]u8 = null,
         webp_work_cap: usize = 0,
     };
 
-    pub extern fn jof_probe_dims(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) ra8_err_t;
+    pub extern fn jof_probe_dims(data: ?[*]const u8, len: usize, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t;
     pub extern fn jof_work_bytes(max_width: u16, max_height: u16, tile_w: u16, tile_h: u16) callconv(.c) u32;
     pub extern fn jof_webp_work_bytes(max_width: u16, max_height: u16, max_src_bytes: u32) callconv(.c) u32;
-    pub extern fn jof_produce(cfg: [*c]const jof_produce_cfg_t, out_info: [*c]jof_info_t) callconv(.c) ra8_err_t;
+    pub extern fn jof_produce(cfg: ?*const jof_produce_cfg_t, out_info: ?*jof_info_t) callconv(.c) ra8_err_t;
 };
 const imgdec = @import("fw_imgdec");
 
@@ -79,22 +79,22 @@ const SinkCtx = struct {
     failed: bool = false,
 };
 
-fn pullFn(ctx_opaque: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) c.ra8_err_t {
+fn pullFn(ctx_opaque: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) c.ra8_err_t {
     const ctx: *PullCtx = @ptrCast(@alignCast(ctx_opaque.?));
     const rem = ctx.data.len - ctx.pos;
     const n = @min(rem, cap);
     if (n > 0) {
-        @memcpy(buf[0..n], ctx.data[ctx.pos .. ctx.pos + n]);
+        @memcpy(buf.?[0..n], ctx.data[ctx.pos .. ctx.pos + n]);
         ctx.pos += n;
     }
-    got.* = n;
+    got.?.* = n;
     return c.k_ra8_ok;
 }
 
-fn sinkFn(ctx_opaque: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) c.ra8_err_t {
+fn sinkFn(ctx_opaque: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) c.ra8_err_t {
     const ctx: *SinkCtx = @ptrCast(@alignCast(ctx_opaque.?));
     if (len == 0) return c.k_ra8_ok;
-    ctx.file.writeStreamingAll(ctx.io, buf[0..len]) catch {
+    ctx.file.writeStreamingAll(ctx.io, buf.?[0..len]) catch {
         ctx.failed = true;
         return c.k_ra8_fail;
     };

@@ -13,7 +13,12 @@ const k_sdmsc_hex_digit_split: u32 = 10;
 const k_sdmsc_nibble_mask: u32 = 0xF;
 const k_sdmsc_dec_radix: u32 = 10;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 
 fn nibbleToHex(nibble: u32) u8 {
     if (nibble < k_sdmsc_hex_digit_split) {

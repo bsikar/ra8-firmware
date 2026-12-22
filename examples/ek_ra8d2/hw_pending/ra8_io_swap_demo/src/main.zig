@@ -50,7 +50,12 @@ const ra8_fs_format_opts_t = extern struct { type: u8 = 0, label: ?[*:0]const u8
 const swap_backend_t = struct { bd: *ra8_io_blockdev_t, name: [*:0]const u8, label: [*:0]const u8, file: [*:0]const u8 };
 
 extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
+inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_board_clock() callconv(.c) *const fw_clock_t;
 extern fn fw_clock_rate_for(clk: *const fw_clock_t, module: fw_clock_module_t, out_hz: *u32) callconv(.c) ra8_err_t;
 extern fn ra8_pfs_route_peripheral(pin: ra8_port_pin_t, psel: u8, owner: [*:0]const u8) callconv(.c) ra8_err_t;

@@ -26,13 +26,38 @@ extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
 extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u32;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
+    const Abi = struct {
+        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+}
 extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
 extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-extern fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) callconv(.c) u32;
-extern fn ra8_sdmmc_spi_init(tr: *const Ra8SdmmcSpiTransport) callconv(.c) u32;
-extern fn ra8_io_vfs_init() callconv(.c) u32;
-extern fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) callconv(.c) u32;
+inline fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) u32 {
+    const Abi = struct {
+        extern fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdmmc_spi_transport_sci(chan, pclka_hz, pins, tr));
+}
+inline fn ra8_sdmmc_spi_init(tr: *const Ra8SdmmcSpiTransport) u32 {
+    const Abi = struct {
+        extern fn ra8_sdmmc_spi_init(tr: *const Ra8SdmmcSpiTransport) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdmmc_spi_init(tr));
+}
+inline fn ra8_io_vfs_init() u32 {
+    const Abi = struct {
+        extern fn ra8_io_vfs_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_vfs_init());
+}
+inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
+    const Abi = struct {
+        extern fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_blockdev_sdspi_init(bd));
+}
 
 const s_tag: [*:0]const u8 = "ra8_io_sd_demo";
 const s_params = rt.RoundtripParams{

@@ -64,14 +64,24 @@ const Ra8SdmmcSpiTransport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_board_clock() callconv(.c) *const anyopaque;
 extern fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_transport_sci(sci_channel: u8, pclk_hz: u32, pins: *const Ra8SdmmcSpiSciPins, out: *Ra8SdmmcSpiTransport) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_init(transport: *const Ra8SdmmcSpiTransport) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
-extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u16;
+inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_time_on_tick() callconv(.c) void;
 extern fn _tx_timer_interrupt() callconv(.c) void;

@@ -33,7 +33,12 @@ const ShPagedMram = extern struct {
 
 var s_shp_mram: ShPagedMram = .{};
 
-extern fn ra8_vsource_init(vs: *sh.Ra8Vsource, objs: [*]sh.Ra8VsourceObj, cap: u32) callconv(.c) u32;
+inline fn ra8_vsource_init(vs: *sh.Ra8Vsource, objs: [*]sh.Ra8VsourceObj, cap: u32) u32 {
+    const Abi = struct {
+        extern fn ra8_vsource_init(vs: *sh.Ra8Vsource, objs: [*]sh.Ra8VsourceObj, cap: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_vsource_init(vs, objs, cap));
+}
 extern fn ra8_vsource_add_paged(
     vs: *sh.Ra8Vsource,
     read: sh.Ra8VmemReadFn,
@@ -42,9 +47,24 @@ extern fn ra8_vsource_add_paged(
     size: u64,
     out_id: *u32,
 ) callconv(.c) u32;
-extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32;
-extern fn fw_vmem_init(vm: *sh.Ra8Vmem, cfg: *const sh.Ra8VmemCfg) callconv(.c) u32;
-extern fn book_src_paged(src: *sh.BookSrc, vm: *sh.Ra8Vmem, object_id: u32, frame_bytes: u32, size: u32) callconv(.c) u32;
+fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
+    const Abi = struct {
+        extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_vsource_loader(ctx, object_id, offset, buf, len));
+}
+inline fn fw_vmem_init(vm: *sh.Ra8Vmem, cfg: *const sh.Ra8VmemCfg) u32 {
+    const Abi = struct {
+        extern fn fw_vmem_init(vm: *sh.Ra8Vmem, cfg: *const sh.Ra8VmemCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_vmem_init(vm, cfg));
+}
+inline fn book_src_paged(src: *sh.BookSrc, vm: *sh.Ra8Vmem, object_id: u32, frame_bytes: u32, size: u32) u32 {
+    const Abi = struct {
+        extern fn book_src_paged(src: *sh.BookSrc, vm: *sh.Ra8Vmem, object_id: u32, frame_bytes: u32, size: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.book_src_paged(src, vm, object_id, frame_bytes, size));
+}
 extern fn book_chunked_open(
     rd: *sh.BookChunked,
     file_read: sh.Ra8VmemReadFn,
@@ -56,7 +76,12 @@ extern fn book_chunked_open(
     staging: [*]u8,
     staging_cap: u32,
 ) callconv(.c) u32;
-extern fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32;
+inline fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) u32 {
+    const Abi = struct {
+        extern fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.book_chunked_read(ctx, offset, buf, len));
+}
 
 fn shPagedMramRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
     const m: *const ShPagedMram = @ptrCast(@alignCast(ctx orelse return sh.k_ra8_err_null_ptr));

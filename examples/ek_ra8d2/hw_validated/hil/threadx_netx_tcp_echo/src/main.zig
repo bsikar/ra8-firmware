@@ -47,9 +47,24 @@ comptime {
     if (@offsetOf(NxPacket, "nx_packet_length") != 36) @compileError("NxPacket.nx_packet_length offset mismatch");
 }
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
-extern fn ra8_board_ethernet_init() callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_ethernet_init() u16 {
+    const Abi = struct {
+        extern fn ra8_board_ethernet_init() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_ethernet_init());
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn nx_ether_driver_ra8_eth(driver_req: ?*anyopaque) callconv(.c) void;
 extern fn nx_ether_driver_ra8_eth_set_mac(mac: [*]const u8) callconv(.c) void;

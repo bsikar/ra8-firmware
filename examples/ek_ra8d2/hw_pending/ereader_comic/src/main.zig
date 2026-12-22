@@ -128,22 +128,92 @@ const CmSrc = struct {
 extern const k_display_backend_lcd_ra8_glcdc: u8;
 extern const fw_gfx_font_8x16: u8;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_led_on(led: u8) c_int;
-extern fn ra8_board_led_toggle(led: u8) c_int;
-extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) c_int;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_on(led: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_led_toggle(led: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
+inline fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) c_int {
+    const Abi = struct {
+        extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_touch_open(cfg));
+}
 extern fn ra8_delay_ms(ms: u32) void;
-extern fn ra8_sdramc_init() c_int;
-extern fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *u8) c_int;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
-extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
-extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int;
+inline fn ra8_sdramc_init() c_int {
+    const Abi = struct {
+        extern fn ra8_sdramc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_sdramc_init());
+}
+inline fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *u8) c_int {
+    const Abi = struct {
+        extern fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_touch_read(out_points, max_count, got_count));
+}
+inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int {
+    const Abi = struct {
+        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_init(cfg, out_handle));
+}
+inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int {
+    const Abi = struct {
+        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_framebuffer(d, out));
+}
+inline fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int {
+    const Abi = struct {
+        extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_flush(d, rect, hint));
+}
 extern fn display_full_rect(d: *const anyopaque) DisplayRect;
-extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int;
-extern fn fw_gfx_clear(color: u32) c_int;
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int;
+inline fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_init_surface(s));
+}
+inline fn fw_gfx_clear(color: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_clear(color));
+}
+inline fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_rect(x, y, w, h, color, filled));
+}
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) c_int {
+    const Abi = struct {
+        extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const anyopaque, fg: u32, bg: u32) callconv(.c) u16;
+    };
+    return @intCast(Abi.fw_gfx_text_out(x, y, str, font, fg, bg));
+}
 extern fn comic_open(
     c: *tiled_check.ComicT,
     read_fn: tiled_check.ComicReadFn,
@@ -154,7 +224,12 @@ extern fn comic_open(
     names: [*]u8,
     names_cap: u32,
 ) c_int;
-extern fn comic_page_read(c: *tiled_check.ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) c_int;
+inline fn comic_page_read(c: *tiled_check.ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) c_int {
+    const Abi = struct {
+        extern fn comic_page_read(c: *tiled_check.ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) callconv(.c) u16;
+    };
+    return @intCast(Abi.comic_page_read(c, page, buf, cap, got));
+}
 extern fn ra8_img_decode_blit(
     arena: *Ra8ImgArena,
     bytes: [*]const u8,

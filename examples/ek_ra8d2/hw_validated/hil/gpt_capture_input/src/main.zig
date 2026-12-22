@@ -36,10 +36,30 @@ const GptCfg = extern struct {
     auto_start: bool = false,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16;
-extern fn ra8_board_sw_init(sw: u8) u16;
-extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u16;
-extern fn ra8_board_led_toggle(led: u8) u16;
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_sw_init(sw: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_init(sw));
+}
+inline fn ra8_board_sw_read(sw: u8, out_pressed: *u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_sw_read(sw: u8, out_pressed: *u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_sw_read(sw, out_pressed));
+}
+inline fn ra8_board_led_toggle(led: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_gpt_init(channel: u8, cfg: *const GptCfg) u16;
 extern fn ra8_gpt_read(channel: u8, out: *u32) u16;
 extern fn ra8_isr_globals_enable() void;

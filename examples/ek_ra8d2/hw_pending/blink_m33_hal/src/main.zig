@@ -12,11 +12,21 @@ const k_ra8_ok: c_int = 0;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-extern fn ra8_cgc_init() c_int;
+inline fn ra8_cgc_init() c_int {
+    const Abi = struct {
+        extern fn ra8_cgc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cgc_init());
+}
 extern fn ra8_log_init() void;
 extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-extern fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) c_int;
+inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) c_int {
+    const Abi = struct {
+        extern fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cpu1_release(entry, sp));
+}
 
 fn parkForever() noreturn {
     while (true) {

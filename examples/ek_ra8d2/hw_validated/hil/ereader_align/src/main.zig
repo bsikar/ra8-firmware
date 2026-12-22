@@ -67,8 +67,18 @@ const k_msg_pre = "ereader-align-hil: glyphs=";
 const k_msg_geom = " geom=";
 const k_msg_eol = "\r\n";
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn reflow_init(vw: u16, vh: u16, font_data: ?[*]const u8, font_len: usize, font_px: u16, body_col: u32, link_col: u32, engine: ?*ReflowEngine) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: ?*ReflowEngine, xhtml: ?[*]const u8, len: u32, out_pages: ?*u32) callconv(.c) u16;

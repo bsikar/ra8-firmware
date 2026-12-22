@@ -19,8 +19,18 @@ pub export var g_reset_cause_initial: u32 = 0;
 extern fn ra8_time_init(cpu_hz: u32) callconv(.c) u32;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_reset_init() callconv(.c) u32;
-extern fn ra8_reset_get_cause(out_cause: *u8) callconv(.c) u32;
+inline fn ra8_reset_init() u32 {
+    const Abi = struct {
+        extern fn ra8_reset_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_reset_init());
+}
+inline fn ra8_reset_get_cause(out_cause: *u8) u32 {
+    const Abi = struct {
+        extern fn ra8_reset_get_cause(out_cause: *u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_reset_get_cause(out_cause));
+}
 extern fn ra8_reset_software_reset() callconv(.c) void;
 extern fn ra8_log_emit_info_val(tag: [*:0]const u8, msg: [*:0]const u8, val: u32) callconv(.c) void;
 extern fn ra8_fatal_error(tag: [*:0]const u8, msg: [*:0]const u8, err: u32) callconv(.c) noreturn;

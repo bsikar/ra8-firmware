@@ -25,8 +25,18 @@ const k_sbns_step_psa_fail: u32 = 9;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
 extern fn fw_crypto_init() callconv(.c) ra8_err_t;
 extern fn ra8_mstp_init() callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) ra8_err_t;
+inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
 extern fn ra8_tz_secure_boot_jump_ns(ns_vector_table: *const u32) callconv(.c) ra8_err_t;
 
 pub export var g_sbns_step: u32 = k_sbns_step_idle;

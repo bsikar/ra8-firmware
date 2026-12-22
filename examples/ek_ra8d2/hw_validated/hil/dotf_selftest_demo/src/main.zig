@@ -37,9 +37,24 @@ pub export var g_dotf_st0_snap: u32 = 0;
 pub export var g_dotf_st1_snap: u32 = 0;
 pub export var g_dotf_heartbeat: u32 = 0;
 
-extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u16;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
-extern fn ra8_board_led_toggle(id: u8) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_toggle(id: u8) u16 {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(id: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(id));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_dotf_init() callconv(.c) u16;
 extern fn ra8_dotf_run_self_test(channel: u8, out_reg00: ?*u32) callconv(.c) u16;

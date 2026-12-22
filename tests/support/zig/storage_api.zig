@@ -14,7 +14,7 @@ pub const FILE = opaque {};
 pub const malloc = std.c.malloc;
 pub const calloc = std.c.calloc;
 pub const free = std.c.free;
-pub extern "c" fn getenv(name: [*c]const u8) callconv(.c) [*c]u8;
+pub extern "c" fn getenv(name: [*:0]const u8) callconv(.c) ?[*:0]const u8;
 pub extern "c" fn fopen(path: [*c]const u8, mode: [*c]const u8) callconv(.c) ?*FILE;
 pub extern "c" fn fwrite(ptr: ?*const anyopaque, size: usize, nmemb: usize, stream: ?*FILE) callconv(.c) usize;
 pub extern "c" fn fclose(stream: ?*FILE) callconv(.c) c_int;
@@ -553,7 +553,12 @@ pub extern fn priv_wr16(p: [*c]u8, v: u16) callconv(.c) void;
 pub extern fn priv_wr32(p: [*c]u8, v: u32) callconv(.c) void;
 pub extern fn priv_wr64(p: [*c]u8, v: u64) callconv(.c) void;
 pub extern fn priv_83_to_str(in11: [*c]const u8, ntres: u8, out13: [*c]u8) callconv(.c) void;
-pub extern fn priv_ascii_upper(ch: u8) callconv(.c) u8;
+pub inline fn priv_ascii_upper(ch: u8) u8 {
+    const Abi = struct {
+        extern fn priv_ascii_upper(ch: u8) callconv(.c) c_char;
+    };
+    return @bitCast(Abi.priv_ascii_upper(ch));
+}
 pub extern fn priv_to_upper(ch: u8) callconv(.c) u8;
 pub extern fn priv_path_to_83(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8;
 pub extern fn priv_parse_bpb_into_mount(m: [*c]ra8_fs_mount_t) callconv(.c) ra8_err_t;

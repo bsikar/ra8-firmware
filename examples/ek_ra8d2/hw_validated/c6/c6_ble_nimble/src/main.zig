@@ -51,7 +51,12 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
 extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
@@ -60,7 +65,13 @@ extern fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) callconv(.c)
 extern fn ra8_esp_hosted_mem_dump(tag: [*:0]const u8) callconv(.c) void;
 extern fn ble_hci_ra8_ble_dispatch() callconv(.c) u16;
 extern fn nimble_port_run() callconv(.c) void;
-extern fn _tx_initialize_kernel_enter() callconv(.c) noreturn;
+inline fn _tx_initialize_kernel_enter() noreturn {
+    const Abi = struct {
+        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
+    };
+    Abi._tx_initialize_kernel_enter();
+    while (true) {}
+}
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,

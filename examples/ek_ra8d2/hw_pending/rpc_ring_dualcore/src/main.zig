@@ -25,11 +25,36 @@ const fail_line = "rpc_ring_dualcore: FAIL\r\n";
 
 export var g_rpc_dualcore_pass: u32 = 0;
 
-extern fn ra8_cgc_init() c_int;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
-extern fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) c_int;
+inline fn ra8_cgc_init() c_int {
+    const Abi = struct {
+        extern fn ra8_cgc_init() callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cgc_init());
+}
+inline fn ra8_board_uart_console_init(baud_rate: u32) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_init(baud_rate: u32) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_init(baud_rate));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_uart_console_flush() c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_flush());
+}
+inline fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) c_int {
+    const Abi = struct {
+        extern fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_cpu1_release(mram, stack));
+}
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 

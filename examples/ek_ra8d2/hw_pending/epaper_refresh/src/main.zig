@@ -171,28 +171,103 @@ const Ra8EpdCalResult = extern struct {
 
 extern const k_display_backend_eink_it8951: u8;
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_led_on(led: u8) c_int;
-extern fn ra8_board_led_toggle(led: u8) c_int;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
+    const Abi = struct {
+        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_bringup(cfg, out));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
+    const Abi = struct {
+        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+}
+inline fn ra8_board_led_on(led: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_on(led));
+}
+inline fn ra8_board_led_toggle(led: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    };
+    return @intCast(Abi.ra8_board_led_toggle(led));
+}
 extern fn ra8_isr_globals_enable() void;
 extern fn ra8_delay_ms(ms: u32) void;
 extern fn ra8_now_ms() u32;
 extern fn ra8_pin_interface_default() *const Ra8PinInterface;
-extern fn ra8_spi_init(channel: u8, cfg: *const Ra8SpiCfg) c_int;
-extern fn ra8_io_spi_bus_bind_spi_b(bus: *Ra8IoSpiBus, channel: u8) c_int;
-extern fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) c_int;
-extern fn ra8_epaper_waveform_cfg_for_lut(lut: [*:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) c_int;
-extern fn ra8_epaper_get_vcom(out_mv: *u16) c_int;
-extern fn ra8_epaper_set_vcom(mv: u16) c_int;
+inline fn ra8_spi_init(channel: u8, cfg: *const Ra8SpiCfg) c_int {
+    const Abi = struct {
+        extern fn ra8_spi_init(channel: u8, cfg: *const Ra8SpiCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_spi_init(channel, cfg));
+}
+inline fn ra8_io_spi_bus_bind_spi_b(bus: *Ra8IoSpiBus, channel: u8) c_int {
+    const Abi = struct {
+        extern fn ra8_io_spi_bus_bind_spi_b(bus: *Ra8IoSpiBus, channel: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_spi_bus_bind_spi_b(bus, channel));
+}
+inline fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) c_int {
+    const Abi = struct {
+        extern fn ra8_io_spi_bus_as_ops(bus: *const Ra8IoSpiBus, out: *Ra8SpiBusOps) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_io_spi_bus_as_ops(bus, out));
+}
+inline fn ra8_epaper_waveform_cfg_for_lut(lut: [*:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) c_int {
+    const Abi = struct {
+        extern fn ra8_epaper_waveform_cfg_for_lut(lut: [*:0]const u8, out_cfg: *Ra8EpaperWaveformCfg) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_epaper_waveform_cfg_for_lut(lut, out_cfg));
+}
+inline fn ra8_epaper_get_vcom(out_mv: *u16) c_int {
+    const Abi = struct {
+        extern fn ra8_epaper_get_vcom(out_mv: *u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_epaper_get_vcom(out_mv));
+}
+inline fn ra8_epaper_set_vcom(mv: u16) c_int {
+    const Abi = struct {
+        extern fn ra8_epaper_set_vcom(mv: u16) callconv(.c) u16;
+    };
+    return @intCast(Abi.ra8_epaper_set_vcom(mv));
+}
 extern fn fw_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) c_int;
 extern fn fw_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) c_int;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int;
-extern fn display_get_caps(d: *const anyopaque, out: *DisplayCaps) c_int;
-extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int;
-extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int;
+inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int {
+    const Abi = struct {
+        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_init(cfg, out_handle));
+}
+inline fn display_get_caps(d: *const anyopaque, out: *DisplayCaps) c_int {
+    const Abi = struct {
+        extern fn display_get_caps(d: *const anyopaque, out: *DisplayCaps) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_caps(d, out));
+}
+inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int {
+    const Abi = struct {
+        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_get_framebuffer(d, out));
+}
+inline fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int {
+    const Abi = struct {
+        extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_flush(d, rect, hint));
+}
 extern fn display_full_rect(d: *const anyopaque) DisplayRect;
-extern fn display_deinit(d: *const anyopaque) c_int;
+inline fn display_deinit(d: *const anyopaque) c_int {
+    const Abi = struct {
+        extern fn display_deinit(d: *const anyopaque) callconv(.c) u16;
+    };
+    return @intCast(Abi.display_deinit(d));
+}
 
 var s_framebuffer: [@as(usize, k_ep_panel_w) * @as(usize, k_ep_panel_h)]u16 align(64) = undefined;
 var s_spi_bus: Ra8IoSpiBus = .{};
