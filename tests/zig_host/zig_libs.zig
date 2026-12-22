@@ -166,6 +166,7 @@ pub const ZigArchives = struct {
     fw_xml_mod: *std.Build.Module,
     ra8_io_mod: *std.Build.Module,
     ra8_usb_pal_mod: *std.Build.Module,
+    fw_translate_mod: *std.Build.Module,
 
     /// Build the full set of migrated Zig archives and the `fw_c6link` protobuf soup.
     pub fn init(
@@ -285,7 +286,23 @@ pub const ZigArchives = struct {
             .fw_xml_mod = deps.get("fw_xml").?.module("fw_xml"),
             .ra8_io_mod = deps.get("ra8_io").?.module("ra8_io"),
             .ra8_usb_pal_mod = deps.get("ra8_usb_pal").?.module("ra8_usb_pal"),
+            .fw_translate_mod = deps.get("fw_translate").?.module("fw_translate"),
         };
+    }
+
+    /// Wire native Zig firmware facade imports into host-compiled example modules.
+    pub fn addHostFirmwareImports(self: ZigArchives, mod: *std.Build.Module) void {
+        mod.addImport("fw_core", self.fw_core_mod);
+        mod.addImport("ra8_board", self.ra8_board_ek_ra8d2_mod);
+        mod.addImport("ra8_board_ek_ra8d2", self.ra8_board_ek_ra8d2_mod);
+        mod.addImport("ra8_hal", self.ra8_hal_mod);
+        mod.addImport("ra8_regs", self.ra8_regs_mod);
+        mod.addImport("ra8_io", self.ra8_io_mod);
+        mod.addImport("ra8_usb_pal", self.ra8_usb_pal_mod);
+        mod.addImport("fw_gfx", self.fw_gfx_mod);
+        mod.addImport("fw_mem", self.fw_mem_mod);
+        mod.addImport("fw_fs", self.fw_fs_mod);
+        mod.addImport("fw_translate", self.fw_translate_mod);
     }
 
     /// Link all standard host Zig archives (plus c6link protobuf soup) into `mod`.

@@ -170,6 +170,7 @@ pub fn wireWirelessNetSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
             });
+            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
             test_mod.addImport(imp.name, zmod);
         }
 
