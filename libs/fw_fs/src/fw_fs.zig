@@ -23,6 +23,14 @@ pub const fs_type_exfat: u8 = 64;
 
 pub const File = opaque {};
 
+pub const LockFn = *const fn (ctx: ?*anyopaque) callconv(.c) void;
+
+pub const Lock = extern struct {
+    acquire: ?LockFn = null,
+    release: ?LockFn = null,
+    ctx: ?*anyopaque = null,
+};
+
 pub const Backend = extern struct {
     read_block: ?*const fn (?*anyopaque, u64, u32, [*]u8) callconv(.c) u16 = null,
     write_block: ?*const fn (?*anyopaque, u64, u32, [*]const u8) callconv(.c) u16 = null,
@@ -84,7 +92,9 @@ pub const abi = struct {
     pub extern fn ra8_fs_rename(handle: ?*const anyopaque, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_fs_mkdir(handle: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) Err;
     pub extern fn ra8_fs_listdir(handle: ?*anyopaque, path: ?[*:0]const u8, cb: ?*const fn ([*:0]const u8, u8, u64, ?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) Err;
-    pub extern fn ra8_fs_set_lock(lock_fn: ?*const fn (?*anyopaque) callconv(.c) void, unlock_fn: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) void;
+    pub extern fn ra8_fs_stat(handle: ?*const anyopaque, path: ?[*:0]const u8, out: ?*Stat) callconv(.c) Err;
+    pub extern fn ra8_fs_free_space(handle: ?*const anyopaque, out: ?*Space) callconv(.c) Err;
+    pub extern fn ra8_fs_set_lock(lock: ?*const Lock) callconv(.c) Err;
 };
 
 pub fn format(backend: *const Backend, opts: ?*const FormatOpts) Err {
