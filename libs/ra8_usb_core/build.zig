@@ -33,8 +33,9 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     cm85_compat_mod.addImport("ra8_usb_core", cm85_mod);
     cm85_compat_mod.addImport("usb_types", cm85_ux_types_mod);
     const cm85_fw_core = b.dependency("fw_core", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("fw_core");
-    const cm85_ra8_hal = b.dependency("ra8_hal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_hal");
-    const cm85_soc_ra8 = b.dependency("soc_ra8", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("soc_ra8");
+    const cm85_ra8_hal_dep = b.dependency("ra8_hal", .{ .target = cm85_target, .optimize = .ReleaseSmall });
+    const cm85_ra8_hal = cm85_ra8_hal_dep.module("ra8_hal");
+    const cm85_ra8_regs = cm85_ra8_hal_dep.module("ra8_regs");
     const cm85_usb_pal = b.dependency("ra8_usb_pal", .{ .target = cm85_target, .optimize = .ReleaseSmall }).module("ra8_usb_pal");
     const cm85_dcd_mod = b.createModule(.{
         .root_source_file = b.path("src/ux_dcd_ra8_usb.zig"),
@@ -43,7 +44,7 @@ fn addFreestandingChecks(b: *std.Build, dcd_opts_mod: *std.Build.Module) void {
     });
     cm85_dcd_mod.addImport("fw_core", cm85_fw_core);
     cm85_dcd_mod.addImport("ra8_hal", cm85_ra8_hal);
-    cm85_dcd_mod.addImport("soc_ra8", cm85_soc_ra8);
+    cm85_dcd_mod.addImport("ra8_regs", cm85_ra8_regs);
     cm85_dcd_mod.addImport("ra8_usb_pal", cm85_usb_pal);
     cm85_dcd_mod.addImport("usb_types", cm85_ux_types_mod);
     cm85_dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
@@ -71,7 +72,7 @@ fn addTests(
     usb_types_mod: *std.Build.Module,
     fw_core_mod: *std.Build.Module,
     ra8_hal_mod: *std.Build.Module,
-    soc_ra8_mod: *std.Build.Module,
+    ra8_regs_mod: *std.Build.Module,
     ra8_usb_pal_mod: *std.Build.Module,
     dcd_opts_mod: *std.Build.Module,
 ) void {
@@ -121,7 +122,7 @@ fn addTests(
         });
         dcd_mod.addImport("fw_core", fw_core_mod);
         dcd_mod.addImport("ra8_hal", ra8_hal_mod);
-        dcd_mod.addImport("soc_ra8", soc_ra8_mod);
+        dcd_mod.addImport("ra8_regs", ra8_regs_mod);
         dcd_mod.addImport("ra8_usb_pal", ra8_usb_pal_mod);
         dcd_mod.addImport("usb_types", usb_types_mod);
         dcd_mod.addImport("usb_dcd_options", dcd_opts_mod);
@@ -194,8 +195,9 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(compat_lib);
 
     const fw_core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
-    const ra8_hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const soc_ra8_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
+    const ra8_hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
+    const ra8_hal_mod = ra8_hal_dep.module("ra8_hal");
+    const ra8_regs_mod = ra8_hal_dep.module("ra8_regs");
     const ra8_usb_pal_mod = b.dependency("ra8_usb_pal", .{ .target = target, .optimize = optimize }).module("ra8_usb_pal");
 
     const dcd_opts = b.addOptions();
@@ -205,5 +207,5 @@ pub fn build(b: *std.Build) void {
     const dcd_opts_mod = dcd_opts.createModule();
 
     addFreestandingChecks(b, dcd_opts_mod);
-    addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, usb_types_mod, fw_core_mod, ra8_hal_mod, soc_ra8_mod, ra8_usb_pal_mod, dcd_opts_mod);
+    addTests(b, target, optimize, is_freestanding, usb_mod, compat_mod, usb_types_mod, fw_core_mod, ra8_hal_mod, ra8_regs_mod, ra8_usb_pal_mod, dcd_opts_mod);
 }

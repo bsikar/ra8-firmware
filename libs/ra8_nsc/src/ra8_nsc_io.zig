@@ -18,7 +18,7 @@ const GlcdcFbState = struct {
 var s_glcdc_fb: GlcdcFbState = .{};
 
 fn glcdcFormatBpp(fmt: u8) u8 {
-    // Matches `libs/ra8_soc/src/glcdc.zig` k_ra8_glcdc_fmt_* encoding.
+    // Matches `libs/ra8_hal/src/regs/glcdc.zig` k_ra8_glcdc_fmt_* encoding.
     return switch (fmt) {
         0x0, 0x1 => 4, // ARGB8888, RGB888
         0x2, 0x3, 0x4 => 2, // RGB565, ARGB1555, ARGB4444

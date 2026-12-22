@@ -44,7 +44,7 @@ fn createPortModules(
     unwind: ?std.lang.UnwindTables,
 ) PortModules {
     const err_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("err");
-    const soc_mod = b.dependency("soc_ra8", .{ .target = target, .optimize = optimize }).module("soc_ra8");
+    const ra8_regs_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_regs");
 
     const abi_mod = b.createModule(.{
         .root_source_file = b.path("src/esp_hosted_types.zig"),
@@ -54,7 +54,7 @@ fn createPortModules(
         .unwind_tables = unwind,
     });
     abi_mod.addImport("err", err_mod);
-    abi_mod.addImport("soc_ra8", soc_mod);
+    abi_mod.addImport("ra8_regs", ra8_regs_mod);
 
     const tx_mod = b.createModule(.{
         .root_source_file = b.path("src/esp_hosted_tx.zig"),

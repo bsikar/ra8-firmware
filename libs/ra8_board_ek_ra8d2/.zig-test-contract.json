@@ -116,7 +116,7 @@
       "--dep",
       "boot_options",
       "-Mroot=src/boot/ns_usb_handoff/trustzone_init.zig",
-      "-Mboot_options=../../libs/ra8_soc/boot/standalone_boot_options.zig"
+      "-Mboot_options=../../libs/ra8_hal/src/boot/standalone_boot_options.zig"
     ],
     "src/internal/dualcore.zig": [
       "--dep",
@@ -140,7 +140,7 @@
       "--dep",
       "boot_options",
       "-Mroot=src/boot/ns_usb_handoff/system_init.zig",
-      "-Mboot_options=../../libs/ra8_soc/boot/standalone_boot_options.zig"
+      "-Mboot_options=../../libs/ra8_hal/src/boot/standalone_boot_options.zig"
     ]
   },
   "minimum_tests": 359

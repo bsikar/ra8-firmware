@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const ra8_hal = @import("ra8_hal");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const lx_types = @import("lx_abi_types.zig");
 
 extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;

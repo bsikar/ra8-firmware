@@ -173,7 +173,6 @@ libc header shim required. Semantic Zig cross-target builds run behind `--image-
 | `fw_shell` | portable | no library imports; pure-Zig command shell |
 | `fw_sync` | portable | no library imports; pure-Zig synchronization primitives |
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
-| `ra8_soc` | RA8-only | RA8 SoC register definitions and boot substrate |
 | `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
 | `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
 | `apps/shared_libs/fw_compress` | portable | zig_deflate only |

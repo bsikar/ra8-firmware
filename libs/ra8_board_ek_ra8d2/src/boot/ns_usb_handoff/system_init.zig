@@ -5,7 +5,7 @@
 //! (called from `Reset_Handler` after `.data` copy and `.bss` zero).
 //! [Ring 1 / Boot] {World: S}
 //!
-//! Unlike the default `libs/ra8_soc/boot/system_init.zig`, this profile keeps
+//! Unlike the default `libs/ra8_hal/src/boot/system_init.zig`, this profile keeps
 //! caches and MPU disabled out of reset, unconditionally locks the Secure
 //! clock tree (`ra8_cgc_init()`) before `ra8_trustzone_init()` BLXNS-es into
 //! the Non-Secure image, and parks at `haltSecureClockFault` if clock bring-up
