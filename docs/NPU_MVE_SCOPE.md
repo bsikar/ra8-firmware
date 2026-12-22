@@ -5,35 +5,21 @@ between the **EK-RA8D2** (Cortex-M85 without an NPU) and the **RA8P1**
 (Cortex-M85 + Arm Ethos-U55-256 NPU) across DSP, graphics, and offline machine
 learning workloads, and records the current silicon-validation boundary.
 
-## 1. Decision Summary
+## 1. Decision Summary & Compile-Time Gating
 
-1. **EK-RA8D2 shipping images are explicitly scoped non-AI.**
-   - On `R7KA8D2KFLCAC`, the Cortex-M85 Helium / M-profile Vector Extension
-     (MVE) is dedicated to deterministic DSP, display/graphics acceleration,
-     and RTOS vector-context integrity -- **not** heavy on-device neural
-     network inference.
-   - Shipping RA8D2 applications (such as `apps/board/stand_alone/ereader`)
-     remain free of on-device neural inference runtimes and NPU driver code;
-     any translation UI on RA8D2 consumes precomputed sidecar data rather than
-     running neural models on CPU0.
-2. **RA8P1 owns the offline ML inference pipeline.**
-   - On `R7KA8P1KFLCAC`, offline machine learning splits cleanly across both
-     compute engines:
-     - **Cortex-M85 Helium/MVE** executes image preprocessing, fixed-point
-       tensor quantization/requantization, post-processing, and CPU-side
-       fallback kernels (`vqrshl`, `vmladav`, vector gather/pack).
-     - **Arm Ethos-U55-256 NPU** executes offline-compiled Arm Vela command
-       streams (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, and
-       elementwise operators) out of shared system SRAM.
-3. **Device separation is enforced at compile time and in emulation.**
-   - Device capabilities (`libs/ra8_target_model/` and build options) gate all NPU code behind `RA8_HAS_NPU`
-     and `RA8_HAS_NPUCLK`, which are enabled only when building with
-     `-DRA8_DEVICE_RA8P1` (`tests/zig_build_graph/device.zig` or an `ra8p1` board
-     entry in `tests/zig_build_graph/app_table.zig`).
-   - `ra8-emulator` mirrors this separation: the default RA8D2 profile
-     leaves the `0x40140000` NPU window unmapped, while `--part ra8p1` (alias
-     `--device ra8p1`) exposes the Ethos-U55 APB registers and command-stream
-     executor.
+Shipping **EK-RA8D2** images (such as `apps/board/stand_alone/ereader`) are
+strictly non-AI and consume precomputed sidecar data rather than running neural
+models on CPU0; **RA8P1** owns all offline ML inference across Helium/MVE and
+Ethos-U55-256 (see the Responsibility Matrix below).
+
+Separation is enforced at compile time and in emulation:
+- `libs/ra8_target_model/` and build options gate all NPU code behind
+  `RA8_HAS_NPU` and `RA8_HAS_NPUCLK`, enabled only under `-DRA8_DEVICE_RA8P1`
+  (`tests/zig_build_graph/device.zig` or an `ra8p1` entry in
+  `tests/zig_build_graph/app_table.zig`).
+- `ra8-emulator` leaves `0x40140000` unmapped on the default RA8D2 profile and
+  exposes the Ethos-U55 APB registers and executor only under `--part ra8p1`
+  (alias `--device ra8p1`).
 
 ## 2. Responsibility Matrix
 
@@ -72,11 +58,11 @@ learning workloads, and records the current silicon-validation boundary.
   programming (`QBASE`, `QSIZE`, `BASEP0..7`), job launch (`NPU_CMD`), and both
   bounded-poll and IRQ-driven completion (`ra8_npu_wait`, `ra8_npu_wait_irq`).
 - **Model container and offline compiler (`libs/ra8_hal/src/internal/npu_loader.zig`,
-  `libs/ra8_hal/src/internal/npu_loader.zig`, `tools/vela/`):** Offline Vela
+  `libs/fw_npu/`, `tools/vela/`):** Offline Vela
   (`ethos-u-vela==5.1.0`, see `docs/SOUP/vela.md`) compiles quantized `.tflite`
   models into `.npub` containers with FNV-1a integrity verification and static
   16-byte-aligned SRAM arena planning.
-- **TFLite-Micro adapter (`libs/ra8_hal/src/ra8_ethosu_kernel.cc`):** Wires
+- **Ethos-U kernel adapter (`libs/ra8_hal/src/ethosu.zig`, `libs/ra8_hal/src/internal/ethosu.zig`):** Wires
   `tflite::Register_ETHOSU()` onto `ra8_npu` for models requiring mixed
   NPU/CPU graphs (`examples/ra8p1_foundation/npu_infer`).
 

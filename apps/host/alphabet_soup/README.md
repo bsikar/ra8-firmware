@@ -54,13 +54,9 @@ BYE 1:3 1:1
 ## Building and Running
 
 ```bash
-# Build the CLI application and unit test suite
+# Build and run the CLI application
 just apps::host::build alphabet_soup
-
-```bash
-zig build --build-file apps/host/alphabet_soup/build.zig
 ./apps/host/alphabet_soup/zig-out/bin/alphabet_soup apps/host/alphabet_soup/resources/sample_5x5.txt
-```
 
 # Run the test suite
 just tests::alphabet_soup

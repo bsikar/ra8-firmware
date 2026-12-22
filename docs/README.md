@@ -1,21 +1,13 @@
 # ra8-firmware Documentation
 
-Reference shelf for `bsikar/ra8-firmware`: pure-Zig bare-metal firmware for
-Renesas RA microcontrollers (EK-RA8D2, FPB-RA8E1, FPB-RA4T1, and emulated
-RA8P1). Every first-party library is documented inline with Zig `//!` / `///`
-doc comments (`zig build-lib -femit-docs` -> `/api/zig/<lib>/`; doc helpers
-live in `just/docs.just`).
+Reference shelf for `bsikar/ra8-firmware` (pure-Zig bare-metal firmware for
+Renesas RA microcontrollers). Every first-party library is documented inline
+with Zig `//!` / `///` doc comments (`zig build-lib -femit-docs` ->
+`/api/zig/<lib>/`; doc helpers live in `just/docs.just`).
 
-## Where to Start
-
-- **New to the tree:** [`ARCHITECTURE.md`](ARCHITECTURE.md) ->
-  [`MODULES.md`](MODULES.md) -> [`RING_AND_WORLD.md`](RING_AND_WORLD.md)
-- **Machine setup:** [`TOOLCHAIN.md`](TOOLCHAIN.md),
-  [`PYTHON_ENVIRONMENTS.md`](PYTHON_ENVIRONMENTS.md), [`IDE.md`](IDE.md)
-- **Board bring-up & debugging:** [`HARDWARE_BRINGUP.md`](HARDWARE_BRINGUP.md),
-  [`DEBUG.md`](DEBUG.md)
-- **Changing shipping code:** [`STYLE_GUIDE.md`](STYLE_GUIDE.md),
-  [`STACK_USAGE.md`](STACK_USAGE.md), [`ZIG_ABI.md`](ZIG_ABI.md)
+New to the tree? Read `ARCHITECTURE.md` -> `MODULES.md` -> `RING_AND_WORLD.md`
+for system layout, `TOOLCHAIN.md` for machine setup, `DEBUG.md` for bring-up,
+and `STYLE_GUIDE.md` before changing shipping code.
 
 ## Architecture and Platform
 
@@ -40,7 +32,7 @@ live in `just/docs.just`).
 - [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md) -- EPUB supported subset and degradation contract
 - [`AUDIO_CONFORMANCE.md`](AUDIO_CONFORMANCE.md) -- pure-Zig `fw_audio` codecs, DSP, `AudioSink` ABI, and HIL plan
 - [`STACK_CONFORMANCE.md`](STACK_CONFORMANCE.md) -- fuzzing, TLS/crypto, TCP/IP, USB, BLE, RTOS, and flash hardening matrix
-- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format overview (`JOF`, `RBKC`, `NPU1`, `ROT1`, `NSR1`, `RA8A`, `TRN1`, `TMNT`, `RAD1`)
+- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`JOF`, `RBKC`, `NPU1`, `ROT1`, `NSR1`, `RA8A`, `TRN1`, `TMNT`, `RAD1`)
 
 ## Style, Tooling, and Policies
 
@@ -66,6 +58,5 @@ live in `just/docs.just`).
 - [`SOUP/`](SOUP/README.md) -- third-party SOUP qualification records
 - [`reference/`](reference/README.md) -- committed datasheets, Hardware User's Manuals, and generated `CHAPTER_MAP.md`
 - [`diagrams/`](diagrams/) -- pure-Zig architectural and subsystem blueprint SVGs
-- [`formats/`](formats/BINARY_FORMATS.md) -- first-party binary wire specifications
 - [`pinouts/`](pinouts/README.md) -- generated RA8D2/RA8P1 pinout matrices
 - [`sbom/`](sbom/patches/README.md) -- CycloneDX SBOM and patch registry

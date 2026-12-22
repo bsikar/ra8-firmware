@@ -1,19 +1,19 @@
 # examples/
 
-Per-library demos that double as the hardware-in-the-loop vehicles. Every app
-keeps pure-Zig implementation files under `src/` and build,
-manifest, linker, documentation, and asset files at the app root. The vector
-table, boot code and linker script come from the board layer unless the app
-overrides them. From the repository root, use
-`just apps::build <appname>` to build one, `just apps::example::list` to list
-them, and `just apps::emulator::run <appname>` to boot one without a board.
+Per-library demos that double as hardware-in-the-loop vehicles. Every app keeps
+pure-Zig sources under `src/` and its manifest (`app.zon`), optional linker
+override, docs, and assets at the app root; boot code and linker scripts default
+to the board layer. From the repo root, use `just apps::example::list`,
+`just apps::build <appname>`, and `just apps::emulator::run <appname>`.
 
-Directories sort apps by **what it takes to verify them**, not by subject:
+Directories group apps by target board and verification status:
 
-| Tier | |
-|---|---|
-| [`ek_ra8d2/`](ek_ra8d2/README.md) | Everything that runs on a stock EK-RA8D2, split again by hardware sign-off status. |
-| [`ra8p1_foundation/`](ra8p1_foundation/) | The RA8P1 target: a blink bring-up plus the Ethos-U NPU trio (`npu_smoke`, `npu_vela`, `npu_infer`). |
+| Tier | Scope |
+| :--- | :--- |
+| [`ek_ra8d2/`](ek_ra8d2/README.md) | Stock EK-RA8D2 apps, split by hardware sign-off status (`hw_validated/`, `hw_pending/`, `hil_needs_revalidation/`). |
+| [`fpb_ra8e1/`](fpb_ra8e1/) | FPB-RA8E1 (Cortex-M85) bring-up and HIL examples. |
+| [`fpb_ra4t1/`](fpb_ra4t1/) | FPB-RA4T1 (Cortex-M33) bring-up and HIL examples. |
+| [`ra8p1_foundation/`](ra8p1_foundation/README.md) | Emulated RA8P1 bring-up, dual-core IPC, and Ethos-U55 NPU / MVE examples. |
 
-A tier is a `git mv` away: discovery is the filesystem, and an app's build-target
-name does not change when it moves.
+Discovery is filesystem-driven: moving an app across tiers is a `git mv` and
+does not change its build-target name.
