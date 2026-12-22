@@ -71,8 +71,7 @@ fn setChecksum3Of(file_off: usize) u32 {
 }
 
 fn maybeDumpImage(tag: []const u8, base_lba: u64) void {
-    const base_ptr = c.getenv("RA8_FS603_DUMP");
-    if (base_ptr == null) return;
+    const base_ptr = c.getenv("RA8_FS603_DUMP") orelse return;
     const base = std.mem.span(base_ptr);
     var path_buf: [k_rn_path_cap]u8 = undefined;
     const path = std.fmt.bufPrint(&path_buf, "{s}.{s}\x00", .{ base, tag }) catch return;

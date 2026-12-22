@@ -85,8 +85,8 @@ fn fknFree() void {
 }
 
 fn fknDumpImage(tag: []const u8) void {
-    const dir_ptr = c.getenv("RA8_EXFAT_DUMP_DIR");
-    if (dir_ptr == null or s_disk.bytes == null) return;
+    const dir_ptr = c.getenv("RA8_EXFAT_DUMP_DIR") orelse return;
+    if (s_disk.bytes == null) return;
     const dir = std.mem.span(dir_ptr);
     var path_buf: [k_fkn_dump_path_cap]u8 = undefined;
     const path = std.fmt.bufPrint(&path_buf, "{s}/{s}.img\x00", .{ dir, tag }) catch return;
