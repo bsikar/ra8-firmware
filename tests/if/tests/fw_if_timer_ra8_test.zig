@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("core_if_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_ch: u32 = 7;
 const k_test_ch_other: u32 = 3;

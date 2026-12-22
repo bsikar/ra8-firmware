@@ -35,8 +35,8 @@ and `tools/` uses the same layout:
 - Package roots hold `build.zig`, `build.zig.zon`, `app.zon`, linker scripts,
   documentation, and assets -- not stray source files.
 - Consolidated platform packages live under `libs/`:
-  - `libs/ra8_soc/` -- RA8 SoC register definitions (`src/*.zig`) and shared
-    Cortex-M85 boot code (`boot/*.zig`).
+  - `libs/ra8_hal/` -- RA8 HAL drivers, SoC register definitions (`src/regs/*.zig`),
+    external chip defs (`src/ext/*.zig`), and shared Cortex-M85 boot code (`src/boot/*.zig`).
   - `libs/fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
     exception handling).
   - `libs/ra8_posix/` -- host-side POSIX filesystem and stream adapters.
@@ -117,7 +117,7 @@ tail below the first `test` block must be non-`pub`. Do not keep dead flat
   by hardware/linker/ISR/TrustZone ABI boundaries or cross-unit C ABI seams
   (see [`docs/ZIG_ABI.md`](ZIG_ABI.md)). Internal Zig packages compose directly
   via `@import`.
-- Access hardware registers through `libs/ra8_soc/` accessors and volatile MMIO
+- Access hardware registers through `libs/ra8_hal/src/regs/` (`ra8_regs`) accessors and volatile MMIO
   helpers so host unit tests can intercept MMIO via
   `tests/mocks/src/ra8_fake_mmap.zig` and `tests/mocks/src/ra8_fake_mmio.zig`.
 
@@ -126,7 +126,7 @@ tail below the first `test` block must be non-`pub`. Do not keep dead flat
 - **Hosted tools and tests (`tools/`, `tests/`):** Standard Zig `pub fn main(...)`
   or `test "..."` blocks.
 - **Freestanding firmware (`examples/`, `apps/board/`):** Bare-metal entry
-  reached from `Reset_Handler` in `libs/ra8_soc/boot/vector_table.zig` (which
+  reached from `Reset_Handler` in `libs/ra8_hal/src/boot/vector_table.zig` (which
   invokes `SystemInit`, copies `.data`, zeroes `.bss`, and calls `main`).
 
 ## HUM citations

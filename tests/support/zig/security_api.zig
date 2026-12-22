@@ -6,7 +6,7 @@
 //! replacing per-suite `translate-c` header imports without altering test behavior.
 
 const common = @import("host_common_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- fw_core.err (via host_common_api) ----------------------------------
 pub const ra8_err_t = common.ra8_err_t;

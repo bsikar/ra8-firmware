@@ -9,7 +9,7 @@ Third-party libraries are pinned packages in `build.zig.zon` and are documented 
 
 ## In-tree Zig module composition
 
-All first-party Zig packages (`libs/ra8_soc`, `libs/fw_arch_armv8m`, `libs/ra8_posix`,
+All first-party Zig packages (`libs/fw_arch_armv8m`, `libs/ra8_posix`,
 `libs/ra8_*`, `libs/fw_*`, `libs/if*`, `apps/shared_libs/*`) live strictly in-tree
 inside `bsikar/ra8-firmware` (0 first-party `.c`/`.h` files), wired by path
 dependencies in `build.zig.zon` and consumed via direct Zig `@import`s (with
@@ -34,12 +34,12 @@ The hand-written hardware abstraction layer for the RA8D2 on-chip
 peripherals: the serial buses, the timers and PWM, analog in and out,
 the interrupt and event fabric, DMA, external memory, networking,
 display and camera, USB, crypto and the watchdogs -- one driver per
-peripheral, over `libs/ra8_soc/src/*.zig` register definitions written
+peripheral, over `libs/ra8_hal/src/regs/*.zig` register definitions written
 from the HUM. Every driver returns `ra8_err_t` and is unit-tested against
 `tests/mocks/src/ra8_fake_mmap.zig`, which presents the MCU peripheral
 address space as host-side RAM.
 
-* Modules: `libs/ra8_hal/src/ra8_hal.zig` and `libs/ra8_soc/src/root.zig`
+* Modules: `libs/ra8_hal/src/ra8_hal.zig` and `libs/ra8_hal/src/regs/root.zig` (`ra8_regs`)
 * Main entry points: per-peripheral `ra8_<periph>_init()` /
   `_open()` / `_deinit()`.
 

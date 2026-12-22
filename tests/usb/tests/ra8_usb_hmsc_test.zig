@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_t_csw_sig_b0: u8 = 0x55;
 const k_t_csw_sig_b1: u8 = 0x53;

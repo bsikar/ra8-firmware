@@ -12,7 +12,7 @@
 const std = @import("std");
 const common = @import("host_common_api");
 const support = @import("support_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 pub const max_align_t = u128;
 
@@ -301,7 +301,7 @@ pub extern fn fw_tls_verify_hash(key: psa_key_id_t, alg: psa_algorithm_t, hash: 
 pub extern fn fw_tls_aead_encrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, plaintext: [*]const u8, plaintext_length: usize, ciphertext: [*]u8, ciphertext_size: usize, ciphertext_length: *usize) callconv(.c) psa_status_t;
 pub extern fn fw_tls_aead_decrypt(key: psa_key_id_t, alg: psa_algorithm_t, nonce: [*]const u8, nonce_length: usize, additional_data: ?[*]const u8, additional_data_length: usize, ciphertext: [*]const u8, ciphertext_length: usize, plaintext: [*]u8, plaintext_size: usize, plaintext_length: *usize) callconv(.c) psa_status_t;
 
-// ---- NPU registers (soc_ra8.npu) & HAL/loader/blob -------------------------
+// ---- NPU registers (ra8_regs.npu) & HAL/loader/blob -------------------------
 pub const k_ra8_mem_mram_base: u32 = 0x0200_0000;
 pub const k_ra8_mem_ospi_cs0_base: u32 = 0x8000_0000;
 pub const k_ra8_mem_ospi_cs1_base: u32 = 0x9000_0000;

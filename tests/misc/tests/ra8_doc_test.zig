@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const hal = @import("ra8_hal");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_doc_probe_docr: u8 = 0xFF;
 const k_doc_probe_dodir: u16 = 0xAAAA;

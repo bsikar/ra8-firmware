@@ -8,9 +8,9 @@ How the firmware is put together, from reset vector to `main()`.
 graph TD
     APP["application main()<br/>an examples/ app or an apps/ product"]
     DRV["peripheral drivers<br/>libs/ra8_hal/src/ -- one per on-chip peripheral<br/>(timers, serial, analog, storage, graphics, DMA, ...)"]
-    REG["SoC register package<br/>libs/ra8_soc/src/*.zig -- hand-written from the HUM"]
+    REG["SoC register module (ra8_regs)<br/>libs/ra8_hal/src/regs/*.zig -- hand-written from the HUM"]
     CORE["fw_core<br/>err, check, log, time, pin validator, register guards,<br/>error handler, exception, infrastructure"]
-    BOOT["boot<br/>libs/ra8_soc/boot/ + libs/ra8_board_*/ld/"]
+    BOOT["boot<br/>libs/ra8_hal/src/boot/ + libs/ra8_board_*/ld/"]
     HW["Renesas R7KA8D2KFLCAC"]
 
     APP --> DRV
@@ -22,7 +22,7 @@ graph TD
 
 `fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
-A driver builds on `libs/ra8_soc/` register definitions plus `fw_core`'s utilities -- error codes, the
+A driver builds on `libs/ra8_hal/src/regs/` (`ra8_regs`) register definitions plus `fw_core`'s utilities -- error codes, the
 pin validator, logging, IRQ-masked critical sections.
 
 ## How it runs
@@ -44,9 +44,10 @@ apps/board/stand_alone/<product>/ a proving product, structured as its own repo
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-libs/ra8_soc/                           canonical pure-Zig SoC register package (`soc_ra8`) + boot substrate
-  libs/ra8_soc/src/*.zig
-  libs/ra8_soc/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
+libs/ra8_hal/                           RA8 HAL drivers, SoC register module (`ra8_regs`), external chip defs, and boot substrate
+  libs/ra8_hal/src/regs/*.zig
+  libs/ra8_hal/src/ext/{fuelgauge_max17048,touch_gt911}.zig
+  libs/ra8_hal/src/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
 
 libs/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
 libs/ra8_posix/                         host-side POSIX stream and filesystem adapters
@@ -94,8 +95,8 @@ Adding an app is dropping the directory in; the next `just build_all` finds it.
 
 ```mermaid
 graph TD
-    RST["Reset_Handler<br/>libs/ra8_soc/boot/vector_table.zig"]
-    SI["SystemInit -- libs/ra8_soc/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
+    RST["Reset_Handler<br/>libs/ra8_hal/src/boot/vector_table.zig"]
+    SI["SystemInit -- libs/ra8_hal/src/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
     CPY["copy .data from its MRAM load address to SRAM, zero .bss"]
     MAIN["main()<br/>ra8_infrastructure_init -- log backend, pin validator<br/>ra8_cgc_init -- PLL to CPUCLK0 at ~1 GHz<br/>ra8_time_init -- SysTick at 1 kHz<br/>application loop"]
 

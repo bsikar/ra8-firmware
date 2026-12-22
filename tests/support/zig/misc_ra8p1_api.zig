@@ -6,7 +6,7 @@
 //! `ra8p1_test_board_*` prefixed symbols stay cleanly isolated.
 
 const common = @import("host_common_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const ra8_err_t = common.ra8_err_t;

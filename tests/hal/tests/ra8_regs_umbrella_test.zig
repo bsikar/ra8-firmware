@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the RA8D2 register umbrella package (`ra8_soc`).
+//! Unit tests for the RA8D2 register umbrella package (`ra8_regs`).
 
 const std = @import("std");
 const c = @import("hal_part2_api");

@@ -3,13 +3,13 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Pure-Zig host-test compatibility surface for `tests/graphics/tests/*.zig`.
-//! Replaces per-suite `translate-c` header shims with direct `soc_ra8`,
+//! Replaces per-suite `translate-c` header shims with direct `ra8_regs`,
 //! `host_common_api`, `fw_epub`, `fw_reflow`, and C-ABI `extern` declarations
 //! verified against the C headers and Zig `export fn` implementations.
 
 const std = @import("std");
 const common = @import("host_common_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const fw_epub = @import("fw_epub");
 const fw_reflow = @import("fw_reflow");
 
@@ -110,7 +110,7 @@ pub const s_ra8_panel_ek_ra8d2_timing: ra8_glcdc_timing_t = .{
     .v_sync = 3,
 };
 
-// ---- SoC DRW registers & HAL (`soc_ra8.drw`, `ra8_drw.h`) ------------------
+// ---- SoC DRW registers & HAL (`ra8_regs.drw`, `ra8_drw.h`) ------------------
 pub const ra8_drw_off_t = soc.drw.ra8_drw_off_t;
 pub const k_ra8_drw_off_color1 = soc.drw.k_ra8_drw_off_color1;
 pub const k_ra8_drw_off_lustart = soc.drw.k_ra8_drw_off_lustart;
@@ -139,7 +139,7 @@ pub const ra8_drw_rect_t = extern struct {
 pub extern fn ra8_drw_init(cfg: [*c]const ra8_drw_config_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_drw_fill_rect(rect: [*c]const ra8_drw_rect_t) callconv(.c) ra8_err_t;
 
-// ---- SoC SPI registers, HAL, and IO bus (`soc_ra8.spi`, `ra8_spi.h`) -------
+// ---- SoC SPI registers, HAL, and IO bus (`ra8_regs.spi`, `ra8_spi.h`) -------
 pub const r_spi_regs_t = soc.spi.r_spi_regs_t;
 pub const k_ra8_spsr_mask_sprf = soc.spi.k_ra8_spsr_mask_sprf;
 pub const k_ra8_spsr_mask_sptef = soc.spi.k_ra8_spsr_mask_sptef;
@@ -261,7 +261,7 @@ pub extern fn ra8_touch_test_decode(
     got_count: [*c]u8,
 ) callconv(.c) ra8_err_t;
 
-// ---- SoC VIN registers (`soc_ra8.vin`) -------------------------------------
+// ---- SoC VIN registers (`ra8_regs.vin`) -------------------------------------
 pub const ra8_vin_reg32 = soc.vin.ra8_vin_reg32;
 pub const k_ra8_vin_clp_default = soc.vin.k_ra8_vin_clp_default;
 pub const k_ra8_vin_csce1_round = soc.vin.k_ra8_vin_csce1_round;

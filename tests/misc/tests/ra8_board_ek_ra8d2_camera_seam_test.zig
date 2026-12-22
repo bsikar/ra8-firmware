@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_seam_pclkb_hz: u32 = 50000000;
 const k_seam_reg_hi: u8 = 0x30;

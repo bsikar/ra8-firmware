@@ -14,7 +14,7 @@ const builtin = @import("builtin");
 const std = @import("std");
 const common = @import("host_common_api");
 const support = @import("support_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const fw_epub = @import("fw_epub");
 const fw_comic = @import("fw_comic");
 

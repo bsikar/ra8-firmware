@@ -11,7 +11,7 @@ const std = @import("std");
 const c = @import("misc_part1_api");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_cs_oscsf_all_ready: u8 = 0xFF;
 const k_cs_csr_all_set: u32 = 0xFFFFFFFF;

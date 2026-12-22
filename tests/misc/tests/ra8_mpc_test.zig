@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_periph_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const hal_mpc = @import("ra8_hal_ext").mpc(c);
 
 const k_t_pfs_all_ones: u32 = 0xFFFF_FFFF;

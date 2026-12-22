@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_periph_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_ssie_src_words: usize = 40;
 const k_ssie_io_lit_xaa00: u32 = 0xAA00;

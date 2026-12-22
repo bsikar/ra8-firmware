@@ -6,11 +6,11 @@
 //!
 //! Re-exports common error codes and host fake seams from
 //! `hal_mocks_api`, peripheral register types/constants/accessors
-//! directly from `soc_ra8`, and verified C ABI declarations matching both
+//! directly from `ra8_regs`, and verified C ABI declarations matching both
 //! `libs/*/inc/*.h` and the production Zig `export fn` implementations.
 
 const common = @import("hal_mocks_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -122,7 +122,7 @@ pub const k_ra8_level_high = common.k_ra8_level_high;
 
 pub const k_ra8_board_sdram_base = common.k_ra8_board_sdram_base;
 
-// ---- Re-exports from soc_ra8 -----------------------------------------------
+// ---- Re-exports from ra8_regs -----------------------------------------------
 pub const ra8_canfd = soc.canfd.ra8_canfd;
 pub const ra8_ctms_mode_t = soc.canfd.ra8_ctms_mode_t;
 pub const k_ra8_ctms_self_test_1 = soc.canfd.k_ra8_ctms_self_test_1;

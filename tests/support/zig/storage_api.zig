@@ -7,7 +7,7 @@
 
 const std = @import("std");
 const common = @import("host_common_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- libc & C runtime helpers ----------------------------------------------
 pub const FILE = opaque {};
@@ -108,7 +108,7 @@ pub const k_ra8_mstp_usbhs = common.k_ra8_mstp_usbhs;
 pub const ra8_log_byte_sink_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;
 
-// ---- SoC registers, constants, and inline accessors (`soc_ra8`) ------------
+// ---- SoC registers, constants, and inline accessors (`ra8_regs`) ------------
 pub const ra8_port_t = soc.common.ra8_port_t;
 pub const ra8_pin_t = soc.common.ra8_pin_t;
 pub const ra8_port_pin_t = soc.common.ra8_port_pin_t;

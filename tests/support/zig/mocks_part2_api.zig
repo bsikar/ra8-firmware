@@ -6,14 +6,14 @@
 //! tests in `tests/zig_host/mocks_tests_part2.zig` (`RA8FW-1851`).
 //!
 //! Re-exports shared primitives from `hal_mocks_api`, peripheral
-//! register structs/constants/accessors directly from `soc_ra8`, and verified
+//! register structs/constants/accessors directly from `ra8_regs`, and verified
 //! C-ABI structs, enum constants, and `extern fn` bindings for the `fw_*`,
 //! `ra8_io`, `ra8_board_ek_ra8d2`, `ra8_mpu`, `ra8_nsc`, `ra8_scb`,
 //! `ra8_usb_pal`, and `ra8_hal` drivers exercised by part 2.
 
 const std = @import("std");
 pub const common = @import("hal_mocks_api");
-pub const soc = @import("soc_ra8");
+pub const soc = @import("ra8_regs");
 
 // ============================================================================
 // Re-exports from hal_mocks_api
@@ -324,7 +324,7 @@ pub const k_ra8_core_dcb_base_addr = common.k_ra8_core_dcb_base_addr;
 pub const k_ra8_core_scs_ns_base_addr = common.k_ra8_core_scs_ns_base_addr;
 pub const k_ra8_core_scb_ns_base_addr = common.k_ra8_core_scb_ns_base_addr;
 
-// Re-exports from soc_ra8 (register structs, bit masks, accessors)
+// Re-exports from ra8_regs (register structs, bit masks, accessors)
 
 // ---- soc.cgc ---------------------------------------------------------------
 pub const ra8_plodiv_t = soc.cgc.ra8_plodiv_t;

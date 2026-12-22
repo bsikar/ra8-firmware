@@ -11,7 +11,7 @@
 
 const common = @import("hal_mocks_api");
 const hal_part1_api = @import("hal_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- Common re-exports (hal_mocks_api) ---------------------------
 pub const k_ra8_board_mram_base = common.k_ra8_board_mram_base;
@@ -76,7 +76,7 @@ pub const ra8_time_init = common.ra8_time_init;
 pub const ra8_time_ms = common.ra8_time_ms;
 pub const ra8_time_on_tick = common.ra8_time_on_tick;
 
-// ---- SoC peripheral register re-exports (soc_ra8) --------------------------
+// ---- SoC peripheral register re-exports (ra8_regs) --------------------------
 
 // soc.acmphs
 pub const k_ra8_acmphs0_base_addr = soc.acmphs.k_ra8_acmphs0_base_addr;

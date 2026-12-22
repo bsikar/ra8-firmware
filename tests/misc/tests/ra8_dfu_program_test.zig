@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const dfu_boot = @import("ra8_dfu_boot");
 const fw_bundle = @import("fw_bundle");
 const ra8_upd_pl = @import("fw_update_pipeline");

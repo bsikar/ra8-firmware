@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_bt_oscsf_all_ready: u8 = 0xFF;
 const k_bt_points_over_cap: u8 = @as(u8, c.k_ra8_touch_max_points) + 1;

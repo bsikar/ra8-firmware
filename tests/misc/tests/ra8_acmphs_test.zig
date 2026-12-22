@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_acmphs_probe_cmpctl: u8 = 0xFF;
 const k_ra8_acmphs_test_ch_first: u8 = 0;

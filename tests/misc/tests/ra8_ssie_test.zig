@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_periph_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_ssie_cfg_tx_threshold: u8 = 7;
 const k_ssie_cfg_tx_threshold2: u8 = 0x40;

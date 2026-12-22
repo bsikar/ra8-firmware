@@ -193,7 +193,7 @@ path uses to terminate the wait, so the poll exhausts its budget and the
 init returns a hardware-init failure.
 
 The deeper problem is that the CTRL/STATUS layout in
-`libs/ra8_soc/src/rsip.zig` is **not documented in the RA8D2 HUM**. It was
+`libs/ra8_hal/src/regs/rsip.zig` is **not documented in the RA8D2 HUM**. It was
 inferred for the host test path and has never been validated against
 silicon. Anything built on it is a hypothesis, not a driver -- see
 [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) for what a real bring-up would

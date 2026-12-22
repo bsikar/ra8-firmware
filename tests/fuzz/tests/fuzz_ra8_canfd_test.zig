@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("fuzz_bench_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const fuzz_common = @import("fuzz_common.zig");
 
 const max_input: usize = 1024;

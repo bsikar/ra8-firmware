@@ -7,7 +7,7 @@ const std = @import("std");
 const c = @import("misc_part1_api");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 fn resetState() void {
     c.ra8_fake_mmap_reset();

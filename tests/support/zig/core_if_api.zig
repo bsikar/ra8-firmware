@@ -8,7 +8,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const common = @import("hal_mocks_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 // ---- Re-exports from hal_mocks_api -------------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -125,7 +125,7 @@ pub const k_ra8p1_board_cap_m85_dtcm_bytes: u32 = 0x0002_0000;
 pub const k_ra8p1_board_cap_m33_ctcm_bytes: u32 = 0x0001_0000;
 pub const k_ra8p1_board_cap_m33_stcm_bytes: u32 = 0x0001_0000;
 
-// ---- soc_ra8 vreg ----------------------------------------------------------
+// ---- ra8_regs vreg ---------------------------------------------------------
 pub const k_ra8_vreg_dcdc_step_fast_on = soc.vreg.k_ra8_vreg_dcdc_step_fast_on;
 pub const k_ra8_vreg_mask_dcdcon = soc.vreg.k_ra8_vreg_mask_dcdcon;
 pub const k_ra8_vreg_mask_fst = soc.vreg.k_ra8_vreg_mask_fst;

@@ -7,7 +7,7 @@ const std = @import("std");
 const c = @import("misc_part1_api");
 const board = @import("ra8_board_ek_ra8d2");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_period: u32 = 999;
 const k_test_ch1_bit: u32 = 0x00000002;

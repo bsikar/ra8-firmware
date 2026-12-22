@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_eth_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
 fn internalPrep() void {

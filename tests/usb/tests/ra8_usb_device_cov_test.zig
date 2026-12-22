@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("usb_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_usb_speed_bogus: u8 = 9;
 const k_test_usb_seed_word: u16 = 0xFFFF;

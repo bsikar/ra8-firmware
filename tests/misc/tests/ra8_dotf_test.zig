@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const hal = @import("ra8_hal");
 
 const k_dotf_stamp_reg00: u32 = 0xFFFFFFFF;

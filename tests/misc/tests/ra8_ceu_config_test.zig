@@ -6,7 +6,7 @@
 const std = @import("std");
 const c = @import("misc_part1_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_ceu_probe_cdssr_small: u32 = 0x200;
 const k_ceu_probe_cdssr_wide: u32 = 0xCAFE0000;

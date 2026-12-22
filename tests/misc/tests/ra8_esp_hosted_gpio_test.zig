@@ -9,7 +9,7 @@
 const std = @import("std");
 const c = @import("misc_esp_api");
 const fw_core = @import("fw_core");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_gpio_test_level_rows: usize = 8;
 const k_gpio_test_bad_port: u8 = 15;

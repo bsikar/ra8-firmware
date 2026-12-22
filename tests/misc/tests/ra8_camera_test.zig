@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_part1_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 const cam = @import("fw_camera");
 const cam_io = @import("fw_camera_io");
 

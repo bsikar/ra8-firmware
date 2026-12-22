@@ -5,7 +5,7 @@
 
 const std = @import("std");
 const c = @import("misc_periph_api");
-const soc = @import("soc_ra8");
+const soc = @import("ra8_regs");
 
 const k_test_riic_ch: u8 = 0;
 const k_test_riic_ch_oor: u8 = 3;
