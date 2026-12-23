@@ -58,7 +58,7 @@ const k_c6_wire_label = [k_c6_wire_count + 1][*:0]const u8{
     "none",
 };
 
-pub export fn c6_probe_sideband_init() callconv(.c) u16 {
+pub fn c6_probe_sideband_init() callconv(.c) u16 {
     const pins = hal.abi.ra8_pin_interface_default();
     for (k_c6_sideband_pin) |p| {
         const err = pins.input_init(pins.ctx, p, k_ra8_pull_none);
@@ -67,7 +67,7 @@ pub export fn c6_probe_sideband_init() callconv(.c) u16 {
     return k_ra8_ok;
 }
 
-pub export fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c) void {
+pub fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c) void {
     const out = out_opt orelse return;
     const pins = hal.abi.ra8_pin_interface_default();
     for (k_c6_sideband_pin, 0..) |p, i| {
@@ -77,12 +77,12 @@ pub export fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c)
     }
 }
 
-pub export fn c6_probe_sideband_name(idx: u8) callconv(.c) [*:0]const u8 {
+pub fn c6_probe_sideband_name(idx: u8) callconv(.c) [*:0]const u8 {
     const safe: usize = if (idx < k_c6_sb_count) idx else k_c6_sb_count;
     return k_c6_sideband_label[safe];
 }
 
-pub export fn c6_probe_print_sideband(label: [*:0]const u8, s_opt: ?*const C6SidebandSample) callconv(.c) void {
+pub fn c6_probe_print_sideband(label: [*:0]const u8, s_opt: ?*const C6SidebandSample) callconv(.c) void {
     const s = s_opt orelse return;
     con.c6_probe_puts(label);
     for (0..k_c6_sb_count) |i| {
@@ -94,7 +94,7 @@ pub export fn c6_probe_print_sideband(label: [*:0]const u8, s_opt: ?*const C6Sid
     con.c6_probe_puts("\r\n");
 }
 
-pub export fn c6_probe_vote(
+pub fn c6_probe_vote(
     pre_opt: ?*const C6SidebandSample,
     mid_opt: ?*const C6SidebandSample,
     post_opt: ?*const C6SidebandSample,
@@ -112,7 +112,7 @@ pub export fn c6_probe_vote(
     }
 }
 
-pub export fn c6_probe_best(votes_opt: ?[*]const u32, ignore: u8, min_votes: u32) callconv(.c) u8 {
+pub fn c6_probe_best(votes_opt: ?[*]const u32, ignore: u8, min_votes: u32) callconv(.c) u8 {
     const votes = votes_opt orelse return @intCast(k_c6_sb_count);
     if (min_votes == 0) return @intCast(k_c6_sb_count);
     var best: u8 = @intCast(k_c6_sb_count);
@@ -152,7 +152,7 @@ fn internalPullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
     return err;
 }
 
-pub export fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
+pub fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
     const st = st_opt orelse return k_ra8_err_null_ptr;
     const pins = hal.abi.ra8_pin_interface_default();
     for (0..k_c6_sb_count) |i| {
@@ -172,7 +172,7 @@ pub export fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
     return k_ra8_ok;
 }
 
-pub export fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callconv(.c) u8 {
+pub fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callconv(.c) u8 {
     const st = st_opt orelse return @intCast(k_c6_sb_count);
     if (st.pull_samples == 0) return @intCast(k_c6_sb_count);
     var found: u8 = @intCast(k_c6_sb_count);
@@ -185,7 +185,7 @@ pub export fn c6_probe_sunk_pin(st_opt: ?*const C6ProbeStats, ignore: u8) callco
     return if (sunk == 1) found else @intCast(k_c6_sb_count);
 }
 
-pub export fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, dr_opt: ?*u8) callconv(.c) void {
+pub fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, dr_opt: ?*u8) callconv(.c) void {
     const st = st_opt orelse return;
     const hs_idx = hs_opt orelse return;
     const dr_idx = dr_opt orelse return;
@@ -215,14 +215,14 @@ fn internalKickNet(pins: *const Ra8PinInterface, pin: u16, level: u8, out_level:
     return pins.release(pins.ctx, pin);
 }
 
-pub export fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
+pub fn c6_probe_wire_kind(after_high: u8, after_low: u8) callconv(.c) u8 {
     if (after_high != 0 and after_low == 0) return k_c6_wire_floating;
     if (after_high == 0 and after_low == 0) return k_c6_wire_low_side;
     if (after_high != 0 and after_low != 0) return k_c6_wire_high_side;
     return k_c6_wire_odd;
 }
 
-pub export fn c6_probe_wire_test() callconv(.c) void {
+pub fn c6_probe_wire_test() callconv(.c) void {
     const k_kind_name = [_][*:0]const u8{
         "floating(no termination)",
         "low-side(pull-down or driven low)",
@@ -281,7 +281,7 @@ fn internalCsTry(idx: usize, st: *C6ProbeStats) bool {
     return answered;
 }
 
-pub export fn c6_probe_cs_hunt(st_opt: ?*C6ProbeStats) callconv(.c) u8 {
+pub fn c6_probe_cs_hunt(st_opt: ?*C6ProbeStats) callconv(.c) u8 {
     const st = st_opt orelse return @intCast(k_c6_wire_count);
     var found: u8 = @intCast(k_c6_wire_count);
     for (0..k_c6_wire_count) |i| {

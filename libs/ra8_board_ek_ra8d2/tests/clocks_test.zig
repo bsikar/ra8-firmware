@@ -8,10 +8,10 @@
 const std = @import("std");
 const clocks = @import("clocks");
 
-var cgc_result: u32 = 0;
+var cgc_result: u16 = 0;
 var cgc_calls: usize = 0;
 
-export fn ra8_cgc_init() u32 {
+export fn ra8_cgc_init() u16 {
     cgc_calls += 1;
     return cgc_result;
 }

@@ -33,7 +33,7 @@ fn resolvePoints(requested: u8) ?u8 {
 /// on. Eight copies of this block used to pass a hardcoded 60 MHz while the
 /// CGC tree publishes 125 MHz, so none of them reached the 400 kHz they asked
 /// for.
-fn busInit() u32 {
+fn busInit() u16 {
     var pclka_hz: u32 = 0;
     const clk_err = hal.ra8_cgc_get_clock_hz(vocab.ClockId.pclka, &pclka_hz);
     if (clk_err != Err.ok) return clk_err;
@@ -50,7 +50,7 @@ fn busInit() u32 {
 ///
 /// Both halves live in `ra8_io`, which an app is free not to link, so both
 /// are weak and an app without them gets a refusal instead of a link failure.
-fn bindBus(out: *hal.I2cBusOps) u32 {
+fn bindBus(out: *hal.I2cBusOps) u16 {
     const bind = hal.ra8_io_i2c_bus_bind_i3c orelse return Err.not_supported;
     const as_ops = hal.ra8_io_i2c_bus_as_ops orelse return Err.not_supported;
 
@@ -61,7 +61,7 @@ fn bindBus(out: *hal.I2cBusOps) u32 {
 }
 
 /// The four-call sequence eight applications used to write out by hand.
-pub fn open(cfg: *const Cfg) u32 {
+pub fn open(cfg: *const Cfg) u16 {
     const max_points = resolvePoints(cfg.max_points) orelse return Err.invalid_arg;
 
     const bus_err = busInit();

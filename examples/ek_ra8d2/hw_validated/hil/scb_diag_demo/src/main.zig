@@ -28,7 +28,7 @@ const ra8_delay_ms = core.time.delayMs;
 extern fn ra8_scb_trace_enable() callconv(.c) void;
 extern fn ra8_scb_trace_enabled() callconv(.c) bool;
 extern fn ra8_scb_get_vtor() callconv(.c) usize;
-extern fn ra8_scb_read_fault_status(out: *ra8_scb_fault_status_t) callconv(.c) ra8_err_t;
+extern fn ra8_scb_read_fault_status(out: *ra8_scb_fault_status_t) callconv(.c) i32;
 
 fn writeStr(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);

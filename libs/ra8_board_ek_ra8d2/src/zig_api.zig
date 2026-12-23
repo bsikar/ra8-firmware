@@ -33,10 +33,10 @@ pub const bringup = struct {
         pclka_hz: u32 = 0,
     };
 
-    extern fn ra8_board_bringup(cfg: ?*const Cfg, out: ?*Rates) callconv(.c) u32;
+    extern fn ra8_board_bringup(cfg: ?*const Cfg, out: ?*Rates) callconv(.c) u16;
 
     pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
-        return @truncate(ra8_board_bringup(cfg, out));
+        return ra8_board_bringup(cfg, out);
     }
 };
 
@@ -50,7 +50,7 @@ pub const clock = struct {
     };
 
     extern fn ra8_board_clock() callconv(.c) *const FwClock;
-    extern fn ra8_board_clocks_init(out_rates: ?*Rates) callconv(.c) u32;
+    extern fn ra8_board_clocks_init(out_rates: ?*Rates) callconv(.c) u16;
     extern fn ra8_board_clock_profile_count(kind: u8) callconv(.c) u8;
     extern fn ra8_board_clock_profile_bind(clk: ?*FwClock) callconv(.c) u16;
 
@@ -59,7 +59,7 @@ pub const clock = struct {
     }
 
     pub fn init(out_rates: ?*Rates) u16 {
-        return @truncate(ra8_board_clocks_init(out_rates));
+        return ra8_board_clocks_init(out_rates);
     }
 
     pub fn profileCount(kind: u8) u8 {
@@ -78,10 +78,10 @@ pub const info = struct {
         mcu: [*:0]const u8,
     };
 
-    extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u32;
+    extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u16;
 
     pub fn get(out: *BoardInfo) u16 {
-        return @truncate(ra8_board_get_info(out));
+        return ra8_board_get_info(out);
     }
 };
 
@@ -92,55 +92,55 @@ pub const shared_ram = struct {
         non_cacheable: bool = false,
     };
 
-    extern fn ra8_board_shared_ram(out: ?*SharedRam) callconv(.c) u32;
+    extern fn ra8_board_shared_ram(out: ?*SharedRam) callconv(.c) u16;
 
     pub fn get(out: *SharedRam) u16 {
-        return @truncate(ra8_board_shared_ram(out));
+        return ra8_board_shared_ram(out);
     }
 };
 
 pub const camera = struct {
-    extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u32;
-    extern fn ra8_board_camera_select_parallel() callconv(.c) u32;
-    extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u32;
-    extern fn ra8_board_camera_reset() callconv(.c) u32;
+    extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u16;
+    extern fn ra8_board_camera_select_parallel() callconv(.c) u16;
+    extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u16;
+    extern fn ra8_board_camera_reset() callconv(.c) u16;
     extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
-    extern fn ra8_board_camera_i2c_ops(out: ?*anyopaque) callconv(.c) u32;
-    extern fn ra8_board_camera_get_ceu_config(mode: u8, frame_bytes_max: u32, out_config: ?*anyopaque) callconv(.c) u32;
+    extern fn ra8_board_camera_i2c_ops(out: ?*anyopaque) callconv(.c) u16;
+    extern fn ra8_board_camera_get_ceu_config(mode: u8, frame_bytes_max: u32, out_config: ?*anyopaque) callconv(.c) u16;
 
     pub fn xclkStart(frequency_hz: u32) u16 {
-        return @truncate(ra8_board_camera_xclk_start(frequency_hz));
+        return ra8_board_camera_xclk_start(frequency_hz);
     }
     pub fn selectParallel() u16 {
-        return @truncate(ra8_board_camera_select_parallel());
+        return ra8_board_camera_select_parallel();
     }
     pub fn routeParallelPins() u16 {
-        return @truncate(ra8_board_camera_route_parallel_pins());
+        return ra8_board_camera_route_parallel_pins();
     }
     pub fn reset() u16 {
-        return @truncate(ra8_board_camera_reset());
+        return ra8_board_camera_reset();
     }
     pub fn delayMs(ctx: ?*anyopaque, milliseconds: u32) void {
         ra8_board_camera_delay_ms(ctx, milliseconds);
     }
     pub fn i2cOps(out: ?*anyopaque) u16 {
-        return @truncate(ra8_board_camera_i2c_ops(out));
+        return ra8_board_camera_i2c_ops(out);
     }
     pub fn getCeuConfig(mode: u8, frame_bytes_max: u32, out_config: ?*anyopaque) u16 {
-        return @truncate(ra8_board_camera_get_ceu_config(mode, frame_bytes_max, out_config));
+        return ra8_board_camera_get_ceu_config(mode, frame_bytes_max, out_config);
     }
 };
 
 pub const backdrop = struct {
-    extern fn ra8_board_panel_backdrop_begin(rgb888: u32) callconv(.c) u32;
-    extern fn ra8_board_panel_backdrop_set(rgb888: u32) callconv(.c) u32;
+    extern fn ra8_board_panel_backdrop_begin(rgb888: u32) callconv(.c) u16;
+    extern fn ra8_board_panel_backdrop_set(rgb888: u32) callconv(.c) u16;
 
     pub fn begin(rgb888: u32) u16 {
-        return @truncate(ra8_board_panel_backdrop_begin(rgb888));
+        return ra8_board_panel_backdrop_begin(rgb888);
     }
 
     pub fn set(rgb888: u32) u16 {
-        return @truncate(ra8_board_panel_backdrop_set(rgb888));
+        return ra8_board_panel_backdrop_set(rgb888);
     }
 };
 
@@ -152,25 +152,25 @@ pub const pdm = struct {
     pub const mic2: u8 = 1;
     pub const mic_count: u8 = 2;
 
-    extern fn ra8_board_pdm_mic_route() callconv(.c) u32;
-    extern fn ra8_board_pdm_mic_get_config(microphone: u8, out_config: ?*MicConfig) callconv(.c) u32;
+    extern fn ra8_board_pdm_mic_route() callconv(.c) u16;
+    extern fn ra8_board_pdm_mic_get_config(microphone: u8, out_config: ?*MicConfig) callconv(.c) u16;
 
     pub fn micRoute() u16 {
-        return @truncate(ra8_board_pdm_mic_route());
+        return ra8_board_pdm_mic_route();
     }
 
     pub fn micGetConfig(microphone: u8, out_config: ?*MicConfig) u16 {
-        return @truncate(ra8_board_pdm_mic_get_config(microphone, out_config));
+        return ra8_board_pdm_mic_get_config(microphone, out_config);
     }
 };
 
 pub const console_stream = struct {
     pub const IoStream = stream.IoStream;
 
-    extern fn ra8_board_console_stream(out: ?*IoStream) callconv(.c) u32;
+    extern fn ra8_board_console_stream(out: ?*IoStream) callconv(.c) u16;
 
     pub fn open(out: ?*IoStream) u16 {
-        return @truncate(ra8_board_console_stream(out));
+        return ra8_board_console_stream(out);
     }
 };
 
@@ -226,19 +226,19 @@ pub const internal = struct {
     pub const k_panel_pll_nmul: u16 = 48;
 
     extern fn priv_ra8_board_uart_console_is_up() callconv(.c) bool;
-    extern fn priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz: ?*u32) callconv(.c) u32;
-    extern fn priv_ra8_board_eth_etha_to_config() callconv(.c) u32;
+    extern fn priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz: ?*u32) callconv(.c) u16;
+    extern fn priv_ra8_board_eth_etha_to_config() callconv(.c) u16;
 
     pub fn uartConsoleIsUp() bool {
         return priv_ra8_board_uart_console_is_up();
     }
 
     pub fn ethEswmBringUp(out_eswclk_hz: ?*u32) u16 {
-        return @truncate(priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz));
+        return priv_ra8_board_eth_eswm_bring_up(out_eswclk_hz);
     }
 
     pub fn ethEthaToConfig() u16 {
-        return @truncate(priv_ra8_board_eth_etha_to_config());
+        return priv_ra8_board_eth_etha_to_config();
     }
 };
 
@@ -248,30 +248,30 @@ pub const leds = struct {
     pub const led3: u8 = 2;
     pub const count: u8 = 3;
 
-    extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u32;
-    extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    extern fn ra8_board_led_off(led: u8) callconv(.c) u32;
-    extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
+    extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u16;
+    extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
+    extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+    extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
+    extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
 
     pub fn pin(led: u8, out_pin: *u16) u16 {
-        return @truncate(ra8_board_led_pin(led, out_pin));
+        return ra8_board_led_pin(led, out_pin);
     }
 
     pub fn init(led: u8) u16 {
-        return @truncate(ra8_board_led_init(led));
+        return ra8_board_led_init(led);
     }
 
     pub fn on(led: u8) u16 {
-        return @truncate(ra8_board_led_on(led));
+        return ra8_board_led_on(led);
     }
 
     pub fn off(led: u8) u16 {
-        return @truncate(ra8_board_led_off(led));
+        return ra8_board_led_off(led);
     }
 
     pub fn toggle(led: u8) u16 {
-        return @truncate(ra8_board_led_toggle(led));
+        return ra8_board_led_toggle(led);
     }
 };
 
@@ -280,42 +280,42 @@ pub const switches = struct {
     pub const sw2: u8 = 1;
     pub const count: u8 = 2;
 
-    extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u32;
-    extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
-    extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u32;
-    extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u32;
+    extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u16;
+    extern fn ra8_board_sw_init(sw: u8) callconv(.c) u16;
+    extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u16;
+    extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
 
     pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
-        return @truncate(ra8_board_sw_attach_irq(sw, cb, ctx));
+        return ra8_board_sw_attach_irq(sw, cb, ctx);
     }
 
     pub fn pin(sw: u8, out_pin: *u16) u16 {
-        return @truncate(ra8_board_sw_pin(sw, out_pin));
+        return ra8_board_sw_pin(sw, out_pin);
     }
 
     pub fn init(sw: u8) u16 {
-        return @truncate(ra8_board_sw_init(sw));
+        return ra8_board_sw_init(sw);
     }
 
     pub fn read(sw: u8, out_pressed: *u8) u16 {
-        return @truncate(ra8_board_sw_read(sw, out_pressed));
+        return ra8_board_sw_read(sw, out_pressed);
     }
 };
 
 pub const panel = struct {
-    extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u32;
-    extern fn ra8_board_lcd_panel_power_on() callconv(.c) u32;
+    extern fn ra8_board_glcdc_init(fmt: u8) callconv(.c) u16;
+    extern fn ra8_board_lcd_panel_power_on() callconv(.c) u16;
     extern fn ra8_board_backlight_init(initial_on: bool) callconv(.c) u16;
-    extern fn ra8_board_backlight_set(on: bool) callconv(.c) u32;
+    extern fn ra8_board_backlight_set(on: bool) callconv(.c) u16;
     extern fn ra8_board_backlight_set_brightness(percent: u8) callconv(.c) u16;
-    extern fn ra8_board_mipi_dsi_init() callconv(.c) u32;
+    extern fn ra8_board_mipi_dsi_init() callconv(.c) u16;
 
     pub fn glcdcInit(fmt: u8) u16 {
-        return @truncate(ra8_board_glcdc_init(fmt));
+        return ra8_board_glcdc_init(fmt);
     }
 
     pub fn powerOn() u16 {
-        return @truncate(ra8_board_lcd_panel_power_on());
+        return ra8_board_lcd_panel_power_on();
     }
 
     pub fn backlightInit(initial_on: bool) u16 {
@@ -323,7 +323,7 @@ pub const panel = struct {
     }
 
     pub fn backlightSet(on: bool) u16 {
-        return @truncate(ra8_board_backlight_set(on));
+        return ra8_board_backlight_set(on);
     }
 
     pub fn backlightBrightness(percent: u8) u16 {
@@ -331,145 +331,145 @@ pub const panel = struct {
     }
 
     pub fn mipiDsiInit() u16 {
-        return @truncate(ra8_board_mipi_dsi_init());
+        return ra8_board_mipi_dsi_init();
     }
 };
 
 pub const console = struct {
-    extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u32;
-    extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
+    extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+    extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16;
+    extern fn ra8_board_uart_console_flush() callconv(.c) u16;
 
     pub fn init(baud: u32) u16 {
-        return @truncate(ra8_board_uart_console_init(baud));
+        return ra8_board_uart_console_init(baud);
     }
 
     pub fn write(data: []const u8) u16 {
-        return @truncate(ra8_board_uart_console_write(data.ptr, data.len));
+        return ra8_board_uart_console_write(data.ptr, data.len);
     }
 
     pub fn read(out: []u8, out_len: *usize) u16 {
-        return @truncate(ra8_board_uart_console_read(out.ptr, out.len, out_len));
+        return ra8_board_uart_console_read(out.ptr, out.len, out_len);
     }
 
     pub fn flush() u16 {
-        return @truncate(ra8_board_uart_console_flush());
+        return ra8_board_uart_console_flush();
     }
 };
 
 pub const io_expander = struct {
-    extern fn ra8_board_io_expander_set_usbhs_device_mode() callconv(.c) u32;
-    extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u32;
-    extern fn ra8_board_io_expander_apply_project_sw4_defaults() callconv(.c) u32;
-    extern fn ra8_board_io_expander_apply_sw4(output_byte: u8) callconv(.c) u32;
-    extern fn ra8_board_io_expander_apply_sw4_mask(output_byte: u8, output_mask: u8) callconv(.c) u32;
-    extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
+    extern fn ra8_board_io_expander_set_usbhs_device_mode() callconv(.c) u16;
+    extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
+    extern fn ra8_board_io_expander_apply_project_sw4_defaults() callconv(.c) u16;
+    extern fn ra8_board_io_expander_apply_sw4(output_byte: u8) callconv(.c) u16;
+    extern fn ra8_board_io_expander_apply_sw4_mask(output_byte: u8, output_mask: u8) callconv(.c) u16;
+    extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u16;
 
     pub fn setUsbhsDeviceMode() u16 {
-        return @truncate(ra8_board_io_expander_set_usbhs_device_mode());
+        return ra8_board_io_expander_set_usbhs_device_mode();
     }
 
     pub fn setUsbhsHostMode() u16 {
-        return @truncate(ra8_board_io_expander_set_usbhs_host_mode());
+        return ra8_board_io_expander_set_usbhs_host_mode();
     }
 
     pub fn applyProjectSw4Defaults() u16 {
-        return @truncate(ra8_board_io_expander_apply_project_sw4_defaults());
+        return ra8_board_io_expander_apply_project_sw4_defaults();
     }
 
     pub fn applySw4(output_byte: u8) u16 {
-        return @truncate(ra8_board_io_expander_apply_sw4(output_byte));
+        return ra8_board_io_expander_apply_sw4(output_byte);
     }
 
     pub fn applySw4Mask(output_byte: u8, output_mask: u8) u16 {
-        return @truncate(ra8_board_io_expander_apply_sw4_mask(output_byte, output_mask));
+        return ra8_board_io_expander_apply_sw4_mask(output_byte, output_mask);
     }
 
     pub fn setOctospiActive() u16 {
-        return @truncate(ra8_board_io_expander_set_octospi_active());
+        return ra8_board_io_expander_set_octospi_active();
     }
 };
 
 pub const usb = struct {
-    extern fn ra8_board_usb_port_init(port: u32, role: u32) callconv(.c) u32;
-    extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
-    extern fn ra8_board_usbhs_device_init() callconv(.c) u32;
-    extern fn ra8_board_usbhs_host_init() callconv(.c) u32;
+    extern fn ra8_board_usb_port_init(port: u32, role: u32) callconv(.c) u16;
+    extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u16;
+    extern fn ra8_board_usbhs_device_init() callconv(.c) u16;
+    extern fn ra8_board_usbhs_host_init() callconv(.c) u16;
 
     pub fn portInit(port: u32, role: u32) u16 {
-        return @truncate(ra8_board_usb_port_init(port, role));
+        return ra8_board_usb_port_init(port, role);
     }
 
     pub fn hsPowerSet(on: bool) u16 {
-        return @truncate(ra8_board_usbhs_pwr_set(on));
+        return ra8_board_usbhs_pwr_set(on);
     }
 
     pub fn hsDeviceInit() u16 {
-        return @truncate(ra8_board_usbhs_device_init());
+        return ra8_board_usbhs_device_init();
     }
 
     pub fn hsHostInit() u16 {
-        return @truncate(ra8_board_usbhs_host_init());
+        return ra8_board_usbhs_host_init();
     }
 };
 
 pub const audio = struct {
-    extern fn ra8_board_audio_init(sample_rate_hz: u32, bit_depth: u8, channels: u8) callconv(.c) u32;
-    extern fn ra8_board_audio_play_sample_block(buf: ?[*]const i16, len: u32) callconv(.c) u32;
+    extern fn ra8_board_audio_init(sample_rate_hz: u32, bit_depth: u8, channels: u8) callconv(.c) u16;
+    extern fn ra8_board_audio_play_sample_block(buf: ?[*]const i16, len: u32) callconv(.c) u16;
 
     pub fn init(sample_rate_hz: u32, bit_depth: u8, channels: u8) u16 {
-        return @truncate(ra8_board_audio_init(sample_rate_hz, bit_depth, channels));
+        return ra8_board_audio_init(sample_rate_hz, bit_depth, channels);
     }
 
     pub fn playSampleBlock(buf: []const i16) u16 {
-        return @truncate(ra8_board_audio_play_sample_block(buf.ptr, @intCast(buf.len)));
+        return ra8_board_audio_play_sample_block(buf.ptr, @intCast(buf.len));
     }
 };
 
 pub const ethernet = struct {
-    extern fn ra8_board_ethernet_init() callconv(.c) u32;
+    extern fn ra8_board_ethernet_init() callconv(.c) u16;
 
     pub fn init() u16 {
-        return @truncate(ra8_board_ethernet_init());
+        return ra8_board_ethernet_init();
     }
 };
 
 pub const pins = struct {
-    extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
-    extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u32;
-    extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u32;
-    extern fn ra8_board_sdhi_pins_init() callconv(.c) u32;
-    extern fn ra8_board_arduino_pin_init(pin: u16, mode: u8) callconv(.c) u32;
-    extern fn ra8_board_arduino_gpio_write(pin: u16, level: u32) callconv(.c) u32;
-    extern fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u8) callconv(.c) u32;
+    extern fn ra8_board_xspi_pins_init() callconv(.c) u16;
+    extern fn ra8_board_pmod2_spi_bus_init() callconv(.c) u16;
+    extern fn ra8_board_pmod2_spi_cs_set(asserted: bool) callconv(.c) u16;
+    extern fn ra8_board_sdhi_pins_init() callconv(.c) u16;
+    extern fn ra8_board_arduino_pin_init(pin: u16, mode: u8) callconv(.c) u16;
+    extern fn ra8_board_arduino_gpio_write(pin: u16, level: u32) callconv(.c) u16;
+    extern fn ra8_board_arduino_gpio_read(pin: u16, out_level: ?*u8) callconv(.c) u16;
 
     pub fn xspiInit() u16 {
-        return @truncate(ra8_board_xspi_pins_init());
+        return ra8_board_xspi_pins_init();
     }
 
     pub fn pmod2SpiInit() u16 {
-        return @truncate(ra8_board_pmod2_spi_bus_init());
+        return ra8_board_pmod2_spi_bus_init();
     }
 
     pub fn pmod2SpiCsSet(asserted: bool) u16 {
-        return @truncate(ra8_board_pmod2_spi_cs_set(asserted));
+        return ra8_board_pmod2_spi_cs_set(asserted);
     }
 
     pub fn sdhiInit() u16 {
-        return @truncate(ra8_board_sdhi_pins_init());
+        return ra8_board_sdhi_pins_init();
     }
 
     pub fn arduinoPinInit(pin: u16, mode: u8) u16 {
-        return @truncate(ra8_board_arduino_pin_init(pin, mode));
+        return ra8_board_arduino_pin_init(pin, mode);
     }
 
     pub fn arduinoGpioWrite(pin: u16, level: u32) u16 {
-        return @truncate(ra8_board_arduino_gpio_write(pin, level));
+        return ra8_board_arduino_gpio_write(pin, level);
     }
 
     pub fn arduinoGpioRead(pin: u16, out_level: *u8) u16 {
-        return @truncate(ra8_board_arduino_gpio_read(pin, out_level));
+        return ra8_board_arduino_gpio_read(pin, out_level);
     }
 };
 

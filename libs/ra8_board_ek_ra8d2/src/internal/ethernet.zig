@@ -20,7 +20,7 @@ pub const etha_step_iters: u32 = 200_000;
 
 /// Route every Ethernet pin except RSTN to RGMII, then raise drive strength on
 /// the six transmit pins.
-fn routeAltPins() u32 {
+fn routeAltPins() u16 {
     for (pins.routes) |route| {
         if (route.pin == pins.rstn) continue;
         const err = hal.ra8_pfs_route_peripheral(route.pin, vocab.Psel.ether_rgmii, route.owner);
@@ -37,7 +37,7 @@ fn routeAltPins() u32 {
 /// Bring up ESWCLK and ESWPHYCLK, release the ESWM module stop, and run the
 /// chip-generic COMA sequence. Reports the resulting ESWCLK rate, which the
 /// RMAC needs to divide down for MDC.
-pub fn eswmBringUp(out_eswclk_hz: *u32) u32 {
+pub fn eswmBringUp(out_eswclk_hz: *u32) u16 {
     const clk_err = hal.ra8_cgc_eswclk_init();
     if (clk_err != Err.ok) return clk_err;
 
@@ -53,7 +53,7 @@ pub fn eswmBringUp(out_eswclk_hz: *u32) u32 {
 
 /// Walk ETHA1 from RESET through DISABLE to CONFIG, which is the only mode in
 /// which RMAC.MPIC is writable.
-pub fn ethaToConfig() u32 {
+pub fn ethaToConfig() u16 {
     // If ETHA was left in OPERATION from a previous run across warm reset,
     // transition to DISABLE first to cleanly drain pending bus cycles.
     // HUM Ch 32.3.1.1 "EAMC : Ethernet Agent Mode Control Register" p 1630.
@@ -78,7 +78,7 @@ pub fn ethaToConfig() u32 {
 }
 
 /// One ETHA mode write plus its settle dwell.
-fn setMode(mode: u8) u32 {
+fn setMode(mode: u8) u16 {
     const err = hal.ra8_etha_set_mode(Eth.etha_port, mode);
     if (err != Err.ok) return err;
     busy_wait.spin(etha_step_iters);
@@ -88,7 +88,7 @@ fn setMode(mode: u8) u32 {
 /// Program RMAC1: accept unicast matches and broadcast, no interrupts, and the
 /// internal MII interface an external RGMII link presents to the MAC at
 /// 100 Mbit full duplex (HUM Table 29.11).
-fn rmacProgram(eswclk_hz: u32) u32 {
+fn rmacProgram(eswclk_hz: u32) u16 {
     const cfg = hal.RmacConfig{
         .rx_filter = Eth.mrafc_unicast_match | Eth.mrafc_broadcast | Eth.mrafc_bc_accept,
         .err_irq_enable = 0,
@@ -111,7 +111,7 @@ fn rmacProgram(eswclk_hz: u32) u32 {
 /// reaches CONFIG before the RMAC is programmed because MPIC is read-only
 /// otherwise; and ETHA only reaches OPERATION after that, because MDIO cannot
 /// drive MDC until it does.
-pub fn init() u32 {
+pub fn init() u16 {
     const reset_err = eth_phy.hardwareReset();
     if (reset_err != Err.ok) return reset_err;
 

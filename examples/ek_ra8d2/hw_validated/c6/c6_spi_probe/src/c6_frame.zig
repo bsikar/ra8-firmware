@@ -36,7 +36,7 @@ fn internalLe16(buf: [*]const u8, off_lo: usize) u16 {
     return @as(u16, buf[off_lo]) | (@as(u16, buf[off_lo + 1]) << 8);
 }
 
-pub export fn c6_probe_checksum(buf_opt: ?[*]const u8, count: u16) callconv(.c) u16 {
+pub fn c6_probe_checksum(buf_opt: ?[*]const u8, count: u16) callconv(.c) u16 {
     const buf = buf_opt orelse return 0;
     const capped = @min(count, k_c6_proto_buf_size);
     var sum: u16 = 0;
@@ -47,7 +47,7 @@ pub export fn c6_probe_checksum(buf_opt: ?[*]const u8, count: u16) callconv(.c) 
     return sum;
 }
 
-pub export fn c6_probe_decode_header(buf_opt: ?[*]const u8, out_opt: ?*C6Hdr) callconv(.c) void {
+pub fn c6_probe_decode_header(buf_opt: ?[*]const u8, out_opt: ?*C6Hdr) callconv(.c) void {
     const buf = buf_opt orelse return;
     const out = out_opt orelse return;
     const iface = buf[0];
@@ -66,7 +66,7 @@ pub export fn c6_probe_decode_header(buf_opt: ?[*]const u8, out_opt: ?*C6Hdr) ca
     }
 }
 
-pub export fn c6_probe_classify(h_opt: ?*const C6Hdr) callconv(.c) u8 {
+pub fn c6_probe_classify(h_opt: ?*const C6Hdr) callconv(.c) u8 {
     const h = h_opt orelse return k_c6_frame_garbage;
     if (h.if_type == k_c6_if_max and h.if_num == k_c6_dummy_if_num and h.len == 0) return k_c6_frame_idle;
     if (h.offset != k_c6_proto_hdr_size) return k_c6_frame_garbage;
@@ -75,7 +75,7 @@ pub export fn c6_probe_classify(h_opt: ?*const C6Hdr) callconv(.c) u8 {
     return if (h.computed == h.checksum) k_c6_frame_data else k_c6_frame_bad_csum;
 }
 
-pub export fn c6_probe_print_header(h_opt: ?*const C6Hdr) callconv(.c) void {
+pub fn c6_probe_print_header(h_opt: ?*const C6Hdr) callconv(.c) void {
     const h = h_opt orelse return;
     con.c6_probe_puts("    hdr if_type=");
     con.c6_probe_put_u32(h.if_type);
@@ -98,7 +98,7 @@ pub export fn c6_probe_print_header(h_opt: ?*const C6Hdr) callconv(.c) void {
     con.c6_probe_puts("\r\n");
 }
 
-pub export fn c6_probe_dump_payload(buf_opt: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn c6_probe_dump_payload(buf_opt: ?[*]const u8, len: u16) callconv(.c) void {
     const buf = buf_opt orelse return;
     if (len == 0) return;
     const shown = @min(len, k_c6_probe_dump_bytes);

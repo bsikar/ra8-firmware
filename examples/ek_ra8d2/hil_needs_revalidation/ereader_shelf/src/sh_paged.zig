@@ -41,7 +41,7 @@ extern fn ra8_vsource_add_paged(
     base: u64,
     size: u64,
     out_id: *u32,
-) callconv(.c) u32;
+) callconv(.c) u16;
 extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
 fn vsourceLoader(ctx: ?*anyopaque, object_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
     return ra8_vsource_loader(ctx, object_id, offset, buf, len);
@@ -58,7 +58,7 @@ extern fn book_chunked_open(
     table_cap_entries: u32,
     staging: [*]u8,
     staging_cap: u32,
-) callconv(.c) u32;
+) callconv(.c) u16;
 extern fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u16;
 fn bookChunkedRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u32 {
     return book_chunked_read(ctx, offset, buf, len);

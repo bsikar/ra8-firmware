@@ -261,7 +261,7 @@ extern fn fw_translate_overlay_fit_text(
     out_line_breaks: [*]u16,
     line_break_cap: usize,
     out_fit: *Ra8OverlayFit,
-) c_int;
+) u16;
 extern fn fw_translate_sidecar_write(
     key: *const Ra8TranslateSidecarKey,
     pages: [*]const Ra8TranslateSidecarPage,
@@ -275,7 +275,7 @@ extern fn fw_translate_sidecar_write(
     out_buf: [*]u8,
     out_cap: usize,
     out_written: *usize,
-) c_int;
+) u16;
 const fw_translate_job_work_bytes = translate.abi.fw_translate_job_work_bytes;
 extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const Ra8JobPolicy) callconv(.c) u16;
 extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const Ra8JobChapter) callconv(.c) u16;

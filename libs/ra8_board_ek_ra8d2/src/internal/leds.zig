@@ -22,28 +22,28 @@ pub fn pinOf(led: u8) ?u16 {
     return pins[led];
 }
 
-pub fn readPin(led: u8, out_pin: *u16) u32 {
+pub fn readPin(led: u8, out_pin: *u16) u16 {
     const pin = pinOf(led) orelse return Err.invalid_arg;
     out_pin.* = pin;
     return Err.ok;
 }
 
-pub fn init(led: u8) u32 {
+pub fn init(led: u8) u16 {
     const pin = pinOf(led) orelse return Err.invalid_arg;
     return hal.ra8_gpio_output_init(pin, Level.low);
 }
 
-pub fn on(led: u8) u32 {
+pub fn on(led: u8) u16 {
     const pin = pinOf(led) orelse return Err.invalid_arg;
     return hal.ra8_gpio_write(pin, Level.high);
 }
 
-pub fn off(led: u8) u32 {
+pub fn off(led: u8) u16 {
     const pin = pinOf(led) orelse return Err.invalid_arg;
     return hal.ra8_gpio_write(pin, Level.low);
 }
 
-pub fn toggle(led: u8) u32 {
+pub fn toggle(led: u8) u16 {
     const pin = pinOf(led) orelse return Err.invalid_arg;
     return hal.ra8_gpio_toggle(pin);
 }

@@ -37,7 +37,7 @@ pub const reset_pin: u16 = Pin.pack(1, 6);
 /// the much shorter reset recovery: from a cold boot the controller could
 /// otherwise clock RDID before the internal regulator was stable, the part
 /// would silently NAK, and CMDCMP would never assert.
-pub fn init() u32 {
+pub fn init() u16 {
     var err = hal.ra8_gpio_output_init(reset_pin, Level.low);
     if (err != Err.ok) return err;
     hal.ra8_delay_ms(Xspi.reset_low_ms);

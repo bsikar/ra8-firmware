@@ -117,7 +117,7 @@ extern fn comic_open(
     page_cap: u32,
     names: [*]u8,
     names_cap: u32,
-) callconv(.c) u32;
+) callconv(.c) u16;
 extern fn comic_close(comic: *sh.ComicT) callconv(.c) u16;
 fn comic_page_count(comic: *const sh.ComicT) u32 {
     const base: [*]const u8 = @ptrCast(comic);

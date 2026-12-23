@@ -17,26 +17,26 @@ pub const BoardInfo = extern struct {
 };
 
 pub const abi = struct {
-    pub extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u32;
-    pub extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u32;
-    pub extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    pub extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    pub extern fn ra8_board_led_off(led: u8) callconv(.c) u32;
-    pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    pub extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u32;
-    pub extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
-    pub extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u32;
-    pub extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u32;
-    pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u32;
-    pub extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+    pub extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u16;
+    pub extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u16;
+    pub extern fn ra8_board_led_init(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u16;
+    pub extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u16;
+    pub extern fn ra8_board_sw_init(sw: u8) callconv(.c) u16;
+    pub extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u16;
+    pub extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_read(out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) u16;
+    pub extern fn ra8_board_uart_console_flush() callconv(.c) u16;
 };
 
 pub const info = struct {
     pub const Info = BoardInfo;
     pub fn get(out: *BoardInfo) u16 {
-        return @truncate(abi.ra8_board_get_info(out));
+        return abi.ra8_board_get_info(out);
     }
 };
 
@@ -47,19 +47,19 @@ pub const leds = struct {
     pub const count: u8 = 3;
 
     pub fn pin(led: u8, out_pin: *u16) u16 {
-        return @truncate(abi.ra8_board_led_pin(led, out_pin));
+        return abi.ra8_board_led_pin(led, out_pin);
     }
     pub fn init(led: u8) u16 {
-        return @truncate(abi.ra8_board_led_init(led));
+        return abi.ra8_board_led_init(led);
     }
     pub fn on(led: u8) u16 {
-        return @truncate(abi.ra8_board_led_on(led));
+        return abi.ra8_board_led_on(led);
     }
     pub fn off(led: u8) u16 {
-        return @truncate(abi.ra8_board_led_off(led));
+        return abi.ra8_board_led_off(led);
     }
     pub fn toggle(led: u8) u16 {
-        return @truncate(abi.ra8_board_led_toggle(led));
+        return abi.ra8_board_led_toggle(led);
     }
 };
 
@@ -69,30 +69,30 @@ pub const switches = struct {
     pub const count: u8 = 2;
 
     pub fn pin(sw: u8, out_pin: *u16) u16 {
-        return @truncate(abi.ra8_board_sw_pin(sw, out_pin));
+        return abi.ra8_board_sw_pin(sw, out_pin);
     }
     pub fn init(sw: u8) u16 {
-        return @truncate(abi.ra8_board_sw_init(sw));
+        return abi.ra8_board_sw_init(sw);
     }
     pub fn read(sw: u8, out_pressed: *u8) u16 {
-        return @truncate(abi.ra8_board_sw_read(sw, out_pressed));
+        return abi.ra8_board_sw_read(sw, out_pressed);
     }
     pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
-        return @truncate(abi.ra8_board_sw_attach_irq(sw, cb, ctx));
+        return abi.ra8_board_sw_attach_irq(sw, cb, ctx);
     }
 };
 
 pub const console = struct {
     pub fn init(baud: u32) u16 {
-        return @truncate(abi.ra8_board_uart_console_init(baud));
+        return abi.ra8_board_uart_console_init(baud);
     }
     pub fn write(data: []const u8) u16 {
-        return @truncate(abi.ra8_board_uart_console_write(data.ptr, data.len));
+        return abi.ra8_board_uart_console_write(data.ptr, data.len);
     }
     pub fn read(out: []u8, out_len: *usize) u16 {
-        return @truncate(abi.ra8_board_uart_console_read(out.ptr, out.len, out_len));
+        return abi.ra8_board_uart_console_read(out.ptr, out.len, out_len);
     }
     pub fn flush() u16 {
-        return @truncate(abi.ra8_board_uart_console_flush());
+        return abi.ra8_board_uart_console_flush();
     }
 };

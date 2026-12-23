@@ -9,7 +9,7 @@ const audio = @import("audio");
 const ok: u32 = 0;
 const invalid_arg: u32 = 0x103;
 const not_initialized: u32 = 0x10F;
-const hw_init_failed: u32 = 0x201;
+const hw_init_failed: u16 = 0x201;
 const hw_timeout: u32 = 0x203;
 const gpio_conflict: u32 = 0x205;
 
@@ -20,7 +20,7 @@ var ssie_init_fails: bool = false;
 var last_channel: u8 = 0xFF;
 var write_words: u16 = 0;
 var write_short_by: u16 = 0;
-var write_err: u32 = ok;
+var write_err: u16 = ok;
 
 fn reset() void {
     routed = 0;
@@ -34,7 +34,7 @@ fn reset() void {
     audio.forgetInit();
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     _ = pin;
     _ = psel;
     _ = owner;
@@ -43,14 +43,14 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u3
     return ok;
 }
 
-export fn ra8_ssie_init(channel: u8, cfg: *const anyopaque) u32 {
+export fn ra8_ssie_init(channel: u8, cfg: *const anyopaque) u16 {
     _ = cfg;
     ssie_init_calls += 1;
     last_channel = channel;
     return if (ssie_init_fails) hw_init_failed else ok;
 }
 
-export fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) u32 {
+export fn ra8_ssie_write_buffer(channel: u8, data: [*]const u32, len: u16, out_written: *u16) u16 {
     _ = data;
     last_channel = channel;
     write_words = len;

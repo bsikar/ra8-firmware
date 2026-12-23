@@ -17,7 +17,7 @@ pub const Kind = clock.Kind;
 pub const FwClock = clock.FwClock;
 pub const Iface = clock.FwClockIface;
 
-fn errCode(err: u32) ErrCode {
+fn errCode(err: u16) ErrCode {
     return @intCast(err);
 }
 

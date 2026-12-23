@@ -37,7 +37,7 @@ pub const routes = [_]Route{
 };
 
 /// Route all six, stopping at the first refusal.
-pub fn routeAll() u32 {
+pub fn routeAll() u16 {
     for (routes) |route| {
         const err = hal.ra8_pfs_route_peripheral(route.pin, route.psel, route.owner);
         if (err != Err.ok) return err;

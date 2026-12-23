@@ -188,7 +188,7 @@ fn rxDispatch(sink: ?C6FwverSink, stats: *con.C6FwverPumpStats) bool {
     return false;
 }
 
-pub export fn c6_fwver_link_pump(
+pub fn c6_fwver_link_pump(
     if_type: u8,
     if_num: u8,
     payload_opt: ?[*]const u8,

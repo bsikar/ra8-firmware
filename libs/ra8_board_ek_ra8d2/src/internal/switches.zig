@@ -27,19 +27,19 @@ pub fn pinOf(sw: u8) ?u16 {
     return pins[sw];
 }
 
-pub fn readPin(sw: u8, out_pin: *u16) u32 {
+pub fn readPin(sw: u8, out_pin: *u16) u16 {
     const pin = pinOf(sw) orelse return Err.invalid_arg;
     out_pin.* = pin;
     return Err.ok;
 }
 
-pub fn init(sw: u8) u32 {
+pub fn init(sw: u8) u16 {
     const pin = pinOf(sw) orelse return Err.invalid_arg;
     return hal.ra8_gpio_input_init(pin, Io.pull_up);
 }
 
 /// Buttons are active-low, so a low level reads as pressed.
-pub fn read(sw: u8, out_pressed: *u8) u32 {
+pub fn read(sw: u8, out_pressed: *u8) u16 {
     const pin = pinOf(sw) orelse return Err.invalid_arg;
     var level: u32 = Level.high;
     const err = hal.ra8_gpio_read(pin, &level);
@@ -50,7 +50,7 @@ pub fn read(sw: u8, out_pressed: *u8) u32 {
 
 /// Falling-edge detect with the digital filter sampling at PCLKB, then the
 /// ELC event routed to an IELSR slot and its NVIC line enabled.
-pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u32 {
+pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
     const handler = cb orelse return Err.invalid_arg;
     if (sw >= pins.len) return Err.invalid_arg;
 

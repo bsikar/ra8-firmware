@@ -63,7 +63,7 @@ const k_ipif_cfg = Ra8IpifCfg{
     .dhcp_wait_ms = k_wifi_hal_dhcp_wait_ms,
 };
 
-pub export fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, out_opt: ?*core.Ra8WifiLease) callconv(.c) u16 {
+pub fn wifi_hal_ip_bind(ip_ctx: ?*anyopaque, mac_opt: ?*const core.Ra8WifiMac, out_opt: ?*core.Ra8WifiLease) callconv(.c) u16 {
     const ctx = ip_ctx orelse return k_ra8_err_null_ptr;
     const mac = mac_opt orelse return k_ra8_err_null_ptr;
     const out = out_opt orelse return k_ra8_err_null_ptr;

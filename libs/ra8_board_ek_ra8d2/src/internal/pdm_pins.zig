@@ -26,7 +26,7 @@ pub const routes = [_]Route{
 
 /// Route both pins to the PDM-IF. Stops at the first refusal so a conflicting
 /// route is reported against the pin that actually clashed.
-pub fn routeAll() u32 {
+pub fn routeAll() u16 {
     for (routes) |route| {
         const err = hal.ra8_pfs_route_peripheral(route.pin, vocab.Psel.pdm, route.owner);
         if (err != Err.ok) return err;

@@ -12,7 +12,7 @@ const Panel = vocab.Panel;
 
 /// RESET_L low for 50 ms, high for another 50 ms so the panel's own power-on
 /// reset finishes, then BLEN asserted.
-pub fn powerOn() u32 {
+pub fn powerOn() u16 {
     var err = hal.ra8_gpio_output_init(Panel.reset_l, Level.low);
     if (err != Err.ok) return err;
     hal.ra8_delay_ms(Panel.reset_pulse_ms);
@@ -60,6 +60,6 @@ pub fn backlightBrightness(percent: u8) u16 {
 }
 
 /// BLEN is active high and already an output after `powerOn`.
-pub fn backlight(on: bool) u32 {
+pub fn backlight(on: bool) u16 {
     return hal.ra8_gpio_write(Panel.blen, if (on) Level.high else Level.low);
 }

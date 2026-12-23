@@ -107,7 +107,7 @@ fn cleanOutputs() u16 {
     return hal.abi.ra8_cache_dcache_clean_by_addr(&g_cam_rgb_270, k_cam_rgb_frame_bytes);
 }
 
-pub export fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) callconv(.c) u16 {
+pub fn cam_image_generate(uyvy_opt: ?[*]const u8, source_bytes: u32) callconv(.c) u16 {
     const uyvy = uyvy_opt orelse return k_ra8_err_null_ptr;
     if (source_bytes != k_cam_uyvy_frame_bytes) return k_ra8_err_invalid_arg;
     convert(uyvy);

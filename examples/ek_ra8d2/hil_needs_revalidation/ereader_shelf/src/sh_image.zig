@@ -27,7 +27,7 @@ extern fn book_src_image_rect(
     h: u32,
     out_gray8: [*]u8,
     stride: u32,
-) callconv(.c) u32;
+) callconv(.c) u16;
 
 fn shGray4FetchRow(src: *const sh.BookSrc, img: *const sh.BookImage, sy: u32) bool {
     return book_src_image_rect(src, img, 0, sy, img.width, 1, &s_sh_gray8_row, img.width) == sh.k_ra8_ok;

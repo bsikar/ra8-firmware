@@ -266,7 +266,7 @@ fn measureLines(ports: *const CamProbePorts, sync_mask: u32, probe: *CamCeuSyncP
     probe.line_pclk_mean = if (probe.measured_lines == 0) 0 else line_sum / probe.measured_lines;
 }
 
-pub export fn cam_probe_sync_activity(out_opt: ?*CamCeuSyncProbe) callconv(.c) u16 {
+pub fn cam_probe_sync_activity(out_opt: ?*CamCeuSyncProbe) callconv(.c) u16 {
     const out_probe = out_opt orelse return k_ra8_err_null_ptr;
     out_probe.* = .{};
     const err = claimProbePins();

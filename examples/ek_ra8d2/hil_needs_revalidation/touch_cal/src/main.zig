@@ -99,10 +99,10 @@ const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .v_sync = 3,
 };
 
-extern fn fw_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u32;
-extern fn fw_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u32;
-extern fn fw_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u32;
-extern fn fw_touch_cal_load(buf: [*]const u8, len: usize, out_m: *Ra8TouchCalMatrix) callconv(.c) u32;
+extern fn fw_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u16;
+extern fn fw_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u16;
+extern fn fw_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u16;
+extern fn fw_touch_cal_load(buf: [*]const u8, len: usize, out_m: *Ra8TouchCalMatrix) callconv(.c) u16;
 
 var s_framebuffer: [@as(usize, k_tc_fb_w) * @as(usize, k_tc_fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
 var s_capture = TcCapture{};

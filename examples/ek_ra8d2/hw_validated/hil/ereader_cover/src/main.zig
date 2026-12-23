@@ -46,8 +46,8 @@ const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) c_int;
-extern fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) c_int;
+extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
+extern fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
 extern fn ra8_img_decode_blit(
     arena: *Ra8ImgArena,
     bytes: [*]const u8,

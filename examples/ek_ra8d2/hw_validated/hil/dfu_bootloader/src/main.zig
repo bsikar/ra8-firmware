@@ -24,14 +24,6 @@ export fn mbedtls_ms_time() callconv(.c) u64 {
     return psa_rng.mbedtls_ms_time();
 }
 
-export fn blc_decrypt_crypto_attach() callconv(.c) u16 {
-    return decrypt.blc_decrypt_crypto_attach();
-}
-
-export fn blc_decrypt_key_provider() callconv(.c) *const decrypt.ra8_dfu_enc_key_provider_t {
-    return decrypt.blc_decrypt_key_provider();
-}
-
 const ra8_err_t = core.ra8_err_t;
 const k_ra8_ok: ra8_err_t = core.err.ok;
 const k_ra8_err_invalid_arg: ra8_err_t = core.err.invalid_arg;

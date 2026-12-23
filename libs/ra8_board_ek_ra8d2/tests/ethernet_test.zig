@@ -20,18 +20,18 @@ var modes_len: usize = 0;
 var trace: [64]u8 = undefined;
 var trace_len: usize = 0;
 
-var route_err: u32 = 0;
-var drive_err: u32 = 0;
-var gpio_init_err: u32 = 0;
-var eswclk_init_err: u32 = 0;
-var eswclk_hz_err: u32 = 0;
-var mstp_err: u32 = 0;
-var coma_err: u32 = 0;
-var etha_init_err: u32 = 0;
-var etha_mode_err: u32 = 0;
-var rgmii_select_err: u32 = 0;
-var rmac_err: u32 = 0;
-var mdio_err: u32 = 0;
+var route_err: u16 = 0;
+var drive_err: u16 = 0;
+var gpio_init_err: u16 = 0;
+var eswclk_init_err: u16 = 0;
+var eswclk_hz_err: u16 = 0;
+var mstp_err: u16 = 0;
+var coma_err: u16 = 0;
+var etha_init_err: u16 = 0;
+var etha_mode_err: u16 = 0;
+var rgmii_select_err: u16 = 0;
+var rmac_err: u16 = 0;
+var mdio_err: u16 = 0;
 
 var eswclk_hz: u32 = 125_000_000;
 var mstp_id: u16 = 0;
@@ -91,20 +91,20 @@ fn reset() void {
     rmac_cfg = null;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
+export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     _ = pin;
     _ = init_level;
     note(step_gpio);
     return gpio_init_err;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u32 {
+export fn ra8_gpio_write(pin: u16, level: u32) u16 {
     _ = pin;
     _ = level;
     return 0;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     _ = owner;
     note(step_route);
     if (route_err != 0) return route_err;
@@ -113,7 +113,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u3
     return 0;
 }
 
-export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u32 {
+export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
     if (drive_err != 0) return drive_err;
     try_record: {
         if (dscr != 1) break :try_record;
@@ -123,27 +123,27 @@ export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u32 {
     return 0;
 }
 
-export fn ra8_cgc_eswclk_init() u32 {
+export fn ra8_cgc_eswclk_init() u16 {
     note(step_eswm);
     return eswclk_init_err;
 }
 
-export fn ra8_cgc_eswclk_hz(out_hz: *u32) u32 {
+export fn ra8_cgc_eswclk_hz(out_hz: *u32) u16 {
     if (eswclk_hz_err != 0) return eswclk_hz_err;
     out_hz.* = eswclk_hz;
     return 0;
 }
 
-export fn ra8_mstp_enable(id: u16) u32 {
+export fn ra8_mstp_enable(id: u16) u16 {
     mstp_id = id;
     return mstp_err;
 }
 
-export fn ra8_eth_coma_bringup() u32 {
+export fn ra8_eth_coma_bringup() u16 {
     return coma_err;
 }
 
-export fn ra8_etha_init(port: u8, cfg: *const EthaCfg) u32 {
+export fn ra8_etha_init(port: u8, cfg: *const EthaCfg) u16 {
     note(step_etha_init);
     etha_port = port;
     etha_cfg_mode = cfg.initial_mode;
@@ -170,7 +170,7 @@ const RmacCfg = extern struct {
     mdc_hz: u32,
 };
 
-export fn ra8_etha_set_mode(port: u8, mode: u8) u32 {
+export fn ra8_etha_set_mode(port: u8, mode: u8) u16 {
     etha_port = port;
     if (etha_mode_err != 0) return etha_mode_err;
     modes[modes_len] = mode;
@@ -178,13 +178,13 @@ export fn ra8_etha_set_mode(port: u8, mode: u8) u32 {
     return 0;
 }
 
-export fn ra8_eth_rgmii_select(port: u8) u32 {
+export fn ra8_eth_rgmii_select(port: u8) u16 {
     note(step_rgmii);
     rgmii_port = port;
     return rgmii_select_err;
 }
 
-export fn ra8_rmac_init(port: u8, cfg: *const RmacCfg) u32 {
+export fn ra8_rmac_init(port: u8, cfg: *const RmacCfg) u16 {
     note(step_rmac);
     rmac_port = port;
     rmac_cfg = .{
@@ -200,7 +200,7 @@ export fn ra8_rmac_init(port: u8, cfg: *const RmacCfg) u32 {
     return rmac_err;
 }
 
-export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u32 {
+export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u16) u16 {
     _ = port;
     _ = phy_addr;
     _ = reg_addr;
@@ -209,7 +209,7 @@ export fn ra8_rmac_mdio_c22_write(port: u8, phy_addr: u8, reg_addr: u8, value: u
     return mdio_err;
 }
 
-export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u32 {
+export fn ra8_rmac_mdio_c22_read(port: u8, phy_addr: u8, reg_addr: u8, out_value: *u16) u16 {
     _ = port;
     _ = phy_addr;
     _ = reg_addr;

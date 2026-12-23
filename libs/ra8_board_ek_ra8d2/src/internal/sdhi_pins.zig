@@ -24,7 +24,7 @@ pub const bus = [_]u16{
     Pin.pack(4, 5),
 };
 
-pub fn init() u32 {
+pub fn init() u16 {
     for (bus) |pin| {
         const err = hal.ra8_pfs_route_peripheral(pin, Psel.sdhi, "ra8_board.sdhi");
         if (err != Err.ok) return err;

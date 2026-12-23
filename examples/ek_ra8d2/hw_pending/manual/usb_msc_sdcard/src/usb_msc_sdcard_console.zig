@@ -38,11 +38,11 @@ fn sciWrite(data: [*]const u8, len: u32) u16 {
     return ra8_board_uart_console_write(data, len);
 }
 
-pub export fn sdmsc_print(text: [*:0]const u8) callconv(.c) u16 {
+pub fn sdmsc_print(text: [*:0]const u8) callconv(.c) u16 {
     return sciWrite(@ptrCast(text), boundedStrLen(text));
 }
 
-pub export fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
+pub fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
     var scratch: [k_sdmsc_dec_chars_u32]u8 = @splat(0);
     var out: [k_sdmsc_dec_chars_u32]u8 = @splat(0);
     var count: u8 = 0;
@@ -63,7 +63,7 @@ pub export fn sdmsc_print_dec(value: u32) callconv(.c) u16 {
     return sciWrite(&out, count);
 }
 
-pub export fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
+pub fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
     var out: [k_sdmsc_hex_chars_u32]u8 = @splat(0);
     const width: u8 = @min(digits, k_sdmsc_hex_chars_u32);
     for (0..width) |i| {
@@ -73,7 +73,7 @@ pub export fn sdmsc_print_hex(value: u32, digits: u8) callconv(.c) u16 {
     return sciWrite(&out, width);
 }
 
-pub export fn sdmsc_print_fail(what: [*:0]const u8, err: u16) callconv(.c) u16 {
+pub fn sdmsc_print_fail(what: [*:0]const u8, err: u16) callconv(.c) u16 {
     var e = sdmsc_print("usb_msc_sdcard: FAIL ");
     if (e != k_ra8_ok) return e;
     e = sdmsc_print(what);

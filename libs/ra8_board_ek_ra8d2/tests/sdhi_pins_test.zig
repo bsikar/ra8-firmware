@@ -12,7 +12,7 @@ var routed_owner: [*:0]const u8 = "";
 var routed_count: usize = 0;
 var fail_at: usize = 0xFF;
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     if (routed_count < routed.len) {
         routed[routed_count] = pin;
         routed_psel[routed_count] = psel;

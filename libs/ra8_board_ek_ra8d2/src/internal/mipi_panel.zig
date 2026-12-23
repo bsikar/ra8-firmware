@@ -166,7 +166,7 @@ const ra8_mipi_dsi_hs_clock_start = hal_abi.ra8_mipi_dsi_hs_clock_start;
 
 /// PHY, then the DSI link layer, then the HS clock; the first failure is
 /// returned and nothing after it runs.
-pub fn init() u32 {
+pub fn init() u16 {
     var err = ra8_mipi_phy_init(&phy_config);
     if (err != ok) return err;
     err = ra8_mipi_dsi_init(&dsi_config);

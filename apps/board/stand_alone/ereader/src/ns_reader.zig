@@ -344,7 +344,7 @@ fn nsBacklightSetCb(_: ?*anyopaque, on: u8) callconv(.c) t.ra8_err_t {
     return err;
 }
 
-pub export fn ra8_ereader_backlight_notify_activity() callconv(.c) void {
+pub fn ra8_ereader_backlight_notify_activity() callconv(.c) void {
     @as(*volatile bool, @volatileCast(&s_backlight_activity_pending)).* = true;
 }
 

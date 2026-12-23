@@ -114,7 +114,7 @@ fn privNetPing(gateway: u32) bool {
     return false;
 }
 
-pub export fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C6JoinLease) callconv(.c) u16 {
+pub fn c6_join_net_up(link: ?*anyopaque, mac: ?*const con.Ra8C6linkMac, out: ?*C6JoinLease) callconv(.c) u16 {
     const l = link orelse return k_ra8_err_null_ptr;
     const m = mac orelse return k_ra8_err_null_ptr;
     const dst = out orelse return k_ra8_err_null_ptr;

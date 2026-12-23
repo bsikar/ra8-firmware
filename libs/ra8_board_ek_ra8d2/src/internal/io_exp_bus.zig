@@ -39,7 +39,7 @@ fn settle() void {
 /// and release both pins for the IIC mux. An aborted transfer can leave a
 /// peripheral holding SDA low mid-byte, and every START fails until it is
 /// clocked out.
-pub fn recover() u32 {
+pub fn recover() u16 {
     const scl_err = hal.ra8_gpio_output_init(scl, Io.level_high);
     if (scl_err != Err.ok) return scl_err;
 
@@ -73,7 +73,7 @@ pub fn recover() u32 {
 
 /// Drive both pull-up enables high. Runs before the route, so the bus is
 /// pulled up the instant the IIC mux takes the pins.
-pub fn enablePullups() u32 {
+pub fn enablePullups() u16 {
     const err = hal.ra8_gpio_output_init(pullup_a, Io.level_high);
     if (err != Err.ok) return err;
     return hal.ra8_gpio_output_init(pullup_b, Io.level_high);
@@ -81,7 +81,7 @@ pub fn enablePullups() u32 {
 
 /// Route both pins to IIC1 with N-channel open drain. The PFS route leaves
 /// NCODR clear, so each pin takes a route and an open-drain write.
-pub fn routePins() u32 {
+pub fn routePins() u16 {
     var err = hal.ra8_pfs_route_peripheral(scl, vocab.Psel.iic, "ra8_board.io_exp.scl1");
     if (err != Err.ok) return err;
     err = hal.ra8_mpc_set_open_drain(5, 12, true);

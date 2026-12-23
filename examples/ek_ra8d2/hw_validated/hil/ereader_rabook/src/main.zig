@@ -76,14 +76,14 @@ comptime {
     if (@sizeOf(BookImage) != 24) @compileError("BookImage size mismatch");
 }
 
-extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u32;
+extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
 extern fn book_chapter_to_xhtml(
     base: *const anyopaque,
     chapter_idx: u32,
     out: [*]u8,
     cap: usize,
     out_len: *usize,
-) u32;
+) u16;
 extern fn reflow_init(
     viewport_w: u16,
     viewport_h: u16,

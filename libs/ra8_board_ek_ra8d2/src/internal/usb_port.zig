@@ -35,7 +35,7 @@ pub const FsPin = struct {
 /// Route D+, D- and VBUS sense to the USBFS peripheral function.
 ///
 /// VBUSEN is deliberately absent: see `strapRole`.
-fn routeFsPins() u32 {
+fn routeFsPins() u16 {
     const pins = [_]struct { pin: u16, owner: [*:0]const u8 }{
         .{ .pin = FsPin.vbus, .owner = "board.usbfs.vbus" },
         .{ .pin = FsPin.dp, .owner = "board.usbfs.dp" },
@@ -49,13 +49,13 @@ fn routeFsPins() u32 {
 }
 
 /// Drive P5_00 as a GPIO: low for device, high to supply 5 V as host.
-fn strapRole(role: u32) u32 {
+fn strapRole(role: u32) u16 {
     const level = if (role == Role.host) vocab.Level.high else vocab.Level.low;
     return hal.ra8_gpio_output_init(FsPin.vbusen, level);
 }
 
 /// Bring one USB connector up in the named role.
-pub fn init(port: u32, role: u32) u32 {
+pub fn init(port: u32, role: u32) u16 {
     if ((role != Role.device) and (role != Role.host)) return Err.invalid_arg;
 
     if (port == Port.fs) {

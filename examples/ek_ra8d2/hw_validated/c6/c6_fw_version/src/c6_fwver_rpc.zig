@@ -51,7 +51,7 @@ fn tlvHead(out: [*]u8, at: usize, typ: u8, len: u16) usize {
     return at + k_tlv_value;
 }
 
-pub export fn c6_fwver_rpc_request(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
+pub fn c6_fwver_rpc_request(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
     const out = out_opt orelse return k_ra8_err_null_ptr;
     const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
     out_len.* = 0;
@@ -110,7 +110,7 @@ fn takeMsg(msg: *const schema.RpcMessage) bool {
     return true;
 }
 
-pub export fn c6_fwver_rpc_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
+pub fn c6_fwver_rpc_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
     _ = if_num;
     const payload = payload_opt orelse return false;
     if (if_type != ESP_SERIAL_IF or s_c6_fwver_rsp.seen) return false;
@@ -160,7 +160,7 @@ fn printCrosscheck() void {
     con.c6_fwver_puts(if (agrees) " agrees with the RPC answer\r\n" else " DISAGREES with the RPC answer\r\n");
 }
 
-pub export fn c6_fwver_rpc_report() callconv(.c) bool {
+pub fn c6_fwver_rpc_report() callconv(.c) bool {
     con.c6_fwver_puts("c6_fwver: expect uid=");
     con.c6_fwver_put_u32(k_c6_fwver_rpc_uid);
     con.c6_fwver_puts(" resp=0 fw=");
@@ -224,7 +224,7 @@ pub export fn c6_fwver_rpc_report() callconv(.c) bool {
     return true;
 }
 
-pub export fn c6_fwver_dispatch(if_type: u8, if_num: u8, payload: ?[*]const u8, len: u16) callconv(.c) bool {
+pub fn c6_fwver_dispatch(if_type: u8, if_num: u8, payload: ?[*]const u8, len: u16) callconv(.c) bool {
     con.c6_fwver_puts("c6_fwver: frame if_type=");
     con.c6_fwver_put_u32(if_type);
     con.c6_fwver_puts(" if_num=");

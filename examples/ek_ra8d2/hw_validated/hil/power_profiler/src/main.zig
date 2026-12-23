@@ -60,11 +60,11 @@ const Ra8PowerProfileStats = extern struct {
     regions: [k_ra8_power_profile_max_regions]Ra8PowerProfileRegionStats,
 };
 
-extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u32;
-extern fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u32;
-extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u32;
-extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u32;
-extern fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u32;
+extern fn ra8_lpm_ulpt_standby_ms(ms: u32) callconv(.c) u16;
+extern fn fw_power_profile_init(cfg: *const Ra8PowerProfileConfig) callconv(.c) u16;
+extern fn fw_power_profile_mark_enter(region_id: u8) callconv(.c) u16;
+extern fn fw_power_profile_mark_exit(region_id: u8) callconv(.c) u16;
+extern fn fw_power_profile_get_stats(out: *Ra8PowerProfileStats) callconv(.c) u16;
 
 const k_pp_demo_pass_msg = "pp: profile OK\r\n";
 

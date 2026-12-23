@@ -90,14 +90,14 @@ const CspResult = struct {
     guards_ok: u32 = 0,
 };
 
-extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) c_int;
-extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) c_int;
-extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_reader: *Ra8CacheStoreReader) c_int;
-extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c_int;
-extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) c_int;
-extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) c_int;
-extern fn fw_cache_store_sync(store: *Ra8CacheStore) c_int;
-extern fn fw_cache_store_close(store: *Ra8CacheStore) c_int;
+extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) u16;
+extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) u16;
+extern fn fw_cache_store_get(store: *const Ra8CacheStore, key: u32, out_reader: *Ra8CacheStoreReader) u16;
+extern fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) u16;
+extern fn fw_cache_store_evict(store: *Ra8CacheStore, key: u32) u16;
+extern fn fw_cache_store_pin(store: *Ra8CacheStore, key: u32, pin: bool) u16;
+extern fn fw_cache_store_sync(store: *Ra8CacheStore) u16;
+extern fn fw_cache_store_close(store: *Ra8CacheStore) u16;
 
 var s_nor_a: csp_nor.LxNorFlash = undefined;
 var s_nor_b: csp_nor.LxNorFlash = undefined;
@@ -212,7 +212,7 @@ fn cspLegPaged(res: *CspResult) c_int {
     return cspExpect(fw_cache_store_read(&s_reader, 0, null, 4), k_ra8_err_null_ptr, &res.guards_ok);
 }
 
-fn cspRecover(key: u32, want_len: u32, reader: *Ra8CacheStoreReader, res: *CspResult) c_int {
+fn cspRecover(key: u32, want_len: u32, reader: *Ra8CacheStoreReader, res: *CspResult) u16 {
     const rc = fw_cache_store_get(&s_store, key, reader);
     if (rc != k_ra8_ok) return rc;
     if (readerByteLen(reader) != want_len) return k_ra8_err_invalid_state;

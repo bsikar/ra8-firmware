@@ -54,7 +54,7 @@ fn pwprLock() void {
 
 /// Route every GLCDC output of the chosen format. The non-GLCDC lines on the
 /// connector are skipped, not refused: they belong to other subsystems.
-pub fn init(fmt: u8) u32 {
+pub fn init(fmt: u8) u16 {
     const table = glcdc_pins.tableFor(fmt) orelse return Err.invalid_arg;
     for (table) |entry| {
         if (!glcdc_pins.isOutput(entry.signal)) continue;

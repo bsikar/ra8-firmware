@@ -220,7 +220,7 @@ var s_ns_string_framework_len: u32 = 0;
 var s_ns_language_id_framework: [k_ra8_usb_desc_langid_bytes]u8 = @splat(0);
 var s_ns_language_id_framework_len: u32 = 0;
 
-export fn ns_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn ns_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_cdc_acm_entry(command);
 }
 
@@ -255,7 +255,7 @@ fn nsUsbBuildFrameworks() u16 {
     return k_ra8_ok;
 }
 
-export fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
     s_ns_cdc_acm = cdc_instance;
     const slave_opt: *const ?[*]u8 = &_ux_system_slave;
     if (slave_opt.*) |slave| {
@@ -267,7 +267,7 @@ export fn ns_cdc_activate(cdc_instance: ?*anyopaque) callconv(.c) void {
     cfg_p.* += 1;
 }
 
-export fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
+fn ns_cdc_deactivate(cdc_instance: ?*anyopaque) callconv(.c) void {
     _ = cdc_instance;
     s_ns_cdc_acm = null;
 }
@@ -305,7 +305,7 @@ fn nsUsbOpen() u16 {
     return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
-export fn ns_usb_worker(arg: u32) callconv(.c) void {
+fn ns_usb_worker(arg: u32) callconv(.c) void {
     _ = arg;
     const state_p: *volatile u32 = &g_tz_usb_state;
     const intsts_p: *volatile u32 = &g_tz_usb_intsts_or;

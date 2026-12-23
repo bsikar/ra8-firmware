@@ -15,9 +15,9 @@ var last_gpio_level: u32 = 0xFFFF_FFFF;
 var delays: [4]u32 = .{ 0, 0, 0, 0 };
 var delay_count: usize = 0;
 var route_fail_at: usize = 0xFF;
-var gpio_err: u32 = 0;
+var gpio_err: u16 = 0;
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     _ = owner;
     if (routed_count < routed.len) {
         routed[routed_count] = pin;
@@ -27,14 +27,14 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u3
     return if (routed_count - 1 == route_fail_at) 0x305 else 0;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
+export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     gpio_steps += 1;
     last_gpio_pin = pin;
     last_gpio_level = init_level;
     return gpio_err;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u32 {
+export fn ra8_gpio_write(pin: u16, level: u32) u16 {
     gpio_steps += 1;
     last_gpio_pin = pin;
     last_gpio_level = level;

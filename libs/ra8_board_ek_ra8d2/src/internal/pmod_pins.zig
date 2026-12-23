@@ -30,7 +30,7 @@ pub const bus = [_]u16{ sck, cipo, copi };
 /// Route the bus to SCI0 and park CS high (deasserted).
 ///
 /// Run before `ra8_sci_spi_init` on the Pmod2 channel.
-pub fn init() u32 {
+pub fn init() u16 {
     for (bus) |pin| {
         const err = hal.ra8_pfs_route_peripheral(pin, Psel.sci_async, "ra8_board.pmod2");
         if (err != Err.ok) return err;
@@ -39,7 +39,7 @@ pub fn init() u32 {
 }
 
 /// Drive CS. Asserted is low, the usual SPI convention.
-pub fn csSet(asserted: bool) u32 {
+pub fn csSet(asserted: bool) u16 {
     const level = if (asserted) Io.level_low else Io.level_high;
     return hal.ra8_gpio_write(cs, level);
 }

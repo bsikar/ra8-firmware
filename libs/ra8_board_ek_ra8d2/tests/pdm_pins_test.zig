@@ -22,7 +22,7 @@ fn reset() void {
     fail_at = 0xFF;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     if (routed == fail_at) return Err.gpio_conflict;
     routed_pins[routed] = pin;
     routed_psel[routed] = psel;

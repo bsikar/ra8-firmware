@@ -31,7 +31,7 @@ pub var probe: u32 = 0;
 /// Each register write is a complete START..STOP transaction. Chaining them
 /// with a repeated START leaves the bus held and the device's command parser
 /// misaligned on the third back-to-back write.
-fn writeReg(reg: u8, val: u8) u32 {
+fn writeReg(reg: u8, val: u8) u16 {
     const buf = [2]u8{ reg, val };
     return hal.ra8_i2c_write(IoExpander.iic_channel, IoExpander.addr_7b, &buf, buf.len, true);
 }
@@ -39,7 +39,7 @@ fn writeReg(reg: u8, val: u8) u32 {
 /// Output latch, then Hi-Z clear, then direction: the FSP reference's order,
 /// so a pin only becomes an output once the latch already drives the level
 /// it should.
-fn programU15(output_byte: u8, output_mask: u8) u32 {
+fn programU15(output_byte: u8, output_mask: u8) u16 {
     probe = Step.pre_write_out;
     var err = writeReg(IoExpander.reg_output, output_byte);
     if (err != Err.ok) return err;
@@ -55,7 +55,7 @@ fn programU15(output_byte: u8, output_mask: u8) u32 {
 /// Recover the bus, pull it up, route it, bring RIIC1 up at 100 kHz, then
 /// latch the layout. `ra8_i2c_init` ungates the per-channel MSTP gate
 /// itself, so there is no separate enable here.
-pub fn applyMask(output_byte: u8, output_mask: u8) u32 {
+pub fn applyMask(output_byte: u8, output_mask: u8) u16 {
     var err = io_exp_bus.recover();
     if (err != Err.ok) return err;
 
@@ -80,25 +80,25 @@ pub fn applyMask(output_byte: u8, output_mask: u8) u32 {
 
 /// Every SW4 channel at its mechanical-default OFF, which puts SW4-8 OFF and
 /// so selects USB-HS device mode on J7.
-pub fn setUsbhsDeviceMode() u32 {
+pub fn setUsbhsDeviceMode() u16 {
     return applyMask(IoExpander.output_all_high, IoExpander.iodir_all_outputs);
 }
 
 /// The project layout with SW4-8 ON, so the board supplies VBUS on J7.
-pub fn setUsbhsHostMode() u32 {
+pub fn setUsbhsHostMode() u16 {
     return applyMask(IoExpander.output_usbhs_host, IoExpander.iodir_all_outputs);
 }
 
 /// This project's SW4 override: Pmod1 UART, Octo-SPI inactive, Arduino and
 /// mikroBUS active, I2C rather than I3C, whatever the physical DIPs say.
-pub fn applyProjectSw4Defaults() u32 {
+pub fn applyProjectSw4Defaults() u16 {
     return applyMask(IoExpander.output_project_default, IoExpander.iodir_all_outputs);
 }
 
-pub fn applySw4(output_byte: u8) u32 {
+pub fn applySw4(output_byte: u8) u16 {
     return applyMask(output_byte, IoExpander.iodir_all_outputs);
 }
 
-pub fn setOctospiActive() u32 {
+pub fn setOctospiActive() u16 {
     return applyMask(IoExpander.output_octospi_active, IoExpander.iodir_all_outputs);
 }

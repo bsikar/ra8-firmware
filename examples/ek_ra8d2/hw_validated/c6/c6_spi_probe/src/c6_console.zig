@@ -13,14 +13,14 @@ const k_c6_fmt_hex_bits: u3 = 4;
 const k_c6_fmt_hex_mask: u32 = 0x0F;
 const k_c6_fmt_hex_alpha: u8 = 10;
 
-pub export fn c6_probe_puts(text: ?[*:0]const u8) callconv(.c) void {
+pub fn c6_probe_puts(text: ?[*:0]const u8) callconv(.c) void {
     const ptr = text orelse return;
     var len: usize = 0;
     while (len < k_c6_probe_str_max and ptr[len] != 0) : (len += 1) {}
     _ = board.console.write(ptr[0..len]);
 }
 
-pub export fn c6_probe_put_u32(value: u32) callconv(.c) void {
+pub fn c6_probe_put_u32(value: u32) callconv(.c) void {
     var digits: [k_c6_fmt_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -35,7 +35,7 @@ pub export fn c6_probe_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub export fn c6_probe_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_probe_put_hex(value: u32, digits: u8) callconv(.c) void {
     if (digits == 0 or digits > k_c6_fmt_hex_max) return;
     var out: [k_c6_fmt_hex_max]u8 = @splat(0);
     var i: u8 = 0;

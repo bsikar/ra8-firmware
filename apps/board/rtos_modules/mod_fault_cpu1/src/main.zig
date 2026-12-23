@@ -17,11 +17,11 @@ pub const pass_line = std.fmt.comptimePrint("mod_fault_cpu1: module faulted, man
 pub const fail_line = "mod_fault_cpu1: FAIL\r\n";
 
 const ok: c_int = 0;
-extern fn ra8_cgc_init() c_int;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
-extern fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) c_int;
+extern fn ra8_cgc_init() u16;
+extern fn ra8_board_uart_console_init(baud: u32) u16;
+extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+extern fn ra8_board_uart_console_flush() u16;
+extern fn ra8_cpu1_release(mram: *const anyopaque, stack: *const anyopaque) u16;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 

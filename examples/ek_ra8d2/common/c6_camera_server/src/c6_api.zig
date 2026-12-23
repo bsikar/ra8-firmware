@@ -82,7 +82,7 @@ pub extern fn c6_cam_net_up(
     mac: ?*const fw_c6link_mac_t,
     out: ?*c6_cam_lease_t,
 ) callconv(.c) ra8_err_t;
-pub extern fn c6_cam_http_serve() callconv(.c) void;
+pub extern fn c6_cam_http_serve() callconv(.c) noreturn;
 
 // Board, time, ISR, SDRAM (imported natively from fw_core, ra8_board, ra8_hal)
 

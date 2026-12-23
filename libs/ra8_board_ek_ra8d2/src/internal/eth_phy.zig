@@ -71,7 +71,7 @@ pub const addr: u8 = 0;
 ///
 /// Runs before the pin routing, because a PHY still in reset must not see
 /// RGMII traffic, and before any clock, which is why the dwells are nops.
-pub fn hardwareReset() u32 {
+pub fn hardwareReset() u16 {
     const init_err = hal.ra8_gpio_output_init(pins.rstn, vocab.Level.low);
     if (init_err != Err.ok) return init_err;
 
@@ -86,16 +86,16 @@ pub fn hardwareReset() u32 {
     return Err.ok;
 }
 
-fn read(reg: u8, out: *u16) u32 {
+fn read(reg: u8, out: *u16) u16 {
     return hal.ra8_rmac_mdio_c22_read(vocab.Eth.rmac_port, addr, reg, out);
 }
 
-fn write(reg: u8, value: u16) u32 {
+fn write(reg: u8, value: u16) u16 {
     return hal.ra8_rmac_mdio_c22_write(vocab.Eth.rmac_port, addr, reg, value);
 }
 
 /// Assert BMCR.RESET and wait for the PHY to clear it.
-fn softReset() u32 {
+fn softReset() u16 {
     const err = write(Reg.bmcr, Bits.bmcr_reset);
     if (err != Err.ok) return err;
 
@@ -110,7 +110,7 @@ fn softReset() u32 {
 }
 
 /// Set the receive clock skew to 1.0 ns, leaving the rest of MIICTRL alone.
-fn setRgmiiSkew() u32 {
+fn setRgmiiSkew() u16 {
     var miictrl: u16 = 0;
     const read_err = read(Reg.miictrl, &miictrl);
     if (read_err != Err.ok) return read_err;
@@ -121,7 +121,7 @@ fn setRgmiiSkew() u32 {
 }
 
 /// Advertise 10/100 only, then restart auto-negotiation.
-fn startAutoneg() u32 {
+fn startAutoneg() u16 {
     const anar_err = write(Reg.anar, Bits.anar_value);
     if (anar_err != Err.ok) return anar_err;
 
@@ -134,7 +134,7 @@ fn startAutoneg() u32 {
 /// Poll BMSR for auto-negotiation complete and link up (HUM Ch 33.4.1.2).
 /// Bounded poll: returns ok when link and autoneg are complete, or ok on timeout
 /// if no link partner is connected so headless and bare-metal boots do not hang.
-pub fn waitForAutoneg() u32 {
+pub fn waitForAutoneg() u16 {
     var spins: u32 = 0;
     while (spins < Reset.an_spin) : (spins += 1) {
         var bmsr: u16 = 0;
@@ -152,7 +152,7 @@ pub fn waitForAutoneg() u32 {
 /// Soft-reset the PHY, fix the RGMII receive skew, restart negotiating, and
 /// wait for auto-negotiation to complete. Needs the RMAC up, since every step
 /// rides MDIO.
-pub fn chipInit() u32 {
+pub fn chipInit() u16 {
     const reset_err = softReset();
     if (reset_err != Err.ok) return reset_err;
 

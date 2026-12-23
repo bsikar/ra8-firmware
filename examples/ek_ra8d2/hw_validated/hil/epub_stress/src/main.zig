@@ -35,9 +35,9 @@ const Ra8BoardBringupCfg = board.bringup.Cfg;
 
 const Ra8BoardBringupOut = board.bringup.Rates;
 
-extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) c_int;
-extern fn epub_get_chapter_count(book: *const EpubBook, out_count: *u16) callconv(.c) c_int;
-extern fn epub_get_toc_count(book: *const EpubBook, out_count: *u16) callconv(.c) c_int;
+extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
+extern fn epub_get_chapter_count(book: *const EpubBook, out_count: *u16) callconv(.c) u16;
+extern fn epub_get_toc_count(book: *const EpubBook, out_count: *u16) callconv(.c) u16;
 
 var s_book: EpubBook = undefined;
 

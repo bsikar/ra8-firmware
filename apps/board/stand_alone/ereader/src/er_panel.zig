@@ -165,7 +165,7 @@ pub export fn er_panel_init_glcdc(
     return finishPanelInit(state, initial_mode, clean_every);
 }
 
-pub export fn er_panel_deinit(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra8_err_t {
+pub fn er_panel_deinit(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra8_err_t {
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
     _ = fw_gfx_deinit();
@@ -174,7 +174,7 @@ pub export fn er_panel_deinit(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra
     return err;
 }
 
-pub export fn er_panel_set_refresh_mode(
+pub fn er_panel_set_refresh_mode(
     state_opt: ?*t.er_panel_state_t,
     mode: t.er_refresh_mode_t,
     clean_every: u16,
@@ -200,7 +200,7 @@ pub export fn er_panel_next_refresh_mode(current: t.er_refresh_mode_t) callconv(
     };
 }
 
-pub export fn er_panel_cycle_refresh_mode(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra8_err_t {
+pub fn er_panel_cycle_refresh_mode(state_opt: ?*t.er_panel_state_t) callconv(.c) t.ra8_err_t {
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
     return er_panel_set_refresh_mode(state, er_panel_next_refresh_mode(state.mode), 0);
@@ -215,7 +215,7 @@ pub export fn er_panel_refresh_mode_label(mode: t.er_refresh_mode_t) callconv(.c
     };
 }
 
-pub export fn er_panel_render_frame(
+pub fn er_panel_render_frame(
     state_opt: ?*t.er_panel_state_t,
     event: t.display_turn_event_t,
     title_opt: ?[*:0]const u8,

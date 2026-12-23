@@ -10,22 +10,22 @@ var last_pin: u16 = 0xFFFF;
 var last_level: u32 = 0xFFFF_FFFF;
 var toggles: u32 = 0;
 var init_calls: u32 = 0;
-var err_to_return: u32 = 0;
+var err_to_return: u16 = 0;
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
+export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     init_calls += 1;
     last_pin = pin;
     last_level = init_level;
     return err_to_return;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u32 {
+export fn ra8_gpio_write(pin: u16, level: u32) u16 {
     last_pin = pin;
     last_level = level;
     return err_to_return;
 }
 
-export fn ra8_gpio_toggle(pin: u16) u32 {
+export fn ra8_gpio_toggle(pin: u16) u16 {
     toggles += 1;
     last_pin = pin;
     return err_to_return;

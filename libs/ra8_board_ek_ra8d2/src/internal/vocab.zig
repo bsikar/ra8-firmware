@@ -8,17 +8,17 @@
 
 /// `ra8_err_t` values this layer returns or forwards.
 pub const Err = struct {
-    pub const ok: u32 = 0;
-    pub const invalid_arg: u32 = 0x103;
-    pub const invalid_size: u32 = 0x105;
-    pub const not_found: u32 = 0x106;
-    pub const not_initialized: u32 = 0x10F;
-    pub const not_supported: u32 = 0x107;
-    pub const null_ptr: u32 = 0x504;
-    pub const hw_timeout: u32 = 0x203;
-    pub const hw_init_failed: u32 = 0x201;
-    pub const gpio_conflict: u32 = 0x205;
-    pub const nack: u32 = 0x407;
+    pub const ok: u16 = 0;
+    pub const invalid_arg: u16 = 0x103;
+    pub const invalid_size: u16 = 0x105;
+    pub const not_found: u16 = 0x106;
+    pub const not_initialized: u16 = 0x10F;
+    pub const not_supported: u16 = 0x107;
+    pub const null_ptr: u16 = 0x504;
+    pub const hw_timeout: u16 = 0x203;
+    pub const hw_init_failed: u16 = 0x201;
+    pub const gpio_conflict: u16 = 0x205;
+    pub const nack: u16 = 0x407;
 };
 
 /// `ra8_level_t`.
