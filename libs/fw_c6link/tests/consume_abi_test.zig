@@ -23,11 +23,11 @@ var seen: Seen = .{};
 var wire_buf: [256]u8 = @splat(0);
 var wire_len: u16 = 0;
 
-export fn priv_c6link_tlv_body(payload: [*c]const u8, len: u16, proto_len: [*c]u16) callconv(.c) [*c]const u8 {
+export fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) callconv(.c) ?[*]const u8 {
     _ = payload;
     _ = len;
     if (!seen.envelope_ok) return null;
-    proto_len.* = wire_len;
+    proto_len.?.* = wire_len;
     return &wire_buf;
 }
 

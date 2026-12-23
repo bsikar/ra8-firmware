@@ -22,7 +22,7 @@ fn csumAdd(cs: u16, b: u8) u16 {
 
 /// Fold the UP-CASED name, little-endian, one byte at a time: the spec's
 /// definition exactly.
-pub fn priv_exfat_name_hash(name: [*c]const u16, nlen: u32) callconv(.c) u16 {
+pub fn priv_exfat_name_hash(name: [*]const u16, nlen: u32) callconv(.c) u16 {
     var h: u16 = 0;
     var i: u32 = 0;
     while (i < nlen) : (i += 1) {

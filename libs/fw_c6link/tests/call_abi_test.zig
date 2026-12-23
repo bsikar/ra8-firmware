@@ -37,10 +37,10 @@ export fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) callcon
     return if (open and !armed and tx_len == 0) ok else busy;
 }
 
-export fn priv_c6link_tlv_open(out: [*c]u8, cap: u16, proto_len: u16, body_at: [*c]u16) callconv(.c) c.ra8_err_t {
+export fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) c.ra8_err_t {
     _ = out;
     if (@as(usize, tlv_hdr) + proto_len > cap) return invalid_size;
-    body_at.* = tlv_hdr;
+    body_at.?.* = tlv_hdr;
     return ok;
 }
 

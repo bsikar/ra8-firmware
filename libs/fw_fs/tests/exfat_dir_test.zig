@@ -128,7 +128,7 @@ fn layDir(clus: u32, slot: usize, name: []const u8, first: u32, live: bool) void
     wr32(buf[slot * entry_bytes + entry_bytes ..], strm_off_dlen, bps * spc);
 }
 
-fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
         // Zero FAT: no chains; walks end at each cluster's EOD.
@@ -141,7 +141,7 @@ fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv
     return 0;
 }
 
-fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (lba == fail_write_lba) return err_not_supported;
     if (lba >= disk.len) return err_not_found;
@@ -242,7 +242,7 @@ test "resolve_parent walks components and hands back parent plus leaf" {
     addSlot(root_cluster, "a", attr_directory, 5, true);
     addSlot(5, "b", attr_directory, 6, true);
     var parent: c.exfat_dir_t = undefined;
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(ok, dir_abi.priv_exfat_resolve_parent(&m0, "/a/b/leaf.txt", &parent, &leaf));
     try std.testing.expectEqual(@as(u32, 6), parent.cluster);
     try std.testing.expectEqualStrings("leaf.txt", std.mem.span(@as([*:0]const u8, @ptrCast(leaf))));
@@ -252,14 +252,14 @@ test "resolve_parent refuses a file as an intermediate component" {
     resetFs();
     addSlot(root_cluster, "f", 0x20, 5, true);
     var parent: c.exfat_dir_t = undefined;
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, "/f/x", &parent, &leaf));
 }
 
 test "resolve_parent reports a missing component and a too-deep path" {
     resetFs();
     var parent: c.exfat_dir_t = undefined;
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_not_found, dir_abi.priv_exfat_resolve_parent(&m0, "/nope/x", &parent, &leaf));
     // Too deep: one component past the path-depth cap. The chain is laid
     // out in full so the walk fails on depth, not on a missing entry.
@@ -305,7 +305,7 @@ test "enter rejects a name over the unit cap through the no_mem path" {
         break :blk path_buf[0..pl.len :0];
     };
     var parent: c.exfat_dir_t = undefined;
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     try std.testing.expectEqual(err_invalid_arg, dir_abi.priv_exfat_resolve_parent(&m0, path, &parent, &leaf));
 }
 

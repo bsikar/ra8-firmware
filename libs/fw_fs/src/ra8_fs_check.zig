@@ -36,44 +36,44 @@ pub const FatDirStack = extern struct {
 };
 
 pub const CheckCtx = extern struct {
-    m: [*c]c.ra8_fs_mount_t,
-    rep: [*c]c.ra8_fs_check_report_t,
-    bitmap: [*c]u8,
+    m: ?*c.ra8_fs_mount_t,
+    rep: ?*c.ra8_fs_check_report_t,
+    bitmap: ?[*]u8,
     bitmap_bits: u32,
 };
 
 /// Record one consistency finding into the report. The first finding is
 /// stamped into `first_fault`; later findings only raise the total, so the
 /// report always names the earliest thing the scan tripped on.
-pub fn priv_check_fault(ctx: [*c]CheckCtx, kind: u8, cluster: u32, lba: u64, entry_off: u32) callconv(.c) void {
-    const rep = ctx[0].rep;
-    if (rep[0].faults_total == 0) {
-        rep[0].first_fault.kind = @intCast(kind);
-        rep[0].first_fault.cluster = cluster;
-        rep[0].first_fault.lba = lba;
-        rep[0].first_fault.entry_off = entry_off;
+pub fn priv_check_fault(ctx: *CheckCtx, kind: u8, cluster: u32, lba: u64, entry_off: u32) callconv(.c) void {
+    const rep = ctx.rep.?;
+    if (rep.faults_total == 0) {
+        rep.first_fault.kind = @intCast(kind);
+        rep.first_fault.cluster = cluster;
+        rep.first_fault.lba = lba;
+        rep.first_fault.entry_off = entry_off;
     }
-    rep[0].faults_total += 1;
+    rep.faults_total += 1;
 }
 
 /// True when `cluster` is a real data cluster of the volume under check:
 /// the addressable range is `[k_cluster_first_data, k_cluster_first_data +
 /// clusters_total)`.
-pub fn priv_check_in_range(ctx: [*c]const CheckCtx, cluster: u32) callconv(.c) u8 {
+pub fn priv_check_in_range(ctx: *const CheckCtx, cluster: u32) callconv(.c) u8 {
     if (cluster < first_data) return 0;
-    return @intFromBool((cluster - first_data) < ctx[0].rep[0].clusters_total);
+    return @intFromBool((cluster - first_data) < ctx.rep.?.clusters_total);
 }
 
 /// Test-and-set the visited bit for `cluster` in the scratch bitmap (one bit
 /// per data cluster, LSB first, bit index `cluster - k_cluster_first_data`).
 /// Returns whether the bit was already set: a second chain reaching the same
 /// cluster is a cross-link, and the caller stops its walk.
-pub fn priv_check_mark(ctx: [*c]CheckCtx, cluster: u32) callconv(.c) u8 {
+pub fn priv_check_mark(ctx: *CheckCtx, cluster: u32) callconv(.c) u8 {
     const idx = cluster - first_data;
     const byte = idx >> byte_shift;
     const mask = @as(u8, 1) << @as(u3, @truncate(idx & bit_mask));
-    if ((ctx[0].bitmap[byte] & mask) != 0) return 1;
-    ctx[0].bitmap[byte] |= mask;
+    if ((ctx.bitmap.?[byte] & mask) != 0) return 1;
+    ctx.bitmap.?[byte] |= mask;
     return 0;
 }
 
@@ -81,16 +81,16 @@ pub fn priv_check_mark(ctx: [*c]CheckCtx, cluster: u32) callconv(.c) u8 {
 /// fault. Returns whether the caller must stop walking. A cluster out of
 /// range records `oor_kind` (bumping `entries_bad` when that kind is
 /// `bad_dir_entry`); an already-visited cluster records a cross-link.
-pub fn priv_check_visit(ctx: [*c]CheckCtx, cluster: u32, oor_kind: u8) callconv(.c) u8 {
+pub fn priv_check_visit(ctx: *CheckCtx, cluster: u32, oor_kind: u8) callconv(.c) u8 {
     if (priv_check_in_range(ctx, cluster) == 0) {
         if (oor_kind == bad_dir_entry) {
-            ctx[0].rep[0].entries_bad += 1;
+            ctx.rep.?.entries_bad += 1;
         }
         priv_check_fault(ctx, oor_kind, cluster, 0, 0);
         return 1;
     }
     if (priv_check_mark(ctx, cluster) != 0) {
-        ctx[0].rep[0].chains_crosslinked += 1;
+        ctx.rep.?.chains_crosslinked += 1;
         priv_check_fault(ctx, crosslink, cluster, 0, 0);
         return 1;
     }
@@ -98,11 +98,11 @@ pub fn priv_check_visit(ctx: [*c]CheckCtx, cluster: u32, oor_kind: u8) callconv(
 }
 
 /// Zero the scratch visited-bitmap over its valid bit range.
-pub fn priv_check_zero_bitmap(ctx: [*c]CheckCtx) callconv(.c) void {
-    const nbytes: usize = @intCast((@as(u64, ctx[0].bitmap_bits) + bit_mask) >> byte_shift);
+pub fn priv_check_zero_bitmap(ctx: *CheckCtx) callconv(.c) void {
+    const nbytes: usize = @intCast((@as(u64, ctx.bitmap_bits) + bit_mask) >> byte_shift);
     var i: usize = 0;
     while (i < nbytes) : (i += 1) {
-        ctx[0].bitmap[i] = 0;
+        ctx.bitmap.?[i] = 0;
     }
 }
 
@@ -117,9 +117,9 @@ const bad_fat32: u32 = 0x0FFF_FFF7;
 const cluster_free: u32 = @intCast(c.k_cluster_free);
 
 /// The defective-cluster marker for the mounted FAT variant.
-pub fn internal_fat_bad_marker(m: [*c]const c.ra8_fs_mount_t) callconv(.c) u32 {
-    if (m[0].type == c.k_ra8_fs_type_fat12) return bad_fat12;
-    if (m[0].type == c.k_ra8_fs_type_fat16) return bad_fat16;
+pub fn internal_fat_bad_marker(m: *const c.ra8_fs_mount_t) callconv(.c) u32 {
+    if (m.type == c.k_ra8_fs_type_fat12) return bad_fat12;
+    if (m.type == c.k_ra8_fs_type_fat16) return bad_fat16;
     return bad_fat32;
 }
 
@@ -127,17 +127,17 @@ pub fn internal_fat_bad_marker(m: [*c]const c.ra8_fs_mount_t) callconv(.c) u32 {
 /// defective and end-of-chain are their own tallies; a value inside the data
 /// range counts used; the reserved 1 or a pointer past the last cluster
 /// counts used and raises a bad-FAT-value fault.
-pub fn internal_fat_classify_one(ctx: [*c]CheckCtx, cluster: u32, value: u32) callconv(.c) void {
+pub fn internal_fat_classify_one(ctx: *CheckCtx, cluster: u32, value: u32) callconv(.c) void {
     if (value == cluster_free) {
-        ctx[0].rep[0].clusters_free += 1;
+        ctx.rep.?.clusters_free += 1;
         return;
     }
-    if (value == internal_fat_bad_marker(ctx[0].m)) {
-        ctx[0].rep[0].clusters_bad += 1;
+    if (value == internal_fat_bad_marker(ctx.m.?)) {
+        ctx.rep.?.clusters_bad += 1;
         return;
     }
-    ctx[0].rep[0].clusters_used += 1;
-    if (fs_prim.priv_is_eoc(ctx[0].m, value) != 0) return;
+    ctx.rep.?.clusters_used += 1;
+    if (fs_prim.priv_is_eoc(ctx.m.?, value) != 0) return;
     if (priv_check_in_range(ctx, value) == 0) {
         priv_check_fault(ctx, bad_fat_value, cluster, 0, 0);
     }
@@ -145,13 +145,13 @@ pub fn internal_fat_classify_one(ctx: [*c]CheckCtx, cluster: u32, value: u32) ca
 
 /// Pass 1: read and classify every data cluster's FAT entry, one bounded
 /// sweep over the whole FAT.
-pub fn internal_fat_classify(ctx: [*c]CheckCtx) callconv(.c) u16 {
-    const last: u64 = @as(u64, first_data) + ctx[0].rep[0].clusters_total;
+pub fn internal_fat_classify(ctx: *CheckCtx) callconv(.c) u16 {
+    const last: u64 = @as(u64, first_data) + ctx.rep.?.clusters_total;
     var clus: u64 = first_data;
     while (clus < last) : (clus += 1) {
         const c32: u32 = @intCast(clus);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, c32, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx.m.?, c32, &v));
         if (err != c.k_ra8_ok) return err;
         internal_fat_classify_one(ctx, c32, v);
     }
@@ -166,15 +166,15 @@ const scan_truncated: u8 = @intCast(c.k_ra8_fs_check_fault_scan_truncated);
 /// Mark one file's whole cluster chain: visit each cluster, follow the FAT
 /// toward the end of chain, and stop on a cross-link, a broken next-pointer,
 /// or the `clusters_total` hop bound.
-pub fn internal_fat_mark_chain(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
+pub fn internal_fat_mark_chain(ctx: *CheckCtx, first: u32) callconv(.c) u16 {
     var clus = first;
     var hop: u32 = 0;
-    while (hop < ctx[0].rep[0].clusters_total) : (hop += 1) {
+    while (hop < ctx.rep.?.clusters_total) : (hop += 1) {
         if (priv_check_visit(ctx, clus, bad_chain) != 0) return @intCast(c.k_ra8_ok);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, clus, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx.m.?, clus, &v));
         if (err != c.k_ra8_ok) return err;
-        if (fs_prim.priv_is_eoc(ctx[0].m, v) != 0) return @intCast(c.k_ra8_ok);
+        if (fs_prim.priv_is_eoc(ctx.m.?, v) != 0) return @intCast(c.k_ra8_ok);
         if (priv_check_in_range(ctx, v) == 0) {
             priv_check_fault(ctx, bad_chain, clus, 0, 0);
             return @intCast(c.k_ra8_ok);
@@ -187,17 +187,17 @@ pub fn internal_fat_mark_chain(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
 
 /// Push a subdirectory onto the walk stack, capping the depth: the first
 /// overflow drops the entry and records the truncation fault exactly once.
-pub fn internal_fat_push(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, clus: u32) callconv(.c) void {
-    if (stack[0].top >= @as(u32, @intCast(check_max_dirs))) {
-        if (stack[0].truncated == 0) {
-            stack[0].truncated = 1;
+pub fn internal_fat_push(ctx: *CheckCtx, stack: *FatDirStack, clus: u32) callconv(.c) void {
+    if (stack.top >= @as(u32, @intCast(check_max_dirs))) {
+        if (stack.truncated == 0) {
+            stack.truncated = 1;
             priv_check_fault(ctx, scan_truncated, clus, 0, 0);
         }
         return;
     }
-    stack[0].items[stack[0].top].is_root = 0;
-    stack[0].items[stack[0].top].cluster = clus;
-    stack[0].top += 1;
+    stack.items[stack.top].is_root = 0;
+    stack.items[stack.top].cluster = clus;
+    stack.top += 1;
 }
 
 // Pass 2: the directory-entry processor and the per-sector walk (RA8FW-1111)
@@ -217,7 +217,7 @@ const attr_volume_id: u8 = @intCast(c.k_ra8_fs_attr_volume_id);
 /// long-name, dot and volume-label entries, then validate a real file's or
 /// directory's first cluster. A file's chain is marked at once; a directory
 /// is queued for the worklist walk.
-pub fn internal_fat_entry(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, ent: [*c]const u8, lba: u64, entry_off: u32, out_eod: [*c]u8) callconv(.c) u16 {
+pub fn internal_fat_entry(ctx: *CheckCtx, stack: *FatDirStack, ent: [*]const u8, lba: u64, entry_off: u32, out_eod: *u8) callconv(.c) u16 {
     out_eod.* = 0;
     const name0 = ent[dir_off_name];
     const attr = ent[dir_off_attr];
@@ -232,7 +232,7 @@ pub fn internal_fat_entry(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, ent: [*c]co
     if (is_dir == 0 and (attr & attr_volume_id) != 0) return @intCast(c.k_ra8_ok);
     const first: u32 = @intCast(fs_file.priv_entry_first_cluster(ent));
     if (first != 0 and priv_check_in_range(ctx, first) == 0) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_dir_entry, first, lba, entry_off);
         return @intCast(c.k_ra8_ok);
     }
@@ -240,16 +240,16 @@ pub fn internal_fat_entry(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, ent: [*c]co
         if (first != 0) internal_fat_push(ctx, stack, first);
         return @intCast(c.k_ra8_ok);
     }
-    ctx[0].rep[0].files_visited += 1;
+    ctx.rep.?.files_visited += 1;
     if (first != 0) return internal_fat_mark_chain(ctx, first);
     return @intCast(c.k_ra8_ok);
 }
 
 /// Process the directory entries packed into one sector: walk the entries and
 /// stop at the first end-of-directory marker.
-pub fn internal_fat_visit_sector(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, buf: [*c]const u8, lba: u64, out_eod: [*c]u8) callconv(.c) u16 {
+pub fn internal_fat_visit_sector(ctx: *CheckCtx, stack: *FatDirStack, buf: [*]const u8, lba: u64, out_eod: *u8) callconv(.c) u16 {
     var e: u32 = 0;
-    while (e < fs_prim.priv_dir_eps(ctx[0].m)) : (e += 1) {
+    while (e < fs_prim.priv_dir_eps(ctx.m.?)) : (e += 1) {
         const off = e * dir_entry_bytes;
         var eod: u8 = 0;
         const err: u16 = @intCast(internal_fat_entry(ctx, stack, buf + off, lba, off, &eod));
@@ -267,14 +267,14 @@ pub fn internal_fat_visit_sector(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, buf:
 
 /// Walk the FAT12/16 fixed root-directory region, sector by sector, until the
 /// end-of-directory marker or the region's last sector.
-pub fn internal_fat_scan_fixed_root(ctx: [*c]CheckCtx, stack: [*c]FatDirStack) callconv(.c) u16 {
-    const eps = fs_prim.priv_dir_eps(ctx[0].m);
-    const secs = (ctx[0].m[0].root_entries + eps - 1) / eps;
+pub fn internal_fat_scan_fixed_root(ctx: *CheckCtx, stack: *FatDirStack) callconv(.c) u16 {
+    const eps = fs_prim.priv_dir_eps(ctx.m.?);
+    const secs = (ctx.m.?.root_entries + eps - 1) / eps;
     var s: u32 = 0;
     while (s < secs) : (s += 1) {
-        const lba: u64 = @intCast(ctx[0].m[0].first_root_lba + @as(u64, s));
+        const lba: u64 = @intCast(ctx.m.?.first_root_lba + @as(u64, s));
         const buf = fs_fat_bytes.priv_sec_walk();
-        const err: u16 = @intCast(fs_prim.priv_read_sector(ctx[0].m, lba, buf));
+        const err: u16 = @intCast(fs_prim.priv_read_sector(ctx.m.?, lba, buf));
         if (err != c.k_ra8_ok) return err;
         var eod: u8 = 0;
         const verr: u16 = @intCast(internal_fat_visit_sector(ctx, stack, buf, lba, &eod));
@@ -288,16 +288,16 @@ pub fn internal_fat_scan_fixed_root(ctx: [*c]CheckCtx, stack: [*c]FatDirStack) c
 /// each directory cluster, process every sector's entries, and follow the
 /// chain to the end-of-directory marker, a terminal FAT entry, or the hop
 /// bound with the pending successor visited once more.
-pub fn internal_fat_scan_cluster_dir(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, first: u32) callconv(.c) u16 {
+pub fn internal_fat_scan_cluster_dir(ctx: *CheckCtx, stack: *FatDirStack, first: u32) callconv(.c) u16 {
     var clus = first;
     var hop: u32 = 0;
-    while (hop < ctx[0].rep[0].clusters_total) : (hop += 1) {
+    while (hop < ctx.rep.?.clusters_total) : (hop += 1) {
         if (priv_check_visit(ctx, clus, bad_dir_entry) != 0) return @intCast(c.k_ra8_ok);
-        const base = fs_fat_entry.priv_cluster_to_lba(ctx[0].m, clus);
+        const base = fs_fat_entry.priv_cluster_to_lba(ctx.m.?, clus);
         var s: u32 = 0;
-        while (s < ctx[0].m[0].sectors_per_cluster) : (s += 1) {
+        while (s < ctx.m.?.sectors_per_cluster) : (s += 1) {
             const buf = fs_fat_bytes.priv_sec_walk();
-            const err: u16 = @intCast(fs_prim.priv_read_sector(ctx[0].m, base + @as(u64, s), buf));
+            const err: u16 = @intCast(fs_prim.priv_read_sector(ctx.m.?, base + @as(u64, s), buf));
             if (err != c.k_ra8_ok) return err;
             var eod: u8 = 0;
             const verr: u16 = @intCast(internal_fat_visit_sector(ctx, stack, buf, base + @as(u64, s), &eod));
@@ -305,9 +305,9 @@ pub fn internal_fat_scan_cluster_dir(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, 
             if (eod != 0) return @intCast(c.k_ra8_ok);
         }
         var v: u32 = 0;
-        const ferr: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, clus, &v));
+        const ferr: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx.m.?, clus, &v));
         if (ferr != c.k_ra8_ok) return ferr;
-        if (fs_prim.priv_is_eoc(ctx[0].m, v) != 0) return @intCast(c.k_ra8_ok);
+        if (fs_prim.priv_is_eoc(ctx.m.?, v) != 0) return @intCast(c.k_ra8_ok);
         clus = v;
     }
     _ = priv_check_visit(ctx, clus, bad_dir_entry);
@@ -316,20 +316,20 @@ pub fn internal_fat_scan_cluster_dir(ctx: [*c]CheckCtx, stack: [*c]FatDirStack, 
 
 /// Pass 2's driver: walk the whole directory tree from the root with the
 /// explicit worklist, popping queued directories until it empties.
-pub fn internal_fat_tree(ctx: [*c]CheckCtx) callconv(.c) u16 {
+pub fn internal_fat_tree(ctx: *CheckCtx) callconv(.c) u16 {
     var stack = std.mem.zeroes(FatDirStack);
     stack.items[0].is_root = 1;
     stack.top = 1;
-    const fat32 = ctx[0].m[0].type == c.k_ra8_fs_type_fat32;
+    const fat32 = ctx.m.?.type == c.k_ra8_fs_type_fat32;
     while (stack.top > 0) {
         stack.top -= 1;
         const loc = stack.items[stack.top];
-        ctx[0].rep[0].dirs_visited += 1;
+        ctx.rep.?.dirs_visited += 1;
         var err: u16 = @intCast(c.k_ra8_ok);
         if (loc.is_root != 0 and !fat32) {
             err = internal_fat_scan_fixed_root(ctx, &stack);
         } else {
-            const first: u32 = if (loc.is_root != 0) ctx[0].m[0].root_cluster else loc.cluster;
+            const first: u32 = if (loc.is_root != 0) ctx.m.?.root_cluster else loc.cluster;
             err = internal_fat_scan_cluster_dir(ctx, &stack, first);
         }
         if (err != c.k_ra8_ok) return err;
@@ -352,20 +352,20 @@ const off_f32_fsinfo: usize = @intCast(c.k_fmt_off_f32_fsinfo);
 
 /// Pass 3: flag allocated clusters no directory chain reached, in one pass
 /// over the FAT after the tree walk has run.
-pub fn internal_fat_diff(ctx: [*c]CheckCtx) callconv(.c) u16 {
-    const marker = internal_fat_bad_marker(ctx[0].m);
-    const last: u64 = @as(u64, first_data) + ctx[0].rep[0].clusters_total;
+pub fn internal_fat_diff(ctx: *CheckCtx) callconv(.c) u16 {
+    const marker = internal_fat_bad_marker(ctx.m.?);
+    const last: u64 = @as(u64, first_data) + ctx.rep.?.clusters_total;
     var clus: u64 = first_data;
     while (clus < last) : (clus += 1) {
         const c32: u32 = @intCast(clus);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, c32, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx.m.?, c32, &v));
         if (err != c.k_ra8_ok) return err;
         if (v == c.k_cluster_free or v == marker) continue;
         const idx = c32 - first_data;
         const mask = @as(u8, 1) << @intCast(idx & bit_mask);
-        if (ctx[0].bitmap[idx >> byte_shift] & mask == 0) {
-            ctx[0].rep[0].clusters_lost += 1;
+        if (ctx.bitmap.?[idx >> byte_shift] & mask == 0) {
+            ctx.rep.?.clusters_lost += 1;
             priv_check_fault(ctx, lost_cluster, c32, 0, 0);
         }
     }
@@ -375,21 +375,21 @@ pub fn internal_fat_diff(ctx: [*c]CheckCtx) callconv(.c) u16 {
 /// Compare a FAT32 volume's FSInfo free count against the classify pass. A
 /// volume with no or an untrusted FSInfo sector is not a fault: there is
 /// simply nothing to compare.
-pub fn internal_fat_fsinfo(ctx: [*c]CheckCtx) callconv(.c) u16 {
-    if (ctx[0].m[0].type != c.k_ra8_fs_type_fat32) return @intCast(c.k_ra8_ok);
+pub fn internal_fat_fsinfo(ctx: *CheckCtx) callconv(.c) u16 {
+    if (ctx.m.?.type != c.k_ra8_fs_type_fat32) return @intCast(c.k_ra8_ok);
     const boot = fs_fat_bytes.priv_sec_walk();
-    const be: u16 = @intCast(fs_prim.priv_read_sector(ctx[0].m, 0, boot));
+    const be: u16 = @intCast(fs_prim.priv_read_sector(ctx.m.?, 0, boot));
     if (be != c.k_ra8_ok) return be;
     const lba: u32 = fs_prim.priv_rd16(boot + off_f32_fsinfo);
-    if (lba == 0 or lba >= ctx[0].m[0].reserved_sectors) return @intCast(c.k_ra8_ok);
+    if (lba == 0 or lba >= ctx.m.?.reserved_sectors) return @intCast(c.k_ra8_ok);
     const sec = fs_fat_bytes.priv_sec_walk();
-    const se: u16 = @intCast(fs_prim.priv_read_sector(ctx[0].m, lba, sec));
+    const se: u16 = @intCast(fs_prim.priv_read_sector(ctx.m.?, lba, sec));
     if (se != c.k_ra8_ok) return se;
     if (fs_prim.priv_rd32(sec + fsi_off_lead) != fsi_lead_sig) return @intCast(c.k_ra8_ok);
     if (fs_prim.priv_rd32(sec + fsi_off_struct) != fsi_struct_sig) return @intCast(c.k_ra8_ok);
     if (fs_prim.priv_rd32(sec + fsi_off_trail) != fsi_trail_sig) return @intCast(c.k_ra8_ok);
     const stored = fs_prim.priv_rd32(sec + fsi_off_free);
-    if (stored != c.k_fs_free_unknown and stored != ctx[0].rep[0].clusters_free) {
+    if (stored != c.k_fs_free_unknown and stored != ctx.rep.?.clusters_free) {
         priv_check_fault(ctx, free_count_bad, 0, lba, 0);
     }
     return @intCast(c.k_ra8_ok);
@@ -398,10 +398,10 @@ pub fn internal_fat_fsinfo(ctx: [*c]CheckCtx) callconv(.c) u16 {
 /// The FAT half of the read-only consistency check: classify the FAT, then
 /// with a bitmap walk the tree, diff for lost clusters, and compare the
 /// FSInfo free count.
-pub fn priv_check_fat(ctx: [*c]CheckCtx) callconv(.c) u16 {
+pub fn priv_check_fat(ctx: *CheckCtx) callconv(.c) u16 {
     var err: u16 = @intCast(internal_fat_classify(ctx));
     if (err != c.k_ra8_ok) return err;
-    if (ctx[0].bitmap != null) {
+    if (ctx.bitmap != null) {
         priv_check_zero_bitmap(ctx);
         err = internal_fat_tree(ctx);
         if (err != c.k_ra8_ok) return err;
@@ -426,16 +426,16 @@ const entry_bytes: u32 = @intCast(c.k_exfat_entry_bytes);
 /// range is a bad entry. A run longer than the in-volume suffix starting at
 /// `first` is faulted before the bounded in-range prefix is marked, so
 /// clamping a corrupt DataLength can never turn it into a clean run.
-pub fn internal_exchk_mark_run(ctx: [*c]CheckCtx, first: u32, nclus: u64) callconv(.c) void {
+pub fn internal_exchk_mark_run(ctx: *CheckCtx, first: u32, nclus: u64) callconv(.c) void {
     if (priv_check_in_range(ctx, first) == 0) {
         _ = priv_check_visit(ctx, first, bad_dir_entry);
         return;
     }
     var n: u32 = @truncate(nclus);
-    const available: u32 = ctx[0].rep[0].clusters_total - (first - first_data);
+    const available: u32 = ctx.rep.?.clusters_total - (first - first_data);
     if (nclus > @as(u64, available)) {
         n = available;
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_dir_entry, first + n, 0, 0);
     }
     var i: u32 = 0;
@@ -448,15 +448,15 @@ pub fn internal_exchk_mark_run(ctx: [*c]CheckCtx, first: u32, nclus: u64) callco
 /// revisit (cross-link) or a next-cluster out of range (bad chain). A
 /// non-terminal successor after exactly `clusters_total` visits is checked
 /// once more, which necessarily exposes a revisit or bad tail.
-pub fn internal_exchk_mark_fatchain(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
+pub fn internal_exchk_mark_fatchain(ctx: *CheckCtx, first: u32) callconv(.c) u16 {
     var clus = first;
     var hop: u32 = 0;
-    while (hop < ctx[0].rep[0].clusters_total) : (hop += 1) {
+    while (hop < ctx.rep.?.clusters_total) : (hop += 1) {
         if (priv_check_visit(ctx, clus, bad_chain) != 0) return @intCast(c.k_ra8_ok);
         var v: u32 = 0;
-        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx[0].m, clus, &v));
+        const err: u16 = @intCast(fs_fat_entry.priv_fat_get(ctx.m.?, clus, &v));
         if (err != c.k_ra8_ok) return err;
-        if (fs_prim.priv_is_eoc(ctx[0].m, v) != 0) return @intCast(c.k_ra8_ok);
+        if (fs_prim.priv_is_eoc(ctx.m.?, v) != 0) return @intCast(c.k_ra8_ok);
         if (priv_check_in_range(ctx, v) == 0) {
             priv_check_fault(ctx, bad_chain, clus, 0, 0);
             return @intCast(c.k_ra8_ok);
@@ -473,13 +473,13 @@ pub fn internal_exchk_mark_fatchain(ctx: [*c]CheckCtx, first: u32) callconv(.c) 
 /// counts its trailing allocated clusters as referenced. A successor
 /// remaining after the last permitted hop is validated as a cross-link or
 /// bad entry.
-pub fn internal_exchk_mark_dir_alloc(ctx: [*c]CheckCtx, dir: [*c]const c.exfat_dir_t) callconv(.c) u16 {
-    var clus = dir[0].cluster;
+pub fn internal_exchk_mark_dir_alloc(ctx: *CheckCtx, dir: *const c.exfat_dir_t) callconv(.c) u16 {
+    var clus = dir.cluster;
     var hop: u32 = 0;
-    while (hop < ctx[0].rep[0].clusters_total) : (hop += 1) {
+    while (hop < ctx.rep.?.clusters_total) : (hop += 1) {
         if (priv_check_visit(ctx, clus, bad_dir_entry) != 0) return @intCast(c.k_ra8_ok);
         var next: u32 = 0;
-        const e: u16 = @intCast(fs_exfat_read.priv_exfat_step_cluster(ctx[0].m, clus, dir[0].contig_end, &next));
+        const e: u16 = @intCast(fs_exfat_read.priv_exfat_step_cluster(ctx.m.?, clus, dir.contig_end, &next));
         if (e == @as(u16, @intCast(c.k_ra8_err_not_found))) return @intCast(c.k_ra8_ok);
         if (e != c.k_ra8_ok) return e;
         clus = next;
@@ -491,10 +491,10 @@ pub fn internal_exchk_mark_dir_alloc(ctx: [*c]CheckCtx, dir: [*c]const c.exfat_d
 /// Mark the clusters a bitmap (0x81) or up-case (0x82) system entry owns:
 /// ceil(DataLength / cluster bytes) clusters from FirstCluster, both read
 /// from the same fields a Stream entry uses.
-pub fn internal_exchk_system_run(ctx: [*c]CheckCtx, e: [*c]const u8) callconv(.c) void {
+pub fn internal_exchk_system_run(ctx: *CheckCtx, e: [*]const u8) callconv(.c) void {
     const first: u32 = @intCast(fs_prim.priv_rd32(e + @as(usize, @intCast(c.k_exfat_strm_off_clus))));
     const bytes: u64 = @intCast(fs_prim.priv_rd64(e + @as(usize, @intCast(c.k_exfat_strm_off_dlen))));
-    const cbytes: u32 = @intCast(fs_prim.priv_cluster_bytes(ctx[0].m));
+    const cbytes: u32 = @intCast(fs_prim.priv_cluster_bytes(ctx.m.?));
     const nclus: u64 = (bytes / cbytes) + @intFromBool(bytes % cbytes != 0);
     if (first == 0) return;
     internal_exchk_mark_run(ctx, first, nclus);
@@ -508,7 +508,7 @@ const name_off: usize = @intCast(c.k_exfat_name_off);
 /// Pull the Name entries' UTF-16 units out of a file entry set: unit `i`
 /// lives in name entry `2 + i / name_per_entry`, at column `i %
 /// name_per_entry`, two bytes per unit from the entry's name offset.
-pub fn internal_exchk_extract_name(set: [*c]const u8, nlen: u32, units: [*c]u16) callconv(.c) void {
+pub fn internal_exchk_extract_name(set: [*]const u8, nlen: u32, units: [*]u16) callconv(.c) void {
     var i: u32 = 0;
     while (i < nlen) : (i += 1) {
         const ent = 2 + i / name_per_entry;
@@ -523,14 +523,14 @@ pub fn internal_exchk_extract_name(set: [*c]const u8, nlen: u32, units: [*c]u16)
 /// name cap first, so a corrupt length can never read past the set's name
 /// entries. Each mismatch is its own finding, both stamped at the set's
 /// directory offset.
-pub fn internal_exchk_verify_set(ctx: [*c]CheckCtx, set: [*c]const u8, count: u32, lba: u64, off: u32) callconv(.c) void {
+pub fn internal_exchk_verify_set(ctx: *CheckCtx, set: [*]const u8, count: u32, lba: u64, off: u32) callconv(.c) void {
     const stored_cs: u16 = fs_prim.priv_rd16(set + off_file_csum);
     const calc_cs: u16 = fs_exfat_write.priv_exfat_set_checksum(set, count * entry_bytes);
     if (stored_cs != calc_cs) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_set_checksum, 0, lba, off);
     }
-    const strm: [*c]const u8 = set + @as(usize, entry_bytes);
+    const strm: [*]const u8 = set + @as(usize, entry_bytes);
     var nlen: u32 = strm[strm_off_nlen];
     if (nlen > name_cap) {
         nlen = name_cap;
@@ -540,7 +540,7 @@ pub fn internal_exchk_verify_set(ctx: [*c]CheckCtx, set: [*c]const u8, count: u3
     const stored_hash: u16 = fs_prim.priv_rd16(strm + off_strm_hash);
     const calc_hash: u16 = exfat_hash.priv_exfat_name_hash(&units, nlen);
     if (stored_hash != calc_hash) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_name_hash, 0, lba, off);
     }
 }
@@ -565,45 +565,45 @@ const max_dirs: u32 = @intCast(check_max_dirs);
 /// Queue an exFAT subdirectory onto the walk worklist, capping the depth:
 /// one push past the ceiling records a single scan-truncation fault and the
 /// entry is dropped.
-pub fn internal_exchk_push(ctx: [*c]CheckCtx, stack: [*c]c.exfat_dir_stack_t, dir: [*c]const c.exfat_dir_t) callconv(.c) void {
-    if (stack[0].top >= max_dirs) {
-        if (stack[0].truncated == 0) {
-            stack[0].truncated = 1;
-            priv_check_fault(ctx, scan_truncated, dir[0].cluster, 0, 0);
+pub fn internal_exchk_push(ctx: *CheckCtx, stack: *c.exfat_dir_stack_t, dir: *const c.exfat_dir_t) callconv(.c) void {
+    if (stack.top >= max_dirs) {
+        if (stack.truncated == 0) {
+            stack.truncated = 1;
+            priv_check_fault(ctx, scan_truncated, dir.cluster, 0, 0);
         }
         return;
     }
-    stack[0].items[stack[0].top] = dir[0];
-    stack[0].top += 1;
+    stack.items.?[stack.top] = dir.*;
+    stack.top += 1;
 }
 
 /// The cluster half of the entry-set walk: read the Stream entry, validate the
 /// first cluster, then count an empty file, fault an out-of-range entry, queue
 /// a subdirectory, or mark a file's run (contiguous or FAT-chained).
-pub fn internal_exchk_set_clusters(ctx: [*c]CheckCtx, set: [*c]const u8, file: [*c]const u8, stack: [*c]c.exfat_dir_stack_t, lba: u64, off: u32) callconv(.c) u16 {
-    const strm: [*c]const u8 = set + @as(usize, entry_bytes);
+pub fn internal_exchk_set_clusters(ctx: *CheckCtx, set: [*]const u8, file: [*]const u8, stack: *c.exfat_dir_stack_t, lba: u64, off: u32) callconv(.c) u16 {
+    const strm: [*]const u8 = set + @as(usize, entry_bytes);
     const first: u32 = fs_prim.priv_rd32(strm + strm_off_clus);
     const dlen: u64 = fs_prim.priv_rd64(strm + strm_off_dlen);
     const is_dir: u8 = if ((file[off_file_attr] & attr_directory) != 0) 1 else 0;
     if (first == 0) {
         if (is_dir == 0) {
-            ctx[0].rep[0].files_visited += 1;
+            ctx.rep.?.files_visited += 1;
         }
         return @intCast(c.k_ra8_ok);
     }
     if (priv_check_in_range(ctx, first) == 0) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_dir_entry, first, lba, off);
         return @intCast(c.k_ra8_ok);
     }
     if (is_dir != 0) {
         var sub: c.exfat_dir_t = undefined;
-        fs_exfat_read.priv_exfat_dir_from_set(ctx[0].m, strm, &sub);
+        fs_exfat_read.priv_exfat_dir_from_set(ctx.m.?, strm, &sub);
         internal_exchk_push(ctx, stack, &sub);
         return @intCast(c.k_ra8_ok);
     }
-    ctx[0].rep[0].files_visited += 1;
-    const cbytes: u32 = @intCast(fs_prim.priv_cluster_bytes(ctx[0].m));
+    ctx.rep.?.files_visited += 1;
+    const cbytes: u32 = @intCast(fs_prim.priv_cluster_bytes(ctx.m.?));
     const nclus: u64 = if (dlen == 0) 1 else (dlen / @as(u64, cbytes)) + @intFromBool(dlen % @as(u64, cbytes) != 0);
     if ((strm[strm_off_flags] & secflag_no_fat) != 0) {
         internal_exchk_mark_run(ctx, first, nclus);
@@ -616,13 +616,13 @@ pub fn internal_exchk_set_clusters(ctx: [*c]CheckCtx, set: [*c]const u8, file: [
 /// verify it, then mark or queue it. A SecondaryCount outside the writable
 /// range is a malformed set: faulted and skipped, and the leftover secondary
 /// entries the outer walk then sees are ignored as non-File types.
-pub fn internal_exchk_set(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cursor_t, file: [*c]const u8, stack: [*c]c.exfat_dir_stack_t) callconv(.c) u16 {
+pub fn internal_exchk_set(ctx: *CheckCtx, cur: *c.exfat_cursor_t, file: [*]const u8, stack: *c.exfat_dir_stack_t) callconv(.c) u16 {
     const count: u32 = 1 + @as(u32, file[off_file_secnt]);
-    const bic: u32 = (cur[0].entry_in_cluster - 1) * entry_bytes;
-    const lba: u64 = @as(u64, @intCast(fs_fat_entry.priv_cluster_to_lba(ctx[0].m, cur[0].cluster))) + @as(u64, bic / @as(u32, @intCast(fs_prim.priv_bps(ctx[0].m))));
-    const off: u32 = bic % @as(u32, @intCast(fs_prim.priv_bps(ctx[0].m)));
+    const bic: u32 = (cur.entry_in_cluster - 1) * entry_bytes;
+    const lba: u64 = @as(u64, @intCast(fs_fat_entry.priv_cluster_to_lba(ctx.m.?, cur.cluster))) + @as(u64, bic / @as(u32, @intCast(fs_prim.priv_bps(ctx.m.?))));
+    const off: u32 = bic % @as(u32, @intCast(fs_prim.priv_bps(ctx.m.?)));
     if (count < 2 or count > set_max_entries) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_dir_entry, 0, lba, off);
         return @intCast(c.k_ra8_ok);
     }
@@ -630,9 +630,9 @@ pub fn internal_exchk_set(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cursor_t, file: [*
     fs_prim.priv_byte_copy(&set, file, entry_bytes);
     var k: u32 = 1;
     while (k < count) : (k += 1) {
-        const e: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx[0].m, cur, set[@as(usize, k) * entry_bytes ..].ptr));
+        const e: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx.m.?, cur, set[@as(usize, k) * entry_bytes ..].ptr));
         if (e == @as(u16, @intCast(c.k_ra8_err_not_found))) {
-            ctx[0].rep[0].entries_bad += 1;
+            ctx.rep.?.entries_bad += 1;
             priv_check_fault(ctx, bad_dir_entry, 0, lba, off);
             return @intCast(c.k_ra8_ok);
         }
@@ -648,20 +648,20 @@ pub fn internal_exchk_set(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cursor_t, file: [*
 /// the scan ceiling is a walk truncation, reported and stopped here rather
 /// than inside set assembly. `out_stop` carries whether the caller's scan
 /// loop must return immediately with the returned status.
-pub fn internal_exchk_scan_dir_file_entry(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cursor_t, e: [*c]const u8, stack: [*c]c.exfat_dir_stack_t, dir_cluster: u32, out_stop: [*c]u8) callconv(.c) u16 {
+pub fn internal_exchk_scan_dir_file_entry(ctx: *CheckCtx, cur: *c.exfat_cursor_t, e: [*]const u8, stack: *c.exfat_dir_stack_t, dir_cluster: u32, out_stop: *u8) callconv(.c) u16 {
     const count: u32 = 1 + @as(u32, e[off_file_secnt]);
-    const remaining: u32 = scan_limit - cur[0].scanned;
+    const remaining: u32 = scan_limit - cur.scanned;
     if (count <= set_max_entries) {
         if (count > 1) {
             if ((count - 1) > remaining) {
                 priv_check_fault(ctx, scan_truncated, dir_cluster, 0, 0);
-                out_stop[0] = 1;
+                out_stop.* = 1;
                 return @intCast(c.k_ra8_ok);
             }
         }
     }
     const se: u16 = internal_exchk_set(ctx, cur, e, stack);
-    out_stop[0] = if (se != @as(u16, @intCast(c.k_ra8_ok))) 1 else 0;
+    out_stop.* = if (se != @as(u16, @intCast(c.k_ra8_ok))) 1 else 0;
     return se;
 }
 
@@ -669,9 +669,9 @@ pub fn internal_exchk_scan_dir_file_entry(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cu
 /// exhausted allocation or an immediate end-of-directory marker proves the
 /// directory ended exactly on the scan bound; any other live or deleted entry
 /// proves the walk was truncated.
-pub fn internal_exchk_scan_dir_terminal(ctx: [*c]CheckCtx, cur: [*c]c.exfat_cursor_t, dir: [*c]const c.exfat_dir_t) callconv(.c) u16 {
+pub fn internal_exchk_scan_dir_terminal(ctx: *CheckCtx, cur: *c.exfat_cursor_t, dir: *const c.exfat_dir_t) callconv(.c) u16 {
     var terminal: [entry_bytes]u8 = @splat(0);
-    const probe: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx[0].m, cur, &terminal));
+    const probe: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx.m.?, cur, &terminal));
     if (probe == @as(u16, @intCast(c.k_ra8_err_not_found))) {
         return @intCast(c.k_ra8_ok);
     }
@@ -681,19 +681,19 @@ pub fn internal_exchk_scan_dir_terminal(ctx: [*c]CheckCtx, cur: [*c]c.exfat_curs
     if (terminal[0] == entry_eod) {
         return @intCast(c.k_ra8_ok);
     }
-    priv_check_fault(ctx, scan_truncated, dir[0].cluster, 0, 0);
+    priv_check_fault(ctx, scan_truncated, dir.cluster, 0, 0);
     return @intCast(c.k_ra8_ok);
 }
 
 /// Walk one exFAT directory, verifying and marking every live entry: system,
 /// file and directory sets dispatch; at the entry ceiling one terminal probe
 /// separates an exact-bound directory from a truncated walk.
-pub export fn internal_exchk_scan_dir(ctx: [*c]CheckCtx, dir: [*c]const c.exfat_dir_t, stack: [*c]c.exfat_dir_stack_t) callconv(.c) u16 {
+pub fn internal_exchk_scan_dir(ctx: *CheckCtx, dir: *const c.exfat_dir_t, stack: *c.exfat_dir_stack_t) u16 {
     var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
     fs_exfat_read.priv_exfat_cursor_init(dir, &cur);
     while (cur.scanned < scan_limit) {
         var e: [entry_bytes]u8 = @splat(0);
-        const r: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx[0].m, &cur, &e));
+        const r: u16 = @intCast(fs_exfat_read.priv_exfat_next_entry(ctx.m.?, &cur, &e));
         if (r == @as(u16, @intCast(c.k_ra8_err_not_found))) {
             return @intCast(c.k_ra8_ok); // run ended without an end-of-directory marker
         }
@@ -712,7 +712,7 @@ pub export fn internal_exchk_scan_dir(ctx: [*c]CheckCtx, dir: [*c]const c.exfat_
         }
         if (e[0] == entry_file) {
             var stop: u8 = 0;
-            const fe: u16 = internal_exchk_scan_dir_file_entry(ctx, &cur, &e, stack, dir[0].cluster, &stop);
+            const fe: u16 = internal_exchk_scan_dir_file_entry(ctx, &cur, &e, stack, dir.cluster, &stop);
             if (stop != 0) {
                 return fe;
             }
@@ -728,17 +728,17 @@ var s_exchk_work_items: [max_dirs]c.exfat_dir_t = undefined;
 
 /// Walk the whole exFAT directory tree from the root with a worklist: pop
 /// directories, mark each one's own run, then scan its entries.
-pub fn internal_exchk_tree(ctx: [*c]CheckCtx) callconv(.c) u16 {
+pub fn internal_exchk_tree(ctx: *CheckCtx) callconv(.c) u16 {
     var worklist: c.exfat_dir_stack_t = undefined;
     worklist.items = &s_exchk_work_items;
     worklist.top = 0;
     worklist.truncated = 0;
-    fs_exfat_read.priv_exfat_dir_root(ctx[0].m, @ptrCast(&worklist.items[0]));
+    fs_exfat_read.priv_exfat_dir_root(ctx.m.?, @ptrCast(&worklist.items.?[0]));
     worklist.top = 1;
     while (worklist.top > 0) {
         worklist.top -= 1;
-        const dir: c.exfat_dir_t = worklist.items[worklist.top];
-        ctx[0].rep[0].dirs_visited += 1;
+        const dir: c.exfat_dir_t = worklist.items.?[worklist.top];
+        ctx.rep.?.dirs_visited += 1;
         var err: u16 = internal_exchk_mark_dir_alloc(ctx, &dir);
         if (err != @as(u16, @intCast(c.k_ra8_ok))) {
             return err;
@@ -758,21 +758,21 @@ const bitmap_ref_unset: u8 = @intCast(c.k_ra8_fs_check_fault_bitmap_ref_unset);
 /// Diff one allocation-bitmap byte against the visited bitmap: an allocated
 /// but unvisited cluster is a lost cluster, and a visited but unallocated one
 /// is a bitmap mismatch. Reference mode only; the caller counts the bits.
-pub fn internal_exchk_diff_byte(ctx: [*c]CheckCtx, b: u8, base: u32) callconv(.c) void {
+pub fn internal_exchk_diff_byte(ctx: *CheckCtx, b: u8, base: u32) callconv(.c) void {
     var j: u32 = 0;
     while (j < 8) : (j += 1) {
         const idx = base + j;
-        if (idx >= ctx[0].rep[0].clusters_total) {
+        if (idx >= ctx.rep.?.clusters_total) {
             return;
         }
         const alloc: u8 = (b >> @as(u3, @truncate(j))) & 1;
-        const refd: u8 = (ctx[0].bitmap[idx >> byte_shift] >> @as(u3, @truncate(idx & bit_mask))) & 1;
+        const refd: u8 = (ctx.bitmap.?[idx >> byte_shift] >> @as(u3, @truncate(idx & bit_mask))) & 1;
         if (alloc != 0 and refd == 0) {
-            ctx[0].rep[0].clusters_lost += 1;
+            ctx.rep.?.clusters_lost += 1;
             priv_check_fault(ctx, lost_cluster, idx + first_data, 0, 0);
         }
         if (alloc == 0 and refd != 0) {
-            ctx[0].rep[0].bitmap_mismatches += 1;
+            ctx.rep.?.bitmap_mismatches += 1;
             priv_check_fault(ctx, bitmap_ref_unset, idx + first_data, 0, 0);
         }
     }
@@ -781,35 +781,35 @@ pub fn internal_exchk_diff_byte(ctx: [*c]CheckCtx, b: u8, base: u32) callconv(.c
 /// Read the allocation bitmap sector by sector: mask the tail byte to the last
 /// cluster, sum the set bits into the used count and, when a visited bitmap is
 /// present, diff every byte against it.
-pub fn internal_exchk_bitmap_pass(ctx: [*c]CheckCtx, bmp_lba: u64) callconv(.c) u16 {
-    const total = ctx[0].rep[0].clusters_total;
+pub fn internal_exchk_bitmap_pass(ctx: *CheckCtx, bmp_lba: u64) callconv(.c) u16 {
+    const total = ctx.rep.?.clusters_total;
     const full_bytes: u32 = total >> byte_shift;
     const rem_bits: u32 = total & bit_mask;
     const nbytes: u32 = full_bytes + @intFromBool(rem_bits != 0);
     var used: u32 = 0;
     var loaded: u64 = std.math.maxInt(u64);
-    const sec: [*c]u8 = fs_fat_bytes.priv_sec_io();
+    const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
     var bi: u32 = 0;
     while (bi < nbytes) : (bi += 1) {
-        const lba = bmp_lba + bi / @as(u32, @intCast(fs_prim.priv_bps(ctx[0].m)));
+        const lba = bmp_lba + bi / @as(u32, @intCast(fs_prim.priv_bps(ctx.m.?)));
         if (lba != loaded) {
-            const err: u16 = @intCast(fs_prim.priv_read_sector(ctx[0].m, lba, sec));
+            const err: u16 = @intCast(fs_prim.priv_read_sector(ctx.m.?, lba, sec));
             if (err != @as(u16, @intCast(c.k_ra8_ok))) {
                 return err;
             }
             loaded = lba;
         }
-        var b: u8 = sec[bi % @as(u32, @intCast(fs_prim.priv_bps(ctx[0].m)))];
+        var b: u8 = sec[bi % @as(u32, @intCast(fs_prim.priv_bps(ctx.m.?)))];
         if (bi == full_bytes and rem_bits != 0) {
             b &= @truncate((@as(u32, 1) << @as(u5, @intCast(rem_bits))) - 1);
         }
         used += @popCount(b);
-        if (ctx[0].bitmap != null) {
+        if (ctx.bitmap != null) {
             internal_exchk_diff_byte(ctx, b, bi << byte_shift);
         }
     }
-    ctx[0].rep[0].clusters_used = used;
-    ctx[0].rep[0].clusters_free = total - used;
+    ctx.rep.?.clusters_used = used;
+    ctx.rep.?.clusters_free = total - used;
     return @intCast(c.k_ra8_ok);
 }
 
@@ -818,20 +818,20 @@ pub fn internal_exchk_bitmap_pass(ctx: [*c]CheckCtx, bmp_lba: u64) callconv(.c) 
 /// population-count and diff the allocation bitmap. A volume whose root has no
 /// allocation-bitmap entry set is a malformed volume: one bad-entry fault and
 /// the scan still returns success, matching the FAT side's soft handling.
-pub fn priv_check_exfat(ctx: [*c]CheckCtx) callconv(.c) u16 {
+pub fn priv_check_exfat(ctx: *CheckCtx) callconv(.c) u16 {
     var bclus: u32 = 0;
     var blen: u32 = 0;
-    const fe: u16 = @intCast(fs_exfat_write.priv_exfat_find_bitmap(ctx[0].m, &bclus, &blen));
+    const fe: u16 = @intCast(fs_exfat_write.priv_exfat_find_bitmap(ctx.m.?, &bclus, &blen));
     if (fe == @as(u16, @intCast(c.k_ra8_err_not_found))) {
-        ctx[0].rep[0].entries_bad += 1;
+        ctx.rep.?.entries_bad += 1;
         priv_check_fault(ctx, bad_dir_entry, 0, 0, 0);
         return @intCast(c.k_ra8_ok);
     }
     if (fe != @as(u16, @intCast(c.k_ra8_ok))) {
         return fe;
     }
-    const bmp_lba: u64 = fs_fat_entry.priv_cluster_to_lba(ctx[0].m, bclus);
-    if (ctx[0].bitmap != null) {
+    const bmp_lba: u64 = fs_fat_entry.priv_cluster_to_lba(ctx.m.?, bclus);
+    if (ctx.bitmap != null) {
         priv_check_zero_bitmap(ctx);
         const te: u16 = internal_exchk_tree(ctx);
         if (te != @as(u16, @intCast(c.k_ra8_ok))) {
@@ -846,7 +846,7 @@ pub fn priv_check_exfat(ctx: [*c]CheckCtx) callconv(.c) u16 {
 /// Test-only seam: exercise the worklist overflow guard without building a
 /// 128-deep tree. Builds an already-full worklist (pre-marked truncated when
 /// asked) and attempts one push.
-pub export fn ra8_fs_check_test_fat_push_overflow(ctx: [*c]CheckCtx, cluster: u32, already_truncated: bool) callconv(.c) void {
+pub fn ra8_fs_check_test_fat_push_overflow(ctx: *CheckCtx, cluster: u32, already_truncated: bool) void {
     var stack = FatDirStack{
         .items = undefined,
         .top = @intCast(check_max_dirs),
@@ -859,7 +859,7 @@ pub export fn ra8_fs_check_test_fat_push_overflow(ctx: [*c]CheckCtx, cluster: u3
 /// building a 128-deep tree. Builds an already-full worklist (pre-marked
 /// truncated when asked) and attempts one push of a directory rooted at
 /// `cluster`.
-pub export fn ra8_fs_check_test_exfat_push_overflow(ctx: [*c]CheckCtx, cluster: u32, already_truncated: bool) callconv(.c) void {
+pub fn ra8_fs_check_test_exfat_push_overflow(ctx: *CheckCtx, cluster: u32, already_truncated: bool) void {
     var dir = std.mem.zeroes(c.exfat_dir_t);
     dir.cluster = cluster;
     var stack = c.exfat_dir_stack_t{
@@ -872,20 +872,20 @@ pub export fn ra8_fs_check_test_exfat_push_overflow(ctx: [*c]CheckCtx, cluster: 
 
 /// Test-only seam: mark a synthetic contiguous run of `nclus` clusters from
 /// `first` through the reference pass, without scanning directory entries.
-pub export fn ra8_fs_check_test_exfat_mark_run(ctx: [*c]CheckCtx, first: u32, nclus: u64) callconv(.c) void {
+pub fn ra8_fs_check_test_exfat_mark_run(ctx: *CheckCtx, first: u32, nclus: u64) void {
     internal_exchk_mark_run(ctx, first, nclus);
 }
 
 /// Test-only seam: walk a synthetic fragmented FAT chain from `first` through
 /// the marker, so the exact hop ceiling can be tested against a crafted FAT.
-pub export fn ra8_fs_check_test_exfat_mark_fatchain(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
+pub fn ra8_fs_check_test_exfat_mark_fatchain(ctx: *CheckCtx, first: u32) u16 {
     return internal_exchk_mark_fatchain(ctx, first);
 }
 
 /// Test-only seam: build a synthetic FAT-chained directory descriptor rooted
 /// at `first` (contig_end 0) and mark its allocation without scanning
 /// directory entries.
-pub export fn ra8_fs_check_test_exfat_mark_dir_alloc(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
+pub fn ra8_fs_check_test_exfat_mark_dir_alloc(ctx: *CheckCtx, first: u32) u16 {
     var dir = std.mem.zeroes(c.exfat_dir_t);
     dir.cluster = first;
     dir.contig_end = 0;
@@ -895,7 +895,7 @@ pub export fn ra8_fs_check_test_exfat_mark_dir_alloc(ctx: [*c]CheckCtx, first: u
 /// Test-only seam: walk the synthetic FAT directory chain beginning at
 /// `first` with an empty worklist, so the exact `clusters_total` boundary can
 /// be tested without the mounted volume's real root consuming every cluster.
-pub export fn ra8_fs_check_test_fat_scan_cluster_dir(ctx: [*c]CheckCtx, first: u32) callconv(.c) u16 {
+pub fn ra8_fs_check_test_fat_scan_cluster_dir(ctx: *CheckCtx, first: u32) u16 {
     var stack = std.mem.zeroes(FatDirStack);
     return internal_fat_scan_cluster_dir(ctx, &stack, first);
 }
@@ -913,28 +913,29 @@ pub fn internal_check_bitmap_ok(total: u32, bitmap: ?[*]const u8, bitmap_bytes: 
 /// and dispatches on the volume type into a local candidate report. The
 /// candidate is published only after the entire scan succeeds, so backend
 /// failures cannot expose a plausible-looking partial result.
-pub export fn internal_check_locked(handle: [*c]c.ra8_fs_mount_t, bitmap: [*c]u8, bitmap_bytes: u32, report: [*c]c.ra8_fs_check_report_t) callconv(.c) u16 {
-    if ((handle == null) or (report == null)) return @intCast(c.k_ra8_err_null_ptr);
-    if (handle[0].in_use == 0) return @intCast(c.k_ra8_err_invalid_state);
+pub fn internal_check_locked(handle_opt: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_bytes: u32, report_opt: ?*c.ra8_fs_check_report_t) u16 {
+    const handle = handle_opt orelse return @intCast(c.k_ra8_err_null_ptr);
+    const report = report_opt orelse return @intCast(c.k_ra8_err_null_ptr);
+    if (handle.in_use == 0) return @intCast(c.k_ra8_err_invalid_state);
     var candidate = std.mem.zeroes(c.ra8_fs_check_report_t);
-    candidate.type = handle[0].type;
-    candidate.clusters_total = handle[0].count_of_clusters;
-    const have_bitmap = internal_check_bitmap_ok(handle[0].count_of_clusters, bitmap, bitmap_bytes);
+    candidate.type = handle.type;
+    candidate.clusters_total = handle.count_of_clusters;
+    const have_bitmap = internal_check_bitmap_ok(handle.count_of_clusters, bitmap, bitmap_bytes);
     candidate.referenced_scan = have_bitmap;
     candidate.clusters_lost = if (have_bitmap) 0 else @intCast(c.k_ra8_fs_check_unknown);
     var ctx = std.mem.zeroes(CheckCtx);
     ctx.m = handle;
     ctx.rep = &candidate;
     ctx.bitmap = if (have_bitmap) bitmap else null;
-    ctx.bitmap_bits = handle[0].count_of_clusters;
-    const err: u16 = if (handle[0].type == c.k_ra8_fs_type_exfat) priv_check_exfat(&ctx) else priv_check_fat(&ctx);
+    ctx.bitmap_bits = handle.count_of_clusters;
+    const err: u16 = if (handle.type == c.k_ra8_fs_type_exfat) priv_check_exfat(&ctx) else priv_check_fat(&ctx);
     if (err != @as(u16, @intCast(c.k_ra8_ok))) return err;
-    report[0] = candidate;
+    report.* = candidate;
     return @intCast(c.k_ra8_ok);
 }
 
 /// Public entry point: the consistency check with the library-lock brackets.
-pub export fn ra8_fs_check(handle: [*c]c.ra8_fs_mount_t, bitmap: [*c]u8, bitmap_bytes: u32, report: [*c]c.ra8_fs_check_report_t) callconv(.c) u16 {
+pub export fn ra8_fs_check(handle: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_bytes: u32, report: ?*c.ra8_fs_check_report_t) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     const err = internal_check_locked(handle, bitmap, bitmap_bytes, report);
     fs_lock.priv_lock_release();

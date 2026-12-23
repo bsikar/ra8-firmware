@@ -48,7 +48,7 @@ pub export fn priv_sfn_checksum(name83: [*]const u8) callconv(.c) u8 {
 /// name's units, one NUL right after the last one, 0xFFFF padding past it.
 pub export fn priv_lfn_fill_slot(
     ent: [*]u8,
-    name: [*c]const u16,
+    name: [*]const u16,
     nlen: u32,
     order: u32,
     is_last: u8,
@@ -134,7 +134,7 @@ pub fn internal_unit_is_83_legal(u: u16) callconv(.c) u8 {
     return 1;
 }
 
-fn name_dot_index(leaf: [*c]const u16, n: u32) u32 {
+fn name_dot_index(leaf: [*]const u16, n: u32) u32 {
     var dot: u32 = n;
     var i: u32 = 0;
     while (i < n) : (i += 1) {
@@ -143,7 +143,7 @@ fn name_dot_index(leaf: [*c]const u16, n: u32) u32 {
     return dot;
 }
 
-fn case_observe(leaf: [*c]const u16, from: u32, to: u32, seen: *u8) void {
+fn case_observe(leaf: [*]const u16, from: u32, to: u32, seen: *u8) void {
     var i: u32 = from;
     while (i < to) : (i += 1) {
         const ch: u32 = leaf[i];
@@ -171,7 +171,7 @@ pub export fn priv_to_upper(ch: u8) callconv(.c) u8 {
 /// by a count of its own: everything before the LAST dot is the base, so an
 /// earlier one is simply a character the base may not hold. A trailing dot
 /// fails the extension test and is therefore stored as a long name.
-pub fn internal_name_is_83(leaf: [*c]const u16, n: u32) callconv(.c) u8 {
+pub fn internal_name_is_83(leaf: [*]const u16, n: u32) callconv(.c) u8 {
     const dot = name_dot_index(leaf, n);
     const base_len = dot;
     if (base_len == 0 or base_len > c.k_filename_base_len) return 0;
@@ -192,7 +192,7 @@ pub fn internal_name_is_83(leaf: [*c]const u16, n: u32) callconv(.c) u8 {
 /// cases does not, and the whole name then needs a long-name chain. The two
 /// halves are judged independently, exactly as the two flag bits are.
 /// Preconditions: `leaf` packs to 8.3 (internal_name_is_83 returned 1).
-pub fn internal_name_case_kind(leaf: [*c]const u16, n: u32, out_ntres: [*c]u8) callconv(.c) c.ra8_fs_name_kind_t {
+pub fn internal_name_case_kind(leaf: [*]const u16, n: u32, out_ntres: *u8) callconv(.c) c.ra8_fs_name_kind_t {
     const dot = name_dot_index(leaf, n);
     var base_seen: u8 = 0;
     var ext_seen: u8 = 0;
@@ -211,7 +211,7 @@ pub fn internal_name_case_kind(leaf: [*c]const u16, n: u32, out_ntres: [*c]u8) c
 /// into out11[0..7], advancing the cursor to the `.` or terminator on success.
 /// Returns 0 on overflow or an empty base. The caller pre-pads out11 with
 /// spaces.
-pub fn internal_pack_base(path_io: [*c][*c]const u8, out11: [*c]u8) callconv(.c) u8 {
+pub fn internal_pack_base(path_io: *[*:0]const u8, out11: [*]u8) callconv(.c) u8 {
     var path = path_io.*;
     var base_len: u8 = 0;
     while (path[0] != 0 and path[0] != '.') {
@@ -229,7 +229,7 @@ pub fn internal_pack_base(path_io: [*c][*c]const u8, out11: [*c]u8) callconv(.c)
 /// Pack the extension portion of a path into out11[8..10]. If the cursor is
 /// not at a `.`, returns success with no writes. Returns 0 on overflow or a
 /// byte above the ASCII cut. The caller pre-pads out11 with spaces.
-pub fn internal_pack_ext(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8 {
+pub fn internal_pack_ext(path: [*:0]const u8, out11: [*]u8) callconv(.c) u8 {
     if (path[0] != '.') return 1;
     var p = path + 1;
     var ext_len: u32 = 0;
@@ -250,14 +250,14 @@ pub fn internal_pack_ext(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8 {
 /// above DEL, so no input can produce a packed 0xE5 first byte. The escape
 /// still matters on the way out, where priv_83_to_str restores it for a
 /// volume some Shift-JIS system wrote.
-pub export fn priv_path_to_83(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8 {
-    if (path == null or out11 == null) return 0;
-    var p = path;
+pub export fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
+    var p = path orelse return 0;
+    const o11 = out11 orelse return 0;
     while (p[0] == '/') p += 1;
     var i: u32 = 0;
-    while (i < c.k_max_8_3_name) : (i += 1) out11[i] = ' ';
-    if (internal_pack_base(&p, out11) == 0) return 0;
-    if (internal_pack_ext(p, out11) == 0) return 0;
+    while (i < c.k_max_8_3_name) : (i += 1) o11[i] = ' ';
+    if (internal_pack_base(&p, o11) == 0) return 0;
+    if (internal_pack_ext(p, o11) == 0) return 0;
     return 1;
 }
 
@@ -269,24 +269,27 @@ const utf_abi = @import("ra8_fs_utf.zig");
 /// name when the units do not pack to 8.3, and otherwise the case shape of
 /// the two halves through the NTRes byte. out_nunits is the unit count every
 /// on-disk structure counts in, never a byte count.
-pub export fn priv_name_classify(leaf: [*c]const u8, out_units: [*c]u16, out_nunits: [*c]u32, out83: [*c]u8, out_ntres: [*c]u8) callconv(.c) c.ra8_fs_name_kind_t {
-    if (leaf == null or out_units == null or out_nunits == null) return c.k_name_kind_invalid;
-    if (out83 == null or out_ntres == null) return c.k_name_kind_invalid;
-    out_ntres.* = 0;
+pub export fn priv_name_classify(leaf: ?[*:0]const u8, out_units: ?[*]u16, out_nunits: ?*u32, out83: ?[*]u8, out_ntres: ?*u8) callconv(.c) c.ra8_fs_name_kind_t {
+    const l = leaf orelse return c.k_name_kind_invalid;
+    const ou = out_units orelse return c.k_name_kind_invalid;
+    const on = out_nunits orelse return c.k_name_kind_invalid;
+    const o83 = out83 orelse return c.k_name_kind_invalid;
+    const ont = out_ntres orelse return c.k_name_kind_invalid;
+    ont.* = 0;
     var n: u32 = 0;
-    if (utf_abi.priv_utf8_to_utf16(leaf, out_units, c.k_lfn_write_max, &n) != c.k_ra8_ok) {
-        out_nunits.* = 0;
+    if (utf_abi.priv_utf8_to_utf16(l, ou, c.k_lfn_write_max, &n) != c.k_ra8_ok) {
+        on.* = 0;
         return c.k_name_kind_invalid;
     }
-    out_nunits.* = n;
+    on.* = n;
     if (n == 0) return c.k_name_kind_invalid;
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        if (internal_unit_is_lfn_legal(out_units[i]) == 0) return c.k_name_kind_invalid;
+        if (internal_unit_is_lfn_legal(ou[i]) == 0) return c.k_name_kind_invalid;
     }
-    if (internal_name_is_83(out_units, n) == 0) return c.k_name_kind_long;
-    if (priv_path_to_83(leaf, out83) == 0) return c.k_name_kind_long;
-    return internal_name_case_kind(out_units, n, out_ntres);
+    if (internal_name_is_83(ou, n) == 0) return c.k_name_kind_long;
+    if (priv_path_to_83(l, o83) == 0) return c.k_name_kind_long;
+    return internal_name_case_kind(ou, n, ont);
 }
 
 /// Map one long-name character into the short-name character set: upper-case
@@ -304,7 +307,7 @@ fn internal_alias_map_unit(u: u16) u8 {
 /// Collect up to cap alias characters from [from, to). Spaces and dots are
 /// dropped rather than mapped, as the FAT specification removes them before
 /// translating, so "My Report.v2" contributes MYREPORT and not MY_REPORT.
-fn internal_alias_collect(leaf: [*c]const u16, from: u32, to: u32, cap: u32, out: [*c]u8) u32 {
+fn internal_alias_collect(leaf: [*]const u16, from: u32, to: u32, cap: u32, out: [*]u8) u32 {
     var got: u32 = 0;
     var i = from;
     while (i < to and got < cap) : (i += 1) {
@@ -319,7 +322,7 @@ fn internal_alias_collect(leaf: [*c]const u16, from: u32, to: u32, cap: u32, out
 /// Index of the last dot with at least one character on each side, else n:
 /// a leading dot (.profile) names no extension, a trailing one (notes.)
 /// supplies no characters for it.
-fn internal_alias_ext_dot(leaf: [*c]const u16, n: u32) u32 {
+fn internal_alias_ext_dot(leaf: [*]const u16, n: u32) u32 {
     var dot = n;
     var i: u32 = 1;
     while (i + 1 < n) : (i += 1) {
@@ -343,7 +346,7 @@ fn internal_alias_digits(tail: u32) u32 {
 /// Derive the "LONGNA~1.TXT" basis name a long name is filed under: mapped
 /// base up to the keep window, a '~', the decimal tail, and the extension
 /// mapped into the 3-byte field, space-padded as on disk.
-pub export fn priv_lfn_alias_basis(leaf: [*c]const u16, n: u32, tail: u32, out11: [*c]u8) callconv(.c) void {
+pub export fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
     var i: u32 = 0;
     while (i < c.k_max_8_3_name) : (i += 1) out11[i] = ' ';
     const dot = internal_alias_ext_dot(leaf, n);
@@ -389,7 +392,7 @@ fn internal_case_apply(ch: u8, lower: u8) u8 {
 /// (0x05 back to the raw 0xE5 a Shift-JIS system wrote), then a dot and the
 /// extension bytes when any extension byte is non-space, each half
 /// lower-cased by its own NTRes bit.
-pub export fn priv_83_to_str(in11: [*c]const u8, ntres: u8, out13: [*c]u8) callconv(.c) void {
+pub export fn priv_83_to_str(in11: [*]const u8, ntres: u8, out13: [*]u8) callconv(.c) void {
     const base_lower = ntres & c.k_ntres_base_lower;
     const ext_lower = ntres & c.k_ntres_ext_lower;
     var j: u32 = 0;

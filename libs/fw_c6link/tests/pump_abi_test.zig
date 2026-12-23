@@ -21,11 +21,11 @@ const Bench = struct {
 
 var bench: Bench = .{};
 
-fn transfer(ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u16) callconv(.c) c.ra8_err_t {
+fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.ra8_err_t {
     _ = ctx;
     _ = tx;
     if (bench.fail) return @intCast(c.k_ra8_err_spi_error);
-    @memcpy(rx[0..len], bench.reply[0..len]);
+    @memcpy(rx.?[0..len], bench.reply[0..len]);
     return @intCast(c.k_ra8_ok);
 }
 

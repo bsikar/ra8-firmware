@@ -383,9 +383,9 @@ pub const ra8_fs_check_report_t = types.ra8_fs_check_report_t;
 pub const k_ra8_fs_check_max_dirs = types.k_ra8_fs_check_max_dirs;
 pub const fat_dir_stack_t = types.fat_dir_stack_t;
 pub const ra8_fs_backend_t = extern struct {
-    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) ra8_err_t,
-    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) ra8_err_t,
-    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: [*c]u64, block_size: [*c]u32) callconv(.c) ra8_err_t,
+    read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) ra8_err_t,
+    write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) ra8_err_t,
+    get_capacity: ?*const fn (ctx: ?*anyopaque, block_count: *u64, block_size: *u32) callconv(.c) ra8_err_t,
     erase_blocks: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) ra8_err_t,
     ctx: ?*anyopaque,
 };
@@ -413,7 +413,7 @@ pub const ra8_fs_dir_t = extern struct {
     is_open: bool,
 };
 pub const ra8_fs_file_t = extern struct {
-    mount: [*c]ra8_fs_mount_t,
+    mount: ?*ra8_fs_mount_t,
     first_cluster: u32,
     cur_cluster: u32,
     walk_cache_idx: u32,
@@ -434,7 +434,7 @@ pub const ra8_fs_file_t = extern struct {
     dirty: u8,
 };
 pub const ra8_fs_clock_t = extern struct {
-    now: ?*const fn (ctx: ?*anyopaque, out: [*c]ra8_fs_datetime_t) callconv(.c) ra8_err_t,
+    now: ?*const fn (ctx: ?*anyopaque, out: *ra8_fs_datetime_t) callconv(.c) ra8_err_t,
     ctx: ?*anyopaque,
 };
 pub const lfn_state_t = extern struct {
@@ -449,7 +449,7 @@ pub const exfat_dir_t = extern struct {
     self_index: u32,
 };
 pub const exfat_dir_stack_t = extern struct {
-    items: [*c]exfat_dir_t,
+    items: ?[*]exfat_dir_t,
     top: u32,
     truncated: u8,
 };
@@ -465,9 +465,9 @@ pub const ra8_fs_fmt_geom_t = extern struct {
     count_of_clusters: u32,
 };
 pub const ra8_fs_check_ctx_t = extern struct {
-    m: [*c]ra8_fs_mount_t,
-    rep: [*c]ra8_fs_check_report_t,
-    bitmap: [*c]u8,
+    m: ?*ra8_fs_mount_t,
+    rep: ?*ra8_fs_check_report_t,
+    bitmap: ?[*]u8,
     bitmap_bits: u32,
 };
 

@@ -73,10 +73,10 @@ var s_zbuf: [k_t_zbuf_cap + k_png_hostile_trailing_len]u8 = @splat(0);
 var s_arena: [@as(usize, k_t_arena_kib) * k_t_kib]u8 align(16) = @splat(0);
 var s_work: [k_t_work_cap]u8 align(16) = @splat(0);
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn internalTPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     const p: *t_pull_t = @ptrCast(@alignCast(ctx.?));
     if (p.fail_at != 0 and p.pos >= p.fail_at) {
-        got.* = 0;
+        got.?.* = 0;
         return jt.k_ra8_err_hw_error;
     }
     var take: usize = s_src_len - p.pos;
@@ -85,10 +85,10 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
         take = p.fail_at - p.pos;
     }
     if (take > 0) {
-        @memcpy(buf[0..take], s_src[p.pos..][0..take]);
+        @memcpy(buf.?[0..take], s_src[p.pos..][0..take]);
     }
     p.pos += take;
-    got.* = take;
+    got.?.* = take;
     return jt.k_ra8_ok;
 }
 
@@ -526,7 +526,7 @@ fn internalTGeomOk(ctx: ?*anyopaque, width: u16, height: u16, channels: u8) call
     return jt.k_ra8_ok;
 }
 
-fn internalTRowsOk(ctx: ?*anyopaque, px: [*c]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) jt.ra8_err_t {
+fn internalTRowsOk(ctx: ?*anyopaque, px: ?[*]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) jt.ra8_err_t {
     _ = .{ ctx, px, width, y0, nrows, channels };
     return jt.k_ra8_ok;
 }

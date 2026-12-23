@@ -85,7 +85,7 @@ var s_store_buf: [k_t_store_cap]u8 = @splat(0);
 var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 var s_pull: TPull = .{ .d = &s_src, .n = 0, .pos = 0, .chunk = 0 };
 
-fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn internalTPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     const p: *TPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     var take: usize = @min(cap, left);
@@ -93,14 +93,14 @@ fn internalTPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) call
         take = p.chunk;
     }
     if (take > 0) {
-        @memcpy(buf[0..take], p.d[p.pos..][0..take]);
+        @memcpy(buf.?[0..take], p.d[p.pos..][0..take]);
     }
     p.pos += take;
-    got.* = take;
+    got.?.* = take;
     return jt.k_ra8_ok;
 }
 
-fn internalTPullFail(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn internalTPullFail(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     _ = ctx;
     _ = buf;
     _ = cap;

@@ -267,7 +267,7 @@ const MockHwState = struct {
     last_fill_col: u32 = 0,
 };
 
-fn mockHwBlit(ctx: ?*anyopaque, pixels: [*c]const u8, sw: u16, sh: u16, bpp: u8, dst_x: i32, dst_y: i32, vw: u16, vh: u16) callconv(.c) ls_h.ra8_err_t {
+fn mockHwBlit(ctx: ?*anyopaque, pixels: ?[*]const u8, sw: u16, sh: u16, bpp: u8, dst_x: i32, dst_y: i32, vw: u16, vh: u16) callconv(.c) ls_h.ra8_err_t {
     _ = pixels;
     _ = sw;
     _ = sh;

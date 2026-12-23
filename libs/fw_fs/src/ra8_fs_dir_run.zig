@@ -22,7 +22,7 @@ const marker_free_used: u8 = @intCast(c.k_dir_marker_free_used);
 
 /// A slot is writable when its first byte is a free marker: 0xE5 (deleted)
 /// or 0x00 (end-of-directory, past which every allocated slot is unused).
-pub fn internal_slot_is_free(ent: [*c]const u8) callconv(.c) u8 {
+pub fn internal_slot_is_free(ent: [*]const u8) callconv(.c) u8 {
     if (ent[off_name] == marker_free_perm or ent[off_name] == marker_free_used) {
         return 1;
     }
@@ -33,7 +33,7 @@ pub fn internal_slot_is_free(ent: [*c]const u8) callconv(.c) u8 {
 /// directory `loc` names, writing its start (sector cursor plus entry index)
 /// to `out`. Walks sector by sector; answers no_mem when the directory holds
 /// no such run.
-pub export fn priv_dir_find_free_run(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, need: u32, out: [*c]c.dir_slot_t) callconv(.c) u16 {
+pub export fn priv_dir_find_free_run(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, need: u32, out: *c.dir_slot_t) callconv(.c) u16 {
     var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
     var start: c.dir_slot_t = std.mem.zeroes(c.dir_slot_t);

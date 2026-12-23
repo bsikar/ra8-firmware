@@ -30,18 +30,18 @@ pub const fat2_sector: *[sector_max]u8 = &s_sec_arena[2];
 /// io-role buffer: leaf data and bitmap sector transfers.
 pub const io_sector: *[sector_max]u8 = &s_sec_arena[3];
 
-pub fn priv_sec_walk() callconv(.c) [*c]u8 {
+pub fn priv_sec_walk() callconv(.c) [*]u8 {
     return &s_sec_arena[0];
 }
 
-pub fn priv_sec_fat() callconv(.c) [*c]u8 {
+pub fn priv_sec_fat() callconv(.c) [*]u8 {
     return &s_sec_arena[1];
 }
 
-pub fn priv_sec_fat2() callconv(.c) [*c]u8 {
+pub fn priv_sec_fat2() callconv(.c) [*]u8 {
     return &s_sec_arena[2];
 }
 
-pub fn priv_sec_io() callconv(.c) [*c]u8 {
+pub fn priv_sec_io() callconv(.c) [*]u8 {
     return &s_sec_arena[3];
 }

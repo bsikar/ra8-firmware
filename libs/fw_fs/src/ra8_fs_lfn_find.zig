@@ -109,14 +109,14 @@ pub fn scanSector(
 /// on-disk 8.3 entry. A name longer than any chain this format stores simply
 /// never matches. Not thread-safe; the caller serialises directory access.
 pub export fn priv_dir_find_long(
-    m: [*c]const Mount,
-    loc: [*c]const c.dir_loc_t,
-    want: [*c]const u8,
-    out_lba: [*c]u64,
-    out_entry_off: [*c]u32,
-    out_entry: [*c]u8,
+    m: *const Mount,
+    loc: *const c.dir_loc_t,
+    want: ?[*:0]const u8,
+    out_lba: *u64,
+    out_entry_off: *u32,
+    out_entry: [*]u8,
 ) callconv(.c) u16 {
-    var want_leaf = want;
+    var want_leaf = want orelse return c.k_ra8_err_null_ptr;
     if (want_leaf[0] == '/') want_leaf += 1; // flat root: ignore a leading slash
     var needle: [lf.write_max]u16 = @splat(0);
     var nneedle: u32 = 0;
@@ -163,12 +163,12 @@ pub export fn priv_dir_find_long(
 /// the name the caller wrote even when its disk entry says `LONGNA~1.TXT`.
 /// Not thread-safe; the caller serialises directory access.
 pub fn priv_dir_lookup_any(
-    m: [*c]const Mount,
-    loc: [*c]const c.dir_loc_t,
-    leaf: [*c]const u8,
-    out_lba: [*c]u64,
-    out_entry_off: [*c]u32,
-    out_entry: [*c]u8,
+    m: *const Mount,
+    loc: *const c.dir_loc_t,
+    leaf: [*:0]const u8,
+    out_lba: *u64,
+    out_entry_off: *u32,
+    out_entry: [*]u8,
 ) callconv(.c) u16 {
     var name83: [c.k_max_8_3_name]u8 = @splat(' ');
     var err: u16 = err_not_found;
@@ -194,7 +194,7 @@ const name_len: u32 = @intCast(c.k_dir_name_field_len);
 /// its sector, byte offset and full 32-byte image. Deleted (0xE5) and LFN
 /// (attr 0x0F) slots are skipped, the end-of-directory marker (0x00) stops
 /// the scan early, and the walk running off the directory answers not_found.
-pub export fn priv_dir_find(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, name83: [*c]const u8, out_lba: [*c]u64, out_entry_off: [*c]u32, out_entry: [*c]u8) callconv(.c) u16 {
+pub fn priv_dir_find(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, name83: [*]const u8, out_lba: *u64, out_entry_off: *u32, out_entry: [*]u8) u16 {
     var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
     var eod: u8 = 0;

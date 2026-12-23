@@ -45,7 +45,7 @@ pub const k_ra8_fs_type_exfat: u8 = 64;
 pub const ra8_fs_type_t = u8;
 pub const ra8_fs_format_opts_t = extern struct {
     type: ra8_fs_type_t,
-    label: [*c]const u8,
+    label: ?[*:0]const u8,
     sectors_per_cluster: u8,
 };
 pub const ra8_fs_dirent_t = extern struct {
@@ -77,7 +77,7 @@ pub const ra8_fs_stat_t = extern struct {
     attr: u8,
     is_directory: bool,
 };
-pub const ra8_fs_listdir_cb_t = ?*const fn (name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void;
+pub const ra8_fs_listdir_cb_t = ?*const fn (name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void;
 pub const k_ra8_fs_partition_auto: u8 = 255;
 pub const k_fs_free_unknown: u32 = 4294967295;
 pub const k_fs_alloc_slots: u32 = 2;

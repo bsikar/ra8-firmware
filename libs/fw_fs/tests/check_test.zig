@@ -482,7 +482,7 @@ test "the FSInfo compare flags a mismatched free count" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    t.ctx.m[0].reserved_sectors = 8;
+    t.ctx.m.?.reserved_sectors = 8;
     t.rep.clusters_free = 0x1235;
     fake.sector[0..512].* = @splat(0);
     fake.sector[@as(usize, @intCast(c.k_fmt_off_f32_fsinfo))] = 3;
@@ -504,7 +504,7 @@ test "an untrusted FSInfo sector is not a fault" {
     var t: Ctx = undefined;
     freshCtx(&t, 8, 8);
     t.ctx.m = mkMount(c.k_ra8_fs_type_fat32);
-    t.ctx.m[0].reserved_sectors = 8;
+    t.ctx.m.?.reserved_sectors = 8;
     t.rep.clusters_free = 0x1234;
     fake.sector[0..512].* = @splat(0);
     fake.sector[@as(usize, @intCast(c.k_fmt_off_f32_fsinfo))] = 3;
@@ -762,8 +762,8 @@ test "the exFAT push queues directories and caps the stack once" {
     d.cluster = 10;
     check.internal_exchk_push(&t.ctx, &st, &d);
     try std.testing.expectEqual(@as(u32, 2), st.top);
-    try std.testing.expectEqual(@as(u32, 9), st.items[0].cluster);
-    try std.testing.expectEqual(@as(u32, 10), st.items[1].cluster);
+    try std.testing.expectEqual(@as(u32, 9), st.items.?[0].cluster);
+    try std.testing.expectEqual(@as(u32, 10), st.items.?[1].cluster);
     st.top = @intCast(check.check_max_dirs);
     d.cluster = 11;
     check.internal_exchk_push(&t.ctx, &st, &d);
@@ -821,7 +821,7 @@ test "the exFAT set walk queues a subdirectory on the worklist" {
     const r = check.internal_exchk_set_clusters(&t.ctx, &set, &set, &st, 9, 7);
     try std.testing.expectEqual(@as(u16, @intCast(c.k_ra8_ok)), r);
     try std.testing.expectEqual(@as(u32, 1), st.top);
-    try std.testing.expectEqual(@as(u32, 5), st.items[0].cluster);
+    try std.testing.expectEqual(@as(u32, 5), st.items.?[0].cluster);
     try std.testing.expectEqual(@as(u32, 0), t.rep.files_visited);
 }
 

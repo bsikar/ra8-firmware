@@ -17,7 +17,7 @@ var seen_lba: u64 = 0;
 var seen_count: u32 = 0;
 var backend_err: u16 = 0;
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = ctx;
     seen_lba = lba;
     seen_count = count;
@@ -26,7 +26,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
     return ok;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = ctx;
     seen_lba = lba;
     seen_count = count;

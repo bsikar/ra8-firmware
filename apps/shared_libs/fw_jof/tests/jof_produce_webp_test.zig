@@ -65,15 +65,15 @@ const TMemPull = struct {
 
 var s_pull: TMemPull = .{ .d = &s_webp_lossless, .n = 0, .pos = 0 };
 
-fn internalTMemPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn internalTMemPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     const p: *TMemPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     const take: usize = @min(cap, left);
     if (take > 0) {
-        @memcpy(buf[0..take], p.d[p.pos..][0..take]);
+        @memcpy(buf.?[0..take], p.d[p.pos..][0..take]);
     }
     p.pos += take;
-    got.* = take;
+    got.?.* = take;
     return jt.k_ra8_ok;
 }
 

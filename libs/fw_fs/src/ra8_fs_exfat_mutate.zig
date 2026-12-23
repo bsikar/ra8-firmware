@@ -64,12 +64,12 @@ const max_set_bytes: u32 = @intCast(c.k_exfat_max_set_bytes);
 
 // C helpers that stay C for now (the bytes, alloc and dir halves).
 
-inline fn rd32(p: [*c]const u8, at: u32) u32 {
+inline fn rd32(p: [*]const u8, at: u32) u32 {
     return @as(u32, p[at]) | (@as(u32, p[at + 1]) << 8) |
         (@as(u32, p[at + 2]) << 16) | (@as(u32, p[at + 3]) << 24);
 }
 
-inline fn rd64(p: [*c]const u8, at: u32) u64 {
+inline fn rd64(p: [*]const u8, at: u32) u64 {
     return @as(u64, rd32(p, at)) | (@as(u64, rd32(p, at + 4)) << 32);
 }
 
@@ -78,12 +78,12 @@ inline fn rd64(p: [*c]const u8, at: u32) u64 {
 /// back once at the end. Every freed cluster pulls the allocation hint back
 /// to the space just released, or the next create would step over it and
 /// only find it after a full rescan.
-pub fn priv_exfat_bitmap_clear(m: [*c]const c.ra8_fs_mount_t, bmp_lba: u64, clus: u32, count: u32) callconv(.c) u16 {
+pub fn priv_exfat_bitmap_clear(m: *const c.ra8_fs_mount_t, bmp_lba: u64, clus: u32, count: u32) callconv(.c) u16 {
     if (count == 0) return ok;
     const bps = fs_prim.priv_bps(m);
     if (bps == 0 or clus < first_data) return protocol_error;
     const start_idx = clus - first_data;
-    if (start_idx >= m[0].count_of_clusters or count > m[0].count_of_clusters - start_idx) return protocol_error;
+    if (start_idx >= m.count_of_clusters or count > m.count_of_clusters - start_idx) return protocol_error;
     var loaded: u64 = std.math.maxInt(u64);
     const sec = fs_fat_bytes.priv_sec_io();
     var k: u32 = 0;
@@ -108,7 +108,7 @@ pub fn priv_exfat_bitmap_clear(m: [*c]const c.ra8_fs_mount_t, bmp_lba: u64, clus
 /// NameLength, the rest must be Name entries whose UTF-16 chunks equal the
 /// name. The cursor always consumes all `sc` entries so the caller's walk
 /// stays aligned. Helper of `priv_exfat_find_set`.
-pub fn internal_exfat_take_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, name: [*c]const u16, nlen: u32, sc: u32, pos: [*c]c.exfat_setpos_t, strm_copy: [*c]u8, out_match: [*c]u8) u16 {
+pub fn internal_exfat_take_set(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor_t, name: [*]const u16, nlen: u32, sc: u32, pos: [*]c.exfat_setpos_t, strm_copy: ?[*]u8, out_match: *u8) u16 {
     if (sc < c.k_exfat_set_min_entries - 1) return protocol_error;
     var matched: u8 = 1;
     var k: u32 = 0;
@@ -121,7 +121,7 @@ pub fn internal_exfat_take_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_c
         // AFTER the read: next_entry may cross a cluster boundary before
         // reading, so the entry lives at the cursor's CURRENT cluster, one
         // slot back (it has already advanced past what it read).
-        pos[1 + k] = .{ .cluster = cur[0].cluster, .index = cur[0].entry_in_cluster -% 1 };
+        pos[1 + k] = .{ .cluster = cur.cluster, .index = cur.entry_in_cluster -% 1 };
         if (k == 0) {
             if (se[0] != entry_stream) {
                 matched = 0;
@@ -131,7 +131,7 @@ pub fn internal_exfat_take_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_c
                 matched = 0;
                 continue;
             }
-            @memcpy(strm_copy[0..entry_bytes], &se);
+            if (strm_copy) |dst| @memcpy(dst[0..entry_bytes], &se);
             continue;
         }
         if (matched == 0) {
@@ -146,28 +146,28 @@ pub fn internal_exfat_take_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_c
             matched = 0;
         }
     }
-    out_match[0] = matched;
+    out_match.* = matched;
     return ok;
 }
 
 /// Test one File entry set against a needle, recording its positions. On a
 /// match fills `pos` and `out_count`; otherwise reports not_found so the
 /// caller keeps scanning. Helper of `priv_exfat_find_set`.
-pub fn internal_exfat_try_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, at: c.exfat_setpos_t, e: [*c]const u8, need: [*c]const u16, nlen: u32, pos: [*c]c.exfat_setpos_t, max_pos: u32, out_count: [*c]u32, file_copy: [*c]u8, strm_copy: [*c]u8) u16 {
+pub fn internal_exfat_try_set(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor_t, at: c.exfat_setpos_t, e: [*]const u8, need: [*]const u16, nlen: u32, pos: [*]c.exfat_setpos_t, max_pos: u32, out_count: *u32, file_copy: ?[*]u8, strm_copy: ?[*]u8) u16 {
     const sc: u32 = e[off_file_secnt];
     const total: u32 = 1 +% sc;
     if (total > max_pos) {
         return no_mem;
     }
     pos[0] = at;
-    @memcpy(file_copy[0..entry_bytes], e[0..entry_bytes]);
+    if (file_copy) |dst| @memcpy(dst[0..entry_bytes], e[0..entry_bytes]);
     var matched: u8 = 0;
     const r = internal_exfat_take_set(m, cur, need, nlen, sc, pos, strm_copy, &matched);
     if (r != ok) {
         return r;
     }
     if (matched == 1) {
-        out_count[0] = total;
+        out_count.* = total;
         return ok;
     }
     return not_found;
@@ -179,7 +179,7 @@ pub fn internal_exfat_try_set(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cu
 /// it is judged. The set's positions land in `pos` (File entry first), the
 /// File and Stream entries land in the copies, and `out_count` carries
 /// 1 + SecondaryCount.
-pub fn priv_exfat_find_set(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat_dir_t, path: [*c]const u8, pos: [*c]c.exfat_setpos_t, max_pos: u32, out_count: [*c]u32, file_copy: [*c]u8, strm_copy: [*c]u8) callconv(.c) u16 {
+pub fn priv_exfat_find_set(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, path: [*:0]const u8, pos: [*]c.exfat_setpos_t, max_pos: u32, out_count: *u32, file_copy: ?[*]u8, strm_copy: ?[*]u8) callconv(.c) u16 {
     var p = path;
     while (p[0] == '/') {
         p += 1;
@@ -219,8 +219,8 @@ pub fn priv_exfat_find_set(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat
 /// Rewrite one 32-byte directory entry at a recorded position. Thin wrapper
 /// over `priv_exfat_write_dir_set` for a single entry; the rename half
 /// (still C) drives it through the header prototype.
-pub fn internal_exfat_put_entry(m: [*c]const c.ra8_fs_mount_t, where: [*c]const c.exfat_setpos_t, entry: [*c]const u8) callconv(.c) u16 {
-    return fs_exfat_write.priv_exfat_write_dir_set(m, where[0].cluster, where[0].index, entry, entry_bytes);
+pub fn internal_exfat_put_entry(m: *const c.ra8_fs_mount_t, where: *const c.exfat_setpos_t, entry: [*]const u8) callconv(.c) u16 {
+    return fs_exfat_write.priv_exfat_write_dir_set(m, where.cluster, where.index, entry, entry_bytes);
 }
 
 /// Free a file's clusters in the allocation bitmap only: the whole run when
@@ -228,7 +228,7 @@ pub fn internal_exfat_put_entry(m: [*c]const c.ra8_fs_mount_t, where: [*c]const 
 /// only the low word under-counted a >4 GiB file's clusters), otherwise the
 /// FAT chain cluster by cluster until an end-of-chain marker. A first
 /// cluster below the data region or a zero DataLength has nothing to free.
-pub export fn priv_exfat_free_clusters(m: [*c]const c.ra8_fs_mount_t, strm: [*c]const u8) callconv(.c) u16 {
+pub export fn priv_exfat_free_clusters(m: *const c.ra8_fs_mount_t, strm: [*]const u8) callconv(.c) u16 {
     const first: u32 = rd32(strm, strm_off_clus);
     const size: u64 = rd64(strm, strm_off_dlen);
     if (first < first_data) {
@@ -244,17 +244,17 @@ pub export fn priv_exfat_free_clusters(m: [*c]const c.ra8_fs_mount_t, strm: [*c]
     }
     const cluster_bytes = fs_prim.priv_cluster_bytes(m);
     const nofat: u8 = if ((strm[strm_off_flags] & secflag_no_fat) != 0) 1 else 0;
-    if (cluster_bytes == 0 or (first - first_data) >= m[0].count_of_clusters) return protocol_error;
+    if (cluster_bytes == 0 or (first - first_data) >= m.count_of_clusters) return protocol_error;
     if (nofat == 1) {
         const cb64: u64 = cluster_bytes;
         const count64: u64 = (size / cb64) + @intFromBool(size % cb64 != 0);
-        if (count64 > m[0].count_of_clusters - (first - first_data)) return protocol_error;
+        if (count64 > m.count_of_clusters - (first - first_data)) return protocol_error;
         return priv_exfat_bitmap_clear(m, bmp_lba, first, @intCast(count64));
     }
     var clus = first;
     var guard: u32 = 0;
-    while (guard < m[0].count_of_clusters) : (guard += 1) {
-        if (clus < first_data or (clus - first_data) >= m[0].count_of_clusters) return protocol_error;
+    while (guard < m.count_of_clusters) : (guard += 1) {
+        if (clus < first_data or (clus - first_data) >= m.count_of_clusters) return protocol_error;
         const e2 = priv_exfat_bitmap_clear(m, bmp_lba, clus, 1);
         if (e2 != ok) {
             return e2;
@@ -276,7 +276,7 @@ pub export fn priv_exfat_free_clusters(m: [*c]const c.ra8_fs_mount_t, strm: [*c]
 /// its recorded position (a single-entry read; contig_end is irrelevant
 /// because this cursor never advances past the entry it was aimed at) and
 /// rewritten with the in-use bit cleared.
-pub fn priv_exfat_drop_set(m: [*c]const c.ra8_fs_mount_t, pos: [*c]const c.exfat_setpos_t, count: u32) callconv(.c) u16 {
+pub fn priv_exfat_drop_set(m: *const c.ra8_fs_mount_t, pos: [*]const c.exfat_setpos_t, count: u32) callconv(.c) u16 {
     var k: u32 = 0;
     while (k < count) : (k += 1) {
         var one: c.exfat_cursor_t = .{
@@ -304,7 +304,7 @@ pub fn priv_exfat_drop_set(m: [*c]const c.ra8_fs_mount_t, pos: [*c]const c.exfat
 /// chain holding every child could be handed to free_clusters -- silent,
 /// unrecoverable loss otherwise. The read-only attribute is honored the
 /// same way: a denied unlink is a no-op.
-pub fn priv_exfat_unlink_at(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat_dir_t, name: [*c]const u8) callconv(.c) u16 {
+pub fn priv_exfat_unlink_at(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, name: [*:0]const u8) callconv(.c) u16 {
     var pos: [set_max_entries]c.exfat_setpos_t = std.mem.zeroes([set_max_entries]c.exfat_setpos_t);
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
@@ -328,20 +328,20 @@ pub fn priv_exfat_unlink_at(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfa
 
 /// Unlink a file by path: resolve the parent directory, then refuse the
 /// root itself ("/" resolves to an empty leaf, and the root is not a file).
-pub fn priv_exfat_unlink(m: [*c]const c.ra8_fs_mount_t, path: [*c]const u8) callconv(.c) u16 {
+pub fn priv_exfat_unlink(m: *const c.ra8_fs_mount_t, path: [*:0]const u8) callconv(.c) u16 {
     var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     const e = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) {
         return e;
     }
-    if (fs_exfat_read.priv_strlen(leaf) == 0) {
+    if (fs_exfat_read.priv_strlen(leaf.?) == 0) {
         return invalid_arg;
     }
-    return priv_exfat_unlink_at(m, &parent, leaf);
+    return priv_exfat_unlink_at(m, &parent, leaf.?);
 }
 
-inline fn rd16(p: [*c]const u8, at: u32) u16 {
+inline fn rd16(p: [*]const u8, at: u32) u16 {
     return @as(u16, p[at]) | (@as(u16, p[at + 1]) << 8);
 }
 
@@ -356,7 +356,7 @@ inline fn rd16(p: [*c]const u8, at: u32) u16 {
 /// whole set. A name of 16+ units needs more than one Name entry, so the
 /// built set can be longer OR shorter than the one on the volume; that is
 /// why the placement below decides where the result lands.
-pub fn internal_exfat_build_rename_set(set: [*c]u8, file_e: [*c]const u8, strm_e: [*c]const u8, new_name: [*c]const u16, new_len: u32) u32 {
+pub fn internal_exfat_build_rename_set(set: [*]u8, file_e: [*]const u8, strm_e: [*]const u8, new_name: [*]const u16, new_len: u32) u32 {
     const name_entries: u32 = (new_len + name_per_entry - 1) / name_per_entry;
     const sec_count: u32 = 1 + name_entries;
     const total: u32 = (1 + sec_count) * entry_bytes;
@@ -369,7 +369,7 @@ pub fn internal_exfat_build_rename_set(set: [*c]u8, file_e: [*c]const u8, strm_e
     set[off_file_secnt] = @truncate(sec_count);
     const strm = set[entry_bytes .. entry_bytes * 2];
     strm[strm_off_nlen] = @truncate(new_len);
-    fat_prim.priv_wr16(&strm[hash_off], fs_exfat_hash.priv_exfat_name_hash(new_name, new_len));
+    fat_prim.priv_wr16(strm[hash_off..].ptr, fs_exfat_hash.priv_exfat_name_hash(new_name, new_len));
     var n: u32 = 0;
     while (n < name_entries) : (n += 1) {
         const ne = set[(2 + n) * entry_bytes .. (3 + n) * entry_bytes];
@@ -378,7 +378,7 @@ pub fn internal_exfat_build_rename_set(set: [*c]u8, file_e: [*c]const u8, strm_e
         while (ch < name_per_entry) : (ch += 1) {
             const p: u32 = (n * name_per_entry) + ch;
             if (p < new_len) {
-                fat_prim.priv_wr16(&ne[name_off + (ch * 2)], new_name[p]);
+                fat_prim.priv_wr16(ne[name_off + (ch * 2) ..].ptr, new_name[p]);
             }
         }
     }
@@ -387,7 +387,7 @@ pub fn internal_exfat_build_rename_set(set: [*c]u8, file_e: [*c]const u8, strm_e
     // LastModified must not move or every backup tool concludes the file
     // changed.
     fs_time.priv_exfat_file_stamp_access(set);
-    fat_prim.priv_wr16(&set[off_file_csum], exfat_write.priv_exfat_set_checksum(set, total));
+    fat_prim.priv_wr16(set + off_file_csum, exfat_write.priv_exfat_set_checksum(set, total));
     return total;
 }
 
@@ -396,15 +396,15 @@ pub fn internal_exfat_build_rename_set(set: [*c]u8, file_e: [*c]const u8, strm_e
 /// rename rewrites an entry set where it lies, so it cannot move one
 /// between directories. Both leaves must be real names -- the volume root
 /// is neither renameable nor a legal destination.
-pub fn internal_exfat_rename_prepare(m: [*c]const c.ra8_fs_mount_t, old_path: [*c]const u8, new_path: [*c]const u8, out_parent: [*c]c.exfat_dir_t, out_old: [*c][*c]const u8, out_new: [*c][*c]const u8) u16 {
+pub fn internal_exfat_rename_prepare(m: *const c.ra8_fs_mount_t, old_path: [*:0]const u8, new_path: [*:0]const u8, out_parent: *c.exfat_dir_t, out_old: *?[*:0]const u8, out_new: *?[*:0]const u8) u16 {
     var op: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var ol: [*c]const u8 = null;
+    var ol: ?[*:0]const u8 = null;
     const e1 = fs_exfat_dir.priv_exfat_resolve_parent(m, old_path, &op, &ol);
     if (e1 != ok) {
         return e1;
     }
     var np: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var nl: [*c]const u8 = null;
+    var nl: ?[*:0]const u8 = null;
     const e2 = fs_exfat_dir.priv_exfat_resolve_parent(m, new_path, &np, &nl);
     if (e2 != ok) {
         return e2;
@@ -412,15 +412,15 @@ pub fn internal_exfat_rename_prepare(m: [*c]const c.ra8_fs_mount_t, old_path: [*
     if (op.cluster != np.cluster) {
         return not_supported;
     }
-    if (fs_exfat_read.priv_strlen(ol) == 0) {
+    if (fs_exfat_read.priv_strlen(ol.?) == 0) {
         return invalid_arg;
     }
-    if (fs_exfat_read.priv_strlen(nl) == 0) {
+    if (fs_exfat_read.priv_strlen(nl.?) == 0) {
         return invalid_arg;
     }
-    out_parent[0] = op;
-    out_old[0] = ol;
-    out_new[0] = nl;
+    out_parent.* = op;
+    out_old.* = ol;
+    out_new.* = nl;
     return ok;
 }
 
@@ -435,7 +435,7 @@ pub fn internal_exfat_rename_prepare(m: [*c]const c.ra8_fs_mount_t, old_path: [*
 /// write but before the drop leaves two names for one file -- a transient
 /// the next scan resolves -- whereas dropping first would orphan the
 /// clusters if the write never completed.
-pub fn internal_exfat_place_rename(m: [*c]const c.ra8_fs_mount_t, parent: [*c]const c.exfat_dir_t, pos: [*c]const c.exfat_setpos_t, old_count: u32, set: [*c]const u8, bytes: u32) u16 {
+pub fn internal_exfat_place_rename(m: *const c.ra8_fs_mount_t, parent: *const c.exfat_dir_t, pos: [*]const c.exfat_setpos_t, old_count: u32, set: [*]const u8, bytes: u32) u16 {
     const new_count: u32 = bytes / entry_bytes;
     if (new_count == old_count) {
         var k: u32 = 0;
@@ -468,30 +468,30 @@ pub fn internal_exfat_place_rename(m: [*c]const c.ra8_fs_mount_t, parent: [*c]co
 /// and the entry count it reports is all the placement below needs. The
 /// read-only attribute is honored from the File entry find_set read back,
 /// and an existing entry under the new name refuses the rename outright.
-pub fn priv_exfat_rename(m: [*c]const c.ra8_fs_mount_t, old_path: [*c]const u8, new_path: [*c]const u8) callconv(.c) u16 {
+pub fn priv_exfat_rename(m: *const c.ra8_fs_mount_t, old_path: [*:0]const u8, new_path: [*:0]const u8) callconv(.c) u16 {
     var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var old_name: [*c]const u8 = null;
-    var new_name: [*c]const u8 = null;
+    var old_name: ?[*:0]const u8 = null;
+    var new_name: ?[*:0]const u8 = null;
     const pe = internal_exfat_rename_prepare(m, old_path, new_path, &parent, &old_name, &new_name);
     if (pe != ok) {
         return pe;
     }
     var new_units: [name_cap]u16 = @splat(0);
     var new_len: u32 = 0;
-    const nue = fs_exfat_read.priv_exfat_needle_units(m, new_name, &new_units, &new_len, invalid_arg);
+    const nue = fs_exfat_read.priv_exfat_needle_units(m, new_name.?, &new_units, &new_len, invalid_arg);
     if (nue != ok) {
         return nue;
     }
     var e_strm: [entry_bytes]u8 = @splat(0);
     var e_attr: u8 = 0;
-    const probe_e = fs_exfat_read.priv_exfat_find(m, &parent, new_name, &e_strm, &e_attr);
+    const probe_e = fs_exfat_read.priv_exfat_find(m, &parent, new_name.?, &e_strm, &e_attr);
     if (probe_e == ok) return exists;
     if (probe_e != c.k_ra8_err_not_found) return probe_e;
     var pos: [set_max_entries]c.exfat_setpos_t = std.mem.zeroes([set_max_entries]c.exfat_setpos_t);
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm_e: [entry_bytes]u8 = @splat(0);
-    const fe = priv_exfat_find_set(m, &parent, old_name, &pos, set_max_entries, &count, &file_e, &strm_e);
+    const fe = priv_exfat_find_set(m, &parent, old_name.?, &pos, set_max_entries, &count, &file_e, &strm_e);
     if (fe != ok) {
         return fe;
     }
@@ -518,7 +518,7 @@ pub fn priv_exfat_rename(m: [*c]const c.ra8_fs_mount_t, old_path: [*c]const u8, 
 /// surrogate, which no conforming writer produces -- yields an empty name,
 /// and listdir reports nothing for that entry rather than a name that
 /// would not re-open the file.
-pub fn internal_exfat_gather_name(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, sc: u32, nlen: u32, name: [*c]u8, cap: u32) u16 {
+pub fn internal_exfat_gather_name(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor_t, sc: u32, nlen: u32, name: [*]u8, cap: u32) u16 {
     var units: [name_cap]u16 = @splat(0);
     var got: u32 = 0;
     name[0] = 0;
@@ -555,7 +555,7 @@ pub fn internal_exfat_gather_name(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfa
 /// gathers the name as UTF-8 and fills out -- unless the name is one no
 /// UTF-8 string encodes, which is reported as absent rather than as
 /// mojibake.
-pub fn internal_exfat_list_emit(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, e: [*c]const u8, out: [*c]c.ra8_fs_dirent_t, out_entry: [*c]bool) u16 {
+pub fn internal_exfat_list_emit(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor_t, e: [*]const u8, out: *c.ra8_fs_dirent_t, out_entry: *bool) u16 {
     const sc: u32 = e[off_file_secnt];
     if (sc < c.k_exfat_set_min_entries - 1) return protocol_error;
     const attr: u8 = e[off_file_attr];
@@ -586,10 +586,10 @@ pub fn internal_exfat_list_emit(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_
     }
     var len: usize = 0;
     while (name[len] != 0) : (len += 1) {}
-    @memcpy(out[0].name[0 .. len + 1], name[0 .. len + 1]);
-    out[0].attr = attr;
-    out[0].size_bytes = size;
-    out_entry[0] = true;
+    @memcpy(out.name[0 .. len + 1], name[0 .. len + 1]);
+    out.attr = attr;
+    out.size_bytes = size;
+    out_entry.* = true;
     return ok;
 }
 
@@ -599,9 +599,9 @@ pub fn internal_exfat_list_emit(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_
 /// and a set whose name cannot be UTF-8 is skipped too. Exhausting the
 /// scan limit without reaching an end-of-directory marker is a protocol
 /// error: a directory that big is not a directory we wrote.
-pub export fn priv_exfat_dir_next(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfat_cursor_t, out: [*c]c.ra8_fs_dirent_t, out_entry: [*c]bool) callconv(.c) u16 {
-    out_entry[0] = false;
-    while (cur[0].scanned < scan_limit) {
+pub export fn priv_exfat_dir_next(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor_t, out: *c.ra8_fs_dirent_t, out_entry: *bool) callconv(.c) u16 {
+    out_entry.* = false;
+    while (cur.scanned < scan_limit) {
         var entry: [entry_bytes]u8 = @splat(0);
         const err = fs_exfat_read.priv_exfat_next_entry(m, cur, &entry);
         if (err == not_found) {
@@ -620,7 +620,7 @@ pub export fn priv_exfat_dir_next(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfa
         if (e2 != ok) {
             return e2;
         }
-        if (out_entry[0]) {
+        if (out_entry.*) {
             return ok;
         }
     }
@@ -631,7 +631,7 @@ pub export fn priv_exfat_dir_next(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.exfa
 /// per visible entry, walking until the directory ends or the backend
 /// fails. The callback runs on every emitted entry; an error or an
 /// exhausted cursor ends the walk and is returned as-is.
-pub fn priv_exfat_listdir(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat_dir_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
+pub fn priv_exfat_listdir(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
     var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
     fs_exfat_read.priv_exfat_cursor_init(dir, &cur);
     while (true) {
@@ -641,6 +641,6 @@ pub fn priv_exfat_listdir(m: [*c]const c.ra8_fs_mount_t, dir: [*c]const c.exfat_
         if (err != ok or !present) {
             return err;
         }
-        cb.?(&entry.name, entry.attr, entry.size_bytes, ctx);
+        cb.?(@ptrCast(&entry.name), entry.attr, entry.size_bytes, ctx);
     }
 }

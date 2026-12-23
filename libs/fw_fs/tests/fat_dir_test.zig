@@ -39,7 +39,7 @@ const Collector = struct {
     n: usize = 0,
 };
 
-fn collect_cb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn collect_cb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     const col: *Collector = @ptrCast(@alignCast(ctx.?));
     if (col.n >= col.names.len) return;
     var len: usize = 0;

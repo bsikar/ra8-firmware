@@ -39,7 +39,7 @@ pub const k_ra8_c6link_event_wifi: u8 = 3;
 pub const k_ra8_c6link_event_scan_done: u8 = 4;
 
 pub const fw_c6link_transport_t = extern struct {
-    transfer: ?*const fn (ctx: ?*anyopaque, tx: [*c]const u8, rx: [*c]u8, len: u16) callconv(.c) ra8_err_t = null,
+    transfer: ?*const fn (ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) ra8_err_t = null,
     handshake_active: ?*const fn (ctx: ?*anyopaque) callconv(.c) bool = null,
     delay_ms: ?*const fn (ctx: ?*anyopaque, ms: u16) callconv(.c) void = null,
     ctx: ?*anyopaque = null,
@@ -91,12 +91,12 @@ pub const fw_c6link_stats_t = extern struct {
     hs_timeouts: u16 = 0,
 };
 
-pub const fw_c6link_event_cb_t = ?*const fn (ctx: ?*anyopaque, ev: [*c]const fw_c6link_event_t) callconv(.c) void;
-pub const fw_c6link_rx_cb_t = ?*const fn (ctx: ?*anyopaque, frame: [*c]const u8, len: u16) callconv(.c) void;
+pub const fw_c6link_event_cb_t = ?*const fn (ctx: ?*anyopaque, ev: ?*const fw_c6link_event_t) callconv(.c) void;
+pub const fw_c6link_rx_cb_t = ?*const fn (ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void;
 
 pub const fw_c6link_cfg_t = extern struct {
     transport: fw_c6link_transport_t = std.mem.zeroes(fw_c6link_transport_t),
-    arena: [*c]u8 = null,
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
     event_cb: fw_c6link_event_cb_t = null,
     rx_cb: fw_c6link_rx_cb_t = null,
@@ -120,14 +120,14 @@ pub const fw_c6link_t = extern struct {
     event_cb: fw_c6link_event_cb_t = null,
     rx_cb: fw_c6link_rx_cb_t = null,
     cb_ctx: ?*anyopaque = null,
-    arena: [*c]u8 = null,
+    arena: ?[*]u8 = null,
     arena_bytes: u32 = 0,
     arena_used: u32 = 0,
     arena_last: u32 = 0,
     next_uid: u32 = 0,
     wait: fw_c6link_wait_t = std.mem.zeroes(fw_c6link_wait_t),
     fault: fw_c6link_fault_t = std.mem.zeroes(fw_c6link_fault_t),
-    stats: [*c]fw_c6link_stats_t = null,
+    stats: ?*fw_c6link_stats_t = null,
     tx: [1600]u8 = std.mem.zeroes([1600]u8),
     rx: [1600]u8 = std.mem.zeroes([1600]u8),
     hci_rx_cb: fw_c6link_rx_cb_t = null,

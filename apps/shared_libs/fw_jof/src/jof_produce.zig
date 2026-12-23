@@ -54,7 +54,7 @@ fn internal_webp_feed(
     h: c_ushort,
 ) callconv(.c) jof_types.ra8_err_t {
     const stride: u32 = @as(u32, w) * bpp;
-    const th: u32 = @intCast(st.*.cfg.*.tile_h);
+    const th: u32 = @intCast(st.*.cfg.?.*.tile_h);
     var y: u32 = 0;
     while (y < @as(u32, h)) {
         const nrows: u32 = if ((@as(u32, h) - y) < th) @as(u32, h) - y else th;
@@ -169,13 +169,13 @@ pub fn priv_jof_webp_transcode(
 
 /// Store a uint16 little-endian at buf. Ports internal_wr_u16 (the C
 /// mask/shift come from k_jof_byte_mask and k_jof_le_sh8, TU-private there).
-pub fn internal_wr_u16(buf: [*c]u8, v: u16) callconv(.c) void {
+pub fn internal_wr_u16(buf: [*]u8, v: u16) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate(@as(u32, v) >> 8);
 }
 
 /// Store a uint32 little-endian at buf. Ports internal_wr_u32.
-pub fn internal_wr_u32(buf: [*c]u8, v: u32) callconv(.c) void {
+pub fn internal_wr_u32(buf: [*]u8, v: u32) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate((v >> 8) & 0xFF);
     buf[2] = @truncate((v >> 16) & 0xFF);
@@ -187,13 +187,13 @@ pub fn internal_wr_u32(buf: [*c]u8, v: u32) callconv(.c) void {
 /// internal_sink.
 pub fn internal_sink(
     st: *jof_types.jof_prod_state_t,
-    buf: [*c]const u8,
+    buf: ?[*]const u8,
     len: usize,
 ) callconv(.c) jof_types.ra8_err_t {
     if (@as(u64, len) > @as(u64, std.math.maxInt(u32)) - @as(u64, st.*.written)) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    const err = (st.*.cfg.*.sink.?)(st.*.cfg.*.sink_ctx, buf, len);
+    const err = (st.*.cfg.?.*.sink.?)(st.*.cfg.?.*.sink_ctx, buf, len);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
@@ -205,17 +205,17 @@ pub fn internal_sink(
 /// Ports priv_jof_prefix_pull.
 pub export fn priv_jof_prefix_pull(
     ctx: ?*anyopaque,
-    buf: [*c]u8,
+    buf: ?[*]u8,
     cap: usize,
-    got: [*c]usize,
+    got: ?*usize,
 ) callconv(.c) jof_types.ra8_err_t {
     const pfx: *jof_types.jof_prefix_pull_t = @ptrCast(@alignCast(ctx.?));
     if (pfx.*.pos < pfx.*.head_len) {
         const left = pfx.*.head_len - pfx.*.pos;
         const take = if (cap < left) cap else left;
-        @memcpy(buf[0..take], (pfx.*.head + pfx.*.pos)[0..take]);
+        @memcpy(buf.?[0..take], (pfx.*.head.? + pfx.*.pos)[0..take]);
         pfx.*.pos += take;
-        got.* = take;
+        got.?.* = take;
         return jof_types.k_ra8_ok;
     }
     return (pfx.*.inner.?)(pfx.*.inner_ctx, buf, cap, got);
@@ -230,13 +230,13 @@ pub fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_ty
     hdr[1] = 'O';
     hdr[2] = 'F';
     hdr[3] = '1';
-    internal_wr_u16(&hdr[jof_types.k_jof_ofs_width], st.*.w);
-    internal_wr_u16(&hdr[jof_types.k_jof_ofs_height], st.*.h);
-    internal_wr_u16(&hdr[jof_types.k_jof_ofs_tile_w], st.*.cfg.*.tile_w);
-    internal_wr_u16(&hdr[jof_types.k_jof_ofs_tile_h], st.*.cfg.*.tile_h);
+    internal_wr_u16(hdr[jof_types.k_jof_ofs_width..].ptr, st.*.w);
+    internal_wr_u16(hdr[jof_types.k_jof_ofs_height..].ptr, st.*.h);
+    internal_wr_u16(hdr[jof_types.k_jof_ofs_tile_w..].ptr, st.*.cfg.?.*.tile_w);
+    internal_wr_u16(hdr[jof_types.k_jof_ofs_tile_h..].ptr, st.*.cfg.?.*.tile_h);
     hdr[jof_types.k_jof_ofs_bpp] = st.*.bpp;
-    hdr[jof_types.k_jof_ofs_codec] = st.*.cfg.*.codec;
-    internal_wr_u32(&hdr[jof_types.k_jof_ofs_tile_count], st.*.tile_count);
+    hdr[jof_types.k_jof_ofs_codec] = st.*.cfg.?.*.codec;
+    internal_wr_u32(hdr[jof_types.k_jof_ofs_tile_count..].ptr, st.*.tile_count);
     return internal_sink(st, &hdr, hdr.len);
 }
 
@@ -244,8 +244,8 @@ pub fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_ty
 /// computed in 64-bit and checked against the u32 format cap before any
 /// carve; arena exhaustion fails closed. Ports internal_carve_pixel_path.
 pub fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
-    const tw: u16 = st.*.cfg.*.tile_w;
-    const th: u16 = st.*.cfg.*.tile_h;
+    const tw: u16 = st.*.cfg.?.*.tile_w;
+    const th: u16 = st.*.cfg.?.*.tile_h;
     const band_bytes: u64 = @as(u64, st.*.w) * @as(u64, th) * @as(u64, st.*.bpp);
     const tw_eff: u32 = if (tw < st.*.w) tw else st.*.w;
     const th_eff: u32 = if (th < st.*.h) th else st.*.h;
@@ -267,7 +267,7 @@ pub fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) j
     if ((st.*.band == null) or (st.*.stage == null) or (st.*.idx == null)) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    if (st.*.cfg.*.codec == jof_types.k_jof_codec_deflate) {
+    if (st.*.cfg.?.*.codec == jof_types.k_jof_codec_deflate) {
         st.*.cmp_cap = jof_stored_bound(@intCast(stage_bytes));
         st.*.cmp = @ptrCast(priv_jof_bump_take(st.*.bump, @as(usize, st.*.cmp_cap)));
         if (st.*.cmp == null) {
@@ -295,10 +295,10 @@ pub export fn priv_jof_on_geom(
     if ((width == 0) or (width > st.*.cap_w) or (height == 0) or (height > st.*.cap_h)) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    const cols: u32 = (@as(u32, width) +% @as(u32, st.*.cfg.*.tile_w) -% 1) /
-        @as(u32, st.*.cfg.*.tile_w);
-    const rows: u32 = (@as(u32, height) +% @as(u32, st.*.cfg.*.tile_h) -% 1) /
-        @as(u32, st.*.cfg.*.tile_h);
+    const cols: u32 = (@as(u32, width) +% @as(u32, st.*.cfg.?.*.tile_w) -% 1) /
+        @as(u32, st.*.cfg.?.*.tile_w);
+    const rows: u32 = (@as(u32, height) +% @as(u32, st.*.cfg.?.*.tile_h) -% 1) /
+        @as(u32, st.*.cfg.?.*.tile_h);
     if ((cols *% rows) > @as(u32, @intCast(jof_types.k_jof_max_tiles))) {
         return jof_types.k_ra8_err_invalid_size;
     }
@@ -329,9 +329,9 @@ pub export fn priv_jof_on_geom(
 /// tile's index entry (absolute offset plus stored length) is recorded
 /// before the bytes are sunk. Ports internal_encode_tile.
 pub fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callconv(.c) jof_types.ra8_err_t {
-    var out_bytes: [*c]const u8 = st.*.stage;
+    var out_bytes: ?[*]const u8 = st.*.stage;
     var out_len: u32 = payload;
-    if (st.*.cfg.*.codec == jof_types.k_jof_codec_deflate) {
+    if (st.*.cfg.?.*.codec == jof_types.k_jof_codec_deflate) {
         var clen: u32 = 0;
         if (fw_compress(st.*.stage, payload, st.*.cmp, st.*.cmp_cap, @ptrCast(st.*.dfl), st.*.dfl_len, &clen) != jof_types.k_ra8_ok) {
             return jof_types.k_ra8_err_validation_failed;
@@ -339,9 +339,9 @@ pub fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callc
         out_bytes = st.*.cmp;
         out_len = clen;
     }
-    const entry: [*c]u8 = st.*.idx + @as(usize, st.*.tiles_done) * @as(usize, jof_types.k_jof_index_entry);
-    internal_wr_u32(&entry[jof_types.k_jof_idx_ofs_offset], st.*.written);
-    internal_wr_u32(&entry[jof_types.k_jof_idx_ofs_length], out_len);
+    const entry: [*]u8 = st.*.idx.? + @as(usize, st.*.tiles_done) * @as(usize, jof_types.k_jof_index_entry);
+    internal_wr_u32(entry + jof_types.k_jof_idx_ofs_offset, st.*.written);
+    internal_wr_u32(entry + jof_types.k_jof_idx_ofs_length, out_len);
     const err = internal_sink(st, out_bytes, @as(usize, out_len));
     if (err != jof_types.k_ra8_ok) {
         return err;
@@ -358,17 +358,17 @@ pub fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c
     const stride: u32 = @as(u32, st.*.w) * @as(u32, st.*.bpp);
     var tx: u32 = 0;
     while (tx < @as(u32, st.*.tile_cols)) : (tx += 1) {
-        const x0: u32 = tx * @as(u32, st.*.cfg.*.tile_w);
-        const tw: u32 = if ((@as(u32, st.*.w) -% x0) < @as(u32, st.*.cfg.*.tile_w))
+        const x0: u32 = tx * @as(u32, st.*.cfg.?.*.tile_w);
+        const tw: u32 = if ((@as(u32, st.*.w) -% x0) < @as(u32, st.*.cfg.?.*.tile_w))
             (@as(u32, st.*.w) -% x0)
         else
-            @as(u32, st.*.cfg.*.tile_w);
+            @as(u32, st.*.cfg.?.*.tile_w);
         const row_bytes: u32 = tw * @as(u32, st.*.bpp);
         var r: u32 = 0;
         while (r < th) : (r += 1) {
             @memcpy(
-                st.*.stage[@as(usize, r) * @as(usize, row_bytes) ..][0..row_bytes],
-                (st.*.band + @as(usize, r) * @as(usize, stride) + @as(usize, x0) * @as(usize, st.*.bpp))[0..row_bytes],
+                st.*.stage.?[@as(usize, r) * @as(usize, row_bytes) ..][0..row_bytes],
+                (st.*.band.? + @as(usize, r) * @as(usize, stride) + @as(usize, x0) * @as(usize, st.*.bpp))[0..row_bytes],
             );
         }
         const err = internal_encode_tile(st, row_bytes *% th);
@@ -383,7 +383,7 @@ pub fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c
 /// full bands into tiles as they fill. Ports priv_jof_on_rows.
 pub export fn priv_jof_on_rows(
     ctx: ?*anyopaque,
-    px: [*c]const u8,
+    px: ?[*]const u8,
     width: u16,
     y0: u16,
     nrows: u16,
@@ -403,20 +403,20 @@ pub export fn priv_jof_on_rows(
         return jof_types.k_ra8_err_validation_failed;
     }
     const stride: u32 = @as(u32, st.*.w) * @as(u32, st.*.bpp);
-    var src: [*c]const u8 = px;
+    var src: [*]const u8 = px.?;
     var left: u32 = nrows;
     while (left > 0) {
-        const room: u32 = @as(u32, st.*.cfg.*.tile_h) - st.*.band_fill;
+        const room: u32 = @as(u32, st.*.cfg.?.*.tile_h) - st.*.band_fill;
         const take: u32 = if (left < room) left else room;
         @memcpy(
-            (st.*.band + @as(usize, st.*.band_fill) * @as(usize, stride))[0 .. @as(usize, take) * @as(usize, stride)],
+            (st.*.band.? + @as(usize, st.*.band_fill) * @as(usize, stride))[0 .. @as(usize, take) * @as(usize, stride)],
             src[0 .. @as(usize, take) * @as(usize, stride)],
         );
         st.*.band_fill += take;
         st.*.rows_seen += take;
         src += @as(usize, take) * @as(usize, stride);
         left -= take;
-        if (st.*.band_fill == @as(u32, st.*.cfg.*.tile_h)) {
+        if (st.*.band_fill == @as(u32, st.*.cfg.?.*.tile_h)) {
             const err = internal_flush_band(st, st.*.band_fill);
             if (err != jof_types.k_ra8_ok) {
                 return err;
@@ -460,7 +460,7 @@ const k_ra8_jpeg_sw_stream_min_window: u32 = 131072;
 /// Container sniff behind the dispatch decision: the shared
 /// fw_imgdec_sniff over the pulled head, collapsed to format_none on any
 /// error. Ports internal_sniffed.
-fn internal_sniffed(data: [*c]const u8, len: usize) callconv(.c) fw_imgdec_format_t {
+fn internal_sniffed(data: [*]const u8, len: usize) callconv(.c) fw_imgdec_format_t {
     var fmt: fw_imgdec_format_t = k_ra8_imgdec_format_none;
     const n: u32 = if (len > @as(usize, 4294967295)) 4294967295 else @intCast(len);
     const rc = fw_imgdec.c_abi.fw_imgdec_sniff(data, n, @ptrCast(&fmt));
@@ -472,7 +472,7 @@ fn internal_sniffed(data: [*c]const u8, len: usize) callconv(.c) fw_imgdec_forma
 
 /// JPEG geometry adapter: bind geometry, then carve the MCU stripe buffer
 /// sized width * stripe_rows * channels. Ports internal_jpeg_geom.
-fn internal_jpeg_geom(ctx: ?*anyopaque, width: u16, height: u16, channels: u8, stripe_rows: u16, out_stripe: [*c][*c]u8, out_stripe_cap: [*c]u32) callconv(.c) jof_types.ra8_err_t {
+fn internal_jpeg_geom(ctx: ?*anyopaque, width: u16, height: u16, channels: u8, stripe_rows: u16, out_stripe: *?[*]u8, out_stripe_cap: *u32) callconv(.c) jof_types.ra8_err_t {
     const st: *jof_types.jof_prod_state_t = @ptrCast(@alignCast(ctx.?));
     const err = priv_jof_on_geom(st, width, height, channels);
     if (err != jof_types.k_ra8_ok) {
@@ -501,9 +501,9 @@ pub fn internal_finish(st: *jof_types.jof_prod_state_t, out_info: *jof_types.jof
         return err;
     }
     var ftr: [jof_types.k_jof_footer_bytes]u8 = std.mem.zeroes([jof_types.k_jof_footer_bytes]u8);
-    internal_wr_u32(&ftr[jof_types.k_jof_ftr_index_off], index_off);
-    internal_wr_u32(&ftr[jof_types.k_jof_ftr_tile_count], st.*.tile_count);
-    internal_wr_u32(&ftr[jof_types.k_jof_ftr_total_size], st.*.written +% @as(u32, jof_types.k_jof_footer_bytes));
+    internal_wr_u32(ftr[jof_types.k_jof_ftr_index_off..].ptr, index_off);
+    internal_wr_u32(ftr[jof_types.k_jof_ftr_tile_count..].ptr, st.*.tile_count);
+    internal_wr_u32(ftr[jof_types.k_jof_ftr_total_size..].ptr, st.*.written +% @as(u32, jof_types.k_jof_footer_bytes));
     ftr[jof_types.k_jof_ftr_magic] = 'J';
     ftr[jof_types.k_jof_ftr_magic + 1] = 'O';
     ftr[jof_types.k_jof_ftr_magic + 2] = 'F';
@@ -514,12 +514,12 @@ pub fn internal_finish(st: *jof_types.jof_prod_state_t, out_info: *jof_types.jof
     }
     out_info.*.width = st.*.w;
     out_info.*.height = st.*.h;
-    out_info.*.tile_w = st.*.cfg.*.tile_w;
-    out_info.*.tile_h = st.*.cfg.*.tile_h;
+    out_info.*.tile_w = st.*.cfg.?.*.tile_w;
+    out_info.*.tile_h = st.*.cfg.?.*.tile_h;
     out_info.*.tile_cols = st.*.tile_cols;
     out_info.*.tile_rows = st.*.tile_rows;
     out_info.*.bpp = st.*.bpp;
-    out_info.*.codec = st.*.cfg.*.codec;
+    out_info.*.codec = st.*.cfg.?.*.codec;
     out_info.*.tile_count = st.*.tile_count;
     out_info.*.index_off = index_off;
     out_info.*.total_size = st.*.written;
@@ -528,7 +528,7 @@ pub fn internal_finish(st: *jof_types.jof_prod_state_t, out_info: *jof_types.jof
 
 /// Validate the caller configuration's non-pointer invariants: non-zero tile
 /// geometry and a known codec. Ports internal_check_cfg.
-fn internal_check_cfg(cfg: [*c]const jof_types.jof_produce_cfg_t) callconv(.c) jof_types.ra8_err_t {
+fn internal_check_cfg(cfg: *const jof_types.jof_produce_cfg_t) callconv(.c) jof_types.ra8_err_t {
     if ((cfg.*.tile_w == 0) or (cfg.*.tile_h == 0)) {
         return jof_types.k_ra8_err_invalid_arg;
     }
@@ -540,7 +540,7 @@ fn internal_check_cfg(cfg: [*c]const jof_types.jof_produce_cfg_t) callconv(.c) j
 
 /// Reset the transcode state and carve the deflate scratch. Ports
 /// internal_init_state.
-fn internal_init_state(st: *jof_types.jof_prod_state_t, cfg: [*c]const jof_types.jof_produce_cfg_t) callconv(.c) jof_types.ra8_err_t {
+fn internal_init_state(st: *jof_types.jof_prod_state_t, cfg: *const jof_types.jof_produce_cfg_t) callconv(.c) jof_types.ra8_err_t {
     st.* = std.mem.zeroes(jof_types.jof_prod_state_t);
     st.*.cfg = cfg;
     st.*.bump_store = .{ .base = cfg.*.work, .cap = cfg.*.work_cap, .off = 0 };
@@ -566,7 +566,7 @@ fn internal_init_state(st: *jof_types.jof_prod_state_t, cfg: [*c]const jof_types
 
 /// Pull the sniff head (both formats need at least these bytes): loops the
 /// pull seam until the fixed sniff length arrives. Ports internal_sniff_head.
-fn internal_sniff_head(cfg: [*c]const jof_types.jof_produce_cfg_t, head: *[k_jof_sniff_bytes]u8) callconv(.c) jof_types.ra8_err_t {
+fn internal_sniff_head(cfg: *const jof_types.jof_produce_cfg_t, head: *[k_jof_sniff_bytes]u8) callconv(.c) jof_types.ra8_err_t {
     var head_len: usize = 0;
     while (head_len < @as(usize, k_jof_sniff_bytes)) {
         var got: usize = 0;
@@ -584,7 +584,7 @@ fn internal_sniff_head(cfg: [*c]const jof_types.jof_produce_cfg_t, head: *[k_jof
 
 /// Dispatch the sniffed source to the matching decoder. Ports
 /// internal_dispatch.
-fn internal_dispatch(st: *jof_types.jof_prod_state_t, head: [*c]const u8, pfx: *jof_types.jof_prefix_pull_t) callconv(.c) jof_types.ra8_err_t {
+fn internal_dispatch(st: *jof_types.jof_prod_state_t, head: [*]const u8, pfx: *jof_types.jof_prefix_pull_t) callconv(.c) jof_types.ra8_err_t {
     if ((head[0] == k_jof_jpeg_soi_first) and (head[1] == k_jof_jpeg_soi_second)) {
         const window = priv_jof_bump_take(st.*.bump, k_ra8_jpeg_sw_stream_min_window);
         if (window == null) {
@@ -604,7 +604,7 @@ fn internal_dispatch(st: *jof_types.jof_prod_state_t, head: [*c]const u8, pfx: *
 
 /// Sniff the container, read its declared geometry and range-check it. Ports
 /// internal_probe_sniff.
-fn internal_probe_sniff(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) jof_types.ra8_err_t {
+fn internal_probe_sniff(data: [*]const u8, len: usize, out_w: *u16, out_h: *u16) callconv(.c) jof_types.ra8_err_t {
     if (len < @as(usize, k_jof_sniff_bytes)) {
         return jof_types.k_ra8_err_not_supported; // too short to carry any accepted magic
     }
@@ -641,7 +641,7 @@ fn internal_probe_sniff(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [
 
 /// Probe entry: the public null-pointer contract over internal_probe_sniff.
 /// Ports jof_probe_dims.
-pub export fn jof_probe_dims(data: [*c]const u8, len: usize, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) jof_types.ra8_err_t {
+pub export fn jof_probe_dims(data: ?[*]const u8, len: usize, out_w: ?*u16, out_h: ?*u16) callconv(.c) jof_types.ra8_err_t {
     if (data == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
@@ -651,7 +651,7 @@ pub export fn jof_probe_dims(data: [*c]const u8, len: usize, out_w: [*c]u16, out
     if (out_h == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    return internal_probe_sniff(data, len, out_w, out_h);
+    return internal_probe_sniff(data.?, len, out_w.?, out_h.?);
 }
 
 /// Post-decode checks, final band flush and trailer emission. Ports
@@ -673,20 +673,18 @@ fn internal_epilogue(st: *jof_types.jof_prod_state_t, out_info: *jof_types.jof_i
 
 /// Reject any NULL jof_produce argument or seam. Ports
 /// internal_produce_args_ok.
-fn internal_produce_args_ok(cfg: [*c]const jof_types.jof_produce_cfg_t, out_info: [*c]const jof_types.jof_info_t) callconv(.c) jof_types.ra8_err_t {
-    if (cfg == null) {
-        return jof_types.k_ra8_err_null_ptr;
-    }
+fn internal_produce_args_ok(cfg: ?*const jof_types.jof_produce_cfg_t, out_info: ?*const jof_types.jof_info_t) callconv(.c) jof_types.ra8_err_t {
+    const c = cfg orelse return jof_types.k_ra8_err_null_ptr;
     if (out_info == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    if (cfg.*.pull == null) {
+    if (c.pull == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    if (cfg.*.sink == null) {
+    if (c.sink == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    if (cfg.*.work == null) {
+    if (c.work == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
     return jof_types.k_ra8_ok;
@@ -698,22 +696,23 @@ var s_prod: jof_types.jof_prod_state_t = undefined;
 
 /// Public transcode entry: validate, init, sniff, dispatch, epilogue. Ports
 /// jof_produce.
-pub export fn jof_produce(cfg: [*c]const jof_types.jof_produce_cfg_t, out_info: [*c]jof_types.jof_info_t) callconv(.c) jof_types.ra8_err_t {
+pub export fn jof_produce(cfg: ?*const jof_types.jof_produce_cfg_t, out_info: ?*jof_types.jof_info_t) callconv(.c) jof_types.ra8_err_t {
     var err = internal_produce_args_ok(cfg, out_info);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
-    err = internal_check_cfg(cfg);
+    const c = cfg.?;
+    err = internal_check_cfg(c);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
     const st: *jof_types.jof_prod_state_t = &s_prod;
-    err = internal_init_state(st, cfg);
+    err = internal_init_state(st, c);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
     var head: [k_jof_sniff_bytes]u8 = std.mem.zeroes([k_jof_sniff_bytes]u8);
-    err = internal_sniff_head(cfg, &head);
+    err = internal_sniff_head(c, &head);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
@@ -721,8 +720,8 @@ pub export fn jof_produce(cfg: [*c]const jof_types.jof_produce_cfg_t, out_info: 
         .head = &head,
         .head_len = @sizeOf(@TypeOf(head)),
         .pos = 0,
-        .inner = cfg.*.pull,
-        .inner_ctx = cfg.*.pull_ctx,
+        .inner = c.pull,
+        .inner_ctx = c.pull_ctx,
     };
     err = internal_dispatch(st, &head, &pfx);
     if (err != jof_types.k_ra8_ok) {

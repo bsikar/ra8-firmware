@@ -54,7 +54,7 @@ fn reset() void {
 }
 var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (read_err != 0) return read_err;
     read_calls += 1;
@@ -118,13 +118,13 @@ fn needleFor(comptime name: []const u8) [c.k_exfat_name_cap]u16 {
 // here): the shared root pulls every abi module into every test root.
 var walk_sector: *[512]u8 = fs.fat_bytes.walk_sector[0..512];
 
-fn priv_path_to_83(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8 {
+fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
     _ = path;
     _ = out11;
     return 0;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     const i: usize = @intCast(lba - data_lba);
@@ -417,7 +417,7 @@ test "flush writes the counts back and clears the dirty flag" {
 // ---- stand-ins for the five C helpers the open/close port (RA8FW-1092) added;
 // the open/create path is not exercised here, so they only satisfy the linker
 
-fn priv_dir_reserve(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, leaf: [*c]const u8, plan: [*c]c.dir_insert_t) callconv(.c) u16 {
+fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*:0]const u8, plan: *c.dir_insert_t) callconv(.c) u16 {
     _ = m;
     _ = loc;
     _ = leaf;
@@ -425,7 +425,7 @@ fn priv_dir_reserve(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, l
     return 0;
 }
 
-fn priv_dir_commit(m: [*c]const c.ra8_fs_mount_t, plan: [*c]const c.dir_insert_t, tmpl: [*c]const u8, out_lba: [*c]u64, out_off: [*c]u32) callconv(.c) u16 {
+fn priv_dir_commit(m: *const c.ra8_fs_mount_t, plan: *const c.dir_insert_t, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
     _ = m;
     _ = plan;
     _ = tmpl;
@@ -434,7 +434,7 @@ fn priv_dir_commit(m: [*c]const c.ra8_fs_mount_t, plan: [*c]const c.dir_insert_t
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*c]const u16, n: u32, tail: u32, out11: [*c]u8) callconv(.c) void {
+fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

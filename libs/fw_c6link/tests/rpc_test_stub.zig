@@ -51,9 +51,9 @@ pub const exports = struct {
         return if (open and !armed and tx_len == 0) ok else busy;
     }
 
-    pub export fn priv_c6link_tlv_open(_: [*c]u8, cap: u16, proto_len: u16, body_at: [*c]u16) callconv(.c) c.ra8_err_t {
+    pub export fn priv_c6link_tlv_open(_: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) callconv(.c) c.ra8_err_t {
         if (@as(usize, tlv_hdr) + proto_len > cap) return invalid_size;
-        body_at.* = tlv_hdr;
+        body_at.?.* = tlv_hdr;
         return ok;
     }
 

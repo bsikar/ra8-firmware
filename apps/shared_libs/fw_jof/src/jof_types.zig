@@ -76,14 +76,14 @@ pub const jof_info_t = extern struct {
     total_size: u32 = 0,
 };
 
-pub const jof_pread_fn = ?*const fn (ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) ra8_err_t;
-pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) ra8_err_t;
-pub const jof_sink_fn = ?*const fn (ctx: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
+pub const jof_pread_fn = ?*const fn (ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t;
+pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) ra8_err_t;
+pub const jof_sink_fn = ?*const fn (ctx: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) ra8_err_t;
 pub const jof_geom_fn = ?*const fn (ctx: ?*anyopaque, width: u16, height: u16, channels: u8) callconv(.c) ra8_err_t;
-pub const jof_rows_fn = ?*const fn (ctx: ?*anyopaque, px: [*c]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) ra8_err_t;
+pub const jof_rows_fn = ?*const fn (ctx: ?*anyopaque, px: ?[*]const u8, width: u16, y0: u16, nrows: u16, channels: u8) callconv(.c) ra8_err_t;
 
 pub const jof_memstore_t = extern struct {
-    buf: [*c]u8 = null,
+    buf: ?[*]u8 = null,
     cap: usize = 0,
     len: usize = 0,
 };
@@ -98,20 +98,20 @@ pub const jof_produce_cfg_t = extern struct {
     codec: u8 = 0,
     max_width: u16 = 0,
     max_height: u16 = 0,
-    work: [*c]u8 = null,
+    work: ?[*]u8 = null,
     work_cap: usize = 0,
-    webp_work: [*c]u8 = null,
+    webp_work: ?[*]u8 = null,
     webp_work_cap: usize = 0,
 };
 
 pub const jof_bump_t = extern struct {
-    base: [*c]u8 = null,
+    base: ?[*]u8 = null,
     cap: usize = 0,
     off: usize = 0,
 };
 
 pub const jof_prefix_pull_t = extern struct {
-    head: [*c]const u8 = null,
+    head: ?[*]const u8 = null,
     head_len: usize = 0,
     pos: usize = 0,
     inner: jof_pull_fn = null,
@@ -119,9 +119,9 @@ pub const jof_prefix_pull_t = extern struct {
 };
 
 pub const jof_prod_state_t = extern struct {
-    cfg: [*c]const jof_produce_cfg_t = null,
+    cfg: ?*const jof_produce_cfg_t = null,
     bump_store: jof_bump_t = .{},
-    bump: [*c]jof_bump_t = null,
+    bump: ?*jof_bump_t = null,
     cap_w: u16 = 0,
     cap_h: u16 = 0,
     w: u16 = 0,
@@ -131,12 +131,12 @@ pub const jof_prod_state_t = extern struct {
     tile_rows: u16 = 0,
     tile_count: u32 = 0,
     geom_done: u8 = 0,
-    band: [*c]u8 = null,
-    stage: [*c]u8 = null,
-    cmp: [*c]u8 = null,
+    band: ?[*]u8 = null,
+    stage: ?[*]u8 = null,
+    cmp: ?[*]u8 = null,
     cmp_cap: u32 = 0,
-    idx: [*c]u8 = null,
-    dfl: [*c]u8 = null,
+    idx: ?[*]u8 = null,
+    dfl: ?[*]u8 = null,
     dfl_len: u32 = 0,
     rows_seen: u32 = 0,
     band_fill: u32 = 0,
@@ -161,11 +161,11 @@ pub const jof_audit_requirements_t = extern struct {
 };
 
 pub const jof_audit_workspace_t = extern struct {
-    records: [*c]jof_audit_record_t = null,
+    records: ?[*]jof_audit_record_t = null,
     record_cap: u32 = 0,
-    tile: [*c]u8 = null,
+    tile: ?[*]u8 = null,
     tile_cap: u32 = 0,
-    scratch: [*c]u8 = null,
+    scratch: ?[*]u8 = null,
     scratch_cap: u32 = 0,
 };
 
@@ -246,12 +246,12 @@ pub const ra8_png_state_t = extern struct {
     trns_count: u16 = 0,
     palette: [768]u8 = @splat(0),
     trns: [256]u8 = @splat(0),
-    inflator: [*c]struct_tinfl_decompressor_tag = null,
-    ring: [*c]u8 = null,
-    inbuf: [*c]u8 = null,
-    rowbuf: [*c]u8 = null,
-    prevrow: [*c]u8 = null,
-    xlat: [*c]u8 = null,
+    inflator: ?*struct_tinfl_decompressor_tag = null,
+    ring: ?[*]u8 = null,
+    inbuf: ?[*]u8 = null,
+    rowbuf: ?[*]u8 = null,
+    prevrow: ?[*]u8 = null,
+    xlat: ?[*]u8 = null,
     ring_wr: u32 = 0,
     rowlen: u32 = 0,
     rowfill: u32 = 0,

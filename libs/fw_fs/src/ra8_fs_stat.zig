@@ -87,7 +87,7 @@ const attr_directory: u8 = @intCast(c.k_ra8_fs_attr_directory);
 /// has no directory entry of its own, so it cannot be looked up; it is
 /// answered from the mount geometry instead. Any run of leading slashes with
 /// nothing after it is the root, which covers both "" and "/".
-pub fn path_is_root(path: [*c]const u8) bool {
+pub fn path_is_root(path: [*:0]const u8) bool {
     var i: usize = 0;
     while (path[i] == '/') i += 1;
     return path[i] == 0;
@@ -226,9 +226,9 @@ pub fn entry_to_stat(entry: [*]const u8, out: *Stat) void {
 /// `priv_exfat_find_set` hands back the whole Stream entry plus the File
 /// entry's attribute byte, so a directory is told from a file by the bit that
 /// says so and the lengths come out of the same 32 bytes.
-fn stat_exfat(m: *const Mount, path: [*c]const u8, out: *Stat) u16 {
+fn stat_exfat(m: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
     var parent = std.mem.zeroes(c.exfat_dir_t);
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     const pe = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (pe != ok) return pe;
     var pos: [set_max]c.exfat_setpos_t = @splat(std.mem.zeroes(c.exfat_setpos_t));
@@ -238,7 +238,7 @@ fn stat_exfat(m: *const Mount, path: [*c]const u8, out: *Stat) u16 {
     const err = fs_exfat_mutate.priv_exfat_find_set(
         m,
         &parent,
-        leaf,
+        leaf.?,
         &pos,
         @intCast(set_max),
         &count,
@@ -262,7 +262,7 @@ fn stat_exfat(m: *const Mount, path: [*c]const u8, out: *Stat) u16 {
 /// is matched by packed 8.3 name and, failing that, by VFAT long name: the
 /// same two-step `priv_open_locked` uses, so `stat` and `open` agree about
 /// what exists.
-fn stat_fat(handle: *const Mount, path: [*c]const u8, out: *Stat) u16 {
+fn stat_fat(handle: *const Mount, path: [*:0]const u8, out: *Stat) u16 {
     var parent = std.mem.zeroes(c.dir_loc_t);
     var leaf: [*:0]const u8 = undefined;
     const rerr = fs_resolve.priv_resolve_parent(handle, path, &parent, &leaf);
@@ -292,23 +292,23 @@ fn stat_fat(handle: *const Mount, path: [*c]const u8, out: *Stat) u16 {
 /// FAT lookup. Nothing is opened on any path, so no file-table slot is
 /// consumed and a directory never has to be mistaken for a zero-byte file to
 /// be reported at all.
-fn stat_locked(handle: ?*const Mount, path: [*c]const u8, out: ?*Stat) u16 {
+fn stat_locked(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) u16 {
     if (handle == null) return err_null_ptr;
     if (path == null) return err_null_ptr;
     if (out == null) return err_null_ptr;
     if (handle.?.in_use == 0) return err_invalid_state;
     out.?.* = std.mem.zeroes(Stat);
-    if (path_is_root(path)) {
+    if (path_is_root(path.?)) {
         stat_root(handle.?, out.?);
         return ok;
     }
     if (handle.?.type == c.k_ra8_fs_type_exfat) {
-        return stat_exfat(handle.?, path, out.?);
+        return stat_exfat(handle.?, path.?, out.?);
     }
-    return stat_fat(handle.?, path, out.?);
+    return stat_fat(handle.?, path.?, out.?);
 }
 
-pub export fn ra8_fs_stat(handle: ?*const Mount, path: [*c]const u8, out: ?*Stat) callconv(.c) u16 {
+pub export fn ra8_fs_stat(handle: ?*const Mount, path: ?[*:0]const u8, out: ?*Stat) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     const err: u16 = stat_locked(handle, path, out);
     fs_lock.priv_lock_release();

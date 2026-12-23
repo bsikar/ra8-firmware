@@ -25,16 +25,16 @@ pub export fn jof_stored_bound(raw_bytes: u32) callconv(.c) u32 {
 /// column/row is the short one when the atlas is not a multiple of the tile
 /// grid. Ports jof_tile_dims.
 pub export fn jof_tile_dims(
-    info: [*c]const jof_types.jof_info_t,
+    info: ?*const jof_types.jof_info_t,
     tile_x: u16,
     tile_y: u16,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
+    out_w: ?*u16,
+    out_h: ?*u16,
 ) callconv(.c) jof_types.ra8_err_t {
     if (info == null or out_w == null or out_h == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    const inf = info.*;
+    const inf = info.?.*;
     if (tile_x >= inf.tile_cols) {
         return jof_types.k_ra8_err_out_of_range;
     }
@@ -46,15 +46,15 @@ pub export fn jof_tile_dims(
     if (px >= inf.width or py >= inf.height) return jof_types.k_ra8_err_out_of_range;
     const rest_w: u32 = @as(u32, inf.width) - px;
     const rest_h: u32 = @as(u32, inf.height) - py;
-    out_w.* = @intCast(@min(rest_w, @as(u32, inf.tile_w)));
-    out_h.* = @intCast(@min(rest_h, @as(u32, inf.tile_h)));
+    out_w.?.* = @intCast(@min(rest_w, @as(u32, inf.tile_w)));
+    out_h.?.* = @intCast(@min(rest_h, @as(u32, inf.tile_h)));
     return jof_types.k_ra8_ok;
 }
 
 /// Append bytes to a jof_memstore_t (producer sink). Fails closed at the
 /// store's capacity so a hostile source can never write past cap.
 /// Ports jof_memstore_sink.
-pub export fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*c]const u8, len: usize) callconv(.c) jof_types.ra8_err_t {
+pub export fn jof_memstore_sink(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) jof_types.ra8_err_t {
     if (ctx == null or buf == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
@@ -65,7 +65,7 @@ pub export fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*c]const u8, len: usize)
     if (len > store.cap - store.len) {
         return jof_types.k_ra8_err_no_mem;
     }
-    @memcpy(store.buf[store.len..][0..len], buf[0..len]);
+    @memcpy(store.buf.?[store.len..][0..len], buf.?[0..len]);
     store.len += len;
     return jof_types.k_ra8_ok;
 }
@@ -73,11 +73,11 @@ pub export fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*c]const u8, len: usize)
 /// Positioned read from a jof_memstore_t (reader seam). Reads clamp at the
 /// stored length; a read at/after the end reports got == 0 without error.
 /// Ports jof_memstore_pread.
-pub export fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) jof_types.ra8_err_t {
+pub export fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) jof_types.ra8_err_t {
     if (ctx == null or buf == null or got == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    got.* = 0;
+    got.?.* = 0;
     const store: *jof_types.jof_memstore_t = @ptrCast(@alignCast(ctx.?));
     if (store.buf == null) {
         return jof_types.k_ra8_err_null_ptr;
@@ -87,8 +87,8 @@ pub export fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len
     }
     const avail: usize = store.len - @as(usize, @intCast(offset));
     const take: usize = @min(len, avail);
-    @memcpy(buf[0..take], store.buf[@as(usize, @intCast(offset))..][0..take]);
-    got.* = take;
+    @memcpy(buf.?[0..take], store.buf.?[@as(usize, @intCast(offset))..][0..take]);
+    got.?.* = take;
     return jof_types.k_ra8_ok;
 }
 
@@ -260,7 +260,7 @@ pub export fn jof_parse(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
     total_size: u64,
-    out_info: [*c]jof_types.jof_info_t,
+    out_info: ?*jof_types.jof_info_t,
 ) callconv(.c) jof_types.ra8_err_t {
     const s_magic_ftr = [jof_types.k_jof_magic_len]u8{ 'J', 'O', 'F', 'E' };
     if (pread == null or out_info == null) {
@@ -271,7 +271,7 @@ pub export fn jof_parse(
         return jof_types.k_ra8_err_invalid_size;
     }
     var hdr: [jof_types.k_jof_hdr_bytes]u8 = std.mem.zeroes([jof_types.k_jof_hdr_bytes]u8);
-    var err = parseHeaderRegion(pread, pread_ctx, &hdr, out_info);
+    var err = parseHeaderRegion(pread, pread_ctx, &hdr, out_info.?);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
@@ -284,7 +284,7 @@ pub export fn jof_parse(
         return jof_types.k_ra8_err_validation_failed;
     }
     const hdr_count: u32 = parseRdU32(&hdr, jof_types.k_jof_ofs_tile_count);
-    return parseCheckCross(out_info, hdr_count, &ftr, total_size);
+    return parseCheckCross(out_info.?, hdr_count, &ftr, total_size);
 }
 
 // ---- producer scaffolding: arena carve + work sizing (implemented in pure Zig, RA8FW-1150) ----
@@ -292,17 +292,18 @@ pub export fn jof_parse(
 /// Carve `len` 8-byte-aligned bytes from the bump arena; exhaustion is the
 /// producer's fail-closed "source too large for the budget" signal.
 /// Ports priv_jof_bump_take.
-pub export fn priv_jof_bump_take(bump: [*c]jof_types.jof_bump_t, len: usize) callconv(.c) ?*anyopaque {
+pub export fn priv_jof_bump_take(bump: ?*jof_types.jof_bump_t, len: usize) callconv(.c) ?*anyopaque {
     if (bump == null or len == 0) {
         return null;
     }
     const mask: usize = @as(usize, jof_types.k_jof_bump_align) - 1;
-    const aligned: usize = (bump.*.off +% mask) & ~mask;
-    if ((aligned > bump.*.cap) or (len > (bump.*.cap - aligned))) {
+    const b = bump.?;
+    const aligned: usize = (b.off +% mask) & ~mask;
+    if ((aligned > b.cap) or (len > (b.cap - aligned))) {
         return null;
     }
-    bump.*.off = aligned + len;
-    return @ptrCast(bump.*.base + aligned);
+    b.off = aligned + len;
+    return @ptrCast(b.base.? + aligned);
 }
 
 /// Sizes derived from the target-translated vendored miniz struct layouts so
@@ -368,13 +369,13 @@ const fw_compress = compress.abi.fw_compress;
 fn readTileIndexEntry(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
-    info: [*c]const jof_types.jof_info_t,
+    info: ?*const jof_types.jof_info_t,
     n: u32,
     out_off: *u32,
     out_len: *u32,
 ) jof_types.ra8_err_t {
     var entry: [jof_types.k_jof_index_entry]u8 = std.mem.zeroes([jof_types.k_jof_index_entry]u8);
-    const eoff: u64 = @as(u64, info.*.index_off) + @as(u64, n) * @as(u64, jof_types.k_jof_index_entry);
+    const eoff: u64 = @as(u64, info.?.index_off) + @as(u64, n) * @as(u64, jof_types.k_jof_index_entry);
     const err = parsePreadExact(pread, pread_ctx, eoff, &entry);
     if (err != jof_types.k_ra8_ok) {
         return err;
@@ -382,7 +383,7 @@ fn readTileIndexEntry(
     const toff = parseRdU32(&entry, jof_types.k_jof_idx_ofs_offset);
     const tlen = parseRdU32(&entry, jof_types.k_jof_idx_ofs_length);
     const tend: u64 = @as(u64, toff) + @as(u64, tlen);
-    if ((toff < jof_types.k_jof_hdr_bytes) or (tend > @as(u64, info.*.index_off))) {
+    if ((toff < jof_types.k_jof_hdr_bytes) or (tend > @as(u64, info.?.index_off))) {
         return jof_types.k_ra8_err_validation_failed;
     }
     out_off.* = toff;
@@ -394,19 +395,19 @@ fn readTileIndexEntry(
 fn readTileDecodeStream(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
-    info: [*c]const jof_types.jof_info_t,
+    info: ?*const jof_types.jof_info_t,
     toff: u32,
     tlen: u32,
     payload: u32,
-    scratch: [*c]u8,
+    scratch: ?[*]u8,
     scratch_cap: u32,
-    out_px: [*c]u8,
+    out_px: ?[*]u8,
 ) jof_types.ra8_err_t {
-    if (info.*.codec == jof_types.k_jof_codec_raw) {
+    if (info.?.codec == jof_types.k_jof_codec_raw) {
         if (tlen != payload) {
             return jof_types.k_ra8_err_validation_failed;
         }
-        return parsePreadExact(pread, pread_ctx, toff, out_px[0..payload]);
+        return parsePreadExact(pread, pread_ctx, toff, out_px.?[0..payload]);
     }
     if (scratch == null) {
         return jof_types.k_ra8_err_null_ptr;
@@ -414,7 +415,7 @@ fn readTileDecodeStream(
     if (tlen > scratch_cap) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    const err = parsePreadExact(pread, pread_ctx, toff, scratch[0..tlen]);
+    const err = parsePreadExact(pread, pread_ctx, toff, scratch.?[0..tlen]);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
@@ -432,12 +433,12 @@ fn readTileDecodeStream(
 fn readTileFetchDecode(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
-    info: [*c]const jof_types.jof_info_t,
+    info: ?*const jof_types.jof_info_t,
     n: u32,
     payload: u32,
-    scratch: [*c]u8,
+    scratch: ?[*]u8,
     scratch_cap: u32,
-    out_px: [*c]u8,
+    out_px: ?[*]u8,
 ) jof_types.ra8_err_t {
     var toff: u32 = 0;
     var tlen: u32 = 0;
@@ -453,15 +454,15 @@ fn readTileFetchDecode(
 pub export fn jof_read_tile(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
-    info: [*c]const jof_types.jof_info_t,
+    info: ?*const jof_types.jof_info_t,
     tile_x: u16,
     tile_y: u16,
-    scratch: [*c]u8,
+    scratch: ?[*]u8,
     scratch_cap: u32,
-    out_px: [*c]u8,
+    out_px: ?[*]u8,
     out_cap: u32,
-    out_w: [*c]u16,
-    out_h: [*c]u16,
+    out_w: ?*u16,
+    out_h: ?*u16,
 ) callconv(.c) jof_types.ra8_err_t {
     if (pread == null or info == null or out_px == null or out_w == null or out_h == null) {
         return jof_types.k_ra8_err_null_ptr;
@@ -472,16 +473,16 @@ pub export fn jof_read_tile(
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
-    const payload: u32 = @as(u32, tw) *% @as(u32, th) *% @as(u32, info.*.bpp);
+    const payload: u32 = @as(u32, tw) *% @as(u32, th) *% @as(u32, info.?.bpp);
     if (payload > out_cap) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    const n: u32 = @as(u32, tile_y) *% @as(u32, info.*.tile_cols) +% @as(u32, tile_x);
+    const n: u32 = @as(u32, tile_y) *% @as(u32, info.?.tile_cols) +% @as(u32, tile_x);
     err = readTileFetchDecode(pread, pread_ctx, info, n, payload, scratch, scratch_cap, out_px);
     if (err != jof_types.k_ra8_ok) {
         return err;
     }
-    out_w.* = tw;
-    out_h.* = th;
+    out_w.?.* = tw;
+    out_h.?.* = th;
     return jof_types.k_ra8_ok;
 }

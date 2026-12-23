@@ -76,7 +76,7 @@ pub const priv_exfat_name_hash = @import("ra8_fs_exfat_hash.zig").priv_exfat_nam
 
 /// SetChecksum over `bytes` of an entry set, skipping the two checksum bytes
 /// themselves.
-pub fn priv_exfat_set_checksum(set: [*c]const u8, bytes: u32) callconv(.c) u16 {
+pub fn priv_exfat_set_checksum(set: [*]const u8, bytes: u32) callconv(.c) u16 {
     var cs: u16 = 0;
     var i: u32 = 0;
     while (i < bytes) : (i += 1) {
@@ -107,10 +107,10 @@ pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32)
             return err_not_found;
         }
         if (e[0] == entry_bitmap) {
-            const bclus = fs_prim.priv_rd32(&e[strm_off_clus]);
+            const bclus = fs_prim.priv_rd32(e[strm_off_clus..].ptr);
             if (bclus < first_data or (bclus - first_data) >= m_ptr.count_of_clusters) return c.k_ra8_err_protocol_error;
             out_clus.?.* = bclus;
-            out_len.?.* = fs_prim.priv_rd32(&e[strm_off_dlen]);
+            out_len.?.* = fs_prim.priv_rd32(e[strm_off_dlen..].ptr);
             return ok;
         }
     }
@@ -123,20 +123,20 @@ fn bitmapWindow(m: ?*const Mount, bmp_lba: u64, from: u32, need: u32, out_clus: 
     var run: u32 = 0;
     var start: u32 = 0;
     var loaded: u64 = std.math.maxInt(u64);
-    const bps = fs_prim.priv_bps(m);
+    const bps = fs_prim.priv_bps(m.?);
     if (bps == 0) return c.k_ra8_err_invalid_state;
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
     var idx: u32 = from;
     while (idx < m.?.count_of_clusters) : (idx += 1) {
         const lba = bmp_lba + (@as(u64, idx >> bit_shift) / bps);
         if (lba != loaded) {
-            const e = fs_prim.priv_read_sector(m, lba, sec);
+            const e = fs_prim.priv_read_sector(m.?, lba, sec);
             if (e != ok) {
                 return e;
             }
             loaded = lba;
         }
-        const byte = (idx >> bit_shift) % fs_prim.priv_bps(m);
+        const byte = (idx >> bit_shift) % fs_prim.priv_bps(m.?);
         const bit: u5 = @intCast(idx & bit_mask);
         if (((@as(u32, sec[byte]) >> bit) & 1) != 0) {
             run = 0;
@@ -181,12 +181,12 @@ pub export fn priv_exfat_bmp_switch(m: ?*const Mount, lba: u64, loaded: *u64, se
         return ok;
     }
     if (loaded.* != std.math.maxInt(u64)) {
-        const we = fs_prim.priv_write_sector(m, loaded.*, sec);
+        const we = fs_prim.priv_write_sector(m.?, loaded.*, sec);
         if (we != ok) {
             return we;
         }
     }
-    const e = fs_prim.priv_read_sector(m, lba, sec);
+    const e = fs_prim.priv_read_sector(m.?, lba, sec);
     if (e != ok) {
         return e;
     }
@@ -229,7 +229,7 @@ pub fn priv_exfat_bitmap_test(m: ?*const Mount, bmp_lba: u64, clus: u32, out_fre
     const bit: u5 = @intCast(idx & bit_mask);
 
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-    const e = fs_prim.priv_read_sector(m, lba, sec);
+    const e = fs_prim.priv_read_sector(m.?, lba, sec);
     if (e != ok) {
         return e;
     }
@@ -241,13 +241,13 @@ pub fn priv_exfat_bitmap_test(m: ?*const Mount, bmp_lba: u64, clus: u32, out_fre
 /// Read one 32-byte directory entry by index within a cluster.
 fn readEntry(m: ?*const Mount, cluster: u32, idx: u32, out: *[entry_bytes]u8) u16 {
     const byte_off = @as(u64, idx) * entry_bytes;
-    const lba = fs_fat_entry.priv_cluster_to_lba(m, cluster) + (byte_off / fs_prim.priv_bps(m));
+    const lba = fs_fat_entry.priv_cluster_to_lba(m.?, cluster) + (byte_off / fs_prim.priv_bps(m.?));
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-    const e = fs_prim.priv_read_sector(m, lba, sec);
+    const e = fs_prim.priv_read_sector(m.?, lba, sec);
     if (e != ok) {
         return e;
     }
-    const off: usize = @intCast(byte_off % fs_prim.priv_bps(m));
+    const off: usize = @intCast(byte_off % fs_prim.priv_bps(m.?));
     @memcpy(out, sec[off .. off + entry_bytes]);
     return ok;
 }
@@ -264,7 +264,7 @@ fn slotFree(type_byte: u8) bool {
 /// Scan one directory cluster for `need` consecutive free entries. A set is
 /// never split across two clusters.
 fn spaceInCluster(m: ?*const Mount, cluster: u32, need: u32, out_idx: *u32) u16 {
-    const per_cluster = fs_prim.priv_cluster_bytes(m) / @as(u32, @intCast(entry_bytes));
+    const per_cluster = fs_prim.priv_cluster_bytes(m.?) / @as(u32, @intCast(entry_bytes));
     var run: u32 = 0;
     var i: u32 = 0;
     while (i < per_cluster) : (i += 1) {
@@ -332,7 +332,7 @@ pub fn priv_exfat_find_dir_space(m: ?*const Mount, dir: ?*const c.exfat_dir_t, n
         if (grow == dir_grow_max) {
             break; // one grow already yields more than any set needs; stop
         }
-        const ge = fs_exfat_stream.priv_exfat_grow_dir(m, &work);
+        const ge = fs_exfat_stream.priv_exfat_grow_dir(m.?, &work);
         if (ge != ok) {
             return ge; // the volume, not the directory, is out of room
         }
@@ -346,14 +346,14 @@ pub fn priv_exfat_find_dir_space(m: ?*const Mount, dir: ?*const c.exfat_dir_t, n
 /// empty file, and the first flush after a byte lands rewrites the three
 /// fields and sets NoFatChain if the run is still contiguous. Returns the
 /// total byte length of the built set.
-fn buildSet(set: *[max_set_bytes]u8, name: [*c]const u16, nlen: u32) u32 {
+fn buildSet(set: *[max_set_bytes]u8, name: [*]const u16, nlen: u32) u32 {
     const name_entries = (nlen + name_per_entry - 1) / name_per_entry;
     const sec_count = 1 + name_entries;
     const total = (1 + sec_count) * @as(u32, @intCast(entry_bytes));
     @memset(set[0..total], 0);
     set[0] = entry_file;
     set[off_file_secnt] = @truncate(sec_count);
-    fs_prim.priv_wr16(&set[off_file_attr], attr_archive);
+    fs_prim.priv_wr16(set[off_file_attr..].ptr, attr_archive);
     // exFAT's stamps are zero-is-illegal like FAT's -- month and day are
     // 1-based -- plus the 10 ms increments and the UtcOffset bytes. Stamped
     // before the SetChecksum below, which covers these bytes.
@@ -362,7 +362,7 @@ fn buildSet(set: *[max_set_bytes]u8, name: [*c]const u16, nlen: u32) u32 {
     strm[0] = entry_stream;
     strm[strm_off_flags] = secflag_poss;
     strm[strm_off_nlen] = @truncate(nlen);
-    fs_prim.priv_wr16(&strm[off_strm_hash], priv_exfat_name_hash(name, nlen));
+    fs_prim.priv_wr16(strm[off_strm_hash..].ptr, priv_exfat_name_hash(name, nlen));
     var n: u32 = 0;
     while (n < name_entries) : (n += 1) {
         const ne = set[(2 + n) * entry_bytes ..];
@@ -375,31 +375,31 @@ fn buildSet(set: *[max_set_bytes]u8, name: [*c]const u16, nlen: u32) u32 {
                 // INPUT BYTE turned every multi-byte character into that many
                 // garbage characters and made NameLength count bytes where
                 // the format counts units.
-                fs_prim.priv_wr16(&ne[name_off + ch * 2], name[pos]);
+                fs_prim.priv_wr16(ne[name_off + ch * 2 ..].ptr, name[pos]);
             }
         }
     }
-    fs_prim.priv_wr16(&set[off_file_csum], priv_exfat_set_checksum(set, total));
+    fs_prim.priv_wr16(set[off_file_csum..].ptr, priv_exfat_set_checksum(set, total));
     return total;
 }
 
 /// Write `bytes` of an entry set into a directory, entry by entry, one
 /// read-modify-write per 32-byte slot.
-pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [*c]const u8, bytes: u32) callconv(.c) u16 {
+pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [*]const u8, bytes: u32) callconv(.c) u16 {
     const count = bytes / @as(u32, @intCast(entry_bytes));
     var k: u32 = 0;
     while (k < count) : (k += 1) {
         const byte_off = @as(u64, idx + k) * entry_bytes;
-        const lba = fs_fat_entry.priv_cluster_to_lba(m, cluster) + (byte_off / fs_prim.priv_bps(m));
+        const lba = fs_fat_entry.priv_cluster_to_lba(m.?, cluster) + (byte_off / fs_prim.priv_bps(m.?));
         const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-        var e = fs_prim.priv_read_sector(m, lba, sec);
+        var e = fs_prim.priv_read_sector(m.?, lba, sec);
         if (e != ok) {
             return e;
         }
-        const off: usize = @intCast(byte_off % fs_prim.priv_bps(m));
+        const off: usize = @intCast(byte_off % fs_prim.priv_bps(m.?));
         const src: [*]const u8 = set + @as(usize, k) * entry_bytes;
         @memcpy(sec[off .. off + entry_bytes], src[0..entry_bytes]);
-        e = fs_prim.priv_write_sector(m, lba, sec);
+        e = fs_prim.priv_write_sector(m.?, lba, sec);
         if (e != ok) {
             return e;
         }
@@ -408,7 +408,7 @@ pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [
 }
 
 /// One directory-slot scan, one set write: the whole link step.
-pub fn priv_exfat_link(m: ?*const Mount, dir: ?*const c.exfat_dir_t, name: [*c]const u16, nlen: u32, out_head: ?*c.exfat_setpos_t, out_count: ?*u32) callconv(.c) u16 {
+pub fn priv_exfat_link(m: ?*const Mount, dir: ?*const c.exfat_dir_t, name: [*]const u16, nlen: u32, out_head: ?*c.exfat_setpos_t, out_count: ?*u32) callconv(.c) u16 {
     const name_entries = (nlen + name_per_entry - 1) / name_per_entry;
     const need = 2 + name_entries;
     var dclus: u32 = 0;

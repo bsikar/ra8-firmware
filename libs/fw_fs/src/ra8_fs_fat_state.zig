@@ -35,7 +35,7 @@ pub var s_files: [c.k_ra8_fs_max_files]c.ra8_fs_file_t =
 /// Linear scan of `s_mounts` for an entry with `in_use == 0`. The caller
 /// serialises mount/unmount operations; not thread-safe. The returned
 /// pointer remains valid for the program lifetime.
-pub fn internal_alloc_mount_slot() callconv(.c) [*c]c.ra8_fs_mount_t {
+pub fn internal_alloc_mount_slot() callconv(.c) ?*c.ra8_fs_mount_t {
     for (&s_mounts) |*m| {
         if (m.in_use == 0) return m;
     }

@@ -59,7 +59,7 @@ pub fn ra8_err_is_error(arg_err: ra8_err_t) callconv(.c) bool {
     _ = &err;
     return @as(c_int, err) != @as(c_int, k_ra8_ok);
 }
-pub extern fn ra8_err_to_str(err: ra8_err_t) [*c]const u8;
+pub extern fn ra8_err_to_str(err: ra8_err_t) ?[*:0]const u8;
 pub const k_jof_hdr_bytes: u8 = 32;
 pub const k_jof_footer_bytes: u8 = 16;
 pub const k_jof_index_entry: u8 = 8;
@@ -103,23 +103,23 @@ pub const jof_info_t = extern struct {
     pub const jof_tile_dims = __root.jof_tile_dims;
     pub const dims = __root.jof_tile_dims;
 };
-pub const jof_pread_fn = ?*const fn (ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) ra8_err_t;
+pub const jof_pread_fn = ?*const fn (ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t;
 pub const jof_memstore_t = extern struct {
-    buf: [*c]u8,
+    buf: ?[*]u8,
     cap: usize,
     len: usize,
 };
-pub extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*c]const u8, len: usize) ra8_err_t;
-pub extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) ra8_err_t;
-pub extern fn jof_parse(pread: jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: [*c]jof_info_t) ra8_err_t;
-pub extern fn jof_tile_dims(info: [*c]const jof_info_t, tile_x: u16, tile_y: u16, out_w: [*c]u16, out_h: [*c]u16) ra8_err_t;
+pub extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: ?[*]const u8, len: usize) ra8_err_t;
+pub extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) ra8_err_t;
+pub extern fn jof_parse(pread: jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, out_info: ?*jof_info_t) ra8_err_t;
+pub extern fn jof_tile_dims(info: ?*const jof_info_t, tile_x: u16, tile_y: u16, out_w: ?*u16, out_h: ?*u16) ra8_err_t;
 pub extern fn jof_stored_bound(raw_bytes: u32) u32;
-pub extern fn jof_read_tile(pread: jof_pread_fn, pread_ctx: ?*anyopaque, info: [*c]const jof_info_t, tile_x: u16, tile_y: u16, scratch: [*c]u8, scratch_cap: u32, out_px: [*c]u8, out_cap: u32, out_w: [*c]u16, out_h: [*c]u16) ra8_err_t;
+pub extern fn jof_read_tile(pread: jof_pread_fn, pread_ctx: ?*anyopaque, info: ?*const jof_info_t, tile_x: u16, tile_y: u16, scratch: ?[*]u8, scratch_cap: u32, out_px: ?[*]u8, out_cap: u32, out_w: ?*u16, out_h: ?*u16) ra8_err_t;
 pub const k_ra8_keycache_evict_lru: u8 = 0;
 pub const k_ra8_keycache_evict_slru: u8 = 1;
 pub const fw_keycache_evict_t = u8;
 pub const fw_keycache_hash_fn = ?*const fn (key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) callconv(.c) u32;
-pub const fw_keycache_render_fn = ?*const fn (ctx: ?*anyopaque, key: ?*const anyopaque, cell: [*c]u8, cell_bytes: u32, user: ?*anyopaque) callconv(.c) ra8_err_t;
+pub const fw_keycache_render_fn = ?*const fn (ctx: ?*anyopaque, key: ?*const anyopaque, cell: ?[*]u8, cell_bytes: u32, user: ?*anyopaque) callconv(.c) ra8_err_t;
 pub const fw_keycache_cell_t = extern struct {
     prev: i32,
     next: i32,
@@ -129,15 +129,15 @@ pub const fw_keycache_cell_t = extern struct {
     valid: u8,
 };
 pub const fw_keycache_cfg_t = extern struct {
-    cell_mem: [*c]u8,
+    cell_mem: ?[*]u8,
     cell_bytes: u32,
     cell_count: u32,
-    key_mem: [*c]u8,
+    key_mem: ?[*]u8,
     key_bytes: u32,
-    user_mem: [*c]u8,
+    user_mem: ?[*]u8,
     user_bytes: u32,
-    meta: [*c]fw_keycache_cell_t,
-    buckets: [*c]i32,
+    meta: ?[*]fw_keycache_cell_t,
+    buckets: ?[*]i32,
     bucket_count: u32,
     render: fw_keycache_render_fn,
     render_ctx: ?*anyopaque,
@@ -169,14 +169,14 @@ pub const fw_keycache_t = extern struct {
     pub const stats = __root.fw_keycache_stats;
 };
 pub const fw_keycache_view_t = extern struct {
-    data: [*c]u8,
+    data: ?[*]u8,
     user: ?*anyopaque,
 };
-pub extern fn fw_keycache_init(kc: [*c]fw_keycache_t, cfg: [*c]const fw_keycache_cfg_t) ra8_err_t;
-pub extern fn fw_keycache_get(kc: [*c]fw_keycache_t, key: ?*const anyopaque, out_view: [*c]fw_keycache_view_t) ra8_err_t;
-pub extern fn fw_keycache_prefetch(kc: [*c]fw_keycache_t, key: ?*const anyopaque) ra8_err_t;
-pub extern fn fw_keycache_put(kc: [*c]fw_keycache_t, data: [*c]const u8) ra8_err_t;
-pub extern fn fw_keycache_stats(kc: [*c]const fw_keycache_t, out_hits: [*c]u32, out_misses: [*c]u32, out_evictions: [*c]u32) ra8_err_t;
+pub extern fn fw_keycache_init(kc: ?*fw_keycache_t, cfg: ?*const fw_keycache_cfg_t) ra8_err_t;
+pub extern fn fw_keycache_get(kc: ?*fw_keycache_t, key: ?*const anyopaque, out_view: ?*fw_keycache_view_t) ra8_err_t;
+pub extern fn fw_keycache_prefetch(kc: ?*fw_keycache_t, key: ?*const anyopaque) ra8_err_t;
+pub extern fn fw_keycache_put(kc: ?*fw_keycache_t, data: ?[*]const u8) ra8_err_t;
+pub extern fn fw_keycache_stats(kc: ?*const fw_keycache_t, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) ra8_err_t;
 pub const ra8_tile_key_t = extern struct {
     image_id: u32,
     tile_x: u16,
@@ -192,19 +192,19 @@ pub const ra8_tile_dims_t = extern struct {
     h: u16,
 };
 pub const ra8_tile_t = extern struct {
-    pixels: [*c]const u8,
+    pixels: ?[*]const u8,
     width: u16,
     height: u16,
 };
-pub const ra8_tile_decode_fn = ?*const fn (ctx: ?*anyopaque, key: [*c]const ra8_tile_key_t, cell: [*c]u8, cell_bytes: u32, out_w: [*c]u16, out_h: [*c]u16) callconv(.c) ra8_err_t;
+pub const ra8_tile_decode_fn = ?*const fn (ctx: ?*anyopaque, key: ?*const ra8_tile_key_t, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t;
 pub const fw_tile_cache_cfg_t = extern struct {
-    cell_mem: [*c]u8,
+    cell_mem: ?[*]u8,
     cell_bytes: u32,
     cell_count: u32,
-    meta: [*c]fw_keycache_cell_t,
-    keys: [*c]ra8_tile_key_t,
-    dims: [*c]ra8_tile_dims_t,
-    buckets: [*c]i32,
+    meta: ?[*]fw_keycache_cell_t,
+    keys: ?[*]ra8_tile_key_t,
+    dims: ?[*]ra8_tile_dims_t,
+    buckets: ?[*]i32,
     bucket_count: u32,
     decode: ra8_tile_decode_fn,
     decode_ctx: ?*anyopaque,
@@ -249,30 +249,30 @@ pub const ra8_tile_prefetch_req_t = extern struct {
     max_tiles: u16,
     dir: ra8_tile_pan_dir_t,
 };
-pub extern fn ra8_tile_rect_of_pixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: [*c]ra8_tile_rect_t) ra8_err_t;
-pub extern fn fw_tile_cache_init(tc: [*c]fw_tile_cache_t, cfg: [*c]const fw_tile_cache_cfg_t) ra8_err_t;
-pub extern fn fw_tile_cache_get(tc: [*c]fw_tile_cache_t, key: [*c]const ra8_tile_key_t, out_tile: [*c]ra8_tile_t) ra8_err_t;
-pub extern fn fw_tile_cache_put(tc: [*c]fw_tile_cache_t, pixels: [*c]const u8) ra8_err_t;
-pub extern fn fw_tile_cache_capacity(tc: [*c]const fw_tile_cache_t) u32;
-pub extern fn fw_tile_cache_prefetch(tc: [*c]fw_tile_cache_t, key: [*c]const ra8_tile_key_t) ra8_err_t;
-pub extern fn fw_tile_cache_prefetch_pan(tc: [*c]fw_tile_cache_t, req: [*c]const ra8_tile_prefetch_req_t, out_warmed: [*c]u16) ra8_err_t;
-pub extern fn fw_tile_cache_stats(tc: [*c]const fw_tile_cache_t, out_hits: [*c]u32, out_misses: [*c]u32, out_evictions: [*c]u32) ra8_err_t;
+pub extern fn ra8_tile_rect_of_pixels(px: u32, py: u32, pw: u32, ph: u32, tile_w: u16, tile_h: u16, tile_cols: u16, tile_rows: u16, out: ?*ra8_tile_rect_t) ra8_err_t;
+pub extern fn fw_tile_cache_init(tc: ?*fw_tile_cache_t, cfg: ?*const fw_tile_cache_cfg_t) ra8_err_t;
+pub extern fn fw_tile_cache_get(tc: ?*fw_tile_cache_t, key: ?*const ra8_tile_key_t, out_tile: ?*ra8_tile_t) ra8_err_t;
+pub extern fn fw_tile_cache_put(tc: ?*fw_tile_cache_t, pixels: ?[*]const u8) ra8_err_t;
+pub extern fn fw_tile_cache_capacity(tc: ?*const fw_tile_cache_t) u32;
+pub extern fn fw_tile_cache_prefetch(tc: ?*fw_tile_cache_t, key: ?*const ra8_tile_key_t) ra8_err_t;
+pub extern fn fw_tile_cache_prefetch_pan(tc: ?*fw_tile_cache_t, req: ?*const ra8_tile_prefetch_req_t, out_warmed: ?*u16) ra8_err_t;
+pub extern fn fw_tile_cache_stats(tc: ?*const fw_tile_cache_t, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) ra8_err_t;
 pub const k_longstrip_max_visible_bands: u16 = 4096;
 pub const k_longstrip_max_prefetch: u16 = 8;
 pub const longstrip_limits_t = u16;
-pub const longstrip_blit_fn = ?*const fn (ctx: ?*anyopaque, pixels: [*c]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) callconv(.c) ra8_err_t;
+pub const longstrip_blit_fn = ?*const fn (ctx: ?*anyopaque, pixels: ?[*]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) callconv(.c) ra8_err_t;
 pub const longstrip_decode_ctx_t = extern struct {
     pread: jof_pread_fn,
     pread_ctx: ?*anyopaque,
     info: jof_info_t,
-    scratch: [*c]u8,
+    scratch: ?[*]u8,
     scratch_cap: u32,
 };
 pub const longstrip_cfg_t = extern struct {
     pread: jof_pread_fn,
     pread_ctx: ?*anyopaque,
     atlas_size: u64,
-    cache: [*c]fw_tile_cache_t,
+    cache: ?*fw_tile_cache_t,
     image_id: u32,
     viewport_w: u16,
     viewport_h: u16,
@@ -290,7 +290,7 @@ pub const longstrip_t = extern struct {
     scroll_y: i32,
     max_scroll: i32,
     velocity: i32,
-    cache: [*c]fw_tile_cache_t,
+    cache: ?*fw_tile_cache_t,
     image_id: u32,
     blit: longstrip_blit_fn,
     blit_ctx: ?*anyopaque,
@@ -329,7 +329,7 @@ pub const longstrip_clip_rect_t = extern struct {
     height: u16,
     visible: bool,
 };
-pub const longstrip_hw_blit_fn = ?*const fn (ctx: ?*anyopaque, pixels: [*c]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32, view_w: u16, view_h: u16) callconv(.c) ra8_err_t;
+pub const longstrip_hw_blit_fn = ?*const fn (ctx: ?*anyopaque, pixels: ?[*]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32, view_w: u16, view_h: u16) callconv(.c) ra8_err_t;
 pub const longstrip_hw_fill_fn = ?*const fn (ctx: ?*anyopaque, x: i32, y: i32, w: u16, h: u16, argb8888: u32) callconv(.c) ra8_err_t;
 pub const longstrip_hw_ops_t = extern struct {
     blit_band: longstrip_hw_blit_fn,
@@ -337,7 +337,7 @@ pub const longstrip_hw_ops_t = extern struct {
     ctx: ?*anyopaque,
 };
 pub const longstrip_target_t = extern struct {
-    fb565: [*c]u16,
+    fb565: ?[*]u16,
     fb_pitch_px: u16,
     view_w: u16,
     view_h: u16,
@@ -345,20 +345,20 @@ pub const longstrip_target_t = extern struct {
     prefer_hw: bool,
     hw: longstrip_hw_ops_t,
 };
-pub extern fn longstrip_tile_decode(ctx: ?*anyopaque, key: [*c]const ra8_tile_key_t, cell: [*c]u8, cell_bytes: u32, out_w: [*c]u16, out_h: [*c]u16) ra8_err_t;
-pub extern fn longstrip_open(wt: [*c]longstrip_t, cfg: [*c]const longstrip_cfg_t) ra8_err_t;
-pub extern fn longstrip_set_viewport(wt: [*c]longstrip_t, viewport_w: u16, viewport_h: u16) ra8_err_t;
-pub extern fn longstrip_clamp_scroll(wt: [*c]const longstrip_t, y: i32) i32;
-pub extern fn longstrip_band_at_y(wt: [*c]const longstrip_t, y: u32, out_band: [*c]u16) ra8_err_t;
-pub extern fn longstrip_visible_bands(wt: [*c]const longstrip_t, scroll_y: i32, out_first: [*c]u16, out_last: [*c]u16) ra8_err_t;
-pub extern fn longstrip_scroll_by(wt: [*c]longstrip_t, delta: i32) ra8_err_t;
-pub extern fn longstrip_fling(wt: [*c]longstrip_t, v0: i32) ra8_err_t;
-pub extern fn longstrip_tick(wt: [*c]longstrip_t) bool;
-pub extern fn longstrip_prefetch(wt: [*c]longstrip_t, depth: u16) ra8_err_t;
-pub extern fn longstrip_render(wt: [*c]longstrip_t, stats: [*c]longstrip_render_stats_t) ra8_err_t;
-pub extern fn longstrip_clip_band(dst_x: i32, dst_y: i32, src_w: u16, src_h: u16, view_w: u16, view_h: u16, out: [*c]longstrip_clip_rect_t) ra8_err_t;
-pub extern fn longstrip_target_blit(target_ctx: ?*anyopaque, pixels: [*c]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) ra8_err_t;
-pub extern fn longstrip_target_fill(target: [*c]const longstrip_target_t, x: i32, y: i32, w: u16, h: u16, argb8888: u32) ra8_err_t;
+pub extern fn longstrip_tile_decode(ctx: ?*anyopaque, key: ?*const ra8_tile_key_t, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) ra8_err_t;
+pub extern fn longstrip_open(wt: ?*longstrip_t, cfg: ?*const longstrip_cfg_t) ra8_err_t;
+pub extern fn longstrip_set_viewport(wt: ?*longstrip_t, viewport_w: u16, viewport_h: u16) ra8_err_t;
+pub extern fn longstrip_clamp_scroll(wt: ?*const longstrip_t, y: i32) i32;
+pub extern fn longstrip_band_at_y(wt: ?*const longstrip_t, y: u32, out_band: ?*u16) ra8_err_t;
+pub extern fn longstrip_visible_bands(wt: ?*const longstrip_t, scroll_y: i32, out_first: ?*u16, out_last: ?*u16) ra8_err_t;
+pub extern fn longstrip_scroll_by(wt: ?*longstrip_t, delta: i32) ra8_err_t;
+pub extern fn longstrip_fling(wt: ?*longstrip_t, v0: i32) ra8_err_t;
+pub extern fn longstrip_tick(wt: ?*longstrip_t) bool;
+pub extern fn longstrip_prefetch(wt: ?*longstrip_t, depth: u16) ra8_err_t;
+pub extern fn longstrip_render(wt: ?*longstrip_t, stats: ?*longstrip_render_stats_t) ra8_err_t;
+pub extern fn longstrip_clip_band(dst_x: i32, dst_y: i32, src_w: u16, src_h: u16, view_w: u16, view_h: u16, out: ?*longstrip_clip_rect_t) ra8_err_t;
+pub extern fn longstrip_target_blit(target_ctx: ?*anyopaque, pixels: ?[*]const u8, src_w: u16, src_h: u16, bpp: u8, dst_x: i32, dst_y: i32) ra8_err_t;
+pub extern fn longstrip_target_fill(target: ?*const longstrip_target_t, x: i32, y: i32, w: u16, h: u16, argb8888: u32) ra8_err_t;
 
 pub const __VERSION__ = "Aro 0.0.0";
 pub const __Aro__ = "";

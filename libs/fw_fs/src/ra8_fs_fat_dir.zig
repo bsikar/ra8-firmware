@@ -79,7 +79,7 @@ comptime {
 }
 
 /// Recover the private cursor state from one public directory handle.
-fn state_of(directory: [*c]c.ra8_fs_dir_t) *DirPrivate {
+fn state_of(directory: *c.ra8_fs_dir_t) *DirPrivate {
     const bytes: [*]u8 = directory.*.state[0..].ptr;
     return @ptrCast(@alignCast(bytes));
 }
@@ -89,7 +89,7 @@ fn state_of(directory: [*c]c.ra8_fs_dir_t) *DirPrivate {
 /// directory entries, stop on the end-of-directory marker (0x00), and hand
 /// the caller one callback per visible entry. Returns 1 when the
 /// end-of-directory marker was hit so the caller can stop.
-fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) u8 {
+fn visit_sector(m: *const Mount, buf: [*]u8, lfn: *c.lfn_state_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) u8 {
     const eps = fs_prim.priv_dir_eps(m);
     var e: u32 = 0;
     while (e < eps) : (e += 1) {
@@ -116,7 +116,7 @@ fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_
         // The NTRes case flags come along: an entry this driver wrote for
         // `data.log` stores `DATA LOG` with both flags set, and reporting
         // it as `DATA.LOG` would lose the caller's own name for no reason.
-        fs_lfn.priv_83_to_str(&ent[off_name], ent[off_ntres], &short_name);
+        fs_lfn.priv_83_to_str(ent + off_name, ent[off_ntres], &short_name);
         // Report the VFAT long name when the preceding chain matches; else
         // the 8.3. The chain is UTF-16 on disk and UTF-8 at this boundary,
         // and a chain that does not convert -- an unpaired surrogate, which
@@ -129,9 +129,9 @@ fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_
         if (lunits != null) {
             have_long = fs_utf.priv_utf16_to_utf8(lunits, lnunits, &lname, @intCast(lfn_utf8_cap)) == ok;
         }
-        const size: u64 = fs_prim.priv_rd32(&ent[off_file_size]);
-        const long_ptr: [*c]const u8 = &lname;
-        const short_ptr: [*c]const u8 = &short_name;
+        const size: u64 = fs_prim.priv_rd32(ent + off_file_size);
+        const long_ptr: [*:0]const u8 = @ptrCast(&lname);
+        const short_ptr: [*:0]const u8 = @ptrCast(&short_name);
         cb.?(if (have_long) long_ptr else short_ptr, ent[off_attr], size, ctx);
         fs_lfn.priv_lfn_reset(lfn);
     }
@@ -142,10 +142,10 @@ fn visit_sector(m: [*c]const Mount, buf: [*c]u8, lfn: *c.lfn_state_t, cb: c.ra8_
 /// on FAT, `priv_exfat_resolve_dir` on exFAT -- and walk it, invoking `cb`
 /// once per visible entry. Both filesystems take "/" or a nested path. FAT's
 /// synthetic "." and ".." entries are not reported; exFAT has none to report.
-fn internal_listdir_locked(handle: [*c]const Mount, path: [*c]const u8, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) u16 {
-    if (handle == null or cb == null or path == null) {
-        return err_null_ptr;
-    }
+fn internal_listdir_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) u16 {
+    const handle = handle_opt orelse return err_null_ptr;
+    const path = path_opt orelse return err_null_ptr;
+    if (cb == null) return err_null_ptr;
     if (handle.*.in_use == 0) {
         return err_invalid_state;
     }
@@ -171,7 +171,7 @@ fn internal_listdir_locked(handle: [*c]const Mount, path: [*c]const u8, cb: c.ra
     var lfn: c.lfn_state_t = std.mem.zeroes(c.lfn_state_t);
     fs_lfn.priv_lfn_reset(&lfn); // persists across sectors -- LFN chains can straddle them
     var eod: u8 = 0;
-    const buf: [*c]u8 = fs_fat_bytes.priv_sec_walk();
+    const buf: [*]u8 = fs_fat_bytes.priv_sec_walk();
     while (eod == 0) {
         const err = fs_prim.priv_read_sector(handle, w.cur_lba, buf);
         if (err != ok) {
@@ -194,7 +194,7 @@ fn internal_listdir_locked(handle: [*c]const Mount, path: [*c]const u8, cb: c.ra
 /// unchanged even when the walker also reports end.
 fn internal_fat_dir_advance_sector(state: *DirPrivate) u16 {
     var end: u8 = 0;
-    const step = fs_dir_walk.priv_dir_walk_next_sector(state.mount, &state.fat_walk, &end);
+    const step = fs_dir_walk.priv_dir_walk_next_sector(state.mount.?, &state.fat_walk, &end);
     if (end != 0) {
         state.finished = true;
     }
@@ -206,8 +206,8 @@ fn internal_fat_dir_advance_sector(state: *DirPrivate) u16 {
 /// valid LFN fragments, until a visible entry is copied, the directory's end
 /// marker is found, or the sector is exhausted. `state.fat_walk.entry_idx`
 /// is a byte offset and ends past every entry inspected.
-fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: [*c]c.ra8_fs_dirent_t, out_entry: *bool) void {
-    const bps = fs_prim.priv_bps(state.mount);
+fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: *c.ra8_fs_dirent_t, out_entry: *bool) void {
+    const bps = fs_prim.priv_bps(state.mount.?);
     while (state.fat_walk.entry_idx < bps) {
         const entry: [*]const u8 = sector + @as(usize, state.fat_walk.entry_idx);
         state.fat_walk.entry_idx += entry_bytes;
@@ -229,12 +229,12 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: [*
         }
         var short_name: [short_name_len + 1]u8 = @splat(0);
         var long_name: [lfn_utf8_cap]u8 = @splat(0);
-        fs_lfn.priv_83_to_str(&entry[off_name], entry[off_ntres], &short_name);
+        fs_lfn.priv_83_to_str(entry + off_name, entry[off_ntres], &short_name);
         var units: u32 = 0;
         const name_units = fs_lfn.priv_lfn_units_for(&state.fat_lfn, entry[off_name..], &units);
-        const short_ptr: [*c]const u8 = &short_name;
-        const long_ptr: [*c]const u8 = &long_name;
-        var name: [*c]const u8 = short_ptr;
+        const short_ptr: [*:0]const u8 = @ptrCast(&short_name);
+        const long_ptr: [*:0]const u8 = @ptrCast(&long_name);
+        var name: [*:0]const u8 = short_ptr;
         if (name_units != null) {
             if (fs_utf.priv_utf16_to_utf8(name_units, units, &long_name, @intCast(lfn_utf8_cap)) == ok) {
                 name = long_ptr;
@@ -244,7 +244,7 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: [*
         while (name[n] != 0) : (n += 1) {}
         @memcpy(out.*.name[0 .. n + 1], name[0 .. n + 1]);
         out.*.attr = entry[off_attr];
-        out.*.size_bytes = fs_prim.priv_rd32(&entry[off_file_size]);
+        out.*.size_bytes = fs_prim.priv_rd32(entry + off_file_size);
         fs_lfn.priv_lfn_reset(&state.fat_lfn);
         out_entry.* = true;
         return;
@@ -256,9 +256,9 @@ fn internal_fat_dir_scan_sector(state: *DirPrivate, sector: [*]const u8, out: [*
 /// name/attribute/size value per successful step. The cursor advances
 /// monotonically and `out` never borrows sector scratch; a sector is
 /// re-read on a later call, so total work stays linear in entries.
-fn internal_fat_dir_next(state: *DirPrivate, out: [*c]c.ra8_fs_dirent_t, out_entry: *bool) u16 {
+fn internal_fat_dir_next(state: *DirPrivate, out: *c.ra8_fs_dirent_t, out_entry: *bool) u16 {
     out_entry.* = false;
-    const bps = fs_prim.priv_bps(state.mount);
+    const bps = fs_prim.priv_bps(state.mount.?);
     while (!state.finished) {
         if (state.fat_walk.entry_idx >= bps) {
             const step = internal_fat_dir_advance_sector(state);
@@ -269,8 +269,8 @@ fn internal_fat_dir_next(state: *DirPrivate, out: [*c]c.ra8_fs_dirent_t, out_ent
                 return ok;
             }
         }
-        const sector: [*c]u8 = fs_fat_bytes.priv_sec_walk();
-        const err = fs_prim.priv_read_sector(state.mount, state.fat_walk.cur_lba, sector);
+        const sector: [*]u8 = fs_fat_bytes.priv_sec_walk();
+        const err = fs_prim.priv_read_sector(state.mount.?, state.fat_walk.cur_lba, sector);
         if (err != ok) {
             return err;
         }
@@ -286,7 +286,9 @@ fn internal_fat_dir_next(state: *DirPrivate, out: [*c]c.ra8_fs_dirent_t, out_ent
 /// path resolution from the mounted format and initialize only the matching
 /// caller-owned walk state. Success initializes exactly one format-specific
 /// cursor; failure publishes no open public cursor handle.
-fn internal_dir_open_locked(handle: [*c]Mount, path: [*c]const u8, state: *DirPrivate) u16 {
+fn internal_dir_open_locked(handle_opt: ?*Mount, path_opt: ?[*:0]const u8, state: *DirPrivate) u16 {
+    const handle = handle_opt orelse return err_null_ptr;
+    const path = path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
         return err_invalid_state;
     }
@@ -315,13 +317,13 @@ fn internal_dir_open_locked(handle: [*c]Mount, path: [*c]const u8, state: *DirPr
 /// matched entry NOT to carry the directory attribute. The mirror image of
 /// `priv_rmdir_locate`: each verb refuses the kind of entry the other owns,
 /// and both refuse before anything is freed.
-fn internal_unlink_locate(handle: [*c]const Mount, path: [*c]const u8, out: *c.dir_target_t, out_cluster: *u32) u16 {
+fn internal_unlink_locate(handle: *const Mount, path: [*:0]const u8, out: *c.dir_target_t, out_cluster: *u32) u16 {
     var leaf: [*:0]const u8 = undefined;
     const rerr = fs_resolve.priv_resolve_parent(handle, path, &out.parent, &leaf);
     if (rerr != ok) {
         return rerr;
     }
-    const err = fs_lfn_find.priv_dir_lookup_any(handle, &out.parent, leaf, &out.lba, &out.off, &out.entry[0]);
+    const err = fs_lfn_find.priv_dir_lookup_any(handle, &out.parent, leaf, &out.lba, &out.off, &out.entry);
     if (err != ok) {
         return err;
     }
@@ -346,10 +348,9 @@ fn internal_unlink_locate(handle: [*c]const Mount, path: [*c]const u8, out: *c.d
 /// Delete a file: free the cluster chain (if any) and mark the dir entry
 /// deleted by writing 0xE5 to the first byte of the name field. Refuses a
 /// directory: use `ra8_fs_rmdir()` for those.
-fn internal_unlink_locked(handle: [*c]const Mount, path: [*c]const u8) u16 {
-    if (handle == null or path == null) {
-        return err_null_ptr;
-    }
+fn internal_unlink_locked(handle_opt: ?*const Mount, path_opt: ?[*:0]const u8) u16 {
+    const handle = handle_opt orelse return err_null_ptr;
+    const path = path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
         return err_invalid_state;
     }
@@ -371,7 +372,7 @@ fn internal_unlink_locked(handle: [*c]const Mount, path: [*c]const u8) u16 {
     // The whole chain, not only the 8.3 entry: clearing one slot left the
     // file's long-name entries on disk with a checksum nothing matched,
     // which fsck.fat and chkdsk both report as orphans.
-    return fs_dir_erase.priv_dir_erase_chain(handle, &t.parent, t.lba, t.off, &t.entry[off_name]);
+    return fs_dir_erase.priv_dir_erase_chain(handle, &t.parent, t.lba, t.off, t.entry[off_name..].ptr);
 }
 
 /// Resolve a rename's old/new paths to a shared parent and two leaves:
@@ -380,7 +381,7 @@ fn internal_unlink_locked(handle: [*c]const Mount, path: [*c]const u8) u16 {
 /// components are handed back unpacked, because whether either of them is an
 /// 8.3 name is no longer the rename's business -- the reservation decides
 /// that, and both sides may be long names.
-fn internal_rename_prepare(handle: [*c]const Mount, old_path: [*c]const u8, new_path: [*c]const u8, out_parent: *c.dir_loc_t, out_old: *[*:0]const u8, out_new: *[*:0]const u8) u16 {
+fn internal_rename_prepare(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]const u8, out_parent: *c.dir_loc_t, out_old: *[*:0]const u8, out_new: *[*:0]const u8) u16 {
     var op: c.dir_loc_t = std.mem.zeroes(c.dir_loc_t);
     var ol: [*:0]const u8 = undefined;
     const e1 = fs_resolve.priv_resolve_parent(handle, old_path, &op, &ol);
@@ -416,7 +417,7 @@ fn internal_rename_prepare(handle: [*c]const Mount, old_path: [*c]const u8, new_
 /// one means a failure between them leaves the file reachable under both
 /// names -- untidy, but nothing is lost. The reverse order would put a
 /// window in the middle of the operation where the file has no name at all.
-fn internal_fat_rename(handle: [*c]const Mount, old_path: [*c]const u8, new_path: [*c]const u8) u16 {
+fn internal_fat_rename(handle: *const Mount, old_path: [*:0]const u8, new_path: [*:0]const u8) u16 {
     var t: c.dir_target_t = std.mem.zeroes(c.dir_target_t);
     var ol: [*:0]const u8 = undefined;
     var nl: [*:0]const u8 = undefined;
@@ -430,7 +431,7 @@ fn internal_fat_rename(handle: [*c]const Mount, old_path: [*c]const u8, new_path
     if (fs_lfn_find.priv_dir_lookup_any(handle, &t.parent, nl, &dup_lba, &dup_off, &dup) == ok) {
         return err_exists;
     }
-    var err = fs_lfn_find.priv_dir_lookup_any(handle, &t.parent, ol, &t.lba, &t.off, &t.entry[0]);
+    var err = fs_lfn_find.priv_dir_lookup_any(handle, &t.parent, ol, &t.lba, &t.off, &t.entry);
     if (err != ok) {
         return err;
     }
@@ -453,23 +454,23 @@ fn internal_fat_rename(handle: [*c]const Mount, old_path: [*c]const u8, new_path
     // honest record that the entry was touched. It goes on the template
     // BEFORE the commit, because since long-name write a rename writes a new
     // entry rather than editing the old one in place.
-    fs_time.priv_fat_entry_stamp_access(&t.entry[0]);
+    fs_time.priv_fat_entry_stamp_access(&t.entry);
     var new_lba: u64 = 0;
     var new_off: u32 = 0;
-    err = fs_dir_write.priv_dir_commit(handle, &plan, &t.entry[0], &new_lba, &new_off);
+    err = fs_dir_write.priv_dir_commit(handle, &plan, &t.entry, &new_lba, &new_off);
     if (err != ok) {
         return err;
     }
-    return fs_dir_erase.priv_dir_erase_chain(handle, &t.parent, t.lba, t.off, &t.entry[off_name]);
+    return fs_dir_erase.priv_dir_erase_chain(handle, &t.parent, t.lba, t.off, t.entry[off_name..].ptr);
 }
 
 /// Rename: dispatch to the FAT re-filing path or the exFAT entry-set
 /// rewrite. On success the new name resolves to the same data; on failure
 /// the directory is unchanged.
-fn internal_rename_locked(handle: [*c]const Mount, old_path: [*c]const u8, new_path: [*c]const u8) u16 {
-    if (handle == null or old_path == null or new_path == null) {
-        return err_null_ptr;
-    }
+fn internal_rename_locked(handle_opt: ?*const Mount, old_path_opt: ?[*:0]const u8, new_path_opt: ?[*:0]const u8) u16 {
+    const handle = handle_opt orelse return err_null_ptr;
+    const old_path = old_path_opt orelse return err_null_ptr;
+    const new_path = new_path_opt orelse return err_null_ptr;
     if (handle.*.in_use == 0) {
         return err_invalid_state;
     }
@@ -481,16 +482,15 @@ fn internal_rename_locked(handle: [*c]const Mount, old_path: [*c]const u8, new_p
 
 // Public entry points -- the lock brackets
 
-pub export fn ra8_fs_listdir(handle: [*c]const Mount, path: [*c]const u8, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
+pub export fn ra8_fs_listdir(handle: ?*const Mount, path: ?[*:0]const u8, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
     return internal_listdir_locked(handle, path, cb, ctx);
 }
 
-pub export fn ra8_fs_dir_open(handle: [*c]Mount, path: [*c]const u8, directory: [*c]c.ra8_fs_dir_t) callconv(.c) u16 {
-    if (handle == null or path == null or directory == null) {
-        return err_null_ptr;
-    }
+pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*c.ra8_fs_dir_t) callconv(.c) u16 {
+    if (handle == null or path == null) return err_null_ptr;
+    const directory = directory_opt orelse return err_null_ptr;
     if (directory.*.is_open) {
         return err_busy;
     }
@@ -506,10 +506,10 @@ pub export fn ra8_fs_dir_open(handle: [*c]Mount, path: [*c]const u8, directory: 
     return err;
 }
 
-pub export fn ra8_fs_dir_next(directory: [*c]c.ra8_fs_dir_t, out: [*c]c.ra8_fs_dirent_t, out_entry: [*c]bool) callconv(.c) u16 {
-    if (directory == null or out == null or out_entry == null) {
-        return err_null_ptr;
-    }
+pub export fn ra8_fs_dir_next(directory_opt: ?*c.ra8_fs_dir_t, out_opt: ?*c.ra8_fs_dirent_t, out_entry_opt: ?*bool) callconv(.c) u16 {
+    const directory = directory_opt orelse return err_null_ptr;
+    const out = out_opt orelse return err_null_ptr;
+    const out_entry = out_entry_opt orelse return err_null_ptr;
     if (!directory.*.is_open) {
         return err_invalid_state;
     }
@@ -521,7 +521,7 @@ pub export fn ra8_fs_dir_next(directory: [*c]c.ra8_fs_dir_t, out: [*c]c.ra8_fs_d
     var err: u16 = if (mounted) ok else err_invalid_state;
     if (err == ok and !state.finished) {
         if (state.mount.?.type == fs_type_exfat) {
-            err = fs_exfat_mutate.priv_exfat_dir_next(state.mount, &state.exfat_cursor, out, out_entry);
+            err = fs_exfat_mutate.priv_exfat_dir_next(state.mount.?, &state.exfat_cursor, out, out_entry);
         } else {
             err = internal_fat_dir_next(state, out, out_entry);
         }
@@ -533,10 +533,8 @@ pub export fn ra8_fs_dir_next(directory: [*c]c.ra8_fs_dir_t, out: [*c]c.ra8_fs_d
     return err;
 }
 
-pub export fn ra8_fs_dir_close(directory: [*c]c.ra8_fs_dir_t) callconv(.c) u16 {
-    if (directory == null) {
-        return err_null_ptr;
-    }
+pub export fn ra8_fs_dir_close(directory_opt: ?*c.ra8_fs_dir_t) callconv(.c) u16 {
+    const directory = directory_opt orelse return err_null_ptr;
     if (!directory.*.is_open) {
         return err_invalid_state;
     }
@@ -544,13 +542,13 @@ pub export fn ra8_fs_dir_close(directory: [*c]c.ra8_fs_dir_t) callconv(.c) u16 {
     return ok;
 }
 
-pub export fn ra8_fs_unlink(handle: [*c]const Mount, path: [*c]const u8) callconv(.c) u16 {
+pub export fn ra8_fs_unlink(handle: ?*const Mount, path: ?[*:0]const u8) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
     return internal_unlink_locked(handle, path);
 }
 
-pub export fn ra8_fs_rename(handle: [*c]const Mount, old_path: [*c]const u8, new_path: [*c]const u8) callconv(.c) u16 {
+pub export fn ra8_fs_rename(handle: ?*const Mount, old_path: ?[*:0]const u8, new_path: ?[*:0]const u8) callconv(.c) u16 {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
     return internal_rename_locked(handle, old_path, new_path);

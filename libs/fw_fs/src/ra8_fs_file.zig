@@ -258,7 +258,7 @@ pub fn priv_open_locked(handle: ?*Mount, path: ?[*:0]const u8, mode: Mode, out_f
 /// a file that has just stopped growing is exactly when the count is worth
 /// committing.
 fn close_stamp(file: *File) u16 {
-    const m: *const Mount = file.mount;
+    const m: *const Mount = file.mount.?;
     // exFAT keeps its metadata in a checksummed entry set, not one 32-byte
     // directory entry, so the close flush is the same commit every write
     // already performs -- stamp, patch, checksum, write.
@@ -288,7 +288,7 @@ pub fn priv_close_locked(file: ?*File) callconv(.c) u16 {
     }
     const f = file.?;
     var err = ok;
-    if (f.dirty != 0 and f.in_use != 0 and f.mount != null and f.mount.*.in_use != 0) {
+    if (f.dirty != 0 and f.in_use != 0 and f.mount != null and f.mount.?.in_use != 0) {
         err = close_stamp(f);
     }
     f.dirty = 0;
