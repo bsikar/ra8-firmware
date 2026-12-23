@@ -36,6 +36,6 @@ pub export fn c6_cam_put_u32(value: u32) callconv(.c) void {
     putU32(value);
 }
 
-pub export fn c6_cam_put_ip(ip: u32) callconv(.c) void {
+pub fn c6_cam_put_ip(ip: u32) callconv(.c) void {
     putIp(ip);
 }

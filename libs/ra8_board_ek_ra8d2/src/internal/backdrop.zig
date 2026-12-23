@@ -66,7 +66,7 @@ pub fn config() Cfg {
 }
 
 /// Configure the controller for this panel, set the colour, start scanout.
-pub fn begin(rgb888: u32) u32 {
+pub fn begin(rgb888: u32) u16 {
     const cfg = config();
     var err = hal.ra8_glcdc_init(&cfg);
     if (err != Err.ok) return err;
@@ -79,6 +79,6 @@ pub fn begin(rgb888: u32) u32 {
 
 /// The background colour register is shadowed, so the write lands at the
 /// next vertical sync and the panel never shows a half-updated colour.
-pub fn set(rgb888: u32) u32 {
+pub fn set(rgb888: u32) u16 {
     return hal.ra8_glcdc_set_background_color(rgb888);
 }

@@ -21,7 +21,7 @@ fn internalStatFd(fd: c_int) ?FdStat {
         return .{ .mode = st.mode, .size = @intCast(st.size) };
     }
 }
-const internal = @import("internal_types");
+const internal = @import("internal_types.zig");
 
 const k_cb_host_retry_limit: u8 = 32;
 const k_cb_host_create_mode: std.c.mode_t = 0o600;
@@ -31,11 +31,11 @@ var s_error_fd: c_int = std.posix.STDERR_FILENO;
 
 fn internalSinkWrite(
     ctx: ?*anyopaque,
-    data: [*c]const u8,
+    data: [*]const u8,
     length: usize,
-    out_written: [*c]usize,
-) callconv(.c) internal.cb_io_status_t {
-    if (ctx == null or out_written == null) {
+    out_written: *usize,
+) internal.cb_io_status_t {
+    if (ctx == null) {
         return internal.k_cb_io_fault;
     }
     const fd = @as(*const c_int, @ptrCast(@alignCast(ctx.?))).*;
@@ -54,24 +54,24 @@ fn internalSinkWrite(
     return internal.k_cb_io_fault;
 }
 
-export fn cb_host_standard_sinks(output: [*c]internal.cb_sink_t, err_sink: [*c]internal.cb_sink_t) callconv(.c) void {
-    if (output != null) {
-        output.* = .{ .write = internalSinkWrite, .ctx = &s_output_fd };
+pub fn cb_host_standard_sinks(output: ?*internal.cb_sink_t, err_sink: ?*internal.cb_sink_t) void {
+    if (output) |out| {
+        out.* = .{ .write = internalSinkWrite, .ctx = &s_output_fd };
     }
-    if (err_sink != null) {
-        err_sink.* = .{ .write = internalSinkWrite, .ctx = &s_error_fd };
+    if (err_sink) |err_s| {
+        err_s.* = .{ .write = internalSinkWrite, .ctx = &s_error_fd };
     }
 }
 
 fn internalSourceRead(
     ctx: ?*anyopaque,
     offset: u64,
-    dst: [*c]u8,
+    dst: [*]u8,
     capacity: usize,
-    out_read: [*c]usize,
-) callconv(.c) internal.cb_io_status_t {
+    out_read: *usize,
+) internal.cb_io_status_t {
     const source: ?*internal.cb_host_source_t = @ptrCast(@alignCast(ctx));
-    if (source == null or dst == null or out_read == null or offset > source.?.size) {
+    if (source == null or offset > source.?.size) {
         return internal.k_cb_io_fault;
     }
     const info = internalStatFd(source.?.fd) orelse return internal.k_cb_io_fault;
@@ -93,17 +93,17 @@ fn internalSourceRead(
     return internal.k_cb_io_fault;
 }
 
-export fn cb_host_source_open(
-    path: [*c]const u8,
-    binding: [*c]internal.cb_host_source_t,
-    source: [*c]internal.cb_source_t,
-) callconv(.c) internal.cb_io_status_t {
-    if (path == null or binding == null or source == null) {
-        return internal.k_cb_io_fault;
-    }
-    binding.* = std.mem.zeroes(internal.cb_host_source_t);
-    binding.*.fd = -1;
-    const fd = std.c.open(@ptrCast(path), .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true });
+pub fn cb_host_source_open(
+    path: ?[*:0]const u8,
+    binding: ?*internal.cb_host_source_t,
+    source: ?*internal.cb_source_t,
+) internal.cb_io_status_t {
+    const p = path orelse return internal.k_cb_io_fault;
+    const b = binding orelse return internal.k_cb_io_fault;
+    const s = source orelse return internal.k_cb_io_fault;
+    b.* = std.mem.zeroes(internal.cb_host_source_t);
+    b.fd = -1;
+    const fd = std.c.open(p, .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NOFOLLOW = true });
     if (fd < 0) {
         return internal.k_cb_io_fault;
     }
@@ -115,17 +115,18 @@ export fn cb_host_source_open(
         _ = std.c.close(fd);
         return internal.k_cb_io_fault;
     }
-    binding.* = .{ .fd = fd, .size = info.size };
-    source.* = .{ .read = internalSourceRead, .ctx = binding, .size = binding.*.size };
+    b.* = .{ .fd = fd, .size = info.size };
+    s.* = .{ .read = internalSourceRead, .ctx = b, .size = b.size };
     return internal.k_cb_io_ok;
 }
 
-export fn cb_host_source_close(binding: [*c]internal.cb_host_source_t) callconv(.c) internal.cb_io_status_t {
-    if (binding == null or binding.*.fd < 0) {
+pub fn cb_host_source_close(binding: ?*internal.cb_host_source_t) internal.cb_io_status_t {
+    const b = binding orelse return internal.k_cb_io_fault;
+    if (b.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    const result = std.c.close(binding.*.fd);
-    binding.*.fd = -1;
+    const result = std.c.close(b.fd);
+    b.fd = -1;
     return if (result == 0) internal.k_cb_io_ok else internal.k_cb_io_fault;
 }
 
@@ -159,7 +160,7 @@ fn internalCreateTempExclusive(
     parent: []const u8,
     base: []const u8,
 ) internal.cb_io_status_t {
-    const pid: c_long = @intCast(std.c.getpid());
+    const pid: i64 = @intCast(std.c.getpid());
     var attempt: u8 = 0;
     while (attempt < k_cb_host_retry_limit) : (attempt += 1) {
         const written = std.fmt.bufPrint(
@@ -184,88 +185,86 @@ fn internalCreateTempExclusive(
     return internal.k_cb_io_fault;
 }
 
-export fn cb_host_output_open(
-    path: [*c]const u8,
-    binding: [*c]internal.cb_host_output_t,
-    sink: [*c]internal.cb_sink_t,
-) callconv(.c) internal.cb_io_status_t {
-    if (binding == null or sink == null) {
-        return internal.k_cb_io_fault;
-    }
-    binding.* = std.mem.zeroes(internal.cb_host_output_t);
-    binding.*.fd = -1;
-    binding.*.dir_fd = -1;
-    if (path == null) {
-        binding.*.fd = std.posix.STDOUT_FILENO;
-        sink.* = .{ .write = internalSinkWrite, .ctx = &binding.*.fd };
+pub fn cb_host_output_open(
+    path: ?[*:0]const u8,
+    binding: ?*internal.cb_host_output_t,
+    sink: ?*internal.cb_sink_t,
+) internal.cb_io_status_t {
+    const b = binding orelse return internal.k_cb_io_fault;
+    const s = sink orelse return internal.k_cb_io_fault;
+    b.* = std.mem.zeroes(internal.cb_host_output_t);
+    b.fd = -1;
+    b.dir_fd = -1;
+    const p = path orelse {
+        b.fd = std.posix.STDOUT_FILENO;
+        s.* = .{ .write = internalSinkWrite, .ctx = &b.fd };
         return internal.k_cb_io_ok;
-    }
-    const path_slice = std.mem.span(@as([*:0]const u8, @ptrCast(path)));
-    if (path_slice.len >= binding.*.destination.len) {
+    };
+    const path_slice = std.mem.span(p);
+    if (path_slice.len >= b.destination.len) {
         return internal.k_cb_io_capacity;
     }
-    @memcpy(binding.*.destination[0 .. path_slice.len + 1], path_slice.ptr[0 .. path_slice.len + 1]);
+    @memcpy(b.destination[0 .. path_slice.len + 1], path_slice.ptr[0 .. path_slice.len + 1]);
     var parent: [internal.k_cb_host_path_capacity]u8 = undefined;
     var base: []const u8 = &.{};
-    var status = internalSplitPath(path, &parent, &base);
+    var status = internalSplitPath(p, &parent, &base);
     if (status != internal.k_cb_io_ok) {
         return status;
     }
-    binding.*.dir_fd = std.c.open(@ptrCast(&parent), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true });
-    if (binding.*.dir_fd < 0) {
+    b.dir_fd = std.c.open(@ptrCast(&parent), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true });
+    if (b.dir_fd < 0) {
         return internal.k_cb_io_fault;
     }
     const parent_slice = std.mem.sliceTo(&parent, 0);
-    status = internalCreateTempExclusive(binding, parent_slice, base);
+    status = internalCreateTempExclusive(b, parent_slice, base);
     if (status == internal.k_cb_io_ok) {
-        sink.* = .{ .write = internalSinkWrite, .ctx = &binding.*.fd };
+        s.* = .{ .write = internalSinkWrite, .ctx = &b.fd };
         return internal.k_cb_io_ok;
     }
-    cb_host_output_abort(binding);
+    cb_host_output_abort(b);
     return status;
 }
 
-export fn cb_host_output_commit(binding: [*c]internal.cb_host_output_t) callconv(.c) internal.cb_io_status_t {
-    if (binding == null or binding.*.fd < 0) {
+pub fn cb_host_output_commit(binding: ?*internal.cb_host_output_t) internal.cb_io_status_t {
+    const b = binding orelse return internal.k_cb_io_fault;
+    if (b.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    if (!binding.*.transactional) {
+    if (!b.transactional) {
         return internal.k_cb_io_ok;
     }
-    var ok = std.c.fsync(binding.*.fd) == 0;
-    ok = (std.c.close(binding.*.fd) == 0) and ok;
-    binding.*.fd = -1;
+    var ok = std.c.fsync(b.fd) == 0;
+    ok = (std.c.close(b.fd) == 0) and ok;
+    b.fd = -1;
     if (ok) {
-        ok = std.c.rename(@ptrCast(&binding.*.temporary), @ptrCast(&binding.*.destination)) == 0;
+        ok = std.c.rename(@ptrCast(&b.temporary), @ptrCast(&b.destination)) == 0;
     }
     if (ok) {
-        ok = std.c.fsync(binding.*.dir_fd) == 0;
+        ok = std.c.fsync(b.dir_fd) == 0;
     }
-    const dir_ok = std.c.close(binding.*.dir_fd) == 0;
-    binding.*.dir_fd = -1;
+    const dir_ok = std.c.close(b.dir_fd) == 0;
+    b.dir_fd = -1;
     if (!ok) {
-        _ = std.c.unlink(@ptrCast(&binding.*.temporary));
+        _ = std.c.unlink(@ptrCast(&b.temporary));
     }
-    binding.*.transactional = false;
+    b.transactional = false;
     return if (ok and dir_ok) internal.k_cb_io_ok else internal.k_cb_io_fault;
 }
 
-export fn cb_host_output_abort(binding: [*c]internal.cb_host_output_t) callconv(.c) void {
-    if (binding == null) {
-        return;
+pub fn cb_host_output_abort(binding: ?*internal.cb_host_output_t) void {
+    const b = binding orelse return;
+    if (b.fd >= 0) {
+        _ = std.c.close(b.fd);
+        b.fd = -1;
     }
-    if (binding.*.fd >= 0) {
-        _ = std.c.close(binding.*.fd);
-        binding.*.fd = -1;
+    if (b.transactional) {
+        _ = std.c.unlink(@ptrCast(&b.temporary));
     }
-    if (binding.*.transactional) {
-        _ = std.c.unlink(@ptrCast(&binding.*.temporary));
+    if (b.dir_fd >= 0) {
+        _ = std.c.close(b.dir_fd);
+        b.dir_fd = -1;
     }
-    if (binding.*.dir_fd >= 0) {
-        _ = std.c.close(binding.*.dir_fd);
-        binding.*.dir_fd = -1;
-    }
-    binding.*.transactional = false;
+    b.transactional = false;
 }
 
 fn internalScratchTransfer(
@@ -275,7 +274,7 @@ fn internalScratchTransfer(
     data: ?*anyopaque,
     length: usize,
 ) internal.cb_io_status_t {
-    const bytes: [*c]u8 = @ptrCast(data);
+    const bytes: [*]u8 = @ptrCast(data orelse return internal.k_cb_io_fault);
     var complete: usize = 0;
     var attempts: u32 = 0;
     while (complete < length) {
@@ -302,7 +301,7 @@ fn internalScratchRead(
     offset: u64,
     data: ?*anyopaque,
     length: usize,
-) callconv(.c) internal.cb_io_status_t {
+) internal.cb_io_status_t {
     const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx.?));
     return internalScratchTransfer(binding.fd, false, offset, data, length);
 }
@@ -312,42 +311,42 @@ fn internalScratchWrite(
     offset: u64,
     data: ?*anyopaque,
     length: usize,
-) callconv(.c) internal.cb_io_status_t {
+) internal.cb_io_status_t {
     const binding: *internal.cb_host_scratch_t = @ptrCast(@alignCast(ctx.?));
     return internalScratchTransfer(binding.fd, true, offset, data, length);
 }
 
-export fn cb_host_scratch_open(
-    binding: [*c]internal.cb_host_scratch_t,
-    scratch: [*c]internal.cb_scratch_t,
-) callconv(.c) internal.cb_io_status_t {
-    if (binding == null or scratch == null) {
-        return internal.k_cb_io_fault;
-    }
+pub fn cb_host_scratch_open(
+    binding: ?*internal.cb_host_scratch_t,
+    scratch: ?*internal.cb_scratch_t,
+) internal.cb_io_status_t {
+    const b = binding orelse return internal.k_cb_io_fault;
+    const s = scratch orelse return internal.k_cb_io_fault;
     var path = "/tmp/ra8-cache-bench.XXXXXX".*;
-    binding.*.fd = mkstemp(&path);
-    if (binding.*.fd < 0) {
+    b.fd = mkstemp(&path);
+    if (b.fd < 0) {
         return internal.k_cb_io_fault;
     }
     if (std.c.unlink(&path) != 0) {
-        _ = std.c.close(binding.*.fd);
-        binding.*.fd = -1;
+        _ = std.c.close(b.fd);
+        b.fd = -1;
         return internal.k_cb_io_fault;
     }
-    scratch.* = .{
+    s.* = .{
         .read = internalScratchRead,
         .write = internalScratchWrite,
-        .ctx = binding,
+        .ctx = b,
         .size = 0,
     };
     return internal.k_cb_io_ok;
 }
 
-export fn cb_host_scratch_close(binding: [*c]internal.cb_host_scratch_t) callconv(.c) internal.cb_io_status_t {
-    if (binding == null or binding.*.fd < 0) {
+pub fn cb_host_scratch_close(binding: ?*internal.cb_host_scratch_t) internal.cb_io_status_t {
+    const b = binding orelse return internal.k_cb_io_fault;
+    if (b.fd < 0) {
         return internal.k_cb_io_fault;
     }
-    const result = std.c.close(binding.*.fd);
-    binding.*.fd = -1;
+    const result = std.c.close(b.fd);
+    b.fd = -1;
     return if (result == 0) internal.k_cb_io_ok else internal.k_cb_io_fault;
 }

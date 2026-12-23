@@ -14,7 +14,7 @@ const Err = vocab.Err;
 const Io = vocab.Io;
 const Level = vocab.Level;
 
-pub fn pinInit(pin: u16, mode: u8) u32 {
+pub fn pinInit(pin: u16, mode: u8) u16 {
     return switch (mode) {
         Arduino.mode_input => hal.ra8_gpio_input_init(pin, Io.pull_none),
         Arduino.mode_input_pullup => hal.ra8_gpio_input_init(pin, Io.pull_up),
@@ -23,10 +23,10 @@ pub fn pinInit(pin: u16, mode: u8) u32 {
     };
 }
 
-pub fn write(pin: u16, level: u32) u32 {
+pub fn write(pin: u16, level: u32) u16 {
     return hal.ra8_gpio_write(pin, level);
 }
 
-pub fn read(pin: u16, out_level: *u32) u32 {
+pub fn read(pin: u16, out_level: *u32) u16 {
     return hal.ra8_gpio_read(pin, out_level);
 }

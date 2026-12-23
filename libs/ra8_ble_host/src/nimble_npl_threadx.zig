@@ -26,24 +26,24 @@ fn criticalNestingPtr() *volatile u32 {
 }
 
 /// Report whether ThreadX scheduler has started.
-pub export fn ble_npl_os_started() callconv(.c) bool {
+pub fn ble_npl_os_started() callconv(.c) bool {
     return tx._tx_thread_identify() != null;
 }
 
 /// Return current ThreadX thread pointer.
-pub export fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
+pub fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
     return @ptrCast(tx._tx_thread_identify());
 }
 
 /// Initialise an NPL mutex backed by `TX_MUTEX`.
-pub export fn ble_npl_mutex_init(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
+pub fn ble_npl_mutex_init(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
     const mu = mu_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_mutex_create(&mu.handle, &s_mu_name, tx.TX_INHERIT);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
 }
 
 /// Pend on an NPL mutex with timeout.
-pub export fn ble_npl_mutex_pend(
+pub fn ble_npl_mutex_pend(
     mu_opt: ?*abi.BleNplMutex,
     timeout: abi.BleNplTime,
 ) callconv(.c) abi.BleNplError {
@@ -54,14 +54,14 @@ pub export fn ble_npl_mutex_pend(
 }
 
 /// Release an NPL mutex.
-pub export fn ble_npl_mutex_release(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
+pub fn ble_npl_mutex_release(mu_opt: ?*abi.BleNplMutex) callconv(.c) abi.BleNplError {
     const mu = mu_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_mutex_put(&mu.handle);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
 }
 
 /// Initialise an NPL counting semaphore.
-pub export fn ble_npl_sem_init(
+pub fn ble_npl_sem_init(
     sem_opt: ?*abi.BleNplSem,
     tokens: u16,
 ) callconv(.c) abi.BleNplError {
@@ -71,7 +71,7 @@ pub export fn ble_npl_sem_init(
 }
 
 /// Pend on an NPL semaphore with timeout.
-pub export fn ble_npl_sem_pend(
+pub fn ble_npl_sem_pend(
     sem_opt: ?*abi.BleNplSem,
     timeout: abi.BleNplTime,
 ) callconv(.c) abi.BleNplError {
@@ -82,14 +82,14 @@ pub export fn ble_npl_sem_pend(
 }
 
 /// Release a token back into an NPL semaphore.
-pub export fn ble_npl_sem_release(sem_opt: ?*abi.BleNplSem) callconv(.c) abi.BleNplError {
+pub fn ble_npl_sem_release(sem_opt: ?*abi.BleNplSem) callconv(.c) abi.BleNplError {
     const sem = sem_opt orelse return abi.npl_invalid_param;
     const st = tx._tx_semaphore_put(&sem.handle);
     return if (st == tx.TX_SUCCESS) abi.npl_ok else abi.npl_error;
 }
 
 /// Read the current token count of an NPL semaphore.
-pub export fn ble_npl_sem_get_count(sem_opt: ?*abi.BleNplSem) callconv(.c) u16 {
+pub fn ble_npl_sem_get_count(sem_opt: ?*abi.BleNplSem) callconv(.c) u16 {
     const sem = sem_opt orelse return 0;
     var current: tx.ULONG = 0;
     _ = tx._tx_semaphore_info_get(&sem.handle, null, &current, null, null, null);
@@ -156,7 +156,7 @@ pub export fn ble_npl_eventq_put(
 }
 
 /// Remove a queued event from an NPL event queue via bounded queue rotation.
-pub export fn ble_npl_eventq_remove(
+pub fn ble_npl_eventq_remove(
     evq_opt: ?*abi.BleNplEventq,
     ev_opt: ?*abi.BleNplEvent,
 ) callconv(.c) void {
@@ -191,19 +191,19 @@ pub export fn ble_npl_event_run(ev_opt: ?*abi.BleNplEvent) callconv(.c) void {
 }
 
 /// Test whether an event is queued.
-pub export fn ble_npl_event_is_queued(ev_opt: ?*const abi.BleNplEvent) callconv(.c) bool {
+pub fn ble_npl_event_is_queued(ev_opt: ?*const abi.BleNplEvent) callconv(.c) bool {
     const ev = ev_opt orelse return false;
     return ev.queued != 0;
 }
 
 /// Read the user argument pointer attached to an event.
-pub export fn ble_npl_event_get_arg(ev_opt: ?*const abi.BleNplEvent) callconv(.c) ?*anyopaque {
+pub fn ble_npl_event_get_arg(ev_opt: ?*const abi.BleNplEvent) callconv(.c) ?*anyopaque {
     const ev = ev_opt orelse return null;
     return ev.arg;
 }
 
 /// Replace the user argument pointer attached to an event.
-pub export fn ble_npl_event_set_arg(ev_opt: ?*abi.BleNplEvent, arg: ?*anyopaque) callconv(.c) void {
+pub fn ble_npl_event_set_arg(ev_opt: ?*abi.BleNplEvent, arg: ?*anyopaque) callconv(.c) void {
     const ev = ev_opt orelse return;
     ev.arg = arg;
 }
@@ -229,7 +229,7 @@ fn internalCalloutTrampoline(arg: tx.ULONG) callconv(.c) void {
 }
 
 /// Initialise a one-shot NPL callout backed by `TX_TIMER`.
-pub export fn ble_npl_callout_init(
+pub fn ble_npl_callout_init(
     co_opt: ?*abi.BleNplCallout,
     evq: ?*abi.BleNplEventq,
     ev_cb: ?abi.BleNplEventFn,
@@ -258,7 +258,7 @@ pub export fn ble_npl_callout_init(
 }
 
 /// Arm an NPL callout to expire after `ticks`.
-pub export fn ble_npl_callout_reset(
+pub fn ble_npl_callout_reset(
     co_opt: ?*abi.BleNplCallout,
     ticks_in: abi.BleNplTime,
 ) callconv(.c) abi.BleNplError {
@@ -272,13 +272,13 @@ pub export fn ble_npl_callout_reset(
 }
 
 /// Stop an armed NPL callout.
-pub export fn ble_npl_callout_stop(co_opt: ?*abi.BleNplCallout) callconv(.c) void {
+pub fn ble_npl_callout_stop(co_opt: ?*abi.BleNplCallout) callconv(.c) void {
     const co = co_opt orelse return;
     _ = tx._tx_timer_deactivate(&co.handle);
 }
 
 /// Return true if an NPL callout timer is currently active.
-pub export fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) callconv(.c) bool {
+pub fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) callconv(.c) bool {
     const co = co_opt orelse return false;
     var active: tx.UINT = 0;
     if (tx._tx_timer_info_get(&co.handle, null, &active, null, null, null) != tx.TX_SUCCESS) {
@@ -288,13 +288,13 @@ pub export fn ble_npl_callout_is_active(co_opt: ?*abi.BleNplCallout) callconv(.c
 }
 
 /// Return the deadline tick count recorded by the last `ble_npl_callout_reset`.
-pub export fn ble_npl_callout_get_ticks(co_opt: ?*abi.BleNplCallout) callconv(.c) abi.BleNplTime {
+pub fn ble_npl_callout_get_ticks(co_opt: ?*abi.BleNplCallout) callconv(.c) abi.BleNplTime {
     const co = co_opt orelse return 0;
     return co.ticks;
 }
 
 /// Return remaining ticks until callout deadline, or 0 if expired.
-pub export fn ble_npl_callout_remaining_ticks(
+pub fn ble_npl_callout_remaining_ticks(
     co_opt: ?*abi.BleNplCallout,
     time: abi.BleNplTime,
 ) callconv(.c) abi.BleNplTime {
@@ -304,7 +304,7 @@ pub export fn ble_npl_callout_remaining_ticks(
 }
 
 /// Replace the event user argument on an NPL callout.
-pub export fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) callconv(.c) void {
+pub fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) callconv(.c) void {
     const co = co_opt orelse return;
     co.ev.arg = arg;
 }
@@ -315,31 +315,31 @@ pub export fn ble_npl_time_get() callconv(.c) abi.BleNplTime {
 }
 
 /// Convert milliseconds to NPL ticks (1000 Hz tick base).
-pub export fn ble_npl_time_ms_to_ticks(ms: u32, out_ticks_opt: ?*abi.BleNplTime) callconv(.c) abi.BleNplError {
+pub fn ble_npl_time_ms_to_ticks(ms: u32, out_ticks_opt: ?*abi.BleNplTime) callconv(.c) abi.BleNplError {
     const out_ticks = out_ticks_opt orelse return abi.npl_invalid_param;
     out_ticks.* = @intCast(ms);
     return abi.npl_ok;
 }
 
 /// Convert NPL ticks to milliseconds (1000 Hz tick base).
-pub export fn ble_npl_time_ticks_to_ms(ticks: abi.BleNplTime, out_ms_opt: ?*u32) callconv(.c) abi.BleNplError {
+pub fn ble_npl_time_ticks_to_ms(ticks: abi.BleNplTime, out_ms_opt: ?*u32) callconv(.c) abi.BleNplError {
     const out_ms = out_ms_opt orelse return abi.npl_invalid_param;
     out_ms.* = @intCast(ticks);
     return abi.npl_ok;
 }
 
 /// Convert milliseconds directly to 32-bit NPL ticks.
-pub export fn ble_npl_time_ms_to_ticks32(ms: u32) callconv(.c) abi.BleNplTime {
+pub fn ble_npl_time_ms_to_ticks32(ms: u32) callconv(.c) abi.BleNplTime {
     return @intCast(ms);
 }
 
 /// Convert NPL ticks directly to 32-bit milliseconds.
-pub export fn ble_npl_time_ticks_to_ms32(ticks: abi.BleNplTime) callconv(.c) u32 {
+pub fn ble_npl_time_ticks_to_ms32(ticks: abi.BleNplTime) callconv(.c) u32 {
     return @intCast(ticks);
 }
 
 /// Sleep for `ticks` ThreadX timer ticks.
-pub export fn ble_npl_time_delay(ticks: abi.BleNplTime) callconv(.c) void {
+pub fn ble_npl_time_delay(ticks: abi.BleNplTime) callconv(.c) void {
     _ = tx._tx_thread_sleep(@as(tx.ULONG, @intCast(ticks)));
 }
 
@@ -362,6 +362,6 @@ pub export fn ble_npl_hw_exit_critical(ctx: u32) callconv(.c) void {
 }
 
 /// Return true if currently inside an NPL critical section.
-pub export fn ble_npl_hw_is_in_critical() callconv(.c) bool {
+pub fn ble_npl_hw_is_in_critical() callconv(.c) bool {
     return criticalNestingPtr().* > 0;
 }

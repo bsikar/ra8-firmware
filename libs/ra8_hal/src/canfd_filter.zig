@@ -9,8 +9,9 @@ const common = @import("hal_common.zig");
 const filter = @import("internal/canfd_filter.zig");
 const tdc = @import("internal/canfd_tdc.zig");
 
-extern fn priv_ra8_canfd_internal_set_global_mode(reg: *volatile anyopaque, gmdc_value: u32) u16;
-extern fn priv_ra8_canfd_internal_enable_rx_fifo0(reg: *volatile anyopaque) void;
+const canfd_mode = @import("canfd_mode.zig");
+const priv_ra8_canfd_internal_set_global_mode = canfd_mode.priv_ra8_canfd_internal_set_global_mode;
+const priv_ra8_canfd_internal_enable_rx_fifo0 = canfd_mode.priv_ra8_canfd_internal_enable_rx_fifo0;
 
 /// The AFL is global across instances and reached through channel 0.
 const Hw = struct {

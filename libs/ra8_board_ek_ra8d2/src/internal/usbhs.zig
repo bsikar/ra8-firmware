@@ -46,7 +46,7 @@ pub const role_pin: u16 = Pin.pack(Usb.role_pin_port, Usb.role_pin_index);
 /// including ones already running, and the chip faults reaching them. It
 /// runs exactly once per boot, from the boot path, before any peripheral
 /// comes up; `ra8_mstp_enable` below uses that ref-counted state.
-pub fn clockAndMstp() u32 {
+pub fn clockAndMstp() u16 {
     probe = Step.pre_pll_enable;
     const err = hal.ra8_cgc_usbhs_pll_enable();
     if (err != Err.ok) return err;
@@ -59,7 +59,7 @@ pub fn clockAndMstp() u32 {
 /// HIGH turns U18 on so the board supplies 5 V VBUS downstream (host role,
 /// UM 6.2). LOW holds U18 off so it cannot back-feed somebody else's bus,
 /// which is what a device, and a board hosting on FS, wants here.
-pub fn pwrSet(on: bool) u32 {
+pub fn pwrSet(on: bool) u16 {
     const level = if (on) Io.level_high else Io.level_low;
     return hal.ra8_gpio_output_init(role_pin, level);
 }
@@ -67,7 +67,7 @@ pub fn pwrSet(on: bool) u32 {
 /// Drive PD07 low to strap J7 to Device. UM 6.2 p 34: low is Device, high is
 /// Host. This is a plain MCU GPIO; U15 only matters when firmware needs to
 /// override the SW4-8 strap from somewhere else.
-pub fn roleSelectDevice() u32 {
+pub fn roleSelectDevice() u16 {
     role_probe = RoleStep.pre_init;
     const err = hal.ra8_gpio_output_init(role_pin, Io.level_low);
     role_err = err;
@@ -82,7 +82,7 @@ pub fn roleSelectDevice() u32 {
 /// The U15 write is deliberately non-fatal: it can NACK when SW4-5 is OFF
 /// and the shared bus is routed elsewhere, and PD07 has already strapped the
 /// role by then.
-pub fn deviceInit() u32 {
+pub fn deviceInit() u16 {
     const pd07_err = roleSelectDevice();
     if (pd07_err != Err.ok) return pd07_err;
 
@@ -100,7 +100,7 @@ pub fn deviceInit() u32 {
 /// Symmetric to `deviceInit`, minus the strap. UM Table 28 lists
 /// USBHS_VBUSEN / USBHS_OVRCUR as PHY-controller pins that are not routed to
 /// RA8D2 port pins, so VBUS sourcing is the on-board USB-PD controller's job.
-pub fn hostInit() u32 {
+pub fn hostInit() u16 {
     const err = clockAndMstp();
     if (err != Err.ok) return err;
     return hal.ra8_usb_host_init(Usb.speed_hs);

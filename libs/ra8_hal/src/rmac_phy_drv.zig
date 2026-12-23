@@ -66,10 +66,6 @@ fn validate(cfg: ?*const Cfg) u16 {
     return common.k_ra8_ok;
 }
 
-export fn priv_ra8_rmac_phy_internal_speed_ok(err: u16, reg_value: u16, mask: u16) bool {
-    return drv.speedOk(err, reg_value, mask);
-}
-
 export fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
     const varg = validate(cfg);
     if (varg != common.k_ra8_ok) return varg;

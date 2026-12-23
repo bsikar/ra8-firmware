@@ -76,7 +76,7 @@ fn fixQuantizeI8(val: f32, scale: f32, zp: i8) i8 {
     return @intCast(clamped);
 }
 
-pub export fn translate_e2e_crc32_zero_win(
+pub fn translate_e2e_crc32_zero_win(
     bytes: ?[*]const u8,
     len: usize,
     zero_start: usize,
@@ -96,7 +96,7 @@ pub export fn translate_e2e_crc32_zero_win(
     return ~crc;
 }
 
-pub export fn translate_e2e_crc32(bytes: ?[*]const u8, len: usize) callconv(.c) u32 {
+pub fn translate_e2e_crc32(bytes: ?[*]const u8, len: usize) callconv(.c) u32 {
     return translate_e2e_crc32_zero_win(bytes, len, 0, 0);
 }
 
@@ -548,7 +548,7 @@ const k_fix_eng: [t.k_te2e_fixture_bubbles][:0]const u8 = .{
     "__G00__!",
 };
 
-pub export fn translate_e2e_populate_chapter_fixtures(arena_opt: ?*t.translate_e2e_arena_t) callconv(.c) t.ra8_err_t {
+pub fn translate_e2e_populate_chapter_fixtures(arena_opt: ?*t.translate_e2e_arena_t) callconv(.c) t.ra8_err_t {
     const arena = arena_opt orelse return t.k_ra8_err_null_ptr;
     fixInitDetPage(&arena.pages[0], 64, 96, 640, 960, 0, 2);
     fixFillDetRect(&arena.pages[0].det_map, 64, 96, 44, 8, 6, 24, 0.92);

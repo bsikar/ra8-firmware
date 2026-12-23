@@ -7,7 +7,7 @@
 //! framebuffer or a caller-owned scroll tile without heap usage.
 
 const std = @import("std");
-const abi = @import("viewer_api");
+const abi = @import("viewer_api.zig");
 
 pub const panic = std.debug.no_panic;
 
@@ -131,7 +131,7 @@ fn internalDecode(reader: *abi.ra8_viewer_reader_t, page: u32, fit: *const Viewe
     return err;
 }
 
-pub export fn priv_viewer_comic_read(
+pub fn priv_viewer_comic_read(
     ctx: ?*anyopaque,
     offset: u64,
     buffer: ?*anyopaque,
@@ -141,7 +141,7 @@ pub export fn priv_viewer_comic_read(
     return if (abi.priv_viewer_pread(ctx, offset, @ptrCast(buffer), length, &got) == abi.k_ra8_ok) got else 0;
 }
 
-pub export fn priv_viewer_open_comic(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_open_comic(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     return abi.comic_open(
         &reader.comic.archive,
@@ -155,7 +155,7 @@ pub export fn priv_viewer_open_comic(reader_ptr: ?*abi.ra8_viewer_reader_t) call
     );
 }
 
-pub export fn priv_viewer_comic_container(
+pub fn priv_viewer_comic_container(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     page: u32,
     out_ptr: ?*abi.fw_imgdec_name_t,
@@ -173,7 +173,7 @@ pub export fn priv_viewer_comic_container(
     return abi.fw_imgdec_identify(reader.comic.page, prefix, out);
 }
 
-pub export fn priv_viewer_size_comic_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_size_comic_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     var page: u32 = 0;
     while (page < reader.tile_n) : (page += 1) {
@@ -183,7 +183,7 @@ pub export fn priv_viewer_size_comic_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_viewer_render_comic(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_render_comic(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const source_width: u32 = reader.tile_wpx.?[page];
     const source_height: u32 = reader.tile_hpx.?[page];
@@ -202,7 +202,7 @@ pub export fn priv_viewer_render_comic(reader_ptr: ?*abi.ra8_viewer_reader_t, pa
     return if (err == abi.k_ra8_ok) internalDecode(reader, page, &fit) else err;
 }
 
-pub export fn priv_viewer_tile_comic(
+pub fn priv_viewer_tile_comic(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     index: u32,
     pixels_ptr: ?[*]u16,

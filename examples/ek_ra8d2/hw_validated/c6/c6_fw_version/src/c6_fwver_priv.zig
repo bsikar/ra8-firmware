@@ -43,7 +43,7 @@ fn putTlv(out: [*]u8, at: usize, tag: u8, value: u8) usize {
     return at + k_priv_tlv_stride;
 }
 
-pub export fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
+pub fn c6_fwver_priv_host_caps(out_opt: ?[*]u8, cap: u16, out_len_opt: ?*u16) callconv(.c) u16 {
     const out = out_opt orelse return k_ra8_err_null_ptr;
     const out_len = out_len_opt orelse return k_ra8_err_null_ptr;
     const tlv_bytes: usize = k_priv_tag_count * k_priv_tlv_stride;
@@ -89,7 +89,7 @@ fn decodeTlv(tag: u8, value: [*]const u8, len: u8) void {
     con.c6_fwver_puts("\r\n");
 }
 
-pub export fn c6_fwver_priv_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
+pub fn c6_fwver_priv_consume(if_type: u8, if_num: u8, payload_opt: ?[*]const u8, len: u16) callconv(.c) bool {
     _ = if_num;
     const payload = payload_opt orelse return false;
     if (if_type != ESP_PRIV_IF or len < k_priv_evt_hdr) return false;
@@ -117,6 +117,6 @@ pub export fn c6_fwver_priv_consume(if_type: u8, if_num: u8, payload_opt: ?[*]co
     return false;
 }
 
-pub export fn c6_fwver_priv_init_version() callconv(.c) u32 {
+pub fn c6_fwver_priv_init_version() callconv(.c) u32 {
     return s_c6_fwver_priv_version;
 }

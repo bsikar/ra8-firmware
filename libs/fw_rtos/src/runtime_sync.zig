@@ -124,7 +124,7 @@ pub export fn _tx_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
+pub fn _txe_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     return _tx_mutex_delete(mutex_opt);
 }
 
@@ -176,7 +176,7 @@ pub export fn _txe_mutex_put(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     return _tx_mutex_put(mutex_opt);
 }
 
-pub export fn _tx_mutex_info_get(
+pub fn _tx_mutex_info_get(
     mutex_opt: ?*TxMutex,
     name: ?*?[*:0]u8,
     count: ?*ULONG,
@@ -198,7 +198,7 @@ pub export fn _tx_mutex_info_get(
     return TX_SUCCESS;
 }
 
-pub export fn _tx_mutex_prioritize(mutex_opt: ?*TxMutex) callconv(.c) UINT {
+pub fn _tx_mutex_prioritize(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     const mp = mutex_opt orelse return TX_MUTEX_ERROR;
     return if (mutexValid(mp)) TX_SUCCESS else TX_MUTEX_ERROR;
 }
@@ -265,7 +265,7 @@ pub export fn _tx_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
+pub fn _txe_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     return _tx_semaphore_delete(sem_opt);
 }
 
@@ -306,7 +306,7 @@ pub export fn _txe_semaphore_put(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     return _tx_semaphore_put(sem_opt);
 }
 
-pub export fn _tx_semaphore_ceiling_put(sem_opt: ?*TxSemaphore, ceiling: ULONG) callconv(.c) UINT {
+pub fn _tx_semaphore_ceiling_put(sem_opt: ?*TxSemaphore, ceiling: ULONG) callconv(.c) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     if (!semValid(sp)) return TX_SEMAPHORE_ERROR;
     const idx: usize = @intCast(sp.ra8_slot);
@@ -339,7 +339,7 @@ pub export fn _tx_semaphore_info_get(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_semaphore_info_get(
+pub fn _txe_semaphore_info_get(
     sem_opt: ?*TxSemaphore,
     name: ?*?[*:0]u8,
     current_value: ?*ULONG,
@@ -350,7 +350,7 @@ pub export fn _txe_semaphore_info_get(
     return _tx_semaphore_info_get(sem_opt, name, current_value, first_suspended, suspended_count, next_semaphore);
 }
 
-pub export fn _tx_semaphore_prioritize(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
+pub fn _tx_semaphore_prioritize(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     const sp = sem_opt orelse return TX_SEMAPHORE_ERROR;
     return if (semValid(sp)) TX_SUCCESS else TX_SEMAPHORE_ERROR;
 }
@@ -364,7 +364,7 @@ fn flagValid(gp: *TxEventFlagsGroup) bool {
         root.s_flag_used[gp.ra8_slot];
 }
 
-pub export fn _tx_event_flags_create(
+pub fn _tx_event_flags_create(
     group_opt: ?*TxEventFlagsGroup,
     name_ptr: ?[*:0]u8,
 ) callconv(.c) UINT {
@@ -392,7 +392,7 @@ pub export fn _tx_event_flags_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_event_flags_create(
+pub fn _txe_event_flags_create(
     group_opt: ?*TxEventFlagsGroup,
     name_ptr: ?[*:0]u8,
     group_cb_size: UINT,
@@ -401,7 +401,7 @@ pub export fn _txe_event_flags_create(
     return _tx_event_flags_create(group_opt, name_ptr);
 }
 
-pub export fn _tx_event_flags_delete(group_opt: ?*TxEventFlagsGroup) callconv(.c) UINT {
+pub fn _tx_event_flags_delete(group_opt: ?*TxEventFlagsGroup) callconv(.c) UINT {
     const gp = group_opt orelse return TX_GROUP_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -412,11 +412,11 @@ pub export fn _tx_event_flags_delete(group_opt: ?*TxEventFlagsGroup) callconv(.c
     return TX_SUCCESS;
 }
 
-pub export fn _txe_event_flags_delete(group_opt: ?*TxEventFlagsGroup) callconv(.c) UINT {
+pub fn _txe_event_flags_delete(group_opt: ?*TxEventFlagsGroup) callconv(.c) UINT {
     return _tx_event_flags_delete(group_opt);
 }
 
-pub export fn _tx_event_flags_get(
+pub fn _tx_event_flags_get(
     group_opt: ?*TxEventFlagsGroup,
     requested_flags: ULONG,
     get_option: UINT,
@@ -464,7 +464,7 @@ pub export fn _tx_event_flags_get(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_event_flags_get(
+pub fn _txe_event_flags_get(
     group_opt: ?*TxEventFlagsGroup,
     requested_flags: ULONG,
     get_option: UINT,
@@ -474,7 +474,7 @@ pub export fn _txe_event_flags_get(
     return _tx_event_flags_get(group_opt, requested_flags, get_option, actual_flags_opt, wait_option);
 }
 
-pub export fn _tx_event_flags_set(
+pub fn _tx_event_flags_set(
     group_opt: ?*TxEventFlagsGroup,
     flags_to_set: ULONG,
     set_option: UINT,
@@ -496,7 +496,7 @@ pub export fn _tx_event_flags_set(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_event_flags_set(
+pub fn _txe_event_flags_set(
     group_opt: ?*TxEventFlagsGroup,
     flags_to_set: ULONG,
     set_option: UINT,
@@ -504,7 +504,7 @@ pub export fn _txe_event_flags_set(
     return _tx_event_flags_set(group_opt, flags_to_set, set_option);
 }
 
-pub export fn _tx_event_flags_info_get(
+pub fn _tx_event_flags_info_get(
     group_opt: ?*TxEventFlagsGroup,
     name: ?*?[*:0]u8,
     current_flags: ?*ULONG,
@@ -581,7 +581,7 @@ pub export fn _tx_queue_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_queue_create(
+pub fn _txe_queue_create(
     queue_opt: ?*TxQueue,
     name_ptr: ?[*:0]u8,
     message_size: UINT,
@@ -607,7 +607,7 @@ pub export fn _tx_queue_delete(queue_opt: ?*TxQueue) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_queue_delete(queue_opt: ?*TxQueue) callconv(.c) UINT {
+pub fn _txe_queue_delete(queue_opt: ?*TxQueue) callconv(.c) UINT {
     return _tx_queue_delete(queue_opt);
 }
 
@@ -664,16 +664,16 @@ pub export fn _tx_queue_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait
     return queueSendCommon(qp, source_ptr, wait_option, false);
 }
 
-pub export fn _txe_queue_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _txe_queue_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
     return _tx_queue_send(queue_opt, source_ptr, wait_option);
 }
 
-pub export fn _tx_queue_front_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _tx_queue_front_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
     const qp = queue_opt orelse return TX_QUEUE_ERROR;
     return queueSendCommon(qp, source_ptr, wait_option, true);
 }
 
-pub export fn _txe_queue_front_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _txe_queue_front_send(queue_opt: ?*TxQueue, source_ptr: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
     return _tx_queue_front_send(queue_opt, source_ptr, wait_option);
 }
 
@@ -719,7 +719,7 @@ pub export fn _tx_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wai
     }
 }
 
-pub export fn _txe_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
+pub fn _txe_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
     return _tx_queue_receive(queue_opt, dest_opt, wait_option);
 }
 
@@ -737,7 +737,7 @@ pub export fn _tx_queue_flush(queue_opt: ?*TxQueue) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_queue_flush(queue_opt: ?*TxQueue) callconv(.c) UINT {
+pub fn _txe_queue_flush(queue_opt: ?*TxQueue) callconv(.c) UINT {
     return _tx_queue_flush(queue_opt);
 }
 
@@ -762,7 +762,7 @@ pub export fn _tx_queue_info_get(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_queue_info_get(
+pub fn _txe_queue_info_get(
     queue_opt: ?*TxQueue,
     name: ?*?[*:0]u8,
     enqueued: ?*ULONG,
@@ -774,7 +774,7 @@ pub export fn _txe_queue_info_get(
     return _tx_queue_info_get(queue_opt, name, enqueued, available_storage, first_suspended, suspended_count, next_queue);
 }
 
-pub export fn _tx_queue_prioritize(queue_opt: ?*TxQueue) callconv(.c) UINT {
+pub fn _tx_queue_prioritize(queue_opt: ?*TxQueue) callconv(.c) UINT {
     const qp = queue_opt orelse return TX_QUEUE_ERROR;
     return if (queueValid(qp)) TX_SUCCESS else TX_QUEUE_ERROR;
 }
@@ -835,7 +835,7 @@ pub export fn _tx_timer_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_create(
+pub fn _txe_timer_create(
     timer_opt: ?*TxTimer,
     name_ptr: ?[*:0]u8,
     expiration_function: ?*const fn (ULONG) callconv(.c) void,
@@ -860,7 +860,7 @@ pub export fn _tx_timer_delete(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_delete(timer_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _txe_timer_delete(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return _tx_timer_delete(timer_opt);
 }
 
@@ -877,7 +877,7 @@ pub export fn _tx_timer_activate(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_activate(timer_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _txe_timer_activate(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return _tx_timer_activate(timer_opt);
 }
 
@@ -890,7 +890,7 @@ pub export fn _tx_timer_deactivate(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_deactivate(timer_opt: ?*TxTimer) callconv(.c) UINT {
+pub fn _txe_timer_deactivate(timer_opt: ?*TxTimer) callconv(.c) UINT {
     return _tx_timer_deactivate(timer_opt);
 }
 
@@ -908,7 +908,7 @@ pub export fn _tx_timer_change(timer_opt: ?*TxTimer, initial_ticks: ULONG, resch
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_change(timer_opt: ?*TxTimer, initial_ticks: ULONG, reschedule_ticks: ULONG) callconv(.c) UINT {
+pub fn _txe_timer_change(timer_opt: ?*TxTimer, initial_ticks: ULONG, reschedule_ticks: ULONG) callconv(.c) UINT {
     return _tx_timer_change(timer_opt, initial_ticks, reschedule_ticks);
 }
 
@@ -933,7 +933,7 @@ pub export fn _tx_timer_info_get(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_timer_info_get(
+pub fn _txe_timer_info_get(
     timer_opt: ?*TxTimer,
     name: ?*?[*:0]u8,
     active: ?*UINT,

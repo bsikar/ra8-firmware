@@ -123,7 +123,7 @@ fn fatToSector(buf: *[bps]u8) void {
     for (fat_tbl, 0..) |v, i| wr32(buf, (i + first_data) * 4, v);
 }
 
-fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (lba >= bmp_lba and lba < bmp_lba + 4) {
         if (bmp_err != 0) return bmp_err;
@@ -140,7 +140,7 @@ fn testReadBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv
     return 0;
 }
 
-fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn testWriteBackend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     if (write_count < last_writes.len) {
@@ -583,7 +583,7 @@ fn freshCursor(at: u32) c.exfat_cursor_t {
     return .{ .cluster = dir_cluster, .entry_in_cluster = at, .scanned = 0, .contig_end = 0 };
 }
 
-fn listCb(name: [*c]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
+fn listCb(name: [*:0]const u8, attr: u8, size: u64, ctx: ?*anyopaque) callconv(.c) void {
     _ = attr;
     _ = size;
     _ = ctx;
@@ -649,20 +649,20 @@ test "rename prepare resolves a shared parent and both leaves" {
     reset();
     root_tree = true;
     var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var ol: [*c]const u8 = null;
-    var nl: [*c]const u8 = null;
+    var ol: ?[*:0]const u8 = null;
+    var nl: ?[*:0]const u8 = null;
     const e = mu.internal_exfat_rename_prepare(&m0, "/d/AB", "/d/XY", &parent, &ol, &nl);
     try std.testing.expectEqual(ok, e);
-    try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol, 0));
-    try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl, 0));
+    try std.testing.expectEqualStrings("AB", std.mem.sliceTo(ol.?, 0));
+    try std.testing.expectEqualStrings("XY", std.mem.sliceTo(nl.?, 0));
 }
 
 test "rename prepare refuses different parents and empty leaves" {
     reset();
     root_tree = true;
     var parent: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
-    var ol: [*c]const u8 = null;
-    var nl: [*c]const u8 = null;
+    var ol: ?[*:0]const u8 = null;
+    var nl: ?[*:0]const u8 = null;
     const e = mu.internal_exfat_rename_prepare(&m0, "/d/AB", "/dir/XY", &parent, &ol, &nl);
     try std.testing.expectEqual(not_supported, e);
 

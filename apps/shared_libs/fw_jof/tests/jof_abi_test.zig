@@ -307,19 +307,19 @@ test "jof_parse rejects a bad magic and a footer count that lies" {
 
 var s_prefix_inner_calls: usize = 0;
 
-fn prefixInnerPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jof_h.ra8_err_t {
+fn prefixInnerPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_h.ra8_err_t {
     _ = ctx;
     s_prefix_inner_calls += 1;
     if (cap == 0) {
-        got.* = 0;
+        got.?.* = 0;
         return jof_h.k_ra8_ok;
     }
-    buf[0] = 'Z';
-    got.* = 1;
+    buf.?[0] = 'Z';
+    got.?.* = 1;
     return jof_h.k_ra8_ok;
 }
 
-fn prefixInnerFail(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jof_h.ra8_err_t {
+fn prefixInnerFail(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_h.ra8_err_t {
     _ = .{ ctx, buf, cap, got };
     return jof_h.k_ra8_err_invalid_size;
 }
@@ -504,7 +504,7 @@ test "priv_jof_on_rows streams a 3x2 atlas through the band flush into the memst
     try std.testing.expectEqual(@as(u8, 0xC), fx.backing[36]);
     try std.testing.expectEqual(@as(u8, 0xF), fx.backing[37]);
     // Index entries: absolute offsets and stored lengths.
-    const idx: [*c]const u8 = fx.st.idx;
+    const idx: [*]const u8 = fx.st.idx.?;
     try std.testing.expectEqual(@as(u32, 32), std.mem.readInt(u32, idx[0..4], .little));
     try std.testing.expectEqual(@as(u32, 4), std.mem.readInt(u32, idx[4..8], .little));
     try std.testing.expectEqual(@as(u32, 36), std.mem.readInt(u32, idx[8..12], .little));
@@ -578,7 +578,7 @@ test "priv_jof_on_rows encodes a deflate atlas through the bounded tile buffer" 
     try std.testing.expectEqual(@as(usize, 36), fx.store.len);
     try std.testing.expectEqual(@as(u8, 7), fx.backing[32]);
     try std.testing.expectEqual(@as(u8, 10), fx.backing[35]);
-    const idx: [*c]const u8 = fx.st.idx;
+    const idx: [*]const u8 = fx.st.idx.?;
     try std.testing.expectEqual(@as(u32, 32), std.mem.readInt(u32, idx[0..4], .little));
     try std.testing.expectEqual(@as(u32, 4), std.mem.readInt(u32, idx[4..8], .little));
 }
@@ -589,15 +589,15 @@ test "priv_jof_on_rows encodes a deflate atlas through the bounded tile buffer" 
 var e2e_src: []const u8 = &.{};
 var e2e_pos: usize = 0;
 
-fn e2e_pull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jof_h.ra8_err_t {
+fn e2e_pull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_h.ra8_err_t {
     _ = ctx;
     const left = e2e_src.len - e2e_pos;
     const n = @min(cap, left);
     if (n > 0) {
-        @memcpy(buf[0..n], e2e_src[e2e_pos..][0..n]);
+        @memcpy(buf.?[0..n], e2e_src[e2e_pos..][0..n]);
     }
     e2e_pos += n;
-    got.* = n;
+    got.?.* = n;
     return jof_h.k_ra8_ok;
 }
 

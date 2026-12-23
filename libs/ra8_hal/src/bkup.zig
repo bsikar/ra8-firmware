@@ -67,12 +67,6 @@ const C = struct {
     }
 };
 
-/// Read-modify-write one PRCR-protected byte register (shared with
-/// bkup_tamper.zig).
-export fn priv_ra8_bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {
-    bkup.rmw8(Mmio{}, @intFromPtr(reg) - bkup.base, mask, enable, unlock_val);
-}
-
 export fn ra8_bkup_init(cfg: ?*const bkup.Config) u16 {
     return bkup.init(Mmio{}, C{}, cfg);
 }

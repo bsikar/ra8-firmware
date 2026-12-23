@@ -123,7 +123,7 @@ fn toFont(cf: *const CompactFont) ?ttf.Font {
     };
 }
 
-export fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
+pub fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
     const ptr = data orelse return 0;
     // Only inspect up to 12 bytes for ttcf/sfnt magic without assuming total length.
     return @intCast(ttf.getNumberOfFonts(ptr[0..12]));
@@ -219,7 +219,7 @@ export fn fw_ttf_scale_for_pixel_height(info: ?*const anyopaque, pixels: f32) ca
     return pixels / @as(f32, @floatFromInt(span));
 }
 
-export fn fw_ttf_scale_for_em_to_pixels(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
+pub fn fw_ttf_scale_for_em_to_pixels(info: ?*const anyopaque, pixels: f32) callconv(.c) f32 {
     const cf: *const CompactFont = @ptrCast(@alignCast(info orelse return 0.0));
     if (cf.magic != k_valid_magic or cf.units_per_em == 0) return 0.0;
     return pixels / @as(f32, @floatFromInt(cf.units_per_em));
@@ -361,7 +361,7 @@ export fn fw_ttf_make_codepoint_bitmap(
     fw_ttf_make_glyph_bitmap(info, output, out_w, out_h, out_stride, scale_x, scale_y, gid);
 }
 
-export fn fw_ttf_get_codepoint_bitmap(
+pub fn fw_ttf_get_codepoint_bitmap(
     info: ?*const anyopaque,
     scale_x: f32,
     scale_y: f32,

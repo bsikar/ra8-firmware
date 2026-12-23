@@ -356,7 +356,7 @@ pub export fn fw_translate_sidecar_english_text(
 }
 
 /// C ABI export for `fw_translate_sidecar_line_breaks()`.
-pub export fn fw_translate_sidecar_line_breaks(
+pub fn fw_translate_sidecar_line_breaks(
     bytes_opt: ?[*]const u8,
     len: usize,
     bubble_index: u32,
@@ -376,7 +376,7 @@ pub export fn fw_translate_sidecar_line_breaks(
 }
 
 /// C ABI export for `fw_translate_sidecar_required_bytes()`.
-pub export fn fw_translate_sidecar_required_bytes(
+pub fn fw_translate_sidecar_required_bytes(
     page_count: u16,
     bubble_count: u32,
     line_break_count: u32,
@@ -427,7 +427,7 @@ pub export fn fw_translate_sidecar_write(
 }
 
 /// C ABI export for `fw_translate_lang_from_hint()`.
-pub export fn fw_translate_lang_from_hint(
+pub fn fw_translate_lang_from_hint(
     hint_opt: ?[*]const u8,
     hint_len: usize,
     out_lang_opt: ?*u8,
@@ -439,7 +439,7 @@ pub export fn fw_translate_lang_from_hint(
 }
 
 /// C ABI export for `fw_translate_lang_select()`.
-pub export fn fw_translate_lang_select(
+pub fn fw_translate_lang_select(
     hint_raw: u8,
     sample_utf8_opt: ?[*]const u8,
     sample_len: usize,
@@ -454,7 +454,7 @@ pub export fn fw_translate_lang_select(
 }
 
 /// C ABI export for `fw_translate_glossary_init()`.
-pub export fn fw_translate_glossary_init(
+pub fn fw_translate_glossary_init(
     lang_raw: u8,
     revision: u32,
     out_buf_opt: ?[*]u8,
@@ -472,7 +472,7 @@ pub export fn fw_translate_glossary_init(
 }
 
 /// C ABI export for `fw_translate_glossary_upsert()`.
-pub export fn fw_translate_glossary_upsert(
+pub fn fw_translate_glossary_upsert(
     tgl_opt: ?[*]const u8,
     tgl_len: usize,
     src_opt: ?[*]const u8,
@@ -496,7 +496,7 @@ pub export fn fw_translate_glossary_upsert(
 }
 
 /// C ABI export for `fw_translate_glossary_lookup()`.
-pub export fn fw_translate_glossary_lookup(
+pub fn fw_translate_glossary_lookup(
     tgl_opt: ?[*]const u8,
     tgl_len: usize,
     src_opt: ?[*]const u8,
@@ -518,7 +518,7 @@ pub export fn fw_translate_glossary_lookup(
 }
 
 /// C ABI export for `fw_translate_glossary_mask()`.
-pub export fn fw_translate_glossary_mask(
+pub fn fw_translate_glossary_mask(
     tgl_opt: ?[*]const u8,
     tgl_len: usize,
     src_opt: ?[*]const u8,
@@ -546,7 +546,7 @@ pub export fn fw_translate_glossary_mask(
 }
 
 /// C ABI export for `fw_translate_glossary_restore()`.
-pub export fn fw_translate_glossary_restore(
+pub fn fw_translate_glossary_restore(
     tgl_opt: ?[*]const u8,
     tgl_len: usize,
     plan_opt: ?[*]const u8,
@@ -572,14 +572,14 @@ pub export fn fw_translate_glossary_restore(
 }
 
 /// C ABI export for `fw_translate_ocr_has_helium()`.
-pub export fn fw_translate_ocr_has_helium(out_has_helium_opt: ?*bool) callconv(.c) u16 {
+pub fn fw_translate_ocr_has_helium(out_has_helium_opt: ?*bool) callconv(.c) u16 {
     const out_has_helium = out_has_helium_opt orelse return err_mod.k_ra8_err_null_ptr;
     out_has_helium.* = ocr.hasHeliumMve();
     return err_mod.k_ra8_ok;
 }
 
 /// C ABI export for `fw_translate_ocr_required_bytes()`.
-pub export fn fw_translate_ocr_required_bytes(
+pub fn fw_translate_ocr_required_bytes(
     dst_width: u16,
     dst_height: u16,
     dst_format_raw: u8,
@@ -594,7 +594,7 @@ pub export fn fw_translate_ocr_required_bytes(
 }
 
 /// C ABI export for `fw_translate_ocr_resize_u8()`.
-pub export fn fw_translate_ocr_resize_u8(
+pub fn fw_translate_ocr_resize_u8(
     src_opt: ?[*]const u8,
     src_len: usize,
     src_spec_opt: ?*const OcrImageSpec,
@@ -623,7 +623,7 @@ pub export fn fw_translate_ocr_resize_u8(
 }
 
 /// C ABI export for `fw_translate_ocr_normalize_i8()`.
-pub export fn fw_translate_ocr_normalize_i8(
+pub fn fw_translate_ocr_normalize_i8(
     src_opt: ?[*]const u8,
     src_len: usize,
     format_raw: u8,
@@ -705,7 +705,7 @@ pub export fn fw_translate_tok_open(
 }
 
 /// C ABI export for `fw_translate_tok_piece_info()`.
-pub export fn fw_translate_tok_piece_info(
+pub fn fw_translate_tok_piece_info(
     tvoc_opt: ?[*]const u8,
     tvoc_len: usize,
     token_id: u32,
@@ -790,7 +790,7 @@ pub export fn fw_translate_tok_decode(
 }
 
 /// C ABI export for `fw_translate_overlay_safe_rect()`.
-pub export fn fw_translate_overlay_safe_rect(
+pub fn fw_translate_overlay_safe_rect(
     bubble_opt: ?*const OverlayBubbleSpec,
     style_opt: ?*const OverlayStyle,
     out_rect_opt: ?*OverlayRect,
@@ -833,7 +833,7 @@ pub export fn fw_translate_overlay_fit_text(
 }
 
 /// C ABI export for `fw_translate_overlay_render_bubble()`.
-pub export fn fw_translate_overlay_render_bubble(
+pub fn fw_translate_overlay_render_bubble(
     paint_opt: ?*const OverlayPaint,
     bubble_opt: ?*const OverlayBubbleSpec,
     style_opt: ?*const OverlayStyle,

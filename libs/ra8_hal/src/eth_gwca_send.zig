@@ -13,8 +13,9 @@ const recv = @import("internal/eth_gwca_recv.zig");
 
 const tag = "ETHGWC";
 
-extern fn ra8_eth_gwca_reload_queue(queue_index: u32) u16;
-extern fn ra8_eth_gwca_kick_tx(queue_index: u32) u16;
+const gwca_q = @import("eth_gwca_queue.zig");
+const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
+const ra8_eth_gwca_kick_tx = gwca_q.ra8_eth_gwca_kick_tx;
 extern fn ra8_hw_dsb() void;
 
 /// Host builds go through the C fake-MMIO wait seam, keyed on the descriptor

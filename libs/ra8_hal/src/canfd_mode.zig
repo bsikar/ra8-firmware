@@ -42,18 +42,18 @@ fn hw(reg: *volatile anyopaque) Hw {
     return .{ .base = @intFromPtr(reg) };
 }
 
-export fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, m: u32) u16 {
+pub fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, m: u32) u16 {
     return mode.setChannelMode(hw(reg), m);
 }
 
-export fn priv_ra8_canfd_internal_set_global_mode(reg: *volatile anyopaque, gmdc_value: u32) u16 {
+pub fn priv_ra8_canfd_internal_set_global_mode(reg: *volatile anyopaque, gmdc_value: u32) u16 {
     return mode.setGlobalMode(hw(reg), gmdc_value);
 }
 
-export fn priv_ra8_canfd_internal_enable_rx_fifo0(reg: *volatile anyopaque) void {
+pub fn priv_ra8_canfd_internal_enable_rx_fifo0(reg: *volatile anyopaque) void {
     mode.enableRxFifo0(hw(reg));
 }
 
-export fn priv_ra8_canfd_internal_open_channel(reg: *volatile anyopaque) u16 {
+pub fn priv_ra8_canfd_internal_open_channel(reg: *volatile anyopaque) u16 {
     return mode.openChannel(hw(reg));
 }

@@ -38,7 +38,7 @@ pub const Handle = extern struct {
 
 /// Fill a buffer with the stub pattern. A zero-length request is satisfied
 /// without waking the source, matching the facade's own contract.
-pub export fn fw_rng_stub_fill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) callconv(.c) u16 {
+pub fn fw_rng_stub_fill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) callconv(.c) u16 {
     _ = ctx;
 
     if (len == 0) return Err.ok;
@@ -49,7 +49,7 @@ pub export fn fw_rng_stub_fill(ctx: ?*anyopaque, out: ?[*]u8, len: usize) callco
 }
 
 /// Report whether the source can serve right now. The stub always can.
-pub export fn fw_rng_stub_ready(ctx: ?*anyopaque, out_ready: ?*bool) callconv(.c) u16 {
+pub fn fw_rng_stub_ready(ctx: ?*anyopaque, out_ready: ?*bool) callconv(.c) u16 {
     _ = ctx;
 
     const out = out_ready orelse return Err.invalid_arg;
@@ -64,10 +64,10 @@ const iface: Iface = .{
     .ready = &fw_rng_stub_ready,
 };
 
-pub export fn fw_rng_stub_iface() callconv(.c) *const Iface {
+pub fn fw_rng_stub_iface() callconv(.c) *const Iface {
     return &iface;
 }
 
-pub export fn fw_rng_stub_bind(rng: ?*Handle) callconv(.c) u16 {
+pub fn fw_rng_stub_bind(rng: ?*Handle) callconv(.c) u16 {
     return fw_rng.bind(@ptrCast(rng), @ptrCast(&iface), null);
 }

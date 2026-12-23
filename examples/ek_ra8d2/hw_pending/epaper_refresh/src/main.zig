@@ -212,8 +212,8 @@ inline fn ra8_epaper_get_vcom(out_mv: *u16) c_int {
 inline fn ra8_epaper_set_vcom(mv: u16) c_int {
     return @intCast(hal.epaper.ra8_epaper_set_vcom(mv));
 }
-extern fn fw_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) c_int;
-extern fn fw_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) c_int;
+extern fn fw_epd_cal_resolve(cfg: *const Ra8EpdCalCfg, out_result: *Ra8EpdCalResult) u16;
+extern fn fw_epd_cal_apply(cfg: *const Ra8EpdCalCfg, result: *const Ra8EpdCalResult) u16;
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int {
     return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle)));
 }

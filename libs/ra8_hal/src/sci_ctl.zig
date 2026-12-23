@@ -97,8 +97,3 @@ export fn ra8_sci_exit_stop(channel: u8) u16 {
     if (channel > ctl.channel_max) return common.k_ra8_err_invalid_arg;
     return ra8_mstp_enable(ctl.mstpId(channel));
 }
-
-/// init/deinit in ra8_sci.c take the MSTP id from here (one table).
-export fn priv_ra8_sci_mstp_id(channel: u8) u16 {
-    return ctl.mstpId(channel);
-}

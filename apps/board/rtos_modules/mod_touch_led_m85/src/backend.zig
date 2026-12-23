@@ -43,8 +43,8 @@ const TouchPoint = extern struct {
     pressure: u8 = 0,
 };
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
+extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+extern fn ra8_board_uart_console_flush() u16;
 extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
 extern fn ra8_board_led_off(led: u8) callconv(.c) u16;
 extern fn ra8_touch_read(out_points: [*]TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;

@@ -21,7 +21,7 @@ pub const Rates = struct {
 ///
 /// On failure `out_rates` is left untouched, so a caller that ignores the
 /// error code still cannot read a half-written record.
-pub fn init(out_rates: ?*hal.ClockRates) u32 {
+pub fn init(out_rates: ?*hal.ClockRates) u16 {
     const out = out_rates orelse return vocab.Err.invalid_arg;
     const err = hal.ra8_cgc_init();
     if (err != vocab.Err.ok) return err;

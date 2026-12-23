@@ -16,7 +16,7 @@ const ra8_log_emit_error = common.ra8_log_emit_error;
 const k_ra8_chmdc_operation: u32 = 0;
 const k_ra8_chmdc_reset: u32 = 1;
 
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
+const priv_ra8_canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
 
 const canfd_tag = "CANFD";
 

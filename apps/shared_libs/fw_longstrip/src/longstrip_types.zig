@@ -87,7 +87,7 @@ pub const longstrip_clip_rect_t = extern struct {
 
 pub const longstrip_hw_blit_fn = ?*const fn (
     ctx: ?*anyopaque,
-    pixels: [*c]const u8,
+    pixels: ?[*]const u8,
     src_w: u16,
     src_h: u16,
     bpp: u8,

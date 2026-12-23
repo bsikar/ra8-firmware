@@ -9,13 +9,13 @@ const switches = @import("switches");
 var input_pin: u16 = 0xFFFF;
 var input_pull: u32 = 0xFFFF_FFFF;
 var read_level: u32 = 1;
-var read_err: u32 = 0;
+var read_err: u16 = 0;
 var icu_irq: u8 = 0xFF;
 var icu_sense: u8 = 0xFF;
 var icu_filter_div: u8 = 0xFF;
 var icu_filter_en: bool = false;
 var icu_calls: u32 = 0;
-var icu_err: u32 = 0;
+var icu_err: u16 = 0;
 var isr_event: u16 = 0xFFFF;
 var isr_prio: u8 = 0xFF;
 var isr_ctx: ?*anyopaque = null;
@@ -24,19 +24,19 @@ var isr_calls: u32 = 0;
 
 const Cfg = extern struct { sense: u8, filter_div: u8, filter_en: bool };
 
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u32 {
+export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
     input_pin = pin;
     input_pull = pull;
     return 0;
 }
 
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u32 {
+export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
     input_pin = pin;
     out_level.* = read_level;
     return read_err;
 }
 
-export fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const Cfg) u32 {
+export fn ra8_icu_configure_irq_pin(irq_num: u8, cfg: *const Cfg) u16 {
     icu_calls += 1;
     icu_irq = irq_num;
     icu_sense = cfg.sense;

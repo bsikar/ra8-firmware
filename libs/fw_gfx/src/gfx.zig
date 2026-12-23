@@ -732,7 +732,7 @@ pub export fn fw_gfx_text_out_face(
 }
 
 /// fw_gfx_text_out_style
-pub export fn fw_gfx_text_out_style(
+pub fn fw_gfx_text_out_style(
     x: i32,
     y: i32,
     str: ?[*:0]const u8,
@@ -756,7 +756,7 @@ pub export fn fw_gfx_text_out_style(
 }
 
 /// fw_gfx_text_size_style
-pub export fn fw_gfx_text_size_style(
+pub fn fw_gfx_text_size_style(
     str: ?[*:0]const u8,
     face: u8,
     weight: u8,
@@ -775,7 +775,7 @@ pub export fn fw_gfx_text_size_style(
 }
 
 /// fw_gfx_text_size_face
-pub export fn fw_gfx_text_size_face(
+pub fn fw_gfx_text_size_face(
     str: ?[*:0]const u8,
     face: u8,
     out_w: ?*u32,

@@ -81,6 +81,7 @@ fn createViewerApiModule(
         .target = target,
         .optimize = optimize,
         .pic = true,
+        .sanitize_c = .off,
     });
     api_mod.addImport("fw_core", core_mod);
     api_mod.addImport("fw_mem", mem_mod);
@@ -90,6 +91,26 @@ fn createViewerApiModule(
     api_mod.addImport("fw_epub", epub_mod);
     api_mod.addImport("fw_unarch", unarch_mod);
     return api_mod;
+}
+
+fn createHostFdModule(
+    b: *std.Build,
+    api_mod: *std.Build.Module,
+    posix_mod: *std.Build.Module,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.OptimizeMode,
+) *std.Build.Module {
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_viewer_host_fd.zig"),
+        .target = target,
+        .optimize = optimize,
+        .pic = true,
+        .sanitize_c = .off,
+    });
+    mod.link_libc = true;
+    mod.addImport("viewer_api", api_mod);
+    mod.addImport("ra8_posix", posix_mod);
+    return mod;
 }
 
 fn addZigObject(
@@ -114,64 +135,28 @@ fn addZigObject(
     return b.addObject(.{ .name = name, .root_module = mod });
 }
 
-const ViewerObjects = struct {
-    output: *std.Build.Step.Compile,
-    reader: *std.Build.Step.Compile,
-    comic: *std.Build.Step.Compile,
-    jof: *std.Build.Step.Compile,
-    reflow: *std.Build.Step.Compile,
-    view_stub: *std.Build.Step.Compile,
-    host_fd: *std.Build.Step.Compile,
-    ppm: *std.Build.Step.Compile,
-    main: *std.Build.Step.Compile,
-};
-
-fn buildViewerObjects(
-    b: *std.Build,
-    api_mod: *std.Build.Module,
-    posix_mod: *std.Build.Module,
-    target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
-) ViewerObjects {
-    return .{
-        .output = addZigObject(b, "ra8_viewer_output", "src/ra8_viewer_output.zig", api_mod, null, target, optimize),
-        .reader = addZigObject(b, "ra8_viewer_reader", "src/ra8_viewer_reader.zig", api_mod, null, target, optimize),
-        .comic = addZigObject(b, "ra8_viewer_comic", "src/ra8_viewer_comic.zig", api_mod, null, target, optimize),
-        .jof = addZigObject(b, "ra8_viewer_jof", "src/ra8_viewer_jof.zig", api_mod, null, target, optimize),
-        .reflow = addZigObject(b, "ra8_viewer_reflow", "src/ra8_viewer_reflow.zig", api_mod, null, target, optimize),
-        .view_stub = addZigObject(b, "ra8_viewer_view_stub", "src/ra8_viewer_view_stub.zig", api_mod, null, target, optimize),
-        .host_fd = addZigObject(b, "ra8_viewer_host_fd", "src/ra8_viewer_host_fd.zig", api_mod, posix_mod, target, optimize),
-        .ppm = addZigObject(b, "ra8_viewer_ppm", "src/ra8_viewer_ppm.zig", api_mod, posix_mod, target, optimize),
-        .main = addZigObject(b, "ra8_viewer_main", "src/main.zig", api_mod, posix_mod, target, optimize),
-    };
-}
-
 fn addViewerTests(
     b: *std.Build,
     exe: *std.Build.Step.Compile,
-    objs: ViewerObjects,
     api_mod: *std.Build.Module,
+    host_fd_mod: *std.Build.Module,
     posix_mod: *std.Build.Module,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
 ) [5]*std.Build.Step.Compile {
-    const host_reader_objs = [_]*std.Build.Step.Compile{ objs.reader, objs.host_fd, objs.comic, objs.jof, objs.reflow, objs.ppm };
-    const portable_objs = [_]*std.Build.Step.Compile{ objs.reader, objs.comic, objs.jof, objs.reflow, objs.output };
-    const output_objs = [_]*std.Build.Step.Compile{objs.output};
-
-    const Unit = struct { name: []const u8, root_source_file: []const u8, objs: []const *std.Build.Step.Compile, sanitize_c: bool = true, is_exe: bool = false, with_posix: bool = false };
+    const Unit = struct { name: []const u8, root_source_file: []const u8, sanitize_c: bool = true, is_exe: bool = false, with_posix: bool = false, with_host_fd: bool = false };
     const units = [_]Unit{
-        .{ .name = "test_viewer_workspace", .root_source_file = "tests/viewer_workspace_test.zig", .objs = &host_reader_objs, .is_exe = true },
-        .{ .name = "test_viewer_comic_workspace", .root_source_file = "tests/viewer_comic_workspace_test.zig", .objs = &host_reader_objs, .is_exe = true },
-        .{ .name = "test_viewer_output", .root_source_file = "tests/viewer_output_test.zig", .objs = &output_objs, .with_posix = true },
-        .{ .name = "test_viewer_reflow_workspace", .root_source_file = "tests/viewer_reflow_workspace_test.zig", .objs = &host_reader_objs, .sanitize_c = false },
-        .{ .name = "test_viewer_portable_arena", .root_source_file = "tests/viewer_portable_arena_test.zig", .objs = &portable_objs, .sanitize_c = false },
+        .{ .name = "test_viewer_workspace", .root_source_file = "tests/viewer_workspace_test.zig", .is_exe = true, .with_host_fd = true },
+        .{ .name = "test_viewer_comic_workspace", .root_source_file = "tests/viewer_comic_workspace_test.zig", .is_exe = true, .with_host_fd = true },
+        .{ .name = "test_viewer_output", .root_source_file = "tests/viewer_output_test.zig", .with_posix = true },
+        .{ .name = "test_viewer_reflow_workspace", .root_source_file = "tests/viewer_reflow_workspace_test.zig", .sanitize_c = false, .with_host_fd = true },
+        .{ .name = "test_viewer_portable_arena", .root_source_file = "tests/viewer_portable_arena_test.zig", .sanitize_c = false },
     };
 
     const test_step = b.step("test", "Build and run rabook_viewer unit tests");
     var test_exes: [units.len]*std.Build.Step.Compile = undefined;
     for (units, 0..) |unit, i| {
-        const test_exe = buildViewerUnit(b, unit.name, unit.root_source_file, unit.objs, unit.sanitize_c, unit.is_exe, unit.with_posix, api_mod, posix_mod, target, optimize);
+        const test_exe = buildViewerUnit(b, unit.name, unit.root_source_file, unit.sanitize_c, unit.is_exe, unit.with_posix, unit.with_host_fd, api_mod, host_fd_mod, posix_mod, target, optimize);
         test_exes[i] = test_exe;
         b.installArtifact(test_exe);
     }
@@ -199,11 +184,12 @@ fn buildViewerUnit(
     b: *std.Build,
     name: []const u8,
     root_source_file: []const u8,
-    objs: []const *std.Build.Step.Compile,
     sanitize_c: bool,
     is_exe: bool,
     with_posix: bool,
+    with_host_fd: bool,
     api_mod: *std.Build.Module,
+    host_fd_mod: *std.Build.Module,
     posix_mod: *std.Build.Module,
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
@@ -213,7 +199,6 @@ fn buildViewerUnit(
         const tmod = b.createModule(.{ .target = target, .optimize = optimize, .sanitize_c = .off });
         tmod.link_libc = true;
         tmod.addObject(test_obj);
-        for (objs) |obj| tmod.addObject(obj);
         linkZigLibs(b, tmod, target, optimize);
         return b.addExecutable(.{ .name = name, .root_module = tmod });
     }
@@ -225,8 +210,8 @@ fn buildViewerUnit(
     });
     tmod.link_libc = true;
     tmod.addImport("viewer_api", api_mod);
+    if (with_host_fd) tmod.addImport("host_fd", host_fd_mod);
     if (with_posix) tmod.addImport("ra8_posix", posix_mod);
-    for (objs) |obj| tmod.addObject(obj);
     linkZigLibs(b, tmod, target, optimize);
     return if (is_exe) b.addExecutable(.{ .name = name, .root_module = tmod }) else b.addTest(.{ .name = name, .root_module = tmod });
 }
@@ -264,17 +249,16 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{ .preferred_optimize_mode = .ReleaseFast });
     const api_mod = createViewerApiModule(b, target, optimize);
     const posix_mod = b.dependency("ra8_posix", .{ .target = target, .optimize = optimize }).module("ra8_posix");
-    const objs = buildViewerObjects(b, api_mod, posix_mod, target, optimize);
+    const host_fd_mod = createHostFdModule(b, api_mod, posix_mod, target, optimize);
+    const main_obj = addZigObject(b, "ra8_viewer_main", "src/main.zig", api_mod, posix_mod, target, optimize);
 
     const exe_mod = b.createModule(.{ .target = target, .optimize = optimize, .sanitize_c = .off });
     exe_mod.link_libc = true;
     linkZigLibs(b, exe_mod, target, optimize);
-    inline for (.{ objs.main, objs.output, objs.reader, objs.host_fd, objs.comic, objs.jof, objs.reflow, objs.ppm, objs.view_stub }) |obj| {
-        exe_mod.addObject(obj);
-    }
+    exe_mod.addObject(main_obj);
     const exe = b.addExecutable(.{ .name = "rabook_viewer", .root_module = exe_mod });
     b.installArtifact(exe);
 
-    const test_exes = addViewerTests(b, exe, objs, api_mod, posix_mod, target, optimize);
+    const test_exes = addViewerTests(b, exe, api_mod, host_fd_mod, posix_mod, target, optimize);
     addViewerIntegrations(b, exe, test_exes, target, optimize);
 }

@@ -20,8 +20,8 @@ const FailureStage = enum {
     empty_close_failure,
 };
 
-const fake_image_size: c_long = 4;
-const fake_oversize: c_long = (16 * 1024 * 1024) + 1;
+const fake_image_size: i64 = 4;
+const fake_oversize: i64 = (16 * 1024 * 1024) + 1;
 const fake_fill: u8 = 0x5a;
 
 const FakeIo = struct {
@@ -41,7 +41,7 @@ fn fakeOpen(context: ?*anyopaque, path: ?[*:0]const u8) callconv(.c) ?*anyopaque
     return if (fake.stage == .open or path == null) null else fake;
 }
 
-fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: c_long, origin: c_int) callconv(.c) c_int {
+fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: i64, origin: i32) callconv(.c) i32 {
     const fake: *FakeIo = @ptrCast(@alignCast(context.?));
     fake.seek_count += 1;
     if ((fake.stage == .seek_end and origin == 2) or
@@ -52,7 +52,7 @@ fn fakeSeek(context: ?*anyopaque, _: ?*anyopaque, _: c_long, origin: c_int) call
     return 0;
 }
 
-fn fakeTell(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_long {
+fn fakeTell(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) i64 {
     const fake: *FakeIo = @ptrCast(@alignCast(context.?));
     if (fake.stage == .tell) return -1;
     if (fake.stage == .empty_success or fake.stage == .empty_close_failure) return 0;
@@ -74,7 +74,7 @@ fn fakeRead(context: ?*anyopaque, bytes: ?*anyopaque, size: usize, _: ?*anyopaqu
     return if (fake.stage == .read) size - 1 else size;
 }
 
-fn fakeClose(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) c_int {
+fn fakeClose(context: ?*anyopaque, _: ?*anyopaque) callconv(.c) i32 {
     const fake: *FakeIo = @ptrCast(@alignCast(context.?));
     fake.close_count += 1;
     return if (fake.stage == .close or fake.stage == .empty_close_failure) -1 else 0;

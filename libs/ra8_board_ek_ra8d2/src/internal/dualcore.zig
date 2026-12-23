@@ -28,7 +28,7 @@ pub const SharedRam = extern struct {
 pub const non_cacheable: bool = build_config.boot_cache_mpu;
 
 /// Fill @p out with the shared-window descriptor.
-pub fn describe(out: ?*SharedRam) u32 {
+pub fn describe(out: ?*SharedRam) u16 {
     const dst = out orelse return Err.null_ptr;
     dst.* = .{
         .base = @ptrFromInt(Window.base),

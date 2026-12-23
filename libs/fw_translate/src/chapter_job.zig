@@ -79,7 +79,7 @@ pub export fn fw_translate_job_enqueue(
 }
 
 /// C ABI export for `fw_translate_job_cancel()`.
-pub export fn fw_translate_job_cancel(
+pub fn fw_translate_job_cancel(
     work_opt: ?[*]u8,
     work_cap: usize,
     title_id: u32,
@@ -122,7 +122,7 @@ pub export fn fw_translate_job_step(
 }
 
 /// C ABI export for `fw_translate_job_status()`.
-pub export fn fw_translate_job_status(
+pub fn fw_translate_job_status(
     work_opt: ?[*]const u8,
     work_cap: usize,
     out_status_opt: ?*JobStatus,

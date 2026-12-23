@@ -40,7 +40,7 @@ pub fn isUp() bool {
 }
 
 /// Configure SCI8 and route PD02/PD03 for the console.
-pub fn init(baud: u32) u32 {
+pub fn init(baud: u32) u16 {
     if (baud == 0) return vocab.Err.invalid_arg;
 
     var pclka_hz: u32 = 0;
@@ -78,7 +78,7 @@ pub fn init(baud: u32) u32 {
 }
 
 /// Write the whole slice to the console, blocking until the SCI takes it.
-pub fn write(data: []const u8) u32 {
+pub fn write(data: []const u8) u16 {
     if (!console_up) return vocab.Err.not_initialized;
     return hal.ra8_sci_write_polling(Console.sci_channel, data.ptr, @intCast(data.len));
 }
@@ -88,7 +88,7 @@ pub fn write(data: []const u8) u32 {
 /// Pulls bytes while the SCI keeps reporting one, and stops the moment it does
 /// not. The slice bounds the loop. Returns the filled prefix of `out`; an empty
 /// prefix means nothing had arrived, which is not an error.
-pub fn read(out: []u8) struct { err: u32, filled: usize } {
+pub fn read(out: []u8) struct { err: u16, filled: usize } {
     if (!console_up) return .{ .err = vocab.Err.not_initialized, .filled = 0 };
     for (out, 0..) |*slot, i| {
         var byte: u8 = 0;
@@ -102,7 +102,7 @@ pub fn read(out: []u8) struct { err: u32, filled: usize } {
 
 /// Spin until the console's transmit path has drained to the wire. Lets a
 /// panic path flush its failure log before WFI gates the SCI clock.
-pub fn flush() u32 {
+pub fn flush() u16 {
     if (!console_up) return vocab.Err.not_initialized;
     return hal.ra8_sci_flush(Console.sci_channel);
 }

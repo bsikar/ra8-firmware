@@ -17,6 +17,6 @@ const k_c6_ops: nt.NxNetifBackendOps = .{
     .mtu = 1514,
 };
 
-pub export fn nx_ether_driver_netif_c6_ops() callconv(.c) *const nt.NxNetifBackendOps {
+pub fn nx_ether_driver_netif_c6_ops() callconv(.c) *const nt.NxNetifBackendOps {
     return &k_c6_ops;
 }

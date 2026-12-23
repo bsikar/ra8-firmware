@@ -24,7 +24,7 @@ const marker_free_used: u8 = @intCast(c.k_dir_marker_free_used);
 
 /// Append one slot position to the erase run, shifting the oldest out when
 /// the run sits at `k_lfn_erase_max` (NASA Power of 10 Rule 2: bounded shift).
-pub fn internal_run_push(run: [*c]c.dir_pos_t, len_io: [*c]u32, lba: u64, off: u32) callconv(.c) void {
+pub fn internal_run_push(run: [*]c.dir_pos_t, len_io: *u32, lba: u64, off: u32) callconv(.c) void {
     var len: u32 = len_io.*;
     if (len == erase_max) {
         var i: u32 = 1;
@@ -43,7 +43,7 @@ pub fn internal_run_push(run: [*c]c.dir_pos_t, len_io: [*c]u32, lba: u64, off: u
 /// slots that immediately precede it and carry `csum`. A live entry, a
 /// deleted slot, or a long-name slot with a different checksum resets the
 /// run, so a stale chain in front of the file is not swept up with it.
-pub fn internal_dir_collect_chain(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, tlba: u64, toff: u32, csum: u8, run: [*c]c.dir_pos_t, out_len: [*c]u32) callconv(.c) u16 {
+pub fn internal_dir_collect_chain(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, tlba: u64, toff: u32, csum: u8, run: [*]c.dir_pos_t, out_len: *u32) callconv(.c) u16 {
     var w: c.dir_walk_t = std.mem.zeroes(c.dir_walk_t);
     fs_dir_walk.priv_dir_walk_init_loc(m, loc, &w);
     var len: u32 = 0;
@@ -75,7 +75,7 @@ pub fn internal_dir_collect_chain(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const 
 /// Mark every listed slot deleted, one sector read-modify-write at a time.
 /// The addresses arrive in increasing order, so one buffer is enough: it is
 /// written back only when the next address moves to a different sector.
-pub fn internal_dir_erase_positions(m: [*c]const c.ra8_fs_mount_t, pos: [*c]const c.dir_pos_t, count: u32) callconv(.c) u16 {
+pub fn internal_dir_erase_positions(m: *const c.ra8_fs_mount_t, pos: [*]const c.dir_pos_t, count: u32) callconv(.c) u16 {
     if (count == 0) return ok;
     const buf = fs_fat_bytes.priv_sec_walk();
     var cur: u64 = pos[0].lba;
@@ -99,7 +99,7 @@ pub fn internal_dir_erase_positions(m: [*c]const c.ra8_fs_mount_t, pos: [*c]cons
 /// collect the chain whose slots carry this entry's name checksum, append
 /// the entry's own slot, and mark every position deleted. Freeing the
 /// entry's cluster chain stays the caller's job.
-pub fn priv_dir_erase_chain(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, lba: u64, off: u32, name83: [*c]const u8) callconv(.c) u16 {
+pub fn priv_dir_erase_chain(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, lba: u64, off: u32, name83: [*]const u8) callconv(.c) u16 {
     const lfn = @import("ra8_fs_lfn.zig");
     var all: [erase_max + 1]c.dir_pos_t = std.mem.zeroes([erase_max + 1]c.dir_pos_t);
     var len: u32 = 0;

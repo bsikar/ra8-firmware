@@ -8,7 +8,7 @@ const usbhs = @import("usbhs");
 
 const ok: u32 = 0;
 const gpio_conflict: u32 = 0x205;
-const hw_init_failed: u32 = 0x201;
+const hw_init_failed: u16 = 0x201;
 const nack: u32 = 0x407;
 
 const Step = enum { pll, mstp, dev, host, role_pin };
@@ -23,7 +23,7 @@ var host_speed: u32 = 0xFF;
 var pll_fails: bool = false;
 var mstp_fails: bool = false;
 var role_fails: bool = false;
-var dev_err: u32 = ok;
+var dev_err: u16 = ok;
 var i2c_nacks: bool = false;
 
 fn note(step: Step) void {
@@ -48,30 +48,30 @@ fn reset() void {
     usbhs.role_err = 0;
 }
 
-export fn ra8_cgc_usbhs_pll_enable() u32 {
+export fn ra8_cgc_usbhs_pll_enable() u16 {
     note(.pll);
     return if (pll_fails) hw_init_failed else ok;
 }
 
-export fn ra8_mstp_enable(id: u16) u32 {
+export fn ra8_mstp_enable(id: u16) u16 {
     note(.mstp);
     mstp_id = id;
     return if (mstp_fails) hw_init_failed else ok;
 }
 
-export fn ra8_usb_device_init(speed: u32) u32 {
+export fn ra8_usb_device_init(speed: u32) u16 {
     note(.dev);
     dev_speed = speed;
     return dev_err;
 }
 
-export fn ra8_usb_host_init(speed: u32) u32 {
+export fn ra8_usb_host_init(speed: u32) u16 {
     note(.host);
     host_speed = speed;
     return ok;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
+export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     if (pin == usbhs.role_pin) {
         note(.role_pin);
         role_pin_seen = pin;
@@ -82,43 +82,43 @@ export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
 }
 
 // The U15 path underneath, which device mode calls best-effort.
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u32 {
+export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
     _ = pin;
     _ = pull;
     return ok;
 }
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u32 {
+export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
     _ = pin;
     out_level.* = 1;
     return ok;
 }
-export fn ra8_gpio_write(pin: u16, level: u32) u32 {
+export fn ra8_gpio_write(pin: u16, level: u32) u16 {
     _ = pin;
     _ = level;
     return ok;
 }
-export fn ra8_gpio_release(pin: u16) u32 {
+export fn ra8_gpio_release(pin: u16) u16 {
     _ = pin;
     return ok;
 }
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     _ = pin;
     _ = psel;
     _ = owner;
     return ok;
 }
-export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u32 {
+export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u16 {
     _ = port;
     _ = pin_index;
     _ = enable;
     return ok;
 }
-export fn ra8_i2c_init(channel: u8, cfg: *const extern struct { bus_hz: u32, pclkb_hz: u32 }) u32 {
+export fn ra8_i2c_init(channel: u8, cfg: *const extern struct { bus_hz: u32, pclkb_hz: u32 }) u16 {
     _ = channel;
     _ = cfg;
     return ok;
 }
-export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u32 {
+export fn ra8_i2c_write(channel: u8, addr_7b: u8, data: [*]const u8, len: usize, send_stop: bool) u16 {
     _ = channel;
     _ = addr_7b;
     _ = data;

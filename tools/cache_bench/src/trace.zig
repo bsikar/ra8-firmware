@@ -4,7 +4,7 @@
 //! Deterministic synthetic cursors and bounded captured-trace parsing.
 
 const std = @import("std");
-const internal = @import("internal_types");
+const internal = @import("internal_types.zig");
 
 const k_cb_obj_book: u32 = 1;
 const k_cb_obj_comic: u32 = 2;
@@ -27,7 +27,7 @@ const k_cb_huge_scan: u32 = 4000;
 const k_rng_shift_a: u6 = 13;
 const k_rng_shift_b: u6 = 7;
 const k_rng_shift_c: u6 = 17;
-const k_cb_base_dec: c_int = 10;
+const k_cb_base_dec: u8 = 10;
 const k_cb_key_high_shift: u5 = 24;
 
 const k_rng_seed_random: u64 = 0x9E3779B97F4A7C15;
@@ -70,7 +70,7 @@ fn internalTraceHash(hash_in: u64, key: internal.cb_key_t) u64 {
     return hash;
 }
 
-export fn cb_traces_synthetic(out: [*c]internal.cb_trace_t) callconv(.c) void {
+pub fn cb_traces_synthetic(out: [*]internal.cb_trace_t) void {
     const names = [internal.k_cb_synthetic_trace_count][*:0]const u8{
         "seq-pageturn",
         "random",
@@ -102,20 +102,20 @@ export fn cb_traces_synthetic(out: [*c]internal.cb_trace_t) callconv(.c) void {
 
 fn internalTraceReadByte(cursor: *internal.cb_trace_cursor_t, out: *u8, eof: *bool) internal.cb_io_status_t {
     if (cursor.read_at == cursor.read_count) {
-        const trace = cursor.trace;
-        if (cursor.source_offset >= trace.*.source.size) {
+        const trace = cursor.trace.?;
+        if (cursor.source_offset >= trace.source.size) {
             eof.* = true;
             return internal.k_cb_io_ok;
         }
         var count: usize = 0;
-        const remaining = trace.*.source.size - cursor.source_offset;
+        const remaining = trace.source.size - cursor.source_offset;
         const request: usize = if (remaining < cursor.read_buffer.len)
             @intCast(remaining)
         else
             cursor.read_buffer.len;
-        const read_fn = trace.*.source.read.?;
+        const read_fn = trace.source.read.?;
         const status = read_fn(
-            trace.*.source.ctx,
+            trace.source.ctx,
             cursor.source_offset,
             &cursor.read_buffer,
             request,
@@ -204,7 +204,7 @@ fn internalTraceScanKey(index: u64, huge: bool) internal.cb_key_t {
 
 fn internalTraceSyntheticNext(cursor: *internal.cb_trace_cursor_t) internal.cb_key_t {
     const index = cursor.index;
-    switch (cursor.trace.*.kind) {
+    switch (cursor.trace.?.kind) {
         internal.k_cb_trace_seq => {
             return .{
                 .object_id = k_cb_obj_book,
@@ -260,23 +260,22 @@ fn internalTraceSyntheticNext(cursor: *internal.cb_trace_cursor_t) internal.cb_k
     }
 }
 
-export fn cb_trace_cursor_open(
-    trace: [*c]const internal.cb_trace_t,
-    cursor: [*c]internal.cb_trace_cursor_t,
-) callconv(.c) internal.cb_io_status_t {
-    if (trace == null or cursor == null) {
-        return internal.k_cb_io_fault;
-    }
-    cursor.* = std.mem.zeroes(internal.cb_trace_cursor_t);
-    cursor.*.trace = trace;
-    cursor.*.fingerprint = k_cb_hash_offset;
-    switch (trace.*.kind) {
-        internal.k_cb_trace_random => cursor.*.rng = k_rng_seed_random,
-        internal.k_cb_trace_reread => cursor.*.rng = k_rng_seed_reread,
-        internal.k_cb_trace_jumps => cursor.*.rng = k_rng_seed_toc,
-        internal.k_cb_trace_mixed => cursor.*.rng = k_rng_seed_mixed_a ^ k_rng_seed_mixed_b,
+pub fn cb_trace_cursor_open(
+    trace: ?*const internal.cb_trace_t,
+    cursor: ?*internal.cb_trace_cursor_t,
+) internal.cb_io_status_t {
+    const tr = trace orelse return internal.k_cb_io_fault;
+    const cur = cursor orelse return internal.k_cb_io_fault;
+    cur.* = std.mem.zeroes(internal.cb_trace_cursor_t);
+    cur.trace = tr;
+    cur.fingerprint = k_cb_hash_offset;
+    switch (tr.kind) {
+        internal.k_cb_trace_random => cur.rng = k_rng_seed_random,
+        internal.k_cb_trace_reread => cur.rng = k_rng_seed_reread,
+        internal.k_cb_trace_jumps => cur.rng = k_rng_seed_toc,
+        internal.k_cb_trace_mixed => cur.rng = k_rng_seed_mixed_a ^ k_rng_seed_mixed_b,
         internal.k_cb_trace_captured => {
-            if (trace.*.source.read == null) {
+            if (tr.source.read == null) {
                 return internal.k_cb_io_fault;
             }
         },
@@ -285,73 +284,76 @@ export fn cb_trace_cursor_open(
     return internal.k_cb_io_ok;
 }
 
-export fn cb_trace_cursor_next(
-    cursor: [*c]internal.cb_trace_cursor_t,
-    key: [*c]internal.cb_key_t,
-    done: [*c]bool,
-) callconv(.c) internal.cb_io_status_t {
-    if (cursor == null or cursor.*.trace == null or key == null or done == null) {
-        return internal.k_cb_io_fault;
-    }
+pub fn cb_trace_cursor_next(
+    cursor: ?*internal.cb_trace_cursor_t,
+    key: ?*internal.cb_key_t,
+    done: ?*bool,
+) internal.cb_io_status_t {
+    const cur = cursor orelse return internal.k_cb_io_fault;
+    const tr = cur.trace orelse return internal.k_cb_io_fault;
+    const k = key orelse return internal.k_cb_io_fault;
+    const d = done orelse return internal.k_cb_io_fault;
     var status: internal.cb_io_status_t = internal.k_cb_io_ok;
-    if (cursor.*.trace.*.kind == internal.k_cb_trace_captured) {
-        status = internalTraceCapturedNext(@ptrCast(cursor), @ptrCast(key), @ptrCast(done));
+    if (tr.kind == internal.k_cb_trace_captured) {
+        status = internalTraceCapturedNext(cur, k, d);
     } else {
-        done.* = cursor.*.index >= cursor.*.trace.*.n;
-        if (!done.*) {
-            key.* = internalTraceSyntheticNext(@ptrCast(cursor));
+        d.* = cur.index >= tr.n;
+        if (!d.*) {
+            k.* = internalTraceSyntheticNext(cur);
         }
     }
-    if (status == internal.k_cb_io_ok and !done.*) {
-        cursor.*.fingerprint = internalTraceHash(cursor.*.fingerprint, key.*);
-        cursor.*.index += 1;
+    if (status == internal.k_cb_io_ok and !d.*) {
+        cur.fingerprint = internalTraceHash(cur.fingerprint, k.*);
+        cur.index += 1;
     }
     return status;
 }
 
-export fn cb_trace_cursor_finish(cursor: [*c]const internal.cb_trace_cursor_t) callconv(.c) internal.cb_io_status_t {
-    if (cursor == null or cursor.*.trace == null) {
-        return internal.k_cb_io_fault;
-    }
-    if (cursor.*.index != cursor.*.trace.*.n or
-        (cursor.*.trace.*.kind == internal.k_cb_trace_captured and
-            cursor.*.fingerprint != cursor.*.trace.*.fingerprint))
+pub fn cb_trace_cursor_finish(cursor: ?*const internal.cb_trace_cursor_t) internal.cb_io_status_t {
+    const cur = cursor orelse return internal.k_cb_io_fault;
+    const tr = cur.trace orelse return internal.k_cb_io_fault;
+    if (cur.index != tr.n or
+        (tr.kind == internal.k_cb_trace_captured and
+            cur.fingerprint != tr.fingerprint))
     {
         return internal.k_cb_io_mutated;
     }
     return internal.k_cb_io_ok;
 }
 
-export fn cb_trace_bind(
-    source: [*c]const internal.cb_source_t,
-    name: [*c]const u8,
+pub fn cb_trace_bind(
+    source: ?*const internal.cb_source_t,
+    name: ?[*]const u8,
     name_length: usize,
-    out: [*c]internal.cb_trace_t,
-) callconv(.c) internal.cb_io_status_t {
-    if (source == null or source.*.read == null or name == null or out == null or
+    out: ?*internal.cb_trace_t,
+) internal.cb_io_status_t {
+    const src = source orelse return internal.k_cb_io_capacity;
+    const n = name orelse return internal.k_cb_io_capacity;
+    const o = out orelse return internal.k_cb_io_capacity;
+    if (src.read == null or
         name_length == 0 or name_length >= internal.k_cb_trace_name_capacity)
     {
         return internal.k_cb_io_capacity;
     }
-    out.* = std.mem.zeroes(internal.cb_trace_t);
-    out.*.kind = internal.k_cb_trace_captured;
-    out.*.source = source.*;
-    @memcpy(out.*.name_storage[0..name_length], name[0..name_length]);
-    out.*.name_storage[name_length] = 0;
-    out.*.name = &out.*.name_storage;
+    o.* = std.mem.zeroes(internal.cb_trace_t);
+    o.kind = internal.k_cb_trace_captured;
+    o.source = src.*;
+    @memcpy(o.name_storage[0..name_length], n[0..name_length]);
+    o.name_storage[name_length] = 0;
+    o.name = @ptrCast(&o.name_storage);
 
     var cursor: internal.cb_trace_cursor_t = std.mem.zeroes(internal.cb_trace_cursor_t);
-    var status = cb_trace_cursor_open(out, &cursor);
+    var status = cb_trace_cursor_open(o, &cursor);
     var done = false;
     while (status == internal.k_cb_io_ok and !done) {
         var key: internal.cb_key_t = std.mem.zeroes(internal.cb_key_t);
         status = cb_trace_cursor_next(&cursor, &key, &done);
     }
     if (status != internal.k_cb_io_ok or cursor.index == 0) {
-        out.* = std.mem.zeroes(internal.cb_trace_t);
+        o.* = std.mem.zeroes(internal.cb_trace_t);
         return if (status == internal.k_cb_io_ok) internal.k_cb_io_fault else status;
     }
-    out.*.n = cursor.index;
-    out.*.fingerprint = cursor.fingerprint;
+    o.n = cursor.index;
+    o.fingerprint = cursor.fingerprint;
     return internal.k_cb_io_ok;
 }

@@ -17,10 +17,10 @@ const Seen = struct {
 
 var seen: Seen = .{};
 
-fn onEvent(ctx: ?*anyopaque, ev: [*c]const c.fw_c6link_event_t) callconv(.c) void {
+fn onEvent(ctx: ?*anyopaque, ev: ?*const c.fw_c6link_event_t) callconv(.c) void {
     seen.calls += 1;
     seen.ctx = ctx;
-    seen.kind = @intCast(ev.*.kind);
+    seen.kind = @intCast(ev.?.kind);
 }
 
 fn event(kind: anytype) c.fw_c6link_event_t {

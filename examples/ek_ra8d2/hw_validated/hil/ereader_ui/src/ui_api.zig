@@ -779,9 +779,9 @@ pub inline fn fw_ui_nav_top(nav: *const Ra8UiNav, out_screen: *u16) u32 {
     return @intCast(f(nav, out_screen));
 }
 
-pub extern fn fw_box_tree_init(tree: *Ra8BoxTree, storage: [*]Ra8Box, cap: u16) u32;
+pub extern fn fw_box_tree_init(tree: *Ra8BoxTree, storage: [*]Ra8Box, cap: u16) u16;
 pub extern fn fw_box_add(tree: *Ra8BoxTree, parent: i16, node: *const Ra8Box) i16;
-pub extern fn fw_box_layout(tree: *Ra8BoxTree, root: i16, frame: *const Ra8UiRect) u32;
+pub extern fn fw_box_layout(tree: *Ra8BoxTree, root: i16, frame: *const Ra8UiRect) u16;
 
 pub inline fn fw_widget_layout_stack(widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) u32 {
     const f = @extern(*const fn (widgets: [*]Ra8Widget, count: u16, frame: *const Ra8UiRect, axis: u8, gap: i16, pad: i16, box_scratch: [*]Ra8Box, box_cap: u16) callconv(.c) u16, .{ .name = "fw_widget_layout_stack" });

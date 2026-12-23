@@ -93,10 +93,10 @@ const iface: Iface = .{
     .has_module = &hasModule,
 };
 
-pub export fn fw_clock_stub_iface() callconv(.c) *const Iface {
+pub fn fw_clock_stub_iface() callconv(.c) *const Iface {
     return &iface;
 }
 
-pub export fn fw_clock_stub_bind(clk: ?*Handle) callconv(.c) u16 {
+pub fn fw_clock_stub_bind(clk: ?*Handle) callconv(.c) u16 {
     return fw_clock.bind(@ptrCast(clk), @ptrCast(&iface), null);
 }

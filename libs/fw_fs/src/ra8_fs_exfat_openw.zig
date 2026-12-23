@@ -78,7 +78,7 @@ fn release(f: *File) void {
 
 /// Counts the clusters a file owns and finds its tail, so appends extend it.
 pub fn surveyAlloc(f: *File) u16 {
-    const m: *const Mount = f.mount;
+    const m: *const Mount = f.mount.?;
     const cbytes = fs_prim.priv_cluster_bytes(m);
     if (f.first_cluster < first_data or f.size_bytes == 0) {
         f.first_cluster = 0;
@@ -117,7 +117,7 @@ pub fn surveyAlloc(f: *File) u16 {
 }
 
 fn truncate(f: *File, strm: [*]const u8) u16 {
-    const e = fs_exfat_mutate.priv_exfat_free_clusters(f.mount, strm);
+    const e = fs_exfat_mutate.priv_exfat_free_clusters(f.mount.?, strm);
     if (e != ok) return e;
     f.first_cluster = 0;
     f.cur_cluster = 0;
@@ -184,12 +184,12 @@ fn openCreated(m: *Mount, dir: *const c.exfat_dir_t, name: [*]const u16, nlen: u
 /// Opens `path` for `mode` (write or append), creating the leaf if missing.
 pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode_t, out: *?*File) callconv(.c) u16 {
     var parent = std.mem.zeroes(c.exfat_dir_t);
-    var leaf: [*c]const u8 = null;
+    var leaf: ?[*:0]const u8 = null;
     var e = fs_exfat_dir.priv_exfat_resolve_parent(m, path, &parent, &leaf);
     if (e != ok) return e;
     var name: [name_cap]u16 = @splat(0);
     var nlen: u32 = 0;
-    e = fs_exfat_read.priv_exfat_name_to_units(m, leaf, &name, &nlen);
+    e = fs_exfat_read.priv_exfat_name_to_units(m, leaf.?, &name, &nlen);
     if (e == err_no_mem) return err_invalid_arg; // a name too long to store
     if (e != ok) return e;
     if (nlen == 0) return err_invalid_arg;
@@ -197,7 +197,7 @@ pub fn priv_exfat_open_write(m: *Mount, path: [*:0]const u8, mode: c.ra8_fs_mode
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm: [entry_bytes]u8 = @splat(0);
-    e = fs_exfat_mutate.priv_exfat_find_set(m, &parent, leaf, &pos, set_max, &count, &file_e, &strm);
+    e = fs_exfat_mutate.priv_exfat_find_set(m, &parent, leaf.?, &pos, set_max, &count, &file_e, &strm);
     if (e == ok) return openFound(m, mode, &pos[0], count, &file_e, &strm, out);
     if (e != err_not_found) return e;
     return openCreated(m, &parent, &name, nlen, mode, out);

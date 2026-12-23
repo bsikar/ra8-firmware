@@ -21,7 +21,16 @@ comptime {
     std.debug.assert(@sizeOf(vd.VideoTiming) == 16);
 }
 
-extern fn priv_ra8_mipi_dsi_internal_wait_eq(reg: *const volatile u32, mask: u32, expect: u32) u16;
+const dsi_lanes_mod = @import("internal/mipi_dsi_lanes.zig");
+fn priv_ra8_mipi_dsi_internal_wait_eq(reg: *const volatile u32, mask: u32, expect: u32) u16 {
+    const PtrReader = struct {
+        reg: *const volatile u32,
+        pub fn read(r: @This()) u32 {
+            return r.reg.*;
+        }
+    };
+    return dsi_lanes_mod.waitEq(PtrReader{ .reg = reg }, mask, expect);
+}
 
 fn regPtr(off: u16) *volatile u32 {
     return @ptrFromInt(base_addr + off);

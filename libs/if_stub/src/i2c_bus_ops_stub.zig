@@ -69,7 +69,7 @@ pub fn ops() BusOps {
     };
 }
 
-pub export fn fw_i2c_bus_ops_stub_bind(out: ?*BusOps) callconv(.c) u16 {
+pub fn fw_i2c_bus_ops_stub_bind(out: ?*BusOps) callconv(.c) u16 {
     const slot = out orelse return err_invalid_arg;
     slot.* = ops();
     return err_ok;

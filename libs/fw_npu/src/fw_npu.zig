@@ -84,11 +84,11 @@ fn interpConstPtr(ctx: *const Context) *const npu.runner.Interpreter {
     return @ptrCast(@alignCast(&ctx.storage));
 }
 
-pub export fn fw_npu_version_major() callconv(.c) u32 {
+pub fn fw_npu_version_major() callconv(.c) u32 {
     return 0;
 }
 
-pub export fn fw_npu_version_minor() callconv(.c) u32 {
+pub fn fw_npu_version_minor() callconv(.c) u32 {
     return 1;
 }
 
@@ -98,7 +98,7 @@ pub export fn fw_npu_ethosu_available(has_hardware_npu: bool) callconv(.c) i32 {
     return if (has_hardware_npu) 1 else 0;
 }
 
-pub export fn fw_npu_init(
+pub fn fw_npu_init(
     ctx_opt: ?*Context,
     model_ptr: ?[*]const u8,
     model_len: usize,
@@ -122,7 +122,7 @@ pub export fn fw_npu_init(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_npu_invoke(
+pub fn fw_npu_invoke(
     ctx_opt: ?*Context,
     dispatch_cb: ?CDispatchFn,
     user_ctx: ?*anyopaque,
@@ -157,13 +157,13 @@ pub export fn fw_npu_invoke(
     return @backingInt(Status.ok);
 }
 
-pub export fn fw_npu_arena_used(ctx_opt: ?*const Context) callconv(.c) usize {
+pub fn fw_npu_arena_used(ctx_opt: ?*const Context) callconv(.c) usize {
     const ctx = ctx_opt orelse return 0;
     if (ctx.initialized == 0) return 0;
     return interpConstPtr(ctx).arenaUsedBytes();
 }
 
-pub export fn fw_npu_input_bytes(
+pub fn fw_npu_input_bytes(
     ctx_opt: ?*Context,
     input_idx: usize,
     out_len: ?*usize,
@@ -175,7 +175,7 @@ pub export fn fw_npu_input_bytes(
     return slice.ptr;
 }
 
-pub export fn fw_npu_output_bytes(
+pub fn fw_npu_output_bytes(
     ctx_opt: ?*const Context,
     output_idx: usize,
     out_len: ?*usize,
@@ -187,7 +187,7 @@ pub export fn fw_npu_output_bytes(
     return slice.ptr;
 }
 
-pub export fn fw_npu_validate_vela_cop1(
+pub fn fw_npu_validate_vela_cop1(
     payload_ptr: ?[*]const u8,
     payload_len: usize,
     out_cmd_ops: ?*u32,

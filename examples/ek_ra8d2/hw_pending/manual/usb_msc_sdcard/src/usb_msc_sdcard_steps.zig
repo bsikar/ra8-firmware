@@ -372,7 +372,7 @@ fn sdmscPrintReady() u16 {
     return console.sdmsc_print(" blocks)\r\n");
 }
 
-pub export fn sdmsc_device_worker(arg: u32) callconv(.c) void {
+pub fn sdmsc_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
     const total: *const volatile u32 = &s_usb_msc_sdcard_blocks;
     if (total.* == 0) {

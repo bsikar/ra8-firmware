@@ -38,7 +38,7 @@ pub fn internal_bps_valid(bs: u32) callconv(.c) u8 {
 /// The cluster count then selects the FAT type with the thresholds from
 /// MS FAT spec sec 3.5. Returns `k_ra8_err_validation_failed` when the
 /// medium ends before the data region begins.
-pub fn internal_compute_geometry(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+pub fn internal_compute_geometry(m: *c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     const bps: u32 = m.*.bytes_per_sector;
     m.*.first_fat_lba = m.*.reserved_sectors;
     const root_dir_sectors: u32 =
@@ -75,7 +75,7 @@ pub fn internal_compute_geometry(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err
 /// LBA, not at LBA 0. Returns 0 when the buffer is not a usable MBR (no
 /// 0x55AA signature, or an unused partition 0), which leaves the caller's
 /// original error in force.
-pub fn internal_mbr_part0_lba(buf: [*c]const u8) callconv(.c) u32 {
+pub fn internal_mbr_part0_lba(buf: [*]const u8) callconv(.c) u32 {
     if (buf[c.k_bpb_off_signature_lo] != c.k_bpb_sig_lo) {
         return 0;
     }
@@ -94,7 +94,7 @@ pub fn internal_mbr_part0_lba(buf: [*c]const u8) callconv(.c) u32 {
 /// first LBA of entry `index` at their base offsets plus `index` times the
 /// entry stride. Unlike the auto path, an out-of-range index, an empty
 /// slot, and a zero first LBA are reported distinctly.
-pub fn internal_mbr_select_entry(buf: [*c]const u8, index: u8, out_base: [*c]u64) callconv(.c) c.ra8_err_t {
+pub fn internal_mbr_select_entry(buf: [*]const u8, index: u8, out_base: *u64) callconv(.c) c.ra8_err_t {
     if (index >= c.k_mbr_part_entry_count) {
         return c.k_ra8_err_out_of_range;
     }
@@ -118,7 +118,7 @@ pub fn internal_mbr_select_entry(buf: [*c]const u8, index: u8, out_base: [*c]u64
 /// signature is not a partition table at all, so an explicit index has
 /// nothing to select and the superfloppy request is refused. The signature
 /// bytes are tested separately, mirroring `internal_mbr_part0_lba`.
-pub fn internal_locate_indexed(m: [*c]const c.ra8_fs_mount_t, index: u8, out_base: [*c]u64) callconv(.c) c.ra8_err_t {
+pub fn internal_locate_indexed(m: *const c.ra8_fs_mount_t, index: u8, out_base: *u64) callconv(.c) c.ra8_err_t {
     const st = @import("ra8_fs_fat_state.zig");
     if (st.g_fs_scratch[c.k_bpb_off_signature_lo] != c.k_bpb_sig_lo) {
         return c.k_ra8_err_not_found;
@@ -141,7 +141,7 @@ pub fn internal_locate_indexed(m: [*c]const c.ra8_fs_mount_t, index: u8, out_bas
 /// re-reads the boot sector from the resolved base. The indexed path
 /// resolves the requested partition up front. Both paths end in a BPB
 /// parse of the sector now in scratch.
-pub fn internal_read_boot_sector(m: [*c]c.ra8_fs_mount_t, index: u8) callconv(.c) c.ra8_err_t {
+pub fn internal_read_boot_sector(m: *c.ra8_fs_mount_t, index: u8) callconv(.c) c.ra8_err_t {
     const st = @import("ra8_fs_fat_state.zig");
     var err = fs_prim.priv_read_sector(m, 0, &st.g_fs_scratch);
     if (err != c.k_ra8_ok) {
@@ -184,7 +184,7 @@ pub fn internal_read_boot_sector(m: [*c]c.ra8_fs_mount_t, index: u8) callconv(.c
 /// callback must answer, and the block size it reports must pass
 /// `internal_bps_valid`; anything else is refused before a buffer is
 /// sized from it.
-pub fn internal_mount_probe_bps(backend: [*c]const c.ra8_fs_backend_t, m: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+pub fn internal_mount_probe_bps(backend: *const c.ra8_fs_backend_t, m: *c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     var dev_blocks: u64 = 0;
     var dev_bps: u32 = 0;
     const cerr = backend.*.get_capacity.?(backend.*.ctx, &dev_blocks, &dev_bps);
@@ -204,13 +204,9 @@ pub fn internal_mount_probe_bps(backend: [*c]const c.ra8_fs_backend_t, m: [*c]c.
 /// block size, read and parse the boot sector (auto partition), and derive
 /// the geometry for FAT volumes. No mount slot is claimed and the medium
 /// is never written; the caller holds the library lock.
-pub fn internal_probe_locked(backend: [*c]const c.ra8_fs_backend_t, out_type: [*c]c.ra8_fs_type_t) callconv(.c) c.ra8_err_t {
-    if (backend == null) {
-        return c.k_ra8_err_null_ptr;
-    }
-    if (out_type == null) {
-        return c.k_ra8_err_null_ptr;
-    }
+pub fn internal_probe_locked(backend_opt: ?*const c.ra8_fs_backend_t, out_type_opt: ?*c.ra8_fs_type_t) callconv(.c) c.ra8_err_t {
+    const backend = backend_opt orelse return c.k_ra8_err_null_ptr;
+    const out_type = out_type_opt orelse return c.k_ra8_err_null_ptr;
     if (backend.*.read_block == null) {
         return c.k_ra8_err_invalid_arg;
     }
@@ -252,18 +248,18 @@ pub fn internal_probe_locked(backend: [*c]const c.ra8_fs_backend_t, out_type: [*
 /// Field order follows the MS FAT spec BPB layout; FAT size and total
 /// sectors pick the 16-bit field when non-zero, else the 32-bit one, chosen
 /// in 32 bits first so the composite pick is never narrowed then widened.
-pub export fn priv_parse_bpb_into_mount(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+pub export fn priv_parse_bpb_into_mount(m: *c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     const st = @import("ra8_fs_fat_state.zig");
     if (st.g_fs_scratch[c.k_bpb_off_signature_lo] != c.k_bpb_sig_lo or
         st.g_fs_scratch[c.k_bpb_off_signature_hi] != c.k_bpb_sig_hi)
     {
         return c.k_ra8_err_validation_failed;
     }
-    const bpb_bps: u32 = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_bytes_per_sec]);
+    const bpb_bps: u32 = fs_prim.priv_rd16(st.g_fs_scratch[c.k_bpb_off_bytes_per_sec..].ptr);
     m.*.sectors_per_cluster = st.g_fs_scratch[c.k_bpb_off_sec_per_clus];
-    m.*.reserved_sectors = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_rsvd_sec_cnt]);
+    m.*.reserved_sectors = fs_prim.priv_rd16(st.g_fs_scratch[c.k_bpb_off_rsvd_sec_cnt..].ptr);
     m.*.num_fats = st.g_fs_scratch[c.k_bpb_off_num_fats];
-    m.*.root_entries = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_root_ent_cnt]);
+    m.*.root_entries = fs_prim.priv_rd16(st.g_fs_scratch[c.k_bpb_off_root_ent_cnt..].ptr);
     if (bpb_bps != m.*.bytes_per_sector or
         m.*.sectors_per_cluster == 0 or
         m.*.sectors_per_cluster > 128 or
@@ -273,17 +269,17 @@ pub export fn priv_parse_bpb_into_mount(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.
     {
         return c.k_ra8_err_validation_failed;
     }
-    const fat_sz_16: u32 = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_fat_sz_16]);
-    const fat_sz_32: u32 = fs_prim.priv_rd32(&st.g_fs_scratch[c.k_bpb_off_fat_sz_32]);
-    const tot_sec_16: u32 = fs_prim.priv_rd16(&st.g_fs_scratch[c.k_bpb_off_tot_sec_16]);
-    const tot_sec_32: u32 = fs_prim.priv_rd32(&st.g_fs_scratch[c.k_bpb_off_tot_sec_32]);
+    const fat_sz_16: u32 = fs_prim.priv_rd16(st.g_fs_scratch[c.k_bpb_off_fat_sz_16..].ptr);
+    const fat_sz_32: u32 = fs_prim.priv_rd32(st.g_fs_scratch[c.k_bpb_off_fat_sz_32..].ptr);
+    const tot_sec_16: u32 = fs_prim.priv_rd16(st.g_fs_scratch[c.k_bpb_off_tot_sec_16..].ptr);
+    const tot_sec_32: u32 = fs_prim.priv_rd32(st.g_fs_scratch[c.k_bpb_off_tot_sec_32..].ptr);
     m.*.fat_size_sectors = if (fat_sz_16 != 0) fat_sz_16 else fat_sz_32;
     if (m.*.fat_size_sectors == 0) {
         return c.k_ra8_err_validation_failed;
     }
     const tot_sec: u32 = if (tot_sec_16 != 0) tot_sec_16 else tot_sec_32;
     m.*.total_sectors = tot_sec;
-    m.*.root_cluster = fs_prim.priv_rd32(&st.g_fs_scratch[c.k_bpb_off_root_clus]);
+    m.*.root_cluster = fs_prim.priv_rd32(st.g_fs_scratch[c.k_bpb_off_root_clus..].ptr);
     return c.k_ra8_ok;
 }
 
@@ -299,21 +295,17 @@ pub export fn priv_parse_bpb_into_mount(m: [*c]c.ra8_fs_mount_t) callconv(.c) c.
 /// looked. The allocator slot is claimed and seeded AFTER the volume
 /// parses, so a failed parse leaves no allocator state behind. `in_use`
 /// is set last, on success.
-pub fn internal_mount_locked(backend: [*c]const c.ra8_fs_backend_t, index: u8, out_handle: [*c][*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+pub fn internal_mount_locked(backend_opt: ?*const c.ra8_fs_backend_t, index: u8, out_handle_opt: ?*?*c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     const st = @import("ra8_fs_fat_state.zig");
-    if (backend == null or out_handle == null) {
-        return c.k_ra8_err_null_ptr;
-    }
+    const backend = backend_opt orelse return c.k_ra8_err_null_ptr;
+    const out_handle = out_handle_opt orelse return c.k_ra8_err_null_ptr;
     if (backend.*.read_block == null or
         backend.*.write_block == null or
         backend.*.get_capacity == null)
     {
         return c.k_ra8_err_invalid_arg;
     }
-    const m = st.internal_alloc_mount_slot();
-    if (m == null) {
-        return c.k_ra8_err_no_mem;
-    }
+    const m = st.internal_alloc_mount_slot() orelse return c.k_ra8_err_no_mem;
     m.* = std.mem.zeroes(c.ra8_fs_mount_t);
     m.*.backend = backend.*;
     m.*.partition_base_lba = 0;
@@ -352,10 +344,8 @@ pub fn internal_mount_locked(backend: [*c]const c.ra8_fs_backend_t, index: u8, o
 /// card a desktop will report the wrong free space for, and the caller is
 /// the only one who can decide whether that matters. The slot is released
 /// either way, so a failed flush cannot strand the mount.
-pub fn internal_unmount_locked(handle: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
-    if (handle == null) {
-        return c.k_ra8_err_null_ptr;
-    }
+pub fn internal_unmount_locked(handle_opt: ?*c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+    const handle = handle_opt orelse return c.k_ra8_err_null_ptr;
     if (handle.*.in_use == 0) {
         return c.k_ra8_err_invalid_state;
     }
@@ -376,10 +366,9 @@ pub fn internal_unmount_locked(handle: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_
 /// cluster chain), and the root-directory sector count is the entry table
 /// rounded up to whole sectors. The final geometry choice and the volume
 /// write stay with the fmt helpers.
-pub fn internal_format_locked(backend: [*c]const c.ra8_fs_backend_t, opts: [*c]const c.ra8_fs_format_opts_t) callconv(.c) c.ra8_err_t {
-    if (backend == null or opts == null) {
-        return c.k_ra8_err_null_ptr;
-    }
+pub fn internal_format_locked(backend_opt: ?*const c.ra8_fs_backend_t, opts_opt: ?*const c.ra8_fs_format_opts_t) callconv(.c) c.ra8_err_t {
+    const backend = backend_opt orelse return c.k_ra8_err_null_ptr;
+    const opts = opts_opt orelse return c.k_ra8_err_null_ptr;
     if (backend.*.write_block == null or
         backend.*.get_capacity == null)
     {
@@ -428,8 +417,8 @@ pub fn internal_format_locked(backend: [*c]const c.ra8_fs_backend_t, opts: [*c]c
 
 /// Format a volume: partition, geometry, and FAT/exFAT structures, per `opts`.
 export fn ra8_fs_format(
-    backend: [*c]const c.ra8_fs_backend_t,
-    opts: [*c]const c.ra8_fs_format_opts_t,
+    backend: ?*const c.ra8_fs_backend_t,
+    opts: ?*const c.ra8_fs_format_opts_t,
 ) callconv(.c) c.ra8_err_t {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
@@ -438,8 +427,8 @@ export fn ra8_fs_format(
 
 /// Detect the volume type on `backend` without mounting it.
 export fn ra8_fs_probe(
-    backend: [*c]const c.ra8_fs_backend_t,
-    out_type: [*c]c.ra8_fs_type_t,
+    backend: ?*const c.ra8_fs_backend_t,
+    out_type: ?*c.ra8_fs_type_t,
 ) callconv(.c) c.ra8_err_t {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
@@ -448,8 +437,8 @@ export fn ra8_fs_probe(
 
 /// Mount the auto-selected partition of `backend`'s medium.
 export fn ra8_fs_mount(
-    backend: [*c]const c.ra8_fs_backend_t,
-    out_handle: [*c][*c]c.ra8_fs_mount_t,
+    backend: ?*const c.ra8_fs_backend_t,
+    out_handle: ?*?*c.ra8_fs_mount_t,
 ) callconv(.c) c.ra8_err_t {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
@@ -462,9 +451,9 @@ export fn ra8_fs_mount(
 
 /// Mount partition `index` (zero-based) of `backend`'s medium.
 export fn ra8_fs_mount_partition(
-    backend: [*c]const c.ra8_fs_backend_t,
+    backend: ?*const c.ra8_fs_backend_t,
     index: u8,
-    out_handle: [*c][*c]c.ra8_fs_mount_t,
+    out_handle: ?*?*c.ra8_fs_mount_t,
 ) callconv(.c) c.ra8_err_t {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
@@ -472,7 +461,7 @@ export fn ra8_fs_mount_partition(
 }
 
 /// Unmount the volume `handle` refers to and release its mount slot.
-export fn ra8_fs_unmount(handle: [*c]c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
+export fn ra8_fs_unmount(handle: ?*c.ra8_fs_mount_t) callconv(.c) c.ra8_err_t {
     fs_lock.priv_lock_acquire();
     defer fs_lock.priv_lock_release();
     return internal_unmount_locked(handle);

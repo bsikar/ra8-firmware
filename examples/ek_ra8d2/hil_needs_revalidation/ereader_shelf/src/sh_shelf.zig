@@ -15,9 +15,9 @@ const k_sh_title_gap: i32 = 6;
 const k_sh_two: i32 = 2;
 const k_sh_card_h: i32 = 272;
 
-extern fn fw_box_tree_init(tree: *sh.Ra8BoxTree, store: [*]sh.Ra8Box, cap: u16) callconv(.c) u32;
+extern fn fw_box_tree_init(tree: *sh.Ra8BoxTree, store: [*]sh.Ra8Box, cap: u16) callconv(.c) u16;
 extern fn fw_box_add(tree: *sh.Ra8BoxTree, parent: i16, box: *const sh.Ra8Box) callconv(.c) i16;
-extern fn fw_box_layout(tree: *sh.Ra8BoxTree, root: i16, area: *const sh.Ra8UiRect) callconv(.c) u32;
+extern fn fw_box_layout(tree: *sh.Ra8BoxTree, root: i16, area: *const sh.Ra8UiRect) callconv(.c) u16;
 
 pub fn shDecodeCover(idx: u16, src: *const sh.BookSrc) void {
     sh.g_sh.thumb_w[idx] = 0;

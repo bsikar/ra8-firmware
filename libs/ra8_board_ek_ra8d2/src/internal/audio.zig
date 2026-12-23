@@ -66,7 +66,7 @@ pub fn configFor(channels: u8, bit_depth: u8) ?hal.SsieCfg {
 
 /// Route the DAI pins, then bring SSIE0 up. `sample_rate_hz` is validated but
 /// not yet programmed: the divider above fixes the frame rate.
-pub fn init(sample_rate_hz: u32, bit_depth: u8, channels: u8) u32 {
+pub fn init(sample_rate_hz: u32, bit_depth: u8, channels: u8) u16 {
     if (sample_rate_hz == 0) return Err.invalid_arg;
     if (channels != Audio.channels_mono and channels != Audio.channels_stereo) {
         return Err.invalid_arg;
@@ -85,7 +85,7 @@ pub fn init(sample_rate_hz: u32, bit_depth: u8, channels: u8) u32 {
 /// Push one block of PCM at the SSIE FIFO. Two int16 samples pack into one
 /// 32-bit word, so `len` has to be even; the caller's buffer is 32-bit
 /// aligned, which one stereo frame satisfies naturally.
-pub fn playSampleBlock(buf: ?[*]const i16, len: u32) u32 {
+pub fn playSampleBlock(buf: ?[*]const i16, len: u32) u16 {
     const samples = buf orelse return Err.invalid_arg;
     if (len == 0 or len % Audio.samples_per_word != 0) return Err.invalid_arg;
     if (!initialized) return Err.not_initialized;

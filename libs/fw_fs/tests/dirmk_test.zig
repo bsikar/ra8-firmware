@@ -66,7 +66,7 @@ var sec_buf: *[c.k_ra8_fs_sector_max]u8 = fs.fat_bytes.io_sector;
 pub const fat_lba: u64 = 900;
 pub const fat_secs: u64 = 2;
 
-fn fatToSector(buf: [*c]u8) void {
+fn fatToSector(buf: [*]u8) void {
     for (fat, 0..) |v, i| {
         const at = (i + 2) * 4;
         buf[at] = @truncate(v);
@@ -76,7 +76,7 @@ fn fatToSector(buf: [*c]u8) void {
     }
 }
 
-fn fatFromSector(buf: [*c]u8) void {
+fn fatFromSector(buf: [*]u8) void {
     for (0..fat.len) |i| {
         const at = (i + 2) * 4;
         fat[i] = @as(u32, buf[at]) | (@as(u32, buf[at + 1]) << 8) |
@@ -84,7 +84,7 @@ fn fatFromSector(buf: [*c]u8) void {
     }
 }
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (read_err != 0) return read_err;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
@@ -180,13 +180,13 @@ fn laySt(at: usize, sfn11: *const [11]u8, attr: u8, first_cluster: u32) void {
     disk[0][base + 27] = @truncate(first_cluster >> 8);
 }
 
-fn priv_path_to_83(path: [*c]const u8, out11: [*c]u8) callconv(.c) u8 {
+fn priv_path_to_83(path: ?[*:0]const u8, out11: ?[*]u8) callconv(.c) u8 {
     _ = path;
     _ = out11;
     return 0;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (write_fail_lba == lba) return err_io;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
@@ -495,7 +495,7 @@ test "rmdir dispatch: idle mount and exFAT routing" {
     try std.testing.expectEqual(@as(usize, 0), fat_writes);
 }
 
-fn priv_lfn_alias_basis(leaf: [*c]const u16, n: u32, tail: u32, out11: [*c]u8) callconv(.c) void {
+fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

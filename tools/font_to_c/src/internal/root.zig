@@ -76,7 +76,7 @@ pub fn renderZig(
     try writer.writeAll(");\n");
     try writer.writeAll("pub const len: u32 = @intCast(data.len);\n");
     try writer.print("pub export const {s}: [data.len]u8 = data.*;\n", .{symbol});
-    try writer.print("pub export const {s}_len: c_uint = len;\n", .{symbol});
+    try writer.print("pub export const {s}_len: u32 = len;\n", .{symbol});
 
     return text.toOwnedSlice();
 }

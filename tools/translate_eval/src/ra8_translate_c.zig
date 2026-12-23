@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! C23 ABI extern bindings matching `libs/fw_translate/inc/*.h`.
+//! C-ABI extern bindings matching `libs/fw_translate`.
 
 /// `ra8_err_t` value indicating success (`k_ra8_ok`).
 pub const ra8_ok: u16 = 0;
 
-/// Detector constants from `fw_translate_detector.h`.
+/// Detector constants from `libs/fw_translate`.
 pub const det_order_manga_rtl: u8 = 0;
 pub const det_order_webtoon_ttb: u8 = 1;
 pub const det_flag_drop_furigana: u8 = 1 << 0;
@@ -16,7 +16,7 @@ pub const det_def_gap_pct: u16 = 150;
 pub const det_def_furi_pct: u16 = 55;
 pub const det_def_fgap_pct: u16 = 120;
 
-/// OCR / CTC constants matching `fw_translate_ctc.h` and `fw_translate.h`.
+/// OCR / CTC constants matching `libs/fw_translate`.
 pub const ocr_korean: u8 = 1;
 pub const ocr_japanese: u8 = 2;
 pub const ocr_chinese: u8 = 3;
@@ -29,7 +29,7 @@ pub const ctc_score_probs: u8 = 1;
 pub const ctc_flag_none: u8 = 0;
 pub const ctc_default_low_conf_bps: u16 = 7500;
 
-/// SentencePiece `TVOC` constants matching `fw_translate.h`.
+/// SentencePiece `TVOC` constants matching `libs/fw_translate`.
 pub const tok_unigram: u8 = 0;
 pub const tok_piece_normal: u8 = 0;
 pub const tok_piece_unknown: u8 = 1;
@@ -41,7 +41,7 @@ pub const tok_enc_none: u8 = 0x00;
 pub const tok_enc_add_eos: u8 = 0x02;
 pub const tok_id_none: u32 = 0xFFFF_FFFF;
 
-/// Marian `TMNT` constants matching `fw_translate_marian.h`.
+/// Marian `TMNT` constants matching `libs/fw_translate`.
 pub const marian_magic: u32 = 0x544E_4D54;
 pub const marian_version: u16 = 1;
 pub const marian_header_bytes: usize = 84;

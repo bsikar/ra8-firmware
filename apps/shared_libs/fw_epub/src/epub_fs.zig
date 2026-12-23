@@ -26,16 +26,14 @@ const ra8_fs_file_t = fw_fs.File;
 const ra8_fs_mount_t = opaque {};
 const epub_book_t = opaque {};
 
-/// epub_fs.h: `typedef struct { ra8_fs_file_t* file; } epub_stream_fs_ctx_t;`
+/// Stream context wrapping an open `ra8_fs_file_t` handle.
 pub const epub_stream_fs_ctx_t = extern struct { file: ?*ra8_fs_file_t };
 
-/// epub.h: `typedef ra8_err_t (*epub_stream_read_fn)(void* ctx, uint64_t offset,
-/// void* buf, uint32_t len, uint32_t* out_read);`
+/// Stream media read callback signature for EPUB streamed opens.
 pub const epub_stream_read_fn =
     *const fn (?*anyopaque, u64, ?*anyopaque, c_uint, ?*c_uint) callconv(.c) ra8_err_t;
 
-/// epub.h: `typedef struct { epub_stream_read_fn read; void* ctx;
-/// uint64_t size; } epub_stream_media_t;`
+/// Stream media descriptor passed to `epub_open_streamed`.
 const epub_stream_media_t = extern struct {
     read: epub_stream_read_fn,
     ctx: ?*anyopaque,
@@ -54,7 +52,7 @@ const ra8_fs_size = fw_fs.abi.ra8_fs_size;
 extern fn epub_open_streamed(media: ?*epub_stream_media_t, path: ?[*:0]const u8, out_book: ?*epub_book_t) ra8_err_t;
 extern fn epub_close(book: ?*epub_book_t) ra8_err_t;
 
-/// epub_fs_internal.h: `priv_epub_fs_stream_read` -- the media read callback
+/// Media read callback (`priv_epub_fs_stream_read`)
 /// the bridge hands to `epub_open_streamed()`. Seek+read on demand; the file
 /// stays open for the book's lifetime.
 pub export fn priv_epub_fs_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: c_uint, out_read: ?*c_uint) callconv(.c) ra8_err_t {

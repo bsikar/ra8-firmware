@@ -27,7 +27,18 @@ pub const Cfg = extern struct {
 extern const g_i2c_tag: [*:0]const u8;
 extern var s_i2c_state: [cfg.channel_count]State;
 /// Exported by i2c_clock.zig (RA8FW-695).
-extern fn priv_ra8_i2c_internal_bitrate(bus_hz: u32, pclkb_hz: u32, out_cks: ?*u8, out_brh: ?*u8, out_brl: ?*u8) u16;
+const i2c_br = @import("internal/i2c_bitrate.zig");
+extern fn priv_ra8_i2c_internal_clk_invalid(bus_hz: u32, pclkb_hz: u32) bool;
+fn priv_ra8_i2c_internal_bitrate(bus_hz: u32, pclkb_hz: u32, out_cks: ?*u8, out_brh: ?*u8, out_brl: ?*u8) u16 {
+    const cks = out_cks orelse return common.k_ra8_err_null_ptr;
+    const brh = out_brh orelse return common.k_ra8_err_null_ptr;
+    if (priv_ra8_i2c_internal_clk_invalid(bus_hz, pclkb_hz)) return common.k_ra8_err_invalid_arg;
+    const r = i2c_br.solve(bus_hz, pclkb_hz);
+    cks.* = r.cks;
+    brh.* = r.brh;
+    if (out_brl) |brl| brl.* = r.brl;
+    return common.k_ra8_ok;
+}
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 

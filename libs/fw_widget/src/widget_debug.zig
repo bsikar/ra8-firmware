@@ -130,7 +130,7 @@ fn find(widget: *SnapshotWidget) ?usize {
 }
 
 /// Register or replace the stable name, kind, and initial state for a widget.
-pub export fn fw_widget_debug_register(
+pub fn fw_widget_debug_register(
     widget: ?*SnapshotWidget,
     name: ?[*:0]const u8,
     kind: ?[*:0]const u8,
@@ -163,7 +163,7 @@ pub export fn fw_widget_debug_register(
 
 /// Replace a registered widget's current readable state (for example,
 /// `pressed` or `checked`) before its next compose snapshot.
-pub export fn fw_widget_debug_set_state(
+pub fn fw_widget_debug_set_state(
     widget: ?*SnapshotWidget,
     state: ?[*:0]const u8,
 ) callconv(.c) u16 {
@@ -175,7 +175,7 @@ pub export fn fw_widget_debug_set_state(
 }
 
 /// Forget one widget identity, preserving registration order for the rest.
-pub export fn fw_widget_debug_unregister(widget: ?*SnapshotWidget) callconv(.c) u16 {
+pub fn fw_widget_debug_unregister(widget: ?*SnapshotWidget) callconv(.c) u16 {
     const instance = widget orelse return err.null_ptr;
     const index = find(instance) orelse return err.invalid_arg;
     for (index..registered_count - 1) |move| {

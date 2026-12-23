@@ -28,13 +28,13 @@ var console_sink: stream.UartState = .{};
 /// with `not_supported` when the app did not link `ra8_io` and so has no sink
 /// to bind. See `hal.ra8_io_stream_uart_init` for why that is a runtime
 /// refusal rather than a link error.
-pub fn bind(out: ?*IoStream) u32 {
+pub fn bind(out: ?*IoStream) u16 {
     return bindThrough(hal.ra8_io_stream_uart_init, out);
 }
 
 /// `bind` with the sink passed in, so the absent-sink refusal is testable
 /// without a second link.
-pub fn bindThrough(sink: ?*const hal.UartStreamInit, out: ?*IoStream) u32 {
+pub fn bindThrough(sink: ?*const hal.UartStreamInit, out: ?*IoStream) u16 {
     const dst = out orelse return Err.null_ptr;
     const init = sink orelse return Err.not_supported;
     if (!hal.priv_ra8_board_uart_console_is_up()) return Err.not_initialized;

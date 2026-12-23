@@ -15,14 +15,14 @@ const k_c6_ble_hex_digits: usize = 8;
 const k_c6_ble_text_max: usize = 32;
 const k_ra8_ble_addr_bytes: usize = 6;
 
-pub export fn c6_ble_puts(text: ?[*:0]const u8) callconv(.c) void {
+pub fn c6_ble_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;
     var len: usize = 0;
     while (len < k_c6_ble_str_max and t[len] != 0) : (len += 1) {}
     _ = board.console.write(t[0..len]);
 }
 
-pub export fn c6_ble_put_u32(value: u32) callconv(.c) void {
+pub fn c6_ble_put_u32(value: u32) callconv(.c) void {
     var digits: [k_c6_ble_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -39,7 +39,7 @@ pub export fn c6_ble_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub export fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
     if (digits == 0 or digits > k_c6_ble_hex_digits) return;
     var out: [k_c6_ble_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
@@ -50,7 +50,7 @@ pub export fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub export fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
+pub fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     const t = text orelse return;
     if (len == 0) return;
     var out: [k_c6_ble_text_max]u8 = @splat(0);
@@ -62,7 +62,7 @@ pub export fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void 
     _ = board.console.write(out[0..capped]);
 }
 
-pub export fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
+pub fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
     const addr = bd_addr orelse return;
     for (0..k_ra8_ble_addr_bytes) |i| {
         if (i != 0) c6_ble_puts(":");
@@ -70,7 +70,7 @@ pub export fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {
     }
 }
 
-pub export fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_ble_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     c6_ble_puts("c6_ble: EK-RA8D2 <-> ESP32-C6 BLE HCI over fw_c6link\r\n");
     c6_ble_puts("c6_ble: cpuclk0_hz=");
     c6_ble_put_u32(cpuclk_hz);

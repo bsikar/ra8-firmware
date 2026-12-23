@@ -211,13 +211,13 @@ fn tryRecord(cfg: *const Config, out_result: *Result) bool {
 
 /// `fw_epd_cal_vcom_in_range`: the single decision every source's value
 /// passes through.
-pub export fn fw_epd_cal_vcom_in_range(mv: u16, limits: ?*const Limits) callconv(.c) bool {
+pub fn fw_epd_cal_vcom_in_range(mv: u16, limits: ?*const Limits) callconv(.c) bool {
     const window = limits orelse return false;
     return implementation.vcomInRange(mv, window.*);
 }
 
 /// `fw_epd_cal_serialize`: pack a record, CRC trailer included.
-pub export fn fw_epd_cal_serialize(
+pub fn fw_epd_cal_serialize(
     rec: ?*const Record,
     dst: ?[*]u8,
     dst_size: usize,
@@ -242,7 +242,7 @@ pub export fn fw_epd_cal_serialize(
 }
 
 /// `fw_epd_cal_deserialize`: decode and validate a serialised record.
-pub export fn fw_epd_cal_deserialize(
+pub fn fw_epd_cal_deserialize(
     src: ?[*]const u8,
     src_size: usize,
     out_rec: ?*Record,
@@ -357,7 +357,7 @@ pub export fn fw_epd_cal_apply(cfg: ?*const Config, result: ?*const Result) call
 }
 
 /// `fw_epd_cal_provision`: make an operator-supplied VCOM durable.
-pub export fn fw_epd_cal_provision(cfg: ?*const Config, vcom_mv: u16) callconv(.c) RawErr {
+pub fn fw_epd_cal_provision(cfg: ?*const Config, vcom_mv: u16) callconv(.c) RawErr {
     const config = cfg orelse {
         ra8_log_emit_error(tag, "provision: cfg null");
         return err(.null_ptr);

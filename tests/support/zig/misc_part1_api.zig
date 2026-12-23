@@ -865,171 +865,51 @@ pub const ra8_board_touch_cfg_t = extern struct {
     irq_pin: u8 = 0,
 };
 
-pub inline fn ra8_board_get_info(out: [*c]ra8_board_info_t) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]ra8_board_info_t) callconv(.c) u32, .{ .name = "ra8_board_get_info" });
-    return @intCast(f(out));
-}
-pub inline fn ra8_board_led_init(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_init" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_on(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_on" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_off(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_off" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_toggle(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_toggle" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_pin(led: ra8_board_led_id_t, out_pin: [*c]ra8_port_pin_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t, out_pin: [*c]ra8_port_pin_t) callconv(.c) u32, .{ .name = "ra8_board_led_pin" });
-    return @intCast(f(led, out_pin));
-}
-pub inline fn ra8_board_sw_init(sw: ra8_board_sw_id_t) ra8_err_t {
-    const f = @extern(*const fn (sw: ra8_board_sw_id_t) callconv(.c) u32, .{ .name = "ra8_board_sw_init" });
-    return @intCast(f(sw));
-}
-pub inline fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: [*c]ra8_board_sw_state_t) ra8_err_t {
-    const f = @extern(*const fn (sw: ra8_board_sw_id_t, out_pressed: [*c]ra8_board_sw_state_t) callconv(.c) u32, .{ .name = "ra8_board_sw_read" });
-    return @intCast(f(sw, out_pressed));
-}
+pub extern fn ra8_board_get_info(out: [*c]ra8_board_info_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_on(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_off(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_pin(led: ra8_board_led_id_t, out_pin: [*c]ra8_port_pin_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_sw_init(sw: ra8_board_sw_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: [*c]ra8_board_sw_state_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_board_sw_attach_irq(sw: ra8_board_sw_id_t, cb: ra8_board_sw_irq_cb_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
-pub inline fn ra8_board_sw_pin(sw: ra8_board_sw_id_t, out_pin: [*c]ra8_port_pin_t) ra8_err_t {
-    const f = @extern(*const fn (sw: ra8_board_sw_id_t, out_pin: [*c]ra8_port_pin_t) callconv(.c) u32, .{ .name = "ra8_board_sw_pin" });
-    return @intCast(f(sw, out_pin));
-}
-pub inline fn ra8_board_glcdc_init(fmt: ra8_board_glcdc_fmt_t) ra8_err_t {
-    const f = @extern(*const fn (fmt: ra8_board_glcdc_fmt_t) callconv(.c) u32, .{ .name = "ra8_board_glcdc_init" });
-    return @intCast(f(fmt));
-}
-pub inline fn ra8_board_lcd_panel_power_on() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_lcd_panel_power_on" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_backlight_set(on: bool) ra8_err_t {
-    const f = @extern(*const fn (on: bool) callconv(.c) u32, .{ .name = "ra8_board_backlight_set" });
-    return @intCast(f(on));
-}
+pub extern fn ra8_board_sw_pin(sw: ra8_board_sw_id_t, out_pin: [*c]ra8_port_pin_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_glcdc_init(fmt: ra8_board_glcdc_fmt_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_lcd_panel_power_on() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_backlight_set(on: bool) callconv(.c) ra8_err_t;
 pub extern fn ra8_board_backlight_init(initial_on: bool) callconv(.c) ra8_err_t;
 pub extern fn ra8_board_backlight_caps(out_caps: [*c]ra8_board_backlight_caps_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_board_backlight_set_brightness(percent: u8) callconv(.c) ra8_err_t;
-pub inline fn ra8_board_audio_init(sample_rate_hz: u32, bit_depth: u8, channels: u8) ra8_err_t {
-    const f = @extern(*const fn (sample_rate_hz: u32, bit_depth: u8, channels: u8) callconv(.c) u32, .{ .name = "ra8_board_audio_init" });
-    return @intCast(f(sample_rate_hz, bit_depth, channels));
-}
-pub inline fn ra8_board_audio_play_sample_block(buf: [*c]const i16, len: u32) ra8_err_t {
-    const f = @extern(*const fn (buf: [*c]const i16, len: u32) callconv(.c) u32, .{ .name = "ra8_board_audio_play_sample_block" });
-    return @intCast(f(buf, len));
-}
-pub inline fn ra8_board_arduino_pin_init(pin: ra8_board_arduino_pin_t, mode: ra8_board_arduino_mode_t) ra8_err_t {
-    const f = @extern(*const fn (pin: ra8_board_arduino_pin_t, mode: ra8_board_arduino_mode_t) callconv(.c) u32, .{ .name = "ra8_board_arduino_pin_init" });
-    return @intCast(f(pin, mode));
-}
-pub inline fn ra8_board_arduino_gpio_write(pin: ra8_board_arduino_pin_t, level: ra8_level_t) ra8_err_t {
-    const f = @extern(*const fn (pin: ra8_board_arduino_pin_t, level: ra8_level_t) callconv(.c) u32, .{ .name = "ra8_board_arduino_gpio_write" });
-    return @intCast(f(pin, level));
-}
-pub inline fn ra8_board_arduino_gpio_read(pin: ra8_board_arduino_pin_t, out_level: [*c]ra8_level_t) ra8_err_t {
-    const f = @extern(*const fn (pin: ra8_board_arduino_pin_t, out_level: [*c]ra8_level_t) callconv(.c) u32, .{ .name = "ra8_board_arduino_gpio_read" });
-    return @intCast(f(pin, out_level));
-}
-pub inline fn ra8_board_sdhi_pins_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_sdhi_pins_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_xspi_pins_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_xspi_pins_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_mipi_dsi_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_mipi_dsi_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
-    const f = @extern(*const fn (baud: u32) callconv(.c) u32, .{ .name = "ra8_board_uart_console_init" });
-    return @intCast(f(baud));
-}
-pub inline fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) ra8_err_t {
-    const f = @extern(*const fn (data: [*c]const u8, len: usize) callconv(.c) u32, .{ .name = "ra8_board_uart_console_write" });
-    return @intCast(f(data, len));
-}
-pub inline fn ra8_board_uart_console_read(out: [*c]u8, cap: usize, out_len: [*c]usize) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]u8, cap: usize, out_len: [*c]usize) callconv(.c) u32, .{ .name = "ra8_board_uart_console_read" });
-    return @intCast(f(out, cap, out_len));
-}
-pub inline fn ra8_board_uart_console_flush() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_uart_console_flush" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_ethernet_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_ethernet_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_clocks_init(out_rates: [*c]ra8_board_clock_rates_t) ra8_err_t {
-    const f = @extern(*const fn (out_rates: [*c]ra8_board_clock_rates_t) callconv(.c) u32, .{ .name = "ra8_board_clocks_init" });
-    return @intCast(f(out_rates));
-}
-pub inline fn ra8_board_io_expander_apply_sw4(output_byte: u8) ra8_err_t {
-    const f = @extern(*const fn (output_byte: u8) callconv(.c) u32, .{ .name = "ra8_board_io_expander_apply_sw4" });
-    return @intCast(f(output_byte));
-}
-pub inline fn ra8_board_io_expander_set_usbhs_device_mode() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_io_expander_set_usbhs_device_mode" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_usbhs_device_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_usbhs_device_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_usbhs_host_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_usbhs_host_init" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_usb_port_init(port: ra8_board_usb_port_t, role: ra8_board_usb_role_t) ra8_err_t {
-    const f = @extern(*const fn (port: ra8_board_usb_port_t, role: ra8_board_usb_role_t) callconv(.c) u32, .{ .name = "ra8_board_usb_port_init" });
-    return @intCast(f(port, role));
-}
-pub inline fn ra8_board_bringup(cfg: [*c]const ra8_board_bringup_cfg_t, out: [*c]ra8_board_bringup_out_t) ra8_err_t {
-    const f = @extern(*const fn (cfg: [*c]const ra8_board_bringup_cfg_t, out: [*c]ra8_board_bringup_out_t) callconv(.c) u32, .{ .name = "ra8_board_bringup" });
-    return @intCast(f(cfg, out));
-}
-pub inline fn ra8_board_shared_ram(out: [*c]ra8_board_shared_ram_t) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]ra8_board_shared_ram_t) callconv(.c) u32, .{ .name = "ra8_board_shared_ram" });
-    return @intCast(f(out));
-}
-pub inline fn ra8_board_camera_xclk_start(frequency_hz: u32) ra8_err_t {
-    const f = @extern(*const fn (frequency_hz: u32) callconv(.c) u32, .{ .name = "ra8_board_camera_xclk_start" });
-    return @intCast(f(frequency_hz));
-}
-pub inline fn ra8_board_camera_select_parallel() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_camera_select_parallel" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_camera_route_parallel_pins() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_camera_route_parallel_pins" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_camera_reset() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_camera_reset" });
-    return @intCast(f());
-}
+pub extern fn ra8_board_audio_init(sample_rate_hz: u32, bit_depth: u8, channels: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_audio_play_sample_block(buf: [*c]const i16, len: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_arduino_pin_init(pin: ra8_board_arduino_pin_t, mode: ra8_board_arduino_mode_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_arduino_gpio_write(pin: ra8_board_arduino_pin_t, level: ra8_level_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_arduino_gpio_read(pin: ra8_board_arduino_pin_t, out_level: [*c]ra8_level_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_sdhi_pins_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_xspi_pins_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_mipi_dsi_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_read(out: [*c]u8, cap: usize, out_len: [*c]usize) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_flush() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_clocks_init(out_rates: [*c]ra8_board_clock_rates_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_io_expander_apply_sw4(output_byte: u8) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_io_expander_set_usbhs_device_mode() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_usbhs_device_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_usbhs_host_init() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_usb_port_init(port: ra8_board_usb_port_t, role: ra8_board_usb_role_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_bringup(cfg: [*c]const ra8_board_bringup_cfg_t, out: [*c]ra8_board_bringup_out_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_shared_ram(out: [*c]ra8_board_shared_ram_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_camera_select_parallel() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_camera_route_parallel_pins() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_camera_reset() callconv(.c) ra8_err_t;
 pub extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
-pub inline fn ra8_board_camera_i2c_ops(out: [*c]ra8_i2c_bus_ops_t) ra8_err_t {
-    const f = @extern(*const fn (out: [*c]ra8_i2c_bus_ops_t) callconv(.c) u32, .{ .name = "ra8_board_camera_i2c_ops" });
-    return @intCast(f(out));
-}
-pub inline fn ra8_board_camera_get_ceu_config(mode: ra8_board_camera_mode_t, frame_bytes_max: u32, out_config: [*c]ra8_board_camera_ceu_config_t) ra8_err_t {
-    const f = @extern(*const fn (mode: ra8_board_camera_mode_t, frame_bytes_max: u32, out_config: [*c]ra8_board_camera_ceu_config_t) callconv(.c) u32, .{ .name = "ra8_board_camera_get_ceu_config" });
-    return @intCast(f(mode, frame_bytes_max, out_config));
-}
-pub inline fn ra8_board_touch_open(cfg: [*c]const ra8_board_touch_cfg_t) ra8_err_t {
-    const f = @extern(*const fn (cfg: [*c]const ra8_board_touch_cfg_t) callconv(.c) u32, .{ .name = "ra8_board_touch_open" });
-    return @intCast(f(cfg));
-}
+pub extern fn ra8_board_camera_i2c_ops(out: [*c]ra8_i2c_bus_ops_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_camera_get_ceu_config(mode: ra8_board_camera_mode_t, frame_bytes_max: u32, out_config: [*c]ra8_board_camera_ceu_config_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_touch_open(cfg: [*c]const ra8_board_touch_cfg_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_touch_close() callconv(.c) ra8_err_t;
 
 // ---- fw_if_clock.h / ra8_board_ek_ra8d2_clock_profile.h --------------------

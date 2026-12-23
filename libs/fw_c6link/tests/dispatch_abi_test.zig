@@ -41,16 +41,16 @@ export fn priv_c6link_emit(link: *c.fw_c6link_t, ev: *const c.fw_c6link_event_t)
     seen.emitted_kind = ev.kind;
 }
 
-fn receive(ctx: ?*anyopaque, payload: [*c]const u8, len: u16) callconv(.c) void {
+fn receive(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) void {
     seen.eth_ctx = ctx;
     seen.eth_len = len;
-    seen.eth_first = payload[0];
+    seen.eth_first = payload.?[0];
 }
 
-fn receiveHci(ctx: ?*anyopaque, payload: [*c]const u8, len: u16) callconv(.c) void {
+fn receiveHci(ctx: ?*anyopaque, payload: ?[*]const u8, len: u16) callconv(.c) void {
     seen.hci_ctx = ctx;
     seen.hci_len = len;
-    seen.hci_first = payload[0];
+    seen.hci_first = payload.?[0];
 }
 
 fn newLink() c.fw_c6link_t {

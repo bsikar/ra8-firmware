@@ -57,8 +57,8 @@ var start_tick: u32 = 0;
 
 var ctx_token: u8 = 0;
 
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
+extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+extern fn ra8_board_uart_console_flush() u16;
 fn noopSleep(_: u32) void {}
 fn zeroTicks() u32 {
     return 0;

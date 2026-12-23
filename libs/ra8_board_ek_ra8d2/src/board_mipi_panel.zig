@@ -7,6 +7,6 @@
 
 const mipi_panel = @import("internal/mipi_panel.zig");
 
-export fn ra8_board_mipi_dsi_init() u32 {
+export fn ra8_board_mipi_dsi_init() u16 {
     return mipi_panel.init();
 }

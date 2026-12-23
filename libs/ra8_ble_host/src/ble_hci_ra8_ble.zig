@@ -209,7 +209,7 @@ pub export fn ble_transport_to_ll_acl_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i3
 }
 
 /// Accept and free ISO mbuf chains until BLE Audio ISO is supported.
-pub export fn ble_transport_to_ll_iso_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i32 {
+pub fn ble_transport_to_ll_iso_impl(om_opt: ?*abi.OsMbuf) callconv(.c) i32 {
     if (om_opt) |om| {
         _ = os_mbuf_free_chain(om);
     }

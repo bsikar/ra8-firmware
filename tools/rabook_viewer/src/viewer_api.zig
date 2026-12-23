@@ -94,7 +94,7 @@ pub extern fn fw_gfx_clear(color: u32) callconv(.c) ra8_err_t;
 
 // ---- fw_fonts --------------------------------------------------------------
 pub extern const g_ra8_font_literata_latin1: u8;
-pub extern const g_ra8_font_literata_latin1_len: c_uint;
+pub extern const g_ra8_font_literata_latin1_len: u32;
 
 // ---- fw_jof & fw_longstrip -------------------------------------------------
 pub const jof_info_t = fw_jof.Info;
@@ -399,33 +399,33 @@ pub const reflow_t = extern struct {
 };
 
 const raw_reflow = struct {
-    extern fn reflow_init(vw: u16, vh: u16, font_data: ?[*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: ?*reflow_t) callconv(.c) c_int;
-    extern fn reflow_close(engine: ?*reflow_t) callconv(.c) c_int;
-    extern fn reflow_layout_chapter(engine: ?*reflow_t, xhtml_buf: ?[*]const u8, xhtml_len: usize, out_total_pages: ?*u32) callconv(.c) c_int;
-    extern fn reflow_render_page(engine: ?*const reflow_t, page_idx: u32, framebuffer: ?*anyopaque) callconv(.c) c_int;
-    extern fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int;
-    extern fn ra8_img_decode_blit(arena: ?*ra8_img_arena_t, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) c_int;
+    extern fn reflow_init(vw: u16, vh: u16, font_data: ?[*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: ?*reflow_t) callconv(.c) i32;
+    extern fn reflow_close(engine: ?*reflow_t) callconv(.c) i32;
+    extern fn reflow_layout_chapter(engine: ?*reflow_t, xhtml_buf: ?[*]const u8, xhtml_len: usize, out_total_pages: ?*u32) callconv(.c) i32;
+    extern fn reflow_render_page(engine: ?*const reflow_t, page_idx: u32, framebuffer: ?*anyopaque) callconv(.c) i32;
+    extern fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) callconv(.c) i32;
+    extern fn ra8_img_decode_blit(arena: ?*ra8_img_arena_t, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) callconv(.c) i32;
 };
-inline fn errFromCInt(rc: c_int) ra8_err_t {
+inline fn errFromI32(rc: i32) ra8_err_t {
     return if (rc < 0) k_ra8_fail else @truncate(@as(u32, @bitCast(rc)));
 }
 pub inline fn reflow_init(vw: u16, vh: u16, font_data: ?[*]const u8, font_len: usize, font_px: u16, body_color: u32, link_color: u32, out_engine: ?*reflow_t) ra8_err_t {
-    return errFromCInt(raw_reflow.reflow_init(vw, vh, font_data, font_len, font_px, body_color, link_color, out_engine));
+    return errFromI32(raw_reflow.reflow_init(vw, vh, font_data, font_len, font_px, body_color, link_color, out_engine));
 }
 pub inline fn reflow_close(engine: ?*reflow_t) ra8_err_t {
-    return errFromCInt(raw_reflow.reflow_close(engine));
+    return errFromI32(raw_reflow.reflow_close(engine));
 }
 pub inline fn reflow_layout_chapter(engine: ?*reflow_t, xhtml_buf: ?[*]const u8, xhtml_len: usize, out_total_pages: ?*u32) ra8_err_t {
-    return errFromCInt(raw_reflow.reflow_layout_chapter(engine, xhtml_buf, xhtml_len, out_total_pages));
+    return errFromI32(raw_reflow.reflow_layout_chapter(engine, xhtml_buf, xhtml_len, out_total_pages));
 }
 pub inline fn reflow_render_page(engine: ?*const reflow_t, page_idx: u32, framebuffer: ?*anyopaque) ra8_err_t {
-    return errFromCInt(raw_reflow.reflow_render_page(engine, page_idx, framebuffer));
+    return errFromI32(raw_reflow.reflow_render_page(engine, page_idx, framebuffer));
 }
 pub inline fn ra8_img_probe_size(bytes: ?[*]const u8, len: usize, out_w: ?*i32, out_h: ?*i32) ra8_err_t {
-    return errFromCInt(raw_reflow.ra8_img_probe_size(bytes, len, out_w, out_h));
+    return errFromI32(raw_reflow.ra8_img_probe_size(bytes, len, out_w, out_h));
 }
 pub inline fn ra8_img_decode_blit(arena: ?*ra8_img_arena_t, bytes: ?[*]const u8, len: usize, dst_x: i32, dst_y: i32, box_w: i32, box_h: i32, out_w: ?*i32, out_h: ?*i32) ra8_err_t {
-    return errFromCInt(raw_reflow.ra8_img_decode_blit(arena, bytes, len, dst_x, dst_y, box_w, box_h, out_w, out_h));
+    return errFromI32(raw_reflow.ra8_img_decode_blit(arena, bytes, len, dst_x, dst_y, box_w, box_h, out_w, out_h));
 }
 
 // ---- tinfl / tdefl (fw_deflate) --------------------------------------------
@@ -601,54 +601,58 @@ pub const ra8_viewer_view_requirements_t = extern struct {
     layout_version: u32 = 0,
 };
 
-// Cross-unit viewer functions
-pub extern fn ra8_viewer_classify_path(path: ?[*:0]const u8) callconv(.c) ra8_viewer_format_t;
-pub extern fn ra8_viewer_reader_requirements_source(format: ra8_viewer_format_t, source: ?*const fw_fmt_source_t, out: ?*ra8_viewer_reader_requirements_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_reader_requirements(path: ?[*:0]const u8, out: ?*ra8_viewer_reader_requirements_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_reader_bind(out: ?*?*ra8_viewer_reader_t, workspace: ?*anyopaque, workspace_bytes: usize, requirements: ?*const ra8_viewer_reader_requirements_t, report: ?*ra8_viewer_workspace_report_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_open_source(reader: ?*ra8_viewer_reader_t, format: ra8_viewer_format_t, source: ?*const fw_fmt_source_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_open(reader: ?*ra8_viewer_reader_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_page_count(reader: ?*const ra8_viewer_reader_t) callconv(.c) u32;
-pub extern fn ra8_viewer_book_metadata(reader: ?*const ra8_viewer_reader_t, out: ?*ra8_viewer_book_metadata_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_render_page(reader: ?*ra8_viewer_reader_t, page: u32) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_page_container(reader: ?*ra8_viewer_reader_t, page: u32, out: ?*fw_imgdec_name_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_tile_count(reader: ?*const ra8_viewer_reader_t) callconv(.c) u32;
-pub extern fn ra8_viewer_tile_requirements(reader: ?*const ra8_viewer_reader_t, index: u32, out_bytes: ?*usize, out_alignment: ?*usize) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_render_tile565(reader: ?*ra8_viewer_reader_t, index: u32, workspace: ?*anyopaque, workspace_bytes: usize, width: ?*u32, height: ?*u32, out_pixels: ?*?[*]u16, report: ?*ra8_viewer_workspace_report_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_dump_ppm(reader: ?*const ra8_viewer_reader_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_write_ppm565(px: ?[*]const u16, w: u32, h: u32, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_close(reader: ?*ra8_viewer_reader_t) callconv(.c) void;
+// Portable viewer modules (re-exported directly without C-ABI symbol exports)
+const reader_mod = @import("ra8_viewer_reader.zig");
+const comic_mod = @import("ra8_viewer_comic.zig");
+const jof_mod = @import("ra8_viewer_jof.zig");
+const reflow_mod = @import("ra8_viewer_reflow.zig");
+const output_mod = @import("ra8_viewer_output.zig");
+const view_stub_mod = @import("ra8_viewer_view_stub.zig");
 
-pub extern fn ra8_viewer_view_requirements(reader: ?*const ra8_viewer_reader_t, out: ?*ra8_viewer_view_requirements_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_view_open(out: ?*?*ra8_viewer_view_t, reader: ?*ra8_viewer_reader_t, title: ?[*:0]const u8, workspace: ?*anyopaque, workspace_bytes: usize, requirements: ?*const ra8_viewer_view_requirements_t, report: ?*ra8_viewer_workspace_report_t) callconv(.c) ra8_err_t;
-pub extern fn ra8_viewer_view_pump(view: ?*ra8_viewer_view_t) callconv(.c) bool;
-pub extern fn ra8_viewer_view_close(view: ?*ra8_viewer_view_t) callconv(.c) void;
+pub const ra8_viewer_classify_path = reader_mod.ra8_viewer_classify_path;
+pub const ra8_viewer_reader_requirements_source = reader_mod.ra8_viewer_reader_requirements_source;
+pub const ra8_viewer_reader_bind = reader_mod.ra8_viewer_reader_bind;
+pub const ra8_viewer_open_source = reader_mod.ra8_viewer_open_source;
+pub const ra8_viewer_page_count = reader_mod.ra8_viewer_page_count;
+pub const ra8_viewer_book_metadata = reader_mod.ra8_viewer_book_metadata;
+pub const ra8_viewer_render_page = reader_mod.ra8_viewer_render_page;
+pub const ra8_viewer_page_container = reader_mod.ra8_viewer_page_container;
+pub const ra8_viewer_tile_count = reader_mod.ra8_viewer_tile_count;
+pub const ra8_viewer_tile_size = reader_mod.ra8_viewer_tile_size;
+pub const ra8_viewer_tile_requirements = reader_mod.ra8_viewer_tile_requirements;
+pub const ra8_viewer_render_tile565 = reader_mod.ra8_viewer_render_tile565;
+pub const ra8_viewer_close = reader_mod.ra8_viewer_close;
 
-pub extern fn priv_viewer_pread(ctx: ?*anyopaque, offset: u64, buffer: ?[*]u8, length: usize, out_read: ?*usize) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_engine_matches(reader: ?*const ra8_viewer_reader_t, format: ra8_viewer_format_t) callconv(.c) bool;
-pub extern fn priv_viewer_open_bound_source(reader: ?*ra8_viewer_reader_t, format: ra8_viewer_format_t, source: ?*const fw_fmt_source_t, close_fn: ?viewer_source_close_fn) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_open_jof(reader: ?*ra8_viewer_reader_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_open_comic(reader: ?*ra8_viewer_reader_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_open_reflow(reader: ?*ra8_viewer_reader_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_close_reflow(reader: ?*ra8_viewer_reader_t) callconv(.c) void;
-pub extern fn priv_viewer_render_jof(reader: ?*ra8_viewer_reader_t, page: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_render_comic(reader: ?*ra8_viewer_reader_t, page: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_render_reflow(reader: ?*ra8_viewer_reader_t, page: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_tile_jof(reader: ?*ra8_viewer_reader_t, index: u32, pixels: ?[*]u16, pixel_bytes: usize, width: ?*u32, height: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_tile_comic(reader: ?*ra8_viewer_reader_t, index: u32, pixels: ?[*]u16, pixel_bytes: usize, width: ?*u32, height: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_tile_reflow(reader: ?*ra8_viewer_reader_t, index: u32, pixels: ?[*]u16, pixel_bytes: usize, width: ?*u32, height: ?*u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_reflow_metadata(reader: ?*const ra8_viewer_reader_t, out: ?*ra8_viewer_book_metadata_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_comic_container(reader: ?*ra8_viewer_reader_t, page: u32, out: ?*fw_imgdec_name_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_size_comic_tiles(reader: ?*ra8_viewer_reader_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_size_jof_tiles(reader: ?*ra8_viewer_reader_t, count: u32) callconv(.c) void;
+pub const ra8_viewer_view_requirements = view_stub_mod.ra8_viewer_view_requirements;
+pub const ra8_viewer_view_open = view_stub_mod.ra8_viewer_view_open;
+pub const ra8_viewer_view_pump = view_stub_mod.ra8_viewer_view_pump;
+pub const ra8_viewer_view_close = view_stub_mod.ra8_viewer_view_close;
 
-pub extern fn priv_viewer_output_usage(output: ?*ra8_io_stream_t, executable: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_capacity(output: ?*ra8_io_stream_t, subject: ?[*:0]const u8, required: usize, supplied: usize) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_index_error(output: ?*ra8_io_stream_t, operation: ?[*:0]const u8, index: u32, err_code: ra8_err_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_error(output: ?*ra8_io_stream_t, operation: ?[*:0]const u8, err_code: ra8_err_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_open_error(output: ?*ra8_io_stream_t, path: ?[*:0]const u8, err_code: ra8_err_t) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_opened(output: ?*ra8_io_stream_t, path: ?[*:0]const u8, page_count: u32) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_wrote(output: ?*ra8_io_stream_t, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_tile(output: ?*ra8_io_stream_t, tile: u32, width: u32, height: u32, path: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_container(output: ?*ra8_io_stream_t, page: u32, ext: ?[*:0]const u8, mime: ?[*:0]const u8) callconv(.c) ra8_err_t;
-pub extern fn priv_viewer_output_text(output: ?*ra8_io_stream_t, text: ?[*:0]const u8) callconv(.c) ra8_err_t;
+pub const priv_viewer_pread = reader_mod.priv_viewer_pread;
+pub const priv_viewer_engine_matches = reader_mod.priv_viewer_engine_matches;
+pub const priv_viewer_open_bound_source = reader_mod.priv_viewer_open_bound_source;
+pub const priv_viewer_open_jof = jof_mod.priv_viewer_open_jof;
+pub const priv_viewer_open_comic = comic_mod.priv_viewer_open_comic;
+pub const priv_viewer_open_reflow = reflow_mod.priv_viewer_open_reflow;
+pub const priv_viewer_close_reflow = reflow_mod.priv_viewer_close_reflow;
+pub const priv_viewer_render_jof = jof_mod.priv_viewer_render_jof;
+pub const priv_viewer_render_comic = comic_mod.priv_viewer_render_comic;
+pub const priv_viewer_render_reflow = reflow_mod.priv_viewer_render_reflow;
+pub const priv_viewer_tile_jof = jof_mod.priv_viewer_tile_jof;
+pub const priv_viewer_tile_comic = comic_mod.priv_viewer_tile_comic;
+pub const priv_viewer_tile_reflow = reflow_mod.priv_viewer_tile_reflow;
+pub const priv_viewer_reflow_metadata = reflow_mod.priv_viewer_reflow_metadata;
+pub const priv_viewer_comic_container = comic_mod.priv_viewer_comic_container;
+pub const priv_viewer_size_comic_tiles = comic_mod.priv_viewer_size_comic_tiles;
+pub const priv_viewer_size_jof_tiles = jof_mod.priv_viewer_size_jof_tiles;
+
+pub const priv_viewer_output_usage = output_mod.priv_viewer_output_usage;
+pub const priv_viewer_output_capacity = output_mod.priv_viewer_output_capacity;
+pub const priv_viewer_output_index_error = output_mod.priv_viewer_output_index_error;
+pub const priv_viewer_output_error = output_mod.priv_viewer_output_error;
+pub const priv_viewer_output_open_error = output_mod.priv_viewer_output_open_error;
+pub const priv_viewer_output_opened = output_mod.priv_viewer_output_opened;
+pub const priv_viewer_output_wrote = output_mod.priv_viewer_output_wrote;
+pub const priv_viewer_output_tile = output_mod.priv_viewer_output_tile;
+pub const priv_viewer_output_container = output_mod.priv_viewer_output_container;
+pub const priv_viewer_output_text = output_mod.priv_viewer_output_text;

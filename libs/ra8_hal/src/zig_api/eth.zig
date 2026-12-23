@@ -58,4 +58,7 @@ pub const mfwd = struct {
     pub extern fn ra8_eth_mfwd_route_queue(port: u8, queue_index: u8) callconv(.c) u16;
 };
 
-pub extern fn priv_ra8_rmac_phy_internal_speed_ok(err: u16, reg_value: u16, mask: u16) callconv(.c) bool;
+const rmac_phy_drv_mod = @import("../internal/rmac_phy_drv.zig");
+pub fn priv_ra8_rmac_phy_internal_speed_ok(err: u16, reg_value: u16, mask: u16) callconv(.c) bool {
+    return rmac_phy_drv_mod.speedOk(err, reg_value, mask);
+}

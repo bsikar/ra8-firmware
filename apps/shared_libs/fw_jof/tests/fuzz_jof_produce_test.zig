@@ -26,15 +26,15 @@ var s_input: [k_fuzz_ta_max_input]u8 = undefined;
 var s_pull: FuzzPull = .{ .d = &s_input, .n = 0, .pos = 0 };
 var s_store: jt.jof_memstore_t = std.mem.zeroes(jt.jof_memstore_t);
 
-fn fuzzPull(ctx: ?*anyopaque, buf: [*c]u8, cap: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn fuzzPull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     const p: *FuzzPull = @ptrCast(@alignCast(ctx.?));
     const left: usize = p.n - p.pos;
     const take: usize = @min(cap, left);
     if (take > 0) {
-        @memcpy(buf[0..take], p.d[p.pos..][0..take]);
+        @memcpy(buf.?[0..take], p.d[p.pos..][0..take]);
     }
     p.pos += take;
-    got.* = take;
+    got.?.* = take;
     return jt.k_ra8_ok;
 }
 

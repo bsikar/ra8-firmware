@@ -26,7 +26,7 @@ fn auditReadExact(
     pread: jof_types.jof_pread_fn,
     ctx: ?*anyopaque,
     offset: u64,
-    buf: [*c]u8,
+    buf: [*]u8,
     len: usize,
 ) callconv(.c) jof_types.ra8_err_t {
     var got: usize = 0;
@@ -114,7 +114,7 @@ pub export fn jof_audit_requirements(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
     total_size: u64,
-    out: [*c]jof_types.jof_audit_requirements_t,
+    out: ?*jof_types.jof_audit_requirements_t,
 ) callconv(.c) jof_types.ra8_err_t {
     if (pread == null) {
         return jof_types.k_ra8_err_null_ptr;
@@ -145,7 +145,7 @@ pub export fn jof_audit_requirements(
             return jof_types.k_ra8_err_invalid_size;
         }
     }
-    out.* = candidate;
+    out.?.* = candidate;
     return jof_types.k_ra8_ok;
 }
 
@@ -187,31 +187,29 @@ fn auditCheckWorkspaceSpans(
 /// Validate caller workspace against parsed requirements: every mandatory
 /// pointer present, every capacity exact-or-larger. Ports internal_check_workspace.
 fn auditCheckWorkspace(
-    ws: [*c]jof_types.jof_audit_workspace_t,
+    ws: ?*jof_types.jof_audit_workspace_t,
     need: *const jof_types.jof_audit_requirements_t,
-    out: [*c]jof_types.jof_audit_result_t,
+    out: ?*jof_types.jof_audit_result_t,
 ) callconv(.c) jof_types.ra8_err_t {
-    if (ws == null) {
+    const w = ws orelse return jof_types.k_ra8_err_null_ptr;
+    if (w.records == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
-    if (ws.*.records == null) {
-        return jof_types.k_ra8_err_null_ptr;
-    }
-    if (ws.*.tile == null) {
+    if (w.tile == null) {
         return jof_types.k_ra8_err_null_ptr;
     }
     if (need.*.scratch_bytes != 0) {
-        if (ws.*.scratch == null) {
+        if (w.scratch == null) {
             return jof_types.k_ra8_err_null_ptr;
         }
     }
-    if (ws.*.record_cap < need.*.record_count) {
+    if (w.record_cap < need.*.record_count) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    if (ws.*.tile_cap < need.*.tile_bytes) {
+    if (w.tile_cap < need.*.tile_bytes) {
         return jof_types.k_ra8_err_invalid_size;
     }
-    if (ws.*.scratch_cap < need.*.scratch_bytes) {
+    if (w.scratch_cap < need.*.scratch_bytes) {
         return jof_types.k_ra8_err_invalid_size;
     }
     const record_bytes: usize = @as(usize, need.*.record_count) * @sizeOf(jof_types.jof_audit_record_t);
@@ -220,14 +218,14 @@ fn auditCheckWorkspace(
             return jof_types.k_ra8_err_invalid_size;
         }
     }
-    return auditCheckWorkspaceSpans(ws, need, out, record_bytes);
+    return auditCheckWorkspaceSpans(w, need, out.?, record_bytes);
 }
 
 /// Count earlier records matching one non-uniform tile fingerprint. Uniform
 /// tiles are excluded so common blank regions do not inflate duplicate
 /// diagnostics; matching hashes are evidence only. Ports internal_duplicate_count.
 fn auditDuplicateCount(
-    records: [*c]const jof_types.jof_audit_record_t,
+    records: [*]const jof_types.jof_audit_record_t,
     count: u32,
     item: *const jof_types.jof_audit_record_t,
 ) u32 {
@@ -271,7 +269,7 @@ fn auditTile(context: *AuditContext, index_number: u32) callconv(.c) jof_types.r
     if (rc != jof_types.k_ra8_ok) {
         return rc;
     }
-    const record: *jof_types.jof_audit_record_t = @ptrCast(&context.workspace.*.records[index_number]);
+    const record: *jof_types.jof_audit_record_t = @ptrCast(&context.workspace.*.records.?[index_number]);
     record.* = std.mem.zeroes(jof_types.jof_audit_record_t);
     record.*.offset = auditRdU32(index[0..4]);
     record.*.length = auditRdU32(index[4..8]);
@@ -317,9 +315,9 @@ fn auditTile(context: *AuditContext, index_number: u32) callconv(.c) jof_types.r
     if (geometry_error) {
         context.candidate.*.geometry_errors += 1;
     }
-    record.*.content_hash = auditHash(context.workspace.*.tile[0..record.*.payload], &record.*.uniform);
+    record.*.content_hash = auditHash(context.workspace.*.tile.?[0..record.*.payload], &record.*.uniform);
     context.candidate.*.duplicate_candidates +=
-        auditDuplicateCount(context.workspace.*.records, index_number, record);
+        auditDuplicateCount(context.workspace.*.records.?, index_number, record);
     context.candidate.*.decoded_tiles += 1;
     return jof_types.k_ra8_ok;
 }
@@ -330,8 +328,8 @@ pub export fn jof_audit(
     pread: jof_types.jof_pread_fn,
     pread_ctx: ?*anyopaque,
     total_size: u64,
-    workspace: [*c]jof_types.jof_audit_workspace_t,
-    out: [*c]jof_types.jof_audit_result_t,
+    workspace: ?*jof_types.jof_audit_workspace_t,
+    out: ?*jof_types.jof_audit_result_t,
 ) callconv(.c) jof_types.ra8_err_t {
     if (pread == null) {
         return jof_types.k_ra8_err_null_ptr;
@@ -371,7 +369,7 @@ pub export fn jof_audit(
     if (context.expected_offset != candidate.info.index_off) {
         candidate.coverage_errors += 1;
     }
-    out.* = candidate;
+    out.?.* = candidate;
     if (candidate.coverage_errors != 0) {
         return jof_types.k_ra8_err_validation_failed;
     }

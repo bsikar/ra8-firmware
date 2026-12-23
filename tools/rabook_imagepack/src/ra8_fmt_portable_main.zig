@@ -14,15 +14,15 @@ const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
 
-const k_cli_exit_ok: c_int = 0;
-const k_cli_exit_fail: c_int = 1;
-const k_cli_exit_usage: c_int = 2;
+const k_cli_exit_ok: i32 = 0;
+const k_cli_exit_fail: i32 = 1;
+const k_cli_exit_usage: i32 = 2;
 const k_cli_input_cap: u64 = 268435456;
 
 const CliFormat = enum { none, jof, rabook };
 
 fn parseArgs(
-    argc: c_int,
+    argc: i32,
     argv: ?[*]?[*:0]u8,
     input: *?[*:0]const u8,
     format: *?[]const u8,
@@ -137,7 +137,7 @@ fn runJof(
     workspace: *internal.fw_fmt_cli_workspace_t,
     output: *const abi.fw_fmt_sink_t,
     errors: *const abi.fw_fmt_sink_t,
-) c_int {
+) i32 {
     var need: abi.jof_audit_requirements_t = .{};
     var rc = abi.jof_audit_requirements(source.read_at, source.ctx, source.size, &need);
     if (rc != err.k_ra8_ok) {
@@ -177,7 +177,7 @@ fn runRabook(
     workspace: *internal.fw_fmt_cli_workspace_t,
     output: *const abi.fw_fmt_sink_t,
     errors: *const abi.fw_fmt_sink_t,
-) c_int {
+) i32 {
     var table: ?*anyopaque = null;
     var compressed: ?*anyopaque = null;
     var chunk: ?*anyopaque = null;
@@ -208,7 +208,7 @@ fn openAndInspect(
     workspace: *internal.fw_fmt_cli_workspace_t,
     handled: *bool,
     errors: *const abi.fw_fmt_sink_t,
-) c_int {
+) i32 {
     var host_source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     host_source.fd = -1;
     var rc = host_fd.priv_fmt_host_source_open(input, k_cli_input_cap, &host_source);
@@ -236,12 +236,12 @@ fn openAndInspect(
 }
 
 /// Try strict streamed JOF or RBKC inspection.
-pub export fn priv_fmt_try_portable_inspect(
-    argc: c_int,
+pub fn priv_fmt_try_portable_inspect(
+    argc: i32,
     argv: ?[*]?[*:0]u8,
     workspace: ?*internal.fw_fmt_cli_workspace_t,
     handled: ?*bool,
-) callconv(.c) c_int {
+) i32 {
     const handled_ptr = handled orelse return k_cli_exit_fail;
     const ws_ptr = workspace orelse return k_cli_exit_fail;
     handled_ptr.* = false;

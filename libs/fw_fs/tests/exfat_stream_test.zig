@@ -49,7 +49,7 @@ fn reset() void {
 }
 
 /// The fake FAT: `fat[cluster - 2]`, entry 0 is the first data cluster.
-fn fatToSector(buf: [*c]u8) void {
+fn fatToSector(buf: [*]u8) void {
     for (fat, 0..) |v, i| {
         const at = (i + 2) * 4;
         buf[at] = @truncate(v);
@@ -59,7 +59,7 @@ fn fatToSector(buf: [*c]u8) void {
     }
 }
 
-fn fatFromSector(buf: [*c]u8) void {
+fn fatFromSector(buf: [*]u8) void {
     for (0..fat.len) |i| {
         const at = (i + 2) * 4;
         fat[i] = @as(u32, buf[at]) | (@as(u32, buf[at + 1]) << 8) |
@@ -67,7 +67,7 @@ fn fatFromSector(buf: [*c]u8) void {
     }
 }
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (read_err != 0) return read_err;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {
@@ -79,7 +79,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
     return ok;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (write_err != 0) return write_err;
     if (lba >= fat_lba and lba < fat_lba + fat_secs) {

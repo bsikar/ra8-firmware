@@ -14,7 +14,7 @@ pub const name: [:0]const u8 = "EK-RA8D2 v1";
 pub const doc_rev: [:0]const u8 = "R20UT5523EG0101 Rev 1.01";
 pub const mcu: [:0]const u8 = "R7KA8D2KFLCAC";
 
-pub fn fill(out: *Info) u32 {
+pub fn fill(out: *Info) u16 {
     out.* = .{ .name = name.ptr, .doc_rev = doc_rev.ptr, .mcu = mcu.ptr };
     return vocab.Err.ok;
 }

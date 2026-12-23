@@ -10,6 +10,7 @@
 
 const std = @import("std");
 const abi = @import("viewer_api");
+const host_fd = @import("host_fd");
 
 const k_test_reader_bytes: usize = 18 * 1024 * 1024;
 const k_test_fb_pixels: usize = @as(usize, abi.k_ra8_viewer_fb_width) * @as(usize, abi.k_ra8_viewer_fb_height);
@@ -40,8 +41,8 @@ extern fn fw_deflate_init(
     d: *anyopaque,
     pPut_buf_func: ?*const anyopaque,
     pPut_buf_user: ?*anyopaque,
-    flags: c_int,
-) callconv(.c) c_int;
+    flags: i32,
+) callconv(.c) i32;
 
 extern fn fw_deflate_step(
     d: *anyopaque,
@@ -49,13 +50,13 @@ extern fn fw_deflate_step(
     pIn_buf_size: *usize,
     pOut_buf: ?*anyopaque,
     pOut_buf_size: *usize,
-    flush: c_int,
-) callconv(.c) c_int;
+    flush: i32,
+) callconv(.c) i32;
 
-const TDEFL_WRITE_ZLIB_HEADER: c_int = 0x01000;
-const TDEFL_STATUS_OKAY: c_int = 0;
-const TDEFL_FINISH: c_int = 4;
-const TDEFL_STATUS_DONE: c_int = 1;
+const TDEFL_WRITE_ZLIB_HEADER: i32 = 0x01000;
+const TDEFL_STATUS_OKAY: i32 = 0;
+const TDEFL_FINISH: i32 = 4;
+const TDEFL_STATUS_DONE: i32 = 1;
 
 const TestFlatBook = extern struct {
     hdr: abi.book_header_t = std.mem.zeroes(abi.book_header_t),
@@ -502,7 +503,7 @@ fn checkMetadata(reader: ?*const abi.ra8_viewer_reader_t, want: ExpectedMeta) !v
 fn verifyPageCrc(reader: ?*abi.ra8_viewer_reader_t, page: u32, want_crc: u32) !void {
     var width: u32 = 0;
     var height: u32 = 0;
-    var pixels: [*c]u16 = null;
+    var pixels: ?[*]u16 = null;
     var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_render_page(reader, page));
     try std.testing.expectEqual(
@@ -513,8 +514,8 @@ fn verifyPageCrc(reader: ?*abi.ra8_viewer_reader_t, page: u32, want_crc: u32) !v
     try std.testing.expectEqual(@as(u32, abi.k_ra8_viewer_fb_width), width);
     try std.testing.expectEqual(@as(u32, abi.k_ra8_viewer_fb_height), height);
     const count = @as(usize, width) * @as(usize, height);
-    try std.testing.expect(hasContent(pixels, count));
-    try std.testing.expectEqual(want_crc, crcPixels(pixels, count));
+    try std.testing.expect(hasContent(pixels.?, count));
+    try std.testing.expectEqual(want_crc, crcPixels(pixels.?, count));
 }
 
 fn checkOpenGuards(reader: ?*abi.ra8_viewer_reader_t, pages: u32) !void {
@@ -529,7 +530,7 @@ fn checkOpenGuards(reader: ?*abi.ra8_viewer_reader_t, pages: u32) !void {
 
     var width: u32 = 0;
     var height: u32 = 0;
-    var pixels: [*c]u16 = null;
+    var pixels: ?[*]u16 = null;
     var short_report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     var cname: abi.fw_imgdec_name_t = std.mem.zeroes(abi.fw_imgdec_name_t);
     try std.testing.expectEqual(abi.k_ra8_err_out_of_range, abi.ra8_viewer_render_page(reader, pages));
@@ -537,14 +538,14 @@ fn checkOpenGuards(reader: ?*abi.ra8_viewer_reader_t, pages: u32) !void {
         abi.k_ra8_err_invalid_size,
         abi.ra8_viewer_render_tile565(reader, 0, &s_tile, required - 1, &width, &height, &pixels, &short_report),
     );
-    try std.testing.expectEqual(@as([*c]u16, null), pixels);
+    try std.testing.expectEqual(@as(?[*]u16, null), pixels);
     try std.testing.expectEqual(required, short_report.required_bytes);
     try std.testing.expectEqual(abi.k_ra8_err_not_supported, abi.ra8_viewer_page_container(reader, 0, &cname));
 }
 
 fn verifyDocument(path: [*:0]const u8, want_meta: ExpectedMeta, ref_crcs: *const RefCrcs) !void {
     var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_reader_requirements(path, &need));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_reader_requirements(path, &need));
     try std.testing.expectEqual(abi.k_ra8_viewer_engine_reflow, need.engine);
     try checkShortBind(&need);
 
@@ -555,7 +556,7 @@ fn verifyDocument(path: [*:0]const u8, want_meta: ExpectedMeta, ref_crcs: *const
         abi.ra8_viewer_reader_bind(&reader, &s_reader, s_reader.len, &need, &report),
     );
     defer abi.ra8_viewer_close(reader);
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_open(reader, path));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_open(reader, path));
 
     const pages = abi.ra8_viewer_page_count(reader);
     try std.testing.expectEqual(ref_crcs.page_count, pages);
@@ -584,7 +585,7 @@ fn verifyDocument(path: [*:0]const u8, want_meta: ExpectedMeta, ref_crcs: *const
 
 fn verifyRefusal(path: [*:0]const u8) !void {
     var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_reader_requirements(path, &need));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_reader_requirements(path, &need));
     try std.testing.expect(need.required_bytes <= s_reader.len);
     @memset(s_reader[0..need.required_bytes], k_test_sentinel);
     var reader: ?*abi.ra8_viewer_reader_t = null;
@@ -594,7 +595,7 @@ fn verifyRefusal(path: [*:0]const u8) !void {
         abi.ra8_viewer_reader_bind(&reader, &s_reader, s_reader.len, &need, &report),
     );
     defer abi.ra8_viewer_close(reader);
-    try std.testing.expect(abi.ra8_viewer_open(reader, path) != abi.k_ra8_ok);
+    try std.testing.expect(host_fd.ra8_viewer_open(reader, path) != abi.k_ra8_ok);
     abi.ra8_viewer_close(reader);
     try std.testing.expectEqual(@as(u32, 0), abi.ra8_viewer_page_count(reader));
 }
@@ -616,7 +617,7 @@ fn verifyDirtyRecovery(
     epub_crcs: *const RefCrcs,
 ) !void {
     var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_reader_requirements(rabook_path, &need));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_reader_requirements(rabook_path, &need));
     @memset(s_reader[0..need.required_bytes], k_test_sentinel);
     var reader: ?*abi.ra8_viewer_reader_t = null;
     var report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
@@ -626,14 +627,14 @@ fn verifyDirtyRecovery(
     );
     defer abi.ra8_viewer_close(reader);
 
-    try std.testing.expect(abi.ra8_viewer_open(reader, bad_path) != abi.k_ra8_ok);
+    try std.testing.expect(host_fd.ra8_viewer_open(reader, bad_path) != abi.k_ra8_ok);
     try std.testing.expectEqual(@as(u32, 0), abi.ra8_viewer_page_count(reader));
 
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_open(reader, rabook_path));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_open(reader, rabook_path));
     try verifyPageCrc(reader, 0, rbk_crcs.crc32[0]);
     abi.ra8_viewer_close(reader);
 
-    try std.testing.expectEqual(abi.k_ra8_ok, abi.ra8_viewer_open(reader, epub_path));
+    try std.testing.expectEqual(abi.k_ra8_ok, host_fd.ra8_viewer_open(reader, epub_path));
     try verifyPageCrc(reader, 0, epub_crcs.crc32[0]);
     abi.ra8_viewer_close(reader);
     try std.testing.expectEqual(@as(u32, 0), abi.ra8_viewer_page_count(reader));

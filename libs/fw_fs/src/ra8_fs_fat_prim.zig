@@ -17,43 +17,43 @@ const c = @import("fs_api.zig");
 
 const Mount = c.ra8_fs_mount_t;
 /// Read a little-endian 16-bit field.
-pub export fn priv_rd16(p: [*c]const u8) callconv(.c) u16 {
+pub export fn priv_rd16(p: [*]const u8) callconv(.c) u16 {
     return @as(u16, p[0]) | (@as(u16, p[1]) << 8);
 }
 
 /// Read a little-endian 32-bit field.
-pub fn priv_rd32(p: [*c]const u8) callconv(.c) u32 {
+pub fn priv_rd32(p: [*]const u8) callconv(.c) u32 {
     return @as(u32, p[0]) | (@as(u32, p[1]) << 8) | (@as(u32, p[2]) << 16) | (@as(u32, p[3]) << 24);
 }
 
 /// Read a little-endian 64-bit field.
-pub fn priv_rd64(p: [*c]const u8) callconv(.c) u64 {
+pub fn priv_rd64(p: [*]const u8) callconv(.c) u64 {
     return @as(u64, priv_rd32(p)) | (@as(u64, priv_rd32(p + 4)) << 32);
 }
 
 /// Write a little-endian 16-bit field.
-pub export fn priv_wr16(p: [*c]u8, v: u16) callconv(.c) void {
+pub export fn priv_wr16(p: [*]u8, v: u16) callconv(.c) void {
     p[0] = @truncate(v);
     p[1] = @truncate(v >> 8);
 }
 
 /// Bytes per sector, straight from the mount geometry.
-pub fn priv_bps(m: [*c]const Mount) callconv(.c) u32 {
-    return @as(u32, m[0].bytes_per_sector);
+pub fn priv_bps(m: *const Mount) callconv(.c) u32 {
+    return @as(u32, m.bytes_per_sector);
 }
 
 /// Bytes per cluster: sectors per cluster times bytes per sector.
-pub fn priv_cluster_bytes(m: [*c]const Mount) callconv(.c) u32 {
-    return @as(u32, m[0].sectors_per_cluster) * @as(u32, m[0].bytes_per_sector);
+pub fn priv_cluster_bytes(m: *const Mount) callconv(.c) u32 {
+    return @as(u32, m.sectors_per_cluster) * @as(u32, m.bytes_per_sector);
 }
 
 /// Directory entries per sector: 32 bytes per MS FAT directory entry.
-pub fn priv_dir_eps(m: [*c]const Mount) callconv(.c) u32 {
-    return @as(u32, m[0].bytes_per_sector) / c.k_ra8_fs_dir_entry_bytes;
+pub fn priv_dir_eps(m: *const Mount) callconv(.c) u32 {
+    return @as(u32, m.bytes_per_sector) / c.k_ra8_fs_dir_entry_bytes;
 }
 
 /// Fill `n` bytes with `value`.
-pub fn priv_byte_fill(dst: [*c]u8, value: u8, n: u32) callconv(.c) void {
+pub fn priv_byte_fill(dst: [*]u8, value: u8, n: u32) callconv(.c) void {
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         dst[i] = value;
@@ -61,7 +61,7 @@ pub fn priv_byte_fill(dst: [*c]u8, value: u8, n: u32) callconv(.c) void {
 }
 
 /// Copy `n` bytes from `src` to `dst`.
-pub fn priv_byte_copy(dst: [*c]u8, src: [*c]const u8, n: u32) callconv(.c) void {
+pub fn priv_byte_copy(dst: [*]u8, src: [*]const u8, n: u32) callconv(.c) void {
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         dst[i] = src[i];
@@ -70,27 +70,27 @@ pub fn priv_byte_copy(dst: [*c]u8, src: [*c]const u8, n: u32) callconv(.c) void 
 
 /// Read one sector through the mount's block backend, adding the partition
 /// base LBA so callers work in volume-relative sector numbers.
-pub export fn priv_read_sector(m: [*c]const Mount, lba: u64, buf: [*c]u8) callconv(.c) u16 {
+pub fn priv_read_sector(m: *const Mount, lba: u64, buf: [*]u8) u16 {
     // fail closed: a mount without a block backend is a configuration
     // error, not a crash; callers get not_supported and can report it.
-    if (m[0].backend.read_block == null) return c.k_ra8_err_not_supported;
-    const abs = std.math.add(u64, lba, m[0].partition_base_lba) catch return c.k_ra8_err_out_of_range;
-    return m[0].backend.read_block.?(m[0].backend.ctx, abs, 1, buf);
+    if (m.backend.read_block == null) return c.k_ra8_err_not_supported;
+    const abs = std.math.add(u64, lba, m.partition_base_lba) catch return c.k_ra8_err_out_of_range;
+    return m.backend.read_block.?(m.backend.ctx, abs, 1, buf);
 }
 
 /// Write one sector through the mount's block backend, adding the partition
 /// base LBA so callers work in volume-relative sector numbers.
-pub fn priv_write_sector(m: [*c]const Mount, lba: u64, buf: [*c]const u8) callconv(.c) u16 {
-    if (m[0].backend.write_block == null) return c.k_ra8_err_not_supported;
-    const abs = std.math.add(u64, lba, m[0].partition_base_lba) catch return c.k_ra8_err_out_of_range;
-    return m[0].backend.write_block.?(m[0].backend.ctx, abs, 1, buf);
+pub fn priv_write_sector(m: *const Mount, lba: u64, buf: [*]const u8) callconv(.c) u16 {
+    if (m.backend.write_block == null) return c.k_ra8_err_not_supported;
+    const abs = std.math.add(u64, lba, m.partition_base_lba) catch return c.k_ra8_err_out_of_range;
+    return m.backend.write_block.?(m.backend.ctx, abs, 1, buf);
 }
 
 /// Whether `value` reads as an end-of-chain marker on this FAT type. The
 /// thresholds come from the MS FAT spec sec 4.1/4.2 and the exFAT spec.
-pub fn priv_is_eoc(m: [*c]const Mount, value: u32) callconv(.c) u8 {
-    if (m[0].type == c.k_ra8_fs_type_fat12) return if (value >= c.k_cluster_eoc_min_fat12) 1 else 0;
-    if (m[0].type == c.k_ra8_fs_type_fat16) return if (value >= c.k_cluster_eoc_min_fat16) 1 else 0;
-    if (m[0].type == c.k_ra8_fs_type_exfat) return if (value >= c.k_cluster_eoc_min_exfat) 1 else 0;
+pub fn priv_is_eoc(m: *const Mount, value: u32) callconv(.c) u8 {
+    if (m.type == c.k_ra8_fs_type_fat12) return if (value >= c.k_cluster_eoc_min_fat12) 1 else 0;
+    if (m.type == c.k_ra8_fs_type_fat16) return if (value >= c.k_cluster_eoc_min_fat16) 1 else 0;
+    if (m.type == c.k_ra8_fs_type_exfat) return if (value >= c.k_cluster_eoc_min_exfat) 1 else 0;
     return if (value >= c.k_cluster_eoc_min_fat32) 1 else 0;
 }

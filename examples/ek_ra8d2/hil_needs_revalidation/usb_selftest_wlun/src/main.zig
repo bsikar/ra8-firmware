@@ -263,7 +263,7 @@ var s_device_framework_len: u32 = 0;
 var s_string_framework_len: u32 = 0;
 var s_language_id_framework_len: u32 = 0;
 
-export fn wlun_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
+fn wlun_storage_entry(command: ?*anyopaque) callconv(.c) u32 {
     return _ux_device_class_storage_entry(command);
 }
 
@@ -307,7 +307,7 @@ fn demoUsbBuildFrameworks() u16 {
     return k_ra8_ok;
 }
 
-export fn wlun_msc_read(
+fn wlun_msc_read(
     storage: ?*anyopaque,
     lun: u32,
     data_pointer: [*]u8,
@@ -331,7 +331,7 @@ export fn wlun_msc_read(
     return k_ux_success;
 }
 
-export fn wlun_msc_write(
+fn wlun_msc_write(
     storage: ?*anyopaque,
     lun: u32,
     data_pointer: [*]u8,
@@ -357,7 +357,7 @@ export fn wlun_msc_write(
     return k_ux_success;
 }
 
-export fn wlun_msc_status(
+fn wlun_msc_status(
     storage: ?*anyopaque,
     lun: u32,
     media_id: u32,
@@ -421,7 +421,7 @@ fn wlunUsbOpen() u16 {
     return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
-export fn wlun_device_worker(arg: u32) callconv(.c) void {
+fn wlun_device_worker(arg: u32) callconv(.c) void {
     _ = arg;
     var e = wlunUsbOpen();
     if (e != k_ra8_ok) {

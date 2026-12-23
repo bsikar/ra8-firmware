@@ -115,7 +115,7 @@ extern fn comic_open(
     page_cap: u32,
     names: [*]u8,
     names_cap: u32,
-) c_int;
+) u16;
 extern fn comic_page_read(c: *ComicT, page: u32, buf: [*]u8, cap: usize, got: *usize) callconv(.c) u16;
 extern fn comic_close(c: *ComicT) callconv(.c) u16;
 

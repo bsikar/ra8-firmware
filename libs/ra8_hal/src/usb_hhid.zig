@@ -9,7 +9,7 @@ const hhid = @import("internal/usb_hhid.zig");
 
 const tag = "USBHHID";
 
-extern fn priv_pick(speed: u8) ?*volatile anyopaque;
+const priv_pick = @import("usb_core.zig").priv_pick;
 extern fn ra8_usb_host_init(speed: u8) u16;
 extern fn ra8_usb_host_deinit(speed: u8) u16;
 extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) u16;

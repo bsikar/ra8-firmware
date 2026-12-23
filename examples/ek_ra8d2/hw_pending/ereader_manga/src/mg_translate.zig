@@ -374,7 +374,7 @@ pub export fn mg_translate_open_title(
     return k_ra8_ok;
 }
 
-pub export fn mg_translate_select_chapter(ctx_opt: ?*MgTranslateCtx, chapter_index: usize) callconv(.c) c_int {
+pub fn mg_translate_select_chapter(ctx_opt: ?*MgTranslateCtx, chapter_index: usize) callconv(.c) c_int {
     const ctx = ctx_opt orelse return k_ra8_err_null_ptr;
     if (ctx.title_id == 0 or chapter_index >= ctx.chapter_count) return k_ra8_err_range_check_failed;
     ctx.active_chapter = chapter_index;

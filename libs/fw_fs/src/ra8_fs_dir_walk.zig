@@ -18,40 +18,40 @@ const entry_bytes: u32 = c.k_ra8_fs_dir_entry_bytes;
 /// Point the walk at the volume root: a FAT32 root is a cluster chain from
 /// `root_cluster`; the FAT12/16 root lives in the fixed region at
 /// `first_root_lba` sized `root_entries` entries.
-pub fn internal_dir_walk_init_root(m: [*c]const c.ra8_fs_mount_t, w: [*c]c.dir_walk_t) callconv(.c) void {
-    if (m[0].type == c.k_ra8_fs_type_fat32) {
-        w[0].is_root_fixed = 0;
-        w[0].fixed_remaining = 0;
-        w[0].cluster = m[0].root_cluster;
-        w[0].sector_in_cluster = 0;
-        w[0].cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w[0].cluster);
+pub fn internal_dir_walk_init_root(m: *const c.ra8_fs_mount_t, w: *c.dir_walk_t) callconv(.c) void {
+    if (m.type == c.k_ra8_fs_type_fat32) {
+        w.is_root_fixed = 0;
+        w.fixed_remaining = 0;
+        w.cluster = m.root_cluster;
+        w.sector_in_cluster = 0;
+        w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w.cluster);
     } else {
         const bps: u32 = fs_prim.priv_bps(m);
-        const root_dir_sectors = (@as(u32, m[0].root_entries) * entry_bytes + (bps - 1)) / bps;
-        w[0].is_root_fixed = 1;
-        w[0].fixed_remaining = root_dir_sectors;
-        w[0].cluster = 0;
-        w[0].sector_in_cluster = 0;
-        w[0].cur_lba = m[0].first_root_lba;
+        const root_dir_sectors = (@as(u32, m.root_entries) * entry_bytes + (bps - 1)) / bps;
+        w.is_root_fixed = 1;
+        w.fixed_remaining = root_dir_sectors;
+        w.cluster = 0;
+        w.sector_in_cluster = 0;
+        w.cur_lba = m.first_root_lba;
     }
-    w[0].entry_idx = 0;
-    w[0].cluster_hops = 0;
+    w.entry_idx = 0;
+    w.cluster_hops = 0;
 }
 
 /// Point the walk at the directory `loc` names: the volume root, or the
 /// subdirectory whose first cluster is `loc.cluster`.
-pub fn priv_dir_walk_init_loc(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, w: [*c]c.dir_walk_t) callconv(.c) void {
-    if (loc[0].is_root != 0) {
+pub fn priv_dir_walk_init_loc(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, w: *c.dir_walk_t) callconv(.c) void {
+    if (loc.is_root != 0) {
         internal_dir_walk_init_root(m, w);
         return;
     }
-    w[0].is_root_fixed = 0;
-    w[0].fixed_remaining = 0;
-    w[0].cluster = loc[0].cluster;
-    w[0].sector_in_cluster = 0;
-    w[0].cur_lba = fs_fat_entry.priv_cluster_to_lba(m, loc[0].cluster);
-    w[0].entry_idx = 0;
-    w[0].cluster_hops = 0;
+    w.is_root_fixed = 0;
+    w.fixed_remaining = 0;
+    w.cluster = loc.cluster;
+    w.sector_in_cluster = 0;
+    w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, loc.cluster);
+    w.entry_idx = 0;
+    w.cluster_hops = 0;
 }
 
 /// Advance the walk one sector. A fixed root reports the end of directory
@@ -59,39 +59,39 @@ pub fn priv_dir_walk_init_loc(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.di
 /// through the sectors inside the cluster, then follows the FAT when the
 /// cluster is consumed, reporting the end when the chain reaches EOC and a
 /// protocol error when it cycles past `count_of_clusters` hops.
-pub export fn priv_dir_walk_next_sector(m: [*c]const c.ra8_fs_mount_t, w: [*c]c.dir_walk_t, out_eod: [*c]u8) callconv(.c) u16 {
-    out_eod[0] = 0;
-    if (w[0].is_root_fixed != 0) {
-        if (w[0].fixed_remaining <= 1) {
-            out_eod[0] = 1;
+pub export fn priv_dir_walk_next_sector(m: *const c.ra8_fs_mount_t, w: *c.dir_walk_t, out_eod: *u8) callconv(.c) u16 {
+    out_eod.* = 0;
+    if (w.is_root_fixed != 0) {
+        if (w.fixed_remaining <= 1) {
+            out_eod.* = 1;
             return ok;
         }
-        w[0].fixed_remaining -= 1;
-        w[0].cur_lba += 1;
-        w[0].entry_idx = 0;
+        w.fixed_remaining -= 1;
+        w.cur_lba += 1;
+        w.entry_idx = 0;
         return ok;
     }
-    w[0].sector_in_cluster += 1;
-    if (w[0].sector_in_cluster >= @as(u32, m[0].sectors_per_cluster)) {
+    w.sector_in_cluster += 1;
+    if (w.sector_in_cluster >= @as(u32, m.sectors_per_cluster)) {
         var next: u32 = 0;
-        const err = fs_fat_entry.priv_fat_get(m, w[0].cluster, &next);
+        const err = fs_fat_entry.priv_fat_get(m, w.cluster, &next);
         if (err != ok) return err;
         if (fs_prim.priv_is_eoc(m, next) != 0) {
-            out_eod[0] = 1;
+            out_eod.* = 1;
             return ok;
         }
         // Cycle guard (NASA Rule 2): a healthy chain visits at most
         // count_of_clusters distinct clusters; more means a corrupt loop.
-        w[0].cluster_hops += 1;
-        if (w[0].cluster_hops > @as(u32, m[0].count_of_clusters)) {
+        w.cluster_hops += 1;
+        if (w.cluster_hops > @as(u32, m.count_of_clusters)) {
             return err_protocol;
         }
-        w[0].cluster = next;
-        w[0].sector_in_cluster = 0;
-        w[0].cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w[0].cluster);
+        w.cluster = next;
+        w.sector_in_cluster = 0;
+        w.cur_lba = fs_fat_entry.priv_cluster_to_lba(m, w.cluster);
     } else {
-        w[0].cur_lba += 1;
+        w.cur_lba += 1;
     }
-    w[0].entry_idx = 0;
+    w.entry_idx = 0;
     return ok;
 }

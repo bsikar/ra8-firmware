@@ -18,7 +18,7 @@ const off_icmr1: usize = 0x02;
 const off_icbrl: usize = 0x10;
 const off_icbrh: usize = 0x11;
 
-export fn priv_ra8_i2c_internal_bitrate(
+fn priv_ra8_i2c_internal_bitrate(
     bus_hz: u32,
     pclkb_hz: u32,
     out_cks: ?*u8,

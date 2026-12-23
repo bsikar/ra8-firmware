@@ -54,14 +54,6 @@ const C = struct {
     }
 };
 
-export fn priv_ra8_drw_internal_rect_below_min(min_dim: u16, width: u16, height: u16) bool {
-    return drw.rectBelowMin(min_dim, width, height);
-}
-
-export fn priv_ra8_drw_internal_rect_above_max(max_w: u16, max_h: u16, width: u16, height: u16) bool {
-    return drw.rectAboveMax(max_w, max_h, width, height);
-}
-
 export fn priv_ra8_drw_internal_texpitch_px() u32 {
     return state.texpitch_px;
 }
@@ -80,10 +72,6 @@ export fn priv_ra8_drw_internal_rect_off_surface(rect: *const drw.Rect) bool {
 
 export fn priv_ra8_drw_internal_color1_write(argb8888: u32) void {
     state.color1Write(Mmio{}, argb8888);
-}
-
-export fn priv_program_rect_bbox(rect: *const drw.Rect) void {
-    drw.programRectBbox(Mmio{}, rect);
 }
 
 export fn ra8_drw_init(cfg: ?*const drw.Config) u16 {

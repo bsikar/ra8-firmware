@@ -94,7 +94,7 @@ const default_store: Store = .{ .read = defaultRead, .commit = defaultCommit };
 
 // the exports --
 
-pub export fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32) u16 {
+pub fn ra8_rot_antirollback_check(image_version: u32, stored_min_version: u32) u16 {
     if (!ar.accepts(image_version, stored_min_version)) {
         ra8_log_emit_error(tag, "anti-rollback: image version below stored minimum");
         return ar.Err.validation_failed;

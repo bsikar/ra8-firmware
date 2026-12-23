@@ -121,11 +121,11 @@ fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
 
 const vtable: Vtable = .{ .measure = null, .render = render, .on_input = onInput };
 
-pub export fn fw_widget_level_bar_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_level_bar_vtable() callconv(.c) *const Vtable {
     return &vtable;
 }
 
-pub export fn fw_widget_level_bar_init(w: ?*Widget, bar: ?*LevelBar) callconv(.c) u16 {
+pub fn fw_widget_level_bar_init(w: ?*Widget, bar: ?*LevelBar) callconv(.c) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
     if (descriptor.value < geometry.min_value or descriptor.value > geometry.max_value) return err.invalid_arg;

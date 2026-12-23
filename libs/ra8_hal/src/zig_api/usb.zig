@@ -32,13 +32,28 @@ pub extern var g_usb_hmsc_state: HmscState;
 pub extern var g_usb_pmsc_state: PmscState;
 
 pub extern fn ra8_usb_cdc_test_apply_line_coding(data: ?[*]const u8, len: u16) callconv(.c) void;
-pub extern fn priv_zero_bytes(dst: [*]u8, len: u32) callconv(.c) void;
-pub extern fn priv_handle_inquiry(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
-pub extern fn priv_handle_read_capacity(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
-pub extern fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
-pub extern fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
-pub extern fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16;
-pub extern fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) callconv(.c) u16;
+const pmsc_scsi_unit = @import("../usb_pmsc_scsi.zig");
+pub fn priv_zero_bytes(dst: [*]u8, len: u32) callconv(.c) void {
+    @memset(dst[0..len], 0);
+}
+pub fn priv_handle_inquiry(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_inquiry(buf, capacity, out_len);
+}
+pub fn priv_handle_read_capacity(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_read_capacity(buf, capacity, out_len);
+}
+pub fn priv_handle_request_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_request_sense(buf, capacity, out_len);
+}
+pub fn priv_handle_mode_sense(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_mode_sense(buf, capacity, out_len);
+}
+pub fn priv_handle_read10(buf: [*]u8, capacity: u32, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_read10(buf, capacity, out_len);
+}
+pub fn priv_handle_write10(buf: ?[*]const u8, out_len: *u32) callconv(.c) u16 {
+    return pmsc_scsi_unit.priv_handle_write10(buf, out_len);
+}
 
 pub const speed_fs: u8 = 0;
 pub const speed_hs: u8 = 1;

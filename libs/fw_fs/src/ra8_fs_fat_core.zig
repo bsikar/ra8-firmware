@@ -25,7 +25,7 @@ const first_data: u32 = c.k_cluster_first_data;
 const cluster_free: u32 = c.k_cluster_free;
 
 /// Write a little-endian 32-bit field.
-pub export fn priv_wr32(p: [*c]u8, v: u32) callconv(.c) void {
+pub export fn priv_wr32(p: [*]u8, v: u32) callconv(.c) void {
     p[0] = @truncate(v);
     p[1] = @truncate(v >> 8);
     p[2] = @truncate(v >> 16);
@@ -33,13 +33,13 @@ pub export fn priv_wr32(p: [*c]u8, v: u32) callconv(.c) void {
 }
 
 /// Write a little-endian 64-bit field.
-pub export fn priv_wr64(p: [*c]u8, v: u64) callconv(.c) void {
+pub export fn priv_wr64(p: [*]u8, v: u64) callconv(.c) void {
     priv_wr32(p, @truncate(v));
     priv_wr32(p + 4, @truncate(v >> 32));
 }
 
 /// Byte compare: 1 when the first `n` bytes match, 0 otherwise.
-pub fn priv_byte_equal(a: [*c]const u8, b: [*c]const u8, n: u32) callconv(.c) u8 {
+pub fn priv_byte_equal(a: [*]const u8, b: [*]const u8, n: u32) callconv(.c) u8 {
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         if (a[i] != b[i]) return 0;
@@ -48,10 +48,10 @@ pub fn priv_byte_equal(a: [*c]const u8, b: [*c]const u8, n: u32) callconv(.c) u8
 }
 
 /// The value written to terminate a cluster chain on this FAT type.
-pub fn priv_eoc_write(m: [*c]const Mount) callconv(.c) u32 {
-    if (m[0].type == c.k_ra8_fs_type_fat12) return c.k_cluster_eoc_write_fat12;
-    if (m[0].type == c.k_ra8_fs_type_fat16) return c.k_cluster_eoc_write_fat16;
-    if (m[0].type == c.k_ra8_fs_type_exfat) return c.k_cluster_eoc_write_exfat;
+pub fn priv_eoc_write(m: *const Mount) callconv(.c) u32 {
+    if (m.type == c.k_ra8_fs_type_fat12) return c.k_cluster_eoc_write_fat12;
+    if (m.type == c.k_ra8_fs_type_fat16) return c.k_cluster_eoc_write_fat16;
+    if (m.type == c.k_ra8_fs_type_exfat) return c.k_cluster_eoc_write_exfat;
     return c.k_cluster_eoc_write_fat32;
 }
 
@@ -59,18 +59,18 @@ pub fn priv_eoc_write(m: [*c]const Mount) callconv(.c) u32 {
 /// end of the volume restarts the scan at the first data cluster. A hint
 /// below 2 wraps in unsigned arithmetic and fails the same test, so no
 /// second condition is needed.
-fn allocStart(m: [*c]const Mount, hint: u32) u32 {
-    if (hint -% first_data >= m[0].count_of_clusters) return first_data;
+fn allocStart(m: *const Mount, hint: u32) u32 {
+    if (hint -% first_data >= m.count_of_clusters) return first_data;
     return hint;
 }
 
 /// Allocate one free cluster: scan from the hint, wrapping once over the
 /// whole data region, and take the first free entry.
-pub fn priv_alloc_cluster(m: [*c]const Mount, out_cluster: [*c]u32) callconv(.c) u16 {
-    const past_end: u64 = @as(u64, first_data) + m[0].count_of_clusters;
+pub fn priv_alloc_cluster(m: *const Mount, out_cluster: *u32) callconv(.c) u16 {
+    const past_end: u64 = @as(u64, first_data) + m.count_of_clusters;
     var cur: u64 = allocStart(m, fs_alloc.priv_alloc_hint_get(m));
     var seen: u32 = 0;
-    while (seen < m[0].count_of_clusters) : (seen += 1) {
+    while (seen < m.count_of_clusters) : (seen += 1) {
         const c32: u32 = @intCast(cur);
         var v: u32 = 0;
         const err = fs_fat_entry.priv_fat_get(m, c32, &v);

@@ -48,7 +48,7 @@ test "mount allocator mirrors the file allocator" {
     while (i < c.k_ra8_fs_max_mounts) : (i += 1) {
         const m = st.internal_alloc_mount_slot();
         try std.testing.expect(m != null);
-        m.*.in_use = 1;
+        m.?.in_use = 1;
     }
     try std.testing.expect(st.internal_alloc_mount_slot() == null);
 }

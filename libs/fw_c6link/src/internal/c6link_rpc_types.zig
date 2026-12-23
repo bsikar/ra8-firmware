@@ -106,7 +106,7 @@ pub const ProtobufCMessageUnknownField = opaque {};
 
 pub const ProtobufCBinaryData = extern struct {
     len: usize = 0,
-    data: [*c]u8 = null,
+    data: ?[*]u8 = null,
 };
 
 pub const ProtobufCAllocator = extern struct {
@@ -141,7 +141,7 @@ pub const fw_c6link_ap_info_t = extern struct {
 };
 
 pub const fw_c6link_take_ctx_t = extern struct {
-    link: [*c]fw_c6link_t = null,
+    link: ?*fw_c6link_t = null,
     out: ?*anyopaque = null,
     rpc_id: u32 = 0,
 };
@@ -235,8 +235,8 @@ pub const WifiStaConfig = extern struct {
     channel: u32 = 0,
     listen_interval: u32 = 0,
     sort_method: i32 = 0,
-    threshold: [*c]WifiScanThreshold = null,
-    pmf_cfg: [*c]WifiPmfConfig = null,
+    threshold: ?*WifiScanThreshold = null,
+    pmf_cfg: ?*WifiPmfConfig = null,
     bitmask: u32 = 0,
     sae_pwe_h2e: i32 = 0,
     failure_retry_cnt: u32 = 0,
@@ -247,7 +247,7 @@ pub const WifiStaConfig = extern struct {
 
 pub const WifiConfigPayload = extern union {
     ap: ?*anyopaque,
-    sta: [*c]WifiStaConfig,
+    sta: ?*WifiStaConfig,
 };
 
 pub const WifiConfig = extern struct {
@@ -278,7 +278,7 @@ pub const RpcReqWifiDisconnect = extern struct {
 };
 pub const RpcReqWifiInit = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
-    cfg: [*c]WifiInitConfig = null,
+    cfg: ?*WifiInitConfig = null,
 };
 pub const RpcReqWifiScanGetApNum = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
@@ -296,7 +296,7 @@ pub const RpcReqWifiScanStart = extern struct {
 pub const RpcReqWifiSetConfig = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
     iface: i32 = 0,
-    cfg: [*c]WifiConfig = null,
+    cfg: ?*WifiConfig = null,
 };
 pub const RpcReqWifiStaGetApInfo = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
@@ -353,13 +353,13 @@ pub const RpcRespWifiScanGetApRecords = extern struct {
     resp: i32 = 0,
     number: i32 = 0,
     n_ap_records: usize = 0,
-    ap_records: [*c][*c]WifiApRecord = null,
+    ap_records: ?[*]?*WifiApRecord = null,
 };
 pub const RpcRespWifiScanStart = RpcRespStatus;
 pub const RpcRespWifiStaGetApInfo = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
     resp: i32 = 0,
-    ap_record: [*c]WifiApRecord = null,
+    ap_record: ?*WifiApRecord = null,
 };
 
 pub const RpcEventESPInit = extern struct {
@@ -380,50 +380,50 @@ pub const RpcEventStaScanDone = extern struct {
 pub const RpcEventStaConnected = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
     resp: i32 = 0,
-    sta_connected: [*c]WifiEventStaConnected = null,
+    sta_connected: ?*WifiEventStaConnected = null,
 };
 pub const RpcEventStaDisconnected = extern struct {
     base: ProtobufCMessage = std.mem.zeroes(ProtobufCMessage),
     resp: i32 = 0,
-    sta_disconnected: [*c]WifiEventStaDisconnected = null,
+    sta_disconnected: ?*WifiEventStaDisconnected = null,
 };
 
 pub const RpcPayload = extern union {
-    req_get_mac_address: [*c]RpcReqGetMacAddress,
-    req_set_wifi_mode: [*c]RpcReqSetMode,
-    req_wifi_init: [*c]RpcReqWifiInit,
-    req_wifi_deinit: [*c]RpcReqWifiDeinit,
-    req_wifi_start: [*c]RpcReqWifiStart,
-    req_wifi_stop: [*c]RpcReqWifiStop,
-    req_wifi_connect: [*c]RpcReqWifiConnect,
-    req_wifi_disconnect: [*c]RpcReqWifiDisconnect,
-    req_wifi_set_config: [*c]RpcReqWifiSetConfig,
-    req_wifi_scan_start: [*c]RpcReqWifiScanStart,
-    req_wifi_scan_get_ap_num: [*c]RpcReqWifiScanGetApNum,
-    req_wifi_scan_get_ap_records: [*c]RpcReqWifiScanGetApRecords,
-    req_wifi_sta_get_ap_info: [*c]RpcReqWifiStaGetApInfo,
-    req_get_coprocessor_fwversion: [*c]RpcReqGetCoprocessorFwVersion,
-    req_feature_control: [*c]RpcReqFeatureControl,
-    resp_set_wifi_mode: [*c]RpcRespStatus,
-    resp_wifi_init: [*c]RpcRespStatus,
-    resp_wifi_deinit: [*c]RpcRespStatus,
-    resp_wifi_start: [*c]RpcRespStatus,
-    resp_wifi_stop: [*c]RpcRespStatus,
-    resp_wifi_connect: [*c]RpcRespStatus,
-    resp_wifi_disconnect: [*c]RpcRespStatus,
-    resp_wifi_set_config: [*c]RpcRespStatus,
-    resp_get_mac_address: [*c]RpcRespGetMacAddress,
-    resp_wifi_scan_start: [*c]RpcRespWifiScanStart,
-    resp_wifi_scan_get_ap_num: [*c]RpcRespWifiScanGetApNum,
-    resp_wifi_scan_get_ap_records: [*c]RpcRespWifiScanGetApRecords,
-    resp_wifi_sta_get_ap_info: [*c]RpcRespWifiStaGetApInfo,
-    resp_get_coprocessor_fwversion: [*c]RpcRespGetCoprocessorFwVersion,
-    resp_feature_control: [*c]RpcRespFeatureControl,
-    event_esp_init: [*c]RpcEventESPInit,
-    event_wifi_event_no_args: [*c]RpcEventWifiEventNoArgs,
-    event_sta_scan_done: [*c]RpcEventStaScanDone,
-    event_sta_connected: [*c]RpcEventStaConnected,
-    event_sta_disconnected: [*c]RpcEventStaDisconnected,
+    req_get_mac_address: ?*RpcReqGetMacAddress,
+    req_set_wifi_mode: ?*RpcReqSetMode,
+    req_wifi_init: ?*RpcReqWifiInit,
+    req_wifi_deinit: ?*RpcReqWifiDeinit,
+    req_wifi_start: ?*RpcReqWifiStart,
+    req_wifi_stop: ?*RpcReqWifiStop,
+    req_wifi_connect: ?*RpcReqWifiConnect,
+    req_wifi_disconnect: ?*RpcReqWifiDisconnect,
+    req_wifi_set_config: ?*RpcReqWifiSetConfig,
+    req_wifi_scan_start: ?*RpcReqWifiScanStart,
+    req_wifi_scan_get_ap_num: ?*RpcReqWifiScanGetApNum,
+    req_wifi_scan_get_ap_records: ?*RpcReqWifiScanGetApRecords,
+    req_wifi_sta_get_ap_info: ?*RpcReqWifiStaGetApInfo,
+    req_get_coprocessor_fwversion: ?*RpcReqGetCoprocessorFwVersion,
+    req_feature_control: ?*RpcReqFeatureControl,
+    resp_set_wifi_mode: ?*RpcRespStatus,
+    resp_wifi_init: ?*RpcRespStatus,
+    resp_wifi_deinit: ?*RpcRespStatus,
+    resp_wifi_start: ?*RpcRespStatus,
+    resp_wifi_stop: ?*RpcRespStatus,
+    resp_wifi_connect: ?*RpcRespStatus,
+    resp_wifi_disconnect: ?*RpcRespStatus,
+    resp_wifi_set_config: ?*RpcRespStatus,
+    resp_get_mac_address: ?*RpcRespGetMacAddress,
+    resp_wifi_scan_start: ?*RpcRespWifiScanStart,
+    resp_wifi_scan_get_ap_num: ?*RpcRespWifiScanGetApNum,
+    resp_wifi_scan_get_ap_records: ?*RpcRespWifiScanGetApRecords,
+    resp_wifi_sta_get_ap_info: ?*RpcRespWifiStaGetApInfo,
+    resp_get_coprocessor_fwversion: ?*RpcRespGetCoprocessorFwVersion,
+    resp_feature_control: ?*RpcRespFeatureControl,
+    event_esp_init: ?*RpcEventESPInit,
+    event_wifi_event_no_args: ?*RpcEventWifiEventNoArgs,
+    event_sta_scan_done: ?*RpcEventStaScanDone,
+    event_sta_connected: ?*RpcEventStaConnected,
+    event_sta_disconnected: ?*RpcEventStaDisconnected,
 };
 
 pub const Rpc = extern struct {
@@ -435,21 +435,21 @@ pub const Rpc = extern struct {
     unnamed_0: RpcPayload = std.mem.zeroes(RpcPayload),
 };
 
-pub extern fn priv_c6link_arena_bind(out: [*c]ProtobufCAllocator, link: [*c]fw_c6link_t) void;
-pub extern fn priv_c6link_arena_reset(link: [*c]fw_c6link_t) void;
-pub extern fn priv_c6link_bare_req(link: [*c]fw_c6link_t, req_id: u32) ra8_err_t;
-pub extern fn priv_c6link_copy_mac(dst: [*c]fw_c6link_mac_t, src: [*c]const ProtobufCBinaryData) bool;
-pub extern fn priv_c6link_copy_str(dst: [*c]u8, cap: u8, src: [*c]const ProtobufCBinaryData) u8;
-pub extern fn priv_c6link_emit(link: [*c]fw_c6link_t, ev: [*c]const fw_c6link_event_t) void;
-pub extern fn priv_c6link_pump(link: [*c]fw_c6link_t, max_transactions: u16, stats: [*c]fw_c6link_stats_t) ra8_err_t;
-pub extern fn priv_c6link_resp(link: [*c]fw_c6link_t, rpc_id: u32, resp: i32) ra8_err_t;
+pub extern fn priv_c6link_arena_bind(out: ?*ProtobufCAllocator, link: ?*fw_c6link_t) void;
+pub extern fn priv_c6link_arena_reset(link: ?*fw_c6link_t) void;
+pub extern fn priv_c6link_bare_req(link: ?*fw_c6link_t, req_id: u32) ra8_err_t;
+pub extern fn priv_c6link_copy_mac(dst: ?*fw_c6link_mac_t, src: ?*const ProtobufCBinaryData) bool;
+pub extern fn priv_c6link_copy_str(dst: ?[*]u8, cap: u8, src: ?*const ProtobufCBinaryData) u8;
+pub extern fn priv_c6link_emit(link: ?*fw_c6link_t, ev: ?*const fw_c6link_event_t) void;
+pub extern fn priv_c6link_pump(link: ?*fw_c6link_t, max_transactions: u16, stats: ?*fw_c6link_stats_t) ra8_err_t;
+pub extern fn priv_c6link_resp(link: ?*fw_c6link_t, rpc_id: u32, resp: i32) ra8_err_t;
 pub extern fn priv_c6link_rpc_answers(armed: bool, wait_uid: u32, wait_resp_id: u32, msg_uid: u32, msg_id: u32) bool;
-pub extern fn priv_c6link_rpc_call(link: [*c]fw_c6link_t, req: [*c]Rpc, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) ra8_err_t;
-pub extern fn priv_c6link_rpc_event(link: [*c]fw_c6link_t, msg_v: ?*const anyopaque) void;
+pub extern fn priv_c6link_rpc_call(link: ?*fw_c6link_t, req: ?*Rpc, resp_id: u32, take: fw_c6link_take_fn_t, take_ctx: ?*anyopaque) ra8_err_t;
+pub extern fn priv_c6link_rpc_event(link: ?*fw_c6link_t, msg_v: ?*const anyopaque) void;
 pub extern fn priv_c6link_rpc_issuable(open: bool, armed: bool, tx_len: u16) ra8_err_t;
 pub extern fn priv_c6link_take_resp(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ra8_err_t;
-pub extern fn priv_c6link_tlv_body(payload: [*c]const u8, len: u16, proto_len: [*c]u16) [*c]const u8;
-pub extern fn priv_c6link_tlv_open(out: [*c]u8, cap: u16, proto_len: u16, body_at: [*c]u16) ra8_err_t;
+pub extern fn priv_c6link_tlv_body(payload: ?[*]const u8, len: u16, proto_len: ?*u16) ?[*]const u8;
+pub extern fn priv_c6link_tlv_open(out: ?[*]u8, cap: u16, proto_len: u16, body_at: ?*u16) ra8_err_t;
 
 pub const fw_c6link_event_kind_t = c6.fw_c6link_event_kind_t;
 pub const RPC_ID__Event_Heartbeat: c_int = 770;

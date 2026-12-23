@@ -70,7 +70,7 @@ fn norBlockErasedVerify(block: u32) callconv(.c) c_uint {
     return k_lx_success;
 }
 
-pub export fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) c_uint {
+pub fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) c_uint {
     const nor = nor_flash orelse return k_lx_error;
     writeField([*]u32, nor, k_off_base_address, &s_nor_backing);
     writeField(u32, nor, k_off_total_blocks, k_csp_nor_blocks);
@@ -83,6 +83,6 @@ pub export fn csp_nor_init(nor_flash: ?*LxNorFlash) callconv(.c) c_uint {
     return k_lx_success;
 }
 
-pub export fn csp_nor_wipe() callconv(.c) void {
+pub fn csp_nor_wipe() callconv(.c) void {
     @memset(&s_nor_backing, k_csp_nor_erased);
 }

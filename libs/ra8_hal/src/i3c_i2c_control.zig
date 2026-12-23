@@ -39,10 +39,34 @@ export fn ra8_i3c_i2c_clear_errors(channel: u8) u16 {
     return common.k_ra8_ok;
 }
 
-extern fn priv_i3c_i2c_start(reg: *anyopaque) void;
-extern fn priv_i3c_i2c_stop(reg: *anyopaque) void;
-extern fn priv_i3c_i2c_clear_bst(reg: *anyopaque) void;
-extern fn priv_i3c_i2c_send_address(reg: *anyopaque, address_byte: u8) u16;
+const i3c_i2c_mod = @import("internal/i3c_i2c.zig");
+const i3c_poll_seam = struct {
+    extern fn ra8_fake_mmio_poll(reg: *const volatile anyopaque, iter: u32, flag_set: bool) bool;
+};
+const I3cI2cHw = struct {
+    pub fn read32(_: @This(), addr: usize) u32 {
+        return @as(*const volatile u32, @ptrFromInt(addr)).*;
+    }
+    pub fn write32(_: @This(), addr: usize, val: u32) void {
+        @as(*volatile u32, @ptrFromInt(addr)).* = val;
+    }
+    pub fn poll(_: @This(), addr: usize, iter: u32, flag_set: bool) bool {
+        if (!common.hosted) return flag_set;
+        return i3c_poll_seam.ra8_fake_mmio_poll(@as(*const volatile anyopaque, @ptrFromInt(addr)), iter, flag_set);
+    }
+};
+fn priv_i3c_i2c_start(reg: *anyopaque) void {
+    i3c_i2c_mod.start(I3cI2cHw{}, @intFromPtr(reg));
+}
+fn priv_i3c_i2c_stop(reg: *anyopaque) void {
+    i3c_i2c_mod.stop(I3cI2cHw{}, @intFromPtr(reg));
+}
+fn priv_i3c_i2c_clear_bst(reg: *anyopaque) void {
+    i3c_i2c_mod.clearBst(I3cI2cHw{}, @intFromPtr(reg));
+}
+fn priv_i3c_i2c_send_address(reg: *anyopaque, address_byte: u8) u16 {
+    return i3c_i2c_mod.sendAddress(I3cI2cHw{}, @intFromPtr(reg), address_byte);
+}
 
 /// The C transaction helpers in ra8_i3c_i2c.c, bound to one block.
 const CBus = struct {

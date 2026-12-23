@@ -43,7 +43,7 @@ fn reset() void {
     od_fail_at = 0xFF;
 }
 
-export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
+export fn ra8_gpio_output_init(pin: u16, init_level: u32) u16 {
     _ = pin;
     _ = init_level;
     defer out_init_calls += 1;
@@ -51,31 +51,31 @@ export fn ra8_gpio_output_init(pin: u16, init_level: u32) u32 {
     return ok;
 }
 
-export fn ra8_gpio_input_init(pin: u16, pull: u32) u32 {
+export fn ra8_gpio_input_init(pin: u16, pull: u32) u16 {
     _ = pin;
     _ = pull;
     in_init_calls += 1;
     return if (in_init_fails) gpio_conflict else ok;
 }
 
-export fn ra8_gpio_read(pin: u16, out_level: *u32) u32 {
+export fn ra8_gpio_read(pin: u16, out_level: *u32) u16 {
     _ = pin;
     out_level.* = if (scl_pulses >= sda_high_after) level_high else sda_level;
     return ok;
 }
 
-export fn ra8_gpio_write(pin: u16, level: u32) u32 {
+export fn ra8_gpio_write(pin: u16, level: u32) u16 {
     if (pin == io_exp_bus.scl and level == level_low) scl_pulses += 1;
     return ok;
 }
 
-export fn ra8_gpio_release(pin: u16) u32 {
+export fn ra8_gpio_release(pin: u16) u16 {
     _ = pin;
     release_calls += 1;
     return ok;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     _ = psel;
     _ = owner;
     defer routes += 1;
@@ -84,7 +84,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u3
     return ok;
 }
 
-export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u32 {
+export fn ra8_mpc_set_open_drain(port: u32, pin_index: u32, enable: bool) u16 {
     _ = enable;
     defer open_drains += 1;
     last_od_port = port;

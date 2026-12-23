@@ -66,14 +66,34 @@ const CeuEdgeInfo = extern struct { data: u8 = 0, hsync: u8 = 0, vsync: u8 = 0, 
 const CeuByteSwap = extern struct { swap_8_bit: bool = false, swap_16_bit: bool = false, swap_32_bit: bool = false };
 const CeuScale = extern struct { h_mantissa: u16 = 0, h_fraction: u16 = 0, v_mantissa: u16 = 0, v_fraction: u16 = 0, h_output_clip: u16 = 0, v_output_clip: u16 = 0 };
 const CeuConfig = extern struct {
-    width_px: u16 = 0, height_px: u16 = 0, x_start_px: u16 = 0, y_start_px: u16 = 0,
-    x_capture_px: u16 = 0, y_capture_lines: u16 = 0, dst_stride: u16 = 0, frame_drop: u8 = 0,
-    bytes_per_pixel: u8 = 0, interrupts: u32 = 0, capture_format: u8 = 0, capture_mode: u8 = 0,
-    data_bus: u8 = 0, hsync_polarity: u8 = 0, vsync_polarity: u8 = 0, field_polarity: u8 = 0,
-    input_order: u8 = 0, output_format: u8 = 0, burst_mode: u8 = 0, first_field: u8 = 0,
-    edge: CeuEdgeInfo = .{}, byte_swap: CeuByteSwap = .{}, scale: CeuScale = .{},
-    interlace: bool = false, one_field_only: bool = false, bundle_write: bool = false,
-    low_pass_filter: bool = false, image_area_size: u32 = 0,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    x_start_px: u16 = 0,
+    y_start_px: u16 = 0,
+    x_capture_px: u16 = 0,
+    y_capture_lines: u16 = 0,
+    dst_stride: u16 = 0,
+    frame_drop: u8 = 0,
+    bytes_per_pixel: u8 = 0,
+    interrupts: u32 = 0,
+    capture_format: u8 = 0,
+    capture_mode: u8 = 0,
+    data_bus: u8 = 0,
+    hsync_polarity: u8 = 0,
+    vsync_polarity: u8 = 0,
+    field_polarity: u8 = 0,
+    input_order: u8 = 0,
+    output_format: u8 = 0,
+    burst_mode: u8 = 0,
+    first_field: u8 = 0,
+    edge: CeuEdgeInfo = .{},
+    byte_swap: CeuByteSwap = .{},
+    scale: CeuScale = .{},
+    interlace: bool = false,
+    one_field_only: bool = false,
+    bundle_write: bool = false,
+    low_pass_filter: bool = false,
+    image_area_size: u32 = 0,
 };
 const CamCeuCfg = extern struct { ceu: CeuConfig = .{}, output: CamSourceInfo = .{}, poll_interval_ms: u32 = 0, poll_attempts: u32 = 0 };
 comptime {
@@ -89,13 +109,27 @@ const DisplayHandle = opaque {};
 const DisplayFb = extern struct { pixels: ?*anyopaque = null, width_px: u16 = 0, height_px: u16 = 0, stride_bytes: u32 = 0, pixfmt: u8 = 0 };
 const DisplayRect = extern struct { x: u16 = 0, y: u16 = 0, w: u16 = 0, h: u16 = 0 };
 const GlcdcTiming = extern struct {
-    h_active: u16 = 1024, h_front_porch: u16 = 160, h_sync_width: u16 = 70, h_back_porch: u16 = 160,
-    v_active: u16 = 600, v_front_porch: u16 = 12, v_sync_width: u16 = 10, v_back_porch: u16 = 23,
-    hsync_active_low: bool = true, vsync_active_low: bool = true, de_active_low: bool = false, pclk_falling_edge: bool = false,
+    h_active: u16 = 1024,
+    h_front_porch: u16 = 160,
+    h_sync_width: u16 = 70,
+    h_back_porch: u16 = 160,
+    v_active: u16 = 600,
+    v_front_porch: u16 = 12,
+    v_sync_width: u16 = 10,
+    v_back_porch: u16 = 23,
+    hsync_active_low: bool = true,
+    vsync_active_low: bool = true,
+    de_active_low: bool = false,
+    pclk_falling_edge: bool = false,
 };
 const DisplayCfg = extern struct {
-    iface: ?*const anyopaque = null, framebuffer: ?*anyopaque = null, framebuffer_bytes: u32 = 0,
-    width_px: u16 = 0, height_px: u16 = 0, pixfmt: u8 = 0, panel_timing: ?*const GlcdcTiming = null,
+    iface: ?*const anyopaque = null,
+    framebuffer: ?*anyopaque = null,
+    framebuffer_bytes: u32 = 0,
+    width_px: u16 = 0,
+    height_px: u16 = 0,
+    pixfmt: u8 = 0,
+    panel_timing: ?*const GlcdcTiming = null,
 };
 const GfxSurface = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8 = 0, glyph_height: u8 = 0, bytes_per_glyph: u8 = 0, first_codepoint: u8 = 0, last_codepoint: u8 = 0 };
@@ -103,7 +137,7 @@ const GfxFont = extern struct { glyph_data: ?[*]const u8 = null, glyph_width: u8
 extern const k_display_backend_lcd_ra8_glcdc: u8;
 extern const fw_gfx_font_8x16: GfxFont;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
+extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u16;
 extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn ra8_sdramc_init() callconv(.c) u16;
 extern fn ra8_board_led_on(led: u8) callconv(.c) u16;
@@ -188,15 +222,16 @@ fn initJpegCodec() void {
 }
 
 const k_ceu_pins = [_]u16{
-    (4 << 8) | 0, (9 << 8) | 2, (4 << 8) | 5, (4 << 8) | 6,
-    (7 << 8) | 0, (7 << 8) | 1, (7 << 8) | 2, (7 << 8) | 3,
+    (4 << 8) | 0,  (9 << 8) | 2,  (4 << 8) | 5,  (4 << 8) | 6,
+    (7 << 8) | 0,  (7 << 8) | 1,  (7 << 8) | 2,  (7 << 8) | 3,
     (11 << 8) | 2, (11 << 8) | 3, (11 << 8) | 4,
 };
 const k_glcdc_rgb565_out_pins = [_]u16{
-    (8 << 8) | 6, (5 << 8) | 15, (8 << 8) | 7, (8 << 8) | 5, (5 << 8) | 13,
-    (9 << 8) | 15, (9 << 8) | 14, (9 << 8) | 2, (9 << 8) | 3, (9 << 8) | 11,
-    (9 << 8) | 10, (9 << 8) | 13, (9 << 8) | 12, (2 << 8) | 7, (9 << 8) | 4,
-    (11 << 8) | 6, (11 << 8) | 7, (11 << 8) | 1, (11 << 8) | 5, (11 << 8) | 3, (11 << 8) | 4,
+    (8 << 8) | 6,  (5 << 8) | 15, (8 << 8) | 7,  (8 << 8) | 5,  (5 << 8) | 13,
+    (9 << 8) | 15, (9 << 8) | 14, (9 << 8) | 2,  (9 << 8) | 3,  (9 << 8) | 11,
+    (9 << 8) | 10, (9 << 8) | 13, (9 << 8) | 12, (2 << 8) | 7,  (9 << 8) | 4,
+    (11 << 8) | 6, (11 << 8) | 7, (11 << 8) | 1, (11 << 8) | 5, (11 << 8) | 3,
+    (11 << 8) | 4,
 };
 
 fn releasePins(pins: []const u16) void {
@@ -218,15 +253,23 @@ fn probeCamera() bool {
     const routed = ra8_board_camera_route_parallel_pins() == k_ra8_ok;
     const ceu_cfg: CamCeuCfg = .{
         .ceu = .{
-            .width_px = effects.k_cam_w, .height_px = effects.k_cam_h, .x_capture_px = k_cam_line_bytes,
-            .y_capture_lines = effects.k_cam_h, .dst_stride = k_cam_line_bytes, .bytes_per_pixel = k_cam_bpp,
-            .capture_format = 1, .output_format = 1,
+            .width_px = effects.k_cam_w,
+            .height_px = effects.k_cam_h,
+            .x_capture_px = k_cam_line_bytes,
+            .y_capture_lines = effects.k_cam_h,
+            .dst_stride = k_cam_line_bytes,
+            .bytes_per_pixel = k_cam_bpp,
+            .capture_format = 1,
+            .output_format = 1,
             .byte_swap = .{ .swap_8_bit = false, .swap_16_bit = true, .swap_32_bit = true },
             .scale = .{ .h_output_clip = effects.k_cam_w, .v_output_clip = effects.k_cam_h },
         },
         .output = .{
-            .frame_bytes_max = effects.k_uyvy_frame_bytes, .stride_bytes = k_cam_line_bytes,
-            .width = effects.k_cam_w, .height = effects.k_cam_h, .format = k_ra8_camera_format_uyvy422,
+            .frame_bytes_max = effects.k_uyvy_frame_bytes,
+            .stride_bytes = k_cam_line_bytes,
+            .width = effects.k_cam_w,
+            .height = effects.k_cam_h,
+            .format = k_ra8_camera_format_uyvy422,
         },
         .poll_interval_ms = k_cam_poll_ms,
         .poll_attempts = k_cam_poll_tries,

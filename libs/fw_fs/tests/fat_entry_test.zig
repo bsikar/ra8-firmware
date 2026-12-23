@@ -96,12 +96,12 @@ test "a FAT12 entry packs and straddles the sector boundary" {
     m.num_fats = 1;
     m.count_of_clusters = 400;
     const Wrap = struct {
-        fn read(_: ?*anyopaque, lba: u64, _: u32, buf: [*c]u8) callconv(.c) u16 {
+        fn read(_: ?*anyopaque, lba: u64, _: u32, buf: [*]u8) callconv(.c) u16 {
             const i: usize = @intCast(lba - 10);
             @memcpy(buf[0..bps], &disk[i]);
             return 0;
         }
-        fn write(_: ?*anyopaque, lba: u64, _: u32, buf: [*c]const u8) callconv(.c) u16 {
+        fn write(_: ?*anyopaque, lba: u64, _: u32, buf: [*]const u8) callconv(.c) u16 {
             const i: usize = @intCast(lba - 10);
             @memcpy(&disk[i], buf[0..bps]);
             return 0;

@@ -34,18 +34,18 @@ const fat12_high_nibble_mask: u16 = c.k_fat12_high_nibble_mask;
 const fat32_mask: u32 = c.k_cluster_mask_fat32;
 const word_mask: u16 = c.k_word_mask;
 
-fn fatSectorRead(m: [*c]const Mount, lba: u64, buf: [*c]u8) u16 {
+fn fatSectorRead(m: *const Mount, lba: u64, buf: [*]u8) u16 {
     return alloc.priv_fat_sector_read(@ptrCast(m), lba, @ptrCast(buf));
 }
 
-fn fatSectorWrote(m: [*c]const Mount, buf: [*c]const u8, lba: u64) void {
+fn fatSectorWrote(m: *const Mount, buf: [*]const u8, lba: u64) void {
     alloc.priv_fat_sector_wrote(@ptrCast(m), @ptrCast(buf), lba);
 }
 
 /// Byte offset of a cluster's FAT entry inside the FAT region. exFAT and FAT32
 /// entries are 4 bytes; on an exFAT volume near the 2^32-cluster ceiling the
 /// product exceeds 32 bits, which is why this returns 64 bits.
-fn fatEntryOffset(m: [*c]const Mount, cluster: u32) u64 {
+fn fatEntryOffset(m: *const Mount, cluster: u32) u64 {
     const clus: u64 = cluster;
     if (m.*.type == c.k_ra8_fs_type_fat12) {
         return clus + clus / 2;
@@ -61,7 +61,7 @@ fn fatEntryOffset(m: [*c]const Mount, cluster: u32) u64 {
 /// sector; FAT32's top four bits are reserved and masked off, while exFAT
 /// entries are full 32-bit values, because masking there would fold the
 /// end-of-chain marker 0xFFFFFFFF down to 0x0FFFFFFF.
-pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32) callconv(.c) u16 {
+pub export fn priv_fat_get(m: *const Mount, cluster: u32, out_value: *u32) callconv(.c) u16 {
     const bps64: u64 = prim.priv_bps(m);
     if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
         return c.k_ra8_err_protocol_error;
@@ -72,7 +72,7 @@ pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32)
     const sec_num: u64 = m.*.first_fat_lba + sec_rel;
     const sec_off: u32 = @intCast(fat_offset % bps64);
 
-    const buf: [*c]u8 = &scratch_sector;
+    const buf: [*]u8 = &scratch_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -86,7 +86,7 @@ pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32)
             b1 = buf[sec_off + 1];
         } else {
             if (sec_rel + 1 >= m.*.fat_size_sectors) return c.k_ra8_err_protocol_error;
-            const buf2: [*c]u8 = &scratch_sector2;
+            const buf2: [*]u8 = &scratch_sector2;
             const err2 = fatSectorRead(m, sec_num + 1, buf2);
             if (err2 != ok) {
                 return err2;
@@ -114,7 +114,7 @@ pub export fn priv_fat_get(m: [*c]const Mount, cluster: u32, out_value: [*c]u32)
 /// Write-back half of the FAT12 setter: commit one sector, or both when the
 /// entry straddles, and refresh the cache so a later read of either is served
 /// from memory rather than the device.
-fn fat12Store(m: [*c]const Mount, buf: [*c]u8, buf2: [*c]u8, sec_num: u64, straddle: bool) u16 {
+fn fat12Store(m: *const Mount, buf: [*]u8, buf2: [*]u8, sec_num: u64, straddle: bool) u16 {
     var err = prim.priv_write_sector(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -132,10 +132,10 @@ fn fat12Store(m: [*c]const Mount, buf: [*c]u8, buf2: [*c]u8, sec_num: u64, strad
 }
 
 /// Write a FAT12 entry, handling sector-straddling 12-bit packing.
-fn fat12SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, cluster: u32, value: u32) u16 {
+fn fat12SetOne(m: *const Mount, sec_num: u64, sec_off: u32, cluster: u32, value: u32) u16 {
     const bps = prim.priv_bps(m);
-    const buf: [*c]u8 = &scratch_sector;
-    const buf2: [*c]u8 = &scratch_sector2;
+    const buf: [*]u8 = &scratch_sector;
+    const buf2: [*]u8 = &scratch_sector2;
     var straddle = false;
     var err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
@@ -169,8 +169,8 @@ fn fat12SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, cluster: u32, val
 }
 
 /// Write a FAT16 entry: a plain 16-bit little-endian field.
-fn fat16SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*c]u8 = &scratch_sector;
+fn fat16SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
+    const buf: [*]u8 = &scratch_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -185,8 +185,8 @@ fn fat16SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
 }
 
 /// Write a FAT32 entry: the top four bits are reserved and preserved.
-fn fat32SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*c]u8 = &scratch_sector;
+fn fat32SetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
+    const buf: [*]u8 = &scratch_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -205,8 +205,8 @@ fn fat32SetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
 /// reserved high nibble (spec sec 4.1), so the value goes down whole; routing
 /// exFAT through the FAT32 setter would mask the end-of-chain marker to
 /// 0x0FFFFFFF, which a host fsck reads as a chain pointing past the volume.
-fn exfatFatSetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
-    const buf: [*c]u8 = &scratch_sector;
+fn exfatFatSetOne(m: *const Mount, sec_num: u64, sec_off: u32, value: u32) u16 {
+    const buf: [*]u8 = &scratch_sector;
     const err = fatSectorRead(m, sec_num, buf);
     if (err != ok) {
         return err;
@@ -221,7 +221,7 @@ fn exfatFatSetOne(m: [*c]const Mount, sec_num: u64, sec_off: u32, value: u32) u1
 }
 
 /// Write one FAT entry into every FAT copy on the volume.
-pub export fn priv_fat_set(m: [*c]const Mount, cluster: u32, value: u32) callconv(.c) u16 {
+pub export fn priv_fat_set(m: *const Mount, cluster: u32, value: u32) callconv(.c) u16 {
     const bps64: u64 = prim.priv_bps(m);
     if (bps64 == 0 or cluster < c.k_cluster_first_data or (cluster - c.k_cluster_first_data) >= m.*.count_of_clusters) {
         return c.k_ra8_err_protocol_error;
@@ -251,7 +251,7 @@ pub export fn priv_fat_set(m: [*c]const Mount, cluster: u32, value: u32) callcon
 
 /// LBA of the first sector of a cluster. Cluster numbering starts at
 /// `k_cluster_first_data` (= 2), so cluster 2 is the first data sector.
-pub fn priv_cluster_to_lba(m: [*c]const Mount, cluster: u32) callconv(.c) u64 {
+pub fn priv_cluster_to_lba(m: *const Mount, cluster: u32) callconv(.c) u64 {
     // The C computes this in uint64 and wraps: cluster < 2 wraps the
     // subtraction and a huge product wraps the multiply. Match it.
     return m.*.first_data_lba +% ((@as(u64, cluster) -% first_data) *% m.*.sectors_per_cluster);

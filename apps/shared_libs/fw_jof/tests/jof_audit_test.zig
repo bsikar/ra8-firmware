@@ -141,9 +141,9 @@ fn internalMakeDeflateAtlas(atlas: *[k_test_deflate_atlas_size]u8, top: *const [
     @memcpy(atlas[k_test_deflate_footer_off + jt.k_jof_ftr_magic ..][0..k_test_magic_bytes], "JOFE");
 }
 
-fn internalTestPread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got: [*c]usize) callconv(.c) jt.ra8_err_t {
+fn internalTestPread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) jt.ra8_err_t {
     const store: *TestStore = @ptrCast(@alignCast(ctx.?));
-    got.* = 0;
+    got.?.* = 0;
     store.calls += 1;
     if (store.fail or (store.fail_at_offset and offset == store.fail_offset)) {
         return jt.k_ra8_fail;
@@ -156,8 +156,8 @@ fn internalTestPread(ctx: ?*anyopaque, offset: u64, buf: [*c]u8, len: usize, got
     }
     const off: usize = @intCast(offset);
     const n: usize = @min(store.len - off, len);
-    @memcpy(buf[0..n], store.bytes[off..][0..n]);
-    got.* = n;
+    @memcpy(buf.?[0..n], store.bytes[off..][0..n]);
+    got.?.* = n;
     return jt.k_ra8_ok;
 }
 
@@ -318,7 +318,7 @@ test "jof_audit: workspace capacity and overlap guards" {
     try internalExpectAuditStatus(&store, &alias, &result, jt.k_ra8_err_invalid_arg);
 
     var result_alias = TestAliasStorage{};
-    const alias_records: [*c]jt.jof_audit_record_t = @ptrCast(@alignCast(&result_alias.bytes));
+    const alias_records: [*]jt.jof_audit_record_t = @ptrCast(@alignCast(&result_alias.bytes));
     const alias_result: *jt.jof_audit_result_t = @ptrCast(@alignCast(&result_alias.bytes));
     alias = .{
         .records = alias_records,

@@ -14,11 +14,19 @@ const freestanding = builtin.os.tag == .freestanding;
 
 export var s_sci_state: [sci.channel_count]sd.State = @splat(.{});
 
-extern fn priv_ra8_sci_brr(pclk_hz: u32, baud: u32) u8;
-extern fn priv_ra8_sci_ccr1(cfg: *const anyopaque) u32;
-extern fn priv_ra8_sci_ccr2(cfg: *const anyopaque) u32;
-extern fn priv_ra8_sci_ccr3(cfg: *const anyopaque) u32;
-extern fn priv_ra8_sci_mstp_id(channel: u8) u16;
+const sci_cfg_mod = @import("internal/sci_cfg.zig");
+const sci_ctl_mod = @import("internal/sci_ctl.zig");
+const priv_ra8_sci_brr = sci_cfg_mod.brr;
+fn priv_ra8_sci_ccr1(c: *const anyopaque) u32 {
+    return sci_cfg_mod.ccr1(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
+}
+fn priv_ra8_sci_ccr2(c: *const anyopaque) u32 {
+    return sci_cfg_mod.ccr2(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
+}
+fn priv_ra8_sci_ccr3(c: *const anyopaque) u32 {
+    return sci_cfg_mod.ccr3(@as(*const sci_cfg_mod.Cfg, @ptrCast(@alignCast(c))).*);
+}
+const priv_ra8_sci_mstp_id = sci_ctl_mod.mstpId;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 

@@ -4,19 +4,7 @@
 //! Eviction-policy benchmark: exact-accounting replay engine.
 
 const std = @import("std");
-const internal = @import("internal_types");
-
-comptime {
-    _ = @import("cache_bench_host.zig");
-    _ = @import("cache_bench_io.zig");
-    _ = @import("policies.zig");
-    _ = @import("policy_scanresist.zig");
-    _ = @import("sweep_block.zig");
-    _ = @import("sweep_block_backends.zig");
-    _ = @import("sweep_block_payload.zig");
-    _ = @import("sweep_block_report.zig");
-    _ = @import("trace.zig");
-}
+const internal = @import("internal_types.zig");
 
 const k_hash_mix_mul: u64 = 0xFF51AFD7ED558CCD;
 const k_hash_shift: u6 = 33;
@@ -102,7 +90,7 @@ fn internalReplayTakeFrame(
     if (scanned > out.worst_scan) {
         out.worst_scan = scanned;
     }
-    internalIndexRemove(idx, cache.frames, frame);
+    internalIndexRemove(idx, cache.frames.?, frame);
     return frame;
 }
 
@@ -126,7 +114,7 @@ fn internalWorkspaceRequire(
     if (used.* > workspace.capacity or aligned > (workspace.capacity - used.*)) {
         return null;
     }
-    const region = workspace.data + used.*;
+    const region = workspace.data.? + used.*;
     used.* += aligned;
     return region;
 }
@@ -176,11 +164,11 @@ fn internalReplayWorkspaceBytes(pol: ?*const internal.cache_policy_t, capacity: 
     return total;
 }
 
-export fn cb_replay_workspace_required(
-    pol: [*c]const internal.cache_policy_t,
+pub fn cb_replay_workspace_required(
+    pol: ?*const internal.cache_policy_t,
     capacity: u32,
-) callconv(.c) usize {
-    return internalReplayWorkspaceBytes(if (pol != null) @ptrCast(pol) else null, capacity);
+) usize {
+    return internalReplayWorkspaceBytes(pol, capacity);
 }
 
 fn internalReplayOpen(
@@ -234,7 +222,7 @@ fn internalReplayStream(
     cache: *internal.cb_cache_t,
     idx: *CbIndex,
     out: *internal.cb_result_t,
-) c_int {
+) i32 {
     var cursor: internal.cb_trace_cursor_t = std.mem.zeroes(internal.cb_trace_cursor_t);
     if (internal.cb_trace_cursor_open(trace, &cursor) != internal.k_cb_io_ok) {
         return 1;
@@ -249,7 +237,7 @@ fn internalReplayStream(
         if (done) {
             break;
         }
-        const found = internalIndexFind(idx, cache.frames, key);
+        const found = internalIndexFind(idx, cache.frames.?, key);
         out.accesses += 1;
         if (found != -1) {
             out.hits += 1;
@@ -259,8 +247,8 @@ fn internalReplayStream(
             continue;
         }
         const frame = internalReplayTakeFrame(pol, cache, idx, &filled, out);
-        cache.frames[frame].key = key;
-        cache.frames[frame].live = true;
+        cache.frames.?[frame].key = key;
+        cache.frames.?[frame].live = true;
         internalIndexPush(idx, frame, key);
         if (pol.on_insert) |on_ins| {
             on_ins(cache, frame);
@@ -269,23 +257,23 @@ fn internalReplayStream(
     return if (internal.cb_trace_cursor_finish(&cursor) == internal.k_cb_io_ok) 0 else 1;
 }
 
-export fn cb_replay(
-    pol: [*c]const internal.cache_policy_t,
-    trace: [*c]const internal.cb_trace_t,
+pub fn cb_replay(
+    pol: ?*const internal.cache_policy_t,
+    trace: ?*const internal.cb_trace_t,
     capacity: u32,
-    workspace: [*c]internal.cb_workspace_t,
-    out: [*c]internal.cb_result_t,
-) callconv(.c) c_int {
-    if (out != null) {
-        out.* = std.mem.zeroes(internal.cb_result_t);
+    workspace: ?*internal.cb_workspace_t,
+    out: ?*internal.cb_result_t,
+) i32 {
+    if (out) |o| {
+        o.* = std.mem.zeroes(internal.cb_result_t);
     }
     if (pol == null or trace == null or capacity == 0 or workspace == null or out == null) {
         return 1;
     }
-    const pol_ptr: *const internal.cache_policy_t = @ptrCast(pol);
-    const trace_ptr: *const internal.cb_trace_t = @ptrCast(trace);
-    const ws_ptr: *internal.cb_workspace_t = @ptrCast(workspace);
-    const out_ptr: *internal.cb_result_t = @ptrCast(out);
+    const pol_ptr = pol.?;
+    const trace_ptr = trace.?;
+    const ws_ptr = workspace.?;
+    const out_ptr = out.?;
 
     var frames: ?[*]internal.cb_frame_t = null;
     var idx: CbIndex = .{};

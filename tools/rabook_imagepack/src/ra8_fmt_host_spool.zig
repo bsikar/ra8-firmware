@@ -156,11 +156,11 @@ fn createUnlinkedScratch(parent_fd: c_int, state: *internal.fw_fmt_host_spool_t)
 }
 
 /// Create an anonymous scratch file beside an anchored input path.
-pub export fn priv_fmt_host_spool_open(
+pub fn priv_fmt_host_spool_open(
     anchor_path: ?[*:0]const u8,
     state: ?*internal.fw_fmt_host_spool_t,
     out: ?*abi.fw_fmt_spool_t,
-) callconv(.c) err.ra8_err_t {
+) err.ra8_err_t {
     const anchor_z = anchor_path orelse return err.k_ra8_err_null_ptr;
     const st = state orelse return err.k_ra8_err_null_ptr;
     const out_ptr = out orelse return err.k_ra8_err_null_ptr;
@@ -183,7 +183,7 @@ pub export fn priv_fmt_host_spool_open(
 }
 
 /// Close an anonymous scratch artifact.
-pub export fn priv_fmt_host_spool_close(state: ?*internal.fw_fmt_host_spool_t) callconv(.c) void {
+pub fn priv_fmt_host_spool_close(state: ?*internal.fw_fmt_host_spool_t) void {
     const st = state orelse return;
     if (st.fd >= 0) {
         _ = std.c.close(st.fd);

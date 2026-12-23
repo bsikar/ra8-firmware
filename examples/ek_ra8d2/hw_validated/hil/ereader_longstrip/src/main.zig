@@ -363,7 +363,7 @@ extern fn longstrip_target_blit(
     bpp: u8,
     dst_x: i32,
     dst_y: i32,
-) u32;
+) u16;
 extern fn longstrip_target_fill(
     target: *const drw_target.LongstripTarget,
     x: i32,
@@ -371,7 +371,7 @@ extern fn longstrip_target_fill(
     w: u16,
     h: u16,
     argb8888: u32,
-) u32;
+) u16;
 
 var s_framebuffer: [@as(usize, k_ls_view_h) * k_ls_view_w]u16 align(64) linksection(".sdram_data") = undefined;
 var s_cells: [k_ls_cells * k_ls_band_bytes]u8 linksection(".sdram_data") = undefined;

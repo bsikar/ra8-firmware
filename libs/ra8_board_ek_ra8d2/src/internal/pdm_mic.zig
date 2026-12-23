@@ -53,7 +53,7 @@ fn edgeFor(microphone: u8) u8 {
 
 /// The whole microphone story for one mic: filter policy, rate, channel and
 /// payload width, so the caller configures the PDM-IF from one struct.
-pub fn get(microphone: u8, out: *Config) u32 {
+pub fn get(microphone: u8, out: *Config) u16 {
     if (microphone >= Pdm.mic_count) return Err.invalid_arg;
 
     out.* = .{

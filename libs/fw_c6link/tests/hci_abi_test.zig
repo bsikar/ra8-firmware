@@ -60,7 +60,7 @@ fn openLink() c.fw_c6link_t {
     return link;
 }
 
-fn onHciRx(ctx: ?*anyopaque, pkt: [*c]const u8, len: u16) callconv(.c) void {
+fn onHciRx(ctx: ?*anyopaque, pkt: ?[*]const u8, len: u16) callconv(.c) void {
     _ = ctx;
     _ = pkt;
     _ = len;

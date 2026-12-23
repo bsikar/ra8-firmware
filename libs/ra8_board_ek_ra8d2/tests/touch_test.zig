@@ -51,21 +51,21 @@ fn note(step: Step) void {
 
 var clock_id: u32 = 0xFFFF;
 var clock_hz: u32 = 125_000_000;
-var clock_err: u32 = Err.ok;
+var clock_err: u16 = Err.ok;
 
 var i3c_channel: u8 = 0xFF;
 var i3c_cfg: I3cCfg = .{ .mode = 0xFF, .bus_hz = 0, .pclka_hz = 0 };
-var i3c_err: u32 = Err.ok;
+var i3c_err: u16 = Err.ok;
 
 var bind_channel: u8 = 0xFF;
 var bind_bus: ?*const anyopaque = null;
-var bind_err: u32 = Err.ok;
+var bind_err: u16 = Err.ok;
 
 var as_ops_bus: ?*const anyopaque = null;
-var as_ops_err: u32 = Err.ok;
+var as_ops_err: u16 = Err.ok;
 
 var opened: TouchCfg = undefined;
-var open_err: u32 = Err.ok;
+var open_err: u16 = Err.ok;
 
 /// A recognisable ops table, so the one the driver receives can be shown to
 /// be the one the bus published.
@@ -98,7 +98,7 @@ fn reset() void {
     };
 }
 
-export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u32 {
+export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
     note(.clock);
     clock_id = id;
     if (clock_err != Err.ok) return clock_err;
@@ -106,21 +106,21 @@ export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u32 {
     return Err.ok;
 }
 
-export fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u32 {
+export fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) u16 {
     note(.i3c);
     i3c_channel = channel;
     i3c_cfg = cfg.*;
     return i3c_err;
 }
 
-export fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) u32 {
+export fn ra8_io_i2c_bus_bind_i3c(bus: *anyopaque, channel: u8) u16 {
     note(.bind);
     bind_bus = bus;
     bind_channel = channel;
     return bind_err;
 }
 
-export fn ra8_io_i2c_bus_as_ops(bus: *const anyopaque, out: *I2cBusOps) u32 {
+export fn ra8_io_i2c_bus_as_ops(bus: *const anyopaque, out: *I2cBusOps) u16 {
     note(.as_ops);
     as_ops_bus = bus;
     if (as_ops_err != Err.ok) return as_ops_err;
@@ -128,7 +128,7 @@ export fn ra8_io_i2c_bus_as_ops(bus: *const anyopaque, out: *I2cBusOps) u32 {
     return Err.ok;
 }
 
-export fn ra8_touch_open(cfg: *const TouchCfg) u32 {
+export fn ra8_touch_open(cfg: *const TouchCfg) u16 {
     note(.open);
     opened = cfg.*;
     return open_err;

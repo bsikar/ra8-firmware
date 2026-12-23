@@ -227,7 +227,7 @@ pub fn layLongName(name: []const u8, comptime sfn11: *const [11]u8, at: usize) v
 
 /// Serve the FAT array as raw sectors. The array is indexed by cluster
 /// directly (`fat[cluster]`), so entry `i` lands at byte `i * entry_size`.
-fn fatToSector(buf: [*c]u8) void {
+fn fatToSector(buf: [*]u8) void {
     const t = mount_store.type;
     if (t == c.k_ra8_fs_type_fat12) {
         for (fat, 0..) |v, i| {
@@ -255,7 +255,7 @@ fn fatToSector(buf: [*c]u8) void {
 }
 
 /// The write side of the same mapping: parse a FAT sector back into the array.
-fn fatFromSector(buf: [*c]u8) void {
+fn fatFromSector(buf: [*]u8) void {
     const t = mount_store.type;
     if (t == c.k_ra8_fs_type_fat12) {
         for (0..fat.len) |i| {
@@ -274,7 +274,7 @@ fn fatFromSector(buf: [*c]u8) void {
     }
 }
 
-fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) u16 {
+fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (sector_read_err != 0) return sector_read_err;
     const fat_window = fat_lba + fat_secs * @max(mount_store.num_fats, 1);
@@ -310,7 +310,7 @@ fn read_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callc
     return 0;
 }
 
-fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) u16 {
+fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*]const u8) callconv(.c) u16 {
     _ = .{ ctx, count };
     if (lba >= fat_lba and lba < fat_lba + fat_secs * @max(mount_store.num_fats, 1)) {
         if (fat_set_err != 0) return fat_set_err;
@@ -336,7 +336,7 @@ fn write_block_backend(ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8
     return 0;
 }
 
-fn priv_lfn_alias_basis(leaf: [*c]const u16, n: u32, tail: u32, out11: [*c]u8) callconv(.c) void {
+fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) callconv(.c) void {
     _ = .{ leaf, n };
     out11[0] = 'A';
     out11[1] = 'L';

@@ -17,7 +17,7 @@ export fn priv_ra8_board_uart_console_is_up() bool {
     return console_up;
 }
 
-export fn ra8_io_stream_uart_init(s: *anyopaque, state: *anyopaque, channel: u8) u32 {
+export fn ra8_io_stream_uart_init(s: *anyopaque, state: *anyopaque, channel: u8) u16 {
     _ = s;
     bound_state = state;
     bound_channel = channel;

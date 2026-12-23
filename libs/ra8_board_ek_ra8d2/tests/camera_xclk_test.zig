@@ -18,11 +18,11 @@ var trace: [16]Step = undefined;
 var steps: usize = 0;
 
 var pclkd_hz: u32 = 240_000_000;
-var clock_err: u32 = Err.ok;
-var init_err: u32 = Err.ok;
-var pin_err: u32 = Err.ok;
-var route_err: u32 = Err.ok;
-var drive_err: u32 = Err.ok;
+var clock_err: u16 = Err.ok;
+var init_err: u16 = Err.ok;
+var pin_err: u16 = Err.ok;
+var route_err: u16 = Err.ok;
+var drive_err: u16 = Err.ok;
 
 var seen_channel: u8 = 0xFF;
 var seen_period: u32 = 0;
@@ -54,7 +54,7 @@ fn reset() void {
     drive_err = Err.ok;
 }
 
-export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u32 {
+export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u16 {
     _ = id;
     note(.clock);
     if (clock_err != Err.ok) return clock_err;
@@ -62,7 +62,7 @@ export fn ra8_cgc_get_clock_hz(id: u32, out_hz: *u32) u32 {
     return Err.ok;
 }
 
-export fn ra8_gpt_init(channel: u8, cfg: *const anyopaque) u32 {
+export fn ra8_gpt_init(channel: u8, cfg: *const anyopaque) u16 {
     const c: *const extern struct {
         mode: u8,
         prescaler: u8,
@@ -82,7 +82,7 @@ export fn ra8_gpt_init(channel: u8, cfg: *const anyopaque) u32 {
     return init_err;
 }
 
-export fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const anyopaque) u32 {
+export fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const anyopaque) u16 {
     const c: *const extern struct {
         output_enable: bool,
         polarity: u8,
@@ -96,7 +96,7 @@ export fn ra8_gpt_pwm_pin_configure(channel: u8, pin: u8, cfg: *const anyopaque)
     return pin_err;
 }
 
-export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u32 {
+export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u16 {
     note(.route);
     seen_route_pin = pin;
     seen_psel = psel;
@@ -104,7 +104,7 @@ export fn ra8_pfs_route_peripheral(pin: u16, psel: u32, owner: [*:0]const u8) u3
     return route_err;
 }
 
-export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u32 {
+export fn ra8_pfs_set_drive_strength(pin: u16, dscr: u8) u16 {
     note(.drive);
     seen_drive_pin = pin;
     seen_dscr = dscr;

@@ -72,7 +72,7 @@ fn c6HostedReadSideband(label: [*:0]const u8, gpio_port: ?*anyopaque, gpio_pin: 
     con.c6_hosted_puts(if (level == active) " state=asserted\r\n" else " state=deasserted\r\n");
 }
 
-pub export fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     con.c6_hosted_puts("\r\nc6_hosted_init: EK-RA8D2 <-> ESP32-C6 esp-hosted port bring-up\r\n");
     con.c6_hosted_puts("c6_hosted_init: port=port/esp-hosted (RA8D2 + ThreadX) driver=esp-hosted-mcu\r\n");
     con.c6_hosted_puts("c6_hosted_init: cpuclk0_hz=");
@@ -88,7 +88,7 @@ pub export fn c6_hosted_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c)
     con.c6_hosted_puts("\r\n");
 }
 
-pub export fn c6_hosted_print_pin_map() callconv(.c) void {
+pub fn c6_hosted_print_pin_map() callconv(.c) void {
     con.c6_hosted_puts("c6_hosted_init: bus");
     con.c6_hosted_print_pin(" cs", k_ra8_esp_hosted_pin_cs);
     con.c6_hosted_print_pin(" copi", k_ra8_esp_hosted_pin_copi);
@@ -103,12 +103,12 @@ pub export fn c6_hosted_print_pin_map() callconv(.c) void {
     c6HostedPrintRoute("data_ready", k_ra8_esp_hosted_pin_data_ready);
 }
 
-pub export fn c6_hosted_report_sideband() callconv(.c) void {
+pub fn c6_hosted_report_sideband() callconv(.c) void {
     c6HostedReadSideband("handshake", H_GPIO_HANDSHAKE_Port, H_GPIO_HANDSHAKE_Pin, H_HS_VAL_ACTIVE);
     c6HostedReadSideband("data_ready", H_GPIO_DATA_READY_Port, H_GPIO_DATA_READY_Pin, H_DR_VAL_ACTIVE);
 }
 
-pub export fn c6_hosted_on_event(
+pub fn c6_hosted_on_event(
     ctx: ?*anyopaque,
     base: ?[*:0]const u8,
     event_id: i32,
@@ -127,6 +127,6 @@ pub export fn c6_hosted_on_event(
     con.c6_hosted_puts("\r\n");
 }
 
-pub export fn c6_hosted_event_count() callconv(.c) u32 {
+pub fn c6_hosted_event_count() callconv(.c) u32 {
     return @as(*const volatile u32, &s_c6_hosted_events).*;
 }

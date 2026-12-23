@@ -45,11 +45,10 @@ pub export fn priv_c6link_rpc_consume(link: ?*c.fw_c6link_t, payload: ?[*]const 
     const bytes = payload orelse return false;
 
     var proto_len: u16 = 0;
-    const proto = c.priv_c6link_tlv_body(bytes, len, &proto_len);
-    if (proto == null) {
+    const proto = c.priv_c6link_tlv_body(bytes, len, &proto_len) orelse {
         countUndecodable(handle);
         return false;
-    }
+    };
 
     const msg = codec_rpc.decodeRpc(proto[0..proto_len]) catch {
         countUndecodable(handle);

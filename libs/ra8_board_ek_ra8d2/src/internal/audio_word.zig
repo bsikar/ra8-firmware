@@ -51,7 +51,7 @@ pub fn forBits(bit_depth: u8) ?Words {
 }
 
 /// The same mapping through the C-style out-parameter shape the callers use.
-pub fn resolve(bit_depth: u8, out: *Words) u32 {
+pub fn resolve(bit_depth: u8, out: *Words) u16 {
     out.* = forBits(bit_depth) orelse return Err.invalid_arg;
     return Err.ok;
 }

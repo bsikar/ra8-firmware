@@ -15,7 +15,18 @@ const rtc_base: usize = 0x40202000;
 const sys_base: usize = 0x4001E000;
 const hosted = builtin.os.tag != .freestanding;
 
-extern fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void;
+const rtc_stop_mod = @import("internal/rtc_stop.zig");
+fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
+    const WaitHw = struct {
+        pub fn read(_: @This(), reg_ptr: *volatile u8) u8 {
+            return reg_ptr.*;
+        }
+        pub fn eval(_: @This(), reg_ptr: *volatile u8, iter: u32, cond: bool) bool {
+            return common.waitEval(reg_ptr, iter, cond);
+        }
+    };
+    rtc_stop_mod.waitBit(WaitHw{}, reg, mask, expect);
+}
 extern fn ra8_delay_ms(ms: u32) void;
 
 const seam = struct {

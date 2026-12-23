@@ -13,12 +13,13 @@ const recv = @import("internal/eth_gwca_recv.zig");
 const tag = "ETHGWC";
 
 extern fn ra8_eth_gwca_init() u16;
-extern fn ra8_eth_gwca_init_ring(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32) u16;
-extern fn ra8_eth_gwca_attach_buffers(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) u16;
+const gwca_q = @import("eth_gwca_queue.zig");
+const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
+const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
 extern fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16;
 extern fn ra8_eth_gwca_set_operation_mode(mode: u32) u16;
-extern fn ra8_eth_gwca_configure_queue(table: ?[*]volatile q.Desc, queue: u32, cfg: ?*const q.QueueCfg) u16;
-extern fn ra8_eth_gwca_reload_queue(queue_index: u32) u16;
+const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
+const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
 extern var g_ra8_eth_gwca_open_step: u32;
 extern var g_ra8_eth_gwca_pre_step: u32;
 

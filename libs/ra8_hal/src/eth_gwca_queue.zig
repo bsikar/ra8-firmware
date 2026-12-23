@@ -44,42 +44,42 @@ const Hw = struct {
     }
 };
 
-export fn priv_ra8_eth_gwca_set_linkfix_entry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) void {
+pub fn priv_ra8_eth_gwca_set_linkfix_entry(entry: *volatile q.Desc, chain_head: ?*const anyopaque) void {
     q.setLinkfixEntry(entry, @intFromPtr(chain_head));
 }
 
-export fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile q.Desc) ?[*]u8 {
+pub fn priv_ra8_eth_gwca_decode_ptr(desc: ?*const volatile q.Desc) ?[*]u8 {
     return q.decodePtr(desc orelse return null);
 }
 
-export fn ra8_eth_gwca_configure_queue(table: ?[*]volatile q.Desc, queue: u32, cfg: ?*const q.QueueCfg) u16 {
+pub fn ra8_eth_gwca_configure_queue(table: ?[*]volatile q.Desc, queue: u32, cfg: ?*const q.QueueCfg) u16 {
     return q.configureQueue(Hw{}, table, queue, cfg);
 }
 
-export fn ra8_eth_gwca_init_ring(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32) u16 {
+pub fn ra8_eth_gwca_init_ring(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32) u16 {
     return q.initRing(Hw{}, chain, ring_depth, slot_bytes);
 }
 
-export fn ra8_eth_gwca_set_descriptor_buffer(desc: ?*volatile q.Desc, buffer: ?*anyopaque) u16 {
+pub fn ra8_eth_gwca_set_descriptor_buffer(desc: ?*volatile q.Desc, buffer: ?*anyopaque) u16 {
     return q.setDescriptorBuffer(Hw{}, desc, buffer);
 }
 
-export fn ra8_eth_gwca_attach_buffers(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) u16 {
+pub fn ra8_eth_gwca_attach_buffers(chain: ?[*]volatile q.Desc, ring_depth: u32, slot_bytes: u32, pool: ?[*]u8) u16 {
     return q.attachBuffers(Hw{}, chain, ring_depth, slot_bytes, pool);
 }
 
-export fn ra8_eth_gwca_kick_tx(queue: u32) u16 {
+pub fn ra8_eth_gwca_kick_tx(queue: u32) u16 {
     return q.kickTx(Hw{}, queue);
 }
 
-export fn ra8_eth_gwca_find_slot(chain: ?[*]const volatile q.Desc, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) u16 {
+pub fn ra8_eth_gwca_find_slot(chain: ?[*]const volatile q.Desc, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) u16 {
     return q.findSlot(Hw{}, chain, ring_depth, match_dt, start_idx, out_index);
 }
 
-export fn ra8_eth_gwca_tx_frame(chain: ?[*]volatile q.Desc, ring_depth: u32, tail_idx: ?*u32, frame: ?[*]const u8, frame_len: u32, slot_bytes: u32) u16 {
+pub fn ra8_eth_gwca_tx_frame(chain: ?[*]volatile q.Desc, ring_depth: u32, tail_idx: ?*u32, frame: ?[*]const u8, frame_len: u32, slot_bytes: u32) u16 {
     return q.txFrame(Hw{}, chain, ring_depth, tail_idx, frame, frame_len, slot_bytes);
 }
 
-export fn ra8_eth_gwca_reload_queue(queue_index: u32) u16 {
+pub fn ra8_eth_gwca_reload_queue(queue_index: u32) u16 {
     return q.reloadQueue(Hw{}, queue_index);
 }

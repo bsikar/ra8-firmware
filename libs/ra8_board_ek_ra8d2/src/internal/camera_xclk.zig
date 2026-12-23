@@ -25,7 +25,7 @@ pub const Gpt = struct {
 /// The period is a whole divider of PCLKD, so an unrepresentable frequency is
 /// refused rather than silently rounded: the sensor's PLL is configured for
 /// the frequency the caller asked for.
-pub fn start(frequency_hz: u32) u32 {
+pub fn start(frequency_hz: u32) u16 {
     if (frequency_hz == 0) return Err.invalid_arg;
 
     var pclkd_hz: u32 = 0;

@@ -9,6 +9,7 @@ const std = @import("std");
 const abi = @import("fmt_stream");
 const err = abi.err;
 const internal = @import("internal_types");
+const host_fd = @import("host_fd");
 
 const k_test_work_cap: u32 = 2097152;
 const k_test_artifact_cap: usize = 4096;
@@ -123,8 +124,8 @@ fn runConvert(
 test "JOF stream convert golden bytes, short workspace, and fault preservation" {
     var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
-    try std.testing.expectEqual(err.k_ra8_ok, internal.priv_fmt_host_source_open(test_png_path, 4096, &source));
-    defer internal.priv_fmt_host_source_close(&source);
+    try std.testing.expectEqual(err.k_ra8_ok, host_fd.priv_fmt_host_source_open(test_png_path, 4096, &source));
+    defer host_fd.priv_fmt_host_source_close(&source);
 
     var requirements: abi.fw_fmt_jof_convert_requirements_t = .{};
     try std.testing.expectEqual(err.k_ra8_ok, abi.fw_fmt_jof_convert_requirements(&source.source, &requirements));

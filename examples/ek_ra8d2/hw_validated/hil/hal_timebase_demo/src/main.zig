@@ -23,8 +23,8 @@ const BringupCfg = board.bringup.Cfg;
 
 const BringupOut = board.bringup.Rates;
 
-extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: *u32) callconv(.c) u16;
-extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) u16;
+extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: *u32) callconv(.c) i32;
+extern fn ra8_systick_configure(reload: u32, src: u8, tick_irq: bool) callconv(.c) i32;
 extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;
 extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;

@@ -93,7 +93,7 @@ fn sdReadFileAll(file: ?*anyopaque, out_buf: [*]u8, out_cap: usize, out_len: *us
     return t.k_ra8_ok;
 }
 
-pub export fn translate_e2e_sd_load_tpak(out_opt: ?[*]u8, out_cap: usize, out_len_opt: ?*usize) callconv(.c) t.ra8_err_t {
+pub fn translate_e2e_sd_load_tpak(out_opt: ?[*]u8, out_cap: usize, out_len_opt: ?*usize) callconv(.c) t.ra8_err_t {
     const out_buf = out_opt orelse return t.k_ra8_err_null_ptr;
     const out_len = out_len_opt orelse return t.k_ra8_err_null_ptr;
     out_len.* = 0;

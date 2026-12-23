@@ -17,14 +17,14 @@ const k_wifi_hal_hex_digits: usize = 8;
 const k_ra8_c6link_frame_bytes: u32 = 1600;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
 
-pub export fn wifi_hal_puts(text: ?[*:0]const u8) callconv(.c) void {
+pub fn wifi_hal_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;
     var len: usize = 0;
     while (len < k_wifi_hal_str_max and t[len] != 0) : (len += 1) {}
     _ = board.console.write(t[0..len]);
 }
 
-pub export fn wifi_hal_put_u32(value: u32) callconv(.c) void {
+pub fn wifi_hal_put_u32(value: u32) callconv(.c) void {
     var digits: [k_wifi_hal_dec_digits]u8 = @splat(0);
     var count: usize = 0;
     var rest = value;
@@ -41,7 +41,7 @@ pub export fn wifi_hal_put_u32(value: u32) callconv(.c) void {
     _ = board.console.write(out[0..count]);
 }
 
-pub export fn wifi_hal_put_i32(value: i32) callconv(.c) void {
+pub fn wifi_hal_put_i32(value: i32) callconv(.c) void {
     var magnitude: u32 = @bitCast(value);
     if (value < 0) {
         wifi_hal_puts("-");
@@ -50,7 +50,7 @@ pub export fn wifi_hal_put_i32(value: i32) callconv(.c) void {
     wifi_hal_put_u32(magnitude);
 }
 
-pub export fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
+pub fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
     const t = text orelse return;
     if (len == 0) return;
     var out: [k_wifi_hal_str_max]u8 = @splat(0);
@@ -62,7 +62,7 @@ pub export fn wifi_hal_put_text(text: ?[*]const u8, len: usize) callconv(.c) voi
     _ = board.console.write(out[0..capped]);
 }
 
-pub export fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
+pub fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
     if (digits == 0 or digits > k_wifi_hal_hex_digits) return;
     var out: [k_wifi_hal_hex_digits]u8 = @splat(0);
     for (0..digits) |i| {
@@ -73,7 +73,7 @@ pub export fn wifi_hal_put_hex(value: u32, digits: u8) callconv(.c) void {
     _ = board.console.write(out[0..digits]);
 }
 
-pub export fn wifi_hal_put_ip(ip: u32) callconv(.c) void {
+pub fn wifi_hal_put_ip(ip: u32) callconv(.c) void {
     const shifts = [_]u5{ 24, 16, 8, 0 };
     for (shifts, 0..) |sh, i| {
         if (i != 0) wifi_hal_puts(".");
@@ -81,7 +81,7 @@ pub export fn wifi_hal_put_ip(ip: u32) callconv(.c) void {
     }
 }
 
-pub export fn wifi_hal_put_mac(mac_opt: ?*const Ra8WifiMac) callconv(.c) void {
+pub fn wifi_hal_put_mac(mac_opt: ?*const Ra8WifiMac) callconv(.c) void {
     const mac = mac_opt orelse return;
     for (0..k_ra8_wifi_mac_bytes) |i| {
         if (i != 0) wifi_hal_puts(":");
@@ -89,7 +89,7 @@ pub export fn wifi_hal_put_mac(mac_opt: ?*const Ra8WifiMac) callconv(.c) void {
     }
 }
 
-pub export fn wifi_hal_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
+pub fn wifi_hal_print_banner(cpuclk_hz: u32, pclka_hz: u32) callconv(.c) void {
     wifi_hal_puts("wifi_hal: EK-RA8D2 <-> ESP32-C6 Wi-Fi join + DHCP via fw_wifi\r\n");
     wifi_hal_puts("wifi_hal: cpuclk0_hz=");
     wifi_hal_put_u32(cpuclk_hz);

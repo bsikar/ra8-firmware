@@ -119,7 +119,7 @@ pub export fn fw_widget_status_bar_vtable() callconv(.c) *const Vtable {
 
 /// `fw_widget_status_bar_init`: bind `w` to render `bar`. The caller still
 /// sets `w`'s `fixed` / `flex` for its parent's layout.
-pub export fn fw_widget_status_bar_init(w: ?*Widget, bar: ?*StatusBar) callconv(.c) u16 {
+pub fn fw_widget_status_bar_init(w: ?*Widget, bar: ?*StatusBar) callconv(.c) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = bar orelse return types.refuseNull(tag, "bar must not be nullptr");
 

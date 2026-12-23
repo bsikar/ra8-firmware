@@ -140,7 +140,7 @@ extern fn rabook_compile_from_epub_to_buffer(
     scr: *const Ra8RabookPipelineScratch,
     out_blob: *?*const anyopaque,
     out_len: *u32,
-) callconv(.c) c_int;
+) callconv(.c) u16;
 
 var s_book: EpubBook align(8) linksection(".sdram_bss") = undefined;
 var s_chapters: [k_arena_chapters]BookChapter align(8) linksection(".sdram_bss") = undefined;

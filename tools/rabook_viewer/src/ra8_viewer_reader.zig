@@ -7,7 +7,7 @@
 //! leaving POSIX descriptors in `ra8_viewer_host_fd.zig`.
 
 const std = @import("std");
-const abi = @import("viewer_api");
+const abi = @import("viewer_api.zig");
 
 pub const panic = std.debug.no_panic;
 
@@ -95,7 +95,7 @@ fn internalEndsWith(path: []const u8, suffix: []const u8) bool {
     return true;
 }
 
-pub export fn ra8_viewer_classify_path(path_ptr: ?[*:0]const u8) callconv(.c) abi.ra8_viewer_format_t {
+pub fn ra8_viewer_classify_path(path_ptr: ?[*:0]const u8) callconv(.c) abi.ra8_viewer_format_t {
     const p = path_ptr orelse return abi.k_ra8_viewer_format_unknown;
     const path = std.mem.span(p);
     if (internalEndsWith(path, ".jof")) return abi.k_ra8_viewer_format_jof;
@@ -114,7 +114,7 @@ pub export fn ra8_viewer_classify_path(path_ptr: ?[*:0]const u8) callconv(.c) ab
     return abi.k_ra8_viewer_format_unknown;
 }
 
-pub export fn priv_viewer_pread(
+pub fn priv_viewer_pread(
     ctx: ?*anyopaque,
     offset: u64,
     buffer: ?[*]u8,
@@ -286,7 +286,7 @@ fn internalRequireReflow(out: *abi.ra8_viewer_reader_requirements_t) void {
     out.engine = abi.k_ra8_viewer_engine_reflow;
 }
 
-pub export fn ra8_viewer_reader_requirements_source(
+pub fn ra8_viewer_reader_requirements_source(
     format: abi.ra8_viewer_format_t,
     source_ptr: ?*const abi.fw_fmt_source_t,
     out_ptr: ?*abi.ra8_viewer_reader_requirements_t,
@@ -329,7 +329,7 @@ pub export fn ra8_viewer_reader_requirements_source(
     return abi.k_ra8_ok;
 }
 
-pub export fn ra8_viewer_reader_bind(
+pub fn ra8_viewer_reader_bind(
     out_ptr: ?*?*abi.ra8_viewer_reader_t,
     workspace: ?*anyopaque,
     workspace_bytes: usize,
@@ -444,7 +444,7 @@ fn internalOpenSelected(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
     return err;
 }
 
-pub export fn priv_viewer_engine_matches(
+pub fn priv_viewer_engine_matches(
     reader_ptr: ?*const abi.ra8_viewer_reader_t,
     format: abi.ra8_viewer_format_t,
 ) callconv(.c) bool {
@@ -455,7 +455,7 @@ pub export fn priv_viewer_engine_matches(
             (format == abi.k_ra8_viewer_format_epub or format == abi.k_ra8_viewer_format_rabook));
 }
 
-pub export fn priv_viewer_open_bound_source(
+pub fn priv_viewer_open_bound_source(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     format: abi.ra8_viewer_format_t,
     source_ptr: ?*const abi.fw_fmt_source_t,
@@ -491,7 +491,7 @@ pub export fn priv_viewer_open_bound_source(
     return err;
 }
 
-pub export fn ra8_viewer_open_source(
+pub fn ra8_viewer_open_source(
     reader: ?*abi.ra8_viewer_reader_t,
     format: abi.ra8_viewer_format_t,
     source: ?*const abi.fw_fmt_source_t,
@@ -500,12 +500,12 @@ pub export fn ra8_viewer_open_source(
     return priv_viewer_open_bound_source(reader, format, source, null);
 }
 
-pub export fn ra8_viewer_page_count(reader_ptr: ?*const abi.ra8_viewer_reader_t) callconv(.c) u32 {
+pub fn ra8_viewer_page_count(reader_ptr: ?*const abi.ra8_viewer_reader_t) callconv(.c) u32 {
     const reader = reader_ptr orelse return 0;
     return if (!reader.is_open) 0 else reader.tile_n;
 }
 
-pub export fn ra8_viewer_book_metadata(
+pub fn ra8_viewer_book_metadata(
     reader_ptr: ?*const abi.ra8_viewer_reader_t,
     out_ptr: ?*abi.ra8_viewer_book_metadata_t,
 ) callconv(.c) abi.ra8_err_t {
@@ -517,7 +517,7 @@ pub export fn ra8_viewer_book_metadata(
     return abi.priv_viewer_reflow_metadata(reader, out);
 }
 
-pub export fn ra8_viewer_render_page(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
+pub fn ra8_viewer_render_page(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr orelse return abi.k_ra8_err_null_ptr;
     if (!reader.is_open) return abi.k_ra8_err_invalid_state;
     if (page >= reader.tile_n) return abi.k_ra8_err_out_of_range;
@@ -530,7 +530,7 @@ pub export fn ra8_viewer_render_page(reader_ptr: ?*abi.ra8_viewer_reader_t, page
     return abi.priv_viewer_render_jof(reader, page);
 }
 
-pub export fn ra8_viewer_page_container(
+pub fn ra8_viewer_page_container(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     page: u32,
     out_ptr: ?*abi.fw_imgdec_name_t,
@@ -544,11 +544,11 @@ pub export fn ra8_viewer_page_container(
     return abi.priv_viewer_comic_container(reader, page, out);
 }
 
-pub export fn ra8_viewer_tile_count(reader: ?*const abi.ra8_viewer_reader_t) callconv(.c) u32 {
+pub fn ra8_viewer_tile_count(reader: ?*const abi.ra8_viewer_reader_t) callconv(.c) u32 {
     return ra8_viewer_page_count(reader);
 }
 
-pub export fn ra8_viewer_tile_size(
+pub fn ra8_viewer_tile_size(
     reader_ptr: ?*const abi.ra8_viewer_reader_t,
     index: u32,
     width_ptr: ?*u32,
@@ -564,7 +564,7 @@ pub export fn ra8_viewer_tile_size(
     return abi.k_ra8_ok;
 }
 
-pub export fn ra8_viewer_tile_requirements(
+pub fn ra8_viewer_tile_requirements(
     reader: ?*const abi.ra8_viewer_reader_t,
     index: u32,
     out_bytes_ptr: ?*usize,
@@ -581,7 +581,7 @@ pub export fn ra8_viewer_tile_requirements(
     return abi.k_ra8_ok;
 }
 
-pub export fn ra8_viewer_render_tile565(
+pub fn ra8_viewer_render_tile565(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     index: u32,
     workspace: ?*anyopaque,
@@ -626,7 +626,7 @@ pub export fn ra8_viewer_render_tile565(
     return render;
 }
 
-pub export fn ra8_viewer_close(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) void {
+pub fn ra8_viewer_close(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) void {
     const reader = reader_ptr orelse return;
     if (reader.is_open) {
         if (reader.engine == abi.k_ra8_viewer_engine_comic) {

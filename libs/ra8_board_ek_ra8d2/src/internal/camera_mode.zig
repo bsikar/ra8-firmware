@@ -132,7 +132,7 @@ fn vgaJpeg(frame_bytes_max: u32) BoardConfig {
 /// what the mode produces. Only UYVY has a knowable frame size; a JPEG frame
 /// is whatever the sensor emits, so any non-zero capacity is accepted and
 /// becomes the firewall window.
-pub fn get(mode: u8, frame_bytes_max: u32, out_config: *BoardConfig) u32 {
+pub fn get(mode: u8, frame_bytes_max: u32, out_config: *BoardConfig) u16 {
     if (mode >= Mode.count) return Err.invalid_arg;
     if (frame_bytes_max == 0) return Err.invalid_size;
 

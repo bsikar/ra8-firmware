@@ -212,7 +212,7 @@ pub fn exfat_stamp_now(out: *ExfatStamp) void {
 }
 
 /// Stamp a fresh FAT directory entry's create, write, and access fields.
-pub fn priv_fat_entry_stamp_create(entry: [*c]u8) callconv(.c) void {
+pub fn priv_fat_entry_stamp_create(entry: [*]u8) callconv(.c) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
     entry[off_crt_time_tenth] = s.tenth;
@@ -224,7 +224,7 @@ pub fn priv_fat_entry_stamp_create(entry: [*c]u8) callconv(.c) void {
 }
 
 /// Stamp a FAT entry's write and access fields.
-pub fn priv_fat_entry_stamp_write(entry: [*c]u8) callconv(.c) void {
+pub fn priv_fat_entry_stamp_write(entry: [*]u8) callconv(.c) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
     fs_prim.priv_wr16(entry + off_wrt_time, s.time);
@@ -233,14 +233,14 @@ pub fn priv_fat_entry_stamp_write(entry: [*c]u8) callconv(.c) void {
 }
 
 /// Stamp a FAT entry's access field.
-pub fn priv_fat_entry_stamp_access(entry: [*c]u8) callconv(.c) void {
+pub fn priv_fat_entry_stamp_access(entry: [*]u8) callconv(.c) void {
     var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
     fat_stamp_now(&s);
     fs_prim.priv_wr16(entry + off_lst_acc_date, s.date);
 }
 
 /// Stamp a fresh exFAT file entry's create, write, and access stamps.
-pub fn priv_exfat_file_stamp_create(file_entry: [*c]u8) callconv(.c) void {
+pub fn priv_exfat_file_stamp_create(file_entry: [*]u8) callconv(.c) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
     fs_fat_core.priv_wr32(file_entry + off_file_ctime, s.stamp);
@@ -254,7 +254,7 @@ pub fn priv_exfat_file_stamp_create(file_entry: [*c]u8) callconv(.c) void {
 }
 
 /// Stamp an exFAT file entry's write and access stamps.
-pub fn priv_exfat_file_stamp_write(file_entry: [*c]u8) callconv(.c) void {
+pub fn priv_exfat_file_stamp_write(file_entry: [*]u8) callconv(.c) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
     fs_fat_core.priv_wr32(file_entry + off_file_mtime, s.stamp);
@@ -265,7 +265,7 @@ pub fn priv_exfat_file_stamp_write(file_entry: [*c]u8) callconv(.c) void {
 }
 
 /// Stamp an exFAT file entry's access stamp.
-pub fn priv_exfat_file_stamp_access(file_entry: [*c]u8) callconv(.c) void {
+pub fn priv_exfat_file_stamp_access(file_entry: [*]u8) callconv(.c) void {
     var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
     exfat_stamp_now(&s);
     fs_fat_core.priv_wr32(file_entry + off_file_atime, s.stamp);
@@ -275,13 +275,13 @@ pub fn priv_exfat_file_stamp_access(file_entry: [*c]u8) callconv(.c) void {
 /// Stamp a FAT entry's individual times from caller-chosen readings; a null
 /// reading leaves that field untouched. Each reading is clamped first.
 pub fn priv_fat_entry_set_times(
-    entry: [*c]u8,
-    create: [*c]const c.ra8_fs_datetime_t,
-    modify: [*c]const c.ra8_fs_datetime_t,
-    access: [*c]const c.ra8_fs_datetime_t,
+    entry: [*]u8,
+    create: ?*const c.ra8_fs_datetime_t,
+    modify: ?*const c.ra8_fs_datetime_t,
+    access: ?*const c.ra8_fs_datetime_t,
 ) callconv(.c) void {
-    if (create != null) {
-        var t: c.ra8_fs_datetime_t = create.*;
+    if (create) |cr| {
+        var t: c.ra8_fs_datetime_t = cr.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
@@ -289,16 +289,16 @@ pub fn priv_fat_entry_set_times(
         fs_prim.priv_wr16(entry + off_crt_time, s.time);
         fs_prim.priv_wr16(entry + off_crt_date, s.date);
     }
-    if (modify != null) {
-        var t: c.ra8_fs_datetime_t = modify.*;
+    if (modify) |mo| {
+        var t: c.ra8_fs_datetime_t = mo.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
         fs_prim.priv_wr16(entry + off_wrt_time, s.time);
         fs_prim.priv_wr16(entry + off_wrt_date, s.date);
     }
-    if (access != null) {
-        var t: c.ra8_fs_datetime_t = access.*;
+    if (access) |ac| {
+        var t: c.ra8_fs_datetime_t = ac.*;
         clamp_datetime(&t);
         var s = FatStamp{ .date = 0, .time = 0, .tenth = 0 };
         fat_pack(&t, &s);
@@ -310,13 +310,13 @@ pub fn priv_fat_entry_set_times(
 /// a null reading leaves that stamp untouched. Each reading is clamped first,
 /// and every reading is a real instant, so its UtcOffset is honoured.
 pub fn priv_exfat_file_set_times(
-    file_entry: [*c]u8,
-    create: [*c]const c.ra8_fs_datetime_t,
-    modify: [*c]const c.ra8_fs_datetime_t,
-    access: [*c]const c.ra8_fs_datetime_t,
+    file_entry: [*]u8,
+    create: ?*const c.ra8_fs_datetime_t,
+    modify: ?*const c.ra8_fs_datetime_t,
+    access: ?*const c.ra8_fs_datetime_t,
 ) callconv(.c) void {
-    if (create != null) {
-        var t: c.ra8_fs_datetime_t = create.*;
+    if (create) |cr| {
+        var t: c.ra8_fs_datetime_t = cr.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -324,8 +324,8 @@ pub fn priv_exfat_file_set_times(
         file_entry[off_file_c10ms] = s.inc10;
         file_entry[off_file_cutc] = s.utc;
     }
-    if (modify != null) {
-        var t: c.ra8_fs_datetime_t = modify.*;
+    if (modify) |mo| {
+        var t: c.ra8_fs_datetime_t = mo.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -333,8 +333,8 @@ pub fn priv_exfat_file_set_times(
         file_entry[off_file_m10ms] = s.inc10;
         file_entry[off_file_mutc] = s.utc;
     }
-    if (access != null) {
-        var t: c.ra8_fs_datetime_t = access.*;
+    if (access) |ac| {
+        var t: c.ra8_fs_datetime_t = ac.*;
         clamp_datetime(&t);
         var s = ExfatStamp{ .stamp = 0, .inc10 = 0, .utc = 0 };
         exfat_pack(&t, true, &s);
@@ -346,16 +346,16 @@ pub fn priv_exfat_file_set_times(
 /// Install (or remove) the calendar source used to stamp files. The binding
 /// is copied; a null pointer goes back to the epoch default, and a non-null
 /// binding whose `now` is null is rejected without touching the installed one.
-pub export fn ra8_fs_set_clock(clock: [*c]const c.ra8_fs_clock_t) callconv(.c) u16 {
+pub export fn ra8_fs_set_clock(clock: ?*const c.ra8_fs_clock_t) callconv(.c) u16 {
     if (clock == null) {
         s_clock_bound = false;
         s_clock = std.mem.zeroes(c.ra8_fs_clock_t);
         return ok;
     }
-    if (clock.*.now == null) {
+    if (clock.?.now == null) {
         return err_invalid;
     }
-    s_clock = clock.*;
+    s_clock = clock.?.*;
     s_clock_bound = true;
     return ok;
 }

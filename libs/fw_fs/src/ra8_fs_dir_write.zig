@@ -27,7 +27,7 @@ const alias_tail_max: u32 = @intCast(c.k_lfn_alias_tail_max);
 /// bounded by `k_lfn_alias_tail_max` (NASA Power of 10 Rule 2). Exhausting
 /// the bound needs a million aliases on one basis name; the bound's honest
 /// failure answer is `no_mem`, not a hang.
-pub fn internal_alias_unique(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, leaf: [*c]const u16, n: u32, out11: [*c]u8) callconv(.c) u16 {
+pub fn internal_alias_unique(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*]const u16, n: u32, out11: [*]u8) callconv(.c) u16 {
     var lba: u64 = 0;
     var off: u32 = 0;
     var entry: [entry_bytes]u8 = @splat(0);
@@ -49,7 +49,7 @@ pub fn internal_alias_unique(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir
 /// `priv_dir_walk_next_sector` at the sector's end: the finished sector is
 /// written back before the walk moves on, and the new sector is read in.
 /// The walk running off the directory answers `no_mem`.
-pub fn internal_slot_advance(m: [*c]const c.ra8_fs_mount_t, cur: [*c]c.dir_slot_t, buf: [*c]u8, lba_io: [*c]u64) callconv(.c) u16 {
+pub fn internal_slot_advance(m: *const c.ra8_fs_mount_t, cur: *c.dir_slot_t, buf: [*]u8, lba_io: *u64) callconv(.c) u16 {
     cur.*.ent += 1;
     if (cur.*.ent < fs_prim.priv_dir_eps(m)) {
         return ok;
@@ -79,7 +79,7 @@ const fs_fat_state = @import("ra8_fs_fat_state.zig");
 /// end-of-directory, and only then link it in. A FAT12/16 volume root has no
 /// chain to extend and is refused. On failure the fresh cluster is freed,
 /// so nothing is left allocated but unreferenced.
-pub fn internal_dir_grow(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t) callconv(.c) u16 {
+pub fn internal_dir_grow(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t) callconv(.c) u16 {
     if (loc.*.is_root != 0 and m.*.type != c.k_ra8_fs_type_fat32) {
         return err_no_mem;
     }
@@ -132,7 +132,7 @@ const lfn = @import("ra8_fs_lfn.zig");
 /// packs directly, a long name gets a unique generated alias and a chain of
 /// LFN slots), then find a free run, growing the directory and retrying up
 /// to the growth cap before reporting the directory full.
-pub fn priv_dir_reserve(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_t, leaf: [*c]const u8, out: [*c]c.dir_insert_t) callconv(.c) u16 {
+pub fn priv_dir_reserve(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, leaf: [*:0]const u8, out: *c.dir_insert_t) callconv(.c) u16 {
     out.*.lfn_entries = 0;
     out.*.nunits = 0;
     const kind = lfn.priv_name_classify(leaf, &out.*.units, &out.*.nunits, &out.*.name83, &out.*.ntres);
@@ -160,18 +160,18 @@ pub fn priv_dir_reserve(m: [*c]const c.ra8_fs_mount_t, loc: [*c]const c.dir_loc_
 /// Write the reserved run: each LFN slot filled from the name's code units,
 /// then the 8.3 entry from the caller's template with the packed name and
 /// NTRes overlaid, reporting where the 8.3 entry landed.
-pub fn priv_dir_commit(m: [*c]const c.ra8_fs_mount_t, plan: [*c]const c.dir_insert_t, tmpl: [*c]const u8, out_lba: [*c]u64, out_off: [*c]u32) callconv(.c) u16 {
+pub fn priv_dir_commit(m: *const c.ra8_fs_mount_t, plan: *const c.dir_insert_t, tmpl: [*]const u8, out_lba: *u64, out_off: *u32) callconv(.c) u16 {
     const nlen: u32 = if (plan.*.lfn_entries != 0) plan.*.nunits else 0;
     const csum = lfn.priv_sfn_checksum(&plan.*.name83);
     const total: u32 = @as(u32, plan.*.lfn_entries) + 1;
     var cur: c.dir_slot_t = plan.*.start;
     var lba: u64 = cur.w.cur_lba;
-    const buf: [*c]u8 = fs_fat_bytes.priv_sec_walk();
+    const buf: [*]u8 = fs_fat_bytes.priv_sec_walk();
     var err = fs_prim.priv_read_sector(m, lba, buf);
     if (err != ok) return err;
     var i: u32 = 0;
     while (i < total) : (i += 1) {
-        const slot: [*c]u8 = buf + @as(usize, cur.ent) * @as(usize, entry_bytes);
+        const slot: [*]u8 = buf + @as(usize, cur.ent) * @as(usize, entry_bytes);
         if (i < plan.*.lfn_entries) {
             lfn.priv_lfn_fill_slot(slot, &plan.*.units, nlen, @as(u32, plan.*.lfn_entries) - i, if (i == 0) @as(u8, 1) else @as(u8, 0), csum);
         } else {

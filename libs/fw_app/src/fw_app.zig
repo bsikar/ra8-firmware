@@ -173,7 +173,7 @@ pub export fn fw_app_registry_init(
 }
 
 /// Find a registered app's index by id.
-pub export fn fw_app_find(
+pub fn fw_app_find(
     reg: ?*const Registry,
     id: u16,
     out_idx: ?*i16,
@@ -259,7 +259,7 @@ pub export fn fw_app_route_input(
 }
 
 /// Run the focused app's per-frame `tick` (no-op when there is none).
-pub export fn fw_app_tick(reg: ?*Registry) callconv(.c) u16 {
+pub fn fw_app_tick(reg: ?*Registry) callconv(.c) u16 {
     const registry = reg orelse return rejectNull("reg must not be nullptr");
     if (registry.active == none_index) return code(.ok);
     if (activeSlot(registry)) |app| {
@@ -533,7 +533,7 @@ pub export fn ra8_appimg_parse(
 }
 
 /// Report the byte range an `.fwapp` signature covers.
-pub export fn ra8_appimg_signed_span(
+pub fn ra8_appimg_signed_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
@@ -548,7 +548,7 @@ pub export fn ra8_appimg_signed_span(
 }
 
 /// Report the byte range the module payload occupies.
-pub export fn ra8_appimg_payload_span(
+pub fn ra8_appimg_payload_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
@@ -563,7 +563,7 @@ pub export fn ra8_appimg_payload_span(
 }
 
 /// Report the byte range the app icon occupies within the `.fwapp` file.
-pub export fn ra8_appimg_icon_span(
+pub fn ra8_appimg_icon_span(
     header: ?*const AppImgHeader,
     len: usize,
     out: ?*AppImgSpan,
@@ -605,7 +605,7 @@ pub export fn ra8_appimg_get_icon(
 }
 
 /// Decide whether a host grant satisfies an app's declared manifest.
-pub export fn ra8_appimg_capabilities_permitted(
+pub fn ra8_appimg_capabilities_permitted(
     header: ?*const AppImgHeader,
     granted: u32,
 ) callconv(.c) u16 {
@@ -621,7 +621,7 @@ pub export fn ra8_appimg_capabilities_permitted(
 // `.fwapp` admission gate
 
 /// Describe the signed material of an already-parsed image.
-pub export fn ra8_appimg_signed_message(
+pub fn ra8_appimg_signed_message(
     header: ?*const AppImgHeader,
     bytes: ?[*]const u8,
     len: usize,
@@ -674,7 +674,7 @@ const CBackend = struct {
 };
 
 /// Parse, check the grant, then verify the signature, in that order.
-pub export fn ra8_appimg_verify(
+pub fn ra8_appimg_verify(
     verifier: ?*const AppImgVerifier,
     bytes: ?[*]const u8,
     len: usize,

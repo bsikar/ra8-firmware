@@ -43,7 +43,7 @@ fn wfiForever() noreturn {
     }
 }
 
-export fn cache_mpu_mram_const_sum() callconv(.c) u32 {
+fn cache_mpu_mram_const_sum() callconv(.c) u32 {
     @setRuntimeSafety(false);
     const p: [*]const volatile u32 = &k_cache_mpu_mram_table;
     var sum: u32 = 0;

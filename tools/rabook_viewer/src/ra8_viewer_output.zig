@@ -6,7 +6,7 @@
 //! propagating the first short or failed write without varargs or hosted I/O.
 
 const std = @import("std");
-const abi = @import("viewer_api");
+const abi = @import("viewer_api.zig");
 
 pub const panic = std.debug.no_panic;
 
@@ -26,7 +26,7 @@ fn internalPutHex(output: ?*abi.ra8_io_stream_t, current: abi.ra8_err_t, value: 
     return if (current == abi.k_ra8_ok) abi.ra8_io_stream_put_hex(output, value, 1) else current;
 }
 
-pub export fn priv_viewer_output_usage(output: ?*abi.ra8_io_stream_t, executable: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_output_usage(output: ?*abi.ra8_io_stream_t, executable: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
     var err = abi.ra8_io_stream_puts(output, "usage: ");
     err = internalPutText(output, err, executable);
     err = internalPutText(
@@ -40,7 +40,7 @@ pub export fn priv_viewer_output_usage(output: ?*abi.ra8_io_stream_t, executable
     return err;
 }
 
-pub export fn priv_viewer_output_capacity(
+pub fn priv_viewer_output_capacity(
     output: ?*abi.ra8_io_stream_t,
     subject: ?[*:0]const u8,
     required: usize,
@@ -54,7 +54,7 @@ pub export fn priv_viewer_output_capacity(
     return internalPutText(output, err, " bytes\n");
 }
 
-pub export fn priv_viewer_output_index_error(
+pub fn priv_viewer_output_index_error(
     output: ?*abi.ra8_io_stream_t,
     operation: ?[*:0]const u8,
     index: u32,
@@ -67,7 +67,7 @@ pub export fn priv_viewer_output_index_error(
     return internalPutText(output, err, "\n");
 }
 
-pub export fn priv_viewer_output_error(
+pub fn priv_viewer_output_error(
     output: ?*abi.ra8_io_stream_t,
     operation: ?[*:0]const u8,
     error_code: abi.ra8_err_t,
@@ -78,7 +78,7 @@ pub export fn priv_viewer_output_error(
     return internalPutText(output, err, "\n");
 }
 
-pub export fn priv_viewer_output_open_error(
+pub fn priv_viewer_output_open_error(
     output: ?*abi.ra8_io_stream_t,
     path: ?[*:0]const u8,
     error_code: abi.ra8_err_t,
@@ -90,7 +90,7 @@ pub export fn priv_viewer_output_open_error(
     return internalPutText(output, err, "\n");
 }
 
-pub export fn priv_viewer_output_opened(
+pub fn priv_viewer_output_opened(
     output: ?*abi.ra8_io_stream_t,
     path: ?[*:0]const u8,
     page_count: u32,
@@ -102,13 +102,13 @@ pub export fn priv_viewer_output_opened(
     return internalPutText(output, err, " page(s)\n");
 }
 
-pub export fn priv_viewer_output_wrote(output: ?*abi.ra8_io_stream_t, path: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_output_wrote(output: ?*abi.ra8_io_stream_t, path: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
     var err = abi.ra8_io_stream_puts(output, "wrote ");
     err = internalPutText(output, err, path);
     return internalPutText(output, err, "\n");
 }
 
-pub export fn priv_viewer_output_tile(
+pub fn priv_viewer_output_tile(
     output: ?*abi.ra8_io_stream_t,
     tile: u32,
     width: u32,
@@ -126,7 +126,7 @@ pub export fn priv_viewer_output_tile(
     return internalPutText(output, err, "\n");
 }
 
-pub export fn priv_viewer_output_container(
+pub fn priv_viewer_output_container(
     output: ?*abi.ra8_io_stream_t,
     page: u32,
     ext: ?[*:0]const u8,
@@ -141,6 +141,6 @@ pub export fn priv_viewer_output_container(
     return internalPutText(output, err, ")\n");
 }
 
-pub export fn priv_viewer_output_text(output: ?*abi.ra8_io_stream_t, text: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_output_text(output: ?*abi.ra8_io_stream_t, text: ?[*:0]const u8) callconv(.c) abi.ra8_err_t {
     return abi.ra8_io_stream_puts(output, text);
 }

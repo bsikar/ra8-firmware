@@ -34,6 +34,6 @@ const k_net_pal_ops: nt.NxNetifBackendOps = .{
     .mtu = 128,
 };
 
-pub export fn nx_ether_driver_netif_net_pal_ops() callconv(.c) *const nt.NxNetifBackendOps {
+pub fn nx_ether_driver_netif_net_pal_ops() callconv(.c) *const nt.NxNetifBackendOps {
     return &k_net_pal_ops;
 }

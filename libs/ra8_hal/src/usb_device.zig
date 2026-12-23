@@ -12,16 +12,17 @@ const dev = @import("internal/usb_device.zig");
 const tag = "USB";
 const hs_lpsts_addr: usize = alias.of(core.usb_hs_base, options.periph_ns_alias) + core.off_lpsts;
 
-extern fn priv_pick(speed: u8) ?*volatile anyopaque;
+const usb_core = @import("usb_core.zig");
+const priv_pick = usb_core.priv_pick;
 extern fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16;
 extern fn priv_usbfs_module_bringup(reg: *volatile anyopaque) u16;
 extern fn priv_usb_init_common(reg: *volatile anyopaque) void;
-extern fn priv_select_cfifo(reg: *volatile anyopaque, pipe_num: u16, is_in_dir: bool) void;
-extern fn priv_pipe_quiesce(reg: *volatile anyopaque, pipe_num: u8) void;
-extern fn priv_pipecfg_word(ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16;
-extern fn priv_pipebuf_word(pipe_num: u8, max_packet: u16) u16;
-extern fn priv_pipe_pid(reg: *volatile anyopaque, pipe_num: u8, pid: u16) void;
-extern fn priv_dcp_pid(reg: *volatile anyopaque, pid: u16) void;
+const priv_select_cfifo = usb_core.priv_select_cfifo;
+const priv_pipe_quiesce = usb_core.priv_pipe_quiesce;
+const priv_pipecfg_word = usb_core.priv_pipecfg_word;
+const priv_pipebuf_word = usb_core.priv_pipebuf_word;
+const priv_pipe_pid = usb_core.priv_pipe_pid;
+const priv_dcp_pid = usb_core.priv_dcp_pid;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 

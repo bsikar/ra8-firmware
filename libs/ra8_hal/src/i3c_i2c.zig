@@ -54,22 +54,6 @@ export fn priv_i3c_i2c_should_dispatch(mask: u8, cb: ?*const anyopaque) bool {
     return i2c.shouldDispatch(mask, cb);
 }
 
-export fn priv_i3c_i2c_start(reg: *anyopaque) void {
-    i2c.start(Hw{}, @intFromPtr(reg));
-}
-
-export fn priv_i3c_i2c_stop(reg: *anyopaque) void {
-    i2c.stop(Hw{}, @intFromPtr(reg));
-}
-
-export fn priv_i3c_i2c_clear_bst(reg: *anyopaque) void {
-    i2c.clearBst(Hw{}, @intFromPtr(reg));
-}
-
-export fn priv_i3c_i2c_send_address(reg: *anyopaque, address_byte: u8) u16 {
-    return i2c.sendAddress(Hw{}, @intFromPtr(reg), address_byte);
-}
-
 export fn ra8_i3c_i2c_init(channel: u8, cfg: ?*const i2c.Cfg) u16 {
     return i2c.init(Hw{}, &s_iic_b_state, channel, cfg);
 }

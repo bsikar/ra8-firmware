@@ -42,8 +42,8 @@ const App = struct {
     capabilities: u32,
 };
 
-extern fn ra8_cgc_init() c_int;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
+extern fn ra8_cgc_init() u16;
+extern fn ra8_board_uart_console_init(baud: u32) u16;
 extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
 
 fn fail(err: anyerror) void {

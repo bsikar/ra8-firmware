@@ -302,7 +302,7 @@ pub export fn ble_transport_free(buf_opt: ?*anyopaque) callconv(.c) void {
     }
 }
 
-pub export fn os_msys_get_pkthdr(_: u16, _: u16) callconv(.c) ?*OsMbuf {
+pub fn os_msys_get_pkthdr(_: u16, _: u16) callconv(.c) ?*OsMbuf {
     const crit = ble_npl_hw_enter_critical();
     defer ble_npl_hw_exit_critical(crit);
     for (&s_mbuf_used, 0..) |*used, i| {
@@ -493,7 +493,7 @@ pub export fn ble_gap_adv_start(
     return 0;
 }
 
-pub export fn ble_gap_adv_stop() callconv(.c) i32 {
+pub fn ble_gap_adv_stop() callconv(.c) i32 {
     s_host.gap_sm.stopAdvertising(&s_host.flow) catch return -1;
     _ = s_host.pumpTx() catch return -1;
     return 0;

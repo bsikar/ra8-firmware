@@ -36,7 +36,7 @@ pub const Rates = extern struct {
 
 /// Bring up each named LED in id order, so a contested pin reports the same
 /// LED whichever other bits the caller set.
-fn initLeds(leds_mask: u32) u32 {
+fn initLeds(leds_mask: u32) u16 {
     var led: u32 = 0;
     while (led < Leds.count) : (led += 1) {
         if ((leds_mask & (@as(u32, 1) << @intCast(led))) == 0) continue;
@@ -51,7 +51,7 @@ fn initLeds(leds_mask: u32) u32 {
 /// Reads both rates back from the clock generator rather than restating the
 /// board constants, so what the caller receives is what the timebase and the
 /// console divisor were actually computed against.
-fn substrate(out: *Rates) u32 {
+fn substrate(out: *Rates) u16 {
     var board_rates: hal.ClockRates = .{ .cpuclk0_hz = 0, .pclka_hz = 0 };
     var err = hal.ra8_board_clocks_init(&board_rates);
     if (err != Err.ok) return err;
@@ -75,7 +75,7 @@ fn substrate(out: *Rates) u32 {
 }
 
 /// Run the whole prologue. @p out is written only on success.
-pub fn run(cfg: ?*const Cfg, out: ?*Rates) u32 {
+pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
     const want = cfg orelse return Err.null_ptr;
     const dst = out orelse return Err.null_ptr;
     if ((want.leds_mask & ~Leds.all) != 0) return Err.invalid_arg;

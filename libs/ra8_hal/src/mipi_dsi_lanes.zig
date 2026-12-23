@@ -44,10 +44,6 @@ fn flags() ln.Flags {
     };
 }
 
-export fn priv_ra8_mipi_dsi_internal_wait_eq(reg: *const volatile u32, mask: u32, expect: u32) u16 {
-    return ln.waitEq(PtrReader{ .reg = reg }, mask, expect);
-}
-
 export fn ra8_mipi_dsi_soft_reset() u16 {
     return ln.softReset(Dsi{});
 }

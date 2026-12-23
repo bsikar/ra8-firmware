@@ -28,11 +28,11 @@ var s_cb_sweep_backing: CbSweepBacking = .{};
 const k_cb_sweep_canary_before: u64 = 0x0CACEB00C0FFEE11;
 const k_cb_sweep_canary_after: u64 = 0xA11CE55E0BADC0DE;
 
-fn internalReportTraceHeader(tr: *const internal.cb_trace_t, sink: *internal.cb_sink_t) c_int {
+fn internalReportTraceHeader(tr: *const internal.cb_trace_t, sink: *internal.cb_sink_t) i32 {
     if (internal.sinkFormat(
         sink,
         "\n### {s}  ({d} accesses, footprint {d} pages)\n\n",
-        .{ std.mem.span(@as([*:0]const u8, @ptrCast(tr.name))), tr.n, tr.footprint },
+        .{ std.mem.span(tr.name.?), tr.n, tr.footprint },
     ) != internal.k_cb_io_ok or
         internal.sinkFormat(sink, "| policy |", .{}) != internal.k_cb_io_ok)
     {
@@ -59,8 +59,8 @@ fn internalReportTraceRow(
     tr: *const internal.cb_trace_t,
     workspace: *internal.cb_workspace_t,
     sink: *internal.cb_sink_t,
-) c_int {
-    if (internal.sinkFormat(sink, "| {s: <14} |", .{std.mem.span(@as([*:0]const u8, @ptrCast(policy.name)))}) != internal.k_cb_io_ok) {
+) i32 {
+    if (internal.sinkFormat(sink, "| {s: <14} |", .{std.mem.span(policy.name)}) != internal.k_cb_io_ok) {
         return 1;
     }
     for (s_cb_sizes) |sz| {
@@ -83,7 +83,7 @@ fn internalReportTrace(
     tr: *const internal.cb_trace_t,
     workspace: *internal.cb_workspace_t,
     sink: *internal.cb_sink_t,
-) c_int {
+) i32 {
     if (internalReportTraceHeader(tr, sink) != 0) {
         return 1;
     }
@@ -100,7 +100,7 @@ fn internalReportSummary(
     traces: []const internal.cb_trace_t,
     workspace: *internal.cb_workspace_t,
     sink: *internal.cb_sink_t,
-) c_int {
+) i32 {
     if (internal.sinkFormat(
         sink,
         "\n## Summary at {d} frames (mean over all workloads)\n\n",
@@ -132,10 +132,10 @@ fn internalReportSummary(
             sink,
             "| {s: <14} | {d: >10.2} | {d: >16} | {d: >16} |\n",
             .{
-                std.mem.span(@as([*:0]const u8, @ptrCast(internal.g_cb_policies[p].*.name))),
+                std.mem.span(internal.g_cb_policies[p].name),
                 sum_hit / @as(f64, @floatFromInt(traces.len)),
                 worst,
-                internal.g_cb_policies[p].*.meta_bytes,
+                internal.g_cb_policies[p].meta_bytes,
             },
         ) != internal.k_cb_io_ok) {
             return 1;
@@ -170,7 +170,7 @@ fn internalLoadArgvTraces(
     return nloaded;
 }
 
-fn internalOutputPath(args: []const [:0]const u8) [*c]const u8 {
+fn internalOutputPath(args: []const [:0]const u8) ?[*:0]const u8 {
     for (args[@min(args.len, 1)..]) |arg| {
         if (std.mem.startsWith(u8, arg, k_cb_output_prefix)) {
             return arg[k_cb_output_prefix.len.. :0].ptr;
@@ -179,7 +179,7 @@ fn internalOutputPath(args: []const [:0]const u8) [*c]const u8 {
     return null;
 }
 
-fn internalRunSweep(output: *internal.cb_sink_t, err_sink: *internal.cb_sink_t) c_int {
+fn internalRunSweep(output: *internal.cb_sink_t, err_sink: *internal.cb_sink_t) i32 {
     var scratch_binding: internal.cb_host_scratch_t = .{ .fd = -1 };
     var scratch: internal.cb_scratch_t = std.mem.zeroes(internal.cb_scratch_t);
     if (internal.cb_host_scratch_open(&scratch_binding, &scratch) != internal.k_cb_io_ok) {
@@ -210,8 +210,8 @@ fn internalRunSweep(output: *internal.cb_sink_t, err_sink: *internal.cb_sink_t) 
     return result;
 }
 
-fn internalCloseSources(sources: []internal.cb_host_source_t) c_int {
-    var result: c_int = 0;
+fn internalCloseSources(sources: []internal.cb_host_source_t) i32 {
+    var result: i32 = 0;
     for (sources) |*src| {
         if (internal.cb_host_source_close(src) != internal.k_cb_io_ok) {
             result = 1;
@@ -224,7 +224,7 @@ fn internalRunCapacity(
     args: []const [:0]const u8,
     output: *internal.cb_sink_t,
     err_sink: *internal.cb_sink_t,
-) c_int {
+) i32 {
     var traces: [internal.k_cb_synthetic_trace_count]internal.cb_trace_t = @splat(std.mem.zeroes(internal.cb_trace_t));
     internal.cb_traces_synthetic(&traces);
     var loaded: [k_cb_max_loaded]internal.cb_trace_t = @splat(std.mem.zeroes(internal.cb_trace_t));
@@ -239,7 +239,7 @@ fn internalRunCapacity(
     const banner_ok =
         internal.sinkFormat(output, "# Eviction-policy benchmark\n", .{}) == internal.k_cb_io_ok and
         internal.sinkFormat(output, "\nHit rate (%) by cache size (frames). Higher is better.\n", .{}) == internal.k_cb_io_ok;
-    var result: c_int = if (banner_ok) 0 else 1;
+    var result: i32 = if (banner_ok) 0 else 1;
     for (&traces) |*tr| {
         if (result != 0) break;
         result = internalReportTrace(tr, &workspace, output);

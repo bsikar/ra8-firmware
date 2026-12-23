@@ -82,7 +82,7 @@ fn setAttrExfat(m: *const Mount, path: [*:0]const u8, set_mask: u8, clear_mask: 
     }
     eset[off_attr] = (eset[off_attr] & ~clear_mask) | set_mask;
     const bytes: u32 = @intCast(n * entry_len);
-    fs_prim.priv_wr16(&eset[off_csum], fs_exfat_write.priv_exfat_set_checksum(&eset, bytes));
+    fs_prim.priv_wr16(eset[off_csum..].ptr, fs_exfat_write.priv_exfat_set_checksum(&eset, bytes));
     return fs_exfat_write.priv_exfat_write_dir_set(m, pos[0].cluster, pos[0].index, &eset, entry_len);
 }
 

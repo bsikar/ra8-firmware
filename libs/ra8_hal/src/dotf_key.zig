@@ -20,7 +20,7 @@ fn nullPtr(msg: [*:0]const u8) u16 {
     return common.k_ra8_err_null_ptr;
 }
 
-export fn ra8_dotf_install_key(channel: u8, handle: ?*const state.KeyHandle) u16 {
+pub fn ra8_dotf_install_key(channel: u8, handle: ?*const state.KeyHandle) u16 {
     const h = handle orelse return nullPtr("handle must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     const err = key.installKey(&s_dotf_state[channel], Regs.of(channel), h);
@@ -28,14 +28,14 @@ export fn ra8_dotf_install_key(channel: u8, handle: ?*const state.KeyHandle) u16
     return err;
 }
 
-export fn ra8_dotf_set_iv(channel: u8, iv_words: ?*const key.Iv) u16 {
+pub fn ra8_dotf_set_iv(channel: u8, iv_words: ?*const key.Iv) u16 {
     const iv = iv_words orelse return nullPtr("iv_words must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     key.setIv(&s_dotf_state[channel], Regs.of(channel), iv);
     return common.k_ra8_ok;
 }
 
-export fn ra8_dotf_rotate_key(channel: u8, new_handle: ?*const state.KeyHandle, iv_words: ?*const key.Iv) u16 {
+pub fn ra8_dotf_rotate_key(channel: u8, new_handle: ?*const state.KeyHandle, iv_words: ?*const key.Iv) u16 {
     const h = new_handle orelse return nullPtr("new_handle must not be nullptr");
     const err = if (power.channelInRange(channel)) key.validateRotate(&s_dotf_state[channel], h) else common.k_ra8_err_invalid_arg;
     if (err != common.k_ra8_ok) {

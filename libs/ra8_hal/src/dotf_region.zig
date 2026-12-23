@@ -36,7 +36,7 @@ const Regs = struct {
     }
 };
 
-export fn ra8_dotf_set_region(channel: u8, r: ?*const state.Region) u16 {
+pub fn ra8_dotf_set_region(channel: u8, r: ?*const state.Region) u16 {
     const reg = r orelse return nullPtr("region must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     const err = region.set(&s_dotf_state, channel, reg);
@@ -45,13 +45,13 @@ export fn ra8_dotf_set_region(channel: u8, r: ?*const state.Region) u16 {
     return err;
 }
 
-export fn ra8_dotf_select_region(channel: u8, region_id: u8) u16 {
+pub fn ra8_dotf_select_region(channel: u8, region_id: u8) u16 {
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     const regs = Regs{ .base = status.base + @as(usize, channel) * status.stride };
     return region.select(&s_dotf_state[channel], region_id, regs);
 }
 
-export fn ra8_dotf_get_active_region(channel: u8, out: ?*state.Region) u16 {
+pub fn ra8_dotf_get_active_region(channel: u8, out: ?*state.Region) u16 {
     const dst = out orelse return nullPtr("region must not be nullptr");
     if (!power.channelInRange(channel)) return common.k_ra8_err_invalid_arg;
     dst.* = region.active(&s_dotf_state[channel]) orelse return common.k_ra8_err_invalid_state;

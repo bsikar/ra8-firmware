@@ -8,6 +8,7 @@
 
 const std = @import("std");
 const abi = @import("viewer_api");
+const host_fd = @import("host_fd");
 
 const k_test_comic_reader_bytes: usize = 16 * 1024 * 1024;
 const k_test_comic_tile_bytes: usize = 2 * 1024 * 1024;
@@ -95,7 +96,7 @@ fn renderComic(path: [*:0]const u8, requirements: *const abi.ra8_viewer_reader_r
     var reader: ?*abi.ra8_viewer_reader_t = null;
     var bind_report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     if (abi.ra8_viewer_reader_bind(&reader, &s_reader, s_reader.len, requirements, &bind_report) != abi.k_ra8_ok or
-        abi.ra8_viewer_open(reader, path) != abi.k_ra8_ok or
+        host_fd.ra8_viewer_open(reader, path) != abi.k_ra8_ok or
         abi.ra8_viewer_page_count(reader) != k_test_page_count or
         abi.ra8_viewer_render_page(reader, 0) != abi.k_ra8_ok)
     {
@@ -131,7 +132,7 @@ pub fn main(init: std.process.Init) !u8 {
     const path: [*:0]const u8 = args[1].ptr;
     var requirements: abi.ra8_viewer_reader_requirements_t =
         std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    const ok = abi.ra8_viewer_reader_requirements(path, &requirements) == abi.k_ra8_ok and
+    const ok = host_fd.ra8_viewer_reader_requirements(path, &requirements) == abi.k_ra8_ok and
         requirements.engine == abi.k_ra8_viewer_engine_comic and
         shortReader(&requirements) and
         renderComic(path, &requirements);

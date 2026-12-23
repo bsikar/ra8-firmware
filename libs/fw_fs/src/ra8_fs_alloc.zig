@@ -115,7 +115,7 @@ pub export fn priv_exfat_bitmap_lba(m: ?*const Mount, out_lba: *u64) callconv(.c
         return e;
     }
     if (clus < first_data or (clus - first_data) >= m.?.count_of_clusters) return c.k_ra8_err_protocol_error;
-    const lba = fs_fat_entry.priv_cluster_to_lba(m, clus);
+    const lba = fs_fat_entry.priv_cluster_to_lba(m.?, clus);
     if (st != null) {
         st.?.bitmap_lba = lba;
     }
@@ -143,17 +143,17 @@ fn lbaIsCacheable(m: *const Mount, lba: u64) bool {
 
 pub fn priv_fat_sector_read(m: ?*const Mount, lba: u64, buf: [*]u8) callconv(.c) u16 {
     if (!lbaIsCacheable(m.?, lba)) {
-        return fs_prim.priv_read_sector(m, lba, buf);
+        return fs_prim.priv_read_sector(m.?, lba, buf);
     }
     if ((s_fat_cache_owner == m) and (s_fat_cache_lba == lba)) {
-        fs_prim.priv_byte_copy(buf, &s_fat_cache, @intCast(fs_prim.priv_bps(m)));
+        fs_prim.priv_byte_copy(buf, &s_fat_cache, @intCast(fs_prim.priv_bps(m.?)));
         return ok;
     }
-    const err = fs_prim.priv_read_sector(m, lba, buf);
+    const err = fs_prim.priv_read_sector(m.?, lba, buf);
     if (err != ok) {
         return err;
     }
-    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m)));
+    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m.?)));
     s_fat_cache_lba = lba;
     s_fat_cache_owner = m;
     return ok;
@@ -163,7 +163,7 @@ pub fn priv_fat_sector_wrote(m: ?*const Mount, buf: [*]const u8, lba: u64) callc
     if (!lbaIsCacheable(m.?, lba)) {
         return;
     }
-    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m)));
+    fs_prim.priv_byte_copy(&s_fat_cache, buf, @intCast(fs_prim.priv_bps(m.?)));
     s_fat_cache_lba = lba;
     s_fat_cache_owner = m;
 }
@@ -304,7 +304,7 @@ pub export fn priv_fsinfo_seed(m: ?*const Mount) callconv(.c) u16 {
         return ok;
     }
     const sec = fs_fat_bytes.priv_sec_walk();
-    err = fs_prim.priv_read_sector(m, lba, sec);
+    err = fs_prim.priv_read_sector(m.?, lba, sec);
     if (err != ok) {
         return err;
     }
@@ -337,13 +337,13 @@ pub export fn priv_fsinfo_flush(m: ?*const Mount) callconv(.c) u16 {
         return ok;
     }
     const sec = fs_fat_bytes.priv_sec_walk();
-    var err = fs_prim.priv_read_sector(m, st.?.fsinfo_lba, sec);
+    var err = fs_prim.priv_read_sector(m.?, st.?.fsinfo_lba, sec);
     if (err != ok) {
         return err;
     }
     wr32(sec[0..sector_max], fsi_off_free, st.?.free_count);
     wr32(sec[0..sector_max], fsi_off_nxtfree, st.?.next_free);
-    err = fs_prim.priv_write_sector(m, st.?.fsinfo_lba, sec);
+    err = fs_prim.priv_write_sector(m.?, st.?.fsinfo_lba, sec);
     if (err != ok) {
         return err;
     }

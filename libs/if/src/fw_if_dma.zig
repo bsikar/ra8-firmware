@@ -10,14 +10,14 @@ pub const Config = impl.Config;
 pub const Iface = impl.Iface;
 pub const Dma = impl.Dma;
 
-pub export fn fw_dma_bind(dma: ?*Dma, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) Err {
+pub fn fw_dma_bind(dma: ?*Dma, iface: ?*const Iface, ctx: ?*anyopaque) callconv(.c) Err {
     return impl.bind(dma, iface, ctx);
 }
 
-pub export fn fw_dma_configure(dma: ?*const Dma, chan: u8, cfg: Config) callconv(.c) Err {
+pub fn fw_dma_configure(dma: ?*const Dma, chan: u8, cfg: Config) callconv(.c) Err {
     return impl.configure(dma, chan, cfg);
 }
 
-pub export fn fw_dma_transfer(dma: ?*const Dma, chan: u8, src: ?*const anyopaque, dst: ?*anyopaque, len: usize) callconv(.c) Err {
+pub fn fw_dma_transfer(dma: ?*const Dma, chan: u8, src: ?*const anyopaque, dst: ?*anyopaque, len: usize) callconv(.c) Err {
     return impl.transfer(dma, chan, src, dst, len);
 }

@@ -11,12 +11,21 @@ const tag = "DOTF";
 
 extern fn ra8_dotf_init() u16;
 extern fn ra8_dotf_deinit() u16;
-extern fn ra8_dotf_install_key(channel: u8, handle: *const power.KeyHandle) u16;
-extern fn ra8_dotf_set_iv(channel: u8, iv_words: [*]const u32) u16;
-extern fn ra8_dotf_set_region(channel: u8, region: *const power.Region) u16;
-extern fn ra8_dotf_select_region(channel: u8, region_id: u8) u16;
-extern fn ra8_dotf_set_sca_level(channel: u8, level: u8) u16;
-extern fn ra8_dotf_enable(channel: u8) u16;
+const dotf_ctrl = @import("dotf_ctrl.zig");
+const dotf_key = @import("dotf_key.zig");
+const dotf_region = @import("dotf_region.zig");
+fn ra8_dotf_install_key(channel: u8, handle: *const power.KeyHandle) u16 {
+    return dotf_key.ra8_dotf_install_key(channel, @ptrCast(handle));
+}
+fn ra8_dotf_set_iv(channel: u8, iv_words: [*]const u32) u16 {
+    return dotf_key.ra8_dotf_set_iv(channel, @ptrCast(iv_words));
+}
+fn ra8_dotf_set_region(channel: u8, region: *const power.Region) u16 {
+    return dotf_region.ra8_dotf_set_region(channel, @ptrCast(region));
+}
+const ra8_dotf_select_region = dotf_region.ra8_dotf_select_region;
+const ra8_dotf_set_sca_level = dotf_ctrl.ra8_dotf_set_sca_level;
+const ra8_dotf_enable = dotf_ctrl.ra8_dotf_enable;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 
@@ -55,7 +64,7 @@ const C = struct {
     }
 };
 
-export fn ra8_dotf_open(cfg: ?*const power.OpenCfg) u16 {
+pub fn ra8_dotf_open(cfg: ?*const power.OpenCfg) u16 {
     const c = cfg orelse {
         common.ra8_log_emit_error(tag, "cfg must not be nullptr");
         return common.k_ra8_err_null_ptr;
@@ -63,19 +72,19 @@ export fn ra8_dotf_open(cfg: ?*const power.OpenCfg) u16 {
     return power.open(C{}, c);
 }
 
-export fn ra8_dotf_close() u16 {
+pub fn ra8_dotf_close() u16 {
     // Symmetric companion to ra8_dotf_open. HUM Ch 45.6.1 p 3050.
     return ra8_dotf_deinit();
 }
 
-export fn ra8_dotf_set_region_window(channel: u8, start: u32, len: u32) u16 {
+pub fn ra8_dotf_set_region_window(channel: u8, start: u32, len: u32) u16 {
     return power.setRegionWindow(C{}, channel, start, len);
 }
 
-export fn ra8_dotf_enter_stop() u16 {
+pub fn ra8_dotf_enter_stop() u16 {
     return power.enterStop(C{});
 }
 
-export fn ra8_dotf_exit_stop() u16 {
+pub fn ra8_dotf_exit_stop() u16 {
     return power.exitStop(C{});
 }

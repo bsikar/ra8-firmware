@@ -135,9 +135,7 @@ pub fn build(b: *std.Build) void {
     host_fd_mod.addImport("fw_core", deps.core_mod);
     host_fd_mod.addImport("fmt_stream", fmt_stream_mod);
     host_fd_mod.addImport("internal_types", internal_types_mod);
-    const host_fd_obj = b.addObject(.{ .name = "ra8_fmt_host_fd", .root_module = host_fd_mod });
-
-    const rabook_fixture_exe = addImagepackTests(b, target, optimize, deps, fmt_stream_mod, internal_types_mod, host_fd_obj);
+    const rabook_fixture_exe = addImagepackTests(b, target, optimize, deps, fmt_stream_mod, internal_types_mod, host_fd_mod);
     addImagepackIntegrations(b, exe, rabook_fixture_exe);
 }
 
@@ -148,7 +146,7 @@ fn addImagepackTests(
     deps: anytype,
     fmt_stream_mod: *std.Build.Module,
     internal_types_mod: *std.Build.Module,
-    host_fd_obj: *std.Build.Step.Compile,
+    host_fd_mod: *std.Build.Module,
 ) ?*std.Build.Step.Compile {
     const test_step = b.step("test", "Run the rabook_imagepack unit tests");
     {
@@ -173,9 +171,11 @@ fn addImagepackTests(
     for (zig_units) |zunit| {
         const tmod = b.createModule(.{ .root_source_file = b.path(zunit.root_source_file), .target = target, .optimize = optimize, .link_libc = true });
         tmod.addImport("fmt_stream", fmt_stream_mod);
-        if (zunit.with_host_fd) tmod.addImport("internal_types", internal_types_mod);
+        if (zunit.with_host_fd) {
+            tmod.addImport("internal_types", internal_types_mod);
+            tmod.addImport("host_fd", host_fd_mod);
+        }
         linkEngineDeps(tmod, deps, zunit.webp, zunit.rabook);
-        if (zunit.with_host_fd) tmod.addObject(host_fd_obj);
         const artifact = if (zunit.is_exe) b.addExecutable(.{ .name = zunit.name, .root_module = tmod }) else b.addTest(.{ .name = zunit.name, .root_module = tmod });
         if (std.mem.eql(u8, zunit.name, "test_ra8_fmt_stream_rabook")) rabook_fixture_exe = artifact;
         b.installArtifact(artifact);

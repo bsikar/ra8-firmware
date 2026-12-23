@@ -13,8 +13,18 @@ const tag = "MIPI_PHY";
 
 var dual_mode: ops.Dual = .off;
 
-extern fn priv_mipi_phy_compute_freq(pll: *const anyopaque, mosc_mhz: u8) u32;
-extern fn priv_mipi_phy_find_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, out: *anyopaque) u16;
+const mipi_timing_mod = @import("internal/mipi_phy_timing.zig");
+fn priv_mipi_phy_compute_freq(pll: *const anyopaque, mosc_mhz: u8) u32 {
+    return mipi_timing_mod.computeFreq(@ptrCast(@alignCast(pll)), mosc_mhz);
+}
+fn priv_mipi_phy_find_timing(mode: u8, pclka_mhz: u8, rate_mbps: u16, out: *anyopaque) u16 {
+    const dst: *mipi_timing_mod.Timing = @ptrCast(@alignCast(out));
+    dst.* = mipi_timing_mod.findTiming(mode, pclka_mhz, rate_mbps) catch |err| switch (err) {
+        error.InvalidArg => return common.k_ra8_err_invalid_arg,
+        error.NotSupported => return common.k_ra8_err_not_supported,
+    };
+    return common.k_ra8_ok;
+}
 extern fn ra8_mipi_phy_set_pclka_freq(mhz: u8) u16;
 extern fn ra8_mstp_is_stopped(id: u16, out_stopped: *bool) u16;
 

@@ -36,13 +36,13 @@ pub const Reset = struct {
 var camera_bus: hal.IoI2cBus = .{ .iface = null, .ctx = null };
 
 /// Throw the U15 latch so the parallel DVP reaches the CEU.
-pub fn selectParallel() u32 {
+pub fn selectParallel() u16 {
     return io_expander.applyMask(Latch.sw46_output, Latch.sw46_mask);
 }
 
 /// Route every CEU pin. Stops at the first refusal so a conflicting route is
 /// reported against the pin that actually clashed.
-pub fn routeParallelPins() u32 {
+pub fn routeParallelPins() u16 {
     for (pins.parallel) |pin| {
         const err = hal.ra8_pfs_route_peripheral(pin, vocab.Psel.ceu, pins.parallel_owner);
         if (err != Err.ok) return err;
@@ -52,7 +52,7 @@ pub fn routeParallelPins() u32 {
 
 /// Pulse the sensor's reset line low then high, holding each level long
 /// enough for the OV5640 to see it.
-pub fn reset() u32 {
+pub fn reset() u16 {
     const init_err = hal.ra8_gpio_output_init(pins.rst, vocab.Level.low);
     if (init_err != Err.ok) return init_err;
 
@@ -78,7 +78,7 @@ pub fn delayMs(ctx: ?*anyopaque, milliseconds: u32) void {
 /// declared weak for exactly that reason, so an app without `ra8_io` gets a
 /// refusal here rather than a link failure over a facility it never asked
 /// for. Same shape `console_stream.zig` uses for its UART sink.
-pub fn i2cOps(out: *I2cBusOps) u32 {
+pub fn i2cOps(out: *I2cBusOps) u16 {
     const bind = hal.ra8_io_i2c_bus_bind_riic orelse return Err.not_supported;
     const as_ops = hal.ra8_io_i2c_bus_as_ops orelse return Err.not_supported;
 

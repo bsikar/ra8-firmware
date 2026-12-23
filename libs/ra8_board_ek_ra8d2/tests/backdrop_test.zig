@@ -14,23 +14,23 @@ var colour_calls: usize = 0;
 var starts: [2]bool = .{ false, false };
 var start_calls: usize = 0;
 
-var init_err: u32 = 0;
-var colour_err: u32 = 0;
-var start_err: u32 = 0;
+var init_err: u16 = 0;
+var colour_err: u16 = 0;
+var start_err: u16 = 0;
 
-export fn ra8_glcdc_init(cfg: *const backdrop.Cfg) u32 {
+export fn ra8_glcdc_init(cfg: *const backdrop.Cfg) u16 {
     last_cfg = cfg.*;
     init_calls += 1;
     return init_err;
 }
 
-export fn ra8_glcdc_set_background_color(argb: u32) u32 {
+export fn ra8_glcdc_set_background_color(argb: u32) u16 {
     if (colour_calls < colours.len) colours[colour_calls] = argb;
     colour_calls += 1;
     return colour_err;
 }
 
-export fn ra8_glcdc_start(enable: bool) u32 {
+export fn ra8_glcdc_start(enable: bool) u16 {
     if (start_calls < starts.len) starts[start_calls] = enable;
     start_calls += 1;
     return start_err;

@@ -70,7 +70,7 @@ pub export fn fw_batt_update(
 /// The parameter is the raw enumerator byte: `fw_batt_nag_t` is
 /// `uint8_t`-backed and the documented contract answers `"?"` for a value
 /// outside the enum, which a Zig `Nag` parameter could not represent.
-pub export fn fw_batt_nag_str(nag: u8) callconv(.c) [*:0]const u8 {
+pub fn fw_batt_nag_str(nag: u8) callconv(.c) [*:0]const u8 {
     return implementation.label(nag);
 }
 

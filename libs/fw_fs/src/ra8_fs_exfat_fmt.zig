@@ -58,7 +58,7 @@ pub const Geom = extern struct {
 
 /// exFAT running checksum: for every byte, the odd bit becomes the table
 /// high bit, the accumulator halves, and the byte folds in.
-pub fn priv_exfat_csum32(cs: u32, buf: [*c]const u8, len: u32) callconv(.c) u32 {
+pub fn priv_exfat_csum32(cs: u32, buf: [*]const u8, len: u32) callconv(.c) u32 {
     const hibit: u32 = @intCast(c.k_exfat_fmt_csum_hibit);
     var acc = cs;
     var i: u32 = 0;
@@ -94,42 +94,42 @@ pub fn internal_exfat_spc_shift(total_sectors: u64, bps_shift: u8) callconv(.c) 
 /// Resolve the exFAT region geometry: pick the cluster size, fixed-point the
 /// FAT length against the cluster count, then lay the bitmap, up-case table,
 /// and root directory as the first contiguous clusters of the heap.
-pub fn internal_exfat_geometry(total_sectors: u64, g: [*c]Geom) callconv(.c) u16 {
-    g[0].total_sectors = total_sectors;
-    g[0].spc_shift = internal_exfat_spc_shift(total_sectors, g[0].bps_shift);
-    g[0].spc = @as(u32, 1) << @intCast(g[0].spc_shift);
-    g[0].fat_offset = fmt_boot_secs;
-    if (total_sectors <= g[0].fat_offset) {
+pub fn internal_exfat_geometry(total_sectors: u64, g: *Geom) callconv(.c) u16 {
+    g.total_sectors = total_sectors;
+    g.spc_shift = internal_exfat_spc_shift(total_sectors, g.bps_shift);
+    g.spc = @as(u32, 1) << @intCast(g.spc_shift);
+    g.fat_offset = fmt_boot_secs;
+    if (total_sectors <= g.fat_offset) {
         return invalid_size;
     }
-    var clusters: u32 = @intCast((total_sectors - g[0].fat_offset) / g[0].spc);
-    g[0].fat_length = 0;
-    g[0].heap_offset = 0;
+    var clusters: u32 = @intCast((total_sectors - g.fat_offset) / g.spc);
+    g.fat_length = 0;
+    g.heap_offset = 0;
     var i: u32 = 0;
     while (i < fmt_geom_iters) : (i += 1) {
         const fat_bytes: u64 = (@as(u64, clusters) + 2) * 4;
-        const fat_len: u32 = @intCast((fat_bytes + g[0].bps - 1) / g[0].bps);
-        const heap: u32 = g[0].fat_offset + fat_len;
+        const fat_len: u32 = @intCast((fat_bytes + g.bps - 1) / g.bps);
+        const heap: u32 = g.fat_offset + fat_len;
         if (total_sectors <= heap) {
             return invalid_size;
         }
-        const next: u32 = @intCast((total_sectors - heap) / g[0].spc);
-        g[0].fat_length = fat_len;
-        g[0].heap_offset = heap;
+        const next: u32 = @intCast((total_sectors - heap) / g.spc);
+        g.fat_length = fat_len;
+        g.heap_offset = heap;
         if (next == clusters) {
             break;
         }
         clusters = next;
     }
-    g[0].cluster_count = @intCast((total_sectors - g[0].heap_offset) / g[0].spc);
-    const cluster_bytes: u32 = g[0].spc * g[0].bps;
-    g[0].bitmap_bytes = (g[0].cluster_count + fmt_byte_bits - 1) / fmt_byte_bits;
-    g[0].bitmap_clusters = (g[0].bitmap_bytes + cluster_bytes - 1) / cluster_bytes;
-    g[0].upcase_clusters = (fmt_upc_std_bytes + cluster_bytes - 1) / cluster_bytes;
-    g[0].upcase_cluster = fmt_first_clus + g[0].bitmap_clusters;
-    g[0].root_cluster = g[0].upcase_cluster + g[0].upcase_clusters;
-    g[0].used_clusters = g[0].bitmap_clusters + g[0].upcase_clusters + 1; // bitmap + up-case + root
-    if (g[0].cluster_count < g[0].used_clusters) {
+    g.cluster_count = @intCast((total_sectors - g.heap_offset) / g.spc);
+    const cluster_bytes: u32 = g.spc * g.bps;
+    g.bitmap_bytes = (g.cluster_count + fmt_byte_bits - 1) / fmt_byte_bits;
+    g.bitmap_clusters = (g.bitmap_bytes + cluster_bytes - 1) / cluster_bytes;
+    g.upcase_clusters = (fmt_upc_std_bytes + cluster_bytes - 1) / cluster_bytes;
+    g.upcase_cluster = fmt_first_clus + g.bitmap_clusters;
+    g.root_cluster = g.upcase_cluster + g.upcase_clusters;
+    g.used_clusters = g.bitmap_clusters + g.upcase_clusters + 1; // bitmap + up-case + root
+    if (g.cluster_count < g.used_clusters) {
         return invalid_size;
     }
     return ok;
@@ -137,9 +137,9 @@ pub fn internal_exfat_geometry(total_sectors: u64, g: [*c]Geom) callconv(.c) u16
 
 /// Build the 512-byte exFAT Main Boot Sector: zero the sector, then write
 /// every mandatory VBR field as little-endian per the Microsoft spec.
-pub fn internal_exfat_build_vbr(sec: [*c]u8, g: [*c]const Geom) callconv(.c) void {
+pub fn internal_exfat_build_vbr(sec: [*]u8, g: *const Geom) callconv(.c) void {
     var i: u32 = 0;
-    while (i < g[0].bps) : (i += 1) {
+    while (i < g.bps) : (i += 1) {
         sec[i] = 0;
     }
     sec[@as(u32, @intCast(c.k_exfat_foff_jump))] = @intCast(c.k_exfat_fmt_jump0);
@@ -150,17 +150,17 @@ pub fn internal_exfat_build_vbr(sec: [*c]u8, g: [*c]const Geom) callconv(.c) voi
     while (i < @as(u32, @intCast(c.k_exfat_fsname_len))) : (i += 1) {
         sec[@as(u32, @intCast(c.k_exfat_off_fsname)) + i] = nm[i];
     }
-    fs_fat_core.priv_wr64(sec + @as(u32, @intCast(c.k_exfat_foff_part_off)), g[0].part_lba);
-    fs_fat_core.priv_wr64(sec + @as(u32, @intCast(c.k_exfat_foff_vol_len)), g[0].total_sectors);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_fat_lba)), g[0].fat_offset);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_fat_len)), g[0].fat_length);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_heap_lba)), g[0].heap_offset);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_clus_count)), g[0].cluster_count);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_root_clus)), g[0].root_cluster);
-    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_foff_serial)), @as(u32, @intCast(c.k_exfat_fmt_serial)) ^ @as(u32, @truncate(g[0].total_sectors)));
+    fs_fat_core.priv_wr64(sec + @as(u32, @intCast(c.k_exfat_foff_part_off)), g.part_lba);
+    fs_fat_core.priv_wr64(sec + @as(u32, @intCast(c.k_exfat_foff_vol_len)), g.total_sectors);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_fat_lba)), g.fat_offset);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_fat_len)), g.fat_length);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_heap_lba)), g.heap_offset);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_clus_count)), g.cluster_count);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_off_root_clus)), g.root_cluster);
+    fs_fat_core.priv_wr32(sec + @as(u32, @intCast(c.k_exfat_foff_serial)), @as(u32, @intCast(c.k_exfat_fmt_serial)) ^ @as(u32, @truncate(g.total_sectors)));
     fs_prim.priv_wr16(sec + @as(u32, @intCast(c.k_exfat_foff_fs_rev)), @intCast(c.k_exfat_fmt_fs_rev));
-    sec[@intCast(c.k_exfat_off_bps_shift)] = g[0].bps_shift;
-    sec[@intCast(c.k_exfat_off_spc_shift)] = g[0].spc_shift;
+    sec[@intCast(c.k_exfat_off_bps_shift)] = g.bps_shift;
+    sec[@intCast(c.k_exfat_off_spc_shift)] = g.spc_shift;
     sec[@intCast(c.k_exfat_off_num_fats)] = @intCast(c.k_exfat_fmt_num_fats);
     sec[@intCast(c.k_exfat_foff_drive)] = @intCast(c.k_exfat_fmt_drive);
     sec[@intCast(c.k_exfat_foff_percent)] = @intCast(c.k_exfat_fmt_percent);
@@ -170,72 +170,72 @@ pub fn internal_exfat_build_vbr(sec: [*c]u8, g: [*c]const Geom) callconv(.c) voi
 /// Write one sector to both its primary location and its backup one
 /// `k_exfat_fmt_backup_lba` sectors later; the first failure aborts so the
 /// backup write is skipped rather than half-applied.
-pub fn internal_exfat_wr_dual(b: [*c]const c.ra8_fs_backend_t, part_lba: u64, lba: u32, buf: [*c]const u8) callconv(.c) u16 {
-    const err = b[0].write_block.?(b[0].ctx, part_lba +% lba, 1, buf);
+pub fn internal_exfat_wr_dual(b: *const c.ra8_fs_backend_t, part_lba: u64, lba: u32, buf: [*]const u8) callconv(.c) u16 {
+    const err = b.write_block.?(b.ctx, part_lba +% lba, 1, buf);
     if (err != ok) {
         return err;
     }
-    return b[0].write_block.?(b[0].ctx, part_lba +% lba +% fmt_backup_lba, 1, buf);
+    return b.write_block.?(b.ctx, part_lba +% lba +% fmt_backup_lba, 1, buf);
 }
 
 /// Store a 32-bit little-endian word at 32-bit-word slot `idx` of a sector.
-pub fn internal_exfat_put32(buf: [*c]u8, idx: u32, val: u32) callconv(.c) void {
+pub fn internal_exfat_put32(buf: [*]u8, idx: u32, val: u32) callconv(.c) void {
     fs_fat_core.priv_wr32(buf + (idx * 4), val);
 }
 
 /// Write boot sectors 1-11 (ext-boot, OEM, reserved, checksum) to main and
 /// backup, folding each into the running boot checksum as it goes.
-pub fn internal_exfat_write_boot_tail(backend: [*c]const c.ra8_fs_backend_t, g: [*c]const Geom, cs_in: u32) callconv(.c) u16 {
+pub fn internal_exfat_write_boot_tail(backend: *const c.ra8_fs_backend_t, g: *const Geom, cs_in: u32) callconv(.c) u16 {
     var cs = cs_in;
     // Sectors 1-8: extended boot (ext-boot signature only). The extended
     // boot signature sits in the sector's LAST four bytes (exFAT spec 3.2).
     var i: u32 = 0;
-    while (i < g[0].bps) : (i += 1) {
+    while (i < g.bps) : (i += 1) {
         fs_fat_state.g_fs_scratch[i] = 0;
     }
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[g[0].bps - (sector_min - @as(u32, @intCast(c.k_exfat_foff_ext_sig)))], @intCast(c.k_exfat_fmt_ext_sig));
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[g.bps - (sector_min - @as(u32, @intCast(c.k_exfat_foff_ext_sig))) ..].ptr, @intCast(c.k_exfat_fmt_ext_sig));
     var s: u32 = fmt_ext_first;
     while (s < fmt_ext_first + fmt_ext_count) : (s += 1) {
-        cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g[0].bps);
-        const e = internal_exfat_wr_dual(backend, g[0].part_lba, s, &fs_fat_state.g_fs_scratch);
+        cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g.bps);
+        const e = internal_exfat_wr_dual(backend, g.part_lba, s, &fs_fat_state.g_fs_scratch);
         if (e != ok) {
             return e;
         }
     }
     // Sectors 9 (OEM) + 10 (reserved): all zero.
     i = 0;
-    while (i < g[0].bps) : (i += 1) {
+    while (i < g.bps) : (i += 1) {
         fs_fat_state.g_fs_scratch[i] = 0;
     }
-    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g[0].bps);
-    var err = internal_exfat_wr_dual(backend, g[0].part_lba, fmt_oem_lba, &fs_fat_state.g_fs_scratch);
+    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g.bps);
+    var err = internal_exfat_wr_dual(backend, g.part_lba, fmt_oem_lba, &fs_fat_state.g_fs_scratch);
     if (err != ok) {
         return err;
     }
-    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g[0].bps);
-    err = internal_exfat_wr_dual(backend, g[0].part_lba, fmt_resv_lba, &fs_fat_state.g_fs_scratch);
+    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch, g.bps);
+    err = internal_exfat_wr_dual(backend, g.part_lba, fmt_resv_lba, &fs_fat_state.g_fs_scratch);
     if (err != ok) {
         return err;
     }
     // Checksum sector: every 32-bit word = the boot checksum.
     i = 0;
-    while (i < g[0].bps / 4) : (i += 1) {
+    while (i < g.bps / 4) : (i += 1) {
         internal_exfat_put32(&fs_fat_state.g_fs_scratch, i, cs);
     }
-    return internal_exfat_wr_dual(backend, g[0].part_lba, fmt_csum_lba, &fs_fat_state.g_fs_scratch);
+    return internal_exfat_wr_dual(backend, g.part_lba, fmt_csum_lba, &fs_fat_state.g_fs_scratch);
 }
 
 /// Write the complete exFAT main and backup boot regions (sectors 0-23):
 /// build the VBR, fold the boot checksum over it skipping the VolumeFlags
 /// and PercentInUse bytes, land sector 0, then the rest of the region.
-pub fn internal_exfat_write_boot(backend: [*c]const c.ra8_fs_backend_t, g: [*c]const Geom) callconv(.c) u16 {
+pub fn internal_exfat_write_boot(backend: *const c.ra8_fs_backend_t, g: *const Geom) callconv(.c) u16 {
     internal_exfat_build_vbr(&fs_fat_state.g_fs_scratch, g);
     // Boot checksum over sector 0 skips bytes 106,107 (VolumeFlags) and 112
     // (PercentInUse): fold [0,106), [106,112), [113,bps).
     var cs = priv_exfat_csum32(0, &fs_fat_state.g_fs_scratch, fmt_csum_skip0);
-    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch[@intCast(c.k_exfat_off_bps_shift)], fmt_csum_skip2 - @as(u32, @intCast(c.k_exfat_off_bps_shift)));
-    cs = priv_exfat_csum32(cs, &fs_fat_state.g_fs_scratch[fmt_csum_skip2 + 1], g[0].bps - (fmt_csum_skip2 + 1));
-    const err = internal_exfat_wr_dual(backend, g[0].part_lba, 0, &fs_fat_state.g_fs_scratch);
+    cs = priv_exfat_csum32(cs, fs_fat_state.g_fs_scratch[@intCast(c.k_exfat_off_bps_shift)..].ptr, fmt_csum_skip2 - @as(u32, @intCast(c.k_exfat_off_bps_shift)));
+    cs = priv_exfat_csum32(cs, fs_fat_state.g_fs_scratch[fmt_csum_skip2 + 1 ..].ptr, g.bps - (fmt_csum_skip2 + 1));
+    const err = internal_exfat_wr_dual(backend, g.part_lba, 0, &fs_fat_state.g_fs_scratch);
     if (err != ok) {
         return err;
     }
@@ -288,7 +288,7 @@ const not_supported: u16 = @intCast(c.k_ra8_err_not_supported);
 /// EOC, the bitmap and up-case chains as linked runs terminating in EOC, and
 /// the root cluster as a single EOC entry. The orchestrator's root-cluster
 /// guard keeps every word inside sector 0.
-pub fn internal_exfat_write_fat(backend: [*c]const c.ra8_fs_backend_t, g: *const Geom) u16 {
+pub fn internal_exfat_write_fat(backend: *const c.ra8_fs_backend_t, g: *const Geom) u16 {
     const err = fs_fmt.priv_fmt_clear_region(backend, g.part_lba +% g.fat_offset, g.fat_length, g.bps);
     if (err != ok) {
         return err;
@@ -307,13 +307,13 @@ pub fn internal_exfat_write_fat(backend: [*c]const c.ra8_fs_backend_t, g: *const
         internal_exfat_put32(&fs_fat_state.g_fs_scratch, clus, if (clus < upc_last) clus + 1 else fmt_fat_eoc);
     }
     internal_exfat_put32(&fs_fat_state.g_fs_scratch, g.root_cluster, fmt_fat_eoc);
-    return backend[0].write_block.?(backend[0].ctx, g.part_lba +% g.fat_offset, 1, &fs_fat_state.g_fs_scratch);
+    return backend.write_block.?(backend.ctx, g.part_lba +% g.fat_offset, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Zero the allocation-bitmap region, then mark the pre-allocated clusters
 /// in its first sector: full bytes 0xFF, a trailing partial byte gets a mask
 /// of the remaining bits.
-pub fn internal_exfat_write_bitmap(backend: [*c]const c.ra8_fs_backend_t, g: *const Geom) u16 {
+pub fn internal_exfat_write_bitmap(backend: *const c.ra8_fs_backend_t, g: *const Geom) u16 {
     const bmp_lba = g.part_lba +% g.heap_offset;
     const bmp_sectors = g.bitmap_clusters * g.spc;
     const err = fs_fmt.priv_fmt_clear_region(backend, bmp_lba, bmp_sectors, g.bps);
@@ -332,17 +332,17 @@ pub fn internal_exfat_write_bitmap(backend: [*c]const c.ra8_fs_backend_t, g: *co
     if (rem != 0 and full < g.bps) {
         fs_fat_state.g_fs_scratch[full] = @intCast((@as(u32, 1) << @intCast(rem)) - 1);
     }
-    return backend[0].write_block.?(backend[0].ctx, bmp_lba, 1, &fs_fat_state.g_fs_scratch);
+    return backend.write_block.?(backend.ctx, bmp_lba, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Pack an ASCII volume label into UTF-16LE for the Volume Label entry:
 /// zero-extend each byte, stop at NUL or the 11-unit cap; a null label
 /// writes nothing and returns 0.
-pub fn internal_exfat_label_utf16(dst: [*c]u8, label: [*c]const u8) u32 {
+pub fn internal_exfat_label_utf16(dst: [*]u8, label: ?[*:0]const u8) u32 {
     var n: u32 = 0;
-    if (label != null) {
-        while (n < fmt_label_max and label[n] != 0) : (n += 1) {
-            dst[n * 2] = label[n];
+    if (label) |lbl| {
+        while (n < fmt_label_max and lbl[n] != 0) : (n += 1) {
+            dst[n * 2] = lbl[n];
             dst[n * 2 + 1] = 0;
         }
     }
@@ -353,7 +353,7 @@ pub fn internal_exfat_label_utf16(dst: [*c]u8, label: [*c]const u8) u32 {
 /// Table entry, and a Volume Label entry. The whole root cluster is zeroed
 /// first, not just this sector, so anything scanning past the three entries
 /// reads end-of-directory rather than pre-format device data.
-pub fn internal_exfat_write_root(backend: [*c]const c.ra8_fs_backend_t, g: *const Geom, upcase_csum: u32, label: [*c]const u8) u16 {
+pub fn internal_exfat_write_root(backend: *const c.ra8_fs_backend_t, g: *const Geom, upcase_csum: u32, label: ?[*:0]const u8) u16 {
     const lba = @as(u64, g.heap_offset) + @as(u64, g.root_cluster - fmt_first_clus) * g.spc;
     const ze = fs_fmt.priv_fmt_clear_region(backend, g.part_lba +% lba, g.spc, g.bps);
     if (ze != ok) {
@@ -361,16 +361,16 @@ pub fn internal_exfat_write_root(backend: [*c]const c.ra8_fs_backend_t, g: *cons
     }
     @memset(fs_fat_state.g_fs_scratch[0..g.bps], 0);
     fs_fat_state.g_fs_scratch[0] = entry_bitmap;
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[de_first_clus], fmt_first_clus);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[de_data_len], g.bitmap_bytes);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[de_first_clus..].ptr, fmt_first_clus);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[de_data_len..].ptr, g.bitmap_bytes);
     fs_fat_state.g_fs_scratch[de_second] = entry_upcase;
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[de_second + de_upc_csum], upcase_csum);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[de_second + de_first_clus], g.upcase_cluster);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[de_second + de_data_len], fmt_upc_std_bytes);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[de_second + de_upc_csum ..].ptr, upcase_csum);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[de_second + de_first_clus ..].ptr, g.upcase_cluster);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[de_second + de_data_len ..].ptr, fmt_upc_std_bytes);
     fs_fat_state.g_fs_scratch[de_third] = entry_label;
-    const n = internal_exfat_label_utf16(&fs_fat_state.g_fs_scratch[de_third + de_lbl_name], label);
+    const n = internal_exfat_label_utf16(fs_fat_state.g_fs_scratch[de_third + de_lbl_name ..].ptr, label);
     fs_fat_state.g_fs_scratch[de_third + de_lbl_cnt] = @intCast(n);
-    return backend[0].write_block.?(backend[0].ctx, g.part_lba +% lba, 1, &fs_fat_state.g_fs_scratch);
+    return backend.write_block.?(backend.ctx, g.part_lba +% lba, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// Encode an LBA as the three-byte CHS field an MBR partition entry carries,
@@ -393,17 +393,17 @@ pub fn internal_exfat_lba_to_chs(lba: u32, out3: *[3]u8) void {
 
 /// Write the MBR at LBA 0: a disk signature, one non-bootable type-0x07
 /// partition entry describing the exFAT partition, and the 0x55AA signature.
-pub fn internal_exfat_write_mbr(backend: [*c]const c.ra8_fs_backend_t, bps: u32, part_lba: u32, part_sectors: u32) u16 {
+pub fn internal_exfat_write_mbr(backend: *const c.ra8_fs_backend_t, bps: u32, part_lba: u32, part_sectors: u32) u16 {
     @memset(fs_fat_state.g_fs_scratch[0..bps], 0);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[mbr_disk_sig_off], mbr_disk_sig_base ^ part_sectors);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_disk_sig_off..].ptr, mbr_disk_sig_base ^ part_sectors);
     fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_boot] = mbr_boot_none;
     internal_exfat_lba_to_chs(part_lba, fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_chs_start ..][0..3]);
     fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_type] = mbr_type_exfat;
     internal_exfat_lba_to_chs(part_lba +% part_sectors -% 1, fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_chs_end ..][0..3]);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_lba], part_lba);
-    fs_fat_core.priv_wr32(&fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_nsect], part_sectors);
-    fs_prim.priv_wr16(&fs_fat_state.g_fs_scratch[boot_sig_off], @intCast(c.k_exfat_fmt_boot_sig));
-    return backend[0].write_block.?(backend[0].ctx, 0, 1, &fs_fat_state.g_fs_scratch);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_lba ..].ptr, part_lba);
+    fs_fat_core.priv_wr32(fs_fat_state.g_fs_scratch[mbr_part0_off + mbr_pe_nsect ..].ptr, part_sectors);
+    fs_prim.priv_wr16(fs_fat_state.g_fs_scratch[boot_sig_off..].ptr, @intCast(c.k_exfat_fmt_boot_sig));
+    return backend.write_block.?(backend.ctx, 0, 1, &fs_fat_state.g_fs_scratch);
 }
 
 /// What the placement step resolves for a device: log2 of the sector size,
@@ -443,7 +443,7 @@ pub fn internal_exfat_fmt_place(total_sectors: u64, bps: u32) ?Placement {
 /// Format a fresh exFAT volume: place the partition, resolve the geometry,
 /// write the MBR, the boot region and its backup, seed the FAT, clear and
 /// mark the bitmap, write the up-case table, then lay the root directory.
-pub fn priv_exfat_format(backend: [*c]const c.ra8_fs_backend_t, total_sectors: u64, bps: u32, label: [*c]const u8) callconv(.c) u16 {
+pub fn priv_exfat_format(backend: *const c.ra8_fs_backend_t, total_sectors: u64, bps: u32, label: ?[*:0]const u8) callconv(.c) u16 {
     const place = internal_exfat_fmt_place(total_sectors, bps) orelse return not_supported;
     var g = std.mem.zeroes(Geom);
     g.bps = bps;
@@ -475,7 +475,7 @@ pub fn priv_exfat_format(backend: [*c]const c.ra8_fs_backend_t, total_sectors: u
     }
     const upcase_lba = g.part_lba +% g.heap_offset +% @as(u64, g.upcase_cluster - fmt_first_clus) * g.spc;
     var upcase_csum: u32 = 0;
-    err = fs_upcase.priv_exfat_write_upcase(@ptrCast(&backend[0]), upcase_lba, bps, &upcase_csum);
+    err = fs_upcase.priv_exfat_write_upcase(@ptrCast(backend), upcase_lba, bps, &upcase_csum);
     if (err != ok) {
         return err;
     }

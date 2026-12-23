@@ -42,12 +42,12 @@ extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-extern fn ra8_cgc_init() c_int;
+extern fn ra8_cgc_init() u16;
 extern fn ra8_cgc_get_clock_hz(id: u8, out_hz: *u32) callconv(.c) u16;
-extern fn ra8_board_uart_console_init(baud: u32) c_int;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int;
-extern fn ra8_board_uart_console_flush() c_int;
-extern fn ra8_cpu1_release(mram_start: *const anyopaque, stack_top: *const anyopaque) c_int;
+extern fn ra8_board_uart_console_init(baud: u32) u16;
+extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16;
+extern fn ra8_board_uart_console_flush() u16;
+extern fn ra8_cpu1_release(mram_start: *const anyopaque, stack_top: *const anyopaque) u16;
 
 fn say(line: []const u8) void {
     _ = ra8_board_uart_console_write(line.ptr, line.len);
