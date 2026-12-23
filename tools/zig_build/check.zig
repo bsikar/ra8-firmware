@@ -86,7 +86,7 @@ fn verifyBundledStub(stub: BundledStub) void {
             "{s}: {s}. The RA8FW-330 workaround pins an explicit {s} target so this stub is " ++
                 "linked instead of the SDK one, so a toolchain whose own stub cannot link " ++
                 "{s} breaks the pinned path as well as the native one. Check the Zig version " ++
-                "pin in .devcontainer/Dockerfile.",
+                "pin in ci/toolchain.json.",
             .{ stub.path, state.explain(), macos_host.required_target, macos_host.required_target },
         );
     }

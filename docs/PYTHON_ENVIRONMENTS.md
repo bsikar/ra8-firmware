@@ -46,9 +46,8 @@ before and after execution, then removed with a descriptor-relative unlink.
 That rejects other UIDs, cache-path replacement, and symlink, hardlink, or name
 races, but it cannot resist a malicious peer process under the same UID that
 opens a writer or replaces the private name. The same peer could also rewrite
-the checkout, lock, manifest, or caller before verification. Use the Linux
-devcontainer or VM, or a separate OS account, when that stronger boundary is
-required.
+the checkout, lock, manifest, or caller before verification. Use a Linux VM or
+a separate OS account when that stronger boundary is required.
 
 Managed environments have narrower ownership:
 
@@ -59,10 +58,8 @@ Managed environments have narrower ownership:
   That vendor environment is not part of this project lock and must not be
   converted to, or silently mixed with, a repository uv environment.
 
-The devcontainer and CI image synchronize the committed `ci` group during the
-image build. Their root build context is a fail-closed allowlist that includes
-`pyproject.toml`, `uv.lock`, and the uv bootstrap authority; context digest
-checks cover every allowed path, byte, and relevant mode.
+CI runner images synchronize the committed `ci` group during image provisioning
+using `pyproject.toml`, `uv.lock`, and the uv bootstrap authority.
 
 ## Adding or upgrading a dependency
 

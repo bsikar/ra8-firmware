@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Parse .devcontainer/Dockerfile tool version pins and compare installed versions.
+//! Parse ci/toolchain.json tool version pins and compare installed versions.
 
 const std = @import("std");
 
@@ -35,17 +35,23 @@ pub fn matchesVersion(actual_output: []const u8, expected: []const u8, mode: Mod
     };
 }
 
-pub fn parseDockerfileArg(dockerfile: []const u8, arg_name: []const u8) ?[]const u8 {
-    var lines = std.mem.splitScalar(u8, dockerfile, '\n');
-    while (lines.next()) |raw| {
-        const line = std.mem.trim(u8, raw, " \t\r");
-        if (!std.mem.startsWith(u8, line, "ARG ")) continue;
-        const rest = std.mem.trim(u8, line[4..], " \t");
-        if (std.mem.startsWith(u8, rest, arg_name) and rest.len > arg_name.len and rest[arg_name.len] == '=') {
-            return std.mem.trim(u8, rest[arg_name.len + 1 ..], " \t\"");
-        }
-    }
-    return null;
+pub fn parseToolchainPin(
+    allocator: std.mem.Allocator,
+    manifest_json: []const u8,
+    tool_name: []const u8,
+) !?[]u8 {
+    var parsed = std.json.parseFromSlice(std.json.Value, allocator, manifest_json, .{}) catch return null;
+    defer parsed.deinit();
+    if (parsed.value != .object) return null;
+    const schema = parsed.value.object.get("schema_version") orelse return null;
+    if (schema != .integer or schema.integer != 1) return null;
+    const tools = parsed.value.object.get("tools") orelse return null;
+    if (tools != .object) return null;
+    const entry = tools.object.get(tool_name) orelse return null;
+    if (entry != .object) return null;
+    const version = entry.object.get("version") orelse return null;
+    if (version != .string or version.string.len == 0) return null;
+    return try allocator.dupe(u8, version.string);
 }
 
 pub fn runRepo(
@@ -55,20 +61,27 @@ pub fn runRepo(
     out: *std.Io.Writer,
     err: *std.Io.Writer,
 ) !u8 {
-    const df = root.readFileAlloc(io, ".devcontainer/Dockerfile", allocator, .limited(512 * 1024)) catch |e| {
-        try err.print("tool-versions: cannot read .devcontainer/Dockerfile: {s}\n", .{@errorName(e)});
+    const manifest = root.readFileAlloc(io, "ci/toolchain.json", allocator, .limited(64 * 1024)) catch |e| {
+        try err.print("tool-versions: cannot read ci/toolchain.json: {s}\n", .{@errorName(e)});
         return 2;
     };
-    const zig_pin = parseDockerfileArg(df, "ZIG_VERSION") orelse {
-        try err.print("tool-versions: ZIG_VERSION pin missing in Dockerfile\n", .{});
+    defer allocator.free(manifest);
+    const zig_pin = (try parseToolchainPin(allocator, manifest, "zig")) orelse {
+        try err.print("tool-versions: zig pin missing in ci/toolchain.json\n", .{});
         return 2;
     };
+    defer allocator.free(zig_pin);
     const zig_res = std.process.run(allocator, io, .{ .argv = &.{ "zig", "version" } }) catch |e| {
         try err.print("tool-versions: failed to run zig version: {s}\n", .{@errorName(e)});
         return 1;
     };
+    defer allocator.free(zig_res.stdout);
+    defer allocator.free(zig_res.stderr);
     const trimmed = std.mem.trim(u8, zig_res.stdout, " \r\n");
-    _ = matchesVersion(trimmed, zig_pin, .exact);
+    if (!matchesVersion(trimmed, zig_pin, .exact)) {
+        try err.print("tool-versions: zig actual={s} != pin={s}\n", .{ trimmed, zig_pin });
+        return 1;
+    }
     try out.print("tool-versions: zig actual={s} pin={s} OK\n", .{ trimmed, zig_pin });
     return 0;
 }

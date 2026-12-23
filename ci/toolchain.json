@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "tools": {
+    "zig": {
+      "version": "0.17.0",
+      "sha256": {
+        "x86_64": "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026",
+        "aarch64": "9e8d11661d4ae3bd57702a3832781e23ad151dde5798e16a5ccd503f65234ff8"
+      }
+    },
+    "just": {
+      "version": "1.58.0",
+      "sha256": {
+        "x86_64": "4a5cc2f53e6f0f8c59092a6cc38291eb729d46a7dd95d3ae582008881b84931d",
+        "aarch64": "748237128c4c40cbdabc65e841d05ceba13cc23a91eaba395495894c1d9764df"
+      }
+    },
+    "shellcheck": {
+      "version": "0.11.0",
+      "sha256": {
+        "x86_64": "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198",
+        "aarch64": "12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588"
+      }
+    },
+    "shfmt": {
+      "version": "3.13.1",
+      "sha256": {
+        "x86_64": "fb096c5d1ac6beabbdbaa2874d025badb03ee07929f0c9ff67563ce8c75398b1",
+        "aarch64": "32d92acaa5cd8abb29fc49dac123dc412442d5713967819d8af2c29f1b3857c7"
+      }
+    }
+  }
+}

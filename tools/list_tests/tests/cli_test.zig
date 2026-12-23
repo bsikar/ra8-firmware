@@ -101,8 +101,7 @@ test "one test prints the banner, the row and a trailing blank line" {
     defer capture.deinit();
     try testing.expectEqual(cli.exit_ok, capture.status);
     try testing.expectEqualStrings(
-        "== HAL TESTS (1) -- local: just tests::local hal | " ++
-            "container: just tests::devcontainer hal\n\n" ++
+        "== HAL TESTS (1) -- local: just tests::local hal\n\n" ++
             "  test_gpio                                GPIO driver unit tests\n\n",
         capture.out,
     );

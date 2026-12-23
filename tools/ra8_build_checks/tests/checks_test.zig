@@ -28,12 +28,24 @@ test "freestanding catches assert.h, runtime assert(), end=, and .heap" {
     try std.testing.expect(c.freestanding.checkLinkerScript("ok.ld", "/* end = .; */\nSECTIONS { .text : { } }"));
 }
 
-test "tool_versions exact and major matchers" {
+test "tool_versions exact, major, and toolchain.json manifest parser" {
     try std.testing.expect(c.tool_versions.matchesVersion("shellcheck 0.11.0", "0.11.0", .exact));
     try std.testing.expect(!c.tool_versions.matchesVersion("shellcheck 0.9.0", "0.11.0", .exact));
-    try std.testing.expect(c.tool_versions.matchesVersion("gcc (Ubuntu) 14.2.0", "14", .major));
-    try std.testing.expect(!c.tool_versions.matchesVersion("gcc (Ubuntu) 13.3.0", "14", .major));
-    try std.testing.expectEqualStrings("0.17.0", c.tool_versions.parseDockerfileArg("ARG ZIG_VERSION=0.17.0\n", "ZIG_VERSION").?);
+    try std.testing.expect(c.tool_versions.matchesVersion("tool 14.2.0", "14", .major));
+    try std.testing.expect(!c.tool_versions.matchesVersion("tool 13.3.0", "14", .major));
+
+    const manifest = "{\"schema_version\":1,\"tools\":{\"zig\":{\"version\":\"0.17.0\"},\"just\":{\"version\":\"1.58.0\"}}}";
+    const zig_pin = (try c.tool_versions.parseToolchainPin(std.testing.allocator, manifest, "zig")).?;
+    defer std.testing.allocator.free(zig_pin);
+    try std.testing.expectEqualStrings("0.17.0", zig_pin);
+
+    const just_pin = (try c.tool_versions.parseToolchainPin(std.testing.allocator, manifest, "just")).?;
+    defer std.testing.allocator.free(just_pin);
+    try std.testing.expectEqualStrings("1.58.0", just_pin);
+
+    try std.testing.expectEqual(@as(?[]u8, null), try c.tool_versions.parseToolchainPin(std.testing.allocator, manifest, "missing"));
+    const bad_schema = "{\"schema_version\":2,\"tools\":{\"zig\":{\"version\":\"0.17.0\"}}}";
+    try std.testing.expectEqual(@as(?[]u8, null), try c.tool_versions.parseToolchainPin(std.testing.allocator, bad_schema, "zig"));
 }
 
 test "elf_sg validates SG veneer stride, collisions, and pinned tz_nsc_cgc_usb layout" {
