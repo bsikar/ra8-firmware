@@ -33,7 +33,7 @@
     "src/internal/root.zig",
     "src/internal/txm_preamble.zig",
     "src/fw_app.zig",
-    "tools/ra8app_pack.zig",
+    "tools/fwapp_pack.zig",
     "tools/test_key.zig",
     "tests/abi_test.zig",
     "tests/app_api_fake.zig",
@@ -55,10 +55,10 @@
     "tests/app_lifecycle_integration_test.zig"
   ],
   "standalone_source_args": {
-    "tools/ra8app_pack.zig": [
+    "tools/fwapp_pack.zig": [
       "--dep",
       "module_pack",
-      "-Mroot=tools/ra8app_pack.zig",
+      "-Mroot=tools/fwapp_pack.zig",
       "-Mmodule_pack=src/internal/module_pack.zig"
     ]
   },

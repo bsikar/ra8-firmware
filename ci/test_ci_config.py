@@ -136,7 +136,7 @@ class RealRepoConfigTests(unittest.TestCase):
             "lpm_deep_sleep_demo",
             "ra8_box_pair_zig",
             "rtt_log_demo",
-            "threadx_netx_tcp_echo",
+            "rtos_tcpip_tcp_echo",
             "epub_parse",
             "mem_subsystem",
             "pdg_delay_demo",

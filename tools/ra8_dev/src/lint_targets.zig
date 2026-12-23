@@ -72,9 +72,7 @@ pub fn isExcluded(rel: []const u8, lang: ?[]const u8) bool {
         if (std.mem.startsWith(u8, rel, p)) return true;
     }
     if (isBuildOutput(rel)) return true;
-    if (lang) |l| {
-        if (std.mem.eql(u8, l, "c") and std.mem.startsWith(u8, rel, "port/threadx/")) return true;
-    }
+    _ = lang;
     return false;
 }
 

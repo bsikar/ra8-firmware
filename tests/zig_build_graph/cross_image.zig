@@ -24,10 +24,10 @@ const app_zig_source = @import("app_zig_source.zig");
 const cross_image_zig = @import("cross_image_zig.zig");
 const build_type = @import("build_type.zig");
 const cpu1_image = @import("cpu1_image.zig");
-const cpu1_txm_hello = @import("cpu1_txm_hello.zig");
-const txm_ra8app = @import("txm_ra8app.zig");
-const txm_module_target = @import("txm_module_target.zig");
-const txm_module_check = @import("txm_module_check.zig");
+const cpu1_mod_hello = @import("cpu1_mod_hello.zig");
+const fwapp_pack = @import("fwapp_pack.zig");
+const rtos_module_target = @import("rtos_module_target.zig");
+const rtos_module_check = @import("rtos_module_check.zig");
 const core_archive = @import("core_archive.zig");
 const board_archive = @import("board_archive.zig");
 const interface_archive = @import("interface_archive.zig");
@@ -165,61 +165,61 @@ fn cpu1ZigArchives(b: *std.Build, image: cpu1_image.Cpu1Image, globals: build_ty
 /// its own (RA8FW-796); the blob and the packing are the same for both.
 fn txmModuleObjects(b: *std.Build, named: ?[]const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
-    const module = cpu1_txm_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_txm_hello.modules");
+    const module = cpu1_mod_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_mod_hello.modules");
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
+    const built = cpu1_mod_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.zigcc, tools.objcopy, module, built.bin)}) catch @panic("OOM");
 }
 
-/// The signed `.ra8app` of a module an image carries to admit and load
-/// itself (CrossApp.ra8app_module, RA8FW-680): the module is built, packed
-/// into a `.ra8app` (txm_ra8app.add, the same packer the `txm-translate-m33`
+/// The signed `.fwapp` of a module an image carries to admit and load
+/// itself (CrossApp.fwapp_module, RA8FW-680): the module is built, packed
+/// into a `.fwapp` (fwapp_pack.add, the same packer the `mod-translate-m33`
 /// step installs to arm/), and objcopied into a `.txm_module` object the
 /// same way a raw module joins an image's link (pack), so the image and its
 /// blob come from one build.
-fn ra8appModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
+fn fwappModuleObjects(b: *std.Build, step: *std.Build.Step, named: ?[]const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
     const wanted = named orelse return &.{};
-    const module = cpu1_txm_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_txm_hello.modules");
+    const module = cpu1_mod_hello.find(wanted) orelse @panic("an image names a ThreadX module with no entry in cpu1_mod_hello.modules");
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
-    const identity: txm_ra8app.Identity = if (std.mem.eql(u8, wanted, "txm_translate_m33"))
-        txm_ra8app.translate
-    else if (std.mem.eql(u8, wanted, "txm_touch_led_m33"))
-        txm_ra8app.touch_led
-    else if (std.mem.eql(u8, wanted, "txm_hello_m33"))
-        txm_ra8app.hello
-    else if (std.mem.eql(u8, wanted, "txm_fault_m33"))
-        txm_ra8app.hello
-    else if (std.mem.eql(u8, wanted, "txm_tour_m33"))
-        txm_ra8app.tour
+    const built = cpu1_mod_hello.image(b, module_tc, tools.objcopy, tools.zigcc, module);
+    const identity: fwapp_pack.Identity = if (std.mem.eql(u8, wanted, "mod_translate_m33"))
+        fwapp_pack.translate
+    else if (std.mem.eql(u8, wanted, "mod_touch_led_m33"))
+        fwapp_pack.touch_led
+    else if (std.mem.eql(u8, wanted, "mod_hello_m33"))
+        fwapp_pack.hello
+    else if (std.mem.eql(u8, wanted, "mod_fault_m33"))
+        fwapp_pack.hello
+    else if (std.mem.eql(u8, wanted, "mod_tour_m33"))
+        fwapp_pack.tour
     else
-        @panic("an image names a module txm_ra8app has no Identity for");
-    const ra8app = txm_ra8app.add(b, step, module.name, built.bin, identity);
-    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_txm_hello.pack(b, tools.zigcc, tools.objcopy, module, ra8app)}) catch @panic("OOM");
+        @panic("an image names a module fwapp_pack has no Identity for");
+    const fwapp = fwapp_pack.add(b, step, module.name, built.bin, identity);
+    return b.allocator.dupe(std.Build.LazyPath, &.{cpu1_mod_hello.pack(b, tools.zigcc, tools.objcopy, module, fwapp)}) catch @panic("OOM");
 }
 
-fn ra8appModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
+fn fwappModulesObjects(b: *std.Build, step: *std.Build.Step, names: []const []const u8, tools: cross_build.Tools, globals: build_type.Globals) []const std.Build.LazyPath {
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (names) |name| {
-        for (ra8appModuleObjects(b, step, name, tools, globals)) |blob| {
+        for (fwappModuleObjects(b, step, name, tools, globals)) |blob| {
             objects.append(b.allocator, blob) catch @panic("OOM");
         }
     }
     return objects.items;
 }
 
-/// The `txm-hello-m33` step: the hello-world CPU1 module image (RA8FW-430).
-/// Also signs it into arm/txm_hello_m33.ra8app and checks that file in
+/// The `mod-hello-m33` step: the hello-world CPU1 module image (RA8FW-430).
+/// Also signs it into arm/mod_hello_m33.fwapp and checks that file in
 /// `test_step` (RA8FW-479), and signs the faulting module into
-/// arm/txm_fault_m33.ra8app for txm_sd_hello_m85's card (RA8FW-837); all
+/// arm/mod_fault_m33.fwapp for mod_sd_hello_m85's card (RA8FW-837); all
 /// skip without an ARM toolchain.
-pub fn addTxmHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, globals: build_type.Globals) void {
+pub fn addModHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Build.Step, globals: build_type.Globals) void {
     const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "txm-hello-m33: skipped -- no arm-none-eabi toolchain on PATH" });
+        const notice = b.addSystemCommand(&.{ "echo", "mod-hello-m33: skipped -- no arm-none-eabi toolchain on PATH" });
         step.dependOn(&notice.step);
         test_step.dependOn(&notice.step);
         return;
@@ -227,76 +227,76 @@ pub fn addTxmHelloM33(b: *std.Build, step: *std.Build.Step, test_step: *std.Buil
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.hello_world);
-    txm_ra8app.addCheck(b, test_step, txm_ra8app.add(b, step, cpu1_txm_hello.hello_world.name, built.bin, txm_ra8app.hello));
-    const fault = cpu1_txm_hello.image(b, module_tc, tools.objcopy, null, cpu1_txm_hello.fault);
-    _ = txm_ra8app.add(b, step, cpu1_txm_hello.fault.name, fault.bin, txm_ra8app.hello);
+    const built = cpu1_mod_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_mod_hello.hello_world);
+    fwapp_pack.addCheck(b, test_step, fwapp_pack.add(b, step, cpu1_mod_hello.hello_world.name, built.bin, fwapp_pack.hello));
+    const fault = cpu1_mod_hello.image(b, module_tc, tools.objcopy, null, cpu1_mod_hello.fault);
+    _ = fwapp_pack.add(b, step, cpu1_mod_hello.fault.name, fault.bin, fwapp_pack.hello);
 }
 
-/// The `txm-tour-m33` step: the syscall-tour module, built natively and
-/// packed as a `.ra8app` with the display and storage capabilities the
+/// The `mod-tour-m33` step: the syscall-tour module, built natively and
+/// packed as a `.fwapp` with the display and storage capabilities the
 /// tour exercises (RA8FW-1023).
-pub fn addTxmTourM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
+pub fn addModTourM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
     const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "txm-tour-m33: skipped -- no arm-none-eabi toolchain on PATH" });
+        const notice = b.addSystemCommand(&.{ "echo", "mod-tour-m33: skipped -- no arm-none-eabi toolchain on PATH" });
         step.dependOn(&notice.step);
         return;
     };
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.tour);
-    _ = txm_ra8app.add(b, step, cpu1_txm_hello.tour.name, built.bin, txm_ra8app.tour);
+    const built = cpu1_mod_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_mod_hello.tour);
+    _ = fwapp_pack.add(b, step, cpu1_mod_hello.tour.name, built.bin, fwapp_pack.tour);
 }
 
-/// The `txm-translate-m33` step: the translation module's shell, built
-/// through C and packed as a `.ra8app` with its permission set, display and
+/// The `mod-translate-m33` step: the translation module's shell, built
+/// through C and packed as a `.fwapp` with its permission set, display and
 /// storage, and no network (RA8FW-680).
-pub fn addTxmTranslateM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
+pub fn addModTranslateM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
     const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "txm-translate-m33: skipped -- no arm-none-eabi toolchain on PATH" });
+        const notice = b.addSystemCommand(&.{ "echo", "mod-translate-m33: skipped -- no arm-none-eabi toolchain on PATH" });
         step.dependOn(&notice.step);
         return;
     };
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.translate);
-    _ = txm_ra8app.add(b, step, cpu1_txm_hello.translate.name, built.bin, txm_ra8app.translate);
+    const built = cpu1_mod_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_mod_hello.translate);
+    _ = fwapp_pack.add(b, step, cpu1_mod_hello.translate.name, built.bin, fwapp_pack.translate);
 }
 
-/// The `txm-touch-led-m33` step: the touch-to-LED demo module, built through C
-/// and packed as a `.ra8app` with display and LED capabilities (RA8FW-1262).
-pub fn addTxmTouchLedM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
+/// The `mod-touch-led-m33` step: the touch-to-LED demo module, built through C
+/// and packed as a `.fwapp` with display and LED capabilities (RA8FW-1262).
+pub fn addModTouchLedM33(b: *std.Build, step: *std.Build.Step, globals: build_type.Globals) void {
     const tools = findArmTools(b) orelse {
-        const notice = b.addSystemCommand(&.{ "echo", "txm-touch-led-m33: skipped -- no arm-none-eabi toolchain on PATH" });
+        const notice = b.addSystemCommand(&.{ "echo", "mod-touch-led-m33: skipped -- no arm-none-eabi toolchain on PATH" });
         step.dependOn(&notice.step);
         return;
     };
     var gnu_tools = tools;
     gnu_tools.zigcc = null;
     const module_tc = cross_build.middlewareToolchain(gnu_tools, globals, arm_flags.globalDefines(globals.production_build));
-    const built = cpu1_txm_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_txm_hello.touch_led);
-    _ = txm_ra8app.add(b, step, cpu1_txm_hello.touch_led.name, built.bin, txm_ra8app.touch_led);
+    const built = cpu1_mod_hello.add(b, step, module_tc, tools.objcopy, null, cpu1_mod_hello.touch_led);
+    _ = fwapp_pack.add(b, step, cpu1_mod_hello.touch_led.name, built.bin, fwapp_pack.touch_led);
 }
 
-/// The `txm-module-check` step: Zig built as module objects through the C
+/// The `rtos-module-check` step: Zig built as module objects through the C
 /// backend and gcc, and each linked probe held to the relocation check
 /// (RA8FW-540). The toolchain is the one in `dir`, never PATH's; without it
 /// the step fails, since a check that did not run has not passed.
-pub fn addTxmModuleCheck(
+pub fn addRtosModuleCheck(
     b: *std.Build,
     step: *std.Build.Step,
     globals: build_type.Globals,
     dir: []const u8,
 ) void {
-    const gnu = txm_module_target.findGnu(b, dir) orelse {
-        txm_module_check.addMissing(b, step, dir);
+    const gnu = rtos_module_target.findGnu(b, dir) orelse {
+        rtos_module_check.addMissing(b, step, dir);
         return;
     };
     const tools: ArmTools = .{ .gcc = gnu.gcc, .objcopy = gnu.objcopy, .size = "", .ar = gnu.ar };
     const m85 = cross_build.middlewareToolchain(tools, globals, arm_flags.globalDefines(globals.production_build));
-    txm_module_check.add(b, step, gnu, m85);
+    rtos_module_check.add(b, step, gnu, m85);
 }
 
 fn addCrossApp(
@@ -755,10 +755,10 @@ pub fn addCrossAppWithExtra(
     // The M85 manager's own module blob, pinned by the app script's
     // `.txm_module` section the way the CPU1 image pins its own.
     for (txmModuleObjects(b, app.txm_module, tools, app_globals)) |blob| link.addFileArg(blob);
-    // An image carrying a signed `.ra8app` (RA8FW-680) links it the same
+    // An image carrying a signed `.fwapp` (RA8FW-680) links it the same
     // way: objcopied into `.txm_module`, the image verifies and loads it.
-    for (ra8appModuleObjects(b, arm_step, app.ra8app_module, tools, app_globals)) |blob| link.addFileArg(blob);
-    for (ra8appModulesObjects(b, arm_step, app.ra8app_modules, tools, app_globals)) |blob| link.addFileArg(blob);
+    for (fwappModuleObjects(b, arm_step, app.fwapp_module, tools, app_globals)) |blob| link.addFileArg(blob);
+    for (fwappModulesObjects(b, arm_step, app.fwapp_modules, tools, app_globals)) |blob| link.addFileArg(blob);
     for (objects.items) |object| link.addFileArg(object);
     for (middleware_objects.items) |object| link.addFileArg(object);
     if (cross_sources.declaresLibrary(app, "ra8_io") or

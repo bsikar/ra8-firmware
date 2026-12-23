@@ -70,10 +70,10 @@ run app="ereader_ui" build_type="RelWithDebInfo":
         dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
         "{{ just_executable() }}" apps::build dualcore_mailbox Debug
         "$emu" "$dir/build/dualcore_mailbox.elf"
-    elif [ "$app_name" = "tz_threadx_demo" ]; then
-        dir="$(python3 scripts/dev/ra8_apps.py dir tz_threadx_demo)"
-        "{{ just_executable() }}" apps::build tz_threadx_demo Debug
-        "$emu" "$dir/build/tz_threadx_demo.elf" --ns "$dir/build/tz_threadx_demo_ns.elf"
+    elif [ "$app_name" = "tz_rtos_demo" ]; then
+        dir="$(python3 scripts/dev/ra8_apps.py dir tz_rtos_demo)"
+        "{{ just_executable() }}" apps::build tz_rtos_demo Debug
+        "$emu" "$dir/build/tz_rtos_demo.elf" --ns "$dir/build/tz_rtos_demo_ns.elf"
     else
         dir="$(python3 scripts/dev/ra8_apps.py dir "{{ app }}")"
         "{{ just_executable() }}" apps::build "{{ app }}" "{{ build_type }}"

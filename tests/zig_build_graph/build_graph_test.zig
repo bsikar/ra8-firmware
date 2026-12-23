@@ -646,7 +646,7 @@ test "the NSC set is one decision with three arms, and every app takes one" {
         "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.zig",
     ));
     try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/fw_core/src/ra8_scb.c"));
-    // Both cpu1_pingpong_ipc and threadx_levelx_demo take the NO_NSC arm, so
+    // Both cpu1_pingpong_ipc and rtos_wear_level_demo take the NO_NSC arm, so
     // the predicate is exercised across distinct app shapes rather than as a constant.
     var excluding: usize = 0;
     for (graph.cross_apps) |app| {
@@ -709,7 +709,7 @@ test {
     _ = @import("build_type_test.zig");
     _ = @import("command_surface_test.zig");
     _ = @import("app_shapes_test.zig");
-    _ = @import("cpu1_txm_hello_test.zig");
+    _ = @import("cpu1_mod_hello_test.zig");
     _ = @import("tcpip_host_test.zig");
     _ = @import("line_patch_test.zig");
     _ = @import("middleware_zig_test.zig");

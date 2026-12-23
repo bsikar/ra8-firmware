@@ -1,0 +1,4 @@
+.{
+    .name = "rtos_canfd_demo",
+    .description = "First-party Zig RTOS CANFD heartbeat / RX-logger demo for RA8D2",
+}

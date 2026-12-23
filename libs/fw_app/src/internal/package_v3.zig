@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Versioned `.ra8app` binary package format v3 (`RA8FW-1803`) with full
+//! Versioned `.fwapp` binary package format v3 (`RA8FW-1803`) with full
 //! backward-compatible parsing of legacy v1 (160B) and v2 (168B) containers.
 //!
-//! Format v3 extends `.ra8app` to a 224-byte naturally aligned `extern struct`
+//! Format v3 extends `.fwapp` to a 224-byte naturally aligned `extern struct`
 //! header carrying:
 //! - Semantic ABI major/minor floor (`abi_major`, `abi_minor`)
 //! - App semantic version (`app_version_major/minor/patch`) and package flags
@@ -22,7 +22,7 @@ const appimg = @import("appimg.zig");
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const Ed25519 = std.crypto.sign.Ed25519;
 
-/// 64-bit capability bitmask for `.ra8app` v3 packages.
+/// 64-bit capability bitmask for `.fwapp` v3 packages.
 /// Bits 0..3 match `appimg.Capability` (`display`, `storage`, `network`, `led`).
 pub const CapMask = struct {
     pub const none: u64 = 0x0000_0000_0000_0000;
@@ -57,7 +57,7 @@ pub const Flags = struct {
     pub const known: u16 = pic_code | xip_capable | debug_build;
 };
 
-/// Format constants for `.ra8app` v3.
+/// Format constants for `.fwapp` v3.
 pub const Format = struct {
     pub const magic: u32 = appimg.Format.magic;
     pub const version_v1: u32 = appimg.Format.version_v1;
@@ -85,7 +85,7 @@ pub const PlatformLimits = struct {
     host_abi_minor: u16 = Format.abi_minor_current,
 };
 
-/// On-disk wire header for `.ra8app` format revision 3 (224 bytes, zero padding).
+/// On-disk wire header for `.fwapp` format revision 3 (224 bytes, zero padding).
 pub const HeaderV3 = extern struct {
     magic: u32,
     format_version: u32,
@@ -143,7 +143,7 @@ comptime {
     std.debug.assert(@offsetOf(HeaderV3, "signature") == Format.signature_offset_v3);
 }
 
-/// Errors returned while parsing, packing, or verifying `.ra8app` packages.
+/// Errors returned while parsing, packing, or verifying `.fwapp` packages.
 pub const Error = error{
     ShortImage,
     InvalidMagic,
@@ -226,7 +226,7 @@ pub const VerifyFn = *const fn (
     public_key: *const [Format.pubkey_bytes]u8,
 ) bool;
 
-/// Policy and trust anchor for admitting a `.ra8app` package.
+/// Policy and trust anchor for admitting a `.fwapp` package.
 pub const AdmissionPolicy = struct {
     public_key: *const [Format.pubkey_bytes]u8,
     granted_caps: u64,
@@ -251,7 +251,7 @@ pub fn defaultEd25519Verify(
     return true;
 }
 
-/// Builder input for creating a v3 `.ra8app` image without heap allocation.
+/// Builder input for creating a v3 `.fwapp` image without heap allocation.
 pub const PackSpec = struct {
     abi_major: u16 = Format.abi_major_current,
     abi_minor: u16 = Format.abi_minor_current,
@@ -274,7 +274,7 @@ pub fn packedSize(code_len: usize, data_len: usize, has_icon: bool) usize {
     return Format.header_bytes_v3 + code_len + data_len + (if (has_icon) @as(usize, Format.icon_bytes) else 0);
 }
 
-/// Pack and deterministically Ed25519-sign a v3 `.ra8app` into `out_buf` (zero heap).
+/// Pack and deterministically Ed25519-sign a v3 `.fwapp` into `out_buf` (zero heap).
 pub fn packInto(
     out_buf: []u8,
     spec: PackSpec,
@@ -352,7 +352,7 @@ pub fn packInto(
     return out_buf[0..need];
 }
 
-/// Parse any `.ra8app` container (v1, v2, or v3) without verifying the Ed25519 signature.
+/// Parse any `.fwapp` container (v1, v2, or v3) without verifying the Ed25519 signature.
 pub fn parseWithLimits(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
     if (bytes.len < 8) return Error.ShortImage;
     const magic = std.mem.readInt(u32, bytes[0..4], .little);

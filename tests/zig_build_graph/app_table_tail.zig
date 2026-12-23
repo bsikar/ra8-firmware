@@ -32,8 +32,8 @@ pub const apps = [_]CrossApp{
         // RA8FW-624: two ThreadX workers keep distinct S0-S31 values live
         // across real M85 PendSV switches with lazy stacking on. Zig main
         // (its switch routine is module-level asm), ThreadX only.
-        .name = "threadx_fpu_context",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/threadx_fpu_context",
+        .name = "rtos_fpu_context",
+        .dir = "examples/ek_ra8d2/hil_needs_revalidation/rtos_fpu_context",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
@@ -143,8 +143,8 @@ pub const apps = [_]CrossApp{
     },
     .{
         // Two-project TrustZone ThreadX demo (Secure + Non-Secure ThreadX).
-        .name = "tz_threadx_demo",
-        .dir = "examples/ek_ra8d2/hw_pending/tz_threadx_demo",
+        .name = "tz_rtos_demo",
+        .dir = "examples/ek_ra8d2/hw_pending/tz_rtos_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
@@ -155,13 +155,13 @@ pub const apps = [_]CrossApp{
         .boot_profile = "ns_usb_handoff",
         .trust_zone = true,
         .nsc_srcs = &.{ "ra8_nsc_log.zig", "ra8_nsc_periph_init.zig" },
-        .cmse_implib = "tz_threadx_demo_cmse_import.o",
+        .cmse_implib = "tz_rtos_demo_cmse_import.o",
         .local = .{
             .defines = &.{"-DRA8_APP_UART_LOG"},
             .ns_memory_map = true,
         },
         .ns = .{
-            .name = "tz_threadx_demo_ns",
+            .name = "tz_rtos_demo_ns",
             .app_sources = &.{"src/ns_main.zig"},
             .private_sources = &.{},
             .vendored = &.{},
@@ -221,8 +221,8 @@ pub const apps = [_]CrossApp{
     },
     .{
         // ThreadX + fw_fs over LevelX OSPI flash wear-levelling.
-        .name = "threadx_fs_demo",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/threadx_fs_demo",
+        .name = "rtos_fs_demo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/rtos_fs_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"fw_fs"},
@@ -236,8 +236,8 @@ pub const apps = [_]CrossApp{
     },
     .{
         // ThreadX + LevelX OSPI wear-levelling demo excluding NSC veneers.
-        .name = "threadx_levelx_demo",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/threadx_levelx_demo",
+        .name = "rtos_wear_level_demo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/rtos_wear_level_demo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
@@ -249,8 +249,8 @@ pub const apps = [_]CrossApp{
     },
     .{
         // ThreadX + NetX Duo TCP echo demo over the on-chip Ethernet driver.
-        .name = "threadx_netx_tcp_echo",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo",
+        .name = "rtos_tcpip_tcp_echo",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},

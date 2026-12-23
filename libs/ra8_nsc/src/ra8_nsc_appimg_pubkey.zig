@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The secure-flash home of the pinned .ra8app verification key
+//! The secure-flash home of the pinned .fwapp verification key
 //! (RA8FW-291). Admission verifies under the key the `.ra8_nsc_appimg_pubkey`
 //! section of the Secure image's flash carries, so provisioning replaces the
 //! key by writing that section and never touches code; the key never leaves
 //! the Secure world, since admission reads it secure-side and hands only the
 //! pointer to the verify backend. The shipped default is the key
 //! libs/fw_app/tools/test_key.zig's seed derives, so images `zig build
-//! txm-hello-m33` signs keep passing until real provisioning lands. On-silicon
+//! mod-hello-m33` signs keep passing until real provisioning lands. On-silicon
 //! placement of the section inside the secure MRAM window is the
 //! hardware-gated three-case proof (RA8FW-1019's lane).
 

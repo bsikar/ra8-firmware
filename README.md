@@ -14,7 +14,7 @@ Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level H
 
 ## Shape of the system
 
-<img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable fw_rtos .ra8app modules above a resident base image, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the three apps/ source categories" width="100%">
+<img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable fw_rtos .fwapp modules above a resident base image, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the three apps/ source categories" width="100%">
 
 Three layers make up the pure-Zig repository: [`libs/`](libs/README.md) (`ra8_hal`, `fw_arch_armv8m`, `ra8_posix`, `ra8_*` chip/board drivers, `if*` portable seams, and portable `fw_*` subsystems) and the emulator form the reusable platform; [`examples/`](examples/README.md) holds per-library demos; and `apps/` holds standalone reference applications that never share code back into `libs/`. Alongside them sit `tests/` (host unit tests, never cross-compiled), [`tools/`](tools/README.md), `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and [`docs/`](docs/README.md).
 

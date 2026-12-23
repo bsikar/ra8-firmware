@@ -75,7 +75,6 @@ const skip_prefixes = [_][]const u8{
 };
 
 const fixture_test_prefixes = [_]struct { prefix: []const u8, tests: []const []const u8 }{
-    .{ .prefix = "apps/host/alphabet_soup/", .tests = &.{"test_alphabet_soup"} },
     .{ .prefix = "tools/mkbookimg/", .tests = &.{"test_ra8_mkbookimg_names"} },
 };
 

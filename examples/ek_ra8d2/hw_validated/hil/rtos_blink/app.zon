@@ -1,0 +1,4 @@
+.{
+    .name = "rtos_blink",
+    .description = "First-party Zig RTOS two-thread LED blink demo for RA8D2",
+}

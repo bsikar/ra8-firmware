@@ -12,7 +12,7 @@ const abi = @import("types.zig");
 /// The directory every module's files live under.
 pub const root = "/apps/";
 
-/// Longest app id the joined path has room for: the `.ra8app` header's field,
+/// Longest app id the joined path has room for: the `.fwapp` header's field,
 /// less its NUL.
 pub const app_id_max = 31;
 

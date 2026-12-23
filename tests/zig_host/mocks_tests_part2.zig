@@ -95,40 +95,40 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_ssie_audio_loop_test.zig",
     },
     .{
-        .name = "test_app_threadx_blink",
-        .root_source = "mocks/tests/app_threadx_blink_test.zig",
+        .name = "test_app_rtos_blink",
+        .root_source = "mocks/tests/app_rtos_blink_test.zig",
     },
     .{
-        .name = "test_app_threadx_canfd_demo",
-        .root_source = "mocks/tests/app_threadx_canfd_demo_test.zig",
+        .name = "test_app_rtos_canfd_demo",
+        .root_source = "mocks/tests/app_rtos_canfd_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_fs_demo",
-        .root_source = "mocks/tests/app_threadx_fs_demo_test.zig",
+        .name = "test_app_rtos_fs_demo",
+        .root_source = "mocks/tests/app_rtos_fs_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_fs_levelx_demo",
-        .root_source = "mocks/tests/app_threadx_fs_levelx_demo_test.zig",
+        .name = "test_app_rtos_fs_wear_level_demo",
+        .root_source = "mocks/tests/app_rtos_fs_wear_level_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_ipc_demo",
-        .root_source = "mocks/tests/app_threadx_ipc_demo_test.zig",
+        .name = "test_app_rtos_ipc_demo",
+        .root_source = "mocks/tests/app_rtos_ipc_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_levelx_demo",
-        .root_source = "mocks/tests/app_threadx_levelx_demo_test.zig",
+        .name = "test_app_rtos_wear_level_demo",
+        .root_source = "mocks/tests/app_rtos_wear_level_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_mpu_partition_demo",
-        .root_source = "mocks/tests/app_threadx_mpu_partition_demo_test.zig",
+        .name = "test_app_rtos_mpu_partition_demo",
+        .root_source = "mocks/tests/app_rtos_mpu_partition_demo_test.zig",
     },
     .{
-        .name = "test_app_threadx_netx_tcp_echo",
-        .root_source = "mocks/tests/app_threadx_netx_tcp_echo_test.zig",
+        .name = "test_app_rtos_tcpip_tcp_echo",
+        .root_source = "mocks/tests/app_rtos_tcpip_tcp_echo_test.zig",
     },
     .{
-        .name = "test_app_threadx_usbx_cdc_demo",
-        .root_source = "mocks/tests/app_threadx_usbx_cdc_demo_test.zig",
+        .name = "test_app_rtos_usb_cdc_demo",
+        .root_source = "mocks/tests/app_rtos_usb_cdc_demo_test.zig",
     },
     .{
         .name = "test_app_timer_capture_demo",

@@ -323,21 +323,21 @@ test "Sample App #3: Pomodoro timer ticks, phase transitions, LED alert, and sta
 
 test "Sample App #4: Hex Viewer loads sandboxed file, formats rows, scrolls, and inspects cursor" {
     g_sim.reset(sdk.apps.hex_viewer.manifest.app_id, sdk.apps.hex_viewer.manifest.capabilities);
-    const payload = "RA8A\x03\x00\x00\x00HelloSDK0123456789ABCDEF";
+    const payload = "FWAP\x03\x00\x00\x00HelloSDK0123456789ABCDEF";
     g_sim.seedFile("/apps/com.ra8.sdk.hexviewer/sample.bin", payload);
 
     var hv: sdk.apps.hex_viewer.HexViewer = .{ .visible_rows = 2 };
     const loaded = try hv.loadFile(SimHost, "sample.bin");
     try std.testing.expectEqual(payload.len, loaded);
 
-    // Inspect offset 0 -> 'R','A','8','A' little-endian = 0x41384152
+    // Inspect offset 0 -> 'F','W','A','P' little-endian = 0x50415746
     const c0 = hv.inspectCursor().?;
-    try std.testing.expectEqual(@as(u8, 'R'), c0.u8_val);
-    try std.testing.expectEqual(@as(?u32, 0x4138_4152), c0.u32_le);
+    try std.testing.expectEqual(@as(u8, 'F'), c0.u8_val);
+    try std.testing.expectEqual(@as(?u32, 0x5041_5746), c0.u32_le);
 
     var row_buf: [48]u8 = undefined;
     const row0 = hv.formatRow(0, &row_buf);
-    try std.testing.expect(std.mem.startsWith(u8, row0, "0000: 52 41 38 41 03 00 00 00 RA8A...."));
+    try std.testing.expect(std.mem.startsWith(u8, row0, "0000: 46 57 41 50 03 00 00 00 FWAP...."));
 
     // Swipe up scrolls down 1 row, swipe left advances cursor by 1 byte.
     g_sim.pushSwipe(100, 150, 100, 80); // swipe up -> top_row = 1

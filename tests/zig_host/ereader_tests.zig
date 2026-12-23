@@ -131,30 +131,30 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             mod.addImport("er_types", er_types_mod);
         }
         for (spec.zig_imports) |imp| {
-            const zmod = b.createModule(.{
+            const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
             });
-            if (imp.needs_er_types) zmod.addImport("er_types", er_types_mod);
-            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
-            mod.addImport(imp.name, zmod);
+            if (imp.needs_er_types) zig_mod.addImport("er_types", er_types_mod);
+            ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            mod.addImport(imp.name, zig_mod);
         }
 
         for (spec.extra_sources) |src| {
             if (std.mem.endsWith(u8, src, ".zig")) {
-                const zmod = b.createModule(.{
+                const zig_mod = b.createModule(.{
                     .root_source_file = repo.path(b, src),
                     .target = ctx.target,
                     .optimize = ctx.c_optimize,
                     .link_libc = true,
                 });
-                zmod.addImport("er_types", er_types_mod);
-                ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
+                zig_mod.addImport("er_types", er_types_mod);
+                ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
                 const zobj = b.addObject(.{
                     .name = b.fmt("ereader_zig_{s}", .{std.fs.path.stem(src)}),
-                    .root_module = zmod,
+                    .root_module = zig_mod,
                     .use_llvm = true,
                 });
                 mod.addObject(zobj);

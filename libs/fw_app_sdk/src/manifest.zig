@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Comptime `.ra8app` v3 manifest declaration helper for freestanding SDK apps
+//! Comptime `.fwapp` v3 manifest declaration helper for freestanding SDK apps
 //! (`RA8FW-1807`). Validates app identity, capabilities, and RAM/stack/flash
 //! caps at compile time.
 

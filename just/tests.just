@@ -24,7 +24,6 @@ default:
     @echo "  just tests::wireless       ESP32-C6 Wi-Fi, BLE, and Modem abstraction"
     @echo "  just tests::security       Security, Crypto, RSIP, and Key Vault"
     @echo "  just tests::net            Networking and Ethernet"
-    @echo "  just tests::alphabet_soup  Run the alphabet-soup test lane"
     @echo ""
     @echo "  just tests::shared         App-Level Shared Libraries (Portable)"
     @echo "  just tests::host           Standalone Desktop Applications"
@@ -75,12 +74,6 @@ security:
 
 net:
     bash scripts/builders/list_tests.sh net
-
-# --- Host App Tests ---
-
-# Build and run alphabet_soup unit tests
-alphabet_soup:
-    (cd apps/host/alphabet_soup && "${RA8_ZIG:-zig}" build test)
 
 shared:
     bash scripts/builders/list_tests.sh shared

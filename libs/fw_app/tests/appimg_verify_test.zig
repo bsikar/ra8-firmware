@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Admission tests for the `.ra8app` gate: the refusal order, the unsigned
+//! Admission tests for the `.fwapp` gate: the refusal order, the unsigned
 //! rule, and what the gate does with each backend verdict. The backend here
 //! is a spy, so every test can say whether the signature was spent at all.
 

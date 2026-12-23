@@ -3,7 +3,7 @@
 //!
 //! Deterministic unit tests for PMSAv8 MPU (`MAIR`/`RBAR`/`RLAR`) validation,
 //! capability grant isolation, W^X enforcement, confused-deputy syscall guards,
-//! TrustZone NS/S SAU boundaries, and the relocatable `ZMOD` module loader
+//! TrustZone NS/S SAU boundaries, and the relocatable `RMOD` module loader
 //! (`RA8FW-1620`).
 
 const std = @import("std");
@@ -277,7 +277,7 @@ fn buildTestModuleImage(buf: []u8, requested_caps: grant.Capabilities) []const u
     return buf[0..total_len];
 }
 
-test "relocatable ZMOD module loader relocates GOT, enforces CRC/TZ, and gates SVC syscalls" {
+test "relocatable RMOD module loader relocates GOT, enforces CRC/TZ, and gates SVC syscalls" {
     var k = TestKernel.init();
     const boundary = tz.TzBoundary.ekRa8d2Canonical();
     var mgr = TestModuleMgr.init(&k, boundary);

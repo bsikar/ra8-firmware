@@ -31,7 +31,7 @@ stays in one place.
   ESP32-C6 co-processor firmware (`coprocessor/esp32c6/pins.env`), and pinned
   host tools (`pyproject.toml` / `uv.lock`, `scripts/dev/uv_release.json`).
   See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and
-  [`docs/SOUP/`](docs/SOUP/).
+  [`docs/third_party/`](docs/third_party/).
 
 ## Quick Reference Commands
 

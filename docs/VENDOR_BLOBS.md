@@ -137,7 +137,7 @@ thing that cannot move underneath the provenance record.
   deleted it.
 - Every vendored file must appear verbatim. If a patch is required,
   write a separate integration shim and declare the deviation in the
-  component's `docs/SOUP/*.md`.
+  component's `docs/third_party/*.md`.
 - The software-backend code paths are the open-source baseline and are
   tested on the host. They are intentionally NOT a substitute for the
   real vendor implementation on production silicon.

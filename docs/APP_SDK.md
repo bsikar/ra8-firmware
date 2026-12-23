@@ -1,17 +1,17 @@
-# RA8 `.ra8app` SDK, Sandbox & Runtime Specification
+# RA8 `.fwapp` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.ra8app` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
+This document specifies the signed `.fwapp` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
 ## 1. End-to-End Lifecycle
 
-<img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .ra8app Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
+<img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .fwapp Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
 
 ```
 Zig App (libs/fw_app_sdk)
   -> Compile freestanding thumb-freestanding-eabihf (Cortex-M85, zero heap)
-  -> Pack & Ed25519-sign into .ra8app v3 (package_v3.packInto / ra8app_pack)
+  -> Pack & Ed25519-sign into .fwapp v3 (package_v3.packInto / fwapp_pack)
   -> Upload via USB MSC 512B sectors OR Wi-Fi HTTP POST /api/v1/apps/install
   -> DualSlotInstaller verifies header, caps, RAM/stack/flash budgets, SHA-256, Ed25519
   -> Writes INACTIVE flash bank (A or B), verifies readback SHA-256, flips ping-pong CRC32C journal
@@ -23,7 +23,7 @@ All runtime components are pure freestanding Zig with zero heap allocation, zero
 
 ---
 
-## 2. `.ra8app` Binary Package Format
+## 2. `.fwapp` Binary Package Format
 
 Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp icon) remain supported by `libs/fw_app/src/internal/appimg.zig` and are automatically normalized by `package_v3.parseWithLimits` / `package_v3.verify`.
 
@@ -31,7 +31,7 @@ Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp 
 
 | Offset | Size | Field | Validation Rule |
 |-------:|-----:|-------|-----------------|
-| `0x00` | 4 | `magic` | `0x52413841` (`"RA8A"`) |
+| `0x00` | 4 | `magic` | `0x46574150` (`"FWAP"`) |
 | `0x04` | 4 | `format_version` | `3` |
 | `0x08` | 2 | `abi_major` | `1 ..= host.abi_major` (current: `3`) |
 | `0x0A` | 2 | `abi_minor` | If `abi_major == host.abi_major`, `<= host.abi_minor` (current: `0`) |
@@ -61,7 +61,7 @@ Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp 
 3. **Unsigned rejection**: an all-zero 64-byte signature field fails with `Error.UnsignedImage` before consulting the crypto verifier.
 4. **Ed25519 verification**: verifies `signature` over the two non-contiguous runs `header[0..signature_offset]` and `payload` under the pinned 32-byte Ed25519 public key.
 
-Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. Legacy v1/v2 ThreadX module images can still be packed from the CLI using `ra8app_pack` (`libs/fw_app/tools/ra8app_pack.zig`).
+Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. Legacy v1/v2 RTOS module images can still be packed from the CLI using `fwapp_pack` (`libs/fw_app/tools/fwapp_pack.zig`).
 
 ---
 
@@ -105,7 +105,7 @@ Implemented in `libs/fw_app/src/internal/slot_installer.zig` over an abstract `S
 
 ### Flash Layout & Power-Fail Atomicity
 
-- Sectors `0` and `1` store ping-pong metadata journal copies (`meta_a`, `meta_b`) guarded by magic `0x5238534D` (`"R8SM"`), monotonic `generation`, and Castagnoli CRC32C.
+- Sectors `0` and `1` store ping-pong metadata journal copies (`meta_a`, `meta_b`) guarded by magic `0x4657534D` (`"FWSM"`), monotonic `generation`, and Castagnoli CRC32C.
 - Each installed app owns two equal-sized banks: **Bank A** and **Bank B**.
 - Upgrades erase and program only the **inactive** bank, verify full-image readback SHA-256, and then atomically commit the alternate metadata journal sector with `pending_confirm = 1`.
 - If power is lost mid-write to either the inactive bank or the new metadata sector, `recover()` discards the torn sector via CRC32C and boots the previous valid generation untouched.
@@ -114,7 +114,7 @@ Implemented in `libs/fw_app/src/internal/slot_installer.zig` over an abstract `S
 
 ### Upload Transports
 
-- **USB MSC Drop-In (`MscUploadSession`)**: ingests 512-byte sectors (or arbitrary chunks), inspects the `.ra8app` header as soon as the first 224 bytes arrive to reject bad magic or oversized payloads early, and commits into `DualSlotInstaller`.
+- **USB MSC Drop-In (`MscUploadSession`)**: ingests 512-byte sectors (or arbitrary chunks), inspects the `.fwapp` header as soon as the first 224 bytes arrive to reject bad magic or oversized payloads early, and commits into `DualSlotInstaller`.
 - **Wi-Fi HTTP Upload (`HttpUploadSession`)**: incremental, zero-heap HTTP/1.1 parser for `POST /api/v1/apps/install` supporting both `Content-Length` and `Transfer-Encoding: chunked` across arbitrary TCP segment splits, plus optional `X-RA8-Sha256` verification. Returns standard status codes (`200 OK`, `400 Bad Request`, `403 Forbidden` on bad signature/policy denial, `404 Not Found`, `405 Method Not Allowed`, `413 Payload Too Large`, `507 Insufficient Storage`).
 
 ---

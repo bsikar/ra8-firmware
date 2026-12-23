@@ -1,0 +1,5 @@
+.{
+    .name = "rtos_mpu_partition_demo",
+    .description = "First-party Zig RTOS MPU partition demo for RA8D2",
+    .libs = .{"ra8_mpu"},
+}

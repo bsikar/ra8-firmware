@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Sample `.ra8app` #4: Hex Viewer (`RA8FW-1807`).
+//! Sample `.fwapp` #4: Hex Viewer (`RA8FW-1807`).
 //! Freestanding, zero-heap sandboxed file inspector displaying offset,
 //! 8-byte hex rows, printable ASCII gutter, swipe/button scrolling, and
 //! a byte/u16/u32 little-endian cursor inspector.

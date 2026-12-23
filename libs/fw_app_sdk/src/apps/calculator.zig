@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Sample `.ra8app` #1: Calculator (`RA8FW-1807`).
+//! Sample `.fwapp` #1: Calculator (`RA8FW-1807`).
 //! Freestanding, zero-heap 4-function integer calculator with touch keypad,
 //! negation, backspace, clear, overflow protection, and divide-by-zero guard.
 

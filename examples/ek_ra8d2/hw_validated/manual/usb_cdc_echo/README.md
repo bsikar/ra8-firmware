@@ -14,7 +14,7 @@ packets on PIPE2 are drained with `ra8_usb_cdc_recv` and echoed back on PIPE1
 with `ra8_usb_cdc_send`, toggling LED1 per byte echoed.
 
 For the ThreadX + Eclipse USBX CDC ACM counterpart, see
-`threadx_usbx_cdc_demo`.
+`rtos_usb_cdc_demo`.
 
 It is manual because the bulk-echo verdict is at the other end of the cable:
 a PC has to open the enumerated serial port, type into it, and see the bytes

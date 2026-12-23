@@ -291,18 +291,18 @@ pub const Ra8Widget = extern struct {
     dirty: bool = false,
 };
 
-pub const Ra8AppVtable = extern struct {
-    init: ?*const fn (a: *Ra8App) callconv(.c) u32 = null,
-    on_enter: ?*const fn (a: *Ra8App) callconv(.c) void = null,
-    tick: ?*const fn (a: *Ra8App) callconv(.c) void = null,
-    render: ?*const fn (a: *const Ra8App) callconv(.c) void = null,
-    on_input: ?*const fn (a: *Ra8App, ev: *const Ra8WidgetEvent) callconv(.c) bool = null,
-    on_leave: ?*const fn (a: *Ra8App) callconv(.c) void = null,
-    deinit: ?*const fn (a: *Ra8App) callconv(.c) void = null,
+pub const FwAppVtable = extern struct {
+    init: ?*const fn (a: *FwApp) callconv(.c) u32 = null,
+    on_enter: ?*const fn (a: *FwApp) callconv(.c) void = null,
+    tick: ?*const fn (a: *FwApp) callconv(.c) void = null,
+    render: ?*const fn (a: *const FwApp) callconv(.c) void = null,
+    on_input: ?*const fn (a: *FwApp, ev: *const Ra8WidgetEvent) callconv(.c) bool = null,
+    on_leave: ?*const fn (a: *FwApp) callconv(.c) void = null,
+    deinit: ?*const fn (a: *FwApp) callconv(.c) void = null,
 };
 
-pub const Ra8App = extern struct {
-    vt: ?*const Ra8AppVtable = null,
+pub const FwApp = extern struct {
+    vt: ?*const FwAppVtable = null,
     ctx: ?*anyopaque = null,
     id: u16 = 0,
     name: ?[*:0]const u8 = null,
@@ -310,8 +310,8 @@ pub const Ra8App = extern struct {
     initialized: bool = false,
 };
 
-pub const Ra8AppRegistry = extern struct {
-    apps: ?[*]?*Ra8App = null,
+pub const FwAppRegistry = extern struct {
+    apps: ?[*]?*FwApp = null,
     cap: u16 = 0,
     count: u16 = 0,
     active: i16 = 0,
@@ -659,7 +659,7 @@ comptime {
     if (@sizeOf(ReflowGlyphAtlasStorage) != 32) @compileError("ReflowGlyphAtlasStorage size");
     if (@sizeOf(DisplayPolicy) != 6) @compileError("DisplayPolicy size");
     if (@sizeOf(DisplayPolicyDecision) != 2) @compileError("DisplayPolicyDecision size");
-    if (@sizeOf(Ra8App) != 20) @compileError("Ra8App size");
+    if (@sizeOf(FwApp) != 20) @compileError("FwApp size");
     if (@sizeOf(Ra8Widget) != 36) @compileError("Ra8Widget size");
     if (@sizeOf(Ra8Fuelgauge) != 20) @compileError("Ra8Fuelgauge size");
     if (@sizeOf(Ra8SdfontCfg) != 28) @compileError("Ra8SdfontCfg size");
@@ -796,20 +796,20 @@ pub inline fn fw_widget_render_dirty(widgets: [*]Ra8Widget, count: u16) u32 {
     return @intCast(f(widgets, count));
 }
 
-pub inline fn fw_app_registry_init(reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) u32 {
-    const f = @extern(*const fn (reg: *Ra8AppRegistry, storage: [*]?*Ra8App, cap: u16) callconv(.c) u16, .{ .name = "fw_app_registry_init" });
+pub inline fn fw_app_registry_init(reg: *FwAppRegistry, storage: [*]?*FwApp, cap: u16) u32 {
+    const f = @extern(*const fn (reg: *FwAppRegistry, storage: [*]?*FwApp, cap: u16) callconv(.c) u16, .{ .name = "fw_app_registry_init" });
     return @intCast(f(reg, storage, cap));
 }
-pub inline fn fw_app_register(reg: *Ra8AppRegistry, app: *Ra8App) u32 {
-    const f = @extern(*const fn (reg: *Ra8AppRegistry, app: *Ra8App) callconv(.c) u16, .{ .name = "fw_app_register" });
+pub inline fn fw_app_register(reg: *FwAppRegistry, app: *FwApp) u32 {
+    const f = @extern(*const fn (reg: *FwAppRegistry, app: *FwApp) callconv(.c) u16, .{ .name = "fw_app_register" });
     return @intCast(f(reg, app));
 }
-pub inline fn fw_app_launch(reg: *Ra8AppRegistry, id: u16) u32 {
-    const f = @extern(*const fn (reg: *Ra8AppRegistry, id: u16) callconv(.c) u16, .{ .name = "fw_app_launch" });
+pub inline fn fw_app_launch(reg: *FwAppRegistry, id: u16) u32 {
+    const f = @extern(*const fn (reg: *FwAppRegistry, id: u16) callconv(.c) u16, .{ .name = "fw_app_launch" });
     return @intCast(f(reg, id));
 }
-pub inline fn fw_app_render(reg: *Ra8AppRegistry) u32 {
-    const f = @extern(*const fn (reg: *Ra8AppRegistry) callconv(.c) u16, .{ .name = "fw_app_render" });
+pub inline fn fw_app_render(reg: *FwAppRegistry) u32 {
+    const f = @extern(*const fn (reg: *FwAppRegistry) callconv(.c) u16, .{ .name = "fw_app_render" });
     return @intCast(f(reg));
 }
 

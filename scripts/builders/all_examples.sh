@@ -162,7 +162,7 @@ mkdir -p "$LOG_DIR"
 # is wildly uneven -- the ~8 shared-archive-ineligible apps (TrustZone, RA8P1)
 # compile all ~180 library sources from source while an eligible app compiles
 # ~16 TUs -- and alphabetical order clusters related heavy apps together
-# (threadx_*, usb_*, npu_*). A contiguous split would hand one shard most of
+# (rtos_*, usb_*, npu_*). A contiguous split would hand one shard most of
 # the expensive apps; a stride interleaves them.
 #
 # The manifests written here are what the build-shard-union gate in ra8-ci

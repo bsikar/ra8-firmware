@@ -20,10 +20,10 @@ test "selectCrossApps returns all apps when unfiltered and narrows to one when f
     try std.testing.expectEqual(@as(usize, 1), single.len);
     try std.testing.expectEqualStrings("blink_hal", single[0].name);
 
-    const zig_only = cross_image.selectCrossApps(allocator, "txm_manager_m85").?;
+    const zig_only = cross_image.selectCrossApps(allocator, "mod_manager_m85").?;
     defer allocator.free(zig_only);
     try std.testing.expectEqual(@as(usize, 1), zig_only.len);
-    try std.testing.expectEqualStrings("txm_manager_m85", zig_only[0].name);
+    try std.testing.expectEqualStrings("mod_manager_m85", zig_only[0].name);
 
     try std.testing.expect(cross_image.selectCrossApps(allocator, "no_such_app") == null);
 }

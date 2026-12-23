@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Touch hit-testing and tap/swipe gesture recognizer for `.ra8app` SDK apps
+//! Touch hit-testing and tap/swipe gesture recognizer for `.fwapp` SDK apps
 //! (`RA8FW-1807`). Zero heap, freestanding Zig.
 
 const sys = @import("syscall.zig");

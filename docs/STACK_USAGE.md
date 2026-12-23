@@ -126,7 +126,7 @@ Behaviour:
 * **Soft violations in third-party SOUP** (`libs/third_party/`) --
   reported but ignored. They are the miniz deflate / zip helpers,
   invoked only from a worker thread that carries a generously-sized
-  stack. SOUP is qualified per `docs/SOUP/`.
+  stack. SOUP is qualified per `docs/third_party/`.
 * **Critical-module breaches** (`ra8_isr` / `ra8_check` / `ra8_err` /
   `ra8_mpu` / `ra8_cgc` / `ra8_pfs` > 256 bytes) -- HARD FAIL via the
   existing critical-path gate inside the script.

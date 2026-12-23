@@ -1,0 +1,4 @@
+.{
+    .name = "rtos_systick_retune",
+    .description = "First-party Zig RTOS SysTick retune-to-live-CPUCLK0 demo",
+}

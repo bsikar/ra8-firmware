@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `.ra8app` packer: lay out the header and the module payload, then sign
+//! The `.fwapp` packer: lay out the header and the module payload, then sign
 //! `head || tail` with Ed25519, the exact message `appimg_verify.signedMessage`
 //! names. Host side only: it allocates the file image, and the signing key
 //! never reaches the target.
@@ -121,7 +121,7 @@ pub fn assemble(
 /// Sign an assembled image in place over the runs the verifier reads.
 ///
 /// RFC 8032 deterministic Ed25519: one input and one key give one file, so a
-/// rebuilt `.ra8app` is byte-identical. The incremental signer is hedged with
+/// rebuilt `.fwapp` is byte-identical. The incremental signer is hedged with
 /// fresh randomness, so the two runs are joined into one scratch message.
 pub fn sign(allocator: std.mem.Allocator, bytes: []u8, key_pair: Ed25519.KeyPair) Error!void {
     const head = try appimg.parse(bytes);

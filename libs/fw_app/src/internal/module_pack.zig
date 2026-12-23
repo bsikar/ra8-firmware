@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! A ThreadX module binary into a signed `.ra8app`: the preamble supplies the
+//! A ThreadX module binary into a signed `.fwapp`: the preamble supplies the
 //! entry and the stack, the caller supplies the identity, and the whole binary
 //! is the code segment. The data segment is empty because a module's data is
 //! built in RAM at load, not carried in the file. This is the path the
-//! `ra8app_pack` tool runs.
+//! `fwapp_pack` tool runs.
 
 const std = @import("std");
 const pack = @import("appimg_pack.zig");

@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 > pure Zig built by `build.zig` (see
 > [`docs/adr/0023-first-party-zig-module-boundary.md`](docs/adr/0023-first-party-zig-module-boundary.md)
 > through [`docs/adr/0027-portable-libraries-fw-prefix.md`](docs/adr/0027-portable-libraries-fw-prefix.md)
-> and [`docs/SOUP/`](docs/SOUP/)), and portable libraries now carry the explicit
+> and [`docs/third_party/`](docs/third_party/)), and portable libraries now carry the explicit
 > `fw_` prefix enforced by `tools/check_portability.py`. The underlying
 > architectural principles -- logic versus mechanism, library over framework,
 > ports and adapters, and safety-driven ownership -- remain the design core.
@@ -49,7 +49,7 @@ Every package in the tree plays one of three roles:
    `libs/if_ra8_*`).** Code that programs *this* silicon's registers, boots
    *this* core, and binds chip peripherals onto neutral ports. This is the thin
    skin rewritten when changing chips.
-3. **External / SOUP boundary (`docs/SOUP/`, `coprocessor/`).** Historically a
+3. **External / SOUP boundary (`docs/third_party/`, `coprocessor/`).** Historically a
    vendored C layer, now reduced to strictly excluded off-MCU components
    (ESP32-C6 co-processor firmware and host-side Vela model compiler) with
    written qualification records.
@@ -135,7 +135,7 @@ In safety engineering (IEC 62304 / IEC 61508 / DO-178C), external code is
 minimized, pinned hermetically, and justified. This codebase owns its core
 firmware stacks end-to-end in first-party Zig and limits SOUP to explicitly
 excluded off-MCU tools and co-processor firmware documented in
-[`docs/SOUP/`](docs/SOUP/).
+[`docs/third_party/`](docs/third_party/).
 
 ### Ports and Adapters -- Hexagonal Architecture
 
@@ -222,5 +222,5 @@ role and an automated gate:
 | Mechanism, not policy | HAL drivers vs PAL seams vs application policy | Ring/world tags and injected PAL/port vtables |
 | Freestanding minimalism | Zero-heap pure-Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
 | Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citation policy ([`docs/CITATION_POLICY.md`](docs/CITATION_POLICY.md)) |
-| Own your core / bounded SOUP | First-party pure-Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/SOUP/`](docs/SOUP/) |
+| Own your core / bounded SOUP | First-party pure-Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/third_party/`](docs/third_party/) |
 | Ports and adapters | `libs/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |

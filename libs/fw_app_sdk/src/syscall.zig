@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Freestanding typed syscall client for `.ra8app` SDK apps (`RA8FW-1807`).
+//! Freestanding typed syscall client for `.fwapp` SDK apps (`RA8FW-1807`).
 //! Wraps both v1/v2 frozen syscalls (1..13) and v3 extended syscalls (14..25)
 //! over a single pluggable trap function so apps run identically on Cortex-M85
 //! (`SVC` / `_txm_module_application_request`) and in host test harnesses.

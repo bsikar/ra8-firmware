@@ -39,7 +39,7 @@ fn reset(caps: u32) void {
     live_caps = caps;
 }
 
-test "the API generation is the one the .ra8app header admits against" {
+test "the API generation is the one the .fwapp header admits against" {
     try std.testing.expectEqual(api.appimg.Format.api_version_current, abi.version);
     reset(Capability.none);
     try std.testing.expectEqual(abi.version, App.apiVersion());

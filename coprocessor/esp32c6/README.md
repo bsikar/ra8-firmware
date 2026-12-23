@@ -11,7 +11,7 @@ with no patches and no first-party components. The RA8-side host driver lives
 in the pinned `esp_hosted` package (`build.zig.zon`), `port/esp-hosted/` and
 `libs/fw_c6link/`.
 
-- SOUP qualification: [`../../docs/SOUP/esp-hosted.md`](../../docs/SOUP/esp-hosted.md)
+- SOUP qualification: [`../../docs/third_party/esp-hosted.md`](../../docs/third_party/esp-hosted.md)
 
 ## The pin map lives in `pins.env`, not here
 

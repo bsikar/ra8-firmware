@@ -3,7 +3,7 @@
 Maintained consumer for `libs/fw_cache_store`: the persistent
 key(CRC-32) -> blob cache had no application driving it on `dev`. Its only
 caller lived under `examples/ek_ra8d2/hil_needs_revalidation/`, and
-`threadx_levelx_demo` links the lib without ever calling it.
+`rtos_wear_level_demo` links the lib without ever calling it.
 
 This app deliberately covers the parts of the public surface that parked demo
 never touched, so it is a complement rather than a copy.

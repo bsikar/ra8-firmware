@@ -40,7 +40,7 @@ artifact, and only earns an entry here).
 | `NPU1` | `.npub` Ethos-U55 model container | `libs/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
 | `ROT1` | Root-of-trust signed-image trailer | `libs/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
 | `NSR1` | Non-Secure image RoT header | `libs/ra8_tz_secure_boot` | `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
-| `RA8A` | `.ra8app` signed RTOS module container | `libs/fw_app` | `libs/fw_app/tools/ra8app_pack.zig` | [`RA8A.md`](RA8A.md) |
+| `FWAP` | `.fwapp` signed RTOS module container | `libs/fw_app` | `libs/fw_app/tools/fwapp_pack.zig` | [`FWAP.md`](FWAP.md) |
 | `TRN1` | Per-chapter translation sidecar | `libs/fw_translate` | `libs/fw_translate` | [`TRN1.md`](TRN1.md) |
 | `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 | `RAD1` | Offline compressed prefix-trie dictionary (EN/JA) | `libs/fw_reader` | `libs/fw_reader/src/dict_builder.zig` | [`READER_FORMATS.md`](../READER_FORMATS.md) |

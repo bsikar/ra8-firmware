@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Typed sandboxed file persistence helper for `.ra8app` SDK apps (`RA8FW-1807`).
+//! Typed sandboxed file persistence helper for `.fwapp` SDK apps (`RA8FW-1807`).
 //! Wraps `fileOpen`/`fileRead`/`fileWrite`/`fileClose` with CRC32C-checked
 //! fixed-size record framing, zero heap allocation.
 

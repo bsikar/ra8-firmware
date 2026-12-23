@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Sample `.ra8app` #3: Pomodoro Timer (`RA8FW-1807`).
+//! Sample `.fwapp` #3: Pomodoro Timer (`RA8FW-1807`).
 //! Freestanding, zero-heap focus/break timer using monotonic `ticks()`
 //! (u32 wrap-safe), board LED phase alert (`Cap.led`), touch controls,
 //! progress bar, and sandboxed completed-session counter persistence.

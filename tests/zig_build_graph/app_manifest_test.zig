@@ -40,8 +40,8 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
         .zig_main = "src/main.zig",
         .txm_module = "hello",
         .txm_manager = true,
-        .ra8app_module = "setup",
-        .ra8app_modules = &.{ "a", "b" },
+        .fwapp_module = "setup",
+        .fwapp_modules = &.{ "a", "b" },
     };
 
     const rendered = try app_manifest.renderZon(alloc, full);

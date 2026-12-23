@@ -9,10 +9,7 @@ each category's `src/` directory and per app-local C test under
 tests, tests needing a special link or device gate, and C++ tests are instead
 defined in `tests/zig_host/*.zig`. The runner
 enforces a shrink-only floor of 691 registered tests so a moved directory
-cannot silently reduce the suite again. The Alphabet Soup `/proc/self/mem` and
-closed-stdout cases remain registered but disabled off Linux, preserving the
-cross-host inventory without claiming that those Linux-specific paths execute
-on macOS.
+cannot silently reduce the suite again.
 
 The `tests/` root contains `build.zig` and `build.zig.zon`. Every compiled
 test category uses the same layout: implementation and test translation units

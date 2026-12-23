@@ -56,15 +56,9 @@ EXCLUDED_PREFIXES = (
     "tools/vela/generated/",
 )
 
-# Prefixes excluded for SOME languages only. A vendored tree is SOUP for the
-# language whose sources it carries, but the build glue that compiles it is
-# ours and is linted like any other first-party listfile: port/threadx/ holds
-# vendored ThreadX C, and a CMakeLists.txt we wrote and hold to the cmake gate.
-# Excluding the directory wholesale -- which this module originally did -- would
-# have silently dropped that listfile out of the cmake scope.
-LANGUAGE_EXCLUDED_PREFIXES = {
-    "c": ("port/threadx/",),
-}
+# Prefixes excluded for SOME languages only (currently empty; retained as a
+# hook if a future vendored tree needs per-language exclusion).
+LANGUAGE_EXCLUDED_PREFIXES: dict[str, tuple[str, ...]] = {}
 
 # ---------------------------------------------------------------------------
 # BUILD OUTPUT -- the single definition, shared by every checker in this tree.
@@ -412,8 +406,7 @@ def first_party_paths(
     for the life of six checkers) is in scope the day it lands, with no
     allowlist to forget. The only subtractions are the named SOUP / generated /
     build-output exemptions this module already defines; with
-    ``respect_language_excludes`` also the per-language vendored trees
-    (``port/threadx/`` is C SOUP), which are not ours to police.
+    ``respect_language_excludes`` also any per-language excluded trees.
 
     Args:
         suffixes: Extensions to keep, e.g. ``(".c", ".h")``. Matched with
@@ -609,10 +602,6 @@ def selftest() -> int:
             (
                 not is_build_output("internal/build/helper.sh"),
                 "non-product build directory is not output",
-            ),
-            (
-                language_of("port/threadx/src/vendor.c", root) is None,
-                "language-specific vendored C is excluded",
             ),
             (
                 firmware_app_dirs(

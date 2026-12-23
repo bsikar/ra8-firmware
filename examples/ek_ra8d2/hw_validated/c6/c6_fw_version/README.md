@@ -58,5 +58,5 @@ which is what keeps the decode inside NASA Power of 10 Rule 3. Every unpacked
 message is freed on every path.
 
 The RA8-side host protocol codec is implemented in pure Zig under `libs/ra8_c6proto/`;
-see [`docs/SOUP/esp-hosted.md`](../../../../../docs/SOUP/esp-hosted.md) for the
+see [`docs/third_party/esp-hosted.md`](../../../../../docs/third_party/esp-hosted.md) for the
 ESP32-C6 co-processor firmware pin.

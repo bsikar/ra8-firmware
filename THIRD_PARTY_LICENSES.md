@@ -3,7 +3,7 @@
 This file is the aggregated attribution artifact for every third-party code
 and data component referenced by the `ra8-firmware` tree. It accompanies the
 CycloneDX 1.5 SBOM at [`docs/sbom/ra8-firmware.cdx.json`](docs/sbom/ra8-firmware.cdx.json)
-and the component qualification notes under [`docs/SOUP/`](docs/SOUP/).
+and the component qualification notes under [`docs/third_party/`](docs/third_party/).
 
 ---
 
@@ -45,9 +45,9 @@ The active tree is permissive-only (**MIT**, **Apache-2.0**, **OFL-1.1**,
   Text: [`libs/fw_fonts/DejaVu-LICENSE.txt`](libs/fw_fonts/DejaVu-LICENSE.txt).
 - **Espressif `esp-hosted-mcu`** -- Apache-2.0. Companion ESP32-C6 co-processor firmware
   (not linked into the RA8 image). Recipe in `coprocessor/esp32c6/`; notes in
-  [`docs/SOUP/esp-hosted.md`](docs/SOUP/esp-hosted.md).
+  [`docs/third_party/esp-hosted.md`](docs/third_party/esp-hosted.md).
 - **Arm Ethos-U Vela** -- Apache-2.0. Host-side offline model compiler (`pyproject.toml` / `uv.lock`).
-  Notes in [`docs/SOUP/vela.md`](docs/SOUP/vela.md).
+  Notes in [`docs/third_party/vela.md`](docs/third_party/vela.md).
 - **uv 0.12.5** -- `Apache-2.0 OR MIT`. Host environment tool (`scripts/dev/uv_release.json`).
 
 ---

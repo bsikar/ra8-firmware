@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ZMOD relocatable module header reader for `.ra8app` packing (`RA8FW-1621`).
-//! Reads the 48-byte `ZMOD` header produced by `zmod_pack` (`fw_rtos`).
+//! RMOD relocatable module header reader for `.fwapp` packing (`RA8FW-1621`).
+//! Reads the 48-byte `RMOD` header produced by `module_pack` (`fw_rtos`).
 
 const std = @import("std");
 
-/// ZMOD magic ID, ASCII "ZMOD".
-pub const id: u32 = 0x444F4D5A; // little-endian "ZMOD"
+/// RMOD magic ID, ASCII "RMOD".
+pub const id: u32 = 0x444F4D52; // little-endian "RMOD"
 
 pub const Header = struct {
     pub const bytes: usize = 48;
@@ -20,7 +20,7 @@ pub const Header = struct {
     pub const off_reloc_count: usize = 28;
 };
 
-/// Why a binary was not taken as a ZMOD module.
+/// Why a binary was not taken as a RMOD module.
 pub const Error = error{
     ShortImage,
     NotAModule,
@@ -39,7 +39,7 @@ fn readU32(bytes: []const u8, off: usize) u32 {
     return std.mem.readInt(u32, bytes[off..][0..4], .little);
 }
 
-/// Read and validate the 48-byte ZMOD header at the head of `bytes`.
+/// Read and validate the 48-byte RMOD header at the head of `bytes`.
 pub fn read(bytes: []const u8) Error!Module {
     if (bytes.len < Header.bytes) return Error.ShortImage;
     if (readU32(bytes, Header.off_magic) != id) return Error.NotAModule;

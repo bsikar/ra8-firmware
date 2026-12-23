@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `.ra8app` container format: the on-disk header, the proofs a candidate
+//! The `.fwapp` container format: the on-disk header, the proofs a candidate
 //! must pass, and the two byte runs a signature covers. The format and nothing
 //! more, so there is no allocation, no I/O and no cryptography here. The
 //! admission decision that spends a signature lives in `appimg_verify.zig`.
@@ -20,8 +20,8 @@ pub const Width = struct {
 
 /// Container magic, format revision and the loadable-size caps.
 pub const Format = struct {
-    /// ASCII "RA8A", the marker at the head of every `.ra8app` file.
-    pub const magic: u32 = 0x52413841;
+    /// ASCII "FWAP", the marker at the head of every `.fwapp` file.
+    pub const magic: u32 = 0x46574150;
     /// Legacy format revision without icon metadata (v1).
     pub const version_v1: u32 = 0x00000001;
     /// Format revision with icon metadata (v2).
@@ -64,7 +64,7 @@ pub const Error = error{
     ShortImage,
 };
 
-/// The `.ra8app` file header, in wire order and wire layout.
+/// The `.fwapp` file header, in wire order and wire layout.
 ///
 /// `extern` pins the C layout the on-disk format depends on: ten 32-bit
 /// words, the two fixed-width text fields, then the signature, with no
@@ -232,7 +232,7 @@ pub fn payloadSpan(header: Header, len: usize) Error!Span {
     };
 }
 
-/// Report the byte range the app icon occupies within the `.ra8app` file.
+/// Report the byte range the app icon occupies within the `.fwapp` file.
 pub fn iconSpan(header: Header, len: usize) Error!Span {
     if (header.icon_length == 0) {
         return .{ .offset = 0, .length = 0 };

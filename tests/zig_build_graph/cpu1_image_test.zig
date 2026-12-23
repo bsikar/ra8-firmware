@@ -162,7 +162,7 @@ fn has(items: []const []const u8, needle: []const u8) bool {
     return false;
 }
 
-const middleware_app = cpu1.App{ .name = "threadx_cpu1", .dir = "examples/ek_ra8d2/hw_pending/threadx_cpu1", .board = "libs/ra8_board_ek_ra8d2" };
+const middleware_app = cpu1.App{ .name = "rtos_cpu1", .dir = "examples/ek_ra8d2/hw_pending/rtos_cpu1", .board = "libs/ra8_board_ek_ra8d2" };
 
 test "a CPU1 image with no middleware keeps exactly its old flags and path" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -201,7 +201,7 @@ test "a Zig CPU1 entry is built for the M33 with the hard float ABI" {
     try std.testing.expect(q.cpu_features_add.isEnabled(@backingInt(std.Target.arm.Feature.fp_armv8d16sp)));
 }
 
-test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig CPU1 entries" {
+test "rtos_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig CPU1 entries" {
     // A null kernel is a bare-metal CPU1 half that owns its own vector table.
     const expected = [_]struct { app: []const u8, kernel: ?[]const u8 }{
         .{ .app = "cpu1_pingpong", .kernel = null },
@@ -209,14 +209,14 @@ test "threadx_cpu1, the bare CPU1 examples and the Module Manager apps are the Z
         .{ .app = "blink_m33", .kernel = null },
         .{ .app = "dualcore_mailbox", .kernel = null },
         .{ .app = "dualcore_background_m33", .kernel = null },
-        .{ .app = "threadx_cpu1", .kernel = null },
-        .{ .app = "txm_manager_cpu1", .kernel = null },
-        .{ .app = "txm_fault_cpu1", .kernel = null },
-        .{ .app = "txm_table_cpu1", .kernel = null },
+        .{ .app = "rtos_cpu1", .kernel = null },
+        .{ .app = "mod_manager_cpu1", .kernel = null },
+        .{ .app = "mod_fault_cpu1", .kernel = null },
+        .{ .app = "mod_table_cpu1", .kernel = null },
         .{ .app = "cpu1_pingpong_ra8p1", .kernel = null },
-        .{ .app = "txm_rpc_cpu1", .kernel = null },
-        .{ .app = "txm_reload_cpu1", .kernel = null },
-        .{ .app = "txm_dual_mailbox", .kernel = null },
+        .{ .app = "mod_rpc_cpu1", .kernel = null },
+        .{ .app = "mod_reload_cpu1", .kernel = null },
+        .{ .app = "mod_dual_mailbox", .kernel = null },
         .{ .app = "cpu1_routed_irq", .kernel = null },
         .{ .app = "rpc_ring_dualcore", .kernel = null },
         .{ .app = "ereader_m33", .kernel = null },
@@ -253,8 +253,8 @@ test "only the Module Manager images carry a packed module via the shared board 
         const image = app.cpu1 orelse continue;
         if (image.txm_module == null) continue;
         const module_apps = [_][]const u8{
-            "txm_manager_cpu1", "txm_fault_cpu1",   "txm_table_cpu1", "txm_rpc_cpu1",
-            "txm_reload_cpu1",  "txm_dual_mailbox",
+            "mod_manager_cpu1", "mod_fault_cpu1",   "mod_table_cpu1", "mod_rpc_cpu1",
+            "mod_reload_cpu1",  "mod_dual_mailbox",
         };
         var known = false;
         for (module_apps) |name| known = known or std.mem.eql(u8, app.name, name);

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_app_sdk`: freestanding Zig `.ra8app` SDK and four
+//! Build graph for `fw_app_sdk`: freestanding Zig `.fwapp` SDK and four
 //! sample apps (Calculator, 2048, Pomodoro, Hex Viewer).
 
 const std = @import("std");

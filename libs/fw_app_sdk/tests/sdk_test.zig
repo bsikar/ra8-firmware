@@ -10,7 +10,7 @@ const rt = @import("app_runtime");
 
 const Ed25519 = std.crypto.sign.Ed25519;
 
-test "manifest validates comptime and packs into a verifiable v3 .ra8app" {
+test "manifest validates comptime and packs into a verifiable v3 .fwapp" {
     const m = sdk.apps.calculator.manifest;
     const seed: [32]u8 = @splat(0x71);
     const kp = try Ed25519.KeyPair.generateDeterministic(seed);

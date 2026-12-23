@@ -258,7 +258,7 @@ test "request numbers, status words, and capability bits remain strictly append-
     try std.testing.expectEqual(@as(u64, api.abi.Capability.led), pkg.CapMask.led);
 }
 
-test "legacy v1 and v2 signed .ra8app containers admit cleanly on a v3 host" {
+test "legacy v1 and v2 signed .fwapp containers admit cleanly on a v3 host" {
     const seed: [32]u8 = @splat(0x19);
     const kp = try Ed25519.KeyPair.generateDeterministic(seed);
     const pubkey = kp.public_key.toBytes();
