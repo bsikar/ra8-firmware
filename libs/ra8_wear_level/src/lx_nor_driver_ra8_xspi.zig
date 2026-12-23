@@ -9,8 +9,8 @@ const ra8_hal = @import("ra8_hal");
 const soc = @import("ra8_regs");
 const lx_types = @import("lx_abi_types.zig");
 
-extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u32;
-extern fn ra8_board_xspi_pins_init() callconv(.c) u32;
+extern fn ra8_board_io_expander_set_octospi_active() callconv(.c) u16;
+extern fn ra8_board_xspi_pins_init() callconv(.c) u16;
 
 const tag: [*:0]const u8 = "LX_XSPI";
 

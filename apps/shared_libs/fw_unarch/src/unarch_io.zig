@@ -12,16 +12,13 @@
 
 const std = @import("std");
 
-/// unarch_io.h: `typedef struct { const uint8_t* base; size_t len; }
-/// unarch_mem_t;` -- the mirror is `extern` so the layout stays ABI-stable
-/// across the C and Zig builds.
+/// Flat-memory view descriptor (`extern` for stable C-ABI layout).
 pub const unarch_mem_t = extern struct {
     base: ?[*]const u8,
     len: usize,
 };
 
-/// unarch_io.h: `[[nodiscard]] size_t unarch_mem_read(void* ctx, uint64_t
-/// offset, void* buf, size_t len)` -- serves [offset, offset + len) clamped
+/// Serves `[offset, offset + len)` clamped
 /// to the view's bounds by plain copy; reads at or past the end return 0
 /// (EOF), as does a NULL context, view base, or destination.
 pub export fn unarch_mem_read(

@@ -1191,30 +1191,12 @@ pub const k_ra8_board_led_count: ra8_board_led_id_t = 3;
 pub const ra8_board_uart_sci_channel_t = u8;
 pub const k_ra8_board_uart_console_sci_channel: ra8_board_uart_sci_channel_t = 8;
 
-pub inline fn ra8_board_led_init(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_init" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_toggle(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_toggle" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_uart_console_init(baud: u32) ra8_err_t {
-    const f = @extern(*const fn (baud: u32) callconv(.c) u32, .{ .name = "ra8_board_uart_console_init" });
-    return @intCast(f(baud));
-}
-pub inline fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) ra8_err_t {
-    const f = @extern(*const fn (data: [*c]const u8, len: usize) callconv(.c) u32, .{ .name = "ra8_board_uart_console_write" });
-    return @intCast(f(data, len));
-}
-pub inline fn ra8_board_uart_console_flush() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_uart_console_flush" });
-    return @intCast(f());
-}
-pub inline fn ra8_board_ethernet_init() ra8_err_t {
-    const f = @extern(*const fn () callconv(.c) u32, .{ .name = "ra8_board_ethernet_init" });
-    return @intCast(f());
-}
+pub extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_write(data: [*c]const u8, len: usize) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_uart_console_flush() callconv(.c) ra8_err_t;
+pub extern fn ra8_board_ethernet_init() callconv(.c) ra8_err_t;
 
 pub const ra8_psel_t = u8;
 pub const k_ra8_psel_gpio: ra8_psel_t = 0x00;

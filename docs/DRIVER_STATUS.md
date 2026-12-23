@@ -59,7 +59,7 @@ Where each column comes from:
 | `ra8_dmac` | 3 | 19 | 8 | 3 |
 | `ra8_doc` | 3 | 5 | 3 | 1 |
 | `ra8_dotf` | 18 | 42 | 49 | 79 |
-| `ra8_drw` | 10 | 63 | 7 | 5 |
+| `ra8_drw` | 10 | 64 | 7 | 5 |
 | `ra8_dtc` | 4 | 25 | 1 | 3 |
 | `ra8_dual_core` | 2 | 10 | 4 | 10 |
 | `ra8_elc` | 3 | 6 | 2 | 4 |
@@ -103,7 +103,7 @@ Where each column comes from:
 | `ra8_reset` | 3 | 15 | 6 | 4 |
 | `ra8_rmac` | 9 | 41 | 11 | 0 |
 | `ra8_rsip` | 20 | 99 | 14 | 5 |
-| `ra8_rtc` | 9 | 21 | 3 | 6 |
+| `ra8_rtc` | 9 | 22 | 3 | 6 |
 | `ra8_sau` | 3 | 8 | 5 | 2 |
 | `ra8_sci` | 13 | 60 | 19 | 28 |
 | `ra8_sdcard` | 2 | 8 | 9 | 5 |

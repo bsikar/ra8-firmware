@@ -350,30 +350,12 @@ pub const ra8_board_sw_state_t = u8;
 pub const k_ra8_board_sw_released: ra8_board_sw_state_t = 0;
 pub const k_ra8_board_sw_pressed: ra8_board_sw_state_t = 1;
 
-pub inline fn ra8_board_led_init(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_init" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_on(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_on" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_off(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_off" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_led_toggle(led: ra8_board_led_id_t) ra8_err_t {
-    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_toggle" });
-    return @intCast(f(led));
-}
-pub inline fn ra8_board_sw_init(sw: ra8_board_sw_id_t) ra8_err_t {
-    const f = @extern(*const fn (sw: ra8_board_sw_id_t) callconv(.c) u32, .{ .name = "ra8_board_sw_init" });
-    return @intCast(f(sw));
-}
-pub inline fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) ra8_err_t {
-    const f = @extern(*const fn (sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) callconv(.c) u32, .{ .name = "ra8_board_sw_read" });
-    return @intCast(f(sw, out_pressed));
-}
+pub extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_on(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_off(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_sw_init(sw: ra8_board_sw_id_t) callconv(.c) ra8_err_t;
+pub extern fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) callconv(.c) ra8_err_t;
 
 // ---- ra8_canfd.h -----------------------------------------------------------
 pub const ra8_canfd_frame_t = extern struct {
