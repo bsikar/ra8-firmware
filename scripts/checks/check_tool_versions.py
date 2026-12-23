@@ -18,28 +18,26 @@ missing.
 
 Single source of truth
 -----------------------
-The pinned versions are not restated here. Native toolchain pins are parsed
-from ``.devcontainer/Dockerfile``; Python tool pins come from the exact direct
-dependencies in ``pyproject.toml`` and their transitive closure is committed in
-``uv.lock``. Reading each owning source keeps native and container checks equal.
+The pinned versions are not restated here. Native host toolchain pins and
+per-architecture SHA-256 digests are read from ``ci/toolchain.json``; Python
+tool pins come from the exact direct dependencies in ``pyproject.toml`` and
+their transitive closure is committed in ``uv.lock``.
 
 Comparison modes
 ----------------
-* ``exact``     -- version string must equal the pin (just, ruff, shellcheck, shfmt,
-                   yamllint, hadolint).
-                   These are the tools whose findings drift with the
-                   exact version.
-* ``major``     -- major must equal the pin (clang-format-22,
-                   gcc-14). The clang family and the gcc-14 host-tool arm
-                   are pinned by major on purpose; the tree is
-                   formatted/linted/built to that major and the binary carries
-                   it in its name.
+* ``exact``     -- version string must equal the pin (zig, just, ruff,
+                   shellcheck, shfmt, yamllint). These are the tools whose
+                   behavior or findings drift with the exact version.
+* ``major``     -- major must equal the pin (reserved for major-pinned tool
+                   families).
+
 Non-vacuity
 -----------
 ``--selftest`` builds fake tools that report chosen versions, then asserts the
 comparator returns the right verdict for a match AND a mismatch in every mode,
-plus a missing tool. Sabotaging the comparator (making it always pass) turns
-the selftest red instead of letting a broken check report success forever.
+plus a missing tool and malformed manifest fixtures. Sabotaging the comparator
+(making it always pass) turns the selftest red instead of letting a broken
+check report success forever.
 
 Run::
 
@@ -55,6 +53,7 @@ the wrong version, 2 when the pin source itself cannot be read.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -62,12 +61,11 @@ import subprocess
 import sys
 import tempfile
 import tomllib
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DOCKERFILE = REPO_ROOT / ".devcontainer" / "Dockerfile"
+TOOLCHAIN_MANIFEST = REPO_ROOT / "ci" / "toolchain.json"
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 
 EXIT_OK = 0
@@ -80,10 +78,13 @@ FAKE_TOOL_MODE = 0o755
 MODE_EXACT = "exact"
 MODE_MAJOR = "major"
 
+TOOLCHAIN_SCHEMA_VERSION = 1
+REQUIRED_ARCHES = ("x86_64", "aarch64")
+
 # First dotted-number token (requires at least one dot, so a "2013-2023"
 # copyright range in a --version banner is never mistaken for the version).
 _VERSION_RE = re.compile(r"\d+(?:\.\d+)+")
-_ARG_RE = re.compile(r"^\s*ARG\s+([A-Z0-9_]+)=(\S+)", re.MULTILINE)
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,7 @@ class ToolSpec:
     """One pinned tool: how to resolve it, run it, and judge its version.
 
     Attributes:
-        binary: Executable resolved on PATH (e.g. "ruff", "clang-tidy-18").
+        binary: Executable resolved on PATH (e.g. "ruff", "zig").
         expected: The pinned version, or the pinned major for major mode.
         mode: Comparison mode (MODE_EXACT / MODE_MAJOR).
         source: Human-readable origin of the pin, shown in failure messages.
@@ -105,110 +106,100 @@ class ToolSpec:
     version_args: tuple[str, ...] = ("--version",)
 
 
-def _read_dockerfile() -> str:
-    """Return the devcontainer Dockerfile text, the pinned-version source.
+def _read_toolchain_manifest(path: Path = TOOLCHAIN_MANIFEST) -> dict[str, object]:
+    """Read and validate the schema_version 1 toolchain pin manifest.
+
+    Args:
+        path: Path to ``ci/toolchain.json``.
 
     Returns:
-        The full Dockerfile contents.
+        Mapping of tool name to its raw manifest entry.
 
     Raises:
-        FileNotFoundError: When the pinned-version source of truth is absent.
+        FileNotFoundError: When the toolchain manifest is absent.
+        ValueError: When the manifest JSON or top-level schema is invalid.
     """
-    if not DOCKERFILE.is_file():
-        message = f"pinned-version source of truth missing: {DOCKERFILE}"
+    if not path.is_file():
+        message = f"pinned-version source of truth missing: {path}"
         raise FileNotFoundError(message)
-    return DOCKERFILE.read_text(encoding="utf-8")
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        message = f"invalid JSON in {path}: {exc}"
+        raise ValueError(message) from exc
+    if not isinstance(document, dict):
+        message = f"{path} must contain a JSON object"
+        raise TypeError(message)
+    schema_version = document.get("schema_version")
+    if schema_version != TOOLCHAIN_SCHEMA_VERSION or isinstance(schema_version, bool):
+        message = (
+            f"{path} schema_version must be {TOOLCHAIN_SCHEMA_VERSION}, found {schema_version!r}"
+        )
+        raise ValueError(message)
+    tools = document.get("tools")
+    if not isinstance(tools, dict):
+        message = f"{path} must contain a 'tools' object"
+        raise TypeError(message)
+    return tools
 
 
-def _dockerfile_args(text: str) -> dict[str, str]:
-    """Parse every ``ARG NAME=value`` pin out of Dockerfile `text`.
+def _toolchain_version(tools: dict[str, object], key: str) -> str:
+    """Return the validated pinned version for `key` from `tools`.
 
     Args:
-        text: The Dockerfile contents.
+        tools: The ``tools`` mapping loaded from ``ci/toolchain.json``.
+        key: Tool key inside ``tools`` (e.g. ``"zig"``, ``"just"``).
 
     Returns:
-        Mapping of ARG name to its pinned value.
-    """
-    return {match.group(1): match.group(2) for match in _ARG_RE.finditer(text)}
-
-
-def _arg(args: dict[str, str], key: str) -> str:
-    """Return the pinned value for `key`, failing loudly when it is gone.
-
-    Args:
-        args: Parsed Dockerfile ARG map.
-        key: The ARG name that must exist.
-
-    Returns:
-        The pinned value.
+        The pinned version string.
 
     Raises:
-        ValueError: When the pin is absent from the Dockerfile.
+        ValueError: When `key` is absent or its version/sha256 entries are malformed.
     """
-    if key not in args:
-        message = f"Dockerfile no longer pins {key}; update {Path(__file__).name}"
+    entry = tools.get(key)
+    if not isinstance(entry, dict):
+        message = f"ci/toolchain.json no longer pins {key}; update {Path(__file__).name}"
+        raise TypeError(message)
+    version = entry.get("version")
+    if not isinstance(version, str) or not _VERSION_RE.fullmatch(version):
+        message = f"ci/toolchain.json tool {key!r} has invalid version {version!r}"
         raise ValueError(message)
-    return args[key]
+    digests = entry.get("sha256")
+    if not isinstance(digests, dict):
+        message = f"ci/toolchain.json tool {key!r} is missing 'sha256' object"
+        raise TypeError(message)
+    for arch in REQUIRED_ARCHES:
+        digest = digests.get(arch)
+        if not isinstance(digest, str) or not _SHA256_RE.fullmatch(digest):
+            message = f"ci/toolchain.json tool {key!r} has invalid sha256[{arch!r}]"
+            raise ValueError(message)
+    return version
 
 
-def _pkg_major(text: str, needle: str, label: str) -> str:
-    """Return the pinned major from a ``needle-NN`` package/binary token.
-
-    Used for the compiler families whose pin is carried in the package name
-    rather than an exact ARG: the clang-18 family and the gcc-14 arm.
-
-    Args:
-        text: The Dockerfile contents.
-        needle: Package/binary stem preceding the major (e.g. "clang-format").
-        label: Human label used in the error message.
-
-    Returns:
-        The major version, as text.
-
-    Raises:
-        ValueError: When no ``needle-NN`` token is present.
-    """
-    match = re.search(rf"{re.escape(needle)}-(\d+)", text)
-    if match is None:
-        message = f"no pinned {label} major ({needle}-NN) in {DOCKERFILE}"
-        raise ValueError(message)
-    return match.group(1)
-
-
-def _upstream(value: str) -> str:
-    """Strip an apt/Debian revision suffix, keeping the upstream version.
-
-    Args:
-        value: An apt version such as "2.13.0-2ubuntu3" or "7.0-1".
-
-    Returns:
-        The upstream portion before the final Debian-revision hyphen.
-    """
-    return value.rsplit("-", 1)[0] if "-" in value else value
-
-
-def _spec(
-    args: dict[str, str],
+def _toolchain_spec(
+    tools: dict[str, object],
     binary: str,
     key: str,
-    mode: str,
-    transform: Callable[[str], str] | None = None,
+    version_args: tuple[str, ...] = ("--version",),
 ) -> ToolSpec:
-    """Build a ToolSpec whose pin comes from Dockerfile ARG `key`.
+    """Build an exact ToolSpec sourced from ``ci/toolchain.json``.
 
     Args:
-        args: Parsed Dockerfile ARG map.
-        binary: Executable name to resolve on PATH.
-        key: The ARG whose value is the pin.
-        mode: Comparison mode (one of the MODE_* constants).
-        transform: Optional post-processor applied to the raw ARG value.
+        tools: Parsed ``tools`` map from ``ci/toolchain.json``.
+        binary: Executable name resolved on PATH.
+        key: Tool key inside ``ci/toolchain.json``.
+        version_args: Argument vector that makes the binary print its version.
 
     Returns:
         The assembled ToolSpec.
     """
-    raw = _arg(args, key)
-    value = transform(raw) if transform is not None else raw
-    return ToolSpec(binary, value, mode, f"ARG {key}")
+    return ToolSpec(
+        binary,
+        _toolchain_version(tools, key),
+        MODE_EXACT,
+        f"ci/toolchain.json:{key}",
+        version_args,
+    )
 
 
 def _literal_shell_assignment(script: str, variable: str) -> str:
@@ -269,37 +260,24 @@ def _python_spec(binary: str, package: str) -> ToolSpec:
 
 
 def build_specs() -> list[ToolSpec]:
-    """Assemble the pinned-tool registry from the Dockerfile source of truth.
+    """Assemble the pinned-tool registry from ci/toolchain.json and pyproject.toml.
 
     Returns:
         Every pinned tool the CI gates resolve, each with its comparison rule.
 
     Raises:
-        FileNotFoundError: When the Dockerfile is missing.
-        ValueError: When a pin the registry needs is absent.
+        FileNotFoundError: When ci/toolchain.json or pyproject.toml is missing.
+        ValueError: When a pin the registry needs is absent or malformed.
     """
-    text = _read_dockerfile()
-    args = _dockerfile_args(text)
-    gc = _pkg_major(text, "gcc", "gcc")
+    tools = _read_toolchain_manifest()
     return [
-        _spec(args, "just", "JUST_VERSION", MODE_EXACT),
+        _toolchain_spec(tools, "just", "just"),
         _python_spec("ruff", "ruff"),
-        _spec(args, "shellcheck", "SHELLCHECK_VERSION", MODE_EXACT),
-        _spec(args, "shfmt", "SHFMT_VERSION", MODE_EXACT),
+        _toolchain_spec(tools, "shellcheck", "shellcheck"),
+        _toolchain_spec(tools, "shfmt", "shfmt"),
         _python_spec("yamllint", "yamllint"),
-        _spec(args, "hadolint", "HADOLINT_VERSION", MODE_EXACT),
         # `zig --version` is not a thing: the toolchain spells it `zig version`.
-        ToolSpec("zig", _arg(args, "ZIG_VERSION"), MODE_EXACT, "ARG ZIG_VERSION", ("version",)),
-        # gcc-14 is the second host-tool compiler arm; the tools-build
-        # gate resolves it by exact binary name, so pin its major like clang's.
-        # `gcc-14 --version` prints a dotted "14.2.0"; `-dumpversion` prints a
-        # bare "14" the dotted-token parser would reject, so keep the default.
-        ToolSpec(f"gcc-{gc}", gc, MODE_MAJOR, f"gcc-{gc}"),
-        # g++-14 is gcc-14's C++ half. The host-test and coverage builds
-        # enable_language(CXX), and the gcc-first selector picks gcc-14; a
-        # gcc-14 without g++-14 sank the coverage gate for hours. Pin the pair
-        # so every environment (devcontainer, runner pod, bare-metal) has both.
-        ToolSpec(f"g++-{gc}", gc, MODE_MAJOR, f"g++-{gc}"),
+        _toolchain_spec(tools, "zig", "zig", ("version",)),
     ]
 
 
@@ -506,8 +484,8 @@ def _selftest_cases() -> list[tuple[ToolSpec, bool]]:
         (ToolSpec("ra8_fake_exact", "9.9.9", MODE_EXACT, "selftest"), False),
         (ToolSpec("ra8_fake_major18", "18", MODE_MAJOR, "selftest"), True),
         (ToolSpec("ra8_fake_major19", "18", MODE_MAJOR, "selftest"), False),
-        (ToolSpec("ra8_fake_zig_match", "0.14.1", MODE_EXACT, "selftest", ("version",)), True),
-        (ToolSpec("ra8_fake_zig_mismatch", "0.14.1", MODE_EXACT, "selftest", ("version",)), False),
+        (ToolSpec("ra8_fake_zig_match", "0.17.0", MODE_EXACT, "selftest", ("version",)), True),
+        (ToolSpec("ra8_fake_zig_mismatch", "0.17.0", MODE_EXACT, "selftest", ("version",)), False),
         (ToolSpec("ra8_fake_absent", "1.0.0", MODE_EXACT, "selftest"), False),
     ]
 
@@ -525,8 +503,8 @@ def _run_selftest_cases() -> list[str]:
         _write_fake(tmp_dir, "ra8_fake_exact", "faketool 1.2.3")
         _write_fake(tmp_dir, "ra8_fake_major18", "Ubuntu LLVM version 18.1.8")
         _write_fake(tmp_dir, "ra8_fake_major19", "Ubuntu LLVM version 19.1.0")
-        _write_fake(tmp_dir, "ra8_fake_zig_match", "0.14.1")
-        _write_fake(tmp_dir, "ra8_fake_zig_mismatch", "0.13.0")
+        _write_fake(tmp_dir, "ra8_fake_zig_match", "0.17.0")
+        _write_fake(tmp_dir, "ra8_fake_zig_mismatch", "0.16.0")
         os.environ["PATH"] = f"{tmp_dir}{os.pathsep}{saved_path}"
         try:
             for spec, want_pass in _selftest_cases():
@@ -537,6 +515,73 @@ def _run_selftest_cases() -> list[str]:
                     failures.append(f"  {detail}")
         finally:
             os.environ["PATH"] = saved_path
+    return failures
+
+
+def _toolchain_manifest_failures() -> list[str]:
+    """Prove ci/toolchain.json parsing accepts valid pins and rejects drift."""
+    failures: list[str] = []
+    try:
+        specs = build_specs()
+    except (FileNotFoundError, TypeError, ValueError) as exc:
+        failures.append(f"  repo toolchain manifest failed to load: {exc}")
+    else:
+        names = {spec.binary for spec in specs}
+        expected_names = {"just", "ruff", "shellcheck", "shfmt", "yamllint", "zig"}
+        if names != expected_names:
+            failures.append(
+                f"  repo specs mismatch: got {sorted(names)}, want {sorted(expected_names)}"
+            )
+
+    good_sha = "a" * 64
+    good_digests = {"x86_64": good_sha, "aarch64": good_sha}
+    fixtures: dict[str, tuple[object, bool]] = {
+        "valid": (
+            {"schema_version": 1, "tools": {"zig": {"version": "0.17.0", "sha256": good_digests}}},
+            True,
+        ),
+        "bad-schema": (
+            {"schema_version": 2, "tools": {"zig": {"version": "0.17.0", "sha256": good_digests}}},
+            False,
+        ),
+        "missing-tool": ({"schema_version": 1, "tools": {}}, False),
+        "bad-version": (
+            {"schema_version": 1, "tools": {"zig": {"version": "latest", "sha256": good_digests}}},
+            False,
+        ),
+        "bad-sha256": (
+            {
+                "schema_version": 1,
+                "tools": {
+                    "zig": {
+                        "version": "0.17.0",
+                        "sha256": {"x86_64": "not-a-sha", "aarch64": good_sha},
+                    }
+                },
+            },
+            False,
+        ),
+        "missing-arch": (
+            {
+                "schema_version": 1,
+                "tools": {"zig": {"version": "0.17.0", "sha256": {"x86_64": good_sha}}},
+            },
+            False,
+        ),
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        fixture = Path(tmp) / "toolchain.json"
+        for label, (payload, should_pass) in fixtures.items():
+            fixture.write_text(json.dumps(payload), encoding="utf-8")
+            try:
+                tools = _read_toolchain_manifest(fixture)
+                version = _toolchain_version(tools, "zig")
+            except (FileNotFoundError, TypeError, ValueError):
+                passed = False
+            else:
+                passed = version == "0.17.0"
+            if passed != should_pass:
+                failures.append(f"  toolchain manifest fixture {label!r} judged {passed}")
     return failures
 
 
@@ -626,22 +671,17 @@ def _family_binary_failures() -> list[str]:
     return failures
 
 
-def _active_lines(text: str) -> list[str]:
-    """Return stripped non-comment lines from a shell-like consumer file."""
-    return [line.strip() for line in text.splitlines() if not line.lstrip().startswith("#")]
-
-
 def selftest() -> int:
     """Prove the version comparator fires in both directions for every mode.
 
     Returns:
         EXIT_OK when every crafted case (match and mismatch in each mode, plus a
-        missing tool) yields the expected verdict, and the one
-        architecture-conditional spec is present exactly where it belongs;
-        EXIT_FAIL otherwise.
+        missing tool and toolchain manifest validation) yields the expected
+        verdict; EXIT_FAIL otherwise.
     """
     failures = (
         _run_selftest_cases()
+        + _toolchain_manifest_failures()
         + _python_pin_failures()
         + _shell_assignment_failures()
         + _family_binary_failures()
@@ -692,7 +732,7 @@ def main(argv: list[str]) -> int:
             print(_family_binary(args.print_binary, specs))
             return EXIT_OK
         chosen = specs if (args.all or not args.names) else _select_specs(args.names, specs)
-    except (FileNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, TypeError, ValueError) as exc:
         sys.stderr.write(f"check_tool_versions.py: FATAL -- {exc}\n")
         return EXIT_CONFIG
     return _run_checks(chosen)

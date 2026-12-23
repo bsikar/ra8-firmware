@@ -6,7 +6,7 @@
 # scripts/builders/find_tools.sh -- locate tools the scripts/emu gates need
 # when they are not on the system PATH.
 #
-# The CI runner and the devcontainer provision zig and just/ninja on the system
+# The CI runner provisions zig and just on the system
 # PATH (docs/TOOLCHAIN.md). On a developer box, zig distributions unpack
 # wherever they were downloaded, and just/ninja binaries land in
 # ~/.local/bin (the standard user-install prefix, which non-login shells do not

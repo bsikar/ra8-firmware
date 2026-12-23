@@ -11,12 +11,12 @@ fails in CI.
 
 | Environment | Role | Can do | Cannot do |
 |-------------|------|--------|-----------|
-| **Mac** (Apple Silicon) | ARM cross-builds, authoring, container builds | `zig`, `git`, `.devcontainer/` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
+| **Mac** (Apple Silicon) | ARM cross-builds, authoring | `zig`, `git`, `just` | Low-address host unit tests require Linux (`mmap MAP_FIXED <4 GiB`) |
 | **Linux host** | Host unit tests, static checks, ARM cross-builds | Full host + cross toolchain | -- |
-| **CI** (`.github/workflows/`) | Push/PR verification | Pinned toolchain container | -- |
+| **CI** (`.github/workflows/`) | Push/PR verification | Pinned runner toolchain (`ci/toolchain.json`) | -- |
 | **HIL rig** (Linux + J-Link) | Live silicon validation (EK-RA8D2, FPB-RA8E1, FPB-RA4T1) | Oracle for cache/power/TZ/timing | -- |
 
-**Golden rule:** use `.devcontainer/` on Mac, native gates on Linux, silicon
+**Golden rule:** use ARM cross-builds on Mac, native gates on Linux, silicon
 validation on the HIL rig, and treat **CI as the arbiter**.
 
 HIL-facing shell entrypoints intentionally use `/bin/bash -p` so cross-SSH and
@@ -33,17 +33,16 @@ for first-time clone steps.
 ## 2. Pinned Version Matrix
 
 CI is the version authority; `scripts/checks/check_tool_versions.py` enforces
-parity against `.devcontainer/Dockerfile` ARGs and `pyproject.toml`/`uv.lock`.
+parity against `ci/toolchain.json` and `pyproject.toml`/`uv.lock`.
 
 | Tool | Target (CI) | Pin authority |
 |------|-------------|---------------|
-| `zig` (`zig build`, `zig fmt`, `ld.lld`) | **0.17.0** | `ZIG_VERSION` in `.devcontainer/Dockerfile` |
-| `just` | **1.58.0** | `JUST_VERSION` in `.devcontainer/Dockerfile` |
+| `zig` (`zig build`, `zig fmt`, `ld.lld`) | **0.17.0** | `ci/toolchain.json` (version + sha256) |
+| `just` | **1.58.0** | `ci/toolchain.json` (version + sha256) |
 | `ruff` | **0.16.10** | `pyproject.toml` / `uv.lock` |
-| `shfmt` | **3.13.1** | `.devcontainer/Dockerfile` (version + sha256) |
-| `shellcheck` | **0.11.0** | `.devcontainer/Dockerfile` (version + sha256) |
+| `shfmt` | **3.13.1** | `ci/toolchain.json` (version + sha256) |
+| `shellcheck` | **0.11.0** | `ci/toolchain.json` (version + sha256) |
 | `yamllint` | **1.38.0** | `pyproject.toml` / `uv.lock` (`.yamllint.yaml`) |
-| `hadolint` | **2.15.1** | `HADOLINT_VERSION` in `.devcontainer/Dockerfile` (`.hadolint.yaml`) |
 
 ## 3. Environment Notes
 
@@ -56,13 +55,12 @@ parity against `.devcontainer/Dockerfile` ARGs and `pyproject.toml`/`uv.lock`.
 - **Managed tools over SSH:** Fleet Linux hosts prepend
   `/opt/ra8-python-tools/bin` in login profiles; invoke managed tools over SSH
   with `/bin/bash -p -lc "<cmd>"`.
-- **Verified downloads:** Native binaries are pinned by version and per-arch
-  sha256 in `.devcontainer/Dockerfile` (guarded by
-  `check_download_installers.py`).
+- **Verified downloads:** Native host binaries are pinned by version and
+  per-arch sha256 in `ci/toolchain.json`.
 - **File-size gate:** `scripts/checks/check_file_size.py` enforces the 1,000
   production-line ceiling above the first column-0 `test` block.
 
-## 4. Fast Pre-Push Validation (Linux / Devcontainer)
+## 4. Fast Pre-Push Validation (Linux / macOS)
 
 ```bash
 just checks::local          # Zig host tests + policy/lint checks

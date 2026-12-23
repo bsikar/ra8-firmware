@@ -236,8 +236,7 @@ test "writeHeader: the banner carries the upper-cased category and the count" {
     defer buffer.deinit();
     try listing.writeHeader(&buffer.writer, testing.allocator, "hal", 7);
     try testing.expectEqualStrings(
-        "== HAL TESTS (7) -- local: just tests::local hal | " ++
-            "container: just tests::devcontainer hal\n\n",
+        "== HAL TESTS (7) -- local: just tests::local hal\n\n",
         buffer.written(),
     );
 }

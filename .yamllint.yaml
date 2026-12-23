@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-# yamllint configuration -- yamllint 1.38.0, the pin the lint-yaml gate, the
-# devcontainer image and the CI runners all install.
+# yamllint configuration -- yamllint 1.38.0, the pin the lint-yaml gate and
+# the CI runners install.
 #
 # Scope is the first-party workflow / config YAML files. The gate's file list,
 # not this config, decides which files are linted.

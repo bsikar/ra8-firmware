@@ -19,8 +19,8 @@ cd ra8-firmware
 /bin/bash -p scripts/dev/setup_python.sh
 ```
 
-Prerequisites: Git, `just`, **Zig 0.17.0**, Python 3.11-3.14, and optionally
-Podman/Docker/nerdctl for `.devcontainer/` (Windows development uses WSL2).
+Prerequisites: Git, `just`, **Zig 0.17.0**, and Python 3.11-3.14 (Windows
+development uses WSL2).
 `setup_python.sh` creates the ignored `.venv` from `pyproject.toml`/`uv.lock`
 without touching system Python. See [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)
 and [`docs/PYTHON_ENVIRONMENTS.md`](docs/PYTHON_ENVIRONMENTS.md) for pinned

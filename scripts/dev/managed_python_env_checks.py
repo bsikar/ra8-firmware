@@ -70,113 +70,9 @@ def _contracts() -> tuple[tuple[str, str], ...]:
     )
 
 
-def _dockerfile_instructions(source: str) -> tuple[tuple[str, str], ...]:
-    """Return normalized active Dockerfile instructions without comments."""
-    instructions: list[tuple[str, str]] = []
-    chunks: list[str] = []
-    for raw_line in source.splitlines():
-        stripped = raw_line.strip()
-        if stripped.startswith("#") or (not chunks and not stripped):
-            continue
-        continued = raw_line.rstrip().endswith("\\")
-        chunk = raw_line.rstrip()
-        if continued:
-            chunk = chunk[:-1]
-        chunks.append(chunk.strip())
-        if continued:
-            continue
-        logical = " ".join(" ".join(chunks).split())
-        chunks.clear()
-        keyword, separator, body = logical.partition(" ")
-        instructions.append((keyword.upper(), body if separator else ""))
-    if chunks:
-        instructions.append(("INCOMPLETE", " ".join(chunks)))
-    return tuple(instructions)
-
-
-def _dockerfile_receipt_contract() -> tuple[str, str]:
-    """Return the lock cleanup and the receipt seal."""
-    cleanup = 'rm -f -- "${PYTHON_TOOL_VENV}/.lock"'
-    authority = "/usr/bin/python3 -I /opt/ra8-uv-bootstrap/managed_python_env.py"
-    devcontainer_inputs = (
-        '--env "${PYTHON_TOOL_VENV}" '
-        "--pyproject /opt/ra8-python-project/pyproject.toml "
-        "--lock /opt/ra8-python-project/uv.lock --group ci"
-    )
-    verify = f"{authority} verify {devcontainer_inputs}"
-    runtime_probe = '"${PYTHON_TOOL_VENV}/bin/python3" -c "import PIL.Image"'
-    receipt = f"{authority} write {devcontainer_inputs} && {verify} && {runtime_probe} && {verify}"
-    return cleanup, receipt
-
-
-def _receipt_root_user(instructions: tuple[tuple[str, str], ...], end: int) -> str:
-    """Return the effective Docker build user immediately before one instruction."""
-    user = "root"
-    for keyword, body in instructions[:end]:
-        if keyword == "FROM":
-            user = "root"
-        elif keyword == "USER":
-            user = body.split(maxsplit=1)[0]
-    return user
-
-
-def dockerfile_receipt_findings(source: str) -> list[str]:
-    """Require one root-owned receipt seal after lock cleanup and Python use."""
-    cleanup, receipt = _dockerfile_receipt_contract()
-    instructions = _dockerfile_instructions(source)
-    managed_environment = (
-        'PYTHONDONTWRITEBYTECODE="1" '
-        'PYTHONNOUSERSITE="1" '
-        'RA8_TOOL_VENV="${PYTHON_TOOL_VENV}" '
-        'RA8_UV_CACHE_ROOT="/opt/ra8-uv-cache" '
-        'VIRTUAL_ENV="${PYTHON_TOOL_VENV}" '
-        'UV_PYTHON_DOWNLOADS="never" '
-        'PATH="${PYTHON_TOOL_VENV}/bin:${PATH}"'
-    )
-    receipt_indices = [
-        index
-        for index, (keyword, body) in enumerate(instructions)
-        if keyword == "RUN" and body == receipt
-    ]
-    cleanup_indices = [
-        index
-        for index, (keyword, body) in enumerate(instructions)
-        if keyword == "RUN" and body.endswith(cleanup)
-    ]
-    findings: list[str] = []
-    if len(receipt_indices) != 1:
-        findings.append("Dockerfile must own exactly one active exact managed receipt RUN")
-    if len(cleanup_indices) != 1:
-        findings.append("Dockerfile must remove the transient uv lock exactly once")
-    if instructions.count(("ENV", managed_environment)) != 1:
-        findings.append("Dockerfile must bind the exact inherited managed-environment authority")
-    if len(receipt_indices) != 1 or len(cleanup_indices) != 1:
-        return findings
-    receipt_index = receipt_indices[0]
-    if cleanup_indices[0] >= receipt_index:
-        findings.append("Dockerfile must remove the transient uv lock before sealing the receipt")
-    if _receipt_root_user(instructions, receipt_index) not in {"0", "0:0", "root"}:
-        findings.append("Dockerfile must seal the managed receipt as root")
-    next_from = next(
-        (
-            index
-            for index in range(receipt_index + 1, len(instructions))
-            if instructions[index][0] == "FROM"
-        ),
-        len(instructions),
-    )
-    if instructions[receipt_index + 1 : next_from] != (("USER", "${USERNAME}"),):
-        findings.append(
-            "Dockerfile receipt seal must be followed only by exact non-root USER restoration"
-        )
-    return findings
-
-
 def consumer_findings(root: Path) -> list[str]:
     """Return source-contract drift between all managed-environment consumers."""
-    paths: dict[str, Path] = {
-        "Dockerfile": root / ".devcontainer/Dockerfile",
-    }
+    paths: dict[str, Path] = {}
     setup_path = root / "scripts/dev/setup_python.sh"  # PATHREF-OK: cross-repo
     if setup_path.is_file():
         paths["setup_python.sh"] = setup_path
@@ -189,7 +85,6 @@ def consumer_findings(root: Path) -> list[str]:
         for label, invocation in _contracts()
         if label in flattened and flattened[label].count(invocation) != 1
     ]
-    findings.extend(dockerfile_receipt_findings(sources["Dockerfile"]))
     weak_patterns = (
         r"RA8_TOOL_VENV[^\n]{0,160}bin/python3[^\n]{0,40}-x",
         r"\[\[?\s+-x\s+[^\n]*RA8_TOOL_VENV",
@@ -239,76 +134,12 @@ def consumer_runtime_findings(root: Path, run_command: CommandRunner) -> list[st
     return findings
 
 
-def _dockerfile_receipt_contract_selftest(dockerfile: Path, good: str) -> list[str]:
-    """Return failures from independent hostile Docker receipt mutations."""
-    cleanup, receipt = _dockerfile_receipt_contract()
-    managed_environment = next(
-        line for line in good.splitlines() if line.startswith("ENV PYTHONDONTWRITEBYTECODE=")
-    )
-    runtime_probe = '"${PYTHON_TOOL_VENV}/bin/python3" -c "import PIL.Image"'
-    mutations = (
-        (f"RUN {receipt}\n", "RUN true\n", "a deleted receipt step"),
-        (
-            f"RUN true; {cleanup}\n{managed_environment}\nRUN {receipt}\n",
-            f"RUN {receipt}\nRUN true; {cleanup}\n{managed_environment}\n",
-            "a receipt moved before transient-lock cleanup",
-        ),
-        ("--group ci", "--group dev", "a weakened dependency-group binding"),
-        (runtime_probe, "true", "a deleted bytecode-stability runtime import"),
-        ('PYTHONDONTWRITEBYTECODE="1"', 'PYTHONDONTWRITEBYTECODE="0"', "bytecode enabled"),
-        (
-            'RA8_TOOL_VENV="${PYTHON_TOOL_VENV}"',
-            'RA8_TOOL_VENV=""',
-            "a redirected inherited managed-environment authority",
-        ),
-        (f"RUN {receipt}", f"# RUN {receipt}", "receipt tokens present only in a comment"),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"USER ${{USERNAME}}\nRUN {receipt}",
-            "a non-root receipt writer",
-        ),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"RUN {receipt}\nRUN git config --global probe true\nUSER ${{USERNAME}}",
-            "a later RUN after receipt sealing",
-        ),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"RUN {receipt}\nCOPY uv.lock /opt/ra8-python-project/uv.lock\nUSER ${{USERNAME}}",
-            "a later COPY after receipt sealing",
-        ),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"RUN {receipt}\nONBUILD RUN true\nUSER ${{USERNAME}}",
-            "a deferred ONBUILD mutation after receipt sealing",
-        ),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"RUN {receipt}\nUSER root",
-            "a root final image user",
-        ),
-        (
-            f"RUN {receipt}\nUSER ${{USERNAME}}",
-            f"RUN {receipt}\nRUN git config --global probe true\n"
-            "USER ${USERNAME}\nFROM base AS dev\n",
-            "a later RUN in base stage before a dev stage",
-        ),
-    )
-    failures: list[str] = []
-    for old, new, label in mutations:
-        dockerfile.write_text(good.replace(old, new, 1), encoding="ascii")
-        if not consumer_findings(dockerfile.parents[1]):
-            failures.append(f"consumer selftest missed {label}")
-    return failures
-
-
 def consumer_contract_selftest() -> list[str]:
     """Return failures from positive and hostile static-consumer fixtures."""
     with tempfile.TemporaryDirectory(prefix="ra8-managed-consumers-") as tmp:
         root = Path(tmp)
         paths = {
             "setup_python.sh": "scripts/dev/setup_python.sh",  # PATHREF-OK: cross-repo
-            "Dockerfile": ".devcontainer/Dockerfile",
         }
         grouped = {label: [] for label in paths}
         for label, invocation in _contracts():
@@ -317,38 +148,15 @@ def consumer_contract_selftest() -> list[str]:
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("\n".join(grouped[label]) + "\n", encoding="ascii")
-        cleanup, receipt = _dockerfile_receipt_contract()
-        managed_environment = (
-            'ENV PYTHONDONTWRITEBYTECODE="1" '
-            'PYTHONNOUSERSITE="1" '
-            'RA8_TOOL_VENV="${PYTHON_TOOL_VENV}" '
-            'RA8_UV_CACHE_ROOT="/opt/ra8-uv-cache" '
-            'VIRTUAL_ENV="${PYTHON_TOOL_VENV}" '
-            'UV_PYTHON_DOWNLOADS="never" '
-            'PATH="${PYTHON_TOOL_VENV}/bin:${PATH}"\n'
-        )
-        good_dockerfile = (
-            f"FROM ubuntu:24.04\nRUN true; {cleanup}\n{managed_environment}"
-            f"RUN {receipt}\nUSER ${{USERNAME}}\n"
-        )
-        dockerfile = root / ".devcontainer/Dockerfile"
-        dockerfile.write_text(good_dockerfile, encoding="ascii")
         findings = consumer_findings(root)
-        (root / "scripts/dev/setup_python.sh").write_text(  # PATHREF-OK: cross-repo
-            '[[ -x "$RA8_TOOL_VENV/bin/python3" ]]\n', encoding="ascii"
-        )
+        setup_file = root / "scripts/dev/setup_python.sh"  # PATHREF-OK: cross-repo
+        setup_file.write_text('[[ -x "$RA8_TOOL_VENV/bin/python3" ]]\n', encoding="ascii")
         if not consumer_findings(root):
             findings.append("consumer selftest missed an executable-only managed environment")
-        (root / "scripts/dev/setup_python.sh").write_text(  # PATHREF-OK: cross-repo
-            "\n".join(grouped["setup_python.sh"]) + "\n", encoding="ascii"
-        )
-        multistage = good_dockerfile + "FROM base AS dev\nUSER root\nRUN true\nUSER ${USERNAME}\n"
-        dockerfile.write_text(multistage, encoding="ascii")
-        if consumer_findings(root):
-            findings.append("consumer selftest rejected a valid multi-stage dev image")
-        dockerfile.write_text(good_dockerfile, encoding="ascii")
-        findings.extend(_dockerfile_receipt_contract_selftest(dockerfile, good_dockerfile))
-        dockerfile.write_text(good_dockerfile, encoding="ascii")
+        setup_file.write_text("#!/bin/bash\nexit 0\n", encoding="ascii")
+        if not consumer_findings(root):
+            findings.append("consumer selftest missed a deleted authority invocation")
+        setup_file.write_text("\n".join(grouped["setup_python.sh"]) + "\n", encoding="ascii")
         return findings
 
 

@@ -237,8 +237,8 @@ pub fn writeHeader(
     const upper = try asciiUpper(allocator, category);
     defer allocator.free(upper);
     try writer.print(
-        "== {s} TESTS ({d}) -- local: just tests::local {s} | container: just tests::devcontainer {s}\n\n",
-        .{ upper, count, category, category },
+        "== {s} TESTS ({d}) -- local: just tests::local {s}\n\n",
+        .{ upper, count, category },
     );
 }
 

@@ -91,7 +91,7 @@ reason (i.e. "I just wanted to write Claude here" is not acceptable).
 the `scripts/git/commit-msg` hook (the former `check_no_ai_attribution.py` tree scan was retired) walks every tracked file in
 the repository, enumerated from `git ls-files` through the shared
 `first_party_paths` helper. The hand-written directory list this used to
-carry silently exempted `tools/`, `.github/`, `.devcontainer/`
+carry silently exempted `tools/`, `.github/`
 and the whole repository root from a ban that applies to any tracked
 file, so a new top-level directory is now policed the day it lands. For
 each text file with a recognised extension (`.zig`, `.zon`, `.md`, `.py`,
