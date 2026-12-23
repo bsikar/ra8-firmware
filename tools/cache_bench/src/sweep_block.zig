@@ -10,7 +10,7 @@ const err = fw_core.err;
 extern fn fw_vmem_get(handle: ?*fw_mem.vmem.State, object_id: u32, offset: u64, out_frame: ?*?*anyopaque) callconv(.c) u16;
 extern fn fw_vmem_put(handle: ?*fw_mem.vmem.State, page: ?*anyopaque) callconv(.c) u16;
 extern fn fw_vmem_stats(handle: ?*const fw_mem.vmem.State, out_hits: ?*u32, out_misses: ?*u32, out_evictions: ?*u32) callconv(.c) u16;
-const internal = @import("internal_types");
+const internal = @import("internal_types.zig");
 
 const k_cbs_block_512b: u32 = 512;
 const k_cbs_block_1kib: u32 = 1024;
@@ -18,7 +18,7 @@ const k_cbs_block_4kib: u32 = 4096;
 const k_cbs_block_16kib: u32 = 16384;
 const k_cbs_block_64kib: u32 = 65536;
 const k_cbs_block_256kib: u32 = 262144;
-const k_cbs_zlib_level: c_int = 9;
+const k_cbs_zlib_level: i32 = 9;
 
 const k_cbs_leg_seq: u8 = 0;
 const k_cbs_leg_hot: u8 = 1;
@@ -35,14 +35,14 @@ const s_cbs_blocks = [_]u32{
     k_cbs_block_256kib,
 };
 
-export fn ra8_log_emit_error(tag: [*c]const u8, message: [*c]const u8) callconv(.c) void {
+pub export fn ra8_log_emit_error(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) void {
     _ = tag;
     _ = message;
 }
 
-export fn ra8_log_emit_error_val(
-    tag: [*c]const u8,
-    message: [*c]const u8,
+pub export fn ra8_log_emit_error_val(
+    tag: ?[*:0]const u8,
+    message: ?[*:0]const u8,
     value: u32,
 ) callconv(.c) void {
     _ = tag;
@@ -85,7 +85,7 @@ fn internalWorkspaceTake(config: *internal.cb_sweep_config_t, used: *usize, byte
     if (used.* > config.workspace_capacity or span > (config.workspace_capacity - used.*)) {
         return null;
     }
-    const result = config.workspace + used.*;
+    const result = config.workspace.? + used.*;
     used.* += span;
     return result;
 }
@@ -95,7 +95,7 @@ fn internalCacheStorage(
     block_bytes: u32,
     config: *internal.cb_sweep_config_t,
     out_buckets: *u32,
-) c_int {
+) i32 {
     cache.frames = internal.k_cbs_cache_bytes / block_bytes;
     if (cache.frames == 0) {
         cache.frames = 1;
@@ -105,7 +105,7 @@ fn internalCacheStorage(
         buckets = internal.k_cbs_bucket_min;
     }
     var used = config.workspace_used;
-    cache.frame_mem = config.cache_backing;
+    cache.frame_mem = config.cache_backing.?;
     const meta_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(fw_mem.keycache.Cell));
     const keys_mem = internalWorkspaceTake(config, &used, @as(usize, cache.frames) * @sizeOf(fw_mem.vmem.Key));
     const bucket_mem = internalWorkspaceTake(config, &used, @as(usize, buckets) * @sizeOf(i32));
@@ -116,7 +116,7 @@ fn internalCacheStorage(
     cache.meta = @ptrCast(@alignCast(meta_mem.?));
     cache.keys = @ptrCast(@alignCast(keys_mem.?));
     cache.buckets = @ptrCast(@alignCast(bucket_mem.?));
-    @memset(config.cache_backing[0..config.cache_capacity], 0);
+    @memset(config.cache_backing.?[0..config.cache_capacity], 0);
     @memset(meta_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(fw_mem.keycache.Cell)], 0);
     @memset(keys_mem.?[0 .. @as(usize, cache.frames) * @sizeOf(fw_mem.vmem.Key)], 0);
     out_buckets.* = buckets;
@@ -129,7 +129,7 @@ fn internalCacheOpen(
     blob_bytes: u32,
     block_bytes: u32,
     config: *internal.cb_sweep_config_t,
-) c_int {
+) i32 {
     if (be.read == null or block_bytes == 0 or
         config.cache_backing == null or config.cache_capacity != internal.k_cbs_cache_bytes)
     {
@@ -186,7 +186,7 @@ fn internalDrive(
     n_reads: u64,
     wrap_bytes: u64,
     row: *internal.cbs_row_t,
-) c_int {
+) i32 {
     if (payload_read == null or wrap_bytes == 0) {
         return 1;
     }
@@ -237,7 +237,7 @@ fn internalRunBlock(
     rows: [*]internal.cbs_row_t,
     nrows: *u32,
     config: *internal.cb_sweep_config_t,
-) c_int {
+) i32 {
     if (payload_read == null) {
         return 1;
     }
@@ -245,7 +245,7 @@ fn internalRunBlock(
     if (be.setup.?(be, payload_read, payload_ctx, internal.k_cbs_blob_bytes, block_bytes, config) != 0) {
         return 1;
     }
-    var rc: c_int = 0;
+    var rc: i32 = 0;
     var leg: u8 = 0;
     while (leg < k_cbs_leg_count) : (leg += 1) {
         var cache: CbsCache = .{};
@@ -253,7 +253,7 @@ fn internalRunBlock(
             rc = 1;
             break;
         }
-        const src0: u64 = if (be.src_bytes != null) be.src_bytes.* else 0;
+        const src0: u64 = if (be.src_bytes) |p| p.* else 0;
         const seq = leg == k_cbs_leg_seq;
         const n: u64 = if (seq)
             (@as(u64, internal.k_cbs_seq_passes) * @as(u64, internal.k_cbs_blob_bytes) / @as(u64, internal.k_cbs_req_bytes))
@@ -270,7 +270,7 @@ fn internalRunBlock(
         const drc = internalDrive(&cache, payload_read, payload_ctx, n, wrap, row);
         row.be_calls = cache.meter.calls;
         row.be_bytes = cache.meter.bytes;
-        row.src_bytes = if (be.src_bytes != null) (be.src_bytes.* - src0) else cache.meter.bytes;
+        row.src_bytes = if (be.src_bytes) |p| (p.* - src0) else cache.meter.bytes;
         internalCacheClose(&cache);
         if (drc != 0) {
             rc = 1;
@@ -293,8 +293,8 @@ fn internalExecute(
     backend_count: u32,
     rows: [*]internal.cbs_row_t,
     row_count: *u32,
-) c_int {
-    var result: c_int = 0;
+) i32 {
+    var result: i32 = 0;
     var backend: u32 = 0;
     while (backend < backend_count and result == 0) : (backend += 1) {
         var size: usize = 0;
@@ -319,7 +319,7 @@ fn internalSummary(
     backend_count: u32,
     rows: [*]const internal.cbs_row_t,
     row_count: u32,
-) c_int {
+) i32 {
     if (internal.sinkFormat(
         config.output,
         "\n## Summary (payload 8 MiB, cache budget 1 MiB, {d} B reader requests)\n",
@@ -352,13 +352,13 @@ fn internalSummary(
     return internal.priv_print_crossover(config.output, rows, row_count, &s_cbs_blocks, s_cbs_blocks.len);
 }
 
-export fn cb_sweep_block(config_in: [*c]internal.cb_sweep_config_t) callconv(.c) c_int {
-    if (config_in == null or config_in.*.workspace == null or
-        config_in.*.output == null or config_in.*.@"error" == null or config_in.*.scratch == null)
+pub fn cb_sweep_block(config_in: ?*internal.cb_sweep_config_t) i32 {
+    const config = config_in orelse return 1;
+    if (config.workspace == null or
+        config.output == null or config.@"error" == null or config.scratch == null)
     {
         return 1;
     }
-    const config: *internal.cb_sweep_config_t = @ptrCast(config_in);
     config.cache_required = internal.k_cbs_cache_bytes;
     const payload_bytes = internal.priv_payload_workspace_required();
     config.workspace_required = payload_bytes;

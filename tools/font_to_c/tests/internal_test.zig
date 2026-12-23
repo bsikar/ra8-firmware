@@ -168,7 +168,7 @@ test "renderZig emits @embedFile module with C-ABI symbol exports" {
         \\pub const data: []const u8 = @embedFile("literata_latin1.ttf");
         \\pub const len: u32 = @intCast(data.len);
         \\pub export const g_ra8_font_literata_latin1: [data.len]u8 = data.*;
-        \\pub export const g_ra8_font_literata_latin1_len: c_uint = len;
+        \\pub export const g_ra8_font_literata_latin1_len: u32 = len;
         \\
     ,
         text,

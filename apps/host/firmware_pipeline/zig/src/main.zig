@@ -5,18 +5,8 @@
 
 const std = @import("std");
 const c = @import("abi_types");
-const io_types = @import("io_types");
-
-extern fn priv_firmware_pipeline_host_io() callconv(.c) *const io_types.firmware_pipeline_io_ops_t;
-extern fn priv_firmware_pipeline_read_image(
-    ops: ?*const io_types.firmware_pipeline_io_ops_t,
-    path: ?[*:0]const u8,
-    out_image: ?*io_types.firmware_pipeline_image_t,
-) callconv(.c) io_types.firmware_pipeline_io_status_t;
-extern fn priv_firmware_pipeline_release_image(
-    ops: ?*const io_types.firmware_pipeline_io_ops_t,
-    image: ?*io_types.firmware_pipeline_image_t,
-) callconv(.c) void;
+const io = @import("io");
+const io_types = io.types;
 
 extern fn firmware_pipeline_analyze(
     config: ?*const c.firmware_pipeline_config_t,
@@ -37,12 +27,12 @@ pub fn main(init: std.process.Init) u8 {
         return 2;
     }
 
-    const ops = priv_firmware_pipeline_host_io();
+    const ops = io.priv_firmware_pipeline_host_io();
     var image: io_types.firmware_pipeline_image_t = .{};
-    if (priv_firmware_pipeline_read_image(ops, arguments[1].ptr, &image) != io_types.k_firmware_pipeline_io_ok) {
+    if (io.priv_firmware_pipeline_read_image(ops, arguments[1].ptr, &image) != io_types.k_firmware_pipeline_io_ok) {
         return fail("cannot read bounded input");
     }
-    defer priv_firmware_pipeline_release_image(ops, &image);
+    defer io.priv_firmware_pipeline_release_image(ops, &image);
 
     const config = c.firmware_pipeline_config_t{
         .abi_version = c.k_firmware_pipeline_abi_version,

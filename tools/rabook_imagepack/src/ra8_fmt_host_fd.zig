@@ -258,11 +258,11 @@ const s_transaction_ops: abi.fw_fmt_transaction_ops_t = .{
 };
 
 /// Open a bounded, regular, non-symlink input object.
-pub export fn priv_fmt_host_source_open(
+pub fn priv_fmt_host_source_open(
     path: ?[*:0]const u8,
     max_size: u64,
     out: ?*internal.fw_fmt_host_source_t,
-) callconv(.c) err.ra8_err_t {
+) err.ra8_err_t {
     const path_z = path orelse return err.k_ra8_err_null_ptr;
     const out_ptr = out orelse return err.k_ra8_err_null_ptr;
     out_ptr.* = std.mem.zeroes(internal.fw_fmt_host_source_t);
@@ -287,10 +287,10 @@ pub export fn priv_fmt_host_source_open(
 }
 
 /// Confirm two opens captured the same unchanged regular-file object.
-pub export fn priv_fmt_host_sources_same(
+pub fn priv_fmt_host_sources_same(
     first: ?*const internal.fw_fmt_host_source_t,
     second: ?*const internal.fw_fmt_host_source_t,
-) callconv(.c) bool {
+) bool {
     const a = first orelse return false;
     const b = second orelse return false;
     if (a == b or a.fd < 0 or b.fd < 0 or a.fd == b.fd) return false;
@@ -298,9 +298,9 @@ pub export fn priv_fmt_host_sources_same(
 }
 
 /// Revalidate one open descriptor against its captured snapshot.
-pub export fn priv_fmt_host_source_unchanged(
+pub fn priv_fmt_host_source_unchanged(
     source: ?*const internal.fw_fmt_host_source_t,
-) callconv(.c) err.ra8_err_t {
+) err.ra8_err_t {
     const src = source orelse return err.k_ra8_err_invalid_state;
     if (src.fd < 0) return err.k_ra8_err_invalid_state;
     var mode: u32 = 0;
@@ -311,7 +311,7 @@ pub export fn priv_fmt_host_source_unchanged(
 }
 
 /// Close an open host source; safe after failed open.
-pub export fn priv_fmt_host_source_close(source: ?*internal.fw_fmt_host_source_t) callconv(.c) void {
+pub fn priv_fmt_host_source_close(source: ?*internal.fw_fmt_host_source_t) void {
     const src = source orelse return;
     if (src.fd >= 0) {
         _ = std.c.close(src.fd);
@@ -320,22 +320,22 @@ pub export fn priv_fmt_host_source_close(source: ?*internal.fw_fmt_host_source_t
 }
 
 /// Obtain the exact-write portable sink for a raw descriptor.
-pub export fn priv_fmt_host_fd_sink(state: ?*internal.fw_fmt_host_fd_sink_t) callconv(.c) abi.fw_fmt_sink_t {
+pub fn priv_fmt_host_fd_sink(state: ?*internal.fw_fmt_host_fd_sink_t) abi.fw_fmt_sink_t {
     return .{ .write = internalFdWrite, .ctx = state };
 }
 
 /// Adapt a logging byte to an injected raw-fd sink.
-pub export fn priv_fmt_host_log_byte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
+pub fn priv_fmt_host_log_byte(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     var b = byte;
     _ = internalFdWrite(ctx, @ptrCast(&b), 1);
 }
 
 /// Begin a sibling-temp durable replacement transaction.
-pub export fn priv_fmt_host_transaction_begin(
+pub fn priv_fmt_host_transaction_begin(
     path: ?[*:0]const u8,
     state: ?*internal.fw_fmt_host_transaction_t,
     out: ?*abi.fw_fmt_transaction_t,
-) callconv(.c) err.ra8_err_t {
+) err.ra8_err_t {
     const path_z = path orelse return err.k_ra8_err_null_ptr;
     const st = state orelse return err.k_ra8_err_null_ptr;
     const out_ptr = out orelse return err.k_ra8_err_null_ptr;

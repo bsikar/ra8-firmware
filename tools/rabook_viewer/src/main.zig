@@ -8,12 +8,14 @@
 
 const std = @import("std");
 const abi = @import("viewer_api");
+const host_fd = @import("ra8_viewer_host_fd.zig");
+const ppm = @import("ra8_viewer_ppm.zig");
 const posix = @import("ra8_posix");
 
 pub const panic = std.debug.no_panic;
 
-const k_viewer_frame_ns: c_long = 16_000_000;
-const k_viewer_min_args: c_int = 2;
+const k_viewer_frame_ns: u64 = 16_000_000;
+const k_viewer_min_args: i32 = 2;
 const k_viewer_composition_bytes: usize = 32 * 1024 * 1024;
 
 const ViewerOptions = struct {
@@ -30,7 +32,7 @@ fn internalUsage(output: ?*abi.ra8_io_stream_t, executable: ?[*:0]const u8) void
     _ = abi.priv_viewer_output_usage(output, executable);
 }
 
-fn internalParseArguments(argc: c_int, argv: [*]?[*:0]u8, options: *ViewerOptions) bool {
+fn internalParseArguments(argc: i32, argv: [*]?[*:0]u8, options: *ViewerOptions) bool {
     if (argc < k_viewer_min_args) return false;
     options.* = .{ .path = argv[1] };
 
@@ -96,7 +98,7 @@ fn internalRenderPage(
         return false;
     }
     if (options.dump_ppm) |ppm_path| {
-        if (abi.ra8_viewer_dump_ppm(reader, ppm_path) != abi.k_ra8_ok) {
+        if (ppm.ra8_viewer_dump_ppm(reader, ppm_path) != abi.k_ra8_ok) {
             _ = abi.priv_viewer_output_text(diagnostic, "dump ppm failed\n");
             return false;
         }
@@ -135,7 +137,7 @@ fn internalDumpTile(
         internalReportContainer(diagnostic, reader, tile);
         return false;
     }
-    const write_error = abi.ra8_viewer_write_ppm565(pixels, width, height, path);
+    const write_error = ppm.ra8_viewer_write_ppm565(pixels, width, height, path);
     if (write_error != abi.k_ra8_ok) {
         _ = abi.priv_viewer_output_error(diagnostic, "write tile ppm", write_error);
         return false;
@@ -149,7 +151,7 @@ fn internalRunWindow(
     workspace: ?*anyopaque,
     workspace_bytes: usize,
     diagnostic: ?*abi.ra8_io_stream_t,
-) c_int {
+) i32 {
     var requirements: abi.ra8_viewer_view_requirements_t = std.mem.zeroes(abi.ra8_viewer_view_requirements_t);
     if (abi.ra8_viewer_view_requirements(reader, &requirements) != abi.k_ra8_ok) {
         _ = abi.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
@@ -173,7 +175,7 @@ fn internalRunWindow(
         _ = abi.priv_viewer_output_text(diagnostic, "no window (headless host?); use --headless --dump-ppm PATH\n");
         return 1;
     }
-    const frame: std.c.timespec = if (@hasField(std.c.timespec, "sec")) .{ .sec = 0, .nsec = k_viewer_frame_ns } else .{ .tv_sec = 0, .tv_nsec = k_viewer_frame_ns };
+    const frame: std.c.timespec = if (@hasField(std.c.timespec, "sec")) .{ .sec = 0, .nsec = @intCast(k_viewer_frame_ns) } else .{ .tv_sec = 0, .tv_nsec = @intCast(k_viewer_frame_ns) };
     while (!abi.ra8_viewer_view_pump(view)) {
         _ = std.c.nanosleep(&frame, null);
     }
@@ -192,7 +194,7 @@ fn internalExecute(
     page: u32,
     composition: *abi.fw_arena_t,
     diagnostic: ?*abi.ra8_io_stream_t,
-) c_int {
+) i32 {
     if (requirements.required_bytes > s_viewer_composition.len) {
         return 1;
     }
@@ -235,14 +237,14 @@ fn internalExecute(
     return internalRunWindow(reader, scratch, scratch_bytes, diagnostic);
 }
 
-fn internalRunViewer(argc: c_int, argv: [*]?[*:0]u8, host: *posix.ra8_host_t) c_int {
+fn internalRunViewer(argc: i32, argv: [*]?[*:0]u8, host: *posix.ra8_host_t) i32 {
     var options: ViewerOptions = .{};
     if (!internalParseArguments(argc, argv, &options)) {
         internalUsage(@ptrCast(host.diagnostic), argv[0]);
         return 2;
     }
     var requirements: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    var err = abi.ra8_viewer_reader_requirements(options.path, &requirements);
+    var err = host_fd.ra8_viewer_reader_requirements(options.path, &requirements);
     if (err != abi.k_ra8_ok) {
         _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
@@ -261,7 +263,7 @@ fn internalRunViewer(argc: c_int, argv: [*]?[*:0]u8, host: *posix.ra8_host_t) c_
         _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
     }
-    err = abi.ra8_viewer_open(reader, options.path);
+    err = host_fd.ra8_viewer_open(reader, options.path);
     if (err != abi.k_ra8_ok) {
         _ = abi.priv_viewer_output_open_error(@ptrCast(host.diagnostic), options.path, err);
         return 1;
@@ -284,7 +286,7 @@ pub export fn main(argc: c_int, argv: [*]?[*:0]u8) callconv(.c) c_int {
         return 1;
     }
     abi.ra8_log_set_byte_sink(internalLogSink, @ptrCast(host.diagnostic));
-    const status = internalRunViewer(argc, argv, &host);
+    const status = internalRunViewer(@intCast(argc), argv, &host);
     _ = posix.abi.ra8_host_close(&host);
-    return status;
+    return @intCast(status);
 }

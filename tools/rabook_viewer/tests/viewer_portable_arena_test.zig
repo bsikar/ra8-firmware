@@ -57,8 +57,8 @@ extern fn fw_deflate_init(
     d: *anyopaque,
     pPut_buf_func: ?*const anyopaque,
     pPut_buf_user: ?*anyopaque,
-    flags: c_int,
-) callconv(.c) c_int;
+    flags: i32,
+) callconv(.c) i32;
 
 extern fn fw_deflate_step(
     d: *anyopaque,
@@ -66,13 +66,13 @@ extern fn fw_deflate_step(
     pIn_buf_size: *usize,
     pOut_buf: ?*anyopaque,
     pOut_buf_size: *usize,
-    flush: c_int,
-) callconv(.c) c_int;
+    flush: i32,
+) callconv(.c) i32;
 
-const TDEFL_WRITE_ZLIB_HEADER: c_int = 0x01000;
-const TDEFL_STATUS_OKAY: c_int = 0;
-const TDEFL_FINISH: c_int = 4;
-const TDEFL_STATUS_DONE: c_int = 1;
+const TDEFL_WRITE_ZLIB_HEADER: i32 = 0x01000;
+const TDEFL_STATUS_OKAY: i32 = 0;
+const TDEFL_FINISH: i32 = 4;
+const TDEFL_STATUS_DONE: i32 = 1;
 
 const TestMemSource = struct {
     data: []const u8,
@@ -128,12 +128,12 @@ fn hasInk(pixels: [*]const u16, count: usize) bool {
 fn memRead(
     ctx: ?*anyopaque,
     offset: u64,
-    buffer: [*c]u8,
+    buffer: ?[*]u8,
     length: usize,
-    out_read: [*c]usize,
+    out_read: ?*usize,
 ) callconv(.c) abi.ra8_err_t {
-    if (out_read == null) return abi.k_ra8_err_null_ptr;
-    out_read.* = 0;
+    const out_ptr = out_read orelse return abi.k_ra8_err_null_ptr;
+    out_ptr.* = 0;
     if (ctx == null or (buffer == null and length != 0)) return abi.k_ra8_err_null_ptr;
     const src: *TestMemSource = @ptrCast(@alignCast(ctx.?));
     src.calls += 1;
@@ -142,8 +142,8 @@ fn memRead(
     const off: usize = @intCast(offset);
     var step = @min(length, src.data.len - off);
     if (src.max_step != 0 and step > src.max_step) step = src.max_step;
-    @memcpy(buffer[0..step], src.data[off .. off + step]);
-    out_read.* = step;
+    @memcpy(buffer.?[0..step], src.data[off .. off + step]);
+    out_ptr.* = step;
     return abi.k_ra8_ok;
 }
 
@@ -418,7 +418,7 @@ fn checkMetaAndCrc(
     const crc_a = std.hash.Crc32.hash(@as([*]const u8, @ptrCast(pixels))[0..px_bytes]);
     var w2: u32 = 0;
     var h2: u32 = 0;
-    var p2: [*c]u16 = null;
+    var p2: ?[*]u16 = null;
     var rep2: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
         abi.k_ra8_ok,
@@ -426,7 +426,7 @@ fn checkMetaAndCrc(
     );
     try expectEq(width, w2);
     try expectEq(height, h2);
-    const crc_b = std.hash.Crc32.hash(@as([*]const u8, @ptrCast(p2))[0..px_bytes]);
+    const crc_b = std.hash.Crc32.hash(@as([*]const u8, @ptrCast(p2.?))[0..px_bytes]);
     try expectEq(crc_a, crc_b);
 }
 
@@ -467,7 +467,7 @@ fn verifyFormat(
 
     var width: u32 = 0;
     var height: u32 = 0;
-    var pixels: [*c]u16 = null;
+    var pixels: ?[*]u16 = null;
     var trep: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     try expectEq(
         abi.k_ra8_ok,
@@ -475,8 +475,8 @@ fn verifyFormat(
     );
     try expectEq(@intFromPtr(&s_tile_ws), @intFromPtr(pixels));
     try expectBool(width > 0 and height > 0);
-    try expectBool(hasInk(pixels, @as(usize, width) * @as(usize, height)));
-    try checkMetaAndCrc(reader, format, width, height, pixels);
+    try expectBool(hasInk(pixels.?, @as(usize, width) * @as(usize, height)));
+    try checkMetaAndCrc(reader, format, width, height, pixels.?);
     abi.ra8_viewer_close(reader);
     try expectEq(@as(u32, 0), abi.ra8_viewer_page_count(reader));
 }

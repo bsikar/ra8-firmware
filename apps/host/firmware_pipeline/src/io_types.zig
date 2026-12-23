@@ -15,10 +15,10 @@ pub const firmware_pipeline_image_t = extern struct {
 pub const firmware_pipeline_io_ops_t = extern struct {
     context: ?*anyopaque = null,
     open: ?*const fn (?*anyopaque, ?[*:0]const u8) callconv(.c) ?*anyopaque = null,
-    seek: ?*const fn (?*anyopaque, ?*anyopaque, c_long, c_int) callconv(.c) c_int = null,
-    tell: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) c_long = null,
+    seek: ?*const fn (?*anyopaque, ?*anyopaque, i64, i32) callconv(.c) i32 = null,
+    tell: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) i64 = null,
     allocate: ?*const fn (?*anyopaque, usize) callconv(.c) ?*anyopaque = null,
     read: ?*const fn (?*anyopaque, ?*anyopaque, usize, ?*anyopaque) callconv(.c) usize = null,
-    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) c_int = null,
+    close: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) i32 = null,
     release: ?*const fn (?*anyopaque, ?*anyopaque) callconv(.c) void = null,
 };

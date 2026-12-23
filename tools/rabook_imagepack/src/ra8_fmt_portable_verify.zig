@@ -15,8 +15,8 @@ const host_fd = @import("ra8_fmt_host_fd.zig");
 const host_spool = @import("ra8_fmt_host_spool.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
 
-const k_verify_cli_ok: c_int = 0;
-const k_verify_cli_fail: c_int = 1;
+const k_verify_cli_ok: i32 = 0;
+const k_verify_cli_fail: i32 = 1;
 const k_verify_cli_input: u64 = 268435456;
 const k_verify_cli_align: u32 = 16;
 const k_verify_producer_slots: usize = 2;
@@ -28,7 +28,7 @@ const VerifyCliArgs = struct {
     format: ?[]const u8 = null,
 };
 
-fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *VerifyCliArgs) bool {
+fn parseArgs(argc: i32, argv: ?[*]?[*:0]u8, args: *VerifyCliArgs) bool {
     const count: usize = if (argc > 0) @intCast(argc) else 0;
     var i: usize = 2;
     while (i < count) : (i += 1) {
@@ -152,7 +152,7 @@ fn executeVerify(
     work: *abi.fw_fmt_jof_verify_workspace_t,
     errors: *const abi.fw_fmt_sink_t,
     report: *const abi.fw_fmt_sink_t,
-) c_int {
+) i32 {
     var ref_host_spool: internal.fw_fmt_host_spool_t = .{ .fd = -1, .position = 0, .sealed = false };
     var got_host_spool: internal.fw_fmt_host_spool_t = .{ .fd = -1, .position = 0, .sealed = false };
     var ref_spool: abi.fw_fmt_spool_t = .{};
@@ -234,12 +234,12 @@ fn openAndSize(
 }
 
 /// Try the bounded two-spool JOF-verification command path.
-pub export fn priv_fmt_try_portable_verify(
-    argc: c_int,
+pub fn priv_fmt_try_portable_verify(
+    argc: i32,
     argv: ?[*]?[*:0]u8,
     workspace: ?*internal.fw_fmt_cli_workspace_t,
     handled: ?*bool,
-) callconv(.c) c_int {
+) i32 {
     const handled_ptr = handled orelse return k_verify_cli_fail;
     const ws_ptr = workspace orelse return k_verify_cli_fail;
     handled_ptr.* = false;

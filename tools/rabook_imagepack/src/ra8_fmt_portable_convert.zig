@@ -14,9 +14,9 @@ const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
 const report_mod = @import("ra8_fmt_portable_report.zig");
 
-const k_convert_cli_ok: c_int = 0;
-const k_convert_cli_fail: c_int = 1;
-const k_convert_cli_usage: c_int = 2;
+const k_convert_cli_ok: i32 = 0;
+const k_convert_cli_fail: i32 = 1;
+const k_convert_cli_usage: i32 = 2;
 const k_convert_cli_input: u64 = 268435456;
 const k_convert_cli_align: u32 = 16;
 const k_convert_slot_cap: usize = 2;
@@ -27,7 +27,7 @@ const ConvertCliArgs = struct {
     format: ?[]const u8 = null,
 };
 
-fn parseArgs(argc: c_int, argv: ?[*]?[*:0]u8, args: *ConvertCliArgs) bool {
+fn parseArgs(argc: i32, argv: ?[*]?[*:0]u8, args: *ConvertCliArgs) bool {
     const count: usize = if (argc > 0) @intCast(argc) else 0;
     var i: usize = 2;
     while (i < count) : (i += 1) {
@@ -137,13 +137,13 @@ fn reportRunFailure(errors: *const abi.fw_fmt_sink_t, rc: err.ra8_err_t, sized: 
 }
 
 /// Try the caller-workspace JOF-convert command path.
-pub export fn priv_fmt_try_portable_convert(
-    argc: c_int,
+pub fn priv_fmt_try_portable_convert(
+    argc: i32,
     argv: ?[*]?[*:0]u8,
     arena: ?[*]u8,
     arena_cap: usize,
     handled: ?*bool,
-) callconv(.c) c_int {
+) i32 {
     const handled_ptr = handled orelse return k_convert_cli_fail;
     const arena_ptr = arena orelse return k_convert_cli_fail;
     handled_ptr.* = false;
@@ -175,7 +175,7 @@ fn executeConvert(
     arena_ptr: [*]u8,
     arena_cap: usize,
     errors: *const abi.fw_fmt_sink_t,
-) c_int {
+) i32 {
     var source: internal.fw_fmt_host_source_t = std.mem.zeroes(internal.fw_fmt_host_source_t);
     source.fd = -1;
     var rc = host_fd.priv_fmt_host_source_open(input, k_convert_cli_input, &source);

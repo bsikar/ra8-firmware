@@ -8,7 +8,7 @@
 //! pages into RGB565 targets.
 
 const std = @import("std");
-const abi = @import("viewer_api");
+const abi = @import("viewer_api.zig");
 
 pub const panic = std.debug.no_panic;
 
@@ -45,7 +45,7 @@ fn internalInflate(
     var decomp: abi.tinfl_decompressor = std.mem.zeroes(abi.tinfl_decompressor);
     var in_n: usize = src_len;
     var out_n: usize = dst_cap;
-    const dst_ptr: [*c]u8 = @ptrCast(dst.?);
+    const dst_ptr: [*]u8 = @ptrCast(dst.?);
     const status = abi.fw_inflate_step(
         &decomp,
         @ptrCast(src.?),
@@ -253,7 +253,7 @@ fn internalRenderSurface(
     return err;
 }
 
-pub export fn priv_viewer_open_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_open_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const reflow = &reader.reflow;
     if (reflow.epub != null) {
@@ -276,7 +276,7 @@ pub export fn priv_viewer_open_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) cal
     return final_err;
 }
 
-pub export fn priv_viewer_close_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) void {
+pub fn priv_viewer_close_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) void {
     const reader = reader_ptr orelse return;
     const reflow = &reader.reflow;
     if (reflow.engine != null and reflow.engine.?.in_use != 0) {
@@ -293,7 +293,7 @@ pub export fn priv_viewer_close_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) ca
     reader.tile_n = 0;
 }
 
-pub export fn priv_viewer_reflow_metadata(
+pub fn priv_viewer_reflow_metadata(
     reader_ptr: ?*const abi.ra8_viewer_reader_t,
     out_ptr: ?*abi.ra8_viewer_book_metadata_t,
 ) callconv(.c) abi.ra8_err_t {
@@ -333,7 +333,7 @@ pub export fn priv_viewer_reflow_metadata(
     return abi.k_ra8_ok;
 }
 
-pub export fn priv_viewer_render_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_render_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     reader.rt565 = reader.fb;
     reader.rt_w = abi.k_ra8_viewer_fb_width;
@@ -347,7 +347,7 @@ pub export fn priv_viewer_render_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t, p
     );
 }
 
-pub export fn priv_viewer_tile_reflow(
+pub fn priv_viewer_tile_reflow(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     index: u32,
     pixels_ptr: ?[*]u16,

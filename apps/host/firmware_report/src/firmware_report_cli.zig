@@ -3,14 +3,14 @@
 //!
 //! Deterministic firmware_report command-line validation.
 
-pub const k_firmware_report_cli_ok: c_int = 0;
-pub const k_firmware_report_cli_usage: c_int = 2;
+pub const k_firmware_report_cli_ok: i32 = 0;
+pub const k_firmware_report_cli_usage: i32 = 2;
 
-pub export fn priv_firmware_report_parse_args(
-    argc: c_int,
+pub fn priv_firmware_report_parse_args(
+    argc: i32,
     argv: ?[*]?[*:0]u8,
     out_path: ?*?[*:0]const u8,
-) callconv(.c) c_int {
+) i32 {
     if (argc != 2 or argv == null or out_path == null) return k_firmware_report_cli_usage;
     const arg1 = argv.?[1] orelse return k_firmware_report_cli_usage;
     if (arg1[0] == 0) return k_firmware_report_cli_usage;

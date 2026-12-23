@@ -69,7 +69,7 @@ fn hostPread(ctx: ?*anyopaque, offset: u64, buffer: ?[*]u8, length: usize, out_r
     return abi.k_ra8_ok;
 }
 
-pub export fn ra8_viewer_reader_requirements(
+pub fn ra8_viewer_reader_requirements(
     path: ?[*:0]const u8,
     out_ptr: ?*abi.ra8_viewer_reader_requirements_t,
 ) callconv(.c) abi.ra8_err_t {
@@ -91,7 +91,7 @@ pub export fn ra8_viewer_reader_requirements(
     return err;
 }
 
-pub export fn ra8_viewer_open(
+pub fn ra8_viewer_open(
     r_ptr: ?*abi.ra8_viewer_reader_t,
     path: ?[*:0]const u8,
 ) callconv(.c) abi.ra8_err_t {

@@ -25,10 +25,10 @@ const TestSink = struct {
 fn testSourceRead(
     ctx: ?*anyopaque,
     offset: u64,
-    destination: [*c]u8,
+    destination: [*]u8,
     capacity: usize,
-    out_read: [*c]usize,
-) callconv(.c) internal.cb_io_status_t {
+    out_read: *usize,
+) internal.cb_io_status_t {
     const source: *TestSource = @ptrCast(@alignCast(ctx.?));
     source.calls += 1;
     if (source.fail_call != 0 and source.calls == source.fail_call) {
@@ -49,10 +49,10 @@ fn testSourceRead(
 
 fn testSinkWrite(
     ctx: ?*anyopaque,
-    data: [*c]const u8,
+    data: [*]const u8,
     length: usize,
-    out_written: [*c]usize,
-) callconv(.c) internal.cb_io_status_t {
+    out_written: *usize,
+) internal.cb_io_status_t {
     const sink: *TestSink = @ptrCast(@alignCast(ctx.?));
     if (sink.fail_after != 0 and sink.length >= sink.fail_after) {
         return internal.k_cb_io_fault;
@@ -144,15 +144,15 @@ test "trace bind, workspace isolation, stale reuse, mutation, and source faults"
 
     var a: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
     var b: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
-    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &one, &a));
-    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &two, &b));
+    try std.testing.expectEqual(@as(i32, 0), internal.cb_replay(policy, &trace, 4, &one, &a));
+    try std.testing.expectEqual(@as(i32, 0), internal.cb_replay(policy, &trace, 4, &two, &b));
     try std.testing.expect(sameResult(&a, &b));
     try std.testing.expectEqual(@as(u64, 3), a.accesses);
 
     // A workspace holding stale bytes must be fully re-initialised on reuse.
-    one.data[0] ^= 0x5A;
+    one.data.?[0] ^= 0x5A;
     var reused: internal.cb_result_t = std.mem.zeroes(internal.cb_result_t);
-    try std.testing.expectEqual(@as(c_int, 0), internal.cb_replay(policy, &trace, 4, &one, &reused));
+    try std.testing.expectEqual(@as(i32, 0), internal.cb_replay(policy, &trace, 4, &one, &reused));
     try std.testing.expect(sameResult(&a, &reused));
 
     bytes[0] = '9';

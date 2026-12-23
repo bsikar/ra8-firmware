@@ -6,7 +6,7 @@
 //! reads, one caller-owned decoded band, and caller-selected RGB565 targets.
 
 const std = @import("std");
-const abi = @import("viewer_api");
+const abi = @import("viewer_api.zig");
 
 pub const panic = std.debug.no_panic;
 
@@ -24,14 +24,14 @@ const k_viewer_px_b: usize = 2;
 
 const k_white_rgb565: u16 = (@as(u16, abi.k_viewer_white_byte) << 8) | abi.k_viewer_white_byte;
 
-pub export fn ra8_viewer_pack565(rr: u8, gg: u8, bb: u8) callconv(.c) u16 {
+pub fn ra8_viewer_pack565(rr: u8, gg: u8, bb: u8) callconv(.c) u16 {
     const r5: u16 = @as(u16, rr >> k_jof_rgb565_r5_drop);
     const g6: u16 = @as(u16, gg >> k_jof_rgb565_g6_drop);
     const b5: u16 = @as(u16, bb >> k_jof_rgb565_r5_drop);
     return (r5 << k_jof_rgb565_r_shift) | (g6 << k_jof_rgb565_g_shift) | b5;
 }
 
-pub export fn ra8_viewer_pack565_le_pair(lo: u8, hi: u8) callconv(.c) u16 {
+pub fn ra8_viewer_pack565_le_pair(lo: u8, hi: u8) callconv(.c) u16 {
     return @as(u16, lo) | (@as(u16, hi) << k_jof_rgb565_hi_shift);
 }
 
@@ -48,7 +48,7 @@ fn internalBandPixel(source: [*]const u8, bpp: u8) u16 {
 
 fn internalJofBlit(
     ctx: ?*anyopaque,
-    pixels: [*c]const u8,
+    pixels: ?*const u8,
     source_width: u16,
     source_height: u16,
     bpp: u8,
@@ -56,7 +56,7 @@ fn internalJofBlit(
     destination_y: i32,
 ) callconv(.c) abi.ra8_err_t {
     const reader: *abi.ra8_viewer_reader_t = @ptrCast(@alignCast(ctx.?));
-    const px_ptr: [*]const u8 = @ptrCast(pixels);
+    const px_ptr: [*]const u8 = @ptrCast(pixels.?);
     const target_width: i32 = @intCast(reader.rt_w);
     const target_height: i32 = @intCast(reader.rt_h);
     const src_w: i32 = @intCast(source_width);
@@ -129,7 +129,7 @@ fn internalSeek(jof: *abi.viewer_jof_t, page: u32) abi.ra8_err_t {
     return abi.longstrip_scroll_by(&jof.strip, @as(i32, @intCast(top)) - jof.strip.scroll_y);
 }
 
-pub export fn priv_viewer_open_jof(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_open_jof(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const jof = &reader.jof;
     jof.dctx.pread = abi.priv_viewer_pread;
@@ -153,7 +153,7 @@ pub export fn priv_viewer_open_jof(reader_ptr: ?*abi.ra8_viewer_reader_t) callco
     return internalWire(reader, @intCast(band));
 }
 
-pub export fn priv_viewer_render_jof(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
+pub fn priv_viewer_render_jof(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
     const reader = reader_ptr.?;
     const jof = &reader.jof;
     reader.rt565 = reader.fb;
@@ -173,7 +173,7 @@ pub export fn priv_viewer_render_jof(reader_ptr: ?*abi.ra8_viewer_reader_t, page
     return err;
 }
 
-pub export fn priv_viewer_tile_jof(
+pub fn priv_viewer_tile_jof(
     reader_ptr: ?*abi.ra8_viewer_reader_t,
     index: u32,
     pixels_ptr: ?[*]u16,
@@ -211,7 +211,7 @@ pub export fn priv_viewer_tile_jof(
     return err;
 }
 
-pub export fn priv_viewer_size_jof_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t, count: u32) callconv(.c) void {
+pub fn priv_viewer_size_jof_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t, count: u32) callconv(.c) void {
     const reader = reader_ptr.?;
     const width: u32 = reader.jof.dctx.info.width;
     const viewport: u32 = reader.jof.viewport_h;

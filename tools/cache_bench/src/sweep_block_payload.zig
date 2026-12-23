@@ -6,7 +6,7 @@
 const std = @import("std");
 const fw_core = @import("fw_core");
 const err = fw_core.err;
-const internal = @import("internal_types");
+const internal = @import("internal_types.zig");
 
 const k_cbs_payload_checkpoint_bytes: u32 = 16384;
 const k_cbs_no_word: u32 = std.math.maxInt(u32);
@@ -73,18 +73,19 @@ fn internalPayloadNext(state: *internal.cbs_payload_state_t) u8 {
     return ' ';
 }
 
-export fn priv_payload_workspace_required() callconv(.c) usize {
+pub fn priv_payload_workspace_required() usize {
     const count: usize = (@as(usize, internal.k_cbs_blob_bytes) / k_cbs_payload_checkpoint_bytes) + 1;
     return count * @sizeOf(internal.cbs_payload_state_t);
 }
 
-export fn priv_payload_init(
-    payload: [*c]internal.cbs_payload_t,
+pub fn priv_payload_init(
+    payload: ?*internal.cbs_payload_t,
     workspace: ?*anyopaque,
     capacity: usize,
-) callconv(.c) c_int {
+) i32 {
     const required = priv_payload_workspace_required();
-    if (payload == null or workspace == null or
+    const p_out = payload orelse return 1;
+    if (workspace == null or
         (@intFromPtr(workspace.?) % @alignOf(internal.cbs_payload_state_t)) != 0 or
         capacity < required)
     {
@@ -105,7 +106,7 @@ export fn priv_payload_init(
             }
         }
     }
-    payload.* = .{
+    p_out.* = .{
         .checkpoints = checkpoints,
         .checkpoint_count = count,
         .cursor_offset = 0,
@@ -114,14 +115,14 @@ export fn priv_payload_init(
     return 0;
 }
 
-export fn priv_payload_read(
+pub fn priv_payload_read(
     ctx: ?*anyopaque,
     offset: u64,
-    buffer: [*c]u8,
+    buffer: [*]u8,
     length: u32,
 ) callconv(.c) err.ra8_err_t {
     const payload: ?*internal.cbs_payload_t = @ptrCast(@alignCast(ctx));
-    if (payload == null or buffer == null) {
+    if (payload == null) {
         return err.k_ra8_err_null_ptr;
     }
     const p = payload.?;

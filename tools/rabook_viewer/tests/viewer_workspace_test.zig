@@ -7,6 +7,7 @@
 
 const std = @import("std");
 const abi = @import("viewer_api");
+const host_fd = @import("host_fd");
 
 const k_test_reader_bytes: usize = 2 * 1024 * 1024;
 const k_test_tile_bytes: usize = 4096;
@@ -54,8 +55,8 @@ fn openPair(
         return false;
     }
     return first.* != second.* and
-        abi.ra8_viewer_open(first.*, path) == abi.k_ra8_ok and
-        abi.ra8_viewer_open(second.*, path) == abi.k_ra8_ok;
+        host_fd.ra8_viewer_open(first.*, path) == abi.k_ra8_ok and
+        host_fd.ra8_viewer_open(second.*, path) == abi.k_ra8_ok;
 }
 
 fn renderPair(first: ?*abi.ra8_viewer_reader_t, second: ?*abi.ra8_viewer_reader_t) bool {
@@ -68,7 +69,7 @@ fn renderPair(first: ?*abi.ra8_viewer_reader_t, second: ?*abi.ra8_viewer_reader_
     }
     var width: u32 = 0;
     var height: u32 = 0;
-    var pixels: [*c]u16 = null;
+    var pixels: ?[*]u16 = null;
     var short_report: abi.ra8_viewer_workspace_report_t = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
     if (abi.ra8_viewer_render_tile565(
         first,
@@ -116,7 +117,7 @@ pub fn main(init: std.process.Init) !u8 {
 
     const path: [*:0]const u8 = args[1].ptr;
     var need: abi.ra8_viewer_reader_requirements_t = std.mem.zeroes(abi.ra8_viewer_reader_requirements_t);
-    if (abi.ra8_viewer_reader_requirements(path, &need) != abi.k_ra8_ok or !shortBind(&need)) {
+    if (host_fd.ra8_viewer_reader_requirements(path, &need) != abi.k_ra8_ok or !shortBind(&need)) {
         return 1;
     }
     var first: ?*abi.ra8_viewer_reader_t = null;

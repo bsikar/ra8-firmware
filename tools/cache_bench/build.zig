@@ -35,7 +35,6 @@ fn addTests(
     target: std.Build.ResolvedTarget,
     optimize: std.builtin.OptimizeMode,
     deps: CommonDeps,
-    engine_obj: *std.Build.Step.Compile,
     exe: *std.Build.Step.Compile,
 ) void {
     const tmod = b.createModule(.{
@@ -44,7 +43,6 @@ fn addTests(
         .optimize = optimize,
     });
     configureEngineConsumer(tmod, deps);
-    tmod.addObject(engine_obj);
     const contract_tests = b.addTest(.{ .name = "test_cache_bench", .root_module = tmod });
     const run_test = b.addRunArtifact(contract_tests);
     const test_step = b.step("test", "Run the cache_bench contract tests");
@@ -71,6 +69,10 @@ pub fn build(b: *std.Build) void {
 
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
     const mem_dep = b.dependency("fw_mem", .{ .target = target, .optimize = optimize });
+    const mem_lib = mem_dep.artifact("fw_mem");
+    const book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book");
+    const miniz_lib = b.dependency("fw_compress", .{ .target = target, .optimize = optimize }).artifact("miniz");
+
     const internal_types_mod = b.createModule(.{
         .root_source_file = b.path("src/internal_types.zig"),
         .target = target,
@@ -78,23 +80,19 @@ pub fn build(b: *std.Build) void {
     });
     internal_types_mod.addImport("fw_core", core_dep.module("fw_core"));
     internal_types_mod.addImport("fw_mem", mem_dep.module("fw_mem"));
+    internal_types_mod.link_libc = true;
+    internal_types_mod.linkLibrary(mem_lib);
+    internal_types_mod.linkLibrary(book_lib);
+    internal_types_mod.linkLibrary(miniz_lib);
 
     const deps = CommonDeps{
         .core_mod = core_dep.module("fw_core"),
         .mem_mod = mem_dep.module("fw_mem"),
         .internal_types_mod = internal_types_mod,
-        .mem_lib = mem_dep.artifact("fw_mem"),
-        .book_lib = b.dependency("fw_book", .{ .target = target, .optimize = optimize }).artifact("fw_book"),
-        .miniz_lib = b.dependency("fw_compress", .{ .target = target, .optimize = optimize }).artifact("miniz"),
+        .mem_lib = mem_lib,
+        .book_lib = book_lib,
+        .miniz_lib = miniz_lib,
     };
-
-    const engine_mod = b.createModule(.{
-        .root_source_file = b.path("src/cache_bench.zig"),
-        .target = target,
-        .optimize = optimize,
-    });
-    configureEngineConsumer(engine_mod, deps);
-    const engine_obj = b.addObject(.{ .name = "cache_bench_engine", .root_module = engine_mod });
 
     const mod = b.createModule(.{
         .root_source_file = b.path("src/cache_bench_report.zig"),
@@ -102,9 +100,8 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     configureEngineConsumer(mod, deps);
-    mod.addObject(engine_obj);
     const exe = b.addExecutable(.{ .name = "cache_bench", .root_module = mod });
     b.installArtifact(exe);
 
-    addTests(b, target, optimize, deps, engine_obj, exe);
+    addTests(b, target, optimize, deps, exe);
 }

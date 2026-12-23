@@ -50,7 +50,7 @@ fn internalWriteAll(fd: c_int, bytes: []const u8) bool {
     return true;
 }
 
-pub export fn ra8_viewer_write_ppm565(
+pub fn ra8_viewer_write_ppm565(
     px_ptr: ?[*]const u16,
     w: u32,
     h: u32,
@@ -87,7 +87,7 @@ pub export fn ra8_viewer_write_ppm565(
     return if (ok and closed == 0) abi.k_ra8_ok else abi.k_ra8_err_not_found;
 }
 
-pub export fn ra8_viewer_dump_ppm(
+pub fn ra8_viewer_dump_ppm(
     r_ptr: ?*const abi.ra8_viewer_reader_t,
     path: ?[*:0]const u8,
 ) callconv(.c) abi.ra8_err_t {

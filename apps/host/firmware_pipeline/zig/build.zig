@@ -42,27 +42,20 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
+    const io_mod = b.createModule(.{
+        .root_source_file = b.path("../src/firmware_pipeline_io.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    _ = io_types;
     executable_module.addImport("abi_types", abi_types);
-    executable_module.addImport("io_types", io_types);
+    executable_module.addImport("io", io_mod);
     const executable = b.addExecutable(.{
         .name = "firmware_pipeline_zig_main",
         .root_module = executable_module,
     });
     executable.root_module.addObjectFile(library.getEmittedBin());
-
-    const c_mod = b.createModule(.{
-        .root_source_file = b.path("../src/c_support_root.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
-    c_mod.link_libc = true;
-    const c_lib = b.addLibrary(.{
-        .name = "firmware_pipeline_c",
-        .linkage = .static,
-        .root_module = c_mod,
-    });
-    executable.root_module.linkLibrary(c_lib);
 
     const install_executable = b.addInstallArtifact(executable, .{});
     b.getInstallStep().dependOn(&install_executable.step);

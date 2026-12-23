@@ -4,39 +4,40 @@
 //! Reporting for the block sweep: machine-parseable rows, summary tables, and knee verdict.
 
 const std = @import("std");
-const internal = @import("internal_types");
+const internal = @import("internal_types.zig");
 
 const s_cbs_pct_f: f64 = 100.0;
 const s_cbs_mib_f: f64 = 1048576.0;
 const s_cbs_ns_per_s_f: f64 = 1000000000.0;
 const s_cbs_ns_per_us_f: f64 = 1000.0;
 
-export fn priv_print_row(sink: [*c]internal.cb_sink_t, r: [*c]const internal.cbs_row_t) callconv(.c) c_int {
-    if (r == null or r.*.reads == 0) {
+pub fn priv_print_row(sink: ?*internal.cb_sink_t, row_opt: ?*const internal.cbs_row_t) i32 {
+    const r = row_opt orelse return 0;
+    if (r.reads == 0) {
         return 0;
     }
-    const wall: u64 = if (r.*.wall_ns == 0) 1 else r.*.wall_ns;
-    const mib_s: f64 = (@as(f64, @floatFromInt(r.*.reads)) * @as(f64, @floatFromInt(internal.k_cbs_req_bytes)) / s_cbs_mib_f) /
+    const wall: u64 = if (r.wall_ns == 0) 1 else r.wall_ns;
+    const mib_s: f64 = (@as(f64, @floatFromInt(r.reads)) * @as(f64, @floatFromInt(internal.k_cbs_req_bytes)) / s_cbs_mib_f) /
         (@as(f64, @floatFromInt(wall)) / s_cbs_ns_per_s_f);
-    const ns_per_read: f64 = @as(f64, @floatFromInt(wall)) / @as(f64, @floatFromInt(r.*.reads));
+    const ns_per_read: f64 = @as(f64, @floatFromInt(wall)) / @as(f64, @floatFromInt(r.reads));
     return if (internal.sinkFormat(
         sink,
         "sweep-block backend={s} leg={s} block={d} frames={d} reads={d} hits={d} " ++
             "misses={d} evictions={d} backend_calls={d} backend_bytes={d} " ++
             "src_bytes={d} backing_bytes={d} wall_us={d} mib_s={d:.1} ns_per_read={d:.1}\n",
         .{
-            std.mem.span(@as([*:0]const u8, @ptrCast(r.*.backend))),
-            std.mem.span(@as([*:0]const u8, @ptrCast(r.*.leg))),
-            r.*.block_bytes,
-            r.*.frames,
-            r.*.reads,
-            r.*.hits,
-            r.*.misses,
-            r.*.evictions,
-            r.*.be_calls,
-            r.*.be_bytes,
-            r.*.src_bytes,
-            r.*.backing_bytes,
+            std.mem.span(r.backend.?),
+            std.mem.span(r.leg.?),
+            r.block_bytes,
+            r.frames,
+            r.reads,
+            r.hits,
+            r.misses,
+            r.evictions,
+            r.be_calls,
+            r.be_bytes,
+            r.src_bytes,
+            r.backing_bytes,
             wall / @as(u64, internal.k_cbs_ns_per_us),
             mib_s,
             ns_per_read,
@@ -60,22 +61,19 @@ fn internalBlockLabel(block: u32, out: []u8) void {
 }
 
 fn internalFindRow(
-    rows: [*c]const internal.cbs_row_t,
+    rows: [*]const internal.cbs_row_t,
     n: u32,
-    be: [*c]const u8,
-    leg: [*c]const u8,
+    be: [*:0]const u8,
+    leg: [*:0]const u8,
     block: u32,
 ) ?*const internal.cbs_row_t {
-    if (rows == null or be == null or leg == null) {
-        return null;
-    }
-    const be_slice = std.mem.span(@as([*:0]const u8, @ptrCast(be)));
-    const leg_slice = std.mem.span(@as([*:0]const u8, @ptrCast(leg)));
+    const be_slice = std.mem.span(be);
+    const leg_slice = std.mem.span(leg);
     var i: u32 = 0;
     while (i < n) : (i += 1) {
         if (rows[i].block_bytes == block) {
-            const row_be = std.mem.span(@as([*:0]const u8, @ptrCast(rows[i].backend)));
-            const row_leg = std.mem.span(@as([*:0]const u8, @ptrCast(rows[i].leg)));
+            const row_be = std.mem.span(rows[i].backend.?);
+            const row_leg = std.mem.span(rows[i].leg.?);
             if (std.mem.eql(u8, row_be, be_slice) and std.mem.eql(u8, row_leg, leg_slice)) {
                 return &rows[i];
             }
@@ -94,15 +92,15 @@ fn internalRowMibs(r: ?*const internal.cbs_row_t) f64 {
         (@as(f64, @floatFromInt(wall)) / s_cbs_ns_per_s_f);
 }
 
-export fn priv_print_seq_table(
-    sink: [*c]internal.cb_sink_t,
-    rows: [*c]const internal.cbs_row_t,
+pub fn priv_print_seq_table(
+    sink: ?*internal.cb_sink_t,
+    rows: [*]const internal.cbs_row_t,
     nrows: u32,
-    be: [*c]const u8,
-    blocks: [*c]const u32,
+    be: [*:0]const u8,
+    blocks: [*]const u32,
     nblocks: u32,
-) callconv(.c) c_int {
-    if (internal.sinkFormat(sink, "\n### `{s}` -- sequential whole-object scan (leg a)\n\n", .{std.mem.span(@as([*:0]const u8, @ptrCast(be)))}) != internal.k_cb_io_ok or
+) i32 {
+    if (internal.sinkFormat(sink, "\n### `{s}` -- sequential whole-object scan (leg a)\n\n", .{std.mem.span(be)}) != internal.k_cb_io_ok or
         internal.sinkFormat(
             sink,
             "| block | frames | MiB/s | ns/read | est us/miss | backend calls | " ++
@@ -153,15 +151,15 @@ export fn priv_print_seq_table(
     return 0;
 }
 
-export fn priv_print_hot_table(
-    sink: [*c]internal.cb_sink_t,
-    rows: [*c]const internal.cbs_row_t,
+pub fn priv_print_hot_table(
+    sink: ?*internal.cb_sink_t,
+    rows: [*]const internal.cbs_row_t,
     nrows: u32,
-    be: [*c]const u8,
-    blocks: [*c]const u32,
+    be: [*:0]const u8,
+    blocks: [*]const u32,
     nblocks: u32,
-) callconv(.c) c_int {
-    if (internal.sinkFormat(sink, "\n### `{s}` -- same-block re-read (leg b, pure hit path)\n\n", .{std.mem.span(@as([*:0]const u8, @ptrCast(be)))}) != internal.k_cb_io_ok or
+) i32 {
+    if (internal.sinkFormat(sink, "\n### `{s}` -- same-block re-read (leg b, pure hit path)\n\n", .{std.mem.span(be)}) != internal.k_cb_io_ok or
         internal.sinkFormat(sink, "| block | ns/read | hits | misses |\n", .{}) != internal.k_cb_io_ok or
         internal.sinkFormat(sink, "|------:|--------:|-----:|-------:|\n", .{}) != internal.k_cb_io_ok)
     {
@@ -199,15 +197,12 @@ const CbsKnee = struct {
 };
 
 fn internalFindKnee(
-    rows: [*c]const internal.cbs_row_t,
+    rows: [*]const internal.cbs_row_t,
     nrows: u32,
-    blocks: [*c]const u32,
+    blocks: [*]const u32,
     nblocks: u32,
     out: *CbsKnee,
 ) bool {
-    if (blocks == null) {
-        return false;
-    }
     out.* = .{};
     var i: u32 = 0;
     while (i < nblocks) : (i += 1) {
@@ -238,17 +233,17 @@ fn internalFindKnee(
 }
 
 fn internalPrintVerdict(
-    sink: [*c]internal.cb_sink_t,
+    sink: ?*internal.cb_sink_t,
     knee: *const CbsKnee,
-    knee_label: [*c]const u8,
-    default_label: [*c]const u8,
+    knee_label: []const u8,
+    default_label: []const u8,
     knee_pct: f64,
-) c_int {
+) i32 {
     if (knee.knee_block == internal.k_cbs_default_chunk) {
         return if (internal.sinkFormat(
             sink,
             "The measured knee lands on the current {s} `.rabook` chunk default: keep it.\n",
-            .{std.mem.span(@as([*:0]const u8, @ptrCast(default_label)))},
+            .{default_label},
         ) == internal.k_cb_io_ok) 0 else 1;
     }
     if (knee.knee_block < internal.k_cbs_default_chunk) {
@@ -258,8 +253,8 @@ fn internalPrintVerdict(
                 "{d:.1}% of peak on this backend, at a smaller per-miss inflate " ++
                 "latency and less RAM per frame.\n",
             .{
-                std.mem.span(@as([*:0]const u8, @ptrCast(default_label))),
-                std.mem.span(@as([*:0]const u8, @ptrCast(knee_label))),
+                default_label,
+                knee_label,
                 knee_pct,
             },
         ) == internal.k_cb_io_ok) 0 else 1;
@@ -269,17 +264,17 @@ fn internalPrintVerdict(
         "The knee sits ABOVE the current {s} default: sequential throughput " ++
             "is still climbing past it; consider a larger chunk if per-miss " ++
             "latency allows.\n",
-        .{std.mem.span(@as([*:0]const u8, @ptrCast(default_label)))},
+        .{default_label},
     ) == internal.k_cb_io_ok) 0 else 1;
 }
 
-export fn priv_print_crossover(
-    sink: [*c]internal.cb_sink_t,
-    rows: [*c]const internal.cbs_row_t,
+pub fn priv_print_crossover(
+    sink: ?*internal.cb_sink_t,
+    rows: [*]const internal.cbs_row_t,
     nrows: u32,
-    blocks: [*c]const u32,
+    blocks: [*]const u32,
     nblocks: u32,
-) callconv(.c) c_int {
+) i32 {
     var k: CbsKnee = .{};
     if (!internalFindKnee(rows, nrows, blocks, nblocks, &k)) {
         return if (internal.sinkFormat(
@@ -312,7 +307,7 @@ export fn priv_print_crossover(
     {
         return 1;
     }
-    if (internalPrintVerdict(sink, &k, &knee_l, &def_l, knee_pct) != 0) {
+    if (internalPrintVerdict(sink, &k, std.mem.sliceTo(&knee_l, 0), std.mem.sliceTo(&def_l, 0), knee_pct) != 0) {
         return 1;
     }
     return if (internal.sinkFormat(

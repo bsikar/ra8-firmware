@@ -53,12 +53,6 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pic = true,
     });
-    const io_types_mod = b.createModule(.{
-        .root_source_file = b.path("src/io_types.zig"),
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-    });
 
     const c_mod = b.createModule(.{
         .root_source_file = b.path("src/c_support_root.zig"),
@@ -96,10 +90,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .link_libc = true,
     });
+    const main_io_mod = b.createModule(.{
+        .root_source_file = b.path("src/firmware_pipeline_io.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
     zig_main_mod.addImport("abi_types", abi_types_mod);
-    zig_main_mod.addImport("io_types", io_types_mod);
+    zig_main_mod.addImport("io", main_io_mod);
     zig_main_mod.addObjectFile(zig_lib.getEmittedBin());
-    zig_main_mod.linkLibrary(c_lib);
     const zig_main_exe = b.addExecutable(.{
         .name = "firmware_pipeline_zig_main",
         .root_module = zig_main_mod,

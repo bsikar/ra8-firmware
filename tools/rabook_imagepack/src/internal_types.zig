@@ -65,10 +65,3 @@ pub const k_ra8_fmt_cli_rbkc_scratch_cap: u32 =
 pub const fw_fmt_cli_workspace_t = extern struct {
     bytes: [k_ra8_fmt_cli_workspace_bytes]u8 align(16),
 };
-
-pub extern fn priv_fmt_host_source_open(path: ?[*:0]const u8, max_size: u64, out: ?*fw_fmt_host_source_t) callconv(.c) err.ra8_err_t;
-pub extern fn priv_fmt_host_sources_same(first: ?*const fw_fmt_host_source_t, second: ?*const fw_fmt_host_source_t) callconv(.c) bool;
-pub extern fn priv_fmt_host_source_unchanged(source: ?*const fw_fmt_host_source_t) callconv(.c) err.ra8_err_t;
-pub extern fn priv_fmt_host_source_close(source: ?*fw_fmt_host_source_t) callconv(.c) void;
-pub extern fn priv_fmt_host_fd_sink(state: ?*fw_fmt_host_fd_sink_t) callconv(.c) abi.fw_fmt_sink_t;
-pub extern fn priv_fmt_host_transaction_begin(dest_path: ?[*:0]const u8, state: ?*fw_fmt_host_transaction_t, out: ?*abi.fw_fmt_transaction_t) callconv(.c) err.ra8_err_t;

@@ -9,7 +9,6 @@ const std = @import("std");
 const abi = @import("fmt_stream");
 const internal = @import("internal_types");
 const host_fd = @import("ra8_fmt_host_fd.zig");
-const host_spool = @import("ra8_fmt_host_spool.zig");
 const portable_convert = @import("ra8_fmt_portable_convert.zig");
 const portable_main = @import("ra8_fmt_portable_main.zig");
 const portable_verify = @import("ra8_fmt_portable_verify.zig");
@@ -27,7 +26,7 @@ fn rawPanic(msg: []const u8, ra: ?usize) noreturn {
 
 pub const panic = std.debug.FullPanic(rawPanic);
 
-const k_main_exit_usage: c_int = 2;
+const k_main_exit_usage: i32 = 2;
 
 var s_cli_workspace: internal.fw_fmt_cli_workspace_t = std.mem.zeroes(internal.fw_fmt_cli_workspace_t);
 
@@ -43,12 +42,7 @@ const s_usage: []const u8 =
     "book, " ++
     "one unit = one book\n";
 
-comptime {
-    _ = &host_fd.priv_fmt_host_sources_same;
-    _ = &host_spool.priv_fmt_host_spool_open;
-}
-
-fn dispatch(argc: c_int, argv: ?[*]?[*:0]u8, handled: *bool) c_int {
+fn dispatch(argc: i32, argv: ?[*]?[*:0]u8, handled: *bool) i32 {
     var status = portable_convert.priv_fmt_try_portable_convert(
         argc,
         argv,
@@ -80,10 +74,10 @@ pub export fn main(argc: c_int, argv: ?[*]?[*:0]u8) callconv(.c) c_int {
     const errors = host_fd.priv_fmt_host_fd_sink(&error_state);
     abi.ra8_log_set_byte_sink(host_fd.priv_fmt_host_log_byte, &error_state);
     var handled = false;
-    const status = dispatch(argc, argv, &handled);
+    const status = dispatch(@intCast(argc), argv, &handled);
     if (handled) {
-        return status;
+        return @intCast(status);
     }
     _ = report_mod.writeText(&errors, s_usage);
-    return k_main_exit_usage;
+    return @intCast(k_main_exit_usage);
 }
