@@ -16,7 +16,7 @@ Everything is Zig:
 - `src/main.zig`: the M85 application.
 - `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
   thread (initialize, object pool, fault notify, in-place load, start) and the
-  fault callback. Glue and kernel as in mod_manager_cpu1 (`threadx_cpu1`,
+  fault callback. Glue and kernel as in mod_manager_cpu1 (`rtos_cpu1`,
   `threadx_m33_modules`).
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000, with the fault count,
   CFSR, MMFAR and the ticks since the fault.

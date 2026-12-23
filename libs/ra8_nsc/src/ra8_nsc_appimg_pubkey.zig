@@ -8,7 +8,7 @@
 //! the Secure world, since admission reads it secure-side and hands only the
 //! pointer to the verify backend. The shipped default is the key
 //! libs/fw_app/tools/test_key.zig's seed derives, so images `zig build
-//! txm-hello-m33` signs keep passing until real provisioning lands. On-silicon
+//! mod-hello-m33` signs keep passing until real provisioning lands. On-silicon
 //! placement of the section inside the secure MRAM window is the
 //! hardware-gated three-case proof (RA8FW-1019's lane).
 

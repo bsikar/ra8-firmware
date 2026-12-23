@@ -22,7 +22,7 @@ for n from one and checks each answer. Those four are its first four sums.
 The client reaches its transport, and the transport its queues, through
 constant vtables: seven words of the module's data that hold function
 addresses. The module is built through C, and its start-up rebases those
-words. `zig build txm-module-check` holds the same source to the
+words. `zig build rtos-module-check` holds the same source to the
 relocation check, and a copy with one record left out has to fail it.
 
 - `src/main.zig`: the M85 application.

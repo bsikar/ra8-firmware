@@ -28,7 +28,7 @@ whole.
 
 ## Build and run
 
-`zig build txm-tour-m33` installs the signed module under `zig-out/arm/`,
+`zig build mod-tour-m33` installs the signed module under `zig-out/arm/`,
 and the app image builds with the rest of the M85 apps (`zig build arm`,
 `zig-out/arm/mod_sd_tour_m85.elf` and `.bin`). Copy `mod_tour_m33.fwapp`
 to the card root and run; the backend creates `/apps` and the module's own

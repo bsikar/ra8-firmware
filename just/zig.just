@@ -28,15 +28,15 @@ default:
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
     @echo "  just zig::gen-check         Run native Zig generator checks"
     @echo "  just zig::parity            Print the slice manifest"
-    @echo "  just zig::txm-hello-m33        Build the hello-world ZMOD module for CPU1"
-    @echo "  just zig::txm-tour-m33         Build the syscall-tour ZMOD module for CPU1"
-    @echo "  just zig::txm-translate-m33    Build the translation module's shell for CPU1"
-    @echo "  just zig::txm-touch-led-m33    Build the touch-to-LED demo module for CPU1"
+    @echo "  just zig::mod-hello-m33        Build the hello-world RMOD module for CPU1"
+    @echo "  just zig::mod-tour-m33         Build the syscall-tour RMOD module for CPU1"
+    @echo "  just zig::mod-translate-m33    Build the translation module's shell for CPU1"
+    @echo "  just zig::mod-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
     @echo "  just zig::netxduo-host        Alias for tcpip-host (retained for compatibility)"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
-    @echo "  just zig::txm-module-check     Build Zig module probes via C, check relocations"
+    @echo "  just zig::rtos-module-check    Build Zig module probes via C, check relocations"
     @echo "  just zig::checks               Run native Zig build, file-size, freestanding, and path checks"
     @echo "  just zig::stack-usage          Enforce STACK_BYTES budgets across .su files"
     @echo "  just zig::app-sizes            Print ELF text/data/bss size report"
@@ -97,20 +97,20 @@ gen-check: _zig
 parity: _zig
     "${RA8_ZIG}" build parity
 
-txm-hello-m33: _zig
-    "${RA8_ZIG}" build txm-hello-m33
+mod-hello-m33: _zig
+    "${RA8_ZIG}" build mod-hello-m33
 
 # The syscall-tour module for CPU1 (RA8FW-1023).
-txm-tour-m33: _zig
-    "${RA8_ZIG}" build txm-tour-m33
+mod-tour-m33: _zig
+    "${RA8_ZIG}" build mod-tour-m33
 
 # The translation module's shell for CPU1 (RA8FW-680).
-txm-translate-m33: _zig
-    "${RA8_ZIG}" build txm-translate-m33
+mod-translate-m33: _zig
+    "${RA8_ZIG}" build mod-translate-m33
 
 # The touch-to-LED demo module for CPU1 (RA8FW-1262).
-txm-touch-led-m33: _zig
-    "${RA8_ZIG}" build txm-touch-led-m33
+mod-touch-led-m33: _zig
+    "${RA8_ZIG}" build mod-touch-led-m33
 
 # The ra8_ipif host harness over the first-party Zig RTOS POSIX compat layer and ra8_tcpip.
 tcpip-host: _zig
@@ -120,10 +120,10 @@ tcpip-host: _zig
 netxduo-host: _zig
     "${RA8_ZIG}" build netxduo-host
 
-# Zig as ThreadX module objects through the C backend and gcc, with the
+# Zig RTOS module objects through the C backend and gcc, with the
 # data-relocation check on the linked probes (RA8FW-540).
-txm-module-check: _zig
-    "${RA8_ZIG}" build txm-module-check
+rtos-module-check: _zig
+    "${RA8_ZIG}" build rtos-module-check
 
 # Build and test every host app and developer tool with a build.zig (RA8FW-1489).
 tools: _zig

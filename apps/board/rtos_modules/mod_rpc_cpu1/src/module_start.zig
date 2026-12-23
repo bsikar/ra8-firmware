@@ -14,7 +14,7 @@
 //! The client reaches its transport, and the transport its queues, through
 //! constant vtables of function pointers. Those words are in the module's
 //! data, so the module is built through C and its start-up rebases them
-//! (RA8FW-539); `zig build txm-module-check` holds them to the records.
+//! (RA8FW-539); `zig build rtos-module-check` holds them to the records.
 
 const rtos = @import("fw_rtos");
 const rpc = @import("fw_rpc");

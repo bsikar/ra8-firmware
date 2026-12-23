@@ -6,7 +6,7 @@
 //! then signature) with a software Ed25519 backend and the pinned test
 //! public key, then read its manifest so the resident image knows whose
 //! calls it is serving. The key is the one libs/fw_app/tools/test_key.zig's
-//! seed derives, so only images `zig build txm-tour-m33` signs pass.
+//! seed derives, so only images `zig build mod-tour-m33` signs pass.
 
 const std = @import("std");
 const appimg_verify = @import("app_resident").verify;

@@ -32,7 +32,7 @@ The app sets `txm_manager` in the build table: it links
 the one read off the card.
 
 The card needs `mod_hello_m33.fwapp` and `mod_fault_m33.fwapp` in its
-root. `zig build txm-hello-m33` installs both under `zig-out/arm/`.
+root. `zig build mod-hello-m33` installs both under `zig-out/arm/`.
 
 Console, on a pass:
 

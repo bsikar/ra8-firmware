@@ -15,7 +15,7 @@ Everything is Zig:
 - `src/cpu1_main.zig`: CPU1's `tx_application_define` and the Module Manager
   thread (initialize, object pool, in-place load, start), the sequence from
   upstream's `sample_threadx_module_manager.c`. The vector table, reset path
-  and SysTick retune come from the `threadx_cpu1` glue; the kernel is
+  and SysTick retune come from the `rtos_cpu1` glue; the kernel is
   `threadx_m33_modules`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed and the module's run count.

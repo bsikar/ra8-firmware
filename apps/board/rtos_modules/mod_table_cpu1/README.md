@@ -28,7 +28,7 @@ not rebased would not come back with these values.
 - `src/cpu1_main.zig`: CPU1's `tx_application_define`, the Module Manager
   thread, and `_txm_module_manager_application_request`, which works each
   value out for itself and records whether the module's matched. The vector
-  table, reset path and SysTick retune come from the `threadx_cpu1` glue; the
+  table, reset path and SysTick retune come from the `rtos_cpu1` glue; the
   kernel is `threadx_m33_modules`.
 - `src/shared.zig`: the shared-SRAM block at 0x2210_0000. It records the
   first manager step that failed, how many values were reported, how many
@@ -38,7 +38,7 @@ not rebased would not come back with these values.
 
 The module is `tests/zig_build_graph/rtos_module_probes/table.zig`, built as
 `mod_table_m33` and packed into `.txm_module` by the build graph. It is the
-same source `zig build txm-module-check` holds to the relocation check.
+same source `zig build rtos-module-check` holds to the relocation check.
 
 There is no CMakeLists.txt: `ra8_add_app()` cannot declare a Zig main, so this
 app exists only in the Zig build graph. `zig build arm` emits

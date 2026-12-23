@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The mailbox block both cores of mod_dual_mailbox agree on, in shared SRAM
-//! at the address threadx_cpu1 already uses (SRAM1 upper half, unused with
+//! at the address rtos_cpu1 already uses (SRAM1 upper half, unused with
 //! TrustZone off). The M85 clears it before the release. CPU1 writes the status
 //! words; the two slots carry queue messages each way (pump.zig).
 

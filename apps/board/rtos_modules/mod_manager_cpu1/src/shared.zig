@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The block both cores of mod_manager_cpu1 agree on, in shared SRAM at the
-//! address threadx_cpu1 already uses (SRAM1 upper half, unused with TrustZone
+//! address rtos_cpu1 already uses (SRAM1 upper half, unused with TrustZone
 //! off). CPU1's Module Manager thread writes it; the M85 only reads it after
 //! clearing it before the release.
 

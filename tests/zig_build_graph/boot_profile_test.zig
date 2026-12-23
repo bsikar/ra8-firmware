@@ -37,7 +37,7 @@ test "tz_nsc_cgc_usb carries the NS memory map defines" {
 }
 
 test "an app with no profile has no middle rung" {
-    const app = appNamed("threadx_stkof");
+    const app = appNamed("rtos_stkof");
     try std.testing.expectEqual(@as(?[]const u8, null), sources.profileBootPath(std.testing.allocator, app, "system_init.c"));
 }
 

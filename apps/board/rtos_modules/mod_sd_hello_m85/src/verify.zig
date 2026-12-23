@@ -9,7 +9,7 @@
 //! the `.ra8_nsc_appimg_pubkey` Secure-flash section carries
 //! (ra8_nsc_appimg_pubkey, RA8FW-291), whose shipped default derives from
 //! libs/fw_app/tools/test_key.zig's seed, so only images
-//! `zig build txm-hello-m33` signs pass.
+//! `zig build mod-hello-m33` signs pass.
 const std = @import("std");
 
 const root = @import("root");
