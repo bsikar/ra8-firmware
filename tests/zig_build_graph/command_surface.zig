@@ -294,9 +294,9 @@ test "the step parser reads every b.step spelling this graph uses" {
     const source =
         \\    const test_step = b.step("test", "Run it");
         \\    const arm_step = b.step("arm", b.fmt("Cross-build {d} apps", .{n}));
-        \\    const soup_step = b.step(
-        \\        "test-soup",
-        \\        "Compile the vendored C",
+        \\    const codecs_step = b.step(
+        \\        "test-codecs",
+        \\        "Run pure-Zig codec suites",
         \\    );
         \\
     ;
@@ -305,7 +305,7 @@ test "the step parser reads every b.step spelling this graph uses" {
     try std.testing.expectEqual(@as(usize, 3), steps.len);
     try std.testing.expectEqualStrings("test", steps[0]);
     try std.testing.expectEqualStrings("arm", steps[1]);
-    try std.testing.expectEqualStrings("test-soup", steps[2]);
+    try std.testing.expectEqualStrings("test-codecs", steps[2]);
 }
 
 test "a step with no recipe is the drift the audit found, in both directions" {

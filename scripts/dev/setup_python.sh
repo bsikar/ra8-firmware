@@ -139,7 +139,7 @@ if [[ "$-" == *p* ]]; then
       "$bootstrap_python" "$UV_BOOTSTRAP" --run --no-config pip check \
       --python "$target_python" || return 1
     "$target_python" -c \
-      'import PIL, clang.cindex, dotenv, hvac, kasa, kubernetes, serial, usb.core, yaml' || return 1
+      'import PIL, ethosu' || return 1
     PATH="$VENV_DIR/bin:$PATH" "$target_python" scripts/checks/check_tool_versions.py \
       ruff yamllint || return 1
     PATH="$VENV_DIR/bin:$PATH" command -v vela >/dev/null ||
@@ -301,10 +301,8 @@ if [[ "$-" == *p* ]]; then
     chmod +x "$target_python"
     VENV_DIR="$tmp/venv"
     mkdir -p "$VENV_DIR/bin"
-    for tool in vela; do
-      printf '#!/bin/sh\nexit 0\n' >"$VENV_DIR/bin/$tool"
-      chmod +x "$VENV_DIR/bin/$tool"
-    done
+    printf '#!/bin/sh\nexit 0\n' >"$VENV_DIR/bin/vela"
+    chmod +x "$VENV_DIR/bin/vela"
 
     UV_BOOTSTRAP="$fake_bootstrap"
     RA8_SETUP_TEST_LOG="$log" uv_sync /usr/bin/python3 "$VENV_DIR"

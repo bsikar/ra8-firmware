@@ -12,8 +12,6 @@ const Middleware = middleware.Middleware;
 /// Pure-Zig TLS/PSA crypto middleware (`fw_tls`, replacing retired Mbed TLS / TF-PSA-Crypto).
 pub const mbedtls = Middleware{
     .name = "mbedtls",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
@@ -30,13 +28,10 @@ pub const mbedtls = Middleware{
 /// Pure-Zig ESP-hosted protocol middleware (`ra8_c6proto`, replacing retired C esp-hosted + protobuf-c).
 pub const esp_hosted = Middleware{
     .name = "esp_hosted",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .soup_c_sources = &.{},
     .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .private_defines = &.{},
@@ -54,8 +49,6 @@ pub const esp_hosted = Middleware{
 /// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/ra8_ble_host`).
 pub const nimble = Middleware{
     .name = "nimble",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},

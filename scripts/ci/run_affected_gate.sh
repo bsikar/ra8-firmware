@@ -48,12 +48,12 @@ fi
 
 if [ "$job_name" = "test-suites" ]; then
   run_tests="0"
-  ctest_regex=""
+  test_regex=""
   host_targets=()
   while IFS= read -r line; do
     case "$line" in
       RA8_PLAN_RUN=*) run_tests="${line#RA8_PLAN_RUN=}" ;;
-      RA8_PLAN_REGEX=*) ctest_regex="${line#RA8_PLAN_REGEX=}" ;;
+      RA8_PLAN_REGEX=*) test_regex="${line#RA8_PLAN_REGEX=}" ;;
       RA8_PLAN_TARGET=*) host_targets+=("${line#RA8_PLAN_TARGET=}") ;;
     esac
   done < <(/bin/bash -p scripts/ci/ra8_ci_tools.sh affected --base "$base_ref" --head HEAD --shell-job test-suites)
@@ -62,7 +62,7 @@ if [ "$job_name" = "test-suites" ]; then
     echo "affected-ci: skipping test-suites (no affected host tests)."
     exit 0
   fi
-  if [ "${#host_targets[@]}" -gt 0 ] && [ -n "$ctest_regex" ]; then
+  if [ "${#host_targets[@]}" -gt 0 ] && [ -n "$test_regex" ]; then
     echo "affected-ci: running scoped host tests (${#host_targets[@]} target(s))..."
     changed_csv="$(git diff --name-only "$base_ref" HEAD | tr '
 ' ',' | sed 's/,$//')"

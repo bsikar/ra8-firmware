@@ -304,7 +304,6 @@ pub const cross_apps = [_]CrossApp{
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
             .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
-            .vendored = &.{},
             .zig_sources = &.{"libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in fw_core's archive, and the

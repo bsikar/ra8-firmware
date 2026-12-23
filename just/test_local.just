@@ -28,9 +28,9 @@ run name="":
         "{{ just_executable() }}" zig::test
         exit $?
     elif [ "${REGEX}" = "test_unarch_xz" ]; then
-        "{{ just_executable() }}" zig::test_soup
+        "{{ just_executable() }}" zig::test_codecs
         exit $?
-    elif [ "${REGEX}" = "ra8_ipif" ] || [ "${REGEX}" = "tcpip-host" ] || [ "${REGEX}" = "netxduo-host" ]; then
+    elif [ "${REGEX}" = "ra8_ipif" ] || [ "${REGEX}" = "tcpip-host" ]; then
         "{{ just_executable() }}" zig::tcpip-host
         exit $?
     fi

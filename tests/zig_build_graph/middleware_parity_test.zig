@@ -31,20 +31,17 @@ fn containsZigSrc(haystack: anytype, needle: []const u8) bool {
 test "RA8FW-1621: fw_rtos replaces retired threadx and threadx_ns with first-party Zig RTOS" {
     _ = cpu1_tx;
     try std.testing.expect(containsZigSrc(mw.fw_rtos.zig_sources, "libs/fw_rtos/src/runtime.zig"));
-    try std.testing.expect(containsStr(mw.fw_rtos.public_include_dirs, "libs/if/inc"));
-    try std.testing.expect(containsStr(mw.fw_rtos.public_system_include_dirs, "libs/fw_rtos/inc"));
+    try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_include_dirs.len);
+    try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_system_include_dirs.len);
     try std.testing.expect(containsStr(mw.fw_rtos.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
-    try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.soup_c_dirs.len);
 }
 
-test "RA8FW-1471: netxduo resolves to ra8_tcpip_runtime archive and headers" {
-    try std.testing.expectEqual(@as(usize, 0), mw.netxduo.soup_c_dirs.len);
+test "RA8FW-1471: netxduo resolves to ra8_tcpip_runtime archive and bridge sources" {
     try std.testing.expectEqualStrings("ra8_tcpip_runtime", mw.netxduo.zig_archives[0].artifact);
     try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
-test "RA8FW-1472: usbx resolves to ra8_usb_core_runtime archive, headers, and bridge sources" {
-    try std.testing.expectEqual(@as(usize, 0), mw.usbx.soup_c_globs.len);
+test "RA8FW-1472: usbx resolves to ra8_usb_core_runtime archive and bridge sources" {
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_DEVICE_SIDE_ONLY"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
@@ -64,7 +61,6 @@ test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
 }
 
 test "RA8FW-1474: nimble resolves to ra8_ble_host_runtime archive and headers" {
-    try std.testing.expectEqual(@as(usize, 0), mw.nimble.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
     try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
     try std.testing.expectEqualStrings("ra8_ble_host_runtime", mw.nimble.zig_archives[0].artifact);
@@ -76,7 +72,6 @@ test "RA8FW-1475: mbedtls resolves to fw_tls archives and headers" {
 }
 
 test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {
-    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.soup_c_sources.len);
     try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
     try std.testing.expectEqual(@as(usize, 2), mw.esp_hosted.zig_archives.len);
     try std.testing.expectEqualStrings("ra8_c6proto", mw.esp_hosted.zig_archives[0].artifact);

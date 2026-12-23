@@ -72,11 +72,10 @@ SKIP_EXACT_PATHS: frozenset[str] = frozenset(
     }
 )
 SKIP_PREFIXES: tuple[str, ...] = ("docs/",)
-FIXTURE_TEST_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
-)
+FIXTURE_TEST_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 MAX_SCOPED_TESTS = 90
-MAX_CTEST_REGEX_LEN = 4096
+MAX_TEST_REGEX_LEN = 4096
 _LIBS_PART_LEN = 2
 _SHARED_LIBS_PART_LEN = 3
 
@@ -135,13 +134,13 @@ def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None
     return None
 
 
-def _format_ctest_regex(ctest_names: set[str]) -> str:
-    """Build an anchored exact-match CTest regex."""
-    if not ctest_names:
+def _format_test_regex(test_names: set[str]) -> str:
+    """Build an anchored exact-match host test regex."""
+    if not test_names:
         return ""
     parts = [
         f"{re.escape(name[:-2])}.*" if name.endswith(".*") else re.escape(name)
-        for name in sorted(ctest_names)
+        for name in sorted(test_names)
     ]
     return f"^({'|'.join(parts)})$"
 
@@ -152,7 +151,7 @@ def _full_plan() -> dict[str, object]:
         "mode": "full",
         "run_host_tests": True,
         "host_targets": [],
-        "ctest_regex": "",
+        "test_regex": "",
         "eil_ek_ra8d2": {"run": True, "mode": "full", "apps": []},
         "eil_fpb_ra8e1": {"run": True, "mode": "full", "apps": []},
         "eil_fpb_ra4t1": {"run": True, "mode": "full", "apps": []},
@@ -165,7 +164,7 @@ def _skip_plan() -> dict[str, object]:
         "mode": "skip",
         "run_host_tests": False,
         "host_targets": [],
-        "ctest_regex": "",
+        "test_regex": "",
         "eil_ek_ra8d2": {"run": False, "mode": "skip", "apps": []},
         "eil_fpb_ra8e1": {"run": False, "mode": "skip", "apps": []},
         "eil_fpb_ra4t1": {"run": False, "mode": "skip", "apps": []},
@@ -243,22 +242,22 @@ def _build_host_test_plan(
     *,
     full_host_tests: bool,
 ) -> tuple[bool, list[str], str]:
-    """Compute ``(run_host_tests, host_targets, ctest_regex)``."""
+    """Compute ``(run_host_tests, host_targets, test_regex)``."""
     selected_targets: set[str] = set(direct_tests)
     for mod in affected_modules:
         selected_targets.update(graph.module_to_tests.get(mod, ()))
     selected_targets.discard("test_coverage_compile_all")
-    selected_ctests: set[str] = set()
+    selected_tests: set[str] = set()
     for tgt in selected_targets:
         spec = graph.test_targets.get(tgt)
-        selected_ctests.update(spec.ctest_names if spec else {tgt})
-    ctest_regex = _format_ctest_regex(selected_ctests)
+        selected_tests.update(spec.test_names if spec else {tgt})
+    test_regex = _format_test_regex(selected_tests)
     if full_host_tests or (
-        len(selected_ctests) > MAX_SCOPED_TESTS or len(ctest_regex) > MAX_CTEST_REGEX_LEN
+        len(selected_tests) > MAX_SCOPED_TESTS or len(test_regex) > MAX_TEST_REGEX_LEN
     ):
         return True, [], ""
-    if selected_targets and selected_ctests:
-        return True, sorted(selected_targets), ctest_regex
+    if selected_targets and selected_tests:
+        return True, sorted(selected_targets), test_regex
     return False, [], ""
 
 
@@ -321,14 +320,14 @@ def plan_affected(graph: RepoGraph, changed_files: list[str]) -> dict[str, objec
     if force_full:
         return _full_plan()
     affected_modules = _closure(graph, seed_modules)
-    run_host_tests, host_targets, ctest_regex = _build_host_test_plan(
+    run_host_tests, host_targets, test_regex = _build_host_test_plan(
         graph, affected_modules, direct_tests, full_host_tests=full_host_tests
     )
     return {
         "mode": "scoped",
         "run_host_tests": run_host_tests,
         "host_targets": host_targets,
-        "ctest_regex": ctest_regex,
+        "test_regex": test_regex,
         **_build_eil_board_plans(graph, non_skip, affected_modules, direct_examples),
     }
 

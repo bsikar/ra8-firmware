@@ -9,13 +9,11 @@ const workspace = @import("workspace/all.zig");
 
 pub const Slice = struct {
     name: []const u8,
-    porting_header: []const u8,
     zig_suite_path: []const u8,
 };
 
 pub const slice = Slice{
     .name = "xz_embedded",
-    .porting_header = "apps/shared_libs/fw_unarch/inc/xz_config.h",
     .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz_test.zig",
 };
 

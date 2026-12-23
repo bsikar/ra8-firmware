@@ -205,12 +205,16 @@ test "a middleware exports defines, include dirs and link options onto its app" 
     const defines = mw.appDefines(allocator, uses);
     try std.testing.expect(indexOf(defines, "-DTX_INCLUDE_USER_DEFINE_FILE") != null);
 
-    const include_dirs = mw.appIncludeDirs(allocator, uses);
-    try std.testing.expect(indexOf(include_dirs, "libs/if/inc") != null);
+    var custom = mw.fw_rtos;
+    custom.public_include_dirs = &.{"custom/pub"};
+    custom.public_system_include_dirs = &.{"custom/sys"};
+    const custom_uses = [_]mw.Middleware{custom};
+    const include_dirs = mw.appIncludeDirs(allocator, &custom_uses);
+    try std.testing.expect(indexOf(include_dirs, "custom/pub") != null);
 
-    const system_dirs = mw.appSystemIncludeDirs(allocator, uses);
-    try std.testing.expect(indexOf(system_dirs, "libs/fw_rtos/inc") != null);
-    try std.testing.expect(indexOf(include_dirs, "libs/fw_rtos/inc") == null);
+    const system_dirs = mw.appSystemIncludeDirs(allocator, &custom_uses);
+    try std.testing.expect(indexOf(system_dirs, "custom/sys") != null);
+    try std.testing.expect(indexOf(include_dirs, "custom/sys") == null);
 
     const link_options = mw.appLinkOptions(allocator, uses);
     try std.testing.expect(indexOf(link_options, "-Wl,--undefined=_tx_timer_interrupt") != null);
@@ -254,25 +258,18 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
 test "a middleware's include path is its own, not the app's" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const dirs = mw.includeDirs(arena.allocator(), mw.fw_rtos);
-    try std.testing.expectEqual(@as(usize, 1), dirs.len);
-    try std.testing.expectEqualStrings("libs/if/inc", dirs[0]);
+    var sample = mw.fw_rtos;
+    sample.private_include_dirs = &.{"mw/priv"};
+    sample.public_include_dirs = &.{"mw/pub"};
+    const dirs = mw.includeDirs(arena.allocator(), sample);
+    try std.testing.expectEqual(@as(usize, 2), dirs.len);
+    try std.testing.expectEqualStrings("mw/priv", dirs[0]);
+    try std.testing.expectEqualStrings("mw/pub", dirs[1]);
 
-    const esp_mw = mw.find("esp_hosted").?;
-    const esp_dirs = mw.includeDirs(arena.allocator(), esp_mw);
-    const esp_sys_dirs = mw.systemIncludeDirs(arena.allocator(), esp_mw);
-    try std.testing.expect(esp_sys_dirs.len > 0);
-    try std.testing.expectEqualStrings("libs/fw_rtos/inc", esp_sys_dirs[0]);
-    try std.testing.expect(indexOf(esp_dirs, "libs/if/inc") != null);
-
-    for ([_][]const u8{
-        "libs/ra8_board_ek_ra8d2/inc",
-        "libs/ra8_net_pal/inc",
-        "libs/ra8_usb_pal/inc",
-        "libs/fw_secure_app/inc",
-    }) |absent| {
-        try std.testing.expect(indexOf(dirs, absent) == null);
-    }
+    const rtos_dirs = mw.includeDirs(arena.allocator(), mw.fw_rtos);
+    try std.testing.expectEqual(@as(usize, 0), rtos_dirs.len);
+    const rtos_sys_dirs = mw.systemIncludeDirs(arena.allocator(), mw.fw_rtos);
+    try std.testing.expectEqual(@as(usize, 0), rtos_sys_dirs.len);
 }
 
 fn cpu1App(app: @TypeOf(dual_core_app)) cpu1.App {
@@ -461,17 +458,7 @@ test "the secure half names the CMSE import library, and only it does" {
 /// second, separate executable rather than an embedded blob.
 const ns_image_of = trust_zone_app.ns.?;
 
-test "the NS image retires vendored globs onto ra8_usb_core while vendoredSelects filters both arms" {
-    const core: ns.VendoredSet = .{ .dir = "pkg:example/core", .excluded_prefixes = &.{ "ux_dcd_sim_slave_", "ux_hcd_sim_host_" } };
-    try std.testing.expect(!ns.vendoredSelects(core, "ux_dcd_sim_slave_initialize.c"));
-    try std.testing.expect(!ns.vendoredSelects(core, "ux_hcd_sim_host_entry.c"));
-    try std.testing.expect(ns.vendoredSelects(core, "ux_device_stack_initialize.c"));
-    try std.testing.expect(!ns.vendoredSelects(core, "ux_device_stack_initialize.h"));
-
-    const bridge_glob: ns.VendoredSet = .{ .dir = "libs/ra8_usb_core/src", .prefix = "ux_dcd_ra8_usb" };
-    try std.testing.expect(ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb_ep.c"));
-    try std.testing.expect(!ns.vendoredSelects(bridge_glob, "ux_dcd_ra8_usb.zig"));
-    try std.testing.expectEqual(@as(usize, 0), ns_image_of.vendored.len);
+test "the NS image compiles its Zig USB bridge source directly" {
     try std.testing.expectEqual(@as(usize, 1), ns_image_of.zig_sources.len);
     try std.testing.expectEqualStrings("libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
 }
@@ -517,7 +504,7 @@ test "the NS image's defines are sorted and deduplicated, not declaration order"
 }
 
 test "the NS image's own sources are exactly the AUX_SRCS the secure image excludes" {
-    // One file set, two images. The only thing keeping ns_main.c out of the
+    // One file set, two images. The only thing keeping ns_main.zig out of the
     // M85 secure image and inside the NS one is these two lists agreeing.
     try std.testing.expectEqual(trust_zone_app.aux_srcs.len, ns_image_of.app_sources.len);
     for (trust_zone_app.aux_srcs, ns_image_of.app_sources) |aux, own| {

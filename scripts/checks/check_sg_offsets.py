@@ -4,7 +4,7 @@
 """Verify the NSC Secure-Gateway veneer slot offsets in a linked ELF.
 
 The tz_nsc_cgc_usb Non-Secure image reaches each NSC CGC veneer by NAME, not by
-address: ``ns_main.c`` declares the bare ``ra8_nsc_cgc_*`` prototypes and calls
+address: ``ns_main.zig`` declares the ``ra8_nsc_cgc_*`` externs and calls
 them, and the CMSE import library the Secure link emits (``--cmse-implib
 --out-implib``, on this image's link line) binds those names to the
 Secure-Gateway stub addresses. That import library is derived FROM the Secure
@@ -29,7 +29,7 @@ link and the 40-veneer ``ra8d2-ereader`` link alike.
 
 PINNED, on the image EXPECTED_OFFSETS was derived from. That table records the
 byte offsets of the ``tz_nsc_cgc_usb`` veneer set, which is the exact set that
-app links (its CMakeLists passes ``NSC_SRCS ra8_nsc_cgc.c``). It is applied
+app links (its ``app.zon`` links ``ra8_nsc_cgc.zig``). It is applied
 when the ELF's veneer set equals the table's key set, so a drift in that app's
 ABI still fails the build; an app with a different veneer set gets the
 structural rule only, because its offsets are legitimately its own. Measured
@@ -63,7 +63,7 @@ import subprocess
 import sys
 
 # Expected byte offset of each SG veneer from g_ra8_ls_sgstubs_start, for the
-# tz_nsc_cgc_usb link (NSC_SRCS ra8_nsc_cgc.c, so exactly these three). Derived
+# tz_nsc_cgc_usb link (ra8_nsc_cgc.zig, so exactly these three). Derived
 # from that link, NOT from a naming rule: ld's stub order is not ascending
 # symbol-name order, as ra8d2-ereader.elf shows (40 stubs opening acmphs_init,
 # pdm_init, adc_init). Applied only to an ELF whose veneer set equals these

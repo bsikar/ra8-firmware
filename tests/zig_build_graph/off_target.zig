@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `OFF_TARGET_LIBS`: compiles listed libraries with `-DRA8_OFF_TARGET`
-//! (source-scoped) while exposing their `inc/` directories app-wide.
+//! (source-scoped).
 
 const std = @import("std");
 const src_tree = @import("src_tree.zig");
@@ -29,20 +29,11 @@ pub fn appendSources(b: *std.Build, libraries: []const []const u8, out: *std.Arr
     }
 }
 
-/// Appends `libs/<lib>/inc` for each listed library.
-pub fn appendIncludeDirs(b: *std.Build, libraries: []const []const u8, out: *std.ArrayList([]const u8)) void {
-    for (libraries) |library| {
-        const dir = b.fmt("libs/{s}/inc", .{library});
-        const exists = src_tree.exists(b, dir);
-        if (exists) out.append(b.allocator, dir) catch @panic("OOM");
-    }
-}
-
-test "the define is the one CMake hangs on those sources, and it is scoped to them" {
+test "the off-target define is scoped strictly to declared library sources" {
     try std.testing.expectEqualStrings("-DRA8_OFF_TARGET", off_target_define);
     const declared: []const []const u8 = &.{"fw_crypto"};
-    try std.testing.expect(isOffTargetSource(declared, "libs/fw_crypto/src/fw_crypto.c"));
-    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_crypto/inc/fw_crypto.h"));
-    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_core/src/ra8_scb.c"));
-    try std.testing.expect(!isOffTargetSource(&.{}, "libs/fw_crypto/src/fw_crypto.c"));
+    try std.testing.expect(isOffTargetSource(declared, "libs/fw_crypto/src/fw_crypto.zig"));
+    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_crypto/tests/fw_crypto_test.zig"));
+    try std.testing.expect(!isOffTargetSource(declared, "libs/fw_core/src/ra8_scb.zig"));
+    try std.testing.expect(!isOffTargetSource(&.{}, "libs/fw_crypto/src/fw_crypto.zig"));
 }

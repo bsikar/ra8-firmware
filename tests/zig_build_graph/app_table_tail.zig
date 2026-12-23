@@ -164,7 +164,6 @@ pub const apps = [_]CrossApp{
             .name = "tz_rtos_demo_ns",
             .app_sources = &.{"src/ns_main.zig"},
             .private_sources = &.{},
-            .vendored = &.{},
             .defines = &.{
                 "-DRA8_TRUSTZONE_ENABLE",
                 "-DRA8_PERIPH_NS_ALIAS",

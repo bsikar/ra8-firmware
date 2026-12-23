@@ -22,17 +22,12 @@ const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
-const soup = @import("middleware_extra.zig");
+const extra = @import("middleware_extra.zig");
 const app_local = @import("app_local.zig");
 pub const line_patch = @import("line_patch.zig");
 
 pub const Middleware = struct {
     name: []const u8,
-
-    soup_c_dirs: []const []const u8,
-
-    /// Directories whose `*.S` are the vendored port's assembly.
-    soup_asm_dirs: []const []const u8,
 
     /// Basenames dropped from the globs above because a project-owned copy
     /// replaces them. Getting this wrong is a duplicate-symbol link error on a
@@ -65,12 +60,6 @@ pub const Middleware = struct {
     /// PRIVATE compile definitions, on the middleware's own TUs only.
     private_defines: []const []const u8 = &.{},
 
-    /// Extra compiler options appended to the middleware's own C/C++ TUs.
-    soup_compile_options: []const []const u8 = &.{},
-
-    /// Headers force-included (`-include <path>`) on the middleware's own TUs.
-    soup_force_includes: []const []const u8 = &.{},
-
     /// INTERFACE link options, forced onto the app's link line.
     link_options: []const []const u8,
 
@@ -78,24 +67,6 @@ pub const Middleware = struct {
     /// directory BEFORE its PRIVATE ones, so `-Iport/threadx/inc` lands ahead
     /// of `-Ilibs/fw_core/inc` on the middleware's own compile line.
     public_include_dirs_first: bool = false,
-
-    /// Vendored `*.c` selected by basename prefix rather than taken whole,
-    /// the shape a `file(GLOB dir/<prefix>*.c)` plus `list(FILTER ... EXCLUDE
-    /// REGEX)` pair has. Compiled at the same no-warning bar as soup_c_dirs.
-    soup_c_globs: []const SoupGlob = &.{},
-
-    /// Explicit vendored `*.c` paths (`pkg:`-prefixed or repo-relative) compiled
-    /// into the middleware at its vendored bar.
-    soup_c_sources: []const []const u8 = &.{},
-
-    /// Explicit vendored C++ (`*.cc` / `*.cpp`) paths compiled with g++ and
-    /// `soup_compile_options` appended after the C++ warning profile.
-    soup_cxx_sources: []const []const u8 = &.{},
-
-    /// Directories whose lowercase `*.s` still need the C preprocessor (they
-    /// `#include` and `#define`), the shape ports_module/cortex_m33/gnu ships.
-    /// Assembled with the assembly flags plus `-x assembler-with-cpp`.
-    soup_cpp_asm_dirs: []const []const u8 = &.{},
 
     /// Project-owned Zig roots compiled into the same archive (RA8FW-526).
     /// Each is one object for thumb/eabihf at its own CPU, and its
@@ -141,35 +112,11 @@ pub const HeaderPatch = struct {
     rewrites: []const line_patch.Rewrite,
 };
 
-/// One prefix-selected glob over a vendored source directory.
-pub const SoupGlob = struct {
-    dir: []const u8,
-    /// Basename prefixes the glob selects. Empty means every `*.c`.
-    prefixes: []const []const u8 = &.{},
-    /// Basename prefixes the listfile filters back out afterwards.
-    excluded_prefixes: []const []const u8 = &.{},
-};
-
-/// True when `glob` selects `basename`.
-pub fn globSelects(glob: SoupGlob, basename: []const u8) bool {
-    if (!std.mem.endsWith(u8, basename, ".c")) return false;
-    for (glob.excluded_prefixes) |prefix| {
-        if (std.mem.startsWith(u8, basename, prefix)) return false;
-    }
-    if (glob.prefixes.len == 0) return true;
-    for (glob.prefixes) |prefix| {
-        if (std.mem.startsWith(u8, basename, prefix)) return true;
-    }
-    return false;
-}
-
 /// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
 /// `libs/fw_rtos/src/runtime.zig` (`RA8FW-1621`). Replaces both legacy
 /// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
 pub const fw_rtos = Middleware{
     .name = "fw_rtos",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .zig_sources = &.{
@@ -179,8 +126,8 @@ pub const fw_rtos = Middleware{
         },
     },
     .private_include_dirs = &.{},
-    .public_include_dirs = &.{"libs/if/inc"},
-    .public_system_include_dirs = &.{"libs/fw_rtos/inc"},
+    .public_include_dirs = &.{},
+    .public_system_include_dirs = &.{},
     .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
     .link_options = &.{
         "-Wl,--undefined=_tx_timer_interrupt",
@@ -192,8 +139,6 @@ pub const fw_rtos = Middleware{
 /// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/ra8_usb_core`).
 pub const usbx = Middleware{
     .name = "usbx",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
@@ -213,13 +158,10 @@ pub const usbx = Middleware{
 /// First-party Zig NOR wear-levelling (`ra8_wear_level`) in standalone mode.
 pub const levelx_standalone = Middleware{
     .name = "levelx_standalone",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{},
     .public_system_include_dirs = &.{},
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
     .link_options = &.{},
@@ -230,19 +172,10 @@ pub const levelx_standalone = Middleware{
 /// First-party Zig NOR wear-levelling (`ra8_wear_level`) over ThreadX and `ra8_xspi`.
 pub const levelx = Middleware{
     .name = "levelx",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
-    .private_include_dirs = &.{
-        "libs/fw_arch_armv8m/inc",
-        "arch",
-        "libs/fw_core/inc",
-        "libs/ra8_hal/inc",
-        "libs/ra8_board_ek_ra8d2/inc",
-    },
+    .private_include_dirs = &.{},
     .public_include_dirs = &.{},
-    .soup_c_globs = &.{},
     .public_system_include_dirs = &.{},
     .public_defines = &.{},
     .link_options = &.{},
@@ -259,8 +192,6 @@ pub const levelx = Middleware{
 /// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_tcpip`).
 pub const netxduo = Middleware{
     .name = "netxduo",
-    .soup_c_dirs = &.{},
-    .soup_asm_dirs = &.{},
     .replaced_basenames = &.{},
     .project_sources = &.{},
     .private_include_dirs = &.{},
@@ -275,9 +206,9 @@ pub const netxduo = Middleware{
     .app_include_dirs = &.{},
 };
 
-pub const mbedtls = soup.mbedtls;
-pub const esp_hosted = soup.esp_hosted;
-pub const nimble = soup.nimble;
+pub const mbedtls = extra.mbedtls;
+pub const esp_hosted = extra.esp_hosted;
+pub const nimble = extra.nimble;
 
 const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
 
@@ -399,79 +330,12 @@ pub fn isReplaced(mw: Middleware, basename: []const u8) bool {
 
 pub const Unit = struct {
     path: []const u8,
-    language: enum { c, cxx_soup, cxx_project, assembly, assembly_cpp },
+    language: enum { c, cxx_project, assembly, assembly_cpp },
 };
 
-fn collect(
-    b: *std.Build,
-    dir_path: []const u8,
-    extension: []const u8,
-    mw: Middleware,
-    out: *std.ArrayList(Unit),
-) void {
-    var dir = pkg_path.openDir(b, dir_path) orelse return;
-    defer dir.close(b.graph.io);
-
-    var names: std.ArrayList([]const u8) = .empty;
-    var it = dir.iterate();
-    while (it.next(b.graph.io) catch |err| {
-        std.debug.panic("ra8: cannot walk '{s}': {s}", .{ dir_path, @errorName(err) });
-    }) |entry| {
-        if (entry.kind != .file) continue;
-        if (!std.mem.endsWith(u8, entry.name, extension)) continue;
-        if (isReplaced(mw, entry.name)) continue;
-        names.append(b.allocator, b.dupe(entry.name)) catch @panic("OOM");
-    }
-    std.mem.sort([]const u8, names.items, {}, struct {
-        fn lessThan(_: void, a: []const u8, c: []const u8) bool {
-            return std.mem.lessThan(u8, a, c);
-        }
-    }.lessThan);
-    for (names.items) |name| {
-        out.append(b.allocator, .{
-            .path = b.fmt("{s}/{s}", .{ dir_path, name }),
-            .language = if (std.mem.eql(u8, extension, ".c"))
-                .c
-            else if (std.mem.eql(u8, extension, ".s"))
-                .assembly_cpp
-            else
-                .assembly,
-        }) catch @panic("OOM");
-    }
-}
-
-fn collectGlob(b: *std.Build, glob: SoupGlob, out: *std.ArrayList(Unit)) void {
-    var dir = pkg_path.openDir(b, glob.dir) orelse return;
-    defer dir.close(b.graph.io);
-
-    var names: std.ArrayList([]const u8) = .empty;
-    var it = dir.iterate();
-    while (it.next(b.graph.io) catch |err| {
-        std.debug.panic("ra8: cannot walk '{s}': {s}", .{ glob.dir, @errorName(err) });
-    }) |entry| {
-        if (entry.kind != .file or !globSelects(glob, entry.name)) continue;
-        names.append(b.allocator, b.dupe(entry.name)) catch @panic("OOM");
-    }
-    std.mem.sort([]const u8, names.items, {}, struct {
-        fn lessThan(_: void, a: []const u8, c: []const u8) bool {
-            return std.mem.lessThan(u8, a, c);
-        }
-    }.lessThan);
-    for (names.items) |name| {
-        out.append(b.allocator, .{ .path = b.fmt("{s}/{s}", .{ glob.dir, name }), .language = .c }) catch @panic("OOM");
-    }
-}
-
-/// Every translation unit compiled into the middleware archive: the vendored
-/// globs with the replaced basenames dropped, then the project-owned sources.
+/// Every project-owned translation unit compiled into the middleware archive.
 pub fn units(b: *std.Build, mw: Middleware) []const Unit {
     var out: std.ArrayList(Unit) = .empty;
-    for (mw.soup_c_dirs) |dir_path| collect(b, dir_path, ".c", mw, &out);
-    for (mw.soup_c_globs) |glob| collectGlob(b, glob, &out);
-    for (mw.soup_c_sources) |source| out.append(b.allocator, .{ .path = source, .language = .c }) catch @panic("OOM");
-    for (mw.soup_cxx_sources) |source| out.append(b.allocator, .{ .path = source, .language = .cxx_soup }) catch @panic("OOM");
-    for (mw.soup_asm_dirs) |dir_path| collect(b, dir_path, ".S", mw, &out);
-    for (mw.soup_cpp_asm_dirs) |dir_path| collect(b, dir_path, ".s", mw, &out);
     for (mw.project_sources) |source| {
         const lang: @FieldType(Unit, "language") = if (std.mem.endsWith(u8, source, ".S"))
             .assembly
@@ -514,7 +378,7 @@ pub const Toolchain = struct {
 
 pub fn unitDriver(tc: Toolchain, unit: Unit) []const u8 {
     return switch (unit.language) {
-        .cxx_soup, .cxx_project => tc.gxx,
+        .cxx_project => tc.gxx,
         .c, .assembly, .assembly_cpp => tc.gcc,
     };
 }
@@ -528,7 +392,7 @@ pub fn unitFlags(tc: Toolchain, mw: Middleware, unit: Unit) []const []const u8 {
     _ = mw;
     return switch (unit.language) {
         .c => tc.c_flags,
-        .cxx_soup, .cxx_project => tc.cxx_flags,
+        .cxx_project => tc.cxx_flags,
         .assembly, .assembly_cpp => tc.asm_flags,
     };
 }
@@ -538,7 +402,7 @@ pub fn unitFlags(tc: Toolchain, mw: Middleware, unit: Unit) []const []const u8 {
 pub fn languageFlags(unit: Unit) []const []const u8 {
     return switch (unit.language) {
         .assembly_cpp => &.{ "-x", "assembler-with-cpp" },
-        .c, .cxx_soup, .cxx_project, .assembly => &.{},
+        .c, .cxx_project, .assembly => &.{},
     };
 }
 
@@ -560,7 +424,7 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
 
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
     for (units(b, mw)) |unit| {
-        const is_cxx = unit.language == .cxx_soup or unit.language == .cxx_project;
+        const is_cxx = unit.language == .cxx_project;
         const is_asm = unit.language == .assembly or unit.language == .assembly_cpp;
         const uflags = unitFlags(tc, mw, unit);
         const driver = unitDriver(tc, unit);
@@ -576,13 +440,6 @@ pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Buil
             compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
         }
         lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, uflags);
-        if (unit.language == .c or unit.language == .cxx_soup) {
-            lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, mw.soup_compile_options);
-            for (mw.soup_force_includes) |force_inc| {
-                compile.addArg("-include");
-                compile.addFileArg(pkg_path.lazy(b, force_inc));
-            }
-        }
         lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, languageFlags(unit));
         compile.addArg("-c");
         compile.addFileArg(pkg_path.lazy(b, unit.path));

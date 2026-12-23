@@ -298,8 +298,6 @@ pub fn nsContext(
 ) ns_image.Context {
     const empty_mw = middleware.Middleware{
         .name = "",
-        .soup_c_dirs = &.{},
-        .soup_asm_dirs = &.{},
         .replaced_basenames = &.{},
         .project_sources = &.{},
         .private_include_dirs = &.{},
@@ -330,17 +328,17 @@ pub fn nsContext(
     };
 }
 
-/// Wire the SOUP & toolchain CMake-parity unit suite into `zig_test_step`
+/// Wire the middleware & toolchain parity unit suite into `zig_test_step`
 /// without pushing root build.zig past the repository's 1000-line ceiling.
-pub fn addSoupParityTests(
+pub fn addMiddlewareParityTests(
     b: *std.Build,
     zig_test_step: *std.Build.Step,
     build_graph_mod: *std.Build.Module,
 ) void {
-    const soup_parity_module = b.createModule(.{
+    const mw_parity_module = b.createModule(.{
         .root_source_file = b.path("tests/zig_build_graph/middleware_parity_test.zig"),
         .target = b.graph.host,
     });
-    soup_parity_module.addImport("build_graph", build_graph_mod);
-    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = soup_parity_module })).step);
+    mw_parity_module.addImport("build_graph", build_graph_mod);
+    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mw_parity_module })).step);
 }
