@@ -3,6 +3,10 @@
 
 //! fw_secure_app consumer: key-vault + OTA-commit contract self-check.
 
+const board = @import("ra8_board");
+const core = @import("fw_core");
+const secure_app = @import("fw_secure_app");
+
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_invalid_arg: ra8_err_t = 259;
@@ -43,27 +47,21 @@ const ra8_board_bringup_out_t = extern struct {
 };
 
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_delay_ms = core.time.delayMs;
 extern fn fw_key_vault_init() callconv(.c) ra8_err_t;
 extern fn fw_key_vault_store(slot: u16, key: ?[*]const u8) callconv(.c) ra8_err_t;
-extern fn fw_key_vault_sha256_xor_challenge(slot: u16, challenge: ?[*]const u8, out: ?[*]u8) callconv(.c) ra8_err_t;
+const fw_key_vault_sha256_xor_challenge = secure_app.abi.fw_key_vault_sha256_xor_challenge;
 extern fn fw_key_vault_set_mac_key(key: ?[*]const u8, key_len: u16) callconv(.c) ra8_err_t;
 extern fn fw_key_vault_load_mac_key(out: ?[*]u8, out_cap: u16, out_len: *u16) callconv(.c) ra8_err_t;
 extern fn fw_ota_commit_reset() callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_swap_bank(target: u8) callconv(.c) ra8_err_t;
+const fw_ota_commit_swap_bank = secure_app.abi.fw_ota_commit_swap_bank;
 extern fn fw_ota_commit_pending(out_target: ?*u8) callconv(.c) ra8_err_t;
-extern fn fw_ota_commit_set_bank_config(raw_value: u32) callconv(.c) ra8_err_t;
+const fw_ota_commit_set_bank_config = secure_app.abi.fw_ota_commit_set_bank_config;
 extern fn fw_ota_commit_get_bank_config(out_value: ?*u32) callconv(.c) ra8_err_t;
 
 const k_kat_key = [k_ra8_key_vault_key_bytes]u8{

@@ -1,6 +1,8 @@
 //! First-party Zig RTOS + Armv8-M MPU partition demo for RA8D2.
 
 const rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+const mpu = @import("ra8_mpu");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
@@ -53,24 +55,13 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-extern fn ra8_mpu_configure(cfg: *const MpuCfg) callconv(.c) u16;
-inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
+inline fn ra8_mpu_configure(cfg: *const MpuCfg) u16 {
+    return mpu.abi.ra8_mpu_configure(@ptrCast(@alignCast(cfg)));
 }
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
+const ra8_board_led_init = board.leds.init;
+const ra8_board_led_toggle = board.leds.toggle;
 
 const s_mpu_regions = [3]MpuRegion{
     .{ .base = k_mpu_region_mram_base, .size = k_mpu_region_mram_size, .priv = k_ra8_mpu_perm_ro, .unpriv = k_ra8_mpu_perm_ro, .executable = true, .shareable = k_ra8_mpu_share_non, .attr_idx = k_ra8_mpu_attr_idx_0 },

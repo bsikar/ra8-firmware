@@ -17,12 +17,7 @@ const k_loupe_src_h = sh.k_sh_loupe_h / sh.k_sh_loupe_zoom;
 var s_sh_loupe: [(k_loupe_src_w * k_loupe_src_h) / k_sh_two]u8 = @splat(0);
 var s_sh_cover_row: [sh.k_sh_fb_w]u8 = @splat(0);
 
-inline fn book_src_image(src: *const sh.BookSrc, img_idx: u32, out_img: *sh.BookImage) u32 {
-    const Abi = struct {
-        extern fn book_src_image(src: *const sh.BookSrc, img_idx: u32, out_img: *sh.BookImage) callconv(.c) u16;
-    };
-    return @intCast(Abi.book_src_image(src, img_idx, out_img));
-}
+extern fn book_src_image(src: *const sh.BookSrc, img_idx: u32, out_img: *sh.BookImage) callconv(.c) u16;
 extern fn book_src_image_rect(
     src: *const sh.BookSrc,
     img: *const sh.BookImage,

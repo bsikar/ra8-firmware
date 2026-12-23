@@ -1,4 +1,10 @@
 const rt = @import("ra8_io_roundtrip.zig");
+const if_api = @import("fw_if_api");
+const sdmmc = @import("ra8_sdmmc_spi");
+const io = @import("ra8_io");
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_fs_type_fat32: u8 = 32;
@@ -22,41 +28,24 @@ const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 =
 const Ra8SdmmcSpiSciPins = extern struct { sck: u16, cipo: u16, copi: u16, cs: u16 };
 const Ra8SdmmcSpiTransport = extern struct { bytes: [16]u8 = @splat(0), _align: [0]u32 = .{} };
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
+const ra8_log_init = core.log.init;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+const ra8_board_clock = board.clock.handle;
 inline fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u32 {
-    const Abi = struct {
-        extern fn fw_clock_rate_for(clk: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_clock_rate_for(clk, mod, out_hz));
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
 }
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-inline fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) u32 {
-    const Abi = struct {
-        extern fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdmmc_spi_transport_sci(chan, pclka_hz, pins, tr));
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-inline fn ra8_sdmmc_spi_init(tr: *const Ra8SdmmcSpiTransport) u32 {
-    const Abi = struct {
-        extern fn ra8_sdmmc_spi_init(tr: *const Ra8SdmmcSpiTransport) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdmmc_spi_init(tr));
-}
-inline fn ra8_io_vfs_init() u32 {
-    const Abi = struct {
-        extern fn ra8_io_vfs_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_init());
-}
+const ra8_board_uart_console_flush = board.console.flush;
+extern fn ra8_sdmmc_spi_transport_sci(chan: u8, pclka_hz: u32, pins: *const Ra8SdmmcSpiSciPins, tr: *Ra8SdmmcSpiTransport) callconv(.c) u16;
+const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
+const ra8_io_vfs_init = io.abi.ra8_io_vfs_init;
 inline fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_sdspi_init(bd: *Ra8IoBlockdev) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_sdspi_init(bd));
+    return io.abi.ra8_io_blockdev_sdspi_init(@ptrCast(@alignCast(bd)));
 }
 
 const s_tag: [*:0]const u8 = "ra8_io_sd_demo";

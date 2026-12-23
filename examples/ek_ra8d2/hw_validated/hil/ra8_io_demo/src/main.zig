@@ -1,4 +1,7 @@
 const rt = @import("ra8_io_roundtrip.zig");
+const io = @import("ra8_io");
+const core = @import("fw_core");
+const board = @import("ra8_board");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_fs_type_fat12: u8 = 12;
@@ -20,27 +23,22 @@ const Ra8IoBlockdevRamState = extern struct { bytes: [12]u8 = @splat(0), _align:
 const Ra8FsBackend = extern struct { bytes: [20]u8 = @splat(0), _align: [0]u32 = .{} };
 const Ra8IoStream = extern struct { bytes: [8]u8 = @splat(0), _align: [0]u32 = .{} };
 
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_console_stream(out: *Ra8IoStream) callconv(.c) u32;
-extern fn ra8_board_uart_console_flush() callconv(.c) u32;
+const ra8_log_init = core.log.init;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_console_stream(out: *Ra8IoStream) u32 {
+    return board.console_stream.open(@ptrCast(@alignCast(out)));
+}
+const ra8_board_uart_console_flush = board.console.flush;
 inline fn ra8_io_log_attach(s: *Ra8IoStream) u32 {
-    const Abi = struct {
-        extern fn ra8_io_log_attach(s: *Ra8IoStream) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_log_attach(s));
+    return io.abi.ra8_io_log_attach(@ptrCast(@alignCast(s)));
 }
 inline fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_stream_puts(s: *Ra8IoStream, msg: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_stream_puts(s, msg));
+    return io.abi.ra8_io_stream_puts(@ptrCast(@alignCast(s)), msg);
 }
 inline fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_ram_init(bd: *Ra8IoBlockdev, state: *Ra8IoBlockdevRamState, buf: [*]u8, blocks: u32, ro: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_ram_init(bd, state, buf, blocks, ro));
+    return io.abi.ra8_io_blockdev_ram_init(@ptrCast(@alignCast(bd)), @ptrCast(@alignCast(state)), buf, blocks, ro);
 }
 
 const s_tag: [*:0]const u8 = "ra8_io_demo";

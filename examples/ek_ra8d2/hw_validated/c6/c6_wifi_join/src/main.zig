@@ -4,6 +4,9 @@
 //! Join the bench Wi-Fi over the ESP32-C6 and obtain an IP by DHCP.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const con = @import("c6_join_console.zig");
 const net = @import("c6_join_net.zig");
 
@@ -11,17 +14,6 @@ pub const panic = std.debug.no_panic;
 
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 const Ra8EspHostedPortCfg = extern struct {
@@ -128,28 +120,15 @@ const TX_SUCCESS: u32 = 0;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+fn provisionConsoleWrite(data: [*]const u8, len: usize) callconv(.c) u16 {
+    return board.console.write(data[0..len]);
 }
-fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+fn provisionConsoleRead(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
+    return board.console.read(data[0..max_len], out_len);
 }
-fn ra8_board_uart_console_read(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_read(data: [*]u8, max_len: usize, out_len: *usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_read(data, max_len, out_len));
+fn provisionDelayMs(ms: u32) callconv(.c) void {
+    core.time.delayMs(ms);
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
-extern fn ra8_secure_memzero(ptr: *anyopaque, bytes: usize) callconv(.c) void;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
 extern fn fw_c6link_open(link: *Ra8C6link, cfg: *const Ra8C6linkCfg) callconv(.c) u16;
@@ -193,9 +172,9 @@ var s_disconnected: u8 = 0;
 var s_reason: u16 = 0;
 
 const s_provision_uart = Ra8NetProvisionUart{
-    .write = ra8_board_uart_console_write,
-    .read = ra8_board_uart_console_read,
-    .wait_ms = ra8_delay_ms,
+    .write = provisionConsoleWrite,
+    .read = provisionConsoleRead,
+    .wait_ms = provisionDelayMs,
 };
 
 fn c6JoinPanicHalt() noreturn {
@@ -205,9 +184,9 @@ fn c6JoinPanicHalt() noreturn {
 }
 
 fn c6JoinSetupOrHalt() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_c6_join_uart_baud };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) c6JoinPanicHalt();
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = k_c6_join_uart_baud };
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) c6JoinPanicHalt();
     s_cpuclk_hz = bringup_out.cpuclk0_hz;
     s_pclka_hz = bringup_out.pclka_hz;
 }
@@ -230,7 +209,7 @@ fn c6JoinReportFault(what: [*:0]const u8, err: u16) void {
     con.c6_join_puts("c6_join: FAIL ");
     con.c6_join_puts(what);
     con.c6_join_puts(" err=");
-    con.c6_join_puts(ra8_err_to_str(err));
+    con.c6_join_puts(core.errToStr(err));
     con.c6_join_puts("\r\n");
 }
 
@@ -249,7 +228,7 @@ fn c6JoinOpenLink() u16 {
 fn c6JoinPhaseReady(out: *Ra8C6linkFwVersion) bool {
     const opened = c6JoinOpenLink();
     con.c6_join_puts("c6_join: link_open=");
-    con.c6_join_puts(ra8_err_to_str(opened));
+    con.c6_join_puts(core.errToStr(opened));
     con.c6_join_puts("\r\n");
     if (opened != k_ra8_ok) return false;
 
@@ -299,12 +278,12 @@ fn c6JoinPhaseAssociate(mac_out: *con.Ra8C6linkMac, credentials: *const Ra8NetCr
     var sta = Ra8C6linkStaCfg{};
     const set = fw_c6link_sta_cfg_set(&sta, &credentials.ssid, &credentials.psk);
     if (set != k_ra8_ok) {
-        ra8_secure_memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
+        core.secure_abi.memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
         c6JoinReportFault("sta_cfg_set", set);
         return false;
     }
     const joined = fw_c6link_wifi_join(&s_link, &sta);
-    ra8_secure_memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
+    core.secure_abi.memzero(&sta, @sizeOf(Ra8C6linkStaCfg));
     if (joined != k_ra8_ok) {
         c6JoinReportFault("wifi_join", joined);
         return false;
@@ -324,7 +303,7 @@ fn c6JoinPhaseIp(mac: *const con.Ra8C6linkMac) bool {
     const up = net.c6_join_net_up(&s_link, mac, &lease);
     if (up != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL dhcp did not bind err=");
-        con.c6_join_puts(ra8_err_to_str(up));
+        con.c6_join_puts(core.errToStr(up));
         con.c6_join_puts("\r\n");
         return false;
     }
@@ -353,19 +332,19 @@ fn c6JoinHeartbeat(passed: bool) noreturn {
 fn c6JoinWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_join_puts("c6_join: port_init=");
-    con.c6_join_puts(ra8_err_to_str(s_init_err));
+    con.c6_join_puts(core.errToStr(s_init_err));
     con.c6_join_puts("\r\n");
     if (s_init_err != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL port init failed -- no transaction attempted\r\n");
         c6JoinHeartbeat(false);
     }
-    ra8_delay_ms(k_c6_join_boot_wait_ms);
+    core.time.delayMs(k_c6_join_boot_wait_ms);
 
     var credentials = Ra8NetCredentials{};
     const provisioned = ra8_net_provision_receive(&s_provision_uart, k_ra8_net_provision_timeout_ms, &credentials);
     if (provisioned != k_ra8_ok) {
         con.c6_join_puts("c6_join: FAIL runtime provisioning err=");
-        con.c6_join_puts(ra8_err_to_str(provisioned));
+        con.c6_join_puts(core.errToStr(provisioned));
         con.c6_join_puts("\r\n");
         ra8_net_provision_clear(&credentials);
         c6JoinHeartbeat(false);
@@ -417,7 +396,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 
 pub fn main() void {
     c6JoinSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     con.c6_join_print_banner(s_cpuclk_hz, s_pclka_hz);
     con.c6_join_puts("c6_join: entering ThreadX; port init runs from tx_application_define\r\n");
     _tx_initialize_kernel_enter();

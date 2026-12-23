@@ -9,6 +9,7 @@
         .ra8_zig_build = .{ .path = "../../../../tools/zig_build" },
         .ra8_net_provision = .{ .path = "../network_provision" },
         .fw_core = .{ .path = "../../../../libs/fw_core" },
+        .ra8_hal = .{ .path = "../../../../libs/ra8_hal" },
         .ra8_board_ek_ra8d2 = .{ .path = "../../../../libs/ra8_board_ek_ra8d2" },
     },
     .paths = .{

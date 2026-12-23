@@ -4,6 +4,9 @@
 //! fw_cache_store paged-read + crash-replay demo for RA8D2.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const csp_nor = @import("csp_nor.zig");
 
 pub const panic = std.debug.no_panic;
@@ -49,17 +52,6 @@ const k_ra8_err_not_initialized: c_int = 0x10F;
 const k_ra8_err_out_of_range: c_int = 0x208;
 const k_ra8_err_null_ptr: c_int = 0x504;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
 // Verified cortex-m85 ABI: sizeof(fw_cache_store_t) == 44, inited @ 41.
 const Ra8CacheStore = extern struct {
     raw: [44]u8 align(4),
@@ -97,27 +89,6 @@ const CspResult = struct {
     recovered: u32 = 0,
     guards_ok: u32 = 0,
 };
-
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_delay_ms(ms: u32) void;
 
 extern fn fw_cache_store_init(store: *Ra8CacheStore, cfg: ?*const Ra8CacheStoreCfg) c_int;
 extern fn fw_cache_store_put(store: *Ra8CacheStore, key: u32, data: ?[*]const u8, len: u32) c_int;
@@ -368,18 +339,18 @@ fn cspRun(res: *CspResult) c_int {
 }
 
 fn cspPanicHalt() noreturn {
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
     while (true) asm volatile ("wfi");
 }
 
 fn cspSetupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_csp_baud };
-    var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) cspPanicHalt();
+    const cfg: board.bringup.Cfg = .{ .console_baud = k_csp_baud };
+    var out: board.bringup.Rates = .{};
+    if (board.bringup.run(&cfg, &out) != core.err.ok) cspPanicHalt();
 }
 
 fn cspPrint(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn cspPrintU32(value_in: u32) void {
@@ -419,13 +390,13 @@ fn cspReport(res: *const CspResult) void {
 
 pub fn main() void {
     cspSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     cspPrint("[csp] cache_store paged demo: formatting RAM-backed LevelX...\r\n");
     var res = CspResult{};
     _ = cspRun(&res);
     cspReport(&res);
     while (true) {
-        ra8_delay_ms(k_csp_reemit_ms);
+        core.time.delayMs(k_csp_reemit_ms);
         cspReport(&res);
     }
 }

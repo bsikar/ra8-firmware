@@ -4,6 +4,9 @@
 //! GPTP hardware-timer demo -- proves the HUM Ch 35 counter really runs.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
@@ -24,34 +27,11 @@ const k_ns_per_sec: u64 = 1_000_000_000;
 const k_tolerance_pct: u64 = 10;
 const k_pct_full: u64 = 100;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const EthGptpCfg = extern struct {
-    clk_hz: u32,
-};
-
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_board_led_toggle(led: u8) u32;
-extern fn ra8_cgc_eswclk_init() u16;
-extern fn ra8_cgc_eswclk_hz(out_hz: *u32) u16;
-extern fn ra8_eth_gptp_init(cfg: *const EthGptpCfg) u16;
-extern fn ra8_eth_gptp_ip_version(out_version: *u32) u16;
-extern fn ra8_eth_gptp_set_offset(timer: u8, sec: u64, nsec: u32) u16;
-extern fn ra8_eth_gptp_timer_enable(timer: u8) u16;
-extern fn ra8_eth_gptp_get_time(timer: u8, out_sec: *u64, out_nsec: *u32) u16;
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_time_ms() u32;
-extern fn ra8_delay_ms(ms: u32) void;
+const EthGptpCfg = hal.eth.gptp.Cfg;
 
 fn panicHalt() noreturn {
     while (true) {
@@ -60,7 +40,7 @@ fn panicHalt() noreturn {
 }
 
 fn writeSlice(data: []const u8) void {
-    _ = ra8_board_uart_console_write(data.ptr, data.len);
+    _ = board.console.write(data);
 }
 
 fn writeU64(val: u64) void {
@@ -97,7 +77,7 @@ fn flattenNs(sec: u64, nsec: u32) u64 {
 
 fn probePresence() bool {
     var version: u32 = 0;
-    const err = ra8_eth_gptp_ip_version(&version);
+    const err = hal.eth.gptp.ra8_eth_gptp_ip_version(&version);
     writeSlice("gptp: ipv=");
     writeU64(version);
     writeSlice("\r\n");
@@ -120,11 +100,11 @@ fn measureCycle() bool {
     var nsec1: u32 = 0;
     var ok = true;
 
-    const ms0 = ra8_time_ms();
-    if (ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec0, &nsec0) != k_ra8_ok) ok = false;
-    ra8_delay_ms(k_window_ms);
-    if (ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1) != k_ra8_ok) ok = false;
-    const elapsed_ms = ra8_time_ms() -% ms0;
+    const ms0 = core.time.ms();
+    if (hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec0, &nsec0) != k_ra8_ok) ok = false;
+    core.time.delayMs(k_window_ms);
+    if (hal.eth.gptp.ra8_eth_gptp_get_time(k_ra8_gptp_timer_0, &sec1, &nsec1) != k_ra8_ok) ok = false;
+    const elapsed_ms = core.time.ms() -% ms0;
 
     logTime(sec0, nsec0);
     logTime(sec1, nsec1);
@@ -156,33 +136,33 @@ fn setupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_cgc_eswclk_init() != k_ra8_ok) panicHalt();
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_eswclk_init() != k_ra8_ok) panicHalt();
 }
 
 fn armGptp() u16 {
     var eswclk_hz: u32 = 0;
-    const hz_err = ra8_cgc_eswclk_hz(&eswclk_hz);
+    const hz_err = hal.abi.ra8_cgc_eswclk_hz(&eswclk_hz);
     if (hz_err != k_ra8_ok) return hz_err;
     const cfg = EthGptpCfg{ .clk_hz = eswclk_hz };
-    const init_err = ra8_eth_gptp_init(&cfg);
+    const init_err = hal.eth.gptp.ra8_eth_gptp_init(&cfg);
     if (init_err != k_ra8_ok) return init_err;
-    const off_err = ra8_eth_gptp_set_offset(k_ra8_gptp_timer_0, k_base_sec, 0);
+    const off_err = hal.eth.gptp.ra8_eth_gptp_set_offset(k_ra8_gptp_timer_0, k_base_sec, 0);
     if (off_err != k_ra8_ok) return off_err;
-    return ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
+    return hal.eth.gptp.ra8_eth_gptp_timer_enable(k_ra8_gptp_timer_0);
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     if (armGptp() != k_ra8_ok) panicHalt();
 
     while (true) {
         const healthy = runCycle();
         writeSlice(if (healthy) "gptp: clock PASS\r\n" else "gptp: clock FAIL\r\n");
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
-        ra8_delay_ms(k_period_ms);
+        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) break;
+        core.time.delayMs(k_period_ms);
     }
     panicHalt();
 }

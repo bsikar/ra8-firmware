@@ -4,6 +4,11 @@
 //! PSA crypto PRNG stub demo for EK-RA8D2.
 //! [Ring 6 / APP] {World: S}
 
+const crypto = @import("fw_crypto");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 const k_ra8_ok: u32 = 0;
 const k_ra8_err_hw_error: u32 = 0x204;
 const k_ra8_board_bringup_led1: u32 = 1;
@@ -16,23 +21,17 @@ const k_rng_demo_bytes_per_line: usize = 32;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-inline fn fw_crypto_init() u32 {
-    const Abi = struct {
-        extern fn fw_crypto_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_crypto_init());
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn fw_crypto_random(out_buf: [*]u8, out_len: usize) u32 {
-    const Abi = struct {
-        extern fn fw_crypto_random(out_buf: [*]u8, out_len: usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_crypto_random(out_buf, out_len));
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(buf, len);
 }
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
+const fw_crypto_init = crypto.abi.fw_crypto_init;
+const fw_crypto_random = crypto.abi.fw_crypto_random;
 
 const s_rng_demo_prefix = "rng: ";
 const s_rng_demo_eol = "\r\n";

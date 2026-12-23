@@ -3,22 +3,14 @@
 //!
 //! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (ThreadX worker).
 
+const core_fw = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const console = @import("c6_ble_console.zig");
 const core = @import("c6_ble_core.zig");
 
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 const Ra8EspHostedPortCfg = extern struct {
@@ -45,25 +37,10 @@ const k_c6_ble_arena_bytes: usize = 4096;
 const TX_NO_TIME_SLICE: u32 = 0;
 const TX_AUTO_START: u32 = 1;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_c6link_bind(out: *core.Ra8C6linkTransport) callconv(.c) u16;
 extern fn ra8_esp_hosted_mem_dump(tag: [*:0]const u8) callconv(.c) void;
-inline fn _tx_initialize_kernel_enter() noreturn {
-    const Abi = struct {
-        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-    };
-    Abi._tx_initialize_kernel_enter();
-    while (true) {}
-}
+extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,
@@ -95,16 +72,16 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_c6_ble_uart_baud };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    const bringup_cfg = board.bringup.Cfg{ .console_baud = k_c6_ble_uart_baud };
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
     s_cpuclk_hz = bringup_out.cpuclk0_hz;
     s_pclka_hz = bringup_out.pclka_hz;
 }
 
 fn waitCb(ctx: ?*anyopaque, ms: u32) callconv(.c) void {
     _ = ctx;
-    ra8_delay_ms(ms);
+    core_fw.time.delayMs(ms);
 }
 
 fn heartbeat(passed: bool) void {
@@ -147,7 +124,7 @@ fn reportResult(res: *const core.C6BleResult) void {
     }
     const fail_err = if (!res.link_opened) res.open_err else if (!res.ready_ok) res.ready_err else res.cmd_err;
     console.c6_ble_puts("c6_ble: FAIL err=");
-    console.c6_ble_puts(ra8_err_to_str(fail_err));
+    console.c6_ble_puts(core_fw.errToStr(fail_err));
     console.c6_ble_puts(" hci_status=0x");
     console.c6_ble_put_hex(res.hci_status, 2);
     console.c6_ble_puts("\r\n");
@@ -156,14 +133,14 @@ fn reportResult(res: *const core.C6BleResult) void {
 fn workerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     console.c6_ble_puts("c6_ble: port_init=");
-    console.c6_ble_puts(ra8_err_to_str(s_init_err));
+    console.c6_ble_puts(core_fw.errToStr(s_init_err));
     console.c6_ble_puts("\r\n");
     if (s_init_err != k_ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL port init failed -- no HCI frame sent\r\n");
         heartbeat(false);
         return;
     }
-    ra8_delay_ms(k_c6_ble_boot_wait_ms);
+    core_fw.time.delayMs(k_c6_ble_boot_wait_ms);
     var rcfg = core.C6BleRunCfg{
         .link = &s_link,
         .arena = &s_arena,
@@ -175,7 +152,7 @@ fn workerEntry(thread_input: u32) callconv(.c) void {
     const bound = ra8_esp_hosted_c6link_bind(&rcfg.transport);
     if (bound != k_ra8_ok) {
         console.c6_ble_puts("c6_ble: FAIL transport bind err=");
-        console.c6_ble_puts(ra8_err_to_str(bound));
+        console.c6_ble_puts(core_fw.errToStr(bound));
         console.c6_ble_puts("\r\n");
         heartbeat(false);
         return;
@@ -215,7 +192,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     console.c6_ble_print_banner(s_cpuclk_hz, s_pclka_hz);
     console.c6_ble_puts("c6_ble: entering ThreadX; port init runs from tx_application_define\r\n");
     _tx_initialize_kernel_enter();

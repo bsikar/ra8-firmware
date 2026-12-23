@@ -3,7 +3,11 @@
 //!
 //! RA8P1 Arm Ethos-U55 NPU foundation smoke: runs a checkable stand-in job.
 
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_npu_region_count: usize = 8;
 
 const k_ra8_npu_fake_magic: u32 = 0x5E55_0000;
@@ -49,30 +53,6 @@ const Ra8NpuStatus = extern struct {
     fault: bool = false,
 };
 
-extern fn ra8_cgc_init() callconv(.c) u16;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_npu_init() callconv(.c) u16;
-extern fn ra8_npu_read_id(out_id: *u32) callconv(.c) u16;
-extern fn ra8_npu_submit(job: *const Ra8NpuJob) callconv(.c) u16;
-extern fn ra8_npu_run() callconv(.c) u16;
-extern fn ra8_npu_wait() callconv(.c) u16;
 extern fn ra8_npu_read_status(out: *Ra8NpuStatus) callconv(.c) u16;
 
 var s_npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
@@ -98,8 +78,8 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_npu_smoke_baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_npu_smoke_baud) != k_ra8_ok) panicHalt();
 }
 
 fn buildStream() void {
@@ -128,11 +108,11 @@ fn runJob() u16 {
     job.region_base[k_npu_smoke_region_input] = @intFromPtr(&s_npu_input);
     job.region_base[k_npu_smoke_region_output] = @intFromPtr(&s_npu_output);
 
-    var err = ra8_npu_submit(&job);
+    var err = hal.abi.ra8_npu_submit(&job);
     if (err != k_ra8_ok) return err;
-    err = ra8_npu_run();
+    err = hal.abi.ra8_npu_run();
     if (err != k_ra8_ok) return err;
-    return ra8_npu_wait();
+    return hal.abi.ra8_npu_wait();
 }
 
 fn verify(out_check: *u32) bool {
@@ -148,7 +128,7 @@ fn verify(out_check: *u32) bool {
 }
 
 fn writeConsole(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn writeHex32(value: u32) void {
@@ -171,7 +151,7 @@ fn emit(id: u32, run_ok: bool, check: u32, pass: bool) void {
     writeConsole(" verdict=");
     writeConsole(if (pass) "PASS" else "FAIL");
     writeConsole("\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 pub fn main() void {
@@ -181,8 +161,8 @@ pub fn main() void {
     var check: u32 = 0;
     var pass = false;
 
-    if (ra8_npu_init() == k_ra8_ok) {
-        _ = ra8_npu_read_id(&id);
+    if (hal.abi.ra8_npu_init() == k_ra8_ok) {
+        _ = hal.abi.ra8_npu_read_id(&id);
         @as(*volatile u32, &g_npu_smoke_id).* = id;
         buildStream();
         seedArenas();

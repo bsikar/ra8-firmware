@@ -1,5 +1,9 @@
 //! PDM MEMS microphone capture + plausibility demo (SPH0690 / ch 2).
 
+const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_pdm_mic1: u8 = 0;
@@ -16,19 +20,12 @@ const k_pdm_demo_rms_floor: i32 = 16;
 const k_pdm_demo_magic: u32 = 0x50444D31;
 const k_int32_max: i32 = 0x7FFFFFFF;
 
-const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const BringupCfg = board.bringup.Cfg;
+const BringupOut = board.bringup.Rates;
 
-const PdmChannelCfg = extern struct {
-    raw: [41]u16 = @splat(0),
-};
+const PdmChannelCfg = board.pdm.ChannelCfg;
 
-const BoardPdmMicConfig = extern struct {
-    pdm: PdmChannelCfg = .{},
-    sample_rate_hz: u32 = 0,
-    channel: u8 = 0,
-    valid_bits: u8 = 0,
-};
+const BoardPdmMicConfig = board.pdm.MicConfig;
 
 const AudioSource = extern struct {
     iface: ?*const anyopaque = null,
@@ -40,7 +37,7 @@ const AudioSourcePdmState = extern struct {
 };
 
 const AudioSourcePdmCfg = extern struct {
-    pdm: PdmChannelCfg = .{},
+    pdm: PdmChannelCfg = std.mem.zeroes(PdmChannelCfg),
     sample_rate_hz: u32 = 0,
     samples_per_frame: u32 = 0,
     settle_ms: u32 = 0,
@@ -99,43 +96,6 @@ comptime {
     if (@sizeOf(AudioFrame) != 24) @compileError("AudioFrame size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_pdm_mic_route() u16 {
-    const Abi = struct {
-        extern fn ra8_board_pdm_mic_route() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pdm_mic_route());
-}
-inline fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) u16 {
-    const Abi = struct {
-        extern fn ra8_board_pdm_mic_get_config(mic: u8, out_cfg: *BoardPdmMicConfig) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_pdm_mic_get_config(mic, out_cfg));
-}
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
-}
-extern fn fw_audio_source_pdm_init(src: *AudioSource, state: *AudioSourcePdmState, cfg: *const AudioSourcePdmCfg) callconv(.c) u16;
 extern fn fw_audio_source_capture(src: *AudioSource, buf: *const AudioBuffer, out_frame: *AudioFrame) callconv(.c) u16;
 
 export var g_pdm_mic_result: PdmMicResult = .{};
@@ -156,7 +116,7 @@ fn panicHalt() noreturn {
 }
 
 fn tx(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn i32ToDec(value: i32, out: *[12]u8) usize {
@@ -287,14 +247,14 @@ fn runWindow(vary: i32, out_m: *PdmMetrics) bool {
 pub fn main() void {
     const cfg = BringupCfg{};
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_board_pdm_mic_route() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_pdm_demo_baud) != k_ra8_ok) panicHalt();
-    _ = ra8_board_led_init(k_ra8_board_led1);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (board.pdm.micRoute() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_pdm_demo_baud) != k_ra8_ok) panicHalt();
+    _ = board.leds.init(k_ra8_board_led1);
 
     tx(k_banner_init);
-    var board_cfg = BoardPdmMicConfig{};
-    if (ra8_board_pdm_mic_get_config(k_ra8_board_pdm_mic1, &board_cfg) != k_ra8_ok) {
+    var board_cfg = std.mem.zeroes(BoardPdmMicConfig);
+    if (board.pdm.micGetConfig(k_ra8_board_pdm_mic1, &board_cfg) != k_ra8_ok) {
         tx(k_banner_fail);
         panicHalt();
     }
@@ -308,7 +268,7 @@ pub fn main() void {
         .channel = board_cfg.channel,
         .valid_bits = board_cfg.valid_bits,
     };
-    if (fw_audio_source_pdm_init(&s_pdm_demo_source, &s_pdm_demo_source_state, &source_cfg) != k_ra8_ok) {
+    if (hal.abi.fw_audio_source_pdm_init(&s_pdm_demo_source, &s_pdm_demo_source_state, &source_cfg) != k_ra8_ok) {
         tx(k_banner_fail);
         panicHalt();
     }

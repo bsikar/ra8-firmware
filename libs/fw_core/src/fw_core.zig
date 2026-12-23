@@ -35,9 +35,12 @@ pub const log = struct {
     extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_emit_error_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
     extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) callconv(.c) void;
+    extern fn ra8_log_init() callconv(.c) void;
     extern fn ra8_log_emit_debug(tag: [*:0]const u8, message: [*:0]const u8) callconv(.c) void;
     extern fn ra8_log_set_byte_sink(sink: ?ByteSinkFn, ctx: ?*anyopaque) callconv(.c) void;
+    extern fn ra8_err_to_str(code: c_int) callconv(.c) [*:0]const u8;
 
+    pub const init = ra8_log_init;
     pub const emitError = ra8_log_emit_error;
     pub const emitWarn = ra8_log_emit_warn;
     pub const emitInfo = ra8_log_emit_info;
@@ -45,7 +48,14 @@ pub const log = struct {
     pub const emitInfoVal = ra8_log_emit_info_val;
     pub const emitDebug = ra8_log_emit_debug;
     pub const setByteSink = ra8_log_set_byte_sink;
+    pub inline fn errToStr(code: ra8_err_t) [*:0]const u8 {
+        return ra8_err_to_str(@intCast(code));
+    }
 };
+
+pub inline fn errToStr(code: ra8_err_t) [*:0]const u8 {
+    return log.errToStr(code);
+}
 
 /// Pin-claim validator facade over the global `ra8_pin_validator` registry.
 pub const pin_validator = struct {
@@ -84,6 +94,7 @@ pub const time = struct {
     extern fn ra8_time_init(cpuclk_hz: u32) callconv(.c) ra8_err_t;
     extern fn ra8_time_ms() callconv(.c) u32;
     extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+    extern fn ra8_time_on_tick() callconv(.c) void;
 
     pub inline fn init(cpuclk_hz: u32) ra8_err_t {
         return ra8_time_init(cpuclk_hz);
@@ -93,6 +104,9 @@ pub const time = struct {
     }
     pub inline fn delayMs(duration_ms: u32) void {
         ra8_delay_ms(duration_ms);
+    }
+    pub inline fn onTick() void {
+        ra8_time_on_tick();
     }
 };
 

@@ -1,6 +1,9 @@
 //! First-party Zig RTOS SysTick retune-to-live-CPUCLK0 demo.
 
 const rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const if_api = @import("fw_if_api");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
@@ -40,20 +43,14 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
+const ra8_board_clock = board.clock.handle;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) u16;
 
 export var g_threadx_retune_tick: u32 = 0;
 export var g_threadx_retune_reload: u32 = 0;

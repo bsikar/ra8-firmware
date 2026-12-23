@@ -1,5 +1,8 @@
 //! ThreadX + LevelX wear-levelling demo for EK-RA8D2 OSPI flash.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_lx_log_every_n: u32 = 100;
 const k_demo_baud: u32 = 115200;
@@ -25,24 +28,13 @@ comptime {
 }
 
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const ra8_board_uart_console_flush = board.console.flush;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn lx_nor_driver_ra8_xspi_initialize(nor_flash: *LxNorFlash) callconv(.c) u32;
 extern fn fw_wl_nor_initialize() callconv(.c) u32;
 extern fn fw_wl_nor_format(nor_flash: *LxNorFlash, name: [*:0]u8, init_fn: *const fn (*LxNorFlash) callconv(.c) u32, info: ?*anyopaque) callconv(.c) u32;

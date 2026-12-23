@@ -3,6 +3,8 @@
 //!
 //! Bounded UART console formatters for the C6 BLE HCI example.
 
+const board = @import("ra8_board");
+
 const k_c6_ble_uart_baud: u32 = 115200;
 const k_c6_ble_sck_hz: u32 = 5000000;
 const k_ra8_board_pmod1_sci_channel: u32 = 2;
@@ -13,18 +15,11 @@ const k_c6_ble_hex_digits: usize = 8;
 const k_c6_ble_text_max: usize = 32;
 const k_ra8_ble_addr_bytes: usize = 6;
 
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-
 pub export fn c6_ble_puts(text: ?[*:0]const u8) callconv(.c) void {
     const t = text orelse return;
     var len: usize = 0;
     while (len < k_c6_ble_str_max and t[len] != 0) : (len += 1) {}
-    _ = ra8_board_uart_console_write(t, len);
+    _ = board.console.write(t[0..len]);
 }
 
 pub export fn c6_ble_put_u32(value: u32) callconv(.c) void {
@@ -41,7 +36,7 @@ pub export fn c6_ble_put_u32(value: u32) callconv(.c) void {
     for (0..count) |i| {
         out[i] = digits[count - 1 - i];
     }
-    _ = ra8_board_uart_console_write(&out, count);
+    _ = board.console.write(out[0..count]);
 }
 
 pub export fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
@@ -52,7 +47,7 @@ pub export fn c6_ble_put_hex(value: u32, digits: u8) callconv(.c) void {
         const nibble: u8 = @intCast((value >> shift) & 0x0F);
         out[i] = if (nibble < 10) '0' + nibble else 'a' + (nibble - 10);
     }
-    _ = ra8_board_uart_console_write(&out, digits);
+    _ = board.console.write(out[0..digits]);
 }
 
 pub export fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void {
@@ -64,7 +59,7 @@ pub export fn c6_ble_put_text(text: ?[*]const u8, len: usize) callconv(.c) void 
         const ch = t[i];
         out[i] = if (ch >= 0x20 and ch <= 0x7E) ch else '.';
     }
-    _ = ra8_board_uart_console_write(&out, capped);
+    _ = board.console.write(out[0..capped]);
 }
 
 pub export fn c6_ble_put_bd_addr(bd_addr: ?[*]const u8) callconv(.c) void {

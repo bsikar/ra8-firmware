@@ -4,7 +4,9 @@
 //! M85 L1 D-cache + I-cache + MPU self-test HIL application.
 //! [Ring 1 / app] {World: NS}
 
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const k_cache_mpu_baud: u32 = 115200;
 const k_cache_mpu_buf_bytes: u32 = 4096;
 const k_cache_mpu_sckdivcr_exp: u32 = 0x32233432;
@@ -18,17 +20,6 @@ const Result = enum(u8) {
     fail_sram = 1,
     fail_mram = 2,
     fail_mmio = 3,
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 var s_cache_mpu_buf: [k_cache_mpu_buf_bytes]u8 align(32) = @splat(0);
@@ -45,28 +36,6 @@ const k_cache_mpu_fail_setup = "cache_mpu_hil: setup FAIL\r\n";
 const k_cache_mpu_fail_sram = "cache_mpu_hil: cacheable-SRAM FAIL\r\n";
 const k_cache_mpu_fail_mram = "cache_mpu_hil: MRAM-const FAIL\r\n";
 const k_cache_mpu_fail_mmio = "cache_mpu_hil: device-MMIO FAIL\r\n";
-
-extern fn ra8_log_init() callconv(.c) void;
-extern fn ra8_log_emit_info(tag: ?[*:0]const u8, msg: ?[*:0]const u8) callconv(.c) void;
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, bytes: u32) callconv(.c) u16;
 
 fn wfiForever() noreturn {
     while (true) {
@@ -88,7 +57,7 @@ fn testCacheableRw() bool {
     for (0..k_cache_mpu_buf_bytes) |i| {
         s_cache_mpu_buf[i] = @truncate((@as(u32, @intCast(i)) *% k_cache_mpu_pat_mul) +% k_cache_mpu_pat_add);
     }
-    if (ra8_cache_dcache_clean_invalidate_by_addr(&s_cache_mpu_buf, k_cache_mpu_buf_bytes) != k_ra8_ok) {
+    if (hal.abi.ra8_cache_dcache_clean_invalidate_by_addr(&s_cache_mpu_buf, k_cache_mpu_buf_bytes) != core.err.ok) {
         return false;
     }
     for (0..k_cache_mpu_buf_bytes) |i| {
@@ -110,9 +79,9 @@ fn testDeviceMmio() bool {
 }
 
 fn setup() bool {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = k_cache_mpu_baud };
-    var out = Ra8BoardBringupOut{};
-    return ra8_board_bringup(&cfg, &out) == k_ra8_ok;
+    const cfg: board.bringup.Cfg = .{ .console_baud = k_cache_mpu_baud };
+    var out: board.bringup.Rates = .{};
+    return board.bringup.run(&cfg, &out) == core.err.ok;
 }
 
 fn runSelftest() Result {
@@ -124,35 +93,35 @@ fn runSelftest() Result {
 
 fn emit(line: []const u8) void {
     if (line.len == 0) return;
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(line);
+    _ = board.console.flush();
 }
 
 pub fn main() void {
-    ra8_log_init();
-    ra8_log_emit_info("CACHE_MPU", "==== cache_mpu_hil: M85 L1 cache + MPU self-test ====");
+    core.log.init();
+    core.log.emitInfo("CACHE_MPU", "==== cache_mpu_hil: M85 L1 cache + MPU self-test ====");
 
     if (!setup()) {
-        ra8_log_emit_info("CACHE_MPU", "setup FAILED (CGC / console) -- halting");
+        core.log.emitInfo("CACHE_MPU", "setup FAILED (CGC / console) -- halting");
         emit(k_cache_mpu_fail_setup);
         wfiForever();
     }
 
     switch (runSelftest()) {
         .pass => {
-            ra8_log_emit_info("CACHE_MPU", "cache+mpu PASS (cacheable RW + MRAM const + Device MMIO)");
+            core.log.emitInfo("CACHE_MPU", "cache+mpu PASS (cacheable RW + MRAM const + Device MMIO)");
             emit(k_cache_mpu_pass_banner);
         },
         .fail_sram => {
-            ra8_log_emit_info("CACHE_MPU", "cacheable-SRAM step FAILED");
+            core.log.emitInfo("CACHE_MPU", "cacheable-SRAM step FAILED");
             emit(k_cache_mpu_fail_sram);
         },
         .fail_mram => {
-            ra8_log_emit_info("CACHE_MPU", "MRAM-const step FAILED");
+            core.log.emitInfo("CACHE_MPU", "MRAM-const step FAILED");
             emit(k_cache_mpu_fail_mram);
         },
         .fail_mmio => {
-            ra8_log_emit_info("CACHE_MPU", "device-MMIO step FAILED");
+            core.log.emitInfo("CACHE_MPU", "device-MMIO step FAILED");
             emit(k_cache_mpu_fail_mmio);
         },
     }

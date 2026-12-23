@@ -5,6 +5,9 @@
 //! [Ring 6 / APP] {World: S}
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_not_supported: u16 = 0x107;
@@ -23,14 +26,20 @@ const k_digest_bytes: usize = 32;
 const Ra8BoardBringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
 const Ra8BoardBringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_rsip_get_backend(op: u8) callconv(.c) u8;
-extern fn ra8_rsip_sha256(msg: ?[*]const u8, len: u32, out_digest: ?[*]u8) callconv(.c) u16;
-extern fn ra8_rsip_trng_read(out_buf: [*]u8, len: u32) callconv(.c) u16;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(buf, len);
+}
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
+const ra8_rsip_get_backend = hal.abi.ra8_rsip_get_backend;
+inline fn ra8_rsip_sha256(msg: ?[*]const u8, len: u32, out_digest: ?[*]u8) u16 {
+    return hal.abi.ra8_rsip_sha256(msg.?, len, out_digest.?);
+}
+const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
 
 const s_msg_abc = "abc";
 const s_msg_two_block = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";

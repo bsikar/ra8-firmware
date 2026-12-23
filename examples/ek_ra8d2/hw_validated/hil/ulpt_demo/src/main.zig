@@ -1,5 +1,9 @@
 //! ULPT0 underflow polling demo for EK-RA8D2.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 const k_ra8_ok: u32 = 0;
 const k_ulpt_demo_baud: u32 = 115200;
 const k_ulpt_demo_poll_ms: u32 = 10;
@@ -19,34 +23,18 @@ const BringupOut = extern struct {
     pclka_hz: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-inline fn ra8_ulpt_init() u32 {
-    const Abi = struct {
-        extern fn ra8_ulpt_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ulpt_init());
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_ulpt_start(channel: u8, period: u32) u32 {
-    const Abi = struct {
-        extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ulpt_start(channel, period));
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-inline fn ra8_ulpt_stop(channel: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_ulpt_stop(channel: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ulpt_stop(channel));
-}
-inline fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ulpt_get_status(channel, out_mask));
-}
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+extern fn ra8_ulpt_init() callconv(.c) u16;
+extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) u16;
+extern fn ra8_ulpt_stop(channel: u8) callconv(.c) u16;
+extern fn ra8_ulpt_get_status(channel: u8, out_mask: *u8) callconv(.c) u16;
+const ra8_delay_ms = core.time.delayMs;
 
 fn panicHalt() noreturn {
     while (true) {

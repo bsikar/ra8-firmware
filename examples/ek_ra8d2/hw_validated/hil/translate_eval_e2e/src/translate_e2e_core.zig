@@ -6,6 +6,8 @@
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");
 const fixture = @import("translate_e2e_fixture.zig");
+const gfx = @import("fw_gfx");
+const translate = @import("fw_translate");
 
 const k_core_max_marian_seq: usize = 16;
 const k_core_max_enc_ids: usize = 32;
@@ -14,7 +16,7 @@ const k_core_max_steps: u32 = 32;
 
 const GfxFont = opaque {};
 extern const fw_gfx_font_8x16: GfxFont;
-extern fn fw_gfx_text_size(str: [*:0]const u8, font: *const GfxFont, out_w: *u32, out_h: *u32) callconv(.c) t.ra8_err_t;
+const fw_gfx_text_size = gfx.abi.fw_gfx_text_size;
 extern fn fw_translate_det_work_bytes(map_width: u16, max_components: u16, out_work_bytes: *usize) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_det_post_i8(
     text_map: [*]const i8,
@@ -86,7 +88,7 @@ extern fn fw_translate_marian_greedy_decode(
 ) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_sidecar_open(bytes: [*]const u8, len: usize, out_header: *t.fw_translate_sidecar_header_t) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_sidecar_english_text(bytes: [*]const u8, len: usize, bubble_index: u32, out_ptr: *?[*]const u8, out_len: *u32) callconv(.c) t.ra8_err_t;
-extern fn fw_translate_job_work_bytes(out_bytes: *usize) callconv(.c) t.ra8_err_t;
+const fw_translate_job_work_bytes = translate.abi.fw_translate_job_work_bytes;
 extern fn fw_translate_job_init(work_buf: [*]u8, work_cap: usize, policy: *const t.fw_translate_job_policy_t) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_job_enqueue(work_buf: [*]u8, work_cap: usize, chapter: *const t.fw_translate_job_chapter_t) callconv(.c) t.ra8_err_t;
 extern fn fw_translate_job_restore_checkpoint(work_buf: [*]u8, work_cap: usize, ckpt_bytes: [*]const u8, ckpt_len: usize) callconv(.c) t.ra8_err_t;

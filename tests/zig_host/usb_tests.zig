@@ -108,6 +108,7 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
                 .sanitize_c = .off,
             });
             zmod.addImport("usb_api", usb_api_mod);
+            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
             test_mod.addImport(imp.name, zmod);
         }
 

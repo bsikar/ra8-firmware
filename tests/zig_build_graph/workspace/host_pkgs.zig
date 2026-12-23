@@ -68,7 +68,7 @@ fn buildPosix(pb: *ws.PkgBuilder) void {
         .root_source_file = pb.path("src/posix_api.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .link_libc = true,
+        .link_libc = pb.target.result.os.tag != .freestanding,
     });
     deps.wire(api_mod);
     api_mod.addImport("build_options", options_mod);

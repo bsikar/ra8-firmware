@@ -1,31 +1,20 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Which library named in an app's `LIBS` contributes a Zig ARCHIVE, decided
-//! by the rule rather than by a hand-kept list.
+//! Determines which library named in an app's `libraries` contributes a static
+//! Zig archive (`lib<name>.a`) to the final link.
 //!
-//! `cmake/ra8_app/sources.cmake` holds the whole rule, and it runs over every
-//! `LIBS` entry:
-//!
-//!     file(GLOB_RECURSE _ra8_lib_zig_srcs CONFIGURE_DEPENDS "${_ra8_lib_path}/src/*.zig")
-//!     if(EXISTS "${_ra8_lib_path}/build.zig" AND _ra8_lib_zig_srcs)
-//!       list(APPEND _ra8_lib_zig "${_ra8_lib}|${_ra8_lib_path}")
-//!
-//! Pure-C libraries whose `build.zig` exists only for host unit tests or C
-//! header smoke checks (`comic`, `rabook_compile`, `rabook_import`) have no
-//! `src/*.zig` sources, so CMake compiles their `src/*.c` directly into the
-//! app instead of linking a Zig archive.
-//!
-//! `zig_libraries` stays as the explicit escape hatch for a library this rule
-//! cannot see; it is unioned with what this returns.
+//! A package qualifies when it ships a `build.zig` alongside at least one
+//! `src/**/*.zig` source file. Pure-Zig module imports are wired separately by
+//! `cross_image_zig.addFirmwareImports`; these static archives remain linked
+//! for `export fn` backing symbols during Stage-2 migration and C-ABI seams.
 
 const std = @import("std");
 const src_tree = @import("src_tree.zig");
 
-/// Where a `LIBS` name resolves on disk, in the order sources.cmake tries:
-/// `libs/<name>` first, then `apps/shared_libs/<name>`. Null when neither
-/// exists, which is the `ra8_io_bus` / `threadx` case: a LIBS name with no
-/// directory of its own, handled elsewhere and contributing no archive.
+/// Resolve a library name to its repository directory (`libs/<name>` first,
+/// then `apps/shared_libs/<name>`). Returns null for virtual aliases such as
+/// `ra8_io_bus` or middleware names without a library directory.
 pub fn pathFor(b: *std.Build, name: []const u8) ?[]const u8 {
     if (std.mem.eql(u8, name, "ra8_nimble_c6link")) return "libs/ra8_ble_host";
     const candidates = [_][]const u8{
@@ -56,7 +45,7 @@ fn dirHasZigSources(b: *std.Build, rel: []const u8) bool {
     return false;
 }
 
-/// The rule itself: `build.zig` present alongside at least one `src/**/*.zig`.
+/// True when the package ships `build.zig` alongside at least one `src/**/*.zig`.
 pub fn contributesArchive(b: *std.Build, name: []const u8) bool {
     const path = pathFor(b, name) orelse return false;
     const build_file = b.fmt("{s}/build.zig", .{path});

@@ -2,6 +2,8 @@
 
 const std = @import("std");
 const rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
@@ -62,9 +64,6 @@ comptime {
 }
 
 extern fn fpctx_switch(expected: *const [register_count]u32, observed: *[register_count]u32, control: *u32) callconv(.c) void;
-extern fn ra8_cgc_init() u16;
-extern fn ra8_board_uart_console_init(baud: u32) u32;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u32;
 
 var s_kernel: Kernel = undefined;
 var stack_a: [thread_stack_bytes]u8 align(8) = undefined;
@@ -77,7 +76,7 @@ export fn ra8_rtos_yield() callconv(.c) void {
 }
 
 fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.console.write(line);
 }
 
 fn park() noreturn {
@@ -148,8 +147,8 @@ fn threadB(_: usize) void {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != 0) park();
-    if (ra8_board_uart_console_init(console_baud) != 0) park();
+    if (hal.abi.ra8_cgc_init() != 0) park();
+    if (board.console.init(console_baud) != 0) park();
 
     const fpccr: *volatile u32 = @ptrFromInt(fpccr_address);
     fpccr.* |= fpccr_aspen | fpccr_lspen;

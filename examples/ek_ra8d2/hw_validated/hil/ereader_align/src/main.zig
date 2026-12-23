@@ -4,6 +4,9 @@
 //! Headless on-silicon HIL gate for text alignment + justification.
 //! [Ring 7 / App] {World: NS}
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 extern const k_ahem_ttf: u8;
 extern const k_ahem_ttf_len: u32;
 
@@ -19,16 +22,9 @@ const k_al_fnv_prime: u32 = 16777619;
 const k_al_hex_nibbles: usize = 8;
 const k_al_dec_ten: usize = 10;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const ReflowGlyph = extern struct {
     x: i32 = 0,
@@ -67,24 +63,11 @@ const k_msg_pre = "ereader-align-hil: glyphs=";
 const k_msg_geom = " geom=";
 const k_msg_eol = "\r\n";
 
-inline fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: ?*const Ra8BoardBringupCfg, out: ?*Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn reflow_init(vw: u16, vh: u16, font_data: ?[*]const u8, font_len: usize, font_px: u16, body_col: u32, link_col: u32, engine: ?*ReflowEngine) callconv(.c) u16;
 extern fn reflow_layout_chapter(engine: ?*ReflowEngine, xhtml: ?[*]const u8, len: u32, out_pages: ?*u32) callconv(.c) u16;
 
 fn alPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn alPanicHalt(msg: []const u8) noreturn {
@@ -139,12 +122,12 @@ fn geomHash() u32 {
 fn setupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = k_al_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) alPanicHalt(k_msg_fail);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) alPanicHalt(k_msg_fail);
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     alPrint(k_msg_boot);
 
     if (reflow_init(k_al_view_w, k_al_view_h, @ptrCast(&k_ahem_ttf), k_ahem_ttf_len, k_al_font_px, k_al_ink, k_al_link_col, &s_engine) != k_ra8_ok) {

@@ -1,6 +1,9 @@
 //! On-silicon HIL: SVG vector-art render-at-size + CRC gate.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
 
 const k_ra8_ok: u32 = 0;
 const k_ra8_gfx_format_rgb565: u8 = 2;
@@ -21,39 +24,17 @@ const k_svg_fixture =
     "  <polygon points=\"50,12 62,33 38,33\" fill=\"#C01020\"/>\n" ++
     "</svg>\n";
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_isr_globals_enable() void;
-inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
-}
-inline fn fw_gfx_clear(color: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_clear(color));
-}
 extern fn ra8_svg_size(svg: [*]const u8, len: usize, out_w: *i32, out_h: *i32) u32;
 extern fn ra8_svg_render(svg: [*]const u8, len: usize, x: i32, y: i32, w: i32, h: i32) u32;
 
 var s_framebuffer: [k_es_fb_h * k_es_fb_w]u16 = @splat(0);
 
 fn print(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn panicHalt(msg: []const u8) noreturn {
@@ -105,16 +86,16 @@ fn framebufferHash() u32 {
 pub fn main() void {
     const bringup_cfg: BringupCfg = .{ .console_baud = k_es_uart_baud };
     var bringup_out: BringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt("ereader-svg-hil: FAIL init\r\n");
     }
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     print("ereader-svg-hil: boot\r\n");
 
-    if (fw_gfx_init(&s_framebuffer, k_es_fb_w, k_es_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (gfx.abi.fw_gfx_init(&s_framebuffer, k_es_fb_w, k_es_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         panicHalt("ereader-svg-hil: FAIL init\r\n");
     }
-    _ = fw_gfx_clear(k_es_col_bg);
+    _ = gfx.abi.fw_gfx_clear(k_es_col_bg);
 
     var svg_w: i32 = 0;
     var svg_h: i32 = 0;

@@ -5,9 +5,131 @@
 //! constants, and ABI extern bindings for board surfaces whose C headers have
 //! been retired.
 
+const clock_types = @import("internal/clock_types.zig");
 const gpt_types = @import("internal/gpt_types.zig");
 const pdm_mic = @import("internal/pdm_mic.zig");
 const stream = @import("internal/stream.zig");
+
+pub const pmod1_sci_channel: u8 = 2;
+
+pub const bringup = struct {
+    pub const Leds = struct {
+        pub const none: u32 = 0x0;
+        pub const led1: u32 = 0x1;
+        pub const led2: u32 = 0x2;
+        pub const led3: u32 = 0x4;
+        pub const all: u32 = 0x7;
+        pub const count: u32 = 3;
+    };
+
+    pub const Cfg = extern struct {
+        console_baud: u32 = 0,
+        leds_mask: u32 = 0,
+        enable_interrupts: bool = false,
+    };
+
+    pub const Rates = extern struct {
+        cpuclk0_hz: u32 = 0,
+        pclka_hz: u32 = 0,
+    };
+
+    extern fn ra8_board_bringup(cfg: ?*const Cfg, out: ?*Rates) callconv(.c) u32;
+
+    pub fn run(cfg: ?*const Cfg, out: ?*Rates) u16 {
+        return @truncate(ra8_board_bringup(cfg, out));
+    }
+};
+
+pub const clock = struct {
+    pub const FwClock = clock_types.FwClock;
+    pub const Module = clock_types.Module;
+    pub const Kind = clock_types.Kind;
+    pub const Rates = extern struct {
+        cpuclk0_hz: u32 = 0,
+        pclka_hz: u32 = 0,
+    };
+
+    extern fn ra8_board_clock() callconv(.c) *const FwClock;
+    extern fn ra8_board_clocks_init(out_rates: ?*Rates) callconv(.c) u32;
+    extern fn ra8_board_clock_profile_count(kind: u8) callconv(.c) u8;
+    extern fn ra8_board_clock_profile_bind(clk: ?*FwClock) callconv(.c) u16;
+
+    pub fn handle() *const FwClock {
+        return ra8_board_clock();
+    }
+
+    pub fn init(out_rates: ?*Rates) u16 {
+        return @truncate(ra8_board_clocks_init(out_rates));
+    }
+
+    pub fn profileCount(kind: u8) u8 {
+        return ra8_board_clock_profile_count(kind);
+    }
+
+    pub fn profileBind(clk: ?*FwClock) u16 {
+        return ra8_board_clock_profile_bind(clk);
+    }
+};
+
+pub const info = struct {
+    pub const BoardInfo = extern struct {
+        name: [*:0]const u8,
+        doc_rev: [*:0]const u8,
+        mcu: [*:0]const u8,
+    };
+
+    extern fn ra8_board_get_info(out: ?*BoardInfo) callconv(.c) u32;
+
+    pub fn get(out: *BoardInfo) u16 {
+        return @truncate(ra8_board_get_info(out));
+    }
+};
+
+pub const shared_ram = struct {
+    pub const SharedRam = extern struct {
+        base: ?*anyopaque = null,
+        size_bytes: u32 = 0,
+        non_cacheable: bool = false,
+    };
+
+    extern fn ra8_board_shared_ram(out: ?*SharedRam) callconv(.c) u32;
+
+    pub fn get(out: *SharedRam) u16 {
+        return @truncate(ra8_board_shared_ram(out));
+    }
+};
+
+pub const camera = struct {
+    extern fn ra8_board_camera_xclk_start(frequency_hz: u32) callconv(.c) u32;
+    extern fn ra8_board_camera_select_parallel() callconv(.c) u32;
+    extern fn ra8_board_camera_route_parallel_pins() callconv(.c) u32;
+    extern fn ra8_board_camera_reset() callconv(.c) u32;
+    extern fn ra8_board_camera_delay_ms(ctx: ?*anyopaque, milliseconds: u32) callconv(.c) void;
+    extern fn ra8_board_camera_i2c_ops(out: ?*anyopaque) callconv(.c) u32;
+    extern fn ra8_board_camera_get_ceu_config(mode: u8, frame_bytes_max: u32, out_config: ?*anyopaque) callconv(.c) u32;
+
+    pub fn xclkStart(frequency_hz: u32) u16 {
+        return @truncate(ra8_board_camera_xclk_start(frequency_hz));
+    }
+    pub fn selectParallel() u16 {
+        return @truncate(ra8_board_camera_select_parallel());
+    }
+    pub fn routeParallelPins() u16 {
+        return @truncate(ra8_board_camera_route_parallel_pins());
+    }
+    pub fn reset() u16 {
+        return @truncate(ra8_board_camera_reset());
+    }
+    pub fn delayMs(ctx: ?*anyopaque, milliseconds: u32) void {
+        ra8_board_camera_delay_ms(ctx, milliseconds);
+    }
+    pub fn i2cOps(out: ?*anyopaque) u16 {
+        return @truncate(ra8_board_camera_i2c_ops(out));
+    }
+    pub fn getCeuConfig(mode: u8, frame_bytes_max: u32, out_config: ?*anyopaque) u16 {
+        return @truncate(ra8_board_camera_get_ceu_config(mode, frame_bytes_max, out_config));
+    }
+};
 
 pub const backdrop = struct {
     extern fn ra8_board_panel_backdrop_begin(rgb888: u32) callconv(.c) u32;
@@ -121,6 +243,11 @@ pub const internal = struct {
 };
 
 pub const leds = struct {
+    pub const led1: u8 = 0;
+    pub const led2: u8 = 1;
+    pub const led3: u8 = 2;
+    pub const count: u8 = 3;
+
     extern fn ra8_board_led_pin(led: u8, out_pin: ?*u16) callconv(.c) u32;
     extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
     extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
@@ -149,9 +276,18 @@ pub const leds = struct {
 };
 
 pub const switches = struct {
+    pub const sw1: u8 = 0;
+    pub const sw2: u8 = 1;
+    pub const count: u8 = 2;
+
     extern fn ra8_board_sw_pin(sw: u8, out_pin: ?*u16) callconv(.c) u32;
     extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
     extern fn ra8_board_sw_read(sw: u8, out_pressed: ?*u8) callconv(.c) u32;
+    extern fn ra8_board_sw_attach_irq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) callconv(.c) u32;
+
+    pub fn attachIrq(sw: u8, cb: ?*const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque) u16 {
+        return @truncate(ra8_board_sw_attach_irq(sw, cb, ctx));
+    }
 
     pub fn pin(sw: u8, out_pin: *u16) u16 {
         return @truncate(ra8_board_sw_pin(sw, out_pin));

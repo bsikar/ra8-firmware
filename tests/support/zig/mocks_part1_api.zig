@@ -351,40 +351,28 @@ pub const k_ra8_board_sw_released: ra8_board_sw_state_t = 0;
 pub const k_ra8_board_sw_pressed: ra8_board_sw_state_t = 1;
 
 pub inline fn ra8_board_led_init(led: ra8_board_led_id_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: ra8_board_led_id_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
+    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_init" });
+    return @intCast(f(led));
 }
 pub inline fn ra8_board_led_on(led: ra8_board_led_id_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: ra8_board_led_id_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_on" });
+    return @intCast(f(led));
 }
 pub inline fn ra8_board_led_off(led: ra8_board_led_id_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_off(led: ra8_board_led_id_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_off(led));
+    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_off" });
+    return @intCast(f(led));
 }
 pub inline fn ra8_board_led_toggle(led: ra8_board_led_id_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: ra8_board_led_id_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
+    const f = @extern(*const fn (led: ra8_board_led_id_t) callconv(.c) u32, .{ .name = "ra8_board_led_toggle" });
+    return @intCast(f(led));
 }
 pub inline fn ra8_board_sw_init(sw: ra8_board_sw_id_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_sw_init(sw: ra8_board_sw_id_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_sw_init(sw));
+    const f = @extern(*const fn (sw: ra8_board_sw_id_t) callconv(.c) u32, .{ .name = "ra8_board_sw_init" });
+    return @intCast(f(sw));
 }
 pub inline fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_sw_read(sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_sw_read(sw, out_pressed));
+    const f = @extern(*const fn (sw: ra8_board_sw_id_t, out_pressed: ?*ra8_board_sw_state_t) callconv(.c) u32, .{ .name = "ra8_board_sw_read" });
+    return @intCast(f(sw, out_pressed));
 }
 
 // ---- ra8_canfd.h -----------------------------------------------------------
@@ -782,16 +770,12 @@ pub const k_ra8_systick_clk_external: ra8_systick_clock_source_t = 0;
 pub const k_ra8_systick_clk_cpu: ra8_systick_clock_source_t = 1;
 
 pub inline fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: ?*u32) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_systick_reload_for(cpu_hz: u32, tick_hz: u32, out_reload: ?*u32) callconv(.c) i32;
-    };
-    return @intCast(Abi.ra8_systick_reload_for(cpu_hz, tick_hz, out_reload));
+    const f = @extern(*const fn (cpu_hz: u32, tick_hz: u32, out_reload: ?*u32) callconv(.c) i32, .{ .name = "ra8_systick_reload_for" });
+    return @intCast(f(cpu_hz, tick_hz, out_reload));
 }
 pub inline fn ra8_systick_configure(reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_systick_configure(reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) callconv(.c) i32;
-    };
-    return @intCast(Abi.ra8_systick_configure(reload, src, tick_irq));
+    const f = @extern(*const fn (reload: u32, src: ra8_systick_clock_source_t, tick_irq: bool) callconv(.c) i32, .{ .name = "ra8_systick_configure" });
+    return @intCast(f(reload, src, tick_irq));
 }
 pub extern fn ra8_dwt_cyccnt_enable() callconv(.c) void;
 pub extern fn ra8_dwt_cyccnt_reset() callconv(.c) void;

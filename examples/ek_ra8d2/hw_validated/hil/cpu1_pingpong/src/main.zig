@@ -4,7 +4,8 @@
 //! CPU0 (Cortex-M85) ping-pong demo against CPU1 (Cortex-M33).
 //! [Ring 1 / app] {World: NS}
 
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
 const k_shared_addr: usize = 0x22100000;
 const k_magic_ping: u32 = 0x1234;
 const k_magic_pong: u32 = 0x4321;
@@ -25,8 +26,6 @@ pub export var g_cpu1_pingpong_release_err: u32 = k_err_none;
 
 extern var g_ra8_ls_cpu1_mram_start: u32;
 extern var g_ra8_ls_cpu1_stack_top: u32;
-
-extern fn ra8_cpu1_release(vtor_addr: ?*const u32, sp_addr: ?*const u32) callconv(.c) u16;
 
 inline fn sharedBlock() *volatile Cpu1PingpongShared {
     return @ptrFromInt(k_shared_addr);
@@ -49,10 +48,10 @@ pub fn main() void {
     asm volatile ("dsb" ::: .{ .memory = true });
 
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_step)).* = 1;
-    const err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
+    const err = hal.abi.ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_release_err)).* = err;
     @as(*volatile u32, @ptrCast(&g_cpu1_pingpong_step)).* = 2;
-    if (err != k_ra8_ok) {
+    if (err != core.err.ok) {
         while (true) {
             asm volatile ("nop");
         }

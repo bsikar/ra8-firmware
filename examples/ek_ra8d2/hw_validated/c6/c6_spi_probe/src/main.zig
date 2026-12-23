@@ -4,22 +4,14 @@
 //! ESP32-C6 esp-hosted raw SPI link probe for EK-RA8D2.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const con = @import("c6_console.zig");
 const sb = @import("c6_sideband.zig");
 const xfer = @import("c6_xfer.zig");
 
 pub const panic = std.debug.no_panic;
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
@@ -30,39 +22,6 @@ const k_c6_probe_boot_wait_ms: u32 = 1500;
 const k_c6_probe_idle_ms: u32 = 500;
 const k_c6_mode_order = [4]u8{ 3, 0, 1, 2 };
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
-}
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-
 var s_c6_stats = sb.C6ProbeStats{};
 var s_c6_pclka_hz: u32 = 0;
 
@@ -71,17 +30,17 @@ fn c6ProbePanicHalt() noreturn {
 }
 
 fn c6ProbeSetupOrHalt() void {
-    const cfg = Ra8BoardBringupCfg{};
-    var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) c6ProbePanicHalt();
+    const cfg = board.bringup.Cfg{};
+    var out = board.bringup.Rates{};
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) c6ProbePanicHalt();
     s_c6_pclka_hz = out.pclka_hz;
-    if (ra8_board_uart_console_init(k_c6_probe_uart_baud) != k_ra8_ok) c6ProbePanicHalt();
+    if (board.console.init(k_c6_probe_uart_baud) != k_ra8_ok) c6ProbePanicHalt();
     if (sb.c6_probe_sideband_init() != k_ra8_ok) {
         con.c6_probe_puts("c6_probe: side-band pin init failed\r\n");
         c6ProbePanicHalt();
     }
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) c6ProbePanicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) c6ProbePanicHalt();
+    if (board.leds.init(k_ra8_board_led1) != k_ra8_ok) c6ProbePanicHalt();
+    if (board.leds.init(k_ra8_board_led2) != k_ra8_ok) c6ProbePanicHalt();
 }
 
 fn printMap(st: *const sb.C6ProbeStats, hs_idx: u8, dr_idx: u8) void {
@@ -141,15 +100,15 @@ fn c6ProbeRun() void {
     sb.c6_probe_resolve_map(&s_c6_stats, &hs_idx, &dr_idx);
     printMap(&s_c6_stats, hs_idx, dr_idx);
     printVerdict(&s_c6_stats, used, link_live);
-    if (!link_live) _ = ra8_board_led_on(k_ra8_board_led2);
+    if (!link_live) _ = board.leds.on(k_ra8_board_led2);
 }
 
 pub fn main() void {
     c6ProbeSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     con.c6_probe_puts("\r\nc6_probe: EK-RA8D2 <-> ESP32-C6 esp-hosted SPI probe\r\n");
     con.c6_probe_puts("c6_probe: pmod1 sci2 simple-spi controller, cs on P804\r\n");
-    ra8_delay_ms(k_c6_probe_boot_wait_ms);
+    core.time.delayMs(k_c6_probe_boot_wait_ms);
 
     var idle = sb.C6SidebandSample{};
     sb.c6_probe_sample_sideband(&idle);
@@ -163,7 +122,7 @@ pub fn main() void {
     }
     c6ProbeRun();
     while (true) {
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
-        ra8_delay_ms(k_c6_probe_idle_ms);
+        _ = board.leds.toggle(k_ra8_board_led1);
+        core.time.delayMs(k_c6_probe_idle_ms);
     }
 }

@@ -1,5 +1,10 @@
 //! IIC_B (I3C block in I2C-compat mode) facade controller + peripheral demo.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_hw_error: u16 = 516;
 const k_ra8_err_nack: u16 = 1031;
@@ -31,8 +36,8 @@ const k_iic_dec_digits: usize = 5;
 const CtrlResult = enum(u8) { ok = 0, nak = 1, idle = 2 };
 const SvcResult = enum(u8) { none = 0, rx = 1, tx = 2 };
 
-const BringupCfg = extern struct { console_baud: u32 = 0, leds_mask: u32 = 0, enable_interrupts: bool = false };
-const BringupOut = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const BringupCfg = board.bringup.Cfg;
+const BringupOut = board.bringup.Rates;
 const I2cBus = extern struct { iface: ?*const anyopaque = null, ctx: ?*anyopaque = null };
 const I3cCfg = extern struct { mode: u8 = 0, bus_hz: u32 = 0, pclka_hz: u32 = 0 };
 const I3cPeripheralCfg = extern struct { peripheral_addr_7b: u8 = 0, general_call: u8 = 0 };
@@ -43,33 +48,10 @@ comptime {
     if (@sizeOf(I3cPeripheralCfg) != 2) @compileError("I3cPeripheralCfg size mismatch");
 }
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_i3c_init(channel: u8, cfg: *const I3cCfg) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_open(channel: u8, cfg: *const I3cPeripheralCfg) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_status(channel: u8, out_mask: *u8) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_receive(channel: u8, buf: [*]u8, len: u32) callconv(.c) u16;
 extern fn ra8_i3c_peripheral_send(channel: u8, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_bind_i3c(bus: *I2cBus, channel: u8) callconv(.c) u16;
-extern fn ra8_io_i2c_bus_transfer(bus: *const I2cBus, addr: u8, wr: [*]const u8, wr_len: u32, rd: [*]u8, rd_len: u32) callconv(.c) u16;
 
 var s_iic_bus: I2cBus = .{};
 
@@ -85,7 +67,7 @@ const k_tok_nak = "NAK";
 const k_tok_idle = "IDLE";
 
 fn iicPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn iicPanicHalt(msg: []const u8) noreturn {
@@ -150,7 +132,7 @@ fn servicePeriph(last_byte: *u8, out_svc: *SvcResult) u16 {
 fn controllerPhase(out_id0: *u8) CtrlResult {
     const ptr = [k_iic_ptr_len]u8{ k_iic_prod_ptr_hi, k_iic_prod_ptr_lo };
     var id: [k_iic_prod_len]u8 = @splat(0);
-    const err = ra8_io_i2c_bus_transfer(&s_iic_bus, k_iic_ctrl_addr_7b, &ptr, k_iic_ptr_len, &id, k_iic_prod_len);
+    const err = io.abi.ra8_io_i2c_bus_transfer(&s_iic_bus, k_iic_ctrl_addr_7b, &ptr, k_iic_ptr_len, &id, k_iic_prod_len);
     const result = classifyCtrl(err);
     out_id0.* = if (result == .ok) id[0] else 0;
     return result;
@@ -193,23 +175,23 @@ fn printBanner(result: CtrlResult, id0: u8, rounds: u32) void {
 fn setupOrHalt() u32 {
     const cfg = BringupCfg{ .console_baud = k_iic_baud, .leds_mask = k_ra8_board_bringup_led1 };
     var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) iicPanicHalt(k_msg_fail);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) iicPanicHalt(k_msg_fail);
     return out.pclka_hz;
 }
 
 pub fn main() void {
     const pclka_hz = setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     iicPrint(k_msg_boot);
     const iic_cfg = I3cCfg{ .mode = k_ra8_i3c_mode_i2c, .bus_hz = k_iic_bus_hz, .pclka_hz = pclka_hz };
-    if (ra8_i3c_init(k_iic_channel, &iic_cfg) != k_ra8_ok) iicPanicHalt(k_msg_open);
-    if (ra8_io_i2c_bus_bind_i3c(&s_iic_bus, k_iic_channel) != k_ra8_ok) iicPanicHalt(k_msg_open);
+    if (hal.abi.ra8_i3c_init(k_iic_channel, &iic_cfg) != k_ra8_ok) iicPanicHalt(k_msg_open);
+    if (io.abi.ra8_io_i2c_bus_bind_i3c(&s_iic_bus, k_iic_channel) != k_ra8_ok) iicPanicHalt(k_msg_open);
     var id0: u8 = 0;
     const ctrl = controllerPhase(&id0);
     const periph = peripheralPhase();
     while (true) {
         printBanner(ctrl, id0, periph);
-        _ = ra8_board_led_toggle(k_ra8_board_led1);
-        ra8_delay_ms(k_iic_period_ms);
+        _ = board.leds.toggle(k_ra8_board_led1);
+        core.time.delayMs(k_iic_period_ms);
     }
 }

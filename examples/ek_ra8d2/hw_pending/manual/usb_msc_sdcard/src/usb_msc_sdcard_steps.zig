@@ -4,6 +4,10 @@
 //! USBX device worker and read/write MSC media callbacks for the live SD card.
 
 const console = @import("usb_msc_sdcard_console.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const usb_types = @import("usb_types");
 
 const k_ra8_ok: u16 = 0;
 const k_ra8_err_invalid_state: u16 = 260;
@@ -155,20 +159,19 @@ const UxSlaveClassStorageParameter = extern struct {
 extern var s_usb_msc_sdcard_blocks: u32;
 
 inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
+    return board.leds.toggle(led);
 }
 extern fn ra8_sdmmc_spi_read_blocks(lba: u32, buf: [*]u8, count: u32) callconv(.c) u16;
 extern fn ra8_sdmmc_spi_write_blocks(lba: u32, buf: [*]const u8, count: u32) callconv(.c) u16;
-extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, fw: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
-extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
+const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
+const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
+const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
 extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
-extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
+inline fn _tx_thread_sleep(timer_ticks: u32) u32 {
+    return usb_types._tx_thread_sleep(timer_ticks);
+}
 
 var s_usbx_pool: [k_sdmsc_usbx_pool_bytes]u8 = @splat(0);
 

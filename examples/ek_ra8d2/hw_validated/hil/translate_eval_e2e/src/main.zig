@@ -8,6 +8,9 @@ const t = @import("translate_e2e_types.zig");
 const core = @import("translate_e2e_core.zig");
 const fixture = @import("translate_e2e_fixture.zig");
 const sd = @import("translate_e2e_sd.zig");
+const board = @import("ra8_board");
+const fw_core = @import("fw_core");
+const hal = @import("ra8_hal");
 
 comptime {
     _ = core;
@@ -38,25 +41,14 @@ const ra8_board_bringup_out_t = extern struct {
 };
 
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) t.ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_board_led_on(led: u8) t.ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
+const ra8_board_led_on = board.leds.on;
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) t.ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) t.ra8_err_t;
+const ra8_delay_ms = fw_core.time.delayMs;
+const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
 
 var s_arena: t.translate_e2e_arena_t linksection(".sdram_data") = .{};
 var s_tpak_buf: [k_main_tpak_cap]u8 linksection(".sdram_data") = @splat(0);

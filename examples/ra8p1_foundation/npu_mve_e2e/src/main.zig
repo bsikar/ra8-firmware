@@ -15,11 +15,14 @@
 //!     bit-exact parity against scalar reference and golden score `1240`.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const data = @import("vela_conv_int8.zig");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
+const k_ra8_ok: u16 = core.err.ok;
 
 const k_baud: u32 = 115_200;
 const k_arena_bytes: u32 = 1024;
@@ -98,34 +101,10 @@ const Report = struct {
     pass: bool = false,
 };
 
-extern fn ra8_cgc_init() callconv(.c) u16;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data_ptr: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data_ptr: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data_ptr, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_npu_init() callconv(.c) u16;
-extern fn ra8_npu_read_id(out_id: *u32) callconv(.c) u16;
 extern fn ra8_npu_read_config(out_config: *u32) callconv(.c) u16;
 extern fn ra8_npu_read_prot(out_prot: *u32) callconv(.c) u16;
 extern fn ra8_npu_read_qread(out_qread: *u32) callconv(.c) u16;
 extern fn ra8_npu_read_status(out: *Ra8NpuStatus) callconv(.c) u16;
-extern fn ra8_npu_submit(job: *const Ra8NpuJob) callconv(.c) u16;
-extern fn ra8_npu_run() callconv(.c) u16;
-extern fn ra8_npu_wait() callconv(.c) u16;
 extern fn ra8_npu_clear_irq() callconv(.c) u16;
 extern fn ra8_npu_arena_bytes(blob: [*]const u8, blob_bytes: u32, out_bytes: *u32) callconv(.c) u16;
 extern fn ra8_npu_load(blob: [*]const u8, blob_bytes: u32, arena: *const Ra8NpuArena, out_job: *Ra8NpuJob) callconv(.c) u16;
@@ -178,8 +157,8 @@ fn park() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_baud) != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_baud) != k_ra8_ok) panicHalt();
 }
 
 fn clampI8(v: i32) i8 {
@@ -281,9 +260,9 @@ fn runPipeline(out: *Report) void {
     seedQ8AndWeights();
     const edge_ok = verifyVqrshlEdges();
 
-    if (ra8_npu_init() != k_ra8_ok) return;
+    if (hal.abi.ra8_npu_init() != k_ra8_ok) return;
 
-    const id_ok = ra8_npu_read_id(&out.id) == k_ra8_ok and out.id == k_expect_id;
+    const id_ok = hal.abi.ra8_npu_read_id(&out.id) == k_ra8_ok and out.id == k_expect_id;
     const cfg_ok = ra8_npu_read_config(&out.cfg) == k_ra8_ok and out.cfg == k_expect_cfg;
     const prot_ok = ra8_npu_read_prot(&out.prot) == k_ra8_ok and out.prot == k_expect_prot;
 
@@ -311,9 +290,9 @@ fn runPipeline(out: *Report) void {
     var qread_pre: u32 = std.math.maxInt(u32);
     var st_done: Ra8NpuStatus = .{};
     var st_clear: Ra8NpuStatus = .{};
-    const sub_ok = ra8_npu_submit(&job) == k_ra8_ok and
+    const sub_ok = hal.abi.ra8_npu_submit(&job) == k_ra8_ok and
         ra8_npu_read_qread(&qread_pre) == k_ra8_ok and qread_pre == 0;
-    const run_ok = sub_ok and ra8_npu_run() == k_ra8_ok and ra8_npu_wait() == k_ra8_ok;
+    const run_ok = sub_ok and hal.abi.ra8_npu_run() == k_ra8_ok and hal.abi.ra8_npu_wait() == k_ra8_ok;
     const post_ok = run_ok and
         ra8_npu_read_status(&st_done) == k_ra8_ok and
         st_done.cmd_end and !st_done.running and !st_done.fault and
@@ -335,7 +314,7 @@ fn runPipeline(out: *Report) void {
 }
 
 fn consoleWrite(text: []const u8) void {
-    _ = ra8_board_uart_console_write(text.ptr, text.len);
+    _ = board.console.write(text);
 }
 
 fn consoleHex32(value: u32) void {
@@ -368,7 +347,7 @@ fn emitReport(rep: *const Report) void {
     consoleWrite(" verdict=");
     consoleWrite(if (rep.pass) "PASS" else "FAIL");
     consoleWrite("\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 pub fn main() void {

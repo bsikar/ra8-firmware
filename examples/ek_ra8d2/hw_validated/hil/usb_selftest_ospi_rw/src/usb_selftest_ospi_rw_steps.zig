@@ -138,7 +138,7 @@ fn printLunOk(lun: u32) u32 {
 
 fn hostEnumerate(device: *abi.HmscDevice) u32 {
     @as(*volatile u32, &s_dbg_phase).* = k_phase_enum;
-    var err = abi.ra8_usb_hmsc_enumerate(device);
+    var err: u32 = abi.ra8_usb_hmsc_enumerate(device);
     if (err != abi.k_ra8_ok) {
         printFail("enumerate", err);
         _ = abi.ra8_usb_hmsc_close();

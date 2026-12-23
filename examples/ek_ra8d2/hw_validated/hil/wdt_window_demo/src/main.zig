@@ -1,5 +1,9 @@
 //! WWDT (window watchdog) windowed-refresh demo for EK-RA8D2.
 
+const hal = @import("ra8_hal");
+const board = @import("ra8_board");
+const core = @import("fw_core");
+
 const k_ra8_ok: u32 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
@@ -41,35 +45,19 @@ const WdtCfg = extern struct {
     stop_in_sleep: u8 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-inline fn ra8_wdt_init(cfg: *const WdtCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_init(cfg: *const WdtCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_init(cfg));
+inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn ra8_wdt_get_counter(out_count: *u16) u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_get_counter(out_count: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_get_counter(out_count));
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-inline fn ra8_wdt_refresh_for(which: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_refresh_for(which: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_refresh_for(which));
-}
-inline fn ra8_wdt_clear_status() u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_clear_status() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_clear_status());
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_wdt_init = hal.abi.ra8_wdt_init;
+extern fn ra8_wdt_get_counter(out_count: *u16) callconv(.c) u16;
+const ra8_wdt_refresh_for = hal.abi.ra8_wdt_refresh_for;
+extern fn ra8_wdt_clear_status() callconv(.c) u16;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 
 fn panicHalt() noreturn {
     while (true) {

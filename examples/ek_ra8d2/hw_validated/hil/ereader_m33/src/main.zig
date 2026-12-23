@@ -4,6 +4,9 @@
 //! CPU0 (Cortex-M85) launcher + page-turn handoff orchestrator for ereader_m33.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
@@ -68,89 +71,61 @@ const Ra8LpmConfig = extern struct {
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-extern fn ra8_log_init() void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
+inline fn ra8_log_init() void {
+    core.log.init();
+}
+inline fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void {
+    core.log.emitInfo(tag, message);
+}
+inline fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void {
+    core.log.emitInfoVal(tag, message, value);
+}
 inline fn ra8_sdramc_init() c_int {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+    return @intCast(hal.abi.ra8_sdramc_init());
 }
 inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) c_int {
-    const Abi = struct {
-        extern fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cpu1_release(entry, sp));
+    return @intCast(hal.abi.ra8_cpu1_release(@constCast(entry), @constCast(sp)));
 }
 inline fn ra8_isr_init() c_int {
-    const Abi = struct {
-        extern fn ra8_isr_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_isr_init());
+    return @intCast(hal.isr.init());
 }
 inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) c_int {
-    const Abi = struct {
-        extern fn ra8_ipc_init(cfg: *const Ra8IpcConfig) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ipc_init(cfg));
+    return @intCast(hal.abi.ra8_ipc_init(cfg));
 }
-extern fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) c_int;
-extern fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) c_int;
-extern fn ra8_isr_globals_enable() void;
+inline fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) c_int {
+    return @intCast(hal.abi.ra8_ipc_attach_event_handler(channel, event_id, cb, ctx));
+}
+inline fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) c_int {
+    return @intCast(hal.isr.register(event, handler, ctx, prio, out_slot));
+}
+inline fn ra8_isr_globals_enable() void {
+    hal.isr.enableGlobals();
+}
 extern fn ra8_ipc_dispatch(channel: u8) void;
 inline fn ra8_lpm_prcr_unlock() c_int {
-    const Abi = struct {
-        extern fn ra8_lpm_prcr_unlock() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_lpm_prcr_unlock());
+    return @intCast(hal.abi.ra8_lpm_prcr_unlock());
 }
 inline fn ra8_lpm_init(cfg: *const Ra8LpmConfig) c_int {
-    const Abi = struct {
-        extern fn ra8_lpm_init(cfg: *const Ra8LpmConfig) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_lpm_init(cfg));
+    return @intCast(hal.abi.ra8_lpm_init(cfg));
 }
 inline fn ra8_lpm_prcr_relock() c_int {
-    const Abi = struct {
-        extern fn ra8_lpm_prcr_relock() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_lpm_prcr_relock());
+    return @intCast(hal.abi.ra8_lpm_prcr_relock());
 }
 inline fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) c_int {
-    const Abi = struct {
-        extern fn ra8_lpm_set_clock_stop(clock: u8, stop: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_lpm_set_clock_stop(clock, stop));
+    return @intCast(hal.abi.ra8_lpm_set_clock_stop(clock, stop));
 }
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_irq_globals: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    leds_initialized: u32 = 0,
-    console_ready: bool = false,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(cfg, out);
 }
 inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
+    return @intCast(board.abi.ra8_board_uart_console_write(buf, len));
 }
 inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
+    return board.console.flush();
 }
 
 fn vcomInit() void {

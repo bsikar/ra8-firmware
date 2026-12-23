@@ -1,5 +1,11 @@
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 0x103;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const usb_types = @import("usb_types");
+const net_types = @import("net_types");
+
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
 
 const k_ra8_usb_speed_fs: u8 = 0;
 const k_ra8_usb_device_port_fs: u8 = 0;
@@ -143,9 +149,8 @@ extern var s_ns_host_thread_name: [11:0]u8;
 extern fn ns_host_worker(arg: u32) callconv(.c) void;
 
 extern var _ux_system_slave: ?[*]u8;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
 extern fn _tx_time_get() callconv(.c) u32;
-extern fn _txe_thread_create(
+inline fn _txe_thread_create(
     thread_ptr: *anyopaque,
     name_ptr: [*:0]u8,
     entry_function: *const fn (u32) callconv(.c) void,
@@ -157,17 +162,14 @@ extern fn _txe_thread_create(
     time_slice: u32,
     auto_start: u32,
     tcb_size: u32,
-) callconv(.c) u32;
+) u32 {
+    return net_types._txe_thread_create(@ptrCast(@alignCast(thread_ptr)), name_ptr, entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
+}
 
-extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, out: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
-extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
 extern fn ux_device_port_stack_ops() callconv(.c) *const anyopaque;
 extern fn _ux_device_class_cdc_acm_entry(command: ?*anyopaque) callconv(.c) u32;
 extern fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) callconv(.c) void;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
-extern fn ra8_usb_dispatch(speed: u8) callconv(.c) void;
-extern fn ra8_usb_intsts0_snapshot(speed: u8) callconv(.c) u16;
 
 pub export var g_tz_usb_state: u32 = 0;
 pub export var g_tz_usb_configured: u32 = 0;
@@ -175,7 +177,7 @@ pub export var g_tz_usb_dispatch_count: u32 = 0;
 pub export var g_tz_usb_intsts_or: u32 = 0;
 
 pub export fn ra8_delay_ms(ms: u32) callconv(.c) void {
-    _ = _tx_thread_sleep(if (ms == 0) 1 else ms);
+    _ = usb_types._tx_thread_sleep(if (ms == 0) 1 else ms);
 }
 
 pub export fn ra8_time_ms() callconv(.c) u32 {
@@ -245,7 +247,7 @@ fn nsUsbBuildFrameworks() u16 {
         .langid = &s_ns_language_id_framework,
         .langid_cap = s_ns_language_id_framework.len,
     };
-    const err = ra8_usb_device_compose(&cfg, &fw);
+    const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
     s_ns_device_framework_fs_len = fw.device_len;
     s_ns_string_framework_len = fw.strings_len;
@@ -300,7 +302,7 @@ fn nsUsbOpen() u16 {
         .class_driver = &s_ns_cdc_acm_driver,
         .class_param = &cdc_params,
     };
-    return ra8_usb_device_open(&cfg);
+    return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
 export fn ns_usb_worker(arg: u32) callconv(.c) void {
@@ -316,13 +318,13 @@ export fn ns_usb_worker(arg: u32) callconv(.c) void {
     if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_fs) != k_ra8_ok) return;
     state_p.* = k_tz_usb_state_dcd_ready;
 
-    if (ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
+    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
     state_p.* = k_tz_usb_state_attached;
 
     state_p.* = k_tz_usb_state_dispatched;
     while (true) {
-        ra8_usb_dispatch(k_ra8_usb_speed_fs);
-        intsts_p.* |= ra8_usb_intsts0_snapshot(k_ra8_usb_speed_fs);
+        hal.abi.ra8_usb_dispatch(k_ra8_usb_speed_fs);
+        intsts_p.* |= hal.abi.ra8_usb_intsts0_snapshot(k_ra8_usb_speed_fs);
         disp_p.* += 1;
         match_p.* += 1;
     }

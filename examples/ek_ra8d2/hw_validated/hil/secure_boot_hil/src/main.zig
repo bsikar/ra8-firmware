@@ -2,6 +2,11 @@
 
 const payload = @import("signed_payload.zig");
 const psa_kat = @import("psa_kat.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const if_api = @import("fw_if_api");
+const core = @import("fw_core");
+const crypto = @import("fw_crypto");
 
 comptime {
     _ = psa_kat;
@@ -33,38 +38,22 @@ comptime {
     if (@sizeOf(FlashCfg) != 6) @compileError("FlashCfg size mismatch");
 }
 
-extern fn ra8_cgc_init() callconv(.c) u16;
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) u16;
-extern fn ra8_time_init(cpuclk0_hz: u32) callconv(.c) u16;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
+const ra8_cgc_init = hal.abi.ra8_cgc_init;
+const ra8_board_clock = board.clock.handle;
+inline fn fw_clock_rate_for(clk: ?*const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
 }
+const ra8_time_init = core.time.init;
+const ra8_board_uart_console_init = board.console.init;
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @truncate(board.abi.ra8_board_uart_console_write(data, len));
 }
-inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_flash_init(cfg: *const FlashCfg) callconv(.c) u16;
+const ra8_board_led_init = board.leds.init;
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_flash_init = hal.abi.ra8_flash_init;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
-extern fn fw_crypto_init() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const fw_crypto_init = crypto.abi.fw_crypto_init;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn ra8_dfu_launch(src: usize, img_len: u32, entry: u32) callconv(.c) void;
 
 const k_msg_start = "secure-boot: start\r\n";

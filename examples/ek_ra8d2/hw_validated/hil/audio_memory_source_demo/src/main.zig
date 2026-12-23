@@ -4,15 +4,19 @@
 //! fw_audio demo: in-memory PCM source facade self-check.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_arg: u16 = 0x103;
-const k_ra8_err_invalid_state: u16 = 0x104;
-const k_ra8_err_invalid_size: u16 = 0x105;
-const k_ra8_err_not_supported: u16 = 0x107;
-const k_ra8_err_not_initialized: u16 = 0x10F;
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_err_invalid_arg: u16 = core.err.invalid_arg;
+const k_ra8_err_invalid_state: u16 = core.err.invalid_state;
+const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
+const k_ra8_err_not_supported: u16 = core.err.not_supported;
+const k_ra8_err_not_initialized: u16 = core.err.not_initialized;
 const k_pcm_s16le: u8 = 0;
 
 const k_uart_chan: u8 = 8;
@@ -29,22 +33,6 @@ const k_ramp_mask: u32 = 0x7FFF;
 const k_wipe_byte: u8 = 0xA5;
 const k_bad_bits: u8 = 24;
 const k_short_by: u32 = 1;
-
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
 
 const AudioBuffer = extern struct {
     data: ?*anyopaque,
@@ -82,12 +70,6 @@ const AudioSourceMemoryState = extern struct {
 
 const FrameCb = *const fn (?*anyopaque, *const AudioFrame) callconv(.c) void;
 
-extern fn ra8_log_init() void;
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_console_stream(out: *IoStream) u32;
-extern fn ra8_io_log_attach(s: *IoStream) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) u16;
-extern fn ra8_sci_flush(channel: u8) u16;
 extern fn fw_audio_frame_validate(frame: ?*const AudioFrame) u16;
 extern fn fw_audio_source_memory_init(
     source: *AudioSource,
@@ -110,11 +92,11 @@ extern fn fw_audio_source_stop(source: *AudioSource) u16;
 
 var s_source_pcm: [k_pcm_words]i16 = @splat(0);
 var s_capture: [k_frame_bytes]u8 = @splat(0);
-var s_uart: IoStream = .{};
+var s_uart: io.Stream = .{ .iface = null, .ctx = null };
 var s_callback_fired: bool = false;
 
 fn print(text: [*:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, text);
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
 }
 
 fn fail(what: [*:0]const u8) void {
@@ -295,16 +277,16 @@ fn runDemo() u16 {
 }
 
 pub fn main() void {
-    ra8_log_init();
-    const bringup_cfg = BringupCfg{ .console_baud = k_console_baud };
-    var bringup_out = BringupOut{};
-    const bringup_err = ra8_board_bringup(&bringup_cfg, &bringup_out);
-    _ = ra8_board_console_stream(&s_uart);
-    _ = ra8_io_log_attach(&s_uart);
+    core.log.init();
+    const bringup_cfg: board.bringup.Cfg = .{ .console_baud = k_console_baud };
+    var bringup_out: board.bringup.Rates = .{};
+    const bringup_err = board.bringup.run(&bringup_cfg, &bringup_out);
+    _ = board.console_stream.open(@ptrCast(&s_uart));
+    _ = io.abi.ra8_io_log_attach(&s_uart);
     print("audio_memory_source_demo: boot\r\n");
     if (bringup_err != k_ra8_ok) {
         print("audio_memory_source_demo: bringup FAIL\r\n");
-        _ = ra8_sci_flush(k_uart_chan);
+        _ = hal.abi.ra8_sci_flush(k_uart_chan);
         while (true) {}
     }
 
@@ -314,6 +296,6 @@ pub fn main() void {
         print("audio_memory_source_demo: memory source FAIL\r\n");
     }
 
-    _ = ra8_sci_flush(k_uart_chan);
+    _ = hal.abi.ra8_sci_flush(k_uart_chan);
     while (true) {}
 }

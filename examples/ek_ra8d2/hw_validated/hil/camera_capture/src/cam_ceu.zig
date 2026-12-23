@@ -4,7 +4,10 @@
 //! GPIO activity diagnostic for the J35 parallel DVP camera signals.
 //! [Ring 6 / APP] {World: S}
 
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_null_ptr: u16 = 0x0504;
 const k_ra8_err_hw_error: u16 = 0x0204;
 const k_ra8_err_gpio_conflict: u16 = 0x0205;
@@ -46,20 +49,6 @@ pub const CamCeuSyncProbe = extern struct {
     data_and: u8 = 0,
     data_or: u8 = 0,
 };
-
-const Ra8PinInterface = extern struct {
-    output_init: ?*const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    input_init: ?*const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    write: ?*const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    read: ?*const fn (?*anyopaque, u16, ?*u8) callconv(.c) u16,
-    toggle: ?*const fn (?*anyopaque, u16) callconv(.c) u16,
-    release: ?*const fn (?*anyopaque, u16) callconv(.c) u16,
-    ctx: ?*anyopaque,
-};
-
-comptime {
-    if (@sizeOf(Ra8PinInterface) != 28 or @offsetOf(Ra8PinInterface, "ctx") != 24) @compileError("Ra8PinInterface");
-}
 
 const CamCeuPin = struct {
     port: u8,
@@ -105,7 +94,6 @@ const s_ceu_pins = [_]CamCeuPin{
     .{ .port = 11, .pin = 4 },
 };
 
-extern fn ra8_pin_interface_default() callconv(.c) *const Ra8PinInterface;
 extern fn ra8_dwt_cyccnt_read() callconv(.c) u32;
 
 inline fn ra8Pin(port: u8, pin: u8) u16 {
@@ -118,19 +106,17 @@ inline fn pcntr2Ptr(port: u8) *volatile u32 {
 
 fn releaseProbePins(count: usize) void {
     const bounded = @min(count, s_ceu_pins.len);
-    const pins = ra8_pin_interface_default();
-    const rel = pins.release orelse return;
+    const pins = hal.abi.ra8_pin_interface_default();
     for (0..bounded) |i| {
-        _ = rel(pins.ctx, ra8Pin(s_ceu_pins[i].port, s_ceu_pins[i].pin));
+        _ = pins.release(pins.ctx, ra8Pin(s_ceu_pins[i].port, s_ceu_pins[i].pin));
     }
 }
 
 fn claimProbePins() u16 {
-    const pins = ra8_pin_interface_default();
-    const init_fn = pins.input_init orelse return k_ra8_err_hw_error;
+    const pins = hal.abi.ra8_pin_interface_default();
     for (0..s_ceu_pins.len) |i| {
         const pin = ra8Pin(s_ceu_pins[i].port, s_ceu_pins[i].pin);
-        if (init_fn(pins.ctx, pin, k_ra8_pull_none) != k_ra8_ok) {
+        if (pins.input_init(pins.ctx, pin, k_ra8_pull_none) != k_ra8_ok) {
             releaseProbePins(i);
             return k_ra8_err_gpio_conflict;
         }

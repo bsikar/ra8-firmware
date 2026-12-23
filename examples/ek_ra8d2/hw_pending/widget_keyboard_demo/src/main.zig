@@ -124,32 +124,50 @@ const ra8_glcdc_timing_t = extern struct { h_active: u16, h_front: u16, h_back: 
 const fw_gfx_surface_t = extern struct { pixels: ?*anyopaque = null, w: u16 = 0, h: u16 = 0, stride_bytes: u32 = 0, fmt: u8 = 0 };
 
 extern const fw_gfx_font_8x16: fw_gfx_font_t;
-extern fn ra8_log_init() callconv(.c) void;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
+
+const ra8_log_init = core.log.init;
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_console_stream(out: *ra8_io_stream_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *ra8_io_stream_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
+    return board.console_stream.open(@ptrCast(out));
 }
-extern fn ra8_io_log_attach(s: *ra8_io_stream_t) callconv(.c) ra8_err_t;
-extern fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) callconv(.c) ra8_err_t;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) ra8_err_t;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_sdramc_init() callconv(.c) ra8_err_t;
-extern fn display_pal_bind_glcdc(out: *?*display_handle_t, fb: *const display_fb_cfg_t, timing: *const ra8_glcdc_timing_t) callconv(.c) ra8_err_t;
-extern fn display_get_framebuffer(d: ?*const display_handle_t, out: *display_fb_t) callconv(.c) ra8_err_t;
-extern fn display_flush(d: ?*const display_handle_t, rect: display_rect_t, hint: u8) callconv(.c) ra8_err_t;
-extern fn display_full_rect(d: ?*const display_handle_t) callconv(.c) display_rect_t;
-extern fn fw_gfx_init_surface(s: *const fw_gfx_surface_t) callconv(.c) ra8_err_t;
-extern fn fw_gfx_clear(color: u32) callconv(.c) ra8_err_t;
-extern fn fw_gfx_rect(x: i32, y: i32, w: i32, h: i32, color: u32, filled: bool) callconv(.c) ra8_err_t;
-extern fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const fw_gfx_font_t, fg_color: u32, bg_color: u32) callconv(.c) ra8_err_t;
+inline fn ra8_io_log_attach(s: *ra8_io_stream_t) ra8_err_t {
+    return io.abi.ra8_io_log_attach(@ptrCast(s));
+}
+inline fn ra8_io_stream_puts(s: *ra8_io_stream_t, str: [*:0]const u8) ra8_err_t {
+    return io.abi.ra8_io_stream_puts(@ptrCast(s), str);
+}
+const ra8_sci_flush = hal.abi.ra8_sci_flush;
+const ra8_delay_ms = core.time.delayMs;
+const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+inline fn display_pal_bind_glcdc(out: *?*display_handle_t, fb: *const display_fb_cfg_t, timing: *const ra8_glcdc_timing_t) ra8_err_t {
+    return display_pal.abi.display_pal_bind_glcdc(@ptrCast(out), @ptrCast(fb), @ptrCast(timing));
+}
+inline fn display_get_framebuffer(d: ?*const display_handle_t, out: *display_fb_t) ra8_err_t {
+    return display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(out));
+}
+inline fn display_flush(d: ?*const display_handle_t, rect: display_rect_t, hint: u8) ra8_err_t {
+    return display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, hint);
+}
+inline fn display_full_rect(d: ?*const display_handle_t) display_rect_t {
+    const r = display_pal.abi.display_full_rect(@ptrCast(@alignCast(d)));
+    return .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
+}
+inline fn fw_gfx_init_surface(s: *const fw_gfx_surface_t) ra8_err_t {
+    return gfx.abi.fw_gfx_init_surface(@ptrCast(s));
+}
+const fw_gfx_clear = gfx.abi.fw_gfx_clear;
+const fw_gfx_rect = gfx.abi.fw_gfx_rect;
+inline fn fw_gfx_text_out(x: i32, y: i32, str: [*:0]const u8, font: *const fw_gfx_font_t, fg_color: u32, bg_color: u32) ra8_err_t {
+    return gfx.abi.fw_gfx_text_out(x, y, str, @ptrCast(font), fg_color, bg_color);
+}
 extern fn ra8_kbd_text_init(t: *ra8_kbd_text_t) callconv(.c) ra8_err_t;
 extern fn ra8_kbd_layout_init(kb: *ra8_kbd_layout_t, frame: *const fw_ui_rect_t) callconv(.c) ra8_err_t;
 extern fn ra8_kbd_hit(kb: *const ra8_kbd_layout_t, px: i32, py: i32) callconv(.c) u8;

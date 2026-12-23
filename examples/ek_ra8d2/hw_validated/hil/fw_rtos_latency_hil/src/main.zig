@@ -7,6 +7,8 @@
 
 const std = @import("std");
 const fw_rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+
 const perf = fw_rtos.perf_harness;
 
 pub const panic = std.debug.no_panic;
@@ -15,39 +17,13 @@ const k_ra8_ok: u16 = 0;
 const k_baud: u32 = 115_200;
 const k_samples: usize = 64;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
+const BringupOut = board.bringup.Rates;
 
 fn emit(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(s);
+    _ = board.console.flush();
 }
 
 fn emitU64(val_in: u64) void {
@@ -93,7 +69,7 @@ fn dwtClock() u64 {
 pub fn main() void {
     const cfg: BringupCfg = .{ .console_baud = k_baud };
     var out: BringupOut = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) {
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) {
         emit("fw_rtos_latency_hil: FAIL bringup\r\n");
         while (true) asm volatile ("wfi");
     }

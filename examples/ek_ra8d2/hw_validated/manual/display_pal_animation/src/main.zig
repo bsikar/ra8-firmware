@@ -3,6 +3,10 @@
 //!
 //! Canonical display PAL example: animated scrolling colour bars.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const display_pal = @import("ra8_display_pal");
+
 const k_ra8_ok: u16 = 0;
 
 const k_app_fb_w: u16 = 512;
@@ -52,83 +56,11 @@ const k_panel_ek_ra8d2_timing = Ra8GlcdcTiming{
     .v_sync = 3,
 };
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const DisplayCfg = extern struct {
-    iface: ?*const anyopaque = null,
-    framebuffer: ?*anyopaque = null,
-    framebuffer_bytes: u32 = 0,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pixfmt: u8 = 0,
-    panel_timing: ?*const anyopaque = null,
-};
-
-const DisplayCaps = extern struct {
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    pixfmt: u8 = 0,
-    stride_bytes: u32 = 0,
-    refresh_latency_us_typ: u32 = 0,
-    supports_partial_update: bool = false,
-    continuous_refresh: bool = false,
-};
-
-const DisplayFb = extern struct {
-    pixels: ?*anyopaque = null,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    stride_bytes: u32 = 0,
-    pixfmt: u8 = 0,
-};
-
-const DisplayRect = extern struct {
-    x: u16 = 0,
-    y: u16 = 0,
-    w: u16 = 0,
-    h: u16 = 0,
-};
-
-extern const k_display_backend_lcd_ra8_glcdc: u8;
-
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-extern fn display_get_caps(d: ?*const anyopaque, out: *DisplayCaps) callconv(.c) u16;
-extern fn display_get_framebuffer(d: ?*const anyopaque, out: *DisplayFb) callconv(.c) u16;
-extern fn display_clear(d: ?*const anyopaque, color: u32) callconv(.c) u16;
-extern fn display_flush(d: ?*const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
-extern fn display_full_rect(d: ?*const anyopaque) callconv(.c) DisplayRect;
+extern const k_display_backend_lcd_ra8_glcdc: display_pal.BackendIface;
 
 var s_framebuffer: [@as(usize, k_app_fb_w) * @as(usize, k_app_fb_h)]u16 align(k_ra8_board_fb_align_bytes) = @splat(0);
 
-const k_app_display_cfg = DisplayCfg{
+const k_app_display_cfg = display_pal.Config{
     .iface = &k_display_backend_lcd_ra8_glcdc,
     .framebuffer = &s_framebuffer,
     .framebuffer_bytes = @sizeOf(@TypeOf(s_framebuffer)),
@@ -138,9 +70,9 @@ const k_app_display_cfg = DisplayCfg{
     .panel_timing = &k_panel_ek_ra8d2_timing,
 };
 
-var s_display: ?*anyopaque = null;
-var s_caps: DisplayCaps = .{};
-var s_fb: DisplayFb = .{};
+var s_display: ?*display_pal.Handle = null;
+var s_caps: display_pal.Caps = .{};
+var s_fb: display_pal.Fb = .{};
 var s_scroll_offset: u32 = 0;
 
 const s_palette = [k_app_bar_count]u16{
@@ -153,25 +85,25 @@ const s_palette = [k_app_bar_count]u16{
 };
 
 fn appPanicHalt() noreturn {
-    _ = ra8_board_led_on(k_ra8_board_led_red);
+    _ = board.leds.on(k_ra8_board_led_red);
     while (true) {
         asm volatile ("wfi");
     }
 }
 
 fn appBringupClocks() void {
-    const bringup_cfg = Ra8BoardBringupCfg{
+    const bringup_cfg = board.bringup.Cfg{
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led3,
         .enable_interrupts = true,
     };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) appPanicHalt();
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) appPanicHalt();
 }
 
 fn appBringupDisplay() void {
-    if (display_init(&k_app_display_cfg, &s_display) != k_ra8_ok) appPanicHalt();
-    if (display_get_caps(s_display, &s_caps) != k_ra8_ok) appPanicHalt();
-    if (display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) appPanicHalt();
+    if (display_pal.abi.display_init(&k_app_display_cfg, &s_display) != k_ra8_ok) appPanicHalt();
+    if (display_pal.abi.display_get_caps(s_display, &s_caps) != k_ra8_ok) appPanicHalt();
+    if (display_pal.abi.display_get_framebuffer(s_display, &s_fb) != k_ra8_ok) appPanicHalt();
 }
 
 fn appPaintBars(scroll_offset: u32) void {
@@ -189,18 +121,18 @@ fn appPaintBars(scroll_offset: u32) void {
 
 pub fn main() void {
     appBringupClocks();
-    ra8_delay_ms(k_app_powerup_ms);
+    core.time.delayMs(k_app_powerup_ms);
     appBringupDisplay();
 
     const hint: u8 = if (s_caps.continuous_refresh) k_display_refresh_fast else k_display_refresh_quality;
-    _ = display_clear(s_display, 0x0000);
-    _ = display_flush(s_display, display_full_rect(s_display), k_display_refresh_init);
+    _ = display_pal.abi.display_clear(s_display, 0x0000);
+    _ = display_pal.abi.display_flush(s_display, display_pal.abi.display_full_rect(s_display), k_display_refresh_init);
 
     while (true) {
         appPaintBars(s_scroll_offset);
-        _ = display_flush(s_display, display_full_rect(s_display), hint);
-        _ = ra8_board_led_toggle(k_ra8_board_led_blue);
+        _ = display_pal.abi.display_flush(s_display, display_pal.abi.display_full_rect(s_display), hint);
+        _ = board.leds.toggle(k_ra8_board_led_blue);
         s_scroll_offset = (s_scroll_offset + 1) % s_fb.height_px;
-        ra8_delay_ms(k_app_frame_period_ms);
+        core.time.delayMs(k_app_frame_period_ms);
     }
 }

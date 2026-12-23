@@ -18,6 +18,7 @@ fn installFreestandingLib(
     http_mod: *std.Build.Module,
 ) void {
     const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    const hal_dep = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize });
     const board_dep = b.dependency("ra8_board_ek_ra8d2", .{ .target = target, .optimize = optimize });
     const lib_mod = b.addModule("c6_camera_server", .{
         .root_source_file = b.path("src/root.zig"),
@@ -30,6 +31,8 @@ fn installFreestandingLib(
     lib_mod.addImport("wav", wav_mod);
     lib_mod.addImport("http", http_mod);
     lib_mod.addImport("fw_core", core_dep.module("fw_core"));
+    lib_mod.addImport("ra8_hal", hal_dep.module("ra8_hal"));
+    lib_mod.addImport("ra8_board", board_dep.module("ra8_board_ek_ra8d2"));
     lib_mod.addImport("ra8_board_ek_ra8d2", board_dep.module("ra8_board_ek_ra8d2"));
 
     const library = b.addLibrary(.{

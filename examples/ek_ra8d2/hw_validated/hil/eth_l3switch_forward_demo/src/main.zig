@@ -3,6 +3,10 @@
 
 //! L3 Ethernet switch / frame-forwarding config demo (ra8_eth_mfwd + ra8_layer3_switch).
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_l3_baud: u32 = 115200;
 const k_l3_period_ms: u32 = 1000;
 const k_l3_route_ip: u32 = 0xC0A80100;
@@ -24,16 +28,9 @@ const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_bringup_led1: u32 = 1;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 const Layer3Cfg = extern struct {
     port_count: u8 = 0,
@@ -47,30 +44,6 @@ const Layer3Route = extern struct {
     egress_port: u8 = 0,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_eth_mfwd_init() callconv(.c) u16;
-extern fn ra8_eth_mfwd_set_forwarding_masks(port_masks: *const [3]u8) callconv(.c) u16;
-extern fn ra8_eth_mfwd_route_queue(port: u8, queue_index: u8) callconv(.c) u16;
-extern fn ra8_eth_mfwd_get_status(out_mask: *u32) callconv(.c) u16;
 extern fn ra8_layer3_switch_open(cfg: *const Layer3Cfg) callconv(.c) u16;
 extern fn ra8_layer3_switch_status_get(out_open: *u8, out_promisc: *u8) callconv(.c) u16;
 extern fn ra8_layer3_switch_route_add(route: *const Layer3Route) callconv(.c) u16;
@@ -84,7 +57,7 @@ fn l3PanicHalt() noreturn {
 
 fn l3Write(data: []const u8) void {
     if (data.len == 0) return;
-    _ = ra8_board_uart_console_write(data.ptr, data.len);
+    _ = board.console.write(data);
 }
 
 fn l3U32ToDec(buf: *[k_l3_dec_u32_max]u8, val: u32) usize {
@@ -118,10 +91,10 @@ fn l3ProgramForwarding() bool {
         k_l3_fwd_mask_all,
         k_l3_fwd_mask_all,
     };
-    if (ra8_eth_mfwd_set_forwarding_masks(&masks) != k_ra8_ok) ok = false;
-    if (ra8_eth_mfwd_route_queue(k_l3_src_port, k_l3_rx_queue) != k_ra8_ok) ok = false;
+    if (hal.eth.mfwd.ra8_eth_mfwd_set_forwarding_masks(&masks) != k_ra8_ok) ok = false;
+    if (hal.eth.mfwd.ra8_eth_mfwd_route_queue(k_l3_src_port, k_l3_rx_queue) != k_ra8_ok) ok = false;
     var sts: u32 = 0;
-    if (ra8_eth_mfwd_get_status(&sts) != k_ra8_ok) ok = false;
+    if (hal.eth.mfwd.ra8_eth_mfwd_get_status(&sts) != k_ra8_ok) ok = false;
     l3Write("l3sw: fwd_sts=0x");
     l3WriteU32(sts);
     l3Write("\r\n");
@@ -172,16 +145,16 @@ fn l3SetupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1,
     };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         l3PanicHalt();
     }
 }
 
 pub fn main() void {
     l3SetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
-    if (ra8_eth_mfwd_init() != k_ra8_ok) {
+    if (hal.eth.mfwd.ra8_eth_mfwd_init() != k_ra8_ok) {
         l3PanicHalt();
     }
 
@@ -191,10 +164,10 @@ pub fn main() void {
         } else {
             l3Write("l3sw: forward FAIL\r\n");
         }
-        if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) {
+        if (board.leds.toggle(k_ra8_board_led1) != k_ra8_ok) {
             break;
         }
-        ra8_delay_ms(k_l3_period_ms);
+        core.time.delayMs(k_l3_period_ms);
     }
     l3PanicHalt();
 }

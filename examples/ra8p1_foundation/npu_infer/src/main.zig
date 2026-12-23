@@ -3,7 +3,11 @@
 //!
 //! RA8P1 Ethos-U55 inference runtime smoke: quantize + IRQ + TFLite-micro.
 
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_isr_prio_default: u8 = 8;
 const k_ra8_npu_event_irq: u16 = 0x067;
 const k_ra8_npu_region_count: usize = 8;
@@ -46,36 +50,8 @@ const Ra8NpuJob = extern struct {
     region_base: [k_ra8_npu_region_count]u64 = @splat(0),
 };
 
-const Ra8IsrHandler = ?*const fn (?*anyopaque) callconv(.c) void;
-
-extern fn ra8_cgc_init() callconv(.c) u16;
-inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
-extern fn ra8_isr_init() callconv(.c) u16;
-extern fn ra8_isr_register(event: u16, handler: Ra8IsrHandler, ctx: ?*anyopaque, priority: u8, out_slot: ?*u16) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn fw_npu_ethosu_available(has_hardware_npu: bool) callconv(.c) i32;
-extern fn ra8_npu_init() callconv(.c) u16;
-extern fn ra8_npu_read_id(out_id: *u32) callconv(.c) u16;
-extern fn ra8_npu_submit(job: *const Ra8NpuJob) callconv(.c) u16;
 extern fn ra8_npu_irq_arm() callconv(.c) u16;
-extern fn ra8_npu_run() callconv(.c) u16;
 extern fn ra8_npu_wait_irq() callconv(.c) u16;
 extern fn ra8_npu_irq_handler(ctx: ?*anyopaque) callconv(.c) void;
 extern fn ra8_npu_quantize_u8(in_f: [*]const f32, out_u8: [*]u8, count: usize, scale: f32, zp: i32) callconv(.c) u16;
@@ -103,9 +79,9 @@ fn parkLoop() noreturn {
 }
 
 fn setupOrHalt() void {
-    if (ra8_cgc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_npu_infer_baud) != k_ra8_ok) panicHalt();
-    if (ra8_isr_init() != k_ra8_ok) panicHalt();
+    if (hal.abi.ra8_cgc_init() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_npu_infer_baud) != k_ra8_ok) panicHalt();
+    if (hal.isr.init() != k_ra8_ok) panicHalt();
 }
 
 fn buildStream() void {
@@ -135,11 +111,11 @@ fn runJobIrq() u16 {
     job.region_base[k_npu_infer_region_input] = @intFromPtr(&s_npu_input);
     job.region_base[k_npu_infer_region_output] = @intFromPtr(&s_npu_output);
 
-    var err = ra8_npu_submit(&job);
+    var err = hal.abi.ra8_npu_submit(&job);
     if (err != k_ra8_ok) return err;
     err = ra8_npu_irq_arm();
     if (err != k_ra8_ok) return err;
-    err = ra8_npu_run();
+    err = hal.abi.ra8_npu_run();
     if (err != k_ra8_ok) return err;
     return ra8_npu_wait_irq();
 }
@@ -163,7 +139,7 @@ fn verify(out_check: *u32) bool {
 }
 
 fn writeConsole(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn writeHex32(value: u32) void {
@@ -188,19 +164,19 @@ fn emit(id: u32, tflm_ok: bool, run_ok: bool, check: u32, pass: bool) void {
     writeConsole(" verdict=");
     writeConsole(if (pass) "PASS" else "FAIL");
     writeConsole("\r\n");
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
 }
 
 fn execute(out_id: *u32, out_tflm: *bool, out_check: *u32) bool {
     out_id.* = 0;
     out_tflm.* = (fw_npu_ethosu_available(true) == 1);
     out_check.* = 0;
-    if (ra8_npu_init() != k_ra8_ok) return false;
-    _ = ra8_npu_read_id(out_id);
-    if (ra8_isr_register(k_ra8_npu_event_irq, ra8_npu_irq_handler, null, k_ra8_isr_prio_default, null) != k_ra8_ok) {
+    if (hal.abi.ra8_npu_init() != k_ra8_ok) return false;
+    _ = hal.abi.ra8_npu_read_id(out_id);
+    if (hal.isr.register(k_ra8_npu_event_irq, @ptrCast(&ra8_npu_irq_handler), null, k_ra8_isr_prio_default, null) != k_ra8_ok) {
         return false;
     }
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     buildStream();
     if (prepareInput() != k_ra8_ok) return false;
     if (runJobIrq() != k_ra8_ok) return false;

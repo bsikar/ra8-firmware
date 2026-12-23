@@ -138,6 +138,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                 .link_libc = true,
             });
             if (imp.needs_er_types) zmod.addImport("er_types", er_types_mod);
+            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
             mod.addImport(imp.name, zmod);
         }
 
@@ -150,6 +151,7 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                     .link_libc = true,
                 });
                 zmod.addImport("er_types", er_types_mod);
+                ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
                 const zobj = b.addObject(.{
                     .name = b.fmt("ereader_zig_{s}", .{std.fs.path.stem(src)}),
                     .root_module = zmod,

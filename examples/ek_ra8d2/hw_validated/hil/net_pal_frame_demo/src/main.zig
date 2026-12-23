@@ -3,6 +3,12 @@
 
 //! First application consumer of ra8_net_pal: the stack-facing contract.
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const io = @import("ra8_io");
+const net_pal = @import("ra8_net_pal");
+
 const k_npf_uart_chan: u8 = 8;
 const k_npf_console_baud: u32 = 115200;
 const k_npf_ring_probe: u32 = 64;
@@ -29,57 +35,20 @@ const k_ra8_net_pal_link_down: u8 = 0;
 const k_ra8_net_pal_link_up: u8 = 1;
 const k_ra8_net_pal_event_tx_done: u32 = 8;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const IoStream = extern struct {
-    iface: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const IoStream = io.Stream;
 
-const NetPalMac = extern struct {
-    bytes: [6]u8 = @splat(0),
-};
+const NetPalMac = net_pal.Mac;
 
 const NetPalEventFn = ?*const fn (?*anyopaque, u32) callconv(.c) void;
-
-extern fn ra8_log_init() callconv(.c) void;
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_console_stream(out: *IoStream) u16 {
-    const Abi = struct {
-        extern fn ra8_board_console_stream(out: *IoStream) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_console_stream(out));
-}
-extern fn ra8_io_log_attach(s: *IoStream) callconv(.c) u16;
-extern fn ra8_io_stream_puts(s: *IoStream, str: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_sci_flush(channel: u8) callconv(.c) u16;
-extern fn ra8_net_pal_init(mac: ?*const NetPalMac) callconv(.c) u16;
-extern fn ra8_net_pal_deinit() callconv(.c) u16;
-extern fn ra8_net_pal_set_mac_addr(mac: ?*const NetPalMac) callconv(.c) u16;
-extern fn ra8_net_pal_get_mac_addr(out_mac: ?*NetPalMac) callconv(.c) u16;
-extern fn ra8_net_pal_send_frame(frame: ?[*]const u8, len: u16) callconv(.c) u16;
-extern fn ra8_net_pal_recv_frame(out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16;
-extern fn ra8_net_pal_link_status(out_state: ?*u8) callconv(.c) u16;
-extern fn ra8_net_pal_set_event_handler(cb: NetPalEventFn, ctx: ?*anyopaque) callconv(.c) u16;
 
 const k_npf_mac_a = NetPalMac{ .bytes = .{ 0x02, 0x00, 0x5E, 0x10, 0x20, 0x30 } };
 const k_npf_mac_b = NetPalMac{ .bytes = .{ 0x02, 0x00, 0x5E, 0xAA, 0xBB, 0xCC } };
 
-var s_uart: IoStream = .{};
+var s_uart: IoStream = .{ .iface = null, .ctx = null };
 var s_tx: [k_ra8_net_pal_frame_max]u8 = @splat(0);
 var s_rx: [k_ra8_net_pal_frame_max]u8 = @splat(0);
 var s_event_mask: u32 = 0;
@@ -87,7 +56,7 @@ var s_event_count: u32 = 0;
 var s_event_ctx: ?*anyopaque = null;
 
 fn internalPrint(text: [*:0]const u8) void {
-    _ = ra8_io_stream_puts(&s_uart, text);
+    _ = io.abi.ra8_io_stream_puts(&s_uart, text);
 }
 
 fn internalPattern(dst: [*]u8, len: u16, seed: u8) void {
@@ -114,45 +83,45 @@ fn internalOnEvent(ctx: ?*anyopaque, event_mask: u32) callconv(.c) void {
 
 fn internalRoundTrip(len: u16, seed: u8) u16 {
     internalPattern(&s_tx, len, seed);
-    const tx_err = ra8_net_pal_send_frame(&s_tx, len);
+    const tx_err = net_pal.abi.ra8_net_pal_send_frame(&s_tx, len);
     if (tx_err != k_ra8_ok) return tx_err;
 
     var got: u16 = @intCast(k_ra8_net_pal_frame_max);
-    const rx_err = ra8_net_pal_recv_frame(&s_rx, &got);
+    const rx_err = net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &got);
     if (rx_err != k_ra8_ok) return rx_err;
     if (got != len) return k_ra8_err_invalid_arg;
     return if (internalMatch(&s_tx, &s_rx, len)) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn internalCheckBind() u16 {
-    const init_err = ra8_net_pal_init(&k_npf_mac_a);
+    const init_err = net_pal.abi.ra8_net_pal_init(&k_npf_mac_a);
     if (init_err != k_ra8_ok) return init_err;
 
     var got = NetPalMac{};
-    const mac_err = ra8_net_pal_get_mac_addr(&got);
+    const mac_err = net_pal.abi.ra8_net_pal_get_mac_addr(&got);
     if (mac_err != k_ra8_ok) return mac_err;
     if (!internalMatch(&got.bytes, &k_npf_mac_a.bytes, k_ra8_net_pal_mac_addr_len)) {
         return k_ra8_err_invalid_arg;
     }
 
     var link: u8 = k_ra8_net_pal_link_up;
-    const link_err = ra8_net_pal_link_status(&link);
+    const link_err = net_pal.abi.ra8_net_pal_link_status(&link);
     if (link_err != k_ra8_ok) return link_err;
     return if (link == k_ra8_net_pal_link_down) k_ra8_ok else k_ra8_err_invalid_state;
 }
 
 fn internalCheckMac() u16 {
-    const set_err = ra8_net_pal_set_mac_addr(&k_npf_mac_b);
+    const set_err = net_pal.abi.ra8_net_pal_set_mac_addr(&k_npf_mac_b);
     if (set_err != k_ra8_ok) return set_err;
 
     var got = NetPalMac{};
-    const get_err = ra8_net_pal_get_mac_addr(&got);
+    const get_err = net_pal.abi.ra8_net_pal_get_mac_addr(&got);
     if (get_err != k_ra8_ok) return get_err;
     if (!internalMatch(&got.bytes, &k_npf_mac_b.bytes, k_ra8_net_pal_mac_addr_len)) {
         return k_ra8_err_invalid_arg;
     }
-    if (ra8_net_pal_set_mac_addr(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_get_mac_addr(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_set_mac_addr(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_get_mac_addr(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
     return k_ra8_ok;
 }
 
@@ -166,12 +135,12 @@ fn internalCheckRing() u16 {
 
 fn internalCheckBackpressure() u16 {
     var len: u16 = @intCast(k_ra8_net_pal_frame_max);
-    if (ra8_net_pal_recv_frame(&s_rx, &len) != k_ra8_err_no_data) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len) != k_ra8_err_no_data) return k_ra8_err_invalid_arg;
 
     var depth: u32 = 0;
     for (0..k_npf_ring_probe) |i| {
         internalPattern(&s_tx, k_npf_len_small, @truncate(i));
-        const err = ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
+        const err = net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
         if (err == k_ra8_err_no_mem) break;
         if (err != k_ra8_ok) return err;
         depth += 1;
@@ -179,10 +148,10 @@ fn internalCheckBackpressure() u16 {
     if (depth == 0 or depth >= k_npf_ring_probe) return k_ra8_err_invalid_arg;
 
     internalPattern(&s_tx, k_npf_len_small, k_npf_fill_probe);
-    if (ra8_net_pal_send_frame(&s_tx, k_npf_len_small) != k_ra8_err_no_mem) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small) != k_ra8_err_no_mem) return k_ra8_err_invalid_arg;
 
     len = @intCast(k_ra8_net_pal_frame_max);
-    const rx_err = ra8_net_pal_recv_frame(&s_rx, &len);
+    const rx_err = net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len);
     if (rx_err != k_ra8_ok) return rx_err;
     internalPattern(&s_tx, k_npf_len_small, 0);
     if (len != k_npf_len_small or !internalMatch(&s_tx, &s_rx, k_npf_len_small)) {
@@ -190,37 +159,37 @@ fn internalCheckBackpressure() u16 {
     }
 
     internalPattern(&s_tx, k_npf_len_small, k_npf_fill_probe);
-    const retry_err = ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
+    const retry_err = net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
     if (retry_err != k_ra8_ok) return retry_err;
 
     for (0..depth) |_| {
         len = @intCast(k_ra8_net_pal_frame_max);
-        const err = ra8_net_pal_recv_frame(&s_rx, &len);
+        const err = net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len);
         if (err != k_ra8_ok) return err;
     }
     len = @intCast(k_ra8_net_pal_frame_max);
-    return if (ra8_net_pal_recv_frame(&s_rx, &len) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn internalCheckGuards() u16 {
     internalPattern(&s_tx, k_npf_len_small, k_npf_fill_probe);
 
-    if (ra8_net_pal_send_frame(null, k_npf_len_small) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_send_frame(&s_tx, k_npf_len_zero) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_send_frame(&s_tx, @intCast(k_ra8_net_pal_frame_max + 1)) != k_ra8_err_invalid_arg) {
+    if (@extern(*const fn (?[*]const u8, u16) callconv(.c) u16, .{ .name = "ra8_net_pal_send_frame" })(null, k_npf_len_small) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_zero) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(&s_tx, @intCast(k_ra8_net_pal_frame_max + 1)) != k_ra8_err_invalid_arg) {
         return k_ra8_err_invalid_arg;
     }
 
     var len: u16 = @intCast(k_ra8_net_pal_frame_max);
-    if (ra8_net_pal_recv_frame(null, &len) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_recv_frame(&s_rx, null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (@extern(*const fn (?[*]u8, ?*u16) callconv(.c) u16, .{ .name = "ra8_net_pal_recv_frame" })(null, &len) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (@extern(*const fn (?[*]u8, ?*u16) callconv(.c) u16, .{ .name = "ra8_net_pal_recv_frame" })(&s_rx, null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
 
     var small_cap: u16 = @intCast(k_ra8_net_pal_frame_max - 1);
-    if (ra8_net_pal_recv_frame(&s_rx, &small_cap) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_link_status(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &small_cap) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
+    if (@extern(*const fn (?*u8) callconv(.c) u16, .{ .name = "ra8_net_pal_link_status" })(null) != k_ra8_err_null_ptr) return k_ra8_err_invalid_arg;
 
     len = @intCast(k_ra8_net_pal_frame_max);
-    return if (ra8_net_pal_recv_frame(&s_rx, &len) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
+    return if (net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len) == k_ra8_err_no_data) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn internalCheckEvents() u16 {
@@ -228,16 +197,16 @@ fn internalCheckEvents() u16 {
     @as(*volatile u32, @ptrCast(&s_event_count)).* = 0;
     @as(*volatile ?*anyopaque, @ptrCast(&s_event_ctx)).* = null;
 
-    const attach_err = ra8_net_pal_set_event_handler(internalOnEvent, @ptrCast(&s_uart));
+    const attach_err = net_pal.abi.ra8_net_pal_set_event_handler(internalOnEvent, @ptrCast(&s_uart));
     if (attach_err != k_ra8_ok) return attach_err;
 
     internalPattern(&s_tx, k_npf_len_small, k_npf_fill_a);
     for (0..k_npf_expect_txok) |_| {
-        const err = ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
+        const err = net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
         if (err != k_ra8_ok) return err;
     }
 
-    if (ra8_net_pal_send_frame(&s_tx, k_npf_len_zero) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_zero) != k_ra8_err_invalid_arg) return k_ra8_err_invalid_arg;
 
     if (@as(*const volatile u32, @ptrCast(&s_event_count)).* != k_npf_expect_txok) return k_ra8_err_invalid_arg;
     if ((@as(*const volatile u32, @ptrCast(&s_event_mask)).* & k_ra8_net_pal_event_tx_done) == 0) {
@@ -247,27 +216,27 @@ fn internalCheckEvents() u16 {
         return k_ra8_err_invalid_arg;
     }
 
-    const detach_err = ra8_net_pal_set_event_handler(null, null);
+    const detach_err = net_pal.abi.ra8_net_pal_set_event_handler(null, null);
     if (detach_err != k_ra8_ok) return detach_err;
 
     const before = @as(*const volatile u32, @ptrCast(&s_event_count)).*;
     var len: u16 = @intCast(k_ra8_net_pal_frame_max);
-    const rx_err = ra8_net_pal_recv_frame(&s_rx, &len);
+    const rx_err = net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len);
     if (rx_err != k_ra8_ok) return rx_err;
-    const tx_err = ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
+    const tx_err = net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small);
     if (tx_err != k_ra8_ok) return tx_err;
     if (@as(*const volatile u32, @ptrCast(&s_event_count)).* != before) return k_ra8_err_invalid_arg;
 
     for (0..k_npf_expect_txok) |_| {
         len = @intCast(k_ra8_net_pal_frame_max);
-        const err = ra8_net_pal_recv_frame(&s_rx, &len);
+        const err = net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len);
         if (err != k_ra8_ok) return err;
     }
     return k_ra8_ok;
 }
 
 fn internalCheckUnwind() u16 {
-    const deinit_err = ra8_net_pal_deinit();
+    const deinit_err = net_pal.abi.ra8_net_pal_deinit();
     if (deinit_err != k_ra8_ok) return deinit_err;
 
     var mac = NetPalMac{};
@@ -276,13 +245,13 @@ fn internalCheckUnwind() u16 {
 
     internalPattern(&s_tx, k_npf_len_small, k_npf_fill_probe);
 
-    if (ra8_net_pal_send_frame(&s_tx, k_npf_len_small) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_recv_frame(&s_rx, &len) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_set_mac_addr(&k_npf_mac_a) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_get_mac_addr(&mac) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_link_status(&link) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    if (ra8_net_pal_set_event_handler(internalOnEvent, null) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
-    return if (ra8_net_pal_deinit() == k_ra8_err_invalid_state) k_ra8_ok else k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_send_frame(&s_tx, k_npf_len_small) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_recv_frame(&s_rx, &len) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_set_mac_addr(&k_npf_mac_a) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_get_mac_addr(&mac) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_link_status(&link) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    if (net_pal.abi.ra8_net_pal_set_event_handler(internalOnEvent, null) != k_ra8_err_invalid_state) return k_ra8_err_invalid_arg;
+    return if (net_pal.abi.ra8_net_pal_deinit() == k_ra8_err_invalid_state) k_ra8_ok else k_ra8_err_invalid_arg;
 }
 
 fn internalVerdict(label: [*:0]const u8, err: u16, pass: *bool) void {
@@ -299,14 +268,14 @@ fn internalVerdict(label: [*:0]const u8, err: u16, pass: *bool) void {
 fn internalSetup() u16 {
     const cfg = BringupCfg{ .console_baud = k_npf_console_baud };
     var rates = BringupOut{};
-    return ra8_board_bringup(&cfg, &rates);
+    return board.bringup.run(&cfg, &rates);
 }
 
 pub fn main() void {
-    ra8_log_init();
+    core.log.init();
     const setup_err = internalSetup();
-    _ = ra8_board_console_stream(&s_uart);
-    _ = ra8_io_log_attach(&s_uart);
+    _ = board.console_stream.open(@ptrCast(&s_uart));
+    _ = io.abi.ra8_io_log_attach(&s_uart);
     internalPrint("net_pal_frame_demo: boot\r\n");
 
     var pass = true;
@@ -327,6 +296,6 @@ pub fn main() void {
     }
 
     internalPrint(if (pass) "net_pal_frame_demo: ALL PASS\r\n" else "net_pal_frame_demo: ALL FAIL\r\n");
-    _ = ra8_sci_flush(k_npf_uart_chan);
+    _ = hal.abi.ra8_sci_flush(k_npf_uart_chan);
     while (true) {}
 }

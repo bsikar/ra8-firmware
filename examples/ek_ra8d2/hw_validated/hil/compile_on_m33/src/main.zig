@@ -4,6 +4,9 @@
 //! CPU0 (Cortex-M85) launcher + verifier for compile_on_m33.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const parity = @import("parity_fixture.zig");
 
 pub const panic = std.debug.no_panic;
@@ -26,7 +29,7 @@ const k_ra8_ipc_event_irq0: u32 = 1;
 const k_ra8_ipc_irq_event_0: u8 = 0;
 const k_ra8_ipc_elc_event_irq0: u16 = 91;
 const k_ra8_isr_prio_default: u8 = 8;
-const k_ra8_ok: c_int = 0;
+const k_ra8_ok: u16 = core.err.ok;
 
 const Com33Mailbox = extern struct {
     magic: u32,
@@ -71,92 +74,21 @@ const BookHeader = extern struct {
     crc32_val: u32,
 };
 
-const Ra8IpcConfig = extern struct {
-    channel: u8,
-    reset_fifo: bool,
-    clear_status: bool,
-    event_mask: u32,
-};
-
 extern const g_ra8_ls_cpu1_mram_start: u8;
 extern const g_ra8_ls_cpu1_stack_top: u8;
 
-extern fn ra8_log_init() void;
-extern fn ra8_log_emit_info(tag: [*:0]const u8, message: [*:0]const u8) void;
-extern fn ra8_log_emit_info_val(tag: [*:0]const u8, message: [*:0]const u8, value: u32) void;
-inline fn ra8_sdramc_init() c_int {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
-}
-inline fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) c_int {
-    const Abi = struct {
-        extern fn ra8_cpu1_release(entry: *const anyopaque, sp: *const anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cpu1_release(entry, sp));
-}
-inline fn ra8_isr_init() c_int {
-    const Abi = struct {
-        extern fn ra8_isr_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_isr_init());
-}
-inline fn ra8_ipc_init(cfg: *const Ra8IpcConfig) c_int {
-    const Abi = struct {
-        extern fn ra8_ipc_init(cfg: *const Ra8IpcConfig) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ipc_init(cfg));
-}
-extern fn ra8_ipc_attach_event_handler(channel: u8, event_id: u8, cb: *const fn (?*anyopaque, u8, u8) callconv(.c) void, ctx: ?*anyopaque) c_int;
-extern fn ra8_isr_register(event: u16, handler: *const fn (?*anyopaque) callconv(.c) void, ctx: ?*anyopaque, prio: u8, out_slot: ?*u16) c_int;
-extern fn ra8_isr_globals_enable() void;
-extern fn ra8_ipc_dispatch(channel: u8) void;
-inline fn book_validate(base: *const anyopaque, size: usize) c_int {
-    const Abi = struct {
-        extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.book_validate(base, size));
-}
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_irq_globals: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    leds_initialized: u32 = 0,
-    console_ready: bool = false,
-};
-
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(buf, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
+extern fn ra8_ipc_dispatch(channel: u8) callconv(.c) void;
+extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
 
 fn vcomInit() void {
-    const cfg = Ra8BoardBringupCfg{ .console_baud = 115200 };
-    var out = Ra8BoardBringupOut{};
-    _ = ra8_board_bringup(&cfg, &out);
+    const cfg: board.bringup.Cfg = .{ .console_baud = 115200 };
+    var out: board.bringup.Rates = .{};
+    _ = board.bringup.run(&cfg, &out);
 }
 
 fn vcomEmit(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.write(msg);
+    _ = board.console.flush();
 }
 
 var s_m33_woke: bool = false;
@@ -172,17 +104,17 @@ fn ipc0ReceiveIsr(ctx: ?*anyopaque) callconv(.c) void {
 }
 
 fn armIpcWake() bool {
-    if (ra8_isr_init() != k_ra8_ok) return false;
-    const cfg = Ra8IpcConfig{
+    if (hal.isr.init() != k_ra8_ok) return false;
+    const cfg: hal.ipc.Config = .{
         .channel = k_ipc_wake_channel,
         .reset_fifo = true,
         .clear_status = true,
         .event_mask = k_ra8_ipc_event_irq0,
     };
-    if (ra8_ipc_init(&cfg) != k_ra8_ok) return false;
-    if (ra8_ipc_attach_event_handler(k_ipc_wake_channel, k_ra8_ipc_irq_event_0, ipcWakeHandler, null) != k_ra8_ok) return false;
-    if (ra8_isr_register(k_ra8_ipc_elc_event_irq0, ipc0ReceiveIsr, null, k_ra8_isr_prio_default, null) != k_ra8_ok) return false;
-    ra8_isr_globals_enable();
+    if (hal.abi.ra8_ipc_init(&cfg) != k_ra8_ok) return false;
+    if (hal.abi.ra8_ipc_attach_event_handler(k_ipc_wake_channel, k_ra8_ipc_irq_event_0, &ipcWakeHandler, null) != k_ra8_ok) return false;
+    if (hal.isr.register(k_ra8_ipc_elc_event_irq0, &ipc0ReceiveIsr, null, k_ra8_isr_prio_default, null) != k_ra8_ok) return false;
+    hal.isr.enableGlobals();
     return true;
 }
 
@@ -244,51 +176,51 @@ fn parkForever() noreturn {
 }
 
 pub fn main() void {
-    ra8_log_init();
+    core.log.init();
     vcomInit();
-    ra8_log_emit_info("M85", "==== RA8D2 compile_on_m33 demo (#149b emitter offload) ====");
-    ra8_log_emit_info("M85", "Cortex-M85 primary core online");
-    ra8_log_emit_info("M85", "shared mailbox + output blob in SRAM at 0x22100000");
+    core.log.emitInfo("M85", "==== RA8D2 compile_on_m33 demo (#149b emitter offload) ====");
+    core.log.emitInfo("M85", "Cortex-M85 primary core online");
+    core.log.emitInfo("M85", "shared mailbox + output blob in SRAM at 0x22100000");
 
     const mb: *volatile Com33Mailbox = @ptrFromInt(k_ra8_board_shared_ram_base);
     prepMailbox(mb);
     if (!armIpcWake()) {
-        ra8_log_emit_info("M85", "IPC wake arm failed -- falling back to bounded poll");
+        core.log.emitInfo("M85", "IPC wake arm failed -- falling back to bounded poll");
     } else {
-        ra8_log_emit_info("M85", "IPC0 receive IRQ armed -- M85 will WFI-idle for the M33");
+        core.log.emitInfo("M85", "IPC0 receive IRQ armed -- M85 will WFI-idle for the M33");
     }
-    if (ra8_sdramc_init() != k_ra8_ok) {
-        ra8_log_emit_info("M85", "sdramc_init FAILED -- halting");
+    if (hal.abi.ra8_sdramc_init() != k_ra8_ok) {
+        core.log.emitInfo("M85", "sdramc_init FAILED -- halting");
         asm volatile ("bkpt #0");
         parkForever();
     }
-    ra8_log_emit_info("M85", "releasing Cortex-M33 to run the RABOOK1 emitter ...");
-    const err = ra8_cpu1_release(&g_ra8_ls_cpu1_mram_start, &g_ra8_ls_cpu1_stack_top);
-    ra8_log_emit_info_val("M85", "ra8_cpu1_release rc (0 = ok)", @bitCast(err));
+    core.log.emitInfo("M85", "releasing Cortex-M33 to run the RABOOK1 emitter ...");
+    const err = hal.abi.ra8_cpu1_release(@constCast(&g_ra8_ls_cpu1_mram_start), @constCast(&g_ra8_ls_cpu1_stack_top));
+    core.log.emitInfoVal("M85", "ra8_cpu1_release rc (0 = ok)", err);
     if (err != k_ra8_ok) {
-        ra8_log_emit_info("M85", "release FAILED -- halting");
+        core.log.emitInfo("M85", "release FAILED -- halting");
         parkForever();
     }
     if (waitForM33Sig(mb)) {
-        ra8_log_emit_info("M85", "M33 emitter is alive");
+        core.log.emitInfo("M85", "M33 emitter is alive");
     } else {
-        ra8_log_emit_info("M85", "M33 signature not seen -- did it boot?");
+        core.log.emitInfo("M85", "M33 signature not seen -- did it boot?");
     }
-    ra8_log_emit_info("M85", "M85 yielding -- M33 is compiling the book ...");
+    core.log.emitInfo("M85", "M85 yielding -- M33 is compiling the book ...");
     if (!waitForDone(mb)) {
-        ra8_log_emit_info("M85", "M33 done flag not seen -- timed out");
+        core.log.emitInfo("M85", "M33 done flag not seen -- timed out");
         vcomEmit("compile_on_m33: FAIL timeout\r\n");
         parkForever();
     }
     asm volatile ("dmb" ::: .{ .memory = true });
-    ra8_log_emit_info_val("M85", "M33 reported blob length (bytes)", mb.blob_len);
+    core.log.emitInfoVal("M85", "M33 reported blob length (bytes)", mb.blob_len);
     if (verifyBlob(mb)) {
-        ra8_log_emit_info_val("M85", "book_validate OK; chapters in blob", mb.chapter_count);
-        ra8_log_emit_info("M85", "compile_on_m33 PASS");
+        core.log.emitInfoVal("M85", "book_validate OK; chapters in blob", mb.chapter_count);
+        core.log.emitInfo("M85", "compile_on_m33 PASS");
         vcomEmit("compile_on_m33: PASS\r\n");
         parkForever();
     }
-    ra8_log_emit_info_val("M85", "compile_on_m33 FAIL -- status", mb.status);
+    core.log.emitInfoVal("M85", "compile_on_m33 FAIL -- status", mb.status);
     vcomEmit("compile_on_m33: FAIL\r\n");
     asm volatile ("bkpt #0");
     parkForever();

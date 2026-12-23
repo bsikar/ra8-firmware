@@ -3,6 +3,9 @@
 //!
 //! ThreadX + USBX CDC-ACM worker steps for tz_secure_only_usb_hs.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
 const desc = @import("tz_secure_only_usb_hs_descriptors.zig");
 
 const TxThread = extern struct {
@@ -76,14 +79,6 @@ const k_demo_echo_buf_bytes: usize = 512;
 const k_demo_idle_ticks: u32 = 1;
 
 extern var _ux_system_slave: ?[*]u8;
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
 extern fn ux_device_port_stack_ops() callconv(.c) ?*const anyopaque;
 extern fn ux_dcd_ra8_usb_initialize(speed: u8) callconv(.c) u16;
 extern fn ux_dcd_ra8_usb_auto_echo_enable(out_pipe: u8, in_pipe: u8) callconv(.c) void;
@@ -210,7 +205,7 @@ fn demoWorkerUsbOpen() bool {
         .hs_device_framework_len = desc.s_device_framework_hs_len,
     };
     @as(*volatile u32, &s_boot_probe).* = 4;
-    return ra8_usb_device_open(&cfg) == k_ra8_ok;
+    return usb_pal.abi.ra8_usb_device_open(&cfg) == k_ra8_ok;
 }
 
 fn demoWorkerStartDcd() bool {
@@ -219,7 +214,7 @@ fn demoWorkerStartDcd() bool {
     @as(*volatile u32, &s_boot_probe).* = 8;
     if (ux_dcd_ra8_usb_initialize(k_ra8_usb_speed_hs) != k_ra8_ok) return false;
     @as(*volatile u32, &s_boot_probe).* = 10;
-    if (ra8_usb_device_attach(k_ra8_usb_speed_hs, true) != k_ra8_ok) return false;
+    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_hs, true) != k_ra8_ok) return false;
     @as(*volatile u32, &s_boot_probe).* = 11;
     return true;
 }
@@ -293,7 +288,7 @@ fn demoWorkerEchoLoop() void {
         if (cdcWrite(cdc_snap, buf[0..n], &written) != k_ra8_ok) continue;
         @as(*volatile u32, &s_demo_diag.loop_post_write).* +%= 1;
         for (0..written) |_| {
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.leds.toggle(k_ra8_board_led1);
         }
     }
 }

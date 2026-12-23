@@ -1,7 +1,11 @@
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
 
-const k_ra8_ok: u32 = 0;
-const k_ra8_err_invalid_arg: u32 = 0x103;
+const k_ra8_ok: u32 = core.err.ok;
+const k_ra8_err_invalid_arg: u32 = core.err.invalid_arg;
 const k_ra8_err_hw_error: u32 = 0x204;
 const k_ra8_touch_irq_pin_unset: u8 = 32;
 const k_ra8_board_fb_align_bytes: usize = 64;
@@ -23,16 +27,8 @@ const k_tc_poll_max: u32 = 20000;
 const k_tc_dec_ten: usize = 10;
 const k_tc_blob_cap: usize = 36;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const Ra8BoardTouchCfg = extern struct {
     max_points: u8,
@@ -56,30 +52,9 @@ const Ra8TouchCalMatrix = extern struct {
     _align: [0]u32 = .{},
 };
 
-const DisplayRect = extern struct {
-    x: u16 = 0,
-    y: u16 = 0,
-    w: u16 = 0,
-    h: u16 = 0,
-};
-
-const DisplayFb = extern struct {
-    pixels: ?*anyopaque = null,
-    width_px: u16 = 0,
-    height_px: u16 = 0,
-    stride_bytes: u32 = 0,
-    pixfmt: u8 = 0,
-};
-
-const DisplayCfg = extern struct {
-    iface: *const anyopaque,
-    framebuffer: *anyopaque,
-    framebuffer_bytes: u32,
-    width_px: u16,
-    height_px: u16,
-    pixfmt: u8,
-    panel_timing: ?*const anyopaque,
-};
+const DisplayRect = display_pal.Rect;
+const DisplayFb = display_pal.Fb;
+const DisplayCfg = display_pal.Config;
 
 const DrawTargetFn = *const fn (?*anyopaque, Ra8TouchCalPoint) callconv(.c) u16;
 const ReadRawFn = *const fn (?*anyopaque, *Ra8TouchCalPoint) callconv(.c) u16;
@@ -95,14 +70,14 @@ const Ra8TouchCalRunCfg = extern struct {
 };
 
 const TcCapture = struct {
-    disp: ?*anyopaque = null,
+    disp: ?*display_pal.Handle = null,
     targets: [k_ra8_touch_cal_n_targets]Ra8TouchCalPoint = @splat(Ra8TouchCalPoint{}),
     raws: [k_ra8_touch_cal_n_targets]Ra8TouchCalPoint = @splat(Ra8TouchCalPoint{}),
     n_drawn: u8 = 0,
     n_read: u8 = 0,
 };
 
-extern const k_display_backend_lcd_ra8_glcdc: anyopaque;
+extern const k_display_backend_lcd_ra8_glcdc: display_pal.BackendIface;
 const Ra8GlcdcTiming = extern struct {
     h_active: u16,
     h_front: u16,
@@ -124,35 +99,6 @@ const s_ra8_panel_ek_ra8d2_timing: Ra8GlcdcTiming = .{
     .v_sync = 3,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) callconv(.c) u32;
-inline fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_touch_read(pts: [*]Ra8TouchPoint, max_pts: u8, out_count: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_touch_read(pts, max_pts, out_count));
-}
-inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_init(cfg, out_handle));
-}
-inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) u32 {
-    const Abi = struct {
-        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_get_framebuffer(d, out));
-}
-extern fn display_full_rect(d: *const anyopaque) callconv(.c) DisplayRect;
-inline fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) u32 {
-    const Abi = struct {
-        extern fn display_flush(d: *anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_flush(d, rect, hint));
-}
 extern fn fw_touch_cal_run(cfg: *const Ra8TouchCalRunCfg, out_matrix: *Ra8TouchCalMatrix) callconv(.c) u32;
 extern fn fw_touch_cal_apply(raw: Ra8TouchCalPoint, m: *const Ra8TouchCalMatrix, w: u16, h: u16, out: *Ra8TouchCalPoint) callconv(.c) u32;
 extern fn fw_touch_cal_save(m: *const Ra8TouchCalMatrix, buf: [*]u8, len: usize) callconv(.c) u32;
@@ -176,7 +122,7 @@ const s_tc_msg_comma = ",";
 const s_tc_msg_eol = "\r\n";
 
 fn tcPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn tcPanicHalt(msg: []const u8) noreturn {
@@ -223,10 +169,10 @@ fn tcDrawCross(cx: i32, cy: i32, color: u16) void {
 fn tcSetupOrHalt() void {
     const cfg = Ra8BoardBringupCfg{ .console_baud = k_tc_uart_baud };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) tcPanicHalt(s_tc_msg_fail_in);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) tcPanicHalt(s_tc_msg_fail_in);
 }
 
-fn tcGlcdcBringup(out_disp: *?*anyopaque) bool {
+fn tcGlcdcBringup(out_disp: *?*display_pal.Handle) bool {
     s_framebuffer = @splat(k_tc_color_bg);
     const cfg = DisplayCfg{
         .iface = &k_display_backend_lcd_ra8_glcdc,
@@ -237,11 +183,11 @@ fn tcGlcdcBringup(out_disp: *?*anyopaque) bool {
         .pixfmt = k_display_pixfmt_rgb565,
         .panel_timing = &s_ra8_panel_ek_ra8d2_timing,
     };
-    var d_opt: ?*anyopaque = null;
-    if (display_init(&cfg, &d_opt) != k_ra8_ok) return false;
+    var d_opt: ?*display_pal.Handle = null;
+    if (display_pal.abi.display_init(&cfg, &d_opt) != k_ra8_ok) return false;
     const d = d_opt orelse return false;
     var fb = DisplayFb{};
-    if (display_get_framebuffer(d, &fb) != k_ra8_ok) return false;
+    if (display_pal.abi.display_get_framebuffer(d, &fb) != k_ra8_ok) return false;
     if (fb.pixels != @as(?*anyopaque, &s_framebuffer)) return false;
     out_disp.* = d;
     return true;
@@ -252,7 +198,7 @@ fn tcTouchBringup() bool {
         .max_points = k_tc_max_points,
         .irq_pin = k_ra8_touch_irq_pin_unset,
     };
-    return ra8_board_touch_open(&cfg) == k_ra8_ok;
+    return board.abi.ra8_board_touch_open(&cfg) == k_ra8_ok;
 }
 
 fn tcDrawTarget(ctx_opt: ?*anyopaque, target: Ra8TouchCalPoint) callconv(.c) u16 {
@@ -263,7 +209,7 @@ fn tcDrawTarget(ctx_opt: ?*anyopaque, target: Ra8TouchCalPoint) callconv(.c) u16
     cap.n_drawn += 1;
     tcDrawCross(target.x, target.y, k_tc_color_target);
     if (cap.disp) |d| {
-        _ = display_flush(d, display_full_rect(d), k_display_refresh_fast);
+        _ = display_pal.abi.display_flush(d, display_pal.abi.display_full_rect(d), k_display_refresh_fast);
     }
     tcPrint(s_tc_msg_tgt);
     tcPrintUint(@bitCast(target.x));
@@ -281,7 +227,7 @@ fn tcReadRaw(ctx_opt: ?*anyopaque, out_raw: *Ra8TouchCalPoint) callconv(.c) u16 
     var i: u32 = 0;
     while (i < k_tc_poll_max) : (i += 1) {
         var got: u8 = 0;
-        const rc = ra8_touch_read(&pts, k_tc_max_points, &got);
+        const rc = hal.abi.ra8_touch_read(&pts, k_tc_max_points, &got);
         if (rc == k_ra8_ok and got >= 1) {
             out_raw.x = pts[0].x;
             out_raw.y = pts[0].y;
@@ -320,13 +266,13 @@ fn tcApplyAndMeasure(m: *const Ra8TouchCalMatrix, cap: *TcCapture, out_max: *i32
         tcDrawCross(screen.x, screen.y, k_tc_color_corrected);
     }
     if (cap.disp) |d| {
-        _ = display_flush(d, display_full_rect(d), k_display_refresh_fast);
+        _ = display_pal.abi.display_flush(d, display_pal.abi.display_full_rect(d), k_display_refresh_fast);
     }
     out_max.* = worst;
     return k_ra8_ok;
 }
 
-fn tcRunCalibration(disp: ?*anyopaque, out_matrix: *Ra8TouchCalMatrix) u32 {
+fn tcRunCalibration(disp: ?*display_pal.Handle, out_matrix: *Ra8TouchCalMatrix) u32 {
     s_capture = .{ .disp = disp };
     const cfg = Ra8TouchCalRunCfg{
         .screen_width = k_tc_fb_w,
@@ -348,7 +294,7 @@ fn tcReportOk(maxerr: i32, verify_ok: bool) void {
     tcPrint(s_tc_msg_eol);
 }
 
-fn tcCalibrateAndReport(disp: ?*anyopaque) void {
+fn tcCalibrateAndReport(disp: ?*display_pal.Handle) void {
     var matrix = Ra8TouchCalMatrix{};
     const run_rc = tcRunCalibration(disp, &matrix);
     if (run_rc != k_ra8_ok) {
@@ -369,10 +315,10 @@ fn tcCalibrateAndReport(disp: ?*anyopaque) void {
 
 pub fn main() void {
     tcSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     tcPrint(s_tc_msg_boot);
 
-    var disp: ?*anyopaque = null;
+    var disp: ?*display_pal.Handle = null;
     if (!tcGlcdcBringup(&disp)) tcPanicHalt(s_tc_msg_fail_gl);
     if (!tcTouchBringup()) tcPanicHalt(s_tc_msg_fail_op);
 

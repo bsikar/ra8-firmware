@@ -2,6 +2,9 @@
 
 const std = @import("std");
 const abi = @import("reflow_api.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 extern const k_ahem_ttf: u8;
 extern const k_ahem_ttf_len: u32;
 
@@ -28,9 +31,6 @@ const k_lk_chapter =
     "layout has real content to paginate around the links.</p>" ++
     "<p id=\"foot\">Footnote: this is the cited reference text.</p></body></html>";
 
-extern fn ra8_board_bringup(cfg: *const abi.BringupCfg, out: *abi.BringupOut) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_isr_globals_enable() void;
 extern fn reflow_init(
     viewport_w: u16,
     viewport_h: u16,
@@ -73,7 +73,7 @@ extern fn reflow_find_anchor(
 var s_engine: abi.Reflow = .{};
 
 fn print(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn panicHalt(msg: []const u8) noreturn {
@@ -150,10 +150,10 @@ fn probeRect(idx: u32, out_cross: *bool, out_frag: *bool) void {
 pub fn main() void {
     const bringup_cfg: abi.BringupCfg = .{ .console_baud = k_lk_uart_baud };
     var bringup_out: abi.BringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt("ereader-link-hil: FAIL init\r\n");
     }
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     print("ereader-link-hil: boot\r\n");
 
     if (reflow_init(

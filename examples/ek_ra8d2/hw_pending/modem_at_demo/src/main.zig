@@ -73,56 +73,49 @@ const ModemAtCfg = extern struct {
 
 const ModemAtUrcFn = ?*const fn (?[*:0]const u8, ?*anyopaque) callconv(.c) void;
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const if_api = @import("fw_if_api");
+
 inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-extern fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
+inline fn ra8_board_clock() ?*const anyopaque {
+    return @ptrCast(board.clock.handle());
+}
+inline fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(tree)), .{ .kind = mod.kind, .index = mod.index }, out_hz);
+}
 inline fn ra8_board_uart_console_init(baud: u32) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_init(baud: u32) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_init(baud));
+    return board.console.init(baud);
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
 inline fn ra8_board_led_init(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_init(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_init(led));
+    return board.leds.init(led);
 }
 inline fn ra8_board_led_on(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+    return board.leds.on(led);
 }
 inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
+    return board.leds.toggle(led);
 }
-extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_sci_init(channel: u8, cfg: *const SciCfg) callconv(.c) u16;
-extern fn ra8_sci_putc_polling(channel: u8, byte: u8) callconv(.c) u16;
-extern fn ra8_sci_getc_polling(channel: u8, out_byte: *u8) callconv(.c) u16;
+const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
+inline fn ra8_sci_init(channel: u8, cfg: *const SciCfg) u16 {
+    return hal.abi.ra8_sci_init(channel, @ptrCast(cfg));
+}
+const ra8_sci_putc_polling = hal.abi.ra8_sci_putc_polling;
+const ra8_sci_getc_polling = hal.abi.ra8_sci_getc_polling;
 extern fn fw_modem_at_init(cfg: *const ModemAtCfg) callconv(.c) u16;
 extern fn fw_modem_at_send_cmd(cmd: [*:0]const u8, expected: ?[*:0]const u8, timeout_ms: u16) callconv(.c) u16;
 extern fn fw_modem_at_send_cmd_capture(cmd: [*:0]const u8, out_buf: [*]u8, buf_len: usize, timeout_ms: u16) callconv(.c) u16;
 extern fn fw_modem_at_register_unsolicited_handler(prefix: [*:0]const u8, cb: ModemAtUrcFn, ctx: ?*anyopaque) callconv(.c) u16;
 extern fn fw_modem_at_poll() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
 extern fn ra8_now_ms() callconv(.c) u32;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+const ra8_delay_ms = core.time.delayMs;
 
 var s_creg_stat: u8 = 0;
 var s_creg_seen: bool = false;

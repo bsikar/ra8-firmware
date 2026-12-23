@@ -4,15 +4,13 @@
 //! DTC block-transfer demo driven through ra8_isr_set_dtc() (IELSRn.DTCE).
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
-const k_ra8_dtc_addr_inc: u8 = 0x2;
-const k_ra8_dtc_unit_word: u8 = 0x2;
-const k_ra8_dtc_mode_block: u8 = 0x2;
+const k_ra8_ok: u16 = core.err.ok;
 
 const k_baud: u32 = 115_200;
 const k_period_ms: u32 = 1000;
@@ -28,71 +26,18 @@ const k_block_units: u16 = 256;
 const k_block_count: u16 = 1;
 const k_vector_entries: usize = 96;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const DtcTi = extern struct {
-    mr: u32 align(16) = 0,
-    sar: u32 = 0,
-    dar: u32 = 0,
-    crb: u16 = 0,
-    cra: u16 = 0,
-};
-
-const DtcXferCfg = extern struct {
-    src: *const anyopaque,
-    dst: *anyopaque,
-    src_mode: u8,
-    dst_mode: u8,
-    unit: u8,
-    mode: u8,
-    unit_count: u16,
-    block_count: u16,
-};
-
 comptime {
-    if (@sizeOf(DtcTi) != 16 or @alignOf(DtcTi) != 16) {
+    if (@sizeOf(hal.dtc.TiSlot) != 16 or @alignOf(hal.dtc.TiSlot) != 16) {
         @compileError("DtcTi must match 16-byte / 16-aligned r_dtc_xfer_info_t");
     }
 }
 
-const DtcEventFn = *const fn (?*anyopaque, u16) callconv(.c) void;
-const IsrHandler = *const fn (?*anyopaque) callconv(.c) void;
-
-extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32;
-extern fn ra8_board_uart_console_init(baud: u32) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32;
-extern fn ra8_board_led_init(led: u8) u32;
-extern fn ra8_board_led_toggle(led: u8) u32;
-extern fn ra8_isr_init() u16;
-extern fn ra8_isr_register(
-    event: u16,
-    handler: IsrHandler,
-    ctx: ?*anyopaque,
-    priority: u8,
-    out_slot: *u16,
-) u16;
-extern fn ra8_isr_set_dtc(slot: u16, enable: bool) u16;
-extern fn ra8_elc_init() u16;
-extern fn ra8_elc_software_trigger(event_index: u8) u16;
-extern fn ra8_dtc_init(vector_base: *anyopaque) u16;
-extern fn ra8_dtc_attach_handler(fn_ptr: DtcEventFn, ctx: ?*anyopaque) u16;
-extern fn ra8_dtc_bind_activation(icu_slot: u16, cfg: *const DtcXferCfg, ti: *DtcTi) u16;
-extern fn ra8_dtc_enable() u16;
-extern fn ra8_delay_ms(ms: u32) void;
+extern fn ra8_isr_set_dtc(slot: u16, enable: bool) callconv(.c) u16;
 
 var s_src: [k_buf_words]u32 = @splat(0);
 var s_dst: [k_buf_words]u32 = @splat(0);
 var s_dtc_vt: [k_vector_entries]u32 align(1024) = @splat(0);
-var s_dtc_ti: DtcTi = .{};
+var s_dtc_ti: hal.dtc.TiSlot = .{ .ti = .{} };
 var s_dtc_slot: u16 = 0;
 
 pub export var g_dtc_armed_ok: u32 = 0;
@@ -116,20 +61,18 @@ fn completeCb(ctx: ?*anyopaque, status: u16) callconv(.c) void {
 
 fn swevtIsr(ctx: ?*anyopaque) callconv(.c) void {
     _ = ctx;
-    ra8_dtc_dispatch();
+    hal.dtc.ra8_dtc_dispatch();
 }
 
-extern fn ra8_dtc_dispatch() void;
-
 fn setupOrHalt() void {
-    const cfg = BringupCfg{};
-    var out = BringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    if (ra8_isr_init() != k_ra8_ok) panicHalt();
-    if (ra8_elc_init() != k_ra8_ok) panicHalt();
-    if (ra8_board_uart_console_init(k_baud) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led1) != k_ra8_ok) panicHalt();
-    if (ra8_board_led_init(k_ra8_board_led2) != k_ra8_ok) panicHalt();
+    const cfg = board.bringup.Cfg{};
+    var out = board.bringup.Rates{};
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    if (hal.isr.init() != k_ra8_ok) panicHalt();
+    if (hal.sys.elc.ra8_elc_init() != k_ra8_ok) panicHalt();
+    if (board.console.init(k_baud) != k_ra8_ok) panicHalt();
+    if (board.leds.init(board.leds.led1) != k_ra8_ok) panicHalt();
+    if (board.leds.init(board.leds.led2) != k_ra8_ok) panicHalt();
 }
 
 fn fillBuffers(dst_init: u32) void {
@@ -141,27 +84,27 @@ fn fillBuffers(dst_init: u32) void {
 }
 
 fn bindTransfer() u16 {
-    const cfg = DtcXferCfg{
+    const cfg = hal.dtc.Cfg{
         .src = &s_src,
         .dst = &s_dst,
-        .src_mode = k_ra8_dtc_addr_inc,
-        .dst_mode = k_ra8_dtc_addr_inc,
-        .unit = k_ra8_dtc_unit_word,
-        .mode = k_ra8_dtc_mode_block,
+        .src_mode = hal.dtc.addr_inc,
+        .dst_mode = hal.dtc.addr_inc,
+        .unit = hal.dtc.unit_word,
+        .mode = hal.dtc.mode_block,
         .unit_count = k_block_units,
         .block_count = k_block_count,
     };
-    return ra8_dtc_bind_activation(s_dtc_slot, &cfg, &s_dtc_ti);
+    return hal.dtc.ra8_dtc_bind_activation(s_dtc_slot, &cfg, &s_dtc_ti);
 }
 
 fn bringupOrHalt() void {
-    if (ra8_dtc_init(&s_dtc_vt) != k_ra8_ok) panicHalt();
-    if (ra8_dtc_attach_handler(completeCb, null) != k_ra8_ok) panicHalt();
-    if (ra8_isr_register(k_event_swevt0, swevtIsr, null, k_isr_prio, &s_dtc_slot) != k_ra8_ok) {
+    if (hal.dtc.ra8_dtc_init(&s_dtc_vt) != k_ra8_ok) panicHalt();
+    if (hal.dtc.ra8_dtc_attach_handler(completeCb, null) != k_ra8_ok) panicHalt();
+    if (hal.isr.register(k_event_swevt0, @ptrCast(&swevtIsr), null, k_isr_prio, &s_dtc_slot) != k_ra8_ok) {
         panicHalt();
     }
     if (bindTransfer() != k_ra8_ok) panicHalt();
-    if (ra8_dtc_enable() != k_ra8_ok) panicHalt();
+    if (hal.dtc.ra8_dtc_enable() != k_ra8_ok) panicHalt();
 }
 
 fn allMatchSrc() u8 {
@@ -182,7 +125,7 @@ fn runArmed(out_ok: *u8) u16 {
     fillBuffers(0);
     const arm = bindTransfer();
     if (arm != k_ra8_ok) return arm;
-    const trig = ra8_elc_software_trigger(k_swevt_index);
+    const trig = hal.sys.elc.ra8_elc_software_trigger(k_swevt_index);
     if (trig != k_ra8_ok) return trig;
 
     const act = @as(*volatile u32, &g_dtc_activations);
@@ -203,7 +146,7 @@ fn runDisarmed(out_ok: *u8) u16 {
     if (bind != k_ra8_ok) return bind;
     const disarm = ra8_isr_set_dtc(s_dtc_slot, false);
     if (disarm != k_ra8_ok) return disarm;
-    const trig = ra8_elc_software_trigger(k_swevt_index);
+    const trig = hal.sys.elc.ra8_elc_software_trigger(k_swevt_index);
     if (trig != k_ra8_ok) return trig;
 
     const act = @as(*volatile u32, &g_dtc_activations);
@@ -235,16 +178,16 @@ pub fn main() void {
 
         if (arm_good != 0 and dis_good != 0) {
             const msg = "dtc-arm: armed+disarmed OK\r\n";
-            _ = ra8_board_uart_console_write(msg, msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.console.write(msg);
+            _ = board.leds.toggle(board.leds.led1);
         } else {
             const msg = "dtc-arm: FAILED\r\n";
-            _ = ra8_board_uart_console_write(msg, msg.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = board.console.write(msg);
+            _ = board.leds.toggle(board.leds.led2);
         }
 
         const hb = @as(*volatile u32, &g_dtc_heartbeat);
         hb.* = hb.* + 1;
-        ra8_delay_ms(k_period_ms);
+        core.time.delayMs(k_period_ms);
     }
 }

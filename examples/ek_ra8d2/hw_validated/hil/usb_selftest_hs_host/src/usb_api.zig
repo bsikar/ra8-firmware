@@ -1,5 +1,12 @@
 //! Shared API structs, constants & externs for usb_selftest_hs_host.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+const io = @import("ra8_io");
+const fs = @import("fw_fs");
+const core = @import("fw_core");
+
 pub const k_ra8_ok: u32 = 0;
 pub const k_ra8_err_invalid_state: u32 = 260;
 
@@ -166,111 +173,41 @@ pub const FsBackend = extern struct {
 };
 pub const FsMountHeader = extern struct { backend: FsBackend = .{}, type: u8 = 0 };
 
-pub extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-pub extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-pub extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-pub extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-pub extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-pub inline fn ra8_board_io_expander_set_usbhs_host_mode() u32 {
-    const Abi = struct {
-        extern fn ra8_board_io_expander_set_usbhs_host_mode() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_board_io_expander_set_usbhs_host_mode());
+pub inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-pub extern fn ra8_board_usbhs_pwr_set(on: bool) callconv(.c) u32;
-pub inline fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_pfs_route_peripheral(pin: u16, psel: u8, owner: [*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_pfs_route_peripheral(pin, psel, owner));
+pub inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-pub inline fn ra8_cgc_usbfs_clock_enable() u32 {
-    const Abi = struct {
-        extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_usbfs_clock_enable());
-}
-pub inline fn ra8_cgc_usbhs_pll_enable() u32 {
-    const Abi = struct {
-        extern fn ra8_cgc_usbhs_pll_enable() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_cgc_usbhs_pll_enable());
-}
-pub extern fn ra8_isr_globals_enable() callconv(.c) void;
-pub extern fn ra8_time_ms() callconv(.c) u32;
-pub extern fn ra8_time_on_tick() callconv(.c) void;
-pub inline fn ra8_usb_device_compose(cfg: *const UsbDeviceCfg, fw: *UsbFrameworks) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_compose(cfg: *const UsbDeviceCfg, fw: *UsbFrameworks) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_compose(cfg, fw));
-}
-pub inline fn ra8_usb_device_open(cfg: *const DeviceOpenCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_open(cfg: *const DeviceOpenCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_open(cfg));
-}
-pub inline fn ra8_usb_device_attach(speed: u8, attached: bool) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_device_attach(speed, attached));
-}
-pub inline fn ra8_usb_hmsc_init(speed: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_hmsc_init(speed: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_hmsc_init(speed));
-}
-pub inline fn ra8_usb_hmsc_close() u32 {
-    const Abi = struct {
-        extern fn ra8_usb_hmsc_close() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_hmsc_close());
-}
-pub inline fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_hmsc_enumerate(out_dev));
-}
-pub inline fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_hmsc_read10(lun, lba, count, out_buf));
-}
-pub inline fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) u32 {
-    const Abi = struct {
-        extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_usb_hmsc_write10(lun, lba, count, in_buf));
-}
+pub const ra8_board_led_on = board.leds.on;
+pub const ra8_board_led_toggle = board.leds.toggle;
+pub const ra8_board_usb_port_init = board.usb.portInit;
+pub const ra8_board_io_expander_set_usbhs_host_mode = board.io_expander.setUsbhsHostMode;
+pub const ra8_board_usbhs_pwr_set = board.usb.hsPowerSet;
+pub const ra8_pfs_route_peripheral = hal.abi.ra8_pfs_route_peripheral;
+pub const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+pub const ra8_cgc_usbhs_pll_enable = hal.abi.ra8_cgc_usbhs_pll_enable;
+pub const ra8_isr_globals_enable = hal.isr.enableGlobals;
+pub const ra8_time_ms = core.time.ms;
+pub const ra8_time_on_tick = core.time.onTick;
+pub const ra8_usb_device_compose = usb_pal.abi.ra8_usb_device_compose;
+pub const ra8_usb_device_open = usb_pal.abi.ra8_usb_device_open;
+pub const ra8_usb_device_attach = hal.abi.ra8_usb_device_attach;
+pub extern fn ra8_usb_hmsc_init(speed: u8) callconv(.c) u16;
+pub extern fn ra8_usb_hmsc_close() callconv(.c) u16;
+pub extern fn ra8_usb_hmsc_enumerate(out_dev: *HmscDevice) callconv(.c) u16;
+pub extern fn ra8_usb_hmsc_read10(lun: u8, lba: u32, count: u16, out_buf: [*]u8) callconv(.c) u16;
+pub extern fn ra8_usb_hmsc_write10(lun: u8, lba: u32, count: u16, in_buf: [*]const u8) callconv(.c) u16;
 pub inline fn ra8_io_blockdev_usbmsc_init(bd: *BlockDev, st: *BlockDevUsbState, lun: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_usbmsc_init(bd: *BlockDev, st: *BlockDevUsbState, lun: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_usbmsc_init(bd, st, lun));
+    return io.abi.ra8_io_blockdev_usbmsc_init(@ptrCast(@alignCast(bd)), st, lun);
 }
 pub inline fn ra8_io_blockdev_as_fs_backend(bd: *const BlockDev, out: *FsBackend) u32 {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_as_fs_backend(bd: *const BlockDev, out: *FsBackend) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_as_fs_backend(bd, out));
+    return io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(@alignCast(bd)), out);
 }
 pub inline fn ra8_fs_mount(backend: *const FsBackend, out_mount: *?*FsMountHeader) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_mount(backend: *const FsBackend, out_mount: *?*FsMountHeader) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_mount(backend, out_mount));
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_mount)));
 }
-pub inline fn ra8_fs_unmount(mount: ?*FsMountHeader) u32 {
-    const Abi = struct {
-        extern fn ra8_fs_unmount(mount: ?*FsMountHeader) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_fs_unmount(mount));
-}
+pub const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
 pub extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
 pub extern fn ux_device_port_stack_ops_with_dcd() *const anyopaque;
 pub extern fn _ux_device_class_storage_entry(cmd: ?*anyopaque) callconv(.c) u32;

@@ -1,3 +1,7 @@
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
+const board = @import("ra8_board");
+
 extern const s_ahem_ttf: u8;
 extern const s_ahem_ttf_len: u32;
 
@@ -33,27 +37,16 @@ const ReflowEngine = extern struct {
     _align: [0]u32 = .{},
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-inline fn ra8_sdramc_init() u32 {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
 }
-inline fn fw_gfx_init(fb: *anyopaque, w: u16, h: u16, fmt: u8) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init(fb: *anyopaque, w: u16, h: u16, fmt: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init(fb, w, h, fmt));
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
 }
-inline fn fw_gfx_clear(color: u32) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_clear(color));
-}
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_sdramc_init = hal.abi.ra8_sdramc_init;
+const fw_gfx_init = gfx.abi.fw_gfx_init;
+const fw_gfx_clear = gfx.abi.fw_gfx_clear;
 extern fn reflow_init(vw: u16, vh: u16, font_data: [*]const u8, font_len: usize, font_px: u16, body_col: u32, link_col: u32, engine: *ReflowEngine) callconv(.c) u32;
 extern fn reflow_layout_chapter(engine: *ReflowEngine, xhtml: [*]const u8, len: usize, out_pages: *u32) callconv(.c) u32;
 extern fn reflow_set_font_size(engine: *ReflowEngine, new_px: u16) callconv(.c) u32;

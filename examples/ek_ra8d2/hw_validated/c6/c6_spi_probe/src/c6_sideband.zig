@@ -3,6 +3,8 @@
 //!
 //! Pmod1 side-band sampling, wire test, pull-up contest, chip-select hunt.
 
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
 const con = @import("c6_console.zig");
 
 pub const k_c6_sb_count: usize = 4;
@@ -42,18 +44,7 @@ pub const C6ProbeStats = extern struct {
     pull_samples: u8 = 0,
 };
 
-pub const Ra8PinInterface = extern struct {
-    output_init: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    input_init: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    write: *const fn (?*anyopaque, u16, u8) callconv(.c) u16,
-    read: *const fn (?*anyopaque, u16, *u8) callconv(.c) u16,
-    toggle: *const fn (?*anyopaque, u16) callconv(.c) u16,
-    release: *const fn (?*anyopaque, u16) callconv(.c) u16,
-    ctx: ?*anyopaque,
-};
-
-extern fn ra8_pin_interface_default() callconv(.c) *const Ra8PinInterface;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+pub const Ra8PinInterface = hal.pfs.PinInterface;
 
 const k_c6_sideband_pin = [k_c6_sb_count]u16{ 0x0006, 0x0402, 0x040C, 0x040D };
 const k_c6_sideband_label = [k_c6_sb_count + 1][*:0]const u8{ "P006", "P402", "P412", "P413", "unresolved" };
@@ -68,7 +59,7 @@ const k_c6_wire_label = [k_c6_wire_count + 1][*:0]const u8{
 };
 
 pub export fn c6_probe_sideband_init() callconv(.c) u16 {
-    const pins = ra8_pin_interface_default();
+    const pins = hal.abi.ra8_pin_interface_default();
     for (k_c6_sideband_pin) |p| {
         const err = pins.input_init(pins.ctx, p, k_ra8_pull_none);
         if (err != k_ra8_ok) return err;
@@ -78,7 +69,7 @@ pub export fn c6_probe_sideband_init() callconv(.c) u16 {
 
 pub export fn c6_probe_sample_sideband(out_opt: ?*C6SidebandSample) callconv(.c) void {
     const out = out_opt orelse return;
-    const pins = ra8_pin_interface_default();
+    const pins = hal.abi.ra8_pin_interface_default();
     for (k_c6_sideband_pin, 0..) |p, i| {
         var level: u8 = k_ra8_level_low;
         if (pins.read(pins.ctx, p, &level) != k_ra8_ok) level = k_ra8_level_low;
@@ -145,13 +136,13 @@ fn internalPullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
     if (err == k_ra8_ok) err = pins.input_init(pins.ctx, pin, k_ra8_pull_up);
     var low: u8 = 0;
     if (err == k_ra8_ok) {
-        ra8_delay_ms(k_c6_probe_pull_settle_ms);
+        core.time.delayMs(k_c6_probe_pull_settle_ms);
         for (0..k_c6_probe_pull_samples) |_| {
             var level: u8 = k_ra8_level_high;
             err = pins.read(pins.ctx, pin, &level);
             if (err != k_ra8_ok) break;
             if (level == k_ra8_level_low) low += 1;
-            ra8_delay_ms(k_c6_probe_pull_settle_ms);
+            core.time.delayMs(k_c6_probe_pull_settle_ms);
         }
     }
     const released = pins.release(pins.ctx, pin);
@@ -163,7 +154,7 @@ fn internalPullRead(pins: *const Ra8PinInterface, pin: u16, out_low: *u8) u16 {
 
 pub export fn c6_probe_pull_contest(st_opt: ?*C6ProbeStats) callconv(.c) u16 {
     const st = st_opt orelse return k_ra8_err_null_ptr;
-    const pins = ra8_pin_interface_default();
+    const pins = hal.abi.ra8_pin_interface_default();
     for (0..k_c6_sb_count) |i| {
         var low: u8 = 0;
         const err = internalPullRead(pins, k_c6_sideband_pin[i], &low);
@@ -208,12 +199,12 @@ pub export fn c6_probe_resolve_map(st_opt: ?*const C6ProbeStats, hs_opt: ?*u8, d
 fn internalKickNet(pins: *const Ra8PinInterface, pin: u16, level: u8, out_level: *u8) u16 {
     var err = pins.output_init(pins.ctx, pin, level);
     if (err != k_ra8_ok) return err;
-    ra8_delay_ms(k_c6_probe_cs_hold_ms);
+    core.time.delayMs(k_c6_probe_cs_hold_ms);
     err = pins.release(pins.ctx, pin);
     if (err != k_ra8_ok) return err;
     err = pins.input_init(pins.ctx, pin, k_ra8_pull_none);
     if (err != k_ra8_ok) return err;
-    ra8_delay_ms(k_c6_probe_cs_hold_ms);
+    core.time.delayMs(k_c6_probe_cs_hold_ms);
     var sampled: u8 = k_ra8_level_low;
     err = pins.read(pins.ctx, pin, &sampled);
     if (err != k_ra8_ok) {
@@ -238,7 +229,7 @@ pub export fn c6_probe_wire_test() callconv(.c) void {
         "high-side(pull-up or driven high)",
         "inconsistent",
     };
-    const pins = ra8_pin_interface_default();
+    const pins = hal.abi.ra8_pin_interface_default();
     for (0..k_c6_wire_count) |i| {
         var after_high: u8 = 0;
         var after_low: u8 = 0;
@@ -261,20 +252,20 @@ pub export fn c6_probe_wire_test() callconv(.c) void {
 }
 
 fn internalCsTry(idx: usize, st: *C6ProbeStats) bool {
-    const pins = ra8_pin_interface_default();
+    const pins = hal.abi.ra8_pin_interface_default();
     const pin = k_c6_wire_pin[idx];
     if (pins.output_init(pins.ctx, pin, k_ra8_level_high) != k_ra8_ok) return false;
-    ra8_delay_ms(k_c6_probe_settle_ms);
+    core.time.delayMs(k_c6_probe_settle_ms);
     var idle = C6SidebandSample{};
     c6_probe_sample_sideband(&idle);
 
     _ = pins.write(pins.ctx, pin, k_ra8_level_low);
-    ra8_delay_ms(k_c6_probe_cs_hold_ms);
+    core.time.delayMs(k_c6_probe_cs_hold_ms);
     var asserted = C6SidebandSample{};
     c6_probe_sample_sideband(&asserted);
 
     _ = pins.write(pins.ctx, pin, k_ra8_level_high);
-    ra8_delay_ms(k_c6_probe_settle_ms);
+    core.time.delayMs(k_c6_probe_settle_ms);
     _ = pins.release(pins.ctx, pin);
 
     var answered = false;

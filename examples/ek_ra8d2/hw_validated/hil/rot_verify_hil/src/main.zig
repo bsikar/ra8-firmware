@@ -1,4 +1,10 @@
 const std = @import("std");
+const crypto = @import("fw_crypto");
+const rot = @import("ra8_rot");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const core = @import("fw_core");
+
 comptime {
     _ = @import("psa_kat.zig");
 }
@@ -46,25 +52,21 @@ const Ra8RotTrailer = extern struct {
     _align: [0]u32 = .{},
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u32 {
+    return board.bringup.run(@ptrCast(@alignCast(cfg)), @ptrCast(@alignCast(out)));
+}
+inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u32 {
+    return board.abi.ra8_board_uart_console_write(data, len);
+}
+const ra8_board_led_toggle = board.leds.toggle;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_delay_ms = core.time.delayMs;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
-inline fn fw_crypto_init() u32 {
-    const Abi = struct {
-        extern fn fw_crypto_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_crypto_init());
+const fw_crypto_init = crypto.abi.fw_crypto_init;
+inline fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) ?*const Ra8RotTrailer {
+    return @ptrCast(@alignCast(rot.abi.ra8_rot_trailer_after(image_base, body_len)));
 }
-extern fn ra8_rot_trailer_after(image_base: *const anyopaque, body_len: u32) callconv(.c) ?*const Ra8RotTrailer;
-inline fn ra8_rot_verify_image(body: [*]const u8, body_len: u32, trailer: *const Ra8RotTrailer) u32 {
-    const Abi = struct {
-        extern fn ra8_rot_verify_image(body: [*]const u8, body_len: u32, trailer: *const Ra8RotTrailer) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_rot_verify_image(body, body_len, trailer));
-}
+const ra8_rot_verify_image = rot.abi.ra8_rot_verify_image;
 
 const k_rot_msg_pass = "rot verify: PASS\r\n";
 const k_rot_msg_fail = "rot verify: FAIL\r\n";

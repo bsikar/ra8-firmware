@@ -44,60 +44,15 @@ var s_cover: [k_sh_cover_cap]u8 align(8) linksection(".sdram_data") = undefined;
 var s_arena: [k_sh_arena_cap]u8 align(8) linksection(".sdram_data") = undefined;
 var s_thumb_rgb: [sh.k_sh_thumb_w * sh.k_sh_thumb_h]u16 align(8) linksection(".sdram_data") = undefined;
 
-inline fn epub_get_chapter_count(book: *const sh.EpubBook, out_count: *u16) u32 {
-    const Abi = struct {
-        extern fn epub_get_chapter_count(book: *const sh.EpubBook, out_count: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_chapter_count(book, out_count));
-}
-inline fn epub_load_chapter(book: *sh.EpubBook, chapter_idx: u16, out_buf: [*]u8, max_len: usize, got_len: *usize) u32 {
-    const Abi = struct {
-        extern fn epub_load_chapter(book: *sh.EpubBook, chapter_idx: u16, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_load_chapter(book, chapter_idx, out_buf, max_len, got_len));
-}
-inline fn epub_get_toc_count(book: *const sh.EpubBook, out_count: *u16) u32 {
-    const Abi = struct {
-        extern fn epub_get_toc_count(book: *const sh.EpubBook, out_count: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_toc_count(book, out_count));
-}
-inline fn epub_get_toc_entry(book: *const sh.EpubBook, idx: u16, out_entry: *sh.EpubTocEntry) u32 {
-    const Abi = struct {
-        extern fn epub_get_toc_entry(book: *const sh.EpubBook, idx: u16, out_entry: *sh.EpubTocEntry) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_toc_entry(book, idx, out_entry));
-}
-inline fn epub_toc_entry_to_chapter(book: *const sh.EpubBook, toc_idx: u16, out_chapter_idx: *u16) u32 {
-    const Abi = struct {
-        extern fn epub_toc_entry_to_chapter(book: *const sh.EpubBook, toc_idx: u16, out_chapter_idx: *u16) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_toc_entry_to_chapter(book, toc_idx, out_chapter_idx));
-}
-inline fn epub_get_metadata(book: *const sh.EpubBook, out_meta: *sh.EpubMetadata) u32 {
-    const Abi = struct {
-        extern fn epub_get_metadata(book: *const sh.EpubBook, out_meta: *sh.EpubMetadata) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_metadata(book, out_meta));
-}
-inline fn epub_get_cover_image(book: *sh.EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) u32 {
-    const Abi = struct {
-        extern fn epub_get_cover_image(book: *sh.EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_cover_image(book, out_buf, max_len, got_len));
-}
-inline fn book_src_read(src: *const sh.BookSrc, off: u32, dst: *anyopaque, len: u32) u32 {
-    const Abi = struct {
-        extern fn book_src_read(src: *const sh.BookSrc, off: u32, dst: *anyopaque, len: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.book_src_read(src, off, dst, len));
-}
-inline fn book_chapter_text_src(src: *const sh.BookSrc, chapter: u32, out: [*]u8, cap: usize, out_len: *usize) u32 {
-    const Abi = struct {
-        extern fn book_chapter_text_src(src: *const sh.BookSrc, chapter: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.book_chapter_text_src(src, chapter, out, cap, out_len));
-}
+extern fn epub_get_chapter_count(book: *const sh.EpubBook, out_count: *u16) callconv(.c) u16;
+extern fn epub_load_chapter(book: *sh.EpubBook, chapter_idx: u16, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
+extern fn epub_get_toc_count(book: *const sh.EpubBook, out_count: *u16) callconv(.c) u16;
+extern fn epub_get_toc_entry(book: *const sh.EpubBook, idx: u16, out_entry: *sh.EpubTocEntry) callconv(.c) u16;
+extern fn epub_toc_entry_to_chapter(book: *const sh.EpubBook, toc_idx: u16, out_chapter_idx: *u16) callconv(.c) u16;
+extern fn epub_get_metadata(book: *const sh.EpubBook, out_meta: *sh.EpubMetadata) callconv(.c) u16;
+extern fn epub_get_cover_image(book: *sh.EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
+extern fn book_src_read(src: *const sh.BookSrc, off: u32, dst: *anyopaque, len: u32) callconv(.c) u16;
+extern fn book_chapter_text_src(src: *const sh.BookSrc, chapter: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16;
 
 pub var comicOpenHook: *const fn (u16) bool = undefined;
 pub var comicCloseHook: *const fn () void = undefined;

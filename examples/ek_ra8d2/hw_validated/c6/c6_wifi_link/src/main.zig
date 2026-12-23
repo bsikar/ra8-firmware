@@ -4,23 +4,15 @@
 //! Bring the ESP32-C6 Wi-Fi station up through the fw_c6link facade.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 const con = @import("c6_wifi_console.zig");
 
 pub const panic = std.debug.no_panic;
 
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
-};
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
 };
 
 const Ra8EspHostedPortCfg = extern struct {
@@ -120,15 +112,6 @@ const TX_AUTO_START: u32 = 1;
 
 const k_enable_capture: bool = false;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_err_to_str(err: u16) callconv(.c) [*:0]const u8;
 extern fn ra8_esp_hosted_port_init(cfg: *const Ra8EspHostedPortCfg) callconv(.c) u16;
 extern fn ra8_esp_hosted_mem_dump(label: [*:0]const u8) callconv(.c) void;
 extern fn ra8_esp_hosted_c6link_bind(out: *Ra8C6linkTransport) callconv(.c) u16;
@@ -182,11 +165,11 @@ fn c6WifiPanicHalt() noreturn {
 }
 
 fn c6WifiSetupOrHalt() void {
-    const bringup_cfg = Ra8BoardBringupCfg{
+    const bringup_cfg = board.bringup.Cfg{
         .console_baud = k_c6_wifi_uart_baud,
     };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         c6WifiPanicHalt();
     }
     s_c6_wifi_cpuclk_hz = bringup_out.cpuclk0_hz;
@@ -213,7 +196,7 @@ fn c6WifiReportFault(what: [*:0]const u8, err: u16) void {
     con.c6_wifi_puts("c6_wifi: ");
     con.c6_wifi_puts(what);
     con.c6_wifi_puts(" failed err=");
-    con.c6_wifi_puts(ra8_err_to_str(err));
+    con.c6_wifi_puts(core.errToStr(err));
     con.c6_wifi_puts(" rpc_id=");
     con.c6_wifi_put_u32(fault.rpc_id);
     con.c6_wifi_puts(" coprocessor_resp=");
@@ -347,7 +330,7 @@ fn c6WifiHeartbeat(passed: bool) noreturn {
 fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     const opened = c6WifiOpenLink();
     con.c6_wifi_puts("c6_wifi: link_open=");
-    con.c6_wifi_puts(ra8_err_to_str(opened));
+    con.c6_wifi_puts(core.errToStr(opened));
     con.c6_wifi_puts("\r\n");
     if (opened != k_ra8_ok) {
         con.c6_wifi_puts("c6_wifi: FAIL could not open the link\r\n");
@@ -355,7 +338,7 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
     }
     const ready = fw_c6link_await_ready(&s_c6_wifi_link, k_ra8_c6link_announce_transfers, out);
     con.c6_wifi_puts("c6_wifi: await_ready=");
-    con.c6_wifi_puts(ra8_err_to_str(ready));
+    con.c6_wifi_puts(core.errToStr(ready));
     con.c6_wifi_puts("\r\n");
     if (ready != k_ra8_ok) {
         c6WifiReportFault("await_ready", ready);
@@ -368,13 +351,13 @@ fn c6WifiPhaseReady(out: *Ra8C6linkFwVersion) bool {
 fn c6WifiWorkerEntry(thread_input: u32) callconv(.c) void {
     _ = thread_input;
     con.c6_wifi_puts("c6_wifi: port_init=");
-    con.c6_wifi_puts(ra8_err_to_str(s_c6_wifi_init_err));
+    con.c6_wifi_puts(core.errToStr(s_c6_wifi_init_err));
     con.c6_wifi_puts("\r\n");
     if (s_c6_wifi_init_err != k_ra8_ok) {
         con.c6_wifi_puts("c6_wifi: FAIL port init failed -- no transaction attempted\r\n");
         c6WifiHeartbeat(false);
     }
-    ra8_delay_ms(k_c6_wifi_boot_wait_ms);
+    core.time.delayMs(k_c6_wifi_boot_wait_ms);
     var fw = Ra8C6linkFwVersion{};
     if (!c6WifiPhaseReady(&fw)) {
         c6WifiHeartbeat(false);
@@ -421,7 +404,7 @@ pub export fn tx_application_define(first_unused_memory: ?*anyopaque) callconv(.
 
 pub fn main() void {
     c6WifiSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     con.c6_wifi_print_banner(s_c6_wifi_cpuclk_hz, s_c6_wifi_pclka_hz);
     con.c6_wifi_puts("c6_wifi: entering ThreadX; port init runs from tx_application_define\r\n");
     _tx_initialize_kernel_enter();

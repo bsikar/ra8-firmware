@@ -5,6 +5,12 @@
 
 const console = @import("usb_msc_sdcard_console.zig");
 const steps = @import("usb_msc_sdcard_steps.zig");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const if_api = @import("fw_if_api");
+const sdmmc = @import("ra8_sdmmc_spi");
+const net_types = @import("net_types");
 
 const k_ra8_ok: u16 = 0;
 
@@ -65,29 +71,27 @@ const Ra8SdmmcSpiTransport = extern struct {
 };
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-extern fn ra8_board_clock() callconv(.c) *const anyopaque;
-extern fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) callconv(.c) u16;
+const ra8_cgc_usbfs_clock_enable = hal.abi.ra8_cgc_usbfs_clock_enable;
+inline fn ra8_board_clock() *const anyopaque {
+    return @ptrCast(board.clock.handle());
+}
+inline fn fw_clock_rate_for(clk: *const anyopaque, module: FwClockModule, out_hz: *u32) u16 {
+    return if_api.clock.rateFor(@ptrCast(@alignCast(clk)), .{ .kind = module.kind, .index = module.index }, out_hz);
+}
 extern fn ra8_sdmmc_spi_transport_sci(sci_channel: u8, pclk_hz: u32, pins: *const Ra8SdmmcSpiSciPins, out: *Ra8SdmmcSpiTransport) callconv(.c) u16;
-extern fn ra8_sdmmc_spi_init(transport: *const Ra8SdmmcSpiTransport) callconv(.c) u16;
+const ra8_sdmmc_spi_init = sdmmc.abi.ra8_sdmmc_spi_init;
 extern fn ra8_sdmmc_spi_get_capacity(out_blocks: *u32) callconv(.c) u16;
 inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_usb_port_init(port, role));
+    return board.usb.portInit(port, role);
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_time_on_tick() callconv(.c) void;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+const ra8_time_on_tick = core.time.onTick;
 extern fn _tx_timer_interrupt() callconv(.c) void;
 extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-extern fn _txe_thread_create(
+const _tx_initialize_kernel_enter = net_types._tx_initialize_kernel_enter;
+inline fn _txe_thread_create(
     thread_ptr: *TxThread,
     name_ptr: [*:0]const u8,
     entry_function: ?*const fn (u32) callconv(.c) void,
@@ -99,7 +103,9 @@ extern fn _txe_thread_create(
     time_slice: u32,
     auto_start: u32,
     tcb_size: u32,
-) callconv(.c) u32;
+) u32 {
+    return net_types._txe_thread_create(@ptrCast(thread_ptr), @constCast(name_ptr), entry_function, entry_input, stack_start, stack_size, priority, preempt_threshold, time_slice, auto_start, tcb_size);
+}
 
 pub export var s_usb_msc_sdcard_blocks: u32 = 0;
 

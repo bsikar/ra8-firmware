@@ -283,6 +283,7 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
                 .link_libc = true,
                 .sanitize_c = .off,
             });
+            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
             test_mod.addImport(zi.name, zmod);
         }
 

@@ -1,15 +1,10 @@
 //! Pure-Zig bindings for reflow + board bringup.
 
-pub const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const board = @import("ra8_board");
 
-pub const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+pub const BringupCfg = board.bringup.Cfg;
+
+pub const BringupOut = board.bringup.Rates;
 
 pub const ReflowToken = extern struct {
     kind: u8 = 0,

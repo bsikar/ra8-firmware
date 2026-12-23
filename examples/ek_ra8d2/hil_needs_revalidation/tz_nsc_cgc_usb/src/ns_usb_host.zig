@@ -1,4 +1,8 @@
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const hal = @import("ra8_hal");
+const usb_types = @import("usb_types");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_err_hw_error: u16 = 0x204;
 const k_ra8_err_hw_timeout: u16 = 0x203;
 const k_ra8_err_invalid_state: u16 = 0x104;
@@ -53,23 +57,6 @@ comptime {
     if (@sizeOf(Ra8UsbSetup) != 8) @compileError("Ra8UsbSetup size mismatch");
 }
 
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-extern fn ra8_time_ms() callconv(.c) u32;
-extern fn _tx_thread_sleep(ticks: u32) callconv(.c) u32;
-
-extern fn ra8_usb_host_init(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_deinit(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_line_state(speed: u8) callconv(.c) u16;
-extern fn ra8_usb_host_bus_reset(speed: u8, assert_reset: bool) callconv(.c) u16;
-extern fn ra8_usb_host_set_uact(speed: u8, enable: bool) callconv(.c) u16;
-extern fn ra8_usb_host_set_target(speed: u8, dev_addr: u8) callconv(.c) u16;
-extern fn ra8_usb_host_control_xfer(
-    speed: u8,
-    setup: *const Ra8UsbSetup,
-    data: ?[*]u8,
-    len: u16,
-    actual_len: ?*u16,
-) callconv(.c) u16;
 extern fn ra8_usb_host_pipe_setup(
     speed: u8,
     pipe: u8,
@@ -110,29 +97,29 @@ fn nsHostGetDevDesc(desc: *[k_ns_dev_desc_len]u8) u16 {
         .w_length = k_ns_dev_desc_len,
     };
     var rx: u16 = 0;
-    const err = ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, desc, k_ns_dev_desc_len, &rx);
+    const err = hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, desc, k_ns_dev_desc_len, &rx);
     if (err != k_ra8_ok) return err;
     return if (rx == k_ns_dev_desc_len) k_ra8_ok else k_ra8_err_hw_error;
 }
 
 fn nsHostEnumHunt(desc: *[k_ns_dev_desc_len]u8) u16 {
-    ra8_delay_ms(k_ns_vbus_settle_ms);
-    const t0 = ra8_time_ms();
+    core.time.delayMs(k_ns_vbus_settle_ms);
+    const t0 = core.time.ms();
     var spin: u32 = 0;
     while (spin < k_ns_attach_spin) : (spin += 1) {
-        if (ra8_usb_host_line_state(k_ra8_usb_speed_hs) != 0) break;
-        if ((ra8_time_ms() -% t0) > k_ns_attach_to_ms) break;
+        if (hal.abi.ra8_usb_host_line_state(k_ra8_usb_speed_hs) != 0) break;
+        if ((core.time.ms() -% t0) > k_ns_attach_to_ms) break;
     }
-    ra8_delay_ms(k_ns_debounce_ms);
+    core.time.delayMs(k_ns_debounce_ms);
     var err: u16 = k_ra8_err_hw_timeout;
     var attempt: u8 = 0;
     while (attempt < k_ns_enum_tries) : (attempt += 1) {
-        _ = ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, true);
-        ra8_delay_ms(k_ns_reset_hold_ms);
-        _ = ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, false);
-        _ = ra8_usb_host_set_uact(k_ra8_usb_speed_hs, true);
-        ra8_delay_ms(k_ns_recovery_ms);
-        _ = ra8_usb_host_set_target(k_ra8_usb_speed_hs, 0);
+        _ = hal.abi.ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, true);
+        core.time.delayMs(k_ns_reset_hold_ms);
+        _ = hal.abi.ra8_usb_host_bus_reset(k_ra8_usb_speed_hs, false);
+        _ = hal.abi.ra8_usb_host_set_uact(k_ra8_usb_speed_hs, true);
+        core.time.delayMs(k_ns_recovery_ms);
+        _ = hal.abi.ra8_usb_host_set_target(k_ra8_usb_speed_hs, 0);
         err = nsHostGetDevDesc(desc);
         if (err == k_ra8_ok) return k_ra8_ok;
     }
@@ -147,10 +134,10 @@ fn nsHostSetAddress() u16 {
         .w_index = 0,
         .w_length = 0,
     };
-    const err = ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, null, 0, null);
+    const err = hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != k_ra8_ok) return err;
-    ra8_delay_ms(k_ns_addr_settle_ms);
-    return ra8_usb_host_set_target(k_ra8_usb_speed_hs, k_ns_dev_addr);
+    core.time.delayMs(k_ns_addr_settle_ms);
+    return hal.abi.ra8_usb_host_set_target(k_ra8_usb_speed_hs, k_ns_dev_addr);
 }
 
 fn nsHostSetConfig() u16 {
@@ -161,7 +148,7 @@ fn nsHostSetConfig() u16 {
         .w_index = 0,
         .w_length = 0,
     };
-    return ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, null, 0, null);
+    return hal.abi.ra8_usb_host_control_xfer(k_ra8_usb_speed_hs, &setup, null, 0, null);
 }
 
 fn nsHostOpenPipes() u16 {
@@ -213,7 +200,7 @@ fn nsHostEchoRound(round: u32) u16 {
 
 pub export fn ns_host_worker(arg: u32) callconv(.c) void {
     _ = arg;
-    _ = _tx_thread_sleep(k_ns_boot_wait_tk);
+    _ = usb_types._tx_thread_sleep(k_ns_boot_wait_tk);
 
     const phase_p: *volatile u32 = &g_tz_usb_host_phase;
     const pid_p: *volatile u32 = &g_tz_usb_host_pid;
@@ -223,18 +210,18 @@ pub export fn ns_host_worker(arg: u32) callconv(.c) void {
     var pid: u32 = 0;
     while (true) {
         phase_p.* = 1;
-        var err = ra8_usb_host_init(k_ra8_usb_speed_hs);
+        var err = hal.abi.ra8_usb_host_init(k_ra8_usb_speed_hs);
         if (err != k_ra8_ok) {
             err_p.* = err;
-            _ = _tx_thread_sleep(k_ns_retry_tk);
+            _ = usb_types._tx_thread_sleep(k_ns_retry_tk);
             continue;
         }
         phase_p.* = 2;
         err = nsHostEnumerate(&pid);
         if (err != k_ra8_ok) {
             err_p.* = err;
-            _ = ra8_usb_host_deinit(k_ra8_usb_speed_hs);
-            _ = _tx_thread_sleep(k_ns_retry_tk);
+            _ = hal.abi.ra8_usb_host_deinit(k_ra8_usb_speed_hs);
+            _ = usb_types._tx_thread_sleep(k_ns_retry_tk);
             continue;
         }
         pid_p.* = pid;

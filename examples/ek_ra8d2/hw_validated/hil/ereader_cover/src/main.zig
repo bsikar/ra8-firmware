@@ -5,6 +5,9 @@
 
 const std = @import("std");
 const fixture = @import("epub_cover_fixture.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const gfx = @import("fw_gfx");
 
 pub const panic = std.debug.no_panic;
 
@@ -39,54 +42,12 @@ const Ra8ImgArena = extern struct {
     high_water: usize = 0,
 };
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_isr_globals_enable() void;
-inline fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) c_int {
-    const Abi = struct {
-        extern fn fw_gfx_init(fb: *anyopaque, width: u16, height: u16, format: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init(fb, width, height, format));
-}
-inline fn fw_gfx_clear(color: u32) c_int {
-    const Abi = struct {
-        extern fn fw_gfx_clear(color: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_clear(color));
-}
-inline fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) c_int {
-    const Abi = struct {
-        extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_open(media, path, out_book));
-}
-inline fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) c_int {
-    const Abi = struct {
-        extern fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_get_cover_image(book, out_buf, max_len, got_len));
-}
+extern fn epub_open(media: *const anyopaque, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) c_int;
+extern fn epub_get_cover_image(book: *EpubBook, out_buf: [*]u8, max_len: usize, got_len: *usize) callconv(.c) c_int;
 extern fn ra8_img_decode_blit(
     arena: *Ra8ImgArena,
     bytes: [*]const u8,
@@ -115,7 +76,7 @@ const k_msg_crc = " crc=";
 const k_msg_ok = " PASS\r\n";
 
 fn ecPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn ecPanicHalt(msg: []const u8) noreturn {
@@ -167,7 +128,7 @@ fn ecPrintUint(value_in: u32) void {
 fn ecSetupOrHalt() void {
     const bringup_cfg = Ra8BoardBringupCfg{ .console_baud = k_ec_uart_baud };
     var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         ecPanicHalt(k_msg_fail);
     }
 }
@@ -200,13 +161,13 @@ fn ecRenderCoverOrHalt(out_w: *i32, out_h: *i32) usize {
 
 pub fn main() void {
     ecSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     ecPrint(k_msg_boot);
 
-    if (fw_gfx_init(&s_framebuffer, k_ec_fb_w, k_ec_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
+    if (gfx.abi.fw_gfx_init(&s_framebuffer, k_ec_fb_w, k_ec_fb_h, k_ra8_gfx_format_rgb565) != k_ra8_ok) {
         ecPanicHalt(k_msg_fail);
     }
-    _ = fw_gfx_clear(k_ec_col_bg);
+    _ = gfx.abi.fw_gfx_clear(k_ec_col_bg);
 
     var out_w: i32 = 0;
     var out_h: i32 = 0;

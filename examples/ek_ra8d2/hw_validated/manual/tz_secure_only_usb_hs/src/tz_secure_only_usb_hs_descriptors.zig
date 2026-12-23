@@ -3,6 +3,8 @@
 //!
 //! USB CDC-ACM descriptor frameworks for the secure-only USB-HS echo app.
 
+const usb_pal = @import("ra8_usb_pal");
+
 pub const k_ra8_ok: u16 = 0;
 pub const k_ra8_usb_desc_framework_bytes_max: usize = 128;
 pub const k_ra8_usb_desc_strings_bytes_max: usize = 204;
@@ -89,8 +91,6 @@ pub const Ra8UsbDeviceFrameworks = extern struct {
     langid_len: u32 = 0,
 };
 
-extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, fw: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
-
 const k_demo_usb_device = Ra8UsbDescDevice{
     .vid = 0x1209,
     .pid = 0x000C,
@@ -149,14 +149,14 @@ pub fn buildFrameworks() u16 {
         .langid = &s_language_id_framework,
         .langid_cap = s_language_id_framework.len,
     };
-    var err = ra8_usb_device_compose(&cfg, &fw);
+    var err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
     s_device_framework_fs_len = fw.device_len;
 
     cfg.classes = &cdc_hs;
     fw.device = &s_device_framework_hs;
     fw.device_cap = s_device_framework_hs.len;
-    err = ra8_usb_device_compose(&cfg, &fw);
+    err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
     s_device_framework_hs_len = fw.device_len;
     s_string_framework_len = fw.strings_len;

@@ -4,6 +4,10 @@
 //! TLS client over `fw_tls` + `ra8_net_pal` (NetX Duo transport).
 
 const std = @import("std");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const tls = @import("fw_tls");
+const net_types = @import("net_types");
 
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
@@ -104,39 +108,29 @@ const fw_tls_session_handle = opaque {};
 const fw_tls_session_t = ?*fw_tls_session_handle;
 
 inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return board.bringup.run(@ptrCast(cfg), @ptrCast(out));
 }
 inline fn ra8_board_ethernet_init() ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_ethernet_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_ethernet_init());
+    return board.ethernet.init();
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return board.console.write(data[0..len]);
 }
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) callconv(.c) ra8_err_t;
-extern fn ra8_rsip_trng_read(buf: [*]u8, len: u32) callconv(.c) ra8_err_t;
+const ra8_isr_globals_enable = hal.isr.enableGlobals;
+inline fn ra8_rsip_init(cfg: *const ra8_rsip_config_t) ra8_err_t {
+    return hal.rsip.init(@ptrCast(cfg));
+}
+const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
 extern fn fw_tls_crypto_init() callconv(.c) psa_status_t;
 
 inline fn _tx_initialize_kernel_enter() noreturn {
-    const Abi = struct {
-        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-    };
-    Abi._tx_initialize_kernel_enter();
+    net_types._tx_initialize_kernel_enter();
     while (true) {}
 }
 extern fn _txe_byte_pool_create(pool: *TX_BYTE_POOL, name: [*:0]u8, start: *anyopaque, size: u32, cb_size: u32) callconv(.c) u32;
 extern fn _txe_byte_allocate(pool: *TX_BYTE_POOL, ptr: *?*anyopaque, size: u32, wait_opt: u32) callconv(.c) u32;
 extern fn _txe_byte_release(ptr: ?*anyopaque) callconv(.c) u32;
-extern fn _txe_thread_create(
+inline fn _txe_thread_create(
     thread: *TX_THREAD,
     name: [*:0]u8,
     entry: *const fn (u32) callconv(.c) void,
@@ -148,13 +142,17 @@ extern fn _txe_thread_create(
     time_slice: u32,
     auto_start: u32,
     cb_size: u32,
-) callconv(.c) u32;
+) u32 {
+    return net_types._txe_thread_create(@ptrCast(thread), name, entry, input, stack_start, stack_size, prio, preempt, time_slice, auto_start, cb_size);
+}
 
 extern fn _nx_system_initialize() callconv(.c) void;
-extern fn _nxe_packet_pool_create(pool: *NX_PACKET_POOL, name: [*:0]u8, payload_size: u32, mem: *anyopaque, mem_size: u32, cb_size: u32) callconv(.c) u32;
+inline fn _nxe_packet_pool_create(pool: *NX_PACKET_POOL, name: [*:0]u8, payload_size: u32, mem: *anyopaque, mem_size: u32, cb_size: u32) u32 {
+    return net_types._nxe_packet_pool_create(@ptrCast(pool), name, payload_size, mem, mem_size, cb_size);
+}
 extern fn nx_ether_driver_ra8_eth(req: *NX_IP_DRIVER) callconv(.c) void;
 extern fn nx_ether_driver_ra8_eth_set_mac(mac: *const [6]u8) callconv(.c) void;
-extern fn _nxe_ip_create(
+inline fn _nxe_ip_create(
     ip: *NX_IP,
     name: [*:0]u8,
     ip_addr: u32,
@@ -165,7 +163,9 @@ extern fn _nxe_ip_create(
     mem_size: u32,
     prio: u32,
     cb_size: u32,
-) callconv(.c) u32;
+) u32 {
+    return net_types._nxe_ip_create(@ptrCast(ip), name, ip_addr, mask, @ptrCast(pool), @ptrCast(driver), mem, mem_size, prio, cb_size);
+}
 extern fn _nxe_ip_interface_physical_address_set(ip: *NX_IP, idx: u32, msw: u32, lsw: u32, update: u32) callconv(.c) u32;
 extern fn _nxe_ip_gateway_address_set(ip: *NX_IP, gw: u32) callconv(.c) u32;
 extern fn _nxe_arp_enable(ip: *NX_IP, cache: *anyopaque, size: u32) callconv(.c) u32;
@@ -193,16 +193,18 @@ extern fn _nxe_packet_data_retrieve(pkt: *NX_PACKET, buf: *anyopaque, copied: *u
 extern fn _nxe_tcp_socket_send(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 extern fn _nxe_tcp_socket_receive(sock: *NX_TCP_SOCKET, pkt: *?*NX_PACKET, wait_opt: u32) callconv(.c) u32;
 
-extern fn fw_tls_mss_clamp(mtu: u16, out_mss: *u16) callconv(.c) ra8_err_t;
-extern fn fw_tls_global_init() callconv(.c) ra8_err_t;
-extern fn fw_tls_global_deinit() callconv(.c) ra8_err_t;
-extern fn fw_tls_session_open(out_session: *fw_tls_session_t, cfg: *const fw_tls_session_cfg_t) callconv(.c) ra8_err_t;
-extern fn fw_tls_session_close(session: fw_tls_session_t) callconv(.c) ra8_err_t;
-extern fn fw_tls_handshake(session: fw_tls_session_t) callconv(.c) ra8_err_t;
-extern fn fw_tls_send(session: fw_tls_session_t, buf: [*]const u8, len: usize, out_sent: *usize) callconv(.c) ra8_err_t;
-extern fn fw_tls_recv(session: fw_tls_session_t, buf: [*]u8, len: usize, out_received: *usize) callconv(.c) ra8_err_t;
-extern fn fw_tls_get_cipher_suite(session: fw_tls_session_t, out_id: *u16, out_name: [*]u8, name_cap: usize) callconv(.c) ra8_err_t;
-extern fn fw_tls_get_verify_result(session: fw_tls_session_t, out_flags: *u32) callconv(.c) ra8_err_t;
+const fw_tls_mss_clamp = tls.abi.fw_tls_mss_clamp;
+const fw_tls_global_init = tls.abi.fw_tls_global_init;
+const fw_tls_global_deinit = tls.abi.fw_tls_global_deinit;
+inline fn fw_tls_session_open(out_session: *fw_tls_session_t, cfg: *const fw_tls_session_cfg_t) ra8_err_t {
+    return tls.abi.fw_tls_session_open(@ptrCast(out_session), cfg);
+}
+const fw_tls_session_close = tls.abi.fw_tls_session_close;
+const fw_tls_handshake = tls.abi.fw_tls_handshake;
+const fw_tls_send = tls.abi.fw_tls_send;
+const fw_tls_recv = tls.abi.fw_tls_recv;
+const fw_tls_get_cipher_suite = tls.abi.fw_tls_get_cipher_suite;
+const fw_tls_get_verify_result = tls.abi.fw_tls_get_verify_result;
 
 const k_demo_mac = [6]u8{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x03 };
 const k_demo_ip = [4]u8{ 192, 168, 1, 42 };

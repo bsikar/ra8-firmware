@@ -3,6 +3,11 @@
 //!
 //! ThreadX + USBX Mass-Storage view of the onboard MRAM (USB-FS).
 
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const usb_pal = @import("ra8_usb_pal");
+
 const steps = @import("usb_msc_mram_steps.zig");
 const TxThread = extern struct {
     words: [44]u32 = @splat(0),
@@ -138,17 +143,6 @@ const UxSlaveClassStorageParameter = extern struct {
     product_serial: ?[*]u8 = null,
 };
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
 comptime {
     if (@sizeOf(UxSlaveClassStorageLun) != 68) @compileError("LUN size");
     if (@sizeOf(UxSlaveClassStorageParameter) != 164) @compileError("MSC param size");
@@ -186,41 +180,11 @@ const k_demo_thread_stack: u32 = 4096;
 const k_demo_usbx_pool_bytes: u32 = 32768;
 const k_demo_idle_ticks: u32 = 50;
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-inline fn ra8_board_usb_port_init(port: u8, role: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_usb_port_init(port: u8, role: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_usb_port_init(port, role));
-}
-extern fn ra8_cgc_usbfs_clock_enable() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_time_on_tick() callconv(.c) void;
 extern fn _tx_timer_interrupt() callconv(.c) void;
 extern fn ux_dcd_ra8_usb_irq_reenable() callconv(.c) void;
-extern fn ra8_usb_device_compose(cfg: *const Ra8UsbDeviceCfg, fw: *Ra8UsbDeviceFrameworks) callconv(.c) u16;
-extern fn ra8_usb_device_open(cfg: *const Ra8UsbDeviceOpenCfg) callconv(.c) u16;
-extern fn ra8_usb_device_attach(speed: u8, attached: bool) callconv(.c) u16;
 extern fn ux_device_port_stack_ops_with_dcd() callconv(.c) ?*const anyopaque;
 extern fn _ux_device_class_storage_entry(command: ?*anyopaque) callconv(.c) u32;
-inline fn _tx_initialize_kernel_enter() noreturn {
-    const Abi = struct {
-        extern fn _tx_initialize_kernel_enter() callconv(.c) void;
-    };
-    Abi._tx_initialize_kernel_enter();
-    while (true) {}
-}
+extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn _tx_thread_sleep(timer_ticks: u32) callconv(.c) u32;
 extern fn _txe_thread_create(
     thread_ptr: *TxThread,
@@ -237,7 +201,7 @@ extern fn _txe_thread_create(
 ) callconv(.c) u32;
 
 pub export fn SysTick_Handler() callconv(.c) void {
-    ra8_time_on_tick();
+    core.time.onTick();
     _tx_timer_interrupt();
     ux_dcd_ra8_usb_irq_reenable();
 }
@@ -303,7 +267,7 @@ fn demoUsbBuildFrameworks() u16 {
         .langid = &s_language_id_framework,
         .langid_cap = s_language_id_framework.len,
     };
-    const err = ra8_usb_device_compose(&cfg, &fw);
+    const err = usb_pal.abi.ra8_usb_device_compose(&cfg, &fw);
     if (err != k_ra8_ok) return err;
     s_device_framework_len = fw.device_len;
     s_string_framework_len = fw.strings_len;
@@ -331,7 +295,7 @@ fn demoMscRead(
         steps.demoFatFillSector(lba + i, dst);
     }
     media_status.* = 0;
-    _ = ra8_board_led_toggle(k_ra8_board_led1);
+    _ = board.leds.toggle(k_ra8_board_led1);
     return UX_SUCCESS;
 }
 
@@ -402,13 +366,13 @@ fn demoUsbOpen() u16 {
         .class_driver = &s_msc_driver,
         .class_param = &msc_params,
     };
-    return ra8_usb_device_open(&cfg);
+    return usb_pal.abi.ra8_usb_device_open(&cfg);
 }
 
 fn demoWorker(arg: u32) callconv(.c) void {
     _ = arg;
     if (demoUsbOpen() != k_ra8_ok) return;
-    if (ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
+    if (hal.abi.ra8_usb_device_attach(k_ra8_usb_speed_fs, true) != k_ra8_ok) return;
     while (true) {
         _ = _tx_thread_sleep(k_demo_idle_ticks);
     }
@@ -439,11 +403,11 @@ fn demoPanicHalt() noreturn {
 }
 
 pub fn main() void {
-    const bringup_cfg = Ra8BoardBringupCfg{ .leds_mask = k_ra8_board_bringup_led1 };
-    var bringup_out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
-    if (ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
-    if (ra8_board_usb_port_init(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
-    ra8_isr_globals_enable();
+    const bringup_cfg = board.bringup.Cfg{ .leds_mask = k_ra8_board_bringup_led1 };
+    var bringup_out = board.bringup.Rates{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) demoPanicHalt();
+    if (hal.abi.ra8_cgc_usbfs_clock_enable() != k_ra8_ok) demoPanicHalt();
+    if (board.usb.portInit(k_ra8_board_usb_port_fs, k_ra8_board_usb_role_device) != k_ra8_ok) demoPanicHalt();
+    hal.isr.enableGlobals();
     _tx_initialize_kernel_enter();
 }

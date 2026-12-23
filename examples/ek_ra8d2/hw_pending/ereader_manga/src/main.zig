@@ -4,6 +4,12 @@
 //! Manga reader: baked PNG to JOF tile atlas, pan/zoom over fw_tile_cache.
 
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
+const mem = @import("fw_mem");
 const part_a = @import("mg_page_fixture_a.zig");
 const part_b = @import("mg_page_fixture_b.zig");
 
@@ -188,104 +194,51 @@ const MgPngCursor = struct {
 extern const k_display_backend_lcd_ra8_glcdc: u8;
 
 inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) c_int {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
+    return @intCast(board.bringup.run(@ptrCast(cfg), @ptrCast(out)));
 }
 inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) c_int {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
+    return @intCast(board.console.write(data[0..len]));
 }
 inline fn ra8_board_led_on(led: u8) c_int {
-    const Abi = struct {
-        extern fn ra8_board_led_on(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_on(led));
+    return @intCast(board.leds.on(led));
 }
 inline fn ra8_board_led_toggle(led: u8) c_int {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
+    return @intCast(board.leds.toggle(led));
 }
 inline fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) c_int {
-    const Abi = struct {
-        extern fn ra8_board_touch_open(cfg: *const Ra8BoardTouchCfg) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_touch_open(cfg));
+    return @intCast(board.abi.ra8_board_touch_open(cfg));
 }
-extern fn ra8_delay_ms(ms: u32) void;
+const ra8_delay_ms = core.time.delayMs;
 inline fn ra8_sdramc_init() c_int {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+    return @intCast(hal.abi.ra8_sdramc_init());
 }
 inline fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *u8) c_int {
-    const Abi = struct {
-        extern fn ra8_touch_read(out_points: *Ra8TouchPoint, max_count: u8, got_count: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_touch_read(out_points, max_count, got_count));
+    return @intCast(hal.abi.ra8_touch_read(out_points, max_count, got_count));
 }
 inline fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) c_int {
-    const Abi = struct {
-        extern fn display_init(cfg: *const DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_init(cfg, out_handle));
+    return @intCast(display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle)));
 }
 inline fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) c_int {
-    const Abi = struct {
-        extern fn display_get_framebuffer(d: *const anyopaque, out: *DisplayFb) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_get_framebuffer(d, out));
+    return @intCast(display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(d)), @ptrCast(out)));
 }
 inline fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) c_int {
-    const Abi = struct {
-        extern fn display_flush(d: *const anyopaque, rect: DisplayRect, hint: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_flush(d, rect, hint));
+    return @intCast(display_pal.abi.display_flush(@ptrCast(@alignCast(d)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, hint));
 }
-extern fn display_full_rect(d: *const anyopaque) DisplayRect;
+inline fn display_full_rect(d: *const anyopaque) DisplayRect {
+    const r = display_pal.abi.display_full_rect(@ptrCast(@alignCast(d)));
+    return .{ .x = r.x, .y = r.y, .w = r.w, .h = r.h };
+}
 inline fn fw_gfx_init_surface(s: *const Ra8GfxSurface) c_int {
-    const Abi = struct {
-        extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init_surface(s));
+    return @intCast(gfx.abi.fw_gfx_init_surface(@ptrCast(s)));
 }
 
 extern fn jof_work_bytes(max_w: u16, max_h: u16, tile_w: u16, tile_h: u16) u32;
-fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*]const u8, len: usize) callconv(.c) c_int {
-    const Abi = struct {
-        extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*]const u8, len: usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.jof_memstore_sink(ctx, buf, len));
-}
-fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) c_int {
-    const Abi = struct {
-        extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.jof_memstore_pread(ctx, offset, buf, len, got));
-}
-inline fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) c_int {
-    const Abi = struct {
-        extern fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) callconv(.c) u16;
-    };
-    return @intCast(Abi.jof_produce(cfg, out_info));
-}
-inline fn jof_parse(pread: *const anyopaque, ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) c_int {
-    const Abi = struct {
-        extern fn jof_parse(pread: *const anyopaque, ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) callconv(.c) u16;
-    };
-    return @intCast(Abi.jof_parse(pread, ctx, total_size, out_info));
-}
+extern fn jof_memstore_sink(ctx: ?*anyopaque, buf: [*]const u8, len: usize) callconv(.c) u16;
+extern fn jof_memstore_pread(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: usize, got: *usize) callconv(.c) u16;
+extern fn jof_produce(cfg: *const JofProduceCfg, out_info: *JofInfo) callconv(.c) u16;
+extern fn jof_parse(pread: *const anyopaque, ctx: ?*anyopaque, total_size: u64, out_info: *JofInfo) callconv(.c) u16;
 inline fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) c_int {
-    const Abi = struct {
-        extern fn fw_tile_cache_init(tc: *Ra8TileCache, cfg: *const Ra8TileCacheCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_tile_cache_init(tc, cfg));
+    return @intCast(mem.abi.fw_tile_cache_init(tc, @ptrCast(cfg)));
 }
 
 extern fn mg_reader_init(r: *MgReader, cfg: *const MgReaderCfg) c_int;

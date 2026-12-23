@@ -4,6 +4,7 @@
 //! CPU1 (Cortex-M33) RABOOK1 emitter for compile_on_m33.
 
 const std = @import("std");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
@@ -131,31 +132,15 @@ extern const g_ra8_ls_cpu1_data_load: u32;
 extern var g_ra8_ls_cpu1_bss_start: u32;
 extern const g_ra8_ls_cpu1_bss_end: u32;
 
-inline fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) c_int {
-    const Abi = struct {
-        extern fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_open(media, path, out_book));
-}
-inline fn epub_close(book: *EpubBook) c_int {
-    const Abi = struct {
-        extern fn epub_close(book: *EpubBook) callconv(.c) u16;
-    };
-    return @intCast(Abi.epub_close(book));
-}
+extern fn epub_open(media: *const EpubMemMedia, path: [*:0]const u8, out_book: *EpubBook) callconv(.c) u16;
+extern fn epub_close(book: *EpubBook) callconv(.c) u16;
 extern fn rabook_compile_from_epub_to_buffer(
     epub: *EpubBook,
     bufs: *const Ra8RabookBuffers,
     scr: *const Ra8RabookPipelineScratch,
     out_blob: *?*const anyopaque,
     out_len: *u32,
-) c_int;
-inline fn ra8_ipc_send_event(channel: u8, event_id: u8) c_int {
-    const Abi = struct {
-        extern fn ra8_ipc_send_event(channel: u8, event_id: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_ipc_send_event(channel, event_id));
-}
+) callconv(.c) c_int;
 
 var s_book: EpubBook align(8) linksection(".sdram_bss") = undefined;
 var s_chapters: [k_arena_chapters]BookChapter align(8) linksection(".sdram_bss") = undefined;
@@ -228,7 +213,7 @@ fn publishResult(mb: *volatile Com33Mailbox, blob: ?*const anyopaque, len: u32, 
 }
 
 fn notifyM85() void {
-    _ = ra8_ipc_send_event(k_cpu1_ipc_wake_channel, k_ra8_ipc_irq_event_0);
+    _ = hal.abi.ra8_ipc_send_event(k_cpu1_ipc_wake_channel, k_ra8_ipc_irq_event_0);
 }
 
 fn cpu1Park() noreturn {

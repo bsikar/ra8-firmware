@@ -1,4 +1,7 @@
-const k_ra8_ok: u16 = 0;
+const core = @import("fw_core");
+const net_types = @import("net_types");
+
+const k_ra8_ok: u16 = core.err.ok;
 const k_ra8_plodiv_div4: u8 = 3;
 const k_ra8_clock_id_cpuclk0: u8 = 0;
 
@@ -14,7 +17,6 @@ const k_ns_scb_vtor_addr: usize = 0xE000ED08;
 extern fn ra8_nsc_cgc_pll2_enable(mul_int: u8, mul_quarters: u8, p_div_code: u8) callconv(.c) u16;
 extern fn ra8_nsc_cgc_usbfs_clock_enable() callconv(.c) u16;
 extern fn ra8_nsc_cgc_get_clock_hz(id: u8, hz_out: *volatile u32) callconv(.c) u16;
-extern fn _tx_initialize_kernel_enter() callconv(.c) void;
 extern fn SVC_Handler() callconv(.c) void;
 extern fn PendSV_Handler() callconv(.c) void;
 extern fn _tx_timer_interrupt() callconv(.c) void;
@@ -94,7 +96,7 @@ pub export fn ns_reset_handler() linksection(".ns_text") callconv(.c) noreturn {
     const vtor: *volatile u32 = @ptrFromInt(k_ns_scb_vtor_addr);
     vtor.* = @intFromPtr(&g_ra8_ls_ns_run_start);
 
-    _tx_initialize_kernel_enter();
+    net_types._tx_initialize_kernel_enter();
     nsPark();
 }
 

@@ -4,6 +4,10 @@
 //! Hybrid baked + SD e-reader: shelf, cover, TOC, full reader + CBZ/CBR comics.
 //! [Ring 6 / App] {World: NS}
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const display_pal = @import("ra8_display_pal");
+const gfx = @import("fw_gfx");
 const sh = @import("sh_types.zig");
 const util = @import("sh_util.zig");
 const sd = @import("sh_sd.zig");
@@ -53,26 +57,23 @@ const k_msg_fail = "ereader-shelf: FAIL init\r\n";
 extern const k_library_count: u16;
 extern const k_library: [sh.k_sh_max_books]sh.LibraryBook;
 
-extern fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_bringup(cfg: *const sh.Ra8BoardBringupCfg, out: *sh.Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
+inline fn ra8_board_uart_console_write(buf: [*]const u8, len: usize) u32 {
+    return board.console.write(buf[0..len]);
+}
+inline fn ra8_board_bringup(cfg: *const sh.Ra8BoardBringupCfg, out: *sh.Ra8BoardBringupOut) u32 {
+    return board.abi.ra8_board_bringup(cfg, out);
+}
+inline fn ra8_isr_globals_enable() void {
+    hal.isr.enableGlobals();
+}
 inline fn ra8_sdramc_init() u32 {
-    const Abi = struct {
-        extern fn ra8_sdramc_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_sdramc_init());
+    return hal.abi.ra8_sdramc_init();
 }
 inline fn display_init(cfg: *const sh.DisplayCfg, out_handle: *?*anyopaque) u32 {
-    const Abi = struct {
-        extern fn display_init(cfg: *const sh.DisplayCfg, out_handle: *?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_init(cfg, out_handle));
+    return display_pal.abi.display_init(@ptrCast(cfg), @ptrCast(out_handle));
 }
 inline fn display_get_framebuffer(handle: *anyopaque, out_fb: *sh.DisplayFb) u32 {
-    const Abi = struct {
-        extern fn display_get_framebuffer(handle: *anyopaque, out_fb: *sh.DisplayFb) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_get_framebuffer(handle, out_fb));
+    return display_pal.abi.display_get_framebuffer(@ptrCast(@alignCast(handle)), @ptrCast(out_fb));
 }
 const Ra8GfxSurface = extern struct {
     pixels: ?*anyopaque = null,
@@ -82,10 +83,7 @@ const Ra8GfxSurface = extern struct {
     fmt: u8 = 0,
 };
 inline fn fw_gfx_init_surface(s: *const Ra8GfxSurface) u32 {
-    const Abi = struct {
-        extern fn fw_gfx_init_surface(s: *const Ra8GfxSurface) callconv(.c) u16;
-    };
-    return @intCast(Abi.fw_gfx_init_surface(s));
+    return gfx.abi.fw_gfx_init_surface(s);
 }
 fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
     const px = fb.pixels orelse return sh.k_ra8_err_null_ptr;
@@ -105,69 +103,39 @@ fn display_bind_gfx(fb: *const sh.DisplayFb) u32 {
     return fw_gfx_init_surface(&surface);
 }
 inline fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) u32 {
-    const Abi = struct {
-        extern fn display_flush(handle: *anyopaque, rect: sh.DisplayRect, mode: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_flush(handle, rect, mode));
+    return display_pal.abi.display_flush(@ptrCast(@alignCast(handle)), .{ .x = rect.x, .y = rect.y, .w = rect.w, .h = rect.h }, mode);
 }
 inline fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_init(cfg: *const sh.Ra8WdtCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_init(cfg));
+    return hal.abi.ra8_wdt_init(cfg);
 }
 inline fn ra8_wdt_refresh_for(wdt: u8) u32 {
-    const Abi = struct {
-        extern fn ra8_wdt_refresh_for(wdt: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_wdt_refresh_for(wdt));
+    return hal.abi.ra8_wdt_refresh_for(wdt);
 }
-extern fn ra8_board_touch_open(cfg: *const sh.Ra8BoardTouchCfg) callconv(.c) u32;
-extern fn ra8_board_sw_init(sw: u8) callconv(.c) u32;
-extern fn ra8_board_sw_read(sw: u8, out_state: *u8) callconv(.c) u32;
+inline fn ra8_board_touch_open(cfg: *const sh.Ra8BoardTouchCfg) u32 {
+    return board.abi.ra8_board_touch_open(cfg);
+}
+inline fn ra8_board_sw_init(sw: u8) u32 {
+    return board.switches.init(sw);
+}
+inline fn ra8_board_sw_read(sw: u8, out_state: *u8) u32 {
+    return board.switches.read(sw, out_state);
+}
 inline fn ra8_touch_read(pts: [*]sh.Ra8TouchPoint, max_pts: u8, out_got: *u8) u32 {
-    const Abi = struct {
-        extern fn ra8_touch_read(pts: [*]sh.Ra8TouchPoint, max_pts: u8, out_got: *u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_touch_read(pts, max_pts, out_got));
+    return hal.abi.ra8_touch_read(pts, max_pts, out_got);
 }
-extern fn ra8_board_backlight_set(on: bool) callconv(.c) u32;
+inline fn ra8_board_backlight_set(on: bool) u32 {
+    return board.panel.backlightSet(on);
+}
 inline fn display_backlight_init(dev: *sh.DisplayBacklight, cfg: *const sh.DisplayBacklightCfg) u32 {
-    const Abi = struct {
-        extern fn display_backlight_init(dev: *sh.DisplayBacklight, cfg: *const sh.DisplayBacklightCfg) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_init(dev, cfg));
+    return display_pal.abi.display_backlight_init(dev, cfg);
 }
 inline fn display_backlight_set_brightness(dev: *sh.DisplayBacklight, pct: u8) u32 {
-    const Abi = struct {
-        extern fn display_backlight_set_brightness(dev: *sh.DisplayBacklight, pct: u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_set_brightness(dev, pct));
+    return display_pal.abi.display_backlight_set_brightness(dev, pct);
 }
-inline fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) u32 {
-    const Abi = struct {
-        extern fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_policy_init(pol, cfg, now_ms));
-}
-inline fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) u32 {
-    const Abi = struct {
-        extern fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_policy_activity(pol, now_ms, out_dec));
-}
-inline fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) u32 {
-    const Abi = struct {
-        extern fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_policy_step(pol, now_ms, out_dec));
-}
-inline fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) u32 {
-    const Abi = struct {
-        extern fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
-    };
-    return @intCast(Abi.display_backlight_apply_decision(dev, dec));
-}
+extern fn display_backlight_policy_init(pol: *sh.DisplayBacklightPolicy, cfg: *const sh.DisplayBacklightPolicyCfg, now_ms: u32) callconv(.c) u16;
+extern fn display_backlight_policy_activity(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
+extern fn display_backlight_policy_step(pol: *sh.DisplayBacklightPolicy, now_ms: u32, out_dec: *sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
+extern fn display_backlight_apply_decision(dev: *sh.DisplayBacklight, dec: *const sh.DisplayBacklightPolicyDecision) callconv(.c) u16;
 
 fn shPrint(msg: [*]const u8, len: u32) void {
     _ = ra8_board_uart_console_write(msg, len);

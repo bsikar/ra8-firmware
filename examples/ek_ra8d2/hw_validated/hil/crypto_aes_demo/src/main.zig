@@ -1,10 +1,11 @@
-const k_ra8_ok: u16 = 0;
-const k_ra8_err_invalid_size: u16 = 0x105;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const crypto = @import("fw_crypto");
+
+const k_ra8_ok: u16 = core.err.ok;
+const k_ra8_err_invalid_size: u16 = core.err.invalid_size;
 const k_ra8_err_crc_mismatch: u16 = 0x405;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_bringup_led2: u32 = 0x2;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_board_led2: u8 = 1;
 
 const k_ra8_psa_gcm_nonce_len: usize = 12;
 const k_ra8_psa_gcm_tag_len: usize = 16;
@@ -15,17 +16,6 @@ const k_aes_demo_usage_aead: u32 = 0x04 | 0x08;
 const k_aes_demo_baud: u32 = 115200;
 const k_aes_demo_period_ms: u32 = 1000;
 const k_aes_demo_plain_bytes: usize = 8;
-
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
 
 const Ra8PsaKeyAttr = extern struct {
     type: u8,
@@ -43,55 +33,7 @@ const s_aad = "AEAD";
 const s_msg_ok = "aes: round-trip OK\r\n";
 const s_msg_fail = "aes: round-trip FAIL\r\n";
 
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn fw_crypto_init() callconv(.c) u16;
-extern fn fw_psa_key_import(out_handle: *?*anyopaque, attr: *const Ra8PsaKeyAttr, raw: [*]const u8, raw_len: usize) callconv(.c) u16;
-extern fn fw_psa_key_destroy(handle: ?*anyopaque) callconv(.c) u16;
-extern fn fw_psa_aead_encrypt(
-    handle: ?*anyopaque,
-    alg: u8,
-    nonce: [*]const u8,
-    nonce_len: usize,
-    aad: [*]const u8,
-    aad_len: usize,
-    plain: [*]const u8,
-    plain_len: usize,
-    out: [*]u8,
-    out_cap: usize,
-    out_len: *usize,
-) callconv(.c) u16;
-extern fn fw_psa_aead_decrypt(
-    handle: ?*anyopaque,
-    alg: u8,
-    nonce: [*]const u8,
-    nonce_len: usize,
-    aad: [*]const u8,
-    aad_len: usize,
-    cipher: [*]const u8,
-    cipher_len: usize,
-    out: [*]u8,
-    out_cap: usize,
-    out_len: *usize,
-) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
+// Native Zig module imports above replace all extern declarations.
 
 fn panicHalt() noreturn {
     while (true) {
@@ -100,13 +42,13 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg: Ra8BoardBringupCfg = .{
+    const bringup_cfg: board.bringup.Cfg = .{
         .console_baud = k_aes_demo_baud,
-        .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
+        .leds_mask = board.bringup.Leds.led1 | board.bringup.Leds.led2,
     };
-    var bringup_out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
-    if (fw_crypto_init() != k_ra8_ok) panicHalt();
+    var bringup_out: board.bringup.Rates = .{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    if (crypto.abi.fw_crypto_init() != k_ra8_ok) panicHalt();
 }
 
 fn oneRoundTrip() u16 {
@@ -116,13 +58,13 @@ fn oneRoundTrip() u16 {
         .usage = k_aes_demo_usage_aead,
     };
     var key: ?*anyopaque = null;
-    var err = fw_psa_key_import(&key, &attr, &s_key, s_key.len);
+    var err = crypto.abi.fw_psa_key_import(&key, &attr, &s_key, s_key.len);
     if (err != k_ra8_ok) return err;
-    defer _ = fw_psa_key_destroy(key);
+    defer _ = crypto.abi.fw_psa_key_destroy(key);
 
     var ct: [k_aes_demo_plain_bytes + k_ra8_psa_gcm_tag_len]u8 = @splat(0);
     var ct_len: usize = 0;
-    err = fw_psa_aead_encrypt(
+    err = crypto.abi.fw_psa_aead_encrypt(
         key,
         k_ra8_psa_alg_aes_gcm,
         &s_nonce,
@@ -139,7 +81,7 @@ fn oneRoundTrip() u16 {
 
     var recovered: [k_aes_demo_plain_bytes]u8 = @splat(0);
     var rec_len: usize = 0;
-    err = fw_psa_aead_decrypt(
+    err = crypto.abi.fw_psa_aead_decrypt(
         key,
         k_ra8_psa_alg_aes_gcm,
         &s_nonce,
@@ -162,16 +104,16 @@ fn oneRoundTrip() u16 {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     while (true) {
         if (oneRoundTrip() == k_ra8_ok) {
-            _ = ra8_board_uart_console_write(s_msg_ok.ptr, s_msg_ok.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.console.write(s_msg_ok);
+            _ = board.leds.toggle(board.leds.led1);
         } else {
-            _ = ra8_board_uart_console_write(s_msg_fail.ptr, s_msg_fail.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = board.console.write(s_msg_fail);
+            _ = board.leds.toggle(board.leds.led2);
         }
-        ra8_delay_ms(k_aes_demo_period_ms);
+        core.time.delayMs(k_aes_demo_period_ms);
     }
 }

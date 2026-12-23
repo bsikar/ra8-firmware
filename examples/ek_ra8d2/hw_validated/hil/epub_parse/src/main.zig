@@ -4,6 +4,8 @@
 //! On-silicon HIL: epub parse layer runs on the target (ported from main.c).
 
 const fixture = @import("fixture.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
@@ -21,16 +23,9 @@ const k_ep_dec_ten: u32 = 10;
 
 const epub_book_bytes: usize = 233424;
 
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const ra8_board_bringup_cfg_t = board.bringup.Cfg;
 
-const ra8_board_bringup_out_t = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const ra8_board_bringup_out_t = board.bringup.Rates;
 
 const epub_mem_media_t = extern struct {
     data: [*]const u8,
@@ -55,19 +50,6 @@ comptime {
     if (@sizeOf(epub_book_t) != 233424 or @alignOf(epub_book_t) != 8) @compileError("epub_book_t");
 }
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
 extern fn epub_open(media: *const epub_mem_media_t, path: [*:0]const u8, out_book: *epub_book_t) callconv(.c) ra8_err_t;
 extern fn epub_get_chapter_count(book: *const epub_book_t, out_count: *u16) callconv(.c) ra8_err_t;
 extern fn epub_load_chapter(book: *epub_book_t, chapter: u16, buf: [*]u8, cap: usize, out_len: *usize) callconv(.c) ra8_err_t;
@@ -87,7 +69,7 @@ const k_msg_crc = " ch0_crc=";
 const k_msg_ok = " PASS\r\n";
 
 fn epPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn epPanicHalt(msg: []const u8) noreturn {
@@ -144,7 +126,7 @@ fn epPrintUint(value_in: u32) void {
 fn epSetupOrHalt() void {
     const bringup_cfg: ra8_board_bringup_cfg_t = .{ .console_baud = k_ep_uart_baud };
     var bringup_out: ra8_board_bringup_out_t = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         epPanicHalt(k_msg_fail);
     }
 }
@@ -175,7 +157,7 @@ fn epParseOrHalt(out_crc: *u32) u16 {
 
 pub fn main() void {
     epSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     epPrint(k_msg_boot);
 
     var ch0_crc: u32 = 0;

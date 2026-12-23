@@ -1,4 +1,8 @@
 const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 comptime {
     _ = @import("psa_kat.zig");
 }
@@ -33,16 +37,9 @@ const PSA_KEY_USAGE_ENCRYPT: u32 = 0x00000100;
 const PSA_KEY_USAGE_DECRYPT: u32 = 0x00000200;
 const PSA_KEY_USAGE_VERIFY_HASH: u32 = 0x00002000;
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const Ra8BoardBringupCfg = board.bringup.Cfg;
 
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const Ra8BoardBringupOut = board.bringup.Rates;
 
 const PsaKeyPolicy = extern struct {
     usage: u32 = 0,
@@ -58,11 +55,6 @@ const PsaKeyAttributes = extern struct {
     id: u32 = 0,
 };
 
-extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
 extern fn fw_tls_mem_init(buf: [*]u8, len: usize) callconv(.c) void;
 extern fn fw_tls_crypto_init() callconv(.c) i32;
 extern fn fw_tls_hash_compute(alg: u32, input: [*]const u8, input_len: usize, hash: [*]u8, hash_size: usize, hash_len: *usize) callconv(.c) i32;
@@ -177,19 +169,19 @@ fn setupOrHalt() void {
         .leds_mask = k_ra8_board_bringup_led1 | k_ra8_board_bringup_led2,
     };
     var out = Ra8BoardBringupOut{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) panicHalt();
-    _ = ra8_board_uart_console_write(k_kat_diag_boot.ptr, k_kat_diag_boot.len);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) panicHalt();
+    _ = board.console.write(k_kat_diag_boot);
     fw_tls_mem_init(&s_kat_heap, s_kat_heap.len);
     if (fw_tls_crypto_init() != PSA_SUCCESS) {
-        _ = ra8_board_uart_console_write(k_kat_diag_init_fail.ptr, k_kat_diag_init_fail.len);
+        _ = board.console.write(k_kat_diag_init_fail);
         panicHalt();
     }
-    _ = ra8_board_uart_console_write(k_kat_diag_init_ok.ptr, k_kat_diag_init_ok.len);
+    _ = board.console.write(k_kat_diag_init_ok);
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
 
     while (true) {
         var ok = true;
@@ -197,12 +189,12 @@ pub fn main() void {
         if (!katAesGcm()) ok = false;
         if (!katEcdsaP256()) ok = false;
         if (ok) {
-            _ = ra8_board_uart_console_write(k_kat_msg_ok.ptr, k_kat_msg_ok.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led1);
+            _ = board.console.write(k_kat_msg_ok);
+            _ = board.leds.toggle(k_ra8_board_led1);
         } else {
-            _ = ra8_board_uart_console_write(k_kat_msg_fail.ptr, k_kat_msg_fail.len);
-            _ = ra8_board_led_toggle(k_ra8_board_led2);
+            _ = board.console.write(k_kat_msg_fail);
+            _ = board.leds.toggle(k_ra8_board_led2);
         }
-        ra8_delay_ms(k_kat_period_ms);
+        core.time.delayMs(k_kat_period_ms);
     }
 }

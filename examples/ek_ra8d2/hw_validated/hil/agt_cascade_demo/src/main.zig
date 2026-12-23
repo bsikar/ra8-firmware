@@ -1,7 +1,7 @@
-const k_ra8_ok: u16 = 0;
-const k_ra8_board_bringup_led1: u32 = 0x1;
-const k_ra8_board_led1: u8 = 0;
-const k_ra8_agt_cascade_clk_pclkb: u8 = 0;
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_agt_agtcr_tundf_msk: u8 = 0x20;
 
 const k_agt_cas_baud: u32 = 115200;
@@ -13,48 +13,6 @@ const s_hex = "0123456789ABCDEF";
 const s_head = "agt_cas: tick=";
 const s_tail = "\r\n";
 
-const Ra8BoardBringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-
-const Ra8BoardBringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
-
-const Ra8AgtCascadeCfg = extern struct {
-    reload32: u32,
-    clock: u8,
-    on_underflow: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
-
-inline fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const Ra8BoardBringupCfg, out: *Ra8BoardBringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_led_toggle(led: u8) u16 {
-    const Abi = struct {
-        extern fn ra8_board_led_toggle(led: u8) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_led_toggle(led));
-}
-extern fn ra8_agt_start_cascade(cfg: *const Ra8AgtCascadeCfg) callconv(.c) u16;
-extern fn ra8_agt_get_status(ch: u8, out_status: *u8) callconv(.c) u16;
-extern fn ra8_agt_stop(ch: u8) callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_delay_ms(ms: u32) callconv(.c) void;
-
 fn panicHalt() noreturn {
     while (true) {
         asm volatile ("wfi");
@@ -62,20 +20,22 @@ fn panicHalt() noreturn {
 }
 
 fn setupOrHalt() void {
-    const bringup_cfg: Ra8BoardBringupCfg = .{
+    const bringup_cfg: board.bringup.Cfg = .{
         .console_baud = k_agt_cas_baud,
-        .leds_mask = k_ra8_board_bringup_led1,
+        .leds_mask = board.bringup.Leds.led1,
     };
-    var bringup_out: Ra8BoardBringupOut = .{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) panicHalt();
+    var bringup_out: board.bringup.Rates = .{};
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != core.err.ok) panicHalt();
 }
 
 fn arm() u16 {
-    const cfg: Ra8AgtCascadeCfg = .{
+    const cfg: hal.sys.agt.CascadeCfg = .{
         .reload32 = k_agt_cas_reload32,
-        .clock = k_ra8_agt_cascade_clk_pclkb,
+        .clock = hal.sys.agt.cascade_clk_pclkb,
+        .on_underflow = null,
+        .ctx = null,
     };
-    return ra8_agt_start_cascade(&cfg);
+    return hal.sys.agt.ra8_agt_start_cascade(&cfg);
 }
 
 fn emitTick(tick: u32) u16 {
@@ -85,31 +45,31 @@ fn emitTick(tick: u32) u16 {
         const shift: u5 = @intCast((7 - i) * 4);
         digits[i] = s_hex[(tick >> shift) & 0xF];
     }
-    var err = ra8_board_uart_console_write(s_head.ptr, s_head.len);
-    if (err != k_ra8_ok) return err;
-    err = ra8_board_uart_console_write(&digits, digits.len);
-    if (err != k_ra8_ok) return err;
-    return ra8_board_uart_console_write(s_tail.ptr, s_tail.len);
+    var err = board.console.write(s_head);
+    if (err != core.err.ok) return err;
+    err = board.console.write(&digits);
+    if (err != core.err.ok) return err;
+    return board.console.write(s_tail);
 }
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
-    if (arm() != k_ra8_ok) panicHalt();
+    hal.isr.enableGlobals();
+    if (arm() != core.err.ok) panicHalt();
 
     var tick: u32 = 0;
     while (true) {
         var status: u8 = 0;
-        if (ra8_agt_get_status(k_agt_cas_hi_channel, &status) != k_ra8_ok) break;
+        if (hal.sys.agt.ra8_agt_get_status(k_agt_cas_hi_channel, &status) != core.err.ok) break;
         if ((status & k_ra8_agt_agtcr_tundf_msk) != 0) {
-            if (ra8_board_led_toggle(k_ra8_board_led1) != k_ra8_ok) break;
+            if (board.leds.toggle(board.leds.led1) != core.err.ok) break;
             tick +%= 1;
-            if (emitTick(tick) != k_ra8_ok) break;
-            if (ra8_agt_stop(0) != k_ra8_ok) break;
-            if (ra8_agt_stop(k_agt_cas_hi_channel) != k_ra8_ok) break;
-            if (arm() != k_ra8_ok) break;
+            if (emitTick(tick) != core.err.ok) break;
+            if (hal.sys.agt.ra8_agt_stop(0) != core.err.ok) break;
+            if (hal.sys.agt.ra8_agt_stop(k_agt_cas_hi_channel) != core.err.ok) break;
+            if (arm() != core.err.ok) break;
         }
-        ra8_delay_ms(k_agt_cas_poll_ms);
+        core.time.delayMs(k_agt_cas_poll_ms);
     }
     panicHalt();
 }

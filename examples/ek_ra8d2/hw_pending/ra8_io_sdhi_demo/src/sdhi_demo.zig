@@ -5,6 +5,9 @@
 //! `ra8_io_sdhi_demo`.
 
 const std = @import("std");
+const board = @import("ra8_board");
+const io = @import("ra8_io");
+const fs = @import("fw_fs");
 
 const ok: u16 = 0;
 const err_fail: u16 = 0x101;
@@ -52,57 +55,43 @@ const ListdirCb = *const fn (
     ctx: ?*anyopaque,
 ) callconv(.c) void;
 
-extern fn ra8_board_uart_console_write(msg: ?[*]const u8, len: usize) callconv(.c) u32;
+const ra8_board_uart_console_write = board.abi.ra8_board_uart_console_write;
 inline fn ra8_io_vfs_init() c_int {
-    const Abi = struct {
-        extern fn ra8_io_vfs_init() callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_init());
+    return @intCast(io.abi.ra8_io_vfs_init());
 }
 inline fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) c_int {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_sdhi_init(bd: ?*Blockdev) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_sdhi_init(bd));
+    return @intCast(io.abi.ra8_io_blockdev_sdhi_init(@ptrCast(bd)));
 }
 inline fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*FsBackend) c_int {
-    const Abi = struct {
-        extern fn ra8_io_blockdev_as_fs_backend(bd: ?*const Blockdev, out: ?*FsBackend) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_blockdev_as_fs_backend(bd, out));
+    return @intCast(io.abi.ra8_io_blockdev_as_fs_backend(@ptrCast(bd), out));
 }
 inline fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) c_int {
-    const Abi = struct {
-        extern fn ra8_io_vfs_mount(name: ?[*:0]const u8, mount: ?*anyopaque) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_mount(name, mount));
+    return @intCast(io.abi.ra8_io_vfs_mount(name, mount));
 }
-extern fn ra8_io_vfs_listdir(
-    path: ?[*:0]const u8,
-    cb: ?ListdirCb,
-    ctx: ?*anyopaque,
-) callconv(.c) c_int;
+inline fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*anyopaque) c_int {
+    return @intCast(io.abi.ra8_io_vfs_listdir(path, @ptrCast(cb), ctx));
+}
 inline fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) c_int {
-    const Abi = struct {
-        extern fn ra8_io_vfs_mkdir(path: ?[*:0]const u8) callconv(.c) u16;
-    };
-    return @intCast(Abi.ra8_io_vfs_mkdir(path));
+    return @intCast(io.abi.ra8_io_vfs_mkdir(path));
 }
-extern fn ra8_io_vfs_open(
-    path: ?[*:0]const u8,
-    mode: u8,
-    out_file: ?*?*anyopaque,
-) callconv(.c) c_int;
-extern fn ra8_fs_format(backend: ?*const FsBackend, opts: ?*const FormatOpts) callconv(.c) u16;
-extern fn ra8_fs_mount(backend: ?*const FsBackend, out_handle: ?*?*anyopaque) callconv(.c) u16;
-extern fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_fs_read(
-    file: ?*anyopaque,
-    buf: ?[*]u8,
-    max_len: u32,
-    got_len: ?*u32,
-) callconv(.c) u16;
-extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) u16;
+inline fn ra8_io_vfs_open(path: ?[*:0]const u8, mode: u8, out_file: ?*?*anyopaque) c_int {
+    return @intCast(io.abi.ra8_io_vfs_open(path, mode, out_file));
+}
+inline fn ra8_fs_format(backend: ?*const FsBackend, opts: ?*const FormatOpts) u16 {
+    return fs.abi.ra8_fs_format(@ptrCast(backend), @ptrCast(opts));
+}
+inline fn ra8_fs_mount(backend: ?*const FsBackend, out_handle: ?*?*anyopaque) u16 {
+    return fs.abi.ra8_fs_mount(@ptrCast(backend), @ptrCast(out_handle));
+}
+inline fn ra8_fs_write(file: ?*anyopaque, buf: ?[*]const u8, len: u32) u16 {
+    return fs.abi.ra8_fs_write(@ptrCast(@alignCast(file)), buf, len);
+}
+inline fn ra8_fs_read(file: ?*anyopaque, buf: ?[*]u8, max_len: u32, got_len: ?*u32) u16 {
+    return fs.abi.ra8_fs_read(@ptrCast(@alignCast(file)), buf, max_len, got_len);
+}
+inline fn ra8_fs_close(file: ?*anyopaque) u16 {
+    return fs.abi.ra8_fs_close(@ptrCast(@alignCast(file)));
+}
 
 var s_payload: [payload_bytes]u8 = undefined;
 var s_readback: [payload_bytes]u8 = undefined;

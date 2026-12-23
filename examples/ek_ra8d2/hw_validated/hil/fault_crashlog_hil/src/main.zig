@@ -3,6 +3,11 @@
 //!
 //! Cross-reset crash-log + reset-loop guard HIL demo (EK-RA8D2).
 
+const std = @import("std");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_exc_magic_valid: u32 = 4195868333;
 const k_fc_uart_baud: u32 = 115_200;
@@ -23,79 +28,22 @@ const msg_crlf = "\r\n";
 const hex_digits = "0123456789ABCDEF";
 const hex_prefix = "0x";
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
-const ExcFrame = extern struct {
-    r0: u32 = 0,
-    r1: u32 = 0,
-    r2: u32 = 0,
-    r3: u32 = 0,
-    r12: u32 = 0,
-    lr: u32 = 0,
-    pc: u32 = 0,
-    xpsr: u32 = 0,
-};
+const ExcFrame = core.crashlog.ExceptionFrame;
 
-const ExcDiag = extern struct {
-    cfsr: u32 = 0,
-    hfsr: u32 = 0,
-    dfsr: u32 = 0,
-    bfar: u32 = 0,
-    mmfar: u32 = 0,
-    afsr: u32 = 0,
-    sfsr: u32 = 0,
-    sfar: u32 = 0,
-};
+const ExcDiag = core.crashlog.ExceptionDiagnostics;
 
-const ExcLast = extern struct {
-    magic: u32 = 0,
-    exc_number: u32 = 0,
-    frame: ExcFrame = .{},
-    diag: ExcDiag = .{},
-    frame_ptr: usize = 0,
-    nmisr: u32 = 0,
-};
+const ExcLast = core.crashlog.ExceptionLast;
 
-const CrashlogRecord = extern struct {
-    magic: u32 = 0,
-    crc: u32 = 0,
-    boot_loops: u32 = 0,
-    fault: ExcLast = .{},
-};
+const CrashlogRecord = core.crashlog.Record;
 
 const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-extern fn ra8_log_set_byte_sink(sink_fn: LogSinkFn, ctx: ?*anyopaque) void;
-extern fn ra8_crashlog_install() void;
-extern fn ra8_crashlog_peek(out: *CrashlogRecord) bool;
-extern fn ra8_crashlog_safe_mode_requested() bool;
-extern fn ra8_crashlog_claim() void;
-extern fn ra8_crashlog_record_fault(decoded: *const volatile ExcLast) void;
-extern fn ra8_isr_globals_enable() void;
-
 fn printStr(s: []const u8) void {
-    _ = ra8_board_uart_console_write(s.ptr, s.len);
+    _ = board.console.write(s);
 }
 
 fn printUint(value_in: u32) void {
@@ -129,8 +77,8 @@ fn printHex32(value: u32) void {
 
 fn logSink(ctx: ?*anyopaque, byte: u8) callconv(.c) void {
     _ = ctx;
-    var b = byte;
-    _ = ra8_board_uart_console_write(@ptrCast(&b), 1);
+    const b = byte;
+    _ = board.console.write(&.{b});
 }
 
 fn panicHalt(msg: []const u8) noreturn {
@@ -142,7 +90,7 @@ fn panicHalt(msg: []const u8) noreturn {
 fn setupOrHalt() void {
     const bringup_cfg = BringupCfg{ .console_baud = k_fc_uart_baud };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) {
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) {
         panicHalt(msg_fail);
     }
 }
@@ -158,7 +106,7 @@ fn printRecord(rec: *const CrashlogRecord) void {
 }
 
 fn makeSynth(out: *ExcLast) void {
-    out.* = .{};
+    out.* = std.mem.zeroes(ExcLast);
     out.magic = k_ra8_exc_magic_valid;
     out.exc_number = k_fc_synth_exc;
     out.frame.pc = k_fc_synth_pc;
@@ -168,29 +116,29 @@ fn makeSynth(out: *ExcLast) void {
 
 pub fn main() void {
     setupOrHalt();
-    ra8_isr_globals_enable();
-    ra8_log_set_byte_sink(logSink, null);
+    hal.isr.enableGlobals();
+    core.log.setByteSink(logSink, null);
     printStr(msg_boot);
 
-    ra8_crashlog_install();
+    core.crashlog.install();
 
-    var rec = CrashlogRecord{};
-    if (ra8_crashlog_peek(&rec)) {
+    var rec = std.mem.zeroes(CrashlogRecord);
+    if (core.crashlog.peek(&rec)) {
         printRecord(&rec);
-        if (ra8_crashlog_safe_mode_requested()) {
+        if (core.crashlog.safeModeRequested()) {
             printStr(msg_safemode);
-            ra8_crashlog_claim();
+            core.crashlog.claim();
             while (true) asm volatile ("wfi");
         }
     } else {
         printStr(msg_none);
     }
 
-    var synth = ExcLast{};
+    var synth = std.mem.zeroes(ExcLast);
     makeSynth(&synth);
-    ra8_crashlog_record_fault(&synth);
+    core.crashlog.recordFault(&synth);
 
-    if (ra8_crashlog_peek(&rec)) {
+    if (core.crashlog.peek(&rec)) {
         printStr(msg_recorded);
         printUint(rec.fault.exc_number);
         printStr(msg_pc);

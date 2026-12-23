@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
     build_options.addOption(bool, "boot_enable_cache_mpu", boot_enable_cache_mpu);
 
     _ = b.addModule("ra8_display_pal", .{
-        .root_source_file = b.path("src/internal/root.zig"),
+        .root_source_file = b.path("src/facade.zig"),
     });
 
     const library_module = b.createModule(.{

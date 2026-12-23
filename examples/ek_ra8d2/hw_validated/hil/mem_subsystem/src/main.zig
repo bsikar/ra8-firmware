@@ -3,6 +3,10 @@
 //!
 //! Drives each fw_mem memory-hierarchy layer in isolation.
 
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const mem = @import("fw_mem");
+
 const ra8_err_t = u16;
 const k_ra8_ok: ra8_err_t = 0;
 const k_ra8_err_no_mem: ra8_err_t = 0x102;
@@ -61,12 +65,8 @@ const k_mem_gen_shift_a: u5 = 5;
 const k_mem_gen_shift_b: u5 = 13;
 const k_mem_gen_shift_out: u5 = 24;
 
-const ra8_board_bringup_cfg_t = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
-const ra8_board_bringup_out_t = extern struct { cpuclk0_hz: u32 = 0, pclka_hz: u32 = 0 };
+const ra8_board_bringup_cfg_t = board.bringup.Cfg;
+const ra8_board_bringup_out_t = board.bringup.Rates;
 const ra8_slab_t = extern struct { raw: [20]u8 align(4) = @splat(0) };
 const fw_arena_t = extern struct { raw: [16]u8 align(4) = @splat(0) };
 const ra8_tile_key_t = extern struct {
@@ -127,36 +127,10 @@ comptime {
     if (@sizeOf(ra8_vsource_t) != 12) @compileError("vsource");
 }
 
-inline fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const ra8_board_bringup_cfg_t, out: *ra8_board_bringup_out_t) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-inline fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(msg: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(msg, len));
-}
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_slab_init(s: *ra8_slab_t, buf: *anyopaque, bytes: u32, cell_bytes: u32) callconv(.c) ra8_err_t;
-extern fn ra8_slab_alloc(s: *ra8_slab_t, out_cell: *?*anyopaque) callconv(.c) ra8_err_t;
-extern fn ra8_slab_free(s: *ra8_slab_t, cell: *anyopaque) callconv(.c) ra8_err_t;
-extern fn ra8_slab_stats(s: *const ra8_slab_t, out_free: ?*u32, out_total: ?*u32) callconv(.c) ra8_err_t;
 extern fn fw_arena_init(a: *fw_arena_t, base: *anyopaque, size: u32) callconv(.c) ra8_err_t;
-extern fn fw_arena_carve(a: *fw_arena_t, bytes: u32, alignment: u32, out_ptr: *?*anyopaque) callconv(.c) ra8_err_t;
-extern fn fw_arena_remaining(a: *const fw_arena_t, out_rem: *u32) callconv(.c) ra8_err_t;
-extern fn fw_tile_cache_init(tc: *fw_tile_cache_t, cfg: *const fw_tile_cache_cfg_t) callconv(.c) ra8_err_t;
-extern fn fw_tile_cache_get(tc: *fw_tile_cache_t, key: *const ra8_tile_key_t, out_tile: *ra8_tile_t) callconv(.c) ra8_err_t;
-extern fn fw_tile_cache_put(tc: *fw_tile_cache_t, pixels: ?*const anyopaque) callconv(.c) ra8_err_t;
 extern fn fw_tile_cache_stats(tc: *const fw_tile_cache_t, hits: ?*u32, misses: ?*u32, evicts: ?*u32) callconv(.c) ra8_err_t;
-extern fn ra8_vsource_init(vs: *ra8_vsource_t, objs: [*]ra8_vsource_obj_t, cap: u32) callconv(.c) ra8_err_t;
-extern fn ra8_vsource_add_paged(vs: *ra8_vsource_t, read: ra8_vsource_read_fn, ctx: ?*anyopaque, base: u64, size: u64, out_id: *u32) callconv(.c) ra8_err_t;
-extern fn ra8_vsource_loader(ctx: ?*anyopaque, obj_id: u32, offset: u64, buf: [*]u8, len: u32) callconv(.c) ra8_err_t;
-extern fn fw_vmem_init(vm: *fw_vmem_t, cfg: *const fw_vmem_cfg_t) callconv(.c) ra8_err_t;
+extern fn ra8_vsource_loader(ctx: ?*anyopaque, object_id: u32, offset: u64, dst: [*]u8, len: u32) callconv(.c) ra8_err_t;
 extern fn fw_vmem_stats(vm: *const fw_vmem_t, hits: ?*u32, misses: ?*u32, evicts: ?*u32) callconv(.c) ra8_err_t;
-extern fn fw_vmem_stream_init(st: *fw_vmem_stream_t, vm: *fw_vmem_t, obj_id: u32, size: u64) callconv(.c) ra8_err_t;
 extern fn fw_vmem_stream_read_checked(st: *fw_vmem_stream_t, off: u64, buf: [*]u8, len: u32, out_got: *u32) callconv(.c) ra8_err_t;
 
 const mem_report_t = struct {
@@ -196,7 +170,7 @@ const k_msg_vmem = " vmem_crc=";
 const k_msg_ok = " PASS\r\n";
 
 fn memPrint(msg: []const u8) void {
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn memPanicHalt(msg: []const u8) noreturn {
@@ -256,22 +230,22 @@ fn memPrintUint(value_in: u32) void {
 
 fn memRunSlab(r: *mem_report_t) bool {
     var slab: ra8_slab_t = .{};
-    if (ra8_slab_init(&slab, &s_slab_pool, s_slab_pool.len, k_mem_slab_cell_bytes) != k_ra8_ok) return false;
+    if (mem.abi.ra8_slab_init(@ptrCast(&slab), &s_slab_pool, s_slab_pool.len, k_mem_slab_cell_bytes) != k_ra8_ok) return false;
     var cells: [k_mem_slab_cells]?*anyopaque = @splat(null);
     for (&cells) |*c| {
-        if (ra8_slab_alloc(&slab, c) != k_ra8_ok) return false;
+        if (mem.abi.ra8_slab_alloc(@ptrCast(&slab), c) != k_ra8_ok) return false;
     }
     var extra: ?*anyopaque = null;
-    if (ra8_slab_alloc(&slab, &extra) != k_ra8_err_no_mem) return false;
+    if (mem.abi.ra8_slab_alloc(@ptrCast(&slab), &extra) != k_ra8_err_no_mem) return false;
     var i: usize = 0;
     while (i < k_mem_slab_freed) : (i += 1) {
-        if (ra8_slab_free(&slab, cells[i].?) != k_ra8_ok) return false;
+        if (mem.abi.ra8_slab_free(@ptrCast(&slab), cells[i].?) != k_ra8_ok) return false;
     }
     var free_before: u32 = 0;
-    if (ra8_slab_stats(&slab, &free_before, null) != k_ra8_ok or free_before != k_mem_slab_freed) return false;
-    if (ra8_slab_init(&slab, &s_slab_pool, s_slab_pool.len, k_mem_slab_cell_bytes) != k_ra8_ok) return false;
+    if (mem.abi.ra8_slab_stats(@ptrCast(&slab), &free_before, null) != k_ra8_ok or free_before != k_mem_slab_freed) return false;
+    if (mem.abi.ra8_slab_init(@ptrCast(&slab), &s_slab_pool, s_slab_pool.len, k_mem_slab_cell_bytes) != k_ra8_ok) return false;
     var total: u32 = 0;
-    if (ra8_slab_stats(&slab, &r.slab_free, &total) != k_ra8_ok) return false;
+    if (mem.abi.ra8_slab_stats(@ptrCast(&slab), &r.slab_free, &total) != k_ra8_ok) return false;
     return total == k_mem_slab_cells and r.slab_free == k_mem_slab_cells;
 }
 
@@ -280,12 +254,12 @@ fn memRunArena(r: *mem_report_t) bool {
     if (fw_arena_init(&arena, &s_arena_pool, s_arena_pool.len) != k_ra8_ok) return false;
     var b0: ?*anyopaque = null;
     var b1: ?*anyopaque = null;
-    if (fw_arena_carve(&arena, k_mem_arena_carve0, k_mem_arena_align0, &b0) != k_ra8_ok) return false;
-    if (fw_arena_carve(&arena, k_mem_arena_carve1, k_mem_arena_align1, &b1) != k_ra8_ok) return false;
+    if (mem.abi.fw_arena_carve(&arena, k_mem_arena_carve0, k_mem_arena_align0, &b0) != k_ra8_ok) return false;
+    if (mem.abi.fw_arena_carve(&arena, k_mem_arena_carve1, k_mem_arena_align1, &b1) != k_ra8_ok) return false;
     var big: ?*anyopaque = null;
-    if (fw_arena_carve(&arena, k_mem_arena_big, k_mem_arena_align0, &big) != k_ra8_err_no_mem) return false;
+    if (mem.abi.fw_arena_carve(&arena, k_mem_arena_big, k_mem_arena_align0, &big) != k_ra8_err_no_mem) return false;
     if (fw_arena_init(&arena, &s_arena_pool, s_arena_pool.len) != k_ra8_ok) return false;
-    if (fw_arena_remaining(&arena, &r.arena_free) != k_ra8_ok) return false;
+    if (mem.abi.fw_arena_remaining(&arena, &r.arena_free) != k_ra8_ok) return false;
     return r.arena_free == k_mem_arena_pool_bytes;
 }
 
@@ -300,9 +274,9 @@ fn memTileDecode(_: ?*anyopaque, key: *const ra8_tile_key_t, cell: [*]u8, cell_b
 fn memTileTouch(tc: *fw_tile_cache_t, tx: u16) ra8_err_t {
     const k: ra8_tile_key_t = .{ .tile_x = tx };
     var t: ra8_tile_t = .{};
-    const err = fw_tile_cache_get(tc, &k, &t);
+    const err = mem.abi.fw_tile_cache_get(tc, @ptrCast(&k), @ptrCast(&t));
     if (err != k_ra8_ok) return err;
-    return fw_tile_cache_put(tc, t.pixels);
+    return mem.abi.fw_tile_cache_put(tc, t.pixels);
 }
 
 fn memRunTiles(r: *mem_report_t) bool {
@@ -319,7 +293,7 @@ fn memRunTiles(r: *mem_report_t) bool {
         .decode = memTileDecode,
         .decode_ctx = null,
     };
-    if (fw_tile_cache_init(&tc, &cfg) != k_ra8_ok) return false;
+    if (mem.abi.fw_tile_cache_init(&tc, @ptrCast(&cfg)) != k_ra8_ok) return false;
     var i: u32 = 0;
     while (i < k_mem_tile_distinct) : (i += 1) {
         if (memTileTouch(&tc, @intCast(i)) != k_ra8_ok) return false;
@@ -370,9 +344,9 @@ fn memVmemReadWindows(st: *fw_vmem_stream_t, crc: *u32) bool {
 
 fn memRunVmem(r: *mem_report_t) bool {
     var vs: ra8_vsource_t = .{};
-    if (ra8_vsource_init(&vs, &s_vmem_objs, k_mem_vmem_objs) != k_ra8_ok) return false;
+    if (mem.abi.ra8_vsource_init(&vs, &s_vmem_objs, k_mem_vmem_objs) != k_ra8_ok) return false;
     var obj_id: u32 = 0;
-    if (ra8_vsource_add_paged(&vs, memBackingRead, null, 0, k_mem_vmem_obj_bytes, &obj_id) != k_ra8_ok) return false;
+    if (mem.abi.ra8_vsource_add_paged(&vs, memBackingRead, null, 0, k_mem_vmem_obj_bytes, &obj_id) != k_ra8_ok) return false;
     var vm: fw_vmem_t = .{};
     const vcfg: fw_vmem_cfg_t = .{
         .frame_mem = &s_vmem_frames,
@@ -385,9 +359,9 @@ fn memRunVmem(r: *mem_report_t) bool {
         .loader = ra8_vsource_loader,
         .loader_ctx = &vs,
     };
-    if (fw_vmem_init(&vm, &vcfg) != k_ra8_ok) return false;
+    if (mem.abi.fw_vmem_init(&vm, &vcfg) != k_ra8_ok) return false;
     var st: fw_vmem_stream_t = .{};
-    if (fw_vmem_stream_init(&st, &vm, obj_id, k_mem_vmem_obj_bytes) != k_ra8_ok) return false;
+    if (mem.abi.fw_vmem_stream_init(&st, &vm, obj_id, k_mem_vmem_obj_bytes) != k_ra8_ok) return false;
     var crc: u32 = k_mem_crc_init;
     if (!memVmemReadWindows(&st, &crc)) return false;
     r.vmem_crc = crc ^ k_mem_crc_xorout;
@@ -398,12 +372,12 @@ fn memRunVmem(r: *mem_report_t) bool {
 fn memSetupOrHalt() void {
     const cfg: ra8_board_bringup_cfg_t = .{ .console_baud = k_mem_uart_baud };
     var out: ra8_board_bringup_out_t = .{};
-    if (ra8_board_bringup(&cfg, &out) != k_ra8_ok) memPanicHalt(k_msg_fail_init);
+    if (board.bringup.run(&cfg, &out) != k_ra8_ok) memPanicHalt(k_msg_fail_init);
 }
 
 pub fn main() void {
     memSetupOrHalt();
-    ra8_isr_globals_enable();
+    hal.isr.enableGlobals();
     memPrint(k_msg_boot);
 
     var r: mem_report_t = .{};

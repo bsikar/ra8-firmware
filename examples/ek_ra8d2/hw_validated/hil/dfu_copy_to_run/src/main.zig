@@ -1,11 +1,11 @@
+const dfu = @import("ra8_dfu");
+
 const k_ra8_dfu_run_base: u32 = 0x22020000;
 const k_dcr_sram_mask: u32 = 0xFF000000;
 const k_dcr_sram_base: u32 = 0x22000000;
 const k_dcr_thumb_bit: u32 = 0x00000001;
 const k_dcr_probe_sentinel_addr: usize = 0x22010000;
 const k_dcr_probe_counter_addr: usize = 0x22010004;
-
-extern fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void;
 
 const s_payload_image: [32]u8 align(4) = .{
     0x00, 0x00, 0x06, 0x22, 0x09, 0x00, 0x02, 0x22, 0x03, 0x4A, 0x04, 0x4B, 0x1A, 0x60, 0x00, 0x22,
@@ -47,6 +47,6 @@ pub fn main() noreturn {
         internal_dcr_panic_halt();
     }
 
-    ra8_dfu_launch_unverified(@intFromPtr(&s_payload_image[0]), @intCast(s_payload_image.len), k_ra8_dfu_run_base);
+    dfu.launch.unverified(@intFromPtr(&s_payload_image[0]), @intCast(s_payload_image.len), k_ra8_dfu_run_base);
     internal_dcr_panic_halt();
 }

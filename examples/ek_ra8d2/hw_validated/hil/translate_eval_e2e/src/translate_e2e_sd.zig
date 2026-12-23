@@ -5,6 +5,9 @@
 
 const std = @import("std");
 const t = @import("translate_e2e_types.zig");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fs = @import("fw_fs");
 
 const k_sd_instance: u8 = 1;
 const k_sd_sector_size: u32 = 512;
@@ -25,23 +28,28 @@ const ra8_fs_backend_t = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-inline fn ra8_board_sdhi_pins_init() t.ra8_err_t {
-    const Abi = struct {
-        extern fn ra8_board_sdhi_pins_init() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_sdhi_pins_init());
-}
-extern fn ra8_sdcard_init(cfg: *const ra8_sdcard_cfg_t) callconv(.c) t.ra8_err_t;
-extern fn ra8_sdcard_read_blocks(lba: u32, buf: ?[*]u8, count: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_sdcard_write_blocks(lba: u32, buf: ?[*]const u8, count: u32) callconv(.c) t.ra8_err_t;
-extern fn ra8_sdcard_get_capacity(out_blocks: *u32) callconv(.c) t.ra8_err_t;
+const ra8_board_sdhi_pins_init = board.pins.sdhiInit;
+const ra8_sdcard_init = hal.abi.ra8_sdcard_init;
+const ra8_sdcard_read_blocks = hal.abi.ra8_sdcard_read_blocks;
+const ra8_sdcard_write_blocks = hal.abi.ra8_sdcard_write_blocks;
+const ra8_sdcard_get_capacity = hal.abi.ra8_sdcard_get_capacity;
 extern fn ra8_sdcard_deinit() callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*anyopaque) callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_unmount(handle: ?*anyopaque) callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_close(file: ?*anyopaque) callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) callconv(.c) t.ra8_err_t;
-extern fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) t.ra8_err_t;
+inline fn ra8_fs_mount(backend: *const ra8_fs_backend_t, out_handle: *?*anyopaque) t.ra8_err_t {
+    return fs.abi.ra8_fs_mount(@ptrCast(@alignCast(backend)), @ptrCast(@alignCast(out_handle)));
+}
+const ra8_fs_unmount = fs.abi.ra8_fs_unmount;
+inline fn ra8_fs_open(handle: ?*anyopaque, path: [*:0]const u8, mode: u8, out_file: *?*anyopaque) t.ra8_err_t {
+    return fs.abi.ra8_fs_open(handle, path, mode, @ptrCast(@alignCast(out_file)));
+}
+inline fn ra8_fs_close(file: ?*anyopaque) t.ra8_err_t {
+    return fs.abi.ra8_fs_close(if (file) |p| @ptrCast(@alignCast(p)) else null);
+}
+inline fn ra8_fs_size(file: ?*anyopaque, out_bytes: *u64) t.ra8_err_t {
+    return fs.abi.ra8_fs_size(if (file) |p| @ptrCast(@alignCast(p)) else null, out_bytes);
+}
+inline fn ra8_fs_read(file: ?*anyopaque, buf: [*]u8, max_len: u32, got_len: *u32) t.ra8_err_t {
+    return fs.abi.ra8_fs_read(if (file) |p| @ptrCast(@alignCast(p)) else null, buf, max_len, got_len);
+}
 
 fn sdBlkRead(_: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) t.ra8_err_t {
     if (lba > std.math.maxInt(u32)) return t.k_ra8_err_out_of_range;

@@ -5,6 +5,8 @@
 
 const std = @import("std");
 const rtos = @import("fw_rtos");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
@@ -31,16 +33,12 @@ comptime {
     Port.exportHandlers();
 }
 
-extern fn ra8_cgc_init() u16;
-extern fn ra8_board_uart_console_init(baud: u32) u32;
-extern fn ra8_board_uart_console_write(data: ?[*]const u8, len: usize) u32;
-
 var s_kernel: Kernel = undefined;
 var overflow_tid: rtos.ThreadId = rtos.config.invalid_tid;
 var overflow_stack: [overflow_stack_bytes]u8 align(8) = undefined;
 
 fn say(line: []const u8) void {
-    _ = ra8_board_uart_console_write(line.ptr, line.len);
+    _ = board.console.write(line);
 }
 
 fn park() noreturn {
@@ -71,8 +69,8 @@ export fn ra8_rtos_on_stkof() callconv(.c) noreturn {
 }
 
 pub fn main() void {
-    if (ra8_cgc_init() != 0) park();
-    _ = ra8_board_uart_console_init(console_baud);
+    if (hal.abi.ra8_cgc_init() != 0) park();
+    _ = board.console.init(console_baud);
     say("stkof: start\r\n");
 
     s_kernel.initInPlace();

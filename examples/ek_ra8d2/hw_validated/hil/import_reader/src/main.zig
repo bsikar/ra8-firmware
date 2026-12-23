@@ -4,6 +4,11 @@
 //! End-to-end on-import EPUB -> .rabook compile + cache + read.
 
 const fixture = @import("fixture.zig");
+const core = @import("fw_core");
+const board = @import("ra8_board");
+const hal = @import("ra8_hal");
+const fs = @import("fw_fs");
+const sdmmc_spi = @import("ra8_sdmmc_spi");
 
 const k_imp_uart_baud: u32 = 115200;
 const k_imp_spi_channel: u8 = 0;
@@ -47,16 +52,9 @@ const k_ra8_board_clock_uart_pmod2: u8 = 0;
 const k_rabook_import_hit: u8 = 0;
 const k_rabook_import_compiled: u8 = 1;
 
-const BringupCfg = extern struct {
-    console_baud: u32 = 0,
-    leds_mask: u32 = 0,
-    enable_interrupts: bool = false,
-};
+const BringupCfg = board.bringup.Cfg;
 
-const BringupOut = extern struct {
-    cpuclk0_hz: u32 = 0,
-    pclka_hz: u32 = 0,
-};
+const BringupOut = board.bringup.Rates;
 
 const FwClockModule = extern struct {
     kind: u8 = 0,
@@ -77,22 +75,12 @@ const SdmmcSpiTransport = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-const FsBackend = extern struct {
-    read_block: ?*const anyopaque = null,
-    write_block: ?*const anyopaque = null,
-    get_capacity: ?*const anyopaque = null,
-    erase_blocks: ?*const anyopaque = null,
-    ctx: ?*anyopaque = null,
-};
+const FsBackend = fs.Backend;
 
-const FsFormatOpts = extern struct {
-    type: u8 = 0,
-    label: ?[*:0]const u8 = null,
-    sectors_per_cluster: u8 = 0,
-};
+const FsFormatOpts = fs.FormatOpts;
 
-const FsMount = opaque {};
-const FsFile = opaque {};
+const FsMount = fs.Mount;
+const FsFile = fs.File;
 
 const KeycacheCell = extern struct {
     prev: i32 = 0,
@@ -382,40 +370,8 @@ const RabookImportCompilerCtx = extern struct {
     scr: ?*const RabookPipelineScratch = null,
 };
 
-inline fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) u16 {
-    const Abi = struct {
-        extern fn ra8_board_bringup(cfg: *const BringupCfg, out: *BringupOut) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_bringup(cfg, out));
-}
-extern fn ra8_board_clock() callconv(.c) ?*const anyopaque;
-inline fn ra8_board_uart_console_write(data: [*]const u8, len: usize) u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_write(data: [*]const u8, len: usize) callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_write(data, len));
-}
-inline fn ra8_board_uart_console_flush() u16 {
-    const Abi = struct {
-        extern fn ra8_board_uart_console_flush() callconv(.c) u32;
-    };
-    return @intCast(Abi.ra8_board_uart_console_flush());
-}
 extern fn fw_clock_rate_for(tree: ?*const anyopaque, mod: FwClockModule, out_hz: *u32) callconv(.c) u16;
-extern fn ra8_sdramc_init() callconv(.c) u16;
-extern fn ra8_isr_globals_enable() callconv(.c) void;
-extern fn ra8_log_init() callconv(.c) void;
 extern fn ra8_sdmmc_spi_transport_sci(ch: u8, pclk_hz: u32, pins: *const SdmmcSpiSciPins, out: *SdmmcSpiTransport) callconv(.c) u16;
-extern fn ra8_sdmmc_spi_init(transport: *const SdmmcSpiTransport) callconv(.c) u16;
-extern fn ra8_sdmmc_spi_bind_fs_backend(out_backend: *FsBackend) callconv(.c) u16;
-extern fn ra8_fs_mount(backend: *const FsBackend, out_handle: *?*FsMount) callconv(.c) u16;
-extern fn ra8_fs_format(backend: *const FsBackend, opts: *const FsFormatOpts) callconv(.c) u16;
-extern fn ra8_fs_write_file(handle: *FsMount, path: [*:0]const u8, data: [*]const u8, len: u32) callconv(.c) u16;
-extern fn ra8_fs_unlink(handle: *FsMount, path: [*:0]const u8) callconv(.c) u16;
-extern fn ra8_fs_open(handle: *FsMount, path: [*:0]const u8, mode: u8, out_file: *?*FsFile) callconv(.c) u16;
-extern fn ra8_fs_close(file: *FsFile) callconv(.c) u16;
-extern fn ra8_fs_read(file: *FsFile, buf: [*]u8, max_len: u32, got_len: *u32) callconv(.c) u16;
-extern fn ra8_fs_size(file: *FsFile, out_bytes: *u64) callconv(.c) u16;
 extern fn book_validate(base: *const anyopaque, size: usize) callconv(.c) u16;
 extern fn book_chapter_text(base: *const anyopaque, chapter_idx: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16;
 extern fn rabook_import_open(cfg: *const RabookImportCfg, epub_path: [*:0]const u8, out_cache_path: [*]u8, cache_path_cap: u32, out_outcome: *u8) callconv(.c) u16;
@@ -467,7 +423,7 @@ const k_msg_fail = "import_reader: FAIL ";
 
 fn impPrint(msg: []const u8) void {
     if (msg.len == 0) return;
-    _ = ra8_board_uart_console_write(msg.ptr, msg.len);
+    _ = board.console.write(msg);
 }
 
 fn impPrintCstr(str: [*:0]const u8) void {
@@ -498,7 +454,7 @@ fn impPanic(stage: []const u8) noreturn {
     impPrint(k_msg_fail);
     impPrint(stage);
     impPrint(k_msg_eol);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
     asm volatile ("bkpt #0");
     while (true) {
         asm volatile ("wfi");
@@ -509,13 +465,13 @@ fn impSetupOrHalt(out_pclka_hz: *u32) void {
     var pclka_hz: u32 = 0;
     const bringup_cfg = BringupCfg{ .console_baud = k_imp_uart_baud };
     var bringup_out = BringupOut{};
-    if (ra8_board_bringup(&bringup_cfg, &bringup_out) != k_ra8_ok) impPanic("bringup");
-    if (ra8_sdramc_init() != k_ra8_ok) impPanic("sdram");
+    if (board.bringup.run(&bringup_cfg, &bringup_out) != k_ra8_ok) impPanic("bringup");
+    if (hal.abi.ra8_sdramc_init() != k_ra8_ok) impPanic("sdram");
     const clk_sci = FwClockModule{
         .kind = k_fw_clock_module_uart,
         .index = k_ra8_board_clock_uart_pmod2,
     };
-    if (fw_clock_rate_for(ra8_board_clock(), clk_sci, &pclka_hz) != k_ra8_ok) impPanic("clocks");
+    if (fw_clock_rate_for(board.clock.handle(), clk_sci, &pclka_hz) != k_ra8_ok) impPanic("clocks");
     out_pclka_hz.* = pclka_hz;
 }
 
@@ -530,18 +486,18 @@ fn impInitCardOrHalt(pclka_hz: u32) void {
     if (ra8_sdmmc_spi_transport_sci(k_imp_spi_channel, pclka_hz, &pins, &transport) != k_ra8_ok) {
         impPanic("sd transport");
     }
-    if (ra8_sdmmc_spi_init(&transport) != k_ra8_ok) impPanic("sd init");
+    if (sdmmc_spi.abi.ra8_sdmmc_spi_init(&transport) != k_ra8_ok) impPanic("sd init");
     impPrint(k_msg_card_ok);
 }
 
 var s_fs_backend = FsBackend{};
 
 fn impMountOrHalt(out_mount: *?*FsMount) void {
-    if (ra8_sdmmc_spi_bind_fs_backend(&s_fs_backend) != k_ra8_ok) impPanic("sd backend");
-    if (ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok) {
+    if (sdmmc_spi.abi.ra8_sdmmc_spi_bind_fs_backend(&s_fs_backend) != k_ra8_ok) impPanic("sd backend");
+    if (fs.abi.ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok) {
         const opts = FsFormatOpts{ .type = k_ra8_fs_type_fat32, .label = "RABOOK" };
-        if (ra8_fs_format(&s_fs_backend, &opts) != k_ra8_ok or
-            ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok)
+        if (fs.abi.ra8_fs_format(&s_fs_backend, &opts) != k_ra8_ok or
+            fs.abi.ra8_fs_mount(&s_fs_backend, out_mount) != k_ra8_ok)
         {
             impPanic("mount");
         }
@@ -550,17 +506,17 @@ fn impMountOrHalt(out_mount: *?*FsMount) void {
 }
 
 fn impProvisionOrHalt(mount: *FsMount) void {
-    _ = ra8_fs_unlink(mount, "BOOK.rabook");
-    _ = ra8_fs_unlink(mount, "BOOK.rabook.tmp");
-    _ = ra8_fs_unlink(mount, "BOOK.rabook.mrk");
+    _ = fs.abi.ra8_fs_unlink(mount, "BOOK.rabook");
+    _ = fs.abi.ra8_fs_unlink(mount, "BOOK.rabook.tmp");
+    _ = fs.abi.ra8_fs_unlink(mount, "BOOK.rabook.mrk");
     var file: ?*FsFile = null;
-    if (ra8_fs_open(mount, k_imp_epub_path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
+    if (fs.abi.ra8_fs_open(mount, k_imp_epub_path, k_ra8_fs_mode_read, &file) == k_ra8_ok) {
         var sz: u64 = 0;
-        const ok = (file != null and ra8_fs_size(file.?, &sz) == k_ra8_ok and sz > 0);
-        if (file) |f| _ = ra8_fs_close(f);
+        const ok = (file != null and fs.abi.ra8_fs_size(file.?, &sz) == k_ra8_ok and sz > 0);
+        if (file) |f| _ = fs.abi.ra8_fs_close(f);
         if (ok) return;
     }
-    if (ra8_fs_write_file(mount, k_imp_epub_path, &fixture.k_epub_fixture, fixture.k_epub_fixture.len) != k_ra8_ok) {
+    if (fs.abi.ra8_fs_write_file(mount, k_imp_epub_path, &fixture.k_epub_fixture, fixture.k_epub_fixture.len) != k_ra8_ok) {
         impPanic("provision");
     }
 }
@@ -632,22 +588,22 @@ fn impMakeCfg(mount: *FsMount) RabookImportCfg {
 
 fn impReadCache(mount: *FsMount, path: [*:0]const u8, out_len: *u32) u16 {
     var file: ?*FsFile = null;
-    var err = ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file);
+    var err = fs.abi.ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file);
     if (err != k_ra8_ok) return err;
     const f = file orelse return k_ra8_err_no_mem;
     var size: u64 = 0;
-    err = ra8_fs_size(f, &size);
+    err = fs.abi.ra8_fs_size(f, &size);
     if (err != k_ra8_ok) {
-        _ = ra8_fs_close(f);
+        _ = fs.abi.ra8_fs_close(f);
         return err;
     }
     if (size > s_imp_readback.len) {
-        _ = ra8_fs_close(f);
+        _ = fs.abi.ra8_fs_close(f);
         return k_ra8_err_no_mem;
     }
     var got: u32 = 0;
-    err = ra8_fs_read(f, &s_imp_readback, @intCast(s_imp_readback.len), &got);
-    _ = ra8_fs_close(f);
+    err = fs.abi.ra8_fs_read(f, &s_imp_readback, @intCast(s_imp_readback.len), &got);
+    _ = fs.abi.ra8_fs_close(f);
     if (err != k_ra8_ok) return err;
     out_len.* = got;
     return k_ra8_ok;
@@ -714,8 +670,8 @@ fn impRun(mount: *FsMount) void {
 pub fn main() void {
     var pclka_hz: u32 = 0;
     impSetupOrHalt(&pclka_hz);
-    ra8_isr_globals_enable();
-    ra8_log_init();
+    hal.isr.enableGlobals();
+    core.log.init();
     impPrint(k_msg_boot);
 
     impInitCardOrHalt(pclka_hz);
@@ -729,7 +685,7 @@ pub fn main() void {
     impRun(m);
 
     impPrint(k_msg_pass);
-    _ = ra8_board_uart_console_flush();
+    _ = board.console.flush();
     while (true) {
         asm volatile ("wfi");
     }

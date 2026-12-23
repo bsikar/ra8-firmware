@@ -118,24 +118,14 @@ extern fn comic_open(
     names: [*]u8,
     names_cap: u32,
 ) callconv(.c) u32;
-inline fn comic_close(comic: *sh.ComicT) u32 {
-    const Abi = struct {
-        extern fn comic_close(comic: *sh.ComicT) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_close(comic));
-}
+extern fn comic_close(comic: *sh.ComicT) callconv(.c) u16;
 fn comic_page_count(comic: *const sh.ComicT) u32 {
     const base: [*]const u8 = @ptrCast(comic);
     if (base[5288] == 0) return 0;
     const ptr: *const [4]u8 = @ptrCast(base[24..28]);
     return @bitCast(ptr.*);
 }
-inline fn comic_page_read(comic: *sh.ComicT, page: u32, out: [*]u8, cap: usize, out_len: *usize) u32 {
-    const Abi = struct {
-        extern fn comic_page_read(comic: *sh.ComicT, page: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16;
-    };
-    return @intCast(Abi.comic_page_read(comic, page, out, cap, out_len));
-}
+extern fn comic_page_read(comic: *sh.ComicT, page: u32, out: [*]u8, cap: usize, out_len: *usize) callconv(.c) u16;
 
 fn shComicBlobRead(ctx: ?*anyopaque, off: u64, buf: ?*anyopaque, len: usize) callconv(.c) usize {
     const s: *const ShComicBlob = @ptrCast(@alignCast(ctx orelse return 0));
