@@ -18,14 +18,14 @@ const s_log_prefix = "adc: raw=";
 const s_mv_sep = " mv=";
 const s_pass_msg = "adc: read PASS\r\n";
 
-const Ra8AdcCfg = extern struct {
+const AdcCfg = extern struct {
     resolution: u8,
     trigger: u8,
     right_aligned: bool,
     scan_mode: bool,
 };
 
-extern fn ra8_adc_init_configured(cfg: *const Ra8AdcCfg) callconv(.c) u16;
+extern fn ra8_adc_init_configured(cfg: *const AdcCfg) callconv(.c) u16;
 
 fn u16ToDec(buf: []u8, val: u16) usize {
     if (val == 0) {
@@ -63,7 +63,7 @@ fn setupOrHalt() void {
 }
 
 fn arm() u16 {
-    const cfg: Ra8AdcCfg = .{
+    const cfg: AdcCfg = .{
         .resolution = k_ra8_adc_res_12bit,
         .trigger = k_ra8_adc_trig_software,
         .right_aligned = true,

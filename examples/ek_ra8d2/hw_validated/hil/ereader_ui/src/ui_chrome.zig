@@ -8,15 +8,15 @@ const fig_zoom = @import("ereader_ui_figure_zoom.zig");
 
 pub var s_policy: abi.DisplayPolicy = .{};
 
-var s_app_library: abi.Ra8App = .{};
-var s_app_reader: abi.Ra8App = .{};
-var s_app_keyboard: abi.Ra8App = .{};
-var s_app_slots: [4]?*abi.Ra8App = .{ null, null, null, null };
-var s_app_reg: abi.Ra8AppRegistry = .{};
+var s_app_library: abi.FwApp = .{};
+var s_app_reader: abi.FwApp = .{};
+var s_app_keyboard: abi.FwApp = .{};
+var s_app_slots: [4]?*abi.FwApp = .{ null, null, null, null };
+var s_app_reg: abi.FwAppRegistry = .{};
 
 const k_er_nag_vt: abi.Ra8WidgetVtable = .{ .render = kbd.nagRender };
 
-fn appRender(a: *const abi.Ra8App) callconv(.c) void {
+fn appRender(a: *const abi.FwApp) callconv(.c) void {
     if (a.id == abi.k_er_screen_reading) {
         screens.renderReading();
     } else if (a.id == abi.k_er_screen_keyboard) {
@@ -26,7 +26,7 @@ fn appRender(a: *const abi.Ra8App) callconv(.c) void {
     }
 }
 
-const k_er_app_vt: abi.Ra8AppVtable = .{ .render = appRender };
+const k_er_app_vt: abi.FwAppVtable = .{ .render = appRender };
 
 pub fn appsInit() void {
     s_app_library = .{

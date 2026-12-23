@@ -31,7 +31,7 @@ what keeps the bare-metal default configuration building cleanly.
 ## Blocked on
 
 Two things nothing off-target can supply, so this app cannot be gated by an
-emulator run the way `threadx_netx_tcp_echo` is:
+emulator run the way `rtos_tcpip_tcp_echo` is:
 
 - **A crypto-complete TLS server on the wire.** The in-process peer is a
   plaintext Ethernet/ARP/IPv4/ICMP/TCP stack with no TLS. It can echo TCP bytes,

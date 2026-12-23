@@ -1,6 +1,0 @@
-.{
-    .name = "threadx_usbx_cdc_demo",
-    .description = "ThreadX + USBX CDC ACM echo demo for RA8D2",
-    .uses = .{ "fw_rtos", "usbx" },
-    .threadx_heap = "SDRAM",
-}

@@ -1,0 +1,6 @@
+.{
+    .name = "rtos_tcpip_tcp_echo",
+    .description = "RTOS + TCP/IP echo demo for RA8D2",
+    .uses = .{ "fw_rtos", "netxduo" },
+    .threadx_heap = "SDRAM",
+}

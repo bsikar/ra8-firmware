@@ -3,7 +3,7 @@
 //!
 //! What both cores of cpu1_routed_irq agree on (RA8FW-809): the routed event,
 //! the registers that route it, and the block in shared SRAM (SRAM1 upper
-//! half, the address threadx_cpu1 uses) where CPU1 reports.
+//! half, the address rtos_cpu1 uses) where CPU1 reports.
 
 /// GPT0 counter overflow (GPT0_COUNTER_OVERFLOW) in the RA8D2 event table.
 pub const event: u32 = 0xC1;

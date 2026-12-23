@@ -10,7 +10,7 @@ const k_acmphs_demo_channel: u8 = 0;
 const k_acmphs_demo_ivpsel: u8 = 0;
 const k_acmphs_demo_ivrefsel: u8 = 0;
 
-const Ra8AcmphsCfg = extern struct {
+const AcmphsCfg = extern struct {
     ivpsel: u8,
     ivrefsel: u8,
     edge: u8,
@@ -18,7 +18,7 @@ const Ra8AcmphsCfg = extern struct {
     invert_out: bool,
 };
 
-extern fn ra8_acmphs_channel_init(ch: u8, cfg: *const Ra8AcmphsCfg) callconv(.c) u16;
+extern fn ra8_acmphs_channel_init(ch: u8, cfg: *const AcmphsCfg) callconv(.c) u16;
 
 pub export var g_acmphs_compare_tick: u32 = 0;
 
@@ -35,7 +35,7 @@ fn setup() u16 {
     if (err != core.err.ok) return err;
     err = hal.abi.ra8_acmphs_init();
     if (err != core.err.ok) return err;
-    const cfg: Ra8AcmphsCfg = .{
+    const cfg: AcmphsCfg = .{
         .ivpsel = k_acmphs_demo_ivpsel,
         .ivrefsel = k_acmphs_demo_ivrefsel,
         .edge = k_ra8_acmphs_edge_none,

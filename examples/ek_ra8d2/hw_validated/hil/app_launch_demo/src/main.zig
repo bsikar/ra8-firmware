@@ -27,18 +27,18 @@ const Ra8WidgetEvent = extern struct {
     y: i32 = 0,
 };
 
-const Ra8AppVtable = extern struct {
-    init: ?*const fn (?*Ra8App) callconv(.c) u16 = null,
-    on_enter: ?*const fn (?*Ra8App) callconv(.c) void = null,
-    tick: ?*const fn (?*Ra8App) callconv(.c) void = null,
-    render: ?*const fn (?*const Ra8App) callconv(.c) void = null,
-    on_input: ?*const fn (?*Ra8App, ?*const Ra8WidgetEvent) callconv(.c) bool = null,
-    on_leave: ?*const fn (?*Ra8App) callconv(.c) void = null,
-    deinit: ?*const fn (?*Ra8App) callconv(.c) void = null,
+const FwAppVtable = extern struct {
+    init: ?*const fn (?*FwApp) callconv(.c) u16 = null,
+    on_enter: ?*const fn (?*FwApp) callconv(.c) void = null,
+    tick: ?*const fn (?*FwApp) callconv(.c) void = null,
+    render: ?*const fn (?*const FwApp) callconv(.c) void = null,
+    on_input: ?*const fn (?*FwApp, ?*const Ra8WidgetEvent) callconv(.c) bool = null,
+    on_leave: ?*const fn (?*FwApp) callconv(.c) void = null,
+    deinit: ?*const fn (?*FwApp) callconv(.c) void = null,
 };
 
-const Ra8App = extern struct {
-    vt: ?*const Ra8AppVtable = null,
+const FwApp = extern struct {
+    vt: ?*const FwAppVtable = null,
     ctx: ?*anyopaque = null,
     id: u16 = 0,
     name: ?[*:0]const u8 = null,
@@ -46,15 +46,15 @@ const Ra8App = extern struct {
     initialized: bool = false,
 };
 
-const Ra8AppRegistry = extern struct {
-    apps: ?[*]?*Ra8App = null,
+const FwAppRegistry = extern struct {
+    apps: ?[*]?*FwApp = null,
     cap: u16 = 0,
     count: u16 = 0,
     active: i16 = -1,
 };
 
-const Ra8AppNav = extern struct {
-    reg: ?*Ra8AppRegistry = null,
+const FwAppNav = extern struct {
+    reg: ?*FwAppRegistry = null,
     stack: ?[*]u16 = null,
     cap: u16 = 0,
     depth: u16 = 0,
@@ -70,55 +70,55 @@ const AppLaunchCtx = struct {
 
 comptime {
     if (@sizeOf(Ra8WidgetEvent) != 12 or @offsetOf(Ra8WidgetEvent, "button_id") != 2 or @offsetOf(Ra8WidgetEvent, "y") != 8) @compileError("Ra8WidgetEvent");
-    if (@sizeOf(Ra8AppVtable) != 28) @compileError("Ra8AppVtable");
-    if (@sizeOf(Ra8App) != 20 or @offsetOf(Ra8App, "id") != 8 or @offsetOf(Ra8App, "name") != 12 or @offsetOf(Ra8App, "removable") != 16 or @offsetOf(Ra8App, "initialized") != 17) @compileError("Ra8App");
-    if (@sizeOf(Ra8AppRegistry) != 12) @compileError("Ra8AppRegistry");
-    if (@sizeOf(Ra8AppNav) != 12) @compileError("Ra8AppNav");
+    if (@sizeOf(FwAppVtable) != 28) @compileError("FwAppVtable");
+    if (@sizeOf(FwApp) != 20 or @offsetOf(FwApp, "id") != 8 or @offsetOf(FwApp, "name") != 12 or @offsetOf(FwApp, "removable") != 16 or @offsetOf(FwApp, "initialized") != 17) @compileError("FwApp");
+    if (@sizeOf(FwAppRegistry) != 12) @compileError("FwAppRegistry");
+    if (@sizeOf(FwAppNav) != 12) @compileError("FwAppNav");
 }
 
-var s_reg = Ra8AppRegistry{};
-var s_slots: [k_app_reg_cap]?*Ra8App = @splat(null);
+var s_reg = FwAppRegistry{};
+var s_slots: [k_app_reg_cap]?*FwApp = @splat(null);
 var s_nav_stack: [k_app_nav_cap]u16 = @splat(0);
-var s_nav = Ra8AppNav{};
+var s_nav = FwAppNav{};
 var s_reader_ctx = AppLaunchCtx{ .name = "reader" };
-var s_reader_app = Ra8App{};
+var s_reader_app = FwApp{};
 var s_settings_ctx = AppLaunchCtx{ .name = "settings" };
-var s_settings_app = Ra8App{};
+var s_settings_app = FwApp{};
 
-extern fn fw_app_registry_init(reg: ?*Ra8AppRegistry, storage: ?[*]?*Ra8App, cap: u16) callconv(.c) u16;
-extern fn fw_app_register(reg: ?*Ra8AppRegistry, app: ?*Ra8App) callconv(.c) u16;
-extern fn fw_app_active(reg: ?*const Ra8AppRegistry, out_app: ?*?*Ra8App) callconv(.c) u16;
-extern fn fw_app_route_input(reg: ?*Ra8AppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
-extern fn fw_app_render(reg: ?*Ra8AppRegistry) callconv(.c) u16;
-extern fn fw_app_count(reg: ?*const Ra8AppRegistry, out_count: ?*u16) callconv(.c) u16;
-extern fn fw_app_nav_init(nav: ?*Ra8AppNav, reg: ?*Ra8AppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
-extern fn fw_app_nav_go(nav: ?*Ra8AppNav, id: u16) callconv(.c) u16;
-extern fn fw_app_nav_back(nav: ?*Ra8AppNav, out_popped: ?*bool) callconv(.c) u16;
-extern fn fw_app_nav_depth(nav: ?*const Ra8AppNav, out_depth: ?*u16) callconv(.c) u16;
+extern fn fw_app_registry_init(reg: ?*FwAppRegistry, storage: ?[*]?*FwApp, cap: u16) callconv(.c) u16;
+extern fn fw_app_register(reg: ?*FwAppRegistry, app: ?*FwApp) callconv(.c) u16;
+extern fn fw_app_active(reg: ?*const FwAppRegistry, out_app: ?*?*FwApp) callconv(.c) u16;
+extern fn fw_app_route_input(reg: ?*FwAppRegistry, ev: ?*const Ra8WidgetEvent, out_handled: ?*bool) callconv(.c) u16;
+extern fn fw_app_render(reg: ?*FwAppRegistry) callconv(.c) u16;
+extern fn fw_app_count(reg: ?*const FwAppRegistry, out_count: ?*u16) callconv(.c) u16;
+extern fn fw_app_nav_init(nav: ?*FwAppNav, reg: ?*FwAppRegistry, storage: ?[*]u16, cap: u16) callconv(.c) u16;
+extern fn fw_app_nav_go(nav: ?*FwAppNav, id: u16) callconv(.c) u16;
+extern fn fw_app_nav_back(nav: ?*FwAppNav, out_popped: ?*bool) callconv(.c) u16;
+extern fn fw_app_nav_depth(nav: ?*const FwAppNav, out_depth: ?*u16) callconv(.c) u16;
 
-fn ctxFrom(a: ?*const Ra8App) *AppLaunchCtx {
+fn ctxFrom(a: ?*const FwApp) *AppLaunchCtx {
     return @ptrCast(@alignCast(a.?.ctx.?));
 }
 
-fn stubOnEnter(a: ?*Ra8App) callconv(.c) void {
+fn stubOnEnter(a: ?*FwApp) callconv(.c) void {
     const c = ctxFrom(a);
     c.enters +%= 1;
     core.log.emitInfo(c.name, "on_enter");
 }
 
-fn stubOnLeave(a: ?*Ra8App) callconv(.c) void {
+fn stubOnLeave(a: ?*FwApp) callconv(.c) void {
     const c = ctxFrom(a);
     c.leaves +%= 1;
     core.log.emitInfo(c.name, "on_leave");
 }
 
-fn stubRender(a: ?*const Ra8App) callconv(.c) void {
+fn stubRender(a: ?*const FwApp) callconv(.c) void {
     const c = ctxFrom(a);
     c.renders +%= 1;
     core.log.emitInfo(c.name, "render");
 }
 
-fn stubOnInput(a: ?*Ra8App, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
+fn stubOnInput(a: ?*FwApp, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
     const c = ctxFrom(a);
     c.inputs +%= 1;
     const ev = ev_opt orelse return false;
@@ -129,7 +129,7 @@ fn stubOnInput(a: ?*Ra8App, ev_opt: ?*const Ra8WidgetEvent) callconv(.c) bool {
     return true;
 }
 
-const k_app_stub_vt = Ra8AppVtable{
+const k_app_stub_vt = FwAppVtable{
     .init = null,
     .on_enter = stubOnEnter,
     .tick = null,
@@ -211,7 +211,7 @@ fn selfcheck() bool {
     if (!enterReader()) return false;
     if (!routeBack()) return false;
     if (k_ship_settings and !switchAndBack()) return false;
-    var act: ?*Ra8App = null;
+    var act: ?*FwApp = null;
     if (fw_app_active(&s_reg, &act) != k_ra8_ok) return false;
     const active = act orelse return false;
     return active.id == k_app_id_reader;

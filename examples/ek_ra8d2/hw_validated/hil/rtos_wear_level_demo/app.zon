@@ -1,0 +1,7 @@
+.{
+    .name = "rtos_wear_level_demo",
+    .description = "RTOS + OSPI wear-levelling demo for RA8D2",
+    .uses = .{ "fw_rtos", "levelx" },
+    .threadx_heap = "SDRAM",
+    .no_nsc = true,
+}
