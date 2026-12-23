@@ -45,27 +45,7 @@ artifact, and only earns an entry here).
 | `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 | `RAD1` | Offline compressed prefix-trie dictionary (EN/JA) | `libs/fw_reader` | `libs/fw_reader/src/dict_builder.zig` | [`READER_FORMATS.md`](../READER_FORMATS.md) |
 
-Each has its own page in this section; they are also listed in the navigation
-sidebar under "Binary format specifications".
-
-### Suggested reading order
-
-They are not independent, and reading them in dependency order costs less
-effort than the alphabetical sidebar suggests:
-
-1. [`JOF.md`](JOF.md) -- the fullest treatment, and the one that
-   establishes the vocabulary (index, seek, working set, edge clamp) the others
-   reuse.
-2. [`RBKC.md`](RBKC.md) -- the same seekability problem for a flat blob;
-   introduces the two-layer container idea and the front-loaded table.
-3. [`ROT1.md`](ROT1.md) -- the shift from "do not crash on bad input" to
-   "do not run unauthorised code".
-4. [`NSR1.md`](NSR1.md) -- eight bytes that make ROT1 usable at the
-   TrustZone boundary.
-5. [`NPU1.md`](NPU1.md) -- the same host-does-the-work philosophy applied
-   to a neural network.
-6. [`TMNT.md`](TMNT.md) -- NMT weights, SentencePiece tables, and lexical
-   shortlists backed by the same host-side compilation model.
+Suggested dependency reading order: `JOF` (shared vocabulary: index, seek, working set, edge clamp) -> `RBKC` (flat-blob chunking) -> `ROT1` (authenticated images) -> `NSR1` (TrustZone boundary) -> `NPU1` -> `TMNT` (host-compiled ML payloads).
 
 ### Internal markers -- no separate specification
 

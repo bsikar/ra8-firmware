@@ -43,7 +43,6 @@ world rules live in [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md).
 Pure-Zig package coupling maps under `docs/diagrams/`:
 
 - [System map](../docs/diagrams/system_map.svg) -- dual-core RA8D2, TrustZone S/NS split, loadable modules, ESP32-C6 link, and `apps/` categories.
-- [Repository architecture](../docs/diagrams/repo_architecture.svg) -- layered pure-Zig workspace map (`fw_*` -> `if*` -> `ra8_*` -> `apps/` & `examples/`).
 - [RTOS modules](../docs/diagrams/rtos_modules.svg) -- `.ra8app` Ed25519 verify, capability grant, W^X MPU arena, `SVC` syscall gate, and IPC queues.
 - [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io`, `libs/if` seams, `fw_fs`, and storage/bus adapters.
 - [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB, PDF, and comics through compiled containers and codecs.
