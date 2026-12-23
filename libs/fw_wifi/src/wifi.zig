@@ -246,7 +246,7 @@ pub export fn fw_wifi_wait_ip(wifi: ?*Wifi, out: ?*Lease) callconv(.c) u16 {
     return implementation.err_ok;
 }
 
-pub export fn fw_wifi_get_ip(wifi: ?*const Wifi, out: ?*Lease) callconv(.c) u16 {
+pub fn fw_wifi_get_ip(wifi: ?*const Wifi, out: ?*Lease) callconv(.c) u16 {
     const handle = wifi orelse return nullPtr("wifi");
     const sink = out orelse return nullPtr("out");
     if (!handle.open) return implementation.err_not_initialized;

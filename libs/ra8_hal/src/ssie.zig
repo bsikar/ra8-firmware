@@ -47,11 +47,6 @@ const Hw = struct {
     }
 };
 
-export fn priv_ra8_ssie_internal_regs(channel: u8) ?*volatile anyopaque {
-    if (channel >= ssie.channel_count) return null;
-    return @ptrFromInt(ssie.regAddr(channel, 0));
-}
-
 export fn ra8_ssie_init(channel: u8, cfg: ?*const ssie.Cfg) u16 {
     return ssie.init(Hw{}, &g_ssie_runtime, channel, cfg);
 }

@@ -92,7 +92,7 @@ fn spawnRxWorker(ip: ?*nt.NxIp, iface: ?*nt.NxInterface) void {
     }
 }
 
-pub export fn nx_ether_driver_netif_set_mac(mac: ?[*]const u8) callconv(.c) void {
+pub fn nx_ether_driver_netif_set_mac(mac: ?[*]const u8) callconv(.c) void {
     const src = mac orelse return;
     @memcpy(&s_local_mac, src[0..common.mac_len]);
     s_local_mac_user_set = 1;
@@ -190,7 +190,7 @@ fn handleGetStatus(req: *nt.NxIpDriver) void {
     req.nx_ip_driver_status = nt.NX_SUCCESS;
 }
 
-pub export fn nx_ether_driver_netif_bind(
+pub fn nx_ether_driver_netif_bind(
     netif: ?*const ra8_io.Netif,
     ops: ?*const nt.NxNetifBackendOps,
 ) callconv(.c) u16 {
@@ -201,7 +201,7 @@ pub export fn nx_ether_driver_netif_bind(
     return fw_core.err.k_ra8_ok;
 }
 
-pub export fn nx_ether_driver_netif(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
+pub fn nx_ether_driver_netif(driver_req: ?*nt.NxIpDriver) callconv(.c) void {
     const req = driver_req orelse return;
     switch (req.nx_ip_driver_command) {
         nt.NX_LINK_INITIALIZE => handleInit(req),

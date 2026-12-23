@@ -11,7 +11,11 @@ const s = @import("internal/ssie_stream.zig");
 const tag = "SSIE";
 
 extern var g_ssie_runtime: [s.channel_count]s.Runtime;
-extern fn priv_ra8_ssie_internal_regs(channel: u8) ?*volatile anyopaque;
+const ssie_mod = @import("internal/ssie.zig");
+fn priv_ra8_ssie_internal_regs(channel: u8) ?*volatile anyopaque {
+    if (channel >= ssie_mod.channel_count) return null;
+    return @ptrFromInt(ssie_mod.regAddr(channel, 0));
+}
 extern fn ra8_dmac_start(channel: u8, cfg: *const s.DmacConfig) u16;
 extern fn ra8_dmac_stop(channel: u8) u16;
 

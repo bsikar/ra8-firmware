@@ -190,7 +190,7 @@ const vtable: Vtable = .{
 };
 
 /// Return the one immutable vtable shared by every container panel.
-pub export fn fw_widget_panel_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_panel_vtable() callconv(.c) *const Vtable {
     return &vtable;
 }
 

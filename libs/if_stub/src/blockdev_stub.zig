@@ -66,11 +66,11 @@ pub fn device() bd.Device {
     return .{ .iface = &iface, .ctx = null };
 }
 
-pub export fn fw_blockdev_stub_iface() callconv(.c) *const bd.Iface {
+pub fn fw_blockdev_stub_iface() callconv(.c) *const bd.Iface {
     return &iface;
 }
 
-pub export fn fw_blockdev_stub_bind(out: ?*bd.Device) callconv(.c) u16 {
+pub fn fw_blockdev_stub_bind(out: ?*bd.Device) callconv(.c) u16 {
     const slot = out orelse return err_invalid_arg;
     slot.* = device();
     return bd.err_ok;

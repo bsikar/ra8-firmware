@@ -114,15 +114,7 @@ fn pollEntryMask(write_val: u16, mask: u16, expect_set: bool) u16 {
     return common.k_ra8_err_hw_timeout;
 }
 
-export fn priv_ra8_flash_internal_wait_buffer_ready_call(limit: u32) u16 {
-    return pollWaitBufferReady(limit);
-}
-
-export fn priv_ra8_flash_internal_wait_commit_done_call(limit: u32) u16 {
-    return pollWaitCommitDone(limit);
-}
-
-export fn priv_ra8_flash_internal_wait_mrdy(limit: u32) u16 {
+fn priv_ra8_flash_internal_wait_mrdy(limit: u32) u16 {
     const reg = mramReg32(flash.off_mstatr);
     var i: u32 = 0;
     while (i < limit) : (i += 1) {
@@ -153,10 +145,6 @@ export fn priv_ra8_flash_internal_maci_cmd16(half: u16) void {
             maci_cmd16_len += 1;
         }
     }
-}
-
-export fn priv_ra8_flash_internal_window_allows_pure(addr: usize, len: u32, win_low: usize, win_high: usize) bool {
-    return flash.windowAllows(addr, len, win_low, win_high);
 }
 
 export fn priv_ra8_flash_internal_window_allows(addr: usize, len: u32) bool {

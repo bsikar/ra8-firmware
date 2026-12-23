@@ -9,13 +9,14 @@ const hc = @import("internal/usb_host_ctrl.zig");
 
 const tag = "USB";
 
-extern fn priv_pick(speed: u8) ?*volatile anyopaque;
-extern fn priv_is_hs(reg: ?*const volatile anyopaque) bool;
-extern fn priv_dcp_pid(reg: *volatile anyopaque, pid: u16) void;
-extern fn priv_select_cfifo(reg: *volatile anyopaque, pipe_num: u16, is_in_dir: bool) void;
-extern fn priv_wait_frdy(reg: *volatile anyopaque) u16;
-extern fn priv_fifo_read(reg: *volatile anyopaque, data: [*]u8, len: u16) void;
-extern fn priv_dcp_push_chunk(reg: *volatile anyopaque, p: ?[*]const u8, n: u16) u16;
+const usb_core = @import("usb_core.zig");
+const priv_pick = usb_core.priv_pick;
+const priv_is_hs = usb_core.priv_is_hs;
+const priv_dcp_pid = usb_core.priv_dcp_pid;
+const priv_select_cfifo = usb_core.priv_select_cfifo;
+const priv_wait_frdy = usb_core.priv_wait_frdy;
+const priv_fifo_read = usb_core.priv_fifo_read;
+const priv_dcp_push_chunk = usb_core.priv_dcp_push_chunk;
 
 var s_host_ctrl_stage: u8 = 0;
 
@@ -71,10 +72,6 @@ const Ops = struct {
 
 export fn ra8_usb_host_ctrl_stage() u8 {
     return @as(*const volatile u8, @ptrCast(&s_host_ctrl_stage)).*;
-}
-
-export fn priv_host_program_devadd(reg: *volatile anyopaque, dev_addr: u8) void {
-    hc.programDevadd(Reg{ .ptr = reg }, dev_addr);
 }
 
 export fn ra8_usb_dcp_out_arm(speed: u8) u16 {

@@ -12,7 +12,7 @@ const q = r.q;
 const tag = "ETHGWC";
 
 extern fn ra8_eth_gwca_rx_frame(chain: ?[*]volatile q.Desc, ring_depth: u32, head_idx: ?*u32, out_frame: ?[*]u8, out_capacity: u32, slot_bytes: u32, out_len: ?*u32) u16;
-extern fn ra8_eth_gwca_reload_queue(queue_index: u32) u16;
+const ra8_eth_gwca_reload_queue = @import("eth_gwca_queue.zig").ra8_eth_gwca_reload_queue;
 
 const Hw = struct {
     pub fn rxFrame(_: Hw, chain: ?[*]volatile q.Desc, depth: u32, head: *u32, out: ?[*]u8, cap: u32, slot_bytes: u32, out_len: ?*u32) u16 {

@@ -362,7 +362,7 @@ pub export fn nx_ip_address_get(ip_opt: ?*nt.NxIp, ip_out_opt: ?*usize, mask_out
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: usize) callconv(.c) u32 {
+pub fn nx_ip_gateway_address_set(ip_opt: ?*nt.NxIp, gw: usize) callconv(.c) u32 {
     const idx = findIpSlot(ip_opt) orelse return nt.NX_PTR_ERROR;
     const slot = &s_ip_slots[idx];
     slot.lock();
@@ -384,7 +384,7 @@ pub export fn nx_ip_gateway_address_get(ip_opt: ?*nt.NxIp, gw_out_opt: ?*usize) 
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_ip_interface_physical_address_set(
+pub fn nx_ip_interface_physical_address_set(
     ip_opt: ?*nt.NxIp,
     iface_idx: u32,
     msw: usize,
@@ -439,7 +439,7 @@ pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual
 /// `ipv4.zig` intentionally rejects fragmented IPv4 packets safely without a
 /// reassembly engine, while full 1500-byte Ethernet MTU / 1460-byte TCP MSS
 /// matches the wire driver.
-pub export fn nx_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
+pub fn nx_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return if (findIpSlot(ip_opt) != null) nt.NX_SUCCESS else nt.NX_PTR_ERROR;
 }
 pub export fn _nxe_ip_fragment_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
@@ -470,7 +470,7 @@ pub export fn nx_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     s_ip_slots[idx].udp_enabled = true;
     return nt.NX_SUCCESS;
 }
-pub export fn _nxe_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
+pub fn _nxe_udp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_udp_enable(ip_opt);
 }
 
@@ -483,7 +483,7 @@ pub export fn _nxe_tcp_enable(ip_opt: ?*nt.NxIp) callconv(.c) u32 {
     return nx_tcp_enable(ip_opt);
 }
 
-pub export fn nx_icmp_ping(
+pub fn nx_icmp_ping(
     ip_opt: ?*nt.NxIp,
     ip_address: usize,
     data_opt: ?[*]const u8,
@@ -556,7 +556,7 @@ pub export fn nx_dhcp_start(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_dhcp_stop(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
+pub fn nx_dhcp_stop(dhcp_opt: ?*nt.NxDhcp) callconv(.c) u32 {
     const di = findDhcpSlot(dhcp_opt) orelse return nt.NX_PTR_ERROR;
     const ds = &s_dhcp_slots[di];
     const slot = &s_ip_slots[ds.ip_slot_idx];

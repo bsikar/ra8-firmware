@@ -43,16 +43,37 @@ pub extern fn ra8_etha_enter_stop(port: u8) callconv(.c) u16;
 pub extern fn ra8_etha_exit_stop(port: u8) callconv(.c) u16;
 pub extern fn ra8_etha_reset(port: u8) callconv(.c) u16;
 pub extern fn ra8_etha_set_mode(port: u8, mode: u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_queue_arb(port: u8, tc: u8, arb: u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_queue_depth(port: u8, tc: u8, depth: u16) callconv(.c) u16;
-pub extern fn ra8_etha_get_queue_level(port: u8, tc: u8, cur_level: ?*u16, peak: ?*u16) callconv(.c) u16;
-pub extern fn ra8_etha_set_preemption(port: u8, preempt: u8, cut_thru: u8, afs: u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_max_frame_size(port: u8, tc: u8, max_bytes: u16) callconv(.c) u16;
-pub extern fn ra8_etha_set_ipv_remap(port: u8, map: ?*const [tc_count]u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_vlan_mode(port: u8, vim: u8, vem: u8) callconv(.c) u16;
-pub extern fn ra8_etha_set_vlan_tag(port: u8, c_tag: ?*const VlanTag, s_tag: ?*const VlanTag) callconv(.c) u16;
-pub extern fn ra8_etha_set_rx_tag_filter(port: u8, mask: u32) callconv(.c) u16;
-pub extern fn ra8_etha_configure_cut_through(port: u8, qd: u16, dqd: u8) callconv(.c) u16;
+const cfg_unit = @import("../etha_cfg.zig");
+pub fn ra8_etha_set_queue_arb(port: u8, tc: u8, arb: u8) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_queue_arb(port, tc, arb);
+}
+pub fn ra8_etha_set_queue_depth(port: u8, tc: u8, depth: u16) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_queue_depth(port, tc, depth);
+}
+pub fn ra8_etha_get_queue_level(port: u8, tc: u8, cur_level: ?*u16, peak: ?*u16) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_get_queue_level(port, tc, cur_level, peak);
+}
+pub fn ra8_etha_set_preemption(port: u8, preempt: u8, cut_thru: u8, afs: u8) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_preemption(port, preempt, cut_thru, afs);
+}
+pub fn ra8_etha_set_max_frame_size(port: u8, tc: u8, max_bytes: u16) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_max_frame_size(port, tc, max_bytes);
+}
+pub fn ra8_etha_set_ipv_remap(port: u8, map: ?*const [tc_count]u8) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_ipv_remap(port, map);
+}
+pub fn ra8_etha_set_vlan_mode(port: u8, vim: u8, vem: u8) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_vlan_mode(port, vim, vem);
+}
+pub fn ra8_etha_set_vlan_tag(port: u8, c_tag: ?*const VlanTag, s_tag: ?*const VlanTag) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_vlan_tag(port, c_tag, s_tag);
+}
+pub fn ra8_etha_set_rx_tag_filter(port: u8, mask: u32) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_set_rx_tag_filter(port, mask);
+}
+pub fn ra8_etha_configure_cut_through(port: u8, qd: u16, dqd: u8) callconv(.c) u16 {
+    return cfg_unit.ra8_etha_configure_cut_through(port, qd, dqd);
+}
 pub extern fn ra8_etha_configure_cbs(port: u8, tc: u8, enable: u8, param: ?*const CbsParam) callconv(.c) u16;
 pub extern fn ra8_etha_get_cbs_state(port: u8, tc: u8, enabled: ?*u8, gate_open: ?*u8, oper_param: ?*CbsParam) callconv(.c) u16;
 pub extern fn ra8_etha_set_tas_schedule(port: u8, queues: ?*const TasQueues, initial_gate_states: u8, cycle_time_ns: u32, start_time: u64) callconv(.c) u16;

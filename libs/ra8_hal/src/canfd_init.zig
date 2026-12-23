@@ -19,8 +19,9 @@ const off_ckcr: usize = 0x076;
 const chmdc_reset: u32 = 1;
 
 extern fn ra8_mstp_enable(id: u16) u16;
-extern fn priv_ra8_canfd_internal_open_channel(reg: *volatile anyopaque) u16;
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
+const canfd_mode = @import("canfd_mode.zig");
+const priv_ra8_canfd_internal_open_channel = canfd_mode.priv_ra8_canfd_internal_open_channel;
+const priv_ra8_canfd_internal_set_channel_mode = canfd_mode.priv_ra8_canfd_internal_set_channel_mode;
 
 const hosted = builtin.os.tag != .freestanding;
 const seam = struct {

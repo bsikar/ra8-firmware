@@ -15,10 +15,11 @@ var s_state: ceu.State = .{};
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 extern fn ra8_dmac_start(channel: u8, cfg: *const dma.Config) u16;
-extern fn priv_ra8_ceu_min_stride_bytes(cfg: *const ceu_regs.Config) u32;
-extern fn priv_ra8_ceu_program_format(cfg: *const ceu_regs.Config) void;
-extern fn priv_ra8_ceu_program_geometry(cfg: *const ceu_regs.Config) void;
-extern fn priv_ra8_ceu_program_destination(cfg: *const ceu_regs.Config) void;
+const ceu_init_regs = @import("ceu_init_regs.zig");
+const priv_ra8_ceu_min_stride_bytes = ceu_init_regs.priv_ra8_ceu_min_stride_bytes;
+const priv_ra8_ceu_program_format = ceu_init_regs.priv_ra8_ceu_program_format;
+const priv_ra8_ceu_program_geometry = ceu_init_regs.priv_ra8_ceu_program_geometry;
+const priv_ra8_ceu_program_destination = ceu_init_regs.priv_ra8_ceu_program_destination;
 
 const Hw = struct {
     pub fn read32(_: Hw, off: usize) u32 {

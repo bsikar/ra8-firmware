@@ -100,7 +100,7 @@ pub export fn fw_ui_nav_pop(nav: ?*Nav, out_screen: ?*u16) callconv(.c) u16 {
 }
 
 /// Replace the top screen in place.
-pub export fn fw_ui_nav_replace(nav: ?*Nav, screen: u16) callconv(.c) u16 {
+pub fn fw_ui_nav_replace(nav: ?*Nav, screen: u16) callconv(.c) u16 {
     const stack = nav orelse return rejectNull("nav must not be nullptr");
     implementation.navReplace(stack, screen) catch return @backingInt(UiError.invalid_state);
     return @backingInt(UiError.ok);
@@ -115,14 +115,14 @@ pub export fn fw_ui_nav_top(nav: ?*const Nav, out_screen: ?*u16) callconv(.c) u1
 }
 
 /// Initialise a pager over `total` pages at page 0.
-pub export fn fw_ui_pager_init(p: ?*Pager, total: u16) callconv(.c) u16 {
+pub fn fw_ui_pager_init(p: ?*Pager, total: u16) callconv(.c) u16 {
     const pager = p orelse return rejectNull("p must not be nullptr");
     implementation.pagerInit(pager, total) catch return @backingInt(UiError.invalid_arg);
     return @backingInt(UiError.ok);
 }
 
 /// Advance to the next page, clamping at the last.
-pub export fn fw_ui_pager_next(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16 {
+pub fn fw_ui_pager_next(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16 {
     const pager = p orelse return rejectNull("p must not be nullptr");
     const changed = out_changed orelse return rejectNull("out_changed must not be nullptr");
     changed.* = implementation.pagerNext(pager);
@@ -130,7 +130,7 @@ pub export fn fw_ui_pager_next(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16
 }
 
 /// Step to the previous page, clamping at page 0.
-pub export fn fw_ui_pager_prev(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16 {
+pub fn fw_ui_pager_prev(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16 {
     const pager = p orelse return rejectNull("p must not be nullptr");
     const changed = out_changed orelse return rejectNull("out_changed must not be nullptr");
     changed.* = implementation.pagerPrev(pager);
@@ -138,7 +138,7 @@ pub export fn fw_ui_pager_prev(p: ?*Pager, out_changed: ?*bool) callconv(.c) u16
 }
 
 /// Jump to an absolute page, clamping into `[0, total-1]`.
-pub export fn fw_ui_pager_goto(p: ?*Pager, page: u16, out_changed: ?*bool) callconv(.c) u16 {
+pub fn fw_ui_pager_goto(p: ?*Pager, page: u16, out_changed: ?*bool) callconv(.c) u16 {
     const pager = p orelse return rejectNull("p must not be nullptr");
     const changed = out_changed orelse return rejectNull("out_changed must not be nullptr");
     changed.* = implementation.pagerGoto(pager, page);

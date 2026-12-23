@@ -55,14 +55,28 @@ pub extern fn ra8_bkup_write_word(word_index: u8, value: u32) callconv(.c) u16;
 pub extern fn ra8_bkup_read_byte(index: u16, out: ?*u8) callconv(.c) u16;
 pub extern fn ra8_bkup_write_byte(index: u16, value: u8) callconv(.c) u16;
 pub extern fn ra8_bkup_zero_all() callconv(.c) u16;
-pub extern fn ra8_bkup_tamper_init(cfg: ?*const TamperConfig) callconv(.c) u16;
-pub extern fn ra8_bkup_tamper_disable() callconv(.c) u16;
-pub extern fn ra8_bkup_read_input(channel: u8, high_out: ?*bool) callconv(.c) u16;
-pub extern fn ra8_bkup_set_input_enable(channel: u8, enable: bool) callconv(.c) u16;
+const tamper_unit = @import("../bkup_tamper.zig");
+pub fn ra8_bkup_tamper_init(cfg: ?*const TamperConfig) callconv(.c) u16 {
+    return tamper_unit.ra8_bkup_tamper_init(cfg);
+}
+pub fn ra8_bkup_tamper_disable() callconv(.c) u16 {
+    return tamper_unit.ra8_bkup_tamper_disable();
+}
+pub fn ra8_bkup_read_input(channel: u8, high_out: ?*bool) callconv(.c) u16 {
+    return tamper_unit.ra8_bkup_read_input(channel, high_out);
+}
+pub fn ra8_bkup_set_input_enable(channel: u8, enable: bool) callconv(.c) u16 {
+    return tamper_unit.ra8_bkup_set_input_enable(channel, enable);
+}
 pub extern fn ra8_bkup_set_voltage_monitor(enable: bool) callconv(.c) u16;
 pub extern fn ra8_bkup_get_voltage_monitor_enabled(enabled_out: ?*bool) callconv(.c) u16;
-pub extern fn ra8_bkup_security_apply(cfg: ?*const SecurityConfig) callconv(.c) u16;
-pub extern fn ra8_bkup_security_get(cfg: ?*SecurityConfig) callconv(.c) u16;
+const sec_unit = @import("../bkup_security.zig");
+pub fn ra8_bkup_security_apply(cfg: ?*const SecurityConfig) callconv(.c) u16 {
+    return sec_unit.ra8_bkup_security_apply(cfg);
+}
+pub fn ra8_bkup_security_get(cfg: ?*SecurityConfig) callconv(.c) u16 {
+    return sec_unit.ra8_bkup_security_get(cfg);
+}
 pub extern fn ra8_bkup_attach_handler(func: ?EventFn, ctx: ?*anyopaque) callconv(.c) u16;
 pub extern fn ra8_bkup_isr_handle() callconv(.c) u16;
 pub extern fn ra8_bkup_dispatch(tamper_flags: u8) callconv(.c) void;

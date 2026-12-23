@@ -92,12 +92,12 @@ fn onToggleInput(w: *Widget, event: *const Event) callconv(.c) bool {
 const toggle_vtable: Vtable = .{ .measure = null, .render = renderToggle, .on_input = onToggleInput };
 
 /// Return the shared vtable backing every checkbox toggle.
-pub export fn fw_widget_toggle_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_toggle_vtable() callconv(.c) *const Vtable {
     return &toggle_vtable;
 }
 
 /// Bind a widget instance to a caller-owned checkbox toggle descriptor.
-pub export fn fw_widget_toggle_init(w: ?*Widget, toggle: ?*Toggle) callconv(.c) u16 {
+pub fn fw_widget_toggle_init(w: ?*Widget, toggle: ?*Toggle) callconv(.c) u16 {
     const widget = w orelse return types.refuseNull("fw_widget_toggle", "w must not be nullptr");
     const descriptor = toggle orelse return types.refuseNull("fw_widget_toggle", "toggle must not be nullptr");
     widget.vt = fw_widget_toggle_vtable();

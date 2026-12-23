@@ -35,11 +35,11 @@ pub fn stream() st.Stream {
     return .{ .iface = &iface, .ctx = null };
 }
 
-pub export fn fw_stream_stub_iface() callconv(.c) *const st.Iface {
+pub fn fw_stream_stub_iface() callconv(.c) *const st.Iface {
     return &iface;
 }
 
-pub export fn fw_stream_stub_bind(out: ?*st.Stream) callconv(.c) u16 {
+pub fn fw_stream_stub_bind(out: ?*st.Stream) callconv(.c) u16 {
     const slot = out orelse return err_invalid_arg;
     slot.* = stream();
     return st.err_ok;

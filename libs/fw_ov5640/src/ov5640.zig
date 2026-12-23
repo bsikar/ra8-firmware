@@ -243,7 +243,7 @@ fn readJpegStatus(device: *Device, raw: *core.JpegStatusRaw) u16 {
 }
 
 /// `fw_ov5640_init`: bind a transport without touching the sensor.
-pub export fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
+pub fn fw_ov5640_init(dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
     if (rejectNull(dev, "init") != 0) return @backingInt(Ov5640Error.null_ptr);
     if (rejectNull(bus, "init") != 0) return @backingInt(Ov5640Error.null_ptr);
     const device = dev.?;
@@ -338,7 +338,7 @@ pub export fn fw_ov5640_configure(dev: ?*Device, mode: u8) callconv(.c) u16 {
 }
 
 /// `fw_ov5640_set_jpeg_quantization_scale`: program CTRL07 bits [5:0].
-pub export fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) callconv(.c) u16 {
+pub fn fw_ov5640_set_jpeg_quantization_scale(dev: ?*Device, quant_scale: u8) callconv(.c) u16 {
     if (rejectNull(dev, "jpeg_quality") != 0) return @backingInt(Ov5640Error.null_ptr);
     const device = dev.?;
     if (!device.initialized) {

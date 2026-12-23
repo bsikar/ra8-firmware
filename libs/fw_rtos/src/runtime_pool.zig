@@ -119,7 +119,7 @@ pub export fn _tx_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _txe_byte_pool_delete(pool_opt: ?*TxBytePool) callconv(.c) UINT {
     return _tx_byte_pool_delete(pool_opt);
 }
 
@@ -243,7 +243,7 @@ pub export fn _tx_byte_pool_info_get(
     return TX_SUCCESS;
 }
 
-pub export fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) callconv(.c) UINT {
+pub fn _tx_byte_pool_prioritize(pool_opt: ?*TxBytePool) callconv(.c) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     return if (bytePoolValid(bp)) TX_SUCCESS else TX_POOL_ERROR;
 }
@@ -263,7 +263,7 @@ fn blockPoolValid(bp: *TxBlockPool) bool {
     return bp.tx_block_pool_id == TX_BLOCK_POOL_ID and bp.ra8_magic == RA8_MAGIC;
 }
 
-pub export fn _tx_block_pool_create(
+pub fn _tx_block_pool_create(
     pool_opt: ?*TxBlockPool,
     name_ptr: ?[*:0]u8,
     block_size: ULONG,
@@ -313,7 +313,7 @@ pub export fn _tx_block_pool_create(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_block_pool_create(
+pub fn _txe_block_pool_create(
     pool_opt: ?*TxBlockPool,
     name_ptr: ?[*:0]u8,
     block_size: ULONG,
@@ -325,7 +325,7 @@ pub export fn _txe_block_pool_create(
     return _tx_block_pool_create(pool_opt, name_ptr, block_size, pool_start, pool_size);
 }
 
-pub export fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
+pub fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
     const bp = pool_opt orelse return TX_POOL_ERROR;
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -337,11 +337,11 @@ pub export fn _tx_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
+pub fn _txe_block_pool_delete(pool_opt: ?*TxBlockPool) callconv(.c) UINT {
     return _tx_block_pool_delete(pool_opt);
 }
 
-pub export fn _tx_block_allocate(
+pub fn _tx_block_allocate(
     pool_opt: ?*TxBlockPool,
     block_opt: ?*?*anyopaque,
     wait_option: ULONG,
@@ -366,7 +366,7 @@ pub export fn _tx_block_allocate(
     return TX_SUCCESS;
 }
 
-pub export fn _txe_block_allocate(
+pub fn _txe_block_allocate(
     pool_opt: ?*TxBlockPool,
     block_opt: ?*?*anyopaque,
     wait_option: ULONG,
@@ -374,7 +374,7 @@ pub export fn _txe_block_allocate(
     return _tx_block_allocate(pool_opt, block_opt, wait_option);
 }
 
-pub export fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
     const ptr = block_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(BlockHdr)) return TX_PTR_ERROR;
@@ -402,11 +402,11 @@ pub export fn _tx_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
     return TX_SUCCESS;
 }
 
-pub export fn _txe_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
+pub fn _txe_block_release(block_opt: ?*anyopaque) callconv(.c) UINT {
     return _tx_block_release(block_opt);
 }
 
-pub export fn _tx_block_pool_info_get(
+pub fn _tx_block_pool_info_get(
     pool_opt: ?*TxBlockPool,
     name: ?*?[*:0]u8,
     available_blocks: ?*ULONG,

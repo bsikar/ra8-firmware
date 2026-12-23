@@ -11,7 +11,7 @@ const rx = @import("internal/eth_gwca_rx.zig");
 
 const tag = "ETHGWC";
 
-extern fn ra8_eth_gwca_find_slot(chain: ?[*]const volatile q.Desc, ring_depth: u32, match_dt: u8, start_idx: u32, out_index: ?*u32) u16;
+const ra8_eth_gwca_find_slot = @import("eth_gwca_queue.zig").ra8_eth_gwca_find_slot;
 
 const Hw = struct {
     pub fn findSlot(_: Hw, chain: [*]volatile q.Desc, depth: u32, dt: u8, start: u32, out: *u32) u16 {

@@ -40,7 +40,7 @@ fn innerMessage(err: sec.Error) ?[*:0]const u8 {
 }
 
 /// `ra8_err_t ra8_bkup_security_apply(const ra8_bkup_security_config_t* cfg)`.
-export fn ra8_bkup_security_apply(cfg: ?*const sec.Config) u16 {
+pub fn ra8_bkup_security_apply(cfg: ?*const sec.Config) u16 {
     const c = cfg orelse {
         ra8_log_emit_error(tag, null_msg);
         return k_ra8_err_null_ptr;
@@ -54,7 +54,7 @@ export fn ra8_bkup_security_apply(cfg: ?*const sec.Config) u16 {
 }
 
 /// `ra8_err_t ra8_bkup_security_get(ra8_bkup_security_config_t* cfg)`.
-export fn ra8_bkup_security_get(cfg: ?*sec.Config) u16 {
+pub fn ra8_bkup_security_get(cfg: ?*sec.Config) u16 {
     const c = cfg orelse {
         ra8_log_emit_error(tag, null_msg);
         return k_ra8_err_null_ptr;

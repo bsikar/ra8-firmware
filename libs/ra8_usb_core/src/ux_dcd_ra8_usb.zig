@@ -184,7 +184,7 @@ pub export fn ux_dcd_ra8_usb_uninitialize() callconv(.c) u16 {
 }
 
 /// Query the DCD bridge lifecycle state.
-pub export fn ux_dcd_ra8_usb_state() callconv(.c) u8 {
+pub fn ux_dcd_ra8_usb_state() callconv(.c) u8 {
     return state.g_dcd.state;
 }
 

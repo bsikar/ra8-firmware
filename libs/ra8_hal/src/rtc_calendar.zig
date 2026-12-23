@@ -12,7 +12,18 @@ const tag = "RTC";
 /// `k_ra8_rtc_base_addr` (ra8_rtc_regs.h); RCR2 +0x24.
 const rtc_base: usize = 0x40202000;
 
-extern fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void;
+const rtc_stop_mod = @import("internal/rtc_stop.zig");
+fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
+    const WaitHw = struct {
+        pub fn read(_: @This(), r: *volatile u8) u8 {
+            return r.*;
+        }
+        pub fn eval(_: @This(), r: *volatile u8, iter: u32, cond: bool) bool {
+            return common.waitEval(r, iter, cond);
+        }
+    };
+    rtc_stop_mod.waitBit(WaitHw{}, reg, mask, expect);
+}
 
 const Hw = struct {
     pub fn wait(_: Hw, reg: *volatile u8, mask: u8, expect: u8) void {

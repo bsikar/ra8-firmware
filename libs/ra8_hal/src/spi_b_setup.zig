@@ -12,7 +12,7 @@ const setup = @import("internal/spi_b_setup.zig");
 
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
-extern fn priv_ra8_spi_b_spbr(baud_hz: u32, pclka_hz: u32) u8;
+const priv_ra8_spi_b_spbr = @import("internal/spi_b_clock.zig").spbr;
 /// Owned by src/spi_b_events.zig (RA8FW-894).
 extern var s_spi_state: [channel_count]events.State;
 

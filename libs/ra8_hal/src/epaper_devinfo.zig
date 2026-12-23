@@ -16,7 +16,7 @@ const tag = "EPAPER";
 
 /// `ra8_err_t ra8_epaper_decode_dev_info(const uint16_t* words, size_t count,
 /// ra8_epaper_dev_info_t* out_info)`.
-export fn ra8_epaper_decode_dev_info(words: ?[*]const u16, count: usize, out_info: ?*devinfo.DevInfo) u16 {
+pub fn ra8_epaper_decode_dev_info(words: ?[*]const u16, count: usize, out_info: ?*devinfo.DevInfo) u16 {
     const src = words orelse {
         ra8_log_emit_error(tag, "decode_dev_info: words null");
         return k_ra8_err_null_ptr;

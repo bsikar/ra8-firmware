@@ -43,10 +43,6 @@ fn nullPtr(msg: [*:0]const u8) u16 {
     return common.k_ra8_err_null_ptr;
 }
 
-export fn priv_zero_bytes(dst: [*]u8, len: u32) void {
-    @memset(dst[0..len], 0);
-}
-
 export fn ra8_usb_pmsc_feed_cbw(cbw: ?[*]const u8) u16 {
     const c = cbw orelse return nullPtr("feed_cbw: cbw");
     return pmsc.feedCbw(&g_usb_pmsc_state, c);

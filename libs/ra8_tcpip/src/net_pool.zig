@@ -120,7 +120,7 @@ pub export fn nx_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u3
     return nt.NX_SUCCESS;
 }
 
-pub export fn _nxe_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
+pub fn _nxe_packet_pool_delete(pool_opt: ?*nt.NxPacketPool) callconv(.c) u32 {
     return nx_packet_pool_delete(pool_opt);
 }
 
@@ -201,7 +201,7 @@ pub export fn nx_packet_transmit_release(pkt_opt: ?*nt.NxPacket) callconv(.c) u3
     return nx_packet_release(pkt_opt);
 }
 
-pub export fn _nxe_packet_transmit_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
+pub fn _nxe_packet_transmit_release(pkt_ptr_opt: ?*?*nt.NxPacket) callconv(.c) u32 {
     return _nxe_packet_release(pkt_ptr_opt);
 }
 
@@ -262,7 +262,7 @@ pub export fn nx_packet_data_extract_offset(
     return nt.NX_SUCCESS;
 }
 
-pub export fn nx_packet_data_retrieve(
+pub fn nx_packet_data_retrieve(
     pkt_opt: ?*const nt.NxPacket,
     buf_opt: ?*anyopaque,
     copied_opt: ?*usize,

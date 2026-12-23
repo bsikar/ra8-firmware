@@ -94,7 +94,7 @@ fn countChangeState(target_state: usize) void {
 }
 
 /// USBX device-side DCD function dispatcher trampoline.
-pub export fn _ux_dcd_ra8_usb_function(
+pub fn _ux_dcd_ra8_usb_function(
     dcd: ?*ux.UxSlaveDcd,
     function: u32,
     parameter: ?*anyopaque,

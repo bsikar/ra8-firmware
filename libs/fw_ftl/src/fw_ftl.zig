@@ -478,7 +478,7 @@ fn checkpointDisjoint(ftl: *const Ftl, buffer: usize, buffer_bytes: u32) Err {
         core.ok;
 }
 
-pub export fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) callconv(.c) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -500,7 +500,7 @@ pub export fn fw_ftl_checkpoint_size(ftl: ?*const Ftl, size_out: ?*u32) callconv
     }
 }
 
-pub export fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) callconv(.c) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;
@@ -532,7 +532,7 @@ pub export fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32
     return core.ok;
 }
 
-pub export fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) callconv(.c) Err {
+pub fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) callconv(.c) Err {
     const handle = ftl orelse {
         ra8_log_emit_error(checkpoint_tag, "ftl must not be nullptr");
         return core.err_null_ptr;

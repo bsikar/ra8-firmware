@@ -163,7 +163,7 @@ pub export fn fw_widget_nav_bar_vtable() callconv(.c) *const Vtable {
 }
 
 /// Bind `w` to navigation strip `nav`: vtable, context, visible.
-pub export fn fw_widget_nav_bar_init(w: ?*Widget, nav: ?*NavBar) callconv(.c) u16 {
+pub fn fw_widget_nav_bar_init(w: ?*Widget, nav: ?*NavBar) callconv(.c) u16 {
     const widget = w orelse return types.refuseNull(tag, "w must not be nullptr");
     const descriptor = nav orelse return types.refuseNull(tag, "nav must not be nullptr");
 

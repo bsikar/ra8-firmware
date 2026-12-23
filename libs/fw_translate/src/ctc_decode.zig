@@ -70,7 +70,7 @@ pub export fn fw_translate_ctc_charset_open(
 }
 
 /// C ABI export for `fw_translate_ctc_charset_glyph()`.
-pub export fn fw_translate_ctc_charset_glyph(
+pub fn fw_translate_ctc_charset_glyph(
     tchr_opt: ?[*]const u8,
     tchr_len: usize,
     class_index: u32,

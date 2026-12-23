@@ -9,14 +9,15 @@ const xfer = @import("internal/usb_xfer.zig");
 
 const tag = "USB";
 
-extern fn priv_pick(speed: u8) ?*volatile anyopaque;
-extern fn priv_select_cfifo(reg: *volatile anyopaque, pipe_num: u16, is_in_dir: bool) void;
-extern fn priv_wait_frdy(reg: *volatile anyopaque) u16;
-extern fn priv_fifo_write(reg: *volatile anyopaque, data: ?[*]const u8, len: u16) void;
-extern fn priv_fifo_read(reg: *volatile anyopaque, data: [*]u8, len: u16) void;
-extern fn priv_dcp_push_chunk(reg: *volatile anyopaque, p: ?[*]const u8, n: u16) u16;
-extern fn priv_pipe_pid(reg: *volatile anyopaque, pipe_num: u8, pid: u16) void;
-extern fn priv_dcp_pid(reg: *volatile anyopaque, pid: u16) void;
+const usb_core = @import("usb_core.zig");
+const priv_pick = usb_core.priv_pick;
+const priv_select_cfifo = usb_core.priv_select_cfifo;
+const priv_wait_frdy = usb_core.priv_wait_frdy;
+const priv_fifo_write = usb_core.priv_fifo_write;
+const priv_fifo_read = usb_core.priv_fifo_read;
+const priv_dcp_push_chunk = usb_core.priv_dcp_push_chunk;
+const priv_pipe_pid = usb_core.priv_pipe_pid;
+const priv_dcp_pid = usb_core.priv_dcp_pid;
 
 export var g_dcp_push_count: u32 = 0;
 export var g_dcp_dcpctr_pre_push: u16 = 0;

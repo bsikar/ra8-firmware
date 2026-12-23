@@ -197,7 +197,7 @@ fn wrote(len: usize, out_len: *u32) u16 {
 
 // C ABI exports
 
-pub export fn ra8_usb_desc_build_langid(
+pub fn ra8_usb_desc_build_langid(
     langid: u16,
     out: ?[*]u8,
     cap: u32,
@@ -209,7 +209,7 @@ pub export fn ra8_usb_desc_build_langid(
     return wrote(len, len_out);
 }
 
-pub export fn ra8_usb_desc_build_strings(
+pub fn ra8_usb_desc_build_strings(
     dev: ?*const CDevice,
     out: ?[*]u8,
     cap: u32,
@@ -223,7 +223,7 @@ pub export fn ra8_usb_desc_build_strings(
     return wrote(len, len_out);
 }
 
-pub export fn ra8_usb_desc_build_cdc_acm(
+pub fn ra8_usb_desc_build_cdc_acm(
     dev: ?*const CDevice,
     cdc: ?*const CCdcAcm,
     out: ?[*]u8,
@@ -240,7 +240,7 @@ pub export fn ra8_usb_desc_build_cdc_acm(
     return wrote(len, len_out);
 }
 
-pub export fn ra8_usb_desc_build_msc(
+pub fn ra8_usb_desc_build_msc(
     dev: ?*const CDevice,
     msc: ?*const CMsc,
     out: ?[*]u8,
@@ -257,7 +257,7 @@ pub export fn ra8_usb_desc_build_msc(
     return wrote(len, len_out);
 }
 
-pub export fn ra8_usb_desc_build_hid(
+pub fn ra8_usb_desc_build_hid(
     dev: ?*const CDevice,
     hid: ?*const CHid,
     out: ?[*]u8,
@@ -274,7 +274,7 @@ pub export fn ra8_usb_desc_build_hid(
     return wrote(len, len_out);
 }
 
-pub export fn ra8_usb_desc_build_dfu(
+pub fn ra8_usb_desc_build_dfu(
     dev: ?*const CDevice,
     dfu: ?*const CDfu,
     out: ?[*]u8,

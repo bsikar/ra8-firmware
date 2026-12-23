@@ -18,7 +18,9 @@ extern fn priv_ra8_drw_internal_origin() u32;
 extern fn priv_ra8_drw_internal_rect_origin(rect: *const drw.Rect) u32;
 extern fn priv_ra8_drw_internal_rect_off_surface(rect: *const drw.Rect) bool;
 extern fn priv_ra8_drw_internal_color1_write(argb8888: u32) void;
-extern fn priv_program_rect_bbox(rect: *const drw.Rect) void;
+fn priv_program_rect_bbox(rect: *const drw.Rect) void {
+    drw.programRectBbox(Mmio{}, rect);
+}
 
 const Mmio = struct {
     fn reg(off: usize) *volatile u32 {

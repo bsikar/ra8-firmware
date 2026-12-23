@@ -202,7 +202,7 @@ const label_vtable: Vtable = .{
 };
 
 /// `fw_widget_label_vtable`: the shared label vtable, in static storage.
-pub export fn fw_widget_label_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_label_vtable() callconv(.c) *const Vtable {
     return &label_vtable;
 }
 

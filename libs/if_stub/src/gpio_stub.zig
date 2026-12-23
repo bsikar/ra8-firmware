@@ -46,7 +46,7 @@ pub const Handle = extern struct {
 
 /// Put one pin into a direction and pull. A pin the board does not carry is
 /// `not_found`, the same answer the port facade gives.
-pub export fn fw_gpio_stub_configure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) callconv(.c) u16 {
+pub fn fw_gpio_stub_configure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) callconv(.c) u16 {
     _ = ctx;
 
     stub.configure(pin, .{ .direction = cfg.direction, .pull = cfg.pull }) catch |err| {
@@ -61,7 +61,7 @@ pub export fn fw_gpio_stub_configure(ctx: ?*anyopaque, pin: u16, cfg: PinCfg) ca
 
 /// Drive one output pin. An input pin answers `invalid_state`, per the
 /// port's contract that a write to an input is refused.
-pub export fn fw_gpio_stub_write(ctx: ?*anyopaque, pin: u16, value: bool) callconv(.c) u16 {
+pub fn fw_gpio_stub_write(ctx: ?*anyopaque, pin: u16, value: bool) callconv(.c) u16 {
     _ = ctx;
 
     stub.write(pin, value) catch |err| {
@@ -76,7 +76,7 @@ pub export fn fw_gpio_stub_write(ctx: ?*anyopaque, pin: u16, value: bool) callco
 
 /// Sample one pin's level: what an output drives, or the board's tied level
 /// (low) for an input.
-pub export fn fw_gpio_stub_read(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) callconv(.c) u16 {
+pub fn fw_gpio_stub_read(ctx: ?*anyopaque, pin: u16, out_value: ?*bool) callconv(.c) u16 {
     _ = ctx;
 
     const out = out_value orelse return Err.invalid_arg;
@@ -97,10 +97,10 @@ const iface: Iface = .{
     .read = &fw_gpio_stub_read,
 };
 
-pub export fn fw_gpio_stub_iface() callconv(.c) *const Iface {
+pub fn fw_gpio_stub_iface() callconv(.c) *const Iface {
     return &iface;
 }
 
-pub export fn fw_gpio_stub_bind(gpio: ?*Handle) callconv(.c) u16 {
+pub fn fw_gpio_stub_bind(gpio: ?*Handle) callconv(.c) u16 {
     return fw_gpio.bind(@ptrCast(gpio), @ptrCast(&iface), null);
 }

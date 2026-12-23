@@ -49,7 +49,10 @@ pub extern fn ra8_epaper_waveform_cfg_for_lut(lut_version: ?[*:0]const u8, out_c
 pub extern fn ra8_epaper_validate_cfg(cfg: ?*const Cfg) callconv(.c) u16;
 pub extern fn ra8_epaper_geometry_agrees(info: ?*const DevInfo, cfg: ?*const Cfg) callconv(.c) bool;
 pub extern fn ra8_epaper_dev_info(out_info: ?*DevInfo) callconv(.c) u16;
-pub extern fn ra8_epaper_decode_dev_info(words: ?[*]const u16, count: usize, out_info: ?*DevInfo) callconv(.c) u16;
+const devinfo_unit = @import("../epaper_devinfo.zig");
+pub fn ra8_epaper_decode_dev_info(words: ?[*]const u16, count: usize, out_info: ?*DevInfo) callconv(.c) u16 {
+    return devinfo_unit.ra8_epaper_decode_dev_info(words, count, out_info);
+}
 pub extern fn ra8_epaper_get_vcom(out_mv: ?*u16) callconv(.c) u16;
 pub extern fn ra8_epaper_set_vcom(mv: u16) callconv(.c) u16;
 pub extern fn ra8_epaper_vcom_verified() callconv(.c) bool;

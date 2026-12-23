@@ -184,7 +184,7 @@ comptime {
 /// alignment, or a backend with no `text_size`) still lands at the inset. When
 /// the backend can measure, the glyph cell is centred vertically and the pen x
 /// follows `alignment`.
-pub export fn priv_widget_text_pos(
+pub fn priv_widget_text_pos(
     backend: *const Paint,
     rect: *const Rect,
     text: [*:0]const u8,
@@ -223,7 +223,7 @@ pub export fn priv_widget_text_pos(
 
 /// Fill `rect` with `fill`, framed by `border` when `border_w` is positive.
 /// A backend with no `fill_rect` paints nothing.
-pub export fn priv_widget_fill_box(
+pub fn priv_widget_fill_box(
     backend: *const Paint,
     rect: *const Rect,
     fill: u32,
@@ -250,6 +250,6 @@ pub export fn priv_widget_fill_box(
 }
 
 /// Filled width in pixels for a `value / total` bar spanning `width`.
-pub export fn priv_widget_fill_frac(value: u32, total: u32, width: i32) callconv(.c) i32 {
+pub fn priv_widget_fill_frac(value: u32, total: u32, width: i32) callconv(.c) i32 {
     return paint.fillFrac(value, total, width);
 }

@@ -16,7 +16,15 @@ const invalid_arg = common.k_ra8_err_invalid_arg;
 extern fn ra8_flash_enter_pe_mode() u16;
 extern fn ra8_flash_exit_pe_mode() u16;
 extern fn priv_ra8_flash_internal_maci_cmd8(byte: u8) void;
-extern fn priv_ra8_flash_internal_wait_mrdy(limit: u32) u16;
+const flash_mod = @import("internal/flash.zig");
+fn priv_ra8_flash_internal_wait_mrdy(limit: u32) u16 {
+    const reg: *volatile u32 = @ptrFromInt(flash_mod.regAddr(flash_mod.off_mstatr));
+    var i: u32 = 0;
+    while (i < limit) : (i += 1) {
+        if ((reg.* & flash_mod.mstatr_mrdy) != 0) return common.k_ra8_ok;
+    }
+    return common.k_ra8_err_hw_timeout;
+}
 
 const Hw = struct {
     pub fn read8(_: Hw, a: usize) u8 {

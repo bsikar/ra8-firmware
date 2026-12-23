@@ -28,10 +28,6 @@ fn rcr2() *volatile u8 {
     return @ptrFromInt(rcr2_addr);
 }
 
-export fn priv_ra8_rtc_internal_wait_bit(reg: *volatile u8, mask: u8, expect: u8) void {
-    s.waitBit(Hw{}, reg, mask, expect);
-}
-
 export fn ra8_rtc_enter_stop() u16 {
     s.enterStop(Hw{}, rcr2());
     return common.k_ra8_ok;

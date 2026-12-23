@@ -116,12 +116,12 @@ fn onSegmentedInput(w: *Widget, event: *const Event) callconv(.c) bool {
 const segmented_vtable: Vtable = .{ .measure = null, .render = renderSegmented, .on_input = onSegmentedInput };
 
 /// Return the shared vtable backing every segmented control.
-pub export fn fw_widget_segmented_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_segmented_vtable() callconv(.c) *const Vtable {
     return &segmented_vtable;
 }
 
 /// Bind a widget instance to a caller-owned segmented-control descriptor.
-pub export fn fw_widget_segmented_init(w: ?*Widget, control: ?*Segmented) callconv(.c) u16 {
+pub fn fw_widget_segmented_init(w: ?*Widget, control: ?*Segmented) callconv(.c) u16 {
     const widget = w orelse return types.refuseNull("fw_widget_segmented", "w must not be nullptr");
     const descriptor = control orelse return types.refuseNull("fw_widget_segmented", "control must not be nullptr");
     if (descriptor.labels == null or descriptor.count == 0 or descriptor.selected >= descriptor.count) return err.invalid_arg;

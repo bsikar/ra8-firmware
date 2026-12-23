@@ -9,8 +9,22 @@ const ev = @import("internal/lvd_events.zig");
 const tag = "LVD";
 
 extern const g_lvd_map: [ev.map_count]ev.Map;
-extern fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16;
-extern fn priv_ra8_lvd_internal_cr0_rmw(map: *const ev.Map, clear_mask: u8, set_bits: u8) void;
+const lvd_internal = @import("internal/lvd.zig");
+const LvdHw = struct {
+    pub fn read8(_: @This(), a: usize) u8 {
+        return @as(*volatile u8, @ptrFromInt(a)).*;
+    }
+    pub fn write8(_: @This(), a: usize, v: u8) void {
+        @as(*volatile u8, @ptrFromInt(a)).* = v;
+    }
+};
+fn priv_ra8_lvd_internal_channel_to_idx(channel: u8, out_idx: *u8) u16 {
+    out_idx.* = lvd_internal.channelIdx(channel) orelse return lvd_internal.codes.invalid_arg;
+    return lvd_internal.codes.ok;
+}
+fn priv_ra8_lvd_internal_cr0_rmw(map: *const ev.Map, clear_mask: u8, set_bits: u8) void {
+    lvd_internal.cr0Rmw(LvdHw{}, map.*, clear_mask, set_bits);
+}
 
 const Lvd = struct {
     pub fn read8(_: Lvd, addr: usize) u8 {

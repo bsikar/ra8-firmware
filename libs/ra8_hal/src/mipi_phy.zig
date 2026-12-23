@@ -41,10 +41,6 @@ const Hw = struct {
     }
 };
 
-export fn priv_mipi_phy_write_timing(t: *const timing.Timing) void {
-    phy.writeTiming(Hw{}, t);
-}
-
 export fn ra8_mipi_phy_init(cfg: ?*const phy.Config) u16 {
     return phy.init(Hw{}, &s_state, cfg);
 }

@@ -136,7 +136,7 @@ fn rmwOdr(dev: *Device, reg: u8, odr_bits: u8) u16 {
 
 /// Bind a transport and reset the cached configuration to the DS12140
 /// power-on defaults.
-pub export fn fw_lsm6dso_init(out_dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
+pub fn fw_lsm6dso_init(out_dev: ?*Device, bus: ?*const Bus) callconv(.c) u16 {
     const dev = out_dev orelse return rejectNull("init: out_dev");
     const source = bus orelse return rejectNull("init: bus");
     if (source.read_regs == null) {
@@ -316,7 +316,7 @@ fn fifoCheckArgs(dev: ?*Device, out_buf: ?[*]u8, max_words: u32, out_words: ?*u3
 }
 
 /// Drain up to `max_words` 7-byte FIFO records (sec 9.44 depth, sec 9.60 data).
-pub export fn fw_lsm6dso_read_xl_gyro_fifo(
+pub fn fw_lsm6dso_read_xl_gyro_fifo(
     dev: ?*Device,
     out_buf: ?[*]u8,
     max_words: u32,

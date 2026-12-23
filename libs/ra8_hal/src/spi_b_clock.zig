@@ -20,10 +20,6 @@ const spsr_off = 0x50;
 const spsrc_off = 0x68;
 
 /// Shared with ra8_spi_init in src/spi_b_setup.zig.
-export fn priv_ra8_spi_b_spbr(baud_hz: u32, pclka_hz: u32) u8 {
-    return clock.spbr(baud_hz, pclka_hz);
-}
-
 export fn ra8_spi_set_clock(channel: u8, baud_hz: u32, pclka_hz: u32) u16 {
     if (channel >= channel_count) return common.k_ra8_err_invalid_arg;
     if (baud_hz == 0) return common.k_ra8_err_invalid_arg;

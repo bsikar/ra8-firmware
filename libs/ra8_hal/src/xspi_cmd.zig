@@ -38,14 +38,6 @@ fn regsOf(reg: *volatile anyopaque) Regs {
     return .{ .base = @intFromPtr(reg) };
 }
 
-export fn priv_ra8_xspi_kick_command(reg: *volatile anyopaque) u16 {
-    return cmd.kick(regsOf(reg));
-}
-
-export fn priv_ra8_xspi_issue_simple_opcode(reg: *volatile anyopaque, opcode: u8) u16 {
-    return cmd.issue(regsOf(reg), opcode, 0);
-}
-
 fn instanceRegs(instance: u8) ?Regs {
     const b = ev.instanceBase(instance) orelse {
         common.ra8_log_emit_error(tag, "instance out of range");

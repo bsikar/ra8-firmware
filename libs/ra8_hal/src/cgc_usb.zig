@@ -12,8 +12,24 @@ const tag = "CGC";
 const mstp_base: usize = alias.of(0x4020_3000, options.periph_ns_alias);
 const off_mstpcrb: usize = 0x04;
 
-extern fn priv_ra8_cgc_wait_oscsf_set(bit: u8) u16;
-extern fn priv_ra8_cgc_wait_oscsf_clear(bit: u8) u16;
+const cgc_mod = @import("internal/cgc.zig");
+const CgcOscsfRegs = struct {
+    fn sysPtr(comptime T: type, off: usize) *volatile T {
+        return @ptrFromInt(cgc_mod.system_base + off);
+    }
+    pub fn readSys8(_: @This(), off: usize) u8 {
+        return sysPtr(u8, off).*;
+    }
+    pub fn evalSys8(_: @This(), off: usize, iter: u32, cond: bool) bool {
+        return common.waitEval(sysPtr(u8, off), iter, cond);
+    }
+};
+fn priv_ra8_cgc_wait_oscsf_set(bit: u8) u16 {
+    return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, true);
+}
+fn priv_ra8_cgc_wait_oscsf_clear(bit: u8) u16 {
+    return cgc_mod.waitOscsf(CgcOscsfRegs{}, bit, false);
+}
 
 var s_usb60ckcr_probe: u8 = 0;
 var s_pll2_status_probe: u8 = 0;

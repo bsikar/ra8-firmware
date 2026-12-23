@@ -51,7 +51,7 @@ fn missing(message: [*:0]const u8) u16 {
 /// The link's rx sink: stage one frame, or count a drop on a full ring.
 /// The co-processor send path has no back-pressure, so a full ring must
 /// never block the pump.
-pub export fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
+pub fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
     const b: *Ctx = @ptrCast(@alignCast(cb_ctx orelse return));
     const f = frame orelse return;
     if (len == 0 or len > max_payload or b.slots == 0) return;

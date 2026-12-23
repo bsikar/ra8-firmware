@@ -11,7 +11,7 @@ const tdc = @import("internal/canfd_tdc.zig");
 
 const tag = "CANFD";
 
-extern fn priv_ra8_canfd_internal_set_channel_mode(reg: *volatile anyopaque, mode: u32) u16;
+const priv_ra8_canfd_internal_set_channel_mode = @import("canfd_mode.zig").priv_ra8_canfd_internal_set_channel_mode;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;
 

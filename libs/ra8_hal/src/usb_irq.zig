@@ -9,7 +9,7 @@ const irq = @import("internal/usb_irq.zig");
 
 const tag = "USB";
 
-extern fn priv_pick(speed: u8) ?*volatile anyopaque;
+const priv_pick = @import("usb_core.zig").priv_pick;
 extern fn priv_usbhs_phy_bringup(reg: *volatile anyopaque) u16;
 extern fn ra8_mstp_enable(id: u16) u16;
 extern fn ra8_mstp_disable(id: u16) u16;

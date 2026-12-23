@@ -192,6 +192,6 @@ pub export fn fw_widget_toolbar_vtable() callconv(.c) *const Vtable {
     return prod.fw_widget_toolbar_vtable();
 }
 
-pub export fn fw_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) callconv(.c) u16 {
+pub fn fw_widget_toolbar_init(w: ?*Widget, bar: ?*Toolbar) callconv(.c) u16 {
     return prod.fw_widget_toolbar_init(w, bar);
 }

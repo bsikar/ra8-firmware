@@ -12,7 +12,24 @@ const tamper = @import("internal/bkup_tamper.zig");
 const tag = "BKUP";
 
 extern var s_bkup_initialized: bool;
-extern fn priv_ra8_bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void;
+const bkup_internal = @import("internal/bkup.zig");
+fn priv_ra8_bkup_internal_rmw8(reg: *volatile u8, mask: u8, enable: bool, unlock_val: u16) void {
+    const BkupMmio = struct {
+        fn ptr(comptime T: type, off: usize) *volatile T {
+            return @ptrFromInt(bkup_internal.base + off);
+        }
+        pub fn read8(_: @This(), off: usize) u8 {
+            return ptr(u8, off).*;
+        }
+        pub fn write8(_: @This(), off: usize, value: u8) void {
+            ptr(u8, off).* = value;
+        }
+        pub fn prcr(_: @This(), value: u16) void {
+            ptr(u16, bkup_internal.off_prcr).* = value;
+        }
+    };
+    bkup_internal.rmw8(BkupMmio{}, @intFromPtr(reg) - bkup_internal.base, mask, enable, unlock_val);
+}
 
 fn reg8(off: usize) *volatile u8 {
     return @ptrFromInt(tamper.base + off);
@@ -50,18 +67,18 @@ const C = struct {
     }
 };
 
-export fn ra8_bkup_tamper_init(cfg: ?*const tamper.Config) u16 {
+pub fn ra8_bkup_tamper_init(cfg: ?*const tamper.Config) u16 {
     return tamper.init(Mmio{}, C{}, cfg);
 }
 
-export fn ra8_bkup_tamper_disable() u16 {
+pub fn ra8_bkup_tamper_disable() u16 {
     return tamper.disable(Mmio{});
 }
 
-export fn ra8_bkup_read_input(channel: u8, high_out: ?*bool) u16 {
+pub fn ra8_bkup_read_input(channel: u8, high_out: ?*bool) u16 {
     return tamper.readInput(Mmio{}, C{}, channel, high_out);
 }
 
-export fn ra8_bkup_set_input_enable(channel: u8, enable: bool) u16 {
+pub fn ra8_bkup_set_input_enable(channel: u8, enable: bool) u16 {
     return tamper.setInputEnable(C{}, channel, enable);
 }

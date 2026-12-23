@@ -70,14 +70,6 @@ const Ops = struct {
     }
 };
 
-export fn priv_ra8_cgc_wait_oscsf_set(bit: u8) u16 {
-    return cgc.waitOscsf(Regs{}, bit, true);
-}
-
-export fn priv_ra8_cgc_wait_oscsf_clear(bit: u8) u16 {
-    return cgc.waitOscsf(Regs{}, bit, false);
-}
-
 export fn ra8_cgc_init() u16 {
     return cgc.init(Regs{}, Ops{}, &state);
 }

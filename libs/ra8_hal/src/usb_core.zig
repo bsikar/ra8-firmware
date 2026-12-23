@@ -49,62 +49,62 @@ const Ops = struct {
     }
 };
 
-export fn priv_pick(speed: u8) ?*volatile anyopaque {
+pub fn priv_pick(speed: u8) ?*volatile anyopaque {
     if (speed == core.speed_fs) return @ptrFromInt(fs_base);
     if (speed == core.speed_hs) return @ptrFromInt(hs_base);
     return null;
 }
 
-export fn priv_rmw16(reg: *volatile u16, set_mask: u16, clr_mask: u16) void {
+pub fn priv_rmw16(reg: *volatile u16, set_mask: u16, clr_mask: u16) void {
     reg.* = (reg.* & ~clr_mask) | set_mask;
 }
 
-export fn priv_is_hs(reg: ?*const volatile anyopaque) bool {
+pub fn priv_is_hs(reg: ?*const volatile anyopaque) bool {
     const ptr = reg orelse return false;
     return @intFromPtr(ptr) == hs_base;
 }
 
-export fn priv_select_cfifo(reg: *volatile anyopaque, pipe_num: u16, is_in_dir: bool) void {
+pub fn priv_select_cfifo(reg: *volatile anyopaque, pipe_num: u16, is_in_dir: bool) void {
     const base = @intFromPtr(reg);
     core.selectCfifo(Mmio{ .base = base }, base == hs_base, pipe_num, is_in_dir);
 }
 
-export fn priv_wait_frdy(reg: *volatile anyopaque) u16 {
+pub fn priv_wait_frdy(reg: *volatile anyopaque) u16 {
     return core.waitFrdy(Mmio{ .base = @intFromPtr(reg) });
 }
 
-export fn priv_dcp_pid(reg: *volatile anyopaque, pid: u16) void {
+pub fn priv_dcp_pid(reg: *volatile anyopaque, pid: u16) void {
     Mmio.rmw16(.{ .base = @intFromPtr(reg) }, core.off_dcpctr, pid, core.pid_mask);
 }
 
-export fn priv_pipe_pid(reg: *volatile anyopaque, pipe_num: u8, pid: u16) void {
+pub fn priv_pipe_pid(reg: *volatile anyopaque, pipe_num: u8, pid: u16) void {
     const idx = @as(usize, pipe_num - 1) * 2;
     Mmio.rmw16(.{ .base = @intFromPtr(reg) }, core.off_pipectr + idx, pid, core.pid_mask);
 }
 
-export fn priv_pipebuf_word(pipe_num: u8, max_packet: u16) u16 {
+pub fn priv_pipebuf_word(pipe_num: u8, max_packet: u16) u16 {
     return core.pipebufWord(pipe_num, max_packet);
 }
 
-export fn priv_pipecfg_word(ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16 {
+pub fn priv_pipecfg_word(ep_addr: u8, dir: u8, ep_type: u8, dblb_in: bool) u16 {
     return core.pipecfgWord(ep_addr, dir, ep_type, dblb_in);
 }
 
-export fn priv_pipe_quiesce(reg: *volatile anyopaque, pipe_num: u8) void {
+pub fn priv_pipe_quiesce(reg: *volatile anyopaque, pipe_num: u8) void {
     core.pipeQuiesce(Mmio{ .base = @intFromPtr(reg) }, pipe_num);
 }
 
-export fn priv_fifo_write(reg: *volatile anyopaque, data: ?[*]const u8, len: u16) void {
+pub fn priv_fifo_write(reg: *volatile anyopaque, data: ?[*]const u8, len: u16) void {
     const base = @intFromPtr(reg);
     core.fifoWrite(Mmio{ .base = base }, base == hs_base, data, len);
 }
 
-export fn priv_fifo_read(reg: *volatile anyopaque, data: [*]u8, len: u16) void {
+pub fn priv_fifo_read(reg: *volatile anyopaque, data: [*]u8, len: u16) void {
     const base = @intFromPtr(reg);
     core.fifoRead(Mmio{ .base = base }, base == hs_base, data, len);
 }
 
-export fn priv_dcp_push_chunk(reg: *volatile anyopaque, p: ?[*]const u8, n: u16) u16 {
+pub fn priv_dcp_push_chunk(reg: *volatile anyopaque, p: ?[*]const u8, n: u16) u16 {
     const base = @intFromPtr(reg);
     return core.dcpPushChunk(Mmio{ .base = base }, Ops{}, base == hs_base, p, n);
 }

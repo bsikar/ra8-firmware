@@ -120,7 +120,7 @@ const button_vtable: Vtable = .{
 };
 
 /// `fw_widget_button_vtable`: the shared button vtable, in static storage.
-pub export fn fw_widget_button_vtable() callconv(.c) *const Vtable {
+pub fn fw_widget_button_vtable() callconv(.c) *const Vtable {
     return &button_vtable;
 }
 
