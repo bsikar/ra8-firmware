@@ -454,7 +454,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
       "post_power_cycle_halt": false
     },
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo",
+      "id": "examples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo",
       "elf": "eth.elf",
       "mode": "hil_eth_tcp",
       "board_ip": "192.168.1.42",
@@ -506,7 +506,7 @@ assert_file_exact "${scen_i}/lp.log" \
   "--board ek-ra8d2 --recovery-elf ${scen_i}/blink.elf" \
   "scenario I POR recovery args"
 assert_file_exact "${scen_i}/suite.state" \
-  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/rtt_log_demo\nexamples/ek_ra8d2/hw_validated/hil/threadx_netx_tcp_echo\nexamples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo' \
+  $'examples/ek_ra8d2/hw_validated/hil/blink\nexamples/ek_ra8d2/hw_validated/hil/rtt_log_demo\nexamples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo\nexamples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo' \
   "scenario I state file"
 
 fake_uart_fail="${tmp_dir}/fake_uart_fail.sh"

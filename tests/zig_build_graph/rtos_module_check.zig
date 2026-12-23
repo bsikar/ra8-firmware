@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `zig build txm-module-check`: three probes, built as modules for both
-//! cores by the recipe in txm_module_object.zig, and each held to
-//! tools/check_txm_module_relocs.
+//! `zig build rtos-module-check`: three probes, built as modules for both
+//! cores by the recipe in rtos_module_object.zig, and each held to
+//! tools/check_rtos_module_relocs.
 //!
 //! The check passes a data word that holds an address only when the
 //! module's rebase records name it. So the probe with a constant table of
@@ -15,10 +15,10 @@
 
 const std = @import("std");
 const middleware = @import("middleware.zig");
-const module_object = @import("txm_module_object.zig");
-const module_target = @import("txm_module_target.zig");
+const module_object = @import("rtos_module_object.zig");
+const module_target = @import("rtos_module_target.zig");
 
-pub const step_name = "txm-module-check";
+pub const step_name = "rtos-module-check";
 pub const step_description =
     "Build the Zig-to-C module probes for both cores and check their data relocations";
 
@@ -34,10 +34,10 @@ pub const Probe = struct {
     expect: []const []const u8,
 };
 
-const probe_dir = "tests/zig_build_graph/txm_module_probes/";
-/// txm_rpc_cpu1's module (RA8FW-544): an fw_rpc client over ThreadX queues,
+const probe_dir = "tests/zig_build_graph/rtos_module_probes/";
+/// mod_rpc_cpu1's module (RA8FW-544): an fw_rpc client over RTOS queues,
 /// whose vtables are words of data holding addresses.
-const rpc_source = "apps/board/threadx_modules/txm_rpc_cpu1/src/module_start.zig";
+const rpc_source = "apps/board/rtos_modules/mod_rpc_cpu1/src/module_start.zig";
 
 pub const probes = [_]Probe{
     .{
@@ -76,7 +76,7 @@ pub const probes = [_]Probe{
 
 pub const cores = [_]module_object.Core{ .cortex_m85, .cortex_m33 };
 
-/// The exit status tools/check_txm_module_relocs gives a module it fails.
+/// The exit status tools/check_rtos_module_relocs gives a module it fails.
 const exit_findings = 1;
 
 /// Run the check on `elf` and require the verdict `probe` expects.
@@ -113,13 +113,13 @@ pub fn add(
                 .link_with_lld = link_with_lld,
             };
             for (probes) |probe| {
-                const name = b.fmt("txm_probe_{s}_{s}{s}", .{ probe.name, core.suffix(), suffix });
+                const name = b.fmt("rtos_probe_{s}_{s}{s}", .{ probe.name, core.suffix(), suffix });
                 const root = module_object.rootModule(b, core, probe.source);
                 const entry = module_object.object(b, ctx, name, root);
                 const elf = module_object.linkProbe(b, ctx, name, entry, probe.leave_out);
                 if (probe.clean) {
-                    const zmod = module_object.packZmod(b, elf, b.fmt("{s}.zmod", .{name}), null, false);
-                    step.dependOn(&b.addInstallFileWithDir(zmod, .{ .custom = "arm" }, b.fmt("{s}.zmod", .{name})).step);
+                    const rmod = module_object.packModule(b, elf, b.fmt("{s}.rmod", .{name}), null, false);
+                    step.dependOn(&b.addInstallFileWithDir(rmod, .{ .custom = "arm" }, b.fmt("{s}.rmod", .{name})).step);
                 }
                 const install = b.addInstallFileWithDir(
                     elf,

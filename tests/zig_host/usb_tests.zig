@@ -100,16 +100,16 @@ pub fn wireUsbSuites(b: *std.Build, ctx: special.SpecialContext) usize {
         test_mod.addImport("ra8_regs", ra8_regs_mod);
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
         for (spec.zig_imports) |imp| {
-            const zmod = b.createModule(.{
+            const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
                 .sanitize_c = .off,
             });
-            zmod.addImport("usb_api", usb_api_mod);
-            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
-            test_mod.addImport(imp.name, zmod);
+            zig_mod.addImport("usb_api", usb_api_mod);
+            ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            test_mod.addImport(imp.name, zig_mod);
         }
 
         const exe = b.addTest(.{

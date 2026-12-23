@@ -2,5 +2,5 @@ schema_version = 1
 
 # No component currently carries patches. esp-hosted-mcu is fetched at the
 # pinned commit and built unmodified (see coprocessor/esp32c6/README.md and
-# docs/SOUP/esp-hosted.md). Register a [[component]] here only together with a
+# docs/third_party/esp-hosted.md). Register a [[component]] here only together with a
 # real numbered patch series.

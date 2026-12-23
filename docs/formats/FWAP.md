@@ -1,16 +1,16 @@
-# RA8A -- The `.ra8app` Signed Module Container
+# FWAP -- The `.fwapp` Signed Module Container
 
-**Magic:** `RA8A` (`0x52413841`) &nbsp;|&nbsp;
+**Magic:** `FWAP` (`0x46574150`) &nbsp;|&nbsp;
 **Library:** `libs/fw_app` &nbsp;|&nbsp;
-**Producer:** `ra8app_pack` (`libs/fw_app/tools/ra8app_pack.zig`) &nbsp;|&nbsp;
+**Producer:** `fwapp_pack` (`libs/fw_app/tools/fwapp_pack.zig`) &nbsp;|&nbsp;
 **Size:** 160-byte header (v1) or 168-byte header (v2), then the module image
 
 ---
 
 ## 1. Synopsis
 
-A third-party app reaches the RA8D2 as a `.ra8app` file: a fixed header (160 bytes
-in format v1, 168 bytes in format v2) followed by a ThreadX module image, the
+A third-party app reaches the RA8D2 as a `.fwapp` file: a fixed header (160 bytes
+in format v1, 168 bytes in format v2) followed by a RTOS module image, the
 bytes the Module Manager loads. Before any of the image is trusted, the loader
 has to settle three things, and the header holds the answer to each:
 
@@ -22,9 +22,9 @@ has to settle three things, and the header holds the answer to each:
 3. **Who built it?** An Ed25519 signature over the header and the payload,
    checked against a pinned public key.
 
-If you stop reading here: *a `.ra8app` is a little-endian header (identity, sizes,
+If you stop reading here: *a `.fwapp` is a little-endian header (identity, sizes,
 API floor, capability manifest, optional format v2 icon metadata, Ed25519
-signature) in front of a ThreadX module binary; the loader refuses it unless
+signature) in front of a RTOS module binary; the loader refuses it unless
 the header parses, the host grants every declared capability, and the signature
 verifies, in that order.*
 
@@ -34,7 +34,7 @@ verifies, in that order.*
 
 ### Why a container and not the module binary alone
 
-A ThreadX module binary already starts with a preamble (`txm_module_preamble.S`)
+A RTOS module binary already starts with a preamble (`module preamble`)
 that names its entry point, stack and sizes. It says nothing about who built it
 or what it may touch, and nothing in it is signed. The container adds exactly
 those, and copies the two preamble facts the loader must bound before it reads
@@ -90,7 +90,7 @@ no padding.
 
 | Offset | Size | Field | Rule |
 |-------:|-----:|-------|------|
-| `0x00` | 4 | `magic` | `0x52413841` ("RA8A") |
+| `0x00` | 4 | `magic` | `0x46574150` ("FWAP") |
 | `0x04` | 4 | `format_version` | `2` |
 | `0x08` | 4 | `entry_offset` | `< code_size`; byte offset of the entry into the code |
 | `0x0C` | 4 | `code_size` | `1 ..= 0x100000` |
@@ -132,10 +132,10 @@ Bytes past the declared payload are not signed and not loaded.
 
 ## 4. Algorithms
 
-### Producing (`ra8app_pack`)
+### Producing (`fwapp_pack`)
 
 ```
-ra8app_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.ra8app
+fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.fwapp
 ```
 
 1. Read the optional `--icon ICON_FILE` flag if provided. Validate that the icon
@@ -179,12 +179,12 @@ copy of the signed message.
 ## 6. Worked example
 
 `com.example.notes`, display name `Notes`, capabilities `display | storage`,
-packed by `ra8app_pack` with the public test seed (`0x24` x 32, see
+packed by `fwapp_pack` with the public test seed (`0x24` x 32, see
 `libs/fw_app/tools/test_key.zig`) from a 64-byte module whose preamble puts
 the entry at `0x30` and asks for a 1 KiB stack:
 
 ```
-00000000: 41384152 02000000 30000000 40000000   magic, format 2, entry 0x30, code 0x40
+00000000: 50415746 02000000 30000000 40000000   magic, format 2, entry 0x30, code 0x40
 00000010: 00000000 00040000 01000000 03000000   data 0, stack 0x400, min_api 1, caps 0x3
 00000020: 636f6d2e 6578616d 706c652e 6e6f7465   app_id "com.example.note
 00000030: 73000000 00000000 00000000 00000000            s" + NUL padding
@@ -198,8 +198,8 @@ the entry at `0x30` and asks for a 1 KiB stack:
 000000a8: 55444f4d 00000000 00000000 00000000   payload: preamble ID "MODU"
 ```
 
-Note the magic's bytes on disk are `41 38 41 52` ("A8AR"): `0x52413841` read
-most significant byte first is "RA8A". The signed message here is
+Note the magic's bytes on disk are `50 41 57 46` ("PAWF"): `0x46574150` read
+most significant byte first is "FWAP". The signed message here is
 `0x00..0x68` followed by `0xA8..0xE8`.
 
 ---

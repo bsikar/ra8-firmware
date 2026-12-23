@@ -13,7 +13,7 @@ the on-device runtime is the vendored TFLite-micro, which executes the command
 stream through the first-party `ra8_npu` driver. It is a version-pinned build
 dependency rather than vendored source SOUP because it is a Python tool run at
 build time -- but it still carries a qualification record
-([`docs/SOUP/vela.md`](../../docs/SOUP/vela.md)) and a row in
+([`docs/third_party/vela.md`](../../docs/third_party/vela.md)) and a row in
 [`THIRD_PARTY_LICENSES.md`](../../THIRD_PARTY_LICENSES.md), because a build tool
 that shapes the bits in the image is part of the supply chain.
 

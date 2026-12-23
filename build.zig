@@ -16,26 +16,26 @@
 //!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
 //!   netxduo-host          Alias for tcpip-host (retained for compatibility)
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
-//!   txm-hello-m33         Build the hello-world ThreadX module for CPU1 as arm/txm_hello_m33.elf
-//!   txm-tour-m33          Build the syscall-tour module for CPU1 as arm/txm_tour_m33.elf
-//!   txm-translate-m33     Build the translation module shell for CPU1 as arm/txm_translate_m33.elf
-//!   txm-touch-led-m33     Build the touch-to-LED demo module for CPU1 as arm/txm_touch_led_m33.elf
-//!   txm-module-check      Build the Zig-to-C module probes for both cores and check relocations
+//!   mod-hello-m33         Build the hello-world RMOD module for CPU1 as arm/mod_hello_m33.elf
+//!   mod-tour-m33          Build the syscall-tour module for CPU1 as arm/mod_tour_m33.elf
+//!   mod-translate-m33     Build the translation module shell for CPU1 as arm/mod_translate_m33.elf
+//!   mod-touch-led-m33     Build the touch-to-LED demo module for CPU1 as arm/mod_touch_led_m33.elf
+//!   rtos-module-check     Build the Zig-to-C module probes for both cores and check relocations
 //!   shapes                Hold the committed app-shape ledger to ra8_add_app() declarations
 //!   parity                Print the slice manifest the CMake parity check reads
 //!
 //! The `arm` step cross-builds every app in tests/zig_build_graph/app_table.zig
-//! (plus app_table_tail.zig and app_table_m85_txm.zig): RA8D2 and RA8P1
+//! (plus app_table_tail.zig and app_table_m85_mod.zig): RA8D2 and RA8P1
 //! Cortex-M85 images, dual-core CPU1 Cortex-M33 images, TrustZone Secure and
 //! Non-Secure image pairs, and vendored middleware stacks.
 
 const std = @import("std");
 pub const app_local = @import("tests/zig_build_graph/app_local.zig");
 pub const cpu1_image = @import("tests/zig_build_graph/cpu1_image.zig");
-pub const cpu1_txm_hello = @import("tests/zig_build_graph/cpu1_txm_hello.zig");
-pub const txm_module_object = @import("tests/zig_build_graph/txm_module_object.zig");
-pub const txm_module_target = @import("tests/zig_build_graph/txm_module_target.zig");
-pub const txm_module_check = @import("tests/zig_build_graph/txm_module_check.zig");
+pub const cpu1_mod_hello = @import("tests/zig_build_graph/cpu1_mod_hello.zig");
+pub const rtos_module_object = @import("tests/zig_build_graph/rtos_module_object.zig");
+pub const rtos_module_target = @import("tests/zig_build_graph/rtos_module_target.zig");
+pub const rtos_module_check = @import("tests/zig_build_graph/rtos_module_check.zig");
 pub const cross_sources = @import("tests/zig_build_graph/cross_sources.zig");
 pub const middleware = @import("tests/zig_build_graph/middleware.zig");
 pub const pkg_path = @import("tests/zig_build_graph/pkg_path.zig");
@@ -156,26 +156,26 @@ pub fn build(b: *std.Build) void {
 
     cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
-    // The ra8app setup example (apps/board/threadx_modules/ra8app_setup_hello),
+    // The fwapp setup example (apps/board/rtos_modules/fwapp_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
     // test` against the same module_pack and test key the build graph packs
     // with.
     const app_dep = workspace.dependency(b, "fw_app", .{});
     const setup_example_module = b.createModule(.{
-        .root_source_file = b.path("apps/board/threadx_modules/ra8app_setup_hello/setup_example.zig"),
+        .root_source_file = b.path("apps/board/rtos_modules/fwapp_setup_hello/setup_example.zig"),
         .target = b.graph.host,
     });
     setup_example_module.addImport("module_pack", app_dep.module("module_pack"));
     setup_example_module.addImport("test_key", app_dep.module("test_key"));
 
-    const ra8app_setup_module = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/ra8app_setup_test.zig"),
+    const fwapp_setup_module = b.createModule(.{
+        .root_source_file = b.path("tests/zig_build_graph/fwapp_setup_test.zig"),
         .target = b.graph.host,
     });
-    ra8app_setup_module.addImport("module_pack", app_dep.module("module_pack"));
-    ra8app_setup_module.addImport("setup_example", setup_example_module);
-    const ra8app_setup_tests = b.addTest(.{ .root_module = ra8app_setup_module });
-    zig_test_step.dependOn(&b.addRunArtifact(ra8app_setup_tests).step);
+    fwapp_setup_module.addImport("module_pack", app_dep.module("module_pack"));
+    fwapp_setup_module.addImport("setup_example", setup_example_module);
+    const fwapp_setup_tests = b.addTest(.{ .root_module = fwapp_setup_module });
+    zig_test_step.dependOn(&b.addRunArtifact(fwapp_setup_tests).step);
 
     zig_test_step.dependOn(ra8_hal_dep.step("test"));
     zig_test_step.dependOn(ra8_hal_dep.step("freestanding-check"));
@@ -228,27 +228,27 @@ pub fn build(b: *std.Build) void {
     const host_tests_step = b.step("host-tests", host_tests.step_description);
     host_tests.add(b, host_tests_step, shard_filter, changed_filter);
 
-    const txm_hello_m33_step = b.step("txm-hello-m33", cpu1_txm_hello.step_description);
-    cross_image.addTxmHelloM33(b, txm_hello_m33_step, test_step, arm);
-    const txm_tour_m33_step = b.step("txm-tour-m33", "Build the syscall-tour module for CPU1 (Cortex-M33) as arm/txm_tour_m33.elf");
-    cross_image.addTxmTourM33(b, txm_tour_m33_step, arm);
+    const mod_hello_m33_step = b.step("mod-hello-m33", cpu1_mod_hello.step_description);
+    cross_image.addModHelloM33(b, mod_hello_m33_step, test_step, arm);
+    const mod_tour_m33_step = b.step("mod-tour-m33", "Build the syscall-tour module for CPU1 (Cortex-M33) as arm/mod_tour_m33.elf");
+    cross_image.addModTourM33(b, mod_tour_m33_step, arm);
 
-    const txm_translate_m33_step = b.step("txm-translate-m33", "Build the translation module's shell for CPU1 (Cortex-M33) as arm/txm_translate_m33.elf");
-    cross_image.addTxmTranslateM33(b, txm_translate_m33_step, arm);
+    const mod_translate_m33_step = b.step("mod-translate-m33", "Build the translation module's shell for CPU1 (Cortex-M33) as arm/mod_translate_m33.elf");
+    cross_image.addModTranslateM33(b, mod_translate_m33_step, arm);
 
-    const txm_touch_led_m33_step = b.step("txm-touch-led-m33", "Build the touch-to-LED demo module for CPU1 (Cortex-M33) as arm/txm_touch_led_m33.elf");
-    cross_image.addTxmTouchLedM33(b, txm_touch_led_m33_step, arm);
+    const mod_touch_led_m33_step = b.step("mod-touch-led-m33", "Build the touch-to-LED demo module for CPU1 (Cortex-M33) as arm/mod_touch_led_m33.elf");
+    cross_image.addModTouchLedM33(b, mod_touch_led_m33_step, arm);
 
     // Not PATH: the cortex-m85 half needs Arm GNU 13.3, and an older
     // arm-none-eabi-gcc found first would reject the core.
     const arm_gnu_dir = b.option(
         []const u8,
-        txm_module_target.toolchain_option,
-        "Arm GNU Toolchain 13.3 bin directory for " ++ txm_module_check.step_name ++
-            " (default " ++ txm_module_target.default_toolchain_dir ++ ")",
-    ) orelse txm_module_target.default_toolchain_dir;
-    const txm_module_check_step = b.step("txm-module-check", txm_module_check.step_description);
-    cross_image.addTxmModuleCheck(b, txm_module_check_step, arm, arm_gnu_dir);
+        rtos_module_target.toolchain_option,
+        "Arm GNU Toolchain 13.3 bin directory for " ++ rtos_module_check.step_name ++
+            " (default " ++ rtos_module_target.default_toolchain_dir ++ ")",
+    ) orelse rtos_module_target.default_toolchain_dir;
+    const rtos_module_check_step = b.step("rtos-module-check", rtos_module_check.step_description);
+    cross_image.addRtosModuleCheck(b, rtos_module_check_step, arm, arm_gnu_dir);
 
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the

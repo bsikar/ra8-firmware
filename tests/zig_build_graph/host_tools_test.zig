@@ -8,7 +8,7 @@ const graph = @import("build_graph");
 const host_tools = graph.host_tools;
 
 test "host_tools registry covers apps/host and tools without duplicate names or dirs" {
-    try std.testing.expect(host_tools.targets.len >= 25);
+    try std.testing.expect(host_tools.targets.len >= 24);
 
     var seen_apps_host: usize = 0;
     var seen_tools: usize = 0;
@@ -26,6 +26,6 @@ test "host_tools registry covers apps/host and tools without duplicate names or 
             try std.testing.expect(!std.mem.eql(u8, entry.dir, other.dir));
         }
     }
-    try std.testing.expect(seen_apps_host >= 8);
+    try std.testing.expect(seen_apps_host >= 7);
     try std.testing.expect(seen_tools >= 17);
 }

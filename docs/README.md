@@ -17,7 +17,7 @@ and `STYLE_GUIDE.md` before changing shipping code.
 - [`RING_AND_WORLD.md`](RING_AND_WORLD.md) -- architectural rings and TrustZone worlds
 - [`MEMORY_MAP.md`](MEMORY_MAP.md) -- MRAM, SRAM, ITCM, DTCM, SDRAM, and peripheral bases
 - [`PORTS.md`](PORTS.md) -- hardware-neutral interfaces (`libs/if/`) and platform adapters
-- [`APP_SDK.md`](APP_SDK.md) -- `.ra8app` v3 format, capability sandbox, installer, watchdog, and syscall ABI
+- [`APP_SDK.md`](APP_SDK.md) -- `.fwapp` v3 format, capability sandbox, installer, watchdog, and syscall ABI
 - [`APP_API.md`](APP_API.md) -- low-level `fw_app_api_t` trap dispatch and struct layout contract
 - [`DUAL_CORE.md`](DUAL_CORE.md) -- Cortex-M85 and Cortex-M33 coordination
 - [`ROOT_OF_TRUST.md`](ROOT_OF_TRUST.md) -- secure boot and key-storage architecture
@@ -32,7 +32,7 @@ and `STYLE_GUIDE.md` before changing shipping code.
 - [`EPUB_CONFORMANCE.md`](EPUB_CONFORMANCE.md) -- EPUB supported subset and degradation contract
 - [`AUDIO_CONFORMANCE.md`](AUDIO_CONFORMANCE.md) -- pure-Zig `fw_audio` codecs, DSP, `AudioSink` ABI, and HIL plan
 - [`STACK_CONFORMANCE.md`](STACK_CONFORMANCE.md) -- fuzzing, TLS/crypto, TCP/IP, USB, BLE, RTOS, and flash hardening matrix
-- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`JOF`, `RBKC`, `NPU1`, `ROT1`, `NSR1`, `RA8A`, `TRN1`, `TMNT`, `RAD1`)
+- [`formats/BINARY_FORMATS.md`](formats/BINARY_FORMATS.md) -- first-party binary format specs (`JOF`, `RBKC`, `NPU1`, `ROT1`, `NSR1`, `FWAP`, `TRN1`, `TMNT`, `RAD1`)
 
 ## Style, Tooling, and Policies
 
@@ -55,7 +55,7 @@ and `STYLE_GUIDE.md` before changing shipping code.
 ## Subdirectories
 
 - [`adr/`](adr/README.md) -- Architectural Decision Records (ADRs)
-- [`SOUP/`](SOUP/README.md) -- third-party SOUP qualification records
+- [`third_party/`](third_party/README.md) -- third-party component qualification records
 - [`reference/`](reference/README.md) -- committed datasheets, Hardware User's Manuals, and generated `CHAPTER_MAP.md`
 - [`diagrams/`](diagrams/) -- pure-Zig architectural and subsystem blueprint SVGs
 - [`pinouts/`](pinouts/README.md) -- generated RA8D2/RA8P1 pinout matrices

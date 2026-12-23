@@ -73,7 +73,6 @@ SKIP_EXACT_PATHS: frozenset[str] = frozenset(
 )
 SKIP_PREFIXES: tuple[str, ...] = ("docs/",)
 FIXTURE_TEST_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("apps/host/alphabet_soup/", ("test_alphabet_soup",)),
 )
 
 MAX_SCOPED_TESTS = 90

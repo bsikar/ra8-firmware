@@ -6,7 +6,7 @@ authoritative portability classification and subsystem maps, and each package's
 `src/root.zig` documents its pure-Zig API inline with `//!` / `///` comments.
 
 External build/co-processor components are documented as SOUP under
-[`docs/SOUP/`](SOUP/).
+[`docs/third_party/`](third_party/).
 
 ## In-Tree Zig Module Composition
 
@@ -17,15 +17,15 @@ dependencies and direct Zig `@import`s. `export fn ... callconv(.c)` is
 retained only at linker, ISR, TrustZone NSC, and cross-unit ABI boundaries
 ([`docs/ZIG_ABI.md`](ZIG_ABI.md)).
 
-## Loadable RTOS Modules (`.ra8app`)
+## Loadable RTOS Modules (`.fwapp`)
 
 Loadable applications run above the resident `fw_rtos` base image inside
 MPU-enforced W^X arenas, verified with Ed25519 before admission and mediated
 through a capability-checked `SVC` syscall gate and IPC queues/mailboxes:
 
-<img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .ra8app Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
+<img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .fwapp Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
 
-See [`APP_SDK.md`](APP_SDK.md) for the `.ra8app` v3 container, capability
+See [`APP_SDK.md`](APP_SDK.md) for the `.fwapp` v3 container, capability
 sandbox, dual-slot installer, watchdog supervision, and syscall ABI (`1..25`),
 and [`APP_API.md`](APP_API.md) for the low-level `fw_app_api_t` trap dispatch
 and `extern` struct layouts.

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The rule a linked ThreadX module is held to.
+//! The rule a linked RTOS module is held to.
 //!
 //! A module is loaded wherever the manager finds room. Its start-up code
 //! rebases the GOT against the load addresses, and copies initialised data

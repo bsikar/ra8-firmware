@@ -8,7 +8,7 @@ const c = @import("mocks_part2_api");
 const fw_app = struct {
     pub const appimg = struct {
         pub const Format = struct {
-            pub const magic: u32 = 0x52413841;
+            pub const magic: u32 = 0x46574150;
             pub const version_v1: u32 = 0x00000001;
             pub const version_v2: u32 = 0x00000002;
             pub const api_version_current: u32 = 0x00000002;
@@ -264,7 +264,7 @@ test "fw_app: widget launcher CRC golden + uninstall reflow" {
     try std.testing.expect(crc_a != crc_b);
 }
 
-test "fw_app: launcher reads and renders .ra8app v2 icon" {
+test "fw_app: launcher reads and renders .fwapp v2 icon" {
     var a_lib = lrMakeApp(k_lr_id_library, "library", false);
     var slots = [1]?*c.fw_app_t{null};
     var reg: c.fw_app_registry_t = .{};

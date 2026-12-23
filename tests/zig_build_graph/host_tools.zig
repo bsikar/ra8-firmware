@@ -15,7 +15,6 @@ pub const ToolTarget = struct {
 };
 
 pub const targets = [_]ToolTarget{
-    .{ .name = "alphabet_soup", .dir = "apps/host/alphabet_soup" },
     .{ .name = "cbz2jof", .dir = "apps/host/cbz2jof" },
     .{ .name = "firmware_fingerprint", .dir = "apps/host/firmware_fingerprint" },
     .{ .name = "firmware_pipeline", .dir = "apps/host/firmware_pipeline" },
@@ -24,7 +23,7 @@ pub const targets = [_]ToolTarget{
     .{ .name = "image_pyramid", .dir = "apps/host/image_pyramid" },
     .{ .name = "reg_gen", .dir = "apps/host/reg_gen" },
     .{ .name = "cache_bench", .dir = "tools/cache_bench" },
-    .{ .name = "check_txm_module_relocs", .dir = "tools/check_txm_module_relocs" },
+    .{ .name = "check_rtos_module_relocs", .dir = "tools/check_rtos_module_relocs" },
     .{ .name = "exfat_mkimage", .dir = "tools/exfat_mkimage" },
     .{ .name = "font_to_c", .dir = "tools/font_to_c" },
     .{ .name = "gen_jlink_w4", .dir = "tools/gen_jlink_w4" },

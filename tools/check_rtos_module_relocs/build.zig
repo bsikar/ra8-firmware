@@ -1,11 +1,11 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for two host tools over a linked ThreadX module.
+//! Build graph for two host tools over a linked RTOS module.
 //!
-//! `gen_txm_rebase_table` turns the data words that hold an absolute
+//! `gen_rtos_rebase_table` turns the data words that hold an absolute
 //! address into the table the module's start-up rebases them from.
-//! `check_txm_module_relocs` holds the finished module to one rule: every
+//! `check_rtos_module_relocs` holds the finished module to one rule: every
 //! such word is in that table, and the table names nothing else.
 //!
 //! `zig build` installs both and `zig build test` runs their tests, which
@@ -22,7 +22,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const exe = b.addExecutable(.{
-        .name = "check_txm_module_relocs",
+        .name = "check_rtos_module_relocs",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
@@ -32,7 +32,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(exe);
 
     const generator = b.addExecutable(.{
-        .name = "gen_txm_rebase_table",
+        .name = "gen_rtos_rebase_table",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/gen_main.zig"),
             .target = target,
@@ -47,7 +47,7 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
-    const test_step = b.step("test", "Run Zig check_txm_module_relocs tests");
+    const test_step = b.step("test", "Run Zig check_rtos_module_relocs tests");
     const roots = [_][]const u8{
         "tests/elf32_test.zig",
         "tests/check_test.zig",

@@ -1,13 +1,13 @@
 # Low-Level Module Call Table (`fw_app_api_t`)
 
 This document specifies the low-level trap convention, `extern` argument struct
-layouts, and resident-side validation order for loadable `.ra8app` modules
+layouts, and resident-side validation order for loadable `.fwapp` modules
 (`libs/fw_app/src/internal/api/`).
 
-For the full `.ra8app` v3 container header, 16-bit capability sandbox,
+For the full `.fwapp` v3 container header, 16-bit capability sandbox,
 dual-slot installer, watchdog supervisor, status words, and complete append-only
 syscall table (requests `1..25`), see [`APP_SDK.md`](APP_SDK.md) (and
-[`formats/RA8A.md`](formats/RA8A.md) for wire details).
+[`formats/FWAP.md`](formats/FWAP.md) for wire details).
 
 ## How a Call Travels
 
@@ -81,7 +81,7 @@ refused call never reaches the backend:
 
 ## Versioning and Tests
 
-`abi.version` matches the `.ra8app` header's `api_version_current` (pinned by a
+`abi.version` matches the `.fwapp` header's `api_version_current` (pinned by a
 unit test). Requests are strictly append-only: never reuse or renumber an
 existing request ID. Host coverage lives in
 `libs/fw_app/tests/app_api_test.zig` and

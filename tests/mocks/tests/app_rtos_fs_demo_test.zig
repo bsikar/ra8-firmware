@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: threadx_fs_demo's FAT mount + precondition flow.
+//! Integration test: rtos_fs_demo's FAT mount + precondition flow.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

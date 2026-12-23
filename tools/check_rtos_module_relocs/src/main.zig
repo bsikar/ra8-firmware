@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `check_txm_module_relocs <module.elf>...`
+//! `check_rtos_module_relocs <module.elf>...`
 //!
-//! Checks each linked ThreadX module image and prints a report for it. The
+//! Checks each linked RTOS module image and prints a report for it. The
 //! images must have been linked with `--emit-relocs`.
 //!
 //! Exit status: 0 when every image passes, 1 when any has a finding, 2 when
@@ -34,7 +34,7 @@ pub fn main(init: std.process.Init) u8 {
     if (args.len < 2) {
         std.Io.File.stderr().writeStreamingAll(
             io,
-            "usage: check_txm_module_relocs <module.elf>...\n",
+            "usage: check_rtos_module_relocs <module.elf>...\n",
         ) catch {};
         return Exit.unusable;
     }

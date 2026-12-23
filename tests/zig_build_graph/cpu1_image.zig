@@ -84,7 +84,7 @@ pub const Cpu1Image = struct {
     /// the compile database has no row for it.
     entry_language: EntryLanguage = .c,
     /// The ThreadX module the image carries, by name (see
-    /// `cpu1_txm_hello.find`), packed into `.txm_module` for its Module
+    /// `cpu1_mod_hello.find`), packed into `.txm_module` for its Module
     /// Manager to load in place. The app's own CPU1 linker script places it
     /// (RA8FW-431). Null for every image without a Module Manager.
     txm_module: ?[]const u8 = null,

@@ -21,8 +21,8 @@ test "an empty value stays empty, the way TX_SINGLE_MODE_SECURE= is meant" {
 }
 
 test "a bare name is 1, as gcc defines it" {
-    const d = middleware.splitDefine("-DRA8_THREADX_MODULES").?;
-    try std.testing.expectEqualStrings("RA8_THREADX_MODULES", d.name);
+    const d = middleware.splitDefine("-DRA8_RTOS_MODULES").?;
+    try std.testing.expectEqualStrings("RA8_RTOS_MODULES", d.name);
     try std.testing.expectEqualStrings("1", d.value);
 }
 

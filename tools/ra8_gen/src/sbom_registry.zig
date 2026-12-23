@@ -67,7 +67,7 @@ pub const registry = [_]Component{
         .modified = false,
         .scope = "excluded",
         .extra_notes = &.{
-            "NOT vendored: coprocessor/esp32c6/build.sh fetches the pinned upstream commit at build time into the git-ignored coprocessor/esp32c6/esp-hosted-mcu/. The build recipe, pins, and proven sdkconfig.defaults are the record; the image is the unmodified pinned upstream (no patches, no first-party components); see coprocessor/esp32c6/README.md and docs/SOUP/esp-hosted.md.",
+            "NOT vendored: coprocessor/esp32c6/build.sh fetches the pinned upstream commit at build time into the git-ignored coprocessor/esp32c6/esp-hosted-mcu/. The build recipe, pins, and proven sdkconfig.defaults are the record; the image is the unmodified pinned upstream (no patches, no first-party components); see coprocessor/esp32c6/README.md and docs/third_party/esp-hosted.md.",
             "Co-processor firmware: it runs on the ESP32-C6, not on the RA8D2, and is not part of the RA8 linked image -- hence scope=excluded. The image is the pinned esp-hosted-mcu upstream built unmodified.",
             "esp-idf toolchain pinned at v5.5.4; firmware version 2.12.11.",
         },
@@ -88,7 +88,7 @@ pub const registry = [_]Component{
         .dep_pin_spec = "\"ethos-u-vela==5.1.0\"",
         .scope = "excluded",
         .extra_notes = &.{
-            "NOT vendored: pinned as the `vela` dependency group in pyproject.toml and resolved by uv.lock; scripts/dev/setup_python.sh installs it into the git-ignored .venv and check_python_lock_policy.py holds the pin. Usage notes in tools/vela/README.md; qualification in docs/SOUP/vela.md.",
+            "NOT vendored: pinned as the `vela` dependency group in pyproject.toml and resolved by uv.lock; scripts/dev/setup_python.sh installs it into the git-ignored .venv and check_python_lock_policy.py holds the pin. Usage notes in tools/vela/README.md; qualification in docs/third_party/vela.md.",
             "Host build tool: it shapes a build input (the Ethos-U command stream) but is not part of the RA8 linked image -- hence scope=excluded. Recorded here so the SBOM-driven osv-scan issues a pkg:pypi query for the pin; PyPI is an OSV-supported ecosystem, so this purl resolves advisories today, unlike pkg:github purls, which OSV resolves only by commit range.",
         },
     },

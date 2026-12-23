@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The four memory routines gcc expects of any freestanding program, for a
-//! ThreadX module built from Zig through C (RA8FW-539).
+//! RTOS module built from Zig through C (RA8FW-539).
 //!
 //! A module links no C library, and Zig's own versions live in a runtime
 //! that is not part of the C the backend emits. So the module carries

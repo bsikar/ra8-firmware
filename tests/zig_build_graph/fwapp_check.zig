@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The built arm/txm_hello_m33.ra8app against the in-tree verifier
+//! The built arm/mod_hello_m33.fwapp against the in-tree verifier
 //! (RA8FW-479): the file the build signed is admitted with the module's own
 //! entry and stack, and a copy with one changed byte or a missing tail is
-//! refused. txm_ra8app.zig compiles this only when an ARM toolchain built the
+//! refused. fwapp_pack.zig compiles this only when an ARM toolchain built the
 //! module, so it is its own test root rather than part of build_graph_test.zig.
 
 const std = @import("std");
@@ -19,7 +19,7 @@ const Ed25519 = std.crypto.sign.Ed25519;
 const header_bytes = @sizeOf(appimg.Header);
 
 fn load() ![]u8 {
-    return std.Io.Dir.cwd().readFileAlloc(std.testing.io, built.ra8app, std.testing.allocator, .limited(1024 * 1024));
+    return std.Io.Dir.cwd().readFileAlloc(std.testing.io, built.fwapp, std.testing.allocator, .limited(1024 * 1024));
 }
 
 fn admit(bytes: []const u8) !appimg.Header {

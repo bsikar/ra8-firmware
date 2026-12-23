@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! What a ThreadX module is built with and for: the Arm GNU toolchain, by
+//! What an RTOS module is built with and for: the Arm GNU toolchain, by
 //! path, and the two cores.
 //!
 //! The toolchain is found by path, not on PATH: the cortex-m85 half needs
@@ -87,7 +87,7 @@ const m33_cpu_flag_count = 4;
 /// before the module flags: optimised for size, no hosted library assumed.
 pub const c_flags = [_][]const u8{ "-Os", "-ffreestanding", "-fno-builtin" };
 
-/// Position independent code, data through r9, no PLT, for relocatable ZMOD modules.
+/// Position independent code, data through r9, no PLT, for relocatable RMOD modules.
 pub const pic_flags = [_][]const u8{
     "-fpic",
     "-fno-plt",

@@ -358,7 +358,7 @@ run_selftest() {
   }
   trap cleanup_eth_selftest EXIT
 
-  fake_elf="${tmp_dir}/threadx_netx_tcp_echo.elf"
+  fake_elf="${tmp_dir}/rtos_tcpip_tcp_echo.elf"
   : >"$fake_elf"
   fake_objcopy="${tmp_dir}/fake_objcopy.sh"
   cat >"$fake_objcopy" <<'SH'

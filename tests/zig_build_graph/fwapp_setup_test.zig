@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the ra8app setup example walkthrough (RA8FW-1224 / RA8FW-1282).
+//! Tests for the fwapp setup example walkthrough (RA8FW-1224 / RA8FW-1282).
 
 const std = @import("std");
 const module_pack = @import("module_pack");

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `gen_txm_rebase_table <module.elf> <table.s> [--leave-out=<index>]`
+//! `gen_rtos_rebase_table <module.elf> <table.s> [--leave-out=<index>]`
 //!
 //! Reads a module linked with `--emit-relocs` and writes its rebase table as
 //! assembly. The module is then linked again with that table in it.
@@ -70,7 +70,7 @@ fn generate(init: std.process.Init, err: *std.Io.Writer) u8 {
 
 fn usage(err: anytype) u8 {
     err.writeAll(
-        "usage: gen_txm_rebase_table <module.elf> <table.s> [--leave-out=<index>]\n",
+        "usage: gen_rtos_rebase_table <module.elf> <table.s> [--leave-out=<index>]\n",
     ) catch {};
     return Exit.unusable;
 }

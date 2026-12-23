@@ -1,5 +1,5 @@
 .{
-    .name = .check_txm_module_relocs,
+    .name = .check_rtos_module_relocs,
     .version = "0.1.0",
     .fingerprint = 0xf739e6dd61f5b93c,
     .minimum_zig_version = "0.17.0",

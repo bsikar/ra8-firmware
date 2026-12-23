@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ZMOD module start thread with writable data + constant vtable + queue +
+//! RMOD module start thread with writable data + constant vtable + queue +
 //! app_request calls (`RA8FW-534`, `RA8FW-539`, `RA8FW-1621`).
 
 const std = @import("std");
@@ -41,18 +41,18 @@ fn square(x: u32) callconv(.c) u32 {
 const ops = [_]Op{ .{ .apply = double }, .{ .apply = square } };
 
 fn fail(stage: u32, detail: u32) noreturn {
-    _ = rtos.zmod.client.appRequest(Report.failed, stage, detail, 0);
-    while (true) rtos.zmod.client.sleep(100);
+    _ = rtos.module.client.appRequest(Report.failed, stage, detail, 0);
+    while (true) rtos.module.client.sleep(100);
 }
 
 fn createQueue() *anyopaque {
-    return module.zmodCreateQueue(message_bytes) orelse fail(Stage.create, 1);
+    return module.moduleCreateQueue(message_bytes) orelse fail(Stage.create, 1);
 }
 
 export fn demo_module_start(id: u32) callconv(.c) noreturn {
     _ = id;
     var ref: module.QueueRef = .{
-        .dispatcher = module.zmodDispatcher(message_bytes),
+        .dispatcher = module.moduleDispatcher(message_bytes),
         .queue = createQueue(),
     };
     var bound = ModuleQueue.init(ref.handle(), message_bytes) catch fail(Stage.bind, 0);
@@ -69,12 +69,12 @@ export fn demo_module_start(id: u32) callconv(.c) noreturn {
         var back: [message_bytes]u8 = undefined;
         const got = queue.receive(&back) catch fail(Stage.receive, step);
         if (!got) fail(Stage.receive, step);
-        _ = rtos.zmod.client.appRequest(
+        _ = rtos.module.client.appRequest(
             Report.value,
             std.mem.readInt(u32, back[0..4], .little),
             std.mem.readInt(u32, back[4..8], .little),
             @intCast(queue.free()),
         );
-        rtos.zmod.client.sleep(1);
+        rtos.module.client.sleep(1);
     }
 }

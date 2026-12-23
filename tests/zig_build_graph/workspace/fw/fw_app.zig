@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_app`: the app registry core, `.ra8app` container
+//! Build graph for `fw_app`: the app registry core, `.fwapp` container
 //! format, admission gate, and exported exported API.
 
 const std = @import("std");
@@ -111,7 +111,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     appimg_pack_test_module.addImport("appimg_pack", appimg_pack_module);
     const appimg_pack_tests = b.addTest(.{ .root_module = appimg_pack_test_module });
 
-    // A ThreadX module binary into a signed `.ra8app` (RA8FW-474). The tool
+    // A RTOS module binary into a signed `.fwapp` (RA8FW-474). The tool
     // runs on the build machine whatever this library is built for.
     const module_pack_module = b.createModule(.{
         .root_source_file = pb.path("src/internal/module_pack.zig"),
@@ -119,9 +119,9 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .optimize = optimize,
     });
     const pack_tool = b.addExecutable(.{
-        .name = "ra8app_pack",
+        .name = "fwapp_pack",
         .root_module = b.createModule(.{
-            .root_source_file = pb.path("tools/ra8app_pack.zig"),
+            .root_source_file = pb.path("tools/fwapp_pack.zig"),
             .target = b.graph.host,
             .optimize = optimize,
         }),
@@ -131,7 +131,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
         .target = b.graph.host,
         .optimize = optimize,
     }));
-    pb.exportArtifact("ra8app_pack", pack_tool);
+    pb.exportArtifact("fwapp_pack", pack_tool);
 
     var module_pack_tests: [2]*std.Build.Step.Compile = undefined;
     inline for (.{ "tests/txm_preamble_test.zig", "tests/module_pack_test.zig" }, 0..) |path, index| {

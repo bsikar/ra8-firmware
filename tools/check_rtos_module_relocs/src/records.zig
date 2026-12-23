@@ -5,14 +5,14 @@
 //! start-up walks, adding the load delta to the word at each.
 //!
 //! The table sits between two symbols and is one little-endian word for
-//! each address, as tools/check_txm_module_relocs's generator writes it.
+//! each address, as tools/check_rtos_module_relocs's generator writes it.
 
 const std = @import("std");
 const elf32 = @import("elf32.zig");
 
 pub const Names = struct {
-    pub const start = "__txm_rebase_start__";
-    pub const end = "__txm_rebase_end__";
+    pub const start = "__rtos_rebase_start__";
+    pub const end = "__rtos_rebase_end__";
 };
 
 pub const word_bytes = @sizeOf(u32);

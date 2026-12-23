@@ -21,7 +21,7 @@ fn square(x: u32) u32 {
 
 export fn demo_module_start(id: u32) callconv(.c) noreturn {
     var which = id;
-    const dispatcher = module.zmodDispatcher(8);
+    const dispatcher = module.moduleDispatcher(8);
     while (true) : (which +%= 1) {
         counter = if (which & 1 == 0) double(counter) else square(counter);
         var ref: module.QueueRef = .{
@@ -31,6 +31,6 @@ export fn demo_module_start(id: u32) callconv(.c) noreturn {
         var waiting: tx.Ulong = 0;
         var free: tx.Ulong = 0;
         _ = module.api.info_get(ref.handle(), null, &waiting, &free, null, null, null);
-        rtos.zmod.client.sleep(1);
+        rtos.module.client.sleep(1);
     }
 }

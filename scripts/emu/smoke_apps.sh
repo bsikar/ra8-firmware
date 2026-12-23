@@ -55,7 +55,7 @@ smoke_ms_budget() { # app -> integer ms
 }
 
 # USB device-enumeration apps: chapter-9 enumeration on the USBFS jack.
-usb_enum_apps="usb_cdc_echo threadx_usbx_cdc_demo usb_hid_device usb_msc_device usb_printer_vendor"
+usb_enum_apps="usb_cdc_echo rtos_usb_cdc_demo usb_hid_device usb_msc_device usb_printer_vendor"
 
 # USB host-mode apps: enumerate and exercise the virtual HID / MSC peer.
 usb_host_apps="usb_host_keyboard usb_host_msc_browse usb_host_file_ops"

@@ -145,8 +145,8 @@ fn symbols(image: *Image, spec: Spec, headers: *[section_count]Header) void {
         .{ .name = "__RAM_segment_end__", .value = Address.data_end, .section = absolute },
     };
     const table = [_]Entry{
-        .{ .name = "__txm_rebase_start__", .value = Address.rodata, .section = 2 },
-        .{ .name = "__txm_rebase_end__", .value = Address.rodata + record_bytes, .section = 2 },
+        .{ .name = "__rtos_rebase_start__", .value = Address.rodata, .section = 2 },
+        .{ .name = "__rtos_rebase_end__", .value = Address.rodata + record_bytes, .section = 2 },
     };
 
     var strings: [256]u8 = undefined;

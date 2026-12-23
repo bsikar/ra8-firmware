@@ -1,15 +1,15 @@
-//! ZMOD relocatable modules for CPU1 (Cortex-M33) and CPU0 (Cortex-M85)
-//! (`RA8FW-1621`). All modules link against `zmod_module.ld` and pack via
-//! `zmod_pack`.
+//! RMOD relocatable modules for CPU1 (Cortex-M33) and CPU0 (Cortex-M85)
+//! (`RA8FW-1621`). All modules link against `rtos_module.ld` and pack via
+//! `module_pack`.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const middleware = @import("middleware.zig");
-const module_object = @import("txm_module_object.zig");
-const target = @import("txm_module_target.zig");
+const module_object = @import("rtos_module_object.zig");
+const target = @import("rtos_module_target.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 
-pub const step_description = "Build the hello-world ZMOD module for CPU1 (Cortex-M33) as arm/txm_hello_m33.elf";
+pub const step_description = "Build the hello-world RMOD module for CPU1 (Cortex-M33) as arm/mod_hello_m33.elf";
 
 pub const Module = struct {
     name: []const u8,
@@ -21,59 +21,59 @@ pub const Module = struct {
 };
 
 pub const hello_world = Module{
-    .name = "txm_hello_m33",
-    .entry_source = "apps/board/threadx_modules/txm_hello_m33/module_start.zig",
+    .name = "mod_hello_m33",
+    .entry_source = "apps/board/rtos_modules/mod_hello_m33/module_start.zig",
 };
 
 pub const fault = Module{
-    .name = "txm_fault_m33",
-    .entry_source = "apps/board/threadx_modules/txm_fault_m33/module_start.zig",
+    .name = "mod_fault_m33",
+    .entry_source = "apps/board/rtos_modules/mod_fault_m33/module_start.zig",
 };
 
 pub const table = Module{
-    .name = "txm_table_m33",
-    .entry_source = "tests/zig_build_graph/txm_module_probes/table.zig",
+    .name = "mod_table_m33",
+    .entry_source = "tests/zig_build_graph/rtos_module_probes/table.zig",
 };
 
 pub const rpc = Module{
-    .name = "txm_rpc_m33",
-    .entry_source = "apps/board/threadx_modules/txm_rpc_cpu1/src/module_start.zig",
+    .name = "mod_rpc_m33",
+    .entry_source = "apps/board/rtos_modules/mod_rpc_cpu1/src/module_start.zig",
 };
 
 pub const helium = Module{
-    .name = "txm_helium_m85",
-    .entry_source = "apps/board/threadx_modules/txm_helium_m85/module_start.zig",
+    .name = "mod_helium_m85",
+    .entry_source = "apps/board/rtos_modules/mod_helium_m85/module_start.zig",
     .core = .cortex_m85,
     .use_fp = true,
 };
 
 pub const dual_server = Module{
-    .name = "txm_dual_server_m33",
-    .entry_source = "apps/board/threadx_modules/txm_dual_mailbox/src/server_module.zig",
+    .name = "mod_dual_server_m33",
+    .entry_source = "apps/board/rtos_modules/mod_dual_mailbox/src/server_module.zig",
 };
 
 pub const dual_client = Module{
-    .name = "txm_dual_client_m33",
-    .entry_source = "apps/board/threadx_modules/txm_dual_mailbox/src/client_module.zig",
+    .name = "mod_dual_client_m33",
+    .entry_source = "apps/board/rtos_modules/mod_dual_mailbox/src/client_module.zig",
 };
 
 pub const tour = Module{
-    .name = "txm_tour_m33",
-    .entry_source = "apps/board/threadx_modules/txm_tour_m33/module_start.zig",
+    .name = "mod_tour_m33",
+    .entry_source = "apps/board/rtos_modules/mod_tour_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };
 
 pub const translate = Module{
-    .name = "txm_translate_m33",
-    .entry_source = "apps/board/threadx_modules/txm_translate_m33/module_start.zig",
+    .name = "mod_translate_m33",
+    .entry_source = "apps/board/rtos_modules/mod_translate_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };
 
 pub const touch_led = Module{
-    .name = "txm_touch_led_m33",
-    .entry_source = "apps/board/threadx_modules/txm_touch_led_m33/module_start.zig",
+    .name = "mod_touch_led_m33",
+    .entry_source = "apps/board/rtos_modules/mod_touch_led_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };
@@ -92,7 +92,7 @@ pub fn find(wanted: []const u8) ?Module {
 
 pub const linker_script = module_object.linker_script;
 pub const entry_symbol = module_object.entry_symbol;
-pub const preamble_id: u32 = 0x444F4D5A; // "ZMOD"
+pub const preamble_id: u32 = 0x444F4D52; // "RMOD"
 pub const module_section = ".txm_module";
 
 pub const link_flags = [_][]const u8{
@@ -153,7 +153,7 @@ pub fn image(
     if (module.api) root.addImport("fw_app_api", workspace.dependency(b, "fw_app", .{}).module("app_api"));
     const entry = module_object.object(b, ctx, module.name, root);
     const elf = module_object.link(b, ctx, module.name, entry, null, module.stack_size);
-    const bin = module_object.packZmod(b, elf, b.fmt("{s}.bin", .{module.name}), module.stack_size, module.use_fp);
+    const bin = module_object.packModule(b, elf, b.fmt("{s}.bin", .{module.name}), module.stack_size, module.use_fp);
     return .{ .elf = elf, .bin = bin, .map = null };
 }
 

@@ -76,5 +76,4 @@ apply to the root invocation only.
 The following targets live outside the host suites:
 
 - `test_reflow_v2`: `fw_layout`-backed reflow v2 host unit and golden parity suite (`fw_reflow_v2`, included in `apps` / `app_reflow`).
-- `test_alphabet_soup_cli_*`: shell/CLI exit-code wrapper checks over the `alphabet_soup` executable.
 - Per-library native Zig unit tests (`*_zig_tests`): owned by each library's `build.zig` and the root `zig build test-zig` step.

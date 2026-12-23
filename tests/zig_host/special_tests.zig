@@ -6,7 +6,6 @@
 //! - RA8P1-gated NPU suites (`test_ra8_npu`, `test_ra8_npu_loader`)
 //! - LevelX / VFS storage suites (`test_ra8_cache_store`, `test_lx_fs_backend`,
 //!   `test_lx_fs_vfs_e2e`, `test_vfs_port_demo_consumer`, `test_cache_store_demo`)
-//! - hosted Alphabet Soup unit suite (`test_alphabet_soup`)
 
 const std = @import("std");
 const repo = @import("repo.zig");
@@ -129,11 +128,6 @@ pub fn wireCoreCryptoNpuStorage(b: *std.Build, ctx: SpecialContext) usize {
 
     // 5. LevelX & VFS storage suites
     count += wireStorageSpecialSuites(b, ctx, &compat_mod_cache);
-
-    // 6. Hosted Alphabet Soup unit suite
-    if (matchesAnySuite(ctx, "test_alphabet_soup", &.{ "host", "apps", "host_alphabet_soup" })) {
-        count += wireAlphabetSoup(b, ctx);
-    }
 
     return count;
 }
@@ -325,38 +319,4 @@ fn wireStorageSpecialSuites(
     }
 
     return count;
-}
-
-fn wireAlphabetSoup(b: *std.Build, ctx: SpecialContext) usize {
-    const app_dir = "../apps/host/alphabet_soup";
-    const mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../apps/host/alphabet_soup/tests/alphabet_soup_test.zig"),
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    const soup_mod = b.createModule(.{
-        .root_source_file = repo.path(b, b.fmt("{s}/src/soup_root.zig", .{app_dir})),
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-        .link_libc = true,
-        .sanitize_c = .off,
-    });
-    soup_mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
-    mod.addImport("ra8_posix", ctx.bundle.zig_archives.ra8_posix_mod);
-    mod.addImport("soup", soup_mod);
-
-    const exe = b.addTest(.{ .name = "test_alphabet_soup", .root_module = mod });
-    exe.link_gc_sections = true;
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_posix);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_if_fs);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.ra8_io);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_mem);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_core_zig);
-    exe.root_module.linkLibrary(ctx.bundle.zig_archives.fw_arch_armv8m);
-    ctx.build_step.dependOn(&exe.step);
-    ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
-    recordTest(b, ctx.manifest, "host", "test_alphabet_soup");
-    return 1;
 }

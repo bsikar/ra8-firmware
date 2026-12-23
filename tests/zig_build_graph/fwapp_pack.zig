@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The signed `.ra8app` files of the CPU1 modules (RA8FW-479, RA8FW-837). The
-//! build runs fw_app's `ra8app_pack` on a module binary with the test-only
-//! key in libs/fw_app/tools/test_key.zig and installs arm/<module>.ra8app;
-//! the test step admits txm_hello_m33.ra8app with the in-tree verifier and
-//! refuses a tampered and a truncated copy (txm_ra8app_check.zig).
+//! The signed `.fwapp` files of the CPU1 modules (RA8FW-479, RA8FW-837). The
+//! build runs fw_app's `fwapp_pack` on a module binary with the test-only
+//! key in libs/fw_app/tools/test_key.zig and installs arm/<module>.fwapp;
+//! the test step admits mod_hello_m33.fwapp with the in-tree verifier and
+//! refuses a tampered and a truncated copy (fwapp_check.zig).
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const build_type = @import("build_type.zig");
 const test_key = @import("../../libs/fw_app/tools/test_key.zig");
-/// One module's manifest identity: what `ra8app_pack` writes into the
-/// `.ra8app`.
+/// One module's manifest identity: what `fwapp_pack` writes into the
+/// `.fwapp`.
 pub const Identity = struct {
     app_id: []const u8,
     display_name: []const u8,
@@ -49,25 +49,25 @@ pub const touch_led = Identity{
     .capabilities = test_key.touch_led_capabilities,
 };
 
-/// Packs `bin`, the binary of module `name`, into a signed `<name>.ra8app`
+/// Packs `bin`, the binary of module `name`, into a signed `<name>.fwapp`
 /// with `identity`'s manifest and installs it under `arm/`.
 pub fn add(b: *std.Build, step: *std.Build.Step, name: []const u8, bin: std.Build.LazyPath, identity: Identity) std.Build.LazyPath {
-    const file_name = b.fmt("{s}.ra8app", .{name});
+    const file_name = b.fmt("{s}.fwapp", .{name});
     const run = b.addRunArtifact(packTool(b));
     run.addFileArg(b.addWriteFiles().add("test_seed.bin", &test_key.seed));
     run.addArgs(&.{ identity.app_id, identity.display_name, identity.capabilities });
     run.addFileArg(bin);
-    const ra8app = run.addOutputFileArg(file_name);
-    step.dependOn(&b.addInstallFileWithDir(ra8app, .{ .custom = "arm" }, file_name).step);
-    return ra8app;
+    const fwapp = run.addOutputFileArg(file_name);
+    step.dependOn(&b.addInstallFileWithDir(fwapp, .{ .custom = "arm" }, file_name).step);
+    return fwapp;
 }
 
-/// Runs txm_ra8app_check.zig against `ra8app` as part of `test_step`.
-pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.LazyPath) void {
+/// Runs fwapp_check.zig against `fwapp` as part of `test_step`.
+pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, fwapp: std.Build.LazyPath) void {
     const options = b.addOptions();
-    options.addOptionPath("ra8app", ra8app);
+    options.addOptionPath("fwapp", fwapp);
     const root = b.createModule(.{
-        .root_source_file = b.path("tests/zig_build_graph/txm_ra8app_check.zig"),
+        .root_source_file = b.path("tests/zig_build_graph/fwapp_check.zig"),
         .target = b.graph.host,
     });
     const app_dep = workspace.dependency(b, "fw_app", .{});
@@ -80,5 +80,5 @@ pub fn addCheck(b: *std.Build, test_step: *std.Build.Step, ra8app: std.Build.Laz
 fn packTool(b: *std.Build) *std.Build.Step.Compile {
     return workspace.dependency(b, "fw_app", .{
         .optimize = build_type.release_tool_optimize,
-    }).artifact("ra8app_pack");
+    }).artifact("fwapp_pack");
 }

@@ -11,7 +11,7 @@ const std = @import("std");
 const cpu1_image = @import("cpu1_image.zig");
 const app_local_mod = @import("app_local.zig");
 const ns_image_mod = @import("ns_image.zig");
-const m85_txm = @import("app_table_m85_txm.zig");
+const m85_mod = @import("app_table_m85_mod.zig");
 const tail = @import("app_table_tail.zig");
 
 /// One named module a Zig main imports: `@import(name)` resolves either to a
@@ -39,7 +39,7 @@ pub const CrossApp = struct {
     aux_srcs: []const []const u8 = &.{},
     cpu1: ?cpu1_image.Cpu1Image = null,
     /// The ThreadX module an M85 Module Manager app loads, by its name in
-    /// `cpu1_txm_hello.modules` (RA8FW-796). Set, the M85 image links
+    /// `cpu1_mod_hello.modules` (RA8FW-796). Set, the M85 image links
     /// `threadx_m85_modules` in place of `threadx` and packs the module into
     /// `.txm_module`; see m85_txm_manager.zig. Null for every other app.
     txm_module: ?[]const u8 = null,
@@ -48,12 +48,12 @@ pub const CrossApp = struct {
     /// `_txm_module_manager_memory_load` (RA8FW-830).
     txm_manager: bool = false,
     /// Links `threadx_m85_modules` like `txm_module` does, and packs the
-    /// named module as a signed `.ra8app` into `.txm_module` (txm_ra8app.add),
+    /// named module as a signed `.fwapp` into `.txm_module` (fwapp_pack.add),
     /// which the image verifies and memory-loads (RA8FW-680). Null for every
     /// other app.
-    ra8app_module: ?[]const u8 = null,
-    /// Carries signed `.ra8app` modules packed into `.txm_module` (RA8FW-1019).
-    ra8app_modules: []const []const u8 = &.{},
+    fwapp_module: ?[]const u8 = null,
+    /// Carries signed `.fwapp` modules packed into `.txm_module` (RA8FW-1019).
+    fwapp_modules: []const []const u8 = &.{},
     stack_bytes: u32 = 2200,
     /// The REGION the call names (`THREADX_HEAP SDRAM` -> `"SDRAM"`), not a
     /// flag: the fragment is one PROVIDE of ORIGIN(<region>), so the region
@@ -200,14 +200,14 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        // threadx_blink is the smallest app that names one: `USES threadx`
+        // rtos_blink is the smallest app that names one: `USES threadx`
         // and nothing else, no LIBS, no EXTRA_SRCS, no migrated Zig archive,
         // so the unwind-table link failure does not block it and its
         // first-party set is byte-for-byte
         // blink_hal's 200 TUs. Everything that differs between the two apps
         // is the middleware, which is what makes it the right fourth app.
-        .name = "threadx_blink",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/threadx_blink",
+        .name = "rtos_blink",
+        .dir = "examples/ek_ra8d2/hw_validated/hil/rtos_blink",
         .board = "libs/ra8_board_ek_ra8d2",
         // Fork dropped by 9dd9f1d1 ("convert the 42 forked ThreadX app
         // maps onto the board script"), so this resolves to the board's.
@@ -526,8 +526,8 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        .name = "threadx_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/threadx_cpu1",
+        .name = "rtos_cpu1",
+        .dir = "examples/ek_ra8d2/hw_pending/rtos_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -562,8 +562,8 @@ pub const cross_apps = [_]CrossApp{
         },
     },
     .{
-        .name = "txm_manager_cpu1",
-        .dir = "apps/board/threadx_modules/txm_manager_cpu1",
+        .name = "mod_manager_cpu1",
+        .dir = "apps/board/rtos_modules/mod_manager_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -577,15 +577,15 @@ pub const cross_apps = [_]CrossApp{
             .entry_language = .zig,
             .uses = &.{},
             .rtos = true,
-            .txm_module = "txm_hello_m33",
+            .txm_module = "mod_hello_m33",
         },
     },
     .{
         // The negative case: CPU1's Module Manager starts a module that
         // stores outside its MPU regions and must survive it (RA8FW-459).
-        // Appended after txm_manager_cpu1 for the same reason.
-        .name = "txm_fault_cpu1",
-        .dir = "apps/board/threadx_modules/txm_fault_cpu1",
+        // Appended after mod_manager_cpu1 for the same reason.
+        .name = "mod_fault_cpu1",
+        .dir = "apps/board/rtos_modules/mod_fault_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -599,15 +599,15 @@ pub const cross_apps = [_]CrossApp{
             .entry_language = .zig,
             .uses = &.{},
             .rtos = true,
-            .txm_module = "txm_fault_m33",
+            .txm_module = "mod_fault_m33",
         },
     },
     .{
         // A module that keeps addresses in its data: built through C and
         // rebased at start-up, and checked by the values it reports
-        // (RA8FW-539). Appended after txm_fault_cpu1 for the same reason.
-        .name = "txm_table_cpu1",
-        .dir = "apps/board/threadx_modules/txm_table_cpu1",
+        // (RA8FW-539). Appended after mod_fault_cpu1 for the same reason.
+        .name = "mod_table_cpu1",
+        .dir = "apps/board/rtos_modules/mod_table_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -621,7 +621,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_language = .zig,
             .uses = &.{},
             .rtos = true,
-            .txm_module = "txm_table_m33",
+            .txm_module = "mod_table_m33",
         },
     },
     .{
@@ -648,8 +648,8 @@ pub const cross_apps = [_]CrossApp{
         // A module that calls a resident-image service through fw_rpc over
         // ThreadX queues, the resident side serving it (RA8FW-544). Appended
         // last so the positional picks stay put.
-        .name = "txm_rpc_cpu1",
-        .dir = "apps/board/threadx_modules/txm_rpc_cpu1",
+        .name = "mod_rpc_cpu1",
+        .dir = "apps/board/rtos_modules/mod_rpc_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -663,7 +663,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_language = .zig,
             .uses = &.{},
             .rtos = true,
-            .txm_module = "txm_rpc_m33",
+            .txm_module = "mod_rpc_m33",
             .rpc = true,
         },
     },
@@ -673,8 +673,8 @@ pub const cross_apps = [_]CrossApp{
         // console, so the emulator can run a real firmware image through
         // RA8EMU-243 (RA8FW-503). Zig main, no C of its own; ThreadX only,
         // nothing in LIBS. Appended last so the positional picks stay put.
-        .name = "threadx_stkof",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/threadx_stkof",
+        .name = "rtos_stkof",
+        .dir = "examples/ek_ra8d2/hil_needs_revalidation/rtos_stkof",
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
@@ -683,8 +683,8 @@ pub const cross_apps = [_]CrossApp{
         .zig_main = "src/main.zig",
     },
     .{
-        .name = "txm_reload_cpu1",
-        .dir = "apps/board/threadx_modules/txm_reload_cpu1",
+        .name = "mod_reload_cpu1",
+        .dir = "apps/board/rtos_modules/mod_reload_cpu1",
         .cpu1_image = true,
         .board = "libs/ra8_board_ek_ra8d2",
         .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
@@ -698,7 +698,7 @@ pub const cross_apps = [_]CrossApp{
             .entry_language = .zig,
             .uses = &.{},
             .rtos = true,
-            .txm_module = "txm_hello_m33",
+            .txm_module = "mod_hello_m33",
         },
     },
-} ++ m85_txm.apps ++ tail.apps;
+} ++ m85_mod.apps ++ tail.apps;

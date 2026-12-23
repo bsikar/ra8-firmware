@@ -25,7 +25,7 @@ Separation is enforced at compile time and in emulation:
 
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
-| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/threadx_modules/txm_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
+| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
@@ -38,7 +38,7 @@ Separation is enforced at compile time and in emulation:
   (`vctp16q`, `vshrq_n_u16`, `vshlq_n_u16`, `vstrhq_p_u16`) converting
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
   bit-identical scalar fallback on host builds.
-- **RTOS Helium context integrity (`apps/board/threadx_modules/txm_helium_m85`):**
+- **RTOS Helium context integrity (`apps/board/rtos_modules/mod_helium_m85`):**
   Proves that preemptive ThreadX module switches on Cortex-M85 preserve both
   kernel and module `Q0-Q7` (`S0-S31`) vector lanes and `VPR.P0` predication
   state across exception return.
@@ -59,7 +59,7 @@ Separation is enforced at compile time and in emulation:
   bounded-poll and IRQ-driven completion (`ra8_npu_wait`, `ra8_npu_wait_irq`).
 - **Model container and offline compiler (`libs/ra8_hal/src/internal/npu_loader.zig`,
   `libs/fw_npu/`, `tools/vela/`):** Offline Vela
-  (`ethos-u-vela==5.1.0`, see `docs/SOUP/vela.md`) compiles quantized `.tflite`
+  (`ethos-u-vela==5.1.0`, see `docs/third_party/vela.md`) compiles quantized `.tflite`
   models into `.npub` containers with FNV-1a integrity verification and static
   16-byte-aligned SRAM arena planning.
 - **Ethos-U kernel adapter (`libs/ra8_hal/src/ethosu.zig`, `libs/ra8_hal/src/internal/ethosu.zig`):** Wires
@@ -129,6 +129,6 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
   register-level, memory-map, FPU, and pinout comparison between RA8P1 and RA8D2
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) -- layered firmware architecture
   and freestanding runtime rules
-- [`docs/SOUP/vela.md`](SOUP/vela.md) -- offline Ethos-U Vela compiler qualification record
+- [`docs/third_party/vela.md`](third_party/vela.md) -- offline Ethos-U Vela compiler qualification record
   (on-target runtime is first-party Zig under `libs/fw_npu/`)
 - [`docs/formats/NPU1.md`](formats/NPU1.md) -- `.npub` model container format

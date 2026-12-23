@@ -276,15 +276,15 @@ pub fn wireMocksSuites(b: *std.Build, ctx: special_tests.SpecialContext) usize {
         test_mod.addImport("ra8_hal_ext", hal_ext_mod);
 
         for (spec.zig_imports) |zi| {
-            const zmod = b.createModule(.{
+            const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, zi.root_source),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
                 .sanitize_c = .off,
             });
-            ctx.bundle.zig_archives.addHostFirmwareImports(zmod);
-            test_mod.addImport(zi.name, zmod);
+            ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
+            test_mod.addImport(zi.name, zig_mod);
         }
 
         const exe = b.addTest(.{

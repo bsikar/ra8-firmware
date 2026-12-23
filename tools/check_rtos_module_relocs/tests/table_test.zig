@@ -126,13 +126,13 @@ test "the table is one word for each entry between its two symbols" {
     var writer: std.Io.Writer = .fixed(&buf);
     try table.write(&writer, &.{ 0x10000020, 0x10000024 }, null);
     const text = writer.buffered();
-    const section = ".section .rodata.txm_rebase,\"a\",%progbits";
+    const section = ".section .rodata.rtos_rebase,\"a\",%progbits";
     try testing.expect(std.mem.indexOf(u8, text, section) != null);
     try testing.expect(std.mem.endsWith(u8, text,
-        \\__txm_rebase_start__:
+        \\__rtos_rebase_start__:
         \\    .word 0x10000020
         \\    .word 0x10000024
-        \\__txm_rebase_end__:
+        \\__rtos_rebase_end__:
         \\
     ));
 }
@@ -142,7 +142,7 @@ test "an empty table is the two symbols at one address" {
     var writer: std.Io.Writer = .fixed(&buf);
     try table.write(&writer, &.{}, null);
     const text = writer.buffered();
-    try testing.expect(std.mem.endsWith(u8, text, "__txm_rebase_start__:\n__txm_rebase_end__:\n"));
+    try testing.expect(std.mem.endsWith(u8, text, "__rtos_rebase_start__:\n__rtos_rebase_end__:\n"));
     try testing.expect(std.mem.indexOf(u8, text, ".word") == null);
 }
 
