@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for the ZMOD module header reader (`txm_preamble.zig`, `RA8FW-1621`).
+//! Tests for the RMOD module header reader (`txm_preamble.zig`, `RA8FW-1621`).
 
 const std = @import("std");
 const module_pack = @import("module_pack");
@@ -33,7 +33,7 @@ fn put(bytes: []u8, offset: usize, value: u32) void {
     std.mem.writeInt(u32, bytes[offset..][0..4], value, .little);
 }
 
-test "ZMOD header reports entry, stack, total code size, and RAM size" {
+test "RMOD header reports entry, stack, total code size, and RAM size" {
     const bytes = module();
     const read = try preamble.read(&bytes);
     try std.testing.expectEqual(@as(u32, 0x20), read.entry_offset);
@@ -42,13 +42,13 @@ test "ZMOD header reports entry, stack, total code size, and RAM size" {
     try std.testing.expectEqual(@as(u32, data_size + bss_size), read.ram_data_size);
 }
 
-test "an image without the ZMOD magic is not a module" {
+test "an image without the RMOD magic is not a module" {
     var bytes = module();
     put(&bytes, preamble.Header.off_magic, 0x4D4F4455);
     try std.testing.expectError(preamble.Error.NotAModule, preamble.read(&bytes));
 }
 
-test "an image shorter than the ZMOD header is refused" {
+test "an image shorter than the RMOD header is refused" {
     const bytes = module();
     try std.testing.expectError(preamble.Error.ShortImage, preamble.read(bytes[0 .. preamble.Header.bytes - 1]));
 }

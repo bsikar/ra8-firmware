@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The `.ra8app` admission decision: parse, grant, signature, in that order.
+//! The `.fwapp` admission decision: parse, grant, signature, in that order.
 //! Default-deny throughout. The Ed25519 primitive is not here; it arrives as
 //! a `Backend` seam, which is what lets the policy be proven off target while
 //! the primitive is proven where it lives.
@@ -75,7 +75,7 @@ pub const Backend = struct {
 
 /// Whether a signature field is the all-zero "unsigned" pattern.
 ///
-/// An unsigned `.ra8app` is spelled by leaving the field zero, which is what a
+/// An unsigned `.fwapp` is spelled by leaving the field zero, which is what a
 /// builder that never ran the signer produces. Refusing it here rather than in
 /// the backend keeps "unsigned modules are rejected" true even against a
 /// backend that would happily verify against a zero signature.

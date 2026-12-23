@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Sample `.ra8app` #2: 2048 (`RA8FW-1807`).
+//! Sample `.fwapp` #2: 2048 (`RA8FW-1807`).
 //! Freestanding, zero-heap 4x4 sliding tile puzzle with authentic single-merge
 //! rules, touch swipe recognition, deterministic xorshift32 spawner, win/loss
 //! detection, and sandboxed CRC32C high-score persistence.

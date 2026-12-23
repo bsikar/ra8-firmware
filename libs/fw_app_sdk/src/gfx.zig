@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Zero-heap immediate-mode 2D graphics & 5x7 bitmap text helper for `.ra8app`
+//! Zero-heap immediate-mode 2D graphics & 5x7 bitmap text helper for `.fwapp`
 //! SDK apps (`RA8FW-1807`). Renders exclusively via `drawRect` syscalls so it
 //! requires zero dynamic memory and works identically across any display size.
 

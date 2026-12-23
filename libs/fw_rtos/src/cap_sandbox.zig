@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Capability-based permission enforcement sandbox for third-party `.ra8app`
+//! Capability-based permission enforcement sandbox for third-party `.fwapp`
 //! modules (`RA8FW-1804`). Self-contained, zero-heap, freestanding Zig.
 //!
 //! Enforces default-deny capability masks (`display`, `fs`, `net`, `led`,
@@ -13,7 +13,7 @@
 
 const std = @import("std");
 
-/// Capability bit definitions shared with `.ra8app` v1/v2/v3 headers.
+/// Capability bit definitions shared with `.fwapp` v1/v2/v3 headers.
 /// Bits 0..3 are bit-identical to `fw_app` v1/v2 `Capability`.
 pub const Cap = struct {
     pub const none: u64 = 0x0000_0000_0000_0000;
@@ -154,7 +154,7 @@ pub const ResourceUsage = struct {
     open_sockets: u16 = 0,
 };
 
-/// Admission request produced from a verified `.ra8app` manifest.
+/// Admission request produced from a verified `.fwapp` manifest.
 pub const AdmissionRequest = struct {
     app_id: []const u8,
     requested_caps: u64,

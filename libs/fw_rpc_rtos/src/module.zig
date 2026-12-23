@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The RTOS queue services as code inside a module reaches them: through a
-//! caller-supplied `Dispatcher` (for host unit tests) or via `zmodDispatcher`
+//! caller-supplied `Dispatcher` (for host unit tests) or via `moduleDispatcher`
 //! forwarding over `fw_rtos` `SVC #2` (`queue_create`, `queue_send`,
 //! `queue_recv`, `queue_info`).
 
@@ -45,7 +45,7 @@ pub const QueueRef = struct {
 
 pub const api: tx.Api = .{ .send = send, .receive = receive, .info_get = infoGet };
 
-fn zmodSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
+fn moduleSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
     if (comptime is_armv8m_target) {
         return asm volatile ("svc #2"
             : [ret] "={r0}" (-> i32),
@@ -58,15 +58,15 @@ fn zmodSvc(kind: u32, arg0: u32, arg1: u32, arg2: u32) i32 {
     return -1;
 }
 
-/// Allocate a kernel-managed ZMOD IPC queue via `SVC #2` (`SyscallKind.queue_create = 14`),
+/// Allocate a kernel-managed RMOD IPC queue via `SVC #2` (`SyscallKind.queue_create = 14`),
 /// returning a non-null `Handle` (`qid + 1`) or `null` on failure.
-pub fn zmodCreateQueue(msg_bytes: u32) ?*anyopaque {
-    const qid = zmodSvc(14, msg_bytes, 0, 0);
+pub fn moduleCreateQueue(msg_bytes: u32) ?*anyopaque {
+    const qid = moduleSvc(14, msg_bytes, 0, 0);
     if (qid < 0) return null;
     return @ptrFromInt(@as(usize, @intCast(qid)) + 1);
 }
 
-const ZmodQueueInfo = extern struct {
+const ModuleQueueInfo = extern struct {
     enqueued: u32 = 0,
     available: u32 = 0,
 };
@@ -80,7 +80,7 @@ fn mapSvcStatus(rc: i32) tx.Ulong {
 
 /// Returns a `Dispatcher` backed by `fw_rtos` `SVC #2` syscalls for
 /// queues with fixed `msg_bytes` messages.
-pub fn zmodDispatcher(comptime msg_bytes: u32) Dispatcher {
+pub fn moduleDispatcher(comptime msg_bytes: u32) Dispatcher {
     const S = struct {
         fn dispatch(request: tx.Ulong, p1: tx.Ulong, p2: tx.Ulong, p3: tx.Ulong) callconv(.c) tx.Ulong {
             const qid: u32 = if (p1 > 0) std.math.cast(u32, p1 - 1) orelse return 0xFF else return 0xFF;
@@ -88,19 +88,19 @@ pub fn zmodDispatcher(comptime msg_bytes: u32) Dispatcher {
                 Request.queue_send => {
                     if (p2 == 0) return 0xFF;
                     const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
-                    return mapSvcStatus(zmodSvc(6, qid, p2_u32, msg_bytes));
+                    return mapSvcStatus(moduleSvc(6, qid, p2_u32, msg_bytes));
                 },
                 Request.queue_receive => {
                     if (p2 == 0) return 0xFF;
                     const p2_u32 = std.math.cast(u32, p2) orelse return 0xFF;
-                    return mapSvcStatus(zmodSvc(7, qid, p2_u32, msg_bytes));
+                    return mapSvcStatus(moduleSvc(7, qid, p2_u32, msg_bytes));
                 },
                 Request.queue_info_get => {
                     const p3_addr = std.math.cast(usize, p3) orelse return 0xFF;
                     if (p3_addr == 0 or (p3_addr % @alignOf(tx.Ulong)) != 0) return 0xFF;
                     const extra: *[Extra.words]tx.Ulong = @ptrFromInt(p3_addr);
-                    var info = ZmodQueueInfo{};
-                    const rc = zmodSvc(13, qid, @intFromPtr(&info), 0);
+                    var info = ModuleQueueInfo{};
+                    const rc = moduleSvc(13, qid, @intFromPtr(&info), 0);
                     if (rc != 0) return 0xFF;
                     if (extra[Extra.enqueued] != 0) {
                         const ea = std.math.cast(usize, extra[Extra.enqueued]) orelse return 0xFF;

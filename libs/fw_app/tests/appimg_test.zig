@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Format tests for the `.ra8app` container: every refusal the parser can
+//! Format tests for the `.fwapp` container: every refusal the parser can
 //! reach, the two spans, format v1 and v2 with icon metadata, and the capability comparison.
 
 const std = @import("std");

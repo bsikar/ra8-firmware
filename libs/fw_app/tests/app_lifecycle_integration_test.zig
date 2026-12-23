@@ -5,7 +5,7 @@
 //! (`RA8FW-1809`).
 //!
 //! Exercises the full end-to-end app lifecycle in-process on the host:
-//! 1. Signed `.ra8app` v3 package creation -> USB MSC & Wi-Fi HTTP upload
+//! 1. Signed `.fwapp` v3 package creation -> USB MSC & Wi-Fi HTTP upload
 //!    framing -> atomic dual-slot flash install -> power-cut recovery ->
 //!    runtime hot-load -> atomic upgrade & automatic crash-triggered rollback
 //!    -> clean uninstall.

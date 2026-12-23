@@ -421,9 +421,9 @@ pub export fn fw_app_uninstall(reg: ?*Registry, id: u16) callconv(.c) u16 {
     return code(.ok);
 }
 
-// `.ra8app` container format
+// `.fwapp` container format
 
-/// The `.ra8app` file header, as laid out on disk (`ra8_appimg_header_t`).
+/// The `.fwapp` file header, as laid out on disk (`ra8_appimg_header_t`).
 pub const AppImgHeader = appimg.Header;
 
 /// A byte range within the file image (`ra8_appimg_span_t`).
@@ -518,7 +518,7 @@ fn admissionCode(err: appimg_verify.Error) u16 {
     };
 }
 
-/// Read and validate a `.ra8app` header from the head of a file image.
+/// Read and validate a `.fwapp` header from the head of a file image.
 pub export fn ra8_appimg_parse(
     bytes: ?[*]const u8,
     len: usize,
@@ -532,7 +532,7 @@ pub export fn ra8_appimg_parse(
     return code(.ok);
 }
 
-/// Report the byte range an `.ra8app` signature covers.
+/// Report the byte range an `.fwapp` signature covers.
 pub export fn ra8_appimg_signed_span(
     header: ?*const AppImgHeader,
     len: usize,
@@ -562,7 +562,7 @@ pub export fn ra8_appimg_payload_span(
     return code(.ok);
 }
 
-/// Report the byte range the app icon occupies within the `.ra8app` file.
+/// Report the byte range the app icon occupies within the `.fwapp` file.
 pub export fn ra8_appimg_icon_span(
     header: ?*const AppImgHeader,
     len: usize,
@@ -577,7 +577,7 @@ pub export fn ra8_appimg_icon_span(
     return code(.ok);
 }
 
-/// Retrieve a pointer to the app icon data from an `.ra8app` image buffer.
+/// Retrieve a pointer to the app icon data from an `.fwapp` image buffer.
 pub export fn ra8_appimg_get_icon(
     header: ?*const AppImgHeader,
     bytes: ?[*]const u8,
@@ -618,7 +618,7 @@ pub export fn ra8_appimg_capabilities_permitted(
     };
 }
 
-// `.ra8app` admission gate
+// `.fwapp` admission gate
 
 /// Describe the signed material of an already-parsed image.
 pub export fn ra8_appimg_signed_message(

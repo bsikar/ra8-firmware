@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Round-trip tests for the `.ra8app` packer: what it signs, the gate admits
+//! Round-trip tests for the `.fwapp` packer: what it signs, the gate admits
 //! under the matching key, and any change to the signed bytes, the key or the
 //! signature itself is refused. Format v2 with and without icon metadata.
 

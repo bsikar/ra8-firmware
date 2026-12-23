@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for `zmod` in-place loading, module fault isolation, and
+//! Unit tests for `module` in-place loading, module fault isolation, and
 //! `fw_os_rtos` mappings & lifecycle (`RA8FW-1621`).
 
 const std = @import("std");
@@ -30,7 +30,7 @@ fn onFault(mid: rtos.config.ModuleId, _: rtos.ThreadId, _: *const rtos.module_lo
     g_fault_count += 1;
 }
 
-test "zmod packImage and loadModuleInPlace executes entry_addr and handles module faults" {
+test "module packImage and loadModuleInPlace executes entry_addr and handles module faults" {
     var k = TestKernel.init();
     var mgr = TestMgr.init(&k, null);
     mgr.fault_callback = &onFault;
@@ -39,13 +39,13 @@ test "zmod packImage and loadModuleInPlace executes entry_addr and handles modul
     const nop_words: [16]u16 = @splat(0xBF00);
     const code: [32]u8 = @bitCast(nop_words); // Thumb NOPs
     const data = [_]u8{ 0x08, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x80 };
-    const relocs = [_]rtos.zmod.RelocEntry{
+    const relocs = [_]rtos.module.RelocEntry{
         .{ .offset_in_data = 0 },
         .{ .offset_in_data = 4 },
     };
 
     var img_buf: [256]u8 = undefined;
-    const img = try rtos.zmod.packImage(&img_buf, .{
+    const img = try rtos.module.packImage(&img_buf, .{
         .flags = rtos.module_loader.flag_use_fp,
         .code = &code,
         .data = &data,
@@ -131,14 +131,14 @@ test "fw_os_rtos mappings and runtime lifecycle satisfy fw_os contract" {
     try std.testing.expectEqual(rtos.fw_os_rtos.k_ra8_ok, TestFwOs.semDeinit(&sem));
 }
 
-test "zmod IpcQueuePool and PIC r9 initial register binding" {
-    var pool = rtos.zmod.IpcQueuePool(4, 16, 2).init();
+test "module IpcQueuePool and PIC r9 initial register binding" {
+    var pool = rtos.module.IpcQueuePool(4, 16, 2).init();
     const q = pool.create(8);
     try std.testing.expect(q >= 0);
     const qid: u32 = @intCast(q);
 
-    var info = rtos.zmod.QueueInfo{};
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.infoGet(qid, &info));
+    var info = rtos.module.QueueInfo{};
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.infoGet(qid, &info));
     try std.testing.expectEqual(@as(u32, 0), info.enqueued);
     try std.testing.expectEqual(@as(u32, 2), info.available);
 
@@ -146,18 +146,18 @@ test "zmod IpcQueuePool and PIC r9 initial register binding" {
     var msg_b = [_]u8{ 9, 8, 7, 6, 5, 4, 3, 2 };
     var rx: [8]u8 = @splat(0);
 
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.empty, pool.receive(qid, &rx, rx.len));
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.send(qid, &msg_a, msg_a.len));
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.send(qid, &msg_b, msg_b.len));
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.full, pool.send(qid, &msg_a, msg_a.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.empty, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.send(qid, &msg_a, msg_a.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.send(qid, &msg_b, msg_b.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.full, pool.send(qid, &msg_a, msg_a.len));
 
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.infoGet(qid, &info));
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.infoGet(qid, &info));
     try std.testing.expectEqual(@as(u32, 2), info.enqueued);
     try std.testing.expectEqual(@as(u32, 0), info.available);
 
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
     try std.testing.expectEqualSlices(u8, &msg_a, &rx);
-    try std.testing.expectEqual(rtos.zmod.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
+    try std.testing.expectEqual(rtos.module.QueueStatus.ok, pool.receive(qid, &rx, rx.len));
     try std.testing.expectEqualSlices(u8, &msg_b, &rx);
 
     var stack_buf: [512]u8 align(8) = undefined;

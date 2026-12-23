@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The secure-flash home of the pinned .ra8app verification key
+//! The secure-flash home of the pinned .fwapp verification key
 //! (RA8FW-291). Admission verifies under the key the `.ra8_nsc_appimg_pubkey`
 //! section of the Secure image's flash carries, so provisioning replaces the
 //! key by writing that section and never touches code; the key never leaves

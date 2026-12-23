@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host build tool `zmod_pack`: convert a linked 32-bit ARM module ELF
-//! (`-Wl,--emit-relocs`, linked with `ld/zmod_module.ld`) into a relocatable
-//! `ZMOD` binary image (`RA8FW-1621`).
+//! Host build tool `module_pack`: convert a linked 32-bit ARM module ELF
+//! (`-Wl,--emit-relocs`, linked with `ld/rtos_module.ld`) into a relocatable
+//! `RMOD` binary image (`RA8FW-1621`).
 //!
 //! Usage:
-//! zmod_pack <module.elf> <out.zmod> [--stack=<bytes>] [--use-fp] [--caps=<hex>] [--priority=<prio>] [--leave-out=<idx>]
+//! module_pack <module.elf> <out.rmod> [--stack=<bytes>] [--use-fp] [--caps=<hex>] [--priority=<prio>] [--leave-out=<idx>]
 
 const std = @import("std");
 const elf = std.elf;
@@ -135,7 +135,7 @@ pub fn main(init: std.process.Init) u8 {
     if (args.len < 3) {
         std.Io.File.stderr().writeStreamingAll(
             io,
-            "usage: zmod_pack <module.elf> <out.zmod> [--stack=N] [--use-fp] [--caps=HEX] [--priority=N] [--leave-out=N]\n",
+            "usage: module_pack <module.elf> <out.rmod> [--stack=N] [--use-fp] [--caps=HEX] [--priority=N] [--leave-out=N]\n",
         ) catch {};
         return 2;
     }
@@ -165,12 +165,12 @@ pub fn main(init: std.process.Init) u8 {
 
     const cwd = std.Io.Dir.cwd();
     const elf_bytes = cwd.readFileAlloc(io, args[1], alloc, .limited(max_elf_bytes)) catch |e| {
-        std.debug.print("zmod_pack: read {s}: {t}\n", .{ args[1], e });
+        std.debug.print("module_pack: read {s}: {t}\n", .{ args[1], e });
         return 2;
     };
 
     const view = ElfView.init(elf_bytes) catch |e| {
-        std.debug.print("zmod_pack: bad elf {s}: {t}\n", .{ args[1], e });
+        std.debug.print("module_pack: bad elf {s}: {t}\n", .{ args[1], e });
         return 2;
     };
 
@@ -229,7 +229,7 @@ pub fn main(init: std.process.Init) u8 {
             const kind: u8 = @truncate(info);
             if (armKindMovesWithModule(kind)) continue;
             if (kind != 2 and kind != 38) {
-                std.debug.print("zmod_pack: unsupported reloc kind {d} in {s}\n", .{ kind, target_sec.name });
+                std.debug.print("module_pack: unsupported reloc kind {d} in {s}\n", .{ kind, target_sec.name });
                 return 1;
             }
             const site_vma = readU32(rec, @offsetOf(elf.Elf32_Rel, "r_offset"));
@@ -239,7 +239,7 @@ pub fn main(init: std.process.Init) u8 {
     }
 
     std.mem.sort(u32, sites.items, {}, std.sort.asc(u32));
-    var unique_sites: std.ArrayList(rtos.zmod.RelocEntry) = .empty;
+    var unique_sites: std.ArrayList(rtos.module.RelocEntry) = .empty;
     var prev_off: ?u32 = null;
     for (sites.items) |off| {
         if (prev_off != null and prev_off.? == off) continue;
@@ -259,19 +259,19 @@ pub fn main(init: std.process.Init) u8 {
         else if (val >= ram_start and val <= bss_end)
             0x8000_0000 | (val - ram_start)
         else {
-            std.debug.print("zmod_pack: out-of-module pointer 0x{x:0>8} at data+0x{x}\n", .{ val, off });
+            std.debug.print("module_pack: out-of-module pointer 0x{x:0>8} at data+0x{x}\n", .{ val, off });
             return 1;
         };
         std.mem.writeInt(u32, data_buf[off..][0..4], encoded, .little);
     }
 
     const entry_off = (view.e_entry & ~@as(u32, 1)) - flash_start;
-    const max_out = @sizeOf(rtos.zmod.ModuleHeader) +
-        unique_sites.items.len * @sizeOf(rtos.zmod.RelocEntry) +
+    const max_out = @sizeOf(rtos.module.ModuleHeader) +
+        unique_sites.items.len * @sizeOf(rtos.module.RelocEntry) +
         code_buf.len + data_buf.len + 64;
     const out_buf = alloc.alloc(u8, max_out) catch return 2;
 
-    const packed_slice = rtos.zmod.packImage(out_buf, .{
+    const packed_slice = rtos.module.packImage(out_buf, .{
         .flags = flags,
         .code = code_buf,
         .data = data_buf,
@@ -282,12 +282,12 @@ pub fn main(init: std.process.Init) u8 {
         .requested_caps = @bitCast(caps_word),
         .priority = priority,
     }) catch |e| {
-        std.debug.print("zmod_pack: packImage failed: {t}\n", .{e});
+        std.debug.print("module_pack: packImage failed: {t}\n", .{e});
         return 1;
     };
 
     cwd.writeFile(io, .{ .sub_path = args[2], .data = packed_slice }) catch |e| {
-        std.debug.print("zmod_pack: write {s}: {t}\n", .{ args[2], e });
+        std.debug.print("module_pack: write {s}: {t}\n", .{ args[2], e });
         return 2;
     };
     return 0;

@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ra8app_pack: a ThreadX module binary in, a signed `.ra8app` out.
+//! fwapp_pack: a ThreadX module binary in, a signed `.fwapp` out.
 //!
-//! ra8app_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.ra8app
+//! fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.fwapp
 //!
 //! SEED_FILE holds the raw 32-byte Ed25519 seed. CAPABILITIES is a number in
 //! any base Zig parses (`0x1` for display). Optional --icon specifies a 64-byte
@@ -13,7 +13,7 @@ const std = @import("std");
 const module_pack = @import("module_pack");
 
 const Ed25519 = std.crypto.sign.Ed25519;
-const usage = "usage: ra8app_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.ra8app\n";
+const usage = "usage: fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.fwapp\n";
 const file_max: usize = 16 * 1024 * 1024;
 
 pub fn main(init: std.process.Init) !void {
@@ -32,7 +32,7 @@ pub fn main(init: std.process.Init) !void {
         if (std.mem.eql(u8, args[i], "--icon")) {
             i += 1;
             if (i >= args.len) {
-                try stderr.writeStreamingAll(io, "ra8app_pack: --icon requires a file path\n");
+                try stderr.writeStreamingAll(io, "fwapp_pack: --icon requires a file path\n");
                 std.process.exit(2);
             }
             icon_path = args[i];
@@ -54,7 +54,7 @@ pub fn main(init: std.process.Init) !void {
     const cwd = std.Io.Dir.cwd();
     const seed = try cwd.readFileAlloc(io, pos_args[0], allocator, .limited(file_max));
     if (seed.len != Ed25519.KeyPair.seed_length) {
-        try stderr.writeStreamingAll(io, "ra8app_pack: the seed file must be exactly 32 bytes\n");
+        try stderr.writeStreamingAll(io, "fwapp_pack: the seed file must be exactly 32 bytes\n");
         std.process.exit(1);
     }
     const key_pair = try Ed25519.KeyPair.generateDeterministic(seed[0..Ed25519.KeyPair.seed_length].*);
@@ -63,7 +63,7 @@ pub fn main(init: std.process.Init) !void {
     if (icon_path) |path| {
         const raw_icon = try cwd.readFileAlloc(io, path, allocator, .limited(file_max));
         if (raw_icon.len != module_pack.packer.gate.image.Format.icon_bytes) {
-            try stderr.writeStreamingAll(io, "ra8app_pack: the icon file must be exactly 64 bytes\n");
+            try stderr.writeStreamingAll(io, "fwapp_pack: the icon file must be exactly 64 bytes\n");
             std.process.exit(1);
         }
         icon_bytes = raw_icon;

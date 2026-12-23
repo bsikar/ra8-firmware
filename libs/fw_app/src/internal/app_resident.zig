@@ -1,13 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The resident image's whole fw_app surface, bound once: the `.ra8app`
+//! The resident image's whole fw_app surface, bound once: the `.fwapp`
 //! admission gate (appimg_verify) and the `fw_app_api_t` types, sandbox and
 //! dispatch (app_api). A Zig file may belong to one module graph, so a
 //! resident image that both verifies and serves binds this single root
 //! instead of the two internal ones.
 
-/// The `.ra8app` admission gate: container, grant, signature.
+/// The `.fwapp` admission gate: container, grant, signature.
 pub const verify = @import("appimg_verify.zig");
 
 /// `fw_app_api_t`: abi, memory, sandbox, kernel, module shims, image.

@@ -4,7 +4,7 @@
 //! Relocatable TXM-equivalent static Zig module loader and SVC syscall
 //! dispatcher for Cortex-M85 / Cortex-M33 (`RA8FW-1620`).
 //!
-//! Loads self-contained `ZMOD` binary images into caller-owned static RAM
+//! Loads self-contained `RMOD` binary images into caller-owned static RAM
 //! arenas with zero heap allocation:
 //! - Validates header magic, ABI version, alignment, bounds, and CRC32.
 //! - Enforces W^X separation (RX code/rodata vs RW-XN data/bss/stack).
@@ -25,8 +25,8 @@ const ThreadId = cfg_mod.ThreadId;
 const Priority = cfg_mod.Priority;
 const Capabilities = grant_mod.Capabilities;
 const SyscallKind = grant_mod.SyscallKind;
-/// 4-byte binary magic for relocatable Zig RTOS modules ("ZMOD").
-pub const module_magic: [4]u8 = .{ 'Z', 'M', 'O', 'D' };
+/// 4-byte binary magic for relocatable Zig RTOS modules ("RMOD").
+pub const module_magic: [4]u8 = .{ 'R', 'M', 'O', 'D' };
 pub const module_abi_version: u16 = 1;
 
 /// Module header flag: module uses hardware FPU / MVE context.
@@ -178,7 +178,7 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             };
         }
 
-        /// Load a relocatable `ZMOD` image into a caller-supplied static RAM arena
+        /// Load a relocatable `RMOD` image into a caller-supplied static RAM arena
         /// (with an explicit 32-bit target virtual/physical base address `arena_base`
         /// so host tests can simulate real Cortex-M85/M33 SRAM/MRAM maps!).
         ///
@@ -343,7 +343,7 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
             return mid;
         }
 
-        /// Load a relocatable `ZMOD` image executing code in-place from `image_base_addr`
+        /// Load a relocatable `RMOD` image executing code in-place from `image_base_addr`
         /// (typically MRAM/flash) while placing `.data`, `.bss`, and stack in `ram_arena`
         /// at `ram_arena_base`.
         pub fn loadModuleInPlace(

@@ -15,13 +15,13 @@
 //!
 //! Requests are append-only. A number is never reused or renumbered, and a
 //! call whose meaning changes gets a new number. `version` counts the
-//! generations; a `.ra8app` whose `min_api_version` is above it is refused at
+//! generations; a `.fwapp` whose `min_api_version` is above it is refused at
 //! load (`appimg.parse`), so a module never calls a number this firmware does
 //! not serve.
 
 const std = @import("std");
 
-/// API generation this firmware serves. Equal to the `.ra8app` format's
+/// API generation this firmware serves. Equal to the `.fwapp` format's
 /// `api_version_current`; a test holds the two together.
 pub const version: u32 = 2;
 

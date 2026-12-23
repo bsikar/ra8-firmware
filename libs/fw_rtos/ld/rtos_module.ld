@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Brighton Sikarskie
  *
- * Linker script for ZMOD relocatable modules (Cortex-M33 / Cortex-M85).
+ * Linker script for RMOD relocatable modules (Cortex-M33 / Cortex-M85).
  * FLASH (0x00030000) holds RX code and pure rodata; RAM (0x10000000) holds
  * GOT (starting at r9 = __RAM_segment_start__), .data/.data.rel.ro, and .bss.
- * Linked with -Wl,--emit-relocs so zmod_pack records every GOT/data site.
+ * Linked with -Wl,--emit-relocs so module_pack records every GOT/data site.
  */
 MEMORY
 {

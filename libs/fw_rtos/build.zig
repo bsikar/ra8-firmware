@@ -35,8 +35,8 @@ pub fn build(b: *std.Build) void {
     lib.bundle_compiler_rt = false;
     b.installArtifact(lib);
 
-    const zmod_pack_mod = b.createModule(.{
-        .root_source_file = b.path("src/zmod_pack.zig"),
+    const module_pack_mod = b.createModule(.{
+        .root_source_file = b.path("src/module_pack.zig"),
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
@@ -45,12 +45,12 @@ pub fn build(b: *std.Build) void {
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
-    zmod_pack_mod.addImport("fw_rtos", host_rtos_mod);
-    const zmod_pack = b.addExecutable(.{
-        .name = "zmod_pack",
-        .root_module = zmod_pack_mod,
+    module_pack_mod.addImport("fw_rtos", host_rtos_mod);
+    const module_pack = b.addExecutable(.{
+        .name = "module_pack",
+        .root_module = module_pack_mod,
     });
-    b.installArtifact(zmod_pack);
+    b.installArtifact(module_pack);
 
     // Host unit tests (`zig build test`)
     const test_step = b.step("test", "Run deterministic host RTOS and isolation unit tests");
@@ -67,7 +67,7 @@ pub fn build(b: *std.Build) void {
         "tests/scheduler_test.zig",
         "tests/sync_test.zig",
         "tests/isolation_test.zig",
-        "tests/zmod_fw_os_test.zig",
+        "tests/module_fw_os_test.zig",
         "tests/pi_deadlock_stress_test.zig",
         "tests/mpu_fault_torture_test.zig",
         "tests/ipc_ring_soak_test.zig",

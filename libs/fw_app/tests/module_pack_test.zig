@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Tests for packing a ZMOD module binary into a signed `.ra8app`, the
-//! path the `ra8app_pack` tool runs.
+//! Tests for packing a RMOD module binary into a signed `.fwapp`, the
+//! path the `fwapp_pack` tool runs.
 
 const std = @import("std");
 const module_pack = @import("module_pack");
@@ -47,7 +47,7 @@ fn admit(bytes: []const u8, key_pair: Ed25519.KeyPair) gate.Error!appimg.Header 
     return gate.verify(pack.hostBackend(&public_key, appimg.Capability.known), bytes);
 }
 
-test "a packed module is admitted with its ZMOD entry and stack" {
+test "a packed module is admitted with its RMOD entry and stack" {
     const key_pair = try keyPair();
     const bin = module();
     const image = try module_pack.packModule(std.testing.allocator, &bin, identity, key_pair);

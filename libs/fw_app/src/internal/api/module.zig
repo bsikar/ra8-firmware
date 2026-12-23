@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The module's side of `fw_app_api_t`: a typed surface of thin shims, each
-//! forwarding via the ZMOD SVC #2 `app_request` syscall (or a fake request
+//! forwarding via the RMOD SVC #2 `app_request` syscall (or a fake request
 //! handler injected in host tests). Nothing here runs kernel code or knows a
 //! kernel address.
 
@@ -27,7 +27,7 @@ const AppRequestFrame = extern struct {
 
 const is_armv8m_target = builtin.target.cpu.arch == .thumb and builtin.target.os.tag == .freestanding;
 
-fn zmodAppRequest(request: u32, p1: Word, p2: Word, p3: Word) callconv(.c) u32 {
+fn moduleAppRequest(request: u32, p1: Word, p2: Word, p3: Word) callconv(.c) u32 {
     if (comptime is_armv8m_target) {
         const frame = AppRequestFrame{
             .request = request,
@@ -47,8 +47,8 @@ fn zmodAppRequest(request: u32, p1: Word, p2: Word, p3: Word) callconv(.c) u32 {
     return 0;
 }
 
-/// The entry point a ZMOD module binds: ZMOD `SVC #2` `app_request`.
-pub const target: RequestFn = &zmodAppRequest;
+/// The entry point a RMOD module binds: RMOD `SVC #2` `app_request`.
+pub const target: RequestFn = &moduleAppRequest;
 
 /// Errors a call can come back with, one per non-`ok` status.
 pub const Error = error{

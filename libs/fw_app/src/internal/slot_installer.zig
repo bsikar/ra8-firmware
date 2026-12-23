@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `.ra8app` package installer, uninstaller, and atomic dual-slot (A/B) manager
+//! `.fwapp` package installer, uninstaller, and atomic dual-slot (A/B) manager
 //! over a storage vtable (`RA8FW-1805`). Includes zero-heap USB MSC drop-in
 //! framing and Wi-Fi HTTP upload framing (`Content-Length` and chunked).
 //!
@@ -92,8 +92,8 @@ pub const AppSlotRecord = extern struct {
     }
 };
 
-/// Journal header magic `"R8SM"`.
-pub const journal_magic: u32 = 0x5238_534D;
+/// Journal header magic `"FWSM"`.
+pub const journal_magic: u32 = 0x4657_534D;
 pub const journal_version: u16 = 1;
 
 /// Physical flash layout parameters.
@@ -214,7 +214,7 @@ pub fn DualSlotInstaller(comptime max_apps: usize, comptime max_image_bytes: usi
             }
         }
 
-        /// Verify and atomically install or upgrade a signed `.ra8app` image.
+        /// Verify and atomically install or upgrade a signed `.fwapp` image.
         pub fn installImage(self: *Self, image: []const u8) InstallError!InstallResult {
             if (image.len > self.layout.slot_bytes or image.len > max_image_bytes) {
                 return InstallError.ImageTooLarge;
@@ -393,7 +393,7 @@ pub fn DualSlotInstaller(comptime max_apps: usize, comptime max_image_bytes: usi
 }
 
 /// USB MSC drop-in sector uploader: streams 512B sectors (or arbitrary chunks)
-/// of a `.ra8app` file, validates header bounds early, and commits atomically.
+/// of a `.fwapp` file, validates header bounds early, and commits atomically.
 pub fn MscUploadSession(comptime max_image_bytes: usize) type {
     return struct {
         const Self = @This();
@@ -411,7 +411,7 @@ pub fn MscUploadSession(comptime max_image_bytes: usize) type {
         }
 
         /// Feed a sector or byte chunk from USB MSC write handler.
-        /// Returns true once the complete declared `.ra8app` payload has arrived.
+        /// Returns true once the complete declared `.fwapp` payload has arrived.
         pub fn feedBytes(self: *Self, chunk: []const u8) InstallError!bool {
             if (chunk.len == 0) return self.isComplete();
             const remaining_cap = max_image_bytes - self.written;
@@ -469,7 +469,7 @@ pub const HttpStatus = enum(u16) {
     insufficient_storage = 507,
 };
 
-/// Zero-heap Wi-Fi HTTP/1.1 `.ra8app` upload framing parser (`POST /api/v1/apps/install`).
+/// Zero-heap Wi-Fi HTTP/1.1 `.fwapp` upload framing parser (`POST /api/v1/apps/install`).
 /// Supports both `Content-Length` and `Transfer-Encoding: chunked` across arbitrary TCP splits.
 pub fn HttpUploadSession(comptime max_image_bytes: usize) type {
     return struct {

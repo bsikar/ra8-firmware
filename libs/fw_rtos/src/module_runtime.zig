@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! `ZMOD` relocatable module runtime helpers, `SVC` syscall stubs, `ZMOD`
+//! `RMOD` relocatable module runtime helpers, `SVC` syscall stubs, `RMOD`
 //! packer, `IpcQueuePool`, and `Armv8mPort` <-> `ModuleManager` wiring (`RA8FW-1621`).
 
 const std = @import("std");
@@ -37,7 +37,7 @@ pub const QueueStatus = struct {
 };
 
 /// Kernel-managed bounded IPC message queue pool shared between privileged
-/// kernel services and unprivileged `ZMOD` modules over `SVC #2`.
+/// kernel services and unprivileged `RMOD` modules over `SVC #2`.
 pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, comptime depth: usize) type {
     const Slot = struct {
         active: bool = false,
@@ -120,7 +120,7 @@ pub fn IpcQueuePool(comptime max_queues: usize, comptime max_msg_bytes: usize, c
     };
 }
 
-/// Pack a `ZMOD` relocatable image into `out_buf` and return the populated slice.
+/// Pack a `RMOD` relocatable image into `out_buf` and return the populated slice.
 pub fn packImage(
     out_buf: []u8,
     params: struct {

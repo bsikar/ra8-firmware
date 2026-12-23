@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Freestanding Zig `.ra8app` SDK (`RA8FW-1807`).
+//! Freestanding Zig `.fwapp` SDK (`RA8FW-1807`).
 //! Zero-heap, pure freestanding Zig targeting ARMv8-M Cortex-M85 & host tests.
 
 pub const manifest = @import("manifest.zig");
