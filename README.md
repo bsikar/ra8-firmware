@@ -4,6 +4,10 @@
 [![Tests: host suites](https://img.shields.io/badge/Tests-host%20suites-blue)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
 [![EIL: ra8-emulator](https://img.shields.io/badge/EIL-ra8--emulator-blueviolet)](https://github.com/bsikar/ra8-emulator)
 [![HIL: 3 live boards](https://img.shields.io/badge/HIL-3%20live%20boards-success)](https://github.com/bsikar/ra8-firmware/actions/workflows/ci.yml)
+![EK-RA8D2 (CM85+CM33)](https://img.shields.io/badge/EK--RA8D2-CM85%2BCM33-informational)
+![FPB-RA8E1 (CM85)](https://img.shields.io/badge/FPB--RA8E1-CM85-informational)
+![FPB-RA4T1 (CM33)](https://img.shields.io/badge/FPB--RA4T1-CM33-informational)
+![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
 Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), first-party RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [ra8-emulator](https://github.com/bsikar/ra8-emulator).
@@ -17,24 +21,17 @@ Three layers make up the pure-Zig repository: [`libs/`](libs/README.md) (`ra8_ha
 ## Running it
 
 ```sh
-just apps::example::list        # list the firmware examples
-just apps::build <app>          # cross-compile one, e.g. just apps::build blink
+just apps::example::list  # list the firmware examples
+just apps::build <app>  # cross-compile one, e.g. just apps::build blink
 just apps::emulator::run <app>  # boot it on the emulator, no board
-just tests::build               # host unit tests
+just tests::build  # host unit tests
 ```
 
-Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`zig build` + LLD); on a fresh clone run `just setup` (or open `.devcontainer/`) for the repo-local Python environment and git hooks (see [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The emulator commit is pinned in `ci/ci-config.json` and auto-resolved by `scripts/emu/resolve_emulator.sh` (override with `RA8_EMULATOR` or `RA8_EMULATOR_DIR`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, `--debug`, and `serve`).
+Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`zig build` + LLD); on a fresh clone run `just setup` for the repo-local Python environment and git hooks (see [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), and [`docs/TOOLCHAIN.md`](docs/TOOLCHAIN.md)). The emulator commit is pinned in `ci/ci-config.json` and auto-resolved by `scripts/emu/resolve_emulator.sh` (override with `RA8_EMULATOR` or `RA8_EMULATOR_DIR`; see [`docs/DEBUG.md`](docs/DEBUG.md) for GDB, DAP, `--debug`, and `serve`).
 
 ## Hardware
 
-| Board | Part & Profile | Cores & Key Specs | Validation |
-| :--- | :--- | :--- | :--- |
-| **EK-RA8D2** | `R7KA8D2KFLCAC` (`libs/ra8_board_ek_ra8d2`) | CM85 @ 1 GHz + CM33 @ 250 MHz, 1 MB MRAM, 1.6 MB ECC SRAM, 64 MB OSPI, 64 MB SDRAM, 7.0" 1024x600 TFT, OV5640, J-Link OB | EIL + live HIL |
-| **FPB-RA8E1** | `R7FA8E1AFDCFB` (`libs/ra8_board_fpb_ra8e1`) | Cortex-M85 Fast Prototyping Board, J-Link OB | EIL + live HIL |
-| **FPB-RA4T1** | `R7FA4T1BB3CFM` (`libs/ra8_board_fpb_ra4t1`) | Cortex-M33 Fast Prototyping Board, J-Link OB | EIL + live HIL |
-| **RA8P1** | `R7KA8P1KFLCAC` (`libs/ra8_board_ra8p1`) | CM85 + CM33 + Ethos-U55-256 NPU | EIL (`--part ra8p1`) |
-
-Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
+Board profiles for the four targets live under `libs/ra8_board_*` (detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md)), with all three physical boards exercised across EIL and live HIL. Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
 
 ## RA8 Ecosystem
 
@@ -44,10 +41,6 @@ Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-r
 | [`bsikar/ra8-emulator`](https://github.com/bsikar/ra8-emulator) | Cortex-M85/M55/M33 emulator & time-travel debugger in Zig (Ethos-U55 NPU, GDB/DAP, WebSocket RPC) |
 | [`bsikar/ra8-ci`](https://github.com/bsikar/ra8-ci) | Self-hosted multi-tier GitHub Actions scale-set plane (Azure, GCP Spot, Proxmox, Hyper-V), shared Zig cache, telemetry dashboard & leased HIL bench |
 | [`bsikar/ra8-hardware`](https://github.com/bsikar/ra8-hardware) | Rev 1 RA8P1 e-reader & portable/desktop audiophile DAP hardware design (KiCad schematics, PCB, math checks & `ngspice` sims) |
-
-## Docs
-
-Start at [`docs/README.md`](docs/README.md) for the full documentation index, [`AGENTS.md`](AGENTS.md) for repository working rules, and [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), and contribution workflow.
 
 ## License
 
