@@ -10,16 +10,12 @@
 
 const std = @import("std");
 const appimg_verify = @import("app_resident").verify;
+const pinned_pubkey = @import("ra8_nsc_appimg_pubkey");
 
 const Ed25519 = std.crypto.sign.Ed25519;
 
-/// Ed25519 public key of test_key.zig's seed (0x24 repeated 32 times).
-pub const public_key = [appimg_verify.pubkey_bytes]u8{
-    0x58, 0x93, 0x66, 0x04, 0xab, 0xda, 0x11, 0x2b,
-    0xc9, 0x49, 0x33, 0x56, 0x9c, 0x82, 0xf8, 0xd0,
-    0xcc, 0x0d, 0xdf, 0x92, 0xa3, 0xf8, 0x32, 0x9f,
-    0x2f, 0x44, 0x8f, 0x7f, 0x48, 0x4a, 0x59, 0x4c,
-};
+/// Policy-gated Ed25519 verification key (fails closed in prod unless configured).
+pub const public_key = pinned_pubkey.pinned();
 /// Capability bits this host grants: display and storage, the ones the tour
 /// module's manifest asks for (appimg.zig: display 0x1, storage 0x2).
 pub const granted: u32 = 0x1 | 0x2;
@@ -52,11 +48,16 @@ fn ed25519(
     return .good;
 }
 
-const backend = appimg_verify.Backend{ .verify = &ed25519, .public_key = &public_key, .granted = granted };
+/// Fail-closed accessor for the active Ed25519 verification key.
+pub fn configuredPublicKey() ?*const [appimg_verify.pubkey_bytes]u8 {
+    return pinned_pubkey.activeKey();
+}
 
-/// True when `bytes` is an .fwapp signed by the pinned key whose
-/// capabilities fit `granted`.
+/// True when `bytes` is an .fwapp signed by a configured non-blank key whose
+/// capabilities fit `granted`. Fails closed when no key is configured.
 pub fn admitted(bytes: []const u8) bool {
+    const key = configuredPublicKey() orelse return false;
+    const backend = appimg_verify.Backend{ .verify = &ed25519, .public_key = key, .granted = granted };
     _ = appimg_verify.verify(backend, bytes) catch return false;
     return true;
 }

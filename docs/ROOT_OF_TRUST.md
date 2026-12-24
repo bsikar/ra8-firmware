@@ -44,3 +44,47 @@ device must be re-flashed, because the provisioned public key changed.
 Where this sits in the security cluster, and what it couples to:
 
 <img src="diagrams/security_tz.svg" alt="Security and TrustZone coupling map: the secure app, the NSC veneers, secure boot, DFU and the PSA facade" width="100%">
+
+## Production SKU Release Gate
+
+Development and HIL bench builds keep two safety-critical controls relaxed by
+default so shared bench hardware is not bricked or locked out:
+
+1. **DLM debug-port lockdown (`dlm_lockdown_opt_in`):** `libs/ra8_hal/src/dlm.zig`
+   returns `k_ra8_err_not_supported` from `ra8_dlm_lockdown_debug_ports()` and
+   `ra8_dlm_transition_recoverable()` unless `-Ddlm-lockdown-opt-in=true` is
+   set at build time.
+2. **Module `.fwapp` Ed25519 verification key (`ra8_nsc_appimg_pubkey`):**
+   Development builds permit the public test key from
+   `libs/fw_app/tools/test_key.zig` (`allow-test-signing-key=true` when
+   `-Dproduction-build` is false). Under `-Dproduction-build`, test keys are
+   disabled by default and `.ra8_nsc_appimg_pubkey` fails closed (all-zero
+   unprovisioned sentinel) until a production public key is supplied.
+
+Every shipping production SKU build **MUST** pass the full release gate:
+
+```sh
+zig build arm \
+  -Dproduction-build \
+  -Dbuild-type=Release \
+  -Ddlm-lockdown-opt-in=true \
+  -Dappimg-pubkey=<64-hex-production-ed25519-pubkey>
+```
+
+Pre-ship sign-off checklist:
+
+- [ ] **DLM lockdown armed:** `ra8_dlm_is_opt_in_enabled()` returns `true`;
+      factory provisioning transitions the part to `OEM_LOCKED` / `DBGAUTH0 = 0`
+      after self-test so SWD/JTAG cannot read Extra-MRAM or SRAM secrets.
+- [ ] **Production `.fwapp` signing key:** `-Dappimg-pubkey` (or factory
+      patching of `.ra8_nsc_appimg_pubkey`) installs a non-blank, non-test
+      Ed25519 public key; `allow-test-signing-key` is `false`.
+- [ ] **Root-of-Trust P-256 key provisioned:** `scripts/secrets/rot_provision.sh`
+      has patched the SKU root public key into `libs/ra8_rot/src/rot.zig` and
+      the matching private key is stored outside git.
+- [ ] **DFU device decryption key provisioned:** `scripts/secrets/dfu_enc_key_provision.py`
+      has provisioned the per-device/SKU P-256 key into Extra-MRAM OTP
+      (`0x02E076A0`) with no dev-key fallback (`-DRA8_PRODUCTION_BUILD`).
+- [ ] **No non-CSPRNG in security paths:** `libs/fw_core/src/internal/freestanding/rand.zig`
+      (xorshift32) is restricted exclusively to libc/non-crypto `rand()`/`srand()`
+      and never imported by TLS, crypto, RoT, or nonce callers.

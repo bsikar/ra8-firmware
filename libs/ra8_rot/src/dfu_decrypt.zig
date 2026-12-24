@@ -82,38 +82,188 @@ const enc_key_api = @import("enc_key_api");
 fn ra8_dfu_enc_key_default_provider() *const anyopaque {
     return enc_key_api.ra8_dfu_enc_key_default_provider();
 }
-fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*EncKeySlot) u16 {
+fn ra8_dfu_enc_key_load(provider: ?*const anyopaque, slot_id: u32, out_slot: ?*align(1) EncKeySlot) u16 {
     if (provider) |p| {
-        if ((@intFromPtr(p) & (@alignOf(enc_key_api.Provider) - 1)) != 0) return Err.invalid_arg;
+        if (!std.mem.isAligned(@intFromPtr(p), @alignOf(enc_key_api.Provider))) return Err.invalid_arg;
+    }
+    if (out_slot) |s| {
+        if (!std.mem.isAligned(@intFromPtr(s), @alignOf(EncKeySlot))) return Err.invalid_arg;
     }
     return enc_key_api.ra8_dfu_enc_key_load(@ptrCast(@alignCast(provider)), slot_id, @ptrCast(@alignCast(out_slot)));
 }
-fn ra8_dfu_enc_key_zeroize(slot: ?*EncKeySlot) void {
-    enc_key_api.ra8_dfu_enc_key_zeroize(@ptrCast(@alignCast(slot)));
+fn ra8_dfu_enc_key_zeroize(slot: ?*align(1) EncKeySlot) void {
+    const s = slot orelse return;
+    if (!std.mem.isAligned(@intFromPtr(s), @alignOf(EncKeySlot))) {
+        const raw: [*]u8 = @ptrCast(s);
+        enc_key.zeroizeBytes(raw[0..@sizeOf(EncKeySlot)]);
+        return;
+    }
+    enc_key_api.ra8_dfu_enc_key_zeroize(@ptrCast(@alignCast(s)));
 }
 fn ra8_rot_verify_image(image_base: ?[*]const u8, body_len: u32, out_trailer: ?*const anyopaque) u16 {
     if (out_trailer) |tr| {
-        if ((@intFromPtr(tr) & 3) != 0) return Err.validation_failed;
+        if (!std.mem.isAligned(@intFromPtr(tr), 4)) return Err.validation_failed;
     }
     return rot_api.ra8_rot_verify_image(image_base, body_len, @ptrCast(@alignCast(out_trailer)));
 }
 fn ra8_rot_trailer_image_version(trailer: ?*const anyopaque) u32 {
     if (trailer) |tr| {
-        if ((@intFromPtr(tr) & 3) != 0) return 0;
+        if (!std.mem.isAligned(@intFromPtr(tr), 4)) return 0;
     }
     return rot_api.ra8_rot_trailer_image_version(@ptrCast(@alignCast(trailer)));
 }
 
-/// Registered crypto backend vtable (null selects built-in HostCrypto off-target,
-/// or fails closed with `not_supported` on freestanding targets).
+/// Mirrors `MbedtlsAesContext` in `libs/fw_tls/src/internal/core/crypto_api.zig`
+/// (256 bytes, 4-byte aligned) for pure-Zig `fw_tls_crypto` AES-128-CTR calls.
+const MbedtlsAesContext = extern struct {
+    opaque_bytes: [256]u8 align(4) = @splat(0),
+};
+
+comptime {
+    if (@sizeOf(MbedtlsAesContext) != 256) @compileError("MbedtlsAesContext size must be 256");
+    if (@alignOf(MbedtlsAesContext) != 4) @compileError("MbedtlsAesContext alignment must be 4");
+}
+
+const p256_success: i32 = 0;
+const p256_invalid_pubkey: i32 = -2;
+const p256_invalid_privkey: i32 = -3;
+const aes128_bits: u32 = 128;
+
+/// Target-side pure-Zig crypto adapter bridging `fw_tls_crypto` (compact P-256
+/// ECDH + compact AES-128-CTR) and `ra8_rsip_sha256` into `dec.decryptBody`.
+/// Parameterized on `Externs` so the freestanding externs are only referenced
+/// on freestanding targets while host unit tests exercise every adapter path.
+fn TargetCryptoAdapter(comptime Externs: type) type {
+    return struct {
+        pub const EcdhStatus = ActiveCrypto.EcdhStatus;
+
+        pub fn ecdhP256(
+            priv_scalar: *const [dec.Size.privkey_bytes]u8,
+            peer_pubkey: *const [dec.Size.pubkey_bytes]u8,
+            out_shared: *[dec.Size.shared_secret_bytes]u8,
+        ) EcdhStatus {
+            if (peer_pubkey[0] != dec.Format.uncompressed_point_tag) {
+                return .invalid_point;
+            }
+            const rc = Externs.ecdhShared(out_shared, priv_scalar, peer_pubkey[1..].ptr);
+            if (rc == p256_success) return .ok;
+            if (rc == p256_invalid_pubkey or rc == p256_invalid_privkey) return .invalid_point;
+            return .fault;
+        }
+
+        pub fn aes128Ctr(
+            key: *const [dec.Size.aes_key_bytes]u8,
+            iv: *const [dec.Size.nonce_iv_bytes]u8,
+            input: []const u8,
+            output: []u8,
+        ) bool {
+            if (input.len != output.len) return false;
+            if (input.len == 0) return true;
+
+            var ctx = MbedtlsAesContext{};
+            Externs.aesInit(&ctx);
+            defer Externs.aesFree(&ctx);
+
+            var nonce_ctr: [dec.Size.nonce_iv_bytes]u8 = iv.*;
+            defer enc_key.zeroizeBytes(&nonce_ctr);
+
+            var stream_block: [dec.Size.nonce_iv_bytes]u8 = @splat(0);
+            defer enc_key.zeroizeBytes(&stream_block);
+
+            var nc_off: usize = 0;
+            var rc = Externs.aesSetkeyEnc(&ctx, key, aes128_bits);
+            if (rc == 0) {
+                rc = Externs.aesCryptCtr(
+                    &ctx,
+                    input.len,
+                    &nc_off,
+                    &nonce_ctr,
+                    &stream_block,
+                    input.ptr,
+                    output.ptr,
+                );
+            }
+            return rc == 0;
+        }
+
+        pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) bool {
+            const empty_byte = [1]u8{0};
+            const ptr: [*]const u8 = if (data.len == 0) &empty_byte else data.ptr;
+            return Externs.sha256(ptr, @intCast(data.len), out) == Err.ok;
+        }
+    };
+}
+
+/// Pure-Zig freestanding crypto externs supplied by `fw_tls_crypto` and
+/// `ra8_hal` (`ra8_rsip_sha256`). Referenced only when `comptime !off_target`
+/// so host builds never emit unresolved freestanding symbols.
+const FreestandingExterns = struct {
+    extern fn fw_tls_p256_ecdh_shared(
+        shared_secret: [*]u8,
+        private_key: [*]const u8,
+        peer_public_key: [*]const u8,
+    ) callconv(.c) i32;
+    extern fn fw_tls_aes_init(ctx: *MbedtlsAesContext) callconv(.c) void;
+    extern fn fw_tls_aes_free(ctx: *MbedtlsAesContext) callconv(.c) void;
+    extern fn fw_tls_aes_setkey_enc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) callconv(.c) i32;
+    extern fn fw_tls_aes_crypt_ctr(
+        ctx: *MbedtlsAesContext,
+        length: usize,
+        nc_off: *usize,
+        nonce_counter: *[16]u8,
+        stream_block: *[16]u8,
+        input: [*]const u8,
+        output: [*]u8,
+    ) callconv(.c) i32;
+
+    const ra8_rsip_sha256 = @import("ra8_hal").abi.ra8_rsip_sha256;
+
+    pub fn ecdhShared(shared: [*]u8, priv: [*]const u8, peer_xy: [*]const u8) i32 {
+        return fw_tls_p256_ecdh_shared(shared, priv, peer_xy);
+    }
+
+    pub fn aesInit(ctx: *MbedtlsAesContext) void {
+        fw_tls_aes_init(ctx);
+    }
+
+    pub fn aesFree(ctx: *MbedtlsAesContext) void {
+        fw_tls_aes_free(ctx);
+    }
+
+    pub fn aesSetkeyEnc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+        return fw_tls_aes_setkey_enc(ctx, key, keybits);
+    }
+
+    pub fn aesCryptCtr(
+        ctx: *MbedtlsAesContext,
+        length: usize,
+        nc_off: *usize,
+        nonce_counter: *[16]u8,
+        stream_block: *[16]u8,
+        input: [*]const u8,
+        output: [*]u8,
+    ) i32 {
+        return fw_tls_aes_crypt_ctr(ctx, length, nc_off, nonce_counter, stream_block, input, output);
+    }
+
+    pub fn sha256(data: [*]const u8, len: u32, out: [*]u8) u16 {
+        return ra8_rsip_sha256(data, len, out);
+    }
+};
+
+const DefaultTargetCrypto = TargetCryptoAdapter(FreestandingExterns);
+
+/// Registered crypto backend vtable override (null selects built-in
+/// `HostCrypto` off-target, or built-in pure-Zig `DefaultTargetCrypto`
+/// backed by `fw_tls_crypto` + `ra8_rsip_sha256` on freestanding targets).
 var registered_crypto: ?CryptoVtable = null;
 
 /// Registered key-storage provider override (null selects the immutable
 /// production default `ra8_dfu_enc_key_default_provider()`).
 var registered_key_provider: ?*const anyopaque = null;
 
-/// Active backend adapter bridging `registered_crypto` or off-target `HostCrypto`
-/// into `dec.decryptBody`.
+/// Active backend adapter bridging `registered_crypto`, off-target `HostCrypto`,
+/// or freestanding `DefaultTargetCrypto` into `dec.decryptBody`.
 const ActiveCrypto = struct {
     pub const EcdhStatus = enum { ok, invalid_point, fault };
 
@@ -135,7 +285,7 @@ const ActiveCrypto = struct {
                 .fault => .fault,
             };
         }
-        return .fault;
+        return DefaultTargetCrypto.ecdhP256(priv_scalar, peer_pubkey, out_shared);
     }
 
     pub fn aes128Ctr(
@@ -151,7 +301,7 @@ const ActiveCrypto = struct {
         if (comptime off_target) {
             return dec.HostCrypto.aes128Ctr(key, iv, input, output);
         }
-        return false;
+        return DefaultTargetCrypto.aes128Ctr(key, iv, input, output);
     }
 
     pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) bool {
@@ -161,12 +311,12 @@ const ActiveCrypto = struct {
         if (comptime off_target) {
             return dec.HostCrypto.sha256(data, out);
         }
-        return false;
+        return DefaultTargetCrypto.sha256(data, out);
     }
 };
 
 fn cryptoReady() bool {
-    return registered_crypto != null or off_target;
+    return true;
 }
 
 fn mapEnvelopeVerdict(verdict: dec.EnvelopeVerdict) u16 {
@@ -248,7 +398,7 @@ export fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
     const ptr = bytes + body_len;
-    if ((@intFromPtr(ptr) & (@alignOf(dec.Envelope) - 1)) != 0) return null;
+    if (!std.mem.isAligned(@intFromPtr(ptr), @alignOf(dec.Envelope))) return null;
     return @ptrCast(@alignCast(ptr));
 }
 
@@ -481,4 +631,225 @@ export fn ra8_dfu_decrypt_zeroize(buf: ?[*]u8, len: u32) void {
     const ptr = buf orelse return;
     if (len == 0) return;
     enc_key.zeroizeBytes(ptr[0..len]);
+}
+
+test "TargetCryptoAdapter decrypts golden ECIES-P256 + AES-128-CTR vector and scrubs AES state" {
+    const HostBackedExterns = struct {
+        var aes_init_calls: u32 = 0;
+        var aes_free_calls: u32 = 0;
+        var ecdh_calls: u32 = 0;
+        var sha_calls: u32 = 0;
+
+        pub fn ecdhShared(shared: [*]u8, priv: [*]const u8, peer_xy: [*]const u8) i32 {
+            ecdh_calls += 1;
+            var sec1: [dec.Size.pubkey_bytes]u8 = undefined;
+            sec1[0] = dec.Format.uncompressed_point_tag;
+            @memcpy(sec1[1..], peer_xy[0..64]);
+            const priv_ptr: *const [dec.Size.privkey_bytes]u8 = @ptrCast(priv);
+            const out_ptr: *[dec.Size.shared_secret_bytes]u8 = @ptrCast(shared);
+            return switch (dec.HostCrypto.ecdhP256(priv_ptr, &sec1, out_ptr)) {
+                .ok => p256_success,
+                .invalid_point => p256_invalid_pubkey,
+                .fault => -1,
+            };
+        }
+
+        pub fn aesInit(ctx: *MbedtlsAesContext) void {
+            aes_init_calls += 1;
+            ctx.* = .{};
+        }
+
+        pub fn aesFree(ctx: *MbedtlsAesContext) void {
+            aes_free_calls += 1;
+            enc_key.zeroizeBytes(&ctx.opaque_bytes);
+        }
+
+        pub fn aesSetkeyEnc(ctx: *MbedtlsAesContext, key: [*]const u8, keybits: u32) i32 {
+            if (keybits != aes128_bits) return -1;
+            @memcpy(ctx.opaque_bytes[0..16], key[0..16]);
+            return 0;
+        }
+
+        pub fn aesCryptCtr(
+            ctx: *MbedtlsAesContext,
+            length: usize,
+            nc_off: *usize,
+            nonce_counter: *[16]u8,
+            stream_block: *[16]u8,
+            input: [*]const u8,
+            output: [*]u8,
+        ) i32 {
+            _ = nc_off;
+            _ = stream_block;
+            const k: *const [16]u8 = @ptrCast(ctx.opaque_bytes[0..16]);
+            return if (dec.HostCrypto.aes128Ctr(k, nonce_counter, input[0..length], output[0..length])) 0 else -1;
+        }
+
+        pub fn sha256(data: [*]const u8, len: u32, out: [*]u8) u16 {
+            sha_calls += 1;
+            const out_ptr: *[dec.Size.sha256_digest_bytes]u8 = @ptrCast(out);
+            return if (dec.HostCrypto.sha256(data[0..len], out_ptr)) Err.ok else Err.hw_error;
+        }
+    };
+
+    const Adapter = TargetCryptoAdapter(HostBackedExterns);
+    HostBackedExterns.aes_init_calls = 0;
+    HostBackedExterns.aes_free_calls = 0;
+    HostBackedExterns.ecdh_calls = 0;
+    HostBackedExterns.sha_calls = 0;
+
+    var d_dev: [32]u8 = undefined;
+    _ = try std.fmt.hexToBytes(&d_dev, "3b1142557a8901ce44229910abcdef01123456789abcdef0fedcba9876543210");
+    var env_raw: [dec.Size.envelope_bytes]u8 = undefined;
+    _ = try std.fmt.hexToBytes(
+        &env_raw,
+        "4e453852010000000100000040000000" ++
+            "0460fed4ba255a9d31c961eb74c6356d68c049b8923b61fa6ce669622e60f29f" ++
+            "b67903fe1008b8bc99a41ae9e95628bc64f2f1b20c2d7e9f5177a3c294d4462299" ++
+            "000000" ++
+            "a0a1a2a3a4a5a6a7a8a9aaab00000000" ++
+            "a6208134896b18293178fe3b635df400" ++
+            "6705d12405b31a7c8d5d3f7d9dc96189c189e93b0cf43f13e0d34fe637dbfef8",
+    );
+    var ct: [64]u8 = undefined;
+    _ = try std.fmt.hexToBytes(
+        &ct,
+        "9df8ea74231a7f6e3c3a6258a0012502f7ce43571593a842eb71789501689724" ++
+            "667cfe711ef37062b6a41bc17e97c9b4c41361c74fb80453325ea7b13718b234",
+    );
+    var expected_pt: [64]u8 = undefined;
+    _ = try std.fmt.hexToBytes(
+        &expected_pt,
+        "05101b26313c47525d68737e89949faab5c0cbd6e1ecf7020d18232e39444f5a" ++
+            "65707b86919ca7b2bdc8d3dee9f4ff0a15202b36414c57626d78838e99a4afba",
+    );
+
+    var env: dec.Envelope = undefined;
+    @memcpy(std.mem.asBytes(&env), &env_raw);
+
+    var pt: [64]u8 = @splat(0xAA);
+    try dec.decryptBody(Adapter, &ct, &env, &d_dev, &pt);
+    try std.testing.expectEqualSlices(u8, &expected_pt, &pt);
+    try std.testing.expectEqual(@as(u32, 1), HostBackedExterns.ecdh_calls);
+    try std.testing.expectEqual(@as(u32, 2), HostBackedExterns.aes_init_calls);
+    try std.testing.expectEqual(@as(u32, 2), HostBackedExterns.aes_free_calls);
+    try std.testing.expect(HostBackedExterns.sha_calls > 0);
+}
+
+test "TargetCryptoAdapter maps error codes, rejects non-SEC1 prefix, and handles empty inputs" {
+    const FaultExterns = struct {
+        var ecdh_rc: i32 = p256_success;
+        var setkey_rc: i32 = 0;
+        var ctr_rc: i32 = 0;
+        var sha_rc: u16 = Err.ok;
+        var ecdh_calls: u32 = 0;
+        var free_calls: u32 = 0;
+        var last_sha_len: u32 = 0xFFFF;
+
+        pub fn ecdhShared(_: [*]u8, _: [*]const u8, _: [*]const u8) i32 {
+            ecdh_calls += 1;
+            return ecdh_rc;
+        }
+        pub fn aesInit(ctx: *MbedtlsAesContext) void {
+            ctx.* = .{};
+        }
+        pub fn aesFree(_: *MbedtlsAesContext) void {
+            free_calls += 1;
+        }
+        pub fn aesSetkeyEnc(_: *MbedtlsAesContext, _: [*]const u8, _: u32) i32 {
+            return setkey_rc;
+        }
+        pub fn aesCryptCtr(_: *MbedtlsAesContext, _: usize, _: *usize, _: *[16]u8, _: *[16]u8, _: [*]const u8, _: [*]u8) i32 {
+            return ctr_rc;
+        }
+        pub fn sha256(_: [*]const u8, len: u32, out: [*]u8) u16 {
+            last_sha_len = len;
+            @memset(out[0..32], 0x11);
+            return sha_rc;
+        }
+    };
+
+    const Adapter = TargetCryptoAdapter(FaultExterns);
+    const scalar: [32]u8 = @splat(0x01);
+    var pubkey: [65]u8 = @splat(0x02);
+    var shared: [32]u8 = @splat(0);
+
+    // Non-0x04 SEC1 prefix rejected before invoking extern ECDH.
+    FaultExterns.ecdh_calls = 0;
+    try std.testing.expectEqual(ActiveCrypto.EcdhStatus.invalid_point, Adapter.ecdhP256(&scalar, &pubkey, &shared));
+    try std.testing.expectEqual(@as(u32, 0), FaultExterns.ecdh_calls);
+
+    pubkey[0] = dec.Format.uncompressed_point_tag;
+    FaultExterns.ecdh_rc = p256_invalid_pubkey;
+    try std.testing.expectEqual(ActiveCrypto.EcdhStatus.invalid_point, Adapter.ecdhP256(&scalar, &pubkey, &shared));
+    FaultExterns.ecdh_rc = p256_invalid_privkey;
+    try std.testing.expectEqual(ActiveCrypto.EcdhStatus.invalid_point, Adapter.ecdhP256(&scalar, &pubkey, &shared));
+    FaultExterns.ecdh_rc = -99;
+    try std.testing.expectEqual(ActiveCrypto.EcdhStatus.fault, Adapter.ecdhP256(&scalar, &pubkey, &shared));
+
+    // AES-CTR empty input succeeds without touching externs; mismatched lengths fail.
+    const key: [16]u8 = @splat(0x11);
+    const iv: [16]u8 = @splat(0x22);
+    var out4: [4]u8 = @splat(0);
+    const in4: [4]u8 = @splat(0x33);
+    FaultExterns.free_calls = 0;
+    try std.testing.expect(Adapter.aes128Ctr(&key, &iv, &.{}, out4[0..0]));
+    try std.testing.expectEqual(@as(u32, 0), FaultExterns.free_calls);
+    try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, out4[0..2]));
+
+    // AES setkey failure still frees context.
+    FaultExterns.setkey_rc = -1;
+    FaultExterns.ctr_rc = 0;
+    try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, &out4));
+    try std.testing.expectEqual(@as(u32, 1), FaultExterns.free_calls);
+
+    // AES crypt failure still frees context.
+    FaultExterns.setkey_rc = 0;
+    FaultExterns.ctr_rc = -1;
+    try std.testing.expect(!Adapter.aes128Ctr(&key, &iv, &in4, &out4));
+    try std.testing.expectEqual(@as(u32, 2), FaultExterns.free_calls);
+
+    // SHA-256 handles empty slice and maps errors cleanly.
+    var digest: [32]u8 = @splat(0);
+    FaultExterns.sha_rc = Err.ok;
+    try std.testing.expect(Adapter.sha256(&.{}, &digest));
+    try std.testing.expectEqual(@as(u32, 0), FaultExterns.last_sha_len);
+    FaultExterns.sha_rc = Err.hw_error;
+    try std.testing.expect(!Adapter.sha256(&in4, &digest));
+}
+
+test "alignment guards reject misaligned provider/slot/trailer and safely zeroize unaligned slot" {
+    var raw_prov: [64]u8 align(8) = @splat(0xAA);
+    var raw_slot: [@sizeOf(EncKeySlot) + 4]u8 align(8) = @splat(0xCC);
+    var aligned_slot: EncKeySlot = std.mem.zeroes(EncKeySlot);
+
+    // Misaligned provider pointer fails closed without @alignCast UB.
+    const bad_prov: *const anyopaque = @ptrCast(&raw_prov[1]);
+    try std.testing.expectEqual(Err.invalid_arg, ra8_dfu_enc_key_load(bad_prov, 0, &aligned_slot));
+
+    // Misaligned out_slot pointer fails closed without @alignCast UB.
+    const bad_slot: *align(1) EncKeySlot = @ptrCast(&raw_slot[1]);
+    try std.testing.expectEqual(Err.invalid_arg, ra8_dfu_enc_key_load(null, 0, bad_slot));
+
+    // Misaligned slot passed to zeroize still scrubs all @sizeOf(EncKeySlot) bytes safely.
+    ra8_dfu_enc_key_zeroize(bad_slot);
+    try std.testing.expect(std.mem.allEqual(u8, raw_slot[1 .. 1 + @sizeOf(EncKeySlot)], 0x00));
+    try std.testing.expectEqual(@as(u8, 0xCC), raw_slot[0]);
+
+    // Misaligned trailer fails closed on verify and returns version 0.
+    var raw_trailer: [128]u8 align(8) = @splat(0x55);
+    const bad_trailer: *const anyopaque = @ptrCast(&raw_trailer[1]);
+    try std.testing.expectEqual(Err.validation_failed, ra8_rot_verify_image(&raw_prov, 16, bad_trailer));
+    try std.testing.expectEqual(@as(u32, 0), ra8_rot_trailer_image_version(bad_trailer));
+
+    // Misaligned envelope offset returns null.
+    try std.testing.expectEqual(@as(?*const dec.Envelope, null), ra8_dfu_enc_envelope_after(&raw_prov[1], 16));
+}
+
+fn testLogEmitError(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+
+comptime {
+    if (builtin.is_test) {
+        @export(&testLogEmitError, .{ .name = "ra8_log_emit_error" });
+    }
 }

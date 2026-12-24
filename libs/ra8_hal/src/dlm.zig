@@ -1,7 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! HAL exports for DLM status and recoverable lockdown (RA8FW-1530).
+//! HAL exports for DLM status and recoverable lockdown (RA8FW-1530, RA8FW-1901).
+//!
+//! `dlm_lockdown_opt_in` defaults to `false` so dev/HIL bench builds cannot
+//! accidentally close SWD/JTAG debug ports. Production SKU builds MUST pass
+//! `-Dproduction-build -Dbuild-type=Release -Ddlm-lockdown-opt-in=true`; see
+//! `docs/ROOT_OF_TRUST.md` ("Production SKU Release Gate").
 
 const opts = @import("ra8_hal_options");
 const dlm = @import("internal/dlm.zig");

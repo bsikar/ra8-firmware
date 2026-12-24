@@ -100,11 +100,21 @@ fn ed25519(
     return callEntry(active_entry, msg, signature, key);
 }
 
-const backend = appimg_verify.Backend{ .verify = &ed25519, .public_key = public_key, .granted = granted };
+/// Fail-closed accessor for the active Ed25519 verification key.
+/// Returns `null` in production builds unless a non-test key is configured.
+pub fn configuredPublicKey() ?*const [appimg_verify.pubkey_bytes]u8 {
+    return pinned_pubkey.activeKey();
+}
 
-/// True when `bytes` is an .fwapp signed by the pinned key whose
-/// capabilities fit `granted`.
+fn activeBackend() ?appimg_verify.Backend {
+    const key = configuredPublicKey() orelse return null;
+    return .{ .verify = &ed25519, .public_key = key, .granted = granted };
+}
+
+/// True when `bytes` is an .fwapp signed by a configured non-blank key whose
+/// capabilities fit `granted`. Fails closed when no key is configured.
 pub fn admitted(bytes: []const u8) bool {
+    const backend = activeBackend() orelse return false;
     _ = appimg_verify.verify(backend, bytes) catch return false;
     return true;
 }
@@ -113,6 +123,7 @@ pub fn admitted(bytes: []const u8) bool {
 /// before invoking the crypto backend. The signature field is restored before
 /// returning, so an admitted image stays admitted (RA8FW-291).
 pub fn refusesUnsigned(bytes: []u8) bool {
+    const backend = activeBackend() orelse return false;
     const header = appimg_verify.image.parse(bytes) catch return false;
     const sig_off = header.signatureOffset();
     const sig_len = appimg_verify.image.Width.signature;

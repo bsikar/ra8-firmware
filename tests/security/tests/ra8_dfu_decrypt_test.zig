@@ -584,3 +584,55 @@ test "ra8_dfu_decrypt: registered dev key provider opt-in + reset" {
     ));
     try testing.expect(allBytesEq(&sram_dst, k_t_zero));
 }
+
+test "ra8_dfu_decrypt: custom crypto vtable override, fault zeroize, and reset to default" {
+    const FaultVtable = struct {
+        var ecdh_calls: u32 = 0;
+
+        fn failEcdh(_: [*c]const u8, _: [*c]const u8, _: [*c]u8) callconv(.c) c.ra8_err_t {
+            ecdh_calls += 1;
+            return c.k_ra8_err_hw_error;
+        }
+        fn failAes(_: [*c]const u8, _: [*c]const u8, _: [*c]const u8, _: [*c]u8, _: u32) callconv(.c) c.ra8_err_t {
+            return c.k_ra8_err_hw_error;
+        }
+        fn failSha(_: [*c]const u8, _: u32, _: [*c]u8) callconv(.c) c.ra8_err_t {
+            return c.k_ra8_err_hw_error;
+        }
+    };
+
+    var env = std.mem.zeroes(c.ra8_dfu_enc_envelope_t);
+    @memcpy(std.mem.asBytes(&env), &k_golden_envelope);
+    var dst: [k_t_golden_body_len]u8 = @splat(k_t_sentinel);
+
+    const vtable = c.ra8_dfu_decrypt_crypto_t{
+        .ecdh_p256 = FaultVtable.failEcdh,
+        .aes128_ctr = FaultVtable.failAes,
+        .sha256 = FaultVtable.failSha,
+    };
+    FaultVtable.ecdh_calls = 0;
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_decrypt_set_crypto(&vtable));
+    defer _ = c.ra8_dfu_decrypt_set_crypto(null);
+
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_hw_error), c.ra8_dfu_decrypt_body_with_key(
+        &k_golden_ciphertext,
+        k_t_golden_body_len,
+        &env,
+        &k_golden_d_dev,
+        &dst,
+    ));
+    try testing.expectEqual(@as(u32, 1), FaultVtable.ecdh_calls);
+    try testing.expect(allBytesEq(&dst, k_t_zero));
+
+    // Resetting to null restores the built-in backend and succeeds on golden vector.
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_decrypt_set_crypto(null));
+    @memset(&dst, k_t_sentinel);
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_dfu_decrypt_body_with_key(
+        &k_golden_ciphertext,
+        k_t_golden_body_len,
+        &env,
+        &k_golden_d_dev,
+        &dst,
+    ));
+    try testing.expectEqualSlices(u8, &k_golden_plaintext, &dst);
+}

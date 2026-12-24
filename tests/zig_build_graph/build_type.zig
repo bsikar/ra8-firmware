@@ -203,6 +203,9 @@ pub const Globals = struct {
     /// Whether `-Dproduction-build` is armed (`-DRA8_PRODUCTION_BUILD`).
     production_build: bool = false,
     full_nsc_surface: bool = false,
+    dlm_lockdown_opt_in: bool = false,
+    allow_test_signing_key: bool = true,
+    appimg_pubkey_hex: ?[]const u8 = null,
 };
 
 pub fn globals(allocator: std.mem.Allocator, build_type: BuildType, base: Base) Globals {
@@ -224,6 +227,7 @@ pub fn globalsWithProduction(
         .config_flags = configuration.c_flags,
         .link_flags = join(allocator, &.{ base.c_flags, configuration.c_flags, base.link_flags }),
         .production_build = production_build,
+        .allow_test_signing_key = !production_build,
     };
 }
 
@@ -239,6 +243,9 @@ pub fn globalsForTarget(
     if (effective == current.configuration.build_type) return current;
     var promoted = globalsWithProduction(allocator, effective, base, current.production_build);
     promoted.full_nsc_surface = current.full_nsc_surface;
+    promoted.dlm_lockdown_opt_in = current.dlm_lockdown_opt_in;
+    promoted.allow_test_signing_key = current.allow_test_signing_key;
+    promoted.appimg_pubkey_hex = current.appimg_pubkey_hex;
     return promoted;
 }
 

@@ -155,12 +155,19 @@ pub fn addFirmwareImports(
     }
 }
 
+pub const AppBuildPolicy = struct {
+    production_build: bool = false,
+    allow_test_signing_key: bool = true,
+    appimg_pubkey_hex: ?[]const u8 = null,
+};
+
 fn createAppMainModule(
     b: *std.Build,
     app: CrossApp,
     root: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
+    policy: AppBuildPolicy,
 ) *std.Build.Module {
     const module = b.createModule(.{
         .root_source_file = b.path(b.pathJoin(&.{ app.dir, root })),
@@ -170,7 +177,11 @@ fn createAppMainModule(
     });
     for (app.zig_main_imports) |import| {
         const imp_mod = if (import.dep) |dep_name|
-            workspace.dependency(b, dep_name, .{}).module(import.module.?)
+            workspace.dependency(b, dep_name, if (std.mem.eql(u8, dep_name, "ra8_nsc")) .{
+                .production_build = policy.production_build,
+                .allow_test_signing_key = policy.allow_test_signing_key,
+                .appimg_pubkey_hex = policy.appimg_pubkey_hex,
+            } else .{}).module(import.module.?)
         else
             b.createModule(.{
                 .root_source_file = b.path(import.path.?),
@@ -227,8 +238,9 @@ pub fn zigMain(
     root: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
+    policy: AppBuildPolicy,
 ) std.Build.LazyPath {
-    const module = createAppMainModule(b, app, root, target, optimize);
+    const module = createAppMainModule(b, app, root, target, optimize, policy);
     const object = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app.name, std.fs.path.stem(root) }),
         .root_module = module,
@@ -248,8 +260,9 @@ pub fn zigEntryWithBoot(
     system_init_unit: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
+    policy: AppBuildPolicy,
 ) std.Build.LazyPath {
-    const app_mod = createAppMainModule(b, app, root, target, optimize);
+    const app_mod = createAppMainModule(b, app, root, target, optimize, policy);
     const vt_mod = b.createModule(.{
         .root_source_file = b.path(vector_table_unit),
         .target = target,

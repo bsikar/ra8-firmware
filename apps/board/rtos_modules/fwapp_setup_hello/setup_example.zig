@@ -62,7 +62,13 @@ pub fn module() [image_len]u8 {
     return bytes;
 }
 
+/// Deterministic test-only keypair for the host setup walkthrough.
+/// Restricted at comptime to test builds so `test_key.zig` (seed `0x24` x 32)
+/// can never be linked into production firmware (RA8FW-1901).
 pub fn keyPair() !Ed25519.KeyPair {
+    if (comptime !@import("builtin").is_test) {
+        @compileError("fwapp_setup_hello pins libs/fw_app/tools/test_key.zig and is restricted to host unit tests");
+    }
     return Ed25519.KeyPair.generateDeterministic(test_key.seed);
 }
 

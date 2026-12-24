@@ -208,7 +208,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 - **TrustZone and SWD isolation:** Extra-MRAM (`0x02E07000..0x02E17FFF`) is
   mapped Secure-only (`{World: S}`). Non-Secure payloads cannot read
   `0x02E076A0` across the SAU/IDAU boundary, and closing debug ports via
-  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm.zig`) blocks external SWD readout.
+  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm.zig`, gated by `-Ddlm-lockdown-opt-in=true` per the Production SKU Release Gate in `docs/ROOT_OF_TRUST.md`) blocks external SWD readout.
 - **No DFU erase overlap:** Application DFU writes target only Slot A
   (`0x02020000`) and Slot B (`0x0208F000`), so the provisioned decryption key
   survives updates and rollbacks untouched.

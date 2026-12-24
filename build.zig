@@ -97,6 +97,9 @@ pub fn build(b: *std.Build) void {
     const changed_filter = b.option([]const u8, "changed", "Comma-separated changed paths for affected host-tests selection");
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-app consumer veneers") orelse false;
+    const dlm_lockdown_opt_in = b.option(bool, "dlm-lockdown-opt-in", "Arm DLM debug-port lockdown APIs (required for production SKU releases; see docs/ROOT_OF_TRUST.md)") orelse false;
+    const allow_test_signing_key = b.option(bool, "allow-test-signing-key", "Permit libs/fw_app/tools/test_key.zig in mod_* verifiers (defaults to !production-build)") orelse !production_build;
+    const appimg_pubkey_hex = b.option([]const u8, "appimg-pubkey", "Configured 64-hex Ed25519 .fwapp verification public key");
     const toolchain = b.option(
         cross_image.lld_toolchain.Toolchain,
         "toolchain",
@@ -109,6 +112,9 @@ pub fn build(b: *std.Build) void {
     if (build_type.validateProductionBuild(production_build, selected)) |reason| std.debug.panic("{s}", .{reason});
     arm = build_type.globalsWithProduction(b.allocator, selected, cross_image.base(), production_build);
     arm.full_nsc_surface = full_nsc_surface;
+    arm.dlm_lockdown_opt_in = dlm_lockdown_opt_in;
+    arm.allow_test_signing_key = allow_test_signing_key;
+    arm.appimg_pubkey_hex = appimg_pubkey_hex;
 
     const test_step = b.step("test", "Build and run the whole migrated-library slice");
     const zig_test_step = b.step("test-zig", "Run the Zig-native suites of the migrated libraries");
