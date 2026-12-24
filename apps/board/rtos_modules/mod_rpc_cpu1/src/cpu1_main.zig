@@ -128,9 +128,28 @@ fn bind(block: *volatile shared.Block) bool {
         }
         kernel.sleep(1) catch {};
     }
-    up = KernelQueue.init(@ptrFromInt(attached[0]), service.message_bytes) catch unreachable;
-    down = KernelQueue.init(@ptrFromInt(attached[1]), service.message_bytes) catch unreachable;
-    wire = rpc.QueueTransport.init(down.queue(), up.queue(), &tx_message, &rx_message) catch unreachable;
+    const up_addr = @atomicLoad(usize, &attached[0], .acquire);
+    const down_addr = attached[1];
+    if (up_addr == 0 or down_addr == 0) {
+        block.result = 1;
+        block.failed_step = shared.Step.attach;
+        return false;
+    }
+    up = KernelQueue.init(@ptrFromInt(up_addr), service.message_bytes) catch |err| {
+        block.result = @intFromError(err);
+        block.failed_step = shared.Step.attach;
+        return false;
+    };
+    down = KernelQueue.init(@ptrFromInt(down_addr), service.message_bytes) catch |err| {
+        block.result = @intFromError(err);
+        block.failed_step = shared.Step.attach;
+        return false;
+    };
+    wire = rpc.QueueTransport.init(down.queue(), up.queue(), &tx_message, &rx_message) catch |err| {
+        block.result = @intFromError(err);
+        block.failed_step = shared.Step.attach;
+        return false;
+    };
     answers = .{ .block = block };
     server = Server.init(wire.transport(), &rx, &answers, service.caps);
     return true;

@@ -40,6 +40,13 @@ pub fn Pending(comptime capacity: usize) type {
             return slot.*.?.waiter;
         }
 
+        /// Release `id` if present without failing when already cleared.
+        pub fn remove(self: *Self, id: u32) bool {
+            const slot = self.find(id) orelse return false;
+            slot.* = null;
+            return true;
+        }
+
         pub fn count(self: *const Self) usize {
             var total: usize = 0;
             for (self.slots) |slot| total += @intFromBool(slot != null);
@@ -87,6 +94,15 @@ test "an id that was never issued, or was already answered, is unknown" {
     const id = try table.add(7);
     _ = try table.take(id);
     try testing.expectError(error.UnknownId, table.take(id));
+}
+
+test "remove releases an active id and safely returns false if already absent" {
+    var table: Pending(2) = .{};
+    try testing.expect(!table.remove(99));
+    const id = try table.add(42);
+    try testing.expect(table.remove(id));
+    try testing.expectEqual(@as(usize, 0), table.count());
+    try testing.expect(!table.remove(id));
 }
 
 test "when the counter wraps it steps over ids still in flight" {

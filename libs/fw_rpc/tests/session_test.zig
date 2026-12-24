@@ -276,3 +276,34 @@ test "a frame of a kind a side has no use for is an error" {
     try rig.toClient(messages.Empty, 0, .{});
     try testing.expectError(error.Unexpected, rig.client.poll(&rig.tx));
 }
+
+test "callBytes rolls back pending slot cleanly when transport write fails" {
+    const FailWire = struct {
+        const vtable: rpc.Transport.VTable = .{
+            .send = send,
+            .receive = receive,
+            .poll = poll,
+        };
+        fn transport(self: *@This()) rpc.Transport {
+            return .{ .ctx = self, .vtable = &vtable };
+        }
+        fn send(_: *anyopaque, _: []const u8) rpc.Transport.Error!void {
+            return error.LinkDown;
+        }
+        fn receive(_: *anyopaque, _: []u8) rpc.Transport.Error!usize {
+            return 0;
+        }
+        fn poll(_: *anyopaque) usize {
+            return 0;
+        }
+    };
+
+    var wire: FailWire = .{};
+    var rx: [64]u8 = undefined;
+    var tx: [64]u8 = undefined;
+    var client = rpc.Client(2, 32).init(wire.transport(), &rx, 1);
+    client.peer_caps = 1;
+
+    try testing.expectError(error.LinkDown, client.callBytes(1, "abc", 7, &tx));
+    try testing.expectEqual(@as(usize, 0), client.pending.count());
+}

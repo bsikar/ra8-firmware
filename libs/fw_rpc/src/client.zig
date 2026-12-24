@@ -74,7 +74,7 @@ pub fn Client(comptime capacity: usize, comptime max_body: usize) type {
         ) Error!u32 {
             if (self.peer_caps == null) return error.NotReady;
             const id = try self.pending.add(waiter);
-            errdefer _ = self.pending.take(id) catch unreachable;
+            errdefer _ = self.pending.remove(id);
 
             const request: Env.Request = .{ .id = id, .method = method, .args = args };
             try link.post(self.wire, Env.Request, Kind.request, request, tx);

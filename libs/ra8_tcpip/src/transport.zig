@@ -75,6 +75,7 @@ pub const TcpStreamAdapter = struct {
     net_stack: *stack_mod.Stack,
     handle: tcp.SocketHandle,
     closed: bool = false,
+    last_close_error: ?types.Error = null,
 
     pub fn transport(self: *TcpStreamAdapter) StreamTransport {
         return .{ .ctx = self, .vtable = &vtable };
@@ -103,7 +104,9 @@ pub const TcpStreamAdapter = struct {
         const self: *TcpStreamAdapter = @ptrCast(@alignCast(ctx));
         if (!self.closed) {
             self.closed = true;
-            self.net_stack.tcpClose(self.handle) catch {};
+            self.net_stack.tcpClose(self.handle) catch |err| {
+                self.last_close_error = err;
+            };
         }
     }
 
@@ -227,4 +230,19 @@ test "MemoryPipe StreamTransport bidirectional read/write and TLS flag" {
 
     ta.close();
     try testing.expectError(error.NotConnected, tb.read(&buf));
+}
+
+test "TcpStreamAdapter records tcpClose errors instead of dropping them" {
+    var net_stack = stack_mod.Stack.init(.{
+        .mac = types.MacAddr.init(.{ 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 }),
+        .ip = types.Ipv4Addr.init(192, 0, 2, 10),
+        .subnet_mask = types.Ipv4Addr.init(255, 255, 255, 0),
+        .gateway = types.Ipv4Addr.init(192, 0, 2, 1),
+    });
+    const stale_handle: tcp.SocketHandle = .{ .index = 0, .generation = 99 };
+    var adapter: TcpStreamAdapter = .{ .net_stack = &net_stack, .handle = stale_handle };
+    const st = adapter.transport();
+    st.close();
+    try testing.expect(adapter.closed);
+    try testing.expectEqual(@as(?types.Error, error.InvalidHandle), adapter.last_close_error);
 }

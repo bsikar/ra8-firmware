@@ -152,12 +152,32 @@ pub fn build(b: *std.Build) void {
     backlight_abi_test_module.addImport("backlight_abi", backlight_abi_module);
     const backlight_abi_tests = b.addTest(.{ .root_module = backlight_abi_test_module });
 
+    const lcd_abi_options = b.addOptions();
+    lcd_abi_options.addOption(bool, "off_target", true);
+    lcd_abi_options.addOption(bool, "boot_enable_cache_mpu", true);
+    const lcd_abi_module = b.createModule(.{
+        .imports = pal_imports,
+        .root_source_file = b.path("src/ra8_display_pal_lcd.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    lcd_abi_module.addOptions("build_config", lcd_abi_options);
+    const lcd_abi_test_module = b.createModule(.{
+        .root_source_file = b.path("tests/lcd_abi_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    lcd_abi_test_module.addImport("lcd_abi", lcd_abi_module);
+    const lcd_abi_tests = b.addTest(.{ .root_module = lcd_abi_test_module });
+    lcd_abi_tests.pie = false;
+
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_lcd_tests = b.addRunArtifact(lcd_tests);
     const run_eink_tests = b.addRunArtifact(eink_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
     const run_backlight_tests = b.addRunArtifact(backlight_tests);
     const run_backlight_abi_tests = b.addRunArtifact(backlight_abi_tests);
+    const run_lcd_abi_tests = b.addRunArtifact(lcd_abi_tests);
     const test_step = b.step("test", "Run Zig ra8_display_pal tests");
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_lcd_tests.step);
@@ -165,4 +185,5 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_backlight_tests.step);
     test_step.dependOn(&run_backlight_abi_tests.step);
+    test_step.dependOn(&run_lcd_abi_tests.step);
 }

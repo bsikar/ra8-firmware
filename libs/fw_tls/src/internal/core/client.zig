@@ -730,13 +730,15 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         }
 
         /// Sends encrypted `close_notify` alert and transitions to `.closed`.
+        /// Always wipes key material and marks the session closed even if
+        /// transmitting `close_notify` fails.
         pub fn close(self: *Self, transport: Transport) TlsError!void {
+            defer self.deinit();
             if (self.state == .connected) {
                 const alert = [_]u8{ @backingInt(rec.AlertLevel.warning), @backingInt(rec.AlertDescription.close_notify) };
                 const sealed = try rec.sealRecord(self.provider, &self.write_cipher, .alert, &alert, &self.tx_buf);
-                transport.writeAll(sealed) catch {};
+                try transport.writeAll(sealed);
             }
-            self.deinit();
         }
 
         fn drainAppBuf(self: *Self, out: []u8) usize {

@@ -37,10 +37,16 @@ pub const Error = error{InvalidIrq};
 pub const Window = struct {
     base: usize,
 
+    /// Type-safe register pointer for a statically valid IRQ channel `0..31`.
+    pub fn irqcrPtr(self: Window, irq: u5) *volatile u8 {
+        const idx: usize = irq;
+        const off = if (idx < irqcra_count) off_irqcra0 + idx else off_irqcrb0 + (idx - irqcra_count);
+        return @ptrFromInt(self.base + off);
+    }
+
     pub fn irqcr(self: Window, irq: u8) Error!*volatile u8 {
         if (irq >= num_irqs) return error.InvalidIrq;
-        const off = if (irq < irqcra_count) off_irqcra0 + irq else off_irqcrb0 + (irq - irqcra_count);
-        return @ptrFromInt(self.base + off);
+        return self.irqcrPtr(@intCast(irq));
     }
 
     pub fn reg32(self: Window, off: usize) *volatile u32 {
@@ -62,8 +68,7 @@ fn irqcrValue(cfg: Cfg) u8 {
 
 /// Reset state: every IRQCR 0, NMIER 0, NMI status cleared, no wake-up source.
 pub fn init(w: Window) void {
-    var irq: u8 = 0;
-    while (irq < num_irqs) : (irq += 1) (w.irqcr(irq) catch unreachable).* = 0;
+    for (0..num_irqs) |irq| w.irqcrPtr(@intCast(irq)).* = 0;
     w.reg32(off_nmier).* = 0;
     w.reg32(off_nmiclr).* = nmiclr_all;
     w.reg32(off_wupen0).* = 0;
