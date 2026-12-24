@@ -39,7 +39,7 @@ Where each column comes from:
 | `ra8_adc` | 5 | 28 | 12 | 3 |
 | `ra8_agt` | 3 | 14 | 2 | 4 |
 | `ra8_audio_source_pdm` | 2 | 2 | 15 | 10 |
-| `ra8_bkup` | 8 | 38 | 22 | 134 |
+| `ra8_bkup` | 8 | 38 | 22 | 136 |
 | `ra8_ble` | 3 | 16 | 5 | 2 |
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
@@ -49,7 +49,7 @@ Where each column comes from:
 | `ra8_camera_source_ceu` | 2 | 2 | 4 | 4 |
 | `ra8_canfd` | 19 | 42 | 14 | 4 |
 | `ra8_ceu` | 3 | 38 | 5 | 0 |
-| `ra8_cgc` | 7 | 40 | 21 | 42 |
+| `ra8_cgc` | 7 | 40 | 21 | 41 |
 | `ra8_cnecc` | 4 | 29 | 4 | 0 |
 | `ra8_common` | 1 | 0 | 0 | 0 |
 | `ra8_crc` | 3 | 8 | 6 | 1 |
@@ -73,7 +73,7 @@ Where each column comes from:
 | `ra8_fpu_probe` | 1 | 1 | 0 | 0 |
 | `ra8_fuelgauge` | 3 | 3 | 2 | 2 |
 | `ra8_glcdc` | 7 | 33 | 5 | 2 |
-| `ra8_gpio` | 3 | 13 | 16 | 44 |
+| `ra8_gpio` | 3 | 13 | 16 | 40 |
 | `ra8_gpt` | 3 | 32 | 17 | 9 |
 | `ra8_i2c` | 12 | 19 | 13 | 4 |
 | `ra8_i3c` | 24 | 80 | 37 | 17 |
