@@ -124,19 +124,28 @@ fn bookString(base: [*]const u8, hdr: wire.BookHeader, off: u32) [*:0]const u8 {
     return @ptrCast(bookAt(base, hdr.string_off + off));
 }
 
-/// Base of the DOM node table.
-fn bookNodes(base: [*]const u8, hdr: wire.BookHeader) [*]const BookNode {
-    return @ptrCast(@alignCast(bookAt(base, hdr.node_off)));
+/// Read one DOM node entry via unaligned copy into a host-aligned local struct.
+fn readNode(base: [*]const u8, hdr: wire.BookHeader, idx: u32) BookNode {
+    var out: BookNode = undefined;
+    const off = @as(usize, hdr.node_off) + @as(usize, idx) * k_book_sizeof_node;
+    @memcpy(std.mem.asBytes(&out), base[off..][0..k_book_sizeof_node]);
+    return out;
 }
 
-/// Base of the attribute table.
-fn bookAttrs(base: [*]const u8, hdr: wire.BookHeader) [*]const BookAttr {
-    return @ptrCast(@alignCast(bookAt(base, hdr.attr_off)));
+/// Read one attribute entry via unaligned copy into a host-aligned local struct.
+fn readAttr(base: [*]const u8, hdr: wire.BookHeader, idx: u32) BookAttr {
+    var out: BookAttr = undefined;
+    const off = @as(usize, hdr.attr_off) + @as(usize, idx) * k_book_sizeof_attr;
+    @memcpy(std.mem.asBytes(&out), base[off..][0..k_book_sizeof_attr]);
+    return out;
 }
 
-/// Base of the chapter table.
-fn bookChapters(base: [*]const u8, hdr: wire.BookHeader) [*]const BookChapter {
-    return @ptrCast(@alignCast(bookAt(base, hdr.chapter_off)));
+/// Read one chapter entry via unaligned copy into a host-aligned local struct.
+fn readChapter(base: [*]const u8, hdr: wire.BookHeader, idx: u32) BookChapter {
+    var out: BookChapter = undefined;
+    const off = @as(usize, hdr.chapter_off) + @as(usize, idx) * k_book_sizeof_chapter;
+    @memcpy(std.mem.asBytes(&out), base[off..][0..k_book_sizeof_chapter]);
+    return out;
 }
 
 // ---- Raw append helpers ------------------------------------------------------
@@ -202,12 +211,11 @@ fn internalIsVoid(name: [*:0]const u8) bool {
 /// closing `"`. Called while the opening tag is still open; the caller emits
 /// the tag terminator after this returns.
 fn internalEmitAttrs(base: [*]const u8, hdr: wire.BookHeader, node: *const BookNode, out: [*]u8, cap: usize, pos: *usize) bool {
-    const attrs = bookAttrs(base, hdr);
     var i: u16 = 0;
     while (i < node.attr_count) : (i += 1) {
         const aidx = std.math.add(u32, node.first_attr, i) catch return false;
         if (aidx >= hdr.attr_count) return false;
-        const a = &attrs[aidx];
+        const a = readAttr(base, hdr, aidx);
         const ok = internalEmit(out, cap, pos, " ") and
             internalEmitCstr(out, cap, pos, bookString(base, hdr, a.name_off)) and
             internalEmit(out, cap, pos, "=\"") and
@@ -256,7 +264,6 @@ fn internalOpenElement(base: [*]const u8, hdr: wire.BookHeader, node: *const Boo
 /// cycles. Element nodes delegate opening (and child/close scheduling) to
 /// internalOpenElement; text nodes are emitted via internalEmitEscaped.
 fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_count: u32, out: [*]u8, cap: usize, pos: *usize) bool {
-    const nodes = bookNodes(base, hdr);
     var sp: u32 = 0;
     var ok = true;
     s_xhtml_stack[sp] = .{ .is_close = false, .value = root };
@@ -278,7 +285,7 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
             continue;
         }
         if (e.value >= hdr.node_count) return false;
-        const node = &nodes[e.value];
+        const node = readNode(base, hdr, e.value);
         if (sp >= k_book_xhtml_stack) {
             return false;
         }
@@ -288,7 +295,7 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
         if (node.kind == k_book_node_text) {
             ok = internalEmitEscaped(out, cap, pos, bookString(base, hdr, node.text_off), false);
         } else {
-            ok = internalOpenElement(base, hdr, node, out, cap, pos, &sp);
+            ok = internalOpenElement(base, hdr, &node, out, cap, pos, &sp);
         }
     }
     return ok and (guard < max_iter);
@@ -365,7 +372,6 @@ pub fn priv_book_emit_break(out: [*]u8, cap: usize, pos: *usize, at_break: *bool
 /// threads through all text and break calls so leading whitespace at the
 /// start of each block is suppressed.
 fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_count: u32, out: [*]u8, cap: usize, pos: *usize) bool {
-    const nodes = bookNodes(base, hdr);
     var sp: u32 = 0;
     var ok = true;
     var at_break = true;
@@ -382,7 +388,7 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
             continue;
         }
         if (n >= hdr.node_count) return false;
-        const node = &nodes[n];
+        const node = readNode(base, hdr, n);
         if (sp >= k_book_xhtml_stack) {
             return false;
         }
@@ -417,7 +423,7 @@ pub fn book_chapter_text(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap:
     if (chapter_idx >= hdr.chapter_count) {
         return k_ra8_err_invalid_arg;
     }
-    const root = bookChapters(b, hdr)[chapter_idx].root_node;
+    const root = readChapter(b, hdr, chapter_idx).root_node;
     var pos: usize = 0;
     if (!internalWalkText(b, hdr, root, hdr.node_count, out.?, cap, &pos)) {
         return k_ra8_err_invalid_size;
@@ -437,7 +443,7 @@ pub fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, 
     if (chapter_idx >= hdr.chapter_count) {
         return k_ra8_err_invalid_arg;
     }
-    const root = bookChapters(b, hdr)[chapter_idx].root_node;
+    const root = readChapter(b, hdr, chapter_idx).root_node;
     var pos: usize = 0;
     if (!internalWalkToXhtml(b, hdr, root, hdr.node_count, out.?, cap, &pos)) {
         return k_ra8_err_invalid_size;
@@ -768,4 +774,48 @@ test "iteration guard stops a cyclic DOM" {
         k_ra8_err_invalid_size,
         test_sut.book_chapter_to_xhtml(blob.ptr, 0, &out, out.len, &out_len),
     );
+}
+
+test "unaligned base pointer and untrusted unaligned table offsets decode safely" {
+    const aligned_blob = buildBlob(
+        &.{ "p", "class", "lead", "hi" },
+        &.{
+            element(0, &.{.{ 1, 2 }}, 1, k_book_nil),
+            text(3, k_book_nil),
+        },
+        0,
+    );
+
+    // 1) Shift entire blob by +1 byte so base and all table pointers are misaligned.
+    var shifted: [8192 + 4]u8 align(8) = @splat(0);
+    @memcpy(shifted[1 .. 1 + aligned_blob.len], aligned_blob);
+    var out: [256]u8 = undefined;
+    var out_len: usize = 0;
+    try std.testing.expectEqual(k_ra8_ok, test_sut.book_chapter_to_xhtml(shifted[1..].ptr, 0, &out, out.len, &out_len));
+    try std.testing.expectEqualStrings("<p class=\"lead\">hi</p>", out[0..out_len]);
+    out_len = 0;
+    try std.testing.expectEqual(k_ra8_ok, test_sut.book_chapter_text(shifted[1..].ptr, 0, &out, out.len, &out_len));
+    try std.testing.expectEqualStrings("\nhi", out[0..out_len]);
+
+    // 2) Keep base aligned but shift chapter/node/attr table offsets to odd byte offsets.
+    var odd_off_blob: [8192]u8 align(8) = @splat(0);
+    @memcpy(&odd_off_blob, aligned_blob);
+    var hdr = readHeader(aligned_blob.ptr);
+    const odd_ch: u32 = k_chapter_off + 1;
+    const odd_nd: u32 = k_node_off + 1;
+    const odd_at: u32 = k_attr_off + 1;
+    @memcpy(odd_off_blob[odd_ch..][0..12], aligned_blob[k_chapter_off..][0..12]);
+    @memcpy(odd_off_blob[odd_nd..][0 .. 2 * 24], aligned_blob[k_node_off..][0 .. 2 * 24]);
+    @memcpy(odd_off_blob[odd_at..][0..8], aligned_blob[k_attr_off..][0..8]);
+    hdr.chapter_off = odd_ch;
+    hdr.node_off = odd_nd;
+    hdr.attr_off = odd_at;
+    @memcpy(odd_off_blob[0..100], std.mem.asBytes(&hdr));
+
+    out_len = 0;
+    try std.testing.expectEqual(k_ra8_ok, test_sut.book_chapter_to_xhtml(&odd_off_blob, 0, &out, out.len, &out_len));
+    try std.testing.expectEqualStrings("<p class=\"lead\">hi</p>", out[0..out_len]);
+    out_len = 0;
+    try std.testing.expectEqual(k_ra8_ok, test_sut.book_chapter_text(&odd_off_blob, 0, &out, out.len, &out_len));
+    try std.testing.expectEqualStrings("\nhi", out[0..out_len]);
 }

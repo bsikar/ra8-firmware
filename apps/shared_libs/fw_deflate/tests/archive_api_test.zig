@@ -54,10 +54,11 @@ const MzZipArchiveFileStat = extern struct {
 
 extern fn fw_deflate_free(p: ?*anyopaque) callconv(.c) void;
 extern fn fw_deflate_compress(pDest: [*]u8, pDest_len: *c_ulong, pSource: [*]const u8, source_len: c_ulong) callconv(.c) i32;
-extern fn fw_inflate_step(r: *TinflDecompressor, in_next: [*]const u8, in_sz: *usize, out_start: [*]u8, out_next: [*]u8, out_sz: *usize, flags: u32) callconv(.c) i32;
+extern fn fw_inflate_step(r: ?*anyopaque, in_next: [*]const u8, in_sz: *usize, out_start: [*]u8, out_next: [*]u8, out_sz: *usize, flags: u32) callconv(.c) i32;
 extern fn fw_inflate_mem(out_buf: *anyopaque, out_len: usize, src_buf: *const anyopaque, src_len: usize, flags: i32) callconv(.c) usize;
-extern fn fw_deflate_init(d: *TdeflCompressor, cb: ?*const anyopaque, user: ?*anyopaque, flags: i32) callconv(.c) i32;
-extern fn fw_deflate_step(d: *TdeflCompressor, in_buf: *const anyopaque, in_sz: *usize, out_buf: *anyopaque, out_sz: *usize, flush: i32) callconv(.c) i32;
+extern fn fw_deflate_init(d: ?*anyopaque, cb: ?*const anyopaque, user: ?*anyopaque, flags: i32) callconv(.c) i32;
+extern fn fw_deflate_buffer(d: ?*anyopaque, in_buf: ?*const anyopaque, in_buf_size: usize, flush: i32) callconv(.c) i32;
+extern fn fw_deflate_step(d: ?*anyopaque, in_buf: *const anyopaque, in_sz: *usize, out_buf: *anyopaque, out_sz: *usize, flush: i32) callconv(.c) i32;
 extern fn fw_zip_writer_init_heap(pZip: *MzZipArchive, res: usize, init_sz: usize) callconv(.c) i32;
 extern fn fw_zip_writer_add_mem(pZip: *MzZipArchive, name: [*:0]const u8, buf: *const anyopaque, sz: usize, level: u32) callconv(.c) i32;
 extern fn fw_zip_writer_add_mem_ex_v2(pZip: *MzZipArchive, name: [*:0]const u8, buf: *const anyopaque, sz: usize, cmt: ?*const anyopaque, cmt_sz: u16, level: u32, u_sz: u64, u_crc: u32, mtime: ?*anyopaque, ex_l: ?[*]const u8, ex_l_len: u32, ex_c: ?[*]const u8, ex_c_len: u32) callconv(.c) i32;
@@ -146,4 +147,61 @@ test "miniz compat zip writer and reader roundtrip including streaming iter" {
     }
     try testing.expectEqual(@as(i32, 1), fw_zip_reader_extract_iter_free(it));
     try testing.expectEqualStrings(b_data, ext_b[0..pos]);
+}
+
+var s_unaligned_pool: [65536]u8 align(16) = @splat(0);
+
+fn misalignedAlloc(_: ?*anyopaque, _: usize, _: usize) callconv(.c) ?*anyopaque {
+    return @ptrCast(&s_unaligned_pool[1]);
+}
+
+fn noopFree(_: ?*anyopaque, _: ?*anyopaque) callconv(.c) void {}
+
+test "miniz compat entrypoints reject misaligned opaque state pointers" {
+    var tinfl_raw: [40960 + 16]u8 align(16) = @splat(0);
+    var in_buf: [8]u8 = @splat(0);
+    var out_buf: [8]u8 = @splat(0);
+    var in_n: usize = in_buf.len;
+    var out_n: usize = out_buf.len;
+    try testing.expectEqual(
+        @as(i32, -1),
+        fw_inflate_step(&tinfl_raw[1], &in_buf, &in_n, &out_buf, &out_buf, &out_n, 4),
+    );
+
+    var tdefl_raw: [229376 + 16]u8 align(16) = @splat(0);
+    try testing.expectEqual(@as(i32, -2), fw_deflate_init(&tdefl_raw[1], null, null, 128));
+    try testing.expectEqual(@as(i32, -2), fw_deflate_buffer(&tdefl_raw[1], &in_buf, in_buf.len, 0));
+    in_n = in_buf.len;
+    out_n = out_buf.len;
+    try testing.expectEqual(@as(i32, -2), fw_deflate_step(&tdefl_raw[1], &in_buf, &in_n, &out_buf, &out_n, 4));
+
+    // Custom allocator returning misaligned ReaderState must fail cleanly.
+    var fake_zip_mem: [64]u8 = @splat(0);
+    var zr: MzZipArchive = .{
+        .m_pAlloc = misalignedAlloc,
+        .m_pFree = noopFree,
+    };
+    try testing.expectEqual(@as(i32, 0), fw_zip_reader_init_mem(&zr, &fake_zip_mem, fake_zip_mem.len, 0));
+
+    // Corrupted/misaligned m_pState on active reader/writer handles must fail cleanly.
+    var bad_r: MzZipArchive = .{
+        .m_zip_mode = 1, // MZ_ZIP_MODE_READING
+        .m_pState = @ptrCast(&s_unaligned_pool[1]),
+    };
+    try testing.expectEqual(@as(i32, 0), fw_zip_reader_is_file_a_directory(&bad_r, 0));
+    try testing.expectEqual(@as(i32, -1), fw_zip_reader_locate_file(&bad_r, "a", null, 0));
+    var stat: MzZipArchiveFileStat = .{};
+    try testing.expectEqual(@as(i32, 0), fw_zip_reader_file_stat(&bad_r, 0, &stat));
+    try testing.expectEqual(@as(i32, 0), fw_zip_reader_extract_to_mem(&bad_r, 0, &out_buf, out_buf.len, 0));
+    try testing.expect(fw_zip_reader_extract_iter_new(&bad_r, 0, 0) == null);
+
+    var bad_w: MzZipArchive = .{
+        .m_zip_mode = 2, // MZ_ZIP_MODE_WRITING
+        .m_pState = @ptrCast(&s_unaligned_pool[1]),
+    };
+    try testing.expectEqual(@as(i32, 0), fw_zip_writer_add_mem(&bad_w, "a", &in_buf, in_buf.len, 0));
+    var out_ptr: ?*anyopaque = null;
+    var out_sz: usize = 0;
+    try testing.expectEqual(@as(i32, 0), fw_zip_writer_finalize_heap_archive(&bad_w, &out_ptr, &out_sz));
+    try testing.expectEqual(@as(i32, 0), fw_zip_writer_end(&bad_w));
 }

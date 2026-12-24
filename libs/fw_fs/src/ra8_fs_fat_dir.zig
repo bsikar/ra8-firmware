@@ -78,9 +78,13 @@ comptime {
     std.debug.assert(@alignOf(DirPrivate) <= 8);
 }
 
-/// Recover the private cursor state from one public directory handle.
-fn state_of(directory: *c.ra8_fs_dir_t) *DirPrivate {
+/// Recover the private cursor state from one public directory handle,
+/// rejecting misaligned caller storage before casting.
+fn state_of(directory: *align(1) c.ra8_fs_dir_t) ?*DirPrivate {
     const bytes: [*]u8 = directory.*.state[0..].ptr;
+    if (!std.mem.isAligned(@intFromPtr(bytes), @alignOf(DirPrivate))) {
+        return null;
+    }
     return @ptrCast(@alignCast(bytes));
 }
 
@@ -488,13 +492,13 @@ pub export fn ra8_fs_listdir(handle: ?*const Mount, path: ?[*:0]const u8, cb: c.
     return internal_listdir_locked(handle, path, cb, ctx);
 }
 
-pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*c.ra8_fs_dir_t) callconv(.c) u16 {
+pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_opt: ?*align(1) c.ra8_fs_dir_t) callconv(.c) u16 {
     if (handle == null or path == null) return err_null_ptr;
     const directory = directory_opt orelse return err_null_ptr;
+    const state = state_of(directory) orelse return err_invalid_arg;
     if (directory.*.is_open) {
         return err_busy;
     }
-    const state = state_of(directory);
     fs_lock.priv_lock_acquire();
     const err = internal_dir_open_locked(handle, path, state);
     fs_lock.priv_lock_release();
@@ -506,16 +510,16 @@ pub export fn ra8_fs_dir_open(handle: ?*Mount, path: ?[*:0]const u8, directory_o
     return err;
 }
 
-pub export fn ra8_fs_dir_next(directory_opt: ?*c.ra8_fs_dir_t, out_opt: ?*c.ra8_fs_dirent_t, out_entry_opt: ?*bool) callconv(.c) u16 {
+pub export fn ra8_fs_dir_next(directory_opt: ?*align(1) c.ra8_fs_dir_t, out_opt: ?*c.ra8_fs_dirent_t, out_entry_opt: ?*bool) callconv(.c) u16 {
     const directory = directory_opt orelse return err_null_ptr;
     const out = out_opt orelse return err_null_ptr;
     const out_entry = out_entry_opt orelse return err_null_ptr;
+    const state = state_of(directory) orelse return err_invalid_arg;
     if (!directory.*.is_open) {
         return err_invalid_state;
     }
     out.* = std.mem.zeroes(c.ra8_fs_dirent_t);
     out_entry.* = false;
-    const state = state_of(directory);
     fs_lock.priv_lock_acquire();
     const mounted = state.mount != null and state.mount.?.in_use != 0;
     var err: u16 = if (mounted) ok else err_invalid_state;
@@ -533,8 +537,9 @@ pub export fn ra8_fs_dir_next(directory_opt: ?*c.ra8_fs_dir_t, out_opt: ?*c.ra8_
     return err;
 }
 
-pub export fn ra8_fs_dir_close(directory_opt: ?*c.ra8_fs_dir_t) callconv(.c) u16 {
+pub export fn ra8_fs_dir_close(directory_opt: ?*align(1) c.ra8_fs_dir_t) callconv(.c) u16 {
     const directory = directory_opt orelse return err_null_ptr;
+    if (state_of(directory) == null) return err_invalid_arg;
     if (!directory.*.is_open) {
         return err_invalid_state;
     }

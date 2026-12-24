@@ -219,7 +219,7 @@ test "book validation image pixel format" {
     try std.testing.expectEqual(k_ra8_err_invalid_arg, book.book_validate(&b, @sizeOf(MockBook)));
 }
 
-fn walkCheckNodes(b: *const MockBook, hdr: *const book.BookHeader) !void {
+fn walkCheckNodes(b: *const MockBook, hdr: *align(1) const book.BookHeader) !void {
     try std.testing.expectEqual(@as(u32, 2), hdr.node_count);
     const nodes = book.book_nodes(b);
 
@@ -243,7 +243,7 @@ fn walkCheckNodes(b: *const MockBook, hdr: *const book.BookHeader) !void {
     try std.testing.expectEqual(book.k_book_nil, n1.next_sibling);
 }
 
-fn walkCheckImages(b: *const MockBook, hdr: *const book.BookHeader) !void {
+fn walkCheckImages(b: *const MockBook, hdr: *align(1) const book.BookHeader) !void {
     try std.testing.expectEqual(@as(u32, 2), hdr.image_count);
     const imgs = book.book_images(b);
 
@@ -322,4 +322,36 @@ test "book RTL flag accessor" {
 
     b.hdr.flags = 0;
     try std.testing.expectEqual(false, book.book_is_rtl(&b));
+}
+
+test "book_api accessors handle unaligned base buffer without UB" {
+    var b: MockBook = undefined;
+    setupMockBook(&b);
+    b.hdr.flags = book.k_book_flag_rtl;
+
+    var raw: [@sizeOf(MockBook) + 8]u8 align(8) = @splat(0);
+    @memcpy(raw[1 .. 1 + @sizeOf(MockBook)], std.mem.asBytes(&b));
+    const unaligned_base: *const anyopaque = @ptrCast(&raw[1]);
+
+    const hdr = book.book_header(unaligned_base);
+    try std.testing.expectEqual(@as(u32, 1), hdr.chapter_count);
+    try std.testing.expectEqual(true, book.book_is_rtl(unaligned_base));
+    try std.testing.expectEqualStrings("Title", std.mem.sliceTo(book.book_string(unaligned_base, hdr.title_off), 0));
+
+    const chaps = book.book_chapters(unaligned_base);
+    try std.testing.expectEqualStrings("Chapter 1", std.mem.sliceTo(book.book_string(unaligned_base, chaps[0].title_off), 0));
+
+    const nodes = book.book_nodes(unaligned_base);
+    try std.testing.expectEqualStrings("div", std.mem.sliceTo(book.book_node_name(unaligned_base, &nodes[0]), 0));
+    try std.testing.expectEqualStrings("Hello World", std.mem.sliceTo(book.book_node_text(unaligned_base, &nodes[1]), 0));
+
+    const attrs = book.book_attrs(unaligned_base);
+    try std.testing.expectEqualStrings("class", std.mem.sliceTo(book.book_string(unaligned_base, attrs[0].name_off), 0));
+
+    const styles = book.book_stylesheets(unaligned_base);
+    try std.testing.expectEqualStrings("body { margin: 0; }", std.mem.sliceTo(book.book_string(unaligned_base, styles[0].source_off), 0));
+
+    const imgs = book.book_images(unaligned_base);
+    try std.testing.expectEqual(@as(u16, 16), imgs[0].width);
+    try std.testing.expectEqual(@as(u8, @intCast(book.k_book_pixfmt_gray4)), book.book_image_pixfmt(&imgs[0]));
 }

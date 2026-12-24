@@ -127,16 +127,19 @@ pub const RealSeams = struct {
     pub const emitBreak = xhtml.priv_book_emit_break;
     pub const chapterText = xhtml.book_chapter_text;
     pub fn vmemGet(vm: *anyopaque, object_id: u32, offset: u64, out_page: *?*anyopaque) ra8_err_t {
+        if (!std.mem.isAligned(@intFromPtr(vm), @alignOf(fw_mem.vmem.State))) return k_ra8_err_invalid_arg;
         const pager: *fw_mem.vmem.State = @ptrCast(@alignCast(vm));
         return fw_mem.Pages.get(pager, object_id, offset, out_page).code();
     }
 
     pub fn vmemPut(vm: *anyopaque, page: *anyopaque) ra8_err_t {
+        if (!std.mem.isAligned(@intFromPtr(vm), @alignOf(fw_mem.vmem.State))) return k_ra8_err_invalid_arg;
         const pager: *fw_mem.vmem.State = @ptrCast(@alignCast(vm));
         return fw_mem.Pages.put(pager, @ptrCast(page)).code();
     }
 
     pub fn vmemPrefetch(vm: *anyopaque, object_id: u32, offset: u64) ra8_err_t {
+        if (!std.mem.isAligned(@intFromPtr(vm), @alignOf(fw_mem.vmem.State))) return k_ra8_err_invalid_arg;
         const pager: *fw_mem.vmem.State = @ptrCast(@alignCast(vm));
         return fw_mem.Pages.prefetch(pager, object_id, offset).code();
     }
@@ -964,4 +967,13 @@ test "book_src_prefetch_chapter: gates and root-node warm" {
     try std.testing.expectEqual(@as(usize, 1), g_vm.prefetch_count);
     // Chapter 0's root node sits at node_off + 0 * sizeof(node).
     try std.testing.expectEqual(@as(u64, k_node_off), g_vm.prefetches[0]);
+}
+
+test "RealSeams vmem wrappers reject misaligned vm pointers" {
+    var raw: [64]u8 align(16) = @splat(0);
+    const bad_vm: *anyopaque = @ptrCast(&raw[1]);
+    var out_page: ?*anyopaque = null;
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemGet(bad_vm, 0, 0, &out_page));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemPut(bad_vm, &raw[0]));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemPrefetch(bad_vm, 0, 0));
 }

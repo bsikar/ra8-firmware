@@ -45,7 +45,9 @@ pub const SliceSink = struct {
     }
 
     fn writeSlice(ctx: ?*anyopaque, data: []const u8) zf.IoError!void {
-        const self: *SliceSink = @ptrCast(@alignCast(ctx orelse return error.IoFailed));
+        const raw = ctx orelse return error.IoFailed;
+        if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(SliceSink))) return error.IoFailed;
+        const self: *SliceSink = @ptrCast(@alignCast(raw));
         if (data.len > self.buf.len - self.pos) return error.IoFailed;
         @memcpy(self.buf[self.pos .. self.pos + data.len], data);
         self.pos += data.len;

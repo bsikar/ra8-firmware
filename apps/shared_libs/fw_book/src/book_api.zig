@@ -3,6 +3,8 @@
 //!
 //! Typed pure-Zig module facade for `apps/shared_libs/fw_book`.
 
+const std = @import("std");
+const builtin = @import("builtin");
 const fw_core = @import("fw_core");
 pub const ra8_err_t = fw_core.err.ra8_err_t;
 
@@ -75,6 +77,26 @@ pub const priv_book_stream_validate_element = stream.priv_book_stream_validate_e
 pub const priv_book_stream_validate_text = stream.priv_book_stream_validate_text;
 pub const priv_book_stream_validate_styles = stream.priv_book_stream_validate_styles;
 
+fn checkedAlignedMut(comptime T: type, ptr: ?*anyopaque) error{Unaligned}!?*T {
+    const p = ptr orelse return null;
+    if (!std.mem.isAligned(@intFromPtr(p), @alignOf(T))) return error.Unaligned;
+    return @ptrCast(@alignCast(p));
+}
+
+fn checkedAlignedFn(comptime FnPtr: type, ptr: ?*const anyopaque) error{Unaligned}!?FnPtr {
+    const p = ptr orelse return null;
+    const addr = @intFromPtr(p);
+    if (builtin.cpu.arch.isThumb()) {
+        // ARMv8-M Thumb function pointers carry the LSB interworking bit (bit 0 = 1);
+        // clearing bit 0 leaves a 2-byte aligned instruction address.
+        if ((addr & 1) == 0) return error.Unaligned;
+        return @ptrCast(@alignCast(p));
+    }
+    const req_align = std.meta.alignment(FnPtr);
+    if (!std.mem.isAligned(addr, req_align)) return error.Unaligned;
+    return @ptrCast(@alignCast(p));
+}
+
 pub fn book_chunked_open(
     rd: ?*anyopaque,
     file_read: ?*const anyopaque,
@@ -86,9 +108,9 @@ pub fn book_chunked_open(
     staging: ?[*]u8,
     staging_cap: u32,
 ) ra8_err_t {
-    const typed_rd: ?*BookChunked = @ptrCast(@alignCast(rd));
-    const typed_read: ?VsourceReadFn = @ptrCast(@alignCast(file_read));
-    const typed_inflate: ?InflateFn = @ptrCast(@alignCast(inflate));
+    const typed_rd = checkedAlignedMut(BookChunked, rd) catch return fw_core.err.k_ra8_err_invalid_arg;
+    const typed_read = checkedAlignedFn(VsourceReadFn, file_read) catch return fw_core.err.k_ra8_err_invalid_arg;
+    const typed_inflate = checkedAlignedFn(InflateFn, inflate) catch return fw_core.err.k_ra8_err_invalid_arg;
     return chunked.book_chunked_open(typed_rd, typed_read, file_ctx, file_len, typed_inflate, table_buf, table_cap_entries, staging, staging_cap);
 }
 
@@ -100,38 +122,38 @@ pub fn book_chunked_validate_strict(
     scratch_cap: u32,
     out_header: ?*anyopaque,
 ) ra8_err_t {
-    const typed_rd: ?*BookChunked = @ptrCast(@alignCast(rd));
-    const typed_hdr: ?*BookHeader = @ptrCast(@alignCast(out_header));
+    const typed_rd = checkedAlignedMut(BookChunked, rd) catch return fw_core.err.k_ra8_err_invalid_arg;
+    const typed_hdr = checkedAlignedMut(BookHeader, out_header) catch return fw_core.err.k_ra8_err_invalid_arg;
     return chunked_validate.book_chunked_validate_strict(typed_rd, chunk, chunk_cap, scratch, scratch_cap, typed_hdr);
 }
 
-pub inline fn book_header(base: *const anyopaque) *const BookHeader {
-    return @ptrCast(@alignCast(base));
+pub inline fn book_header(base: *const anyopaque) *align(1) const BookHeader {
+    return @ptrCast(base);
 }
 
-pub inline fn book_chapters(base: *const anyopaque) [*]const BookChapter {
+pub inline fn book_chapters(base: *const anyopaque) [*]align(1) const BookChapter {
     const raw: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(raw + book_header(base).chapter_off));
+    return @ptrCast(raw + book_header(base).chapter_off);
 }
 
-pub inline fn book_nodes(base: *const anyopaque) [*]const BookNode {
+pub inline fn book_nodes(base: *const anyopaque) [*]align(1) const BookNode {
     const raw: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(raw + book_header(base).node_off));
+    return @ptrCast(raw + book_header(base).node_off);
 }
 
-pub inline fn book_attrs(base: *const anyopaque) [*]const BookAttr {
+pub inline fn book_attrs(base: *const anyopaque) [*]align(1) const BookAttr {
     const raw: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(raw + book_header(base).attr_off));
+    return @ptrCast(raw + book_header(base).attr_off);
 }
 
-pub inline fn book_stylesheets(base: *const anyopaque) [*]const BookStylesheet {
+pub inline fn book_stylesheets(base: *const anyopaque) [*]align(1) const BookStylesheet {
     const raw: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(raw + book_header(base).stylesheet_off));
+    return @ptrCast(raw + book_header(base).stylesheet_off);
 }
 
-pub inline fn book_images(base: *const anyopaque) [*]const BookImage {
+pub inline fn book_images(base: *const anyopaque) [*]align(1) const BookImage {
     const raw: [*]const u8 = @ptrCast(base);
-    return @ptrCast(@alignCast(raw + book_header(base).image_off));
+    return @ptrCast(raw + book_header(base).image_off);
 }
 
 pub inline fn book_string(base: *const anyopaque, off: u32) [*:0]const u8 {
@@ -139,20 +161,20 @@ pub inline fn book_string(base: *const anyopaque, off: u32) [*:0]const u8 {
     return @ptrCast(raw + book_header(base).string_off + off);
 }
 
-pub inline fn book_node_name(base: *const anyopaque, n: *const BookNode) [*:0]const u8 {
+pub inline fn book_node_name(base: *const anyopaque, n: *align(1) const BookNode) [*:0]const u8 {
     return book_string(base, n.name_off);
 }
 
-pub inline fn book_node_text(base: *const anyopaque, n: *const BookNode) [*:0]const u8 {
+pub inline fn book_node_text(base: *const anyopaque, n: *align(1) const BookNode) [*:0]const u8 {
     return book_string(base, n.text_off);
 }
 
-pub inline fn book_image_data(base: *const anyopaque, img: *const BookImage) [*]const u8 {
+pub inline fn book_image_data(base: *const anyopaque, img: *align(1) const BookImage) [*]const u8 {
     const raw: [*]const u8 = @ptrCast(base);
     return raw + book_header(base).image_pool_off + img.data_off;
 }
 
-pub inline fn book_image_pixfmt(img: *const BookImage) u8 {
+pub inline fn book_image_pixfmt(img: *align(1) const BookImage) u8 {
     return if (img.pixel_format == 0) k_book_pixfmt_gray4 else img.pixel_format;
 }
 

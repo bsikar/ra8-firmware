@@ -117,13 +117,21 @@ const InflateInner = struct {
     trailer_pos: u8 = 0,
 };
 
+const k_tinfl_req_align: usize = @max(@alignOf(u32), @alignOf(InflateInner));
+
 comptime {
     if (8 + @sizeOf(InflateInner) > k_tinfl_total_bytes) {
         @compileError("InflateInner exceeds tinfl_decompressor storage");
     }
-    if (@alignOf(InflateInner) > 8) {
+    if (@alignOf(InflateInner) > 8 or (8 % @alignOf(InflateInner)) != 0) {
         @compileError("InflateInner alignment exceeds tinfl_decompressor alignment");
     }
+}
+
+fn alignedMut(comptime T: type, raw: ?*anyopaque) ?*T {
+    const p = raw orelse return null;
+    if (!std.mem.isAligned(@intFromPtr(p), @alignOf(T))) return null;
+    return @ptrCast(@alignCast(p));
 }
 
 pub export fn fw_inflate_step(
@@ -144,6 +152,10 @@ pub export fn fw_inflate_step(
     const out_cap = out_sz_ptr.*;
     in_sz_ptr.* = 0;
     out_sz_ptr.* = 0;
+
+    if (!std.mem.isAligned(@intFromPtr(raw_ptr), k_tinfl_req_align)) {
+        return TINFL_STATUS_FAILED;
+    }
 
     const state_ptr: *u32 = @ptrCast(@alignCast(raw_ptr));
     const inner_raw: [*]u8 = @ptrCast(raw_ptr);
@@ -267,8 +279,7 @@ pub export fn fw_inflate_mem(
     }
     defer s_mem_decomp_busy.store(false, .release);
 
-    const state_ptr: *u32 = @ptrCast(@alignCast(&s_mem_decomp_storage));
-    state_ptr.* = 0;
+    std.mem.writeInt(u32, s_mem_decomp_storage[0..4], 0, .little);
 
     var in_sz: usize = src_buf_len;
     var out_sz: usize = out_buf_len;
@@ -375,8 +386,7 @@ pub export fn fw_deflate_init(
     put_buf_user: ?*anyopaque,
     flags: i32,
 ) callconv(.c) tdefl_status_t {
-    const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
-    const c: *CompatDeflater = @ptrCast(@alignCast(raw));
+    const c = alignedMut(CompatDeflater, d) orelse return TDEFL_STATUS_BAD_PARAM;
     c.put_buf_func = put_buf_func;
     c.put_buf_user = put_buf_user;
     c.flags = flags;
@@ -396,8 +406,7 @@ pub export fn fw_deflate_buffer(
     in_buf_size: usize,
     flush: tdefl_flush_t,
 ) callconv(.c) tdefl_status_t {
-    const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
-    const c: *CompatDeflater = @ptrCast(@alignCast(raw));
+    const c = alignedMut(CompatDeflater, d) orelse return TDEFL_STATUS_BAD_PARAM;
     if (c.finished) return TDEFL_STATUS_BAD_PARAM;
 
     if ((c.flags & TDEFL_WRITE_ZLIB_HEADER) != 0 and !c.zlib_hdr_written) {
@@ -465,7 +474,7 @@ pub export fn fw_deflate_step(
     flush: tdefl_flush_t,
 ) callconv(.c) tdefl_status_t {
     const raw = d orelse return TDEFL_STATUS_BAD_PARAM;
-    const c: *CompatDeflater = @ptrCast(@alignCast(raw));
+    const c = alignedMut(CompatDeflater, raw) orelse return TDEFL_STATUS_BAD_PARAM;
     const in_sz_ptr = in_buf_size orelse return TDEFL_STATUS_BAD_PARAM;
     const out_sz_ptr = out_buf_size orelse return TDEFL_STATUS_BAD_PARAM;
 
@@ -568,7 +577,7 @@ pub export fn fw_deflate_mem(
     const src_ptr: [*]const u8 = @ptrCast(src_buf orelse return 0);
     const raw_d = hostMalloc(@sizeOf(Deflater)) orelse return 0;
     defer hostFree(raw_d);
-    const d: *Deflater = @ptrCast(@alignCast(raw_d));
+    const d = alignedMut(Deflater, raw_d) orelse return 0;
     const opts = optsFromFlags(flags);
     d.initInPlace(opts);
     if ((flags & TDEFL_WRITE_ZLIB_HEADER) != 0) {
@@ -608,7 +617,7 @@ pub export fn fw_deflate_compress2(
 
     const raw_d = hostMalloc(@sizeOf(Deflater)) orelse return MZ_MEM_ERROR;
     defer hostFree(raw_d);
-    const d: *Deflater = @ptrCast(@alignCast(raw_d));
+    const d = alignedMut(Deflater, raw_d) orelse return MZ_MEM_ERROR;
     const opts = optsFromLevel(level);
     d.initInPlace(opts);
 
