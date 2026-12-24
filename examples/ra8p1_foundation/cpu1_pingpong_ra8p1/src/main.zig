@@ -9,7 +9,7 @@ const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
-const shared = @import("shared.zig");
+const shared = @import("example_helpers").dualcore_sram.pingpong;
 
 pub const baud: u32 = 115_200;
 /// Polls per round trip before giving up, the EK cpu1_pingpong budget.

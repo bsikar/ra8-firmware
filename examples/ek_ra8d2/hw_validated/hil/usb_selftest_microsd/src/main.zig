@@ -1,14 +1,15 @@
 //! USB self-loop: HS host reads the microSD card exposed read-only as an FS device MSC.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_microsd_steps.zig");
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_microsd_thread_stack]u8 align(8) = @splat(0);
+var s_device_stack: [app_cfg.k_microsd_thread_stack]u8 align(8) = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_microsd_host_stack]u8 align(8) = @splat(0);
-var s_dbg_sd_err: u32 = abi.k_microsd_no_mismatch;
+var s_host_stack: [app_cfg.k_microsd_host_stack]u8 align(8) = @splat(0);
+var s_dbg_sd_err: u32 = app_cfg.k_microsd_no_mismatch;
 var s_dbg_sd_blocks: u32 = 0;
 var s_pclka_hz: u32 = 0;
 
@@ -25,7 +26,7 @@ export fn SysTick_Handler() callconv(.c) void {
 
 fn spiSetClock(ctx: ?*const anyopaque, hz: u32) callconv(.c) u16 {
     const pclka = @as(*const u32, @ptrCast(@alignCast(ctx.?))).*;
-    return abi.ra8_sci_spi_set_clock(abi.k_microsd_sd_spi_channel, hz, pclka);
+    return abi.ra8_sci_spi_set_clock(app_cfg.k_microsd_sd_spi_channel, hz, pclka);
 }
 
 fn spiCs(_: ?*const anyopaque, asserted: bool) callconv(.c) u16 {
@@ -33,7 +34,7 @@ fn spiCs(_: ?*const anyopaque, asserted: bool) callconv(.c) u16 {
 }
 
 fn spiXfer(_: ?*const anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
-    return abi.ra8_sci_spi_xfer(abi.k_microsd_sd_spi_channel, tx, rx, len);
+    return abi.ra8_sci_spi_xfer(app_cfg.k_microsd_sd_spi_channel, tx, rx, len);
 }
 
 fn sdSpiOpen() u16 {
@@ -45,7 +46,7 @@ fn sdSpiOpen() u16 {
         .mode = abi.k_ra8_spi_mode_0,
         .lsb_first = false,
     };
-    return abi.ra8_sci_spi_init(abi.k_microsd_sd_spi_channel, &cfg);
+    return abi.ra8_sci_spi_init(app_cfg.k_microsd_sd_spi_channel, &cfg);
 }
 
 fn sdSnapshot() u16 {
@@ -63,16 +64,16 @@ fn sdSnapshot() u16 {
     var blocks: u32 = 0;
     _ = abi.ra8_sdmmc_spi_get_capacity(&blocks);
     @as(*volatile u32, &s_dbg_sd_blocks).* = blocks;
-    for (0..abi.k_microsd_sectors) |lba| {
-        const off = lba * abi.k_microsd_block_size;
+    for (0..app_cfg.k_microsd_sectors) |lba| {
+        const off = lba * app_cfg.k_microsd_block_size;
         err = abi.ra8_sdmmc_spi_read_block(@intCast(lba), steps.s_usb_selftest_microsd_sd_snapshot[off..].ptr);
         if (err != abi.k_ra8_ok_u16) {
             @as(*volatile u32, &s_dbg_sd_err).* = err;
             return err;
         }
     }
-    const lo = steps.s_usb_selftest_microsd_sd_snapshot[abi.k_microsd_bootsig_off] == abi.k_microsd_bootsig_lo;
-    const hi = steps.s_usb_selftest_microsd_sd_snapshot[abi.k_microsd_bootsig_off + 1] == abi.k_microsd_bootsig_hi;
+    const lo = steps.s_usb_selftest_microsd_sd_snapshot[app_cfg.k_microsd_bootsig_off] == app_cfg.k_microsd_bootsig_lo;
+    const hi = steps.s_usb_selftest_microsd_sd_snapshot[app_cfg.k_microsd_bootsig_off + 1] == app_cfg.k_microsd_bootsig_hi;
     @as(*volatile u32, &steps.s_usb_selftest_microsd_dbg_bootsig).* = if (lo and hi) 1 else 0;
     @as(*volatile u32, &s_dbg_sd_err).* = 0;
     return abi.k_ra8_ok_u16;
@@ -80,8 +81,8 @@ fn sdSnapshot() u16 {
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, steps.microsdDeviceWorker, 0, &s_device_stack, abi.k_microsd_thread_stack, abi.k_microsd_dev_priority, abi.k_microsd_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.microsdHostWorker, 0, &s_host_stack, abi.k_microsd_host_stack, abi.k_microsd_host_priority, abi.k_microsd_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, steps.microsdDeviceWorker, 0, &s_device_stack, app_cfg.k_microsd_thread_stack, app_cfg.k_microsd_dev_priority, app_cfg.k_microsd_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.microsdHostWorker, 0, &s_host_stack, app_cfg.k_microsd_host_stack, app_cfg.k_microsd_host_priority, app_cfg.k_microsd_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -90,7 +91,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_microsd_baud,
+        .console_baud = app_cfg.k_microsd_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

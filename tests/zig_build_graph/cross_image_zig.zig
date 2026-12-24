@@ -120,6 +120,42 @@ pub fn resolveBoardModule(
 /// `ra8_hal`, `ra8_regs`, polymorphic `ra8_board`, `ra8_io`, `fw_rtos`, shared
 /// `libs/*`, and declared app libraries) onto `module` without overwriting any
 /// explicit imports already bound on `module`.
+fn addExampleHelpersImport(
+    b: *std.Build,
+    module: *std.Build.Module,
+    board_dir: []const u8,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.OptimizeMode,
+) void {
+    if (module.import_table.contains("example_helpers")) return;
+    const dep_args: workspace.Options = .{ .target = target, .optimize = optimize };
+    const helpers_mod = b.createModule(.{
+        .root_source_file = b.path("examples/ek_ra8d2/common/example_helpers/src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .unwind_tables = .none,
+    });
+    const deps = [_]ModuleBinding{
+        .{ .import_name = "fw_core", .pkg_name = "fw_core", .module_name = "fw_core" },
+        .{ .import_name = "fw_if_api", .pkg_name = "if", .module_name = "fw_if_api" },
+        .{ .import_name = "ra8_hal", .pkg_name = "ra8_hal", .module_name = "ra8_hal" },
+        .{ .import_name = "ra8_io", .pkg_name = "ra8_io", .module_name = "ra8_io" },
+        .{ .import_name = "fw_fs", .pkg_name = "fw_fs", .module_name = "fw_fs" },
+        .{ .import_name = "fw_gfx", .pkg_name = "fw_gfx", .module_name = "fw_gfx" },
+        .{ .import_name = "ra8_display_pal", .pkg_name = "ra8_display_pal", .module_name = "ra8_display_pal" },
+        .{ .import_name = "ra8_usb_pal", .pkg_name = "ra8_usb_pal", .module_name = "ra8_usb_pal" },
+        .{ .import_name = "ra8_sdmmc_spi", .pkg_name = "ra8_sdmmc_spi", .module_name = "ra8_sdmmc_spi" },
+    };
+    for (deps) |binding| {
+        helpers_mod.addImport(binding.import_name, workspace.dependency(b, binding.pkg_name, dep_args).module(binding.module_name));
+    }
+    if (resolveBoardModule(b, board_dir, target, optimize)) |board| {
+        helpers_mod.addImport("ra8_board", board.module);
+    }
+    helpers_mod.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
+    module.addImport("example_helpers", helpers_mod);
+}
+
 pub fn addFirmwareImports(
     b: *std.Build,
     module: *std.Build.Module,
@@ -153,6 +189,7 @@ pub fn addFirmwareImports(
             module.addImport(lib_name, mod);
         }
     }
+    addExampleHelpersImport(b, module, board_dir, target, optimize);
 }
 
 pub const AppBuildPolicy = struct {
@@ -225,9 +262,6 @@ fn createAppMainModule(
         fw_diag_mod.addImport("fw_log", fw_log_mod);
         addImportIfMissing(module, "fw_log", fw_log_mod);
         addImportIfMissing(module, "fw_diag", fw_diag_mod);
-    }
-    if (std.mem.endsWith(u8, root, "font_fixture.zig")) {
-        module.addAnonymousImport("ahem_ttf", .{ .root_source_file = b.path("tests/fixtures/ahem.ttf") });
     }
     return module;
 }

@@ -1,6 +1,7 @@
 //! Host-side self-test soak ladder (16x 1 MiB MRAM sweep + RO probe) for usb_selftest_soak.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_console.zig");
 
 const k_phase_host_init: u32 = 1;
@@ -127,7 +128,7 @@ fn printSoakVerdict(total_bytes: u64, total_ms: u64) u32 {
     const ms: u64 = if (total_ms == 0) 1 else total_ms;
     const kib_per_s: u32 = @truncate((total_bytes * 1000) / (ms * 1024));
     var err = con.printStr("ra8d2 soak: ");
-    if (err == abi.k_ra8_ok) err = con.printDec(abi.k_soak_iters);
+    if (err == abi.k_ra8_ok) err = con.printDec(app_cfg.k_soak_iters);
     if (err == abi.k_ra8_ok) err = con.printStr(" iters, ");
     if (err == abi.k_ra8_ok) err = con.printDec(@truncate(total_bytes / 1048576));
     if (err == abi.k_ra8_ok) err = con.printStr(" MiB verified in ");
@@ -153,7 +154,7 @@ pub fn selftestHostPass() u32 {
     @as(*volatile u32, &s_dbg_phase).* = k_phase_verify;
     var total_bytes: u64 = 0;
     var total_ms: u64 = 0;
-    for (0..abi.k_soak_iters) |it| {
+    for (0..app_cfg.k_soak_iters) |it| {
         err = verifyMramRaw();
         if (err != abi.k_ra8_ok) {
             _ = abi.ra8_usb_hmsc_close();

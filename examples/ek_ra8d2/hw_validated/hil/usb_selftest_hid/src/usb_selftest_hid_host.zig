@@ -1,6 +1,7 @@
 //! Host-side self-test ladder for usb_selftest_hid.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_hid_console.zig");
 
 const k_phase_init: u32 = 1;
@@ -141,14 +142,14 @@ fn readRound(round: u32) u32 {
         con.printFail("report length", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
-    for (s_rx_buf[abi.k_hid_body_idx..abi.k_hid_report_len], s_expect_buf[abi.k_hid_body_idx..abi.k_hid_report_len]) |g, w| {
+    for (s_rx_buf[app_cfg.k_hid_body_idx..abi.k_hid_report_len], s_expect_buf[app_cfg.k_hid_body_idx..abi.k_hid_report_len]) |g, w| {
         if (g != w) {
             @as(*volatile u32, &s_dbg_mismatch).* = round;
             con.printFail("report pattern mismatch", abi.k_ra8_err_invalid_state);
             return abi.k_ra8_err_invalid_state;
         }
     }
-    @as(*volatile u32, &s_dbg_last_seq).* = s_rx_buf[abi.k_hid_seq_idx];
+    @as(*volatile u32, &s_dbg_last_seq).* = s_rx_buf[app_cfg.k_hid_seq_idx];
     return abi.k_ra8_ok;
 }
 

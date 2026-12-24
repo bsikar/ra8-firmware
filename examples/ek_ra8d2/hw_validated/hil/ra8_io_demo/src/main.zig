@@ -1,4 +1,4 @@
-const rt = @import("ra8_io_roundtrip.zig");
+const rt = @import("example_helpers").ra8_io_roundtrip;
 const io = @import("ra8_io");
 const core = @import("fw_core");
 const board = @import("ra8_board");

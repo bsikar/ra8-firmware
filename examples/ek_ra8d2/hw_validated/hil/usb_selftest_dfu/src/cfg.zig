@@ -1,0 +1,22 @@
+//! App-specific test parameters for `usb_selftest_dfu`.
+
+pub const k_dfu_thread_stack: u32 = 4096;
+pub const k_dfu_host_stack: u32 = 8192;
+pub const k_dfu_usbx_pool_bytes: u32 = 32768;
+pub const k_dfu_idle_ticks: u32 = 50;
+pub const k_dfu_boot_wait_ticks: u32 = 500;
+pub const k_dfu_retry_ticks: u32 = 3000;
+pub const k_dfu_baud: u32 = 115200;
+pub const k_dfu_print_cap: usize = 160;
+pub const k_dfu_dev_priority: u32 = 8;
+pub const k_dfu_host_priority: u32 = 24;
+pub const k_dfu_xfer_size: usize = 64;
+pub const k_dfu_blocks: u16 = 8;
+pub const k_dfu_image_bytes: usize = 512;
+pub const k_dfu_no_mismatch: u32 = 0xFFFFFFFF;
+pub const k_dfu_pat_blk_mul: u32 = 131;
+pub const k_dfu_pat_idx_mul: u32 = 7;
+pub const k_dfu_pat_bias: u32 = 0xA5;
+pub const k_dfu_dev_addr: u8 = 1;
+pub const k_dfu_intf: u16 = 0;
+pub const k_dfu_config_val: u16 = 1;

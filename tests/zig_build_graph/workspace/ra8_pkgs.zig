@@ -34,6 +34,7 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "ra8_display_pal", .root = "libs/ra8_display_pal", .build_fn = buildRa8DisplayPal },
     .{ .name = "ra8_c6_camera_server", .root = "examples/ek_ra8d2/common/c6_camera_server", .build_fn = buildC6CamServer },
     .{ .name = "ra8_net_provision", .root = "examples/ek_ra8d2/common/network_provision", .build_fn = buildNetProvision },
+    .{ .name = "ra8_example_helpers", .root = "examples/ek_ra8d2/common/example_helpers", .build_fn = buildExampleHelpers },
     .{ .name = "ra8_box_pair_zig", .root = "examples/ek_ra8d2/hw_validated/hil/ra8_box_pair_zig", .build_fn = buildBoxPairZig },
 };
 
@@ -910,17 +911,35 @@ fn buildNetProvision(pb: *ws.PkgBuilder) void {
     _ = addLib(pb, "ra8_net_provision", mod, false, !isFree(pb));
 }
 
+fn buildExampleHelpers(pb: *ws.PkgBuilder) void {
+    _ = pb.addModule("example_helpers", .{
+        .root_source_file = pb.path("src/root.zig"),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .unwind_tables = freeUnwind(pb),
+    });
+}
+
 fn buildBoxPairZig(pb: *ws.PkgBuilder) void {
     const arm_target = cm85Target(pb.b);
+    const arm_helpers = pb.dependency("ra8_example_helpers", .{
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    }).module("example_helpers");
     const arm_mod = pb.b.createModule(.{
         .root_source_file = pb.path("src/lib.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
         .single_threaded = true,
+        .imports = &.{.{ .name = "example_helpers", .module = arm_helpers }},
     });
     const arm_lib = addLib(pb, "ra8_box_pair_zig", arm_mod, false, true);
     const box_lib = pb.dependency("fw_box", .{ .target = pb.target, .optimize = pb.optimize }).artifact("fw_box");
-    const host_mod = addMod(pb, "src/lib.zig", &.{}, null, null);
+    const host_helpers = pb.dependency("ra8_example_helpers", .{
+        .target = pb.target,
+        .optimize = pb.optimize,
+    }).module("example_helpers");
+    const host_mod = addMod(pb, "src/lib.zig", &.{.{ .name = "example_helpers", .module = host_helpers }}, null, null);
     const test_mod = addMod(pb, "tests/vectors_test.zig", &.{.{ .name = "ra8_box_pair_zig", .module = host_mod }}, null, null);
     test_mod.link_libc = true;
     test_mod.addAnonymousImport("vectors_json", .{ .root_source_file = pb.path("vectors.json") });

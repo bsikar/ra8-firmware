@@ -7,8 +7,7 @@
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-extern const k_ahem_ttf: u8;
-extern const k_ahem_ttf_len: u32;
+const font_fixture = @import("example_helpers").font_fixture;
 
 const k_ra8_ok: u16 = 0;
 const k_al_view_w: u16 = 280;
@@ -130,7 +129,7 @@ pub fn main() void {
     hal.isr.enableGlobals();
     alPrint(k_msg_boot);
 
-    if (reflow_init(k_al_view_w, k_al_view_h, @ptrCast(&k_ahem_ttf), k_ahem_ttf_len, k_al_font_px, k_al_ink, k_al_link_col, &s_engine) != k_ra8_ok) {
+    if (reflow_init(k_al_view_w, k_al_view_h, @ptrCast(&font_fixture.k_ahem_ttf), font_fixture.k_ahem_ttf_len, k_al_font_px, k_al_ink, k_al_link_col, &s_engine) != k_ra8_ok) {
         alPanicHalt(k_msg_fail);
     }
     var pages: u32 = 0;

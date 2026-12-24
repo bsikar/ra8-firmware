@@ -1,6 +1,6 @@
 //! Load a TTF/OTF font off an SD card and render text with reflow.
 
-const abi = @import("reflow_api.zig");
+const abi = @import("example_helpers").reflow_api;
 const board = @import("ra8_board");
 const if_api = @import("fw_if_api");
 const core = @import("fw_core");

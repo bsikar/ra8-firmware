@@ -1,6 +1,7 @@
 //! SCI8 console formatters for usb_selftest_microsd.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 pub const k_hex_chars_u16: u8 = 4;
 pub const k_hex_chars_u32: u8 = 8;
@@ -12,7 +13,7 @@ fn nibbleToHex(nibble: u32) u8 {
 
 fn cStrSlice(text: [*:0]const u8) []const u8 {
     var len: usize = 0;
-    while (len < abi.k_microsd_print_cap and text[len] != 0) : (len += 1) {}
+    while (len < app_cfg.k_microsd_print_cap and text[len] != 0) : (len += 1) {}
     return text[0..len];
 }
 

@@ -3,7 +3,7 @@
 //!
 //! On-silicon HIL: epub parse layer runs on the target (ported from main.c).
 
-const fixture = @import("fixture.zig");
+const fixture = @import("example_helpers").epub_fixture;
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 

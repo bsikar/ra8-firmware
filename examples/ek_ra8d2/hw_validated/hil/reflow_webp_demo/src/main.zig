@@ -1,6 +1,6 @@
 //! Demonstration of inline WebP image decoding in reflow text layout.
 
-const abi = @import("reflow_api.zig");
+const abi = @import("example_helpers").reflow_api;
 const board = @import("ra8_board");
 const core = @import("fw_core");
 const hal = @import("ra8_hal");

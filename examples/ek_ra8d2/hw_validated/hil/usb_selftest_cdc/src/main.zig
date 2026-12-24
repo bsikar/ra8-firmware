@@ -1,6 +1,7 @@
 //! USB self-loop: HS host CDC-echoes off an FS CDC-ACM device.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_cdc_steps.zig");
 
 const k_dev_step_class: u32 = 2;
@@ -10,13 +11,13 @@ const k_dev_step_echo: u32 = 5;
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_cdc_thread_stack]u8 align(8) = @splat(0);
+var s_device_stack: [app_cfg.k_cdc_thread_stack]u8 align(8) = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_cdc_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [abi.k_cdc_usbx_pool_bytes]u8 align(8) = @splat(0);
+var s_host_stack: [app_cfg.k_cdc_host_stack]u8 align(8) = @splat(0);
+var s_usbx_pool: [app_cfg.k_cdc_usbx_pool_bytes]u8 align(8) = @splat(0);
 var s_cdc_acm: ?*anyopaque = null;
 var s_cdc_active_sem: [abi.k_tx_sem_bytes]u8 align(4) = @splat(0);
-var s_echo_buf: [abi.k_cdc_echo_buf]u8 = @splat(0);
+var s_echo_buf: [app_cfg.k_cdc_echo_buf]u8 = @splat(0);
 
 var s_dbg_dev_echo_calls: u32 = 0;
 var s_dbg_dev_last_len: u32 = 0;
@@ -109,7 +110,7 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_cdc_usbx_pool_bytes,
+        .pool_bytes = app_cfg.k_cdc_usbx_pool_bytes,
         .pool = &s_usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
@@ -166,8 +167,8 @@ fn cdcDeviceWorker(_: u32) callconv(.c) void {
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &s_tx_kernel_up).* = true;
     _ = abi._txe_semaphore_create(&s_cdc_active_sem, &s_sem_name, 0, abi.k_tx_sem_bytes);
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, cdcDeviceWorker, 0, &s_device_stack, abi.k_cdc_thread_stack, abi.k_cdc_dev_priority, abi.k_cdc_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.cdcHostWorker, 0, &s_host_stack, abi.k_cdc_host_stack, abi.k_cdc_host_priority, abi.k_cdc_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, cdcDeviceWorker, 0, &s_device_stack, app_cfg.k_cdc_thread_stack, app_cfg.k_cdc_dev_priority, app_cfg.k_cdc_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.cdcHostWorker, 0, &s_host_stack, app_cfg.k_cdc_host_stack, app_cfg.k_cdc_host_priority, app_cfg.k_cdc_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -176,7 +177,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_cdc_baud,
+        .console_baud = app_cfg.k_cdc_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

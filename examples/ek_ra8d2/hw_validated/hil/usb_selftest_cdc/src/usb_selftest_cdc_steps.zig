@@ -1,6 +1,7 @@
 //! Host-side self-test ladder, console formatters, and echo pattern for usb_selftest_cdc.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 const k_pat_round_mul: u32 = 97;
 const k_pat_idx_mul: u32 = 7;
@@ -36,10 +37,10 @@ const k_attach_spin: u32 = 50_000_000;
 var s_dbg_phase: u32 = 0;
 var s_dbg_rounds_ok: u32 = 0;
 var s_dbg_pid: u32 = 0;
-var s_dbg_mismatch: u32 = abi.k_cdc_no_mismatch;
+var s_dbg_mismatch: u32 = app_cfg.k_cdc_no_mismatch;
 var s_dbg_pass_count: u32 = 0;
-var s_tx_buf: [abi.k_cdc_payload]u8 = @splat(0);
-var s_rx_buf: [abi.k_cdc_echo_buf]u8 = @splat(0);
+var s_tx_buf: [app_cfg.k_cdc_payload]u8 = @splat(0);
+var s_rx_buf: [app_cfg.k_cdc_echo_buf]u8 = @splat(0);
 
 fn patternFill(round: u32, out: []u8) void {
     for (out, 0..) |*slot, i| {
@@ -54,7 +55,7 @@ fn nibbleToHex(nibble: u32) u8 {
 
 fn cStrSlice(text: [*:0]const u8) []const u8 {
     var len: usize = 0;
-    while (len < abi.k_cdc_print_cap and text[len] != 0) : (len += 1) {}
+    while (len < app_cfg.k_cdc_print_cap and text[len] != 0) : (len += 1) {}
     return text[0..len];
 }
 
@@ -137,11 +138,11 @@ fn enumHunt(desc: []u8) u32 {
 }
 
 fn enumSetAddress() u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_addr, .w_value = abi.k_cdc_dev_addr };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_addr, .w_value = app_cfg.k_cdc_dev_addr };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != abi.k_ra8_ok) return err;
     abi.ra8_delay_ms(k_addr_settle_ms);
-    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.k_cdc_dev_addr);
+    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, app_cfg.k_cdc_dev_addr);
 }
 
 fn enumSetConfig() u32 {
@@ -150,9 +151,9 @@ fn enumSetConfig() u32 {
 }
 
 fn openPipes() u32 {
-    const err = abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.k_cdc_pipe_out, abi.k_cdc_dev_addr, abi.k_cdc_ep_out_num, false, abi.k_cdc_mps);
+    const err = abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, app_cfg.k_cdc_pipe_out, app_cfg.k_cdc_dev_addr, app_cfg.k_cdc_ep_out_num, false, app_cfg.k_cdc_mps);
     if (err != abi.k_ra8_ok) return err;
-    return abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, abi.k_cdc_pipe_in, abi.k_cdc_dev_addr, abi.k_cdc_ep_in_num, true, abi.k_cdc_mps);
+    return abi.ra8_usb_host_pipe_setup(abi.k_ra8_usb_speed_hs, app_cfg.k_cdc_pipe_in, app_cfg.k_cdc_dev_addr, app_cfg.k_cdc_ep_in_num, true, app_cfg.k_cdc_mps);
 }
 
 fn enumerate(out_pid: *u32) u32 {
@@ -189,30 +190,30 @@ fn printEnum(pid: u32) u32 {
 fn printPass() u32 {
     var err = printStr("ra8d2 cdc: ");
     if (err != abi.k_ra8_ok) return err;
-    err = printDec(abi.k_cdc_rounds);
+    err = printDec(app_cfg.k_cdc_rounds);
     if (err != abi.k_ra8_ok) return err;
     return printStr(" rounds echoed -- USB SELFTEST CDC-ECHO PASS\r\n");
 }
 
 fn echoRound(round: u32) u32 {
     patternFill(round, &s_tx_buf);
-    var err = abi.ra8_usb_host_bulk_out(abi.k_ra8_usb_speed_hs, abi.k_cdc_pipe_out, &s_tx_buf, abi.k_cdc_payload);
+    var err = abi.ra8_usb_host_bulk_out(abi.k_ra8_usb_speed_hs, app_cfg.k_cdc_pipe_out, &s_tx_buf, app_cfg.k_cdc_payload);
     if (err != abi.k_ra8_ok) {
         printFail("bulk_out", err);
         return err;
     }
     var rx: u16 = 0;
-    err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, abi.k_cdc_pipe_in, &s_rx_buf, abi.k_cdc_echo_buf, &rx);
+    err = abi.ra8_usb_host_bulk_in(abi.k_ra8_usb_speed_hs, app_cfg.k_cdc_pipe_in, &s_rx_buf, app_cfg.k_cdc_echo_buf, &rx);
     if (err != abi.k_ra8_ok) {
         printFail("bulk_in", err);
         return err;
     }
-    if (rx != abi.k_cdc_payload) {
+    if (rx != app_cfg.k_cdc_payload) {
         @as(*volatile u32, &s_dbg_mismatch).* = round;
         printFail("echo length", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
-    for (s_rx_buf[0..abi.k_cdc_payload], s_tx_buf[0..abi.k_cdc_payload]) |got, want| {
+    for (s_rx_buf[0..app_cfg.k_cdc_payload], s_tx_buf[0..app_cfg.k_cdc_payload]) |got, want| {
         if (got != want) {
             @as(*volatile u32, &s_dbg_mismatch).* = round;
             printFail("echo data mismatch", abi.k_ra8_err_invalid_state);
@@ -244,7 +245,7 @@ fn hostPass() u32 {
 
     @as(*volatile u32, &s_dbg_phase).* = k_phase_verify;
     @as(*volatile u32, &s_dbg_rounds_ok).* = 0;
-    for (0..abi.k_cdc_rounds) |r| {
+    for (0..app_cfg.k_cdc_rounds) |r| {
         err = echoRound(@intCast(r));
         if (err != abi.k_ra8_ok) {
             _ = abi.ra8_usb_host_deinit(abi.k_ra8_usb_speed_hs);
@@ -261,12 +262,12 @@ fn hostPass() u32 {
 }
 
 pub fn cdcHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_cdc_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(app_cfg.k_cdc_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_cdc_retry_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_cdc_retry_ticks);
     }
     while (true) {
-        _ = abi._tx_thread_sleep(abi.k_cdc_idle_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_cdc_idle_ticks);
     }
 }

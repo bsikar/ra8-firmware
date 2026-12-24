@@ -1,16 +1,17 @@
 //! SCI8 console formatters & report pattern helper for usb_selftest_hid.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 pub const k_hex_chars_u16: u8 = 4;
 pub const k_hex_chars_u32: u8 = 8;
 const k_dec_chars_u32: usize = 10;
 
 pub fn fillReportBody(out: []u8) void {
-    var i: usize = abi.k_hid_body_idx;
+    var i: usize = app_cfg.k_hid_body_idx;
     while (i < out.len) : (i += 1) {
         const idx: u32 = @intCast(i);
-        out[i] = @truncate((idx * abi.k_hid_pat_idx_mul) + abi.k_hid_pat_bias);
+        out[i] = @truncate((idx * app_cfg.k_hid_pat_idx_mul) + app_cfg.k_hid_pat_bias);
     }
 }
 
@@ -20,7 +21,7 @@ fn nibbleToHex(nibble: u32) u8 {
 
 fn cStrSlice(text: [*:0]const u8) []const u8 {
     var len: usize = 0;
-    while (len < abi.k_hid_print_cap and text[len] != 0) : (len += 1) {}
+    while (len < app_cfg.k_hid_print_cap and text[len] != 0) : (len += 1) {}
     return text[0..len];
 }
 

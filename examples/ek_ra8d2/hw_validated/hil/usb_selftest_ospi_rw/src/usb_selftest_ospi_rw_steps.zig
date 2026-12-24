@@ -1,6 +1,7 @@
 //! Host-side write+read OSPI verification ladder & console helpers for usb_selftest_ospi_rw.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 const k_hex_chars_u16: u8 = 4;
 const k_hex_chars_u32: u8 = 8;
@@ -14,16 +15,16 @@ const k_phase_pass: u32 = 4;
 var s_dbg_phase: u32 = 0;
 var s_dbg_luns_ok: u32 = 0;
 var s_dbg_max_lun: u32 = 0;
-var s_dbg_mismatch: u32 = abi.k_ospirw_no_mismatch;
+var s_dbg_mismatch: u32 = app_cfg.k_ospirw_no_mismatch;
 var s_dbg_pass_count: u32 = 0;
-var s_wbuf: [abi.k_ospirw_burst_bytes]u8 = @splat(0);
-var s_burst: [abi.k_ospirw_burst_bytes]u8 = @splat(0);
-var s_expect: [abi.k_ospirw_block_size]u8 = @splat(0);
+var s_wbuf: [app_cfg.k_ospirw_burst_bytes]u8 = @splat(0);
+var s_burst: [app_cfg.k_ospirw_burst_bytes]u8 = @splat(0);
+var s_expect: [app_cfg.k_ospirw_block_size]u8 = @splat(0);
 
 fn patternFill(lun: u32, lba: u32, out: []u8) void {
     for (out, 0..) |*slot, i| {
         const idx: u32 = @intCast(i);
-        slot.* = @truncate((lun * abi.k_ospirw_pat_lun_mul) + (lba * abi.k_ospirw_pat_lba_mul) + idx + abi.k_ospirw_pat_bias);
+        slot.* = @truncate((lun * app_cfg.k_ospirw_pat_lun_mul) + (lba * app_cfg.k_ospirw_pat_lba_mul) + idx + app_cfg.k_ospirw_pat_bias);
     }
 }
 
@@ -33,7 +34,7 @@ fn nibbleToHex(nibble: u32) u8 {
 
 fn cStrSlice(text: [*:0]const u8) []const u8 {
     var len: usize = 0;
-    while (len < abi.k_ospirw_print_cap and text[len] != 0) : (len += 1) {}
+    while (len < app_cfg.k_ospirw_print_cap and text[len] != 0) : (len += 1) {}
     return text[0..len];
 }
 
@@ -80,11 +81,11 @@ fn printFail(what: [*:0]const u8, err: u32) void {
 
 fn writeDisk(lun: u32) u32 {
     var blk: u32 = 0;
-    while (blk < abi.k_ospirw_sectors) : (blk += abi.k_ospirw_burst_blocks) {
-        for (0..abi.k_ospirw_burst_blocks) |s| {
-            patternFill(lun, blk + @as(u32, @intCast(s)), s_wbuf[s * abi.k_ospirw_block_size ..][0..abi.k_ospirw_block_size]);
+    while (blk < app_cfg.k_ospirw_sectors) : (blk += app_cfg.k_ospirw_burst_blocks) {
+        for (0..app_cfg.k_ospirw_burst_blocks) |s| {
+            patternFill(lun, blk + @as(u32, @intCast(s)), s_wbuf[s * app_cfg.k_ospirw_block_size ..][0..app_cfg.k_ospirw_block_size]);
         }
-        const err = abi.ra8_usb_hmsc_write10(@intCast(lun), blk, abi.k_ospirw_burst_blocks, &s_wbuf);
+        const err = abi.ra8_usb_hmsc_write10(@intCast(lun), blk, app_cfg.k_ospirw_burst_blocks, &s_wbuf);
         if (err != abi.k_ra8_ok) {
             printFail("WRITE(10)", err);
             return err;
@@ -101,22 +102,22 @@ fn verifyOne(lun: u32) u32 {
         printFail("read_capacity", err);
         return err;
     }
-    if (block_count != abi.k_ospirw_sectors) {
+    if (block_count != app_cfg.k_ospirw_sectors) {
         printFail("capacity mismatch", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
     var blk: u32 = 0;
-    while (blk < abi.k_ospirw_sectors) : (blk += abi.k_ospirw_burst_blocks) {
-        err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, abi.k_ospirw_burst_blocks, &s_burst);
+    while (blk < app_cfg.k_ospirw_sectors) : (blk += app_cfg.k_ospirw_burst_blocks) {
+        err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, app_cfg.k_ospirw_burst_blocks, &s_burst);
         if (err != abi.k_ra8_ok) {
             printFail("READ(10)", err);
             return err;
         }
-        for (0..abi.k_ospirw_burst_blocks) |s| {
+        for (0..app_cfg.k_ospirw_burst_blocks) |s| {
             const idx: u32 = @intCast(s);
             patternFill(lun, blk + idx, &s_expect);
-            const boff = s * abi.k_ospirw_block_size;
-            for (s_burst[boff..][0..abi.k_ospirw_block_size], s_expect) |g, w| {
+            const boff = s * app_cfg.k_ospirw_block_size;
+            for (s_burst[boff..][0..app_cfg.k_ospirw_block_size], s_expect) |g, w| {
                 if (g != w) {
                     @as(*volatile u32, &s_dbg_mismatch).* = (lun << 24) | (blk + idx);
                     printFail("LUN data mismatch", abi.k_ra8_err_invalid_state);
@@ -170,7 +171,7 @@ fn hostPass() u32 {
     if (err != abi.k_ra8_ok) return err;
     @as(*volatile u32, &s_dbg_phase).* = k_phase_verify;
     @as(*volatile u32, &s_dbg_luns_ok).* = 0;
-    for (0..abi.k_ospirw_count) |lun| {
+    for (0..app_cfg.k_ospirw_count) |lun| {
         const l: u32 = @intCast(lun);
         err = writeDisk(l);
         if (err != abi.k_ra8_ok) {
@@ -195,10 +196,10 @@ fn hostPass() u32 {
 }
 
 pub fn ospirwHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_ospirw_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(app_cfg.k_ospirw_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_ospirw_retry_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_ospirw_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_ospirw_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(app_cfg.k_ospirw_idle_ticks);
 }

@@ -6,7 +6,7 @@ const hal = @import("ra8_hal");
 const core = @import("fw_core");
 
 comptime {
-    _ = @import("psa_kat.zig");
+    _ = @import("example_helpers").psa_kat;
 }
 
 const k_ra8_ok: u32 = 0;

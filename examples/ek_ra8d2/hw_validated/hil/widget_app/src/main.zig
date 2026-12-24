@@ -1,7 +1,7 @@
 //! On-silicon HIL: fw_widget compositor + fw_app framework.
 
 const std = @import("std");
-const abi = @import("widget_api.zig");
+const abi = @import("example_helpers").widget_api;
 
 const k_wa_uart_baud: u32 = 115200;
 const k_wa_fb_w: u16 = 160;

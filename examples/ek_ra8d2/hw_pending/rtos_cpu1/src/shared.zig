@@ -6,7 +6,8 @@
 //! TrustZone off). CPU1's RTOS thread writes it; the M85 only reads it
 //! after clearing it before the release.
 
-pub const address: usize = 0x2210_0000;
+const sram = @import("example_helpers").dualcore_sram;
+pub const address: usize = sram.address;
 /// "TX33": CPU1's thread is running.
 pub const signature: u32 = 0x5458_3333;
 /// The tick count the M85 waits for before it prints PASS.
@@ -18,5 +19,5 @@ pub const Block = extern struct {
 };
 
 pub fn block() *volatile Block {
-    return @ptrFromInt(address);
+    return sram.block(Block);
 }

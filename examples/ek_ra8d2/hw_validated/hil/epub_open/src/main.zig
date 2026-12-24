@@ -3,7 +3,7 @@
 //!
 //! On-silicon HIL: open + parse a real .epub from SD via fw_fs.
 
-const fixture = @import("fixture.zig");
+const fixture = @import("example_helpers").epub_fixture;
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");

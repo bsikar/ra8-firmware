@@ -1,6 +1,7 @@
 //! Host-side self-test ladder, console formatters, and DFU image pattern for usb_selftest_dfu.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 const k_hex_chars_u16: u8 = 4;
 const k_hex_chars_u32: u8 = 8;
@@ -45,13 +46,13 @@ const k_attach_spin: u32 = 50_000_000;
 var s_dbg_phase: u32 = 0;
 var s_dbg_pid: u32 = 0;
 var s_dbg_blocks_ok: u32 = 0;
-var s_dbg_mismatch: u32 = abi.k_dfu_no_mismatch;
+var s_dbg_mismatch: u32 = app_cfg.k_dfu_no_mismatch;
 var s_dbg_pass_count: u32 = 0;
 
 fn patternFill(block: u32, out: []u8) void {
     for (out, 0..) |*slot, i| {
         const idx: u32 = @intCast(i);
-        slot.* = @truncate((block * abi.k_dfu_pat_blk_mul) + (idx * abi.k_dfu_pat_idx_mul) + abi.k_dfu_pat_bias);
+        slot.* = @truncate((block * app_cfg.k_dfu_pat_blk_mul) + (idx * app_cfg.k_dfu_pat_idx_mul) + app_cfg.k_dfu_pat_bias);
     }
 }
 
@@ -61,7 +62,7 @@ fn nibbleToHex(nibble: u32) u8 {
 
 fn cStrSlice(text: [*:0]const u8) []const u8 {
     var len: usize = 0;
-    while (len < abi.k_dfu_print_cap and text[len] != 0) : (len += 1) {}
+    while (len < app_cfg.k_dfu_print_cap and text[len] != 0) : (len += 1) {}
     return text[0..len];
 }
 
@@ -143,21 +144,21 @@ fn enumHunt(desc: []u8) u32 {
 }
 
 fn enumSetAddress() u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_addr, .w_value = abi.k_dfu_dev_addr };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_addr, .w_value = app_cfg.k_dfu_dev_addr };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != abi.k_ra8_ok) return err;
     abi.ra8_delay_ms(k_addr_settle_ms);
-    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, abi.k_dfu_dev_addr);
+    return abi.ra8_usb_host_set_target(abi.k_ra8_usb_speed_hs, app_cfg.k_dfu_dev_addr);
 }
 
 fn enumSetConfig() u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_config, .w_value = abi.k_dfu_config_val };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_std_dev_out, .b_request = k_breq_set_config, .w_value = app_cfg.k_dfu_config_val };
     return abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
 }
 
 fn getStatus(out_state: *u8) u32 {
     var status: [k_getstatus_len]u8 = @splat(0);
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_in, .b_request = k_breq_getstatus, .w_index = abi.k_dfu_intf, .w_length = k_getstatus_len };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_in, .b_request = k_breq_getstatus, .w_index = app_cfg.k_dfu_intf, .w_length = k_getstatus_len };
     var rx: u16 = 0;
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, &status, k_getstatus_len, &rx);
     if (err != abi.k_ra8_ok) return err;
@@ -178,20 +179,20 @@ fn waitState(want_state: u8) u32 {
 }
 
 fn dnloadBlock(block: u16, data: []u8) u32 {
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_out, .b_request = k_breq_dnload, .w_value = block, .w_index = abi.k_dfu_intf, .w_length = @intCast(data.len) };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_out, .b_request = k_breq_dnload, .w_value = block, .w_index = app_cfg.k_dfu_intf, .w_length = @intCast(data.len) };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, data.ptr, @intCast(data.len), null);
     if (err != abi.k_ra8_ok) return err;
     return waitState(k_state_dnload_idle);
 }
 
 fn downloadAll() u32 {
-    var block: [abi.k_dfu_xfer_size]u8 = @splat(0);
-    for (0..abi.k_dfu_blocks) |b| {
+    var block: [app_cfg.k_dfu_xfer_size]u8 = @splat(0);
+    for (0..app_cfg.k_dfu_blocks) |b| {
         patternFill(@intCast(b), &block);
         const err = dnloadBlock(@intCast(b), &block);
         if (err != abi.k_ra8_ok) return err;
     }
-    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_out, .b_request = k_breq_abort, .w_index = abi.k_dfu_intf };
+    const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_out, .b_request = k_breq_abort, .w_index = app_cfg.k_dfu_intf };
     const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, null, 0, null);
     if (err != abi.k_ra8_ok) return err;
     return waitState(k_state_idle);
@@ -199,15 +200,15 @@ fn downloadAll() u32 {
 
 fn uploadVerify() u32 {
     @as(*volatile u32, &s_dbg_blocks_ok).* = 0;
-    var got: [abi.k_dfu_xfer_size]u8 = @splat(0);
-    var want: [abi.k_dfu_xfer_size]u8 = @splat(0);
-    for (0..abi.k_dfu_blocks) |b| {
+    var got: [app_cfg.k_dfu_xfer_size]u8 = @splat(0);
+    var want: [app_cfg.k_dfu_xfer_size]u8 = @splat(0);
+    for (0..app_cfg.k_dfu_blocks) |b| {
         @memset(&got, 0);
-        const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_in, .b_request = k_breq_upload, .w_value = @intCast(b), .w_index = abi.k_dfu_intf, .w_length = abi.k_dfu_xfer_size };
+        const setup: abi.UsbSetup = .{ .bm_request_type = k_bm_class_if_in, .b_request = k_breq_upload, .w_value = @intCast(b), .w_index = app_cfg.k_dfu_intf, .w_length = app_cfg.k_dfu_xfer_size };
         var rx: u16 = 0;
-        const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, &got, abi.k_dfu_xfer_size, &rx);
+        const err = abi.ra8_usb_host_control_xfer(abi.k_ra8_usb_speed_hs, &setup, &got, app_cfg.k_dfu_xfer_size, &rx);
         if (err != abi.k_ra8_ok) return err;
-        if (rx != abi.k_dfu_xfer_size) {
+        if (rx != app_cfg.k_dfu_xfer_size) {
             @as(*volatile u32, &s_dbg_mismatch).* = @intCast(b);
             return abi.k_ra8_err_invalid_size;
         }
@@ -280,7 +281,7 @@ pub fn dfuHostPass() u32 {
     @as(*volatile u32, &s_dbg_phase).* = k_phase_pass;
     @as(*volatile u32, &s_dbg_pass_count).* += 1;
     err = printStr("ra8d2 dfu: ");
-    if (err == abi.k_ra8_ok) err = printDec(abi.k_dfu_blocks);
+    if (err == abi.k_ra8_ok) err = printDec(app_cfg.k_dfu_blocks);
     if (err == abi.k_ra8_ok) err = printStr(" blocks downloaded + verified -- USB SELFTEST DFU PASS\r\n");
     if (err != abi.k_ra8_ok) return err;
     _ = abi.ra8_board_led_on(abi.k_ra8_board_led2);

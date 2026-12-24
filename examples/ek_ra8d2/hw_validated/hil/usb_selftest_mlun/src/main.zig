@@ -1,6 +1,7 @@
 //! USB self-loop: HS host reads a 2-LUN FS MSC device.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_mlun_steps.zig");
 
 const k_dev_step_class: u32 = 2;
@@ -10,10 +11,10 @@ const k_dev_step_parked: u32 = 5;
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_mlun_thread_stack]u8 align(8) = @splat(0);
+var s_device_stack: [app_cfg.k_mlun_thread_stack]u8 align(8) = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_mlun_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [abi.k_mlun_usbx_pool_bytes]u8 align(8) = @splat(0);
+var s_host_stack: [app_cfg.k_mlun_host_stack]u8 align(8) = @splat(0);
+var s_usbx_pool: [app_cfg.k_mlun_usbx_pool_bytes]u8 align(8) = @splat(0);
 var s_msc_vendor_id = "RA8D2   ".*;
 var s_msc_product_id = "MULTI-LUN x3 RO ".*;
 var s_msc_product_rev = "0001".*;
@@ -52,13 +53,13 @@ export fn SysTick_Handler() callconv(.c) void {
 
 fn mscRead(_: ?*anyopaque, lun: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &s_dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_mlun_sectors) {
+    if ((lba + number_blocks) > app_cfg.k_mlun_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
     for (0..number_blocks) |i| {
         const idx: u32 = @intCast(i);
-        steps.patternFill(lun, lba + idx, data_pointer[idx * abi.k_mlun_block_size ..][0..abi.k_mlun_block_size]);
+        steps.patternFill(lun, lba + idx, data_pointer[idx * app_cfg.k_mlun_block_size ..][0..app_cfg.k_mlun_block_size]);
     }
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
@@ -98,15 +99,15 @@ fn usbOpen() u32 {
     const built = buildFrameworks();
     if (built != abi.k_ra8_ok) return built;
     var msc_params: abi.StorageParam = .{
-        .number_lun = abi.k_mlun_count,
+        .number_lun = app_cfg.k_mlun_count,
         .vendor_id = &s_msc_vendor_id,
         .product_id = &s_msc_product_id,
         .product_rev = &s_msc_product_rev,
     };
-    for (0..abi.k_mlun_count) |idx| {
+    for (0..app_cfg.k_mlun_count) |idx| {
         msc_params.lun[idx] = .{
-            .last_lba = abi.k_mlun_sectors - 1,
-            .block_length = abi.k_mlun_block_size,
+            .last_lba = app_cfg.k_mlun_sectors - 1,
+            .block_length = app_cfg.k_mlun_block_size,
             .media_type = abi.k_ux_media_fat_disk,
             .removable_flag = abi.k_ux_media_is_removable,
             .read_only_flag = abi.k_ux_true,
@@ -130,7 +131,7 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_mlun_usbx_pool_bytes,
+        .pool_bytes = app_cfg.k_mlun_usbx_pool_bytes,
         .pool = &s_usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
@@ -161,14 +162,14 @@ fn mlunDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_attach;
     while (true) {
         @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_parked;
-        _ = abi._tx_thread_sleep(abi.k_mlun_idle_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_mlun_idle_ticks);
     }
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, mlunDeviceWorker, 0, &s_device_stack, abi.k_mlun_thread_stack, abi.k_mlun_dev_priority, abi.k_mlun_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.mlunHostWorker, 0, &s_host_stack, abi.k_mlun_host_stack, abi.k_mlun_host_priority, abi.k_mlun_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, mlunDeviceWorker, 0, &s_device_stack, app_cfg.k_mlun_thread_stack, app_cfg.k_mlun_dev_priority, app_cfg.k_mlun_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.mlunHostWorker, 0, &s_host_stack, app_cfg.k_mlun_host_stack, app_cfg.k_mlun_host_priority, app_cfg.k_mlun_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -177,7 +178,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_mlun_baud,
+        .console_baud = app_cfg.k_mlun_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};
