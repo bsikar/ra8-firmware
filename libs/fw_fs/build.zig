@@ -32,6 +32,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(library);
 
     const test_step = b.step("test", "Run Zig fw_fs tests");
+    const inline_tests = b.addTest(.{ .root_module = root });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
     const roots = [_][]const u8{
         "tests/lock_test.zig",
         "tests/exfat_label_test.zig",

@@ -121,6 +121,8 @@ pub fn build(b: *std.Build) void {
     const run_orchestration_tests = b.addRunArtifact(orchestration_tests);
     const test_step = b.step("test", "Run Zig fw_ota tests");
     test_step.dependOn(&run_internal_tests.step);
+    const ota_parse_inline_tests = b.addTest(.{ .root_module = abi_module });
+    test_step.dependOn(&b.addRunArtifact(ota_parse_inline_tests).step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_orchestration_tests.step);
 

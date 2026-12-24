@@ -73,7 +73,7 @@ fn chipSelect(asserted: bool) u16 {
     return f(g_sdmmc_spi_state.transport.ctx, asserted);
 }
 
-pub fn priv_sdmmc_spi_xfer_one(tx: u8, rx: ?[*]u8) callconv(.c) u16 {
+fn priv_sdmmc_spi_xfer_one(tx: u8, rx: ?[*]u8) callconv(.c) u16 {
     const tx_buf = [1]u8{tx};
     var rx_buf = [1]u8{0};
     const rc = xfer(&tx_buf, &rx_buf, 1);
@@ -82,7 +82,7 @@ pub fn priv_sdmmc_spi_xfer_one(tx: u8, rx: ?[*]u8) callconv(.c) u16 {
     return core.err.ok;
 }
 
-pub fn priv_sdmmc_spi_send_idle(n: u32) callconv(.c) u16 {
+fn priv_sdmmc_spi_send_idle(n: u32) callconv(.c) u16 {
     var byte: u8 = 0;
     var i: u32 = 0;
     while (i < n) : (i += 1) {
@@ -92,13 +92,13 @@ pub fn priv_sdmmc_spi_send_idle(n: u32) callconv(.c) u16 {
     return core.err.ok;
 }
 
-pub fn priv_sdmmc_spi_cs_assert() callconv(.c) u16 {
+fn priv_sdmmc_spi_cs_assert() callconv(.c) u16 {
     const rc = chipSelect(true);
     if (rc != core.err.ok) return rc;
     return priv_sdmmc_spi_send_idle(1);
 }
 
-pub fn priv_sdmmc_spi_cs_release() callconv(.c) u16 {
+fn priv_sdmmc_spi_cs_release() callconv(.c) u16 {
     const rc = chipSelect(false);
     if (rc != core.err.ok) return rc;
     return priv_sdmmc_spi_send_idle(1);
@@ -121,7 +121,7 @@ fn readR1(out_r1: ?[*]u8) u16 {
     return core.err.hw_timeout;
 }
 
-pub fn priv_sdmmc_spi_send_command(command: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
+fn priv_sdmmc_spi_send_command(command: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
     var frame: [6]u8 = undefined;
     core.buildFrame(command, arg, &frame);
     var rx_dummy: [6]u8 = undefined;
@@ -130,7 +130,7 @@ pub fn priv_sdmmc_spi_send_command(command: u8, arg: u32, out_r1: ?[*]u8) callco
     return readR1(out_r1);
 }
 
-pub fn priv_sdmmc_spi_send_acmd(acmd: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
+fn priv_sdmmc_spi_send_acmd(acmd: u8, arg: u32, out_r1: ?[*]u8) callconv(.c) u16 {
     var r1: u8 = 0;
     const rc = priv_sdmmc_spi_send_command(core.cmd.app_cmd, 0, @ptrCast(&r1));
     if (rc != core.err.ok) return rc;
@@ -140,7 +140,7 @@ pub fn priv_sdmmc_spi_send_acmd(acmd: u8, arg: u32, out_r1: ?[*]u8) callconv(.c)
 /// CMD12 cannot reuse `send_command`: one stuff byte follows the frame on an
 /// interrupted read stream and its value is undefined, so a bit-7-clear
 /// garbage byte would be mistaken for R1. Discard that byte first.
-pub fn priv_sdmmc_spi_send_stop_transmission(out_r1: ?[*]u8) callconv(.c) u16 {
+fn priv_sdmmc_spi_send_stop_transmission(out_r1: ?[*]u8) callconv(.c) u16 {
     var frame: [6]u8 = undefined;
     core.buildFrame(core.cmd.stop_transmission, 0, &frame);
     var rx_dummy: [6]u8 = undefined;
@@ -170,7 +170,7 @@ fn readR3OrR7Tail(out_word: *u32) u16 {
 
 // Bounded waits
 
-pub fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
+fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
     var i: u32 = 0;
     while (i < core.proto.max_data_token_polls) : (i += 1) {
         var byte: u8 = 0;
@@ -182,7 +182,7 @@ pub fn priv_sdmmc_spi_wait_data_token() callconv(.c) u16 {
     return core.err.hw_timeout;
 }
 
-pub fn priv_sdmmc_spi_wait_not_busy_bounded(max_polls: u32) callconv(.c) u16 {
+fn priv_sdmmc_spi_wait_not_busy_bounded(max_polls: u32) callconv(.c) u16 {
     var i: u32 = 0;
     while (i < max_polls) : (i += 1) {
         var byte: u8 = 0;
@@ -193,13 +193,13 @@ pub fn priv_sdmmc_spi_wait_not_busy_bounded(max_polls: u32) callconv(.c) u16 {
     return core.err.hw_timeout;
 }
 
-pub fn priv_sdmmc_spi_wait_not_busy() callconv(.c) u16 {
+fn priv_sdmmc_spi_wait_not_busy() callconv(.c) u16 {
     return priv_sdmmc_spi_wait_not_busy_bounded(core.proto.max_busy_poll_bytes);
 }
 
 // Transport validation
 
-pub fn priv_sdmmc_spi_validate_transport(transport: ?*const Transport) callconv(.c) u16 {
+fn priv_sdmmc_spi_validate_transport(transport: ?*const Transport) callconv(.c) u16 {
     return core.validateTransport(transport);
 }
 
@@ -948,4 +948,206 @@ pub export fn ra8_sdmmc_spi_bind_fs_backend(out_backend: ?*FsBackend) callconv(.
     out.erase_blocks = &fsEraseBlock;
     out.ctx = null;
     return core.err.ok;
+}
+
+test "priv_sdmmc_spi_validate_transport keeps null_ptr before invalid_arg order" {
+    const testing = std.testing;
+    try testing.expectEqual(core.err.null_ptr, priv_sdmmc_spi_validate_transport(null));
+
+    var t = Transport{
+        .set_clock = mockSetClock,
+        .cs = mockCs,
+        .xfer = mockXfer,
+        .ctx = null,
+    };
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_validate_transport(&t));
+    t.xfer = null;
+    try testing.expectEqual(core.err.invalid_arg, priv_sdmmc_spi_validate_transport(&t));
+}
+
+const MockSpi = struct {
+    const err_transport: u16 = 0x204;
+    rx_script: []const u8 = &.{},
+    rx_pos: usize = 0,
+    tx_log: [64]u8 = @splat(0),
+    tx_len: usize = 0,
+    cs_log: [16]bool = @splat(false),
+    cs_len: usize = 0,
+    xfer_calls: u32 = 0,
+    bytes_clocked: u32 = 0,
+    fail_xfer_after: ?u32 = null,
+    fail_cs_on_call: ?u32 = null,
+    cs_calls: u32 = 0,
+
+    fn bind(self: *MockSpi) void {
+        g_sdmmc_spi_state = .{
+            .transport = .{
+                .set_clock = mockSetClock,
+                .cs = mockCs,
+                .xfer = mockXfer,
+                .ctx = self,
+            },
+        };
+    }
+};
+
+fn mockSetClock(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+    return core.err.ok;
+}
+
+fn mockCs(ctx: ?*anyopaque, asserted: bool) callconv(.c) u16 {
+    const m: *MockSpi = @ptrCast(@alignCast(ctx.?));
+    m.cs_calls += 1;
+    if (m.fail_cs_on_call) |n| {
+        if (m.cs_calls == n) return MockSpi.err_transport;
+    }
+    if (m.cs_len < m.cs_log.len) {
+        m.cs_log[m.cs_len] = asserted;
+        m.cs_len += 1;
+    }
+    return core.err.ok;
+}
+
+fn mockXfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u32) callconv(.c) u16 {
+    const m: *MockSpi = @ptrCast(@alignCast(ctx.?));
+    if (m.fail_xfer_after) |limit| {
+        if (m.xfer_calls >= limit) return MockSpi.err_transport;
+    }
+    m.xfer_calls += 1;
+    var i: u32 = 0;
+    while (i < len) : (i += 1) {
+        const out_b: u8 = if (tx) |tp| tp[i] else core.token.idle;
+        if (m.tx_len < m.tx_log.len) {
+            m.tx_log[m.tx_len] = out_b;
+            m.tx_len += 1;
+        }
+        const in_b: u8 = if (m.rx_pos < m.rx_script.len) blk: {
+            const b = m.rx_script[m.rx_pos];
+            m.rx_pos += 1;
+            break :blk b;
+        } else core.token.idle;
+        if (rx) |rp| rp[i] = in_b;
+        m.bytes_clocked += 1;
+    }
+    return core.err.ok;
+}
+
+test "priv_sdmmc_spi_xfer_one handles normal, null-rx, and transport error" {
+    const testing = std.testing;
+    var m = MockSpi{ .rx_script = &.{0x5A} };
+    m.bind();
+
+    var rx: u8 = 0;
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_xfer_one(0xA5, @ptrCast(&rx)));
+    try testing.expectEqual(@as(u8, 0x5A), rx);
+    try testing.expectEqual(@as(usize, 1), m.tx_len);
+    try testing.expectEqual(@as(u8, 0xA5), m.tx_log[0]);
+
+    m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_xfer_one(0x00, null));
+    try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
+
+    m = MockSpi{ .fail_xfer_after = 0 };
+    m.bind();
+    rx = 0xEE;
+    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_xfer_one(0x01, @ptrCast(&rx)));
+    try testing.expectEqual(@as(u8, 0xEE), rx);
+}
+
+test "priv_sdmmc_spi_send_idle and cs_assert/cs_release clock expected bytes" {
+    const testing = std.testing;
+    var m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_idle(10));
+    try testing.expectEqual(@as(u32, 10), m.bytes_clocked);
+    for (m.tx_log[0..10]) |byte| try testing.expectEqual(core.token.idle, byte);
+
+    m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_idle(0));
+    try testing.expectEqual(@as(u32, 0), m.xfer_calls);
+
+    m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_cs_assert());
+    try testing.expectEqual(@as(usize, 1), m.cs_len);
+    try testing.expect(m.cs_log[0]);
+    try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
+
+    m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_cs_release());
+    try testing.expectEqual(@as(usize, 1), m.cs_len);
+    try testing.expect(!m.cs_log[0]);
+    try testing.expectEqual(@as(u32, 1), m.bytes_clocked);
+
+    m = MockSpi{ .fail_cs_on_call = 1 };
+    m.bind();
+    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_cs_assert());
+    try testing.expectEqual(@as(u32, 0), m.bytes_clocked);
+}
+
+test "priv_sdmmc_spi command framing, acmd prefix, and stop stuff-byte discard" {
+    const testing = std.testing;
+    const idle = core.token.idle;
+
+    var m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0xFF, 0x01 } };
+    m.bind();
+    var r1: u8 = 0;
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_command(0x40, 0, @ptrCast(&r1)));
+    try testing.expectEqual(@as(u8, 0x01), r1);
+    try testing.expectEqual(@as(u8, 0x40), m.tx_log[0]);
+    try testing.expectEqual(@as(u8, 0x95), m.tx_log[5]);
+
+    m = MockSpi{};
+    m.bind();
+    try testing.expectEqual(core.err.hw_timeout, priv_sdmmc_spi_send_command(0x51, 0, @ptrCast(&r1)));
+    try testing.expectEqual(@as(u32, 6 + 16), m.bytes_clocked);
+
+    m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0x00 } };
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_command(0x50, 0, null));
+
+    m = MockSpi{ .rx_script = &.{
+        idle, idle, idle, idle, idle, idle, 0x01,
+        idle, idle, idle, idle, idle, idle, 0x00,
+    } };
+    m.bind();
+    r1 = 0xFF;
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_acmd(0x69, 0x4000_0000, @ptrCast(&r1)));
+    try testing.expectEqual(@as(u8, 0x00), r1);
+    try testing.expectEqual(@as(u8, 0x77), m.tx_log[0]);
+    try testing.expectEqual(@as(u8, 0x69), m.tx_log[7]);
+
+    m = MockSpi{ .rx_script = &.{ idle, idle, idle, idle, idle, idle, 0x7F, 0x00 } };
+    m.bind();
+    r1 = 0xFF;
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_send_stop_transmission(@ptrCast(&r1)));
+    try testing.expectEqual(@as(u8, 0x00), r1);
+    try testing.expectEqual(@as(u8, 0x4C), m.tx_log[0]);
+}
+
+test "priv_sdmmc_spi_wait_data_token and busy waits honor bounds and tokens" {
+    const testing = std.testing;
+    const idle = core.token.idle;
+
+    var m = MockSpi{ .rx_script = &.{ idle, idle, 0xFE } };
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_wait_data_token());
+    try testing.expectEqual(@as(u32, 3), m.bytes_clocked);
+
+    m = MockSpi{ .rx_script = &.{0xFC}, .fail_xfer_after = 4 };
+    m.bind();
+    try testing.expectEqual(MockSpi.err_transport, priv_sdmmc_spi_wait_data_token());
+
+    m = MockSpi{ .rx_script = &.{ 0x00, 0x00, 0x00 } };
+    m.bind();
+    try testing.expectEqual(core.err.hw_timeout, priv_sdmmc_spi_wait_not_busy_bounded(2));
+    try testing.expectEqual(@as(u32, 2), m.bytes_clocked);
+
+    m = MockSpi{ .rx_script = &.{ 0x00, 0x00, idle } };
+    m.bind();
+    try testing.expectEqual(core.err.ok, priv_sdmmc_spi_wait_not_busy());
+    try testing.expectEqual(@as(u32, 3), m.bytes_clocked);
 }

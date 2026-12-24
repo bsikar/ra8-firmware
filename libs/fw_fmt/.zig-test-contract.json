@@ -5,7 +5,8 @@
     "tests/convert_test.zig",
     "tests/verify_plan_test.zig",
     "tests/verify_test.zig",
-    "tests/abi_test.zig"
+    "tests/abi_test.zig",
+    "src/internal/verify_plan.zig"
   ],
   "covered_sources": [
     "src/internal/types.zig",

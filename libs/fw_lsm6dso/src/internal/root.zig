@@ -131,3 +131,21 @@ pub fn wordsToRead(live: u32, max_words: u32) u32 {
 pub fn fifoTotalBytes(n_words: u32) u32 {
     return n_words * fifo_bytes_word;
 }
+
+test "CTRL bitfields, little-endian XYZ unpacking, temperature, and FIFO depth math" {
+    try std.testing.expectEqual(@as(u8, 0x02), gyroFsBits(g_fs_125dps));
+    try std.testing.expectEqual(@as(u8, 0x00), gyroFsBits(g_fs_250dps));
+    try std.testing.expectEqual(@as(u8, 0x0C), gyroFsBits(g_fs_cap));
+    try std.testing.expectEqual(@as(u8, 0xA4), odrMerge(0x04, odrBits(0x0A)));
+
+    const xyz = unpackXyz(&.{ 0x01, 0x00, 0xFF, 0xFF, 0x00, 0x80 });
+    try std.testing.expectEqual(@as(i16, 1), xyz.x);
+    try std.testing.expectEqual(@as(i16, -1), xyz.y);
+    try std.testing.expectEqual(@as(i16, -32768), xyz.z);
+
+    try std.testing.expectEqual(@as(i32, 2500), tempCentiC(0));
+    try std.testing.expectEqual(@as(i32, 2600), tempCentiC(256));
+    try std.testing.expectEqual(@as(u32, 0x3FF), fifoDepth(0xFF, 0xFF));
+    try std.testing.expectEqual(@as(u32, 4), wordsToRead(12, 4));
+    try std.testing.expectEqual(@as(u32, 28), fifoTotalBytes(4));
+}

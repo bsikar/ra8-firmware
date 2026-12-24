@@ -118,6 +118,8 @@ pub fn build(b: *std.Build) void {
         .target = target,
         .optimize = optimize,
     });
+    const inline_tests = b.addTest(.{ .root_module = ttf_under_test });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
 
     const Suite = struct {
         root: []const u8,

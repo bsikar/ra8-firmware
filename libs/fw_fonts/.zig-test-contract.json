@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "tests/fonts_test.zig"
+    "tests/fonts_test.zig",
+    "src/fonts.zig"
   ],
   "covered_sources": [
     "literata_latin1.zig",

@@ -562,3 +562,35 @@ comptime {
     std.debug.assert(@offsetOf(TransactionState, "stage") == 512);
     std.debug.assert(@offsetOf(TransactionState, "file_state") == 1024);
 }
+
+test "capabilities sets exFAT vs FAT limits and removable flag accurately" {
+    const fat_caps = capabilities(false, false, 64, 8, 4);
+    try std.testing.expectEqual(fs_fat_max_file_bytes, fat_caps.max_file_bytes);
+    try std.testing.expectEqual(fat_name_max_bytes, fat_caps.name_max_bytes);
+    try std.testing.expectEqual(@as(u64, 0), fat_caps.flags & cap_removable_media);
+
+    const exfat_caps = capabilities(true, true, 128, 8, 8);
+    try std.testing.expectEqual(std.math.maxInt(u64), exfat_caps.max_file_bytes);
+    try std.testing.expectEqual(exfat_name_max_bytes, exfat_caps.name_max_bytes);
+    try std.testing.expect((exfat_caps.flags & cap_removable_media) != 0);
+}
+
+test "ListState enforces max_entries budget and stops on callback halt" {
+    const Cb = struct {
+        fn onEntry(ctx: ?*anyopaque, _: *const Dirent, keep_going: *bool) callconv(.c) Err {
+            const seen: *u32 = @ptrCast(@alignCast(ctx.?));
+            seen.* += 1;
+            if (seen.* >= 2) keep_going.* = false;
+            return ok;
+        }
+    };
+    var seen: u32 = 0;
+    var st = ListState{ .callback = Cb.onEntry, .callback_ctx = &seen, .max_entries = 10 };
+    st.entry("a.txt", 0, 1);
+    st.entry("b.txt", fs_attr_directory, 0);
+    st.entry("c.txt", 0, 3);
+    try std.testing.expect(st.stopped);
+    try std.testing.expectEqual(@as(u32, 2), seen);
+    try std.testing.expectEqual(@as(u32, 2), st.count);
+    try std.testing.expectEqual(ok, st.callback_error);
+}

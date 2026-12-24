@@ -39,204 +39,6 @@ test "crc7 and crc16 are reachable through the C ABI" {
     try testing.expectEqual(@as(u16, 0), abi.ra8_sdmmc_spi_crc16(null, 5));
 }
 
-test "xfer_one clocks one byte and publishes the response" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{0x5A};
-    bind(&card);
-
-    var rx: u8 = 0;
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_xfer_one(0xA5, @ptrCast(&rx)));
-    try testing.expectEqual(@as(u8, 0x5A), rx);
-    try testing.expectEqual(@as(usize, 1), card.tx_log.items.len);
-    try testing.expectEqual(@as(u8, 0xA5), card.tx_log.items[0]);
-}
-
-test "xfer_one accepts a null receive pointer and discards the byte" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_xfer_one(0x00, null));
-    try testing.expectEqual(@as(u32, 1), card.bytes_clocked);
-}
-
-test "xfer_one propagates the transport's own error unchanged" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.fail_xfer_after = 0;
-    bind(&card);
-    var rx: u8 = 0xEE;
-    try testing.expectEqual(err_transport, abi.priv_sdmmc_spi_xfer_one(0x01, @ptrCast(&rx)));
-    // A failed exchange must not publish a byte.
-    try testing.expectEqual(@as(u8, 0xEE), rx);
-}
-
-test "send_idle clocks exactly n idle bytes" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_idle(10));
-    try testing.expectEqual(@as(u32, 10), card.bytes_clocked);
-    for (card.tx_log.items) |byte| try testing.expectEqual(idle, byte);
-}
-
-test "send_idle with a zero count touches the bus not at all" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_idle(0));
-    try testing.expectEqual(@as(u32, 0), card.xfer_calls);
-}
-
-test "cs_assert drives CS low then clocks one byte so CIPO is sampled" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_cs_assert());
-    try testing.expectEqual(@as(usize, 1), card.cs_log.items.len);
-    try testing.expect(card.cs_log.items[0]);
-    try testing.expectEqual(@as(u32, 1), card.bytes_clocked);
-}
-
-test "cs_release drives CS high then clocks one trailing byte" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_cs_release());
-    try testing.expectEqual(@as(usize, 1), card.cs_log.items.len);
-    try testing.expect(!card.cs_log.items[0]);
-    try testing.expectEqual(@as(u32, 1), card.bytes_clocked);
-}
-
-test "a failing cs callback aborts before any byte is clocked" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.fail_cs_on_call = 1;
-    bind(&card);
-    try testing.expectEqual(err_transport, abi.priv_sdmmc_spi_cs_assert());
-    try testing.expectEqual(@as(u32, 0), card.bytes_clocked);
-}
-
-test "send_command writes the six-byte frame then captures R1" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    // Six bytes of frame echo, then one non-R1 byte, then the R1.
-    card.rx_script = &[_]u8{ idle, idle, idle, idle, idle, idle, 0xFF, 0x01 };
-    bind(&card);
-
-    var r1: u8 = 0;
-    try testing.expectEqual(
-        err_ok,
-        abi.priv_sdmmc_spi_send_command(0x40, 0, @ptrCast(&r1)),
-    );
-    try testing.expectEqual(@as(u8, 0x01), r1);
-    try testing.expectEqual(@as(u8, 0x40), card.tx_log.items[0]);
-    try testing.expectEqual(@as(u8, 0x95), card.tx_log.items[5]);
-}
-
-test "send_command times out after the bounded R1 window" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    bind(&card); // the card never drops the sentinel bit
-    var r1: u8 = 0;
-    try testing.expectEqual(
-        err_hw_timeout,
-        abi.priv_sdmmc_spi_send_command(0x51, 0, @ptrCast(&r1)),
-    );
-    // Six frame bytes plus exactly the R1 budget.
-    try testing.expectEqual(@as(u32, 6 + 16), card.bytes_clocked);
-}
-
-test "send_command accepts a null R1 destination" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{ idle, idle, idle, idle, idle, idle, 0x00 };
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_command(0x50, 0, null));
-}
-
-test "send_acmd prefixes CMD55 and returns the application command's R1" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{
-        idle, idle, idle, idle, idle, idle, 0x01, // CMD55 R1
-        idle, idle, idle, idle, idle, idle, 0x00, // ACMD41 R1
-    };
-    bind(&card);
-
-    var r1: u8 = 0xFF;
-    try testing.expectEqual(
-        err_ok,
-        abi.priv_sdmmc_spi_send_acmd(0x69, 0x4000_0000, @ptrCast(&r1)),
-    );
-    try testing.expectEqual(@as(u8, 0x00), r1);
-    try testing.expectEqual(@as(u8, 0x77), card.tx_log.items[0]);
-    try testing.expectEqual(@as(u8, 0x69), card.tx_log.items[7]);
-}
-
-test "send_stop_transmission discards the stuff byte before polling R1" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    // Frame, then one stuff byte that would read as a valid R1, then the real R1.
-    card.rx_script = &[_]u8{ idle, idle, idle, idle, idle, idle, 0x7F, 0x00 };
-    bind(&card);
-
-    var r1: u8 = 0xFF;
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_stop_transmission(@ptrCast(&r1)));
-    try testing.expectEqual(@as(u8, 0x00), r1);
-    try testing.expectEqual(@as(u8, 0x4C), card.tx_log.items[0]);
-}
-
-test "wait_data_token stops on the single-block start token" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{ idle, idle, 0xFE };
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_wait_data_token());
-    try testing.expectEqual(@as(u32, 3), card.bytes_clocked);
-}
-
-test "wait_data_token does not accept the multi-block start token" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{0xFC};
-    card.fail_xfer_after = 4;
-    bind(&card);
-    try testing.expectEqual(err_transport, abi.priv_sdmmc_spi_wait_data_token());
-}
-
-test "wait_not_busy_bounded honours its own budget" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{ 0x00, 0x00, 0x00 };
-    bind(&card);
-    try testing.expectEqual(err_hw_timeout, abi.priv_sdmmc_spi_wait_not_busy_bounded(2));
-    try testing.expectEqual(@as(u32, 2), card.bytes_clocked);
-}
-
-test "wait_not_busy returns as soon as the card releases the bus" {
-    var card = Card.init(testing.allocator);
-    defer card.deinit();
-    card.rx_script = &[_]u8{ 0x00, 0x00, idle };
-    bind(&card);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_wait_not_busy());
-    try testing.expectEqual(@as(u32, 3), card.bytes_clocked);
-}
-
-test "validate_transport keeps the C's null_ptr before invalid_arg order" {
-    try testing.expectEqual(err_null_ptr, abi.priv_sdmmc_spi_validate_transport(null));
-
-    var t = abi.Transport{
-        .set_clock = cardSetClock,
-        .cs = cardCs,
-        .xfer = cardXfer,
-        .ctx = null,
-    };
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_validate_transport(&t));
-    t.xfer = null;
-    try testing.expectEqual(err_invalid_arg, abi.priv_sdmmc_spi_validate_transport(&t));
-}
-
 test "run_init_sequence identifies an SDHC card and publishes its capacity" {
     var card = Card.init(testing.allocator);
     defer card.deinit();
@@ -403,16 +205,17 @@ test "the R3/R7 tail falls back to byte-at-a-time when the bulk read fails" {
 test "the state object survives a rebind with a fresh transport" {
     var first = Card.init(testing.allocator);
     defer first.deinit();
-    bind(&first);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_idle(3));
-    try testing.expectEqual(@as(u32, 3), first.bytes_clocked);
+    bindResponder(&first);
+    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    const first_bytes = first.bytes_clocked;
+    try testing.expect(first_bytes > 0);
 
     var second = Card.init(testing.allocator);
     defer second.deinit();
-    bind(&second);
-    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_send_idle(2));
-    try testing.expectEqual(@as(u32, 2), second.bytes_clocked);
-    try testing.expectEqual(@as(u32, 3), first.bytes_clocked);
+    bindResponder(&second);
+    try testing.expectEqual(err_ok, abi.priv_sdmmc_spi_run_init_sequence());
+    try testing.expect(second.bytes_clocked > 0);
+    try testing.expectEqual(first_bytes, first.bytes_clocked);
 }
 
 test "only CMD9 and CMD16 failures log, and they log under the SDSPI tag" {

@@ -87,26 +87,6 @@ test "every entry point refuses before init" {
     try std.testing.expectEqual(impl.err.not_initialized, abi.fw_gfx_circle(0, 0, 1, 0, cBool(false)));
 }
 
-test "the promoted packer is the exported one" {
-    try std.testing.expectEqual(@as(u16, 0xFFFF), abi.priv_gfx_text_pack_565(0x00FF_FFFF));
-    try std.testing.expectEqual(@as(u16, 0), abi.priv_gfx_text_pack_565(0xFF00_0000));
-}
-
-test "the promoted plotter writes inside the clip and nowhere else" {
-    var s = Surface{};
-    s.bind(16, 8, impl.format.rgb565);
-    try std.testing.expectEqual(impl.err.ok, abi.fw_gfx_set_clip(4, 2, 4, 2));
-
-    abi.priv_gfx_text_plot(4, 2, 0x00FF_FFFF);
-    abi.priv_gfx_text_plot(3, 2, 0x00FF_FFFF);
-    abi.priv_gfx_text_plot(4, 1, 0x00FF_FFFF);
-    abi.priv_gfx_text_plot(8, 2, 0x00FF_FFFF);
-    abi.priv_gfx_text_plot(4, 4, 0x00FF_FFFF);
-
-    try std.testing.expectEqual(@as(usize, 1), s.nonZeroCount());
-    try std.testing.expect(s.at(4, 2) != 0);
-}
-
 test "clear fills the surface on the RGB565 fast path" {
     var s = Surface{};
     s.bind(16, 8, impl.format.rgb565);

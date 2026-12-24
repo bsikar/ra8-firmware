@@ -45,7 +45,7 @@ pub const CheckCtx = extern struct {
 /// Record one consistency finding into the report. The first finding is
 /// stamped into `first_fault`; later findings only raise the total, so the
 /// report always names the earliest thing the scan tripped on.
-pub fn priv_check_fault(ctx: *CheckCtx, kind: u8, cluster: u32, lba: u64, entry_off: u32) callconv(.c) void {
+fn priv_check_fault(ctx: *CheckCtx, kind: u8, cluster: u32, lba: u64, entry_off: u32) callconv(.c) void {
     const rep = ctx.rep.?;
     if (rep.faults_total == 0) {
         rep.first_fault.kind = @intCast(kind);
@@ -59,7 +59,7 @@ pub fn priv_check_fault(ctx: *CheckCtx, kind: u8, cluster: u32, lba: u64, entry_
 /// True when `cluster` is a real data cluster of the volume under check:
 /// the addressable range is `[k_cluster_first_data, k_cluster_first_data +
 /// clusters_total)`.
-pub fn priv_check_in_range(ctx: *const CheckCtx, cluster: u32) callconv(.c) u8 {
+fn priv_check_in_range(ctx: *const CheckCtx, cluster: u32) callconv(.c) u8 {
     if (cluster < first_data) return 0;
     return @intFromBool((cluster - first_data) < ctx.rep.?.clusters_total);
 }
@@ -68,7 +68,7 @@ pub fn priv_check_in_range(ctx: *const CheckCtx, cluster: u32) callconv(.c) u8 {
 /// per data cluster, LSB first, bit index `cluster - k_cluster_first_data`).
 /// Returns whether the bit was already set: a second chain reaching the same
 /// cluster is a cross-link, and the caller stops its walk.
-pub fn priv_check_mark(ctx: *CheckCtx, cluster: u32) callconv(.c) u8 {
+fn priv_check_mark(ctx: *CheckCtx, cluster: u32) callconv(.c) u8 {
     const idx = cluster - first_data;
     const byte = idx >> byte_shift;
     const mask = @as(u8, 1) << @as(u3, @truncate(idx & bit_mask));
@@ -81,7 +81,7 @@ pub fn priv_check_mark(ctx: *CheckCtx, cluster: u32) callconv(.c) u8 {
 /// fault. Returns whether the caller must stop walking. A cluster out of
 /// range records `oor_kind` (bumping `entries_bad` when that kind is
 /// `bad_dir_entry`); an already-visited cluster records a cross-link.
-pub fn priv_check_visit(ctx: *CheckCtx, cluster: u32, oor_kind: u8) callconv(.c) u8 {
+fn priv_check_visit(ctx: *CheckCtx, cluster: u32, oor_kind: u8) callconv(.c) u8 {
     if (priv_check_in_range(ctx, cluster) == 0) {
         if (oor_kind == bad_dir_entry) {
             ctx.rep.?.entries_bad += 1;
@@ -98,7 +98,7 @@ pub fn priv_check_visit(ctx: *CheckCtx, cluster: u32, oor_kind: u8) callconv(.c)
 }
 
 /// Zero the scratch visited-bitmap over its valid bit range.
-pub fn priv_check_zero_bitmap(ctx: *CheckCtx) callconv(.c) void {
+fn priv_check_zero_bitmap(ctx: *CheckCtx) callconv(.c) void {
     const nbytes: usize = @intCast((@as(u64, ctx.bitmap_bits) + bit_mask) >> byte_shift);
     var i: usize = 0;
     while (i < nbytes) : (i += 1) {
@@ -940,4 +940,87 @@ pub export fn ra8_fs_check(handle: ?*c.ra8_fs_mount_t, bitmap: ?[*]u8, bitmap_by
     const err = internal_check_locked(handle, bitmap, bitmap_bytes, report);
     fs_lock.priv_lock_release();
     return err;
+}
+
+const TestCheckCtx = struct {
+    rep: c.ra8_fs_check_report_t,
+    bmp: [16]u8,
+    ctx: CheckCtx,
+};
+
+fn initTestCheckCtx(t: *TestCheckCtx, total: u32, bitmap_bits: u32) void {
+    t.rep = std.mem.zeroes(c.ra8_fs_check_report_t);
+    t.bmp = @splat(0);
+    t.ctx = std.mem.zeroes(CheckCtx);
+    t.ctx.rep = &t.rep;
+    t.ctx.bitmap = &t.bmp;
+    t.ctx.bitmap_bits = bitmap_bits;
+    t.rep.clusters_total = total;
+}
+
+test "the recorder stamps the first finding and counts every finding" {
+    var t: TestCheckCtx = undefined;
+    initTestCheckCtx(&t, 4, 0);
+    priv_check_fault(&t.ctx, bad_fat_value, 7, 9, 3);
+    try std.testing.expectEqual(bad_fat_value, @as(u8, @intCast(t.rep.first_fault.kind)));
+    try std.testing.expectEqual(@as(u32, 7), t.rep.first_fault.cluster);
+    try std.testing.expectEqual(@as(u64, 9), t.rep.first_fault.lba);
+    try std.testing.expectEqual(@as(u32, 3), t.rep.first_fault.entry_off);
+    priv_check_fault(&t.ctx, crosslink, 2, 0, 0);
+    try std.testing.expectEqual(bad_fat_value, @as(u8, @intCast(t.rep.first_fault.kind)));
+    try std.testing.expectEqual(@as(u32, 2), t.rep.faults_total);
+}
+
+test "in range brackets the data region [2, 2 + clusters_total)" {
+    var t: TestCheckCtx = undefined;
+    initTestCheckCtx(&t, 4, 0);
+    try std.testing.expectEqual(@as(u8, 0), priv_check_in_range(&t.ctx, 1));
+    try std.testing.expectEqual(@as(u8, 1), priv_check_in_range(&t.ctx, 2));
+    try std.testing.expectEqual(@as(u8, 1), priv_check_in_range(&t.ctx, 5));
+    try std.testing.expectEqual(@as(u8, 0), priv_check_in_range(&t.ctx, 6));
+}
+
+test "mark sets one bit per cluster and reports a revisit" {
+    var t: TestCheckCtx = undefined;
+    initTestCheckCtx(&t, 64, 64);
+    try std.testing.expectEqual(@as(u8, 0), priv_check_mark(&t.ctx, 2));
+    try std.testing.expectEqual(@as(u8, 1), t.bmp[0] & 1);
+    try std.testing.expectEqual(@as(u8, 0), priv_check_mark(&t.ctx, 10));
+    try std.testing.expectEqual(@as(u8, 1), t.bmp[1] & 1);
+    try std.testing.expectEqual(@as(u8, 1), priv_check_mark(&t.ctx, 2));
+    try std.testing.expectEqual(@as(u8, 0), priv_check_mark(&t.ctx, 3));
+    try std.testing.expectEqual(@as(u8, 3), t.bmp[0]);
+}
+
+test "visit stops on an out-of-range cluster and on a cross-link" {
+    var t: TestCheckCtx = undefined;
+    initTestCheckCtx(&t, 4, 8);
+    try std.testing.expectEqual(@as(u8, 1), priv_check_visit(&t.ctx, 99, bad_dir_entry));
+    try std.testing.expectEqual(@as(u32, 1), t.rep.entries_bad);
+    try std.testing.expectEqual(@as(u32, 1), t.rep.faults_total);
+    try std.testing.expectEqual(bad_dir_entry, @as(u8, @intCast(t.rep.first_fault.kind)));
+    try std.testing.expectEqual(@as(u8, 0), priv_check_visit(&t.ctx, 2, bad_dir_entry));
+    try std.testing.expectEqual(@as(u8, 1), t.bmp[0] & 1);
+    try std.testing.expectEqual(@as(u8, 1), priv_check_visit(&t.ctx, 2, bad_dir_entry));
+    try std.testing.expectEqual(@as(u32, 1), t.rep.chains_crosslinked);
+    try std.testing.expectEqual(bad_dir_entry, @as(u8, @intCast(t.rep.first_fault.kind)));
+    try std.testing.expectEqual(@as(u32, 2), t.rep.faults_total);
+}
+
+test "zero bitmap clears exactly the valid range's bytes" {
+    var t: TestCheckCtx = undefined;
+    initTestCheckCtx(&t, 33, 33);
+    t.bmp[0] = 0xAA;
+    t.bmp[1] = 0xAA;
+    t.bmp[2] = 0xAA;
+    t.bmp[3] = 0xAA;
+    t.bmp[4] = 0xAA;
+    t.bmp[5] = 0xAA;
+    priv_check_zero_bitmap(&t.ctx);
+    try std.testing.expectEqual(@as(u8, 0), t.bmp[0]);
+    try std.testing.expectEqual(@as(u8, 0), t.bmp[1]);
+    try std.testing.expectEqual(@as(u8, 0), t.bmp[2]);
+    try std.testing.expectEqual(@as(u8, 0), t.bmp[3]);
+    try std.testing.expectEqual(@as(u8, 0), t.bmp[4]);
+    try std.testing.expectEqual(@as(u8, 0xAA), t.bmp[5]);
 }

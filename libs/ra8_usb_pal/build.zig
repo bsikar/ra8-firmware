@@ -108,6 +108,33 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig ra8_usb_pal tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    const inline_stubs_wf = b.addWriteFiles();
+    const inline_stubs_src = inline_stubs_wf.add("usb_pal_inline_stubs.zig",
+        \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        \\pub export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
+        \\pub export fn ra8_log_emit_info(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        \\pub export fn ra8_usb_device_init(_: u8) callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_usb_device_deinit(_: u8) callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_usb_device_attach(_: u8, _: bool) callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_usb_attach_handler(_: u8, _: ?*const anyopaque, _: ?*anyopaque) callconv(.c) u16 { return 0; }
+        \\
+    );
+    const usb_pal_inline_mod = b.createModule(.{
+        .imports = pal_imports,
+        .root_source_file = b.path("src/usb_pal.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const usb_pal_inline_tests = b.addTest(.{ .root_module = usb_pal_inline_mod });
+    usb_pal_inline_tests.root_module.addObject(b.addObject(.{
+        .name = "usb_pal_inline_stubs",
+        .root_module = b.createModule(.{
+            .root_source_file = inline_stubs_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    }));
+    test_step.dependOn(&b.addRunArtifact(usb_pal_inline_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(desc_abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(compose_abi_tests).step);

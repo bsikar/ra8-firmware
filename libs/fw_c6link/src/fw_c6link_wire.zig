@@ -160,13 +160,13 @@ pub export fn priv_c6link_rpc_answers(
 ///
 /// Returns `cap` when no terminator was found inside the buffer, which the
 /// caller refuses on length rather than reading further.
-pub fn priv_c6link_sta_len(text: ?[*]const u8, cap: u8) callconv(.c) u8 {
+fn priv_c6link_sta_len(text: ?[*]const u8, cap: u8) callconv(.c) u8 {
     const buf = text orelse return 0;
     return sta_cfg.length(buf[0..cap]);
 }
 
 /// `priv_c6link_sta_credentials_valid`: are these one joinable network's lengths?
-pub fn priv_c6link_sta_credentials_valid(ssid_len: u8, pass_len: u8) callconv(.c) bool {
+fn priv_c6link_sta_credentials_valid(ssid_len: u8, pass_len: u8) callconv(.c) bool {
     sta_cfg.credentialsValid(ssid_len, pass_len) catch return false;
     return true;
 }
@@ -174,17 +174,17 @@ pub fn priv_c6link_sta_credentials_valid(ssid_len: u8, pass_len: u8) callconv(.c
 /// `priv_c6link_rx_route`: which consumer this frame's interface number belongs to.
 ///
 /// Returns the `rx_route.Route` ordinal, which `priv_c6link_route_t` mirrors.
-pub fn priv_c6link_rx_route(if_type: u8) callconv(.c) u8 {
+fn priv_c6link_rx_route(if_type: u8) callconv(.c) u8 {
     return @backingInt(rx_route.routeFor(if_type));
 }
 
 /// `priv_c6link_field_take`: octets of a text field that fit a `cap`-octet destination.
-pub fn priv_c6link_field_take(src_len: usize, cap: u8) callconv(.c) usize {
+fn priv_c6link_field_take(src_len: usize, cap: u8) callconv(.c) usize {
     return field_copy.strTake(src_len, cap);
 }
 
 /// `priv_c6link_field_is_mac`: does this field carry exactly one hardware address?
-pub fn priv_c6link_field_is_mac(src_len: usize) callconv(.c) bool {
+fn priv_c6link_field_is_mac(src_len: usize) callconv(.c) bool {
     return field_copy.macAcceptable(src_len);
 }
 
@@ -192,7 +192,7 @@ pub fn priv_c6link_field_is_mac(src_len: usize) callconv(.c) bool {
 ///
 /// Returns `k_ra8_ok`, `k_ra8_err_not_initialized`, `k_ra8_err_invalid_size`
 /// or `k_ra8_err_busy`, so the caller returns the verdict as it stands.
-pub fn priv_c6link_tx_admit(open: bool, len: u16, tx_len: u16) callconv(.c) u16 {
+fn priv_c6link_tx_admit(open: bool, len: u16, tx_len: u16) callconv(.c) u16 {
     tx_admit.admit(open, len, tx_len) catch |e| {
         return switch (e) {
             error.NotInitialized => Err.not_initialized,
@@ -207,7 +207,7 @@ pub fn priv_c6link_tx_admit(open: bool, len: u16, tx_len: u16) callconv(.c) u16 
 ///
 /// Writes the validated set into @p out, which the caller copies field by
 /// field into the generated `WifiInitConfig`.
-pub fn priv_c6link_wifi_init_cfg(out: ?*wifi_init.Cfg) callconv(.c) void {
+fn priv_c6link_wifi_init_cfg(out: ?*wifi_init.Cfg) callconv(.c) void {
     const dst = out orelse return;
     dst.* = wifi_init.cfg();
 }
@@ -217,7 +217,7 @@ pub fn priv_c6link_wifi_init_cfg(out: ?*wifi_init.Cfg) callconv(.c) void {
 /// Writes the `RPC_ID__Resp_*` that answers @p req_id into @p out and returns
 /// true. Returns false, leaving @p out at zero, when @p req_id is not one of
 /// the requests whose body is empty.
-pub fn priv_c6link_bare_resp(req_id: u32, out: ?*u32) callconv(.c) bool {
+fn priv_c6link_bare_resp(req_id: u32, out: ?*u32) callconv(.c) bool {
     const dst = out orelse return false;
     dst.* = 0;
     const resp = bare_rpc.respFor(req_id) orelse return false;
@@ -230,12 +230,52 @@ pub fn priv_c6link_bare_resp(req_id: u32, out: ?*u32) callconv(.c) bool {
 /// Writes the interface index, scan method, sort order, auth threshold and
 /// PMF capability into @p out, which the caller copies into the generated
 /// `WifiStaConfig`.
-pub fn priv_c6link_sta_policy(out: ?*sta_policy.Policy) callconv(.c) void {
+fn priv_c6link_sta_policy(out: ?*sta_policy.Policy) callconv(.c) void {
     const dst = out orelse return;
     dst.* = sta_policy.policy();
 }
 
 /// `priv_c6link_sta_bssid_len`: octets of BSSID this join puts on the wire.
-pub fn priv_c6link_sta_bssid_len(pinned: bool) callconv(.c) usize {
+fn priv_c6link_sta_bssid_len(pinned: bool) callconv(.c) usize {
     return sta_policy.bssidLen(pinned);
+}
+
+test "priv_c6link_sta_len and credential validation enforce bounds" {
+    try std.testing.expectEqual(@as(u8, 0), priv_c6link_sta_len(null, 32));
+    const ssid = "ra8-net\x00extra";
+    try std.testing.expectEqual(@as(u8, 7), priv_c6link_sta_len(ssid.ptr, 12));
+    try std.testing.expectEqual(@as(u8, 4), priv_c6link_sta_len("abcd", 4));
+    try std.testing.expect(priv_c6link_sta_credentials_valid(7, 8));
+    try std.testing.expect(!priv_c6link_sta_credentials_valid(0, 8));
+}
+
+test "priv_c6link_rx_route, field helpers, and tx_admit map internal predicates" {
+    try std.testing.expectEqual(@backingInt(rx_route.routeFor(0)), priv_c6link_rx_route(0));
+    try std.testing.expectEqual(@as(usize, 5), priv_c6link_field_take(5, 16));
+    try std.testing.expectEqual(field_copy.strTake(32, 8), priv_c6link_field_take(32, 8));
+    try std.testing.expect(priv_c6link_field_is_mac(6));
+    try std.testing.expect(!priv_c6link_field_is_mac(5));
+    try std.testing.expectEqual(Err.not_initialized, priv_c6link_tx_admit(false, 64, 0));
+    try std.testing.expectEqual(Err.invalid_size, priv_c6link_tx_admit(true, 0, 0));
+    try std.testing.expectEqual(Err.busy, priv_c6link_tx_admit(true, 64, 64));
+    try std.testing.expectEqual(Err.ok, priv_c6link_tx_admit(true, 64, 0));
+}
+
+test "priv_c6link config, bare_resp, and sta_policy handle null and valid outputs" {
+    priv_c6link_wifi_init_cfg(null);
+    var cfg: wifi_init.Cfg = undefined;
+    priv_c6link_wifi_init_cfg(&cfg);
+    try std.testing.expectEqual(wifi_init.cfg(), cfg);
+
+    try std.testing.expect(!priv_c6link_bare_resp(0, null));
+    var resp: u32 = 0xDEAD_BEEF;
+    try std.testing.expect(!priv_c6link_bare_resp(0xFFFF_FFFF, &resp));
+    try std.testing.expectEqual(@as(u32, 0), resp);
+
+    priv_c6link_sta_policy(null);
+    var pol: sta_policy.Policy = undefined;
+    priv_c6link_sta_policy(&pol);
+    try std.testing.expectEqual(sta_policy.policy(), pol);
+    try std.testing.expectEqual(sta_policy.bssidLen(true), priv_c6link_sta_bssid_len(true));
+    try std.testing.expectEqual(sta_policy.bssidLen(false), priv_c6link_sta_bssid_len(false));
 }

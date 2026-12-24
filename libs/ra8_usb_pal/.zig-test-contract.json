@@ -4,7 +4,8 @@
     "tests/abi_test.zig",
     "tests/desc_abi_test.zig",
     "tests/compose_abi_test.zig",
-    "tests/device_open_abi_test.zig"
+    "tests/device_open_abi_test.zig",
+    "src/usb_pal.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",

@@ -93,6 +93,8 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig fw_c6link tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
+    const wire_inline_tests = b.addTest(.{ .root_module = abi_module });
+    test_step.dependOn(&b.addRunArtifact(wire_inline_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = c6proto_mod })).step);
     addHeaderAbiTest(b, test_step, target, optimize, headers, "src/fw_c6link_pump.zig", "tests/pump_abi_test.zig", "pump_abi");

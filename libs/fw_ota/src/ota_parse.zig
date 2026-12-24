@@ -29,11 +29,11 @@ fn refuseNull(message: [*:0]const u8) u16 {
 
 // The two promoted MC/DC predicates
 
-pub fn priv_ota_char_in_range(c: c_char, lo: c_char, hi: c_char) callconv(.c) u8 {
+fn priv_ota_char_in_range(c: c_char, lo: c_char, hi: c_char) callconv(.c) u8 {
     return @intFromBool(impl.charInRange(c, lo, hi));
 }
 
-pub fn priv_ota_download_state_invalid(
+fn priv_ota_download_state_invalid(
     state_idle_val: u32,
     state_downloading_val: u32,
     state: u32,
@@ -135,4 +135,14 @@ pub fn priv_ota_manifest_decode(
     if (bound_status != impl.err.ok) return bound_status;
 
     return decodeCrypto(json, out);
+}
+
+test "priv_ota_char_in_range and priv_ota_download_state_invalid preserve MC/DC semantics" {
+    try std.testing.expect(priv_ota_char_in_range('c', 'a', 'f') != 0);
+    try std.testing.expect(priv_ota_char_in_range('g', 'a', 'f') == 0);
+    try std.testing.expect(priv_ota_char_in_range('A', 'a', 'f') == 0);
+
+    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 0) == 0);
+    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 1) == 0);
+    try std.testing.expect(priv_ota_download_state_invalid(0, 1, 2) != 0);
 }

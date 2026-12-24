@@ -3,7 +3,8 @@
     "tests/unit_test.zig",
     "tests/golden_test.zig",
     "tests/fuzz_test.zig",
-    "tests/opentype_test.zig"
+    "tests/opentype_test.zig",
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/reader.zig",

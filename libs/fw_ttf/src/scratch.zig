@@ -167,3 +167,36 @@ pub const Scratch = struct {
         };
     }
 };
+
+test "Scratch allocates front and back without overlap, tracks high-water, and restores" {
+    var storage: [64]u8 align(8) = undefined;
+    var s = Scratch.init(&storage);
+
+    const a = try s.allocFront(u32, 4);
+    try std.testing.expectEqual(@as(usize, 4), a.len);
+    const back_mark = s.saveBack();
+    const b = try s.allocBack(u32, 4);
+    try std.testing.expectEqual(@as(usize, 4), b.len);
+    try std.testing.expect(@intFromPtr(a.ptr + a.len) <= @intFromPtr(b.ptr));
+    try std.testing.expect(s.high_water >= 32);
+
+    // Exhausting remaining gap fails cleanly without corrupting state.
+    try std.testing.expectError(error.ScratchExhausted, s.allocFront(u32, 16));
+    s.restoreBack(back_mark);
+    try std.testing.expectEqual(storage.len, s.back);
+    const high_before_reset = s.high_water;
+    s.reset();
+    try std.testing.expectEqual(@as(usize, 0), s.front);
+    try std.testing.expectEqual(storage.len, s.back);
+    try std.testing.expectEqual(high_before_reset, s.high_water);
+}
+
+test "Scratch.FrontList appends aligned items until scratch exhaustion" {
+    var storage: [24]u8 align(8) = undefined;
+    var s = Scratch.init(&storage);
+    var list = try Scratch.FrontList(u32).init(&s);
+    for (0..6) |i| try list.append(@intCast(i * 10));
+    try std.testing.expectError(error.ScratchExhausted, list.append(60));
+    try std.testing.expectEqual(@as(usize, 6), list.constItems().len);
+    try std.testing.expectEqual(@as(u32, 50), list.constItems()[5]);
+}

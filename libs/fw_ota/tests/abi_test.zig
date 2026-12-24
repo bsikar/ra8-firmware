@@ -178,16 +178,6 @@ test "an empty manifest URL is the last gate and answers invalid_arg silently" {
     try std.testing.expectEqual(@as(usize, 0), log_stub.calls());
 }
 
-test "the exported MC/DC predicates carry the C semantics across the membrane" {
-    try std.testing.expect(abi.priv_ota_char_in_range('c', 'a', 'f') != 0);
-    try std.testing.expect(abi.priv_ota_char_in_range('g', 'a', 'f') == 0);
-    try std.testing.expect(abi.priv_ota_char_in_range('A', 'a', 'f') == 0);
-
-    try std.testing.expect(abi.priv_ota_download_state_invalid(0, 1, 0) == 0);
-    try std.testing.expect(abi.priv_ota_download_state_invalid(0, 1, 1) == 0);
-    try std.testing.expect(abi.priv_ota_download_state_invalid(0, 1, 2) != 0);
-}
-
 test "priv_ota_json_u32 is reachable through the membrane" {
     var v: u32 = 0;
     try std.testing.expectEqual(ok, abi.priv_ota_json_u32("{\"size\": 65536}", "\"size\"", &v));

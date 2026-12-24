@@ -90,23 +90,23 @@ fn stride() usize {
 }
 
 /// `priv_gfx_text_pack_565`
-pub fn priv_gfx_text_pack_565(color: u32) callconv(.c) u16 {
+fn priv_gfx_text_pack_565(color: u32) callconv(.c) u16 {
     return impl.pack565(color);
 }
 
 /// `priv_gfx_bpp`
-pub fn priv_gfx_bpp(fmt: u8) callconv(.c) u8 {
+fn priv_gfx_bpp(fmt: u8) callconv(.c) u8 {
     return impl.bppOf(fmt);
 }
 
 /// `priv_gfx_format_ok`. Declared `bool` in the header, so the byte the C
 /// reads is 0 or 1; `bool` itself is not a boundary type this repo allows.
-pub fn priv_gfx_format_ok(fmt: u8) callconv(.c) u8 {
+fn priv_gfx_format_ok(fmt: u8) callconv(.c) u8 {
     return @intFromBool(impl.formatOk(fmt));
 }
 
 /// `priv_gfx_text_plot`
-pub fn priv_gfx_text_plot(x: i32, y: i32, color: u32) callconv(.c) void {
+fn priv_gfx_text_plot(x: i32, y: i32, color: u32) callconv(.c) void {
     if (!impl.plotInClip(x, y, clip())) return;
     const fb = g_gfx_text_state.fb orelse return;
     impl.putPixel(
@@ -967,4 +967,46 @@ pub export fn fw_gfx_blit_gray8_dither_tone(
         }
     }
     return impl.err.ok;
+}
+
+test "priv_gfx_text_pack_565, priv_gfx_bpp, and priv_gfx_format_ok match impl" {
+    try std.testing.expectEqual(@as(u16, 0xFFFF), priv_gfx_text_pack_565(0x00FF_FFFF));
+    try std.testing.expectEqual(@as(u16, 0), priv_gfx_text_pack_565(0xFF00_0000));
+    try std.testing.expectEqual(impl.bppOf(impl.format.rgb565), priv_gfx_bpp(impl.format.rgb565));
+    try std.testing.expectEqual(@as(u8, 1), priv_gfx_format_ok(impl.format.rgb565));
+    try std.testing.expectEqual(@as(u8, 0), priv_gfx_format_ok(0xFF));
+}
+
+test "priv_gfx_text_plot writes inside the clip and nowhere else" {
+    var fb: [16 * 8 * 2]u8 = @splat(0);
+    const saved = g_gfx_text_state;
+    defer g_gfx_text_state = saved;
+    g_gfx_text_state = .{
+        .fb = &fb,
+        .width = 16,
+        .height = 8,
+        .pitch = 16 * 2,
+        .format = impl.format.rgb565,
+        .bpp = 2,
+        .initialized = true,
+        .clip_x0 = 4,
+        .clip_y0 = 2,
+        .clip_x1 = 8,
+        .clip_y1 = 4,
+    };
+
+    priv_gfx_text_plot(4, 2, 0x00FF_FFFF);
+    priv_gfx_text_plot(3, 2, 0x00FF_FFFF);
+    priv_gfx_text_plot(4, 1, 0x00FF_FFFF);
+    priv_gfx_text_plot(8, 2, 0x00FF_FFFF);
+    priv_gfx_text_plot(4, 4, 0x00FF_FFFF);
+
+    var non_zero: usize = 0;
+    var i: usize = 0;
+    while (i < 16 * 8) : (i += 1) {
+        if (fb[i * 2] != 0 or fb[i * 2 + 1] != 0) non_zero += 1;
+    }
+    try std.testing.expectEqual(@as(usize, 1), non_zero);
+    const hit_off = (2 * 16 + 4) * 2;
+    try std.testing.expect(fb[hit_off] != 0 or fb[hit_off + 1] != 0);
 }

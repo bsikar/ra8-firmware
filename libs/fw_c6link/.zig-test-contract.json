@@ -23,7 +23,8 @@
     "tests/scan_abi_test.zig",
     "tests/sta_abi_test.zig",
     "tests/take_abi_test.zig",
-    "tests/wifi_abi_test.zig"
+    "tests/wifi_abi_test.zig",
+    "src/fw_c6link_wire.zig"
   ],
   "covered_sources": [
     "src/abi_err.zig",

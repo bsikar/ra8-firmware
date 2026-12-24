@@ -76,6 +76,33 @@ pub fn build(b: *std.Build) void {
     const run_driver_tests = b.addRunArtifact(driver_tests);
     const test_step = b.step("test", "Run Zig ra8_sdmmc_spi tests");
     test_step.dependOn(&run_internal_tests.step);
+    const inline_stubs_wf = b.addWriteFiles();
+    const inline_stubs_src = inline_stubs_wf.add("sdmmc_inline_stubs.zig",
+        \\pub export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        \\pub export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) callconv(.c) void {}
+        \\pub export fn ra8_pfs_route_peripheral() callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_sci_spi_set_clock() callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_sci_spi_xfer() callconv(.c) u16 { return 0; }
+        \\pub export fn ra8_pin_interface_default() callconv(.c) ?*const anyopaque { return null; }
+        \\pub export fn ra8_sci_spi_init() callconv(.c) u16 { return 0; }
+        \\
+    );
+    const sdmmc_inline_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .root_source_file = b.path("src/sdmmc_spi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const sdmmc_inline_tests = b.addTest(.{ .root_module = sdmmc_inline_mod });
+    sdmmc_inline_tests.root_module.addObject(b.addObject(.{
+        .name = "sdmmc_inline_stubs",
+        .root_module = b.createModule(.{
+            .root_source_file = inline_stubs_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    }));
+    test_step.dependOn(&b.addRunArtifact(sdmmc_inline_tests).step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_driver_tests.step);
 }

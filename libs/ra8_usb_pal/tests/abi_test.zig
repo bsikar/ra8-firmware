@@ -133,21 +133,6 @@ fn openBulkIn(ep: u8, max_packet: u16) !void {
     try std.testing.expectEqual(err_ok, abi.ra8_usb_pal_ep_open(ep, 1, 2, max_packet));
 }
 
-// Promoted predicates through the exported symbols
-
-test "priv should_dispatch_event: all three C MC/DC vectors" {
-    var sink: u8 = 0;
-    try std.testing.expect(abi.priv_usb_pal_should_dispatch_event(null, 0x0001, 0x0000) == 0);
-    try std.testing.expect(abi.priv_usb_pal_should_dispatch_event(&sink, 0x0001, 0x0000) != 0);
-    try std.testing.expect(abi.priv_usb_pal_should_dispatch_event(&sink, 0x0000, 0x0000) == 0);
-}
-
-test "priv ep_out_of_range: all three C MC/DC vectors" {
-    try std.testing.expect(abi.priv_usb_pal_ep_out_of_range(1, 10) == 0);
-    try std.testing.expect(abi.priv_usb_pal_ep_out_of_range(0, 10) != 0);
-    try std.testing.expect(abi.priv_usb_pal_ep_out_of_range(11, 10) != 0);
-}
-
 // init / deinit
 
 test "init rejects a speed that is neither FS nor HS" {

@@ -162,3 +162,33 @@ pub const Cursor = struct {
         return @as(f32, @floatFromInt(raw)) / 16384.0;
     }
 };
+
+test "tagU32 encodes big-endian SFNT fourcc tags" {
+    try std.testing.expectEqual(@as(u32, 0x68656164), tagU32("head"));
+    try std.testing.expectEqual(@as(u32, 0x636D6170), tagU32("cmap"));
+}
+
+test "Reader enforces bounds and decodes big-endian fields and F2Dot14" {
+    const bytes = [_]u8{ 0x12, 0x34, 0x80, 0x00, 0x40, 0x00, 0x00, 0x01 };
+    const r = Reader.init(&bytes);
+    try std.testing.expectEqual(@as(usize, 8), r.len());
+    try std.testing.expectEqual(@as(u16, 0x1234), try r.u16At(0));
+    try std.testing.expectEqual(@as(i16, -32768), try r.i16At(2));
+    try std.testing.expectApproxEqAbs(@as(f32, 1.0), try r.f2Dot14At(4), 1e-6);
+    try std.testing.expectEqual(@as(u32, 0x40000001), try r.u32At(4));
+    try std.testing.expectError(error.UnexpectedEof, r.u16At(7));
+    try std.testing.expectError(error.UnexpectedEof, r.sliceAt(std.math.maxInt(usize), 1));
+    try std.testing.expectError(error.UnexpectedEof, r.subReaderFrom(9));
+}
+
+test "Cursor advances sequentially and rejects overflow/EOF" {
+    const bytes = [_]u8{ 0xAB, 0x01, 0x02 };
+    var cur = Cursor.init(&bytes);
+    try std.testing.expectEqual(@as(usize, 3), cur.remaining());
+    try std.testing.expectEqual(@as(u8, 0xAB), try cur.readU8());
+    try cur.skip(1);
+    try std.testing.expectEqual(@as(u8, 0x02), try cur.readU8());
+    try std.testing.expectEqual(@as(usize, 0), cur.remaining());
+    try std.testing.expectError(error.UnexpectedEof, cur.readU8());
+    try std.testing.expectError(error.UnexpectedEof, cur.skip(std.math.maxInt(usize)));
+}

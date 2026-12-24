@@ -88,3 +88,20 @@ pub fn isSfntHeader(bytes: []const u8) bool {
         std.mem.eql(u8, &tag, "OTTO") or
         std.mem.eql(u8, &tag, "true");
 }
+
+test "isSfntHeader recognizes TrueType, OpenType, and Apple true tags" {
+    try std.testing.expect(isSfntHeader(&.{ 0x00, 0x01, 0x00, 0x00, 0x00 }));
+    try std.testing.expect(isSfntHeader("OTTO\x00"));
+    try std.testing.expect(isSfntHeader("true"));
+    try std.testing.expect(!isSfntHeader("OT"));
+    try std.testing.expect(!isSfntHeader("FAKE"));
+}
+
+test "spec and findByPath round-trip every catalog entry" {
+    for (all_fonts) |entry| {
+        try std.testing.expectEqual(entry.id, spec(entry.id).id);
+        const found = findByPath(entry.rel_path) orelse return error.TestUnexpectedResult;
+        try std.testing.expectEqual(entry.id, found.id);
+    }
+    try std.testing.expectEqual(@as(?FontSpec, null), findByPath("nonexistent.ttf"));
+}

@@ -37,7 +37,8 @@
     "tests/time_test.zig",
     "tests/upcase_test.zig",
     "tests/utf_test.zig",
-    "tests/utime_test.zig"
+    "tests/utime_test.zig",
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/ra8_fs_alloc.zig",

@@ -34,14 +34,30 @@ pub fn priv_sec_walk() callconv(.c) [*]u8 {
     return &s_sec_arena[0];
 }
 
-pub fn priv_sec_fat() callconv(.c) [*]u8 {
+fn priv_sec_fat() callconv(.c) [*]u8 {
     return &s_sec_arena[1];
 }
 
-pub fn priv_sec_fat2() callconv(.c) [*]u8 {
+fn priv_sec_fat2() callconv(.c) [*]u8 {
     return &s_sec_arena[2];
 }
 
 pub fn priv_sec_io() callconv(.c) [*]u8 {
     return &s_sec_arena[3];
+}
+
+test "sector arena serves four distinct, stable role buffers" {
+    const std = @import("std");
+    const w = priv_sec_walk();
+    const f = priv_sec_fat();
+    const f2 = priv_sec_fat2();
+    const io = priv_sec_io();
+    try std.testing.expect(w != f);
+    try std.testing.expect(f != f2);
+    try std.testing.expect(f2 != io);
+    try std.testing.expect(w != io);
+    try std.testing.expectEqual(w, priv_sec_walk());
+    try std.testing.expectEqual(f, priv_sec_fat());
+    try std.testing.expectEqual(f2, priv_sec_fat2());
+    try std.testing.expectEqual(io, priv_sec_io());
 }

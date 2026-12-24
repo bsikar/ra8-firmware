@@ -93,6 +93,7 @@ pub export fn priv_alloc_state_bind(m: ?*const Mount) callconv(.c) void {
 /// keyed by mount pointer, and a recycled mount address must not read the
 /// previous owner's answer.
 pub fn priv_alloc_state_reset() callconv(.c) void {
+    if (!@import("builtin").is_test) @compileError("priv_alloc_state_reset is test-only");
     for (&s_alloc) |*st| {
         st.* = .{};
     }
@@ -172,6 +173,7 @@ pub fn priv_fat_sector_wrote(m: ?*const Mount, buf: [*]const u8, lba: u64) callc
 /// cache is keyed by mount pointer, so a recycled mount address must not
 /// inherit the previous owner's sectors.
 pub fn priv_fat_cache_reset() callconv(.c) void {
+    if (!@import("builtin").is_test) @compileError("priv_fat_cache_reset is test-only");
     s_fat_cache_lba = cache_empty;
     s_fat_cache_owner = null;
 }
@@ -349,4 +351,14 @@ pub export fn priv_fsinfo_flush(m: ?*const Mount) callconv(.c) u16 {
     }
     st.?.dirty = 0;
     return ok;
+}
+
+test "priv_alloc_state_reset clears all cached allocator slots" {
+    const std_t = @import("std");
+    s_alloc[0].next_free = 42;
+    s_alloc[0].dirty = 1;
+    priv_alloc_state_reset();
+    try std_t.testing.expect(s_alloc[0].owner == null);
+    try std_t.testing.expectEqual(@as(u32, 0), s_alloc[0].next_free);
+    try std_t.testing.expectEqual(@as(u8, 0), s_alloc[0].dirty);
 }

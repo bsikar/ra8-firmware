@@ -494,3 +494,8 @@ fn validateScale(scale_x: f32, scale_y: f32) Error!void {
         return error.InvalidScale;
     }
 }
+
+test {
+    _ = reader;
+    _ = scratch_mod;
+}

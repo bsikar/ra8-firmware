@@ -149,6 +149,12 @@ pub fn build(b: *std.Build) void {
     };
 
     const test_step = b.step("test", "Run Zig fw_fmt unit and ABI tests");
+    {
+        const inline_tests = b.addTest(.{ .root_module = verify_plan_mod });
+        const run_inline = b.addRunArtifact(inline_tests);
+        ra8_build.configureHostTestRun(b, test_step, inline_tests, run_inline);
+        test_step.dependOn(&run_inline.step);
+    }
     if (target.result.os.tag != .freestanding) {
         const smoke_test_mod = b.createModule(.{
             .root_source_file = b.path("tests/fw_fmt_smoke_test.zig"),

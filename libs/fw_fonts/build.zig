@@ -76,5 +76,7 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_fonts tests");
     const run_unit_tests = b.addRunArtifact(unit_tests);
     ra8_build.configureHostTestRun(b, test_step, unit_tests, run_unit_tests);
+    const catalog_inline_tests = b.addTest(.{ .root_module = catalog_module });
+    test_step.dependOn(&b.addRunArtifact(catalog_inline_tests).step);
     test_step.dependOn(&run_unit_tests.step);
 }

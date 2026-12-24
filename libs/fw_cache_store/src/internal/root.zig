@@ -173,3 +173,32 @@ pub fn sliceAt(data_start: u32, byte_pos: u64, max: u32) ReadSlice {
     const space: u32 = sector_bytes - offset;
     return .{ .sector = sector, .offset = offset, .chunk = if (max < space) max else space };
 }
+
+test "crc32, sealHeader, and run allocation invariants hold on pure inputs" {
+    try std.testing.expectEqual(@as(u32, 0), crc32(&.{}));
+    try std.testing.expectEqual(@as(u32, 0xCBF43926), crc32("123456789"));
+
+    var hdr = EntryHeader{ .seq = 1, .key = 42, .byte_len = 128, .start_sector = 4, .sector_count = 2 };
+    sealHeader(&hdr);
+    try std.testing.expect(hdr.hdr_crc != 0);
+    try std.testing.expectEqual(hdr.hdr_crc, crc32(std.mem.asBytes(&hdr)[0..header_crc_span]));
+
+    const entries = [_]Entry{
+        .{ .key = 7, .start_sector = 2, .byte_len = 512, .sector_count = 2, .flags = flag_in_use | flag_pinned },
+        .{ .key = 9, .start_sector = 6, .byte_len = 100, .sector_count = 1, .flags = flag_in_use },
+    };
+    try std.testing.expectEqual(@as(u16, 2), indexUsed(&entries));
+    try std.testing.expectEqual(@as(?u16, 0), findKey(&entries, 7));
+    try std.testing.expectEqual(@as(?u16, null), findKey(&entries, 99));
+    try std.testing.expect(isPinned(entries[0]));
+    try std.testing.expect(!isPinned(entries[1]));
+    try std.testing.expectEqual(@as(?u32, 4), allocRun(&entries, 2, 10, 2));
+    try std.testing.expectEqual(@as(?u32, null), allocRun(&entries, 2, 7, 3));
+    try std.testing.expectEqual(@as(?u32, 2), runLength(512));
+    try std.testing.expectEqual(@as(?u32, null), runLength(std.math.maxInt(u32)));
+
+    const sl = sliceAt(10, 500, 64);
+    try std.testing.expectEqual(@as(u32, 10), sl.sector);
+    try std.testing.expectEqual(@as(u32, 500), sl.offset);
+    try std.testing.expectEqual(@as(u32, 12), sl.chunk);
+}

@@ -166,3 +166,41 @@ pub fn jofVerifyRequirements(
     out.scratch_bytes = deps.jof_stored_bound(out.band_tile_bytes);
     return source_io.checkStable(source);
 }
+
+test "probeBpp detects PNG color types, WebP, and rejects unknown headers" {
+    const Mem = struct {
+        data: []const u8,
+        fn readAt(ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: usize, out_read: ?*usize) callconv(.c) c_abi.Ra8Err {
+            const self: *const @This() = @ptrCast(@alignCast(ctx.?));
+            if (offset > self.data.len) return c_abi.k_ra8_err_out_of_range;
+            const start: usize = @intCast(offset);
+            const avail = self.data.len - start;
+            const take = @min(avail, len);
+            if (take > 0) @memcpy(dst.?[0..take], self.data[start .. start + take]);
+            if (out_read) |p| p.* = take;
+            return c_abi.k_ra8_ok;
+        }
+    };
+
+    var png_rgb: [32]u8 = @splat(0);
+    @memcpy(png_rgb[0..8], &png_sig);
+    png_rgb[png_color_type_off] = 2;
+    var mem_png = Mem{ .data = &png_rgb };
+    const src_png = c_abi.Source{ .read_at = Mem.readAt, .validate = null, .ctx = &mem_png, .size = png_rgb.len };
+    var bpp: u8 = 0;
+    try std.testing.expectEqual(c_abi.k_ra8_ok, probeBpp(&src_png, &bpp));
+    try std.testing.expectEqual(@as(u8, 3), bpp);
+
+    var webp: [32]u8 = @splat(0);
+    @memcpy(webp[0..4], "RIFF");
+    @memcpy(webp[8..12], "WEBP");
+    var mem_webp = Mem{ .data = &webp };
+    const src_webp = c_abi.Source{ .read_at = Mem.readAt, .validate = null, .ctx = &mem_webp, .size = webp.len };
+    try std.testing.expectEqual(c_abi.k_ra8_ok, probeBpp(&src_webp, &bpp));
+    try std.testing.expectEqual(@as(u8, 4), bpp);
+
+    const bogus: [32]u8 = @splat(0x55);
+    var mem_bogus = Mem{ .data = &bogus };
+    const src_bogus = c_abi.Source{ .read_at = Mem.readAt, .validate = null, .ctx = &mem_bogus, .size = bogus.len };
+    try std.testing.expectEqual(c_abi.k_ra8_err_not_supported, probeBpp(&src_bogus, &bpp));
+}

@@ -418,3 +418,35 @@ pub fn applyKey(t: *Text, kb: *Layout, key_idx: u8) void {
         else => {},
     }
 }
+
+test "textInit, append capacity cap, and applyKey handle shift, backspace, enter, and bounds" {
+    var t: Text = undefined;
+    textInit(&t);
+    try std.testing.expectEqual(@as(u8, 0), t.len);
+    try std.testing.expectEqual(@as(u8, 0), t.buf[0]);
+    try std.testing.expect(!t.committed);
+
+    var kb: Layout = std.mem.zeroes(Layout);
+    kb.count = 4;
+    kb.keys[0] = .{ .rect = .{ .x = 0, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.char), .ch_lower = 'a', .ch_upper = 'A', .aux = 0 };
+    kb.keys[1] = .{ .rect = .{ .x = 10, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.shift), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
+    kb.keys[2] = .{ .rect = .{ .x = 20, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.backspace), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
+    kb.keys[3] = .{ .rect = .{ .x = 30, .y = 0, .w = 10, .h = 10 }, .kind = @backingInt(KeyKind.enter), .ch_lower = 0, .ch_upper = 0, .aux = 0 };
+
+    applyKey(&t, &kb, 1); // shift on
+    try std.testing.expectEqual(@as(u8, 'A'), glyphOf(&kb, 0));
+    applyKey(&t, &kb, 0); // types 'A', auto-clears shift
+    try std.testing.expect(!kb.shift);
+    applyKey(&t, &kb, 0); // types 'a'
+    try std.testing.expectEqualStrings("Aa", t.buf[0..t.len]);
+    applyKey(&t, &kb, 2); // backspace
+    try std.testing.expectEqualStrings("A", t.buf[0..t.len]);
+    applyKey(&t, &kb, 99); // out-of-range no-op
+    try std.testing.expectEqual(@as(u8, 1), t.len);
+    applyKey(&t, &kb, 3); // enter commits
+    try std.testing.expect(t.committed);
+
+    for (0..text_max + 8) |_| append(&t, 'x');
+    try std.testing.expectEqual(@as(u8, text_max - 1), t.len);
+    try std.testing.expectEqual(@as(u8, 0), t.buf[t.len]);
+}
