@@ -36,9 +36,7 @@ const ra8_board_led_toggle = board.leds.toggle;
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_delay_ms = core.time.delayMs;
 const ra8_rsip_get_backend = hal.abi.ra8_rsip_get_backend;
-inline fn ra8_rsip_sha256(msg: ?[*]const u8, len: u32, out_digest: ?[*]u8) u16 {
-    return hal.abi.ra8_rsip_sha256(msg.?, len, out_digest.?);
-}
+const ra8_rsip_sha256 = hal.abi.ra8_rsip_sha256;
 const ra8_rsip_trng_read = hal.abi.ra8_rsip_trng_read;
 
 const s_msg_abc = "abc";
