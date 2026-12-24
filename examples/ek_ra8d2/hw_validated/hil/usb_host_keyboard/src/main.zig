@@ -1,12 +1,13 @@
 //! USB host-mode HID boot-keyboard over the self-loop.
 
 const std = @import("std");
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const con = @import("usb_host_keyboard_console.zig");
 const dev = @import("usb_host_keyboard_device.zig");
 
 var s_tx_kernel_up: bool = false;
-var s_typed: [abi.k_hid_nkeys + 1]u8 = @splat(0);
+var s_typed: [app_cfg.k_hid_nkeys + 1]u8 = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = undefined;
 var s_host_stack: [abi.k_hid_host_stack]u8 align(8) = undefined;
 var s_active_sem: [abi.k_tx_sem_bytes]u8 align(4) = undefined;
@@ -135,8 +136,8 @@ fn readRound(round: u32) u32 {
     }
     const p_seq: *volatile u32 = &s_dbg_last_seq;
     p_seq.* = s_rx[0];
-    for (0..abi.k_hid_nkeys) |i| s_typed[i] = keycodeToAscii(s_rx[abi.k_hid_key0_idx + i]);
-    s_typed[abi.k_hid_nkeys] = 0;
+    for (0..app_cfg.k_hid_nkeys) |i| s_typed[i] = keycodeToAscii(s_rx[app_cfg.k_hid_key0_idx + i]);
+    s_typed[app_cfg.k_hid_nkeys] = 0;
     return abi.k_ra8_ok;
 }
 

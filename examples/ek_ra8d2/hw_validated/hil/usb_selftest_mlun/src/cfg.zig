@@ -1,0 +1,21 @@
+//! App-specific test parameters for `usb_selftest_mlun`.
+
+pub const k_mlun_thread_stack: u32 = 4096;
+pub const k_mlun_host_stack: u32 = 8192;
+pub const k_mlun_usbx_pool_bytes: u32 = 32768;
+pub const k_mlun_idle_ticks: u32 = 50;
+pub const k_mlun_boot_wait_ticks: u32 = 500;
+pub const k_mlun_retry_ticks: u32 = 3000;
+pub const k_mlun_baud: u32 = 115200;
+pub const k_mlun_print_cap: usize = 160;
+pub const k_mlun_dev_priority: u32 = 8;
+pub const k_mlun_host_priority: u32 = 24;
+pub const k_mlun_count: u32 = 2;
+pub const k_mlun_sectors: u32 = 256;
+pub const k_mlun_block_size: usize = 512;
+pub const k_mlun_burst_blocks: u16 = 8;
+pub const k_mlun_burst_bytes: usize = 4096;
+pub const k_mlun_no_mismatch: u32 = 0xFFFFFFFF;
+pub const k_mlun_pat_lun_mul: u32 = 97;
+pub const k_mlun_pat_lba_mul: u32 = 7;
+pub const k_mlun_pat_bias: u32 = 0x5A;

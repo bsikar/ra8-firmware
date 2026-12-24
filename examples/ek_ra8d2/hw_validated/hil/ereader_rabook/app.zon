@@ -8,5 +8,5 @@
         "fw_book",
         "ra8_board_ek_ra8d2",
     },
-    .local = .{ .zig_objects = .{ "src/font_fixture.zig", "fixtures/rabook_gray8_fixture.zig" } },
+    .local = .{ .zig_objects = .{"fixtures/rabook_gray8_fixture.zig"} },
 }

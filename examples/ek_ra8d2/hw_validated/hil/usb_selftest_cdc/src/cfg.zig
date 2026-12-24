@@ -1,0 +1,22 @@
+//! App-specific test parameters for `usb_selftest_cdc`.
+
+pub const k_cdc_thread_stack: u32 = 4096;
+pub const k_cdc_host_stack: u32 = 8192;
+pub const k_cdc_usbx_pool_bytes: u32 = 32768;
+pub const k_cdc_idle_ticks: u32 = 50;
+pub const k_cdc_boot_wait_ticks: u32 = 500;
+pub const k_cdc_retry_ticks: u32 = 3000;
+pub const k_cdc_baud: u32 = 115200;
+pub const k_cdc_print_cap: usize = 160;
+pub const k_cdc_dev_priority: u32 = 8;
+pub const k_cdc_host_priority: u32 = 24;
+pub const k_cdc_mps: u16 = 64;
+pub const k_cdc_payload: usize = 60;
+pub const k_cdc_rounds: u32 = 8;
+pub const k_cdc_echo_buf: usize = 64;
+pub const k_cdc_dev_addr: u8 = 1;
+pub const k_cdc_ep_in_num: u8 = 1;
+pub const k_cdc_ep_out_num: u8 = 2;
+pub const k_cdc_pipe_in: u8 = 1;
+pub const k_cdc_pipe_out: u8 = 2;
+pub const k_cdc_no_mismatch: u32 = 0xFFFFFFFF;

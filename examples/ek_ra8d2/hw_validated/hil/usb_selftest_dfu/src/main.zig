@@ -1,15 +1,16 @@
 //! USB self-loop: HS host DFU-downloads firmware to an FS DFU device, uploads + verifies.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const steps = @import("usb_selftest_dfu_steps.zig");
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_dfu_thread_stack]u8 align(8) = @splat(0);
+var s_device_stack: [app_cfg.k_dfu_thread_stack]u8 align(8) = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_dfu_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [abi.k_dfu_usbx_pool_bytes]u8 align(8) = @splat(0);
-var s_dfu_image: [abi.k_dfu_image_bytes]u8 = @splat(0);
+var s_host_stack: [app_cfg.k_dfu_host_stack]u8 align(8) = @splat(0);
+var s_usbx_pool: [app_cfg.k_dfu_usbx_pool_bytes]u8 align(8) = @splat(0);
+var s_dfu_image: [app_cfg.k_dfu_image_bytes]u8 = @splat(0);
 var s_dfu_image_len: u32 = 0;
 
 var s_dbg_dev_writes: u32 = 0;
@@ -60,7 +61,7 @@ fn dfuActivate(_: ?*anyopaque) callconv(.c) void {}
 fn dfuDeactivate(_: ?*anyopaque) callconv(.c) void {}
 
 fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_status: *u32) callconv(.c) u32 {
-    const off = block_number * abi.k_dfu_xfer_size;
+    const off = block_number * app_cfg.k_dfu_xfer_size;
     if (length > 0 and off + length <= s_dfu_image.len) {
         @memcpy(s_dfu_image[off..][0..length], data[0..length]);
         if (off + length > @as(*volatile u32, &s_dfu_image_len).*) {
@@ -73,7 +74,7 @@ fn dfuWrite(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, media_s
 }
 
 fn dfuRead(_: ?*anyopaque, block_number: u32, data: [*]u8, length: u32, actual_length: *u32) callconv(.c) u32 {
-    const off = block_number * abi.k_dfu_xfer_size;
+    const off = block_number * app_cfg.k_dfu_xfer_size;
     const cur_len = @as(*volatile u32, &s_dfu_image_len).*;
     if (off >= cur_len) {
         actual_length.* = 0;
@@ -143,7 +144,7 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_dfu_usbx_pool_bytes,
+        .pool_bytes = app_cfg.k_dfu_usbx_pool_bytes,
         .pool = &s_usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
@@ -172,24 +173,24 @@ fn dfuDeviceWorker(_: u32) callconv(.c) void {
         return;
     }
     @as(*volatile u32, &s_dbg_dev_step).* = 4;
-    while (true) _ = abi._tx_thread_sleep(abi.k_dfu_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(app_cfg.k_dfu_idle_ticks);
 }
 
 fn dfuHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_dfu_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(app_cfg.k_dfu_boot_wait_ticks);
     while (true) {
         const err = steps.dfuHostPass();
         if (err == abi.k_ra8_ok) break;
         @as(*volatile u32, &s_dbg_host_err).* = err;
-        _ = abi._tx_thread_sleep(abi.k_dfu_retry_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_dfu_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_dfu_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(app_cfg.k_dfu_idle_ticks);
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, dfuDeviceWorker, 0, &s_device_stack, abi.k_dfu_thread_stack, abi.k_dfu_dev_priority, abi.k_dfu_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, dfuHostWorker, 0, &s_host_stack, abi.k_dfu_host_stack, abi.k_dfu_host_priority, abi.k_dfu_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, dfuDeviceWorker, 0, &s_device_stack, app_cfg.k_dfu_thread_stack, app_cfg.k_dfu_dev_priority, app_cfg.k_dfu_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, dfuHostWorker, 0, &s_host_stack, app_cfg.k_dfu_host_stack, app_cfg.k_dfu_host_priority, app_cfg.k_dfu_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -198,7 +199,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_dfu_baud,
+        .console_baud = app_cfg.k_dfu_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

@@ -20,11 +20,16 @@ pub fn build(b: *std.Build) void {
         .abi = .eabihf,
         .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
     });
+    const arm_helpers = b.dependency("ra8_example_helpers", .{
+        .target = arm_target,
+        .optimize = .ReleaseSmall,
+    }).module("example_helpers");
     const arm_mod = b.createModule(.{
         .root_source_file = b.path("src/lib.zig"),
         .target = arm_target,
         .optimize = .ReleaseSmall,
         .single_threaded = true,
+        .imports = &.{.{ .name = "example_helpers", .module = arm_helpers }},
     });
     const arm_lib = b.addLibrary(.{
         .name = "ra8_box_pair_zig",
@@ -42,10 +47,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     }).artifact("fw_box");
 
+    const host_helpers = b.dependency("ra8_example_helpers", .{
+        .target = target,
+        .optimize = optimize,
+    }).module("example_helpers");
     const host_lib_mod = b.createModule(.{
         .root_source_file = b.path("src/lib.zig"),
         .target = target,
         .optimize = optimize,
+        .imports = &.{.{ .name = "example_helpers", .module = host_helpers }},
     });
 
     const test_mod = b.createModule(.{

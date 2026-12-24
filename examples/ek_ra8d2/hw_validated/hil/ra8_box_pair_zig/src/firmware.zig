@@ -7,7 +7,7 @@
 const builtin = @import("builtin");
 const std = @import("std");
 const ffi = @import("ffi.zig");
-const vectors = @import("vectors.zig");
+const vectors = @import("example_helpers").box_vectors;
 
 const pass_prefix = "RA8_BOX_PAIR_ZIG PASS ";
 const fail_prefix = "RA8_BOX_PAIR_ZIG FAIL ";

@@ -4,7 +4,7 @@
 //! CPU1 (Cortex-M33) held-page renderer + touch page-turn loop for ereader_m33.
 
 const std = @import("std");
-const fixture = @import("rabook_fixture.zig");
+const fixture = @import("example_helpers").rabook_fixture;
 const hal = @import("ra8_hal");
 const gfx = @import("fw_gfx");
 

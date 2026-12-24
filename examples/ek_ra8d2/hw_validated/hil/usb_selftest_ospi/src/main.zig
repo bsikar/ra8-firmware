@@ -1,6 +1,7 @@
 //! USB self-loop: HS host verifies 1 MiB OSPI NOR FAT16 volume on FS MSC device.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 const host = @import("usb_selftest_ospi_host.zig");
 
@@ -15,7 +16,7 @@ var s_msc_product_id = "SELFTEST OSPI RO".*;
 var s_msc_product_rev = "0001".*;
 var s_dbg_ospi_id: u32 = 0;
 var s_dbg_ospi_prov: u32 = abi.k_no_mismatch;
-var s_ospi_chunk: [abi.k_ospi_erase_sector]u8 = @splat(0);
+var s_ospi_chunk: [app_cfg.k_ospi_erase_sector]u8 = @splat(0);
 
 const k_usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
@@ -110,19 +111,19 @@ fn usbOpen() u32 {
 }
 
 fn ospiWritePattern() u16 {
-    const sec_per_erase = abi.k_ospi_erase_sector / abi.k_block_size;
-    for (0..abi.k_ospi_erase_count) |e| {
-        const addr = abi.k_ospi_test_offset + (@as(u32, @intCast(e)) * abi.k_ospi_erase_sector);
-        const err = abi.ra8_xspi_flash_erase_sector(abi.k_ospi_instance, addr);
+    const sec_per_erase = app_cfg.k_ospi_erase_sector / abi.k_block_size;
+    for (0..app_cfg.k_ospi_erase_count) |e| {
+        const addr = app_cfg.k_ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.k_ospi_erase_sector);
+        const err = abi.ra8_xspi_flash_erase_sector(app_cfg.k_ospi_instance, addr);
         if (err != abi.k_ra8_ok_u16) return err;
     }
-    for (0..abi.k_ospi_erase_count) |e| {
+    for (0..app_cfg.k_ospi_erase_count) |e| {
         for (0..sec_per_erase) |s| {
             const win_sec = (@as(u32, @intCast(e)) * sec_per_erase) + @as(u32, @intCast(s));
             fmt.patternFill(win_sec, s_ospi_chunk[s * abi.k_block_size ..][0..abi.k_block_size]);
         }
-        const addr = abi.k_ospi_test_offset + (@as(u32, @intCast(e)) * abi.k_ospi_erase_sector);
-        const err = abi.ra8_xspi_flash_program(abi.k_ospi_instance, addr, &s_ospi_chunk, abi.k_ospi_erase_sector);
+        const addr = app_cfg.k_ospi_test_offset + (@as(u32, @intCast(e)) * app_cfg.k_ospi_erase_sector);
+        const err = abi.ra8_xspi_flash_program(app_cfg.k_ospi_instance, addr, &s_ospi_chunk, app_cfg.k_ospi_erase_sector);
         if (err != abi.k_ra8_ok_u16) return err;
     }
     return abi.k_ra8_ok_u16;
@@ -135,13 +136,13 @@ fn ospiProvision() u16 {
         @as(*volatile u32, &s_dbg_ospi_prov).* = err;
         return err;
     }
-    err = abi.ra8_xspi_init(abi.k_ospi_instance, abi.k_ra8_xspi_lio_1s1s1s);
+    err = abi.ra8_xspi_init(app_cfg.k_ospi_instance, abi.k_ra8_xspi_lio_1s1s1s);
     if (err != abi.k_ra8_ok_u16) {
         @as(*volatile u32, &s_dbg_ospi_prov).* = err;
         return err;
     }
     var id: u32 = 0;
-    _ = abi.ra8_xspi_flash_read_id(abi.k_ospi_instance, &id);
+    _ = abi.ra8_xspi_flash_read_id(app_cfg.k_ospi_instance, &id);
     @as(*volatile u32, &s_dbg_ospi_id).* = id;
     err = ospiWritePattern();
     @as(*volatile u32, &s_dbg_ospi_prov).* = err;

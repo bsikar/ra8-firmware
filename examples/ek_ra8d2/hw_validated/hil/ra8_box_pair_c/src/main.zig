@@ -1,7 +1,7 @@
 //! Paired client verifying `fw_box` Zig C ABI vectors on EK-RA8D2.
 
 const std = @import("std");
-const vectors = @import("vectors.zig");
+const vectors = @import("example_helpers").box_vectors;
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const core = @import("fw_core");

@@ -1,7 +1,7 @@
 //! Console formatters + host-side fw_fs browse/verify ladder.
 
 const std = @import("std");
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
 
 const k_burst_blocks: u32 = 8;
 const k_burst_bytes: usize = 4096;

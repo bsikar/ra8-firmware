@@ -5,7 +5,7 @@
 //! M33's vector table and reset path: copy .data, clear .bss, then answer every
 //! ping the M85 posts in the shared block.
 
-const shared = @import("shared.zig");
+const shared = @import("example_helpers").dualcore_sram.pingpong;
 
 extern const g_ra8_ls_cpu1_stack_top: u8;
 extern var g_ra8_ls_cpu1_data_start: u8;

@@ -1,6 +1,6 @@
 //! SCI8 console formatters for usb_host_keyboard.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
 
 pub fn print(msg: []const u8) u32 {
     return abi.ra8_board_uart_console_write(msg.ptr, msg.len);

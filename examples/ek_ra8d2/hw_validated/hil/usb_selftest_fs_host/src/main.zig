@@ -1,6 +1,6 @@
 //! USB self-loop config B: FS host reads the HS device's MSC MRAM disk.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
 const fatdisk = @import("usb_selftest_fs_host_fatdisk.zig");
 const host = @import("usb_selftest_fs_host_host.zig");
 

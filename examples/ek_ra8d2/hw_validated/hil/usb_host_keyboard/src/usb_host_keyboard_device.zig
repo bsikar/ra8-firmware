@@ -1,6 +1,7 @@
 //! USBX HID boot-keyboard device worker for usb_host_keyboard.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 const k_kbd_keys = [5]u8{ 0x15, 0x04, 0x25, 0x07, 0x1F };
 
@@ -55,7 +56,7 @@ const k_demo_usb_hid: abi.DescHid = .{
 pub fn fillReportBody(out: []u8) void {
     for (1..out.len) |i| out[i] = 0;
     for (k_kbd_keys, 0..) |kc, i| {
-        const idx = abi.k_hid_key0_idx + i;
+        const idx = app_cfg.k_hid_key0_idx + i;
         if (idx < out.len) out[idx] = kc;
     }
 }

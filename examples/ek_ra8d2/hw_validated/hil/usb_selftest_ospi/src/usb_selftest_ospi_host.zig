@@ -1,6 +1,7 @@
 //! Host-side read-only OSPI verification ladder for usb_selftest_ospi.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const fmt = @import("usb_selftest_ospi_format.zig");
 
 const k_phase_host_init: u32 = 1;
@@ -60,7 +61,7 @@ fn verifyOspiRaw() u32 {
     @as(*volatile u32, &s_dbg_mismatch_off).* = abi.k_no_mismatch;
     const t0 = abi.ra8_time_ms();
     var blk: u32 = 0;
-    while (blk < abi.k_fat_data_clusters) : (blk += abi.k_burst_blocks) {
+    while (blk < app_cfg.k_fat_data_clusters) : (blk += abi.k_burst_blocks) {
         const lba = abi.k_fat_data_lba + blk;
         const err = abi.ra8_usb_hmsc_read10(abi.k_target_lun, lba, abi.k_burst_blocks, &s_burst);
         if (err != abi.k_ra8_ok) {

@@ -1,6 +1,7 @@
 //! USB self-loop: HS host writes and reads back a writable OSPI FS MSC device.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const ospi_dev = @import("usb_selftest_ospi_rw_device.zig");
 const steps = @import("usb_selftest_ospi_rw_steps.zig");
 
@@ -11,10 +12,10 @@ const k_dev_step_parked: u32 = 5;
 
 var s_tx_kernel_up: bool = false;
 var s_device_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_device_stack: [abi.k_ospirw_thread_stack]u8 align(8) = @splat(0);
+var s_device_stack: [app_cfg.k_ospirw_thread_stack]u8 align(8) = @splat(0);
 var s_host_thread: [abi.k_tx_thread_bytes]u8 align(4) = @splat(0);
-var s_host_stack: [abi.k_ospirw_host_stack]u8 align(8) = @splat(0);
-var s_usbx_pool: [abi.k_ospirw_usbx_pool_bytes]u8 align(8) = @splat(0);
+var s_host_stack: [app_cfg.k_ospirw_host_stack]u8 align(8) = @splat(0);
+var s_usbx_pool: [app_cfg.k_ospirw_usbx_pool_bytes]u8 align(8) = @splat(0);
 var s_msc_vendor_id = "RA8D2   ".*;
 var s_msc_product_id = "WRITABLE OSPI RW".*;
 var s_msc_product_rev = "0001".*;
@@ -55,13 +56,13 @@ export fn SysTick_Handler() callconv(.c) void {
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &s_dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_ospirw_sectors) {
+    if ((lba + number_blocks) > app_cfg.k_ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
-    const addr = abi.k_ospirw_offset + (lba * abi.k_ospirw_block_size);
-    const bytes = number_blocks * abi.k_ospirw_block_size;
-    if (abi.ra8_xspi_flash_read(abi.k_ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
+    const addr = app_cfg.k_ospirw_offset + (lba * app_cfg.k_ospirw_block_size);
+    const bytes = number_blocks * app_cfg.k_ospirw_block_size;
+    if (abi.ra8_xspi_flash_read(app_cfg.k_ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
@@ -72,13 +73,13 @@ fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba:
 
 fn mscWrite(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &s_dbg_write_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_ospirw_sectors) {
+    if ((lba + number_blocks) > app_cfg.k_ospirw_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
-    const addr = abi.k_ospirw_offset + (lba * abi.k_ospirw_block_size);
-    const bytes = number_blocks * abi.k_ospirw_block_size;
-    if (abi.ra8_xspi_flash_program(abi.k_ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
+    const addr = app_cfg.k_ospirw_offset + (lba * app_cfg.k_ospirw_block_size);
+    const bytes = number_blocks * app_cfg.k_ospirw_block_size;
+    if (abi.ra8_xspi_flash_program(app_cfg.k_ospirw_instance, addr, data_pointer, bytes) != abi.k_ra8_ok_u16) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
@@ -116,15 +117,15 @@ fn usbOpen() u32 {
     const built = buildFrameworks();
     if (built != abi.k_ra8_ok) return built;
     var msc_params: abi.StorageParam = .{
-        .number_lun = abi.k_ospirw_count,
+        .number_lun = app_cfg.k_ospirw_count,
         .vendor_id = &s_msc_vendor_id,
         .product_id = &s_msc_product_id,
         .product_rev = &s_msc_product_rev,
     };
-    for (0..abi.k_ospirw_count) |idx| {
+    for (0..app_cfg.k_ospirw_count) |idx| {
         msc_params.lun[idx] = .{
-            .last_lba = abi.k_ospirw_sectors - 1,
-            .block_length = abi.k_ospirw_block_size,
+            .last_lba = app_cfg.k_ospirw_sectors - 1,
+            .block_length = app_cfg.k_ospirw_block_size,
             .media_type = abi.k_ux_media_fat_disk,
             .removable_flag = abi.k_ux_media_is_removable,
             .read_only_flag = abi.k_ux_false,
@@ -148,7 +149,7 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_ospirw_usbx_pool_bytes,
+        .pool_bytes = app_cfg.k_ospirw_usbx_pool_bytes,
         .pool = &s_usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
@@ -180,14 +181,14 @@ fn ospirwDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_attach;
     while (true) {
         @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_parked;
-        _ = abi._tx_thread_sleep(abi.k_ospirw_idle_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_ospirw_idle_ticks);
     }
 }
 
 export fn tx_application_define(_: ?*anyopaque) callconv(.c) void {
     @as(*volatile bool, &s_tx_kernel_up).* = true;
-    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, ospirwDeviceWorker, 0, &s_device_stack, abi.k_ospirw_thread_stack, abi.k_ospirw_dev_priority, abi.k_ospirw_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
-    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.ospirwHostWorker, 0, &s_host_stack, abi.k_ospirw_host_stack, abi.k_ospirw_host_priority, abi.k_ospirw_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_device_thread, &s_dev_name, ospirwDeviceWorker, 0, &s_device_stack, app_cfg.k_ospirw_thread_stack, app_cfg.k_ospirw_dev_priority, app_cfg.k_ospirw_dev_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
+    _ = abi._txe_thread_create(&s_host_thread, &s_host_name, steps.ospirwHostWorker, 0, &s_host_stack, app_cfg.k_ospirw_host_stack, app_cfg.k_ospirw_host_priority, app_cfg.k_ospirw_host_priority, abi.k_tx_no_time_slice, abi.k_tx_auto_start, abi.k_tx_thread_bytes);
 }
 
 fn panicHalt() noreturn {
@@ -196,7 +197,7 @@ fn panicHalt() noreturn {
 
 pub fn main() void {
     const bcfg: abi.BringupCfg = .{
-        .console_baud = abi.k_ospirw_baud,
+        .console_baud = app_cfg.k_ospirw_baud,
         .leds_mask = abi.k_ra8_board_bringup_led1 | abi.k_ra8_board_bringup_led2,
     };
     var bout: abi.BringupOut = .{};

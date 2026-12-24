@@ -1,14 +1,13 @@
 //! Headless HIL gate: load a compiled `.rabook` and render it (small to large).
 
 const std = @import("std");
-const abi = @import("reflow_api.zig");
-const rabook = @import("rabook_fixture.zig");
+const abi = @import("example_helpers").reflow_api;
+const rabook = @import("example_helpers").rabook_fixture;
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const gfx = @import("fw_gfx");
 
-extern const k_ahem_ttf: u8;
-extern const k_ahem_ttf_len: u32;
+const font_fixture = @import("example_helpers").font_fixture;
 extern const k_rabook_gray8_fixture: u8;
 extern const k_rabook_gray8_fixture_len: u32;
 
@@ -273,8 +272,8 @@ pub fn main() void {
     if (reflow_init(
         k_erb_fb_w,
         k_erb_fb_h,
-        @ptrCast(&k_ahem_ttf),
-        k_ahem_ttf_len,
+        @ptrCast(&font_fixture.k_ahem_ttf),
+        font_fixture.k_ahem_ttf_len,
         k_erb_font_px,
         k_erb_ink,
         k_erb_link_col,

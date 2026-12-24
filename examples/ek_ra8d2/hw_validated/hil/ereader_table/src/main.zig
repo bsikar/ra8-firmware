@@ -1,12 +1,11 @@
 //! Headless on-silicon HIL gate for `<table>` grid layout.
 
 const std = @import("std");
-const abi = @import("reflow_api.zig");
+const abi = @import("example_helpers").reflow_api;
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-extern const k_ahem_ttf: u8;
-extern const k_ahem_ttf_len: u32;
+const font_fixture = @import("example_helpers").font_fixture;
 
 const k_ra8_ok: u32 = 0;
 
@@ -112,8 +111,8 @@ pub fn main() void {
     if (reflow_init(
         k_tb_view_w,
         k_tb_view_h,
-        @ptrCast(&k_ahem_ttf),
-        k_ahem_ttf_len,
+        @ptrCast(&font_fixture.k_ahem_ttf),
+        font_fixture.k_ahem_ttf_len,
         k_tb_font_px,
         k_tb_ink,
         k_tb_link_col,

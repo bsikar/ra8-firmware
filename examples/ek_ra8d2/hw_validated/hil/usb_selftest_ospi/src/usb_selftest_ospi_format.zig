@@ -1,6 +1,7 @@
 //! Synthesized FAT16 disk over OSPI NOR, SCSI callbacks, and console formatters.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 
 pub const k_hex_chars_u16: u8 = 4;
 pub const k_hex_chars_u32: u8 = 8;
@@ -55,9 +56,9 @@ fn fatFillFat(fat_sector: u32, out: []u8) void {
             0xFFF8
         else if (entry == 1)
             0xFFFF
-        else if (entry < abi.k_fat_last_data_clus)
+        else if (entry < app_cfg.k_fat_last_data_clus)
             @truncate(entry + 1)
-        else if (entry == abi.k_fat_last_data_clus)
+        else if (entry == app_cfg.k_fat_last_data_clus)
             0xFFFF
         else
             0;
@@ -72,13 +73,13 @@ fn fatFillRoot(root_sector: u32, out: []u8) void {
     @memcpy(out[32..43], &s_fat_file_name);
     out[32 + 11] = 0x01;
     put16(out[32 + 26 ..][0..2], @truncate(abi.k_fat_first_cluster));
-    put32(out[32 + 28 ..][0..4], abi.k_ospi_bytes);
+    put32(out[32 + 28 ..][0..4], app_cfg.k_ospi_bytes);
 }
 
 pub fn patternFill(win_sector: u32, out: []u8) void {
     for (out, 0..) |*slot, i| {
         const idx: u32 = @intCast(i);
-        slot.* = @truncate((win_sector * abi.k_ospi_pat_smul) + (idx * abi.k_ospi_pat_imul) + abi.k_ospi_pat_bias);
+        slot.* = @truncate((win_sector * app_cfg.k_ospi_pat_smul) + (idx * app_cfg.k_ospi_pat_imul) + app_cfg.k_ospi_pat_bias);
     }
 }
 
@@ -97,10 +98,10 @@ fn fatFillSector(lba: u32, out: []u8) void {
         return;
     }
     const cluster = (lba - abi.k_fat_data_lba) + abi.k_fat_first_cluster;
-    if (cluster <= abi.k_fat_last_data_clus) {
+    if (cluster <= app_cfg.k_fat_last_data_clus) {
         const win_sector = cluster - abi.k_fat_first_cluster;
-        const flash_addr = abi.k_ospi_test_offset + (win_sector * abi.k_block_size);
-        _ = abi.ra8_xspi_flash_read(abi.k_ospi_instance, flash_addr, out.ptr, abi.k_block_size);
+        const flash_addr = app_cfg.k_ospi_test_offset + (win_sector * abi.k_block_size);
+        _ = abi.ra8_xspi_flash_read(app_cfg.k_ospi_instance, flash_addr, out.ptr, abi.k_block_size);
     }
 }
 

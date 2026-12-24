@@ -14,7 +14,8 @@ pub const cpu1_ielsr0: usize = 0x4000_C300;
 /// IELSR.IR: the event latched; write zero to clear.
 pub const ielsr_ir: u32 = 1 << 16;
 
-pub const address: usize = 0x2210_0000;
+const sram = @import("example_helpers").dualcore_sram;
+pub const address: usize = sram.address;
 
 pub const Block = extern struct {
     /// CPU1 has linked the event and enabled its NVIC line.
@@ -24,7 +25,7 @@ pub const Block = extern struct {
 };
 
 pub fn block() *volatile Block {
-    return @ptrFromInt(address);
+    return sram.block(Block);
 }
 
 /// The INTSELRn word that carries `event`.

@@ -1,7 +1,7 @@
 //! On-silicon enforcing secure boot: reject tampered image, launch signed one.
 
 const payload = @import("signed_payload.zig");
-const psa_kat = @import("psa_kat.zig");
+const psa_kat = @import("example_helpers").psa_kat;
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 const if_api = @import("fw_if_api");

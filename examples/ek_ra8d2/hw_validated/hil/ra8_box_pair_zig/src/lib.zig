@@ -7,7 +7,7 @@
 const builtin = @import("builtin");
 
 pub const ffi = @import("ffi.zig");
-pub const vectors = @import("vectors.zig");
+pub const vectors = @import("example_helpers").box_vectors;
 pub const firmware = @import("firmware.zig");
 
 comptime {

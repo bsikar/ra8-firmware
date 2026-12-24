@@ -1,6 +1,6 @@
 //! Device-side FAT16 synthesis + USBX storage media callbacks.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
 
 const k_fat_oem = "RA8D2FW ".*;
 const k_fat_vol = "RA8D2 MRAM ".*;

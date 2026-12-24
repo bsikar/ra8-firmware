@@ -1,6 +1,7 @@
 //! USB self-loop: HS host verifies FS HID input reports.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_hid_console.zig");
 const host = @import("usb_selftest_hid_host.zig");
 
@@ -80,7 +81,7 @@ fn hidGetCallback(_: ?*anyopaque, hid_event: *abi.HidEvent) callconv(.c) u32 {
     hid_event.report_id = 0;
     hid_event.report_type = abi.k_ux_hid_report_type_input;
     con.fillReportBody(hid_event.buffer[0..abi.k_hid_report_len]);
-    hid_event.buffer[abi.k_hid_seq_idx] = 0;
+    hid_event.buffer[app_cfg.k_hid_seq_idx] = 0;
     return abi.k_ux_success;
 }
 
@@ -147,7 +148,7 @@ fn sendIter(hid: ?*anyopaque, seq: *u32) void {
         .length = abi.k_hid_report_len,
     };
     con.fillReportBody(ev.buffer[0..abi.k_hid_report_len]);
-    ev.buffer[abi.k_hid_seq_idx] = @truncate(seq.*);
+    ev.buffer[app_cfg.k_hid_seq_idx] = @truncate(seq.*);
     if (abi._ux_device_class_hid_event_set(hid, &ev) == abi.k_ux_success) {
         seq.* += 1;
         @as(*volatile u32, &s_dbg_dev_sent).* += 1;

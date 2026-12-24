@@ -4,7 +4,7 @@
 //! Freestanding vector table and executor matching
 //! `vectors.json`.
 
-const ffi = @import("ffi.zig");
+const ffi = @import("box_ffi.zig");
 const Ra8Box = ffi.Ra8Box;
 const Ra8BoxTree = ffi.Ra8BoxTree;
 const Ra8UiRect = ffi.Ra8UiRect;

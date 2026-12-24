@@ -1,6 +1,7 @@
 //! Device MSC worker (over SD snapshot) & host verification ladder for usb_selftest_microsd.
 
-const abi = @import("usb_api.zig");
+const abi = @import("example_helpers").usb_api;
+const app_cfg = @import("cfg.zig");
 const con = @import("usb_selftest_microsd_console.zig");
 
 const k_phase_init: u32 = 1;
@@ -13,22 +14,22 @@ const k_dev_step_dcd: u32 = 3;
 const k_dev_step_attach: u32 = 4;
 const k_dev_step_parked: u32 = 5;
 
-pub export var s_usb_selftest_microsd_sd_snapshot: [abi.k_microsd_snap_bytes]u8 = @splat(0);
+pub export var s_usb_selftest_microsd_sd_snapshot: [app_cfg.k_microsd_snap_bytes]u8 = @splat(0);
 pub export var s_usb_selftest_microsd_dbg_bootsig: u32 = 0;
 
-var s_usbx_pool: [abi.k_microsd_usbx_pool_bytes]u8 align(8) = @splat(0);
+var s_usbx_pool: [app_cfg.k_microsd_usbx_pool_bytes]u8 align(8) = @splat(0);
 var s_msc_vendor_id = "RA8D2   ".*;
 var s_msc_product_id = "MICROSD CARD RO ".*;
 var s_msc_product_rev = "0001".*;
 var s_dbg_phase: u32 = 0;
 var s_dbg_luns_ok: u32 = 0;
 var s_dbg_max_lun: u32 = 0;
-var s_dbg_mismatch: u32 = abi.k_microsd_no_mismatch;
+var s_dbg_mismatch: u32 = app_cfg.k_microsd_no_mismatch;
 var s_dbg_pass_count: u32 = 0;
 var s_dbg_read_calls: u32 = 0;
 var s_dbg_dev_step: u32 = 0;
 var s_dbg_dev_err: u32 = 0;
-var s_burst: [abi.k_microsd_burst_bytes]u8 = @splat(0);
+var s_burst: [app_cfg.k_microsd_burst_bytes]u8 = @splat(0);
 
 const k_usb_dev: abi.DescDevice = .{
     .vid = 0x1209,
@@ -69,12 +70,12 @@ fn buildFrameworks() u32 {
 
 fn mscRead(_: ?*anyopaque, _: u32, data_pointer: [*]u8, number_blocks: u32, lba: u32, media_status: *u32) callconv(.c) u32 {
     @as(*volatile u32, &s_dbg_read_calls).* += 1;
-    if ((lba + number_blocks) > abi.k_microsd_sectors) {
+    if ((lba + number_blocks) > app_cfg.k_microsd_sectors) {
         media_status.* = abi.senseStatus(0x05, 0x21, 0x00);
         return abi.k_ux_error;
     }
-    const off = lba * abi.k_microsd_block_size;
-    const bytes = number_blocks * abi.k_microsd_block_size;
+    const off = lba * app_cfg.k_microsd_block_size;
+    const bytes = number_blocks * app_cfg.k_microsd_block_size;
     @memcpy(data_pointer[0..bytes], s_usb_selftest_microsd_sd_snapshot[off..][0..bytes]);
     media_status.* = 0;
     _ = abi.ra8_board_led_toggle(abi.k_ra8_board_led1);
@@ -95,15 +96,15 @@ fn usbOpen() u32 {
     const built = buildFrameworks();
     if (built != abi.k_ra8_ok) return built;
     var msc_params: abi.StorageParam = .{
-        .number_lun = abi.k_microsd_count,
+        .number_lun = app_cfg.k_microsd_count,
         .vendor_id = &s_msc_vendor_id,
         .product_id = &s_msc_product_id,
         .product_rev = &s_msc_product_rev,
     };
-    for (0..abi.k_microsd_count) |idx| {
+    for (0..app_cfg.k_microsd_count) |idx| {
         msc_params.lun[idx] = .{
-            .last_lba = abi.k_microsd_sectors - 1,
-            .block_length = abi.k_microsd_block_size,
+            .last_lba = app_cfg.k_microsd_sectors - 1,
+            .block_length = app_cfg.k_microsd_block_size,
             .media_type = abi.k_ux_media_fat_disk,
             .removable_flag = abi.k_ux_media_is_removable,
             .read_only_flag = abi.k_ux_true,
@@ -127,7 +128,7 @@ fn usbOpen() u32 {
         .port = abi.k_ra8_usb_device_port_fs,
         .configuration = 1,
         .interface = 0,
-        .pool_bytes = abi.k_microsd_usbx_pool_bytes,
+        .pool_bytes = app_cfg.k_microsd_usbx_pool_bytes,
         .pool = &s_usbx_pool,
         .frameworks = &fw,
         .ops = abi.ux_device_port_stack_ops(),
@@ -158,7 +159,7 @@ pub fn microsdDeviceWorker(_: u32) callconv(.c) void {
     @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_attach;
     while (true) {
         @as(*volatile u32, &s_dbg_dev_step).* = k_dev_step_parked;
-        _ = abi._tx_thread_sleep(abi.k_microsd_idle_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_microsd_idle_ticks);
     }
 }
 
@@ -170,7 +171,7 @@ fn verifyOne(lun: u32) u32 {
         con.printFail("read_capacity", err);
         return err;
     }
-    if (block_count != abi.k_microsd_sectors) {
+    if (block_count != app_cfg.k_microsd_sectors) {
         con.printFail("capacity mismatch", abi.k_ra8_err_invalid_size);
         return abi.k_ra8_err_invalid_size;
     }
@@ -179,14 +180,14 @@ fn verifyOne(lun: u32) u32 {
         return abi.k_ra8_err_invalid_state;
     }
     var blk: u32 = 0;
-    while (blk < abi.k_microsd_sectors) : (blk += abi.k_microsd_burst_blocks) {
-        err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, abi.k_microsd_burst_blocks, &s_burst);
+    while (blk < app_cfg.k_microsd_sectors) : (blk += app_cfg.k_microsd_burst_blocks) {
+        err = abi.ra8_usb_hmsc_read10(@intCast(lun), blk, app_cfg.k_microsd_burst_blocks, &s_burst);
         if (err != abi.k_ra8_ok) {
             con.printFail("READ(10)", err);
             return err;
         }
-        const off = blk * abi.k_microsd_block_size;
-        for (s_burst, s_usb_selftest_microsd_sd_snapshot[off..][0..abi.k_microsd_burst_bytes]) |g, w| {
+        const off = blk * app_cfg.k_microsd_block_size;
+        for (s_burst, s_usb_selftest_microsd_sd_snapshot[off..][0..app_cfg.k_microsd_burst_bytes]) |g, w| {
             if (g != w) {
                 @as(*volatile u32, &s_dbg_mismatch).* = blk;
                 con.printFail("SD data mismatch vs snapshot", abi.k_ra8_err_invalid_state);
@@ -239,7 +240,7 @@ fn hostPass() u32 {
     if (err != abi.k_ra8_ok) return err;
     @as(*volatile u32, &s_dbg_phase).* = k_phase_verify;
     @as(*volatile u32, &s_dbg_luns_ok).* = 0;
-    for (0..abi.k_microsd_count) |lun| {
+    for (0..app_cfg.k_microsd_count) |lun| {
         const l: u32 = @intCast(lun);
         err = verifyOne(l);
         if (err != abi.k_ra8_ok) {
@@ -259,10 +260,10 @@ fn hostPass() u32 {
 }
 
 pub fn microsdHostWorker(_: u32) callconv(.c) void {
-    _ = abi._tx_thread_sleep(abi.k_microsd_boot_wait_ticks);
+    _ = abi._tx_thread_sleep(app_cfg.k_microsd_boot_wait_ticks);
     while (true) {
         if (hostPass() == abi.k_ra8_ok) break;
-        _ = abi._tx_thread_sleep(abi.k_microsd_retry_ticks);
+        _ = abi._tx_thread_sleep(app_cfg.k_microsd_retry_ticks);
     }
-    while (true) _ = abi._tx_thread_sleep(abi.k_microsd_idle_ticks);
+    while (true) _ = abi._tx_thread_sleep(app_cfg.k_microsd_idle_ticks);
 }
