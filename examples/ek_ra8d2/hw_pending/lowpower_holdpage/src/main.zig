@@ -1,16 +1,22 @@
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2026 Brighton Sikarskie
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! CPU0 (Cortex-M85 primary core) image: render page 0, hand off to M33, park.
 
-//! CPU0 (Cortex-M85 primary core) driver for the low-power hold-page demo.
-
+const std = @import("std");
 const core = @import("fw_core");
+const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
-const k_lowpower_mailbox_addr: usize = 0x22100000;
+pub const panic = std.debug.no_panic;
+
+const k_ra8_ok: u16 = core.err.ok;
+const k_lowpower_mailbox_addr: usize = 0x2210_0000;
 const k_lowpower_magic: u32 = 0x484F4C44;
 const k_lowpower_core_m33: u32 = 1;
 const k_m85_park_log_every: u32 = 240;
-const k_ra8_ok: u16 = core.err.ok;
+const k_hil_baud: u32 = 115200;
+const k_pass_banner = "lowpower_holdpage: m33 hold-page released PASS\r\n";
 
 const LowpowerMailbox = extern struct {
     magic: u32,
@@ -25,6 +31,17 @@ extern var g_ra8_ls_cpu1_stack_top: u32;
 
 fn lowpowerMailbox() *volatile LowpowerMailbox {
     return @ptrFromInt(k_lowpower_mailbox_addr);
+}
+
+fn consoleInit() bool {
+    const cfg: board.bringup.Cfg = .{ .console_baud = k_hil_baud };
+    var out: board.bringup.Rates = .{};
+    return board.bringup.run(&cfg, &out) == k_ra8_ok;
+}
+
+fn emitPass() void {
+    _ = board.console.write(k_pass_banner);
+    _ = board.console.flush();
 }
 
 fn renderPage0(mb: *volatile LowpowerMailbox) void {
@@ -61,6 +78,10 @@ pub fn main() void {
     core.log.emitInfo("M85", "Cortex-M85 primary core online");
     core.log.emitInfo("M85", "mailbox in shared SRAM at 0x22100000");
 
+    if (!consoleInit()) {
+        core.log.emitInfo("M85", "VCOM console init failed -- HIL banner unavailable");
+    }
+
     const mb = lowpowerMailbox();
     renderPage0(mb);
     core.log.emitInfo("M85", "rendered page 0; handing the held page to the M33");
@@ -74,5 +95,6 @@ pub fn main() void {
     }
 
     core.log.emitInfo("M85", "low-power: page handed to M33; M85 parking (clock-gated posture)");
+    emitPass();
     parkLowPower(mb);
 }

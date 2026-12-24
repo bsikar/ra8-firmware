@@ -167,6 +167,10 @@ uart_banner_apps="
   lvd_monitor_demo pdg_delay_demo dotf_selftest_demo ecc_monitor_demo
   mem_ecc_fault_demo wdt_reset_recovery_demo lpm_idle_demo lpm_periodic_idle
   import_reader
+  blink_m33_hal camera_io_stream_demo cpu1_routed_irq ereader_comic ereader_shelf
+  lowpower_holdpage ota_ab_orchestration ra8_io_swap_demo rpc_ring_dualcore
+  rtos_cpu1 rtos_fpu_context rtos_stkof secure_app_vault_demo secure_boot_ns_hil
+  tz_rtos_demo usb_role_flip widget_keyboard_demo
 "
 
 # Genuine EIL != HIL divergences: keep only apps whose emulator banner differs
