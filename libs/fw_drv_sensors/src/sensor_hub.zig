@@ -14,6 +14,9 @@ const tt21100 = @import("tt21100.zig");
 const hall_cover = @import("hall_cover.zig");
 const als_mod = @import("als.zig");
 const accel_mod = @import("accel.zig");
+const als_curve = @import("als_curve.zig");
+const motion = @import("motion.zig");
+const fault_detector = @import("fault_detector.zig");
 const calibration = @import("calibration.zig");
 
 pub const SensorId = enum(u8) {
@@ -42,16 +45,25 @@ pub const SensorFaultPayload = struct {
     consecutive_errors: u16,
 };
 
+pub const StuckFaultPayload = struct {
+    sensor: SensorId,
+    kind: fault_detector.FaultKind,
+};
+
 /// Semantic OS events emitted by `SensorHub.poll(now_ms)`.
 pub const HubEvent = union(enum) {
     touch: TouchSummary,
     gesture: tt21100.GestureEvent,
     cover_wake: void,
     cover_sleep: void,
+    cover_wake_locked_out: void,
     orientation_changed: OrientationPayload,
     auto_frontlight_target: als_mod.FrontlightTarget,
     drop_impact: accel_mod.MotionEvent,
+    tap: motion.TapEvent,
+    tilt: motion.TiltDirection,
     sensor_fault: SensorFaultPayload,
+    stuck_register_fault: StuckFaultPayload,
 };
 
 pub const EventBatch = struct {
@@ -91,6 +103,14 @@ pub const HubConfig = struct {
     fault_threshold: u16 = 3,
     /// Automatically power off `TT21100` on cover close and power on on cover open.
     auto_manage_touch_power: bool = true,
+    /// Use Phase-3 Weber-Fechner perceptual ALS hysteresis curve instead of legacy policy.
+    use_perceptual_curve: bool = false,
+    /// Emit Phase-3 tap/tilt motion gesture events from accelerometer samples.
+    enable_motion_gestures: bool = false,
+    /// Enable Phase-3 stuck-register and stuck-interrupt fault detection.
+    enable_stuck_detector: bool = true,
+    /// Per-sensor stuck-register fault detector thresholds.
+    stuck_detector_cfg: fault_detector.Config = .{},
 };
 
 pub const SensorHub = struct {
@@ -102,6 +122,11 @@ pub const SensorHub = struct {
     cfg: HubConfig = .{},
 
     health_table: [sensor_count]SensorHealth = @splat(.{}),
+    stuck_detectors: [sensor_count]fault_detector.StuckRegisterDetector = @splat(.{}),
+    perceptual_curve: als_curve.PerceptualFrontlightCurve = .{},
+    tap_detector: motion.TapDetector = .{},
+    tilt_detector: motion.TiltDetector = .{},
+    last_ambient_lux: ?u32 = null,
     last_als_poll_ms: u64 = 0,
     als_polled_once: bool = false,
     last_accel_poll_ms: u64 = 0,
@@ -122,6 +147,8 @@ pub const SensorHub = struct {
         cal: calibration.SensorCalibration,
         cfg: HubConfig,
     ) SensorHub {
+        var detectors: [sensor_count]fault_detector.StuckRegisterDetector = undefined;
+        for (&detectors) |*d| d.* = .{ .cfg = cfg.stuck_detector_cfg };
         return .{
             .touch = touch,
             .cover = cover,
@@ -129,6 +156,7 @@ pub const SensorHub = struct {
             .accel = accel,
             .cal = cal,
             .cfg = cfg,
+            .stuck_detectors = detectors,
         };
     }
 
@@ -137,7 +165,12 @@ pub const SensorHub = struct {
     }
 
     pub fn isHealthy(self: SensorHub, id: SensorId) bool {
-        return !self.health_table[@backingInt(id)].faulted;
+        const idx = @backingInt(id);
+        return !self.health_table[idx].faulted and !self.stuck_detectors[idx].isFaulted();
+    }
+
+    pub fn stuckFault(self: SensorHub, id: SensorId) fault_detector.FaultKind {
+        return self.stuck_detectors[@backingInt(id)].active_fault;
     }
 
     fn recordOk(self: *SensorHub, id: SensorId, now_ms: u64) void {
@@ -179,7 +212,7 @@ pub const SensorHub = struct {
     }
 
     fn pollCover(self: *SensorHub, now_ms: u64, batch: *EventBatch) void {
-        const ev = self.cover.poll() catch {
+        const ev = self.cover.pollWithAmbientLux(self.last_ambient_lux) catch {
             self.recordFault(.hall_cover, batch);
             return;
         };
@@ -197,6 +230,9 @@ pub const SensorHub = struct {
                     self.touch.powerOff() catch self.recordFault(.touch, batch);
                 }
                 batch.push(.cover_sleep);
+            },
+            .wake_locked_out => {
+                batch.push(.cover_wake_locked_out);
             },
         }
     }
@@ -250,10 +286,27 @@ pub const SensorHub = struct {
         };
         self.recordOk(.als, now_ms);
 
+        if (self.cfg.enable_stuck_detector) {
+            const stuck = self.stuck_detectors[@backingInt(SensorId.als)].observeAlsSample(sample, now_ms);
+            if (stuck != .none) {
+                batch.push(.{ .stuck_register_fault = .{ .sensor = .als, .kind = stuck } });
+            }
+        }
+
         const cal_mlux = self.cal.als.apply(sample.milli_lux);
         const filtered = self.als.ema.update(cal_mlux);
-        const target = self.als.auto_fl.computeTarget(filtered);
+        self.last_ambient_lux = filtered / 1000;
 
+        if (self.cfg.use_perceptual_curve) {
+            if (self.perceptual_curve.update(filtered, now_ms)) |target| {
+                self.last_fl_valid = true;
+                self.last_fl_target = target;
+                batch.push(.{ .auto_frontlight_target = target });
+            }
+            return;
+        }
+
+        const target = self.als.auto_fl.computeTarget(filtered);
         const changed = !self.last_fl_valid or
             absDiffU16(target.brightness_permille, self.last_fl_target.brightness_permille) >= self.cfg.frontlight_delta_permille or
             absDiffU16(target.warmth_permille, self.last_fl_target.warmth_permille) >= self.cfg.frontlight_delta_permille;
@@ -275,6 +328,13 @@ pub const SensorHub = struct {
         };
         self.recordOk(.accel, now_ms);
 
+        if (self.cfg.enable_stuck_detector) {
+            const stuck = self.stuck_detectors[@backingInt(SensorId.accel)].observeAccelAxes(raw_s.x_mg, raw_s.y_mg, raw_s.z_mg, now_ms);
+            if (stuck != .none) {
+                batch.push(.{ .stuck_register_fault = .{ .sensor = .accel, .kind = stuck } });
+            }
+        }
+
         const cal_s = self.cal.accel.apply(raw_s);
         if (self.accel.orientation.update(cal_s, now_ms)) |orient| {
             batch.push(.{ .orientation_changed = .{
@@ -283,9 +343,17 @@ pub const SensorHub = struct {
             } });
         }
 
-        const motion = self.accel.shock.update(cal_s, now_ms);
-        if (motion != .none) {
-            batch.push(.{ .drop_impact = motion });
+        const shock_ev = self.accel.shock.update(cal_s, now_ms);
+        if (shock_ev != .none) {
+            batch.push(.{ .drop_impact = shock_ev });
+        }
+
+        if (self.cfg.enable_motion_gestures) {
+            const tap_ev = self.tap_detector.update(cal_s, now_ms);
+            if (tap_ev != .none) batch.push(.{ .tap = tap_ev });
+            if (self.tilt_detector.update(cal_s, now_ms)) |tilt_dir| {
+                batch.push(.{ .tilt = tilt_dir });
+            }
         }
     }
 };
