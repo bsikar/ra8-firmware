@@ -42,3 +42,6 @@ python3 scripts/checks/check_file_size.py libs/fw_drv_display/src/*.zig libs/fw_
 ### Phase 5: Typography, UI Icon Pack & Transition Planner
 - `src/bitmap_font.zig`: Zero-heap 4-bpp anti-aliased font metrics/renderer (proportional & monospace, word-wrap, ellipsis) and built-in 24-icon 16x16 4-bpp AA UI icon pack (`play`..`warning`) blitting directly onto `blit.Surface`.
 - `src/transitions.zig`: Zero-heap bounded E-Ink transition planner (`page_turn_du_strip`, `gc16_anti_ghost_clear`, `dim_to_screensaver`, `wake_reveal`) coordinated with `WaveformScheduler`.
+
+### Phase 6: Z-Ordered Layer Compositor
+- `src/compositor.zig`: Zero-heap z-ordered E-Ink layer compositor (`app_viewport`, `status_bar`, `mini_audio_bar`, `quick_shade`, `modal_dialog` with 4x4 Bayer backdrop dither dim, `toast_banner`) with full & edge-band occlusion culling, clip intersection, single-pass Light/Dark inversion without double-draws, and `diff_engine` -> `WaveformScheduler` integration.

@@ -19,7 +19,8 @@
     "src/diff_engine.zig",
     "src/diagnostics.zig",
     "src/bitmap_font.zig",
-    "src/transitions.zig"
+    "src/transitions.zig",
+    "src/compositor.zig"
   ],
-  "minimum_tests": 47
+  "minimum_tests": 49
 }
