@@ -98,7 +98,7 @@ Where each column comes from:
 | `ra8_pfs` | 1 | 5 | 6 | 0 |
 | `ra8_poeg` | 3 | 16 | 4 | 1 |
 | `ra8_port` | 1 | 16 | 8 | 0 |
-| `ra8_prcr` | 1 | 2 | 30 | 16 |
+| `ra8_prcr` | 1 | 2 | 28 | 16 |
 | `ra8_pwr` | 2 | 9 | 2 | 0 |
 | `ra8_reset` | 3 | 15 | 6 | 4 |
 | `ra8_rmac` | 9 | 41 | 11 | 0 |

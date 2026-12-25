@@ -5,7 +5,7 @@
 
 Four checkers in this tree have now had the same defect: a hand-written
 ``SCAN_ROOTS`` / ``SOURCE_SUFFIXES`` tuple that quietly stopped describing the
-repository.  ``check_file_size.py`` and ``check_function_size.py`` were the
+repository.  ``check_file_size.py`` was historically one of the
 worst of them -- their roots omitted ``scripts/`` and their suffixes covered
 only C/C++, so the documented 1000-line file cap and the 60-line NASA Rule 4
 function cap had never once applied to a Python or shell file.
@@ -482,7 +482,7 @@ _IMAGE_MARKER_NAME = "vector_table.c"
 #: app directory without the marker pair, so the pair rule alone derives the
 #: EMPTY set over the live tree -- a discriminator that classifies nothing and
 #: reports agreement forever. What still distinguishes an image is the macro
-#: the app's CMakeLists invokes: these two cross-compile and link, while a host
+#: the app's manifest declares: these cross-compile and link, while a host
 #: program reaches for plain ``add_executable``. Both rules are kept, ORed: the
 #: pair is still sufficient on its own, so an app that carries its own script
 #: and vector table is classified the day it lands, with no allowlist.
@@ -504,7 +504,7 @@ def firmware_app_dirs(paths: list[str] | None = None, root: Path | None = None) 
             tree.
         root: Directory the paths are relative to, for reading the build file
             of a candidate. Defaults to the repository root. A fixture that
-            does not list a ``CMakeLists.txt`` never reaches it.
+            does not list an ``app.zon`` never reaches it.
 
     Returns:
         The matching repo-relative directories, sorted, with no trailing slash.

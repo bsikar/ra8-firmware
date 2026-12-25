@@ -12,9 +12,7 @@
 //!   test                  Build and run the whole migrated-library slice
 //!   test-zig              Run the Zig-native suites of the migrated libraries
 //!   test-codecs           Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)
-//!   test-soup             Alias for test-codecs (retained for CI compatibility)
 //!   tcpip-host            Run the ra8_ipif host harness over posix_runtime and ra8_tcpip
-//!   netxduo-host          Alias for tcpip-host (retained for compatibility)
 //!   arm                   Cross-build every app in tests/zig_build_graph/app_table.zig
 //!   mod-hello-m33         Build the hello-world RMOD module for CPU1 as arm/mod_hello_m33.elf
 //!   mod-tour-m33          Build the syscall-tour module for CPU1 as arm/mod_tour_m33.elf
@@ -154,7 +152,7 @@ pub fn build(b: *std.Build) void {
     emu_hil_tools.addTests(b, zig_test_step, optimize);
     codec_suites.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
-    cross_build.addSoupParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
+    cross_build.addMiddlewareParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     // The fwapp setup example (apps/board/rtos_modules/fwapp_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
@@ -208,14 +206,10 @@ pub fn build(b: *std.Build) void {
 
     const codecs_step = b.step("test-codecs", "Run pure-Zig codec suites (fw_unarch, fw_xz, fw_deflate, fw_webp, fw_imgdec, fw_ttf)");
     codec_suites.addSuite(b, codecs_step, target, optimize);
-    const soup_step = b.step("test-soup", "Alias for test-codecs (retained for CI compatibility)");
-    soup_step.dependOn(codecs_step);
     test_step.dependOn(codecs_step);
 
     const tcpip_host_step = b.step("tcpip-host", tcpip_host.step_description);
     tcpip_host.add(b, tcpip_host_step, target, optimize);
-    const netxduo_alias_step = b.step("netxduo-host", "Alias for tcpip-host (retained for compatibility)");
-    netxduo_alias_step.dependOn(tcpip_host_step);
     test_step.dependOn(tcpip_host_step);
 
     const tools_step = b.step("tools", host_tools.step_description);
@@ -310,14 +304,6 @@ pub fn build(b: *std.Build) void {
             parity_step.dependOn(&print_ns.step);
         }
     }
-
-    // The vendored-C slice's own manifest row: the SOUP tree, the porting
-    // header that configures it, and the C suite that exercises it.
-    const print_soup = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
-    print_soup.addArg(codec_suites.slice.name);
-    print_soup.addArg(codec_suites.slice.porting_header);
-    print_soup.addArg(codec_suites.slice.zig_suite_path);
-    parity_step.dependOn(&print_soup.step);
 
     // The app tree's row. Its third number is how many kinds of app the
     // cross-build table has never built: the distance left to RA8FW-332.

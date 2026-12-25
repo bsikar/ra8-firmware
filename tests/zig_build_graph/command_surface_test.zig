@@ -109,7 +109,7 @@ test "the core CI steps are reachable on the just command surface" {
     const recipes = try command_surface.parseRecipes(allocator, just_zig_source);
     defer allocator.free(recipes);
 
-    for ([_][]const u8{ "test-soup", "tcpip-host", "shapes" }) |step| {
+    for ([_][]const u8{ "test-codecs", "tcpip-host", "shapes" }) |step| {
         var found = false;
         for (recipes) |recipe| {
             const dispatch = recipe.dispatch orelse continue;

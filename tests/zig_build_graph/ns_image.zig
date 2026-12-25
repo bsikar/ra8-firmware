@@ -47,22 +47,7 @@ const pkg_path = @import("pkg_path.zig");
 const app_local = @import("app_local.zig");
 const ns_linker_script = @import("ns_linker_script.zig");
 
-/// One vendored tree the NS image compiles into itself, as the app's own
-/// `file(GLOB)` selects it.
 pub const ZigArchive = app_local.ZigArchive;
-
-pub const VendoredSet = struct {
-    dir: []const u8,
-    /// Basename prefix the glob selects. Empty means every `*.c` in the
-    /// directory. `ux_device_class_cdc_acm_` is a prefix rather than the whole
-    /// directory on purpose: the tree holds 225 class drivers and this image
-    /// wants 15 of them.
-    prefix: []const u8 = "",
-    /// Basename prefixes the app's `list(FILTER ... EXCLUDE REGEX)` removes.
-    /// The two device/host simulators are not built for hardware.
-    excluded_prefixes: []const []const u8 = &.{},
-    suppressions: []const []const u8 = &.{},
-};
 
 /// The Non-Secure executable of a two-project TrustZone app.
 pub const NsImage = struct {
@@ -80,7 +65,7 @@ pub const NsImage = struct {
     /// First-party Zig bridge sources built with `translate-c` over this
     /// image's own include and define set.
     zig_sources: []const []const u8 = &.{},
-    vendored: []const VendoredSet,
+    vendored: []const struct {} = &.{},
     /// `target_compile_definitions(... PRIVATE ...)` on this target.
     defines: []const []const u8,
     /// Include directories relative to the APP directory, in call order.
@@ -130,10 +115,6 @@ pub const NsImage = struct {
     link_libs: []const []const u8 = &.{},
 };
 
-/// The RoT header unit every NS image carries (a Zig object since RA8FW-639),
-/// and the include directory the app sources read `ra8_tz_secure_boot.h` from.
-pub const rot_header_include_dir = "libs/ra8_tz_secure_boot/inc";
-
 pub const target_dialect_flags = [_][]const u8{ "-fshort-enums", "-ffreestanding" };
 
 /// One translation unit of the NS image and the suppressions its own set
@@ -143,51 +124,11 @@ pub const Unit = struct {
     suppressions: []const []const u8 = &.{},
 };
 
-fn lessThanPath(_: void, a: Unit, b: Unit) bool {
-    return std.mem.lessThan(u8, a.path, b.path);
-}
-
-fn isExcluded(set: VendoredSet, basename: []const u8) bool {
-    for (set.excluded_prefixes) |prefix| {
-        if (std.mem.startsWith(u8, basename, prefix)) return true;
-    }
-    return false;
-}
-
-/// True when the glob for `set` selects `basename`: the prefix matches and no
-/// exclusion does. A pure predicate so both arms of both rules are assertable
-/// without a 400-TU cross-build.
-pub fn vendoredSelects(set: VendoredSet, basename: []const u8) bool {
-    if (!std.mem.endsWith(u8, basename, ".c")) return false;
-    if (set.prefix.len != 0 and !std.mem.startsWith(u8, basename, set.prefix)) return false;
-    return !isExcluded(set, basename);
-}
-
-fn collectVendored(b: *std.Build, set: VendoredSet, out: *std.ArrayList(Unit)) void {
-    var dir = pkg_path.openDir(b, set.dir) orelse return;
-    defer dir.close(b.graph.io);
-
-    const first = out.items.len;
-    var it = dir.iterate();
-    while (it.next(b.graph.io) catch |err| {
-        std.debug.panic("ra8: cannot walk '{s}': {s}", .{ set.dir, @errorName(err) });
-    }) |entry| {
-        if (entry.kind != .file) continue;
-        if (!vendoredSelects(set, entry.name)) continue;
-        out.append(b.allocator, .{
-            .path = b.fmt("{s}/{s}", .{ set.dir, b.dupe(entry.name) }),
-            .suppressions = set.suppressions,
-        }) catch @panic("OOM");
-    }
-    std.mem.sort(Unit, out.items[first..], {}, lessThanPath);
-}
-
 pub fn units(b: *std.Build, app_dir: []const u8, image: NsImage) []const Unit {
     var out: std.ArrayList(Unit) = .empty;
     for (image.app_sources) |source| {
         out.append(b.allocator, .{ .path = b.pathJoin(&.{ app_dir, source }) }) catch @panic("OOM");
     }
-    for (image.vendored) |set| collectVendored(b, set, &out);
     for (image.vendored_units) |u| out.append(b.allocator, u) catch @panic("OOM");
     for (image.private_sources) |source| out.append(b.allocator, .{ .path = source }) catch @panic("OOM");
     return out.items;
@@ -227,7 +168,6 @@ pub fn includeDirs(
     mw: middleware_mod.Middleware,
 ) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    out.append(b.allocator, rot_header_include_dir) catch @panic("OOM");
     for (image.app_include_dirs) |dir_path| {
         out.append(b.allocator, b.pathJoin(&.{ app_dir, dir_path })) catch @panic("OOM");
     }
@@ -279,7 +219,6 @@ pub fn compileFlags(
         .name = "",
         .app_sources = &.{},
         .private_sources = &.{},
-        .vendored = &.{},
         .defines = &.{},
         .app_include_dirs = &.{},
         .include_dirs = &.{},

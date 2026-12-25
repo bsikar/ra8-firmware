@@ -22,7 +22,6 @@ default:
     @echo "  just zig::test              Run every suite in the slice"
     @echo "  just zig::test_zig          Run the Zig-native suites only"
     @echo "  just zig::test_codecs       Run the pure-Zig codec suites"
-    @echo "  just zig::test_soup         Alias for test_codecs (CI compatibility)"
     @echo "  just zig::arm               Cross-build every app in app_table.zig"
     @echo "  just zig::shapes            Check the app-shape ledger against the tree"
     @echo "  just zig::gen-tool          Build zig-out/bin/ra8_gen"
@@ -33,7 +32,6 @@ default:
     @echo "  just zig::mod-translate-m33    Build the translation module's shell for CPU1"
     @echo "  just zig::mod-touch-led-m33    Build the touch-to-LED demo module for CPU1"
     @echo "  just zig::tcpip-host          Run the ra8_ipif host harness over posix_runtime and ra8_tcpip"
-    @echo "  just zig::netxduo-host        Alias for tcpip-host (retained for compatibility)"
     @echo "  just zig::tools               Build and test every host app and developer tool"
     @echo "  just zig::host-tests          Run the full host test suite via tests/build.zig"
     @echo "  just zig::rtos-module-check    Build Zig module probes via C, check relocations"
@@ -73,10 +71,6 @@ test_zig: _zig
 test_codecs: _zig
     "${RA8_ZIG}" build test-codecs
 
-# Alias for test_codecs (retained for CI compatibility)
-test_soup: _zig
-    "${RA8_ZIG}" build test-soup
-
 # Cross-build every example application in tests/zig_build_graph/app_table.zig
 arm: _zig
     "${RA8_ZIG}" build arm
@@ -115,10 +109,6 @@ mod-touch-led-m33: _zig
 # The ra8_ipif host harness over the first-party Zig RTOS POSIX compat layer and ra8_tcpip.
 tcpip-host: _zig
     "${RA8_ZIG}" build tcpip-host
-
-# Alias for tcpip-host (retained for compatibility).
-netxduo-host: _zig
-    "${RA8_ZIG}" build netxduo-host
 
 # Zig RTOS module objects through the C backend and gcc, with the
 # data-relocation check on the linked probes (RA8FW-540).

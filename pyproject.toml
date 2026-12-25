@@ -14,31 +14,15 @@ dependencies = []
 
 [dependency-groups]
 runtime = [
-  { include-group = "hil" },
-  "PyYAML==6.0.3",
+  "Pillow==12.2.0",
 ]
 dev = [
   { include-group = "runtime" },
-  "libclang==18.1.1",
   "ruff==0.16.10",
   "yamllint==1.38.0",
 ]
 ci = [
   { include-group = "dev" },
-]
-hil = [
-  "Pillow==12.2.0",
-  "pyserial==3.5",
-  "pyusb==1.3.1",
-  "python-dotenv==1.2.2",
-  "python-kasa==0.10.2",
-]
-infra = [
-  "ansible-core==2.19.11",
-  "hvac==2.4.0",
-]
-k3s = [
-  "kubernetes==35.0.0",
 ]
 vela = [
   "ethos-u-vela==5.1.0",
@@ -46,7 +30,7 @@ vela = [
 
 [tool.uv]
 package = false
-default-groups = ["dev", "infra", "k3s", "vela"]
+default-groups = ["dev"]
 
 # Ruff configuration for first-party Python (every tracked *.py in the tree).
 #
@@ -124,7 +108,7 @@ select = [
   #
   # These files implement every CI gate in the repo, so the ones worth having
   # are the ones a green run does not distinguish from a real pass -- the
-  # FATAL-on-empty-scan guards in check_file_size / check_function_size /
+  # FATAL-on-empty-scan guards in check_file_size /
   # check_lint_coverage / lint_targets, and, in the other direction,
   # stack_usage_check exiting 0 both when it finds no .su files and when they
   # parse to zero functions.
@@ -204,13 +188,6 @@ ignore = [
 # targeted, justified suppression from decaying into a blanket one.
 
 [tool.ruff.lint.per-file-ignores]
-# The ONE place a private member of code this repo does not own is touched.
-# TPAP smart plugs are not discoverable, so every connection parameter has to
-# be pinned on the transport and the library's discovery step stubbed out;
-# python-kasa exposes no public API for either. This is recorded here rather
-# than as 15 inline noqa lines so the coupling reads as one documented fact
-# about the driver, and so the rule keeps firing everywhere else in the tree.
-# If python-kasa ever grows a public seam for this, delete the line.
 # These are intentionally stdlib unittest suites because the gate is runnable
 # without pytest. PT009 asks for bare asserts and PT027 asks for pytest.raises;
 # both would make the syntax disagree with the portable stdlib runner. Normal

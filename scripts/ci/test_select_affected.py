@@ -41,29 +41,38 @@ def _write_text(path: Path, content: str) -> None:
 
 
 def _make_synthetic_repo(root: Path) -> None:
-    """Populate a minimal synthetic repository tree for graph tests."""
+    """Populate a minimal pure-Zig synthetic repository tree for graph tests."""
     _write_text(
         root / "scripts/emu/smoke.sh",
         'if [ "${#apps[@]}" -eq 0 ]; then\n'
-        "  apps=(blink widget_demo other_demo)\n"
+        "  apps=(blink widget_demo other_demo import_demo)\n"
         "fi\n"
         'smoke_run_single_target "fpb-ra8e1" "fpb_ra8e1::blink_fpb_ra8e1"\n'
         'smoke_run_single_target "fpb-ra4t1" "fpb_ra4t1::blink_fpb_ra4t1"\n',
     )
-    _write_text(root / "libs/leaf_a/inc/leaf_a.h", "#pragma once\n")
-    _write_text(root / "libs/leaf_a/src/leaf_a.c", '#include "leaf_a.h"\n')
+    _write_text(root / "libs/leaf_a/src/leaf_a.zig", "pub fn value() u32 { return 1; }\n")
     _write_text(root / "libs/leaf_a/build.zig.zon", ".{ .name = .leaf_a, .dependencies = .{} }\n")
+    _write_text(root / "libs/leaf_a/build.zig", "// leaf_a\n")
 
-    _write_text(root / "libs/mid_b/inc/mid_b.h", '#include "leaf_a.h"\n')
+    _write_text(
+        root / "libs/mid_b/src/mid_b.zig",
+        'const leaf_a = @import("leaf_a");\npub fn value() u32 { return leaf_a.value(); }\n',
+    )
     _write_text(
         root / "libs/mid_b/build.zig.zon",
         '.{ .name = .mid_b, .dependencies = .{ .leaf_a = .{ .path = "../leaf_a" } } }\n',
     )
-    _write_text(root / "libs/leaf_a/build.zig", "// leaf_a\n")
     _write_text(root / "libs/mid_b/build.zig", "// mid_b\n")
 
-    _write_text(root / "libs/ra8_board_fpb_ra4t1/inc/fpb4.h", "#pragma once\n")
-    _write_text(root / "libs/ra8_board_fpb_ra4t1/src/board.c", '#include "fpb4.h"\n')
+    _write_text(root / "libs/leaf_c/src/leaf_c.zig", "pub const tag: u8 = 7;\n")
+    _write_text(root / "libs/leaf_c/build.zig", "// leaf_c\n")
+    _write_text(
+        root / "libs/import_only_d/src/root.zig",
+        'const leaf_c = @import("leaf_c");\npub const tag = leaf_c.tag;\n',
+    )
+    _write_text(root / "libs/import_only_d/build.zig", "// import_only_d\n")
+
+    _write_text(root / "libs/ra8_board_fpb_ra4t1/src/board.zig", "pub fn init() void {}\n")
 
     _write_text(
         root / "examples/ek_ra8d2/hw_validated/hil/blink/app.zon",
@@ -78,17 +87,39 @@ def _make_synthetic_repo(root: Path) -> None:
         '.{ .name = "other_demo", .description = "Other" }\n',
     )
     _write_text(
+        root / "examples/ek_ra8d2/hw_validated/hil/import_demo/app.zon",
+        '.{ .name = "import_demo", .description = "Zig @import demo" }\n',
+    )
+    _write_text(
+        root / "examples/ek_ra8d2/hw_validated/hil/import_demo/src/main.zig",
+        'const helper = @import("helper.zig");\npub fn main() void { _ = helper.tag; }\n',
+    )
+    _write_text(
+        root / "examples/ek_ra8d2/hw_validated/hil/import_demo/src/helper.zig",
+        'const d = @import("import_only_d");\npub const tag = d.tag;\n',
+    )
+    _write_text(
         root / "examples/fpb_ra4t1/blink_fpb_ra4t1/app.zon",
         '.{ .name = "blink_fpb_ra4t1", .board = "fpb_ra4t1" }\n',
     )
 
     _write_text(root / "tests/build.zig", "// host tests\n")
-    _write_text(root / "tests/unit/src/test_mid_b.c", '#include "mid_b.h"\n')
-    _write_text(root / "tests/unit/src/test_unrelated.c", "#include <stdio.h>\n")
+    _write_text(
+        root / "tests/unit/src/mid_b_helper.zig",
+        'pub const mid_b = @import("mid_b");\n',
+    )
+    _write_text(
+        root / "tests/unit/src/test_mid_b.zig",
+        'const helper = @import("mid_b_helper.zig");\ntest "mid_b" { _ = helper.mid_b.value(); }\n',
+    )
+    _write_text(
+        root / "tests/unit/src/test_unrelated.zig",
+        'const std = @import("std");\ntest "unrelated" { _ = std; }\n',
+    )
 
 
 class SyntheticGraphTests(unittest.TestCase):
-    """Tests against an isolated synthetic repository fixture."""
+    """Tests against an isolated synthetic pure-Zig repository fixture."""
 
     def setUp(self) -> None:
         """Create a temporary synthetic repository graph."""
@@ -110,7 +141,7 @@ class SyntheticGraphTests(unittest.TestCase):
         _expect_eq(plan["mode"], "skip")
         _expect(not plan["run_host_tests"], "docs should not run host tests")
         _expect_eq(plan["host_targets"], [])
-        _expect_eq(plan["ctest_regex"], "")
+        _expect_eq(plan["test_regex"], "")
         for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):
             _expect_eq(plan[key], {"run": False, "mode": "skip", "apps": []})
 
@@ -125,7 +156,7 @@ class SyntheticGraphTests(unittest.TestCase):
         full_paths = [
             "libs/fw_arch_armv8m/src/startup.zig",
             "libs/ra8_posix/src/host.zig",
-            "config/tx_user.h",
+            "config/ra8_config.zon",
             "build.zig",
             "build.zig.zon",
             "scripts/builders/all_examples.sh",
@@ -142,17 +173,17 @@ class SyntheticGraphTests(unittest.TestCase):
                 _expect_eq(plan["mode"], "full")
                 _expect(bool(plan["run_host_tests"]), f"{path} should run host tests")
                 _expect_eq(plan["host_targets"], [])
-                _expect_eq(plan["ctest_regex"], "")
+                _expect_eq(plan["test_regex"], "")
                 for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):
                     _expect_eq(plan[key], {"run": True, "mode": "full", "apps": []})
 
     def test_transitive_rdeps_select_tests_and_examples(self) -> None:
-        """Leaf lib changes propagate transitively through build.zig.zon and CMake."""
-        plan = select_affected.plan_affected(self.graph, ["libs/leaf_a/src/leaf_a.c"])
+        """Leaf lib changes propagate transitively through build.zig.zon and Zig @import."""
+        plan = select_affected.plan_affected(self.graph, ["libs/leaf_a/src/leaf_a.zig"])
         _expect_eq(plan["mode"], "scoped")
         _expect(bool(plan["run_host_tests"]), "leaf_a should run host tests")
         _expect_eq(plan["host_targets"], ["leaf_a_zig_library", "mid_b_zig_library", "test_mid_b"])
-        regex = str(plan["ctest_regex"])
+        regex = str(plan["test_regex"])
         _expect_eq(regex, "^(leaf_a_zig_tests|mid_b_zig_tests|test_mid_b)$")
         _expect(re.search(regex, "leaf_a_zig_tests") is not None, "must match leaf_a_zig_tests")
         _expect(re.search(regex, "test_mid_b") is not None, "must match test_mid_b")
@@ -164,9 +195,29 @@ class SyntheticGraphTests(unittest.TestCase):
         _expect_eq(plan["eil_fpb_ra8e1"], {"run": False, "mode": "skip", "apps": []})
         _expect_eq(plan["eil_fpb_ra4t1"], {"run": False, "mode": "skip", "apps": []})
 
+    def test_zig_import_without_zon_propagates_to_modules_and_examples(self) -> None:
+        """Direct and relative Zig @import chains resolve without build.zig.zon edges."""
+        plan = select_affected.plan_affected(self.graph, ["libs/leaf_c/src/leaf_c.zig"])
+        _expect_eq(plan["mode"], "scoped")
+        _expect_eq(
+            plan["host_targets"],
+            ["import_only_d_zig_library", "leaf_c_zig_library"],
+        )
+        _expect_eq(
+            plan["eil_ek_ra8d2"],
+            {"run": True, "mode": "scoped", "apps": ["blink", "import_demo"]},
+        )
+
+    def test_relative_zig_test_helper_selects_importing_test(self) -> None:
+        """Editing a relative .zig helper imported by a test selects that test."""
+        plan = select_affected.plan_affected(self.graph, ["tests/unit/src/mid_b_helper.zig"])
+        _expect_eq(plan["mode"], "scoped")
+        _expect_eq(plan["host_targets"], ["test_mid_b"])
+        _expect_eq(plan["test_regex"], "^(test_mid_b)$")
+
     def test_board_only_skips_host_tests_and_other_boards(self) -> None:
         """Editing fpb-ra4t1 BSP runs only fpb-ra4t1 EIL and skips host tests."""
-        plan = select_affected.plan_affected(self.graph, ["libs/ra8_board_fpb_ra4t1/src/board.c"])
+        plan = select_affected.plan_affected(self.graph, ["libs/ra8_board_fpb_ra4t1/src/board.zig"])
         _expect_eq(plan["mode"], "scoped")
         _expect(not plan["run_host_tests"], "board-only change should skip host tests")
         _expect_eq(plan["host_targets"], [])
@@ -183,7 +234,7 @@ class SyntheticGraphTests(unittest.TestCase):
         _expect_eq(plan["mode"], "scoped")
         _expect(bool(plan["run_host_tests"]), "tests/build.zig must run host tests")
         _expect_eq(plan["host_targets"], [])
-        _expect_eq(plan["ctest_regex"], "")
+        _expect_eq(plan["test_regex"], "")
         for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):
             _expect_eq(plan[key], {"run": False, "mode": "skip", "apps": []})
 
@@ -192,10 +243,10 @@ class SyntheticGraphTests(unittest.TestCase):
         orig_limit = select_affected.MAX_SCOPED_TESTS
         try:
             select_affected.MAX_SCOPED_TESTS = 2
-            plan = select_affected.plan_affected(self.graph, ["libs/leaf_a/src/leaf_a.c"])
+            plan = select_affected.plan_affected(self.graph, ["libs/leaf_a/src/leaf_a.zig"])
             _expect(bool(plan["run_host_tests"]), "overflow should still run host tests")
             _expect_eq(plan["host_targets"], [])
-            _expect_eq(plan["ctest_regex"], "")
+            _expect_eq(plan["test_regex"], "")
         finally:
             select_affected.MAX_SCOPED_TESTS = orig_limit
 
@@ -217,7 +268,10 @@ class SyntheticGraphTests(unittest.TestCase):
         base_sha = subprocess.check_output(  # noqa: S603
             [git_bin, "-C", str(self.root), "rev-parse", "HEAD"], text=True
         ).strip()
-        _write_text(self.root / "tests/unit/src/test_unrelated.c", "#include <stdio.h>\n// edit\n")
+        _write_text(
+            self.root / "tests/unit/src/test_unrelated.zig",
+            'const std = @import("std");\ntest "unrelated" { _ = std; } // edit\n',
+        )
         subprocess.run(  # noqa: S603
             [git_bin, "-C", str(self.root), "commit", "-am", "edit"],
             check=True,
@@ -239,7 +293,7 @@ class SyntheticGraphTests(unittest.TestCase):
         plan = json.loads(out)
         _expect_eq(plan["mode"], "scoped")
         _expect_eq(plan["host_targets"], ["test_unrelated"])
-        _expect_eq(plan["ctest_regex"], "^(test_unrelated)$")
+        _expect_eq(plan["test_regex"], "^(test_unrelated)$")
 
 
 class RealRepoGraphTests(unittest.TestCase):
@@ -286,7 +340,7 @@ class RealRepoGraphTests(unittest.TestCase):
             "fw_translate_zig_library",
         ):
             _expect(expected in targets, f"missing expected target {expected}")
-        regex = str(plan["ctest_regex"])
+        regex = str(plan["test_regex"])
         re.compile(regex)
         for test_name in (
             "fw_widget_zig_tests",
@@ -318,7 +372,6 @@ class RealRepoGraphTests(unittest.TestCase):
             {"run": True, "mode": "scoped", "apps": ["blink_fpb_ra4t1"]},
         )
 
-
     def test_map_third_party_shared_lib_resolves_fw_modules(self) -> None:
         """Pure-Zig codec/image edits resolve to fw_epub/fw_reflow/fw_rabook_compile."""
         for src in ("apps/shared_libs/fw_deflate/src/a.zig", "libs/fw_imgdec/src/a.zig"):
@@ -340,7 +393,7 @@ class RealRepoGraphTests(unittest.TestCase):
         _expect_eq(plan["mode"], "full")
         _expect(bool(plan["run_host_tests"]), "build.zig edit must run host tests")
         _expect_eq(plan["host_targets"], [])
-        _expect_eq(plan["ctest_regex"], "")
+        _expect_eq(plan["test_regex"], "")
         for key in ("eil_ek_ra8d2", "eil_fpb_ra8e1", "eil_fpb_ra4t1"):
             _expect_eq(plan[key], {"run": True, "mode": "full", "apps": []})
 

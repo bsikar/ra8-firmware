@@ -217,10 +217,10 @@ pub fn flagsForRow(
     source: []const u8,
     base_flags: []const []const u8,
 ) []const []const u8 {
-    const extra_soup = compileOptionsFor(source);
-    if (extra_soup.len == 0) return base_flags;
+    const extra_opts = compileOptionsFor(source);
+    if (extra_opts.len == 0) return base_flags;
     var combined: std.ArrayList([]const u8) = .empty;
     combined.appendSlice(allocator, base_flags) catch @panic("OOM");
-    combined.appendSlice(allocator, extra_soup) catch @panic("OOM");
+    combined.appendSlice(allocator, extra_opts) catch @panic("OOM");
     return combined.items;
 }

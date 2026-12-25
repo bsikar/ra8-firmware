@@ -618,7 +618,6 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
 
     // Every OFF_TARGET_LIBS entry's `inc`, which lands on EVERY unit in the
     // app and not only on the library's own. See off_target.zig.
-    off_target_mod.appendIncludeDirs(b, app.off_target_libs, &dirs);
 
     for (app.extra_srcs) |source| {
         dirs.append(b.allocator, std.fs.path.dirname(source) orelse ".") catch @panic("OOM");
