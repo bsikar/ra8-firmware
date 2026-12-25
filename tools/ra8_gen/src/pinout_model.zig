@@ -142,7 +142,7 @@ pub fn expectedIoPorts(v: Variant) usize {
         3 => 149, // AB mipi=false
         4 => 186, // AJ mipi=true
         5 => 195, // AJ mipi=false
-        else => unreachable,
+        else => 0,
     };
 }
 
@@ -173,7 +173,7 @@ pub const Part = struct {
         return switch (self.feature) {
             'A', 'B' => "single",
             'J', 'K' => "dual",
-            else => unreachable,
+            else => "unknown",
         };
     }
 
@@ -192,7 +192,7 @@ pub fn mramLabel(c: u8) []const u8 {
         'F' => "1 MB MRAM",
         'R' => "5 MB (1 MB MRAM + 4 MB flash)",
         'S' => "9 MB (1 MB MRAM + 8 MB flash)",
-        else => unreachable,
+        else => "unknown",
     };
 }
 
@@ -200,7 +200,7 @@ pub fn tempLabel(c: u8) []const u8 {
     return switch (c) {
         'L' => "0 to 95 C",
         'D' => "-40 to 105 C",
-        else => unreachable,
+        else => "unknown",
     };
 }
 
@@ -261,8 +261,11 @@ pub fn splitBall(ball: []const u8) ?struct { row: []const u8, num: u16 } {
 }
 
 pub fn ballLess(_: void, a: []const u8, b: []const u8) bool {
-    const pa = splitBall(a).?;
-    const pb = splitBall(b).?;
+    const pa = splitBall(a) orelse {
+        if (splitBall(b) == null) return std.mem.order(u8, a, b) == .lt;
+        return false;
+    };
+    const pb = splitBall(b) orelse return true;
     if (pa.row.len != pb.row.len) return pa.row.len < pb.row.len;
     const row_ord = std.mem.order(u8, pa.row, pb.row);
     if (row_ord != .eq) return row_ord == .lt;
@@ -274,4 +277,13 @@ pub fn portLess(_: void, a: []const u8, b: []const u8) bool {
     const is_std_b = b.len == 4 and b[0] == 'P' and ((b[1] >= '0' and b[1] <= '9') or (b[1] >= 'A' and b[1] <= 'F')) and (b[2] >= '0' and b[2] <= '9') and (b[3] >= '0' and b[3] <= '9');
     if (is_std_a != is_std_b) return is_std_a;
     return std.mem.order(u8, a, b) == .lt;
+}
+
+test "pinout_model ballLess and label fallbacks handle malformed inputs without trapping" {
+    try std.testing.expect(ballLess({}, "A1", "A2"));
+    try std.testing.expect(ballLess({}, "A1", "bad"));
+    try std.testing.expect(!ballLess({}, "bad", "A1"));
+    try std.testing.expect(ballLess({}, "bad1", "bad2"));
+    try std.testing.expectEqualStrings("unknown", mramLabel('?'));
+    try std.testing.expectEqualStrings("unknown", tempLabel('?'));
 }

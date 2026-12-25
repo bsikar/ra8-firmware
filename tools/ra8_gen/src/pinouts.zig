@@ -42,7 +42,7 @@ fn validateVariant(
         if (p.len > 0) try port_set.put(alloc, p, {});
     }
 
-    const pkg = model.getPackage(&variant.package).?;
+    const pkg = model.getPackage(&variant.package) orelse return error.ParseError;
     if (mine_count != pkg.balls) return error.ParseError;
     if (port_set.count() != model.expectedIoPorts(variant)) return error.ParseError;
 

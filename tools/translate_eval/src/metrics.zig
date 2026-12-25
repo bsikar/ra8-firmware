@@ -22,13 +22,13 @@ pub const DetMetrics = struct {
     fn_count: u32 = 0,
 
     pub fn precision(self: DetMetrics) f64 {
-        const denom = self.tp + self.fp;
+        const denom: u64 = @as(u64, self.tp) + @as(u64, self.fp);
         if (denom == 0) return if (self.fn_count == 0) 1.0 else 0.0;
         return @as(f64, @floatFromInt(self.tp)) / @as(f64, @floatFromInt(denom));
     }
 
     pub fn recall(self: DetMetrics) f64 {
-        const denom = self.tp + self.fn_count;
+        const denom: u64 = @as(u64, self.tp) + @as(u64, self.fn_count);
         if (denom == 0) return if (self.fp == 0) 1.0 else 0.0;
         return @as(f64, @floatFromInt(self.tp)) / @as(f64, @floatFromInt(denom));
     }
@@ -41,9 +41,9 @@ pub const DetMetrics = struct {
     }
 
     pub fn add(self: *DetMetrics, other: DetMetrics) void {
-        self.tp += other.tp;
-        self.fp += other.fp;
-        self.fn_count += other.fn_count;
+        self.tp +|= other.tp;
+        self.fp +|= other.fp;
+        self.fn_count +|= other.fn_count;
     }
 };
 
@@ -125,7 +125,7 @@ pub fn toCodepoints(allocator: std.mem.Allocator, utf8: []const u8) ![]u21 {
             i += 1;
             continue;
         };
-        if (i + seq_len > utf8.len) {
+        if (utf8.len - i < seq_len) {
             try list.append(allocator, 0xFFFD);
             break;
         }
@@ -373,8 +373,8 @@ pub const BleuAccum = struct {
             if (self.hyp_totals[idx] == 0) continue;
             active += 1;
             const smooth: u64 = if (idx > 0 and self.matches[idx] == 0) 1 else 0;
-            const num: f64 = @floatFromInt(self.matches[idx] + smooth);
-            const den: f64 = @floatFromInt(self.hyp_totals[idx] + smooth);
+            const num: f64 = @floatFromInt(self.matches[idx] +| smooth);
+            const den: f64 = @floatFromInt(self.hyp_totals[idx] +| smooth);
             if (num <= 0.0) return 0.0;
             log_sum += @log(num / den);
         }
@@ -387,4 +387,18 @@ pub fn computeBleu4(allocator: std.mem.Allocator, hyp_utf8: []const u8, ref_utf8
     var acc = BleuAccum{};
     try acc.addSentence(allocator, hyp_utf8, ref_utf8);
     return acc.score();
+}
+
+test "toCodepoints handles truncated UTF-8 sequences and DetMetrics avoids u32 overflow" {
+    const alloc = std.testing.allocator;
+    // Valid ASCII + truncated 3-byte lead (0xE3 0x81)
+    const cps = try toCodepoints(alloc, &.{ 'A', 0xE3, 0x81 });
+    defer alloc.free(cps);
+    try std.testing.expectEqualSlices(u21, &.{ 'A', 0xFFFD }, cps);
+
+    var m = DetMetrics{ .tp = std.math.maxInt(u32), .fp = 1, .fn_count = 1 };
+    try std.testing.expect(m.precision() > 0.99);
+    try std.testing.expect(m.recall() > 0.99);
+    m.add(.{ .tp = 10, .fp = 10, .fn_count = 10 });
+    try std.testing.expectEqual(std.math.maxInt(u32), m.tp);
 }

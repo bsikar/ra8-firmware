@@ -14,10 +14,11 @@ pub fn ra8_viewer_view_requirements(
     reader: ?*const abi.ra8_viewer_reader_t,
     out_ptr: ?*abi.ra8_viewer_view_requirements_t,
 ) callconv(.c) abi.ra8_err_t {
-    if (reader == null or out_ptr == null) {
+    if (reader == null) {
         return abi.k_ra8_err_null_ptr;
     }
-    out_ptr.?.* = std.mem.zeroes(abi.ra8_viewer_view_requirements_t);
+    const out = out_ptr orelse return abi.k_ra8_err_null_ptr;
+    out.* = std.mem.zeroes(abi.ra8_viewer_view_requirements_t);
     return abi.k_ra8_err_not_supported;
 }
 
@@ -30,12 +31,15 @@ pub fn ra8_viewer_view_open(
     req_ptr: ?*const abi.ra8_viewer_view_requirements_t,
     report_ptr: ?*abi.ra8_viewer_workspace_report_t,
 ) callconv(.c) abi.ra8_err_t {
-    if (out_ptr == null or reader == null or req_ptr == null or report_ptr == null) {
+    if (reader == null) {
         return abi.k_ra8_err_null_ptr;
     }
-    out_ptr.?.* = null;
-    report_ptr.?.* = .{
-        .required_bytes = req_ptr.?.required_bytes,
+    const out = out_ptr orelse return abi.k_ra8_err_null_ptr;
+    const req = req_ptr orelse return abi.k_ra8_err_null_ptr;
+    const report = report_ptr orelse return abi.k_ra8_err_null_ptr;
+    out.* = null;
+    report.* = .{
+        .required_bytes = req.required_bytes,
         .supplied_bytes = workspace_bytes,
     };
     _ = title;
@@ -50,4 +54,12 @@ pub fn ra8_viewer_view_pump(view: ?*abi.ra8_viewer_view_t) callconv(.c) bool {
 
 pub fn ra8_viewer_view_close(view: ?*abi.ra8_viewer_view_t) callconv(.c) void {
     _ = view;
+}
+
+test "viewer view stub handles null pointers and reports not_supported" {
+    var req = std.mem.zeroes(abi.ra8_viewer_view_requirements_t);
+    try std.testing.expectEqual(abi.k_ra8_err_null_ptr, ra8_viewer_view_requirements(null, &req));
+    var out_view: ?*abi.ra8_viewer_view_t = null;
+    var report = std.mem.zeroes(abi.ra8_viewer_workspace_report_t);
+    try std.testing.expectEqual(abi.k_ra8_err_null_ptr, ra8_viewer_view_open(&out_view, null, null, null, 0, &req, &report));
 }

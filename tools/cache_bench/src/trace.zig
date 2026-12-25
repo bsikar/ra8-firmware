@@ -102,7 +102,7 @@ pub fn cb_traces_synthetic(out: [*]internal.cb_trace_t) void {
 
 fn internalTraceReadByte(cursor: *internal.cb_trace_cursor_t, out: *u8, eof: *bool) internal.cb_io_status_t {
     if (cursor.read_at == cursor.read_count) {
-        const trace = cursor.trace.?;
+        const trace = cursor.trace orelse return internal.k_cb_io_fault;
         if (cursor.source_offset >= trace.source.size) {
             eof.* = true;
             return internal.k_cb_io_ok;
@@ -113,7 +113,7 @@ fn internalTraceReadByte(cursor: *internal.cb_trace_cursor_t, out: *u8, eof: *bo
             @intCast(remaining)
         else
             cursor.read_buffer.len;
-        const read_fn = trace.source.read.?;
+        const read_fn = trace.source.read orelse return internal.k_cb_io_fault;
         const status = read_fn(
             trace.source.ctx,
             cursor.source_offset,
@@ -204,7 +204,8 @@ fn internalTraceScanKey(index: u64, huge: bool) internal.cb_key_t {
 
 fn internalTraceSyntheticNext(cursor: *internal.cb_trace_cursor_t) internal.cb_key_t {
     const index = cursor.index;
-    switch (cursor.trace.?.kind) {
+    const trace = cursor.trace orelse return .{ .object_id = 0, .page = 0 };
+    switch (trace.kind) {
         internal.k_cb_trace_seq => {
             return .{
                 .object_id = k_cb_obj_book,

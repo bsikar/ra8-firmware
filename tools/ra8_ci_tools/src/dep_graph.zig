@@ -168,8 +168,7 @@ fn registerSource(alloc: std.mem.Allocator, io: std.Io, reg: *RepoGraph, aux_hdr
     var pending: std.ArrayList([]const u8) = .empty;
     try pending.appendSlice(alloc, try parseIncludes(alloc, io, abs_src));
     var seen_hdrs = std.StringHashMap(void).init(alloc);
-    while (pending.items.len > 0) {
-        const hdr = pending.pop().?;
+    while (pending.pop()) |hdr| {
         if (seen_hdrs.contains(hdr)) continue;
         try seen_hdrs.put(hdr, {});
         if (reg.header_to_modules.get(hdr)) |mods| {
@@ -236,7 +235,9 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
                 const ctgt = try std.fmt.allocPrint(alloc, "{s}_zig_library", .{mod_name});
                 const cname = try std.fmt.allocPrint(alloc, "{s}_zig_tests", .{mod_name});
                 try ensureCtest(alloc, &graph, ctgt, cname);
-                try graph.test_targets.getPtr(ctgt).?.modules.put(rel, {});
+                if (graph.test_targets.getPtr(ctgt)) |tgt| {
+                    try tgt.modules.put(rel, {});
+                }
                 try addToSetMap(alloc, &graph.module_to_tests, rel, ctgt);
             }
         }
@@ -288,6 +289,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
     for (ex_files.items) |f| {
         if (!std.mem.eql(u8, std.fs.path.basename(f), "app.zon")) continue;
         const app_dir = std.fs.path.dirname(f) orelse continue;
+        if (app_dir.len < repo_root.len) continue;
         const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
         if (std.mem.indexOf(u8, rel_dir, "/_unsupported/") != null or std.mem.startsWith(u8, rel_dir, "examples/_unsupported/")) continue;
         const txt = fs_util.readFileAlloc(alloc, io, f, 512 * 1024) catch continue;
@@ -367,6 +369,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         for (tfiles.items) |tf| {
             const bn = std.fs.path.basename(tf);
             if (!std.mem.startsWith(u8, bn, "test_") or !std.mem.endsWith(u8, bn, ".c")) continue;
+            if (tf.len < repo_root.len) continue;
             const rel = std.mem.trimStart(u8, tf[repo_root.len..], "/");
             if (!std.mem.eql(u8, aroot, "tests") and std.mem.indexOf(u8, rel, "/tests/src/") == null) continue;
             if (std.mem.eql(u8, aroot, "tests") and std.mem.indexOf(u8, rel, "/src/") == null) continue;

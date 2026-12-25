@@ -76,10 +76,12 @@ fn internalAppend(
         return err.k_ra8_err_invalid_state;
     }
     if (len == 0) return err.k_ra8_ok;
-    const src = bytes.?;
+    const src = bytes orelse return err.k_ra8_err_invalid_state;
     var done: usize = 0;
     while (done < len) {
-        const off_i64: std.c.off_t = @intCast(state.position + done);
+        const pos = std.math.add(u64, state.position, @as(u64, done)) catch return err.k_ra8_err_invalid_size;
+        if (pos > @as(u64, std.math.maxInt(std.c.off_t))) return err.k_ra8_err_invalid_size;
+        const off_i64: std.c.off_t = @intCast(pos);
         const rc = std.c.pwrite(state.fd, @ptrCast(src + done), len - done, off_i64);
         if (rc > 0) {
             done += @intCast(rc);
@@ -119,9 +121,11 @@ fn internalRead(
     if (offset >= state.position or len == 0) return err.k_ra8_ok;
     const remain = state.position - offset;
     const target_len: usize = if (@as(u64, len) > remain) @intCast(remain) else len;
-    const dst = bytes.?;
+    const dst = bytes orelse return err.k_ra8_err_invalid_state;
     while (got_ptr.* < target_len) {
-        const off_i64: std.c.off_t = @intCast(offset + got_ptr.*);
+        const pos = std.math.add(u64, offset, @as(u64, got_ptr.*)) catch return err.k_ra8_err_invalid_size;
+        if (pos > @as(u64, std.math.maxInt(std.c.off_t))) return err.k_ra8_err_invalid_size;
+        const off_i64: std.c.off_t = @intCast(pos);
         const rc = std.c.pread(state.fd, @ptrCast(dst + got_ptr.*), target_len - got_ptr.*, off_i64);
         if (rc > 0) {
             got_ptr.* += @intCast(rc);

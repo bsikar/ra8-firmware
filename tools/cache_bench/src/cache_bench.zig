@@ -18,7 +18,7 @@ const CbIndex = struct {
 
 fn internalPow2Ceil(v: u32) u32 {
     var p: u32 = 1;
-    while (p < v) {
+    while (p < v and p < (@as(u32, 1) << 31)) {
         p <<= 1;
     }
     return p;
@@ -74,23 +74,26 @@ fn internalIndexPush(idx: *CbIndex, frame: u32, key: internal.cb_key_t) void {
 fn internalReplayTakeFrame(
     pol: *const internal.cache_policy_t,
     cache: *internal.cb_cache_t,
+    frames: [*]const internal.cb_frame_t,
     idx: *CbIndex,
     filled: *u32,
     out: *internal.cb_result_t,
-) u32 {
+) ?u32 {
     if (filled.* < cache.capacity) {
         const frame = filled.*;
         filled.* += 1;
         return frame;
     }
+    const pick = pol.pick_victim orelse return null;
     var scanned: u32 = 0;
-    const frame = pol.pick_victim.?(cache, &scanned);
+    const frame = pick(cache, &scanned);
+    if (frame >= cache.capacity) return null;
     out.evictions += 1;
     out.total_scan += scanned;
     if (scanned > out.worst_scan) {
         out.worst_scan = scanned;
     }
-    internalIndexRemove(idx, cache.frames.?, frame);
+    internalIndexRemove(idx, frames, frame);
     return frame;
 }
 
@@ -107,6 +110,7 @@ fn internalWorkspaceRequire(
     used: *usize,
     bytes: usize,
 ) ?[*]u8 {
+    const ws_data = workspace.data orelse return null;
     const aligned = internalAlignSize(bytes);
     if (aligned == 0 and bytes != 0) {
         return null;
@@ -114,16 +118,16 @@ fn internalWorkspaceRequire(
     if (used.* > workspace.capacity or aligned > (workspace.capacity - used.*)) {
         return null;
     }
-    const region = workspace.data.? + used.*;
+    const region = ws_data + used.*;
     used.* += aligned;
     return region;
 }
 
 fn internalReplayWorkspaceBytes(pol: ?*const internal.cache_policy_t, capacity: u32) usize {
-    if (pol == null or capacity == 0) {
+    const p = pol orelse return 0;
+    if (capacity == 0) {
         return 0;
     }
-    const p = pol.?;
     const cap_sz: usize = capacity;
     if (cap_sz > (std.math.maxInt(u32) / k_index_bucket_factor)) {
         return 0;
@@ -223,6 +227,7 @@ fn internalReplayStream(
     idx: *CbIndex,
     out: *internal.cb_result_t,
 ) i32 {
+    const frames = cache.frames orelse return 1;
     var cursor: internal.cb_trace_cursor_t = std.mem.zeroes(internal.cb_trace_cursor_t);
     if (internal.cb_trace_cursor_open(trace, &cursor) != internal.k_cb_io_ok) {
         return 1;
@@ -237,7 +242,7 @@ fn internalReplayStream(
         if (done) {
             break;
         }
-        const found = internalIndexFind(idx, cache.frames.?, key);
+        const found = internalIndexFind(idx, frames, key);
         out.accesses += 1;
         if (found != -1) {
             out.hits += 1;
@@ -246,9 +251,9 @@ fn internalReplayStream(
             }
             continue;
         }
-        const frame = internalReplayTakeFrame(pol, cache, idx, &filled, out);
-        cache.frames.?[frame].key = key;
-        cache.frames.?[frame].live = true;
+        const frame = internalReplayTakeFrame(pol, cache, frames, idx, &filled, out) orelse return 1;
+        frames[frame].key = key;
+        frames[frame].live = true;
         internalIndexPush(idx, frame, key);
         if (pol.on_insert) |on_ins| {
             on_ins(cache, frame);
@@ -267,28 +272,34 @@ pub fn cb_replay(
     if (out) |o| {
         o.* = std.mem.zeroes(internal.cb_result_t);
     }
-    if (pol == null or trace == null or capacity == 0 or workspace == null or out == null) {
+    const pol_ptr = pol orelse return 1;
+    const trace_ptr = trace orelse return 1;
+    const ws_ptr = workspace orelse return 1;
+    const out_ptr = out orelse return 1;
+    if (capacity == 0 or pol_ptr.pick_victim == null) {
         return 1;
     }
-    const pol_ptr = pol.?;
-    const trace_ptr = trace.?;
-    const ws_ptr = workspace.?;
-    const out_ptr = out.?;
 
     var frames: ?[*]internal.cb_frame_t = null;
     var idx: CbIndex = .{};
     var policy_data: ?*anyopaque = null;
     const ready = internalReplayOpen(&idx, &frames, &policy_data, pol_ptr, capacity, ws_ptr);
     var cache: internal.cb_cache_t = .{
-        .frames = if (frames) |f| f else null,
+        .frames = frames,
         .capacity = capacity,
         .policy_data = null,
         .policy_workspace = policy_data,
         .policy_workspace_bytes = pol_ptr.state_base_bytes + (@as(usize, capacity) * pol_ptr.state_frame_bytes),
     };
-    if (!ready or (pol_ptr.init != null and pol_ptr.init.?(&cache) != 0)) {
+    if (!ready) {
         internalReplayClose(&idx);
         return 1;
+    }
+    if (pol_ptr.init) |init_fn| {
+        if (init_fn(&cache) != 0) {
+            internalReplayClose(&idx);
+            return 1;
+        }
     }
     const result = internalReplayStream(pol_ptr, trace_ptr, &cache, &idx, out_ptr);
     if (pol_ptr.deinit) |deinit_fn| {

@@ -117,10 +117,11 @@ pub fn run(
 
     try implementation.writePreamble(streams.out, device);
     var offset: usize = 0;
-    while (offset < padded.len) : (offset += 4) {
+    while (padded.len - offset >= 4) : (offset += 4) {
         const address = try implementation.formatAddress(arena, base, offset);
         defer arena.free(address);
-        try implementation.writeWordWrite(streams.out, address, implementation.wordAt(padded, offset).?);
+        const word = implementation.wordAt(padded, offset) orelse return 1;
+        try implementation.writeWordWrite(streams.out, address, word);
     }
     try implementation.writeEntryInjection(streams.out, entry);
     return 0;
