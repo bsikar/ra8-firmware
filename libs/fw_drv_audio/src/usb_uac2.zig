@@ -42,7 +42,7 @@ pub const FeedbackConfig = struct {
 /// per 125 us microframe << 16) for an audio frame rate in Hz.
 pub fn nominalFeedbackQ16_16(frame_rate_hz: u32) u32 {
     const scaled: u64 = (@as(u64, frame_rate_hz) << 16) + (usb_hs_uframes_per_sec / 2);
-    return @intCast(scaled / usb_hs_uframes_per_sec);
+    return @intCast(@min(scaled / usb_hs_uframes_per_sec, std.math.maxInt(u32)));
 }
 
 /// Encodes a 16.16 feedback value into the 4-byte little-endian UAC2 HS
@@ -102,13 +102,13 @@ pub const FeedbackLoop = struct {
         const p_ppm: i64 = @divTrunc(err_samples * @as(i64, self.cfg.kp_ppm), target);
         const i_step: i64 = @divTrunc(err_samples * @as(i64, self.cfg.ki_ppm), target);
 
-        const max_i: i64 = @as(i64, self.cfg.max_ppm);
-        self.integral_ppm = std.math.clamp(self.integral_ppm + i_step, -max_i, max_i);
+        const max_i: i64 = @min(@as(i64, self.cfg.max_ppm), std.math.maxInt(i32));
+        self.integral_ppm = std.math.clamp(self.integral_ppm +| i_step, -max_i, max_i);
 
-        const total_ppm: i64 = std.math.clamp(p_ppm + self.integral_ppm, -max_i, max_i);
-        const delta_q: i64 = @divTrunc(@as(i64, self.nominal_q16_16) * total_ppm, 1_000_000);
-        const adjusted: i64 = @as(i64, self.nominal_q16_16) + delta_q;
-        const out: u32 = if (adjusted < 0) 0 else @intCast(adjusted);
+        const total_ppm: i64 = std.math.clamp(p_ppm +| self.integral_ppm, -max_i, max_i);
+        const delta_q: i64 = @intCast(@divTrunc(@as(i128, self.nominal_q16_16) * total_ppm, 1_000_000));
+        const adjusted: i64 = @as(i64, self.nominal_q16_16) +| delta_q;
+        const out: u32 = @intCast(std.math.clamp(adjusted, 0, @as(i64, std.math.maxInt(u32))));
 
         self.last_delta_ppm = @intCast(total_ppm);
         self.last_feedback_q16_16 = out;
@@ -258,7 +258,7 @@ pub const Uac2BridgeController = struct {
         }
 
         var vol_synced = false;
-        if (self.last_host_vol_half_db == null or self.last_host_vol_half_db.? != st.host_vol_half_db) {
+        if (if (self.last_host_vol_half_db) |prev| prev != st.host_vol_half_db else true) {
             if (cal) |c| {
                 _ = try c.applyVolumeToDac(dac, st.host_vol_half_db, jack);
             } else {
@@ -269,7 +269,7 @@ pub const Uac2BridgeController = struct {
         }
 
         var mute_synced = false;
-        if (self.last_host_muted == null or self.last_host_muted.? != st.host_muted) {
+        if (if (self.last_host_muted) |prev| prev != st.host_muted else true) {
             if (st.host_muted) {
                 try dac.mute();
             } else {
@@ -411,4 +411,13 @@ test "Uac2BridgeController enforces exclusive USB-DAC lock and syncs rate, volum
     try std.testing.expect(!ctrl.isExclusiveLocked());
     try std.testing.expect(!core_en.level);
     try std.testing.expect(hub_rst.level);
+}
+
+test "nominalFeedbackQ16_16 and FeedbackLoop handle extreme rates and max_ppm without overflow" {
+    try std.testing.expectEqual(std.math.maxInt(u32), nominalFeedbackQ16_16(std.math.maxInt(u32)));
+    var fb = FeedbackLoop{ .cfg = .{ .max_ppm = std.math.maxInt(u32), .kp_ppm = 1_000_000, .ki_ppm = 1_000_000 } };
+    fb.setRateHz(std.math.maxInt(u32));
+    const out = try fb.update(0, 1024);
+    try std.testing.expect(out <= std.math.maxInt(u32));
+    try std.testing.expectError(error.InvalidDmaCapacity, fb.update(0, 1));
 }

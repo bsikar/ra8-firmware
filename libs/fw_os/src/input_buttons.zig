@@ -281,7 +281,7 @@ pub const ButtonInputProcessor = struct {
 
         // Phase 1: Per-channel symmetric debouncer & edge handling.
         for (0..PhysButton.COUNT) |i| {
-            const phys = PhysButton.fromIndex(i).?;
+            const phys = PhysButton.fromIndex(i) orelse continue;
             const raw_pressed = (raw_mask & phys.mask()) != 0;
             const ch = &self.channels[i];
 
@@ -316,7 +316,7 @@ pub const ButtonInputProcessor = struct {
         // Phase 2: Emit immediate press edges (suppressing chord-participating secondary keys).
         for (0..PhysButton.COUNT) |i| {
             if (!just_rose[i]) continue;
-            const phys = PhysButton.fromIndex(i).?;
+            const phys = PhysButton.fromIndex(i) orelse continue;
             self.handlePress(phys);
         }
 
@@ -500,7 +500,7 @@ pub const ButtonInputProcessor = struct {
             self.channels[@backingInt(PhysButton.page_bottom)].debounced;
 
         for (0..PhysButton.COUNT) |i| {
-            const phys = PhysButton.fromIndex(i).?;
+            const phys = PhysButton.fromIndex(i) orelse continue;
             if (phys == .power or phys == .shutter_half or phys == .shutter_full) continue;
 
             const ch = &self.channels[i];
@@ -559,3 +559,13 @@ pub const ButtonInputProcessor = struct {
         self.q_count += 1;
     }
 };
+
+test "ButtonInputProcessor handles extreme dt_ms and full action queue without overflow" {
+    var proc = ButtonInputProcessor.init(.{ .debounce_ms = 20, .repeat_delay_ms = 100, .repeat_interval_ms = 50 });
+    _ = proc.update(PhysButton.page_bottom.mask(), std.math.maxInt(u32));
+    for (0..20) |_| {
+        _ = proc.update(PhysButton.page_bottom.mask(), std.math.maxInt(u32));
+    }
+    try std.testing.expect(proc.pendingCount() <= ACTION_QUEUE_CAPACITY);
+    try std.testing.expect(proc.droppedEvents() > 0);
+}

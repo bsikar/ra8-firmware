@@ -266,7 +266,8 @@ pub const StateStore = struct {
 
         for (self.entries) |e| {
             if (!e.occupied) continue;
-            if (pos + 4 + e.len + TRAILER_SIZE > out.len) return Error.BufferTooSmall;
+            const need = 4 + @as(usize, e.len) + TRAILER_SIZE;
+            if (need > out.len - pos) return Error.BufferTooSmall;
             std.mem.writeInt(u16, out[pos..][0..2], e.key, .little);
             out[pos + 2] = e.len;
             out[pos + 3] = e.flags;
@@ -307,12 +308,15 @@ pub const StateStore = struct {
         var pos: usize = HEADER_SIZE;
         var seen: usize = 0;
         while (seen < count_u16) : (seen += 1) {
-            if (pos + 4 > payload_end) return Error.CorruptData;
+            if (payload_end - pos < 4) return Error.CorruptData;
             const key = std.mem.readInt(u16, data[pos..][0..2], .little);
             const vlen = data[pos + 2];
             const flags = data[pos + 3];
             pos += 4;
-            if (vlen > MAX_VALUE_LEN or pos + vlen > payload_end) return Error.CorruptData;
+            if (vlen > MAX_VALUE_LEN or payload_end - pos < vlen) return Error.CorruptData;
+            for (staging[0..seen]) |prev| {
+                if (prev.key == key) return Error.CorruptData;
+            }
             staging[seen] = .{
                 .occupied = true,
                 .key = key,
@@ -343,12 +347,12 @@ pub const StateStore = struct {
         const len_a = storage.readSlot(storage.ptr, .a, &buf_a) catch 0;
         const len_b = storage.readSlot(storage.ptr, .b, &buf_b) catch 0;
 
-        const valid_a = if (len_a > 0) blk: {
+        const valid_a = if (len_a > 0 and len_a <= buf_a.len) blk: {
             decodeSlot(buf_a[0..len_a], &gen_a, &entries_a, &count_a) catch break :blk false;
             break :blk true;
         } else false;
 
-        const valid_b = if (len_b > 0) blk: {
+        const valid_b = if (len_b > 0 and len_b <= buf_b.len) blk: {
             decodeSlot(buf_b[0..len_b], &gen_b, &entries_b, &count_b) catch break :blk false;
             break :blk true;
         } else false;
@@ -413,3 +417,36 @@ pub const StateStore = struct {
         return null;
     }
 };
+
+test "StateStore decodeSlot rejects duplicate keys and mount clamps oversized storage lengths" {
+    var store = StateStore.init();
+    _ = try store.putU32(0x1001, 11);
+    _ = try store.putU32(0x1002, 22);
+    var raw: [MAX_SLOT_BYTES]u8 = undefined;
+    const n = try store.encodeSlot(1, &raw);
+    // Overwrite entry 1 key to duplicate entry 0 key (0x1001) with valid CRC + sentinel.
+    std.mem.writeInt(u16, raw[HEADER_SIZE + 8 ..][0..2], 0x1001, .little);
+    const payload_end = n - TRAILER_SIZE;
+    std.mem.writeInt(u32, raw[payload_end..][0..4], std.hash.Crc32.hash(raw[0..payload_end]), .little);
+    var gen: u64 = 0;
+    var entries: [MAX_ENTRIES]KvEntry = @splat(.{});
+    var cnt: usize = 0;
+    try std.testing.expectError(Error.CorruptData, StateStore.decodeSlot(raw[0..n], &gen, &entries, &cnt));
+
+    // Oversized readSlot return length (> MAX_SLOT_BYTES) must not panic.
+    var dummy: u8 = 0;
+    const bad_storage = SlotStorage{
+        .ptr = &dummy,
+        .readSlot = struct {
+            fn f(_: *anyopaque, _: SlotId, _: []u8) Error!usize {
+                return MAX_SLOT_BYTES + 128;
+            }
+        }.f,
+        .writeSlot = struct {
+            fn f(_: *anyopaque, _: SlotId, _: []const u8) Error!void {}
+        }.f,
+    };
+    var s2 = StateStore.init();
+    const rep = s2.mount(bad_storage);
+    try std.testing.expect(!rep.slot_a_valid and !rep.slot_b_valid);
+}

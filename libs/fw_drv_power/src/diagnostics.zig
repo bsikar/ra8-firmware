@@ -261,7 +261,8 @@ pub fn FaultHistory(comptime capacity: usize) type {
                 const last_idx = (self.head + self.count - 1) % capacity;
                 const last = &self.entries[last_idx];
                 if (last.source == source and last.code == code and
-                    (timestamp_ms -| last.timestamp_ms <= self.dedup_window_ms))
+                    timestamp_ms >= last.timestamp_ms and
+                    (timestamp_ms - last.timestamp_ms <= self.dedup_window_ms))
                 {
                     last.timestamp_ms = timestamp_ms;
                     last.detail_value = detail_value;
@@ -307,7 +308,9 @@ pub fn FaultHistory(comptime capacity: usize) type {
         pub fn countBySeverity(self: Self, severity: FaultSeverity) usize {
             var n: usize = 0;
             for (0..self.count) |i| {
-                if (self.get(i).?.severity == severity) n += 1;
+                if (self.get(i)) |e| {
+                    if (e.severity == severity) n += 1;
+                }
             }
             return n;
         }
@@ -315,15 +318,18 @@ pub fn FaultHistory(comptime capacity: usize) type {
         pub fn countBySource(self: Self, source: FaultSource) usize {
             var n: usize = 0;
             for (0..self.count) |i| {
-                if (self.get(i).?.source == source) n += 1;
+                if (self.get(i)) |e| {
+                    if (e.source == source) n += 1;
+                }
             }
             return n;
         }
 
         pub fn hasCriticalOrFatal(self: Self) bool {
             for (0..self.count) |i| {
-                const sev = self.get(i).?.severity;
-                if (sev == .critical or sev == .fatal) return true;
+                if (self.get(i)) |e| {
+                    if (e.severity == .critical or e.severity == .fatal) return true;
+                }
             }
             return false;
         }
@@ -426,4 +432,13 @@ test "diagnostics FaultHistory coalesces fault storms, preserves monotonic seq, 
     try std.testing.expectEqual(FaultSeverity.fatal, hist.latest().?.severity);
     try std.testing.expectEqual(@as(usize, 2), hist.countBySeverity(.fatal));
     try std.testing.expectEqual(@as(usize, 2), hist.countBySource(.thermal_tmp1075));
+}
+
+test "FaultHistory does not falsely coalesce backward non-monotonic timestamps" {
+    var hist = FaultHistory(8){ .dedup_window_ms = 1_000 };
+    hist.record(5_000, .charger_bq25798, .vbus_ovp, .critical, 1);
+    hist.record(1_000, .charger_bq25798, .vbus_ovp, .critical, 2);
+    try std.testing.expectEqual(@as(usize, 2), hist.len());
+    try std.testing.expectEqual(@as(u64, 5_000), hist.get(0).?.timestamp_ms);
+    try std.testing.expectEqual(@as(u64, 1_000), hist.get(1).?.timestamp_ms);
 }
