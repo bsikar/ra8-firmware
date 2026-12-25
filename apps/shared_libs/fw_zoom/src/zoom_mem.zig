@@ -27,14 +27,14 @@ fn memSrcValid(src: *const MemSrc) bool {
 
 /// Validate and populate a caller-owned `MemSrc` descriptor (`zoom_mem_src_init`).
 pub fn memSrcInit(out: ?*MemSrc, pixels: ?[*]const u8, width: u32, height: u32, stride: u32) Err {
-    if (out == null) {
+    const dst = out orelse {
         zoom.logErr("mem src out must not be nullptr");
         return .null_ptr;
-    }
-    if (pixels == null) {
+    };
+    const px = pixels orelse {
         zoom.logErr("mem src pixels must not be nullptr");
         return .null_ptr;
-    }
+    };
     if (!zoom.dimOk(width) or !zoom.dimOk(height)) {
         zoom.logErr("mem src extent out of range");
         return .invalid_arg;
@@ -44,8 +44,8 @@ pub fn memSrcInit(out: ?*MemSrc, pixels: ?[*]const u8, width: u32, height: u32, 
         zoom.logErr("mem src stride narrower than width");
         return .invalid_arg;
     }
-    out.?.* = .{
-        .pixels = pixels,
+    dst.* = .{
+        .pixels = px,
         .width = width,
         .height = height,
         .stride = eff_stride,
@@ -55,23 +55,23 @@ pub fn memSrcInit(out: ?*MemSrc, pixels: ?[*]const u8, width: u32, height: u32, 
 
 /// Bind a `MemSrc` onto a `zoom_source_t` (`zoom_mem_src_bind`).
 pub fn memSrcBind(src: ?*const MemSrc, out: ?*Source) Err {
-    if (src == null) {
+    const ms = src orelse {
         zoom.logErr("mem src must not be nullptr");
         return .null_ptr;
-    }
-    if (out == null) {
+    };
+    const dst = out orelse {
         zoom.logErr("source out must not be nullptr");
         return .null_ptr;
-    }
-    if (src.?.pixels == null) {
+    };
+    if (ms.pixels == null) {
         zoom.logErr("mem src pixels must not be nullptr");
         return .null_ptr;
     }
-    if (!memSrcValid(src.?)) {
+    if (!memSrcValid(ms)) {
         zoom.logErr("mem src invalid extent or stride");
         return .invalid_arg;
     }
-    return zoom.sourceInit(out, memReadAdapter, @constCast(src.?), src.?.width, src.?.height);
+    return zoom.sourceInit(dst, memReadAdapter, @constCast(ms), ms.width, ms.height);
 }
 
 fn memReadAdapter(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: [*]u8, out_stride: u32) callconv(.c) Err {
@@ -80,19 +80,19 @@ fn memReadAdapter(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: [*]u8, 
 
 /// Read a clipped sub-rectangle out of a bound `MemSrc` (`zoom_mem_read`).
 pub fn memReadImpl(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) Err {
-    if (ctx == null) {
+    const raw_ctx = ctx orelse {
         zoom.logErr("mem read ctx must not be nullptr");
         return .null_ptr;
-    }
-    if (out == null) {
+    };
+    const dst = out orelse {
         zoom.logErr("mem read out must not be nullptr");
         return .null_ptr;
-    }
-    const src: *const MemSrc = @ptrCast(@alignCast(ctx.?));
-    if (src.pixels == null) {
+    };
+    const src: *const MemSrc = @ptrCast(@alignCast(raw_ctx));
+    const px = src.pixels orelse {
         zoom.logErr("mem src pixels must not be nullptr");
         return .null_ptr;
-    }
+    };
     if (!memSrcValid(src)) {
         return .invalid_arg;
     }
@@ -107,11 +107,15 @@ pub fn memReadImpl(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8
     if (w == 0 or h == 0) {
         return .ok;
     }
-    const px = src.pixels.?;
-    const dst = out.?;
     const copy_w: usize = @intCast(w);
     const src_stride: usize = @intCast(src.stride);
     const dst_stride: usize = @intCast(out_stride);
+    const last_src_row: usize = @intCast(y + (h - 1));
+    const max_s_row = std.math.mul(usize, last_src_row, src_stride) catch return .out_of_range;
+    const max_s_off = std.math.add(usize, max_s_row, @as(usize, @intCast(x))) catch return .out_of_range;
+    _ = std.math.add(usize, max_s_off, copy_w) catch return .out_of_range;
+    const max_d_row = std.math.mul(usize, @as(usize, @intCast(h - 1)), dst_stride) catch return .out_of_range;
+    _ = std.math.add(usize, max_d_row, copy_w) catch return .out_of_range;
     var row: u32 = 0;
     while (row < h) : (row += 1) {
         const s_off: usize = (@as(usize, @intCast(y + row)) * src_stride) + @as(usize, @intCast(x));
@@ -151,11 +155,17 @@ test "memSrcBind and memReadImpl copy strided rectangles and guard out-of-range"
     try testing.expectEqual(@as(u32, 3), src.height);
 
     var out: [8]u8 = @splat(0);
-    try testing.expectEqual(Err.ok, src.read.?(src.ctx, 1, 1, 2, 2, &out, 4));
+    const read_fn = src.read orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(Err.ok, read_fn(src.ctx, 1, 1, 2, 2, &out, 4));
     try testing.expectEqual([8]u8{ 21, 22, 0, 0, 31, 32, 0, 0 }, out);
 
     try testing.expectEqual(Err.out_of_range, test_sut.memReadImpl(&ms, 3, 0, 2, 1, &out, 2));
     try testing.expectEqual(Err.out_of_range, test_sut.memReadImpl(&ms, 0, 2, 1, 2, &out, 1));
     try testing.expectEqual(Err.invalid_arg, test_sut.memReadImpl(&ms, 0, 0, 3, 1, &out, 2));
     try testing.expectEqual(Err.ok, test_sut.memReadImpl(&ms, 4, 3, 0, 0, &out, 0));
+    try testing.expectEqual(Err.null_ptr, test_sut.memReadImpl(null, 0, 0, 1, 1, &out, 1));
+    try testing.expectEqual(Err.null_ptr, test_sut.memReadImpl(&ms, 0, 0, 1, 1, null, 1));
+    var bad_ms = MemSrc{ .pixels = null, .width = 2, .height = 2, .stride = 2 };
+    try testing.expectEqual(Err.null_ptr, test_sut.memSrcBind(&bad_ms, &src));
+    try testing.expectEqual(Err.null_ptr, test_sut.memReadImpl(&bad_ms, 0, 0, 1, 1, &out, 1));
 }

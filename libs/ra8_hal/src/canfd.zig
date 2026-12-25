@@ -24,7 +24,11 @@ const canfd_tag = "CANFD";
 ///: read-modify-write CFDCnFDCFG with the channel in
 /// CH_RESET, then back to operation. HUM Ch 41 "CFDCnFDCFG" p 2788.
 export fn ra8_canfd_set_tdc(channel: u8, cfg: ?*const canfd_tdc.Cfg) u16 {
-    const base = canfd_tdc.validate(channel, cfg) catch |err| switch (err) {
+    const config = cfg orelse {
+        ra8_log_emit_error(canfd_tag, "cfg must not be nullptr");
+        return k_ra8_err_null_ptr;
+    };
+    const base = canfd_tdc.validate(channel, config) catch |err| switch (err) {
         error.NullCfg => {
             ra8_log_emit_error(canfd_tag, "cfg must not be nullptr");
             return k_ra8_err_null_ptr;
@@ -35,7 +39,6 @@ export fn ra8_canfd_set_tdc(channel: u8, cfg: ?*const canfd_tdc.Cfg) u16 {
         },
         error.OffsetTooLarge => return k_ra8_err_invalid_arg,
     };
-    const config = cfg.?;
     const reg: *volatile anyopaque = @ptrFromInt(base);
     const reset_err = priv_ra8_canfd_internal_set_channel_mode(reg, k_ra8_chmdc_reset);
     if (reset_err != k_ra8_ok) return reset_err;

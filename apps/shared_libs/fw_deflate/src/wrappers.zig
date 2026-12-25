@@ -55,6 +55,7 @@ pub fn zlibCompressWith(
     dst[1] = flg;
 
     const body_len = try deflater.compress(src, dst[2 .. dst.len - 4], opts);
+    if (body_len > dst.len - 6) return error.OutputTooSmall;
     const trailer_off = 2 + body_len;
     std.mem.writeInt(u32, dst[trailer_off..][0..4], adler32.checksum(src), .big);
     return trailer_off + 4;
@@ -76,8 +77,9 @@ pub fn zlibDecompressWith(
     if ((flg & 0x20) != 0) return error.PresetDictionaryUnsupported;
 
     const res = try inflate.inflateSliceWith(inflater, src[2..], dst);
+    if (res.consumed > src.len - 2) return error.UnexpectedEof;
     const trailer_off = 2 + res.consumed;
-    if (trailer_off + 4 > src.len) return error.UnexpectedEof;
+    if (src.len - trailer_off < 4) return error.UnexpectedEof;
 
     const expected = std.mem.readInt(u32, src[trailer_off..][0..4], .big);
     const actual = adler32.checksum(dst[0..res.written]);
@@ -102,10 +104,10 @@ pub fn parseGzipHeader(src: []const u8) GzipError!GzipHeaderInfo {
 
     // FEXTRA
     if ((flg & 0x04) != 0) {
-        if (pos + 2 > src.len) return error.UnexpectedEof;
+        if (src.len - pos < 2) return error.UnexpectedEof;
         const xlen = std.mem.readInt(u16, src[pos..][0..2], .little);
         pos += 2;
-        if (pos + xlen > src.len) return error.UnexpectedEof;
+        if (src.len - pos < xlen) return error.UnexpectedEof;
         pos += xlen;
     }
 
@@ -125,7 +127,7 @@ pub fn parseGzipHeader(src: []const u8) GzipError!GzipHeaderInfo {
 
     // FHCRC (lower 16 bits of CRC32 over header bytes up to this field)
     if ((flg & 0x02) != 0) {
-        if (pos + 2 > src.len) return error.UnexpectedEof;
+        if (src.len - pos < 2) return error.UnexpectedEof;
         const expected_hcrc = std.mem.readInt(u16, src[pos..][0..2], .little);
         const actual_hcrc: u16 = @truncate(crc32.checksum(src[0..pos]));
         if (actual_hcrc != expected_hcrc) return error.HeaderCrcMismatch;
@@ -159,6 +161,7 @@ pub fn gzipCompressWith(
     @memcpy(dst[0..10], &header);
 
     const body_len = try deflater.compress(src, dst[10 .. dst.len - 8], opts);
+    if (body_len > dst.len - 18) return error.OutputTooSmall;
     const trailer_off = 10 + body_len;
     std.mem.writeInt(u32, dst[trailer_off..][0..4], crc32.checksum(src), .little);
     std.mem.writeInt(u32, dst[trailer_off + 4 ..][0..4], @truncate(src.len), .little);
@@ -172,11 +175,12 @@ pub fn gzipDecompressWith(
     dst: []u8,
 ) GzipError!inflate.SliceResult {
     const hdr = try parseGzipHeader(src);
-    if (hdr.payload_offset + 8 > src.len) return error.UnexpectedEof;
+    if (hdr.payload_offset > src.len or src.len - hdr.payload_offset < 8) return error.UnexpectedEof;
 
     const res = try inflate.inflateSliceWith(inflater, src[hdr.payload_offset..], dst);
+    if (res.consumed > src.len - hdr.payload_offset) return error.UnexpectedEof;
     const trailer_off = hdr.payload_offset + res.consumed;
-    if (trailer_off + 8 > src.len) return error.UnexpectedEof;
+    if (src.len - trailer_off < 8) return error.UnexpectedEof;
 
     const expected_crc = std.mem.readInt(u32, src[trailer_off..][0..4], .little);
     const expected_isize = std.mem.readInt(u32, src[trailer_off + 4 ..][0..4], .little);
@@ -187,4 +191,24 @@ pub fn gzipDecompressWith(
     if (actual_isize != expected_isize) return error.SizeMismatch;
 
     return .{ .consumed = trailer_off + 8, .written = res.written };
+}
+
+test "parseGzipHeader and wrappers reject truncated FEXTRA, FHCRC, and trailers cleanly" {
+    const testing = std.testing;
+    const trunc_xlen = [_]u8{ 0x1F, 0x8B, 0x08, 0x04, 0, 0, 0, 0, 0, 0, 0x01 };
+    try testing.expectError(error.UnexpectedEof, parseGzipHeader(&trunc_xlen));
+
+    const huge_xlen = [_]u8{ 0x1F, 0x8B, 0x08, 0x04, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xAA };
+    try testing.expectError(error.UnexpectedEof, parseGzipHeader(&huge_xlen));
+
+    const trunc_hcrc = [_]u8{ 0x1F, 0x8B, 0x08, 0x02, 0, 0, 0, 0, 0, 0, 0x42 };
+    try testing.expectError(error.UnexpectedEof, parseGzipHeader(&trunc_hcrc));
+
+    var inf: inflate.Inflater = .{};
+    var out: [16]u8 = undefined;
+    const short_gz = [_]u8{ 0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0, 0, 0x03, 0x00, 0, 0, 0 };
+    try testing.expectError(error.UnexpectedEof, gzipDecompressWith(&inf, &short_gz, &out));
+
+    const short_z = [_]u8{ 0x78, 0x9C, 0x03, 0x00, 0x00, 0x00 };
+    try testing.expectError(error.UnexpectedEof, zlibDecompressWith(&inf, &short_z, &out));
 }

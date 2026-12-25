@@ -175,6 +175,7 @@ pub const State = struct {
     pub fn dispatch(self: *const State, channel: u8) void {
         if (channel >= channel_count) return;
         const ch = self.channels[channel];
+        if (!ch.in_use) return;
         if (ch.on_complete) |cb| cb(ch.ctx);
     }
 };
@@ -230,7 +231,8 @@ const Ops = struct {
 
 var hits: u32 = 0;
 fn onDone(ctx: ?*anyopaque) callconv(.c) void {
-    const p: *u32 = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return;
+    const p: *u32 = @ptrCast(@alignCast(raw));
     p.* += 1;
 }
 
@@ -273,7 +275,8 @@ test "requests take channels in order and pack the DMAC config" {
     try std.testing.expectEqual(dma.width_word, ops.last_cfg.width);
     try std.testing.expect(ops.last_cfg.src_inc and !ops.last_cfg.dst_inc);
     try std.testing.expectEqual(@as(u8, 0), ops.last_cfg.mode);
-    try std.testing.expectEqual(@as(u16, 16), s.peek(0).?.count);
+    const peeked = s.peek(0) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u16, 16), peeked.count);
     try std.testing.expectEqual(dma.ok, s.request(&ops, &word_req, &ch));
     try std.testing.expectEqual(@as(u8, 1), ch);
 }

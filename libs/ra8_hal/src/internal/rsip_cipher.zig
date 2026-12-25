@@ -10,7 +10,7 @@ pub const rsip = @import("rsip.zig");
 fn pushData(hw: anytype, in: [*]const u8, len: u32) void {
     var i: u32 = 0;
     var lane: u8 = 0;
-    while (i + 4 <= len) {
+    while (len - i >= 4) {
         hw.write32(rsip.off_data_in0 + @as(u16, lane) * 4, rsip.packLe(in + i));
         i += 4;
         lane = (lane + 1) & 3;
@@ -18,7 +18,8 @@ fn pushData(hw: anytype, in: [*]const u8, len: u32) void {
     if (i < len) {
         var tail: u32 = 0;
         var b: u32 = 0;
-        while (i + b < len) : (b += 1) tail |= @as(u32, in[i + b]) << @intCast(b * 8);
+        const rem = len - i;
+        while (b < rem) : (b += 1) tail |= @as(u32, in[i + b]) << @intCast(b * 8);
         hw.write32(rsip.off_data_in0 + @as(u16, lane) * 4, tail);
     }
 }
@@ -26,7 +27,7 @@ fn pushData(hw: anytype, in: [*]const u8, len: u32) void {
 fn pullData(hw: anytype, out: [*]u8, len: u32) void {
     var i: u32 = 0;
     var lane: u8 = 0;
-    while (i + 4 <= len) {
+    while (len - i >= 4) {
         rsip.unpackLe(hw.read32(rsip.off_data_out0 + @as(u16, lane) * 4), out + i);
         i += 4;
         lane = (lane + 1) & 3;
@@ -34,7 +35,8 @@ fn pullData(hw: anytype, out: [*]u8, len: u32) void {
     if (i < len) {
         const word = hw.read32(rsip.off_data_out0 + @as(u16, lane) * 4);
         var b: u32 = 0;
-        while (i + b < len) : (b += 1) out[i + b] = @truncate(word >> @intCast(b * 8));
+        const rem = len - i;
+        while (b < rem) : (b += 1) out[i + b] = @truncate(word >> @intCast(b * 8));
     }
 }
 
@@ -263,7 +265,9 @@ pub fn poly1305(hw: anytype, guarded: bool, otk_opt: ?[*]const u8, msg_opt: ?[*]
         hw.write32(rsip.off_key_stage, if (w < 8) rsip.packLe(otk + w * 4) else 0);
     }
     hw.write32(rsip.off_sym_ctrl, 5);
-    if (msg_len > 0) pushData(hw, msg_opt.?, msg_len);
+    if (msg_opt) |msg| {
+        if (msg_len > 0) pushData(hw, msg, msg_len);
+    }
     hw.write32(rsip.off_mbox_op, 5);
     const err = rsip.complete(hw, rsip.mask_isr_done);
     if (err != rsip.ok) return err;
@@ -299,4 +303,14 @@ test "unguarded production mode fails closed, guarded stub runs" {
     try std.testing.expectEqual(rsip.err_not_supported, cph.aesCipher(&hw, false, &handle, 0, 0, null, &key, &out, 16));
     try std.testing.expectEqual(@as(u16, 0), cph.aesCipher(&hw, true, &handle, 0, 0, null, &key, &out, 16));
     try std.testing.expectEqual(rsip.err_invalid_arg, cph.aesCipher(&hw, true, &handle, 3, 0, null, &key, &out, 16));
+}
+
+test "poly1305 handles null empty message, rejects null non-empty, and processes tail bytes" {
+    var hw = MockHw{};
+    const otk: [32]u8 = @splat(0x55);
+    var tag: [16]u8 = @splat(0);
+    try std.testing.expectEqual(rsip.err_null_ptr, cph.poly1305(&hw, true, &otk, null, 5, &tag));
+    try std.testing.expectEqual(rsip.ok, cph.poly1305(&hw, true, &otk, null, 0, &tag));
+    const msg = [_]u8{ 1, 2, 3, 4, 5 };
+    try std.testing.expectEqual(rsip.ok, cph.poly1305(&hw, true, &otk, &msg, msg.len, &tag));
 }

@@ -126,9 +126,10 @@ pub fn setDescriptors(s: *State, usb: anytype, desc: ?[*]const u8, len: u16) u16
 
 pub fn sendFrame(s: *State, usb: anytype, frame: ?[*]const u8, len: u16) u16 {
     if (!s.initialized) return invalid_state;
-    if (frame == null and len != 0) return null_ptr;
-    if (len == 0 or len > s.iso_max_packet) return invalid_arg;
-    return usb.queueIn(s.speed, pipe_iso_in, frame.?, len);
+    if (len == 0) return invalid_arg;
+    const ptr = frame orelse return null_ptr;
+    if (len > s.iso_max_packet) return invalid_arg;
+    return usb.queueIn(s.speed, pipe_iso_in, ptr, len);
 }
 
 pub fn recvFrame(s: *State, usb: anytype, buf: ?[*]u8, max_len: u16, got_len: ?*u16) u16 {
@@ -271,7 +272,9 @@ test "send_frame checks null, then size against the FS packet" {
     try ready(&s, &f, pa.speed_fs);
     var b: [200]u8 = @splat(0);
     try std.testing.expectEqual(pa.null_ptr, pa.sendFrame(&s, &f, null, 4));
+    try std.testing.expectEqual(pa.null_ptr, pa.sendFrame(&s, &f, null, 193));
     try std.testing.expectEqual(pa.invalid_arg, pa.sendFrame(&s, &f, null, 0));
+    try std.testing.expectEqual(pa.invalid_arg, pa.sendFrame(&s, &f, &b, 0));
     try std.testing.expectEqual(pa.invalid_arg, pa.sendFrame(&s, &f, &b, 193));
     try std.testing.expectEqual(pa.ok, pa.sendFrame(&s, &f, &b, 192));
     try std.testing.expectEqual(@as(u16, 192), f.queued);

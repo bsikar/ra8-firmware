@@ -32,16 +32,24 @@ fn logError(message: [*:0]const u8) void {
 
 /// Read a WebP header's pixel dimensions without decoding the body.
 pub export fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, out_h: ?*u32) callconv(.c) u16 {
-    if (data == null or out_w == null or out_h == null) {
+    const src = data orelse {
         logError("null pointer");
         return err_null_ptr;
-    }
+    };
+    const w_out = out_w orelse {
+        logError("null pointer");
+        return err_null_ptr;
+    };
+    const h_out = out_h orelse {
+        logError("null pointer");
+        return err_null_ptr;
+    };
     if (size == 0) {
         logError("empty WebP buffer");
         return err_invalid_arg;
     }
 
-    const info = core.probeWithLimit(data.?[0..size], max_dim) catch |err| switch (err) {
+    const info = core.probeWithLimit(src[0..size], max_dim) catch |err| switch (err) {
         error.DimensionTooLarge => {
             logError("WebP dimension exceeds cap");
             return err_not_supported;
@@ -49,8 +57,8 @@ pub export fn fw_webp_get_info(data: ?[*]const u8, size: usize, out_w: ?*u32, ou
         else => return err_validation_failed,
     };
 
-    out_w.?.* = info.width;
-    out_h.?.* = info.height;
+    w_out.* = info.width;
+    h_out.* = info.height;
     return ok;
 }
 
@@ -63,7 +71,10 @@ fn checkOutput(data: [*]const u8, size: usize, out_stride: usize, out_capacity: 
         logError("output stride exceeds INT_MAX");
         return err_range_check_failed;
     }
-    const min_stride: usize = @as(usize, w.*) * bytes_per_px;
+    const min_stride = std.math.mul(usize, @as(usize, w.*), bytes_per_px) catch {
+        logError("output buffer size overflows");
+        return err_range_check_failed;
+    };
     const needed = std.math.mul(usize, @as(usize, h.*), out_stride) catch {
         logError("output buffer size overflows");
         return err_range_check_failed;
@@ -86,17 +97,24 @@ pub export fn fw_webp_decode_rgba(
     out_w: ?*u32,
     out_h: ?*u32,
 ) callconv(.c) u16 {
-    if (data == null or arena_ptr == null or out_rgba == null) {
+    const src = data orelse {
         logError("null pointer");
         return err_null_ptr;
-    }
+    };
+    const slot = arena_ptr orelse {
+        logError("null pointer");
+        return err_null_ptr;
+    };
+    const dst = out_rgba orelse {
+        logError("null pointer");
+        return err_null_ptr;
+    };
 
     var w: u32 = 0;
     var h: u32 = 0;
-    const validated = checkOutput(data.?, size, out_stride, out_capacity, &w, &h);
+    const validated = checkOutput(src, size, out_stride, out_capacity, &w, &h);
     if (validated != ok) return validated;
 
-    const slot = arena_ptr.?;
     arena.ra8_webp_arena_bind(slot);
     defer arena.ra8_webp_arena_unbind();
 
@@ -105,9 +123,9 @@ pub export fn fw_webp_decode_rgba(
 
     var scratch = core.ScratchArena.init(base[0..slot.cap]);
     const info = core.decodeRgba(
-        data.?[0..size],
+        src[0..size],
         &scratch,
-        out_rgba.?[0..out_capacity],
+        dst[0..out_capacity],
         out_stride,
         .{ .max_dim = max_dim },
     ) catch |err| {
@@ -249,6 +267,13 @@ test "decode refuses null arguments" {
     try testing.expectEqual(err_null_ptr, fw_webp_decode_rgba(null, 1, &scratch, &pixels, 16, 64, null, null));
     try testing.expectEqual(err_null_ptr, fw_webp_decode_rgba(&fixture.lossless, fixture.lossless.len, null, &pixels, 16, 64, null, null));
     try testing.expectEqual(err_null_ptr, fw_webp_decode_rgba(&fixture.lossless, fixture.lossless.len, &scratch, null, 16, 64, null, null));
+    const stride: usize = fixture.lossless_w * bytes_per_px;
+    const cap: usize = fixture.lossless_h * stride;
+    var full_pixels: [cap]u8 = undefined;
+    var bad_arena = arena.Scratch{ .base = null, .cap = 64 };
+    try testing.expectEqual(err_validation_failed, fw_webp_decode_rgba(&fixture.lossless, fixture.lossless.len, &bad_arena, &full_pixels, stride, cap, null, null));
+    var zero_arena = arena.Scratch{ .base = &decode_storage, .cap = 0 };
+    try testing.expectEqual(err_validation_failed, fw_webp_decode_rgba(&fixture.lossless, fixture.lossless.len, &zero_arena, &full_pixels, stride, cap, null, null));
 }
 
 test "decode refuses a corrupt body" {

@@ -77,6 +77,9 @@ fn internal_octal(field: []const u8, out: *u64) u16 {
 /// the 0x80 marker. Negative values and values that cannot fit a u64 are
 /// rejected fail-closed.
 fn internal_base256(field: []const u8, out: *u64) u16 {
+    if (field.len == 0) {
+        return k_ra8_err_validation_failed;
+    }
     if ((field[0] & k_tar_b256_negative) != 0) {
         return k_ra8_err_validation_failed; // negative size: hostile
     }
@@ -101,26 +104,23 @@ fn internal_base256(field: []const u8, out: *u64) u16 {
 
 /// priv_unarch_tar_num: octal, or GNU base-256 when the marker bit is set.
 pub export fn priv_unarch_tar_num(field: ?[*]const u8, len: usize, out: ?*u64) callconv(.c) u16 {
-    if (field == null or out == null) {
-        return k_ra8_err_null_ptr;
-    }
-    out.?.* = 0;
+    const f = field orelse return k_ra8_err_null_ptr;
+    const o = out orelse return k_ra8_err_null_ptr;
+    o.* = 0;
     if (len == 0) {
         return k_ra8_err_validation_failed;
     }
-    if ((field.?[0] & k_tar_b256_flag) != 0) {
-        return internal_base256(field.?[0..len], out.?);
+    if ((f[0] & k_tar_b256_flag) != 0) {
+        return internal_base256(f[0..len], o);
     }
-    return internal_octal(field.?[0..len], out.?);
+    return internal_octal(f[0..len], o);
 }
 
 /// priv_unarch_tar_block_zero: whether a whole 512-byte block is zero.
 pub export fn priv_unarch_tar_block_zero(block: ?[*]const u8) callconv(.c) bool {
-    if (block == null) {
-        return false;
-    }
+    const blk = block orelse return false;
     for (0..512) |i| {
-        if (block.?[i] != 0) {
+        if (blk[i] != 0) {
             return false;
         }
     }
@@ -130,16 +130,14 @@ pub export fn priv_unarch_tar_block_zero(block: ?[*]const u8) callconv(.c) bool 
 /// priv_unarch_tar_checksum_ok: signed-byte sum with the chksum field read
 /// as spaces, against the stored octal value.
 pub export fn priv_unarch_tar_checksum_ok(block: ?[*]const u8) callconv(.c) bool {
-    if (block == null) {
-        return false;
-    }
+    const blk = block orelse return false;
     var sum: u32 = 0;
     for (0..512) |i| {
         const in_chksum = i >= k_ra8_tar_off_chksum and i < k_ra8_tar_off_chksum + k_ra8_tar_len_chksum;
-        sum += if (in_chksum) @as(u32, k_tar_chksum_space) else @as(u32, block.?[i]);
+        sum += if (in_chksum) @as(u32, k_tar_chksum_space) else @as(u32, blk[i]);
     }
     var stored: u64 = 0;
-    if (internal_octal(block.?[k_ra8_tar_off_chksum..][0..k_ra8_tar_len_chksum], &stored) != k_ra8_ok) {
+    if (internal_octal(blk[k_ra8_tar_off_chksum..][0..k_ra8_tar_len_chksum], &stored) != k_ra8_ok) {
         return false;
     }
     return stored == @as(u64, sum);
@@ -147,16 +145,14 @@ pub export fn priv_unarch_tar_checksum_ok(block: ?[*]const u8) callconv(.c) bool
 
 /// priv_unarch_tar_magic_ok: "ustar" at 257, then NUL or ' ' at 262.
 pub export fn priv_unarch_tar_magic_ok(block: ?[*]const u8) callconv(.c) bool {
-    if (block == null) {
-        return false;
-    }
+    const blk = block orelse return false;
     const magic = "ustar";
     for (magic, 0..) |m, i| {
-        if (block.?[k_ra8_tar_off_magic + i] != m) {
+        if (blk[k_ra8_tar_off_magic + i] != m) {
             return false;
         }
     }
-    const term = block.?[k_ra8_tar_off_magic_term];
+    const term = blk[k_ra8_tar_off_magic_term];
     return term == 0 or term == ' ';
 }
 
@@ -201,6 +197,9 @@ fn internal_pax_reclen(data: []const u8, reclen: *usize, body: *usize) u16 {
     if (i >= data.len) {
         return k_ra8_err_validation_failed; // ran out before the space
     }
+    if (v > std.math.maxInt(usize)) {
+        return k_ra8_err_validation_failed;
+    }
     reclen.* = @intCast(v);
     body.* = i + 1;
     return k_ra8_ok;
@@ -242,7 +241,8 @@ fn internal_pax_apply(
     if (std.mem.eql(u8, key, "path")) {
         const want = if (val.len > name_cap) @as(usize, name_cap) else val.len;
         if (want > 0) {
-            @memcpy(name_buf.?[0..want], val[0..want]);
+            const dst = name_buf orelse return k_ra8_err_null_ptr;
+            @memcpy(dst[0..want], val[0..want]);
         }
         name_len.* = @intCast(want);
         have_path.* = true;
@@ -271,9 +271,11 @@ pub export fn priv_unarch_tar_pax_parse(
     size_ovr: ?*u64,
     have_size: ?*bool,
 ) callconv(.c) u16 {
-    if (data == null or name_len == null or have_path == null or size_ovr == null or have_size == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const bytes = data orelse return k_ra8_err_null_ptr;
+    const out_name_len = name_len orelse return k_ra8_err_null_ptr;
+    const out_have_path = have_path orelse return k_ra8_err_null_ptr;
+    const out_size_ovr = size_ovr orelse return k_ra8_err_null_ptr;
+    const out_have_size = have_size orelse return k_ra8_err_null_ptr;
     if (name_cap > 0 and name_buf == null) {
         return k_ra8_err_null_ptr;
     }
@@ -281,7 +283,7 @@ pub export fn priv_unarch_tar_pax_parse(
     while (off < len) {
         var reclen: usize = 0;
         var body: usize = 0;
-        const lerr = internal_pax_reclen(data.?[off..len], &reclen, &body);
+        const lerr = internal_pax_reclen(bytes[off..len], &reclen, &body);
         if (lerr != k_ra8_ok) {
             return lerr;
         }
@@ -291,10 +293,10 @@ pub export fn priv_unarch_tar_pax_parse(
         if (reclen > len - off) {
             return k_ra8_err_validation_failed; // record overruns the data
         }
-        if (data.?[off + reclen - 1] != '\n') {
+        if (bytes[off + reclen - 1] != '\n') {
             return k_ra8_err_validation_failed; // record must end in newline
         }
-        const kv = data.?[off + body ..][0 .. reclen - body - 1]; // strip the newline
+        const kv = bytes[off + body ..][0 .. reclen - body - 1]; // strip the newline
         var key_len: usize = 0;
         while (key_len < kv.len and kv[key_len] != '=') : (key_len += 1) {}
         if (key_len == kv.len) {
@@ -305,10 +307,10 @@ pub export fn priv_unarch_tar_pax_parse(
             kv[key_len + 1 ..],
             name_buf,
             name_cap,
-            name_len.?,
-            have_path.?,
-            size_ovr.?,
-            have_size.?,
+            out_name_len,
+            out_have_path,
+            out_size_ovr,
+            out_have_size,
         );
         if (aerr != k_ra8_ok) {
             return aerr;
@@ -316,4 +318,24 @@ pub export fn priv_unarch_tar_pax_parse(
         off += reclen;
     }
     return k_ra8_ok;
+}
+
+test "unarch_tar_fields rejects null pointers and zero-cap path without crashing" {
+    const testing = std.testing;
+    var val: u64 = 99;
+    try testing.expectEqual(k_ra8_err_null_ptr, priv_unarch_tar_num(null, 4, &val));
+    try testing.expectEqual(k_ra8_err_null_ptr, priv_unarch_tar_num("000", 3, null));
+    try testing.expect(!priv_unarch_tar_block_zero(null));
+    try testing.expect(!priv_unarch_tar_checksum_ok(null));
+    try testing.expect(!priv_unarch_tar_magic_ok(null));
+
+    const rec = "10 path=a\n";
+    var nlen: u16 = 7;
+    var hpath = false;
+    var sz: u64 = 0;
+    var hsize = false;
+    try testing.expectEqual(k_ra8_err_null_ptr, priv_unarch_tar_pax_parse(rec.ptr, rec.len, null, 4, &nlen, &hpath, &sz, &hsize));
+    try testing.expectEqual(k_ra8_ok, priv_unarch_tar_pax_parse(rec.ptr, rec.len, null, 0, &nlen, &hpath, &sz, &hsize));
+    try testing.expectEqual(@as(u16, 0), nlen);
+    try testing.expect(hpath);
 }
