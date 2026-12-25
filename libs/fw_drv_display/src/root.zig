@@ -20,6 +20,8 @@ pub const tps61052 = @import("tps61052.zig");
 pub const lut = @import("lut.zig");
 pub const dither = @import("dither.zig");
 pub const waveform_sched = @import("waveform_sched.zig");
+pub const blit = @import("blit.zig");
+pub const pipeline = @import("pipeline.zig");
 
 test {
     std.testing.refAllDecls(@This());

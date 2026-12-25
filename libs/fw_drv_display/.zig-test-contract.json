@@ -13,7 +13,9 @@
     "src/tps61052.zig",
     "src/lut.zig",
     "src/dither.zig",
-    "src/waveform_sched.zig"
+    "src/waveform_sched.zig",
+    "src/blit.zig",
+    "src/pipeline.zig"
   ],
-  "minimum_tests": 28
+  "minimum_tests": 34
 }

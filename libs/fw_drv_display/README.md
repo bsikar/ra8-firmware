@@ -20,6 +20,8 @@ libc/newlib calls, and zero runtime floating-point (`libm`) dependencies.
 | `src/lut.zig` | E-Ink Panel Calibration | Pure Zig (zero `libm`) | Per-panel 16-gray gamma/contrast/black-point/white-point LUT across 6 temperature bands (`-10..+50 °C`) + 128-byte CRC-32 binary persistence |
 | `src/dither.zig` | E-Ink Dithering Engine | Pure Zig (zero heap) | 16-gray & 1-bit (`A2`/`DU`) dithering routed through `lut.zig`: Floyd-Steinberg (serpentine/raster), Atkinson, 8×8 Bayer, and 8×8 Blue-Noise |
 | `src/waveform_sched.zig` | Anti-Ghosting Scheduler | Pure Zig (`17×23` tiles) | Partial-update coalescing, per-tile ghosting & dark-to-light `GC16` escalation, post-panning settle pass, and temperature-scaled refresh timing hints |
+| `src/blit.zig` | Packed 4-bpp Blitter | Pure Zig (zero heap) | 0/90/180/270 deg tile/surface rotation, masked 1-bpp glyph & color-keyed 4-bpp blit, aligned fills, integer rounded rects/borders, clip & dirty union |
+| `src/pipeline.zig` | Unified `DisplayPipeline` | Pure Zig (zero heap) | End-to-end `blit -> lut -> dither -> waveform_sched -> TPS651851` HV-ready gate + quiet-idle HV auto-power-down + `TPS61165` warm/cool soft ramp |
 
 ## Bus Traits & Mock Infrastructure
 
