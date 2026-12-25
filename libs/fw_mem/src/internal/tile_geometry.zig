@@ -107,6 +107,7 @@ pub fn viewIsSane(req: *const PrefetchReq) bool {
 /// The run one step beyond the viewport, or null at an image edge or with no
 /// pan. Call only on a request `viewIsSane` accepted.
 pub fn panLine(req: *const PrefetchReq) ?PanLine {
+    if (!viewIsSane(req)) return null;
     const v = req.view;
     const down: u16 = (v.ty1 - v.ty0) + 1;
     const across: u16 = (v.tx1 - v.tx0) + 1;
@@ -305,5 +306,31 @@ const unit_tests = struct {
         // defined must reach the default arm rather than be illegal behaviour.
         const forged = request(@fromBackingInt(@intCast(200)));
         try std.testing.expect(geometry.panLine(&forged) == null);
+    }
+
+    test "panLine returns null on inverted or off-grid requests instead of underflowing" {
+        var inverted_x = request(.right);
+        inverted_x.view = .{ .tx0 = 5, .ty0 = 1, .tx1 = 2, .ty1 = 2 };
+        try std.testing.expect(geometry.panLine(&inverted_x) == null);
+
+        var inverted_y = request(.down);
+        inverted_y.view = .{ .tx0 = 1, .ty0 = 6, .tx1 = 2, .ty1 = 3 };
+        try std.testing.expect(geometry.panLine(&inverted_y) == null);
+
+        var max_grid = PrefetchReq{
+            .image_id = 1,
+            .view = .{ .tx0 = 0, .ty0 = 0, .tx1 = 65534, .ty1 = 65534 },
+            .tile_cols = 65535,
+            .tile_rows = 65535,
+            .zoom = 1,
+            .max_tiles = 1,
+            .dir = .right,
+        };
+        try std.testing.expect(geometry.panLine(&max_grid) == null);
+        max_grid.view.tx0 = 1;
+        max_grid.dir = .left;
+        const left_line = geometry.panLine(&max_grid).?;
+        try std.testing.expectEqual(@as(u16, 0), left_line.x);
+        try std.testing.expectEqual(@as(u16, 65535), left_line.count);
     }
 };

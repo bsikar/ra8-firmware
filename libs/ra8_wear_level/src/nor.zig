@@ -159,7 +159,7 @@ pub const NorStore = struct {
         if (cfg.sector_size < 64 or (cfg.sector_size & (cfg.sector_size - 1)) != 0) {
             return Error.InvalidGeometry;
         }
-        if (cfg.block_size < @as(u32, cfg.sector_size) * 2) return Error.InvalidGeometry;
+        if (@as(u64, cfg.block_size) < @as(u64, cfg.sector_size) * 2) return Error.InvalidGeometry;
         if (cfg.spare_blocks == 0 or cfg.spare_blocks >= cfg.total_blocks) {
             return Error.InvalidConfig;
         }
@@ -296,7 +296,7 @@ pub const NorStore = struct {
 
         if (valid_headers == 0) return Error.NotFormatted;
 
-        const avg_ec: u32 = @intCast(sum_ec / valid_headers);
+        const avg_ec: u32 = @intCast(@min(sum_ec / valid_headers, std.math.maxInt(u32)));
 
         blk = 0;
         while (blk < self.cfg.total_blocks) : (blk += 1) {
@@ -604,7 +604,7 @@ pub const NorStore = struct {
                 if (!is_valid and !is_tomb) continue;
                 if (!meta.isMetaCrcValid(&raw)) continue;
 
-                if (best == null or meta.seq > best.?.seq) {
+                if (if (best) |b| meta.seq > b.seq else true) {
                     if (is_valid) {
                         self.readAndVerifySlotPayload(blk, slot, &meta, self.sector_scratch) catch |err| {
                             if (err == Error.PowerLoss) return err;
@@ -743,7 +743,7 @@ pub const NorStore = struct {
 
     fn allocateSlot(self: *NorStore, exclude_block: ?u32) Error!struct { block: u32, slot: u16 } {
         if (self.active_block != invalid_block and
-            (exclude_block == null or self.active_block != exclude_block.?) and
+            exclude_block != @as(?u32, self.active_block) and
             self.bbt.isUsable(self.active_block) and
             self.block_meta[self.active_block].free_slots > 0)
         {
@@ -753,8 +753,8 @@ pub const NorStore = struct {
         }
 
         if (wear.selectLowestWearFree(&self.bbt, self.erase_counts, self.block_usages, self.alloc_cursor)) |blk| {
-            if (exclude_block == null or blk != exclude_block.?) {
-                self.alloc_cursor = (blk + 1) % self.cfg.total_blocks;
+            if (exclude_block != @as(?u32, blk)) {
+                self.alloc_cursor = if (blk + 1 < self.cfg.total_blocks) blk + 1 else 0;
                 self.active_block = blk;
                 if (try self.findNextFreeSlotInBlock(blk)) |slot| {
                     return .{ .block = blk, .slot = slot };
@@ -766,7 +766,7 @@ pub const NorStore = struct {
         var best_ec: u32 = 0xFFFF_FFFF;
         var blk: u32 = 0;
         while (blk < self.cfg.total_blocks) : (blk += 1) {
-            if (exclude_block != null and blk == exclude_block.?) continue;
+            if (exclude_block == @as(?u32, blk)) continue;
             if (!self.bbt.isUsable(blk)) continue;
             if (self.block_meta[blk].free_slots == 0) continue;
             if (best_blk == null or self.erase_counts[blk] < best_ec) {
@@ -887,7 +887,7 @@ pub const NorStore = struct {
 
     fn selectGcVictim(self: *const NorStore, exclude_block: ?u32) ?u32 {
         if (wear.selectLowestWearDirty(&self.bbt, self.erase_counts, self.block_usages)) |dirty_blk| {
-            if (exclude_block == null or dirty_blk != exclude_block.?) return dirty_blk;
+            if (exclude_block != @as(?u32, dirty_blk)) return dirty_blk;
         }
 
         const total_free = self.totalFreeSlots();
@@ -897,7 +897,7 @@ pub const NorStore = struct {
 
         var blk: u32 = 0;
         while (blk < self.cfg.total_blocks) : (blk += 1) {
-            if (exclude_block != null and blk == exclude_block.?) continue;
+            if (exclude_block == @as(?u32, blk)) continue;
             if (!self.bbt.isUsable(blk)) continue;
             const bm = self.block_meta[blk];
             if (bm.usage == .free) continue;

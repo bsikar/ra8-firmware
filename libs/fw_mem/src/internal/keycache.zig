@@ -127,6 +127,11 @@ fn checkSizes(cfg: *const Cfg) Err {
     if (cfg.cell_bytes == 0) return .invalid_size;
     if (cfg.key_bytes == 0) return .invalid_size;
     if (cfg.bucket_count == 0) return .invalid_size;
+    if (std.math.mul(usize, cfg.cell_count, cfg.cell_bytes) == error.Overflow) return .invalid_size;
+    if (std.math.mul(usize, cfg.cell_count, cfg.key_bytes) == error.Overflow) return .invalid_size;
+    if (cfg.user_bytes != 0 and std.math.mul(usize, cfg.cell_count, cfg.user_bytes) == error.Overflow) {
+        return .invalid_size;
+    }
     return .ok;
 }
 
@@ -173,9 +178,10 @@ fn miss(self: *State, key: []const u8, out_view: *View) Err {
     }
     self.sets.detach(meta, v);
 
+    const render_fn = self.cfg.render orelse return .invalid_state;
     const cell = self.cellPtr(v);
     const user = self.userPtr(v);
-    const rerr = Err.from(self.cfg.render.?(self.cfg.render_ctx, key.ptr, cell, self.cfg.cell_bytes, user));
+    const rerr = Err.from(render_fn(self.cfg.render_ctx, key.ptr, cell, self.cfg.cell_bytes, user));
     if (rerr != .ok) {
         // The victim stays cold rather than holding a half-rendered entry.
         meta[v].valid = 0;
@@ -197,6 +203,7 @@ fn miss(self: *State, key: []const u8, out_view: *View) Err {
 /// Get (and pin) the cell for `key`, rendering it on a miss.
 pub fn get(self: *State, key: []const u8, out_view: *View) Err {
     if (self.cfg.cell_mem == null) return .invalid_state;
+    if (key.len != self.cfg.key_bytes) return .invalid_arg;
     if (self.table().lookup(key)) |f| {
         const perr = pin(&self.meta()[f]);
         if (perr != .ok) return perr;
@@ -216,16 +223,20 @@ pub fn prefetch(self: *State, key: []const u8) Err {
     if (gerr != .ok) return gerr;
     // Drop the pin now: the cell is resident but evictable, so a wrong
     // read-ahead guess ages out before hot data is displaced.
-    return put(self, view.data.?);
+    const data = view.data orelse return .invalid_state;
+    return put(self, data);
 }
 
 /// Which cell `data` is the payload of, or null when it is not one of ours.
 fn cellIndexOf(self: *State, data: [*]const u8) ?u32 {
-    const base = @intFromPtr(self.cfg.cell_mem.?);
+    const cell_mem = self.cfg.cell_mem orelse return null;
+    if (self.cfg.cell_bytes == 0) return null;
+    const span = std.math.mul(usize, self.cfg.cell_count, self.cfg.cell_bytes) catch return null;
+    const base = @intFromPtr(cell_mem);
     const addr = @intFromPtr(data);
     if (addr < base) return null;
     const off = addr - base;
-    if (off >= @as(usize, self.cfg.cell_count) * self.cfg.cell_bytes) return null;
+    if (off >= span) return null;
     if (off % self.cfg.cell_bytes != 0) return null;
     return @intCast(off / self.cfg.cell_bytes);
 }
@@ -810,5 +821,23 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(usize, 0), @offsetOf(State, "cfg"));
         try std.testing.expectEqual(@sizeOf(Cfg), @offsetOf(State, "sets"));
         try std.testing.expectEqual(@sizeOf(Cfg) + 10 * @sizeOf(u32), @sizeOf(State));
+    }
+
+    test "get and prefetch reject mismatched key length without panicking" {
+        var fx: Fixture(2) = .{};
+        try fx.open(.lru, 0);
+        var view: View = .{ .data = null, .user = null };
+        try std.testing.expectEqual(Err.invalid_arg, keycache.get(&fx.state, &[_]u8{1}, &view));
+        try std.testing.expectEqual(Err.invalid_arg, keycache.get(&fx.state, &[_]u8{ 1, 2, 3 }, &view));
+        try std.testing.expectEqual(Err.invalid_arg, keycache.prefetch(&fx.state, &[_]u8{}));
+    }
+
+    test "unbound keycache rejects get, prefetch, and put cleanly" {
+        var state = std.mem.zeroes(State);
+        var view: View = .{ .data = null, .user = null };
+        var dummy: [4]u8 = @splat(0);
+        try std.testing.expectEqual(Err.invalid_state, keycache.get(&state, &[_]u8{ 1, 2 }, &view));
+        try std.testing.expectEqual(Err.invalid_state, keycache.prefetch(&state, &[_]u8{ 1, 2 }));
+        try std.testing.expectEqual(Err.invalid_state, keycache.put(&state, &dummy));
     }
 };

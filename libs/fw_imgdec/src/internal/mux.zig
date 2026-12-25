@@ -29,6 +29,7 @@ pub const Ops = arena.Ops;
 
 fn usable(mux: *const Mux) u16 {
     if (mux.count == 0) return Err.not_initialized;
+    if (mux.count > abi.mux_max) return Err.invalid_state;
     return Err.ok;
 }
 
@@ -79,7 +80,8 @@ fn resolve(req: *const Req, out: *u32) u16 {
         out.* = req.format;
         return Err.ok;
     }
-    return sniffFormat(req.bytes.?[0..req.byte_count], out);
+    const bytes_ptr = req.bytes orelse return Err.null_ptr;
+    return sniffFormat(bytes_ptr[0..req.byte_count], out);
 }
 
 pub fn init(mux: *Mux) u16 {
@@ -165,9 +167,10 @@ pub fn decode(mux: *const Mux, req: *const Req, out: *Image, ops: arena.Ops) u16
     const route_err = route(mux, format, req.want, &member);
     if (route_err != Err.ok) return route_err;
 
+    const selected = member orelse return Err.not_supported;
     var resolved = req.*;
     resolved.format = format;
-    return fabric.decode(member.?, &resolved, out, ops);
+    return fabric.decode(selected, &resolved, out, ops);
 }
 
 /// The widest scratch demand in the set, and the strictest alignment.
@@ -217,8 +220,9 @@ pub fn probe(
     const route_err = route(mux, format, pixel, &member);
     if (route_err != Err.ok) return route_err;
 
+    const selected = member orelse return Err.not_supported;
     var geom: Geom = .{};
-    const err = fabric.probe(member.?, bytes, &geom);
+    const err = fabric.probe(selected, bytes, &geom);
     if (err != Err.ok) return err;
 
     out_geom.* = geom;
@@ -558,4 +562,24 @@ test "probe takes a null member slot" {
     var geom: Geom = .{};
     try std.testing.expectEqual(Err.ok, test_sut.probe(@ptrCast(&set), &bytes, Pixel.rgba8888, @ptrCast(&geom), null));
     try std.testing.expectEqual(@as(u32, 64), geom.height_px);
+}
+
+test "a corrupted member count past mux_max is rejected as invalid state" {
+    var set = Mux{ .count = abi.mux_max + 1 };
+    var ok = true;
+    try std.testing.expectEqual(Err.invalid_state, test_sut.supports(@ptrCast(&set), Format.png, Pixel.rgba8888, &ok));
+    try std.testing.expect(!ok);
+
+    var openable: u32 = 1;
+    try std.testing.expectEqual(Err.invalid_state, test_sut.formats(@ptrCast(&set), Pixel.rgba8888, &openable));
+    try std.testing.expectEqual(Format.none, openable);
+
+    var bytes: u32 = 1;
+    var alignment: u32 = 1;
+    try std.testing.expectEqual(Err.invalid_state, test_sut.scratchBudget(@ptrCast(&set), &bytes, &alignment));
+    try std.testing.expectEqual(@as(u32, 0), bytes);
+
+    const png = pngOf(16, 16);
+    var geom: Geom = .{};
+    try std.testing.expectEqual(Err.invalid_state, test_sut.probe(@ptrCast(&set), &png, Pixel.rgba8888, &geom, null));
 }

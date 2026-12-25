@@ -379,6 +379,7 @@ fn extractComponents(
             const xu16: u16 = @intCast(x);
             const yu16: u16 = @intCast(y);
             if (merged_root == 0) {
+                if (next_id >= scratch.pool.len) return Error.InvalidSize;
                 const id = next_id;
                 next_id += 1;
                 scratch.pool[id] = .{
@@ -563,7 +564,9 @@ fn validateCfg(
         @intCast(cfg.row_stride);
 
     const last_row_off = try checkedMul(map_h - 1, row_stride);
-    const needed_elems = try checkedAdd(last_row_off, (map_w - 1) * elem_stride + 1);
+    const last_col_off = try checkedMul(map_w - 1, elem_stride);
+    const last_elem_span = try checkedAdd(last_col_off, 1);
+    const needed_elems = try checkedAdd(last_row_off, last_elem_span);
     if (text_len < needed_elems) return Error.InvalidSize;
     if (bubble_len_opt) |bl| {
         if (bl < needed_elems) return Error.InvalidSize;
@@ -667,6 +670,8 @@ fn mergeNeighbor(pool: []CompAccum, current_root: u16, neighbor_id: u16) u16 {
 }
 
 fn floatToBps(val: f32) u16 {
+    if (std.math.isNan(val)) return 0;
+    if (!std.math.isFinite(val)) return if (val > 0.0) max_bps else 0;
     const clamped = std.math.clamp(val, @as(f32, 0.0), @as(f32, 1.0));
     const scaled = std.math.clamp(
         clamped * @as(f32, @floatFromInt(max_bps)) + @as(f32, 0.5),

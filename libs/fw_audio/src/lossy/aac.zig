@@ -355,11 +355,11 @@ pub const AacDecoder = struct {
                 var sect_len: usize = 0;
                 while (true) {
                     const inc = br.readBitsU32(sect_bits) catch return error.EndOfStream;
-                    sect_len += inc;
+                    sect_len +|= inc;
                     if (inc < sect_esc) break;
                 }
                 if (sect_len == 0) return error.CorruptBitstream;
-                const end = @min(k + sect_len, st.info.max_sfb);
+                const end = @min(k +| sect_len, st.info.max_sfb);
                 while (k < end) : (k += 1) {
                     st.sfb_cb[g][k] = cb;
                 }
@@ -736,15 +736,19 @@ pub fn applyTns(ics: *const IcsState, sr_idx: u4, spec: *[frame_samples]f32) voi
     if (!ics.tns.present) return;
     const is_short = (ics.info.window_sequence == .eight_short);
     const swb = if (is_short) tbl.swbOffsetsShort(sr_idx) else tbl.swbOffsetsLong(sr_idx);
+    if (swb.len == 0) return;
     const win_size: usize = if (is_short) 128 else frame_samples;
+    const num_win: usize = @min(ics.info.num_windows, max_window_groups);
 
-    for (0..ics.info.num_windows) |w| {
+    for (0..num_win) |w| {
         var bottom: usize = @min(ics.info.max_sfb, swb.len - 1);
-        for (0..ics.tns.n_filt[w]) |f| {
+        const n_filt: usize = @min(ics.tns.n_filt[w], ics.tns.filters[w].len);
+        for (0..n_filt) |f| {
             const filt = ics.tns.filters[w][f];
             const top = bottom;
             bottom = if (top > filt.length) top - filt.length else 0;
-            if (filt.order == 0 or top <= bottom) continue;
+            const order: usize = @min(filt.order, max_tns_order);
+            if (order == 0 or top <= bottom or top >= swb.len) continue;
 
             const start_bin: usize = swb[bottom];
             const end_bin: usize = swb[top];
@@ -760,10 +764,10 @@ pub fn applyTns(ics: *const IcsState, sr_idx: u4, spec: *[frame_samples]f32) voi
                     base + start_bin + step;
                 if (idx >= frame_samples) break;
                 var y = spec[idx];
-                for (0..filt.order) |k| {
+                for (0..order) |k| {
                     y -= filt.coef[k] * state[k];
                 }
-                var k: usize = filt.order - 1;
+                var k: usize = order - 1;
                 while (k > 0) : (k -= 1) state[k] = state[k - 1];
                 state[0] = y;
                 spec[idx] = y;
@@ -813,6 +817,7 @@ fn decodeEscape(br: *bs.BitReader) i32 {
 /// using exact quarter-wave integer cosine LUT and IMDCT mirror symmetry.
 pub fn imdctF32(freq: []const f32, out: []f32) void {
     const n = freq.len;
+    if (n == 0 or out.len < 2 * n) return;
     const half_n = n / 2;
     const unit_phase: u64 = (@as(u64, 1) << 29) / @as(u64, n);
     const scale: f32 = (2.0 / @as(f32, @floatFromInt(n))) * (1.0 / 2147483647.0);
@@ -843,6 +848,7 @@ pub fn imdctF32(freq: []const f32, out: []f32) void {
 /// for deterministic round-trip conformance & SNR testing.
 pub fn forwardMdctF32(windowed_time: []const f32, freq_out: []f32) void {
     const n = freq_out.len;
+    if (n == 0 or windowed_time.len < 2 * n) return;
     const unit_phase: u64 = (@as(u64, 1) << 29) / @as(u64, n);
     const inv_q31: f32 = 1.0 / 2147483647.0;
     for (0..n) |k| {
@@ -953,4 +959,24 @@ test "AAC-LC raw data block decodes CPE with M/S stereo, Intensity Stereo, and T
     var pcm: [frame_samples * 2]i16 = undefined;
     const n = try dec.decodeRawDataBlock(bw.writtenSlice(), &pcm);
     try std.testing.expectEqual(@as(usize, 1024), n);
+}
+
+test "aac mdct and tns guard empty, short, and malformed bounds" {
+    var freq: [4]f32 = .{ 1.0, 0.0, 0.0, 0.0 };
+    var small_out: [4]f32 = @splat(0.0);
+    imdctF32(&[_]f32{}, &small_out);
+    imdctF32(&freq, &small_out);
+    forwardMdctF32(&small_out, &[_]f32{});
+    forwardMdctF32(&small_out, &freq);
+    for (small_out) |v| try std.testing.expectEqual(@as(f32, 0.0), v);
+
+    var ics: IcsState = .{};
+    ics.tns.present = true;
+    ics.info.num_windows = 15;
+    ics.info.max_sfb = 63;
+    ics.tns.n_filt[0] = 3;
+    ics.tns.filters[0][0].order = 30;
+    ics.tns.filters[0][0].length = 4;
+    var spec: [frame_samples]f32 = @splat(0.0);
+    applyTns(&ics, 3, &spec);
 }

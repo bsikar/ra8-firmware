@@ -82,7 +82,8 @@ fn hashKey(key: *const Key) u32 {
 fn hashTrampoline(key: ?*const anyopaque, key_bytes: u32, ctx: ?*anyopaque) callconv(.c) u32 {
     _ = key_bytes;
     _ = ctx;
-    const k: *const Key = @ptrCast(@alignCast(key.?));
+    const raw_key = key orelse return 0;
+    const k: *const Key = @ptrCast(@alignCast(raw_key));
     return hashKey(k);
 }
 
@@ -96,8 +97,10 @@ fn fillTrampoline(
     user: ?*anyopaque,
 ) callconv(.c) u16 {
     _ = user;
-    const self: *State = @ptrCast(@alignCast(ctx.?));
-    const k: *const Key = @ptrCast(@alignCast(key.?));
+    const raw_ctx = ctx orelse return Err.null_ptr.code();
+    const raw_key = key orelse return Err.null_ptr.code();
+    const self: *State = @ptrCast(@alignCast(raw_ctx));
+    const k: *const Key = @ptrCast(@alignCast(raw_key));
     const loader = self.cfg.loader orelse return Err.invalid_state.code();
     return loader(self.cfg.loader_ctx, k.object_id, k.offset, cell, cell_bytes);
 }
@@ -165,7 +168,8 @@ pub fn Vmem(comptime KC: type) type {
             var page: ?*anyopaque = null;
             const err = get(self, object_id, offset, &page);
             if (err != .ok) return err;
-            return put(self, @ptrCast(page.?));
+            const ptr = page orelse return .invalid_state;
+            return put(self, @ptrCast(ptr));
         }
 
         pub fn stats(
@@ -532,5 +536,23 @@ const unit_tests = struct {
             Err.invalid_state.code(),
             fill(&state, &key, &cell, frame_bytes, null),
         );
+    }
+
+    test "trampolines reject null pointers without trapping and max offset aligns safely" {
+        var state: State = .{};
+        bind(&state);
+        const fold = Seen.cfg.hash.?;
+        try std.testing.expectEqual(@as(u32, 0), fold(null, @sizeOf(Key), null));
+
+        const fill = Seen.cfg.render.?;
+        var cell: [frame_bytes]u8 = undefined;
+        const key: Key = .{ .object_id = 1, .offset = 0 };
+        try std.testing.expectEqual(Err.null_ptr.code(), fill(null, &key, &cell, frame_bytes, null));
+        try std.testing.expectEqual(Err.null_ptr.code(), fill(&state, null, &cell, frame_bytes, null));
+
+        var page: ?*anyopaque = null;
+        const max_u64 = std.math.maxInt(u64);
+        try std.testing.expectEqual(Err.ok, Cache.get(&state, 5, max_u64, &page));
+        try std.testing.expectEqual(max_u64 - (max_u64 % @as(u64, frame_bytes)), Seen.key.offset);
     }
 };

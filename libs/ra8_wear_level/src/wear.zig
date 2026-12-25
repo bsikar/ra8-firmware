@@ -4,6 +4,7 @@
 //! Shared erase-count balancing and dynamic/static wear-leveling selection
 //! policies for both NOR sector-mapped and NAND block-mapped stores.
 
+const std = @import("std");
 const bbt_mod = @import("bbt.zig");
 const BadBlockTable = bbt_mod.BadBlockTable;
 
@@ -32,8 +33,9 @@ pub fn selectLowestWearFree(
     usages: []const BlockUsage,
     cursor: u32,
 ) ?u32 {
-    const n: u32 = @intCast(erase_counts.len);
-    if (n == 0) return null;
+    const n_usize = @min(erase_counts.len, usages.len);
+    if (n_usize == 0 or n_usize > std.math.maxInt(u32)) return null;
+    const n: u32 = @intCast(n_usize);
     const start = cursor % n;
 
     var best_block: ?u32 = null;
@@ -41,7 +43,7 @@ pub fn selectLowestWearFree(
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        const blk = (start + i) % n;
+        const blk: u32 = if (i < n - start) start + i else i - (n - start);
         if (!bbt.isUsable(blk)) continue;
         if (usages[blk] != .free) continue;
         const ec = erase_counts[blk];
@@ -63,8 +65,9 @@ pub fn selectHighestWearFree(
     usages: []const BlockUsage,
     cursor: u32,
 ) ?u32 {
-    const n: u32 = @intCast(erase_counts.len);
-    if (n == 0) return null;
+    const n_usize = @min(erase_counts.len, usages.len);
+    if (n_usize == 0 or n_usize > std.math.maxInt(u32)) return null;
+    const n: u32 = @intCast(n_usize);
     const start = cursor % n;
 
     var best_block: ?u32 = null;
@@ -72,7 +75,7 @@ pub fn selectHighestWearFree(
 
     var i: u32 = 0;
     while (i < n) : (i += 1) {
-        const blk = (start + i) % n;
+        const blk: u32 = if (i < n - start) start + i else i - (n - start);
         if (!bbt.isUsable(blk)) continue;
         if (usages[blk] != .free) continue;
         const ec = erase_counts[blk];
@@ -91,7 +94,9 @@ pub fn selectLowestWearDirty(
     erase_counts: []const u32,
     usages: []const BlockUsage,
 ) ?u32 {
-    const n: u32 = @intCast(erase_counts.len);
+    const n_usize = @min(erase_counts.len, usages.len);
+    if (n_usize == 0 or n_usize > std.math.maxInt(u32)) return null;
+    const n: u32 = @intCast(n_usize);
     var best_block: ?u32 = null;
     var best_erases: u32 = 0xFFFF_FFFF;
 
@@ -118,7 +123,8 @@ pub const EraseSummary = struct {
 };
 
 pub fn summarizeEraseCounts(bbt: *const BadBlockTable, erase_counts: []const u32) EraseSummary {
-    const n: u32 = @intCast(erase_counts.len);
+    const n_usize = @min(erase_counts.len, @as(usize, std.math.maxInt(u32)));
+    const n: u32 = @intCast(n_usize);
     var min_ec: u32 = 0xFFFF_FFFF;
     var max_ec: u32 = 0;
     var sum: u64 = 0;
@@ -160,14 +166,16 @@ pub fn selectStaticWearCandidate(
 
     // Pick the `.in_use` block with the strictly lowest erase count, provided
     // it is meaningfully colder than `summary.max`.
-    const n: u32 = @intCast(erase_counts.len);
+    const n_usize = @min(erase_counts.len, usages.len);
+    if (n_usize == 0 or n_usize > std.math.maxInt(u32)) return null;
+    const n: u32 = @intCast(n_usize);
     var best_block: ?u32 = null;
     var best_erases: u32 = 0xFFFF_FFFF;
     const threshold = summary.max -| (max_wear_delta / 2);
 
     var blk: u32 = 0;
     while (blk < n) : (blk += 1) {
-        if (exclude_block != null and exclude_block.? == blk) continue;
+        if (exclude_block == @as(?u32, blk)) continue;
         if (!bbt.isUsable(blk)) continue;
         if (usages[blk] != .in_use) continue;
         const ec = erase_counts[blk];

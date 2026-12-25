@@ -310,6 +310,7 @@ pub fn parsePicture(payload: []const u8) LosslessError!Picture {
     const description = payload[pos .. pos + desc_len];
     pos += desc_len;
 
+    if (payload.len - pos < 20) return error.UnexpectedEof;
     const width = try common.readBeU32(payload, pos);
     const height = try common.readBeU32(payload, pos + 4);
     const color_depth = try common.readBeU32(payload, pos + 8);
@@ -457,4 +458,37 @@ test "parseVorbisComments extracts vendor and case-insensitive tags" {
     try testing.expectEqualStrings("Blue in Green", (try vc.find("title")).?);
     try testing.expectEqualStrings("Miles Davis", (try vc.find("ARTIST")).?);
     try testing.expect((try vc.find("ALBUM")) == null);
+}
+
+test "flac_meta rejects truncated picture trailer and oversized lengths cleanly" {
+    // Picture block with valid type/mime/desc (0 lengths) but only 12 of 20 trailer bytes.
+    const trunc_pic = [_]u8{
+        0, 0, 0, 3, // front_cover
+        0, 0, 0, 0, // mime_len = 0
+        0, 0, 0, 0, // desc_len = 0
+        0, 0, 0, 1, // width
+        0, 0, 0, 1, // height
+        0, 0, 0, 24, // color_depth (missing indexed_colors & data_len)
+    };
+    try std.testing.expectError(error.UnexpectedEof, parsePicture(&trunc_pic));
+
+    // Oversized data_len past remaining payload.
+    const bad_len_pic = [_]u8{
+        0, 0, 0, 3,
+        0, 0, 0, 0,
+        0, 0, 0, 0,
+        0, 0, 0, 1,
+        0, 0, 0, 1,
+        0, 0, 0, 24,
+        0, 0, 0, 0,
+        0xFF, 0xFF, 0xFF, 0xFF, // huge data_len
+    };
+    try std.testing.expectError(error.UnexpectedEof, parsePicture(&bad_len_pic));
+
+    // Truncated Vorbis comment claiming 100 entries with 0 remaining bytes.
+    const bad_vc = [_]u8{
+        0, 0, 0, 0, // vendor_len = 0
+        100, 0, 0, 0, // count = 100
+    };
+    try std.testing.expectError(error.UnexpectedEof, parseVorbisComments(&bad_vc));
 }

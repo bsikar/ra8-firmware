@@ -64,7 +64,10 @@ fn allocSlot(nf: *LX_NOR_FLASH) ?*Slot {
 fn wordAddr(nf: *const LX_NOR_FLASH, word_off: usize) ?*ULONG {
     const base = nf.lx_nor_flash_base_address orelse return null;
     const base_int = @intFromPtr(base);
-    return @ptrFromInt(base_int + word_off * @sizeOf(ULONG));
+    const byte_delta = std.math.mul(usize, word_off, @sizeOf(ULONG)) catch return null;
+    const addr = std.math.add(usize, base_int, byte_delta) catch return null;
+    if (addr == 0) return null;
+    return @ptrFromInt(addr);
 }
 
 fn drvRead(ctx: ?*anyopaque, byte_offset: u64, dst: []u8) lx.Error!void {
@@ -74,7 +77,8 @@ fn drvRead(ctx: ?*anyopaque, byte_offset: u64, dst: []u8) lx.Error!void {
     var pos: usize = 0;
     var word_buf: [128]ULONG = undefined;
     while (pos < dst.len) {
-        const cur_off: usize = @intCast(byte_offset + pos);
+        const off_u64 = std.math.add(u64, byte_offset, @as(u64, pos)) catch return lx.Error.OutOfRange;
+        const cur_off: usize = std.math.cast(usize, off_u64) orelse return lx.Error.OutOfRange;
         const w_idx = cur_off / wsz;
         const in_w = cur_off % wsz;
         const rem_words = (dst.len - pos + in_w + wsz - 1) / wsz;
@@ -98,7 +102,8 @@ fn drvProgram(ctx: ?*anyopaque, byte_offset: u64, src: []const u8) lx.Error!void
     var pos: usize = 0;
     var word_buf: [128]ULONG = undefined;
     while (pos < src.len) {
-        const cur_off: usize = @intCast(byte_offset + pos);
+        const off_u64 = std.math.add(u64, byte_offset, @as(u64, pos)) catch return lx.Error.OutOfRange;
+        const cur_off: usize = std.math.cast(usize, off_u64) orelse return lx.Error.OutOfRange;
         const w_idx = cur_off / wsz;
         const in_w = cur_off % wsz;
         const rem_words = (src.len - pos + in_w + wsz - 1) / wsz;
@@ -178,7 +183,8 @@ fn syncStats(nf: *LX_NOR_FLASH, store: *const lx.NorStore) void {
     const usable_per_block = @min(@as(u64, store.slots_per_block), st.usable_sectors / @max(total_blocks, 1));
     const ppb: ULONG = @intCast(usable_per_block + 1);
     nf.lx_nor_flash_physical_sectors_per_block = ppb;
-    nf.lx_nor_flash_total_physical_sectors = @intCast(total_blocks *| ppb);
+    const total_phys_u64 = @as(u64, total_blocks) *| @as(u64, ppb);
+    nf.lx_nor_flash_total_physical_sectors = @intCast(@min(total_phys_u64, std.math.maxInt(ULONG)));
     nf.lx_nor_flash_words_per_sector = k_sector_bytes / @sizeOf(ULONG);
     nf.lx_nor_flash_mapped_physical_sectors = @intCast(st.mapped_sectors);
     nf.lx_nor_flash_free_physical_sectors = @intCast(st.usable_sectors -| st.mapped_sectors);

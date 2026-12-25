@@ -32,16 +32,14 @@ pub fn lpcRestoreScalar(
     coeffs: []const i32,
     shift: u5,
 ) void {
-    std.debug.assert(order >= 1 and order <= max_lpc_order);
-    std.debug.assert(coeffs.len >= order);
-    if (samples.len <= order) return;
+    if (order == 0 or order > max_lpc_order or coeffs.len < order or samples.len <= order) return;
 
     var i: usize = order;
     while (i < samples.len) : (i += 1) {
         var sum: i64 = 0;
         var j: usize = 0;
         while (j < order) : (j += 1) {
-            sum += @as(i64, coeffs[j]) * @as(i64, samples[i - 1 - j]);
+            sum +%= @as(i64, coeffs[j]) * @as(i64, samples[i - 1 - j]);
         }
         const pred: i32 = @truncate(sum >> shift);
         samples[i] = samples[i] +% pred;
@@ -57,9 +55,7 @@ pub fn lpcRestoreVector(
     coeffs: []const i32,
     shift: u5,
 ) void {
-    std.debug.assert(order >= 1 and order <= max_lpc_order);
-    std.debug.assert(coeffs.len >= order);
-    if (samples.len <= order) return;
+    if (order == 0 or order > max_lpc_order or coeffs.len < order or samples.len <= order) return;
 
     var rev: [max_lpc_order]i32 = @splat(0);
     for (0..order) |k| {
@@ -84,12 +80,12 @@ pub fn lpcRestoreVector(
         var c: usize = 0;
         while (c < vec_chunks) : (c += 1) {
             const sv: V4i32 = samples[base + c * 4 ..][0..4].*;
-            vacc += @as(V4i64, sv) * c_vecs[c];
+            vacc +%= @as(V4i64, sv) * c_vecs[c];
         }
-        var sum: i64 = @reduce(.Add, vacc);
+        var sum: i64 = (vacc[0] +% vacc[1]) +% (vacc[2] +% vacc[3]);
         var tail: usize = vec_elems;
         while (tail < order) : (tail += 1) {
-            sum += @as(i64, samples[base + tail]) * @as(i64, rev[tail]);
+            sum +%= @as(i64, samples[base + tail]) * @as(i64, rev[tail]);
         }
         const pred: i32 = @truncate(sum >> shift);
         samples[i] = samples[i] +% pred;
@@ -113,52 +109,52 @@ pub fn lpcRestore(
 
 /// Left-side stereo decorrelation: `right[i] = left[i] - side[i]`.
 pub fn decorrelateLeftSideScalar(left: []const i32, side_to_right: []i32) void {
-    std.debug.assert(left.len == side_to_right.len);
-    for (left, side_to_right) |l, *r| {
+    const len = @min(left.len, side_to_right.len);
+    for (left[0..len], side_to_right[0..len]) |l, *r| {
         r.* = l -% r.*;
     }
 }
 
 pub fn decorrelateLeftSideVector(left: []const i32, side_to_right: []i32) void {
-    std.debug.assert(left.len == side_to_right.len);
+    const len = @min(left.len, side_to_right.len);
     const V4 = @Vector(4, i32);
     var i: usize = 0;
-    while (i + 4 <= left.len) : (i += 4) {
+    while (len - i >= 4) : (i += 4) {
         const vl: V4 = left[i..][0..4].*;
         const vs: V4 = side_to_right[i..][0..4].*;
         side_to_right[i..][0..4].* = vl -% vs;
     }
-    while (i < left.len) : (i += 1) {
+    while (i < len) : (i += 1) {
         side_to_right[i] = left[i] -% side_to_right[i];
     }
 }
 
 /// Right-side stereo decorrelation: `left[i] = side[i] + right[i]`.
 pub fn decorrelateRightSideScalar(side_to_left: []i32, right: []const i32) void {
-    std.debug.assert(side_to_left.len == right.len);
-    for (side_to_left, right) |*l, r| {
+    const len = @min(side_to_left.len, right.len);
+    for (side_to_left[0..len], right[0..len]) |*l, r| {
         l.* = l.* +% r;
     }
 }
 
 pub fn decorrelateRightSideVector(side_to_left: []i32, right: []const i32) void {
-    std.debug.assert(side_to_left.len == right.len);
+    const len = @min(side_to_left.len, right.len);
     const V4 = @Vector(4, i32);
     var i: usize = 0;
-    while (i + 4 <= right.len) : (i += 4) {
+    while (len - i >= 4) : (i += 4) {
         const vs: V4 = side_to_left[i..][0..4].*;
         const vr: V4 = right[i..][0..4].*;
         side_to_left[i..][0..4].* = vs +% vr;
     }
-    while (i < right.len) : (i += 1) {
+    while (i < len) : (i += 1) {
         side_to_left[i] = side_to_left[i] +% right[i];
     }
 }
 
 /// Mid-side stereo decorrelation per RFC 9639.
 pub fn decorrelateMidSideScalar(mid_to_left: []i32, side_to_right: []i32) void {
-    std.debug.assert(mid_to_left.len == side_to_right.len);
-    for (mid_to_left, side_to_right) |*m, *s| {
+    const len = @min(mid_to_left.len, side_to_right.len);
+    for (mid_to_left[0..len], side_to_right[0..len]) |*m, *s| {
         const side: i64 = s.*;
         const mid: i64 = (@as(i64, m.*) << 1) | (side & 1);
         m.* = @truncate((mid + side) >> 1);
@@ -167,12 +163,12 @@ pub fn decorrelateMidSideScalar(mid_to_left: []i32, side_to_right: []i32) void {
 }
 
 pub fn decorrelateMidSideVector(mid_to_left: []i32, side_to_right: []i32) void {
-    std.debug.assert(mid_to_left.len == side_to_right.len);
+    const len = @min(mid_to_left.len, side_to_right.len);
     const V4i32 = @Vector(4, i32);
     const V4i64 = @Vector(4, i64);
     const ones: V4i64 = @splat(1);
     var i: usize = 0;
-    while (i + 4 <= mid_to_left.len) : (i += 4) {
+    while (len - i >= 4) : (i += 4) {
         const vm32: V4i32 = mid_to_left[i..][0..4].*;
         const vs32: V4i32 = side_to_right[i..][0..4].*;
         const side: V4i64 = vs32;
@@ -182,7 +178,7 @@ pub fn decorrelateMidSideVector(mid_to_left: []i32, side_to_right: []i32) void {
         mid_to_left[i..][0..4].* = vl;
         side_to_right[i..][0..4].* = vr;
     }
-    while (i < mid_to_left.len) : (i += 1) {
+    while (i < len) : (i += 1) {
         const side: i64 = side_to_right[i];
         const mid: i64 = (@as(i64, mid_to_left[i]) << 1) | (side & 1);
         mid_to_left[i] = @truncate((mid + side) >> 1);
@@ -213,18 +209,19 @@ pub fn firHalfBandEvalScalar(
     center_coeff: i32,
     shift: u5,
 ) i32 {
-    std.debug.assert(odd_coeffs.len > 0);
-    const max_off = 2 * odd_coeffs.len - 1;
-    std.debug.assert(center >= max_off and center + max_off < history.len);
+    if (odd_coeffs.len == 0 or center >= history.len) return 0;
+    const twice = std.math.mul(usize, 2, odd_coeffs.len) catch return 0;
+    const max_off = twice - 1;
+    if (center < max_off or max_off >= history.len - center) return 0;
 
     var acc: i64 = @as(i64, history[center]) * @as(i64, center_coeff);
     for (odd_coeffs, 0..) |coeff, k| {
         const off = 2 * k + 1;
         const sym_sum: i64 = @as(i64, history[center - off]) + @as(i64, history[center + off]);
-        acc += sym_sum * @as(i64, coeff);
+        acc +|= sym_sum *| @as(i64, coeff);
     }
     const round: i64 = if (shift > 0) @as(i64, 1) << (shift - 1) else 0;
-    return common.clampI32((acc + round) >> shift);
+    return common.clampI32((acc +| round) >> shift);
 }
 
 /// MVE-friendly `@Vector(4, i32)` / `@Vector(4, i64)` symmetric half-band FIR
@@ -236,15 +233,16 @@ pub fn firHalfBandEvalVector(
     center_coeff: i32,
     shift: u5,
 ) i32 {
-    std.debug.assert(odd_coeffs.len > 0);
-    const max_off = 2 * odd_coeffs.len - 1;
-    std.debug.assert(center >= max_off and center + max_off < history.len);
+    if (odd_coeffs.len == 0 or center >= history.len) return 0;
+    const twice = std.math.mul(usize, 2, odd_coeffs.len) catch return 0;
+    const max_off = twice - 1;
+    if (center < max_off or max_off >= history.len - center) return 0;
 
     const V4i32 = @Vector(4, i32);
     const V4i64 = @Vector(4, i64);
     var vacc: V4i64 = @splat(0);
     var k: usize = 0;
-    while (k + 4 <= odd_coeffs.len) : (k += 4) {
+    while (odd_coeffs.len - k >= 4) : (k += 4) {
         const o0 = 2 * k + 1;
         const o1 = o0 + 2;
         const o2 = o0 + 4;
@@ -272,7 +270,7 @@ pub fn firHalfBandEvalVector(
         acc += sym_sum * @as(i64, odd_coeffs[k]);
     }
     const round: i64 = if (shift > 0) @as(i64, 1) << (shift - 1) else 0;
-    return common.clampI32((acc + round) >> shift);
+    return common.clampI32((acc +| round) >> shift);
 }
 
 /// Dispatches half-band FIR evaluation according to `mode`.
@@ -364,4 +362,31 @@ test "firHalfBandEvalVector matches firHalfBandEvalScalar" {
     const sc = firHalfBandEvalScalar(&history, 15, &odd_coeffs, center, 31);
     const vc = firHalfBandEvalVector(&history, 15, &odd_coeffs, center, 31);
     try testing.expectEqual(sc, vc);
+}
+
+test "mve kernels guard invalid orders, short buffers, and extreme i32 inputs" {
+    var samples = [_]i32{ 10, 20, 30, 40 };
+    const coeffs = [_]i32{ 1, 2 };
+    lpcRestoreScalar(&samples, 0, &coeffs, 1);
+    lpcRestoreVector(&samples, 0, &coeffs, 1);
+    lpcRestoreScalar(&samples, max_lpc_order + 1, &coeffs, 1);
+    lpcRestoreVector(&samples, max_lpc_order + 1, &coeffs, 1);
+    lpcRestoreScalar(&samples, 4, &coeffs, 1);
+    lpcRestoreVector(&samples, 4, &coeffs, 1);
+    try testing.expectEqualSlices(i32, &[_]i32{ 10, 20, 30, 40 }, &samples);
+
+    // Extreme i32 residuals and coeffs must match scalar vs vector without i64 panic.
+    var ext_s: [36]i32 = @splat(std.math.minInt(i32));
+    var ext_v = ext_s;
+    const ext_c: [32]i32 = @splat(std.math.minInt(i32));
+    lpcRestoreScalar(&ext_s, 32, &ext_c, 15);
+    lpcRestoreVector(&ext_v, 32, &ext_c, 15);
+    try testing.expectEqualSlices(i32, &ext_s, &ext_v);
+
+    // Half-band FIR out-of-range center or empty taps return 0 safely.
+    const hist = [_]i32{ 1, 2, 3, 4 };
+    try testing.expectEqual(@as(i32, 0), firHalfBandEvalScalar(&hist, 1, &[_]i32{}, 1, 0));
+    try testing.expectEqual(@as(i32, 0), firHalfBandEvalVector(&hist, 1, &[_]i32{}, 1, 0));
+    try testing.expectEqual(@as(i32, 0), firHalfBandEvalScalar(&hist, 1, &coeffs, 1, 0));
+    try testing.expectEqual(@as(i32, 0), firHalfBandEvalVector(&hist, 1, &coeffs, 1, 0));
 }
