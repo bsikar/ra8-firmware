@@ -92,8 +92,10 @@ pub fn priv_exfat_set_checksum(set: [*]const u8, bytes: u32) callconv(.c) u16 {
 /// parameterised by a directory, because the bitmap entry lives in the ROOT
 /// directory by definition.
 pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32) callconv(.c) u16 {
-    var root: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
     const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const clus_out = out_clus orelse return c.k_ra8_err_null_ptr;
+    const len_out = out_len orelse return c.k_ra8_err_null_ptr;
+    var root: c.exfat_dir_t = std.mem.zeroes(c.exfat_dir_t);
     fs_exfat_read.priv_exfat_dir_root(m_ptr, &root);
     var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
     fs_exfat_read.priv_exfat_cursor_init(&root, &cur);
@@ -109,8 +111,8 @@ pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32)
         if (e[0] == entry_bitmap) {
             const bclus = fs_prim.priv_rd32(e[strm_off_clus..].ptr);
             if (bclus < first_data or (bclus - first_data) >= m_ptr.count_of_clusters) return c.k_ra8_err_protocol_error;
-            out_clus.?.* = bclus;
-            out_len.?.* = fs_prim.priv_rd32(e[strm_off_dlen..].ptr);
+            clus_out.* = bclus;
+            len_out.* = fs_prim.priv_rd32(e[strm_off_dlen..].ptr);
             return ok;
         }
     }
@@ -119,24 +121,25 @@ pub fn priv_exfat_find_bitmap(m: ?*const Mount, out_clus: ?*u32, out_len: ?*u32)
 
 /// Scan a window of the allocation bitmap for a contiguous free run of
 /// `need` clusters, loading each bitmap sector once.
-fn bitmapWindow(m: ?*const Mount, bmp_lba: u64, from: u32, need: u32, out_clus: *u32) u16 {
+fn bitmapWindow(m: *const Mount, bmp_lba: u64, from: u32, need: u32, out_clus: *u32) u16 {
+    if (need == 0) return c.k_ra8_err_invalid_arg;
     var run: u32 = 0;
     var start: u32 = 0;
     var loaded: u64 = std.math.maxInt(u64);
-    const bps = fs_prim.priv_bps(m.?);
+    const bps = fs_prim.priv_bps(m);
     if (bps == 0) return c.k_ra8_err_invalid_state;
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
     var idx: u32 = from;
-    while (idx < m.?.count_of_clusters) : (idx += 1) {
+    while (idx < m.count_of_clusters) : (idx += 1) {
         const lba = bmp_lba + (@as(u64, idx >> bit_shift) / bps);
         if (lba != loaded) {
-            const e = fs_prim.priv_read_sector(m.?, lba, sec);
+            const e = fs_prim.priv_read_sector(m, lba, sec);
             if (e != ok) {
                 return e;
             }
             loaded = lba;
         }
-        const byte = (idx >> bit_shift) % fs_prim.priv_bps(m.?);
+        const byte = (idx >> bit_shift) % bps;
         const bit: u5 = @intCast(idx & bit_mask);
         if (((@as(u32, sec[byte]) >> bit) & 1) != 0) {
             run = 0;
@@ -156,37 +159,41 @@ fn bitmapWindow(m: ?*const Mount, bmp_lba: u64, from: u32, need: u32, out_clus: 
 
 /// Hinted pass, then a full rescan from cluster index 0.
 pub fn priv_exfat_bitmap_scan(m: ?*const Mount, bmp_lba: u64, need: u32, out_clus: ?*u32) callconv(.c) u16 {
-    const hint = fs_alloc.priv_alloc_hint_get(m);
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const clus_out = out_clus orelse return c.k_ra8_err_null_ptr;
+    if (need == 0) return c.k_ra8_err_invalid_arg;
+    const hint = fs_alloc.priv_alloc_hint_get(m_ptr);
     var from: u32 = 0;
     if (hint > first_data) {
         from = hint - first_data;
     }
-    if (from >= m.?.count_of_clusters) {
+    if (from >= m_ptr.count_of_clusters) {
         from = 0;
     }
-    const e = bitmapWindow(m, bmp_lba, from, need, out_clus.?);
+    const e = bitmapWindow(m_ptr, bmp_lba, from, need, clus_out);
     if (e != err_no_mem) {
         return e;
     }
     if (from == 0) {
         return e;
     }
-    return bitmapWindow(m, bmp_lba, 0, need, out_clus.?);
+    return bitmapWindow(m_ptr, bmp_lba, 0, need, clus_out);
 }
 
 /// Keep one bitmap sector resident: write the previous one back, read the new
 /// one. `loaded` starts at its max value, which never names a real LBA.
 pub export fn priv_exfat_bmp_switch(m: ?*const Mount, lba: u64, loaded: *u64, sec: [*]u8) callconv(.c) u16 {
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
     if (lba == loaded.*) {
         return ok;
     }
     if (loaded.* != std.math.maxInt(u64)) {
-        const we = fs_prim.priv_write_sector(m.?, loaded.*, sec);
+        const we = fs_prim.priv_write_sector(m_ptr, loaded.*, sec);
         if (we != ok) {
             return we;
         }
     }
-    const e = fs_prim.priv_read_sector(m.?, lba, sec);
+    const e = fs_prim.priv_read_sector(m_ptr, lba, sec);
     if (e != ok) {
         return e;
     }
@@ -221,6 +228,7 @@ pub fn priv_exfat_bitmap_mark(m: ?*const Mount, bmp_lba: u64, clus: u32, count: 
 /// One sector read, one bit: is cluster `clus` free?
 pub fn priv_exfat_bitmap_test(m: ?*const Mount, bmp_lba: u64, clus: u32, out_free: ?*u8) callconv(.c) u16 {
     const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const free_out = out_free orelse return c.k_ra8_err_null_ptr;
     const bps = fs_prim.priv_bps(m_ptr);
     if (bps == 0 or clus < first_data or (clus - first_data) >= m_ptr.count_of_clusters) return c.k_ra8_err_protocol_error;
     const idx = clus - first_data;
@@ -229,25 +237,28 @@ pub fn priv_exfat_bitmap_test(m: ?*const Mount, bmp_lba: u64, clus: u32, out_fre
     const bit: u5 = @intCast(idx & bit_mask);
 
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-    const e = fs_prim.priv_read_sector(m.?, lba, sec);
+    const e = fs_prim.priv_read_sector(m_ptr, lba, sec);
     if (e != ok) {
         return e;
     }
     const busy = ((@as(u32, sec[byte]) >> bit) & 1) != 0;
-    out_free.?.* = if (busy) 0 else 1;
+    free_out.* = if (busy) 0 else 1;
     return ok;
 }
 
 /// Read one 32-byte directory entry by index within a cluster.
-fn readEntry(m: ?*const Mount, cluster: u32, idx: u32, out: *[entry_bytes]u8) u16 {
+fn readEntry(m: *const Mount, cluster: u32, idx: u32, out: *[entry_bytes]u8) u16 {
+    const bps = fs_prim.priv_bps(m);
+    if (bps < entry_bytes) return c.k_ra8_err_invalid_state;
     const byte_off = @as(u64, idx) * entry_bytes;
-    const lba = fs_fat_entry.priv_cluster_to_lba(m.?, cluster) + (byte_off / fs_prim.priv_bps(m.?));
+    const lba = fs_fat_entry.priv_cluster_to_lba(m, cluster) + (byte_off / bps);
     const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-    const e = fs_prim.priv_read_sector(m.?, lba, sec);
+    const e = fs_prim.priv_read_sector(m, lba, sec);
     if (e != ok) {
         return e;
     }
-    const off: usize = @intCast(byte_off % fs_prim.priv_bps(m.?));
+    const off: usize = @intCast(byte_off % bps);
+    if (off + entry_bytes > bps) return c.k_ra8_err_protocol_error;
     @memcpy(out, sec[off .. off + entry_bytes]);
     return ok;
 }
@@ -263,8 +274,9 @@ fn slotFree(type_byte: u8) bool {
 
 /// Scan one directory cluster for `need` consecutive free entries. A set is
 /// never split across two clusters.
-fn spaceInCluster(m: ?*const Mount, cluster: u32, need: u32, out_idx: *u32) u16 {
-    const per_cluster = fs_prim.priv_cluster_bytes(m.?) / @as(u32, @intCast(entry_bytes));
+fn spaceInCluster(m: *const Mount, cluster: u32, need: u32, out_idx: *u32) u16 {
+    const per_cluster = fs_prim.priv_cluster_bytes(m) / @as(u32, @intCast(entry_bytes));
+    if (per_cluster == 0) return c.k_ra8_err_invalid_state;
     var run: u32 = 0;
     var i: u32 = 0;
     while (i < per_cluster) : (i += 1) {
@@ -291,7 +303,7 @@ fn spaceInCluster(m: ?*const Mount, cluster: u32, need: u32, out_idx: *u32) u16 
 /// Scan a directory's existing clusters for `need` consecutive free slots.
 /// Reports no_mem when the CURRENT run has no room; growing the directory is
 /// the caller's job. Bounded by the entry scan limit.
-fn scanDirSpace(m: ?*const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus: *u32, out_idx: *u32) u16 {
+fn scanDirSpace(m: *const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus: *u32, out_idx: *u32) u16 {
     var cluster = dir.cluster;
     var guard: u32 = 0;
     while (guard < scan_limit) : (guard += 1) {
@@ -304,7 +316,7 @@ fn scanDirSpace(m: ?*const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus
             return r;
         }
         var next: u32 = 0;
-        const fe = fs_exfat_read.priv_exfat_step_cluster(m.?, cluster, dir.contig_end, &next);
+        const fe = fs_exfat_read.priv_exfat_step_cluster(m, cluster, dir.contig_end, &next);
         if (fe == err_not_found) {
             return err_no_mem; // the current run is exhausted -- the caller grows
         }
@@ -322,17 +334,22 @@ fn scanDirSpace(m: ?*const Mount, dir: *const c.exfat_dir_t, need: u32, out_clus
 /// drops it to 0 when the run converts to a FAT chain), so the rescan reaches
 /// the cluster the grow just appended.
 pub fn priv_exfat_find_dir_space(m: ?*const Mount, dir: ?*const c.exfat_dir_t, need: u32, out_clus: ?*u32, out_idx: ?*u32) callconv(.c) u16 {
-    var work = dir.?.*;
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const dir_ptr = dir orelse return c.k_ra8_err_null_ptr;
+    const clus_out = out_clus orelse return c.k_ra8_err_null_ptr;
+    const idx_out = out_idx orelse return c.k_ra8_err_null_ptr;
+    if (need == 0) return c.k_ra8_err_invalid_arg;
+    var work = dir_ptr.*;
     var grow: u32 = 0;
     while (grow <= dir_grow_max) : (grow += 1) {
-        const e = scanDirSpace(m, &work, need, out_clus.?, out_idx.?);
+        const e = scanDirSpace(m_ptr, &work, need, clus_out, idx_out);
         if (e != err_no_mem) {
             return e; // found a run, or a hard read error
         }
         if (grow == dir_grow_max) {
             break; // one grow already yields more than any set needs; stop
         }
-        const ge = fs_exfat_stream.priv_exfat_grow_dir(m.?, &work);
+        const ge = fs_exfat_stream.priv_exfat_grow_dir(m_ptr, &work);
         if (ge != ok) {
             return ge; // the volume, not the directory, is out of room
         }
@@ -386,20 +403,24 @@ fn buildSet(set: *[max_set_bytes]u8, name: [*]const u16, nlen: u32) u32 {
 /// Write `bytes` of an entry set into a directory, entry by entry, one
 /// read-modify-write per 32-byte slot.
 pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [*]const u8, bytes: u32) callconv(.c) u16 {
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const bps = fs_prim.priv_bps(m_ptr);
+    if (bps < entry_bytes) return c.k_ra8_err_invalid_state;
     const count = bytes / @as(u32, @intCast(entry_bytes));
     var k: u32 = 0;
     while (k < count) : (k += 1) {
-        const byte_off = @as(u64, idx + k) * entry_bytes;
-        const lba = fs_fat_entry.priv_cluster_to_lba(m.?, cluster) + (byte_off / fs_prim.priv_bps(m.?));
+        const byte_off = (@as(u64, idx) + @as(u64, k)) * entry_bytes;
+        const lba = fs_fat_entry.priv_cluster_to_lba(m_ptr, cluster) + (byte_off / bps);
         const sec: [*]u8 = fs_fat_bytes.priv_sec_io();
-        var e = fs_prim.priv_read_sector(m.?, lba, sec);
+        var e = fs_prim.priv_read_sector(m_ptr, lba, sec);
         if (e != ok) {
             return e;
         }
-        const off: usize = @intCast(byte_off % fs_prim.priv_bps(m.?));
+        const off: usize = @intCast(byte_off % bps);
+        if (off + entry_bytes > bps) return c.k_ra8_err_protocol_error;
         const src: [*]const u8 = set + @as(usize, k) * entry_bytes;
         @memcpy(sec[off .. off + entry_bytes], src[0..entry_bytes]);
-        e = fs_prim.priv_write_sector(m.?, lba, sec);
+        e = fs_prim.priv_write_sector(m_ptr, lba, sec);
         if (e != ok) {
             return e;
         }
@@ -409,22 +430,27 @@ pub fn priv_exfat_write_dir_set(m: ?*const Mount, cluster: u32, idx: u32, set: [
 
 /// One directory-slot scan, one set write: the whole link step.
 pub fn priv_exfat_link(m: ?*const Mount, dir: ?*const c.exfat_dir_t, name: [*]const u16, nlen: u32, out_head: ?*c.exfat_setpos_t, out_count: ?*u32) callconv(.c) u16 {
+    const m_ptr = m orelse return c.k_ra8_err_null_ptr;
+    const dir_ptr = dir orelse return c.k_ra8_err_null_ptr;
+    const head_out = out_head orelse return c.k_ra8_err_null_ptr;
+    const count_out = out_count orelse return c.k_ra8_err_null_ptr;
+    if (nlen == 0 or nlen > c.k_exfat_name_cap) return c.k_ra8_err_invalid_arg;
     const name_entries = (nlen + name_per_entry - 1) / name_per_entry;
     const need = 2 + name_entries;
     var dclus: u32 = 0;
     var didx: u32 = 0;
-    var e = priv_exfat_find_dir_space(m, dir, need, &dclus, &didx);
+    var e = priv_exfat_find_dir_space(m_ptr, dir_ptr, need, &dclus, &didx);
     if (e != ok) {
         return e;
     }
     var set: [max_set_bytes]u8 = @splat(0);
     const bytes = buildSet(&set, name, nlen);
-    e = priv_exfat_write_dir_set(m, dclus, didx, &set, bytes);
+    e = priv_exfat_write_dir_set(m_ptr, dclus, didx, &set, bytes);
     if (e != ok) {
         return e;
     }
-    out_head.?.cluster = dclus;
-    out_head.?.index = didx;
-    out_count.?.* = need;
+    head_out.cluster = dclus;
+    head_out.index = didx;
+    count_out.* = need;
     return ok;
 }

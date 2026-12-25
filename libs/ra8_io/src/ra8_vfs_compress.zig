@@ -54,22 +54,25 @@ pub export fn ra8_vfs_compress_write(
     blob_cap: u32,
     out_blob_len: ?*u32,
 ) callconv(.c) ra8_err_t {
-    if (path == null) return k_ra8_err_null_ptr;
-    if (src == null) return k_ra8_err_null_ptr;
-    if (scratch == null) return k_ra8_err_null_ptr;
-    if (blob_buf == null) return k_ra8_err_null_ptr;
-    if (out_blob_len == null) return k_ra8_err_null_ptr;
+    const p = path orelse return k_ra8_err_null_ptr;
+    const src_ptr = src orelse return k_ra8_err_null_ptr;
+    const scratch_ptr = scratch orelse return k_ra8_err_null_ptr;
+    const blob_ptr = blob_buf orelse return k_ra8_err_null_ptr;
+    const out_len_ptr = out_blob_len orelse return k_ra8_err_null_ptr;
 
     var blob_len: u32 = 0;
-    const cerr = fw_compress(src, src_len, blob_buf, blob_cap, scratch, scratch_len, &blob_len);
+    const cerr = fw_compress(src_ptr, src_len, blob_ptr, blob_cap, scratch_ptr, scratch_len, &blob_len);
     if (cerr != k_ra8_ok) {
         return cerr;
     }
-    const werr = store_blob(path.?, blob_buf.?, blob_len);
+    if (blob_len > blob_cap) {
+        return k_ra8_err_invalid_size;
+    }
+    const werr = store_blob(p, blob_ptr, blob_len);
     if (werr != k_ra8_ok) {
         return werr;
     }
-    out_blob_len.?.* = blob_len;
+    out_len_ptr.* = blob_len;
     return k_ra8_ok;
 }
 
@@ -83,17 +86,17 @@ pub export fn ra8_vfs_compress_read(
     out_cap: u32,
     out_len: ?*u32,
 ) callconv(.c) ra8_err_t {
-    if (path == null) return k_ra8_err_null_ptr;
-    if (blob_buf == null) return k_ra8_err_null_ptr;
-    if (out == null) return k_ra8_err_null_ptr;
-    if (out_len == null) return k_ra8_err_null_ptr;
+    const p = path orelse return k_ra8_err_null_ptr;
+    const blob_ptr = blob_buf orelse return k_ra8_err_null_ptr;
+    const out_ptr = out orelse return k_ra8_err_null_ptr;
+    const out_len_ptr = out_len orelse return k_ra8_err_null_ptr;
 
     var blob_len: u32 = 0;
-    const lerr = load_blob(path.?, blob_buf.?, blob_cap, &blob_len);
+    const lerr = load_blob(p, blob_ptr, blob_cap, &blob_len);
     if (lerr != k_ra8_ok) {
         return lerr;
     }
-    return ra8_decompress(blob_buf.?, blob_len, out, out_cap, out_len);
+    return ra8_decompress(blob_ptr, blob_len, out_ptr, out_cap, out_len_ptr);
 }
 
 /// Open `path` for write, stream the whole blob, close. The write and close
@@ -105,8 +108,9 @@ fn store_blob(path: [*:0]const u8, blob: [*]const u8, blob_len: u32) ra8_err_t {
     if (oerr != k_ra8_ok) {
         return oerr;
     }
-    const werr = ra8_fs_write(f, blob, blob_len);
-    const cerr = ra8_fs_close(f);
+    const file = f orelse return k_ra8_err_null_ptr;
+    const werr = ra8_fs_write(file, blob, blob_len);
+    const cerr = ra8_fs_close(file);
     if (werr != k_ra8_ok) {
         return werr;
     }
@@ -123,9 +127,10 @@ fn load_blob(path: [*:0]const u8, blob_buf: [*]u8, blob_cap: u32, out_blob_len: 
     if (oerr != k_ra8_ok) {
         return oerr;
     }
+    const file = f orelse return k_ra8_err_null_ptr;
     var blob_len: u32 = 0;
-    const rerr = ra8_fs_read(f, blob_buf, blob_cap, &blob_len);
-    const cerr = ra8_fs_close(f);
+    const rerr = ra8_fs_read(file, blob_buf, blob_cap, &blob_len);
+    const cerr = ra8_fs_close(file);
     if (rerr != k_ra8_ok) {
         return rerr;
     }
@@ -208,5 +213,20 @@ const unit_tests = struct {
         // The stub VFS refuses "absent:/..." with k_ra8_err_not_found (0x106).
         try std.testing.expectEqual(@as(vfs.ra8_err_t, 0x106), vfs.ra8_vfs_compress_write("absent:/X", &payload, payload.len, &scratch, scratch.len, &blob, blob.len, &blob_len));
         try std.testing.expectEqual(@as(vfs.ra8_err_t, 0x106), vfs.ra8_vfs_compress_read("absent:/X", &blob, blob.len, &out, out.len, &out_len));
+    }
+
+    test "zero-length payload round trips and zero blob_cap read is refused" {
+        var empty_src: [1]u8 = .{0};
+        var blob: [16]u8 = @splat(0);
+        var scratch: [8]u8 = @splat(0);
+        var blob_len: u32 = 99;
+        var out: [8]u8 = @splat(0);
+        var out_len: u32 = 99;
+
+        try std.testing.expectEqual(vfs.k_ra8_ok, vfs.ra8_vfs_compress_write("ram:/EMPTY", &empty_src, 0, &scratch, scratch.len, &blob, blob.len, &blob_len));
+        try std.testing.expectEqual(@as(u32, 4), blob_len);
+        try std.testing.expectEqual(vfs.k_ra8_err_invalid_size, vfs.ra8_vfs_compress_read("ram:/EMPTY", &blob, 0, &out, out.len, &out_len));
+        try std.testing.expectEqual(vfs.k_ra8_ok, vfs.ra8_vfs_compress_read("ram:/EMPTY", &blob, blob.len, &out, out.len, &out_len));
+        try std.testing.expectEqual(@as(u32, 0), out_len);
     }
 };

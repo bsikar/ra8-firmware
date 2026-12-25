@@ -503,3 +503,44 @@ fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) cal
 comptime {
     _ = @import("fs_walker_fake.zig");
 }
+
+test "exfat_write & exfat_mutate null, zero-count, tiny-bps, and oversized-name guards" {
+    reset();
+    var m = std.mem.zeroes(c.ra8_fs_mount_t);
+    m.in_use = 1;
+    m.type = c.k_ra8_fs_type_exfat;
+    m.bytes_per_sector = bps;
+    m.sectors_per_cluster = spc;
+    m.count_of_clusters = 8;
+    const dir = c.exfat_dir_t{ .cluster = 2, .contig_end = 3, .self_cluster = 0, .self_index = 0 };
+    var clus: u32 = 0;
+    var len: u32 = 0;
+    var idx: u32 = 0;
+    var head = c.exfat_setpos_t{ .cluster = 0, .index = 0 };
+    const name_ok = [_]u16{'A'};
+
+    // Null output/mount pointers return err_null_ptr rather than trapping.
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_bitmap(&m, null, &len));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_bitmap(&m, &clus, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_scan(null, data_lba, 1, &clus));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_scan(&m, data_lba, 1, null));
+    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_bitmap_scan(&m, data_lba, 0, &clus));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_bitmap_test(&m, data_lba, 2, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_dir_space(null, &dir, 3, &clus, &idx));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_find_dir_space(&m, null, 3, &clus, &idx));
+    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_find_dir_space(&m, &dir, 0, &clus, &idx));
+
+    // Empty or >255 UTF-16 name rejected before stack buildSet overflow.
+    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_link(&m, &dir, &name_ok, 0, &head, &len));
+    try std.testing.expectEqual(err_invalid_arg, exw.priv_exfat_link(&m, &dir, &name_ok, 256, &head, &len));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, exw.priv_exfat_link(&m, &dir, &name_ok, 1, null, &len));
+
+    // Zero BPS refused safely in priv_exfat_write_dir_set.
+    var dummy_set: [32]u8 = @splat(0);
+    m.bytes_per_sector = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, exw.priv_exfat_write_dir_set(&m, 2, 0, &dummy_set, 32));
+
+    // priv_exfat_listdir rejects null callback instead of trapping.
+    m.bytes_per_sector = bps;
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.exfat_mutate.priv_exfat_listdir(&m, &dir, null, null));
+}

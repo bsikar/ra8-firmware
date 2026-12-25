@@ -335,10 +335,11 @@ pub fn priv_exfat_unlink(m: *const c.ra8_fs_mount_t, path: [*:0]const u8) callco
     if (e != ok) {
         return e;
     }
-    if (fs_exfat_read.priv_strlen(leaf.?) == 0) {
+    const leaf_ptr = leaf orelse return invalid_arg;
+    if (fs_exfat_read.priv_strlen(leaf_ptr) == 0) {
         return invalid_arg;
     }
-    return priv_exfat_unlink_at(m, &parent, leaf.?);
+    return priv_exfat_unlink_at(m, &parent, leaf_ptr);
 }
 
 inline fn rd16(p: [*]const u8, at: u32) u16 {
@@ -412,15 +413,17 @@ pub fn internal_exfat_rename_prepare(m: *const c.ra8_fs_mount_t, old_path: [*:0]
     if (op.cluster != np.cluster) {
         return not_supported;
     }
-    if (fs_exfat_read.priv_strlen(ol.?) == 0) {
+    const ol_ptr = ol orelse return invalid_arg;
+    const nl_ptr = nl orelse return invalid_arg;
+    if (fs_exfat_read.priv_strlen(ol_ptr) == 0) {
         return invalid_arg;
     }
-    if (fs_exfat_read.priv_strlen(nl.?) == 0) {
+    if (fs_exfat_read.priv_strlen(nl_ptr) == 0) {
         return invalid_arg;
     }
     out_parent.* = op;
-    out_old.* = ol;
-    out_new.* = nl;
+    out_old.* = ol_ptr;
+    out_new.* = nl_ptr;
     return ok;
 }
 
@@ -476,22 +479,25 @@ pub fn priv_exfat_rename(m: *const c.ra8_fs_mount_t, old_path: [*:0]const u8, ne
     if (pe != ok) {
         return pe;
     }
+    const old_n = old_name orelse return invalid_arg;
+    const new_n = new_name orelse return invalid_arg;
     var new_units: [name_cap]u16 = @splat(0);
     var new_len: u32 = 0;
-    const nue = fs_exfat_read.priv_exfat_needle_units(m, new_name.?, &new_units, &new_len, invalid_arg);
+    const nue = fs_exfat_read.priv_exfat_needle_units(m, new_n, &new_units, &new_len, invalid_arg);
     if (nue != ok) {
         return nue;
     }
+    if (new_len == 0 or new_len > name_cap) return invalid_arg;
     var e_strm: [entry_bytes]u8 = @splat(0);
     var e_attr: u8 = 0;
-    const probe_e = fs_exfat_read.priv_exfat_find(m, &parent, new_name.?, &e_strm, &e_attr);
+    const probe_e = fs_exfat_read.priv_exfat_find(m, &parent, new_n, &e_strm, &e_attr);
     if (probe_e == ok) return exists;
     if (probe_e != c.k_ra8_err_not_found) return probe_e;
     var pos: [set_max_entries]c.exfat_setpos_t = std.mem.zeroes([set_max_entries]c.exfat_setpos_t);
     var count: u32 = 0;
     var file_e: [entry_bytes]u8 = @splat(0);
     var strm_e: [entry_bytes]u8 = @splat(0);
-    const fe = priv_exfat_find_set(m, &parent, old_name.?, &pos, set_max_entries, &count, &file_e, &strm_e);
+    const fe = priv_exfat_find_set(m, &parent, old_n, &pos, set_max_entries, &count, &file_e, &strm_e);
     if (fe != ok) {
         return fe;
     }
@@ -584,9 +590,11 @@ pub fn internal_exfat_list_emit(m: *const c.ra8_fs_mount_t, cur: *c.exfat_cursor
     if (name[0] == 0) {
         return ok; // units no UTF-8 string encodes: report nothing, not a lie
     }
+    const max_copy: usize = @min(name.len, out.name.len) - 1;
     var len: usize = 0;
-    while (name[len] != 0) : (len += 1) {}
-    @memcpy(out.name[0 .. len + 1], name[0 .. len + 1]);
+    while (len < max_copy and name[len] != 0) : (len += 1) {}
+    @memcpy(out.name[0..len], name[0..len]);
+    out.name[len] = 0;
     out.attr = attr;
     out.size_bytes = size;
     out_entry.* = true;
@@ -632,6 +640,7 @@ pub export fn priv_exfat_dir_next(m: *const c.ra8_fs_mount_t, cur: *c.exfat_curs
 /// fails. The callback runs on every emitted entry; an error or an
 /// exhausted cursor ends the walk and is returned as-is.
 pub fn priv_exfat_listdir(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t, cb: c.ra8_fs_listdir_cb_t, ctx: ?*anyopaque) callconv(.c) u16 {
+    const callback = cb orelse return c.k_ra8_err_null_ptr;
     var cur: c.exfat_cursor_t = std.mem.zeroes(c.exfat_cursor_t);
     fs_exfat_read.priv_exfat_cursor_init(dir, &cur);
     while (true) {
@@ -641,6 +650,6 @@ pub fn priv_exfat_listdir(m: *const c.ra8_fs_mount_t, dir: *const c.exfat_dir_t,
         if (err != ok or !present) {
             return err;
         }
-        cb.?(@ptrCast(&entry.name), entry.attr, entry.size_bytes, ctx);
+        callback(@ptrCast(&entry.name), entry.attr, entry.size_bytes, ctx);
     }
 }

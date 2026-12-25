@@ -515,3 +515,15 @@ fn priv_lfn_alias_basis(leaf: [*]const u16, n: u32, tail: u32, out11: [*]u8) cal
 comptime {
     _ = @import("fs_walker_fake.zig");
 }
+
+test "mkdir refuses null args and corrupt tiny sector size without overflowing buffer" {
+    reset();
+    resetDirmk();
+    var m = fatmount();
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(null, "A"));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_mkdir(&m, null));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(null, "A"));
+    try std.testing.expectEqual(c.k_ra8_err_null_ptr, fs.dirmk.ra8_fs_rmdir(&m, null));
+    m.bytes_per_sector = 32;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, fs.dirmk.ra8_fs_mkdir(&m, "TINY"));
+}

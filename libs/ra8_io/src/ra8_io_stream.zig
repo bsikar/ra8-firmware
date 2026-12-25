@@ -32,14 +32,20 @@ fn nullPtr(message: [*:0]const u8) u16 {
     return err_null_ptr;
 }
 
-/// The bound vtable of a handle, or the error a NULL or unbound handle gets.
-fn boundIface(s: ?*Stream) error{ Null, Unbound }!*const Iface {
+const BoundStream = struct {
+    stream: *Stream,
+    vtable: *const Iface,
+};
+
+/// The bound handle and vtable, or the error a NULL or unbound handle gets.
+fn resolveStream(s: ?*Stream) error{ Null, Unbound }!BoundStream {
     const stream = s orelse return error.Null;
-    return stream.iface orelse return error.Unbound;
+    const vtable = stream.iface orelse return error.Unbound;
+    return .{ .stream = stream, .vtable = vtable };
 }
 
 fn validate(s: ?*Stream) u16 {
-    _ = boundIface(s) catch |e| return switch (e) {
+    _ = resolveStream(s) catch |e| return switch (e) {
         error.Null => err_null_ptr,
         error.Unbound => err_not_initialized,
     };
@@ -56,13 +62,14 @@ pub export fn ra8_io_stream_bind(stream: ?*Stream, iface: ?*const Iface, context
 }
 
 pub export fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_written: ?*u32) u16 {
-    const v = validate(s);
-    if (v != ok) return v;
+    const bound = resolveStream(s) catch |e| return switch (e) {
+        error.Null => err_null_ptr,
+        error.Unbound => err_not_initialized,
+    };
     const src = buf orelse return nullPtr("buf must not be nullptr");
-    const vtable = boundIface(s) catch unreachable;
-    const write = vtable.write orelse return nullPtr("sink write op missing");
+    const write = bound.vtable.write orelse return nullPtr("sink write op missing");
     var accepted: u32 = 0;
-    const rc = write(s.?.ctx, src, len, &accepted);
+    const rc = write(bound.stream.ctx, src, len, &accepted);
     if (accepted > len) return err_protocol_error;
     if (out_written) |out| out.* = accepted;
     if (rc == ok and accepted != len) return err_protocol_error;
@@ -70,11 +77,12 @@ pub export fn ra8_io_stream_write(s: ?*Stream, buf: ?[*]const u8, len: u32, out_
 }
 
 pub export fn ra8_io_stream_flush(s: ?*Stream) u16 {
-    const v = validate(s);
-    if (v != ok) return v;
-    const vtable = boundIface(s) catch unreachable;
-    const flush = vtable.flush orelse return ok;
-    return flush(s.?.ctx);
+    const bound = resolveStream(s) catch |e| return switch (e) {
+        error.Null => err_null_ptr,
+        error.Unbound => err_not_initialized,
+    };
+    const flush = bound.vtable.flush orelse return ok;
+    return flush(bound.stream.ctx);
 }
 
 pub export fn ra8_io_stream_putc(s: ?*Stream, c: u8) u16 {
@@ -98,17 +106,19 @@ pub export fn ra8_io_stream_puts(s: ?*Stream, str: ?[*]const u8) u16 {
 /// Renders `value` in `base`, most significant digit first, padded with
 /// '0' up to `min_digits`, and writes the digits to `s`.
 fn putDigits(s: ?*Stream, value: u64, base: u8, min_digits: u8) u16 {
+    if (base < 2 or base > 16) return err_invalid_arg;
     const digits = "0123456789abcdef";
     var reversed: [20]u8 = undefined;
     var n: u32 = 0;
     var rest = value;
-    while (true) {
+    while (n < reversed.len) {
         reversed[n] = digits[@intCast(rest % base)];
         rest /= base;
         n += 1;
         if (rest == 0) break;
     }
-    while (n < min_digits) : (n += 1) reversed[n] = '0';
+    const pad_to: u32 = @min(@as(u32, min_digits), @as(u32, reversed.len));
+    while (n < pad_to) : (n += 1) reversed[n] = '0';
     var out: [20]u8 = undefined;
     for (0..n) |i| out[i] = reversed[n - 1 - i];
     return ra8_io_stream_write(s, &out, n, null);

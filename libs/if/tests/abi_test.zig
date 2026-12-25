@@ -669,3 +669,55 @@ test "every stream entry point refuses an unopened handle" {
     file.is_open = true;
     try std.testing.expectEqual(core.err_not_initialized, abi.fw_fs_read(&file, &buffer, 4, &moved));
 }
+
+test "missing namespace and stream vtable ops return err_not_supported instead of trapping" {
+    var rig = fake.Rig{};
+    const empty_ns = abi.NamespaceIface{};
+    const ns_handle = abi.Namespace{ .iface = &empty_ns, .ctx = &rig, .caps = rig.caps };
+
+    var st_val: core.Stat = .{};
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_stat(&ns_handle, "/a", &st_val));
+    var count: u32 = 0;
+    var complete: u8 = 0;
+    const cb = struct {
+        fn call(_: ?*anyopaque, _: *const core.Dirent, _: *bool) callconv(.c) core.Err {
+            return core.ok;
+        }
+    }.call;
+    try std.testing.expectEqual(
+        core.err_not_supported,
+        abi.fw_fs_listdir(&ns_handle, "/", 4, cb, null, &count, &complete),
+    );
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_rename(&ns_handle, "/a", "/b", 0));
+
+    var dir: abi.Dir = .{};
+    try std.testing.expectEqual(
+        core.err_not_supported,
+        abi.fw_fs_dir_open(&ns_handle, "/", &dir, rig.work(), rig.workspace.len),
+    );
+    dir = .{ .iface = &empty_ns, .ctx = &rig, .state = rig.work(), .state_bytes = rig.workspace.len, .caps = rig.caps, .is_open = true };
+    var dent: core.DirentValue = .{};
+    var has_entry: u8 = 1;
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_dir_next(&dir, &dent, &has_entry));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_dir_close(&dir));
+    try std.testing.expect(!dir.is_open);
+
+    const empty_stream = abi.StreamIface{};
+    const port = abi.StreamPort{ .iface = &empty_stream, .ctx = &rig, .caps = rig.caps };
+    var file: abi.File = .{};
+    try std.testing.expectEqual(
+        core.err_not_supported,
+        abi.fw_fs_open(&port, "/a", core.open_read, &file, rig.work(), rig.workspace.len),
+    );
+    file = .{ .iface = &empty_stream, .ctx = &rig, .state = rig.work(), .state_bytes = rig.workspace.len, .is_open = true };
+    var buf: [4]u8 = @splat(0);
+    var moved: u32 = 0;
+    var off: u64 = 0;
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_read(&file, &buf, 4, &moved));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_write(&file, &buf, 4, &moved));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_seek(&file, 0));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_tell(&file, &off));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_file_size(&file, &off));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_close(&file));
+    try std.testing.expect(!file.is_open);
+}

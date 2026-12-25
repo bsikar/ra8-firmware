@@ -323,3 +323,34 @@ test "seek clamps to the size; tell and size report the cursor" {
 comptime {
     _ = @import("fs_walker_fake.zig");
 }
+
+test "fat_fileio & trunc hardening: null mount, zero geometry, runaway skip, and truncate bounds" {
+    fatMount();
+    const f = file();
+    f.mount = null;
+    var buf: [8]u8 = @splat(0);
+    var got: u32 = 0;
+    try std.testing.expectEqual(err_invalid_state, fio.internal_read_span(f, &buf, 4, &got));
+    try std.testing.expectEqual(err_invalid_state, fio.internal_write_locked(f, &buf, 4));
+    try std.testing.expectEqual(err_invalid_state, fs.trunc.internal_truncate_locked(f, 0));
+
+    // Zero bps/cluster_bytes guarded against div-by-zero in read, write, and trunc.
+    f.mount = &fake.mount_store;
+    fake.mount_store.bytes_per_sector = 0;
+    try std.testing.expectEqual(err_invalid_state, fio.internal_read_one_chunk(f, &buf, 4, &got));
+    try std.testing.expectEqual(err_invalid_state, fio.internal_write_stream(f, &buf, 4));
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs.trunc.internal_trunc_zero_span(&fake.mount_store, 2, 0, 16));
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs.trunc.internal_fat_trunc(f, 16));
+
+    // internal_skip_clusters bounds n against count_of_clusters.
+    fake.mount_store.bytes_per_sector = bps;
+    var skipped: u32 = 0;
+    try std.testing.expectEqual(err_invalid_state, fio.internal_skip_clusters(&fake.mount_store, 2, fake.mount_store.count_of_clusters + 1, &skipped));
+
+    // internal_exfat_shrink_chain_tail rejects new_nclus == 0 without underflowing new_nclus - 1.
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, fs.trunc.internal_exfat_shrink_chain_tail(f, 0, 512));
+
+    // internal_fat_trunc_grow rejects corrupt >4GiB existing size_bytes before @intCast.
+    f.size_bytes = @as(u64, std.math.maxInt(u32)) + 10;
+    try std.testing.expectEqual(err_invalid_size, fs.trunc.internal_fat_trunc_grow(f, 100, 512));
+}

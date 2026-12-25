@@ -228,36 +228,67 @@ fn addressOf(pointer: ?*anyopaque) usize {
     return if (pointer) |value| @intFromPtr(value) else 0;
 }
 
+const BoundNames = struct {
+    bound: *const Namespace,
+    iface: *const NamespaceIface,
+};
+
+const BoundFile = struct {
+    handle: *File,
+    iface: *const StreamIface,
+};
+
+const BoundDir = struct {
+    handle: *Dir,
+    iface: *const NamespaceIface,
+};
+
+const BoundTransaction = struct {
+    handle: *Transaction,
+    iface: *const TransactionIface,
+};
+
 /// internal_names / internal_cursor_names.
-fn namesStatus(names: ?*const Namespace) Err {
+fn resolveNames(names: ?*const Namespace, out: *BoundNames) Err {
     const bound = names orelse return core.err_null_ptr;
-    return if (bound.iface == null) core.err_not_initialized else core.ok;
+    const iface = bound.iface orelse return core.err_not_initialized;
+    out.* = .{ .bound = bound, .iface = iface };
+    return core.ok;
 }
 
 /// internal_file.
-fn fileStatus(file: ?*const File) Err {
+fn resolveFile(file: ?*File, out: *BoundFile) Err {
     const handle = file orelse return core.err_null_ptr;
     if (!handle.is_open) return core.err_invalid_state;
-    return if (handle.iface == null) core.err_not_initialized else core.ok;
+    const iface = handle.iface orelse return core.err_not_initialized;
+    out.* = .{ .handle = handle, .iface = iface };
+    return core.ok;
 }
 
 /// internal_cursor_handle.
-fn dirStatus(directory: ?*const Dir) Err {
+fn resolveDir(directory: ?*Dir, out: *BoundDir) Err {
     const handle = directory orelse return core.err_null_ptr;
     if (!handle.is_open) return core.err_invalid_state;
-    return if (handle.iface == null) core.err_not_initialized else core.ok;
+    const iface = handle.iface orelse return core.err_not_initialized;
+    out.* = .{ .handle = handle, .iface = iface };
+    return core.ok;
 }
 
 /// internal_transaction.
-fn transactionStatus(transaction: ?*const Transaction) Err {
+fn resolveTransaction(transaction: ?*Transaction, out: *BoundTransaction) Err {
     const handle = transaction orelse return core.err_null_ptr;
     if (!handle.active) return core.err_invalid_state;
-    return if (handle.iface == null) core.err_not_initialized else core.ok;
+    const iface = handle.iface orelse return core.err_not_initialized;
+    out.* = .{ .handle = handle, .iface = iface };
+    return core.ok;
 }
 
-fn validatePath(caps: *const core.Caps, path: ?[*:0]const u8) Err {
+fn resolvePath(caps: *const core.Caps, path: ?[*:0]const u8, out: *[*:0]const u8) Err {
     const bytes = path orelse return core.err_null_ptr;
-    return core.pathValidate(caps, bytes);
+    const err = core.pathValidate(caps, bytes);
+    if (err != core.ok) return err;
+    out.* = bytes;
+    return core.ok;
 }
 
 // Binding and capabilities.
@@ -367,15 +398,17 @@ pub export fn fw_fs_stat(
     path: ?[*:0]const u8,
     out: ?*core.Stat,
 ) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    const bound = names.?;
     const target = out orelse return core.err_null_ptr;
-    const path_err = validatePath(&bound.caps, path);
+    var p: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
+    const call = bn.iface.stat orelse return core.err_not_supported;
 
     target.* = .{};
-    const result = bound.iface.?.stat.?(bound.ctx, path.?, target);
+    const result = call(bn.bound.ctx, p, target);
     if (result == core.ok) {
         if (core.statIncoherent(target)) {
             target.* = .{};
@@ -394,28 +427,22 @@ pub export fn fw_fs_listdir(
     out_count: ?*u32,
     out_complete: ?*u8,
 ) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    const bound = names.?;
     if (callback == null) return core.err_null_ptr;
     const count = out_count orelse return core.err_null_ptr;
     const complete = out_complete orelse return core.err_null_ptr;
     if (max_entries == 0) return core.err_invalid_arg;
-    const path_err = validatePath(&bound.caps, path);
+    var p: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
+    const call = bn.iface.listdir orelse return core.err_not_supported;
 
     count.* = 0;
     complete.* = 0;
     var complete_value = false;
-    const result = bound.iface.?.listdir.?(
-        bound.ctx,
-        path.?,
-        max_entries,
-        callback,
-        callback_ctx,
-        count,
-        &complete_value,
-    );
+    const result = call(bn.bound.ctx, p, max_entries, callback, callback_ctx, count, &complete_value);
     complete.* = @intFromBool(complete_value);
     if (count.* > max_entries) {
         count.* = 0;
@@ -428,33 +455,34 @@ pub export fn fw_fs_listdir(
 const NameOp = ?*const fn (?*anyopaque, [*:0]const u8) callconv(.c) Err;
 
 /// internal_name_op.
-fn nameOp(names: ?*const Namespace, path: ?[*:0]const u8, operation: NameOp) Err {
-    const valid = namesStatus(names);
-    if (valid != core.ok) return valid;
-    const bound = names.?;
+fn nameOp(bn: BoundNames, path: ?[*:0]const u8, operation: NameOp) Err {
     const call = operation orelse return core.err_not_supported;
-    const path_err = validatePath(&bound.caps, path);
+    var p: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
-    if (core.isRoot(path.?)) return core.err_access_denied;
-    return call(bound.ctx, path.?);
+    if (core.isRoot(p)) return core.err_access_denied;
+    return call(bn.bound.ctx, p);
 }
 
 pub export fn fw_fs_mkdir(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    return nameOp(names, path, names.?.iface.?.mkdir);
+    return nameOp(bn, path, bn.iface.mkdir);
 }
 
 pub export fn fw_fs_unlink(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    return nameOp(names, path, names.?.iface.?.unlink);
+    return nameOp(bn, path, bn.iface.unlink);
 }
 
 pub export fn fw_fs_rmdir(names: ?*const Namespace, path: ?[*:0]const u8) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    return nameOp(names, path, names.?.iface.?.rmdir);
+    return nameOp(bn, path, bn.iface.rmdir);
 }
 
 pub export fn fw_fs_rename(
@@ -463,30 +491,33 @@ pub export fn fw_fs_rename(
     new_path: ?[*:0]const u8,
     replace: u8,
 ) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    const bound = names.?;
     const replace_existing = replace != 0;
-    const capability = core.renameCapabilityStatus(bound.caps.flags, replace_existing);
+    const capability = core.renameCapabilityStatus(bn.bound.caps.flags, replace_existing);
     if (capability != core.ok) return capability;
-    const old_err = validatePath(&bound.caps, old_path);
+    var old_p: [*:0]const u8 = undefined;
+    const old_err = resolvePath(&bn.bound.caps, old_path, &old_p);
     if (old_err != core.ok) return old_err;
-    const new_err = validatePath(&bound.caps, new_path);
+    var new_p: [*:0]const u8 = undefined;
+    const new_err = resolvePath(&bn.bound.caps, new_path, &new_p);
     if (new_err != core.ok) return new_err;
-    if (core.isRoot(old_path.?) or core.isRoot(new_path.?)) return core.err_access_denied;
-    return bound.iface.?.rename.?(bound.ctx, old_path.?, new_path.?, replace_existing);
+    if (core.isRoot(old_p) or core.isRoot(new_p)) return core.err_access_denied;
+    const call = bn.iface.rename orelse return core.err_not_supported;
+    return call(bn.bound.ctx, old_p, new_p, replace_existing);
 }
 
 pub export fn fw_fs_space(names: ?*const Namespace, out: ?*core.Space) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    const bound = names.?;
     const target = out orelse return core.err_null_ptr;
-    if ((bound.caps.flags & core.cap_space_query) == 0) return core.err_not_supported;
-    const call = bound.iface.?.space orelse return core.err_not_supported;
+    if ((bn.bound.caps.flags & core.cap_space_query) == 0) return core.err_not_supported;
+    const call = bn.iface.space orelse return core.err_not_supported;
 
     target.* = .{};
-    const result = call(bound.ctx, target);
+    const result = call(bn.bound.ctx, target);
     if ((result == core.ok) and core.spaceIncoherent(target)) {
         target.* = .{};
         return core.err_invalid_state;
@@ -503,30 +534,32 @@ pub export fn fw_fs_dir_open(
     workspace: ?*anyopaque,
     workspace_size: u32,
 ) callconv(.c) Err {
-    const valid = namesStatus(names);
+    var bn: BoundNames = undefined;
+    const valid = resolveNames(names, &bn);
     if (valid != core.ok) return valid;
-    const bound = names.?;
     const handle = directory orelse return core.err_null_ptr;
     if (handle.is_open) return core.err_busy;
-    const path_err = validatePath(&bound.caps, path);
+    var p: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&bn.bound.caps, path, &p);
     if (path_err != core.ok) return path_err;
     const work = core.workspace(
         addressOf(workspace),
         workspace_size,
-        bound.caps.directory_workspace_bytes,
-        bound.caps.directory_workspace_align,
+        bn.bound.caps.directory_workspace_bytes,
+        bn.bound.caps.directory_workspace_align,
     );
     if (work != core.ok) return work;
+    const call = bn.iface.dir_open orelse return core.err_not_supported;
 
-    const opened = bound.iface.?.dir_open.?(bound.ctx, path.?, workspace, workspace_size);
+    const opened = call(bn.bound.ctx, p, workspace, workspace_size);
     if (opened != core.ok) return opened;
 
     handle.* = .{
-        .iface = bound.iface,
-        .ctx = bound.ctx,
+        .iface = bn.iface,
+        .ctx = bn.bound.ctx,
         .state = workspace,
         .state_bytes = workspace_size,
-        .caps = bound.caps,
+        .caps = bn.bound.caps,
         .is_open = true,
     };
     return core.ok;
@@ -537,20 +570,21 @@ pub export fn fw_fs_dir_next(
     out: ?*core.DirentValue,
     out_entry: ?*u8,
 ) callconv(.c) Err {
-    const valid = dirStatus(directory);
+    var bd: BoundDir = undefined;
+    const valid = resolveDir(directory, &bd);
     if (valid != core.ok) return valid;
-    const handle = directory.?;
     const target = out orelse return core.err_null_ptr;
     const present_out = out_entry orelse return core.err_null_ptr;
+    const call = bd.iface.dir_next orelse return core.err_not_supported;
 
     target.* = .{};
     present_out.* = 0;
     var candidate: core.DirentValue = .{};
     var present: bool = false;
-    const result = handle.iface.?.dir_next.?(handle.ctx, handle.state, &candidate, &present);
+    const result = call(bd.handle.ctx, bd.handle.state, &candidate, &present);
     if ((result != core.ok) or !present) return result;
 
-    const coherent = core.entryStatus(&handle.caps, &candidate);
+    const coherent = core.entryStatus(&bd.handle.caps, &candidate);
     if (coherent != core.ok) return coherent;
 
     target.* = candidate;
@@ -559,11 +593,15 @@ pub export fn fw_fs_dir_next(
 }
 
 pub export fn fw_fs_dir_close(directory: ?*Dir) callconv(.c) Err {
-    const valid = dirStatus(directory);
+    var bd: BoundDir = undefined;
+    const valid = resolveDir(directory, &bd);
     if (valid != core.ok) return valid;
-    const handle = directory.?;
-    const closed = handle.iface.?.dir_close.?(handle.ctx, handle.state);
-    handle.* = .{};
+    const call = bd.iface.dir_close orelse {
+        bd.handle.* = .{};
+        return core.err_not_supported;
+    };
+    const closed = call(bd.handle.ctx, bd.handle.state);
+    bd.handle.* = .{};
     return closed;
 }
 
@@ -583,9 +621,10 @@ pub export fn fw_fs_open(
     if (handle.is_open) return core.err_busy;
     const mode_status = core.openModeStatus(mode, port.caps.flags);
     if (mode_status != core.ok) return mode_status;
-    const path_err = validatePath(&port.caps, path);
+    var p: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&port.caps, path, &p);
     if (path_err != core.ok) return path_err;
-    if (core.isRoot(path.?)) return core.err_invalid_arg;
+    if (core.isRoot(p)) return core.err_invalid_arg;
     const work = core.workspace(
         addressOf(workspace),
         workspace_size,
@@ -593,8 +632,9 @@ pub export fn fw_fs_open(
         port.caps.file_workspace_align,
     );
     if (work != core.ok) return work;
+    const call = table.open orelse return core.err_not_supported;
 
-    const opened = table.open.?(port.ctx, path.?, mode, workspace, workspace_size);
+    const opened = call(port.ctx, p, mode, workspace, workspace_size);
     if (opened != core.ok) return opened;
 
     handle.iface = table;
@@ -611,14 +651,15 @@ pub export fn fw_fs_read(
     cap: u32,
     out_read: ?*u32,
 ) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
     const buffer = dst orelse return core.err_null_ptr;
     const read_out = out_read orelse return core.err_null_ptr;
+    const call = bf.iface.read orelse return core.err_not_supported;
 
     read_out.* = 0;
-    const result = handle.iface.?.read.?(handle.ctx, handle.state, buffer, cap, read_out);
+    const result = call(bf.handle.ctx, bf.handle.state, buffer, cap, read_out);
     if (read_out.* > cap) {
         read_out.* = 0;
         return core.err_invalid_state;
@@ -632,14 +673,15 @@ pub export fn fw_fs_write(
     length: u32,
     out_written: ?*u32,
 ) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
     const buffer = source orelse return core.err_null_ptr;
     const written_out = out_written orelse return core.err_null_ptr;
+    const call = bf.iface.write orelse return core.err_not_supported;
 
     written_out.* = 0;
-    const result = handle.iface.?.write.?(handle.ctx, handle.state, buffer, length, written_out);
+    const result = call(bf.handle.ctx, bf.handle.state, buffer, length, written_out);
     if (written_out.* > length) {
         written_out.* = 0;
         return core.err_invalid_state;
@@ -648,48 +690,51 @@ pub export fn fw_fs_write(
 }
 
 pub export fn fw_fs_seek(file: ?*File, absolute_offset: u64) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
-    return handle.iface.?.seek.?(handle.ctx, handle.state, absolute_offset);
+    const call = bf.iface.seek orelse return core.err_not_supported;
+    return call(bf.handle.ctx, bf.handle.state, absolute_offset);
 }
 
 pub export fn fw_fs_tell(file: ?*File, out_offset: ?*u64) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
     const target = out_offset orelse return core.err_null_ptr;
+    const call = bf.iface.tell orelse return core.err_not_supported;
     target.* = 0;
-    return handle.iface.?.tell.?(handle.ctx, handle.state, target);
+    return call(bf.handle.ctx, bf.handle.state, target);
 }
 
 pub export fn fw_fs_file_size(file: ?*File, out_size: ?*u64) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
     const target = out_size orelse return core.err_null_ptr;
+    const call = bf.iface.size orelse return core.err_not_supported;
     target.* = 0;
-    return handle.iface.?.size.?(handle.ctx, handle.state, target);
+    return call(bf.handle.ctx, bf.handle.state, target);
 }
 
 pub export fn fw_fs_sync(file: ?*File) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
-    const call = handle.iface.?.sync orelse return core.err_not_supported;
-    return call(handle.ctx, handle.state);
+    const call = bf.iface.sync orelse return core.err_not_supported;
+    return call(bf.handle.ctx, bf.handle.state);
 }
 
 pub export fn fw_fs_close(file: ?*File) callconv(.c) Err {
-    const valid = fileStatus(file);
+    var bf: BoundFile = undefined;
+    const valid = resolveFile(file, &bf);
     if (valid != core.ok) return valid;
-    const handle = file.?;
-    const closed = handle.iface.?.close.?(handle.ctx, handle.state);
-    handle.iface = null;
-    handle.ctx = null;
-    handle.state = null;
-    handle.state_bytes = 0;
-    handle.is_open = false;
+    const call = bf.iface.close orelse {
+        bf.handle.* = .{};
+        return core.err_not_supported;
+    };
+    const closed = call(bf.handle.ctx, bf.handle.state);
+    bf.handle.* = .{};
     return closed;
 }
 
@@ -713,10 +758,12 @@ pub export fn fw_fs_transaction_begin(
         policy,
     );
     if (preamble != core.ok) return preamble;
+    const iface = bound.iface orelse return core.err_not_initialized;
 
-    const path_err = validatePath(&bound.caps, destination);
+    var dest: [*:0]const u8 = undefined;
+    const path_err = resolvePath(&bound.caps, destination, &dest);
     if (path_err != core.ok) return path_err;
-    if (core.isRoot(destination.?)) return core.err_invalid_arg;
+    if (core.isRoot(dest)) return core.err_invalid_arg;
 
     const work = core.workspace(
         addressOf(workspace),
@@ -725,17 +772,12 @@ pub export fn fw_fs_transaction_begin(
         bound.caps.transaction_workspace_align,
     );
     if (work != core.ok) return work;
+    const call = iface.begin orelse return core.err_not_supported;
 
-    const begun = bound.iface.?.begin.?(
-        bound.ctx,
-        workspace,
-        workspace_size,
-        destination.?,
-        policy,
-    );
+    const begun = call(bound.ctx, workspace, workspace_size, dest, policy);
     if (begun != core.ok) return begun;
 
-    handle.iface = bound.iface;
+    handle.iface = iface;
     handle.ctx = bound.ctx;
     handle.state = workspace;
     handle.state_bytes = workspace_size;
@@ -750,15 +792,16 @@ pub export fn fw_fs_transaction_write(
     length: u32,
     out_written: ?*u32,
 ) callconv(.c) Err {
-    const valid = transactionStatus(transaction);
+    var bt: BoundTransaction = undefined;
+    const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
-    const handle = transaction.?;
     const buffer = source orelse return core.err_null_ptr;
     const written_out = out_written orelse return core.err_null_ptr;
-    if (handle.validated) return core.err_invalid_state;
+    if (bt.handle.validated) return core.err_invalid_state;
+    const call = bt.iface.write orelse return core.err_not_supported;
 
     written_out.* = 0;
-    const result = handle.iface.?.write.?(handle.ctx, handle.state, buffer, length, written_out);
+    const result = call(bt.handle.ctx, bt.handle.state, buffer, length, written_out);
     if (written_out.* > length) {
         written_out.* = 0;
         return core.err_invalid_state;
@@ -770,11 +813,12 @@ pub export fn fw_fs_transaction_seek(
     transaction: ?*Transaction,
     absolute_offset: u64,
 ) callconv(.c) Err {
-    const valid = transactionStatus(transaction);
+    var bt: BoundTransaction = undefined;
+    const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
-    const handle = transaction.?;
-    if (handle.validated) return core.err_invalid_state;
-    return handle.iface.?.seek.?(handle.ctx, handle.state, absolute_offset);
+    if (bt.handle.validated) return core.err_invalid_state;
+    const call = bt.iface.seek orelse return core.err_not_supported;
+    return call(bt.handle.ctx, bt.handle.state, absolute_offset);
 }
 
 pub export fn fw_fs_transaction_validate(
@@ -782,19 +826,15 @@ pub export fn fw_fs_transaction_validate(
     validator: ValidateFn,
     validator_ctx: ?*anyopaque,
 ) callconv(.c) Err {
-    const valid = transactionStatus(transaction);
+    var bt: BoundTransaction = undefined;
+    const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
-    const handle = transaction.?;
     if (validator == null) return core.err_null_ptr;
-    if (handle.validated) return core.err_invalid_state;
+    if (bt.handle.validated) return core.err_invalid_state;
+    const call = bt.iface.validate orelse return core.err_not_supported;
 
-    const checked = handle.iface.?.validate.?(
-        handle.ctx,
-        handle.state,
-        validator,
-        validator_ctx,
-    );
-    if (checked == core.ok) handle.validated = true;
+    const checked = call(bt.handle.ctx, bt.handle.state, validator, validator_ctx);
+    if (checked == core.ok) bt.handle.validated = true;
     return checked;
 }
 
@@ -802,32 +842,34 @@ pub export fn fw_fs_transaction_commit(
     transaction: ?*Transaction,
     out_published: ?*u8,
 ) callconv(.c) Err {
-    const valid = transactionStatus(transaction);
+    var bt: BoundTransaction = undefined;
+    const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
-    const handle = transaction.?;
     const published = out_published orelse return core.err_null_ptr;
-    if (!handle.validated) return core.err_invalid_state;
+    if (!bt.handle.validated) return core.err_invalid_state;
+    const call = bt.iface.commit orelse return core.err_not_supported;
 
     published.* = 0;
     var published_value = false;
-    const result = handle.iface.?.commit.?(handle.ctx, handle.state, &published_value);
+    const result = call(bt.handle.ctx, bt.handle.state, &published_value);
     published.* = @intFromBool(published_value);
     if ((result == core.ok) and !published_value) return core.err_invalid_state;
     if (published_value) {
-        handle.active = false;
-        handle.validated = false;
+        bt.handle.active = false;
+        bt.handle.validated = false;
     }
     return result;
 }
 
 pub export fn fw_fs_transaction_abort(transaction: ?*Transaction) callconv(.c) Err {
-    const valid = transactionStatus(transaction);
+    var bt: BoundTransaction = undefined;
+    const valid = resolveTransaction(transaction, &bt);
     if (valid != core.ok) return valid;
-    const handle = transaction.?;
-    const result = handle.iface.?.abort.?(handle.ctx, handle.state);
+    const call = bt.iface.abort orelse return core.err_not_supported;
+    const result = call(bt.handle.ctx, bt.handle.state);
     if (result == core.ok) {
-        handle.active = false;
-        handle.validated = false;
+        bt.handle.active = false;
+        bt.handle.validated = false;
     }
     return result;
 }
