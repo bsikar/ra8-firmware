@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "package": "fw_os_sync",
+  "test_entry": "src/root.zig",
+  "required_tests": [
+    "SyncQueue coalesces 50 offline page turns into 1 KOSync delta",
+    "SyncQueue ring eviction protects unsynced user notes and highlights",
+    "SyncQueue exponential retry backoff and CRC-32 persistence round-trip",
+    "conflict LamportClock enforces monotonic causality and deterministic tie-break",
+    "conflict flags ambiguous cross-device reading jumps for modal and resolves small advances",
+    "conflict mergeAnnotations never silently drops unique highlights or notes",
+    "SyncScheduler defers bulk OPDS below 20% battery and on warm/hot thermals",
+    "SyncScheduler skips background bursts during DSD512 playback and batches on Wi-Fi wake",
+    "opds_catalog parses paginated feed, filters MIME types, and navigates history",
+    "opds_catalog builds RFC 3986 search URLs and blocks CRLF injection",
+    "opds_catalog DownloadQueue enforces SD free-space guard, dedup, and retry backoff",
+    "backup_bundle FBK1 round-trips all six user-data sections with CRC-32 integrity",
+    "backup_bundle adversarial secret exclusion blocks PSKs, tokens, PINs, and forged archives",
+    "kosync_codec round-trips RFC 8259 JSON, normalizes MD5, and clamps percentage",
+    "kosync_codec rejects invalid MD5, CRLF injection, duplicate keys, and bad JSON",
+    "SyncJournal appends, compacts with tombstones, and preserves Lamport monotonicity",
+    "SyncJournal adversarial torn-write recovery preserves all prior committed records",
+    "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -> conflict modal",
+    "fw_os_sync Phase 2 end-to-end OPDS gated download + FBK1 secret-free backup",
+    "fw_os_sync Phase 3 end-to-end KOSync JSON codec + crash-safe WAL recovery"
+  ]
+}

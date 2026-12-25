@@ -1,0 +1,35 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/imx708.zig",
+    "src/dw9807.zig",
+    "src/af_controller.zig",
+    "src/isp.zig",
+    "src/exposure.zig",
+    "src/jpeg_encoder.zig",
+    "src/exif.zig",
+    "src/burst_pipeline.zig",
+    "src/burst_timelapse.zig",
+    "src/ae_awb_guard.zig",
+    "src/jpeg_budget.zig",
+    "src/fault_recovery.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/imx708.zig",
+    "src/dw9807.zig",
+    "src/af_controller.zig",
+    "src/isp.zig",
+    "src/exposure.zig",
+    "src/jpeg_encoder.zig",
+    "src/exif.zig",
+    "src/burst_pipeline.zig",
+    "src/burst_timelapse.zig",
+    "src/ae_awb_guard.zig",
+    "src/jpeg_budget.zig",
+    "src/fault_recovery.zig"
+  ],
+  "minimum_tests": 55
+}

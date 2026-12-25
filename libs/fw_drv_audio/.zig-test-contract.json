@@ -1,0 +1,26 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/mock.zig",
+    "src/es9039q2m.zig",
+    "src/es9039q2m_dsp.zig",
+    "src/tlv320adc5120.zig",
+    "src/ctia_detect.zig",
+    "src/fsc_bt1058.zig",
+    "src/bt_controller.zig",
+    "src/xu316_usb.zig",
+    "src/amp_relays.zig",
+    "src/amp_protection.zig",
+    "src/calibration.zig",
+    "src/telemetry.zig",
+    "src/usb_uac2.zig",
+    "src/self_test.zig",
+    "src/biquad_eq.zig",
+    "src/transition_ramp.zig"
+  ],
+  "minimum_tests": 62
+}

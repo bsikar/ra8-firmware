@@ -1,0 +1,23 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/mock.zig",
+    "src/bq25798.zig",
+    "src/max17261.zig",
+    "src/tps25751s.zig",
+    "src/tmp1075.zig",
+    "src/ltc2954.zig",
+    "src/power_tree.zig",
+    "src/power_budget.zig",
+    "src/diagnostics.zig",
+    "src/brownout_thermal_fsm.zig",
+    "src/soc_aging_model.zig",
+    "src/sleep_wake.zig",
+    "src/shipping_mode.zig"
+  ],
+  "minimum_tests": 57
+}

@@ -1,0 +1,16 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/suite.zig",
+    "src/telemetry_export.zig",
+    "src/burnin.zig",
+    "src/flight_recorder.zig",
+    "src/support_bundle.zig",
+    "src/thermal_telemetry.zig",
+    "src/boot_metrics.zig"
+  ],
+  "minimum_tests": 24
+}

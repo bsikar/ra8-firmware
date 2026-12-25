@@ -1,0 +1,13 @@
+.{
+    .name = .fw_drv_comms,
+    .version = "0.1.0",
+    .fingerprint = 0x5aa10b93838f72ba,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

@@ -1,0 +1,29 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/mock_bus.zig",
+    "src/tps651851.zig",
+    "src/ed060khe.zig",
+    "src/tt21100.zig",
+    "src/tps61165.zig",
+    "src/tps61052.zig",
+    "src/lut.zig",
+    "src/dither.zig",
+    "src/waveform_sched.zig",
+    "src/blit.zig",
+    "src/pipeline.zig",
+    "src/diff_engine.zig",
+    "src/diagnostics.zig",
+    "src/bitmap_font.zig",
+    "src/transitions.zig",
+    "src/compositor.zig",
+    "src/thumb_grid.zig",
+    "src/screensaver.zig",
+    "src/widgets.zig"
+  ],
+  "minimum_tests": 54
+}
