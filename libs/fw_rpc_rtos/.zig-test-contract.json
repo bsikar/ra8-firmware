@@ -18,19 +18,5 @@
     "tests/queue_test.zig",
     "tests/session_test.zig"
   ],
-  "standalone_source_args": {
-    "src/queue.zig": [
-      "--dep",
-      "fw_rpc",
-      "-Mroot=src/queue.zig",
-      "-Mra8_rpc=../fw_rpc/src/fw_rpc.zig"
-    ],
-    "src/fw_rpc_rtos.zig": [
-      "--dep",
-      "fw_rpc",
-      "-Mroot=src/fw_rpc_rtos.zig",
-      "-Mra8_rpc=../fw_rpc/src/fw_rpc.zig"
-    ]
-  },
   "minimum_tests": 37
 }

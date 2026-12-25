@@ -20,13 +20,13 @@ const if_ra8_gpt = @import("core/if_ra8_gpt.zig");
 const if_ra8_vfs = @import("core/if_ra8_vfs.zig");
 
 pub const specs: []const ws.Spec = &.{
-    .{ .name = "ra8_target_model", .root = "libs/ra8_target_model", .build_fn = ra8_target_model.build },
+    .{ .name = "ra8_target_model", .root = "", .build_fn = ra8_target_model.build },
     .{ .name = "fw_core", .root = "libs/fw_core", .build_fn = fw_core.build },
     .{ .name = "fw_mem", .root = "libs/fw_mem", .build_fn = fw_mem.build },
     .{ .name = "fw_xml", .root = "libs/fw_xml", .build_fn = fw_xml.build },
     .{ .name = "fw_box", .root = "libs/fw_box", .build_fn = fw_box.build },
     .{ .name = "fw_arch_armv8m", .root = "libs/fw_arch_armv8m", .build_fn = fw_arch_armv8m.build },
-    .{ .name = "fw_rpc", .root = "libs/fw_rpc", .build_fn = fw_rpc.build },
+    .{ .name = "fw_rpc", .root = "", .build_fn = fw_rpc.build },
     .{ .name = "fw_rpc_rtos", .root = "libs/fw_rpc_rtos", .build_fn = fw_rpc_rtos.build },
     .{ .name = "fw_rtos", .root = "libs/fw_rtos", .build_fn = fw_rtos.build },
     .{ .name = "if", .root = "libs/if", .build_fn = @"if".build },

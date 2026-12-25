@@ -119,21 +119,6 @@ KNOWN_BASELINE_FINDINGS: dict[tuple[str, str, str], str] = {
         "0x4014_0000",
     ): "fw_npu default Ethos-U55 MMIO base address (RA8P1)",
     (
-        "libs/fw_rpc/src/ipc.zig",
-        "ra8-silicon-const",
-        "0x4002_0000",
-    ): "fw_rpc IPC hardware binding hardcodes RA8D2 Secure IPC peripheral base",
-    (
-        "libs/fw_rpc/src/ipc.zig",
-        "ra8-silicon-const",
-        "0x5002_0000",
-    ): "fw_rpc IPC hardware binding hardcodes RA8D2 Non-Secure IPC peripheral base",
-    (
-        "libs/fw_rpc/src/ipc.zig",
-        "ra8-silicon-const",
-        "0x2210_0000",
-    ): "fw_rpc IPC hardware binding hardcodes EK-RA8D2 shared SRAM window",
-    (
         "libs/fw_rtos/src/mpu.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_base",
