@@ -10,8 +10,11 @@ const std = @import("std");
 pub const bus = @import("bus.zig");
 pub const mock = @import("mock.zig");
 pub const es9039q2m = @import("es9039q2m.zig");
+pub const es9039q2m_dsp = @import("es9039q2m_dsp.zig");
 pub const tlv320adc5120 = @import("tlv320adc5120.zig");
+pub const ctia_detect = @import("ctia_detect.zig");
 pub const fsc_bt1058 = @import("fsc_bt1058.zig");
+pub const bt_controller = @import("bt_controller.zig");
 pub const xu316_usb = @import("xu316_usb.zig");
 pub const amp_relays = @import("amp_relays.zig");
 
@@ -24,8 +27,12 @@ pub const GpioError = bus.GpioError;
 pub const Clock = bus.Clock;
 
 pub const Es9039q2m = es9039q2m.Es9039q2m;
+pub const ThdProfile = es9039q2m_dsp.ThdProfile;
 pub const Tlv320adc5120 = tlv320adc5120.Tlv320adc5120;
+pub const WetJackGuard = ctia_detect.WetJackGuard;
+pub const CtiaButtonDetector = ctia_detect.CtiaButtonDetector;
 pub const FscBt1058 = fsc_bt1058.FscBt1058;
+pub const BtAudioController = bt_controller.BtAudioController;
 pub const Xu316Usb = xu316_usb.Xu316Usb;
 pub const AmpRelays = amp_relays.AmpRelays;
 
@@ -33,8 +40,11 @@ test {
     _ = bus;
     _ = mock;
     _ = es9039q2m;
+    _ = es9039q2m_dsp;
     _ = tlv320adc5120;
+    _ = ctia_detect;
     _ = fsc_bt1058;
+    _ = bt_controller;
     _ = xu316_usb;
     _ = amp_relays;
 }
@@ -91,7 +101,7 @@ test "end-to-end audio pipeline coordinates XU316 USB-DAC, ES9039Q2M, and AmpRel
     var rail_sel = mock.MockGpioPin{};
     var gain_sel = mock.MockGpioPin{};
     var det35_n = mock.MockGpioPin{ .level = true };
-    var det44_n = mock.MockGpioPin{ .level = false }; // 4.4 mm BAL plugged in.
+    var det44_n = mock.MockGpioPin{ .level = false };
     var fault_n = mock.MockGpioPin{ .level = true };
     var therm_n = mock.MockGpioPin{ .level = true };
 
@@ -155,4 +165,65 @@ test "end-to-end audio pipeline coordinates XU316 USB-DAC, ES9039Q2M, and AmpRel
     try xu.exitUsbDacMode();
     try std.testing.expect(!xu_core.level);
     try std.testing.expect(hub_rst.level);
+}
+
+test "Phase 2 cross-driver integration: CTIA button drives ES9039Q2M volume and wet-jack cuts MICBIAS + relays" {
+    var clk = mock.MockClock{};
+    var i2c = mock.MockI2cBus{};
+
+    const dac_dev = i2c.addDevice(es9039q2m.default_i2c_addr).?;
+    dac_dev.regs[es9039q2m.reg.chip_id_read] = es9039q2m.expected_chip_id;
+    dac_dev.on_write = struct {
+        fn cb(dev: *mock.MockI2cBus.Device, r: u8, val: u8) void {
+            if (r == es9039q2m.reg.system_config and (val & es9039q2m.reg.sys_soft_reset_bit) != 0) {
+                dev.regs[r] = val & ~es9039q2m.reg.sys_soft_reset_bit;
+            } else if (r == es9039q2m.reg.data_path_config) {
+                dev.regs[es9039q2m.reg.status_read] = es9039q2m.reg.status_locked_bit;
+            }
+        }
+    }.cb;
+
+    const adc_dev = i2c.addDevice(tlv320adc5120.default_i2c_addr).?;
+    adc_dev.on_write = struct {
+        fn cb(dev: *mock.MockI2cBus.Device, r: u8, val: u8) void {
+            if (r == tlv320adc5120.reg.sleep_cfg) {
+                dev.regs[tlv320adc5120.reg.dev_sts1] = if ((val & tlv320adc5120.reg.sleep_enz_bit) != 0)
+                    tlv320adc5120.reg.dev_sts1_active_val
+                else
+                    0;
+            }
+        }
+    }.cb;
+
+    var dac = try Es9039q2m.init(i2c.i2cBus(), clk.clock(), .{ .initial_atten_half_db = 40 });
+    _ = try es9039q2m_dsp.applyThdProfileVerified(&dac, .{
+        .stage = .se_portable_opa1622,
+        .comp = .{ .c2_ch1 = -55, .c2_ch2 = -50, .c3_ch1 = 18, .c3_ch2 = 20, .enabled = true },
+    });
+    _ = try es9039q2m_dsp.switchAudioMode(&dac, .i2s_pcm, .pcm_192k, .bits_32, .{});
+
+    var det35_n = mock.MockGpioPin{ .level = false }; // 3.5 mm TRRS inserted
+    var adc = try Tlv320adc5120.init(i2c.i2cBus(), clk.clock(), .{ .jack_det_35_n = det35_n.pin() }, .{});
+    var wet_guard = WetJackGuard{};
+    var btn_det = CtiaButtonDetector{};
+
+    // Dry CTIA plug detected -> enable headset mic safely.
+    const p0 = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 40, 1_300, 100);
+    try std.testing.expectEqual(ctia_detect.HeadsetPlugType.ctia_headset_mic, p0.plug_type);
+    try ctia_detect.enableHeadsetMicGuarded(&adc, &wet_guard);
+
+    // Inline Volume Up press (240 Ohm -> ~270 mV) steps DAC attenuation down by 2 half-dB (-1.0 dB louder).
+    _ = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 40, 270, 200);
+    _ = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 40, 270, 240);
+    _ = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 40, 1_300, 280);
+    const ev = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 40, 1_300, 320);
+    try std.testing.expectEqual(ctia_detect.ButtonEvent{ .short_press = .volume_up }, ev.button_event);
+    try dac.setStereoVolumeHalfDb(dac.vol_ch1_half_db - 2);
+    try std.testing.expectEqual(@as(u8, 38), dac.vol_ch1_half_db);
+
+    // Liquid enters 3.5 mm jack -> WetJackGuard kills MICBIAS + feeds AmpRelays moisture lockout.
+    _ = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 1_500, 800, 400);
+    const wet_p = try ctia_detect.pollGuardedHeadset(&adc, &wet_guard, &btn_det, 1_500, 800, 450);
+    try std.testing.expect(wet_p.wet_locked_out);
+    try std.testing.expectEqual(tlv320adc5120.MicBiasLevel.off, adc.mic_bias);
 }

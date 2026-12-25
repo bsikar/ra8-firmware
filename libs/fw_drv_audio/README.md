@@ -10,19 +10,26 @@ Cortex-M85 / Cortex-M33 firmware and deterministic mock-bus host testing.
 - **`mock.zig`** — Freestanding-safe mock bus fixtures (`MockI2cBus`,
   `MockUartBus`, `MockGpioPin`, `MockClock`, `EventLog`) for chronological
   sequencing and fault-injection tests.
-- **`es9039q2m.zig`** — ESS ES9039Q2M stereo DAC (`0x48` / `0x49`): chip ID
-  verification, soft-reset, PCM up to 768 kHz, native DSD512 and DoP up to
-  DSD256, 8 digital filter presets, 0.5 dB stepped volume ramp and mute, and
-  per-channel C2/C3 THD compensation.
-- **`tlv320adc5120.zig`** — TI TLV320ADC5120 dual-channel audio ADC (`0x4E`):
-  on-board differential MEMS mic (Ch1) + 3.5 mm CTIA TRRS headset mic (Ch2),
-  MICBIAS and inline headset/button detection, 8..768 kHz sample rates,
-  0..42 dB PGA gain, HPF presets, per-channel mute, and sleep/wake.
-- **`fsc_bt1058.zig`** — Feasycom FSC-BT1058 Bluetooth 5.3 audio sink UART AT
-  driver: datasheet `BT_SYS_CTRL` >= 100 ms power-on sequencing, pairing,
-  A2DP/HFP/AVRCP state machines, LDAC / aptX Lossless / aptX Adaptive /
-  aptX HD / aptX / AAC / SBC / LC3 codec reporting, and a bounded zero-heap AT
-  line parser with overflow recovery.
+- **`es9039q2m.zig` & `es9039q2m_dsp.zig`** — ESS ES9039Q2M stereo DAC (`0x48`
+  / `0x49`): chip ID verification, soft-reset, PCM up to 768 kHz, native DSD512
+  and DoP up to DSD256, all 8 digital filter presets with metadata and verified
+  muted switching, 0.5 dB stepped volume ramp and mute, per-stage H2/H3 THD
+  compensation with clamping and CRC-32 NVM persistence, and click-free
+  PCM/DoP/DSD-Native mode switching with lock verification.
+- **`tlv320adc5120.zig` & `ctia_detect.zig`** — TI TLV320ADC5120 dual-channel
+  audio ADC (`0x4E`): on-board differential MEMS mic (Ch1) + 3.5 mm CTIA TRRS
+  headset mic (Ch2), MICBIAS and inline headset/button detection, 8..768 kHz
+  sample rates, 0..42 dB PGA gain, HPF presets, per-channel mute, sleep/wake,
+  Android-spec CTIA 3/4-button resistor-ladder impedance detector
+  (short/long/double press debounce), and Rev 1.1 passive wet-jack moisture
+  guard locking out MICBIAS on liquid contamination.
+- **`fsc_bt1058.zig` & `bt_controller.zig`** — Feasycom FSC-BT1058 Bluetooth
+  5.3 audio sink UART AT driver and high-level controller: datasheet
+  `BT_SYS_CTRL` >= 100 ms power-on sequencing, pairing, A2DP/HFP/AVRCP state
+  machines, LDAC / aptX Lossless / aptX Adaptive / aptX HD / aptX / AAC / SBC /
+  LC3 codec mask and LDAC quality AT control, safe AT-injection-checked device
+  naming, AVRCP absolute volume, exponential reconnect backoff, and a bounded
+  zero-heap AT line parser with overflow recovery.
 - **`xu316_usb.zig`** — XMOS XU316 USB audio bridge (`0x42`) control/status
   driver: UAC2 format/rate negotiation, 45.1584 / 49.152 MHz MCLK family
   selection (`XU_CLK_SEL`), and ordered USB-DAC mode handoff coordinated with
