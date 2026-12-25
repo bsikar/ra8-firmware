@@ -117,23 +117,31 @@ if [[ "$-" == *p* ]]; then
   echo -e "${GREEN}Starting JLinkGDBServer for EK-RA8D2 CPU0 ...${NC}"
   # -select USB=<SN> pins the on-board J-Link OB so multi-probe machines do not
   # prompt (set JLINK_SN in .env; skipped when unset).
+  GDB_LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_gdbserver.XXXXXX.log")"
+  GDB_PID=""
+  cleanup() {
+    if [[ -n "$GDB_PID" ]] && kill -0 "$GDB_PID" 2>/dev/null; then
+      kill "$GDB_PID" 2>/dev/null || true
+      wait "$GDB_PID" 2>/dev/null || true
+    fi
+    rm -f "$GDB_LOG"
+  }
+  trap cleanup EXIT INT TERM
+
   SELECT_ARGS=()
   [ -n "${JLINK_SN:-}" ] && SELECT_ARGS=(-select "USB=${JLINK_SN}")
   JLinkGDBServer -device R7KA8D2KF_CPU0 -if SWD -speed 4000 -port 2331 -nogui \
     "${SELECT_ARGS[@]}" \
-    >/tmp/jlinkgdbserver.log 2>&1 &
+    >"$GDB_LOG" 2>&1 &
   GDB_PID=$!
-
-  cleanup() {
-    if kill -0 "$GDB_PID" 2>/dev/null; then
-      kill "$GDB_PID" 2>/dev/null || true
-      wait "$GDB_PID" 2>/dev/null || true
-    fi
-  }
-  trap cleanup EXIT INT TERM
 
   # Give the server a moment to come up.
   sleep 1
+  if ! kill -0 "$GDB_PID" 2>/dev/null; then
+    echo -e "${RED}Error:${NC} JLinkGDBServer exited unexpectedly" >&2
+    cat "$GDB_LOG" >&2
+    exit 1
+  fi
 
   # Run gdb with a scripted connect.
   "$GDB_BIN" "$ELF" \

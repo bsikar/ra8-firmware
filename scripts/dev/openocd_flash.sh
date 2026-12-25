@@ -103,11 +103,18 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
+  case "$HEX" in
+    *[[:cntrl:]]* | *'['* | *']'* | *'$'* | *';'* | *'"'* | *"\\"* | *'{'* | *'}'*)
+      echo -e "${RED}Error:${NC} unsupported Tcl metacharacter or control character in HEX path" >&2
+      exit 1
+      ;;
+  esac
+
   # Inspect the exact image before OpenOCD's `program` command writes it.
   echo -e "${GREEN}=== Flashing ${HEX} via OpenOCD ===${NC}"
 
   openocd -f "$CFG" \
-    -c "program $HEX verify reset exit"
+    -c "program {$HEX} verify reset exit"
 
   echo -e "${GREEN}[DONE]${NC} Flashed $HEX"
 else

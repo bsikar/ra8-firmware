@@ -116,7 +116,7 @@ run_curl_with_auth() {
   local mode="$1"
   shift
   local cacert="" cert="" key="" token_file="" token=""
-  local -a tls_args=()
+  local -a tls_args=(--proto '=https,http' --proto-redir '=https,http' --max-redirs 0)
 
   cacert="${RA8_CI_HIL_ARTIFACTS_CACERT:-${RA8_CI_HIL_ARTIFACTS_CA_FILE:-${RA8_CI_SERVER_CA:-}}}"
   cert="${RA8_CI_HIL_ARTIFACTS_CERT:-${RA8_CI_CLIENT_CERT:-}}"
@@ -195,10 +195,10 @@ download_file_verified() {
   local hdr_file tmp_file header_sha expected_sha actual_sha
 
   mkdir -p "$(dirname -- "$dest_file")"
-  hdr_file="$(mktemp "${dest_file}.hdr.XXXXXX")"
-  tmp_file="$(mktemp "${dest_file}.tmp.XXXXXX")"
+  hdr_file="$(umask 077 && mktemp "${dest_file}.hdr.XXXXXX")"
+  tmp_file="$(umask 077 && mktemp "${dest_file}.tmp.XXXXXX")"
 
-  if ! run_curl_with_auth fetch -fsSL --connect-timeout 5 --max-time 120 \
+  if ! run_curl_with_auth fetch -fsS --connect-timeout 5 --max-time 120 \
     -D "$hdr_file" -o "$tmp_file" "${base_prefix}/${remote_name}"; then
     rm -f "$hdr_file" "$tmp_file"
     printf 'artifact_store.sh: failed to download %s/%s\n' "$base_prefix" "$remote_name" >&2
@@ -246,7 +246,7 @@ cmd_publish() {
   hil_base="$(discover_hil_base_url "$explicit_url" "$repo_slug")"
   prefix="${hil_base}/${board}/${run_id}/${sha}"
 
-  tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/ra8_hil_pub.XXXXXX")"
+  tmp_dir="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ra8_hil_pub.XXXXXX")"
   # shellcheck disable=SC2329  # invoked via RETURN trap
   cleanup_pub() {
     rm -rf "${_ra8_pub_tmp:-}"
@@ -254,10 +254,10 @@ cmd_publish() {
   _ra8_pub_tmp="$tmp_dir"
   trap cleanup_pub RETURN
 
-  resolved_json="$(python3 "${ROOT}/ci/validate_ci_config.py" "${resolve_args[@]}")"
+  resolved_json="$(python3 -B -E -s "${ROOT}/ci/validate_ci_config.py" "${resolve_args[@]}")"
 
   manifest_file="${tmp_dir}/hil-manifest.json"
-  python3 - "$resolved_json" "$repo_root" "$run_id" "$sha" "$manifest_file" <<'PY'
+  python3 -B -I - "$resolved_json" "$repo_root" "$run_id" "$sha" "$manifest_file" <<'PY'
 import hashlib
 import json
 import sys
@@ -312,7 +312,8 @@ out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 PY
 
   local -a rows=()
-  mapfile -t rows < <(python3 - "$manifest_file" <<'PY'
+  mapfile -t rows < <(
+    python3 -B -I - "$manifest_file" <<'PY'
 import json, sys
 from pathlib import Path
 m = json.loads(Path(sys.argv[1]).read_text())
@@ -356,7 +357,8 @@ cmd_fetch() {
   download_file_verified "$prefix" "hil-manifest.json" "$remote_manifest"
 
   local -a rows=()
-  mapfile -t rows < <(python3 - "$remote_manifest" "$board" "$run_id" "$sha" <<'PY'
+  mapfile -t rows < <(
+    python3 -B -I - "$remote_manifest" "$board" "$run_id" "$sha" <<'PY'
 import json, sys
 from pathlib import Path
 
@@ -387,7 +389,7 @@ PY
     download_file_verified "$prefix" "$remote_elf" "$local_elf" "$expected_sha"
   done
 
-  python3 - "$remote_manifest" "$dest_dir" "$local_manifest" <<'PY'
+  python3 -B -I - "$remote_manifest" "$dest_dir" "$local_manifest" <<'PY'
 import json, sys
 from pathlib import Path
 
@@ -413,7 +415,7 @@ PY
 }
 
 run_selftest() {
-  _ra8_art_tmp="$(mktemp -d "${TMPDIR:-/tmp}/ra8_art_selftest.XXXXXX")"
+  _ra8_art_tmp="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ra8_art_selftest.XXXXXX")"
   _ra8_art_srv_pid=""
   # shellcheck disable=SC2329  # invoked via EXIT/RETURN trap
   cleanup_art_selftest() {
@@ -501,7 +503,7 @@ run_selftest() {
 }
 JSON
 
-  python3 - "$store" "$port_file" "$put_log" <<'PY' >/dev/null 2>&1 &
+  python3 -B -I - "$store" "$port_file" "$put_log" <<'PY' >/dev/null 2>&1 &
 import hashlib, http.server, os, sys
 from pathlib import Path
 
@@ -514,6 +516,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
     def do_GET(self):
         rel = self.path.lstrip("/")
+        if "/redirect-board/" in rel:
+            self.send_response(302)
+            self.send_header("Location", "/v1/hil-artifacts/bsikar/ra8-firmware/ek-ra8d2/12345/0123456789abcdef/hil-manifest.json")
+            self.end_headers()
+            return
         p = (store / rel).resolve()
         if not p.is_file() or store.resolve() not in p.parents:
             self.send_response(404)
@@ -584,7 +591,7 @@ PY
     --board ek-ra8d2 --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
     --dest-dir "$fetch_dir"
 
-  python3 - "$fetch_dir/hil-manifest.json" <<'PY'
+  python3 -B -I - "$fetch_dir/hil-manifest.json" <<'PY'
 import json, sys
 from pathlib import Path
 m = json.loads(Path(sys.argv[1]).read_text())
@@ -613,7 +620,15 @@ PY
     return 1
   fi
 
-  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject)"
+  # 5. Redirect response on fetch -> must fail closed (never follow redirects with auth).
+  if RA8_CI_SERVER_URL="$url" "$0" fetch \
+    --board redirect-board --repo "$repo_slug" --run-id "$run_id" --sha "$sha" \
+    --dest-dir "${tmp_dir}/fetched_redir" >/dev/null 2>&1; then
+    echo "FAIL: HTTP redirect should have been rejected on fetch" >&2
+    return 1
+  fi
+
+  echo "artifact_store.sh --selftest: PASS (ra8-ci route, token auth, fallback URL, verified fetch, tamper reject, redirect reject)"
 }
 
 if [ "${1:-}" = "--selftest" ]; then

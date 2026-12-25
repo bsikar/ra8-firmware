@@ -263,10 +263,11 @@ class SyntheticGraphTests(unittest.TestCase):
             [git_bin, "-C", str(self.root), "add", "."],
             [git_bin, "-C", str(self.root), "commit", "-m", "base"],
         ]
+        timeout_s = 60
         for cmd in env_cmds:
-            subprocess.run(cmd, check=True, capture_output=True)  # noqa: S603
+            subprocess.run(cmd, check=True, capture_output=True, timeout=timeout_s)  # noqa: S603
         base_sha = subprocess.check_output(  # noqa: S603
-            [git_bin, "-C", str(self.root), "rev-parse", "HEAD"], text=True
+            [git_bin, "-C", str(self.root), "rev-parse", "HEAD"], text=True, timeout=timeout_s
         ).strip()
         _write_text(
             self.root / "tests/unit/src/test_unrelated.zig",
@@ -276,6 +277,7 @@ class SyntheticGraphTests(unittest.TestCase):
             [git_bin, "-C", str(self.root), "commit", "-am", "edit"],
             check=True,
             capture_output=True,
+            timeout=timeout_s,
         )
         out = subprocess.check_output(  # noqa: S603
             [
@@ -289,6 +291,7 @@ class SyntheticGraphTests(unittest.TestCase):
                 "HEAD",
             ],
             text=True,
+            timeout=timeout_s,
         )
         plan = json.loads(out)
         _expect_eq(plan["mode"], "scoped")

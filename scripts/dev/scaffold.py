@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -116,26 +117,40 @@ pub export fn main() callconv(.c) void {{
 """
 
 
+ZIG_FMT_TIMEOUT_SECONDS = 30
+
+
 def _format_zig(path: Path) -> None:
     if path.suffix != ".zig":
         return
     zig_bin = shutil.which("zig")
     if zig_bin is None:
         return
-    subprocess.run(  # noqa: S603 -- fixed zig fmt invocation on generated file
-        [zig_bin, "fmt", str(path)],
-        capture_output=True,
-        check=False,
-    )
+    try:
+        subprocess.run(  # noqa: S603 -- fixed zig fmt invocation on generated file
+            [zig_bin, "fmt", str(path)],
+            capture_output=True,
+            check=False,
+            timeout=ZIG_FMT_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"Warning: zig fmt skipped for {path}: {exc}", file=sys.stderr)
 
 
 def create_file(path: Path, content: str) -> None:
     """Create ``path`` with ``content`` if it does not already exist."""
-    if path.exists():
+    if path.is_symlink() or path.exists():
         print(f"Skipped: {path} (already exists)")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content.lstrip(), encoding="utf-8")
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o644)
+    except FileExistsError:
+        print(f"Skipped: {path} (already exists)")
+        return
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(content.lstrip())
     _format_zig(path)
     print(f"Created: {path}")
 
@@ -229,20 +244,43 @@ def _tree_selftest() -> list[str]:
         zig_bin = shutil.which("zig")
         zig_files = [str(p) for p in generated if p.suffix == ".zig"]
         if zig_bin is not None and zig_files:
-            res = subprocess.run(  # noqa: S603 -- fixed zig fmt check on generated files
-                [zig_bin, "fmt", "--check", *zig_files],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if res.returncode != 0:
-                failures.append("generated Zig templates are not zig-formatted")
+            try:
+                res = subprocess.run(  # noqa: S603 -- fixed zig fmt check on generated files
+                    [zig_bin, "fmt", "--check", *zig_files],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=ZIG_FMT_TIMEOUT_SECONDS,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                failures.append(f"zig fmt --check failed to execute: {exc}")
+            else:
+                if res.returncode != 0:
+                    failures.append("generated Zig templates are not zig-formatted")
+    return failures
+
+
+def _create_file_selftest() -> list[str]:
+    failures: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="ra8-scaffold-guard-") as td:
+        tmp_root = Path(td)
+        existing = tmp_root / "existing.txt"
+        existing.write_text("keep", encoding="utf-8")
+        create_file(existing, "overwrite")
+        if existing.read_text(encoding="utf-8") != "keep":
+            failures.append("create_file overwrote an existing regular file")
+        outside = tmp_root / "outside.txt"
+        dangling = tmp_root / "dangling.txt"
+        dangling.symlink_to(outside)
+        create_file(dangling, "clobber")
+        if outside.exists():
+            failures.append("create_file followed a dangling symlink")
     return failures
 
 
 def selftest() -> int:
     """Validate project naming rules and pure-Zig scaffold generation."""
-    failures = _name_template_selftest() + _tree_selftest()
+    failures = _name_template_selftest() + _tree_selftest() + _create_file_selftest()
     if failures:
         for failure in failures:
             print(f"selftest: scaffold.py FAIL: {failure}", file=sys.stderr)

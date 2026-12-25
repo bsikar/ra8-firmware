@@ -93,6 +93,11 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
+  if [[ ! -f "$CFG" ]]; then
+    echo -e "${RED}Error:${NC} OpenOCD config $CFG not found"
+    exit 1
+  fi
+
   if ! command -v openocd &>/dev/null; then
     echo -e "${RED}Error:${NC} openocd not found in PATH"
     exit 1
@@ -114,19 +119,27 @@ if [[ "$-" == *p* ]]; then
   # Start the OpenOCD GDB server in the background. OpenOCD's default GDB
   # port is 3333, which is what we point gdb at below.
   echo -e "${GREEN}Starting OpenOCD GDB server on :3333 ...${NC}"
-  openocd -f "$CFG" >/tmp/openocd.log 2>&1 &
-  OCD_PID=$!
-
+  OCD_LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_openocd.XXXXXX.log")"
+  OCD_PID=""
   cleanup() {
-    if kill -0 "$OCD_PID" 2>/dev/null; then
+    if [[ -n "$OCD_PID" ]] && kill -0 "$OCD_PID" 2>/dev/null; then
       kill "$OCD_PID" 2>/dev/null || true
       wait "$OCD_PID" 2>/dev/null || true
     fi
+    rm -f "$OCD_LOG"
   }
   trap cleanup EXIT INT TERM
 
+  openocd -f "$CFG" >"$OCD_LOG" 2>&1 &
+  OCD_PID=$!
+
   # Give the server a moment to come up.
   sleep 1
+  if ! kill -0 "$OCD_PID" 2>/dev/null; then
+    echo -e "${RED}Error:${NC} OpenOCD exited unexpectedly" >&2
+    cat "$OCD_LOG" >&2
+    exit 1
+  fi
 
   "$GDB_BIN" "$ELF" \
     -ex "target extended-remote :3333" \

@@ -263,8 +263,8 @@ smoke_verdict_button() {
 
 # Verdict for the render assert class (see $render_assert_apps in smoke_apps.sh).
 smoke_verdict_render_assert() {
-  local app="$1" frames_dir last_ppm colors
-  frames_dir="$(mktemp -d)"
+  local app="$1" frames_dir last_ppm colors safe_app golden_tmp golden_out golden_log
+  frames_dir="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ra8_smoke_frames.XXXXXX")"
   "$emu" "$elf" --ms 2000 --frames-out "$frames_dir" \
     ${extra[@]+"${extra[@]}"} </dev/null >/dev/null 2>&1 || true
   last_ppm="$(find "$frames_dir" -maxdepth 1 -name 'frame_*.ppm' | sort | tail -n 1)"
@@ -280,12 +280,17 @@ smoke_verdict_render_assert() {
     *" $app "*)
       ra8_gen_bin="$ROOT/zig-out/bin/ra8_gen"
       if [ ! -x "$ra8_gen_bin" ]; then (cd "$ROOT/tools/ra8_gen" && "${RA8_ZIG:-zig}" build --prefix "$ROOT/zig-out" >/dev/null); fi
+      safe_app="${app//[^A-Za-z0-9_.-]/_}"
+      golden_tmp="$(umask 077 && mktemp -d "${TMPDIR:-/tmp}/ra8_smoke_golden_${safe_app}.XXXXXX")"
+      golden_out="${golden_tmp}/out"
+      golden_log="${golden_tmp}/golden.log"
       if "$ra8_gen_bin" ereader-golden check \
         --elf "$elf" --emulator "$emu" --golden-dir "$golden_dir" \
-        --out-dir /tmp/ereader_golden_out >"/tmp/golden_$app.log" 2>&1; then
+        --out-dir "$golden_out" >"$golden_log" 2>&1; then
+        rm -rf "$golden_tmp"
         echo "OK (pc=$pc, render=$colors colors, golden OK)"
       else
-        echo "GOLDEN DRIFT (pc=$pc; see /tmp/golden_$app.log)"
+        echo "GOLDEN DRIFT (pc=$pc; see $golden_log)"
         fail=1
       fi
       return 0
@@ -296,7 +301,7 @@ smoke_verdict_render_assert() {
 }
 
 smoke_app_dir() {
-  python3 scripts/dev/ra8_apps.py dir "$1"
+  python3 -B -E -s scripts/dev/ra8_apps.py dir "$1"
 }
 
 # Build one app and locate its ELF. Sets $elf and $extra.
@@ -304,6 +309,7 @@ smoke_build_app() {
   local app="$1"
   local app_dir=""
   local is_dualcore_itm=0
+  local safe_app="" build_log=""
   printf '  %-24s ' "$app"
   if ! app_dir="$(smoke_app_dir "$app")" || [ -z "$app_dir" ]; then
     echo "APP NOT FOUND"
@@ -319,11 +325,14 @@ smoke_build_app() {
       ;;
   esac
   if [ "${smoke_skip_build:-0}" -ne 1 ] || [ "$is_dualcore_itm" -eq 1 ]; then
-    if ! "${app_build[@]}" >"/tmp/smoke_build_$app.log" 2>&1; then
-      echo "BUILD FAIL (see /tmp/smoke_build_$app.log)"
+    safe_app="${app//[^A-Za-z0-9_.-]/_}"
+    build_log="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_smoke_build_${safe_app}.XXXXXX.log")"
+    if ! "${app_build[@]}" >"$build_log" 2>&1; then
+      echo "BUILD FAIL (see $build_log)"
       fail=1
       return 1
     fi
+    rm -f "$build_log"
   fi
   if [ -f "$ROOT/zig-out/arm/$app.elf" ]; then elf="$ROOT/zig-out/arm/$app.elf"; else elf="$app_dir/build/$app.elf"; fi
   if [ ! -f "$elf" ]; then
