@@ -82,6 +82,10 @@ const CounterApp = struct {
   sleep -> deep-sleep wake routing with low-battery nag & thermal auto-dim; and
   `.fwapp` manifest/signature/capability validation + Cortex-M85 PMSAv8 (32B
   aligned, strict W^X) MPU region descriptor builder.
+- **`os.CrashRecovery`, `os.typography`, `os.ipc_transport`:** 256-byte CRC-32
+  NOINIT SRAM boot-loop guard & safe-mode recovery shell trigger; zero-heap
+  glyph metrics cache, kerning, soft-hyphen word wrap & RTL bidirectional runs;
+  and cacheline-separated lock-free M85 <-> M33 typed SPSC ring transport.
 
 ## Building & Testing
 

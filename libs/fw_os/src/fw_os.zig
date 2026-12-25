@@ -18,6 +18,9 @@ pub const os_mod = @import("os.zig");
 pub const state_store_mod = @import("state_store.zig");
 pub const power_policy_mod = @import("power_policy.zig");
 pub const fwapp_mod = @import("fwapp.zig");
+pub const crash_recovery_mod = @import("crash_recovery.zig");
+pub const typography_mod = @import("typography.zig");
+pub const ipc_transport_mod = @import("ipc_transport.zig");
 pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
@@ -160,6 +163,37 @@ pub const MpuRegion = fwapp_mod.MpuRegion;
 pub const MpuArenaLayout = fwapp_mod.MpuArenaLayout;
 pub const MpuPlan = fwapp_mod.MpuPlan;
 pub const fwapp = fwapp_mod;
+
+// NOINIT crash recovery & safe-mode shell
+pub const ResetReason = crash_recovery_mod.ResetReason;
+pub const BootMode = crash_recovery_mod.BootMode;
+pub const SafeModeReason = crash_recovery_mod.SafeModeReason;
+pub const RecoveryShellAction = crash_recovery_mod.RecoveryShellAction;
+pub const NoinitCrashBlock = crash_recovery_mod.NoinitCrashBlock;
+pub const FaultRecord = crash_recovery_mod.FaultRecord;
+pub const BootPolicy = crash_recovery_mod.BootPolicy;
+pub const BootDecision = crash_recovery_mod.BootDecision;
+pub const CrashRecovery = crash_recovery_mod.CrashRecovery;
+
+// Typography: glyph cache, kerning, soft-hyphen wrap, RTL bidi runs
+pub const GlyphMetrics = typography_mod.GlyphMetrics;
+pub const GlyphMetricsProvider = typography_mod.GlyphMetricsProvider;
+pub const GlyphMetricsCache = typography_mod.GlyphMetricsCache;
+pub const WrappedLine = typography_mod.WrappedLine;
+pub const TextDir = typography_mod.TextDir;
+pub const CharClass = typography_mod.CharClass;
+pub const TextRun = typography_mod.TextRun;
+pub const typography = typography_mod;
+
+// Lock-free Cortex-M85 <-> Cortex-M33 typed SPSC ring transport
+pub const IpcError = ipc_transport_mod.IpcError;
+pub const Doorbell = ipc_transport_mod.Doorbell;
+pub const SharedRingHeader = ipc_transport_mod.SharedRingHeader;
+pub const FrameMeta = ipc_transport_mod.FrameMeta;
+pub const SpscByteRing = ipc_transport_mod.SpscByteRing;
+pub const TypedChannel = ipc_transport_mod.TypedChannel;
+pub const DualCoreChannelStorage = ipc_transport_mod.DualCoreChannelStorage;
+pub const ipc_transport = ipc_transport_mod;
 
 test {
     std.testing.refAllDecls(@This());
