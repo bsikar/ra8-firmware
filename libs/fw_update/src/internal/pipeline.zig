@@ -187,6 +187,7 @@ pub fn equalConstantTime(a: []const u8, b: []const u8) bool {
     for (a, b) |lhs, rhs| {
         diff |= lhs ^ rhs;
     }
+    std.mem.doNotOptimizeAway(&diff);
     return diff == 0;
 }
 

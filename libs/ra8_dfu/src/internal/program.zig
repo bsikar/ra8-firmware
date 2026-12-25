@@ -70,9 +70,10 @@ pub fn bodyWriteValid(offset: u32, len: u32) bool {
 /// faults the bus (the SRAM-resident warning in `ra8_flash.h`). Keeping it on
 /// the stack keeps every operand in SRAM.
 pub fn writePages(flash: anytype, addr: u32, src: []const u8) !void {
+    const len: u32 = std.math.cast(u32, src.len) orelse return error.Overflow;
+    if (len > 0 and @as(u64, addr) + @as(u64, len - 1) > std.math.maxInt(u32)) return error.Overflow;
     var erased: [image.layout.page_size]u8 = @splat(erased_byte);
     var off: u32 = 0;
-    const len: u32 = @intCast(src.len);
     while (off < len) {
         const chunk = @min(len - off, image.layout.page_size);
         try flash.programPage(addr + off, erased[0..chunk], src[off..][0..chunk]);

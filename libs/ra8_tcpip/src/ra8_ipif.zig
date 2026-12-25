@@ -15,11 +15,15 @@ const k_ip_suffix = "_ip";
 const k_dhcp_suffix = "_dhcp";
 
 fn composeName(dst: *[nt.k_ra8_ipif_name_max]nt.CHAR, base: [*:0]const u8, suffix: []const u8) void {
-    const base_slice = std.mem.span(base);
-    const room = nt.k_ra8_ipif_name_max - suffix.len - 1;
-    const take = @min(base_slice.len, room);
     const out: [*]u8 = @ptrCast(dst);
-    @memcpy(out[0..take], base_slice[0..take]);
+    if (suffix.len + 1 > nt.k_ra8_ipif_name_max) {
+        out[0] = 0;
+        return;
+    }
+    const room = nt.k_ra8_ipif_name_max - suffix.len - 1;
+    var take: usize = 0;
+    while (take < room and base[take] != 0) : (take += 1) {}
+    @memcpy(out[0..take], base[0..take]);
     @memcpy(out[take..][0..suffix.len], suffix);
     out[take + suffix.len] = 0;
 }

@@ -26,6 +26,7 @@ pub fn getDeviceDescriptor(
         .w_index = 0,
         .w_length = proto.DeviceDescriptor.len,
     };
+    desc.* = @splat(0);
     var received: u16 = 0;
     const err = H.controlXfer(speed, &setup, desc, proto.DeviceDescriptor.len, &received);
     if (!err.isOk()) return err;

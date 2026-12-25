@@ -152,6 +152,9 @@ fn csSetupDelay() void {
 
 fn doBusTransfer(transfer_context: ?*anyopaque) callconv(.c) i32 {
     const ctx_ptr = transfer_context orelse return abi.RET_INVALID;
+    if (!std.mem.isAligned(@intFromPtr(ctx_ptr), @alignOf(abi.HostedTransportContext))) {
+        return abi.RET_INVALID;
+    }
     const ctx: *abi.HostedTransportContext = @ptrCast(@alignCast(ctx_ptr));
     if (ctx.tx_buf == null or ctx.rx_buf == null) return abi.RET_INVALID;
     if (ctx.tx_buf_size == 0 or ctx.tx_buf_size > abi.MAX_TRANSPORT_BUFFER_SIZE) {

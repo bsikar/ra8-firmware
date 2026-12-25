@@ -4,8 +4,8 @@
 //! The DFU_UPLOAD phase: read the image back a block at a time and compare
 //! it against what was sent.
 
+const std = @import("std");
 const Err = @import("err").Err;
-const download = @import("download");
 const hal = @import("hal");
 const proto = @import("proto");
 
@@ -30,8 +30,11 @@ pub fn uploadAndCompare(
     image: []const u8,
     out: *Outcome,
 ) Err {
-    const blocks = download.blockCount(@intCast(image.len));
-    out.blocks_ok = 0;
+    out.* = .{};
+    if ((image.len % block_bytes) != 0) return .invalid_size;
+    const blocks_usize = image.len / block_bytes;
+    if (blocks_usize > std.math.maxInt(u16)) return .invalid_size;
+    const blocks: u16 = @intCast(blocks_usize);
     var block: u16 = 0;
     while (block < blocks) : (block += 1) {
         var got: [block_bytes]u8 = @splat(0);

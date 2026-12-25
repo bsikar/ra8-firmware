@@ -45,6 +45,7 @@ pub export fn priv_ra8_esp_hosted_gpio_decode_pin(
         port_idx > abi.k_ra8_port_max or
         gpio_num > abi.k_ra8_pin_max)
     {
+        out_pin.* = abi.k_ra8_pin_none;
         return false;
     }
     const port_u16: u16 = @intCast(port_idx);
@@ -76,7 +77,10 @@ fn allocIrqRow() usize {
 }
 
 fn isrTrampoline(ctx_opt: ?*anyopaque) callconv(.c) void {
-    const row: *const IrqRow = @ptrCast(@alignCast(ctx_opt orelse return));
+    const raw = ctx_opt orelse return;
+    if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(IrqRow))) return;
+    const row: *const IrqRow = @ptrCast(@alignCast(raw));
+    if (!row.used) return;
     if (row.handler) |cb| cb(row.arg);
 }
 

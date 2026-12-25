@@ -61,7 +61,7 @@ pub const Device = struct {
 
     /// `bMaxPower`, in the standard's 2 mA units, rounded up.
     pub fn maxPowerUnits(self: Device) u8 {
-        return @truncate((self.max_power_ma + 1) / 2);
+        return @intCast(@min((@as(u32, self.max_power_ma) + 1) / 2, 255));
     }
 
     fn check(self: Device) Error!void {
@@ -85,6 +85,10 @@ pub const CdcAcm = struct {
         if (!isIn(self.notify_ep) or !isIn(self.in_ep) or isIn(self.out_ep)) {
             return Error.InvalidArg;
         }
+        if (!hasEpNum(self.notify_ep) or !hasEpNum(self.in_ep) or !hasEpNum(self.out_ep)) {
+            return Error.InvalidArg;
+        }
+        if (self.notify_ep == self.in_ep) return Error.InvalidArg;
         if (self.notify_bytes == 0 or self.data_bytes == 0) return Error.InvalidArg;
     }
 };
@@ -97,6 +101,7 @@ pub const Msc = struct {
 
     fn check(self: Msc) Error!void {
         if (!isIn(self.in_ep) or isIn(self.out_ep)) return Error.InvalidArg;
+        if (!hasEpNum(self.in_ep) or !hasEpNum(self.out_ep)) return Error.InvalidArg;
         if (self.data_bytes == 0) return Error.InvalidArg;
     }
 };
@@ -112,7 +117,7 @@ pub const Hid = struct {
     protocol: HidProtocol = .none,
 
     fn check(self: Hid) Error!void {
-        if (!isIn(self.in_ep)) return Error.InvalidArg;
+        if (!isIn(self.in_ep) or !hasEpNum(self.in_ep)) return Error.InvalidArg;
         if (self.data_bytes == 0 or self.report_bytes == 0 or self.poll_interval_ms == 0) {
             return Error.InvalidArg;
         }
@@ -148,6 +153,10 @@ pub const Dfu = struct {
 
 fn isIn(addr: u8) bool {
     return (addr & wire.Usb.ep_dir_in) != 0;
+}
+
+fn hasEpNum(addr: u8) bool {
+    return (addr & 0x0F) != 0;
 }
 
 /// The language-id framework: one little-endian language code.
@@ -722,4 +731,38 @@ test "every framework fits the published maximum" {
     _ = try msc(base_device, base_msc, &buf);
     _ = try hid(base_device, base_hid, &buf);
     _ = try dfu(base_device, base_dfu, &buf);
+}
+
+test "maxPowerUnits saturates without overflow on u16 max" {
+    var d = base_device;
+    d.max_power_ma = 65535;
+    try testing.expectEqual(@as(u8, 255), d.maxPowerUnits());
+    d.max_power_ma = 500;
+    try testing.expectEqual(@as(u8, 250), d.maxPowerUnits());
+    d.max_power_ma = 0;
+    try testing.expectEqual(@as(u8, 0), d.maxPowerUnits());
+}
+
+test "classes refuse EP0 addresses and colliding CDC IN endpoints" {
+    var buf: [128]u8 = undefined;
+    var bad_cdc = base_cdc;
+    bad_cdc.notify_ep = 0x80;
+    try testing.expectError(Error.InvalidArg, cdcAcm(base_device, bad_cdc, &buf));
+    bad_cdc = base_cdc;
+    bad_cdc.out_ep = 0x00;
+    try testing.expectError(Error.InvalidArg, cdcAcm(base_device, bad_cdc, &buf));
+    bad_cdc = base_cdc;
+    bad_cdc.notify_ep = bad_cdc.in_ep;
+    try testing.expectError(Error.InvalidArg, cdcAcm(base_device, bad_cdc, &buf));
+
+    var bad_msc = base_msc;
+    bad_msc.in_ep = 0x80;
+    try testing.expectError(Error.InvalidArg, msc(base_device, bad_msc, &buf));
+    bad_msc = base_msc;
+    bad_msc.out_ep = 0x00;
+    try testing.expectError(Error.InvalidArg, msc(base_device, bad_msc, &buf));
+
+    var bad_hid = base_hid;
+    bad_hid.in_ep = 0x80;
+    try testing.expectError(Error.InvalidArg, hid(base_device, bad_hid, &buf));
 }

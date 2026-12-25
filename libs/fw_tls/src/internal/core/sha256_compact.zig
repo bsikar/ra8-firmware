@@ -61,12 +61,13 @@ fn compress(state: *[8]u32, block: *const [64]u8) void {
     state[5] +%= f;
     state[6] +%= g;
     state[7] +%= h;
+    std.crypto.secureZero(u32, &w);
 }
 
 pub fn hash(data: []const u8, out: *[32]u8) void {
     var state = h_init;
     var off: usize = 0;
-    while (off + 64 <= data.len) : (off += 64) {
+    while (data.len - off >= 64) : (off += 64) {
         compress(&state, data[off..][0..64]);
     }
     var tail: [64]u8 = @splat(0);
@@ -77,7 +78,9 @@ pub fn hash(data: []const u8, out: *[32]u8) void {
         compress(&state, &tail);
         @memset(&tail, 0);
     }
-    std.mem.writeInt(u64, tail[56..64], @as(u64, data.len) * 8, .big);
+    std.mem.writeInt(u64, tail[56..64], @as(u64, data.len) *% 8, .big);
     compress(&state, &tail);
     for (0..8) |i| std.mem.writeInt(u32, out[i * 4 ..][0..4], state[i], .big);
+    std.crypto.secureZero(u8, &tail);
+    std.crypto.secureZero(u32, &state);
 }
