@@ -1,0 +1,17 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/imx708.zig",
+    "src/dw9807.zig",
+    "src/af_controller.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/bus.zig",
+    "src/imx708.zig",
+    "src/dw9807.zig",
+    "src/af_controller.zig"
+  ],
+  "minimum_tests": 9
+}
