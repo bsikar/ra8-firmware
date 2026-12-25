@@ -855,3 +855,24 @@ test "damage then render_dirty leaves nothing dirty behind" {
     try std.testing.expectEqual(0, count);
     try std.testing.expectEqual(abi.Refresh.none, hint);
 }
+
+test "rectUnion handles extreme spans without i32 overflow" {
+    const a: abi.Rect = .{ .x = -1_500_000_000, .y = 0, .w = 10, .h = 10 };
+    const b: abi.Rect = .{ .x = 1_500_000_000, .y = 0, .w = 10, .h = 10 };
+    const u = abi.rectUnion(a, b);
+    try std.testing.expectEqual(@as(i32, -1_500_000_000), u.x);
+    try std.testing.expectEqual(std.math.maxInt(i32), u.w);
+}
+
+test "fw_widget_damage clamps out-of-range refresh hints" {
+    var ws = [_]abi.Widget{widgetOf(null, 0)};
+    ws[0].visible = true;
+    ws[0].dirty = true;
+    ws[0].refresh = 99;
+    var dmg: abi.Rect = undefined;
+    var hint: abi.Refresh = .none;
+    var count: u16 = 0;
+    try std.testing.expectEqual(abi.err.ok, abi.fw_widget_damage(&ws, 1, &dmg, &hint, &count));
+    try std.testing.expectEqual(abi.Refresh.quality, hint);
+    try std.testing.expectEqual(@as(u16, 1), count);
+}

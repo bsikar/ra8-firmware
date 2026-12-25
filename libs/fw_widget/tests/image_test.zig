@@ -101,3 +101,21 @@ test "a scaled bitmap keeps the fill_rect runs even when blit is bound" {
     try std.testing.expectEqual(@as(usize, 5), fills.items.len);
     try std.testing.expectEqual(@as(usize, 0), blits.items.len);
 }
+
+test "placeholder clamps large negative border width without panicking" {
+    var fill_calls: usize = 0;
+    const Hooks = struct {
+        fn fill(user: ?*anyopaque, _: i32, _: i32, _: i32, _: i32, _: u32) callconv(.c) void {
+            const count: *usize = @ptrCast(@alignCast(user.?));
+            count.* += 1;
+        }
+    };
+    const local_backend: image.types.Paint = .{
+        .user = &fill_calls,
+        .fill_rect = Hooks.fill,
+        .draw_text = null,
+        .text_size = null,
+    };
+    image.render(&local_backend, .{ .x = 0, .y = 0, .w = 20, .h = 20 }, null, .fit, .{ .border_width = -100_000 });
+    try std.testing.expectEqual(@as(usize, 1), fill_calls);
+}

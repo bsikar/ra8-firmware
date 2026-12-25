@@ -133,3 +133,24 @@ test "tap outside width and button event do not change selection" {
     try std.testing.expectEqual(@as(u8, 0), c.selected);
     try std.testing.expectEqual(@as(u32, 0), invalidations);
 }
+
+test "tap boundaries match rendered segment widths for non-divisible widths" {
+    reset();
+    const four_labels = [_][*:0]const u8{ "A", "B", "C", "D" };
+    var w = widget();
+    w.rect = .{ .x = 0, .y = 0, .w = 10, .h = 20 };
+    var c = control();
+    c.labels = &four_labels;
+    c.count = 4;
+    c.selected = 0;
+    try std.testing.expectEqual(abi.err.ok, abi.fw_widget_segmented_init(&w, &c));
+
+    // Segment widths for w=10, count=4 are 3, 3, 2, 2: [0..3), [3..6), [6..8), [8..10).
+    const expected = [_]u8{ 0, 0, 0, 1, 1, 1, 2, 2, 3, 3 };
+    for (expected, 0..) |want, x| {
+        c.selected = if (want == 0) 1 else 0;
+        const ev = abi.Event{ .kind = .touch, .reserved = 0, .button_id = 0, .x = @intCast(x), .y = 10 };
+        try std.testing.expect(w.vt.?.on_input.?(&w, &ev));
+        try std.testing.expectEqual(want, c.selected);
+    }
+}

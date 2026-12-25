@@ -106,7 +106,7 @@ pub fn packTile(
     while (row < h) : (row += 1) {
         var col: i32 = 0;
         while (col < w) : (col += 1) {
-            const i = (@as(u32, @bitCast(row)) * @as(u32, @bitCast(w))) + @as(u32, @bitCast(col));
+            const i = (@as(usize, @intCast(row)) * @as(usize, @intCast(w))) + @as(usize, @intCast(col));
             const level = quantiseAny(map, src[i], thresholdAt(origin_x +% col, origin_y +% row));
             const byte_index = i / dither.ppb;
             if ((i & 1) == 0) {

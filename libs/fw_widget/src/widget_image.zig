@@ -36,7 +36,8 @@ fn gray(pixel: u8) u32 {
 }
 
 fn paintPlaceholder(backend: *const types.Paint, rect: types.Rect, placeholder: Placeholder) void {
-    ops.fillBox(backend, rect, gray(placeholder.fill), gray(placeholder.border), @intCast(@min(placeholder.border_width, std.math.maxInt(i16))));
+    const border_w: i16 = @intCast(std.math.clamp(placeholder.border_width, 0, std.math.maxInt(i16)));
+    ops.fillBox(backend, rect, gray(placeholder.fill), gray(placeholder.border), border_w);
 }
 
 /// Paint a decoded bitmap with nearest-neighbour scaling, or a framed box when

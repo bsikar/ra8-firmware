@@ -16,6 +16,7 @@ pub const Decoder = struct {
     /// Return the next two-bit coverage value from a run-coded stream.
     pub fn next(self: *Decoder) u8 {
         if (self.remaining == 0) {
+            if (self.cursor >= self.bytes.len) return 0;
             const run = self.bytes[self.cursor];
             self.cursor += 1;
             self.current = run >> 6;

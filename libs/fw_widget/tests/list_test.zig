@@ -162,3 +162,11 @@ test "toggle-help rows flip the value and damage only the checkbox" {
     try std.testing.expectEqual(@as(u16, 41), routed_element_action);
     try std.testing.expectEqual(abi.Rect{ .x = 90, .y = 26, .w = 28, .h = 28 }, list.damage);
 }
+
+test "rowRect and hitRow handle extreme row indices and coordinates without overflow" {
+    const r = abi.Rect{ .x = 0, .y = 0, .w = 100, .h = 120 };
+    const far = abi.rowRect(r, 40_000, 65_535);
+    try std.testing.expectEqual(@as(i32, 0), far.h);
+    const wide = abi.Rect{ .x = 10, .y = std.math.maxInt(i32) - 5, .w = 100, .h = 100 };
+    try std.testing.expectEqual(@as(?u16, 0), abi.hitRow(wide, 20, 4, std.math.maxInt(i32)));
+}

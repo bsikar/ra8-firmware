@@ -30,7 +30,7 @@ const opaque_alpha: u32 = 0xFF00_0000;
 
 /// Packed 4 bpp row stride in bytes for `width` pixels.
 pub fn packedRowBytes(width: u32) u32 {
-    return (width + dither.dither.ppb - 1) / dither.dither.ppb;
+    return (width / dither.dither.ppb) + @intFromBool((width % dither.dither.ppb) != 0);
 }
 
 /// Rec.601 luminance (0..255) for a 0xRRGGBB / 0xAARRGGBB colour.
@@ -59,7 +59,9 @@ pub const EinkSurface = struct {
         background: u32,
         tone_map: ?*const tone.Map,
     ) Error!EinkSurface {
-        if (width == 0 or height == 0) return error.InvalidDimensions;
+        if (width == 0 or height == 0 or width > std.math.maxInt(i32) or height > std.math.maxInt(i32)) {
+            return error.InvalidDimensions;
+        }
         const min_stride = packedRowBytes(width);
         const actual_stride = if (stride_bytes == 0) min_stride else stride_bytes;
         if (actual_stride < min_stride) return error.InvalidStride;
@@ -201,9 +203,10 @@ pub const EinkSurface = struct {
         while (y < area.y + area.h) : (y += 1) {
             var x = area.x;
             while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(x - rect.x);
-                const sy: usize = @intCast(y - rect.y);
-                const idx = sy * src_stride + (sx / dither.dither.ppb);
+                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
+                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
+                const row_off = std.math.mul(usize, sy, src_stride) catch continue;
+                const idx = std.math.add(usize, row_off, sx / dither.dither.ppb) catch continue;
                 if (idx >= src_pixels.len) continue;
                 const packed_byte = src_pixels[idx];
                 const nibble: u4 = @truncate(if ((sx & 1) == 0) packed_byte >> dither.dither.nib_shift else packed_byte);
@@ -219,9 +222,12 @@ pub const EinkSurface = struct {
         while (y < area.y + area.h) : (y += 1) {
             var x = area.x;
             while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(x - rect.x);
-                const sy: usize = @intCast(y - rect.y);
-                const source = blit_formats.read(src_pixels, sy * stride + sx * format.bytes(), format) orelse continue;
+                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
+                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
+                const row_off = std.math.mul(usize, sy, stride) catch continue;
+                const col_off = std.math.mul(usize, sx, format.bytes()) catch continue;
+                const offset = std.math.add(usize, row_off, col_off) catch continue;
+                const source = blit_formats.read(src_pixels, offset, format) orelse continue;
                 self.blend(x, y, source & 0xFF_FFFF, @truncate(source >> 24));
             }
         }
@@ -290,6 +296,9 @@ pub const EinkSurface = struct {
         const rw: u32 = @intCast(rect.w);
         const rh: u32 = @intCast(rect.h);
         if (x0 +| rw > self.width or y0 +| rh > self.height) return false;
+        if (x0 > std.math.maxInt(u16) or rw > std.math.maxInt(u16) or (y0 + rh - 1) > std.math.maxInt(u16)) {
+            return false;
+        }
 
         const row_bytes = packedRowBytes(rw);
         const aligned_even = (x0 & 1) == 0 and (rw & 1) == 0;
@@ -457,4 +466,10 @@ test "flushPackedRows streams even-aligned spans zero-copy and pads odd spans cl
     try std.testing.expectEqualSlices(u8, &.{ 0x00, 0x0F }, odd_log.row0[0..odd_log.row0_len]);
 
     try std.testing.expect(!panel.flushPackedRows(.{ .x = 1, .y = 2, .w = 3, .h = 1 }, scratch[0..1], &odd_log, recordRow));
+}
+
+test "eink surface packedRowBytes and init guard extreme dimensions" {
+    try std.testing.expectEqual(@as(u32, 0x8000_0000), packedRowBytes(std.math.maxInt(u32)));
+    var buf: [4]u8 = @splat(0);
+    try std.testing.expectError(error.InvalidDimensions, EinkSurface.init(&buf, @as(u32, std.math.maxInt(i32)) + 1, 1, 0, 0, null));
 }

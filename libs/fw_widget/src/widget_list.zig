@@ -56,14 +56,19 @@ pub const List = extern struct {
 
 pub fn rowRect(r: Rect, h: i32, i: u16) Rect {
     if (h <= 0) return .{ .x = r.x, .y = r.y, .w = r.w, .h = 0 };
-    const y = r.y + @as(i32, i) * h;
-    return .{ .x = r.x, .y = y, .w = r.w, .h = @max(0, @min(y + h, r.y + @max(r.h, 0)) - y) };
+    const y_i64 = @as(i64, r.y) + @as(i64, i) * @as(i64, h);
+    const limit = @as(i64, r.y) + @as(i64, @max(r.h, 0));
+    const clamped_y: i32 = @intCast(std.math.clamp(y_i64, std.math.minInt(i32), std.math.maxInt(i32)));
+    const row_h_i64 = @max(@as(i64, 0), @min(y_i64 + @as(i64, h), limit) - y_i64);
+    return .{ .x = r.x, .y = clamped_y, .w = r.w, .h = @intCast(@min(row_h_i64, std.math.maxInt(i32))) };
 }
 pub fn hitRow(r: Rect, h: i32, count: usize, y: i32) ?u16 {
-    if (h <= 0 or r.w <= 0 or y < r.y or y >= r.y + r.h) return null;
-    const i: usize = @intCast(@divTrunc(y - r.y, h));
-    if (i >= count or i > std.math.maxInt(u16)) return null;
-    return @intCast(i);
+    if (h <= 0 or r.w <= 0 or r.h <= 0 or y < r.y) return null;
+    const rel = @as(i64, y) - @as(i64, r.y);
+    if (rel >= @as(i64, r.h)) return null;
+    const i_i64 = @divTrunc(rel, @as(i64, h));
+    if (i_i64 < 0 or i_i64 >= @as(i64, @intCast(@min(count, @as(usize, std.math.maxInt(u16)) + 1)))) return null;
+    return @intCast(i_i64);
 }
 pub fn buttonRect(bounds: Rect, which: Element) Rect {
     const button_width = @divTrunc(bounds.w, 4);
@@ -75,7 +80,8 @@ pub fn toggleRect(bounds: Rect, pad: i16) Rect {
     return .{ .x = bounds.x + bounds.w - @as(i32, pad) - size, .y = bounds.y + @divTrunc(bounds.h - size, 2), .w = size, .h = size };
 }
 pub fn hitElement(bounds: Rect, row: Row, x: i32, y: i32) ?Element {
-    if (x < bounds.x or y < bounds.y or x >= bounds.x + bounds.w or y >= bounds.y + bounds.h) return null;
+    if (bounds.w <= 0 or bounds.h <= 0) return null;
+    if (x < bounds.x or y < bounds.y or @as(i64, x) >= @as(i64, bounds.x) + @as(i64, bounds.w) or @as(i64, y) >= @as(i64, bounds.y) + @as(i64, bounds.h)) return null;
     switch (row.variant) {
         .standard => return .row,
         .two_buttons => {
@@ -103,15 +109,16 @@ fn drawButtons(b: *const Paint, row: Row, bounds: Rect, list: *const List) void 
     const first = buttonRect(bounds, .button_1);
     const second = buttonRect(bounds, .button_2);
     for ([_]Rect{ first, second }, [_]?[*:0]const u8{ row.button_1_text, row.button_2_text }) |rect, text| {
-        fill(b, .{ .x = rect.x, .y = rect.y + 8, .w = rect.w - 6, .h = @max(0, rect.h - 16) }, list.trailing_fg);
-        fill(b, .{ .x = rect.x + 1, .y = rect.y + 9, .w = rect.w - 8, .h = @max(0, rect.h - 18) }, list.bg);
+        fill(b, .{ .x = rect.x, .y = rect.y + 8, .w = @max(0, rect.w - 6), .h = @max(0, rect.h - 16) }, list.trailing_fg);
+        fill(b, .{ .x = rect.x + 1, .y = rect.y + 9, .w = @max(0, rect.w - 8), .h = @max(0, rect.h - 18) }, list.bg);
         drawText(b, rect, text, list.trailing_fg, list.bg, 4, .center, list.text_face, list.text_weight, list.text_size);
     }
 }
 fn drawToggle(b: *const Paint, row: Row, bounds: Rect, list: *const List) void {
     const half = @divTrunc(bounds.h, 2);
-    const label_area = Rect{ .x = bounds.x, .y = bounds.y, .w = bounds.w - 52, .h = half };
-    const help_area = Rect{ .x = bounds.x, .y = bounds.y + half, .w = bounds.w - 52, .h = bounds.h - half };
+    const text_w = @max(0, bounds.w - 52);
+    const label_area = Rect{ .x = bounds.x, .y = bounds.y, .w = text_w, .h = half };
+    const help_area = Rect{ .x = bounds.x, .y = bounds.y + half, .w = text_w, .h = bounds.h - half };
     drawText(b, label_area, row.title, list.title_fg, list.bg, list.pad, .left, list.text_face, list.text_weight, list.text_size);
     drawText(b, help_area, row.help_text orelse row.subtitle, list.subtitle_fg, list.bg, list.pad, .left, list.text_face, list.text_weight, list.text_size);
     const box = toggleRect(bounds, 12);

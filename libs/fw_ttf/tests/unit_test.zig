@@ -838,3 +838,48 @@ test "mono1 rasterizer MSB-first (fw_gfx) and LSB-first packing with donut hole"
     try std.testing.expectEqual(@as(u8, 0b0000_0111), lsb[0]);
     try std.testing.expectEqual(@as(u8, 0b0000_0111), lsb[1]);
 }
+
+test "sfnt unbounded TTC header helpers handle single SFNT and multi-font TTC" {
+    var sfnt_hdr: [12]u8 = @splat(0);
+    std.mem.writeInt(u32, sfnt_hdr[0..4], 0x00010000, .big);
+    try std.testing.expectEqual(@as(u32, 1), ttf.sfnt.getNumberOfFontsHeader(&sfnt_hdr));
+    try std.testing.expectEqual(@as(u32, 0), try ttf.sfnt.getFontOffsetForIndexUnbounded(&sfnt_hdr, 0));
+    try std.testing.expectError(error.InvalidHeader, ttf.sfnt.getFontOffsetForIndexUnbounded(&sfnt_hdr, 1));
+
+    var ttc_hdr: [20]u8 = @splat(0);
+    @memcpy(ttc_hdr[0..4], "ttcf");
+    std.mem.writeInt(u32, ttc_hdr[4..8], 0x00010000, .big);
+    std.mem.writeInt(u32, ttc_hdr[8..12], 2, .big);
+    std.mem.writeInt(u32, ttc_hdr[12..16], 20, .big);
+    std.mem.writeInt(u32, ttc_hdr[16..20], 512, .big);
+    try std.testing.expectEqual(@as(u32, 2), ttf.sfnt.getNumberOfFontsHeader(ttc_hdr[0..12]));
+    try std.testing.expectEqual(@as(u32, 20), try ttf.sfnt.getFontOffsetForIndexUnbounded(&ttc_hdr, 0));
+    try std.testing.expectEqual(@as(u32, 512), try ttf.sfnt.getFontOffsetForIndexUnbounded(&ttc_hdr, 1));
+    try std.testing.expectError(error.InvalidHeader, ttf.sfnt.getFontOffsetForIndexUnbounded(&ttc_hdr, 2));
+}
+
+test "flatten and rasterize ignore non-finite coordinates and edges without panicking" {
+    var scratch_buf: [4096]u8 align(16) = undefined;
+    var scratch = ttf.Scratch.init(&scratch_buf);
+
+    const verts = [_]ttf.Vertex{
+        .{ .kind = .move_to, .x = 0.0, .y = 0.0 },
+        .{ .kind = .line_to, .x = 1000.0, .y = 1000.0 },
+        .{ .kind = .line_to, .x = 0.0, .y = 1000.0 },
+    };
+    const edges = try ttf.flatten.flattenVertices(&verts, 1e36, 1e36, 0.0, 0.0, 0.0, 0.0, 0.2, &scratch);
+    try std.testing.expectEqual(@as(usize, 0), edges.len);
+
+    var bad_edges = [_]ttf.Edge{
+        .{ .x0 = std.math.nan(f32), .y0 = 0.0, .x1 = 2.0, .y1 = 4.0, .dir = 1 },
+        .{ .x0 = -std.math.inf(f32), .y0 = 0.0, .x1 = std.math.inf(f32), .y1 = 4.0, .dir = 1 },
+        .{ .x0 = 0.0, .y0 = -std.math.inf(f32), .x1 = 1.0, .y1 = 2.0, .dir = 1 },
+    };
+    var gray: [16]u8 = @splat(0xAA);
+    try ttf.raster.rasterizeGray8(&bad_edges, &gray, 4, 4, 4, &scratch);
+    for (gray) |px| try std.testing.expectEqual(@as(u8, 0), px);
+
+    var mono: [4]u8 = @splat(0xFF);
+    try ttf.raster.rasterizeMono1(&bad_edges, &mono, 4, 4, 1, .msb_first, &scratch);
+    for (mono) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}

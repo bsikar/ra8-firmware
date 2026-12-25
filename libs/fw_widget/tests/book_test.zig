@@ -497,3 +497,12 @@ test "the tapped card is the card drawn under the tap" {
     try std.testing.expect(w.vt.?.on_input.?(&w, &tap));
     try std.testing.expectEqual(1, grid.selected);
 }
+
+test "rowsFor and cellRect guard zero dimensions and large gaps" {
+    try std.testing.expectEqual(@as(u16, 0), abi.rowsFor(0, 0));
+    try std.testing.expectEqual(@as(u16, 0), abi.rowsFor(5, 0));
+    const zero_cell = abi.cellRect(.{ .x = 10, .y = 20, .w = 100, .h = 100 }, 0, 0, 0, 4);
+    try std.testing.expectEqual(@as(i32, 0), zero_cell.w);
+    const extreme = abi.cellRect(.{ .x = 0, .y = 0, .w = 100, .h = 100 }, 0, 65535, 1, 32767);
+    try std.testing.expect(extreme.w <= 0);
+}

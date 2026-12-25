@@ -112,6 +112,43 @@ pub fn isValidSfntVersion(ver: u32) bool {
         ver == tag_otto;
 }
 
+/// Return how many fonts are declared in a 12-byte SFNT or `ttcf` header
+/// without requiring the full collection slice (for legacy length-free C APIs).
+pub fn getNumberOfFontsHeader(header: *const [12]u8) u32 {
+    const rd = Reader.init(header);
+    const magic = rd.u32At(0) catch return 0;
+    if (isValidSfntVersion(magic)) return 1;
+    if (magic == tag_ttcf) {
+        const version = rd.u32At(4) catch return 0;
+        if (version != 0x00010000 and version != 0x00020000) return 0;
+        return rd.u32At(8) catch 0;
+    }
+    return 0;
+}
+
+/// Return the byte offset of font `index` from a length-free pointer to an SFNT
+/// or `ttcf` header/offset table (validates `index < numFonts` before reading
+/// entry `12 + index * 4`).
+pub fn getFontOffsetForIndexUnbounded(data: [*]const u8, index: u32) Error!u32 {
+    const header = Reader.init(data[0..12]);
+    const magic = try header.u32At(0);
+    if (isValidSfntVersion(magic)) {
+        if (index != 0) return error.InvalidHeader;
+        return 0;
+    }
+    if (magic == tag_ttcf) {
+        const version = try header.u32At(4);
+        if (version != 0x00010000 and version != 0x00020000) return error.InvalidHeader;
+        const count = try header.u32At(8);
+        if (index >= count) return error.InvalidHeader;
+        const scaled = std.math.mul(usize, @as(usize, index), 4) catch return error.InvalidHeader;
+        const entry_off = std.math.add(usize, 12, scaled) catch return error.InvalidHeader;
+        const need = std.math.add(usize, entry_off, 4) catch return error.InvalidHeader;
+        return Reader.init(data[0..need]).u32At(entry_off);
+    }
+    return error.InvalidHeader;
+}
+
 /// Return how many fonts are contained in `data` (1 for single SFNT, `numFonts`
 /// for a TrueType Collection `ttcf`, or 0 for unrecognized/truncated input).
 pub fn getNumberOfFonts(data: []const u8) u32 {

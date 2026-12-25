@@ -493,3 +493,20 @@ test "ui_26 and ui_30 labels measure and draw at their own size" {
     try std.testing.expectEqual(@as(?u8, 10), Recorder.draws.items[0].size);
     try std.testing.expectEqual(@as(?u8, 10), Recorder.styled_size);
 }
+
+test "wrapped label treats invalid UTF-8 sequences as single-byte scalars matching fw_gfx" {
+    Recorder.reset();
+    Recorder.styled_w = 8;
+    Recorder.styled_h = 12;
+    var w = emptyWidget();
+    w.rect.w = 24;
+    // Two bare continuation bytes should wrap as two 8px scalars (16px total <= 24px -> 1 line),
+    // while three invalid bytes (24px) plus one ASCII byte (32px > 24px) wrap onto two lines.
+    var label = labelOn(&styled_backend, "\x80\x80\xC0\xAF");
+    label.pad = 0;
+    label.wrap = .word;
+    try renderBound(&w, &label);
+    try std.testing.expectEqual(@as(usize, 2), Recorder.draws.items.len);
+    try std.testing.expectEqualSlices(u8, "\x80\x80\xC0", Recorder.draws.items[0].copied[0..Recorder.draws.items[0].copied_len]);
+    try std.testing.expectEqualSlices(u8, "\xAF", Recorder.draws.items[1].copied[0..Recorder.draws.items[1].copied_len]);
+}

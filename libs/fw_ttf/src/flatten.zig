@@ -191,8 +191,7 @@ inline fn emitEdge(
     bx: f32,
     by: f32,
 ) Error!void {
-    if (!std.math.isFinite(ax) or !std.math.isFinite(ay) or
-        !std.math.isFinite(bx) or !std.math.isFinite(by)) return;
+    if (!std.math.isFinite(ax) or !std.math.isFinite(ay) or !std.math.isFinite(bx) or !std.math.isFinite(by)) return;
     if (ay == by) return;
     if (ay < by) {
         try edges.append(.{ .x0 = ax, .y0 = ay, .x1 = bx, .y1 = by, .dir = 1 });

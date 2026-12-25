@@ -109,7 +109,7 @@ pub fn turnPage(view: *ReflowView, px: i32, mid: i32) bool {
         view.page -= paging.step;
         return true;
     }
-    if (view.page + paging.step >= view.page_count) return false;
+    if (view.page_count == paging.empty or view.page >= view.page_count - paging.step) return false;
     view.page += paging.step;
     return true;
 }

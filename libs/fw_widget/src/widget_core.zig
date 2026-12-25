@@ -11,6 +11,7 @@
 //! against rather than reimplements, so the only geometry here is the damage
 //! union and the measure clamp.
 
+const std = @import("std");
 const fw_box = @import("fw_box_core");
 const fw_ui = @import("fw_ui_core");
 const types = @import("widget_abi_types.zig");
@@ -135,9 +136,11 @@ pub fn rectUnion(acc: Rect, r: Rect) Rect {
     if (rectEmpty(r)) return acc;
     const x0 = @min(acc.x, r.x);
     const y0 = @min(acc.y, r.y);
-    const x1 = @max(acc.x + acc.w, r.x + r.w);
-    const y1 = @max(acc.y + acc.h, r.y + r.h);
-    return .{ .x = x0, .y = y0, .w = x1 - x0, .h = y1 - y0 };
+    const x1 = @max(@as(i64, acc.x) + @as(i64, acc.w), @as(i64, r.x) + @as(i64, r.w));
+    const y1 = @max(@as(i64, acc.y) + @as(i64, acc.h), @as(i64, r.y) + @as(i64, r.h));
+    const w = std.math.clamp(x1 - @as(i64, x0), 0, std.math.maxInt(i32));
+    const h = std.math.clamp(y1 - @as(i64, y0), 0, std.math.maxInt(i32));
+    return .{ .x = x0, .y = y0, .w = @intCast(w), .h = @intCast(h) };
 }
 
 /// How many of `widgets` are visible. Sizes the box scratch a stack needs.
@@ -207,9 +210,9 @@ pub fn For(comptime Seams: type) type {
             out_root.* = Seams.boxAdd(out_tree, box.none, &container);
             if (out_root.* == box.none) return err.invalid_arg;
 
-            const inset = 2 * @as(i32, pad);
-            const avail_w = @max(frame.w - inset, 0);
-            const avail_h = @max(frame.h - inset, 0);
+            const inset: i64 = 2 * @as(i64, pad);
+            const avail_w: i32 = @intCast(std.math.clamp(@as(i64, frame.w) - inset, 0, std.math.maxInt(i32)));
+            const avail_h: i32 = @intCast(std.math.clamp(@as(i64, frame.h) - inset, 0, std.math.maxInt(i32)));
 
             for (widgets) |*wg| {
                 if (!wg.visible) continue;
@@ -357,8 +360,9 @@ pub export fn fw_widget_damage(
         if (wg.refresh > hint) hint = wg.refresh;
         dirty += 1;
     }
+    const clamped_hint = @min(hint, @backingInt(Refresh.quality));
     rect.* = acc;
-    hint_out.* = @fromBackingInt(@intCast(hint));
+    hint_out.* = @fromBackingInt(@intCast(clamped_hint));
     count_out.* = dirty;
     return err.ok;
 }

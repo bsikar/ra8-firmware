@@ -770,3 +770,40 @@ test "debug channel publishes 256 records and flags records beyond its cap" {
         try std.testing.expectEqual(@as(i32, @intCast(index)), record.rect.x);
     }
 }
+
+test "debug set_state rejects overlong string without corrupting prior state or leaking tail bytes" {
+    var w = std.mem.zeroes(abi.Widget);
+    try std.testing.expectEqual(
+        abi.err.ok,
+        debug.fw_widget_debug_register(@ptrCast(&w), "btn", "button", "idle"),
+    );
+    defer _ = debug.fw_widget_debug_unregister(@ptrCast(&w));
+
+    try std.testing.expectEqual(
+        abi.err.invalid_arg,
+        debug.fw_widget_debug_set_state(@ptrCast(&w), "this_state_string_is_way_too_long_for_buffer"),
+    );
+
+    var kids = [_]abi.Widget{std.mem.zeroes(abi.Widget)};
+    var local_scratch: [2]usize = @splat(0);
+    var p = abi.Panel{
+        .children = &kids,
+        .box_scratch = @ptrCast(&local_scratch),
+        .count = 0,
+        .box_cap = 2,
+        .gap = 0,
+        .pad = 0,
+        .axis = .col,
+        .reserved = 0,
+    };
+    try std.testing.expectEqual(abi.err.ok, abi.fw_widget_panel_init(&w, &p));
+    var dmg: abi.Rect = undefined;
+    var hint: abi.Refresh = .none;
+    var dirty: u16 = 0;
+    try std.testing.expectEqual(abi.err.ok, abi.fw_widget_panel_compose(&w, &.{ .x = 0, .y = 0, .w = 40, .h = 20 }, &dmg, &hint, &dirty));
+
+    const rec = debug.fw_widget_debug_tree.records[0];
+    try std.testing.expectEqualStrings("idle", std.mem.sliceTo(&rec.state, 0));
+    for (rec.name[4..]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+    for (rec.state[5..]) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}

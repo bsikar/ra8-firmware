@@ -103,9 +103,19 @@ fn onSegmentedInput(w: *Widget, event: *const Event) callconv(.c) bool {
     if (event.kind != .touch or control.count == 0 or control.selected >= control.count or w.rect.w <= 0) return false;
     if (control.labels == null) return false;
 
-    const relative = @as(i64, event.x) - w.rect.x;
-    if (relative < 0 or relative >= w.rect.w) return false;
-    const index: u8 = @intCast(@divTrunc(relative * control.count, w.rect.w));
+    const relative = @as(i64, event.x) - @as(i64, w.rect.x);
+    if (relative < 0 or relative >= @as(i64, w.rect.w)) return false;
+    var cursor: i64 = 0;
+    var index: u8 = control.count - 1;
+    for (0..control.count) |i| {
+        const candidate: u8 = @intCast(i);
+        const seg_w = segmentWidth(w.rect.w, control.count, candidate);
+        if (relative < cursor + seg_w) {
+            index = candidate;
+            break;
+        }
+        cursor += seg_w;
+    }
     if (index == control.selected) return true;
 
     control.selected = index;

@@ -1,5 +1,7 @@
 //! Allocation-free line breaking for label text.
 
+const std = @import("std");
+
 pub const Mode = enum(u8) { none = 0, word = 1, clip = 2 };
 
 pub const Line = struct {
@@ -70,10 +72,19 @@ fn clippedLine(bytes: []const u8, start: usize, max_width: u32, context: anytype
 
 pub fn scalarLength(bytes: []const u8, offset: usize) usize {
     const first = bytes[offset];
-    const wanted: usize = if (first < 0x80) 1 else if (first < 0xE0) 2 else if (first < 0xF0) 3 else 4;
+    if (first < 0x80) return 1;
+    const wanted: usize = if (first >= 0xC2 and first <= 0xDF)
+        2
+    else if (first >= 0xE0 and first <= 0xEF)
+        3
+    else if (first >= 0xF0 and first <= 0xF4)
+        4
+    else
+        return 1;
     if (offset + wanted > bytes.len) return 1;
     for (bytes[offset + 1 .. offset + wanted]) |continuation| {
         if (continuation & 0xC0 != 0x80) return 1;
     }
+    _ = std.unicode.utf8Decode(bytes[offset .. offset + wanted]) catch return 1;
     return wanted;
 }

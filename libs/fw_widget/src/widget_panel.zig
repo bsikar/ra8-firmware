@@ -154,7 +154,8 @@ fn layoutInto(panel: *const Panel, kids: []Widget, rect: *const Rect) u16 {
 /// it carries none.
 fn subtreeHint(w: *const Widget) Refresh {
     if (w.refresh == @backingInt(Refresh.none)) return .quality;
-    return @fromBackingInt(@intCast(w.refresh));
+    const clamped = @min(w.refresh, @backingInt(Refresh.quality));
+    return @fromBackingInt(@intCast(clamped));
 }
 
 /// Vtable render: lay the subtree out, mark every visible child dirty with

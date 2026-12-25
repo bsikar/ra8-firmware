@@ -26,11 +26,13 @@ const pixels_per_icon = width * width;
 const packed_per_icon = pixels_per_icon / 4;
 const atlas = @embedFile("icons_atlas.bin");
 const header_bytes: usize = 8;
+const icon_count: usize = 9;
 
 /// Return one 2-bit atlas sample; values range from transparent to full ink.
 pub fn sample(icon: Icon, x: usize, y: usize) u2 {
-    if (icon == .none or x >= width or y >= width) return 0;
-    const index: usize = @backingInt(icon) - 1;
+    const raw: usize = @backingInt(icon);
+    if (raw == 0 or raw > icon_count or x >= width or y >= width) return 0;
+    const index: usize = raw - 1;
     const pixel = y * width + x;
     const packed_byte = atlas[header_bytes + index * packed_per_icon + pixel / 4];
     const shift: u3 = @intCast(6 - (pixel % 4) * 2);

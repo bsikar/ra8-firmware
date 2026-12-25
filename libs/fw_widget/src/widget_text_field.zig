@@ -55,7 +55,8 @@ pub fn fw_widget_text_field_init(w: ?*Widget, field: ?*TextField) callconv(.c) u
 }
 
 fn text(field: *const TextField) [*:0]const u8 {
-    return @ptrCast(field.buffer.?);
+    const buffer = field.buffer orelse return "";
+    return @ptrCast(buffer);
 }
 
 fn render(w: *Widget) callconv(.c) void {
@@ -92,14 +93,14 @@ pub fn applyKey(widget: *Widget, action: KeyAction, glyph: u8) bool {
     const buffer = field.buffer orelse return false;
     switch (action) {
         .character, .space => {
-            if (field.len + 1 >= field.capacity) return false;
+            if (field.capacity == 0 or field.len >= field.capacity - 1) return false;
             if (action == .character and glyph == 0) return false;
             buffer[field.len] = if (action == .space) 32 else glyph;
             field.len += 1;
             buffer[field.len] = 0;
         },
         .backspace => {
-            if (field.len == 0) return false;
+            if (field.len == 0 or field.capacity == 0 or field.len > field.capacity) return false;
             field.len -= 1;
             buffer[field.len] = 0;
         },

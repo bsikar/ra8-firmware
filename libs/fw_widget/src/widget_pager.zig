@@ -106,7 +106,7 @@ fn render(w: *Widget) callconv(.c) void {
     if (!ops.hasText(backend)) return;
 
     const left_edge = @divTrunc(w.rect.w, geometry.divisions);
-    const right_edge = @divTrunc(w.rect.w * 2, geometry.divisions);
+    const right_edge: i32 = @intCast(@divTrunc(@as(i64, w.rect.w) * 2, geometry.divisions));
     const pages = pageCount(pager.item_count, pager.page_capacity);
     const page = clampPage(pager.page, pages);
     const prev_color = if (page == 0) pager.fg_disabled else pager.fg;
@@ -121,12 +121,14 @@ fn render(w: *Widget) callconv(.c) void {
 fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
     const pager: *Pager = @ptrCast(@alignCast(w.ctx orelse return false));
     if (event.kind != .touch) return false;
-    if (event.x < w.rect.x or event.x >= w.rect.x + w.rect.w or event.y < w.rect.y or event.y >= w.rect.y + w.rect.h) return false;
+    if (w.rect.w <= 0 or w.rect.h <= 0) return false;
+    if (event.x < w.rect.x or @as(i64, event.x) >= @as(i64, w.rect.x) + @as(i64, w.rect.w) or
+        event.y < w.rect.y or @as(i64, event.y) >= @as(i64, w.rect.y) + @as(i64, w.rect.h)) return false;
 
     const pages = pageCount(pager.item_count, pager.page_capacity);
     const current = clampPage(pager.page, pages);
-    const left_edge = w.rect.x + @divTrunc(w.rect.w, geometry.divisions);
-    const right_edge = w.rect.x + @divTrunc(w.rect.w * 2, geometry.divisions);
+    const left_edge = @as(i64, w.rect.x) + @divTrunc(@as(i64, w.rect.w), geometry.divisions);
+    const right_edge = @as(i64, w.rect.x) + @divTrunc(@as(i64, w.rect.w) * 2, geometry.divisions);
     var next = current;
     if (event.x < left_edge) {
         if (current > 0) next -= geometry.step;

@@ -104,7 +104,7 @@ pub fn drawSansWeight(
         for (glyph, 0..) |row_bits, row| {
             for (0..bitmap.geometry.width) |col| {
                 const on = row_bits & (@as(u8, 1) << @intCast(7 - col)) != 0;
-                put_pixel(user, x + @as(i32, @intCast(offset * bitmap.geometry.width + col)), y + @as(i32, @intCast(row)), if (on) fg else bg);
+                put_pixel(user, x +% @as(i32, @intCast(offset * bitmap.geometry.width + col)), y +% @as(i32, @intCast(row)), if (on) fg else bg);
             }
         }
     }
@@ -119,8 +119,8 @@ pub fn drawSansWeight(
                     if (on) {
                         put_pixel(
                             user,
-                            x + @as(i32, @intCast(offset * bitmap.geometry.width + col + 1)),
-                            y + @as(i32, @intCast(row)),
+                            x +% @as(i32, @intCast(offset * bitmap.geometry.width + col + 1)),
+                            y +% @as(i32, @intCast(row)),
                             fg,
                         );
                     }
@@ -797,4 +797,10 @@ test "native UI sans atlases measure and draw at 26 and 30 pixels" {
             try std.testing.expect(std.mem.indexOfNone(u8, &canvas, &.{255}) != null);
         }
     }
+}
+
+test "drawSansWeight does not overflow near INT32_MAX" {
+    var pixels = PixelRecorder{};
+    test_sut.drawSansWeight("AB", std.math.maxInt(i32) - 2, std.math.maxInt(i32) - 2, 0, 0xFFFFFF, .bold, &pixels, PixelRecorder.putPixel);
+    try std.testing.expect(pixels.ink_pixels > 0);
 }

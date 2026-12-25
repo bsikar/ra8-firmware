@@ -119,3 +119,10 @@ test "init rejects values outside the signed cell range" {
     var b = bar(7);
     try std.testing.expectEqual(abi.err.invalid_arg, abi.fw_widget_level_bar_init(&w, &b));
 }
+
+test "cellFilled clamps out-of-range i8 values without overflow or underflow" {
+    try std.testing.expect(abi.cellFilled(127, 0));
+    try std.testing.expect(!abi.cellFilled(127, 6));
+    try std.testing.expect(abi.cellFilled(std.math.minInt(i8), 12));
+    try std.testing.expect(!abi.cellFilled(std.math.minInt(i8), 6));
+}

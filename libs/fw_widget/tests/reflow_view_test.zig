@@ -528,3 +528,17 @@ test "a declined or absent figure handler falls through to the page turn" {
     try std.testing.expectEqual(1, figure_calls);
     try std.testing.expectEqual(3, view2.page);
 }
+
+test "turnPage does not overflow u16 at max page index" {
+    var view = abi.ReflowView{
+        .paint = null,
+        .ops = null,
+        .bg = 0,
+        .page = std.math.maxInt(u16),
+        .page_count = std.math.maxInt(u16),
+        .margin_x = 0,
+        .margin_y = 0,
+    };
+    try std.testing.expect(!abi.turnPage(&view, 200, 100));
+    try std.testing.expectEqual(std.math.maxInt(u16), view.page);
+}

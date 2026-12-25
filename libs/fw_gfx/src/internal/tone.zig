@@ -102,7 +102,13 @@ pub fn prepareMap(lut: *const Lut, out: *Map) void {
         }
         const lo: u32 = lut.level_gray8[n];
         const hi: u32 = lut.level_gray8[n + 1];
-        out.up_threshold[v] = upThreshold(v - lo, hi - lo);
+        if (hi <= lo or v <= lo) {
+            out.up_threshold[v] = 0;
+        } else if (v >= hi) {
+            out.up_threshold[v] = @intCast(tone.scale);
+        } else {
+            out.up_threshold[v] = upThreshold(v - lo, hi - lo);
+        }
     }
 }
 
@@ -245,4 +251,14 @@ test "every prepared sample stays inside the panel's level range" {
         const high = impl.quantise(&map, @intCast(v), 0);
         try std.testing.expect(high <= impl.tone.last_knot);
     }
+}
+
+test "prepareMap guards non-monotonic LUT intervals against divide-by-zero" {
+    var flat = impl.nominal;
+    flat.level_gray8[0] = 10;
+    flat.level_gray8[5] = flat.level_gray8[4];
+    var map: impl.Map = undefined;
+    impl.prepareMap(&flat, &map);
+    try std.testing.expectEqual(@as(u16, 0), map.up_threshold[0]);
+    try std.testing.expectEqual(@as(u16, 0), map.up_threshold[flat.level_gray8[4]]);
 }

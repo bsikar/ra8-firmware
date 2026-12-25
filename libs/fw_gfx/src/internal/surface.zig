@@ -69,13 +69,29 @@ pub const Rect = struct {
     pub fn intersect(a: Rect, b: Rect) Rect {
         const x0 = @max(a.x, b.x);
         const y0 = @max(a.y, b.y);
-        const x1 = @min(a.x +| a.w, b.x +| b.w);
-        const y1 = @min(a.y +| a.h, b.y +| b.h);
-        return .{ .x = x0, .y = y0, .w = @max(x1 - x0, 0), .h = @max(y1 - y0, 0) };
+        if (a.w <= 0 or a.h <= 0 or b.w <= 0 or b.h <= 0) {
+            return .{ .x = x0, .y = y0, .w = 0, .h = 0 };
+        }
+        const x1 = @min(@as(i64, a.x) + @as(i64, a.w), @as(i64, b.x) + @as(i64, b.w));
+        const y1 = @min(@as(i64, a.y) + @as(i64, a.h), @as(i64, b.y) + @as(i64, b.h));
+        const w_i64 = @max(x1 - @as(i64, x0), 0);
+        const h_i64 = @max(y1 - @as(i64, y0), 0);
+        if (w_i64 == 0 or h_i64 == 0) {
+            return .{ .x = x0, .y = y0, .w = 0, .h = 0 };
+        }
+        return .{
+            .x = x0,
+            .y = y0,
+            .w = @intCast(@min(w_i64, std.math.maxInt(i32))),
+            .h = @intCast(@min(h_i64, std.math.maxInt(i32))),
+        };
     }
 
     pub fn contains(self: Rect, x: i32, y: i32) bool {
-        return x >= self.x and y >= self.y and x < self.x +| self.w and y < self.y +| self.h;
+        if (self.w <= 0 or self.h <= 0) return false;
+        return x >= self.x and y >= self.y and
+            @as(i64, x) < @as(i64, self.x) + @as(i64, self.w) and
+            @as(i64, y) < @as(i64, self.y) + @as(i64, self.h);
     }
 };
 
@@ -154,7 +170,9 @@ pub const Surface = struct {
     clip_stack: ClipStack = .{},
 
     pub fn init(allocator: std.mem.Allocator, width: u32, height: u32, background: u32) !Surface {
-        if (width == 0 or height == 0) return error.InvalidDimensions;
+        if (width == 0 or height == 0 or width > std.math.maxInt(i32) or height > std.math.maxInt(i32)) {
+            return error.InvalidDimensions;
+        }
         const pixels = try allocator.alloc(u32, try std.math.mul(usize, width, height));
         @memset(pixels, opaque_alpha | (background & 0xFF_FFFF));
         return .{ .width = width, .height = height, .pixels = pixels };
@@ -286,6 +304,7 @@ pub const Surface = struct {
         if (alpha == 0xFF) return self.fill(rect, color);
         if (alpha == 0) return;
         const area = self.clip().intersect(rect);
+        if (area.w == 0 or area.h == 0) return;
         var y = area.y;
         while (y < area.y + area.h) : (y += 1) {
             const start = self.index(area.x, y);
@@ -307,9 +326,12 @@ pub const Surface = struct {
         while (y < area.y + area.h) : (y += 1) {
             var x = area.x;
             while (x < area.x + area.w) : (x += 1) {
-                const sx: usize = @intCast(x - rect.x);
-                const sy: usize = @intCast(y - rect.y);
-                const source = blit_formats.read(pixels, sy * stride + sx * format.bytes(), format) orelse continue;
+                const sx: usize = @intCast(@as(i64, x) - @as(i64, rect.x));
+                const sy: usize = @intCast(@as(i64, y) - @as(i64, rect.y));
+                const row_off = std.math.mul(usize, sy, stride) catch continue;
+                const col_off = std.math.mul(usize, sx, format.bytes()) catch continue;
+                const offset = std.math.add(usize, row_off, col_off) catch continue;
+                const source = blit_formats.read(pixels, offset, format) orelse continue;
                 const slot = &self.pixels[self.index(x, y)];
                 slot.* = over(slot.*, source & 0xFF_FFFF, @truncate(source >> 24));
             }
@@ -525,4 +547,24 @@ test "surface text ops measure and clip drawText calls cleanly" {
         }
     }
     try std.testing.expect(right_ink > 0);
+}
+
+test "rect intersect and contains handle extreme coordinates without overflow" {
+    const a: Rect = .{ .x = 1000, .y = 0, .w = 100, .h = 100 };
+    const b: Rect = .{ .x = std.math.minInt(i32), .y = 0, .w = 10, .h = 10 };
+    const empty = a.intersect(b);
+    try std.testing.expectEqual(@as(i32, 0), empty.w);
+    try std.testing.expectEqual(@as(i32, 0), empty.h);
+
+    const wide: Rect = .{ .x = 1000, .y = 0, .w = std.math.maxInt(i32), .h = 10 };
+    try std.testing.expect(wide.contains(std.math.maxInt(i32), 5));
+    try std.testing.expect(!wide.contains(999, 5));
+
+    try std.testing.expectEqual(@as(?u32, null), blit_formats.read(&.{ 1, 2, 3, 4 }, std.math.maxInt(usize), .argb8888));
+    try std.testing.expectError(error.InvalidDimensions, Surface.init(std.testing.allocator, @as(u32, std.math.maxInt(i32)) + 1, 1, white));
+
+    var s = try surface(4, 4);
+    defer s.deinit(std.testing.allocator);
+    s.fillAlpha(.{ .x = 1000, .y = 0, .w = 10, .h = 4 }, 0x000000, 128);
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), s.at(0, 0));
 }

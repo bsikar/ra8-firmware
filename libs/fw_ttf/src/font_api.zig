@@ -125,17 +125,14 @@ fn toFont(cf: *const CompactFont) ?ttf.Font {
 
 pub fn fw_ttf_get_number_of_fonts(data: ?[*]const u8) callconv(.c) i32 {
     const ptr = data orelse return 0;
-    // Only inspect up to 12 bytes for ttcf/sfnt magic without assuming total length.
-    return @intCast(ttf.getNumberOfFonts(ptr[0..12]));
+    const count = ttf.sfnt.getNumberOfFontsHeader(ptr[0..12]);
+    return std.math.cast(i32, count) orelse 0;
 }
 
 export fn fw_ttf_get_font_offset(data: ?[*]const u8, index: i32) callconv(.c) i32 {
     const ptr = data orelse return -1;
     if (index < 0) return -1;
-    const idx_plus = std.math.add(usize, @as(usize, @intCast(index)), 1) catch return -1;
-    const tbl_bytes = std.math.mul(usize, idx_plus, 4) catch return -1;
-    const need = std.math.add(usize, 12, tbl_bytes) catch return -1;
-    const off = ttf.getFontOffsetForIndex(ptr[0..need], @intCast(index)) catch return -1;
+    const off = ttf.sfnt.getFontOffsetForIndexUnbounded(ptr, @intCast(index)) catch return -1;
     return std.math.cast(i32, off) orelse -1;
 }
 

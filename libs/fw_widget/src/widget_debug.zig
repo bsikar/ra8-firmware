@@ -113,6 +113,7 @@ pub const ChildrenFn = *const fn (*SnapshotWidget) ?[]SnapshotWidget;
 /// Copy a bounded NUL-terminated string, rejecting values without room for a
 /// terminator. All input reads stop at the destination's fixed capacity.
 fn copyText(comptime size: usize, out: *[size]u8, text: [*:0]const u8) bool {
+    out.* = @splat(0);
     for (0..size) |index| {
         const byte = text[index];
         out[index] = byte;
@@ -170,7 +171,9 @@ pub fn fw_widget_debug_set_state(
     const instance = widget orelse return err.null_ptr;
     const value = state orelse return err.null_ptr;
     const index = find(instance) orelse return err.invalid_arg;
-    if (!copyText(limits.state_bytes, &registered[index].state, value)) return err.invalid_arg;
+    var next_state: [limits.state_bytes]u8 = @splat(0);
+    if (!copyText(limits.state_bytes, &next_state, value)) return err.invalid_arg;
+    registered[index].state = next_state;
     return err.ok;
 }
 

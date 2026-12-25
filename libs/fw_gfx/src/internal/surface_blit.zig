@@ -20,7 +20,8 @@ pub const Format = enum(u8) {
 /// The pixel at byte `offset` of `pixels` as argb8888, or null when it runs
 /// past the end. Multi-byte formats are little-endian, as stored in memory.
 pub fn read(pixels: []const u8, offset: usize, format: Format) ?u32 {
-    if (offset + format.bytes() > pixels.len) return null;
+    const bpp = format.bytes();
+    if (pixels.len < bpp or offset > pixels.len - bpp) return null;
     const p = pixels[offset..];
     return switch (format) {
         .gray8 => 0xFF00_0000 | @as(u32, p[0]) * 0x01_0101,

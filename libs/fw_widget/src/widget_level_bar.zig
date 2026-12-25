@@ -4,6 +4,7 @@
 //! Caller-owned, touch-adjustable 13-cell vertical level bar. The centre cell
 //! remains marked; positive values fill above it and negative values below.
 
+const std = @import("std");
 const types = @import("widget_abi_types.zig");
 const ops = @import("paint_ops.zig");
 
@@ -55,8 +56,9 @@ fn paintCellRect(rect: Rect, index: u8) Rect {
 
 /// Return whether one cell is filled by `value`.
 pub fn cellFilled(value: i8, index: u8) bool {
-    if (value > 0) return index < geometry.center and index >= geometry.center - @as(u8, @intCast(value));
-    if (value < 0) return index > geometry.center and index <= geometry.center + @as(u8, @intCast(-value));
+    const clamped = std.math.clamp(value, geometry.min_value, geometry.max_value);
+    if (clamped > 0) return index < geometry.center and index >= geometry.center - @as(u8, @intCast(clamped));
+    if (clamped < 0) return index > geometry.center and index <= geometry.center + @as(u8, @intCast(-@as(i16, clamped)));
     return false;
 }
 
@@ -77,7 +79,7 @@ pub fn changedDamage(rect: Rect, old: i8, new: i8) Rect {
 }
 
 fn valueAt(rect: Rect, y: i32) ?i8 {
-    if (rect.w <= 0 or rect.h <= 0 or y < rect.y or y >= rect.y + rect.h) return null;
+    if (rect.w <= 0 or rect.h <= 0 or y < rect.y or @as(i64, y) >= @as(i64, rect.y) + @as(i64, rect.h)) return null;
     for (0..geometry.cell_count) |raw| {
         const index: u8 = @intCast(raw);
         const cell = cellRect(rect, index);
@@ -104,7 +106,7 @@ fn render(w: *Widget) callconv(.c) void {
 }
 
 fn onInput(w: *Widget, event: *const Event) callconv(.c) bool {
-    if (event.kind != .touch or event.x < w.rect.x or event.x >= w.rect.x + w.rect.w) return false;
+    if (event.kind != .touch or event.x < w.rect.x or @as(i64, event.x) >= @as(i64, w.rect.x) + @as(i64, w.rect.w)) return false;
     const bar: *LevelBar = @ptrCast(@alignCast(w.ctx orelse return false));
     const next = valueAt(w.rect, event.y) orelse return false;
     const value = @max(geometry.min_value, @min(next, geometry.max_value));

@@ -10,6 +10,7 @@
 //! target. The tiling helpers are `pub` and pure, and drawing and hit-testing
 //! both go through `cellRect`, so a tap opens the card it looks like it opens.
 
+const std = @import("std");
 const fw_ui = @import("fw_ui_core");
 const types = @import("widget_abi_types.zig");
 const paint_abi = @import("widget_paint.zig");
@@ -104,6 +105,7 @@ pub fn contentRect(grid: Rect, pad: i16) Rect {
 /// Rows needed for `count` cards laid `cols` wide, rounded up so a partial
 /// final row still gets height.
 pub fn rowsFor(count: u16, cols: u16) u16 {
+    if (count == 0 or cols == 0) return 0;
     return @intCast((@as(u32, count) + cols - 1) / cols);
 }
 
@@ -111,16 +113,21 @@ pub fn rowsFor(count: u16, cols: u16) u16 {
 /// separated by `gap`. Drawing and hit-testing both derive from this, which is
 /// what keeps a card's tap target under the card.
 pub fn cellRect(content: Rect, idx: u16, cols: u16, rows: u16, gap: i16) Rect {
-    const g: i32 = gap;
-    const col: i32 = @intCast(idx % cols);
-    const row: i32 = @intCast(idx / cols);
-    const cell_w = @divTrunc(content.w - (g * (@as(i32, cols) - 1)), @as(i32, cols));
-    const cell_h = @divTrunc(content.h - (g * (@as(i32, rows) - 1)), @as(i32, rows));
+    if (cols == 0 or rows == 0) {
+        return .{ .x = content.x, .y = content.y, .w = 0, .h = 0 };
+    }
+    const g: i64 = gap;
+    const col: i64 = idx % cols;
+    const row: i64 = idx / cols;
+    const cell_w_i64 = @divTrunc(@as(i64, content.w) - (g * (@as(i64, cols) - 1)), @as(i64, cols));
+    const cell_h_i64 = @divTrunc(@as(i64, content.h) - (g * (@as(i64, rows) - 1)), @as(i64, rows));
+    const x_i64 = @as(i64, content.x) + (col * (cell_w_i64 + g));
+    const y_i64 = @as(i64, content.y) + (row * (cell_h_i64 + g));
     return .{
-        .x = content.x + (col * (cell_w + g)),
-        .y = content.y + (row * (cell_h + g)),
-        .w = cell_w,
-        .h = cell_h,
+        .x = @intCast(std.math.clamp(x_i64, std.math.minInt(i32), std.math.maxInt(i32))),
+        .y = @intCast(std.math.clamp(y_i64, std.math.minInt(i32), std.math.maxInt(i32))),
+        .w = @intCast(std.math.clamp(cell_w_i64, std.math.minInt(i32), std.math.maxInt(i32))),
+        .h = @intCast(std.math.clamp(cell_h_i64, std.math.minInt(i32), std.math.maxInt(i32))),
     };
 }
 

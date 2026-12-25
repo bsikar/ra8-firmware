@@ -581,3 +581,32 @@ test "keyboard keys update the focused fixed-buffer field and report bounded dam
     try std.testing.expect(field.submitted);
     try std.testing.expectEqual(@as(u32, 1), field_submits);
 }
+
+test "text field guards null buffer on render and u16 overflow on applyKey" {
+    var field = abi.text_field.TextField{
+        .paint = null,
+        .buffer = null,
+        .capacity = 0,
+        .len = std.math.maxInt(u16),
+        .placeholder = null,
+        .fg = 0,
+        .bg = 0,
+        .caret = 0,
+        .pad = 0,
+        .face = .sans,
+        .focused = true,
+    };
+    var w = abi.Widget{
+        .vt = abi.text_field.fw_widget_text_field_vtable(),
+        .ctx = &field,
+        .rect = .{ .x = 0, .y = 0, .w = 100, .h = 20 },
+        .fixed = 0,
+        .flex = 0,
+        .action_id = 0,
+        .refresh = 0,
+        .visible = true,
+        .dirty = false,
+    };
+    try std.testing.expect(!abi.text_field.applyKey(&w, .character, 'a'));
+    try std.testing.expect(!abi.text_field.applyKey(&w, .backspace, 0));
+}

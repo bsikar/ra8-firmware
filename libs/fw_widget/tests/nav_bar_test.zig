@@ -530,3 +530,10 @@ test "a widget with no context declines input and renders nothing" {
     abi.fw_widget_nav_bar_vtable().render.?(&w);
     try std.testing.expectEqual(0, Recorder.fills.items.len);
 }
+
+test "cellStart, cellRect, and hitCell guard zero count and large coordinates" {
+    try std.testing.expectEqual(@as(i32, 0), abi.cellStart(100, 0, 0));
+    try std.testing.expectEqual(@as(i32, 0), abi.cellRect(.{ .x = 5, .y = 0, .w = 100, .h = 20 }, 0, 0).w);
+    const huge = abi.Rect{ .x = 0, .y = 0, .w = 100_000, .h = 20 };
+    try std.testing.expectEqual(@as(?u16, 49_999), abi.hitCell(huge, 50_000, 99_999));
+}

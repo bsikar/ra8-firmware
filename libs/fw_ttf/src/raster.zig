@@ -58,7 +58,8 @@ pub fn rasterizeGray8(
     const needed_bytes = std.math.add(usize, std.math.mul(usize, h - 1, stride) catch return error.InvalidBitmap, w) catch return error.InvalidBitmap;
     if (out.len < needed_bytes) return error.InvalidBitmap;
 
-    if (edges.len == 0) {
+    const valid_edges = filterFiniteEdges(edges);
+    if (valid_edges.len == 0) {
         var row: usize = 0;
         while (row < h) : (row += 1) {
             @memset(out[row * stride .. row * stride + w], 0);
@@ -66,7 +67,7 @@ pub fn rasterizeGray8(
         return;
     }
 
-    sortEdgesByY0(edges);
+    sortEdgesByY0(valid_edges);
 
     const back_mark = scratch.saveBack();
     defer scratch.restoreBack(back_mark);
@@ -74,7 +75,7 @@ pub fn rasterizeGray8(
     const w_plus_1 = std.math.add(usize, w, 1) catch return error.InvalidBitmap;
     const scanline = try scratch.allocBack(f32, w);
     const scanline_fill = try scratch.allocBack(f32, w_plus_1);
-    const active = try scratch.allocBack(ActiveEdge, edges.len);
+    const active = try scratch.allocBack(ActiveEdge, valid_edges.len);
 
     var active_len: usize = 0;
     var next_edge: usize = 0;
@@ -96,13 +97,11 @@ pub fn rasterizeGray8(
         active_len = dst;
 
         // 2. Admit newly starting edges with `y0 < y_bot`.
-        while (next_edge < edges.len and edges[next_edge].y0 < y_bot) : (next_edge += 1) {
-            const e = edges[next_edge];
-            if (!std.math.isFinite(e.x0) or !std.math.isFinite(e.y0) or
-                !std.math.isFinite(e.x1) or !std.math.isFinite(e.y1)) continue;
+        while (next_edge < valid_edges.len and valid_edges[next_edge].y0 < y_bot) : (next_edge += 1) {
+            const e = valid_edges[next_edge];
             if (e.y1 <= y_top) continue;
             const dy = e.y1 - e.y0;
-            if (dy <= 0.0) continue;
+            if (dy <= 0.0 or !std.math.isFinite(dy)) continue;
             const dx_dy = (e.x1 - e.x0) / dy;
             if (!std.math.isFinite(dx_dy)) continue;
             active[active_len] = .{
@@ -135,13 +134,8 @@ pub fn rasterizeGray8(
         var sum: f32 = 0.0;
         for (0..w) |x| {
             sum += scanline_fill[x];
-            const raw = sum + scanline[x];
-            if (!std.math.isFinite(raw)) {
-                row_out[x] = 0;
-                continue;
-            }
-            const cov = @abs(raw);
-            const clamped = @min(cov, 1.0);
+            const cov = @abs(sum + scanline[x]);
+            const clamped = if (std.math.isFinite(cov)) @min(cov, 1.0) else 0.0;
             const q: i32 = @intFromFloat(clamped * 255.0 + 0.5);
             row_out[x] = @intCast(std.math.clamp(q, 0, 255));
         }
@@ -240,15 +234,16 @@ pub fn rasterizeMono1(
     while (row < h) : (row += 1) {
         @memset(out[row * stride_bytes .. row * stride_bytes + row_bytes], 0);
     }
-    if (edges.len == 0) return;
+    const valid_edges = filterFiniteEdges(edges);
+    if (valid_edges.len == 0) return;
 
-    sortEdgesByY0(edges);
+    sortEdgesByY0(valid_edges);
 
     const back_mark = scratch.saveBack();
     defer scratch.restoreBack(back_mark);
 
-    const active = try scratch.allocBack(ActiveEdge, edges.len);
-    const crossings = try scratch.allocBack(Crossing, edges.len);
+    const active = try scratch.allocBack(ActiveEdge, valid_edges.len);
+    const crossings = try scratch.allocBack(Crossing, valid_edges.len);
 
     var active_len: usize = 0;
     var next_edge: usize = 0;
@@ -266,13 +261,11 @@ pub fn rasterizeMono1(
         }
         active_len = dst;
 
-        while (next_edge < edges.len and edges[next_edge].y0 <= y_sample) : (next_edge += 1) {
-            const e = edges[next_edge];
-            if (!std.math.isFinite(e.x0) or !std.math.isFinite(e.y0) or
-                !std.math.isFinite(e.x1) or !std.math.isFinite(e.y1)) continue;
+        while (next_edge < valid_edges.len and valid_edges[next_edge].y0 <= y_sample) : (next_edge += 1) {
+            const e = valid_edges[next_edge];
             if (e.y1 <= y_sample) continue;
             const dy = e.y1 - e.y0;
-            if (dy <= 0.0) continue;
+            if (dy <= 0.0 or !std.math.isFinite(dy)) continue;
             const dx_dy = (e.x1 - e.x0) / dy;
             if (!std.math.isFinite(dx_dy)) continue;
             active[active_len] = .{
@@ -324,6 +317,17 @@ pub fn rasterizeMono1(
             }
         }
     }
+}
+
+fn filterFiniteEdges(edges: []Edge) []Edge {
+    var out_len: usize = 0;
+    for (edges) |e| {
+        if (!std.math.isFinite(e.x0) or !std.math.isFinite(e.y0) or !std.math.isFinite(e.x1) or !std.math.isFinite(e.y1)) continue;
+        if (e.y1 <= e.y0) continue;
+        edges[out_len] = e;
+        out_len += 1;
+    }
+    return edges[0..out_len];
 }
 
 fn edgeLess(_: void, a: Edge, b: Edge) bool {

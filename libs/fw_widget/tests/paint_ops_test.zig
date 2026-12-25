@@ -225,3 +225,21 @@ test "normalizeTextSize, hasText, hasMeasure, fillBox, and drawTextInRect share 
     ops.drawTextInRect(&styled_no_measure, .{ .x = 10, .y = 20, .w = 80, .h = 40 }, "ok", 4, .center, .serif, .bold, .default, 3, 4);
     try std.testing.expectEqualSlices(Call, &.{.{ .text_face = .{ 14, 24, 1, 3, 4 } }}, calls.items);
 }
+
+test "line fallback handles extreme endpoint span without i32 overflow" {
+    var last_w: i32 = 0;
+    const Hooks = struct {
+        fn fill(user: ?*anyopaque, _: i32, _: i32, w: i32, _: i32, _: u32) callconv(.c) void {
+            const out: *i32 = @ptrCast(@alignCast(user.?));
+            out.* = w;
+        }
+    };
+    const backend: ops.Paint = .{
+        .user = &last_w,
+        .fill_rect = Hooks.fill,
+        .draw_text = null,
+        .text_size = null,
+    };
+    ops.line(&backend, std.math.minInt(i32), 0, std.math.maxInt(i32), 0, 0);
+    try std.testing.expectEqual(std.math.maxInt(i32), last_w);
+}

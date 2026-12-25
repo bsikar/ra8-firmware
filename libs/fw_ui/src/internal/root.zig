@@ -96,6 +96,9 @@ pub fn navPush(nav: *Nav, screen: u16) NavFault!void {
 
 /// Pop the top screen and answer the one revealed beneath it.
 pub fn navPop(nav: *Nav) NavFault!u16 {
+    if (nav.depth == 0 or nav.depth > nav_max_depth) {
+        return NavFault.NotInitialised;
+    }
     if (nav.depth <= 1) {
         return NavFault.AtRoot;
     }
@@ -105,7 +108,7 @@ pub fn navPop(nav: *Nav) NavFault!u16 {
 
 /// Swap the top screen in place, leaving the depth alone.
 pub fn navReplace(nav: *Nav, screen: u16) NavFault!void {
-    if (nav.depth == 0) {
+    if (nav.depth == 0 or nav.depth > nav_max_depth) {
         return NavFault.NotInitialised;
     }
     nav.stack[nav.depth - 1] = screen;
@@ -113,7 +116,7 @@ pub fn navReplace(nav: *Nav, screen: u16) NavFault!void {
 
 /// Read the current top screen.
 pub fn navTop(nav: *const Nav) NavFault!u16 {
-    if (nav.depth == 0) {
+    if (nav.depth == 0 or nav.depth > nav_max_depth) {
         return NavFault.NotInitialised;
     }
     return nav.stack[nav.depth - 1];
@@ -358,6 +361,14 @@ test "nav: replace on an uninitialised stack refuses" {
 test "nav: top on an uninitialised stack refuses" {
     const nav = ui.Nav{ .stack = @splat(0), .depth = 0, .reserved = @splat(0) };
     try testing.expectError(error.NotInitialised, ui.navTop(&nav));
+}
+
+test "nav: out-of-range depth refuses without out-of-bounds indexing" {
+    var nav = ui.Nav{ .stack = @splat(0), .depth = ui.nav_max_depth + 1, .reserved = @splat(0) };
+    try testing.expectError(error.NotInitialised, ui.navPop(&nav));
+    try testing.expectError(error.NotInitialised, ui.navReplace(&nav, 7));
+    try testing.expectError(error.NotInitialised, ui.navTop(&nav));
+    try testing.expectEqual(@as(u8, ui.nav_max_depth + 1), nav.depth);
 }
 
 test "nav: a full drill-down unwinds in LIFO order" {

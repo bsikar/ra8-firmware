@@ -112,3 +112,12 @@ test "host backend renders nav icons into the strip golden" {
         try std.testing.expectEqualSlices(u8, @embedFile("golden/nav_bar_icons.ppm"), rendered);
     }
 }
+
+test "icon sample returns zero for out-of-range coordinates and raw enum values" {
+    try std.testing.expectEqual(@as(u2, 0), abi.icons.sample(.none, 0, 0));
+    try std.testing.expectEqual(@as(u2, 0), abi.icons.sample(.home, 16, 0));
+    try std.testing.expectEqual(@as(u2, 0), abi.icons.sample(.home, 0, 16));
+    var raw: u8 = 99;
+    const bogus_ptr: *const abi.icons.Icon = @ptrCast(&raw);
+    try std.testing.expectEqual(@as(u2, 0), abi.icons.sample(bogus_ptr.*, 0, 0));
+}

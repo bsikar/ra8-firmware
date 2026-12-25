@@ -122,12 +122,13 @@ fn renderWrapped(backend: *const Paint, rect: *const Rect, text: [*:0]const u8, 
         var add_vertical_ellipsis = label.wrap == .clip and index + 1 == visible and line.next < bytes.len and !line.ellipsis;
         const ellipsis_width = measureBytes(context, "\xe2\x80\xa6").width;
         if (add_vertical_ellipsis and width +| ellipsis_width > max_width) add_vertical_ellipsis = false;
-        const draw_width = width +| @as(u32, if (add_vertical_ellipsis) ellipsis_width else 0);
-        const x = switch (label.alignment) {
-            .left => rect.x + label.pad,
-            .center => rect.x + @divFloor(rect.w - @as(i32, @intCast(draw_width)), 2),
-            .right => rect.x + rect.w - label.pad - @as(i32, @intCast(draw_width)),
+        const draw_width: i64 = @as(i64, width) + @as(i64, if (add_vertical_ellipsis) ellipsis_width else 0);
+        const x_i64: i64 = switch (label.alignment) {
+            .left => @as(i64, rect.x) + @as(i64, label.pad),
+            .center => @as(i64, rect.x) + @divFloor(@as(i64, rect.w) - draw_width, 2),
+            .right => @as(i64, rect.x) + @as(i64, rect.w) - @as(i64, label.pad) - draw_width,
         };
+        const x: i32 = @intCast(std.math.clamp(x_i64, std.math.minInt(i32), std.math.maxInt(i32)));
         drawLine(context, bytes, line, x, y, &line_buffer);
         if (add_vertical_ellipsis) drawScalar(backend, label, size, x + @as(i32, @intCast(width)), y, "\xe2\x80\xa6");
         y += @intCast(line_height);
@@ -174,9 +175,17 @@ fn measureBytes(context: MeasureContext, bytes: []const u8) Extent {
 }
 
 fn drawLine(context: MeasureContext, bytes: []const u8, line: text_layout.Line, x: i32, y: i32, storage: *[513]u8) void {
-    var length = @min(line.end - line.start, storage.len - 1);
-    @memcpy(storage[0..length], bytes[line.start .. line.start + length]);
-    if (line.ellipsis and length + 3 < storage.len) {
+    const reserve: usize = if (line.ellipsis) 3 else 0;
+    const cap = storage.len - 1 - reserve;
+    const span_bytes = bytes[line.start..line.end];
+    var length: usize = 0;
+    while (length < span_bytes.len) {
+        const step = text_layout.scalarLength(span_bytes, length);
+        if (length + step > cap) break;
+        @memcpy(storage[length .. length + step], span_bytes[length .. length + step]);
+        length += step;
+    }
+    if (line.ellipsis) {
         @memcpy(storage[length .. length + 3], "\xe2\x80\xa6");
         length += 3;
     }

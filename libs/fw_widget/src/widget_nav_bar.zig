@@ -74,14 +74,22 @@ pub const NavBar = extern struct {
 /// remainder lands deterministically. `cellRect` draws from these boundaries
 /// and `hitCell` routes from them, which is what keeps the two in step on a
 /// width the cell count does not divide.
+fn cellStartWide(width: i32, idx: u32, count: u16) i32 {
+    if (count == geometry.no_cells) return 0;
+    return @intCast(@divTrunc(@as(i64, width) * @as(i64, idx), @as(i64, count)));
+}
+
 pub fn cellStart(width: i32, idx: u16, count: u16) i32 {
-    return @divTrunc(width * @as(i32, @intCast(idx)), @as(i32, @intCast(count)));
+    return cellStartWide(width, idx, count);
 }
 
 /// Cell `idx` of a `count`-cell strip laid inside `strip`.
 pub fn cellRect(strip: Rect, idx: u16, count: u16) Rect {
-    const x0 = cellStart(strip.w, idx, count);
-    const x1 = cellStart(strip.w, idx + 1, count);
+    if (count == geometry.no_cells) {
+        return .{ .x = strip.x, .y = strip.y, .w = 0, .h = strip.h };
+    }
+    const x0 = cellStartWide(strip.w, idx, count);
+    const x1 = cellStartWide(strip.w, @as(u32, idx) + 1, count);
     return .{ .x = strip.x + x0, .y = strip.y, .w = x1 - x0, .h = strip.h };
 }
 
@@ -96,11 +104,11 @@ pub fn cellRect(strip: Rect, idx: u16, count: u16) Rect {
 pub fn hitCell(strip: Rect, count: u16, px: i32) ?u16 {
     if (count == geometry.no_cells) return null;
     if (strip.w <= geometry.degenerate_width) return null;
-    if (px < strip.x or px >= strip.x + strip.w) return null;
+    const offset: i64 = @as(i64, px) - @as(i64, strip.x);
+    if (offset < 0 or offset >= @as(i64, strip.w)) return null;
 
-    const offset = px - strip.x;
-    var idx: u16 = @intCast(@divTrunc(offset * @as(i32, @intCast(count)), strip.w));
-    while (idx + 1 < count and cellStart(strip.w, idx + 1, count) <= offset) idx += 1;
+    var idx: u16 = @intCast(@divTrunc(offset * @as(i64, count), @as(i64, strip.w)));
+    while (@as(u32, idx) + 1 < count and @as(i64, cellStartWide(strip.w, @as(u32, idx) + 1, count)) <= offset) idx += 1;
     return idx;
 }
 

@@ -353,11 +353,16 @@ fn blitGray8Fast(src: [*]const u8, w: i32, dst_x: i32, dst_y: i32, box: impl.Box
 
 /// `internal_blit_gray8_slow`
 fn blitGray8Slow(src: [*]const u8, w: i32, h: i32, dx: i32, dy: i32) void {
+    const box = impl.blitWindow(dx, dy, w, h, clip()) orelse return;
     const src_w: usize = @intCast(w);
-    var y: i32 = 0;
-    while (y < h) : (y += 1) {
-        var x: i32 = 0;
-        while (x < w) : (x += 1) {
+    const y_start: i32 = @intCast(@as(i64, box.y0) - @as(i64, dy));
+    const y_end: i32 = @intCast(@as(i64, box.y1) - @as(i64, dy));
+    const x_start: i32 = @intCast(@as(i64, box.x0) - @as(i64, dx));
+    const x_end: i32 = @intCast(@as(i64, box.x1) - @as(i64, dx));
+    var y: i32 = y_start;
+    while (y < y_end) : (y += 1) {
+        var x: i32 = x_start;
+        while (x < x_end) : (x += 1) {
             const sample = src[(@as(usize, @intCast(y)) * src_w) + @as(usize, @intCast(x))];
             priv_gfx_text_plot(dx +% x, dy +% y, impl.grayToColor(sample));
         }
@@ -554,11 +559,11 @@ fn gray4Color(src: [*]const u8, src_w: i32, x: i32, y: i32) u32 {
 ///
 /// Every destination pixel goes through the clipped plotter, so a block
 /// straddling a clip edge writes only its visible pixels.
-fn gray4Block(bx: i32, by: i32, zoom: i32, color: u32) void {
+fn gray4Block(bx: i32, by: i32, bw: i32, bh: i32, color: u32) void {
     var dy: i32 = 0;
-    while (dy < zoom) : (dy += 1) {
+    while (dy < bh) : (dy += 1) {
         var dx: i32 = 0;
-        while (dx < zoom) : (dx += 1) {
+        while (dx < bw) : (dx += 1) {
             priv_gfx_text_plot(bx +% dx, by +% dy, color);
         }
     }
@@ -584,17 +589,28 @@ pub export fn fw_gfx_blit_gray4_zoom(
         return impl.err.invalid_arg;
     }
     const pixels = src.?;
+    const c = clip();
+    if (c.isEmpty()) return impl.err.ok;
 
     const window = impl.gray4Window(sx, sy, sw, sh, src_w, src_h);
+    const z: i64 = zoom;
     var py = window.y0;
     while (py < window.y1) : (py += 1) {
-        const by = dst_y +% ((py -% sy) *% zoom);
+        const by = @as(i64, dst_y) + (@as(i64, py) - @as(i64, sy)) * z;
+        const y0 = @max(by, @as(i64, c.y0));
+        const y1 = @min(by + z, @as(i64, c.y1));
+        if (y0 >= y1) continue;
         var px = window.x0;
         while (px < window.x1) : (px += 1) {
+            const bx = @as(i64, dst_x) + (@as(i64, px) - @as(i64, sx)) * z;
+            const x0 = @max(bx, @as(i64, c.x0));
+            const x1 = @min(bx + z, @as(i64, c.x1));
+            if (x0 >= x1) continue;
             gray4Block(
-                dst_x +% ((px -% sx) *% zoom),
-                by,
-                zoom,
+                @intCast(x0),
+                @intCast(y0),
+                @intCast(x1 - x0),
+                @intCast(y1 - y0),
                 gray4Color(pixels, src_w, px, py),
             );
         }
@@ -933,11 +949,16 @@ pub export fn fw_gfx_blit_gray8_dither_tone(
     const wu: usize = @intCast(w);
     const hu: usize = @intCast(h);
     _ = std.math.mul(usize, wu, hu) catch return impl.err.invalid_arg;
-    var row: i32 = 0;
-    while (row < h) : (row += 1) {
+    const box = impl.blitWindow(dst_x, dst_y, w, h, clip()) orelse return impl.err.ok;
+    const row_start: i32 = @intCast(@as(i64, box.y0) - @as(i64, dst_y));
+    const row_end: i32 = @intCast(@as(i64, box.y1) - @as(i64, dst_y));
+    const col_start: i32 = @intCast(@as(i64, box.x0) - @as(i64, dst_x));
+    const col_end: i32 = @intCast(@as(i64, box.x1) - @as(i64, dst_x));
+    var row: i32 = row_start;
+    while (row < row_end) : (row += 1) {
         const row_base = @as(usize, @intCast(row)) * wu;
-        var col: i32 = 0;
-        while (col < w) : (col += 1) {
+        var col: i32 = col_start;
+        while (col < col_end) : (col += 1) {
             const i = row_base + @as(usize, @intCast(col));
             const x = dst_x +% col;
             const y = dst_y +% row;

@@ -181,7 +181,8 @@ pub fn line(backend: *const Paint, x0: i32, y0: i32, x1: i32, y1: i32, color: u3
 }
 
 fn span(a: i32, b: i32) i32 {
-    return @intCast(@abs(@as(i64, b) - a) + 1);
+    const dist = @abs(@as(i64, b) - @as(i64, a));
+    return @intCast(@min(dist + 1, @as(u64, std.math.maxInt(i32))));
 }
 
 fn walk(backend: *const Paint, fill: anytype, x0: i32, y0: i32, x1: i32, y1: i32, color: u32) void {
