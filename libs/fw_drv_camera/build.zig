@@ -26,6 +26,8 @@ pub fn build(b: *std.Build) void {
         "src/isp.zig",
         "src/exposure.zig",
         "src/jpeg_encoder.zig",
+        "src/exif.zig",
+        "src/burst_pipeline.zig",
     };
     for (roots) |root| {
         const mod = b.createModule(.{

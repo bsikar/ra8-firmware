@@ -30,6 +30,13 @@ dedicated `IIC1_CAM`).
   (grayscale + YCbCr 4:2:0, standard SOI/APP0/DQT/SOF0/DHT/SOS/EOI markers,
   bounded output slice).
 
+- `src/exif.zig`: Zero-heap EXIF 2.32 / APP1 metadata writer, parser, and JPEG
+  injector (orientation, timestamp, exposure time, ISO, `DW9807` AF VCM code,
+  flash status, camera make/model).
+- `src/burst_pipeline.zig`: Unified `CameraCapturePipeline` composing `Imx708`,
+  `Dw9807`, `FlashDriver` (`TPS61052`), `AfController`, `AeController`, `isp`,
+  `jpeg_encoder`, and `exif` with guaranteed reverse-order rail shutdown on error.
+
 ## Build & Verify
 
 ```bash
