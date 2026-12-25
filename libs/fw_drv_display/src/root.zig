@@ -27,6 +27,8 @@ pub const diagnostics = @import("diagnostics.zig");
 pub const bitmap_font = @import("bitmap_font.zig");
 pub const transitions = @import("transitions.zig");
 pub const compositor = @import("compositor.zig");
+pub const thumb_grid = @import("thumb_grid.zig");
+pub const screensaver = @import("screensaver.zig");
 
 test {
     std.testing.refAllDecls(@This());

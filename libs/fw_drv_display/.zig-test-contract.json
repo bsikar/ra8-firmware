@@ -20,7 +20,9 @@
     "src/diagnostics.zig",
     "src/bitmap_font.zig",
     "src/transitions.zig",
-    "src/compositor.zig"
+    "src/compositor.zig",
+    "src/thumb_grid.zig",
+    "src/screensaver.zig"
   ],
-  "minimum_tests": 49
+  "minimum_tests": 52
 }
