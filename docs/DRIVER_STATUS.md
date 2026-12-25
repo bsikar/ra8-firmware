@@ -111,7 +111,7 @@ Where each column comes from:
 | `ra8_sdramc` | 3 | 19 | 5 | 21 |
 | `ra8_secure_exception` | 1 | 0 | 0 | 0 |
 | `ra8_smbus` | 2 | 15 | 3 | 1 |
-| `ra8_spi` | 13 | 26 | 15 | 2 |
+| `ra8_spi` | 13 | 32 | 15 | 2 |
 | `ra8_sram` | 5 | 31 | 7 | 2 |
 | `ra8_ssie` | 5 | 36 | 7 | 1 |
 | `ra8_standalone_boot_options` | 1 | 0 | 0 | 0 |
