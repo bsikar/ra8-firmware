@@ -415,9 +415,10 @@ pub fn collect(alloc: std.mem.Allocator, io: std.Io, root: []const u8) ![]Driver
 
     for (driver_srcs.items) |rel| {
         if (ownerOf(try normalizedStem(alloc, rel), ordered)) |own| {
-            const idx = root_idx_map.get(own).?;
-            try src_lists[idx].append(alloc, rel);
-            if (isPublicSurfaceSource(rel)) has_public[idx] = true;
+            if (root_idx_map.get(own)) |idx| {
+                try src_lists[idx].append(alloc, rel);
+                if (isPublicSurfaceSource(rel)) has_public[idx] = true;
+            }
         }
     }
 
@@ -578,17 +579,20 @@ pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const
     var map: std.StringHashMapUnmanaged(Driver) = .empty;
     for (drivers) |d| try map.put(alloc, d.name, d);
 
+    const d_foo = map.get("ra8_foo") orelse return 1;
+    const d_fooa = map.get("ra8_fooa") orelse return 1;
+    const d_bar = map.get("ra8_bar") orelse return 1;
     var failures: usize = 0;
     const checks = [_]bool{
-        map.count() == 3 and map.contains("ra8_foo") and map.contains("ra8_fooa") and map.contains("ra8_bar"),
+        map.count() == 3,
         !map.contains("ra8_foo_regs") and !map.contains("ra8_hal_common") and !map.contains("ra8_hal_root") and !map.contains("ra8_forwarders"),
-        map.get("ra8_fooa").?.sources.len == 1,
-        map.get("ra8_foo").?.sources.len == 3,
-        map.get("ra8_foo").?.api == 3,
-        map.get("ra8_bar").?.api == 1,
-        map.get("ra8_foo").?.tests.len == 1 and std.mem.eql(u8, map.get("ra8_foo").?.tests[0], "tests/src/test_something_else.zig"),
-        map.get("ra8_foo").?.apps.len == 1 and std.mem.eql(u8, map.get("ra8_foo").?.apps[0], "blinky"),
-        map.get("ra8_bar").?.tests.len == 0 and map.get("ra8_bar").?.apps.len == 0,
+        d_fooa.sources.len == 1,
+        d_foo.sources.len == 3,
+        d_foo.api == 3,
+        d_bar.api == 1,
+        d_foo.tests.len == 1 and std.mem.eql(u8, d_foo.tests[0], "tests/src/test_something_else.zig"),
+        d_foo.apps.len == 1 and std.mem.eql(u8, d_foo.apps[0], "blinky"),
+        d_bar.tests.len == 0 and d_bar.apps.len == 0,
         fs_util.isAsciiString(page),
         std.mem.indexOf(u8, page, "`ra8_foo`") != null and std.mem.indexOf(u8, page, "`ra8_fooa`") != null and std.mem.indexOf(u8, page, "`ra8_bar`") != null,
     };

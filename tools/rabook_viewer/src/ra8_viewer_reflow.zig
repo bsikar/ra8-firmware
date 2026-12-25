@@ -39,16 +39,16 @@ fn internalInflate(
     dst_cap: usize,
     out_len: ?*usize,
 ) callconv(.c) abi.ra8_err_t {
-    if (src == null or dst == null or out_len == null) {
-        return abi.k_ra8_err_null_ptr;
-    }
+    const src_raw = src orelse return abi.k_ra8_err_null_ptr;
+    const dst_raw = dst orelse return abi.k_ra8_err_null_ptr;
+    const out = out_len orelse return abi.k_ra8_err_null_ptr;
     var decomp: abi.tinfl_decompressor = std.mem.zeroes(abi.tinfl_decompressor);
     var in_n: usize = src_len;
     var out_n: usize = dst_cap;
-    const dst_ptr: [*]u8 = @ptrCast(dst.?);
+    const dst_ptr: [*]u8 = @ptrCast(dst_raw);
     const status = abi.fw_inflate_step(
         &decomp,
-        @ptrCast(src.?),
+        @ptrCast(src_raw),
         &in_n,
         dst_ptr,
         dst_ptr,
@@ -58,7 +58,7 @@ fn internalInflate(
     if (status != abi.TINFL_STATUS_DONE or in_n != src_len) {
         return abi.k_ra8_err_validation_failed;
     }
-    out_len.?.* = out_n;
+    out.* = out_n;
     return abi.k_ra8_ok;
 }
 
@@ -68,7 +68,7 @@ fn internalReadFileBytes(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
     if (total == 0 or total > @as(u64, reflow.file_cap)) {
         return abi.k_ra8_err_invalid_size;
     }
-    const file_buf: [*]u8 = @ptrCast(reflow.file_buf);
+    const file_buf = reflow.file_buf orelse return abi.k_ra8_err_null_ptr;
     var offset: u64 = 0;
     while (offset < total) {
         const remaining: u64 = total - offset;
@@ -76,7 +76,7 @@ fn internalReadFileBytes(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
         var got: usize = 0;
         const err = abi.priv_viewer_pread(&reader.source, offset, file_buf + @as(usize, @intCast(offset)), chunk, &got);
         if (err != abi.k_ra8_ok) return err;
-        if (got == 0) return abi.k_ra8_err_invalid_size;
+        if (got == 0 or got > chunk) return abi.k_ra8_err_invalid_size;
         offset += @intCast(got);
     }
     return abi.k_ra8_ok;
@@ -109,7 +109,7 @@ fn internalOpenRabook(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
     if (err != abi.k_ra8_ok) return err;
 
     const file_len: usize = @intCast(reader.source.size);
-    const file_buf: [*]const u8 = @ptrCast(reflow.file_buf);
+    const file_buf: [*]const u8 = reflow.file_buf orelse return abi.k_ra8_err_null_ptr;
     var base: ?*const anyopaque = null;
     var out_size: usize = 0;
 
@@ -138,6 +138,7 @@ fn internalOpenRabook(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
         out_size = file_len;
     }
     if (err != abi.k_ra8_ok) return err;
+    if (base == null) return abi.k_ra8_err_invalid_state;
 
     const hdr = abi.book_header(base);
     if (hdr.*.chapter_count == 0) {
@@ -166,6 +167,9 @@ fn internalAppendChapterPages(reader: *abi.ra8_viewer_reader_t, chapter: u32, lo
     if (local_pages == 0) return abi.k_ra8_err_validation_failed;
 
     const reflow = &reader.reflow;
+    const pages = reflow.pages orelse return abi.k_ra8_err_invalid_state;
+    const wpx = reader.tile_wpx orelse return abi.k_ra8_err_invalid_state;
+    const hpx = reader.tile_hpx orelse return abi.k_ra8_err_invalid_state;
     if (@as(u64, reflow.page_count) + @as(u64, local_pages) > @as(u64, reader.tile_cap)) {
         return abi.k_ra8_err_no_mem;
     }
@@ -173,9 +177,9 @@ fn internalAppendChapterPages(reader: *abi.ra8_viewer_reader_t, chapter: u32, lo
     while (local < local_pages) : (local += 1) {
         const idx = reflow.page_count;
         reflow.page_count += 1;
-        reflow.pages.?[idx] = .{ .chapter = chapter, .local_page = local };
-        reader.tile_wpx.?[idx] = abi.k_ra8_viewer_fb_width;
-        reader.tile_hpx.?[idx] = abi.k_ra8_viewer_fb_height;
+        pages[idx] = .{ .chapter = chapter, .local_page = local };
+        wpx[idx] = abi.k_ra8_viewer_fb_width;
+        hpx[idx] = abi.k_ra8_viewer_fb_height;
     }
     reader.tile_n = reflow.page_count;
     reflow.loaded_chapter = chapter;
@@ -227,7 +231,8 @@ fn internalRenderSurface(
     if (page >= reflow.page_count) {
         return abi.k_ra8_err_out_of_range;
     }
-    const target = reflow.pages.?[page];
+    const pages = reflow.pages orelse return abi.k_ra8_err_invalid_state;
+    const target = pages[page];
     var err: abi.ra8_err_t = abi.k_ra8_ok;
     if (reflow.loaded_chapter != target.chapter) {
         reflow.loaded_chapter = std.math.maxInt(u32);
@@ -254,13 +259,13 @@ fn internalRenderSurface(
 }
 
 pub fn priv_viewer_open_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) abi.ra8_err_t {
-    const reader = reader_ptr.?;
+    const reader = reader_ptr orelse return abi.k_ra8_err_null_ptr;
     const reflow = &reader.reflow;
-    if (reflow.epub != null) {
-        reflow.epub.?.in_use = 0;
+    if (reflow.epub) |epub| {
+        epub.in_use = 0;
     }
-    if (reflow.engine != null) {
-        reflow.engine.?.in_use = 0;
+    if (reflow.engine) |engine| {
+        engine.in_use = 0;
     }
     reflow.book_base = null;
     reflow.book_size = 0;
@@ -279,11 +284,13 @@ pub fn priv_viewer_open_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.
 pub fn priv_viewer_close_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t) callconv(.c) void {
     const reader = reader_ptr orelse return;
     const reflow = &reader.reflow;
-    if (reflow.engine != null and reflow.engine.?.in_use != 0) {
-        _ = abi.reflow_close(reflow.engine);
+    if (reflow.engine) |engine| {
+        if (engine.in_use != 0) _ = abi.reflow_close(engine);
     }
-    if (reflow.is_epub and reflow.epub != null and reflow.epub.?.in_use != 0) {
-        _ = abi.epub_close(reflow.epub);
+    if (reflow.is_epub) {
+        if (reflow.epub) |epub| {
+            if (epub.in_use != 0) _ = abi.epub_close(epub);
+        }
     }
     reflow.book_base = null;
     reflow.book_size = 0;
@@ -334,7 +341,7 @@ pub fn priv_viewer_reflow_metadata(
 }
 
 pub fn priv_viewer_render_reflow(reader_ptr: ?*abi.ra8_viewer_reader_t, page: u32) callconv(.c) abi.ra8_err_t {
-    const reader = reader_ptr.?;
+    const reader = reader_ptr orelse return abi.k_ra8_err_null_ptr;
     reader.rt565 = reader.fb;
     reader.rt_w = abi.k_ra8_viewer_fb_width;
     reader.rt_h = abi.k_ra8_viewer_fb_height;
@@ -355,9 +362,16 @@ pub fn priv_viewer_tile_reflow(
     width: ?*u32,
     height: ?*u32,
 ) callconv(.c) abi.ra8_err_t {
-    const reader = reader_ptr.?;
-    const render_width: u32 = reader.tile_wpx.?[index];
-    const render_height: u32 = reader.tile_hpx.?[index];
+    const reader = reader_ptr orelse return abi.k_ra8_err_null_ptr;
+    const out_w = width orelse return abi.k_ra8_err_null_ptr;
+    const out_h = height orelse return abi.k_ra8_err_null_ptr;
+    if (index >= reader.tile_n or index >= reader.reflow.page_count) {
+        return abi.k_ra8_err_out_of_range;
+    }
+    const wpx = reader.tile_wpx orelse return abi.k_ra8_err_invalid_state;
+    const hpx = reader.tile_hpx orelse return abi.k_ra8_err_invalid_state;
+    const render_width: u32 = wpx[index];
+    const render_height: u32 = hpx[index];
     const required: u64 = @as(u64, render_width) * @as(u64, render_height) * @sizeOf(u16);
     if (render_width == 0 or render_height == 0 or required > @as(u64, pixel_bytes) or
         render_width > std.math.maxInt(u16) or render_height > std.math.maxInt(u16))
@@ -381,8 +395,8 @@ pub fn priv_viewer_tile_reflow(
         err = restored;
     }
     if (err == abi.k_ra8_ok) {
-        width.?.* = render_width;
-        height.?.* = render_height;
+        out_w.* = render_width;
+        out_h.* = render_height;
     }
     return err;
 }

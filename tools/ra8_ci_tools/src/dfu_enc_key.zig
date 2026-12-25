@@ -110,16 +110,24 @@ pub fn verifyOtpRecord(record: []const u8, expected_pubkey65: ?[]const u8) !Veri
 pub fn renderIhex(alloc: std.mem.Allocator, data: []const u8, base_addr: u32) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(alloc);
-    const hi: u16 = @intCast((base_addr >> 16) & 0xFFFF);
-    const ela = [_]u8{ 2, 0, 0, 4, @intCast((hi >> 8) & 0xFF), @intCast(hi & 0xFF) };
-    try appendHexRecord(alloc, &out, &ela);
+    var cur_hi: u16 = @truncate(base_addr >> 16);
+    const init_ela = [_]u8{ 2, 0, 0, 4, @intCast((cur_hi >> 8) & 0xFF), @intCast(cur_hi & 0xFF) };
+    try appendHexRecord(alloc, &out, &init_ela);
 
-    const lo: u32 = base_addr & 0xFFFF;
     var off: usize = 0;
-    while (off < data.len) : (off += 16) {
-        const end = @min(off + 16, data.len);
-        const chunk = data[off..end];
-        const addr: u16 = @intCast(lo + off);
+    while (off < data.len) {
+        const off_u32 = std.math.cast(u32, off) orelse return error.AddressOverflow;
+        const abs_addr = std.math.add(u32, base_addr, off_u32) catch return error.AddressOverflow;
+        const hi: u16 = @truncate(abs_addr >> 16);
+        if (hi != cur_hi) {
+            cur_hi = hi;
+            const ela = [_]u8{ 2, 0, 0, 4, @intCast((cur_hi >> 8) & 0xFF), @intCast(cur_hi & 0xFF) };
+            try appendHexRecord(alloc, &out, &ela);
+        }
+        const addr: u16 = @truncate(abs_addr);
+        const until_boundary: usize = @as(usize, 0x10000) - @as(usize, addr);
+        const take: usize = @min(@min(data.len - off, @as(usize, 16)), until_boundary);
+        const chunk = data[off .. off + take];
         var buf: [20]u8 = undefined;
         buf[0] = @intCast(chunk.len);
         buf[1] = @intCast((addr >> 8) & 0xFF);
@@ -127,6 +135,7 @@ pub fn renderIhex(alloc: std.mem.Allocator, data: []const u8, base_addr: u32) ![
         buf[3] = 0;
         @memcpy(buf[4 .. 4 + chunk.len], chunk);
         try appendHexRecord(alloc, &out, buf[0 .. 4 + chunk.len]);
+        off += take;
     }
     try out.appendSlice(alloc, ":00000001FF\n");
     return out.toOwnedSlice(alloc);
@@ -224,11 +233,16 @@ fn extractKeyMaterial(alloc: std.mem.Allocator, io: std.Io, priv_pem: []const u8
     const res = try fs_util.runCmd(alloc, io, &.{ "openssl", "ec", "-in", priv_pem, "-text", "-noout" }, null);
     if (res.term != .exited or res.term.exited != 0) return error.OpenSslFailed;
     const priv_raw = try parseHexFieldBytes(alloc, res.stdout, "priv:");
+    defer std.crypto.secureZero(u8, priv_raw);
     const pub_raw = try parseHexFieldBytes(alloc, res.stdout, "pub:");
     if (pub_raw.len != pubkey_bytes or pub_raw[0] != 0x04) return error.InvalidPubkey;
     var scalar: [32]u8 = @splat(0);
-    if (priv_raw.len > privkey_bytes) return error.InvalidP256Scalar;
+    if (priv_raw.len == 0 or priv_raw.len > privkey_bytes) return error.InvalidP256Scalar;
     @memcpy(scalar[privkey_bytes - priv_raw.len ..], priv_raw);
+    if (!validateP256Scalar(&scalar)) {
+        std.crypto.secureZero(u8, &scalar);
+        return error.InvalidP256Scalar;
+    }
     var pubkey: [65]u8 = undefined;
     @memcpy(&pubkey, pub_raw);
     return .{ .scalar = scalar, .pubkey = pubkey };
@@ -259,12 +273,12 @@ pub fn run(
                 pub_bin = rest[i];
             }
         }
-        if (otp_bin == null) {
+        const otp_path = otp_bin orelse {
             try stderr.writeAll("dfu-enc-key verify-record: --otp-bin required\n");
             try stderr.flush();
             return 2;
-        }
-        const rec = try fs_util.readFileAlloc(alloc, io, otp_bin.?, 1024);
+        };
+        const rec = try fs_util.readFileAlloc(alloc, io, otp_path, 1024);
         const pub_opt: ?[]const u8 = if (pub_bin) |pb| try fs_util.readFileAlloc(alloc, io, pb, 1024) else null;
         const info = verifyOtpRecord(rec, pub_opt) catch |e| {
             try stderr.print("dfu-enc-key verify-record failed: {s}\n", .{@errorName(e)});
@@ -382,6 +396,15 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
         !std.mem.endsWith(u8, ihex, ":00000001FF\n"))
     {
         try stderr.writeAll("FAIL dfu-enc-key selftest: Intel HEX format mismatch\n");
+        try stderr.flush();
+        return 1;
+    }
+    const cross_hex = try renderIhex(alloc, &[_]u8{ 0xAA, 0xBB, 0xCC, 0xDD }, 0x0001_FFFE);
+    if (!std.mem.startsWith(u8, cross_hex, ":020000040001F9\n") or
+        std.mem.indexOf(u8, cross_hex, "\n:02FFFE00AABB") == null or
+        std.mem.indexOf(u8, cross_hex, "\n:020000040002F8\n:02000000CCDD") == null)
+    {
+        try stderr.writeAll("FAIL dfu-enc-key selftest: 64KiB boundary IHEX split mismatch\n");
         try stderr.flush();
         return 1;
     }

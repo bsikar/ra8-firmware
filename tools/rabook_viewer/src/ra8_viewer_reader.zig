@@ -124,17 +124,17 @@ pub fn priv_viewer_pread(
     const out_read = out_read_ptr orelse return abi.k_ra8_err_null_ptr;
     out_read.* = 0;
     const source: *const abi.fw_fmt_source_t = if (ctx) |p| @ptrCast(@alignCast(p)) else return abi.k_ra8_err_null_ptr;
-    if (source.read_at == null or (buffer == null and length != 0)) {
+    const read_at = source.read_at orelse return abi.k_ra8_err_null_ptr;
+    if (buffer == null and length != 0) {
         return abi.k_ra8_err_null_ptr;
     }
     if (offset >= source.size or length == 0) {
         return abi.k_ra8_ok;
     }
+    const buf = buffer orelse return abi.k_ra8_err_null_ptr;
     const available: u64 = source.size - offset;
     const requested: usize = if (@as(u64, length) > available) @intCast(available) else length;
     var completed: usize = 0;
-    const read_at = source.read_at.?;
-    const buf = buffer.?;
     while (completed < requested) {
         var pass: usize = 0;
         const err = read_at(
@@ -251,8 +251,9 @@ fn internalRequireJof(
     }
     if (err != abi.k_ra8_ok) return err;
 
-    const fb_h: u32 = abi.k_ra8_viewer_fb_height;
-    const tiles: u32 = (@as(u32, info.height) + fb_h - 1) / fb_h;
+    const fb_h: u64 = abi.k_ra8_viewer_fb_height;
+    const tiles_u64: u64 = (@as(u64, info.height) + fb_h - 1) / fb_h;
+    const tiles = std.math.cast(u32, tiles_u64) orelse return abi.k_ra8_err_invalid_size;
     out.dimensions_bytes = @as(usize, tiles) * 2 * @sizeOf(u32);
     out.cell_bytes = @intCast(band);
     out.scratch_bytes = if (info.codec == @as(u8, @intCast(abi.k_jof_codec_raw)))
@@ -393,8 +394,8 @@ fn internalInitBoundReader(
     reflow: abi.viewer_reflow_t,
 ) void {
     if (requirements.engine == abi.k_ra8_viewer_engine_reflow) {
-        reflow.epub.?.in_use = 0;
-        reflow.engine.?.in_use = 0;
+        if (reflow.epub) |epub| epub.in_use = 0;
+        if (reflow.engine) |engine| engine.in_use = 0;
     }
     reader.* = std.mem.zeroes(abi.ra8_viewer_reader_t);
     reader.host_file.fd = -1;
@@ -418,8 +419,13 @@ fn internalOpenSelected(reader: *abi.ra8_viewer_reader_t) abi.ra8_err_t {
     if (reader.engine == abi.k_ra8_viewer_engine_jof) {
         err = abi.priv_viewer_open_jof(reader);
         if (err == abi.k_ra8_ok) {
-            const fb_h: u32 = abi.k_ra8_viewer_fb_height;
-            reader.tile_n = (@as(u32, reader.jof.dctx.info.height) + fb_h - 1) / fb_h;
+            const fb_h: u64 = abi.k_ra8_viewer_fb_height;
+            const tiles_u64: u64 = (@as(u64, reader.jof.dctx.info.height) + fb_h - 1) / fb_h;
+            if (std.math.cast(u32, tiles_u64)) |tiles| {
+                reader.tile_n = tiles;
+            } else {
+                err = abi.k_ra8_err_invalid_size;
+            }
         }
         if (err == abi.k_ra8_ok and (reader.tile_n == 0 or reader.tile_n > reader.tile_cap)) {
             err = abi.k_ra8_err_invalid_size;
@@ -559,8 +565,10 @@ pub fn ra8_viewer_tile_size(
     const height = height_ptr orelse return abi.k_ra8_err_null_ptr;
     if (!reader.is_open) return abi.k_ra8_err_invalid_state;
     if (index >= reader.tile_n) return abi.k_ra8_err_out_of_range;
-    width.* = reader.tile_wpx.?[index];
-    height.* = reader.tile_hpx.?[index];
+    const wpx = reader.tile_wpx orelse return abi.k_ra8_err_invalid_state;
+    const hpx = reader.tile_hpx orelse return abi.k_ra8_err_invalid_state;
+    width.* = wpx[index];
+    height.* = hpx[index];
     return abi.k_ra8_ok;
 }
 
@@ -576,7 +584,8 @@ pub fn ra8_viewer_tile_requirements(
     const out_bytes = out_bytes_ptr orelse return abi.k_ra8_err_null_ptr;
     const out_alignment = out_alignment_ptr orelse return abi.k_ra8_err_null_ptr;
     if (err != abi.k_ra8_ok) return err;
-    out_bytes.* = @as(usize, width) * @as(usize, height) * @sizeOf(u16);
+    const pixels = std.math.mul(usize, @as(usize, width), @as(usize, height)) catch return abi.k_ra8_err_invalid_size;
+    out_bytes.* = std.math.mul(usize, pixels, @sizeOf(u16)) catch return abi.k_ra8_err_invalid_size;
     out_alignment.* = @alignOf(u16);
     return abi.k_ra8_ok;
 }

@@ -219,7 +219,8 @@ pub const Symbolizer = struct {
         const shnum: usize = std.mem.readInt(u16, b[48..50], .little);
         const shstrndx: usize = std.mem.readInt(u16, b[50..52], .little);
         if (shoff == 0 or shentsize < 40 or shnum == 0) return;
-        if (shoff + shentsize * shnum > b.len) return error.TruncatedElf;
+        const sh_bytes = std.math.mul(usize, shentsize, shnum) catch return error.TruncatedElf;
+        if (shoff > b.len or sh_bytes > b.len - shoff) return error.TruncatedElf;
 
         const shstr = readSecSlice32(b, shoff, shentsize, shnum, shstrndx) orelse &.{};
         var dwarf = std.debug.Dwarf{};
@@ -239,7 +240,7 @@ pub const Symbolizer = struct {
             const sh_link: usize = std.mem.readInt(u32, b[off + 24 ..][0..4], .little);
             const sh_entsize: usize = std.mem.readInt(u32, b[off + 36 ..][0..4], .little);
 
-            if (sh_type == std.elf.SHT_NOBITS or sec_off + sec_size > b.len) continue;
+            if (sh_type == std.elf.SHT_NOBITS or sec_off > b.len or sec_size > b.len - sec_off) continue;
             const sec_data = b[sec_off .. sec_off + sec_size];
             const sec_name = cStrAt(shstr, sh_name);
 
@@ -273,12 +274,13 @@ pub const Symbolizer = struct {
         if (b.len < 64) return error.TruncatedElf;
         const machine = std.mem.readInt(u16, b[18..20], .little);
         self.is_arm = (machine == @backingInt(std.elf.EM.ARM));
-        const shoff: usize = @intCast(std.mem.readInt(u64, b[40..48], .little));
+        const shoff = std.math.cast(usize, std.mem.readInt(u64, b[40..48], .little)) orelse return error.TruncatedElf;
         const shentsize: usize = std.mem.readInt(u16, b[58..60], .little);
         const shnum: usize = std.mem.readInt(u16, b[60..62], .little);
         const shstrndx: usize = std.mem.readInt(u16, b[62..64], .little);
         if (shoff == 0 or shentsize < 64 or shnum == 0) return;
-        if (shoff + shentsize * shnum > b.len) return error.TruncatedElf;
+        const sh_bytes = std.math.mul(usize, shentsize, shnum) catch return error.TruncatedElf;
+        if (shoff > b.len or sh_bytes > b.len - shoff) return error.TruncatedElf;
 
         const shstr = readSecSlice64(b, shoff, shentsize, shnum, shstrndx) orelse &.{};
         var dwarf = std.debug.Dwarf{};
@@ -293,12 +295,12 @@ pub const Symbolizer = struct {
             const off = shoff + idx * shentsize;
             const sh_name = std.mem.readInt(u32, b[off..][0..4], .little);
             const sh_type = std.mem.readInt(u32, b[off + 4 ..][0..4], .little);
-            const sec_off: usize = @intCast(std.mem.readInt(u64, b[off + 24 ..][0..8], .little));
-            const sec_size: usize = @intCast(std.mem.readInt(u64, b[off + 32 ..][0..8], .little));
+            const sec_off = std.math.cast(usize, std.mem.readInt(u64, b[off + 24 ..][0..8], .little)) orelse continue;
+            const sec_size = std.math.cast(usize, std.mem.readInt(u64, b[off + 32 ..][0..8], .little)) orelse continue;
             const sh_link: usize = std.mem.readInt(u32, b[off + 40 ..][0..4], .little);
-            const sh_entsize: usize = @intCast(std.mem.readInt(u64, b[off + 56 ..][0..8], .little));
+            const sh_entsize = std.math.cast(usize, std.mem.readInt(u64, b[off + 56 ..][0..8], .little)) orelse continue;
 
-            if (sh_type == std.elf.SHT_NOBITS or sec_off + sec_size > b.len) continue;
+            if (sh_type == std.elf.SHT_NOBITS or sec_off > b.len or sec_size > b.len - sec_off) continue;
             const sec_data = b[sec_off .. sec_off + sec_size];
             const sec_name = cStrAt(shstr, sh_name);
 
@@ -328,10 +330,11 @@ pub const Symbolizer = struct {
     }
 
     fn loadSymtab32(self: *Symbolizer, symtab: []const u8, entsize: usize, strtab: []const u8) !void {
+        if (entsize < 16) return;
         var list = std.ArrayList(ElfSymbol).empty;
         errdefer list.deinit(self.alloc);
         var off: usize = 0;
-        while (off + entsize <= symtab.len) : (off += entsize) {
+        while (symtab.len - off >= entsize) : (off += entsize) {
             const st_name = std.mem.readInt(u32, symtab[off..][0..4], .little);
             const raw_val: u64 = std.mem.readInt(u32, symtab[off + 4 ..][0..4], .little);
             const st_size: u64 = std.mem.readInt(u32, symtab[off + 8 ..][0..4], .little);
@@ -348,10 +351,11 @@ pub const Symbolizer = struct {
     }
 
     fn loadSymtab64(self: *Symbolizer, symtab: []const u8, entsize: usize, strtab: []const u8) !void {
+        if (entsize < 24) return;
         var list = std.ArrayList(ElfSymbol).empty;
         errdefer list.deinit(self.alloc);
         var off: usize = 0;
-        while (off + entsize <= symtab.len) : (off += entsize) {
+        while (symtab.len - off >= entsize) : (off += entsize) {
             const st_name = std.mem.readInt(u32, symtab[off..][0..4], .little);
             const st_info = symtab[off + 4];
             const raw_val = std.mem.readInt(u64, symtab[off + 8 ..][0..8], .little);
@@ -397,7 +401,7 @@ pub const Symbolizer = struct {
         var best: ?ElfSymbol = null;
         for (self.symbols) |sym| {
             if (sym.addr > addr) break;
-            if (sym.size > 0 and addr < sym.addr + sym.size) {
+            if (sym.size > 0 and addr - sym.addr < sym.size) {
                 return sym;
             }
             if (sym.size == 0 and addr - sym.addr < 0x1000) {
@@ -417,16 +421,16 @@ fn readSecSlice32(b: []const u8, shoff: usize, shentsize: usize, shnum: usize, i
     const off = shoff + idx * shentsize;
     const sec_off: usize = std.mem.readInt(u32, b[off + 16 ..][0..4], .little);
     const sec_size: usize = std.mem.readInt(u32, b[off + 20 ..][0..4], .little);
-    if (sec_off + sec_size > b.len) return null;
+    if (sec_off > b.len or sec_size > b.len - sec_off) return null;
     return b[sec_off .. sec_off + sec_size];
 }
 
 fn readSecSlice64(b: []const u8, shoff: usize, shentsize: usize, shnum: usize, idx: usize) ?[]const u8 {
     if (idx >= shnum) return null;
     const off = shoff + idx * shentsize;
-    const sec_off: usize = @intCast(std.mem.readInt(u64, b[off + 24 ..][0..8], .little));
-    const sec_size: usize = @intCast(std.mem.readInt(u64, b[off + 32 ..][0..8], .little));
-    if (sec_off + sec_size > b.len) return null;
+    const sec_off = std.math.cast(usize, std.mem.readInt(u64, b[off + 24 ..][0..8], .little)) orelse return null;
+    const sec_size = std.math.cast(usize, std.mem.readInt(u64, b[off + 32 ..][0..8], .little)) orelse return null;
+    if (sec_off > b.len or sec_size > b.len - sec_off) return null;
     return b[sec_off .. sec_off + sec_size];
 }
 
@@ -754,13 +758,30 @@ pub fn runSelftest(alloc: std.mem.Allocator) !usize {
     defer sym.deinit();
 
     const pc_loc = sym.resolve(alloc, decoded.pc);
-    if (pc_loc.symbol == null or !std.mem.eql(u8, pc_loc.symbol.?, "fault_trigger")) {
-        return error.SelftestFailed;
-    }
+    const pc_sym = pc_loc.symbol orelse return error.SelftestFailed;
+    if (!std.mem.eql(u8, pc_sym, "fault_trigger")) return error.SelftestFailed;
     const lr_loc = sym.resolve(alloc, decoded.lr);
-    if (lr_loc.symbol == null or !std.mem.eql(u8, lr_loc.symbol.?, "net_rx_loop")) {
+    const lr_sym = lr_loc.symbol orelse return error.SelftestFailed;
+    if (!std.mem.eql(u8, lr_sym, "net_rx_loop")) return error.SelftestFailed;
+
+    var bad64: [64]u8 = @splat(0);
+    @memcpy(bad64[0..4], "\x7fELF");
+    bad64[4] = 2;
+    bad64[5] = 1;
+    std.mem.writeInt(u64, bad64[40..48], std.math.maxInt(u64) - 8, .little);
+    std.mem.writeInt(u16, bad64[58..60], 64, .little);
+    std.mem.writeInt(u16, bad64[60..62], 2, .little);
+    if (Symbolizer.load(alloc, &bad64)) |ok_s| {
+        var tmp_s = ok_s;
+        tmp_s.deinit();
         return error.SelftestFailed;
+    } else |err| {
+        if (err != error.TruncatedElf) return error.SelftestFailed;
     }
+    var hi_syms = [_]ElfSymbol{.{ .addr = std.math.maxInt(u64) - 16, .size = 64, .name = "high_sym" }};
+    const hi_sym = Symbolizer{ .alloc = alloc, .elf_bytes = &.{}, .symbols = &hi_syms };
+    const found_hi = hi_sym.lookupSymtab(std.math.maxInt(u64) - 4) orelse return error.SelftestFailed;
+    if (!std.mem.eql(u8, found_hi.name, "high_sym")) return error.SelftestFailed;
     return 4;
 }
 

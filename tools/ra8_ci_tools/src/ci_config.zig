@@ -185,8 +185,11 @@ fn buildCaseJson(
     const app_name = std.fs.path.basename(app_dir);
     const elf_rel = try std.fmt.allocPrint(alloc, "{s}/build/{s}.elf", .{ case_id, app_name });
     const art_key = try artifactKeyForCase(alloc, case_id);
-    const ppc_halt = if (ovr_obj != null and ovr_obj.?.get("post_power_cycle_halt") != null)
-        jsonBool(ovr_obj.?.get("post_power_cycle_halt"), false)
+    const ppc_halt = if (ovr_obj) |ovr|
+        if (ovr.get("post_power_cycle_halt")) |val|
+            jsonBool(val, false)
+        else
+            confBool(&conf, "HIL_POST_POWER_CYCLE_HALT", false)
     else
         confBool(&conf, "HIL_POST_POWER_CYCLE_HALT", false);
 
@@ -205,14 +208,8 @@ fn buildCaseJson(
 
     if (std.mem.eql(u8, mode, "jlink_memprobe")) {
         const sym = conf.get("HIL_PROBE_SYMBOL") orelse return error.MissingHilSymbol;
-        const min_adv = if (ovr_obj != null and ovr_obj.?.get("min_advance") != null and ovr_obj.?.get("min_advance").? == .integer)
-            ovr_obj.?.get("min_advance").?.integer
-        else
-            confInt(&conf, "HIL_PROBE_MIN_ADVANCE", 5);
-        const secs = if (ovr_obj != null and ovr_obj.?.get("seconds") != null and ovr_obj.?.get("seconds").? == .integer)
-            ovr_obj.?.get("seconds").?.integer
-        else
-            confInt(&conf, "HIL_PROBE_SECONDS", 3);
+        const min_adv = ovrInt(ovr_obj, "min_advance") orelse confInt(&conf, "HIL_PROBE_MIN_ADVANCE", 5);
+        const secs = ovrInt(ovr_obj, "seconds") orelse confInt(&conf, "HIL_PROBE_SECONDS", 3);
         const fail_sym = conf.get("HIL_PROBE_FAILURE_SYMBOL") orelse "";
         try w.writer.writeAll(",\n      \"symbol\": ");
         try fs_util.writeJsonString(&w.writer, sym);
@@ -324,17 +321,27 @@ pub fn resolveBoardHil(
         const lanes_path = try std.fs.path.join(alloc, &.{ repo_root, "ci/hil-lanes.json" });
         const lanes_txt = try fs_util.readFileAlloc(alloc, io, lanes_path, 512 * 1024);
         const lparsed = try std.json.parseFromSlice(std.json.Value, alloc, lanes_txt, .{});
-        const lboard = lparsed.value.object.get("boards").?.object.get(board).?.object;
-        const lane_obj = lboard.get("lanes").?.object.get(active_lane) orelse return error.UnknownHilLane;
-        const app_roots = lane_obj.object.get("app_roots").?.array;
-        for (app_roots.items) |r| {
+        if (lparsed.value != .object) return error.InvalidHilLanes;
+        const boards_val = lparsed.value.object.get("boards") orelse return error.InvalidHilLanes;
+        if (boards_val != .object) return error.InvalidHilLanes;
+        const lboard_val = boards_val.object.get(board) orelse return error.UnknownHilBoard;
+        if (lboard_val != .object) return error.InvalidHilLanes;
+        const lanes_val = lboard_val.object.get("lanes") orelse return error.InvalidHilLanes;
+        if (lanes_val != .object) return error.InvalidHilLanes;
+        const lane_obj = lanes_val.object.get(active_lane) orelse return error.UnknownHilLane;
+        if (lane_obj != .object) return error.InvalidHilLanes;
+        const app_roots_val = lane_obj.object.get("app_roots") orelse return error.InvalidHilLanes;
+        if (app_roots_val != .array) return error.InvalidHilLanes;
+        for (app_roots_val.array.items) |r| {
             if (r == .string) try roots.append(alloc, r.string);
         }
     } else if (bobj.get("selectors")) |sel| {
         if (sel == .object) {
             if (sel.object.get("roots")) |rv| {
-                for (rv.array.items) |r| {
-                    if (r == .string) try roots.append(alloc, r.string);
+                if (rv == .array) {
+                    for (rv.array.items) |r| {
+                        if (r == .string) try roots.append(alloc, r.string);
+                    }
                 }
             }
             if (sel.object.get("exclude")) |exv| {
@@ -354,6 +361,7 @@ pub fn resolveBoardHil(
         for (files.items) |f| {
             if (!std.mem.eql(u8, std.fs.path.basename(f), "hil.conf")) continue;
             const dir_p = std.fs.path.dirname(f) orelse continue;
+            if (!std.mem.startsWith(u8, dir_p, repo_root)) continue;
             const rel_case = std.mem.trimStart(u8, dir_p[repo_root.len..], "/");
             if (exclude_map.contains(rel_case)) continue;
             try case_ids.append(alloc, try alloc.dupe(u8, rel_case));
@@ -388,6 +396,12 @@ fn dupeLower(alloc: std.mem.Allocator, s: []const u8) ![]u8 {
     return out;
 }
 
+fn ovrInt(ovr_obj: ?std.json.ObjectMap, key: []const u8) ?i64 {
+    const ovr = ovr_obj orelse return null;
+    const val = ovr.get(key) orelse return null;
+    return if (val == .integer) val.integer else null;
+}
+
 pub fn resolveEmulator(
     alloc: std.mem.Allocator,
     io: std.Io,
@@ -400,6 +414,7 @@ pub fn resolveEmulator(
     _ = repo_root;
     const cfg_text = try fs_util.readFileAlloc(alloc, io, config_path, 1024 * 1024);
     const parsed = try std.json.parseFromSlice(std.json.Value, alloc, cfg_text, .{});
+    if (parsed.value != .object) return error.InvalidCiConfigRoot;
     const emu_val = parsed.value.object.get("emulator") orelse return error.MissingEmulatorConfig;
     if (emu_val != .object) return error.InvalidEmulatorConfig;
     const emu = emu_val.object;
