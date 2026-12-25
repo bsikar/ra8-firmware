@@ -114,14 +114,12 @@ fn readHeader(base: [*]const u8) wire.BookHeader {
     return hdr;
 }
 
-/// Resolve a blob-relative byte offset to a pointer (book_at).
-fn bookAt(base: [*]const u8, off: u32) [*]const u8 {
-    return base + off;
-}
-
-/// Resolve a string-pool offset to a NUL-terminated UTF-8 string.
-fn bookString(base: [*]const u8, hdr: wire.BookHeader, off: u32) [*:0]const u8 {
-    return @ptrCast(bookAt(base, hdr.string_off + off));
+/// Resolve a string-pool offset to a NUL-terminated UTF-8 string within
+/// `[hdr.string_off, hdr.string_off + hdr.string_size)`.
+fn bookString(base: [*]const u8, hdr: wire.BookHeader, off: u32) ?[*:0]const u8 {
+    if (off >= hdr.string_size) return null;
+    const abs: usize = @as(usize, hdr.string_off) + @as(usize, off);
+    return @ptrCast(base + abs);
 }
 
 /// Read one DOM node entry via unaligned copy into a host-aligned local struct.
@@ -216,10 +214,12 @@ fn internalEmitAttrs(base: [*]const u8, hdr: wire.BookHeader, node: *const BookN
         const aidx = std.math.add(u32, node.first_attr, i) catch return false;
         if (aidx >= hdr.attr_count) return false;
         const a = readAttr(base, hdr, aidx);
+        const attr_name = bookString(base, hdr, a.name_off) orelse return false;
+        const attr_val = bookString(base, hdr, a.value_off) orelse return false;
         const ok = internalEmit(out, cap, pos, " ") and
-            internalEmitCstr(out, cap, pos, bookString(base, hdr, a.name_off)) and
+            internalEmitCstr(out, cap, pos, attr_name) and
             internalEmit(out, cap, pos, "=\"") and
-            internalEmitEscaped(out, cap, pos, bookString(base, hdr, a.value_off), true) and
+            internalEmitEscaped(out, cap, pos, attr_val, true) and
             internalEmit(out, cap, pos, "\"");
         if (!ok) {
             return false;
@@ -235,7 +235,7 @@ fn internalEmitAttrs(base: [*]const u8, hdr: wire.BookHeader, node: *const BookN
 /// descendants), then a child-list entry (so the first child is processed
 /// next by the outer loop in internalWalkToXhtml).
 fn internalOpenElement(base: [*]const u8, hdr: wire.BookHeader, node: *const BookNode, out: [*]u8, cap: usize, pos: *usize, sp: *u32) bool {
-    const name = bookString(base, hdr, node.name_off);
+    const name = bookString(base, hdr, node.name_off) orelse return false;
     if (!internalEmit(out, cap, pos, "<") or
         !internalEmitCstr(out, cap, pos, name) or
         !internalEmitAttrs(base, hdr, node, out, cap, pos))
@@ -269,15 +269,16 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
     s_xhtml_stack[sp] = .{ .is_close = false, .value = root };
     sp += 1;
 
-    const max_iter: u32 = (node_count *% k_book_xhtml_iter_x) +% k_book_xhtml_stack;
+    const max_iter: u32 = (node_count *| k_book_xhtml_iter_x) +| k_book_xhtml_stack;
     var guard: u32 = 0;
     while ((sp > 0) and ok and (guard < max_iter)) {
         guard += 1;
         sp -= 1;
         const e = s_xhtml_stack[sp];
         if (e.is_close) {
+            const close_name = bookString(base, hdr, e.value) orelse return false;
             ok = internalEmit(out, cap, pos, "</") and
-                internalEmitCstr(out, cap, pos, bookString(base, hdr, e.value)) and
+                internalEmitCstr(out, cap, pos, close_name) and
                 internalEmit(out, cap, pos, ">");
             continue;
         }
@@ -293,7 +294,8 @@ fn internalWalkToXhtml(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_
         s_xhtml_stack[sp] = .{ .is_close = false, .value = node.next_sibling };
         sp += 1;
         if (node.kind == k_book_node_text) {
-            ok = internalEmitEscaped(out, cap, pos, bookString(base, hdr, node.text_off), false);
+            const txt = bookString(base, hdr, node.text_off) orelse return false;
+            ok = internalEmitEscaped(out, cap, pos, txt, false);
         } else {
             ok = internalOpenElement(base, hdr, &node, out, cap, pos, &sp);
         }
@@ -378,7 +380,7 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
     s_text_stack[sp] = root;
     sp += 1;
 
-    const max_iter: u32 = (node_count *% k_book_xhtml_iter_x) +% k_book_xhtml_stack;
+    const max_iter: u32 = (node_count *| k_book_xhtml_iter_x) +| k_book_xhtml_stack;
     var guard: u32 = 0;
     while ((sp > 0) and ok and (guard < max_iter)) {
         guard += 1;
@@ -395,10 +397,12 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
         s_text_stack[sp] = node.next_sibling; // sibling chain after this subtree
         sp += 1;
         if (node.kind == k_book_node_text) {
-            ok = priv_book_emit_text(out, cap, pos, bookString(base, hdr, node.text_off), &at_break);
+            const txt = bookString(base, hdr, node.text_off) orelse return false;
+            ok = priv_book_emit_text(out, cap, pos, txt, &at_break);
             continue;
         }
-        if (priv_book_is_block(bookString(base, hdr, node.name_off))) {
+        const tag = bookString(base, hdr, node.name_off) orelse return false;
+        if (priv_book_is_block(tag)) {
             ok = priv_book_emit_break(out, cap, pos, &at_break);
         }
         if (ok and (sp < k_book_xhtml_stack)) {
@@ -414,41 +418,39 @@ fn internalWalkText(base: [*]const u8, hdr: wire.BookHeader, root: u32, node_cou
 /// Extract the plain text of one chapter: whitespace-collapsed runs with a
 /// single '\n' at each block boundary.
 pub fn book_chapter_text(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
-    if (base == null) return k_ra8_err_null_ptr; // text: null base
-    if (out == null) return k_ra8_err_null_ptr; // text: null out
-    if (out_len == null) return k_ra8_err_null_ptr; // text: null out_len
+    const b = base orelse return k_ra8_err_null_ptr;
+    const o = out orelse return k_ra8_err_null_ptr;
+    const ol = out_len orelse return k_ra8_err_null_ptr;
 
-    const b = base.?;
     const hdr = readHeader(b);
     if (chapter_idx >= hdr.chapter_count) {
         return k_ra8_err_invalid_arg;
     }
     const root = readChapter(b, hdr, chapter_idx).root_node;
     var pos: usize = 0;
-    if (!internalWalkText(b, hdr, root, hdr.node_count, out.?, cap, &pos)) {
+    if (!internalWalkText(b, hdr, root, hdr.node_count, o, cap, &pos)) {
         return k_ra8_err_invalid_size;
     }
-    out_len.?.* = pos;
+    ol.* = pos;
     return k_ra8_ok;
 }
 
 /// Serialize one chapter's DOM back to XHTML for the renderer.
 pub fn book_chapter_to_xhtml(base: ?[*]const u8, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) callconv(.c) ra8_err_t {
-    if (base == null) return k_ra8_err_null_ptr; // to_xhtml: null base
-    if (out == null) return k_ra8_err_null_ptr; // to_xhtml: null out
-    if (out_len == null) return k_ra8_err_null_ptr; // to_xhtml: null out_len
+    const b = base orelse return k_ra8_err_null_ptr;
+    const o = out orelse return k_ra8_err_null_ptr;
+    const ol = out_len orelse return k_ra8_err_null_ptr;
 
-    const b = base.?;
     const hdr = readHeader(b);
     if (chapter_idx >= hdr.chapter_count) {
         return k_ra8_err_invalid_arg;
     }
     const root = readChapter(b, hdr, chapter_idx).root_node;
     var pos: usize = 0;
-    if (!internalWalkToXhtml(b, hdr, root, hdr.node_count, out.?, cap, &pos)) {
+    if (!internalWalkToXhtml(b, hdr, root, hdr.node_count, o, cap, &pos)) {
         return k_ra8_err_invalid_size;
     }
-    out_len.?.* = pos;
+    ol.* = pos;
     return k_ra8_ok;
 }
 
@@ -818,4 +820,25 @@ test "unaligned base pointer and untrusted unaligned table offsets decode safely
     out_len = 0;
     try std.testing.expectEqual(k_ra8_ok, test_sut.book_chapter_text(&odd_off_blob, 0, &out, out.len, &out_len));
     try std.testing.expectEqualStrings("\nhi", out[0..out_len]);
+}
+
+test "out-of-range string pool offsets fail closed in both walkers" {
+    const blob = buildBlob(
+        &.{ "p", "hi" },
+        &.{
+            element(0, &.{}, 1, k_book_nil),
+            text(1, k_book_nil),
+        },
+        0,
+    );
+    var bad: [8192]u8 = undefined;
+    @memcpy(&bad, blob);
+    var hdr = readHeader(blob.ptr);
+    hdr.string_size = 1; // "hi" starts at offset 2 >= string_size
+    @memcpy(bad[0..100], std.mem.asBytes(&hdr));
+
+    var out: [64]u8 = undefined;
+    var out_len: usize = 0;
+    try std.testing.expectEqual(k_ra8_err_invalid_size, test_sut.book_chapter_text(&bad, 0, &out, out.len, &out_len));
+    try std.testing.expectEqual(k_ra8_err_invalid_size, test_sut.book_chapter_to_xhtml(&bad, 0, &out, out.len, &out_len));
 }

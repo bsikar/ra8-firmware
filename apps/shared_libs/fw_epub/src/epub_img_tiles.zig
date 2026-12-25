@@ -134,7 +134,11 @@ fn internal_find(binder: *const epub_tile_binder_t, image_id: u32) i32 {
 /// epub_tile_source_t; the read windows the entry's uncompressed bytes via
 /// epub_entry_pread.
 fn internal_entry_pread(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: usize, got: ?*usize) callconv(.c) ra8_err_t {
-    const src: *const epub_tile_source_t = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return k_ra8_err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(epub_tile_source_t))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const src: *const epub_tile_source_t = @ptrCast(@alignCast(raw));
     return epub_entry_pread(src.book, @ptrCast(&src.path), offset, buf, len, got);
 }
 
@@ -157,16 +161,22 @@ fn internal_measure_entry(book: *epub_book_t, path: [*:0]const u8, out_size: *u6
 /// or its stored stream that exceeds the cell/scratch budget maps to
 /// k_ra8_err_no_mem, preserving the binder's documented contract.
 fn internal_tile_decode(ctx: ?*anyopaque, key: ?*const ra8_tile_key_t, cell: ?[*]u8, cell_bytes: u32, out_w: ?*u16, out_h: ?*u16) callconv(.c) ra8_err_t {
-    const binder: *epub_tile_binder_t = @ptrCast(@alignCast(ctx.?));
-    const k = key.?;
+    const raw = ctx orelse return k_ra8_err_null_ptr;
+    const k = key orelse return k_ra8_err_null_ptr;
+    const ow = out_w orelse return k_ra8_err_null_ptr;
+    const oh = out_h orelse return k_ra8_err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(epub_tile_binder_t))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const binder: *epub_tile_binder_t = @ptrCast(@alignCast(raw));
     const si = internal_find(binder, k.image_id);
     if (si < 0) {
         return k_ra8_err_not_found; // get() rejects unregistered ids before the cache
     }
     const src = &binder.sources[@intCast(si)];
-    const pread: jof_pread_fn = if (src.book != null) internal_entry_pread else src.pread.?;
+    const pread: jof_pread_fn = if (src.book != null) internal_entry_pread else (src.pread orelse return k_ra8_err_invalid_arg);
     const pctx: ?*anyopaque = if (src.book != null) src else src.pread_ctx;
-    const err = jof_read_tile(pread, pctx, &src.info, k.tile_x, k.tile_y, binder.scratch, binder.scratch_cap, cell, cell_bytes, out_w.?, out_h.?);
+    const err = jof_read_tile(pread, pctx, &src.info, k.tile_x, k.tile_y, binder.scratch, binder.scratch_cap, cell, cell_bytes, ow, oh);
     if (err == k_ra8_err_invalid_size) {
         return k_ra8_err_no_mem; // tile exceeds the cell / scratch budget
     }
@@ -176,13 +186,12 @@ fn internal_tile_decode(ctx: ?*anyopaque, key: ?*const ra8_tile_key_t, cell: ?[*
 // Public API -- tile binder.
 
 pub export fn epub_tile_binder_init(binder: ?*epub_tile_binder_t, storage: ?*const fw_tile_cache_cfg_t, scratch: ?[*]u8, scratch_cap: u32) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (storage == null) return k_ra8_err_null_ptr;
-    const b = binder.?;
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const st = storage orelse return k_ra8_err_null_ptr;
     b.* = std.mem.zeroes(epub_tile_binder_t);
     b.scratch = scratch;
     b.scratch_cap = if (scratch != null) scratch_cap else 0;
-    var cfg = storage.?.*;
+    var cfg = st.*;
     cfg.decode = internal_tile_decode;
     cfg.decode_ctx = b;
     return fw_tile_cache_init(&b.cache, &cfg);
@@ -218,11 +227,10 @@ fn internal_fill_book_source(src: *epub_tile_source_t, book: *epub_book_t, path:
 }
 
 pub export fn epub_tile_binder_add(binder: ?*epub_tile_binder_t, book: ?*epub_book_t, path: ?[*:0]const u8, image_id: u32) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (book == null) return k_ra8_err_null_ptr;
-    if (path == null) return k_ra8_err_null_ptr;
-    const b = binder.?;
-    const plen = std.mem.len(path.?);
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const bk = book orelse return k_ra8_err_null_ptr;
+    const p = path orelse return k_ra8_err_null_ptr;
+    const plen = std.mem.len(p);
     if (plen == 0 or plen >= k_epub_max_path_len) {
         return k_ra8_err_invalid_arg;
     }
@@ -232,7 +240,7 @@ pub export fn epub_tile_binder_add(binder: ?*epub_tile_binder_t, book: ?*epub_bo
     }
     const src = &b.sources[b.source_count];
     src.* = std.mem.zeroes(epub_tile_source_t);
-    const err = internal_fill_book_source(src, book.?, path.?, plen, image_id);
+    const err = internal_fill_book_source(src, bk, p, plen, image_id);
     if (err != k_ra8_ok) {
         return err;
     }
@@ -241,20 +249,19 @@ pub export fn epub_tile_binder_add(binder: ?*epub_tile_binder_t, book: ?*epub_bo
 }
 
 pub export fn epub_tile_binder_add_ext(binder: ?*epub_tile_binder_t, pread: ?jof_pread_fn, pread_ctx: ?*anyopaque, total_size: u64, image_id: u32) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (pread == null) return k_ra8_err_null_ptr;
-    const b = binder.?;
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const pr = pread orelse return k_ra8_err_null_ptr;
     const slot_err = internal_check_slot(b, image_id);
     if (slot_err != k_ra8_ok) {
         return slot_err;
     }
     const src = &b.sources[b.source_count];
     src.* = std.mem.zeroes(epub_tile_source_t);
-    src.pread = pread;
+    src.pread = pr;
     src.pread_ctx = pread_ctx;
     src.total_size = total_size;
     src.image_id = image_id;
-    const err = jof_parse(pread.?, pread_ctx, total_size, &src.info);
+    const err = jof_parse(pr, pread_ctx, total_size, &src.info);
     if (err != k_ra8_ok) {
         src.* = std.mem.zeroes(epub_tile_source_t);
         return err;
@@ -264,20 +271,19 @@ pub export fn epub_tile_binder_add_ext(binder: ?*epub_tile_binder_t, pread: ?jof
 }
 
 pub export fn epub_tile_binder_info(binder: ?*const epub_tile_binder_t, image_id: u32, out_info: ?*jof_info_t) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (out_info == null) return k_ra8_err_null_ptr;
-    const si = internal_find(binder.?, image_id);
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const oi = out_info orelse return k_ra8_err_null_ptr;
+    const si = internal_find(b, image_id);
     if (si < 0) {
         return k_ra8_err_not_found;
     }
-    out_info.?.* = binder.?.sources[@intCast(si)].info;
+    oi.* = b.sources[@intCast(si)].info;
     return k_ra8_ok;
 }
 
 pub export fn epub_tile_binder_get(binder: ?*epub_tile_binder_t, image_id: u32, tile_x: u16, tile_y: u16, out_tile: ?*ra8_tile_t) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (out_tile == null) return k_ra8_err_null_ptr;
-    const b = binder.?;
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const ot = out_tile orelse return k_ra8_err_null_ptr;
     const si = internal_find(b, image_id);
     if (si < 0) {
         return k_ra8_err_not_found;
@@ -290,19 +296,18 @@ pub export fn epub_tile_binder_get(binder: ?*epub_tile_binder_t, image_id: u32, 
         return k_ra8_err_out_of_range;
     }
     const key = ra8_tile_key_t{ .image_id = image_id, .tile_x = tile_x, .tile_y = tile_y, .zoom = 0, .reserved = 0 };
-    return fw_tile_cache_get(&b.cache, &key, out_tile.?);
+    return fw_tile_cache_get(&b.cache, &key, ot);
 }
 
 pub export fn epub_tile_binder_put(binder: ?*epub_tile_binder_t, pixels: ?[*]const u8) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (pixels == null) return k_ra8_err_null_ptr;
-    return fw_tile_cache_put(&binder.?.cache, pixels);
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const px = pixels orelse return k_ra8_err_null_ptr;
+    return fw_tile_cache_put(&b.cache, px);
 }
 
 pub export fn epub_tile_binder_prefetch_pan(binder: ?*epub_tile_binder_t, image_id: u32, view: ?*const ra8_tile_rect_t, dir: ra8_tile_pan_dir_t, max_tiles: u16, out_warmed: ?*u16) callconv(.c) ra8_err_t {
-    if (binder == null) return k_ra8_err_null_ptr;
-    if (view == null) return k_ra8_err_null_ptr;
-    const b = binder.?;
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const v = view orelse return k_ra8_err_null_ptr;
     const si = internal_find(b, image_id);
     if (si < 0) {
         return k_ra8_err_not_found;
@@ -310,7 +315,7 @@ pub export fn epub_tile_binder_prefetch_pan(binder: ?*epub_tile_binder_t, image_
     const info = &b.sources[@intCast(si)].info;
     const req = ra8_tile_prefetch_req_t{
         .image_id = image_id,
-        .view = view.?.*,
+        .view = v.*,
         .tile_cols = info.tile_cols,
         .tile_rows = info.tile_rows,
         .zoom = 0,
@@ -333,27 +338,31 @@ fn internal_loader_args_ok(ld: *const epub_img_loader_t, href_len: u32) ra8_err_
 }
 
 pub export fn epub_reflow_img_load(ctx: ?*anyopaque, href: ?[*]const u8, href_len: u32, out_bytes: ?*?[*]const u8, out_len: ?*usize) callconv(.c) ra8_err_t {
-    if (ctx == null) return k_ra8_err_null_ptr;
-    if (href == null) return k_ra8_err_null_ptr;
-    if (out_bytes == null) return k_ra8_err_null_ptr;
-    if (out_len == null) return k_ra8_err_null_ptr;
-    out_len.?.* = 0;
-    const ld: *epub_img_loader_t = @ptrCast(@alignCast(ctx.?));
+    const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
+    const href_ptr = href orelse return k_ra8_err_null_ptr;
+    const out_bytes_ptr = out_bytes orelse return k_ra8_err_null_ptr;
+    const out_len_ptr = out_len orelse return k_ra8_err_null_ptr;
+    out_len_ptr.* = 0;
+    if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(epub_img_loader_t))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const ld: *epub_img_loader_t = @ptrCast(@alignCast(raw_ctx));
     const ok = internal_loader_args_ok(ld, href_len);
     if (ok != k_ra8_ok) {
         return ok;
     }
+    const book = ld.book orelse return k_ra8_err_invalid_arg;
     var path_buf: [k_epub_max_path_len]u8 = undefined;
-    @memcpy(path_buf[0..href_len], href.?[0..href_len]);
+    @memcpy(path_buf[0..href_len], href_ptr[0..href_len]);
     path_buf[href_len] = 0;
     const cpath: [*:0]const u8 = @ptrCast(&path_buf);
     var got: usize = 0;
-    const err = epub_get_resource(ld.book.?, cpath, ld.scratch, ld.scratch_cap, &got);
+    const err = epub_get_resource(book, cpath, ld.scratch, ld.scratch_cap, &got);
     if (err != k_ra8_ok) {
         return err;
     }
-    out_bytes.?.* = ld.scratch;
-    out_len.?.* = got;
+    out_bytes_ptr.* = ld.scratch;
+    out_len_ptr.* = got;
     return k_ra8_ok;
 }
 
@@ -525,8 +534,9 @@ test "external add_ext and the get/put/prefetch surface" {
     try testing.expectEqual(k_ra8_ok, epub_tile_binder_get(&binder, 42, 1, 1, &tile));
     try testing.expectEqual(@as(u16, 64), tile.width);
     try testing.expectEqual(@as(u16, 64), tile.height);
-    try testing.expectEqual(@as(u8, 0xA5), tile.pixels.?[0]);
-    try testing.expectEqual(k_ra8_ok, epub_tile_binder_put(&binder, tile.pixels.?));
+    const pixels = tile.pixels orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(u8, 0xA5), pixels[0]);
+    try testing.expectEqual(k_ra8_ok, epub_tile_binder_put(&binder, pixels));
 
     // Prefetch reports the stub's warmed count.
     try testing.expectEqual(k_ra8_ok, epub_tile_binder_prefetch_pan(&binder, 42, &ra8_tile_rect_t{ .tx0 = 0, .ty0 = 0, .tx1 = 1, .ty1 = 1 }, 2, 4, &warmed));
@@ -593,5 +603,25 @@ test "reflow img loader" {
     // Happy path: the stub resource payload lands in the caller scratch.
     try testing.expectEqual(k_ra8_ok, epub_reflow_img_load(&ld, "cover.png", 9, &out_bytes, &out_len));
     try testing.expectEqual(@as(usize, k_stub_payload.len), out_len);
-    try testing.expectEqualSlices(u8, &k_stub_payload, out_bytes.?[0..out_len]);
+    const loaded = out_bytes orelse return error.TestUnexpectedResult;
+    try testing.expectEqualSlices(u8, &k_stub_payload, loaded[0..out_len]);
+}
+
+test "tile binder and loader reject misaligned or null opaque ctx safely" {
+    var raw: [64]u8 align(16) = @splat(0);
+    const bad_ctx: *anyopaque = @ptrCast(&raw[1]);
+    var out_bytes: ?[*]const u8 = null;
+    var out_len: usize = 7;
+    try testing.expectEqual(k_ra8_err_invalid_arg, epub_reflow_img_load(bad_ctx, "a.png", 5, &out_bytes, &out_len));
+    try testing.expectEqual(@as(usize, 0), out_len);
+
+    var got: usize = 0;
+    try testing.expectEqual(k_ra8_err_null_ptr, internal_entry_pread(null, 0, &raw, 4, &got));
+    try testing.expectEqual(k_ra8_err_invalid_arg, internal_entry_pread(bad_ctx, 0, &raw, 4, &got));
+
+    const key = ra8_tile_key_t{ .image_id = 1, .tile_x = 0, .tile_y = 0, .zoom = 0, .reserved = 0 };
+    var w: u16 = 0;
+    var h: u16 = 0;
+    try testing.expectEqual(k_ra8_err_null_ptr, internal_tile_decode(null, &key, &raw, 4, &w, &h));
+    try testing.expectEqual(k_ra8_err_invalid_arg, internal_tile_decode(bad_ctx, &key, &raw, 4, &w, &h));
 }

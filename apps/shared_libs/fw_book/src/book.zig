@@ -150,14 +150,13 @@ fn internalMagicOk(hdr: *const wire.BookHeader) bool {
 /// revision, known feature bits, header extent, every table's bounds
 /// (64-bit-safe), known pixel depths, and the CRC-32 trailer.
 pub fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) ra8_err_t {
-    if (base == null) return k_ra8_err_null_ptr; // validate: null base
+    const raw_base: [*]const u8 = @ptrCast(base orelse return k_ra8_err_null_ptr);
 
     if (size < k_book_sizeof_header) {
         return k_ra8_err_invalid_size;
     }
 
     var hdr_copy: wire.BookHeader = undefined;
-    const raw_base: [*]const u8 = @ptrCast(base.?);
     @memcpy(std.mem.asBytes(&hdr_copy), raw_base[0..k_book_sizeof_header]);
     const hdr = &hdr_copy;
 
@@ -194,7 +193,7 @@ pub fn book_validate(base: ?*const anyopaque, size: usize) callconv(.c) ra8_err_
     // Every image descriptor must name a pixel depth this build can unpack;
     // an unknown depth is refused (fail-closed) rather than fed to the wrong
     // blit.
-    const bytes: [*]const u8 = @ptrCast(base.?);
+    const bytes = raw_base;
     if (!internalImagePixfmtsKnown(bytes, hdr.*)) {
         return k_ra8_err_invalid_arg;
     }
@@ -221,11 +220,10 @@ pub fn priv_book_container_header_fields(
     out_total: ?*u64,
     out_count: ?*u32,
 ) callconv(.c) ra8_err_t {
-    if (hdr_in == null) return k_ra8_err_null_ptr; // hdr fields: null hdr
-    if (out_chunk_bytes == null) return k_ra8_err_null_ptr; // hdr fields: null out
-    if (out_total == null) return k_ra8_err_null_ptr; // hdr fields: null out_total
-    if (out_count == null) return k_ra8_err_null_ptr; // hdr fields: null out_count
-    const hdr = hdr_in.?;
+    const hdr = hdr_in orelse return k_ra8_err_null_ptr;
+    const ocb = out_chunk_bytes orelse return k_ra8_err_null_ptr;
+    const ot = out_total orelse return k_ra8_err_null_ptr;
+    const oc = out_count orelse return k_ra8_err_null_ptr;
 
     const cmagic = [4]u8{ 'R', 'B', 'K', 'C' };
     var i: u32 = 0;
@@ -248,9 +246,9 @@ pub fn priv_book_container_header_fields(
         return k_ra8_err_invalid_arg;
     }
 
-    out_chunk_bytes.?.* = chunk_bytes;
-    out_total.?.* = total;
-    out_count.?.* = count;
+    ocb.* = chunk_bytes;
+    ot.* = total;
+    oc.* = count;
     return k_ra8_ok;
 }
 
@@ -300,7 +298,8 @@ fn internalContainerView(
 
     const entries: u64 = @as(u64, view.chunk_count) + 1;
     const table_bytes: u64 = entries * k_book_container_entry_len;
-    if (@as(u64, file_len) < @as(u64, k_book_container_header_len) + table_bytes) {
+    const min_file_len = std.math.add(u64, @as(u64, k_book_container_header_len), table_bytes) catch return k_ra8_err_invalid_size;
+    if (@as(u64, file_len) < min_file_len) {
         return k_ra8_err_invalid_size;
     }
     if (@as(u64, scratch_cap) < view.total) {
@@ -411,20 +410,20 @@ pub fn book_open(
     out_base: ?*?*const anyopaque,
     out_size: ?*usize,
 ) callconv(.c) ra8_err_t {
-    if (file == null) return k_ra8_err_null_ptr; // open: null file
-    if (inflate == null) return k_ra8_err_null_ptr; // open: null inflate
-    if (scratch == null) return k_ra8_err_null_ptr; // open: null scratch
-    if (out_base == null) return k_ra8_err_null_ptr; // open: null out_base
-    if (out_size == null) return k_ra8_err_null_ptr; // open: null out_size
+    const f = file orelse return k_ra8_err_null_ptr;
+    const inf = inflate orelse return k_ra8_err_null_ptr;
+    const s = scratch orelse return k_ra8_err_null_ptr;
+    const ob = out_base orelse return k_ra8_err_null_ptr;
+    const os = out_size orelse return k_ra8_err_null_ptr;
 
     return internalOpenBody(
-        @ptrCast(file.?),
+        @ptrCast(f),
         file_len,
-        inflate.?,
-        @ptrCast(scratch.?),
+        inf,
+        @ptrCast(s),
         scratch_cap,
-        out_base.?,
-        out_size.?,
+        ob,
+        os,
     );
 }
 
@@ -518,9 +517,9 @@ fn fakeInflate(
     dst_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16 {
+    const s: [*]const u8 = @ptrCast(src orelse return k_ra8_err_null_ptr);
+    const d: [*]u8 = @ptrCast(dst orelse return k_ra8_err_null_ptr);
     const n = @min(src_len, dst_cap);
-    const s: [*]const u8 = @ptrCast(src.?);
-    const d: [*]u8 = @ptrCast(dst.?);
     @memcpy(d[0..n], s[0..n]);
     out_len.* = n;
     return k_ra8_ok;
@@ -534,9 +533,9 @@ fn fakeInflateShort(
     dst_cap: usize,
     out_len: *usize,
 ) callconv(.c) u16 {
-    const n = @min(src_len, dst_cap) - 1;
-    const s: [*]const u8 = @ptrCast(src.?);
-    const d: [*]u8 = @ptrCast(dst.?);
+    const s: [*]const u8 = @ptrCast(src orelse return k_ra8_err_null_ptr);
+    const d: [*]u8 = @ptrCast(dst orelse return k_ra8_err_null_ptr);
+    const n = @min(src_len, dst_cap) -| 1;
     @memcpy(d[0..n], s[0..n]);
     out_len.* = n;
     return k_ra8_ok;
@@ -774,7 +773,8 @@ test "book_open round-trips a container into a validated blob" {
     var out_size: usize = 0;
     try std.testing.expectEqual(k_ra8_ok, test_sut.book_open(@ptrCast(&file), file_len, fakeInflate, &scratch, scratch.len, &out_base, &out_size));
     try std.testing.expectEqual(@as(usize, 256), out_size);
-    try std.testing.expectEqual(@intFromPtr(&scratch), @intFromPtr(out_base.?));
+    const base_ptr = out_base orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@intFromPtr(&scratch), @intFromPtr(base_ptr));
     try std.testing.expectEqualSlices(u8, &blob, scratch[0..out_size]);
 }
 

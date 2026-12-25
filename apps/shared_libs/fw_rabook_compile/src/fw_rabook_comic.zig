@@ -119,7 +119,8 @@ fn setMetadata(comic: *Comic, meta_opt: ?*const ComicMetadata) t.ra8_err_t {
     }
     var fields = [_]u32{ 0, 0, 0, 0 };
     for (values, 0..) |val, i| {
-        const result = internChecked(&comic.builder, val.?, &fields[i]);
+        const v = val orelse return t.k_ra8_err_invalid_size;
+        const result = internChecked(&comic.builder, v, &fields[i]);
         if (result != t.k_ra8_ok) return result;
     }
     return compile.fw_rabook_set_metadata(&comic.builder, fields[0], fields[1], fields[2], fields[3], 0);
@@ -174,28 +175,44 @@ pub fn fw_rabook_comic_add_page(
 ) callconv(.c) t.ra8_err_t {
     const comic = comic_opt orelse return t.k_ra8_err_null_ptr;
     if (!comic.active) return t.k_ra8_err_invalid_state;
-    if (page_id_opt == null or source_opt == null or source_size == 0) {
+    const page_id = page_id_opt orelse {
+        comic.active = false;
+        return t.k_ra8_err_invalid_arg;
+    };
+    const source = source_opt orelse {
+        comic.active = false;
+        return t.k_ra8_err_invalid_arg;
+    };
+    if (source_size == 0) {
         comic.active = false;
         return t.k_ra8_err_invalid_arg;
     }
-    if (!stringIsBounded(page_id_opt)) {
+    if (!stringIsBounded(page_id)) {
         comic.active = false;
         return t.k_ra8_err_invalid_size;
+    }
+    const normalized = comic.normalized orelse {
+        comic.active = false;
+        return t.k_ra8_err_invalid_state;
+    };
+    if (comic.page_count == std.math.maxInt(u32)) {
+        comic.active = false;
+        return t.k_ra8_err_no_mem;
     }
 
     var raster = t.RasterResult{};
     var result = raster_mod.fw_rabook_raster_encode(
-        source_opt.?,
+        source,
         source_size,
         comic.max_image_edge,
         comic.pixel_format,
         &comic.raster,
-        comic.normalized.?,
+        normalized,
         comic.normalized_cap,
         &raster,
     );
     var page_id_off: u32 = 0;
-    if (result == t.k_ra8_ok) result = internChecked(&comic.builder, page_id_opt.?, &page_id_off);
+    if (result == t.k_ra8_ok) result = internChecked(&comic.builder, page_id, &page_id_off);
     if (result == t.k_ra8_ok) result = storeImage(comic, page_id_off, &raster);
     if (result == t.k_ra8_ok) result = appendChapter(comic, page_id_off);
 
@@ -218,9 +235,9 @@ pub fn fw_rabook_comic_finish(
     const comic = comic_opt orelse return t.k_ra8_err_null_ptr;
     if (!comic.active) return t.k_ra8_err_invalid_state;
     comic.active = false;
-    if (write_opt == null or write_ctx_opt == null or out_len_opt == null) {
-        return t.k_ra8_err_null_ptr;
-    }
+    const write_fn = write_opt orelse return t.k_ra8_err_null_ptr;
+    const write_ctx = write_ctx_opt orelse return t.k_ra8_err_null_ptr;
+    const out_len = out_len_opt orelse return t.k_ra8_err_null_ptr;
     if (comic.page_count == 0) return t.k_ra8_err_empty;
 
     var result = setMetadata(comic, metadata);
@@ -229,11 +246,11 @@ pub fn fw_rabook_comic_finish(
             &comic.builder,
             comic.image_read,
             comic.image_ctx,
-            write_opt,
-            write_ctx_opt,
+            write_fn,
+            write_ctx,
             comic.stream_scratch,
             comic.stream_scratch_cap,
-            out_len_opt.?,
+            out_len,
         );
     }
     return result;

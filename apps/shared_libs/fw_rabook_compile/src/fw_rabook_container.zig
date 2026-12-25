@@ -35,22 +35,12 @@ fn writeExact(
     return if (written == len) t.k_ra8_ok else t.k_ra8_err_invalid_size;
 }
 
-fn validateAndCount(
-    read_opt: ?t.FlatReadFn,
+fn validateGeometry(
     flat_len: u32,
     chunk_bytes: u32,
-    write_at_opt: ?t.WriteAtFn,
-    ws_opt: ?*const t.ContainerWorkspace,
-    out_len_opt: ?*const u64,
+    ws: *const t.ContainerWorkspace,
     out_count: *u32,
 ) t.ra8_err_t {
-    if (read_opt == null or write_at_opt == null or ws_opt == null or out_len_opt == null) {
-        return t.k_ra8_err_null_ptr;
-    }
-    const ws = ws_opt.?;
-    if (ws.input == null or ws.compressed == null or ws.compressor == null or ws.offsets == null) {
-        return t.k_ra8_err_null_ptr;
-    }
     if (flat_len == 0 or chunk_bytes == 0) return t.k_ra8_err_invalid_arg;
     const count = ((flat_len - 1) / chunk_bytes) + 1;
     if (chunk_bytes > ws.input_cap) return t.k_ra8_err_invalid_size;
@@ -94,13 +84,13 @@ fn writeChunks(
     chunk_bytes: u32,
     write_at: t.WriteAtFn,
     write_ctx: ?*anyopaque,
-    ws: *t.ContainerWorkspace,
+    input: [*]u8,
+    compressed: [*]u8,
+    offsets: [*]u64,
+    ws: *const t.ContainerWorkspace,
     count: u32,
     payload_off: u64,
 ) t.ra8_err_t {
-    const input = ws.input.?;
-    const compressed = ws.compressed.?;
-    const offsets = ws.offsets.?;
     var flat_off: u32 = 0;
     var payload_len: u64 = 0;
 
@@ -131,10 +121,9 @@ fn writeChunks(
 fn writeTable(
     write_at: t.WriteAtFn,
     ctx: ?*anyopaque,
-    ws: *const t.ContainerWorkspace,
+    offsets: [*]const u64,
     count: u32,
 ) t.ra8_err_t {
-    const offsets = ws.offsets.?;
     var encoded: [t.k_book_container_entry_len]u8 = undefined;
     var i: u32 = 0;
     while (i <= count) : (i += 1) {
@@ -158,27 +147,31 @@ pub fn fw_rabook_container_write(
     out_len_opt: ?*u64,
 ) callconv(.c) t.ra8_err_t {
     if (out_len_opt) |out| out.* = 0;
+    const read_fn = read_opt orelse return t.k_ra8_err_null_ptr;
+    const write_at = write_at_opt orelse return t.k_ra8_err_null_ptr;
+    const ws = ws_opt orelse return t.k_ra8_err_null_ptr;
+    const out_len = out_len_opt orelse return t.k_ra8_err_null_ptr;
+    const input = ws.input orelse return t.k_ra8_err_null_ptr;
+    const compressed = ws.compressed orelse return t.k_ra8_err_null_ptr;
+    if (ws.compressor == null) return t.k_ra8_err_null_ptr;
+    const offsets = ws.offsets orelse return t.k_ra8_err_null_ptr;
+
     var count: u32 = 0;
-    const valid = validateAndCount(read_opt, flat_len, chunk_bytes, write_at_opt, ws_opt, out_len_opt, &count);
+    const valid = validateGeometry(flat_len, chunk_bytes, ws, &count);
     if (valid != t.k_ra8_ok) return valid;
 
-    const read_fn = read_opt.?;
-    const write_at = write_at_opt.?;
-    const ws = ws_opt.?;
-    const out_len = out_len_opt.?;
-
     const table_bytes = (@as(u64, count) + 1) * t.k_book_container_entry_len;
-    const payload_off = @as(u64, t.k_book_container_header_len) + table_bytes;
+    const payload_off = std.math.add(u64, @as(u64, t.k_book_container_header_len), table_bytes) catch return t.k_ra8_err_invalid_size;
 
     var err = writePrefix(write_at, write_ctx, flat_len, chunk_bytes, count);
     if (err == t.k_ra8_ok) {
-        err = writeChunks(read_fn, read_ctx, flat_len, chunk_bytes, write_at, write_ctx, ws, count, payload_off);
+        err = writeChunks(read_fn, read_ctx, flat_len, chunk_bytes, write_at, write_ctx, input, compressed, offsets, ws, count, payload_off);
     }
     if (err == t.k_ra8_ok) {
-        err = writeTable(write_at, write_ctx, ws, count);
+        err = writeTable(write_at, write_ctx, offsets, count);
     }
     if (err == t.k_ra8_ok) {
-        const final_off = ws.offsets.?[count];
+        const final_off = offsets[count];
         if (final_off > (std.math.maxInt(u64) - payload_off)) return t.k_ra8_err_invalid_size;
         out_len.* = payload_off + final_off;
     }

@@ -132,9 +132,9 @@ pub export fn priv_epub_xml_copy(source: ?[*]const u8, source_len: usize, span: 
 
 /// Find an exact-name attribute on one start event, in source order.
 pub export fn priv_epub_xml_attr(source: ?[*]const u8, source_len: usize, event: ?*const xml_event_t, name: [*:0]const u8) callconv(.c) priv_attr_t {
+    const event_ref = event orelse return .{ .span = .{ .offset = 0, .length = 0 }, .present = false };
     var cursor: xml_attr_cursor_t = undefined;
-    xml_attr_begin(event, &cursor);
-    const event_ref = event.?;
+    xml_attr_begin(event_ref, &cursor);
     var i: u16 = 0;
     while (i < event_ref.attribute_count) : (i += 1) {
         var attribute: xml_attribute_t = undefined;
@@ -174,7 +174,11 @@ pub export fn priv_epub_xml_attr_contains(source: ?[*]const u8, source_len: usiz
 
 /// The element-name span retained on one live reader frame.
 pub export fn priv_epub_xml_frame_name(reader: ?*const xml_reader_t, frame: u16) callconv(.c) xml_span_t {
-    const value = &reader.?.workspace[0].frames[frame];
+    const r = reader orelse return .{ .offset = 0, .length = 0 };
+    if (@intFromPtr(r.workspace) == 0 or frame >= r.workspace[0].frames.len) {
+        return .{ .offset = 0, .length = 0 };
+    }
+    const value = &r.workspace[0].frames[frame];
     return .{ .offset = value.name_offset, .length = value.name_length };
 }
 
@@ -188,6 +192,7 @@ pub export fn priv_epub_xml_direct_child(child: u16, parent: u16) callconv(.c) b
 
 /// Walk `levels` frames up from `depth`; false when the walk falls off the root.
 pub export fn priv_epub_xml_ancestor_frame(depth: u16, levels: u16, out_frame: ?*u16) callconv(.c) bool {
+    const out = out_frame orelse return false;
     var frame: u16 = depth;
     var remaining: u16 = levels;
     while (remaining > 0) {
@@ -197,26 +202,29 @@ pub export fn priv_epub_xml_ancestor_frame(depth: u16, levels: u16, out_frame: ?
         frame -= 1;
         remaining -= 1;
     }
-    out_frame.?.* = frame;
+    out.* = frame;
     return true;
 }
 
 /// The consumer marker carried by the frame `levels` above `depth`.
 pub export fn priv_epub_xml_ancestor_marker(reader: ?*const xml_reader_t, depth: u16, levels: u16) callconv(.c) u16 {
+    const r = reader orelse return 0;
+    if (@intFromPtr(r.workspace) == 0) return 0;
     var frame: u16 = 0;
-    return if (priv_epub_xml_ancestor_frame(depth, levels, &frame))
-        reader.?.workspace[0].frames[frame].consumer
-    else
-        0;
+    if (!priv_epub_xml_ancestor_frame(depth, levels, &frame)) return 0;
+    if (frame >= r.workspace[0].frames.len) return 0;
+    return r.workspace[0].frames[frame].consumer;
 }
 
 /// Bind a pull pass to caller-owned stack storage.
 pub export fn priv_epub_xml_reader(reader: ?*xml_reader_t, source: ?[*]const u8, length: usize, workspace: ?*epub_xml_workspace_t) callconv(.c) ra8_err_t {
-    return xml_reader_init(reader, source, length, &workspace.?.reader);
+    const ws = workspace orelse return k_ra8_err_null_ptr;
+    return xml_reader_init(reader, source, length, &ws.reader);
 }
 
 /// Find the first start event of a local name, optionally under one parent.
 pub export fn priv_epub_xml_find(source: ?[*]const u8, length: usize, workspace: ?*epub_xml_workspace_t, local: [*:0]const u8, use_parent: bool, parent_offset: u32, parent_depth: u16, out: ?*xml_event_t) callconv(.c) ra8_err_t {
+    const out_ev = out orelse return k_ra8_err_null_ptr;
     var reader: xml_reader_t = undefined;
     var err: ra8_err_t = priv_epub_xml_reader(&reader, source, length, workspace);
     var parent_active: bool = false;
@@ -236,7 +244,7 @@ pub export fn priv_epub_xml_find(source: ?[*]const u8, length: usize, workspace:
             xml_span_local_equal(source, length, event.name, local))
         {
             if (!use_parent or (parent_active and priv_epub_xml_direct_child(event.depth, parent_depth))) {
-                out.?.* = event;
+                out_ev.* = event;
                 return k_ra8_ok;
             }
         } else if (use_parent and parent_active and (event.kind == k_xml_event_end) and
@@ -250,32 +258,32 @@ pub export fn priv_epub_xml_find(source: ?[*]const u8, length: usize, workspace:
 
 /// Parse META-INF/container.xml and copy the rootfile path out.
 pub export fn priv_epub_xml_parse_container(xml_bytes: ?[*]const u8, xml_len: usize, out: ?*epub_container_result_t, workspace: ?*epub_xml_workspace_t) callconv(.c) ra8_err_t {
-    if ((xml_bytes == null) or (out == null) or (workspace == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const src = xml_bytes orelse return k_ra8_err_null_ptr;
+    const res = out orelse return k_ra8_err_null_ptr;
+    const ws = workspace orelse return k_ra8_err_null_ptr;
     if (xml_len == 0) {
         return k_ra8_err_invalid_size;
     }
-    var err: ra8_err_t = xml_validate(xml_bytes, xml_len, &workspace.?.reader);
+    var err: ra8_err_t = xml_validate(src, xml_len, &ws.reader);
     var rootfiles: xml_event_t = undefined;
     if (err == k_ra8_ok) {
-        err = priv_epub_xml_find(xml_bytes, xml_len, workspace, "rootfiles", false, 0, 0, &rootfiles);
+        err = priv_epub_xml_find(src, xml_len, ws, "rootfiles", false, 0, 0, &rootfiles);
     }
     var rootfile: xml_event_t = undefined;
     if (err == k_ra8_ok) {
-        err = priv_epub_xml_find(xml_bytes, xml_len, workspace, "rootfile", true, rootfiles.markup.offset, rootfiles.depth, &rootfile);
+        err = priv_epub_xml_find(src, xml_len, ws, "rootfile", true, rootfiles.markup.offset, rootfiles.depth, &rootfile);
     } else if (err == k_ra8_err_validation_failed) {
-        err = priv_epub_xml_find(xml_bytes, xml_len, workspace, "rootfile", false, 0, 0, &rootfile);
+        err = priv_epub_xml_find(src, xml_len, ws, "rootfile", false, 0, 0, &rootfile);
     }
     if (err != k_ra8_ok) {
         return err;
     }
-    const path = priv_epub_xml_attr(xml_bytes, xml_len, &rootfile, "full-path");
+    const path = priv_epub_xml_attr(src, xml_len, &rootfile, "full-path");
     if (!path.present or (path.span.length == 0)) {
         return k_ra8_err_validation_failed;
     }
-    out.?.opf_path[0] = 0;
-    priv_epub_xml_copy(xml_bytes, xml_len, path.span, &out.?.opf_path, out.?.opf_path.len);
+    res.opf_path[0] = 0;
+    priv_epub_xml_copy(src, xml_len, path.span, &res.opf_path, res.opf_path.len);
     return k_ra8_ok;
 }
 
@@ -367,7 +375,9 @@ fn internal_mark_metadata(source: [*]const u8, source_len: usize, event: *const 
             marker = k_priv_mark_identifier_match;
         }
     }
-    reader.workspace[0].frames[event.depth].consumer = marker;
+    if (@intFromPtr(reader.workspace) != 0 and event.depth < reader.workspace[0].frames.len) {
+        reader.workspace[0].frames[event.depth].consumer = marker;
+    }
 }
 
 /// Fold the shape gate: missing manifest or spine is a validation failure.
@@ -558,6 +568,9 @@ fn internal_opf_resolve_refs(xml_bytes: [*]const u8, xml_len: usize, spine_toc: 
         var href: xml_span_t = .{ .offset = 0, .length = 0 };
         const found = internal_manifest_lookup(xml_bytes, xml_len, &book.xml_workspace, book.xml_workspace.references[i], &href);
         if (found == k_ra8_ok) {
+            if (book.chapter_count >= k_epub_max_chapters) {
+                return k_ra8_err_no_mem;
+            }
             const chapter = book.chapter_count;
             priv_epub_xml_copy(xml_bytes, xml_len, href, &book.chapter_paths[chapter], k_epub_max_path_len);
             book.chapter_count += 1;
@@ -585,25 +598,24 @@ fn internal_opf_resolve_refs(xml_bytes: [*]const u8, xml_len: usize, spine_toc: 
 
 /// Parse the OPF document into metadata, cover and spine.
 pub export fn priv_epub_xml_parse_opf(xml_bytes: ?[*]const u8, xml_len: usize, book: ?*epub_book_t) callconv(.c) ra8_err_t {
-    if ((xml_bytes == null) or (book == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const src = xml_bytes orelse return k_ra8_err_null_ptr;
+    const b = book orelse return k_ra8_err_null_ptr;
     if (xml_len == 0) {
         return k_ra8_err_invalid_size;
     }
-    var err: ra8_err_t = xml_validate(xml_bytes, xml_len, &book.?.xml_workspace.reader);
+    var err: ra8_err_t = xml_validate(src, xml_len, &b.xml_workspace.reader);
     var spine_toc: xml_span_t = .{ .offset = 0, .length = 0 };
     if (err == k_ra8_ok) {
-        err = internal_opf_shape(xml_bytes.?, xml_len, &book.?.xml_workspace);
+        err = internal_opf_shape(src, xml_len, &b.xml_workspace);
     }
     if (err == k_ra8_ok) {
-        err = internal_opf_first(xml_bytes.?, xml_len, book.?, &spine_toc);
+        err = internal_opf_first(src, xml_len, b, &spine_toc);
     }
     if (err == k_ra8_ok) {
-        err = internal_collect_spine(xml_bytes.?, xml_len, book.?);
+        err = internal_collect_spine(src, xml_len, b);
     }
     if (err == k_ra8_ok) {
-        err = internal_opf_resolve_refs(xml_bytes.?, xml_len, spine_toc, book.?);
+        err = internal_opf_resolve_refs(src, xml_len, spine_toc, b);
     }
     return err;
 }
@@ -824,4 +836,22 @@ test "parse_opf resolves the legacy EPUB 2 cover meta" {
     var book = test_book();
     try std.testing.expectEqual(k_ra8_ok, priv_epub_xml_parse_opf(source, source.len, &book));
     try std.testing.expectEqualStrings("pic.png", std.mem.sliceTo(@as([*:0]const u8, @ptrCast(&book.cover_path)), 0));
+}
+
+test "xml helpers handle null pointers and out-of-range frame indices safely" {
+    const empty_attr = priv_epub_xml_attr(null, 0, null, "id");
+    try std.testing.expect(!empty_attr.present);
+    try std.testing.expect(!priv_epub_xml_ancestor_frame(2, 1, null));
+    try std.testing.expectEqual(@as(u16, 0), priv_epub_xml_ancestor_marker(null, 2, 1));
+    const empty_span = priv_epub_xml_frame_name(null, 0);
+    try std.testing.expectEqual(@as(u32, 0), empty_span.length);
+
+    var workspace: epub_xml_workspace_t = std.mem.zeroes(epub_xml_workspace_t);
+    var reader: xml_reader_t = undefined;
+    try std.testing.expectEqual(k_ra8_err_null_ptr, priv_epub_xml_reader(&reader, "<a/>", 4, null));
+    try std.testing.expectEqual(k_ra8_err_null_ptr, priv_epub_xml_find("<a/>", 4, &workspace, "a", false, 0, 0, null));
+    try std.testing.expectEqual(k_ra8_ok, priv_epub_xml_reader(&reader, "<a/>", 4, &workspace));
+    const oob_span = priv_epub_xml_frame_name(&reader, 0xFFFF);
+    try std.testing.expectEqual(@as(u32, 0), oob_span.length);
+    try std.testing.expectEqual(@as(u16, 0), priv_epub_xml_ancestor_marker(&reader, 0xFFFF, 0));
 }

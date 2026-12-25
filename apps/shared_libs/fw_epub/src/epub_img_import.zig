@@ -105,7 +105,11 @@ pub const epub_entry_pull_t = extern struct {
 };
 
 pub fn internal_entry_pull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) ra8_err_t {
-    const pull: *epub_entry_pull_t = @ptrCast(@alignCast(ctx.?));
+    const raw = ctx orelse return k_ra8_err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(epub_entry_pull_t))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const pull: *epub_entry_pull_t = @ptrCast(@alignCast(raw));
     return epub_entry_read(&pull.reader, buf, cap, got);
 }
 
@@ -160,54 +164,32 @@ fn internal_transcode(book: ?*epub_book_t, href: [*:0]const u8, cfg: *const epub
     return if (err != k_ra8_ok) err else close_err;
 }
 
-/// Reject any null import argument (split out to keep the entry point concise).
-fn internal_import_args_ok(binder: ?*epub_tile_binder_t, book: ?*epub_book_t, href: ?[*:0]const u8, cfg: ?*const epub_atlas_import_cfg_t) ra8_err_t {
-    if (binder == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (book == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (href == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (cfg == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (cfg.?.store.sink == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (cfg.?.store.pread == null) {
-        return k_ra8_err_null_ptr;
-    }
-    return k_ra8_ok;
-}
-
 pub export fn epub_tile_binder_import(binder: ?*epub_tile_binder_t, book: ?*epub_book_t, href: ?[*:0]const u8, image_id: u32, cfg: ?*const epub_atlas_import_cfg_t) callconv(.c) ra8_err_t {
-    const nz = internal_import_args_ok(binder, book, href, cfg);
-    if (nz != k_ra8_ok) {
-        return nz;
+    const b = binder orelse return k_ra8_err_null_ptr;
+    const bk = book orelse return k_ra8_err_null_ptr;
+    const h = href orelse return k_ra8_err_null_ptr;
+    const c = cfg orelse return k_ra8_err_null_ptr;
+    if (c.store.sink == null or c.store.pread == null) {
+        return k_ra8_err_null_ptr;
     }
-    const h = href.?;
     const hlen = std.mem.len(h);
     if (hlen == 0 or hlen >= k_epub_max_path_len) {
         return k_ra8_err_invalid_arg;
     }
     var is_atlas = false;
-    var err = internal_classify(book.?, h, &is_atlas);
+    var err = internal_classify(bk, h, &is_atlas);
     if (err != k_ra8_ok) {
         return err;
     }
     if (is_atlas) {
-        return epub_tile_binder_add(binder, book, h, image_id); // in-place
+        return epub_tile_binder_add(b, bk, h, image_id); // in-place
     }
-    const c = cfg.?;
     var info = std.mem.zeroes(jof_info_t);
-    err = internal_transcode(book.?, h, c, &info);
+    err = internal_transcode(bk, h, c, &info);
     if (err != k_ra8_ok) {
         return err;
     }
-    return epub_tile_binder_add_ext(binder, c.store.pread, c.store.pread_ctx, @as(u64, info.total_size), image_id);
+    return epub_tile_binder_add_ext(b, c.store.pread, c.store.pread_ctx, @as(u64, info.total_size), image_id);
 }
 
 const testing = std.testing;
@@ -464,4 +446,14 @@ test "the pull adapter delegates to the entry cursor" {
     try std.testing.expectEqual(k_ra8_ok, internal_entry_pull(@ptrCast(&pull), &buf, buf.len, &got));
     try std.testing.expectEqual(@as(usize, 0), got);
     try std.testing.expectEqual(@as(c_int, 2), teststub_read_calls);
+}
+
+test "the pull adapter rejects null and misaligned ctx without trapping" {
+    teststub_reset();
+    var raw: [64]u8 align(16) = @splat(0);
+    var buf: [16]u8 = @splat(0);
+    var got: usize = 0;
+    try std.testing.expectEqual(k_ra8_err_null_ptr, internal_entry_pull(null, &buf, buf.len, &got));
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, internal_entry_pull(@ptrCast(&raw[1]), &buf, buf.len, &got));
+    try std.testing.expectEqual(@as(c_int, 0), teststub_read_calls);
 }
