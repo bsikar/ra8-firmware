@@ -13,7 +13,10 @@
     "tests/fwapp_test.zig",
     "tests/crash_recovery_test.zig",
     "tests/typography_test.zig",
-    "tests/ipc_transport_test.zig"
+    "tests/ipc_transport_test.zig",
+    "tests/ota_manager_test.zig",
+    "tests/fs_service_test.zig",
+    "tests/scheduler_test.zig"
   ],
   "covered_sources": [
     "src/app.zig",
@@ -21,11 +24,14 @@
     "src/canvas.zig",
     "src/compositor.zig",
     "src/crash_recovery.zig",
+    "src/fs_service.zig",
     "src/fw_os.zig",
     "src/fwapp.zig",
     "src/ipc_transport.zig",
     "src/os.zig",
+    "src/ota_manager.zig",
     "src/power_policy.zig",
+    "src/scheduler.zig",
     "src/service_bus.zig",
     "src/services.zig",
     "src/settings.zig",
@@ -42,10 +48,13 @@
     "tests/app_lifecycle_test.zig",
     "tests/compositor_test.zig",
     "tests/crash_recovery_test.zig",
+    "tests/fs_service_test.zig",
     "tests/fwapp_test.zig",
     "tests/ipc_transport_test.zig",
     "tests/os_integration_test.zig",
+    "tests/ota_manager_test.zig",
     "tests/power_policy_test.zig",
+    "tests/scheduler_test.zig",
     "tests/service_bus_test.zig",
     "tests/settings_test.zig",
     "tests/state_store_test.zig",
@@ -53,5 +62,5 @@
     "tests/ui_layout_test.zig",
     "tests/ui_primitives_test.zig"
   ],
-  "minimum_tests": 49
+  "minimum_tests": 60
 }

@@ -86,6 +86,10 @@ const CounterApp = struct {
   NOINIT SRAM boot-loop guard & safe-mode recovery shell trigger; zero-heap
   glyph metrics cache, kerning, soft-hyphen word wrap & RTL bidirectional runs;
   and cacheline-separated lock-free M85 <-> M33 typed SPSC ring transport.
+- **`os.OtaManager`, `os.FsService`, `os.Scheduler`:** A/B signed firmware OTA
+  staging/verification/trial-boot & automatic `CrashRecovery`-coupled rollback;
+  VFS namespace & `.fwapp` sandbox path guard with safe SD hot-eject; and
+  coalescing cooperative timer wheel & tickless sleep planner.
 
 ## Building & Testing
 

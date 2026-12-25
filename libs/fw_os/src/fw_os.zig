@@ -21,6 +21,9 @@ pub const fwapp_mod = @import("fwapp.zig");
 pub const crash_recovery_mod = @import("crash_recovery.zig");
 pub const typography_mod = @import("typography.zig");
 pub const ipc_transport_mod = @import("ipc_transport.zig");
+pub const ota_manager_mod = @import("ota_manager.zig");
+pub const fs_service_mod = @import("fs_service.zig");
+pub const scheduler_mod = @import("scheduler.zig");
 pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
@@ -194,6 +197,39 @@ pub const SpscByteRing = ipc_transport_mod.SpscByteRing;
 pub const TypedChannel = ipc_transport_mod.TypedChannel;
 pub const DualCoreChannelStorage = ipc_transport_mod.DualCoreChannelStorage;
 pub const ipc_transport = ipc_transport_mod;
+
+// A/B signed OTA state machine
+pub const OtaManagerError = ota_manager_mod.OtaManagerError;
+pub const OtaSlot = ota_manager_mod.OtaSlot;
+pub const SemVer = ota_manager_mod.SemVer;
+pub const OtaImageHeader = ota_manager_mod.OtaImageHeader;
+pub const OtaBootMeta = ota_manager_mod.OtaBootMeta;
+pub const OtaFlashOps = ota_manager_mod.OtaFlashOps;
+pub const OtaSignatureVerifier = ota_manager_mod.OtaSignatureVerifier;
+pub const MemoryOtaFlash = ota_manager_mod.MemoryOtaFlash;
+pub const StageState = ota_manager_mod.StageState;
+pub const BootAuditResult = ota_manager_mod.BootAuditResult;
+pub const OtaManager = ota_manager_mod.OtaManager;
+
+// VFS namespace & .fwapp sandbox path guard
+pub const FsError = fs_service_mod.FsError;
+pub const MountKind = fs_service_mod.MountKind;
+pub const OpenMode = fs_service_mod.OpenMode;
+pub const CallerPrincipal = fs_service_mod.CallerPrincipal;
+pub const ResolvedPath = fs_service_mod.ResolvedPath;
+pub const FsService = fs_service_mod.FsService;
+pub const fs_service = fs_service_mod;
+
+// Cooperative timer wheel & tickless sleep planner
+pub const SchedulerError = scheduler_mod.SchedulerError;
+pub const TimerCallback = scheduler_mod.TimerCallback;
+pub const TaskHandle = scheduler_mod.TaskHandle;
+pub const TaskKind = scheduler_mod.TaskKind;
+pub const SleepKind = scheduler_mod.SleepKind;
+pub const SleepPlan = scheduler_mod.SleepPlan;
+pub const StepStats = scheduler_mod.StepStats;
+pub const Scheduler = scheduler_mod.Scheduler;
+pub const scheduler = scheduler_mod;
 
 test {
     std.testing.refAllDecls(@This());
