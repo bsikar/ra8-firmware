@@ -8,7 +8,7 @@ const jof_worker = @import("jof_worker.zig");
 
 pub fn main(init: std.process.Init) !u8 {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
-    if (args.len != 3) return @intFromEnum(jof_worker.Result.usage);
+    if (args.len != 3) return @backingInt(jof_worker.Result.usage);
     const rc = jof_worker.convert(init.gpa, init.io, args[1], args[2]);
-    return @intFromEnum(rc);
+    return @backingInt(rc);
 }

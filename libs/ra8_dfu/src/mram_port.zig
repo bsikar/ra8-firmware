@@ -32,7 +32,9 @@ const FlashCfg = extern struct {
 const world_secure: u8 = 1;
 
 const hal_abi = @import("ra8_hal").abi;
-fn ra8_flash_open(cfg: *const FlashCfg) u16 { return hal_abi.ra8_flash_open(cfg); }
+fn ra8_flash_open(cfg: *const FlashCfg) u16 {
+    return hal_abi.ra8_flash_open(cfg);
+}
 const ra8_flash_set_window = hal_abi.ra8_flash_set_window;
 const ra8_flash_write_block = hal_abi.ra8_flash_write_block;
 

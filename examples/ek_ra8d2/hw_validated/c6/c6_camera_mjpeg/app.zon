@@ -21,8 +21,7 @@
     },
     .threadx_heap = "SDRAM",
     .local = .{
-        .include_dirs = .{
-        },
+        .include_dirs = .{},
         .extra_sources = .{
             "libs/ra8_tcpip/src/nx_ether_driver_c6.zig",
             "libs/ra8_tcpip/src/ra8_ipif.zig",
