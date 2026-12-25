@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .fw_drv_audio,
+    .version = "0.1.0",
+    .fingerprint = 0x60794dccd71d5c55,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        ".zig-test-contract.json",
+        "src",
+    },
+}
