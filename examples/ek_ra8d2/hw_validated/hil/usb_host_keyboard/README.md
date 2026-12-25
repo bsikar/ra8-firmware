@@ -5,7 +5,7 @@ in the room: the board hosts on one jack and emulates a boot-keyboard peripheral
 on the other over the loop cable (J7 HS host <-> J11 FS device), one image
 running both USB stacks.
 
-The device side is a ThreadX + USBX HID class advertising the standard
+The device side is an `fw_rtos` + `ra8_usb_core` HID class advertising the standard
 boot-keyboard report descriptor (interface subclass 1 / protocol 1) and queueing
 8-byte boot reports. The host side is a polled host on `ra8_usb_host_*`: it
 enumerates the keyboard, opens the interrupt-IN endpoint, polls reports, and

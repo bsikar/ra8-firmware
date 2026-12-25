@@ -12,7 +12,7 @@ never touched, so it is a complement rather than a copy.
 
 | Leg | What it proves |
 | --- | --- |
-| `mount` | Format + mount over a RAM-backed LevelX NOR driver the app owns. |
+| `mount` | Format + mount over a RAM-backed `ra8_wear_level` NOR driver the app owns. |
 | `seed` | `put` of a 1300-byte blob (3 payload sectors + a partial tail) and a sub-sector blob, then `get`. |
 | `paged` | `fw_cache_store_read` as the `ra8_vsource_read_fn`-shaped reader: whole blob, head window, two windows straddling a 512-byte logical-sector boundary, the partial tail, plus the `k_ra8_err_out_of_range` and NULL guards. Every window is byte-compared against a position-dependent pattern, so a read that lands the wrong offset fails. |
 | `replay` | `sync` (directory checkpointed, clean marker left unset), one more `put` *after* the checkpoint, then a simulated power loss: a fresh `LX_NOR_FLASH` control block is mounted over the same media with `format=false` and **no** `close`. Mount must take the dirty path, replay the append log, and bring back all three keys, including the one the checkpoint never saw. |

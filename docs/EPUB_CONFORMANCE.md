@@ -15,12 +15,12 @@ by a zero-heap EPUB container parser (`apps/shared_libs/fw_epub`).
 
 ## 1. Container / package surface (accepted)
 
-Parsed by `apps/shared_libs/fw_epub` (miniz for ZIP and the caller-owned bounded pure-C
-reader for XML), zero-heap:
+Parsed by `apps/shared_libs/fw_epub` (first-party Zig `fw_deflate` for ZIP and `fw_xml`
+for XML), zero-heap:
 
 | Surface | Support |
 |---------|---------|
-| ZIP (OCF) container, stored + DEFLATE | Yes (miniz, inline `mz_zip_archive`) |
+| ZIP (OCF) container, stored + DEFLATE | Yes (`fw_deflate`) |
 | `META-INF/container.xml` -> rootfile | Yes |
 | OPF: `<manifest>`, `<spine>`, Dublin Core `<metadata>` | Yes |
 | Spine reading order + linear items | Yes |
@@ -94,14 +94,14 @@ Each unsupported feature has one defined behavior. None is undefined.
 | Fixed-layout rendition (`rendition:layout="pre-paginated"`) | **Reflow anyway.** The reader paginates the XHTML as reflowable text; fixed coordinates are ignored. |
 | Remote resources (`http(s)://` hrefs/srcs) | **Reject the resource.** No network fetch; an `<img>` placeholder or a dead `<a>` results. |
 | Encrypted / DRM content (`META-INF/encryption.xml`) | **Reject the book** with a "protected book not supported" message. |
-| Embedded fonts (`@font-face`) | **Ignore.** Text renders in the device font (`libs/ra8_sdfont` / stb_truetype). |
+| Embedded fonts (`@font-face`) | **Ignore.** Text renders in the device font (`libs/ra8_sdfont` / `libs/fw_ttf`). |
 
 ---
 
 ## 5. Image formats
 
 - **Cover image:** the raw bytes are extracted by `epub_get_cover_image()`
-  and decoded by the caller via stb_image for the library / book-open screen.
+  and decoded by the caller via `libs/fw_imgdec` for the library / book-open screen.
 - **In-content images:** **not decoded yet** -- laid out as a placeholder
   rectangle so surrounding text flows correctly. Wiring in-content decode
   (reusing the cover decoder) is a tracked gap, not part of this contract.

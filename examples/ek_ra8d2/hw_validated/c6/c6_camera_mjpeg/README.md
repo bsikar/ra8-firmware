@@ -2,7 +2,7 @@
 
 Camera streaming with the compression done in the sensor: the OV5640 emits JPEG,
 the CEU captures the compressed byte stream straight into a caller-owned SDRAM
-buffer, and NetX serves it as a persistent multipart MJPEG stream over the
+buffer, and `ra8_tcpip` serves it as a persistent multipart MJPEG stream over the
 ESP32-C6 link. Nothing on the RA8D2 re-encodes and nothing allocates.
 
 It is the deliberate counterpart to `c6_camera_livestream`, which drives the

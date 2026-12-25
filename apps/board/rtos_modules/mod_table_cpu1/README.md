@@ -1,6 +1,6 @@
 # mod_table_cpu1
 
-CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager and loads a
+CPU1, the RA8D2's Cortex-M33, runs the `fw_rtos` Module Manager and loads a
 module that keeps addresses in its initialised data: a constant table of two
 function pointers (`mod_table_m33`). The Cortex-M85 releases CPU1
 and reports on the VCOM console once the module has reported ten values, each
@@ -12,16 +12,15 @@ mod_table_cpu1: table returned 10 100 200 40000 PASS
 
 The module starts a counter at five, doubles it on even steps and squares it
 on odd ones, choosing the function from the table each time. It sends each
-result through a ThreadX queue it created, receives it back, and reports it
+result through an `fw_rtos` queue it created, receives it back, and reports it
 to the resident image as an application request. Those four are its first
 four results.
 
 The table is the point. A module is loaded wherever the manager finds room,
-and upstream's start-up rebases its GOT and copies its data byte for byte, so
-the table's two words would still hold link-time addresses. This module is
-built by the route in `tests/zig_build_graph/rtos_module_object.zig`: its Zig
-goes through C and gcc with the module flags, and its start-up rebases every
-data word the module's rebase table names. A call through an address that was
+and a naive loader that only rebases the GOT and copies data byte for byte
+would leave the table's two words holding link-time addresses. The Zig build
+graph emits a rebase table for the module, and its start-up rebases every
+data word that table names. A call through an address that was
 not rebased would not come back with these values.
 
 - `src/main.zig`: the M85 application.
@@ -34,14 +33,13 @@ not rebased would not come back with these values.
   first manager step that failed, how many values were reported, how many
   were wrong, and the first four.
 - `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
-  packed module sits (`Cpu1Image.txm_module`).
+  packed module sits.
 
 The module is `tests/zig_build_graph/rtos_module_probes/table.zig`, built as
 `mod_table_m33` and packed into `.txm_module` by the build graph. It is the
 same source `zig build rtos-module-check` holds to the relocation check.
 
-There is no CMakeLists.txt: `ra8_add_app()` cannot declare a Zig main, so this
-app exists only in the Zig build graph. `zig build arm` emits
+Build with `zig build arm`, which emits
 `mod_table_cpu1.elf` (with CPU1's image embedded) and
 `mod_table_cpu1_cpu1.elf`.
 

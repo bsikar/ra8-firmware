@@ -9,7 +9,7 @@ multi-block `READ(10)` burst against the same MRAM bytes read directly.
 
 The FS host is the speed ceiling, so the HS device **falls back to full speed**
 -- a path neither the Mac-attached ladders (HS) nor the other config (FS device)
-exercise. Between the two configs, the USBX device stack and the first-party
+exercise. Between the two configs, the `ra8_usb_core` device stack and the first-party
 host stack are shown running concurrently on either controller in either role,
 returning the chip's flash byte for byte.
 

@@ -128,14 +128,14 @@ portable libraries for `riscv32-freestanding-none` and
 | `ra8_board_fpb_ra4t1` | RA8-only | board support pins and clock config (RA4T1) |
 | `ra8_board_fpb_ra8e1` | RA8-only | board support pins and clock config (RA8E1) |
 | `ra8_target_model` | RA8-only | RA8 memory-map and chip register model |
-| `ra8_ble_host` | RA8-only | BLE host stack over ra8_hal/inc |
+| `ra8_ble_host` | RA8-only | pure-Zig BLE host stack over ra8_hal |
 | `ra8_c6proto` | RA8-only | ESP-Hosted RA8 SPI/GPIO/board pins over fw_c6link wire headers |
 | `ra8_wear_level` | RA8-only | NOR/NAND flash wear-leveling driver over ra8_board_* XSPI |
 | `fw_npu` | portable | pure-Zig Ethos-U55 command stream & Vela parser |
 | `fw_rtos` | portable | freestanding RTOS kernel; ARMv8-M SCS/MPU MMIO allowed |
-| `ra8_tcpip` | RA8-only | NetX Duo driver over ra8_io / ra8_hal Ethernet |
+| `ra8_tcpip` | RA8-only | pure-Zig TCP/IP stack over ra8_io / ra8_hal Ethernet |
 | `fw_ttf` | portable | pure-Zig TrueType font parser & rasterizer |
-| `ra8_usb_core` | RA8-only | USBX DCD/HCD over ra8_hal USB driver |
+| `ra8_usb_core` | RA8-only | pure-Zig USB DCD/HCD and class stack over ra8_hal USB driver |
 | `fw_app_sdk` | portable | fw_app only; app manifest and syscall SDK |
 | `fw_arch_armv8m` | portable | no library imports; shared Armv8-M PPB/SCS/NVIC/SysTick primitives |
 | `fw_board_rp2350` | portable | `if` only; RP2350 implementation of portable `fw_if` seams |
@@ -150,16 +150,16 @@ portable libraries for `riscv32-freestanding-none` and
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
 | `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
 | `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
-| `apps/shared_libs/fw_compress` | portable | zig_deflate only |
+| `apps/shared_libs/fw_compress` | portable | fw_deflate only |
 | `apps/shared_libs/fw_epub` | portable | fw_core, fw_fs, fw_mem, jof, fw_xml |
 | `apps/shared_libs/fw_jof` | portable | fw_core, fw_imgdec, fw_jpeg, compress |
 | `apps/shared_libs/fw_longstrip` | portable | fw_core, fw_mem, jof |
 | `apps/shared_libs/fw_rabook_compile` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, webp, fw_xml |
 | `apps/shared_libs/fw_rabook_import` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, fw_mem, book, compress, epub, rabook_compile, reflow, webp, fw_xml |
-| `apps/shared_libs/fw_reflow` | portable | zig_layout only |
-| `apps/shared_libs/fw_unarch` | portable | fw_core, fw_imgdec, compress, zig_xz |
+| `apps/shared_libs/fw_reflow` | portable | fw_layout only |
+| `apps/shared_libs/fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
 | `apps/shared_libs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
-| `apps/shared_libs/fw_deflate` | portable | freestanding DEFLATE/miniz core |
+| `apps/shared_libs/fw_deflate` | portable | freestanding pure-Zig DEFLATE core |
 | `apps/shared_libs/fw_layout` | portable | freestanding text layout engine |
 | `apps/shared_libs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
 | `apps/shared_libs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |

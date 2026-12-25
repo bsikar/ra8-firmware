@@ -16,7 +16,7 @@ block, so a host file copy passes through as back-to-back streaks.
 
 ## How WRITE(10) is enabled, unlike the read-only siblings
 
-USBX checks the LUN's `ux_slave_class_storage_media_read_only_flag` **before**
+`ra8_usb_core` checks the LUN's `ux_slave_class_storage_media_read_only_flag` **before**
 calling any media callback. The read-only examples (`usb_msc_mram`,
 `usb_selftest_microsd`) set it true, so the class itself answers
 `DATA PROTECT / WRITE PROTECTED` and their media-write hooks never run at all.
@@ -34,7 +34,7 @@ The host therefore learns that the sectors did **not** land.
 
 While a host has this drive mounted, **the host owns the card.** The firmware
 must not touch it concurrently -- no `fw_fs` mount, no shelf or library scan, no
-reads "on the side". Here the only card user after boot is the USBX storage
+reads "on the side". Here the only card user after boot is the `ra8_usb_core` storage
 thread, which serializes all access. Any future app combining USB export with an
 on-device reader must gate the two modes exclusively; concurrent access
 interleaves SD commands mid-transaction and corrupts the filesystem.

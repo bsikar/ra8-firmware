@@ -1,10 +1,10 @@
 # mod_touch_led_m85
 
-Legible touch-to-LED ThreadX Module demo.
+Legible touch-to-LED `fw_rtos` Module demo.
 
 ## Flow
 
-1. `mod_touch_led_m33/module_start.zig` compiles into a Cortex-M33 ThreadX module
+1. `mod_touch_led_m33/module_start.zig` compiles into a Cortex-M33 `fw_rtos` module
    binary and packs into `zig-out/arm/mod_touch_led_m33.fwapp` with capabilities
    `display | led` (`0x1 | 0x8 = 0x9`, `min_api_version = 2`).
 2. `mod_touch_led_m85` embeds that signed `.fwapp` in `.txm_module` MRAM and on
@@ -13,7 +13,7 @@ Legible touch-to-LED ThreadX Module demo.
 3. Before loading, `verify.zig` proves the admission gate refuses the container
    if `led` is withheld from the host grant and refuses a tampered payload, then
    admits it with `display | led`.
-4. Once started inside the ThreadX Module Manager, `mod_touch_led_m33` clears
+4. Once started inside the `fw_rtos` Module Manager, `mod_touch_led_m33` clears
    LED1, paints its region dark slate, and polls `touchEvent()`. On a touch
    `.press` (from GT911 silicon or `ra8_emulator --click`), it calls
    `ledSet(0, true)` (`ra8_board_led_on(LED1)`), paints the region green, and

@@ -5,18 +5,17 @@ SPDX-License-Identifier: MIT
 
 # apps/shared_libs/
 
-Reusable application-domain components live here. Each first-party compiled
-module keeps production sources in `src/`, public headers in `inc/`, and a
-nested `tests/` build unit with its own `src/` and `inc/` directories.
+Reusable pure-Zig application-domain packages live here. Each package
+carries its own `build.zig`, `build.zig.zon`, production sources in `src/`,
+and unit tests in `tests/` (or inline `test` blocks).
 
-## Third-party ownership
+## Domain ownership
 
-Vendored dependencies used by reader/content features live in
-`third_party/<component>`, beside their first-party facades and ownership
-seams. Ownership follows the product domain rather than every executable that
-compiles the code: Miniz and the media codecs remain app-owned when companion
-host compilers, packers, or viewers reuse them. Such a tool is part of the same
-content vertical and does not create a platform-wide dependency contract.
+First-party pure-Zig content packages (`fw_deflate`, `fw_xz`, `fw_webp`,
+`fw_epub`, `fw_book`, `fw_jof`, `fw_layout`, `fw_reflow`, and siblings)
+stay app-domain owned even when companion host compilers, packers, or
+viewers under `apps/host/` reuse them. Those tools belong to the same
+content vertical and do not create a platform-wide dependency contract.
 
 A dependency used exclusively by one host tool may instead use a reserved
 namespace. The future path `tools/<tool>/third_party/<component>` must not become a

@@ -13,7 +13,7 @@ read. It asserts the spine count, a byte-exact CRC-32 over chapter 0's
 decompressed XHTML, and a non-empty Dublin Core title, so a pass means the bytes
 were right and not merely that nothing crashed.
 
-miniz runs through the `epub_miniz_alloc` arena and the bounded XML reader
+`fw_deflate` runs through the `epub_miniz_alloc` arena and `fw_xml`
 uses explicit caller workspace, so no allocation reaches the trapped firmware
 heap.
 

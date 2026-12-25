@@ -21,9 +21,9 @@ back to back is what shows the facade costs nothing on real hardware.
 ## The one piece that stays in the application
 
 Obtaining an IP address is the IP stack's job, not the radio's, so it is a
-caller-supplied provider rather than a facade call: this app wraps a NetX Duo
+caller-supplied provider rather than a facade call: this app wraps an `ra8_tcpip`
 DHCP client and hands it to `fw_wifi` as the address-bind hook. Keeping that
-out of the facade is what lets `fw_wifi` stay free of NetX Duo and stay
+out of the facade is what lets `fw_wifi` stay free of `ra8_tcpip` and stay
 host-testable.
 
 Like `c6_wifi_join`, this is always a credential-free image. At runtime it

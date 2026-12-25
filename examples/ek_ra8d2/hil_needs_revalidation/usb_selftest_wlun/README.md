@@ -4,7 +4,7 @@ The write-path counterpart to the read-only MSC self-loops: it exercises the
 host-to-device bulk-OUT data phase (SCSI `WRITE(10)`). The two USB ports are
 cabled to each other and one firmware image runs both stacks.
 
-USBFS on J11 is the **device**: a ThreadX + USBX Mass-Storage class exposing a
+USBFS on J11 is the **device**: an `fw_rtos` + `ra8_usb_core` Mass-Storage class exposing a
 single writable logical unit backed by a small RAM disk, whose `media_write`
 copies host data in and whose `media_read` serves it back. USBHS on J7 is the
 polled first-party **host**: it enumerates the device, `WRITE(10)`s a

@@ -1,7 +1,7 @@
 # mod_reload_cpu1
 
-CPU1, the RA8D2's Cortex-M33, runs the ThreadX Module Manager through the
-whole load/unload round trip of upstream's `sample_threadx_module_manager.c`.
+CPU1, the RA8D2's Cortex-M33, runs the `fw_rtos` Module Manager through a
+full load/start/stop/unload/reload round trip.
 It loads the hello-world module (`mod_hello_m33`) in place from its own MRAM
 and starts it. Once the start thread has run 10 times it stops and unloads the
 module, then loads and starts it again from the same blob. The Cortex-M85
@@ -26,11 +26,10 @@ Everything is Zig:
   first manager step that failed, the round (1 or 2) and that round's run
   count.
 - `linker_script_cpu1.ld`: the board's M33 map plus `.txm_module`, where the
-  packed module sits (`Cpu1Image.txm_module`).
+  packed module sits.
 
 It is `mod_manager_cpu1` plus the stop/unload/reload steps.
-There is no CMakeLists.txt; the app exists only in the Zig build graph.
-`zig build arm` emits `mod_reload_cpu1.elf` (with CPU1's image embedded) and
+Build with `zig build arm`, which emits `mod_reload_cpu1.elf` (with CPU1's image embedded) and
 `mod_reload_cpu1_cpu1.elf`.
 
 Not yet validated on hardware, hence `hw_pending`.

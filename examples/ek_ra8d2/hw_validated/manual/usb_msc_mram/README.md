@@ -10,7 +10,7 @@ live.
 
 The LUN reports write-protected via MODE SENSE and rejects WRITE(10) with DATA
 PROTECT sense, so hosts mount it read-only and the MRAM is never touched. It is
-built on the same ThreadX + USBX storage scaffold as `usb_msc_device`;
+built on the same `fw_rtos` + `ra8_usb_core` storage scaffold as `usb_msc_device`;
 `usb_msc_mram_hs` is the high-speed twin.
 
 The synthesized data region is padded well past the end of the file so that the

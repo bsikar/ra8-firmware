@@ -1,6 +1,6 @@
 # mod_helium_m85
 
-The RA8D2's Cortex-M85 (CPU0) runs the ThreadX Module Manager and starts
+The RA8D2's Cortex-M85 (CPU0) runs the `fw_rtos` Module Manager and starts
 `mod_helium_m85`, a module built for the M85 with MVE. It shows
 that a switch between a kernel thread and a module thread keeps each
 side's Helium state:
@@ -24,6 +24,5 @@ mod_helium_m85: Q0-Q7 and VPR kept across 10 switches PASS
   stopped`.
 - `linker_append.ld`: `.txm_module` in MRAM, where the packed module sits.
 
-There is no CMakeLists.txt: the app exists only in the Zig build graph.
-`zig build arm` emits `mod_helium_m85.elf`. Not yet validated on hardware,
+Build with `zig build arm`, which emits `mod_helium_m85.elf`. Not yet validated on hardware,
 hence `hw_pending`.

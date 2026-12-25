@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT -->
 # fwapp_setup_hello
 
 The `.fwapp` setup example: the whole module-packaging path,
-from a ThreadX module binary to a signed, permission-carrying `.fwapp` the
+from an `fw_rtos` module binary to a signed, permission-carrying `.fwapp` the
 Module Manager admits or refuses at load, in one readable file.
 [`setup_example.zig`](setup_example.zig) runs it under `zig build test`.
 

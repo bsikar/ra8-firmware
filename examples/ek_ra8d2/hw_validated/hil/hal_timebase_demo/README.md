@@ -7,7 +7,7 @@ confirmation.
 
 `ra8_time` historically programmed SysTick (`SYST_CSR` / `SYST_RVR` / `SYST_CVR`)
 and the DWT cycle counter (`DEMCR.TRCENA` / `DWT_CTRL.CYCCNTENA` / `DWT_CYCCNT`)
-through its own private address-cast accessors, and the ThreadX port
+through its own private address-cast accessors, and the `fw_rtos` port
 re-programmed the same SysTick independently. The primitive collects those exact
 accesses behind one driver. It lives in **`fw_core`, not `ra8_hal`**, so the
 Ring-1 `ra8_time` consumer can include it without an upward layering dependency.

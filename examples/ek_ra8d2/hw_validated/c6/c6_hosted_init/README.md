@@ -24,9 +24,9 @@ channel. That is the right way round, and not by luck:
   cannot miss the condition. It raises the same callback, and the vendored
   driver never sees the difference.
 
-## Where ThreadX object creation has to happen
+## Where `fw_rtos` object creation has to happen
 
-`ra8_esp_hosted_port_init()` creates ThreadX byte pools, mutexes and timers, so
+`ra8_esp_hosted_port_init()` creates `fw_rtos` byte pools, mutexes and timers, so
 it cannot run before the kernel. `main()` does only the bare-metal half --
 clocks, module-stop, SysTick, console -- and then enters the kernel; port init
 runs from `tx_application_define()`, which registers the event handler first.

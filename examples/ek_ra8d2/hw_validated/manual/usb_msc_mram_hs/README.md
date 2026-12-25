@@ -20,7 +20,7 @@ CDC never touched:
    run of spurious entries, with a SysTick hook re-enabling it) plus a W0C
    acknowledgement of those bits.
 2. **DVSQ mirror policy.** USBHS INTSTS0 bit 7 is VBUS status, not suspend --
-   suspend is bit 6 on both controllers -- and the hardware DVSQ lags the USBX
+   suspend is bit 6 on both controllers -- and the hardware DVSQ lags the `ra8_usb_core`
    stack during SET_CONFIGURATION. State mirroring is therefore upgrade-only,
    and the stack is told about a disconnect only on a true Default-state entry
    from a real bus reset.

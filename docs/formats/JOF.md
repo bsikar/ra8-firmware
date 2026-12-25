@@ -145,7 +145,7 @@ whatever the source already lost. The no-quality-loss rule forbids that: a
 manga page that has already been JPEG-compressed once should not acquire fresh
 ringing artifacts just because the device wanted smaller tiles.
 
-DEFLATE is lossless, it is already in the tree (miniz, reached through
+DEFLATE is lossless, it is already in the tree (`fw_deflate`, reached through
 `fw_compress()` / `ra8_decompress()`), it inflates a 64 KiB tile in
 bounded RAM with **zero heap**, and it compresses the flat colour regions and
 sharp line art that dominate manga extremely well. Codec 0 (raw) remains for
@@ -219,8 +219,8 @@ straight to the second point.
 **2. It would be our parser either way.** libtiff is not a candidate: it is
 built on `_TIFFmalloc` and allocates throughout, colliding directly with NASA
 P10 Rule 3 (zero dynamic allocation). Note that **size is not the objection** --
-this tree vendors NetX Duo (~481k lines) and ThreadX (~468k), either of which
-dwarfs libtiff, so a large vendored dependency is plainly not banned here. The
+even when this tree historically carried large third-party C stacks before
+retiring them into pure Zig, raw line count was never the blocker. The
 objections are the heap and a CVE surface that must be tracked forever for a
 decoder eating untrusted input.
 
@@ -468,7 +468,7 @@ Together they mean a corrupt index can waste a read but cannot produce pixels
 the caller will misinterpret.
 
 `jof_stored_bound()` sizes the scratch buffer. For deflate it returns
-`raw + raw/8 + 256`, the safe over-estimate of miniz's worst-case expansion on
+`raw + raw/8 + 256`, the safe over-estimate of DEFLATE's worst-case expansion on
 incompressible input -- because DEFLATE on random data is slightly *larger*
 than the input, and a scratch buffer sized at exactly `raw` would fail on a
 noise tile.

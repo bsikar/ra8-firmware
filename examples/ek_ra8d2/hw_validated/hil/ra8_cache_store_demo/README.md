@@ -4,7 +4,7 @@ Runs the whole `fw_cache_store` lifecycle end to end on the target -- the
 persistent key-to-blob cache that backs compiled `.rabook` containers,
 which had no direct example before this one.
 
-One pass covers: format and mount a store over LevelX standalone; put and get
+One pass covers: format and mount a store over standalone `ra8_wear_level`; put and get
 several keyed render/glyph blobs whose sizes cross sector boundaries and read
 each back byte-identical; pin the cover atlas so it can never be evicted, evict
 a render tile, and confirm the evicted key is now a miss, the survivors still
@@ -29,8 +29,8 @@ the property the persistence check needs: control RAM lost, on-media content
 survives. A real Octo-SPI part persists across an actual power cycle; the RAM
 model persists across the in-process remount.
 
-The app forces `RA8_USE_LEVELX_STANDALONE=ON`, which builds the vendored LevelX
-NOR sources with `LX_STANDALONE_ENABLE` so no ThreadX is pulled in.
+The app selects `levelx_standalone` in `app.zon` (`LX_STANDALONE_ENABLE`),
+building `ra8_wear_level` in standalone mode so no `fw_rtos` kernel is pulled in.
 
 The same core and the same RAM NOR driver are compiled into the host unit test,
 so `just quality::local::test` drives byte-identical logic on x86_64.

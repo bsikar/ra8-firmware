@@ -20,7 +20,7 @@ from a bench capture showing the PASS banner.
 ## The bug it pins
 
 A large real novel was reported to fail `epub_open` with
-`k_ra8_err_no_mem`. The cause was not the miniz ZIP central-directory arena, which
+`k_ra8_err_no_mem`. The cause was not the ZIP central-directory arena, which
 comfortably holds more entries than that book has; it was the shared OPF/NCX
 scratch buffer (`k_epub_opf_xml_buf`) overflowing on a book with a large OPF
 and NCX. That buffer was enlarged. The bounded XML reader itself uses

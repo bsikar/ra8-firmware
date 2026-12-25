@@ -90,7 +90,7 @@ To run across both confirmed and trial boots without reverting:
    (including `ra8_dfu_confirm()`) must execute from SRAM. See
    `payload/confirm_payload.zig`, `payload/confirm_payload.ld`, and
    `scripts/build_confirm_payload.sh` for a freestanding minimal reference image
-   that links `libra8_dfu_boot.a`, `libra8_hal.a`, `libfw_core.a`, and
+   that links `ra8_dfu`, `ra8_hal`, `fw_core`, and
    `ra8_flash.c`.
 2. **Initialize or preserve flash/MRAM access and run self-test:** Call
    `ra8_flash_init()` and run post-boot health checks (clock, comms, peripheral

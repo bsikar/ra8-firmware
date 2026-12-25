@@ -2,7 +2,7 @@
 
 USB Mass Storage smoke test on USB-FS. The board enumerates as a removable drive
 backed by a blank RAM disk with no filesystem on it, so the host formats it; the
-USBX device storage class serves the BOT/SCSI transport and the app supplies the
+`ra8_usb_core` device storage class serves the BOT/SCSI transport and the app supplies the
 RAM-backed read, write and status hooks. It is the scaffold the MRAM storage
 apps are built on.
 
@@ -14,7 +14,7 @@ a file, unmounting, remounting, and finding the file still there.
 Getting macOS to accept the device took two first-party fixes that the Linux
 path had happily ignored:
 
-- The vendored USBX INQUIRY handler reports RESPONSE DATA FORMAT 0 (SCSI-1) and
+- The `ra8_usb_core` INQUIRY handler reports RESPONSE DATA FORMAT 0 (SCSI-1) and
   ignores the EVPD bit. macOS answers that with a Bulk-Only Mass Storage Reset
   and abandons the device. It is replaced by a first-party override under
   `libs/ra8_usb_core/` that reports SPC-2 and serves VPD pages 0x00 and 0x80.

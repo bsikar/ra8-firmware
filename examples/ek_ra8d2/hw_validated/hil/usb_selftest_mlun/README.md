@@ -16,7 +16,7 @@ identical bytes.
 
 ## Why two LUNs
 
-The vendored USBX Cortex-M33 port defaults `UX_MAX_SLAVE_LUN` to **1**, and that
+The `ra8_usb_core` storage layer defaults `UX_MAX_SLAVE_LUN` to **1**, and that
 value sizes the storage class's LUN arrays -- a device declaring more LUNs than
 the cap overruns the parameter struct. the USB build configuration raises the cap
 tree-wide so the Mass-Storage class can expose more than one unit. Two is the

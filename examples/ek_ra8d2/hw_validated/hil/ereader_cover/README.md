@@ -2,7 +2,7 @@
 
 The headline "show the book cover" pipeline, end to end: pull the cover
 image out of an `.epub`, decode it, scale it to fit, and render it. The EPUB is
-opened in memory from a baked fixture (vendored miniz plus the bounded XML
+opened in memory from a baked fixture (`fw_deflate` plus the bounded `fw_xml`
 reader, zero-heap through a static arena); `epub_get_cover_image` resolves
 the `properties="cover-image"` manifest item; `ra8_img_decode_blit` decodes the
 PNG with `stb_image`, nearest-neighbour scales it preserving aspect ratio, and

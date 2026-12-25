@@ -25,11 +25,14 @@ no software fallback may be reported as a hardware KAT pass.
    canned or predictable entropy.
 
 3. **Hardware Qualification Status:**
-   Hardware qualification remains incomplete pending unencumbered driver primitives.
-   Renesas drives RSIP-E50D via closed-source FSP binary libraries (`librsip.a`),
-   which cannot be linked into open-source MIT firmware. Direct MMIO attempts to
-   invented register offsets at `0x403B0000` fail on silicon (reads return zero,
-   writes do not stick, and BIST never asserts).
+   Hardware qualification remains incomplete pending an approved RSIP-E50D driver
+   path. The RA8D2 Hardware User's Manual (Ch 52, pp. 3302-3307) publishes no
+   public MMIO register map for RSIP-E50D (`0x403B0000` is undocumented, and
+   direct probes to invented offsets fail on silicon). Upstream `renesas/fsp`
+   distributes obfuscated C procedure sources under `ra/fsp/src/r_rsip_protected/`
+   with `BSD-3-Clause` SPDX notices (no NDA and no closed `librsip.a`), but
+   vendoring them requires an explicit ADR-0026 SOUP exception; see
+   `docs/VENDOR_BLOBS.md`.
 
 The root-of-trust image digest in `ra8_rot` works reliably on silicon because it
 deliberately uses the verified, constant-time software backend.

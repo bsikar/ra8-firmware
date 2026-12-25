@@ -13,7 +13,7 @@ answers `GET_PORT_STATUS` / `GET_DEVICE_ID` / `SOFT_RESET` (USB Printer Class 1.
 sec 4.2) from the class layer's port-status shadow. The vendor interface is a
 bulk OUT to bulk IN loopback for a host libusb or WinUSB script.
 
-Unlike the ThreadX + USBX device demos, this app has **no RTOS and no USBX**: the
+Unlike the `fw_rtos` + `ra8_usb_core` device demos, this app has **no RTOS and no `ra8_usb_core` class layer**: the
 native `ra8_usb` driver carries no chapter-9 responder, so `src/main.zig` runs a small
 polled chapter-9 loop answering the standard `GET_DESCRIPTOR` / `SET_ADDRESS` /
 `SET_CONFIGURATION` requests and handing class and vendor SETUPs to the two class

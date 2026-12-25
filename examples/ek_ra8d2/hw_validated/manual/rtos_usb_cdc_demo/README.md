@@ -1,9 +1,9 @@
 # rtos_usb_cdc_demo
 
 RTOS + USB CDC ACM echo on the board's on-board USB-FS receptacle (J11),
-running through the project's USBX device-controller bridge onto the
+running through the project's `ra8_usb_core` device-controller bridge onto the
 hand-written `ra8_usb` driver (HUM Ch 36 "USBFS"). The host enumerates the
-device because USBX's chapter-9 state machine answers SETUP packets through that
+device because `ra8_usb_core`'s chapter-9 state machine answers SETUP packets through that
 bridge. Every byte received on bulk-OUT is echoed back and LED1 toggles per
 byte, so typing at the far end produces a visible blink pattern.
 

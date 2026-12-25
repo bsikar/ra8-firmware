@@ -10,7 +10,7 @@ The SD hello-world module proof of concept. CPU0:
    signature) copy, then flips the file's last payload byte in
    RAM, checks the gate refuses that tampered copy, and restores it;
 3. reads and admits `mod_fault_m33.fwapp` from the same card the same way;
-4. memory-loads the hello module through the ThreadX Module Manager, starts
+4. memory-loads the hello module through the `fw_rtos` Module Manager, starts
    it unprivileged, waits for its start thread to run ten times, then stops
    and unloads it (`src/module.zig`), and does all of that a second time from
    the same image. After each unload the manager's module-memory

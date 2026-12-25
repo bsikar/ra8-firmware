@@ -1,6 +1,6 @@
 # usb_hid_device
 
-USBX HID device demo. The board enumerates on USB-FS as a three-button
+`ra8_usb_core` HID device demo. The board enumerates on USB-FS as a three-button
 boot-protocol mouse -- the canonical descriptor from USB HID 1.11 sec E.10 --
 and pushes a four-pixel cursor jiggle to the host once a second on the
 interrupt-IN pipe, with LED1 toggling per report sent.

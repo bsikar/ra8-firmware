@@ -2,7 +2,7 @@
 
 Exercises `libs/fw_wdt_supervisor` end to end on the bench: the WWDT is
 refreshed only when **every** registered worker thread has called
-`fw_wdt_supervisor_checkin` inside its own deadline. Two synthetic ThreadX
+`fw_wdt_supervisor_checkin` inside its own deadline. Two synthetic `fw_rtos`
 workers check in on disjoint cadences while the supervisor thread, auto-spawned
 by `fw_wdt_supervisor_start`, ticks faster than either and decides each time
 whether to refresh. A J-Link memprobe watches a liveness counter that worker A

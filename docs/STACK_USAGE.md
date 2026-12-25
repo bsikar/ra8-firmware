@@ -88,12 +88,11 @@ The stack-usage check builds every EVM-tier app (everything under
 The stack-usage check regenerates the report. This section describes the
 shape the report always has, rather than what it said on one day.
 
-The largest frames in the tree belong to the vendored miniz
-deflate / zip helpers, which link only into the book-reading apps. They
-are SOUP: the project vendors third-party libraries unmodified and
-writes integration shims around them, so the answer to a large upstream
-frame is the per-app `STACK_USAGE_BYTES` override that sizes the
-consuming app's main stack -- not an edit to `libs/third_party/`.
+The largest codec frames in the tree belong to the pure-Zig DEFLATE
+helpers in `apps/shared_libs/fw_deflate/`, which link only into the
+book-reading and compression apps. Where a worker thread runs them,
+size the consuming app's stack budget via its `app.zon` `stack_bytes`
+setting.
 
 The largest first-party frames are the RSIP protected-mode routines in
 `libs/ra8_hal/src/rsip_protected.zig`, and that is deliberate: each
@@ -101,9 +100,8 @@ holds an unwrapped key or modulus scratch buffer plus a full
 `ra8_rsip_key_handle_t` on the stack, so the secret material is scrubbed
 via `scrub` (internal/rsip_protected.zig) when the frame unwinds. Moving those buffers into `.bss`
 would either persist the secret across calls or require an explicit
-clear-on-exit path that doubles the attack surface. Each carries an
-inline `RA8_STACK_BUDGET(N)` matching its `.su` value and a
-`@par Stack-budget deviation:` block that says why.
+clear-on-exit path that doubles the attack surface. Each carries an explicit exemption entry in `tools/ra8_size_gates`
+and a `///` doc comment explaining why.
 
 No function anywhere in the report carries a `dynamic` qualifier,
 because one is a hard failure of the gate below: NASA Power-of-10
@@ -117,16 +115,11 @@ Behaviour:
 
 * If no `.su` files exist yet (fresh clone) the gate is a no-op so
   the first commit on a clean tree never blocks.
-* **Soft violations in first-party TUs** (per-app frame > 2048 bytes
-  in any file outside `libs/third_party/`) -- HARD FAIL. The author
-  must either reduce the frame (move scratch buffers to module-static
-  storage) or enroll the function in `FIRST_PARTY_EXEMPTIONS` at the
-  the `tools/ra8_size_gates` exemptions list with a written
+* **Soft violations** (per-app frame > 2048 bytes) -- HARD FAIL. The
+  author must either reduce the frame (move scratch buffers to
+  module-static storage) or enroll the function in
+  `FIRST_PARTY_EXEMPTIONS` in `tools/ra8_size_gates` with a written
   rationale.
-* **Soft violations in third-party SOUP** (`libs/third_party/`) --
-  reported but ignored. They are the miniz deflate / zip helpers,
-  invoked only from a worker thread that carries a generously-sized
-  stack. SOUP is qualified per `docs/third_party/`.
 * **Critical-module breaches** (`ra8_isr` / `ra8_check` / `ra8_err` /
   `ra8_mpu` / `ra8_cgc` / `ra8_pfs` > 256 bytes) -- HARD FAIL via the
   existing critical-path gate inside the script.

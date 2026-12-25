@@ -15,6 +15,6 @@ on a quantised copy.
 
 The fixture is baked already-inflated, so the gate needs no decompressor. A real
 device instead reads the compressed `.rabook` off SD and inflates it through
-`book_open()` with a miniz-backed inflate adapter, sizes the scratch buffer
+`book_open()` with an `fw_deflate`-backed inflate adapter, sizes the scratch buffer
 to `k_book_library_max_inflated` from the generated `book_library.h`,
 and places both the scratch and the framebuffer in SDRAM rather than SRAM.

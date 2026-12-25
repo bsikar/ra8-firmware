@@ -1,7 +1,7 @@
 # c6_camera_livestream
 
 Serves camera frames and microphone audio from the board over the ESP32-C6
-radio. The RA8D2 runs NetX Duo, DHCP, an HTTP server, CEU capture, colour
+radio. The RA8D2 runs `ra8_tcpip`, DHCP, an HTTP server, CEU capture, colour
 conversion and a software JPEG encoder; the co-processor stays on its stock
 esp-hosted image and does nothing but carry 802.3 frames. A browser on the bench
 network gets a page that continuously reloads fresh stills, a rolling

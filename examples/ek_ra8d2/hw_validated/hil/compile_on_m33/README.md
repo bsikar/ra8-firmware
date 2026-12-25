@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 # compile_on_m33
 
 The complete bounded EPUB-to-RABOOK1 path running on the Cortex-M33 (#149b):
-miniz reads the archive, `xml` and the EPUB consumers parse metadata and
+`fw_deflate` reads the archive, `fw_xml` and `fw_epub` parse metadata and
 chapters, and `apps/shared_libs/fw_rabook_compile` emits the result. On a real import the
 heavy conversion belongs on the M33 @ 250 MHz precisely so the M85 @ 1 GHz stays
 free to keep the reader UI live. Here the M33 builds a small compiled book and

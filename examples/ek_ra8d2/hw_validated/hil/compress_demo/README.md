@@ -15,8 +15,7 @@ library allocates for itself.
 
 ## Compression is opt-in on purpose
 
-`fw_compress.h` is deliberately **not** part of the `ra8_io.h` umbrella,
-because it pulls in the vendored miniz. An app that wants it includes the header
-directly and adds `miniz` to its `app.zon` library list, as this one does.
-Plain `ra8_io` consumers such as `ra8_io_demo` therefore carry no compressor and
-no miniz dependency at all.
+`fw_compress` is deliberately **not** part of the `ra8_io` umbrella,
+so plain `ra8_io` consumers such as `ra8_io_demo` do not pull in the
+DEFLATE codec (`fw_deflate`). Apps that need compression opt in explicitly
+in `app.zon`, as this one does.

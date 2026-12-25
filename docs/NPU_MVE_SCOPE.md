@@ -25,7 +25,7 @@ Separation is enforced at compile time and in emulation:
 
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
-| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, ThreadX MVE `Q0-Q7` / `VPR` context preservation (`apps/board/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
+| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`apps/board/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
 | **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
@@ -39,7 +39,7 @@ Separation is enforced at compile time and in emulation:
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
   bit-identical scalar fallback on host builds.
 - **RTOS Helium context integrity (`apps/board/rtos_modules/mod_helium_m85`):**
-  Proves that preemptive ThreadX module switches on Cortex-M85 preserve both
+  Proves that preemptive `fw_rtos` module switches on Cortex-M85 preserve both
   kernel and module `Q0-Q7` (`S0-S31`) vector lanes and `VPR.P0` predication
   state across exception return.
 - **Translation preprocessing and int8 vector ops (`libs/fw_translate`):**

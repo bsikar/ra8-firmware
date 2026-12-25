@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 776" width="1060" role="img" aria-label="Repository architecture layered pure-Zig workspace map. Four downward-only tiers wired by explicit build.zig.zon path dependencies and enforced by tools/check_portability.py: (1) apps/ and examples/ (7 host tools, 15 shared_libs product cores, board stand_alone and rtos_modules, 4 board example tiers), (2) libs/fw_* (52 portable chip-agnostic packages), (3) libs/if* (5 hardware-neutral vtable seams and RA8 adapters), and (4) libs/ra8_* (26 Renesas RA8 silicon, TrustZone, PAL, and board packages with ra8_hal as the sole MMIO owner).">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 776" width="1060" role="img" aria-label="Repository architecture layered pure-Zig workspace map. Four downward-only tiers wired by explicit build.zig.zon path dependencies and enforced by tools/check_portability.py: (1) apps/ and examples/ (6 host tools, 15 shared_libs product cores, board stand_alone and rtos_modules, 4 board example tiers), (2) libs/fw_* (52 portable chip-agnostic packages), (3) libs/if* (5 hardware-neutral vtable seams and RA8 adapters), and (4) libs/ra8_* (26 Renesas RA8 silicon, TrustZone, PAL, and board packages with ra8_hal as the sole MMIO owner).">
   <defs>
     <marker id="aInk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#1b1f24"/>
@@ -31,7 +31,7 @@
     <text x="34" y="92" fill="#0969da" font-size="11" font-weight="bold">Tier 1 -- apps/ &amp; examples/ (products, loadable modules, HIL demos)</text>
 
     <rect x="36" y="104" width="188" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
-    <text x="130" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">apps/host/ (7)</text>
+    <text x="130" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">apps/host/ (6)</text>
     <text x="130" y="142" text-anchor="middle" fill="#57606a" font-size="9">cbz2jof, reg_gen,</text>
     <text x="130" y="158" text-anchor="middle" fill="#57606a" font-size="9">pipeline, pyramid</text>
 

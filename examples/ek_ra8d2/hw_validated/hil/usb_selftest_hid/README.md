@@ -3,7 +3,7 @@
 The **interrupt-transfer** member of the USB self-loop matrix: the device
 streams input reports on its interrupt-IN endpoint and the host reads and
 byte-checks them, through a real HID class. The two USB ports are cabled to each
-other and one image runs both stacks -- USBFS (J11) is a ThreadX + USBX HID
+other and one image runs both stacks -- USBFS (J11) is an `fw_rtos` + `ra8_usb_core` HID
 class with a vendor 8-byte input report, USBHS (J7) a self-contained polled host
 on the first-party `ra8_usb_host_*` primitives. No OS HID driver is involved.
 

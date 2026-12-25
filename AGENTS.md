@@ -45,7 +45,7 @@ just tests::build                   # host unit tests
 just tests::ci_scripts              # CI/HIL configuration self-tests
 zig build shapes                    # verify app shape ledger
 zig build parity                    # verify parity checks
-zig build test-soup                 # verify external component checks
+zig build test-codecs               # verify codec checks (alias: test-soup)
 ```
 
 ## Coding Rules

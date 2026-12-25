@@ -47,13 +47,13 @@ and the payload header / checksum / transaction are first-party mirrors of
 vendored code that cannot be built here: the vendored send path expands an
 allocation whose failure arm is a `goto` (NASA Rule 1), and the vendored
 transaction task is written against ESP-IDF's Wi-Fi API. Restating six bytes of
-framing beats importing a rule violation. SPI, GPIO and ThreadX objects are
+framing beats importing a rule violation. SPI, GPIO and `fw_rtos` objects are
 reached only through the vendored `g_h.funcs` vtable, so the pump sees exactly
 what the vendored driver would see.
 
 Unpacking a protobuf needs an allocator and this image has no heap -- `_sbrk` is
 a strong symbol that reports a fatal error. The decoder is handed an allocator
-backed by the esp-hosted port's fixed ThreadX byte pool, carved once at init,
+backed by the esp-hosted port's fixed `fw_rtos` byte pool, carved once at init,
 which is what keeps the decode inside NASA Power of 10 Rule 3. Every unpacked
 message is freed on every path.
 

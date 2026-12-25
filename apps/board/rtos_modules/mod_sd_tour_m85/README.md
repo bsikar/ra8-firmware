@@ -6,7 +6,7 @@ the call table defines driven end to end.
 CPU0 brings up the micro-SD card, mounts its FAT volume and reads the signed
 `mod_tour_m33.fwapp` (card.zig), admits it through fw_app's gate with the
 pinned test key and refuses a tampered copy (verify.zig), reads the
-manifest, and runs the module through the ThreadX Module Manager
+manifest, and runs the module through the `fw_rtos` Module Manager
 (module.zig). The image's `_txm_module_manager_application_request`
 (backend.zig) is the hook the manager's kernel dispatch calls: it names the
 module from the admitted manifest, reads the module's data range off the
