@@ -10,7 +10,15 @@ const huff = @import("jpeg_huff.zig");
 
 const DecodeError = types.DecodeError;
 
+const max_point_transform: u8 = 13;
+
 pub inline fn clampI16(v: i32) i16 {
+    if (v < std.math.minInt(i16)) return std.math.minInt(i16);
+    if (v > std.math.maxInt(i16)) return std.math.maxInt(i16);
+    return @intCast(v);
+}
+
+inline fn clampI64ToI16(v: i64) i16 {
     if (v < std.math.minInt(i16)) return std.math.minInt(i16);
     if (v > std.math.maxInt(i16)) return std.math.maxInt(i16);
     return @intCast(v);
@@ -48,7 +56,7 @@ pub fn decodeBaselineBlock(
         if (k >= 64 or size > 10) return error.CorruptData;
         const coeff = try br.receiveExtend(@intCast(size));
         const zi = huff.zigzag[k];
-        out_block[zi] = coeff * @as(i32, qtable[zi]);
+        out_block[zi] = std.math.mul(i32, coeff, @as(i32, qtable[zi])) catch return error.CorruptData;
         k += 1;
     }
 }
@@ -94,17 +102,19 @@ pub fn decodeProgDcFirst(
     al: u8,
     block: *[64]i16,
 ) DecodeError!void {
+    if (al > max_point_transform) return error.CorruptData;
     const dc_cat = try br.decodeSymbol(dc_tbl);
     if (dc_cat > 11) return error.CorruptData;
     const diff = if (dc_cat > 0) try br.receiveExtend(@intCast(dc_cat)) else 0;
     dc_pred.* +%= diff;
-    block[0] = clampI16(dc_pred.* << @intCast(al));
+    block[0] = clampI64ToI16(@as(i64, dc_pred.*) << @as(u6, @intCast(al)));
 }
 
 pub fn decodeProgDcRefine(br: *huff.BitReader, al: u8, block: *[64]i16) DecodeError!void {
+    if (al > max_point_transform) return error.CorruptData;
     const bit = try br.readBit();
     if (bit != 0) {
-        const p1: i32 = @as(i32, 1) << @intCast(al);
+        const p1: i32 = @as(i32, 1) << @as(u5, @intCast(al));
         block[0] = clampI16(@as(i32, block[0]) | p1);
     }
 }
@@ -118,6 +128,7 @@ pub fn decodeProgAcFirst(
     eobrun: *u32,
     block: *[64]i16,
 ) DecodeError!void {
+    if (al > max_point_transform or ss == 0 or ss > se or se >= 64) return error.CorruptData;
     if (eobrun.* > 0) {
         eobrun.* -= 1;
         return;
@@ -132,7 +143,7 @@ pub fn decodeProgAcFirst(
                 k += 16;
                 continue;
             }
-            eobrun.* = (@as(u32, 1) << @intCast(r));
+            eobrun.* = (@as(u32, 1) << @as(u5, @intCast(r)));
             if (r > 0) eobrun.* += try br.readBits(@intCast(r));
             eobrun.* -= 1;
             return;
@@ -140,7 +151,7 @@ pub fn decodeProgAcFirst(
         k += r;
         if (k > se or s > 10) return error.CorruptData;
         const val = try br.receiveExtend(@intCast(s));
-        block[huff.zigzag[k]] = clampI16(val << @intCast(al));
+        block[huff.zigzag[k]] = clampI64ToI16(@as(i64, val) << @as(u6, @intCast(al)));
         k += 1;
     }
 }
@@ -154,7 +165,8 @@ pub fn decodeProgAcRefine(
     eobrun: *u32,
     block: *[64]i16,
 ) DecodeError!void {
-    const p1: i32 = @as(i32, 1) << @intCast(al);
+    if (al > max_point_transform or ss == 0 or ss > se or se >= 64) return error.CorruptData;
+    const p1: i32 = @as(i32, 1) << @as(u5, @intCast(al));
     const m1: i32 = -p1;
     const p1_u: u32 = @intCast(p1);
     var k: usize = ss;
@@ -227,13 +239,17 @@ pub fn resampleRow(
     v_interp: bool,
     out: []u8,
 ) void {
-    const h2 = (h_samp * 2 == max_h);
+    if (width == 0 or max_h == 0 or comp_w == 0 or out.len < width) return;
+    const eff_comp_w = @min(comp_w, if (v_interp) @min(row_near.len, row_far.len) else row_near.len);
+    if (eff_comp_w == 0) return;
+    const h2 = (@as(u16, h_samp) * 2 == @as(u16, max_h));
     if (!h2 and !v_interp) {
-        if (h_samp == max_h) {
+        if (h_samp == max_h and row_near.len >= width) {
             @memcpy(out[0..width], row_near[0..width]);
         } else {
             for (0..width) |x| {
-                out[x] = row_near[(x * h_samp) / max_h];
+                const cx = @min((x * h_samp) / max_h, eff_comp_w - 1);
+                out[x] = row_near[cx];
             }
         }
         return;
@@ -241,11 +257,11 @@ pub fn resampleRow(
 
     if (h2 and !v_interp) {
         for (0..width) |x| {
-            const cx = x >> 1;
+            const cx = @min(x >> 1, eff_comp_w - 1);
             const cn = if ((x & 1) == 0)
                 (if (cx > 0) cx - 1 else 0)
             else
-                (if (cx + 1 < comp_w) cx + 1 else cx);
+                (if (cx + 1 < eff_comp_w) cx + 1 else cx);
             const acc: u32 = @as(u32, row_near[cx]) * 3 + row_near[cn] + 2;
             out[x] = @intCast(acc >> 2);
         }
@@ -254,7 +270,8 @@ pub fn resampleRow(
 
     if (!h2 and v_interp) {
         for (0..width) |x| {
-            const cx = if (h_samp == max_h) x else (x * h_samp) / max_h;
+            const raw_cx = if (h_samp == max_h) x else (x * h_samp) / max_h;
+            const cx = @min(raw_cx, eff_comp_w - 1);
             const acc: u32 = @as(u32, row_near[cx]) * 3 + row_far[cx] + 2;
             out[x] = @intCast(acc >> 2);
         }
@@ -263,11 +280,11 @@ pub fn resampleRow(
 
     // 2x2 triangle (9:3:3:1) upsampling matching libjpeg / stb_image.
     for (0..width) |x| {
-        const cx = x >> 1;
+        const cx = @min(x >> 1, eff_comp_w - 1);
         const cn = if ((x & 1) == 0)
             (if (cx > 0) cx - 1 else 0)
         else
-            (if (cx + 1 < comp_w) cx + 1 else cx);
+            (if (cx + 1 < eff_comp_w) cx + 1 else cx);
         const ha: u32 = @as(u32, row_near[cx]) * 3 + row_near[cn];
         const hb: u32 = @as(u32, row_far[cx]) * 3 + row_far[cn];
         out[x] = @intCast((ha * 3 + hb + 8) >> 4);

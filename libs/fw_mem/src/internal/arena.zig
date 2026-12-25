@@ -76,6 +76,7 @@ fn alignUp(addr: usize, alignment: u32) ?usize {
 
 pub fn init(arena: *Arena, base: [*]u8, size: u32) Err {
     if (size == 0) return .invalid_size;
+    if (@addWithOverflow(@intFromPtr(base), @as(usize, size))[1] != 0) return .invalid_size;
     arena.base = base;
     arena.size = size;
     arena.used = 0;
@@ -86,6 +87,8 @@ pub fn init(arena: *Arena, base: [*]u8, size: u32) Err {
 pub fn carve(arena: *Arena, bytes: u32, alignment: u32, out_ptr: *?*anyopaque) Err {
     if (bytes == 0) return .invalid_size;
     if (!isPow2(alignment)) return .invalid_arg;
+    const base_ptr = arena.base orelse return .invalid_state;
+    if (arena.used > arena.size) return .invalid_state;
 
     const aligned = alignUp(arena.cursor(), alignment) orelse return .no_mem;
     const limit = arena.end();
@@ -93,13 +96,13 @@ pub fn carve(arena: *Arena, bytes: u32, alignment: u32, out_ptr: *?*anyopaque) E
     if (bytes > limit - aligned) return .no_mem;
 
     out_ptr.* = @ptrFromInt(aligned);
-    arena.used = @intCast(aligned + bytes - @intFromPtr(arena.base));
+    arena.used = @intCast(aligned + bytes - @intFromPtr(base_ptr));
     arena.noteHighWater();
     return .ok;
 }
 
 pub fn remaining(arena: *const Arena) u32 {
-    return arena.size - arena.used;
+    return arena.size -| arena.used;
 }
 
 pub fn highWater(arena: *const Arena) u32 {
@@ -144,8 +147,9 @@ pub fn carveAll(arena: *Arena, slots: []const Slot) Err {
     if (fits != .ok) return fits;
 
     for (slots) |slot| {
-        // The probe already proved every one of these succeeds.
-        std.debug.assert(carve(arena, slot.bytes, slot.alignment, slot.out_ptr.?) == .ok);
+        const out = slot.out_ptr orelse return .null_ptr;
+        const err = carve(arena, slot.bytes, slot.alignment, out);
+        if (err != .ok) return err;
     }
     return .ok;
 }
@@ -159,6 +163,7 @@ pub fn carveRemaining(
     out_bytes: *u32,
 ) Err {
     if (!isPow2(alignment)) return .invalid_arg;
+    if (arena.base == null or arena.used > arena.size) return .invalid_state;
 
     const aligned = alignUp(arena.cursor(), alignment) orelse return .no_mem;
     const limit = arena.end();
@@ -440,5 +445,20 @@ const unit_tests = struct {
         try testing.expectEqual(@sizeOf(usize) + 4, @offsetOf(Arena, "used"));
         try testing.expectEqual(@sizeOf(usize) + 8, @offsetOf(Arena, "high_water"));
         try testing.expectEqual(@as(u32, 16), arena.Limits.slot_cap);
+    }
+
+    test "unbound or corrupted arena returns invalid_state cleanly without trapping" {
+        var unbound: Arena = .{ .base = null, .size = 64, .used = 0 };
+        var out: ?*anyopaque = null;
+        var out_bytes: u32 = 0;
+        try testing.expectEqual(Err.invalid_state, arena.carve(&unbound, 8, 8, &out));
+        try testing.expectEqual(Err.invalid_state, arena.carveRemaining(&unbound, 8, &out, &out_bytes));
+
+        const region = try Region.init(64);
+        defer region.deinit();
+        var corrupted = region.bind();
+        corrupted.used = 128;
+        try testing.expectEqual(@as(u32, 0), arena.remaining(&corrupted));
+        try testing.expectEqual(Err.invalid_state, arena.carve(&corrupted, 8, 8, &out));
     }
 };

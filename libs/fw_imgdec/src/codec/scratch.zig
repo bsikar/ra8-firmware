@@ -44,7 +44,7 @@ pub const ScratchArena = struct {
 
     /// Remaining raw bytes before alignment padding.
     pub fn remaining(self: *const ScratchArena) usize {
-        return self.buf.len - self.offset;
+        return self.buf.len -| self.offset;
     }
 
     /// Peak byte occupancy reached since `init`.
@@ -62,9 +62,10 @@ pub const ScratchArena = struct {
         }
 
         const base_addr = @intFromPtr(self.buf.ptr);
-        const cur_addr = base_addr + self.offset;
+        const cur_addr = addChecked(base_addr, self.offset) orelse return error.OutOfScratch;
         const mask = alignment - 1;
-        const aligned_addr = (cur_addr + mask) & ~mask;
+        const rounded = addChecked(cur_addr, mask) orelse return error.OutOfScratch;
+        const aligned_addr = rounded & ~mask;
         if (aligned_addr < cur_addr) return error.OutOfScratch;
 
         const pad = aligned_addr - cur_addr;
@@ -175,4 +176,12 @@ test "ScratchArena rejects OOM, bad alignment, and multiplication overflow" {
     // Zero-length alloc succeeds even when full.
     const empty = try arena.allocBytes(0, 1);
     try std.testing.expectEqual(@as(usize, 0), empty.len);
+}
+
+test "ScratchArena rejects extreme power-of-two alignment overflow without panicking" {
+    var backing: [32]u8 align(16) = undefined;
+    var arena = ScratchArena.init(&backing);
+    const huge_align: usize = @as(usize, 1) << (@bitSizeOf(usize) - 1);
+    try std.testing.expectError(error.OutOfScratch, arena.allocBytes(1, huge_align));
+    try std.testing.expectEqual(@as(usize, 0), arena.offset);
 }

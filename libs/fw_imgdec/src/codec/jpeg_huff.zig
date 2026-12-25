@@ -35,6 +35,7 @@ pub const HuffTable = struct {
     num_values: u16 = 0,
 
     pub fn build(self: *HuffTable, counts: *const [16]u8, values: []const u8) DecodeError!void {
+        self.valid = false;
         if (values.len > 256) return error.CorruptData;
         @memset(&self.fast, 0);
         @memset(&self.max_code, -1);
@@ -93,7 +94,7 @@ pub const BitReader = struct {
     pad_bytes: u16 = 0,
 
     pub fn init(data: []const u8, start_pos: usize) BitReader {
-        return .{ .data = data, .pos = start_pos };
+        return .{ .data = data, .pos = @min(start_pos, data.len) };
     }
 
     fn pullByte(self: *BitReader) u8 {
@@ -130,7 +131,7 @@ pub const BitReader = struct {
     }
 
     pub inline fn ensureBits(self: *BitReader, need: u7) void {
-        while (self.bit_count < need) {
+        while (self.bit_count < need and self.bit_count <= 56) {
             const b = self.pullByte();
             const shift: u6 = @intCast(56 - self.bit_count);
             self.bit_buf |= @as(u64, b) << shift;
@@ -192,8 +193,10 @@ pub const BitReader = struct {
             const shift: u6 = @intCast(64 - bits);
             code = (code << 1) | @as(u32, @intCast((self.bit_buf >> shift) & 1));
             const max_c = table.max_code[bits];
-            if (max_c >= 0 and @as(i32, @intCast(code)) <= max_c) {
-                const idx = table.val_offset[bits] + @as(u16, @intCast(code - table.min_code[bits]));
+            if (max_c >= 0 and @as(i32, @intCast(code)) <= max_c and code >= table.min_code[bits]) {
+                const delta = code - table.min_code[bits];
+                if (delta >= table.num_values) return error.CorruptData;
+                const idx = @as(u32, table.val_offset[bits]) + delta;
                 if (idx >= table.num_values) return error.CorruptData;
                 self.bit_buf <<= @intCast(bits);
                 self.bit_count -= @intCast(bits);

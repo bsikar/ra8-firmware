@@ -62,12 +62,14 @@ pub const Table = struct {
 
     /// The bucket `key` belongs in.
     pub fn bucketOf(self: Table, key: []const u8) u32 {
+        if (self.buckets.len == 0) return 0;
         const raw = if (self.hash) |h| h(key.ptr, self.key_bytes, self.hash_ctx) else fnv1a(key);
         return raw % @as(u32, @intCast(self.buckets.len));
     }
 
     /// Prepend cell `f` to the chain of the bucket its stored key hashes to.
     pub fn insert(self: Table, f: u32) void {
+        if (self.buckets.len == 0 or f >= self.meta.len) return;
         const b = self.bucketOf(self.keyOf(f));
         self.meta[f].hash_next = self.buckets[b];
         self.buckets[b] = @intCast(f);
@@ -76,6 +78,7 @@ pub const Table = struct {
     /// Unthread cell `f` from its chain. Bounded by the cell count, so a
     /// corrupt chain terminates instead of spinning (NASA P10 Rule 2).
     pub fn remove(self: Table, f: u32) void {
+        if (self.buckets.len == 0 or f >= self.meta.len) return;
         const b = self.bucketOf(self.keyOf(f));
         const target: i32 = @intCast(f);
         if (self.buckets[b] == target) {
@@ -83,8 +86,9 @@ pub const Table = struct {
         } else {
             var cur = self.buckets[b];
             var guard: usize = 0;
-            while (cur != list.none and guard < self.meta.len) : (guard += 1) {
+            while (cur >= 0 and guard < self.meta.len) : (guard += 1) {
                 const idx: u32 = @intCast(cur);
+                if (idx >= self.meta.len) break;
                 if (self.meta[idx].hash_next == target) {
                     self.meta[idx].hash_next = self.meta[f].hash_next;
                     break;
@@ -97,10 +101,12 @@ pub const Table = struct {
 
     /// The valid cell holding `key`, or null when it is not resident.
     pub fn lookup(self: Table, key: []const u8) ?u32 {
+        if (self.buckets.len == 0 or self.meta.len == 0) return null;
         var cur = self.buckets[self.bucketOf(key)];
         var guard: usize = 0;
-        while (cur != list.none and guard < self.meta.len) : (guard += 1) {
+        while (cur >= 0 and guard < self.meta.len) : (guard += 1) {
             const idx: u32 = @intCast(cur);
+            if (idx >= self.meta.len) break;
             if (self.meta[idx].valid != 0 and std.mem.eql(u8, self.keyOf(idx), key)) return idx;
             cur = self.meta[idx].hash_next;
         }
@@ -155,12 +161,14 @@ const unit_tests = struct {
 
     /// Hash by the first key byte, so a caller can steer placement.
     fn firstByte(key: ?*const anyopaque, _: u32, _: ?*anyopaque) callconv(.c) u32 {
-        return @as([*]const u8, @ptrCast(key.?))[0];
+        const ptr: [*]const u8 = @ptrCast(key orelse return 0);
+        return ptr[0];
     }
 
     /// Reports the context it was handed, so the plumbing is observable.
     fn viaCtx(_: ?*const anyopaque, _: u32, ctx: ?*anyopaque) callconv(.c) u32 {
-        return @as(*const u32, @ptrCast(@alignCast(ctx.?))).*;
+        const ptr: *const u32 = @ptrCast(@alignCast(ctx orelse return 0));
+        return ptr.*;
     }
 
     test "fnv1a matches the published offset basis on an empty key" {
@@ -322,5 +330,18 @@ const unit_tests = struct {
         fx.place(3, .{ 0xAB, 0xCD });
 
         try std.testing.expectEqualSlices(u8, &.{ 0xAB, 0xCD }, t.keyOf(3));
+    }
+
+    test "corrupt negative or out-of-range chain indices terminate cleanly" {
+        var fx: Fixture = .{};
+        const t = fx.table(collide, null);
+        fx.place(0, .{ 1, 0 });
+        fx.buckets[1] = -7;
+        try std.testing.expectEqual(@as(?u32, null), t.lookup(&.{ 1, 0 }));
+        t.remove(0);
+
+        fx.buckets[1] = 99;
+        try std.testing.expectEqual(@as(?u32, null), t.lookup(&.{ 1, 0 }));
+        t.remove(0);
     }
 };

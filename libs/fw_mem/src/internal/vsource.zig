@@ -64,14 +64,15 @@ fn backingOf(obj: *const Obj) ?Backing {
 /// Bind an empty registry over a caller-owned object array.
 pub fn init(self: *Registry, objs: []Obj) Err {
     if (objs.len == 0) return .invalid_size;
-    self.* = .{ .objs = objs.ptr, .cap = @intCast(objs.len), .count = 0 };
+    const cap_u32 = std.math.cast(u32, objs.len) orelse return .invalid_size;
+    self.* = .{ .objs = objs.ptr, .cap = cap_u32, .count = 0 };
     return .ok;
 }
 
 /// The registered objects, as a slice. Empty until `init` binds the array.
 fn slots(self: *const Registry) []Obj {
     const objs = self.objs orelse return &.{};
-    return objs[0..self.count];
+    return objs[0..@min(self.count, self.cap)];
 }
 
 fn object(self: *const Registry, object_id: u32) ?*const Obj {
@@ -121,11 +122,14 @@ pub fn load(self: *const Registry, object_id: u32, offset: u64, frame: []u8) Err
     switch (backingOf(obj) orelse return .invalid_state) {
         .xip => |base| {
             const start = std.math.cast(usize, offset) orelse return .out_of_range;
+            _ = std.math.add(usize, start, to_fill) catch return .out_of_range;
             @memcpy(frame[0..to_fill], base[start..][0..to_fill]);
             return .ok;
         },
         .paged => |p| {
-            return Err.from(p.read(p.ctx, p.base + offset, frame.ptr, @intCast(to_fill)));
+            const abs_off = std.math.add(u64, p.base, offset) catch return .out_of_range;
+            const read_len = std.math.cast(u32, to_fill) orelse return .invalid_size;
+            return Err.from(p.read(p.ctx, abs_off, frame.ptr, read_len));
         },
     }
 }
@@ -374,5 +378,20 @@ const unit_tests = struct {
 
         var frame: [16]u8 = undefined;
         try std.testing.expectEqual(Err.invalid_state, vsource.load(&vs, 0, 0, &frame));
+    }
+
+    test "paged base+offset overflow returns out_of_range instead of trapping" {
+        var objs: [1]vsource.Obj = undefined;
+        var vs: vsource.Registry = .{};
+        _ = vsource.init(&vs, &objs);
+        var id: u32 = 0;
+        try std.testing.expectEqual(
+            Err.ok,
+            vsource.addPaged(&vs, Store.read, null, std.math.maxInt(u64) - 4, 32, &id),
+        );
+        Store.reset();
+        var frame: [8]u8 = @splat(0xCC);
+        try std.testing.expectEqual(Err.out_of_range, vsource.load(&vs, id, 8, &frame));
+        try std.testing.expectEqual(@as(u32, 0), Store.reads);
     }
 };

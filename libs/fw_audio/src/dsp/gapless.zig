@@ -78,7 +78,7 @@ pub const TrackTrimSpec = struct {
             .track_id = track_id,
             .codec = .mp3,
             .sample_rate_hz = sample_rate_hz,
-            .encoder_delay_frames = lame_enc_delay + mdct_decoder_delay,
+            .encoder_delay_frames = lame_enc_delay +| mdct_decoder_delay,
             .padding_frames = lame_enc_padding,
             .total_content_frames = total_content_frames,
         };
@@ -152,7 +152,7 @@ pub fn GaplessRingBuffer(comptime capacity_frames: usize) type {
         }
 
         pub inline fn len(self: *const Self) usize {
-            return @intCast(self.write_pos - self.read_pos);
+            return @intCast(@min(self.write_pos -| self.read_pos, @as(u64, capacity_frames)));
         }
 
         pub inline fn freeSpace(self: *const Self) usize {
@@ -249,10 +249,10 @@ pub fn GaplessPipeline(
         pub fn beginTrack(self: *Self, spec: TrackTrimSpec) Error!void {
             if (spec.sample_rate_hz == 0) return error.InvalidSampleRate;
             if (spec.padding_frames > max_tail_holdback_frames) return error.PaddingExceedsHoldback;
+            if (self.tr_len >= max_transitions) return error.TransitionQueueFull;
             if (self.active_track != null) {
                 self.finishTrack();
             }
-            if (self.tr_len >= max_transitions) return error.TransitionQueueFull;
 
             const rate_changed = self.last_rate_hz != 0 and self.last_rate_hz != spec.sample_rate_hz;
             const tr_idx = (self.tr_head + self.tr_len) % max_transitions;
@@ -365,8 +365,8 @@ pub fn GaplessPipeline(
             if (self.tr_len > 0) {
                 const upcoming = self.transitions[self.tr_head];
                 if (upcoming.output_frame_index > self.total_frames_read) {
-                    const until_boundary: usize = @intCast(upcoming.output_frame_index - self.total_frames_read);
-                    if (until_boundary < max_read) max_read = until_boundary;
+                    const until_boundary = upcoming.output_frame_index - self.total_frames_read;
+                    if (until_boundary < @as(u64, max_read)) max_read = @intCast(until_boundary);
                 }
             }
 
@@ -460,4 +460,18 @@ test "zero-drop multi-codec gapless pipeline stitches MP3 -> AAC -> Opus -> FLAC
         try std.testing.expectEqual(expected, output[i][0]);
         try std.testing.expectEqual(-expected, output[i][1]);
     }
+}
+
+test "mp3Lame saturates extreme encoder delay and full transition queue preserves active track" {
+    const spec = TrackTrimSpec.mp3Lame(1, 44100, std.math.maxInt(u32) - 10, 0, null);
+    try std.testing.expectEqual(std.math.maxInt(u32), spec.encoder_delay_frames);
+
+    var pipe: GaplessPipeline(16, 4, 1) = .{};
+    try pipe.beginTrack(TrackTrimSpec.lossless(1, .flac, 44100, null));
+    try std.testing.expectError(
+        error.TransitionQueueFull,
+        pipe.beginTrack(TrackTrimSpec.lossless(2, .flac, 44100, null)),
+    );
+    const active = pipe.active_track orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 1), active.track_id);
 }

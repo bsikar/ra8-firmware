@@ -130,6 +130,7 @@ pub const State = struct {
 
     /// Drop `consumed` bytes off the front of the window and top it back up.
     fn slide(self: *State, consumed: usize) Error!void {
+        if (consumed > self.win_len) return dec_ctx.Error.Protocol;
         if (consumed > 0) {
             std.mem.copyForwards(
                 u8,
@@ -148,6 +149,7 @@ const std = @import("std");
 /// a stripe buffer big enough for one MCU row.
 fn bindGeometry(st: *State, on_geom: GeomFn) Error!void {
     const d = &st.dec;
+    if (d.width == 0 or d.height == 0) return dec_ctx.Error.Protocol;
     if (d.hmax == 0 or d.vmax == 0) return dec_ctx.Error.Protocol;
 
     st.channels = if (d.ncomp == 1) Limit.gray_channels else Limit.rgb_channels;
@@ -170,7 +172,8 @@ fn bindGeometry(st: *State, on_geom: GeomFn) Error!void {
     try st.check(code);
 
     const base = stripe orelse return dec_ctx.Error.Protocol;
-    const needed = @as(usize, d.width) * @as(usize, st.mcu_h) * @as(usize, st.channels);
+    const needed_px = std.math.mul(usize, @as(usize, d.width), @as(usize, st.mcu_h)) catch return dec_ctx.Error.InvalidSize;
+    const needed = std.math.mul(usize, needed_px, @as(usize, st.channels)) catch return dec_ctx.Error.InvalidSize;
     if (stripe_cap < needed) return dec_ctx.Error.InvalidSize;
 
     st.stripe = base[0..stripe_cap];
@@ -197,7 +200,10 @@ fn parseMarkers(st: *State, on_geom: GeomFn) Error!usize {
         }
 
         switch (action) {
-            .scan => return st.dec.cursor,
+            .scan => {
+                if (!geom_done) return dec_ctx.Error.Protocol;
+                return st.dec.cursor;
+            },
             // EOI with no scan behind it means the stream carried no image.
             .eoi => return dec_ctx.Error.Protocol,
             .cont => try st.slide(st.dec.cursor),
@@ -220,7 +226,7 @@ fn emitMcu(st: *State, tiles: *const mcu.Tiles, mx: u16, rows: u16) void {
             const y: i32 = tiles.luma[(r * @as(usize, st.mcu_w)) + c];
 
             if (st.channels == Limit.gray_channels) {
-                st.stripe[(r * stride) + px] = @intCast(y);
+                st.stripe[(r * stride) + px] = @intCast(std.math.clamp(y, 0, 255));
                 continue;
             }
 
@@ -241,22 +247,26 @@ fn emitMcu(st: *State, tiles: *const mcu.Tiles, mx: u16, rows: u16) void {
 /// Slide the window forward when the entropy reader is close to running off
 /// the end of it, rebasing the reader onto the moved bytes.
 fn keepScanMargin(st: *State, br: *bitreader.BitReader) Error!void {
+    if (br.pos > st.win_len) return dec_ctx.Error.Protocol;
     if (st.eof or (st.win_len - br.pos) >= Limit.scan_margin) return;
 
     try st.slide(br.pos);
     br.pos = 0;
-    br.len = @intCast(st.win_len);
+    br.len = std.math.cast(u32, st.win_len) orelse return dec_ctx.Error.InvalidSize;
 }
 
 /// Decode the scan, emitting one stripe per MCU row. The last row is short
 /// when the image height is not a whole number of MCUs.
 fn decodeScan(st: *State, scan_pos: usize) Error!void {
     const d = &st.dec;
+    if (scan_pos > st.win_len) return dec_ctx.Error.Protocol;
+    const win_len_u32 = std.math.cast(u32, st.win_len) orelse return dec_ctx.Error.InvalidSize;
+    const scan_pos_u32 = std.math.cast(u32, scan_pos) orelse return dec_ctx.Error.InvalidSize;
 
     var br = bitreader.BitReader{
         .buf = st.window.ptr,
-        .len = @intCast(st.win_len),
-        .pos = @intCast(scan_pos),
+        .len = win_len_u32,
+        .pos = scan_pos_u32,
         .acc = 0,
         .nbits = 0,
         .had_eoi = 0,

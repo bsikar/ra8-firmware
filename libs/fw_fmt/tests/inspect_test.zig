@@ -166,3 +166,24 @@ test "jofInspectStream rejects null args and sink overflow" {
         inspect.jofInspectStream(comptime makeMockDeps(.ok), &src, false, &ws, &sink),
     );
 }
+
+test "jofInspectStream verbose rejects null records buffer when record_cap > 0" {
+    const bytes: [68]u8 = @splat(0);
+    var src_state = mocks.MemSource{ .data = &bytes };
+    const src = src_state.asSource(false);
+    const ws = c_abi.JofInspectWorkspace{
+        .records = null,
+        .record_cap = 2,
+        .tile = null,
+        .tile_cap = 0,
+        .scratch = null,
+        .scratch_cap = 0,
+    };
+    var sink_state = mocks.MemSink{};
+    const sink = sink_state.asSink();
+
+    try std.testing.expectEqual(
+        c_abi.k_ra8_err_null_ptr,
+        inspect.jofInspectStream(comptime makeMockDeps(.ok), &src, true, &ws, &sink),
+    );
+}

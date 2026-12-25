@@ -161,3 +161,19 @@ test "JPEG corruption, unsupported SOF, truncation, and OutOfScratch" {
     var tiny = ScratchArena.init(&tiny_buf);
     try std.testing.expectError(error.OutOfScratch, imgdec.decode(&fixtures.jpg_prog_420, &tiny, &dst, .{}));
 }
+
+test "HuffTable.build clears valid flag on rebuild failure and BitReader clamps start_pos" {
+    var tbl = imgdec.jpeg_huff.HuffTable{};
+    const good_counts: [16]u8 = .{ 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    try tbl.build(&good_counts, &.{0x00});
+    try std.testing.expect(tbl.valid);
+
+    const over_counts: [16]u8 = .{ 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+    try std.testing.expectError(error.CorruptData, tbl.build(&over_counts, &.{ 0, 1, 2 }));
+    try std.testing.expect(!tbl.valid);
+
+    const data = [_]u8{ 0x11, 0x22 };
+    var br = imgdec.jpeg_huff.BitReader.init(&data, 999);
+    try std.testing.expectEqual(data.len, br.pos);
+    try std.testing.expectError(error.CorruptData, br.decodeSymbol(&tbl));
+}

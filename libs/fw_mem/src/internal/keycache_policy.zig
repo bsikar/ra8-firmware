@@ -41,7 +41,7 @@ pub const split = struct {
 /// Capacity of the protected segment for a given cell count and requested
 /// share. A zero share selects `split.default_pct`.
 pub fn protectedCap(cell_count: u32, protected_pct: u8) u32 {
-    const pct: u32 = if (protected_pct == 0) split.default_pct else protected_pct;
+    const pct: u32 = if (protected_pct == 0) split.default_pct else @min(@as(u32, protected_pct), split.full_pct);
     return @intCast((@as(u64, cell_count) * pct) / split.full_pct);
 }
 
@@ -71,6 +71,7 @@ pub const Sets = extern struct {
     /// protected segment, demoting the protected LRU back to probation first
     /// when the segment is full.
     pub fn access(self: *Sets, meta: []Cell, policy: Evict, f: u32) void {
+        if (f >= meta.len) return;
         if (policy != .slru) {
             self.pb.unlink(meta, f);
             self.pb.pushHead(meta, f);
@@ -85,19 +86,20 @@ pub const Sets = extern struct {
         if (self.protected_count >= self.protected_cap) self.demoteLru(meta);
         meta[f].seg = @backingInt(Seg.protected);
         self.pt.pushHead(meta, f);
-        self.protected_count += 1;
+        self.protected_count +|= 1;
     }
 
     /// Move the protected LRU back to the probationary MRU, making room for a
     /// promotion. A no-op when the protected segment is empty.
     fn demoteLru(self: *Sets, meta: []Cell) void {
         const d = self.pt.tail;
-        if (d == list.none) return;
+        if (d < 0) return;
         const idx: u32 = @intCast(d);
+        if (idx >= meta.len) return;
         self.pt.unlink(meta, idx);
         meta[idx].seg = @backingInt(Seg.probation);
         self.pb.pushHead(meta, idx);
-        self.protected_count -= 1;
+        self.protected_count -|= 1;
     }
 
     /// The cell to evict: the probationary LRU that nobody holds, else the
@@ -113,9 +115,10 @@ pub const Sets = extern struct {
     /// Take cell `f` out of whichever segment holds it, keeping the protected
     /// accounting straight. The caller re-links it once it has been refilled.
     pub fn detach(self: *Sets, meta: []Cell, f: u32) void {
+        if (f >= meta.len) return;
         const protected = meta[f].seg == @backingInt(Seg.protected);
         self.segmentOf(meta, f).unlink(meta, f);
-        if (protected) self.protected_count -= 1;
+        if (protected) self.protected_count -|= 1;
     }
 
     /// Put every cell in the probationary list, cold and unpinned, in index
@@ -363,7 +366,7 @@ const unit_tests = struct {
 
         // A flood of one-shot inserts recycles only the probationary pair.
         for (0..8) |_| {
-            const v = sets.pickVictim(&meta).?;
+            const v = sets.pickVictim(&meta) orelse return error.TestUnexpectedResult;
             try std.testing.expect(v == 2 or v == 3);
             sets.detach(&meta, v);
             meta[v].seg = @backingInt(Seg.probation);
@@ -377,5 +380,16 @@ const unit_tests = struct {
     test "the grouped recency words are the six the C state spelled loose" {
         try std.testing.expectEqual(@as(usize, 24), @sizeOf(Sets));
         try std.testing.expectEqual(@as(usize, 16), @offsetOf(Sets, "protected_count"));
+    }
+
+    test "protectedCap clamps shares over 100 and detach saturates at zero" {
+        try std.testing.expectEqual(std.math.maxInt(u32), policy.protectedCap(std.math.maxInt(u32), 255));
+        var meta = cells(2);
+        var sets: Sets = .{};
+        sets.seed(&meta);
+        meta[0].seg = @backingInt(Seg.protected);
+        sets.protected_count = 0;
+        sets.detach(&meta, 0);
+        try std.testing.expectEqual(@as(u32, 0), sets.protected_count);
     }
 };

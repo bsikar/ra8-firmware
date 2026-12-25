@@ -235,3 +235,12 @@ test "a stream with no SOF0 runs out and reports a protocol error" {
     const stream = [_]u8{ 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00 };
     try std.testing.expectError(dims.Error.Protocol, dims.probe(&stream));
 }
+
+test "bitreader rejects corrupted nbits above 32 cleanly without trapping" {
+    const bytes = [_]u8{ 0xAA, 0x55 };
+    var br = readerOver(&bytes);
+    br.nbits = 33;
+    try std.testing.expectEqual(@as(?u32, null), br.getBits(1));
+    br.fill();
+    try std.testing.expectEqual(@as(u8, 1), br.had_eoi);
+}

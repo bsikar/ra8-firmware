@@ -158,6 +158,8 @@ pub fn dynDecomp(
     out: []i32,
     chan_bits: u6,
 ) LosslessError!void {
+    if (chan_bits == 0 or chan_bits > 32) return error.InvalidBitDepth;
+    const kb_clamped: u32 = @min(kb, 31);
     var mb: u32 = mb0;
     var zmode: u32 = 0;
     var c: usize = 0;
@@ -166,7 +168,7 @@ pub fn dynDecomp(
     while (c < n_samples) {
         const m_shift = mb >> qb_shift;
         var k = lg3a(m_shift);
-        if (k > kb) k = kb;
+        if (k > kb_clamped) k = kb_clamped;
         const m: u32 = (@as(u32, 1) << @as(u5, @intCast(k))) - 1;
 
         const n = try dynGet(br, m, k, chan_bits);
@@ -178,7 +180,7 @@ pub fn dynDecomp(
             const term = @min(ndecode, n_max_mean_clamp);
             const pb_n: u64 = @as(u64, pb) * @as(u64, term);
             const decay: u64 = (@as(u64, pb) * @as(u64, mb)) >> qb_shift;
-            const next_mb: u64 = pb_n + @as(u64, mb) - decay;
+            const next_mb: u64 = (pb_n + @as(u64, mb)) -| decay;
             mb = if (n > n_max_mean_clamp) n_mean_clamp_val else @intCast(@min(next_mb, n_mean_clamp_val));
         }
 
@@ -215,12 +217,12 @@ pub fn unpcBlock(
     chan_bits: u6,
     den_shift: u4,
 ) void {
-    const n = pc1.len;
-    if (n == 0) return;
+    const n = @min(pc1.len, out.len);
+    if (n == 0 or chan_bits == 0 or chan_bits > 32) return;
 
     if (num == 0) {
-        for (pc1, out) |s, *d| {
-            d.* = common.signExtend32(@bitCast(s), chan_bits);
+        for (0..n) |i| {
+            out[i] = common.signExtend32(@bitCast(pc1[i]), chan_bits);
         }
         return;
     }
@@ -235,10 +237,11 @@ pub fn unpcBlock(
         return;
     }
 
+    const order = @min(num, @min(coefs_in.len, @as(usize, 31)));
     var coefs: [32]i16 = @splat(0);
-    for (0..num) |j| coefs[j] = coefs_in[j];
+    for (0..order) |j| coefs[j] = coefs_in[j];
 
-    const warmup_end = @min(num + 1, n);
+    const warmup_end = @min(order + 1, n);
     var prev = common.signExtend32(@bitCast(pc1[0]), chan_bits);
     out[0] = prev;
     for (1..warmup_end) |i| {
@@ -249,11 +252,11 @@ pub fn unpcBlock(
     const den_half: i64 = if (den_shift > 0) @as(i64, 1) << @as(u5, @intCast(den_shift - 1)) else 0;
     const shift5: u5 = @intCast(den_shift);
 
-    var i: usize = num + 1;
+    var i: usize = order + 1;
     while (i < n) : (i += 1) {
-        const top: i32 = out[i - num - 1];
+        const top: i32 = out[i - order - 1];
         var sum1: i64 = den_half;
-        for (0..num) |j| {
+        for (0..order) |j| {
             const diff: i64 = @as(i64, out[i - 1 - j]) - @as(i64, top);
             sum1 += @as(i64, coefs[j]) * diff;
         }
@@ -264,9 +267,9 @@ pub fn unpcBlock(
         var del0: i32 = del;
         if (del0 > 0) {
             var k: usize = 0;
-            while (k < num and del0 > 0) : (k += 1) {
-                const idx = num - 1 - k;
-                const dd: i32 = top -% out[i - num + k];
+            while (k < order and del0 > 0) : (k += 1) {
+                const idx = order - 1 - k;
+                const dd: i32 = top -% out[i - order + k];
                 const sgn = signOfInt(dd);
                 coefs[idx] = coefs[idx] -% @as(i16, @intCast(sgn));
                 const prod: i64 = @as(i64, sgn) * @as(i64, dd);
@@ -275,9 +278,9 @@ pub fn unpcBlock(
             }
         } else if (del0 < 0) {
             var k: usize = 0;
-            while (k < num and del0 < 0) : (k += 1) {
-                const idx = num - 1 - k;
-                const dd: i32 = top -% out[i - num + k];
+            while (k < order and del0 < 0) : (k += 1) {
+                const idx = order - 1 - k;
+                const dd: i32 = top -% out[i - order + k];
                 const sgn = -signOfInt(dd);
                 coefs[idx] = coefs[idx] -% @as(i16, @intCast(sgn));
                 const prod: i64 = @as(i64, sgn) * @as(i64, dd);
@@ -317,8 +320,15 @@ pub fn AlacDecoder(comptime max_ch_cfg: usize, comptime max_frame_cfg: usize) ty
         }
 
         pub fn initFromConfig(cfg: SpecificConfig) LosslessError!Self {
-            if (cfg.num_channels > max_channels) return error.InvalidChannelCount;
-            if (cfg.frame_length > max_frame_length) return error.InvalidBlockSize;
+            if (cfg.compatible_version != 0) return error.UnsupportedFormat;
+            if (cfg.frame_length == 0 or cfg.frame_length > max_frame_length) return error.InvalidBlockSize;
+            switch (cfg.bit_depth) {
+                16, 20, 24, 32 => {},
+                else => return error.InvalidBitDepth,
+            }
+            if (cfg.kb == 0 or cfg.kb > 31) return error.InvalidCookie;
+            if (cfg.num_channels == 0 or cfg.num_channels > max_channels) return error.InvalidChannelCount;
+            if (cfg.sample_rate == 0) return error.InvalidSampleRate;
             return .{ .config = cfg };
         }
 
@@ -607,4 +617,36 @@ test "unpcBlock order-31 differential reconstruction" {
     var out: [5]i32 = undefined;
     unpcBlock(&residuals, &out, &.{}, 31, 16, 0);
     try testing.expectEqualSlices(i32, &.{ 100, 110, 105, 125, 95 }, &out);
+}
+
+test "initFromConfig rejects invalid fields and dynDecomp survives large pb/kb" {
+    const base_cfg = SpecificConfig{
+        .frame_length = 64,
+        .compatible_version = 0,
+        .bit_depth = 16,
+        .pb = 40,
+        .mb = 10,
+        .kb = 14,
+        .num_channels = 2,
+        .max_run = 255,
+        .max_frame_bytes = 0,
+        .avg_bit_rate = 0,
+        .sample_rate = 44100,
+    };
+    var bad = base_cfg;
+    bad.kb = 32;
+    try testing.expectError(error.InvalidCookie, StereoAlacDecoder.initFromConfig(bad));
+    bad = base_cfg;
+    bad.num_channels = 0;
+    try testing.expectError(error.InvalidChannelCount, StereoAlacDecoder.initFromConfig(bad));
+    bad = base_cfg;
+    bad.bit_depth = 12;
+    try testing.expectError(error.InvalidBitDepth, StereoAlacDecoder.initFromConfig(bad));
+
+    // Direct dynDecomp call with pb > 512 and kb > 31 must neither underflow nor panic.
+    const bytes = [_]u8{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    var br = BitReader.init(&bytes);
+    var out: [4]i32 = @splat(0);
+    try dynDecomp(&br, 1024, 1024, 40, 255, &out, 16);
+    try testing.expectError(error.InvalidBitDepth, dynDecomp(&br, 10, 40, 14, 255, &out, 0));
 }
