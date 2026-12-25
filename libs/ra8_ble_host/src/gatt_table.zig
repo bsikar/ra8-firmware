@@ -66,6 +66,21 @@ pub fn register(db: *gatt.Database, services: []const ServiceDef) BleError!void 
         }
         db.count = saved_count;
         db.last_service_idx = saved_last_svc;
+        for (services) |svc| {
+            if (svc.handle_out) |ptr| ptr.* = 0;
+            if (svc.end_handle_out) |ptr| ptr.* = 0;
+            for (svc.included) |inc| {
+                if (inc.handle_out) |ptr| ptr.* = 0;
+            }
+            for (svc.characteristics) |ch| {
+                if (ch.decl_handle_out) |ptr| ptr.* = 0;
+                if (ch.value_handle_out) |ptr| ptr.* = 0;
+                if (ch.cccd_handle_out) |ptr| ptr.* = 0;
+                for (ch.descriptors) |desc| {
+                    if (desc.handle_out) |ptr| ptr.* = 0;
+                }
+            }
+        }
     }
 
     for (services) |svc| {
@@ -83,7 +98,7 @@ pub fn register(db: *gatt.Database, services: []const ServiceDef) BleError!void 
         for (svc.characteristics) |ch| {
             const handles = try db.addCharacteristic(ch.uuid, ch.props, ch.perms, ch.initial_value);
             if (ch.on_write) |cb| {
-                const attr = db.findByHandle(handles.value_handle).?;
+                const attr = db.findByHandle(handles.value_handle) orelse return error.InvalidHandle;
                 attr.on_write = cb;
                 attr.on_write_ctx = ch.on_write_ctx;
             }
@@ -98,7 +113,7 @@ pub fn register(db: *gatt.Database, services: []const ServiceDef) BleError!void 
         }
 
         if (svc.end_handle_out) |ptr| {
-            const attr = db.findByHandleConst(svc_handle).?;
+            const attr = db.findByHandleConst(svc_handle) orelse return error.InvalidHandle;
             ptr.* = attr.group_end_handle;
         }
     }
@@ -121,9 +136,24 @@ pub const Builder = struct {
     }
 
     pub fn characteristic(self: Builder, def: CharacteristicDef) BleError!gatt.CharHandles {
+        const saved_count = self.db.count;
+        const saved_last_svc = self.db.last_service_idx;
+        const saved_end_handle: u16 = if (saved_last_svc) |idx| self.db.attrs[idx].group_end_handle else 0;
+        errdefer {
+            for (saved_count..self.db.count) |i| self.db.attrs[i] = .{};
+            self.db.count = saved_count;
+            self.db.last_service_idx = saved_last_svc;
+            if (saved_last_svc) |idx| self.db.attrs[idx].group_end_handle = saved_end_handle;
+            if (def.decl_handle_out) |ptr| ptr.* = 0;
+            if (def.value_handle_out) |ptr| ptr.* = 0;
+            if (def.cccd_handle_out) |ptr| ptr.* = 0;
+            for (def.descriptors) |desc| {
+                if (desc.handle_out) |ptr| ptr.* = 0;
+            }
+        }
         const handles = try self.db.addCharacteristic(def.uuid, def.props, def.perms, def.initial_value);
         if (def.on_write) |cb| {
-            const attr = self.db.findByHandle(handles.value_handle).?;
+            const attr = self.db.findByHandle(handles.value_handle) orelse return error.InvalidHandle;
             attr.on_write = cb;
             attr.on_write_ctx = def.on_write_ctx;
         }
@@ -191,10 +221,13 @@ test "Declarative GATT table builder registers services, descriptors, CCCDs, and
     for (&huge_chars) |*c| {
         c.* = .{ .uuid = Uuid.from16(0x2A00), .props = gatt.CharProp.read };
     }
+    var failed_svc_h: u16 = 0xFFFF;
     const overflow_tbl = [_]ServiceDef{.{
         .uuid = Uuid.from16(0x1800),
+        .handle_out = &failed_svc_h,
         .characteristics = &huge_chars,
     }};
     try testing.expectError(error.OutOfResources, register(&db, &overflow_tbl));
     try testing.expectEqual(prior_count, db.count);
+    try testing.expectEqual(@as(u16, 0), failed_svc_h);
 }

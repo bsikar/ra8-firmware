@@ -42,8 +42,9 @@ const PoolGuard = struct {
     }
 };
 
-fn alignUp(v: usize, align_bytes: usize) usize {
-    return (v + align_bytes - 1) & ~(align_bytes - 1);
+fn alignUpChecked(v: usize, align_bytes: usize) ?usize {
+    const bumped = std.math.add(usize, v, align_bytes - 1) catch return null;
+    return bumped & ~(align_bytes - 1);
 }
 
 pub export fn _nx_packet_pool_create(
@@ -57,25 +58,26 @@ pub export fn _nx_packet_pool_create(
     const raw_mem = pool_start_opt orelse return nt.NX_PTR_ERROR;
     if (payload_size == 0 or pool_size == 0) return nt.NX_SIZE_ERROR;
 
-    const base_addr = alignUp(@intFromPtr(raw_mem), @alignOf(nt.NxPacket));
+    const base_addr = alignUpChecked(@intFromPtr(raw_mem), @alignOf(nt.NxPacket)) orelse return nt.NX_SIZE_ERROR;
     const end_addr = std.math.add(usize, @intFromPtr(raw_mem), pool_size) catch return nt.NX_SIZE_ERROR;
     if (base_addr >= end_addr) return nt.NX_SIZE_ERROR;
 
-    const pkt_hdr_sz = alignUp(@sizeOf(nt.NxPacket), 8);
+    const pkt_hdr_sz = alignUpChecked(@sizeOf(nt.NxPacket), 8) orelse return nt.NX_SIZE_ERROR;
     const payload_with_headroom = std.math.add(usize, payload_size, k_headroom) catch return nt.NX_SIZE_ERROR;
-    const data_stride = alignUp(payload_with_headroom, 8);
+    const data_stride = alignUpChecked(payload_with_headroom, 8) orelse return nt.NX_SIZE_ERROR;
     const slot_stride = std.math.add(usize, pkt_hdr_sz, data_stride) catch return nt.NX_SIZE_ERROR;
     if (slot_stride == 0 or end_addr - base_addr < slot_stride) return nt.NX_SIZE_ERROR;
 
     const count: usize = (end_addr - base_addr) / slot_stride;
+    const count_typed = std.math.cast(@TypeOf(pool.nx_packet_pool_total), count) orelse return nt.NX_SIZE_ERROR;
     pool.* = .{};
     pool.nx_packet_pool_id = nt.NX_POOL_ID;
     pool.nx_packet_pool_name = name_opt;
     pool.nx_packet_pool_payload_size = payload_size;
     pool.nx_packet_pool_start = @ptrFromInt(base_addr);
-    pool.nx_packet_pool_size = pool_size;
-    pool.nx_packet_pool_total = @intCast(count);
-    pool.nx_packet_pool_available = @intCast(count);
+    pool.nx_packet_pool_size = end_addr - base_addr;
+    pool.nx_packet_pool_total = count_typed;
+    pool.nx_packet_pool_available = count_typed;
 
     var head: ?*nt.NxPacket = null;
     var i: usize = count;
@@ -136,6 +138,11 @@ pub export fn nx_packet_allocate(
     if (pool.nx_packet_pool_id != nt.NX_POOL_ID) {
         guard.leave();
         return nt.NX_PTR_ERROR;
+    }
+    if (pool.nx_packet_pool_available == 0) {
+        guard.leave();
+        out.* = null;
+        return nt.NX_NO_PACKET;
     }
     const pkt = pool.nx_packet_pool_available_list orelse {
         guard.leave();
@@ -252,6 +259,12 @@ pub export fn nx_packet_data_extract_offset(
     };
     const off: usize = @intCast(offset);
     const total: usize = @intCast(pkt.nx_packet_length);
+    if (pkt.nx_packet_data_end) |end| {
+        if (@intFromPtr(prepend) > @intFromPtr(end) or total > @intFromPtr(end) - @intFromPtr(prepend)) {
+            out_copied.* = 0;
+            return nt.NX_SIZE_ERROR;
+        }
+    }
     if (off >= total) {
         out_copied.* = 0;
         return nt.NX_SUCCESS;
@@ -367,5 +380,25 @@ test "net_pool concurrent allocate and release preserves freelist integrity" {
     try std.testing.expect(!ctx.failed.load(.acquire));
     try std.testing.expect(ctx.ops.load(.monotonic) > 0);
     try std.testing.expectEqual(total, pool.nx_packet_pool_available);
+    try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_pool_delete(&pool));
+}
+
+test "net_pool rejects alignUp overflow payload size and corrupted packet length" {
+    var mem: [2048]u8 align(8) = @splat(0);
+    var pool: nt.NxPacketPool = .{};
+    try std.testing.expectEqual(
+        nt.NX_SIZE_ERROR,
+        _nx_packet_pool_create(&pool, null, std.math.maxInt(usize) - k_headroom, &mem, mem.len),
+    );
+    try std.testing.expectEqual(nt.NX_SUCCESS, _nx_packet_pool_create(&pool, null, 64, &mem, mem.len));
+    var pkt_opt: ?*nt.NxPacket = null;
+    try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_allocate(&pool, &pkt_opt, 0, nt.NX_NO_WAIT));
+    const pkt = pkt_opt orelse return error.OutOfMemory;
+    pkt.nx_packet_length = 4096;
+    var out: [16]u8 = @splat(0);
+    var copied: usize = 99;
+    try std.testing.expectEqual(nt.NX_SIZE_ERROR, nx_packet_data_extract_offset(pkt, 0, &out, out.len, &copied));
+    try std.testing.expectEqual(@as(usize, 0), copied);
+    try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_release(pkt));
     try std.testing.expectEqual(nt.NX_SUCCESS, nx_packet_pool_delete(&pool));
 }

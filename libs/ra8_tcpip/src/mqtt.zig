@@ -138,7 +138,7 @@ pub fn decodeVarInt(buf: []const u8) types.Error!?struct { value: u32, len: usiz
 
 fn writeUtf8(out: []u8, pos: *usize, s: []const u8) types.Error!void {
     if (s.len > 65535) return error.MessageTooLarge;
-    if (pos.* + 2 + s.len > out.len) return error.BufferTooSmall;
+    if (out.len < pos.* or out.len - pos.* < 2 + s.len) return error.BufferTooSmall;
     std.mem.writeInt(u16, out[pos.*..][0..2], @intCast(s.len), .big);
     pos.* += 2;
     @memcpy(out[pos.* .. pos.* + s.len], s);
@@ -146,16 +146,17 @@ fn writeUtf8(out: []u8, pos: *usize, s: []const u8) types.Error!void {
 }
 
 fn readUtf8(buf: []const u8, pos: *usize) types.Error![]const u8 {
-    if (pos.* + 2 > buf.len) return error.MalformedPacket;
+    if (buf.len < pos.* or buf.len - pos.* < 2) return error.MalformedPacket;
     const len: usize = std.mem.readInt(u16, buf[pos.*..][0..2], .big);
     pos.* += 2;
-    if (pos.* + len > buf.len) return error.MalformedPacket;
+    if (len > buf.len - pos.*) return error.MalformedPacket;
     const slice = buf[pos.* .. pos.* + len];
     pos.* += len;
     return slice;
 }
 
 fn finishPacket(out: []u8, first_byte: u8, body: []const u8) types.Error!usize {
+    if (body.len > 268_435_455) return error.MessageTooLarge;
     var vbuf: [4]u8 = undefined;
     const vlen = try encodeVarInt(&vbuf, @intCast(body.len));
     const total = 1 + vlen + body.len;
@@ -172,7 +173,7 @@ pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
     var pos: usize = 0;
 
     try writeUtf8(&body, &pos, "MQTT");
-    if (pos + 4 > body.len) return error.BufferTooSmall;
+    if (body.len - pos < 4) return error.BufferTooSmall;
     body[pos] = @backingInt(cfg.version);
     pos += 1;
 
@@ -206,7 +207,7 @@ pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
             plen += 3;
         }
         pos += try encodeVarInt(body[pos..], @intCast(plen));
-        if (pos + plen > body.len) return error.BufferTooSmall;
+        if (plen > body.len - pos) return error.BufferTooSmall;
         @memcpy(body[pos .. pos + plen], props[0..plen]);
         pos += plen;
     }
@@ -223,7 +224,7 @@ pub fn encodeConnect(out: []u8, cfg: ConnectConfig) types.Error!usize {
                 wplen += 5;
             }
             pos += try encodeVarInt(body[pos..], @intCast(wplen));
-            if (pos + wplen > body.len) return error.BufferTooSmall;
+            if (wplen > body.len - pos) return error.BufferTooSmall;
             @memcpy(body[pos .. pos + wplen], wprops[0..wplen]);
             pos += wplen;
         }
@@ -244,16 +245,16 @@ pub fn encodePublish(out: []u8, version: Version, msg: PublishMsg) types.Error!u
     try writeUtf8(&body, &pos, msg.topic);
     if (msg.qos != .at_most_once) {
         if (msg.packet_id == 0) return error.MalformedPacket;
-        if (pos + 2 > body.len) return error.BufferTooSmall;
+        if (body.len - pos < 2) return error.BufferTooSmall;
         std.mem.writeInt(u16, body[pos..][0..2], msg.packet_id, .big);
         pos += 2;
     }
     if (version == .v5_0) {
-        if (pos + 1 > body.len) return error.BufferTooSmall;
+        if (pos >= body.len) return error.BufferTooSmall;
         body[pos] = 0; // 0-length properties
         pos += 1;
     }
-    if (pos + msg.payload.len > body.len) return error.BufferTooSmall;
+    if (msg.payload.len > body.len - pos) return error.BufferTooSmall;
     @memcpy(body[pos .. pos + msg.payload.len], msg.payload);
     pos += msg.payload.len;
 
@@ -331,8 +332,9 @@ pub fn decodePacket(buf: []const u8, version: Version) types.Error!?DecodedResul
     const flags: u4 = @truncate(buf[0] & 0x0f);
     const varint = (try decodeVarInt(buf[1..])) orelse return null;
     const header_len = 1 + varint.len;
-    const total = header_len + @as(usize, varint.value);
-    if (buf.len < total) return null;
+    const rem_len: usize = @intCast(varint.value);
+    if (buf.len < header_len or buf.len - header_len < rem_len) return null;
+    const total = header_len + rem_len;
     const body = buf[header_len..total];
 
     const pkt: DecodedPacket = switch (ptype) {
@@ -341,10 +343,11 @@ pub fn decodePacket(buf: []const u8, version: Version) types.Error!?DecodedResul
             var server_ka: ?u16 = null;
             if (version == .v5_0 and body.len > 2) {
                 const pv = (try decodeVarInt(body[2..])) orelse return error.MalformedPacket;
+                if (pv.len > body.len - 2) return error.MalformedPacket;
                 const pstart = 2 + pv.len;
-                const pend = pstart + @as(usize, pv.value);
-                if (pend > body.len) return error.MalformedPacket;
-                server_ka = parseConnAckKeepAlive(body[pstart..pend]);
+                const plen: usize = @intCast(pv.value);
+                if (plen > body.len - pstart) return error.MalformedPacket;
+                server_ka = parseConnAckKeepAlive(body[pstart .. pstart + plen]);
             }
             break :blk .{ .connack = .{
                 .session_present = (body[0] & 0x01) != 0,
@@ -360,14 +363,15 @@ pub fn decodePacket(buf: []const u8, version: Version) types.Error!?DecodedResul
             const topic = try readUtf8(body, &pos);
             var pid: u16 = 0;
             if (qos != .at_most_once) {
-                if (pos + 2 > body.len) return error.MalformedPacket;
+                if (body.len - pos < 2) return error.MalformedPacket;
                 pid = std.mem.readInt(u16, body[pos..][0..2], .big);
                 pos += 2;
             }
             if (version == .v5_0) {
                 const pv = (try decodeVarInt(body[pos..])) orelse return error.MalformedPacket;
-                pos += pv.len + @as(usize, pv.value);
-                if (pos > body.len) return error.MalformedPacket;
+                const plen: usize = @intCast(pv.value);
+                if (pv.len > body.len - pos or plen > body.len - pos - pv.len) return error.MalformedPacket;
+                pos += pv.len + plen;
             }
             break :blk .{ .publish = .{
                 .dup = (flags & 0x08) != 0,
@@ -396,7 +400,9 @@ pub fn decodePacket(buf: []const u8, version: Version) types.Error!?DecodedResul
             var pos: usize = 2;
             if (version == .v5_0) {
                 const pv = (try decodeVarInt(body[pos..])) orelse return error.MalformedPacket;
-                pos += pv.len + @as(usize, pv.value);
+                const plen: usize = @intCast(pv.value);
+                if (pv.len > body.len - pos or plen > body.len - pos - pv.len) return error.MalformedPacket;
+                pos += pv.len + plen;
             }
             if (pos >= body.len) return error.MalformedPacket;
             break :blk .{ .suback = .{ .packet_id = pid, .reason = body[pos] } };
@@ -423,12 +429,21 @@ fn parseConnAckKeepAlive(props: []const u8) ?u16 {
         pos += 1;
         switch (id) {
             prop_server_keep_alive => {
-                if (pos + 2 > props.len) return null;
+                if (props.len - pos < 2) return null;
                 return std.mem.readInt(u16, props[pos..][0..2], .big);
             },
-            prop_payload_format => pos += 1,
-            prop_receive_max, prop_topic_alias_max => pos += 2,
-            prop_session_expiry, prop_message_expiry, prop_will_delay => pos += 4,
+            prop_payload_format => {
+                if (props.len - pos < 1) return null;
+                pos += 1;
+            },
+            prop_receive_max, prop_topic_alias_max => {
+                if (props.len - pos < 2) return null;
+                pos += 2;
+            },
+            prop_session_expiry, prop_message_expiry, prop_will_delay => {
+                if (props.len - pos < 4) return null;
+                pos += 4;
+            },
             else => return null,
         }
     }
@@ -525,10 +540,12 @@ pub const MqttClient = struct {
         if (self.state != .connected) return error.NotConnected;
         const stream = self.stream orelse return error.NotConnected;
         var pid: u16 = 0;
+        const stage: OutboundStage = if (qos == .at_least_once) .await_puback else .await_pubrec;
         if (qos != .at_most_once) {
             pid = self.takePacketId();
-            try self.trackOutbound(pid, if (qos == .at_least_once) .await_puback else .await_pubrec, now_ms);
+            try self.trackOutbound(pid, stage, now_ms);
         }
+        errdefer if (qos != .at_most_once) self.completeOutbound(pid, stage);
         const len = try encodePublish(&self.tx_buf, self.version, .{
             .qos = qos,
             .retain = retain,
@@ -592,6 +609,11 @@ pub const MqttClient = struct {
                 self.last_error = err;
                 return err;
             };
+            if (n > self.rx_buf.len - self.rx_len) {
+                self.state = .failed;
+                self.last_error = error.BufferTooSmall;
+                return error.BufferTooSmall;
+            }
             self.rx_len += n;
         }
 
@@ -903,4 +925,20 @@ test "MQTT disconnect propagates transport write errors while closing stream" {
     try testing.expect(client.stream == null);
     try testing.expectEqual(MqttClient.State.failed, client.state);
     try testing.expectEqual(@as(?types.Error, error.NotConnected), client.last_error);
+}
+
+test "MQTT v5 decode rejects oversized property lengths and truncated props" {
+    const bad_pub = [_]u8{ 0x30, 0x07, 0x00, 0x01, 'a', 0xff, 0xff, 0xff, 0x7f };
+    try testing.expectError(error.MalformedPacket, decodePacket(&bad_pub, .v5_0));
+    const bad_sub = [_]u8{ 0x90, 0x06, 0x00, 0x01, 0xff, 0xff, 0xff, 0x7f };
+    try testing.expectError(error.MalformedPacket, decodePacket(&bad_sub, .v5_0));
+    const trunc_ca = [_]u8{ 0x20, 0x05, 0x00, 0x00, 0x02, prop_session_expiry, 0x01 };
+    const res = (try decodePacket(&trunc_ca, .v5_0)).?;
+    try testing.expectEqual(@as(?u16, null), res.packet.connack.server_keep_alive_s);
+    var pipe = transport_mod.MemoryPipe(64).init(false);
+    var end_a = pipe.endA();
+    var client: MqttClient = .{ .state = .connected, .stream = end_a.transport() };
+    const huge: [2000]u8 = @splat('x');
+    try testing.expectError(error.BufferTooSmall, client.publish("t", &huge, .at_least_once, false, 1));
+    try testing.expectEqual(@as(usize, 0), client.inflightCount());
 }

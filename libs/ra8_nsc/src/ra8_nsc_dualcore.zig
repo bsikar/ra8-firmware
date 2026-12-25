@@ -10,6 +10,11 @@ const cmse = @import("internal/cmse.zig");
 const freestanding = builtin.os.tag == .freestanding;
 const s_tag: [*:0]const u8 = "NSC_DC";
 
+inline fn nullErr(msg: [*:0]const u8) abi.Err {
+    abi.ra8_log_emit_error(s_tag, msg);
+    return abi.k_ra8_err_null_ptr;
+}
+
 const k_dc_cpu1_mram_base: usize = 0x020C_0000;
 const k_dc_cpu1_mram_end: usize = 0x0210_0000;
 const k_dc_sram3_mbox_base: usize = 0x2218_0000;
@@ -228,11 +233,11 @@ fn startM33(cpu1_mram_base: usize, cpu1_stack_top: usize) callconv(.c) abi.Err {
 }
 
 fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out_woken, s_tag, "park_m85: out_woken")) |err| return err;
+    const woken_ptr = out_woken orelse return nullErr("park_m85: out_woken");
     if (max_wake_iters < 1 or max_wake_iters > k_dc_max_wake_iters_cap) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeRW(out_woken, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeRW(woken_ptr, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
 
-    out_woken.?.* = 0;
+    woken_ptr.* = 0;
     var err = ensureLpmReady();
     if (err != abi.k_ra8_ok) return err;
 
@@ -244,14 +249,14 @@ fn parkM85(max_wake_iters: u32, out_woken: ?*u32) callconv(.c) abi.Err {
             var iter: u32 = 0;
             while (iter < max_wake_iters) : (iter += 1) {
                 if (wakeFlagPtr().* != 0) {
-                    out_woken.?.* = 1;
+                    woken_ptr.* = 1;
                     wakeFlagPtr().* = 0;
                     break;
                 }
                 err = ra8_lpm_enter_sleep(k_ra8_sleep_mode_sleep);
                 if (err != abi.k_ra8_ok) break;
                 if (wakeFlagPtr().* != 0) {
-                    out_woken.?.* = 1;
+                    woken_ptr.* = 1;
                     wakeFlagPtr().* = 0;
                     break;
                 }

@@ -44,7 +44,14 @@ pub fn generateRpa(irk_le: [16]u8, rng: types.Rng) BdAddr {
             @as(u24, prand_be[2]);
         if (low22 != 0 and low22 != 0x3F_FFFF) break;
     }
-    const irk_be = sc.reverseBytes(16, irk_le);
+    const final_low22: u24 = (@as(u24, prand_be[0] & 0x3F) << 16) |
+        (@as(u24, prand_be[1]) << 8) |
+        @as(u24, prand_be[2]);
+    if (final_low22 == 0 or final_low22 == 0x3F_FFFF) {
+        prand_be[2] ^= 0x01;
+    }
+    var irk_be = sc.reverseBytes(16, irk_le);
+    defer std.crypto.secureZero(u8, &irk_be);
     const hash_be = sc.ah(irk_be, prand_be);
     const hash_le = sc.reverseBytes(3, hash_be);
     const prand_le = sc.reverseBytes(3, prand_be);
@@ -59,7 +66,8 @@ pub fn resolveRpa(addr: BdAddr, irk_le: [16]u8) bool {
     if (!isRpa(addr)) return false;
     const prand_be = sc.reverseBytes(3, addr.bytes[3..6].*);
     const hash_be = sc.reverseBytes(3, addr.bytes[0..3].*);
-    const irk_be = sc.reverseBytes(16, irk_le);
+    var irk_be = sc.reverseBytes(16, irk_le);
+    defer std.crypto.secureZero(u8, &irk_be);
     return sc.eql3(sc.ah(irk_be, prand_be), hash_be);
 }
 
@@ -73,6 +81,7 @@ pub const RpaManager = struct {
     rotation_count: u32 = 0,
 
     pub fn reset(self: *RpaManager) void {
+        std.crypto.secureZero(u8, &self.local_irk_le);
         self.* = .{};
     }
 
@@ -147,4 +156,20 @@ test "RPA generation, resolution, and Core Spec Appendix D.7 vector" {
     try testing.expect(resolveRpa(rpa2, irk_le));
     try testing.expect(!rpa1.eql(rpa2));
     try testing.expectEqual(@as(u32, 2), mgr.rotation_count);
+
+    // Stuck all-zero RNG still yields a spec-compliant non-zero prand RPA.
+    const ZeroRng = struct {
+        fn fill(_: ?*anyopaque, out: []u8) void {
+            @memset(out, 0);
+        }
+    };
+    const zrng = types.Rng{ .ctx = null, .fill_bytes = ZeroRng.fill };
+    const zrpa = generateRpa(irk_le, zrng);
+    try testing.expect(isRpa(zrpa));
+    try testing.expect(resolveRpa(zrpa, irk_le));
+    const z_low22: u24 = (@as(u24, zrpa.bytes[5] & 0x3F) << 16) |
+        (@as(u24, zrpa.bytes[4]) << 8) | @as(u24, zrpa.bytes[3]);
+    try testing.expect(z_low22 != 0 and z_low22 != 0x3F_FFFF);
+    mgr.reset();
+    for (mgr.local_irk_le) |b| try testing.expectEqual(@as(u8, 0), b);
 }

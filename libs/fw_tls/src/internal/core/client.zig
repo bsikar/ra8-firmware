@@ -40,6 +40,7 @@ pub const Transport = struct {
         while (off < data.len) {
             const n = try self.write(data[off..]);
             if (n == 0) return TransportError.Closed;
+            if (n > data.len - off) return TransportError.IoError;
             off += n;
         }
     }
@@ -49,6 +50,7 @@ pub const Transport = struct {
         while (off < out.len) {
             const n = try self.read(out[off..]);
             if (n == 0) return TransportError.Closed;
+            if (n > out.len - off) return TransportError.IoError;
             off += n;
         }
     }
@@ -73,7 +75,10 @@ pub const Ra8TlsCTransport = extern struct {
         const recv_cb = self.recv orelse return TransportError.IoError;
         var got: usize = 0;
         const rc = recv_cb(self.ctx, out.ptr, out.len, &got);
-        if (rc == 0) return if (got == 0) TransportError.Closed else got;
+        if (rc == 0) {
+            if (got > out.len) return TransportError.IoError;
+            return if (got == 0) TransportError.Closed else got;
+        }
         if (rc == 0x10B or rc == 0x203) return TransportError.WouldBlock;
         return TransportError.IoError;
     }
@@ -83,7 +88,10 @@ pub const Ra8TlsCTransport = extern struct {
         const send_cb = self.send orelse return TransportError.IoError;
         var sent: usize = 0;
         const rc = send_cb(self.ctx, data.ptr, data.len, &sent);
-        if (rc == 0) return sent;
+        if (rc == 0) {
+            if (sent > data.len) return TransportError.IoError;
+            return sent;
+        }
         if (rc == 0x10B or rc == 0x203) return TransportError.WouldBlock;
         return TransportError.IoError;
     }
@@ -306,12 +314,12 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             }, ch_msg_buf, &binders_off);
 
             // Patch RFC 8446 §4.2.11.2 PSK binder over truncated ClientHello (or message_hash || HRR || truncated CH2).
-            if (psk_offer != null) {
-                const t = self.cfg.resumption_ticket.?;
+            if (if (psk_offer != null) self.cfg.resumption_ticket else null) |t| {
                 const alg = t.suite.hashAlg();
                 var psk_ks = try ks.KeySchedule.initWithPsk(self.provider, t.suite, t.psk.slice());
                 defer psk_ks.zeroize();
                 var h = if (is_retry) self.transcript else c.Hasher.init(alg);
+                if (binders_off > ch_msg.len) return TlsError.IllegalParameter;
                 h.update(ch_msg[0..binders_off]);
                 var th_b: [c.Hasher.max_digest_len]u8 = undefined;
                 const trunc_hash = h.peekDigest(&th_b);
@@ -319,6 +327,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 defer binder.zeroize();
                 try ks.computePskBinder(self.provider, alg, &psk_ks.early_secret, false, trunc_hash, &binder);
                 const dlen = alg.digestLen();
+                if (ch_msg.len - binders_off < 3 + dlen) return TlsError.IllegalParameter;
                 @memcpy(ch_msg[binders_off + 3 .. binders_off + 3 + dlen], binder.slice());
             }
 
@@ -380,7 +389,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             errdefer self.state = .failed;
 
             // 1. Read ServerHello (handling optional RFC 8446 §4.1.4 HelloRetryRequest transparently).
-            const sh_msg_buf = self.tx_buf[0..512];
+            const sh_msg_buf = self.tx_buf[0..@min(512, self.tx_buf.len)];
             var sh_msg = try self.readNextHandshakeMsg(transport, sh_msg_buf);
             if (sh_msg[0] != @backingInt(hs.HandshakeType.server_hello)) {
                 return TlsError.UnexpectedMessage;
@@ -419,7 +428,10 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             var shared_secret: [32]u8 = undefined;
             defer c.secureZero(&shared_secret);
             switch (sh.key_share.group) {
-                .x25519 => try self.provider.x25519Shared(self.x25519_sk, sh.key_share.key_exchange[0..32].*, &shared_secret),
+                .x25519 => {
+                    if (sh.key_share.key_exchange.len != 32) return TlsError.IllegalParameter;
+                    try self.provider.x25519Shared(self.x25519_sk, sh.key_share.key_exchange[0..32].*, &shared_secret);
+                },
                 .secp256r1 => try self.provider.p256Ecdh(self.p256_sk, sh.key_share.key_exchange, &shared_secret),
                 else => return TlsError.UnsupportedGroup,
             }
@@ -445,9 +457,10 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             const th_sh = self.transcript.peekDigest(&th_buf);
             try sched.deriveHandshakeTrafficSecrets(self.provider, th_sh);
             self.key_schedule = sched;
+            const ks_ptr = if (self.key_schedule) |*s| s else return TlsError.InvalidState;
 
-            const s_hs_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &self.key_schedule.?.server_handshake_secret);
-            const c_hs_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &self.key_schedule.?.client_handshake_secret);
+            const s_hs_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &ks_ptr.server_handshake_secret);
+            const c_hs_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &ks_ptr.client_handshake_secret);
             self.read_cipher.setKeys(s_hs_keys);
             self.write_cipher.setKeys(c_hs_keys);
             self.state = .await_encrypted_extensions;
@@ -508,10 +521,11 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
 
                 switch (self.cfg.verify_mode) {
                     .required => {
+                        const store = self.cfg.trust_store orelse return TlsError.MissingTrustStore;
                         const leaf = try verify.verifyChain(
                             self.provider,
                             chain_ders[0..cert_count],
-                            self.cfg.trust_store.?,
+                            store,
                             self.cfg.server_name,
                             self.cfg.now_unix,
                         );
@@ -570,7 +584,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
 
             var s_fin_key: ks.Secret = .{};
             defer s_fin_key.zeroize();
-            try ks.deriveFinishedKey(self.provider, alg, &self.key_schedule.?.server_handshake_secret, &s_fin_key);
+            try ks.deriveFinishedKey(self.provider, alg, &ks_ptr.server_handshake_secret, &s_fin_key);
 
             var expected_sf: ks.Secret = .{};
             defer expected_sf.zeroize();
@@ -583,8 +597,8 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             const th_sf = self.transcript.peekDigest(&th_buf);
 
             // Derive application traffic secrets (from transcript through Server Finished).
-            try self.key_schedule.?.advanceToMaster(self.provider);
-            try self.key_schedule.?.deriveAppTrafficSecrets(self.provider, th_sf);
+            try ks_ptr.advanceToMaster(self.provider);
+            try ks_ptr.deriveAppTrafficSecrets(self.provider, th_sf);
 
             // 6. Optional mTLS client Certificate + CertificateVerify (encrypted under client handshake keys).
             if (self.server_requested_client_cert) {
@@ -599,8 +613,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                         }
                     }
                 }
-                if (self.cfg.client_auth != null and scheme_ok) {
-                    const id = self.cfg.client_auth.?;
+                if (if (scheme_ok) self.cfg.client_auth else null) |id| {
                     const cc_msg = try hs.buildCertificateWithContext(req_ctx, id.cert_chain_ders, self.plain_buf[0..@min(buf_cfg.hs_buf_size, self.plain_buf.len)]);
                     self.transcript.update(cc_msg);
                     const cc_rec = try rec.sealRecord(self.provider, &self.write_cipher, .handshake, cc_msg, &self.tx_buf);
@@ -628,7 +641,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             const th_for_cf = self.transcript.peekDigest(&th_buf);
             var c_fin_key: ks.Secret = .{};
             defer c_fin_key.zeroize();
-            try ks.deriveFinishedKey(self.provider, alg, &self.key_schedule.?.client_handshake_secret, &c_fin_key);
+            try ks.deriveFinishedKey(self.provider, alg, &ks_ptr.client_handshake_secret, &c_fin_key);
 
             var c_vd: ks.Secret = .{};
             defer c_vd.zeroize();
@@ -641,7 +654,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             try ks.deriveResumptionMasterSecret(
                 self.provider,
                 alg,
-                &self.key_schedule.?.master_secret,
+                &ks_ptr.master_secret,
                 th_cf,
                 &self.resumption_master_secret,
             );
@@ -649,8 +662,8 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
             try transport.writeAll(cf_rec);
 
             // Switch both directions to application traffic keys.
-            const s_app_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &self.key_schedule.?.server_app_secret);
-            const c_app_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &self.key_schedule.?.client_app_secret);
+            const s_app_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &ks_ptr.server_app_secret);
+            const c_app_keys = try ks.deriveTrafficKeys(self.provider, sh.cipher_suite, &ks_ptr.client_app_secret);
             self.read_cipher.setKeys(s_app_keys);
             self.write_cipher.setKeys(c_app_keys);
             self.state = .connected;
@@ -774,7 +787,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
         }
 
         fn handlePostHandshake(self: *Self, transport: Transport, data: []const u8) TlsError!void {
-            if (self.hs_len + data.len > self.hs_buf.len) return TlsError.HandshakeBufferOverflow;
+            if (data.len > self.hs_buf.len - self.hs_len) return TlsError.HandshakeBufferOverflow;
             @memcpy(self.hs_buf[self.hs_len .. self.hs_len + data.len], data);
             self.hs_len += data.len;
 
@@ -835,7 +848,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
 
         fn ratchetReadKeys(self: *Self) TlsError!void {
             const suite = self.suite orelse return TlsError.InvalidState;
-            const sched = &(self.key_schedule orelse return TlsError.InvalidState);
+            const sched = if (self.key_schedule) |*s| s else return TlsError.InvalidState;
             const next = try ks.updateTrafficSecret(self.provider, suite.hashAlg(), &sched.server_app_secret);
             sched.server_app_secret.zeroize();
             sched.server_app_secret = next;
@@ -845,7 +858,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
 
         fn ratchetWriteKeys(self: *Self) TlsError!void {
             const suite = self.suite orelse return TlsError.InvalidState;
-            const sched = &(self.key_schedule orelse return TlsError.InvalidState);
+            const sched = if (self.key_schedule) |*s| s else return TlsError.InvalidState;
             const next = try ks.updateTrafficSecret(self.provider, suite.hashAlg(), &sched.client_app_secret);
             sched.client_app_secret.zeroize();
             sched.client_app_secret = next;
@@ -911,7 +924,7 @@ pub fn TlsClient(comptime Crypto: type, comptime buf_cfg: BufferConfig) type {
                 if (opened.content_type != .handshake or opened.data.len == 0) {
                     return TlsError.UnexpectedMessage;
                 }
-                if (self.hs_len + opened.data.len > self.hs_buf.len) {
+                if (opened.data.len > self.hs_buf.len - self.hs_len) {
                     return TlsError.HandshakeBufferOverflow;
                 }
                 @memcpy(self.hs_buf[self.hs_len .. self.hs_len + opened.data.len], opened.data);

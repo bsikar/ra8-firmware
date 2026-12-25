@@ -21,7 +21,7 @@ pub const Slot = extern struct {
     psa_id: u32,
 
     pub fn material(self: *const Slot) []const u8 {
-        return self.key[0..self.key_len];
+        return self.key[0..@min(self.key_len, self.key.len)];
     }
 
     pub fn clear(self: *Slot) void {
@@ -158,6 +158,8 @@ test "material is exactly the imported bytes" {
     @memcpy(slot.key[0..3], "abc");
     slot.key_len = 3;
     try std.testing.expectEqualSlices(u8, "abc", slot.material());
+    slot.key_len = Limits.max_key_bytes + 32;
+    try std.testing.expectEqual(@as(usize, Limits.max_key_bytes), slot.material().len);
 }
 
 test "reset frees every slot without touching key bytes" {

@@ -80,8 +80,8 @@ pub fn computeAttSignatureMac(
     pdu_prefix: []const u8,
     sign_counter: u32,
 ) BleError![8]u8 {
+    if (pdu_prefix.len > types.max_att_mtu - 4) return error.BufferTooSmall;
     const total_len = pdu_prefix.len + 4;
-    if (total_len > types.max_att_mtu) return error.BufferTooSmall;
     var msg_le: [types.max_att_mtu]u8 = undefined;
     @memcpy(msg_le[0..pdu_prefix.len], pdu_prefix);
     types.writeU32Le(msg_le[pdu_prefix.len .. pdu_prefix.len + 4], sign_counter);
@@ -92,7 +92,8 @@ pub fn computeAttSignatureMac(
         msg_be[i] = msg_le[total_len - 1 - i];
     }
 
-    const csrk_be = reverseBytes(16, csrk_le);
+    var csrk_be = reverseBytes(16, csrk_le);
+    defer crypto.secureZero(u8, &csrk_be);
     const mac_full = aesCmac(csrk_be, msg_be[0..total_len]);
     // Truncate to 64 most-significant bits (mac_full[0..8]) and encode LSB-first on wire.
     return reverseBytes(8, mac_full[0..8].*);
@@ -155,6 +156,7 @@ pub const KeyPair = struct {
     /// Generate a fresh P-256 keypair from caller-supplied RNG (zero heap alloc).
     pub fn generate(rng: types.Rng) BleError!KeyPair {
         var raw: [48]u8 = undefined;
+        defer crypto.secureZero(u8, &raw);
         rng.fill(&raw);
         const scalar = P256.scalar.reduce48(raw, .big);
         return fromSecret(scalar);
@@ -195,7 +197,8 @@ pub fn f5(w_dhkey: [32]u8, n1: [16]u8, n2: [16]u8, a1: [7]u8, a2: [7]u8) F5Outpu
         0x6C, 0x88, 0x83, 0x91, 0xAA, 0xF5, 0xA5, 0x38,
         0x60, 0x37, 0x0B, 0xDB, 0x5A, 0x60, 0x83, 0xBE,
     };
-    const t = aesCmac(salt, &w_dhkey);
+    var t = aesCmac(salt, &w_dhkey);
+    defer crypto.secureZero(u8, &t);
 
     var m: [53]u8 = undefined;
     // Counter (1) || keyID "btle" (4) || N1 (16) || N2 (16) || A1 (7) || A2 (7) || Length 0x0100 (2)
@@ -294,4 +297,6 @@ test "SMP crypto ATT signing MAC matches Core Spec Vol 3 Part H Appendix D.5" {
     var tampered = mac_wire;
     tampered[0] ^= 0x01;
     try testing.expect(!(try verifyAttSignatureMac(csrk_le, m_le[0..12], sign_counter, tampered)));
+    var oversize: [types.max_att_mtu]u8 = @splat(0);
+    try testing.expectError(error.BufferTooSmall, computeAttSignatureMac(csrk_le, &oversize, 0));
 }

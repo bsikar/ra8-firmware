@@ -58,15 +58,15 @@ export fn fw_psa_key_import(
     data: ?[*]const u8,
     data_len: usize,
 ) u16 {
-    if (out_handle) |slot_out| slot_out.* = null;
-    if (out_handle == null) return Err.invalid_arg;
-    if (attr == null) return Err.invalid_arg;
-    if (data == null) return Err.invalid_arg;
+    const slot_out = out_handle orelse return Err.invalid_arg;
+    slot_out.* = null;
+    const key_attr = attr orelse return Err.invalid_arg;
+    const key_data = data orelse return Err.invalid_arg;
 
     var slot: *Slot = undefined;
-    const status = facade.keyImport(attr.?, span(data, data_len), &slot);
+    const status = facade.keyImport(key_attr, key_data[0..data_len], &slot);
     if (status != Err.ok) return status;
-    out_handle.?.* = slot;
+    slot_out.* = slot;
     return Err.ok;
 }
 
@@ -82,15 +82,16 @@ export fn fw_psa_hash_compute(
     out_cap: usize,
     out_len: ?*usize,
 ) u16 {
-    if (out_len) |written| written.* = 0;
-    if (out == null or out_len == null) return Err.invalid_arg;
+    const written = out_len orelse return Err.invalid_arg;
+    written.* = 0;
+    const out_ptr = out orelse return Err.invalid_arg;
     const message = optionalSpan(input, input_len) orelse return Err.invalid_arg;
     return facade.hashCompute(
         alg,
         message,
         input != null,
-        spanMut(out, out_cap),
-        out_len.?,
+        out_ptr[0..out_cap],
+        written,
     );
 }
 
@@ -103,9 +104,11 @@ export fn fw_psa_sign_hash(
     sig_cap: usize,
     sig_len: ?*usize,
 ) u16 {
-    if (sig_len) |written| written.* = 0;
-    if (hash == null or sig == null or sig_len == null) return Err.invalid_arg;
-    return facade.signHash(handle, alg, span(hash, hash_len), spanMut(sig, sig_cap), sig_len.?);
+    const written = sig_len orelse return Err.invalid_arg;
+    written.* = 0;
+    const hash_ptr = hash orelse return Err.invalid_arg;
+    const sig_ptr = sig orelse return Err.invalid_arg;
+    return facade.signHash(handle, alg, hash_ptr[0..hash_len], sig_ptr[0..sig_cap], written);
 }
 
 export fn fw_psa_verify_hash(
@@ -116,8 +119,9 @@ export fn fw_psa_verify_hash(
     sig: ?[*]const u8,
     sig_len: usize,
 ) u16 {
-    if (hash == null or sig == null) return Err.invalid_arg;
-    return facade.verifyHash(handle, alg, span(hash, hash_len), span(sig, sig_len));
+    const hash_ptr = hash orelse return Err.invalid_arg;
+    const sig_ptr = sig orelse return Err.invalid_arg;
+    return facade.verifyHash(handle, alg, hash_ptr[0..hash_len], sig_ptr[0..sig_len]);
 }
 
 export fn fw_psa_aead_encrypt(
@@ -133,20 +137,22 @@ export fn fw_psa_aead_encrypt(
     out_cap: usize,
     out_len: ?*usize,
 ) u16 {
-    if (out_len) |written| written.* = 0;
-    if (nonce == null or out == null or out_len == null) return Err.invalid_arg;
+    const written = out_len orelse return Err.invalid_arg;
+    written.* = 0;
+    const nonce_ptr = nonce orelse return Err.invalid_arg;
+    const out_ptr = out orelse return Err.invalid_arg;
     const plain_text = optionalSpan(plain, plain_len) orelse return Err.invalid_arg;
     const assoc = optionalSpan(aad, aad_len) orelse return Err.invalid_arg;
     return facade.aeadEncrypt(
         handle,
         alg,
-        span(nonce, nonce_len),
+        nonce_ptr[0..nonce_len],
         assoc,
         aad != null,
         plain_text,
         plain != null,
-        spanMut(out, out_cap),
-        out_len.?,
+        out_ptr[0..out_cap],
+        written,
     );
 }
 
@@ -163,25 +169,27 @@ export fn fw_psa_aead_decrypt(
     out_cap: usize,
     out_len: ?*usize,
 ) u16 {
-    if (out_len) |written| written.* = 0;
-    if (nonce == null or cipher == null or out_len == null) return Err.invalid_arg;
+    const written = out_len orelse return Err.invalid_arg;
+    written.* = 0;
+    const nonce_ptr = nonce orelse return Err.invalid_arg;
+    const cipher_ptr = cipher orelse return Err.invalid_arg;
     const assoc = optionalSpan(aad, aad_len) orelse return Err.invalid_arg;
     return facade.aeadDecrypt(
         handle,
         alg,
-        span(nonce, nonce_len),
+        nonce_ptr[0..nonce_len],
         assoc,
         aad != null,
-        span(cipher, cipher_len),
+        cipher_ptr[0..cipher_len],
         spanMut(out, out_cap),
         out != null,
-        out_len.?,
+        written,
     );
 }
 
 export fn fw_crypto_random(out: ?[*]u8, out_len: usize) u16 {
-    if (out == null) return Err.invalid_arg;
-    return facade.random(spanMut(out, out_len));
+    const out_ptr = out orelse return Err.invalid_arg;
+    return facade.random(out_ptr[0..out_len]);
 }
 
 /// Still published because `fw_crypto_internal.h` declares it for the

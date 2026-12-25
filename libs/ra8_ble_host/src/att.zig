@@ -372,16 +372,16 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..5];
         },
         .find_info_rsp => |r| {
+            if (cap < 2 or r.data.len > cap - 2) return error.BufferTooSmall;
             const total = 2 + r.data.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.find_info_rsp;
             out[1] = r.format;
             @memcpy(out[2..total], r.data);
             return out[0..total];
         },
         .find_by_type_value_req => |r| {
+            if (cap < 7 or r.attr_value.len > cap - 7) return error.BufferTooSmall;
             const total = 7 + r.attr_value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.find_by_type_value_req;
             types.writeU16Le(out[1..3], r.start_handle);
             types.writeU16Le(out[3..5], r.end_handle);
@@ -390,8 +390,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..total];
         },
         .find_by_type_value_rsp => |r| {
+            if (cap < 1 or r.handles_info.len > cap - 1) return error.BufferTooSmall;
             const total = 1 + r.handles_info.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.find_by_type_value_rsp;
             @memcpy(out[1..total], r.handles_info);
             return out[0..total];
@@ -407,8 +407,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..total];
         },
         .read_by_type_rsp => |r| {
+            if (cap < 2 or r.data.len > cap - 2) return error.BufferTooSmall;
             const total = 2 + r.data.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.read_by_type_rsp;
             out[1] = r.entry_len;
             @memcpy(out[2..total], r.data);
@@ -421,8 +421,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..3];
         },
         .read_rsp => |r| {
+            if (cap < 1 or r.value.len > cap - 1) return error.BufferTooSmall;
             const total = 1 + r.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.read_rsp;
             @memcpy(out[1..total], r.value);
             return out[0..total];
@@ -435,8 +435,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..5];
         },
         .read_blob_rsp => |r| {
+            if (cap < 1 or r.part_value.len > cap - 1) return error.BufferTooSmall;
             const total = 1 + r.part_value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.read_blob_rsp;
             @memcpy(out[1..total], r.part_value);
             return out[0..total];
@@ -452,16 +452,16 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..total];
         },
         .read_by_group_type_rsp => |r| {
+            if (cap < 2 or r.data.len > cap - 2) return error.BufferTooSmall;
             const total = 2 + r.data.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.read_by_group_type_rsp;
             out[1] = r.entry_len;
             @memcpy(out[2..total], r.data);
             return out[0..total];
         },
         .write_req => |w| {
+            if (cap < 3 or w.value.len > cap - 3) return error.BufferTooSmall;
             const total = 3 + w.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.write_req;
             types.writeU16Le(out[1..3], w.handle);
             @memcpy(out[3..total], w.value);
@@ -473,16 +473,16 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..1];
         },
         .write_cmd => |w| {
+            if (cap < 3 or w.value.len > cap - 3) return error.BufferTooSmall;
             const total = 3 + w.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.write_cmd;
             types.writeU16Le(out[1..3], w.handle);
             @memcpy(out[3..total], w.value);
             return out[0..total];
         },
         .signed_write_cmd => |w| {
+            if (cap < 15 or w.value.len > cap - 15) return error.BufferTooSmall;
             const total = 15 + w.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.signed_write_cmd;
             types.writeU16Le(out[1..3], w.handle);
             const val_end = 3 + w.value.len;
@@ -492,8 +492,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..total];
         },
         .prepare_write_req => |w| {
+            if (cap < 5 or w.part_value.len > cap - 5) return error.BufferTooSmall;
             const total = 5 + w.part_value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.prepare_write_req;
             types.writeU16Le(out[1..3], w.handle);
             types.writeU16Le(out[3..5], w.offset);
@@ -501,8 +501,8 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..total];
         },
         .prepare_write_rsp => |w| {
+            if (cap < 5 or w.part_value.len > cap - 5) return error.BufferTooSmall;
             const total = 5 + w.part_value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.prepare_write_rsp;
             types.writeU16Le(out[1..3], w.handle);
             types.writeU16Le(out[3..5], w.offset);
@@ -521,16 +521,16 @@ pub fn encode(out: []u8, pdu: Pdu, mtu: u16) BleError![]const u8 {
             return out[0..1];
         },
         .handle_value_ntf => |n| {
+            if (cap < 3 or n.value.len > cap - 3) return error.BufferTooSmall;
             const total = 3 + n.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.handle_value_ntf;
             types.writeU16Le(out[1..3], n.handle);
             @memcpy(out[3..total], n.value);
             return out[0..total];
         },
         .handle_value_ind => |n| {
+            if (cap < 3 or n.value.len > cap - 3) return error.BufferTooSmall;
             const total = 3 + n.value.len;
-            if (cap < total) return error.BufferTooSmall;
             out[0] = Opcode.handle_value_ind;
             types.writeU16Le(out[1..3], n.handle);
             @memcpy(out[3..total], n.value);
@@ -564,8 +564,8 @@ pub fn encodeSignedWriteCmd(
     mtu: u16,
 ) BleError![]const u8 {
     const cap = @min(out.len, @as(usize, mtu));
+    if (cap < 15 or value.len > cap - 15) return error.BufferTooSmall;
     const total = 15 + value.len;
-    if (cap < total) return error.BufferTooSmall;
     out[0] = Opcode.signed_write_cmd;
     types.writeU16Le(out[1..3], handle);
     const val_end = 3 + value.len;
@@ -601,4 +601,8 @@ test "ATT signed_write_cmd encode/decode/verify round-trip and tamper rejection"
     // Mutate payload byte -> verification fails.
     buf[4] ^= 0x01;
     try testing.expect(!(try verifySignedWriteRaw(buf[0..raw.len], csrk)));
+
+    // Short MTU / buffer rejected cleanly before arithmetic.
+    try testing.expectError(error.BufferTooSmall, encodeSignedWriteCmd(buf[0..10], 1, &.{}, csrk, 0, 10));
+    try testing.expectError(error.BufferTooSmall, encode(buf[0..2], .{ .write_req = .{ .handle = 1, .value = &.{1} } }, 2));
 }

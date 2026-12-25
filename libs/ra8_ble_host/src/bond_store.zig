@@ -77,6 +77,14 @@ pub const BondEntry = struct {
         self.local_sign_counter +%= 1;
         return cur;
     }
+
+    /// Securely wipe cryptographic keys (LTK, IRK, CSRK) and reset entry.
+    pub fn zeroize(self: *BondEntry) void {
+        std.crypto.secureZero(u8, &self.ltk_le);
+        std.crypto.secureZero(u8, &self.irk_le);
+        std.crypto.secureZero(u8, &self.csrk_le);
+        self.* = .{};
+    }
 };
 
 /// Static zero-heap bond store keyed by peer address, identity address, or IRK/RPA.
@@ -85,7 +93,7 @@ pub const BondStore = struct {
     next_evict: usize = 0,
 
     pub fn clear(self: *BondStore) void {
-        self.entries = @splat(.{});
+        for (&self.entries) |*e| e.zeroize();
         self.next_evict = 0;
     }
 
@@ -168,6 +176,7 @@ pub const BondStore = struct {
         }
         const idx = self.next_evict % max_bonds;
         self.next_evict = (idx + 1) % max_bonds;
+        self.entries[idx].zeroize();
         self.entries[idx] = .{
             .in_use = true,
             .peer_addr_type = addr_type,
@@ -209,7 +218,7 @@ pub const BondStore = struct {
 
     pub fn remove(self: *BondStore, addr_type: AddrType, addr: BdAddr) bool {
         if (self.findMut(addr_type, addr)) |e| {
-            e.* = .{};
+            e.zeroize();
             return true;
         }
         return false;
@@ -274,6 +283,7 @@ pub const BondStore = struct {
         if (expected_crc != actual_crc) return error.ConfirmMismatch;
 
         var parsed: [max_bonds]BondEntry = @splat(.{});
+        errdefer for (&parsed) |*e| e.zeroize();
         var pos: usize = wire_header_len;
         for (0..n) |i| {
             const flags = raw[pos];
@@ -307,6 +317,7 @@ pub const BondStore = struct {
             pos += wire_entry_len;
         }
 
+        for (&self.entries) |*e| e.zeroize();
         self.entries = parsed;
         self.next_evict = n % max_bonds;
         return n;
@@ -365,4 +376,10 @@ test "BondStore serialize/deserialize round-trip, corruption rejection, and RPA 
     const rpa = BdAddr{ .bytes = .{ 0xaa, 0xfb, 0x0d, 0x94, 0x81, 0x70 } };
     const by_rpa = restored.findByRpa(rpa).?;
     try testing.expectEqualSlices(u8, &ltk, &by_rpa.ltk_le);
+
+    // Removing a bond securely wipes LTK/IRK/CSRK bytes in-place.
+    try testing.expect(restored.remove(.public, id_addr));
+    for (restored.entries[0].ltk_le) |b| try testing.expectEqual(@as(u8, 0), b);
+    for (restored.entries[0].irk_le) |b| try testing.expectEqual(@as(u8, 0), b);
+    for (restored.entries[0].csrk_le) |b| try testing.expectEqual(@as(u8, 0), b);
 }
