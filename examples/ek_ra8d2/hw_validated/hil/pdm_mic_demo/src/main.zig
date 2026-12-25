@@ -4,6 +4,8 @@ const std = @import("std");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
 
+extern fn ra8_pdm_stop(ch: u8) callconv(.c) u16;
+
 const k_ra8_ok: u16 = 0;
 const k_ra8_board_led1: u8 = 0;
 const k_ra8_board_pdm_mic1: u8 = 0;
@@ -290,6 +292,7 @@ pub fn main() void {
         tx(k_banner_inactive);
         panicHalt();
     }
+    _ = ra8_pdm_stop(board_cfg.channel);
     tx(k_banner_pass);
     while (true) {
         asm volatile ("wfi");

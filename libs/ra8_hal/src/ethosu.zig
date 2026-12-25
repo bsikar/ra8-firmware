@@ -23,7 +23,7 @@ var driver: shim.Driver = .{};
 var ready: bool = false;
 
 /// `struct ethosu_driver* ethosu_reserve_driver(void)`.
-pub fn ethosu_reserve_driver() ?*shim.Driver {
+pub export fn ethosu_reserve_driver() ?*shim.Driver {
     if (!ready) {
         if (ra8_npu_init() != common.k_ra8_ok) {
             common.ra8_log_emit_error(tag, "reserve: npu_init failed");
@@ -37,7 +37,7 @@ pub fn ethosu_reserve_driver() ?*shim.Driver {
 
 /// `int ethosu_invoke_v3(...)`. base_addr_size and user_arg have no
 /// analogue in the ra8_npu job model.
-pub fn ethosu_invoke_v3(
+pub export fn ethosu_invoke_v3(
     drv: ?*shim.Driver,
     custom_data_ptr: ?*const anyopaque,
     custom_data_size: i32,
@@ -68,7 +68,7 @@ pub fn ethosu_invoke_v3(
 
 /// `void ethosu_release_driver(struct ethosu_driver*)`. The NPU stays
 /// initialised so the next reserve re-hands the same context.
-pub fn ethosu_release_driver(drv: ?*shim.Driver) void {
+pub export fn ethosu_release_driver(drv: ?*shim.Driver) void {
     const d = drv orelse {
         common.ra8_log_emit_error(tag, "release: null driver");
         return;

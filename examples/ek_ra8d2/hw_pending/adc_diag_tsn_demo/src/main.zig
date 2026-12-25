@@ -34,6 +34,7 @@ const TsnConfig = extern struct {
     stab_us: u16,
 };
 
+extern fn ra8_adc_exit_stop() callconv(.c) u16;
 extern fn ra8_adc_self_diagnose(mode: u8, out_code: *u16, out_pass: *bool) u16;
 extern fn ra8_adc_read_internal_channel(chan: u8, out_raw: *u16) u16;
 extern fn ra8_tsn_init(cfg: *const TsnConfig) u16;
@@ -138,6 +139,10 @@ fn setupOrHalt() void {
 }
 
 fn armAdcAndTsn() u16 {
+    const stop_err = ra8_adc_exit_stop();
+    if (stop_err != k_ra8_ok) {
+        return stop_err;
+    }
     const adc_err = hal.abi.ra8_adc_init();
     if (adc_err != k_ra8_ok) {
         return adc_err;

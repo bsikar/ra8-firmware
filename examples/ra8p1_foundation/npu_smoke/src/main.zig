@@ -54,6 +54,17 @@ const Ra8NpuStatus = extern struct {
 };
 
 extern fn ra8_npu_read_status(out: *Ra8NpuStatus) callconv(.c) u16;
+extern fn ethosu_reserve_driver() callconv(.c) ?*anyopaque;
+extern fn ethosu_invoke_v3(
+    drv: ?*anyopaque,
+    custom_data_ptr: ?*const anyopaque,
+    custom_data_size: i32,
+    base_addr: ?[*]const u64,
+    base_addr_size: ?[*]const usize,
+    num_base_addr: i32,
+    user_arg: ?*anyopaque,
+) callconv(.c) i32;
+extern fn ethosu_release_driver(drv: ?*anyopaque) callconv(.c) void;
 
 var s_npu_cmd_stream: [k_ra8_npu_fake_word_num]u32 = @splat(0);
 var s_npu_weights: [k_npu_smoke_arena_bytes]u8 = @splat(0);
@@ -172,8 +183,31 @@ pub fn main() void {
             @as(*volatile u32, &g_npu_smoke_status).* = st.raw;
         }
         const matched = verify(&check);
+        var ethosu_ok = false;
+        if (run_ok and matched) {
+            seedArenas();
+            if (ethosu_reserve_driver()) |drv| {
+                const bases = [_]u64{
+                    @intFromPtr(&s_npu_weights),
+                    @intFromPtr(&s_npu_input),
+                    @intFromPtr(&s_npu_output),
+                };
+                const rc = ethosu_invoke_v3(
+                    drv,
+                    &s_npu_cmd_stream,
+                    @sizeOf(@TypeOf(s_npu_cmd_stream)),
+                    &bases,
+                    null,
+                    k_npu_smoke_region_used,
+                    null,
+                );
+                ethosu_release_driver(drv);
+                var check2: u32 = 0;
+                ethosu_ok = (rc == 0) and verify(&check2) and (check2 == check);
+            }
+        }
         @as(*volatile u32, &g_npu_smoke_check).* = check;
-        pass = run_ok and matched and (id != 0);
+        pass = run_ok and matched and ethosu_ok and (id != 0);
     }
 
     @as(*volatile u32, &g_npu_smoke_pass).* = if (pass) 1 else 0;

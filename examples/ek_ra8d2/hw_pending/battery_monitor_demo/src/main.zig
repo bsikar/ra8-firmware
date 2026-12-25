@@ -88,6 +88,25 @@ pub export var g_bat_soc: u32 = 0;
 pub export var g_bat_chg: u32 = 0;
 pub export var g_bat_nag: u32 = 0;
 pub export var g_bat_heartbeat: u32 = 0;
+pub export var g_bat_cpu_hz: u32 = 0;
+pub export var g_bat_vreg_mode: u32 = 0;
+
+const VregStatus = extern struct {
+    dcdcctl: u8 = 0,
+    vccsel: u8 = 0,
+    lvocr: u8 = 0,
+    mode: u8 = 0,
+    vccsel_dec: u8 = 0,
+    lv_profile: u8 = 0,
+    ocp: u8 = 0,
+    dcdc_ready: bool = false,
+    fast_startup: bool = false,
+    ldo_boost: bool = false,
+    io_buf_on: bool = false,
+};
+
+extern fn ra8_pwr_get_clock_hz(id: u8, out_hz: ?*u32) callconv(.c) u16;
+extern fn ra8_vreg_get_status(out: ?*VregStatus) callconv(.c) u16;
 
 fn printSlice(msg: []const u8) void {
     _ = board.console.write(msg);
@@ -163,6 +182,14 @@ fn readOrHalt(out_soc: *u8, out_chg: *u8) void {
 pub fn main() void {
     const pclka_hz = setupOrHalt();
     hal.isr.enableGlobals();
+    var cpu_hz: u32 = 0;
+    if (ra8_pwr_get_clock_hz(0, &cpu_hz) == k_ra8_ok) {
+        @as(*volatile u32, &g_bat_cpu_hz).* = cpu_hz;
+    }
+    var vreg_st: VregStatus = .{};
+    if (ra8_vreg_get_status(&vreg_st) == k_ra8_ok) {
+        @as(*volatile u32, &g_bat_vreg_mode).* = vreg_st.mode;
+    }
     printSlice("battery-monitor: boot\r\n");
 
     const iic_cfg = I3cCfg{

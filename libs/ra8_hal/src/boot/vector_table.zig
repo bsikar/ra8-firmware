@@ -30,7 +30,7 @@
 const irq_count: usize = 112;
 
 /// Exception numbers matching the Cortex-M vector table slots.
-const VectorExc = enum(u32) {
+pub const VectorExc = enum(u32) {
     hardfault = 3,
     memmanage = 4,
     busfault = 5,
@@ -348,4 +348,29 @@ pub fn exportWeakHandlers() void {
         }
     };
     _ = Emitter;
+}
+
+/// Number of peripheral IRQ vector slots (HUM Ch 13 + 14).
+pub fn ra8_vector_table_irq_count() usize {
+    return irq_count;
+}
+
+/// Total Cortex-M85 vector table entries: 16 core slots + 112 ICU IRQs.
+pub fn ra8_vector_table_slot_count() usize {
+    return 16 + irq_count;
+}
+
+/// Canonical weak symbol name for peripheral IRQ slot `n`.
+pub fn ra8_vector_table_irq_name(comptime n: usize) []const u8 {
+    return comptime irqName(n);
+}
+
+/// Generated `.vectors` assembly block for host verification.
+pub fn ra8_vector_table_asm() []const u8 {
+    return comptime vectorTableAsm();
+}
+
+/// Fault trampoline assembly body for core exception `exc`.
+pub fn ra8_vector_table_fault_body(comptime exc: VectorExc) []const u8 {
+    return comptime faultBody(exc);
 }

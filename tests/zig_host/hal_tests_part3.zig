@@ -5,6 +5,7 @@
 
 const std = @import("std");
 const hal_tests = @import("hal_tests.zig");
+const repo = @import("repo.zig");
 const special = @import("special_tests.zig");
 
 const SuiteSpec = hal_tests.SuiteSpec;
@@ -136,6 +137,67 @@ const specs = [_]SuiteSpec{
     },
 };
 
+fn wireStandaloneHalTest(
+    b: *std.Build,
+    ctx: special.SpecialContext,
+    name: []const u8,
+    root_source: []const u8,
+    dep_name: []const u8,
+    dep_mod: *std.Build.Module,
+) usize {
+    if (!special.matchesAnySuite(ctx, name, &.{"hal"})) return 0;
+    const mod = b.createModule(.{
+        .root_source_file = repo.path(b, root_source),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    mod.addImport(dep_name, dep_mod);
+    const exe = b.addTest(.{
+        .name = name,
+        .root_module = mod,
+    });
+    ctx.build_step.dependOn(&exe.step);
+    ctx.run_step.dependOn(&b.addRunArtifact(exe).step);
+    special.recordTest(b, ctx.manifest, "hal", name);
+    return 1;
+}
+
 pub fn wireHalSuites(b: *std.Build, ctx: special.SpecialContext) usize {
-    return hal_tests.wireSpecList(b, ctx, &specs, "hal3");
+    var count = hal_tests.wireSpecList(b, ctx, &specs, "hal3");
+
+    const fpu_probe_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "../libs/ra8_hal/src/fpu_probe.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_fpu_probe", "hal/tests/ra8_fpu_probe_test.zig", "ra8_fpu_probe", fpu_probe_mod);
+
+    const ethosu_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "../libs/ra8_hal/src/ethosu.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_ethosu", "hal/tests/ra8_ethosu_test.zig", "ra8_ethosu", ethosu_mod);
+
+    const vt_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "../libs/ra8_hal/src/boot/vector_table.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_vector_table", "hal/tests/ra8_vector_table_test.zig", "ra8_vector_table", vt_mod);
+
+    const cam_abi_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "../libs/fw_camera/src/abi_types.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    const ov5640_open_mod = b.createModule(.{
+        .root_source_file = repo.path(b, "../libs/ra8_hal/src/camera_ov5640_open.zig"),
+        .target = ctx.target,
+        .optimize = ctx.c_optimize,
+    });
+    ov5640_open_mod.addImport("camera_abi_types", cam_abi_mod);
+    count += wireStandaloneHalTest(b, ctx, "test_ra8_camera_ov5640_open", "hal/tests/ra8_camera_ov5640_open_test.zig", "ra8_camera_ov5640_open", ov5640_open_mod);
+
+    return count;
 }

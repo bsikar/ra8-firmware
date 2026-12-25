@@ -445,9 +445,37 @@ fn finishVerdict(frame_ok: bool) void {
     camPuts(if (passed) " verdict=PASS\r\n" else " verdict=FAIL\r\n");
 }
 
+const VinModuleStatus = extern struct {
+    capture_active: bool = false,
+    active_video: bool = false,
+    even_field: bool = false,
+    frame_buffer_id: u8 = 0,
+    memory_active: bool = false,
+    latest_frame_buffer: u8 = 0,
+};
+
+extern fn ra8_ceu_get_status(out_mask: ?*u32) callconv(.c) u16;
+extern fn ra8_vin_exit_stop() callconv(.c) u16;
+extern fn ra8_vin_get_module_status(out_status: ?*VinModuleStatus) callconv(.c) u16;
+extern fn ra8_vin_enter_stop() callconv(.c) u16;
+
+pub export var g_cam_ceu_status: u32 = 0;
+pub export var g_cam_vin_status: u32 = 0;
+
 fn captureAndVerdict() void {
     const prep_err = prepareCapture();
     const frame_ok = captureFrameAndReport(prep_err == k_ra8_ok);
+    var ceu_mask: u32 = 0;
+    if (ra8_ceu_get_status(&ceu_mask) == k_ra8_ok) {
+        @as(*volatile u32, &g_cam_ceu_status).* = ceu_mask;
+    }
+    if (ra8_vin_exit_stop() == k_ra8_ok) {
+        var vin_st: VinModuleStatus = .{};
+        if (ra8_vin_get_module_status(&vin_st) == k_ra8_ok) {
+            @as(*volatile u32, &g_cam_vin_status).* = vin_st.frame_buffer_id;
+        }
+        _ = ra8_vin_enter_stop();
+    }
     finishVerdict(frame_ok);
 }
 

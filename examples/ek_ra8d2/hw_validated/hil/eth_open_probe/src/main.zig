@@ -40,6 +40,27 @@ const BringupOut = board.bringup.Rates;
 
 const EthCfg = hal.eth.Cfg;
 
+const RmacStatus = extern struct {
+    err_status: u32 = 0,
+    mon_status: [3]u32 = @splat(0),
+    phy_monitor: u32 = 0,
+    mrmac0: u32 = 0,
+    mrmac1: u32 = 0,
+};
+
+const EtherPhyLink = extern struct {
+    link_up: u8 = 0,
+    auto_neg_done: u8 = 0,
+    speed: u8 = 0,
+    bmsr: u16 = 0,
+};
+
+extern fn ra8_rmac_get_status(port: u8, out: ?*RmacStatus) callconv(.c) u16;
+extern fn ra8_ether_phy_link_status_get(out: ?*EtherPhyLink) callconv(.c) u16;
+
+pub export var g_eop_rmac_err: u32 = 0;
+pub export var g_eop_phy_up: u32 = 0;
+
 const LogSinkFn = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
 fn printStr(s: []const u8) void {
@@ -117,6 +138,16 @@ fn runOnce() u16 {
 
     printStr(msg_opening);
     const open_rc = hal.abi.ra8_eth_open(&cfg);
+    if (open_rc == k_ra8_ok) {
+        var rmac_st: RmacStatus = .{};
+        if (ra8_rmac_get_status(k_eop_channel, &rmac_st) == k_ra8_ok) {
+            @as(*volatile u32, &g_eop_rmac_err).* = rmac_st.err_status;
+        }
+        var phy_link: EtherPhyLink = .{};
+        if (ra8_ether_phy_link_status_get(&phy_link) == k_ra8_ok) {
+            @as(*volatile u32, &g_eop_phy_up).* = phy_link.link_up;
+        }
+    }
     printStr(msg_open_rc);
     printUint(open_rc);
     printStr(msg_newline);

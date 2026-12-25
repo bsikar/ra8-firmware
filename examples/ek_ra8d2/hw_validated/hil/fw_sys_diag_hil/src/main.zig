@@ -11,11 +11,17 @@ const std = @import("std");
 const fw_log = @import("fw_log");
 const fw_diag = @import("fw_diag");
 const board = @import("ra8_board");
+const hal = @import("ra8_hal");
 
 pub const panic = std.debug.no_panic;
 
 const k_ra8_ok: u16 = 0;
 const k_baud: u32 = 115_200;
+
+extern fn ra8_fpu_dp_madd(a: f64, b: f64, c: f64) callconv(.c) f64;
+
+pub export var g_sysdiag_dlm_lifecycle: u32 = 0;
+pub export var g_sysdiag_hw_probe: u32 = 0;
 
 const k_demcr: *volatile u32 = @ptrFromInt(0xE000_EDFC);
 const k_dwt_ctrl: *volatile u32 = @ptrFromInt(0xE000_1000);
@@ -130,6 +136,18 @@ fn runSysDiagChecks(cpu_hz: u32) bool {
     var shell = fw_diag.Shell.init(svc, out, .{});
     shell.start();
     if (s_shell_len == 0) return false;
+
+    // 5. Silicon register + DLM + binary64 FPU sanity probes
+    var dlm_st: hal.sys.dlm.DlmStatus = .{};
+    if (hal.sys.dlm.ra8_dlm_get_status(&dlm_st) == k_ra8_ok) {
+        @as(*volatile u32, &g_sysdiag_dlm_lifecycle).* = dlm_st.lifecycle;
+    }
+    const mrcpfb = hal.regs.mrms.ra8_mrms_mrcpfb().*;
+    const pwpr: u32 = hal.regs.pfs.ra8_pfs_pwpr().*;
+    const p0_in = hal.regs.port.ra8_port0().PCNTR2;
+    const rstsr1 = hal.regs.system.ra8_sys_rstsr1().*;
+    @as(*volatile u32, &g_sysdiag_hw_probe).* = mrcpfb ^ pwpr ^ p0_in ^ rstsr1;
+    if (ra8_fpu_dp_madd(2.0, 3.0, 1.0) != 7.0) return false;
 
     const total_cyc = k_dwt_cyccnt.* -% t0;
     emit("SYSDIAG_METRIC|cpu_hz=");

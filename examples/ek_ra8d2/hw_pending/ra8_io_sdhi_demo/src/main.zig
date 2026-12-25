@@ -29,6 +29,9 @@ inline fn ra8_board_uart_console_flush() ra8_err_t {
 const ra8_isr_globals_enable = hal.isr.enableGlobals;
 const ra8_log_init = core.log.init;
 extern fn sdhi_demo_run() callconv(.c) ra8_err_t;
+extern fn ra8_sdhi_get_status(instance: u8, out_mask: ?*u32) callconv(.c) ra8_err_t;
+
+pub export var g_sdhi_status: u32 = 0;
 
 fn puts(msg: []const u8) void {
     _ = ra8_board_uart_console_write(msg.ptr, msg.len);
@@ -50,6 +53,10 @@ fn initCardOrHalt() void {
     if (ra8_sdcard_init(&cfg) != k_ra8_ok) {
         puts("ra8_io_sdhi_demo: FAIL init\r\n");
         panicHalt();
+    }
+    var sdhi_mask: u32 = 0;
+    if (ra8_sdhi_get_status(k_sdhi_instance, &sdhi_mask) == k_ra8_ok) {
+        @as(*volatile u32, &g_sdhi_status).* = sdhi_mask;
     }
     puts("ra8_io_sdhi_demo: card ready\r\n");
 }

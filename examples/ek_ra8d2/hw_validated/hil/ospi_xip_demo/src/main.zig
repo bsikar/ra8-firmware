@@ -33,12 +33,12 @@ const k_xip_image_bytes: usize = k_xip_code_bytes + 16;
 const k_xip_seed: u32 = 0x1357_2468;
 const k_xip_iters: u32 = 64;
 
-const k_xspi0_base: usize = 0x4026_8000;
-const k_off_cmcfg0cs1: usize = 0x020;
-const k_off_cmcfg1cs1: usize = 0x024;
-const k_off_bmctl0: usize = 0x060;
-const k_off_cmctlch0: usize = 0x068;
-const k_off_cmctlch1: usize = 0x06C;
+comptime {
+    const Regs = hal.regs.ospi.r_xspi_regs_t;
+    if (@offsetOf(Regs, "CMCFGCS") + 4 * @sizeOf(u32) != 0x020) @compileError("CMCFG0CS1 offset");
+    if (@offsetOf(Regs, "BMCTL0") != 0x060) @compileError("BMCTL0 offset");
+    if (@offsetOf(Regs, "CMCTLCH") != 0x068) @compileError("CMCTLCH offset");
+}
 
 // CMCFG0CS1: FFMT=0 (Normal), ADDSIZE=2 (3-byte address in bits [3:2]).
 const k_cmcfg0cs1_3byte: u32 = 2 << 2;
@@ -214,18 +214,14 @@ fn configureMpuForOspiXip() bool {
 }
 
 fn enterOspiMemoryMappedRead() bool {
-    const cmcfg0: *volatile u32 = @ptrFromInt(k_xspi0_base + k_off_cmcfg0cs1);
-    const cmcfg1: *volatile u32 = @ptrFromInt(k_xspi0_base + k_off_cmcfg1cs1);
-    const cmctl0: *volatile u32 = @ptrFromInt(k_xspi0_base + k_off_cmctlch0);
-    const cmctl1: *volatile u32 = @ptrFromInt(k_xspi0_base + k_off_cmctlch1);
-    const bmctl0: *volatile u32 = @ptrFromInt(k_xspi0_base + k_off_bmctl0);
+    const xspi = hal.regs.ospi.ra8_xspi(k_xspi_inst) orelse return false;
 
-    cmctl0.* = 0;
-    cmctl1.* = 0;
-    cmcfg0.* = k_cmcfg0cs1_3byte;
-    cmcfg1.* = k_cmcfg1cs1_read03;
-    bmctl0.* = k_bmctl0_read_only;
-    _ = bmctl0.*;
+    xspi.CMCTLCH[0] = 0;
+    xspi.CMCTLCH[1] = 0;
+    xspi.CMCFGCS[4] = k_cmcfg0cs1_3byte;
+    xspi.CMCFGCS[5] = k_cmcfg1cs1_read03;
+    xspi.BMCTL0 = k_bmctl0_read_only;
+    _ = xspi.BMCTL0;
     asm volatile ("dsb sy\nisb sy" ::: .{ .memory = true });
 
     const first_word = @as(*const volatile u32, @ptrFromInt(k_xip_fn_addr)).*;

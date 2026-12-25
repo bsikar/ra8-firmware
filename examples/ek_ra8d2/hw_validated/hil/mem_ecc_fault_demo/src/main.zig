@@ -3,6 +3,7 @@
 //!
 //! Deliberate SRAM ECC 1-bit / 2-bit fault-injection demo for EK-RA8D2.
 
+const std = @import("std");
 const core = @import("fw_core");
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");
@@ -67,6 +68,7 @@ pub export var g_mecc_2bit_caught: u32 = 0;
 pub export var g_mecc_1bit_mask: u32 = 0;
 pub export var g_mecc_2bit_mask: u32 = 0;
 pub export var g_mecc_heartbeat: u32 = 0;
+pub export var g_mecc_cnecc_ctrl: u32 = 0;
 
 const s_mecc_ok_msg = "ecc: sram2 1bit-inj=caught 2bit-inj=caught ok=Y\r\n";
 const s_mecc_bad_msg = "ecc: sram2 fault-inject ok=N\r\n";
@@ -132,6 +134,10 @@ pub fn main() void {
     setupOrHalt();
     hal.isr.enableGlobals();
     if (configure() != k_ra8_ok) panicHalt();
+    var cnecc_st = std.mem.zeroes(hal.cnecc.Status);
+    if (hal.cnecc.ra8_cnecc_get_status(0, &cnecc_st) == k_ra8_ok) {
+        writeVol(&g_mecc_cnecc_ctrl, cnecc_st.raw_ctl);
+    }
 
     while (true) {
         var c1: u8 = 0;
