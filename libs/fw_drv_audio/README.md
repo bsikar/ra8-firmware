@@ -57,6 +57,13 @@ Cortex-M85 / Cortex-M33 firmware and deterministic mock-bus host testing.
   (`0x48`), `TLV320ADC5120` (`0x4E`), HV-off dry relay continuity, wet-jack ADC
   sanity, `FSC-BT1058` UART AT echo, and `XU316` heartbeat into a compact
   `PostReport` bitmask and summary string.
+- **`biquad_eq.zig`** — Pure-integer Q2.30 fixed-point 10-band parametric
+  biquad EQ (Jury pole-stability guard, automatic boost headroom attenuation,
+  zero runtime `libm` / floats) and ReplayGain preamp with peak-safe scaling and
+  feed-forward soft limiter.
+- **`transition_ramp.zig`** — Click-free Q1.31 S-curve/linear volume and mute
+  ramps (`GainRamp`), bounded zero-crossing `MuteGate`, and `RateTransitionFsm`
+  guaranteeing exact digital silence before `ES9039Q2M` rate/DSD/filter swaps.
 
 ## Build & Verification
 

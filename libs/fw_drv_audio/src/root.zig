@@ -22,6 +22,8 @@ pub const calibration = @import("calibration.zig");
 pub const telemetry = @import("telemetry.zig");
 pub const usb_uac2 = @import("usb_uac2.zig");
 pub const self_test = @import("self_test.zig");
+pub const biquad_eq = @import("biquad_eq.zig");
+pub const transition_ramp = @import("transition_ramp.zig");
 
 pub const I2cBus = bus.I2cBus;
 pub const I2cError = bus.I2cError;
@@ -46,6 +48,11 @@ pub const AudioTelemetry = telemetry.AudioTelemetry;
 pub const Uac2BridgeController = usb_uac2.Uac2BridgeController;
 pub const FeedbackLoop = usb_uac2.FeedbackLoop;
 pub const PostReport = self_test.PostReport;
+pub const ParametricEq = biquad_eq.ParametricEq;
+pub const ReplayGainLimiter = biquad_eq.ReplayGainLimiter;
+pub const GainRamp = transition_ramp.GainRamp;
+pub const MuteGate = transition_ramp.MuteGate;
+pub const RateTransitionFsm = transition_ramp.RateTransitionFsm;
 
 test {
     _ = bus;
@@ -63,6 +70,8 @@ test {
     _ = telemetry;
     _ = usb_uac2;
     _ = self_test;
+    _ = biquad_eq;
+    _ = transition_ramp;
 }
 
 test "end-to-end audio pipeline coordinates XU316 USB-DAC, ES9039Q2M, and AmpRelays soft-mute" {
@@ -373,4 +382,26 @@ test "Phase 4 cross-module integration: audio POST gates exclusive UAC2 streamin
     try std.testing.expect(std.mem.indexOf(u8, line, "dac=22579200Hz/") != null);
     try std.testing.expect(std.mem.indexOf(u8, line, "usb=usb_dac") != null);
     try uac2.releaseExclusiveMode(42);
+}
+
+test "Phase 5 cross-module DSP chain: ParametricEq -> ReplayGainLimiter -> click-free RateTransitionFsm" {
+    var eq = try ParametricEq.init(48_000, true);
+    try eq.setBand(0, .{ .kind = .low_shelf, .freq_hz = 100, .q_milli = 707, .gain_tenth_db = 30, .enabled = true });
+    var lim = ReplayGainLimiter.init(.{ .gain_tenth_db = 20, .prevent_clipping = false });
+    var fsm = RateTransitionFsm.init(.{ .fade_out_samples = 16, .post_switch_dwell_samples = 8, .fade_in_samples = 16 }, 0);
+    fsm.requestSwitch(.{ .mode = .i2s_pcm, .rate = .pcm_96k, .depth = .bits_32, .target_atten_half_db = 6 });
+
+    var frames: [64]biquad_eq.StereoFrame = undefined;
+    for (0..frames.len) |i| {
+        const ph: u32 = @truncate(@as(u64, i) * ((@as(u64, 500) << 32) / 48_000));
+        const s: i32 = @intCast(biquad_eq.sinCosQ30(ph).sin);
+        frames[i] = .{ .left = s, .right = s };
+    }
+    eq.processBlock(&frames);
+    lim.processBlock(&frames);
+    try fsm.processBlock(&frames, null);
+
+    try std.testing.expectEqual(transition_ramp.TransitionPhase.idle, fsm.phase);
+    try std.testing.expectEqual(@as(u32, 0), eq.sat_count);
+    try std.testing.expectEqual(@as(u32, 0), fsm.reconfig_while_nonzero_violations);
 }

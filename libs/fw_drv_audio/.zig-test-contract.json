@@ -18,7 +18,9 @@
     "src/calibration.zig",
     "src/telemetry.zig",
     "src/usb_uac2.zig",
-    "src/self_test.zig"
+    "src/self_test.zig",
+    "src/biquad_eq.zig",
+    "src/transition_ramp.zig"
   ],
-  "minimum_tests": 55
+  "minimum_tests": 62
 }
