@@ -109,3 +109,18 @@ comptime {
     std.debug.assert(@offsetOf(BitReader, "had_eoi") == ptr + 13);
     std.debug.assert(@sizeOf(BitReader) == std.mem.alignForward(usize, ptr + 14, @alignOf(BitReader)));
 }
+
+test "bitreader rejects corrupted nbits above 32 cleanly without trapping" {
+    const bytes = [_]u8{ 0xAA, 0x55 };
+    var reader = BitReader{
+        .buf = &bytes,
+        .len = bytes.len,
+        .pos = 0,
+        .acc = 0,
+        .nbits = 33,
+        .had_eoi = 0,
+    };
+    try std.testing.expectEqual(@as(?u32, null), reader.getBits(1));
+    reader.fill();
+    try std.testing.expectEqual(@as(u8, 1), reader.had_eoi);
+}
