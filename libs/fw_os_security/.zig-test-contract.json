@@ -1,0 +1,18 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/keystore_test.zig",
+    "tests/fwapp_verify_test.zig",
+    "tests/secure_boot_meta_test.zig"
+  ],
+  "covered_sources": [
+    "src/fwapp_verify.zig",
+    "src/keystore.zig",
+    "src/root.zig",
+    "src/secure_boot_meta.zig",
+    "tests/fwapp_verify_test.zig",
+    "tests/keystore_test.zig",
+    "tests/secure_boot_meta_test.zig"
+  ],
+  "minimum_tests": 10
+}
