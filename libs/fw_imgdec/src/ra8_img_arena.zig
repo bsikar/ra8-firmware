@@ -181,3 +181,21 @@ test "bind of an unusable arena leaves the hooks refusing" {
     test_sut.ra8_img_arena_bind(&full);
     try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
 }
+
+test "malloc overflow returns null and failed realloc preserves live count" {
+    test_sut.ra8_img_arena_unbind();
+    defer test_sut.ra8_img_arena_unbind();
+
+    var store: [64]u8 = undefined;
+    var arena = Scratch{ .base = &store, .cap = store.len };
+    test_sut.ra8_img_arena_bind(&arena);
+
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(std.math.maxInt(usize)) == null);
+    const first = test_sut.ra8_img_arena_malloc(16);
+    try std.testing.expect(first != null);
+    try std.testing.expect(test_sut.ra8_img_arena_realloc_sized(first, 16, 128) == null);
+    try std.testing.expectEqual(@as(usize, 1), arena.live);
+
+    test_sut.ra8_img_arena_bind(null);
+    try std.testing.expect(test_sut.ra8_img_arena_malloc(8) == null);
+}

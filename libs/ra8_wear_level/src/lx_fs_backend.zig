@@ -25,15 +25,7 @@ fn internalUsableSectors(nor_flash: *const lx_types.LX_NOR_FLASH) u64 {
     const phys_per_block: u64 = @intCast(nor_flash.lx_nor_flash_physical_sectors_per_block);
     if (phys_per_block <= 1) return 0;
     const total_blocks: u64 = @intCast(nor_flash.lx_nor_flash_total_blocks);
-    return total_blocks * (phys_per_block - 1);
-}
-
-fn checkNullPtr(ptr: anytype, name: [*:0]const u8) bool {
-    if (ptr == null) {
-        fw_core.log.emitError(tag, name);
-        return false;
-    }
-    return true;
+    return total_blocks *| (phys_per_block - 1);
 }
 
 fn internalReadBlock(
@@ -42,16 +34,27 @@ fn internalReadBlock(
     count: u32,
     buf_opt: ?[*]u8,
 ) callconv(.c) fw_fs.Err {
-    if (!checkNullPtr(ctx_opt, "ctx")) return fw_core.err.k_ra8_err_null_ptr;
-    if (!checkNullPtr(buf_opt, "buf")) return fw_core.err.k_ra8_err_null_ptr;
+    const raw_ctx = ctx_opt orelse {
+        fw_core.log.emitError(tag, "ctx");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
+    const buf = buf_opt orelse {
+        fw_core.log.emitError(tag, "buf");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
 
-    const nor_flash: *lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(ctx_opt.?));
-    const buf = buf_opt.?;
-    if ((lba + @as(u64, count)) > internalUsableSectors(nor_flash)) {
+    const nor_flash: *lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(raw_ctx));
+    const end_lba = std.math.add(u64, lba, @as(u64, count)) catch {
+        return fw_core.err.k_ra8_err_out_of_range;
+    };
+    if (end_lba > internalUsableSectors(nor_flash) or end_lba > std.math.maxInt(lx_types.ULONG)) {
         return fw_core.err.k_ra8_err_out_of_range;
     }
 
     const sector_bytes: usize = k_lx_fsbe_sector_bytes;
+    if (std.math.mul(usize, @as(usize, count), sector_bytes) == error.Overflow) {
+        return fw_core.err.k_ra8_err_out_of_range;
+    }
     var i: u32 = 0;
     while (i < count) : (i += 1) {
         const dst = buf + @as(usize, i) * sector_bytes;
@@ -78,16 +81,27 @@ fn internalWriteBlock(
     count: u32,
     buf_opt: ?[*]const u8,
 ) callconv(.c) fw_fs.Err {
-    if (!checkNullPtr(ctx_opt, "ctx")) return fw_core.err.k_ra8_err_null_ptr;
-    if (!checkNullPtr(buf_opt, "buf")) return fw_core.err.k_ra8_err_null_ptr;
+    const raw_ctx = ctx_opt orelse {
+        fw_core.log.emitError(tag, "ctx");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
+    const buf = buf_opt orelse {
+        fw_core.log.emitError(tag, "buf");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
 
-    const nor_flash: *lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(ctx_opt.?));
-    const buf = buf_opt.?;
-    if ((lba + @as(u64, count)) > internalUsableSectors(nor_flash)) {
+    const nor_flash: *lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(raw_ctx));
+    const end_lba = std.math.add(u64, lba, @as(u64, count)) catch {
+        return fw_core.err.k_ra8_err_out_of_range;
+    };
+    if (end_lba > internalUsableSectors(nor_flash) or end_lba > std.math.maxInt(lx_types.ULONG)) {
         return fw_core.err.k_ra8_err_out_of_range;
     }
 
     const sector_bytes: usize = k_lx_fsbe_sector_bytes;
+    if (std.math.mul(usize, @as(usize, count), sector_bytes) == error.Overflow) {
+        return fw_core.err.k_ra8_err_out_of_range;
+    }
     var i: u32 = 0;
     while (i < count) : (i += 1) {
         const src = buf + @as(usize, i) * sector_bytes;
@@ -110,17 +124,26 @@ fn internalGetCapacity(
     block_count_opt: ?*u64,
     block_size_opt: ?*u32,
 ) callconv(.c) fw_fs.Err {
-    if (!checkNullPtr(ctx_opt, "ctx")) return fw_core.err.k_ra8_err_null_ptr;
-    if (!checkNullPtr(block_count_opt, "block_count")) return fw_core.err.k_ra8_err_null_ptr;
-    if (!checkNullPtr(block_size_opt, "block_size")) return fw_core.err.k_ra8_err_null_ptr;
+    const raw_ctx = ctx_opt orelse {
+        fw_core.log.emitError(tag, "ctx");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
+    const block_count = block_count_opt orelse {
+        fw_core.log.emitError(tag, "block_count");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
+    const block_size = block_size_opt orelse {
+        fw_core.log.emitError(tag, "block_size");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
 
-    const nor_flash: *const lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(ctx_opt.?));
+    const nor_flash: *const lx_types.LX_NOR_FLASH = @ptrCast(@alignCast(raw_ctx));
     const usable = internalUsableSectors(nor_flash);
     if (usable == 0) {
         return fw_core.err.k_ra8_err_not_initialized;
     }
-    block_count_opt.?.* = usable;
-    block_size_opt.?.* = k_lx_fsbe_sector_bytes;
+    block_count.* = usable;
+    block_size.* = k_lx_fsbe_sector_bytes;
     return fw_core.err.k_ra8_ok;
 }
 
@@ -129,11 +152,14 @@ pub export fn lx_fs_backend_bind(
     nor_flash: ?*lx_types.LX_NOR_FLASH,
     out: ?*fw_fs.Backend,
 ) callconv(.c) fw_fs.Err {
-    if (!checkNullPtr(nor_flash, "nor_flash")) return fw_core.err.k_ra8_err_null_ptr;
-    if (!checkNullPtr(out, "out")) return fw_core.err.k_ra8_err_null_ptr;
-
-    const flash = nor_flash.?;
-    const backend = out.?;
+    const flash = nor_flash orelse {
+        fw_core.log.emitError(tag, "nor_flash");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
+    const backend = out orelse {
+        fw_core.log.emitError(tag, "out");
+        return fw_core.err.k_ra8_err_null_ptr;
+    };
     if (internalUsableSectors(flash) == 0) {
         return fw_core.err.k_ra8_err_not_initialized;
     }

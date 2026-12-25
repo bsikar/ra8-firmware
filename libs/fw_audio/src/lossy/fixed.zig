@@ -280,8 +280,10 @@ pub fn pow43F32(x: u32) f32 {
         scale *= 16.0;
     }
     // Linear + 2-step Newton refinement for cbrt(v) seeded from LUT.
-    const idx: usize = @intFromFloat(v);
-    const clamped = if (idx >= 256) 256 else idx;
+    const clamped: usize = if (v <= 0.0 or !std.math.isFinite(v))
+        0
+    else
+        @min(@as(usize, @intFromFloat(v)), 256);
     var c: f32 = pow43_small[clamped] / @as(f32, @floatFromInt(if (clamped == 0) 1 else clamped));
     if (c <= 0.0) c = 1.0;
     c = (2.0 * c + v / (c * c)) * (1.0 / 3.0);
@@ -333,4 +335,25 @@ test "exp2Q16, pow43F32, and exp2QuarterF32 match analytical values" {
     try std.testing.expectApproxEqRel(@as(f32, 4096.0), pow43F32(512), 1e-4);
     try std.testing.expectApproxEqRel(@as(f32, 2.0), exp2QuarterF32(4), 1e-6);
     try std.testing.expectApproxEqRel(@as(f32, 0.5), exp2QuarterF32(-4), 1e-6);
+}
+
+test "fixed-point helpers handle NaN, Inf, and extreme integer bounds safely" {
+    var nan_v: f32 = std.math.nan(f32);
+    var pos_inf: f32 = std.math.inf(f32);
+    var neg_inf: f32 = -std.math.inf(f32);
+    var one: f32 = 1.0;
+    var neg_one: f32 = -1.0;
+    _ = .{ &nan_v, &pos_inf, &neg_inf, &one, &neg_one };
+    try std.testing.expectEqual(@as(i16, 0), f32ToS16(nan_v));
+    try std.testing.expectEqual(@as(i16, 32767), f32ToS16(pos_inf));
+    try std.testing.expectEqual(@as(i16, -32768), f32ToS16(neg_inf));
+    try std.testing.expectEqual(@as(i16, 32767), f32ToS16(one));
+    try std.testing.expectEqual(@as(i16, -32767), f32ToS16(neg_one));
+
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), isqrtU64(std.math.maxInt(u64)));
+    try std.testing.expectEqual(@as(u32, 0), exp2Q16(std.math.minInt(i32)));
+    try std.testing.expectEqual(std.math.maxInt(u32), exp2Q16(std.math.maxInt(i32)));
+    try std.testing.expectEqual(@as(f32, 0.0), exp2QuarterF32(std.math.minInt(i32)));
+    try std.testing.expectEqual(std.math.floatMax(f32), exp2QuarterF32(std.math.maxInt(i32)));
+    try std.testing.expect(std.math.isFinite(pow43F32(std.math.maxInt(u32))));
 }

@@ -69,8 +69,11 @@ pub fn init(slab: *Slab, buffer: [*]u8, buffer_bytes: u32, cell_bytes: u32) Err 
 }
 
 pub fn alloc(slab: *Slab, out_cell: *?*anyopaque) Err {
-    if (slab.base == null) return .invalid_state;
-    if (slab.free_head == Limits.nil) return .no_mem;
+    if (slab.base == null or slab.cell_bytes < Limits.min_cell_bytes or slab.cell_count == 0) {
+        return .invalid_state;
+    }
+    if (slab.free_head == Limits.nil or slab.free_count == 0) return .no_mem;
+    if (slab.free_head >= slab.cell_count) return .invalid_state;
 
     const idx = slab.free_head;
     slab.free_head = slab.next(idx);
@@ -85,15 +88,17 @@ pub fn alloc(slab: *Slab, out_cell: *?*anyopaque) Err {
 /// double free of an in-bounds cell is not detectable without a side table and
 /// corrupts the freelist, exactly as the C documents.
 pub fn free(slab: *Slab, cell_ptr: *anyopaque) Err {
-    if (slab.base == null) return .invalid_state;
+    const base = slab.base orelse return .invalid_state;
+    if (slab.cell_bytes < Limits.min_cell_bytes or slab.cell_count == 0) return .invalid_state;
     const cell_addr = @intFromPtr(cell_ptr);
-    const base_addr = @intFromPtr(slab.base.?);
+    const base_addr = @intFromPtr(base);
     if (cell_addr < base_addr) return .invalid_arg;
 
     const off = cell_addr - base_addr;
-    const span = @as(usize, slab.cell_count) * @as(usize, slab.cell_bytes);
+    const span = std.math.mul(usize, slab.cell_count, slab.cell_bytes) catch return .invalid_state;
     if (off >= span) return .invalid_arg;
     if (off % slab.cell_bytes != 0) return .invalid_arg;
+    if (slab.free_count >= slab.cell_count) return .invalid_state;
 
     const idx: u32 = @intCast(off / slab.cell_bytes);
     slab.setNext(idx, slab.free_head);
@@ -238,5 +243,21 @@ const unit_tests = struct {
         _ = slab.free(&self, cell.?);
         try std.testing.expectEqual(@as(u8, 0xA5), bytes[4]);
         try std.testing.expectEqual(@as(u8, 0xA5), bytes[63]);
+    }
+
+    test "alloc and free guard unbound, full-free, and corrupted freelist states" {
+        var unbound: slab.Slab = .{};
+        var out: ?*anyopaque = null;
+        try std.testing.expectEqual(Err.invalid_state, slab.alloc(&unbound, &out));
+        try std.testing.expectEqual(Err.invalid_state, slab.free(&unbound, &pool[0]));
+
+        var self: slab.Slab = .{};
+        _ = slab.init(&self, &pool, 256, 64);
+        // Freeing when every cell is already free is rejected instead of overflowing free_count.
+        try std.testing.expectEqual(Err.invalid_state, slab.free(&self, &pool[0]));
+
+        // Corrupted free_head past cell_count returns invalid_state instead of OOB read.
+        self.free_head = self.cell_count;
+        try std.testing.expectEqual(Err.invalid_state, slab.alloc(&self, &out));
     }
 };

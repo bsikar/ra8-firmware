@@ -215,7 +215,9 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
 
             const mu: f64 = @as(f64, @floatFromInt(self.phase_rem)) / @as(f64, @floatFromInt(self.step_den));
             const u = mu * @as(f64, @floatFromInt(cfg.num_phases));
-            const p0: usize = @min(@as(usize, @intFromFloat(@floor(u))), cfg.num_phases - 1);
+            const max_p0: f64 = @floatFromInt(cfg.num_phases - 1);
+            const u_clamped = if (std.math.isFinite(u)) std.math.clamp(u, 0.0, max_p0) else 0.0;
+            const p0: usize = @intFromFloat(@floor(u_clamped));
             const delta = u - @as(f64, @floatFromInt(p0));
 
             // Fast path for exact phase hits (e.g. 48 -> 192 kHz, 44.1 -> 176.4 kHz).
@@ -254,6 +256,11 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
 
         /// Streaming stereo resampling: consumes from `in_frames`, writes to `out_frames`.
         pub fn processStereo(self: *Self, in_frames: []const [2]f64, out_frames: [][2]f64) ProcessResult {
+            if (self.step_den == 0 or self.active_taps == 0 or
+                self.active_taps > cfg.max_taps or self.hist_pos >= self.active_taps)
+            {
+                return .{ .consumed = 0, .produced = 0 };
+            }
             var in_idx: usize = 0;
             var out_idx: usize = 0;
 
@@ -282,6 +289,7 @@ pub fn PolyphaseResampler(comptime cfg: ResamplerConfig) type {
         /// normalized frequency `norm_freq` in `[0, 0.5]` (relative to `src_rate_hz`).
         pub fn prototypeMagnitudeDb(self: *const Self, norm_freq: f64) f64 {
             const taps = self.active_taps;
+            if (taps == 0 or taps > cfg.max_taps) return -400.0;
             const row = self.table[1][0..taps]; // phase 0
             const w = 2.0 * math.pi * norm_freq;
             var re: f64 = 0.0;
@@ -419,4 +427,19 @@ test "192 kHz -> 44.1 kHz downsampling rejects 30 kHz alias tone by >120 dB" {
     const alias = probe(steady, 14100.0, 44100.0);
     const rejection_db = 20.0 * @log10(fund / @max(alias, 1e-20));
     try std.testing.expect(rejection_db > 120.0);
+}
+
+test "resampler rejects invalid rates and guards uninitialized state safely" {
+    var zeroed = std.mem.zeroes(CompactResampler);
+    const in_buf = [_][2]f64{ .{ 0.5, -0.5 }, .{ 0.25, -0.25 } };
+    var out_buf: [4][2]f64 = @splat(.{ 0.0, 0.0 });
+    const res = zeroed.processStereo(&in_buf, &out_buf);
+    try std.testing.expectEqual(@as(usize, 0), res.consumed);
+    try std.testing.expectEqual(@as(usize, 0), res.produced);
+    try std.testing.expectEqual(@as(f64, -400.0), zeroed.prototypeMagnitudeDb(0.1));
+
+    try std.testing.expectError(error.InvalidSampleRate, zeroed.initInPlace(0, 48000));
+    try std.testing.expectError(error.InvalidSampleRate, zeroed.initInPlace(48000, 0));
+    try std.testing.expectError(error.UnsupportedRatio, zeroed.initInPlace(192000, 8000));
+    try std.testing.expectError(error.UnsupportedRatio, zeroed.initInPlace(8000, 192000));
 }

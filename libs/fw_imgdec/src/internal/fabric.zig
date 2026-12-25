@@ -88,7 +88,8 @@ fn resolveFormat(req: *const Req, out: *u32) u16 {
         return Err.ok;
     }
 
-    const bytes = req.bytes.?[0..req.byte_count];
+    const bytes_ptr = req.bytes orelse return Err.null_ptr;
+    const bytes = bytes_ptr[0..req.byte_count];
     out.* = sniff_mod.sniff(bytes) catch return Err.not_supported;
     return Err.ok;
 }
@@ -116,7 +117,8 @@ pub fn decode(dec: *const Handle, req: *const Req, out: *Image, ops: arena.Ops) 
     const caps_err = fetchCaps(dec, &caps);
     if (caps_err != Err.ok) return caps_err;
 
-    const decode_fn = dec.iface.?.decode orelse return Err.invalid_state;
+    const iface = dec.iface orelse return Err.not_initialized;
+    const decode_fn = iface.decode orelse return Err.invalid_state;
 
     const req_err = checkReq(req);
     if (req_err != Err.ok) return req_err;
@@ -567,4 +569,16 @@ test "a declared dimension out of range keeps the dims size fault" {
 
     var geom: Geom = .{};
     try std.testing.expectEqual(Err.invalid_size, test_sut.probe(@ptrCast(&dec), &bytes, @ptrCast(&geom)));
+}
+
+test "a vtable with get_caps but null decode returns invalid_state cleanly" {
+    var backend = plainBackend();
+    const partial_iface = Iface{ .get_caps = Backend.getCaps, .decode = null };
+    const dec = Handle{ .iface = &partial_iface, .ctx = &backend };
+    const bytes = pngOf(16, 16);
+    var dst: [64]u8 = @splat(0);
+    var req = reqFor(&bytes, &dst);
+    var out: Image = .{ .width_px = 42 };
+    try std.testing.expectEqual(Err.invalid_state, test_sut.decode(@ptrCast(&dec), @ptrCast(&req), @ptrCast(&out), plenty));
+    try std.testing.expectEqual(@as(u32, 0), out.width_px);
 }

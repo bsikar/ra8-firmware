@@ -109,7 +109,7 @@ fn parseWavOrRf64(data: []const u8, is_rf64: bool) LosslessError!StreamInfo {
     var data_offset: usize = 0;
     var data_size: u64 = 0;
 
-    while (pos + 8 <= data.len) {
+    while (data.len - pos >= 8) {
         const chunk_id = data[pos .. pos + 4];
         const chunk_size_u32 = try common.readLeU32(data, pos + 4);
         pos += 8;
@@ -243,7 +243,7 @@ fn parseAiffOrAifc(data: []const u8) LosslessError!StreamInfo {
     var data_offset: usize = 0;
     var data_size: u64 = 0;
 
-    while (pos + 8 <= data.len) {
+    while (data.len - pos >= 8) {
         const chunk_id = data[pos .. pos + 4];
         const chunk_size: usize = try common.readBeU32(data, pos + 4);
         pos += 8;
@@ -417,6 +417,9 @@ pub const WavAiffDecoder = struct {
 
 fn floatToQ31(v: f64) i32 {
     if (std.math.isNan(v)) return 0;
+    if (!std.math.isFinite(v)) {
+        return if (v > 0.0) std.math.maxInt(i32) else std.math.minInt(i32);
+    }
     const clamped = @max(-1.0, @min(1.0, v));
     if (clamped >= 1.0) return std.math.maxInt(i32);
     if (clamped <= -1.0) return std.math.minInt(i32);
@@ -425,6 +428,7 @@ fn floatToQ31(v: f64) i32 {
 }
 
 pub fn decodeSampleI32(bytes: []const u8, enc: SampleEncoding, q31: bool) i32 {
+    if (bytes.len < enc.bytesPerSample()) return 0;
     return switch (enc) {
         .pcm_u8 => blk: {
             const s: i32 = @as(i32, bytes[0]) - 128;
@@ -519,4 +523,24 @@ test "WavAiffDecoder parses WAV PCM16 and seeks sample-accurately" {
     try testing.expectEqual(@as(usize, 1), n);
     try testing.expectEqual(@as(i32, 2000), out[0]);
     try testing.expectEqual(@as(i32, -2000), out[1]);
+}
+
+test "decodeSampleI32 guards short slices and non-finite IEEE floats" {
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&[_]u8{}, .pcm_u8, true));
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&[_]u8{0x01}, .pcm_s16le, true));
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&[_]u8{ 1, 2 }, .pcm_s24le, true));
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&[_]u8{ 1, 2, 3 }, .float32le, true));
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&[_]u8{ 1, 2, 3, 4 }, .float64le, true));
+
+    var nan_f32: [4]u8 = undefined;
+    std.mem.writeInt(u32, &nan_f32, @bitCast(std.math.nan(f32)), .little);
+    try std.testing.expectEqual(@as(i32, 0), decodeSampleI32(&nan_f32, .float32le, true));
+
+    var pos_inf_f32: [4]u8 = undefined;
+    std.mem.writeInt(u32, &pos_inf_f32, @bitCast(std.math.inf(f32)), .little);
+    try std.testing.expectEqual(std.math.maxInt(i32), decodeSampleI32(&pos_inf_f32, .float32le, true));
+
+    var neg_inf_f64: [8]u8 = undefined;
+    std.mem.writeInt(u64, &neg_inf_f64, @bitCast(-std.math.inf(f64)), .big);
+    try std.testing.expectEqual(std.math.minInt(i32), decodeSampleI32(&neg_inf_f64, .float64be, true));
 }

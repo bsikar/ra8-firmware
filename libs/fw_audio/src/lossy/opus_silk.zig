@@ -180,8 +180,8 @@ pub fn stabilizeLsfQ15(lsf: []i16) void {
 /// Synthesis filter: y[n] = x[n] + sum_{k=0..order-1} (a_q12[k] / 4096) * y[n - 1 - k].
 pub fn lsfToLpcQ12(lsf_q15: []const i16, a_q12: []i16) void {
     const order = lsf_q15.len;
+    if (order == 0 or order > max_order or (order & 1) != 0 or a_q12.len < order) return;
     const half = order / 2;
-    std.debug.assert(order <= max_order and (order & 1) == 0 and a_q12.len >= order);
 
     // Compute cos(pi * lsf[i] / 32768) in Q16.
     var cos_q16: [max_order]i32 = undefined;
@@ -582,7 +582,8 @@ pub fn upsampleChannel(
     out_48k: []i16,
 ) void {
     const ratio = bw.upsampleRatio();
-    for (in_pcm, 0..) |sample, i| {
+    const max_in = @min(in_pcm.len, out_48k.len / ratio);
+    for (in_pcm[0..max_in], 0..) |sample, i| {
         std.mem.copyForwards(i16, mem[0 .. resamp_taps - 1], mem[1..resamp_taps]);
         mem[resamp_taps - 1] = sample;
 
@@ -644,4 +645,20 @@ test "SILK decoder decodes range-coded WB 20ms frame to 960 samples at 48 kHz" {
     var pcm: [960]i16 = undefined;
     const n = try dec_state.decodeFrame(&rdec, .{ .bandwidth = .wb, .subframes = 4, .channels = 1 }, &pcm);
     try std.testing.expectEqual(@as(usize, 960), n);
+}
+
+test "lsfToLpcQ12 and upsampleChannel reject invalid lengths without trapping" {
+    var a_q12: [max_order]i16 = @splat(0x1234);
+    const odd_lsf = [_]i16{ 1000, 2000, 3000 };
+    lsfToLpcQ12(&[_]i16{}, &a_q12);
+    lsfToLpcQ12(&odd_lsf, &a_q12);
+    lsfToLpcQ12(&[_]i16{ 1000, 2000, 3000, 4000 }, a_q12[0..2]);
+    try std.testing.expectEqual(@as(i16, 0x1234), a_q12[0]);
+
+    var mem: [resamp_taps]i16 = @splat(0);
+    const in_pcm = [_]i16{ 1000, 1000, 1000, 1000 };
+    var short_out: [4]i16 = @splat(0);
+    // WB ratio=3: only floor(4/3)=1 input sample fits safely in short_out[0..3].
+    upsampleChannel(.wb, &mem, &in_pcm, &short_out);
+    try std.testing.expectEqual(@as(i16, 0), short_out[3]);
 }

@@ -29,16 +29,18 @@ fn roundUp(bytes: usize) ?usize {
 const std_max_usize: usize = ~@as(usize, 0);
 
 fn usable(scratch: *const Scratch) bool {
-    return scratch.base != null and scratch.cap != 0;
+    return scratch.base != null and scratch.cap != 0 and scratch.offset <= scratch.cap;
 }
 
 /// Take `bytes` off the cursor, or null when the remaining capacity cannot
 /// cover the rounded-up request.
 fn reserve(scratch: *Scratch, bytes: usize) ?[*]u8 {
+    const base = scratch.base orelse return null;
+    if (scratch.offset > scratch.cap or scratch.live == std_max_usize) return null;
     const want = roundUp(bytes) orelse return null;
     if (want > scratch.cap - scratch.offset) return null;
 
-    const block = scratch.base.? + scratch.offset;
+    const block = base + scratch.offset;
     scratch.offset += want;
     scratch.live += 1;
     if (scratch.offset > scratch.high_water) scratch.high_water = scratch.offset;
@@ -252,4 +254,20 @@ test "an alignment stricter than the default is unsupported" {
 
 test "a looser power-of-two alignment is honoured as asked" {
     try std.testing.expectEqual(@as(u32, 8), test_sut.carveAlign(64, 8).ok);
+}
+
+test "a corrupted offset past cap or roundUp overflow is refused cleanly" {
+    var backing = testStore();
+    var s: Scratch = .{};
+    _ = test_sut.init(@ptrCast(&s), &backing);
+
+    // Request near maxInt(usize) overflows roundUp and returns null.
+    try std.testing.expect(test_sut.alloc(@ptrCast(&s), std_max_usize) == null);
+    try std.testing.expect(test_sut.alloc(@ptrCast(&s), std_max_usize - 7) == null);
+
+    // Corrupted offset > cap refuses without underflowing cap - offset.
+    s.offset = s.cap + 16;
+    try std.testing.expect(test_sut.alloc(@ptrCast(&s), 16) == null);
+    try std.testing.expect(test_sut.calloc(@ptrCast(&s), 1, 16) == null);
+    try std.testing.expect(test_sut.realloc(@ptrCast(&s), null, 0, 16) == null);
 }

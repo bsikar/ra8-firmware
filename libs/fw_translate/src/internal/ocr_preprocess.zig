@@ -231,7 +231,9 @@ pub fn buildAffineQuant(
         }
         gain[c] = (quant.input_scale * quant.inv_std[c]) / quant.quant_scale;
         bias[c] = ((-quant.mean[c] * quant.inv_std[c]) / quant.quant_scale) + zp_f;
-        if (!std.math.isFinite(gain[c]) or !std.math.isFinite(bias[c])) {
+        if (!std.math.isFinite(gain[c]) or !std.math.isFinite(bias[c]) or
+            !std.math.isFinite(255.0 * gain[c] + bias[c]))
+        {
             return error.OutOfRange;
         }
     }
@@ -397,6 +399,7 @@ pub fn resizeCropRotateU8(
 
 fn quantizeScalar(val: u8, gain: f32, bias: f32) i8 {
     const scaled: f32 = (@as(f32, @floatFromInt(val)) * gain) + bias;
+    if (std.math.isNan(scaled)) return 0;
     const clamped: f32 = std.math.clamp(scaled, @as(f32, -128.0), @as(f32, 127.0));
     const rounded_i32: i32 = @intFromFloat(@round(clamped));
     return @intCast(rounded_i32);
@@ -410,9 +413,11 @@ fn quantizeVec4(
     const in_u8: @Vector(4, u8) = src_four.*;
     const in_f32: @Vector(4, f32) = @floatFromInt(in_u8);
     const scaled = (in_f32 * gain) + bias;
+    const zero: @Vector(4, f32) = @splat(0.0);
+    const safe = @select(f32, scaled == scaled, scaled, zero);
     const lo: @Vector(4, f32) = @splat(-128.0);
     const hi: @Vector(4, f32) = @splat(127.0);
-    const clamped = @min(@max(scaled, lo), hi);
+    const clamped = @min(@max(safe, lo), hi);
     const as_i32: @Vector(4, i32) = @intFromFloat(@round(clamped));
     const out_i8: @Vector(4, i8) = @intCast(as_i32);
     return out_i8;
@@ -422,13 +427,13 @@ fn normalizeGrayVector(src: []const u8, aq: AffineQuant, dst: []i8) void {
     const gain_v: @Vector(4, f32) = @splat(aq.gain[0]);
     const bias_v: @Vector(4, f32) = @splat(aq.bias[0]);
     var i: usize = 0;
-    while (i + 16 <= src.len) : (i += 16) {
+    while (src.len - i >= 16) : (i += 16) {
         inline for (0..4) |k| {
             const off = i + k * 4;
             dst[off..][0..4].* = quantizeVec4(src[off..][0..4], gain_v, bias_v);
         }
     }
-    while (i + 4 <= src.len) : (i += 4) {
+    while (src.len - i >= 4) : (i += 4) {
         dst[i..][0..4].* = quantizeVec4(src[i..][0..4], gain_v, bias_v);
     }
     while (i < src.len) : (i += 1) {
@@ -860,4 +865,28 @@ test "OCR end-to-end streaming preprocess produces deterministic int8 tensor vec
         );
         try std.testing.expectEqual(exp, fused_i8[idx]);
     }
+}
+
+test "buildAffineQuant rejects 255*gain+bias overflow and quantizers guard NaN/Inf" {
+    const extreme = QuantParams{
+        .input_scale = 1.0,
+        .quant_scale = 1.0e-37,
+        .mean = .{ 0.0, 0.0, 0.0 },
+        .inv_std = .{ 1.0, 1.0, 1.0 },
+        .zero_point = 0,
+    };
+    try std.testing.expectError(error.OutOfRange, buildAffineQuant(extreme, .gray8));
+
+    try std.testing.expectEqual(@as(i8, 0), quantizeScalar(128, std.math.nan(f32), 0.0));
+    try std.testing.expectEqual(@as(i8, 127), quantizeScalar(10, std.math.inf(f32), 0.0));
+    try std.testing.expectEqual(@as(i8, -128), quantizeScalar(10, -std.math.inf(f32), 0.0));
+
+    const pix = [4]u8{ 0, 1, 2, 3 };
+    const gv: @Vector(4, f32) = .{ std.math.nan(f32), std.math.inf(f32), -std.math.inf(f32), 1.0 };
+    const bv: @Vector(4, f32) = .{ 0.0, 0.0, 0.0, 0.0 };
+    const q = quantizeVec4(&pix, gv, bv);
+    try std.testing.expectEqual(@as(i8, 0), q[0]);
+    try std.testing.expectEqual(@as(i8, 127), q[1]);
+    try std.testing.expectEqual(@as(i8, -128), q[2]);
+    try std.testing.expectEqual(@as(i8, 3), q[3]);
 }
