@@ -1,7 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host parity tests pinning the pure-Zig `ra8_target_model` package to `ra8_regs`.
+//! Host parity tests pinning the pure-Zig `ra8_target_model` package to `ra8_regs`
+//! and board linker-script memory geometry (`ek_ra8d2`, `ra8p1`, `fpb_ra8e1`, `fpb_ra4t1`).
 
 const std = @import("std");
 const tm = @import("ra8_target_model");
@@ -24,4 +25,67 @@ test "ra8_target_model SYSC base and offsets match ra8_regs" {
     try std.testing.expectEqual(soc.system.k_ra8_sys_off_rstsr0, tm.sysc.offset.rstsr0);
     try std.testing.expectEqual(soc.reset.k_ra8_reset_off_syrstmsk0, tm.sysc.offset.syrstmsk0);
     try std.testing.expectEqual(soc.system.k_ra8_sys_off_sosccr, tm.sysc.offset.sosccr);
+}
+
+test "ra8_target_model fpb_ra8e1 single-core geometry matches FPB-RA8E1 board contract" {
+    const dev = tm.device.DeviceId.ra8e1;
+    try std.testing.expectEqual(@as(u16, 0x8E1), dev.raw());
+    try std.testing.expectEqual(@as(u8, 1), dev.coreCount());
+    try std.testing.expect(dev.hasM85());
+    try std.testing.expect(!dev.hasM33());
+    try std.testing.expect(!dev.hasNpu());
+    try std.testing.expectEqual(@as(?tm.board.BoardMemmap, null), tm.board.BoardMemmap.fromDeviceId(dev));
+
+    const b = tm.board.SingleCoreBoardMemmap.fromDeviceId(dev) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(tm.board.fpb_ra8e1, b);
+    try b.validate();
+
+    // Code Flash: 0x0200_0000, 1024 KiB (matches libs/boards/ra8_board_fpb_ra8e1/ld/linker_script.ld)
+    try std.testing.expectEqual(@as(u32, 0x0200_0000), b.code_flash.base);
+    try std.testing.expectEqual(@as(u32, 1024 * 1024), b.code_flash.size);
+
+    // SRAM: 0x2206_0000, 512 KiB (no SRAM0 at 0x2200_0000)
+    try std.testing.expectEqual(@as(u32, 0x2206_0000), b.sram.base);
+    try std.testing.expectEqual(@as(u32, 512 * 1024), b.sram.size);
+    try std.testing.expect(!b.sram.contains(0x2200_0000));
+
+    // ITCM / DTCM: 16 KiB each
+    const itcm = b.itcm orelse return error.TestUnexpectedResult;
+    const dtcm = b.dtcm orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(u32, 0x0000_0000), itcm.base);
+    try std.testing.expectEqual(@as(u32, 16 * 1024), itcm.size);
+    try std.testing.expectEqual(@as(u32, 0x2000_0000), dtcm.base);
+    try std.testing.expectEqual(@as(u32, 16 * 1024), dtcm.size);
+
+    // Data Flash: 12 KiB
+    try std.testing.expectEqual(@as(u32, 0x2700_0000), b.data_flash.base);
+    try std.testing.expectEqual(@as(u32, 12 * 1024), b.data_flash.size);
+}
+
+test "ra8_target_model fpb_ra4t1 single-core geometry matches FPB-RA4T1 board contract" {
+    const dev = tm.device.DeviceId.ra4t1;
+    try std.testing.expectEqual(@as(u16, 0x471), dev.raw());
+    try std.testing.expectEqual(@as(u8, 1), dev.coreCount());
+    try std.testing.expect(!dev.hasM85());
+    try std.testing.expect(dev.hasM33());
+    try std.testing.expect(!dev.hasNpu());
+    try std.testing.expectEqual(@as(?tm.board.BoardMemmap, null), tm.board.BoardMemmap.fromDeviceId(dev));
+
+    const b = tm.board.SingleCoreBoardMemmap.fromDeviceId(dev) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(tm.board.fpb_ra4t1, b);
+    try b.validate();
+
+    // Code Flash: 0x0000_0000, 256 KiB (matches libs/boards/ra8_board_fpb_ra4t1/ld/linker_script.ld)
+    try std.testing.expectEqual(@as(u32, 0x0000_0000), b.code_flash.base);
+    try std.testing.expectEqual(@as(u32, 256 * 1024), b.code_flash.size);
+
+    // SRAM: 0x2000_0000, 40 KiB
+    try std.testing.expectEqual(@as(u32, 0x2000_0000), b.sram.base);
+    try std.testing.expectEqual(@as(u32, 40 * 1024), b.sram.size);
+
+    // Data Flash: 4 KiB; no ITCM/DTCM
+    try std.testing.expectEqual(@as(u32, 0x0800_0000), b.data_flash.base);
+    try std.testing.expectEqual(@as(u32, 4 * 1024), b.data_flash.size);
+    try std.testing.expectEqual(@as(?tm.board.Region, null), b.itcm);
+    try std.testing.expectEqual(@as(?tm.board.Region, null), b.dtcm);
 }

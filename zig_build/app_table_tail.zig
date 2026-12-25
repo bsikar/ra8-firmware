@@ -201,7 +201,6 @@ pub const apps = [_]CrossApp{
             .linker_script = "linker_script_cpu1.ld",
             .zig_libraries = &.{ "fw_gfx", "ra8_hal" },
             .extra_include_dirs = &.{
-                "apps/shared_libs/fw_book/inc",
                 "libs/os/fw_gfx/inc",
             },
             .extra_defines = &.{"-DRA8_LOG_LEVEL=0"},
