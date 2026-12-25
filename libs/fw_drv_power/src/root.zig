@@ -20,6 +20,10 @@ pub const ltc2954 = @import("ltc2954.zig");
 pub const power_tree = @import("power_tree.zig");
 pub const power_budget = @import("power_budget.zig");
 pub const diagnostics = @import("diagnostics.zig");
+pub const brownout_thermal_fsm = @import("brownout_thermal_fsm.zig");
+pub const soc_aging_model = @import("soc_aging_model.zig");
+pub const sleep_wake = @import("sleep_wake.zig");
+pub const shipping_mode = @import("shipping_mode.zig");
 
 pub const BusError = bus.BusError;
 pub const I2cBus = bus.I2cBus;
@@ -37,6 +41,10 @@ pub const PowerTreeSequencer = power_tree.PowerTreeSequencer;
 pub const J201Guard = power_budget.J201Guard;
 pub const ChargeCurveRecorder = diagnostics.ChargeCurveRecorder;
 pub const FaultHistoryRing = diagnostics.FaultHistoryRing;
+pub const BrownoutThermalFsm = brownout_thermal_fsm.BrownoutThermalFsm;
+pub const SocAgingModel = soc_aging_model.SocAgingModel;
+pub const WakeArbitrator = sleep_wake.WakeArbitrator;
+pub const ShippingModeFsm = shipping_mode.ShippingModeFsm;
 
 /// Combined desktop-amp power and thermal gate across PD and TMP1075 state.
 pub fn desktopAmpAllowed(pd_contract: tps25751s.Contract, thermal: tmp1075.ThermalPolicy) bool {
@@ -54,6 +62,10 @@ test {
     _ = power_tree;
     _ = power_budget;
     _ = diagnostics;
+    _ = brownout_thermal_fsm;
+    _ = soc_aging_model;
+    _ = sleep_wake;
+    _ = shipping_mode;
 }
 
 test "integration: BQ25798 over TPS25751S 4CC proxy + TMP1075 escalation + LTC2954 KILL# latch" {
@@ -214,4 +226,97 @@ test "integration: MAX17261 telemetry feeds runtime estimator, J201 cap guard, a
     const t_crit = try fg.readTelemetry();
     try std.testing.expectEqual(max17261.NagLevel.critical, nag.step(t_crit.soc_pct, false));
     try std.testing.expectEqual(max17261.NagLevel.none, nag.step(t_crit.soc_pct, true));
+}
+
+test "integration: Phase 4 brownout/thermal FSM, SoC aging, sleep leak audit, and shipping mode" {
+    var i2c_mock = mock.MockI2c{};
+    const chg_dev = i2c_mock.addDevice(bq25798.default_addr);
+    chg_dev.setReg8(bq25798.reg.charger_control_0, 0x20);
+    chg_dev.setReg8(shipping_mode.bq25798_reg_charger_control_2, 0x40);
+    var ce_pin = mock.MockGpio{ .level = .low };
+    const chg = Bq25798.init(i2c_mock.interface(), bq25798.default_addr, ce_pin.interface());
+
+    var clk = mock.MockClock{};
+    var pwr_btn = mock.MockGpio{ .level = .high };
+    var pwr_kill = mock.MockGpio{ .level = .low };
+    var pwr = try Ltc2954.init(pwr_btn.interface(), pwr_kill.interface(), clk.interface(), .{});
+    var main_en = mock.MockGpio{};
+    var seq = PowerTreeSequencer.init(.{ .main_pwr_en = main_en.interface() }, clk.interface());
+    try seq.bootCoreSequence(&pwr);
+
+    // 1. Brownout + thermal FSM coordinates BQ25798 cleanly.
+    var bt_fsm = try BrownoutThermalFsm.init(.{});
+    const dec = bt_fsm.step(.{
+        .timestamp_ms = 1000,
+        .charger_status = .{
+            .iindpm_active = false,
+            .vindpm_active = false,
+            .watchdog_expired = false,
+            .power_good = true,
+            .ac2_present = false,
+            .ac1_present = true,
+            .vbus_present = true,
+            .charge_state = .fast_cc,
+            .vbus_type = .usb_cdp,
+        },
+        .charger_adc = .{ .ibus_ma = 1200, .ibat_ma = 1000, .vbus_mv = 20_000, .vbat_mv = 7680, .vsys_mv = 7720, .tdie_deci_c = 420 },
+        .pd_contract = .{
+            .mode = .app,
+            .attached = true,
+            .role = .sink,
+            .pd_active = true,
+            .voltage_mv = 20_000,
+            .current_ma = 3000,
+            .power_mw = 60_000,
+            .profile = .v20,
+            .desktop_amp_capable = true,
+        },
+    });
+    try std.testing.expectEqual(brownout_thermal_fsm.FsmState.normal, dec.state);
+    try BrownoutThermalFsm.applyToCharger(chg, dec);
+
+    // 2. SoC aging model ingests telemetry and persists CRC-32 snapshot.
+    var aging = try SocAgingModel.init(.{}, 500);
+    const tel: max17261.Telemetry = .{
+        .soc_pct = 50,
+        .soc_permille = 500,
+        .remaining_mah = 1750,
+        .full_cap_mah = 3500,
+        .cell_mv = 3840,
+        .avg_cell_mv = 3840,
+        .pack_mv = 7680,
+        .current_ma = -20,
+        .avg_current_ma = -20,
+        .temp_milli_c = 24_000,
+        .tte_seconds = null,
+        .ttf_seconds = null,
+        .por_detected = false,
+    };
+    const rep = aging.update(1000, tel);
+    try std.testing.expectEqual(soc_aging_model.HealthBand.excellent, rep.health_band);
+    const snap = try soc_aging_model.Snapshot.fromBytes(aging.toSnapshot().toBytes());
+    try std.testing.expectEqual(@as(u16, 1000), snap.soh_permille);
+
+    // 3. Sleep leak audit passes on core-only rails; wake arbitrator resolves priority.
+    const leak = sleep_wake.auditSleepLeakBudget(seq, .deep_sleep, 0, tel.remaining_mah, tel.pack_mv);
+    try std.testing.expect(leak.allowed);
+    var arb = try WakeArbitrator.init(.{});
+    const wake = arb.arbitrate(2000, sleep_wake.WakeMask.none.with(.rtc_alarm).with(.power_button), .deep_sleep, tel.soc_pct, false, false);
+    try std.testing.expectEqual(@as(?sleep_wake.WakeSource, .power_button), wake.winner);
+
+    // 4. Safe shipping mode commits BATFET ship mode and LTC2954 KILL#.
+    var ship = try ShippingModeFsm.init(.{});
+    const ship_in: shipping_mode.PreconditionInput = .{
+        .timestamp_ms = 3000,
+        .vbus_present = false,
+        .telemetry = tel,
+        .fs_synced = true,
+        .gauge_params_saved = true,
+        .high_power_rails_off = shipping_mode.highPowerRailsAreOff(seq),
+    };
+    try ship.requestShipMode(ship_in);
+    try ship.commitShipMode(ship.cfg.confirm_token, ship_in, chg, &pwr);
+    try std.testing.expectEqual(shipping_mode.State.ship_armed, ship.currentState());
+    try std.testing.expectEqual(@as(u8, 0x44), chg_dev.regs[shipping_mode.bq25798_reg_charger_control_2]);
+    try std.testing.expect(pwr.isKillLatched());
 }

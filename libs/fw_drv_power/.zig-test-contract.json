@@ -13,7 +13,11 @@
     "src/ltc2954.zig",
     "src/power_tree.zig",
     "src/power_budget.zig",
-    "src/diagnostics.zig"
+    "src/diagnostics.zig",
+    "src/brownout_thermal_fsm.zig",
+    "src/soc_aging_model.zig",
+    "src/sleep_wake.zig",
+    "src/shipping_mode.zig"
   ],
-  "minimum_tests": 40
+  "minimum_tests": 57
 }

@@ -17,6 +17,10 @@ allocation, mock-bus host testability, and Cortex-M85 freestanding compatibility
 - `power_tree.zig` -- Rev 1.1 full 25-rail power-tree sequencer: boot sequence, parent/child rail guards, camera sub-rail + `IIC1_CAM` isolation, portable (`+/-8.5 V`) vs desktop (`+/-12.0 V`) amp rail ramp with capacitor discharge, and emergency `LTC2954` `KILL#` latch.
 - `power_budget.zig` -- Real-time Rev 1.1 subsystem mW estimator, remaining E-Ink reading and audio playback runtime calculator from `MAX17261`, and `3.0 A` `J201` continuous battery discharge cap guard.
 - `diagnostics.zig` -- Zero-heap charge curve telemetry recorder (`ChargeCurveRecorder`) and monotonic, storm-safe fault history ring (`FaultHistoryRing`).
+- `brownout_thermal_fsm.zig` -- Coordinated `BQ25798` / `TPS25751S` / `TMP1075` brownout load-shedding, PD fallback, wet-port HIZ recovery, and die/enclosure thermal-derating FSM (`BrownoutThermalFsm`).
+- `soc_aging_model.zig` -- Zero-heap fixed-point coulomb-counter SoC drift observer, relaxed OCV anchor, EFC & DC-IR battery aging model, and `'SAGM'` CRC-32 NVM snapshot (`SocAgingModel`).
+- `sleep_wake.zig` -- Deep-sleep wake-source priority arbitrator with pocket lockout, ultra-low-SoC masking, and storm suppression (`WakeArbitrator`) plus Rev 1.1 25-rail standby leak-budget checker (`auditSleepLeakBudget`).
+- `shipping_mode.zig` -- Two-step guarded safe shipping-mode FSM (`ShippingModeFsm`) validating VBUS/SoC/voltage/temp/flush/rail preconditions and programming `BQ25798` `REG11` BATFET ship mode (`SDRV_CTRL = 0b10`) + `LTC2954` `KILL#`.
 
 ## Quick Verification
 
