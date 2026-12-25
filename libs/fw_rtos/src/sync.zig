@@ -169,15 +169,21 @@ pub fn EventFlags(comptime cfg: KernelConfig) type {
         }
 
         pub fn get(self: *const Self) u32 {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             return self.flags;
         }
 
         pub fn clear(self: *Self, mask: u32) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             self.flags &= ~mask;
         }
 
         pub fn tryWait(self: *Self, mask: u32, mode: EventWaitMode, auto_clear: bool) RtosError!u32 {
             if (mask == 0) return RtosError.InvalidArg;
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (!matches(self.flags, mask, mode)) return RtosError.WouldBlock;
             const matched = self.flags & mask;
             if (auto_clear) {
@@ -309,6 +315,8 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
         }
 
         pub fn peek(self: *const Self) ?T {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.count_val == 0) return null;
             return self.buf[self.head];
         }
@@ -341,6 +349,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
         }
 
         pub fn send(self: *Self, item: T, timeout_ticks: u32) RtosError!void {
+            var deadline: ?u64 = null;
             while (true) {
                 const irq = cfg_mod.enterCritical();
                 if (self.count_val < capacity) {
@@ -363,7 +372,21 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.NotStarted;
                 };
-                self.kernel.blockCurrentOn(.blocked_queue_send, &self.send_wait_head, timeout_ticks) catch |err| {
+                const wait_rem: u32 = if (timeout_ticks == cfg_mod.wait_forever)
+                    cfg_mod.wait_forever
+                else blk: {
+                    const dl = deadline orelse dblk: {
+                        const d = self.kernel.ticks + @as(u64, timeout_ticks);
+                        deadline = d;
+                        break :dblk d;
+                    };
+                    if (self.kernel.ticks >= dl) {
+                        cfg_mod.exitCritical(irq);
+                        return RtosError.TimedOut;
+                    }
+                    break :blk @intCast(dl - self.kernel.ticks);
+                };
+                self.kernel.blockCurrentOn(.blocked_queue_send, &self.send_wait_head, wait_rem) catch |err| {
                     cfg_mod.exitCritical(irq);
                     return err;
                 };
@@ -388,6 +411,7 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
         }
 
         pub fn recv(self: *Self, timeout_ticks: u32) RtosError!?T {
+            var deadline: ?u64 = null;
             while (true) {
                 const irq = cfg_mod.enterCritical();
                 if (self.count_val > 0) {
@@ -410,7 +434,21 @@ pub fn BoundedQueue(comptime cfg: KernelConfig, comptime T: type, comptime capac
                     cfg_mod.exitCritical(irq);
                     return RtosError.NotStarted;
                 };
-                self.kernel.blockCurrentOn(.blocked_queue_recv, &self.recv_wait_head, timeout_ticks) catch |err| {
+                const wait_rem: u32 = if (timeout_ticks == cfg_mod.wait_forever)
+                    cfg_mod.wait_forever
+                else blk: {
+                    const dl = deadline orelse dblk: {
+                        const d = self.kernel.ticks + @as(u64, timeout_ticks);
+                        deadline = d;
+                        break :dblk d;
+                    };
+                    if (self.kernel.ticks >= dl) {
+                        cfg_mod.exitCritical(irq);
+                        return RtosError.TimedOut;
+                    }
+                    break :blk @intCast(dl - self.kernel.ticks);
+                };
+                self.kernel.blockCurrentOn(.blocked_queue_recv, &self.recv_wait_head, wait_rem) catch |err| {
                     cfg_mod.exitCritical(irq);
                     return err;
                 };

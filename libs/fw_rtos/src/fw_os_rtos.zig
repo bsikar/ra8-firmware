@@ -64,7 +64,7 @@ pub fn ticksForMs(timeout_ms: u32, tick_hz: u32) u32 {
 /// Convert a kernel tick count into wrapping 32-bit milliseconds.
 pub fn msForTicks(ticks: u64, tick_hz: u32) u32 {
     if (tick_hz == 0) return 0;
-    const ms: u64 = (ticks * 1000) / @as(u64, tick_hz);
+    const ms: u128 = (@as(u128, ticks) * 1000) / @as(u128, tick_hz);
     return @truncate(ms);
 }
 
@@ -167,12 +167,17 @@ pub fn FwOsRuntime(comptime cfg: cfg_mod.KernelConfig) type {
                 .arg = @intFromPtr(self),
                 .priority = priorityForBand(tcfg.priority),
                 .stack = stack_ptr[0..tcfg.stack_bytes],
-                .auto_start = true,
+                .auto_start = false,
             }) catch |err| {
                 self.magic = 0;
                 return errForRtos(err, false);
             };
             self.tid = tid;
+            k.resumeThread(tid) catch |err| {
+                self.magic = 0;
+                self.tid = cfg_mod.invalid_tid;
+                return errForRtos(err, false);
+            };
             return k_ra8_ok;
         }
 

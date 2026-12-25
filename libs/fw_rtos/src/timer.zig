@@ -30,6 +30,7 @@ pub const TimerSlot = struct {
     id: TimerId = invalid_timer_id,
     allocated: bool = false,
     active: bool = false,
+    pending_fire: bool = false,
     periodic: bool = false,
     period_ticks: u32 = 0,
     expire_tick: u64 = 0,
@@ -99,6 +100,7 @@ pub fn TimerWheel(comptime cfg: cfg_mod.KernelConfig) type {
             if (self.slots[id].active) {
                 self.unlink(id);
             }
+            self.slots[id].pending_fire = false;
             const expire = self.now_ticks + @as(u64, delay);
             self.insert(id, expire);
         }
@@ -107,6 +109,7 @@ pub fn TimerWheel(comptime cfg: cfg_mod.KernelConfig) type {
             if (id >= cfg.max_timers or !self.slots[id].allocated) {
                 return RtosError.InvalidArg;
             }
+            self.slots[id].pending_fire = false;
             if (self.slots[id].active) {
                 self.unlink(id);
             }
@@ -116,10 +119,13 @@ pub fn TimerWheel(comptime cfg: cfg_mod.KernelConfig) type {
             if (id >= cfg.max_timers or !self.slots[id].allocated) {
                 return RtosError.InvalidArg;
             }
+            self.slots[id].pending_fire = false;
             if (self.slots[id].active) {
                 self.unlink(id);
             }
             self.slots[id].allocated = false;
+            self.slots[id].periodic = false;
+            self.slots[id].period_ticks = 0;
             self.slots[id].callback = null;
         }
 
@@ -150,15 +156,20 @@ pub fn TimerWheel(comptime cfg: cfg_mod.KernelConfig) type {
                 const next = self.slots[cur].next;
                 if (self.slots[cur].expire_tick <= self.now_ticks) {
                     self.unlink(cur);
+                    self.slots[cur].pending_fire = true;
                     expired_ids[expired_len] = cur;
                     expired_len += 1;
                 }
                 cur = next;
             }
 
+            var fired: u32 = 0;
             for (expired_ids[0..expired_len]) |tid| {
                 const slot = &self.slots[tid];
+                if (!slot.allocated or !slot.pending_fire) continue;
+                slot.pending_fire = false;
                 slot.fire_count += 1;
+                fired += 1;
                 const cb = slot.callback;
                 const arg = slot.arg;
                 if (slot.periodic and slot.period_ticks > 0) {
@@ -169,7 +180,7 @@ pub fn TimerWheel(comptime cfg: cfg_mod.KernelConfig) type {
                 }
             }
 
-            return @intCast(expired_len);
+            return fired;
         }
 
         fn insert(self: *Self, id: TimerId, expire_tick: u64) void {

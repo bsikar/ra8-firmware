@@ -165,3 +165,41 @@ test "module IpcQueuePool and PIC r9 initial register binding" {
     const sw: *const rtos.tcb.SoftwareFrame = @ptrFromInt(init_res.sp);
     try std.testing.expectEqual(@as(u32, 0x2204_0000), sw.r9);
 }
+
+test "fw_os_rtos msForTicks handles large u64 ticks without overflow and SVC rejects null queue buffer" {
+    // Large u64 tick counts must not overflow u64 * 1000.
+    const big_ticks: u64 = (std.math.maxInt(u64) / 1000) + 12345;
+    _ = rtos.fw_os_rtos.msForTicks(big_ticks, 1000);
+    try std.testing.expectEqual(@as(u32, 0x4000_0000), rtos.fw_os_rtos.msForTicks(0x2000_0000, 100));
+
+    // Module SVC queue_send / queue_recv with null ptr (r2=0, r3=0) must return -3, not panic.
+    var k = TestKernel.init();
+    var mgr = TestMgr.init(&k, null);
+    var pool = rtos.module.IpcQueuePool(2, 16, 2).init();
+    const qid = pool.create(8);
+    try std.testing.expect(qid >= 0);
+
+    const Binding = rtos.ModulePortBinding(test_cfg);
+    Binding.bind(&mgr);
+    Binding.bindQueues(&pool);
+    _ = try k.createThread(.{ .name = "svc_caller", .priority = rtos.config.prio_normal });
+    _ = try k.start();
+
+    const Port = rtos.Armv8mPort(test_cfg);
+    var frame = rtos.tcb.HardwareFrame{
+        .r0 = @backingInt(rtos.grant.SyscallKind.queue_send),
+        .r1 = @intCast(qid),
+        .r2 = 0,
+        .r3 = 0,
+        .r12 = 0,
+        .lr = 0,
+        .pc = 0,
+        .xpsr = rtos.tcb.initial_xpsr,
+    };
+    Port.svc_callback.?(@backingInt(rtos.arch_armv8m.SvcNumber.module_syscall), &frame);
+    try std.testing.expectEqual(@as(i32, -3), @as(i32, @bitCast(frame.r0)));
+
+    frame.r0 = @backingInt(rtos.grant.SyscallKind.queue_recv);
+    Port.svc_callback.?(@backingInt(rtos.arch_armv8m.SvcNumber.module_syscall), &frame);
+    try std.testing.expectEqual(@as(i32, -3), @as(i32, @bitCast(frame.r0)));
+}

@@ -114,14 +114,22 @@ pub fn downloadToSink(
     var complete = false;
 
     if (total_bytes) |tot| {
-        if (offset == tot and tot > 0) complete = true;
+        if (offset == tot and tot > 0) {
+            complete = true;
+        } else if (offset > tot) {
+            try sink.truncate(0);
+            offset = 0;
+            resumed_from = 0;
+            result.resumed_from = 0;
+            hasher = Sha256.init(.{});
+        }
     }
 
     while (!complete) {
         const parsed = try http.parseUrl(active_url_buf[0..active_url_len]);
         if (cfg.require_tls and parsed.scheme != .https) return error.InsecureScheme;
 
-        var range_end: u64 = offset + chunk_size - 1;
+        var range_end: u64 = offset +| (chunk_size - 1);
         if (total_bytes) |tot| {
             if (tot > 0 and range_end >= tot) range_end = tot - 1;
         }

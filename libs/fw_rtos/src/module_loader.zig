@@ -333,13 +333,16 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 .mpu_region_count = self.modules[slot_idx].grants.encoded_count,
                 .pic_base = data_base,
                 .use_fp = (hdr.flags & flag_use_fp) != 0,
-                .auto_start = auto_start,
+                .auto_start = false,
             }) catch {
                 self.modules[slot_idx].active = false;
                 return LoaderError.ThreadCreateFailed;
             };
 
             self.modules[slot_idx].entry_thread = tid;
+            if (auto_start) {
+                self.kernel.resumeThread(tid) catch return LoaderError.ThreadCreateFailed;
+            }
             return mid;
         }
 
@@ -488,13 +491,16 @@ pub fn ModuleManager(comptime cfg: cfg_mod.KernelConfig) type {
                 .mpu_region_count = self.modules[slot_idx].grants.encoded_count,
                 .pic_base = data_base,
                 .use_fp = (hdr.flags & flag_use_fp) != 0,
-                .auto_start = auto_start,
+                .auto_start = false,
             }) catch {
                 self.modules[slot_idx].active = false;
                 return LoaderError.ThreadCreateFailed;
             };
 
             self.modules[slot_idx].entry_thread = tid;
+            if (auto_start) {
+                self.kernel.resumeThread(tid) catch return LoaderError.ThreadCreateFailed;
+            }
             return mid;
         }
 

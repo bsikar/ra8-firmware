@@ -43,13 +43,13 @@ fn bytePoolCoalesceAndStats(bp: *TxBytePool) void {
     var avail: usize = 0;
     var frags: UINT = 0;
 
-    while (cur + @sizeOf(ChunkHdr) <= end_addr) {
+    while (cur <= end_addr and end_addr - cur >= @sizeOf(ChunkHdr)) {
         const hdr: *ChunkHdr = @ptrFromInt(cur);
-        if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr)) break;
+        if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr) or hdr.size > end_addr - cur) break;
         if (hdr.used == 0) {
-            while (cur + hdr.size + @sizeOf(ChunkHdr) <= end_addr) {
+            while (end_addr - cur - hdr.size >= @sizeOf(ChunkHdr)) {
                 const next_hdr: *ChunkHdr = @ptrFromInt(cur + hdr.size);
-                if (next_hdr.magic != chunk_magic or next_hdr.size < @sizeOf(ChunkHdr) or next_hdr.used != 0) break;
+                if (next_hdr.magic != chunk_magic or next_hdr.size < @sizeOf(ChunkHdr) or next_hdr.size > end_addr - cur - hdr.size or next_hdr.used != 0) break;
                 hdr.size += next_hdr.size;
                 next_hdr.magic = 0;
             }
@@ -143,13 +143,18 @@ pub export fn _tx_byte_allocate(
 
     while (true) {
         const irq = cfg_mod.enterCritical();
+        if (!bytePoolValid(bp)) {
+            cfg_mod.exitCritical(irq);
+            out.* = null;
+            return TX_POOL_ERROR;
+        }
         bytePoolCoalesceAndStats(bp);
         const start_addr = @intFromPtr(bp.tx_byte_pool_start.?);
         const end_addr = start_addr + @as(usize, @intCast(bp.tx_byte_pool_size));
         var cur = start_addr;
-        while (cur + @sizeOf(ChunkHdr) <= end_addr) {
+        while (cur <= end_addr and end_addr - cur >= @sizeOf(ChunkHdr)) {
             const hdr: *ChunkHdr = @ptrFromInt(cur);
-            if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr)) break;
+            if (hdr.magic != chunk_magic or hdr.size < @sizeOf(ChunkHdr) or hdr.size > end_addr - cur) break;
             if (hdr.used == 0 and hdr.size >= need_total) {
                 const rem = hdr.size - need_total;
                 if (rem >= min_chunk_split) {
@@ -186,7 +191,7 @@ pub export fn _tx_byte_allocate(
             return TX_NO_MEMORY;
         }
         _ = _tx_thread_sleep(1);
-        waited += 1;
+        if (wait_option != TX_WAIT_FOREVER) waited +%= 1;
     }
 }
 
@@ -203,13 +208,19 @@ pub export fn _tx_byte_release(memory_opt: ?*anyopaque) callconv(.c) UINT {
     const ptr = memory_opt orelse return TX_PTR_ERROR;
     const addr = @intFromPtr(ptr);
     if (addr < @sizeOf(ChunkHdr)) return TX_PTR_ERROR;
+    const hdr_addr = addr - @sizeOf(ChunkHdr);
+    if ((hdr_addr % @alignOf(ChunkHdr)) != 0) return TX_PTR_ERROR;
 
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
-    const hdr: *ChunkHdr = @ptrFromInt(addr - @sizeOf(ChunkHdr));
+    const hdr: *ChunkHdr = @ptrFromInt(hdr_addr);
     if (hdr.magic != chunk_magic or hdr.used != 1) return TX_PTR_ERROR;
     const bp = hdr.pool orelse return TX_PTR_ERROR;
     if (!bytePoolValid(bp)) return TX_PTR_ERROR;
+    const start_addr = @intFromPtr(bp.tx_byte_pool_start.?);
+    const pool_size: usize = @intCast(bp.tx_byte_pool_size);
+    if (hdr_addr < start_addr or hdr_addr - start_addr >= pool_size) return TX_PTR_ERROR;
+    if (hdr.size < @sizeOf(ChunkHdr) or hdr.size > pool_size - (hdr_addr - start_addr)) return TX_PTR_ERROR;
 
     hdr.used = 0;
     bytePoolCoalesceAndStats(bp);

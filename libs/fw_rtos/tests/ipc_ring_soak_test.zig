@@ -260,3 +260,28 @@ test "interrupt-storm soak with coalesced doorbells, nested ISRs, and RTOS sched
     try std.testing.expect(ch.kicks_to_cpu1.load(.acquire) < sent0);
     try std.testing.expect(ch.kicks_to_cpu0.load(.acquire) < sent1);
 }
+
+test "DualCoreChannel recvOnCpu1 clears stale doorbell and never loses wakeup" {
+    const Channel = ipc.DualCoreChannel(u32, 4);
+    var kicks: u32 = 0;
+    const onKick = struct {
+        fn f(ctx: ?*anyopaque) void {
+            const p: *u32 = @ptrCast(@alignCast(ctx.?));
+            p.* += 1;
+        }
+    }.f;
+
+    var ch = Channel.init();
+    ch.attachDoorbells(onKick, &kicks, null, null);
+
+    // Simulate armed doorbell when ring is empty (e.g. consumer called recv after empty pop).
+    ch.doorbell_to_cpu1.store(1, .seq_cst);
+    try std.testing.expectEqual(@as(?u32, null), ch.recvOnCpu1());
+    // Doorbell must now be cleared so next send wakes CPU1.
+    try std.testing.expectEqual(@as(u32, 0), ch.doorbell_to_cpu1.load(.acquire));
+
+    try std.testing.expect(ch.sendFromCpu0(42));
+    try std.testing.expectEqual(@as(u32, 1), kicks);
+    try std.testing.expectEqual(@as(?u32, 42), ch.recvOnCpu1());
+    try std.testing.expectEqual(@as(u32, 0), ch.doorbell_to_cpu1.load(.acquire));
+}

@@ -149,6 +149,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Create a static thread in the first free TCB slot.
         pub fn createThread(self: *Self, desc: ThreadDesc) RtosError!ThreadId {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             var slot_idx: ?usize = null;
             for (self.tcbs, 0..) |tcb, i| {
                 if (tcb.state == .unused or tcb.state == .terminated) {
@@ -170,6 +172,7 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             var stack_size: u32 = 0;
 
             if (desc.stack) |stack| {
+                if (stack.len > std.math.maxInt(u32)) return RtosError.InvalidStack;
                 const entry_addr: usize = if (desc.entry) |fn_ptr| @intFromPtr(fn_ptr) else desc.entry_addr;
                 const exit_addr: usize = @intFromPtr(&defaultExitTrampoline);
                 const initialized = try tcb_mod.initStackFrameWithPic(
@@ -262,11 +265,15 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Enter a preemption-disabled critical section (nestable).
         pub fn lockPreemption(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             self.preempt_disable_depth += 1;
         }
 
         /// Leave a preemption-disabled critical section; dispatches deferred switch.
         pub fn unlockPreemption(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.preempt_disable_depth == 0) return;
             self.preempt_disable_depth -= 1;
             if (self.preempt_disable_depth == 0 and self.switch_pending) {
@@ -276,11 +283,15 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Enter ISR context (defers switches until outermost ISR exits).
         pub fn enterIsr(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             self.in_isr_depth += 1;
         }
 
         /// Exit ISR context and dispatch pending switch if leaving outermost ISR.
         pub fn exitIsr(self: *Self) void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             if (self.in_isr_depth == 0) return;
             self.in_isr_depth -= 1;
             if (self.in_isr_depth == 0 and self.switch_pending) {
@@ -295,7 +306,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         /// Return elapsed uptime in milliseconds (wrapping 32-bit, matching `fw_os`).
         pub fn uptimeMs(self: *const Self) u32 {
-            return cfg_mod.ticksToMs(@truncate(self.ticks), cfg.tick_hz);
+            const ms: u128 = (@as(u128, self.ticks) * 1000) / @as(u128, cfg.tick_hz);
+            return @truncate(ms);
         }
 
         /// Voluntarily yield the CPU to the next ready thread of equal or higher priority.
@@ -579,13 +591,26 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             self.requestSwitchIfHigher(self.tcbs[tid].effective_priority);
         }
 
+        /// Abort a sleeping or blocked wait on `tid` and mark it ready.
+        pub fn abortWait(self: *Self, tid: ThreadId) RtosError!void {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
+            if (tid >= cfg.max_threads or tid == self.idle_tid) return RtosError.InvalidArg;
+            switch (self.tcbs[tid].state) {
+                .sleeping, .blocked_mutex, .blocked_semaphore, .blocked_event_flags, .blocked_queue_send, .blocked_queue_recv => {},
+                else => return RtosError.InvalidState,
+            }
+            if (self.tcbs[tid].in_sleep_wheel) self.removeSleepWheel(tid);
+            self.wakeBlockedThread(tid, .aborted);
+            if (self.switch_pending) self.dispatchIfAllowed();
+        }
+
         pub fn allocMutex(self: *Self, recursive: bool) RtosError!MutexId {
+            const irq = cfg_mod.enterCritical();
+            defer cfg_mod.exitCritical(irq);
             for (&self.mutexes, 0..) |*slot, i| {
                 if (!slot.allocated) {
-                    slot.* = .{
-                        .allocated = true,
-                        .recursive = recursive,
-                    };
+                    slot.* = .{ .allocated = true, .recursive = recursive };
                     return @intCast(i);
                 }
             }
@@ -595,85 +620,49 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
         pub fn deinitMutex(self: *Self, mid: MutexId) RtosError!void {
             const irq = cfg_mod.enterCritical();
             defer cfg_mod.exitCritical(irq);
-            if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) {
-                return RtosError.InvalidArg;
-            }
+            if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) return RtosError.InvalidArg;
             const slot = &self.mutexes[mid];
-            if (slot.owner != invalid_tid or slot.wait_head != invalid_tid) {
-                return RtosError.WouldBlock;
-            }
+            if (slot.owner != invalid_tid or slot.wait_head != invalid_tid) return RtosError.WouldBlock;
             slot.* = .{};
         }
 
         pub fn lockMutex(self: *Self, mid: MutexId, timeout_ticks: u32) RtosError!void {
-            const irq = cfg_mod.enterCritical();
-            if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.InvalidArg;
-            }
-            if (!self.started or self.current_tid == invalid_tid) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.NotStarted;
-            }
-            if (self.in_isr_depth > 0) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.InvalidState;
-            }
+            const tid = blk: {
+                const irq = cfg_mod.enterCritical();
+                defer cfg_mod.exitCritical(irq);
+                if (mid >= cfg.max_mutexes or !self.mutexes[mid].allocated) return RtosError.InvalidArg;
+                if (!self.started or self.current_tid == invalid_tid) return RtosError.NotStarted;
+                if (self.in_isr_depth > 0) return RtosError.InvalidState;
 
-            const tid = self.current_tid;
-            const slot = &self.mutexes[mid];
+                const cur = self.current_tid;
+                const slot = &self.mutexes[mid];
 
-            if (slot.owner == invalid_tid) {
-                self.tcbs[tid].addHeldMutex(mid) catch |err| {
-                    cfg_mod.exitCritical(irq);
+                if (slot.owner == invalid_tid) {
+                    try self.tcbs[cur].addHeldMutex(mid);
+                    slot.owner = cur;
+                    slot.lock_count = 1;
+                    return;
+                }
+                if (slot.owner == cur) {
+                    if (!slot.recursive) return RtosError.Deadlock;
+                    slot.lock_count += 1;
+                    return;
+                }
+                if (timeout_ticks == cfg_mod.no_wait) return RtosError.WouldBlock;
+                if (cur == self.idle_tid) return RtosError.InvalidState;
+                if (self.tcbs[cur].held_mutex_count >= cfg.max_held_mutexes_per_thread) return RtosError.OutOfSlots;
+                if (self.wouldDeadlockMutex(cur, mid)) return RtosError.Deadlock;
+                if (self.pend_switch_hook != null and irq != 0) return RtosError.InvalidState;
+
+                self.tcbs[cur].blocked_on_mutex = mid;
+                self.inheritPriorityChain(mid, self.tcbs[cur].effective_priority);
+                self.blockCurrentOn(.blocked_mutex, &slot.wait_head, timeout_ticks) catch |err| {
+                    self.tcbs[cur].blocked_on_mutex = invalid_mutex_id;
+                    if (slot.owner != invalid_tid) self.recalculatePriority(slot.owner);
                     return err;
                 };
-                slot.owner = tid;
-                slot.lock_count = 1;
-                cfg_mod.exitCritical(irq);
-                return;
-            }
-
-            if (slot.owner == tid) {
-                if (!slot.recursive) {
-                    cfg_mod.exitCritical(irq);
-                    return RtosError.Deadlock;
-                }
-                slot.lock_count += 1;
-                cfg_mod.exitCritical(irq);
-                return;
-            }
-
-            if (timeout_ticks == cfg_mod.no_wait) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.WouldBlock;
-            }
-            if (tid == self.idle_tid) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.InvalidState;
-            }
-            if (self.tcbs[tid].held_mutex_count >= cfg.max_held_mutexes_per_thread) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.OutOfSlots;
-            }
-            if (self.wouldDeadlockMutex(tid, mid)) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.Deadlock;
-            }
-
-            if (self.pend_switch_hook != null and irq != 0 and timeout_ticks != cfg_mod.no_wait) {
-                cfg_mod.exitCritical(irq);
-                return RtosError.InvalidState;
-            }
-            self.tcbs[tid].blocked_on_mutex = mid;
-            self.inheritPriorityChain(mid, self.tcbs[tid].effective_priority);
-            self.blockCurrentOn(.blocked_mutex, &slot.wait_head, timeout_ticks) catch |err| {
-                self.tcbs[tid].blocked_on_mutex = invalid_mutex_id;
-                if (slot.owner != invalid_tid) self.recalculatePriority(slot.owner);
-                cfg_mod.exitCritical(irq);
-                return err;
+                break :blk cur;
             };
-            cfg_mod.exitCritical(irq);
 
             if (self.pend_switch_hook != null) {
                 const wr = self.tcbs[tid].wait_result;
@@ -783,7 +772,8 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
 
         fn applyEffectivePriority(self: *Self, tid: ThreadId, new_prio: Priority) void {
             const tcb = &self.tcbs[tid];
-            if (tcb.effective_priority == new_prio) return;
+            const old_prio = tcb.effective_priority;
+            if (old_prio == new_prio) return;
             if (tcb.state == .ready) {
                 self.removeReady(tid);
                 tcb.effective_priority = new_prio;
@@ -791,36 +781,36 @@ pub fn Kernel(comptime cfg: KernelConfig) type {
             } else {
                 tcb.effective_priority = new_prio;
             }
-            if (self.started and new_prio < self.tcbs[self.current_tid].effective_priority) {
-                self.switch_pending = true;
+            if (self.started and self.current_tid != invalid_tid) {
+                if (tid == self.current_tid and new_prio > old_prio) {
+                    if (self.highestReadyPriority()) |best| {
+                        if (best < new_prio) self.switch_pending = true;
+                    }
+                } else if (new_prio < self.tcbs[self.current_tid].effective_priority) {
+                    self.switch_pending = true;
+                }
             }
         }
 
-        fn handleThreadTimeout(self: *Self, tid: ThreadId) void {
+        fn wakeBlockedThread(self: *Self, tid: ThreadId, result: WaitResult) void {
             const tcb = &self.tcbs[tid];
             const prev_state = tcb.state;
-            if (prev_state == .sleeping) {
-                tcb.wait_result = .ok;
-                tcb.state = .ready;
-                self.enqueueReadyTail(tid);
-                self.requestSwitchIfHigher(tcb.effective_priority);
-                return;
-            }
-
             const blocked_mid = tcb.blocked_on_mutex;
-            self.unlinkFromWaitQueue(tid);
+            if (prev_state != .sleeping) self.unlinkFromWaitQueue(tid);
             tcb.blocked_on_mutex = invalid_mutex_id;
-            tcb.wait_result = .timed_out;
+            tcb.wait_result = result;
             tcb.state = .ready;
             self.enqueueReadyTail(tid);
-
             if (prev_state == .blocked_mutex and blocked_mid != invalid_mutex_id) {
                 const owner = self.mutexes[blocked_mid].owner;
-                if (owner != invalid_tid) {
-                    self.recalculatePriority(owner);
-                }
+                if (owner != invalid_tid) self.recalculatePriority(owner);
             }
             self.requestSwitchIfHigher(tcb.effective_priority);
+        }
+
+        fn handleThreadTimeout(self: *Self, tid: ThreadId) void {
+            const res: WaitResult = if (self.tcbs[tid].state == .sleeping) .ok else .timed_out;
+            self.wakeBlockedThread(tid, res);
         }
 
         fn requestSwitchIfHigher(self: *Self, candidate_prio: Priority) void {

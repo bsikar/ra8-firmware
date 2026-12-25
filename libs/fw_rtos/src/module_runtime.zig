@@ -299,7 +299,7 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 frame.r0 = @bitCast(@as(i32, -6));
                                 return;
                             };
-                            if (frame.r2 == 0 and frame.r3 > 0) {
+                            if (frame.r2 == 0 or frame.r3 == 0) {
                                 frame.r0 = @bitCast(@as(i32, -3));
                                 return;
                             }
@@ -311,7 +311,7 @@ pub fn ModulePortBinding(comptime cfg: cfg_mod.KernelConfig) type {
                                 frame.r0 = @bitCast(@as(i32, -6));
                                 return;
                             };
-                            if (frame.r2 == 0 and frame.r3 > 0) {
+                            if (frame.r2 == 0 or frame.r3 == 0) {
                                 frame.r0 = @bitCast(@as(i32, -3));
                                 return;
                             }

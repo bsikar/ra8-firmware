@@ -262,7 +262,7 @@ pub const QueueSlot = struct {
     enqueued: u32 = 0,
     read_idx: u32 = 0,
     write_idx: u32 = 0,
-    storage: ?[*]ULONG = null,
+    storage: ?[*]u8 = null,
     send_wait_head: cfg_mod.ThreadId = cfg_mod.invalid_tid,
     recv_wait_head: cfg_mod.ThreadId = cfg_mod.invalid_tid,
 };
@@ -366,6 +366,7 @@ pub fn clampPriority(prio: UINT) cfg_mod.Priority {
 pub fn waitTicks(wait_option: ULONG) u32 {
     if (wait_option == TX_WAIT_FOREVER) return cfg_mod.wait_forever;
     if (wait_option == TX_NO_WAIT) return cfg_mod.no_wait;
+    if (wait_option >= cfg_mod.wait_forever) return cfg_mod.wait_forever - 1;
     return @intCast(wait_option);
 }
 
@@ -424,12 +425,15 @@ pub export fn _tx_initialize_kernel_enter() callconv(.c) void {
 }
 
 fn advanceTimers() void {
+    const Due = struct { cb: *const fn (ULONG) callconv(.c) void, param: ULONG };
+    var due: [max_timers]Due = undefined;
+    var due_n: usize = 0;
+
+    const irq = cfg_mod.enterCritical();
     for (&s_timer_objs) |*slot| {
         if (!slot.in_use or !slot.active) continue;
         if (slot.remaining > 0) slot.remaining -= 1;
         if (slot.remaining == 0) {
-            const cb = slot.cb;
-            const param = slot.param;
             if (slot.reschedule != 0) {
                 slot.remaining = slot.reschedule;
             } else {
@@ -438,11 +442,17 @@ fn advanceTimers() void {
             if (slot.ptr) |tp| {
                 tp.tx_timer_internal.tx_timer_internal_remaining_ticks = slot.remaining;
             }
-            if (cb) |f| f(param);
+            if (slot.cb) |f| {
+                due[due_n] = .{ .cb = f, .param = slot.param };
+                due_n += 1;
+            }
         } else if (slot.ptr) |tp| {
             tp.tx_timer_internal.tx_timer_internal_remaining_ticks = slot.remaining;
         }
     }
+    cfg_mod.exitCritical(irq);
+
+    for (due[0..due_n]) |d| d.cb(d.param);
 }
 
 pub export fn _tx_timer_interrupt() callconv(.c) void {
@@ -518,7 +528,7 @@ pub export fn _tx_thread_create(
         .arg = @intFromPtr(tp),
         .priority = clampPriority(priority),
         .stack = stack_bytes[0..@intCast(stack_size)],
-        .time_slice_ticks = @intCast(time_slice),
+        .time_slice_ticks = @intCast(@min(time_slice, std.math.maxInt(u32))),
         .auto_start = false,
         .use_fp = true,
     }) catch |err| {
@@ -594,7 +604,8 @@ pub export fn _tx_thread_identify() callconv(.c) ?*TxThread {
 
 pub export fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
     if (!s_kernel_inited or !s_kernel.started) return TX_CALLER_ERROR;
-    s_kernel.sleep(@intCast(timer_ticks)) catch return TX_CALLER_ERROR;
+    const ticks: u32 = @intCast(@min(timer_ticks, std.math.maxInt(u32)));
+    s_kernel.sleep(ticks) catch return TX_CALLER_ERROR;
     return TX_SUCCESS;
 }
 
@@ -618,8 +629,12 @@ pub export fn _txe_thread_resume(thread_opt: ?*TxThread) callconv(.c) UINT {
 pub fn _tx_thread_suspend(thread_opt: ?*TxThread) callconv(.c) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
     if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
+    const prev_state = tp.tx_thread_state;
     tp.tx_thread_state = TX_SUSPENDED;
-    s_kernel.suspendThread(@intCast(tp.ra8_tid)) catch return TX_SUSPEND_ERROR;
+    s_kernel.suspendThread(@intCast(tp.ra8_tid)) catch {
+        tp.tx_thread_state = prev_state;
+        return TX_SUSPEND_ERROR;
+    };
     return TX_SUCCESS;
 }
 
@@ -653,9 +668,18 @@ pub fn _txe_thread_preemption_change(thread_opt: ?*TxThread, new_threshold: UINT
 
 pub fn _tx_thread_time_slice_change(thread_opt: ?*TxThread, new_slice: ULONG, old_slice_opt: ?*ULONG) callconv(.c) UINT {
     const tp = thread_opt orelse return TX_THREAD_ERROR;
+    if (tp.ra8_magic != RA8_MAGIC or tp.tx_thread_id != TX_THREAD_ID) return TX_THREAD_ERROR;
+    const irq = cfg_mod.enterCritical();
+    defer cfg_mod.exitCritical(irq);
     if (old_slice_opt) |out| out.* = tp.tx_thread_time_slice;
     tp.tx_thread_time_slice = new_slice;
     tp.tx_thread_new_time_slice = new_slice;
+    const tid: cfg_mod.ThreadId = @intCast(tp.ra8_tid);
+    if (tid < compat_cfg.max_threads) {
+        const clamped: u32 = @intCast(@min(new_slice, std.math.maxInt(u32)));
+        s_kernel.tcbs[tid].time_slice_ticks = clamped;
+        s_kernel.tcbs[tid].slice_remaining = clamped;
+    }
     return TX_SUCCESS;
 }
 
@@ -719,7 +743,9 @@ pub fn _tx_thread_wait_abort(thread_opt: ?*TxThread) callconv(.c) UINT {
         _ = cfg_mod.enterCritical();
     }
     if (tid < compat_cfg.max_threads) {
-        s_kernel.wakeSpecificFrom(&s_wait_head_by_tid[tid], tid, .aborted);
+        s_kernel.abortWait(tid) catch {
+            s_kernel.wakeSpecificFrom(&s_wait_head_by_tid[tid], tid, .aborted);
+        };
     }
     return TX_SUCCESS;
 }
@@ -951,5 +977,61 @@ const unit_tests = struct {
         try std.testing.expect(b1 != null);
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_block_release(b1));
         try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_block_pool_delete(&blkp));
+    }
+
+    test "rtos_runtime rejects busy mutex delete, unaligned byte release, and unaligned queue buffers" {
+        tx.resetForTest();
+        var stack: [512]u8 align(8) = @splat(0);
+        var th: tx.TxThread = .{};
+        const dummyEntry = struct {
+            fn run(_: tx.ULONG) callconv(.c) void {}
+        }.run;
+        try std.testing.expectEqual(
+            tx.TX_SUCCESS,
+            tx._tx_thread_create(&th, null, &dummyEntry, 0, &stack, stack.len, 10, 10, 4, tx.TX_AUTO_START),
+        );
+        _ = try tx.s_kernel.start();
+        tx.onThreadSwitch(tx.s_kernel.current_tid);
+
+        // Busy mutex delete must fail with TX_DELETE_ERROR rather than leaking kernel slot.
+        var m: tx.TxMutex = .{};
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_mutex_create(&m, null, 1, @sizeOf(tx.TxMutex)));
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_mutex_get(&m, tx.TX_NO_WAIT));
+        try std.testing.expectEqual(tx.TX_DELETE_ERROR, tx._tx_mutex_delete(&m));
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_mutex_put(&m));
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_mutex_delete(&m));
+
+        // Time slice change propagates to kernel TCB.
+        var old_slice: tx.ULONG = 0;
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_thread_time_slice_change(&th, 9, &old_slice));
+        try std.testing.expectEqual(@as(tx.ULONG, 4), old_slice);
+        try std.testing.expectEqual(@as(u32, 9), tx.s_kernel.tcbs[@intCast(th.ra8_tid)].time_slice_ticks);
+
+        // Unaligned byte release must return TX_PTR_ERROR without alignment panic.
+        var raw_bytes: [64]u8 align(16) = @splat(0);
+        try std.testing.expectEqual(tx.TX_PTR_ERROR, tx._tx_byte_release(&raw_bytes[33]));
+
+        // Unaligned queue send/receive buffers must copy safely without @alignCast panic.
+        var q: tx.TxQueue = .{};
+        var q_storage: [4 * @sizeOf(tx.ULONG) + 3]u8 = @splat(0);
+        try std.testing.expectEqual(
+            tx.TX_SUCCESS,
+            tx._txe_queue_create(&q, null, 1, &q_storage[1], 4 * @sizeOf(tx.ULONG), @sizeOf(tx.TxQueue)),
+        );
+        var src_bytes: [@sizeOf(tx.ULONG) + 1]u8 = @splat(0x5A);
+        var dst_bytes: [@sizeOf(tx.ULONG) + 1]u8 = @splat(0);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_queue_send(&q, &src_bytes[1], tx.TX_NO_WAIT));
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_queue_receive(&q, &dst_bytes[1], tx.TX_NO_WAIT));
+        try std.testing.expectEqualSlices(u8, src_bytes[1..], dst_bytes[1..]);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_queue_delete(&q));
+
+        // Full-width ULONG mask in event flags must truncate safely on 64-bit host.
+        var ev: tx.TxEventFlagsGroup = .{};
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._txe_event_flags_create(&ev, null, @sizeOf(tx.TxEventFlagsGroup)));
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_set(&ev, ~@as(tx.ULONG, 0), tx.TX_OR));
+        var got_flags: tx.ULONG = 0;
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_get(&ev, ~@as(tx.ULONG, 0), tx.TX_AND_CLEAR, &got_flags, tx.TX_NO_WAIT));
+        try std.testing.expectEqual(@as(tx.ULONG, 0xFFFF_FFFF), got_flags);
+        try std.testing.expectEqual(tx.TX_SUCCESS, tx._tx_event_flags_delete(&ev));
     }
 };

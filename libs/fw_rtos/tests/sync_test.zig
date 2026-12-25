@@ -296,3 +296,41 @@ test "terminating mutex owner hands ownership to waiting thread and timeouts unl
     try std.testing.expectEqual(rtos.config.WaitResult.timed_out, (try k.tcbConst(waiter)).wait_result);
     try std.testing.expectEqual(rtos.config.invalid_tid, q.recv_wait_head);
 }
+
+test "terminating or aborting mutex waiter demotes owner and immediately preempts for medium thread" {
+    var k = TestKernel.init();
+    var m = try TestMutex.init(&k, false);
+
+    const low = try k.createThread(.{ .name = "low", .priority = 24 });
+    const med = try k.createThread(.{ .name = "med", .priority = 16, .auto_start = false });
+    const high = try k.createThread(.{ .name = "high", .priority = 6, .auto_start = false });
+
+    try std.testing.expectEqual(low, try k.start());
+    try m.lock(rtos.config.wait_forever);
+
+    try k.resumeThread(med);
+    try k.resumeThread(high);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, high), k.currentThread());
+
+    // High blocks on m -> Low inherits prio 6 and runs ahead of Med (prio 16).
+    try m.lock(rtos.config.wait_forever);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, low), k.currentThread());
+    try std.testing.expectEqual(@as(rtos.Priority, 6), (try k.tcbConst(low)).effective_priority);
+
+    // Terminating High must demote Low back to 24 AND immediately switch to ready Med (prio 16).
+    try k.terminateThread(high);
+    try std.testing.expectEqual(@as(rtos.Priority, 24), (try k.tcbConst(low)).effective_priority);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, med), k.currentThread());
+
+    // Verify abortWait on a mutex-blocked waiter also rolls back donated priority.
+    const high2 = try k.createThread(.{ .name = "high2", .priority = 6 });
+    try std.testing.expectEqual(@as(?rtos.ThreadId, high2), k.currentThread());
+    try m.lock(rtos.config.wait_forever);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, low), k.currentThread());
+    try std.testing.expectEqual(@as(rtos.Priority, 6), (try k.tcbConst(low)).effective_priority);
+
+    try k.abortWait(high2);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, high2), k.currentThread());
+    try std.testing.expectEqual(rtos.config.WaitResult.aborted, (try k.tcbConst(high2)).wait_result);
+    try std.testing.expectEqual(@as(rtos.Priority, 24), (try k.tcbConst(low)).effective_priority);
+}

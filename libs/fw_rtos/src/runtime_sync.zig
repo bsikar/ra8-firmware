@@ -11,6 +11,7 @@ const Sem = root.Sem;
 const TX_AND = root.TX_AND;
 const TX_AND_CLEAR = root.TX_AND_CLEAR;
 const TX_AUTO_ACTIVATE = root.TX_AUTO_ACTIVATE;
+const TX_DELETE_ERROR = root.TX_DELETE_ERROR;
 const TX_EVENT_FLAGS_ID = root.TX_EVENT_FLAGS_ID;
 const TX_GROUP_ERROR = root.TX_GROUP_ERROR;
 const TX_MUTEX_ERROR = root.TX_MUTEX_ERROR;
@@ -116,7 +117,7 @@ pub export fn _tx_mutex_delete(mutex_opt: ?*TxMutex) callconv(.c) UINT {
     defer cfg_mod.exitCritical(irq);
     if (!mutexValid(mp)) return TX_MUTEX_ERROR;
     const idx: usize = @intCast(mp.ra8_slot);
-    root.s_mutex_objs[idx].deinit() catch {};
+    root.s_mutex_objs[idx].deinit() catch return TX_DELETE_ERROR;
     root.s_mutex_used[idx] = false;
     mp.tx_mutex_id = 0;
     mp.tx_mutex_ownership_count = 0;
@@ -222,10 +223,11 @@ pub export fn _tx_semaphore_create(
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
 
+    const init_u32 = std.math.cast(u32, initial_count) orelse return TX_SEMAPHORE_ERROR;
     var found: ?usize = null;
     for (&root.s_sem_used, 0..) |*used, i| {
         if (!used.*) {
-            root.s_sem_objs[i] = Sem.init(&root.s_kernel, @intCast(initial_count), std.math.maxInt(u32)) catch return TX_SEMAPHORE_ERROR;
+            root.s_sem_objs[i] = Sem.init(&root.s_kernel, init_u32, std.math.maxInt(u32)) catch return TX_SEMAPHORE_ERROR;
             used.* = true;
             found = i;
             break;
@@ -258,7 +260,7 @@ pub export fn _tx_semaphore_delete(sem_opt: ?*TxSemaphore) callconv(.c) UINT {
     defer cfg_mod.exitCritical(irq);
     if (!semValid(sp)) return TX_SEMAPHORE_ERROR;
     const idx: usize = @intCast(sp.ra8_slot);
-    root.s_sem_objs[idx].deinit() catch {};
+    root.s_sem_objs[idx].deinit() catch return TX_DELETE_ERROR;
     root.s_sem_used[idx] = false;
     sp.tx_semaphore_id = 0;
     sp.ra8_magic = 0;
@@ -435,7 +437,7 @@ pub fn _tx_event_flags_get(
 
     const mode: rtos.sync.EventWaitMode = if (get_option == TX_AND or get_option == TX_AND_CLEAR) .all else .any;
     const auto_clear = (get_option == TX_AND_CLEAR or get_option == TX_OR_CLEAR);
-    const mask: u32 = @intCast(requested_flags);
+    const mask: u32 = @truncate(requested_flags);
 
     if (!root.s_kernel.started or root.s_kernel.currentThread() == null or wait_option == TX_NO_WAIT) {
         const irq = cfg_mod.enterCritical();
@@ -484,11 +486,11 @@ pub fn _tx_event_flags_set(
     const idx: usize = @intCast(gp.ra8_slot);
 
     if (set_option == TX_OR) {
-        _ = root.s_flag_objs[idx].set(@intCast(flags_to_set));
+        _ = root.s_flag_objs[idx].set(@truncate(flags_to_set));
     } else if (set_option == TX_AND) {
         const irq = cfg_mod.enterCritical();
         defer cfg_mod.exitCritical(irq);
-        root.s_flag_objs[idx].clear(~@as(u32, @intCast(flags_to_set)));
+        root.s_flag_objs[idx].clear(~@as(u32, @truncate(flags_to_set)));
     } else {
         return TX_OPTION_ERROR;
     }
@@ -550,7 +552,7 @@ pub export fn _tx_queue_create(
     if (message_size == 0 or message_size > 16) return TX_SIZE_ERROR;
     const msg_bytes: usize = @as(usize, message_size) * @sizeOf(ULONG);
     if (queue_size < msg_bytes) return TX_SIZE_ERROR;
-    const cap: u32 = @intCast(@as(usize, @intCast(queue_size)) / msg_bytes);
+    const cap: u32 = std.math.cast(u32, @as(usize, @intCast(queue_size)) / msg_bytes) orelse return TX_SIZE_ERROR;
 
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -561,7 +563,7 @@ pub export fn _tx_queue_create(
                 .in_use = true,
                 .msg_words = @intCast(message_size),
                 .capacity = cap,
-                .storage = @ptrCast(@alignCast(start_ptr)),
+                .storage = @ptrCast(start_ptr),
             };
             found = i;
             break;
@@ -575,7 +577,7 @@ pub export fn _tx_queue_create(
     qp.tx_queue_message_size = message_size;
     qp.tx_queue_capacity = cap;
     qp.tx_queue_available_storage = cap;
-    qp.tx_queue_start = @ptrCast(@alignCast(start_ptr));
+    qp.tx_queue_start = if ((@intFromPtr(start_ptr) % @alignOf(ULONG)) == 0) @ptrCast(@alignCast(start_ptr)) else null;
     qp.ra8_slot = @intCast(idx);
     qp.ra8_magic = RA8_MAGIC;
     return TX_SUCCESS;
@@ -614,17 +616,23 @@ pub fn _txe_queue_delete(queue_opt: ?*TxQueue) callconv(.c) UINT {
 fn queueSendCommon(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front: bool) UINT {
     if (!queueValid(qp)) return TX_QUEUE_ERROR;
     const src_ptr = src_opt orelse return TX_PTR_ERROR;
-    const src: [*]const ULONG = @ptrCast(@alignCast(src_ptr));
+    const src: [*]const u8 = @ptrCast(src_ptr);
     const slot = &root.s_queue_objs[@intCast(qp.ra8_slot)];
+    const wait_ticks = waitTicks(wait_option);
+    var deadline: ?u64 = null;
 
     while (true) {
         const irq = cfg_mod.enterCritical();
+        if (!slot.in_use) {
+            cfg_mod.exitCritical(irq);
+            return TX_QUEUE_ERROR;
+        }
         if (slot.enqueued < slot.capacity) {
             const stor = slot.storage orelse {
                 cfg_mod.exitCritical(irq);
                 return TX_QUEUE_ERROR;
             };
-            const words: usize = slot.msg_words;
+            const bytes: usize = @as(usize, slot.msg_words) * @sizeOf(ULONG);
             const idx_slot: usize = if (front) blk: {
                 slot.read_idx = if (slot.read_idx == 0) slot.capacity - 1 else slot.read_idx - 1;
                 break :blk slot.read_idx;
@@ -633,8 +641,8 @@ fn queueSendCommon(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front
                 slot.write_idx = (slot.write_idx + 1) % slot.capacity;
                 break :blk wi;
             };
-            const dst = stor + idx_slot * words;
-            @memcpy(dst[0..words], src[0..words]);
+            const dst = stor + idx_slot * bytes;
+            @memcpy(dst[0..bytes], src[0..bytes]);
             slot.enqueued += 1;
             syncQueueFields(qp, slot);
             _ = root.s_kernel.wakeOneFrom(&slot.recv_wait_head, .ok);
@@ -646,7 +654,21 @@ fn queueSendCommon(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front
             return TX_QUEUE_FULL;
         }
         const tid = root.s_kernel.currentThread().?;
-        root.s_kernel.blockCurrentOn(.blocked_queue_send, &slot.send_wait_head, waitTicks(wait_option)) catch |err| {
+        const wait_rem: u32 = if (wait_ticks == cfg_mod.wait_forever)
+            cfg_mod.wait_forever
+        else blk: {
+            const dl = deadline orelse dblk: {
+                const d = root.s_kernel.ticks + @as(u64, wait_ticks);
+                deadline = d;
+                break :dblk d;
+            };
+            if (root.s_kernel.ticks >= dl) {
+                cfg_mod.exitCritical(irq);
+                return TX_QUEUE_FULL;
+            }
+            break :blk @intCast(dl - root.s_kernel.ticks);
+        };
+        root.s_kernel.blockCurrentOn(.blocked_queue_send, &slot.send_wait_head, wait_rem) catch |err| {
             cfg_mod.exitCritical(irq);
             return if (err == error.WouldBlock) TX_QUEUE_FULL else TX_QUEUE_ERROR;
         };
@@ -681,19 +703,25 @@ pub export fn _tx_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wai
     const qp = queue_opt orelse return TX_QUEUE_ERROR;
     if (!queueValid(qp)) return TX_QUEUE_ERROR;
     const dst_ptr = dest_opt orelse return TX_PTR_ERROR;
-    const dst: [*]ULONG = @ptrCast(@alignCast(dst_ptr));
+    const dst: [*]u8 = @ptrCast(dst_ptr);
     const slot = &root.s_queue_objs[@intCast(qp.ra8_slot)];
+    const wait_ticks = waitTicks(wait_option);
+    var deadline: ?u64 = null;
 
     while (true) {
         const irq = cfg_mod.enterCritical();
+        if (!slot.in_use) {
+            cfg_mod.exitCritical(irq);
+            return TX_QUEUE_ERROR;
+        }
         if (slot.enqueued > 0) {
             const stor = slot.storage orelse {
                 cfg_mod.exitCritical(irq);
                 return TX_QUEUE_ERROR;
             };
-            const words: usize = slot.msg_words;
-            const src = stor + @as(usize, slot.read_idx) * words;
-            @memcpy(dst[0..words], src[0..words]);
+            const bytes: usize = @as(usize, slot.msg_words) * @sizeOf(ULONG);
+            const src = stor + @as(usize, slot.read_idx) * bytes;
+            @memcpy(dst[0..bytes], src[0..bytes]);
             slot.read_idx = (slot.read_idx + 1) % slot.capacity;
             slot.enqueued -= 1;
             syncQueueFields(qp, slot);
@@ -706,7 +734,21 @@ pub export fn _tx_queue_receive(queue_opt: ?*TxQueue, dest_opt: ?*anyopaque, wai
             return TX_QUEUE_EMPTY;
         }
         const tid = root.s_kernel.currentThread().?;
-        root.s_kernel.blockCurrentOn(.blocked_queue_recv, &slot.recv_wait_head, waitTicks(wait_option)) catch |err| {
+        const wait_rem: u32 = if (wait_ticks == cfg_mod.wait_forever)
+            cfg_mod.wait_forever
+        else blk: {
+            const dl = deadline orelse dblk: {
+                const d = root.s_kernel.ticks + @as(u64, wait_ticks);
+                deadline = d;
+                break :dblk d;
+            };
+            if (root.s_kernel.ticks >= dl) {
+                cfg_mod.exitCritical(irq);
+                return TX_QUEUE_EMPTY;
+            }
+            break :blk @intCast(dl - root.s_kernel.ticks);
+        };
+        root.s_kernel.blockCurrentOn(.blocked_queue_recv, &slot.recv_wait_head, wait_rem) catch |err| {
             cfg_mod.exitCritical(irq);
             return if (err == error.WouldBlock) TX_QUEUE_EMPTY else TX_QUEUE_ERROR;
         };
@@ -800,6 +842,8 @@ pub export fn _tx_timer_create(
     ensureInit();
     const tp = timer_opt orelse return TX_TIMER_ERROR;
     if (initial_ticks == 0) return TX_TIMER_ERROR;
+    const init_u32 = std.math.cast(u32, initial_ticks) orelse return TX_TIMER_ERROR;
+    const resch_u32 = std.math.cast(u32, reschedule_ticks) orelse return TX_TIMER_ERROR;
 
     const irq = cfg_mod.enterCritical();
     defer cfg_mod.exitCritical(irq);
@@ -809,8 +853,8 @@ pub export fn _tx_timer_create(
             slot.* = .{
                 .in_use = true,
                 .active = (auto_activate == TX_AUTO_ACTIVATE),
-                .remaining = @intCast(initial_ticks),
-                .reschedule = @intCast(reschedule_ticks),
+                .remaining = init_u32,
+                .reschedule = resch_u32,
                 .cb = expiration_function,
                 .param = expiration_input,
                 .ptr = tp,
@@ -900,9 +944,11 @@ pub export fn _tx_timer_change(timer_opt: ?*TxTimer, initial_ticks: ULONG, resch
     defer cfg_mod.exitCritical(irq);
     if (!timerValid(tp)) return TX_TIMER_ERROR;
     if (initial_ticks == 0) return TX_TIMER_ERROR;
+    const init_u32 = std.math.cast(u32, initial_ticks) orelse return TX_TIMER_ERROR;
+    const resch_u32 = std.math.cast(u32, reschedule_ticks) orelse return TX_TIMER_ERROR;
     const slot = &root.s_timer_objs[@intCast(tp.ra8_slot)];
-    slot.remaining = @intCast(initial_ticks);
-    slot.reschedule = @intCast(reschedule_ticks);
+    slot.remaining = init_u32;
+    slot.reschedule = resch_u32;
     tp.tx_timer_internal.tx_timer_internal_remaining_ticks = initial_ticks;
     tp.tx_timer_internal.tx_timer_internal_re_initialize_ticks = reschedule_ticks;
     return TX_SUCCESS;

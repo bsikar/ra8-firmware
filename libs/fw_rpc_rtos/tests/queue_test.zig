@@ -222,3 +222,37 @@ test "the largest ThreadX message goes through whole" {
     try testing.expect(try bound.queue().receive(&got));
     try testing.expectEqualSlices(u8, &sent, &got);
 }
+
+test "kernel binding handles large host pointer handles without intCast panic" {
+    const rtos_rpc = @import("fw_rpc_rtos");
+    const Stub = struct {
+        last_qid: u32 = 0,
+        fn sendFn(ctx: *anyopaque, qid: u32, _: [*]const u8, _: u32) i32 {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.last_qid = qid;
+            return -1;
+        }
+        fn recvFn(_: *anyopaque, _: u32, _: [*]u8, _: u32) i32 {
+            return -1;
+        }
+        fn infoFn(_: *anyopaque, _: u32, _: *u32, _: *u32) i32 {
+            return -1;
+        }
+    };
+    var stub: Stub = .{};
+    const prev_vt = rtos_rpc.kernel.bound_vtable;
+    defer rtos_rpc.kernel.bound_vtable = prev_vt;
+    rtos_rpc.kernel.bind(.{
+        .ctx = &stub,
+        .send = &Stub.sendFn,
+        .receive = &Stub.recvFn,
+        .info_get = &Stub.infoFn,
+    }, 8);
+
+    var dummy: u64 = 0;
+    const status = rtos_rpc.kernel.api.send(&dummy, &dummy, rtos_rpc.Wait.none);
+    try testing.expectEqual(@as(rtos_rpc.api.Uint, 0xFF), status);
+    if (@sizeOf(usize) > 4 and @intFromPtr(&dummy) > std.math.maxInt(u32)) {
+        try testing.expectEqual(std.math.maxInt(u32), stub.last_qid);
+    }
+}

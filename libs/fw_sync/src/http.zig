@@ -388,9 +388,9 @@ pub fn parseContentRange(raw: []const u8) ?ContentRange {
     const dash = std.mem.indexOfScalar(u8, range_part, '-') orelse return null;
     const start = std.fmt.parseInt(u64, trimHttpWs(range_part[0..dash]), 10) catch return null;
     const end = std.fmt.parseInt(u64, trimHttpWs(range_part[dash + 1 ..]), 10) catch return null;
-    if (end < start) return null;
-    if (total) |t| {
-        if (end >= t) return null;
+    if (end < start or end == std.math.maxInt(u64)) return null;
+    if (total) |tot| {
+        if (end >= tot) return null;
     }
     return .{ .start = start, .end = end, .total = total, .unsatisfied = false };
 }
@@ -752,7 +752,7 @@ fn parseResponseHead(raw: []const u8, head: *ResponseHead) HttpError!void {
     if (!asciiStartsWithIgnoreCase(status_line, "HTTP/1.")) return error.MalformedStatusLine;
     const sp1 = std.mem.indexOfScalar(u8, status_line, ' ') orelse return error.MalformedStatusLine;
     const after_sp1 = std.mem.trimStart(u8, status_line[sp1 + 1 ..], " ");
-    if (after_sp1.len < 3) return error.MalformedStatusLine;
+    if (after_sp1.len < 3 or (after_sp1.len > 3 and after_sp1[3] != ' ')) return error.MalformedStatusLine;
     head.status_code = std.fmt.parseInt(u16, after_sp1[0..3], 10) catch return error.MalformedStatusLine;
 
     while (lines.next()) |line| {
@@ -762,7 +762,11 @@ fn parseResponseHead(raw: []const u8, head: *ResponseHead) HttpError!void {
         const value = trimHttpWs(line[colon + 1 ..]);
 
         if (asciiEqlIgnoreCase(name, "Content-Length")) {
-            head.content_length = std.fmt.parseInt(u64, value, 10) catch return error.MalformedHeader;
+            const parsed_cl = std.fmt.parseInt(u64, value, 10) catch return error.MalformedHeader;
+            if (head.content_length) |prev_cl| {
+                if (prev_cl != parsed_cl) return error.MalformedHeader;
+            }
+            head.content_length = parsed_cl;
         } else if (asciiEqlIgnoreCase(name, "Transfer-Encoding")) {
             if (asciiContainsIgnoreCase(value, "chunked")) {
                 head.chunked = true;
@@ -867,6 +871,10 @@ test "parseContentRange handles normal, unknown total, and unsatisfied" {
     const r2 = parseContentRange("bytes */500").?;
     try std.testing.expect(r2.unsatisfied);
     try std.testing.expectEqual(@as(?u64, 500), r2.total);
+
+    // Reject out-of-bounds end >= total and maxInt(u64) overflow edge case.
+    try std.testing.expectEqual(@as(?ContentRange, null), parseContentRange("bytes 0-500/500"));
+    try std.testing.expectEqual(@as(?ContentRange, null), parseContentRange("bytes 0-18446744073709551615/*"));
 }
 
 test "formatRequest rejects CRLF injection and formats auth headers" {

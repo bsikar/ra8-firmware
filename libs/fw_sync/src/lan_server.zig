@@ -468,7 +468,7 @@ fn handleMultipartUpload(
         const data = stream.avail();
         if (std.mem.indexOf(u8, data, end_delim)) |idx| {
             if (idx > 0) {
-                if (written + idx > cfg.max_upload_bytes) {
+                if (written > cfg.max_upload_bytes or idx > cfg.max_upload_bytes - written) {
                     try sendSimpleResponse(conn, 413, "Payload Too Large", "text/plain", "Upload exceeds maximum size\n");
                     outcome.status_code = 413;
                     return;
@@ -487,7 +487,7 @@ fn handleMultipartUpload(
         const keep = end_delim.len - 1;
         if (data.len > keep) {
             const flush_len = data.len - keep;
-            if (written + flush_len > cfg.max_upload_bytes) {
+            if (written > cfg.max_upload_bytes or flush_len > cfg.max_upload_bytes - written) {
                 try sendSimpleResponse(conn, 413, "Payload Too Large", "text/plain", "Upload exceeds maximum size\n");
                 outcome.status_code = 413;
                 return;
@@ -582,12 +582,14 @@ fn sendBooksJson(conn: traits.Connection, store: traits.LibraryStore) ServerErro
     try conn.writeAll("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"books\":[");
     const total = store.count();
     var idx: usize = 0;
+    var emitted: usize = 0;
     var entry: traits.BookEntry = .{};
     var num_buf: [32]u8 = undefined;
     while (idx < total) : (idx += 1) {
         entry = .{};
         store.getBook(idx, &entry) catch continue;
-        if (idx > 0) try conn.writeAll(",");
+        if (emitted > 0) try conn.writeAll(",");
+        emitted += 1;
         try conn.writeAll("{\"id\":\"");
         try writeJsonEscaped(conn, entry.id());
         try conn.writeAll("\",\"filename\":\"");
@@ -682,7 +684,11 @@ fn parseRequestHead(raw: []const u8, auth_cfg: traits.AuthConfig, out: *ParsedRe
         const value = http.trimHttpWs(line[colon + 1 ..]);
 
         if (http.asciiEqlIgnoreCase(name, "Content-Length")) {
-            out.content_length = std.fmt.parseInt(u64, value, 10) catch return error.MalformedRequest;
+            const parsed_cl = std.fmt.parseInt(u64, value, 10) catch return error.MalformedRequest;
+            if (out.has_content_length and out.content_length != parsed_cl) {
+                return error.MalformedRequest;
+            }
+            out.content_length = parsed_cl;
             out.has_content_length = true;
         } else if (http.asciiEqlIgnoreCase(name, "Content-Type")) {
             out.content_type_len = traits.copyBounded(&out.content_type_buf, value);
@@ -725,7 +731,9 @@ fn checkAuth(req: *const ParsedRequestHead, auth_cfg: traits.AuthConfig) bool {
 fn constantTimeSliceEql(a: []const u8, b: []const u8) bool {
     if (a.len != b.len) return false;
     var diff: u8 = 0;
-    for (a, b) |x, y| diff |= x ^ y;
+    for (a, b) |x, y| {
+        diff |= @intFromBool(!std.crypto.timing_safe.eql([1]u8, .{x}, .{y}));
+    }
     return diff == 0;
 }
 

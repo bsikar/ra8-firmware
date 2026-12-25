@@ -479,7 +479,7 @@ pub fn expandSearchTemplate(
                 }
             } else if (http.asciiEqlIgnoreCase(local, "startIndex")) {
                 if (start_page) |sp| {
-                    const idx: u32 = if (sp > 0) (sp - 1) * (count orelse 20) + 1 else 1;
+                    const idx: u64 = if (sp > 0) @as(u64, sp - 1) * @as(u64, count orelse 20) + 1 else 1;
                     const s = std.fmt.bufPrint(out[pos..], "{d}", .{idx}) catch return error.BufferTooSmall;
                     pos += s.len;
                 }

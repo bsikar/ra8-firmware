@@ -209,3 +209,105 @@ test "ARMv8-M initial stack frame, PSPLIM, EXC_RETURN, and SVC decoder" {
     try std.testing.expectEqual(@as(u32, 0x2), rtos.arch_armv8m.computeControlWord(.privileged));
     try std.testing.expectEqual(@as(u32, 0x3), rtos.arch_armv8m.computeControlWord(.unprivileged));
 }
+
+test "uptimeMs wraps smoothly across 2^32 ticks for non-1kHz tick rates" {
+    const FastKernel = rtos.Kernel(.{
+        .max_threads = 4,
+        .max_timers = 4,
+        .timer_wheel_slots = 8,
+        .max_mutexes = 2,
+        .tick_hz = 2000,
+    });
+    var k2k = FastKernel.init();
+    k2k.ticks = (@as(u64, 1) << 32) - 2;
+    const before = k2k.uptimeMs();
+    k2k.ticks = (@as(u64, 1) << 32) + 2;
+    const after = k2k.uptimeMs();
+    try std.testing.expectEqual(@as(u32, 2), after -% before);
+
+    const SlowKernel = rtos.Kernel(.{
+        .max_threads = 4,
+        .max_timers = 4,
+        .timer_wheel_slots = 8,
+        .max_mutexes = 2,
+        .tick_hz = 100,
+    });
+    var k100 = SlowKernel.init();
+    k100.ticks = 0x2000_0000; // 5368709120 ms -> wraps to 0x4000_0000 ms (not saturated 0xFFFF_FFFF)
+    try std.testing.expectEqual(@as(u32, 0x4000_0000), k100.uptimeMs());
+}
+
+test "TimerWheel advanceTick handles reentrant destroy, stop, and restart of same-tick peer" {
+    const Wheel = rtos.TimerWheel(test_cfg);
+    const Ctx = struct {
+        wheel: *Wheel,
+        victim_destroy: rtos.config.TimerId = rtos.config.invalid_timer_id,
+        victim_restart: rtos.config.TimerId = rtos.config.invalid_timer_id,
+        killer_hits: u32 = 0,
+        victim_destroy_hits: u32 = 0,
+        victim_restart_hits: u32 = 0,
+
+        fn onKiller(arg: usize, _: u64) void {
+            const self: *@This() = @ptrFromInt(arg);
+            self.killer_hits += 1;
+            self.wheel.destroy(self.victim_destroy) catch {};
+            self.wheel.start(self.victim_restart, 3) catch {};
+        }
+
+        fn onDestroyVictim(arg: usize, _: u64) void {
+            const self: *@This() = @ptrFromInt(arg);
+            self.victim_destroy_hits += 1;
+        }
+
+        fn onRestartVictim(arg: usize, _: u64) void {
+            const self: *@This() = @ptrFromInt(arg);
+            self.victim_restart_hits += 1;
+        }
+    };
+
+    var wheel = Wheel.init();
+    var ctx = Ctx{ .wheel = &wheel };
+
+    // Insert victims first, killer last so killer sits at bucket head and fires first on tick 2.
+    ctx.victim_destroy = try wheel.create(2, true, &Ctx.onDestroyVictim, @intFromPtr(&ctx));
+    ctx.victim_restart = try wheel.create(0, false, &Ctx.onRestartVictim, @intFromPtr(&ctx));
+    const killer = try wheel.create(0, false, &Ctx.onKiller, @intFromPtr(&ctx));
+
+    try wheel.start(ctx.victim_destroy, 2);
+    try wheel.start(ctx.victim_restart, 2);
+    try wheel.start(killer, 2);
+
+    _ = wheel.advanceTick(); // tick 1
+    const fired2 = wheel.advanceTick(); // tick 2: only killer should fire
+    try std.testing.expectEqual(@as(u32, 1), fired2);
+    try std.testing.expectEqual(@as(u32, 1), ctx.killer_hits);
+    try std.testing.expectEqual(@as(u32, 0), ctx.victim_destroy_hits);
+    try std.testing.expectEqual(@as(u32, 0), ctx.victim_restart_hits);
+    try std.testing.expect(!wheel.isActive(ctx.victim_destroy));
+    try std.testing.expect(!wheel.slots[ctx.victim_destroy].active);
+    try std.testing.expect(wheel.isActive(ctx.victim_restart));
+
+    // Advance 3 more ticks (tick 3, 4, 5): restarted victim fires cleanly at tick 5.
+    _ = wheel.advanceTick();
+    _ = wheel.advanceTick();
+    try std.testing.expectEqual(@as(u32, 0), ctx.victim_restart_hits);
+    _ = wheel.advanceTick();
+    try std.testing.expectEqual(@as(u32, 1), ctx.victim_restart_hits);
+    try std.testing.expectEqual(@as(u32, 0), ctx.victim_destroy_hits);
+}
+
+test "abortWait wakes sleeping thread cleanly with aborted result" {
+    var k = TestKernel.init();
+    const sleeper = try k.createThread(.{ .name = "sleeper", .priority = 8 });
+    const bg = try k.createThread(.{ .name = "bg", .priority = 20 });
+    try std.testing.expectEqual(sleeper, try k.start());
+
+    try k.sleep(50);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, bg), k.currentThread());
+    try std.testing.expect((try k.tcbConst(sleeper)).in_sleep_wheel);
+
+    try k.abortWait(sleeper);
+    try std.testing.expectEqual(@as(?rtos.ThreadId, sleeper), k.currentThread());
+    try std.testing.expectEqual(rtos.config.WaitResult.aborted, (try k.tcbConst(sleeper)).wait_result);
+    try std.testing.expect(!(try k.tcbConst(sleeper)).in_sleep_wheel);
+}

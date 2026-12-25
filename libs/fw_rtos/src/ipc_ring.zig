@@ -70,9 +70,11 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
 
         /// Approximate number of queued elements (linearizable snapshot).
         pub fn len(self: *const Self) u32 {
-            const h = self.head.load(.acquire);
+            // Load tail before head so concurrent consumer advances cannot cause
+            // `h -% t` to underflow to `0xFFFF_FFFF`.
             const t = self.tail.load(.acquire);
-            return h -% t;
+            const h = self.head.load(.acquire);
+            return @min(h -% t, cap_u32);
         }
 
         pub fn freeSpace(self: *const Self) u32 {
@@ -80,11 +82,11 @@ pub fn SpscRing(comptime T: type, comptime capacity_pow2: usize) type {
         }
 
         pub fn isEmpty(self: *const Self) bool {
-            return self.head.load(.acquire) == self.tail.load(.acquire);
+            return self.len() == 0;
         }
 
         pub fn isFull(self: *const Self) bool {
-            return (self.head.load(.acquire) -% self.tail.load(.acquire)) >= cap_u32;
+            return self.len() >= cap_u32;
         }
 
         /// Producer-side non-blocking enqueue. Returns `false` if ring is full.
@@ -257,28 +259,46 @@ pub fn DualCoreChannel(comptime T: type, comptime capacity_pow2: usize) type {
             return true;
         }
 
-        /// CPU1 clears its doorbell and drains one message (re-arming if more remain).
+        /// CPU1 clears its doorbell and drains one message (re-arming and kicking if
+        /// a producer raced into the ring while the doorbell was still armed).
         pub fn recvOnCpu1(self: *Self) ?T {
-            const item = self.cpu0_to_cpu1.tryPop();
-            if (self.cpu0_to_cpu1.isEmpty()) {
-                self.doorbell_to_cpu1.store(0, .release);
-                if (!self.cpu0_to_cpu1.isEmpty()) {
-                    _ = self.doorbell_to_cpu1.swap(1, .acq_rel);
+            if (self.cpu0_to_cpu1.tryPop()) |item| {
+                if (self.cpu0_to_cpu1.isEmpty()) {
+                    self.doorbell_to_cpu1.store(0, .seq_cst);
+                    crossCoreBarrier();
+                    if (!self.cpu0_to_cpu1.isEmpty()) {
+                        if (self.doorbell_to_cpu1.swap(1, .acq_rel) == 0) {
+                            _ = self.kicks_to_cpu1.fetchAdd(1, .monotonic);
+                            if (self.kick_cpu1_fn) |f| f(self.kick_cpu1_ctx);
+                        }
+                    }
                 }
+                return item;
             }
-            return item;
+            self.doorbell_to_cpu1.store(0, .seq_cst);
+            crossCoreBarrier();
+            return self.cpu0_to_cpu1.tryPop();
         }
 
-        /// CPU0 clears its doorbell and drains one message (re-arming if more remain).
+        /// CPU0 clears its doorbell and drains one message (re-arming and kicking if
+        /// a producer raced into the ring while the doorbell was still armed).
         pub fn recvOnCpu0(self: *Self) ?T {
-            const item = self.cpu1_to_cpu0.tryPop();
-            if (self.cpu1_to_cpu0.isEmpty()) {
-                self.doorbell_to_cpu0.store(0, .release);
-                if (!self.cpu1_to_cpu0.isEmpty()) {
-                    _ = self.doorbell_to_cpu0.swap(1, .acq_rel);
+            if (self.cpu1_to_cpu0.tryPop()) |item| {
+                if (self.cpu1_to_cpu0.isEmpty()) {
+                    self.doorbell_to_cpu0.store(0, .seq_cst);
+                    crossCoreBarrier();
+                    if (!self.cpu1_to_cpu0.isEmpty()) {
+                        if (self.doorbell_to_cpu0.swap(1, .acq_rel) == 0) {
+                            _ = self.kicks_to_cpu0.fetchAdd(1, .monotonic);
+                            if (self.kick_cpu0_fn) |f| f(self.kick_cpu0_ctx);
+                        }
+                    }
                 }
+                return item;
             }
-            return item;
+            self.doorbell_to_cpu0.store(0, .seq_cst);
+            crossCoreBarrier();
+            return self.cpu1_to_cpu0.tryPop();
         }
     };
 }

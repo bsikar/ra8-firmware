@@ -673,3 +673,89 @@ test "LAN server handles maxInt(u64) max_upload_bytes and strips traversal filen
     const r = try fw_sync.lan_server.handleConnection(conn.asConnection(), store.asStore(), cfg, &io_buf);
     try std.testing.expectEqual(@as(u16, 201), r.status_code);
 }
+
+test "Regression: fw_sync oversized resume reset, conflicting Content-Length, JSON skip-comma, and OpenSearch u64 startIndex" {
+    const book_bytes = makeDeterministicBook(1024);
+    var expected_sha: [32]u8 = undefined;
+    Sha256.hash(&book_bytes, &expected_sha, .{});
+
+    // 1. Oversized stale partial sink (> expected_size) must truncate and redownload cleanly.
+    var sink: mocks.MemorySink(4096) = .{};
+    var stale: [1500]u8 = @splat(0xEE);
+    try sink.asSink().writeAllAt(0, &stale);
+    var srv: mocks.MockOpdsServer = .{ .book_payload = &book_bytes };
+    var io_buf: [2048]u8 = undefined;
+    const dl = try fw_sync.downloader.downloadToSink(
+        srv.asTransport(),
+        "http://lan/files/dune.epub",
+        sink.asSink(),
+        .{
+            .chunk_size = 512,
+            .expected_size = book_bytes.len,
+            .expected_sha256 = expected_sha,
+            .resume_existing = true,
+        },
+        &io_buf,
+    );
+    try std.testing.expect(sink.committed);
+    try std.testing.expectEqual(@as(u64, 0), dl.resumed_from);
+    try std.testing.expectEqualSlices(u8, &book_bytes, sink.bytes());
+
+    // 2. Conflicting duplicate Content-Length headers rejected in LAN server (400).
+    var store: mocks.MemoryLibraryStore = .{};
+    var conn_dup: mocks.LoopbackServerConn = .{
+        .req_data = "POST /upload HTTP/1.1\r\nHost: lan\r\nContent-Length: 10\r\nContent-Length: 20\r\n\r\n",
+    };
+    const r_dup = try fw_sync.lan_server.handleConnection(conn_dup.asConnection(), store.asStore(), .{}, &io_buf);
+    try std.testing.expectEqual(@as(u16, 400), r_dup.status_code);
+
+    // 3. Skipping failing book index 0 in /api/books must not emit a leading comma.
+    const HoleStore = struct {
+        fn countFn(_: *anyopaque) usize {
+            return 2;
+        }
+        fn getBookFn(_: *anyopaque, idx: usize, out: *fw_sync.traits.BookEntry) fw_sync.traits.StorageError!void {
+            if (idx == 0) return error.ReadFailed;
+            out.setId("bk-1");
+            out.setFilename("ok.epub");
+            out.setTitle("OK");
+            out.setContentType("application/epub+zip");
+            out.size_bytes = 123;
+        }
+        fn beginFn(_: *anyopaque, _: []const u8, _: []const u8, _: ?u64) fw_sync.traits.StorageError!fw_sync.traits.StorageSink {
+            return error.OutOfSpace;
+        }
+        fn delFn(_: *anyopaque, _: []const u8) fw_sync.traits.StorageError!void {
+            return error.NotFound;
+        }
+        const vt = fw_sync.traits.LibraryStore.VTable{
+            .count = countFn,
+            .getBook = getBookFn,
+            .beginUpload = beginFn,
+            .deleteBook = delFn,
+        };
+    };
+    var hs: HoleStore = .{};
+    var conn_hole: mocks.LoopbackServerConn = .{ .req_data = "GET /api/books HTTP/1.1\r\nHost: lan\r\n\r\n" };
+    const r_hole = try fw_sync.lan_server.handleConnection(
+        conn_hole.asConnection(),
+        .{ .ctx = &hs, .vtable = &HoleStore.vt },
+        .{},
+        &io_buf,
+    );
+    try std.testing.expectEqual(@as(u16, 200), r_hole.status_code);
+    try std.testing.expect(std.mem.indexOf(u8, conn_hole.response(), "{\"books\":[{\"id\":\"bk-1\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, conn_hole.response(), "[{,") == null);
+    try std.testing.expect(std.mem.indexOf(u8, conn_hole.response(), "[,{") == null);
+
+    // 4. OpenSearch expandSearchTemplate with large startPage/count must not overflow u32.
+    var url_buf: [128]u8 = undefined;
+    const expanded = try fw_sync.opds.expandSearchTemplate(
+        "/search?q={searchTerms}&start={startIndex?}",
+        "dune",
+        100_000,
+        100_000,
+        &url_buf,
+    );
+    try std.testing.expectEqualStrings("/search?q=dune&start=9999900001", expanded);
+}

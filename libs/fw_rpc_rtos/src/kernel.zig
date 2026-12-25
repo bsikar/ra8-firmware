@@ -31,7 +31,8 @@ fn mapStatus(rc: i32) tx.Uint {
 
 fn qidFrom(handle: tx.Handle) u32 {
     const raw = @intFromPtr(handle);
-    return if (raw > 0) @intCast(raw - 1) else std.math.maxInt(u32);
+    if (raw == 0) return std.math.maxInt(u32);
+    return std.math.cast(u32, raw - 1) orelse std.math.maxInt(u32);
 }
 
 const std = @import("std");

@@ -300,7 +300,7 @@ pub export fn _tx_queue_create(qp_opt: ?*TxQueue, name_ptr: ?[*:0]u8, msg_sz: UI
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const sp = q_start orelse return TX_PTR_ERROR;
     if (msg_sz == 0 or msg_sz > 16) return TX_SIZE_ERROR;
-    const cap: UINT = @intCast(@as(usize, @intCast(q_bytes)) / (@as(usize, msg_sz) * @sizeOf(ULONG)));
+    const cap: UINT = std.math.cast(UINT, @as(usize, @intCast(q_bytes)) / (@as(usize, msg_sz) * @sizeOf(ULONG))) orelse return TX_SIZE_ERROR;
     if (cap == 0) return TX_SIZE_ERROR;
     qp.* = .{};
     qp.tx_queue_id = TX_QUEUE_ID;
@@ -331,7 +331,7 @@ pub fn _txe_queue_delete(qp_opt: ?*TxQueue) callconv(.c) UINT {
 }
 fn qSend(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front: bool) UINT {
     const src_p = src_opt orelse return TX_PTR_ERROR;
-    const src: [*]const ULONG = @ptrCast(@alignCast(src_p));
+    const src: [*]const u8 = @ptrCast(src_p);
     const prev = lockAcquire();
     defer lockRestore(prev);
     if (qp.tx_queue_id != TX_QUEUE_ID) return TX_QUEUE_ERROR;
@@ -341,8 +341,8 @@ fn qSend(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front: bool) UI
         lockWait();
         if (qp.tx_queue_id != TX_QUEUE_ID) return TX_QUEUE_ERROR;
     }
-    const stor = qp.tx_queue_start.?;
-    const words: usize = qp.tx_queue_message_size;
+    const stor: [*]u8 = @ptrCast(qp.tx_queue_start.?);
+    const bytes: usize = @as(usize, qp.tx_queue_message_size) * @sizeOf(ULONG);
     const idx: usize = if (front) blk: {
         const r = if (qp.ra8_slot == 0) qp.tx_queue_capacity - 1 else @as(UINT, @intCast(qp.ra8_slot)) - 1;
         qp.ra8_slot = r;
@@ -352,7 +352,7 @@ fn qSend(qp: *TxQueue, src_opt: ?*anyopaque, wait_option: ULONG, front: bool) UI
         qp.ra8_magic = @intCast((w + 1) % qp.tx_queue_capacity);
         break :blk w;
     };
-    @memcpy((stor + idx * words)[0..words], src[0..words]);
+    @memcpy((stor + idx * bytes)[0..bytes], src[0..bytes]);
     qp.tx_queue_enqueued += 1;
     qp.tx_queue_available_storage = qp.tx_queue_capacity - qp.tx_queue_enqueued;
     lockNotify();
@@ -373,7 +373,7 @@ pub fn _txe_queue_front_send(qp_opt: ?*TxQueue, src: ?*anyopaque, wait_option: U
 pub export fn _tx_queue_receive(qp_opt: ?*TxQueue, dst_opt: ?*anyopaque, wait_option: ULONG) callconv(.c) UINT {
     const qp = qp_opt orelse return TX_QUEUE_ERROR;
     const dst_p = dst_opt orelse return TX_PTR_ERROR;
-    const dst: [*]ULONG = @ptrCast(@alignCast(dst_p));
+    const dst: [*]u8 = @ptrCast(dst_p);
     const prev = lockAcquire();
     defer lockRestore(prev);
     if (qp.tx_queue_id != TX_QUEUE_ID) return TX_QUEUE_ERROR;
@@ -383,10 +383,10 @@ pub export fn _tx_queue_receive(qp_opt: ?*TxQueue, dst_opt: ?*anyopaque, wait_op
         lockWait();
         if (qp.tx_queue_id != TX_QUEUE_ID) return TX_QUEUE_ERROR;
     }
-    const stor = qp.tx_queue_start.?;
-    const words: usize = qp.tx_queue_message_size;
+    const stor: [*]const u8 = @ptrCast(qp.tx_queue_start.?);
+    const bytes: usize = @as(usize, qp.tx_queue_message_size) * @sizeOf(ULONG);
     const r: usize = @intCast(qp.ra8_slot);
-    @memcpy(dst[0..words], (stor + r * words)[0..words]);
+    @memcpy(dst[0..bytes], (stor + r * bytes)[0..bytes]);
     qp.ra8_slot = @intCast((r + 1) % qp.tx_queue_capacity);
     qp.tx_queue_enqueued -= 1;
     qp.tx_queue_available_storage = qp.tx_queue_capacity - qp.tx_queue_enqueued;
@@ -610,12 +610,15 @@ pub fn _tx_byte_pool_prioritize(_: ?*TxBytePool) callconv(.c) UINT {
 
 pub fn _tx_block_pool_create(bp_opt: ?*TxBlockPool, name_ptr: ?[*:0]u8, blk_sz: ULONG, _: ?*anyopaque, sz: ULONG) callconv(.c) UINT {
     const bp = bp_opt orelse return TX_POOL_ERROR;
+    if (blk_sz == 0) return TX_SIZE_ERROR;
+    const blk_u32 = std.math.cast(UINT, blk_sz) orelse return TX_SIZE_ERROR;
+    const cnt = std.math.cast(UINT, sz / blk_sz) orelse return TX_SIZE_ERROR;
+    if (cnt == 0) return TX_SIZE_ERROR;
     bp.* = .{};
     bp.tx_block_pool_id = TX_BLOCK_POOL_ID;
     bp.tx_block_pool_name = name_ptr;
-    bp.tx_block_pool_block_size = @intCast(blk_sz);
+    bp.tx_block_pool_block_size = blk_u32;
     bp.tx_block_pool_size = sz;
-    const cnt: UINT = if (blk_sz != 0) @intCast(sz / blk_sz) else 0;
     bp.tx_block_pool_total = cnt;
     bp.tx_block_pool_available = cnt;
     return TX_SUCCESS;

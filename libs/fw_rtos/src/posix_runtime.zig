@@ -284,7 +284,7 @@ pub fn lockNotify() void {
 pub fn deadlineFrom(wait_option: ULONG) ?u64 {
     if (wait_option == TX_WAIT_FOREVER) return null;
     if (wait_option == TX_NO_WAIT) return s_ticks;
-    return s_ticks + @as(u64, @intCast(wait_option));
+    return s_ticks +| @as(u64, @intCast(wait_option));
 }
 
 pub fn timedOut(deadline: ?u64) bool {
@@ -489,7 +489,11 @@ pub export fn _tx_thread_create(
     tp.tx_thread_entry_parameter = entry_input;
     tp.ra8_tid = @intCast(idx);
     tp.ra8_magic = RA8_MAGIC;
-    _ = c.pthread_create(&s_threads[idx].pthread, null, &threadEntryWrapper, tp);
+    if (c.pthread_create(&s_threads[idx].pthread, null, &threadEntryWrapper, tp) != .SUCCESS) {
+        s_threads[idx] = .{};
+        tp.* = .{};
+        return TX_NO_MEMORY;
+    }
     _ = c.pthread_detach(s_threads[idx].pthread);
     lockNotify();
     return TX_SUCCESS;
@@ -535,7 +539,7 @@ pub export fn _tx_thread_sleep(timer_ticks: ULONG) callconv(.c) UINT {
         _ = std.c.nanosleep(&c.timespec{ .sec = 0, .nsec = 1000 }, null);
         return TX_SUCCESS;
     }
-    const deadline = s_ticks + @as(u64, @intCast(timer_ticks));
+    const deadline = s_ticks +| @as(u64, @intCast(timer_ticks));
     if (self) |tp| {
         if (tp.ra8_magic == RA8_MAGIC and tp.ra8_tid < max_threads) {
             s_threads[@intCast(tp.ra8_tid)].wait_aborted = false;

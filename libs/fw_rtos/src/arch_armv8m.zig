@@ -117,7 +117,9 @@ pub fn initLowLevel(cpuclk_hz: u32, tick_hz: u32) cfg_mod.RtosError!void {
         mmioWrite(scs.shpr2, scs.shpr2_svc_prio);
         mmioWrite(scs.shpr3, scs.shpr3_systick_pendsv_prio);
         mmioWrite(scs.shcsr, mmioRead(scs.shcsr) | scs.shcsr_fault_enables);
-        mmioWrite(scs.fpccr, mmioRead(scs.fpccr) | scs.fpccr_lazy_stack);
+        if (comptime has_fpu) {
+            mmioWrite(scs.fpccr, mmioRead(scs.fpccr) | scs.fpccr_lazy_stack);
+        }
 
         mmioWrite(scs.syst_rvr, reload);
         mmioWrite(scs.syst_cvr, 0);
@@ -278,7 +280,9 @@ pub fn Armv8mPort(comptime cfg: cfg_mod.KernelConfig) type {
                 if (cb(frame, cfsr, mmfar, bfar, shcsr)) {
                     if (comptime is_armv8m_target) {
                         mmioWrite(0xE000_ED28, cfsr);
-                        mmioWrite(scs.fpccr, mmioRead(scs.fpccr) & ~@as(u32, 1));
+                        if (comptime has_fpu) {
+                            mmioWrite(scs.fpccr, mmioRead(scs.fpccr) & ~@as(u32, 1));
+                        }
                         asm volatile (
                             \\dsb sy
                             \\isb
