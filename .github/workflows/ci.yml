@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Brighton Sikarskie
 ---
 name: ra8-ci
 
@@ -5,15 +7,62 @@ on:
   workflow_dispatch:
     inputs:
       emulator_commit:
-        description: "Override tools/ra8_emulator commit SHA (blank = config/submodule)"
+        description: "40-hex bsikar/ra8-emulator commit SHA (overrides ci-config.json / --test-only)"
+        required: false
+        default: ""
+        type: string
+      emulator_zig_hash:
+        description: "Expected Zig 0.17.0 package hash for emulator_commit (--test-only Stage 1+2)"
+        required: false
+        default: ""
+        type: string
+      fw_rpc_commit:
+        description: "Optional 40-hex bsikar/fw-rpc commit SHA for --test-only"
+        required: false
+        default: ""
+        type: string
+      fw_rpc_zig_hash:
+        description: "Expected Zig 0.17.0 package hash for fw_rpc_commit"
+        required: false
+        default: ""
+        type: string
+      target_model_commit:
+        description: "Optional 40-hex bsikar/ra8-target-model commit SHA for --test-only"
+        required: false
+        default: ""
+        type: string
+      target_model_zig_hash:
+        description: "Expected Zig 0.17.0 package hash for target_model_commit"
         required: false
         default: ""
         type: string
       emulator_force_recompile:
-        description: "Force clean ra8_emulator ReleaseFast rebuild and cache refresh"
+        description: "Bypass cached ra8_emulator binary and force a clean recompile"
         required: false
         default: false
         type: boolean
+      force_rebuild_harness:
+        description: "Force clean ra8_eil harness rebuild and Layer-2 cache refresh"
+        required: false
+        default: false
+        type: boolean
+      emu_optimize:
+        description: "Emulator optimize mode for ra8_eil (ReleaseSafe or ReleaseFast)"
+        required: false
+        default: "ReleaseSafe"
+        type: choice
+        options:
+          - ReleaseSafe
+          - ReleaseFast
+      eil_engine:
+        description: "EIL execution engine override on dev (legacy, shadow, lib; default legacy)"
+        required: false
+        default: "legacy"
+        type: choice
+        options:
+          - legacy
+          - shadow
+          - lib
   push:
     branches: [dev, main]
   pull_request:
@@ -28,7 +77,7 @@ permissions:
   actions: read
 
 jobs:
-  gate:
+  plan:
     if: >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -37,21 +86,42 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      run: ${{ steps.check.outputs.run }}
+      run: ${{ steps.plan.outputs.run }}
+      arm_build_dirty: ${{ steps.plan.outputs.arm_build_dirty }}
+      eil_harness_dirty: ${{ steps.plan.outputs.eil_harness_dirty }}
+      run_eil_ek_ra8d2: ${{ steps.plan.outputs.run_eil_ek_ra8d2 }}
+      run_eil_fpb_ra8e1: ${{ steps.plan.outputs.run_eil_fpb_ra8e1 }}
+      run_eil_fpb_ra4t1: ${{ steps.plan.outputs.run_eil_fpb_ra4t1 }}
+      run_eil_ra8p1: ${{ steps.plan.outputs.run_eil_ra8p1 }}
+      run_host_builds: ${{ steps.plan.outputs.run_host_builds }}
+      run_build_examples_pr: ${{ steps.plan.outputs.run_build_examples_pr }}
+      run_test_suites: ${{ steps.plan.outputs.run_test_suites }}
+      host_shards: ${{ steps.plan.outputs.host_shards }}
+      run_emu_cli_canary: ${{ steps.plan.outputs.run_emu_cli_canary }}
+      is_test_only_dispatch: ${{ steps.plan.outputs.is_test_only_dispatch }}
+      emu_optimize: ${{ steps.plan.outputs.emu_optimize }}
+      harness_key: ${{ steps.harness-key.outputs.key }}
     steps:
-      - name: Check whether main already passed for this SHA
-        id: check
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Checkout ra8-ci hoisted plan evaluator
+        uses: actions/checkout@v7
+        with:
+          repository: bsikar/ra8-ci
+          ref: main
+          path: .ra8-ci
+          sparse-checkout: scripts/ci/hoisted_plan.sh
+      - name: Compute hoisted VM-pruning plan
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF}" = "refs/heads/dev" ]; then
-            ref_ep="repos/${GITHUB_REPOSITORY}/git/ref/heads/main"
-            main_sha="$(gh api "${ref_ep}" --jq '.object.sha' 2>/dev/null || true)"
+            main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha' 2>/dev/null || true)"
             if [ "${main_sha}" = "${GITHUB_SHA}" ]; then
-              runs_ep="repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs"
-              q="branch=main&head_sha=${GITHUB_SHA}&status=completed&per_page=10"
-              jq_expr='[.workflow_runs[] | select(.conclusion == "success")] | length'
-              passed="$(gh api "${runs_ep}?${q}" --jq "${jq_expr}" 2>/dev/null || echo 0)"
+              passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&head_sha=${GITHUB_SHA}&status=completed&per_page=10" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length' 2>/dev/null || echo 0)"
               if [ "${passed}" -gt 0 ]; then
                 echo "main passed ci.yml for ${GITHUB_SHA}; skipping dev run."
                 echo "run=false" >> "${GITHUB_OUTPUT}"
@@ -59,12 +129,90 @@ jobs:
               fi
             fi
           fi
-          echo "run=true" >> "${GITHUB_OUTPUT}"
+          changed_file="$(mktemp)"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ -n "${PR_BASE_SHA}" ]; then
+            git diff --name-only "${PR_BASE_SHA}...HEAD" > "${changed_file}"
+          fi
+          /bin/bash -p .ra8-ci/scripts/ci/hoisted_plan.sh emit \
+            --event "${GITHUB_EVENT_NAME}" \
+            --ref "${GITHUB_REF}" \
+            --changed-list "${changed_file}" \
+            --emulator-commit "${{ inputs.emulator_commit }}" \
+            --force-rebuild-harness "${{ inputs.force_rebuild_harness }}" \
+            --emu-optimize "${{ inputs.emu_optimize }}" \
+            --github-output "${GITHUB_OUTPUT}"
+          rm -rf "${changed_file}" .ra8-ci
+      - name: Compute compile-once harness content key
+        id: harness-key
+        run: |
+          key="$(cat tools/eil_harness/build.zig.zon tools/eil_harness/build.zig build.zig.zon 2>/dev/null | sha256sum | awk '{print $1}' | cut -c1-24)"
+          opt="${{ steps.plan.outputs.emu_optimize }}"
+          if [ "${{ steps.plan.outputs.is_test_only_dispatch }}" = "true" ]; then
+            key="testonly-${GITHUB_RUN_ID}-${opt}"
+          else
+            key="v0170-${opt}-${key}"
+          fi
+          echo "key=${key}.zst" >> "${GITHUB_OUTPUT}"
+
+  eil-harness:
+    needs: [plan]
+    if: >-
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.eil_harness_dirty == 'true'
+    runs-on: ra8-ci-linux
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure Zig global cache directory
+        run: echo "ZIG_GLOBAL_CACHE_DIR=${HOME}/.cache/zig" >> "${GITHUB_ENV}"
+      - name: Layer-0 seed and Layer-3 prefetch (eil-harness)
+        run: >-
+          ra8-ci cache prefetch
+          --repo "${GITHUB_REPOSITORY}"
+          --job-family eil-harness
+          --seed-dir "${RA8_CI_CACHE_SEED_DIR:-/opt/ra8/zig-seed-cache}"
+          --cache-dir "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}" || true
+      - name: Stage 1 - Materialize hash-verified --test-only candidates (online)
+        if: needs.plan.outputs.is_test_only_dispatch == 'true' && inputs.emulator_zig_hash != ''
+        run: |
+          ra8-ci deps materialize \
+            --emulator-commit "${{ inputs.emulator_commit }}" \
+            --emulator-zig-hash "${{ inputs.emulator_zig_hash }}" \
+            --fw-rpc-commit "${{ inputs.fw_rpc_commit }}" \
+            --fw-rpc-zig-hash "${{ inputs.fw_rpc_zig_hash }}" \
+            --target-model-commit "${{ inputs.target_model_commit }}" \
+            --target-model-zig-hash "${{ inputs.target_model_zig_hash }}" \
+            --system-dir "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}" \
+            --candidate-dir /tmp/ra8-candidates \
+            --emu-optimize "${{ needs.plan.outputs.emu_optimize }}" \
+            --receipt dep-receipt.json
+      - name: Stage 2 - Offline compile-once ra8_eil (--test-only --fork)
+        if: needs.plan.outputs.is_test_only_dispatch == 'true' && inputs.emulator_zig_hash != ''
+        run: |
+          mapfile -t fork_args < <(python3 -c 'import json; d=json.load(open("dep-receipt.json")); print("\n".join("--fork="+c["fork_path"] for c in d["candidates"]))')
+          zig build --build-file tools/eil_harness/build.zig \
+            --system "${ZIG_GLOBAL_CACHE_DIR:-$HOME/.cache/zig}/p" \
+            "${fork_args[@]}" \
+            "-Demu-optimize=${{ needs.plan.outputs.emu_optimize }}" \
+            -Dcpu=baseline
+          test -z "$(git status --porcelain)"
+      - name: Compile-once ra8_eil (normal cold path)
+        if: needs.plan.outputs.is_test_only_dispatch != 'true' || inputs.emulator_zig_hash == ''
+        run: ra8-ci eil-harness-build
+      - name: Publish ra8_eil.zst to Layer-2 cache
+        run: >-
+          ra8-ci cache artifact-put
+          --repo "${GITHUB_REPOSITORY}"
+          --name ra8_eil
+          --key "${{ needs.plan.outputs.harness_key }}"
+          --file tools/eil_harness/zig-out/bin/ra8_eil
+          --compress || true
 
   regen-drift:
-    needs: [gate]
+    needs: [plan]
     if: >-
-      needs.gate.outputs.run == 'true' &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.is_test_only_dispatch != 'true' &&
       (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
     runs-on: ra8-ci-linux
     timeout-minutes: 30
@@ -81,12 +229,15 @@ jobs:
       - run: ra8-ci regen-drift
 
   host-builds:
-    needs: [gate]
+    needs: [plan]
     if: >-
-      needs.gate.outputs.run == 'true' &&
-      (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_host_builds == 'true' && (
+        github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
+        (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
+      )
     runs-on: ra8-ci-linux
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Configure Zig global cache directory
@@ -99,11 +250,14 @@ jobs:
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
       - run: ra8-ci host-builds
+      - name: Multi-arch RP2350 and RV32IMC portability smoke (RA8FW-1832)
+        run: /bin/bash -p scripts/checks/check_multiarch_ports.sh
 
   build-examples-pr:
-    needs: [gate]
+    needs: [plan]
     if: >-
-      needs.gate.outputs.run == 'true' &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_build_examples_pr == 'true' &&
       (github.ref == 'refs/heads/dev' || github.base_ref == 'dev')
     runs-on: ra8-ci-linux
     timeout-minutes: 45
@@ -121,9 +275,10 @@ jobs:
       - run: ra8-ci build-examples-pr
 
   build-cross:
-    needs: [gate]
+    needs: [plan]
     if: >-
-      needs.gate.outputs.run == 'true' &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.is_test_only_dispatch != 'true' &&
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ra8-ci-linux
     timeout-minutes: 120
@@ -142,9 +297,10 @@ jobs:
         run: /bin/bash -p scripts/ci/run_main_build_cross.sh
 
   test-suites:
-    needs: [gate]
+    needs: [plan]
     if: >-
-      needs.gate.outputs.run == 'true' && (
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_test_suites == 'true' && (
         github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
         (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
       )
@@ -179,9 +335,12 @@ jobs:
         run: zig build host-tests -Dshard=${{ matrix.shard }}/4
 
   eil-ek-ra8d2:
-    needs: [gate]
+    needs: [plan, eil-harness]
     if: >-
-      needs.gate.outputs.run == 'true' && (
+      always() &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_eil_ek_ra8d2 == 'true' &&
+      (needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped') && (
         github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
         (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
       )
@@ -217,13 +376,41 @@ jobs:
           key: ra8-fw-zig-v1-${{ runner.os }}-${{ hashFiles('build.zig', '**/build.zig.zon') }}
           restore-keys: |
             ra8-fw-zig-v1-${{ runner.os }}-
+      - name: Pull prebuilt ra8_eil.zst from Layer-2 cache
+        if: needs.eil-harness.result == 'success'
+        run: >-
+          ra8-ci cache artifact-get --repo "${GITHUB_REPOSITORY}" --name ra8_eil
+          --key "${{ needs.plan.outputs.harness_key }}"
+          --out tools/eil_harness/zig-out/bin/ra8_eil --decompress --executable || true
       - name: Run affected or full EIL (ek-ra8d2)
         if: github.event_name == 'pull_request'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: /bin/bash -p scripts/ci/run_affected_gate.sh eil-ek-ra8d2 "$PR_BASE_SHA"
-      - if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
-        run: ra8-ci eil-ek-ra8d2
+      - name: Run EIL (ek-ra8d2) on dev (Phase 1 engine selector, default legacy)
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
+        env:
+          RA8_EIL_ENGINE: ${{ inputs.eil_engine || 'legacy' }}
+          RUN_ID: ${{ github.run_id }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          if [ "${RA8_EIL_ENGINE}" = "legacy" ]; then
+            ra8-ci eil-ek-ra8d2
+          else
+            zig build --build-file tools/ra8_verify/build.zig run -- manifest export-json --out zig-out/verify/manifest.json
+            if [ ! -x tools/eil_harness/zig-out/bin/ra8_eil ]; then
+              zig build --build-file tools/eil_harness/build.zig
+            fi
+            /bin/bash -p scripts/emu/run_eil_engine.sh \
+              --engine "${RA8_EIL_ENGINE}" \
+              --board ek-ra8d2 \
+              --manifest zig-out/verify/manifest.json \
+              --ra8-eil tools/eil_harness/zig-out/bin/ra8_eil \
+              --artifacts zig-out/eil-artifacts/ek-ra8d2 \
+              --run-id "${RUN_ID}" \
+              --sha "${COMMIT_SHA}" \
+              --non-blocking
+          fi
       - name: Build ek-ra8d2 EIL+HIL union, run EIL, and publish HIL ELFs
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: /bin/bash -p scripts/ci/run_main_eil_ek_ra8d2.sh
@@ -232,9 +419,12 @@ jobs:
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
   eil-fpb-ra8e1:
-    needs: [gate]
+    needs: [plan, eil-harness]
     if: >-
-      needs.gate.outputs.run == 'true' && (
+      always() &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_eil_fpb_ra8e1 == 'true' &&
+      (needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped') && (
         github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
         (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
       )
@@ -289,9 +479,12 @@ jobs:
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
   eil-fpb-ra4t1:
-    needs: [gate]
+    needs: [plan, eil-harness]
     if: >-
-      needs.gate.outputs.run == 'true' && (
+      always() &&
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_eil_fpb_ra4t1 == 'true' &&
+      (needs.eil-harness.result == 'success' || needs.eil-harness.result == 'skipped') && (
         github.ref == 'refs/heads/dev' || github.base_ref == 'dev' ||
         (github.ref == 'refs/heads/main' && github.event_name != 'pull_request')
       )
@@ -345,11 +538,22 @@ jobs:
         if: always() && github.event_name == 'workflow_dispatch'
         run: /bin/bash -p scripts/emu/resolve_emulator.sh --clear-override
 
+  emu-cli-canary:
+    needs: [plan]
+    if: >-
+      needs.plan.outputs.run == 'true' &&
+      needs.plan.outputs.run_emu_cli_canary == 'true'
+    runs-on: ra8-ci-linux
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: ra8-ci emu-cli-canary
+
   hil-ek-ra8d2:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [eil-ek-ra8d2]
     runs-on: [self-hosted, ra8-ci-hil]
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - name: Fetch target HIL ELF(s) from lab artifact store

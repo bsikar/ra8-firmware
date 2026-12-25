@@ -99,6 +99,16 @@ _RA8_SILICON_RE = re.compile(
 # do not churn the baseline while any new file/rule/token fails immediately.
 KNOWN_BASELINE_FINDINGS: dict[tuple[str, str, str], str] = {
     (
+        "libs/codecs/fw_webp/build.zig.zon",
+        "zon-ra8-dep",
+        "fw_arch_armv8m -> ../../core/fw_arch_armv8m",
+    ): "fw_webp promoted from apps/shared_libs/ in R1 links fw_arch_armv8m for Helium/host bench",
+    (
+        "libs/codecs/fw_webp/build.zig",
+        "build-ra8-dep",
+        "fw_arch_armv8m",
+    ): "fw_webp promoted from apps/shared_libs/ in R1 links fw_arch_armv8m in build graph",
+    (
         "libs/core/fw_core/build.zig.zon",
         "zon-ra8-dep",
         "fw_arch_armv8m -> ../fw_arch_armv8m",
@@ -230,16 +240,34 @@ def _production_lines(text: str) -> list[tuple[int, str]]:
         out.append((idx, line))
     return out
 
+DOMAIN_DIRS: tuple[str, ...] = (
+    "core",
+    "os",
+    "drivers",
+    "boards",
+    "hal",
+    "codecs",
+    "net",
+    "security",
+)
+
+
 def discover_portable_packages(repo_root: Path) -> tuple[list[Path], list[Path]]:
-    """Return `(portable_libs, non_renesas_boards)` under `libs/`."""
+    """Return `(portable_libs, non_renesas_boards)` under `libs/` (8-domain or flat)."""
     libs_dir = repo_root / "libs"
     if not libs_dir.is_dir():
         return ([], [])
-    portable: list[Path] = []
-    boards: list[Path] = []
+    candidates: list[Path] = []
     for entry in sorted(libs_dir.iterdir()):
         if not entry.is_dir():
             continue
+        if entry.name in DOMAIN_DIRS and not (entry / "build.zig").exists():
+            candidates.extend(sorted(sub for sub in entry.iterdir() if sub.is_dir()))
+        else:
+            candidates.append(entry)
+    portable: list[Path] = []
+    boards: list[Path] = []
+    for entry in candidates:
         name = entry.name
         if name.startswith(("fw_board_", "board_")):
             boards.append(entry)
