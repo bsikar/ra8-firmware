@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "package": "fw_os_sync",
+  "test_entry": "src/root.zig",
+  "required_tests": [
+    "SyncQueue coalesces 50 offline page turns into 1 KOSync delta",
+    "SyncQueue ring eviction protects unsynced user notes and highlights",
+    "SyncQueue exponential retry backoff and CRC-32 persistence round-trip",
+    "conflict LamportClock enforces monotonic causality and deterministic tie-break",
+    "conflict flags ambiguous cross-device reading jumps for modal and resolves small advances",
+    "conflict mergeAnnotations never silently drops unique highlights or notes",
+    "SyncScheduler defers bulk OPDS below 20% battery and on warm/hot thermals",
+    "SyncScheduler skips background bursts during DSD512 playback and batches on Wi-Fi wake",
+    "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -> conflict modal"
+  ]
+}
