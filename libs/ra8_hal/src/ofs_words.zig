@@ -16,9 +16,8 @@
 //! Every word defaults to `0xFFFFFFFF`, the erased-MRAM / permissive value
 //! (IWDT and LVD0 disabled, full flash and TrustZone access, no OTP
 //! anti-rollback). Safe for bring-up, not for production; per-app override (RA8FW-845
-//! step 2) is live: the app's CMake passes `-Dofs1=` / `-Dofs1_sec=` on the
-//! ra8_hal build, mirroring the BSP_CFG_OPTION_SETTING_OFS1(_SEC) define its
-//! C build used, and the two words take that value. The override must ride
+//! step 2) is live: the build graph passes `-Dofs1=` / `-Dofs1_sec=` on the
+//! ra8_hal build and the two words take that value. The override must ride
 //! the per-app variant key so two apps never share one archive.
 //!
 //! Section layout is fixed by `libs/ra8_board_ek_ra8d2/ld/linker_script.ld`

@@ -1,26 +1,31 @@
 {
   "test_roots": [
-    "zig/tests/report_test.zig"
+    "tests/report_test.zig",
+    "tests/cli_test.zig",
+    "tests/abi_test.zig"
   ],
   "covered_sources": [
-    "zig/src/api.zig",
-    "zig/src/main.zig",
-    "zig/src/provider.zig",
-    "zig/tests/report_test.zig"
+    "src/api.zig",
+    "src/firmware_report_cli.zig",
+    "src/main.zig",
+    "src/provider.zig",
+    "tests/abi_test.zig",
+    "tests/cli_test.zig",
+    "tests/report_test.zig"
   ],
   "standalone_source_args": {
-    "zig/src/main.zig": [
+    "src/main.zig": [
       "-fno-emit-bin",
       "--dep",
       "api",
-      "-Mroot=zig/src/main.zig",
-      "-Mapi=zig/src/api.zig"
+      "-Mroot=src/main.zig",
+      "-Mapi=src/api.zig"
     ],
-    "zig/tests/report_test.zig": [
+    "tests/report_test.zig": [
       "--dep",
       "api",
-      "-Mroot=zig/tests/report_test.zig",
-      "-Mapi=zig/src/api.zig"
+      "-Mroot=tests/report_test.zig",
+      "-Mapi=src/api.zig"
     ]
   },
   "minimum_tests": 10

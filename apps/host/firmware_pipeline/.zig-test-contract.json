@@ -1,12 +1,22 @@
 {
   "test_roots": [
-    "tests/native.zig"
+    "tests/native.zig",
+    "tests/cli_test.zig",
+    "tests/io_test.zig",
+    "tests/abi_test.zig"
   ],
   "covered_sources": [
     "src/abi_types.zig",
     "src/adapter.zig",
+    "src/c_support_root.zig",
+    "src/firmware_pipeline_cli.zig",
+    "src/firmware_pipeline_io.zig",
+    "src/io_types.zig",
     "src/main.zig",
     "src/provider.zig",
+    "tests/abi_test.zig",
+    "tests/cli_test.zig",
+    "tests/io_test.zig",
     "tests/native.zig"
   ],
   "standalone_source_args": {
@@ -20,10 +30,10 @@
       "--dep",
       "abi_types",
       "--dep",
-      "io_types",
+      "io",
       "-Mroot=src/main.zig",
       "-Mabi_types=src/abi_types.zig",
-      "-Mio_types=../src/io_types.zig",
+      "-Mio=src/firmware_pipeline_io.zig",
       "-fno-emit-bin"
     ]
   },

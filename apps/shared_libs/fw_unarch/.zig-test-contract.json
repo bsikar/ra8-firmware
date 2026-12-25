@@ -6,14 +6,11 @@
   ],
   "covered_sources": [
     "src/unarch_gzip.zig",
-    "src/unarch_gzip_teststub.zig",
     "src/unarch_io.zig",
     "src/unarch_tar.zig",
     "src/unarch_tar_fields.zig",
-    "src/unarch_tar_teststub.zig",
     "src/unarch_xz.zig",
-    "src/unarch_xz_pool.zig",
-    "src/unarch_xz_teststub.zig"
+    "src/unarch_xz_pool.zig"
   ],
   "minimum_tests": 28
 }

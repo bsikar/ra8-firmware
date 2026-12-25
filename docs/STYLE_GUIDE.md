@@ -96,7 +96,7 @@ before any `# SHEBANG-SECURITY: ...` rationale on pinned shell entrypoints).
 | Identifier kind | Convention | Example |
 |---|---|---|
 | Types / structs / enums | `PascalCase` | `SpiBus`, `Config` |
-| Functions / methods | `camelCase` (idiomatic Zig) or `snake_case` (ABI exports) | `initOutput`, `ra8_gpio_output_init` |
+| Functions / methods | `camelCase` for pure-Zig APIs; `snake_case` only for C ABI `export fn` boundaries | `initOutput`, `ra8_gpio_output_init` |
 | Constants / locals | `snake_case` | `default_timeout_ms` |
 | Linker symbols | `g_ra8_ls_<name>` | `g_ra8_ls_stack_top` |
 | Private helpers / types | Omit `pub` | `fn validateFreq(...)` |

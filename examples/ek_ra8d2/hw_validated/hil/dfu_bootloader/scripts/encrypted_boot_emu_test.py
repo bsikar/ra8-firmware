@@ -660,13 +660,13 @@ def main(argv: list[str] | None = None) -> int:
         "--build-dir",
         type=Path,
         default=None,
-        help="optional persistent CMake build dir when auto-building dev-key dfu_bootloader",
+        help="optional persistent build dir when auto-building dev-key dfu_bootloader",
     )
     ap.add_argument(
         "--build-type",
         default="RelWithDebInfo",
         choices=("RelWithDebInfo", "Release"),
-        help="CMake build type when auto-building dev-key dfu_bootloader",
+        help="build type when auto-building dev-key dfu_bootloader",
     )
     ap.add_argument("--emu", default=None, help="optional ra8_emulator binary path")
     ap.add_argument("--key", type=Path, default=None, help="optional RoT private PEM key")

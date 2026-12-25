@@ -9,8 +9,7 @@
 //! page's image boxes through the engine's loader (cover-wrapper SVG hrefs are
 //! unwrapped first; shape SVGs and rasters go through the SVG / imgdec seam).
 //! The public ABI (reflow_render_page, reflow_render_page_at,
-//! reflow_set_glyph_atlas and the priv_reflow_render_* helpers) keeps its C
-//! shape so the CMake suite and the C callers link unchanged.
+//! reflow_set_glyph_atlas and helpers) exposes a stable `callconv(.c)` surface.
 
 const std = @import("std");
 const abi = @import("reflow_parse.zig");

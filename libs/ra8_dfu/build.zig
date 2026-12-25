@@ -5,16 +5,14 @@
 //!
 //! Every seam of this library is Zig: the polled USB-DFU host driver,
 //! the pure boot logic the bootloader runs at reset, and
-//! the MRAM slot programmer. The USBX device class glue is its own archive,
-//! `libs/ra8_dfu_device`, so linking it stays the opt-in to USBX.
+//! the MRAM slot programmer. The USB device class glue is its own archive,
+//! `libs/ra8_dfu_device`, so linking it stays opt-in.
 //!
 //! The slot programmer is the one unit with a placement requirement: its
 //! exports are in `.sram_text` so the program loop does not execute from the
 //! array it is writing. See src/program.zig.
 //!
-//! The root of trust moved out to `libs/ra8_rot`: it is its own
-//! archive, and an archive is only linkable where cmake can find a
-//! `build.zig` under `libs/<name>`.
+//! The root of trust lives in its own package at `libs/ra8_rot`.
 //!
 //! Each unit is its own module so the tests can import the same module
 //! objects the archive does. That is what lets the tests drive the DFU

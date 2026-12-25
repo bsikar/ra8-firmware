@@ -4,7 +4,7 @@
 """Emit one runtime Wi-Fi provisioning packet to a non-terminal stdout.
 
 The packet is consumed by the bench-only firmware provisioner after flashing;
-credentials never enter CMake, compiler arguments, build metadata, or firmware
+credentials never enter build scripts, compiler arguments, build metadata, or firmware
 artifacts. Values come from explicitly exported variables, the gitignored
 0600 ``coprocessor/esp32c6/wifi.env`` file.
 """

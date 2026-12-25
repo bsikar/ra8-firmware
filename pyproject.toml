@@ -1,7 +1,7 @@
 # Python dependency metadata and the Ruff configuration for first-party Python.
 #
 # This repository is not a distributable Python package. Its Python code is a
-# set of host tools, CI checks, infrastructure drivers, and bench helpers. uv
+# set of host tools, CI checks, asset generators, and bench helpers. uv
 # gives those consumers one project file and one transitive lock instead of
 # several independently resolved requirements files.
 
@@ -34,7 +34,7 @@ default-groups = ["dev"]
 
 # Ruff configuration for first-party Python (every tracked *.py in the tree).
 #
-# Lint + format are gated in CI via scripts/checks/check_ruff.py, which fails on
+# Lint + format are gated in CI via `ruff check` / `ruff format --check`, which fail on
 # ANY finding. There is no baseline and no grandfathering; the tree must be
 # clean. An earlier gate bug was a SCOPE defect, not a suppression one: the gate
 # hardcoded its target list and so never saw seven first-party files, while
@@ -50,14 +50,14 @@ default-groups = ["dev"]
 line-length = 100
 target-version = "py311"
 # Vendored trees, plus the build output ruff would otherwise descend into on an
-# ad-hoc `ruff check .`. The gated path never relies on these: check_ruff.py
-# derives its file list from scripts/checks/lint_targets.py, whose
+# ad-hoc `ruff check .`. The gated path derives its file list from
+# scripts/checks/lint_targets.py, whose
 # is_build_output() is the single definition of "this is build output" shared
 # with the other checkers and with .gitignore.
 #
 # Note what is NOT here: a bare `build`. Ruff matches a slashless pattern
 # against every path COMPONENT, so `build` excluded any directory of that name
-# at any depth -- and because check_ruff.py passes --force-exclude, ruff drops
+# at any depth -- and with --force-exclude, ruff drops
 # such a file even when it is named explicitly on the command line. A
 # first-party `scripts/build/foo.py` -- PATHREF-OK: since renamed -- would have
 # been handed to ruff by the gate
@@ -108,10 +108,7 @@ select = [
   #
   # These files implement every CI gate in the repo, so the ones worth having
   # are the ones a green run does not distinguish from a real pass -- the
-  # FATAL-on-empty-scan guards in check_file_size /
-  # check_lint_coverage / lint_targets, and, in the other direction,
-  # stack_usage_check exiting 0 both when it finds no .su files and when they
-  # parse to zero functions.
+  # FATAL-on-empty-scan guards in check_file_size / lint_targets.
   "D",
   # --- added: type annotations ---------------------------------------------
   # Type annotations. Measured 431 at selection time (ANN001 265, ANN201 106,
@@ -206,10 +203,8 @@ ignore = [
 #
 # The count is not the argument, though; three things decided it.
 #
-# 1. It is the convention the tree ALREADY uses. 17 files write Google-style
-#    `Args:` / `Returns:` sections; exactly one (gray4_kernel.py) uses Sphinx
-#    `:param:` field lists, and none uses numpy's `Parameters` blocks. Picking
-#    google ratifies the majority instead of relabelling it.
+# 1. It is the convention the tree ALREADY uses: Google-style `Args:` /
+#    `Returns:` sections rather than numpy `Parameters` blocks.
 #
 # 2. numpy is actively wrong here. It enables D406/D407, which demand a
 #    dashed underline under every section name -- 58 findings apiece, and
@@ -299,9 +294,7 @@ max-complexity = 15
 #   T20 (584) flake8-print, 89 files. Re-checked against the specific worry
 #             that LIBRARY code is printing where it should return or log:
 #             every first-party .py that contains a top-level `print(` is
-#             either an executable script or carries a `__main__` guard, and
-#             the one genuinely importable module (gray4_kernel.py) contains
-#             no print at all.
+#             either an executable script or carries a `__main__` guard.
 #             There is no library-printing defect here to catch, so the
 #             remedy would be 87 per-file-ignores describing the tree as it
 #             already is. Printing IS the output mechanism of a CLI tool.
@@ -319,26 +312,10 @@ max-complexity = 15
 #             import into an `if TYPE_CHECKING:` block buys no startup cost
 #             back (collections.abc is already loaded by the interpreter) and
 #             costs a conditional block in 13 files. Zero defect value.
-#   ERA   (9) commented-out code. Re-verified line by line: ALL NINE remain
-#             false positives on prose -- a documented `pyftsubset` invocation
-#             in font_to_c.py, a sample of mcdc.txt's column format, a
-#             deliberately-empty exemption tuple template in
-#             stack_usage_check.py, and a comment in check_line_citations.py
-#             that happens to parse as a call. A rule whose entire measured
-#             yield is false positives buys nothing and costs nine
-#             suppressions on correct code.
-#   INP   (3) implicit-namespace-package, down from 5. INP001 fires on a .py
-#             that is neither an executable script nor a package member --
-#             verified empirically: adding a shebang silences it. Two of the
-#             original five were therefore a REAL defect, CLI entry points
-#             with `__main__` guards and no shebang (rot_keystore.py, which
-#             rot_provision.sh documents as a direct command line, and
-#             rot_patch_pubkey.py); both now have one and the executable bit
-#             that EXE001 requires. The remaining one is a genuine importable
-#             library module (gray4_kernel), and
-#             for those the only remedy is __init__.py, converting a flat CLI
-#             tree into a package. That is a structural change this repo does
-#             not want.
+#   ERA       commented-out code. Re-verified across the tree: false positives
+#             on prose and documented CLI examples in docstrings/comments.
+#   INP       implicit-namespace-package. Scripts live in flat CLI directories
+#             without converting them into installable Python packages.
 #   Q, COM    quote and comma style -- owned by `ruff format`.
 # ---------------------------------------------------------------------------
 

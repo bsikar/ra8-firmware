@@ -456,7 +456,7 @@ def main() -> int:
         "--build-dir",
         type=Path,
         default=None,
-        help="optional CMake build dir when auto-building dev-key dfu_bootloader",
+        help="optional build dir when auto-building dev-key dfu_bootloader",
     )
     ap.add_argument(
         "--build-type",

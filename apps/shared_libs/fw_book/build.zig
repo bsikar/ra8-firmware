@@ -5,8 +5,7 @@
 //! RA8FW-1248, RA8FW-1249, RA8FW-1250):
 //! src/book_root.zig aggregates the ported TUs (book_stream_wire.zig, then
 //! book_chunked.zig) so their C ABI exports land in the installed static
-//! library. CMake consumes it through those symbol names; the remaining
-//! book C TUs call them unchanged.
+//! library for host tests and firmware images.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

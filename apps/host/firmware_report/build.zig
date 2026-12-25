@@ -27,7 +27,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(c_lib);
 
     const api_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/api.zig"),
+        .root_source_file = b.path("src/api.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -43,7 +43,7 @@ pub fn build(b: *std.Build) void {
     b.step("library", "Build and install the pure Zig firmware_report_provider archive").dependOn(&install_provider.step);
 
     const exe_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/main.zig"),
+        .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -104,7 +104,7 @@ pub fn build(b: *std.Build) void {
 
     {
         const zig_test_mod = b.createModule(.{
-            .root_source_file = b.path("zig/tests/report_test.zig"),
+            .root_source_file = b.path("tests/report_test.zig"),
             .target = target,
             .optimize = optimize,
         });

@@ -12,11 +12,8 @@
 //! bottom-margin crossing). Block tokens flush the line, add a paragraph gap
 //! and (for headings) bump the active font size. No heap, no recursion.
 //!
-//! The cross-TU entry points keep C linkage (@export callconv(.c)) so the
-//! remaining C layout siblings (driver, image) and render TUs link
-//! against them exactly as before. The four `stbtt_*` calls stay extern:
-//! the vendored stb_truetype implementation TU remains C and is linked by
-//! CMake.
+//! Cross-TU entry points keep `callconv(.c)` exports for ABI compatibility
+//! with sibling layout/render units and pure-Zig `fw_ttf` bindings.
 //!
 
 const std = @import("std");

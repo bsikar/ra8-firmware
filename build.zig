@@ -20,7 +20,7 @@
 //!   mod-touch-led-m33     Build the touch-to-LED demo module for CPU1 as arm/mod_touch_led_m33.elf
 //!   rtos-module-check     Build the Zig-to-C module probes for both cores and check relocations
 //!   shapes                Hold the committed app-shape ledger to ra8_add_app() declarations
-//!   parity                Print the slice manifest the CMake parity check reads
+//!   parity                Print the cross-build app manifest
 //!
 //! The `arm` step cross-builds every app in zig_build/app_table.zig
 //! (plus app_table_tail.zig and app_table_m85_mod.zig): RA8D2 and RA8P1
@@ -78,14 +78,13 @@ pub fn build(b: *std.Build) void {
     const target = thumb_freestanding_target(b, b.standardTargetOptions(.{}));
     const optimize = b.standardOptimizeOption(.{});
 
-    // CMAKE_BUILD_TYPE, by its CMake name. Debug by default so every existing
-    // invocation builds exactly what it did before build types existed; an unrecognised name
-    // is refused rather than silently built as Debug, which is the whole
-    // failure this option exists to end.
+    // Build configuration name (Debug, Release, RelWithDebInfo). Debug by
+    // default; an unrecognised name is refused rather than silently built as
+    // Debug.
     const build_type_name = b.option(
         []const u8,
         "build-type",
-        b.fmt("CMAKE_BUILD_TYPE to build at: {s} (default Debug)", .{build_type.names(b.allocator)}),
+        b.fmt("Build configuration: {s} (default Debug)", .{build_type.names(b.allocator)}),
     ) orelse "Debug";
     const selected = build_type.parse(build_type_name) orelse std.debug.panic(
         "ra8: -Dbuild-type={s} is not a configuration this graph declares; it knows {s}",
@@ -256,7 +255,7 @@ pub fn build(b: *std.Build) void {
     const gen_tool_step = b.step("gen-tool", gen_tools.tool_step_description);
     const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
     gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
-    const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all CMakeLists apps under zig-out/app_zon/") orelse false;
+    const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all registered apps under zig-out/app_zon/") orelse false;
     const checks_step = b.step("checks", build_checks.step_description);
     build_checks.add(b, checks_step, zig_test_step, target, optimize);
     const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
@@ -267,13 +266,10 @@ pub fn build(b: *std.Build) void {
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
-    const parity_step = b.step("parity", "Print the slice manifest the CMake parity check reads");
+    const parity_step = b.step("parity", "Print the cross-build app manifest");
 
     // One manifest row per cross-built app: app, linker script, and the count
-    // of translation units its ELF compiles. The TU count is the number the
-    // parity check compares against a real CMake configure of the same app,
-    // and it is what makes a second app worth having here -- two apps with
-    // different counts prove the source rules are rules.
+    // of translation units its ELF compiles.
     for (all_apps) |app| {
         const print_app = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
         print_app.addArg(app.name);
@@ -296,8 +292,8 @@ pub fn build(b: *std.Build) void {
         }
 
         // A two-project TrustZone app gets a row for its Non-Secure image: the
-        // script it links with (the app's override, else the board template
-        // CMake configures) and the units it compiles. Without it the manifest
+        // script it links with (the app's override, else the configured board
+        // template) and the units it compiles. Without it the manifest
         // describes one of the app's two images and nothing says so.
         if (app.ns) |image| {
             const print_ns = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
@@ -318,9 +314,9 @@ pub fn build(b: *std.Build) void {
 
 // ARM cross-build slice
 // Example apps cross-built for RA8D2 and RA8P1 (Cortex-M85, plus dual-core
-// CPU1 Cortex-M33 and TrustZone NS images) with no CMake in the loop. Each row
-// in `cross_apps` produces the .elf / .hex / .bin artifacts matching its CMake
-// `ra8_add_app()` rule using the board linker scripts and selected build type.
+// CPU1 Cortex-M33 and TrustZone NS images) directly through `zig build`. Each
+// row in `cross_apps` produces .elf / .hex / .bin artifacts using the board
+// linker scripts and selected build type.
 //
 // An app that also links a MIGRATED Zig library on ARM (such as power_profiler,
 // which names fw_power_profile in LIBS) hits the AEABI unwind edge case:
@@ -330,7 +326,6 @@ pub fn build(b: *std.Build) void {
 // `zig_libraries` hook on CrossApp wires migrated Zig archives into the apps
 // that request them.
 //
-// Nothing in CMake is changed or deleted; CMake stays authoritative.
 
 /// The apps this slice cross-builds. The table itself lives beside the
 /// source-set rules it exercises, in cross_sources.zig, because that is what
@@ -354,7 +349,7 @@ pub const armWarningFlags = arm_flags.warningFlags;
 
 /// The global flag sets at the configuration THIS invocation selected, and the
 /// one piece of build-wide state in this file. A configuration is a single
-/// choice for the whole graph the way CMAKE_BUILD_TYPE is for a configure, and
+/// choice for the whole graph (Debug, Release, RelWithDebInfo), and
 /// threading it through ten signatures would say the same thing ten times.
 /// Assembled once at the top of build() from `-Dbuild-type=`, before anything
 /// below is called, so the `arm` step, both second images and every

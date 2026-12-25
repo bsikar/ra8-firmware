@@ -23,7 +23,6 @@
     "src/fw_webp.zig",
     "src/ra8_webp_arena.zig",
     "src/fw_webp_imgdec.zig",
-    "src/scratch_mirror.zig",
     "src/webp_fixture.zig",
     "src/webp.zig"
   ],

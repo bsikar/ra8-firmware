@@ -6,9 +6,9 @@
 # scripts/lib/parallelism.sh -- the ONE canonical bounded-parallelism source.
 #
 # SOURCED, NEVER EXECUTED. Every parallel invocation in a CI gate body, a
-# builder, a check or an emulator driver (cmake --build -j, ninja -j, ctest -j,
-# xargs -P, cppcheck -j, clang-tidy fan-out) MUST take its width from
-# ra8_max_jobs -- never from a raw `nproc` / `sysctl -n hw.ncpu`.
+# builder, a check or an emulator driver (zig build -j, xargs -P, parallel test
+# runners) MUST take its width from ra8_max_jobs -- never from a raw `nproc` /
+# `sysctl -n hw.ncpu`.
 #
 # Why: a raw `nproc` lets ONE gate grab every core. When several gate
 # jobs share one box -- the self-hosted dev box runs many runners at once, and

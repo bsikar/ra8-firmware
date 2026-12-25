@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! GENERATED from `tools/vela/generated/ra8_npu_model_conv_int8_vela.zig` and
-//! `tools/vela/generated/conv_int8_vela_golden.zig` for standalone CMake and
+//! `tools/vela/generated/conv_int8_vela_golden.zig` for standalone and
 //! `zig build arm` compilation of `npu_mve_e2e`.
 
 pub const model_bytes = [520]u8{

@@ -3,18 +3,12 @@
     "tests/longstrip_abi_test.zig"
   ],
   "covered_sources": [
+    "src/compositor.zig",
+    "src/longstrip.zig",
     "src/longstrip_exports.zig",
-    "src/longstrip_api.zig",
+    "src/longstrip_types.zig",
     "tests/abi_stubs.zig",
     "tests/longstrip_abi_test.zig"
   ],
-  "standalone_source_args": {
-    "src/longstrip_exports.zig": [
-      "--dep",
-      "longstrip_h",
-      "-Mroot=src/longstrip_exports.zig",
-      "-Mlongstrip_h=src/longstrip_api.zig"
-    ]
-  },
   "minimum_tests": 12
 }

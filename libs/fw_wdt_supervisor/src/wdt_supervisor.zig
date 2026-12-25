@@ -1,20 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Exported entry points for `fw_wdt_supervisor`, the singleton module state, and the
-//! ThreadX seam.
+//! Exported entry points for `fw_wdt_supervisor`, the singleton module state,
+//! and the RTOS kernel seam.
 //!
-//! The kernel seam is the only part that varies by target. The deleted C kept a
-//! private header full of `static inline` ThreadX stand-ins for the host unit
-//! build (`RA8_OFF_TARGET`) and pulled the real `tx_api.h` on silicon; this file
-//! carries both halves behind the `off-target` build option, which defaults from
-//! the target so CMake passes nothing.
+//! The kernel seam is the only part that varies by target: this file carries
+//! both host stand-ins and freestanding RTOS bindings behind the `off-target`
+//! build option, which defaults from the target.
 
 const std = @import("std");
 const core = @import("internal/root.zig");
 const build_config = @import("build_config");
 
-/// True on the host unit build, where ThreadX is not linked.
+/// True on the host unit build, where the freestanding RTOS is not linked.
 const off_target = build_config.off_target;
 
 /// `ra8_err_t` values this module returns. The enum is 16-bit in `ra8_err.h`.

@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const abi_types_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/abi_types.zig"),
+        .root_source_file = b.path("src/abi_types.zig"),
         .target = target,
         .optimize = optimize,
         .pic = true,
@@ -69,7 +69,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(c_lib);
 
     const adapter_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/adapter.zig"),
+        .root_source_file = b.path("src/adapter.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -85,7 +85,7 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(zig_lib);
 
     const zig_main_mod = b.createModule(.{
-        .root_source_file = b.path("zig/src/main.zig"),
+        .root_source_file = b.path("src/main.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -186,7 +186,7 @@ pub fn build(b: *std.Build) void {
 
     {
         const zig_test_mod = b.createModule(.{
-            .root_source_file = b.path("zig/tests/native.zig"),
+            .root_source_file = b.path("tests/native.zig"),
             .target = target,
             .optimize = optimize,
             .link_libc = true,

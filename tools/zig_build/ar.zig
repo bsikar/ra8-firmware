@@ -6,7 +6,7 @@
 //!
 //! The host Zig roots link Rust archives that a separate `cargo` invocation
 //! produced (`tests/rust_abi_fixture`, `tests/abi_chain_fixture`,
-//! `apps/host/firmware_pipeline/zig`). `cargo` with no `--target` builds for
+//! `apps/host/firmware_pipeline`). `cargo` with no `--target` builds for
 //! the machine it runs on, so the archive and the Zig target agree only as
 //! long as nobody pins a target and nobody reuses a target directory a
 //! different host filled in. When they disagree the link fails deep inside the

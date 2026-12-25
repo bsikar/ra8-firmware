@@ -10,7 +10,7 @@
         "build.zig",
         "build.zig.zon",
         "src",
+        ".zig-test-contract.json",
         "tests",
-        "zig",
     },
 }

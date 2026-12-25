@@ -119,7 +119,7 @@ g_ra8_ls_stack_top = ORIGIN(SRAM) + LENGTH(SRAM);
  * and J-Link without risky OTP/MACI write experiments.
  *
  * Every entry is PROVIDE()-d so it can be overridden with
- * `--defsym=OFS0_ADDR=0x...` from the cmake toolchain file or the
+ * `--defsym=OFS0_ADDR=0x...` from the Zig build graph or the
  * top-level build. If you need to change the MRAM base, override all
  * of these in lock-step.
  */

@@ -3,11 +3,9 @@
 //!
 //! Build graph for the Zig implementation of `ra8_tz_secure_boot`.
 //!
-//! The library CMake links, plus the tests. The membrane
-//! (`src/tz_secure_boot.zig`) is the archive's root: it owns every
-//! symbol `inc/` declares, so the four C translation units are gone and both
-//! the host suite and the ARM cross build consume this archive behind the
-//! unchanged C headers.
+//! Static archive and host tests for `ra8_tz_secure_boot`. The root
+//! (`src/tz_secure_boot.zig`) provides the TrustZone secure-boot API consumed
+//! by both host tests and ARM cross builds.
 //!
 //! One build option, `enable-root-of-trust`, carries the C's
 //! `RA8_ENABLE_ROOT_OF_TRUST` switch: whether the NS image must authenticate

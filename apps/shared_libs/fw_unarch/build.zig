@@ -1,10 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for the Zig implementation of the `unarch` read seam
-//! (RA8FW-1196) and tar walker (RA8FW-1197). CMake consumes the installed
-//! static libraries through the unchanged headers in inc/. Template:
-//! apps/shared_libs/fw_compress/build.zig.
+//! Build graph for `fw_unarch`: read seam, tar walker, gzip decoder, and
+//! XZ container decoder.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -53,9 +51,7 @@ pub fn build(b: *std.Build) void {
     io.root_module.pic = true;
     b.installArtifact(io);
 
-    // The tar walker over that seam, behind the unchanged unarch_tar.h ABI.
-    // Still links the production budget seam from fw_core at the app level;
-    // the package test links src/unarch_tar_teststub.zig instead.
+    // The tar walker over that seam; uses fw_core directly.
     const tar_module = b.createModule(.{
         .root_source_file = b.path("src/unarch_tar.zig"),
         .target = target,
@@ -72,11 +68,8 @@ pub fn build(b: *std.Build) void {
     tar.root_module.pic = true;
     b.installArtifact(tar);
 
-    // The gzip member decoder over that seam, behind the unchanged
-    // unarch_gzip.h ABI. Still links the production budget seam from
-    // fw_core at the app level; the package test links
-    // src/unarch_gzip_teststub.zig for that seam and compress's miniz_host
-    // artifact for the tinfl one.
+    // The gzip member decoder over that seam; uses fw_core directly and
+    // compress's miniz_host artifact for host tests.
     const gzip_module = b.createModule(.{
         .root_source_file = b.path("src/unarch_gzip.zig"),
         .target = target,
@@ -124,11 +117,8 @@ pub fn build(b: *std.Build) void {
 
     const run_gzip_test = b.addRunArtifact(gzip_test);
 
-    // The xz container decoder over that seam, behind the unchanged
-    // unarch_xz.h ABI. Still links the production budget seam from
-    // fw_core at the app level; the package test links
-    // src/unarch_xz_teststub.zig for that seam and builds the real
-    // vendored xz-embedded (decode-only) plus the real pool.
+    // The xz container decoder over that seam; uses fw_core, fw_xz, and
+    // the zero-heap allocation pool.
     const fw_xz_mod = b.dependency("fw_xz", .{
         .target = target,
         .optimize = optimize,

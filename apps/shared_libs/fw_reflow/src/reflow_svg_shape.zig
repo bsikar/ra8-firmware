@@ -10,8 +10,8 @@
 //! the fw_gfx fast path; rotated / sheared shapes are mapped through the
 //! affine and scanline-filled. No DOM, no heap. The scan core comes from
 //! reflow_svg.zig (RA8FW-1233) and the transform map from
-//! reflow_svg_xform.zig (RA8FW-1234); both keep their C-linkage exports, and
-//! the fw_gfx entry points stay extern for the CMake library build.
+//! reflow_svg_xform.zig (RA8FW-1234); both expose C-linkage exports alongside
+//! the fw_gfx seam.
 
 const std = @import("std");
 pub const svg = @import("reflow_svg.zig");
