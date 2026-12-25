@@ -11,6 +11,7 @@
 //! - Transient DMA underruns trigger clickless soft-mute re-priming; repeated
 //!   recovery failures escalate cleanly to emergency relay mute.
 
+const std = @import("std");
 const protocol = @import("protocol.zig");
 const routing = @import("routing.zig");
 
@@ -149,6 +150,12 @@ pub const DcAndUnderrunWatchdog = struct {
         for (frames) |f| {
             const l = f[0];
             const r = f[1];
+            // Fail closed immediately on non-finite DSP/decoder output so NaN
+            // can never poison the IIR state and blind DC protection.
+            if (!std.math.isFinite(l) or !std.math.isFinite(r)) {
+                self.tripDcFault();
+                return false;
+            }
 
             // 1. Single-pole IIR DC offset tracker per channel.
             self.dc_l = one_minus_a * self.dc_l + a * l;
@@ -158,7 +165,7 @@ pub const DcAndUnderrunWatchdog = struct {
             if (mag > self.peak_dc) self.peak_dc = mag;
 
             if (mag >= self.cfg.dc_threshold) {
-                self.dc_streak += 1;
+                self.dc_streak +|= 1;
                 if (self.dc_streak >= self.cfg.dc_persist_frames) {
                     self.tripDcFault();
                     return false;
@@ -176,7 +183,7 @@ pub const DcAndUnderrunWatchdog = struct {
             if (stuck_l or stuck_r) {
                 self.rail_sign_l = sl;
                 self.rail_sign_r = sr;
-                self.rail_streak += 1;
+                self.rail_streak +|= 1;
                 if (self.rail_streak >= self.cfg.rail_stuck_frames) {
                     self.tripDcFault();
                     return false;
@@ -301,4 +308,32 @@ fn railSign(sample: f64, threshold: f64) i8 {
     if (sample >= threshold) return 1;
     if (sample <= -threshold) return -1;
     return 0;
+}
+
+test "DcAndUnderrunWatchdog trips emergency mute immediately on NaN or Inf PCM samples" {
+    const HookState = struct { mutes: u32 = 0 };
+    var hs = HookState{};
+    const hook = EmergencyRelayHook{
+        .ptr = &hs,
+        .emergencyMute = struct {
+            fn cb(ctx: *anyopaque, _: u16) void {
+                const s: *HookState = @ptrCast(@alignCast(ctx));
+                s.mutes += 1;
+            }
+        }.cb,
+        .softMute = struct {
+            fn cb(_: *anyopaque, _: bool) void {}
+        }.cb,
+    };
+    var wd = DcAndUnderrunWatchdog.init(hook, .{});
+    const bad_nan = [_][2]f64{.{ std.math.nan(f64), 0.0 }};
+    try std.testing.expect(!wd.inspectFramesF64(&bad_nan));
+    try std.testing.expect(wd.isFaulted());
+    try std.testing.expectEqual(@as(u32, 1), hs.mutes);
+
+    wd.clearFault();
+    const bad_inf = [_][2]f64{.{ 0.0, std.math.inf(f64) }};
+    try std.testing.expect(!wd.inspectFramesF64(&bad_inf));
+    try std.testing.expect(wd.isFaulted());
+    try std.testing.expectEqual(@as(u32, 2), hs.mutes);
 }

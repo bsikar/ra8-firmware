@@ -188,7 +188,7 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
             );
             self.len += frame_len;
             self.high_water_lamport = @max(self.high_water_lamport, lamport_ts);
-            self.record_count += 1;
+            self.record_count +|= 1;
         }
 
         fn encodeFrame(
@@ -230,11 +230,11 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
             const min_lamport = std.mem.readInt(u64, raw[8..16], .little);
 
             var pos: usize = wal_header_size;
-            var high_lamport: u64 = min_lamport;
+            var prev_record_ts: u64 = 0;
             var valid_records: u32 = 0;
 
             while (pos < raw.len) {
-                if (pos + rec_header_size + crc_size > raw.len) break;
+                if (raw.len - pos < rec_header_size + crc_size) break;
                 const rmagic = std.mem.readInt(u32, raw[pos..][0..4], .little);
                 if (rmagic != rec_magic) break;
                 _ = RecordOp.fromByte(raw[pos + 4]) orelse break;
@@ -245,19 +245,20 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
 
                 const body_len = rec_header_size + klen + plen;
                 const frame_len = body_len + crc_size;
-                if (pos + frame_len > raw.len) break;
+                if (raw.len - pos < frame_len) break;
 
                 const stored_crc = std.mem.readInt(u32, raw[pos + body_len ..][0..4], .little);
                 const calc_crc = std.hash.Crc32.hash(raw[pos .. pos + body_len]);
                 if (stored_crc != calc_crc) break;
 
                 const ts = std.mem.readInt(u64, raw[pos + 16 ..][0..8], .little);
-                if (ts < high_lamport) break;
-                high_lamport = ts;
-                valid_records += 1;
+                if (ts < prev_record_ts) break;
+                prev_record_ts = ts;
+                valid_records +|= 1;
                 pos += frame_len;
             }
 
+            const high_lamport = @max(min_lamport, prev_record_ts);
             var j = Self.init(min_lamport);
             @memcpy(j.storage[0..pos], raw[0..pos]);
             j.len = pos;
@@ -284,16 +285,20 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
             var used: usize = 0;
 
             while (pos < self.len) {
-                const op = RecordOp.fromByte(self.storage[pos + 4]).?;
-                const kind = sync_queue.MutationKind.fromByte(self.storage[pos + 5]).?;
+                if (self.len - pos < rec_header_size + crc_size) return error.TruncatedHeader;
+                const op = RecordOp.fromByte(self.storage[pos + 4]) orelse return error.BadMagic;
+                const kind = sync_queue.MutationKind.fromByte(self.storage[pos + 5]) orelse return error.BadMagic;
                 const klen: usize = std.mem.readInt(u16, self.storage[pos + 6 ..][0..2], .little);
                 const item_id = std.mem.readInt(u32, self.storage[pos + 8 ..][0..4], .little);
                 const plen: usize = std.mem.readInt(u32, self.storage[pos + 12 ..][0..4], .little);
+                if (klen == 0 or klen > sync_queue.max_doc_key_len or plen > sync_queue.max_payload_len) return error.BadMagic;
+                const frame_len = rec_header_size + klen + plen + crc_size;
+                if (self.len - pos < frame_len) return error.TruncatedHeader;
                 const lamport_ts = std.mem.readInt(u64, self.storage[pos + 16 ..][0..8], .little);
                 const updated_ms = std.mem.readInt(u64, self.storage[pos + 24 ..][0..8], .little);
                 const key = self.storage[pos + 32 .. pos + 32 + klen];
                 const payload = self.storage[pos + 32 + klen .. pos + 32 + klen + plen];
-                pos += rec_header_size + klen + plen + crc_size;
+                pos += frame_len;
 
                 var slot: ?usize = null;
                 for (table, 0..) |*r, idx| {
@@ -343,10 +348,21 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
             var kept_puts: usize = 0;
             var kept_tombstones: usize = 0;
 
-            for (table[0..live_n]) |*r| {
-                if (!r.active) continue;
-                if (r.op == .tombstone and !retain_tombstones) continue;
+            var order: [max_live_keys]usize = undefined;
+            var order_len: usize = 0;
+            for (0..live_n) |idx| {
+                if (!table[idx].active) continue;
+                if (table[idx].op == .tombstone and !retain_tombstones) continue;
+                var ins: usize = order_len;
+                while (ins > 0 and table[order[ins - 1]].lamport_ts > table[idx].lamport_ts) : (ins -= 1) {
+                    order[ins] = order[ins - 1];
+                }
+                order[ins] = idx;
+                order_len += 1;
+            }
 
+            for (order[0..order_len]) |idx| {
+                const r = &table[idx];
                 const frame_len = rec_header_size + r.doc_key_len + r.payload_len + crc_size;
                 if (out_pos + frame_len > capacity_bytes) return error.JournalFull;
                 try encodeFrame(
@@ -367,7 +383,7 @@ pub fn SyncJournal(comptime capacity_bytes: usize, comptime max_live_keys: usize
             @memcpy(self.storage[0..out_pos], scratch[0..out_pos]);
             self.len = out_pos;
             self.record_count = @intCast(kept_puts + kept_tombstones);
-            self.compaction_count += 1;
+            self.compaction_count +|= 1;
 
             return .{
                 .bytes_before = before,
@@ -472,4 +488,26 @@ test "SyncJournal adversarial torn-write recovery preserves all prior committed 
     try std.testing.expect(r_ff.stats.recovered_from_torn_write);
     try std.testing.expectEqual(@as(u32, 2), r_ff.stats.valid_records);
     try std.testing.expectEqual(@as(usize, 64), r_ff.stats.torn_tail_bytes);
+}
+
+test "SyncJournal recover after compaction preserves out-of-order overwritten keys and Lamport floor" {
+    const Wal = SyncJournal(2048, 16);
+    var wal = Wal.init(10);
+    try wal.appendPut(.kosync_progress, "bookA", 0, 11, 100, "p=1");
+    try wal.appendPut(.highlight, "bookB", 1, 15, 200, "keep_me");
+    try wal.appendPut(.kosync_progress, "bookA", 0, 20, 300, "p=9");
+    try wal.appendTombstone(.bookmark, "bookC", 2, 25, 400);
+    var scratch: [2048]u8 = undefined;
+    const c = try wal.compact(false, &scratch);
+    try std.testing.expectEqual(@as(usize, 2), c.kept_puts);
+    try std.testing.expectEqual(@as(u64, 25), c.preserved_lamport_floor);
+    const rec = try Wal.recover(wal.bytes());
+    try std.testing.expect(!rec.stats.recovered_from_torn_write);
+    try std.testing.expectEqual(@as(u32, 2), rec.stats.valid_records);
+    try std.testing.expectEqual(@as(u64, 25), rec.stats.high_water_lamport);
+    var table: [16]LiveRecord = undefined;
+    const n = try rec.journal.materialize(&table);
+    try std.testing.expectEqual(@as(usize, 2), n);
+    try std.testing.expectEqualStrings("keep_me", table[0].payloadSlice());
+    try std.testing.expectEqualStrings("p=9", table[1].payloadSlice());
 }

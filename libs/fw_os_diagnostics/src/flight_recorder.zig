@@ -352,7 +352,8 @@ pub fn FlightRecorder(comptime capacity: usize) type {
             if (expected_crc != actual_crc) return error.BadChecksum;
 
             var rec = Self.init(cfg);
-            rec.next_seq = std.mem.readInt(u32, in[8..12], .little);
+            const raw_next_seq = std.mem.readInt(u32, in[8..12], .little);
+            rec.next_seq = if (raw_next_seq == 0) 1 else raw_next_seq;
             rec.deduped_total = std.mem.readInt(u32, in[12..16], .little);
             rec.storm_dropped_total = std.mem.readInt(u32, in[16..20], .little);
             rec.last_timestamp_ms = std.mem.readInt(u64, in[20..28], .little);
@@ -363,16 +364,20 @@ pub fn FlightRecorder(comptime capacity: usize) type {
                 const severity = try Severity.fromByte(in[pos + 21]);
                 const tag_len = in[pos + 30];
                 if (tag_len > max_tag_bytes) return error.CorruptPayload;
+                const ev_ts = std.mem.readInt(u64, in[pos + 4 ..][0..8], .little);
+                const ev_last = std.mem.readInt(u64, in[pos + 12 ..][0..8], .little);
+                const ev_rep = std.mem.readInt(u16, in[pos + 28 ..][0..2], .little);
+                if (ev_last < ev_ts or ev_rep == 0) return error.CorruptPayload;
 
                 var ev = FlightEvent{
                     .seq = std.mem.readInt(u32, in[pos..][0..4], .little),
-                    .timestamp_ms = std.mem.readInt(u64, in[pos + 4 ..][0..8], .little),
-                    .last_seen_ms = std.mem.readInt(u64, in[pos + 12 ..][0..8], .little),
+                    .timestamp_ms = ev_ts,
+                    .last_seen_ms = ev_last,
                     .domain = domain,
                     .severity = severity,
                     .code = std.mem.readInt(u16, in[pos + 22 ..][0..2], .little),
                     .value_i32 = std.mem.readInt(i32, in[pos + 24 ..][0..4], .little),
-                    .repeat_count = std.mem.readInt(u16, in[pos + 28 ..][0..2], .little),
+                    .repeat_count = ev_rep,
                     .tag_len = tag_len,
                 };
                 @memcpy(&ev.tag_buf, in[pos + 32 ..][0..24]);
@@ -446,4 +451,23 @@ test "FlightRecorder FLR1 CRC-32 snapshot codec round-trips wrapped ring and rej
     try std.testing.expectError(error.CapacityExceeded, FlightRecorder(2).decodeSnapshot(buf[0..written], .{}));
     buf[0] = 'Z';
     try std.testing.expectError(error.InvalidMagic, FlightRecorder(4).decodeSnapshot(buf[0..written], .{}));
+}
+
+test "FlightRecorder decodeSnapshot repairs zero next_seq and rejects inverted timestamps" {
+    const Rec = FlightRecorder(8);
+    var rec = Rec.init(.{});
+    _ = rec.record(100, .power, .info, 1, 0, "ok");
+    var buf: [Rec.max_snapshot_bytes]u8 = undefined;
+    const n = try rec.encodeSnapshot(&buf);
+    var zseq: [Rec.max_snapshot_bytes]u8 = undefined;
+    @memcpy(zseq[0..n], buf[0..n]);
+    std.mem.writeInt(u32, zseq[8..12], 0, .little);
+    std.mem.writeInt(u32, zseq[n - 4 ..][0..4], std.hash.Crc32.hash(zseq[0 .. n - 4]), .little);
+    const dec = try Rec.decodeSnapshot(zseq[0..n], .{});
+    try std.testing.expectEqual(@as(u32, 1), dec.next_seq);
+    var bad_ts: [Rec.max_snapshot_bytes]u8 = undefined;
+    @memcpy(bad_ts[0..n], buf[0..n]);
+    std.mem.writeInt(u64, bad_ts[snapshot_header_bytes + 12 ..][0..8], 50, .little);
+    std.mem.writeInt(u32, bad_ts[n - 4 ..][0..4], std.hash.Crc32.hash(bad_ts[0 .. n - 4]), .little);
+    try std.testing.expectError(error.CorruptPayload, Rec.decodeSnapshot(bad_ts[0..n], .{}));
 }

@@ -244,7 +244,7 @@ pub fn scrubText(input: []const u8, out: []u8) BundleError!ScrubResult {
 
     const emit = struct {
         fn write(dst: []u8, p: *usize, bytes: []const u8) BundleError!void {
-            if (p.* + bytes.len > dst.len) return error.BufferTooSmall;
+            if (bytes.len > dst.len - p.*) return error.BufferTooSmall;
             @memcpy(dst[p.* .. p.* + bytes.len], bytes);
             p.* += bytes.len;
         }
@@ -326,7 +326,7 @@ const JsonWriter = struct {
     redactions: u32 = 0,
 
     fn writeAll(self: *JsonWriter, bytes: []const u8) BundleError!void {
-        if (self.pos + bytes.len > self.buf.len) return error.BufferTooSmall;
+        if (bytes.len > self.buf.len - self.pos) return error.BufferTooSmall;
         @memcpy(self.buf[self.pos .. self.pos + bytes.len], bytes);
         self.pos += bytes.len;
     }
@@ -343,10 +343,10 @@ const JsonWriter = struct {
     }
 
     fn writeScrubbedJsonString(self: *JsonWriter, raw: []const u8) BundleError!void {
-        var tmp: [max_scrub_tmp_bytes]u8 = undefined;
+        var tmp: [max_scrub_tmp_bytes * 2]u8 = undefined;
         const clamped = raw[0..@min(raw.len, max_scrub_tmp_bytes / 2)];
         const sc = try scrubText(clamped, &tmp);
-        self.redactions += sc.redactions;
+        self.redactions +|= sc.redactions;
 
         try self.writeByte('"');
         for (sc.slice) |ch| {
@@ -608,4 +608,13 @@ test "scrubText redacts Windows paths, Basic auth, perm tokens, PINs, and preser
     const r2 = try scrubText(benign, &out);
     try std.testing.expectEqual(@as(u32, 0), r2.redactions);
     try std.testing.expectEqualStrings(benign, r2.slice);
+}
+
+test "support_bundle scrubs dense repeated secrets without internal scratch overflow" {
+    const dense = "pin=1 pin=2 pin=3 pin=4 pin=5 pin=6 pin=7 pin=8 pin=9 pin=0 pin=a pin=b pin=c pin=d pin=e pin=f pin=g pin=h pin=i pin=j";
+    var out: [4096]u8 = undefined;
+    const stats = try exportSupportBundle(.{ .device_note = dense }, &out);
+    try std.testing.expect(stats.redactions_applied >= 15);
+    try std.testing.expect(std.mem.indexOf(u8, stats.json, "pin=1") == null);
+    try std.testing.expect(std.mem.indexOf(u8, stats.json, "[REDACTED]") != null);
 }

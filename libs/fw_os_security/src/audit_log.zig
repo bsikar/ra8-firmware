@@ -135,13 +135,13 @@ pub fn AuditLog(comptime capacity_entries: usize) type {
             } else blk: {
                 const idx = self.head;
                 self.head = (self.head + 1) % capacity_entries;
-                self.dropped_entries += 1;
+                self.dropped_entries +|= 1;
                 break :blk idx;
             };
 
             self.ring[write_idx] = entry;
             self.last_hash = entry.entry_hash;
-            self.next_seq +|= 1;
+            self.next_seq +%= 1;
             return &self.ring[write_idx];
         }
 
@@ -215,3 +215,16 @@ pub fn AuditLog(comptime capacity_entries: usize) type {
 
 /// Default 64-entry SHA-256 hash-chained security audit log.
 pub const SecurityAuditLog = AuditLog(default_audit_capacity);
+
+test "AuditLog verifyChain stays valid across u32 sequence wraparound" {
+    var log = AuditLog(4).init();
+    log.next_seq = std.math.maxInt(u32) - 1;
+    _ = log.append(10, .boot_verified, .info, 1, 0);
+    _ = log.append(20, .fwapp_verified, .info, 2, 0);
+    _ = log.append(30, .ota_staged, .warning, 3, 0);
+    _ = log.append(40, .ota_committed, .info, 4, 0);
+    const v = log.verifyChain();
+    try std.testing.expect(v.valid);
+    try std.testing.expectEqual(@as(usize, 4), v.entries_checked);
+    try std.testing.expectEqual(@as(?u32, null), v.first_bad_seq);
+}

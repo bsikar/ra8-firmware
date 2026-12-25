@@ -163,7 +163,7 @@ fn writeEscapedJsonString(out: []u8, pos: *usize, text: []const u8) Error!void {
 }
 
 fn writeRaw(out: []u8, pos: *usize, raw: []const u8) Error!void {
-    if (pos.* + raw.len > out.len) return error.BufferTooSmall;
+    if (raw.len > out.len - pos.*) return error.BufferTooSmall;
     @memcpy(out[pos.* .. pos.* + raw.len], raw);
     pos.* += raw.len;
 }
@@ -343,8 +343,8 @@ const Scanner = struct {
                 if (frac_digits < 6) {
                     frac_ppm = frac_ppm * 10 + d;
                     frac_digits += 1;
-                } else if (frac_digits == 6 and d >= 5) {
-                    frac_ppm += 1;
+                } else if (frac_digits == 6) {
+                    if (d >= 5) frac_ppm += 1;
                     frac_digits += 1;
                 }
                 self.pos += 1;
@@ -664,4 +664,15 @@ test "kosync_codec rejects invalid MD5, CRLF injection, duplicate keys, and bad 
             \\{"document":"d41d8cd98f00b204e9800998ecf8427e","progress":"1","percentage":0.5,"device":"a","device_id":"b"} trailing
         , .{}),
     );
+}
+
+test "kosync_codec rounds strictly on the 7th fractional digit and enforces nesting depth" {
+    const j_round = "{\"document\":\"0123456789abcdef0123456789abcdef\",\"progress\":\"/p[1]\",\"percentage\":0.12345649,\"device\":\"R\",\"device_id\":\"d1\"}";
+    const p_round = try parseProgressJson(j_round, .{});
+    try std.testing.expectEqual(@as(u32, 123_456), p_round.percentage_ppm);
+    const j_half = "{\"document\":\"0123456789abcdef0123456789abcdef\",\"progress\":\"/p[1]\",\"percentage\":0.12345650,\"device\":\"R\",\"device_id\":\"d1\"}";
+    const p_half = try parseProgressJson(j_half, .{});
+    try std.testing.expectEqual(@as(u32, 123_457), p_half.percentage_ppm);
+    const j_deep = "{\"document\":\"0123456789abcdef0123456789abcdef\",\"progress\":\"/p[1]\",\"percentage\":0.5,\"device\":\"R\",\"device_id\":\"d1\",\"extra\":[[[[[[[[[[1]]]]]]]]]]}";
+    try std.testing.expectError(error.NestingTooDeep, parseProgressJson(j_deep, .{}));
 }

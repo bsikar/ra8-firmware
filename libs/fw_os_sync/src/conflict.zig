@@ -31,12 +31,12 @@ pub const LamportClock = struct {
     }
 
     pub fn tick(self: *LamportClock) u64 {
-        self.counter += 1;
+        self.counter +|= 1;
         return self.counter;
     }
 
     pub fn observe(self: *LamportClock, remote_ts: u64) u64 {
-        self.counter = @max(self.counter, remote_ts) + 1;
+        self.counter = @max(self.counter, remote_ts) +| 1;
         return self.counter;
     }
 
@@ -386,4 +386,21 @@ test "conflict mergeAnnotations never silently drops unique highlights or notes"
     try std.testing.expectEqual(@as(usize, 3), sum_loc.merged_len);
     try std.testing.expectEqual(@as(u64, 0x2222), merged[1].text_hash);
     try std.testing.expectEqual(@as(u64, 3), merged[2].id);
+}
+
+test "conflict LamportClock saturates cleanly at maxInt(u64) and handles truncated annotation merge" {
+    var clk = LamportClock.init(7, std.math.maxInt(u64));
+    try std.testing.expectEqual(std.math.maxInt(u64), clk.tick());
+    try std.testing.expectEqual(std.math.maxInt(u64), clk.observe(std.math.maxInt(u64)));
+    const loc = [_]Annotation{
+        .{ .id = 1, .kind = .highlight, .page = 10, .lamport_ts = 5, .device_id = 1, .text_hash = 0xAA },
+        .{ .id = 2, .kind = .user_note, .page = 20, .lamport_ts = 6, .device_id = 1, .text_hash = 0xBB },
+    };
+    const rem = [_]Annotation{
+        .{ .id = 3, .kind = .bookmark, .page = 30, .lamport_ts = 7, .device_id = 2, .text_hash = 0xCC },
+    };
+    var small_out: [2]Annotation = undefined;
+    const sum = mergeAnnotations(&loc, &rem, .merge_union, &small_out);
+    try std.testing.expect(sum.truncated);
+    try std.testing.expectEqual(@as(usize, 2), sum.merged_len);
 }
