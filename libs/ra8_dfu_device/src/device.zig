@@ -176,3 +176,75 @@ export fn ra8_dfu_device_last_error() u16 {
 export fn ra8_dfu_device_committed() bool {
     return state.committed;
 }
+
+comptime {
+    if (@import("builtin").is_test) {
+        const Stub = struct {
+            fn progImg(_: u8, _: u32, _: [*]const u8, _: u32) callconv(.c) u16 {
+                return 0;
+            }
+            fn progCommit(_: u8, _: u32, _: u32) callconv(.c) u16 {
+                return 0;
+            }
+            fn slotSeq(_: u8, out: ?*u32) callconv(.c) u16 {
+                if (out) |p| p.* = 0;
+                return 0;
+            }
+            fn otherSlot(s: u8) callconv(.c) u8 {
+                return s ^ 1;
+            }
+            fn progPrep(_: u8) callconv(.c) u16 {
+                return 0;
+            }
+            fn slotBase(_: u8) callconv(.c) usize {
+                return 0;
+            }
+            fn usbAttach(_: bool) callconv(.c) void {}
+            fn uxDcdInit(_: u8) callconv(.c) u16 {
+                return 0;
+            }
+            fn uxSysInit(_: ?*anyopaque, _: usize, _: ?*anyopaque, _: usize) callconv(.c) u32 {
+                return 0;
+            }
+            fn uxStackInit(_: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?[*]u8, _: usize, _: ?usbx.SlaveChange) callconv(.c) u32 {
+                return 0;
+            }
+            fn uxClassReg(_: ?[*:0]u8, _: usbx.ClassEntry, _: usize, _: usize, _: ?*anyopaque) callconv(.c) u32 {
+                return 0;
+            }
+            fn uxDfuEntry(_: ?*anyopaque) callconv(.c) u32 {
+                return 0;
+            }
+        };
+        @export(&Stub.progImg, .{ .name = "ra8_dfu_program_image", .linkage = .weak });
+        @export(&Stub.progCommit, .{ .name = "ra8_dfu_program_commit", .linkage = .weak });
+        @export(&Stub.slotSeq, .{ .name = "ra8_dfu_slot_seq", .linkage = .weak });
+        @export(&Stub.otherSlot, .{ .name = "ra8_dfu_other_slot", .linkage = .weak });
+        @export(&Stub.progPrep, .{ .name = "ra8_dfu_program_prepare", .linkage = .weak });
+        @export(&Stub.slotBase, .{ .name = "ra8_dfu_slot_base", .linkage = .weak });
+        @export(&Stub.usbAttach, .{ .name = "ra8_usb_device_attach", .linkage = .weak });
+        @export(&Stub.uxDcdInit, .{ .name = "ux_dcd_ra8_usb_initialize", .linkage = .weak });
+        @export(&Stub.uxSysInit, .{ .name = "_ux_system_initialize", .linkage = .weak });
+        @export(&Stub.uxStackInit, .{ .name = "_ux_device_stack_initialize", .linkage = .weak });
+        @export(&Stub.uxClassReg, .{ .name = "_ux_device_stack_class_register", .linkage = .weak });
+        @export(&Stub.uxDfuEntry, .{ .name = "_ux_device_class_dfu_entry", .linkage = .weak });
+    }
+}
+
+test "ra8_dfu_device onWrite rejects out-of-bounds block and oversize length" {
+    const testing = @import("std").testing;
+    state = .{};
+    var data: [64]u8 = @splat(0x5A);
+    var status: usize = usbx.media_status_ok;
+    const rc_block = onWrite(null, device.slot_img_max / device.block_bytes, &data, 64, &status);
+    try testing.expectEqual(usbx.success, rc_block);
+    try testing.expectEqual(usbx.media_status_error, status);
+    try testing.expectEqual(device.err_invalid_size, state.prog_err);
+
+    state = .{};
+    status = usbx.media_status_ok;
+    const rc_len = onWrite(null, 0, &data, device.block_bytes + 1, &status);
+    try testing.expectEqual(usbx.success, rc_len);
+    try testing.expectEqual(usbx.media_status_error, status);
+    try testing.expectEqual(device.err_invalid_size, state.prog_err);
+}

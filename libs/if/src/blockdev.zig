@@ -107,3 +107,15 @@ pub fn sync(bd: ?*const Device) u16 {
     const op = vtable.sync orelse return err_ok;
     return op(bd.?.ctx);
 }
+
+test "if blockdev ABI constants and default-null vtable layout" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u16, 512), block_bytes);
+    try testing.expectEqual(@as(u16, 0), err_ok);
+    try testing.expectEqual(@as(u16, 0x504), err_null_ptr);
+    const iface: Iface = .{};
+    try testing.expectEqual(@as(?ReadFn, null), iface.read);
+    try testing.expectEqual(@as(?WriteFn, null), iface.write);
+    const dev: Device = .{};
+    try testing.expectEqual(@as(?*const Iface, null), dev.iface);
+}

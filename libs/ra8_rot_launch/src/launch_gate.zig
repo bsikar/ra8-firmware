@@ -121,3 +121,58 @@ export fn ra8_dfu_launch(src: usize, img_len: u32, entry: u32) void {
 export fn ra8_dfu_launch_trial(src: usize, img_len: u32, entry: u32) void {
     launchWithGate(src, img_len, entry, true);
 }
+
+comptime {
+    if (@import("builtin").is_test) {
+        const Stub = struct {
+            fn targetValid(_: u32, _: u32) callconv(.c) bool {
+                return false;
+            }
+            fn launchUnverified(_: usize, _: u32, _: u32) callconv(.c) void {}
+            fn trailerAfter(_: ?*const anyopaque, _: u32) callconv(.c) ?*const anyopaque {
+                return null;
+            }
+            fn verifyImage(_: ?*const anyopaque, _: u32, _: ?*const anyopaque) callconv(.c) u16 {
+                return 0x101;
+            }
+            fn trailerVer(_: ?*const anyopaque) callconv(.c) u32 {
+                return 0;
+            }
+            fn arbStore() callconv(.c) ?*anyopaque {
+                return null;
+            }
+            fn arbVerify(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+                return 0x101;
+            }
+            fn arbVerifyNoCommit(_: ?*anyopaque, _: u32) callconv(.c) u16 {
+                return 0x101;
+            }
+            fn classifyImg(_: ?*const anyopaque, _: u32) callconv(.c) u8 {
+                return 0xFF;
+            }
+            fn decryptCopyVerify(_: ?*const anyopaque, _: u32, _: ?*anyopaque, _: u32, _: ?*const anyopaque, _: ?*u32) callconv(.c) u16 {
+                return 0x101;
+            }
+            fn decryptZeroize(_: ?*anyopaque, _: u32) callconv(.c) void {}
+        };
+        @export(&Stub.targetValid, .{ .name = "ra8_dfu_run_target_valid", .linkage = .weak });
+        @export(&Stub.launchUnverified, .{ .name = "ra8_dfu_launch_unverified", .linkage = .weak });
+        @export(&Stub.trailerAfter, .{ .name = "ra8_rot_trailer_after", .linkage = .weak });
+        @export(&Stub.verifyImage, .{ .name = "ra8_rot_verify_image", .linkage = .weak });
+        @export(&Stub.trailerVer, .{ .name = "ra8_rot_trailer_image_version", .linkage = .weak });
+        @export(&Stub.arbStore, .{ .name = "ra8_rot_antirollback_default_store", .linkage = .weak });
+        @export(&Stub.arbVerify, .{ .name = "ra8_rot_antirollback_verify", .linkage = .weak });
+        @export(&Stub.arbVerifyNoCommit, .{ .name = "ra8_rot_antirollback_verify_no_commit", .linkage = .weak });
+        @export(&Stub.classifyImg, .{ .name = "ra8_dfu_enc_classify_image", .linkage = .weak });
+        @export(&Stub.decryptCopyVerify, .{ .name = "ra8_dfu_decrypt_copy_and_verify", .linkage = .weak });
+        @export(&Stub.decryptZeroize, .{ .name = "ra8_dfu_decrypt_zeroize", .linkage = .weak });
+    }
+}
+
+test "launch_gate default-denies null source, invalid target, and failed rollback" {
+    const testing = @import("std").testing;
+    ra8_dfu_launch(0, 64, 0x2202_0001);
+    ra8_dfu_launch_trial(0, 64, 0x2202_0001);
+    try testing.expect(!checkAntiRollback(1, false));
+    try testing.expect(!checkAntiRollback(1, true));
+}

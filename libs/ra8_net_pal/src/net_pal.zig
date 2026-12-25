@@ -332,3 +332,18 @@ comptime {
     std.debug.assert(@offsetOf(EthLink, "bmsr") == 6);
     std.debug.assert(@sizeOf(EthLink) == 8);
 }
+
+test "net_pal uninitialized guards reject invalid operations before init" {
+    const testing = std.testing;
+    state = .{};
+    var frame: [64]u8 = @splat(0);
+    var frame_len: u16 = frame.len;
+    var link: LinkState = .up;
+    var mac_out: Mac = Mac.zero;
+
+    try testing.expectEqual(@backingInt(NetPalError.invalid_state), ra8_net_pal_send_frame(&frame, 60));
+    try testing.expectEqual(@backingInt(NetPalError.invalid_state), ra8_net_pal_recv_frame(&frame, &frame_len));
+    try testing.expectEqual(@backingInt(NetPalError.invalid_state), ra8_net_pal_link_status(&link));
+    try testing.expectEqual(@backingInt(NetPalError.null_ptr), ra8_net_pal_get_mac_addr(null));
+    try testing.expectEqual(@backingInt(NetPalError.invalid_state), ra8_net_pal_get_mac_addr(&mac_out));
+}

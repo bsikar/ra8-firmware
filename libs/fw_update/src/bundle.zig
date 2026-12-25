@@ -119,3 +119,15 @@ pub fn fw_update_verify_bundle(
         out_descs[0..cap_usize],
     );
 }
+
+test "fw_bundle entry points guard null pointers, zero count, and invalid target" {
+    const testing = @import("std").testing;
+    var out_desc: bundle.ImageDesc = undefined;
+    var descs: [1]bundle.ImageDesc = undefined;
+    try testing.expectEqual(Err.null_ptr.raw(), fw_bundle_find_target(&descs, 1, 0, null));
+    try testing.expectEqual(Err.null_ptr.raw(), fw_bundle_find_target(null, 1, 0, &out_desc));
+    try testing.expectEqual(Err.invalid_arg.raw(), fw_bundle_find_target(&descs, 0, 0, &out_desc));
+    try testing.expectEqual(Err.invalid_arg.raw(), fw_bundle_find_target(&descs, 1, 0xFFFF_FFFF, &out_desc));
+    var hdr: bundle.Header = undefined;
+    try testing.expectEqual(Err.null_ptr.raw(), fw_bundle_verify_mem(null, 0, 0, 0, null, null, 0, &hdr, &descs, 1));
+}

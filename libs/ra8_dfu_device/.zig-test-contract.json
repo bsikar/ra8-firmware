@@ -1,6 +1,8 @@
 {
   "test_roots": [
-    "src/internal/device.zig"
+    "src/internal/device.zig",
+    "src/internal/usbx.zig",
+    "src/device.zig"
   ],
   "covered_sources": [
     "src/device.zig",

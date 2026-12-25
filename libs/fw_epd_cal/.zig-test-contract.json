@@ -1,7 +1,8 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig"
+    "tests/abi_test.zig",
+    "src/fw_epd_cal.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",

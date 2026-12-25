@@ -132,3 +132,76 @@ pub export fn ra8_sdfont_load(
     }
     return err.ok;
 }
+
+comptime {
+    if (@import("builtin").is_test) {
+        const Stub = struct {
+            fn fsOpen(_: ?*anyopaque, _: [*:0]const u8, _: u8, _: ?*anyopaque) callconv(.c) u16 {
+                return err.not_found;
+            }
+            fn fsRead(_: ?*anyopaque, _: [*]u8, _: u32, _: ?*u32) callconv(.c) u16 {
+                return err.no_data;
+            }
+            fn fsClose(_: ?*anyopaque) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn fsWriteFile(_: ?*anyopaque, _: [*:0]const u8, _: [*]const u8, _: u32) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn fsMount(_: ?*const anyopaque, _: ?*anyopaque) callconv(.c) u16 {
+                return err.not_found;
+            }
+            fn fsUnmount(_: ?*anyopaque) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn spiSetClock(_: u8, _: u32) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn spiXfer(_: u8, _: ?[*]const u8, _: ?[*]u8, _: u32) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn spiInit(_: u8, _: ?*const anyopaque) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn sdInit(_: ?*const anyopaque) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn sdBind(_: ?*anyopaque) callconv(.c) u16 {
+                return err.ok;
+            }
+            fn pfsRoute(_: u16, _: u8, _: [*:0]const u8) callconv(.c) u16 {
+                return err.ok;
+            }
+            var dummy_pins: [7]usize = @splat(0);
+            fn pinDefault() callconv(.c) *const anyopaque {
+                return &dummy_pins;
+            }
+        };
+        @export(&Stub.fsOpen, .{ .name = "ra8_fs_open", .linkage = .weak });
+        @export(&Stub.fsRead, .{ .name = "ra8_fs_read", .linkage = .weak });
+        @export(&Stub.fsClose, .{ .name = "ra8_fs_close", .linkage = .weak });
+        @export(&Stub.fsWriteFile, .{ .name = "ra8_fs_write_file", .linkage = .weak });
+        @export(&Stub.fsMount, .{ .name = "ra8_fs_mount", .linkage = .weak });
+        @export(&Stub.fsUnmount, .{ .name = "ra8_fs_unmount", .linkage = .weak });
+        @export(&Stub.spiSetClock, .{ .name = "ra8_sci_spi_set_clock", .linkage = .weak });
+        @export(&Stub.spiXfer, .{ .name = "ra8_sci_spi_xfer", .linkage = .weak });
+        @export(&Stub.spiInit, .{ .name = "ra8_sci_spi_init", .linkage = .weak });
+        @export(&Stub.sdInit, .{ .name = "ra8_sdmmc_spi_init", .linkage = .weak });
+        @export(&Stub.sdBind, .{ .name = "ra8_sdmmc_spi_bind_fs_backend", .linkage = .weak });
+        @export(&Stub.pfsRoute, .{ .name = "ra8_pfs_route_peripheral", .linkage = .weak });
+        @export(&Stub.pinDefault, .{ .name = "ra8_pin_interface_default", .linkage = .weak });
+    }
+}
+
+test "ra8_sdfont_load validates null pointers and zero capacity before bus access" {
+    const testing = std.testing;
+    var buf: [32]u8 = @splat(0);
+    var out_len: u32 = 99;
+    var src: Source = .card;
+    try testing.expectEqual(err.null_ptr, ra8_sdfont_load(null, &buf, buf.len, &out_len, &src));
+    const cfg: Config = std.mem.zeroes(Config);
+    try testing.expectEqual(err.null_ptr, ra8_sdfont_load(&cfg, null, buf.len, &out_len, &src));
+    try testing.expectEqual(err.null_ptr, ra8_sdfont_load(&cfg, &buf, buf.len, null, &src));
+    try testing.expectEqual(err.invalid_arg, ra8_sdfont_load(&cfg, &buf, 0, &out_len, &src));
+    try testing.expectEqual(@as(u32, 99), out_len);
+}

@@ -2,7 +2,9 @@
   "test_roots": [
     "src/internal/root.zig",
     "tests/abi_test.zig",
-    "tests/bind_test.zig"
+    "tests/bind_test.zig",
+    "src/internal/i2c_bind.zig",
+    "src/fw_ov5640.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
@@ -12,7 +14,8 @@
     "src/ov5640.zig",
     "src/ov5640_bind.zig",
     "tests/abi_test.zig",
-    "tests/bind_test.zig"
+    "tests/bind_test.zig",
+    "src/fw_ov5640.zig"
   ],
   "minimum_tests": 10
 }

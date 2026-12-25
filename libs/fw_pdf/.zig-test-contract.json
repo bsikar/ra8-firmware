@@ -3,7 +3,8 @@
     "tests/core_test.zig",
     "tests/render_test.zig",
     "src/djvu.zig",
-    "tests/fuzz_test.zig"
+    "tests/fuzz_test.zig",
+    "src/root.zig"
   ],
   "covered_sources": [
     "src/root.zig",

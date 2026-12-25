@@ -177,3 +177,29 @@ pub const BadBlockTable = struct {
         return gen;
     }
 };
+
+test "BadBlockTable tracks health transitions and roundtrips serialization" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(usize, 4), BadBlockTable.requiredBytes(16));
+    var raw: [4]u8 = @splat(0);
+    var bbt = try BadBlockTable.init(&raw, 16);
+    try testing.expectEqual(@as(u32, 16), bbt.countGood());
+    try testing.expectEqual(@as(u32, 0), bbt.countBad());
+
+    try bbt.markFactoryBad(2);
+    try bbt.markRuntimeBad(5);
+    try testing.expect(bbt.isFactoryBad(2) and bbt.isBad(2) and !bbt.isUsable(2));
+    try testing.expect(bbt.isBad(5) and !bbt.isFactoryBad(5));
+    try testing.expectEqual(@as(u32, 14), bbt.countGood());
+    try testing.expectEqual(@as(u32, 2), bbt.countBad());
+
+    var img: [32]u8 = @splat(0);
+    const n = try bbt.serialize(&img);
+    try testing.expectEqual(BadBlockTable.serializedBytes(16), n);
+
+    var raw2: [4]u8 = @splat(0);
+    var bbt2 = try BadBlockTable.init(&raw2, 16);
+    _ = try bbt2.deserialize(img[0..n]);
+    try testing.expectEqual(BlockHealth.factory_bad, bbt2.get(2));
+    try testing.expectEqual(BlockHealth.runtime_bad, bbt2.get(5));
+}

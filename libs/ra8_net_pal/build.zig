@@ -69,4 +69,28 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig ra8_net_pal tests");
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
+    const net_pal_facade_mod = b.createModule(.{
+        .root_source_file = b.path("src/ra8_net_pal.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const net_pal_facade_tests = b.addTest(.{ .root_module = net_pal_facade_mod });
+    const net_pal_fixture_obj = b.addObject(.{
+        .name = "ra8_net_pal_inline_fixture",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/abi_fixture.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const net_pal_inline_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "fw_core", .module = core_mod }, .{ .name = "ra8_hal", .module = hal_mod } },
+        .root_source_file = b.path("src/net_pal.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    net_pal_inline_mod.addObject(net_pal_fixture_obj);
+    const net_pal_inline_tests = b.addTest(.{ .root_module = net_pal_inline_mod });
+    test_step.dependOn(&b.addRunArtifact(net_pal_facade_tests).step);
+    test_step.dependOn(&b.addRunArtifact(net_pal_inline_tests).step);
 }

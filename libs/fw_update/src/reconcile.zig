@@ -55,3 +55,14 @@ pub fn fw_reconcile_boot(
     const ops = ops_opt orelse return Err.null_ptr.raw();
     return rec.boot(bundle_hdr, descs, policy, ops, out_report);
 }
+
+test "fw_reconcile entry points guard null pointers and invalid image counts" {
+    const testing = @import("std").testing;
+    var nv: NvState = undefined;
+    var descs: [1]bundle.ImageDesc = undefined;
+    var delay: u32 = 0;
+    try testing.expectEqual(Err.null_ptr.raw(), fw_reconcile_nv_init(1, &descs, 1, null));
+    try testing.expectEqual(Err.invalid_arg.raw(), fw_reconcile_nv_init(1, &descs, 0, &nv));
+    try testing.expectEqual(Err.null_ptr.raw(), fw_reconcile_nv_validate(null));
+    try testing.expectEqual(Err.null_ptr.raw(), fw_reconcile_compute_backoff_ms(null, 0, &delay));
+}

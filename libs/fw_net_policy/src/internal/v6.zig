@@ -195,3 +195,17 @@ fn isUnspecified(b: [limits.v6_bytes]u8) bool {
     }
     return true;
 }
+
+test "v6 parse and classify handle compressed runs, rejects, and mapped v4" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(AddrClass.loopback, classify(parse("::1").?));
+    try testing.expectEqual(AddrClass.unknown, classify(parse("::").?));
+    try testing.expectEqual(AddrClass.linklocal, classify(parse("fe80::1").?));
+    try testing.expectEqual(AddrClass.private, classify(parse("fc00::1").?));
+    try testing.expectEqual(AddrClass.public, classify(parse("2001:db8::1").?));
+    try testing.expectEqual(AddrClass.unknown, classify(parse("ff02::1").?));
+    try testing.expectEqual(AddrClass.public, classify(parse("::ffff:198.51.100.1").?));
+    try testing.expectEqual(@as(?[16]u8, null), parse("2001::db8::1"));
+    try testing.expectEqual(@as(?[16]u8, null), parse("fe80::1%eth0"));
+    try testing.expectEqual(@as(?[16]u8, null), parse(":1"));
+}

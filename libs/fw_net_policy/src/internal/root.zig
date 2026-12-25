@@ -45,6 +45,9 @@ pub const limits = struct {
 const testing = @import("std").testing;
 
 test {
+    _ = @import("ascii.zig");
+    _ = @import("v4.zig");
+    _ = @import("v6.zig");
     _ = @import("policy.zig");
     _ = @import("url.zig");
 }

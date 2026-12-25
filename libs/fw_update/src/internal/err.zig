@@ -47,3 +47,14 @@ pub const Err = enum(u16) {
         return self == .ok;
     }
 };
+
+test "fw_update Err roundtrips known ABI codes and maps unknown codes to fail" {
+    const testing = @import("std").testing;
+    try testing.expect(Err.ok.isOk());
+    try testing.expect(!Err.fail.isOk());
+    try testing.expectEqual(Err.ok, Err.from(Err.ok.raw()));
+    try testing.expectEqual(Err.null_ptr, Err.from(0x0504));
+    try testing.expectEqual(Err.crc_mismatch, Err.from(0x0405));
+    try testing.expectEqual(Err.checksum_mismatch, Err.from(0x0502));
+    try testing.expectEqual(Err.fail, Err.from(0xDEAD));
+}

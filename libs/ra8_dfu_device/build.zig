@@ -65,4 +65,6 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("device", device);
     const test_step = b.step("test", "Run Zig ra8_dfu_device tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = device })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = usbx })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi })).step);
 }

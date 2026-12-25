@@ -83,4 +83,6 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_epd_cal tests");
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
+    const abi_inline_tests = b.addTest(.{ .root_module = abi_module });
+    test_step.dependOn(&b.addRunArtifact(abi_inline_tests).step);
 }

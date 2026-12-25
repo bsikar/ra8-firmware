@@ -46,6 +46,16 @@ pub fn build(b: *std.Build) void {
 
     const test_step = b.step("test", "Run Zig if_ra8_gpt tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = claim })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = err })).step);
+    const timer_capture_mod = b.createModule(.{
+        .root_source_file = b.path("src/timer_capture.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    timer_capture_mod.addImport("err", err);
+    timer_capture_mod.addImport("claim", claim);
+    timer_capture_mod.addImport("ra8_hal", ra8_hal_mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = timer_capture_mod })).step);
 
     const library = b.addLibrary(.{ .name = "if_ra8_gpt", .linkage = .static, .root_module = root_module });
     // Bundle compiler_rt on hosted builds so standalone host test binaries

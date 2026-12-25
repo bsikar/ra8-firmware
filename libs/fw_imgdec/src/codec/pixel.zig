@@ -100,3 +100,19 @@ pub fn ycbcrToRgb(y: u8, cb: u8, cr: u8) [3]u8 {
     const b = (yy + 116130 * cbi + 32768) >> 16;
     return .{ clampU8(r), clampU8(g), clampU8(b) };
 }
+
+test "codec pixel conversion writes gray8, rgb565, rgb888, and rgba8888 accurately" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u8, 0), rgbToGray8(0, 0, 0));
+    try testing.expectEqual(@as(u8, 255), rgbToGray8(255, 255, 255));
+    try testing.expectEqual(@as(u16, 0xFFFF), rgbToRgb565(255, 255, 255));
+    try testing.expectEqual(@as(u16, 0xF800), rgbToRgb565(255, 0, 0));
+
+    var out: [4]u8 = @splat(0);
+    writeRgbaPixel(&out, 0, .rgba8888, 10, 20, 30, 40);
+    try testing.expectEqual([4]u8{ 10, 20, 30, 40 }, out);
+    writeRgbaPixel(&out, 0, .rgb888, 1, 2, 3, 255);
+    try testing.expectEqual([3]u8{ 1, 2, 3 }, out[0..3].*);
+    writeRgbaPixel(&out, 0, .rgb565, 255, 0, 0, 255);
+    try testing.expectEqual([2]u8{ 0x00, 0xF8 }, out[0..2].*);
+}

@@ -31,3 +31,12 @@ pub fn packWrite(register: u16, value: u8) [wire.frame_bytes]u8 {
     const pointer = packReg(register);
     return .{ pointer[0], pointer[1], value };
 }
+
+test "i2c_bind packs SCCB 16-bit register pointers and write frames big-endian" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, 2), wire.reg_bytes);
+    try testing.expectEqual(@as(usize, 3), wire.frame_bytes);
+    try testing.expectEqual([2]u8{ 0x30, 0x0A }, packReg(0x300A));
+    try testing.expectEqual([2]u8{ 0x00, 0x00 }, packReg(0x0000));
+    try testing.expectEqual([3]u8{ 0x30, 0x08, 0x82 }, packWrite(0x3008, 0x82));
+}

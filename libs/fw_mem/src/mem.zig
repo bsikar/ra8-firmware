@@ -552,3 +552,36 @@ export fn ra8_vsource_xip_ptr(
         .failed => |err| return err.code(),
     }
 }
+
+test "fw_mem C ABI arena and slab entry points enforce nulls and lifecycle" {
+    const testing = std.testing;
+    var backing: [256]u8 align(16) = @splat(0);
+    var a: arena.Arena = undefined;
+    try testing.expectEqual(Err.null_ptr.code(), fw_arena_init(null, &backing, backing.len));
+    try testing.expectEqual(Err.ok.code(), fw_arena_init(&a, &backing, backing.len));
+
+    var rem: u32 = 0;
+    try testing.expectEqual(Err.ok.code(), fw_arena_remaining(&a, &rem));
+    try testing.expectEqual(@as(u32, 256), rem);
+
+    var ptr: ?*anyopaque = null;
+    try testing.expectEqual(Err.ok.code(), fw_arena_carve(&a, 32, 8, &ptr));
+    try testing.expect(ptr != null);
+
+    var hw: u32 = 0;
+    try testing.expectEqual(Err.ok.code(), fw_arena_high_water(&a, &hw));
+    try testing.expect(hw >= 32);
+    try testing.expectEqual(Err.ok.code(), fw_arena_reset(&a));
+
+    var s: slab.Slab = undefined;
+    try testing.expectEqual(Err.null_ptr.code(), ra8_slab_init(null, &backing, backing.len, 32));
+    try testing.expectEqual(Err.ok.code(), ra8_slab_init(&s, &backing, backing.len, 32));
+    var cell: ?*anyopaque = null;
+    try testing.expectEqual(Err.ok.code(), ra8_slab_alloc(&s, &cell));
+    try testing.expect(cell != null);
+    var free_cnt: u32 = 0;
+    var total_cnt: u32 = 0;
+    try testing.expectEqual(Err.ok.code(), ra8_slab_stats(&s, &free_cnt, &total_cnt));
+    try testing.expectEqual(total_cnt - 1, free_cnt);
+    try testing.expectEqual(Err.ok.code(), ra8_slab_free(&s, cell));
+}

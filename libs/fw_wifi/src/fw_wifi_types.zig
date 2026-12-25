@@ -52,3 +52,15 @@ pub const Config = extern struct {
     ip_bind: ?IpBindFn = null,
     ip_ctx: ?*anyopaque = null,
 };
+
+test "fw_wifi_types Backend and Config default all vtable pointers to null" {
+    const testing = @import("std").testing;
+    const b: Backend = .{};
+    try testing.expectEqual(@as(?*const anyopaque, null), @as(?*const anyopaque, b.open));
+    try testing.expectEqual(@as(?*const anyopaque, null), @as(?*const anyopaque, b.scan));
+    const cfg: Config = .{};
+    try testing.expectEqual(@as(?*const Backend, null), cfg.backend);
+    try testing.expectEqual(@as(?*anyopaque, null), cfg.backend_ctx);
+    try testing.expectEqual(@as(usize, 11 * @sizeOf(usize)), @sizeOf(Backend));
+    try testing.expectEqual(@as(usize, 4 * @sizeOf(usize)), @sizeOf(Config));
+}

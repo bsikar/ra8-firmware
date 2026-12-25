@@ -43,9 +43,25 @@ pub fn build(b: *std.Build) void {
     // The membrane and bus half reference firmware link-time seams, so host
     // unit tests cover the pure policy and ABI layout files directly.
     const test_sources = [_][]const u8{
+        "src/internal/root.zig",
         "src/internal/policy.zig",
         "src/internal/abi_types.zig",
     };
+    const bus_test_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "fw_fs", .module = fs_mod } },
+        .root_source_file = b.path("src/internal/bus.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = bus_test_mod })).step);
+    const sdfont_abi_test_mod = b.createModule(.{
+        .imports = &.{ .{ .name = "ra8_hal", .module = hal_mod }, .{ .name = "ra8_sdmmc_spi", .module = sdmmc_mod }, .{ .name = "fw_fs", .module = fs_mod } },
+        .root_source_file = b.path("src/ra8_sdfont.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = sdfont_abi_test_mod })).step);
+
     for (test_sources) |source| {
         const test_module = b.createModule(.{
             .root_source_file = b.path(source),

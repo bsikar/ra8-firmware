@@ -344,3 +344,16 @@ pub export fn fw_wifi_scan(wifi: ?*Wifi, out: ?[*]Ap, max: u16, count: ?*u16) ca
     found.* = kept;
     return implementation.err_ok;
 }
+
+test "fw_wifi exported entry points reject null handles and missing backend" {
+    const testing = std.testing;
+    var w: Wifi = .{};
+    const empty_cfg: Config = .{};
+    var st: Status = .{};
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_init(null, &empty_cfg));
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_init(&w, null));
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_init(&w, &empty_cfg));
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_deinit(null));
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_status(null, &st));
+    try testing.expectEqual(implementation.err_null_ptr, fw_wifi_status(&w, null));
+}

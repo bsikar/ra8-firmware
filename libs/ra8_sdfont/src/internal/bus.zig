@@ -203,3 +203,12 @@ comptime {
     std.debug.assert(@offsetOf(SciSpiCfg, "mode") == 8);
     std.debug.assert(@offsetOf(SciSpiCfg, "lsb_first") == 9);
 }
+
+test "ra8_sdfont bus ABI structs keep expected C layout and init clock floor" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u32, 400_000), spi_clock_init_hz);
+    try testing.expectEqual(@as(usize, 4 * @sizeOf(usize)), @sizeOf(Transport));
+    try testing.expectEqual(@as(usize, 7 * @sizeOf(usize)), @sizeOf(PinInterface));
+    try testing.expectEqual(@as(u8, 0), @backingInt(Level.low));
+    try testing.expectEqual(@as(u8, 1), @backingInt(Level.high));
+}

@@ -1,12 +1,14 @@
 {
   "test_roots": [
     "src/internal/root.zig",
-    "tests/abi_test.zig"
+    "tests/abi_test.zig",
+    "src/fw_camera_io.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
     "src/fw_camera_stream.zig",
-    "tests/abi_test.zig"
+    "tests/abi_test.zig",
+    "src/fw_camera_io.zig"
   ],
   "minimum_tests": 18
 }

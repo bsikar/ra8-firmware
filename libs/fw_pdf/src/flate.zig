@@ -347,3 +347,15 @@ pub fn zlibCompressStored(src: []const u8, out: []u8) PdfError![]u8 {
     w += 4;
     return out[0..w];
 }
+
+test "pdf flate roundtrips stored zlib stream and checks adler32" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 0x11E6_0398), adler32("Wikipedia"));
+    const payload = "RA8 PDF flate inline test payload";
+    var compressed: [128]u8 = undefined;
+    const z = try zlibCompressStored(payload, &compressed);
+    var decoded: [128]u8 = undefined;
+    const plain = try inflateZlib(z, &decoded);
+    try testing.expectEqualStrings(payload, plain);
+    try testing.expectError(PdfError.CorruptStream, inflateZlib(&[_]u8{ 0x78, 0x00 }, &decoded));
+}

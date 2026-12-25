@@ -656,3 +656,21 @@ fn extractStreamSlice(data: []const u8, start: usize, dict_bytes: []const u8) Pd
     if (end > start and data[end - 1] == '\r') end -= 1;
     return .{ .data = data[start..end], .end_pos = found + 9 };
 }
+
+test "pdf lexer decodes names, literal/hex strings, and dict lookups" {
+    const testing = std.testing;
+    try testing.expect(isWhitespace(' ') and isWhitespace('\n') and !isWhitespace('A'));
+    try testing.expect(isDelimiter('(') and isDelimiter('/') and !isDelimiter('x'));
+    try testing.expectEqual(@as(?u4, 0xA), hexVal('a'));
+    try testing.expectEqual(@as(?u4, 0xF), hexVal('F'));
+    try testing.expectEqual(@as(?u4, null), hexVal('z'));
+
+    var out: [32]u8 = undefined;
+    try testing.expectEqualStrings("A#B", try decodeName("A#23B", &out));
+    try testing.expect(nameEql("Type", "Type"));
+    try testing.expectEqualStrings("Hi\n", try decodeLiteralString("Hi\\n", &out));
+    try testing.expectEqualStrings("AB", try decodeHexString("4142", &out));
+
+    const v = (try dictLookup("/Count 3 /Name /Page", "Count")).?;
+    try testing.expectEqual(@as(?i64, 3), v.asInt());
+}

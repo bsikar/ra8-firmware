@@ -79,3 +79,10 @@ pub fn fw_update_rollback(session_opt: ?*Session, reason: u16) u16 {
     const session = session_opt orelse return Err.null_ptr.raw();
     return sess.rollback(session, reason);
 }
+
+test "fw_update entry points guard null session and buffer pointers" {
+    const testing = @import("std").testing;
+    var byte = [_]u8{0x42};
+    try testing.expectEqual(Err.null_ptr.raw(), fw_update_stage_write(null, 0, &byte, 1));
+    try testing.expectEqual(Err.null_ptr.raw(), fw_update_stage_finish(null));
+}

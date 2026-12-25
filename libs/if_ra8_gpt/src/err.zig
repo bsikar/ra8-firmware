@@ -15,3 +15,14 @@ pub const Err = struct {
     pub const busy: u16 = 0x109;
     pub const would_block: u16 = 0x10B;
 };
+
+test "if_ra8_gpt Err codes match ra8_err_t numeric contract" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u16, 0), Err.ok);
+    try testing.expectEqual(@as(u16, 0x103), Err.invalid_arg);
+    try testing.expectEqual(@as(u16, 0x104), Err.invalid_state);
+    try testing.expectEqual(@as(u16, 0x106), Err.not_found);
+    try testing.expectEqual(@as(u16, 0x107), Err.not_supported);
+    try testing.expectEqual(@as(u16, 0x109), Err.busy);
+    try testing.expectEqual(@as(u16, 0x10B), Err.would_block);
+}

@@ -151,6 +151,14 @@ pub fn build(b: *std.Build) void {
         }),
     });
     test_step.dependOn(&b.addRunArtifact(scratch_tests).step);
+    for ([_][]const u8{ "src/codec/types.zig", "src/codec/pixel.zig", "src/codec/jpeg_idct.zig" }) |codec_src| {
+        const cm = b.createModule(.{
+            .root_source_file = b.path(codec_src),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = cm })).step);
+    }
     for (codec_test_roots) |root_path| {
         const test_mod = b.createModule(.{
             .root_source_file = b.path(root_path),

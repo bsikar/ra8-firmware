@@ -1,7 +1,10 @@
 {
   "test_roots": [
     "src/internal/policy.zig",
-    "src/internal/abi_types.zig"
+    "src/internal/abi_types.zig",
+    "src/internal/root.zig",
+    "src/internal/bus.zig",
+    "src/ra8_sdfont.zig"
   ],
   "covered_sources": [
     "src/internal/abi_types.zig",

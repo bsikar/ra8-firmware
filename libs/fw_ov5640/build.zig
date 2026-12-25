@@ -90,4 +90,16 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_bind_tests.step);
+    const i2c_bind_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/i2c_bind.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const ov_facade_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_ov5640.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = i2c_bind_test_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = ov_facade_test_mod })).step);
 }

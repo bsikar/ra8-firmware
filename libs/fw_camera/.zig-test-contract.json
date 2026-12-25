@@ -2,7 +2,12 @@
   "test_roots": [
     "src/internal/root.zig",
     "tests/abi_test.zig",
-    "tests/backends_test.zig"
+    "tests/backends_test.zig",
+    "src/fw_camera.zig",
+    "src/abi_types.zig",
+    "src/camera.zig",
+    "src/source_memory.zig",
+    "src/codec_passthrough.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",
@@ -14,7 +19,8 @@
     "src/backends.zig",
     "src/root.zig",
     "tests/abi_test.zig",
-    "tests/backends_test.zig"
+    "tests/backends_test.zig",
+    "src/fw_camera.zig"
   ],
   "minimum_tests": 90
 }

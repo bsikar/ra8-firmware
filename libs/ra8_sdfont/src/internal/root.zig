@@ -26,3 +26,11 @@ pub const limits = struct {
 
 /// Filename used when the caller leaves `filename` NULL.
 pub const default_font_name: [:0]const u8 = "FONT.OTF";
+
+test "ra8_sdfont shared vocabulary constants match contract" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u16, 0), err.ok);
+    try testing.expectEqual(@as(u16, 0x504), err.null_ptr);
+    try testing.expectEqual(@as(u32, 16), limits.min_font_bytes);
+    try testing.expectEqualStrings("FONT.OTF", default_font_name);
+}

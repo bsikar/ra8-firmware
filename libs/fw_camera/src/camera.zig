@@ -144,3 +144,17 @@ pub export fn fw_camera_codec_encode(
     }
     return output_valid;
 }
+
+test "fw_camera facade rejects null and uninitialized handles cleanly" {
+    const testing = std.testing;
+    try testing.expectEqual(err.null_ptr, fw_camera_frame_validate(null));
+    var info: Info = .{};
+    try testing.expectEqual(err.null_ptr, fw_camera_source_get_info(null, &info));
+    var src: Source = .{};
+    try testing.expectEqual(err.not_initialized, fw_camera_source_get_info(&src, &info));
+    try testing.expectEqual(err.not_initialized, fw_camera_source_stop(&src));
+    var codec: Codec = .{};
+    var frame: Frame = .{};
+    var buf: Buffer = .{};
+    try testing.expectEqual(err.not_initialized, fw_camera_codec_encode(&codec, &frame, &buf, &frame));
+}

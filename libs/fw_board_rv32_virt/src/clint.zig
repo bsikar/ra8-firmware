@@ -109,7 +109,7 @@ pub const Controller = struct {
         }
     }
 
-    pub fn advanceMock(self: *Controller, delta_ticks: u64) bool {
+    fn advanceMock(self: *Controller, delta_ticks: u64) bool {
         self.shadow_mtime +%= delta_ticks;
         return self.shadow_mtime >= self.shadow_mtimecmp;
     }
@@ -166,4 +166,10 @@ test "CLINT Controller schedules 100 Hz tick and detects expiry" {
 
     clint.setSoftIrq(true);
     try std.testing.expectEqual(@as(u32, 1), clint.shadow_msip);
+}
+
+test "ticksPerInterval rejects zero and above-timebase frequencies" {
+    try std.testing.expectError(error.InvalidFrequency, ticksPerInterval(default_timebase_hz, 0));
+    try std.testing.expectError(error.InvalidFrequency, ticksPerInterval(100, 1000));
+    try std.testing.expectEqual(@as(u64, 1), try ticksPerInterval(1000, 1000));
 }

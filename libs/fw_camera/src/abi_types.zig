@@ -119,3 +119,19 @@ pub fn sourceStopErr(source: ?*const Source) u16 {
     if (iface.stop == null) return err.not_initialized;
     return err.ok;
 }
+
+test "abi_types maps every fault enum and validates source handles" {
+    const testing = std.testing;
+    try testing.expectEqual(err.ok, frameErr(.ok));
+    try testing.expectEqual(err.null_ptr, frameErr(.null_data));
+    try testing.expectEqual(err.invalid_arg, frameErr(.odd_uyvy_width));
+    try testing.expectEqual(err.invalid_size, frameErr(.bytes_short));
+    try testing.expectEqual(err.ok, bufferErr(.ok));
+    try testing.expectEqual(err.null_ptr, bufferErr(.null_data));
+    try testing.expectEqual(err.invalid_size, bufferErr(.zero_capacity));
+    try testing.expectEqual(err.invalid_size, captureErr(.alias_mismatch));
+    try testing.expectEqual(err.null_ptr, sourceHandleErr(null));
+    var empty: Source = .{};
+    try testing.expectEqual(err.not_initialized, sourceHandleErr(&empty));
+    try testing.expectEqual(err.not_initialized, sourceStopErr(&empty));
+}

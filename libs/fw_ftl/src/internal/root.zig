@@ -572,3 +572,35 @@ pub fn decodeCommit(map: []u16, pblocks: []Pblock, buf: []const u8) void {
         offset += ck_pblock_entry_bytes;
     }
 }
+
+test "fw_ftl core bounds, wear, endian, overlap, and bitmap helpers" {
+    const testing = std.testing;
+    try testing.expectEqual(ok, boundsStatus(8, 0, 8));
+    try testing.expectEqual(err_out_of_range, boundsStatus(8, 7, 2));
+    try testing.expectEqual(ok, boundsStatus(8, 0, 0));
+    try testing.expectEqual(err_out_of_range, boundsStatus(8, 8, 1));
+    try testing.expectEqual(ok, initSizingStatus(4, 6));
+    try testing.expectEqual(err_invalid_size, initSizingStatus(0, 4));
+    try testing.expectEqual(err_invalid_size, initSizingStatus(4, max_pblocks + 1));
+
+    var map = [_]u16{ 0, 0, 0, 0 };
+    var pblocks: [6]Pblock = @splat(.{});
+    resetTables(&map, &pblocks);
+    try testing.expectEqual(unmapped, map[0]);
+    try testing.expectEqual(@as(?u32, 0), pickFree(&pblocks));
+    commitWrite(&map, &pblocks, 0, 0);
+    try testing.expectEqual(@as(u16, 0), map[0]);
+    try testing.expectEqual(pstate_live, pblocks[0].state);
+    unmapOne(&map, &pblocks, 0);
+    try testing.expectEqual(unmapped, map[0]);
+    try testing.expectEqual(pstate_stale, pblocks[0].state);
+
+    var le_buf: [4]u8 = @splat(0);
+    putLe16(le_buf[0..2], 0x1234);
+    try testing.expectEqual(@as(u16, 0x1234), getLe16(le_buf[0..2]));
+    putLe32(&le_buf, 0x89AB_CDEF);
+    try testing.expectEqual(@as(u32, 0x89AB_CDEF), getLe32(&le_buf));
+    try testing.expect(rangesOverlap(100, 16, 112, 8));
+    try testing.expect(!rangesOverlap(100, 16, 116, 8));
+    try testing.expectEqual(@as(u32, 0xCBF43926), crc32("123456789"));
+}

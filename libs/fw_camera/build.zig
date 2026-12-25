@@ -124,4 +124,23 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
     test_step.dependOn(&run_backends_tests.step);
+
+    const abi_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/abi_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const source_memory_mod = b.createModule(.{
+        .root_source_file = b.path("src/source_memory.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const codec_passthrough_mod = b.createModule(.{
+        .root_source_file = b.path("src/codec_passthrough.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    for ([_]*std.Build.Module{ cam_facade_mod, abi_types_mod, facade_module, source_memory_mod, codec_passthrough_mod }) |m| {
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
+    }
 }

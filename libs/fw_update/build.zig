@@ -114,6 +114,9 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(pipeline_tests).step);
     test_step.dependOn(&b.addRunArtifact(bundle_tests).step);
     test_step.dependOn(&b.addRunArtifact(reconcile_tests).step);
+    for ([_]*std.Build.Module{ err_mod, abi_mod, bundle_abi_mod, reconcile_abi_mod }) |m| {
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
+    }
 
     if (target.result.os.tag != .freestanding) {
         const upd_abi_mod = b.createModule(.{

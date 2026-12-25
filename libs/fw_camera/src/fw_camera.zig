@@ -109,14 +109,39 @@ pub extern fn fw_camera_source_ceu_init(
     state: ?*anyopaque,
     cfg: ?*const anyopaque,
 ) callconv(.c) u16;
-pub extern fn priv_cam_ceu_wait_for_frame(state: ?*anyopaque, out_bytes: ?*u32) callconv(.c) u16;
-pub extern fn priv_cam_ceu_capture(
+const priv_cam_ceu_extern = struct {
+    extern fn priv_cam_ceu_wait_for_frame(state: ?*anyopaque, out_bytes: ?*u32) callconv(.c) u16;
+    extern fn priv_cam_ceu_capture(
+        state: ?*anyopaque,
+        buffer: ?*const Buffer,
+        out_frame: ?*Frame,
+    ) callconv(.c) u16;
+};
+
+pub fn priv_cam_ceu_wait_for_frame(state: ?*anyopaque, out_bytes: ?*u32) callconv(.c) u16 {
+    if (!@import("builtin").is_test) @compileError("priv_cam_ceu_wait_for_frame is test-only");
+    return priv_cam_ceu_extern.priv_cam_ceu_wait_for_frame(state, out_bytes);
+}
+
+pub fn priv_cam_ceu_capture(
     state: ?*anyopaque,
     buffer: ?*const Buffer,
     out_frame: ?*Frame,
-) callconv(.c) u16;
+) callconv(.c) u16 {
+    if (!@import("builtin").is_test) @compileError("priv_cam_ceu_capture is test-only");
+    return priv_cam_ceu_extern.priv_cam_ceu_capture(state, buffer, out_frame);
+}
 
 pub const abi = struct {
     pub extern fn fw_camera_source_ceu_init(source: ?*anyopaque, state: ?*anyopaque, cfg: ?*const anyopaque) callconv(.c) u16;
     pub extern fn fw_camera_codec_encode(codec: ?*anyopaque, input: ?*const anyopaque, output_buffer: ?*const anyopaque, out_frame: ?*anyopaque) callconv(.c) u16;
 };
+
+test "fw_camera ABI struct sizes and error codes stay locked" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u16, 0), err.ok);
+    try testing.expectEqual(@as(u16, 0x504), err.null_ptr);
+    try testing.expectEqual(@sizeOf(Frame), @sizeOf(MemorySourceState));
+    try testing.expectEqual(@as(usize, @sizeOf(usize) * 2), @sizeOf(Source));
+    try testing.expectEqual(@as(usize, @sizeOf(usize) * 2), @sizeOf(Codec));
+}

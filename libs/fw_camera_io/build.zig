@@ -70,7 +70,13 @@ pub fn build(b: *std.Build) void {
 
     const run_internal_tests = b.addRunArtifact(internal_tests);
     const run_abi_tests = b.addRunArtifact(abi_tests);
+    const fw_camera_io_inline = b.createModule(.{
+        .root_source_file = b.path("src/fw_camera_io.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
     const test_step = b.step("test", "Run Zig fw_camera_io tests");
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = fw_camera_io_inline })).step);
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_abi_tests.step);
 }

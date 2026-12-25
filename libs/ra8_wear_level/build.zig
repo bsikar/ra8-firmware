@@ -36,6 +36,14 @@ fn addTests(
     };
 
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = core_mod })).step);
+    for ([_][]const u8{ "src/types.zig", "src/bbt.zig", "src/lx_abi_types.zig" }) |src_path| {
+        const m = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
+    }
 
     for (test_files) |tf| {
         const tm = b.createModule(.{

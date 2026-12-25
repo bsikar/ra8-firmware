@@ -122,3 +122,13 @@ pub const abi = struct {
     pub extern fn fw_timer_bind(tmr: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
     pub extern fn fw_pwm_bind(pwm: ?*anyopaque, iface: ?*const anyopaque, ctx: ?*anyopaque) callconv(.c) u16;
 };
+
+test "fw_if_api default filesystem vtables initialize all function pointers to null" {
+    const testing = @import("std").testing;
+    const ns: fs.NamespaceIface = .{};
+    const st: fs.StreamIface = .{};
+    const tx: fs.TransactionIface = .{};
+    try testing.expect(ns.stat == null and ns.mkdir == null);
+    try testing.expect(st.open == null and st.read == null and st.close == null);
+    try testing.expect(tx.begin == null and tx.commit == null and tx.abort == null);
+}

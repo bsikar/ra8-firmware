@@ -82,3 +82,37 @@ pub export fn fw_camera_source_memory_init(
     handle.ctx = backend;
     return err.ok;
 }
+
+test "source_memory captures fixed frame and clears state on stop" {
+    const testing = @import("std").testing;
+    var src_bytes = [_]u8{ 0xAA, 0xBB, 0xCC, 0xDD };
+    const fixed: core.Frame = .{
+        .data = &src_bytes,
+        .bytes = src_bytes.len,
+        .stride_bytes = 0,
+        .width = 4,
+        .height = 4,
+        .format = abi.format.jpeg,
+    };
+    var source: abi.Source = .{};
+    var state: State = .{};
+    try testing.expectEqual(err.null_ptr, fw_camera_source_memory_init(null, &state, &fixed));
+    try testing.expectEqual(err.ok, fw_camera_source_memory_init(&source, &state, &fixed));
+
+    var info: core.Info = .{};
+    try testing.expectEqual(err.ok, source.iface.?.get_info.?(source.ctx, &info));
+    try testing.expectEqual(@as(u16, 4), info.width);
+
+    var dst: [4]u8 = @splat(0);
+    const cap_buf: core.Buffer = .{ .data = &dst, .capacity = dst.len };
+    var out_frame: core.Frame = .{};
+    try testing.expectEqual(err.ok, source.iface.?.capture.?(source.ctx, &cap_buf, &out_frame));
+    try testing.expectEqualSlices(u8, &src_bytes, &dst);
+
+    var tiny: [2]u8 = @splat(0);
+    const short_buf: core.Buffer = .{ .data = &tiny, .capacity = tiny.len };
+    try testing.expectEqual(err.invalid_size, source.iface.?.capture.?(source.ctx, &short_buf, &out_frame));
+
+    try testing.expectEqual(err.ok, source.iface.?.stop.?(source.ctx));
+    try testing.expectEqual(@as(?[*]u8, null), state.frame.data);
+}

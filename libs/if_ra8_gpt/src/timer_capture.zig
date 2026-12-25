@@ -55,3 +55,43 @@ pub fn read(channel: u8, out_counts: ?*u32) u16 {
     if (!states[channel].latched) return Err.would_block;
     return hal.abi.ra8_gpt_capture_read(channel, hal.gpt.Ccr.a, out_counts);
 }
+
+comptime {
+    if (@import("builtin").is_test) {
+        const Stub = struct {
+            fn capCfg(_: u8, _: u8, _: u32) callconv(.c) u16 {
+                return Err.ok;
+            }
+            fn getStatus(_: u8, out: ?*u32) callconv(.c) u16 {
+                if (out) |p| p.* = 0;
+                return Err.ok;
+            }
+            fn clearStatus(_: u8, _: u32) callconv(.c) u16 {
+                return Err.ok;
+            }
+            fn capRead(_: u8, _: u8, out: ?*u32) callconv(.c) u16 {
+                if (out) |p| p.* = 0;
+                return Err.ok;
+            }
+        };
+        @export(&Stub.capCfg, .{ .name = "ra8_gpt_capture_configure", .linkage = .weak });
+        @export(&Stub.getStatus, .{ .name = "ra8_gpt_get_status", .linkage = .weak });
+        @export(&Stub.clearStatus, .{ .name = "ra8_gpt_clear_status", .linkage = .weak });
+        @export(&Stub.capRead, .{ .name = "ra8_gpt_capture_read", .linkage = .weak });
+    }
+}
+
+test "timer_capture validates sources and tracks arm/would_block/disarm state" {
+    const testing = @import("std").testing;
+    try testing.expect(!validSources(0));
+    try testing.expect(validSources(hal.gpt.CapSrc.valid_mask));
+    try testing.expect(!validSources(~hal.gpt.CapSrc.valid_mask));
+
+    disarm(0);
+    var counts: u32 = 0;
+    try testing.expectEqual(Err.invalid_state, read(0, &counts));
+    try testing.expectEqual(Err.ok, arm(0, hal.gpt.CapSrc.valid_mask));
+    try testing.expectEqual(Err.would_block, read(0, &counts));
+    disarm(0);
+    try testing.expectEqual(Err.invalid_state, read(0, &counts));
+}

@@ -84,4 +84,5 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_internal_tests.step);
     test_step.dependOn(&run_mount_tests.step);
     test_step.dependOn(&run_abi_tests.step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = implementation_module })).step);
 }

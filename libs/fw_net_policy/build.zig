@@ -41,4 +41,10 @@ pub fn build(b: *std.Build) void {
     });
     const tests = b.addTest(.{ .root_module = test_module });
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const urlguard_test_module = b.createModule(.{
+        .root_source_file = b.path("src/urlguard.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = urlguard_test_module })).step);
 }

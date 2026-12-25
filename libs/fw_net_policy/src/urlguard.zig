@@ -61,3 +61,24 @@ export fn fw_net_urlguard_path(url: ?[*:0]const u8, out: ?[*]u8, cap: usize) u16
     const text = url orelse return err.invalid_arg;
     return url_policy.copyPath(std.mem.span(text), buffer[0..cap]);
 }
+
+test "urlguard C ABI guards null pointers, capacities, and classification" {
+    const testing = std.testing;
+    try testing.expect(!fw_net_urlguard_scheme_allowed(null));
+    try testing.expect(fw_net_urlguard_scheme_allowed("https://example.test/book"));
+    try testing.expect(!fw_net_urlguard_scheme_allowed("file:///etc/passwd"));
+    try testing.expectEqual(@backingInt(AddrClass.unknown), fw_net_urlguard_classify_ip(null));
+    try testing.expectEqual(@backingInt(AddrClass.public), fw_net_urlguard_classify_ip("198.51.100.1"));
+    try testing.expect(fw_net_urlguard_addr_fetchable(@backingInt(AddrClass.public), false));
+    try testing.expect(!fw_net_urlguard_addr_fetchable(@backingInt(AddrClass.loopback), false));
+    try testing.expect(fw_net_urlguard_size_exceeds(100, 1, 100));
+    try testing.expect(!fw_net_urlguard_size_exceeds(50, 50, 100));
+
+    var buf: [64]u8 = @splat(0);
+    try testing.expectEqual(err.invalid_arg, fw_net_urlguard_host(null, &buf, buf.len));
+    try testing.expectEqual(err.invalid_arg, fw_net_urlguard_host("https://example.test/", &buf, 0));
+    try testing.expectEqual(err.ok, fw_net_urlguard_host("https://Example.Test/a?q=1", &buf, buf.len));
+    try testing.expectEqualStrings("example.test", std.mem.sliceTo(&buf, 0));
+    try testing.expectEqual(err.ok, fw_net_urlguard_path("https://example.test/a/b?q=1#frag", &buf, buf.len));
+    try testing.expectEqualStrings("/a/b", std.mem.sliceTo(&buf, 0));
+}

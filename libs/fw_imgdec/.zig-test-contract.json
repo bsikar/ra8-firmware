@@ -18,7 +18,10 @@
     "src/ra8_stbtt_alloc.zig",
     "src/ra8_stbtt_guard.zig",
     "tests/codec/gif_test.zig",
-    "tests/codec/adversarial_oom_test.zig"
+    "tests/codec/adversarial_oom_test.zig",
+    "src/codec/types.zig",
+    "src/codec/pixel.zig",
+    "src/codec/jpeg_idct.zig"
   ],
   "covered_sources": [
     "src/codec/bmp.zig",

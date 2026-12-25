@@ -283,4 +283,12 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&run_dma_tests.step);
     test_step.dependOn(&run_rng_tests.step);
     test_step.dependOn(&run_os_contract_tests.step);
+    const blockdev_inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/blockdev.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    for ([_]*std.Build.Module{ policy_module, blockdev_inline_mod, api_mod }) |m| {
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = m })).step);
+    }
 }

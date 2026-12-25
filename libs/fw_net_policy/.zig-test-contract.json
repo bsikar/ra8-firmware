@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "src/internal/root.zig"
+    "src/internal/root.zig",
+    "src/urlguard.zig"
   ],
   "covered_sources": [
     "src/internal/ascii.zig",

@@ -177,3 +177,25 @@ pub fn contained(parent: []const u8, candidate: []const u8) Fault!bool {
     if (candidate.len == base.len) return true;
     return candidate[base.len] == Policy.separator;
 }
+
+test "if path policy sanitizes reserved names, rejects traversal, and checks containment" {
+    const testing = std.testing;
+    try testing.expect(dotSegment(".") and dotSegment("..") and !dotSegment("a"));
+    try testing.expect(reservedBase("CON.txt") and reservedBase("com1") and !reservedBase("normal"));
+    try testing.expect(hasSeparator("a/b") and !hasSeparator("ab"));
+
+    var out: [32]u8 = @splat(0);
+    const clean = try sanitizeSegment("book_1.epub", &out);
+    try testing.expect(clean.verbatim);
+    try testing.expectEqualStrings("book_1.epub", out[0..clean.len]);
+
+    const fallback = try sanitizeSegment("..", &out);
+    try testing.expect(!fallback.verbatim);
+    try testing.expectEqualStrings(Policy.fallback, out[0..fallback.len]);
+
+    const joined_len = try joinUnder("/sd/books", "ch1.txt", &out);
+    try testing.expectEqualStrings("/sd/books/ch1.txt", out[0..joined_len]);
+    try testing.expectError(Fault.NotOneSegment, joinUnder("/sd/books", "../evil", &out));
+    try testing.expect(try contained("/sd/books", "/sd/books/ch1.txt"));
+    try testing.expect(!(try contained("/sd/books", "/sd/other/ch1.txt")));
+}

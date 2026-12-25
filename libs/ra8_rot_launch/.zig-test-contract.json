@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "src/internal/launch_gate.zig"
+    "src/internal/launch_gate.zig",
+    "src/launch_gate.zig"
   ],
   "covered_sources": [
     "src/internal/launch_gate.zig",

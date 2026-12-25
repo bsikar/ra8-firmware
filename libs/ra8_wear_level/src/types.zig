@@ -274,3 +274,18 @@ pub const SoftwareEcc = struct {
         return verifyAndCorrectSlice(data, spare_in);
     }
 };
+
+test "ra8_wear_level types CRC, endian helpers, and erased detection" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 0xCBF43926), crc32("123456789"));
+    try testing.expectEqual(@as(u16, 0x29B1), crc16Ccitt("123456789"));
+    var buf: [8]u8 = @splat(0xFF);
+    try testing.expect(isAllErased(&buf));
+    writeU16Le(buf[0..2], 0xCAFE);
+    try testing.expectEqual(@as(u16, 0xCAFE), readU16Le(buf[0..2]));
+    try testing.expect(!isAllErased(&buf));
+    writeU32Le(buf[0..4], 0x1234_5678);
+    try testing.expectEqual(@as(u32, 0x1234_5678), readU32Le(buf[0..4]));
+    writeU64Le(&buf, 0x0102_0304_0506_0708);
+    try testing.expectEqual(@as(u64, 0x0102_0304_0506_0708), readU64Le(&buf));
+}

@@ -85,4 +85,32 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_wifi tests");
     test_step.dependOn(&b.addRunArtifact(internal_tests).step);
     test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+    const wifi_types_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_wifi_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const wifi_facade_mod = b.createModule(.{
+        .root_source_file = b.path("src/fw_wifi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = wifi_types_mod })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = wifi_facade_mod })).step);
+    const wifi_log_fixture_obj = b.addObject(.{
+        .name = "fw_wifi_inline_log_fixture",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tests/log_fixture.zig"),
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    const wifi_inline_mod = b.createModule(.{
+        .imports = &.{.{ .name = "fw_core", .module = core_mod }},
+        .root_source_file = b.path("src/wifi.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    wifi_inline_mod.addObject(wifi_log_fixture_obj);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = wifi_inline_mod })).step);
 }

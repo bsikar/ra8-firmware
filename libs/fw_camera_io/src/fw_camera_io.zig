@@ -17,3 +17,11 @@ pub extern fn fw_camera_codec_encode_to_stream(
     stream: ?*anyopaque,
     out_written: ?*u32,
 ) callconv(.c) u16;
+
+test "fw_camera_io re-exports ABI error codes and buffer layout" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u16, 0), err.ok);
+    try testing.expectEqual(@as(u16, 0x504), err.null_ptr);
+    try testing.expectEqual(@sizeOf(core.Buffer), @sizeOf(Buffer));
+    try testing.expectEqual(@sizeOf(core.Frame), @sizeOf(Frame));
+}

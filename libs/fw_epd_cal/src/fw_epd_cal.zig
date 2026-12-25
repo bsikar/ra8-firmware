@@ -381,3 +381,24 @@ pub fn fw_epd_cal_provision(cfg: ?*const Config, vcom_mv: u16) callconv(.c) RawE
 
     return write(config.store.ctx, &blob, implementation.blob_size);
 }
+
+comptime {
+    if (@import("builtin").is_test) {
+        const Stub = struct {
+            fn logError(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+            fn logWarn(_: [*:0]const u8, _: [*:0]const u8) callconv(.c) void {}
+        };
+        @export(&Stub.logError, .{ .name = "ra8_log_emit_error", .linkage = .weak });
+        @export(&Stub.logWarn, .{ .name = "ra8_log_emit_warn", .linkage = .weak });
+    }
+}
+
+test "fw_epd_cal ABI structs and pure range guards" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u8, 0), @backingInt(Source.none));
+    const lim: Limits = .{ .min_mv = 200, .max_mv = 4000 };
+    const cfg: Config = .{ .limits = lim };
+    try testing.expectEqual(err(.invalid_state), fw_epd_cal_apply(&cfg, &.{ .vcom_mv = 1500, .source = .none }));
+    try testing.expectEqual(err(.not_supported), fw_epd_cal_apply(&cfg, &.{ .vcom_mv = 1500, .source = .panel }));
+    try testing.expectEqual(err(.not_supported), fw_epd_cal_provision(&cfg, 1500));
+}

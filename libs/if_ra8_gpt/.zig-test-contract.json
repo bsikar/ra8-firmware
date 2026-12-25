@@ -1,6 +1,8 @@
 {
   "test_roots": [
-    "src/internal/claim.zig"
+    "src/internal/claim.zig",
+    "src/err.zig",
+    "src/timer_capture.zig"
   ],
   "covered_sources": [
     "src/err.zig",

@@ -128,3 +128,19 @@ fn clampI64(v: i64) u8 {
 comptime {
     _ = pixel;
 }
+
+test "jpeg idct8x8 DC-only block level-shifts to 128 and clamps extremes" {
+    const testing = @import("std").testing;
+    var block: [64]i32 = @splat(0);
+    var dst: [64]u8 = @splat(0);
+    idct8x8(&block, &dst, 0, 8);
+    for (dst) |px| try testing.expectEqual(@as(u8, 128), px);
+
+    block[0] = 2048;
+    idct8x8(&block, &dst, 0, 8);
+    for (dst) |px| try testing.expectEqual(@as(u8, 255), px);
+
+    block[0] = -2048;
+    idct8x8(&block, &dst, 0, 8);
+    for (dst) |px| try testing.expectEqual(@as(u8, 0), px);
+}

@@ -62,3 +62,11 @@ comptime {
     _ = reading;
     _ = djvu;
 }
+
+test "fw_pdf root wires inline submodule tests" {
+    _ = lexer;
+    _ = flate;
+    _ = djvu;
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u8, 48), lexer.max_nesting_depth);
+}

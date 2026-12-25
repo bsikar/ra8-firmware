@@ -12,3 +12,10 @@ pub const Lease = impl.Lease;
 pub const IpBindFn = types.IpBindFn;
 pub const Backend = types.Backend;
 pub const Config = types.Config;
+
+test "fw_wifi facade re-exports expected MAC length and types" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(usize, 6), mac_bytes);
+    try testing.expectEqual(@sizeOf(impl.Mac), @sizeOf(Mac));
+    try testing.expectEqual(@sizeOf(types.Config), @sizeOf(Config));
+}

@@ -86,3 +86,18 @@ fn isPrivate(o0: u8, o1: u8) bool {
     if (o0 == range.cgnat) return (o1 >= range.cgnat_lo) and (o1 <= range.cgnat_hi);
     return false;
 }
+
+test "v4 parse and classify cover canonical quads, rejects, and boundaries" {
+    const testing = @import("std").testing;
+    try testing.expectEqual([4]u8{ 198, 51, 100, 1 }, parse("198.51.100.1").?);
+    try testing.expectEqual(@as(?[4]u8, null), parse("01.2.3.4"));
+    try testing.expectEqual(@as(?[4]u8, null), parse("256.0.0.1"));
+    try testing.expectEqual(@as(?[4]u8, null), parse("1.2.3"));
+    try testing.expectEqual(@as(?[4]u8, null), parse("1.2.3.4 "));
+    try testing.expectEqual(AddrClass.public, classify(.{ 198, 51, 100, 1 }));
+    try testing.expectEqual(AddrClass.loopback, classify(.{ 127, 0, 0, 1 }));
+    try testing.expectEqual(AddrClass.linklocal, classify(.{ 169, 254, 1, 1 }));
+    try testing.expectEqual(AddrClass.private, classify(.{ 100, 64, 0, 1 }));
+    try testing.expectEqual(AddrClass.unknown, classify(.{ 0, 0, 0, 0 }));
+    try testing.expectEqual(AddrClass.unknown, classify(.{ 224, 0, 0, 1 }));
+}

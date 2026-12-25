@@ -182,3 +182,12 @@ pub fn validateDims(width: u32, height: u32, opts: DecodeOptions) DecodeError!vo
     const total = @as(u64, width) * @as(u64, height);
     if (total == 0 or total > Limits.max_pixels) return error.InvalidDimensions;
 }
+
+test "codec Format maskBit and fromMaskBit roundtrip all supported formats" {
+    const testing = @import("std").testing;
+    inline for (.{ Format.jpeg, Format.png, Format.gif, Format.bmp }) |fmt| {
+        try testing.expectEqual(@as(?Format, fmt), Format.fromMaskBit(fmt.maskBit()));
+    }
+    try testing.expectEqual(@as(?Format, null), Format.fromMaskBit(FormatMask.none));
+    try testing.expectEqual(@as(?Format, null), Format.fromMaskBit(0x8000_0000));
+}

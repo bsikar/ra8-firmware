@@ -40,3 +40,27 @@ pub export fn fw_camera_codec_passthrough_init(codec: ?*abi.Codec) callconv(.c) 
     handle.ctx = null;
     return err.ok;
 }
+
+test "codec_passthrough aliases jpeg input and rejects non-jpeg format" {
+    const testing = @import("std").testing;
+    var codec: abi.Codec = .{};
+    try testing.expectEqual(err.null_ptr, fw_camera_codec_passthrough_init(null));
+    try testing.expectEqual(err.ok, fw_camera_codec_passthrough_init(&codec));
+
+    var raw = [_]u8{ 0xFF, 0xD8, 0xFF, 0xD9 };
+    const jpeg_frame: core.Frame = .{
+        .data = &raw,
+        .bytes = raw.len,
+        .width = 8,
+        .height = 8,
+        .format = abi.format.jpeg,
+    };
+    var out: core.Frame = .{};
+    try testing.expectEqual(err.ok, codec.iface.?.encode.?(codec.ctx, &jpeg_frame, null, &out));
+    try testing.expectEqual(jpeg_frame.data, out.data);
+    try testing.expectEqual(jpeg_frame.bytes, out.bytes);
+
+    var non_jpeg = jpeg_frame;
+    non_jpeg.format = abi.format.uyvy422;
+    try testing.expectEqual(err.not_supported, codec.iface.?.encode.?(codec.ctx, &non_jpeg, null, &out));
+}

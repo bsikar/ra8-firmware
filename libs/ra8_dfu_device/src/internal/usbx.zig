@@ -71,3 +71,13 @@ pub extern fn _ux_device_stack_class_register(
 ) callconv(.c) u32;
 
 pub extern fn _ux_device_class_dfu_entry(command: ?*anyopaque) callconv(.c) u32;
+
+test "usbx DFU parameter layout and capability flags match ABI" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u32, 0), success);
+    try testing.expectEqual(@as(usize, 0), media_status_ok);
+    try testing.expectEqual(@as(usize, 2), media_status_error);
+    try testing.expectEqual(@as(usize, 0x01), capability_can_download);
+    try testing.expectEqual(@as(usize, 0x02), capability_can_upload);
+    try testing.expectEqual(@as(usize, 10 * @sizeOf(usize)), @sizeOf(DfuParameter));
+}

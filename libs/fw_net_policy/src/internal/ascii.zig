@@ -33,3 +33,17 @@ pub fn startsWithCi(s: []const u8, prefix: []const u8) bool {
     }
     return true;
 }
+
+test "ascii helpers handle case folding, hex digits, and out-of-bounds" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(u8, 'a'), byteAt("abc", 0));
+    try testing.expectEqual(@as(u8, 0), byteAt("abc", 3));
+    try testing.expectEqual(@as(u8, 'z'), lower('Z'));
+    try testing.expectEqual(@as(u8, '7'), lower('7'));
+    try testing.expectEqual(@as(?u8, 0), hexValue('0'));
+    try testing.expectEqual(@as(?u8, 10), hexValue('a'));
+    try testing.expectEqual(@as(?u8, 15), hexValue('F'));
+    try testing.expectEqual(@as(?u8, null), hexValue('g'));
+    try testing.expect(startsWithCi("HTTPS://example.test", "https://"));
+    try testing.expect(!startsWithCi("http", "https://"));
+}

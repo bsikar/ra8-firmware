@@ -41,4 +41,11 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run Zig fw_mem tests");
     const tests = b.addTest(.{ .root_module = fw_mem_mod });
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const mem_abi_test_mod = b.createModule(.{
+        .root_source_file = b.path("src/mem.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    const mem_abi_tests = b.addTest(.{ .root_module = mem_abi_test_mod });
+    test_step.dependOn(&b.addRunArtifact(mem_abi_tests).step);
 }

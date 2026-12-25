@@ -1,6 +1,7 @@
 {
   "test_roots": [
-    "src/fw_mem.zig"
+    "src/fw_mem.zig",
+    "src/mem.zig"
   ],
   "covered_sources": [
     "src/internal/arena.zig",

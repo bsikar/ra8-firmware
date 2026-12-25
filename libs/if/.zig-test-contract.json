@@ -15,7 +15,10 @@
     "tests/i2c_test.zig",
     "tests/dma_test.zig",
     "tests/os_contract_test.zig",
-    "src/facade.zig"
+    "src/facade.zig",
+    "src/internal/path.zig",
+    "src/blockdev.zig",
+    "src/fw_if_api.zig"
   ],
   "covered_sources": [
     "src/facade.zig",
@@ -51,7 +54,8 @@
     "src/i2c_bus_ops.zig",
     "src/spi_bus_ops.zig",
     "src/blockdev.zig",
-    "src/stream.zig"
+    "src/stream.zig",
+    "src/fw_if_api.zig"
   ],
   "minimum_tests": 117
 }

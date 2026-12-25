@@ -57,4 +57,5 @@ pub fn build(b: *std.Build) void {
     root_module.addImport("launch_gate", logic);
     const test_step = b.step("test", "Run Zig ra8_rot_launch tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = logic })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = abi })).step);
 }

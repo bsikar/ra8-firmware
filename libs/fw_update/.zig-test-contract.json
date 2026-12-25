@@ -2,7 +2,11 @@
   "test_roots": [
     "tests/pipeline_test.zig",
     "src/internal/bundle.zig",
-    "tests/reconcile_test.zig"
+    "tests/reconcile_test.zig",
+    "src/internal/err.zig",
+    "src/update.zig",
+    "src/bundle.zig",
+    "src/reconcile.zig"
   ],
   "covered_sources": [
     "src/bundle.zig",
