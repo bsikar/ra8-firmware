@@ -17,6 +17,10 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+_MIN_QUANT_BITS = 2
+_MAX_QUANT_BITS = 8
+_DET_TARGET_THRESHOLD = 0.5
+
 
 @dataclass(frozen=True)
 class QatConfig:
@@ -69,7 +73,7 @@ def run_qat_finetune(cfg: QatConfig) -> QatSummary:
     if cfg.task not in ("det", "ocr"):
         msg = f"unsupported QAT task {cfg.task!r}; expected 'det' or 'ocr'"
         raise ValueError(msg)
-    if cfg.steps < 1 or cfg.quant_bits < 2 or cfg.quant_bits > 8:
+    if cfg.steps < 1 or cfg.quant_bits < _MIN_QUANT_BITS or cfg.quant_bits > _MAX_QUANT_BITS:
         msg = "steps must be >= 1 and quant_bits in [2, 8]"
         raise ValueError(msg)
 
@@ -94,7 +98,13 @@ def run_qat_finetune(cfg: QatConfig) -> QatSummary:
 
         def forward(self, x: torch.Tensor) -> torch.Tensor:
             w_q = _ste_fake_quant(self.conv.weight)
-            return torch_f.conv2d(x, w_q, self.conv.bias, stride=self.conv.stride, padding=self.conv.padding)
+            return torch_f.conv2d(
+                x,
+                w_q,
+                self.conv.bias,
+                stride=self.conv.stride,
+                padding=self.conv.padding,
+            )
 
     if cfg.task == "det":
         model: nn.Module = nn.Sequential(
@@ -106,7 +116,7 @@ def run_qat_finetune(cfg: QatConfig) -> QatSummary:
             nn.Sigmoid(),
         ).to(device)
         x_batch = torch.rand(cfg.batch_size, 3, 64, 64, device=device)
-        target = (x_batch[:, :1, ::4, ::4] > 0.5).float()
+        target = (x_batch[:, :1, ::4, ::4] > _DET_TARGET_THRESHOLD).float()
         loss_fn = nn.BCELoss()
     else:
         model = nn.Sequential(
@@ -151,6 +161,7 @@ def run_qat_finetune(cfg: QatConfig) -> QatSummary:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for deterministic INT8 QAT fine-tuning."""
     parser = argparse.ArgumentParser(description="Run deterministic INT8 QAT fine-tuning")
     parser.add_argument("--task", choices=("det", "ocr"), required=True)
     parser.add_argument("--steps", type=int, default=80)

@@ -51,9 +51,7 @@ SKIP_DIRS = VENDORED_DIRS | {".git", ".zig-cache", "zig-out", "zig-pkg"}
 
 INCLUDE_RE = re.compile(r"^\s*#\s*include\s*[<\"]([^\">\n]+)[\">]", re.MULTILINE)
 IMPORT_RE = re.compile(r"@import\(\s*\"([^\"]+)\"\s*\)")
-BUILD_DEP_RE = re.compile(
-    r'(?:b\.(?:lazy)?[Dd]ependency|\.(?:module|artifact|path))\(\s*"([^"]+)"'
-)
+BUILD_DEP_RE = re.compile(r'(?:b\.(?:lazy)?[Dd]ependency|\.(?:module|artifact|path))\(\s*"([^"]+)"')
 ZON_DEP_KEY_RE = re.compile(r"^\s*\.([A-Za-z0-9_]+)\s*=\s*\.\{", re.MULTILINE)
 ZON_PATH_RE = re.compile(r'\.path\s*=\s*"([^"]+)"')
 VENDOR_RE = re.compile(r"(?i)(fsp_|bsp_|cmsis|core_cm[0-9]|hal_data|r_ioport)")
@@ -64,11 +62,17 @@ TARGETS = {
     "thumbv7em": {"target": "thumb-freestanding-eabi", "mcpu": "cortex_m4"},
 }
 _FINDINGS_PREVIEW_LIMIT = 80
+_MAX_SHIM_HEADER_LINES = 25
 PORTABLE_NAME_EXCEPTIONS = {"if", "if_stub"}
 # ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and libs/fw_arch_armv8m
-# architectural primitives permitted specifically for fw_rtos/fw_core/fw_rpc/fw_arch_armv8m/fw_board_rp2350.
+# architectural primitives permitted only for the core architecture/RTOS packages below.
 PORTABLE_ARCH_MMIO_LIBS = {"fw_rtos", "fw_core", "fw_rpc", "fw_arch_armv8m", "fw_board_rp2350"}
 ARCH_SCS_MMIO_RE = re.compile(r"\b0x[Ee]000_?[Ee0][0-9a-fA-F]{3}\b")
+_SHIM_HEADER_RE = re.compile(r'^\s*#\s*include\s*[<"]fw_[A-Za-z0-9_./]+[>"]', re.MULTILINE)
+
+
+class _SelfTestError(AssertionError):
+    """Raised when an internal self-test assertion fails."""
 
 
 def parse_table(readme_text: str) -> dict[str, str]:
@@ -80,7 +84,8 @@ def parse_table(readme_text: str) -> dict[str, str]:
             start = i
             break
     if start is None:
-        raise SystemExit("gate: no '## Portability' heading in libs/README.md")
+        msg = "gate: no '## Portability' heading in libs/README.md"
+        raise SystemExit(msg)
     table: dict[str, str] = {}
     row_re = re.compile(r"^\|\s*`([^`]+)`\s*\|\s*(portable|port-through-interface|RA8-only)\s*\|")
     for line in lines[start + 1 :]:
@@ -90,15 +95,18 @@ def parse_table(readme_text: str) -> dict[str, str]:
         if m:
             table[m.group(1)] = m.group(2)
     if not table:
-        raise SystemExit("gate: no classification rows parsed from libs/README.md")
+        msg = "gate: no classification rows parsed from libs/README.md"
+        raise SystemExit(msg)
     return table
 
 
 def base_lib_name(entry: str) -> str:
+    """Return the leaf directory name of a table entry."""
     return entry.rsplit("/", maxsplit=1)[-1]
 
 
 def resolve_lib_dir(repo: Path, entry: str) -> Path:
+    """Resolve a table entry to its directory under libs/ or apps/shared_libs/."""
     if "/" in entry:
         return repo / entry
     cand = repo / "libs" / entry
@@ -110,6 +118,21 @@ def resolve_lib_dir(repo: Path, entry: str) -> Path:
     return cand
 
 
+def _check_unregistered_dirs(parent: Path, prefix: str, table: dict[str, str]) -> list[str]:
+    if not parent.is_dir():
+        return []
+    findings: list[str] = []
+    for d in sorted(parent.iterdir()):
+        if not d.is_dir() or d.name.startswith(".") or d.name in VENDORED_DIRS:
+            continue
+        rel = f"{prefix}/{d.name}"
+        if rel not in table and d.name not in table:
+            findings.append(
+                f"{rel}: library directory missing from libs/README.md ## Portability table"
+            )
+    return findings
+
+
 def check_naming_and_inventory(table: dict[str, str], repo: Path = REPO) -> list[str]:
     """Enforce ADR-0027 two-tier naming and 100% directory registration."""
     findings: list[str] = []
@@ -117,44 +140,21 @@ def check_naming_and_inventory(table: dict[str, str], repo: Path = REPO) -> list
         name = base_lib_name(entry)
         if cls == "portable":
             if not (name.startswith("fw_") or name in PORTABLE_NAME_EXCEPTIONS):
-                findings.append(
-                    f"{entry}: portable library must use 'fw_*' prefix (got '{name}')"
-                )
-        else:
-            if not (name.startswith("ra8_") or name.startswith("if_ra8_")):
-                findings.append(
-                    f"{entry}: {cls} library must keep 'ra8_*' or 'if_ra8_*' prefix (got '{name}')"
-                )
+                findings.append(f"{entry}: portable library must use 'fw_*' prefix (got '{name}')")
+        elif not name.startswith(("ra8_", "if_ra8_")):
+            findings.append(
+                f"{entry}: {cls} library must keep 'ra8_*' or 'if_ra8_*' prefix (got '{name}')"
+            )
 
-    libs_dir = repo / "libs"
-    if libs_dir.is_dir():
-        for d in sorted(libs_dir.iterdir()):
-            if not d.is_dir() or d.name.startswith(".") or d.name in VENDORED_DIRS:
-                continue
-            if d.name not in table and f"libs/{d.name}" not in table:
-                findings.append(
-                    f"libs/{d.name}: library directory missing from libs/README.md ## Portability table"
-                )
-
-    shared_dir = repo / "apps" / "shared_libs"
-    if shared_dir.is_dir():
-        for d in sorted(shared_dir.iterdir()):
-            if not d.is_dir() or d.name.startswith(".") or d.name in VENDORED_DIRS:
-                continue
-            rel = f"apps/shared_libs/{d.name}"
-            if rel not in table and d.name not in table:
-                findings.append(
-                    f"{rel}: library directory missing from libs/README.md ## Portability table"
-                )
-
+    findings.extend(_check_unregistered_dirs(repo / "libs", "libs", table))
+    findings.extend(
+        _check_unregistered_dirs(repo / "apps" / "shared_libs", "apps/shared_libs", table)
+    )
     return findings
 
 
-def check_compat_aliases(table: dict[str, str], repo: Path = REPO) -> list[str]:
-    """Reject compatibility aliases between retired `ra8_*` and new `fw_*` names."""
+def _check_compat_alias_dirs(repo: Path) -> list[str]:
     findings: list[str] = []
-    shim_h_re = re.compile(r'^\s*#\s*include\s*[<"]fw_[A-Za-z0-9_./]+[>"]', re.MULTILINE)
-
     for parent in (repo / "libs", repo / "apps" / "shared_libs"):
         if not parent.is_dir():
             continue
@@ -163,43 +163,52 @@ def check_compat_aliases(table: dict[str, str], repo: Path = REPO) -> list[str]:
             if not name.startswith("fw_"):
                 continue
             stem = name[len("fw_") :]
-            for legacy in (f"ra8_{stem}", f"ra8_zig_{stem}", f"zig_{stem}", stem):
-                if legacy in names:
-                    rel_p = parent.relative_to(repo).as_posix()
-                    findings.append(
-                        f"{rel_p}/{legacy}: compatibility alias directory beside {rel_p}/{name}"
-                    )
+            rel_p = parent.relative_to(repo).as_posix()
+            findings.extend(
+                f"{rel_p}/{legacy}: compatibility alias directory beside {rel_p}/{name}"
+                for legacy in (f"ra8_{stem}", f"ra8_zig_{stem}", f"zig_{stem}", stem)
+                if legacy in names
+            )
+    return findings
 
+
+def _check_compat_alias_lib(lib_dir: Path, name: str) -> list[str]:
+    findings: list[str] = []
+    stem = name[len("fw_") :]
+    legacy_names = (f"ra8_{stem}", f"ra8_zig_{stem}", f"zig_{stem}", stem)
+    hdr_re = re.compile(rf"^(?:ra8_(?:zig_)?|zig_)?{re.escape(stem)}(?:_|\.h$)")
+    for f in portable_sources(lib_dir):
+        if f.suffix == ".h" and hdr_re.match(f.name):
+            try:
+                txt = f.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if _SHIM_HEADER_RE.search(txt) and len(txt.splitlines()) <= _MAX_SHIM_HEADER_LINES:
+                findings.append(f"{f}: compatibility alias header for {name}")
+        elif f.name == "build.zig":
+            try:
+                txt = f.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            findings.extend(
+                f"{f}: compatibility alias export '{legacy}' alongside '{name}'"
+                for legacy in legacy_names
+                if re.search(rf'(?:\.name\s*=\s*|addModule\(\s*)"{re.escape(legacy)}"', txt)
+            )
+    return findings
+
+
+def check_compat_aliases(table: dict[str, str], repo: Path = REPO) -> list[str]:
+    """Reject compatibility aliases between retired `ra8_*` and new `fw_*` names."""
+    findings = _check_compat_alias_dirs(repo)
     for entry, cls in sorted(table.items()):
         if cls != "portable":
             continue
         lib_dir = resolve_lib_dir(repo, entry)
-        if not lib_dir.is_dir():
-            continue
         name = base_lib_name(entry)
-        if not name.startswith("fw_"):
+        if not lib_dir.is_dir() or not name.startswith("fw_"):
             continue
-        stem = name[len("fw_") :]
-        legacy_names = (f"ra8_{stem}", f"ra8_zig_{stem}", f"zig_{stem}", stem)
-        for f in portable_sources(lib_dir):
-            if f.suffix == ".h" and re.match(
-                rf"^(?:ra8_(?:zig_)?|zig_)?{re.escape(stem)}(?:_|\.h$)", f.name
-            ):
-                try:
-                    txt = f.read_text(encoding="utf-8", errors="replace")
-                except OSError:
-                    continue
-                if shim_h_re.search(txt) and len(txt.splitlines()) <= 25:
-                    findings.append(f"{f}: compatibility alias header for {name}")
-            elif f.name == "build.zig":
-                try:
-                    txt = f.read_text(encoding="utf-8", errors="replace")
-                except OSError:
-                    continue
-                for legacy in legacy_names:
-                    if re.search(rf'(?:\.name\s*=\s*|addModule\(\s*)"{re.escape(legacy)}"', txt):
-                        findings.append(f"{f}: compatibility alias export '{legacy}' alongside '{name}'")
-
+        findings.extend(_check_compat_alias_lib(lib_dir, name))
     return findings
 
 
@@ -233,70 +242,92 @@ def _extract_dep_roots(ref: str) -> list[str]:
     return list(dict.fromkeys(roots))
 
 
+def _scan_c_file(path: Path, text: str, lib: str, nonportable: list[str]) -> list[str]:
+    findings: list[str] = []
+    for m in INCLUDE_RE.finditer(text):
+        why = forbidden_header(lib, m.group(1).strip(), nonportable)
+        if why:
+            line = text.count("\n", 0, m.start()) + 1
+            findings.append(f"{path}:{line}: includes {m.group(1).strip()} ({why})")
+    return findings
+
+
+def _scan_zig_file(path: Path, text: str, lib: str, nonportable_bases: set[str]) -> list[str]:
+    findings: list[str] = []
+    for m in IMPORT_RE.finditer(text):
+        imp = m.group(1)
+        if imp.startswith(("./", "../")):
+            continue
+        imp_root = imp.split("/", maxsplit=1)[0]
+        if imp_root in nonportable_bases:
+            line = text.count("\n", 0, m.start()) + 1
+            findings.append(f"{path}:{line}: imports {imp} (non-portable library {imp_root})")
+            continue
+        vm = VENDOR_RE.search(imp)
+        if vm:
+            line = text.count("\n", 0, m.start()) + 1
+            findings.append(f"{path}:{line}: imports {imp} (vendor SDK module {vm.group(1)})")
+    if base_lib_name(lib) not in PORTABLE_ARCH_MMIO_LIBS:
+        allowed = "/".join(sorted(PORTABLE_ARCH_MMIO_LIBS))
+        for m in ARCH_SCS_MMIO_RE.finditer(text):
+            line = text.count("\n", 0, m.start()) + 1
+            findings.append(
+                f"{path}:{line}: ARMv8-M SCS/MPU MMIO {m.group(0)} only allowed in {allowed}"
+            )
+    if path.name == "build.zig":
+        for m in BUILD_DEP_RE.finditer(text):
+            ref = m.group(1)
+            line = text.count("\n", 0, m.start()) + 1
+            hit = next((r for r in _extract_dep_roots(ref) if r in nonportable_bases), None)
+            if hit:
+                findings.append(
+                    f"{path}:{line}: build.zig references {ref} (non-portable library {hit})"
+                )
+                continue
+            vm = VENDOR_RE.search(ref)
+            if vm:
+                findings.append(
+                    f"{path}:{line}: build.zig references {ref} (vendor SDK {vm.group(1)})"
+                )
+    return findings
+
+
+def _scan_zon_file(path: Path, text: str, nonportable_bases: set[str]) -> list[str]:
+    findings: list[str] = []
+    for m in ZON_DEP_KEY_RE.finditer(text):
+        key = m.group(1)
+        if key in nonportable_bases:
+            line = text.count("\n", 0, m.start()) + 1
+            findings.append(
+                f"{path}:{line}: build.zig.zon dependency .{key} (non-portable library {key})"
+            )
+    for m in ZON_PATH_RE.finditer(text):
+        ref = m.group(1)
+        line = text.count("\n", 0, m.start()) + 1
+        hit = next((r for r in _extract_dep_roots(ref) if r in nonportable_bases), None)
+        if hit:
+            findings.append(f"{path}:{line}: build.zig.zon path {ref} (non-portable library {hit})")
+    return findings
+
+
 def scan_file(path: Path, lib: str, nonportable: list[str]) -> list[str]:
     """Scan one C/header/Zig/ZON file under a portable library for forbidden edges."""
-    findings: list[str] = []
     try:
         text = path.read_text(encoding="utf-8", errors="replace")
     except OSError as exc:
         return [f"{path}: unreadable ({exc})"]
     nonportable_bases = {base_lib_name(x) for x in nonportable}
     if path.suffix in (".c", ".h"):
-        for m in INCLUDE_RE.finditer(text):
-            why = forbidden_header(lib, m.group(1).strip(), nonportable)
-            if why:
-                line = text.count("\n", 0, m.start()) + 1
-                findings.append(f"{path}:{line}: includes {m.group(1).strip()} ({why})")
-    elif path.suffix == ".zig":
-        for m in IMPORT_RE.finditer(text):
-            imp = m.group(1)
-            if imp.startswith(("./", "../")):
-                continue
-            imp_root = imp.split("/", maxsplit=1)[0]
-            if imp_root in nonportable_bases:
-                line = text.count("\n", 0, m.start()) + 1
-                findings.append(f"{path}:{line}: imports {imp} (non-portable library {imp_root})")
-                continue
-            vm = VENDOR_RE.search(imp)
-            if vm:
-                line = text.count("\n", 0, m.start()) + 1
-                findings.append(
-                    f"{path}:{line}: imports {imp} (vendor SDK module {vm.group(1)})"
-                )
-        if base_lib_name(lib) not in PORTABLE_ARCH_MMIO_LIBS:
-            for m in ARCH_SCS_MMIO_RE.finditer(text):
-                line = text.count("\n", 0, m.start()) + 1
-                findings.append(
-                    f"{path}:{line}: ARMv8-M SCS/MPU MMIO {m.group(0)} only allowed in fw_rtos/fw_core/fw_rpc/fw_arch_armv8m/fw_board_rp2350"
-                )
-        if path.name == "build.zig":
-            for m in BUILD_DEP_RE.finditer(text):
-                ref = m.group(1)
-                line = text.count("\n", 0, m.start()) + 1
-                hit = next((r for r in _extract_dep_roots(ref) if r in nonportable_bases), None)
-                if hit:
-                    findings.append(f"{path}:{line}: build.zig references {ref} (non-portable library {hit})")
-                    continue
-                vm = VENDOR_RE.search(ref)
-                if vm:
-                    findings.append(f"{path}:{line}: build.zig references {ref} (vendor SDK {vm.group(1)})")
-    elif path.name == "build.zig.zon":
-        for m in ZON_DEP_KEY_RE.finditer(text):
-            key = m.group(1)
-            if key in nonportable_bases:
-                line = text.count("\n", 0, m.start()) + 1
-                findings.append(f"{path}:{line}: build.zig.zon dependency .{key} (non-portable library {key})")
-        for m in ZON_PATH_RE.finditer(text):
-            ref = m.group(1)
-            line = text.count("\n", 0, m.start()) + 1
-            hit = next((r for r in _extract_dep_roots(ref) if r in nonportable_bases), None)
-            if hit:
-                findings.append(f"{path}:{line}: build.zig.zon path {ref} (non-portable library {hit})")
-    return findings
+        return _scan_c_file(path, text, lib, nonportable)
+    if path.suffix == ".zig":
+        return _scan_zig_file(path, text, lib, nonportable_bases)
+    if path.name == "build.zig.zon":
+        return _scan_zon_file(path, text, nonportable_bases)
+    return []
 
 
 def portable_sources(lib_dir: Path) -> list[Path]:
-    """Return every C, header, Zig, and build.zig.zon file under `lib_dir`, skipping vendored trees."""
+    """Return every C, header, Zig, and build.zig.zon file under `lib_dir`, skipping vendor dirs."""
     files: list[Path] = []
     for root, dirs, names in os.walk(lib_dir):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
@@ -355,7 +386,9 @@ IMAGE_TARGETS = (
 )
 
 
-def image_build_phase(libs: list[str], build_zig_entries: list[str], repo: Path = REPO) -> list[str]:
+def image_build_phase(
+    libs: list[str], build_zig_entries: list[str], repo: Path = REPO
+) -> list[str]:
     """Build the named portable libraries' real freestanding images."""
     by_base = {base_lib_name(e): e for e in build_zig_entries}
     resolved: list[str] = []
@@ -368,7 +401,8 @@ def image_build_phase(libs: list[str], build_zig_entries: list[str], repo: Path 
         else:
             unknown.append(lib)
     if unknown:
-        return [f"gate: --image-builds names portable libraries without a build.zig: {', '.join(unknown)}"]
+        missing = ", ".join(unknown)
+        return [f"gate: --image-builds names portable libraries without a build.zig: {missing}"]
     tmp_root = Path(tempfile.gettempdir())
     lcache = tmp_root / "ra8-gate-cache"
     gcache = tmp_root / "ra8-gate-global-cache"
@@ -463,9 +497,12 @@ def _scan_portable_libs(
 
 
 def main() -> int:
+    """CLI entry point for the ADR-0027 portability and naming gate."""
     ap = argparse.ArgumentParser(description="ADR-0027 / RA8FW-301 portability & naming gate")
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--repo", type=Path, default=None, help="Repository root (default: parent of tools/)")
+    ap.add_argument(
+        "--repo", type=Path, default=None, help="Repository root (default: parent of tools/)"
+    )
     ap.add_argument(
         "--image-builds",
         nargs="*",
@@ -489,7 +526,9 @@ def main() -> int:
 
     findings = check_naming_and_inventory(table, repo)
     findings.extend(check_compat_aliases(table, repo))
-    scan_findings, zig_files, c_files, build_zig_libs = _scan_portable_libs(portable, nonportable, repo=repo)
+    scan_findings, zig_files, c_files, build_zig_libs = _scan_portable_libs(
+        portable, nonportable, repo=repo
+    )
     findings.extend(scan_findings)
     print(
         f"gate: edge scan {len(portable)} portable libs "
@@ -501,7 +540,9 @@ def main() -> int:
 
     print(f"gate: {len(build_zig_libs)} portable libs carry a build.zig")
     if args.image_builds is not None:
-        findings.extend(image_build_phase(args.image_builds or build_zig_libs, build_zig_libs, repo=repo))
+        findings.extend(
+            image_build_phase(args.image_builds or build_zig_libs, build_zig_libs, repo=repo)
+        )
 
     if findings:
         print(f"gate: FAIL, {len(findings)} finding(s):")
@@ -514,150 +555,134 @@ def main() -> int:
     return 0
 
 
+def _write_selftest_table(readme: Path, rows: str) -> None:
+    readme.write_text(
+        "## Portability\n\n| Library | Class | Decided by |\n|---|---|---|\n" + rows,
+        encoding="utf-8",
+    )
+
+
+def _assert_gate(tmp: Path, readme: Path, expected_rc: int, detail: str) -> None:
+    if gate_silent(tmp, readme) != expected_rc:
+        msg = f"self-test: FAIL, {detail}"
+        raise _SelfTestError(msg)
+
+
+def _selftest_edges_and_naming(tmp: Path, readme: Path) -> None:
+    base_rows = (
+        "| `fw_fix` | portable | self-test |\n"
+        "| `fw_clean` | portable | self-test |\n"
+        "| `if` | portable | self-test |\n"
+        "| `ra8_hal` | RA8-only | self-test |\n"
+    )
+    _write_selftest_table(readme, base_rows)
+    (tmp / "libs" / "if" / "inc").mkdir(parents=True)
+    (tmp / "libs" / "ra8_hal" / "inc").mkdir(parents=True)
+    bad = tmp / "libs" / "fw_fix" / "src"
+    bad.mkdir(parents=True)
+    (bad / "bad.c").write_text('#include "ra8_hal/x.h"\n#include "cmsis.h"\n', encoding="utf-8")
+    (bad / "bad.zig").write_text('const h = @import("ra8_hal");\n', encoding="utf-8")
+    clean = tmp / "libs" / "fw_clean" / "src"
+    clean.mkdir(parents=True)
+    (clean / "ok.zig").write_text(
+        'const l = @import("./ok.zig");\npub const x = l.x;\n', encoding="utf-8"
+    )
+    _assert_gate(tmp, readme, 1, "expected edge violation to fail")
+
+    (bad / "bad.c").unlink()
+    (bad / "bad.zig").unlink()
+    _assert_gate(tmp, readme, 0, "expected clean two-tier tree to pass")
+
+    (tmp / "libs" / "ra8_badname" / "src").mkdir(parents=True)
+    _write_selftest_table(readme, base_rows + "| `ra8_badname` | portable | self-test |\n")
+    _assert_gate(tmp, readme, 1, "expected portable ra8_badname to fail")
+    shutil.rmtree(tmp / "libs" / "ra8_badname")
+    _write_selftest_table(readme, base_rows)
+
+
+def _selftest_compat_and_mmio(tmp: Path, readme: Path) -> None:
+    (tmp / "libs" / "fw_clean" / "inc").mkdir(parents=True)
+    shim = tmp / "libs" / "fw_clean" / "inc" / "ra8_clean.h"
+    shim.write_text('#pragma once\n#include "fw_clean.h"\n', encoding="utf-8")
+    _assert_gate(tmp, readme, 1, "expected compat-alias header to fail")
+    shim.unlink()
+    _assert_gate(tmp, readme, 0, "expected restored tree to pass")
+
+    bz = tmp / "libs" / "fw_clean" / "build.zig"
+    bz.write_text('const lib = b.addLibrary(.{ .name = "zig_clean" });\n', encoding="utf-8")
+    _assert_gate(tmp, readme, 1, "expected zig_<stem> compat-alias export to fail")
+    bz.write_text('const mod = b.addModule("clean", .{});\n', encoding="utf-8")
+    _assert_gate(tmp, readme, 1, "expected bare <stem> compat-alias export to fail")
+    bz.unlink()
+
+    zon = tmp / "libs" / "fw_clean" / "build.zig.zon"
+    zon.write_text(
+        '.dependencies = .{ .ra8_hal = .{ .path = "../ra8_hal" } },\n',
+        encoding="utf-8",
+    )
+    _assert_gate(tmp, readme, 1, "expected build.zig.zon non-portable dep to fail")
+    zon.unlink()
+    bz.write_text('const h = b.dependency("ra8_hal", .{});\n', encoding="utf-8")
+    _assert_gate(tmp, readme, 1, "expected build.zig non-portable dependency to fail")
+    bz.unlink()
+
+    tdir = tmp / "libs" / "fw_clean" / "tests"
+    tdir.mkdir(parents=True)
+    (tdir / "t.c").write_text('#include "ra8_hal/x.h"\n', encoding="utf-8")
+    (tdir / "t.zig").write_text('const h = @import("ra8_hal");\n', encoding="utf-8")
+    _assert_gate(tmp, readme, 0, "expected tests/ to be skipped uniformly for .c and .zig")
+    shutil.rmtree(tdir)
+
+    rtos_dir = tmp / "libs" / "fw_rtos" / "src"
+    rtos_dir.mkdir(parents=True)
+    (rtos_dir / "arch.zig").write_text(
+        "pub const syst_csr: usize = 0xE000_E010;\n",
+        encoding="utf-8",
+    )
+    _write_selftest_table(
+        readme,
+        "| `fw_fix` | portable | self-test |\n"
+        "| `fw_clean` | portable | self-test |\n"
+        "| `fw_rtos` | portable | self-test |\n"
+        "| `if` | portable | self-test |\n"
+        "| `ra8_hal` | RA8-only | self-test |\n",
+    )
+    _assert_gate(tmp, readme, 0, "expected ARMv8-M SCS MMIO in fw_rtos to pass")
+    (tmp / "libs" / "fw_clean" / "src" / "mmio_leak.zig").write_text(
+        "pub const syst_csr: usize = 0xE000_E010;\n", encoding="utf-8"
+    )
+    _assert_gate(tmp, readme, 1, "expected ARMv8-M SCS MMIO in non-RTOS portable lib to fail")
+
+
 def self_test() -> int:
     """Exercise naming, inventory, compat-alias, and edge-import checks."""
     tmp = Path(tempfile.mkdtemp(prefix="ra8_gate_selftest_"))
     try:
         (tmp / "libs").mkdir(parents=True)
         readme = tmp / "libs" / "README.md"
-
-        def write_table(rows: str) -> None:
-            readme.write_text(
-                "## Portability\n\n| Library | Class | Decided by |\n|---|---|---|\n" + rows,
-                encoding="utf-8",
-            )
-
-        write_table(
-            "| `fw_fix` | portable | self-test |\n"
-            "| `fw_clean` | portable | self-test |\n"
-            "| `if` | portable | self-test |\n"
-            "| `ra8_hal` | RA8-only | self-test |\n"
+        _selftest_edges_and_naming(tmp, readme)
+        _selftest_compat_and_mmio(tmp, readme)
+        print(
+            "self-test: PASS, two-tier naming, compat-alias, build.zig/.zon, "
+            "fw_rtos MMIO, and uniform tests/ checks work"
         )
-        (tmp / "libs" / "if" / "inc").mkdir(parents=True)
-        (tmp / "libs" / "ra8_hal" / "inc").mkdir(parents=True)
-        bad = tmp / "libs" / "fw_fix" / "src"
-        bad.mkdir(parents=True)
-        (bad / "bad.c").write_text('#include "ra8_hal/x.h"\n#include "cmsis.h"\n', encoding="utf-8")
-        (bad / "bad.zig").write_text('const h = @import("ra8_hal");\n', encoding="utf-8")
-        clean = tmp / "libs" / "fw_clean" / "src"
-        clean.mkdir(parents=True)
-        (clean / "ok.zig").write_text(
-            'const l = @import("./ok.zig");\npub const x = l.x;\n', encoding="utf-8"
-        )
-
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected edge violation to fail")
-            return 2
-
-        (bad / "bad.c").unlink()
-        (bad / "bad.zig").unlink()
-        if gate_silent(tmp, readme) != 0:
-            print("self-test: FAIL, expected clean two-tier tree to pass")
-            return 2
-
-        # Naming violation: portable lib without fw_ prefix
-        (tmp / "libs" / "ra8_badname" / "src").mkdir(parents=True)
-        write_table(
-            "| `fw_fix` | portable | self-test |\n"
-            "| `fw_clean` | portable | self-test |\n"
-            "| `ra8_badname` | portable | self-test |\n"
-            "| `if` | portable | self-test |\n"
-            "| `ra8_hal` | RA8-only | self-test |\n"
-        )
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected portable ra8_badname to fail")
-            return 2
-        shutil.rmtree(tmp / "libs" / "ra8_badname")
-
-        # Compat-alias violation: ra8_clean beside fw_clean
-        write_table(
-            "| `fw_fix` | portable | self-test |\n"
-            "| `fw_clean` | portable | self-test |\n"
-            "| `if` | portable | self-test |\n"
-            "| `ra8_hal` | RA8-only | self-test |\n"
-        )
-        (tmp / "libs" / "fw_clean" / "inc").mkdir(parents=True)
-        shim = tmp / "libs" / "fw_clean" / "inc" / "ra8_clean.h"
-        shim.write_text('#pragma once\n#include "fw_clean.h"\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected compat-alias header to fail")
-            return 2
-        shim.unlink()
-
-        if gate_silent(tmp, readme) != 0:
-            print("self-test: FAIL, expected restored tree to pass")
-            return 2
-
-        # Compat-alias violation: zig_<stem> and bare <stem> in build.zig
-        bz = tmp / "libs" / "fw_clean" / "build.zig"
-        bz.write_text('const lib = b.addLibrary(.{ .name = "zig_clean" });\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected zig_<stem> compat-alias export to fail")
-            return 2
-        bz.write_text('const mod = b.addModule("clean", .{});\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected bare <stem> compat-alias export to fail")
-            return 2
-        bz.unlink()
-
-        # build.zig.zon + build.zig non-portable dependency edge
-        zon = tmp / "libs" / "fw_clean" / "build.zig.zon"
-        zon.write_text('.dependencies = .{ .ra8_hal = .{ .path = "../ra8_hal" } },\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected build.zig.zon non-portable dep to fail")
-            return 2
-        zon.unlink()
-        bz.write_text('const h = b.dependency("ra8_hal", .{});\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected build.zig non-portable dependency to fail")
-            return 2
-        bz.unlink()
-
-        # tests/ and teststub/ skipped uniformly for both .c and .zig
-        tdir = tmp / "libs" / "fw_clean" / "tests"
-        tdir.mkdir(parents=True)
-        (tdir / "t.c").write_text('#include "ra8_hal/x.h"\n', encoding="utf-8")
-        (tdir / "t.zig").write_text('const h = @import("ra8_hal");\n', encoding="utf-8")
-        if gate_silent(tmp, readme) != 0:
-            print("self-test: FAIL, expected tests/ to be skipped uniformly for .c and .zig")
-            return 2
-
-        shutil.rmtree(tdir)
-
-        # ARMv8-M SCS/MPU MMIO allowed for fw_rtos, rejected for other portable libs
-        rtos_dir = tmp / "libs" / "fw_rtos" / "src"
-        rtos_dir.mkdir(parents=True)
-        (rtos_dir / "arch.zig").write_text("pub const syst_csr: usize = 0xE000_E010;\n", encoding="utf-8")
-        write_table(
-            "| `fw_fix` | portable | self-test |\n"
-            "| `fw_clean` | portable | self-test |\n"
-            "| `fw_rtos` | portable | self-test |\n"
-            "| `if` | portable | self-test |\n"
-            "| `ra8_hal` | RA8-only | self-test |\n"
-        )
-        if gate_silent(tmp, readme) != 0:
-            print("self-test: FAIL, expected ARMv8-M SCS MMIO in fw_rtos to pass")
-            return 2
-        (tmp / "libs" / "fw_clean" / "src" / "mmio_leak.zig").write_text(
-            "pub const syst_csr: usize = 0xE000_E010;\n", encoding="utf-8"
-        )
-        if gate_silent(tmp, readme) != 1:
-            print("self-test: FAIL, expected ARMv8-M SCS MMIO in non-RTOS portable lib to fail")
-            return 2
-
-        print("self-test: PASS, two-tier naming, compat-alias, build.zig/.zon, fw_rtos MMIO, and uniform tests/ checks work")
+    except _SelfTestError as exc:
+        print(str(exc))
+        return 2
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return 0
 
 
 def gate_silent(repo: Path = REPO, readme: Path = README) -> int:
+    """Run ``real_gate`` with stdout captured for quiet self-test assertions."""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         return real_gate(repo, readme)
 
 
 def real_gate(repo: Path = REPO, readme: Path = README) -> int:
+    """Run naming, compatibility-alias, and import-edge checks on ``repo``."""
     table = parse_table(readme.read_text(encoding="utf-8"))
     portable = sorted(n for n, c in table.items() if c == "portable")
     nonportable = sorted(set(table) - set(portable))

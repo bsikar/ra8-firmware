@@ -12,7 +12,7 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  partition         Compute & emit disjoint main CI build sets
         \\  affected          Compute affected host tests & EIL apps from git diff
         \\  dfu-enc-key       Provision/verify P-256 Extra-MRAM DFU key records
-        \\  rot-patch-pubkey  Patch s_rot_root_pubkey[32] in ra8_rot.c
+        \\  rot-patch-pubkey  Patch root_public_key in libs/ra8_rot/src/rot.zig
         \\  rot-keystore      Local versioned root-of-trust PEM keystore
         \\  wifi-provision    Emit pipe-only RA8NET1 Wi-Fi provisioning frame
         \\  --selftest        Run all built-in selftests

@@ -4,17 +4,20 @@
 
 set -eu
 
+if [ "$#" -ne 2 ]; then
+  echo "usage: check_production_surface.sh <tool-root> <binary>" >&2
+  exit 2
+fi
+
 tool_root=$1
 binary=$2
 source_pattern='(^|[^[:alnum:]_])(FILE|DIR|stdio|malloc|calloc|realloc|free|strdup|mmap|munmap|fopen|fdopen|freopen|fclose|fprintf|printf|snprintf|sprintf|c_allocator|page_allocator|smp_allocator|GeneralPurposeAllocator|DebugAllocator|@cImport)([^[:alnum:]_]|$)'
 symbol_pattern='[[:space:]]_?(fopen|fdopen|freopen|fclose|fread|fwrite|fprintf|printf|snprintf|sprintf|fputc|fflush|fseek|ftell|tmpfile|opendir|fdopendir|readdir|closedir|scandir|malloc|calloc|realloc|free|strdup|aligned_alloc|posix_memalign|mmap|munmap)(@[^[:space:]]+)?$'
 
-for dir in "$tool_root/src"; do
-  [ -d "$dir" ] || {
-    echo "check_production_surface.sh: not a directory: $dir" >&2
-    exit 2
-  }
-done
+[ -d "$tool_root/src" ] || {
+  echo "check_production_surface.sh: not a directory: $tool_root/src" >&2
+  exit 2
+}
 
 # Non-vacuity floor: a clean surface report only means something if files were
 # actually scanned. A collapsed scan must fail, not read as clean.

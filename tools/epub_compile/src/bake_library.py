@@ -99,7 +99,9 @@ def _load_books(specs: list[str]) -> list[tuple[bytes, str, str, tuple[bytes, in
     return books
 
 
-def _emit_zig(out_dir: Path, books: list[tuple[bytes, str, str, tuple[bytes, int, int] | None]]) -> str:
+def _emit_zig(
+    out_dir: Path, books: list[tuple[bytes, str, str, tuple[bytes, int, int] | None]]
+) -> str:
     lines = [
         "// SPDX-License-Identifier: MIT",
         "// Copyright (c) 2026 Brighton Sikarskie",
@@ -126,7 +128,9 @@ def _emit_zig(out_dir: Path, books: list[tuple[bytes, str, str, tuple[bytes, int
         blob_file = f"book{i:02d}.rabook"
         (out_dir / blob_file).write_bytes(data)
         embed_lines.append(f'const blob{i:02d}_raw = @embedFile("{blob_file}");')
-        const_lines.append(f"const k_lib_blob{i:02d}: [blob{i:02d}_raw.len]u8 align(4) = blob{i:02d}_raw.*;")
+        const_lines.append(
+            f"const k_lib_blob{i:02d}: [blob{i:02d}_raw.len]u8 align(4) = blob{i:02d}_raw.*;",
+        )
         thumb_ptr, thumb_len, tw, th = "null", "0", 0, 0
         if thumb is not None:
             tbytes, tw, th = thumb
@@ -171,6 +175,7 @@ def _emit_zig(out_dir: Path, books: list[tuple[bytes, str, str, tuple[bytes, int
 
 
 def main(argv: list[str]) -> int:
+    """Bake compiled .rabook inputs and cover thumbnails into a Zig library module."""
     if len(argv) < MIN_ARGV_COUNT:
         sys.stderr.write("usage: bake_library.py <out.zig> <rabook>|<title>|<author> ...\n")
         return 2

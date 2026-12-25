@@ -20,12 +20,10 @@ posix_hdr_pattern='^[[:space:]]*#[[:space:]]*include[[:space:]]*<(fcntl\.h|unist
 zig_posix_pattern='@cImport|std\.(posix|os|fs|c|Io|process|heap)'
 posix_sym_pattern='[[:space:]]_?(open|open64|openat|openat64|pread|pread64|pwrite|pwrite64|read|write|close|fstat|fstatat|mmap|mmap64|munmap|malloc|calloc|realloc|free)(@[^[:space:]]+)?$'
 
-for dir in "$tool_root/src"; do
-  [ -d "$dir" ] || {
-    echo "check_production_surface.sh: not a directory: $dir" >&2
-    exit 2
-  }
-done
+[ -d "$tool_root/src" ] || {
+  echo "check_production_surface.sh: not a directory: $tool_root/src" >&2
+  exit 2
+}
 
 # Non-vacuity floor: ensure files were actually scanned.
 scanned=$(find "$tool_root/src" -type f \( -name '*.zig' -o -name '*.h' \) \

@@ -21,12 +21,14 @@ from model_registry import (  # noqa: E402
     ROTATION_CCW_90,
     PreprocessSpec,
 )
+from qat_finetune import fake_quant_tensor_pure  # noqa: E402
 from tchr_format import (  # noqa: E402
     DeterministicPrng,
     build_pruned_vocab,
     decode_tchr,
     encode_tchr,
 )
+from vela_compat_check import check_npub_bytes, fnv1a32  # noqa: E402
 
 _EXPECTED_PATCH_I8_LEN = 12
 
@@ -136,8 +138,13 @@ class TranslateModelsTest(unittest.TestCase):
             self._check_eq(check_committed_artifacts(gen_dir), [])
 
 
-if __name__ == "__main__":
-    unittest.main()
+_SCALE_TOL = 1e-5
+_QUANT_TOL = 1e-4
+
+
+def _expect(condition: bool, message: str) -> None:
+    if not condition:
+        raise AssertionError(message)
 
 
 class TestVelaCompatAndQatHelpers(unittest.TestCase):
@@ -151,9 +158,6 @@ class TestVelaCompatAndQatHelpers(unittest.TestCase):
         corrupt_fnv: bool = False,
         include_stop: bool = True,
     ) -> bytes:
-        import struct
-        from vela_compat_check import fnv1a32
-
         stream_words = [0x0002] + ([0x0000] if include_stop else [])
         cop1 = struct.pack("<I", 0x3150_4F43)
         cop1 += struct.pack("<BBH", 2, 0, len(stream_words))
@@ -164,36 +168,58 @@ class TestVelaCompatAndQatHelpers(unittest.TestCase):
         digest = fnv1a32(body)
         if corrupt_fnv:
             digest ^= 0xDEAD_BEEF
-        hdr = struct.pack("<8I", magic, version, 32 + len(body), 1, table_end, len(cop1), 256, digest)
+        hdr = struct.pack(
+            "<8I",
+            magic,
+            version,
+            32 + len(body),
+            1,
+            table_end,
+            len(cop1),
+            256,
+            digest,
+        )
         return hdr + body
 
     def test_vela_compat_accepts_valid_npub(self) -> None:
-        from vela_compat_check import check_npub_bytes
-
+        """Valid synthetic .npub passes FNV-1a, COP1, and OP_STOP validation."""
         blob = self._build_synthetic_npub()
         rep = check_npub_bytes(blob, sram_kib=1218.83, cpu_operators=0)
-        self.assertTrue(rep.ok, rep.errors)
-        self.assertTrue(rep.fnv1a_ok)
-        self.assertTrue(rep.cop1_found)
-        self.assertTrue(rep.has_stop)
+        _expect(rep.ok, f"unexpected errors: {rep.errors}")
+        _expect(rep.fnv1a_ok, "fnv1a_ok should be True")
+        _expect(rep.cop1_found, "cop1_found should be True")
+        _expect(rep.has_stop, "has_stop should be True")
 
     def test_vela_compat_rejects_bad_magic_fnv_cpu_ops_and_sram(self) -> None:
-        from vela_compat_check import check_npub_bytes
-
-        self.assertFalse(check_npub_bytes(self._build_synthetic_npub(magic=0xDEADBEEF)).ok)
-        self.assertFalse(check_npub_bytes(self._build_synthetic_npub(corrupt_fnv=True)).ok)
-        self.assertFalse(check_npub_bytes(self._build_synthetic_npub(include_stop=False)).ok)
-        self.assertFalse(
-            check_npub_bytes(self._build_synthetic_npub(), cpu_operators=2).ok
+        """Corrupt magic, FNV, missing OP_STOP, CPU fallback, or SRAM overflow fail."""
+        _expect(
+            not check_npub_bytes(self._build_synthetic_npub(magic=0xDEADBEEF)).ok,
+            "bad magic should fail",
         )
-        self.assertFalse(
-            check_npub_bytes(self._build_synthetic_npub(), sram_kib=1700.0).ok
+        _expect(
+            not check_npub_bytes(self._build_synthetic_npub(corrupt_fnv=True)).ok,
+            "corrupt FNV should fail",
+        )
+        _expect(
+            not check_npub_bytes(self._build_synthetic_npub(include_stop=False)).ok,
+            "missing OP_STOP should fail",
+        )
+        _expect(
+            not check_npub_bytes(self._build_synthetic_npub(), cpu_operators=2).ok,
+            "CPU fallback operators should fail",
+        )
+        _expect(
+            not check_npub_bytes(self._build_synthetic_npub(), sram_kib=1700.0).ok,
+            "SRAM budget overflow should fail",
         )
 
     def test_qat_fake_quant_tensor_pure_clamps_and_scales(self) -> None:
-        from qat_finetune import fake_quant_tensor_pure
-
+        """Pure-Python symmetric INT8 fake quantization preserves scale and endpoints."""
         q, scale = fake_quant_tensor_pure([-12.7, 0.0, 6.35, 12.7], bits=8)
-        self.assertAlmostEqual(scale, 0.1, places=5)
-        self.assertAlmostEqual(q[0], -12.7, places=4)
-        self.assertAlmostEqual(q[-1], 12.7, places=4)
+        _expect(abs(scale - 0.1) < _SCALE_TOL, f"scale mismatch: {scale}")
+        _expect(abs(q[0] - (-12.7)) < _QUANT_TOL, f"q[0] mismatch: {q[0]}")
+        _expect(abs(q[-1] - 12.7) < _QUANT_TOL, f"q[-1] mismatch: {q[-1]}")
+
+
+if __name__ == "__main__":
+    unittest.main()
