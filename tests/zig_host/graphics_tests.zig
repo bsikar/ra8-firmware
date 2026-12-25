@@ -30,7 +30,6 @@ const specs = [_]SuiteSpec{
     .{ .name = "test_ra8_jpeg_sw_parity", .root_source = "graphics/tests/ra8_jpeg_sw_parity.zig" },
     .{ .name = "test_ra8_jpeg_sw_seg_mcdc", .root_source = "graphics/tests/ra8_jpeg_sw_seg_mcdc.zig" },
     .{ .name = "test_ra8_jpeg_sw_stream", .root_source = "graphics/tests/ra8_jpeg_sw_stream.zig" },
-    .{ .name = "test_ra8_stbtt_guard", .root_source = "graphics/tests/ra8_stbtt_guard.zig" },
     .{ .name = "test_ra8_tile_cache", .root_source = "graphics/tests/ra8_tile_cache.zig" },
     .{ .name = "test_ra8_touch", .root_source = "graphics/tests/ra8_touch.zig" },
     .{ .name = "test_ra8_touch_decode", .root_source = "graphics/tests/ra8_touch_decode.zig" },

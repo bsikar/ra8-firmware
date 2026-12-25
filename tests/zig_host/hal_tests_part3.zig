@@ -166,33 +166,33 @@ pub fn wireHalSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     var count = hal_tests.wireSpecList(b, ctx, &specs, "hal3");
 
     const fpu_probe_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/ra8_hal/src/fpu_probe.zig"),
+        .root_source_file = repo.path(b, "../libs/hal/ra8_hal/src/fpu_probe.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     count += wireStandaloneHalTest(b, ctx, "test_ra8_fpu_probe", "hal/tests/ra8_fpu_probe.zig", "ra8_fpu_probe", fpu_probe_mod);
 
     const ethosu_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/ra8_hal/src/ethosu.zig"),
+        .root_source_file = repo.path(b, "../libs/hal/ra8_hal/src/ethosu.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     count += wireStandaloneHalTest(b, ctx, "test_ra8_ethosu", "hal/tests/ra8_ethosu.zig", "ra8_ethosu", ethosu_mod);
 
     const vt_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/ra8_hal/src/boot/vector_table.zig"),
+        .root_source_file = repo.path(b, "../libs/hal/ra8_hal/src/boot/vector_table.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     count += wireStandaloneHalTest(b, ctx, "test_ra8_vector_table", "hal/tests/ra8_vector_table.zig", "ra8_vector_table", vt_mod);
 
     const cam_abi_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/fw_camera/src/abi_types.zig"),
+        .root_source_file = repo.path(b, "../libs/drivers/fw_camera/src/abi_types.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });
     const ov5640_open_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../libs/ra8_hal/src/camera_ov5640_open.zig"),
+        .root_source_file = repo.path(b, "../libs/hal/ra8_hal/src/camera_ov5640_open.zig"),
         .target = ctx.target,
         .optimize = ctx.c_optimize,
     });

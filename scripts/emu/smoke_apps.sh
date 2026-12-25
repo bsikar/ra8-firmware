@@ -21,7 +21,7 @@ uart_hil_conf_index="$(
 )"
 
 # UI apps whose rendered frame must be rich (distinct-color floor).
-render_assert_apps="ereader_ui sd_font_render"
+render_assert_apps=""
 min_render_colors=6
 
 # Apps driven with a held SW1 press via `--touch @PATH` ("sw1 down").
@@ -32,11 +32,11 @@ touch_click_apps="touch_demo"
 
 # Apps whose rendered chrome is pinned to tests/golden/ereader_chrome.
 # Regenerate after an intentional change via `ra8_gen ereader-golden update`.
-golden_apps="ereader_ui"
+golden_apps=""
 golden_dir="$ROOT/tests/golden/ereader_chrome"
 
 # Apps that need a FAT16 card image carrying FONT.OTF.
-sd_apps="sd_font_render tz_secure_only_sd"
+sd_apps="tz_secure_only_sd"
 sd_image=""
 
 # Apps that need the Click module fitted (LSM6DSO 0x6B + MAX17048 0x36).
@@ -155,9 +155,8 @@ uart_banner_apps="
   ra8_io_sdhi_demo ra8_sdhi_card_demo ra8_io_xspi_demo ra8_io_fsfmt_demo
   ra8_io_cache_demo
   epaper_refresh modem_at_demo battery_monitor_demo bkup_survival_demo
-  ereader_chrome ereader_image ereader_link ereader_align ereader_table
-  reflow_content ereader_input ereader_cover ereader_svg ereader_imgfmt
-  ereader_jpeg ereader_longstrip ereader_manga ereader_zoom epub_parse epub_stress
+  ereader_chrome
+  ereader_input
   translate_eval_e2e
   widget_app widget_app_demo glcdc_render bscan_selftest keyboard
   smbus_demo crc_demo adc_b_demo agt_periodic i2c_loopback eth_loopback
@@ -166,7 +165,7 @@ uart_banner_apps="
   drw_fill_demo drw_blend_demo dtc_transfer_demo cac_accuracy_demo
   lvd_monitor_demo pdg_delay_demo dotf_selftest_demo ecc_monitor_demo
   mem_ecc_fault_demo wdt_reset_recovery_demo lpm_idle_demo lpm_periodic_idle
-  blink_m33_hal camera_io_stream_demo cpu1_routed_irq ereader_comic ereader_shelf
+  blink_m33_hal camera_io_stream_demo cpu1_routed_irq
   lowpower_holdpage ota_ab_orchestration ra8_io_swap_demo rpc_ring_dualcore
   rtos_cpu1 rtos_fpu_context rtos_stkof secure_app_vault_demo secure_boot_ns_hil
   tz_rtos_demo usb_role_flip widget_keyboard_demo

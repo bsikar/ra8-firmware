@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "emulator": {
-    "commit": "f59a637305a8662405a6b1e29fd74c1d04e3690b",
+    "commit": "332379acc9edcc3722e4f9b5a4f22d6d9d27bc66",
     "force_recompile": false,
     "cache_url": "auto",
     "eil_engine": "legacy"
@@ -13,7 +13,7 @@
       "lease_duration": "90m",
       "selectors": {
         "roots": [
-          "examples/ek_ra8d2/hw_validated/hil"
+          "examples/ek_ra8d2"
         ],
         "modes": [
           "jlink_memprobe",
@@ -21,16 +21,60 @@
           "rtt_scrape",
           "hil_eth_tcp"
         ],
-        "exclude": {}
-      },
-      "cases": [
-        {
-          "id": "examples/ek_ra8d2/hw_validated/hil/ereader_ui",
-          "override": true,
-          "min_advance": 5,
-          "seconds": 4
+        "exclude": {
+          "examples/ek_ra8d2/adc_diag_tsn_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/battery_monitor_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/blink_m33_hal": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_ble_hci": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_ble_nimble": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_camera_livestream": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_camera_mjpeg": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_fw_version": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_hosted_init": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_spi_probe": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_wifi_join": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/c6_wifi_link": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/camera_io_stream_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/cpu1_pingpong_ipc": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/cpu1_routed_irq": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/epaper_refresh": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/gpt_irq_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/i2c_peripheral_responder": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/imu_lsm6dso_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lowpower_holdpage": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_deep_standby_1_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_deep_standby_2_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_deep_standby_3_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_software_standby_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_ulpt_standby": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/lpm_wake_matrix_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/modem_at_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/mpu_partition_simple": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/ota_ab_orchestration": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/ra8_io_sdhi_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/ra8_io_swap_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/ra8_sdhi_card_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/reset_cause_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/rpc_ring_dualcore": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/rtos_cpu1": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/rtos_fpu_context": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/rtos_stkof": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/secure_app_vault_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/secure_boot_ns_hil": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/smbus_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/touch_cal": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/touch_demo": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/tz_nsc_cgc_usb": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/tz_rtos_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/usb_msc_sdcard": "bucket: hw_pending_manual (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/usb_printer_vendor": "bucket: hw_pending_manual (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/usb_role_flip": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/usb_selftest_wlun": "bucket: hil_needs_revalidation (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/widget_keyboard_demo": "bucket: hw_pending (excluded from default ek-ra8d2 HIL lane)",
+          "examples/ek_ra8d2/wifi_hal_join": "bucket: hw_validated_c6 (excluded from default ek-ra8d2 HIL lane)"
         }
-      ]
+      },
+      "cases": []
     },
     "fpb-ra8e1": {
       "uart_device": null,

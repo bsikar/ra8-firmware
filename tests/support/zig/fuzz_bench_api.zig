@@ -773,28 +773,6 @@ pub const fw_rar5_state_t = extern struct {
     delta: [k_ra8_rar5_delta_scratch]u8 = @splat(0),
 };
 
-pub extern fn fw_rar_open(
-    rar: ?*fw_rar_t,
-    read: fw_rar_read_fn,
-    ctx: ?*anyopaque,
-    size: u64,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_rar_next(
-    rar: ?*const fw_rar_t,
-    off: u64,
-    name_buf: [*c]u8,
-    name_cap: u16,
-    out: ?*fw_rar_entry_t,
-) callconv(.c) ra8_err_t;
-pub extern fn fw_rar_extract(
-    rar: ?*const fw_rar_t,
-    ent: ?*const fw_rar_entry_t,
-    buf: [*c]u8,
-    cap: usize,
-    st: ?*fw_rar5_state_t,
-    got: ?*usize,
-) callconv(.c) ra8_err_t;
-
 // ---- libs/core/fw_core/inc/ra8_decomp_limits.h ----------------------------------
 pub const ra8_decomp_limits_t = extern struct {
     max_output_bytes: u64 = 0,

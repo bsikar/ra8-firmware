@@ -212,7 +212,7 @@ fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
     try tmp.dir.createDirPath(io, "ci");
     try tmp.dir.createDirPath(io, "coprocessor/esp32c6");
     try tmp.dir.createDirPath(io, "examples/ek_ra8d2/blink");
-    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/hw_validated/hil/build/ignored");
+    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/build/ignored");
     try tmp.dir.createDirPath(io, "examples/ek_ra8d2/c6_spi_probe");
 
     try tmp.dir.writeFile(io, .{
@@ -220,7 +220,7 @@ fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
         .data = "RA8_SW4_1=OFF\nRA8_SW4_2=OFF\nRA8_SW4_3=ON\nRA8_SW4_4=OFF\n",
     });
     try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/blink/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/hw_validated/hil/build/ignored/hil.conf", .data = "HIL_EXPECT=\"no\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/build/ignored/hil.conf", .data = "HIL_EXPECT=\"no\"\n" });
     try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/c6_spi_probe/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
     try tmp.dir.writeFile(io, .{
         .sub_path = "ci/hil-lanes.json",
@@ -252,13 +252,13 @@ fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
         \\      },
         \\      "lanes": {
         \\        "default": {
-        \\          "app_roots": ["examples/ek_ra8d2/hw_validated/hil"],
+        \\          "app_roots": ["examples/ek_ra8d2"],
         \\          "required_sw4_profile": "default",
         \\          "coprocessor_probe": null
         \\        },
         \\        "c6": {
         \\          "aliases": ["esp32c6"],
-        \\          "app_roots": ["examples/ek_ra8d2/hw_validated/c6"],
+        \\          "app_roots": ["examples/ek_ra8d2/c6_spi_probe"],
         \\          "required_sw4_profile": "c6",
         \\          "coprocessor_probe": {
         \\            "device": "esp32c6",
@@ -302,8 +302,9 @@ test "hil_schema validates, resolves aliases, and discovers non-build apps" {
     try std.testing.expectEqualStrings("c6", r.required_sw4_profile.?);
 
     const hil_apps = (try schema.discoverLaneApps(arena.allocator(), io, ctx.root_obj, "ek-ra8d2", "default", root_abs, &daw.writer)).?;
-    try std.testing.expectEqual(@as(usize, 1), hil_apps.len);
+    try std.testing.expectEqual(@as(usize, 2), hil_apps.len);
     try std.testing.expectEqualStrings("examples/ek_ra8d2/blink", hil_apps[0]);
+    try std.testing.expectEqualStrings("examples/ek_ra8d2/c6_spi_probe", hil_apps[1]);
 }
 
 test "verifySw4 enforces unverified/mismatch CONFIG_ERROR 78 and accepts rig file + operator confirmation" {

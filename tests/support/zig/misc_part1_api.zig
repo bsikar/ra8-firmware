@@ -1760,25 +1760,7 @@ pub extern fn ra8_decomp_budget_leave(b: [*c]ra8_decomp_budget_t) callconv(.c) v
 pub extern fn ra8_decomp_check_declared(limits: [*c]const ra8_decomp_limits_t, comp_size: u64, out_size: u64) callconv(.c) ra8_err_t;
 pub extern fn ra8_decomp_zip_entry_preflight(read_fn: ra8_decomp_read_fn, ctx: ?*anyopaque, archive_size: u64) callconv(.c) ra8_err_t;
 
-// ---- comic.h / epub.h / miniz.h --------------------------------------------
-pub const comic_kind_t = u8;
-pub const comic_read_fn = ?*const fn (?*anyopaque, u64, ?*anyopaque, usize) callconv(.c) usize;
-
-pub extern fn comic_open(c: [*c]comic_t, read_fn: comic_read_fn, ctx: ?*anyopaque, size: u64, pages: [*c]comic_page_t, page_cap: u32, names: [*c]u8, names_cap: u32) callconv(.c) ra8_err_t;
-pub extern fn comic_close(c: [*c]comic_t) callconv(.c) ra8_err_t;
-
-pub inline fn comic_kind(c: [*c]const comic_t) comic_kind_t {
-    if (c == null) return k_comic_kind_none;
-    return c[0].kind;
-}
-
-pub inline fn comic_page_count(c: [*c]const comic_t) u32 {
-    if (c == null) return 0;
-    if (c[0].kind == k_comic_kind_none) return 0;
-    return c[0].page_count;
-}
-
-pub extern fn epub_open(media: ?*const anyopaque, path: [*c]const u8, out_book: [*c]epub_book_t) callconv(.c) ra8_err_t;
+// ---- miniz.h --------------------------------------------------------------
 
 pub const mz_bool = c_int;
 pub const mz_uint = c_uint;

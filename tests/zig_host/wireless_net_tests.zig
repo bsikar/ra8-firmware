@@ -82,7 +82,7 @@ const specs = [_]SuiteSpec{
         .root_source = "wireless/tests/app_c6_ble_hci.zig",
         .zig_imports = &.{.{
             .name = "c6_ble_core",
-            .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_hci/src/c6_ble_core.zig",
+            .path = "../examples/ek_ra8d2/c6_ble_hci/src/c6_ble_core.zig",
         }},
         .needs_c6link = true,
         .needs_ble = true,
@@ -94,7 +94,7 @@ const specs = [_]SuiteSpec{
         .root_source = "wireless/tests/app_c6_ble_nimble.zig",
         .zig_imports = &.{.{
             .name = "c6_ble_nimble_core",
-            .path = "../examples/ek_ra8d2/hw_validated/c6/c6_ble_nimble/src/c6_ble_nimble_core.zig",
+            .path = "../examples/ek_ra8d2/c6_ble_nimble/src/c6_ble_nimble_core.zig",
         }},
         .needs_c6link = true,
         .needs_ble = true,

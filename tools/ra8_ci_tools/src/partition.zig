@@ -10,7 +10,6 @@ const ci_config = @import("ci_config.zig");
 const fs_util = @import("fs_util.zig");
 
 const fpb_boards = [_][]const u8{ "fpb-ra8e1", "fpb-ra4t1" };
-const ereader_ui_rel_dir = "examples/ek_ra8d2/hw_validated/hil/ereader_ui";
 
 pub const AppEntry = struct {
     name: []const u8,
@@ -86,25 +85,6 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
         });
     }
 
-    const bd_root = try std.fs.path.join(alloc, &.{ repo_root, "apps/board/stand_alone" });
-    var bd_files: std.ArrayList([]const u8) = .empty;
-    try fs_util.collectFilesRecursive(alloc, io, bd_root, &.{"build"}, &bd_files);
-    for (bd_files.items) |f| {
-        if (!std.mem.eql(u8, std.fs.path.basename(f), "app.zon")) continue;
-        const app_dir = std.fs.path.dirname(f) orelse continue;
-        if (!try hasMainEntry(alloc, io, app_dir)) continue;
-        const rel_dir = std.mem.trimStart(u8, app_dir[repo_root.len..], "/");
-        if (seen.contains(rel_dir)) continue;
-        try seen.put(rel_dir, {});
-        const leaf = std.fs.path.basename(app_dir);
-        const name = leaf;
-        try out.append(alloc, .{
-            .name = name,
-            .group = "board/stand_alone",
-            .rel_dir = rel_dir,
-            .id = try std.fmt.allocPrint(alloc, "board::stand_alone::{s}", .{name}),
-        });
-    }
     return out.items;
 }
 
@@ -171,9 +151,6 @@ pub fn computePartition(alloc: std.mem.Allocator, io: std.Io, repo_root: []const
     var matrix_set = std.StringHashMap(void).init(alloc);
     for (cmake_apps) |a| {
         try matrix_set.put(a.id, {});
-        if (std.mem.eql(u8, a.rel_dir, ereader_ui_rel_dir)) {
-            try matrix_set.put(try std.fmt.allocPrint(alloc, "{s}@app-settings", .{a.id}), {});
-        }
     }
     if (matrix_set.count() == 0) return error.EmptyMatrix;
 

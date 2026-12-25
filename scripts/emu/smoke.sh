@@ -453,9 +453,9 @@ if ! smoke_validate_target "$smoke_target"; then
 fi
 apps=("${parsed_apps[@]}")
 if [ "${#apps[@]}" -eq 0 ]; then
-  apps=(blink lcd_color_cycle display_pal_animation ereader_ui
-    ereader_chrome ereader_image ereader_link ereader_align ereader_table
-    reflow_content ereader_input bscan_selftest keyboard touch_demo
+  apps=(    blink lcd_color_cycle display_pal_animation
+    ereader_chrome
+    ereader_input bscan_selftest keyboard touch_demo
     uart_hello gpt_irq_demo ssie_audio_loop crc_demo doc_demo
     canfd_loopback imu_lsm6dso_demo smbus_demo battery_monitor_demo gpio_input_demo
     adc_b_demo agt_periodic dma_memcopy_demo rtc_alarm elc_event_demo
@@ -464,15 +464,14 @@ if [ "${#apps[@]}" -eq 0 ]; then
     dotf_selftest_demo ecc_monitor_demo mem_ecc_fault_demo
     bkup_survival_demo reset_cause_demo wdt_reset_recovery_demo
     lpm_idle_demo lpm_deep_sleep_demo lpm_periodic_idle
-    ereader_cover ereader_svg ereader_imgfmt ereader_jpeg ereader_longstrip
-    ereader_zoom
-    epub_parse epub_stress widget_app widget_app_demo glcdc_render
+    widget_app widget_app_demo glcdc_render
     acmphs_compare can_classic_loopback canfd_filter_demo dac_b_demo dac_waveform
     gpt_capture_input gpt_dma_demo gpt_one_shot_demo gpt_pwm_demo gpt_three_phase_demo
     i2c_loopback flash_journal eth_loopback eth_gptp_timestamp_demo
     clock_check crypto_aes_demo
-    compile_on_m33 dualcore_background_m33 dualcore_mailbox
-    import_reader i3c_i2c_peripheral_demo epaper_refresh modem_at_demo)
+    dualcore_background_m33 dualcore_mailbox
+    i3c_i2c_peripheral_demo epaper_refresh modem_at_demo
+  )
 else
   resolved_apps=()
   for app_selector in "${apps[@]}"; do

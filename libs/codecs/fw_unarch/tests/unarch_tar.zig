@@ -580,6 +580,6 @@ test "tar: untrusted member names are returned unjudged" {
     var e: unarch.TarEntry = std.mem.zeroes(unarch.TarEntry);
     @memset(&s_name, 0);
     try testing.expectEqual(@as(fw_core.err.ra8_err_t, fw_core.err.k_ra8_ok), ua.unarch_tar_next(&t, 0, &s_name, s_name.len, &e));
-    try testing.expect(charsEqual(&s_name, "../../../../apps/shared_libs/passwd"));
-    try testing.expectEqual(@as(u16, "../../../../apps/shared_libs/passwd".len), e.name_len);
+    try testing.expect(charsEqual(&s_name, "../../passwd"));
+    try testing.expectEqual(@as(u16, "../../passwd".len), e.name_len);
 }

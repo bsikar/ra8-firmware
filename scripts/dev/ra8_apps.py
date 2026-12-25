@@ -268,6 +268,17 @@ def find_app(name: str) -> AppRecord | None:
     """
     apps = _get_all_apps()
     query = name.replace("/", "::")
+    for legacy_prefix in (
+        "ek_ra8d2::hw_validated::hil::",
+        "ek_ra8d2::hw_validated::manual::",
+        "ek_ra8d2::hw_validated::c6::",
+        "ek_ra8d2::hw_pending::manual::",
+        "ek_ra8d2::hw_pending::",
+        "ek_ra8d2::hil_needs_revalidation::",
+    ):
+        if query.startswith(legacy_prefix):
+            query = "ek_ra8d2::" + query[len(legacy_prefix):]
+            break
     exact_ids = [app for app in apps if app_id(app) == query]
     if len(exact_ids) == 1:
         return exact_ids[0]

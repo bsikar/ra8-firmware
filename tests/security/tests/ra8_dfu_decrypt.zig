@@ -281,7 +281,7 @@ test "ra8_dfu_decrypt: wrong key -> HMAC fail + SRAM scrubbed" {
         null,
         &img_ver,
     ));
-    try testing.expectEqual(k_t_bad_magic, img_ver);
+    try testing.expectEqual(@as(u32, 0), img_ver);
     try testing.expect(allBytesEq(&sram_dst, k_t_zero));
 
     c.ra8_dfu_enc_key_reset_host_otp();

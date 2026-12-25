@@ -43,7 +43,7 @@ const specs = [_]SuiteSpec{
         .root_source = "usb/tests/ra8_usb_role_flip.zig",
         .zig_imports = &.{.{
             .name = "usb_role_flip",
-            .path = "../examples/ek_ra8d2/hw_pending/usb_role_flip/src/usb_role_flip_steps.zig",
+            .path = "../examples/ek_ra8d2/usb_role_flip/src/usb_role_flip_steps.zig",
         }},
     },
     .{ .name = "test_ra8_usb_xfer_cov", .root_source = "usb/tests/ra8_usb_xfer_cov.zig" },

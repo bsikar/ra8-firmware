@@ -25,14 +25,9 @@ declare -a GEN_NAMES=(
   literata_atlas
   bluenoise_mask
   chapter_map
-  comic_fixture
-  comic_large_fixture
-  manga_fixture
   unarch_xz_fixture
-  rabook_gray8_fixture
   driver_status
   sbom_check
-  rabook_parity
   display_atlases
 )
 run_selftest() {
@@ -76,7 +71,7 @@ esac
 needs_locked_python=0
 for name in "${GEN_NAMES[@]}"; do
   case "$name" in
-    widget_icons | literata_atlas | display_atlases | rabook_parity)
+    widget_icons | literata_atlas | display_atlases)
       needs_locked_python=1
       ;;
   esac
@@ -112,39 +107,9 @@ gen_cmd() {
     literata_atlas) "$python_bin" scripts/gen/literata_atlas.py ;;
     bluenoise_mask) "$RA8_GEN_BIN" bluenoise-mask ;;
     chapter_map) RA8_GEN_BIN="$RA8_GEN_BIN" bash scripts/gen/build_chapter_map.sh ;;
-    comic_fixture)
-      "$RA8_GEN_BIN" comic-fixture
-      "${RA8_ZIG:-zig}" fmt examples/ek_ra8d2/hw_pending/ereader_comic/src/comic_pages_fixture.zig
-      ;;
-    comic_large_fixture)
-      "$RA8_GEN_BIN" comic-large-fixture
-      "${RA8_ZIG:-zig}" fmt examples/ek_ra8d2/hw_pending/ereader_comic/src/comic_large_fixture.zig
-      ;;
-    manga_fixture) "$RA8_GEN_BIN" manga-fixture ;;
     unarch_xz_fixture) "$RA8_GEN_BIN" unarch-xz-fixture ;;
-    rabook_gray8_fixture) "$RA8_GEN_BIN" rabook-gray8 ;;
     driver_status) "$RA8_GEN_BIN" driver-status ;;
     sbom_check) "$RA8_GEN_BIN" sbom --check ;;
-    rabook_parity)
-      fixture_dir="apps/shared_libs/fw_rabook_compile/tests"
-      bin_dir="apps/shared_libs/fw_rabook_compile/tests/fixtures"
-      m33_fixture="examples/ek_ra8d2/hw_validated/hil/compile_on_m33/src/parity_fixture.zig"
-      "$RA8_GEN_BIN" rabook-parity \
-        tests/fixtures/rabook_parity \
-        "$bin_dir" \
-        "$m33_fixture"
-      "$RA8_GEN_BIN" rabook-parity --realbook \
-        tests/fixtures/rabook_realbook \
-        "$bin_dir"
-      "$RA8_GEN_BIN" rabook-parity --downscale \
-        "$fixture_dir/rabook_downscale_parity_fixture.zig"
-      "$RA8_GEN_BIN" rabook-parity --color \
-        "$fixture_dir/rabook_color_parity_fixture.zig"
-      "${RA8_ZIG:-zig}" fmt \
-        "$m33_fixture" \
-        "$fixture_dir/rabook_downscale_parity_fixture.zig" \
-        "$fixture_dir/rabook_color_parity_fixture.zig"
-      ;;
     display_atlases) "$python_bin" scripts/gen/display_atlases.py ;;
     *) die "unknown generator $1" ;;
   esac

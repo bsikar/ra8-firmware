@@ -660,7 +660,7 @@ const CBackend = struct {
         signature: *const [appimg.Width.signature]u8,
         public_key: *const [appimg_verify.pubkey_bytes]u8,
     ) appimg_verify.Verdict {
-        const raw = ctx orelse return .malformed;
+        const raw = ctx orelse return .bad;
         const self: *const CBackend = @ptrCast(@alignCast(raw));
         const wire = AppImgMsg{
             .head = msg.head.ptr,

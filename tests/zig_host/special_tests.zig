@@ -291,7 +291,7 @@ fn wireStorageSpecialSuites(
     }
 
     if (want_demo) {
-        const demo_dir = "../examples/ek_ra8d2/hw_validated/hil/ra8_cache_store_demo";
+        const demo_dir = "../examples/ek_ra8d2/ra8_cache_store_demo";
         const mod = b.createModule(.{
             .root_source_file = repo.path(b, "misc/tests/cache_store_demo.zig"),
             .target = ctx.target,

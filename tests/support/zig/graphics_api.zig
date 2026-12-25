@@ -1106,28 +1106,6 @@ pub inline fn ra8_img_imgdec_bind(out: [*c]fw_imgdec_t, scratch: [*c]ra8_img_are
 // ---- stbtt guard, fw_epub, fw_reflow, and Ahem fixture ---------------------
 pub extern fn ra8_stbtt_sfnt_dir_in_bounds(data: [*c]const u8, len: usize, fontstart: u32) callconv(.c) bool;
 
-pub extern fn epub_set_font(book: [*c]epub_book_t, font_data: [*c]const u8, font_size: usize) callconv(.c) ra8_err_t;
-pub extern fn epub_render_glyph(
-    book: [*c]const epub_book_t,
-    codepoint: i32,
-    font_size: f32,
-    out_bitmap: [*c]u8,
-    max_pixels: usize,
-    out_w: [*c]u32,
-    out_h: [*c]u32,
-) callconv(.c) ra8_err_t;
-
-pub extern fn reflow_init(
-    viewport_w: u16,
-    viewport_h: u16,
-    font_data: [*c]const u8,
-    font_len: usize,
-    font_px: u16,
-    body_color: u32,
-    link_color: u32,
-    out_engine: [*c]reflow_t,
-) callconv(.c) ra8_err_t;
-pub extern fn reflow_close(engine: [*c]reflow_t) callconv(.c) ra8_err_t;
 pub extern fn reflow_bind_font(engine: [*c]reflow_t, font_data: [*c]const u8, font_len: usize) callconv(.c) ra8_err_t;
 pub extern fn reflow_register_face(
     engine: [*c]reflow_t,

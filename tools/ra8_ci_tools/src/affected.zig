@@ -69,14 +69,14 @@ fn isFullPath(p: []const u8) bool {
 fn findOwningModule(alloc: std.mem.Allocator, p: []const u8, modules: *const std.StringHashMap(void)) !?[]const u8 {
     if (std.mem.startsWith(u8, p, "libs/")) {
         const rest = p["libs/".len..];
-        const seg = std.mem.sliceTo(rest, '/');
-        const cand = try std.fmt.allocPrint(alloc, "libs/{s}", .{seg});
-        if (modules.contains(cand)) return cand;
-    }
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/")) {
-        const rest = p["apps/shared_libs/".len..];
-        const seg = std.mem.sliceTo(rest, '/');
-        const cand = try std.fmt.allocPrint(alloc, "apps/shared_libs/{s}", .{seg});
+        const dom = std.mem.sliceTo(rest, '/');
+        if (rest.len > dom.len + 1) {
+            const after_dom = rest[dom.len + 1 ..];
+            const pkg = std.mem.sliceTo(after_dom, '/');
+            const cand2 = try std.fmt.allocPrint(alloc, "libs/{s}/{s}", .{ dom, pkg });
+            if (modules.contains(cand2)) return cand2;
+        }
+        const cand = try std.fmt.allocPrint(alloc, "libs/{s}", .{dom});
         if (modules.contains(cand)) return cand;
     }
     return null;

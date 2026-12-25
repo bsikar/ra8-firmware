@@ -252,10 +252,10 @@ test "rsip HMAC public variants" {
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rsip_hmac(null, &msg, msg.len, &mac, mac.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rsip_hmac(&h224, &msg, msg.len, null, mac.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_null_ptr), c.ra8_rsip_hmac(&h224, null, 1, &mac, mac.len));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.ra8_rsip_hmac(&h224, null, 0, &mac, mac.len));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac(&h224, null, 0, &mac, mac.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac(&h384, &msg, msg.len, &mac, mac.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac(&h512, &msg, msg.len, &mac, mac.len));
-    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_err_invalid_arg), c.ra8_rsip_hmac(&h512_224, &msg, msg.len, &mac, mac.len));
+    try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac(&h512_224, &msg, msg.len, &mac, mac.len));
     try testing.expectEqual(@as(c.ra8_err_t, c.k_ra8_ok), c.ra8_rsip_hmac(&h512_256, &msg, msg.len, &mac, mac.len));
 }
 

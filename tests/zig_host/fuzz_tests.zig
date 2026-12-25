@@ -54,7 +54,6 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_ra8_fs_fat", .root_source = "fuzz/tests/fuzz_ra8_fs_fat.zig" },
     .{ .name = "fuzz_ra8_stb_image", .root_source = "fuzz/tests/fuzz_ra8_stb_image.zig", .kind = .fw_imgdec_codec_native },
     .{ .name = "fuzz_ra8_stbtt", .root_source = "fuzz/tests/fuzz_ra8_stbtt.zig" },
-    .{ .name = "fuzz_ra8_rar", .root_source = "fuzz/tests/fuzz_ra8_rar.zig" },
     .{ .name = "fuzz_ra8_webp", .root_source = "fuzz/tests/fuzz_ra8_webp.zig" },
     .{ .name = "fuzz_ra8_decomp_limits", .root_source = "fuzz/tests/fuzz_ra8_decomp_limits.zig" },
     .{ .name = "fuzz_ra8_c6link_rpc", .root_source = "fuzz/tests/fuzz_ra8_c6link_rpc.zig" },
@@ -127,7 +126,7 @@ fn attachNativeImports(
         },
         .ra8_tcpip_native => blk: {
             test_mod.addImport("ra8_tcpip", b.createModule(.{
-                .root_source_file = repo.path(b, "../libs/ra8_tcpip/src/root.zig"),
+                .root_source_file = repo.path(b, "../libs/net/ra8_tcpip/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -135,7 +134,7 @@ fn attachNativeImports(
         },
         .ra8_usb_core_native => blk: {
             test_mod.addImport("ra8_usb_core", b.createModule(.{
-                .root_source_file = repo.path(b, "../libs/ra8_usb_core/src/root.zig"),
+                .root_source_file = repo.path(b, "../libs/drivers/ra8_usb_core/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -151,7 +150,7 @@ fn attachNativeImports(
         },
         .fw_xz_native => blk: {
             test_mod.addImport("fw_xz", b.createModule(.{
-                .root_source_file = repo.path(b, "../apps/shared_libs/fw_xz/src/root.zig"),
+                .root_source_file = repo.path(b, "../libs/codecs/fw_xz/src/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -159,7 +158,7 @@ fn attachNativeImports(
         },
         .fw_webp_core_native => blk: {
             test_mod.addImport("fw_webp_core", b.createModule(.{
-                .root_source_file = repo.path(b, "../apps/shared_libs/fw_webp/src/core/root.zig"),
+                .root_source_file = repo.path(b, "../libs/codecs/fw_webp/src/core/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));
@@ -167,7 +166,7 @@ fn attachNativeImports(
         },
         .fw_imgdec_codec_native => blk: {
             test_mod.addImport("fw_imgdec_codec", b.createModule(.{
-                .root_source_file = repo.path(b, "../libs/fw_imgdec/src/codec/root.zig"),
+                .root_source_file = repo.path(b, "../libs/codecs/fw_imgdec/src/codec/root.zig"),
                 .target = ctx.target,
                 .optimize = ctx.c_optimize,
             }));

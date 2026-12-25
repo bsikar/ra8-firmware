@@ -240,10 +240,16 @@ def _parse_map_discarded(
 
 
 _FIRST_PARTY_ZIG_PACKAGE_ROOTS = (
-    "libs",
-    "apps/shared_libs",
-    "apps/board/stand_alone",
+    "libs/core",
+    "libs/os",
+    "libs/drivers",
+    "libs/boards",
+    "libs/hal",
+    "libs/codecs",
+    "libs/net",
+    "libs/security",
     "examples/ek_ra8d2/common",
+    "examples/rtos_modules",
     "arch",
     "soc",
     "port",

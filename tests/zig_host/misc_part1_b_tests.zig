@@ -25,7 +25,6 @@ const specs_b = [_]part1a.MiscSpec{
     .{ .name = "test_ra8_crashlog", .root_source = "misc/tests/ra8_crashlog.zig" },
     .{ .name = "test_ra8_crc", .root_source = "misc/tests/ra8_crc.zig" },
     .{ .name = "test_ra8_decomp_limits", .root_source = "misc/tests/ra8_decomp_limits.zig" },
-    .{ .name = "test_ra8_decomp_retrofit", .root_source = "misc/tests/ra8_decomp_retrofit.zig" },
     .{ .name = "test_ra8_devcfg", .root_source = "misc/tests/ra8_devcfg.zig" },
     .{ .name = "test_ra8_dfu_antirollback", .root_source = "misc/tests/ra8_dfu_antirollback.zig" },
     .{ .name = "test_ra8_dfu_boot", .root_source = "misc/tests/ra8_dfu_boot.zig" },

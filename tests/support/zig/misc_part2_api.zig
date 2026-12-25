@@ -177,47 +177,6 @@ pub fn fixtureAhemSlice() []const u8 {
 
 // ---- reflow.h / reflow_cache.h (types/constants from fw_reflow) ------------
 
-pub extern fn reflow_init(
-    viewport_w: u16,
-    viewport_h: u16,
-    font_data: ?[*]const u8,
-    font_len: usize,
-    font_px: u16,
-    body_color: u32,
-    link_color: u32,
-    out_engine: ?*reflow_t,
-) callconv(.c) ra8_err_t;
-
-pub extern fn reflow_close(engine: ?*reflow_t) callconv(.c) ra8_err_t;
-pub extern fn reflow_bind_font(engine: ?*reflow_t, font_data: ?[*]const u8, font_len: usize) callconv(.c) ra8_err_t;
-pub extern fn reflow_layout_chapter(
-    engine: ?*reflow_t,
-    xhtml_buf: ?[*]const u8,
-    xhtml_len: usize,
-    out_total_pages: ?*u32,
-) callconv(.c) ra8_err_t;
-pub extern fn reflow_register_face(
-    engine: ?*reflow_t,
-    css_face_idx: u8,
-    blob: ?[*]const u8,
-    len: usize,
-) callconv(.c) ra8_err_t;
-pub extern fn reflow_cache_serialize(
-    engine: ?*const reflow_t,
-    content: ?[*]const u8,
-    content_len: usize,
-    out_buf: ?[*]u8,
-    out_cap: usize,
-    out_len: ?*usize,
-) callconv(.c) ra8_err_t;
-pub extern fn reflow_cache_load(
-    engine: ?*reflow_t,
-    content: ?[*]const u8,
-    content_len: usize,
-    buf: ?[*]const u8,
-    len: usize,
-) callconv(.c) ra8_err_t;
-
 // ---- miniz.h (exact ABI matching fw_deflate/src/miniz_compat_archive.zig) --
 pub const mz_uint = c_uint;
 pub const mz_bool = c_int;

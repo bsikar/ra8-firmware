@@ -80,7 +80,7 @@
           ],
           "description": "Standard EK-RA8D2 hardware-validated HIL suite.",
           "app_roots": [
-            "examples/ek_ra8d2/hw_validated/hil"
+            "examples/ek_ra8d2"
           ],
           "required_sw4_profile": "default",
           "coprocessor_probe": null
@@ -91,7 +91,16 @@
           ],
           "description": "EK-RA8D2 ESP32-C6 wireless co-processor HIL tier.",
           "app_roots": [
-            "examples/ek_ra8d2/hw_validated/c6"
+            "examples/ek_ra8d2/c6_ble_hci",
+            "examples/ek_ra8d2/c6_ble_nimble",
+            "examples/ek_ra8d2/c6_camera_livestream",
+            "examples/ek_ra8d2/c6_camera_mjpeg",
+            "examples/ek_ra8d2/c6_fw_version",
+            "examples/ek_ra8d2/c6_hosted_init",
+            "examples/ek_ra8d2/c6_spi_probe",
+            "examples/ek_ra8d2/c6_wifi_join",
+            "examples/ek_ra8d2/c6_wifi_link",
+            "examples/ek_ra8d2/wifi_hal_join"
           ],
           "required_sw4_profile": "c6",
           "coprocessor_probe": {

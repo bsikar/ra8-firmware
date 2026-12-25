@@ -54,9 +54,20 @@ fn addToSetMap(alloc: std.mem.Allocator, map: *std.StringHashMap(std.StringHashM
     try gop.value_ptr.put(val, {});
 }
 
+const lib_domain_roots = [_][]const u8{
+    "libs/core",
+    "libs/os",
+    "libs/drivers",
+    "libs/boards",
+    "libs/hal",
+    "libs/codecs",
+    "libs/net",
+    "libs/security",
+};
+
 fn resolveModuleName(alloc: std.mem.Allocator, modules: *const std.StringHashMap(void), name: []const u8) !?[]const u8 {
-    for ([_][]const u8{ "libs/", "apps/shared_libs/" }) |pfx| {
-        const cand = try std.fmt.allocPrint(alloc, "{s}{s}", .{ pfx, name });
+    for (lib_domain_roots) |parent| {
+        const cand = try std.fmt.allocPrint(alloc, "{s}/{s}", .{ parent, name });
         if (modules.contains(cand)) return cand;
     }
     return null;
@@ -203,7 +214,7 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
     };
 
     var own_headers = std.StringHashMap(std.StringHashMap(void)).init(alloc);
-    for ([_][]const u8{ "libs", "apps/shared_libs" }) |parent| {
+    for (lib_domain_roots) |parent| {
         const base = try std.fs.path.join(alloc, &.{ repo_root, parent });
         var dir = std.Io.Dir.cwd().openDir(io, base, .{ .iterate = true }) catch continue;
         defer dir.close(io);

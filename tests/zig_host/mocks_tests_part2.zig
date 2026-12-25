@@ -143,7 +143,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_translate_eval_e2e.zig",
         .zig_imports = &.{.{
             .name = "translate_e2e",
-            .root_source = "../examples/ek_ra8d2/hw_validated/hil/translate_eval_e2e/src/translate_e2e_api.zig",
+            .root_source = "../examples/ek_ra8d2/translate_eval_e2e/src/translate_e2e_api.zig",
         }},
     },
     .{
@@ -167,7 +167,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_usb_cdc_echo.zig",
         .zig_imports = &.{.{
             .name = "usb_cdc_echo_ch9",
-            .root_source = "../examples/ek_ra8d2/hw_validated/manual/usb_cdc_echo/src/ch9.zig",
+            .root_source = "../examples/ek_ra8d2/usb_cdc_echo/src/ch9.zig",
         }},
     },
     .{
@@ -191,7 +191,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_usb_printer_vendor.zig",
         .zig_imports = &.{.{
             .name = "usb_printer_vendor_ch9",
-            .root_source = "../examples/ek_ra8d2/hw_pending/manual/usb_printer_vendor/src/ch9.zig",
+            .root_source = "../examples/ek_ra8d2/usb_printer_vendor/src/ch9.zig",
         }},
     },
     .{
@@ -203,7 +203,7 @@ pub const specs = [_]mocks_tests.MockTestSpec{
         .root_source = "mocks/tests/app_wifi_hal_join.zig",
         .zig_imports = &.{.{
             .name = "wifi_hal_core",
-            .root_source = "../examples/ek_ra8d2/hw_validated/c6/wifi_hal_join/src/wifi_hal_core.zig",
+            .root_source = "../examples/ek_ra8d2/wifi_hal_join/src/wifi_hal_core.zig",
         }},
         .suites = &.{ "mocks", "wireless", "wifi" },
     },
