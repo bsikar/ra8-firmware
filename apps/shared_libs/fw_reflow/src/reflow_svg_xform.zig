@@ -93,8 +93,8 @@ fn clampF32ToI32(v: f32) i32 {
     return @intFromFloat(v);
 }
 
-fn clampI64ToI32(v: i64) i32 {
-    return @intCast(std.math.clamp(v, @as(i64, std.math.minInt(i32)), @as(i64, std.math.maxInt(i32))));
+fn clampI128ToI32(v: i128) i32 {
+    return @intCast(std.math.clamp(v, @as(i128, std.math.minInt(i32)), @as(i128, std.math.maxInt(i32))));
 }
 
 fn internal_ux(t: *const SvgXform, sx: i32) i32 {
@@ -121,35 +121,35 @@ pub fn priv_ra8_svgp_has_rot(t: *const SvgXform) callconv(.c) bool {
 pub fn priv_ra8_svgp_map_point(t: *const SvgXform, ux: i32, uy: i32, fx: *i32, fy: *i32) callconv(.c) void {
     const pxf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ua) + (@as(f32, @floatFromInt(uy)) * t.uc)) + t.ue;
     const pyf: f32 = ((@as(f32, @floatFromInt(ux)) * t.ub) + (@as(f32, @floatFromInt(uy)) * t.ud)) + t.uf;
-    const px: i64 = clampF32ToI32(pxf);
-    const py: i64 = clampF32ToI32(pyf);
-    const dx: i64 = if (t.vw != 0) @divTrunc((px - @as(i64, t.vx)) * @as(i64, t.bw), @as(i64, t.vw)) else 0;
-    const dy: i64 = if (t.vh != 0) @divTrunc((py - @as(i64, t.vy)) * @as(i64, t.bh), @as(i64, t.vh)) else 0;
-    fx.* = clampI64ToI32(@as(i64, t.bx) + dx);
-    fy.* = clampI64ToI32(@as(i64, t.by) + dy);
+    const px: i128 = clampF32ToI32(pxf);
+    const py: i128 = clampF32ToI32(pyf);
+    const dx: i128 = if (t.vw != 0) @divTrunc((px - @as(i128, t.vx)) * @as(i128, t.bw), @as(i128, t.vw)) else 0;
+    const dy: i128 = if (t.vh != 0) @divTrunc((py - @as(i128, t.vy)) * @as(i128, t.bh), @as(i128, t.vh)) else 0;
+    fx.* = clampI128ToI32(@as(i128, t.bx) + dx);
+    fy.* = clampI128ToI32(@as(i128, t.by) + dy);
 }
 
 /// Map a user-space x coordinate to a framebuffer x coordinate:
-/// bx + (ux - vx) * bw / vw with 64-bit intermediates.
+/// bx + (ux - vx) * bw / vw with 128-bit intermediates.
 pub fn priv_ra8_svgp_mx(t: *const SvgXform, sx: i32) callconv(.c) i32 {
-    const ux: i64 = internal_ux(t, sx);
-    const dx: i64 = if (t.vw != 0) @divTrunc((ux - @as(i64, t.vx)) * @as(i64, t.bw), @as(i64, t.vw)) else 0;
-    return clampI64ToI32(@as(i64, t.bx) + dx);
+    const ux: i128 = internal_ux(t, sx);
+    const dx: i128 = if (t.vw != 0) @divTrunc((ux - @as(i128, t.vx)) * @as(i128, t.bw), @as(i128, t.vw)) else 0;
+    return clampI128ToI32(@as(i128, t.bx) + dx);
 }
 
 /// Map a user-space y coordinate to a framebuffer y coordinate:
-/// by + (uy - vy) * bh / vh with 64-bit intermediates.
+/// by + (uy - vy) * bh / vh with 128-bit intermediates.
 pub fn priv_ra8_svgp_my(t: *const SvgXform, sy: i32) callconv(.c) i32 {
-    const uy: i64 = internal_uy(t, sy);
-    const dy: i64 = if (t.vh != 0) @divTrunc((uy - @as(i64, t.vy)) * @as(i64, t.bh), @as(i64, t.vh)) else 0;
-    return clampI64ToI32(@as(i64, t.by) + dy);
+    const uy: i128 = internal_uy(t, sy);
+    const dy: i128 = if (t.vh != 0) @divTrunc((uy - @as(i128, t.vy)) * @as(i128, t.bh), @as(i128, t.vh)) else 0;
+    return clampI128ToI32(@as(i128, t.by) + dy);
 }
 
 /// Scale a user-space length by the user x scale and the viewBox x ratio.
 pub fn priv_ra8_svgp_sx(t: *const SvgXform, sw: i32) callconv(.c) i32 {
-    const uw: i64 = clampF32ToI32(@as(f32, @floatFromInt(sw)) * t.ua);
-    const dx: i64 = if (t.vw != 0) @divTrunc(uw * @as(i64, t.bw), @as(i64, t.vw)) else 0;
-    return clampI64ToI32(dx);
+    const uw: i128 = clampF32ToI32(@as(f32, @floatFromInt(sw)) * t.ua);
+    const dx: i128 = if (t.vw != 0) @divTrunc(uw * @as(i128, t.bw), @as(i128, t.vw)) else 0;
+    return clampI128ToI32(dx);
 }
 
 // ---- SVG floating-point number parsing ----
@@ -597,4 +597,31 @@ test "affine composition composes as a(b(p))" {
     try expectClose(r.e, 7.0, 1e-6);
     try expectClose(r.f, 9.0, 1e-6);
     try expectClose(r.a, 2.0, 1e-6);
+}
+
+test "map_point clamps extreme viewBox coordinates and non-finite affines safely" {
+    const t = SvgXform{
+        .bx = 0,
+        .by = 0,
+        .bw = std.math.maxInt(i32),
+        .bh = std.math.maxInt(i32),
+        .vx = std.math.maxInt(i32),
+        .vy = std.math.minInt(i32),
+        .vw = -1,
+        .vh = -1,
+        .ua = 1.0,
+        .ub = 0.0,
+        .uc = 0.0,
+        .ud = 1.0,
+        .ue = 0.0,
+        .uf = 0.0,
+        .grads = null,
+    };
+    var fx: i32 = 0;
+    var fy: i32 = 0;
+    xf.priv_ra8_svgp_map_point(&t, std.math.minInt(i32), std.math.maxInt(i32), &fx, &fy);
+    try std.testing.expectEqual(std.math.maxInt(i32), fx);
+    try std.testing.expectEqual(std.math.minInt(i32), fy);
+    try std.testing.expectEqual(@as(i32, 0), clampF32ToI32(std.math.nan(f32)));
+    try std.testing.expectEqual(@as(i32, 0), clampF32ToI32(std.math.inf(f32)));
 }

@@ -113,18 +113,20 @@ pub fn hangingLeftPct(cp: u21) u8 {
     };
 }
 
-inline fn classifyFitness(r: f32) u2 {
+fn classifyFitness(r: f32) u2 {
+    if (!std.math.isFinite(r)) return 3;
     if (r < -0.5) return 0;
     if (r <= 0.5) return 1;
     if (r <= 1.0) return 2;
     return 3;
 }
 
-inline fn computeBadness(r: f32) i64 {
+fn computeBadness(r: f32) i64 {
+    if (!std.math.isFinite(r)) return 10_000;
     const abs_r = @abs(r);
     if (abs_r > 10.0) return 10_000;
     const b_f = 100.0 * abs_r * abs_r * abs_r;
-    if (b_f >= 10_000.0) return 10_000;
+    if (!std.math.isFinite(b_f) or b_f >= 10_000.0) return 10_000;
     return @intFromFloat(@round(b_f));
 }
 
@@ -211,7 +213,7 @@ fn runKnuthPlassPass(
     extra_stretch: i32,
     out_lines: []BreakLine,
 ) BreakPassResult {
-    if (items.len == 0 or out_lines.len == 0) {
+    if (items.len == 0 or out_lines.len == 0 or cfg.line_width <= 0) {
         return .{ .ok = true, .line_count = 0, .total_demerits = 0 };
     }
 
@@ -317,7 +319,7 @@ fn runKnuthPlassPass(
                     if (fit_diff > 1 or fit_diff < -1) {
                         dem += cfg.fitness_demerit;
                     }
-                    const total_dem = a.demerits + dem;
+                    const total_dem = a.demerits +| dem;
                     if (total_dem < best_dem[fit]) {
                         best_dem[fit] = total_dem;
                         has_best[fit] = true;
@@ -586,7 +588,7 @@ pub fn breakGreedy(
             .fitness_class = fit,
             .demerits = dem,
         };
-        total_dem += dem;
+        total_dem +|= dem;
         line_count += 1;
         prev_fit = fit;
         prev_flagged = is_flagged;
@@ -690,7 +692,7 @@ pub fn buildParagraphItems(
     }
 
     // Append TeX finishing glue + forced break penalty.
-    if (count + 2 <= out_items.len) {
+    if (out_items.len >= 2 and count <= out_items.len - 2) {
         out_items[count] = .{
             .kind = .glue,
             .width = 0,
@@ -838,4 +840,21 @@ fn computeRightHang(seg: []const u8, measure: MeasureFn, ctx: ?*anyopaque) i32 {
     if (pct == 0 or last.slice.len == 0) return 0;
     const gw = measure(ctx, last.slice);
     return @divTrunc(gw * @as(i32, pct), 100);
+}
+
+test "reflow_knuth_plass guards NaN/Inf badness and tiny item buffers" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(i64, 10_000), computeBadness(std.math.nan(f32)));
+    try testing.expectEqual(@as(i64, 10_000), computeBadness(std.math.inf(f32)));
+    try testing.expectEqual(@as(i64, 10_000), computeBadness(-std.math.inf(f32)));
+    try testing.expectEqual(@as(u2, 3), classifyFitness(std.math.nan(f32)));
+
+    const DummyMeasure = struct {
+        fn measure(_: ?*anyopaque, s: []const u8) i32 {
+            return @intCast(s.len * 8);
+        }
+    };
+    var one_item: [1]Item = undefined;
+    const n = buildParagraphItems("hello world", DummyMeasure.measure, null, null, .{ .line_width = 100 }, &one_item);
+    try testing.expectEqual(@as(usize, 1), n);
 }

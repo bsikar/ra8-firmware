@@ -224,10 +224,12 @@ pub fn columnX(cfg: VerticalConfig, col_index: usize) i32 {
 
 /// Compute maximum columns fitting horizontally across one page.
 pub fn maxColumnsPerPage(cfg: VerticalConfig) usize {
-    const avail = cfg.page_w - cfg.margin_left - cfg.margin_right;
+    if (cfg.font_px <= 0) return 1;
+    const avail: i64 = @as(i64, cfg.page_w) - @as(i64, cfg.margin_left) - @as(i64, cfg.margin_right);
     if (avail < cfg.font_px) return 1;
-    const step = @max(cfg.columnAdvance(), 1);
-    return @intCast(@divTrunc(avail - cfg.font_px, step) + 1);
+    const step: i64 = @max(@as(i64, cfg.columnAdvance()), 1);
+    const cols: i64 = @divTrunc(avail - @as(i64, cfg.font_px), step) + 1;
+    return @intCast(@max(cols, 1));
 }
 
 const TokenUnit = struct {
@@ -292,7 +294,7 @@ pub fn layoutVerticalText(
 
             if (action == .push_out_prev and result.glyph_count > col_start_glyph) {
                 const prev_count = trailingClusterCount(out_glyphs[col_start_glyph..result.glyph_count]);
-                if (result.glyph_count - col_start_glyph > prev_count) {
+                if (prev_count <= 4 and result.glyph_count - col_start_glyph > prev_count) {
                     const saved_start = result.glyph_count - prev_count;
                     var saved: [4]VerticalGlyph = undefined;
                     for (0..prev_count) |k| saved[k] = out_glyphs[saved_start + k];
@@ -358,7 +360,7 @@ fn advanceColumn(
     col_idx.* += 1;
     if (col_idx.* >= cols_per_page) {
         col_idx.* = 0;
-        page_idx.* += 1;
+        page_idx.* +|= 1;
     }
     y.* = cfg.columnTop();
     col_start_glyph.* = cur_glyph_count;
@@ -486,7 +488,7 @@ fn decodeVerticalUnits(text: []const u8, tcy_mode: TextCombineUpright, out: []To
             continue;
         }
 
-        if (max_tcy >= 2 and (text[i] == '!' or text[i] == '?') and i + 1 < text.len and (text[i + 1] == '!' or text[i + 1] == '?')) {
+        if (max_tcy >= 2 and (text[i] == '!' or text[i] == '?') and text.len - i >= 2 and (text[i + 1] == '!' or text[i + 1] == '?')) {
             out[count] = .{ .cps = .{ text[i], text[i + 1], 0, 0 }, .len = 2, .is_tcy = true };
             count += 1;
             i += 2;
@@ -494,7 +496,7 @@ fn decodeVerticalUnits(text: []const u8, tcy_mode: TextCombineUpright, out: []To
         }
 
         const seq_len = std.unicode.utf8ByteSequenceLength(text[i]) catch 1;
-        const cp: u21 = if (i + seq_len <= text.len)
+        const cp: u21 = if (seq_len <= text.len - i)
             (std.unicode.utf8Decode(text[i .. i + seq_len]) catch text[i])
         else
             text[i];
@@ -526,4 +528,19 @@ fn eqlIgnoreCase(a: []const u8, b: []const u8) bool {
         if (la != lb) return false;
     }
     return true;
+}
+
+test "reflow_vertical guards truncated utf8 and extreme margins" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, 1), maxColumnsPerPage(.{
+        .page_w = 100,
+        .margin_left = std.math.maxInt(i32),
+        .margin_right = std.math.maxInt(i32),
+        .font_px = 24,
+    }));
+    var glyphs: [16]VerticalGlyph = undefined;
+    const trunc = [_]u8{ '!', '!', 0xE3, 0x81 };
+    const res = layoutVerticalText(&trunc, .{}, &glyphs);
+    try testing.expectEqual(@as(usize, 3), res.glyph_count);
+    try testing.expectEqual(@as(usize, 1), res.tcy_clusters);
 }

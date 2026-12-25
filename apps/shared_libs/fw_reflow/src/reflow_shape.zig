@@ -111,7 +111,7 @@ pub fn decodeUtf8Next(bytes: []const u8, pos: *usize) u32 {
         pos.* += 1;
         return 0xFFFD;
     }
-    if (pos.* + need > bytes.len) {
+    if (need > bytes.len - pos.*) {
         pos.* += 1;
         return 0xFFFD;
     }
@@ -190,7 +190,7 @@ fn applyGsubMultipleRun(out: []ShapedItem, len: *usize, idx: usize, tables: ot.T
     const n = ot.collectFeatureLookups(tables.gsub, script_tag, feat, &lookups);
     for (lookups[0..n]) |lidx| {
         if (ot.gsubApplyMultiple(tables.gsub, lidx, out[idx].gid)) |multi| {
-            if (multi.len <= 1 or len.* + multi.len - 1 > out.len) continue;
+            if (multi.len <= 1 or @as(usize, multi.len) - 1 > out.len - len.*) continue;
             const extra = @as(usize, multi.len) - 1;
             var j = len.*;
             while (j > idx + 1) {
@@ -266,8 +266,8 @@ fn applyGsubLigaturesRange(
                         }
                     }
                 }
-                const drop = hit.end_pos - keep;
-                if (drop > 0) {
+                if (hit.end_pos > keep and hit.end_pos <= end.* - i) {
+                    const drop = hit.end_pos - keep;
                     var m = i + keep;
                     while (m + drop < total_len.*) : (m += 1) {
                         out[m] = out[m + drop];
@@ -411,7 +411,7 @@ fn shapeIndicRange(
     var i = start;
     while (i < end.*) : (i += 1) {
         if (u.splitIndicMatra(out[i].orig_cp)) |sp| {
-            if (findGid(font, sp.pre) != 0 and findGid(font, sp.post) != 0 and total_len.* + 1 <= out.len) {
+            if (findGid(font, sp.pre) != 0 and findGid(font, sp.post) != 0 and total_len.* < out.len) {
                 var m = total_len.*;
                 while (m > i + 1) {
                     m -= 1;
@@ -635,7 +635,7 @@ fn glyphAdvancePx(font: *const StbttFontinfo, item: *const ShapedItem, scale: f3
     } else {
         fw_ttf_get_codepoint_hmetrics(font, item.cp, &adv, &lsb);
     }
-    var px: i32 = @intFromFloat(@as(f32, @floatFromInt(adv)) * scale);
+    var px: i32 = clampF32ToI32(@as(f32, @floatFromInt(adv)) * scale);
     if (px < 0) px = 0;
     if (px == 0 and item.orig_cp >= 0x20 and item.gid == 0) {
         px = @max(@divTrunc(@as(i32, item.font_px), 2), 1);
@@ -654,9 +654,16 @@ fn scaleBox(font: *const StbttFontinfo, gid: u16, scale: f32) struct { x0: i32, 
     return .{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
 }
 
+fn clampF32ToI32(v: f32) i32 {
+    if (!std.math.isFinite(v)) return 0;
+    if (v <= -1_000_000.0) return -1_000_000;
+    if (v >= 1_000_000.0) return 1_000_000;
+    return @intFromFloat(v);
+}
+
 fn roundScaled(val: i16, scale: f32) i32 {
     const f = @as(f32, @floatFromInt(val)) * scale;
-    return @intFromFloat(@round(f));
+    return clampF32ToI32(@round(f));
 }
 
 fn computeMarkAndMetrics(items: []ShapedItem, font: *const StbttFontinfo, tables: ot.Tables) void {
@@ -898,3 +905,17 @@ pub const tokensNeedShaping = shape_layout.tokensNeedShaping;
 const resolveTokensBaseLevel = shape_layout.resolveTokensBaseLevel;
 pub const layComplexBlockRun = shape_layout.layComplexBlockRun;
 pub const layComplexCellText = shape_layout.layComplexCellText;
+
+test "reflow_shape guards non-finite float scaling and truncated utf8" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(i32, 0), roundScaled(500, std.math.nan(f32)));
+    try testing.expectEqual(@as(i32, 0), roundScaled(500, std.math.inf(f32)));
+    try testing.expectEqual(@as(i32, 0), roundScaled(500, -std.math.inf(f32)));
+    try testing.expectEqual(@as(i32, 1_000_000), roundScaled(30000, 100.0));
+    try testing.expectEqual(@as(i32, -1_000_000), roundScaled(-30000, 100.0));
+    try testing.expectEqual(@as(i32, 25), roundScaled(50, 0.5));
+
+    const trunc = [_]u8{ 0xE2, 0x82 };
+    var pos: usize = 0;
+    try testing.expectEqual(@as(u32, 0xFFFD), decodeUtf8Next(&trunc, &pos));
+}

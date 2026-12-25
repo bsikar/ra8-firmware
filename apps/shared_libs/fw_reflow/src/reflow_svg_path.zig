@@ -50,17 +50,20 @@ pub fn internal_cmd_argc(u: u8) i32 {
 /// 'h' and 'v' update one axis, every other command ends with an (x, y) pair.
 pub fn internal_path_step(u: u8, rel: bool, args: []const i32, na: i32, cx: *i32, cy: *i32) void {
     if (u == 'h') {
-        cx.* = if (rel) cx.* + args[0] else args[0];
+        if (args.len < 1) return;
+        cx.* = if (rel) cx.* +| args[0] else args[0];
         return;
     }
     if (u == 'v') {
-        cy.* = if (rel) cy.* + args[0] else args[0];
+        if (args.len < 1) return;
+        cy.* = if (rel) cy.* +| args[0] else args[0];
         return;
     }
+    if (na < @as(i32, @intCast(k_svg_path_ep)) or args.len < @as(usize, @intCast(na))) return;
     const ex = args[@intCast(na - @as(i32, @intCast(k_svg_path_ep)))];
     const ey = args[@intCast(na - 1)];
-    cx.* = if (rel) cx.* + ex else ex;
-    cy.* = if (rel) cy.* + ey else ey;
+    cx.* = if (rel) cx.* +| ex else ex;
+    cy.* = if (rel) cy.* +| ey else ey;
 }
 
 /// Evaluate one axis of a cubic Bernstein-Bezier polynomial at parameter tt.
@@ -104,7 +107,7 @@ fn internal_flatten_quad(t: *const SvgXform, p0: SvgPt, p1: SvgPt, p2: SvgPt, xs
 
 /// Resolve an absolute or relative SVG point from an argument pair.
 fn internal_arg_pt(rel: bool, cx: i32, cy: i32, ax: i32, ay: i32) SvgPt {
-    return .{ .x = if (rel) cx + ax else ax, .y = if (rel) cy + ay else ay };
+    return .{ .x = if (rel) cx +| ax else ax, .y = if (rel) cy +| ay else ay };
 }
 
 /// Running cursor state while parsing a `d` string: current point plus the
@@ -120,7 +123,7 @@ const PathState = struct {
 /// Reflect control point ctrl through current point cur (SVG smooth-command
 /// rule: implicit first control = 2*cur - ctrl).
 fn internal_reflect(cur: SvgPt, ctrl: SvgPt) SvgPt {
-    return .{ .x = 2 * cur.x - ctrl.x, .y = 2 * cur.y - ctrl.y };
+    return .{ .x = (2 *| cur.x) -| ctrl.x, .y = (2 *| cur.y) -| ctrl.y };
 }
 
 /// Derive the first control point for a smooth curve command: reflect the
@@ -276,15 +279,35 @@ pub fn priv_ra8_svgp_draw_path(s: [*]const u8, len: usize, t: *const SvgXform) c
     var ys: [shape.k_svg_poly_max]i32 = @splat(0);
     const n = internal_parse_path(s[off .. off + vl], t, &xs, &ys);
     if (gi >= 0) {
-        shape.priv_ra8_svgp_fill_poly_grad(&xs, &ys, n, &t.grads.?.g[@intCast(gi)]);
+        if (t.grads) |gset| {
+            const idx: usize = @intCast(gi);
+            if (idx < gset.g.len and gi < gset.n) {
+                shape.priv_ra8_svgp_fill_poly_grad(&xs, &ys, n, &gset.g[idx]);
+            }
+        }
     } else {
         shape.priv_ra8_svgp_fill_poly(&xs, &ys, n, fill);
     }
 }
 
 fn clampF32(v: f32) i32 {
-    if (!@import("std").math.isFinite(v)) return 0;
+    if (!std.math.isFinite(v)) return 0;
     if (v <= -2147483648.0) return -2147483648;
     if (v >= 2147483520.0) return 2147483520;
     return @intFromFloat(v);
+}
+
+test "reflow_svg_path guards clampF32 non-finite values and saturating path steps" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(i32, 0), clampF32(std.math.nan(f32)));
+    try testing.expectEqual(@as(i32, 0), clampF32(std.math.inf(f32)));
+    try testing.expectEqual(@as(i32, 2147483520), clampF32(1e30));
+    try testing.expectEqual(@as(i32, -2147483648), clampF32(-1e30));
+
+    var cx: i32 = std.math.maxInt(i32);
+    var cy: i32 = std.math.minInt(i32);
+    const args = [_]i32{ 100, -100 };
+    internal_path_step('l', true, &args, 2, &cx, &cy);
+    try testing.expectEqual(std.math.maxInt(i32), cx);
+    try testing.expectEqual(std.math.minInt(i32), cy);
 }

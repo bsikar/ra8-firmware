@@ -119,9 +119,13 @@ fn internal_tag_is(buf: [*]const u8, i: usize, len: usize, name: [*:0]const u8) 
 }
 
 fn internal_handle_cdata(ctx: *TokCtx, buf: [*]const u8, pi: *usize, len: usize) c_int {
+    if (len - pi.* < 9) {
+        pi.* = len;
+        return k_ra8_ok;
+    }
     const inner = pi.* + 9; // strlen("<![CDATA[")
     var close = inner;
-    while ((close + 3) <= len and
+    while (len >= 3 and close <= len - 3 and
         !(buf[close] == ']' and buf[close + 1] == ']' and buf[close + 2] == '>'))
     {
         close += 1;
@@ -146,7 +150,7 @@ fn internal_handle_cdata(ctx: *TokCtx, buf: [*]const u8, pi: *usize, len: usize)
                 (@as(u16, ctx.dir) << 8) | @as(u16, ctx.face_slot);
         }
     }
-    pi.* = if ((close + 3) <= len) close + 3 else len;
+    pi.* = if (len >= 3 and close <= len - 3) close + 3 else len;
     return k_ra8_ok;
 }
 
@@ -253,9 +257,7 @@ fn internal_open_attrs(ctx: *TokCtx, tag: [*]const u8, span: usize, kind: u8, bl
 }
 
 fn internal_handle_link(ctx: *TokCtx, buf: [*]const u8, tag_lt: usize, end: usize) void {
-    if (ctx.engine.css_loader == null) {
-        return;
-    }
+    const loader = ctx.engine.css_loader orelse return;
     const tagbuf = buf + tag_lt;
     const span: usize = if (end > tag_lt) end - tag_lt else 0;
     var rel_off: usize = 0;
@@ -268,17 +270,19 @@ fn internal_handle_link(ctx: *TokCtx, buf: [*]const u8, tag_lt: usize, end: usiz
     {
         return;
     }
+    const href_len_c = std.math.cast(c_uint, href_len) orelse return;
     var css_bytes: [*]const u8 = undefined;
     var css_len: usize = 0;
-    const rc = ctx.engine.css_loader.?(
+    const rc = loader(
         ctx.engine.css_loader_ctx,
         tagbuf + href_off,
-        @intCast(href_len),
+        href_len_c,
         &css_bytes,
         &css_len,
     );
     if (rc == k_ra8_ok and css_len > 0) {
-        _ = ra8_css_parse(&ctx.engine.css, css_bytes, @intCast(css_len));
+        const css_len_u32 = std.math.cast(u32, css_len) orelse return;
+        _ = ra8_css_parse(&ctx.engine.css, css_bytes, css_len_u32);
     }
 }
 
@@ -466,7 +470,7 @@ fn internal_handle_lt(ctx: *TokCtx, buf: [*]const u8, pi: *usize, len: usize) c_
         internal_handle_raw_text(ctx, buf, pi, len, "</script>", false);
         return k_ra8_ok;
     }
-    if ((pi.* + 1) < len and buf[pi.* + 1] == '/') {
+    if (len - pi.* >= 2 and buf[pi.* + 1] == '/') {
         return internal_handle_end(ctx, buf, pi, len);
     }
     return internal_handle_start(ctx, buf, pi, len);
@@ -572,4 +576,17 @@ comptime {
     if (build_options.emit_c_abi) {
         @export(&priv_reflow_xml_walk, .{ .name = "priv_reflow_xml_walk" });
     }
+}
+
+test "reflow_tokenize handles link without css_loader and unterminated cdata cleanly" {
+    const testing = std.testing;
+    const eng = try testing.allocator.create(ReflowEngine);
+    defer testing.allocator.destroy(eng);
+    eng.* = std.mem.zeroes(ReflowEngine);
+    eng.in_use = 1;
+
+    const doc = "<link rel=\"stylesheet\" href=\"a.css\"/><p><![CDATA[hi";
+    try testing.expectEqual(k_ra8_err_validation_failed, priv_reflow_xml_walk(eng, doc.ptr, doc.len));
+    const ok_doc = "<link rel=\"stylesheet\" href=\"a.css\"/><p><![CDATA[hi]]></p>";
+    try testing.expectEqual(k_ra8_ok, priv_reflow_xml_walk(eng, ok_doc.ptr, ok_doc.len));
 }

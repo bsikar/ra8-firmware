@@ -127,7 +127,7 @@ fn internal_ci_contains(s: [*]const u8, len: usize, sub: []const u8) bool {
         return false;
     }
     var i: usize = 0;
-    while (i + sub.len <= len) : (i += 1) {
+    while (i <= len - sub.len) : (i += 1) {
         var hit = true;
         for (sub, 0..) |sc, j| {
             if (priv_reflow_css_lower(s[i + j]) != priv_reflow_css_lower(sc)) {
@@ -368,9 +368,9 @@ fn internal_apply_decl(prop: [*]const u8, plen: usize, val: [*]const u8, vlen: u
 
 /// Parse a `prop: value; ...` declaration body (no braces) into `out`.
 pub fn priv_reflow_css_parse_decls(s: ?[*]const u8, len: usize, out: *CssStyle) callconv(.c) void {
+    const sp = s orelse return;
     var i: usize = 0;
     while (i < len) {
-        const sp = s.?; // len > 0 implies a readable span
         var semi = i;
         while (semi < len and sp[semi] != ';') : (semi += 1) {}
         var colon = i;
@@ -384,7 +384,7 @@ pub fn priv_reflow_css_parse_decls(s: ?[*]const u8, len: usize, out: *CssStyle) 
                 internal_apply_decl(prop, plen, val, vlen, out);
             }
         }
-        i = semi + 1;
+        i = if (semi < len) semi + 1 else len;
     }
 }
 
@@ -393,11 +393,10 @@ pub fn priv_reflow_css_parse_decls(s: ?[*]const u8, len: usize, out: *CssStyle) 
 /// Zeroes `out` first, so the caller needs no separate reset. Returns
 /// `k_ra8_err_null_ptr` when either pointer is null.
 pub fn ra8_css_parse_inline(decls: ?[*]const u8, len: u32, out: ?*CssStyle) callconv(.c) c_int {
-    if (decls == null or out == null) {
-        return k_ra8_err_null_ptr;
-    }
-    out.?.* = std.mem.zeroes(CssStyle);
-    priv_reflow_css_parse_decls(decls, len, out.?);
+    const dp = decls orelse return k_ra8_err_null_ptr;
+    const out_ptr = out orelse return k_ra8_err_null_ptr;
+    out_ptr.* = std.mem.zeroes(CssStyle);
+    priv_reflow_css_parse_decls(dp, len, out_ptr);
     return k_ra8_ok;
 }
 
@@ -552,4 +551,18 @@ test "parse_inline zeroes the style and reports null errors" {
     try std.testing.expectEqual(css.k_ra8_css_set_display, st.set);
     try std.testing.expectEqual(css.k_ra8_err_null_ptr, css.ra8_css_parse_inline(null, 0, &st));
     try std.testing.expectEqual(css.k_ra8_err_null_ptr, css.ra8_css_parse_inline("a", 1, null));
+    st = std.mem.zeroes(CssStyle);
+    css.priv_reflow_css_parse_decls(null, 5, &st);
+    try std.testing.expectEqual(@as(u8, 0), st.set);
+}
+
+test {
+    _ = @import("reflow_shape.zig");
+    _ = @import("reflow_knuth_plass.zig");
+    _ = @import("reflow_ruby.zig");
+    _ = @import("reflow_footnote.zig");
+    _ = @import("reflow_vertical.zig");
+    _ = @import("reflow_svg.zig");
+    _ = @import("reflow_svg_path.zig");
+    _ = @import("reflow_tokenize.zig");
 }
