@@ -4,14 +4,20 @@
     "src/bus.zig",
     "src/imx708.zig",
     "src/dw9807.zig",
-    "src/af_controller.zig"
+    "src/af_controller.zig",
+    "src/isp.zig",
+    "src/exposure.zig",
+    "src/jpeg_encoder.zig"
   ],
   "covered_sources": [
     "src/root.zig",
     "src/bus.zig",
     "src/imx708.zig",
     "src/dw9807.zig",
-    "src/af_controller.zig"
+    "src/af_controller.zig",
+    "src/isp.zig",
+    "src/exposure.zig",
+    "src/jpeg_encoder.zig"
   ],
-  "minimum_tests": 9
+  "minimum_tests": 30
 }

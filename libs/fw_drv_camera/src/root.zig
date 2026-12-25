@@ -11,10 +11,14 @@ pub const bus = @import("bus.zig");
 pub const imx708 = @import("imx708.zig");
 pub const dw9807 = @import("dw9807.zig");
 pub const af_controller = @import("af_controller.zig");
+pub const isp = @import("isp.zig");
+pub const exposure = @import("exposure.zig");
+pub const jpeg_encoder = @import("jpeg_encoder.zig");
 
 pub const Imx708 = imx708.Imx708;
 pub const Dw9807 = dw9807.Dw9807;
 pub const AfController = af_controller.AfController;
+pub const AeController = exposure.AeController;
 
 test "fw_drv_camera end-to-end camera bringup + AF lock on shared IIC1_CAM mock bus" {
     const std = @import("std");

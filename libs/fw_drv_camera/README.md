@@ -20,6 +20,16 @@ dedicated `IIC1_CAM`).
   optional low-light `FlashAssist` hook (backed externally by `tps61052.zig` in
   `libs/fw_drv_display/`).
 
+- `src/isp.zig`: Zero-heap RGGB/BGGR/GBRG/GRBG Bayer demosaic (2x2 preview bin
+  for 8 Hz E-Ink viewfinder + bilinear full-res), 3x3 luminance sharpen, and
+  16-gray tone-mapping curve outputting packed 4-bpp compatible with `fw_drv_display`.
+- `src/exposure.zig`: Closed-loop AE metering (`IMX708` exposure & analog/digital
+  gain steps, 50/60 Hz anti-banding, highlight-clip guard, and `TPS61052` flash
+  pre-fire exposure scaling).
+- `src/jpeg_encoder.zig`: Minimal zero-heap baseline DCT JFIF/JPEG encoder
+  (grayscale + YCbCr 4:2:0, standard SOI/APP0/DQT/SOF0/DHT/SOS/EOI markers,
+  bounded output slice).
+
 ## Build & Verify
 
 ```bash
