@@ -121,19 +121,19 @@ pub fn pixelCount(fb: core.Fb) u32 {
 
 /// Byte offset of a flushed rectangle's first row from the framebuffer base.
 pub fn rowSpanOffset(fb: core.Fb, r: core.Rect) u32 {
-    return @as(u32, r.y) * fb.stride_bytes;
+    return @as(u32, r.y) *| fb.stride_bytes;
 }
 
 /// Bytes a flushed rectangle's row span covers. Whole rows, never a strided
 /// `w * h` slice: a superset of the rectangle, exact for the full-width
 /// flushes the reader issues, and safe for a partial-width one.
 pub fn rowSpanBytes(fb: core.Fb, r: core.Rect) u32 {
-    return @as(u32, r.h) * fb.stride_bytes;
+    return @as(u32, r.h) *| fb.stride_bytes;
 }
 
 /// Bytes the whole framebuffer covers, which is what a clear has just dirtied.
 pub fn wholeFbBytes(fb: core.Fb) u32 {
-    return fb.stride_bytes * @as(u32, fb.height_px);
+    return fb.stride_bytes *| @as(u32, fb.height_px);
 }
 
 /// The framebuffer shape `internal_lcd_deinit` leaves behind: the pointer is
@@ -343,4 +343,12 @@ test "the bring-up constants are the ones the panel sequence documents" {
     try std.testing.expectEqual(@as(u32, 64), lcd.fb_align_bytes);
     try std.testing.expectEqual(@as(u32, 2), lcd.rgb565_bpp);
     try std.testing.expectEqual(@as(u32, 0xFFFF), lcd.rgb565_mask);
+}
+
+test "lcd rowSpan and wholeFbBytes saturate on extreme u16 geometries without u32 overflow" {
+    const fb = fbFor(null, std.math.maxInt(u16), std.math.maxInt(u16));
+    const r = core.Rect{ .x = 0, .y = std.math.maxInt(u16), .w = 1, .h = std.math.maxInt(u16) };
+    try std.testing.expectEqual(std.math.maxInt(u32), rowSpanOffset(fb, r));
+    try std.testing.expectEqual(std.math.maxInt(u32), rowSpanBytes(fb, r));
+    try std.testing.expectEqual(std.math.maxInt(u32), wholeFbBytes(fb));
 }

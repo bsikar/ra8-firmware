@@ -61,6 +61,7 @@ pub const PeerController = struct {
 
     fn emitCmdComplete(self: *PeerController, opcode: u16, status: u8, extra: []const u8) BleError!void {
         var evt: [96]u8 = undefined;
+        if (extra.len > evt.len - 7) return error.BufferTooSmall;
         evt[0] = @backingInt(hci.PacketType.event);
         evt[1] = hci.EventCode.command_complete;
         evt[2] = @intCast(4 + extra.len);
@@ -217,12 +218,14 @@ pub const Loopback = struct {
     }
 
     fn sendFromCentral(ctx: ?*anyopaque, h4_pkt: []const u8) BleError!void {
-        const self: *Loopback = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return error.InvalidState;
+        const self: *Loopback = @ptrCast(@alignCast(raw));
         return self.onHostTx(.central, h4_pkt);
     }
 
     fn sendFromPeripheral(ctx: ?*anyopaque, h4_pkt: []const u8) BleError!void {
-        const self: *Loopback = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return error.InvalidState;
+        const self: *Loopback = @ptrCast(@alignCast(raw));
         return self.onHostTx(.peripheral, h4_pkt);
     }
 
@@ -427,6 +430,7 @@ pub const Loopback = struct {
         const scn = self.ctrl(scanner);
         const d = adv.adv_data.slice();
         var evt: [64]u8 = undefined;
+        if (d.len > evt.len - 15) return error.BufferTooSmall;
         evt[0] = @backingInt(hci.PacketType.event);
         evt[1] = hci.EventCode.le_meta;
         evt[2] = @intCast(2 + 10 + d.len);
@@ -549,17 +553,20 @@ pub const DualRoleHub = struct {
     }
 
     fn sendA(ctx: ?*anyopaque, pkt: []const u8) BleError!void {
-        const self: *DualRoleHub = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return error.InvalidState;
+        const self: *DualRoleHub = @ptrCast(@alignCast(raw));
         return self.onHostTx(.a, pkt);
     }
 
     fn sendB(ctx: ?*anyopaque, pkt: []const u8) BleError!void {
-        const self: *DualRoleHub = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return error.InvalidState;
+        const self: *DualRoleHub = @ptrCast(@alignCast(raw));
         return self.onHostTx(.b, pkt);
     }
 
     fn sendC(ctx: ?*anyopaque, pkt: []const u8) BleError!void {
-        const self: *DualRoleHub = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return error.InvalidState;
+        const self: *DualRoleHub = @ptrCast(@alignCast(raw));
         return self.onHostTx(.c, pkt);
     }
 
@@ -572,6 +579,7 @@ pub const DualRoleHub = struct {
         const scn = self.ctrl(scn_id);
         const d = adv.adv_data.slice();
         var evt: [64]u8 = undefined;
+        if (d.len > evt.len - 15) return error.BufferTooSmall;
         evt[0] = @backingInt(hci.PacketType.event);
         evt[1] = hci.EventCode.le_meta;
         evt[2] = @intCast(2 + 10 + d.len);
@@ -806,7 +814,20 @@ pub const DeterministicRng = struct {
     }
 
     fn fillThunk(ctx: ?*anyopaque, out: []u8) void {
-        const self: *DeterministicRng = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return;
+        const self: *DeterministicRng = @ptrCast(@alignCast(raw));
         self.prng.random().bytes(out);
     }
 };
+
+test "sim transport and RNG thunks handle null ctx without optional unwrap panic" {
+    const pkt = [_]u8{0x01};
+    try std.testing.expectError(error.InvalidState, Loopback.sendFromCentral(null, &pkt));
+    try std.testing.expectError(error.InvalidState, Loopback.sendFromPeripheral(null, &pkt));
+    try std.testing.expectError(error.InvalidState, DualRoleHub.sendA(null, &pkt));
+    try std.testing.expectError(error.InvalidState, DualRoleHub.sendB(null, &pkt));
+    try std.testing.expectError(error.InvalidState, DualRoleHub.sendC(null, &pkt));
+    var out: [4]u8 = @splat(0xAB);
+    DeterministicRng.fillThunk(null, &out);
+    try std.testing.expectEqual(@as(u8, 0xAB), out[0]);
+}

@@ -62,16 +62,20 @@ pub const TapDetector = struct {
             self.gz_mg = s.z_mg;
             return 0;
         }
-        const dx: i64 = s.x_mg - self.gx_mg;
-        const dy: i64 = s.y_mg - self.gy_mg;
-        const dz: i64 = s.z_mg - self.gz_mg;
+        const dx: i64 = @as(i64, s.x_mg) - @as(i64, self.gx_mg);
+        const dy: i64 = @as(i64, s.y_mg) - @as(i64, self.gy_mg);
+        const dz: i64 = @as(i64, s.z_mg) - @as(i64, self.gz_mg);
         // Slow integer low-pass gravity estimate (alpha = 1/8) when not inside a tap pulse.
         if (!self.in_pulse) {
-            self.gx_mg += @divTrunc(s.x_mg - self.gx_mg, 8);
-            self.gy_mg += @divTrunc(s.y_mg - self.gy_mg, 8);
-            self.gz_mg += @divTrunc(s.z_mg - self.gz_mg, 8);
+            self.gx_mg = @intCast(std.math.clamp(@as(i64, self.gx_mg) + @divTrunc(dx, 8), std.math.minInt(i32), std.math.maxInt(i32)));
+            self.gy_mg = @intCast(std.math.clamp(@as(i64, self.gy_mg) + @divTrunc(dy, 8), std.math.minInt(i32), std.math.maxInt(i32)));
+            self.gz_mg = @intCast(std.math.clamp(@as(i64, self.gz_mg) + @divTrunc(dz, 8), std.math.minInt(i32), std.math.maxInt(i32)));
         }
-        return @intCast(dx * dx + dy * dy + dz * dz);
+        const ax: u128 = @abs(dx);
+        const ay: u128 = @abs(dy);
+        const az: u128 = @abs(dz);
+        const sum_sq: u128 = (ax * ax) + (ay * ay) + (az * az);
+        return @intCast(@min(sum_sq, std.math.maxInt(u64)));
     }
 
     pub fn update(self: *TapDetector, s: SampleMg, now_ms: u64) TapEvent {
@@ -90,7 +94,7 @@ pub const TapDetector = struct {
             (now_ms -| self.first_tap_end_ms > self.cfg.double_max_gap_ms))
         {
             self.awaiting_second = false;
-            self.refractory_until_ms = now_ms + self.cfg.refractory_ms;
+            self.refractory_until_ms = now_ms +| self.cfg.refractory_ms;
             self.single_tap_count +|= 1;
             return .single_tap;
         }
@@ -120,7 +124,7 @@ pub const TapDetector = struct {
                 const gap = self.pulse_start_ms -| self.first_tap_end_ms;
                 if (gap >= self.cfg.double_min_gap_ms and gap <= self.cfg.double_max_gap_ms) {
                     self.awaiting_second = false;
-                    self.refractory_until_ms = now_ms + self.cfg.refractory_ms;
+                    self.refractory_until_ms = now_ms +| self.cfg.refractory_ms;
                     self.double_tap_count +|= 1;
                     return .double_tap;
                 }
@@ -164,20 +168,21 @@ pub const TiltDetector = struct {
     cooldown_until_ms: u64 = 0,
     tilt_events: u32 = 0,
 
-    fn absI32(v: i32) i32 {
-        return if (v < 0) -v else v;
+    fn absToI64(v: i32) i64 {
+        return @intCast(@abs(v));
     }
 
     fn classifyRaw(self: TiltDetector, s: SampleMg) TiltDirection {
-        const ax = absI32(s.x_mg);
-        const ay = absI32(s.y_mg);
+        const ax = absToI64(s.x_mg);
+        const ay = absToI64(s.y_mg);
+        const exit_i64: i64 = self.cfg.exit_mg;
 
         // If already tilted, stay in current direction until magnitude falls below exit_mg.
         switch (self.current) {
-            .tilt_right => if (s.x_mg >= self.cfg.exit_mg) return .tilt_right,
-            .tilt_left => if (s.x_mg <= -self.cfg.exit_mg) return .tilt_left,
-            .tilt_forward => if (s.y_mg >= self.cfg.exit_mg) return .tilt_forward,
-            .tilt_back => if (s.y_mg <= -self.cfg.exit_mg) return .tilt_back,
+            .tilt_right => if (@as(i64, s.x_mg) >= exit_i64) return .tilt_right,
+            .tilt_left => if (@as(i64, s.x_mg) <= -exit_i64) return .tilt_left,
+            .tilt_forward => if (@as(i64, s.y_mg) >= exit_i64) return .tilt_forward,
+            .tilt_back => if (@as(i64, s.y_mg) <= -exit_i64) return .tilt_back,
             .level => {},
         }
 
@@ -210,7 +215,7 @@ pub const TiltDetector = struct {
                 self.current = raw;
                 self.pending = null;
                 if (raw != .level) {
-                    self.cooldown_until_ms = now_ms + self.cfg.cooldown_ms;
+                    self.cooldown_until_ms = now_ms +| self.cfg.cooldown_ms;
                     self.tilt_events +|= 1;
                 }
                 return raw;
@@ -272,7 +277,7 @@ pub const FreefallDebouncer = struct {
                 self.in_freefall = false;
                 self.emitted = false;
                 self.glitch_streak = 0;
-                self.refractory_until_ms = now_ms + self.cfg.refractory_ms;
+                self.refractory_until_ms = now_ms +| self.cfg.refractory_ms;
                 self.confirmed_impacts +|= 1;
                 return .drop_impact_confirmed;
             }
@@ -525,4 +530,15 @@ test "HystereticOrientationTracker latches flat-desk hysteresis and settle coold
     try std.testing.expectEqual(@as(?Orientation, null), trk.update(portrait_back, 1300));
     try std.testing.expectEqual(@as(?Orientation, .portrait), trk.update(portrait_back, 1660));
     try std.testing.expectEqual(@as(u32, 2), trk.rotations);
+}
+
+test "motion detectors handle minInt/maxInt(i32) samples and maxInt(u64) timestamps without overflow" {
+    var tap = TapDetector{};
+    _ = tap.update(.{ .x_mg = std.math.maxInt(i32), .y_mg = 0, .z_mg = 0 }, std.math.maxInt(u64) - 5);
+    _ = tap.update(.{ .x_mg = std.math.minInt(i32), .y_mg = std.math.minInt(i32), .z_mg = std.math.maxInt(i32) }, std.math.maxInt(u64) - 2);
+    var tilt = TiltDetector{};
+    _ = tilt.update(.{ .x_mg = std.math.minInt(i32), .y_mg = 0, .z_mg = 0 }, std.math.maxInt(u64) - 500);
+    const ev = tilt.update(.{ .x_mg = std.math.minInt(i32), .y_mg = 0, .z_mg = 0 }, std.math.maxInt(u64) - 10);
+    try std.testing.expectEqual(@as(?TiltDirection, .tilt_left), ev);
+    try std.testing.expectEqual(std.math.maxInt(u64), tilt.cooldown_until_ms);
 }

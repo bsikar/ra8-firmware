@@ -137,10 +137,12 @@ const FakeVolume = struct {
     }
 
     fn openRead(ctx: ?*anyopaque, name: [*:0]const u8, out_file: *?File) u16 {
-        const self: *FakeVolume = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return err.null_ptr;
+        const self: *FakeVolume = @ptrCast(@alignCast(raw));
         if (self.opens < self.opened_names.len) {
             self.opened_names[self.opens] = std.mem.span(name);
         }
+        if (self.opens >= self.open_results.len) return err.invalid_arg;
         const status = self.open_results[self.opens];
         self.opens += 1;
         if (status == err.ok) {
@@ -152,7 +154,8 @@ const FakeVolume = struct {
     fn writeFile(ctx: ?*anyopaque, name: [*:0]const u8, data: [*]const u8, len: u32) u16 {
         _ = name;
         _ = data;
-        const self: *FakeVolume = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return err.null_ptr;
+        const self: *FakeVolume = @ptrCast(@alignCast(raw));
         self.writes += 1;
         self.last_write_len = len;
         return self.write_result;
@@ -160,7 +163,8 @@ const FakeVolume = struct {
 
     fn read(ctx: ?*anyopaque, file: File, buf: [*]u8, cap: u32, out_got: *u32) u16 {
         _ = file;
-        const self: *FakeVolume = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return err.null_ptr;
+        const self: *FakeVolume = @ptrCast(@alignCast(raw));
         const handed = @min(self.read_bytes, cap);
         @memset(buf[0..handed], 0xA5);
         out_got.* = handed;
@@ -169,7 +173,8 @@ const FakeVolume = struct {
 
     fn close(ctx: ?*anyopaque, file: File) u16 {
         _ = file;
-        const self: *FakeVolume = @ptrCast(@alignCast(ctx.?));
+        const raw = ctx orelse return err.null_ptr;
+        const self: *FakeVolume = @ptrCast(@alignCast(raw));
         self.closes += 1;
         return err.ok;
     }
@@ -339,4 +344,14 @@ test "a failed read closes the handle and forwards the failure" {
 
     try std.testing.expectEqual(err.invalid_arg, status);
     try std.testing.expectEqual(@as(u32, 1), fake.closes);
+}
+
+test "FakeVolume callbacks reject null ctx without optional unwrap panic" {
+    var f: ?File = null;
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.openRead(null, "FONT.OTF", &f));
+    var buf: [4]u8 = @splat(0);
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.writeFile(null, "FONT.OTF", &buf, 4));
+    var got: u32 = 0;
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.read(null, @ptrCast(&buf), &buf, 4, &got));
+    try std.testing.expectEqual(err.null_ptr, FakeVolume.close(null, @ptrCast(&buf)));
 }

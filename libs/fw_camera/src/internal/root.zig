@@ -304,7 +304,8 @@ fn uyvyLumaOffset(x: u32) u32 {
 
 /// Nearest-neighbour source coordinate for one configured output coordinate.
 fn sourceCoord(out_index: u32, source_extent: u16, out_extent: u32) u32 {
-    return (out_index *% @as(u32, source_extent)) / out_extent;
+    if (out_extent == 0) return 0;
+    return @intCast((@as(u64, out_index) * @as(u64, source_extent)) / @as(u64, out_extent));
 }
 
 /// Byte offset of one pixel in the packed-RGB workspace.
@@ -743,4 +744,9 @@ test "layouts: the C ABI structs keep their documented shape" {
     const zeroed = core.Frame{};
     try std.testing.expect(zeroed.data == null);
     try std.testing.expectEqual(@as(u8, core.format.rgb888), zeroed.format);
+}
+
+test "sourceCoord guards zero out_extent and large coordinate products without u32 wrap" {
+    try std.testing.expectEqual(@as(u32, 0), sourceCoord(10, 640, 0));
+    try std.testing.expectEqual(@as(u32, 65_534), sourceCoord(65_535, 65_535, 65_536));
 }

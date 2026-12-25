@@ -260,7 +260,8 @@ pub fn csdToBlocks(csd: *const [16]u8) u32 {
     if (version == 1) {
         const c_size: u32 = ((@as(u32, csd[7]) & 0x3F) << 16) |
             (@as(u32, csd[8]) << 8) | @as(u32, csd[9]);
-        return (c_size +% 1) << 10;
+        const blocks: u64 = (@as(u64, c_size) + 1) << 10;
+        return @intCast(@min(blocks, std.math.maxInt(u32)));
     }
     if (version == 0) {
         const read_bl_len: u5 = @truncate(csd[5] & 0x0F);
@@ -432,4 +433,13 @@ pub fn erasedToZero(block: []const u8) bool {
 /// refused instead of truncated.
 pub fn fsLbaFits(lba: u64) bool {
     return lba <= std.math.maxInt(u32);
+}
+
+test "csdToBlocks saturates max v2 CSD capacity instead of wrapping to zero" {
+    var csd: [16]u8 = @splat(0);
+    csd[0] = 0x40; // CSD version 2.0 (bits 7:6 = 0b01)
+    csd[7] = 0x3F;
+    csd[8] = 0xFF;
+    csd[9] = 0xFF;
+    try std.testing.expectEqual(std.math.maxInt(u32), csdToBlocks(&csd));
 }
