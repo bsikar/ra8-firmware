@@ -10,6 +10,8 @@ pub const bus = @import("bus.zig");
 pub const esp32_c6 = @import("esp32_c6.zig");
 pub const http_client = @import("http_client.zig");
 pub const sdhi = @import("sdhi.zig");
+pub const lan_server = @import("lan_server.zig");
+pub const fat32 = @import("fat32.zig");
 
 pub const BusError = bus.BusError;
 pub const LinkTransport = bus.LinkTransport;
@@ -41,6 +43,19 @@ pub const CardKind = sdhi.CardKind;
 pub const CidInfo = sdhi.CidInfo;
 pub const CsdInfo = sdhi.CsdInfo;
 pub const SdhiBlockDevice = sdhi.SdhiBlockDevice;
+
+pub const LanServerError = lan_server.LanServerError;
+pub const UploadSink = lan_server.UploadSink;
+pub const LanServerConfig = lan_server.LanServerConfig;
+pub const HandledRequest = lan_server.HandledRequest;
+pub const LanDropServer = lan_server.LanDropServer;
+
+pub const Fat32Error = fat32.Fat32Error;
+pub const DirEntry = fat32.DirEntry;
+pub const Fat32Bpb = fat32.Fat32Bpb;
+pub const MountOptions = fat32.MountOptions;
+pub const Fat32Volume = fat32.Fat32Volume;
+pub const Fat32File = fat32.Fat32File;
 
 test {
     std.testing.refAllDecls(@This());

@@ -31,6 +31,8 @@ pub fn build(b: *std.Build) void {
         "tests/esp32_c6_test.zig",
         "tests/http_client_test.zig",
         "tests/sdhi_test.zig",
+        "tests/lan_server_test.zig",
+        "tests/fat32_test.zig",
     };
     for (roots) |root| {
         const test_mod = b.createModule(.{

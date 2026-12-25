@@ -1,0 +1,368 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Zero-heap HTTP/1.1 local book-drop server:
+//! - Constant-time 6-digit PIN authentication with attempt lockout
+//! - Strict filename & extension validation (blocks `..`, `/`, `\`, NUL, hidden)
+//! - Bounded streaming upload with incremental SHA-256 verification
+//! - Clean abort on truncated upload or oversized `Content-Length`.
+
+const std = @import("std");
+const http_mod = @import("http_client.zig");
+
+const Transport = http_mod.Transport;
+const HttpError = http_mod.HttpError;
+
+pub const PIN_LEN: usize = 6;
+pub const MAX_FILENAME_LEN: usize = 96;
+pub const DEFAULT_MAX_UPLOAD_BYTES: u64 = 64 * 1024 * 1024;
+pub const DEFAULT_MAX_FAILED_ATTEMPTS: u8 = 5;
+
+pub const LanServerError = error{
+    InvalidPinFormat,
+    PinLockedOut,
+    Unauthorized,
+    InvalidFilename,
+    UnsupportedExtension,
+    PayloadTooLarge,
+    SmugglingDetected,
+    MalformedRequest,
+    MethodNotAllowed,
+    NotFound,
+    SinkFailed,
+    TransportFailed,
+    TruncatedUpload,
+};
+
+pub const UploadSink = struct {
+    ptr: *anyopaque,
+    begin: *const fn (ptr: *anyopaque, filename: []const u8, expected_len: u64) LanServerError!void,
+    writeChunk: *const fn (ptr: *anyopaque, bytes: []const u8) LanServerError!void,
+    finish: *const fn (ptr: *anyopaque, sha256: *const [32]u8, total_bytes: u64) LanServerError!void,
+    abort: *const fn (ptr: *anyopaque) void,
+};
+
+pub const LanServerConfig = struct {
+    pin: [PIN_LEN]u8 = "123456".*,
+    max_upload_bytes: u64 = DEFAULT_MAX_UPLOAD_BYTES,
+    max_failed_attempts: u8 = DEFAULT_MAX_FAILED_ATTEMPTS,
+};
+
+pub const HandledRequest = struct {
+    status_code: u16 = 0,
+    uploaded_bytes: u64 = 0,
+    sha256: [32]u8 = @splat(0),
+    filename_buf: [MAX_FILENAME_LEN]u8 = @splat(0),
+    filename_len: u8 = 0,
+
+    pub fn filename(self: *const HandledRequest) []const u8 {
+        return self.filename_buf[0..self.filename_len];
+    }
+};
+
+pub const LanDropServer = struct {
+    cfg: LanServerConfig,
+    failed_attempts: u8 = 0,
+    locked_out: bool = false,
+    accepted_uploads: u32 = 0,
+    rejected_requests: u32 = 0,
+    rx_buf: [1536]u8 = @splat(0),
+
+    pub fn init(cfg: LanServerConfig) LanServerError!LanDropServer {
+        if (!isValidSixDigitPin(&cfg.pin)) return LanServerError.InvalidPinFormat;
+        return .{ .cfg = cfg };
+    }
+
+    pub fn rotatePin(self: *LanDropServer, new_pin: [PIN_LEN]u8) LanServerError!void {
+        if (!isValidSixDigitPin(&new_pin)) return LanServerError.InvalidPinFormat;
+        self.cfg.pin = new_pin;
+        self.failed_attempts = 0;
+        self.locked_out = false;
+    }
+
+    pub fn isLockedOut(self: *const LanDropServer) bool {
+        return self.locked_out;
+    }
+
+    /// Handle a single HTTP/1.1 request over `transport`, streaming any upload
+    /// directly into `sink` without heap allocation.
+    pub fn handleConnection(self: *LanDropServer, transport: Transport, sink: UploadSink) LanServerError!HandledRequest {
+        var rx_len: usize = 0;
+        var hdr_end: ?usize = null;
+        while (hdr_end == null) {
+            if (rx_len >= self.rx_buf.len) {
+                try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"headers_too_large\"}");
+                self.rejected_requests += 1;
+                return LanServerError.MalformedRequest;
+            }
+            const n = transport.readSome(transport.ptr, self.rx_buf[rx_len..]) catch
+                return LanServerError.TransportFailed;
+            if (n == 0) return LanServerError.MalformedRequest;
+            rx_len += n;
+            hdr_end = std.mem.indexOf(u8, self.rx_buf[0..rx_len], "\r\n\r\n");
+        }
+
+        const header_slice = self.rx_buf[0..hdr_end.?];
+        const body_prefix = self.rx_buf[hdr_end.? + 4 .. rx_len];
+
+        var lines = std.mem.splitSequence(u8, header_slice, "\r\n");
+        const req_line = lines.next() orelse return LanServerError.MalformedRequest;
+        var parts = std.mem.splitScalar(u8, req_line, ' ');
+        const method_str = parts.next() orelse return LanServerError.MalformedRequest;
+        const target = parts.next() orelse return LanServerError.MalformedRequest;
+        const version = parts.next() orelse return LanServerError.MalformedRequest;
+        if (!std.mem.eql(u8, version, "HTTP/1.1") and !std.mem.eql(u8, version, "HTTP/1.0")) {
+            try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"bad_http_version\"}");
+            self.rejected_requests += 1;
+            return LanServerError.MalformedRequest;
+        }
+
+        // Parse request headers cleanly with smuggling refusal.
+        var content_length: ?u64 = null;
+        var saw_te = false;
+        var pin_hdr: []const u8 = "";
+        var filename_hdr: []const u8 = "";
+
+        while (lines.next()) |line| {
+            if (line.len == 0) continue;
+            const colon = std.mem.indexOfScalar(u8, line, ':') orelse {
+                try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"malformed_header\"}");
+                self.rejected_requests += 1;
+                return LanServerError.MalformedRequest;
+            };
+            const name = line[0..colon];
+            const val = std.mem.trim(u8, line[colon + 1 ..], " \t");
+            if (std.ascii.eqlIgnoreCase(name, "Content-Length")) {
+                const cl = std.fmt.parseInt(u64, val, 10) catch {
+                    try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"bad_content_length\"}");
+                    self.rejected_requests += 1;
+                    return LanServerError.MalformedRequest;
+                };
+                if (content_length != null and content_length.? != cl) {
+                    try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"smuggling\"}");
+                    self.rejected_requests += 1;
+                    return LanServerError.SmugglingDetected;
+                }
+                content_length = cl;
+            } else if (std.ascii.eqlIgnoreCase(name, "Transfer-Encoding")) {
+                saw_te = true;
+            } else if (std.ascii.eqlIgnoreCase(name, "X-Pin")) {
+                pin_hdr = val;
+            } else if (std.ascii.eqlIgnoreCase(name, "X-Filename")) {
+                filename_hdr = val;
+            }
+        }
+
+        if (saw_te) {
+            try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"unsupported_transfer_encoding\"}");
+            self.rejected_requests += 1;
+            return LanServerError.SmugglingDetected;
+        }
+
+        // Route dispatch.
+        if (std.mem.eql(u8, target, "/") or std.mem.eql(u8, target, "/status")) {
+            if (!std.mem.eql(u8, method_str, "GET")) {
+                try writeSimpleResponse(transport, 405, "Method Not Allowed", "{\"error\":\"method_not_allowed\"}");
+                self.rejected_requests += 1;
+                return LanServerError.MethodNotAllowed;
+            }
+            var json_buf: [160]u8 = undefined;
+            const body = std.fmt.bufPrint(
+                &json_buf,
+                "{{\"ready\":true,\"locked\":{s},\"max_upload_bytes\":{d},\"uploads\":{d}}}",
+                .{ if (self.locked_out) "true" else "false", self.cfg.max_upload_bytes, self.accepted_uploads },
+            ) catch "{}";
+            try writeSimpleResponse(transport, 200, "OK", body);
+            return .{ .status_code = 200 };
+        }
+
+        const qmark = std.mem.indexOfScalar(u8, target, '?') orelse target.len;
+        const route_path = target[0..qmark];
+        const query = if (qmark < target.len) target[qmark + 1 ..] else "";
+
+        if (!std.mem.eql(u8, route_path, "/upload")) {
+            try writeSimpleResponse(transport, 404, "Not Found", "{\"error\":\"not_found\"}");
+            self.rejected_requests += 1;
+            return LanServerError.NotFound;
+        }
+        if (!std.mem.eql(u8, method_str, "POST")) {
+            try writeSimpleResponse(transport, 405, "Method Not Allowed", "{\"error\":\"method_not_allowed\"}");
+            self.rejected_requests += 1;
+            return LanServerError.MethodNotAllowed;
+        }
+
+        // PIN authentication with constant-time compare + lockout.
+        if (self.locked_out) {
+            try writeSimpleResponse(transport, 429, "Too Many Requests", "{\"error\":\"pin_locked_out\"}");
+            self.rejected_requests += 1;
+            return LanServerError.PinLockedOut;
+        }
+        if (!constantTimePinEql(&self.cfg.pin, pin_hdr)) {
+            self.failed_attempts +|= 1;
+            self.rejected_requests += 1;
+            if (self.failed_attempts >= self.cfg.max_failed_attempts) {
+                self.locked_out = true;
+            }
+            try writeSimpleResponse(transport, 401, "Unauthorized", "{\"error\":\"invalid_pin\"}");
+            return LanServerError.Unauthorized;
+        }
+        self.failed_attempts = 0;
+
+        // Extract and strictly validate filename (`X-Filename` header or `?name=` query param).
+        const raw_name = if (filename_hdr.len > 0) filename_hdr else queryParam(query, "name");
+        validateUploadFilename(raw_name) catch |err| {
+            try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"invalid_filename\"}");
+            self.rejected_requests += 1;
+            return err;
+        };
+
+        const cl = content_length orelse {
+            try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"missing_content_length\"}");
+            self.rejected_requests += 1;
+            return LanServerError.MalformedRequest;
+        };
+        if (cl == 0 or cl > self.cfg.max_upload_bytes) {
+            try writeSimpleResponse(transport, 413, "Payload Too Large", "{\"error\":\"payload_too_large\"}");
+            self.rejected_requests += 1;
+            return LanServerError.PayloadTooLarge;
+        }
+
+        // Stream upload into `sink` while hashing incrementally with SHA-256.
+        sink.begin(sink.ptr, raw_name, cl) catch {
+            try writeSimpleResponse(transport, 500, "Internal Server Error", "{\"error\":\"sink_begin_failed\"}");
+            return LanServerError.SinkFailed;
+        };
+        var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+        var written: u64 = 0;
+
+        const pref_take: usize = @intCast(@min(@as(u64, body_prefix.len), cl));
+        if (pref_take > 0) {
+            sink.writeChunk(sink.ptr, body_prefix[0..pref_take]) catch {
+                sink.abort(sink.ptr);
+                return LanServerError.SinkFailed;
+            };
+            hasher.update(body_prefix[0..pref_take]);
+            written += pref_take;
+        }
+
+        var chunk_buf: [512]u8 = undefined;
+        while (written < cl) {
+            const want: usize = @intCast(@min(cl - written, chunk_buf.len));
+            const n = transport.readSome(transport.ptr, chunk_buf[0..want]) catch {
+                sink.abort(sink.ptr);
+                return LanServerError.TransportFailed;
+            };
+            if (n == 0) {
+                sink.abort(sink.ptr);
+                try writeSimpleResponse(transport, 400, "Bad Request", "{\"error\":\"truncated_upload\"}");
+                return LanServerError.TruncatedUpload;
+            }
+            sink.writeChunk(sink.ptr, chunk_buf[0..n]) catch {
+                sink.abort(sink.ptr);
+                return LanServerError.SinkFailed;
+            };
+            hasher.update(chunk_buf[0..n]);
+            written += n;
+        }
+
+        var digest: [32]u8 = undefined;
+        hasher.final(&digest);
+        sink.finish(sink.ptr, &digest, written) catch {
+            sink.abort(sink.ptr);
+            return LanServerError.SinkFailed;
+        };
+
+        self.accepted_uploads += 1;
+        var hex_sha: [64]u8 = undefined;
+        formatHexLower(&digest, &hex_sha);
+        var resp_body: [256]u8 = undefined;
+        const json = std.fmt.bufPrint(
+            &resp_body,
+            "{{\"status\":\"ok\",\"bytes\":{d},\"sha256\":\"{s}\"}}",
+            .{ written, hex_sha[0..64] },
+        ) catch "{\"status\":\"ok\"}";
+        try writeSimpleResponse(transport, 201, "Created", json);
+
+        var result = HandledRequest{
+            .status_code = 201,
+            .uploaded_bytes = written,
+            .sha256 = digest,
+            .filename_len = @intCast(raw_name.len),
+        };
+        @memcpy(result.filename_buf[0..raw_name.len], raw_name);
+        return result;
+    }
+};
+
+pub fn isValidSixDigitPin(pin: []const u8) bool {
+    if (pin.len != PIN_LEN) return false;
+    for (pin) |ch| {
+        if (ch < '0' or ch > '9') return false;
+    }
+    return true;
+}
+
+/// Constant-time comparison of 6-digit PINs (no early exit on mismatch).
+pub fn constantTimePinEql(expected: *const [PIN_LEN]u8, candidate: []const u8) bool {
+    if (candidate.len != PIN_LEN) return false;
+    var diff: u8 = 0;
+    var i: usize = 0;
+    while (i < PIN_LEN) : (i += 1) {
+        diff |= expected[i] ^ candidate[i];
+    }
+    return diff == 0;
+}
+
+/// Validate upload filename: flat basename only (zero `/`, `\`, `..`, NUL, hidden)
+/// and allow-listed ereader/DAP/fwapp file extensions.
+pub fn validateUploadFilename(name: []const u8) LanServerError!void {
+    if (name.len == 0 or name.len > MAX_FILENAME_LEN) return LanServerError.InvalidFilename;
+    if (name[0] == '.') return LanServerError.InvalidFilename;
+    if (std.mem.indexOf(u8, name, "..") != null) return LanServerError.InvalidFilename;
+
+    for (name) |ch| {
+        if (ch == '/' or ch == '\\' or ch == 0 or ch < 0x20 or ch == 0x7F or ch == ':') {
+            return LanServerError.InvalidFilename;
+        }
+    }
+
+    const dot = std.mem.lastIndexOfScalar(u8, name, '.') orelse return LanServerError.UnsupportedExtension;
+    const ext = name[dot..];
+    const allowed = [_][]const u8{
+        ".epub", ".cbz", ".cbr", ".pdf", ".flac", ".wav", ".mp3", ".opus", ".fwapp",
+    };
+    for (allowed) |ok_ext| {
+        if (std.ascii.eqlIgnoreCase(ext, ok_ext)) return;
+    }
+    return LanServerError.UnsupportedExtension;
+}
+
+fn queryParam(query: []const u8, key: []const u8) []const u8 {
+    var pairs = std.mem.splitScalar(u8, query, '&');
+    while (pairs.next()) |kv| {
+        const eq = std.mem.indexOfScalar(u8, kv, '=') orelse continue;
+        if (std.mem.eql(u8, kv[0..eq], key)) return kv[eq + 1 ..];
+    }
+    return "";
+}
+
+fn writeSimpleResponse(transport: Transport, status: u16, reason: []const u8, body: []const u8) LanServerError!void {
+    var hdr_buf: [256]u8 = undefined;
+    const hdr = std.fmt.bufPrint(
+        &hdr_buf,
+        "HTTP/1.1 {d} {s}\r\nContent-Type: application/json\r\nContent-Length: {d}\r\nConnection: close\r\n\r\n",
+        .{ status, reason, body.len },
+    ) catch return LanServerError.MalformedRequest;
+    transport.writeAll(transport.ptr, hdr) catch return LanServerError.TransportFailed;
+    if (body.len > 0) {
+        transport.writeAll(transport.ptr, body) catch return LanServerError.TransportFailed;
+    }
+}
+
+fn formatHexLower(bytes: []const u8, out: []u8) void {
+    const hex = "0123456789abcdef";
+    for (bytes, 0..) |b, i| {
+        out[i * 2] = hex[b >> 4];
+        out[i * 2 + 1] = hex[b & 0x0F];
+    }
+}

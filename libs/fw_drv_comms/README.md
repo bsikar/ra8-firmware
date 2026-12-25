@@ -19,6 +19,12 @@ state machine compiles cleanly on both host tests and Cortex-M85 freestanding.
 - **`src/sdhi.zig`:** Zero-heap `SDHI` block-device driver -- 128-bit SD v1.0 /
   v2.0 CID & CSD decoders, fixed-capacity LRU dirty-block write-back cache, and
   safe hot-eject error latch requiring explicit remount.
+- **`src/lan_server.zig`:** Zero-heap HTTP/1.1 local book-drop server with
+  constant-time 6-digit PIN auth & lockout, strict filename/extension validation,
+  and bounded streaming uploads with incremental SHA-256 verification.
+- **`src/fat32.zig`:** Zero-heap FAT32 MBR/BPB parser, cycle-safe FAT cluster
+  walker, VFAT LFN + 8.3 directory walker, and streaming `Fat32File` reader over
+  `bus.BlockIo`.
 
 ## Building & Testing
 
