@@ -6,6 +6,7 @@
 //! makes is here, and the only interesting logic, the tag mapping, lives in
 //! `psa_map.zig` where the host suite can reach it.
 
+const std = @import("std");
 const map = @import("psa_map.zig");
 const pool = @import("pool.zig");
 const psa = @import("psa_c.zig");
@@ -55,7 +56,8 @@ pub fn hash(input: []const u8, out: []u8) u16 {
         out.len,
         &produced,
     );
-    return translate(status);
+    if (status != psa.success or produced != Limits.sha256_len) return Err.hw_error;
+    return Err.ok;
 }
 
 pub fn signHash(slot: *const Slot, digest: []const u8, signature: []u8, out_len: *usize) u16 {
@@ -124,7 +126,6 @@ pub fn aeadDecrypt(
     plain_len: usize,
     out_len: *usize,
 ) u16 {
-    _ = plain_len;
     var produced: usize = 0;
     const status = c.fw_tls_aead_decrypt(
         slot.psa_id,
@@ -139,8 +140,11 @@ pub fn aeadDecrypt(
         out.len,
         &produced,
     );
-    if (status == psa.error_invalid_signature) return Err.crc_mismatch;
-    if (status != psa.success) return Err.hw_error;
+    if (status != psa.success) {
+        const wipe_len = @min(plain_len, out.len);
+        if (wipe_len > 0) std.crypto.secureZero(u8, out[0..wipe_len]);
+        return if (status == psa.error_invalid_signature) Err.crc_mismatch else Err.hw_error;
+    }
     out_len.* = produced;
     return Err.ok;
 }

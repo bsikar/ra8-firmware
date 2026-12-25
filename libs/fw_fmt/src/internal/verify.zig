@@ -293,7 +293,7 @@ fn compareRasters(comptime deps: c_abi.Deps, state: *CompareState) c_abi.Ra8Err 
     const band_tile = state.work.band_tile orelse return c_abi.k_ra8_err_null_ptr;
     const row_bytes: usize = state.need.row_bytes;
 
-    var global_y: u16 = 0;
+    var global_y: u32 = 0;
     var band_y: u16 = 0;
     while (band_y < state.ginfo.tile_rows) : (band_y += 1) {
         var band_w: u16 = 0;
@@ -314,13 +314,14 @@ fn compareRasters(comptime deps: c_abi.Deps, state: *CompareState) c_abi.Ra8Err 
         if (rc != c_abi.k_ra8_ok or band_w != state.need.width) {
             return if (rc == c_abi.k_ra8_ok) c_abi.k_ra8_err_validation_failed else rc;
         }
-        if (@as(u32, global_y) + band_h > state.need.height or
+        if (global_y + band_h > state.need.height or
             @as(u64, band_h) * row_bytes > state.work.band_tile_cap)
         {
             return c_abi.k_ra8_err_validation_failed;
         }
         var row: u16 = 0;
         while (row < band_h) : (row += 1) {
+            const tile_y: u16 = @intCast(global_y);
             var ref_w: u16 = 0;
             var ref_h: u16 = 0;
             rc = deps.jof_read_tile(
@@ -328,7 +329,7 @@ fn compareRasters(comptime deps: c_abi.Deps, state: *CompareState) c_abi.Ra8Err 
                 state.ref.ctx,
                 state.rinfo,
                 0,
-                global_y,
+                tile_y,
                 state.work.scratch,
                 state.work.scratch_cap,
                 state.work.row,
@@ -340,7 +341,7 @@ fn compareRasters(comptime deps: c_abi.Deps, state: *CompareState) c_abi.Ra8Err 
                 return if (rc == c_abi.k_ra8_ok) c_abi.k_ra8_err_validation_failed else rc;
             }
             const off = @as(usize, row) * row_bytes;
-            compareRow(state, band_tile[off..][0..row_bytes], global_y);
+            compareRow(state, band_tile[off..][0..row_bytes], tile_y);
             global_y += 1;
         }
     }
@@ -408,6 +409,14 @@ fn checkBindings(
         need.band_height == 0 or
         need.bpp == 0 or
         need.bpp > 4)
+    {
+        return c_abi.k_ra8_err_invalid_size;
+    }
+    const expected_row_bytes: u64 = @as(u64, need.width) * @as(u64, need.bpp);
+    const expected_band_bytes: u64 = expected_row_bytes * @as(u64, need.band_height);
+    if (need.row_bytes != expected_row_bytes or
+        expected_band_bytes > std.math.maxInt(u32) or
+        need.band_tile_bytes < expected_band_bytes)
     {
         return c_abi.k_ra8_err_invalid_size;
     }

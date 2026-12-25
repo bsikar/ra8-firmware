@@ -204,3 +204,8 @@ test "the page loop terminates on a length that is not a page multiple" {
 test "the host build backs the store with the RAM shadow" {
     try std.testing.expect(store.off_target);
 }
+
+test "chunkBytes returns zero when done reaches or exceeds len" {
+    try std.testing.expectEqual(@as(u32, 0), store.chunkBytes(32, 32));
+    try std.testing.expectEqual(@as(u32, 0), store.chunkBytes(32, 64));
+}

@@ -111,6 +111,7 @@ pub fn aeadDecrypt(
     cipher: []const u8,
     out: []u8,
 ) u16 {
+    if (cipher.len < Limits.gcm_tag_len) return Err.invalid_size;
     const plain_len = cipher.len - Limits.gcm_tag_len;
     var expected: [Limits.gcm_tag_len]u8 = undefined;
     defer std.crypto.secureZero(u8, &expected);
@@ -375,4 +376,10 @@ test "aead decrypt wipes output buffer on tampered tag" {
     var opened: [plain.len]u8 = @splat(0xEE);
     try std.testing.expectEqual(@as(u16, 0x405), aeadDecrypt("key", "nonce", "aad", &sealed, &opened));
     for (opened) |b| try std.testing.expectEqual(@as(u8, 0), b);
+}
+
+test "aead decrypt rejects a ciphertext shorter than the tag without underflow" {
+    var short: [tag_len - 1]u8 = @splat(0x55);
+    var opened: [16]u8 = @splat(0xEE);
+    try std.testing.expectEqual(@as(u16, 0x105), aeadDecrypt("key", "nonce", "aad", &short, &opened));
 }

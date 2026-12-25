@@ -55,3 +55,16 @@ test "an empty scrub writes nothing" {
     scrub.zeroize(buf[2..2]);
     for (buf) |byte| try std.testing.expectEqual(@as(u8, 0xA5), byte);
 }
+
+test "constant-time equal catches every single-bit flip in a 32-byte digest" {
+    const expected: [32]u8 = @splat(0x5A);
+    var candidate = expected;
+    try std.testing.expect(compare.equal(&expected, &candidate));
+    for (0..expected.len) |idx| {
+        for (0..8) |bit| {
+            candidate[idx] ^= @as(u8, 1) << @intCast(bit);
+            try std.testing.expect(!compare.equal(&expected, &candidate));
+            candidate[idx] ^= @as(u8, 1) << @intCast(bit);
+        }
+    }
+}

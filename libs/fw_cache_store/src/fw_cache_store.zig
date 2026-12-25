@@ -207,6 +207,7 @@ fn writeEntry(
     count: u16,
 ) RawErr {
     const staging = store.staging orelse return reject("staging", err_null_ptr);
+    if (count < 2) return err_invalid_size;
     const data_sectors: u16 = count - 1;
     var offset: u32 = 0;
     var sector: u16 = 0;
@@ -268,8 +269,8 @@ fn readStream(
     len: u32,
 ) RawErr {
     var done: u32 = 0;
-    const max_iter: u32 = data_sectors + 1;
-    var guard: u32 = 0;
+    const max_iter: u64 = @as(u64, data_sectors) + 1;
+    var guard: u64 = 0;
     while (guard <= max_iter) : (guard += 1) {
         if (done >= len) break;
         var copied: u32 = 0;
@@ -277,8 +278,10 @@ fn readStream(
             readAt(store, data_start, offset + done, buf + done, len - done, &copied),
             "at",
         )) |code| return code;
+        if (copied == 0) return err_out_of_range;
         done += copied;
     }
+    if (done < len) return err_out_of_range;
     return ok;
 }
 
@@ -307,9 +310,11 @@ export fn fw_cache_store_put(store_arg: ?*Store, key: u32, data: ?[*]const u8, l
         writeEntry(store, start, store.next_seq, key, payload, len, @intCast(count)),
         "write",
     )) |code| return code;
-    _ = priv_cache_store_index_add(store, key, start, @intCast(count), len, false);
+    if (priv_cache_store_index_add(store, key, start, @intCast(count), len, false) < 0) {
+        return err_no_mem;
+    }
     store.live_sectors += count;
-    store.next_seq += 1;
+    store.next_seq +%= 1;
     return ok;
 }
 
@@ -321,6 +326,8 @@ export fn fw_cache_store_get(store_arg: ?*const Store, key: u32, out_reader: ?*R
     const slot = priv_cache_store_index_find(store, key);
     if (slot < 0) return err_not_found;
     const entry = (store.index.?)[@intCast(slot)];
+    if (entry.sector_count < 2) return err_out_of_range;
+    if (@as(u64, entry.start_sector) + entry.sector_count > store.logical_sectors) return err_out_of_range;
     reader.* = .{
         .store = store,
         .data_start = entry.start_sector + 1,
@@ -337,6 +344,11 @@ export fn fw_cache_store_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u
     const reader: *const Reader = @ptrCast(@alignCast(raw_ctx));
     const store = reader.store orelse return reject("reader store", err_null_ptr);
     if (offset > reader.byte_len or len > reader.byte_len - offset) return err_out_of_range;
+    if (len > 0) {
+        const capacity_bytes: u64 = @as(u64, reader.data_sectors) * sector_bytes;
+        if (reader.data_sectors == 0 or offset + len > capacity_bytes) return err_out_of_range;
+        if (@as(u64, reader.data_start) + reader.data_sectors > store.logical_sectors) return err_out_of_range;
+    }
     return readStream(store, reader.data_start, reader.data_sectors, offset, dst, len);
 }
 
@@ -352,7 +364,7 @@ export fn fw_cache_store_evict(store_arg: ?*Store, key: u32) RawErr {
     if (propagate(releaseRun(store, entry.start_sector, entry.sector_count), "release")) |code| {
         return code;
     }
-    store.live_sectors -= entry.sector_count;
+    store.live_sectors -|= entry.sector_count;
     entry.* = .{};
     return checkpoint(store);
 }

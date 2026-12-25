@@ -32,7 +32,10 @@ pub fn region() []u32 {
     if (comptime !on_target) return &.{};
     const start: [*]u32 = @ptrCast(&g_ra8_ls_stack_canary_start);
     const end: [*]u32 = @ptrCast(&g_ra8_ls_stack_canary_end);
-    const words = (@intFromPtr(end) - @intFromPtr(start)) / @sizeOf(u32);
+    const s_addr = @intFromPtr(start);
+    const e_addr = @intFromPtr(end);
+    if (e_addr <= s_addr) return &.{};
+    const words = (e_addr - s_addr) / @sizeOf(u32);
     return start[0..words];
 }
 

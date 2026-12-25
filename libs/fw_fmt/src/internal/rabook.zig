@@ -89,10 +89,12 @@ fn emitTable(
     var rc = fmt_report.put(report, "  entry     start        end       length\n");
     const table = reader.table orelse return c_abi.k_ra8_err_invalid_state;
     const rows: u32 = if (reader.chunk_count > max_rows) max_rows else reader.chunk_count;
+    if (rows > 0 and @as(u64, rows) + 1 > reader.table_cap_entries) return c_abi.k_ra8_err_invalid_state;
     var i: u32 = 0;
     while (i < rows and rc == c_abi.k_ra8_ok) : (i += 1) {
-        const begin = reader.payload_off + table[i];
-        const end = reader.payload_off + table[i + 1];
+        const begin = std.math.add(u64, reader.payload_off, table[i]) catch return c_abi.k_ra8_err_validation_failed;
+        const end = std.math.add(u64, reader.payload_off, table[i + 1]) catch return c_abi.k_ra8_err_validation_failed;
+        if (end < begin) return c_abi.k_ra8_err_validation_failed;
         rc = emitRow(report, i, begin, end);
     }
     return rc;

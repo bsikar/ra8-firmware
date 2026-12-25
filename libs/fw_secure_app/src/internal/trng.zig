@@ -62,12 +62,13 @@ pub fn read(out: []u8) Err {
     if (!enabled) return .not_supported;
     if (out.len == 0 or out.len > Limits.max_bytes) return .invalid_arg;
 
+    var packed_word: [8]u8 = undefined;
+    defer std.crypto.secureZero(u8, &packed_word);
     var written: usize = 0;
     while (written < out.len) {
         const word = next();
         const chunk = @min(@as(usize, 8), out.len - written);
         // Little-endian, matching the C's `word >> (b * 8)` byte fan-out.
-        var packed_word: [8]u8 = undefined;
         std.mem.writeInt(u64, &packed_word, word, .little);
         @memcpy(out[written..][0..chunk], packed_word[0..chunk]);
         written += chunk;

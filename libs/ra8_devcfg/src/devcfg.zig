@@ -307,12 +307,12 @@ pub export fn ra8_devcfg_get_provision_challenge(out_nonce: ?[*]u8) callconv(.c)
     }
     if (!s_challenge_active) {
         var nonce: [implementation.token_nonce_len]u8 = @splat(0);
+        defer std.crypto.secureZero(u8, &nonce);
         if (!fillChallengeEntropy(&nonce)) {
             ra8_log_emit_error(tag, "get_challenge: entropy unavailable -- fail closed");
             return raw(.not_initialized);
         }
         @memcpy(&s_challenge_nonce, &nonce);
-        std.crypto.secureZero(u8, &nonce);
         s_challenge_active = true;
     }
     @memcpy(out[0..implementation.token_nonce_len], &s_challenge_nonce);
@@ -373,7 +373,8 @@ pub export fn ra8_devcfg_provision(
 
     // Copy caller-owned inputs once to close TOCTOU window between verify and write.
     const local_rec = record.*;
-    const local_tok = tok.*;
+    var local_tok = tok.*;
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&local_tok));
 
     // Never silently trust the RFC 8032 test vector pubkey on freestanding silicon.
     const pubkey = s_test_pubkey orelse blk: {

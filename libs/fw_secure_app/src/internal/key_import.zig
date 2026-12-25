@@ -118,9 +118,9 @@ pub fn reset() Err {
 /// the verdict leaks nothing beyond go/no-go.
 pub fn authenticate(blob: *const Sealed) Err {
     var kak: MacKey = .{};
+    defer kak.deinit();
     const loaded = kak.load();
     if (loaded != .ok) return loaded;
-    defer kak.deinit();
     return cmac.verify(kak.bytes(), keyOf(blob), tagOf(blob));
 }
 
@@ -148,12 +148,22 @@ pub fn seal(blob: *const Sealed, out_handle: *u32) Err {
 /// Only a live slot can match, so a handle whose slot has since been reset does
 /// not resolve even though the arithmetic that produced it is reproducible.
 pub fn resolve(value: u32, out_slot: *u16) Err {
+    const target_bytes = std.mem.toBytes(value);
+    var found: u1 = 0;
+    var matched_slot: u16 = 0;
     var slot: u16 = 0;
     while (slot < vault.Limits.slots) : (slot += 1) {
-        if (live & bitFor(slot) != 0 and key_handle.forSlot(slot) == value) {
-            out_slot.* = slot;
-            return .ok;
-        }
+        const is_live: u1 = @intFromBool((live & bitFor(slot)) != 0);
+        const candidate_bytes = std.mem.toBytes(key_handle.forSlot(slot));
+        const handle_eq: u1 = @intFromBool(std.crypto.timing_safe.eql([4]u8, candidate_bytes, target_bytes));
+        const hit: u1 = is_live & handle_eq;
+        const mask: u16 = 0 -% @as(u16, hit);
+        matched_slot = (matched_slot & ~mask) | (slot & mask);
+        found |= hit;
+    }
+    if (found == 1) {
+        out_slot.* = matched_slot;
+        return .ok;
     }
     return .not_found;
 }
@@ -165,9 +175,9 @@ pub fn resolve(value: u32, out_slot: *u16) Err {
 /// KAK yourself.
 pub fn buildBlob(material: *const [Blob.key_bytes]u8, out_blob: *Sealed) Err {
     var kak: MacKey = .{};
+    defer kak.deinit();
     const loaded = kak.load();
     if (loaded != .ok) return loaded;
-    defer kak.deinit();
 
     out_blob[0..Blob.key_bytes].* = material.*;
     return cmac.compute(
@@ -406,5 +416,24 @@ const unit_tests = struct {
         try std.testing.expectEqual(Err.ok, key_import.resolve(handle_a, &slot_a));
         try std.testing.expectEqual(Err.ok, key_import.resolve(handle_b, &slot_b));
         try std.testing.expect(slot_a != slot_b);
+    }
+
+    test "constant-time resolve maps every live slot and leaves out_slot unchanged on miss" {
+        try provision();
+        var handles: [vault.Limits.slots]u32 = undefined;
+        for (&handles, 0..) |*dst, idx| {
+            const key = pattern(@intCast(0x10 + idx));
+            var blob: Sealed = undefined;
+            try std.testing.expectEqual(Err.ok, key_import.buildBlob(&key, &blob));
+            try std.testing.expectEqual(Err.ok, key_import.seal(&blob, dst));
+        }
+        for (handles, 0..) |h, idx| {
+            var resolved: u16 = 0xFFFF;
+            try std.testing.expectEqual(Err.ok, key_import.resolve(h, &resolved));
+            try std.testing.expectEqual(@as(u16, @intCast(idx)), resolved);
+        }
+        var sentinel: u16 = 0xBEEF;
+        try std.testing.expectEqual(Err.not_found, key_import.resolve(handles[0] ^ 0x0001_0000, &sentinel));
+        try std.testing.expectEqual(@as(u16, 0xBEEF), sentinel);
     }
 };

@@ -8,6 +8,7 @@ const reload_math = @import("time_reload");
 const tick = @import("time_tick");
 const delay = @import("time_delay");
 const hooks = @import("time_hooks");
+const cpu = @import("time_cpu");
 
 // ---- reload arithmetic --------------------------------------------------
 
@@ -137,4 +138,20 @@ test "a ready flag with no kernel timer linked is skipped" {
     hooks.dispatch(&ready, null, null);
     try std.testing.expectEqual(@as(u32, 0), rtos_ticks);
     try std.testing.expectEqual(@as(u32, 0), usb_reenables);
+}
+
+// ---- interrupt-mask bit decoding ---------------------------------------
+
+test "Arm PRIMASK bit 0 reports masked when set" {
+    try std.testing.expect(!cpu.armPrimaskMasked(0));
+    try std.testing.expect(cpu.armPrimaskMasked(1));
+    try std.testing.expect(!cpu.armPrimaskMasked(0xFFFF_FFFE));
+}
+
+test "RISC-V mstatus.MIE bit 3 reports masked when clear" {
+    // MIE=0 -> interrupts masked; MIE=1 (bit 3) -> interrupts enabled.
+    try std.testing.expect(cpu.riscvMstatusMasked(0));
+    try std.testing.expect(cpu.riscvMstatusMasked(0xFFFF_FFF7));
+    try std.testing.expect(!cpu.riscvMstatusMasked(8));
+    try std.testing.expect(!cpu.riscvMstatusMasked(0x0000_1888));
 }

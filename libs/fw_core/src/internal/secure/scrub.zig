@@ -10,11 +10,10 @@
 //! the scrub actually happens. This erases; it does not compare, and it is
 //! not itself a constant-time operation.
 
+const std = @import("std");
+
 /// Overwrite every byte with zero through volatile stores. An empty slice
 /// writes nothing.
 pub fn zeroize(bytes: []u8) void {
-    const dst: [*]volatile u8 = @ptrCast(bytes.ptr);
-    for (0..bytes.len) |i| {
-        dst[i] = 0;
-    }
+    std.crypto.secureZero(u8, bytes);
 }

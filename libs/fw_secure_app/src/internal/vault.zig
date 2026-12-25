@@ -91,12 +91,14 @@ pub fn sha256XorChallenge(
     if (slot >= Limits.slots) return .invalid_arg;
 
     var scratch: Key = undefined;
+    defer std.crypto.secureZero(u8, &scratch);
     for (&scratch, slots[slot], challenge) |*dst, key_byte, chal_byte| {
         dst.* = key_byte ^ chal_byte;
     }
-    std.crypto.hash.sha2.Sha256.hash(&scratch, out, .{});
-    // Wipe the key-XOR-challenge value before the secure frame is reused.
-    std.crypto.secureZero(u8, &scratch);
+    var hasher = std.crypto.hash.sha2.Sha256.init(.{});
+    defer std.crypto.secureZero(u8, std.mem.asBytes(&hasher));
+    hasher.update(&scratch);
+    hasher.final(out);
     return .ok;
 }
 

@@ -121,6 +121,7 @@ pub fn inRegion(offset: u32, len: u32) bool {
 /// 32-byte program page because both the offsets devcfg commits at and the
 /// page size are powers of two.
 pub fn chunkBytes(len: u32, done: u32) u32 {
+    if (done >= len) return 0;
     const remaining = len - done;
     return if (remaining > page_bytes) page_bytes else remaining;
 }

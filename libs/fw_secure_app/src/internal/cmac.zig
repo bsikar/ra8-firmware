@@ -56,8 +56,8 @@ fn double(in: aes.Block) aes.Block {
     for (0..aes.Dim.block_bytes - 1) |i| {
         out[i] = (in[i] << 1) | (in[i + 1] >> 7);
     }
-    out[aes.Dim.block_bytes - 1] = in[aes.Dim.block_bytes - 1] << 1;
-    if (msb != 0) out[aes.Dim.block_bytes - 1] ^= rb;
+    const mask: u8 = 0 -% msb;
+    out[aes.Dim.block_bytes - 1] = (in[aes.Dim.block_bytes - 1] << 1) ^ (rb & mask);
     return out;
 }
 
@@ -74,7 +74,8 @@ const Subkeys = struct {
     fn derive(schedule: *const aes.Schedule) Subkeys {
         var l = aes.encryptBlock(schedule, @as([aes.Dim.block_bytes]u8, @splat(0)));
         defer std.crypto.secureZero(u8, &l);
-        const k1 = double(l);
+        var k1 = double(l);
+        defer std.crypto.secureZero(u8, &k1);
         return .{ .complete = k1, .padded = double(k1) };
     }
 };
@@ -117,18 +118,20 @@ pub fn tag(key: []const u8, msg: []const u8) Tag {
     else
         (msg.len + aes.Dim.block_bytes - 1) / aes.Dim.block_bytes;
     const last_off = (block_count - 1) * aes.Dim.block_bytes;
-    const last = buildLast(msg[last_off..], keys);
+    var last = buildLast(msg[last_off..], keys);
+    defer std.crypto.secureZero(u8, &last);
 
     var x: [aes.Dim.block_bytes]u8 = @splat(0);
+    defer std.crypto.secureZero(u8, &x);
+    var y: aes.Block = undefined;
+    defer std.crypto.secureZero(u8, &y);
     var b: usize = 0;
     while (b + 1 < block_count) : (b += 1) {
-        var y: aes.Block = undefined;
         const block = msg[b * aes.Dim.block_bytes ..][0..aes.Dim.block_bytes];
         for (&y, x, block) |*dst, chain, m| dst.* = chain ^ m;
         x = aes.encryptBlock(&schedule, y);
     }
 
-    var y: aes.Block = undefined;
     for (&y, x, last) |*dst, chain, m| dst.* = chain ^ m;
     return aes.encryptBlock(&schedule, y);
 }

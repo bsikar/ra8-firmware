@@ -35,8 +35,11 @@ pub const Budget = extern struct {
     /// a breach, so clamping and then testing reports the breach rather
     /// than letting the sum come back under the cap.
     pub fn chargeOutput(self: *Budget, in_total: u64, out_delta: u64) Breach!void {
-        self.out_bytes = std.math.add(u64, self.out_bytes, out_delta) catch ratio.saturated;
         self.in_bytes = in_total;
+        self.out_bytes = std.math.add(u64, self.out_bytes, out_delta) catch {
+            self.out_bytes = ratio.saturated;
+            return Breach.OutputCap;
+        };
         if (self.out_bytes > self.limits.max_output_bytes) return Breach.OutputCap;
         if (self.out_bytes > ratio.bound(self.limits, in_total)) return Breach.Ratio;
     }

@@ -13,8 +13,19 @@ const builtin = @import("builtin");
 /// this `RA8_OFF_TARGET`, inverted.
 pub const on_target = builtin.target.os.tag == .freestanding;
 
-/// Whether PRIMASK is masking every configurable interrupt right now. With it
-/// set the SysTick IRQ cannot dispatch, so nothing advances the tick counter.
+/// Decode Arm PRIMASK: PM bit 0 is 1 when configurable interrupts are masked.
+pub fn armPrimaskMasked(primask: u32) bool {
+    return (primask & 1) != 0;
+}
+
+/// Decode RISC-V mstatus: MIE bit 3 is 1 when machine interrupts are enabled,
+/// so interrupts are masked when MIE is 0.
+pub fn riscvMstatusMasked(mstatus: u32) bool {
+    return (mstatus & 8) == 0;
+}
+
+/// Whether PRIMASK / mstatus.MIE is masking configurable interrupts right now.
+/// When masked, the SysTick IRQ cannot dispatch, so nothing advances the tick counter.
 pub fn interruptsMasked() bool {
     if (!on_target) return false;
     switch (builtin.cpu.arch) {
@@ -22,14 +33,13 @@ pub fn interruptsMasked() bool {
             const primask = asm volatile ("mrs %[out], primask"
                 : [out] "=r" (-> u32),
             );
-            return (primask & 1) != 0;
+            return armPrimaskMasked(primask);
         },
         .riscv32, .riscv64 => {
             const mstatus = asm volatile ("csrr %[out], mstatus"
                 : [out] "=r" (-> u32),
             );
-            // mstatus.MIE is bit 3 on both RV32 and RV64.
-            return (mstatus & 8) != 0;
+            return riscvMstatusMasked(mstatus);
         },
         else => @compileError("interruptsMasked: no implementation for this architecture"),
     }

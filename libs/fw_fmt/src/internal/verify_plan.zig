@@ -17,6 +17,11 @@ const png_color_type_off: usize = 25;
 
 const jpeg_marker: u8 = 0xFF;
 const jpeg_soi: u8 = 0xD8;
+const jpeg_eoi: u8 = 0xD9;
+const jpeg_sos: u8 = 0xDA;
+const jpeg_rst_lo: u8 = 0xD0;
+const jpeg_rst_hi: u8 = 0xD7;
+const jpeg_tem: u8 = 0x01;
 const jpeg_components_off: u64 = 7;
 
 const webp_form_off: usize = 8;
@@ -40,6 +45,11 @@ fn probeJpegBpp(source: *const c_abi.Source, bpp: *u8) c_abi.Ra8Err {
             if (byte[0] != jpeg_marker) break;
         }
         const marker = byte[0];
+        if (marker == 0) return c_abi.k_ra8_err_protocol_error;
+
+        const standalone = (marker == jpeg_soi) or (marker == jpeg_tem) or (marker >= jpeg_rst_lo and marker <= jpeg_rst_hi);
+        if (standalone) continue;
+        if (marker == jpeg_eoi or marker == jpeg_sos) return c_abi.k_ra8_err_protocol_error;
 
         var len_bytes: [2]u8 = undefined;
         var rc = source_io.readExactLoop(source, offset, &len_bytes, c_abi.k_ra8_err_protocol_error);
@@ -48,6 +58,7 @@ fn probeJpegBpp(source: *const c_abi.Source, bpp: *u8) c_abi.Ra8Err {
         if (segment < 2) return c_abi.k_ra8_err_protocol_error;
 
         if (source_io.isJpegSofMarker(marker)) {
+            if (segment < 8) return c_abi.k_ra8_err_protocol_error;
             var comp: [1]u8 = .{0};
             const comp_off = std.math.add(u64, offset, jpeg_components_off) catch return c_abi.k_ra8_err_protocol_error;
             rc = source_io.readExactLoop(source, comp_off, &comp, c_abi.k_ra8_err_protocol_error);
@@ -57,6 +68,7 @@ fn probeJpegBpp(source: *const c_abi.Source, bpp: *u8) c_abi.Ra8Err {
             return c_abi.k_ra8_ok;
         }
         offset = std.math.add(u64, offset, segment) catch return c_abi.k_ra8_err_protocol_error;
+        if (offset > source.size) return c_abi.k_ra8_err_protocol_error;
     }
     return c_abi.k_ra8_err_protocol_error;
 }

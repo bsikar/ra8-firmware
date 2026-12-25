@@ -40,7 +40,8 @@ pub fn sdramSection() []u8 {
     if (comptime !on_target) return &host_window;
     const start: [*]u8 = @ptrCast(&g_ra8_ls_ssdram);
     const end: [*]u8 = @ptrCast(&g_ra8_ls_esdram);
-    return start[0 .. @intFromPtr(end) - @intFromPtr(start)];
+    const len = spanLength(@intFromPtr(start), @intFromPtr(end)) orelse 0;
+    return start[0..len];
 }
 
 /// The bytes of a half-open `[start, end)` address span, or null when `end`

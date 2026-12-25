@@ -90,10 +90,10 @@ const sbox = [256]u8{
     0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
 };
 
-/// Multiply a byte by x in GF(2^8), FIPS 197 Sec 4.2.
+/// Multiply a byte by x in GF(2^8), FIPS 197 Sec 4.2, without secret-dependent branching.
 pub fn xtime(value: u8) u8 {
-    const carry: u8 = if ((value & 0x80) != 0) field_poly else 0;
-    return (value << 1) ^ carry;
+    const mask: u8 = 0 -% (value >> 7);
+    return (value << 1) ^ (field_poly & mask);
 }
 
 /// An expanded key schedule, valid for one key length.
@@ -117,9 +117,10 @@ pub const Schedule = struct {
         @memcpy(self.bytes[0..key.len], key);
 
         var rcon: u8 = 1;
+        var t: [Dim.word_bytes]u8 = undefined;
+        defer std.crypto.secureZero(u8, &t);
         var i: usize = nk;
         while (i < total_words) : (i += 1) {
-            var t: [Dim.word_bytes]u8 = undefined;
             @memcpy(&t, self.bytes[(i - 1) * Dim.word_bytes ..][0..Dim.word_bytes]);
 
             if (i % nk == 0) {
@@ -161,6 +162,7 @@ fn subShift(state: *Block) void {
     for (state) |*byte| byte.* = sbox[byte.*];
 
     var shifted: Block = undefined;
+    defer std.crypto.secureZero(u8, &shifted);
     for (0..Dim.state_cols) |r| {
         for (0..Dim.state_cols) |c| {
             shifted[(c * Dim.state_cols) + r] = state[(((c + r) & 3) * Dim.state_cols) + r];
@@ -350,5 +352,13 @@ const unit_tests = struct {
     test "the block size is the AES block size" {
         try std.testing.expectEqual(@as(usize, 16), aes.Dim.block_bytes);
         try std.testing.expectEqual(@as(usize, 16), @sizeOf(aes.Block));
+    }
+
+    test "branchless xtime agrees with FIPS 197 for every byte value" {
+        for (0..256) |v| {
+            const b: u8 = @intCast(v);
+            const expected: u8 = if ((b & 0x80) != 0) (b << 1) ^ field_poly else (b << 1);
+            try std.testing.expectEqual(expected, aes.xtime(b));
+        }
     }
 };

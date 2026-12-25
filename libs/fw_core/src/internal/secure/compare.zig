@@ -10,14 +10,18 @@
 //! and are therefore unsafe here; this one walks the whole length every time
 //! and reports from an accumulator, so the work depends only on the length.
 
+const std = @import("std");
+
 /// Whether two equal-length buffers match, in work that does not depend on
 /// their contents. Two empty slices are vacuously equal, which is what the
 /// `len == 0` case of the C contract promised.
 pub fn equal(a: []const u8, b: []const u8) bool {
     if (a.len != b.len) return false;
     var diff: u8 = 0;
+    defer std.crypto.secureZero(u8, @as(*[1]u8, &diff));
+    const acc: *volatile u8 = &diff;
     for (a, b) |lhs, rhs| {
-        diff |= lhs ^ rhs;
+        acc.* = acc.* | (lhs ^ rhs);
     }
-    return diff == 0;
+    return std.crypto.timing_safe.eql([1]u8, .{acc.*}, .{0});
 }

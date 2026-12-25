@@ -201,3 +201,50 @@ test "a scan window wider than one chunk still reaches the record" {
     var buf: [size]u8 = undefined;
     try std.testing.expectEqual(zip.Verdict.over_entry_cap, preflight(archiveWith(&buf, 5000, 0), 4096));
 }
+
+test "u64 output overflow breaches OutputCap even when max_output_bytes is maxInt" {
+    var lim = tight();
+    lim.max_output_bytes = std.math.maxInt(u64);
+    var b = budget.Budget{ .limits = lim };
+    try b.chargeOutput(std.math.maxInt(u64), 10);
+    try std.testing.expectError(
+        budget.Breach.OutputCap,
+        b.chargeOutput(std.math.maxInt(u64), std.math.maxInt(u64) - 5),
+    );
+    try std.testing.expectEqual(ratio.saturated, b.out_bytes);
+}
+
+test "zip preflight does not overflow on maxInt archive_size with non-zero comment" {
+    const FakeMax = struct {
+        fn read(_: ?*anyopaque, dst: []u8, offset: u64) usize {
+            @memset(dst, 0);
+            const eocd_pos = std.math.maxInt(u64) - zip.geometry.eocd_bytes;
+            if (dst.len == zip.geometry.eocd_bytes and offset == eocd_pos) {
+                @memcpy(dst[0..4], &zip.signature);
+                std.mem.writeInt(u16, dst[zip.geometry.entries_offset..][0..2], 5000, .little);
+                std.mem.writeInt(u16, dst[zip.geometry.comment_offset..][0..2], 0xFFFF, .little);
+            } else if (offset <= eocd_pos and eocd_pos - offset + 4 <= dst.len) {
+                const rel: usize = @intCast(eocd_pos - offset);
+                @memcpy(dst[rel..][0..4], &zip.signature);
+            }
+            return dst.len;
+        }
+    };
+    var scratch: [zip.scratch_bytes]u8 = undefined;
+    const reader = zip.Reader{ .ctx = null, .read = FakeMax.read };
+    try std.testing.expectEqual(
+        zip.Verdict.inconclusive,
+        zip.preflight(reader, std.math.maxInt(u64), &scratch, 4),
+    );
+}
+
+test "zip preflight returns inconclusive on an undersized scratch buffer" {
+    var buf: [64]u8 = undefined;
+    const archive = archiveWith(&buf, 9, 0);
+    var tiny_scratch: [4]u8 = undefined;
+    const fx = Fixture{ .bytes = archive };
+    try std.testing.expectEqual(
+        zip.Verdict.inconclusive,
+        zip.preflight(fx.reader(), archive.len, &tiny_scratch, 4),
+    );
+}

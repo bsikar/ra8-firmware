@@ -259,7 +259,7 @@ pub export fn priv_cache_store_super_write(store_arg: ?*Store, clean: u32) RawEr
     // One superblock write, one step of the checkpoint counter. It is stamped
     // into `seq`, which a later reader uses to order two superblocks; `next_seq`
     // below is the append counter and moves on a different clock.
-    store.checkpoint_seq += 1;
+    store.checkpoint_seq +%= 1;
     var sb = Super{
         .magic = super_magic,
         .version = format_version,
@@ -361,25 +361,31 @@ pub export fn priv_cache_store_dir_save(store_arg: ?*Store, out_entry_count: ?*u
     return abi.ok;
 }
 
-/// Unpack one directory sector into the index (`internal_dir_unpack_sector`).
-fn dirUnpackSector(store: *Store, in512: [*]const u8, loaded: *u32, entry_count: u32) void {
+/// Unpack one directory sector into the index (`internal_dir_unpack_sector`),
+/// rejecting corrupted or out-of-bounds flash entries.
+fn dirUnpackSector(store: *Store, in512: [*]const u8, loaded: *u32, entry_count: u32) RawErr {
     var e: u32 = 0;
     while (e < dir_per_sector) : (e += 1) {
         if (loaded.* >= entry_count) break;
         var ent: DirEntry = .{};
         @memcpy(std.mem.asBytes(&ent), in512[e * dir_ent_bytes ..][0..@sizeOf(DirEntry)]);
+        if (ent.sector_count == 0) return err_invalid_state;
+        if (ent.start_sector < store.log_start) return err_invalid_state;
+        if (@as(u64, ent.start_sector) + ent.sector_count > store.logical_sectors) return err_invalid_state;
+        if (priv_cache_store_index_find(store, ent.key) >= 0) return err_invalid_state;
         const pinned = (ent.flags & implementation.flag_pinned) != 0;
-        _ = priv_cache_store_index_add(
+        if (priv_cache_store_index_add(
             store,
             ent.key,
             ent.start_sector,
             ent.sector_count,
             ent.byte_len,
             pinned,
-        );
-        store.live_sectors += ent.sector_count;
+        ) < 0) return err_invalid_state;
+        store.live_sectors = std.math.add(u32, store.live_sectors, ent.sector_count) catch return err_invalid_state;
         loaded.* += 1;
     }
+    return abi.ok;
 }
 
 /// Rebuild the index from the checkpoint directory (`internal_dir_load`).
@@ -393,8 +399,10 @@ fn dirLoad(store: *Store, entry_count: u32) RawErr {
         if (loaded >= entry_count) break;
         const read = priv_cache_store_sector_read(store, 1 + @as(u32, d), staging);
         if (propagate(read, "dir")) |code| return code;
-        dirUnpackSector(store, staging, &loaded, entry_count);
+        const unpacked = dirUnpackSector(store, staging, &loaded, entry_count);
+        if (unpacked != abi.ok) return unpacked;
     }
+    if (loaded < entry_count) return err_invalid_state;
     return abi.ok;
 }
 
@@ -433,7 +441,7 @@ fn scanAccept(store: *Store, h: *const EntryHeader, max_seq: *u32) void {
     );
     // Index full: stop indexing further entries.
     if (slot < 0) return;
-    store.live_sectors += h.sector_count;
+    store.live_sectors +|= h.sector_count;
     if (h.seq > max_seq.*) max_seq.* = h.seq;
 }
 
@@ -455,7 +463,7 @@ fn scanLog(store: *Store) RawErr {
         scanAccept(store, &h, &max_seq);
         s += h.sector_count;
     }
-    store.next_seq = max_seq + 1;
+    store.next_seq = max_seq +% 1;
     return abi.ok;
 }
 
@@ -525,7 +533,7 @@ fn recover(store: *Store, sb: *const Super) RawErr {
     // one already on the media. A torn or absent record leaves the counter at
     // its init value and the next write starts the sequence at 1.
     if (superIsValid(sb)) store.checkpoint_seq = sb.seq;
-    if (superIsClean(sb)) {
+    if (superIsClean(sb) and sb.version == format_version) {
         store.next_seq = sb.next_seq;
         store.flash_state = @intCast(abi.clean_clean);
         return dirLoad(store, sb.entry_count);

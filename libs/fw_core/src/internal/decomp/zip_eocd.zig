@@ -78,7 +78,7 @@ fn scanWindow(
         if (!reader.exact(&record, position)) continue;
 
         const comment = u16le(record[geometry.comment_offset..]);
-        if (position + record.len + comment != archive_size) continue;
+        if (archive_size - position - record.len != comment) continue;
 
         const entries = u16le(record[geometry.entries_offset..]);
         return if (entries > max_entries) .over_entry_cap else .inconclusive;
@@ -108,6 +108,7 @@ pub fn preflight(
     while (end > lower) {
         const start = if (end - lower > geometry.scan_chunk) end - geometry.scan_chunk else lower;
         const count: usize = @intCast(end - start);
+        if (scratch.len < count + tail) return .inconclusive;
         if (!reader.exact(scratch[0 .. count + tail], start)) return .inconclusive;
         if (scanWindow(reader, scratch, start, count, archive_size, max_entries)) |verdict| {
             return verdict;
