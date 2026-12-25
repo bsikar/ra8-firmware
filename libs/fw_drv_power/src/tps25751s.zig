@@ -5,9 +5,9 @@
 //! Port A, `0x21` for Port B; length-prefixed TI host interface registers).
 //! Decodes negotiated 5V/9V/12V/15V/20V contracts, source/sink role,
 //! `desktop_amp_capable` gating (`>= 20 W` active sink PD contract with zero
-//! faults), overcurrent/OVP/wet-port faults, contract transitions, and exposes
-//! a 4CC `I2Cr`/`I2Cw` proxy `I2cBus` for devices on the private `I2C_PD_LOCAL`
-//! controller bus (e.g. `BQ25798` at `0x6B`).
+//! faults), overcurrent/OVP/wet-port faults, contract transitions, sink PDO
+//! negotiation state machine, and a 4CC `I2Cr`/`I2Cw` proxy `I2cBus` for
+//! devices on the private `I2C_PD_LOCAL` bus (e.g. `BQ25798` at `0x6B`).
 
 const std = @import("std");
 const bus = @import("bus.zig");
@@ -18,6 +18,8 @@ pub const default_addr_port_b: u7 = 0x21;
 
 /// Minimum negotiated USB-PD sink power required to unlock Desktop Amp mode.
 pub const desktop_amp_min_power_mw: u32 = 20_000;
+/// Maximum SPR Fixed PDO voltage supported by the 2S BQ25798 front end.
+pub const max_safe_sink_voltage_mv: u16 = 20_500;
 
 /// TI TPS25751S Host Interface register addresses (SLVUCR8).
 pub const reg = struct {
@@ -114,6 +116,10 @@ pub const Pdo = struct {
     voltage_mv: u16,
     max_current_ma: u16,
     is_fixed: bool,
+
+    pub fn powerMw(self: Pdo) u32 {
+        return (@as(u32, self.voltage_mv) * self.max_current_ma) / 1000;
+    }
 
     pub fn decode(raw: u32) Pdo {
         if (raw == 0) {
@@ -223,6 +229,151 @@ pub const ContractTransition = struct {
     desktop_amp_gained: bool,
     desktop_amp_lost: bool,
     fault_entered: bool,
+};
+
+pub const SinkPreference = struct {
+    max_voltage_mv: u16 = 20_000,
+    max_current_ma: u16 = 3000,
+    min_desktop_power_mw: u32 = desktop_amp_min_power_mw,
+    negotiate_timeout_ms: u32 = 1500,
+    max_retries: u8 = 2,
+};
+
+pub const SelectedPdo = struct {
+    object_position: u4,
+    pdo: Pdo,
+    request_current_ma: u16,
+    power_mw: u32,
+};
+
+/// Select the highest-power safe fixed source PDO within the 2S sink envelope.
+pub fn selectBestSourcePdo(source_pdos: []const Pdo, pref: SinkPreference) ?SelectedPdo {
+    const v_cap = @min(pref.max_voltage_mv, max_safe_sink_voltage_mv);
+    var best: ?SelectedPdo = null;
+
+    for (source_pdos, 0..) |pdo, idx| {
+        if (idx >= 7) break;
+        if (!pdo.is_fixed or pdo.voltage_mv == 0 or pdo.voltage_mv > v_cap) continue;
+        const req_ma = @min(pdo.max_current_ma, pref.max_current_ma);
+        if (req_ma == 0) continue;
+        const mw: u32 = (@as(u32, pdo.voltage_mv) * req_ma) / 1000;
+        const candidate: SelectedPdo = .{
+            .object_position = @intCast(idx + 1),
+            .pdo = pdo,
+            .request_current_ma = req_ma,
+            .power_mw = mw,
+        };
+        if (best) |cur| {
+            if (candidate.power_mw > cur.power_mw or
+                (candidate.power_mw == cur.power_mw and candidate.pdo.voltage_mv > cur.pdo.voltage_mv))
+            {
+                best = candidate;
+            }
+        } else {
+            best = candidate;
+        }
+    }
+    return best;
+}
+
+pub const NegotiationState = enum {
+    detached,
+    negotiating,
+    established,
+    fallback_5v,
+    fault_lockout,
+};
+
+pub const NegotiationEvent = enum {
+    none,
+    attached,
+    contract_established,
+    desktop_amp_unlocked,
+    downgraded_to_5v,
+    renegotiate_retry,
+    fallback_5v_timeout,
+    fault_locked_out,
+    detached,
+};
+
+/// Sink PDO negotiation state machine managing attach, renegotiation retries
+/// via 4CC `"ANeg"`, 5V fallback on timeout, and latched fault lockout until detach.
+pub const SinkPdoNegotiator = struct {
+    pref: SinkPreference = .{},
+    state: NegotiationState = .detached,
+    state_entered_ms: u64 = 0,
+    retries_used: u8 = 0,
+    last_contract: Contract = .{},
+
+    pub fn init(pref: SinkPreference) SinkPdoNegotiator {
+        return .{ .pref = pref };
+    }
+
+    pub fn clearFaultLockout(self: *SinkPdoNegotiator, now_ms: u64) void {
+        if (self.state == .fault_lockout) {
+            self.state = .negotiating;
+            self.state_entered_ms = now_ms;
+            self.retries_used = 0;
+        }
+    }
+
+    pub fn step(self: *SinkPdoNegotiator, pd: *Tps25751s, clock: bus.Clock) Error!NegotiationEvent {
+        const now = clock.nowMs();
+        const ct = try pd.pollContract();
+        const prev = self.last_contract;
+        self.last_contract = ct;
+
+        if (!ct.attached) {
+            const was_attached = self.state != .detached;
+            self.state = .detached;
+            self.retries_used = 0;
+            self.state_entered_ms = now;
+            return if (was_attached) .detached else .none;
+        }
+
+        if (ct.faults.any()) {
+            const entered = self.state != .fault_lockout;
+            self.state = .fault_lockout;
+            return if (entered) .fault_locked_out else .none;
+        }
+
+        if (self.state == .fault_lockout) return .none;
+
+        if (self.state == .detached) {
+            self.state = .negotiating;
+            self.state_entered_ms = now;
+            self.retries_used = 0;
+            if (ct.role == .sink and ct.pd_active) {
+                self.state = .established;
+                return if (ct.desktop_amp_capable) .desktop_amp_unlocked else .contract_established;
+            }
+            return .attached;
+        }
+
+        if (ct.role == .sink and ct.pd_active) {
+            const was_desktop = prev.desktop_amp_capable;
+            const was_established = self.state == .established;
+            self.state = .established;
+            self.retries_used = 0;
+            if (!was_desktop and ct.desktop_amp_capable) return .desktop_amp_unlocked;
+            if (was_desktop and !ct.desktop_amp_capable and ct.profile == .v5) return .downgraded_to_5v;
+            if (!was_established) return .contract_established;
+            return .none;
+        }
+
+        if (self.state == .negotiating and (now -| self.state_entered_ms >= self.pref.negotiate_timeout_ms)) {
+            if (self.retries_used < self.pref.max_retries) {
+                self.retries_used += 1;
+                self.state_entered_ms = now;
+                try pd.sendFourCcCommand("ANeg");
+                return .renegotiate_retry;
+            }
+            self.state = .fallback_5v;
+            return .fallback_5v_timeout;
+        }
+
+        return .none;
+    }
 };
 
 /// Proxy `I2cBus` adapter that tunnels I2C register reads and writes through
@@ -335,6 +486,11 @@ pub const Tps25751s = struct {
             .pd = self,
             .clock = clock,
         };
+    }
+
+    /// Issue a 4-character host command (e.g. `"ANeg"`, `"HRST"`, `"SWSk"`) to `CMD1`.
+    pub fn sendFourCcCommand(self: Tps25751s, cmd: *const [4]u8) Error!void {
+        try self.writeBlock(reg.cmd1, cmd);
     }
 
     fn readBlock(self: Tps25751s, reg_addr: u8, comptime expected_len: usize) Error![expected_len]u8 {
@@ -592,6 +748,61 @@ test "tps25751s tracks transitions across attach, upgrade, downgrade, and detach
     try std.testing.expect(!t3.current.desktop_amp_capable);
 }
 
+test "tps25751s sink PDO selector chooses highest safe SPR profile <=20V" {
+    const pdos = [_]Pdo{
+        Pdo.decode(Pdo.encodeFixed(5000, 3000)),
+        Pdo.decode(Pdo.encodeFixed(9000, 3000)),
+        Pdo.decode(Pdo.encodeFixed(15000, 3000)),
+        Pdo.decode(Pdo.encodeFixed(20000, 3000)),
+        Pdo.decode(Pdo.encodeFixed(28000, 5000)),
+    };
+    const best = selectBestSourcePdo(&pdos, .{}).?;
+    try std.testing.expectEqual(@as(u4, 4), best.object_position);
+    try std.testing.expectEqual(@as(u16, 20000), best.pdo.voltage_mv);
+    try std.testing.expectEqual(@as(u32, 60_000), best.power_mw);
+
+    const capped = selectBestSourcePdo(&pdos, .{ .max_voltage_mv = 15_000 }).?;
+    try std.testing.expectEqual(@as(u4, 3), capped.object_position);
+    try std.testing.expectEqual(@as(u16, 15000), capped.pdo.voltage_mv);
+}
+
+test "tps25751s sink PDO negotiator handles attach, retry ANeg, 5V fallback, desktop unlock, and fault lockout" {
+    var m = mock.MockI2c{};
+    const dev = m.addDevice(default_addr_port_a);
+    var clk = mock.MockClock{ .now_ms = 0 };
+    var drv = try Tps25751s.init(m.interface(), default_addr_port_a, null, null);
+    var neg = SinkPdoNegotiator.init(.{ .negotiate_timeout_ms = 1000, .max_retries = 1 });
+
+    seedPdDevice(dev, "APP ", false, false, 0, 0, 0);
+    try std.testing.expectEqual(NegotiationEvent.none, try neg.step(&drv, clk.interface()));
+
+    seedPdDevice(dev, "APP ", true, true, 0, 0, 0);
+    try std.testing.expectEqual(NegotiationEvent.attached, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqual(NegotiationState.negotiating, neg.state);
+
+    clk.advance(1000);
+    try std.testing.expectEqual(NegotiationEvent.renegotiate_retry, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqualStrings("ANeg", dev.getBlock(reg.cmd1));
+
+    clk.advance(1000);
+    try std.testing.expectEqual(NegotiationEvent.fallback_5v_timeout, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqual(NegotiationState.fallback_5v, neg.state);
+
+    seedPdDevice(dev, "APP ", true, true, 15000, 3000, 3000);
+    try std.testing.expectEqual(NegotiationEvent.desktop_amp_unlocked, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqual(NegotiationState.established, neg.state);
+
+    var ev: [11]u8 = @splat(0);
+    ev[int_event.overcurrent_byte] = int_event.overcurrent_mask;
+    dev.setBlock(reg.int_event1, &ev);
+    try std.testing.expectEqual(NegotiationEvent.fault_locked_out, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqual(NegotiationState.fault_lockout, neg.state);
+
+    seedPdDevice(dev, "APP ", false, false, 0, 0, 0);
+    try std.testing.expectEqual(NegotiationEvent.detached, try neg.step(&drv, clk.interface()));
+    try std.testing.expectEqual(NegotiationState.detached, neg.state);
+}
+
 test "tps25751s rejects out-of-range i2c addresses and patch mode disables desktop amp" {
     var m = mock.MockI2c{};
     try std.testing.expectError(Error.InvalidAddress, Tps25751s.init(m.interface(), 0x1F, null, null));
@@ -625,15 +836,12 @@ test "tps25751s 4CC I2Cr/I2Cw proxy tunnels reads, writes, NACKs, !CMD, and time
     try std.testing.expectEqual(@as(u16, 0x0348), private_charger.getReg16Be(0x01));
     try std.testing.expectEqual(@as(u16, 0x0348), try proxy_bus.readReg16Be(0x6B, 0x01));
 
-    // Wrong downstream target returns Nack.
     try std.testing.expectError(bus.BusError.Nack, proxy_bus.readReg8(0x50, 0x00));
 
-    // Rejected 4CC command ("!CMD") returns IoError.
     pd_dev.proxy_reject_cmd = true;
     try std.testing.expectError(bus.BusError.IoError, proxy_bus.readReg8(0x6B, 0x48));
     pd_dev.proxy_reject_cmd = false;
 
-    // Hung 4CC command times out cleanly.
     pd_dev.proxy_hang_cmd = true;
     proxy.max_poll_attempts = 5;
     try std.testing.expectError(bus.BusError.Timeout, proxy_bus.readReg8(0x6B, 0x48));

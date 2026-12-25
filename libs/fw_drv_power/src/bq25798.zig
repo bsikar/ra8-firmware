@@ -4,8 +4,9 @@
 //! TI BQ25798 2S buck-boost battery charger I2C driver (7-bit address `0x6B`).
 //! Enforces strict 2S LiPo/Li-Ion voltage and current safety clamps aligned
 //! with the 2S1P 3500 mAh pack specification (`6.0-8.4 V`, `<= 2.0 A` charge,
-//! `<= 3.3 A` input), charge enable/HIZ suspend, ADC telemetry decode, and
-//! watchdog/fault recovery.
+//! `<= 3.3 A` input), charge enable/HIZ suspend, ADC telemetry decode,
+//! watchdog/fault recovery, JEITA/NTC temperature derating, and IINDPM/VINDPM
+//! adapter brownout recovery.
 
 const std = @import("std");
 const bus = @import("bus.zig");
@@ -200,6 +201,132 @@ pub const WatchdogAction = enum {
     fault_charge_suspended,
 };
 
+/// JEITA/NTC temperature zones for the 2S LiPo pack (`0..45 degC` charge window).
+pub const JeitaZone = enum(u8) {
+    cold_inhibit = 0,
+    cool_derate = 1,
+    normal = 2,
+    warm_derate = 3,
+    hot_inhibit = 4,
+};
+
+pub const JeitaDecision = struct {
+    zone: JeitaZone,
+    charge_allowed: bool,
+    effective_voltage_mv: u16,
+    effective_current_ma: u16,
+};
+
+pub const JeitaPolicy = struct {
+    cold_cutoff_mc: i32 = 0,
+    cool_threshold_mc: i32 = 10_000,
+    warm_threshold_mc: i32 = 40_000,
+    hot_cutoff_mc: i32 = 45_000,
+    hysteresis_mc: i32 = 2_000,
+    warm_voltage_cap_mv: u16 = safety.longevity_charge_voltage_mv,
+    cool_current_cap_ma: u16 = 700,
+    warm_current_cap_ma: u16 = 1000,
+    zone: JeitaZone = .normal,
+
+    pub fn evaluate(self: *JeitaPolicy, temp_milli_c: i32, base_voltage_mv: u16, base_current_ma: u16) JeitaDecision {
+        const next_zone: JeitaZone = switch (self.zone) {
+            .cold_inhibit => if (temp_milli_c >= self.cold_cutoff_mc + self.hysteresis_mc)
+                self.classifyRaw(temp_milli_c)
+            else
+                .cold_inhibit,
+            .hot_inhibit => if (temp_milli_c <= self.hot_cutoff_mc - self.hysteresis_mc)
+                self.classifyRaw(temp_milli_c)
+            else
+                .hot_inhibit,
+            .cool_derate => if (temp_milli_c < self.cold_cutoff_mc)
+                .cold_inhibit
+            else if (temp_milli_c >= self.cool_threshold_mc + self.hysteresis_mc)
+                self.classifyRaw(temp_milli_c)
+            else
+                .cool_derate,
+            .warm_derate => if (temp_milli_c > self.hot_cutoff_mc)
+                .hot_inhibit
+            else if (temp_milli_c <= self.warm_threshold_mc - self.hysteresis_mc)
+                self.classifyRaw(temp_milli_c)
+            else
+                .warm_derate,
+            .normal => self.classifyRaw(temp_milli_c),
+        };
+        self.zone = next_zone;
+
+        const safe_v = clampChargeVoltageMv(base_voltage_mv);
+        const safe_i = clampChargeCurrentMa(base_current_ma);
+        return switch (next_zone) {
+            .cold_inhibit, .hot_inhibit => .{
+                .zone = next_zone,
+                .charge_allowed = false,
+                .effective_voltage_mv = safe_v,
+                .effective_current_ma = 0,
+            },
+            .cool_derate => .{
+                .zone = .cool_derate,
+                .charge_allowed = true,
+                .effective_voltage_mv = safe_v,
+                .effective_current_ma = clampChargeCurrentMa(@min(safe_i / 2, self.cool_current_cap_ma)),
+            },
+            .normal => .{
+                .zone = .normal,
+                .charge_allowed = true,
+                .effective_voltage_mv = safe_v,
+                .effective_current_ma = safe_i,
+            },
+            .warm_derate => .{
+                .zone = .warm_derate,
+                .charge_allowed = true,
+                .effective_voltage_mv = clampChargeVoltageMv(@min(safe_v, self.warm_voltage_cap_mv)),
+                .effective_current_ma = clampChargeCurrentMa(@min(safe_i / 2, self.warm_current_cap_ma)),
+            },
+        };
+    }
+
+    fn classifyRaw(self: JeitaPolicy, temp_milli_c: i32) JeitaZone {
+        if (temp_milli_c < self.cold_cutoff_mc) return .cold_inhibit;
+        if (temp_milli_c > self.hot_cutoff_mc) return .hot_inhibit;
+        if (temp_milli_c < self.cool_threshold_mc) return .cool_derate;
+        if (temp_milli_c >= self.warm_threshold_mc) return .warm_derate;
+        return .normal;
+    }
+};
+
+pub const BrownoutAction = enum {
+    nominal,
+    shed_charge_current,
+    shed_input_current,
+    suspended_charge_for_collapse,
+    recovered_step_up,
+};
+
+/// Adaptive IINDPM/VINDPM brownout controller matching the Rev 1.1 shed order
+/// (shed battery charge current first before throttling input current).
+pub const BrownoutController = struct {
+    target_charge_ma: u16 = 1500,
+    target_input_ma: u16 = 3000,
+    active_charge_ma: u16 = 1500,
+    active_input_ma: u16 = 3000,
+    charge_step_ma: u16 = 250,
+    input_step_ma: u16 = 200,
+    vbus_collapse_mv: u16 = 4400,
+    recovery_healthy_ticks: u16 = 3,
+    healthy_streak: u16 = 0,
+    charge_shed_suspended: bool = false,
+
+    pub fn init(target_charge_ma: u16, target_input_ma: u16) BrownoutController {
+        const chg = clampChargeCurrentMa(target_charge_ma);
+        const inp = clampInputCurrentMa(target_input_ma);
+        return .{
+            .target_charge_ma = chg,
+            .target_input_ma = inp,
+            .active_charge_ma = chg,
+            .active_input_ma = inp,
+        };
+    }
+};
+
 pub fn clampChargeVoltageMv(mv: u16) u16 {
     const bounded = std.math.clamp(mv, safety.min_charge_voltage_mv, safety.max_charge_voltage_mv);
     return (bounded / 10) * 10;
@@ -252,7 +379,6 @@ pub const Bq25798 = struct {
     }
 
     pub fn configure(self: Bq25798, cfg: Config) Error!void {
-        // Lock CELL[7:6] = 0b01 (2S) before programming voltage limits.
         _ = try self.i2c.updateReg8(self.addr, reg.recharge_control, cell_count_mask, cell_count_2s_bits);
         _ = try self.setVsysMinMv(cfg.vsys_min_mv);
         _ = try self.setChargeVoltageMv(cfg.charge_voltage_mv);
@@ -429,6 +555,92 @@ pub const Bq25798 = struct {
         try self.kickWatchdog();
         return .healthy;
     }
+
+    /// Evaluate JEITA/NTC pack temperature policy and apply clamped voltage,
+    /// derated current, or cold/hot charge inhibition directly to the charger.
+    pub fn applyJeitaPolicy(
+        self: Bq25798,
+        policy: *JeitaPolicy,
+        pack_temp_milli_c: i32,
+        base_cfg: Config,
+    ) Error!JeitaDecision {
+        const decision = policy.evaluate(pack_temp_milli_c, base_cfg.charge_voltage_mv, base_cfg.charge_current_ma);
+        if (!decision.charge_allowed) {
+            try self.setChargeEnabled(false);
+            return decision;
+        }
+        _ = try self.setChargeVoltageMv(decision.effective_voltage_mv);
+        _ = try self.setChargeCurrentMa(decision.effective_current_ma);
+        if (base_cfg.enable_charge) try self.setChargeEnabled(true);
+        return decision;
+    }
+
+    /// Monitor IINDPM/VINDPM regulation and VBUS sag, shedding battery charge
+    /// current first, then input current on persistent brownout, and stepping
+    /// back up cleanly after consecutive healthy ticks.
+    pub fn serviceBrownoutRecovery(self: Bq25798, ctrl: *BrownoutController) Error!BrownoutAction {
+        const st = try self.readStatus();
+        const adc = try self.readAdc();
+
+        if (!st.vbus_present) {
+            ctrl.healthy_streak = 0;
+            return .nominal;
+        }
+
+        if (st.vindpm_active and adc.vbus_mv > 0 and adc.vbus_mv < ctrl.vbus_collapse_mv) {
+            ctrl.healthy_streak = 0;
+            ctrl.charge_shed_suspended = true;
+            try self.setChargeEnabled(false);
+            return .suspended_charge_for_collapse;
+        }
+
+        if (st.vindpm_active or st.iindpm_active) {
+            ctrl.healthy_streak = 0;
+            if (ctrl.active_charge_ma > safety.min_charge_current_ma) {
+                const next_chg = if (ctrl.active_charge_ma > ctrl.charge_step_ma + safety.min_charge_current_ma)
+                    ctrl.active_charge_ma - ctrl.charge_step_ma
+                else
+                    safety.min_charge_current_ma;
+                ctrl.active_charge_ma = try self.setChargeCurrentMa(next_chg);
+                return .shed_charge_current;
+            }
+            if (ctrl.active_input_ma > safety.min_input_current_ma) {
+                const next_inp = if (ctrl.active_input_ma > ctrl.input_step_ma + safety.min_input_current_ma)
+                    ctrl.active_input_ma - ctrl.input_step_ma
+                else
+                    safety.min_input_current_ma;
+                ctrl.active_input_ma = try self.setInputCurrentLimitMa(next_inp);
+                return .shed_input_current;
+            }
+            return .shed_input_current;
+        }
+
+        if (ctrl.charge_shed_suspended or
+            ctrl.active_charge_ma < ctrl.target_charge_ma or
+            ctrl.active_input_ma < ctrl.target_input_ma)
+        {
+            ctrl.healthy_streak +|= 1;
+            if (ctrl.healthy_streak < ctrl.recovery_healthy_ticks) return .nominal;
+            ctrl.healthy_streak = 0;
+
+            if (ctrl.charge_shed_suspended) {
+                ctrl.charge_shed_suspended = false;
+                ctrl.active_charge_ma = try self.setChargeCurrentMa(safety.min_charge_current_ma);
+                try self.setChargeEnabled(true);
+                return .recovered_step_up;
+            }
+            if (ctrl.active_input_ma < ctrl.target_input_ma) {
+                const next_inp = @min(ctrl.target_input_ma, ctrl.active_input_ma +| ctrl.input_step_ma);
+                ctrl.active_input_ma = try self.setInputCurrentLimitMa(next_inp);
+                return .recovered_step_up;
+            }
+            const next_chg = @min(ctrl.target_charge_ma, ctrl.active_charge_ma +| ctrl.charge_step_ma);
+            ctrl.active_charge_ma = try self.setChargeCurrentMa(next_chg);
+            return .recovered_step_up;
+        }
+
+        return .nominal;
+    }
 };
 
 test "bq25798 enforces 2S LiPo voltage, charge current, input current, and vsys clamps" {
@@ -551,4 +763,76 @@ test "bq25798 suspends charge on critical fault and reloads limits on watchdog e
     try std.testing.expectEqual(WatchdogAction.watchdog_reloaded, act_wd);
     try std.testing.expectEqual(@as(u16, 820), dev.getReg16Be(reg.charge_voltage_limit));
     try std.testing.expectEqual(bus.GpioLevel.low, ce.level);
+}
+
+test "bq25798 JEITA/NTC policy derates cool/warm zones, inhibits cold/hot, and honors hysteresis" {
+    var m = mock.MockI2c{};
+    const dev = m.addDevice(default_addr);
+    var ce = mock.MockGpio{ .level = .high };
+    const drv = Bq25798.init(m.interface(), default_addr, ce.interface());
+    const base_cfg: Config = .{ .charge_voltage_mv = 8400, .charge_current_ma = 2000, .enable_charge = true };
+    var jeita = JeitaPolicy{};
+
+    const d_norm = try drv.applyJeitaPolicy(&jeita, 25_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.normal, d_norm.zone);
+    try std.testing.expectEqual(@as(u16, 8400), d_norm.effective_voltage_mv);
+    try std.testing.expectEqual(@as(u16, 2000), d_norm.effective_current_ma);
+    try std.testing.expectEqual(bus.GpioLevel.low, ce.level);
+
+    const d_warm = try drv.applyJeitaPolicy(&jeita, 42_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.warm_derate, d_warm.zone);
+    try std.testing.expectEqual(@as(u16, 8200), d_warm.effective_voltage_mv);
+    try std.testing.expectEqual(@as(u16, 1000), d_warm.effective_current_ma);
+    try std.testing.expectEqual(@as(u16, 820), dev.getReg16Be(reg.charge_voltage_limit));
+    try std.testing.expectEqual(@as(u16, 100), dev.getReg16Be(reg.charge_current_limit));
+
+    const d_hot = try drv.applyJeitaPolicy(&jeita, 46_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.hot_inhibit, d_hot.zone);
+    try std.testing.expect(!d_hot.charge_allowed);
+    try std.testing.expectEqual(bus.GpioLevel.high, ce.level);
+
+    const d_hyst = try drv.applyJeitaPolicy(&jeita, 44_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.hot_inhibit, d_hyst.zone);
+    try std.testing.expect(!d_hyst.charge_allowed);
+
+    _ = try drv.applyJeitaPolicy(&jeita, 25_000, base_cfg);
+    const d_cold = try drv.applyJeitaPolicy(&jeita, -1_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.cold_inhibit, d_cold.zone);
+    try std.testing.expectEqual(bus.GpioLevel.high, ce.level);
+
+    const d_cool = try drv.applyJeitaPolicy(&jeita, 5_000, base_cfg);
+    try std.testing.expectEqual(JeitaZone.cool_derate, d_cool.zone);
+    try std.testing.expectEqual(@as(u16, 700), d_cool.effective_current_ma);
+    try std.testing.expectEqual(bus.GpioLevel.low, ce.level);
+}
+
+test "bq25798 IINDPM/VINDPM brownout recovery sheds charge current, handles VBUS collapse, and recovers" {
+    var m = mock.MockI2c{};
+    const dev = m.addDevice(default_addr);
+    var ce = mock.MockGpio{ .level = .low };
+    const drv = Bq25798.init(m.interface(), default_addr, ce.interface());
+
+    var ctrl = BrownoutController.init(550, 1000);
+    ctrl.recovery_healthy_ticks = 2;
+    dev.setReg16Be(reg.vbus_adc, 5000);
+
+    dev.setReg8(reg.charger_status_0, (1 << 7) | (1 << 0));
+    try std.testing.expectEqual(BrownoutAction.shed_charge_current, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(@as(u16, 300), ctrl.active_charge_ma);
+    try std.testing.expectEqual(BrownoutAction.shed_charge_current, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(@as(u16, 50), ctrl.active_charge_ma);
+    try std.testing.expectEqual(BrownoutAction.shed_input_current, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(@as(u16, 800), ctrl.active_input_ma);
+
+    dev.setReg8(reg.charger_status_0, (1 << 6) | (1 << 0));
+    dev.setReg16Be(reg.vbus_adc, 4100);
+    try std.testing.expectEqual(BrownoutAction.suspended_charge_for_collapse, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(bus.GpioLevel.high, ce.level);
+
+    dev.setReg8(reg.charger_status_0, (1 << 3) | (1 << 0));
+    dev.setReg16Be(reg.vbus_adc, 5050);
+    try std.testing.expectEqual(BrownoutAction.nominal, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(BrownoutAction.recovered_step_up, try drv.serviceBrownoutRecovery(&ctrl));
+    try std.testing.expectEqual(bus.GpioLevel.low, ce.level);
+    try std.testing.expect(!ctrl.charge_shed_suspended);
 }
