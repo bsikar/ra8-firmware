@@ -110,6 +110,7 @@ comptime {
     _ = @import("tcpip_host.zig");
     _ = @import("zig_main.zig");
     _ = graph.device;
+    _ = graph.archives;
     _ = graph.host_tests.shard;
     _ = graph.host_tests.affected;
     _ = graph.cross_image.lld_toolchain;

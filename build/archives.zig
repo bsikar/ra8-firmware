@@ -79,12 +79,17 @@ pub fn needsMathLib(libraries: []const []const u8) bool {
         if (std.mem.eql(u8, lib, "fw_audio") or
             std.mem.eql(u8, lib, "fw_camera") or
             std.mem.eql(u8, lib, "fw_gfx") or
+            std.mem.eql(u8, lib, "fw_npu") or
             std.mem.eql(u8, lib, "fw_ttf"))
         {
             return true;
         }
     }
     return false;
+}
+
+pub fn needsVfsCompress(libraries: []const []const u8) bool {
+    return hasLib(libraries, "fw_compress") and hasLib(libraries, "ra8_io");
 }
 
 fn hasLib(libraries: []const []const u8, name: []const u8) bool {
@@ -121,6 +126,9 @@ pub fn appendLibraryArchives(
     skip_a: []const u8,
     skip_b: []const u8,
 ) void {
+    if (needsVfsCompress(libraries)) {
+        addUnique(b, out, seen, target, optimize, .{ .dep = "ra8_io", .artifact = "vfs_compress" });
+    }
     for (zig_libraries) |named| {
         seen.put(b.fmt("{s}|{s}", .{ named, named }), {}) catch @panic("OOM");
     }
@@ -161,4 +169,20 @@ pub fn appendLibraryArchives(
         addUnique(b, out, seen, target, optimize, .{ .dep = "fw_imgdec", .artifact = "fw_imgdec" });
         addUnique(b, out, seen, target, optimize, .{ .dep = "fw_mem", .artifact = "fw_mem" });
     }
+}
+
+test "needsVfsCompress requires both fw_compress and ra8_io" {
+    try std.testing.expect(needsVfsCompress(&.{ "ra8_io", "fw_compress", "miniz" }));
+    try std.testing.expect(!needsVfsCompress(&.{"ra8_io"}));
+    try std.testing.expect(!needsVfsCompress(&.{"fw_compress"}));
+    try std.testing.expect(!needsVfsCompress(&.{}));
+}
+
+test "needsMathLib covers audio, camera, gfx, npu, and ttf" {
+    try std.testing.expect(needsMathLib(&.{"fw_npu"}));
+    try std.testing.expect(needsMathLib(&.{"fw_audio"}));
+    try std.testing.expect(needsMathLib(&.{"fw_camera"}));
+    try std.testing.expect(needsMathLib(&.{"fw_gfx"}));
+    try std.testing.expect(needsMathLib(&.{"fw_ttf"}));
+    try std.testing.expect(!needsMathLib(&.{ "ra8_io", "fw_compress" }));
 }
