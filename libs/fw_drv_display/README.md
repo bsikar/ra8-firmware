@@ -22,6 +22,8 @@ libc/newlib calls, and zero runtime floating-point (`libm`) dependencies.
 | `src/waveform_sched.zig` | Anti-Ghosting Scheduler | Pure Zig (`17×23` tiles) | Partial-update coalescing, per-tile ghosting & dark-to-light `GC16` escalation, post-panning settle pass, and temperature-scaled refresh timing hints |
 | `src/blit.zig` | Packed 4-bpp Blitter | Pure Zig (zero heap) | 0/90/180/270 deg tile/surface rotation, masked 1-bpp glyph & color-keyed 4-bpp blit, aligned fills, integer rounded rects/borders, clip & dirty union |
 | `src/pipeline.zig` | Unified `DisplayPipeline` | Pure Zig (zero heap) | End-to-end `blit -> lut -> dither -> waveform_sched -> TPS651851` HV-ready gate + quiet-idle HV auto-power-down + `TPS61165` warm/cool soft ramp |
+| `src/diff_engine.zig` | Dirty-Tile Diff Engine | Pure Zig (64-bit fast scan) | Word-at-a-time 4-bpp frame diffing (`Surface` or streaming `FrameSource`), dark-to-light & mid-gray detection, coalesced tile runs feeding `WaveformScheduler` |
+| `src/diagnostics.zig` | Display Diagnostics | Pure Zig (zero heap) | Hardware-safe `TPS651851` VCOM flicker sweep, live `GhostingTelemetry` snapshot, and 64-byte `'EWRC'` CRC-32 persistent refresh wear counters |
 
 ## Bus Traits & Mock Infrastructure
 

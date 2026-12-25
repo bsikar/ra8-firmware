@@ -22,6 +22,8 @@ pub const dither = @import("dither.zig");
 pub const waveform_sched = @import("waveform_sched.zig");
 pub const blit = @import("blit.zig");
 pub const pipeline = @import("pipeline.zig");
+pub const diff_engine = @import("diff_engine.zig");
+pub const diagnostics = @import("diagnostics.zig");
 
 test {
     std.testing.refAllDecls(@This());

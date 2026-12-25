@@ -15,7 +15,9 @@
     "src/dither.zig",
     "src/waveform_sched.zig",
     "src/blit.zig",
-    "src/pipeline.zig"
+    "src/pipeline.zig",
+    "src/diff_engine.zig",
+    "src/diagnostics.zig"
   ],
-  "minimum_tests": 34
+  "minimum_tests": 40
 }
