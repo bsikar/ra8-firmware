@@ -237,3 +237,16 @@ test "MPU validation rejects W^X, unaligned, and overlapping regions" {
     };
     try std.testing.expectError(MpuError.OverlappingRegions, validateTable(&overlap_tbl));
 }
+
+test "inline mpu overlaps handles adjacent, nested, and high-address boundaries" {
+    const a = Region{ .base = 0x2000_0000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
+    const adj = Region{ .base = 0x2000_1000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
+    const nested = Region{ .base = 0x2000_0400, .size = 0x200, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .normal_wb };
+    const hi_a = Region{ .base = 0xFFFF_F000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .device_ngnrne };
+    const hi_b = Region{ .base = 0xFFFF_E000, .size = 0x1000, .ap = .priv_rw_unpriv_none, .executable = false, .attr = .device_ngnrne };
+    try std.testing.expect(!overlaps(a, adj));
+    try std.testing.expect(!overlaps(adj, a));
+    try std.testing.expect(overlaps(a, nested));
+    try std.testing.expect(overlaps(nested, a));
+    try std.testing.expect(!overlaps(hi_a, hi_b));
+}

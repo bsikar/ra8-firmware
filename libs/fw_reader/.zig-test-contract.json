@@ -1,0 +1,20 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/root.zig"
+  ],
+  "covered_sources": [
+    "src/adapters.zig",
+    "src/bench.zig",
+    "src/dict_builder.zig",
+    "src/dict_builtin.zig",
+    "src/dict_trie.zig",
+    "src/facade.zig",
+    "src/format.zig",
+    "src/prerender_queue.zig",
+    "src/root.zig",
+    "src/tile_cache.zig",
+    "tests/root.zig"
+  ],
+  "minimum_tests": 30
+}

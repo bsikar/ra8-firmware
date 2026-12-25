@@ -657,3 +657,15 @@ test "a full calibration survives a storage round-trip" {
         try std.testing.expect(@abs(mapped.y - targets[i].y) <= 5);
     }
 }
+
+test "inline touch_cal det3 and solve3 handle diagonal and singular matrices" {
+    const diag = [9]f32{ 2, 0, 0, 0, 4, 0, 0, 0, 5 };
+    try std.testing.expectApproxEqAbs(@as(f32, 40.0), det3(diag), 1e-4);
+    const sol = solve3(diag, .{ 6, 12, 25 }).?;
+    try std.testing.expectApproxEqAbs(@as(f32, 3.0), sol[0], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 3.0), sol[1], 1e-4);
+    try std.testing.expectApproxEqAbs(@as(f32, 5.0), sol[2], 1e-4);
+
+    const singular = [9]f32{ 1, 2, 3, 2, 4, 6, 3, 6, 9 };
+    try std.testing.expect(solve3(singular, .{ 1, 2, 3 }) == null);
+}

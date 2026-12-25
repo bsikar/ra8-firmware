@@ -886,3 +886,17 @@ test "journaled annotations store persists CRUD, compacts, and recovers from tor
     try std.testing.expectEqualStrings("Section 2.3", recovered.getBookmark(bmid).?.labelSlice());
     try std.testing.expectEqual(@as(u16, 500), recovered.getProgress(7).?.percent_x100);
 }
+
+test "inline annotations computeRegionSize and isAllErased boundaries" {
+    try std.testing.expect(isAllErased(&[_]u8{}));
+    try std.testing.expect(isAllErased(&[_]u8{ 0xFF, 0xFF, 0xFF }));
+    try std.testing.expect(!isAllErased(&[_]u8{ 0xFF, 0xFE, 0xFF }));
+
+    var tiny_buf: [256]u8 = @splat(0xFF);
+    var tiny = storage_mod.SliceStorage.initErased(&tiny_buf, 64);
+    try std.testing.expect(computeRegionSize(tiny.storage()) == null);
+
+    var ok_buf: [4096]u8 = @splat(0xFF);
+    var ok_mem = storage_mod.SliceStorage.initErased(&ok_buf, 512);
+    try std.testing.expectEqual(@as(?u64, 2048), computeRegionSize(ok_mem.storage()));
+}

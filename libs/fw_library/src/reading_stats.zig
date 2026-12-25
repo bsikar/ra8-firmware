@@ -528,3 +528,13 @@ test "reading stats computes EWMA pages/min, time-to-finish, daily log, and stre
     try std.testing.expectEqual(@as(u64, 15), loaded.total_pages_read);
     try std.testing.expectEqual(@as(u32, 2), loaded.currentStreakDays(20_001, 60));
 }
+
+test "inline reading_stats updateEwma and computeSlotSize boundaries" {
+    try std.testing.expectEqual(@as(u32, 180), updateEwma(0, 180));
+    try std.testing.expectEqual(@as(u32, 190), updateEwma(200, 160));
+    try std.testing.expectEqual(@as(u32, 200), updateEwma(200, 200));
+
+    var tiny_buf: [128]u8 = @splat(0xFF);
+    var tiny = storage_mod.SliceStorage.initErased(&tiny_buf, 64);
+    try std.testing.expect(computeSlotSize(tiny.storage()) == null);
+}

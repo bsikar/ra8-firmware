@@ -508,3 +508,11 @@ test "Dictionary rejects invalid magic and truncated image" {
     @memcpy(bad[0..4], "NOPE");
     try std.testing.expectError(error.InvalidMagic, Dictionary.open(&bad));
 }
+
+test "inline dict_trie trimTapPunctuation strips ASCII and CJK delimiters" {
+    try std.testing.expect(isAsciiPunctOrSpace('('));
+    try std.testing.expect(!isAsciiPunctOrSpace('A'));
+    try std.testing.expectEqualStrings("book", trimTapPunctuation("  (\"book!\")  "));
+    try std.testing.expectEqualStrings("word", trimTapPunctuation("\xe3\x80\x8cword\xe3\x80\x8d"));
+    try std.testing.expectEqualStrings("", trimTapPunctuation("...  "));
+}

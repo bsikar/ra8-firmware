@@ -895,3 +895,26 @@ test "search index builds, flushes, verifies CRC, and reads delta-varint posting
     var pr2 = reopened.openPostingReader(seg, hdr, cjk_term);
     try std.testing.expectEqual(@as(?u32, 2), try pr2.next());
 }
+
+test "inline search_index alignUp8, postingLess, and heapsortPostings invariants" {
+    try std.testing.expectEqual(@as(u64, 0), alignUp8(0));
+    try std.testing.expectEqual(@as(u64, 8), alignUp8(1));
+    try std.testing.expectEqual(@as(u64, 8), alignUp8(8));
+    try std.testing.expectEqual(@as(u64, 16), alignUp8(9));
+
+    var postings = [_]PostingPair{
+        .{ .token_key = 30, .doc_id = 2 },
+        .{ .token_key = 10, .doc_id = 5 },
+        .{ .token_key = 10, .doc_id = 1 },
+        .{ .token_key = 20, .doc_id = 3 },
+        .{ .token_key = 10, .doc_id = 1 },
+    };
+    heapsortPostings(&postings);
+    try std.testing.expect(postingLess(postings[0], postings[2]));
+    for (1..postings.len) |i| {
+        try std.testing.expect(!postingLess(postings[i], postings[i - 1]));
+    }
+    try std.testing.expectEqual(@as(u64, 10), postings[0].token_key);
+    try std.testing.expectEqual(@as(u32, 1), postings[0].doc_id);
+    try std.testing.expectEqual(@as(u64, 30), postings[4].token_key);
+}

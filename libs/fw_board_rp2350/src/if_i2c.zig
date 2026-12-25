@@ -59,7 +59,7 @@ pub const SclTiming = struct {
 
 /// Compute DW_apb_i2c SCL high/low counts for Standard (100 kHz), Fast (400 kHz),
 /// or Fast-Mode Plus (1 MHz).
-pub fn computeSclTiming(peri_clk_hz: u32, speed: u8) ?SclTiming {
+fn computeSclTiming(peri_clk_hz: u32, speed: u8) ?SclTiming {
     if (peri_clk_hz == 0) return null;
     const bus_hz: u32 = switch (speed) {
         i2c.Speed.std => 100_000,

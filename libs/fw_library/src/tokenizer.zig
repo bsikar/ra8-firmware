@@ -32,7 +32,7 @@ pub fn packTrigram(c0: u21, c1: u21, c2: u21) u64 {
     return (@as(u64, c0) << 42) | (@as(u64, c1) << 21) | @as(u64, c2);
 }
 
-pub fn packPrefix2(c0: u21, c1: u21) u64 {
+fn packPrefix2(c0: u21, c1: u21) u64 {
     return (@as(u64, 1) << 63) | (@as(u64, 0) << 42) | (@as(u64, c0) << 21) | @as(u64, c1);
 }
 
@@ -40,11 +40,11 @@ pub fn packCjkBigram(c0: u21, c1: u21) u64 {
     return (@as(u64, 1) << 63) | (@as(u64, 1) << 42) | (@as(u64, c0) << 21) | @as(u64, c1);
 }
 
-pub fn packCjkUnigram(c0: u21) u64 {
+fn packCjkUnigram(c0: u21) u64 {
     return (@as(u64, 1) << 63) | (@as(u64, 2) << 42) | @as(u64, c0);
 }
 
-pub fn packShortWord1(c0: u21) u64 {
+fn packShortWord1(c0: u21) u64 {
     return (@as(u64, 1) << 63) | (@as(u64, 3) << 42) | @as(u64, c0);
 }
 
@@ -585,4 +585,17 @@ test "extractSnippet preserves valid UTF-8 boundaries around CJK match" {
         "電子書籍",
         buf[sn.match_start .. sn.match_start + sn.match_len],
     );
+}
+
+test "inline tokenizer packed key namespaces are disjoint and matchAt folds separators" {
+    const p2 = packPrefix2('a', 'b');
+    const s1 = packShortWord1('a');
+    const cjk = packCjkUnigram(0x4E2D);
+    try std.testing.expect(p2 != s1);
+    try std.testing.expect(s1 != cjk);
+    try std.testing.expect(p2 != cjk);
+
+    const needle = [_]u21{ 'h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd' };
+    try std.testing.expect(matchAt("Hello,\t  WORLD!", 0, &needle) != null);
+    try std.testing.expect(matchAt("HelloWorld", 0, &needle) == null);
 }

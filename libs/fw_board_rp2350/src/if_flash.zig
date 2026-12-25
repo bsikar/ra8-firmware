@@ -225,3 +225,24 @@ test "RP2350 Flash adapter enforces NOR erase-before-write and blockdev caps" {
     try std.testing.expectEqual(@as(u32, 1), flash.erase_ops);
     try std.testing.expectEqual(@as(u32, 1), flash.sync_ops);
 }
+
+test "inline flash iface callbacks reject null pointers and sync cleanly" {
+    var backing: [4096]u8 = undefined;
+    var dev = try FlashDevice.initMemory(&backing);
+    var buf: [512]u8 = @splat(0);
+    var caps_out: blockdev.Caps = undefined;
+
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceRead(null, 0, 1, &buf));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceRead(&dev, 0, 1, null));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceWrite(null, 0, 1, &buf));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceWrite(&dev, 0, 1, null));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceErase(null, 0, 8));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceGetCaps(null, &caps_out));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceGetCaps(&dev, null));
+    try std.testing.expectEqual(blockdev.err_null_ptr, ifaceSync(null));
+
+    try std.testing.expectEqual(blockdev.err_ok, ifaceGetCaps(&dev, &caps_out));
+    try std.testing.expectEqual(@as(u32, 8), caps_out.block_count);
+    try std.testing.expectEqual(blockdev.err_ok, ifaceSync(&dev));
+    try std.testing.expectEqual(@as(usize, 1), dev.sync_ops);
+}

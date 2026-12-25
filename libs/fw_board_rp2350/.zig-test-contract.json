@@ -1,0 +1,18 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/context_switch.zig",
+    "src/demo_main.zig",
+    "src/if_flash.zig",
+    "src/if_gpio.zig",
+    "src/if_i2c.zig",
+    "src/if_spi.zig",
+    "src/if_uart.zig",
+    "src/mpu.zig",
+    "src/root.zig",
+    "src/startup.zig"
+  ],
+  "minimum_tests": 21
+}

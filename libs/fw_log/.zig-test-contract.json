@@ -10,5 +10,5 @@
     "src/root.zig",
     "tests/integration_test.zig"
   ],
-  "minimum_tests": 10
+  "minimum_tests": 14
 }

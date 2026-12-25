@@ -129,7 +129,7 @@ pub const BenchmarkSuiteReport = struct {
 };
 
 /// Monotonic wall-clock nanoseconds on Linux host; `0` on freestanding targets.
-pub fn nowNs() u64 {
+fn nowNs() u64 {
     if (builtin.os.tag == .linux) {
         var ts: std.os.linux.timespec = .{ .sec = 0, .nsec = 0 };
         _ = std.os.linux.clock_gettime(.MONOTONIC, &ts);
@@ -410,4 +410,18 @@ test "StaticMemoryAudit fits EK-RA8D2 SRAM budget and dwtCyclesToNs scales accur
     try std.testing.expectEqual(@as(usize, 64), audit.shared_header_bytes);
     try std.testing.expectEqual(@as(u64, 1_000_000), dwtCyclesToNs(1_000_000_000, 1_000_000_000) / 1000);
     try std.testing.expectEqual(@as(u64, 4_000), dwtCyclesToNs(1_000, 250_000_000));
+}
+
+test "inline bench finalizeTiming handles zero ops, zero elapsed, and RAM ceiling" {
+    var r = WorkloadResult{ .name = "t", .ram_ceiling_bytes = 1024, .peak_ram_bytes = 512 };
+    finalizeTiming(&r, 100, 100, 0);
+    try std.testing.expectEqual(@as(u64, 0), r.ns_per_op);
+    try std.testing.expectEqual(@as(u64, 0), r.ops_per_s);
+    try std.testing.expect(r.ceiling_respected);
+
+    r.peak_ram_bytes = 2048;
+    finalizeTiming(&r, 1_000, 2_001_000, 1_000);
+    try std.testing.expectEqual(@as(u64, 2_000), r.ns_per_op);
+    try std.testing.expectEqual(@as(u64, 500_000), r.ops_per_s);
+    try std.testing.expect(!r.ceiling_respected);
 }

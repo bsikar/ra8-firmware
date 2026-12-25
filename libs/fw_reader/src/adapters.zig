@@ -53,7 +53,7 @@ pub const AdapterConfig = struct {
 
 /// Render deterministic, format-flavored grayscale tile pixels without heap
 /// allocation, supporting `gray8`, `gray4`, and `mono1` packing.
-pub fn renderSyntheticTile(
+fn renderSyntheticTile(
     doc_format: DocumentFormat,
     seed: u32,
     req: TileRequest,
@@ -684,4 +684,21 @@ test "UnifiedAdapterPool dispatches all 6 formats via FormatRegistry" {
     try session.openFromRegistry(6, &reg, rabook_blob, "kokoro.rabook");
     try std.testing.expectEqual(DocumentFormat.rabook, session.meta.format);
     try std.testing.expectEqual(ReadingDirection.vertical_rl, session.meta.reading_direction);
+}
+
+test "inline adapters fillGray4 and fillMono1 pack odd widths deterministically" {
+    const req = TileRequest{ .page_index = 0, .tile_x = 0, .tile_y = 0, .tile_w = 5, .tile_h = 4, .pixel_format = .gray4 };
+    var g4: [12]u8 = @splat(0);
+    fillGray4(req, 7, &g4);
+    // Odd width (5 px -> 3 bytes/row): trailing low nibble of each row is padded with 0x0F.
+    for (0..4) |row| {
+        try std.testing.expectEqual(@as(u8, 0x0F), g4[row * 3 + 2] & 0x0F);
+    }
+
+    var m1: [4]u8 = @splat(0xAA);
+    fillMono1(req, 7, &m1);
+    // Bits outside width 5 (low 3 bits) must remain clear after @memset(dst, 0).
+    for (m1) |byte| {
+        try std.testing.expectEqual(@as(u8, 0), byte & 0x07);
+    }
 }

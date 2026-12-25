@@ -532,3 +532,11 @@ test "TileCache LRU eviction, pinning, and runtime RAM ceiling enforcement" {
     try std.testing.expectEqual(@as(usize, 2), cache.invalidateDocument(1));
     try std.testing.expectEqual(@as(usize, 0), cache.stats.used_bytes);
 }
+
+test "inline tile_cache nextPow2 handles floor, exact powers, and non-powers" {
+    try std.testing.expectEqual(@as(usize, 4), nextPow2(0));
+    try std.testing.expectEqual(@as(usize, 4), nextPow2(4));
+    try std.testing.expectEqual(@as(usize, 8), nextPow2(5));
+    try std.testing.expectEqual(@as(usize, 64), nextPow2(64));
+    try std.testing.expectEqual(@as(usize, 128), nextPow2(65));
+}

@@ -558,3 +558,11 @@ test "audio time formatter and tab cycling behave deterministically" {
     try std.testing.expectEqual(AudioTab.queue, AudioTab.now_playing.next());
     try std.testing.expectEqual(AudioTab.eq, AudioTab.now_playing.prev());
 }
+
+test "inline screen_audio formatMmSs handles zero, minute rollover, and long durations" {
+    var buf: [8]u8 = undefined;
+    try std.testing.expectEqualStrings("00:00", formatMmSs(&buf, 0));
+    try std.testing.expectEqualStrings("00:59", formatMmSs(&buf, 59));
+    try std.testing.expectEqualStrings("01:00", formatMmSs(&buf, 60));
+    try std.testing.expectEqualStrings("60:05", formatMmSs(&buf, 3605));
+}

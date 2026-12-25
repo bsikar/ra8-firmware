@@ -433,3 +433,14 @@ test "unavailable services return deterministic error instead of crashing" {
     try std.testing.expect(std.mem.indexOf(u8, cap.slice(), "service unavailable") != null);
     try std.testing.expectEqual(exit_unknown, dispatch(&.{"nosuch"}, &empty_svc, &out));
 }
+
+test "inline diag taskOutranks breaks ties by cpu_permille, cpu_ticks, then id" {
+    const high_cpu = services.TaskInfo{ .id = 5, .cpu_ticks = 10, .cpu_permille = 500 };
+    const low_cpu = services.TaskInfo{ .id = 1, .cpu_ticks = 999, .cpu_permille = 200 };
+    const tie_ticks_hi = services.TaskInfo{ .id = 4, .cpu_ticks = 50, .cpu_permille = 500 };
+    const tie_id_lo = services.TaskInfo{ .id = 2, .cpu_ticks = 10, .cpu_permille = 500 };
+    try std.testing.expect(taskOutranks(&high_cpu, &low_cpu));
+    try std.testing.expect(!taskOutranks(&low_cpu, &high_cpu));
+    try std.testing.expect(taskOutranks(&tie_ticks_hi, &high_cpu));
+    try std.testing.expect(taskOutranks(&tie_id_lo, &high_cpu));
+}

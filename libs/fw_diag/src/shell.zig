@@ -293,3 +293,13 @@ test "interactive line editing handles backspace, ctrl-c, crlf, and history" {
     try std.testing.expectEqual(@as(usize, 1), count3);
     try std.testing.expect(std.mem.indexOf(u8, cap.slice(), "Commands:") != null);
 }
+
+test "inline diag tokenizeLine handles empty input, tabs, and arg limit overflow" {
+    var args: [2][]const u8 = undefined;
+    var scratch: [32]u8 = undefined;
+    try std.testing.expectEqual(@as(usize, 0), try tokenizeLine("   \t  ", &args, &scratch));
+    try std.testing.expectEqual(@as(usize, 2), try tokenizeLine("ps\t-a", &args, &scratch));
+    try std.testing.expectEqualStrings("ps", args[0]);
+    try std.testing.expectEqualStrings("-a", args[1]);
+    try std.testing.expectError(error.TooManyArgs, tokenizeLine("one two three", &args, &scratch));
+}

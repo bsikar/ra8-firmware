@@ -489,3 +489,23 @@ test "panic flash flush round-trip and CRC corruption detection" {
     flash.buf[64 + flush_header_bytes + 5] ^= 0x01;
     try std.testing.expectError(error.ChecksumMismatch, parseFlushed(flash.buf[64 .. 64 + res.bytes_written], &decoded));
 }
+
+test "inline ring_log wraparound keeps newest records and tracks drops" {
+    var logger = RingLog(4).init(.info);
+    for (0..6) |i| {
+        const msg = switch (i) {
+            0 => "m0",
+            1 => "m1",
+            2 => "m2",
+            3 => "m3",
+            4 => "m4",
+            else => "m5",
+        };
+        _ = logger.log(@as(u64, i) * 1000, .info, .sched, 1, msg);
+    }
+    var out: [4]Entry = undefined;
+    const count = logger.copyRange(0, &out);
+    try std.testing.expectEqual(@as(usize, 4), count);
+    try std.testing.expectEqualStrings("m2", out[0].message());
+    try std.testing.expectEqualStrings("m5", out[3].message());
+}

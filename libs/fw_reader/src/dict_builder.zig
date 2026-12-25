@@ -339,3 +339,10 @@ test "TrieBuilder compiles EN and JA dictionaries with CRC integrity and tap loo
     try std.testing.expectEqualStrings("よむ", def.reading);
     try std.testing.expect(ja_dict.lookupTap("美しく", &def));
 }
+
+test "inline dict_builder commonPrefixLen handles empty, partial, and identical slices" {
+    try std.testing.expectEqual(@as(usize, 0), commonPrefixLen("", "abc"));
+    try std.testing.expectEqual(@as(usize, 0), commonPrefixLen("xyz", "abc"));
+    try std.testing.expectEqual(@as(usize, 4), commonPrefixLen("read", "reader"));
+    try std.testing.expectEqual(@as(usize, 6), commonPrefixLen("reader", "reader"));
+}

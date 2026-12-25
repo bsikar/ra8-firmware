@@ -60,7 +60,7 @@ pub const BaudDivisors = struct {
 
 /// Compute PL011 integer (`IBRD`) and 6-bit fractional (`FBRD`) divisors:
 /// `div = (8 * peri_clk_hz / baud) + 1`, `ibrd = div >> 7`, `fbrd = (div & 0x7F) >> 1`.
-pub fn computeBaudDivisors(peri_clk_hz: u32, baud: u32) ?BaudDivisors {
+fn computeBaudDivisors(peri_clk_hz: u32, baud: u32) ?BaudDivisors {
     if (peri_clk_hz == 0 or baud == 0) return null;
     const baud_div: u64 = (@as(u64, peri_clk_hz) * 8) / @as(u64, baud) + 1;
     const ibrd_full = baud_div >> 7;
@@ -72,7 +72,7 @@ pub fn computeBaudDivisors(peri_clk_hz: u32, baud: u32) ?BaudDivisors {
 }
 
 /// Encode `fw_if_api.uart.Config` into PL011 `UARTLCR_H`.
-pub fn encodeLcrH(cfg: uart.Config) ?u32 {
+fn encodeLcrH(cfg: uart.Config) ?u32 {
     var lcr: u32 = regs.lcr_fen;
     lcr |= switch (cfg.data_bits) {
         uart.DataBits.seven => regs.lcr_wlen_7,
@@ -294,4 +294,13 @@ test "RP2350 UART adapter binds to fw_if_api.uart and fw_if.stream" {
     try std.testing.expectEqual(core.ok, stream.dispatchWrite(&st, tag.ptr, 1, &written));
     try std.testing.expectEqual(@as(u32, 1), written);
     try std.testing.expectEqual(core.ok, stream.dispatchFlush(&st));
+}
+
+test "inline uart encodeLcrH encodes parity/stop bits and rejects invalid framing" {
+    const cfg_8n1 = uart.Config{ .baud = 115_200, .data_bits = uart.DataBits.eight, .parity = uart.Parity.none, .stop_bits = uart.StopBits.one };
+    const cfg_7e2 = uart.Config{ .baud = 115_200, .data_bits = uart.DataBits.seven, .parity = uart.Parity.even, .stop_bits = uart.StopBits.two };
+    const cfg_bad = uart.Config{ .baud = 115_200, .data_bits = 99, .parity = uart.Parity.none, .stop_bits = uart.StopBits.one };
+    try std.testing.expectEqual(regs.lcr_fen | regs.lcr_wlen_8, encodeLcrH(cfg_8n1).?);
+    try std.testing.expectEqual(regs.lcr_fen | regs.lcr_wlen_7 | regs.lcr_pen | regs.lcr_eps | regs.lcr_stp2, encodeLcrH(cfg_7e2).?);
+    try std.testing.expect(encodeLcrH(cfg_bad) == null);
 }

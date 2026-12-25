@@ -569,3 +569,17 @@ test "SliceStorage and FaultStorage simulate partial torn writes on power loss" 
     try std.testing.expectEqual(@as(u8, 'E' ^ 0x0F), backing[20]);
     try std.testing.expectEqual(@as(u8, 0xFF), backing[21]);
 }
+
+test "inline storage varint u64 boundary round-trip and overflow refusal" {
+    const vals = [_]u64{ 0, 1, 127, 128, 16_383, 16_384, std.math.maxInt(u64) };
+    var buf: [10]u8 = undefined;
+    for (vals) |v| {
+        const n = try encodeVarintU64(v, &buf);
+        const dec = try decodeVarintU64(buf[0..n]);
+        try std.testing.expectEqual(v, dec.value);
+        try std.testing.expectEqual(n, dec.len);
+    }
+    try std.testing.expectError(error.BufferTooSmall, encodeVarintU64(128, buf[0..1]));
+    const bad_overflow = [_]u8{ 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x02 };
+    try std.testing.expectError(error.Overflow, decodeVarintU64(&bad_overflow));
+}

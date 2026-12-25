@@ -54,7 +54,7 @@ pub const ClockDiv = struct {
 
 /// Compute PL022 even prescaler `CPSR` (2..254) and serial clock rate `SCR`
 /// (0..255) such that `peri_clk_hz / (cpsr * (1 + scr)) <= target_hz`.
-pub fn computeClockDiv(peri_clk_hz: u32, target_hz: u32) ?ClockDiv {
+fn computeClockDiv(peri_clk_hz: u32, target_hz: u32) ?ClockDiv {
     if (peri_clk_hz == 0 or target_hz == 0) return null;
     var prescale: u32 = 2;
     while (prescale <= 254) : (prescale += 2) {
@@ -68,7 +68,7 @@ pub fn computeClockDiv(peri_clk_hz: u32, target_hz: u32) ?ClockDiv {
     return .{ .cpsr = 254, .scr = 255 };
 }
 
-pub fn encodeCr0(mode: u8, scr: u8) ?u32 {
+fn encodeCr0(mode: u8, scr: u8) ?u32 {
     const mode_bits: u32 = switch (mode) {
         spi.Mode.mode_0 => 0,
         spi.Mode.mode_1 => regs.cr0_sph_bit,
@@ -218,4 +218,12 @@ test "RP2350 SPI adapter binds to fw_if_api.spi and BusOps" {
     var single: u8 = 0;
     try std.testing.expectEqual(core.ok, ops.xfer8.?(ops.ctx, 0x10, &single));
     try std.testing.expectEqual(@as(u8, 0x45), single);
+}
+
+test "inline spi encodeCr0 validates modes 0..3 and rejects invalid mode" {
+    const m0 = encodeCr0(spi.Mode.mode_0, 0).?;
+    const m3 = encodeCr0(spi.Mode.mode_3, 7).?;
+    try std.testing.expectEqual(regs.cr0_dss_8bit, m0);
+    try std.testing.expectEqual(regs.cr0_dss_8bit | regs.cr0_spo_bit | regs.cr0_sph_bit | (@as(u32, 7) << 8), m3);
+    try std.testing.expect(encodeCr0(99, 0) == null);
 }

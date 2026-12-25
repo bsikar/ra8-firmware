@@ -902,3 +902,10 @@ test "mock platform serves all traits deterministically with zero heap" {
     b.ota.?.verifyPackage();
     try std.testing.expectEqual(services.OtaState.ready_to_reboot, b.ota.?.status().state);
 }
+
+test "inline shell mock containsIgnoreCase handles empty, oversized, and mixed case" {
+    try std.testing.expect(!containsIgnoreCase("Dune", ""));
+    try std.testing.expect(!containsIgnoreCase("Dune", "Dune Messiah"));
+    try std.testing.expect(containsIgnoreCase("The Desert Wind", "DESERT"));
+    try std.testing.expect(!containsIgnoreCase("The Desert Wind", "ocean"));
+}

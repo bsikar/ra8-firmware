@@ -344,12 +344,12 @@ fn formatFlagList(value: u32, flags: anytype, buf: []u8) []const u8 {
     var pos: usize = 0;
     for (flags) |f| {
         if ((value & (@as(u32, 1) << f.bit)) == 0) continue;
-        if (pos > 0) {
-            if (pos + 1 >= buf.len) break;
+        const sep_len: usize = if (pos > 0) 1 else 0;
+        if (pos + sep_len + f.label.len > buf.len) break;
+        if (sep_len == 1) {
             buf[pos] = '|';
             pos += 1;
         }
-        if (pos + f.label.len > buf.len) break;
         @memcpy(buf[pos .. pos + f.label.len], f.label);
         pos += f.label.len;
     }
@@ -457,4 +457,19 @@ test "CFSR and HFSR flag formatting" {
     );
     try std.testing.expectEqualStrings("FORCED", formatHfsrFlags(1 << 30, &buf));
     try std.testing.expectEqualStrings("NONE", formatCfsrFlags(0, &buf));
+}
+
+test "inline crashdump formatFlagList handles zero flags, multi-flag, and small buffers" {
+    const FlagSpec = struct { bit: u5, label: []const u8 };
+    const specs = [_]FlagSpec{
+        .{ .bit = 0, .label = "A" },
+        .{ .bit = 2, .label = "BC" },
+        .{ .bit = 4, .label = "DEF" },
+    };
+    var buf: [16]u8 = undefined;
+    try std.testing.expectEqualStrings("NONE", formatFlagList(0, specs, &buf));
+    try std.testing.expectEqualStrings("A|DEF", formatFlagList((1 << 0) | (1 << 4), specs, &buf));
+    var tiny: [3]u8 = undefined;
+    try std.testing.expectEqualStrings("NON", formatFlagList(0, specs, &tiny));
+    try std.testing.expectEqualStrings("A", formatFlagList((1 << 0) | (1 << 2) | (1 << 4), specs, &tiny));
 }

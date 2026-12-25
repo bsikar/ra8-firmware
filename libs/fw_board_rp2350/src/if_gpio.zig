@@ -48,7 +48,7 @@ pub const regs = struct {
 };
 
 /// Compute the RP2350 `PADS_BANK0` register word for a neutral `gpio.PinCfg`.
-pub fn encodePadConfig(cfg: gpio.PinCfg) u32 {
+fn encodePadConfig(cfg: gpio.PinCfg) u32 {
     var val: u32 = regs.pad_ie | regs.pad_drive_4ma;
     if (cfg.pull == gpio.Pull.up) {
         val |= regs.pad_pue;
@@ -195,4 +195,13 @@ test "RP2350 GPIO adapter binds to fw_if_api.gpio and enforces pin state" {
     );
     try std.testing.expect((ctrl.shadow_pad_cfg[2] & regs.pad_pue) != 0);
     try std.testing.expectEqual(core.err_invalid_state, gpio.write(&handle, 2, true));
+}
+
+test "inline gpio encodePadConfig encodes pull-up, pull-down, and floating pads" {
+    const none_word = encodePadConfig(.{ .direction = gpio.Direction.input, .pull = gpio.Pull.none });
+    const up_word = encodePadConfig(.{ .direction = gpio.Direction.input, .pull = gpio.Pull.up });
+    const down_word = encodePadConfig(.{ .direction = gpio.Direction.input, .pull = gpio.Pull.down });
+    try std.testing.expectEqual(regs.pad_ie | regs.pad_drive_4ma, none_word);
+    try std.testing.expectEqual(none_word | regs.pad_pue, up_word);
+    try std.testing.expectEqual(none_word | regs.pad_pde, down_word);
 }

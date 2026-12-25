@@ -247,3 +247,14 @@ test "crc32 matches standard IEEE 802.3 check vector" {
     const split = crc32Update(crc32("1234"), "56789");
     try std.testing.expectEqual(@as(u32, 0xCBF43926), split);
 }
+
+test "inline format isDjvuHeader and classifyZipContainer edge cases" {
+    try std.testing.expect(!isDjvuHeader("AT&T"));
+    try std.testing.expect(isDjvuHeader("AT&TFORM1234DJVU"));
+    try std.testing.expect(isDjvuHeader("AT&TFORM1234PM44"));
+    try std.testing.expect(!isDjvuHeader("AT&TFORM1234XXXX"));
+
+    try std.testing.expectEqual(DocumentFormat.epub, classifyZipContainer("PK\x03\x04mimetypeapplication/epub+zip", "a.bin"));
+    try std.testing.expectEqual(DocumentFormat.epub, classifyZipContainer("PK\x03\x04header", "novel.EPUB"));
+    try std.testing.expectEqual(DocumentFormat.cbz, classifyZipContainer("PK\x03\x04header", "unknown.dat"));
+}
