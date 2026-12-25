@@ -3,9 +3,11 @@
 //!
 //! Public umbrella for `fw_os_audio`: always-running Cortex-M33 (`cpu1`)
 //! audiophile Audio Daemon, versioned zero-allocation `fw_rpc` protocol,
-//! real `fw_audio` DSP pipeline backend, WAV/DSD/DoP streaming decoders,
-//! ID3v2/FLAC/CUE metadata parsers, TLV320ADC5120 WAV recorder, hardware-sink
-//! adapter, lock-free mini-player snapshot channel, and `fw_os` `AudioClient`.
+//! real `fw_audio` DSP pipeline backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus
+//! streaming decoders, ID3v2/FLAC/CUE metadata parsers, TLV320ADC5120 WAV
+//! recorder, dual-oscillator clock bank switcher, DC-offset/underrun watchdog,
+//! hardware-sink adapter, lock-free mini-player snapshot channel, and `fw_os`
+//! `AudioClient`.
 
 const std = @import("std");
 
@@ -20,6 +22,9 @@ pub const hw_adapter = @import("hw_adapter.zig");
 pub const decoder = @import("decoder.zig");
 pub const metadata = @import("metadata.zig");
 pub const recorder = @import("recorder.zig");
+pub const clock_bank = @import("clock_bank.zig");
+pub const codec_bridge = @import("codec_bridge.zig");
+pub const dc_watchdog = @import("dc_watchdog.zig");
 
 // Top-level ergonomic re-exports.
 pub const protocol_version = protocol.protocol_version;
@@ -94,6 +99,24 @@ pub const CaptureRing = recorder.CaptureRing;
 pub const MeterSnapshot = recorder.MeterSnapshot;
 pub const AudioRecorder = recorder.AudioRecorder;
 
+pub const ClockFamily = clock_bank.ClockFamily;
+pub const ClockHardware = clock_bank.ClockHardware;
+pub const ClockPolicy = clock_bank.ClockPolicy;
+pub const ClockSwitchPhase = clock_bank.ClockSwitchPhase;
+pub const ClockBankController = clock_bank.ClockBankController;
+
+pub const FlacBridge = codec_bridge.FlacBridge;
+pub const Mp3Bridge = codec_bridge.Mp3Bridge;
+pub const AacBridge = codec_bridge.AacBridge;
+pub const OpusBridge = codec_bridge.OpusBridge;
+
+pub const EmergencyRelayHook = dc_watchdog.EmergencyRelayHook;
+pub const WatchdogConfig = dc_watchdog.WatchdogConfig;
+pub const WatchdogState = dc_watchdog.WatchdogState;
+pub const RecoveryDecision = dc_watchdog.RecoveryDecision;
+pub const WatchdogTelemetry = dc_watchdog.WatchdogTelemetry;
+pub const DcAndUnderrunWatchdog = dc_watchdog.DcAndUnderrunWatchdog;
+
 test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(protocol);
@@ -107,4 +130,7 @@ test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(decoder);
     std.testing.refAllDecls(metadata);
     std.testing.refAllDecls(recorder);
+    std.testing.refAllDecls(clock_bank);
+    std.testing.refAllDecls(codec_bridge);
+    std.testing.refAllDecls(dc_watchdog);
 }

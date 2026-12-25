@@ -3,9 +3,10 @@
 //!
 //! Build graph for `fw_os_audio`: pure-Zig Cortex-M33 (`cpu1`) always-running
 //! audiophile Audio Daemon, typed `fw_rpc` wire protocol, real `fw_audio` DSP
-//! pipeline backend, WAV/DSD/DoP decoders, ID3v2/FLAC/CUE metadata parsers,
-//! TLV320ADC5120 WAV recorder, hardware-sink adapter, lock-free mini-player
-//! snapshot channel, and `fw_os` `AudioClient` wrapper.
+//! pipeline backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus decoders, ID3v2/FLAC/CUE
+//! metadata parsers, TLV320ADC5120 WAV recorder, dual-oscillator clock bank
+//! switcher, DC-offset/underrun watchdog, hardware-sink adapter, lock-free
+//! mini-player snapshot channel, and `fw_os` `AudioClient` wrapper.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");
@@ -18,13 +19,26 @@ pub fn build(b: *std.Build) void {
     const fw_audio_dsp_mod = b.createModule(.{
         .root_source_file = fw_audio_dep.path("src/dsp/root.zig"),
     });
+    const fw_audio_lossless_mod = b.createModule(.{
+        .root_source_file = fw_audio_dep.path("src/lossless/root.zig"),
+    });
+    const fw_audio_lossy_mod = b.createModule(.{
+        .root_source_file = fw_audio_dep.path("src/lossy/root.zig"),
+    });
+    const fw_audio_lossy_vectors_mod = b.createModule(.{
+        .root_source_file = fw_audio_dep.path("tests/lossy/real_vectors.zig"),
+    });
+
+    const core_imports = [_]std.Build.Module.Import{
+        .{ .name = "fw_rpc", .module = fw_rpc_mod },
+        .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
+        .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
+        .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
+    };
 
     const module = b.addModule("fw_os_audio", .{
         .root_source_file = b.path("src/root.zig"),
-        .imports = &.{
-            .{ .name = "fw_rpc", .module = fw_rpc_mod },
-            .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
-        },
+        .imports = &core_imports,
     });
 
     if (b.dep_prefix.len != 0) return;
@@ -40,10 +54,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = target,
         .optimize = optimize,
-        .imports = &.{
-            .{ .name = "fw_rpc", .module = fw_rpc_mod },
-            .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
-        },
+        .imports = &core_imports,
     });
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = unit_module })).step);
 
@@ -54,6 +65,7 @@ pub fn build(b: *std.Build) void {
         "tests/daemon_client_test.zig",
         "tests/dsp_pipeline_test.zig",
         "tests/media_recorder_test.zig",
+        "tests/phase4_test.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{
@@ -64,6 +76,9 @@ pub fn build(b: *std.Build) void {
                 .{ .name = "fw_os_audio", .module = module },
                 .{ .name = "fw_rpc", .module = fw_rpc_mod },
                 .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
+                .{ .name = "fw_audio_lossless", .module = fw_audio_lossless_mod },
+                .{ .name = "fw_audio_lossy", .module = fw_audio_lossy_mod },
+                .{ .name = "fw_audio_lossy_vectors", .module = fw_audio_lossy_vectors_mod },
             },
         });
         const tests = b.addTest(.{ .root_module = test_module });
@@ -82,10 +97,7 @@ pub fn build(b: *std.Build) void {
         .root_source_file = b.path("src/root.zig"),
         .target = m33_target,
         .optimize = .ReleaseSmall,
-        .imports = &.{
-            .{ .name = "fw_rpc", .module = fw_rpc_mod },
-            .{ .name = "fw_audio_dsp", .module = fw_audio_dsp_mod },
-        },
+        .imports = &core_imports,
     });
     const m33_obj = b.addObject(.{
         .name = "fw_os_audio_m33_check",

@@ -2,9 +2,10 @@
 
 Standalone pure-Zig Cortex-M33 (`cpu1`) always-running audiophile Audio Daemon,
 versioned zero-allocation `fw_rpc` wire protocol, real `fw_audio` DSP pipeline
-backend, WAV/DSD/DoP streaming decoders, ID3v2/FLAC/CUE metadata parsers,
-TLV320ADC5120 WAV recorder, hardware-sink adapter, lock-free mini-player
-snapshot channel, and `fw_os` `AudioClient` library.
+backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus streaming decoders, ID3v2/FLAC/CUE
+metadata parsers, TLV320ADC5120 WAV recorder, dual-oscillator clock bank
+switcher, DC-offset/underrun watchdog, hardware-sink adapter, lock-free
+mini-player snapshot channel, and `fw_os` `AudioClient` library.
 
 ## Architecture
 
@@ -32,6 +33,15 @@ refreshes the E-Ink display:
   decoder (16/24/32-bit int + 32-bit IEEE float, sample-accurate seek), DSF and
   DFF DSD64..512 header parser + DoP v1.1 (`0x05`/`0xFA`) framer, and
   compressed-codec gapless metadata hooks feeding `DspAudioPipeline`.
+- `src/codec_bridge.zig`: Zero-heap adapters (`FlacBridge`, `Mp3Bridge`,
+  `AacBridge`, `OpusBridge`) wiring real `fw_audio` lossless/lossy decoders
+  directly into `AudioDecoder` and `DspAudioPipeline`.
+- `src/clock_bank.zig`: Dual-oscillator `45.1584 MHz` vs `49.152 MHz`
+  (`XU_CLK_SEL`) clock-family switcher enforcing mandatory soft-mute settle
+  before oscillator/divider changes and PLL lock timeout protection.
+- `src/dc_watchdog.zig`: Real-time stereo DC-offset and rail-stuck fault
+  detector plus DMA underrun recovery supervisor firing emergency relay mute
+  on `RouteController`.
 - `src/metadata.zig`: Zero-alloc ID3v2.3/2.4, FLAC `STREAMINFO` /
   `VORBIS_COMMENT` / `PICTURE` zero-copy offset locator, and single-file CUE
   sheet parser with UTF-8-safe bounded strings.
