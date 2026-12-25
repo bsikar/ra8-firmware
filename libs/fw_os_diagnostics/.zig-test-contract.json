@@ -1,0 +1,12 @@
+{
+  "test_roots": [
+    "src/root.zig"
+  ],
+  "covered_sources": [
+    "src/root.zig",
+    "src/suite.zig",
+    "src/telemetry_export.zig",
+    "src/burnin.zig"
+  ],
+  "minimum_tests": 13
+}
