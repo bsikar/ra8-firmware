@@ -10,6 +10,8 @@ const std = @import("std");
 pub const suite = @import("suite.zig");
 pub const telemetry_export = @import("telemetry_export.zig");
 pub const burnin = @import("burnin.zig");
+pub const flight_recorder = @import("flight_recorder.zig");
+pub const support_bundle = @import("support_bundle.zig");
 
 pub const StageId = suite.StageId;
 pub const StageOutcome = suite.StageOutcome;
@@ -32,10 +34,22 @@ pub const BurnInRunner = burnin.BurnInRunner;
 pub const StressHooks = burnin.StressHooks;
 pub const StopReason = burnin.StopReason;
 
+pub const EventDomain = flight_recorder.EventDomain;
+pub const Severity = flight_recorder.Severity;
+pub const FlightEvent = flight_recorder.FlightEvent;
+pub const FlightRecorder = flight_recorder.FlightRecorder;
+pub const DefaultFlightRecorder = flight_recorder.DefaultFlightRecorder;
+
+pub const CrashSummary = support_bundle.CrashSummary;
+pub const SupportBundleInput = support_bundle.SupportBundleInput;
+pub const BundleExportStats = support_bundle.BundleExportStats;
+
 test {
     _ = suite;
     _ = telemetry_export;
     _ = burnin;
+    _ = flight_recorder;
+    _ = support_bundle;
 }
 
 test "end-to-end manufacturing bringup, burn-in soak, MFG1 seal, JSON and E-Ink export" {
@@ -145,4 +159,23 @@ test "end-to-end manufacturing bringup, burn-in soak, MFG1 seal, JSON and E-Ink 
     var one_line: [256]u8 = undefined;
     const summary = try telemetry_export.formatOneLineSummary(&diag_report, &one_line);
     try std.testing.expect(std.mem.startsWith(u8, summary, "DIAG PASS rev=0x0101"));
+
+    // Phase 2 integration: record black-box events -> FLR1 CRC-32 snapshot -> scrubbed support bundle.
+    var rec = DefaultFlightRecorder.init(.{});
+    _ = rec.record(100, .power, .info, 1, 3_300, "bringup_ok");
+    _ = rec.record(200, .wifi, .warn, 4, -78, "ssid=PrivateLab");
+    var snap_buf: [DefaultFlightRecorder.max_snapshot_bytes]u8 = undefined;
+    const snap_len = try rec.encodeSnapshot(&snap_buf);
+    const restored = try DefaultFlightRecorder.decodeSnapshot(snap_buf[0..snap_len], .{});
+
+    var bundle_buf: [4096]u8 = undefined;
+    const bstats = try support_bundle.exportFromRecorder(64, &restored, .{
+        .cert = &decoded,
+        .suite_report = &diag_report,
+        .device_note = "contact=ops@example.org",
+    }, &bundle_buf);
+    try std.testing.expectEqual(@as(usize, 2), bstats.events_exported);
+    try std.testing.expect(bstats.redactions_applied >= 2);
+    try std.testing.expect(std.mem.indexOf(u8, bstats.json, "PrivateLab") == null);
+    try std.testing.expect(std.mem.indexOf(u8, bstats.json, "ops@example.org") == null);
 }

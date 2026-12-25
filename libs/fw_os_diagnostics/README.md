@@ -21,6 +21,14 @@ for Cortex-M85 / Cortex-M33 RA8 firmware and deterministic host testing.
   (`BurnInRunner`) with thermal ceiling, low-battery brownout cutoff, HV safety
   guard, transient-fault budget, optional SDRAM/EPD/audio stress hooks, and
   per-stage failure counters feeding directly into `'MFG1'` certification.
+- **`flight_recorder.zig`** -- Zero-heap black-box event ring (`FlightRecorder`)
+  capturing power, thermal, audio fault, EPD refresh, sensor, Wi-Fi, and system
+  events with strictly monotonic timestamps, dedup storm protection, and a
+  `'FLR1'` IEEE CRC-32 binary snapshot codec.
+- **`support_bundle.zig`** -- Zero-heap RFC 8259 JSON support-bundle exporter
+  combining `'MFG1'` cert, crash summary, POST summary, and flight-recorder tail
+  with strict single-pass PII/secret scrubbing (tokens, PSKs, SSIDs, emails,
+  IPv4, MACs, and home-directory usernames).
 
 ## Build & Verification
 

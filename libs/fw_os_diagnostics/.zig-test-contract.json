@@ -6,7 +6,9 @@
     "src/root.zig",
     "src/suite.zig",
     "src/telemetry_export.zig",
-    "src/burnin.zig"
+    "src/burnin.zig",
+    "src/flight_recorder.zig",
+    "src/support_bundle.zig"
   ],
-  "minimum_tests": 13
+  "minimum_tests": 18
 }
