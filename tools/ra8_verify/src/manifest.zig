@@ -203,7 +203,7 @@ pub fn loadResolvedCases(
 
         const device = if (manifest.eil.device_override) |dev| dev.toBoardName() else board;
         const elf_rel = manifest.shared.elf_rel orelse try std.fmt.allocPrint(arena, "zig-out/arm/{s}.elf", .{app_meta.name});
-        const ns_elf_rel = if (app_meta.has_ns) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_ns.elf", .{app_meta.name}) else null;
+        const ns_elf_rel = if (app_meta.has_ns_elf) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_ns.elf", .{app_meta.name}) else null;
         const cpu1_elf_rel = manifest.shared.cpu1_elf_rel orelse (if (app_meta.has_cpu1) try std.fmt.allocPrint(arena, "zig-out/arm/{s}_cpu1.elf", .{app_meta.name}) else null);
         const eff_msp: ?u64 = manifest.eil.budgets.max_msp_used_bytes orelse
             if (app_meta.stack_bytes) |sb| (sb * 90) / 100 else null;

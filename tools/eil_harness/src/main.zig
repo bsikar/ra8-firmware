@@ -212,6 +212,11 @@ pub fn main(init: std.process.Init) !u8 {
             return 2;
         };
         cases = try eh.manifest_loader.parseManifestJson(arena, mbytes, repo_root, board_filter, only_filter);
+        if (cases.len == 0) {
+            try stderr.interface.print("ra8_eil: error: manifest '{s}' matched 0 cases (fail-closed)\n", .{mpath});
+            try stderr.interface.flush();
+            return 2;
+        }
     }
 
     const timings_bytes: ?[]const u8 = if (timings_path) |tp|

@@ -618,3 +618,99 @@ test "in-process runner attaches and executes dual-core ra8p1 CPU0 + CPU1 ELFs c
     try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
     try std.testing.expect(resp.retired_instructions >= 500);
 }
+
+test "executeCase fails closed on unsupported mode and skips c6_camera_livestream" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var bundles_written: u32 = 0;
+    const bad = try eh.runner.executeCase(arena, io, .{
+        .id = "ek-ra8d2/unknown_mode_case",
+        .app = "unknown_mode_case",
+        .elf_path = "nonexistent.elf",
+        .mode = "unsupported_future_mode",
+    }, 0, .{ .bundles_written = &bundles_written });
+    try std.testing.expectEqual(eh.ipc.Verdict.fail, bad.verdict);
+    try std.testing.expectEqualStrings("unsupported_mode", bad.failure_class);
+
+    const cam = try eh.runner.executeCase(arena, io, .{
+        .id = "ek-ra8d2/c6_camera_livestream",
+        .app = "c6_camera_livestream",
+        .elf_path = "nonexistent.elf",
+        .mode = "c6_camera_livestream",
+    }, 1, .{ .bundles_written = &bundles_written });
+    try std.testing.expectEqual(eh.ipc.Verdict.skip, cam.verdict);
+}
+
+test "ra8_eil CLI fails closed with exit code 2 when manifest matches 0 cases" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+    const manifest_path = try std.fs.path.join(arena, &.{ base, "empty_manifest.json" });
+    try eh.reports.writeFileCreatingParents(io, manifest_path, "{\"schema_version\":1,\"cases\":[]}\n");
+
+    const res = try std.process.run(alloc, io, .{
+        .argv = &.{
+            build_paths.ra8_eil_bin,
+            "run",
+            "--manifest",
+            manifest_path,
+            "--repo-root",
+            base,
+            "-j",
+            "1",
+        },
+    });
+    defer alloc.free(res.stdout);
+    defer alloc.free(res.stderr);
+
+    switch (res.term) {
+        .exited => |code| try std.testing.expectEqual(@as(u8, 2), code),
+        else => return error.UnexpectedTerm,
+    }
+    try std.testing.expect(std.mem.indexOf(u8, res.stderr, "matched 0 cases (fail-closed)") != null);
+}
+
+test "in-process runner wires TrustZone security and separate NS ELF cleanly" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const base = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path });
+
+    const s_elf = try buildMinimalCortexMElfAt(arena, 0x0200_0000, 0x2201_0000, &.{ 0xBF00, 0xE7FE });
+    const ns_elf = try buildMinimalCortexMElfAt(arena, 0x3210_0000, 0x3211_0000, &.{ 0xBF00, 0xE7FE });
+    const s_path = try std.fs.path.join(arena, &.{ base, "tz_s.elf" });
+    const ns_path = try std.fs.path.join(arena, &.{ base, "tz_ns.elf" });
+    try eh.reports.writeFileCreatingParents(io, s_path, s_elf);
+    try eh.reports.writeFileCreatingParents(io, ns_path, ns_elf);
+
+    var bundles_written: u32 = 0;
+    const resp = try eh.runner.executeCase(arena, io, .{
+        .id = "ek-ra8d2/tz_sep_smoke",
+        .app = "tz_sep_smoke",
+        .board = "ek-ra8d2",
+        .device = "ek-ra8d2",
+        .elf_path = s_path,
+        .ns_elf_path = ns_path,
+        .attribution = true,
+        .mode = "alive",
+        .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 },
+    }, 0, .{ .bundles_written = &bundles_written });
+
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, resp.verdict);
+    try std.testing.expect(resp.retired_instructions >= 500);
+}

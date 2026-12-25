@@ -879,3 +879,102 @@ test "standalone external repo root verify.zon exports manifest.json without ci/
     try std.testing.expect(std.mem.indexOf(u8, json_bytes, "zig-out/bin/ra8_ereader_cpu1_m33.elf") != null);
     try std.testing.expect(std.mem.indexOf(u8, json_bytes, "\"board\": \"ra8p1\"") != null);
 }
+
+test "inline-NS TrustZone sets has_ns without ns_elf_rel while separate-NS emits ns_elf_rel" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    var arena_state: std.heap.ArenaAllocator = .init(alloc);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const repo = try std.fs.path.join(arena, &.{ ".zig-cache/tmp", &tmp.sub_path, "tz_ns_repo" });
+
+    const lanes_json =
+        \\{
+        \\  "lanes": [
+        \\    { "canonical_id": "ek-ra8d2", "app_roots": ["examples/ek_ra8d2"] }
+        \\  ]
+        \\}
+    ;
+    try rv.fs_util.writeFile(io, try std.fs.path.join(arena, &.{ repo, "ci/hil-lanes.json" }), lanes_json);
+
+    // Inline-NS app: ns_inline_image = true, no separate .ns spec.
+    try rv.fs_util.writeFile(io, try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_inline/app.zon" }),
+        \\.{
+        \\    .name = "tz_inline",
+        \\    .trust_zone = true,
+        \\    .ns_inline_image = true,
+        \\}
+    );
+    try rv.fs_util.writeFile(io, try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_inline/verify.zon" }),
+        \\.{
+        \\    .schema_version = 1,
+        \\    .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .uart_scrape, .expect = "tz_inline: PASS" },
+        \\    .eil = .{},
+        \\}
+    );
+
+    // Separate-NS app: explicit .ns struct => emits zig-out/arm/tz_sep_ns.elf.
+    try rv.fs_util.writeFile(io, try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_sep/app.zon" }),
+        \\.{
+        \\    .name = "tz_sep",
+        \\    .trust_zone = true,
+        \\    .ns = .{ .sources = .{"ns_main.zig"} },
+        \\}
+    );
+    try rv.fs_util.writeFile(io, try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_sep/verify.zon" }),
+        \\.{
+        \\    .schema_version = 1,
+        \\    .shared = .{ .lanes = .{"ek-ra8d2"}, .mode = .uart_scrape, .expect = "tz_sep: PASS" },
+        \\    .eil = .{},
+        \\}
+    );
+
+    var diag: std.zon.parse.Diagnostics = undefined;
+    const inline_meta = try rv.app_zon.loadAppMeta(
+        alloc,
+        arena,
+        io,
+        try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_inline" }),
+        "tz_inline",
+        &diag,
+    );
+    try std.testing.expect(inline_meta.has_ns);
+    try std.testing.expect(!inline_meta.has_ns_elf);
+
+    const sep_meta = try rv.app_zon.loadAppMeta(
+        alloc,
+        arena,
+        io,
+        try std.fs.path.join(arena, &.{ repo, "examples/ek_ra8d2/tz_sep" }),
+        "tz_sep",
+        &diag,
+    );
+    try std.testing.expect(sep_meta.has_ns);
+    try std.testing.expect(sep_meta.has_ns_elf);
+
+    var aw: std.Io.Writer.Allocating = .init(alloc);
+    defer aw.deinit();
+    const n = try rv.manifest.exportManifestJson(alloc, arena, io, repo, .{}, &aw.writer);
+    try std.testing.expectEqual(@as(usize, 2), n);
+
+    var parsed = try std.json.parseFromSlice(std.json.Value, alloc, aw.written(), .{});
+    defer parsed.deinit();
+    const cases = parsed.value.object.get("cases").?.array.items;
+    var saw_inline = false;
+    var saw_sep = false;
+    for (cases) |c| {
+        const app = c.object.get("app").?.string;
+        const ns_rel = c.object.get("ns_elf_rel").?;
+        if (std.mem.eql(u8, app, "tz_inline")) {
+            saw_inline = true;
+            try std.testing.expect(ns_rel == .null);
+        } else if (std.mem.eql(u8, app, "tz_sep")) {
+            saw_sep = true;
+            try std.testing.expectEqualStrings("zig-out/arm/tz_sep_ns.elf", ns_rel.string);
+        }
+    }
+    try std.testing.expect(saw_inline and saw_sep);
+}

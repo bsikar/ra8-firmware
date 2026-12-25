@@ -86,10 +86,12 @@ pub fn runWorkerLoop(
                     writer: *std.Io.Writer,
                     case_index: u32,
                     last_ns: u64 = 0,
+                    last_retired: u64 = 0,
                     fn onProgress(raw: ?*anyopaque, retired: u64, vns: u64) void {
                         const self: *@This() = @ptrCast(@alignCast(raw.?));
-                        if (vns >= self.last_ns +| 100_000_000) {
+                        if (vns >= self.last_ns +| 100_000_000 or retired >= self.last_retired +| 1_000_000) {
                             self.last_ns = vns;
+                            self.last_retired = retired;
                             ipc.writeFrameStruct(ipc.ProgressMsg, self.writer, .progress, .{
                                 .case_index = self.case_index,
                                 .retired_instructions = retired,

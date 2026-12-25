@@ -98,15 +98,17 @@ fn configureFixtures(
     harness: *ra8.session.harness.Harness,
     case: manifest_loader.CaseSpec,
     sd_fixture_dir: ?[]const u8,
-) !void {
+) !?[]u8 {
     const board = harness.board();
     const sess = harness.session();
     const fx = case.fixtures;
 
+    var ns_bytes_out: ?[]u8 = null;
+    errdefer if (ns_bytes_out) |b| alloc.free(b);
     if (case.ns_elf_path) |ns_path| {
         if (ns_path.len > 0) {
             const ns_bytes = try std.Io.Dir.cwd().readFileAlloc(io, ns_path, alloc, .limited(64 * 1024 * 1024));
-            defer alloc.free(ns_bytes);
+            ns_bytes_out = ns_bytes;
             const ns_img = try ra8.board.image.elf.Image.init(ns_bytes);
             const loaded = try ra8.board.image.load.readFor(ns_img, harness.guest().store.map_desc);
             _ = try ra8.chip.core.cpu.memory.load.image(harness.guest(), loaded.image());
@@ -148,6 +150,15 @@ fn configureFixtures(
             }
         }
     }
+    return ns_bytes_out;
+}
+
+pub fn isSupportedEilMode(mode: []const u8) bool {
+    return std.mem.eql(u8, mode, "uart_scrape") or
+        std.mem.eql(u8, mode, "alive") or
+        std.mem.eql(u8, mode, "jlink_memprobe") or
+        std.mem.eql(u8, mode, "rtt_scrape") or
+        std.mem.eql(u8, mode, "eth_tcp");
 }
 
 const PassOutcome = struct {
@@ -217,6 +228,16 @@ fn runSinglePass(
     harness.state.bus_miss = 0;
     harness.state.bus_tally = .{};
     if (!is_pass2) harness.session().history = null;
+    if (harness.state.board.desc().primary().security) {
+        harness.state.memory.security = &harness.state.cpu.banked;
+    }
+    var data_gate: @TypeOf(harness.state.cpu.bus.gate.?.*) = undefined;
+    if (harness.state.cpu.attribution) |attr| {
+        data_gate = .{ .source = attr, .current = &harness.state.cpu.banked.current };
+        harness.state.cpu.bus.gate = &data_gate;
+    }
+    harness.state.memory.scs.cut = &harness.state.edge.cut;
+    harness.state.cpu.cut = &harness.state.edge.cut;
 
     const cpu1_box = try attachCpu1IfConfigured(case_alloc, io, &harness, case);
     defer if (cpu1_box) |c1| {
@@ -224,7 +245,9 @@ fn runSinglePass(
         case_alloc.destroy(c1);
     };
 
-    try configureFixtures(case_alloc, io, &harness, case, cfg.sd_fixture_dir);
+    const ns_bytes = try configureFixtures(case_alloc, io, &harness, case, cfg.sd_fixture_dir);
+    defer if (ns_bytes) |b| case_alloc.free(b);
+    const ns_img: ?ra8.board.image.elf.Image = if (ns_bytes) |b| try ra8.board.image.elf.Image.init(b) else null;
 
     var stacks_box: ?*ra8.session.harness.stacks.Stacks = null;
     defer if (stacks_box) |sb| {
@@ -256,8 +279,12 @@ fn runSinglePass(
     var probe_start: u32 = 0;
     if (std.mem.eql(u8, case.mode, "jlink_memprobe")) {
         if (case.memprobe) |mp| {
-            probe_addr = ra8.session.symbols.addressOf(img, mp.symbol);
-            if (mp.failure_symbol) |fsym| fail_sym_addr = ra8.session.symbols.addressOf(img, fsym);
+            probe_addr = ra8.session.symbols.addressOf(img, mp.symbol) orelse
+                (if (ns_img) |ni| ra8.session.symbols.addressOf(ni, mp.symbol) else null);
+            if (mp.failure_symbol) |fsym| {
+                fail_sym_addr = ra8.session.symbols.addressOf(img, fsym) orelse
+                    (if (ns_img) |ni| ra8.session.symbols.addressOf(ni, fsym) else null);
+            }
             if (probe_addr) |pa| probe_start = readSymbolU32(sess, pa) catch 0;
         }
     }
@@ -386,6 +413,18 @@ fn runSinglePass(
                 }
             }
         }
+    } else if (std.mem.eql(u8, case.mode, "alive")) {
+        if (case.expect) |exp| {
+            if (exp.len > 0 and !uart.matched_needle) {
+                verdict = .fail;
+                failure_class = "missing_expect";
+                detail = try std.fmt.allocPrint(arena, "alive UART output missing expected banner '{s}'", .{exp});
+            }
+        }
+    } else {
+        verdict = .fail;
+        failure_class = "unsupported_mode";
+        detail = try std.fmt.allocPrint(arena, "unsupported EIL verification mode '{s}'", .{case.mode});
     }
 
     if (verdict == .pass) {
@@ -501,12 +540,22 @@ fn runFaultFanOut(
     harness.state.bus_miss = 0;
     harness.state.bus_tally = .{};
     harness.session().history = null;
+    if (harness.state.board.desc().primary().security) {
+        harness.state.memory.security = &harness.state.cpu.banked;
+    }
+    var data_gate: @TypeOf(harness.state.cpu.bus.gate.?.*) = undefined;
+    if (harness.state.cpu.attribution) |attr| {
+        data_gate = .{ .source = attr, .current = &harness.state.cpu.banked.current };
+        harness.state.cpu.bus.gate = &data_gate;
+    }
+    harness.state.memory.scs.cut = &harness.state.edge.cut;
+    harness.state.cpu.cut = &harness.state.edge.cut;
     const cpu1_box = try attachCpu1IfConfigured(case_alloc, io, &harness, case);
     defer if (cpu1_box) |c1| {
         c1.close(case_alloc);
         case_alloc.destroy(c1);
     };
-    try configureFixtures(case_alloc, io, &harness, case, sd_fixture_dir);
+    if (try configureFixtures(case_alloc, io, &harness, case, sd_fixture_dir)) |nb| case_alloc.free(nb);
 
     var snap = ra8.session.fuzz.snapshot.GuestSnapshot.init(case_alloc, &harness, null, true);
     defer snap.deinit();
@@ -606,6 +655,14 @@ pub fn executeCase(
             .case_index = case_index,
             .verdict = .skip,
             .detail = "c6_camera_livestream requires physical bench C6+camera",
+        };
+    }
+    if (!isSupportedEilMode(case.mode)) {
+        return .{
+            .case_index = case_index,
+            .verdict = .fail,
+            .failure_class = "unsupported_mode",
+            .detail = try std.fmt.allocPrint(arena, "unsupported EIL verification mode '{s}'", .{case.mode}),
         };
     }
 

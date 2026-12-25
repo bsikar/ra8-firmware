@@ -119,7 +119,7 @@ pub fn collect(
         .iwdt_underflows = board.heartbeat.underflows,
         .mipi_phy_errors = 0,
         .bkpt_hits = bkpt_hits,
-        .unmapped_accesses = state.bus_miss,
+        .unmapped_accesses = if (state.bus_miss != 0) @as(u64, 1) else 0,
     };
 
     const pc = sess.register(.cpu0, .pc) catch 0;
