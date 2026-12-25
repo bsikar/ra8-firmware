@@ -225,7 +225,7 @@ for name, rel_src in entries:
         continue
     reg_sources.add(resolved_src)
 
-on_disk = {p.resolve() for p in tests_dir.glob("fuzz_*.zig")}
+on_disk = {p.resolve() for p in tests_dir.glob("fuzz_*.zig") if p.name not in {"fuzz_common.zig", "fuzz_corpus_integrity.zig"}}
 for missing in sorted(on_disk - reg_sources):
     errors.append(f"unregistered fuzz source on disk: {missing.name}")
 
