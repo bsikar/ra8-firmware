@@ -1,0 +1,18 @@
+.{
+    .name = .fw_translate,
+    .version = "0.1.0",
+    .fingerprint = 0x8fa5e2eb1b157fb6,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_gfx = .{ .path = "../../os/fw_gfx" },
+        .fw_widget = .{ .path = "../../os/fw_widget" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        ".zig-test-contract.json",
+        "src",
+        "tests",
+    },
+}

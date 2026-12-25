@@ -13,7 +13,7 @@ released by CPU0 firmware once the SoC is initialized.
 
 ## Memory map split
 
-The default split used by `examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong`:
+The default split used by `examples/ek_ra8d2/cpu1_pingpong`:
 
 | Region    | Origin       | Length  | Owner | Purpose                          |
 |-----------|--------------|---------|-------|----------------------------------|
@@ -80,7 +80,7 @@ p 204).
 +-------------------+                 +-------------------+
 ```
 
-The release sequence matches `libs/ra8_hal/src/internal/dual_core.zig` (the source of
+The release sequence matches `libs/hal/ra8_hal/src/internal/dual_core.zig` (the source of
 truth) and HUM Ch 2.9.1 "CPU control registers" (p 128-130). All three
 registers live in the CPU_CTRL block at base `0x4000F000`:
 

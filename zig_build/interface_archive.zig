@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The portable interface archive (`libs/if`), linked into every cross image.
+//! The portable interface archive (`libs/core/if`), linked into every cross image.
 //!
-//! `libs/if` publishes three C ABIs behind unchanged headers: the filesystem
+//! `libs/core/if` publishes three C ABIs behind unchanged headers: the filesystem
 //! facade (`fw_if_fs.h`), the untrusted-name policy (`ra8_path.h`) and the
 //! clock-intent facade (`fw_if_clock.h`). All three are pure dispatch over a
 //! caller-supplied vtable, so the archive has no link-time dependency of its
@@ -22,13 +22,13 @@ const workspace = @import("workspace/all.zig");
 const src_tree = @import("src_tree.zig");
 
 /// The CMake library name, the directory under `libs/`, and the artifact
-/// `libs/if/build.zig` installs are all `if`. The build file says why in its
+/// `libs/core/if/build.zig` installs are all `if`. The build file says why in its
 /// own comment: an artifact named anything else "is simply never found".
 pub const name = "if";
 
 /// Whether the interface layer is present as a Zig archive to link.
 pub fn has(b: *std.Build) bool {
-    const build_file = b.fmt("libs/{s}/build.zig", .{name});
+    const build_file = b.fmt("libs/core/{s}/build.zig", .{name});
     return src_tree.exists(b, build_file);
 }
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ABI bindings for `libs/fw_box/src/`.
+//! ABI bindings for `libs/core/fw_box/src/`.
 
 pub const Ra8UiRect = extern struct {
     x: i32,

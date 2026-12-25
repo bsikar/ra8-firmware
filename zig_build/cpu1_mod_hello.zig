@@ -22,12 +22,12 @@ pub const Module = struct {
 
 pub const hello_world = Module{
     .name = "mod_hello_m33",
-    .entry_source = "apps/board/rtos_modules/mod_hello_m33/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_hello_m33/module_start.zig",
 };
 
 pub const fault = Module{
     .name = "mod_fault_m33",
-    .entry_source = "apps/board/rtos_modules/mod_fault_m33/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_fault_m33/module_start.zig",
 };
 
 pub const table = Module{
@@ -37,43 +37,43 @@ pub const table = Module{
 
 pub const rpc = Module{
     .name = "mod_rpc_m33",
-    .entry_source = "apps/board/rtos_modules/mod_rpc_cpu1/src/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_rpc_cpu1/src/module_start.zig",
 };
 
 pub const helium = Module{
     .name = "mod_helium_m85",
-    .entry_source = "apps/board/rtos_modules/mod_helium_m85/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_helium_m85/module_start.zig",
     .core = .cortex_m85,
     .use_fp = true,
 };
 
 pub const dual_server = Module{
     .name = "mod_dual_server_m33",
-    .entry_source = "apps/board/rtos_modules/mod_dual_mailbox/src/server_module.zig",
+    .entry_source = "examples/rtos_modules/mod_dual_mailbox/src/server_module.zig",
 };
 
 pub const dual_client = Module{
     .name = "mod_dual_client_m33",
-    .entry_source = "apps/board/rtos_modules/mod_dual_mailbox/src/client_module.zig",
+    .entry_source = "examples/rtos_modules/mod_dual_mailbox/src/client_module.zig",
 };
 
 pub const tour = Module{
     .name = "mod_tour_m33",
-    .entry_source = "apps/board/rtos_modules/mod_tour_m33/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_tour_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };
 
 pub const translate = Module{
     .name = "mod_translate_m33",
-    .entry_source = "apps/board/rtos_modules/mod_translate_m33/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_translate_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };
 
 pub const touch_led = Module{
     .name = "mod_touch_led_m33",
-    .entry_source = "apps/board/rtos_modules/mod_touch_led_m33/module_start.zig",
+    .entry_source = "examples/rtos_modules/mod_touch_led_m33/module_start.zig",
     .stack_size = 4096,
     .api = true,
 };

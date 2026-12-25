@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Brighton Sikarskie
+.{
+    .name = .fw_app_sdk,
+    .version = "0.1.0",
+    .fingerprint = 0xe6ae26e6b14d9dbe,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_app = .{ .path = "../fw_app" },
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

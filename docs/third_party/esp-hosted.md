@@ -11,7 +11,7 @@ as two components because they are qualified differently:
 | Half | Runs on | Vendored? | Document |
 |------|---------|-----------|----------|
 | Co-processor firmware (**this document**) | ESP32-C6, flashed as its own image | no, built from a pinned recipe | this file |
-| Host driver | RA8D2, linked into the RA8 image | first-party Zig (`libs/ra8_c6proto`) | in-tree |
+| Host driver | RA8D2, linked into the RA8 image | first-party Zig (`libs/net/ra8_c6proto`) | in-tree |
 
 Both halves come from the same upstream commit `949bb30` and report the same
 protocol version 2.12.11, which is what makes them wire-compatible.
@@ -31,7 +31,7 @@ protocol version 2.12.11, which is what makes them wire-compatible.
   `coprocessor/esp32c6/build.sh` fetches the pinned upstream into the
   git-ignored `coprocessor/esp32c6/esp-hosted-mcu/` at build time.
   This is a statement about the C6 image only: the RA8-side host protocol
-  driver is implemented in pure Zig under `libs/ra8_c6proto`.
+  driver is implemented in pure Zig under `libs/net/ra8_c6proto`.
 
 ## Provenance
 
@@ -87,7 +87,7 @@ DO-178C Section 12.1.4 (previously developed software):
 - The build is fully pinned (esp-idf `v5.5.4` + commit `949bb30` +
   verbatim `sdkconfig.defaults`), so the flashed image is reproducible.
 - Host-side access is mediated through the first-party RA8 driver
-  `libs/ra8_c6proto`, keeping one integration boundary.
+  `libs/net/ra8_c6proto`, keeping one integration boundary.
 
 ## Deviations / patches
 
@@ -114,5 +114,5 @@ OSV scan issues a commit-range query for it against OSV.dev.
 
 ## See also
 
-- `libs/ra8_c6proto/` -- pure-Zig RA8 host protocol driver.
+- `libs/net/ra8_c6proto/` -- pure-Zig RA8 host protocol driver.
 - `coprocessor/esp32c6/` -- ESP32-C6 co-processor build recipe and pins.

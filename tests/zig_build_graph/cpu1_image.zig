@@ -94,18 +94,18 @@ test "the second image's include path is the narrow one, not the app's" {
 
     try std.testing.expectEqual(@as(usize, 7), dirs.len);
     try std.testing.expectEqualStrings(
-        "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/inc",
+        "examples/ek_ra8d2/cpu1_pingpong/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/inc", dirs[6]);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/inc", dirs[6]);
 
     // Only freestanding-clean headers may be reached from a Cortex-M33 TU, so
     // the four library directories the M85 image carries are absent here.
     for ([_][]const u8{
-        "libs/ra8_net_pal/inc",
-        "libs/ra8_usb_pal/inc",
-        "libs/ra8_nsc/inc",
-        "libs/fw_secure_app/inc",
+        "libs/net/ra8_net_pal/inc",
+        "libs/drivers/ra8_usb_pal/inc",
+        "libs/security/ra8_nsc/inc",
+        "libs/security/fw_secure_app/inc",
     }) |absent| {
         try std.testing.expect(indexOf(dirs, absent) == null);
     }
@@ -125,11 +125,11 @@ test "the second image's board include directory is per-app, and both apps are i
     // difference between two hand-rolled CPU1 targets.
     try std.testing.expectEqual(@as(usize, 6), dirs.len);
     try std.testing.expectEqualStrings(
-        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/inc",
+        "examples/ek_ra8d2/cpu1_pingpong_ipc/inc",
         dirs[0],
     );
-    try std.testing.expectEqualStrings("libs/ra8_hal/inc", dirs[5]);
-    try std.testing.expect(indexOf(dirs, "libs/ra8_board_ek_ra8d2/inc") == null);
+    try std.testing.expectEqualStrings("libs/hal/ra8_hal/inc", dirs[5]);
+    try std.testing.expect(indexOf(dirs, "libs/boards/ra8_board_ek_ra8d2/inc") == null);
 
     // The other arm, on the app that keeps it.
     const other = dual_core_app.cpu1 orelse return error.MissingCpu1Image;
@@ -162,7 +162,7 @@ fn has(items: []const []const u8, needle: []const u8) bool {
     return false;
 }
 
-const middleware_app = cpu1.App{ .name = "rtos_cpu1", .dir = "examples/ek_ra8d2/hw_pending/rtos_cpu1", .board = "libs/ra8_board_ek_ra8d2" };
+const middleware_app = cpu1.App{ .name = "rtos_cpu1", .dir = "examples/ek_ra8d2/rtos_cpu1", .board = "libs/boards/ra8_board_ek_ra8d2" };
 
 test "a CPU1 image with no middleware keeps exactly its old flags and path" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -244,9 +244,9 @@ test "rtos_cpu1, the bare CPU1 examples and the Module Manager apps are the Zig 
 
 test "only the Module Manager images carry a packed module via the shared board map + fragment (RA8FW-1273)" {
     const allocator = std.testing.allocator;
-    const fragment = cpu1.txmModuleFragment(allocator, "libs/ra8_board_ek_ra8d2");
+    const fragment = cpu1.txmModuleFragment(allocator, "libs/boards/ra8_board_ek_ra8d2");
     defer allocator.free(fragment);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/ld/txm_module_cpu1.ld", fragment);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/ld/txm_module_cpu1.ld", fragment);
     try std.Io.Dir.cwd().access(std.testing.io, fragment, .{});
 
     for (graph.cross_apps) |app| {
@@ -267,19 +267,19 @@ test "only the Module Manager images carry a packed module via the shared board 
         try std.testing.expectError(error.FileNotFound, std.Io.Dir.cwd().access(std.testing.io, local_fork, .{}));
         const resolved = cpu1.boardLinkerScript(allocator, app.board, image.linker_script);
         defer allocator.free(resolved);
-        try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld", resolved);
+        try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld", resolved);
         try std.Io.Dir.cwd().access(std.testing.io, resolved, .{});
     }
 }
 
 test "an M33 image without its own linker script falls back to its board layer (RA8FW-496)" {
     const allocator = std.testing.allocator;
-    const ek = cpu1.boardLinkerScript(allocator, "libs/ra8_board_ek_ra8d2", "linker_script_cpu1.ld");
+    const ek = cpu1.boardLinkerScript(allocator, "libs/boards/ra8_board_ek_ra8d2", "linker_script_cpu1.ld");
     defer allocator.free(ek);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld", ek);
-    const ra8p1 = cpu1.boardLinkerScript(allocator, "libs/ra8_board_ra8p1", "linker_script_cpu1.ld");
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld", ek);
+    const ra8p1 = cpu1.boardLinkerScript(allocator, "libs/boards/ra8_board_ra8p1", "linker_script_cpu1.ld");
     defer allocator.free(ra8p1);
-    try std.testing.expectEqualStrings("libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld", ra8p1);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld", ra8p1);
     // Both fallbacks are real files in the tree.
     try std.Io.Dir.cwd().access(std.testing.io, ek, .{});
     try std.Io.Dir.cwd().access(std.testing.io, ra8p1, .{});
@@ -293,12 +293,12 @@ test "the RA8P1 ping-pong pair links CPU1 from the RA8P1 board layer (RA8FW-496)
         found = true;
         const image = app.cpu1 orelse return error.NoCpu1Image;
         try std.testing.expect(app.cpu1_image);
-        try std.testing.expectEqualStrings("libs/ra8_board_ra8p1", app.board);
+        try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1", app.board);
         try std.testing.expectEqual(.zig, image.entry_language);
         try std.testing.expectEqual(@as(usize, 0), image.uses.len);
         const script = cpu1.boardLinkerScript(allocator, app.board, image.linker_script);
         defer allocator.free(script);
-        try std.testing.expectEqualStrings("libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld", script);
+        try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld", script);
     }
     try std.testing.expect(found);
 }

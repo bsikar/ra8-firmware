@@ -64,7 +64,7 @@ TARGETS = {
 _FINDINGS_PREVIEW_LIMIT = 80
 _MAX_SHIM_HEADER_LINES = 25
 PORTABLE_NAME_EXCEPTIONS = {"if", "if_stub"}
-# ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and libs/fw_arch_armv8m
+# ARMv8-M SCS/MPU/ITM/SAU PPB MMIO (0xE000_E010..0xE000_EF34) and libs/core/fw_arch_armv8m
 # architectural primitives permitted only for the core architecture/RTOS packages below.
 PORTABLE_ARCH_MMIO_LIBS = {"fw_rtos", "fw_core", "fw_rpc", "fw_arch_armv8m", "fw_board_rp2350"}
 ARCH_SCS_MMIO_RE = re.compile(r"\b0x[Ee]000_?[Ee0][0-9a-fA-F]{3}\b")

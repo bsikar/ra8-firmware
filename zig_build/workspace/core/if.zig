@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig build graph for `libs/if`.
+//! Pure-Zig build graph for `libs/core/if`.
 
 const std = @import("std");
 const ws = @import("../workspace.zig");

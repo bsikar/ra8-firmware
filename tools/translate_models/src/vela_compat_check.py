@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Validate compiled `.npub` containers against `libs/fw_npu/src/vela.zig`."""
+"""Validate compiled `.npub` containers against `libs/core/fw_npu/src/vela.zig`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# Exact constants from `libs/fw_npu/src/vela.zig`.
+# Exact constants from `libs/core/fw_npu/src/vela.zig`.
 NPUB_MAGIC = 0x3155_504E  # "NPU1" little-endian
 NPUB_VERSION = 1
 NPUB_HEADER_BYTES = 32
@@ -230,7 +230,7 @@ def check_npub_bytes(
     cpu_operators: int | None = None,
     sram_budget_kib: float = DEFAULT_SRAM_BUDGET_KIB,
 ) -> NpubCheckReport:
-    """Validate an `.npub` container against `libs/fw_npu/src/vela.zig` `parseNpub`."""
+    """Validate an `.npub` container against `libs/core/fw_npu/src/vela.zig` `parseNpub`."""
     errors: list[str] = []
     if len(data) < NPUB_HEADER_BYTES:
         return _error_report(
@@ -325,7 +325,7 @@ def check_npub_bytes(
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point to validate one or more `.npub` containers."""
-    parser = argparse.ArgumentParser(description="Validate .npub against libs/fw_npu/src/vela.zig")
+    parser = argparse.ArgumentParser(description="Validate .npub against libs/core/fw_npu/src/vela.zig")
     parser.add_argument("npub", nargs="+", type=Path, help="Path(s) to .npub files")
     parser.add_argument("--sram-kib", type=float, default=None)
     parser.add_argument("--cpu-ops", type=int, default=None)

@@ -10,7 +10,7 @@ External build/co-processor components are documented as SOUP under
 
 ## In-Tree Zig Module Composition
 
-All first-party Zig packages (`libs/fw_arch_armv8m`, `libs/ra8_posix`,
+All first-party Zig packages (`libs/core/fw_arch_armv8m`, `libs/core/ra8_posix`,
 `libs/ra8_*`, `libs/fw_*`, `libs/if*`, `apps/shared_libs/*`) live strictly
 in-tree (0 first-party `.c`/`.h` files), wired via `build.zig.zon` path
 dependencies and direct Zig `@import`s. `export fn ... callconv(.c)` is
@@ -36,50 +36,50 @@ and `extern` struct layouts.
 Foundational hardware-free primitives every other library depends on: error
 codes (`ra8_err_t`), structured logging (`ra8_log_*`), runtime asserts,
 bit-position constants, freestanding memory/string primitives, and stack
-canaries (`libs/fw_core/src/root.zig`).
+canaries (`libs/core/fw_core/src/root.zig`).
 
 ### `ra8_hal`
 Hand-written hardware abstraction layer for RA8 on-chip peripherals (serial
 buses, timers/PWM, ADC/DAC, ICU/ELC, DMA, OSPI/SDRAM, Ethernet, GLCDC/CEU, USB,
 crypto, watchdogs) over HUM-derived register definitions in
-`libs/ra8_hal/src/regs/*.zig` (`ra8_regs`). Drivers return `ra8_err_t` and are
+`libs/hal/ra8_hal/src/regs/*.zig` (`ra8_regs`). Drivers return `ra8_err_t` and are
 unit-tested on the host against `tests/mocks/src/ra8_fake_mmap.zig`
-(`libs/ra8_hal/src/ra8_hal.zig`).
+(`libs/hal/ra8_hal/src/ra8_hal.zig`).
 
 ### `ra8_board_ek_ra8d2` (and `ra8_board_*`)
 Board pin tables, boot defaults, linker scripts, and `ra8_board_get_info()`
-discovery (`libs/ra8_board_ek_ra8d2/src/root.zig`).
+discovery (`libs/boards/ra8_board_ek_ra8d2/src/root.zig`).
 
 ### `ra8_mpu` & `ra8_nsc`
 - `ra8_mpu`: Cortex-M85 MPU configuration from static `ra8_mpu_cfg_t` tables
-  (`libs/ra8_mpu/src/mpu.zig`).
+  (`libs/hal/ra8_mpu/src/mpu.zig`).
 - `ra8_nsc`: TrustZone Non-Secure-Callable gateway veneers bridging `{World: S}`
-  and `{World: NS}` (`libs/ra8_nsc/src/root.zig`; see
+  and `{World: NS}` (`libs/security/ra8_nsc/src/root.zig`; see
   [`RING_AND_WORLD.md`](RING_AND_WORLD.md)).
 
 ### Networking, USB, and Security (`ra8_net_pal`, `ra8_usb_pal`, `fw_tls`, `fw_crypto`, `fw_ota`, `fw_c6link`, `fw_modem_at`)
 - `ra8_net_pal` / `ra8_tcpip`: Ethernet ESWM DMA ring PAL and pure-Zig TCP/IP
-  stack (`libs/ra8_net_pal/src/ra8_net_pal.zig`).
+  stack (`libs/net/ra8_net_pal/src/ra8_net_pal.zig`).
 - `ra8_usb_pal` / `ra8_usb_core`: FS/HS USB PAL and pure-Zig USB device/host
-  core (`libs/ra8_usb_pal/src/ra8_usb_pal.zig`).
+  core (`libs/drivers/ra8_usb_pal/src/ra8_usb_pal.zig`).
 - `fw_tls` & `fw_crypto`: First-party zero-heap TLS 1.3 and PSA Crypto API
-  implementations (`libs/fw_tls/src/root.zig`,
-  `libs/fw_crypto/src/fw_crypto.zig`).
+  implementations (`libs/security/fw_tls/src/root.zig`,
+  `libs/security/fw_crypto/src/fw_crypto.zig`).
 - `fw_ota`: In-app dual-bank OTA orchestrator using `fw_crypto` and
-  `ra8_nsc_ota` (`libs/fw_ota/src/fw_ota.zig`).
+  `ra8_nsc_ota` (`libs/os/fw_ota/src/fw_ota.zig`).
 - `fw_c6link`: Single integration boundary to the ESP32-C6 co-processor over a
-  pluggable transport seam (`libs/fw_c6link/src/fw_c6link.zig`; see
-  [`libs/fw_c6link/README.md`](../libs/fw_c6link/README.md)).
+  pluggable transport seam (`libs/net/fw_c6link/src/fw_c6link.zig`; see
+  [`libs/net/fw_c6link/README.md`](../libs/fw_c6link/README.md)).
 - `fw_modem_at`: Cellular AT command parser and URC dispatcher over injected
-  byte-I/O and time callbacks (`libs/fw_modem_at/src/modem_at.zig`).
+  byte-I/O and time callbacks (`libs/net/fw_modem_at/src/modem_at.zig`).
 
 ### Storage (`fw_fs`, `ra8_io`, `fw_ftl`, `ra8_wear_level`)
 - `fw_fs`: First-party FAT12/FAT16/FAT32 + exFAT filesystem over a swappable
-  block-device seam (`libs/fw_fs/src/root.zig`).
+  block-device seam (`libs/core/fw_fs/src/root.zig`).
 - `ra8_io`: Central peripheral-agnostic I/O fabric (block devices, VFS mounts,
-  SPI/I2C bus facades, streams; [`libs/ra8_io/README.md`](../libs/ra8_io/README.md)).
+  SPI/I2C bus facades, streams; [`libs/core/ra8_io/README.md`](../libs/ra8_io/README.md)).
 - `fw_ftl` / `ra8_wear_level`: On-chip MRAM FTL and pure-Zig NOR/NAND
-  wear-leveling store (`libs/fw_ftl/`, `libs/ra8_wear_level/`).
+  wear-leveling store (`libs/core/fw_ftl/`, `libs/drivers/ra8_wear_level/`).
 
 ### Reader, Graphics, and System Utilities
 - `fw_reader`, `fw_pdf`, `fw_ttf`, `fw_gfx`, `fw_widget`, `fw_touch_cal`:
@@ -90,5 +90,5 @@ discovery (`libs/ra8_board_ek_ra8d2/src/root.zig`).
 - `apps/shared_libs/fw_epub`, `fw_reflow`, `fw_layout`, `fw_book`, `fw_comic`,
   `fw_jof`: App-shared portable content pipeline packages.
 - `fw_power_profile` & `fw_wdt_supervisor`: Power-rail region markers and
-  per-thread watchdog check-in supervision (`libs/fw_power_profile/`,
-  `libs/fw_wdt_supervisor/`).
+  per-thread watchdog check-in supervision (`libs/drivers/fw_power_profile/`,
+  `libs/os/fw_wdt_supervisor/`).

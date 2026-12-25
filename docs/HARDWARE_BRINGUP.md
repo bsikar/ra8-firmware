@@ -1,10 +1,10 @@
 # Hardware Bring-up Report
 
 Physical targets in this repository cover **EK-RA8D2** (`R7KA8D2KFLCAC`,
-`libs/ra8_board_ek_ra8d2`), **FPB-RA8E1** (`R7FA8E1AFDCFB`,
-`libs/ra8_board_fpb_ra8e1`), and **FPB-RA4T1** (`R7FA4T1BB3CFM`,
-`libs/ra8_board_fpb_ra4t1`), alongside the emulated **RA8P1** target
-(`libs/ra8_board_ra8p1`). The sections below record the deep silicon bring-up
+`libs/boards/ra8_board_ek_ra8d2`), **FPB-RA8E1** (`R7FA8E1AFDCFB`,
+`libs/boards/ra8_board_fpb_ra8e1`), and **FPB-RA4T1** (`R7FA4T1BB3CFM`,
+`libs/boards/ra8_board_fpb_ra4t1`), alongside the emulated **RA8P1** target
+(`libs/boards/ra8_board_ra8p1`). The sections below record the deep silicon bring-up
 findings established on **EK-RA8D2 v1**. Every entry is meant to still be true
 a year from now: a wiring fact, a register contract, or a class of bug that will
 bite the next person the same way.
@@ -151,7 +151,7 @@ rather than silence, this is the first thing to re-derive.
 ## Boot and vector tables
 
 **Two weak definitions of the same handler is a silent bug.** Both the
-per-app vector table and `libs/fw_core/src/time.zig` once defined `SysTick_Handler`
+per-app vector table and `libs/core/fw_core/src/time.zig` once defined `SysTick_Handler`
 weakly; the linker took the vector table's alias to `Default_Handler`
 and quietly discarded the real implementation, so every delay spun
 forever. Nothing in the build warns. If a handler appears not to fire,
@@ -193,7 +193,7 @@ path uses to terminate the wait, so the poll exhausts its budget and the
 init returns a hardware-init failure.
 
 The deeper problem is that the CTRL/STATUS layout in
-`libs/ra8_hal/src/regs/rsip.zig` is **not documented in the RA8D2 HUM**. It was
+`libs/hal/ra8_hal/src/regs/rsip.zig` is **not documented in the RA8D2 HUM**. It was
 inferred for the host test path and has never been validated against
 silicon. Anything built on it is a hypothesis, not a driver -- see
 [`VENDOR_BLOBS.md`](VENDOR_BLOBS.md) for what a real bring-up would

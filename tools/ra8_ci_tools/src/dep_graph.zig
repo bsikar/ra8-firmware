@@ -9,15 +9,15 @@ const fs_util = @import("fs_util.zig");
 const partition = @import("partition.zig");
 
 const universal_app_modules = [_][]const u8{
-    "libs/fw_core",
-    "libs/ra8_hal",
-    "libs/ra8_usb_pal",
-    "libs/ra8_net_pal",
-    "libs/fw_secure_app",
-    "libs/ra8_nsc",
-    "libs/if",
-    "libs/if_ra8_cgc",
-    "libs/if_ra8_gpt",
+    "libs/core/fw_core",
+    "libs/hal/ra8_hal",
+    "libs/drivers/ra8_usb_pal",
+    "libs/net/ra8_net_pal",
+    "libs/security/fw_secure_app",
+    "libs/security/ra8_nsc",
+    "libs/core/if",
+    "libs/hal/if_ra8_cgc",
+    "libs/hal/if_ra8_gpt",
 };
 
 pub const ExampleSpec = struct {
@@ -313,14 +313,14 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
             if (graph.modules.contains(u)) try ex_libs.put(u, {});
         }
         const b_us = try std.mem.replaceOwned(u8, alloc, board, "-", "_");
-        const bmod = try std.fmt.allocPrint(alloc, "libs/ra8_board_{s}", .{b_us});
+        const bmod = try std.fmt.allocPrint(alloc, "libs/boards/ra8_board_{s}", .{b_us});
         if (graph.modules.contains(bmod)) try ex_libs.put(bmod, {});
 
         const exp_rules = [_]struct { triggers: []const []const u8, extras: []const []const u8 }{
             .{ .triggers = &.{"apps/shared_libs/fw_comic"}, .extras = &.{"unarch"} },
             .{ .triggers = &.{"apps/shared_libs/fw_epub"}, .extras = &.{"xml"} },
             .{ .triggers = &.{ "apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile" }, .extras = &.{ "fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem" } },
-            .{ .triggers = &.{ "libs/fw_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "fw_jpeg" } },
+            .{ .triggers = &.{ "libs/drivers/fw_camera", "libs/ra8_io_bus" }, .extras = &.{ "ra8_io", "fw_jpeg" } },
         };
         for (exp_rules) |rule| {
             var hit = false;
@@ -383,12 +383,12 @@ pub fn buildRepoGraph(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u
         try ensureCtest(alloc, &graph, "test_ra8_fs_exfat", "test_ra8_fs_exfat");
         try registerSource(alloc, io, &graph, &aux_hdrs, "test_ra8_fs_exfat", "tests/host/src/exfat_fs_test.c");
     }
-    if (fs_util.dirExists(io, try std.fs.path.join(alloc, &.{ repo_root, "libs/ra8_board_ra8p1" }))) {
+    if (fs_util.dirExists(io, try std.fs.path.join(alloc, &.{ repo_root, "libs/boards/ra8_board_ra8p1" }))) {
         try ensureCtest(alloc, &graph, "ra8_board_ra8p1_prefixed_zig_library", "test_ra8_board_ra8p1_cov");
-        try addToSetMap(alloc, &graph.module_to_tests, "libs/ra8_board_ra8p1", "ra8_board_ra8p1_prefixed_zig_library");
-        try addToSetMap(alloc, &graph.module_to_tests, "libs/ra8_board_ra8p1", "test_ra8_board_ra8p1_cov");
-        try addToSetMap(alloc, &graph.module_to_tests, "libs/ra8_board_ra8p1", "test_ra8_npu");
-        try addToSetMap(alloc, &graph.module_to_tests, "libs/ra8_board_ra8p1", "test_ra8_npu_loader");
+        try addToSetMap(alloc, &graph.module_to_tests, "libs/boards/ra8_board_ra8p1", "ra8_board_ra8p1_prefixed_zig_library");
+        try addToSetMap(alloc, &graph.module_to_tests, "libs/boards/ra8_board_ra8p1", "test_ra8_board_ra8p1_cov");
+        try addToSetMap(alloc, &graph.module_to_tests, "libs/boards/ra8_board_ra8p1", "test_ra8_npu");
+        try addToSetMap(alloc, &graph.module_to_tests, "libs/boards/ra8_board_ra8p1", "test_ra8_npu_loader");
         try ensureCtest(alloc, &graph, "test_ra8_npu", "test_ra8_npu");
         try ensureCtest(alloc, &graph, "test_ra8_npu_loader", "test_ra8_npu_loader");
     }

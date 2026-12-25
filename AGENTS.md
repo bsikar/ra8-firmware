@@ -25,9 +25,9 @@ stays in one place.
 - First-party code is **100% Zig** (0 `.c`, 0 `.h`, 0 `.h.in`, 0 `.c.in`),
   enforced by `scripts/checks/check_language_ledger.py`.
 - Toolchain: **Zig 0.17.0 + LLD** (`zig build`). No vendor FSP code is copied;
-  register definitions in `libs/ra8_hal/src/regs/` are hand-written from the
+  register definitions in `libs/hal/ra8_hal/src/regs/` are hand-written from the
   Renesas Hardware User's Manuals.
-- External components are limited to bundled fonts (`libs/fw_fonts/`),
+- External components are limited to bundled fonts (`libs/os/fw_fonts/`),
   ESP32-C6 co-processor firmware (`coprocessor/esp32c6/pins.env`), and pinned
   host tools (`pyproject.toml` / `uv.lock`, `scripts/dev/uv_release.json`).
   See [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) and

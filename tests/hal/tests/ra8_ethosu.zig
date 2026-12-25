@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host unit tests for `libs/ra8_hal/src/ethosu.zig` (`ethosu_reserve_driver`,
+//! Host unit tests for `libs/hal/ra8_hal/src/ethosu.zig` (`ethosu_reserve_driver`,
 //! `ethosu_invoke_v3`, `ethosu_release_driver`) with mocked `ra8_npu_*` seams.
 
 const std = @import("std");

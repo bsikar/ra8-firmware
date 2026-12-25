@@ -8,7 +8,7 @@
 //! The archive root is `src/root.zig`: the facade and each backend live in
 //! separate files, so each needs an explicit reference to reach the archive.
 //!
-//! No build options. Link-time seams are `fw_jpeg_sw_encode` (`libs/fw_jpeg`)
+//! No build options. Link-time seams are `fw_jpeg_sw_encode` (`libs/codecs/fw_jpeg`)
 //! and the Ring-3 CEU HAL plus cache/delay hooks (`ra8_hal`).
 
 const std = @import("std");

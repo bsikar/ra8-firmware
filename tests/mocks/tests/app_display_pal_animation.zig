@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_display_pal_animation`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/manual/display_pal_animation/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/display_pal_animation/src/main.c`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Line-coverage top-up for the native USB device-side Audio (UAC1) class
-//! layer (libs/ra8_hal/src/ra8_usb_paud.c).
+//! layer (libs/hal/ra8_hal/src/ra8_usb_paud.c).
 
 const std = @import("std");
 const c = @import("usb_api");

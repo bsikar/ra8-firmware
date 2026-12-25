@@ -7,8 +7,6 @@
 
 const builtin = @import("builtin");
 const common = @import("host_common_api");
-const fw_epub = @import("fw_epub");
-const fw_reflow = @import("fw_reflow");
 
 // ---- Re-exports from host_common_api --------------------------------------
 pub const ra8_err_t = common.ra8_err_t;
@@ -176,19 +174,8 @@ pub fn fixtureAhemSlice() []const u8 {
 }
 
 // ---- epub.h (backed by fw_epub module) -------------------------------------
-pub const epub_mem_media_t = fw_epub.EpubMemMedia;
-pub const epub_book_t = fw_epub.EpubBook;
-pub const epub_open = fw_epub.epub_open;
-pub const epub_close = fw_epub.epub_close;
-pub const epub_get_embedded_font_count = fw_epub.epub_get_embedded_font_count;
-pub const epub_get_embedded_font = fw_epub.epub_get_embedded_font;
 
 // ---- reflow.h / reflow_cache.h (types/constants from fw_reflow) ------------
-pub const reflow_t = fw_reflow.reflow_t;
-pub const k_reflow_min_font_bytes = fw_reflow.k_reflow_min_font_bytes;
-pub const k_reflow_face_shift = fw_reflow.k_reflow_face_shift;
-pub const k_reflow_face_mask = fw_reflow.k_reflow_face_mask;
-pub const k_reflow_max_faces = fw_reflow.k_reflow_max_faces;
 
 pub extern fn reflow_init(
     viewport_w: u16,

@@ -105,7 +105,7 @@ fn insideQuotes(prefix: []const u8) bool {
 }
 
 fn isExemptSource(path: []const u8) bool {
-    const exempt = [_][]const u8{ "third_party/", "/third_party/", "/tests/", "tests/", "apps/host/", "libs/ra8_posix/", ".pb-c.", "zig-pkg/", ".zig-cache/" };
+    const exempt = [_][]const u8{ "third_party/", "/third_party/", "/tests/", "tests/", "apps/host/", "libs/core/ra8_posix/", ".pb-c.", "zig-pkg/", ".zig-cache/" };
     for (exempt) |e| {
         if (std.mem.indexOf(u8, path, e) != null) return true;
     }

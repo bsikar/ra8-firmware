@@ -14,9 +14,9 @@
 //!   zig build test -Dsuite=core
 //!   zig build test -Dsuite=security -Dfilter=psa
 //!   zig build test -Dsuite=all -Dshard=1/4
-//!   zig build test -Dchanged=libs/fw_box/src/box.zig
+//!   zig build test -Dchanged=libs/core/fw_box/src/box.zig
 //!   zig build fuzz | bench | unit-tests | list | build-only | check-core-hal
-//!   zig build select-affected -Dchanged=libs/fw_box/src/box.zig
+//!   zig build select-affected -Dchanged=libs/core/fw_box/src/box.zig
 
 const std = @import("std");
 

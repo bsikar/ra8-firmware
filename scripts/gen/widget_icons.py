@@ -14,8 +14,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "libs/fw_widget/src/icons"
-OUTPUT = ROOT / "libs/fw_widget/src/icons_atlas.bin"
+SOURCE = ROOT / "libs/os/fw_widget/src/icons"
+OUTPUT = ROOT / "libs/os/fw_widget/src/icons_atlas.bin"
 NAMES = ("back", "chevron_right", "play", "pause", "home", "library", "music", "settings", "search")
 SIZE = 16
 SCALE = 4

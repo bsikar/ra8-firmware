@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the generic DMA transfer substrate (libs/ra8_hal/src/ra8_dma.c).
+//! Unit tests for the generic DMA transfer substrate (libs/hal/ra8_hal/src/ra8_dma.c).
 
 const std = @import("std");
 const c = @import("hal_part1_api");

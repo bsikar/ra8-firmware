@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: IWDT window-mode refresh demo.
-//! Mirrors examples/ek_ra8d2/hw_validated/hil/iwdt_demo/src/main.c bring-up.
+//! Mirrors examples/ek_ra8d2/iwdt_demo/src/main.c bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

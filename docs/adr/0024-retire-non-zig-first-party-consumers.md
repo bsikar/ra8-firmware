@@ -13,7 +13,7 @@ first-party consumers across three additional languages:
   (paired HIL example alongside `ra8_box_pair_zig`), cross-language ABI
   fixtures (`tests/rust_abi_fixture`, `tests/zig_abi_fixture`,
   `tests/abi_chain_fixture`, `tests/zig_abi_pairs`), and host tools
-  (`apps/host/firmware_fingerprint`, `firmware_pipeline`, `firmware_report`).
+  (`tools/firmware_fingerprint`, `firmware_pipeline`, `firmware_report`).
 - **Go (~0.9k lines):** `apps/host/cbz2jof/go` (`cbz2jof` host converter).
 - **Objective-C (~0.5k lines):** `tools/rabook_viewer/src/ra8_viewer_view.m`
   (macOS AppKit/Metal viewer shim).
@@ -29,7 +29,7 @@ harnesses works against the Zig-only toolchain and language ledger goals
    cross-language ABI fixtures (`tests/rust_abi_fixture`,
    `tests/zig_abi_fixture`, `tests/abi_chain_fixture`, `tests/zig_abi_pairs`)
    under `RA8FW-1511` and `RA8FW-1577`.
-2. **Rust host tools:** Retire or port `apps/host/firmware_fingerprint`,
+2. **Rust host tools:** Retire or port `tools/firmware_fingerprint`,
    `firmware_pipeline`, and `firmware_report` to Zig so Cargo is no longer
    required in CI or dev setups.
 3. **Go (`apps/host/cbz2jof/go`):** Port to pure Zig and remove the Go module

@@ -42,30 +42,30 @@ const trust_zone_app = graph.cross_apps[6];
 /// translation units are not all compiled at the same preprocessor view.
 const off_target_app = graph.cross_apps[8];
 /// And the one that names NO_NSC, the only app in the tree that compiles none
-/// of libs/ra8_nsc/src, and the only one that is dual-core and TrustZone at
+/// of libs/security/ra8_nsc/src, and the only one that is dual-core and TrustZone at
 /// once.
 const no_nsc_app = graph.cross_apps[9];
 
 test "board opt-in gate drops the two sources an app must ask for" {
     try std.testing.expect(
-        sources.isGatedOutBoardSource(bare_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_console_stream.c"),
+        sources.isGatedOutBoardSource(bare_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_console_stream.c"),
     );
     try std.testing.expect(
-        sources.isGatedOutBoardSource(bare_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_touch.c"),
+        sources.isGatedOutBoardSource(bare_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_touch.c"),
     );
 }
 
 test "board opt-in gate keeps the universal board sources" {
     try std.testing.expect(
-        !sources.isGatedOutBoardSource(bare_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_clock.c"),
+        !sources.isGatedOutBoardSource(bare_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_clock.c"),
     );
     try std.testing.expect(
-        !sources.isGatedOutBoardSource(bare_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_pins.c"),
+        !sources.isGatedOutBoardSource(bare_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_pins.c"),
     );
     // The gate matches a suffix, not a substring: a source that merely mentions
     // the gated name must still be compiled.
     try std.testing.expect(
-        !sources.isGatedOutBoardSource(bare_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_touch_probe.c"),
+        !sources.isGatedOutBoardSource(bare_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_touch_probe.c"),
     );
 }
 
@@ -74,12 +74,12 @@ test "board opt-in gate opens for the app that names the library" {
     // apps: iic_b_facade_demo names ra8_io_bus, which satisfies the touch gate,
     // so the SAME source is kept here and dropped above.
     try std.testing.expect(
-        !sources.isGatedOutBoardSource(library_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_touch.c"),
+        !sources.isGatedOutBoardSource(library_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_touch.c"),
     );
     // ra8_io_bus does NOT satisfy the console-stream gate: that one hands back
     // an ra8_io_stream_t and needs the full ra8_io at link time.
     try std.testing.expect(
-        sources.isGatedOutBoardSource(library_app, "libs/ra8_board_ek_ra8d2/src/ra8_board_console_stream.c"),
+        sources.isGatedOutBoardSource(library_app, "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_console_stream.c"),
     );
 }
 
@@ -87,10 +87,10 @@ test "a library with no directory of its own still contributes an archive" {
     // ra8_io_bus has no libs/ra8_io_bus at all, so a graph built from the
     // directory listing gives it nothing and the link fails 200 TUs later.
     // Its bus facades are all Zig now (RA8FW-714), so the alias contributes
-    // no C: it is libs/ra8_io's include directory plus the ra8_io archive.
+    // no C: it is libs/core/ra8_io's include directory plus the ra8_io archive.
     const alias = sources.library_aliases[0];
     try std.testing.expectEqualStrings("ra8_io_bus", alias.name);
-    try std.testing.expectEqualStrings("libs/ra8_io/inc", alias.include_dir);
+    try std.testing.expectEqualStrings("libs/core/ra8_io/inc", alias.include_dir);
     try std.testing.expect(sources.declaresLibrary(library_app, "ra8_io_bus"));
     try std.testing.expect(!sources.declaresLibrary(bare_app, "ra8_io_bus"));
 
@@ -140,7 +140,7 @@ test "an app-local boot copy replaces the board copy, and only when it exists" {
     const app_copy = sources.bootSourcePath(allocator, dual_core_app, "trustzone_init.c", true);
     defer allocator.free(app_copy);
     try std.testing.expectEqualStrings(
-        "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/trustzone_init.c",
+        "examples/ek_ra8d2/cpu1_pingpong/src/trustzone_init.c",
         app_copy,
     );
 
@@ -148,11 +148,11 @@ test "an app-local boot copy replaces the board copy, and only when it exists" {
     // from the shared RA8 SoC boot layer instead.
     const soc_copy = sources.bootSourcePath(allocator, dual_core_app, "vector_table.c", false);
     defer allocator.free(soc_copy);
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/vector_table.c", soc_copy);
+    try std.testing.expectEqualStrings("libs/hal/ra8_hal/src/boot/vector_table.c", soc_copy);
 
     const bare_copy = sources.bootSourcePath(allocator, bare_app, "trustzone_init.c", false);
     defer allocator.free(bare_copy);
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/trustzone_init.c", bare_copy);
+    try std.testing.expectEqualStrings("libs/hal/ra8_hal/src/boot/trustzone_init.c", bare_copy);
 }
 
 test "a shared SoC or board Zig boot unit replaces the C copy but never an app copy" {
@@ -160,30 +160,30 @@ test "a shared SoC or board Zig boot unit replaces the C copy but never an app c
 
     const zig_unit = sources.resolveBootUnit(allocator, bare_app, "secure_exception.c", false, true);
     defer allocator.free(zig_unit.zig);
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/secure_exception.zig", zig_unit.zig);
+    try std.testing.expectEqualStrings("libs/hal/ra8_hal/src/boot/secure_exception.zig", zig_unit.zig);
 
     // A board-level Zig override still beats the shared SoC default.
     const board_zig = sources.resolveBootUnitWithBoard(allocator, bare_app, "system_init.c", false, true, false, true);
     defer allocator.free(board_zig.zig);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/system_init.zig", board_zig.zig);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/src/boot/system_init.zig", board_zig.zig);
 
     // A board-level C override still beats the shared SoC default when no board Zig exists.
     const board_c = sources.resolveBootUnitWithBoard(allocator, bare_app, "system_init.c", false, false, true, true);
     defer allocator.free(board_c.c);
-    try std.testing.expectEqualStrings("libs/ra8_board_ek_ra8d2/src/boot/system_init.c", board_c.c);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ek_ra8d2/src/boot/system_init.c", board_c.c);
 
     // An app-local C copy still wins over both board and SoC Zig units (the override rule).
     const app_unit = sources.resolveBootUnitWithBoard(allocator, dual_core_app, "trustzone_init.c", true, true, true, true);
     defer allocator.free(app_unit.c);
     try std.testing.expectEqualStrings(
-        "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/trustzone_init.c",
+        "examples/ek_ra8d2/cpu1_pingpong/src/trustzone_init.c",
         app_unit.c,
     );
 
     // With no Zig unit the shared SoC C copy is linked.
     const c_unit = sources.resolveBootUnit(allocator, bare_app, "nmi_exception.c", false, false);
     defer allocator.free(c_unit.c);
-    try std.testing.expectEqualStrings("libs/ra8_hal/src/boot/nmi_exception.c", c_unit.c);
+    try std.testing.expectEqualStrings("libs/hal/ra8_hal/src/boot/nmi_exception.c", c_unit.c);
 }
 
 test "isReplaced matches whole basename, not by prefix" {
@@ -235,11 +235,11 @@ test "a middleware TU takes its own bar, and assembly is not the C bar" {
     };
 
     const c_flags = mw.unitFlags(toolchain, mw.fw_rtos, .{
-        .path = "libs/fw_rtos/src/runtime.zig",
+        .path = "libs/os/fw_rtos/src/runtime.zig",
         .language = .c,
     });
     const asm_flags = mw.unitFlags(toolchain, mw.fw_rtos, .{
-        .path = "libs/fw_rtos/src/boot.S",
+        .path = "libs/os/fw_rtos/src/boot.S",
         .language = .assembly,
     });
 
@@ -315,7 +315,7 @@ test "the frame gate is spelled at the app's own budget, not at one constant" {
 }
 
 test "the console-stream gate opens only for the app that names ra8_io" {
-    const console = "libs/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_console_stream.c";
+    const console = "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_console_stream.c";
 
     // The arm no app in the table had taken before ra8_io_swap_demo: the unit
     // hands back an ra8_io_stream_t, so naming the full ra8_io keeps it.
@@ -328,13 +328,13 @@ test "the console-stream gate opens only for the app that names ra8_io" {
     try std.testing.expect(sources.isGatedOutBoardSource(bare_app, console));
 
     // The touch unit is satisfied by either library, so it is kept for both.
-    const touch = "libs/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_touch.c";
+    const touch = "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_touch.c";
     try std.testing.expect(!sources.isGatedOutBoardSource(deep_stack_app, touch));
     try std.testing.expect(!sources.isGatedOutBoardSource(library_app, touch));
 }
 
 test "a gated library unit is dropped unless its companion library is named" {
-    const vsource = "libs/ra8_io/src/ra8_io_blockdev_vsource.zig";
+    const vsource = "libs/core/ra8_io/src/ra8_io_blockdev_vsource.zig";
 
     // ra8_io globs it in; fw_mem is what keeps it. ra8_io_swap_demo names
     // the first and not the second, which is the arm CMake was measured on.
@@ -344,13 +344,13 @@ test "a gated library unit is dropped unless its companion library is named" {
 
     // Every other unit out of the same directory stays.
     try std.testing.expect(
-        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/ra8_io/src/ra8_io_blockdev_xspi.zig"),
+        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/core/ra8_io/src/ra8_io_blockdev_xspi.zig"),
     );
 
     // And the gate is keyed on the whole path, not on a name fragment: an
     // app-local file that merely ends the same way is untouched.
     try std.testing.expect(
-        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/fw_mem/src/ra8_io_blockdev_vsource.zig"),
+        !sources.isGatedOutLibrarySource(deep_stack_app, "libs/core/fw_mem/src/ra8_io_blockdev_vsource.zig"),
     );
 }
 
@@ -387,20 +387,20 @@ test "EXTRA_SRCS helpers are compiled in, in the order the app names them" {
 
 test "NSC_SRCS compiles the named veneer subset and drops the rest" {
     // The app names exactly one of the ten translation units in
-    // libs/ra8_nsc/src. The other nine do not compile under its secure
+    // libs/security/ra8_nsc/src. The other nine do not compile under its secure
     // configuration, and a glob puts them in an image CMake never put them in.
-    try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
-    try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_eth.c"));
-    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
+    try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/security/ra8_nsc/src/ra8_nsc_comms.c"));
+    try std.testing.expect(sources.isGatedOutNscSource(trust_zone_app, "libs/security/ra8_nsc/src/ra8_nsc_eth.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/security/ra8_nsc/src/ra8_nsc_cgc.zig"));
 
     // The other arm: an app naming no NSC_SRCS gets the whole directory, so
     // the rule is a narrowing and not a filter every app pays.
-    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
-    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
+    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/security/ra8_nsc/src/ra8_nsc_comms.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(bare_app, "libs/security/ra8_nsc/src/ra8_nsc_cgc.zig"));
 
     // And it is scoped to that one directory: a same-named file elsewhere is
     // not swept up by an app that narrowed the NSC set.
-    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/fw_core/src/ra8_nsc_comms.c"));
+    try std.testing.expect(!sources.isGatedOutNscSource(trust_zone_app, "libs/core/fw_core/src/ra8_nsc_comms.c"));
 }
 
 test "TrustZone is the two flags, on the app that declares it and no other" {
@@ -445,7 +445,7 @@ test "the secure half names the CMSE import library, and only it does" {
         defer std.testing.allocator.free(own);
         const expected = try std.fmt.allocPrint(
             std.testing.allocator,
-            "examples/ek_ra8d2/hil_needs_revalidation/tz_nsc_cgc_usb/src/{s}",
+            "examples/ek_ra8d2/tz_nsc_cgc_usb/src/{s}",
             .{boot},
         );
         defer std.testing.allocator.free(expected);
@@ -460,7 +460,7 @@ const ns_image_of = trust_zone_app.ns.?;
 
 test "the NS image compiles its Zig USB bridge source directly" {
     try std.testing.expectEqual(@as(usize, 1), ns_image_of.zig_sources.len);
-    try std.testing.expectEqualStrings("libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
+    try std.testing.expectEqualStrings("libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig", ns_image_of.zig_sources[0]);
 }
 
 test "the NS suppressions ride last after the warning profile when present" {
@@ -515,7 +515,7 @@ test "the NS image's own sources are exactly the AUX_SRCS the secure image exclu
     // one, which does not carry the shims.
     try std.testing.expectEqualStrings("", ns_image_of.uses);
     // No LINKER override and no XIP: this image's script is CONFIGURED from
-    // libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in for the SRAM-run layout, so
+    // libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in for the SRAM-run layout, so
     // there is no path in the source tree to name. Both substituted values
     // come off the board map, and the configured script carries no leftover
     // @RA8_NS_*@ placeholder.
@@ -543,25 +543,25 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
 
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/fw_crypto/src/fw_crypto.c",
+        "libs/security/fw_crypto/src/fw_crypto.c",
     ));
     try std.testing.expect(sources.isOffTargetSource(
         off_target_app,
-        "libs/fw_crypto/src/fw_crypto_fake.c",
+        "libs/security/fw_crypto/src/fw_crypto_fake.c",
     ));
     // Its own main.c, a universal unit and a unit of the board it names in
     // LIBS all stay at the ordinary bar.
     try std.testing.expect(!sources.isOffTargetSource(
         off_target_app,
-        "examples/ek_ra8d2/hw_validated/hil/crypto_aes_demo/src/main.c",
+        "examples/ek_ra8d2/crypto_aes_demo/src/main.c",
     ));
     try std.testing.expect(!sources.isOffTargetSource(
         off_target_app,
-        "libs/fw_core/src/ra8_scb.c",
+        "libs/core/fw_core/src/ra8_scb.c",
     ));
     try std.testing.expect(!sources.isOffTargetSource(
         off_target_app,
-        "libs/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_led.c",
+        "libs/boards/ra8_board_ek_ra8d2/src/ra8_board_ek_ra8d2_led.c",
     ));
     // And no other app in the table takes the define at all, which is what
     // makes the predicate a rule rather than a constant: the same path under
@@ -570,7 +570,7 @@ test "OFF_TARGET_LIBS carries the define on its own units and on nothing else" {
         if (std.mem.eql(u8, app.name, off_target_app.name)) continue;
         try std.testing.expect(!sources.isOffTargetSource(
             app,
-            "libs/fw_crypto/src/fw_crypto.c",
+            "libs/security/fw_crypto/src/fw_crypto.c",
         ));
     }
 }
@@ -601,26 +601,26 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     // NO_NSC compiles none of the directory.
     try std.testing.expect(no_nsc_app.no_nsc);
     for ([_][]const u8{
-        "libs/ra8_nsc/src/ra8_nsc_cgc.zig",
-        "libs/ra8_nsc/src/ra8_nsc_comms.c",
-        "libs/ra8_nsc/src/ra8_nsc_xspi.c",
+        "libs/security/ra8_nsc/src/ra8_nsc_cgc.zig",
+        "libs/security/ra8_nsc/src/ra8_nsc_comms.c",
+        "libs/security/ra8_nsc/src/ra8_nsc_xspi.c",
     }) |unit| {
         try std.testing.expect(!sources.nscIsCompiled(no_nsc_app, unit));
     }
 
     // NSC_SRCS compiles exactly the named subset: the same first unit the
     // app above drops is the one unit this app keeps.
-    try std.testing.expect(sources.nscIsCompiled(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_cgc.zig"));
-    try std.testing.expect(!sources.nscIsCompiled(trust_zone_app, "libs/ra8_nsc/src/ra8_nsc_comms.c"));
+    try std.testing.expect(sources.nscIsCompiled(trust_zone_app, "libs/security/ra8_nsc/src/ra8_nsc_cgc.zig"));
+    try std.testing.expect(!sources.nscIsCompiled(trust_zone_app, "libs/security/ra8_nsc/src/ra8_nsc_comms.c"));
 
     // And an app that names neither keyword compiles the whole directory,
     // which is the arm every pre-TrustZone app takes.
     try std.testing.expect(!bare_app.no_nsc);
     try std.testing.expectEqual(@as(usize, 0), bare_app.nsc_srcs.len);
     for ([_][]const u8{
-        "libs/ra8_nsc/src/ra8_nsc_cgc.zig",
-        "libs/ra8_nsc/src/ra8_nsc_comms.c",
-        "libs/ra8_nsc/src/ra8_nsc_xspi.c",
+        "libs/security/ra8_nsc/src/ra8_nsc_cgc.zig",
+        "libs/security/ra8_nsc/src/ra8_nsc_comms.c",
+        "libs/security/ra8_nsc/src/ra8_nsc_xspi.c",
     }) |unit| {
         try std.testing.expect(sources.nscIsCompiled(bare_app, unit));
     }
@@ -630,9 +630,9 @@ test "the NSC set is one decision with three arms, and every app takes one" {
     // unit.
     try std.testing.expect(sources.nscIsCompiled(
         no_nsc_app,
-        "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc/src/main.zig",
+        "examples/ek_ra8d2/cpu1_pingpong_ipc/src/main.zig",
     ));
-    try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/fw_core/src/ra8_scb.c"));
+    try std.testing.expect(sources.nscIsCompiled(no_nsc_app, "libs/core/fw_core/src/ra8_scb.c"));
     // Both cpu1_pingpong_ipc and rtos_wear_level_demo take the NO_NSC arm, so
     // the predicate is exercised across distinct app shapes rather than as a constant.
     var excluding: usize = 0;
@@ -644,13 +644,13 @@ test "the NSC set is one decision with three arms, and every app takes one" {
 
 test "excluding the NSC sources does not take their include directory off the path" {
     // The two halves of the keyword are not symmetrical, and this is the half
-    // a listing cannot tell you: libs/ra8_nsc/inc is in the UNIVERSAL include
+    // a listing cannot tell you: libs/security/ra8_nsc/inc is in the UNIVERSAL include
     // set, fed by its own list rather than by the source glob, so it stays on
     // the path of every unit in an app that compiles none of those sources.
     // The app's own headers still name the veneer prototypes it calls the
     // Non-Secure world through.
-    try std.testing.expect(indexOf(&sources.cross_include_dirs, "libs/ra8_nsc/inc") != null);
-    try std.testing.expect(indexOf(&sources.cross_source_dirs, "libs/ra8_nsc/src") != null);
+    try std.testing.expect(indexOf(&sources.cross_include_dirs, "libs/security/ra8_nsc/inc") != null);
+    try std.testing.expect(indexOf(&sources.cross_source_dirs, "libs/security/ra8_nsc/src") != null);
 }
 
 test "the app that excludes the NSC set names nothing else that could explain its rows" {

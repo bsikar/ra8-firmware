@@ -62,15 +62,8 @@ pub fn extraSources(_: *std.Build, _: []const []const u8) []const []const u8 {
 }
 
 /// Transitive include directories pulled in alongside `extraSources`.
-pub fn extraIncludeDirs(b: *std.Build, libs: []const []const u8) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    if (hasLib(libs, "fw_reflow") or hasLib(libs, "fw_rabook_compile")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/fw_reflow/src");
-    }
-    if (hasLib(libs, "fw_epub")) {
-        appendUnique(b.allocator, &out, "apps/shared_libs/fw_epub/src");
-    }
-    return out.items;
+pub fn extraIncludeDirs(_: *std.Build, _: []const []const u8) []const []const u8 {
+    return &.{};
 }
 
 pub fn definesForLibraries(libs: []const []const u8) []const []const u8 {

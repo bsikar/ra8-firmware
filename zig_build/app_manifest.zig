@@ -13,7 +13,7 @@ const ns_image_mod = @import("ns_image.zig");
 const src_tree = @import("src_tree.zig");
 
 pub const filename = "app.zon";
-pub const roots = [_][]const u8{ "examples", "apps" };
+pub const roots = [_][]const u8{"examples"};
 const max_manifest_bytes = 256 * 1024;
 
 /// Declarative per-app manifest (`<app_dir>/app.zon`) covering every
@@ -68,11 +68,11 @@ pub const DiscoveredApp = struct {
 
 pub fn resolveBoardPath(allocator: std.mem.Allocator, board: []const u8) []const u8 {
     if (std.mem.startsWith(u8, board, "libs/")) return board;
-    return std.fmt.allocPrint(allocator, "libs/ra8_board_{s}", .{board}) catch @panic("OOM");
+    return std.fmt.allocPrint(allocator, "libs/boards/ra8_board_{s}", .{board}) catch @panic("OOM");
 }
 
 pub fn shortBoardName(board: []const u8) []const u8 {
-    const prefix = "libs/ra8_board_";
+    const prefix = "libs/boards/ra8_board_";
     if (std.mem.startsWith(u8, board, prefix)) return board[prefix.len..];
     return board;
 }

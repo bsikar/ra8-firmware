@@ -142,7 +142,7 @@ test "declaring JPEG reaches the same surface as sniffing it" {
     try std.testing.expectEqual(k_t_rgb_bytes, img.used_bytes);
 }
 
-// MC/DC: `(dst_stride != 0) && (dst_stride > stride)` in `libs/fw_jpeg/src/fw_jpeg_imgdec.c`.
+// MC/DC: `(dst_stride != 0) && (dst_stride > stride)` in `libs/codecs/fw_jpeg/src/fw_jpeg_imgdec.c`.
 test "a padded destination stride is refused, not silently ignored" {
     try ensureFixture();
     var dec: c.fw_imgdec_t = .{};

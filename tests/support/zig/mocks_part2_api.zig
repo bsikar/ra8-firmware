@@ -1550,7 +1550,7 @@ pub extern fn ra8_ulpt_start(channel: u8, period: u32) callconv(.c) ra8_err_t;
 pub extern fn ra8_ulpt_stop(channel: u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_ulpt_get_status(channel: u8, out_mask: [*c]u8) callconv(.c) ra8_err_t;
 
-/// `libs/ra8_hal/src/xspi_init_abi.zig` exports `mode: u32`; `ra8_xspi_lio_mode_t` (`u16`) widens implicitly.
+/// `libs/hal/ra8_hal/src/xspi_init_abi.zig` exports `mode: u32`; `ra8_xspi_lio_mode_t` (`u16`) widens implicitly.
 pub extern fn ra8_xspi_init(instance: u8, mode: u32) callconv(.c) ra8_err_t;
 
 // ---- ra8_usb / ra8_usb_cdc / ra8_usb_hmsc / ra8_usb_pal --------------------

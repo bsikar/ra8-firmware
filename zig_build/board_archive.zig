@@ -14,7 +14,7 @@ const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const src_tree = @import("src_tree.zig");
 
-/// `libs/ra8_board_ek_ra8d2` -> `ra8_board_ek_ra8d2`. The directory basename
+/// `libs/boards/ra8_board_ek_ra8d2` -> `ra8_board_ek_ra8d2`. The directory basename
 /// is the workspace dependency name and archive artifact name.
 pub fn nameFor(board_dir: []const u8) []const u8 {
     return std.fs.path.basename(board_dir);
@@ -42,12 +42,12 @@ pub fn forTarget(
 }
 
 /// The RA8 chip clock adapter that resolves `fw_clock_ra8_iface` for the board
-/// clock profile (`libs/if_ra8_cgc`).
+/// clock profile (`libs/hal/if_ra8_cgc`).
 pub const chip_clock_adapter = "if_ra8_cgc";
 
 /// Whether the chip clock adapter is present as a Zig package to link.
 pub fn hasChipClockAdapter(b: *std.Build) bool {
-    const build_file = b.fmt("libs/{s}/build.zig", .{chip_clock_adapter});
+    const build_file = b.fmt("libs/hal/{s}/build.zig", .{chip_clock_adapter});
     return src_tree.exists(b, build_file);
 }
 
@@ -64,12 +64,12 @@ pub fn chipClockAdapterForTarget(
     return dependency.artifact(chip_clock_adapter).getEmittedBin();
 }
 
-/// The RA8 chip GPT adapter that binds the board GPT profile (`libs/if_ra8_gpt`).
+/// The RA8 chip GPT adapter that binds the board GPT profile (`libs/hal/if_ra8_gpt`).
 pub const chip_gpt_adapter = "if_ra8_gpt";
 
 /// Whether the chip GPT adapter is present as a Zig package to link.
 pub fn hasChipGptAdapter(b: *std.Build) bool {
-    const build_file = b.fmt("libs/{s}/build.zig", .{chip_gpt_adapter});
+    const build_file = b.fmt("libs/hal/{s}/build.zig", .{chip_gpt_adapter});
     return src_tree.exists(b, build_file);
 }
 

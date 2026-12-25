@@ -37,7 +37,7 @@ dynamic allocation.
 +-------+------------+------------+-------------+-------------+---------------+
         |            |            |             |             |
    [EpubAdapter] [PdfAdapter] [DjvuAdapter] [ComicAdapter] [RabookAdapter]
-   (fw_epub +     (libs/fw_pdf) (libs/fw_pdf (fw_comic +    (fw_book /
+   (fw_epub +     (libs/codecs/fw_pdf) (libs/codecs/fw_pdf (fw_comic +    (fw_book /
     fw_reflow +                  DjVu mod)    fw_unarch +    RBKC chunks)
     fw_layout)                                fw_jof/webp)
         \            |            |             |            /
@@ -107,7 +107,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   (retained in full; not superseded or deleted).
 - **Code ownership:** `apps/shared_libs/fw_epub/` (OCF/ZIP container, `META-INF/container.xml`,
   OPF manifest/spine/Dublin Core metadata, NCX + EPUB 3 NAV), `apps/shared_libs/fw_reflow/`
-  (typography & text reflow), and `apps/shared_libs/fw_layout/` (zero-heap CSS cascade, box
+  (typography & text reflow), and `libs/codecs/fw_layout/` (zero-heap CSS cascade, box
   model, tables, bidi, display list).
 - **Adapter:** `fw_reader.adapters.EpubAdapter` (`reflowable`, `has_toc`, `has_text_layer`,
   `supports_vertical_cjk`, `supports_annotations`).
@@ -115,7 +115,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   skipped/rejected deterministically; DRM (`META-INF/encryption.xml`) is rejected with a clear
   user-facing error; unknown wrapper tags (`<div>`, `<span>`, `<section>`) flow through cleanly.
 
-### 2.2 PDF 1.7 / 2.0 (`libs/fw_pdf`, `RA8FW-1760..1769`)
+### 2.2 PDF 1.7 / 2.0 (`libs/codecs/fw_pdf`, `RA8FW-1760..1769`)
 
 - **Parser & Object Model:** Pure-Zig zero-heap PDF lexer, indirect object table, classic
   `xref` tables, PDF 1.5 compressed cross-reference streams and `ObjStm` object streams, and
@@ -133,7 +133,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   2-column article zoom, and text-extraction reflow mode.
 - **Adapter:** `fw_reader.adapters.PdfAdapter`.
 
-### 2.3 DjVu (`libs/fw_pdf` DjVu module, `RA8FW-1770`)
+### 2.3 DjVu (`libs/codecs/fw_pdf` DjVu module, `RA8FW-1770`)
 
 - **Container:** Pure-Zig `AT&TFORM` IFF85 chunk parser supporting single-page `DJVU`,
   bundled multi-page `DJVM` (`DIRM` directory), and shared-dictionary `DJVI` forms.
@@ -146,9 +146,9 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
 ### 2.4 Comic & Manga Archives: CBZ / CB7 / CBR / CBT & Longstrip
 
 - **Code ownership:** `apps/shared_libs/fw_comic/` (ZIP/CBZ, RAR4/RAR5/CBR, TAR/CBT, tile
-  slicing), `apps/shared_libs/fw_unarch/` (GZIP/TAR/XZ/LZMA streaming unpackers),
-  `apps/shared_libs/fw_jof/` (banded grayscale JOF), `apps/shared_libs/fw_webp/`,
-  `apps/shared_libs/fw_longstrip/` (vertical webtoon compositor), and `apps/shared_libs/fw_zoom/`.
+  slicing), `libs/codecs/fw_unarch/` (GZIP/TAR/XZ/LZMA streaming unpackers),
+  `apps/shared_libs/fw_jof/` (banded grayscale JOF), `libs/codecs/fw_webp/`,
+  `apps/shared_libs/fw_longstrip/` (vertical webtoon compositor), and `libs/codecs/fw_zoom/`.
 - **Capabilities:** Fixed-layout high-resolution image pages (`1440x1920` typical), native
   `RTL` manga page progression and `LTR` western comic progression, double-page spread
   detection (`PageMetrics.is_spread`), panel/margin auto-crop, and `gray8` / `gray4` / `mono1`
@@ -169,11 +169,11 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
 
 ---
 
-## 3. Publication & CJK Typography (`libs/fw_ttf` + `apps/shared_libs/fw_reflow`, `RA8FW-1771..1779`)
+## 3. Publication & CJK Typography (`libs/codecs/fw_ttf` + `apps/shared_libs/fw_reflow`, `RA8FW-1771..1779`)
 
 | Capability | Module | Specification Summary |
 |------------|--------|-----------------------|
-| **OpenType Shaping** | `libs/fw_ttf` | `kern` table, `GPOS` pair positioning, `GSUB` standard ligatures, and vertical `vert`/`vrt2` glyph substitution for Japanese vertical punctuation and brackets. |
+| **OpenType Shaping** | `libs/codecs/fw_ttf` | `kern` table, `GPOS` pair positioning, `GSUB` standard ligatures, and vertical `vert`/`vrt2` glyph substitution for Japanese vertical punctuation and brackets. |
 | **Optimal Line Breaking** | `apps/shared_libs/fw_reflow` | Zero-heap bounded sliding-window Knuth-Plass paragraph justification with optical hanging punctuation. |
 | **Hyphenation** | `apps/shared_libs/fw_reflow` | Liang hyphenation engine backed by compact binary prefix-trie pattern dictionaries (English + multi-language). |
 | **Vertical CJK (`vertical-rl`)** | `apps/shared_libs/fw_reflow` | Right-to-left vertical columns, JIS X 4051 *kinsoku shori* line-start/line-end prohibition rules, and *tate-chu-yoko* (upright horizontal 2-3 digit numerals in vertical runs). |
@@ -197,7 +197,7 @@ Every format adapter implements the `DocumentProvider.VTable` interface (or uses
   chapter/book, and daily reading logs; pure in-memory Markdown and JSON highlight
   export/import.
 
-### 4.2 OPDS 1.2, Calibre, LAN Book-Drop & KOSync (`libs/fw_sync`, `RA8FW-1787..1793`)
+### 4.2 OPDS 1.2, Calibre, LAN Book-Drop & KOSync (`libs/net/fw_sync`, `RA8FW-1787..1793`)
 
 - **OPDS 1.2 Parser:** Zero-heap Atom/OPDS 1.2 XML parser covering navigation feeds,
   acquisition feeds, pagination links (`next`/`previous`), OpenSearch templates, and cover

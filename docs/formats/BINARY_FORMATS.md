@@ -37,12 +37,12 @@ artifact, and only earns an entry here).
 |-------|--------|------|----------|---------------|
 | `JOF1` / `JOFE` | Jump-Offset band-tile atlas | `apps/shared_libs/fw_jof` | `jof_produce()`, `rabook_imagepack convert` | [`JOF.md`](JOF.md) |
 | `RBKC` | Chunked `.rabook` container | `apps/shared_libs/fw_book` | `tools/epub_compile/src/epub_compile.py` | [`RBKC.md`](RBKC.md) |
-| `NPU1` | `.npub` Ethos-U55 model container | `libs/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
-| `ROT1` | Root-of-trust signed-image trailer | `libs/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
-| `NSR1` | Non-Secure image RoT header | `libs/ra8_tz_secure_boot` | `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
-| `FWAP` | `.fwapp` signed RTOS module container | `libs/fw_app` | `libs/fw_app/tools/fwapp_pack.zig` | [`FWAP.md`](FWAP.md) |
-| `TRN1` | Per-chapter translation sidecar | `libs/fw_translate` | `libs/fw_translate` | [`TRN1.md`](TRN1.md) |
-| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
+| `NPU1` | `.npub` Ethos-U55 model container | `libs/hal/ra8_hal` | `tools/vela/src/vela_gen.py` | [`NPU1.md`](NPU1.md) |
+| `ROT1` | Root-of-trust signed-image trailer | `libs/security/ra8_dfu` | `scripts/secrets/rot_sign.py` | [`ROT1.md`](ROT1.md) |
+| `NSR1` | Non-Secure image RoT header | `libs/security/ra8_tz_secure_boot` | `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py`, `libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` | [`NSR1.md`](NSR1.md) |
+| `FWAP` | `.fwapp` signed RTOS module container | `libs/os/fw_app` | `libs/os/fw_app/tools/fwapp_pack.zig` | [`FWAP.md`](FWAP.md) |
+| `TRN1` | Per-chapter translation sidecar | `libs/core/fw_translate` | `libs/core/fw_translate` | [`TRN1.md`](TRN1.md) |
+| `TMNT` / `TVOC` / `TSLT` | Marian NMT weights, SentencePiece vocab, and lexical shortlist | `libs/core/fw_translate` | `tools/marian_conv` | [`TMNT.md`](TMNT.md) |
 | `RAD1` | Offline compressed prefix-trie dictionary (EN/JA) | `libs/fw_reader` | `libs/fw_reader/src/dict_builder.zig` | [`READER_FORMATS.md`](../READER_FORMATS.md) |
 
 Suggested dependency reading order: `JOF` (shared vocabulary: index, seek, working set, edge clamp) -> `RBKC` (flat-blob chunking) -> `ROT1` (authenticated images) -> `NSR1` (TrustZone boundary) -> `NPU1` -> `TMNT` (host-compiled ML payloads).
@@ -57,8 +57,8 @@ them as "formats" would imply a stability guarantee none of them has.
 | Magic | What it actually is | Why no spec |
 |-------|--------------------|-------------|
 | `RBK1` | A four-byte stamp (`k_rabook_import_stamp_magic`, `0x52424B31`) the importer writes to mark a blob as having passed import | Not a container. It is one word inside a structure the same library owns end to end -- there is no independent reader, so there is no wire contract. Covered where it is used, in `apps/shared_libs/fw_rabook_import/src/`. |
-| `NPUQ` | A four-character tag on the NPU quantisation helper (`tag` in `libs/ra8_hal/src/npu_quant.zig`) | A logging/identification string in one translation unit. It is never serialised to a file. |
-| `SE55` | "Emu-Ethos-U55" marker in the high bits of a emulated NPU command word (`libs/ra8_hal/src/internal/npu.zig`) | A *register-level convention* between the firmware and `ra8_emulator`, not an on-disk format. It exists so a host test can distinguish an emulated command from noise. Specified where it belongs, in `libs/ra8_hal/src/internal/npu.zig`. |
+| `NPUQ` | A four-character tag on the NPU quantisation helper (`tag` in `libs/hal/ra8_hal/src/npu_quant.zig`) | A logging/identification string in one translation unit. It is never serialised to a file. |
+| `SE55` | "Emu-Ethos-U55" marker in the high bits of a emulated NPU command word (`libs/hal/ra8_hal/src/internal/npu.zig`) | A *register-level convention* between the firmware and `ra8_emulator`, not an on-disk format. It exists so a host test can distinguish an emulated command from noise. Specified where it belongs, in `libs/hal/ra8_hal/src/internal/npu.zig`. |
 
 Two more four-character strings turn up in a naive grep and are **not** magics
 at all, recorded here so the next person does not re-investigate them:

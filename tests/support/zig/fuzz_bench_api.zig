@@ -394,7 +394,7 @@ pub fn eff_parse_eth_header(
     return k_ra8_ok;
 }
 
-// ---- libs/ra8_hal/src/crc.zig & libs/ra8_hal/src/regs/crc.zig ---------------
+// ---- libs/hal/ra8_hal/src/crc.zig & libs/hal/ra8_hal/src/regs/crc.zig ---------------
 pub const ra8_crc_poly_t = u8;
 pub const k_ra8_crc_poly_none: ra8_crc_poly_t = 0;
 pub const k_ra8_crc_poly_8: ra8_crc_poly_t = 1;
@@ -407,7 +407,7 @@ pub extern fn ra8_crc_init(poly: ra8_crc_poly_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_crc_compute(data: [*c]const u8, len: u32, out_crc: ?*u32) callconv(.c) ra8_err_t;
 pub extern fn ra8_crc_reset() callconv(.c) void;
 
-// ---- libs/fw_gfx/inc/fw_gfx.h & fw_gfx_font.h ------------------------------
+// ---- libs/os/fw_gfx/inc/fw_gfx.h & fw_gfx_font.h ------------------------------
 pub const fw_gfx_format_t = u8;
 pub const k_ra8_gfx_format_rgb565: fw_gfx_format_t = 2;
 pub const k_ra8_gfx_format_rgb888: fw_gfx_format_t = 3;
@@ -435,7 +435,7 @@ pub extern fn fw_gfx_text_out(
     bg_color: u32,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_jpeg/inc/fw_jpeg_sw.h -----------------------------------------
+// ---- libs/codecs/fw_jpeg/inc/fw_jpeg_sw.h -----------------------------------------
 pub extern fn fw_jpeg_sw_get_dimensions(
     jpeg_buf: [*c]const u8,
     jpeg_len: u32,
@@ -460,7 +460,7 @@ pub extern fn fw_jpeg_sw_encode(
     out_len: ?*u32,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_modem_at/inc/fw_modem_at.h ------------------------------------
+// ---- libs/net/fw_modem_at/inc/fw_modem_at.h ------------------------------------
 pub const fw_modem_at_io_t = extern struct {
     tx_byte: ?*const fn (ctx: ?*anyopaque, byte: u8) callconv(.c) ra8_err_t = null,
     rx_byte: ?*const fn (ctx: ?*anyopaque, out_byte: ?*u8) callconv(.c) ra8_err_t = null,
@@ -482,7 +482,7 @@ pub extern fn fw_modem_at_send_cmd(
     timeout_ms: u16,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/ra8_hal/inc/ra8_usb_device.h & libs/ra8_usb_pal/inc/ra8_usb_pal.h
+// ---- libs/hal/ra8_hal/inc/ra8_usb_device.h & libs/drivers/ra8_usb_pal/inc/ra8_usb_pal.h
 pub const ra8_usb_speed_t = u8;
 pub const k_ra8_usb_speed_fs: ra8_usb_speed_t = 0;
 pub const k_ra8_usb_speed_hs: ra8_usb_speed_t = 1;
@@ -509,7 +509,7 @@ pub extern fn ra8_usb_pal_ep_open(
 pub extern fn ra8_usb_pal_ep_send(ep_addr: u8, data: [*c]const u8, len: u16) callconv(.c) ra8_err_t;
 pub extern fn ra8_usb_pal_ep_recv(ep_addr: u8, out_buf: [*c]u8, inout_len: ?*u16) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_tls/inc/fw_tls.h ----------------------------------------------
+// ---- libs/security/fw_tls/inc/fw_tls.h ----------------------------------------------
 pub const fw_tls_verify_mode_t = u8;
 pub const k_ra8_tls_verify_default: fw_tls_verify_mode_t = 0;
 pub const k_ra8_tls_verify_none: fw_tls_verify_mode_t = 1;
@@ -567,7 +567,7 @@ pub extern fn fw_tls_recv(
     out_received: ?*usize,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/ra8_hal/inc/ra8_canfd.h ------------------------------------------
+// ---- libs/hal/ra8_hal/inc/ra8_canfd.h ------------------------------------------
 pub const k_ra8_canfd_data_bytes_max: u8 = 64;
 
 pub const ra8_canfd_frame_t = extern struct {
@@ -582,7 +582,7 @@ pub const ra8_canfd_frame_t = extern struct {
 pub extern fn ra8_canfd_init(channel: u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_canfd_receive(channel: u8, out_frame: ?*ra8_canfd_frame_t) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_fs/inc/fw_fs.h & ra8_fs_types.h -------------------------------
+// ---- libs/core/fw_fs/inc/fw_fs.h & ra8_fs_types.h -------------------------------
 pub const ra8_fs_backend_t = extern struct {
     read_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]u8) callconv(.c) ra8_err_t = null,
     write_block: ?*const fn (ctx: ?*anyopaque, lba: u64, count: u32, buf: [*c]const u8) callconv(.c) ra8_err_t = null,
@@ -795,7 +795,7 @@ pub extern fn fw_rar_extract(
     got: ?*usize,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_core/inc/ra8_decomp_limits.h ----------------------------------
+// ---- libs/core/fw_core/inc/ra8_decomp_limits.h ----------------------------------
 pub const ra8_decomp_limits_t = extern struct {
     max_output_bytes: u64 = 0,
     max_ratio: u32 = 0,
@@ -833,7 +833,7 @@ pub extern fn ra8_decomp_check_declared(
     out_size: u64,
 ) callconv(.c) ra8_err_t;
 
-// ---- libs/fw_c6link/inc/fw_c6link.h & fw_c6link_internal.h -----------------
+// ---- libs/net/fw_c6link/inc/fw_c6link.h & fw_c6link_internal.h -----------------
 pub const k_ra8_c6link_frame_bytes: u16 = 1600;
 pub const k_ra8_c6link_header_bytes: u16 = 12;
 pub const k_ra8_c6link_max_payload: u16 = 1588;

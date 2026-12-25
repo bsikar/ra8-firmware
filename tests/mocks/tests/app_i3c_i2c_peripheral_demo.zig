@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test for examples/ek_ra8d2/hw_pending/i3c_i2c_peripheral_demo/src/main.c.
+//! Integration test for examples/ek_ra8d2/i3c_i2c_peripheral_demo/src/main.c.
 //! Replays the IIC_B peripheral open + status / receive / send sequence.
 
 const std = @import("std");

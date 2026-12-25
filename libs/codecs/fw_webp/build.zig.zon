@@ -1,0 +1,19 @@
+.{
+    .name = .webp,
+    .version = "0.1.0",
+    .fingerprint = 0x9e7e36ebf017aed5,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_imgdec = .{ .path = "../fw_imgdec" },
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .fw_arch_armv8m = .{ .path = "../../core/fw_arch_armv8m" },
+        .fw_mem = .{ .path = "../../core/fw_mem" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

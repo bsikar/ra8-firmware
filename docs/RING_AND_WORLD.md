@@ -1,7 +1,7 @@
 # Ring and World tagging
 
-Source files in `libs/ra8_hal/`, `libs/ra8_*_pal/`, `libs/ra8_nsc/`, and
-`libs/fw_secure_app/` declare their architectural ring and TrustZone world in
+Source files in `libs/hal/ra8_hal/`, `libs/ra8_*_pal/`, `libs/security/ra8_nsc/`, and
+`libs/security/fw_secure_app/` declare their architectural ring and TrustZone world in
 their module doc header (`//!`):
 
 ```zig
@@ -19,17 +19,17 @@ Lower ring = closer to the metal; higher ring = consumer of lower-ring services.
 
 | Ring | Layer | Where it lives | What it does |
 |---:|---|---|---|
-| **A** | Arch | `libs/fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/fw_arch_armv8m/README.md`](../libs/fw_arch_armv8m/README.md). |
-| **0** | BSP | `libs/ra8_hal/src/boot/` (shared RA8 Cortex-M85 boot default) + `libs/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.zig` / linker-script overrides | Vector table, `SystemInit`, linker script, `.data` copy and `.bss` zero. Apps inherit SoC and board defaults unless they explicitly diverge. |
-| **1** | Core fundamentals | `libs/fw_core/` | Pure-Zig freestanding utilities with no hardware dependencies (error codes, log, time, pin validator, freestanding memory/string primitives). Compiles identically on host and target. |
-| **2** | Register layer & neutral interfaces | `libs/ra8_hal/src/regs/*.zig` (SoC registers) and `libs/if/src/` (neutral hardware interfaces) | Hand-written register definitions derived from the HUM (`libs/ra8_hal/src/regs/`) and hardware-neutral interface seams (`libs/if/`). |
-| **3** | HAL drivers | `libs/ra8_hal/src/*.zig` and `libs/if_ra8_*/` | Hardware Abstraction Layer. Programs peripherals via Ring-2 register definitions (`libs/ra8_hal/src/regs/`). |
-| **4** | NSC veneers | `libs/ra8_nsc/` | TrustZone Non-Secure-Callable veneers. Bridges between `{World: S}` and `{World: NS}` -- the only place where CMSE non-secure entry points are allowed. |
-| **5** | Secure app | `libs/fw_secure_app/` | Secure-side application code (key vault, secure-boot trust anchor). Sits above the HAL and below the NS-callable veneer surface. |
-| **6** | Application | Canonical inventory from `scripts/dev/ra8_apps.py` (for example, `examples/ek_ra8d2/hw_validated/hil/blink/src/main.zig`), `apps/`, plus test mocks (`tests/mocks/`) | Firmware applications, demos, and host test harnesses. |
+| **A** | Arch | `libs/core/fw_arch_armv8m/` | CPU-architecture primitives: core early init, idle, fault reporting, SCB, SysTick, barriers, atomics, and Armv8-M capability leaves (MPU, cache, SIMD, TrustZone-M). Below Ring 0: the BSP vector table and `SystemInit` build on it. See [`libs/core/fw_arch_armv8m/README.md`](../libs/fw_arch_armv8m/README.md). |
+| **0** | BSP | `libs/hal/ra8_hal/src/boot/` (shared RA8 Cortex-M85 boot default) + `libs/ra8_board_<board>/ld/linker_script.ld`, with optional board boot profiles (`libs/ra8_board_<board>/src/boot/<profile>/`) and app-local `src/{vector_table,system_init,secure_exception,nmi_exception,trustzone_init}.zig` / linker-script overrides | Vector table, `SystemInit`, linker script, `.data` copy and `.bss` zero. Apps inherit SoC and board defaults unless they explicitly diverge. |
+| **1** | Core fundamentals | `libs/core/fw_core/` | Pure-Zig freestanding utilities with no hardware dependencies (error codes, log, time, pin validator, freestanding memory/string primitives). Compiles identically on host and target. |
+| **2** | Register layer & neutral interfaces | `libs/hal/ra8_hal/src/regs/*.zig` (SoC registers) and `libs/core/if/src/` (neutral hardware interfaces) | Hand-written register definitions derived from the HUM (`libs/hal/ra8_hal/src/regs/`) and hardware-neutral interface seams (`libs/core/if/`). |
+| **3** | HAL drivers | `libs/hal/ra8_hal/src/*.zig` and `libs/if_ra8_*/` | Hardware Abstraction Layer. Programs peripherals via Ring-2 register definitions (`libs/hal/ra8_hal/src/regs/`). |
+| **4** | NSC veneers | `libs/security/ra8_nsc/` | TrustZone Non-Secure-Callable veneers. Bridges between `{World: S}` and `{World: NS}` -- the only place where CMSE non-secure entry points are allowed. |
+| **5** | Secure app | `libs/security/fw_secure_app/` | Secure-side application code (key vault, secure-boot trust anchor). Sits above the HAL and below the NS-callable veneer surface. |
+| **6** | Application | Canonical inventory from `scripts/dev/ra8_apps.py` (for example, `examples/ek_ra8d2/blink/src/main.zig`), `apps/`, plus test mocks (`tests/mocks/`) | Firmware applications, demos, and host test harnesses. |
 
 Ring A sits below Ring 0 and every ring may depend downward into it. Nothing
-crosses upward: `libs/fw_arch_armv8m/` must never depend on a board, HAL driver,
+crosses upward: `libs/core/fw_arch_armv8m/` must never depend on a board, HAL driver,
 or application. Crossing **down** is fine; crossing **up** -- a Ring 3 driver
 calling Ring 6 application code -- is a layering violation.
 
@@ -44,15 +44,15 @@ The tag declares the world a module *expects to run in*:
 
 | Tag | Meaning | Where allowed |
 |---|---|---|
-| `{World: S}` | Runs in the Secure world. Has full access to all peripherals and memory. Cannot be called directly from NS code -- only via NSC veneers. | `libs/ra8_hal/`, `libs/ra8_*_pal/` (secure side), `libs/fw_secure_app/`, per-app boot overrides (`src/{vector_table,system_init,...}.zig`), secure-side apps. |
-| `{World: NS}` | Runs in the Non-Secure world. Reaches into Secure code only through NSC veneers in `libs/ra8_nsc/`. | `libs/ra8_hal/` drivers in the NS partition, NS-side apps. |
-| `{World: NSC}` | Non-Secure-Callable veneer code. The bridge between worlds. The `.gnu.sgstubs` section lands here at link time. | **Only** under `libs/ra8_nsc/`. |
+| `{World: S}` | Runs in the Secure world. Has full access to all peripherals and memory. Cannot be called directly from NS code -- only via NSC veneers. | `libs/hal/ra8_hal/`, `libs/ra8_*_pal/` (secure side), `libs/security/fw_secure_app/`, per-app boot overrides (`src/{vector_table,system_init,...}.zig`), secure-side apps. |
+| `{World: NS}` | Runs in the Non-Secure world. Reaches into Secure code only through NSC veneers in `libs/security/ra8_nsc/`. | `libs/hal/ra8_hal/` drivers in the NS partition, NS-side apps. |
+| `{World: NSC}` | Non-Secure-Callable veneer code. The bridge between worlds. The `.gnu.sgstubs` section lands here at link time. | **Only** under `libs/security/ra8_nsc/`. |
 | `{World: MIXED}` | A module whose pure types/constants straddle both worlds. | Shared type/definition modules only, sparingly. |
 
 Three concrete architectural rules:
 
-1. **NSC veneers stay in `libs/ra8_nsc/`.** Non-secure-callable gateway stubs
-   must not be placed outside `libs/ra8_nsc/` (verified by
+1. **NSC veneers stay in `libs/security/ra8_nsc/`.** Non-secure-callable gateway stubs
+   must not be placed outside `libs/security/ra8_nsc/` (verified by
    `scripts/checks/check_sg_offsets.py` on linked images).
 2. **Ring A / Ring 1 / Ring 2 modules never carry a World tag.** They have no
    world-specific peripheral assumptions and run identically in either world.
@@ -62,25 +62,25 @@ Three concrete architectural rules:
 ## Examples
 
 ```zig
-//! libs/ra8_hal/src/glcdc.zig
+//! libs/hal/ra8_hal/src/glcdc.zig
 //! Graphics LCD Controller driver
 //! Tag: [Ring 3 / HAL] {World: NS}
 ```
 
 ```zig
-//! libs/fw_secure_app/src/internal/vault.zig
+//! libs/security/fw_secure_app/src/internal/vault.zig
 //! Secure-only symmetric key store
 //! Tag: [Ring 5 / SECAPP] {World: S}
 ```
 
 ```zig
-//! libs/ra8_nsc/src/ra8_nsc_key_vault.zig
+//! libs/security/ra8_nsc/src/ra8_nsc_key_vault.zig
 //! NSC veneer for fw_key_vault_sha256_xor_challenge
 //! Tag: [Ring 4 / NSC] {World: NSC}
 ```
 
 ```zig
-//! examples/ek_ra8d2/hw_validated/hil/blink/src/main.zig
+//! examples/ek_ra8d2/blink/src/main.zig
 //! Blink-LED smoke test
 //! Tag: [Ring 6 / APP] {World: S}
 ```
@@ -95,6 +95,6 @@ Explicit ring and world boundaries prevent:
 
 - Referencing a Secure peripheral from an NS-attributed module (SAU fault at
   runtime).
-- Placing an NSC veneer outside `libs/ra8_nsc/` (missing `SG` gateway stub in
+- Placing an NSC veneer outside `libs/security/ra8_nsc/` (missing `SG` gateway stub in
   `.gnu.sgstubs`).
-- Pulling Ring-3 HAL dependencies into Ring-1 host-clean code (`libs/fw_core/`).
+- Pulling Ring-3 HAL dependencies into Ring-1 host-clean code (`libs/core/fw_core/`).

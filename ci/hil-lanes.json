@@ -96,7 +96,7 @@
           "required_sw4_profile": "c6",
           "coprocessor_probe": {
             "device": "esp32c6",
-            "probe_case_id": "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+            "probe_case_id": "examples/ek_ra8d2/c6_spi_probe",
             "probe_app": "c6_spi_probe",
             "present_banner": "c6_probe: PASS esp-hosted link up",
             "absent_banner_pattern": "c6_probe: FAIL no esp-hosted frame",

@@ -12,7 +12,7 @@ boundary.
 ## Error and Output Contract
 
 Every fallible exported function returns `ra8_err_t`
-(`libs/fw_core/src/internal/err.zig`), where `k_ra8_ok` is the sole success
+(`libs/core/fw_core/src/internal/err.zig`), where `k_ra8_ok` is the sole success
 value. An export may return `void` only when it has no input validation,
 capacity dependency, external I/O, or observable failure mode. There is no
 ABI-visible `errno` or thread-local error global.

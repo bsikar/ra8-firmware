@@ -188,7 +188,7 @@ test "tsn power transition" {
 }
 
 // MC/DC:
-// Decision A: `internal_validate_cfg` line 120, libs/ra8_hal/src/tsn_abi.zig:
+// Decision A: `internal_validate_cfg` line 120, libs/hal/ra8_hal/src/tsn_abi.zig:
 // `if ((cfg->high_ref_degc == 125) || (cfg->high_ref_degc == 105))`
 // (2 conditions, `||`). N+1 = 3: V1=125 -> dec T; V2=105 -> dec T; V3=200 -> dec F.
 // Decision B: `internal_validate_cfg` line 128,

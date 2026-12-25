@@ -28,7 +28,7 @@ All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
 
 ## 2. Codec Conformance Matrix
 
-### 2.1 Lossless Decoders (`libs/fw_audio/src/lossless/`, `RA8FW-1665..1675`)
+### 2.1 Lossless Decoders (`libs/drivers/fw_audio/src/lossless/`, `RA8FW-1665..1675`)
 
 | Format / Container | Standards & Scope | Sample Rates / Bit Depths | Integrity & Seek | Defined Degradation / Bounds |
 |---|---|---|---|---|
@@ -37,7 +37,7 @@ All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
 | **ALAC** (`RA8FW-1670`) | Apple Lossless inside MP4 `alac` magic cookie; adaptive Golomb-Rice entropy + FIR predictor + stereo decorrelation | 8..192 kHz, 16/24-bit | Sample-accurate MP4 `stts`/`stsc`/`stco`/`co64`/`stsz` seek | Rejects malformed magic cookie or invalid prediction order with explicit error |
 | **DSD (DSF / DFF)** (`RA8FW-1671..1672`) | Sony DSF (with trailing ID3v2) and Philips DSDIFF/DFF container parsers + channel-map extraction; multi-stage half-band FIR DSD64/128/256-to-PCM decimator | DSD64 (2.8224 MHz), DSD128 (5.6448 MHz), DSD256 (11.2896 MHz) -> 88.2/176.4/352.8 kHz PCM | Deterministic block seek + bit-exact scalar vs MVE/`@Vector` FIR parity (`RA8FW-1674`) | DST-compressed DFF frames cleanly rejected as `NotSupported` |
 
-### 2.2 Lossy & Audiobook Decoders (`libs/fw_audio/src/lossy/`, `RA8FW-1676..1685`)
+### 2.2 Lossy & Audiobook Decoders (`libs/drivers/fw_audio/src/lossy/`, `RA8FW-1676..1685`)
 
 | Format / Container | Standards & Scope | Sample Rates / Bit Depths | Integrity, Seek & Metadata | Defined Degradation / Bounds |
 |---|---|---|---|---|
@@ -49,8 +49,8 @@ All five `fw_audio` implementation lanes (`lossless`, `lossy`, `dsp`, `library`,
 
 ## 3. Audiophile DSP & Gapless Pipeline Specification
 
-Owned across `libs/fw_audio/src/dsp/` (`RA8FW-1686..1694`) and coordinated by
-`libs/fw_audio/src/harness/gapless.zig` (`RA8FW-1704`):
+Owned across `libs/drivers/fw_audio/src/dsp/` (`RA8FW-1686..1694`) and coordinated by
+`libs/drivers/fw_audio/src/harness/gapless.zig` (`RA8FW-1704`):
 
 | Stage | Specification | Precision & MVE Acceleration | Conformance Criteria |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Owned across `libs/fw_audio/src/dsp/` (`RA8FW-1686..1694`) and coordinated by
 
 ## 4. Music Library Index, Playlists, Cover Art & Audiobook Subsystem
 
-Owned by `libs/fw_audio/src/library/` (`RA8FW-1695..1701`):
+Owned by `libs/drivers/fw_audio/src/library/` (`RA8FW-1695..1701`):
 
 - **Unified Metadata Normalization (`RA8FW-1696`):** Zero-heap extraction from
   ID3v2.3/v2.4, VorbisComment (FLAC/Ogg/Opus), and MP4/iTunes `ilst` atoms into
@@ -96,8 +96,8 @@ Owned by `libs/fw_audio/src/library/` (`RA8FW-1695..1701`):
 
 ## 5. Hardware-Neutral Audio Sink ABI (`AudioSink` / `ra8_audio_sink_ops`)
 
-Implemented in `libs/fw_audio/src/harness/sink.zig` and
-`libs/fw_audio/src/harness/sink_adapters.zig` (`RA8FW-1703`).
+Implemented in `libs/drivers/fw_audio/src/harness/sink.zig` and
+`libs/drivers/fw_audio/src/harness/sink_adapters.zig` (`RA8FW-1703`).
 
 ### 5.1 C-ABI Struct Layouts (Compile-Time Asserted)
 
@@ -113,7 +113,7 @@ enforced for both 64-bit host and 32-bit Armv8-M targets:
 | `AudioSink` | `16 B` / `8 B` | Caller-owned handle `{ ops: ?*const ra8_audio_sink_ops, ctx: ?*anyopaque }` |
 
 Status codes reuse the exact `ra8_err_t` numeric contract from
-`libs/fw_audio/src/abi_types.zig`: `ok (0x000)`, `invalid_arg (0x103)`,
+`libs/drivers/fw_audio/src/abi_types.zig`: `ok (0x000)`, `invalid_arg (0x103)`,
 `invalid_state (0x104)`, `invalid_size (0x105)`, `not_supported (0x107)`,
 `not_initialized (0x10F)`, `buffer_full (0x110)`, `hw_timeout (0x203)`, and
 `null_ptr (0x504)`.
@@ -133,15 +133,15 @@ Status codes reuse the exact `ra8_err_t` numeric contract from
 |---|---|---|---|
 | `PcmCaptureSink` | `src/harness/sink_adapters.zig` | Host / Freestanding | Caller-owned byte buffer, IEEE CRC-32 + FNV-1a 64-bit digest, peak sample tracker, configurable partial-write pacing & underrun injection |
 | `WavSink` | `src/harness/sink_adapters.zig` | Host / Freestanding | Zero-heap canonical 44-byte RIFF/WAVE serializer (PCM + IEEE float32); updates `RIFF` & `data` chunk lengths on `drain()`/`stop()`; rejects mid-stream rate switch |
-| `EmulatorTapSink` | `src/harness/sink_adapters.zig` | Host / `ra8-emulator` EIL | Models EK-RA8D2 SSIE0 32-word TX FIFO (`SSIFTDR`), packs s16le/s32le into 32-bit I2S words matching `libs/ra8_board_ek_ra8d2/src/internal/audio.zig`, emits `EmulatorTapHeader` (`"RTAP"`) + per-burst CRC-32 |
+| `EmulatorTapSink` | `src/harness/sink_adapters.zig` | Host / `ra8-emulator` EIL | Models EK-RA8D2 SSIE0 32-word TX FIFO (`SSIFTDR`), packs s16le/s32le into 32-bit I2S words matching `libs/boards/ra8_board_ek_ra8d2/src/internal/audio.zig`, emits `EmulatorTapHeader` (`"RTAP"`) + per-burst CRC-32 |
 | `NullSink` | `src/harness/sink.zig` | Host / Freestanding | Zero-storage timing/throughput sink |
-| EK-RA8D2 SSIE0 + DA7212 | `libs/ra8_board_ek_ra8d2` + `libs/ra8_hal/src/ssie_stream.zig` | Physical EK-RA8D2 | SSIE0 (`P403..P406`: BCLK/WCLK/DATIN/DATOUT) + IIC (`P511/P512`) + DMAC0 ping-pong TX into 32-word FIFO; **HIL Pending Physical Hardware** |
+| EK-RA8D2 SSIE0 + DA7212 | `libs/boards/ra8_board_ek_ra8d2` + `libs/hal/ra8_hal/src/ssie_stream.zig` | Physical EK-RA8D2 | SSIE0 (`P403..P406`: BCLK/WCLK/DATIN/DATOUT) + IIC (`P511/P512`) + DMAC0 ping-pong TX into 32-word FIFO; **HIL Pending Physical Hardware** |
 
 ---
 
 ## 6. Memory Budget & Real-Time Cycle Profiling (`RA8FW-1705`)
 
-Implemented in `libs/fw_audio/src/harness/profiler.zig`.
+Implemented in `libs/drivers/fw_audio/src/harness/profiler.zig`.
 
 ### 6.1 EK-RA8D2 Target Memory Regions (`docs/MEMORY_MAP.md`, R01UH1065EJ)
 
@@ -201,7 +201,7 @@ mathematical real-time cycle ceiling per 1024-sample stereo frame is:
 
 ## 7. Conformance Test Vectors & Reproducible Verification Commands
 
-### 7.1 Deterministic Harness Test Coverage (`libs/fw_audio/tests/harness/`)
+### 7.1 Deterministic Harness Test Coverage (`libs/drivers/fw_audio/tests/harness/`)
 
 - **`sink.zig`:** C-ABI struct layouts, null/uninitialized guards, bounded
   `writeAllFrames` stall timeout (`err.hw_timeout`), `PcmCaptureSink` rate-switch/
@@ -230,24 +230,24 @@ Run single-threaded (`-j1`) from the repository root:
 
 ```bash
 # Formatting & repository gates
-zig fmt --check libs/fw_audio/src/harness libs/fw_audio/tests/harness
-python3 scripts/checks/check_file_size.py libs/fw_audio/src/harness libs/fw_audio/tests/harness
+zig fmt --check libs/drivers/fw_audio/src/harness libs/drivers/fw_audio/tests/harness
+python3 scripts/checks/check_file_size.py libs/drivers/fw_audio/src/harness libs/drivers/fw_audio/tests/harness
 python3 scripts/checks/check_language_ledger.py
 
 # Inline unit tests (src/harness/root.zig)
-zig test -j1 libs/fw_audio/src/harness/root.zig
+zig test -j1 libs/drivers/fw_audio/src/harness/root.zig
 
 # Integration test suite (tests/harness/root.zig)
 zig test -j1 --dep harness \
-  -Mroot=libs/fw_audio/tests/harness/root.zig \
-  -Mharness=libs/fw_audio/src/harness/root.zig
+  -Mroot=libs/drivers/fw_audio/tests/harness/root.zig \
+  -Mharness=libs/drivers/fw_audio/src/harness/root.zig
 
 # Freestanding Cortex-M85 + Helium/FPU cross-compile verification
 zig build-obj -j1 -O ReleaseSmall \
   -target thumb-freestanding-eabihf \
   -mcpu cortex_m85+fp_armv8d16sp \
   -femit-bin=/tmp/fw_audio_harness_m85.o \
-  libs/fw_audio/src/harness/root.zig
+  libs/drivers/fw_audio/src/harness/root.zig
 ```
 
 ---
@@ -257,12 +257,12 @@ zig build-obj -j1 -O ReleaseSmall \
 > **Honest Hardware Status:** Physical EK-RA8D2 (`R7KA8D2KFLCAC`) silicon HIL
 > capture is **`Pending Physical Hardware`** (`MeasurementProvenance.ek_ra8d2_silicon_hil_pending`).
 > No physical silicon or emulator cycle numbers have been fabricated in this
-> document or in `libs/fw_audio/src/harness/profiler.zig`.
+> document or in `libs/drivers/fw_audio/src/harness/profiler.zig`.
 
 ### 8.1 Target Bench Configuration
 
 - **Board / MCU:** Renesas EK-RA8D2 v1 (`R7KA8D2KFLCAC`, Cortex-M85 @ up to 480 MHz with Helium MVE + FPU, 64 KiB ITCM, 64 KiB DTCM, 1,664 KiB ECC SRAM, 64 MiB external SDRAM).
-- **Audio Codec & Bus:** On-board Dialog **DA7212** connected via **SSIE0** (`P403` BCLK, `P404` WCLK, `P405` DATIN, `P406` DATOUT; 32-word TX FIFO + DMAC0 ping-pong) and **IIC** (`P511` SDA, `P512` SCL) per `libs/ra8_board_ek_ra8d2/src/internal/audio_pins.zig`.
+- **Audio Codec & Bus:** On-board Dialog **DA7212** connected via **SSIE0** (`P403` BCLK, `P404` WCLK, `P405` DATIN, `P406` DATOUT; 32-word TX FIFO + DMAC0 ping-pong) and **IIC** (`P511` SDA, `P512` SCL) per `libs/boards/ra8_board_ek_ra8d2/src/internal/audio_pins.zig`.
 - **Debug / Bench Runner:** `star-hil` runner with SEGGER J-Link (`001086567198`), Armv8-M DWT `CYCCNT` (`0xE000_1004`), and SWO/RTT telemetry log capture.
 - **Build Profile:** `thumb-freestanding-eabihf`, `-mcpu cortex_m85+fp_armv8d16sp`, `-O ReleaseFast` for DSP/decoders (or `-O ReleaseSmall` for size-gated images).
 
@@ -289,7 +289,7 @@ zig build-obj -j1 -O ReleaseSmall \
 
 ## EK-RA8D2 Silicon HIL (`RA8FW-1706`, 2026-12-19)
 
-Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/hw_validated/hil/fw_audio_hil`):
+Validated on `star` EK-RA8D2 (`001086567198`, 1 GHz, `examples/ek_ra8d2/fw_audio_hil`):
 
 - `AUDIO_METRIC|cpu_hz=1000000000|frames=1024|bytes=262144|cyccnt=1145429|cyc_per_frame=1118|chk=4288984576`
 - `fw_audio_hil: frames=1024 rate=48000 PASS` (~228.9 MB/s frame capture/validation throughput)

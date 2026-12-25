@@ -11,7 +11,7 @@ const k_block_bytes: usize = 16;
 
 // MC/DC:
 // Decision: `if ((scratch == nullptr) || (ptr == nullptr) || (scratch->live == 0U))`
-// (3 conditions, OR; libs/fw_imgdec/src/fw_imgdec_scratch.c@fw_imgdec_scratch_free).
+// (3 conditions, OR; libs/codecs/fw_imgdec/src/fw_imgdec_scratch.c@fw_imgdec_scratch_free).
 //  - V1: scratch bound, ptr real, live=1 -> F,F,F -> false (releases; live -> 0).
 //  - V2: scratch bound, ptr NULL,  live=0 -> F,T   -> true  (early return).
 //  - V3: scratch NULL,  ptr real          -> T     -> true  (early return).

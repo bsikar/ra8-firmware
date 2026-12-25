@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: LPM init + DPSIER2.DRTCAIE + WUPEN0.RTCALM + DSBY1.
-//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/lpm_deep_standby_1_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lpm_deep_standby_1_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

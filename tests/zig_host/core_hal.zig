@@ -21,7 +21,7 @@ pub const CoreHalBundle = struct {
     lib: ?*std.Build.Step.Compile,
     mocks_lib: *std.Build.Step.Compile,
     fake_mmap_obj: *std.Build.Step.Compile,
-    fixture_objs: [4]*std.Build.Step.Compile,
+    fixture_objs: [2]*std.Build.Step.Compile,
     support_fw_os: *std.Build.Step.Compile,
     support_fw_if_fs: *std.Build.Step.Compile,
     c6_model: *std.Build.Step.Compile,
@@ -51,11 +51,9 @@ pub const CoreHalBundle = struct {
 
         const fixture_specs = [_]struct { name: []const u8, path: []const u8 }{
             .{ .name = "ahem_fixture", .path = "fixtures/ahem_fixture.zig" },
-            .{ .name = "unarch_xz_fixture", .path = "../apps/shared_libs/fw_unarch/tests/unarch_xz_fixture.zig" },
-            .{ .name = "rabook_parity_fixtures", .path = "../apps/shared_libs/fw_rabook_compile/tests/rabook_parity_fixtures.zig" },
-            .{ .name = "mg_page_fixture", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/fixtures/mg_page_fixture.zig" },
+            .{ .name = "unarch_xz_fixture", .path = "../libs/codecs/fw_unarch/tests/unarch_xz_fixture.zig" },
         };
-        var fixture_objs: [4]*std.Build.Step.Compile = undefined;
+        var fixture_objs: [2]*std.Build.Step.Compile = undefined;
         for (fixture_specs, 0..) |spec, idx| {
             const fmod = b.createModule(.{
                 .root_source_file = repo.path(b, spec.path),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Umbrella Zig ABI bindings for retired `libs/ra8_hal/inc/ra8_[k-z]*.h` headers.
+//! Umbrella Zig ABI bindings for retired `libs/hal/ra8_hal/inc/ra8_[k-z]*.h` headers.
 
 pub const mpc = @import("ra8_mpc_api.zig").forC;
 pub const rsip_ext = @import("ra8_rsip_ext_api.zig").forC;

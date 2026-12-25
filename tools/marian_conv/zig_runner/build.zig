@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Host CLI runner executing `TMNT`/`TVOC`/`TSLT` translation containers
-//! via `libs/fw_translate` C23 ABI for converter golden parity verification.
+//! via `libs/core/fw_translate` C23 ABI for converter golden parity verification.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

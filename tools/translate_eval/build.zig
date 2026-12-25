@@ -3,7 +3,7 @@
 //!
 //! Build graph for `tools/translate_eval`: host evaluation harness scoring
 //! detection IoU P/R, OCR CER, and Marian chrF across float reference,
-//! host int8 (`libs/fw_translate`), and optional emulator traces.
+//! host int8 (`libs/core/fw_translate`), and optional emulator traces.
 
 const std = @import("std");
 const ra8_build = @import("ra8_zig_build");

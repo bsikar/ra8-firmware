@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC unit test for libs/ra8_nsc/src/ra8_nsc_xspi.c
+//! MC/DC unit test for libs/security/ra8_nsc/src/ra8_nsc_xspi.c
 //! (`ra8_nsc_xspi_read` length validator).
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const k_test_xspi_offset: u32 = 0;
 // MC/DC:
 // Decision: `ra8_nsc_xspi_read` line 67,
 // `if ((len == 0U) || (len > k_ra8_nsc_xspi_max_read))`
-// (libs/ra8_nsc/src/ra8_nsc_xspi.c). 2 conditions, `||`.
+// (libs/security/ra8_nsc/src/ra8_nsc_xspi.c). 2 conditions, `||`.
 // N+1 = 3 vectors:
 // - V1: len=256  -> C1=F, C2=F -> dec F (validator accepts; tail call fails non-invalid_arg)
 // - V2: len=0    -> C1=T (short-circuits) -> dec T -> invalid_arg

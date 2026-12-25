@@ -58,8 +58,8 @@ test "app.zon schema parses all ra8_add_app keywords and round-trips through ren
     try std.testing.expectEqualStrings("src/main.zig", parsed.zig_main.?);
 
     const cross = app_manifest.toCrossApp(alloc, "examples/probe", parsed);
-    try std.testing.expectEqualStrings("libs/ra8_board_ra8p1", cross.board);
-    try std.testing.expectEqualStrings("libs/ra8_board_ra8p1/ld/linker_script.ld", cross.linker_script);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1", cross.board);
+    try std.testing.expectEqualStrings("libs/boards/ra8_board_ra8p1/ld/linker_script.ld", cross.linker_script);
     try std.testing.expectEqualStrings("SDRAM", cross.threadx_heap.?);
     try std.testing.expectEqualStrings("512K", cross.mram_length.?);
     try std.testing.expectEqualStrings("ns_usb_handoff", cross.boot_profile.?);
@@ -71,8 +71,8 @@ test "mergeWithTable overrides matching dirs in place and appends new manifests"
     const alloc = arena.allocator();
 
     const table = [_]graph.cross_sources.CrossApp{
-        .{ .name = "first", .dir = "examples/a", .board = "libs/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
-        .{ .name = "second", .dir = "examples/b", .board = "libs/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
+        .{ .name = "first", .dir = "examples/a", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
+        .{ .name = "second", .dir = "examples/b", .board = "libs/boards/ra8_board_ek_ra8d2", .linker_script = "x.ld", .libraries = &.{}, .zig_libraries = &.{} },
     };
     const m_override = app_manifest.Manifest{ .name = "first", .stack_bytes = 4096 };
     const m_new = app_manifest.Manifest{ .name = "third", .uses = &.{"threadx"} };

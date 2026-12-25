@@ -114,7 +114,7 @@ bluenoise_update:
         echo "bluenoise_update: zig is required ($zig_bin not found)" >&2
         exit 127
     fi
-    mask="libs/fw_gfx/src/internal/dither_mask.zig"
+    mask="libs/os/fw_gfx/src/internal/dither_mask.zig"
     "$zig_bin" build gen-tool && ./zig-out/bin/ra8_gen bluenoise-mask
     "$zig_bin" fmt "$mask"
 

@@ -1,0 +1,17 @@
+.{
+    .name = .fw_jpeg,
+    .version = "0.1.0",
+    .fingerprint = 0x1258d7ec8a87ce03,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_imgdec = .{ .path = "../fw_imgdec" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

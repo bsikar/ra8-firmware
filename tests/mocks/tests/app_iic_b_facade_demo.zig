@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration + MC/DC test for
-//! examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo/src/main.c.
+//! examples/ek_ra8d2/iic_b_facade_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

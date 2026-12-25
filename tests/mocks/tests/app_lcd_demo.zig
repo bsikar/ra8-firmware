@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: GLCDC two-layer bring-up + bouncing-sprite loop.
-//! Mirrors examples/ek_ra8d2/hw_validated/manual/lcd_color_cycle/src/main.c.
+//! Mirrors examples/ek_ra8d2/lcd_color_cycle/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: LVD / PVD VCC-monitor bring-up (pure logic).
-//! Mirrors examples/ek_ra8d2/hw_validated/hil/lvd_monitor_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lvd_monitor_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

@@ -284,9 +284,9 @@ pub fn runRepo(
 
 test "stack_usage filters first-party critical frames and parses .su lines" {
     const testing = std.testing;
-    try testing.expect(isFirstParty("libs/ra8_hal/src/isr.zig"));
+    try testing.expect(isFirstParty("libs/hal/ra8_hal/src/isr.zig"));
     try testing.expect(!isFirstParty("/tmp/zig-pkg/dep/foo.zig"));
-    const crit: StackEntry = .{ .app = "a", .tu = "libs/ra8_mpu/src/ra8_mpu.zig", .func = "configure", .bytes = 64, .is_dynamic = false };
+    const crit: StackEntry = .{ .app = "a", .tu = "libs/hal/ra8_mpu/src/ra8_mpu.zig", .func = "configure", .bytes = 64, .is_dynamic = false };
     try testing.expect(isCritical(crit));
     const entry = parseSuLine(testing.allocator, "src/main.zig:12:1:main\t128\tstatic", "demo").?;
     defer {

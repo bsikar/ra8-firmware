@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_clock_check`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/clock_check/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/clock_check/src/main.c`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

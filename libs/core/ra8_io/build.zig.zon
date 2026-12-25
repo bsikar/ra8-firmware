@@ -1,0 +1,20 @@
+.{
+    .name = .ra8_io,
+    .version = "0.1.0",
+    .fingerprint = 0x68374670e7d7065d,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .@"if" = .{ .path = "../if" },
+        .fw_fs = .{ .path = "../fw_fs" },
+        .fw_compress = .{ .path = "../../codecs/fw_compress" },
+        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+        "teststub",
+    },
+}

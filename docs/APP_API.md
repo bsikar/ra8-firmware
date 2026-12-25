@@ -2,7 +2,7 @@
 
 This document specifies the low-level trap convention, `extern` argument struct
 layouts, and resident-side validation order for loadable `.fwapp` modules
-(`libs/fw_app/src/internal/api/`).
+(`libs/os/fw_app/src/internal/api/`).
 
 For the full `.fwapp` v3 container header, 16-bit capability sandbox,
 dual-slot installer, watchdog supervisor, status words, and complete append-only
@@ -28,10 +28,10 @@ and traps; every capability, pointer, and argument check runs in the resident
 image against the calling module so a module never executes kernel code under
 its own MPU view.
 
-- **Module side (`libs/fw_app/src/internal/api/module.zig`):** `Api(entry)`
-  provides typed wrappers (also exposed via `libs/fw_app_sdk/src/syscall.zig`)
+- **Module side (`libs/os/fw_app/src/internal/api/module.zig`):** `Api(entry)`
+  provides typed wrappers (also exposed via `libs/os/fw_app_sdk/src/syscall.zig`)
   returning `module.Error` on non-`ok` status words.
-- **Resident side (`libs/fw_app/src/internal/api/kernel.zig`):**
+- **Resident side (`libs/os/fw_app/src/internal/api/kernel.zig`):**
   `kernel.dispatch(backend, caller, request, p1, p2, p3)` builds `Caller` from
   the module's admitted data/shared regions and manifest capability mask, runs
   the checks below, and dispatches into the host `Backend`.
@@ -84,5 +84,5 @@ refused call never reaches the backend:
 `abi.version` matches the `.fwapp` header's `api_version_current` (pinned by a
 unit test). Requests are strictly append-only: never reuse or renumber an
 existing request ID. Host coverage lives in
-`libs/fw_app/tests/app_api.zig` and
-`libs/fw_app/tests/app_api_refusal.zig`.
+`libs/os/fw_app/tests/app_api.zig` and
+`libs/os/fw_app/tests/app_api_refusal.zig`.

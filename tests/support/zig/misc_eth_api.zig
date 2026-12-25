@@ -27,7 +27,7 @@ pub const ra8_fake_mmio_fail_nth_wait = common.ra8_fake_mmio_fail_nth_wait;
 pub const ra8_fake_mmio_satisfy_after = common.ra8_fake_mmio_satisfy_after;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 
-// ---- ra8_eth (`libs/ra8_hal/inc/ra8_eth.h`) --------------------------------
+// ---- ra8_eth (`libs/hal/ra8_hal/inc/ra8_eth.h`) --------------------------------
 pub const ra8_eth_event_fn_t = ?*const fn (?*anyopaque, u32) callconv(.c) void;
 
 pub const ra8_eth_mii_port_t = u8;
@@ -83,7 +83,7 @@ pub extern fn ra8_eth_link_status(out_status: ?*ra8_eth_link_t) callconv(.c) ra8
 pub extern fn ra8_eth_get_stats(out_stats: ?*ra8_eth_stats_t) callconv(.c) ra8_err_t;
 pub extern fn ra8_eth_test_inject_rx(payload: ?[*]const u8, len: u32) callconv(.c) ra8_err_t;
 
-// ---- ra8_rmac (`libs/ra8_hal/inc/ra8_rmac.h`) ------------------------------
+// ---- ra8_rmac (`libs/hal/ra8_hal/inc/ra8_rmac.h`) ------------------------------
 pub const ra8_rmac_config_t = extern struct {
     rx_filter: soc.rmac.ra8_rmac_mrafc_t = 0,
     err_irq_enable: u32 = 0,

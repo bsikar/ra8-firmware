@@ -206,7 +206,7 @@ pub fn build(pb: *ws.PkgBuilder) void {
     }
 
     // Cross-reset crash log: pure-C/Zig state machine + CRC-32 over the fault
-    // record layout owned by `libs/fw_arch_armv8m` (`fw_arch_armv8m`, RA8FW-300).
+    // record layout owned by `libs/core/fw_arch_armv8m` (`fw_arch_armv8m`, RA8FW-300).
     const arch_dep = pb.dependency("fw_arch_armv8m", .{
         .target = target,
         .optimize = optimize,

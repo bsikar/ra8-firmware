@@ -1,8 +1,8 @@
 # FWAP -- The `.fwapp` Signed Module Container
 
 **Magic:** `FWAP` (`0x46574150`) &nbsp;|&nbsp;
-**Library:** `libs/fw_app` &nbsp;|&nbsp;
-**Producer:** `fwapp_pack` (`libs/fw_app/tools/fwapp_pack.zig`) &nbsp;|&nbsp;
+**Library:** `libs/os/fw_app` &nbsp;|&nbsp;
+**Producer:** `fwapp_pack` (`libs/os/fw_app/tools/fwapp_pack.zig`) &nbsp;|&nbsp;
 **Size:** 160-byte header (v1) or 168-byte header (v2), then the module image
 
 ---
@@ -180,7 +180,7 @@ copy of the signed message.
 
 `com.example.notes`, display name `Notes`, capabilities `display | storage`,
 packed by `fwapp_pack` with the public test seed (`0x24` x 32, see
-`libs/fw_app/tools/test_key.zig`) from a 64-byte module whose preamble puts
+`libs/os/fw_app/tools/test_key.zig`) from a 64-byte module whose preamble puts
 the entry at `0x30` and asks for a 1 KiB stack:
 
 ```

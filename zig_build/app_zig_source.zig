@@ -54,7 +54,7 @@ fn addPureZigImports(
         module.addImport("usb_types", workspace.dependency(b, "ra8_usb_core", dep_args).module("usb_types"));
         return;
     }
-    if (std.mem.startsWith(u8, source, "libs/ra8_tcpip/src/")) {
+    if (std.mem.startsWith(u8, source, "libs/net/ra8_tcpip/src/")) {
         const tcpip_dep = workspace.dependency(b, "ra8_tcpip", dep_args);
         module.addImport("fw_core", workspace.dependency(b, "fw_core", dep_args).module("fw_core"));
         module.addImport("fw_wifi", workspace.dependency(b, "fw_wifi", dep_args).module("fw_wifi"));
@@ -68,9 +68,9 @@ fn addPureZigImports(
     }
     if (std.mem.startsWith(u8, source, "examples/") or std.mem.startsWith(u8, source, "apps/")) {
         const board_dir: []const u8 = if (std.mem.indexOf(u8, source, "ra8p1") != null)
-            "libs/ra8_board_ra8p1"
+            "libs/boards/ra8_board_ra8p1"
         else
-            "libs/ra8_board_ek_ra8d2";
+            "libs/boards/ra8_board_ek_ra8d2";
         cross_image_zig.addFirmwareImports(b, module, board_dir, &.{}, &.{}, &.{}, target, optimize);
     }
 }

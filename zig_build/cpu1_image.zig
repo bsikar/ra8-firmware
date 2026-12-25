@@ -55,7 +55,7 @@ pub const Cpu1Image = struct {
     /// First-party translation units the M33 image links beside its entry
     /// point, repo-relative. Spelled out rather than globbed: this is a
     /// hand-written `add_executable()` naming four files, and a glob of
-    /// `libs/ra8_hal/src` here would build a second 200-TU image.
+    /// `libs/hal/ra8_hal/src` here would build a second 200-TU image.
     shared_sources: []const []const u8,
     /// The M33 linker script, relative to the app directory, falling back to
     /// the board layer's shared copy when the app has none. See `linkerScript`.
@@ -215,10 +215,10 @@ pub fn includeDirs(allocator: std.mem.Allocator, app: App, image: Cpu1Image) []c
     var out: std.ArrayList([]const u8) = .empty;
     out.append(allocator, join(allocator, app.dir, "inc")) catch @panic("OOM");
     out.append(allocator, join(allocator, app.dir, "src")) catch @panic("OOM");
-    out.append(allocator, "libs/fw_arch_armv8m/inc") catch @panic("OOM");
+    out.append(allocator, "libs/core/fw_arch_armv8m/inc") catch @panic("OOM");
     out.append(allocator, "arch") catch @panic("OOM");
-    out.append(allocator, "libs/fw_core/inc") catch @panic("OOM");
-    out.append(allocator, "libs/ra8_hal/inc") catch @panic("OOM");
+    out.append(allocator, "libs/core/fw_core/inc") catch @panic("OOM");
+    out.append(allocator, "libs/hal/ra8_hal/inc") catch @panic("OOM");
     if (image.board_include_dir) {
         out.append(allocator, join(allocator, app.board, "inc")) catch @panic("OOM");
     }
@@ -295,7 +295,7 @@ pub const Options = struct {
 ///
 /// The fallback is the app's own board layer, `<board>/ld/<name>`
 /// (RA8FW-496). EK-RA8D2 apps get the same file as before, and an RA8P1 app
-/// gets `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld`, which keeps the
+/// gets `libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld`, which keeps the
 /// EK-RA8D2 windows.
 pub fn linkerScript(b: *std.Build, app: App, name: []const u8) []const u8 {
     const in_app = b.pathJoin(&.{ app.dir, name });
@@ -405,8 +405,8 @@ pub fn add(b: *std.Build, step: *std.Build.Step, options: Options) std.Build.Laz
 fn zigEntry(b: *std.Build, options: Options, name: []const u8) std.Build.LazyPath {
     const root = zigModule(b, options, join(b.allocator, options.app.dir, options.image.entry_source));
     if (options.image.rtos) {
-        root.addImport("cpu1_boot", zigModule(b, options, "libs/fw_rtos/src/cpu1_boot.zig"));
-        root.addImport("fw_rtos", zigModule(b, options, "libs/fw_rtos/src/root.zig"));
+        root.addImport("cpu1_boot", zigModule(b, options, "libs/os/fw_rtos/src/cpu1_boot.zig"));
+        root.addImport("fw_rtos", zigModule(b, options, "libs/os/fw_rtos/src/root.zig"));
     }
     if (options.image.rpc) {
         root.addImport("fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));

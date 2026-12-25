@@ -157,7 +157,7 @@ def create_file(path: Path, content: str) -> None:
 
 def scaffold_lib(repo_root: Path, name: str) -> None:
     """Create a reusable first-party library skeleton."""
-    lib_dir = repo_root / "libs" / name
+    lib_dir = repo_root / "libs" / "core" / name
     desc = f"Library: {name}"
     create_file(lib_dir / "build.zig", _SHARED_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(lib_dir / "src" / f"{name}.zig", _LIB_SRC_TMPL.format(name=name, desc=desc))
@@ -171,7 +171,7 @@ def scaffold_lib(repo_root: Path, name: str) -> None:
 
 def scaffold_shared_lib(repo_root: Path, name: str) -> None:
     """Create an application-scoped shared-library skeleton."""
-    app_dir = repo_root / "apps" / "shared_libs" / name
+    app_dir = repo_root / "libs" / "codecs" / name
     desc = f"Shared Library: {name}"
     create_file(app_dir / "build.zig", _SHARED_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / f"{name}.zig", _LIB_SRC_TMPL.format(name=name, desc=desc))
@@ -182,7 +182,7 @@ def scaffold_shared_lib(repo_root: Path, name: str) -> None:
 
 def scaffold_host_app(repo_root: Path, name: str) -> None:
     """Create a host-application skeleton and its unit test."""
-    app_dir = repo_root / "apps" / "host" / name
+    app_dir = repo_root / "tools" / name
     desc = f"Host App: {name}"
     create_file(app_dir / "build.zig", _HOST_BUILD_ZIG_TMPL.format(name=name, desc=desc))
     create_file(app_dir / "src" / "main.zig", _HOST_MAIN_TMPL.format(name=name, desc=desc))
@@ -195,10 +195,10 @@ def scaffold_host_app(repo_root: Path, name: str) -> None:
 def scaffold_firmware_app(repo_root: Path, app_type: str, name: str) -> None:
     """Create a board application or firmware-example skeleton."""
     if app_type == "example":
-        app_dir = repo_root / "examples" / "ek_ra8d2" / "hw_pending" / name
+        app_dir = repo_root / "examples" / "ek_ra8d2" / name
         desc = f"Example: {name}"
     else:
-        app_dir = repo_root / "apps" / "board" / "stand_alone" / name
+        app_dir = repo_root / "examples" / "ek_ra8d2" / name
         desc = f"Standalone App: {name}"
 
     create_file(app_dir / "app.zon", _FW_APP_ZON_TMPL.format(name=name, desc=desc))

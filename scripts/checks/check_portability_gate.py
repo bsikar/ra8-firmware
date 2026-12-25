@@ -4,7 +4,7 @@
 """Multi-arch portability audit and CI gate (RA8FW-1827).
 
 Audits hardware-neutral firmware packages (``libs/fw_*``), neutral interface
-layers (``libs/if``, ``libs/if_stub``), and non-Renesas reference boards
+layers (``libs/core/if``, ``libs/core/if_stub``), and non-Renesas reference boards
 (``libs/board_*``) for hidden Renesas/RA8 dependencies, C interop leaks, and
 hardcoded RA8 silicon/board constants.
 
@@ -22,7 +22,7 @@ What this gate enforces
 4. **No new hardcoded RA8 silicon/board constants** (e.g. ``ek_ra8d2_*``,
    ``ra8p1_base_addr``, RA8D2 IPC ``0x4002_0000``, RA8P1 NPU ``0x4014_0000``,
    EK-RA8D2 shared SRAM ``0x2210_0000``, or FSP register symbols) in
-   production ``src/`` code of ``libs/fw_*`` and ``libs/if``.
+   production ``src/`` code of ``libs/fw_*`` and ``libs/core/if``.
 
 Shrinking baseline
 ------------------
@@ -99,77 +99,77 @@ _RA8_SILICON_RE = re.compile(
 # do not churn the baseline while any new file/rule/token fails immediately.
 KNOWN_BASELINE_FINDINGS: dict[tuple[str, str, str], str] = {
     (
-        "libs/fw_core/build.zig.zon",
+        "libs/core/fw_core/build.zig.zon",
         "zon-ra8-dep",
         "fw_arch_armv8m -> ../fw_arch_armv8m",
-    ): "fw_core crashlog imports Armv8-M fault_record layout from libs/fw_arch_armv8m",
+    ): "fw_core crashlog imports Armv8-M fault_record layout from libs/core/fw_arch_armv8m",
     (
-        "libs/fw_core/build.zig",
+        "libs/core/fw_core/build.zig",
         "build-ra8-dep",
         "fw_arch_armv8m",
     ): "fw_core build wires fw_arch_armv8m fault_record module into crashlog",
     (
-        "libs/fw_npu/src/mmio.zig",
+        "libs/core/fw_npu/src/mmio.zig",
         "ra8-silicon-const",
         "ra8p1_base_addr",
     ): "fw_npu default Ethos-U55 MMIO base hardcodes RA8P1 address",
     (
-        "libs/fw_npu/src/mmio.zig",
+        "libs/core/fw_npu/src/mmio.zig",
         "ra8-silicon-const",
         "0x4014_0000",
     ): "fw_npu default Ethos-U55 MMIO base address (RA8P1)",
     (
-        "libs/fw_rtos/src/mpu.zig",
+        "libs/os/fw_rtos/src/mpu.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_base",
     ): "fw_rtos MPU defines EK-RA8D2 shared SRAM reserved window constant",
     (
-        "libs/fw_rtos/src/mpu.zig",
+        "libs/os/fw_rtos/src/mpu.zig",
         "ra8-silicon-const",
         "0x2210_0000",
     ): "fw_rtos MPU hardcodes EK-RA8D2 shared SRAM start address",
     (
-        "libs/fw_rtos/src/mpu.zig",
+        "libs/os/fw_rtos/src/mpu.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_end",
     ): "fw_rtos MPU defines EK-RA8D2 shared SRAM end constant",
     (
-        "libs/fw_rtos/src/mpu.zig",
+        "libs/os/fw_rtos/src/mpu.zig",
         "ra8-silicon-const",
         "0x221A_0000",
     ): "fw_rtos MPU hardcodes EK-RA8D2 shared SRAM end address",
     (
-        "libs/fw_rtos/src/grant.zig",
+        "libs/os/fw_rtos/src/grant.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_base",
     ): "fw_rtos grant validator references EK-RA8D2 shared SRAM base",
     (
-        "libs/fw_rtos/src/grant.zig",
+        "libs/os/fw_rtos/src/grant.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_end",
     ): "fw_rtos grant validator references EK-RA8D2 shared SRAM end",
     (
-        "libs/fw_rtos/src/module_loader.zig",
+        "libs/os/fw_rtos/src/module_loader.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_base",
     ): "fw_rtos module loader references EK-RA8D2 shared SRAM base",
     (
-        "libs/fw_rtos/src/module_loader.zig",
+        "libs/os/fw_rtos/src/module_loader.zig",
         "ra8-silicon-const",
         "ek_ra8d2_shared_sram_end",
     ): "fw_rtos module loader references EK-RA8D2 shared SRAM end",
     (
-        "libs/fw_rtos/src/tz.zig",
+        "libs/os/fw_rtos/src/tz.zig",
         "ra8-silicon-const",
         "ekRa8d2Canonical",
     ): "fw_rtos TrustZone boundary preset embeds EK-RA8D2 memory map",
     (
-        "libs/fw_rtos/src/perf_harness.zig",
+        "libs/os/fw_rtos/src/perf_harness.zig",
         "ra8-silicon-const",
         "ek_ra8d2_silicon_hil_pending",
     ): "fw_rtos perf harness enum names EK-RA8D2 HIL provenance",
     (
-        "libs/fw_rtos/src/perf_harness.zig",
+        "libs/os/fw_rtos/src/perf_harness.zig",
         "ra8-silicon-const",
         "ekRa8d2Canonical",
     ): "fw_rtos perf harness uses EK-RA8D2 canonical TZ boundary preset",
@@ -528,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(
             f"check_portability_gate.py: scanned {len(portable)} portable libs "
-            f"(libs/fw_*, libs/if, libs/if_stub) + {len(boards)} non-Renesas board(s) "
+            f"(libs/fw_*, libs/core/if, libs/core/if_stub) + {len(boards)} non-Renesas board(s) "
             f"[{', '.join(boards) if boards else 'none'}]"
         )
         print(

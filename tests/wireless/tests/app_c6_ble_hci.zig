@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Host integration tests for `examples/ek_ra8d2/hw_validated/c6/c6_ble_hci`.
+//! Host integration tests for `examples/ek_ra8d2/c6_ble_hci`.
 
 const std = @import("std");
 const c = @import("wireless_api");

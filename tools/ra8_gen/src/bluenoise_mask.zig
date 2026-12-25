@@ -17,7 +17,7 @@ const kernel_scale: f64 = 4096.0;
 const init_fraction: usize = 10;
 const byte_levels: usize = 256;
 const row_bytes: usize = 16;
-const out_rel = "libs/fw_gfx/src/internal/dither_mask.zig";
+const out_rel = "libs/os/fw_gfx/src/internal/dither_mask.zig";
 
 const KernelTap = struct {
     dx: isize,

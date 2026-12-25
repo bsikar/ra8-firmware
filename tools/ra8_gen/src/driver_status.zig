@@ -379,7 +379,7 @@ fn sortedSetKeys(alloc: std.mem.Allocator, set: *std.StringHashMapUnmanaged(void
 }
 
 pub fn collect(alloc: std.mem.Allocator, io: std.Io, root: []const u8) ![]Driver {
-    const src_dir = try fs_util.joinRel(alloc, root, "libs/ra8_hal/src");
+    const src_dir = try fs_util.joinRel(alloc, root, "libs/hal/ra8_hal/src");
     const all_srcs = try walkSortedZigFiles(alloc, io, src_dir);
 
     var stem_map: std.StringHashMapUnmanaged(void) = .empty;
@@ -444,7 +444,7 @@ const header_text =
     \\
     \\# Driver status
     \\
-    \\Every pure-Zig driver in `libs/ra8_hal`, and what the tree says about it. Regenerate with:
+    \\Every pure-Zig driver in `libs/hal/ra8_hal`, and what the tree says about it. Regenerate with:
     \\
     \\```sh
     \\zig build gen-tool && ./zig-out/bin/ra8_gen driver-status
@@ -457,14 +457,14 @@ const header_text =
     \\parity, whether a driver has run on real silicon, when it was last audited -- is
     \\not guessed at here.
     \\
-    \\A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>.zig`,
+    \\A driver is a pure-Zig FAMILY under `libs/hal/ra8_hal/src`: `<driver>.zig`,
     \\`internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
     \\family root is the shortest stem no other is a prefix of, matched at an
     \\underscore boundary so `ra8_etha` stays separate from `ra8_eth`.
     \\
     \\Where each column comes from:
     \\
-    \\- **Src** -- `.zig` driver files in the family under `libs/ra8_hal/src/`
+    \\- **Src** -- `.zig` driver files in the family under `libs/hal/ra8_hal/src/`
     \\  (excluding infrastructure helpers and register maps).
     \\- **API** -- distinct exported/public `fn` declarations (`export fn` / `pub fn`,
     \\  excluding `priv_*`), comments stripped first.
@@ -550,8 +550,8 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
 }
 
 pub fn runSelftestOnRoot(alloc: std.mem.Allocator, io: std.Io, tmp_root: []const u8) !usize {
-    const src = try fs_util.joinRel(alloc, tmp_root, "libs/ra8_hal/src");
-    const internal = try fs_util.joinRel(alloc, tmp_root, "libs/ra8_hal/src/internal");
+    const src = try fs_util.joinRel(alloc, tmp_root, "libs/hal/ra8_hal/src");
+    const internal = try fs_util.joinRel(alloc, tmp_root, "libs/hal/ra8_hal/src/internal");
     try std.Io.Dir.cwd().createDirPath(io, src);
     try std.Io.Dir.cwd().createDirPath(io, internal);
 

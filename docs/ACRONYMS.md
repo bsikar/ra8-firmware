@@ -2,11 +2,11 @@
 
 Glossary of the chip-, board-, and Cortex-M85-specific acronyms used in
 this codebase. Each entry gives a one-line expansion and the HAL driver
-under `libs/ra8_hal/src/` that implements the peripheral (when
+under `libs/hal/ra8_hal/src/` that implements the peripheral (when
 applicable). Entries are grouped by category for browsing.
 
 Acronym scope: only acronyms that actually appear in
-`libs/ra8_hal/src/regs/`, `libs/ra8_hal/src/`, or `examples/` source. Where an
+`libs/hal/ra8_hal/src/regs/`, `libs/hal/ra8_hal/src/`, or `examples/` source. Where an
 acronym means different things in different vendors' docs, the
 expansion below is the one Renesas uses in HUM R01UH1065EJ.
 
@@ -18,7 +18,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | CAC   | Clock-frequency Accuracy-measurement Circuit            | `cac.zig`   |
 | LPM   | Low Power Mode controller                               | `lpm.zig` |
 | LVD   | Low-Voltage Detection                                   | `internal/lvd.zig` |
-| MSTP  | Module-Stop control (clock-gating)                      | `libs/ra8_hal/src/internal/mstp.zig` |
+| MSTP  | Module-Stop control (clock-gating)                      | `libs/hal/ra8_hal/src/internal/mstp.zig` |
 | OFS   | Option-Function Select (boot configuration words)       | `ofs_words.zig` |
 | PWR   | Power-management glue                                   | `pwr.zig`   |
 | RESET | Reset controller (RSTSR1/2 + cold/warm flags)           | `reset.zig` |
@@ -78,7 +78,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | GPTP  | Generic Precision Time Protocol timer (HUM Ch 35; a timer, not a 1588 message engine) | `eth_gptp.zig`   |
 | TSN   | Time-Sensitive Networking                                 | `internal/tsn.zig` |
 | PHY   | Physical-layer transceiver (Ethernet PHY)                 | `internal/ether_phy.zig`, `internal/rmac_phy_drv.zig` |
-| BLE   | Bluetooth Low Energy (HCI transport seam; controller on the ESP32-C6 companion) | `ble.zig`, `libs/ra8_ble_host/` |
+| BLE   | Bluetooth Low Energy (HCI transport seam; controller on the ESP32-C6 companion) | `ble.zig`, `libs/net/ra8_ble_host/` |
 | IPC   | Inter-Processor Communication (M85 <-> M33 mailbox)       | `internal/ipc.zig`, `ipc.zig` |
 
 ## 4. Crypto and secure-storage
@@ -104,7 +104,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | MIPI PHY| Shared MIPI D-PHY                                       | `mipi_phy.zig` |
 | CEU     | Capture Engine Unit (parallel-camera input)             | `internal/ceu.zig`, `ceu.zig` |
 | VIN     | Video INput module                                      | `internal/vin.zig`, `vin.zig` |
-| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/fw_jpeg/src/fw_jpeg.zig` |
+| JPEG_SW | Software JPEG codec (no JPEG HW IP on RA8D2)            | `libs/codecs/fw_jpeg/src/fw_jpeg.zig` |
 | EPAPER  | E-Paper / EPD framebuffer driver                        | `internal/epaper.zig`, `epaper.zig` |
 | TCON    | Timing CONtroller (GLCDC TCON0..3 outputs)              | `internal/glcdc.zig`, `glcdc.zig` |
 
@@ -166,7 +166,7 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | Acronym | Expansion | HAL driver |
 |---------|-----------|------------|
 | BSCAN | Boundary Scan controller                                  | `bscan.zig`|
-| HW ERR| Hardware-Error reporter                                   | `libs/fw_core/src/error_handler.zig` |
+| HW ERR| Hardware-Error reporter                                   | `libs/core/fw_core/src/error_handler.zig` |
 | MMIO  | Memory-Mapped I/O (generic term, not a Renesas IP)        | -- |
 | NVIC  | Nested Vectored Interrupt Controller (Cortex-M core)      | (used by `internal/icu.zig`) |
 | SCB   | System Control Block (Cortex-M core)                      | (used by HAL fault handlers) |
@@ -175,8 +175,8 @@ expansion below is the one Renesas uses in HUM R01UH1065EJ.
 | FPU   | Floating-Point Unit (Cortex-M85 single+double precision)  | (toolchain flags) |
 | MVE   | M-profile Vector Extension (a.k.a. Helium)                | (toolchain flags) |
 | Helium| ARM marketing name for MVE                                | (toolchain flags) |
-| SAU   | Security Attribution Unit (TrustZone partitioning)        | `libs/ra8_hal/src/boot/trustzone_init.zig` (or per-app `trustzone_init.zig`) |
-| NSC   | Non-Secure Callable (TrustZone veneers)                   | `libs/ra8_nsc/` |
+| SAU   | Security Attribution Unit (TrustZone partitioning)        | `libs/hal/ra8_hal/src/boot/trustzone_init.zig` (or per-app `trustzone_init.zig`) |
+| NSC   | Non-Secure Callable (TrustZone veneers)                   | `libs/security/ra8_nsc/` |
 
 ## 11. Touch and sensors
 

@@ -73,7 +73,7 @@ surface is exactly:
 **`fw_layout` replaces `litehtml` (`RA8FW-1623` / `RA8FW-1624`).**
 The vendored `litehtml` C++ engine and `reflow_v2.cpp` adapter are retired.
 The v2 reflow engine (`fw_reflow_v2`) is backed by the first-party,
-freestanding, zero-heap `apps/shared_libs/fw_layout` engine (full CSS cascade,
+freestanding, zero-heap `libs/codecs/fw_layout` engine (full CSS cascade,
 box model, tables, bidi, CJK line breaking, and deterministic display list).
 
 ---
@@ -94,14 +94,14 @@ Each unsupported feature has one defined behavior. None is undefined.
 | Fixed-layout rendition (`rendition:layout="pre-paginated"`) | **Reflow anyway.** The reader paginates the XHTML as reflowable text; fixed coordinates are ignored. |
 | Remote resources (`http(s)://` hrefs/srcs) | **Reject the resource.** No network fetch; an `<img>` placeholder or a dead `<a>` results. |
 | Encrypted / DRM content (`META-INF/encryption.xml`) | **Reject the book** with a "protected book not supported" message. |
-| Embedded fonts (`@font-face`) | **Ignore.** Text renders in the device font (`libs/ra8_sdfont` / `libs/fw_ttf`). |
+| Embedded fonts (`@font-face`) | **Ignore.** Text renders in the device font (`libs/drivers/ra8_sdfont` / `libs/codecs/fw_ttf`). |
 
 ---
 
 ## 5. Image formats
 
 - **Cover image:** the raw bytes are extracted by `epub_get_cover_image()`
-  and decoded by the caller via `libs/fw_imgdec` for the library / book-open screen.
+  and decoded by the caller via `libs/codecs/fw_imgdec` for the library / book-open screen.
 - **In-content images:** **not decoded yet** -- laid out as a placeholder
   rectangle so surrounding text flows correctly. Wiring in-content decode
   (reusing the cover decoder) is a tracked gap, not part of this contract.
@@ -115,7 +115,7 @@ Each unsupported feature has one defined behavior. None is undefined.
 | Container / package | `apps/shared_libs/fw_epub/` |
 | Element subset + flow-through | `apps/shared_libs/fw_reflow/src/reflow_tokenize_lex.zig` (tag table) |
 | Block/heading/inline layout | `apps/shared_libs/fw_reflow/src/reflow_layout.zig` |
-| v2 CSS/box layout | `apps/shared_libs/fw_layout/` (`fw_reflow_v2`) |
+| v2 CSS/box layout | `libs/codecs/fw_layout/` (`fw_reflow_v2`) |
 
 Changes to the accepted element set or a degradation behavior must update this
 document in the same change.

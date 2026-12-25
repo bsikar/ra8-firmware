@@ -319,7 +319,7 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
         )
         _write_app(
             self.root,
-            "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+            "examples/ek_ra8d2/c6_spi_probe",
             'HIL_MODE=uart_scrape\nHIL_EXPECT="c6_probe: PASS esp-hosted link up"\n',
         )
         _write_app(
@@ -332,7 +332,7 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
             first,
             [
                 "examples/ek_ra8d2/hw_validated/c6/c6_brand_new_radio",
-                "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+                "examples/ek_ra8d2/c6_spi_probe",
             ],
         )
 
@@ -352,7 +352,7 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
         _expect_eq(
             third,
             [
-                "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+                "examples/ek_ra8d2/c6_spi_probe",
                 "examples/ek_ra8d2/hw_validated/c6/c6_third_app",
             ],
         )
@@ -368,8 +368,8 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
                 cfg,
                 "ek-ra8d2",
                 case_ids=[
-                    "examples/ek_ra8d2/hw_validated/hil/blink",
-                    "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+                    "examples/ek_ra8d2/blink",
+                    "examples/ek_ra8d2/c6_spi_probe",
                 ],
             ),
         )

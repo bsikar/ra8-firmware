@@ -52,7 +52,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 EXCLUDED_PREFIXES = (
     "libs/third_party/",
     "apps/shared_libs/third_party/",
-    "libs/fw_fonts/",
+    "libs/os/fw_fonts/",
     "tools/vela/generated/",
 )
 
@@ -598,7 +598,7 @@ def selftest() -> int:
                 "source build dir is visible",
             ),
             (is_build_output("tools/demo/build/object.o"), "tool build output is excluded"),
-            (is_build_output("apps/host/reg_gen/.zig-cache/cache.zig"), "Zig cache is excluded"),
+            (is_build_output("tools/reg_gen/.zig-cache/cache.zig"), "Zig cache is excluded"),
             (
                 not is_build_output("internal/build/helper.sh"),
                 "non-product build directory is not output",

@@ -32,7 +32,7 @@ const memory_map_vars = @import("memory_map_vars.zig");
 /// from the app's `BOARD`, so this spells it out too. A dual-image TrustZone
 /// product is an EK-RA8D2 shape today, and a second board would have to add
 /// its own `ns_image.ld.in` before the helper could serve it at all.
-pub const board_dir = "libs/ra8_board_ek_ra8d2/ld";
+pub const board_dir = "libs/boards/ra8_board_ek_ra8d2/ld";
 pub const template_name = "ns_image.ld.in";
 pub const memory_map_name = "ns_memory_map.zon";
 

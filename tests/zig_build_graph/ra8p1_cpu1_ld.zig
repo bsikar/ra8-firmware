@@ -6,8 +6,8 @@
 
 const std = @import("std");
 
-const ra8p1_script = "libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld";
-const ek_ra8d2_script = "libs/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld";
+const ra8p1_script = "libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld";
+const ek_ra8d2_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script_cpu1.ld";
 
 /// R01AN7880 Rev.1.01 Figure 6: the 1 Mbyte code MRAM user area.
 const mram_user_start: u32 = 0x0200_0000;
@@ -48,10 +48,10 @@ test "the RA8P1 CPU1 windows sit in Figure 6's MRAM user area and the shared ban
     try std.testing.expectEqual(shram_end, sram_origin + sram_length);
 }
 
-const ra8p1_fragment = "libs/ra8_board_ra8p1/ld/cpu1_image.ld.in";
-const ek_ra8d2_fragment = "libs/ra8_board_ek_ra8d2/ld/cpu1_image.ld.in";
-const ra8p1_map = "libs/ra8_board_ra8p1/ld/cpu1_memory_map.zon";
-const ek_ra8d2_map = "libs/ra8_board_ek_ra8d2/ld/cpu1_memory_map.zon";
+const ra8p1_fragment = "libs/boards/ra8_board_ra8p1/ld/cpu1_image.ld.in";
+const ek_ra8d2_fragment = "libs/boards/ra8_board_ek_ra8d2/ld/cpu1_image.ld.in";
+const ra8p1_map = "libs/boards/ra8_board_ra8p1/ld/cpu1_memory_map.zon";
+const ek_ra8d2_map = "libs/boards/ra8_board_ek_ra8d2/ld/cpu1_memory_map.zon";
 
 fn fromMarker(text: []const u8, marker: []const u8) ![]const u8 {
     const start = std.mem.indexOf(u8, text, marker) orelse return error.NoMarker;

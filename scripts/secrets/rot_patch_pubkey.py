@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Brighton Sikarskie
-"""Provision a root-of-trust public key into libs/ra8_rot/src/rot.zig.
+"""Provision a root-of-trust public key into libs/security/ra8_rot/src/rot.zig.
 
 Rewrites the single ``root_public_key`` array initialiser in
-``libs/ra8_rot/src/rot.zig`` from a snippet emitted by
+``libs/security/ra8_rot/src/rot.zig`` from a snippet emitted by
 ``scripts/secrets/rot_sign.py keygen --pubkey-zig`` (or legacy ``--pubkey-c``).
 """
 
@@ -43,7 +43,7 @@ def patch(rot_zig: str, snippet_path: str) -> None:
 def main(argv: list[str]) -> int:
     """CLI entry: patch(argv[1] = rot.zig, argv[2] = pubkey snippet)."""
     if len(argv) != _ARGC:
-        sys.stderr.write("usage: rot_patch_pubkey.py <libs/ra8_rot/src/rot.zig> <pubkey-snippet>\n")
+        sys.stderr.write("usage: rot_patch_pubkey.py <libs/security/ra8_rot/src/rot.zig> <pubkey-snippet>\n")
         return 2
     patch(argv[1], argv[2])
     return 0

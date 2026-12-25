@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: A/B OTA orchestration demo logic + fw_ota flow.
-//! Mirrors examples/ek_ra8d2/hw_pending/ota_ab_orchestration/src/main.c.
+//! Mirrors examples/ek_ra8d2/ota_ab_orchestration/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

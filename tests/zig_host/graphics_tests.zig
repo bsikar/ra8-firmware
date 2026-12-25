@@ -13,8 +13,6 @@ const SuiteSpec = struct {
 };
 
 const specs = [_]SuiteSpec{
-    .{ .name = "test_longstrip", .root_source = "graphics/tests/longstrip.zig" },
-    .{ .name = "test_longstrip_drw_parity", .root_source = "graphics/tests/longstrip_drw_parity.zig" },
     .{ .name = "test_ra8_display_pal", .root_source = "graphics/tests/ra8_display_pal.zig" },
     .{ .name = "test_ra8_display_pal_gfx", .root_source = "graphics/tests/ra8_display_pal_gfx.zig" },
     .{ .name = "test_ra8_gfx_dither", .root_source = "graphics/tests/ra8_gfx_dither.zig" },
@@ -69,8 +67,6 @@ pub fn wireGraphicsSuites(b: *std.Build, ctx: special.SpecialContext) usize {
     });
     graphics_api_mod.addImport("host_common_api", host_common_api_mod);
     graphics_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    graphics_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    graphics_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 
     const hal_ext_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/ra8_hal_ext.zig"),

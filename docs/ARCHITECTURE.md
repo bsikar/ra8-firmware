@@ -8,7 +8,7 @@ How the firmware is put together, from reset vector to `main()`.
 
 `fw_core` has no hardware dependencies and compiles on host and target with the
 same flags. `ra8_hal` is the only layer that dereferences a peripheral address.
-A driver builds on `libs/ra8_hal/src/regs/` (`ra8_regs`) register definitions plus `fw_core`'s utilities -- error codes, the
+A driver builds on `libs/hal/ra8_hal/src/regs/` (`ra8_regs`) register definitions plus `fw_core`'s utilities -- error codes, the
 pin validator, logging, IRQ-masked critical sections.
 
 ## How it runs
@@ -30,13 +30,13 @@ apps/board/stand_alone/<product>/ a proving product, structured as its own repo
   linker_script.ld                 optional app-local memory-map override
   README.md, configs, assets       non-source artifacts stay at the unit root
 
-libs/ra8_hal/                           RA8 HAL drivers, SoC register module (`ra8_regs`), external chip defs, and boot substrate
-  libs/ra8_hal/src/regs/*.zig
-  libs/ra8_hal/src/ext/{fuelgauge_max17048,touch_gt911}.zig
-  libs/ra8_hal/src/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
+libs/hal/ra8_hal/                           RA8 HAL drivers, SoC register module (`ra8_regs`), external chip defs, and boot substrate
+  libs/hal/ra8_hal/src/regs/*.zig
+  libs/hal/ra8_hal/src/ext/{fuelgauge_max17048,touch_gt911}.zig
+  libs/hal/ra8_hal/src/boot/{vector_table,system_init,nmi_exception,secure_exception,trustzone_init}.zig
 
-libs/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
-libs/ra8_posix/                         host-side POSIX stream and filesystem adapters
+libs/core/fw_arch_armv8m/                       Armv8-M CPU architecture primitives (SCB, SysTick, exceptions)
+libs/core/ra8_posix/                         host-side POSIX stream and filesystem adapters
 
 libs/ra8_board_<board>/            board-specific boot profiles and linker scripts
   libs/ra8_board_<board>/src/boot/<profile>/   optional board boot profiles
@@ -81,8 +81,8 @@ Adding an app is dropping the directory in; the next `just build_all` finds it.
 
 ```mermaid
 graph TD
-    RST["Reset_Handler<br/>libs/ra8_hal/src/boot/vector_table.zig"]
-    SI["SystemInit -- libs/ra8_hal/src/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
+    RST["Reset_Handler<br/>libs/hal/ra8_hal/src/boot/vector_table.zig"]
+    SI["SystemInit -- libs/hal/ra8_hal/src/boot/system_init.zig<br/>disable IRQ, VTOR to g_ra8_vector_table_start,<br/>CPACR CP10/CP11 (FPU), FPCCR LSPEN + ASPEN,<br/>ICIALLU + CCR.IC, CCR.DC, CCR.BP,<br/>NVIC priority grouping = 4 preempt bits"]
     CPY["copy .data from its MRAM load address to SRAM, zero .bss"]
     MAIN["main()<br/>ra8_infrastructure_init -- log backend, pin validator<br/>ra8_cgc_init -- PLL to CPUCLK0 at ~1 GHz<br/>ra8_time_init -- SysTick at 1 kHz<br/>application loop"]
 
@@ -92,7 +92,7 @@ graph TD
 ## Error handling
 
 Internal Zig functions return idiomatic Zig error unions (`fw_core.err.Error!T`),
-while cross-unit ABI boundaries return `ra8_err_t` (`libs/fw_core/src/internal/err.zig`),
+while cross-unit ABI boundaries return `ra8_err_t` (`libs/core/fw_core/src/internal/err.zig`),
 where `k_ra8_ok` means the post-conditions hold and any other `k_ra8_err_*` is
 the caller's to handle. Invariants use `comptime` checks for compile-time facts
 and `ra8_fatal_error()` for unrecoverable runtime faults.
@@ -126,7 +126,7 @@ and from there:
 | /16 | PCKB | 62.5 MHz |
 
 Drivers read the live value from `ra8_cgc_get_clock_hz()` rather than
-hard-coding `k_ra8_pclkb_hz` -- the constants in `libs/fw_core/src/` are the
+hard-coding `k_ra8_pclkb_hz` -- the constants in `libs/core/fw_core/src/` are the
 bring-up *targets*, not a promise about the running system.
 
 ## Freestanding Runtime & Memory Architecture
@@ -136,7 +136,7 @@ Target firmware is fully freestanding (`-ffreestanding -nostdlib`). The project 
 - **Startup & Bootstrap**: The project owns `Reset_Handler`, the vector table, `SystemInit`, cache/MPU setup, `.data` section relocation from MRAM to SRAM, and `.bss` zeroing. Normal newlib C runtime startup (`crt0`, `crtbegin`, `crtend`) is neither used nor linked.
 - **Zero-Heap / NASA Power of 10 Rule 3**: No general-purpose heap exists. Target images omit linker symbols `end` and `_end` and declare no `.heap` section. Standard allocators (`malloc`, `calloc`, `realloc`, `free`, `reallocarray`, `strdup`, `asprintf`) are forbidden and unavailable on the target. Any accidental call fails at link time with an unresolved reference.
 - **Approved Allocation Models**: Bounded, deterministic allocation is permitted through `fw_rtos` fixed pools, `fw_mem` caller-owned arenas/slabs, and bounded static workspaces.
-- **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`, `memchr`, string helpers, and `abs`) are implemented directly in pure Zig in `libs/fw_core/src/freestanding.zig` and `libs/fw_core/src/freestanding_api.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
+- **Freestanding Runtime Primitives**: The compiler-required ABI primitives (`memset`, `memcpy`, `memmove`, `memcmp`, `memchr`, string helpers, and `abs`) are implemented directly in pure Zig in `libs/core/fw_core/src/freestanding.zig` and `libs/core/fw_core/src/freestanding_api.zig` without libc. Compiler-emitted calls to `memset` and `memcpy` resolve strictly to project-owned objects.
 - **External Library Policy**:
   - `newlib` and `newlib-nano` (`libg_nano.a`, `libc_nano.a`, `libc.a`): forbidden in target firmware.
   - `libnosys` (`libnosys.a`, including its unbounded bump-`sbrk`): forbidden.

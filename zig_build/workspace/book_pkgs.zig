@@ -10,22 +10,13 @@ const ws = @import("workspace.zig");
 const Import = std.Build.Module.Import;
 
 pub const specs: []const ws.Spec = &.{
-    .{ .name = "fw_npu", .root = "libs/fw_npu", .build_fn = buildFwNpu },
-    .{ .name = "fw_ttf", .root = "libs/fw_ttf", .build_fn = buildFwTtf },
-    .{ .name = "fw_imgdec", .root = "libs/fw_imgdec", .build_fn = buildFwImgdec },
-    .{ .name = "fw_deflate", .root = "apps/shared_libs/fw_deflate", .build_fn = buildFwDeflate },
-    .{ .name = "fw_unarch", .root = "apps/shared_libs/fw_unarch", .build_fn = buildFwUnarch },
-    .{ .name = "fw_book", .root = "apps/shared_libs/fw_book", .build_fn = buildFwBook },
-    .{ .name = "fw_rabook_import", .root = "apps/shared_libs/fw_rabook_import", .build_fn = buildFwRabookImport },
-    .{ .name = "fw_rabook_compile", .root = "apps/shared_libs/fw_rabook_compile", .build_fn = buildFwRabookCompile },
-    .{ .name = "fw_comic", .root = "apps/shared_libs/fw_comic", .build_fn = buildFwComic },
-    .{ .name = "fw_compress", .root = "apps/shared_libs/fw_compress", .build_fn = buildFwCompress },
-    .{ .name = "fw_epub", .root = "apps/shared_libs/fw_epub", .build_fn = buildFwEpub },
-    .{ .name = "fw_jof", .root = "apps/shared_libs/fw_jof", .build_fn = buildFwJof },
-    .{ .name = "fw_longstrip", .root = "apps/shared_libs/fw_longstrip", .build_fn = buildFwLongstrip },
-    .{ .name = "fw_zoom", .root = "apps/shared_libs/fw_zoom", .build_fn = buildFwZoom },
-    .{ .name = "fw_reflow", .root = "apps/shared_libs/fw_reflow", .build_fn = buildFwReflow },
-    .{ .name = "fw_webp", .root = "apps/shared_libs/fw_webp", .build_fn = buildFwWebp },
+    .{ .name = "fw_npu", .root = "libs/core/fw_npu", .build_fn = buildFwNpu },
+    .{ .name = "fw_ttf", .root = "libs/codecs/fw_ttf", .build_fn = buildFwTtf },
+    .{ .name = "fw_imgdec", .root = "libs/codecs/fw_imgdec", .build_fn = buildFwImgdec },
+    .{ .name = "fw_deflate", .root = "libs/codecs/fw_deflate", .build_fn = buildFwDeflate },
+    .{ .name = "fw_unarch", .root = "libs/codecs/fw_unarch", .build_fn = buildFwUnarch },
+    .{ .name = "fw_compress", .root = "libs/codecs/fw_compress", .build_fn = buildFwCompress },
+    .{ .name = "fw_webp", .root = "libs/codecs/fw_webp", .build_fn = buildFwWebp },
     .{ .name = "font_to_c", .root = "tools/font_to_c", .build_fn = buildFontToC },
 };
 
@@ -205,7 +196,7 @@ fn buildFwUnarch(pb: *ws.PkgBuilder) void {
     _ = addLib(pb, "unarch_tar", addMod(pb, "src/unarch_tar.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true), false, !free);
     _ = addLib(pb, "unarch_gzip", addMod(pb, "src/unarch_gzip.zig", &.{.{ .name = "fw_core", .module = core_mod }}, true), false, !free);
     const fw_xz_mod = pb.b.createModule(.{
-        .root_source_file = pb.b.path("apps/shared_libs/fw_xz/src/root.zig"),
+        .root_source_file = pb.b.path("libs/codecs/fw_xz/src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
     });

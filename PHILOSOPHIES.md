@@ -21,9 +21,9 @@ SPDX-License-Identifier: MIT
 At first glance the repository name looks single-chip, but architecturally
 **this is a chip-agnostic library platform born on one microcontroller.**
 Point any audit at "which libraries touch a hardware register?" and the answer
-is lopsided: register coupling lives inside `libs/ra8_hal/` and board/chip
+is lopsided: register coupling lives inside `libs/hal/ra8_hal/` and board/chip
 adapters (`ra8_*`, `if_ra8_*`), while the majority of the tree (`libs/fw_*`,
-`libs/if/`, `apps/shared_libs/fw_*`) touches no silicon register at all and
+`libs/core/if/`, `apps/shared_libs/fw_*`) touches no silicon register at all and
 runs unchanged on a development host. Code that runs on a laptop cannot, by
 construction, be chip-bound.
 
@@ -39,13 +39,13 @@ counts or file paths. Operational coding rules and style gates live in
 
 Every package in the tree plays one of three roles:
 
-1. **Agnostic logic (`libs/fw_*`, `libs/if/`, `apps/shared_libs/fw_*`).**
+1. **Agnostic logic (`libs/fw_*`, `libs/core/if/`, `apps/shared_libs/fw_*`).**
    Freestanding pure-Zig logic solving a problem over an interface without
    naming a peripheral: text reflow, book/PDF/comic readers, 2D graphics,
    FAT/exFAT filesystem, FTL, memory arenas, codecs, RTOS, TLS 1.3, audio DSP,
    and bus-agnostic sensor drivers. These move to another MCU or Linux host
    with a recompile.
-2. **The port / HAL seam (`libs/ra8_hal/`, `libs/ra8_nsc/`, `libs/ra8_board_*`,
+2. **The port / HAL seam (`libs/hal/ra8_hal/`, `libs/security/ra8_nsc/`, `libs/ra8_board_*`,
    `libs/if_ra8_*`).** Code that programs *this* silicon's registers, boots
    *this* core, and binds chip peripherals onto neutral ports. This is the thin
    skin rewritten when changing chips.
@@ -143,7 +143,7 @@ excluded off-MCU tools and co-processor firmware documented in
 > or batch scripts, and to be developed and tested in isolation from its
 > eventual run-time devices and databases." -- Alistair Cockburn ([Hexagonal Architecture](https://alistair.cockburn.us/hexagonal-architecture/), 2005)
 
-Dependencies point inward at narrow ports (`libs/if/`, block-device and bus
+Dependencies point inward at narrow ports (`libs/core/if/`, block-device and bus
 vtables) while concrete peripherals and host mocks plug in as adapters
 ([`docs/PORTS.md`](docs/PORTS.md)). A driver is generic when it talks to a port
 and chip-tied when it talks to a register; the boundary is unambiguous.
@@ -160,13 +160,13 @@ filled by thin per-chip adapters that we own completely.
 
 - **BSP (Board Support Package):** Board, package, and pinout specifics --
   vector table, boot init, linker map, and pin tables (`libs/ra8_board_*`,
-  `libs/ra8_hal/src/boot/`). Answers *"what board am I on?"*
+  `libs/hal/ra8_hal/src/boot/`). Answers *"what board am I on?"*
 - **HAL (Hardware Abstraction Layer):** Register layouts and peripheral drivers
-  (`libs/ra8_hal/`). Answers *"how do I drive this silicon?"*
+  (`libs/hal/ra8_hal/`). Answers *"how do I drive this silicon?"*
 - **FSP (Flexible Software Package):** Renesas's vendor SDK bundling BSP + HAL
   + middleware + code generation. Explicitly declined and used as reference
   material only.
-- **libs (`libs/fw_*`, `libs/if/`):** Chip-blind logic above the HAL that
+- **libs (`libs/fw_*`, `libs/core/if/`):** Chip-blind logic above the HAL that
   survives a silicon change untouched.
 
 ---
@@ -218,9 +218,9 @@ role and an automated gate:
 | Principle | Where it lives (by role) | What keeps it true |
 |---|---|---|
 | Library, not framework | Apps own `main()` and boot; libraries are only called downward | Ring boundaries ([`docs/RING_AND_WORLD.md`](docs/RING_AND_WORLD.md)) and `tools/check_portability.py` |
-| Unix: one thing well | Small single-purpose `libs/` packages and `libs/if/` seams | `scripts/checks/check_file_size.py` and narrow vtable seams |
+| Unix: one thing well | Small single-purpose `libs/` packages and `libs/core/if/` seams | `scripts/checks/check_file_size.py` and narrow vtable seams |
 | Mechanism, not policy | HAL drivers vs PAL seams vs application policy | Ring/world tags and injected PAL/port vtables |
 | Freestanding minimalism | Zero-heap pure-Zig cores + thin target/host adapters | Host test suite and `scripts/checks/check_freestanding_runtime.py` |
 | Worse is better / own HAL | Hand-written `ra8_hal` registers and drivers (no FSP) | HUM citation policy ([`docs/CITATION_POLICY.md`](docs/CITATION_POLICY.md)) |
 | Own your core / bounded SOUP | First-party pure-Zig firmware + excluded off-MCU SOUP | `scripts/checks/check_language_ledger.py`, SBOM, and [`docs/third_party/`](docs/third_party/) |
-| Ports and adapters | `libs/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |
+| Ports and adapters | `libs/core/if/` seams filled by `if_ra8_*`, `fw_board_*`, `ra8_posix` | `scripts/checks/check_portability_gate.py` and `tools/check_portability.py` |

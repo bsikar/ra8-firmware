@@ -1,0 +1,15 @@
+.{
+    .name = .fw_c6link,
+    .version = "0.1.0",
+    .fingerprint = 0xd919b68c34c949d,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

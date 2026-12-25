@@ -17,10 +17,10 @@ RLE2_MAX_RUN = 64
 ATLAS_MAX_U8 = 255
 ATLAS_MAX_I16 = 32767
 ATLAS_MIN_I16 = -32768
-OUTPUT = ROOT / "libs/fw_gfx/src/internal/display_atlases"
-SERIF = ROOT / "libs/fw_fonts/Literata-Regular.ttf"
-SANS_REGULAR = ROOT / "libs/fw_fonts/RA8UISans/RA8UISans-Regular.ttf"
-SANS_BOLD = ROOT / "libs/fw_fonts/RA8UISans/RA8UISans-Bold.ttf"
+OUTPUT = ROOT / "libs/os/fw_gfx/src/internal/display_atlases"
+SERIF = ROOT / "libs/os/fw_fonts/Literata-Regular.ttf"
+SANS_REGULAR = ROOT / "libs/os/fw_fonts/RA8UISans/RA8UISans-Regular.ttf"
+SANS_BOLD = ROOT / "libs/os/fw_fonts/RA8UISans/RA8UISans-Bold.ttf"
 EXTRA_CODEPOINTS = (0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026, 0x20AC)
 SIZES = {
     "reader_30": (30, "reader"),

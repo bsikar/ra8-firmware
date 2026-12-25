@@ -18,9 +18,9 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    ".github/workflows/", "libs/fw_arch_armv8m/", "config/",
-    "just/",              "libs/ra8_posix/",      "scripts/builders/",
-    "scripts/ci/",        "scripts/emu/",         "tools/zig_build/",
+    ".github/workflows/", "libs/core/fw_arch_armv8m/", "config/",
+    "just/",              "libs/core/ra8_posix/",      "scripts/builders/",
+    "scripts/ci/",        "scripts/emu/",              "tools/zig_build/",
     "zig_build/",
 };
 
@@ -83,11 +83,11 @@ fn findOwningModule(alloc: std.mem.Allocator, p: []const u8, modules: *const std
 }
 
 fn mapThirdPartySharedLib(p: []const u8, modules: *const std.StringHashMap(void), out: *std.StringHashMap(void)) !bool {
-    if (std.mem.startsWith(u8, p, "apps/shared_libs/fw_deflate/")) {
+    if (std.mem.startsWith(u8, p, "libs/codecs/fw_deflate/")) {
         if (modules.contains("apps/shared_libs/fw_epub")) try out.put("apps/shared_libs/fw_epub", {});
         return true;
     }
-    if (std.mem.startsWith(u8, p, "libs/fw_imgdec/") or std.mem.startsWith(u8, p, "libs/fw_ttf/")) {
+    if (std.mem.startsWith(u8, p, "libs/codecs/fw_imgdec/") or std.mem.startsWith(u8, p, "libs/codecs/fw_ttf/")) {
         if (modules.contains("apps/shared_libs/fw_reflow")) try out.put("apps/shared_libs/fw_reflow", {});
         if (modules.contains("apps/shared_libs/fw_rabook_compile")) try out.put("apps/shared_libs/fw_rabook_compile", {});
         return true;
@@ -315,7 +315,7 @@ fn buildBoardPlan(
         "blink";
     const smoke_list = graph.smoke_apps.get(board_dash) orelse &[_][]const u8{blink_app};
 
-    const bmod = try std.fmt.allocPrint(alloc, "libs/ra8_board_{s}", .{board_snake});
+    const bmod = try std.fmt.allocPrint(alloc, "libs/boards/ra8_board_{s}", .{board_snake});
     const ex_pfx = try std.fmt.allocPrint(alloc, "examples/{s}/", .{board_snake});
     var board_touched = affected_set.count() > 0 or affected_mods.contains(bmod);
     if (!board_touched) {
@@ -478,9 +478,9 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
         try stderr.flush();
         return 1;
     }
-    const box_plan = try planAffected(alloc, &graph, &.{"libs/fw_box/src/fw_box.zig"});
+    const box_plan = try planAffected(alloc, &graph, &.{"libs/core/fw_box/src/fw_box.zig"});
     if (!std.mem.eql(u8, box_plan.mode, "scoped") or !box_plan.run_host_tests or box_plan.host_targets.len == 0) {
-        try stderr.writeAll("FAIL affected selftest: libs/fw_box did not produce scoped host plan\n");
+        try stderr.writeAll("FAIL affected selftest: libs/core/fw_box did not produce scoped host plan\n");
         try stderr.flush();
         return 1;
     }

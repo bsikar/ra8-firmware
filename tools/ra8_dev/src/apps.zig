@@ -563,7 +563,7 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "app.zon" }), ".{ .name = \"ghost\", .description = \"Ghost\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "src/main.c" }), "void main(void) {}\n");
 
-    const bd = try std.fs.path.join(alloc, &.{ tmp_base, "apps/board/stand_alone/photo_booth" });
+    const bd = try std.fs.path.join(alloc, &.{ tmp_base, "examples/ek_ra8d2/photo_booth" });
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "app.zon" }), ".{ .name = \"photo_booth\", .description = \"Photo Booth\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "src/main.c" }), "void main(void) {}\n");
 

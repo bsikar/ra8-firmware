@@ -31,7 +31,7 @@ pub const ra8_fake_mmio_reset = common.ra8_fake_mmio_reset;
 pub const ra8_fake_mmio_fail_wait = common.ra8_fake_mmio_fail_wait;
 pub const ra8_mstp_init = common.ra8_mstp_init;
 
-// ---- Port & pin constants (libs/fw_core/inc/ra8_port_constants.h) ----------
+// ---- Port & pin constants (libs/core/fw_core/inc/ra8_port_constants.h) ----------
 pub const ra8_port_t = u8;
 pub const k_ra8_port_0: ra8_port_t = 0;
 pub const k_ra8_port_1: ra8_port_t = 1;
@@ -362,7 +362,7 @@ pub extern fn ra8_lvd_attach_handler(fn_ptr: ra8_lvd_event_fn_t, ctx: ?*anyopaqu
 pub extern fn ra8_lvd_attach_channel_handler(channel: ra8_lvd_channel_t, fn_ptr: ra8_lvd_event_fn_t, ctx: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn ra8_lvd_dispatch(channel: ra8_lvd_channel_t) callconv(.c) void;
 
-// ---- URL guard (libs/fw_net_policy/inc/fw_net_urlguard.h) ------------------
+// ---- URL guard (libs/net/fw_net_policy/inc/fw_net_urlguard.h) ------------------
 pub const fw_net_urlguard_limits_t = u16;
 pub const k_ra8_net_urlguard_host_cap: fw_net_urlguard_limits_t = 262;
 
@@ -380,7 +380,7 @@ pub extern fn fw_net_urlguard_size_exceeds(have: u64, add: u64, cap: u64) callco
 pub extern fn fw_net_urlguard_host(url: [*c]const u8, out: [*c]u8, cap: usize) callconv(.c) ra8_err_t;
 pub extern fn fw_net_urlguard_path(url: [*c]const u8, out: [*c]u8, cap: usize) callconv(.c) ra8_err_t;
 
-// ---- NPU quantisation (libs/ra8_hal/inc/ra8_npu_quant.h) -------------------
+// ---- NPU quantisation (libs/hal/ra8_hal/inc/ra8_npu_quant.h) -------------------
 pub const ra8_npu_quant_range_t = i32;
 pub const k_ra8_npu_quant_i8_min: ra8_npu_quant_range_t = -128;
 pub const k_ra8_npu_quant_i8_max: ra8_npu_quant_range_t = 127;
@@ -392,7 +392,7 @@ pub extern fn ra8_npu_dequantize_i8(in: [*c]const i8, out: [*c]f32, count: usize
 pub extern fn ra8_npu_quantize_u8(in: [*c]const f32, out: [*c]u8, count: usize, scale: f32, zero_point: i32) callconv(.c) ra8_err_t;
 pub extern fn ra8_npu_dequantize_u8(in: [*c]const u8, out: [*c]f32, count: usize, scale: f32, zero_point: i32) callconv(.c) ra8_err_t;
 
-// ---- Path hygiene (libs/if/inc/ra8_path.h) ---------------------------------
+// ---- Path hygiene (libs/core/if/inc/ra8_path.h) ---------------------------------
 pub const ra8_path_limits_t = u16;
 pub const k_ra8_path_segment_cap_min: ra8_path_limits_t = 2;
 pub const k_ra8_path_cap: ra8_path_limits_t = 512;
@@ -401,7 +401,7 @@ pub extern fn ra8_path_sanitize_segment(raw: [*c]const u8, out: [*c]u8, cap: usi
 pub extern fn ra8_path_join_under(parent: [*c]const u8, seg: [*c]const u8, out: [*c]u8, cap: usize) callconv(.c) ra8_err_t;
 pub extern fn ra8_path_contained(parent: [*c]const u8, candidate: [*c]const u8, out_contained: ?*bool) callconv(.c) ra8_err_t;
 
-// ---- SSIE (libs/ra8_hal/inc/ra8_ssie.h, tests/support/inc/ssie_test_util.h)
+// ---- SSIE (libs/hal/ra8_hal/inc/ra8_ssie.h, tests/support/inc/ssie_test_util.h)
 pub const ra8_ssie_role_t = u8;
 pub const k_ra8_ssie_role_peripheral: ra8_ssie_role_t = 0;
 pub const k_ra8_ssie_role_controller: ra8_ssie_role_t = 1;
@@ -548,7 +548,7 @@ pub extern fn ra8_ssie_set_irq_enable(channel: u8, mask: u32, enable: bool) call
 pub extern fn ra8_ssie_enter_stop(channel: u8) callconv(.c) ra8_err_t;
 pub extern fn ra8_ssie_exit_stop(channel: u8) callconv(.c) ra8_err_t;
 
-// ---- ULPT (libs/ra8_hal/inc/ra8_ulpt.h) ------------------------------------
+// ---- ULPT (libs/hal/ra8_hal/inc/ra8_ulpt.h) ------------------------------------
 pub const ra8_ulpt_event_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 
 pub extern fn ra8_ulpt_init() callconv(.c) ra8_err_t;

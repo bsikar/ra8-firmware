@@ -47,7 +47,7 @@ no path onto a self-hosted runner.
 No external C/C++ packages are linked into the RA8 firmware image. The only
 external components in this repository are:
 
-- **Bundled font assets** under `libs/fw_fonts/` (Literata, DejaVu Sans).
+- **Bundled font assets** under `libs/os/fw_fonts/` (Literata, DejaVu Sans).
 - **ESP32-C6 co-processor firmware** (`esp-hosted-mcu`), fetched at build time
   from the pin in `coprocessor/esp32c6/pins.env` (not linked into the RA8 image).
 - **Host build tools** (`ethos-u-vela` in `pyproject.toml` / `uv.lock`, and

@@ -10,15 +10,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 UNIVERSAL_APP_MODULES: tuple[str, ...] = (
-    "libs/fw_core",
-    "libs/ra8_hal",
-    "libs/ra8_usb_pal",
-    "libs/ra8_net_pal",
-    "libs/fw_secure_app",
-    "libs/ra8_nsc",
-    "libs/if",
-    "libs/if_ra8_cgc",
-    "libs/if_ra8_gpt",
+    "libs/core/fw_core",
+    "libs/hal/ra8_hal",
+    "libs/drivers/ra8_usb_pal",
+    "libs/net/ra8_net_pal",
+    "libs/security/fw_secure_app",
+    "libs/security/ra8_nsc",
+    "libs/core/if",
+    "libs/hal/if_ra8_cgc",
+    "libs/hal/if_ra8_gpt",
 )
 
 _ZIG_IMPORT_RE = re.compile(r'@import\(\s*"([^"]+)"\s*\)')
@@ -77,7 +77,7 @@ class RepoGraph:
 
 def resolve_module_name(name: str, modules: set[str]) -> str | None:
     """Resolve a short library name to ``libs/<name>`` or ``apps/shared_libs/<name>``."""
-    for prefix in ("libs/", "apps/shared_libs/"):
+    for prefix in ("libs/core/", "libs/os/", "libs/drivers/", "libs/boards/", "libs/hal/", "libs/codecs/", "libs/net/", "libs/security/", "libs/"):
         candidate = f"{prefix}{name}"
         if candidate in modules:
             return candidate
@@ -100,11 +100,12 @@ def _module_for_path(repo_root: Path, path: Path, modules: set[str]) -> str | No
     except ValueError:
         return None
     parts = rel.parts
+    if len(parts) >= _SHARED_LIBS_PART_LEN and parts[0] == "libs":
+        cand = f"libs/{parts[1]}/{parts[2]}"
+        if cand in modules:
+            return cand
     if len(parts) >= _LIBS_PART_LEN and parts[0] == "libs":
         cand = f"libs/{parts[1]}"
-        return cand if cand in modules else None
-    if len(parts) >= _SHARED_LIBS_PART_LEN and parts[0] == "apps" and parts[1] == "shared_libs":
-        cand = f"apps/shared_libs/{parts[2]}"
         return cand if cand in modules else None
     return None
 
@@ -240,7 +241,7 @@ def _parse_smoke_apps(repo_root: Path) -> dict[str, list[str]]:
 def _collect_modules(repo_root: Path) -> set[str]:
     """Discover modules under ``libs/`` and ``apps/shared_libs/``."""
     modules: set[str] = set()
-    for parent in ("libs", "apps/shared_libs"):
+    for parent in ("libs/core", "libs/os", "libs/drivers", "libs/boards", "libs/hal", "libs/codecs", "libs/net", "libs/security") + ("libs",):
         base = repo_root / parent
         if not base.is_dir():
             continue
@@ -249,6 +250,7 @@ def _collect_modules(repo_root: Path) -> set[str]:
             if (
                 not mod_dir.is_dir()
                 or mod_dir.name == "third_party"
+                or (parent == "libs" and mod_dir.name in {"core", "os", "drivers", "boards", "hal", "codecs", "net", "security"})
                 or not _is_within_root(mod_dir, resolved_root)
             ):
                 continue
@@ -281,7 +283,7 @@ def _expand_transitive_app_libs(libs: set[str], modules: set[str]) -> None:
             ("apps/shared_libs/fw_reflow", "apps/shared_libs/fw_rabook_compile"),
             ("fw_jpeg", "fw_gfx", "fw_imgdec", "fw_mem"),
         ),
-        (("libs/fw_camera",), ("ra8_io", "fw_jpeg")),
+        (("libs/drivers/fw_camera",), ("ra8_io", "fw_jpeg")),
     )
     for triggers, extras in expansions:
         if any(t in libs for t in triggers):
@@ -331,7 +333,7 @@ def _parse_single_example(repo_root: Path, zon_file: Path, modules: set[str]) ->
     for uni in UNIVERSAL_APP_MODULES:
         if uni in modules:
             libs.add(uni)
-    board_mod = f"libs/ra8_board_{board.replace('-', '_')}"
+    board_mod = f"libs/boards/ra8_board_{board.replace('-', '_')}"
     if board_mod in modules:
         libs.add(board_mod)
     libs.update(_collect_example_zig_deps(repo_root, zon_file.parent, modules))
@@ -352,8 +354,6 @@ def _collect_test_targets(repo_root: Path, modules: set[str]) -> _TestRegistry:
     test_roots = (
         repo_root / "tests",
         repo_root / "libs",
-        repo_root / "apps/shared_libs",
-        repo_root / "apps/board/stand_alone",
     )
     for auto_root in test_roots:
         if not auto_root.is_dir():
@@ -391,9 +391,9 @@ def _collect_test_targets(repo_root: Path, modules: set[str]) -> _TestRegistry:
                 continue
             reg.ensure_test(name, name)
             reg.register_zig_source(name, rel_z)
-    if (repo_root / "libs/ra8_board_ra8p1").is_dir():
+    if (repo_root / "libs/boards/ra8_board_ra8p1").is_dir():
         reg.ensure_test("ra8_board_ra8p1_prefixed_zig_library", "test_ra8_board_ra8p1_cov")
-        reg.module_to_tests.setdefault("libs/ra8_board_ra8p1", set()).update(
+        reg.module_to_tests.setdefault("libs/boards/ra8_board_ra8p1", set()).update(
             {
                 "ra8_board_ra8p1_prefixed_zig_library",
                 "test_ra8_board_ra8p1_cov",

@@ -6,7 +6,7 @@
     .fingerprint = 0x2e036b0056d1f4cc,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .fw_translate = .{ .path = "../../libs/fw_translate" },
+        .fw_translate = .{ .path = "../../libs/core/fw_translate" },
         .ra8_zig_build = .{ .path = "../../tools/zig_build" },
     },
     .paths = .{

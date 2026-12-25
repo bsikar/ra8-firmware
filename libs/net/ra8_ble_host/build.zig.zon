@@ -1,0 +1,17 @@
+.{
+    .name = .ra8_ble_host,
+    .version = "0.1.0",
+    .fingerprint = 0x26f057d2df4738e8,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_c6proto = .{ .path = "../ra8_c6proto", .lazy = true },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}

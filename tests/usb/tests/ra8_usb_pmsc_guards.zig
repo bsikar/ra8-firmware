@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Argument- and state-guard rejection vectors for the device-MSC public API
-//! in libs/ra8_hal/src/ra8_usb_pmsc.c.
+//! in libs/hal/ra8_hal/src/ra8_usb_pmsc.c.
 
 const std = @import("std");
 const c = @import("usb_api");

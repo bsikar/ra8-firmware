@@ -16,7 +16,7 @@ const min_run: usize = 2;
 
 const scan_roots = [_][]const u8{ "libs", "examples", "tools", "apps", "tests" };
 const exclude_fragments = [_][]const u8{
-    "libs/fw_fonts/",
+    "libs/os/fw_fonts/",
 };
 const source_suffixes = [_][]const u8{
     ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".hh", ".hxx", ".m", ".mm", ".inl",

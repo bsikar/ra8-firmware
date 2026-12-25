@@ -168,5 +168,5 @@ test "ra8_dev fs_util normalizes backslashes to POSIX separators" {
     const testing = std.testing;
     const norm = try normalizeSlashes(testing.allocator, "libs\\fw_core\\src\\root.zig");
     defer testing.allocator.free(norm);
-    try testing.expectEqualStrings("libs/fw_core/src/root.zig", norm);
+    try testing.expectEqualStrings("libs/core/fw_core/src/root.zig", norm);
 }

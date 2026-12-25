@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Black-box line-coverage tests for the USB host control-transfer engine
-//! (libs/ra8_hal/src/ra8_usb_host_ctrl.c).
+//! (libs/hal/ra8_hal/src/ra8_usb_host_ctrl.c).
 
 const std = @import("std");
 const c = @import("usb_api");

@@ -112,7 +112,7 @@ pub const CrossApp = struct {
     /// middleware.zig.
     uses: []const []const u8 = &.{},
     nsc_srcs: []const []const u8 = &.{},
-    /// The include half does not follow the source half. `libs/ra8_nsc/inc`
+    /// The include half does not follow the source half. `libs/security/ra8_nsc/inc`
     /// lives in the universal include set, so it stays on the path of every
     /// translation unit in an app that compiles none of those sources -- the
     /// app's headers still name the veneer prototypes it calls into the
@@ -137,9 +137,9 @@ pub const CrossApp = struct {
 pub const cross_apps = [_]CrossApp{
     .{
         .name = "blink_hal",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/blink_hal",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/ek_ra8d2/blink_hal",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         // blink_hal names no LIBS at all: it is the universal first-party set
         // and nothing else, which is what made it the right FIRST app to
         // cross-build here. The `zig_libraries` hook below is wired and
@@ -159,9 +159,9 @@ pub const cross_apps = [_]CrossApp{
         // units, and the include path grows a directory. It links no migrated
         // Zig archive, so the unwind-table link failure does not block it.
         .name = "iic_b_facade_demo",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/iic_b_facade_demo",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/ek_ra8d2/iic_b_facade_demo",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -181,10 +181,10 @@ pub const cross_apps = [_]CrossApp{
         // No LIBS, no USES, no migrated Zig archive, so the unwind-table link
         // failure does not block it.
         .name = "cpu1_pingpong",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong",
+        .dir = "examples/ek_ra8d2/cpu1_pingpong",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -207,11 +207,11 @@ pub const cross_apps = [_]CrossApp{
         // blink_hal's 200 TUs. Everything that differs between the two apps
         // is the middleware, which is what makes it the right fourth app.
         .name = "rtos_blink",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/rtos_blink",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .dir = "examples/ek_ra8d2/rtos_blink",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
         // Fork dropped by 9dd9f1d1 ("convert the 42 forked ThreadX app
         // maps onto the board script"), so this resolves to the board's.
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -227,11 +227,11 @@ pub const cross_apps = [_]CrossApp{
         // universal include set, so the include path has to deduplicate
         // rather than repeat the directory.
         .name = "ra8_io_swap_demo",
-        .dir = "examples/ek_ra8d2/hw_pending/ra8_io_swap_demo",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .dir = "examples/ek_ra8d2/ra8_io_swap_demo",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
         // No linker_script.ld of its own, so the board's canonical single-core
         // map, the same fallback blink_hal takes.
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_io", "fw_fs", "ra8_sdmmc_spi", "ra8_usb_pal" },
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -247,10 +247,10 @@ pub const cross_apps = [_]CrossApp{
         // everything differing IS the two rules above. STACK_BYTES 32768 is the
         // second non-default frame budget in the table.
         .name = "secure_boot_hil",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/secure_boot_hil",
+        .dir = "examples/ek_ra8d2/secure_boot_hil",
         .min_build_type = .relwithdebinfo,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "fw_crypto", "ra8_rot_launch", "ra8_rot" },
         .zig_libraries = &.{"ra8_dfu"},
         .zig_main = "src/main.zig",
@@ -263,8 +263,8 @@ pub const cross_apps = [_]CrossApp{
         .local = .{
             .defines = &.{"-DRA8_ENABLE_ROOT_OF_TRUST"},
             .include_dirs = &.{
-                "libs/fw_crypto/inc",
-                "libs/ra8_dfu/inc",
+                "libs/security/fw_crypto/inc",
+                "libs/security/ra8_dfu/inc",
             },
             .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
         },
@@ -277,12 +277,12 @@ pub const cross_apps = [_]CrossApp{
         // It links no migrated Zig archive, so the unwind-table link failure
         // does not block it.
         .name = "tz_nsc_cgc_usb",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/tz_nsc_cgc_usb",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .dir = "examples/ek_ra8d2/tz_nsc_cgc_usb",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
         // RA8FW-309 dropped this app's 418-line script fork for the board's own
         // plus MRAM_LENGTH: the secure image is 512K of MRAM with the NS
         // image's load home carved out of the rest.
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .mram_length = "512K",
         .libraries = &.{ "ra8_mpu", "ra8_tz_secure_boot" },
         .zig_libraries = &.{},
@@ -304,7 +304,7 @@ pub const cross_apps = [_]CrossApp{
         .ns = .{
             .name = "tz_nsc_cgc_usb_ns",
             .app_sources = &.{ "src/ns_main.zig", "src/ns_usb.zig", "src/ns_usb_host.zig" },
-            .zig_sources = &.{"libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig"},
+            .zig_sources = &.{"libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig"},
             // Named one by one, in the app's order. The timebase is absent
             // here because it is Zig in fw_core's archive, and the
             // NS half overrides its weak ra8_time_ms / ra8_delay_ms with the
@@ -333,12 +333,12 @@ pub const cross_apps = [_]CrossApp{
             },
             .app_include_dirs = &.{ "inc", "src" },
             .include_dirs = &.{
-                "libs/fw_arch_armv8m/inc",
-                "libs/fw_core/inc",
-                "libs/ra8_hal/inc",
-                "libs/ra8_nsc/inc",
-                "libs/ra8_usb_pal/inc",
-                "libs/ra8_board_ek_ra8d2/inc",
+                "libs/core/fw_arch_armv8m/inc",
+                "libs/core/fw_core/inc",
+                "libs/hal/ra8_hal/inc",
+                "libs/security/ra8_nsc/inc",
+                "libs/drivers/ra8_usb_pal/inc",
+                "libs/boards/ra8_board_ek_ra8d2/inc",
             },
             .system_include_dirs = &.{},
             .uses = "",
@@ -356,11 +356,11 @@ pub const cross_apps = [_]CrossApp{
         // src/boot does not carry that file at all.
         .name = "blink_ra8p1",
         .dir = "examples/ra8p1_foundation/blink_ra8p1",
-        .board = "libs/ra8_board_ra8p1",
+        .board = "libs/boards/ra8_board_ra8p1",
         // Its linker_script.ld fork went with 6c3f5e9a (RA8FW-309's last five).
         // The board fallback lands on the RA8P1 layer's own map, not the
         // EK-RA8D2 one: this is the only row where .board changes the answer.
-        .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -370,18 +370,18 @@ pub const cross_apps = [_]CrossApp{
         // silently, which was measured and not assumed: without the define
         // both of the library's units stop compiling (its on-target arm
         // includes psa/crypto.h, which this app's include path does not
-        // carry), and without `libs/fw_crypto/inc` the app's own main.c
+        // carry), and without `libs/security/fw_crypto/inc` the app's own main.c
         // stops compiling. See off_target_define for the configuration where
         // the same mistake IS silent. The include directory is the half worth
         // spelling out either way: it goes on the path of EVERY unit in the
         // app, not just the library's own, because the off-target loop feeds
         // the same `_ra8_lib_inc` list the LIBS loop does.
         .name = "crypto_aes_demo",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/crypto_aes_demo",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .dir = "examples/ek_ra8d2/crypto_aes_demo",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
         // No linker_script.ld of its own, so the board's canonical single-core
         // map, the same fallback blink_hal takes.
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
         .off_target_libs = &.{"fw_crypto"},
@@ -395,20 +395,20 @@ pub const cross_apps = [_]CrossApp{
         // and names only src/cpu1_main.c in AUX_SRCS, so ns_main.c belongs to
         // ns_main.c belongs to the M85 image even though its name says otherwise.
         // Only src/trustzone_init.c overrides the board (dual-core IPCSAR +
-        // CPU1 release); SystemInit comes from libs/ra8_board_ek_ra8d2/src/boot/.
+        // CPU1 release); SystemInit comes from libs/boards/ra8_board_ek_ra8d2/src/boot/.
         //
         // It links no migrated Zig archive, so the unwind-table link failure
         // does not block it.
         .name = "cpu1_pingpong_ipc",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/cpu1_pingpong_ipc",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .dir = "examples/ek_ra8d2/cpu1_pingpong_ipc",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
         // RA8FW-309 took this app's 394-line fork away last of all, and it needed
         // BOTH composition keywords to go: CPU1_IMAGE for the M33 image's
         // window and NS_INLINE_IMAGE for the Non-Secure sections that ride
         // inside this same ELF. It is the only app in the tree that names the
         // pair, which is what makes the two generated blocks observably
         // independent rather than one feature wearing two names.
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .cpu1_image = true,
         .ns_inline_image = true,
         .mram_length = "512K",
@@ -436,9 +436,9 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         .name = "power_profiler",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/power_profiler",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/ek_ra8d2/power_profiler",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "fw_power_profile", "ra8_board_ek_ra8d2" },
         .zig_libraries = &.{"fw_power_profile"},
         .zig_main = "src/main.zig",
@@ -449,16 +449,16 @@ pub const cross_apps = [_]CrossApp{
         // generated heap fragment. usbx is a middleware.zig record measured
         // from this app's own cross configure. Two rules come with it that
         // ThreadX never needed: its 247 vendored TUs reach the link as
-        // objects, not an archive, and its 10 libs/ra8_usb_core/src TUs are the APP's
+        // objects, not an archive, and its 10 libs/drivers/ra8_usb_core/src TUs are the APP's
         // units, held to the app's -Werror bar.
         //
         // main.c calls ra8_usb_device_compose, Zig in ra8_usb_pal's archive
         // since 3c676497. The app does not name ra8_usb_pal in LIBS and need
         // not: it is universal, so cross_image.zig links it for every app.
         .name = "usb_selftest_cdc",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/usb_selftest_cdc",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/ek_ra8d2/usb_selftest_cdc",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"ra8_board_ek_ra8d2"},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -473,10 +473,10 @@ pub const cross_apps = [_]CrossApp{
         // board's linker_script_cpu1.ld and the five-directory include path.
         // Appended last so the graph tests' positional picks stay put.
         .name = "blink_m33",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/blink_m33",
+        .dir = "examples/ek_ra8d2/blink_m33",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -491,10 +491,10 @@ pub const cross_apps = [_]CrossApp{
     .{
         // Shared-SRAM mailbox across M85 and M33 (both cores in Zig).
         .name = "dualcore_mailbox",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_mailbox",
+        .dir = "examples/ek_ra8d2/dualcore_mailbox",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -509,10 +509,10 @@ pub const cross_apps = [_]CrossApp{
     .{
         // M33 counts autonomously while M85 yields (both cores in Zig).
         .name = "dualcore_background_m33",
-        .dir = "examples/ek_ra8d2/hw_validated/hil/dualcore_background_m33",
+        .dir = "examples/ek_ra8d2/dualcore_background_m33",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -526,10 +526,10 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         .name = "rtos_cpu1",
-        .dir = "examples/ek_ra8d2/hw_pending/rtos_cpu1",
+        .dir = "examples/ek_ra8d2/rtos_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -539,8 +539,8 @@ pub const cross_apps = [_]CrossApp{
             .linker_script = "linker_script_cpu1.ld",
             .entry_language = .zig,
             .zig_imports = &.{
-                .{ .name = "cpu1_boot", .path = "libs/fw_rtos/src/cpu1_boot.zig" },
-                .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+                .{ .name = "cpu1_boot", .path = "libs/os/fw_rtos/src/cpu1_boot.zig" },
+                .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             },
         },
     },
@@ -550,8 +550,8 @@ pub const cross_apps = [_]CrossApp{
         // and golden are generated Zig under tools/vela/generated/.
         .name = "npu_vela_conv",
         .dir = "examples/ra8p1_foundation/npu_vela_conv",
-        .board = "libs/ra8_board_ra8p1",
-        .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ra8p1",
+        .linker_script = "libs/boards/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -562,10 +562,10 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         .name = "mod_manager_cpu1",
-        .dir = "apps/board/rtos_modules/mod_manager_cpu1",
+        .dir = "examples/rtos_modules/mod_manager_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -584,10 +584,10 @@ pub const cross_apps = [_]CrossApp{
         // stores outside its MPU regions and must survive it (RA8FW-459).
         // Appended after mod_manager_cpu1 for the same reason.
         .name = "mod_fault_cpu1",
-        .dir = "apps/board/rtos_modules/mod_fault_cpu1",
+        .dir = "examples/rtos_modules/mod_fault_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -606,10 +606,10 @@ pub const cross_apps = [_]CrossApp{
         // rebased at start-up, and checked by the values it reports
         // (RA8FW-539). Appended after mod_fault_cpu1 for the same reason.
         .name = "mod_table_cpu1",
-        .dir = "apps/board/rtos_modules/mod_table_cpu1",
+        .dir = "examples/rtos_modules/mod_table_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -631,8 +631,8 @@ pub const cross_apps = [_]CrossApp{
         .name = "cpu1_pingpong_ra8p1",
         .dir = "examples/ra8p1_foundation/cpu1_pingpong_ra8p1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ra8p1",
-        .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ra8p1",
+        .linker_script = "libs/boards/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -648,10 +648,10 @@ pub const cross_apps = [_]CrossApp{
         // ThreadX queues, the resident side serving it (RA8FW-544). Appended
         // last so the positional picks stay put.
         .name = "mod_rpc_cpu1",
-        .dir = "apps/board/rtos_modules/mod_rpc_cpu1",
+        .dir = "examples/rtos_modules/mod_rpc_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",
@@ -673,9 +673,9 @@ pub const cross_apps = [_]CrossApp{
         // RA8EMU-243 (RA8FW-503). Zig main, no C of its own; ThreadX only,
         // nothing in LIBS. Appended last so the positional picks stay put.
         .name = "rtos_stkof",
-        .dir = "examples/ek_ra8d2/hil_needs_revalidation/rtos_stkof",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/ek_ra8d2/rtos_stkof",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
@@ -683,10 +683,10 @@ pub const cross_apps = [_]CrossApp{
     },
     .{
         .name = "mod_reload_cpu1",
-        .dir = "apps/board/rtos_modules/mod_reload_cpu1",
+        .dir = "examples/rtos_modules/mod_reload_cpu1",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .zig_main = "src/main.zig",

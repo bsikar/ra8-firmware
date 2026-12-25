@@ -14,7 +14,7 @@ pub const Slice = struct {
 
 pub const slice = Slice{
     .name = "xz_embedded",
-    .zig_suite_path = "apps/shared_libs/fw_unarch/tests/unarch_xz.zig",
+    .zig_suite_path = "libs/codecs/fw_unarch/tests/unarch_xz.zig",
 };
 
 pub const miniz_common_defines = [_][]const u8{
@@ -58,7 +58,7 @@ pub fn addSuite(
     const xz_fixture_obj = b.addObject(.{
         .name = "unarch_xz_fixture",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("apps/shared_libs/fw_unarch/tests/unarch_xz_fixture.zig"),
+            .root_source_file = b.path("libs/codecs/fw_unarch/tests/unarch_xz_fixture.zig"),
             .target = target,
             .optimize = optimize,
         }),
@@ -86,7 +86,7 @@ pub fn addSuite(
     const run_suite = b.addRunArtifact(suite);
     step.dependOn(&run_suite.step);
 
-    for ([_][]const u8{ "fw_webp", "fw_compress", "fw_reflow" }) |pkg_name| {
+    for ([_][]const u8{ "fw_webp", "fw_compress" }) |pkg_name| {
         const dep = workspace.dependency(b, pkg_name, .{ .target = target, .optimize = optimize });
         step.dependOn(dep.step("test"));
     }

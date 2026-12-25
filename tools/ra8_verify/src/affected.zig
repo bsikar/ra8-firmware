@@ -36,8 +36,8 @@ const full_prefixes = [_][]const u8{
     ".github/workflows/",
     "config/",
     "just/",
-    "libs/fw_arch_armv8m/",
-    "libs/ra8_posix/",
+    "libs/core/fw_arch_armv8m/",
+    "libs/core/ra8_posix/",
     "scripts/builders/",
     "scripts/ci/",
     "scripts/emu/",
@@ -52,9 +52,9 @@ const skip_exact = [_][]const u8{
 };
 
 const universal_app_modules = [_][]const u8{
-    "libs/ra8_hal",
+    "libs/hal/ra8_hal",
     "libs/ra8_regs",
-    "libs/fw_arch_armv8m",
+    "libs/core/fw_arch_armv8m",
 };
 
 const all_tier2_suites = [_][]const u8{
@@ -352,7 +352,7 @@ pub fn computeAffected(
             if (modules.contains(u)) try app_mods.put(u, {});
         }
         const b_us = try std.mem.replaceOwned(u8, arena, board, "-", "_");
-        const bmod = try std.fmt.allocPrint(arena, "libs/ra8_board_{s}", .{b_us});
+        const bmod = try std.fmt.allocPrint(arena, "libs/boards/ra8_board_{s}", .{b_us});
         if (modules.contains(bmod)) try app_mods.put(bmod, {});
 
         try app_nodes.append(arena, .{

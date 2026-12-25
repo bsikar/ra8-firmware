@@ -3,7 +3,7 @@
 //!
 //! RMOD relocatable module builder for `fw_rtos` (`RA8FW-1621`).
 //! Compiles a Zig module root through Zig's C backend + ARM GCC (`-fpic`
-//! with `r9` GOT base), links once against `libs/fw_rtos/ld/rtos_module.ld`
+//! with `r9` GOT base), links once against `libs/os/fw_rtos/ld/rtos_module.ld`
 //! with `--emit-relocs`, and packs it into an `.rmod` binary using `module_pack`.
 
 const std = @import("std");
@@ -17,7 +17,7 @@ const table = @import("../tools/check_rtos_module_relocs/src/table.zig");
 const tool_dir = "tools/check_rtos_module_relocs/src/";
 
 pub const entry_symbol = "demo_module_start";
-pub const linker_script = "libs/fw_rtos/ld/rtos_module.ld";
+pub const linker_script = "libs/os/fw_rtos/ld/rtos_module.ld";
 
 pub const link_flags = [_][]const u8{
     "-nostdlib",
@@ -81,7 +81,7 @@ pub fn rootModule(b: *std.Build, core: Core, source: []const u8) *std.Build.Modu
     root.addImport("fw_rpc", workspace.dependency(b, "fw_rpc", .{}).module("fw_rpc"));
     root.addImport("fw_rpc_rtos", workspace.dependency(b, "fw_rpc_rtos", .{}).module("fw_rpc_rtos"));
     root.addImport("fw_rtos", b.createModule(.{
-        .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
+        .root_source_file = b.path("libs/os/fw_rtos/src/root.zig"),
         .target = b.resolveTargetQuery(core.zigQuery()),
         .optimize = .ReleaseSmall,
         .unwind_tables = .none,
@@ -125,12 +125,12 @@ pub fn checker(b: *std.Build) *std.Build.Step.Compile {
 
 pub fn modulePacker(b: *std.Build) *std.Build.Step.Compile {
     const rtos_mod = b.createModule(.{
-        .root_source_file = b.path("libs/fw_rtos/src/root.zig"),
+        .root_source_file = b.path("libs/os/fw_rtos/src/root.zig"),
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });
     const mod = b.createModule(.{
-        .root_source_file = b.path("libs/fw_rtos/src/module_pack.zig"),
+        .root_source_file = b.path("libs/os/fw_rtos/src/module_pack.zig"),
         .target = b.graph.host,
         .optimize = .ReleaseFast,
     });

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: modem_at_demo decision logic + real fw_modem_at run.
-//! Mirrors examples/ek_ra8d2/hw_pending/modem_at_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/modem_at_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

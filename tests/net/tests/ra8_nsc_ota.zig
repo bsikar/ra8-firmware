@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests + MC/DC vectors for libs/ra8_nsc/src/ra8_nsc_ota.c.
+//! Unit tests + MC/DC vectors for libs/security/ra8_nsc/src/ra8_nsc_ota.c.
 
 const std = @import("std");
 const c = @import("net_api");

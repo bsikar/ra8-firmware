@@ -59,7 +59,7 @@ pub const NsImage = struct {
     /// these two lists agreeing.
     app_sources: []const []const u8,
     /// First-party TUs compiled FRESH into this image, repo-relative and named
-    /// one by one. Never globbed: a glob of `libs/ra8_hal/src` would build a
+    /// one by one. Never globbed: a glob of `libs/hal/ra8_hal/src` would build a
     /// second 200-TU image.
     private_sources: []const []const u8,
     /// First-party Zig bridge sources built with `translate-c` over this
@@ -277,7 +277,7 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
     cross_image_zig.addFirmwareImports(
         b,
         module,
-        "libs/ra8_board_ek_ra8d2",
+        "libs/boards/ra8_board_ek_ra8d2",
         &.{},
         ctx.image.zig_libraries,
         &.{},

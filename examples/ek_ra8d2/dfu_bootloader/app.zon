@@ -1,0 +1,25 @@
+.{
+    .name = "dfu_bootloader",
+    .stack_bytes = 32768,
+    .description = "Immutable USB-DFU MRAM bootloader: A/B slot boot + jump, or DFU the inactive slot over USB-FS",
+    .uses = .{ "fw_rtos", "usbx" },
+    .libs = .{
+        "ra8_dfu_device",
+        "ra8_dfu",
+        "fw_crypto",
+        "ra8_rot_launch",
+        "ra8_rot",
+    },
+    .threadx_heap = "SDRAM",
+    .mram_length = "128K",
+    .sram_text = .{"flash.zig"},
+    .min_build_type = .relwithdebinfo,
+    .local = .{
+        .defines = .{"-DRA8_ENABLE_ROOT_OF_TRUST"},
+        .include_dirs = .{
+            "libs/security/fw_crypto/inc",
+            "libs/security/ra8_dfu/inc",
+        },
+        .zig_archives = .{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
+    },
+}

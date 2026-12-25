@@ -34,7 +34,7 @@ const src_tree = @import("src_tree.zig");
 /// against this file.
 pub const ledger_path = "zig_build/app_shape_ledger.tsv";
 
-pub const roots = [_][]const u8{ "examples", "apps" };
+pub const roots = [_][]const u8{"examples"};
 
 pub const default_board = "ek_ra8d2";
 
@@ -714,8 +714,8 @@ pub fn collect(b: *std.Build) []Entry {
     var entries: std.ArrayList(Entry) = .empty;
     for (discovered) |disc| {
         const m = disc.manifest;
-        const board = if (std.mem.startsWith(u8, m.board, "libs/ra8_board_"))
-            m.board["libs/ra8_board_".len..]
+        const board = if (std.mem.startsWith(u8, m.board, "libs/boards/ra8_board_"))
+            m.board["libs/boards/ra8_board_".len..]
         else
             m.board;
         entries.append(b.allocator, .{ .row = .{

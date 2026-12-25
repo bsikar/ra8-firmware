@@ -46,7 +46,7 @@ pub const esp_hosted = Middleware{
     .zig_libraries = &.{"ra8_io"},
 };
 
-/// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/ra8_ble_host`).
+/// First-party Zig BLE host stack + NimBLE C-ABI compat (`libs/net/ra8_ble_host`).
 pub const nimble = Middleware{
     .name = "nimble",
     .replaced_basenames = &.{},
@@ -62,11 +62,11 @@ pub const nimble = Middleware{
     },
     .zig_sources = &.{
         .{
-            .path = "libs/ra8_ble_host/src/ble_hci_ra8_ble.zig",
+            .path = "libs/net/ra8_ble_host/src/ble_hci_ra8_ble.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
         },
         .{
-            .path = "libs/ra8_ble_host/src/nimble_npl_threadx.zig",
+            .path = "libs/net/ra8_ble_host/src/nimble_npl_threadx.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
         },
     },

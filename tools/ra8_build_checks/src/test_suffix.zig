@@ -8,7 +8,7 @@ const std = @import("std");
 const file_size = @import("file_size.zig");
 
 const allowlist = [_][]const u8{
-    "libs/fw_drv_audio/src/self_test.zig",
+    "libs/drivers/fw_drv_audio/src/self_test.zig",
 };
 
 pub fn isAllowedPath(rel_path: []const u8) bool {
@@ -51,9 +51,9 @@ pub fn runRepo(
 }
 
 test "forbids *_test.zig except allowlisted functional modules" {
-    try std.testing.expect(isForbiddenPath("libs/fw_core/tests/foo_test.zig"));
+    try std.testing.expect(isForbiddenPath("libs/core/fw_core/tests/foo_test.zig"));
     try std.testing.expect(isForbiddenPath("tests/hal/tests/ra8_gpio_test.zig"));
-    try std.testing.expect(!isForbiddenPath("libs/fw_core/tests/foo.zig"));
-    try std.testing.expect(!isForbiddenPath("libs/fw_drv_audio/src/self_test.zig"));
+    try std.testing.expect(!isForbiddenPath("libs/core/fw_core/tests/foo.zig"));
+    try std.testing.expect(!isForbiddenPath("libs/drivers/fw_drv_audio/src/self_test.zig"));
     try std.testing.expect(!isForbiddenPath("third_party/foo/bar_test.zig"));
 }

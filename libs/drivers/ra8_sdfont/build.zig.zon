@@ -1,0 +1,18 @@
+.{
+    .name = .ra8_sdfont,
+    .version = "0.1.0",
+    .fingerprint = 0xc94f008e25c659da,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_fs = .{ .path = "../../core/fw_fs" },
+        .ra8_sdmmc_spi = .{ .path = "../ra8_sdmmc_spi" },
+        .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+    },
+}

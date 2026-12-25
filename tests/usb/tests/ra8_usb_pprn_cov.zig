@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Coverage top-up for the native USB device-side Printer class layer
-//! (libs/ra8_hal/src/ra8_usb_pprn.c).
+//! (libs/hal/ra8_hal/src/ra8_usb_pprn.c).
 
 const std = @import("std");
 const c = @import("usb_api");

@@ -3,14 +3,14 @@
 //!
 //! The signed `.fwapp` files of the CPU1 modules (RA8FW-479, RA8FW-837). The
 //! build runs fw_app's `fwapp_pack` on a module binary with the test-only
-//! key in libs/fw_app/tools/test_key.zig and installs arm/<module>.fwapp;
+//! key in libs/os/fw_app/tools/test_key.zig and installs arm/<module>.fwapp;
 //! the test step admits mod_hello_m33.fwapp with the in-tree verifier and
 //! refuses a tampered and a truncated copy (fwapp_check.zig).
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const build_type = @import("build_type.zig");
-const test_key = @import("../libs/fw_app/tools/test_key.zig");
+const test_key = @import("../libs/os/fw_app/tools/test_key.zig");
 /// One module's manifest identity: what `fwapp_pack` writes into the
 /// `.fwapp`.
 pub const Identity = struct {

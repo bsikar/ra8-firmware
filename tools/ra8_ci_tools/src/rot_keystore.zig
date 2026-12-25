@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Port of scripts/secrets/rot_patch_pubkey.py and scripts/secrets/rot_keystore.py:
-//! patch `root_public_key` in `libs/ra8_rot/src/rot.zig` from generated
+//! patch `root_public_key` in `libs/security/ra8_rot/src/rot.zig` from generated
 //! pubkey headers, and manage versioned local PEM keystores (mode 0600).
 
 const std = @import("std");
@@ -111,7 +111,7 @@ pub fn runPatchPubkey(
     stderr: *std.Io.Writer,
 ) !u8 {
     if (args.len < 2) {
-        try stderr.writeAll("usage: ra8_ci_tools rot-patch-pubkey <libs/ra8_rot/src/rot.zig> <pubkey-zig-or-h>\n");
+        try stderr.writeAll("usage: ra8_ci_tools rot-patch-pubkey <libs/security/ra8_rot/src/rot.zig> <pubkey-zig-or-h>\n");
         try stderr.flush();
         return 2;
     }

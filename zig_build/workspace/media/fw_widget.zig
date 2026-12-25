@@ -6,7 +6,7 @@
 //! module-private paint helpers that `src/fw_widget_internal.h` declares,
 //! nine leaf widgets, the container panel that nests them into a tree, and
 //! the flat container ops every one of them dispatches through. No C
-//! translation unit is left in `libs/fw_widget/src`.
+//! translation unit is left in `libs/os/fw_widget/src`.
 //! The `test` step verifies the pure geometry and each membrane, and compiles
 //! the library for cortex_m85 so a 32-bit C-layout break fails it too.
 

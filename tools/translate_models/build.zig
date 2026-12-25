@@ -33,7 +33,7 @@ pub fn build(b: *std.Build) void {
     test_mod.linkLibrary(translate_lib);
 
     const abi_tests = b.addTest(.{ .root_module = test_mod });
-    const test_step = b.step("test", "Verify real-model goldens against libs/fw_translate C ABI");
+    const test_step = b.step("test", "Verify real-model goldens against libs/core/fw_translate C ABI");
     const run_abi_tests = b.addRunArtifact(abi_tests);
     ra8_build.configureHostTestRun(b, test_step, abi_tests, run_abi_tests);
     test_step.dependOn(&run_abi_tests.step);

@@ -20,7 +20,7 @@ test "modules link with rtos_module.ld and enter at demo_module_start" {
 
 test "the module code is Zig" {
     try std.testing.expect(std.mem.endsWith(u8, hello.entry_source, ".zig"));
-    try std.testing.expect(std.mem.startsWith(u8, hello.entry_source, "apps/board/rtos_modules/"));
+    try std.testing.expect(std.mem.startsWith(u8, hello.entry_source, "examples/rtos_modules/"));
 }
 
 test "every module a CPU1 image names is one the build knows" {

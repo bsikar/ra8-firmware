@@ -122,8 +122,6 @@ pub fn wireMiscSpecs(
     misc_part1_api_mod.addImport("host_common_api", host_common_api_mod);
     misc_part1_api_mod.addImport("support_api", support_api_mod);
     misc_part1_api_mod.addImport("ra8_regs", ra8_regs_mod);
-    misc_part1_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    misc_part1_api_mod.addImport("fw_comic", ctx.bundle.zig_archives.comic_mod);
 
     const misc_ra8p1_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_ra8p1_api.zig"),

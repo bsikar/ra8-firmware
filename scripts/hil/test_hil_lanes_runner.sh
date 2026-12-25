@@ -298,7 +298,7 @@ ids = [c["id"] for c in s["cases"]]
 assert ids == [
     "examples/ek_ra8d2/hw_validated/c6/c6_dynamic_cam",
     "examples/ek_ra8d2/hw_validated/c6/c6_dynamic_radio",
-    "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+    "examples/ek_ra8d2/c6_spi_probe",
 ], ids
 assert all(c["verdict"] == "SKIP" for c in s["cases"]), s["cases"]
 PY

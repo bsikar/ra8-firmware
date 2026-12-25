@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test for examples/ek_ra8d2/hw_validated/hil/rtt_log_demo/src/main.c.
+//! Integration test for examples/ek_ra8d2/rtt_log_demo/src/main.c.
 //! Replays the SEGGER RTT control-block initialisation and ring-buffer write logic.
 
 const std = @import("std");

@@ -30,7 +30,7 @@ fn containsZigSrc(haystack: anytype, needle: []const u8) bool {
 
 test "RA8FW-1621: fw_rtos replaces retired threadx and threadx_ns with first-party Zig RTOS" {
     _ = cpu1_tx;
-    try std.testing.expect(containsZigSrc(mw.fw_rtos.zig_sources, "libs/fw_rtos/src/runtime.zig"));
+    try std.testing.expect(containsZigSrc(mw.fw_rtos.zig_sources, "libs/os/fw_rtos/src/runtime.zig"));
     try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_include_dirs.len);
     try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_system_include_dirs.len);
     try std.testing.expect(containsStr(mw.fw_rtos.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
@@ -38,7 +38,7 @@ test "RA8FW-1621: fw_rtos replaces retired threadx and threadx_ns with first-par
 
 test "RA8FW-1471: netxduo resolves to ra8_tcpip_runtime archive and bridge sources" {
     try std.testing.expectEqualStrings("ra8_tcpip_runtime", mw.netxduo.zig_archives[0].artifact);
-    try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"));
+    try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"));
 }
 
 test "RA8FW-1472: usbx resolves to ra8_usb_core_runtime archive and bridge sources" {
@@ -47,7 +47,7 @@ test "RA8FW-1472: usbx resolves to ra8_usb_core_runtime archive and bridge sourc
     try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
     try std.testing.expectEqualStrings("ra8_usb_core_runtime", mw.usbx.zig_archives[0].artifact);
     try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
-    try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig"));
+    try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/drivers/ra8_usb_core/src/ux_device_class_storage_inquiry.zig"));
 }
 
 test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
@@ -57,7 +57,7 @@ test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
     try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
     try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx_standalone.zig_archives[0].artifact);
     try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx.zig_archives[0].artifact);
-    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig"));
+    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig"));
 }
 
 test "RA8FW-1474: nimble resolves to ra8_ble_host_runtime archive and headers" {
@@ -86,11 +86,11 @@ test "RA8FW-1479: ra8_warnings and all four toolchain files match Zig flag sets"
     try std.testing.expect(arm_flags.hasWarningDemotion(&.{"-Wno-error=conversion"}));
     try std.testing.expect(!arm_flags.hasWarningDemotion(&arm_flags.warning_flags));
 
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8P1", device.compileFlags("libs/ra8_board_ra8p1")[0]);
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8E1", device.compileFlags("libs/ra8_board_fpb_ra8e1")[0]);
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA4T1", device.compileFlags("libs/ra8_board_fpb_ra4t1")[0]);
-    try std.testing.expectEqualStrings("-mcpu=cortex-m33", device.cpuFlags("libs/ra8_board_fpb_ra4t1")[0]);
-    try std.testing.expectEqualStrings("-mcpu=cortex-m85", device.cpuFlags("libs/ra8_board_fpb_ra8e1")[0]);
+    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8P1", device.compileFlags("libs/boards/ra8_board_ra8p1")[0]);
+    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8E1", device.compileFlags("libs/boards/ra8_board_fpb_ra8e1")[0]);
+    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA4T1", device.compileFlags("libs/boards/ra8_board_fpb_ra4t1")[0]);
+    try std.testing.expectEqualStrings("-mcpu=cortex-m33", device.cpuFlags("libs/boards/ra8_board_fpb_ra4t1")[0]);
+    try std.testing.expectEqualStrings("-mcpu=cortex-m85", device.cpuFlags("libs/boards/ra8_board_fpb_ra8e1")[0]);
     try std.testing.expect(arm_flags.isPinnedArmGccVersion("15.2.1"));
     try std.testing.expect(arm_flags.isPinnedArmGccVersion("13.3.1"));
     try std.testing.expect(!arm_flags.isPinnedArmGccVersion("14.2.1"));

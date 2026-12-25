@@ -16,7 +16,7 @@ written in Zig on both halves:
   is no RTOS on CPU1, so no `uses` glue.
 - `src/shared.zig`: the shared block.
 
-CPU1 links with `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld` (MRAM_CPU1
+CPU1 links with `libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld` (MRAM_CPU1
 0x020C_0000, 256K; SRAM_CPU1 0x2219_0000, 64K) and the M85 image keeps the
 dual-core 768K MRAM length.
 

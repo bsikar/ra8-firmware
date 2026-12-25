@@ -59,7 +59,7 @@ pub const library_aliases = [_]LibraryAlias{
     .{
         .name = "ra8_io_bus",
         .superseded_by = &.{"ra8_io"},
-        .include_dir = "libs/ra8_io/inc",
+        .include_dir = "libs/core/ra8_io/inc",
         .zig_archive = "ra8_io",
     },
 };
@@ -75,7 +75,7 @@ pub const LibrarySourceGate = struct {
 
 pub const library_source_gates = [_]LibrarySourceGate{
     .{
-        .source = "libs/ra8_io/src/ra8_io_blockdev_vsource.zig",
+        .source = "libs/core/ra8_io/src/ra8_io_blockdev_vsource.zig",
         .satisfied_by = "fw_mem",
         .include_dir = "",
     },
@@ -117,20 +117,20 @@ pub const board_opt_in_sources = [_]BoardOptIn{
 // The app table
 
 pub const cross_source_dirs = [_][]const u8{
-    "libs/fw_core/src",
-    "libs/ra8_hal/src",
-    "libs/ra8_nsc/src",
-    "libs/ra8_net_pal/src",
-    "libs/ra8_usb_pal/src",
-    "libs/fw_secure_app/src",
+    "libs/core/fw_core/src",
+    "libs/hal/ra8_hal/src",
+    "libs/security/ra8_nsc/src",
+    "libs/net/ra8_net_pal/src",
+    "libs/drivers/ra8_usb_pal/src",
+    "libs/security/fw_secure_app/src",
 };
 
 /// The one directory in cross_source_dirs an app can narrow. Named so the
 /// glob loop and the NSC_SRCS rule cannot drift apart about which directory
 /// the subset applies to.
-pub const nsc_source_dir = "libs/ra8_nsc/src";
+pub const nsc_source_dir = "libs/security/ra8_nsc/src";
 
-/// Whether one `libs/ra8_nsc/src` unit is compiled into this app, as the
+/// Whether one `libs/security/ra8_nsc/src` unit is compiled into this app, as the
 /// three arms of a single decision: `NO_NSC` compiles none of them, `NSC_SRCS`
 /// compiles exactly the named subset, and an app that says neither compiles
 /// the whole directory. Pure, so test-zig asserts all three directly instead
@@ -217,7 +217,7 @@ pub fn appBootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const
 /// Shared RA8 Cortex-M85 SoC boot directory, used as the fourth and final
 /// rung after app-local `src/`, board `src/boot/<profile>/`, and board
 /// `src/boot/` overrides.
-pub const soc_boot_dir = "libs/ra8_hal/src/boot";
+pub const soc_boot_dir = "libs/hal/ra8_hal/src/boot";
 
 /// Which copy of one C boot unit this app links when no Zig unit wins: its own
 /// when it ships one, otherwise the board override or the shared SoC default.
@@ -301,7 +301,7 @@ fn nscModuleName(src_name: []const u8) []const u8 {
     return stem;
 }
 
-/// Options passed to `libs/ra8_nsc/src/root.zig` when compiling the app's
+/// Options passed to `libs/security/ra8_nsc/src/root.zig` when compiling the app's
 /// Zig NSC object (`null` when `NO_NSC` disables the NSC veneers).
 pub fn nscOptionsForApp(allocator: std.mem.Allocator, app: CrossApp) ?NscOptions {
     return nscOptionsForAppWithFullSurface(allocator, app, false);
@@ -331,7 +331,7 @@ pub fn nscOptionsForAppWithFullSurface(
     return .{
         .trust_zone = app.trust_zone,
         .app_uart_log = app_uart_log,
-        .has_ek_ra8d2_panel = std.mem.eql(u8, app.board, "libs/ra8_board_ek_ra8d2"),
+        .has_ek_ra8d2_panel = std.mem.eql(u8, app.board, "libs/boards/ra8_board_ek_ra8d2"),
         .full_nsc_surface = full_nsc_surface,
         .modules = modules,
     };
@@ -343,7 +343,7 @@ pub fn bootZigPath(allocator: std.mem.Allocator, app: CrossApp, boot: []const u8
     return std.fmt.allocPrint(allocator, "{s}/src/boot/{s}.zig", .{ app.board, stem }) catch @panic("OOM");
 }
 
-/// Shared SoC default path for one Zig boot unit (`libs/ra8_hal/src/boot/<stem>.zig`).
+/// Shared SoC default path for one Zig boot unit (`libs/hal/ra8_hal/src/boot/<stem>.zig`).
 pub fn socBootZigPath(allocator: std.mem.Allocator, boot: []const u8) []const u8 {
     const stem = boot[0 .. boot.len - ".c".len];
     return std.fmt.allocPrint(allocator, "{s}/{s}.zig", .{ soc_boot_dir, stem }) catch @panic("OOM");
@@ -423,20 +423,20 @@ fn profileBootUnit(b: *std.Build, app: CrossApp, boot: []const u8) ?BootUnit {
 }
 
 pub const cross_include_dirs = [_][]const u8{
-    "libs/fw_arch_armv8m/inc",
+    "libs/core/fw_arch_armv8m/inc",
     "arch",
-    "libs/fw_core/inc",
-    "libs/ra8_hal/inc",
-    "libs/ra8_net_pal/inc",
-    "libs/ra8_usb_pal/inc",
+    "libs/core/fw_core/inc",
+    "libs/hal/ra8_hal/inc",
+    "libs/net/ra8_net_pal/inc",
+    "libs/drivers/ra8_usb_pal/inc",
     // RA8FW-318: ra8_nsc.h includes ra8_io_netif.h, and the NSC sources
     // compile into every app that does not name NO_NSC. The seam rides the
     // universal include set (its archive stays out: the veneers reference it
     // weakly), so the directory goes on the path ahead of ra8_nsc.
-    "libs/ra8_io/inc",
-    "libs/ra8_nsc/inc",
-    "libs/fw_secure_app/inc",
-    "libs/if/inc",
+    "libs/core/ra8_io/inc",
+    "libs/security/ra8_nsc/inc",
+    "libs/security/fw_secure_app/inc",
+    "libs/core/if/inc",
     // `<app.board>/inc` closes this list, appended per app by
     // crossIncludeDirs() below rather than spelled here: see the note on
     // cross_source_dirs. It is LAST of the universal set and ahead of every
@@ -444,8 +444,8 @@ pub const cross_include_dirs = [_][]const u8{
 };
 
 pub const board_adapter_include_dirs = [_][]const u8{
-    "libs/if_ra8_cgc/inc",
-    "libs/if_ra8_gpt/inc",
+    "libs/hal/if_ra8_cgc/inc",
+    "libs/hal/if_ra8_gpt/inc",
 };
 
 /// Collect `*.c` from one directory, sorted, so the link order is stable
@@ -529,12 +529,12 @@ pub fn crossSourcesWithMain(b: *std.Build, app: CrossApp, include_c_main: bool) 
 
     for (cross_source_dirs) |dir_path| {
         if (std.mem.eql(u8, dir_path, nsc_source_dir) and app.no_nsc) continue;
-        // NSC_SRCS replaces the glob of libs/ra8_nsc/src with exactly the
+        // NSC_SRCS replaces the glob of libs/security/ra8_nsc/src with exactly the
         // files the app named, in the order it named them. See
         // CrossApp.nsc_srcs: this is a subtraction no listing shows, and the
         // build succeeds either way.
         if (std.mem.eql(u8, dir_path, nsc_source_dir) and app.nsc_srcs.len > 0) {
-            // libs/ra8_nsc/src migrated to Zig (`zigNscObject`); skip the
+            // libs/security/ra8_nsc/src migrated to Zig (`zigNscObject`); skip the
             // legacy C path list when NSC_SRCS narrows the module set.
             continue;
         }
@@ -623,7 +623,7 @@ pub fn crossIncludeDirs(b: *std.Build, app: CrossApp) []const []const u8 {
         dirs.append(b.allocator, std.fs.path.dirname(source) orelse ".") catch @panic("OOM");
     }
     dirs.appendSlice(b.allocator, app.local.include_dirs) catch @panic("OOM");
-    if (app.local.baked_font) dirs.append(b.allocator, "libs/fw_fonts") catch @panic("OOM");
+    if (app.local.baked_font) dirs.append(b.allocator, "libs/os/fw_fonts") catch @panic("OOM");
 
     var kept: std.ArrayList([]const u8) = .empty;
     var seen = std.StringHashMap(void).init(b.allocator);

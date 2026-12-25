@@ -1,7 +1,7 @@
 # `tools/translate_eval`
 
 License-clean multilingual (`ja`, `zh`, `ko` -> `en`) evaluation set and host
-benchmarking harness for `libs/fw_translate`.
+benchmarking harness for `libs/core/fw_translate`.
 
 ## Evaluation Set Provenance & Licensing
 

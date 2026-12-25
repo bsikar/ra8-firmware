@@ -47,12 +47,12 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
     }
 
     const root = try fs_util.findRepoRoot(a, io);
-    const lit_path = try fs_util.joinRel(a, root, "libs/fw_gfx/src/internal/literata_atlas.bin");
+    const lit_path = try fs_util.joinRel(a, root, "libs/os/fw_gfx/src/internal/literata_atlas.bin");
     const lit = try fs_util.readFileAlloc(a, io, lit_path, 4 * 1024 * 1024);
     const lit_cnt = try verifyR8la(lit);
     var verified: usize = 1;
 
-    const disp_dir = try fs_util.joinRel(a, root, "libs/fw_gfx/src/internal/display_atlases");
+    const disp_dir = try fs_util.joinRel(a, root, "libs/os/fw_gfx/src/internal/display_atlases");
     var dir = try std.Io.Dir.cwd().openDir(io, disp_dir, .{ .iterate = true });
     defer dir.close(io);
     var it = dir.iterate();

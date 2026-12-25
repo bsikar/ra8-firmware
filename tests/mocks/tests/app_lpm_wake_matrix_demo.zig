@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: WUPEN0 / WUPEN1 arm + disarm walk.
-//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/lpm_wake_matrix_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lpm_wake_matrix_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

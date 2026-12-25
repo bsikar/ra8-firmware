@@ -97,7 +97,7 @@ pub fn build(b: *std.Build) void {
     const production_build = (b.option(bool, "production", "Alias for -Dproduction-build (-DRA8_PRODUCTION_BUILD)") orelse false) or (b.option(bool, "production-build", "Arm ship-only guards (-DRA8_PRODUCTION_BUILD) and require RelWithDebInfo or Release") orelse false);
     const full_nsc_surface = b.option(bool, "full-nsc-surface", "Export all RA8 platform NSC veneers instead of minimal per-app consumer veneers") orelse false;
     const dlm_lockdown_opt_in = b.option(bool, "dlm-lockdown-opt-in", "Arm DLM debug-port lockdown APIs (required for production SKU releases; see docs/ROOT_OF_TRUST.md)") orelse false;
-    const allow_test_signing_key = b.option(bool, "allow-test-signing-key", "Permit libs/fw_app/tools/test_key.zig in mod_* verifiers (defaults to !production-build)") orelse !production_build;
+    const allow_test_signing_key = b.option(bool, "allow-test-signing-key", "Permit libs/os/fw_app/tools/test_key.zig in mod_* verifiers (defaults to !production-build)") orelse !production_build;
     const appimg_pubkey_hex = b.option([]const u8, "appimg-pubkey", "Configured 64-hex Ed25519 .fwapp verification public key");
     const toolchain = b.option(
         cross_image.lld_toolchain.Toolchain,
@@ -159,13 +159,13 @@ pub fn build(b: *std.Build) void {
 
     cross_build.addMiddlewareParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
-    // The fwapp setup example (apps/board/rtos_modules/fwapp_setup_hello),
+    // The fwapp setup example (examples/rtos_modules/fwapp_setup_hello),
     // so the pack, sign, verify and gate walkthrough runs under `zig build
     // test` against the same module_pack and test key the build graph packs
     // with.
     const app_dep = workspace.dependency(b, "fw_app", .{});
     const setup_example_module = b.createModule(.{
-        .root_source_file = b.path("apps/board/rtos_modules/fwapp_setup_hello/setup_example.zig"),
+        .root_source_file = b.path("examples/rtos_modules/fwapp_setup_hello/setup_example.zig"),
         .target = b.graph.host,
     });
     setup_example_module.addImport("module_pack", app_dep.module("module_pack"));

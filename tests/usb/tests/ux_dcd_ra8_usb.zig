@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC vector tests for `libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig`.
+//! MC/DC vector tests for `libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig`.
 //! Mirrors each compound boolean decision from ux_dcd_ra8_usb.c and drives
 //! the N+1 minimal MC/DC vector set per DO-178C 6.4.4.3.
 

@@ -72,10 +72,10 @@ def _make_synthetic_repo(root: Path) -> None:
     )
     _write_text(root / "libs/import_only_d/build.zig", "// import_only_d\n")
 
-    _write_text(root / "libs/ra8_board_fpb_ra4t1/src/board.zig", "pub fn init() void {}\n")
+    _write_text(root / "libs/boards/ra8_board_fpb_ra4t1/src/board.zig", "pub fn init() void {}\n")
 
     _write_text(
-        root / "examples/ek_ra8d2/hw_validated/hil/blink/app.zon",
+        root / "examples/ek_ra8d2/blink/app.zon",
         '.{ .name = "blink", .description = "Blink (RA8D2)" }\n',
     )
     _write_text(
@@ -154,8 +154,8 @@ class SyntheticGraphTests(unittest.TestCase):
     def test_conservative_full_fallbacks(self) -> None:
         """Infrastructure, build system, and unmapped paths force full CI."""
         full_paths = [
-            "libs/fw_arch_armv8m/src/startup.zig",
-            "libs/ra8_posix/src/host.zig",
+            "libs/core/fw_arch_armv8m/src/startup.zig",
+            "libs/core/ra8_posix/src/host.zig",
             "config/ra8_config.zon",
             "build.zig",
             "build.zig.zon",
@@ -217,7 +217,7 @@ class SyntheticGraphTests(unittest.TestCase):
 
     def test_board_only_skips_host_tests_and_other_boards(self) -> None:
         """Editing fpb-ra4t1 BSP runs only fpb-ra4t1 EIL and skips host tests."""
-        plan = select_affected.plan_affected(self.graph, ["libs/ra8_board_fpb_ra4t1/src/board.zig"])
+        plan = select_affected.plan_affected(self.graph, ["libs/boards/ra8_board_fpb_ra4t1/src/board.zig"])
         _expect_eq(plan["mode"], "scoped")
         _expect(not plan["run_host_tests"], "board-only change should skip host tests")
         _expect_eq(plan["host_targets"], [])
@@ -314,7 +314,7 @@ class RealRepoGraphTests(unittest.TestCase):
         plan = select_affected.plan_affected(
             self.graph,
             [
-                "libs/fw_widget/src/widget.zig",
+                "libs/os/fw_widget/src/widget.zig",
                 "THIRD_PARTY_LICENSES.md",
             ],
         )
@@ -329,8 +329,8 @@ class RealRepoGraphTests(unittest.TestCase):
         _expect(not plan["run_host_tests"], "docs-only must skip host tests")
 
     def test_real_ra8_widget(self) -> None:
-        """Editing libs/fw_widget scopes host tests and ek-ra8d2 EIL apps."""
-        plan = select_affected.plan_affected(self.graph, ["libs/fw_widget/src/widget.zig"])
+        """Editing libs/os/fw_widget scopes host tests and ek-ra8d2 EIL apps."""
+        plan = select_affected.plan_affected(self.graph, ["libs/os/fw_widget/src/widget.zig"])
         _expect_eq(plan["mode"], "scoped")
         _expect(bool(plan["run_host_tests"]), "fw_widget must run host tests")
         raw_targets = plan["host_targets"]
@@ -355,16 +355,16 @@ class RealRepoGraphTests(unittest.TestCase):
             {
                 "run": True,
                 "mode": "scoped",
-                "apps": ["blink", "ereader_ui", "widget_app", "widget_app_demo"],
+                "apps": ["blink", "widget_app", "widget_app_demo"],
             },
         )
         _expect_eq(plan["eil_fpb_ra8e1"], {"run": False, "mode": "skip", "apps": []})
         _expect_eq(plan["eil_fpb_ra4t1"], {"run": False, "mode": "skip", "apps": []})
 
     def test_real_fpb_ra4t1_board(self) -> None:
-        """Editing libs/ra8_board_fpb_ra4t1 runs only eil_fpb_ra4t1."""
+        """Editing libs/boards/ra8_board_fpb_ra4t1 runs only eil_fpb_ra4t1."""
         plan = select_affected.plan_affected(
-            self.graph, ["libs/ra8_board_fpb_ra4t1/src/ra8_board_fpb_ra4t1.zig"]
+            self.graph, ["libs/boards/ra8_board_fpb_ra4t1/src/ra8_board_fpb_ra4t1.zig"]
         )
         _expect_eq(plan["mode"], "scoped")
         _expect(not plan["run_host_tests"], "fpb-ra4t1 BSP should skip host tests")
@@ -376,19 +376,15 @@ class RealRepoGraphTests(unittest.TestCase):
         )
 
     def test_map_third_party_shared_lib_resolves_fw_modules(self) -> None:
-        """Pure-Zig codec/image edits resolve to fw_epub/fw_reflow/fw_rabook_compile."""
-        for src in ("apps/shared_libs/fw_deflate/src/a.zig", "libs/fw_imgdec/src/a.zig"):
+        """Pure-Zig codec/image edits resolve to fw_ttf/fw_imgdec/fw_deflate."""
+        for src in ("libs/codecs/fw_deflate/src/a.zig", "libs/codecs/fw_imgdec/src/a.zig"):
             plan = select_affected.plan_affected(self.graph, [src])
             _expect(bool(plan["run_host_tests"]), f"{src} must run host tests")
-        ttf_plan = select_affected.plan_affected(self.graph, ["libs/fw_ttf/src/a.zig"])
+        ttf_plan = select_affected.plan_affected(self.graph, ["libs/codecs/fw_ttf/src/a.zig"])
         _expect_eq(ttf_plan["mode"], "scoped")
         _expect(bool(ttf_plan["run_host_tests"]), "fw_ttf must run host tests")
         targets = set(ttf_plan["host_targets"])
-        _expect("fw_reflow_zig_library" in targets, "fw_ttf must select fw_reflow")
-        _expect(
-            "fw_rabook_compile_zig_library" in targets,
-            "fw_ttf must select fw_rabook_compile",
-        )
+        _expect("fw_ttf_zig_library" in targets, "fw_ttf must select fw_ttf")
 
     def test_real_build_zig_full_fallback(self) -> None:
         """Editing build.zig triggers full mode across all suites."""

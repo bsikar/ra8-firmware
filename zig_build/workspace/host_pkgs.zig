@@ -10,8 +10,8 @@ const std = @import("std");
 const ws = @import("workspace.zig");
 
 pub const specs: []const ws.Spec = &.{
-    .{ .name = "fw_net_policy", .root = "libs/fw_net_policy", .build_fn = buildNetPolicy },
-    .{ .name = "ra8_posix", .root = "libs/ra8_posix", .build_fn = buildPosix },
+    .{ .name = "fw_net_policy", .root = "libs/net/fw_net_policy", .build_fn = buildNetPolicy },
+    .{ .name = "ra8_posix", .root = "libs/core/ra8_posix", .build_fn = buildPosix },
 };
 
 fn buildNetPolicy(pb: *ws.PkgBuilder) void {
@@ -46,7 +46,7 @@ const PosixDeps = struct {
     }
 };
 
-/// `libs/ra8_posix`: confined POSIX filesystem, raw-descriptor byte stream
+/// `libs/core/ra8_posix`: confined POSIX filesystem, raw-descriptor byte stream
 /// backend, and host runtime composition. `-Dposix_test` (`Options.posix_test`)
 /// enables the raw POSIX white-box directory-reader seam.
 fn buildPosix(pb: *ws.PkgBuilder) void {

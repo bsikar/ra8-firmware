@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! MC/DC unit test for libs/ra8_nsc/src/ra8_nsc_eth.c
+//! MC/DC unit test for libs/security/ra8_nsc/src/ra8_nsc_eth.c
 //! (`ra8_nsc_eth_send` length validator).
 
 const std = @import("std");
@@ -15,7 +15,7 @@ const k_test_eth_len_over: u16 = 1519;
 // MC/DC:
 // Decision: `ra8_nsc_eth_send` line 53,
 // `if ((len == 0U) || (len > (uint16_t)k_ra8_nsc_eth_frame_max))`
-// (libs/ra8_nsc/src/ra8_nsc_eth.c). 2 conditions, `||`.
+// (libs/security/ra8_nsc/src/ra8_nsc_eth.c). 2 conditions, `||`.
 // N+1 = 3 vectors:
 // - V1: len=64   -> C1=F, C2=F -> dec F (proceeds; tail call fails with non-invalid_arg)
 // - V2: len=0    -> C1=T (short-circuits) -> dec T -> invalid_arg

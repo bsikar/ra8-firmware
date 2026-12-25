@@ -1,0 +1,10 @@
+.{
+    .name = "rtos_fs_demo",
+    .description = "RTOS + fw_fs file-ops demo on OSPI flash (wear-levelled) for RA8D2",
+    .uses = .{ "fw_rtos", "levelx" },
+    .libs = .{"fw_fs"},
+    .threadx_heap = "SDRAM",
+    .local = .{
+        .extra_sources = .{"libs/drivers/ra8_wear_level/src/lx_fs_backend.zig"},
+    },
+}

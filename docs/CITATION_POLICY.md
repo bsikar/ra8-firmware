@@ -6,7 +6,7 @@ citation rules. The short form lives in `CLAUDE.md`.
 ## Rule 1: in-tree line citations are FORBIDDEN
 
 Comments must not reference other files in this repository by
-`<file>:<line>` (e.g. `libs/ra8_hal/src/internal/drw.zig:776`). Line numbers <!-- CITES-OK: literal example of the forbidden pattern documenting the rule -->
+`<file>:<line>` (e.g. `libs/hal/ra8_hal/src/internal/drw.zig:776`). Line numbers <!-- CITES-OK: literal example of the forbidden pattern documenting the rule -->
 go stale the moment any agent reformats or edits the target file, and
 they are not searchable -- a reader cannot grep for `:776` and find
 anything useful.
@@ -15,7 +15,7 @@ Use the function or symbol name instead:
 
 - `priv_ra8_drw_internal_rect_below_min`
 - `ra8_dmac::priv_ra8_dmac_internal_mode_disables_dts`
-- `see priv_ra8_dmac_internal_mode_disables_dts in libs/ra8_hal/src/internal/dmac.zig`
+- `see priv_ra8_dmac_internal_mode_disables_dts in libs/hal/ra8_hal/src/internal/dmac.zig`
 
 The line-citation gate that enforced this rule strictly at
 commit time was retired with the CI-era gates. The rule itself stands as
@@ -47,7 +47,7 @@ line containing a non-empty reason after the marker.
 
 ```zig
 // moved from libs/<old-module>/src/foo.zig:412 -- CITES-OK: source file deleted
-// to libs/ra8_hal/src/internal/cgc.zig::init
+// to libs/hal/ra8_hal/src/internal/cgc.zig::init
 ```
 
 CHANGELOG-style "moved from <file>:NNN to ..." snippets are also

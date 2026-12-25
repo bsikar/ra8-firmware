@@ -95,5 +95,5 @@ test "readElf32DefinedSymbols rejects overflowing u32 e_shoff without panicking"
 test "test_suffix forbids *_test.zig outside allowlisted self_test.zig" {
     try std.testing.expect(c.test_suffix.isForbiddenPath("tests/core/tests/foo_test.zig"));
     try std.testing.expect(!c.test_suffix.isForbiddenPath("tests/core/tests/foo.zig"));
-    try std.testing.expect(!c.test_suffix.isForbiddenPath("libs/fw_drv_audio/src/self_test.zig"));
+    try std.testing.expect(!c.test_suffix.isForbiddenPath("libs/drivers/fw_drv_audio/src/self_test.zig"));
 }

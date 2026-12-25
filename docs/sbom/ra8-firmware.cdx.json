@@ -160,7 +160,7 @@
         },
         {
           "name": "ra8:path",
-          "value": "libs/fw_fonts/RA8UISans"
+          "value": "libs/os/fw_fonts/RA8UISans"
         },
         {
           "name": "ra8:fileCount",
@@ -176,7 +176,7 @@
         },
         {
           "name": "ra8:licenseFile",
-          "value": "libs/fw_fonts/DejaVu-LICENSE.txt"
+          "value": "libs/os/fw_fonts/DejaVu-LICENSE.txt"
         },
         {
           "name": "ra8:copyright",
@@ -192,7 +192,7 @@
         },
         {
           "name": "ra8:note1",
-          "value": "The 38 px and 68 px Latin-1 and the 120 px clock glyph atlases are deterministically generated from these sources plus Literata using scripts/gen/display_atlases.py; the generated tables are in libs/fw_gfx/src/internal/display_atlases/."
+          "value": "The 38 px and 68 px Latin-1 and the 120 px clock glyph atlases are deterministically generated from these sources plus Literata using scripts/gen/display_atlases.py; the generated tables are in libs/os/fw_gfx/src/internal/display_atlases/."
         }
       ]
     },
@@ -231,7 +231,7 @@
         },
         {
           "name": "ra8:path",
-          "value": "libs/fw_fonts/Literata-Regular.ttf"
+          "value": "libs/os/fw_fonts/Literata-Regular.ttf"
         },
         {
           "name": "ra8:fileCount",
@@ -247,7 +247,7 @@
         },
         {
           "name": "ra8:licenseFile",
-          "value": "libs/fw_fonts/Literata-OFL.txt"
+          "value": "libs/os/fw_fonts/Literata-OFL.txt"
         },
         {
           "name": "ra8:copyright",
@@ -259,11 +259,11 @@
         },
         {
           "name": "ra8:note0",
-          "value": "SIL Open Font License 1.1 -- open and redistributable. Static Regular instance from the googlefonts/literata upstream; the shipped OFL.txt is libs/fw_fonts/Literata-OFL.txt."
+          "value": "SIL Open Font License 1.1 -- open and redistributable. Static Regular instance from the googlefonts/literata upstream; the shipped OFL.txt is libs/os/fw_fonts/Literata-OFL.txt."
         },
         {
           "name": "ra8:note1",
-          "value": "Also bundled: libs/fw_fonts/literata_latin1.ttf and the baked libs/fw_fonts/literata_latin1.zig (Latin-1 subset). Same provenance."
+          "value": "Also bundled: libs/os/fw_fonts/literata_latin1.ttf and the baked libs/os/fw_fonts/literata_latin1.zig (Latin-1 subset). Same provenance."
         },
         {
           "name": "ra8:note2",

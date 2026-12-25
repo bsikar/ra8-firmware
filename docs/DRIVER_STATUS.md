@@ -2,7 +2,7 @@
 
 # Driver status
 
-Every pure-Zig driver in `libs/ra8_hal`, and what the tree says about it. Regenerate with:
+Every pure-Zig driver in `libs/hal/ra8_hal`, and what the tree says about it. Regenerate with:
 
 ```sh
 zig build gen-tool && ./zig-out/bin/ra8_gen driver-status
@@ -15,14 +15,14 @@ run, so this page cannot rot.
 parity, whether a driver has run on real silicon, when it was last audited -- is
 not guessed at here.
 
-A driver is a pure-Zig FAMILY under `libs/ra8_hal/src`: `<driver>.zig`,
+A driver is a pure-Zig FAMILY under `libs/hal/ra8_hal/src`: `<driver>.zig`,
 `internal/<driver>.zig`, and `zig_api/<driver>.zig` belong to one row. The
 family root is the shortest stem no other is a prefix of, matched at an
 underscore boundary so `ra8_etha` stays separate from `ra8_eth`.
 
 Where each column comes from:
 
-- **Src** -- `.zig` driver files in the family under `libs/ra8_hal/src/`
+- **Src** -- `.zig` driver files in the family under `libs/hal/ra8_hal/src/`
   (excluding infrastructure helpers and register maps).
 - **API** -- distinct exported/public `fn` declarations (`export fn` / `pub fn`,
   excluding `priv_*`), comments stripped first.
@@ -38,18 +38,18 @@ Where each column comes from:
 | `ra8_acmphs` | 3 | 12 | 5 | 1 |
 | `ra8_adc` | 5 | 28 | 11 | 3 |
 | `ra8_agt` | 3 | 14 | 2 | 4 |
-| `ra8_audio_source_pdm` | 2 | 2 | 13 | 10 |
-| `ra8_bkup` | 8 | 38 | 20 | 136 |
+| `ra8_audio_source_pdm` | 2 | 2 | 13 | 8 |
+| `ra8_bkup` | 8 | 38 | 20 | 116 |
 | `ra8_ble` | 3 | 16 | 5 | 2 |
 | `ra8_bscan` | 4 | 6 | 1 | 1 |
 | `ra8_cac` | 4 | 9 | 1 | 1 |
-| `ra8_cache` | 2 | 16 | 2 | 7 |
+| `ra8_cache` | 2 | 16 | 2 | 6 |
 | `ra8_camera_ceu` | 1 | 0 | 0 | 0 |
 | `ra8_camera_ov5640_open` | 1 | 1 | 1 | 2 |
 | `ra8_camera_source_ceu` | 2 | 2 | 5 | 4 |
 | `ra8_canfd` | 19 | 42 | 14 | 4 |
 | `ra8_ceu` | 3 | 38 | 5 | 1 |
-| `ra8_cgc` | 7 | 40 | 21 | 41 |
+| `ra8_cgc` | 7 | 40 | 21 | 40 |
 | `ra8_cnecc` | 4 | 29 | 4 | 1 |
 | `ra8_common` | 1 | 0 | 0 | 0 |
 | `ra8_crc` | 3 | 8 | 6 | 1 |
@@ -58,28 +58,28 @@ Where each column comes from:
 | `ra8_dma` | 2 | 14 | 8 | 1 |
 | `ra8_dmac` | 3 | 19 | 8 | 3 |
 | `ra8_doc` | 3 | 5 | 3 | 1 |
-| `ra8_dotf` | 18 | 42 | 33 | 79 |
-| `ra8_drw` | 10 | 64 | 7 | 4 |
+| `ra8_dotf` | 18 | 42 | 31 | 70 |
+| `ra8_drw` | 10 | 64 | 7 | 3 |
 | `ra8_dtc` | 4 | 25 | 1 | 3 |
-| `ra8_dual_core` | 2 | 10 | 4 | 10 |
+| `ra8_dual_core` | 2 | 10 | 4 | 9 |
 | `ra8_elc` | 3 | 6 | 2 | 4 |
 | `ra8_epaper` | 7 | 25 | 4 | 1 |
-| `ra8_eth` | 32 | 113 | 19 | 9 |
+| `ra8_eth` | 32 | 113 | 18 | 8 |
 | `ra8_etha` | 14 | 43 | 8 | 2 |
 | `ra8_ether` | 3 | 6 | 3 | 1 |
 | `ra8_ethosu` | 2 | 3 | 1 | 1 |
 | `ra8_exit_stop` | 2 | 6 | 9 | 1 |
-| `ra8_flash` | 13 | 50 | 7 | 7 |
+| `ra8_flash` | 13 | 50 | 7 | 6 |
 | `ra8_fpu_probe` | 1 | 1 | 1 | 1 |
-| `ra8_fuelgauge` | 3 | 3 | 2 | 2 |
+| `ra8_fuelgauge` | 3 | 3 | 2 | 1 |
 | `ra8_glcdc` | 7 | 33 | 5 | 1 |
-| `ra8_gpio` | 3 | 13 | 16 | 40 |
+| `ra8_gpio` | 3 | 13 | 16 | 39 |
 | `ra8_gpt` | 3 | 32 | 17 | 9 |
 | `ra8_i2c` | 12 | 19 | 13 | 4 |
 | `ra8_i3c` | 24 | 80 | 31 | 16 |
 | `ra8_icu` | 3 | 7 | 10 | 3 |
-| `ra8_ipc` | 6 | 70 | 11 | 2 |
-| `ra8_isr` | 4 | 18 | 20 | 59 |
+| `ra8_ipc` | 6 | 70 | 11 | 1 |
+| `ra8_isr` | 4 | 18 | 20 | 57 |
 | `ra8_iwdt` | 3 | 7 | 6 | 2 |
 | `ra8_layer3_switch` | 2 | 5 | 2 | 1 |
 | `ra8_lpm` | 8 | 68 | 15 | 7 |
@@ -98,17 +98,17 @@ Where each column comes from:
 | `ra8_pfs` | 1 | 5 | 6 | 1 |
 | `ra8_poeg` | 3 | 16 | 4 | 1 |
 | `ra8_port` | 1 | 16 | 8 | 1 |
-| `ra8_prcr` | 1 | 2 | 21 | 16 |
+| `ra8_prcr` | 1 | 2 | 21 | 13 |
 | `ra8_pwr` | 2 | 9 | 2 | 1 |
 | `ra8_reset` | 3 | 15 | 6 | 4 |
 | `ra8_rmac` | 9 | 41 | 11 | 1 |
 | `ra8_rsip` | 20 | 99 | 14 | 5 |
 | `ra8_rtc` | 9 | 22 | 3 | 6 |
 | `ra8_sau` | 3 | 8 | 5 | 1 |
-| `ra8_sci` | 13 | 60 | 19 | 28 |
+| `ra8_sci` | 13 | 60 | 19 | 24 |
 | `ra8_sdcard` | 2 | 8 | 8 | 4 |
 | `ra8_sdhi` | 3 | 16 | 7 | 1 |
-| `ra8_sdramc` | 3 | 19 | 5 | 21 |
+| `ra8_sdramc` | 3 | 19 | 5 | 8 |
 | `ra8_secure_exception` | 1 | 0 | 0 | 0 |
 | `ra8_smbus` | 2 | 15 | 3 | 1 |
 | `ra8_spi` | 13 | 32 | 15 | 2 |
@@ -117,13 +117,13 @@ Where each column comes from:
 | `ra8_standalone_boot_options` | 1 | 0 | 0 | 0 |
 | `ra8_sys` | 1 | 0 | 0 | 0 |
 | `ra8_system` | 2 | 40 | 23 | 1 |
-| `ra8_touch` | 3 | 8 | 5 | 9 |
+| `ra8_touch` | 3 | 8 | 5 | 3 |
 | `ra8_trustzone_init` | 1 | 0 | 0 | 2 |
 | `ra8_tsn` | 3 | 9 | 4 | 1 |
 | `ra8_ulpt` | 3 | 20 | 7 | 1 |
-| `ra8_usb` | 46 | 225 | 68 | 34 |
+| `ra8_usb` | 46 | 225 | 64 | 34 |
 | `ra8_vector_table` | 1 | 8 | 1 | 0 |
 | `ra8_vin` | 3 | 46 | 4 | 1 |
 | `ra8_vreg` | 3 | 19 | 2 | 1 |
-| `ra8_wdt` | 9 | 22 | 6 | 5 |
+| `ra8_wdt` | 9 | 22 | 6 | 4 |
 | `ra8_xspi` | 14 | 38 | 14 | 6 |

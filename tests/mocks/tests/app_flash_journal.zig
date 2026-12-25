@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_flash_journal`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/flash_journal/src/main.c`.
+//! Mirrors `examples/ek_ra8d2/flash_journal/src/main.c`.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

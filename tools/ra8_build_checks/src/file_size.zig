@@ -23,9 +23,9 @@ pub fn isCheckedPath(rel_path: []const u8) bool {
 
 const Grandfathered = struct { path: []const u8, max_lines: usize };
 const legacy_ratchet = [_]Grandfathered{
-    .{ .path = "libs/fw_fs/tests/check.zig", .max_lines = 1133 },
+    .{ .path = "libs/core/fw_fs/tests/check.zig", .max_lines = 1133 },
     .{ .path = "tests/zig_build_graph/build_graph.zig", .max_lines = 1125 },
-    .{ .path = "libs/fw_ota/tests/orchestration.zig", .max_lines = 1050 },
+    .{ .path = "libs/os/fw_ota/tests/orchestration.zig", .max_lines = 1050 },
     .{ .path = "scripts/checks/check_freestanding_runtime.py", .max_lines = 1060 },
 };
 
@@ -40,7 +40,7 @@ pub fn isVendoredOrIgnored(rel_path: []const u8) bool {
     const skips = [_][]const u8{
         "third_party/",
         "/third_party/",
-        "libs/fw_fonts/",
+        "libs/os/fw_fonts/",
         "tools/vela/generated/",
         "zig-pkg/",
         ".zig-cache/",

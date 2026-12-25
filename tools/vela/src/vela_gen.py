@@ -20,7 +20,7 @@ WITHOUT the heavy, optional Vela toolchain:
 
 3. `emit` / `check` turn a committed model DESCRIPTOR
    (tools/vela/models/*.json) into the lean, linkable ".npub" container defined
-   by libs/ra8_hal/src/internal/npu_loader.zig, baked as a Zig module the firmware imports.
+   by libs/hal/ra8_hal/src/internal/npu_loader.zig, baked as a Zig module the firmware imports.
    `emit` writes the header; `check` regenerates it in memory and diffs it
    against the committed golden, failing on drift. Neither needs Vela, so this
    pair IS the regenerate-and-diff gate the issue asks for.
@@ -28,7 +28,7 @@ WITHOUT the heavy, optional Vela toolchain:
 Two kinds of command stream live in the tree, and reading a green run means
 knowing which one a golden holds. The descriptor path (`emit` / `check`) builds
 a SIM model: the tiny, documented "SE55" convention in
-libs/ra8_hal/src/internal/npu.zig, which the ra8_emulator NPU model and the
+libs/hal/ra8_hal/src/internal/npu.zig, which the ra8_emulator NPU model and the
 ra8_npu driver both decode, so the submit -> run -> read-output path is
 exercised end to end without a Vela install. It is NOT a real Vela program, and
 a passing `check` says nothing about real Vela output. The distill path
@@ -61,7 +61,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # ---------------------------------------------------------------------------
-# Container constants -- MUST match libs/ra8_hal/src/internal/npu_loader.zig exactly.
+# Container constants -- MUST match libs/hal/ra8_hal/src/internal/npu_loader.zig exactly.
 # ---------------------------------------------------------------------------
 BLOB_MAGIC = 0x3155504E  # "NPU1" little-endian
 BLOB_VERSION = 1
@@ -76,7 +76,7 @@ FNV_PRIME = 0x01000193
 U32_MASK = 0xFFFFFFFF
 BYTE_MASK = 0xFF
 
-# Fake command-stream convention -- MUST match libs/ra8_hal/src/internal/npu.zig.
+# Fake command-stream convention -- MUST match libs/hal/ra8_hal/src/internal/npu.zig.
 FAKE_MAGIC = 0x5E550000
 FAKE_OP = {"copy": 0x0001, "addk": 0x0002}
 
@@ -327,7 +327,7 @@ def emit_header(desc: dict, blob: bytes) -> str:
         " * @details",
         *(f" * {line}" for line in _provenance_note(desc)),
         " *",
-        " * A '.npub' Ethos-U55 model container (see libs/ra8_hal/inc/ra8_npu_blob.h):",
+        " * A '.npub' Ethos-U55 model container (see libs/hal/ra8_hal/inc/ra8_npu_blob.h):",
         " * an Ethos-U55 command stream plus its tensor region layout, baked as a byte",
         " * array the firmware links and the on-target loader (ra8_npu_loader.h) maps",
         " * into an ra8_npu_job_t.",
@@ -720,7 +720,7 @@ def distill_blob(path: Path, accel: int = ACCEL_ETHOS_U55_256) -> tuple[bytes, d
     """Distill a Vela `_vela.tflite` into a `.npub` blob plus a layout report.
 
     The region table is built in the order the on-target kernel programs BASEPn
-    (libs/ra8_hal/src/ra8_ethosu_kernel.cc): the custom operator's input 0 is the
+    (libs/hal/ra8_hal/src/ra8_ethosu_kernel.cc): the custom operator's input 0 is the
     command stream and becomes the blob's cmd_stream, every later input follows in
     order, then every output. A tensor that appears more than once (Vela's
     `scratch_fast` operand aliases `scratch` in Shared_Sram mode) is emitted again

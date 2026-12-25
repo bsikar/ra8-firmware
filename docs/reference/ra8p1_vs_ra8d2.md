@@ -28,7 +28,7 @@ The build selects exactly one device through the retired C-era `ra8_device.h` (d
 | Define | Set by | Meaning |
 |--------|--------|---------|
 | `RA8_DEVICE_RA8D2` | Default when no device flag is supplied | RA8D2 and the current default build. |
-| `RA8_DEVICE_RA8P1` | `zig_build/device.zig` (`libs/ra8_board_ra8p1`) | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
+| `RA8_DEVICE_RA8P1` | `zig_build/device.zig` (`libs/boards/ra8_board_ra8p1`) | RA8P1, including the NPU. Same `-mfpu` as the RA8D2 (FPU correction below). |
 
 Feature code uses the derived `RA8_HAS_NPU` and `RA8_HAS_NPUCLK` capability
 macros instead of testing the device name directly. `ra8_emulator` mirrors the
@@ -304,27 +304,27 @@ the retired C-era geometry test
 pins the capacities, pins the floor, and fails if supported allocation ever
 exceeds capacity, so the distinction cannot quietly erode.
 
-### Board-layer and linker alignment (`libs/ra8_board_ra8p1/`)
+### Board-layer and linker alignment (`libs/boards/ra8_board_ra8p1/`)
 
-- `libs/ra8_board_ra8p1/src/ra8_board_ra8p1.zig`
+- `libs/boards/ra8_board_ra8p1/src/ra8_board_ra8p1.zig`
   publish the `MEMORY { }` allocation constants
   (`ra8_board_memmap_{base,size}_t`, retaining the 64 KiB M85 ITCM/DTCM floor)
   and `ra8_board_ra8p1_limit_t` (silicon capacities, M85 16 KiB I/D-cache, M33
   64 KiB CTCM/STCM, M33 16 KiB C-Cache/S-Cache, and supported CPU1 / SDRAM
   limits).
-- `libs/ra8_board_ra8p1/ld/linker_script.ld` uses the canonical single-precision
+- `libs/boards/ra8_board_ra8p1/ld/linker_script.ld` uses the canonical single-precision
   FPU core profile (`fpv5-sp-d16`; DP-FPU is bench-gated via `-DRA8P1_DP_FPU=ON`)
   and documents the 64 KiB TCM floor vs 128 KiB ECC capacity.
-- `libs/ra8_board_ra8p1/ld/linker_script_cpu1.ld` and `ld/cpu1_memory_map.zon`
+- `libs/boards/ra8_board_ra8p1/ld/linker_script_cpu1.ld` and `ld/cpu1_memory_map.zon`
   partition CPU1 at `0x020C0000` (256 KiB MRAM) and `0x22190000` (64 KiB SRAM
   inside Region 4), noting CPU1's 64 KiB CTCM/STCM and 16 KiB bus C/S-Cache
   stay disabled out of reset.
-- `libs/ra8_hal/src/boot/system_init.zig` (shared by both RA8D2 and RA8P1) configures the
+- `libs/hal/ra8_hal/src/boot/system_init.zig` (shared by both RA8D2 and RA8P1) configures the
   5-region MPU (with shared Region 4 non-cacheable on M85) and enables M85 16 KiB
   L1 I/D caches behind `RA8_BOOT_ENABLE_CACHE_MPU`, while explicitly recording
   that M33 C-Cache / S-Cache are external bus caches disabled by default (not a
   cacheless core).
-- `libs/ra8_board_ra8p1/tests/memmap.zig` and
+- `libs/boards/ra8_board_ra8p1/tests/memmap.zig` and
   the retired C-era board coverage tests cross-pin the board headers,
   linker scripts, and `ra8_device.h` capacities; final on-silicon verification
   waits on RA8P1 hardware.

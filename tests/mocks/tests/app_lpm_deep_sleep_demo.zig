@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: LPM init + Deep-Sleep entry round-trip.
-//! Mirrors examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/lpm_deep_sleep_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

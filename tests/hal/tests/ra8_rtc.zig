@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the BCD RTC driver (libs/ra8_hal/src/rtc_*_abi.zig).
+//! Unit tests for the BCD RTC driver (libs/hal/ra8_hal/src/rtc_*_abi.zig).
 
 const std = @import("std");
 const c = @import("hal_part2_api");

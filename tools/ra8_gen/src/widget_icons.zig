@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Packed 2-bit nav icon atlas generator from `libs/fw_widget/src/icons/*.svg` (`RA8FW-1579`).
+//! Packed 2-bit nav icon atlas generator from `libs/os/fw_widget/src/icons/*.svg` (`RA8FW-1579`).
 //! Port of `scripts/gen/widget_icons.py`.
 
 const std = @import("std");
 const fs_util = @import("fs_util.zig");
 
-const source_rel = "libs/fw_widget/src/icons";
-const output_rel = "libs/fw_widget/src/icons_atlas.bin";
+const source_rel = "libs/os/fw_widget/src/icons";
+const output_rel = "libs/os/fw_widget/src/icons_atlas.bin";
 const icon_names = [_][]const u8{
     "back", "chevron_right", "play", "pause", "home", "library", "music", "settings", "search",
 };

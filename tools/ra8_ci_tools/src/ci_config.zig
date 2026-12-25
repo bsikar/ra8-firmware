@@ -567,7 +567,7 @@ pub fn run(
 }
 
 pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, stdout: *std.Io.Writer, stderr: *std.Io.Writer) !u8 {
-    const key = try artifactKeyForCase(alloc, "examples/ek_ra8d2/hw_validated/hil/acmphs_compare");
+    const key = try artifactKeyForCase(alloc, "examples/ek_ra8d2/acmphs_compare");
     if (!std.mem.eql(u8, key, "examples--ek_ra8d2--hw_validated--hil--acmphs_compare-922c1593b650")) {
         try stderr.print("FAIL ci-config selftest: artifact_key={s}\n", .{key});
         try stderr.flush();

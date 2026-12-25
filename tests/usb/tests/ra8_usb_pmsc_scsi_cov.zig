@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Branch-coverage tests for the device-MSC SCSI command handlers in
-//! libs/ra8_hal/src/ra8_usb_pmsc_scsi.c.
+//! libs/hal/ra8_hal/src/ra8_usb_pmsc_scsi.c.
 
 const std = @import("std");
 const c = @import("usb_api");

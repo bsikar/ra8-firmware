@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: GPT PWM duty-cycle LED demo.
-//! Mirrors examples/ek_ra8d2/hw_validated/hil/gpt_pwm_demo/src/main.c bring-up.
+//! Mirrors examples/ek_ra8d2/gpt_pwm_demo/src/main.c bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

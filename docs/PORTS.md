@@ -1,26 +1,26 @@
 # Port and Interface Catalog
 
-A **port** in this tree is a hardware-neutral seam under `libs/if/` that
+A **port** in this tree is a hardware-neutral seam under `libs/core/if/` that
 portable `libs/fw_*` libraries depend on, backed by one or more chip-specific
-or host adapters (`libs/if_ra8_*`, `libs/fw_board_rp2350/`, `libs/fw_board_rv32_virt/`,
-`libs/ra8_io/`, `libs/ra8_posix/`).
+or host adapters (`libs/if_ra8_*`, `libs/boards/fw_board_rp2350/`, `libs/boards/fw_board_rv32_virt/`,
+`libs/core/ra8_io/`, `libs/core/ra8_posix/`).
 
-<img src="diagrams/io_fabric.svg" alt="I/O fabric coupling map: ra8_io, libs/if seams, fw_fs, and storage/bus adapters" width="100%">
+<img src="diagrams/io_fabric.svg" alt="I/O fabric coupling map: ra8_io, libs/core/if seams, fw_fs, and storage/bus adapters" width="100%">
 
 ## The shape of a port
 
-The pattern converged on in `libs/if/` and `libs/ra8_io/` uses three cleanly
+The pattern converged on in `libs/core/if/` and `libs/core/ra8_io/` uses three cleanly
 separated pieces. A port adopts the pieces it needs:
 
 **(a) The interface / facade.** A caller-allocated handle binding an operations
 table to a context pointer (no heap; backend state is owned by the caller).
-Reference: `libs/ra8_io/src/` SPI/I2C/blockdev/stream facades and
-`libs/if/src/facade.zig`.
+Reference: `libs/core/ra8_io/src/` SPI/I2C/blockdev/stream facades and
+`libs/core/if/src/facade.zig`.
 
 **(b) The narrow ops struct.** A small function-pointer table a Ring-3 driver
 stores by value and receives via dependency injection, so the driver never names
-a concrete peripheral. Reference: `libs/if/src/spi_bus_ops.zig`,
-`libs/if/src/i2c_bus_ops.zig`.
+a concrete peripheral. Reference: `libs/core/if/src/spi_bus_ops.zig`,
+`libs/core/if/src/i2c_bus_ops.zig`.
 
 **(c) The `_as_ops()` bridge.** Fills (b) from a bound (a), preserving ring
 ordering.
@@ -35,8 +35,8 @@ Which pieces a port earns:
 
 Rules that hold for every port:
 
-- The neutral interface lives under `libs/if/src/` and depends only on
-  `libs/fw_core/` (or is standalone freestanding Zig).
+- The neutral interface lives under `libs/core/if/src/` and depends only on
+  `libs/core/fw_core/` (or is standalone freestanding Zig).
 - Fallible boundary methods return `ra8_err_t` (`u16` error code, or idiomatic
   Zig error unions for pure-Zig internal callers).
 - Ports with heterogeneous backends expose `_get_caps()`, returning an immutable
@@ -53,23 +53,23 @@ All neutral interfaces and chip/host adapters are implemented in pure Zig (0
 `.c`/`.h` files; legacy `port/` directories have been consolidated under
 `libs/`):
 
-| Interface | Neutral package (`libs/if/src/`) | Chip / board / host adapters |
+| Interface | Neutral package (`libs/core/if/src/`) | Chip / board / host adapters |
 | --- | --- | --- |
-| OSAL (`fw_os`) | `fw_os.zig` | `libs/fw_rtos/`, host stubs (`libs/if_stub/`) |
-| Clock / CGC | `internal/clock.zig`, `fw_if_clock.zig` | `libs/if_ra8_cgc/` |
+| OSAL (`fw_os`) | `fw_os.zig` | `libs/os/fw_rtos/`, host stubs (`libs/core/if_stub/`) |
+| Clock / CGC | `internal/clock.zig`, `fw_if_clock.zig` | `libs/hal/if_ra8_cgc/` |
 | DMA | `internal/dma.zig`, `fw_if_dma.zig` | _none (unwired adapter retired)_ |
-| Filesystem / VFS | `fw_if_fs.zig`, `internal/path.zig` | `libs/if_ra8_vfs/`, `libs/ra8_posix/` |
-| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/fw_board_rp2350/src/if_gpio.zig` |
-| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_i2c.zig` |
-| PWM | `internal/pwm.zig`, `fw_if_pwm.zig` | `libs/if_ra8_gpt/` |
+| Filesystem / VFS | `fw_if_fs.zig`, `internal/path.zig` | `libs/hal/if_ra8_vfs/`, `libs/core/ra8_posix/` |
+| GPIO | `internal/gpio.zig`, `fw_if_gpio.zig` | `libs/boards/fw_board_rp2350/src/if_gpio.zig` |
+| I2C | `internal/i2c.zig`, `i2c_bus_ops.zig`, `fw_if_i2c.zig` | `libs/core/ra8_io/`, `libs/boards/fw_board_rp2350/src/if_i2c.zig` |
+| PWM | `internal/pwm.zig`, `fw_if_pwm.zig` | `libs/hal/if_ra8_gpt/` |
 | RNG | `internal/rng.zig`, `fw_if_rng.zig` | _none (unwired adapter retired)_ |
-| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/ra8_io/`, `libs/fw_board_rp2350/src/if_spi.zig` |
-| Timer | `internal/timer.zig`, `fw_if_timer.zig` | `libs/if_ra8_gpt/` |
-| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/ra8_io/`, `libs/ra8_posix/`, `libs/fw_board_rp2350/src/if_uart.zig`, `libs/fw_board_rv32_virt/src/uart16550.zig` |
-| Blockdev / Flash | `blockdev.zig` | `libs/ra8_io/`, `libs/ra8_sdmmc_spi/`, `libs/ra8_wear_level/`, `libs/fw_board_rp2350/src/if_flash.zig` |
-| Display / framebuffer | `libs/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
-| Networking / USB / BLE | `libs/ra8_net_pal/`, `libs/ra8_usb_pal/`, `libs/ra8_ble_host/` | `libs/ra8_tcpip/`, `libs/ra8_usb_core/`, `libs/fw_c6link/` |
-| Crypto | `libs/fw_crypto/` | Pure-Zig PSA Crypto / `libs/fw_tls/` / `libs/fw_secure_app/` |
+| SPI | `internal/spi.zig`, `spi_bus_ops.zig`, `fw_if_spi.zig` | `libs/core/ra8_io/`, `libs/boards/fw_board_rp2350/src/if_spi.zig` |
+| Timer | `internal/timer.zig`, `fw_if_timer.zig` | `libs/hal/if_ra8_gpt/` |
+| UART / stream | `internal/uart.zig`, `stream.zig`, `fw_if_uart.zig` | `libs/core/ra8_io/`, `libs/core/ra8_posix/`, `libs/boards/fw_board_rp2350/src/if_uart.zig`, `libs/boards/fw_board_rv32_virt/src/uart16550.zig` |
+| Blockdev / Flash | `blockdev.zig` | `libs/core/ra8_io/`, `libs/drivers/ra8_sdmmc_spi/`, `libs/drivers/ra8_wear_level/`, `libs/boards/fw_board_rp2350/src/if_flash.zig` |
+| Display / framebuffer | `libs/drivers/ra8_display_pal/` | GLCDC parallel RGB, e-paper, MIPI DSI backends |
+| Networking / USB / BLE | `libs/net/ra8_net_pal/`, `libs/drivers/ra8_usb_pal/`, `libs/net/ra8_ble_host/` | `libs/net/ra8_tcpip/`, `libs/drivers/ra8_usb_core/`, `libs/net/fw_c6link/` |
+| Crypto | `libs/security/fw_crypto/` | Pure-Zig PSA Crypto / `libs/security/fw_tls/` / `libs/security/fw_secure_app/` |
 
 ## Non-Renesas multi-arch reference board packages
 
@@ -77,17 +77,17 @@ To prove hardware neutrality beyond Renesas RA8, two freestanding reference
 board packages live under `libs/board_*` with zero `ra8_*` dependencies and
 zero C sources:
 
-| Board package | Target triple / CPU | Startup & scheduling | Neutral `libs/if` adapters | Demo ELF |
+| Board package | Target triple / CPU | Startup & scheduling | Neutral `libs/core/if` adapters | Demo ELF |
 | --- | --- | --- | --- | --- |
-| `libs/fw_board_rp2350/` | `thumb-freestanding-eabihf` (`-mcpu=cortex_m33`, Armv8-M) | Vector table + Picobin `IMAGE_DEF`, SysTick + `PendSV`/`SVC` context switch (`PSPLIM`), PMSAv8 8-region MPU, `ld/rp2350.ld` | `if_gpio` (SIO/IO_BANK0/PADS_BANK0), `if_uart` (PL011 + stream), `if_spi` (PL022 + `BusOps`), `if_i2c` (DW_apb_i2c + `BusOps`), `if_flash` (QMI XIP `blockdev`) | `zig-out/bin/rp2350_demo.elf` |
-| `libs/fw_board_rv32_virt/` | `riscv32-freestanding-none` (`generic_rv32+m+c`, RV32IMC) | `.text.init` `_start` at `0x80000000`, M-mode `mtvec` direct trap handler saving 31 GP regs + CSRs, CLINT 64-bit split-word timer, preemptive + `ecall` context switcher, `ld/virt_rv32.ld` | `uart16550` (NS16550A + `fw_if_api.uart` + `fw_if.stream`) | `zig-out/bin/rv32_virt_demo.elf` |
+| `libs/boards/fw_board_rp2350/` | `thumb-freestanding-eabihf` (`-mcpu=cortex_m33`, Armv8-M) | Vector table + Picobin `IMAGE_DEF`, SysTick + `PendSV`/`SVC` context switch (`PSPLIM`), PMSAv8 8-region MPU, `ld/rp2350.ld` | `if_gpio` (SIO/IO_BANK0/PADS_BANK0), `if_uart` (PL011 + stream), `if_spi` (PL022 + `BusOps`), `if_i2c` (DW_apb_i2c + `BusOps`), `if_flash` (QMI XIP `blockdev`) | `zig-out/bin/rp2350_demo.elf` |
+| `libs/boards/fw_board_rv32_virt/` | `riscv32-freestanding-none` (`generic_rv32+m+c`, RV32IMC) | `.text.init` `_start` at `0x80000000`, M-mode `mtvec` direct trap handler saving 31 GP regs + CSRs, CLINT 64-bit split-word timer, preemptive + `ecall` context switcher, `ld/virt_rv32.ld` | `uart16550` (NS16550A + `fw_if_api.uart` + `fw_if.stream`) | `zig-out/bin/rv32_virt_demo.elf` |
 
 ## Portability audit & multi-arch smoke gates
 
 Two scripts enforce portability across the repository:
 
 1. **`scripts/checks/check_portability_gate.py`** (RA8FW-1827):
-   - Scans all portable packages (`libs/fw_*`, `libs/if`, `libs/if_stub`) and
+   - Scans all portable packages (`libs/fw_*`, `libs/core/if`, `libs/core/if_stub`) and
      non-Renesas boards (`libs/board_*`) for Renesas/RA8 package dependencies,
      `@import("ra8_*")`, C interop (`@import("c")`, `@cImport`), and hardcoded
      RA8 silicon/board addresses in production `src/`.
@@ -112,10 +112,10 @@ Two scripts enforce portability across the repository:
 
 A port is complete when:
 
-1. Its neutral Zig module exists under `libs/if/src/` and depends only on
-   `libs/fw_core/` (or is standalone freestanding Zig).
+1. Its neutral Zig module exists under `libs/core/if/src/` and depends only on
+   `libs/core/fw_core/` (or is standalone freestanding Zig).
 2. At least one chip adapter (`libs/if_ra8_*`, `libs/board_*`) and/or host
-   adapter (`libs/ra8_posix/`, `libs/if_stub/`) implements it.
+   adapter (`libs/core/ra8_posix/`, `libs/core/if_stub/`) implements it.
 3. Heterogeneous backends expose `_get_caps()`.
 4. Board packages (`libs/ra8_board_*`, `libs/board_*`) own pin maps, clock
    profiles, memory maps, and backend wiring.
@@ -124,7 +124,7 @@ A port is complete when:
 
 ## Step-by-step guide: bringing up a new MCU family
 
-Use `libs/fw_board_rp2350/` (Armv8-M) or `libs/fw_board_rv32_virt/` (RISC-V RV32IMC)
+Use `libs/boards/fw_board_rp2350/` (Armv8-M) or `libs/boards/fw_board_rv32_virt/` (RISC-V RV32IMC)
 as a template when porting this firmware stack to a new microcontroller family.
 
 ### Step 1: Verify architecture & neutral interface prerequisites
@@ -132,8 +132,8 @@ as a template when porting this firmware stack to a new microcontroller family.
 - Confirm Zig supports the freestanding target triple (e.g.
   `thumb-freestanding-eabihf`, `riscv32-freestanding-none`,
   `aarch64-freestanding-none`) with `zig targets`.
-- Identify which neutral seams from `libs/if/src/fw_if_api.zig` and
-  `libs/if/src/facade.zig` your board needs first. At minimum for bring-up:
+- Identify which neutral seams from `libs/core/if/src/fw_if_api.zig` and
+  `libs/core/if/src/facade.zig` your board needs first. At minimum for bring-up:
   - `fw_if_api.uart` + `fw_if.stream` (boot console)
   - `fw_if_api.gpio` (LED / reset / chip-select lines)
   - `fw_if_api.spi` + `fw_if.spi_bus_ops` and `fw_if_api.i2c` + `fw_if.i2c_bus_ops` (off-chip peripherals)
@@ -189,7 +189,7 @@ with no top-level `pub` declarations below that block.
    - Enforce W^X (no writable + executable regions), hardware alignment, and
      non-overlap in a pure validation function before programming registers.
 
-### Step 4: Implement minimal `libs/if` HAL adapters
+### Step 4: Implement minimal `libs/core/if` HAL adapters
 
 For each peripheral (`if_gpio`, `if_uart`, `if_spi`, `if_i2c`, `if_flash`):
 
@@ -200,7 +200,7 @@ For each peripheral (`if_gpio`, `if_uart`, `if_spi`, `if_i2c`, `if_flash`):
    freestanding target and falls back to shadow registers/buffers on the host.
 3. Expose `bind(&self, out: *fw_if_api.<dev>.<Handle>)` (and `asBusOps()` /
    `asStream()` / `asBlockdev()` where applicable) backed by a `const vtable`
-   with `callconv(.c)` callbacks matching `libs/if/src/internal/*.zig`.
+   with `callconv(.c)` callbacks matching `libs/core/if/src/internal/*.zig`.
 4. Validate pin/instance bounds (`err_not_found`), unconfigured state
    (`err_invalid_state`), and invalid configs (`err_invalid_arg`) through the
    neutral `fw_if_api` facade inside inline `test` blocks at the bottom of the file.

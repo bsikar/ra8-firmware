@@ -600,6 +600,6 @@ the old handling. There is no dual-version reader.
 - `apps/shared_libs/fw_book/src/book.zig` -- container constants, the inner `RABOOK1` blob, flags
 - `apps/shared_libs/fw_book/src/book_chunked.zig` -- the demand-paged chunk reader specified here
 - `apps/shared_libs/fw_book/src/book_paged.zig` -- binds the paged object as a book source
-- `libs/fw_mem/src/` -- the paging registry the reader plugs into
+- `libs/core/fw_mem/src/` -- the paging registry the reader plugs into
 - @ref md_docs_2formats_2JOF -- the same seekability problem solved for an
   *image grid*, with the index at the end instead of the front

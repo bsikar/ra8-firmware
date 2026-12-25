@@ -1,0 +1,20 @@
+.{
+    .name = .ra8_board_ek_ra8d2,
+    .version = "0.1.0",
+    .fingerprint = 0x2c4490ffc89eddd4,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .if_ra8_gpt = .{ .path = "../../hal/if_ra8_gpt" },
+        .if_ra8_cgc = .{ .path = "../../hal/if_ra8_cgc" },
+        .@"if" = .{ .path = "../../core/if" },
+        .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

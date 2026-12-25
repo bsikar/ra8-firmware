@@ -211,17 +211,17 @@ test "extractRttAscii decodes J-Link mem lines and strips NULs" {
 fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
     try tmp.dir.createDirPath(io, "ci");
     try tmp.dir.createDirPath(io, "coprocessor/esp32c6");
-    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/hw_validated/hil/blink");
+    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/blink");
     try tmp.dir.createDirPath(io, "examples/ek_ra8d2/hw_validated/hil/build/ignored");
-    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe");
+    try tmp.dir.createDirPath(io, "examples/ek_ra8d2/c6_spi_probe");
 
     try tmp.dir.writeFile(io, .{
         .sub_path = "coprocessor/esp32c6/pins.env",
         .data = "RA8_SW4_1=OFF\nRA8_SW4_2=OFF\nRA8_SW4_3=ON\nRA8_SW4_4=OFF\n",
     });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/hw_validated/hil/blink/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/blink/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
     try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/hw_validated/hil/build/ignored/hil.conf", .data = "HIL_EXPECT=\"no\"\n" });
-    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "examples/ek_ra8d2/c6_spi_probe/hil.conf", .data = "HIL_EXPECT=\"ok\"\n" });
     try tmp.dir.writeFile(io, .{
         .sub_path = "ci/hil-lanes.json",
         .data =
@@ -262,7 +262,7 @@ fn writeSyntheticLanesRepo(tmp: *std.testing.TmpDir, io: std.Io) !void {
         \\          "required_sw4_profile": "c6",
         \\          "coprocessor_probe": {
         \\            "device": "esp32c6",
-        \\            "probe_case_id": "examples/ek_ra8d2/hw_validated/c6/c6_spi_probe",
+        \\            "probe_case_id": "examples/ek_ra8d2/c6_spi_probe",
         \\            "probe_app": "c6_spi_probe",
         \\            "present_banner": "c6_probe: PASS esp-hosted link up",
         \\            "absent_banner_pattern": "c6_probe: FAIL no esp-hosted frame",
@@ -303,7 +303,7 @@ test "hil_schema validates, resolves aliases, and discovers non-build apps" {
 
     const hil_apps = (try schema.discoverLaneApps(arena.allocator(), io, ctx.root_obj, "ek-ra8d2", "default", root_abs, &daw.writer)).?;
     try std.testing.expectEqual(@as(usize, 1), hil_apps.len);
-    try std.testing.expectEqualStrings("examples/ek_ra8d2/hw_validated/hil/blink", hil_apps[0]);
+    try std.testing.expectEqualStrings("examples/ek_ra8d2/blink", hil_apps[0]);
 }
 
 test "verifySw4 enforces unverified/mismatch CONFIG_ERROR 78 and accepts rig file + operator confirmation" {

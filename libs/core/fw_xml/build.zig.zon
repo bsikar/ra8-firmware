@@ -1,0 +1,16 @@
+.{
+    .name = .fw_xml,
+    .version = "0.1.0",
+    .fingerprint = 0x79466fbe5698efb9,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_core = .{ .path = "../fw_core" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

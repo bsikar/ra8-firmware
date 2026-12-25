@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_agt_periodic`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/agt_periodic/src/main.c` bring-up flow.
+//! Mirrors `examples/ek_ra8d2/agt_periodic/src/main.c` bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

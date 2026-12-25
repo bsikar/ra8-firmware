@@ -26,8 +26,8 @@ zig build host-tests -Dsuite=all -Dfilter=fw_vmem -j2
 
 # Deterministic shard k of n (CI runs 1/4 .. 4/4) and affected-test selection
 zig build host-tests -Dshard=1/4
-zig build host-tests -Dchanged=libs/fw_box/src/box.zig
-zig build host-select-affected -Dchanged=libs/fw_box/src/box.zig
+zig build host-tests -Dchanged=libs/core/fw_box/src/box.zig
+zig build host-select-affected -Dchanged=libs/core/fw_box/src/box.zig
 
 # Compile without executing
 zig build host-build-only -Dsuite=all -j2

@@ -2,7 +2,7 @@
 
 This note records the cryptographic design, device key-storage architecture,
 and 128 KiB MRAM flash budget for encrypted application images loaded by
-`examples/ek_ra8d2/hw_validated/hil/dfu_bootloader`.
+`examples/ek_ra8d2/dfu_bootloader`.
 
 ## 1. Context and Threat Model
 
@@ -10,7 +10,7 @@ and 128 KiB MRAM flash budget for encrypted application images loaded by
 (`0x02000000..0x0201FFFF`) and already enforces:
 
 - **Authenticity and integrity:** `ROT1` trailer verification (`SHA-256` +
-  `ECDSA-P256` via `ra8_rot_verify_image` in `libs/ra8_rot`, backed by
+  `ECDSA-P256` via `ra8_rot_verify_image` in `libs/security/ra8_rot`, backed by
   `tf-psa-crypto` `p256-m`).
 - **Rollback protection:** Monotonic hardware Secure Anti-Rollback Counter
   (`ARC_SEC` at `0x02F27E00`, 64-bit, values `0..64`, via
@@ -25,7 +25,7 @@ Without payload encryption, application binaries remain plaintext over USB-DFU
 and at rest inside the A/B MRAM staging slots. Encrypted DFU closes this gap
 by protecting firmware confidentiality in transit and at rest when the target
 MCU runs in a locked Device Lifecycle Management state (`OEM_LOCKED` /
-`DBGAUTH0 = 0`, see `libs/ra8_hal/src/dlm.zig`).
+`DBGAUTH0 = 0`, see `libs/hal/ra8_hal/src/dlm.zig`).
 
 ## 2. Cryptographic Scheme Decision
 
@@ -161,8 +161,8 @@ Deterministic interop golden vectors pinning `d_dev`, `Q_dev`, `d_e`, `Q_e`,
 
 **Decision:** Route all bootloader key reads through a bounded **RSIP key-slot
 abstraction backed by Secure Extra-MRAM OTP and an opt-in development
-fallback** (`libs/ra8_rot/src/enc_key.zig`, implemented in
-`libs/ra8_rot/src/internal/enc_key.zig` and `libs/ra8_rot/src/enc_key.zig`).
+fallback** (`libs/security/ra8_rot/src/enc_key.zig`, implemented in
+`libs/security/ra8_rot/src/internal/enc_key.zig` and `libs/security/ra8_rot/src/enc_key.zig`).
 
 ### 3.1 Three-Tier Resolution Contract
 
@@ -208,7 +208,7 @@ window (`0x02E076A0..0x02E076FF`, 6 x 16 B units), strictly clear of
 - **TrustZone and SWD isolation:** Extra-MRAM (`0x02E07000..0x02E17FFF`) is
   mapped Secure-only (`{World: S}`). Non-Secure payloads cannot read
   `0x02E076A0` across the SAU/IDAU boundary, and closing debug ports via
-  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/ra8_hal/src/dlm.zig`, gated by `-Ddlm-lockdown-opt-in=true` per the Production SKU Release Gate in `docs/ROOT_OF_TRUST.md`) blocks external SWD readout.
+  `DBGAUTH0 = 0` / DLM `OEM_LOCKED` (`libs/hal/ra8_hal/src/dlm.zig`, gated by `-Ddlm-lockdown-opt-in=true` per the Production SKU Release Gate in `docs/ROOT_OF_TRUST.md`) blocks external SWD readout.
 - **No DFU erase overlap:** Application DFU writes target only Slot A
   (`0x02020000`) and Slot B (`0x0208F000`), so the provisioned decryption key
   survives updates and rollbacks untouched.
@@ -250,17 +250,17 @@ pins `.min_build_type = .relwithdebinfo` in
 ### 4.2 Projected Option A Decryption Pipeline Overhead
 
 To preserve wide margin inside the 128 KiB bank, the decryption path MUST keep
-`libs/fw_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
+`libs/security/fw_crypto/` (pure-Zig P-256 + SHA-256 + AES-128-CTR)
 minimal -- reusing `p256-m` and `SHA-256` without pulling in multi-curve
 `ecp`/`bignum`, `MBEDTLS_PK_*`, or `MBEDTLS_ASN1_*`:
 
 | Component | Implementation Strategy | Projected Flash Overhead |
 |---|---|---:|
-| Key-slot abstraction + OTP read + boot probe | Already linked (`libs/ra8_rot`, measured above) | 2,496 B (measured) |
+| Key-slot abstraction + OTP read + boot probe | Already linked (`libs/security/ra8_rot`, measured above) | 2,496 B (measured) |
 | ECIES-P256 ECDH (`Z = ECDH(d_dev, Q_e)`) | `p256-m` (`PSA_WANT_ALG_ECDH` / `p256_ecdh_shared_secret`, reuses existing P-256 point math) | 1,500 -- 2,500 B |
 | `HKDF-SHA256` + `HMAC-SHA256` | Compact RFC 5869 + RFC 2104 over existing `ra8_rsip_sha256` / `MBEDTLS_SHA256_SMALLER` | 1,500 -- 2,500 B |
 | `AES-128-CTR` stream cipher | Compact forward-only AES-128 (encrypt key schedule + 16-byte CTR counter) | 2,000 -- 3,500 B |
-| Encrypted envelope parser + streaming copy-to-run decryptor | Decrypt-on-copy into `k_ra8_dfu_run_base` (`libs/ra8_rot_launch` + `libs/ra8_dfu`) | 2,000 -- 3,000 B |
+| Encrypted envelope parser + streaming copy-to-run decryptor | Decrypt-on-copy into `k_ra8_dfu_run_base` (`libs/security/ra8_rot_launch` + `libs/security/ra8_dfu`) | 2,000 -- 3,000 B |
 | **Total additional decryption pipeline** | | **7,000 -- 11,500 B** |
 
 ### 4.3 Total Projected `dfu_bootloader.elf` MRAM Footprint
@@ -279,12 +279,12 @@ and `AES-128-CTR` in pure Zig.
 
 ## 5. Related Files
 
-- `libs/ra8_rot/src/enc_key.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
-- `libs/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
-- `libs/ra8_rot/src/enc_key.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
+- `libs/security/ra8_rot/src/enc_key.zig` -- C ABI for key-slot loading, validation, provisioning, and zeroization
+- `libs/security/ra8_rot/src/internal/enc_key.zig` -- pure P-256 scalar bounds, CRC32, and record logic
+- `libs/security/ra8_rot/src/enc_key.zig` -- C ABI adapter and Extra-MRAM / RSIP provider seam
 - `scripts/secrets/dfu_enc_key_provision.py` -- host key generation, OTP binary/HEX sealing, and verification CLI
 - `scripts/secrets/dfu_image_encrypt.py` -- ECIES-P256 + AES-128-CTR image encryption/decryption engine and CLI
-- `examples/ek_ra8d2/hw_validated/hil/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`
-- `examples/ek_ra8d2/hw_pending/secure_boot_ns_hil/scripts/sign_and_merge.py` -- NS signer/merger with `--encrypt-pubkey`
+- `examples/ek_ra8d2/dfu_bootloader/scripts/stage_slot_image.py` -- DFU slot stager with `--encrypt-pubkey`
+- `examples/ek_ra8d2/secure_boot_ns_hil/scripts/sign_and_merge.py` -- NS signer/merger with `--encrypt-pubkey`
 - `docs/ROOT_OF_TRUST.md` -- signing key ceremony and trust boundaries
 - `docs/formats/ROT1.md` -- signed image trailer format specification

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_cpu1_pingpong`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/cpu1_pingpong/src/main.c` (CPU0-side).
+//! Mirrors `examples/ek_ra8d2/cpu1_pingpong/src/main.c` (CPU0-side).
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

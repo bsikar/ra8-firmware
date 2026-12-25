@@ -258,7 +258,7 @@ cat >"${scen_e}/hil-manifest.json" <<EOF
   "lease_duration": "45m",
   "cases": [
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/blink",
+      "id": "examples/ek_ra8d2/blink",
       "elf": "${scen_e}/blink.elf",
       "mode": "jlink_memprobe",
       "symbol": "g_blink_tick",
@@ -266,7 +266,7 @@ cat >"${scen_e}/hil-manifest.json" <<EOF
       "seconds": 3
     },
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/uart_hello",
+      "id": "examples/ek_ra8d2/uart_hello",
       "elf": "${scen_e}/uart_hello.elf",
       "mode": "uart_scrape",
       "expect": "hello, ra8d2!",
@@ -434,7 +434,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
   "recovery_elf": "blink.elf",
   "cases": [
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/blink",
+      "id": "examples/ek_ra8d2/blink",
       "elf": "blink.elf",
       "mode": "jlink_memprobe",
       "symbol": "g_blink_tick",
@@ -443,7 +443,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
       "post_power_cycle_halt": false
     },
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/rtt_log_demo",
+      "id": "examples/ek_ra8d2/rtt_log_demo",
       "elf": "rtt.elf",
       "mode": "rtt_scrape",
       "expect": "rtt_log_demo: 3",
@@ -454,7 +454,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
       "post_power_cycle_halt": false
     },
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo",
+      "id": "examples/ek_ra8d2/rtos_tcpip_tcp_echo",
       "elf": "eth.elf",
       "mode": "hil_eth_tcp",
       "board_ip": "192.168.1.42",
@@ -466,7 +466,7 @@ cat >"${scen_i}/hil-manifest.json" <<JSON_EOF
       "post_power_cycle_halt": false
     },
     {
-      "id": "examples/ek_ra8d2/hw_validated/hil/lpm_deep_sleep_demo",
+      "id": "examples/ek_ra8d2/lpm_deep_sleep_demo",
       "elf": "lpm.elf",
       "mode": "uart_scrape",
       "expect": "lpm_deep: boot",

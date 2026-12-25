@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 """Root-of-trust image signer + key ceremony for the RA8D2 secure-boot chain.
 
-The firmware verifier ``ra8_rot_verify_image`` (libs/ra8_rot/src/rot.zig) accepts a
+The firmware verifier ``ra8_rot_verify_image`` (libs/security/ra8_rot/src/rot.zig) accepts a
 signed image of the form::
 
     [ body (body_len bytes) ] [ ra8_rot_trailer_t ]
@@ -13,7 +13,7 @@ and default-denies anything without a valid trailer.  Nothing in-tree could
 This tool closes that gap.  It is a build/release-time host tool (never a CI
 gate); it shells out to ``openssl`` so it needs no third-party Python packages.
 
-The trailer is 116 bytes, little-endian, matching libs/ra8_rot/src/rot.zig::rot.Trailer::
+The trailer is 116 bytes, little-endian, matching libs/security/ra8_rot/src/rot.zig::rot.Trailer::
 
     uint32 magic        = 0x524F5431  ("ROT1")
     uint32 version      = 1
@@ -24,7 +24,7 @@ The trailer is 116 bytes, little-endian, matching libs/ra8_rot/src/rot.zig::rot.
     uint8  sig[64]      = ECDSA-P256 raw r||s over the digest
 
 The public key is the 65-byte uncompressed P-256 point ``0x04 || X || Y`` that is
-embedded in libs/ra8_rot/src/rot.zig::root_public_key.
+embedded in libs/security/ra8_rot/src/rot.zig::root_public_key.
 
 Commands::
 
@@ -48,7 +48,7 @@ import tempfile
 from pathlib import Path
 from typing import NoReturn
 
-# Mirrors libs/ra8_rot/src/internal/rot.zig.
+# Mirrors libs/security/ra8_rot/src/internal/rot.zig.
 ROT_MAGIC = 0x524F5431  # "ROT1"
 ROT_VERSION = 1
 SELFTEST_IMAGE_VERSION = 7
@@ -171,7 +171,7 @@ def _pubkey_zig_snippet(pubkey: bytes) -> str:
     body = "\n".join(rows)
     return (
         "// Provisioned root public key -- paste into "
-        "libs/ra8_rot/src/rot.zig::root_public_key.\n"
+        "libs/security/ra8_rot/src/rot.zig::root_public_key.\n"
         "const root_public_key = [rot.Size.pubkey_bytes]u8{\n"
         f"{body}\n}};\n"
     )
@@ -186,7 +186,7 @@ def _pubkey_c_header(pubkey: bytes) -> str:
     body = "\n".join(rows)
     return (
         "/* Provisioned root public key -- paste into "
-        "libs/ra8_rot/src/rot.zig::root_public_key. */\n"
+        "libs/security/ra8_rot/src/rot.zig::root_public_key. */\n"
         "static const uint8_t s_rot_root_pubkey[k_ra8_rot_pubkey_bytes] = {\n"
         f"{body}\n}};\n"
     )
@@ -203,7 +203,7 @@ def cmd_keygen(args: argparse.Namespace) -> int:
     job, not this tool's.
 
     The public half is emitted as a C array for
-    `libs/ra8_rot/src/rot.zig::root_public_key`. Without `--pubkey-c` it
+    `libs/security/ra8_rot/src/rot.zig::root_public_key`. Without `--pubkey-c` it
     goes to stdout, so the ceremony can be eyeballed before anything is pasted.
 
     An existing `--key` path is overwritten without confirmation.

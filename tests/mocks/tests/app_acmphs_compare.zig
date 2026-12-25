@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_acmphs_compare`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/acmphs_compare/src/main.c` bring-up:
+//! Mirrors `examples/ek_ra8d2/acmphs_compare/src/main.c` bring-up:
 //! `ra8_acmphs_init -> ra8_acmphs_channel_init(channel 0) -> ra8_acmphs_read_output`.
 
 const std = @import("std");

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: ra8_sdhi_card_demo raw-block round-trip logic (pure).
-//! Mirrors examples/ek_ra8d2/hw_pending/ra8_sdhi_card_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/ra8_sdhi_card_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

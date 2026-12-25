@@ -51,7 +51,7 @@ self-assesses against.
   BLE controller blob is blocked-license and is left out of the
   tree. See `docs/VENDOR_BLOBS.md` and `docs/SOUP/`.
 - **Citation gate STRICT** -- every register write in
-  `libs/ra8_hal/src/` carries a `/* HUM Ch X.Y p NNNN */` reference,
+  `libs/hal/ra8_hal/src/` carries a `/* HUM Ch X.Y p NNNN */` reference,
   enforced line-by-line by `check_line_citations.py`.
 
 ### Fixed
@@ -91,7 +91,7 @@ three weeks.
 
 ### Added
 
-- **Core HAL drivers (libs/ra8_hal)** brought up to FSP-peer level across many
+- **Core HAL drivers (libs/hal/ra8_hal)** brought up to FSP-peer level across many
   iterative sweeps: `ra8_sci`, `ra8_iic_b`, `ra8_spi_b`, `ra8_gpio`, `ra8_gpt`,
   `ra8_poeg`, `ra8_adc`, `ra8_dac_b`, `ra8_acmphs`, `ra8_crc`, `ra8_ulpt`, `ra8_agt`,
   `ra8_wdt`, `ra8_iwdt`, `ra8_rtc`, `ra8_cac`, `ra8_xspi`, `ra8_sdramc`, `ra8_canfd`,
@@ -102,14 +102,14 @@ three weeks.
   `ra8_sce` (crypto), `ra8_rsip`, `ra8_flash` (MRAM), `ra8_mpu` (Cortex-M85
   configuration helper), and the `ra8_touch` / `ra8_gt911` capacitive-touch
   driver for the EK-RA8D2 panel.
-- **Board support package** `libs/ra8_board_ek_ra8d2` providing on-board
+- **Board support package** `libs/boards/ra8_board_ek_ra8d2` providing on-board
   helpers for J-Link OB VCOM console, RGMII Ethernet pinmux, USBHS
   device/host CGC + MSTP wiring, MIPI-DSI panel bring-up via the PHY/DSI HAL,
   SSIE0 audio init + sample-block playback, and SW1/SW2 attach-IRQ via
   IRQ12/13 ELC events.
 - **TrustZone substrate**: SAU bring-up scaffold, `secure_app` key vault,
   secure-fault handler, NS_MRAM / NS_SRAM linker partitions, and a full
-  `libs/ra8_nsc` veneer set (comms drivers, I/O drivers, xspi_read,
+  `libs/security/ra8_nsc` veneer set (comms drivers, I/O drivers, xspi_read,
   live `cmse` veneers).
 - **Platform abstraction layers** `ra8_net_pal` and `ra8_usb_pal` with
   in-memory loopback rings, plus `ra8_fake_world` host mock.

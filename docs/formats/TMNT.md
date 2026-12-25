@@ -4,7 +4,7 @@
 **Version:** `1` &nbsp;|&nbsp;
 **Endianness:** Little-endian &nbsp;|&nbsp;
 **Producer:** `tools/marian_conv` &nbsp;|&nbsp;
-**Consumer:** `libs/fw_translate` (`marian_container.zig`, `vocab.zig`, `marian.zig`, `marian_batch.zig`)
+**Consumer:** `libs/core/fw_translate` (`marian_container.zig`, `vocab.zig`, `marian.zig`, `marian_batch.zig`)
 
 `TMNT`, `TVOC`, and `TSLT` are the three read-only binary containers that move Mozilla Bergamot
 (Firefox Translations) neural machine translation models, SentencePiece vocabularies, and lexical
@@ -33,7 +33,7 @@ containers:
   `scale = 1.0 / quantMult`, `float32` vectors and optional sinusoidal position matrix) plus an
   optional embedded copy of `TSLT` at the tail of the payload.
 
-On target (`libs/fw_translate`), `fw_translate_tok_open()` and `fw_translate_marian_open()`
+On target (`libs/core/fw_translate`), `fw_translate_tok_open()` and `fw_translate_marian_open()`
 borrow caller-provided flash/XIP pointers directly with zero heap allocation. No descriptor table
 resorting, quantization scaling discovery, or protobuf decoding runs on target.
 
@@ -195,7 +195,7 @@ All 2D weight matrices are stored **already transposed in `[out, in]` row-major 
 Each 12-byte piece record at `piece_table_off + id * 12` holds `<text_off:u32, text_len:u16, kind:u8, reserved:u8, score:f32>`.
 `TVOC` `kind` values map from SentencePiece `ModelProto::SentencePiece::Type` as:
 `0=normal (SPM 1)`, `1=unknown (SPM 2)`, `2=control (SPM 3)`, `3=user_defined (SPM 4)`, `4=byte (SPM 6)`, `5=unused (SPM 5)`.
-The sorted index table at `sorted_index_off` holds `vocab_size` `u32` token IDs sorted strictly in ascending `(utf8_bytes, token_id)` order so `libs/fw_translate` binary-searches UTF-8 spans in `O(log V)` without extra RAM.
+The sorted index table at `sorted_index_off` holds `vocab_size` `u32` token IDs sorted strictly in ascending `(utf8_bytes, token_id)` order so `libs/core/fw_translate` binary-searches UTF-8 spans in `O(log V)` without extra RAM.
 
 ---
 

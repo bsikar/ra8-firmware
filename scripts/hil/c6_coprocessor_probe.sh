@@ -20,7 +20,7 @@ usage() {
 Usage: c6_coprocessor_probe.sh [options]
   --board <id>               Target board ID (default: ek-ra8d2)
   --lane <name>              HIL lane name (default: c6)
-  --probe-case <id>          Canonical probe case ID (default: examples/ek_ra8d2/hw_validated/c6/c6_spi_probe)
+  --probe-case <id>          Canonical probe case ID (default: examples/ek_ra8d2/c6_spi_probe)
   --probe-elf <path>         Path to built c6_spi_probe ELF
   --uart-script <path>       UART scrape script path (default: sibling uart_scrape.sh)
   --serial-dev <path>        Optional UART serial device path
@@ -166,7 +166,7 @@ HOOK_EOF
 
 board="ek-ra8d2"
 lane="c6"
-probe_case="examples/ek_ra8d2/hw_validated/c6/c6_spi_probe"
+probe_case="examples/ek_ra8d2/c6_spi_probe"
 probe_elf=""
 uart_script="${RA8_HIL_UART_SCRIPT:-${script_dir}/uart_scrape.sh}"
 serial_dev=""

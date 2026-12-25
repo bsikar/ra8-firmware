@@ -17,13 +17,13 @@
 //! so both parts build fpv5-sp-d16 and fpv5-d16 is reachable only through the
 //! opt-in `-DRA8P1_DP_FPU=ON` bench switch for RA8FW-261 (which also defines
 //! `RA8_FPU_DP_ENABLED`). Emitting fpv5-d16 by default is not a harmless
-//! surplus: `libs/ra8_hal/inc/ra8_fpu_probe.h` refuses a double-precision
+//! surplus: `libs/hal/ra8_hal/inc/ra8_fpu_probe.h` refuses a double-precision
 //! -mfpu without that define, and on silicon the .f64 opcodes would be
 //! UNDEFINED instructions. The opt-in configuration is not modelled here.
 //!
 //! The one flag is silent when missed:
 //!
-//!   -DRA8_DEVICE_RA8P1  libs/fw_core/inc/ra8_device.h reads it to switch
+//!   -DRA8_DEVICE_RA8P1  libs/core/fw_core/inc/ra8_device.h reads it to switch
 //!                       register bases, memory-map sizes and feature flags.
 //!                       Without it the header defaults to the RA8D2 and the
 //!                       firmware is compiled against another chip's memory
@@ -72,23 +72,23 @@ pub const Device = struct {
 pub const devices = [_]Device{
     .{
         .name = "ek_ra8d2",
-        .board = "libs/ra8_board_ek_ra8d2",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
     },
     .{
         .name = "ra8p1",
-        .board = "libs/ra8_board_ra8p1",
+        .board = "libs/boards/ra8_board_ra8p1",
         // toolchain-ra8p1.cmake appends the define to C, CXX and ASM but not
         // to CMAKE_EXE_LINKER_FLAGS_INIT, so the link line gets nothing.
         .compile_flags = &.{"-DRA8_DEVICE_RA8P1"},
     },
     .{
         .name = "fpb_ra8e1",
-        .board = "libs/ra8_board_fpb_ra8e1",
+        .board = "libs/boards/ra8_board_fpb_ra8e1",
         .compile_flags = &.{"-DRA8_DEVICE_RA8E1"},
     },
     .{
         .name = "fpb_ra4t1",
-        .board = "libs/ra8_board_fpb_ra4t1",
+        .board = "libs/boards/ra8_board_fpb_ra4t1",
         .cpu_select_flags = &arm_flags.m33_cpu_select_flags,
         .cpu_flags = &arm_flags.m33_cpu_flags,
         .asm_flags = &arm_flags.m33_asm_flags,
@@ -123,13 +123,13 @@ pub fn cpuFlags(board: []const u8) []const []const u8 {
 }
 
 test "the RA8D2 is the base and adds nothing" {
-    const d2 = forBoard("libs/ra8_board_ek_ra8d2");
+    const d2 = forBoard("libs/boards/ra8_board_ek_ra8d2");
     try std.testing.expectEqual(@as(usize, 0), d2.compile_flags.len);
     try std.testing.expectEqual(@as(usize, 0), d2.link_flags.len);
 }
 
 test "the RA8P1 adds only the device define, never a DP -mfpu" {
-    const p1 = forBoard("libs/ra8_board_ra8p1");
+    const p1 = forBoard("libs/boards/ra8_board_ra8p1");
     try std.testing.expectEqual(@as(usize, 1), p1.compile_flags.len);
     try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8P1", p1.compile_flags[0]);
     // RA8P1: a default fpv5-d16 trips ra8_fpu_probe.h's #error and would emit
@@ -142,13 +142,13 @@ test "the RA8P1 adds only the device define, never a DP -mfpu" {
 }
 
 test "the device define does not reach the link line" {
-    const p1 = forBoard("libs/ra8_board_ra8p1");
+    const p1 = forBoard("libs/boards/ra8_board_ra8p1");
     try std.testing.expectEqual(@as(usize, 0), p1.link_flags.len);
 }
 
 test "every device in the table names a board layer and a toolchain file" {
     for (devices) |device| {
-        try std.testing.expect(std.mem.startsWith(u8, device.board, "libs/ra8_board_"));
+        try std.testing.expect(std.mem.startsWith(u8, device.board, "libs/boards/ra8_board_"));
         // A link flag has to be one of the compile flags: the toolchain file
         // appends to CMAKE_EXE_LINKER_FLAGS_INIT out of the same variable it
         // appends to the C flags from, so a link-only device flag would be a

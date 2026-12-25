@@ -1,0 +1,18 @@
+.{
+    .name = .fw_camera,
+    .version = "0.1.0",
+    .fingerprint = 0x30a6a2f1ddac3ef8,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .fw_ov5640 = .{ .path = "../fw_ov5640" },
+        .fw_jpeg = .{ .path = "../../codecs/fw_jpeg" },
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

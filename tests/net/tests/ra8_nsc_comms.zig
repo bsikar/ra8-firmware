@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for libs/ra8_nsc/src/ra8_nsc_comms.c.
+//! Unit tests for libs/security/ra8_nsc/src/ra8_nsc_comms.c.
 //! Exercises SCI, I2C, SPI, and USB forwarding and validation through the
 //! secure communications veneers using host register fakes.
 

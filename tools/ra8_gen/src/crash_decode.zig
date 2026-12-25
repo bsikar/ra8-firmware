@@ -5,7 +5,7 @@
 //! `ra8_gen crash-decode <dump.bin> [--elf <firmware.elf>] [--json]`
 //! `ra8_gen crash-decode --selftest`
 //!
-//! Decodes `RA8C` v1 binary crashdumps emitted by `libs/fw_log/src/crashdump.zig`,
+//! Decodes `RA8C` v1 binary crashdumps emitted by `libs/core/fw_log/src/crashdump.zig`,
 //! validates the trailing IEEE 802.3 CRC-32, decodes Armv8-M `CFSR`/`HFSR`
 //! fault bits, and optionally resolves `PC`, `LR`, and stack return-address
 //! candidates against an ELF32/ELF64 `.symtab` and DWARF `.debug_info`/`.debug_line`.

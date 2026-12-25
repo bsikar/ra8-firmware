@@ -1,0 +1,19 @@
+.{
+    .name = .ra8_wear_level,
+    .version = "0.1.0",
+    .fingerprint = 0x347bdeed930b4e9c,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .fw_core = .{ .path = "../../core/fw_core" },
+        .fw_fs = .{ .path = "../../core/fw_fs" },
+        .ra8_hal = .{ .path = "../../hal/ra8_hal" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "README.md",
+        "src",
+        "tests",
+    },
+}

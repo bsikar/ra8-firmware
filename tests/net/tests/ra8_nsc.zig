@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for libs/ra8_nsc (NSC veneer scaffold).
+//! Unit tests for libs/security/ra8_nsc (NSC veneer scaffold).
 //! Exercises XSPI, Ethernet, logging, substrate-initialization, and panel/switch veneers.
 
 const std = @import("std");

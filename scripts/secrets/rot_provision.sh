@@ -7,7 +7,7 @@
 #
 # Generates a NIST P-256 root keypair, writes the PRIVATE key out of the repo
 # tree, emits the PUBLIC key as the s_rot_root_pubkey C initialiser, and (with
-# --patch) provisions it into libs/ra8_rot/src/rot.zig. The private key never
+# --patch) provisions it into libs/security/ra8_rot/src/rot.zig. The private key never
 # enters git; it is what scripts/secrets/rot_sign.py uses to sign every launched image.
 #
 # The signing key is the single anchor of the secure-boot chain of trust: if it
@@ -117,7 +117,7 @@ if [[ "$-" == *p* ]]; then
     esac
   done
 
-  ROT_C="${REPO_ROOT}/libs/ra8_rot/src/rot.zig"
+  ROT_C="${REPO_ROOT}/libs/security/ra8_rot/src/rot.zig"
   HEADER_TMP="$(mktemp)"
   trap 'rm -f "${HEADER_TMP}"' EXIT
 

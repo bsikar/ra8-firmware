@@ -57,17 +57,20 @@ pub const universal_firmware_modules = [_]ModuleBinding{
 /// an app declares the matching library in `libraries`, `zig_libraries`, or
 /// `off_target_libs`.
 pub const declared_workspace_modules = [_][]const u8{
-    "fw_app",         "fw_audio",          "fw_batt",       "fw_book",
-    "fw_c6link",      "fw_cache_store",    "fw_camera",     "fw_camera_io",
-    "fw_comic",       "fw_compress",       "fw_deflate",    "fw_epd_cal",
-    "fw_epub",        "fw_fmt",            "fw_fonts",      "fw_ftl",
-    "fw_imgdec",      "fw_jpeg",           "fw_keyboard",   "fw_layout",
-    "fw_lsm6dso",     "fw_mem",            "fw_npu",        "fw_ota",
-    "fw_ov5640",      "fw_power_profile",  "fw_rpc",        "fw_rpc_rtos",
-    "fw_touch_cal",   "fw_translate",      "fw_ttf",        "fw_unarch",
-    "fw_update",      "fw_wdt_supervisor", "fw_webp",       "fw_wifi",
-    "fw_xml",         "ra8_ble_host",      "ra8_dfu",       "ra8_dfu_device",
-    "ra8_rot_launch", "ra8_sdfont",        "ra8_sdmmc_spi", "ra8_tz_secure_boot",
+    "fw_app",             "fw_audio",       "fw_batt",
+    "fw_c6link",          "fw_cache_store", "fw_camera",
+    "fw_camera_io",       "fw_compress",    "fw_deflate",
+    "fw_epd_cal",         "fw_fonts",       "fw_ftl",
+    "fw_imgdec",          "fw_jpeg",        "fw_keyboard",
+    "fw_layout",          "fw_lsm6dso",     "fw_mem",
+    "fw_npu",             "fw_ota",         "fw_ov5640",
+    "fw_power_profile",   "fw_rpc",         "fw_rpc_rtos",
+    "fw_touch_cal",       "fw_translate",   "fw_ttf",
+    "fw_unarch",          "fw_update",      "fw_wdt_supervisor",
+    "fw_webp",            "fw_wifi",        "fw_xml",
+    "ra8_ble_host",       "ra8_dfu",        "ra8_dfu_device",
+    "ra8_rot_launch",     "ra8_sdfont",     "ra8_sdmmc_spi",
+    "ra8_tz_secure_boot",
 };
 
 fn addImportIfMissing(module: *std.Build.Module, name: []const u8, dep_mod: *std.Build.Module) void {
@@ -238,23 +241,15 @@ fn createAppMainModule(
         target,
         optimize,
     );
-    if (std.mem.eql(u8, app.name, "fw_reader_hil")) {
-        addImportIfMissing(module, "fw_reader", b.createModule(.{
-            .root_source_file = b.path("libs/fw_reader/src/root.zig"),
-            .target = target,
-            .optimize = optimize,
-            .unwind_tables = .none,
-        }));
-    }
     if (std.mem.eql(u8, app.name, "fw_sys_diag_hil")) {
         const fw_log_mod = b.createModule(.{
-            .root_source_file = b.path("libs/fw_log/src/root.zig"),
+            .root_source_file = b.path("libs/core/fw_log/src/root.zig"),
             .target = target,
             .optimize = optimize,
             .unwind_tables = .none,
         });
         const fw_diag_mod = b.createModule(.{
-            .root_source_file = b.path("libs/fw_diag/src/root.zig"),
+            .root_source_file = b.path("libs/core/fw_diag/src/root.zig"),
             .target = target,
             .optimize = optimize,
             .unwind_tables = .none,
@@ -421,7 +416,7 @@ pub fn zigNscObject(
     optimize: std.lang.OptimizeMode,
 ) std.Build.LazyPath {
     const module = b.createModule(.{
-        .root_source_file = b.path("libs/ra8_nsc/src/root.zig"),
+        .root_source_file = b.path("libs/security/ra8_nsc/src/root.zig"),
         .target = target,
         .optimize = optimize,
         .unwind_tables = .none,

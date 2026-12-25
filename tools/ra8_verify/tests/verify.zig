@@ -259,7 +259,7 @@ test "hil_conf converter migrates HIL_EMU_ARGS, emu_fixtures, and all modes clea
     ;
     const m_usb = try rv.hil_conf.convertLegacyToManifest(
         arena,
-        "examples/ek_ra8d2/hw_validated/hil/usb_selftest_microsd",
+        "examples/ek_ra8d2/usb_selftest_microsd",
         "usb_selftest_microsd",
         try rv.hil_conf.parseLegacyHilConf(arena, usb_conf),
         .{ .name = "usb_selftest_microsd" },
@@ -281,7 +281,7 @@ test "hil_conf converter migrates HIL_EMU_ARGS, emu_fixtures, and all modes clea
     ;
     const m_eth = try rv.hil_conf.convertLegacyToManifest(
         arena,
-        "examples/ek_ra8d2/hw_validated/hil/rtos_tcpip_tcp_echo",
+        "examples/ek_ra8d2/rtos_tcpip_tcp_echo",
         "rtos_tcpip_tcp_echo",
         try rv.hil_conf.parseLegacyHilConf(arena, eth_conf),
         .{ .name = "rtos_tcpip_tcp_echo" },
@@ -681,7 +681,7 @@ test "affected JSON serializer produces parseable JSON" {
         .arm_build_dirty = false,
         .eil_harness_dirty = true,
         .ra8_verify_dirty = false,
-        .affected_modules = &.{"libs/fw_fs"},
+        .affected_modules = &.{"libs/core/fw_fs"},
         .ek_ra8d2 = .{ .run = true, .mode = "scoped", .apps = &.{"import_reader"} },
         .fpb_ra8e1 = .{ .run = false, .mode = "skip", .apps = &.{} },
         .fpb_ra4t1 = .{ .run = false, .mode = "skip", .apps = &.{} },

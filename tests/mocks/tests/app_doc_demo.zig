@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_doc_demo`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/doc_demo/src/main.c` bring-up flow.
+//! Mirrors `examples/ek_ra8d2/doc_demo/src/main.c` bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

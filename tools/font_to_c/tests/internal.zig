@@ -22,7 +22,7 @@ fn render(data: []const u8) ![]u8 {
 test "basename keeps the trailing component of a POSIX path" {
     try std.testing.expectEqualStrings(
         "literata_latin1.ttf",
-        implementation.basename("libs/fw_fonts/literata_latin1.ttf"),
+        implementation.basename("libs/os/fw_fonts/literata_latin1.ttf"),
     );
 }
 

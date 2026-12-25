@@ -3,8 +3,8 @@
 //!
 //! Pure-Zig host-test compatibility surface for `tests/misc/tests/ra8_esp_hosted_*.zig`,
 //! replacing C header imports (`translate_c`) with `host_common_api` and exact C-ABI
-//! declarations verified against `libs/ra8_c6proto`, `libs/fw_c6link`, `libs/fw_core`,
-//! `libs/ra8_hal`, `libs/ra8_io`, and `libs/ra8_board_ek_ra8d2`.
+//! declarations verified against `libs/net/ra8_c6proto`, `libs/net/fw_c6link`, `libs/core/fw_core`,
+//! `libs/hal/ra8_hal`, `libs/core/ra8_io`, and `libs/boards/ra8_board_ek_ra8d2`.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -151,7 +151,7 @@ pub const ra8_io_spi_bus_t = extern struct {
     ctx: ?*anyopaque = null,
 };
 
-// ---- Cross-ABI va_list (`libs/ra8_c6proto/src/esp_hosted_valist.zig`) --------------
+// ---- Cross-ABI va_list (`libs/net/ra8_c6proto/src/esp_hosted_valist.zig`) --------------
 const va_pass_by_ptr = (builtin.cpu.arch == .x86_64 and builtin.os.tag != .windows);
 pub const CValistParam = if (va_pass_by_ptr) *std.builtin.VaList else std.builtin.VaList;
 

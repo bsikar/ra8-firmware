@@ -1,0 +1,10 @@
+.{
+    .name = "rtos_fs_wear_level_demo",
+    .description = "RTOS + fw_fs wear-levelled FAT demo for RA8D2",
+    .uses = .{ "fw_rtos", "levelx" },
+    .libs = .{ "ra8_board_ek_ra8d2", "fw_fs" },
+    .threadx_heap = "SDRAM",
+    .local = .{
+        .extra_sources = .{"libs/drivers/ra8_wear_level/src/lx_fs_backend.zig"},
+    },
+}

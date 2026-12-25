@@ -83,8 +83,6 @@ pub fn wireMiscSpecs(
         .optimize = ctx.c_optimize,
     });
     core_api_mod.addImport("host_common_api", host_common_api_mod);
-    core_api_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-    core_api_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
 
     const esp_api_mod = b.createModule(.{
         .root_source_file = repo.path(b, "support/zig/misc_esp_api.zig"),

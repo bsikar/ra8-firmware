@@ -4,7 +4,7 @@
 //! from cmake/ra8_app/sources.cmake.
 //!
 //! Both board memory maps `INCLUDE` them by bare name
-//! (libs/ra8_board_ek_ra8d2/ld/linker_script.ld:45 and :155, and :53 and :163
+//! (libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld:45 and :155, and :53 and :163
 //! in the ra8p1 map), so a link that cannot find them fails before it places
 //! a single section. CMake writes both unconditionally into the app's binary
 //! directory, which is also where the link runs, so the bare name resolves.

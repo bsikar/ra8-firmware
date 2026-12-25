@@ -395,7 +395,7 @@ pub fn addCrossAppWithExtra(
     // The RA8 chip clock adapter, immediately behind the board archive whose
     // externs it resolves. ra8_board_ek_ra8d2's hal.zig declares
     // fw_clock_ra8_iface as a pub extern and clock_profile.zig calls it; the
-    // only definition is libs/if_ra8_cgc/src/clock_ops_abi.zig. No app names
+    // only definition is libs/hal/if_ra8_cgc/src/clock_ops_abi.zig. No app names
     // if_ra8_cgc in LIBS and none ever will -- it is an adapter the board
     // layer binds to, not a library an app chooses -- so the LIBS sweep below
     // cannot reach it and the symbol stayed undefined in every board image.

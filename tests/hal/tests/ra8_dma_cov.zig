@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage-gap tests for libs/ra8_hal/src/dma_abi.zig (internal/dma.zig).
+//! Coverage-gap tests for libs/hal/ra8_hal/src/dma_abi.zig (internal/dma.zig).
 
 const std = @import("std");
 const c = @import("hal_part1_api");

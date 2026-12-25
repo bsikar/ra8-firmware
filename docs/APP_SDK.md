@@ -1,6 +1,6 @@
 # RA8 `.fwapp` SDK, Sandbox & Runtime Specification
 
-This document specifies the signed `.fwapp` package format (v1/v2/v3), the capability sandbox (`libs/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
+This document specifies the signed `.fwapp` package format (v1/v2/v3), the capability sandbox (`libs/os/fw_rtos/src/cap_sandbox.zig`), the atomic dual-slot installer (`libs/os/fw_app/src/internal/slot_installer.zig`), watchdog supervision (`libs/os/fw_app/src/internal/watchdog_supervisor.zig`), versioned syscall ABI (`libs/os/fw_app/src/internal/syscall_abi.zig`), and the freestanding Zig App SDK (`libs/os/fw_app_sdk/`). Low-level `extern` struct byte layouts and resident-side validation precedence live in [`APP_API.md`](APP_API.md).
 
 ---
 
@@ -9,7 +9,7 @@ This document specifies the signed `.fwapp` package format (v1/v2/v3), the capab
 <img src="diagrams/rtos_modules.svg" alt="Loadable RTOS module lifecycle: .fwapp Ed25519 verification, capability grant, W^X MPU arena, SVC syscall gate, and IPC queue/mailbox" width="100%">
 
 ```
-Zig App (libs/fw_app_sdk)
+Zig App (libs/os/fw_app_sdk)
   -> Compile freestanding thumb-freestanding-eabihf (Cortex-M85, zero heap)
   -> Pack & Ed25519-sign into .fwapp v3 (package_v3.packInto / fwapp_pack)
   -> Upload via USB MSC 512B sectors OR Wi-Fi HTTP POST /api/v1/apps/install
@@ -25,7 +25,7 @@ All runtime components are pure freestanding Zig with zero heap allocation, zero
 
 ## 2. `.fwapp` Binary Package Format
 
-Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp icon) remain supported by `libs/fw_app/src/internal/appimg.zig` and are automatically normalized by `package_v3.parseWithLimits` / `package_v3.verify`.
+Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp icon) remain supported by `libs/os/fw_app/src/internal/appimg.zig` and are automatically normalized by `package_v3.parseWithLimits` / `package_v3.verify`.
 
 ### Format Revision 3 Header (`HeaderV3`, 224 bytes, little-endian, zero padding)
 
@@ -61,13 +61,13 @@ Legacy containers (`v1`: 160-byte header; `v2`: 168-byte header with 16x16 2bpp 
 3. **Unsigned rejection**: an all-zero 64-byte signature field fails with `Error.UnsignedImage` before consulting the crypto verifier.
 4. **Ed25519 verification**: verifies `signature` over the two non-contiguous runs `header[0..signature_offset]` and `payload` under the pinned 32-byte Ed25519 public key.
 
-Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. Legacy v1/v2 RTOS module images can still be packed from the CLI using `fwapp_pack` (`libs/fw_app/tools/fwapp_pack.zig`).
+Zero-heap deterministic signing is provided by `package_v3.packInto(...)`, which derives a message-bound SHA-256 nonce for `Ed25519.KeyPair.signerWithBaseNonce` and requires no allocator or host RNG. Legacy v1/v2 RTOS module images can still be packed from the CLI using `fwapp_pack` (`libs/os/fw_app/tools/fwapp_pack.zig`).
 
 ---
 
 ## 3. Capability Model & Permission Sandbox
 
-Implemented in `libs/fw_rtos/src/cap_sandbox.zig` (`SandboxTable`) and shared bit-for-bit with `package_v3.CapMask`.
+Implemented in `libs/os/fw_rtos/src/cap_sandbox.zig` (`SandboxTable`) and shared bit-for-bit with `package_v3.CapMask`.
 
 | Bit | Mask | Name | Scope |
 |----:|------|------|-------|
@@ -101,7 +101,7 @@ Implemented in `libs/fw_rtos/src/cap_sandbox.zig` (`SandboxTable`) and shared bi
 
 ## 4. Dual-Slot Installer & Upload Framing
 
-Implemented in `libs/fw_app/src/internal/slot_installer.zig` over an abstract `StorageBackend` vtable (`read`, `write`, `erase_sector`, `sync`).
+Implemented in `libs/os/fw_app/src/internal/slot_installer.zig` over an abstract `StorageBackend` vtable (`read`, `write`, `erase_sector`, `sync`).
 
 ### Flash Layout & Power-Fail Atomicity
 
@@ -121,7 +121,7 @@ Implemented in `libs/fw_app/src/internal/slot_installer.zig` over an abstract `S
 
 ## 5. Watchdog Supervision & Fault Containment
 
-Implemented in `libs/fw_app/src/internal/watchdog_supervisor.zig` (`WatchdogSupervisor`).
+Implemented in `libs/os/fw_app/src/internal/watchdog_supervisor.zig` (`WatchdogSupervisor`).
 
 - **Heartbeat watchdog**: running apps invoke the `watchdog_checkin` syscall (request `25`) periodically; missing `heartbeat_timeout_ms` triggers `.watchdog_timeout` containment.
 - **Fault containment**: immediate hardware/sandbox faults (`mpu_mem_manage`, `stack_overflow`, `bus_fault`, `usage_fault`, `hard_fault`, `cap_violation`, `panic_trap`, `oom_budget`, `abi_trap`) contain only the offending slot while healthy peer apps keep running.
@@ -132,7 +132,7 @@ Implemented in `libs/fw_app/src/internal/watchdog_supervisor.zig` (`WatchdogSupe
 
 ## 6. Versioned Syscall ABI Reference
 
-Defined in `libs/fw_app/src/internal/syscall_abi.zig` and `libs/fw_app/src/internal/api/types.zig`. Request numbers are strictly append-only (0 is never valid).
+Defined in `libs/os/fw_app/src/internal/syscall_abi.zig` and `libs/os/fw_app/src/internal/api/types.zig`. Request numbers are strictly append-only (0 is never valid).
 
 | # | Request | Intro ABI | Capability | Arguments (`p1`, `p2`, `p3`) |
 |--:|---------|:---------:|------------|------------------------------|
@@ -174,9 +174,9 @@ Defined in `libs/fw_app/src/internal/syscall_abi.zig` and `libs/fw_app/src/inter
 
 ---
 
-## 7. Building Apps with `libs/fw_app_sdk`
+## 7. Building Apps with `libs/os/fw_app_sdk`
 
-`libs/fw_app_sdk/` provides a zero-heap freestanding Zig SDK:
+`libs/os/fw_app_sdk/` provides a zero-heap freestanding Zig SDK:
 
 - `manifest.zig` -- `AppManifest` with compile-time validation (`validateComptime`) and `toPackSpec`.
 - `syscall.zig` -- `Client(entry)` typed syscall wrappers plus ARMv8-M `targetTrap` (`svc #0`).
@@ -207,7 +207,7 @@ pub fn step(comptime Host: type) sdk.syscall.Error!void {
 }
 ```
 
-### Bundled Sample Apps (`libs/fw_app_sdk/src/apps/`)
+### Bundled Sample Apps (`libs/os/fw_app_sdk/src/apps/`)
 
 | Sample | App ID | Capabilities | Highlights |
 |--------|--------|--------------|------------|
@@ -224,16 +224,16 @@ Run the in-repo host unit, conformance, integration, and freestanding Cortex-M85
 
 ```bash
 # Capability sandbox standalone tests
-zig test libs/fw_rtos/src/cap_sandbox.zig
+zig test libs/os/fw_rtos/src/cap_sandbox.zig
 
 # fw_app: v1/v2/v3 package, ABI version-skew, dual-slot installer, watchdog, lifecycle integration
-(cd libs/fw_app && zig build test -j1)
+(cd libs/os/fw_app && zig build test -j1)
 
 # fw_app_sdk: SDK tests, 4 sample app end-to-end tests, and Cortex-M85 freestanding build
-(cd libs/fw_app_sdk && zig build test -j1 && zig build arm-check -j1)
+(cd libs/os/fw_app_sdk && zig build test -j1 && zig build arm-check -j1)
 
 # Format check
-zig fmt --check libs/fw_app libs/fw_app_sdk libs/fw_rtos/src/cap_sandbox.zig
+zig fmt --check libs/os/fw_app libs/os/fw_app_sdk libs/os/fw_rtos/src/cap_sandbox.zig
 ```
 
-> **Note on EIL (`ra8-emulator`):** The in-repo suites in `libs/fw_app/tests/app_lifecycle_integration.zig` and `libs/fw_app_sdk/tests/samples.zig` validate full hot-load, crash isolation, permission denial, and sample-app execution deterministically on the host, while `zig build arm-check` verifies freestanding Cortex-M85 codegen. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.
+> **Note on EIL (`ra8-emulator`):** The in-repo suites in `libs/os/fw_app/tests/app_lifecycle_integration.zig` and `libs/os/fw_app_sdk/tests/samples.zig` validate full hot-load, crash isolation, permission denial, and sample-app execution deterministically on the host, while `zig build arm-check` verifies freestanding Cortex-M85 codegen. Full emulated board-image EIL execution against the external `ra8-emulator` CLI is run separately in the EIL pipeline.

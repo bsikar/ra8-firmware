@@ -12,11 +12,11 @@ and `STYLE_GUIDE.md` before changing shipping code.
 ## Architecture and Platform
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) -- system layers, boot sequence, clock tree, freestanding runtime
-- [`ARCH_HOSTED.md`](ARCH_HOSTED.md) -- hosted architecture backend vs `libs/ra8_posix/`
+- [`ARCH_HOSTED.md`](ARCH_HOSTED.md) -- hosted architecture backend vs `libs/core/ra8_posix/`
 - [`MODULES.md`](MODULES.md) -- library tour and loadable RTOS module lifecycle
 - [`RING_AND_WORLD.md`](RING_AND_WORLD.md) -- architectural rings and TrustZone worlds
 - [`MEMORY_MAP.md`](MEMORY_MAP.md) -- MRAM, SRAM, ITCM, DTCM, SDRAM, and peripheral bases
-- [`PORTS.md`](PORTS.md) -- hardware-neutral interfaces (`libs/if/`) and platform adapters
+- [`PORTS.md`](PORTS.md) -- hardware-neutral interfaces (`libs/core/if/`) and platform adapters
 - [`APP_SDK.md`](APP_SDK.md) -- `.fwapp` v3 format, capability sandbox, installer, watchdog, and syscall ABI
 - [`APP_API.md`](APP_API.md) -- low-level `fw_app_api_t` trap dispatch and struct layout contract
 - [`DUAL_CORE.md`](DUAL_CORE.md) -- Cortex-M85 and Cortex-M33 coordination

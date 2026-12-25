@@ -44,7 +44,7 @@ class VerifyManifestAdapterTests(unittest.TestCase):
             "schema_version": 1,
             "cases": [
                 {
-                    "id": "examples/ek_ra8d2/hw_validated/hil/blink",
+                    "id": "examples/ek_ra8d2/blink",
                     "app": "blink",
                     "board": "ek-ra8d2",
                     "elf_rel": "zig-out/arm/blink.elf",

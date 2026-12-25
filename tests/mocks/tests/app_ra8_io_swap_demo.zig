@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host unit + integration test for the ra8_io_swap_demo capstone.
-//! Mirrors examples/ek_ra8d2/hw_pending/ra8_io_swap_demo/src/main.c.
+//! Mirrors examples/ek_ra8d2/ra8_io_swap_demo/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

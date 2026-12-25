@@ -1,8 +1,8 @@
 # NSR1 -- The Non-Secure Image RoT Header
 
 **Magic:** `NSR1` (`0x3152534E`) &nbsp;|&nbsp;
-**Library:** `libs/ra8_tz_secure_boot` &nbsp;|&nbsp;
-**Producer:** `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` (the NS linker script) &nbsp;|&nbsp;
+**Library:** `libs/security/ra8_tz_secure_boot` &nbsp;|&nbsp;
+**Producer:** `libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` (the NS linker script) &nbsp;|&nbsp;
 **Size:** 8 bytes, fixed, at NS base + `0x40`
 
 ---
@@ -178,7 +178,7 @@ hexdump of a flashed NS image. See @ref md_docs_2formats_2BINARY__FORMATS.
 
 ### 4.1 Producing (the NS linker script)
 
-`libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` places a `.ns_rot_header` section at `ALIGN(4)`
+`libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` places a `.ns_rot_header` section at `ALIGN(4)`
 immediately after the vector table, emits the magic word and a `body_len`
 computed from the linker's own symbols (`signed_body_end - ns_run_start`), and
 then asserts the placement. No post-processing step is involved: the header is a
@@ -300,7 +300,7 @@ branch rather than misreading the header -- the correct failure direction for a
 boot decision, and it costs no code to get.
 
 Three things must move together for any change here: `ns_image.ld.in` (producer),
-`libs/ra8_tz_secure_boot/src/internal/nsimage.zig` (verifier/consumer), and the `0x40` assertion. The
+`libs/security/ra8_tz_secure_boot/src/internal/nsimage.zig` (verifier/consumer), and the `0x40` assertion. The
 `ASSERT` is what makes that safe -- a change that breaks the contract fails the
 build instead of the boot.
 
@@ -308,9 +308,9 @@ build instead of the boot.
 
 ## See also
 
-- `libs/ra8_tz_secure_boot/src/internal/nsimage.zig` -- `ra8_ns_rot_header_t`, the offset constant, and
+- `libs/security/ra8_tz_secure_boot/src/internal/nsimage.zig` -- `ra8_ns_rot_header_t`, the offset constant, and
   `ra8_tz_ns_signed_body_len()`
-- `libs/ra8_board_ek_ra8d2/ld/ns_image.ld.in` -- the producing linker script and its
+- `libs/boards/ra8_board_ek_ra8d2/ld/ns_image.ld.in` -- the producing linker script and its
   placement assertion
 - @ref md_docs_2formats_2ROT1 -- the trailer this header locates, and the
   verification flow that consumes both

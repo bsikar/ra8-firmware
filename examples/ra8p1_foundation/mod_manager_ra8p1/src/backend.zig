@@ -123,7 +123,7 @@ fn backendExit(ctx: *anyopaque, caller: *const kernel.Caller, code: u32) void {
 }
 
 /// Milliseconds since the module started; the tick is one millisecond
-/// (`libs/fw_rtos/`), so the ticks are the milliseconds.
+/// (`libs/os/fw_rtos/`), so the ticks are the milliseconds.
 fn backendTicks(ctx: *anyopaque, caller: *const kernel.Caller) u32 {
     _ = ctx;
     _ = caller;
@@ -231,7 +231,7 @@ fn backendOpen(ctx: *anyopaque, caller: *const kernel.Caller, path: []const u8, 
         if (file.entry != null) continue;
         const at = entryOf(path) orelse return .no_resource;
         // The kernel checked the flags; write is create-or-truncate
-        // (`libs/fw_fs/src/` mode_write), read never
+        // (`libs/core/fw_fs/src/` mode_write), read never
         // truncates.
         if (flags & abi.OpenFlag.write != 0) store[at].len = 0;
         file.* = .{ .entry = at, .cursor = 0 };

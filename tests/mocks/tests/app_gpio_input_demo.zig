@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_gpio_input_demo`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/gpio_input_demo/src/main.c` bring-up flow.
+//! Mirrors `examples/ek_ra8d2/gpio_input_demo/src/main.c` bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

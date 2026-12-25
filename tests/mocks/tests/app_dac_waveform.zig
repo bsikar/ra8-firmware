@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Host mock integration tests for `app_dac_waveform`.
-//! Mirrors `examples/ek_ra8d2/hw_validated/hil/dac_waveform/src/main.c` bring-up flow.
+//! Mirrors `examples/ek_ra8d2/dac_waveform/src/main.c` bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

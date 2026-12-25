@@ -2,15 +2,15 @@
 
 First-party pure-Zig libraries, one directory per package (`build.zig` +
 `build.zig.zon` + `src/`). Per [`ADR-0027`](../docs/adr/0027-portable-libraries-fw-prefix.md),
-chip-agnostic portable libraries use the `fw_` prefix (with `libs/if` and
-`libs/if_stub` as neutral interface seams), and Renesas RA8-coupled libraries
+chip-agnostic portable libraries use the `fw_` prefix (with `libs/core/if` and
+`libs/core/if_stub` as neutral interface seams), and Renesas RA8-coupled libraries
 use `ra8_` or `if_ra8_`. `ls libs/` is the registry; this file summarizes
 layering, subsystem maps, and the enforced portability table.
 
 Every package builds and tests via standard Zig package commands
 (`zig build test`, `zig fmt --check`, and `just tests::build` from the repo
 root; see [`AGENTS.md`](../AGENTS.md)). Bundled open font assets live under
-`libs/fw_fonts/` (see [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)).
+`libs/os/fw_fonts/` (see [`THIRD_PARTY_LICENSES.md`](../THIRD_PARTY_LICENSES.md)).
 
 ## Layering
 
@@ -44,7 +44,7 @@ Pure-Zig package coupling maps under `docs/diagrams/`:
 
 - [System map](../docs/diagrams/system_map.svg) -- dual-core RA8D2, TrustZone S/NS split, loadable modules, ESP32-C6 link, and `apps/` categories.
 - [RTOS modules](../docs/diagrams/rtos_modules.svg) -- `.fwapp` Ed25519 verify, capability grant, W^X MPU arena, `SVC` syscall gate, and IPC queues.
-- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io`, `libs/if` seams, `fw_fs`, and storage/bus adapters.
+- [I/O fabric](../docs/diagrams/io_fabric.svg) -- `ra8_io`, `libs/core/if` seams, `fw_fs`, and storage/bus adapters.
 - [Book pipeline](../docs/diagrams/book_pipeline.svg) -- EPUB, PDF, and comics through compiled containers and codecs.
 - [Display and render](../docs/diagrams/display_render.svg) -- reflow/widget/graphics stack alongside the independent display PAL.
 - [Networking](../docs/diagrams/networking.svg) -- TLS 1.3, TCP/IP, BLE, Wi-Fi, and the `fw_c6link`/`ra8_c6proto` radio boundary.
@@ -150,25 +150,25 @@ portable libraries for `riscv32-freestanding-none` and
 | `ra8_posix` | RA8-only | imports ra8_io alongside if, fw_mem, fw_core |
 | `apps/shared_libs/fw_book` | portable | fw_core, fw_mem only |
 | `apps/shared_libs/fw_comic` | portable | fw_core, fw_mem, fw_imgdec, unarch, jof |
-| `apps/shared_libs/fw_compress` | portable | fw_deflate only |
+| `libs/codecs/fw_compress` | portable | fw_deflate only |
 | `apps/shared_libs/fw_epub` | portable | fw_core, fw_fs, fw_mem, jof, fw_xml |
 | `apps/shared_libs/fw_jof` | portable | fw_core, fw_imgdec, fw_jpeg, compress |
 | `apps/shared_libs/fw_longstrip` | portable | fw_core, fw_mem, jof |
 | `apps/shared_libs/fw_rabook_compile` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, webp, fw_xml |
 | `apps/shared_libs/fw_rabook_import` | portable | fw_core, fw_fs, fw_imgdec, fw_jpeg, fw_mem, book, compress, epub, rabook_compile, reflow, webp, fw_xml |
 | `apps/shared_libs/fw_reflow` | portable | fw_layout only |
-| `apps/shared_libs/fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
-| `apps/shared_libs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
-| `apps/shared_libs/fw_deflate` | portable | freestanding pure-Zig DEFLATE core |
-| `apps/shared_libs/fw_layout` | portable | freestanding text layout engine |
-| `apps/shared_libs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
-| `apps/shared_libs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |
+| `libs/codecs/fw_unarch` | portable | fw_core, fw_imgdec, fw_compress, fw_xz |
+| `libs/codecs/fw_webp` | portable | fw_core, fw_imgdec, fw_mem |
+| `libs/codecs/fw_deflate` | portable | freestanding pure-Zig DEFLATE core |
+| `libs/codecs/fw_layout` | portable | freestanding text layout engine |
+| `libs/codecs/fw_xz` | portable | freestanding XZ/LZMA2 decoder |
+| `libs/codecs/fw_zoom` | portable | fw_core, fw_mem, fw_gfx, book |
 
 ## Adding a Library
 
 Create a new directory only for a distinct library boundary (own namespace,
 ring/world, and non-overlapping responsibility); hardware peripheral drivers
-belong inside `libs/ra8_hal/`. Tag every source header per
+belong inside `libs/hal/ra8_hal/`. Tag every source header per
 [`docs/RING_AND_WORLD.md`](../docs/RING_AND_WORLD.md), use the `fw_` prefix
 for portable packages or `ra8_`/`if_ra8_` for RA8-specific packages, and
 register the package in the `## Portability` table above.

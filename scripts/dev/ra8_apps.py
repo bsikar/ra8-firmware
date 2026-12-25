@@ -496,7 +496,7 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
     _selftest_write_zig_app(root, "examples/tier/gamma_zig")
     _selftest_write_app(root, "examples/tier/partial", main=False)
     _selftest_write_app(root, "examples/tier/alpha/build/ghost")
-    _selftest_write_app(root, "apps/board/stand_alone/photo_booth")
+    _selftest_write_app(root, "examples/ek_ra8d2/photo_booth")
     _selftest_write_app(root, EREADER_UI_REL_DIR)
     identifiers = [app_id(app) for app in get_apps()]
     expected = [

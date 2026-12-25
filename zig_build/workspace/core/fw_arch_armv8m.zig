@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Build graph for `fw_arch_armv8m` (Armv8-M backend under `libs/fw_arch_armv8m/`, RA8FW-300).
+//! Build graph for `fw_arch_armv8m` (Armv8-M backend under `libs/core/fw_arch_armv8m/`, RA8FW-300).
 //!
-//! Owns the CPU-core primitives extracted from `libs/fw_core/` (`ra8_scb`,
+//! Owns the CPU-core primitives extracted from `libs/core/fw_core/` (`ra8_scb`,
 //! `ra8_systick`, `ra8_exception`, `ra8_boot_entry`) and the Armv8-M
 //! implementation of the `arch/arch.h` MUST contract.
 

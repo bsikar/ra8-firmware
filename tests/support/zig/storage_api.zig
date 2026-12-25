@@ -104,7 +104,7 @@ pub const k_ra8_mstp_sdhi1 = common.k_ra8_mstp_sdhi1;
 pub const k_ra8_mstp_usbfs = common.k_ra8_mstp_usbfs;
 pub const k_ra8_mstp_usbhs = common.k_ra8_mstp_usbhs;
 
-// Exact C ABI from libs/fw_core/inc/ra8_log.h (per-byte sink: (void* ctx, uint8_t byte)).
+// Exact C ABI from libs/core/fw_core/inc/ra8_log.h (per-byte sink: (void* ctx, uint8_t byte)).
 pub const ra8_log_byte_sink_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;
 

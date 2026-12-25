@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: KINT (IRQ pin) input demo bring-up.
-//! Mirrors examples/ek_ra8d2/hw_validated/hil/kint_demo/src/main.c bring-up flow.
+//! Mirrors examples/ek_ra8d2/kint_demo/src/main.c bring-up flow.
 
 const std = @import("std");
 const c = @import("mocks_part1_api");

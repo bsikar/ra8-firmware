@@ -84,7 +84,7 @@ Firmware images built through the root `build.zig` graph are declared as
 
 - `.name`: matches the directory basename (`<pair>_c` or `<pair>_rust`).
 - `.dir`: repository-relative path to the client directory.
-- `.board`: `"libs/ra8_board_ek_ra8d2"`, paired with its linker script.
+- `.board`: `"libs/boards/ra8_board_ek_ra8d2"`, paired with its linker script.
 - `.libraries` and `.zig_libraries`: declare the target Zig library and any
   compiled C dependencies; include-only companion headers (or shared vector
   headers) belong in `.local.include_dirs` unless

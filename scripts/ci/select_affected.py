@@ -46,10 +46,10 @@ FULL_EXACT_PATHS: frozenset[str] = frozenset(
 )
 FULL_PREFIXES: tuple[str, ...] = (
     ".github/workflows/",
-    "libs/fw_arch_armv8m/",
+    "libs/core/fw_arch_armv8m/",
     "config/",
     "just/",
-    "libs/ra8_posix/",
+    "libs/core/ra8_posix/",
     "scripts/builders/",
     "scripts/ci/",
     "scripts/emu/",
@@ -107,11 +107,12 @@ def _is_full_path(path: str) -> bool:
 def _find_owning_module(path: str, modules: set[str]) -> str | None:
     """Return the module directory containing ``path``, if any."""
     parts = Path(path).parts
+    if len(parts) >= _SHARED_LIBS_PART_LEN and parts[0] == "libs":
+        cand = f"libs/{parts[1]}/{parts[2]}"
+        if cand in modules:
+            return cand
     if len(parts) >= _LIBS_PART_LEN and parts[0] == "libs":
         cand = f"libs/{parts[1]}"
-        return cand if cand in modules else None
-    if len(parts) >= _SHARED_LIBS_PART_LEN and parts[0] == "apps" and parts[1] == "shared_libs":
-        cand = f"apps/shared_libs/{parts[2]}"
         return cand if cand in modules else None
     return None
 
@@ -126,10 +127,10 @@ def _find_owning_example(path: str, examples_by_dir: dict[str, ExampleSpec]) -> 
 
 def _map_third_party_shared_lib(path: str, modules: set[str]) -> set[str] | None:
     """Map edits under pure-Zig codec/archive libraries to owning modules."""
-    if path.startswith("apps/shared_libs/fw_deflate/"):
+    if path.startswith("libs/codecs/fw_deflate/"):
         mod = resolve_module_name("fw_epub", modules)
         return {mod} if mod else set()
-    if path.startswith(("libs/fw_imgdec/", "libs/fw_ttf/")):
+    if path.startswith(("libs/codecs/fw_imgdec/", "libs/codecs/fw_ttf/")):
         names = ("fw_reflow", "fw_rabook_compile")
         return {m for n in names if (m := resolve_module_name(n, modules))}
     return None
@@ -287,7 +288,7 @@ def _build_eil_board_plans(
         board_affected = affected_by_board[board_dash]
         board_touched = (
             bool(board_affected)
-            or f"libs/ra8_board_{board_snake}" in affected_modules
+            or f"libs/boards/ra8_board_{board_snake}" in affected_modules
             or any(
                 Path(p).as_posix().lstrip("./").startswith(f"examples/{board_snake}/")
                 for p in non_skip

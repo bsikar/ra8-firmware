@@ -25,44 +25,44 @@ Separation is enforced at compile time and in emulation:
 
 | Platform | Compute Engine | Approved Responsibilities | Out of Scope |
 | --- | --- | --- | --- |
-| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`apps/board/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
-| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
-| **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
+| **EK-RA8D2** (`R7KA8D2KFLCAC`) | Cortex-M85 + Helium/MVE (no NPU) | Pixel format conversion and DRW staging (`libs/hal/ra8_hal/src/internal/drw_mve.zig`), DSP helpers, `fw_rtos` MVE `Q0-Q7` / `VPR` context preservation (`examples/rtos_modules/mod_helium_m85`), reader UI and rendering | Shipping on-device neural inference workloads, NPU drivers, TFLite-Micro Ethos-U runtime |
+| **RA8P1** (`R7KA8P1KFLCAC`) | Cortex-M85 + Helium/MVE | OCR image preprocessing (crop, rotation, Q16.16 bilinear resize, affine int8 quantization in `libs/core/fw_translate`), requantization and scalar-shift scaling (`vqrshl`), int8 dot-product reductions and post-processing (`vmladav`), CPU fallback kernels (`marian_ops.zig`) | Executing full CNN/RNN layers on CPU when Ethos-U55 supports them |
+| **RA8P1** (`R7KA8P1KFLCAC`) | Arm Ethos-U55-256 NPU (`0x40140000`) | Offline-compiled Vela command-stream execution (`Conv2D`, `DepthwiseConv2D`, `FullyConnected`, pooling, elementwise ops) via `.npub` containers (`libs/hal/ra8_hal/src/internal/npu_loader.zig`, `internal/npu.zig`, and `libs/core/fw_npu/`) | Dynamic graph compilation on target, unquantized FP32 inference |
 
 ## 3. Existing In-Tree Components
 
 ### 3.1 Cortex-M85 Helium/MVE (Shared Across RA8D2 and RA8P1)
 
-- **Graphics pixel conversion (`libs/ra8_hal/src/drw_mve.zig`,
-  `libs/ra8_hal/src/internal/drw_mve.zig`):** Predicated MVE gather-and-pack loops
+- **Graphics pixel conversion (`libs/hal/ra8_hal/src/drw_mve.zig`,
+  `libs/hal/ra8_hal/src/internal/drw_mve.zig`):** Predicated MVE gather-and-pack loops
   (`vctp16q`, `vshrq_n_u16`, `vshlq_n_u16`, `vstrhq_p_u16`) converting
   `gray8`, `rgb888`, and `rgba8888` bands to RGB565 for DRW blitting, with a
   bit-identical scalar fallback on host builds.
-- **RTOS Helium context integrity (`apps/board/rtos_modules/mod_helium_m85`):**
+- **RTOS Helium context integrity (`examples/rtos_modules/mod_helium_m85`):**
   Proves that preemptive `fw_rtos` module switches on Cortex-M85 preserve both
   kernel and module `Q0-Q7` (`S0-S31`) vector lanes and `VPR.P0` predication
   state across exception return.
-- **Translation preprocessing and int8 vector ops (`libs/fw_translate`):**
+- **Translation preprocessing and int8 vector ops (`libs/core/fw_translate`):**
   Freestanding Zig OCR preprocessing (`ocr_preprocess.zig`) and quantized int8
   dot-product / linear projection kernels (`marian_ops.zig`) targeting M85 MVE
   with bit-exact scalar parity on host.
 
 ### 3.2 RA8P1 Ethos-U55 Inference Pipeline (`RA8_HAS_NPU`)
 
-- **Register window (`libs/ra8_hal/src/regs/npu.zig`):** Ethos-U55 APB interface
+- **Register window (`libs/hal/ra8_hal/src/regs/npu.zig`):** Ethos-U55 APB interface
   at `0x40140000` (4 KiB), module-stop `MSTPCRA` bit 16, clock domain `NPUCLK`
   (`SCKDIVCR2[11:8]`), and interrupt event `ELC_EVENT_NPU_IRQ = 0x067`.
-- **Command/queue driver (`libs/ra8_hal/src/npu.zig`,
-  `libs/ra8_hal/src/internal/npu.zig`):** Soft-reset (`NPU_RESET`), identity/status
+- **Command/queue driver (`libs/hal/ra8_hal/src/npu.zig`,
+  `libs/hal/ra8_hal/src/internal/npu.zig`):** Soft-reset (`NPU_RESET`), identity/status
   probing (`NPU_ID`, `NPU_STATUS`, `NPU_PROT`, `QREAD`), queue and AXI region
   programming (`QBASE`, `QSIZE`, `BASEP0..7`), job launch (`NPU_CMD`), and both
   bounded-poll and IRQ-driven completion (`ra8_npu_wait`, `ra8_npu_wait_irq`).
-- **Model container and offline compiler (`libs/ra8_hal/src/internal/npu_loader.zig`,
-  `libs/fw_npu/`, `tools/vela/`):** Offline Vela
+- **Model container and offline compiler (`libs/hal/ra8_hal/src/internal/npu_loader.zig`,
+  `libs/core/fw_npu/`, `tools/vela/`):** Offline Vela
   (`ethos-u-vela==5.1.0`, see `docs/third_party/vela.md`) compiles quantized `.tflite`
   models into `.npub` containers with FNV-1a integrity verification and static
   16-byte-aligned SRAM arena planning.
-- **Ethos-U kernel adapter (`libs/ra8_hal/src/ethosu.zig`, `libs/ra8_hal/src/internal/ethosu.zig`):** Wires
+- **Ethos-U kernel adapter (`libs/hal/ra8_hal/src/ethosu.zig`, `libs/hal/ra8_hal/src/internal/ethosu.zig`):** Wires
   `tflite::Register_ETHOSU()` onto `ra8_npu` for models requiring mixed
   NPU/CPU graphs (`examples/ra8p1_foundation/npu_infer`).
 
@@ -121,7 +121,7 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
    and power/thermal budgets require on-board measurement.
 4. **Physical `ELC_EVENT_NPU_IRQ` latency and board pinout:** End-to-end NVIC
    routing latency for event `0x067` and final RA8P1 board pin assignments in
-   `libs/ra8_board_ra8p1`.
+   `libs/boards/ra8_board_ra8p1`.
 
 ## 5. Related Documentation
 
@@ -130,5 +130,5 @@ require physical RA8P1 hardware bring-up before claiming production readiness:
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) -- layered firmware architecture
   and freestanding runtime rules
 - [`docs/third_party/vela.md`](third_party/vela.md) -- offline Ethos-U Vela compiler qualification record
-  (on-target runtime is first-party Zig under `libs/fw_npu/`)
+  (on-target runtime is first-party Zig under `libs/core/fw_npu/`)
 - [`docs/formats/NPU1.md`](formats/NPU1.md) -- `.npub` model container format

@@ -16,30 +16,30 @@ pub const apps = [_]CrossApp{
         // throughout, so no CMakeLists. Appended last so the positional
         // picks stay put.
         .name = "mod_manager_m85",
-        .dir = "apps/board/rtos_modules/mod_manager_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_manager_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "mod_hello_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         // The negative case on CPU0: the M85's Module Manager starts
         // mod_fault_m33, whose store outside its MPU regions must kill only
         // the module (RA8FW-805).
         .name = "mod_fault_m85",
-        .dir = "apps/board/rtos_modules/mod_fault_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_fault_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "mod_fault_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         // Helium state across a kernel/module switch on CPU0 (RA8FW-821,
@@ -47,15 +47,15 @@ pub const apps = [_]CrossApp{
         // while mod_helium_m85, built for the M85 with MVE, spins checking
         // its own.
         .name = "mod_helium_m85",
-        .dir = "apps/board/rtos_modules/mod_helium_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_helium_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "mod_helium_m85",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
     },
     .{
         // The SD hello-world PoC (RA8FW-829 and RA8FW-830, under
@@ -64,9 +64,9 @@ pub const apps = [_]CrossApp{
         // fw_fs, verifies their signatures and memory-loads them through
         // the Module Manager, so no module is packed in.
         .name = "mod_sd_hello_m85",
-        .dir = "apps/board/rtos_modules/mod_sd_hello_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_sd_hello_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"fw_fs"},
         .zig_libraries = &.{},
         .uses = &.{},
@@ -80,16 +80,16 @@ pub const apps = [_]CrossApp{
             // The pinned key lives in its own Secure-flash section
             // (RA8FW-291): admission reads it secure-side.
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
-            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
         },
         .fwapp_modules = &.{ "mod_hello_m33", "mod_fault_m33" },
         .stack_bytes = 8192,
     },
     .{
         .name = "mod_sd_tour_m85",
-        .dir = "apps/board/rtos_modules/mod_sd_tour_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_sd_tour_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{"fw_fs"},
         .zig_libraries = &.{},
         .uses = &.{},
@@ -98,7 +98,7 @@ pub const apps = [_]CrossApp{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .stack_bytes = 8192,
@@ -112,16 +112,16 @@ pub const apps = [_]CrossApp{
         // RA8FW-849). Once the CPU1 module faults, CPU1's resident refuses
         // calls itself through fw_rpc (RA8FW-842).
         .name = "mod_dual_mailbox",
-        .dir = "apps/board/rtos_modules/mod_dual_mailbox",
+        .dir = "examples/rtos_modules/mod_dual_mailbox",
         .cpu1_image = true,
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .txm_module = "mod_dual_client_m33",
-        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" }},
+        .zig_main_imports = &.{.{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" }},
         .cpu1 = .{
             .entry_source = "src/cpu1_main.zig",
             .shared_sources = &.{},
@@ -142,8 +142,8 @@ pub const apps = [_]CrossApp{
         // Appended last so the positional picks stay put.
         .name = "mod_manager_ra8p1",
         .dir = "examples/ra8p1_foundation/mod_manager_ra8p1",
-        .board = "libs/ra8_board_ra8p1",
-        .linker_script = "libs/ra8_board_ra8p1/ld/linker_script.ld",
+        .board = "libs/boards/ra8_board_ra8p1",
+        .linker_script = "libs/boards/ra8_board_ra8p1/ld/linker_script.ld",
         .libraries = &.{},
         .zig_libraries = &.{},
         .uses = &.{},
@@ -152,7 +152,7 @@ pub const apps = [_]CrossApp{
             // Both the gate and the API: one root, so appimg.zig stays in
             // a single module graph.
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_translate_m33",
@@ -163,16 +163,16 @@ pub const apps = [_]CrossApp{
         // `mod_touch_led_m33.fwapp` in `.txm_module` MRAM, admits it under
         // display|led, reads GT911 touch via `ra8_io_bus`, and drives LED1.
         .name = "mod_touch_led_m85",
-        .dir = "apps/board/rtos_modules/mod_touch_led_m85",
-        .board = "libs/ra8_board_ek_ra8d2",
-        .linker_script = "libs/ra8_board_ek_ra8d2/ld/linker_script.ld",
+        .dir = "examples/rtos_modules/mod_touch_led_m85",
+        .board = "libs/boards/ra8_board_ek_ra8d2",
+        .linker_script = "libs/boards/ra8_board_ek_ra8d2/ld/linker_script.ld",
         .libraries = &.{ "ra8_board_ek_ra8d2", "ra8_io_bus" },
         .zig_libraries = &.{},
         .uses = &.{},
         .zig_main = "src/main.zig",
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
-            .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "fw_rtos", .path = "libs/os/fw_rtos/src/root.zig" },
             .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_touch_led_m33",

@@ -375,7 +375,7 @@ class ExtendedHilModeConfigTests(unittest.TestCase):
         self.root = Path(self._tmp.name)
         _write_app(
             self.root,
-            "examples/ek_ra8d2/hw_validated/hil/blink",
+            "examples/ek_ra8d2/blink",
             "HIL_MODE=jlink_memprobe\nHIL_PROBE_SYMBOL=g_blink_tick\n",
         )
         _write_app(

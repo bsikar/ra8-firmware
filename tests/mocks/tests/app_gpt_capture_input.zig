@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test for examples/ek_ra8d2/hw_validated/hil/gpt_capture_input/src/main.c.
+//! Integration test for examples/ek_ra8d2/gpt_capture_input/src/main.c.
 //! Replays the falling-edge detector and the GPT init / read pair
 //! the demo uses to approximate input capture.
 

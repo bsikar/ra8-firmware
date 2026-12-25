@@ -86,7 +86,7 @@ pub const ra8_mstp_disable = common.ra8_mstp_disable;
 pub const ra8_mstp_get_refcount = common.ra8_mstp_get_refcount;
 pub const ra8_mstp_is_stopped = common.ra8_mstp_is_stopped;
 
-// ---- Logging (`libs/fw_core/inc/ra8_log.h` + `log_abi.zig`) ----------------
+// ---- Logging (`libs/core/fw_core/inc/ra8_log.h` + `log_abi.zig`) ----------------
 // Note: `ra8_log_byte_sink_fn_t` is per-byte `(void* ctx, uint8_t byte)`.
 pub const ra8_log_byte_sink_fn_t = ?*const fn (?*anyopaque, u8) callconv(.c) void;
 pub extern fn ra8_log_set_byte_sink(sink: ra8_log_byte_sink_fn_t, ctx: ?*anyopaque) callconv(.c) void;

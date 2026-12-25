@@ -31,17 +31,17 @@ class DepGraphAdversarialTests(unittest.TestCase):
         """Windows CRLF line endings in app.zon, build.zig.zon, and smoke.sh parse cleanly."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "libs" / "fw_core" / "src").mkdir(parents=True)
-            (root / "libs" / "fw_core" / "build.zig").write_text("// build\r\n", encoding="utf-8")
-            (root / "libs" / "fw_gfx" / "src").mkdir(parents=True)
+            (root / "libs" / "core" / "fw_core" / "src").mkdir(parents=True)
+            (root / "libs" / "core" / "fw_core" / "build.zig").write_text("// build\r\n", encoding="utf-8")
+            (root / "libs" / "os" / "fw_gfx" / "src").mkdir(parents=True)
             zon_crlf = (
                 ".{\r\n"
                 "  .dependencies = .{\r\n"
-                '    .fw_core = .{ .path = "../fw_core" },\r\n'
+                '    .fw_core = .{ .path = "../../core/fw_core" },\r\n'
                 "  },\r\n"
                 "}\r\n"
             )
-            (root / "libs" / "fw_gfx" / "build.zig.zon").write_text(zon_crlf, encoding="utf-8")
+            (root / "libs" / "os" / "fw_gfx" / "build.zig.zon").write_text(zon_crlf, encoding="utf-8")
             ex_dir = root / "examples" / "ek_ra8d2" / "hw_validated" / "hil" / "demo"
             (ex_dir / "src").mkdir(parents=True)
             (ex_dir / "app.zon").write_text(
@@ -55,15 +55,15 @@ class DepGraphAdversarialTests(unittest.TestCase):
             )
 
             graph = dep_graph.build_repo_graph(root)
-            _expect("libs/fw_core" in graph.modules, "fw_core missing")
-            _expect("libs/fw_gfx" in graph.modules, "fw_gfx missing")
+            _expect("libs/core/fw_core" in graph.modules, "fw_core missing")
+            _expect("libs/os/fw_gfx" in graph.modules, "fw_gfx missing")
             _expect(
-                "libs/fw_gfx" in graph.module_rdeps.get("libs/fw_core", set()),
+                "libs/os/fw_gfx" in graph.module_rdeps.get("libs/core/fw_core", set()),
                 "fw_gfx -> fw_core rdep missing",
             )
             _expect("demo" in graph.examples_by_name, "demo example missing")
             _expect(
-                "libs/fw_gfx" in graph.examples_by_name["demo"].libs,
+                "libs/os/fw_gfx" in graph.examples_by_name["demo"].libs,
                 "demo -> fw_gfx dep missing",
             )
             _expect(
@@ -81,7 +81,7 @@ class DepGraphAdversarialTests(unittest.TestCase):
             outside_zig.write_text('const x = @import("fw_core");\n', encoding="utf-8")
 
             root = outer_dir / "repo"
-            (root / "libs" / "fw_core").mkdir(parents=True)
+            (root / "libs" / "core" / "fw_core").mkdir(parents=True)
             (root / "libs" / "fw_demo" / "src").mkdir(parents=True)
             (root / "libs" / "fw_demo" / "build.zig.zon").write_text(
                 '.{ .dependencies = .{ .ext = .{ .path = "../../../external/fw_core" } } }\n',
@@ -99,7 +99,7 @@ class DepGraphAdversarialTests(unittest.TestCase):
             _expect("libs/escaped_lib" not in graph.modules, "escaped_lib symlink was included")
             _expect("escape" not in graph.test_targets, "escape symlink was included")
             _expect(
-                "libs/fw_demo" not in graph.module_rdeps.get("libs/fw_core", set()),
+                "libs/fw_demo" not in graph.module_rdeps.get("libs/core/fw_core", set()),
                 "external path aliased in-repo fw_core",
             )
 
@@ -107,7 +107,7 @@ class DepGraphAdversarialTests(unittest.TestCase):
         """Mutually recursive relative @import cycles terminate cleanly."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "libs" / "fw_core").mkdir(parents=True)
+            (root / "libs" / "core" / "fw_core").mkdir(parents=True)
             (root / "tests").mkdir(parents=True)
             (root / "tests" / "a.zig").write_text(
                 'const b = @import("b_helper.zig");\nconst c = @import("fw_core");\n',
@@ -120,14 +120,14 @@ class DepGraphAdversarialTests(unittest.TestCase):
             graph = dep_graph.build_repo_graph(root)
             _expect("a" in graph.test_targets, "a missing")
             _expect(
-                "libs/fw_core" in graph.test_targets["a"].modules,
+                "libs/core/fw_core" in graph.test_targets["a"].modules,
                 "a -> fw_core dep missing",
             )
 
     def test_live_repo_graph_non_empty(self) -> None:
         """Live repository dependency graph builds cleanly with modules and tests."""
         graph = dep_graph.build_repo_graph(REPO_ROOT)
-        _expect("libs/fw_core" in graph.modules, "live fw_core missing")
+        _expect("libs/core/fw_core" in graph.modules, "live fw_core missing")
         _expect(len(graph.examples_by_name) > MIN_LIVE_EXAMPLES, "too few live examples")
         _expect(len(graph.test_targets) > MIN_LIVE_TESTS, "too few live test targets")
 

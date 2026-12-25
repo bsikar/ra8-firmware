@@ -113,7 +113,7 @@ pub const HeaderPatch = struct {
 };
 
 /// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
-/// `libs/fw_rtos/src/runtime.zig` (`RA8FW-1621`). Replaces both legacy
+/// `libs/os/fw_rtos/src/runtime.zig` (`RA8FW-1621`). Replaces both legacy
 /// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
 pub const fw_rtos = Middleware{
     .name = "fw_rtos",
@@ -121,7 +121,7 @@ pub const fw_rtos = Middleware{
     .project_sources = &.{},
     .zig_sources = &.{
         .{
-            .path = "libs/fw_rtos/src/runtime.zig",
+            .path = "libs/os/fw_rtos/src/runtime.zig",
             .cpu = &std.Target.arm.cpu.cortex_m85,
         },
     },
@@ -136,7 +136,7 @@ pub const fw_rtos = Middleware{
     },
 };
 
-/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/ra8_usb_core`).
+/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/drivers/ra8_usb_core`).
 pub const usbx = Middleware{
     .name = "usbx",
     .replaced_basenames = &.{},
@@ -149,8 +149,8 @@ pub const usbx = Middleware{
     .requires = &.{"fw_rtos"},
     .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" }},
     .app_sources = &.{
-        "libs/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
-        "libs/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
+        "libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
+        "libs/drivers/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
     },
     .app_include_dirs = &.{},
 };
@@ -183,13 +183,13 @@ pub const levelx = Middleware{
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
     .zig_sources = &.{.{
-        .path = "libs/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
+        .path = "libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     }},
     .app_include_dirs = &.{},
 };
 
-/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/ra8_tcpip`).
+/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/net/ra8_tcpip`).
 pub const netxduo = Middleware{
     .name = "netxduo",
     .replaced_basenames = &.{},
@@ -202,7 +202,7 @@ pub const netxduo = Middleware{
     .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_runtime" }},
-    .app_sources = &.{"libs/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
+    .app_sources = &.{"libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
     .app_include_dirs = &.{},
 };
 

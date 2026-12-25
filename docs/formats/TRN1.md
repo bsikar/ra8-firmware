@@ -1,9 +1,9 @@
 # TRN1 -- Per-Chapter Translation Sidecar Container
 
 **Magic:** `TRN1` (`0x314E5254`) &nbsp;|&nbsp;
-**Library:** `libs/fw_translate` &nbsp;|&nbsp;
+**Library:** `libs/core/fw_translate` &nbsp;|&nbsp;
 **Extension:** `.trn1` &nbsp;|&nbsp;
-**Producer / Reader:** `libs/fw_translate`
+**Producer / Reader:** `libs/core/fw_translate`
 
 ---
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host unit tests for `libs/ra8_hal/src/boot/vector_table.zig`: verifies
+//! Host unit tests for `libs/hal/ra8_hal/src/boot/vector_table.zig`: verifies
 //! ARMv8-M vector table slot count, `.vectors` assembly emission, IRQ handler
 //! naming, fault-trampoline exception dispatch, and startup binder types.
 

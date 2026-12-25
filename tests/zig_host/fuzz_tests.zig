@@ -30,8 +30,6 @@ const FuzzKind = enum {
     fw_webp_core_native,
     fw_imgdec_codec_native,
     fw_ttf_native,
-    fw_reflow_native,
-    fw_epub_native,
     ra8_wear_level_native,
     fw_fs_native,
     ra8_c6proto_native,
@@ -70,8 +68,6 @@ pub const fuzz_specs = [_]FuzzTestSpec{
     .{ .name = "fuzz_fw_webp_core", .root_source = "fuzz/tests/fuzz_fw_webp_core.zig", .kind = .fw_webp_core_native },
     .{ .name = "fuzz_fw_imgdec_codec", .root_source = "fuzz/tests/fuzz_fw_imgdec_codec.zig", .kind = .fw_imgdec_codec_native },
     .{ .name = "fuzz_fw_ttf", .root_source = "fuzz/tests/fuzz_fw_ttf.zig", .kind = .fw_ttf_native },
-    .{ .name = "fuzz_fw_reflow", .root_source = "fuzz/tests/fuzz_fw_reflow.zig", .kind = .fw_reflow_native },
-    .{ .name = "fuzz_fw_epub", .root_source = "fuzz/tests/fuzz_fw_epub.zig", .kind = .fw_epub_native },
     .{ .name = "fuzz_ra8_wear_level", .root_source = "fuzz/tests/fuzz_ra8_wear_level.zig", .kind = .ra8_wear_level_native },
     .{ .name = "fuzz_fw_fs", .root_source = "fuzz/tests/fuzz_fw_fs.zig", .kind = .fw_fs_native },
     .{ .name = "fuzz_ra8_c6proto", .root_source = "fuzz/tests/fuzz_ra8_c6proto.zig", .kind = .ra8_c6proto_native },
@@ -180,14 +176,6 @@ fn attachNativeImports(
         .fw_ttf_native => blk: {
             test_mod.addImport("fw_ttf", workspace.dependency(b, "fw_ttf", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("fw_ttf"));
             break :blk false;
-        },
-        .fw_reflow_native => blk: {
-            test_mod.addImport("fw_reflow", ctx.bundle.zig_archives.reflow_mod);
-            break :blk true;
-        },
-        .fw_epub_native => blk: {
-            test_mod.addImport("fw_epub", ctx.bundle.zig_archives.epub_mod);
-            break :blk true;
         },
         .ra8_wear_level_native => blk: {
             test_mod.addImport("ra8_wear_level", workspace.dependency(b, "ra8_wear_level", .{ .target = ctx.target, .optimize = ctx.zig_optimize }).module("ra8_wear_level"));

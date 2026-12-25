@@ -37,7 +37,7 @@ pub const Probe = struct {
 const probe_dir = "zig_build/rtos_module_probes/";
 /// mod_rpc_cpu1's module (RA8FW-544): an fw_rpc client over RTOS queues,
 /// whose vtables are words of data holding addresses.
-const rpc_source = "apps/board/rtos_modules/mod_rpc_cpu1/src/module_start.zig";
+const rpc_source = "examples/rtos_modules/mod_rpc_cpu1/src/module_start.zig";
 
 pub const probes = [_]Probe{
     .{

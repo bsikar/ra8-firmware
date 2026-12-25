@@ -50,8 +50,8 @@ const full_exact_paths = [_][]const u8{
 };
 
 const full_prefixes = [_][]const u8{
-    "libs/fw_arch_armv8m/",
-    "libs/ra8_posix/",
+    "libs/core/fw_arch_armv8m/",
+    "libs/core/ra8_posix/",
     "tests/fixtures/",
     "tests/mocks/",
     "tests/support/",
@@ -59,9 +59,9 @@ const full_prefixes = [_][]const u8{
     "tests/zig_host/",
     "tools/zig_build/",
     "zig_build/",
-    "libs/fw_core/",
-    "libs/ra8_hal/",
-    "libs/if/",
+    "libs/core/fw_core/",
+    "libs/hal/ra8_hal/",
+    "libs/core/if/",
 };
 
 const skip_exact_paths = [_][]const u8{
@@ -303,7 +303,7 @@ pub fn buildRepoGraph(
     var source_to_tests = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
     var module_to_tests = std.StringHashMap(std.ArrayList([]const u8)).init(arena);
 
-    const parents = [_][]const u8{ "libs", "apps/shared_libs" };
+    const parents = [_][]const u8{ "libs/core", "libs/os", "libs/drivers", "libs/boards", "libs/hal", "libs/codecs", "libs/net", "libs/security", "libs" };
     for (parents) |parent| {
         var pdir = repo_root.openDir(io, parent, .{ .iterate = true }) catch continue;
         defer pdir.close(io);
@@ -311,6 +311,11 @@ pub fn buildRepoGraph(
         while (try it.next(io)) |entry| {
             if (entry.kind != .directory) continue;
             if (std.mem.eql(u8, entry.name, "third_party")) continue;
+            if (std.mem.eql(u8, parent, "libs") and (std.mem.eql(u8, entry.name, "core") or
+                std.mem.eql(u8, entry.name, "os") or std.mem.eql(u8, entry.name, "drivers") or
+                std.mem.eql(u8, entry.name, "boards") or std.mem.eql(u8, entry.name, "hal") or
+                std.mem.eql(u8, entry.name, "codecs") or std.mem.eql(u8, entry.name, "net") or
+                std.mem.eql(u8, entry.name, "security"))) continue;
             const mod_rel = try std.fmt.allocPrint(arena, "{s}/{s}", .{ parent, entry.name });
             try mods_list.append(arena, mod_rel);
         }
@@ -486,12 +491,12 @@ fn computeClosure(
     return out.toOwnedSlice(allocator);
 }
 
-fn mapThirdPartyPath(path: []const u8, modules: []const []const u8) ?[]const u8 {
-    if (std.mem.startsWith(u8, path, "apps/shared_libs/fw_deflate/")) {
-        return findOwningModule("apps/shared_libs/fw_epub", modules);
+fn mapThirdPartyPath(path: []const u8, _: []const []const u8) ?[]const u8 {
+    if (std.mem.startsWith(u8, path, "libs/codecs/fw_deflate/")) {
+        return null;
     }
-    if (std.mem.startsWith(u8, path, "libs/fw_imgdec/") or std.mem.startsWith(u8, path, "libs/fw_ttf/")) {
-        return findOwningModule("apps/shared_libs/fw_reflow", modules);
+    if (std.mem.startsWith(u8, path, "libs/codecs/fw_imgdec/") or std.mem.startsWith(u8, path, "libs/codecs/fw_ttf/")) {
+        return null;
     }
     return null;
 }
@@ -693,7 +698,7 @@ test "scoped plan tracks pure-Zig modules, @import edges, and fails open when un
     try std.testing.expectEqual(@as(usize, 2), plan.affected_modules.len);
     try std.testing.expect(plan.selected_tests.len >= 3);
 
-    const arch_plan = try planAffected(a, &graph, &.{"libs/fw_arch_armv8m/src/scb.zig"});
+    const arch_plan = try planAffected(a, &graph, &.{"libs/core/fw_arch_armv8m/src/scb.zig"});
     try std.testing.expectEqual(Mode.full, arch_plan.mode);
     try std.testing.expect(arch_plan.run_host_tests);
 

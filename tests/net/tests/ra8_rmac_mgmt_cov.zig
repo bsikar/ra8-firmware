@@ -203,7 +203,7 @@ test "rmac_phy_link_status propagates an MDIO read error" {
 }
 
 // MC/DC:
-// For `libs/ra8_hal/src/internal/rmac_phy.zig@linkStatus`, ready BMSR supplies
+// For `libs/hal/ra8_hal/src/internal/rmac_phy.zig@linkStatus`, ready BMSR supplies
 // C1=T,C2=T for `link_up && an_done`.
 test "rmac_phy_link_status decodes scripted BMSR and ANLPAR" {
     prep();

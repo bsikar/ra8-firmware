@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Brighton Sikarskie
 
 //! Integration test: single-region MPU RO partition demo.
-//! Mirrors examples/ek_ra8d2/hil_needs_revalidation/mpu_partition_simple/src/main.c.
+//! Mirrors examples/ek_ra8d2/mpu_partition_simple/src/main.c.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

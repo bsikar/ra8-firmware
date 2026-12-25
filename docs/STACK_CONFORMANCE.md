@@ -38,7 +38,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.2 TLS 1.3 & PSA Cryptography (`RA8FW-1718..1726`)
 
-- **Paths:** `libs/fw_tls/`, `libs/fw_crypto/`
+- **Paths:** `libs/security/fw_tls/`, `libs/security/fw_crypto/`
 - **Standards & RFCs:** RFC 8446 (TLS 1.3), RFC 5280 (X.509v3 PKIX), RFC 7301 (ALPN), RFC 7748 (X25519), RFC 8032 (Ed25519), RFC 8439 (ChaCha20-Poly1305), NIST SP 800-38D (AES-GCM), FIPS 180-4 (SHA-256/384).
 - **Hardening deliverables:**
   - Wycheproof-style edge-case vector suite for AES-GCM, ChaCha20-Poly1305, X25519, P-256, Ed25519, and SHA-256/384 (`RA8FW-1719`).
@@ -54,7 +54,7 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 <img src="diagrams/networking.svg" alt="Networking coupling map: fw_tls, ra8_tcpip, fw_wifi, fw_c6link, and ra8_c6proto boundaries" width="100%">
 
-- **Paths:** `libs/ra8_tcpip/`
+- **Paths:** `libs/net/ra8_tcpip/`
 - **Standards & RFCs:**
   - Transport: RFC 793 / RFC 9293 (TCP), RFC 5681 / RFC 6582 / RFC 9438 (NewReno/CUBIC congestion control), RFC 2018 (SACK), RFC 7323 (Window Scaling & PAWS timestamps) (`RA8FW-1728`).
   - IPv6: RFC 8200 (IPv6), RFC 4443 (ICMPv6), RFC 4861 (NDP), RFC 4862 (SLAAC), RFC 3596 (DNS AAAA) (`RA8FW-1730`).
@@ -65,19 +65,19 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.4 USB Core, PAL & Device/Host Classes (`RA8FW-1736..1742`)
 
-- **Paths:** `libs/ra8_usb_core/`, `libs/ra8_usb_pal/`
+- **Paths:** `libs/drivers/ra8_usb_core/`, `libs/drivers/ra8_usb_pal/`
 - **Standards:** USB 2.0 Specification (Chapter 9), USB CDC-ACM 1.2, USB MSC BOT/SCSI, USB DFU 1.1, USB HID 1.11, USB Audio Class 2.0 (Audio20), USB/IP v1.1.1.
 - **Hardening deliverables:**
-  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`libs/ra8_usb_core/tests/ch9_conformance.zig`, `RA8FW-1737`).
-  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `libs/ra8_usb_core/tests/composite_cdc_msc_dfu.zig`, `RA8FW-1738`).
-  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `libs/ra8_usb_core/tests/device_uac2.zig`, `RA8FW-1739`).
-  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`libs/ra8_usb_core/tests/hid_classes.zig`, `RA8FW-1740`).
-  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`libs/ra8_usb_core/tests/host_hub_stress.zig`, `RA8FW-1741`).
-  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `libs/ra8_usb_core/tests/eil_throughput.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
+  - USB-IF Chapter 9 state-machine conformance: `DeviceQualifierDesc`, alt-setting endpoint reconfiguration, EP0/endpoint HALT STALL recovery, suspend/remote-wakeup signaling (`libs/drivers/ra8_usb_core/tests/ch9_conformance.zig`, `RA8FW-1737`).
+  - Composite device descriptor builder & collision validator with CDC-ACM + MSC-BOT + DFU 1.1 concurrent routing (`src/device/composite.zig`, `libs/drivers/ra8_usb_core/tests/composite_cdc_msc_dfu.zig`, `RA8FW-1738`).
+  - UAC 2.0 isochronous audio streaming with `ClockSourceDesc`, Feature Unit controls, and FS 10.14 / HS 16.16 async feedback (`src/device/uac2_audio.zig`, `libs/drivers/ra8_usb_core/tests/device_uac2.zig`, `RA8FW-1739`).
+  - HID device & host support for Keyboard, Media/Consumer-Control (`0x0C`), and Vendor HID (`0xFF00`) (`libs/drivers/ra8_usb_core/tests/hid_classes.zig`, `RA8FW-1740`).
+  - 2-tier cascaded Host Hub driver with suspend/resume, over-current fault recovery, and 200-cycle hot-plug/unplug stress covering >127 address wraparound (`libs/drivers/ra8_usb_core/tests/host_hub_stress.zig`, `RA8FW-1741`).
+  - Virtual-bus bulk/isoc throughput & USB/IP v1.1.1 EIL suite (`src/sim/usbip.zig`, `libs/drivers/ra8_usb_core/tests/eil_throughput.zig`, `RA8FW-1742`; live external `vhci_hcd` TCP attach depends on external emulator/host kernel).
 
 ### 2.5 BLE Host Stack (`RA8FW-1743..1749`)
 
-- **Paths:** `libs/ra8_ble_host/`
+- **Paths:** `libs/net/ra8_ble_host/`
 - **Standards:** Bluetooth Core Specification v5.x (HCI, L2CAP, SMP LESC, ATT, GATT, GAP Dual-Role & Privacy).
 - **Hardening deliverables:**
   - SMP LE Secure Connections (P-256 ECDH, Numeric Comparison / Passkey / Just Works) & persistent bonding store (`RA8FW-1744`).
@@ -89,41 +89,41 @@ All Milestone 3 firmware stacks adhere to the following repository gates:
 
 ### 2.6 RTOS Kernel, MPU Isolation, Dual-Core IPC & Latency Harness (`RA8FW-1750..1753, 1756`)
 
-- **Paths:** `libs/fw_rtos/`
+- **Paths:** `libs/os/fw_rtos/`
 - **Hardening deliverables:**
   - **Priority Inheritance & Deadlock/Starvation (`RA8FW-1751`):**
-    - Fixed transitive PI unwind across `blocked_on_mutex` chains on waiter timeout, thread termination, and dynamic `setPriority`, and added N-thread mutex wait-graph cycle detection (`wouldDeadlockMutex`) in `libs/fw_rtos/src/scheduler.zig`.
-    - Verified in `libs/fw_rtos/tests/pi_deadlock_stress.zig`: 6-level transitive PI chain boost & timeout unwind, waiter-termination unwind, 2-node AB-BA & 3-node deadlock cycle rejection, recursive mutex PI, equal-priority round-robin starvation freedom across 2,000 ticks, and a 10,000-op deterministic PRNG soak asserting global PI and acyclic-wait-graph invariants.
+    - Fixed transitive PI unwind across `blocked_on_mutex` chains on waiter timeout, thread termination, and dynamic `setPriority`, and added N-thread mutex wait-graph cycle detection (`wouldDeadlockMutex`) in `libs/os/fw_rtos/src/scheduler.zig`.
+    - Verified in `libs/os/fw_rtos/tests/pi_deadlock_stress.zig`: 6-level transitive PI chain boost & timeout unwind, waiter-termination unwind, 2-node AB-BA & 3-node deadlock cycle rejection, recursive mutex PI, equal-priority round-robin starvation freedom across 2,000 ticks, and a 10,000-op deterministic PRNG soak asserting global PI and acyclic-wait-graph invariants.
   - **MPU User-Module Fault Containment (`RA8FW-1752`):**
-    - Added freestanding PMSAv8 `RBAR`/`RLAR` access evaluator, `PSPLIM` stack-overflow checker, and module quarantine controller in `libs/fw_rtos/src/fault_contain.zig`.
-    - Verified in `libs/fw_rtos/tests/mpu_fault_torture.zig`: stack overflow/underflow quarantine with sibling & kernel survival, illegal SCB/MPU/Secure/shared-SRAM/ungranted-MMIO/peer-module/W^X/XN trapping, deadlock-free mutex auto-release on module crash, and a 10,000-iteration deterministic SVC syscall fuzzer.
+    - Added freestanding PMSAv8 `RBAR`/`RLAR` access evaluator, `PSPLIM` stack-overflow checker, and module quarantine controller in `libs/os/fw_rtos/src/fault_contain.zig`.
+    - Verified in `libs/os/fw_rtos/tests/mpu_fault_torture.zig`: stack overflow/underflow quarantine with sibling & kernel survival, illegal SCB/MPU/Secure/shared-SRAM/ungranted-MMIO/peer-module/W^X/XN trapping, deadlock-free mutex auto-release on module crash, and a 10,000-iteration deterministic SVC syscall fuzzer.
   - **Dual-Core CPU0 (M85) <-> CPU1 (M33) Lock-Free IPC (`RA8FW-1753`):**
-    - Added cache-line-aligned (`align(32)`), freestanding, acquire/release + `dmb ish` `SpscRing`, `IpcFrame` (CRC-32), and bidirectional `DualCoreChannel` with coalesced doorbells in `libs/fw_rtos/src/ipc_ring.zig`.
-    - Verified in `libs/fw_rtos/tests/ipc_ring_soak.zig`: 32-bit index wraparound (`0xFFFF_FFFF -> 0`), multi-threaded 100,000-frame full-duplex CPU0<->CPU1 linearizability stress, and a 20,000-step interrupt-storm soak with nested ISRs, spurious doorbells, ring saturation backpressure, and `fw_rtos` scheduler wakeups.
+    - Added cache-line-aligned (`align(32)`), freestanding, acquire/release + `dmb ish` `SpscRing`, `IpcFrame` (CRC-32), and bidirectional `DualCoreChannel` with coalesced doorbells in `libs/os/fw_rtos/src/ipc_ring.zig`.
+    - Verified in `libs/os/fw_rtos/tests/ipc_ring_soak.zig`: 32-bit index wraparound (`0xFFFF_FFFF -> 0`), multi-threaded 100,000-frame full-duplex CPU0<->CPU1 linearizability stress, and a 20,000-step interrupt-storm soak with nested ISRs, spurious doorbells, ring saturation backpressure, and `fw_rtos` scheduler wakeups.
   - **IRQ Latency & Context-Switch Characterization (`RA8FW-1756`):**
-    - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/fw_rtos/src/perf_harness.zig`.
+    - Added freestanding DWT `CYCCNT` (`0xE000_1004`) + host-clock characterization harness in `libs/os/fw_rtos/src/perf_harness.zig`.
     - Characterizes 7 paths (context switch, PMSAv8 MPU table compile, uncontended mutex, PI boost+unwind, ISR semaphore wakeup, SysTick O(1) wheel, SPSC IPC round-trip) with min/p50/p95/p99/max/mean + 8-bucket power-of-2 histograms matching `ra8-emulator` NVIC buckets.
     - Explicitly tags `hil_status = .ek_ra8d2_silicon_hil_pending` -- physical EK-RA8D2 silicon DWT `CYCCNT` capture is **Pending Physical Hardware**.
   - **ARMv8-M Cross-Compilation:** `zig build arm-check -j1` verified for both `cortex_m85` and `cortex_m33` (`thumb-freestanding-eabihf`).
 
 ### 2.7 Flash Power-Cut, Wear-Leveling & ENOSPC (`RA8FW-1754..1755`)
 
-- **Paths:** `libs/ra8_wear_level/`
+- **Paths:** `libs/drivers/ra8_wear_level/`
 - **Hardening deliverables:**
   - **10,000+ Deterministic Power-Cut Fault Injector (`RA8FW-1754`):**
-    - `libs/ra8_wear_level/tests/power_cut_10k.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
+    - `libs/drivers/ra8_wear_level/tests/power_cut_10k.zig` sweeps **10,900+ distinct flash write/erase cut points** (6,200+ NOR + 4,200+ NAND + 500+ crash-consistent superblock/COW FS transactions over `BlockBackend`) across `.cut_before`, `.torn_prefix` (varying byte fractions), and `.torn_erase` modes, verifying atomic pre/post state, zero sector resurrection, zero NAND out-of-order writes, zero factory-bad erases, and forward writability after cold remount.
   - **Wear-Leveling Uniformity, BBT Retirement & ENOSPC Recovery (`RA8FW-1755`):**
-    - `libs/ra8_wear_level/tests/wear_bbt_enospc.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
+    - `libs/drivers/ra8_wear_level/tests/wear_bbt_enospc.zig` verifies hot/cold asymmetric wear balancing (`CV < 0.15` NOR across 1,500 hot overwrites; `CV < 0.20` NAND across 600 rewrites), progressive factory + runtime bad-block retirement with persistent BBT across cold reboots, and 100%-full `Error.NoFreeSpace` / `Error.OutOfRange` handling with full capacity recovery after sector release + remount.
 
 ### 2.8 Adversarial Media & Book Resilience (`RA8FW-1757`)
 
-- **Paths:** `libs/fw_imgdec/`, `apps/shared_libs/fw_webp/`, `apps/shared_libs/fw_reflow/`
+- **Paths:** `libs/codecs/fw_imgdec/`, `libs/codecs/fw_webp/`, `apps/shared_libs/fw_reflow/`
 - **Hardening deliverables:**
-  - **`fw_imgdec` (`libs/fw_imgdec/tests/codec/adversarial_oom.zig`):**
+  - **`fw_imgdec` (`libs/codecs/fw_imgdec/tests/codec/adversarial_oom.zig`):**
     - Spec-valid RFC 1950/1951 DEFLATE zip bomb (>150x expansion from <1 KiB input) tested directly and embedded in PNG `IDAT`, verifying bounded memory and `DestinationTooSmall` rejection.
     - Huge-header dimension bombs across PNG (`0x7FFF_FFFF^2`), JPEG (`65535^2`), BMP (`0x7FFF_0000 x -0x7FFF_0000` + offset overflow), and GIF (`65535^2` + bad LZW code size).
     - Exhaustive tight-scratch OOM sweep (`0..32 KiB`) over PNG & Baseline/Progressive JPEG verifying `error.OutOfScratch`, strict `scratch.offset == 0` rewind, and clean subsequent full decode.
-  - **`fw_webp` (`apps/shared_libs/fw_webp/tests/adversarial_oom.zig`):**
+  - **`fw_webp` (`libs/codecs/fw_webp/tests/adversarial_oom.zig`):**
     - Huge `VP8X` (`16,777,216^2`), `VP8L` (`16,384^2`), `VP8` (`16,383^2`), and `RIFF` `0xFFFF_FFFF` length-overflow bombs.
     - VP8L recursive transform flood & corrupt lossless `ALPH` payload rejection.
     - Tight-scratch OOM sweep (`0..8 KiB`) across all golden fixtures verifying zero scratch leaks and clean subsequent decode.
@@ -156,19 +156,19 @@ Run single-threaded (`-j1`) inside each standalone package directory:
 
 ```bash
 # RTOS kernel, PI/deadlock soak, MPU torture, dual-core IPC, perf harness, M85/M33 arm-check
-(cd libs/fw_rtos && zig build test -j1 && zig build arm-check -j1)
+(cd libs/os/fw_rtos && zig build test -j1 && zig build arm-check -j1)
 
 # Flash 10,900+ power-cut sweep, wear-leveling uniformity, BBT retirement, ENOSPC recovery
-(cd libs/ra8_wear_level && zig build test -j1)
+(cd libs/drivers/ra8_wear_level && zig build test -j1)
 
 # Adversarial media & book OOM resilience suites
-(cd libs/fw_imgdec && zig build test -j1 && zig build freestanding-check -j1)
-(cd apps/shared_libs/fw_webp && zig build test -j1 && zig build check-freestanding -j1)
+(cd libs/codecs/fw_imgdec && zig build test -j1 && zig build freestanding-check -j1)
+(cd libs/codecs/fw_webp && zig build test -j1 && zig build check-freestanding -j1)
 (cd apps/shared_libs/fw_reflow && zig build test -j1)
 
 # Repository-wide formatting, file-size, comment, and pure-Zig ledger gates
-zig fmt --check libs/fw_rtos libs/ra8_wear_level libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
-python3 scripts/checks/check_file_size.py libs/fw_rtos libs/ra8_wear_level libs/fw_imgdec apps/shared_libs/fw_webp apps/shared_libs/fw_reflow
+zig fmt --check libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp apps/shared_libs/fw_reflow
+python3 scripts/checks/check_file_size.py libs/os/fw_rtos libs/drivers/ra8_wear_level libs/codecs/fw_imgdec libs/codecs/fw_webp apps/shared_libs/fw_reflow
 python3 scripts/checks/check_language_ledger.py
 ```
 

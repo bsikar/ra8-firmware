@@ -67,5 +67,5 @@ ra8_verify validate verify.zon
 ra8_verify manifest export-json --repo-root . --out zig-out/verify/manifest.json
 
 # Compute affected apps from changed paths
-ra8_verify affected --repo-root . --changed libs/fw_rtos/src/mpu.zig --json
+ra8_verify affected --repo-root . --changed libs/os/fw_rtos/src/mpu.zig --json
 ```

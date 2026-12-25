@@ -35,12 +35,12 @@ and `tools/` uses the same layout:
 - Package roots hold `build.zig`, `build.zig.zon`, `app.zon`, linker scripts,
   documentation, and assets -- not stray source files.
 - Consolidated platform packages live under `libs/`:
-  - `libs/ra8_hal/` -- RA8 HAL drivers, SoC register definitions (`src/regs/*.zig`),
+  - `libs/hal/ra8_hal/` -- RA8 HAL drivers, SoC register definitions (`src/regs/*.zig`),
     external chip defs (`src/ext/*.zig`), and shared Cortex-M85 boot code (`src/boot/*.zig`).
-  - `libs/fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
+  - `libs/core/fw_arch_armv8m/` -- Armv8-M CPU architecture primitives (SCB, SysTick,
     exception handling).
-  - `libs/ra8_posix/` -- host-side POSIX filesystem and stream adapters.
-  - `libs/if/` and `libs/if_ra8_*` -- hardware-neutral interfaces and RA8
+  - `libs/core/ra8_posix/` -- host-side POSIX filesystem and stream adapters.
+  - `libs/core/if/` and `libs/if_ra8_*` -- hardware-neutral interfaces and RA8
     chip adapters.
 
 Do not add compatibility path fallbacks or dead flat `pub const X = mod.X;`
@@ -117,7 +117,7 @@ tail below the first `test` block must be non-`pub`. Do not keep dead flat
   by hardware/linker/ISR/TrustZone ABI boundaries or cross-unit C ABI seams
   (see [`docs/ZIG_ABI.md`](ZIG_ABI.md)). Internal Zig packages compose directly
   via `@import`.
-- Access hardware registers through `libs/ra8_hal/src/regs/` (`ra8_regs`) accessors and volatile MMIO
+- Access hardware registers through `libs/hal/ra8_hal/src/regs/` (`ra8_regs`) accessors and volatile MMIO
   helpers so host unit tests can intercept MMIO via
   `tests/mocks/src/ra8_fake_mmap.zig` and `tests/mocks/src/ra8_fake_mmio.zig`.
 
@@ -126,7 +126,7 @@ tail below the first `test` block must be non-`pub`. Do not keep dead flat
 - **Hosted tools and tests (`tools/`, `tests/`):** Standard Zig `pub fn main(...)`
   or `test "..."` blocks.
 - **Freestanding firmware (`examples/`, `apps/board/`):** Bare-metal entry
-  reached from `Reset_Handler` in `libs/ra8_hal/src/boot/vector_table.zig` (which
+  reached from `Reset_Handler` in `libs/hal/ra8_hal/src/boot/vector_table.zig` (which
   invokes `SystemInit`, copies `.data`, zeroes `.bss`, and calls `main`).
 
 ## HUM citations
@@ -154,13 +154,13 @@ Chapters and page ranges should match `docs/reference/CHAPTER_MAP.md`.
   types are separated from runtime handle state.
 - **Open/Closed (O):** Drivers configure via explicit config structs and
   runtime setters rather than hardcoded constants.
-- **Liskov Substitution (L):** Implementations behind `libs/if/` seams (and
+- **Liskov Substitution (L):** Implementations behind `libs/core/if/` seams (and
   host mocks in `tests/mocks/`) are interchangeable and use consistent error
   semantics.
 - **Interface Segregation (I):** Keep narrow ops interfaces (separate read,
   write, configure) instead of monolithic dispatchers.
 - **Dependency Inversion (D):** Portable `libs/fw_*` modules depend on
-  abstractions in `libs/if/` rather than concrete `libs/ra8_hal/` peripherals.
+  abstractions in `libs/core/if/` rather than concrete `libs/hal/ra8_hal/` peripherals.
 
 ## NASA Power of 10
 
@@ -176,7 +176,7 @@ Safety-critical embedded conventions adapted for freestanding Zig:
 | 6 | Smallest scope and visibility. | Compliant; omit `pub` unless required externally, keep locals tight. |
 | 7 | Check all return values / error unions. | Compliant; Zig requires explicit handling of every error union and non-void return. Never discard TrustZone/boot errors. |
 | 8 | Limit metaprogramming complexity. | Keep `comptime` straightforward and auditable. |
-| 9 | Restrict pointer indirection. | Intentional deviation for Dependency Inversion vtables in `libs/if/` and test seams. |
+| 9 | Restrict pointer indirection. | Intentional deviation for Dependency Inversion vtables in `libs/core/if/` and test seams. |
 | 10 | Zero warnings / strict gates. | Compliant; Zig compiler errors + `zig fmt --check` + `check_file_size.py` + `check_language_ledger.py` + `check_freestanding_runtime.py`. |
 
 ## Backward compatibility (there is none)

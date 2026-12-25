@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Coverage-focused unit tests for libs/ra8_nsc/src/ra8_nsc_periph_init.c.
+//! Coverage-focused unit tests for libs/security/ra8_nsc/src/ra8_nsc_periph_init.c.
 //! Link-wrapped fault tests + ordered s_initialized latch MC/DC vectors.
 
 const std = @import("std");

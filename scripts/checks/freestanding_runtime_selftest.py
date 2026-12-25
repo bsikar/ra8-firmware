@@ -627,12 +627,12 @@ def _selftest_source_asserts(repo_root: pathlib.Path) -> list[str]:
         failures.append("macro redirect #define assert(...) incorrectly flagged")
 
     # Pure-Zig POSIX backend check: verify the consolidated Zig module exists
-    # with zero legacy C headers left in libs/ra8_posix/.
+    # with zero legacy C headers left in libs/core/ra8_posix/.
     posix_zig = repo_root / "libs" / "ra8_posix" / "src" / "io_stream_posix.zig"
     if not posix_zig.is_file():
-        failures.append("libs/ra8_posix/src/io_stream_posix.zig not found")
+        failures.append("libs/core/ra8_posix/src/io_stream_posix.zig not found")
     elif list((repo_root / "libs" / "ra8_posix").rglob("*.h")):
-        failures.append("libs/ra8_posix still contains legacy .h headers")
+        failures.append("libs/core/ra8_posix still contains legacy .h headers")
 
     return failures
 

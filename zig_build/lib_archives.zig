@@ -16,12 +16,10 @@ const src_tree = @import("src_tree.zig");
 /// then `apps/shared_libs/<name>`). Returns null for virtual aliases such as
 /// `ra8_io_bus` or middleware names without a library directory.
 pub fn pathFor(b: *std.Build, name: []const u8) ?[]const u8 {
-    if (std.mem.eql(u8, name, "ra8_nimble_c6link")) return "libs/ra8_ble_host";
-    const candidates = [_][]const u8{
-        b.fmt("libs/{s}", .{name}),
-        b.fmt("apps/shared_libs/{s}", .{name}),
-    };
-    for (candidates) |candidate| {
+    if (std.mem.eql(u8, name, "ra8_nimble_c6link")) return "libs/net/ra8_ble_host";
+    const domains = [_][]const u8{ "core", "os", "drivers", "boards", "hal", "codecs", "net", "security" };
+    for (domains) |dom| {
+        const candidate = b.fmt("libs/{s}/{s}", .{ dom, name });
         if (src_tree.exists(b, candidate)) return candidate;
     }
     return null;

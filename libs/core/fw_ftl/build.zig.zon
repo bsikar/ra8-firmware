@@ -1,0 +1,18 @@
+.{
+    .name = .fw_ftl,
+    .version = "0.1.0",
+    .fingerprint = 0xf4fe48dcd8cd53e9,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .@"if" = .{ .path = "../if" },
+        .fw_core = .{ .path = "../fw_core" },
+        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "tests",
+    },
+}

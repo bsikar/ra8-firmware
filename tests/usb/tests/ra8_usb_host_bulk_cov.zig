@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Coverage unit tests for the USB host-mode bulk engine
-//! (libs/ra8_hal/src/internal/usb_host_bulk.zig).
+//! (libs/hal/ra8_hal/src/internal/usb_host_bulk.zig).
 //! Drives ra8_usb_host_set_target, ra8_usb_host_pipe_setup,
 //! ra8_usb_host_bulk_out, ra8_usb_host_bulk_in, and ra8_usb_host_line_state
 //! against ra8_fake_mmap + ra8_fake_mmio.

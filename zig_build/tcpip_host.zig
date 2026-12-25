@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The `ra8_ipif` host harness running over the first-party POSIX ThreadX
-//! compatibility shim (`libs/fw_rtos/src/posix_runtime.zig`) and NetX Duo.
+//! compatibility shim (`libs/os/fw_rtos/src/posix_runtime.zig`) and NetX Duo.
 //! Zero Eclipse ThreadX code is compiled or linked (`RA8FW-1621`).
 
 const std = @import("std");
@@ -11,9 +11,9 @@ const workspace = @import("workspace/all.zig");
 pub const step_description = "Run the ra8_ipif host harness over posix_runtime and NetX Duo";
 
 pub const first_party_sources = [_][]const u8{
-    "libs/ra8_tcpip/src/ra8_ipif.zig",
-    "libs/ra8_tcpip/tests/host/netx_ipif_harness.zig",
-    "libs/fw_rtos/src/posix_runtime.zig",
+    "libs/net/ra8_tcpip/src/ra8_ipif.zig",
+    "libs/net/ra8_tcpip/tests/host/netx_ipif_harness.zig",
+    "libs/os/fw_rtos/src/posix_runtime.zig",
 };
 
 fn addIpifAndTx(

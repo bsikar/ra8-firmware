@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Unit tests for the ra8_lpm ABI (libs/ra8_hal/src/lpm_abi.zig).
+//! Unit tests for the ra8_lpm ABI (libs/hal/ra8_hal/src/lpm_abi.zig).
 
 const std = @import("std");
 const c = @import("hal_part1_api");
