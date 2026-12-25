@@ -24,6 +24,8 @@ pub const ipc_transport_mod = @import("ipc_transport.zig");
 pub const ota_manager_mod = @import("ota_manager.zig");
 pub const fs_service_mod = @import("fs_service.zig");
 pub const scheduler_mod = @import("scheduler.zig");
+pub const input_buttons_mod = @import("input_buttons.zig");
+pub const status_bar_mod = @import("status_bar.zig");
 pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
@@ -230,6 +232,27 @@ pub const SleepPlan = scheduler_mod.SleepPlan;
 pub const StepStats = scheduler_mod.StepStats;
 pub const Scheduler = scheduler_mod.Scheduler;
 pub const scheduler = scheduler_mod;
+
+// Hardware button debouncer, repeat-rate key-hold, handedness remap & chords
+pub const PhysButton = input_buttons_mod.PhysButton;
+pub const Handedness = input_buttons_mod.Handedness;
+pub const SystemChord = input_buttons_mod.SystemChord;
+pub const InputAction = input_buttons_mod.InputAction;
+pub const DebounceConfig = input_buttons_mod.DebounceConfig;
+pub const ButtonInputProcessor = input_buttons_mod.ButtonInputProcessor;
+pub const input_buttons = input_buttons_mod;
+
+// Unified top status-bar model & Light/Dark E-Ink renderer
+pub const BtCodec = status_bar_mod.BtCodec;
+pub const WifiState = status_bar_mod.WifiState;
+pub const Battery2S = status_bar_mod.Battery2S;
+pub const StatusBarModel = status_bar_mod.StatusBarModel;
+pub const StatusBarHitZone = status_bar_mod.StatusBarHitZone;
+pub const StatusBarLayout = status_bar_mod.StatusBarLayout;
+pub const StatusBarOptions = status_bar_mod.StatusBarOptions;
+pub const StatusBarRenderer = status_bar_mod.StatusBarRenderer;
+pub const StatusBarController = status_bar_mod.StatusBarController;
+pub const status_bar = status_bar_mod;
 
 test {
     std.testing.refAllDecls(@This());

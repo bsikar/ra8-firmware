@@ -1,0 +1,858 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Unified zero-heap top status-bar model and `Canvas` renderer (`HH:MM`,
+//! 2S battery %/charging/PD, Wi-Fi RSSI bars, Bluetooth codec badge,
+//! audio route/mute indicator, frontlight %, sync/thermal badges across
+//! Light and Dark E-Ink themes).
+
+const std = @import("std");
+const types = @import("types.zig");
+const canvas_mod = @import("canvas.zig");
+const services_mod = @import("services.zig");
+const compositor_mod = @import("compositor.zig");
+const theme_mod = @import("ui/theme.zig");
+
+const Gray = types.Gray;
+const Rect = types.Rect;
+const RefreshMode = types.RefreshMode;
+const FrontlightState = types.FrontlightState;
+const Canvas = canvas_mod.Canvas;
+const OutputRoute = services_mod.OutputRoute;
+const ThermalState = services_mod.ThermalState;
+const SyncState = services_mod.SyncState;
+const PowerStatus = services_mod.PowerStatus;
+const Services = services_mod.Services;
+const Theme = theme_mod.Theme;
+const ThemeMode = theme_mod.ThemeMode;
+
+/// Active Bluetooth audio codec badge shown in the status bar.
+pub const BtCodec = enum(u8) {
+    none = 0,
+    sbc = 1,
+    aac = 2,
+    aptx = 3,
+    aptx_hd = 4,
+    ldac = 5,
+    lc3 = 6,
+
+    pub fn label(self: BtCodec) []const u8 {
+        return switch (self) {
+            .none => "",
+            .sbc => "SBC",
+            .aac => "AAC",
+            .aptx => "APTX",
+            .aptx_hd => "APTX+",
+            .ldac => "LDAC",
+            .lc3 => "LC3",
+        };
+    }
+
+    pub fn parseCodecName(name: []const u8) BtCodec {
+        if (eqlAsciiIgnoreCase(name, "LDAC")) return .ldac;
+        if (eqlAsciiIgnoreCase(name, "APTX-HD") or eqlAsciiIgnoreCase(name, "APTX_HD") or eqlAsciiIgnoreCase(name, "APTX+")) return .aptx_hd;
+        if (eqlAsciiIgnoreCase(name, "APTX")) return .aptx;
+        if (eqlAsciiIgnoreCase(name, "AAC")) return .aac;
+        if (eqlAsciiIgnoreCase(name, "LC3")) return .lc3;
+        if (eqlAsciiIgnoreCase(name, "SBC")) return .sbc;
+        return .none;
+    }
+};
+
+/// Wi-Fi radio / link status for the RSSI glyph.
+pub const WifiState = enum(u8) {
+    off = 0,
+    disconnected = 1,
+    connecting = 2,
+    connected = 3,
+};
+
+/// 2S Li-Ion battery pack snapshot displayed in the top status bar.
+pub const Battery2S = struct {
+    pct: u8 = 100,
+    pack_mv: u16 = 8200,
+    cell1_mv: u16 = 4100,
+    cell2_mv: u16 = 4100,
+    charging: bool = false,
+    pd_desktop: bool = false,
+
+    pub fn clampedPct(self: Battery2S) u8 {
+        return @min(self.pct, 100);
+    }
+
+    pub fn lowBattery(self: Battery2S) bool {
+        return !self.charging and self.clampedPct() <= 15;
+    }
+
+    pub fn criticalBattery(self: Battery2S) bool {
+        return !self.charging and self.clampedPct() <= 5;
+    }
+
+    pub fn imbalanceMv(self: Battery2S) u16 {
+        return if (self.cell1_mv >= self.cell2_mv)
+            self.cell1_mv - self.cell2_mv
+        else
+            self.cell2_mv - self.cell1_mv;
+    }
+
+    pub fn fromPowerStatus(p: PowerStatus) Battery2S {
+        return .{
+            .pct = @min(p.battery_pct, 100),
+            .pack_mv = p.voltage_mv,
+            .cell1_mv = p.cell1_mv,
+            .cell2_mv = p.cell2_mv,
+            .charging = p.charging,
+            .pd_desktop = p.pd_desktop_ready,
+        };
+    }
+
+    pub fn eql(self: Battery2S, other: Battery2S) bool {
+        return std.meta.eql(self, other);
+    }
+};
+
+/// Unified zero-heap status bar state model.
+pub const StatusBarModel = struct {
+    hour: u8 = 12,
+    minute: u8 = 0,
+    clock_24h: bool = true,
+
+    title_buf: [24]u8 = @splat(0),
+    title_len: u8 = 0,
+
+    battery: Battery2S = .{},
+
+    wifi_state: WifiState = .off,
+    wifi_rssi_dbm: i8 = -100,
+    wifi_bars_override: ?u8 = null,
+
+    bt_enabled: bool = false,
+    bt_connected: bool = false,
+    bt_codec: BtCodec = .none,
+
+    audio_route: OutputRoute = .se_3_5mm,
+    audio_playing: bool = false,
+    audio_muted: bool = false,
+    audio_amp_desktop: bool = false,
+
+    frontlight_enabled: bool = false,
+    frontlight_pct: u8 = 0,
+
+    sync_state: SyncState = .idle,
+    sync_progress_pct: u8 = 0,
+    thermal_state: ThermalState = .nominal,
+
+    pub fn title(self: *const StatusBarModel) []const u8 {
+        return self.title_buf[0..self.title_len];
+    }
+
+    pub fn setTitle(self: *StatusBarModel, text: []const u8) void {
+        const n: usize = @min(text.len, self.title_buf.len);
+        @memcpy(self.title_buf[0..n], text[0..n]);
+        self.title_len = @intCast(n);
+    }
+
+    /// Map RSSI (dBm) into 0..4 signal bars (honoring `wifi_bars_override`).
+    pub fn wifiBars(self: *const StatusBarModel) u8 {
+        if (self.wifi_state != .connected) return 0;
+        if (self.wifi_bars_override) |ov| return @min(ov, 4);
+        if (self.wifi_rssi_dbm >= -55) return 4;
+        if (self.wifi_rssi_dbm >= -67) return 3;
+        if (self.wifi_rssi_dbm >= -75) return 2;
+        if (self.wifi_rssi_dbm >= -85) return 1;
+        return 0;
+    }
+
+    /// Compute normalized frontlight percentage (`0..100`) from `FrontlightState`.
+    pub fn setFrontlight(self: *StatusBarModel, fl: FrontlightState) void {
+        self.frontlight_enabled = fl.enabled and (fl.warm > 0 or fl.cool > 0);
+        if (!self.frontlight_enabled) {
+            self.frontlight_pct = 0;
+            return;
+        }
+        const peak: u32 = @max(fl.warm, fl.cool);
+        self.frontlight_pct = @intCast((peak * 100 + 127) / 255);
+    }
+
+    /// Populate a `StatusBarModel` directly from `fw_os.Services` and frontlight state.
+    pub fn fromServices(
+        svc: *const Services,
+        fl: FrontlightState,
+        hour: u8,
+        minute: u8,
+    ) StatusBarModel {
+        var m = StatusBarModel{
+            .hour = hour % 24,
+            .minute = minute % 60,
+            .battery = Battery2S.fromPowerStatus(svc.power.status()),
+            .thermal_state = svc.thermal.status().state,
+            .sync_state = svc.sync.status().state,
+            .sync_progress_pct = @min(svc.sync.status().progress_pct, 100),
+        };
+        const audio = svc.audio.status();
+        m.audio_route = audio.route;
+        m.audio_playing = (audio.state == .playing);
+        m.audio_muted = audio.muted;
+        m.audio_amp_desktop = (audio.amp_mode == .desktop);
+        if (audio.route == .bluetooth) {
+            m.bt_enabled = true;
+            m.bt_connected = true;
+            m.bt_codec = BtCodec.parseCodecName(audio.codec());
+        }
+        m.setFrontlight(fl);
+        return m;
+    }
+
+    /// Convert into `compositor.StatusBarState` for drop-in Compositor interoperability.
+    pub fn toCompositorState(self: *const StatusBarModel) compositor_mod.StatusBarState {
+        var out = compositor_mod.StatusBarState{
+            .battery_pct = self.battery.clampedPct(),
+            .charging = self.battery.charging,
+            .pd_desktop_mode = self.battery.pd_desktop,
+            .wifi_connected = (self.wifi_state == .connected),
+            .wifi_rssi_bars = self.wifiBars(),
+            .bt_connected = self.bt_connected,
+            .bt_audio_active = (self.bt_connected and (self.bt_codec != .none or self.audio_route == .bluetooth)),
+            .hour = self.hour % 24,
+            .minute = self.minute % 60,
+            .thermal_state = self.thermal_state,
+        };
+        out.setActiveAppTitle(self.title());
+        return out;
+    }
+
+    /// Format clock into `buf` (`"HH:MM"` in 24h mode, `"HH:MM A"`/`"HH:MM P"` in 12h mode).
+    pub fn formatClock(self: *const StatusBarModel, buf: *[8]u8) []const u8 {
+        const h24 = self.hour % 24;
+        const min = self.minute % 60;
+        if (self.clock_24h) {
+            writeTwoDigit(buf[0..2], h24);
+            buf[2] = ':';
+            writeTwoDigit(buf[3..5], min);
+            return buf[0..5];
+        }
+        const is_pm = h24 >= 12;
+        var h12 = h24 % 12;
+        if (h12 == 0) h12 = 12;
+        writeTwoDigit(buf[0..2], h12);
+        buf[2] = ':';
+        writeTwoDigit(buf[3..5], min);
+        buf[5] = ' ';
+        buf[6] = if (is_pm) 'P' else 'A';
+        return buf[0..7];
+    }
+
+    /// Format concise single-line ASCII telemetry summary into `buf` (zero heap).
+    pub fn formatSummary(self: *const StatusBarModel, buf: []u8) []const u8 {
+        var pos: usize = 0;
+        var clk_buf: [8]u8 = @splat(0);
+        appendStr(buf, &pos, self.formatClock(&clk_buf));
+        appendStr(buf, &pos, " BAT:");
+        appendUint(buf, &pos, self.battery.clampedPct());
+        appendStr(buf, &pos, "%");
+        if (self.battery.charging) appendStr(buf, &pos, "+");
+        if (self.battery.pd_desktop) appendStr(buf, &pos, " PD");
+        if (self.wifi_state == .connected) {
+            appendStr(buf, &pos, " WIFI:");
+            appendUint(buf, &pos, self.wifiBars());
+        }
+        if (self.bt_connected) {
+            appendStr(buf, &pos, " BT");
+            const cl = self.bt_codec.label();
+            if (cl.len > 0) {
+                appendStr(buf, &pos, ":");
+                appendStr(buf, &pos, cl);
+            }
+        }
+        appendStr(buf, &pos, " AUD:");
+        appendStr(buf, &pos, routeLabel(self.audio_route, self.audio_amp_desktop));
+        if (self.audio_muted) appendStr(buf, &pos, "(MUTE)");
+        if (self.frontlight_enabled) {
+            appendStr(buf, &pos, " FL:");
+            appendUint(buf, &pos, @min(self.frontlight_pct, 100));
+            appendStr(buf, &pos, "%");
+        }
+        if (self.sync_state != .idle and self.sync_state != .complete) {
+            appendStr(buf, &pos, " SYNC");
+        }
+        if (self.thermal_state != .nominal) {
+            appendStr(buf, &pos, " ");
+            appendStr(buf, &pos, thermalLabel(self.thermal_state));
+        }
+        return buf[0..pos];
+    }
+
+    pub fn eql(self: *const StatusBarModel, other: *const StatusBarModel) bool {
+        return std.meta.eql(self.*, other.*);
+    }
+};
+
+/// Touch hit zones for status-bar segments.
+pub const StatusBarHitZone = enum(u8) {
+    none = 0,
+    clock = 1,
+    title = 2,
+    thermal = 3,
+    sync = 4,
+    wifi = 5,
+    bluetooth = 6,
+    audio = 7,
+    frontlight = 8,
+    battery = 9,
+};
+
+/// Non-overlapping bounding rectangles emitted by `StatusBarRenderer.render`.
+pub const StatusBarLayout = struct {
+    bar: Rect = .{},
+    clock: Rect = .{},
+    thermal: Rect = .{},
+    sync: Rect = .{},
+    title: Rect = .{},
+    wifi: Rect = .{},
+    bluetooth: Rect = .{},
+    audio: Rect = .{},
+    frontlight: Rect = .{},
+    battery: Rect = .{},
+
+    pub fn hitTest(self: *const StatusBarLayout, x: u16, y: u16) StatusBarHitZone {
+        if (!self.bar.contains(x, y)) return .none;
+        if (self.clock.contains(x, y)) return .clock;
+        if (self.thermal.contains(x, y)) return .thermal;
+        if (self.sync.contains(x, y)) return .sync;
+        if (self.title.contains(x, y)) return .title;
+        if (self.wifi.contains(x, y)) return .wifi;
+        if (self.bluetooth.contains(x, y)) return .bluetooth;
+        if (self.audio.contains(x, y)) return .audio;
+        if (self.frontlight.contains(x, y)) return .frontlight;
+        if (self.battery.contains(x, y)) return .battery;
+        return .none;
+    }
+};
+
+/// Rendering configuration for `StatusBarRenderer`.
+pub const StatusBarOptions = struct {
+    pad_x: u16 = 12,
+    gap_x: u16 = 12,
+    always_show_audio_route: bool = true,
+    show_frontlight_when_off: bool = false,
+    show_sync_complete: bool = false,
+    draw_bottom_border: bool = true,
+};
+
+/// Stateless zero-heap E-Ink top status-bar renderer supporting Light & Dark themes.
+pub const StatusBarRenderer = struct {
+    pub fn render(
+        model: *const StatusBarModel,
+        theme: *const Theme,
+        canvas: *Canvas,
+        opts: StatusBarOptions,
+    ) StatusBarLayout {
+        const w = canvas.width();
+        const h = canvas.height();
+        var layout = StatusBarLayout{
+            .bar = Rect.init(0, 0, w, h),
+        };
+        if (w < 32 or h < 12) return layout;
+
+        canvas.clear(theme.bg);
+        if (opts.draw_bottom_border) {
+            canvas.drawHLine(0, h - 1, w, theme.border);
+        }
+
+        const usable_h: u16 = if (opts.draw_bottom_border) h - 1 else h;
+        const size_px: u16 = if (usable_h >= 34) 16 else 8;
+        const sample_m = theme.measureText("0", size_px);
+        const text_h: u16 = @min(sample_m.height, usable_h);
+        const text_y: u16 = (usable_h - text_h) / 2;
+        const pad_x: u16 = @min(opts.pad_x, w / 8);
+        const gap_x: u16 = @min(opts.gap_x, 24);
+
+        // --- Left cluster: Clock -> Thermal pill -> Sync badge ---
+        var left_x: u16 = pad_x;
+
+        var clk_buf: [8]u8 = @splat(0);
+        const clk_str = model.formatClock(&clk_buf);
+        const clk_w = theme.measureText(clk_str, size_px).width;
+        if (left_x + clk_w <= w) {
+            theme.drawText(canvas, left_x, text_y, clk_str, theme.fg, size_px);
+            layout.clock = Rect.init(left_x, 0, clk_w, usable_h);
+            left_x = saturatingAddU16(left_x, clk_w + gap_x);
+        }
+
+        if (model.thermal_state != .nominal) {
+            const lbl = thermalLabel(model.thermal_state);
+            const pill_w = measurePillWidth(theme, lbl, size_px);
+            if (left_x + pill_w + pad_x <= w) {
+                layout.thermal = drawPill(canvas, theme, left_x, usable_h, text_y, text_h, lbl, size_px, true);
+                left_x = saturatingAddU16(left_x, layout.thermal.w + gap_x);
+            }
+        }
+
+        var sync_buf: [16]u8 = @splat(0);
+        if (formatSyncBadge(model, opts.show_sync_complete, &sync_buf)) |sync_str| {
+            const is_alert = (model.sync_state == .failed);
+            const seg_w = if (is_alert)
+                measurePillWidth(theme, sync_str, size_px)
+            else
+                theme.measureText(sync_str, size_px).width;
+            if (left_x + seg_w + pad_x <= w) {
+                if (is_alert) {
+                    layout.sync = drawPill(canvas, theme, left_x, usable_h, text_y, text_h, sync_str, size_px, true);
+                } else {
+                    theme.drawText(canvas, left_x, text_y, sync_str, theme.accent, size_px);
+                    layout.sync = Rect.init(left_x, 0, seg_w, usable_h);
+                }
+                left_x = saturatingAddU16(left_x, layout.sync.w + gap_x);
+            }
+        }
+
+        // --- Right cluster (packed right-to-left for stable alignment) ---
+        var right_x: u16 = if (w > pad_x) w - pad_x else w;
+
+        // 1. 2S Battery cluster (icon + % + optional PD badge).
+        {
+            var bat_buf: [8]u8 = @splat(0);
+            const bat_str = formatBatteryText(model.battery, &bat_buf);
+            const is_low = model.battery.lowBattery();
+            const txt_w = if (is_low)
+                measurePillWidth(theme, bat_str, size_px)
+            else
+                theme.measureText(bat_str, size_px).width;
+
+            const icon_w: u16 = if (usable_h >= 30) 28 else 20;
+            const icon_h: u16 = if (usable_h >= 30) 14 else 10;
+            const icon_gap: u16 = 6;
+
+            const pd_w: u16 = if (model.battery.pd_desktop)
+                measurePillWidth(theme, "PD", size_px) + 6
+            else
+                0;
+
+            const total_bat_w = pd_w + icon_w + icon_gap + txt_w;
+            if (right_x >= left_x + total_bat_w) {
+                const start_x = right_x - total_bat_w;
+                var cur_x = start_x;
+
+                if (model.battery.pd_desktop) {
+                    const pd_rect = drawPill(canvas, theme, cur_x, usable_h, text_y, text_h, "PD", size_px, false);
+                    cur_x = saturatingAddU16(cur_x, pd_rect.w + 6);
+                }
+
+                const icon_y: u16 = (usable_h - icon_h) / 2;
+                drawBattery2SIcon(canvas, theme, cur_x, icon_y, icon_w, icon_h, model.battery);
+                cur_x = saturatingAddU16(cur_x, icon_w + icon_gap);
+
+                if (is_low) {
+                    _ = drawPill(canvas, theme, cur_x, usable_h, text_y, text_h, bat_str, size_px, true);
+                } else {
+                    theme.drawText(canvas, cur_x, text_y, bat_str, theme.fg, size_px);
+                }
+
+                layout.battery = Rect.init(start_x, 0, total_bat_w, usable_h);
+                right_x = if (start_x > gap_x) start_x - gap_x else 0;
+            }
+        }
+
+        // 2. Frontlight % badge.
+        if (model.frontlight_enabled or opts.show_frontlight_when_off) {
+            var fl_buf: [10]u8 = @splat(0);
+            const fl_str = formatFrontlightText(model.frontlight_enabled, model.frontlight_pct, &fl_buf);
+            const sun_w: u16 = if (usable_h >= 30) 11 else 9;
+            const txt_w = theme.measureText(fl_str, size_px).width;
+            const total_w = sun_w + 4 + txt_w;
+            if (right_x >= left_x + total_w) {
+                const start_x = right_x - total_w;
+                const sun_y: u16 = (usable_h - sun_w) / 2;
+                drawFrontlightIcon(canvas, theme, start_x, sun_y, sun_w, model.frontlight_enabled);
+                const col = if (model.frontlight_enabled) theme.fg else theme.muted;
+                theme.drawText(canvas, start_x + sun_w + 4, text_y, fl_str, col, size_px);
+                layout.frontlight = Rect.init(start_x, 0, total_w, usable_h);
+                right_x = if (start_x > gap_x) start_x - gap_x else 0;
+            }
+        }
+
+        // 3. Audio route / mute badge.
+        if (model.audio_muted or model.audio_playing or opts.always_show_audio_route) {
+            var aud_buf: [12]u8 = @splat(0);
+            const aud_str = formatAudioText(model, &aud_buf);
+            const is_muted = model.audio_muted;
+            const seg_w = if (is_muted)
+                measurePillWidth(theme, aud_str, size_px)
+            else
+                theme.measureText(aud_str, size_px).width;
+            if (right_x >= left_x + seg_w) {
+                const start_x = right_x - seg_w;
+                if (is_muted) {
+                    layout.audio = drawPill(canvas, theme, start_x, usable_h, text_y, text_h, aud_str, size_px, true);
+                } else {
+                    const col = if (model.audio_playing) theme.fg else theme.accent;
+                    theme.drawText(canvas, start_x, text_y, aud_str, col, size_px);
+                    layout.audio = Rect.init(start_x, 0, seg_w, usable_h);
+                }
+                right_x = if (start_x > gap_x) start_x - gap_x else 0;
+            }
+        }
+
+        // 4. Bluetooth + codec badge.
+        if (model.bt_enabled or model.bt_connected or model.bt_codec != .none) {
+            var bt_buf: [12]u8 = @splat(0);
+            const bt_str = formatBtText(model, &bt_buf);
+            const seg_w = theme.measureText(bt_str, size_px).width;
+            if (right_x >= left_x + seg_w) {
+                const start_x = right_x - seg_w;
+                const col = if (model.bt_connected or model.bt_codec != .none) theme.fg else theme.muted;
+                theme.drawText(canvas, start_x, text_y, bt_str, col, size_px);
+                layout.bluetooth = Rect.init(start_x, 0, seg_w, usable_h);
+                right_x = if (start_x > gap_x) start_x - gap_x else 0;
+            }
+        }
+
+        // 5. Wi-Fi RSSI signal bars.
+        if (model.wifi_state != .off) {
+            const wifi_w: u16 = 18;
+            const wifi_h: u16 = if (usable_h >= 30) 14 else 10;
+            if (right_x >= left_x + wifi_w) {
+                const start_x = right_x - wifi_w;
+                const wifi_y: u16 = (usable_h - wifi_h) / 2;
+                drawWifiBars(canvas, theme, start_x, wifi_y, wifi_w, wifi_h, model.wifi_state, model.wifiBars());
+                layout.wifi = Rect.init(start_x, 0, wifi_w, usable_h);
+                right_x = if (start_x > gap_x) start_x - gap_x else 0;
+            }
+        }
+
+        // --- Optional App Title (fills remaining middle gap cleanly) ---
+        const title_str = model.title();
+        if (title_str.len > 0 and right_x > left_x + 24) {
+            const avail_w = right_x - left_x;
+            var fit_len = title_str.len;
+            while (fit_len > 0 and theme.measureText(title_str[0..fit_len], size_px).width > avail_w) {
+                fit_len -= 1;
+            }
+            if (fit_len > 0) {
+                const drawn = title_str[0..fit_len];
+                const drawn_w = theme.measureText(drawn, size_px).width;
+                theme.drawText(canvas, left_x, text_y, drawn, theme.accent, size_px);
+                layout.title = Rect.init(left_x, 0, drawn_w, usable_h);
+            }
+        }
+
+        canvas.requestRefresh(layout.bar, .du);
+        return layout;
+    }
+};
+
+/// Stateful dirty-diffing controller that redraws the status bar only when
+/// the `StatusBarModel` or active `ThemeMode` changes.
+pub const StatusBarController = struct {
+    options: StatusBarOptions = .{},
+    last_model: ?StatusBarModel = null,
+    last_theme_mode: ?ThemeMode = null,
+    last_layout: StatusBarLayout = .{},
+    render_count: u32 = 0,
+
+    pub fn init(opts: StatusBarOptions) StatusBarController {
+        return .{ .options = opts };
+    }
+
+    pub fn invalidate(self: *StatusBarController) void {
+        self.last_model = null;
+        self.last_theme_mode = null;
+    }
+
+    /// Re-render onto `canvas` only if `model` or `theme.mode` changed since the
+    /// last render. Returns `true` when pixels were updated.
+    pub fn renderIfChanged(
+        self: *StatusBarController,
+        model: *const StatusBarModel,
+        theme: *const Theme,
+        canvas: *Canvas,
+    ) bool {
+        if (self.last_model) |*prev| {
+            if (self.last_theme_mode == theme.mode and prev.eql(model)) {
+                return false;
+            }
+        }
+        self.last_layout = StatusBarRenderer.render(model, theme, canvas, self.options);
+        self.last_model = model.*;
+        self.last_theme_mode = theme.mode;
+        self.render_count +|= 1;
+        return true;
+    }
+
+    pub fn hitTest(self: *const StatusBarController, x: u16, y: u16) StatusBarHitZone {
+        return self.last_layout.hitTest(x, y);
+    }
+};
+
+// ---------------------------------------------------------------------------
+// Internal Drawing & Formatting Helpers
+// ---------------------------------------------------------------------------
+
+fn measurePillWidth(theme: *const Theme, text: []const u8, size_px: u16) u16 {
+    return theme.measureText(text, size_px).width + 8;
+}
+
+fn drawPill(
+    canvas: *Canvas,
+    theme: *const Theme,
+    x: u16,
+    usable_h: u16,
+    text_y: u16,
+    text_h: u16,
+    text: []const u8,
+    size_px: u16,
+    inverted: bool,
+) Rect {
+    const tw = theme.measureText(text, size_px).width;
+    const pill_w = tw + 8;
+    const pill_h: u16 = @min(text_h + 6, usable_h);
+    const pill_y: u16 = (usable_h - pill_h) / 2;
+    const rect = Rect.init(x, pill_y, pill_w, pill_h);
+
+    if (inverted) {
+        canvas.fillRect(rect, theme.highlight_bg);
+        theme.drawText(canvas, x + 4, text_y, text, theme.highlight_fg, size_px);
+    } else {
+        canvas.fillRect(rect, theme.surface);
+        canvas.strokeRect(rect, 1, theme.border);
+        theme.drawText(canvas, x + 4, text_y, text, theme.fg, size_px);
+    }
+    return Rect.init(x, 0, pill_w, usable_h);
+}
+
+fn drawBattery2SIcon(
+    canvas: *Canvas,
+    theme: *const Theme,
+    x: u16,
+    y: u16,
+    w: u16,
+    h: u16,
+    bat: Battery2S,
+) void {
+    const nub_w: u16 = 3;
+    const body_w: u16 = if (w > nub_w) w - nub_w else w;
+    canvas.strokeRect(Rect.init(x, y, body_w, h), 1, theme.fg);
+
+    // Positive terminal nub on right side.
+    const nub_h: u16 = @max(@as(u16, 4), h / 2);
+    const nub_y: u16 = y + (h - nub_h) / 2;
+    canvas.fillRect(Rect.init(x + body_w, nub_y, nub_w, nub_h), theme.fg);
+
+    // Interior proportional charge bar.
+    if (body_w > 4 and h > 4) {
+        const inner_w = body_w - 4;
+        const inner_h = h - 4;
+        const pct: u32 = bat.clampedPct();
+        const fill_w: u16 = @intCast((@as(u32, inner_w) * pct + 50) / 100);
+        if (fill_w > 0) {
+            const fill_color: Gray = if (bat.criticalBattery()) theme.fg else theme.fg;
+            canvas.fillRect(Rect.init(x + 2, y + 2, fill_w, inner_h), fill_color);
+        }
+        // Subtle 2S cell midpoint notch on top/bottom border to denote 2-series pack.
+        const mid_x = x + body_w / 2;
+        canvas.setPixel(mid_x, y + 1, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
+        canvas.setPixel(mid_x, y + h - 2, if (fill_w >= inner_w / 2) theme.bg else theme.muted);
+
+        // Charging indicator stripe centered inside battery body.
+        if (bat.charging) {
+            const cy = y + h / 2;
+            const bolt_col: Gray = if (fill_w >= inner_w / 2) theme.bg else theme.fg;
+            canvas.drawHLine(x + body_w / 2 - 2, cy, 5, bolt_col);
+            canvas.drawVLine(x + body_w / 2, cy - 2, 5, bolt_col);
+        }
+    }
+}
+
+fn drawWifiBars(
+    canvas: *Canvas,
+    theme: *const Theme,
+    x: u16,
+    y: u16,
+    w: u16,
+    h: u16,
+    state: WifiState,
+    bars: u8,
+) void {
+    const bar_w: u16 = 3;
+    const gap: u16 = 2;
+    var i: u16 = 0;
+    while (i < 4) : (i += 1) {
+        const bx = x + i * (bar_w + gap);
+        if (bx + bar_w > x + w) break;
+        const bh: u16 = @max(@as(u16, 3), @as(u16, @intCast((@as(u32, h) * (i + 1)) / 4)));
+        const by = y + (h - bh);
+        const lit: bool = switch (state) {
+            .connected => i < bars,
+            .connecting => (i % 2 == 0),
+            .disconnected, .off => false,
+        };
+        const col: Gray = if (lit) theme.fg else theme.muted;
+        canvas.fillRect(Rect.init(bx, by, bar_w, bh), col);
+    }
+
+    // Draw diagonal slash across muted bars when radio is on but disconnected.
+    if (state == .disconnected) {
+        var step: u16 = 0;
+        const span = @min(w, h);
+        while (step < span) : (step += 1) {
+            canvas.setPixel(x + step, y + step, theme.fg);
+        }
+    }
+}
+
+fn drawFrontlightIcon(
+    canvas: *Canvas,
+    theme: *const Theme,
+    x: u16,
+    y: u16,
+    size: u16,
+    enabled: bool,
+) void {
+    const col: Gray = if (enabled) theme.fg else theme.muted;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    // Center bulb/sun core.
+    canvas.fillRect(Rect.init(cx - 1, cy - 1, 3, 3), col);
+    if (enabled and size >= 9) {
+        // Cardinal rays.
+        canvas.drawVLine(cx, y, 2, col);
+        canvas.drawVLine(cx, y + size - 2, 2, col);
+        canvas.drawHLine(x, cy, 2, col);
+        canvas.drawHLine(x + size - 2, cy, 2, col);
+    }
+}
+
+fn formatBatteryText(bat: Battery2S, buf: *[8]u8) []const u8 {
+    var pos: usize = 0;
+    appendUint(buf, &pos, bat.clampedPct());
+    appendStr(buf, &pos, "%");
+    if (bat.charging) {
+        appendStr(buf, &pos, "+");
+    } else if (bat.criticalBattery()) {
+        appendStr(buf, &pos, "!");
+    }
+    return buf[0..pos];
+}
+
+fn formatFrontlightText(enabled: bool, pct: u8, buf: *[10]u8) []const u8 {
+    var pos: usize = 0;
+    appendStr(buf, &pos, "FL ");
+    if (!enabled) {
+        appendStr(buf, &pos, "OFF");
+    } else {
+        appendUint(buf, &pos, @min(pct, 100));
+        appendStr(buf, &pos, "%");
+    }
+    return buf[0..pos];
+}
+
+fn formatAudioText(model: *const StatusBarModel, buf: *[12]u8) []const u8 {
+    var pos: usize = 0;
+    if (model.audio_muted) {
+        appendStr(buf, &pos, "MUTE");
+        return buf[0..pos];
+    }
+    if (model.audio_playing) appendStr(buf, &pos, ">");
+    appendStr(buf, &pos, routeLabel(model.audio_route, model.audio_amp_desktop));
+    return buf[0..pos];
+}
+
+fn formatBtText(model: *const StatusBarModel, buf: *[12]u8) []const u8 {
+    var pos: usize = 0;
+    if (!model.bt_connected and model.bt_codec == .none) {
+        appendStr(buf, &pos, "BT?");
+        return buf[0..pos];
+    }
+    appendStr(buf, &pos, "BT");
+    const cl = model.bt_codec.label();
+    if (cl.len > 0) {
+        appendStr(buf, &pos, ":");
+        appendStr(buf, &pos, cl);
+    }
+    return buf[0..pos];
+}
+
+fn formatSyncBadge(model: *const StatusBarModel, show_complete: bool, buf: *[16]u8) ?[]const u8 {
+    var pos: usize = 0;
+    switch (model.sync_state) {
+        .idle => return null,
+        .connecting => appendStr(buf, &pos, "SYNC..."),
+        .syncing => {
+            appendStr(buf, &pos, "SYNC ");
+            appendUint(buf, &pos, @min(model.sync_progress_pct, 100));
+            appendStr(buf, &pos, "%");
+        },
+        .complete => {
+            if (!show_complete) return null;
+            appendStr(buf, &pos, "SYNC OK");
+        },
+        .failed => appendStr(buf, &pos, "SYNC!"),
+    }
+    return buf[0..pos];
+}
+
+fn routeLabel(route: OutputRoute, desktop_amp: bool) []const u8 {
+    return switch (route) {
+        .se_3_5mm => "3.5",
+        .bal_4_4mm => if (desktop_amp) "4.4D" else "4.4",
+        .bluetooth => "BT-A",
+        .usb_dac => "DAC",
+    };
+}
+
+fn thermalLabel(state: ThermalState) []const u8 {
+    return switch (state) {
+        .nominal => "",
+        .warm => "WARM",
+        .hot => "HOT!",
+        .critical => "CRIT!",
+    };
+}
+
+fn writeTwoDigit(dst: *[2]u8, value: u8) void {
+    dst[0] = '0' + (value / 10) % 10;
+    dst[1] = '0' + (value % 10);
+}
+
+fn appendStr(buf: []u8, pos: *usize, s: []const u8) void {
+    const avail = if (buf.len > pos.*) buf.len - pos.* else 0;
+    const n = @min(avail, s.len);
+    @memcpy(buf[pos.* .. pos.* + n], s[0..n]);
+    pos.* += n;
+}
+
+fn appendUint(buf: []u8, pos: *usize, value: u32) void {
+    var tmp: [10]u8 = undefined;
+    var n: usize = 0;
+    var v = value;
+    if (v == 0) {
+        tmp[0] = '0';
+        n = 1;
+    } else {
+        while (v > 0 and n < tmp.len) : (n += 1) {
+            tmp[n] = @intCast('0' + (v % 10));
+            v /= 10;
+        }
+    }
+    while (n > 0) {
+        n -= 1;
+        if (pos.* < buf.len) {
+            buf[pos.*] = tmp[n];
+            pos.* += 1;
+        }
+    }
+}
+
+fn saturatingAddU16(a: u16, b: u16) u16 {
+    return a +| b;
+}
+
+fn eqlAsciiIgnoreCase(a: []const u8, b: []const u8) bool {
+    if (a.len != b.len) return false;
+    for (a, b) |ca, cb| {
+        const la: u8 = if (ca >= 'A' and ca <= 'Z') ca + 32 else ca;
+        const lb: u8 = if (cb >= 'A' and cb <= 'Z') cb + 32 else cb;
+        if (la != lb) return false;
+    }
+    return true;
+}

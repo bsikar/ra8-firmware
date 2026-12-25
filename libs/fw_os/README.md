@@ -90,6 +90,12 @@ const CounterApp = struct {
   staging/verification/trial-boot & automatic `CrashRecovery`-coupled rollback;
   VFS namespace & `.fwapp` sandbox path guard with safe SD hot-eject; and
   coalescing cooperative timer wheel & tickless sleep planner.
+- **`os.input_buttons` & `os.status_bar`:** Zero-heap hardware button
+  debouncer, repeat-rate key-hold, left/right-hand page-turn remap, and
+  multi-button chords (`power+vol_down` screenshot, `shutter_half` AF-lock,
+  long-power shutdown, 10s force-reset); plus unified top status-bar model
+  & Light/Dark E-Ink `Canvas` renderer (`HH:MM`, 2S battery/charging/PD,
+  Wi-Fi RSSI, BT codec, audio route/mute, frontlight %, sync/thermal).
 
 ## Building & Testing
 
