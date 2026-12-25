@@ -22,7 +22,7 @@
 //! -Dzig-optimize=<mode> -Dhost-optimize=<mode>
 
 const std = @import("std");
-const ra8_build = @import("../../tools/zig_build/build.zig");
+const ra8_build = @import("../../tools/host_ar/build.zig");
 const workspace = @import("../../zig_build/workspace/all.zig");
 const affected = @import("affected.zig");
 const core_hal = @import("core_hal.zig");

@@ -4,7 +4,7 @@
     .fingerprint = 0x8ccea22dd20e81e6,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         .fw_core = .{ .path = "../../core/fw_core" },
         .fw_ui = .{ .path = "../fw_ui" },
     },

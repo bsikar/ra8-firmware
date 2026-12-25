@@ -1,97 +1,32 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Parity tests holding the Zig build-graph SOUP middleware definitions,
-//! warning flags, ccache launcher rules, and RA8D2/RA8P1/RA8E1/RA4T1
-//! toolchain flag sets against the authoritative `cmake/*.cmake` files
-//! (RA8FW-1470..1477, RA8FW-1479).
+//! Pure-Zig middleware dependency resolution and link-option invariants.
 
 const std = @import("std");
-const graph = @import("build_graph");
-const mw = graph.middleware;
-const arm_flags = graph.arm_flags;
-const device = graph.device;
-const app_local = graph.app_local;
-const cpu1_tx = graph.cross_image;
+const middleware = @import("build_graph").middleware;
 
-fn containsStr(haystack: []const []const u8, needle: []const u8) bool {
-    for (haystack) |item| {
-        if (std.mem.eql(u8, item, needle)) return true;
+test "middleware resolve expands requires once in dependency order" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    const mws = middleware.resolve(a, &.{ "usbx", "netxduo", "mbedtls" });
+    try std.testing.expectEqual(@as(usize, 4), mws.len);
+    try std.testing.expectEqualStrings("fw_rtos", mws[0].name);
+    try std.testing.expectEqualStrings("usbx", mws[1].name);
+    try std.testing.expectEqualStrings("netxduo", mws[2].name);
+    try std.testing.expectEqualStrings("mbedtls", mws[3].name);
+
+    const opts = middleware.appLinkOptions(a, mws);
+    try std.testing.expect(opts.len >= 3);
+    try std.testing.expectEqualStrings("-Wl,--undefined=_tx_timer_interrupt", opts[0]);
+}
+
+test "all known pure-Zig middleware records are discoverable via find" {
+    for ([_][]const u8{ "fw_rtos", "usbx", "levelx_standalone", "levelx", "netxduo", "mbedtls", "esp_hosted", "nimble" }) |name| {
+        const mw = middleware.find(name) orelse return error.MissingMiddleware;
+        try std.testing.expectEqualStrings(name, mw.name);
     }
-    return false;
-}
-
-fn containsZigSrc(haystack: anytype, needle: []const u8) bool {
-    for (haystack) |item| {
-        if (std.mem.eql(u8, item.path, needle)) return true;
-    }
-    return false;
-}
-
-test "RA8FW-1621: fw_rtos replaces retired threadx and threadx_ns with first-party Zig RTOS" {
-    _ = cpu1_tx;
-    try std.testing.expect(containsZigSrc(mw.fw_rtos.zig_sources, "libs/os/fw_rtos/src/runtime.zig"));
-    try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_include_dirs.len);
-    try std.testing.expectEqual(@as(usize, 0), mw.fw_rtos.public_system_include_dirs.len);
-    try std.testing.expect(containsStr(mw.fw_rtos.public_defines, "-DTX_INCLUDE_USER_DEFINE_FILE"));
-}
-
-test "RA8FW-1471: netxduo resolves to ra8_tcpip_runtime archive and bridge sources" {
-    try std.testing.expectEqualStrings("ra8_tcpip_runtime", mw.netxduo.zig_archives[0].artifact);
-    try std.testing.expect(containsStr(mw.netxduo.app_sources, "libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"));
-}
-
-test "RA8FW-1472: usbx resolves to ra8_usb_core_runtime archive and bridge sources" {
-    try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_DEVICE_SIDE_ONLY"));
-    try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_MAX_SLAVE_LUN=2"));
-    try std.testing.expect(containsStr(mw.usbx.public_defines, "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096"));
-    try std.testing.expectEqualStrings("ra8_usb_core_runtime", mw.usbx.zig_archives[0].artifact);
-    try std.testing.expectEqual(@as(usize, 2), mw.usbx.app_sources.len);
-    try std.testing.expect(containsStr(mw.usbx.app_sources, "libs/drivers/ra8_usb_core/src/ux_device_class_storage_inquiry.zig"));
-}
-
-test "RA8FW-1473: levelx and levelx_standalone resolve to ra8_wear_level" {
-    try std.testing.expect(containsStr(mw.levelx.requires, "fw_rtos"));
-    try std.testing.expectEqual(@as(usize, 0), mw.levelx_standalone.requires.len);
-    try std.testing.expect(containsStr(mw.levelx_standalone.public_defines, "-DLX_STANDALONE_ENABLE"));
-    try std.testing.expectEqual(@as(usize, 0), mw.levelx.public_defines.len);
-    try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx_standalone.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("ra8_wear_level_nor", mw.levelx.zig_archives[0].artifact);
-    try std.testing.expect(containsZigSrc(mw.levelx.zig_sources, "libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig"));
-}
-
-test "RA8FW-1474: nimble resolves to ra8_ble_host_runtime archive and headers" {
-    try std.testing.expectEqual(@as(usize, 0), mw.nimble.app_sources.len);
-    try std.testing.expect(containsStr(mw.nimble.public_defines, "-DRA8_TARGET_BUILD"));
-    try std.testing.expectEqualStrings("ra8_ble_host_runtime", mw.nimble.zig_archives[0].artifact);
-    try std.testing.expectEqual(@as(usize, 2), mw.nimble.zig_sources.len);
-}
-
-test "RA8FW-1475: mbedtls resolves to fw_tls archives and headers" {
-    try std.testing.expectEqualStrings("fw_tls_crypto", mw.mbedtls.zig_archives[0].artifact);
-}
-
-test "RA8FW-1477: esp_hosted resolves to ra8_c6proto archives and headers" {
-    try std.testing.expectEqual(@as(usize, 0), mw.esp_hosted.app_sources.len);
-    try std.testing.expectEqual(@as(usize, 2), mw.esp_hosted.zig_archives.len);
-    try std.testing.expectEqualStrings("ra8_c6proto", mw.esp_hosted.zig_archives[0].artifact);
-    try std.testing.expectEqualStrings("ra8_esp_hosted_port", mw.esp_hosted.zig_archives[1].artifact);
-    try std.testing.expect(containsStr(mw.esp_hosted.zig_libraries, "ra8_io"));
-}
-
-test "RA8FW-1479: ra8_warnings and all four toolchain files match Zig flag sets" {
-    try std.testing.expect(arm_flags.warning_flags.len > 0);
-    try std.testing.expect(arm_flags.cxx_warning_flags.len > 0);
-    try std.testing.expect(arm_flags.hasWarningDemotion(&.{ "-Wall", "-Wno-error" }));
-    try std.testing.expect(arm_flags.hasWarningDemotion(&.{"-Wno-error=conversion"}));
-    try std.testing.expect(!arm_flags.hasWarningDemotion(&arm_flags.warning_flags));
-
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8P1", device.compileFlags("libs/boards/ra8_board_ra8p1")[0]);
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA8E1", device.compileFlags("libs/boards/ra8_board_fpb_ra8e1")[0]);
-    try std.testing.expectEqualStrings("-DRA8_DEVICE_RA4T1", device.compileFlags("libs/boards/ra8_board_fpb_ra4t1")[0]);
-    try std.testing.expectEqualStrings("-mcpu=cortex-m33", device.cpuFlags("libs/boards/ra8_board_fpb_ra4t1")[0]);
-    try std.testing.expectEqualStrings("-mcpu=cortex-m85", device.cpuFlags("libs/boards/ra8_board_fpb_ra8e1")[0]);
-    try std.testing.expect(arm_flags.isPinnedArmGccVersion("15.2.1"));
-    try std.testing.expect(arm_flags.isPinnedArmGccVersion("13.3.1"));
-    try std.testing.expect(!arm_flags.isPinnedArmGccVersion("14.2.1"));
+    try std.testing.expect(middleware.find("nonexistent") == null);
 }

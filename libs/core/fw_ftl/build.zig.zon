@@ -6,8 +6,8 @@
     .dependencies = .{
         .@"if" = .{ .path = "../if" },
         .fw_core = .{ .path = "../fw_core" },
-        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

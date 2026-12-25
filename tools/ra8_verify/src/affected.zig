@@ -41,7 +41,7 @@ const full_prefixes = [_][]const u8{
     "scripts/builders/",
     "scripts/ci/",
     "scripts/emu/",
-    "tools/zig_build/",
+    "tools/host_ar/",
 };
 
 const skip_exact = [_][]const u8{

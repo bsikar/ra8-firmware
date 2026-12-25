@@ -7,8 +7,8 @@
         .ra8_io = .{ .path = "../../core/ra8_io" },
         .fw_fs = .{ .path = "../../core/fw_fs" },
         .@"if" = .{ .path = "../../core/if" },
-        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

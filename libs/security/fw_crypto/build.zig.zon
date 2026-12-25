@@ -6,8 +6,8 @@
     .fingerprint = 0x63926471ca74d35d,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
         // Turns the vendored PSA headers into the `psa_h` module the on-target
         // backend imports.
         // Same pins as the root build.zig.zon; the on-target backend reads

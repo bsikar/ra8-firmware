@@ -162,7 +162,7 @@
     <text x="954" y="232" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">Build &amp; Guards</text>
     <text x="954" y="254" text-anchor="middle" fill="#57606a" font-size="9">build.zig +</text>
     <text x="954" y="270" text-anchor="middle" fill="#57606a" font-size="9">build.zig.zon</text>
-    <text x="954" y="286" text-anchor="middle" fill="#57606a" font-size="9">tools/zig_build/</text>
+    <text x="954" y="286" text-anchor="middle" fill="#57606a" font-size="9">tools/host_ar/</text>
     <text x="954" y="308" text-anchor="middle" fill="#0969da" font-size="9">check_portability.py</text>
     <text x="954" y="324" text-anchor="middle" fill="#57606a" font-size="9">forbids fw_* -&gt; ra8_*</text>
 

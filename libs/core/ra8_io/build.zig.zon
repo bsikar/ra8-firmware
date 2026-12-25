@@ -7,8 +7,8 @@
         .@"if" = .{ .path = "../if" },
         .fw_fs = .{ .path = "../fw_fs" },
         .fw_compress = .{ .path = "../../codecs/fw_compress" },
-        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

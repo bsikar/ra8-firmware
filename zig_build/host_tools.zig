@@ -30,7 +30,7 @@ pub const targets = [_]ToolTarget{
     .{ .name = "mkfontimg", .dir = "tools/mkfontimg" },
     .{ .name = "translate_eval", .dir = "tools/translate_eval" },
     .{ .name = "translate_models", .dir = "tools/translate_models" },
-    .{ .name = "zig_build", .dir = "tools/zig_build" },
+    .{ .name = "zig_build", .dir = "tools/host_ar" },
 };
 
 pub fn add(

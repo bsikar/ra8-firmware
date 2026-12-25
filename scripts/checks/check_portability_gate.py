@@ -426,7 +426,7 @@ def _run_selftest() -> int:
         # 1. Clean portable lib + clean non-Renesas board -> pass.
         (root / "libs" / "fw_demo" / "src").mkdir(parents=True)
         (root / "libs" / "fw_demo" / "build.zig.zon").write_text(
-            '.{ .name = .fw_demo, .dependencies = .{ .ra8_zig_build = .{ .path = "../../tools/zig_build" } } }\n',
+            '.{ .name = .fw_demo, .dependencies = .{ .ra8_zig_build = .{ .path = "../../tools/host_ar" } } }\n',
             encoding="utf-8",
         )
         (root / "libs" / "fw_demo" / "src" / "root.zig").write_text(

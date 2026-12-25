@@ -10,7 +10,7 @@
         .ra8_board_ek_ra8d2 = .{ .path = "../../boards/ra8_board_ek_ra8d2" },
         .ra8_hal = .{ .path = "../../hal/ra8_hal" },
         .fw_core = .{ .path = "../../core/fw_core" },
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

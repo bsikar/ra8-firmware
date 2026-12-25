@@ -1,133 +1,43 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Vendored middleware (`USES`) for the root build graph (part of RA8FW-339).
-//!
-//! An app names a middleware in `USES` and `ra8_add_app()` does four separate
-//! things with it, none of which the graph could see until this slice: it
-//! compiles the middleware's own translation units at a bar that is NOT the
-//! app's bar, it exports include directories and preprocessor defines onto the
-//! app's own translation units, it forces link options onto the app link, and
-//! it hands the app a static archive rather than a pile of objects.
-//!
-//! The four are independent, and three of them fail SILENTLY when they are
-//! missing: an app compiled without the exported define gets a different
-//! `tx_api.h`, an app linked without `--undefined=_tx_timer_interrupt` links
-//! clean and never advances its time base (the USB-FS no-timer-tick bug), and objects linked
-//! directly instead of through an archive pull in members a static link would
-//! have left out. Only the source set fails loudly.
+//! Pure-Zig middleware (`USES`) registry for the root build graph.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const arm_flags = @import("arm_flags.zig");
 const pkg_path = @import("pkg_path.zig");
-const extra = @import("middleware_extra.zig");
-const app_local = @import("app_local.zig");
-pub const line_patch = @import("line_patch.zig");
+
+pub const ZigArchive = struct {
+    dep: []const u8,
+    artifact: []const u8,
+};
+
+pub const ZigSource = struct {
+    path: []const u8,
+    cpu: *const std.Target.Cpu.Model,
+};
 
 pub const Middleware = struct {
     name: []const u8,
-
-    /// Basenames dropped from the globs above because a project-owned copy
-    /// replaces them. Getting this wrong is a duplicate-symbol link error on a
-    /// good day and the wrong low-level init on a bad one.
-    replaced_basenames: []const []const u8,
-
-    /// Project-owned sources compiled into the same archive, named one by one.
-    project_sources: []const []const u8,
-
-    /// PRIVATE include directories: the middleware's own TUs see them, the app
-    /// does not get them from here.
-    private_include_dirs: []const []const u8,
-
-    /// PUBLIC include directories: on the middleware's TUs AND appended to the
-    /// app's include path, after everything the app already had.
-    public_include_dirs: []const []const u8,
-
-    /// PUBLIC SYSTEM include directories (`-isystem`), which is what keeps the
-    /// vendor headers' diagnostics from firing inside the app's `-Werror` bar.
-    /// They come after every `-I` on both.
-    public_system_include_dirs: []const []const u8,
-
-    /// PRIVATE SYSTEM include directories (`-isystem`), visible to the
-    /// middleware's own TUs but not exported onto consuming apps.
-    private_system_include_dirs: []const []const u8 = &.{},
-
-    /// PUBLIC compile definitions, on the middleware's TUs and the app's.
-    public_defines: []const []const u8,
-
-    /// PRIVATE compile definitions, on the middleware's own TUs only.
-    private_defines: []const []const u8 = &.{},
-
-    /// INTERFACE link options, forced onto the app's link line.
-    link_options: []const []const u8,
-
-    /// True when this middleware's listfile declares its PUBLIC include
-    /// directory BEFORE its PRIVATE ones, so `-Iport/threadx/inc` lands ahead
-    /// of `-Ilibs/fw_core/inc` on the middleware's own compile line.
-    public_include_dirs_first: bool = false,
-
-    /// Project-owned Zig roots compiled into the same archive (RA8FW-526).
-    /// Each is one object for thumb/eabihf at its own CPU, and its
-    /// `@cImport` sees exactly this archive's include path and defines, so
-    /// it reads the vendored structs in the layout the C half compiles.
-    zig_sources: []const ZigSource = &.{},
-
-    /// Middlewares this one compiles against: its own TUs get their PUBLIC
-    /// defines and include directories, the way `target_link_libraries(<mw>
-    /// PRIVATE <dep>)` hands them over. The app names the dependency in USES
-    /// itself; nothing here adds it to the link.
+    public_defines: []const []const u8 = &.{},
+    public_include_dirs: []const []const u8 = &.{},
+    public_system_include_dirs: []const []const u8 = &.{},
+    link_options: []const []const u8 = &.{},
     requires: []const []const u8 = &.{},
-
     link_objects: bool = false,
-
-    /// Project-owned sources the middleware adds to the APP's own sources
-    /// (a `RA8_<NAME>_PORT_SOURCES` global property). They are compiled at
-    /// the app's bar, -Werror and all, not at the middleware's.
-    app_sources: []const []const u8 = &.{},
-
-    /// `-I` directories the middleware's port library adds to the app only,
-    /// after its public ones. Its own TUs never see them.
-    app_include_dirs: []const []const u8 = &.{},
-
+    zig_archives: []const ZigArchive = &.{},
+    zig_sources: []const ZigSource = &.{},
     zig_libraries: []const []const u8 = &.{},
-
-    /// First-party Zig library packages supplying an archive by explicit dep/artifact name.
-    zig_archives: []const app_local.ZigArchive = &.{},
-
-    /// Vendored headers recompiled with some lines rewritten (RA8FW-484).
-    /// Each lands in a generated directory that goes FIRST on the
-    /// middleware's own `-I` path, so it shadows the vendored copy on the
-    /// `-isystem` path. Only the middleware's TUs see it: no app links a
-    /// middleware that sets this yet, and the compile database lists the
-    /// vendored path.
-    patched_headers: []const HeaderPatch = &.{},
+    app_sources: []const []const u8 = &.{},
 };
 
-/// One vendored header and the whole lines rewritten in its generated copy.
-pub const HeaderPatch = struct {
-    /// The vendored header, `pkg:`-prefixed like the other directories.
-    header: []const u8,
-    rewrites: []const line_patch.Rewrite,
-};
-
-/// First-party Zig RTOS ThreadX C-ABI compatibility archive backed by
-/// `libs/os/fw_rtos/src/runtime.zig` (`RA8FW-1621`). Replaces both legacy
-/// Eclipse ThreadX (`threadx` / `threadx_ns`) archives cleanly with zero SOUP.
 pub const fw_rtos = Middleware{
     .name = "fw_rtos",
-    .replaced_basenames = &.{},
-    .project_sources = &.{},
     .zig_sources = &.{
-        .{
-            .path = "libs/os/fw_rtos/src/runtime.zig",
-            .cpu = &std.Target.arm.cpu.cortex_m85,
-        },
+        .{ .path = "libs/os/fw_rtos/src/runtime.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
     },
-    .private_include_dirs = &.{},
-    .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{},
     .public_defines = &.{"-DTX_INCLUDE_USER_DEFINE_FILE"},
     .link_options = &.{
         "-Wl,--undefined=_tx_timer_interrupt",
@@ -136,49 +46,26 @@ pub const fw_rtos = Middleware{
     },
 };
 
-/// First-party Zig USB 2.0 device stack + USBX C-ABI compat (`libs/drivers/ra8_usb_core`).
 pub const usbx = Middleware{
     .name = "usbx",
-    .replaced_basenames = &.{},
-    .project_sources = &.{},
-    .private_include_dirs = &.{},
-    .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{},
     .public_defines = &.{ "-DUX_MAX_SLAVE_LUN=2", "-DUX_DEVICE_SIDE_ONLY", "-DUX_SLAVE_REQUEST_DATA_MAX_LENGTH=4096" },
-    .link_options = &.{},
     .requires = &.{"fw_rtos"},
     .zig_archives = &.{.{ .dep = "ra8_usb_core", .artifact = "ra8_usb_core_runtime" }},
     .app_sources = &.{
         "libs/drivers/ra8_usb_core/src/ux_dcd_ra8_usb.zig",
         "libs/drivers/ra8_usb_core/src/ux_device_class_storage_inquiry.zig",
     },
-    .app_include_dirs = &.{},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_wear_level`) in standalone mode.
 pub const levelx_standalone = Middleware{
     .name = "levelx_standalone",
-    .replaced_basenames = &.{},
-    .project_sources = &.{},
-    .private_include_dirs = &.{},
-    .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{},
     .public_defines = &.{"-DLX_STANDALONE_ENABLE"},
-    .link_options = &.{},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
 };
 
-/// First-party Zig NOR wear-levelling (`ra8_wear_level`) over ThreadX and `ra8_xspi`.
 pub const levelx = Middleware{
     .name = "levelx",
-    .replaced_basenames = &.{},
-    .project_sources = &.{},
-    .private_include_dirs = &.{},
-    .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{},
-    .public_defines = &.{},
-    .link_options = &.{},
     .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_wear_level", .artifact = "ra8_wear_level_nor" }},
@@ -186,183 +73,110 @@ pub const levelx = Middleware{
         .path = "libs/drivers/ra8_wear_level/src/lx_nor_driver_ra8_xspi.zig",
         .cpu = &std.Target.arm.cpu.cortex_m85,
     }},
-    .app_include_dirs = &.{},
 };
 
-/// First-party Zig TCP/IP stack + NetX Duo C-ABI compat (`libs/net/ra8_tcpip`).
 pub const netxduo = Middleware{
     .name = "netxduo",
-    .replaced_basenames = &.{},
-    .project_sources = &.{},
-    .private_include_dirs = &.{},
-    .public_include_dirs = &.{},
-    .public_system_include_dirs = &.{},
-    .public_defines = &.{},
-    .link_options = &.{},
     .requires = &.{"fw_rtos"},
     .link_objects = true,
     .zig_archives = &.{.{ .dep = "ra8_tcpip", .artifact = "ra8_tcpip_runtime" }},
     .app_sources = &.{"libs/net/ra8_tcpip/src/nx_ether_driver_ra8_eth.zig"},
-    .app_include_dirs = &.{},
 };
 
-pub const mbedtls = extra.mbedtls;
-pub const esp_hosted = extra.esp_hosted;
-pub const nimble = extra.nimble;
+pub const mbedtls = Middleware{
+    .name = "mbedtls",
+    .link_objects = true,
+    .zig_archives = &.{.{ .dep = "fw_tls", .artifact = "fw_tls_crypto" }},
+};
+
+pub const esp_hosted = Middleware{
+    .name = "esp_hosted",
+    .requires = &.{"fw_rtos"},
+    .link_objects = true,
+    .zig_archives = &.{
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_c6proto" },
+        .{ .dep = "ra8_c6proto", .artifact = "ra8_esp_hosted_port" },
+    },
+    .zig_libraries = &.{"ra8_io"},
+};
+
+pub const nimble = Middleware{
+    .name = "nimble",
+    .public_defines = &.{"-DRA8_TARGET_BUILD"},
+    .requires = &.{"fw_rtos"},
+    .zig_archives = &.{.{ .dep = "ra8_ble_host", .artifact = "ra8_ble_host_runtime" }},
+    .zig_sources = &.{
+        .{ .path = "libs/net/ra8_ble_host/src/ble_hci_ra8_ble.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
+        .{ .path = "libs/net/ra8_ble_host/src/nimble_npl_threadx.zig", .cpu = &std.Target.arm.cpu.cortex_m85 },
+    },
+    .link_objects = true,
+};
 
 const known = [_]Middleware{ fw_rtos, usbx, levelx_standalone, levelx, netxduo, mbedtls, esp_hosted, nimble };
 
-/// The middleware record for one `USES` entry, or null when the graph does not
-/// know it yet. An app naming an unknown middleware is a build error rather
-/// than an app quietly built without it (see `resolve`).
 pub fn find(name: []const u8) ?Middleware {
-    if (std.mem.eql(u8, name, "threadx") or std.mem.eql(u8, name, "threadx_ns")) {
-        return fw_rtos;
-    }
-    for (known) |candidate| {
-        if (std.mem.eql(u8, candidate.name, name)) return candidate;
+    for (known) |mw| {
+        if (std.mem.eql(u8, mw.name, name)) return mw;
     }
     return null;
 }
 
-/// Every middleware an app uses, in the order it names them.
 pub fn resolve(allocator: std.mem.Allocator, uses: []const []const u8) []const Middleware {
     var out: std.ArrayList(Middleware) = .empty;
     for (uses) |name| {
-        const record = find(name) orelse std.debug.panic(
-            "ra8: app names USES {s}, which the root build graph does not know yet",
-            .{name},
-        );
-        out.append(allocator, record) catch @panic("OOM");
+        const mw = find(name) orelse std.debug.panic("ra8: unknown middleware '{s}' in USES", .{name});
+        appendWithRequires(allocator, &out, mw);
     }
-    return out.items;
+    return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-/// The preprocessor defines the middleware set exports onto the APP's own
-/// translation units. Missing one is not a compile error, it is a different
-/// kernel configuration.
+fn appendWithRequires(allocator: std.mem.Allocator, out: *std.ArrayList(Middleware), mw: Middleware) void {
+    for (mw.requires) |req_name| {
+        const req = find(req_name) orelse std.debug.panic("ra8: unknown required middleware '{s}'", .{req_name});
+        appendWithRequires(allocator, out, req);
+    }
+    for (out.items) |existing| {
+        if (std.mem.eql(u8, existing.name, mw.name)) return;
+    }
+    out.append(allocator, mw) catch @panic("OOM");
+}
+
 pub fn appDefines(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (mws) |mw| out.appendSlice(allocator, mw.public_defines) catch @panic("OOM");
-    return out.items;
+    return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-/// The `-I` directories appended to the app's include path, after everything
-/// `crossIncludeDirs` already put there.
-pub fn appIncludeDirs(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    for (mws) |mw| {
-        out.appendSlice(allocator, mw.public_include_dirs) catch @panic("OOM");
-        out.appendSlice(allocator, mw.app_include_dirs) catch @panic("OOM");
-    }
-    return out.items;
+pub fn appIncludeDirs(_: std.mem.Allocator, _: []const Middleware) []const []const u8 {
+    return &.{};
 }
 
-/// The project-owned sources the middleware set adds to the app's own.
+pub fn appSystemIncludeDirs(_: std.mem.Allocator, _: []const Middleware) []const []const u8 {
+    return &.{};
+}
+
 pub fn appSources(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (mws) |mw| out.appendSlice(allocator, mw.app_sources) catch @panic("OOM");
-    return out.items;
+    return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-/// The `-isystem` directories, which come after every `-I` on the app line.
-pub fn appSystemIncludeDirs(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    for (mws) |mw| out.appendSlice(allocator, mw.public_system_include_dirs) catch @panic("OOM");
-    return out.items;
-}
-
-/// The link options the middleware set forces onto the app link.
 pub fn appLinkOptions(allocator: std.mem.Allocator, mws: []const Middleware) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (mws) |mw| out.appendSlice(allocator, mw.link_options) catch @panic("OOM");
-    return out.items;
+    return out.toOwnedSlice(allocator) catch @panic("OOM");
 }
 
-/// The middleware's own include path, in compiler order: private, then public,
-/// then the system directories. The app's path is a different list entirely
-/// (this one has no board, no app directory, no net/usb PAL).
-pub fn includeDirs(allocator: std.mem.Allocator, mw: Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    if (mw.public_include_dirs_first) {
-        out.appendSlice(allocator, mw.public_include_dirs) catch @panic("OOM");
-        out.appendSlice(allocator, mw.private_include_dirs) catch @panic("OOM");
-    } else {
-        out.appendSlice(allocator, mw.private_include_dirs) catch @panic("OOM");
-        out.appendSlice(allocator, mw.public_include_dirs) catch @panic("OOM");
-    }
-    for (required(allocator, mw)) |dep| out.appendSlice(allocator, dep.public_include_dirs) catch @panic("OOM");
-    return out.items;
-}
-
-/// The middleware's own `-isystem` path: its directories, then each required
-/// middleware's, the order the usbx_objs compile line has.
-pub fn systemIncludeDirs(allocator: std.mem.Allocator, mw: Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    out.appendSlice(allocator, mw.public_system_include_dirs) catch @panic("OOM");
-    out.appendSlice(allocator, mw.private_system_include_dirs) catch @panic("OOM");
-    for (required(allocator, mw)) |dep| out.appendSlice(allocator, dep.public_system_include_dirs) catch @panic("OOM");
-    return out.items;
-}
-
-/// The defines on the middleware's own TUs: each required middleware's
-/// PUBLIC ones first, then its own.
-pub fn unitDefines(allocator: std.mem.Allocator, mw: Middleware) []const []const u8 {
-    var out: std.ArrayList([]const u8) = .empty;
-    for (required(allocator, mw)) |dep| out.appendSlice(allocator, dep.public_defines) catch @panic("OOM");
-    out.appendSlice(allocator, mw.public_defines) catch @panic("OOM");
-    out.appendSlice(allocator, mw.private_defines) catch @panic("OOM");
-    return out.items;
-}
-
-fn required(allocator: std.mem.Allocator, mw: Middleware) []const Middleware {
-    return resolve(allocator, mw.requires);
-}
-
-/// True when `basename` is one the project replaces, so the vendored glob must
-/// drop it.
-pub fn isReplaced(mw: Middleware, basename: []const u8) bool {
-    for (mw.replaced_basenames) |replaced| {
-        if (std.mem.eql(u8, replaced, basename)) return true;
-    }
-    return false;
-}
-
-pub const Unit = struct {
-    path: []const u8,
-    language: enum { c, cxx_project, assembly, assembly_cpp },
-};
-
-/// Every project-owned translation unit compiled into the middleware archive.
-pub fn units(b: *std.Build, mw: Middleware) []const Unit {
-    var out: std.ArrayList(Unit) = .empty;
-    for (mw.project_sources) |source| {
-        const lang: @FieldType(Unit, "language") = if (std.mem.endsWith(u8, source, ".S"))
-            .assembly
-        else if (std.mem.endsWith(u8, source, ".cc") or std.mem.endsWith(u8, source, ".cpp"))
-            .cxx_project
-        else
-            .c;
-        out.append(b.allocator, .{ .path = source, .language = lang }) catch @panic("OOM");
-    }
-    return out.items;
-}
-
-pub const ZigSource = struct {
-    path: []const u8,
-    cpu: *const std.Target.Cpu.Model,
-};
-
-/// A `-DNAME` or `-DNAME=VALUE` flag as the name and value translate-c is
-/// given. A bare name is 1, gcc's default; anything else is not a define.
 pub const Define = struct { name: []const u8, value: []const u8 };
 
 pub fn splitDefine(flag: []const u8) ?Define {
-    if (!std.mem.startsWith(u8, flag, "-D") or flag.len == 2) return null;
+    if (!std.mem.startsWith(u8, flag, "-D")) return null;
     const body = flag[2..];
-    const eq = std.mem.indexOfScalar(u8, body, '=') orelse return .{ .name = body, .value = "1" };
-    if (eq == 0) return null;
-    return .{ .name = body[0..eq], .value = body[eq + 1 ..] };
+    if (body.len == 0 or body[0] == '=') return null;
+    if (std.mem.indexOfScalar(u8, body, '=')) |eq| {
+        return .{ .name = body[0..eq], .value = body[eq + 1 ..] };
+    }
+    return .{ .name = body, .value = "1" };
 }
 
 pub const Toolchain = struct {
@@ -376,36 +190,6 @@ pub const Toolchain = struct {
     zigcc: ?lld_toolchain.Config = null,
 };
 
-pub fn unitDriver(tc: Toolchain, unit: Unit) []const u8 {
-    return switch (unit.language) {
-        .cxx_project => tc.gxx,
-        .c, .assembly, .assembly_cpp => tc.gcc,
-    };
-}
-
-/// The flags one unit is really given, its own language's set. Neither carries
-/// a warning flag: the vendored sources have their COMPILE_OPTIONS wiped, and
-/// the first-party SysTick glue beside them is in the same target, which never
-/// carried the first-party profile either. That asymmetry with the app's own
-/// TUs is the thing worth seeing in the compile database.
-pub fn unitFlags(tc: Toolchain, mw: Middleware, unit: Unit) []const []const u8 {
-    _ = mw;
-    return switch (unit.language) {
-        .c => tc.c_flags,
-        .cxx_project => tc.cxx_flags,
-        .assembly, .assembly_cpp => tc.asm_flags,
-    };
-}
-
-/// The driver's language switch a unit needs on top of its flags: a lowercase
-/// `.s` that still has to go through the preprocessor.
-pub fn languageFlags(unit: Unit) []const []const u8 {
-    return switch (unit.language) {
-        .assembly_cpp => &.{ "-x", "assembler-with-cpp" },
-        .c, .cxx_project, .assembly => &.{},
-    };
-}
-
 pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
     const archive_step = lld_toolchain.startAr(b, tc.zigcc, tc.ar);
     const archive = archive_step.addOutputFileArg(b.fmt("lib{s}.a", .{mw.name}));
@@ -413,55 +197,14 @@ pub fn add(b: *std.Build, mw: Middleware, tc: Toolchain) std.Build.LazyPath {
     return archive;
 }
 
-/// Compile every unit and hand back the objects, for a middleware whose
-/// objects go straight onto the app link (`link_objects`), and for `add`.
 pub fn addObjects(b: *std.Build, mw: Middleware, tc: Toolchain) []const std.Build.LazyPath {
-    const include_dirs = includeDirs(b.allocator, mw);
-    const defines = unitDefines(b.allocator, mw);
-    const system_dirs = systemIncludeDirs(b.allocator, mw);
-
-    const patched_dirs = patchedHeaderDirs(b, mw);
-
     var objects: std.ArrayList(std.Build.LazyPath) = .empty;
-    for (units(b, mw)) |unit| {
-        const is_cxx = unit.language == .cxx_project;
-        const is_asm = unit.language == .assembly or unit.language == .assembly_cpp;
-        const uflags = unitFlags(tc, mw, unit);
-        const driver = unitDriver(tc, unit);
-        const compile = lld_toolchain.startCompile(b, tc.zigcc, driver, lld_toolchain.cpuForFlags(uflags), is_cxx, is_asm);
-        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, tc.global_defines);
-        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, defines);
-        for (patched_dirs) |dir| compile.addPrefixedDirectoryArg("-I", dir);
-        for (include_dirs) |include_dir| {
-            compile.addPrefixedDirectoryArg("-I", pkg_path.lazy(b, include_dir));
-        }
-        for (system_dirs) |include_dir| {
-            compile.addArg("-isystem");
-            compile.addDirectoryArg(pkg_path.lazy(b, include_dir));
-        }
-        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, uflags);
-        lld_toolchain.addCompileArgs(b, compile, tc.zigcc, is_asm, is_cxx, languageFlags(unit));
-        compile.addArg("-c");
-        compile.addFileArg(pkg_path.lazy(b, unit.path));
-        compile.addArg("-o");
-        const object_name = b.fmt("{s}.o", .{std.fs.path.basename(unit.path)});
-        objects.append(b.allocator, compile.addOutputFileArg(object_name)) catch @panic("OOM");
-    }
     for (mw.zig_sources) |source| {
         objects.append(b.allocator, addZigObject(b, mw, tc, source)) catch @panic("OOM");
     }
     return objects.items;
 }
 
-/// The newlib headers gcc finds on its own and translate-c does not: the
-/// vendored headers include <stdlib.h>, and a freestanding Zig target has no
-/// libc of its own. Asked of the toolchain, never a guessed path.
-/// gcc's own freestanding headers (stddef.h, stdint.h), searched before
-/// newlib as gcc searches them. newlib's sys/_types.h asks stddef.h for
-/// wint_t through __need_wint_t, which only gcc's copy answers.
-/// One Zig root built for the archive's target. Its `c` import is the
-/// translate-c view of `source.c_headers` under the same patched, -I,
-/// -isystem and -D set the C units get, in the same order.
 fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource) std.Build.LazyPath {
     const target = b.resolveTargetQuery(arm_flags.hardFloatQuery(source.cpu, null));
     const module = b.createModule(.{
@@ -483,27 +226,4 @@ fn addZigObject(b: *std.Build, mw: Middleware, tc: Toolchain, source: ZigSource)
     const object = b.addObject(.{ .name = std.fs.path.stem(source.path), .root_module = module });
     object.bundle_compiler_rt = false;
     return object.getEmittedBin();
-}
-
-/// One generated directory per patched header, each holding the rewritten
-/// copy under the vendored basename. The rewrite runs on the host and fails
-/// the build when a line it expects is missing or repeated.
-pub fn patchedHeaderDirs(b: *std.Build, mw: Middleware) []const std.Build.LazyPath {
-    if (mw.patched_headers.len == 0) return &.{};
-    const tool = b.addExecutable(.{
-        .name = "line_patch",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("zig_build/line_patch.zig"),
-            .target = b.graph.host,
-        }),
-    });
-    var dirs: std.ArrayList(std.Build.LazyPath) = .empty;
-    for (mw.patched_headers) |patch| {
-        const run = b.addRunArtifact(tool);
-        run.addFileArg(pkg_path.lazy(b, patch.header));
-        const out = run.addOutputFileArg(std.fs.path.basename(patch.header));
-        for (patch.rewrites) |rewrite| run.addArgs(&.{ rewrite.old, rewrite.new });
-        dirs.append(b.allocator, out.dirname()) catch @panic("OOM");
-    }
-    return dirs.items;
 }

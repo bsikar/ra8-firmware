@@ -8,7 +8,7 @@
     .dependencies = .{
         .ra8_rot = .{ .path = "../ra8_rot" },
         .ra8_dfu = .{ .path = "../ra8_dfu" },
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

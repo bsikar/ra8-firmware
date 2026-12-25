@@ -9,8 +9,8 @@
             .hash = "fw_rpc-0.1.1-FrPYnQHOAwDyvDyQLxeru8JaArmWVj7fZ4jUsfML8DmT",
         },
         .fw_audio = .{ .path = "../../drivers/fw_audio" },
-        // Shared host-target selection (see tools/zig_build/macos_host.zig, RA8FW-330).
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        // Shared host-target selection (see tools/host_ar/macos_host.zig, RA8FW-330).
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

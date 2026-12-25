@@ -7,7 +7,7 @@
         .fw_ov5640 = .{ .path = "../fw_ov5640" },
         .fw_jpeg = .{ .path = "../../codecs/fw_jpeg" },
         .fw_core = .{ .path = "../../core/fw_core" },
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

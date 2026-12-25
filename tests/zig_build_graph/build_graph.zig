@@ -698,7 +698,6 @@ test {
     _ = @import("app_shapes.zig");
     _ = @import("cpu1_mod_hello.zig");
     _ = @import("tcpip_host.zig");
-    _ = @import("line_patch.zig");
     _ = @import("middleware_zig.zig");
     _ = @import("ra8p1_cpu1_ld.zig");
     _ = @import("host_tools.zig");

@@ -6,7 +6,7 @@
     .fingerprint = 0x81bb3e993527e78d,
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
-        .ra8_zig_build = .{ .path = "../../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../../tools/host_ar" },
         .ra8_net_provision = .{ .path = "../network_provision" },
         .fw_core = .{ .path = "../../../../libs/core/fw_core" },
         .ra8_hal = .{ .path = "../../../../libs/hal/ra8_hal" },

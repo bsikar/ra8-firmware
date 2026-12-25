@@ -7,7 +7,7 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .fw_app = .{ .path = "../fw_app" },
-        .ra8_zig_build = .{ .path = "../../../tools/zig_build" },
+        .ra8_zig_build = .{ .path = "../../../tools/host_ar" },
     },
     .paths = .{
         "build.zig",

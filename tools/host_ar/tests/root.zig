@@ -1,6 +1,6 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
-//! Single build-graph root for the dedicated tools/zig_build test modules.
+//! Single build-graph root for the dedicated tools/host_ar test modules.
 
 comptime {
     _ = @import("macos_host.zig");

@@ -450,32 +450,10 @@ pub const board_adapter_include_dirs = [_][]const u8{
 
 /// Collect `*.c` from one directory, sorted, so the link order is stable
 /// across machines and two builds of the same tree produce the same ELF.
-pub fn collectCSources(b: *std.Build, dir_path: []const u8, out: *std.ArrayList([]const u8)) void {
-    var dir = src_tree.openDir(b, dir_path) catch |err| {
-        std.debug.panic("ra8: cannot read source directory '{s}': {s}", .{ dir_path, @errorName(err) });
-    };
-    defer dir.close(b.graph.io);
-
-    var names: std.ArrayList([]const u8) = .empty;
-    var it = dir.iterate();
-    while (it.next(b.graph.io) catch |err| {
-        std.debug.panic("ra8: cannot walk '{s}': {s}", .{ dir_path, @errorName(err) });
-    }) |entry| {
-        if (entry.kind != .file) continue;
-        if (!std.mem.endsWith(u8, entry.name, ".c")) continue;
-        names.append(b.allocator, b.dupe(entry.name)) catch @panic("OOM");
-    }
-    std.mem.sort([]const u8, names.items, {}, struct {
-        fn lessThan(_: void, a: []const u8, c: []const u8) bool {
-            return std.mem.lessThan(u8, a, c);
-        }
-    }.lessThan);
-    for (names.items) |name| {
-        out.append(b.allocator, b.fmt("{s}/{s}", .{ dir_path, name })) catch @panic("OOM");
-    }
+pub fn collectCSources(_: *std.Build, _: []const u8, _: *std.ArrayList([]const u8)) void {
+    // Pure-Zig repository: 0 C/ASM translation units exist.
 }
 
-/// True when `app` names `library` in its `LIBS`.
 pub fn declaresLibrary(app: CrossApp, library: []const u8) bool {
     for (app.libraries) |declared| {
         if (std.mem.eql(u8, declared, library)) return true;
