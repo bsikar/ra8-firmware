@@ -4,7 +4,8 @@
 //! Public umbrella for `fw_os_security`: zero-dependency pure-Zig TrustZone
 //! key-slot policy manager, Ed25519 + SHA-256 `.fwapp` and OTA verifier,
 //! dual-copy CRC-32 + Ed25519-signed boot manifest store, XChaCha20-Poly1305
-//! encrypted credential store, and SHA-256 hash-chained security audit log.
+//! encrypted credential store, SHA-256 hash-chained security audit log,
+//! per-unit device identity & attestation, and SPKI SHA-256 TLS pinning.
 
 const std = @import("std");
 
@@ -13,6 +14,8 @@ pub const fwapp_verify = @import("fwapp_verify.zig");
 pub const secure_boot_meta = @import("secure_boot_meta.zig");
 pub const encrypted_store = @import("encrypted_store.zig");
 pub const audit_log = @import("audit_log.zig");
+pub const device_identity = @import("device_identity.zig");
+pub const tls_pinning = @import("tls_pinning.zig");
 
 // Top-level ergonomic re-exports.
 pub const KeyStoreError = keystore.KeyStoreError;
@@ -59,6 +62,21 @@ pub const ChainVerification = audit_log.ChainVerification;
 pub const AuditLog = audit_log.AuditLog;
 pub const SecurityAuditLog = audit_log.SecurityAuditLog;
 
+pub const IdentityError = device_identity.IdentityError;
+pub const ProvisioningState = device_identity.ProvisioningState;
+pub const DeviceInfo = device_identity.DeviceInfo;
+pub const AttestationChallenge = device_identity.AttestationChallenge;
+pub const AttestationReport = device_identity.AttestationReport;
+pub const DeviceIdentity = device_identity.DeviceIdentity;
+
+pub const PinError = tls_pinning.PinError;
+pub const ServiceKind = tls_pinning.ServiceKind;
+pub const PinPolicy = tls_pinning.PinPolicy;
+pub const PinMatchKind = tls_pinning.PinMatchKind;
+pub const PinValidationResult = tls_pinning.PinValidationResult;
+pub const PinEntry = tls_pinning.PinEntry;
+pub const TlsPinTable = tls_pinning.TlsPinTable;
+
 test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(keystore);
@@ -66,4 +84,6 @@ test "fw_os_security umbrella references all declarations" {
     std.testing.refAllDecls(secure_boot_meta);
     std.testing.refAllDecls(encrypted_store);
     std.testing.refAllDecls(audit_log);
+    std.testing.refAllDecls(device_identity);
+    std.testing.refAllDecls(tls_pinning);
 }

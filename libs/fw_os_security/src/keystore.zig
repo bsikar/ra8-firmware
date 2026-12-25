@@ -236,6 +236,28 @@ pub const KeyStore = struct {
         return sig.toBytes();
     }
 
+    /// Returns ONLY the 32-byte Ed25519 public key for a signing/verifying slot.
+    /// Never exports the private seed or secret half.
+    pub fn publicKeyEd25519(
+        self: *const KeyStore,
+        caller: CallerContext,
+        handle: KeyHandle,
+    ) KeyStoreError![Ed25519.PublicKey.encoded_length]u8 {
+        const slot = try self.resolveSlotConst(caller, handle, false);
+        if ((slot.purposes & (KeyPurpose.sign | KeyPurpose.verify)) == 0) {
+            return error.PurposeNotAllowed;
+        }
+        var pk_bytes: [Ed25519.PublicKey.encoded_length]u8 = undefined;
+        if (slot.key_len == Ed25519.PublicKey.encoded_length) {
+            @memcpy(&pk_bytes, slot.material[0..32]);
+        } else if (slot.key_len == Ed25519.SecretKey.encoded_length) {
+            @memcpy(&pk_bytes, slot.material[32..64]);
+        } else {
+            return error.InvalidKeyLength;
+        }
+        return pk_bytes;
+    }
+
     /// Verifies an Ed25519 signature using either a 32-byte public-key slot or
     /// the public half of a 64-byte Ed25519 secret-key slot.
     pub fn verifyEd25519(

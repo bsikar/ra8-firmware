@@ -27,6 +27,15 @@ CRC-32 + Ed25519 signed boot manifest store.
   (`AuditLog`, `SecurityAuditLog`) recording boot, `.fwapp`, anti-rollback,
   OTA, key, tamper, and factory-reset events with wraparound chain continuity
   and full `verifyChain()` tamper detection.
+- `src/device_identity.zig`: Zero-heap per-unit device identity (`DeviceIdentity`),
+  irreversible factory-provisioning FSM (`unprovisioned` -> `provisioned` ->
+  `production_locked`), factory CA certificate binding, and Ed25519-signed
+  attestation challenge/response (`AttestationReport`) via non-exportable
+  TrustZone `KeyStore` slots.
+- `src/tls_pinning.zig`: Zero-heap SPKI SHA-256 certificate pinning table
+  (`TlsPinTable`) with primary + backup zero-downtime pin rotation, Unix-epoch
+  expiry enforcement, and mandatory fail-closed policy for `OPDS`, `KOSync`,
+  and `OTA`.
 
 ## Verification
 
