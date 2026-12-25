@@ -136,6 +136,7 @@ pub fn parseZon(
         .arena = arena,
         .source = source_z,
         .diagnostics = &diagnostics,
+        .ignore_unknown_fields = true,
     }) catch |err| switch (err) {
         error.OutOfMemory => return err,
         error.ParseZon => {

@@ -52,8 +52,6 @@ pub const Device = struct {
     cpu_select_flags: []const []const u8 = &arm_flags.cpu_select_flags,
     /// CPU compile flags (`cpu_select_flags` + section splitting).
     cpu_flags: []const []const u8 = &arm_flags.cpu_flags,
-    /// Assembler flags (`cpu_select_flags` + `-g3`).
-    asm_flags: []const []const u8 = &arm_flags.asm_flags,
     /// What that toolchain file appends, in its own order. Emitted after the
     /// shared CPU flags and before the configuration's -O/-g/-D set, which is
     /// where CMake's *_INIT append puts it.
@@ -91,7 +89,6 @@ pub const devices = [_]Device{
         .board = "libs/boards/ra8_board_fpb_ra4t1",
         .cpu_select_flags = &arm_flags.m33_cpu_select_flags,
         .cpu_flags = &arm_flags.m33_cpu_flags,
-        .asm_flags = &arm_flags.m33_asm_flags,
         .compile_flags = &.{"-DRA8_DEVICE_RA4T1"},
     },
 };

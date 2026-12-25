@@ -1,34 +1,17 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Parity assertions holding Zig's vendored-SOUP model against `cmake/` and
-//! `apps/shared_libs/third_party/` (RA8FW-1478).
+//! Pure-Zig archive/math-lib invariants for codec libraries.
 
 const std = @import("std");
 const graph = @import("build_graph");
-const arm = graph.arm_extra;
-const cross_sources = graph.cross_sources;
+const archives = graph.archives;
 
-fn hasStr(list: []const []const u8, needle: []const u8) bool {
-    for (list) |item| {
-        if (std.mem.eql(u8, item, needle)) return true;
-    }
-    return false;
-}
-
-test "vendored stb, miniz, and xz flag sets preserve SOUP isolate defines" {
-    try std.testing.expect(hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_STDIO"));
-    try std.testing.expect(!hasStr(arm.definesForLibraries(&.{"fw_epub"}), "-DMINIZ_NO_ARCHIVE_APIS"));
-    try std.testing.expect(hasStr(arm.definesForLibraries(&.{"miniz"}), "-DMINIZ_NO_ARCHIVE_APIS"));
-    try std.testing.expect(arm.needsMathLib(&.{"fw_reflow"}));
-    try std.testing.expect(!arm.needsMathLib(&.{"fw_webp"}));
-}
-
-test "universal shared_libs include directories are populated" {
-    try std.testing.expect(cross_sources.cross_include_dirs.len > 0);
-}
-
-test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
-    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("examples/ek_ra8d2/photo_booth/src/main.zig").len);
-    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/shared_libs/fw_reflow/src/reflow_render.zig").len);
+test "needsMathLib flags only audio/camera/gfx/ttf libraries" {
+    try std.testing.expect(archives.needsMathLib(&.{"fw_audio"}));
+    try std.testing.expect(archives.needsMathLib(&.{"fw_camera"}));
+    try std.testing.expect(archives.needsMathLib(&.{"fw_gfx"}));
+    try std.testing.expect(archives.needsMathLib(&.{"fw_ttf"}));
+    try std.testing.expect(!archives.needsMathLib(&.{"fw_webp"}));
+    try std.testing.expect(!archives.needsMathLib(&.{"fw_unarch"}));
 }

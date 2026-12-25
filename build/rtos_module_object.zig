@@ -9,7 +9,6 @@
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const middleware = @import("middleware.zig");
-const pkg_path = @import("pkg_path.zig");
 const runtime = @import("rtos_module_rt.zig");
 const target = @import("rtos_module_target.zig");
 const table = @import("../tools/check_rtos_module_relocs/src/table.zig");
@@ -173,7 +172,7 @@ fn linkRaw(
         r.addArgs(&link_flags);
         break :blk r;
     };
-    run.addPrefixedFileArg("-T", pkg_path.lazy(b, linker_script));
+    run.addPrefixedFileArg("-T", b.path(linker_script));
     run.addArg("-o");
     const elf = run.addOutputFileArg(b.fmt("{s}.elf", .{name}));
     run.addFileArg(entry);

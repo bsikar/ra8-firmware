@@ -36,26 +36,21 @@ pub const rtos_module_target = @import("build/rtos_module_target.zig");
 pub const rtos_module_check = @import("build/rtos_module_check.zig");
 pub const cross_sources = @import("build/cross_sources.zig");
 pub const middleware = @import("build/middleware.zig");
-pub const pkg_path = @import("build/pkg_path.zig");
 pub const ns_image = @import("build/ns_image.zig");
 const ns_linker_script = @import("build/ns_linker_script.zig");
 pub const command_surface = @import("build/command_surface.zig");
 pub const app_manifest = @import("build/app_manifest.zig");
 pub const app_shapes = @import("build/app_shapes.zig");
-pub const arm_extra = @import("build/arm_extra.zig");
+pub const archives = @import("build/archives.zig");
 pub const codec_suites = @import("build/codec_suites.zig");
 pub const tcpip_host = @import("build/tcpip_host.zig");
 pub const zig_lib_tests = @import("build/zig_lib_tests.zig");
 const workspace = @import("build/workspace/all.zig");
-pub const gen_tools = @import("build/gen_tools.zig");
-pub const dev_tools = @import("build/dev_tools.zig");
-pub const ci_tools = @import("build/ci_tools.zig");
-pub const emu_hil_tools = @import("build/emu_hil_tools.zig");
-pub const host_tools = @import("build/host_tools.zig");
-pub const host_tests = @import("build/host_tests.zig");
+pub const tools = @import("build/tools.zig");
+pub const host_tools = tools.host_tools;
+pub const host_tests = tools.host_tests;
 pub const build_checks = @import("build/build_checks.zig");
 pub const size_gates = @import("build/size_gates.zig");
-pub const dfu_tool = @import("build/dfu_tool.zig");
 
 /// The root graph's own Zig test root, declared in .zig-test-contract.json
 /// so `check_zig.py --test` (bsikar/ra8-ci) covers this build root too.
@@ -152,9 +147,7 @@ pub fn build(b: *std.Build) void {
     app_manifest.addTests(b, zig_test_step, graph_test_module);
     const graph_tests = b.addTest(.{ .root_module = graph_test_module });
     zig_test_step.dependOn(&b.addRunArtifact(graph_tests).step);
-    dev_tools.addTests(b, zig_test_step, optimize);
-    ci_tools.addTests(b, zig_test_step, optimize);
-    emu_hil_tools.addTests(b, zig_test_step, optimize);
+    tools.addCoreToolTests(b, zig_test_step, optimize);
     codec_suites.addParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
 
     cross_build.addMiddlewareParityTests(b, zig_test_step, graph_test_module.import_table.get("build_graph").?);
@@ -252,17 +245,17 @@ pub fn build(b: *std.Build) void {
     // The app tree's own shape ledger: every ra8_add_app() declaration under
     // examples/ and apps/, reduced to its shape and diffed against the
     // committed file, so a new KIND of app fails this step.
-    const gen_tool_step = b.step("gen-tool", gen_tools.tool_step_description);
-    const gen_check_step = b.step("gen-check", gen_tools.check_step_description);
-    gen_tools.add(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
+    const gen_tool_step = b.step("gen-tool", tools.gen_tool_desc);
+    const gen_check_step = b.step("gen-check", tools.gen_check_desc);
+    tools.addGenTools(b, gen_tool_step, gen_check_step, zig_test_step, target, optimize);
     const emit_app_zon = b.option(bool, "emit-app-zon", "Emit app.zon manifests for all registered apps under zig-out/app_zon/") orelse false;
     const checks_step = b.step("checks", build_checks.step_description);
     build_checks.add(b, checks_step, zig_test_step, target, optimize);
     const su_step = b.step("stack-usage", size_gates.stack_usage_desc);
     const sz_step = b.step("app-sizes", size_gates.app_sizes_desc);
     size_gates.add(b, su_step, sz_step, zig_test_step, target, optimize);
-    const dfu_step = b.step("dfu-tool", dfu_tool.step_description);
-    dfu_tool.add(b, dfu_step, zig_test_step, target, optimize);
+    const dfu_step = b.step("dfu-tool", tools.dfu_step_desc);
+    tools.addDfuTool(b, dfu_step, zig_test_step, target, optimize);
     const shapes_step = b.step("shapes", app_shapes.step_description);
     const shape_summary = app_shapes.add(b, shapes_step, test_step, emit_app_zon);
 
@@ -284,10 +277,7 @@ pub fn build(b: *std.Build) void {
             const print_cpu1 = b.addSystemCommand(&.{ "printf", "%s\t%s\t%s\n" });
             print_cpu1.addArg(cpu1_image.imageName(b.allocator, app_ref));
             print_cpu1.addArg(b.pathJoin(&.{ app.dir, image.linker_script }));
-            print_cpu1.addArg(b.fmt("{d} TUs -> {s}", .{
-                cpu1_image.sources(b.allocator, app_ref, image).len,
-                image.section,
-            }));
+            print_cpu1.addArg(b.fmt("1 Zig entry -> {s}", .{image.section}));
             parity_step.dependOn(&print_cpu1.step);
         }
 
@@ -302,7 +292,7 @@ pub fn build(b: *std.Build) void {
                 b.pathJoin(&.{ app.dir, named })
             else
                 b.pathJoin(&.{ ns_linker_script.board_dir, ns_linker_script.template_name }));
-            print_ns.addArg(b.fmt("{d} TUs", .{ns_image.units(b, app.dir, image).len}));
+            print_ns.addArg(b.fmt("{d} Zig units", .{image.app_sources.len + image.zig_sources.len}));
             parity_step.dependOn(&print_ns.step);
         }
     }
@@ -343,9 +333,7 @@ pub const build_type = @import("build/build_type.zig");
 pub const cross_build = @import("build/cross_build.zig");
 pub const cross_image = @import("build/cross_image.zig");
 pub const device = @import("build/device.zig");
-pub const off_target = @import("build/off_target.zig");
 pub const elf_tool = @import("build/elf_tool.zig");
-pub const armWarningFlags = arm_flags.warningFlags;
 
 /// The global flag sets at the configuration THIS invocation selected, and the
 /// one piece of build-wide state in this file. A configuration is a single

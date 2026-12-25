@@ -1,15 +1,13 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Compile a first-party `.zig` source listed in an app's `app_sources`,
-//! `extra_sources`, or `NsImage.zig_sources` using `translate-c` over the
-//! target's exact `-I`, `-isystem`, and `-D` view.
+//! Compile a first-party `.zig` source listed in an app's `extra_sources` or
+//! `NsImage` into a Cortex-M relocatable object with pure-Zig module imports.
 
 const std = @import("std");
 const workspace = @import("workspace/all.zig");
 const cross_image_zig = @import("cross_image_zig.zig");
 const middleware = @import("middleware.zig");
-const pkg_path = @import("pkg_path.zig");
 
 fn hasDefine(defines: []const []const u8, name: []const u8) bool {
     for (defines) |flag| {
@@ -66,7 +64,7 @@ fn addPureZigImports(
         module.addImport("nx_ether_common", tcpip_dep.module("nx_ether_common"));
         return;
     }
-    if (std.mem.startsWith(u8, source, "examples/") or std.mem.startsWith(u8, source, "apps/")) {
+    if (std.mem.startsWith(u8, source, "examples/")) {
         const board_dir: []const u8 = if (std.mem.indexOf(u8, source, "ra8p1") != null)
             "libs/boards/ra8_board_ra8p1"
         else
@@ -75,28 +73,22 @@ fn addPureZigImports(
     }
 }
 
-/// Compile one `.zig` file inside an ARM cross image's own preprocessor view.
 pub fn build(
     b: *std.Build,
     app_name: []const u8,
     source: []const u8,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.OptimizeMode,
-    gcc_path: []const u8,
-    include_dirs: []const []const u8,
-    middleware_system_dirs: []const []const u8,
-    local_system_dirs: []const []const u8,
     defines: []const []const u8,
 ) std.Build.LazyPath {
     const module = b.createModule(.{
-        .root_source_file = pkg_path.lazy(b, source),
+        .root_source_file = b.path(source),
         .target = target,
         .optimize = optimize,
         .unwind_tables = .none,
         .single_threaded = true,
     });
     addPureZigImports(b, module, source, target, optimize, defines);
-    _ = .{ gcc_path, include_dirs, middleware_system_dirs, local_system_dirs };
     const obj = b.addObject(.{
         .name = b.fmt("{s}_{s}", .{ app_name, std.fs.path.stem(source) }),
         .root_module = module,

@@ -1,42 +1,23 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The cross toolchain this graph drives, and the context each sub-target is
-//! handed: the middleware archive, the app-local vendored library, and the
-//! Non-Secure image.
-//!
-//! Extracted from build.zig by the build-type slice, which had to give every one of these a
-//! configuration and put the root build file over the 1000-line ceiling
-//! scripts/checks/check_file_size.py holds every Zig source to. The coherent
-//! piece is this one: WHO the tools are and WHAT global sets each sub-target
-//! gets, as opposed to the step wiring that stays in build.zig.
-//!
-//! Every function here takes the selected configuration's global sets as a
-//! parameter rather than reaching for a build-wide value, so what a middleware
-//! TU is given at RelWithDebInfo is an ordinary argument and an ordinary test.
+//! Cross toolchain discovery (`arm-none-eabi-*` or `-Dtoolchain=zigcc`) and
+//! sub-target context construction for middleware and Non-Secure images.
 
 const builtin = @import("builtin");
 const std = @import("std");
 
-const app_local = @import("app_local.zig");
-const arm_flags = @import("arm_flags.zig");
 const build_type = @import("build_type.zig");
-const device = @import("device.zig");
 const middleware = @import("middleware.zig");
 const ns_image = @import("ns_image.zig");
 const lld_toolchain = @import("lld_toolchain.zig");
 const cross_sources = @import("cross_sources.zig");
 const CrossApp = cross_sources.CrossApp;
 
-/// The three cross tools this slice drives.
 pub const Tools = struct {
     gcc: []const u8,
-    gxx: []const u8 = "",
     objcopy: []const u8,
     size: []const u8,
-    /// The archiver, needed only since middleware support: a middleware is handed to the
-    /// app as a static archive, and a static link pulls only the members
-    /// something references.
     ar: []const u8,
     zigcc: ?lld_toolchain.Config = null,
 };
@@ -47,15 +28,9 @@ pub fn findToolsWithOptionsAndToolchain(
     opt_override: lld_toolchain.OptOverride,
 ) ?Tools {
     if (toolchain == .gcc) return findTools(b);
-    // -Dtoolchain=zigcc compiles via `zig cc`/`c++`, archives via `zig ar`,
-    // links via `zig ld.lld`, and converts/reports via `elf_tool`. If
-    // `arm-none-eabi-gcc` happens to be present on PATH it is queried only
-    // for optional legacy sysroot/libm paths; freestanding builds require no
-    // Arm GNU Toolchain.
     const gcc = findProgram(b, "arm-none-eabi-gcc");
     return .{
         .gcc = gcc orelse "",
-        .gxx = "",
         .objcopy = "",
         .size = "",
         .ar = "",
@@ -65,32 +40,17 @@ pub fn findToolsWithOptionsAndToolchain(
 
 pub fn findTools(b: *std.Build) ?Tools {
     const gcc = findProgram(b, "arm-none-eabi-gcc") orelse return null;
-    const gxx = findProgram(b, "arm-none-eabi-g++") orelse return null;
     const objcopy = findProgram(b, "arm-none-eabi-objcopy") orelse return null;
     const size = findProgram(b, "arm-none-eabi-size") orelse return null;
     const ar = findProgram(b, "arm-none-eabi-ar") orelse return null;
-    return .{
-        .gcc = gcc,
-        .gxx = gxx,
-        .objcopy = objcopy,
-        .size = size,
-        .ar = ar,
-    };
+    return .{ .gcc = gcc, .objcopy = objcopy, .size = size, .ar = ar };
 }
 
 pub fn findProgram(b: *std.Build, name: []const u8) ?[]const u8 {
-    if (builtin.os.tag != .windows) {
-        return b.findProgram(.{ .names = &.{name} });
-    }
+    if (builtin.os.tag != .windows) return b.findProgram(.{ .names = &.{name} });
     return findProgramWindows(b, name);
 }
 
-/// Validate and unquote one Windows `PATH` directory entry before passing it
-/// to `std.Io.Dir`. Zig 0.17's `std.Build.findProgram` joins raw `PATH`
-/// segments and calls `Io.Dir.cwd().access`, whose Windows implementation
-/// panics on `0xc0000033 (OBJECT_NAME_INVALID)` when `PATH` contains
-/// malformed entries such as concatenated paths with multiple drive colons or
-/// quoted segments.
 pub fn sanitizeWindowsPathEntry(raw: []const u8) ?[]const u8 {
     const unquoted = if (raw.len >= 2 and raw[0] == '"' and raw[raw.len - 1] == '"')
         raw[1 .. raw.len - 1]
@@ -221,73 +181,10 @@ fn findProgramWindows(b: *std.Build, name: []const u8) ?[]const u8 {
     return null;
 }
 
-/// The two global flag sets a middleware archive is built with, and the tools
-/// that build it. Named once so `zig build arm` and `zig build compile-db`
-/// cannot drift apart about what a middleware TU is really given.
-/// The same two global sets, handed to an app-local vendored library. It gets
-/// the toolchain's flags and the directory-scope defines, and none of the
-/// project warning profile: that profile is applied by ra8_add_app() to the
-/// app target, and a separately-declared library never passed through it.
-pub fn appLocalToolchain(tools: Tools, arm: build_type.Globals, global_defines: []const []const u8) app_local.Toolchain {
-    return .{
-        .gcc = tools.gcc,
-        .ar = tools.ar,
-        .global_flags = arm.c_flags,
-        .global_defines = global_defines,
-        .zigcc = tools.zigcc,
-    };
+pub fn middlewareToolchain(tools: Tools) middleware.Toolchain {
+    return .{ .gcc = tools.gcc, .ar = tools.ar, .zigcc = tools.zigcc };
 }
 
-pub fn middlewareToolchain(tools: Tools, arm: build_type.Globals, global_defines: []const []const u8) middleware.Toolchain {
-    return .{
-        .gcc = tools.gcc,
-        .gxx = tools.gxx,
-        .ar = tools.ar,
-        .global_defines = global_defines,
-        .c_flags = arm.c_flags,
-        .asm_flags = arm.asm_flags,
-        .zigcc = tools.zigcc,
-    };
-}
-
-/// Middleware toolchain specialized with a board's device flags and C++17
-/// flags so C++ middlewares (such as TFLite Micro on RA8P1) receive the exact
-/// device macro and C++ warning profile that CMake's toolchain file supplies.
-pub fn middlewareToolchainForBoard(
-    allocator: std.mem.Allocator,
-    tools: Tools,
-    arm: build_type.Globals,
-    global_defines: []const []const u8,
-    board: []const u8,
-) middleware.Toolchain {
-    const dev_flags = device.compileFlags(board);
-    const defines = if (dev_flags.len == 0) global_defines else blk: {
-        var combined: std.ArrayList([]const u8) = .empty;
-        combined.appendSlice(allocator, global_defines) catch @panic("OOM");
-        combined.appendSlice(allocator, dev_flags) catch @panic("OOM");
-        break :blk combined.toOwnedSlice(allocator) catch @panic("OOM");
-    };
-    var cxx: std.ArrayList([]const u8) = .empty;
-    cxx.appendSlice(allocator, device.cpuFlags(board)) catch @panic("OOM");
-    cxx.appendSlice(allocator, arm.config_flags) catch @panic("OOM");
-    cxx.appendSlice(allocator, &arm_flags.cxx_dialect_flags) catch @panic("OOM");
-    cxx.appendSlice(allocator, &arm_flags.cxx_warning_flags) catch @panic("OOM");
-    return .{
-        .gcc = tools.gcc,
-        .gxx = tools.gxx,
-        .ar = tools.ar,
-        .global_defines = defines,
-        .c_flags = arm.c_flags,
-        .cxx_flags = cxx.toOwnedSlice(allocator) catch @panic("OOM"),
-        .asm_flags = arm.asm_flags,
-        .zigcc = tools.zigcc,
-    };
-}
-
-/// The Non-Secure image's own context: the tools, the app it belongs to, the
-/// two global flag sets, and the warning profile at ITS frame budget rather
-/// than the app's. Named once so the `arm` step and the compile database
-/// cannot drift apart about what an NS translation unit is really given.
 pub fn nsContext(
     b: *std.Build,
     tools: Tools,
@@ -296,11 +193,10 @@ pub fn nsContext(
     arm: build_type.Globals,
     global_defines: []const []const u8,
 ) ns_image.Context {
-    const empty_mw = middleware.Middleware{ .name = "" };
-    const mw = if (image.uses.len == 0) empty_mw else middleware.find(image.uses) orelse std.debug.panic(
-        "ra8: the NS image names middleware {s}, which the root build graph does not know yet",
-        .{image.uses},
-    );
+    const mw = if (image.uses.len != 0)
+        middleware.find(image.uses) orelse std.debug.panic("ra8: unknown NS middleware '{s}'", .{image.uses})
+    else
+        middleware.Middleware{ .name = "" };
     return .{
         .gcc = tools.gcc,
         .objcopy = tools.objcopy,
@@ -310,8 +206,6 @@ pub fn nsContext(
         .image = image,
         .middleware = mw,
         .global_defines = global_defines,
-        .global_compile_flags = arm.c_flags,
-        .warning_flags = arm_flags.warningFlagsForStack(b.allocator, image.stack_bytes),
         .global_link_flags = arm.link_flags,
         .zig_target = b.resolveTargetQuery(cross_sources.zig_target_query),
         .zig_optimize = arm.configuration.zig_optimize,
@@ -319,17 +213,15 @@ pub fn nsContext(
     };
 }
 
-/// Wire the middleware & toolchain parity unit suite into `zig_test_step`
-/// without pushing root build.zig past the repository's 1000-line ceiling.
 pub fn addMiddlewareParityTests(
     b: *std.Build,
     zig_test_step: *std.Build.Step,
     build_graph_mod: *std.Build.Module,
 ) void {
-    const mw_parity_module = b.createModule(.{
+    const mod = b.createModule(.{
         .root_source_file = b.path("tests/zig_build_graph/middleware_parity.zig"),
         .target = b.graph.host,
     });
-    mw_parity_module.addImport("build_graph", build_graph_mod);
-    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mw_parity_module })).step);
+    mod.addImport("build_graph", build_graph_mod);
+    zig_test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = mod })).step);
 }

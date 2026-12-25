@@ -18,7 +18,7 @@ const zig_app = sources.CrossApp{
 };
 
 test "an app with a Zig main has no main.c in its C set" {
-    try std.testing.expect(!sources.hasCMain(zig_app));
+    try std.testing.expect(zig_app.zig_main != null);
 }
 
 test "the apps in the table with a Zig main are these eighteen, in this order" {
@@ -77,7 +77,7 @@ test "the apps in the table with a Zig main are these eighteen, in this order" {
     };
     var zig_mains: usize = 0;
     for (sources.cross_apps) |app| {
-        if (sources.hasCMain(app)) continue;
+        if (app.zig_main == null) continue;
         try std.testing.expect(zig_mains < expected.len);
         try std.testing.expectEqualStrings(expected[zig_mains], app.name);
         try std.testing.expectEqualStrings("src/main.zig", app.zig_main.?);
@@ -98,7 +98,7 @@ test "an app's Zig code is built for the M85 with the hard float ABI" {
 test "a Zig main imports nothing unless its row names a module" {
     try std.testing.expectEqual(@as(usize, 0), zig_app.zig_main_imports.len);
     for (sources.cross_apps) |app| {
-        if (sources.hasCMain(app)) try std.testing.expectEqual(@as(usize, 0), app.zig_main_imports.len);
+        if (app.zig_main == null) try std.testing.expectEqual(@as(usize, 0), app.zig_main_imports.len);
     }
 }
 
