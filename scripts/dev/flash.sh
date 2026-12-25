@@ -98,10 +98,18 @@ if [[ "$-" == *p* ]]; then
     exit 1
   fi
 
+  case "$HEX" in
+    *[[:cntrl:]]* | *'"'*)
+      echo -e "${RED}Error:${NC} unsupported control or quote character in HEX path" >&2
+      exit 1
+      ;;
+  esac
+
   echo -e "${GREEN}=== Flashing ${HEX} ===${NC}"
 
-  TMP_SCRIPT=$(mktemp)
-  trap 'rm -f "$TMP_SCRIPT"' EXIT
+  TMP_SCRIPT="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_cmd.XXXXXX")"
+  LOG=""
+  trap 'rm -f "$TMP_SCRIPT" "$LOG"' EXIT INT TERM
 
   # Notes on the device string:
   #   - `R7KA8D2KF_CPU0` is the JLink-recognised name for the EK-RA8D2 part
@@ -121,14 +129,13 @@ si SWD
 speed 4000
 connect
 halt
-loadfile $HEX
+loadfile "$HEX"
 r
 g
 q
 EOF
 
-  LOG=$(mktemp)
-  trap 'rm -f "$TMP_SCRIPT" "$LOG"' EXIT
+  LOG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8_jlink_flash.XXXXXX.log")"
   if ! JLinkExe -nogui 1 -commanderscript "$TMP_SCRIPT" | tee "$LOG"; then
     echo -e "${RED}[FAIL]${NC} JLinkExe returned a non-zero exit code"
     exit 1

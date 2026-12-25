@@ -108,10 +108,10 @@ if [[ "$-" == *p* ]]; then
   # Generate the minimal project documented by SEGGER UM08025 rather than relying
   # on a missing, ignored maintainer-local .jdebug file. json.dumps produces a
   # quoted C-compatible string for paths containing spaces or backslashes.
-  elf_literal="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$ELF")"
-  serial_literal="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$ozone_serial")"
-  JDEBUG="$(mktemp "${TMPDIR:-/tmp}/ra8d2_ozone.XXXXXX.jdebug")"
-  trap 'rm -f "$JDEBUG" "${JDEBUG}.user"' EXIT
+  elf_literal="$(python3 -B -I -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$ELF")"
+  serial_literal="$(python3 -B -I -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$ozone_serial")"
+  JDEBUG="$(umask 077 && mktemp "${TMPDIR:-/tmp}/ra8d2_ozone.XXXXXX.jdebug")"
+  trap 'rm -f "$JDEBUG" "${JDEBUG}.user"' EXIT INT TERM
   cat >"$JDEBUG" <<JDEBUG_PROJECT
 void OnProjectLoad (void) {
   Project.SetDevice ("R7KA8D2KF_CPU0");
