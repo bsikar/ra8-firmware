@@ -54,13 +54,14 @@ fn missing(message: [*:0]const u8) u16 {
 pub fn ra8_io_netif_c6link_rx_sink(cb_ctx: ?*anyopaque, frame: ?[*]const u8, len: u16) callconv(.c) void {
     const b: *Ctx = @ptrCast(@alignCast(cb_ctx orelse return));
     const f = frame orelse return;
+    const ring = b.ring orelse return;
     if (len == 0 or len > max_payload or b.slots == 0) return;
     if (b.count >= b.slots) {
         b.dropped +|= 1;
         return;
     }
     const tail = (@as(usize, b.head) + @as(usize, b.count)) % b.slots;
-    const slot = b.ring.? + tail * slot_bytes;
+    const slot = ring + tail * slot_bytes;
     std.mem.writeInt(u16, slot[0..2], len, .little);
     @memcpy(slot[2..][0..len], f[0..len]);
     b.count += 1;
@@ -78,9 +79,12 @@ fn poll(ctx: ?*anyopaque, out_buf: ?[*]u8, inout_len: ?*u16) callconv(.c) u16 {
     // pump; staged frames still drain.
     const poll_err: u16 = if (b.link != null) fw_c6link_poll(b.link, 1, null) else front.ok;
     if (b.count == 0) return if (poll_err != front.ok) poll_err else err_no_data;
+    const ring = b.ring orelse return err_invalid_arg;
+    if (b.slots == 0 or b.head >= b.slots) return err_invalid_arg;
     const cap = inout_len orelse return missing("inout_len must not be nullptr");
-    const slot = b.ring.? + @as(usize, b.head) * slot_bytes;
+    const slot = ring + @as(usize, b.head) * slot_bytes;
     const flen = std.mem.readInt(u16, slot[0..2], .little);
+    if (flen > max_payload) return err_invalid_size;
     if (cap.* < flen) return err_invalid_size;
     const dst = out_buf orelse return missing("out_buf must not be nullptr");
     @memcpy(dst[0..flen], slot[2..][0..flen]);

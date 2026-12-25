@@ -19,6 +19,7 @@ var backend_erases: u32 = 0;
 var syncs: u32 = 0;
 var fail: bool = false;
 var disk: [blocks * 512]u8 = undefined;
+var scribble_on_fail: bool = false;
 
 export fn ra8_log_emit_error(_: [*:0]const u8, _: [*:0]const u8) void {
     errors_logged += 1;
@@ -27,7 +28,10 @@ export fn ra8_log_emit_error_val(_: [*:0]const u8, _: [*:0]const u8, _: u32) voi
 
 fn ramRead(_: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     backend_reads += 1;
-    if (fail) return err_io;
+    if (fail) {
+        if (scribble_on_fail) @memset(buf.?[0 .. count * 512], 0xEE);
+        return err_io;
+    }
     const at = @as(usize, lba) * 512;
     @memcpy(buf.?[0 .. count * 512], disk[at .. at + count * 512]);
     return 0;
@@ -70,6 +74,7 @@ fn setup() !void {
     backend_erases = 0;
     syncs = 0;
     fail = false;
+    scribble_on_fail = false;
     for (&disk, 0..) |*b, i| b.* = @truncate(i / 512 + 1);
     try std.testing.expectEqual(cache.ok, cache.ra8_io_blockdev_cache_init(&dev, &state, &under, &data, &slots, slots.len));
 }
@@ -186,6 +191,56 @@ test "caps and sync forward, null arguments are rejected" {
     try std.testing.expectEqual(cache.err_null_ptr, dev.iface.?.sync.?(null));
     try std.testing.expectEqual(cache.err_null_ptr, cache.ra8_io_blockdev_cache_stats(null, null, null));
     try std.testing.expectEqual(@as(u32, 5), errors_logged);
+}
+
+test "LBA wraparound ranges are rejected before touching backend or LBA 0" {
+    try setup();
+    try std.testing.expectEqual(cache.ok, read(0, 1));
+    backend_reads = 0;
+    backend_writes = 0;
+    backend_erases = 0;
+
+    try std.testing.expectEqual(cache.err_out_of_range, dev.iface.?.read.?(dev.ctx, 0xFFFF_FFFF, 2, &io_buf));
+    try std.testing.expectEqual(cache.err_out_of_range, dev.iface.?.write.?(dev.ctx, 0xFFFF_FFFF, 2, &io_buf));
+    try std.testing.expectEqual(cache.err_out_of_range, dev.iface.?.erase.?(dev.ctx, 0xFFFF_FFFF, 2));
+    try std.testing.expectEqual(@as(u32, 0), backend_reads);
+    try std.testing.expectEqual(@as(u32, 0), backend_writes);
+    try std.testing.expectEqual(@as(u32, 0), backend_erases);
+    try std.testing.expect(cache.find(&state, 0) != 3);
+}
+
+test "a failed read that scribbles its victim buffer invalidates the victim instead of serving corrupt data" {
+    try setup();
+    // Fill all 3 cache slots with LBAs 0, 1, 2 (LBA 0 is oldest / LRU victim).
+    for ([_]u32{ 0, 1, 2 }) |lba| try std.testing.expectEqual(cache.ok, read(lba, 1));
+    try std.testing.expectEqual(@as(u8, 1), disk[0]);
+
+    // Trigger a miss on LBA 3 that scribbles 0xEE into the victim buffer and fails.
+    fail = true;
+    scribble_on_fail = true;
+    try std.testing.expectEqual(err_io, read(3, 1));
+    try std.testing.expectEqual(@as(u32, 3), cache.find(&state, 0));
+
+    // Subsequent read of LBA 0 must miss and return clean disk data (1), not 0xEE.
+    fail = false;
+    scribble_on_fail = false;
+    @memset(io_buf[0..512], 0);
+    try std.testing.expectEqual(cache.ok, read(0, 1));
+    try std.testing.expectEqual(@as(u8, 1), io_buf[0]);
+}
+
+test "LRU eviction remains accurate across u32 clock wraparound" {
+    try setup();
+    state.clock = 0xFFFF_FFFD;
+    // LBA 0 -> last_use 0xFFFF_FFFE, LBA 1 -> 0xFFFF_FFFF, LBA 2 -> 0 (wrapped).
+    for ([_]u32{ 0, 1, 2 }) |lba| try std.testing.expectEqual(cache.ok, read(lba, 1));
+    // Touch LBA 0 -> last_use = 1. Now LBA 1 (0xFFFF_FFFF) is the oldest!
+    try std.testing.expectEqual(cache.ok, read(0, 1));
+    // Miss on LBA 3 must evict LBA 1, keeping LBA 0 and LBA 2 cached.
+    try std.testing.expectEqual(cache.ok, read(3, 1));
+    try std.testing.expectEqual(@as(u32, 3), cache.find(&state, 1));
+    try std.testing.expect(cache.find(&state, 0) != 3);
+    try std.testing.expect(cache.find(&state, 2) != 3);
 }
 
 // The archive root emits every ra8_io unit; these satisfy the others' externs.

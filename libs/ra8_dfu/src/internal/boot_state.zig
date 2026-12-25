@@ -117,13 +117,18 @@ pub fn build(
     return rec;
 }
 
+/// Wrap-aware generation comparison matching `planWrite`'s `maxInt(u32) -> 1` rollover.
+fn isNewerOrEqual(a: u32, b: u32) bool {
+    return (a -% b) < (@as(u32, 1) << 31);
+}
+
 /// Pick the newer valid copy, preferring copy 0 on a tie or `null` when both
 /// copies fail validation.
 pub fn pick(copy0: *const Record, copy1: *const Record) ?PickResult {
     const valid0 = isValid(copy0);
     const valid1 = isValid(copy1);
     if (!valid0 and !valid1) return null;
-    if (valid0 and (!valid1 or copy0.write_seq >= copy1.write_seq)) {
+    if (valid0 and (!valid1 or isNewerOrEqual(copy0.write_seq, copy1.write_seq))) {
         return .{ .copy_index = 0, .record = copy0.* };
     }
     return .{ .copy_index = 1, .record = copy1.* };

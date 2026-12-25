@@ -414,3 +414,24 @@ test "abort: a transaction with nothing owned is a clean no-op" {
     try expectEqual(@as(u32, 0), fake.g_unlink_calls);
     try expectEqual(@as(u32, 0), fake.g_close_calls);
 }
+
+test "commit: a second commit after publication or abort is invalid_state" {
+    var fixture = Fixture{};
+    try expectEqual(core.ok, mountedFat(&fixture, false));
+    var txn: core.TransactionState = undefined;
+    try expectEqual(core.ok, beginTransaction(&txn));
+    var validator = Validator{};
+    try expectEqual(
+        core.ok,
+        txns().validate.?(fake.g_bound_ctx, &txn, &Validator.run, &validator),
+    );
+    var published: bool = false;
+    try expectEqual(core.ok, txns().commit.?(fake.g_bound_ctx, &txn, &published));
+    try expect(published);
+    try expectEqual(@as(u32, 1), fake.g_rename_calls);
+
+    published = false;
+    try expectEqual(core.err_invalid_state, txns().commit.?(fake.g_bound_ctx, &txn, &published));
+    try expect(!published);
+    try expectEqual(@as(u32, 1), fake.g_rename_calls);
+}

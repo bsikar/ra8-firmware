@@ -17,6 +17,7 @@ const tag = "ra8_io_stream_blockdev";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
 pub const ok: u16 = 0;
+pub const err_invalid_size: u16 = 0x105;
 pub const err_null_ptr: u16 = 0x504;
 
 /// k_ra8_io_block_size_bytes (ra8_io_blockdev.h).
@@ -51,6 +52,7 @@ fn commitSector(st: *State) u16 {
 fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const src = buf orelse return nullPtr("buf must not be nullptr");
+    if (st.fill > sector_bytes) return err_invalid_size;
     var done: u32 = 0;
     while (done < len) {
         const chunk = @min(len - done, sector_bytes - st.fill);
@@ -71,6 +73,7 @@ fn bdWrite(ctx: ?*anyopaque, buf: ?[*]const u8, len: u32, out_written: ?*u32) ca
 
 fn bdFlush(ctx: ?*anyopaque) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
+    if (st.fill > sector_bytes) return err_invalid_size;
     if (st.fill == 0) return ok;
     @memset(st.sector[st.fill..], pad_byte);
     return commitSector(st);

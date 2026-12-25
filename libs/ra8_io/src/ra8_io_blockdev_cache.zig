@@ -5,6 +5,7 @@
 //! sector cache wrapped around another block device. Reads fill a victim
 //! slot on a miss; writes go to the backend first, then refresh the cache.
 
+const std = @import("std");
 const sdhi = @import("ra8_io_blockdev_sdhi.zig");
 const io_blockdev = @import("ra8_io_blockdev.zig");
 
@@ -14,6 +15,7 @@ const tag = "ra8_io_blockdev_cache";
 pub const ok = sdhi.ok;
 pub const err_null_ptr = sdhi.err_null_ptr;
 pub const err_invalid_size: u16 = 0x105;
+pub const err_out_of_range: u16 = 0x208;
 
 pub const Caps = sdhi.Caps;
 pub const Iface = sdhi.Iface;
@@ -77,13 +79,17 @@ pub fn find(st: *const State, lba: u32) u32 {
     return st.n_slots;
 }
 
-/// The first free slot, else the least recently used one.
+fn rangeWraps(lba: u32, count: u32) bool {
+    return count > 0 and lba > std.math.maxInt(u32) - (count - 1);
+}
+
+/// The first free slot, else the least recently used one (wrap-safe clock age).
 pub fn pickVictim(st: *const State) u32 {
     const slots = slotsOf(st);
     var best: u32 = 0;
     for (slots, 0..) |s, i| {
         if (!s.valid) return @intCast(i);
-        if (s.last_use < slots[best].last_use) best = @intCast(i);
+        if ((st.clock -% s.last_use) > (st.clock -% slots[best].last_use)) best = @intCast(i);
     }
     return best;
 }
@@ -103,6 +109,9 @@ fn readBlock(st: *State, lba: u32, dst: []u8) u16 {
     }
     st.misses +%= 1;
     const v = pickVictim(st);
+    // Invalidate victim before the backend writes into its buffer so a partial
+    // or failed read cannot leave stale validity paired with clobbered data.
+    st.slots.?[v].valid = false;
     const rc = io_blockdev.ra8_io_blockdev_read(st.under, lba, 1, sector(st, v).ptr);
     if (logged(rc, "backend read") != ok) return rc;
     claim(st, v, lba);
@@ -124,10 +133,11 @@ fn writeBlock(st: *State, lba: u32, src: []const u8) u16 {
 fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const out = buf orelse return nullPtr("buf must not be nullptr");
+    if (rangeWraps(lba, count)) return err_out_of_range;
     var i: u32 = 0;
     while (i < count) : (i += 1) {
         const at = @as(usize, i) * block_bytes;
-        const rc = readBlock(st, lba +% i, out[at .. at + block_bytes]);
+        const rc = readBlock(st, lba + i, out[at .. at + block_bytes]);
         if (logged(rc, "read block") != ok) return rc;
     }
     return ok;
@@ -136,10 +146,11 @@ fn cacheRead(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u
 fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
     const in = buf orelse return nullPtr("buf must not be nullptr");
+    if (rangeWraps(lba, count)) return err_out_of_range;
     var i: u32 = 0;
     while (i < count) : (i += 1) {
         const at = @as(usize, i) * block_bytes;
-        const rc = writeBlock(st, lba +% i, in[at .. at + block_bytes]);
+        const rc = writeBlock(st, lba + i, in[at .. at + block_bytes]);
         if (logged(rc, "write block") != ok) return rc;
     }
     return ok;
@@ -147,10 +158,11 @@ fn cacheWrite(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callcon
 
 fn cacheErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) u16 {
     const st: *State = @ptrCast(@alignCast(ctx orelse return nullPtr("ctx must not be nullptr")));
+    if (rangeWraps(lba, count)) return err_out_of_range;
     const rc = io_blockdev.ra8_io_blockdev_erase(st.under, lba, count);
     if (logged(rc, "backend erase") != ok) return rc;
     for (slotsOf(st)) |*s| {
-        if (s.valid and (s.lba -% lba) < count) s.valid = false;
+        if (s.valid and s.lba >= lba and (s.lba - lba) < count) s.valid = false;
     }
     return ok;
 }

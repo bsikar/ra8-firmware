@@ -31,6 +31,8 @@ fn mramPrepare(_: ?*anyopaque, which: slot.Slot) u16 {
 fn mramWrite(_: ?*anyopaque, which: slot.Slot, offset: u32, data: []const u8) u16 {
     const slot_base = program.base(which);
     if (slot_base == 0) return err.Err.invalid_arg.raw();
+    const end = std.math.add(u64, offset, data.len) catch return err.Err.invalid_size.raw();
+    if (end > program.slots.hdr_offset) return err.Err.invalid_size.raw();
     return mram.writePages(slot_base + offset, data);
 }
 
@@ -156,6 +158,9 @@ pub fn priv_dfu_write_secure(
 ) callconv(.c) u16 {
     const buf = src orelse return err.Err.invalid_arg.raw();
     if (len == 0 or addr > std.math.maxInt(u32)) return err.Err.invalid_arg.raw();
+    if (@as(u64, addr) + @as(u64, len) > @as(u64, std.math.maxInt(u32)) + 1) {
+        return err.Err.invalid_arg.raw();
+    }
     return mram.writePages(@intCast(addr), buf[0..len]);
 }
 

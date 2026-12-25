@@ -214,8 +214,8 @@ pub fn jsonStr(json: [*:0]const u8, key: [*:0]const u8, dst: []u8) u16 {
     const open = chrFrom(json, hit + strLen(key), '"') orelse return err.invalid_arg;
     const start = open + 1;
     const close = chrFrom(json, start, '"') orelse return err.invalid_arg;
-    const n: u32 = @intCast(close - start);
-    if (n + 1 > dst.len) return err.invalid_size;
+    const n = close - start;
+    if (n >= dst.len) return err.invalid_size;
     @memcpy(dst[0..n], json[start..close]);
     dst[n] = 0;
     return err.ok;

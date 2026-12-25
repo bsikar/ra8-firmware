@@ -94,12 +94,23 @@ pub const State = struct {
         self.bundle_version = 0;
     }
 
+    fn checkedFlashAddr(cfg: *const impl.Cfg, bank_off: u32, len: u32) ?u32 {
+        const end_off = std.math.add(u32, bank_off, len) catch return null;
+        if (end_off > cfg.flash.bank_size_bytes) return null;
+        const addr = std.math.add(u32, cfg.flash.inactive_bank_addr, bank_off) catch return null;
+        if (@as(u64, cfg.flash.inactive_bank_addr) + @as(u64, end_off) > @as(u64, std.math.maxInt(u32)) + 1) {
+            return null;
+        }
+        return addr;
+    }
+
     fn flashProgram(self: *const State, bank_off: u32, src: [*]const u8, len: u32) u16 {
         if (len == 0) return Err.ok.raw();
         const cfg = self.activeCfg() orelse return impl.err.not_initialized;
+        const addr = checkedFlashAddr(cfg, bank_off, len) orelse return impl.err.invalid_size;
         return cfg.flash.program.?(
             cfg.flash.ctx,
-            cfg.flash.inactive_bank_addr + bank_off,
+            addr,
             src,
             len,
         );
@@ -108,9 +119,10 @@ pub const State = struct {
     fn flashReadback(self: *const State, bank_off: u32, dst: [*]u8, len: u32) u16 {
         if (len == 0) return Err.ok.raw();
         const cfg = self.activeCfg() orelse return impl.err.not_initialized;
+        const addr = checkedFlashAddr(cfg, bank_off, len) orelse return impl.err.invalid_size;
         return cfg.flash.readback.?(
             cfg.flash.ctx,
-            cfg.flash.inactive_bank_addr + bank_off,
+            addr,
             dst,
             len,
         );
@@ -138,7 +150,7 @@ pub const State = struct {
                         self.meta_buf[0..bn.header_bytes],
                         self.session.cfg.max_bytes,
                     ) catch |e| return bn.mapParseErr(e);
-                    if (hdr.total_bytes != self.session.expected_bytes) {
+                    if (hdr.total_bytes != self.session.expected_bytes or hdr.payloads_offset > max_meta_bytes) {
                         return Err.invalid_size.raw();
                     }
                     self.bundle_hdr = hdr;
@@ -146,7 +158,9 @@ pub const State = struct {
                     self.meta_pay_off = hdr.payloads_offset;
                     self.bundle_version = hdr.bundle_version;
                 }
-            } else if (!self.descs_ready and pos < self.meta_pay_off) {
+            } else if (pos < self.meta_pay_off) {
+                if (self.descs_ready) return Err.invalid_arg.raw();
+                if (self.meta_pay_off > max_meta_bytes) return Err.invalid_size.raw();
                 const take: usize = @min(src.len - cursor, @as(usize, self.meta_pay_off - pos));
                 @memcpy(self.meta_buf[pos .. pos + take], src[cursor .. cursor + take]);
                 pos += @intCast(take);
@@ -174,6 +188,8 @@ pub const State = struct {
             } else {
                 if (!self.descs_ready) return Err.invalid_state.raw();
                 const rem = src.len - cursor;
+                const span_end = std.math.add(u64, pos, rem) catch return Err.invalid_size.raw();
+                if (span_end > self.bundle_total) return Err.invalid_size.raw();
                 const chunk_len: usize = if (pos < self.ra8_off)
                     @min(rem, @as(usize, self.ra8_off - pos))
                 else
@@ -252,6 +268,9 @@ fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c)
     if (!st.bundle_mode) {
         return st.flashReadback(offset, dst, len);
     }
+    if (st.meta_pay_off > max_meta_bytes) return Err.invalid_size.raw();
+    const read_end = std.math.add(u64, offset, len) catch return Err.invalid_size.raw();
+    if (read_end > st.bundle_total) return Err.invalid_size.raw();
 
     var cursor: usize = 0;
     var pos: u32 = offset;
@@ -264,6 +283,7 @@ fn otaReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c)
             pos += @intCast(take);
             cursor += take;
         } else {
+            if (!st.descs_ready) return Err.invalid_state.raw();
             const take: usize = if (pos < st.ra8_off)
                 @min(rem, @as(usize, st.ra8_off - pos))
             else

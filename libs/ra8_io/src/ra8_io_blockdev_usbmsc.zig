@@ -6,6 +6,8 @@
 //! ra8_usb_hmsc READ(10)/WRITE(10) commands for the bound LUN, get_caps reads
 //! READ CAPACITY(10).
 
+const std = @import("std");
+
 const tag = "ra8_io_blockdev_usbmsc";
 
 /// ra8_err_t values this unit returns (ra8_err.h).
@@ -56,17 +58,21 @@ fn stateOf(ctx: ?*const anyopaque) ?*const State {
     return @ptrCast(ctx);
 }
 
+fn rangeWraps(lba: u32, count: u32) bool {
+    return count > 0 and lba > std.math.maxInt(u32) - (count - 1);
+}
+
 fn read(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
-    if (count > max_transfer_blocks) return err_out_of_range;
+    if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_read10(st.lun, lba, @intCast(count), buf);
 }
 
 fn write(ctx: ?*anyopaque, lba: u32, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const st = stateOf(ctx) orelse return nullPtr("ctx must not be nullptr");
     if (buf == null) return nullPtr("buf must not be nullptr");
-    if (count > max_transfer_blocks) return err_out_of_range;
+    if (count > max_transfer_blocks or rangeWraps(lba, count)) return err_out_of_range;
     return ra8_usb_hmsc_write10(st.lun, lba, @intCast(count), buf);
 }
 

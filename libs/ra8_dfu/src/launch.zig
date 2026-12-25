@@ -14,6 +14,7 @@
 //! image names the unauthenticated entry point.
 
 const builtin = @import("builtin");
+const std = @import("std");
 const image = @import("image");
 const launch = @import("launch");
 
@@ -35,7 +36,7 @@ export fn ra8_dfu_launch_unverified(src: usize, img_len: u32, entry: u32) void {
         const run_start: u64 = image.layout.run_base;
         const run_end: u64 = run_start + @as(u64, img_len);
         const src_start: u64 = src;
-        const src_end: u64 = src_start + @as(u64, img_len);
+        const src_end: u64 = std.math.add(u64, src_start, @as(u64, img_len)) catch return;
         if (src_start < run_end and run_start < src_end) return;
     }
     if (off_target) return;

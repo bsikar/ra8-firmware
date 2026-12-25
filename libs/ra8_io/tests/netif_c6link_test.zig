@@ -425,6 +425,21 @@ test "a NULL link skips the pump but still drains" {
     try std.testing.expectEqual(@as(u16, 2), len);
 }
 
+test "poll rejects corrupted oversized staged frame length and rx_sink ignores null ring" {
+    bind();
+    const f = [_]u8{ 0x77, 0x88 };
+    backend.ra8_io_netif_c6link_rx_sink(&ctx, &f, f.len);
+    // Corrupt stored length prefix past max_payload.
+    std.mem.writeInt(u16, ring[0..2], 2000, .little);
+    var buf: [32]u8 = undefined;
+    var len: u16 = 2048;
+    try std.testing.expectEqual(err_invalid_size, ra8_io_netif_poll(&netif, &buf, &len));
+
+    var bad_ctx = Ctx{ .link = null, .ring = null, .slots = 2, .head = 0, .count = 0, .dropped = 0 };
+    backend.ra8_io_netif_c6link_rx_sink(&bad_ctx, &f, f.len);
+    try std.testing.expectEqual(@as(u16, 0), bad_ctx.count);
+}
+
 comptime {
     _ = @import("driver_stubs.zig");
     _ = @import("fs_stubs.zig");

@@ -404,3 +404,13 @@ test "dir_close: the cursor is consumed through the same span" {
     const cursor: *core.DirectoryState = @ptrFromInt(core.dirCursorBase(@intFromPtr(&span)));
     try expect(!cursor.native.is_open);
 }
+
+test "dir ops: null directory_state is rejected with null_ptr" {
+    var fixture = Fixture{};
+    try expectEqual(core.ok, mountedFat(&fixture, false));
+    var value: core.DirentValue = std.mem.zeroes(core.DirentValue);
+    var have: bool = false;
+    try expectEqual(core.err_null_ptr, names().dir_open.?(fake.g_bound_ctx, "/", null, 4096));
+    try expectEqual(core.err_null_ptr, names().dir_next.?(fake.g_bound_ctx, null, &value, &have));
+    try expectEqual(core.err_null_ptr, names().dir_close.?(fake.g_bound_ctx, null));
+}

@@ -227,6 +227,12 @@ test "stagePath: the deepest directory that still fits is accepted" {
     try expectEqual(@as(u16, core.fw_path_cap - 1), core.len(&out, core.fw_path_cap));
 }
 
+test "stagePath: destination without any directory slash is invalid_arg" {
+    var out: [core.fw_path_cap]u8 = @splat(0xAA);
+    try expectEqual(core.err_invalid_arg, core.stagePath("", 1, &out));
+    try expectEqual(core.err_invalid_arg, core.stagePath("relative.bin", 1, &out));
+}
+
 // --- copyPath / mountName --------------------------------------------------
 
 test "copyPath: copies through the terminator" {

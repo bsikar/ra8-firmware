@@ -91,6 +91,14 @@ test "jsonStr needs room for the value plus its NUL" {
     );
 }
 
+test "jsonStr rejects an empty destination buffer cleanly" {
+    var empty: [0]u8 = .{};
+    try std.testing.expectEqual(
+        impl.err.invalid_size,
+        impl.jsonStr("{\"v\": \"\"}", "\"v\"", empty[0..]),
+    );
+}
+
 test "jsonU32 skips the colon/space/quote run and reads decimal digits" {
     var v: u32 = 0xDEAD;
     try std.testing.expectEqual(impl.err.ok, impl.jsonU32("{\"size\": 4096}", "\"size\"", &v));

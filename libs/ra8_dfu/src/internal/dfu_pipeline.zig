@@ -343,6 +343,7 @@ pub const Engine = struct {
             }
         }
 
+        if (cur_off % image.layout.page_size != 0) return dfu_err.Err.invalid_arg.raw();
         const rem_tail = src.len % image.layout.page_size;
         const full_len = src.len - rem_tail;
         if (full_len > 0) {
@@ -359,11 +360,18 @@ pub const Engine = struct {
     }
 
     fn writeBundleSpan(self: *Engine, start_off: u32, src: []const u8) u16 {
+        if (self.meta_pay_off > max_meta_bytes) return dfu_err.Err.invalid_size.raw();
+        const span_end = std.math.add(u64, start_off, src.len) catch {
+            return dfu_err.Err.invalid_size.raw();
+        };
+        if (span_end > self.bundle_total) return dfu_err.Err.invalid_size.raw();
+
         var cursor: usize = 0;
         var pos: u32 = start_off;
 
         while (cursor < src.len) {
-            if (!self.descs_ready and pos < self.meta_pay_off) {
+            if (pos < self.meta_pay_off) {
+                if (self.descs_ready) return dfu_err.Err.invalid_arg.raw();
                 const take: usize = @min(src.len - cursor, @as(usize, self.meta_pay_off - pos));
                 @memcpy(self.meta_buf[pos .. pos + take], src[cursor .. cursor + take]);
                 pos += @intCast(take);
@@ -447,6 +455,9 @@ fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) 
     const eng = engineFromCtx(ctx) orelse return dfu_err.Err.null_ptr.raw();
     const be = eng.backend orelse return dfu_err.Err.invalid_state.raw();
     if (!eng.bundle_mode) return be.read(be.ctx, eng.target_slot, offset, dst[0..len]);
+    if (eng.meta_pay_off > max_meta_bytes) return dfu_err.Err.invalid_size.raw();
+    const read_end = std.math.add(u64, offset, len) catch return dfu_err.Err.invalid_size.raw();
+    if (read_end > eng.bundle_total) return dfu_err.Err.invalid_size.raw();
 
     var cursor: usize = 0;
     var pos: u32 = offset;
@@ -459,21 +470,26 @@ fn cbReadback(ctx: ?*anyopaque, offset: u32, dst: [*]u8, len: u32) callconv(.c) 
             pos += @intCast(take);
             cursor += take;
         } else {
-            const take: usize = if (pos < eng.ra8_off)
+            if (!eng.descs_ready) return dfu_err.Err.invalid_state.raw();
+            var take: usize = if (pos < eng.ra8_off)
                 @min(rem, @as(usize, eng.ra8_off - pos))
             else
                 rem;
             const mapped = eng.mapBundlePayloadOff(pos);
-            if (eng.page_fill > 0 and mapped >= eng.page_base and
-                mapped < eng.page_base + @as(u32, eng.page_fill))
-            {
-                const p_off: usize = mapped - eng.page_base;
-                const avail: usize = @as(usize, eng.page_fill) - p_off;
-                const copy_n: usize = @min(take, avail);
-                @memcpy(dst[cursor .. cursor + copy_n], eng.page_buf[p_off .. p_off + copy_n]);
-                pos += @intCast(copy_n);
-                cursor += copy_n;
-                continue;
+            if (eng.page_fill > 0) {
+                const page_end = eng.page_base + @as(u32, eng.page_fill);
+                if (mapped >= eng.page_base and mapped < page_end) {
+                    const p_off: usize = mapped - eng.page_base;
+                    const avail: usize = @as(usize, eng.page_fill) - p_off;
+                    const copy_n: usize = @min(take, avail);
+                    @memcpy(dst[cursor .. cursor + copy_n], eng.page_buf[p_off .. p_off + copy_n]);
+                    pos += @intCast(copy_n);
+                    cursor += copy_n;
+                    continue;
+                }
+                if (mapped < eng.page_base and @as(u64, mapped) + take > eng.page_base) {
+                    take = @intCast(eng.page_base - mapped);
+                }
             }
             const r_err = be.read(be.ctx, eng.target_slot, mapped, dst[cursor .. cursor + take]);
             if (r_err != dfu_err.Err.ok.raw()) return r_err;

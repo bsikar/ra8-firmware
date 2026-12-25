@@ -155,3 +155,12 @@ test "dfu_host_program preserves named and unknown xfer error codes and deinits"
     try std.testing.expectEqual(test_err_custom, res.last_err);
     try std.testing.expectEqual(@as(u32, 1), s_mock.deinit_calls);
 }
+
+test "dfu_host_run records null_ptr in out.last_err when image is null" {
+    var res = std.mem.zeroes(dfu_host.Result);
+    resetMock();
+    const err = ra8_dfu_host_run(usb.speed_hs, null, test_block_bytes, &res);
+    try std.testing.expectEqual(err_code.k_ra8_err_null_ptr, err);
+    try std.testing.expectEqual(err_code.k_ra8_err_null_ptr, res.last_err);
+    try std.testing.expectEqual(@as(u32, 0), s_mock.init_calls);
+}

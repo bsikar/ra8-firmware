@@ -479,3 +479,73 @@ test "dfu pipeline rejects invalid ECDSA and tampered RA8U bytes without writing
     try std.testing.expectEqual(upd_err.Err.validation_failed.raw(), eng.commit(.b, total, 2, sim.backend()));
     try std.testing.expect(sim.hdr_b == null);
 }
+
+test "dfu pipeline readback across flushed flash into pending partial page returns buffered bytes" {
+    var sim = SlotSim{};
+    var eng = dfu_pipeline.Engine{};
+    const crypto = upd_sess.CryptoIface{
+        .sha256_init = simShaInit,
+        .sha256_update = simShaUpdate,
+        .sha256_final = simShaFinal,
+        .ecdsa_verify = simEcdsa,
+        .ctx = &sim,
+    };
+    const rollback = upd_sess.RollbackIface{
+        .read_floor = simReadFloor,
+        .commit_floor = simCommitFloor,
+        .ctx = &sim,
+    };
+    try std.testing.expectEqual(@as(u16, 0), eng.setBundleHooks(&crypto, 0xA8D2, &rollback));
+
+    // Payload length 76 bytes = 2 full 32B pages (flushed) + 12B tail (pending in page_buf).
+    var ra8_img: [76]u8 = undefined;
+    for (&ra8_img, 0..) |*b, idx| b.* = @truncate((idx * 5) +% 0x11);
+    const pay_off = upd_bn.expectedPayloadsOffset(1);
+    const total: u32 = pay_off + @as(u32, ra8_img.len);
+    var container: [512]u8 = @splat(0);
+    var ra8_sha: [32]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(&ra8_img, &ra8_sha, .{});
+
+    const hdr = upd_bn.Header{
+        .magic = upd_bn.magic,
+        .format_version = upd_bn.format_version,
+        .header_bytes = upd_bn.header_bytes,
+        .bundle_version = 5,
+        .image_count = 1,
+        .flags = 0,
+        .total_bytes = total,
+        .payloads_offset = pay_off,
+        .sig_len = upd_bn.sig_slot_bytes,
+        .reserved = 0,
+    };
+    const desc = upd_bn.ImageDesc{
+        .target = @backingInt(upd_bn.Target.fw_app),
+        .format = @backingInt(upd_bn.PayloadFmt.raw),
+        .flags = 0,
+        .image_version = 5,
+        .compat_proto_ver = 0,
+        .offset = pay_off,
+        .size = ra8_img.len,
+        .reserved0 = 0,
+        .reserved1 = 0,
+        .sha256 = ra8_sha,
+    };
+    writeHdrLe(container[0..32], hdr);
+    writeDescLe(container[32..96], desc);
+    @memset(container[96..pay_off], 0x44);
+    @memcpy(container[pay_off..total], &ra8_img);
+
+    try std.testing.expectEqual(@as(u16, 0), eng.prepare(.b, sim.backend()));
+    try std.testing.expectEqual(@as(u16, 0), eng.writeImage(.b, 0, container[0..total], sim.backend()));
+    try std.testing.expectEqual(@as(u8, 12), eng.page_fill);
+    try std.testing.expectEqual(@as(u32, 64), eng.page_base);
+
+    // Read across the flushed/pending boundary (from offset pay_off + 48 for 28 bytes).
+    var got: [28]u8 = @splat(0);
+    const rb = eng.session.cfg.storage.readback.?;
+    try std.testing.expectEqual(@as(u16, 0), rb(eng.session.cfg.storage.ctx, pay_off + 48, &got, got.len));
+    try std.testing.expectEqualSlices(u8, ra8_img[48..76], &got);
+
+    // Out-of-bounds readback past bundle_total is rejected cleanly.
+    try std.testing.expectEqual(@as(u16, 0x0105), rb(eng.session.cfg.storage.ctx, total, &got, 1));
+}

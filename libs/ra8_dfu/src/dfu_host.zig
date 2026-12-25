@@ -62,6 +62,7 @@ fn entry(mode: session.Mode, host_speed: hal.Speed, img: ?[*]const u8, img_len: 
     const out = result orelse return Err.null_ptr.raw();
     const image_ptr = img orelse {
         clear(out);
+        out.last_err = Err.null_ptr.raw();
         return Err.null_ptr.raw();
     };
     clear(out);

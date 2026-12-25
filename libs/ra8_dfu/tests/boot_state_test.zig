@@ -248,3 +248,44 @@ test "planConfirm marks unconfirmed slots and stays idempotent once confirmed" {
     const p2 = try boot_state.planConfirm(&confirmed, &last_try);
     try std.testing.expectEqual(boot_state.ConfirmOutcome.already_confirmed, p2.outcome);
 }
+
+test "pick and writeRecord advance cleanly across maxInt(u32) -> 1 rollover" {
+    var model = FlashModel{};
+    const at_max = try boot_state.build(.a, 2, false, 7, std.math.maxInt(u32));
+    @memcpy(&model.copies[0], std.mem.asBytes(&at_max));
+
+    // Rollover write lands on copy 1 with write_seq = 1 and MUST beat copy 0 (0xFFFF_FFFF).
+    const wrapped = try boot_state.writeRecord(
+        &model,
+        model.asRecord(0),
+        model.asRecord(1),
+        .a,
+        1,
+        false,
+        7,
+    );
+    try std.testing.expectEqual(@as(u8, 1), wrapped.copy_index);
+    try std.testing.expectEqual(@as(u32, 1), wrapped.record.write_seq);
+
+    const picked = boot_state.pick(model.asRecord(0), model.asRecord(1)).?;
+    try std.testing.expectEqual(@as(u8, 1), picked.copy_index);
+    try std.testing.expectEqual(@as(u32, 1), picked.record.write_seq);
+    try std.testing.expectEqual(@as(u8, 1), picked.record.tries_left);
+
+    // Subsequent write targets copy 0 with write_seq = 2 and takes over cleanly.
+    const next = try boot_state.writeRecord(
+        &model,
+        model.asRecord(0),
+        model.asRecord(1),
+        .a,
+        0,
+        true,
+        7,
+    );
+    try std.testing.expectEqual(@as(u8, 0), next.copy_index);
+    try std.testing.expectEqual(@as(u32, 2), next.record.write_seq);
+    const picked2 = boot_state.pick(model.asRecord(0), model.asRecord(1)).?;
+    try std.testing.expectEqual(@as(u8, 0), picked2.copy_index);
+    try std.testing.expectEqual(@as(u32, 2), picked2.record.write_seq);
+    try std.testing.expectEqual(@as(u8, 1), picked2.record.confirmed);
+}

@@ -14,5 +14,5 @@ const image = @import("image");
 /// the copy always goes to `image.layout.run_base`, so a corrupted `entry`
 /// cannot redirect it, it only fails here and the launch returns.
 pub fn mayCopy(src: usize, img_len: u32, entry: u32) bool {
-    return src != 0 and image.runTargetValid(entry, img_len);
+    return src != 0 and (src % @alignOf(u32)) == 0 and image.runTargetValid(entry, img_len);
 }

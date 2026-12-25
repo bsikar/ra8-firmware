@@ -147,7 +147,10 @@ fn fetchManifestPayload(out_got: *u32) u16 {
         return impl.err.invalid_size;
     }
     var got: u32 = 0;
-    e = drain(&g_ra8_ota_buf, impl.manifest_drain_cap, &got);
+    // Drain up to manifest_max_bytes (g_ra8_ota_buf is chunk_bytes == 4096) so
+    // an unadvertised/chunked payload >= manifest_max_bytes is caught instead
+    // of silently truncated at manifest_drain_cap.
+    e = drain(&g_ra8_ota_buf, impl.manifest_max_bytes, &got);
     _ = g_ra8_ota_cfg.net.close.?(g_ra8_ota_cfg.net.ctx);
     if (e != impl.err.ok) return e;
     if (got >= impl.manifest_max_bytes) return impl.err.invalid_size;
@@ -386,6 +389,10 @@ pub export fn fw_ota_verify_signature(
         priv_ota_set_state(impl.state.failed, impl.err.invalid_arg);
         return impl.err.invalid_arg;
     };
+    if (manifest.signature_len == 0 or manifest.signature_len > impl.signature_max_bytes) {
+        priv_ota_set_state(impl.state.failed, impl.err.invalid_size);
+        return impl.err.invalid_size;
+    }
 
     const size_le = impl.sizeLe(manifest.image_size_bytes);
     const meta_len = impl.version_str_bytes + impl.url_max_bytes + impl.size_field_bytes;

@@ -239,6 +239,16 @@ test "null ctx or buffer logs and returns null_ptr" {
     try std.testing.expectEqual(@as(u32, 3), errors_logged);
 }
 
+test "corrupted fill beyond sector_bytes fails cleanly with invalid_size" {
+    var st: State = undefined;
+    var s: Stream = .{ .iface = null, .ctx = null };
+    try bindFresh(&st, &s, 0);
+    st.fill = sbd.sector_bytes + 1;
+    try std.testing.expectEqual(sbd.err_invalid_size, write("x", null));
+    try std.testing.expectEqual(sbd.err_invalid_size, bound_iface.?.flush.?(bound_ctx));
+    try std.testing.expectEqual(@as(u32, 0), writes);
+}
+
 // The archive root also emits the SPI-mode SD block device (RA8FW-718).
 export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;

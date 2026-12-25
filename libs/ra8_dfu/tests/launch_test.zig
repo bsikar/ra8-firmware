@@ -32,3 +32,9 @@ test "a page-aligned body at the run base copies" {
     try std.testing.expect(launch.mayCopy(a_source, a_page, image.layout.run_base));
     try std.testing.expect(launch.mayCopy(a_source, image.layout.img_max, image.layout.run_base));
 }
+
+test "an unaligned source address never copies" {
+    try std.testing.expect(!launch.mayCopy(a_source + 1, a_page, image.layout.run_base));
+    try std.testing.expect(!launch.mayCopy(a_source + 2, a_page, image.layout.run_base));
+    try std.testing.expect(!launch.mayCopy(a_source + 3, a_page, image.layout.run_base));
+}

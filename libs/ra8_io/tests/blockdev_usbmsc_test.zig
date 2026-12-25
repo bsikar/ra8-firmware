@@ -194,6 +194,17 @@ test "get_caps reports 512-byte writable blocks and rejects other sizes" {
     try std.testing.expectEqual(usbmsc.err_not_supported, bd.iface.?.get_caps.?(bd.ctx, &caps));
 }
 
+test "read and write reject 32-bit LBA + count wraparound" {
+    reset();
+    var bd: Bd = undefined;
+    var st: State = undefined;
+    try bound(&bd, &st, 0);
+    var buf: [512]u8 = @splat(0);
+    try std.testing.expectEqual(usbmsc.err_out_of_range, bd.iface.?.read.?(bd.ctx, 0xFFFF_FFFF, 2, &buf));
+    try std.testing.expectEqual(usbmsc.err_out_of_range, bd.iface.?.write.?(bd.ctx, 0xFFFF_FFFF, 2, &buf));
+    try std.testing.expectEqual(@as(u32, 0), calls);
+}
+
 // The SPI units in the same archive need these to link; unused here.
 export fn ra8_spi_xfer8(_: u8, _: u8, _: ?*u8) u16 {
     return 0;

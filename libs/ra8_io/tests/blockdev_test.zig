@@ -181,6 +181,15 @@ test "fs erase needs a zero-erase device and 32-bit ranges" {
     try std.testing.expectEqual(@as(u32, 1), calls);
 }
 
+test "fs adapters reject 32-bit LBA + count wraparound" {
+    reset();
+    const fs = try adapter();
+    try std.testing.expectEqual(bd.err_out_of_range, fs.read_block.?(fs.ctx, 0xFFFF_FFFF, 2, &sector));
+    try std.testing.expectEqual(bd.err_out_of_range, fs.write_block.?(fs.ctx, 0xFFFF_FFFF, 2, &sector));
+    try std.testing.expectEqual(bd.err_out_of_range, fs.erase_blocks.?(fs.ctx, 0xFFFF_FFFF, 2));
+    try std.testing.expectEqual(@as(u32, 0), calls);
+}
+
 // The archive root emits every ra8_io unit; these satisfy the others' externs.
 export fn ra8_sdmmc_spi_read_blocks(_: u32, _: [*]u8, _: u32) u16 {
     return 0;

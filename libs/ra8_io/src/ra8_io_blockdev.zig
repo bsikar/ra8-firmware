@@ -83,18 +83,23 @@ pub export fn ra8_io_blockdev_sync(bd: ?*const Device) u16 {
 const ctx_null = "ctx (blockdev) must not be nullptr";
 const u32_max: u64 = 0xFFFF_FFFF;
 
+fn rangeOverflowsU32(lba: u64, count: u64) bool {
+    if (lba > u32_max or count > u32_max) return true;
+    return count > 0 and lba > u32_max - (count - 1);
+}
+
 fn fsRead(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const dst = buf orelse return nullPtr("buf must not be nullptr");
     // The io fabric addresses 32-bit LBAs; every backend it fronts does too.
-    if (lba > u32_max) return err_out_of_range;
+    if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_read(@ptrCast(@alignCast(raw)), @intCast(lba), count, dst);
 }
 
 fn fsWrite(ctx: ?*anyopaque, lba: u64, count: u32, buf: ?[*]const u8) callconv(.c) u16 {
     const raw = ctx orelse return nullPtr(ctx_null);
     const src = buf orelse return nullPtr("buf must not be nullptr");
-    if (lba > u32_max) return err_out_of_range;
+    if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_write(@ptrCast(@alignCast(raw)), @intCast(lba), count, src);
 }
 
@@ -117,7 +122,7 @@ fn fsErase(ctx: ?*anyopaque, lba: u64, count: u64) callconv(.c) u16 {
     const rc = ra8_io_blockdev_get_caps(bd, &caps);
     if (rc != ok) return rc;
     if (caps.erase_value != sdhi.erase_value_zero) return err_not_supported;
-    if (lba > u32_max or count > u32_max) return err_out_of_range;
+    if (rangeOverflowsU32(lba, count)) return err_out_of_range;
     return ra8_io_blockdev_erase(bd, @intCast(lba), @intCast(count));
 }
 

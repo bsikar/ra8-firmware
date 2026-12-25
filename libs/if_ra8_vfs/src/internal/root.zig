@@ -350,14 +350,19 @@ pub fn hex6(out: *[stage_hex_digits]u8, value: u32) void {
 /// Build an 8.3-compatible sibling stage path `<dir>/TXxxxxxx.TMP`.
 pub fn stagePath(destination: [*]const u8, id: u32, out: [*]u8) Err {
     var last_slash: u16 = 0;
+    var saw_slash = false;
     var length: u16 = 0;
     while (length < fw_path_cap) {
         const value = destination[length];
         if (value == 0) break;
-        if (value == '/') last_slash = length;
+        if (value == '/') {
+            last_slash = length;
+            saw_slash = true;
+        }
         length += 1;
     }
     if (length >= fw_path_cap) return err_invalid_size;
+    if (!saw_slash) return err_invalid_arg;
     const stage_length: u16 = last_slash + 1 + stage_leaf_bytes;
     if (stage_length >= fw_path_cap) return err_invalid_size;
     var i: u16 = 0;

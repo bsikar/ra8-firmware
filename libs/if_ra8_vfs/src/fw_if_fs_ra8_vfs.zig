@@ -220,6 +220,7 @@ fn internalDirOpen(
     directory_state: ?*anyopaque,
     state_bytes: u32,
 ) callconv(.c) u16 {
+    if (directory_state == null) return core.err_null_ptr;
     const state = adapter(ctx);
     const layout = core.dirLayout(@intFromPtr(directory_state), state.directory_workspace_align);
     if (@as(u64, state_bytes) < @as(u64, layout.cursor_end)) return core.err_no_mem;
@@ -249,6 +250,7 @@ fn internalDirNext(
     out_entry: *bool,
 ) callconv(.c) u16 {
     _ = ctx;
+    if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
     var native: core.NativeDirent = std.mem.zeroes(core.NativeDirent);
     const err = ra8_io_vfs_dir_next(&directory.native, &native, out_entry);
@@ -269,6 +271,7 @@ fn internalDirNext(
 
 fn internalDirClose(ctx: ?*anyopaque, directory_state: ?*anyopaque) callconv(.c) u16 {
     _ = ctx;
+    if (directory_state == null) return core.err_null_ptr;
     const directory = dirCursor(directory_state);
     return ra8_io_vfs_dir_close(&directory.native);
 }
@@ -550,7 +553,7 @@ fn internalTxnCommit(
     out_published: *bool,
 ) callconv(.c) u16 {
     const txn: *core.TransactionState = @ptrCast(@alignCast(transaction_state.?));
-    if (txn.writer_open) return core.err_invalid_state;
+    if (txn.writer_open or !txn.stage_exists) return core.err_invalid_state;
     const renamed = internalRename(ctx, @ptrCast(&txn.stage), @ptrCast(&txn.destination), false);
     if (renamed == core.ok) {
         txn.stage_exists = false;
