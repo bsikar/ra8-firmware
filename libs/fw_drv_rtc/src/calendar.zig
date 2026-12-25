@@ -252,25 +252,25 @@ pub fn resolveLocalTime(epoch_utc: i64, tz: TimezoneRule) Error!LocalTime {
     }
 
     var is_dst = false;
-    if (tz.dst_start != null and tz.dst_end != null) {
-        const start_rule = tz.dst_start.?;
-        const end_rule = tz.dst_end.?;
+    if (tz.dst_start) |start_rule| {
+        if (tz.dst_end) |end_rule| {
 
-        // Determine candidate local year using standard offset first.
-        const approx_std = epoch_utc + @as(i64, tz.std_offset_min) * seconds_per_minute;
-        const clamped_approx = std.math.clamp(approx_std, min_epoch, max_epoch);
-        const approx_dt = try fromUnixSeconds(clamped_approx);
-        const yr = approx_dt.year;
+            // Determine candidate local year using standard offset first.
+            const approx_std = epoch_utc + @as(i64, tz.std_offset_min) * seconds_per_minute;
+            const clamped_approx = std.math.clamp(approx_std, min_epoch, max_epoch);
+            const approx_dt = try fromUnixSeconds(clamped_approx);
+            const yr = approx_dt.year;
 
-        const start_utc = try transitionEpochUtc(yr, start_rule, tz.std_offset_min);
-        const end_utc = try transitionEpochUtc(yr, end_rule, tz.dst_offset_min);
+            const start_utc = try transitionEpochUtc(yr, start_rule, tz.std_offset_min);
+            const end_utc = try transitionEpochUtc(yr, end_rule, tz.dst_offset_min);
 
-        if (start_utc < end_utc) {
-            // Northern Hemisphere: DST active in [start_utc, end_utc)
-            is_dst = (epoch_utc >= start_utc) and (epoch_utc < end_utc);
-        } else {
-            // Southern Hemisphere: DST active outside [end_utc, start_utc)
-            is_dst = (epoch_utc >= start_utc) or (epoch_utc < end_utc);
+            if (start_utc < end_utc) {
+                // Northern Hemisphere: DST active in [start_utc, end_utc)
+                is_dst = (epoch_utc >= start_utc) and (epoch_utc < end_utc);
+            } else {
+                // Southern Hemisphere: DST active outside [end_utc, start_utc)
+                is_dst = (epoch_utc >= start_utc) or (epoch_utc < end_utc);
+            }
         }
     }
 
@@ -365,7 +365,8 @@ pub fn formatIso8601Offset(local: LocalTime, buf: *[25]u8) Error![]const u8 {
     write2Digits(buf[14..16], local.dt.minute);
     buf[16] = ':';
     write2Digits(buf[17..19], local.dt.second);
-    const abs_min: u16 = if (local.offset_min < 0) @intCast(-local.offset_min) else @intCast(local.offset_min);
+    if (local.offset_min < -1439 or local.offset_min > 1439) return error.InvalidArg;
+    const abs_min: u16 = @abs(local.offset_min);
     buf[19] = if (local.offset_min < 0) '-' else '+';
     write2Digits(buf[20..22], @intCast(abs_min / 60));
     buf[22] = ':';
@@ -615,4 +616,21 @@ test "calendar status bar and EXIF formatters round-trip cleanly" {
     var boff: [25]u8 = undefined;
     const off_str = try formatIso8601Offset(.{ .dt = dt, .offset_min = -360, .is_dst = false }, &boff);
     try std.testing.expectEqualStrings("2026-12-24T09:05:42-06:00", off_str);
+}
+
+test "calendar formatIso8601Offset rejects minInt(i16) and out-of-range offsets cleanly" {
+    const dt = DateTime{ .year = 2026, .month = 6, .day = 1, .hour = 12, .minute = 0, .second = 0 };
+    var buf: [25]u8 = undefined;
+    try std.testing.expectError(Error.InvalidArg, formatIso8601Offset(.{
+        .dt = dt,
+        .offset_min = std.math.minInt(i16),
+        .is_dst = false,
+    }, &buf));
+    try std.testing.expectError(Error.InvalidArg, formatIso8601Offset(.{
+        .dt = dt,
+        .offset_min = 1440,
+        .is_dst = false,
+    }, &buf));
+    const ok = try formatIso8601Offset(.{ .dt = dt, .offset_min = -360, .is_dst = false }, &buf);
+    try std.testing.expectEqualStrings("2026-06-01T12:00:00-06:00", ok);
 }

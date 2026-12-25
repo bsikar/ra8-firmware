@@ -279,7 +279,7 @@ pub fn drawWrappedText(
     var cur_y: i32 = box.y;
 
     while (pos < text.len) {
-        if (@as(u32, @intCast(cur_y - box.y)) + lh > box.h) {
+        if (cur_y < box.y or @as(u32, @intCast(cur_y - box.y)) + lh > box.h) {
             res.truncated = true;
             break;
         }

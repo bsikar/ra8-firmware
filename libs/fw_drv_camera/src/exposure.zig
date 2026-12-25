@@ -213,7 +213,8 @@ pub const AeController = struct {
 
     /// Compute the effective target luminance shifted by `ev_bias_thirds`.
     pub fn effectiveTargetLuma(self: *const AeController) u8 {
-        const idx: usize = @intCast(@as(i32, self.config.ev_bias_thirds) + 9);
+        const bias: i32 = std.math.clamp(@as(i32, self.config.ev_bias_thirds), -9, 9);
+        const idx: usize = @intCast(bias + 9);
         const scaled: u32 = (@as(u32, self.config.target_luma) * ev_third_scale_permille[idx] + 500) / 1000;
         return @intCast(std.math.clamp(scaled, 16, 235));
     }
@@ -339,22 +340,25 @@ pub const AeController = struct {
     };
 
     fn splitExposureAndGain(self: *const AeController, target_total: u64) SplitResult {
-        const min_gain: u64 = self.config.min_ana_gain_milli;
-        const max_gain: u64 = self.config.max_ana_gain_milli;
+        const min_gain: u64 = @max(@as(u64, 1), self.config.min_ana_gain_milli);
+        const max_gain: u64 = @max(min_gain, self.config.max_ana_gain_milli);
+        const min_exp: u32 = @min(self.config.min_exposure_us, self.config.max_exposure_us);
+        const max_exp: u32 = @max(self.config.min_exposure_us, self.config.max_exposure_us);
+        const max_dig: u16 = @max(imx708.dig_gain_min_q8, self.config.max_dig_gain_q8);
 
         // Prefer longer shutter (lowest noise) up to max_exposure_us before raising analog gain.
         const ideal_exp_u64: u64 = target_total / min_gain;
-        const raw_exp: u32 = @intCast(std.math.clamp(ideal_exp_u64, self.config.min_exposure_us, self.config.max_exposure_us));
-        const exp_us = quantizeAntiBanding(raw_exp, self.config.anti_banding, self.config.min_exposure_us, self.config.max_exposure_us);
+        const raw_exp: u32 = @intCast(std.math.clamp(ideal_exp_u64, min_exp, max_exp));
+        const exp_us = quantizeAntiBanding(raw_exp, self.config.anti_banding, min_exp, max_exp);
 
         // Residual gain goes to analog gain first.
         const ideal_ana_u64: u64 = target_total / @max(@as(u64, 1), exp_us);
         const ana_milli: u32 = @intCast(std.math.clamp(ideal_ana_u64, min_gain, max_gain));
 
         // Any remaining headroom goes to digital gain (clamped to max_dig_gain_q8).
-        const denom: u64 = @max(@as(u64, 1), @as(u64, exp_us) * @as(u64, ana_milli));
-        const ideal_dig_u64: u64 = (target_total << 8) / denom;
-        const dig_q8: u16 = @intCast(std.math.clamp(ideal_dig_u64, imx708.dig_gain_min_q8, self.config.max_dig_gain_q8));
+        const denom: u128 = @max(@as(u128, 1), @as(u128, exp_us) * @as(u128, ana_milli));
+        const ideal_dig_u128: u128 = (@as(u128, target_total) << 8) / denom;
+        const dig_q8: u16 = @intCast(std.math.clamp(ideal_dig_u128, imx708.dig_gain_min_q8, max_dig));
 
         return .{
             .exp_us = exp_us,
@@ -457,4 +461,15 @@ test "exposure computeMeteringStats weights center zone higher than corners" {
     try std.testing.expect(st.clipped_highlight_permille >= 100);
     try std.testing.expectEqual(@as(u8, 20), st.min_luma);
     try std.testing.expectEqual(@as(u8, 250), st.max_luma);
+}
+
+test "AeController clamps out-of-range ev_bias_thirds and extreme target_total safely" {
+    var ae = try AeController.init(.{});
+    ae.config.ev_bias_thirds = -128;
+    try std.testing.expect(ae.effectiveTargetLuma() >= 16);
+    ae.config.ev_bias_thirds = 127;
+    try std.testing.expect(ae.effectiveTargetLuma() <= 235);
+    ae.config.min_ana_gain_milli = 0;
+    const sp = ae.splitExposureAndGain(std.math.maxInt(u64));
+    try std.testing.expect(sp.dig_q8 >= imx708.dig_gain_min_q8);
 }

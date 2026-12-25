@@ -117,23 +117,23 @@ pub const ModalDialog = struct {
 
         switch (self.kind) {
             .alert => {
-                const btn_y = box.y + box.h -| 72;
+                const btn_y = (box.y +| box.h) -| 72;
                 if (touch.y >= btn_y) {
                     self.open = false;
                     return .ok;
                 }
             },
             .confirm => {
-                const btn_y = box.y + box.h -| 72;
+                const btn_y = (box.y +| box.h) -| 72;
                 if (touch.y >= btn_y) {
                     self.open = false;
-                    const mid = box.x + box.w / 2;
+                    const mid = box.x +| (box.w / 2);
                     return if (touch.x < mid) .cancel else .ok;
                 }
             },
             .choice => {
                 if (self.choice_count == 0) return .none;
-                const list_top = box.y + 110;
+                const list_top = box.y +| 110;
                 const list_h = box.h -| 130;
                 const row_h: u16 = @max(@as(u16, 24), list_h / self.choice_count);
                 if (touch.y >= list_top) {
@@ -187,35 +187,35 @@ pub const ModalDialog = struct {
         const box = dialogRect(canvas.bounds());
         canvas.fillRect(box, theme.surface);
         canvas.strokeRect(box, 3, theme.border);
-        theme.drawText(canvas, box.x + 20, box.y + 18, self.title(), theme.fg, 20);
-        canvas.drawHLine(box.x + 12, box.y + 52, box.w -| 24, theme.border);
-        theme.drawText(canvas, box.x + 20, box.y + 68, self.body(), theme.fg, 16);
+        theme.drawText(canvas, box.x +| 20, box.y +| 18, self.title(), theme.fg, 20);
+        canvas.drawHLine(box.x +| 12, box.y +| 52, box.w -| 24, theme.border);
+        theme.drawText(canvas, box.x +| 20, box.y +| 68, self.body(), theme.fg, 16);
 
         switch (self.kind) {
             .alert => {
-                const btn = Rect.init(box.x + 20, box.y + box.h -| 64, box.w -| 40, 44);
+                const btn = Rect.init(box.x +| 20, (box.y +| box.h) -| 64, box.w -| 40, 44);
                 canvas.fillRect(btn, theme.highlight_bg);
-                theme.drawText(canvas, btn.x + 20, btn.y + 12, "OK", theme.highlight_fg, 16);
+                theme.drawText(canvas, btn.x +| 20, btn.y +| 12, "OK", theme.highlight_fg, 16);
             },
             .confirm => {
                 const half = (box.w -| 60) / 2;
-                const y = box.y + box.h -| 64;
-                const cancel_r = Rect.init(box.x + 20, y, half, 44);
-                const ok_r = Rect.init(box.x + 40 + half, y, half, 44);
+                const y = (box.y +| box.h) -| 64;
+                const cancel_r = Rect.init(box.x +| 20, y, half, 44);
+                const ok_r = Rect.init(box.x +| 40 +| half, y, half, 44);
                 canvas.strokeRect(cancel_r, 2, theme.border);
-                theme.drawText(canvas, cancel_r.x + 14, cancel_r.y + 12, "CANCEL", theme.fg, 16);
+                theme.drawText(canvas, cancel_r.x +| 14, cancel_r.y +| 12, "CANCEL", theme.fg, 16);
                 canvas.fillRect(ok_r, theme.highlight_bg);
-                theme.drawText(canvas, ok_r.x + 14, ok_r.y + 12, "CONFIRM", theme.highlight_fg, 16);
+                theme.drawText(canvas, ok_r.x +| 14, ok_r.y +| 12, "CONFIRM", theme.highlight_fg, 16);
             },
             .choice => {
                 if (self.choice_count > 0) {
-                    const list_top = box.y + 110;
+                    const list_top = box.y +| 110;
                     const list_h = box.h -| 130;
                     const row_h: u16 = @max(@as(u16, 24), list_h / self.choice_count);
                     var i: u8 = 0;
                     while (i < self.choice_count) : (i += 1) {
-                        const ry = list_top + @as(u16, i) * row_h;
-                        const row_r = Rect.init(box.x + 20, ry, box.w -| 40, row_h -| 6);
+                        const ry = list_top +| (@as(u16, i) *| row_h);
+                        const row_r = Rect.init(box.x +| 20, ry, box.w -| 40, row_h -| 6);
                         if (i == self.selected_idx) {
                             canvas.fillRect(row_r, theme.highlight_bg);
                             theme.drawText(canvas, row_r.x + 12, row_r.y + 8, self.choiceLabel(i), theme.highlight_fg, 16);
@@ -443,3 +443,12 @@ pub const OverlayManager = struct {
         return mode;
     }
 };
+
+test "ModalDialog handleTouch handles large u16 viewports cleanly" {
+    var dlg = ModalDialog{};
+    dlg.openConfirm("Confirm", "Proceed?");
+    const vp = Rect.init(0, 0, 65_500, 65_500);
+    const box = ModalDialog.dialogRect(vp);
+    const res = dlg.handleTouch(vp, .{ .action = .tap, .x = box.x + 10, .y = box.y + box.h - 10 });
+    try std.testing.expectEqual(ModalResult.cancel, res);
+}

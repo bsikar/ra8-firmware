@@ -367,7 +367,8 @@ pub const Compositor = struct {
         c.drawHLine(0, rect.h - 1, rect.w, types.BLACK);
 
         const scale: u8 = if (rect.h >= 32) 2 else 1;
-        const text_y: u16 = if (rect.h > 7 * scale) (rect.h - 7 * scale) / 2 else 1;
+        const text_h: u16 = 7 * @as(u16, scale);
+        const text_y: u16 = if (rect.h > text_h) (rect.h - text_h) / 2 else 1;
 
         // Left: active app title.
         const title = self.status_bar.activeAppTitle();
@@ -397,9 +398,9 @@ pub const Compositor = struct {
         }) catch "";
         pos += batt_str.len;
 
-        const char_w: u16 = 6 * scale;
-        const text_w: u16 = @intCast(@min(pos * char_w, rect.w));
-        const right_x: u16 = if (rect.w > text_w + 8) rect.w - text_w - 8 else 0;
+        const char_w: u16 = 6 * @as(u16, scale);
+        const text_w: u16 = @intCast(@min(@as(u64, pos) * char_w, rect.w));
+        const right_x: u16 = if (rect.w > @as(u32, text_w) + 8) rect.w - text_w - 8 else 0;
         c.drawText(right_x, text_y, right_buf[0..pos], types.BLACK, scale);
     }
 
@@ -430,17 +431,18 @@ pub const Compositor = struct {
         const controls_x: u16 = @intCast((@as(u32, rect.w) * 60) / 100);
         const ctrl_w: u16 = rect.w - controls_x;
         const third: u16 = ctrl_w / 3;
-        const btn_y: u16 = if (rect.h > 7 * scale) (rect.h - 7 * scale) / 2 else 2;
+        const btn_h: u16 = 7 * @as(u16, scale);
+        const btn_y: u16 = if (rect.h > btn_h) (rect.h - btn_h) / 2 else 2;
 
-        c.drawText(controls_x + 4, btn_y, "<", types.BLACK, scale);
+        c.drawText(controls_x +| 4, btn_y, "<", types.BLACK, scale);
         c.drawText(
-            controls_x + third + 4,
+            controls_x +| third +| 4,
             btn_y,
             if (self.last_audio.state == .playing) "||" else ">",
             types.BLACK,
             scale,
         );
-        c.drawText(controls_x + third * 2 + 4, btn_y, ">", types.BLACK, scale);
+        c.drawText(controls_x +| (third *| 2) +| 4, btn_y, ">", types.BLACK, scale);
 
         if (rect.h >= 24) {
             c.drawText(12, rect.h - 14, route_tag, types.DARK_GRAY, 1);

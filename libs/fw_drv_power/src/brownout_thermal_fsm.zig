@@ -227,10 +227,11 @@ pub const BrownoutThermalFsm = struct {
         }
 
         if (self.state == .pd_fault_hiz) {
-            if (self.fault_clear_since_ms == null) {
+            const clear_since = self.fault_clear_since_ms orelse blk: {
                 self.fault_clear_since_ms = now_ms;
-            }
-            if (now_ms - self.fault_clear_since_ms.? < self.cfg.recovery_dwell_ms) {
+                break :blk now_ms;
+            };
+            if (now_ms -| clear_since < self.cfg.recovery_dwell_ms) {
                 return .{
                     .state = .pd_fault_hiz,
                     .charge_voltage_mv = jeita_dec.effective_voltage_mv,
@@ -264,7 +265,7 @@ pub const BrownoutThermalFsm = struct {
 
         if (brownout_active) {
             self.healthy_since_ms = null;
-            const can_step = (self.brownout_steps == 0) or (now_ms - self.last_step_ms >= self.cfg.step_interval_ms);
+            const can_step = (self.brownout_steps == 0) or (now_ms -| self.last_step_ms >= self.cfg.step_interval_ms);
             if (can_step) {
                 self.last_step_ms = now_ms;
                 self.brownout_steps = self.brownout_steps +| 1;
@@ -278,11 +279,12 @@ pub const BrownoutThermalFsm = struct {
                 }
             }
         } else {
-            if (self.healthy_since_ms == null) {
+            const healthy_since = self.healthy_since_ms orelse blk: {
                 self.healthy_since_ms = now_ms;
-            }
-            if (now_ms - self.healthy_since_ms.? >= self.cfg.recovery_dwell_ms and
-                now_ms - self.last_step_ms >= self.cfg.step_interval_ms)
+                break :blk now_ms;
+            };
+            if (now_ms -| healthy_since >= self.cfg.recovery_dwell_ms and
+                now_ms -| self.last_step_ms >= self.cfg.step_interval_ms)
             {
                 self.last_step_ms = now_ms;
                 if (self.active_input_ma < pd_cap_ma) {
@@ -599,4 +601,34 @@ test "brownout_thermal_fsm: thermal derate caps charge current with die hysteres
     try std.testing.expectEqual(FsmState.normal, d_cool.state);
     try std.testing.expect(d_cool.desktop_amp_allowed);
     try std.testing.expectEqual(@as(u16, 1800), d_cool.charge_current_ma);
+}
+
+test "BrownoutThermalFsm handles backward non-monotonic timestamps without unsigned underflow" {
+    var fsm = try BrownoutThermalFsm.init(.{});
+    var in = StepInput{
+        .timestamp_ms = 10_000,
+        .charger_status = nominalStatus(),
+        .charger_adc = .{ .ibus_ma = 1200, .ibat_ma = 1000, .vbus_mv = 20_000, .vbat_mv = 7600, .vsys_mv = 7700, .tdie_deci_c = 400 },
+        .pd_contract = nominalContract20v3a(),
+    };
+    in.pd_contract.faults.overcurrent = true;
+    _ = fsm.step(in);
+    in.pd_contract.faults.overcurrent = false;
+    in.timestamp_ms = 10_500;
+    _ = fsm.step(in);
+    in.timestamp_ms = 5_000;
+    const d_back = fsm.step(in);
+    try std.testing.expectEqual(FsmState.pd_fault_hiz, d_back.state);
+    in.timestamp_ms = 20_000;
+    _ = fsm.step(in);
+    in.charger_status.iindpm_active = true;
+    in.timestamp_ms = 21_000;
+    _ = fsm.step(in);
+    in.timestamp_ms = 15_000;
+    _ = fsm.step(in);
+    in.charger_status.iindpm_active = false;
+    in.timestamp_ms = 22_000;
+    _ = fsm.step(in);
+    in.timestamp_ms = 10_000;
+    _ = fsm.step(in);
 }

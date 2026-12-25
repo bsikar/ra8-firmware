@@ -170,8 +170,10 @@ pub const AwbController = struct {
         const raw_r: u32 = g_num / @as(u32, @max(@as(u16, 1), stats.mean_r));
         const raw_b: u32 = g_num / @as(u32, @max(@as(u16, 1), stats.mean_b));
 
-        const target_r: u16 = @intCast(std.math.clamp(raw_r, self.config.min_gain_q8, self.config.max_gain_q8));
-        const target_b: u16 = @intCast(std.math.clamp(raw_b, self.config.min_gain_q8, self.config.max_gain_q8));
+        const lo_gain = @min(self.config.min_gain_q8, self.config.max_gain_q8);
+        const hi_gain = @max(self.config.min_gain_q8, self.config.max_gain_q8);
+        const target_r: u16 = @intCast(std.math.clamp(raw_r, lo_gain, hi_gain));
+        const target_b: u16 = @intCast(std.math.clamp(raw_b, lo_gain, hi_gain));
 
         if (!self.locked) {
             const err_r: i32 = @as(i32, target_r) - @as(i32, self.gains.r_q8);
@@ -180,14 +182,14 @@ pub const AwbController = struct {
             const step_b = dampedStep(err_b, self.config.damping_q8);
             self.gains.r_q8 = @intCast(std.math.clamp(
                 @as(i32, self.gains.r_q8) + step_r,
-                @as(i32, self.config.min_gain_q8),
-                @as(i32, self.config.max_gain_q8),
+                @as(i32, lo_gain),
+                @as(i32, hi_gain),
             ));
             self.gains.g_q8 = 256;
             self.gains.b_q8 = @intCast(std.math.clamp(
                 @as(i32, self.gains.b_q8) + step_b,
-                @as(i32, self.config.min_gain_q8),
-                @as(i32, self.config.max_gain_q8),
+                @as(i32, lo_gain),
+                @as(i32, hi_gain),
             ));
         }
 
@@ -358,11 +360,13 @@ pub const FlickerGuard = struct {
             const min_prod_at_period: u64 = (@as(u64, period_us) * @as(u64, exposure.min_ana_gain_milli) * @as(u64, imx708.dig_gain_min_q8)) >> 8;
             if (total_prod >= min_prod_at_period) {
                 out_exp = period_us;
+                const max_ana = @max(exposure.min_ana_gain_milli, ana_milli);
+                const max_dig = @max(imx708.dig_gain_min_q8, dig_q8);
                 const req_ana: u64 = (total_prod + (period_us / 2)) / period_us;
-                out_ana = @intCast(std.math.clamp(req_ana, exposure.min_ana_gain_milli, ana_milli));
-                const denom: u64 = @max(@as(u64, 1), @as(u64, out_exp) * @as(u64, out_ana));
-                const req_dig: u64 = (total_prod << 8) / denom;
-                out_dig = @intCast(std.math.clamp(req_dig, imx708.dig_gain_min_q8, dig_q8));
+                out_ana = @intCast(std.math.clamp(req_ana, exposure.min_ana_gain_milli, max_ana));
+                const denom: u128 = @max(@as(u128, 1), @as(u128, out_exp) * @as(u128, out_ana));
+                const req_dig: u128 = (@as(u128, total_prod) << 8) / denom;
+                out_dig = @intCast(std.math.clamp(req_dig, imx708.dig_gain_min_q8, max_dig));
                 promoted = true;
             }
         }
@@ -581,4 +585,11 @@ test "ae_awb_guard AeAwbCoordinator reaches joint convergence after required sta
     try std.testing.expect(!res.timed_out);
     try std.testing.expectEqual(@as(u8, 3), res.stable_frames);
     try std.testing.expectEqual(exposure.AntiBanding.hz60, res.guarded.active_band);
+}
+
+test "FlickerGuard handles low gain inputs under flicker promotion without clamp panic" {
+    var fg = FlickerGuard.init(.{ .mode = .force_60hz });
+    fg.flicker_detected = true;
+    const dec = fg.guardExposure(4_000, 500, 100, 1_000, 33_333);
+    try std.testing.expect(dec.exposure_us >= 1_000);
 }
