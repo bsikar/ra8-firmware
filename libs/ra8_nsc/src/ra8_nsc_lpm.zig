@@ -25,7 +25,7 @@ const ra8_lpm_ulpt_ms_to_ticks = hal_abi.ra8_lpm_ulpt_ms_to_ticks;
 const ra8_lpm_ulpt_standby_ticks = hal_abi.ra8_lpm_ulpt_standby_ticks;
 const ra8_lpm_ulpt_wake_disarm = hal_abi.ra8_lpm_ulpt_wake_disarm;
 fn ra8_board_uart_console_flush() abi.Err {
-    return @intCast(board_abi.ra8_board_uart_console_flush());
+    return board_abi.ra8_board_uart_console_flush();
 }
 
 var s_nsc_lpm_ready: bool = false;
@@ -87,9 +87,13 @@ fn idleDisarm() callconv(.c) abi.Err {
 }
 
 fn getWakeCount(out_count: ?*u32) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(out_count, s_tag, "lpm_get_wake_count: out_count")) |err| return err;
-    if (!cmse.nsRangeRW(out_count, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
-    out_count.?.* = s_nsc_lpm_wake_count;
+    const dst = out_count orelse {
+        abi.ra8_log_emit_error(s_tag, "lpm_get_wake_count: out_count");
+        return abi.k_ra8_err_null_ptr;
+    };
+    if (!cmse.nsRangeRW(dst, @sizeOf(u32))) return abi.k_ra8_err_invalid_arg;
+    const local_count = s_nsc_lpm_wake_count;
+    dst.* = local_count;
     return abi.k_ra8_ok;
 }
 

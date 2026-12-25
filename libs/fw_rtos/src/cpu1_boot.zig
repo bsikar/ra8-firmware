@@ -31,11 +31,19 @@ extern fn SysTick_Handler() callconv(.c) void;
 fn initMemory() void {
     const data: [*]volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_data_start));
     const load: [*]const volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_data_load));
-    const data_words = (@intFromPtr(&g_ra8_ls_cpu1_data_end) - @intFromPtr(data)) / 4;
-    for (0..data_words) |i| data[i] = load[i];
+    const data_start_addr = @intFromPtr(data);
+    const data_end_addr = @intFromPtr(&g_ra8_ls_cpu1_data_end);
+    if (data_end_addr > data_start_addr) {
+        const data_words = (data_end_addr - data_start_addr) / 4;
+        for (0..data_words) |i| data[i] = load[i];
+    }
     const bss: [*]volatile u32 = @ptrCast(@alignCast(&g_ra8_ls_cpu1_bss_start));
-    const bss_words = (@intFromPtr(&g_ra8_ls_cpu1_bss_end) - @intFromPtr(bss)) / 4;
-    for (0..bss_words) |i| bss[i] = 0;
+    const bss_start_addr = @intFromPtr(bss);
+    const bss_end_addr = @intFromPtr(&g_ra8_ls_cpu1_bss_end);
+    if (bss_end_addr > bss_start_addr) {
+        const bss_words = (bss_end_addr - bss_start_addr) / 4;
+        for (0..bss_words) |i| bss[i] = 0;
+    }
 }
 
 /// Comptime CPU1 startup binder: emits `.cpu1_vectors`, weak exception

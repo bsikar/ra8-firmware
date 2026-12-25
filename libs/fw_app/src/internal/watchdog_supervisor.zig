@@ -70,7 +70,7 @@ pub const CrashReport = extern struct {
     }
 
     pub fn kind(self: *const CrashReport) FaultKind {
-        return @fromBackingInt(self.fault_kind);
+        return std.enums.fromInt(FaultKind, self.fault_kind) orelse .none;
     }
 };
 
@@ -167,15 +167,16 @@ pub fn CrashLog(comptime capacity: usize) type {
         total_recorded: u64 = 0,
 
         pub fn push(self: *Self, rep: CrashReport) void {
-            self.reports[self.write_idx] = rep;
-            self.write_idx = (self.write_idx + 1) % capacity;
+            const idx = self.write_idx % capacity;
+            self.reports[idx] = rep;
+            self.write_idx = (idx + 1) % capacity;
             if (self.count < capacity) self.count += 1;
-            self.total_recorded += 1;
+            self.total_recorded +|= 1;
         }
 
         pub fn latest(self: *const Self) ?CrashReport {
             if (self.count == 0) return null;
-            const idx = if (self.write_idx == 0) capacity - 1 else self.write_idx - 1;
+            const idx = if (self.write_idx == 0 or self.write_idx > capacity) capacity - 1 else self.write_idx - 1;
             return self.reports[idx];
         }
     };
@@ -184,7 +185,7 @@ pub fn CrashLog(comptime capacity: usize) type {
 /// Watchdog-supervised app lifecycle manager.
 pub fn WatchdogSupervisor(comptime max_apps: usize, comptime crash_log_cap: usize) type {
     comptime {
-        std.debug.assert(max_apps > 0);
+        std.debug.assert(max_apps > 0 and max_apps <= std.math.maxInt(u16));
         std.debug.assert(crash_log_cap > 0);
     }
     return struct {
@@ -202,6 +203,7 @@ pub fn WatchdogSupervisor(comptime max_apps: usize, comptime crash_log_cap: usiz
         /// Register an app in `.stopped` state.
         pub fn register(self: *Self, cfg: AppConfig) SupervisorError!u16 {
             if (cfg.app_id.len == 0 or cfg.app_id.len >= 32) return SupervisorError.InvalidAppId;
+            if (std.mem.indexOfScalar(u8, cfg.app_id, 0) != null) return SupervisorError.InvalidAppId;
             if (cfg.heartbeat_timeout_ms == 0) return SupervisorError.InvalidTimeout;
 
             var free_slot: ?usize = null;
@@ -381,7 +383,7 @@ pub fn WatchdogSupervisor(comptime max_apps: usize, comptime crash_log_cap: usiz
             } else {
                 const delay = self.computeBackoffMs(slot.crashes_in_window);
                 slot.state = .backoff_wait;
-                slot.next_restart_ms = now_ms + delay;
+                slot.next_restart_ms = now_ms +| delay;
             }
 
             const report: CrashReport = .{
@@ -472,7 +474,7 @@ test "watchdog timeout containment, exponential backoff, quarantine, and healthy
 
     // Crash log captured all 3 structured reports.
     try std.testing.expectEqual(@as(usize, 3), sup.crash_log.count);
-    const latest = sup.crash_log.latest().?;
+    const latest = sup.crash_log.latest() orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(FaultKind.stack_overflow, latest.kind());
     try std.testing.expectEqual(@as(u32, 0x2001_0100), latest.ctx.psplim);
     try std.testing.expectEqual(@as(u8, 1), latest.quarantined);
@@ -480,4 +482,37 @@ test "watchdog timeout containment, exponential backoff, quarantine, and healthy
 
     // Healthy app never stopped running!
     try std.testing.expectEqual(LifecycleState.running, (try sup.getSlot(healthy)).state);
+}
+
+test "watchdog supervisor guards embedded NUL ids, invalid fault kinds, and u64 timestamp saturation" {
+    var sup = WatchdogSupervisor(2, 2).init(.{
+        .initial_backoff_ms = 500,
+        .max_backoff_ms = 2000,
+        .max_crashes_in_window = 3,
+        .quarantine_on_security_fault = true,
+    }, .{});
+
+    try std.testing.expectError(SupervisorError.InvalidAppId, sup.register(.{ .app_id = "bad\x00id" }));
+    try std.testing.expectError(SupervisorError.InvalidTimeout, sup.register(.{ .app_id = "ok", .heartbeat_timeout_ms = 0 }));
+
+    const s0 = try sup.register(.{ .app_id = "com.ra8.a", .heartbeat_timeout_ms = 1000 });
+    const s1 = try sup.register(.{ .app_id = "com.ra8.b", .heartbeat_timeout_ms = 1000 });
+    try std.testing.expectError(SupervisorError.TableFull, sup.register(.{ .app_id = "com.ra8.c" }));
+
+    try sup.start(s0, std.math.maxInt(u64) - 10);
+    const ev = try sup.reportFault(s0, .bus_fault, .{}, std.math.maxInt(u64) - 10);
+    try std.testing.expectEqual(SupervisorAction.contained_backoff, ev.action);
+    try std.testing.expectEqual(std.math.maxInt(u64), (try sup.getSlot(s0)).next_restart_ms);
+
+    // Immediate quarantine on security fault + recovery via unquarantine.
+    try sup.start(s1, 0);
+    const sec_ev = try sup.reportFault(s1, .cap_violation, .{}, 100);
+    try std.testing.expectEqual(SupervisorAction.contained_quarantined, sec_ev.action);
+    try sup.unquarantine(s1);
+    try sup.start(s1, 200);
+    try std.testing.expectEqual(LifecycleState.running, (try sup.getSlot(s1)).state);
+
+    // Corrupted raw fault_kind byte decodes safely to .none instead of trapping.
+    const corrupted = CrashReport{ .fault_kind = 0xFE };
+    try std.testing.expectEqual(FaultKind.none, corrupted.kind());
 }

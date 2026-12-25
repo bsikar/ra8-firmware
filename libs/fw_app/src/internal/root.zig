@@ -63,7 +63,8 @@ pub fn stackFull(depth: u16, cap: u16) bool {
 /// A focus sitting after the hole shifts down one place so it keeps pointing
 /// at the same app; a focus before it, or no focus at all, is untouched.
 pub fn adjustActive(active: i16, removed: u16) i16 {
-    const removed_index: i16 = @bitCast(removed);
+    if (active < 0) return active;
+    const removed_index = std.math.cast(i16, removed) orelse return active;
     return if (active > removed_index) active - 1 else active;
 }
 
@@ -78,7 +79,7 @@ pub fn Table(comptime Slot: type) type {
         pub fn find(slots: []const ?*Slot, id: u16) i16 {
             for (slots, 0..) |maybe_slot, position| {
                 const slot = maybe_slot orelse continue;
-                if (slot.id == id) return @bitCast(@as(u16, @intCast(position)));
+                if (slot.id == id) return std.math.cast(i16, position) orelse return none_index;
             }
             return none_index;
         }

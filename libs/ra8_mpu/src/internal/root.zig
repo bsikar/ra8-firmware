@@ -135,7 +135,8 @@ pub fn encodeAp(priv: u8, unpriv: u8) u8 {
 pub fn checkRegion(r: *const Region) RegionFault {
     if (!isPow2(r.size) or r.size < min_region_size) return .bad_size;
     if ((r.base & (@as(usize, r.size) -% 1)) != 0) return .misaligned;
-    if (@as(u64, r.base) + @as(u64, r.size) > (@as(u64, 1) << 32)) return .overflow;
+    const end = std.math.add(u64, @as(u64, r.base), @as(u64, r.size)) catch return .overflow;
+    if (end > (@as(u64, 1) << 32)) return .overflow;
     if (encodeAp(r.priv, r.unpriv) == ap_invalid) return .unencodable_perms;
     if (r.shareable == 1 or r.shareable > share_inner) return .bad_shareable;
     if (r.attr_idx >= 8) return .bad_attr_idx;
@@ -144,10 +145,11 @@ pub fn checkRegion(r: *const Region) RegionFault {
 
 /// Return true when two non-empty 32-bit regions overlap in address space.
 pub fn regionsOverlap(a: *const Region, b: *const Region) bool {
-    const a_start: u64 = a.base;
-    const a_end: u64 = a_start + @as(u64, a.size);
-    const b_start: u64 = b.base;
-    const b_end: u64 = b_start + @as(u64, b.size);
+    if (a.size == 0 or b.size == 0) return false;
+    const a_start: u128 = a.base;
+    const a_end: u128 = a_start + @as(u128, a.size);
+    const b_start: u128 = b.base;
+    const b_end: u128 = b_start + @as(u128, b.size);
     return a_start < b_end and b_start < a_end;
 }
 
@@ -596,4 +598,52 @@ test "config layout matches the C ABI in pointer-width multiples" {
     try std.testing.expectEqual(ptr + 8, @offsetOf(Config, "mair1"));
     try std.testing.expectEqual(ptr + 12, @offsetOf(Config, "privdefena"));
     try std.testing.expectEqual(ptr + 13, @offsetOf(Config, "hfnmiena"));
+}
+
+test "checkRegion rejects 32-bit/64-bit address overflow, bad shareability, and bad attr_idx" {
+    // Ends exactly at 4 GiB: legal.
+    const top_ok = region(0xFFFF_FFE0, 32, implementation.perm_rw, implementation.perm_none);
+    try std.testing.expectEqual(implementation.RegionFault.ok, implementation.checkRegion(&top_ok));
+
+    // Past 4 GiB (on 64-bit host usize can hold > 32-bit bases, including near maxInt(u64)).
+    if (@sizeOf(usize) > 4) {
+        const over_32 = region(0x1_0000_0000, 32, implementation.perm_rw, implementation.perm_none);
+        try std.testing.expectEqual(implementation.RegionFault.overflow, implementation.checkRegion(&over_32));
+
+        const near_max = region(std.math.maxInt(usize) & ~@as(usize, 31), 32, implementation.perm_rw, implementation.perm_none);
+        try std.testing.expectEqual(implementation.RegionFault.overflow, implementation.checkRegion(&near_max));
+    }
+
+    var bad_sh = region(0x2000_0000, 0x1000, implementation.perm_rw, implementation.perm_none);
+    bad_sh.shareable = 1;
+    try std.testing.expectEqual(implementation.RegionFault.bad_shareable, implementation.checkRegion(&bad_sh));
+    bad_sh.shareable = 4;
+    try std.testing.expectEqual(implementation.RegionFault.bad_shareable, implementation.checkRegion(&bad_sh));
+
+    var bad_attr = region(0x2000_0000, 0x1000, implementation.perm_rw, implementation.perm_none);
+    bad_attr.attr_idx = 8;
+    try std.testing.expectEqual(implementation.RegionFault.bad_attr_idx, implementation.checkRegion(&bad_attr));
+}
+
+test "regionsOverlap detects overlaps without overflow and validates boot map pairwise" {
+    const a = region(0x2000_0000, 0x1000, implementation.perm_rw, implementation.perm_none);
+    const adjacent = region(0x2000_1000, 0x1000, implementation.perm_rw, implementation.perm_none);
+    const partial = region(0x2000_0800, 0x1000, implementation.perm_rw, implementation.perm_none);
+    const empty = region(0x2000_0000, 0, implementation.perm_rw, implementation.perm_none);
+
+    try std.testing.expect(!implementation.regionsOverlap(&a, &adjacent));
+    try std.testing.expect(implementation.regionsOverlap(&a, &partial));
+    try std.testing.expect(!implementation.regionsOverlap(&a, &empty));
+
+    if (@sizeOf(usize) > 4) {
+        const high_a = region(std.math.maxInt(usize) - 63, 64, implementation.perm_rw, implementation.perm_none);
+        const high_b = region(std.math.maxInt(usize) - 31, 64, implementation.perm_rw, implementation.perm_none);
+        try std.testing.expect(implementation.regionsOverlap(&high_a, &high_b));
+    }
+
+    for (implementation.boot_regions, 0..) |r1, i| {
+        for (implementation.boot_regions[i + 1 ..]) |r2| {
+            try std.testing.expect(!implementation.regionsOverlap(&r1, &r2));
+        }
+    }
 }

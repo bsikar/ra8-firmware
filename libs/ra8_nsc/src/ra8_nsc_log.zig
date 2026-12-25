@@ -20,14 +20,20 @@ fn safeStrcpy(dst: *[k_ra8_nsc_log_msg_max_len]u8, src: [*]const u8) void {
 }
 
 fn logEmit(tag: ?[*:0]const u8, message: ?[*:0]const u8) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(tag, s_tag, "log_emit: tag")) |err| return err;
-    if (abi.checkNullPtr(message, s_tag, "log_emit: message")) |err| return err;
-    if (!cmse.nsRangeR(tag, k_ra8_nsc_log_msg_max_len)) return abi.k_ra8_err_invalid_arg;
-    if (!cmse.nsRangeR(message, k_ra8_nsc_log_msg_max_len)) return abi.k_ra8_err_invalid_arg;
+    const tag_ptr = tag orelse {
+        abi.ra8_log_emit_error(s_tag, "log_emit: tag");
+        return abi.k_ra8_err_null_ptr;
+    };
+    const msg_ptr = message orelse {
+        abi.ra8_log_emit_error(s_tag, "log_emit: message");
+        return abi.k_ra8_err_null_ptr;
+    };
+    if (!cmse.nsRangeR(tag_ptr, k_ra8_nsc_log_msg_max_len)) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(msg_ptr, k_ra8_nsc_log_msg_max_len)) return abi.k_ra8_err_invalid_arg;
     var tag_scratch: [k_ra8_nsc_log_msg_max_len]u8 = @splat(0);
     var msg_scratch: [k_ra8_nsc_log_msg_max_len]u8 = @splat(0);
-    safeStrcpy(&tag_scratch, @ptrCast(tag.?));
-    safeStrcpy(&msg_scratch, @ptrCast(message.?));
+    safeStrcpy(&tag_scratch, @ptrCast(tag_ptr));
+    safeStrcpy(&msg_scratch, @ptrCast(msg_ptr));
     abi.ra8_log_emit_info(@ptrCast(&tag_scratch), @ptrCast(&msg_scratch));
     return abi.k_ra8_ok;
 }

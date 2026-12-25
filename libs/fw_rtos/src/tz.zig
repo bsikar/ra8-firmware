@@ -99,7 +99,7 @@ pub const RangeAttribution = enum(u8) {
 /// enforce that NS threads, NS modules, and NSC syscalls never cross into
 /// Secure memory.
 pub const TzBoundary = struct {
-    regions: [max_sau_regions]SauRegion = undefined,
+    regions: [max_sau_regions]SauRegion = @splat(.{ .base = 0, .size = 0, .attr = .ns }),
     region_count: usize = 0,
     /// Default-deny posture: `false` keeps all unmapped memory Secure.
     all_ns: bool = false,
@@ -165,6 +165,7 @@ pub const TzBoundary = struct {
         var overlapped_any = false;
         var fully_contained = false;
 
+        if (self.region_count > max_sau_regions) return TzError.TooManyRegions;
         for (self.regions[0..self.region_count]) |r| {
             if (mpu.rangesOverlap(base, len, r.base, r.size)) {
                 overlapped_any = true;
@@ -181,13 +182,24 @@ pub const TzBoundary = struct {
         if (!overlapped_any) return .secure;
         if (!fully_contained) return .mixed;
 
-        const attr = matched_attr.?;
+        const attr = matched_attr orelse return .mixed;
         if (attr == .ns and self.enforce_ra8_idau_bit28) {
-            // On RA8 IDAU, bit-28-clear flash/SRAM/periph aliases stay Secure
-            // even if a caller misprograms SAU.
+            // On RA8 IDAU, bit-28-clear flash/SRAM/periph aliases (< 0x6000_0000)
+            // stay Secure even if a caller misprograms SAU. Check both endpoints
+            // and 256MiB IDAU block transitions so an NS buffer cannot straddle
+            // into a Secure alias window.
             const bit28: u32 = 1 << 28;
-            if ((base & bit28) == 0 and base < 0x6000_0000) {
-                return .secure;
+            const last: u32 = @intCast(end_u64 - 1);
+            const base_secure_alias = (base & bit28) == 0 and base < 0x6000_0000;
+            const last_secure_alias = (last & bit28) == 0 and last < 0x6000_0000;
+            if (base_secure_alias and last_secure_alias) {
+                return if ((base >> 28) == (last >> 28)) .secure else .mixed;
+            }
+            if (base_secure_alias or last_secure_alias) {
+                return .mixed;
+            }
+            if (base < 0x6000_0000 and (base >> 28) != (last >> 28)) {
+                return .mixed;
             }
         }
         return switch (attr) {
@@ -219,6 +231,7 @@ pub const TzBoundary = struct {
 
     /// Encode all active SAU regions into hardware `SAU_RBAR`/`SAU_RLAR` pairs.
     pub fn encodeAll(self: *const TzBoundary, out: *[max_sau_regions]EncodedSauRegion) TzError!usize {
+        if (self.region_count > max_sau_regions) return TzError.TooManyRegions;
         for (self.regions[0..self.region_count], 0..) |r, i| {
             out[i] = try encodeSauRegion(r);
         }
@@ -233,3 +246,28 @@ pub const TzThreadContext = struct {
     ns_psplim: u32 = 0,
     fp_context_ns: bool = true,
 };
+
+test "TzBoundary rejects RA8 IDAU bit-28 straddles and corrupted region_count" {
+    const regions = [_]SauRegion{
+        // Misconfigured wide NS window straddling NS 0x1FFF_FFE0 into Secure 0x2000_0000.
+        .{ .base = 0x1FFF_FFE0, .size = 0x0000_0040, .attr = .ns },
+        // Misconfigured wide NS window spanning across 0x2000_0000..0x2FFF_FFFF Secure block.
+        .{ .base = 0x1000_0000, .size = 0x2000_1000, .attr = .ns },
+        // Normal NS SRAM alias (bit 28 set, same 256MiB block).
+        .{ .base = 0x3210_0000, .size = 0x0001_0000, .attr = .ns },
+    };
+    const b1 = try TzBoundary.init(regions[0..1], 8, false, true);
+    try std.testing.expectEqual(RangeAttribution.mixed, try b1.classifyRange(0x1FFF_FFE0, 0x40));
+    try std.testing.expectError(TzError.CrossesSecurityBoundary, b1.validateNsBuffer(0x1FFF_FFE0, 0x40));
+
+    const b2 = try TzBoundary.init(regions[1..2], 8, false, true);
+    try std.testing.expectEqual(RangeAttribution.mixed, try b2.classifyRange(0x1000_0000, 0x2000_1000));
+
+    var b3 = try TzBoundary.init(regions[2..3], 8, false, true);
+    try std.testing.expectEqual(RangeAttribution.non_secure, try b3.classifyRange(0x3210_0000, 0x100));
+    // Corrupted region_count must return TooManyRegions instead of trapping OOB.
+    b3.region_count = max_sau_regions + 5;
+    try std.testing.expectError(TzError.TooManyRegions, b3.classifyRange(0x3210_0000, 0x100));
+    var encoded: [max_sau_regions]EncodedSauRegion = undefined;
+    try std.testing.expectError(TzError.TooManyRegions, b3.encodeAll(&encoded));
+}

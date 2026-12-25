@@ -122,3 +122,12 @@ test "WireMsg layout and shared veneer error codes match C ABI expectations" {
     try std.testing.expectEqual(@as(u16, 0x103), verify.k_err_invalid_arg);
     try std.testing.expectEqual(@as(u16, 0x504), verify.k_err_null_ptr);
 }
+
+test "range_accepts handles top-of-u32 boundary and unaligned granule crossings" {
+    try std.testing.expect(verify.range_accepts(0xFFFF_FFFF, 1, verify.tt_read_bit, 0));
+    try std.testing.expect(!verify.range_accepts(0xFFFF_FFFF, 2, verify.tt_read_bit, verify.tt_read_bit));
+    try std.testing.expect(!verify.range_accepts(0x3000_0000, 0xFFFF_FFFF, verify.tt_read_bit, verify.tt_read_bit));
+    // Unaligned 2-byte span crossing a 32-byte TT granule boundary (offset 31 -> 32).
+    try std.testing.expect(!verify.range_accepts(0x3000_001F, 2, verify.tt_read_bit, verify.tt_read_bit | 1));
+    try std.testing.expect(verify.range_accepts(0x3000_001F, 2, verify.tt_read_bit | 3, verify.tt_read_bit | 3));
+}

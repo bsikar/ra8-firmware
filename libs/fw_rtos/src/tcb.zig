@@ -152,8 +152,9 @@ pub fn initStackFrameWithPic(
     if (stack.len < min_stack_bytes) return RtosError.InvalidStack;
 
     const base_addr = @intFromPtr(stack.ptr);
+    if (base_addr > std.math.maxInt(usize) - 7) return RtosError.InvalidStack;
     const limit_addr = std.mem.alignForward(usize, base_addr, 8);
-    const raw_top = base_addr + stack.len;
+    const raw_top = std.math.add(usize, base_addr, stack.len) catch return RtosError.InvalidStack;
     const aligned_top = raw_top & ~@as(usize, 7);
 
     if (aligned_top <= limit_addr) return RtosError.InvalidStack;
@@ -315,7 +316,8 @@ pub fn Tcb(comptime cfg: cfg_mod.KernelConfig) type {
         dispatch_count: u64 = 0,
 
         pub fn name(self: *const @This()) []const u8 {
-            return self.name_buf[0..self.name_len];
+            const n = @min(@as(usize, self.name_len), self.name_buf.len);
+            return self.name_buf[0..n];
         }
 
         pub fn setName(self: *@This(), src: []const u8) void {
@@ -325,26 +327,44 @@ pub fn Tcb(comptime cfg: cfg_mod.KernelConfig) type {
         }
 
         pub fn addHeldMutex(self: *@This(), mid: MutexId) RtosError!void {
-            for (self.held_mutexes[0..self.held_mutex_count]) |existing| {
+            const count = @min(@as(usize, self.held_mutex_count), cfg.max_held_mutexes_per_thread);
+            for (self.held_mutexes[0..count]) |existing| {
                 if (existing == mid) return;
             }
-            if (self.held_mutex_count >= cfg.max_held_mutexes_per_thread) {
+            if (count >= cfg.max_held_mutexes_per_thread) {
                 return RtosError.OutOfSlots;
             }
-            self.held_mutexes[self.held_mutex_count] = mid;
-            self.held_mutex_count += 1;
+            self.held_mutexes[count] = mid;
+            self.held_mutex_count = @intCast(count + 1);
         }
 
         pub fn removeHeldMutex(self: *@This(), mid: MutexId) void {
+            const count = @min(@as(usize, self.held_mutex_count), cfg.max_held_mutexes_per_thread);
             var i: usize = 0;
-            while (i < self.held_mutex_count) : (i += 1) {
+            while (i < count) : (i += 1) {
                 if (self.held_mutexes[i] == mid) {
-                    self.held_mutex_count -= 1;
-                    self.held_mutexes[i] = self.held_mutexes[self.held_mutex_count];
-                    self.held_mutexes[self.held_mutex_count] = cfg_mod.invalid_mutex_id;
+                    const new_count = count - 1;
+                    self.held_mutexes[i] = self.held_mutexes[new_count];
+                    self.held_mutexes[new_count] = cfg_mod.invalid_mutex_id;
+                    self.held_mutex_count = @intCast(new_count);
                     return;
                 }
             }
         }
     };
+}
+
+test "Tcb clamps corrupted name_len and held_mutex_count without trapping" {
+    const TestTcb = Tcb(.{});
+    var t: TestTcb = .{};
+    t.setName("worker");
+    try std.testing.expectEqualStrings("worker", t.name());
+    t.name_len = 255;
+    try std.testing.expectEqual(@as(usize, t.name_buf.len), t.name().len);
+
+    try t.addHeldMutex(1);
+    t.held_mutex_count = 200;
+    try std.testing.expectError(RtosError.OutOfSlots, t.addHeldMutex(2));
+    t.removeHeldMutex(1);
+    try std.testing.expectEqual(@as(u8, @intCast(t.held_mutexes.len - 1)), t.held_mutex_count);
 }
