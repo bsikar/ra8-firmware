@@ -68,7 +68,7 @@ pub fn formatSwitches(
     return out.toOwnedSlice(allocator);
 }
 
-pub fn parsePinsEnvSw4(
+fn parsePinsEnvSw4(
     allocator: std.mem.Allocator,
     io: std.Io,
     pins_env_path: []const u8,

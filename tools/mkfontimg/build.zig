@@ -47,4 +47,8 @@ pub fn build(b: *std.Build) void {
     const run_ztest = b.addRunArtifact(ztest);
     ra8_build.configureHostTestRun(b, test_step, ztest, run_ztest);
     test_step.dependOn(&run_ztest.step);
+    const mkfontimg_inline_test = b.addTest(.{ .root_module = mod });
+    const run_mkfontimg_inline = b.addRunArtifact(mkfontimg_inline_test);
+    ra8_build.configureHostTestRun(b, test_step, mkfontimg_inline_test, run_mkfontimg_inline);
+    test_step.dependOn(&run_mkfontimg_inline.step);
 }

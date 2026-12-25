@@ -179,7 +179,7 @@ fn extractSw4FromDict(
     return .{ .profile = profile, .switches = switches };
 }
 
-pub fn parseSw4Spec(
+fn parseSw4Spec(
     allocator: std.mem.Allocator,
     raw: []const u8,
     board_cfg: std.json.ObjectMap,

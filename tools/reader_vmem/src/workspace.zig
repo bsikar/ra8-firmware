@@ -90,3 +90,16 @@ pub fn bind(backing: []u8, need: Need) ?View {
         .buckets = @ptrCast(@alignCast(backing.ptr + need.bucket_offset)),
     };
 }
+
+test "reader_vmem workspace require rejects zero budget and aligns every region" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(?Need, null), require(0));
+    const need = require(16).?;
+    try testing.expectEqual(@as(usize, 0), need.frame_offset % max_alignment);
+    try testing.expectEqual(@as(usize, 0), need.meta_offset % max_alignment);
+    try testing.expectEqual(@as(usize, 0), need.key_offset % max_alignment);
+    try testing.expectEqual(@as(usize, 0), need.bucket_offset % max_alignment);
+    try testing.expect(regionValid(need.frame_offset, need.frame_bytes, need.total_bytes));
+    try testing.expect(regionValid(need.bucket_offset, need.bucket_bytes, need.total_bytes));
+    try testing.expect(need.total_bytes >= 16 * frame_bytes);
+}

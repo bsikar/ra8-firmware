@@ -1,6 +1,9 @@
 {
   "test_roots": [
-    "tests/dev_tools_test.zig"
+    "tests/dev_tools_test.zig",
+    "src/fs_util.zig",
+    "src/scaffold.zig",
+    "src/audit_init.zig"
   ],
   "covered_sources": [
     "src/fs_util.zig",

@@ -1,9 +1,11 @@
 {
   "test_roots": [
-    "tests/glyph_bench_test.zig"
+    "tests/glyph_bench_test.zig",
+    "src/glyph_bench.zig"
   ],
   "covered_sources": [
-    "tests/glyph_bench_test.zig"
+    "tests/glyph_bench_test.zig",
+    "src/glyph_bench.zig"
   ],
   "minimum_tests": 6
 }

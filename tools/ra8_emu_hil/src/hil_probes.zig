@@ -85,3 +85,12 @@ pub fn extractRttAscii(allocator: std.mem.Allocator, jlink_log: []const u8) ![]u
     }
     return out.toOwnedSlice(allocator);
 }
+
+test "hil_probes classifies C6 probe logs and banner negative patterns" {
+    const testing = std.testing;
+    try testing.expectEqual(schema.exit_pass, classifyC6ProbeLog(0, "ready", "ABSENT"));
+    try testing.expectEqual(schema.exit_fail, classifyC6ProbeLog(1, "HardFault during probe", "ABSENT"));
+    try testing.expectEqual(schema.exit_skip_probe, classifyC6ProbeLog(1, "probe: ABSENT", "ABSENT"));
+    try testing.expect(evaluateBannerLog("BOOT OK", "BOOT OK", "FAIL|PANIC"));
+    try testing.expect(!evaluateBannerLog("BOOT OK panic", "BOOT OK", "FAIL|PANIC"));
+}

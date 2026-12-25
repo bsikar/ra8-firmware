@@ -65,4 +65,8 @@ pub fn build(b: *std.Build) void {
     const run_cli_tests = b.addRunArtifact(cli_tests);
     ra8_build.configureHostTestRun(b, test_step, cli_tests, run_cli_tests);
     test_step.dependOn(&run_cli_tests.step);
+    const impl_inline_tests = b.addTest(.{ .root_module = implementation_module });
+    const run_impl_inline = b.addRunArtifact(impl_inline_tests);
+    ra8_build.configureHostTestRun(b, test_step, impl_inline_tests, run_impl_inline);
+    test_step.dependOn(&run_impl_inline.step);
 }

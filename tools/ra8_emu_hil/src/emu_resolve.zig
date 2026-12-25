@@ -47,7 +47,7 @@ pub fn isYieldRequested(allocator: std.mem.Allocator, json_bytes: []const u8) bo
     return false;
 }
 
-pub fn parseTruthy(raw: []const u8) bool {
+fn parseTruthy(raw: []const u8) bool {
     const t = fs_util.trimWhitespace(raw);
     return std.ascii.eqlIgnoreCase(t, "1") or
         std.ascii.eqlIgnoreCase(t, "true") or
@@ -108,4 +108,14 @@ pub fn readOverrideField(allocator: std.mem.Allocator, io: std.Io, override_path
 pub fn formatCacheKey(allocator: std.mem.Allocator, commit: []const u8, arch: []const u8, zig_ver: []const u8, flags: []const u8) ![]u8 {
     const hex = fs_util.sha256Hex(flags);
     return std.fmt.allocPrint(allocator, "{s}-{s}-{s}-{s}", .{ commit, arch, zig_ver, hex[0..12] });
+}
+
+test "emu_resolve parses truthy flags and yield_requested JSON payloads" {
+    const testing = std.testing;
+    try testing.expect(parseTruthy("1") and parseTruthy("TRUE") and parseTruthy(" yes ") and parseTruthy("On"));
+    try testing.expect(!parseTruthy("0") and !parseTruthy("false") and !parseTruthy(""));
+    try testing.expect(isYieldRequested(testing.allocator, "{\"Phase\":\"yield_requested\"}"));
+    try testing.expect(isYieldRequested(testing.allocator, "{\"yield_requested\":true}"));
+    try testing.expect(!isYieldRequested(testing.allocator, "{\"phase\":\"running\"}"));
+    try testing.expect(!isYieldRequested(testing.allocator, "not-json"));
 }

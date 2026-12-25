@@ -67,3 +67,18 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
     try out.print("atlas-verify: {d} R8LA v2 atlases verified (literata {d} glyphs).\n", .{ verified, lit_cnt });
     return 0;
 }
+
+test "verifyR8la validates header magic, version, and single-glyph RLE2 payload" {
+    const testing = std.testing;
+    try testing.expectError(error.TruncatedAtlas, verifyR8la("R8LA"));
+    try testing.expectError(error.BadAtlasMagic, verifyR8la("BAD!000000"));
+    // Valid R8LA v2 header with 1 glyph (2x2 = 4 pixels), RLE run of 4 (byte 0x03)
+    var valid = [_]u8{
+        'R', '8', 'L', 'A', 2, 1, 1, 0, 0, 0,
+        0,   0,   0,   0,   0, 0, 0, 0, 0, 0,
+        2,   2,   0,   0,   0, 0, 3,
+    };
+    try testing.expectEqual(@as(usize, 1), try verifyR8la(&valid));
+    valid[valid.len - 1] = 4; // 5 pixels != 4 -> RleCrossesGlyphBounds
+    try testing.expectError(error.RleCrossesGlyphBounds, verifyR8la(&valid));
+}

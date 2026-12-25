@@ -24,14 +24,14 @@ const k_viewer_px_b: usize = 2;
 
 const k_white_rgb565: u16 = (@as(u16, abi.k_viewer_white_byte) << 8) | abi.k_viewer_white_byte;
 
-pub fn ra8_viewer_pack565(rr: u8, gg: u8, bb: u8) callconv(.c) u16 {
+fn ra8_viewer_pack565(rr: u8, gg: u8, bb: u8) callconv(.c) u16 {
     const r5: u16 = @as(u16, rr >> k_jof_rgb565_r5_drop);
     const g6: u16 = @as(u16, gg >> k_jof_rgb565_g6_drop);
     const b5: u16 = @as(u16, bb >> k_jof_rgb565_r5_drop);
     return (r5 << k_jof_rgb565_r_shift) | (g6 << k_jof_rgb565_g_shift) | b5;
 }
 
-pub fn ra8_viewer_pack565_le_pair(lo: u8, hi: u8) callconv(.c) u16 {
+fn ra8_viewer_pack565_le_pair(lo: u8, hi: u8) callconv(.c) u16 {
     return @as(u16, lo) | (@as(u16, hi) << k_jof_rgb565_hi_shift);
 }
 
@@ -226,4 +226,16 @@ pub fn priv_viewer_size_jof_tiles(reader_ptr: ?*abi.ra8_viewer_reader_t, count: 
         reader.tile_wpx.?[index] = width;
         reader.tile_hpx.?[index] = height;
     }
+}
+
+test "rabook_viewer jof RGB565 packing and band pixel conversion match little-endian contract" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u16, 0x0000), ra8_viewer_pack565(0, 0, 0));
+    try testing.expectEqual(@as(u16, 0xFFFF), ra8_viewer_pack565(255, 255, 255));
+    try testing.expectEqual(@as(u16, 0xF800), ra8_viewer_pack565(255, 0, 0));
+    try testing.expectEqual(@as(u16, 0x07E0), ra8_viewer_pack565(0, 255, 0));
+    try testing.expectEqual(@as(u16, 0x001F), ra8_viewer_pack565(0, 0, 255));
+    try testing.expectEqual(@as(u16, 0x1234), ra8_viewer_pack565_le_pair(0x34, 0x12));
+    const gray = [_]u8{0xFF};
+    try testing.expectEqual(@as(u16, 0xFFFF), internalBandPixel(&gray, k_viewer_bpp_gray));
 }

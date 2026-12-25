@@ -60,3 +60,15 @@ pub const Records = struct {
         return false;
     }
 };
+
+test "records decodes little-endian word table and membership lookups" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, 0), Records.none.count());
+    try testing.expect(!Records.none.has(0));
+    const table = [_]u8{ 0x04, 0x00, 0x00, 0x22, 0x10, 0x00, 0x00, 0x22 };
+    const r: Records = .{ .bytes = &table };
+    try testing.expectEqual(@as(usize, 2), r.count());
+    try testing.expectEqual(@as(u32, 0x2200_0004), r.at(0));
+    try testing.expectEqual(@as(u32, 0x2200_0010), r.at(1));
+    try testing.expect(r.has(0x2200_0010) and !r.has(0x2200_0008));
+}

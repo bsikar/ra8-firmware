@@ -54,3 +54,15 @@ pub const Layout = struct {
         return .outside;
     }
 };
+
+test "layout classifies code, data, and outside addresses with half-open bounds" {
+    const testing = @import("std").testing;
+    const l: Layout = .{
+        .code = .{ .start = 0x0200_0000, .end = 0x0200_1000 },
+        .data = .{ .start = 0x2200_0000, .end = 0x2200_0400 },
+    };
+    try testing.expectEqual(Region.code, l.region(0x0200_0001));
+    try testing.expectEqual(Region.outside, l.region(0x0200_1000));
+    try testing.expectEqual(Region.data, l.region(0x2200_03FC));
+    try testing.expectEqual(Region.outside, l.region(0x2200_0400));
+}

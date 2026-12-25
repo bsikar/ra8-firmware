@@ -131,7 +131,7 @@ fn internalDecode(reader: *abi.ra8_viewer_reader_t, page: u32, fit: *const Viewe
     return err;
 }
 
-pub fn priv_viewer_comic_read(
+fn priv_viewer_comic_read(
     ctx: ?*anyopaque,
     offset: u64,
     buffer: ?*anyopaque,
@@ -247,4 +247,19 @@ pub fn priv_viewer_tile_comic(
         height.?.* = render_height;
     }
     return err;
+}
+
+test "rabook_viewer comic fitCentered preserves aspect ratio and centers inside viewport" {
+    const testing = std.testing;
+    const fit_wide = internalFitCentered(200, 100, 100, 100);
+    try testing.expectEqual(@as(i32, 100), fit_wide.width);
+    try testing.expectEqual(@as(i32, 50), fit_wide.height);
+    try testing.expectEqual(@as(i32, 0), fit_wide.x);
+    try testing.expectEqual(@as(i32, 25), fit_wide.y);
+
+    const fit_tall = internalFitCentered(100, 200, 100, 100);
+    try testing.expectEqual(@as(i32, 50), fit_tall.width);
+    try testing.expectEqual(@as(i32, 100), fit_tall.height);
+    try testing.expectEqual(@as(i32, 25), fit_tall.x);
+    try testing.expectEqual(@as(i32, 0), fit_tall.y);
 }

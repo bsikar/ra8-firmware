@@ -1,6 +1,9 @@
 {
   "test_roots": [
-    "tests/emu_hil_test.zig"
+    "tests/emu_hil_test.zig",
+    "src/fs_util.zig",
+    "src/emu_resolve.zig",
+    "src/hil_probes.zig"
   ],
   "covered_sources": [
     "src/fs_util.zig",

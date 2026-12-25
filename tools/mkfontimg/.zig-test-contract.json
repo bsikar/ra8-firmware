@@ -1,9 +1,11 @@
 {
   "test_roots": [
-    "tests/mkfontimg_test.zig"
+    "tests/mkfontimg_test.zig",
+    "src/mkfontimg.zig"
   ],
   "covered_sources": [
-    "tests/mkfontimg_test.zig"
+    "tests/mkfontimg_test.zig",
+    "src/mkfontimg.zig"
   ],
   "minimum_tests": 6
 }

@@ -313,3 +313,21 @@ pub fn main(init: std.process.Init) !u8 {
     internalLog(std.posix.STDOUT_FILENO, " bytes) -- the card exactly as fw_fs left it\n");
     return 0;
 }
+
+test "exfat_mkimage geometry constants and showcase manifest stay well-formed" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 512), k_mk_block_size);
+    try testing.expect(k_mk_block_count >= 1024);
+    try testing.expect(s_entries.len >= 5);
+    var dir_count: usize = 0;
+    var file_count: usize = 0;
+    for (s_entries) |e| {
+        const p = std.mem.span(e.path);
+        try testing.expect(p.len > 1 and p[0] == '/');
+        if (e.is_dir) dir_count += 1 else file_count += 1;
+    }
+    try testing.expect(dir_count >= 2 and file_count >= 3);
+    const out: MkOutput = .{};
+    try testing.expectEqual(@as(c_int, -1), out.directory_fd);
+    try testing.expect(!out.temp_exists);
+}

@@ -293,3 +293,13 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
     try stdout.flush();
     return 0;
 }
+
+test "ra8_dev scaffold validates lowercase snake_case project names" {
+    const testing = std.testing;
+    try testing.expect(isValidProjectName("my_app_1"));
+    try testing.expect(!isValidProjectName(""));
+    try testing.expect(!isValidProjectName("1bad"));
+    try testing.expect(!isValidProjectName("BadName"));
+    try testing.expect(!isValidProjectName("bad-dash"));
+    try testing.expectEqual(@as(usize, 5), scaffold_types.len);
+}

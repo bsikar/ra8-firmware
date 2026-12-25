@@ -67,4 +67,15 @@ pub fn build(b: *std.Build) void {
     const run_cli_tests = b.addRunArtifact(cli_tests);
     ra8_build.configureHostTestRun(b, test_step, cli_tests, run_cli_tests);
     test_step.dependOn(&run_cli_tests.step);
+    const char_classes_mod = b.createModule(.{
+        .root_source_file = b.path("src/internal/char_classes.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    for ([_]*std.Build.Module{ char_classes_mod, implementation_module }) |m| {
+        const t = b.addTest(.{ .root_module = m });
+        const run_t = b.addRunArtifact(t);
+        ra8_build.configureHostTestRun(b, test_step, t, run_t);
+        test_step.dependOn(&run_t.step);
+    }
 }

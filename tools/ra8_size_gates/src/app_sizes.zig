@@ -128,3 +128,14 @@ pub fn runRepo(
     }
     return 0;
 }
+
+test "app_sizes classifies ELF sections and rejects invalid headers" {
+    const testing = std.testing;
+    try testing.expectEqual(Bucket.text, classifySection(".text.main"));
+    try testing.expectEqual(Bucket.data, classifySection(".data.state"));
+    try testing.expectEqual(Bucket.bss, classifySection(".bss.pool"));
+    try testing.expectEqual(Bucket.ignore, classifySection(".debug_info"));
+    const sz: ElfSize = .{ .name = "demo", .text = 100, .data = 20, .bss = 30 };
+    try testing.expectEqual(@as(u64, 150), sz.total());
+    try testing.expectError(error.InvalidElf32, measureElf32("bad", "not-an-elf"));
+}

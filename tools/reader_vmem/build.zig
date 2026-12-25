@@ -49,6 +49,10 @@ pub fn build(b: *std.Build) void {
     const run_ws = b.addRunArtifact(ws_test);
     ra8_build.configureHostTestRun(b, test_step, ws_test, run_ws);
     test_step.dependOn(&run_ws.step);
+    const ws_inline_test = b.addTest(.{ .root_module = ws_mod });
+    const run_ws_inline = b.addRunArtifact(ws_inline_test);
+    ra8_build.configureHostTestRun(b, test_step, ws_inline_test, run_ws_inline);
+    test_step.dependOn(&run_ws_inline.step);
 
     const test_options = b.addOptions();
     test_options.addOptionPath("tool_exe", exe.getEmittedBin());

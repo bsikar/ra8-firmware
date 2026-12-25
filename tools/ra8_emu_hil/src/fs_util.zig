@@ -17,12 +17,6 @@ pub fn isFile(io: std.Io, path: []const u8) bool {
     return stat.kind == .file;
 }
 
-pub fn isDir(io: std.Io, path: []const u8) bool {
-    var dir = std.Io.Dir.cwd().openDir(io, path, .{}) catch return false;
-    dir.close(io);
-    return true;
-}
-
 pub fn readFileAlloc(allocator: std.mem.Allocator, io: std.Io, path: []const u8) ![]u8 {
     return std.Io.Dir.cwd().readFileAlloc(io, path, allocator, .limited(max_file_bytes));
 }
@@ -269,4 +263,17 @@ pub fn normalizePosixPath(allocator: std.mem.Allocator, p: []const u8) ![]const 
         if (ch.* == '\\') ch.* = '/';
     }
     return buf;
+}
+
+test "ra8_emu_hil fs_util hashes SHA-256, trims whitespace, and unquotes strings" {
+    const testing = std.testing;
+    try testing.expectEqualStrings(
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        &sha256Hex(""),
+    );
+    try testing.expectEqualStrings("ok", trimWhitespace("  \t ok \r\n"));
+    try testing.expectEqualStrings("val", unquote("\"val\""));
+    const norm = try normalizePosixPath(testing.allocator, "a\\b\\c.elf");
+    defer testing.allocator.free(norm);
+    try testing.expectEqualStrings("a/b/c.elf", norm);
 }

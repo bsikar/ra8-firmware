@@ -257,3 +257,15 @@ pub fn main(init: std.process.Init) !u8 {
     diag(" book(s), 64 MiB FAT32)\n");
     return 0;
 }
+
+test "mkbookimg FAT32 geometry constants and Output defaults stay locked" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 512), k_block_size);
+    try testing.expectEqual(@as(u32, 131072), k_img_sectors);
+    try testing.expect(k_max_books >= 16);
+    try testing.expectEqual(@as(usize, 0), k_stream_chunk_bytes % k_block_size);
+    const out: Output = .{};
+    try testing.expectEqual(@as(c_int, -1), out.directory_fd);
+    try testing.expectEqual(@as(c_int, -1), out.image_fd);
+    try testing.expect(!out.temp_exists);
+}

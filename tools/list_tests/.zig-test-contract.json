@@ -1,7 +1,8 @@
 {
   "test_roots": [
     "tests/internal_test.zig",
-    "tests/cli_test.zig"
+    "tests/cli_test.zig",
+    "src/internal/root.zig"
   ],
   "covered_sources": [
     "src/internal/root.zig",

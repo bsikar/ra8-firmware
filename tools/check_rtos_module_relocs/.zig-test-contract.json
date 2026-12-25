@@ -6,7 +6,11 @@
     "tests/layout_test.zig",
     "tests/records_test.zig",
     "tests/table_test.zig",
-    "tests/coverage_test.zig"
+    "tests/coverage_test.zig",
+    "src/arm.zig",
+    "src/check.zig",
+    "src/layout.zig",
+    "src/records.zig"
   ],
   "covered_sources": [
     "src/arm.zig",

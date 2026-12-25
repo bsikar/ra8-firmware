@@ -36,14 +36,14 @@ pub const StackEntry = struct {
     is_dynamic: bool,
 };
 
-pub fn isFirstParty(tu_path: []const u8) bool {
+fn isFirstParty(tu_path: []const u8) bool {
     for (third_party_fragments) |frag| {
         if (std.mem.indexOf(u8, tu_path, frag) != null) return false;
     }
     return true;
 }
 
-pub fn isCritical(entry: StackEntry) bool {
+fn isCritical(entry: StackEntry) bool {
     for (critical_modules) |m| {
         if (std.mem.indexOf(u8, entry.tu, m) != null or std.mem.indexOf(u8, entry.func, m) != null) {
             return true;
@@ -280,4 +280,21 @@ pub fn runRepo(
         v.total_funcs, file_count, v.critical_violations, v.dynamic_violations, v.strict_first_party_violations,
     });
     return v.exit_code;
+}
+
+test "stack_usage filters first-party critical frames and parses .su lines" {
+    const testing = std.testing;
+    try testing.expect(isFirstParty("libs/ra8_hal/src/isr.zig"));
+    try testing.expect(!isFirstParty("/tmp/zig-pkg/dep/foo.zig"));
+    const crit: StackEntry = .{ .app = "a", .tu = "libs/ra8_mpu/src/ra8_mpu.zig", .func = "configure", .bytes = 64, .is_dynamic = false };
+    try testing.expect(isCritical(crit));
+    const entry = parseSuLine(testing.allocator, "src/main.zig:12:1:main\t128\tstatic", "demo").?;
+    defer {
+        testing.allocator.free(entry.app);
+        testing.allocator.free(entry.tu);
+        testing.allocator.free(entry.func);
+    }
+    try testing.expectEqual(@as(u32, 128), entry.bytes);
+    try testing.expect(!entry.is_dynamic);
+    try testing.expectEqualStrings("main", entry.func);
 }

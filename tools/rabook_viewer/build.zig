@@ -177,6 +177,22 @@ fn addViewerTests(
     const run_ztest = b.addRunArtifact(ztest);
     ra8_build.configureHostTestRun(b, test_step, ztest, run_ztest);
     test_step.dependOn(&run_ztest.step);
+    for ([_][]const u8{ "src/ra8_viewer_ppm.zig", "src/ra8_viewer_jof.zig", "src/ra8_viewer_comic.zig" }) |src_root| {
+        const imod = b.createModule(.{
+            .root_source_file = b.path(src_root),
+            .target = target,
+            .optimize = optimize,
+            .sanitize_c = .off,
+        });
+        imod.link_libc = true;
+        imod.addImport("viewer_api", api_mod);
+        imod.addImport("ra8_posix", posix_mod);
+        linkZigLibs(b, imod, target, optimize);
+        const itest = b.addTest(.{ .root_module = imod });
+        const run_itest = b.addRunArtifact(itest);
+        ra8_build.configureHostTestRun(b, test_step, itest, run_itest);
+        test_step.dependOn(&run_itest.step);
+    }
     return test_exes;
 }
 

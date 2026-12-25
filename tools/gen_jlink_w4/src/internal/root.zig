@@ -147,7 +147,7 @@ fn hexValue(byte: u8) ?u4 {
 /// whitespace, an optional sign, an optional `0x`/`0X` prefix, then hex digits
 /// with single underscores between them (one underscore may also follow the
 /// prefix), then optional trailing whitespace and nothing else.
-pub fn parseHexLiteral(allocator: std.mem.Allocator, transformed: []const u8) !HexLiteral {
+fn parseHexLiteral(allocator: std.mem.Allocator, transformed: []const u8) !HexLiteral {
     var index: usize = 0;
     while (index < transformed.len and isAsciiSpace(transformed[index])) index += 1;
 
@@ -425,4 +425,16 @@ pub fn writeEntryInjection(writer: anytype, entry: Entry) !void {
     try writeRegisterWrite(writer, dcrdr_address, entry.reset_handler);
     try writeRegisterWrite(writer, dcrsr_address, dcrsr_write_pc);
     try writer.writeAll("g\nq\n");
+}
+
+test "gen_jlink_w4 inline hex parsing and Thumb bit mask match ARMv8-M contract" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 0xFFFFFFFE), reset_handler_mask);
+    try testing.expectEqual(@as(u32, 0x0200_1000), 0x0200_1001 & reset_handler_mask);
+    try testing.expect(isNonAsciiSpace(0x3000));
+    try testing.expect(!isNonAsciiSpace(' '));
+    try testing.expectEqual(@as(u21, 0xDC80 + 0xFF), decodeAt(&[_]u8{0xFF}, 0).code_point);
+    const parsed = try parseHexLiteral(testing.allocator, "0x02000000");
+    defer testing.allocator.free(parsed.digits);
+    try testing.expect(!parsed.negative);
 }

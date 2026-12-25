@@ -36,7 +36,7 @@ const PyMt19937 = struct {
     mt: [n]u32,
     index: usize,
 
-    pub fn initU32(seed: u32) PyMt19937 {
+    fn initU32(seed: u32) PyMt19937 {
         var self: PyMt19937 = undefined;
         self.initGenrand(19650218);
         var i: usize = 1;
@@ -74,7 +74,7 @@ const PyMt19937 = struct {
         }
     }
 
-    pub fn nextU32(self: *PyMt19937) u32 {
+    fn nextU32(self: *PyMt19937) u32 {
         const mag01 = [2]u32{ 0, matrix_a };
         if (self.index >= n) {
             var kk: usize = 0;
@@ -99,7 +99,7 @@ const PyMt19937 = struct {
         return y;
     }
 
-    pub fn randBelow(self: *PyMt19937, bound: usize) usize {
+    fn randBelow(self: *PyMt19937, bound: usize) usize {
         std.debug.assert(bound > 0);
         const bits: u5 = @intCast(32 - @clz(@as(u32, @intCast(bound))));
         while (true) {
@@ -233,7 +233,7 @@ pub fn generateTexture(alloc: std.mem.Allocator) ![cell_count]u8 {
     return texture;
 }
 
-pub fn renderTable(alloc: std.mem.Allocator) ![]u8 {
+fn renderTable(alloc: std.mem.Allocator) ![]u8 {
     const texture = try generateTexture(alloc);
     var buf: std.ArrayList(u8) = .empty;
     errdefer buf.deinit(alloc);
@@ -305,4 +305,19 @@ pub fn run(alloc: std.mem.Allocator, io: std.Io, args: []const []const u8, out: 
     try fs_util.writeFile(io, out_path, fresh);
     try out.print("bluenoise-mask: wrote {s}\n", .{out_rel});
     return 0;
+}
+
+test "bluenoise_mask generates deterministic full-range 8-bit texture" {
+    const testing = std.testing;
+    const t1 = try generateTexture(testing.allocator);
+    const t2 = try generateTexture(testing.allocator);
+    try testing.expectEqualSlices(u8, &t1, &t2);
+    var min_v: u8 = 255;
+    var max_v: u8 = 0;
+    for (t1) |v| {
+        if (v < min_v) min_v = v;
+        if (v > max_v) max_v = v;
+    }
+    try testing.expectEqual(@as(u8, 0), min_v);
+    try testing.expectEqual(@as(u8, 255), max_v);
 }

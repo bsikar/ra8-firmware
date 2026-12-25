@@ -40,7 +40,7 @@ pub const Finding = struct {
 };
 
 /// True for a section whose relocations are checked.
-pub fn isData(section: elf32.Section) bool {
+fn isData(section: elf32.Section) bool {
     if (section.flags & elf.SHF_ALLOC == 0) return false;
     if (section.flags & elf.SHF_EXECINSTR != 0) return false;
     return !std.mem.startsWith(u8, section.name, ".got");
@@ -102,3 +102,20 @@ pub const Iterator = struct {
         return (try self.file.section(symbol.section)).name;
     }
 };
+
+test "check isData filters allocatable non-executable non-GOT sections" {
+    const testing = std.testing;
+    var base_sec = std.mem.zeroes(elf32.Section);
+    base_sec.name = ".data";
+    base_sec.flags = elf.SHF_ALLOC | elf.SHF_WRITE;
+    try testing.expect(isData(base_sec));
+    var text_sec = base_sec;
+    text_sec.flags |= elf.SHF_EXECINSTR;
+    try testing.expect(!isData(text_sec));
+    var got_sec = base_sec;
+    got_sec.name = ".got.plt";
+    try testing.expect(!isData(got_sec));
+    var debug_sec = base_sec;
+    debug_sec.flags = 0;
+    try testing.expect(!isData(debug_sec));
+}

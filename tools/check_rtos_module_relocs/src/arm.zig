@@ -66,3 +66,13 @@ pub fn movesWithTheModule(kind: Kind) bool {
         else => false,
     };
 }
+
+test "arm relocation classification distinguishes whole-word, relative, and unknown kinds" {
+    const testing = @import("std").testing;
+    try testing.expectEqualStrings("R_ARM_ABS32", name(abs32).?);
+    try testing.expectEqualStrings("R_ARM_TARGET1", name(target1).?);
+    try testing.expectEqual(@as(?[]const u8, null), name(255));
+    try testing.expect(isWholeWord(abs32) and isWholeWord(target1) and !isWholeWord(rel32));
+    try testing.expect(movesWithTheModule(rel32) and movesWithTheModule(got_prel));
+    try testing.expect(!movesWithTheModule(abs32) and !movesWithTheModule(255));
+}

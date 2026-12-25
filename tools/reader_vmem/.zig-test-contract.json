@@ -1,7 +1,8 @@
 {
   "test_roots": [
     "tests/reader_vmem_test.zig",
-    "tests/workspace_test.zig"
+    "tests/workspace_test.zig",
+    "src/workspace.zig"
   ],
   "covered_sources": [
     "src/workspace.zig",

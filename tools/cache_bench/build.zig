@@ -61,6 +61,16 @@ fn addTests(
     const run_ztest = b.addRunArtifact(ztest);
     ra8_build.configureHostTestRun(b, test_step, ztest, run_ztest);
     test_step.dependOn(&run_ztest.step);
+    const policies_inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/policies.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    configureEngineConsumer(policies_inline_mod, deps);
+    const policies_inline_test = b.addTest(.{ .root_module = policies_inline_mod });
+    const run_policies_inline = b.addRunArtifact(policies_inline_test);
+    ra8_build.configureHostTestRun(b, test_step, policies_inline_test, run_policies_inline);
+    test_step.dependOn(&run_policies_inline.step);
 }
 
 pub fn build(b: *std.Build) void {

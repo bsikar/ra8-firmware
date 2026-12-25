@@ -58,4 +58,8 @@ pub fn build(b: *std.Build) void {
     const run_ztest = b.addRunArtifact(ztest);
     ra8_build.configureHostTestRun(b, test_step, ztest, run_ztest);
     test_step.dependOn(&run_ztest.step);
+    const glyph_inline_test = b.addTest(.{ .root_module = mod });
+    const run_glyph_inline = b.addRunArtifact(glyph_inline_test);
+    ra8_build.configureHostTestRun(b, test_step, glyph_inline_test, run_glyph_inline);
+    test_step.dependOn(&run_glyph_inline.step);
 }

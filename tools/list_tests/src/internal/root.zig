@@ -251,3 +251,19 @@ pub fn writeRow(writer: anytype, entry: Entry) !void {
     }
     try writer.print(" {s}\n", .{entry.description});
 }
+
+test "list_tests core ordering, category patterns, and brief extraction" {
+    const testing = std.testing;
+    const a: Entry = .{ .name = "alpha", .description = "first" };
+    const b: Entry = .{ .name = "beta", .description = "second" };
+    try testing.expect(lessThanByName({}, a, b));
+    try testing.expect(!lessThanByName({}, b, a));
+    const up = try asciiUpper(testing.allocator, "ra8");
+    defer testing.allocator.free(up);
+    try testing.expectEqualStrings("RA8", up);
+    try testing.expectEqualStrings("hello world", briefInLine("/// @brief hello world").?);
+    const pats = try searchPatterns(testing.allocator, "tools");
+    defer testing.allocator.free(pats);
+    try testing.expectEqual(@as(usize, 1), pats.len);
+    try testing.expectEqualStrings("tools/*/tests", pats[0]);
+}

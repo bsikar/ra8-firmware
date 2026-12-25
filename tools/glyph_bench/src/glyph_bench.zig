@@ -301,3 +301,18 @@ pub fn main() u8 {
     _ = ra8_posix.abi.ra8_host_close(&s_gb_host);
     return exit_status;
 }
+
+test "glyph_bench PRNG and codepoint distribution stay bounded and deterministic" {
+    const testing = std.testing;
+    var s1: u64 = k_gb_seed;
+    var s2: u64 = k_gb_seed;
+    try testing.expectEqual(gbRng(&s1), gbRng(&s2));
+    for (0..64) |_| {
+        const b = gbBelow(&s1, 100);
+        try testing.expect(b < 100);
+        const letter = gbPickLetter(&s1);
+        try testing.expect(letter >= 'a' and letter <= 'z');
+        const cp = gbPickCodepoint(&s1);
+        try testing.expect(cp >= 0x20 and cp <= 0x7E);
+    }
+}

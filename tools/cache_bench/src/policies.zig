@@ -227,3 +227,22 @@ pub const g_cb_policies = [_]*const internal.cache_policy_t{
 };
 
 pub const g_cb_policy_count: u32 = g_cb_policies.len;
+
+test "cache_bench policy registry exposes all six policies and FIFO wraps cleanly" {
+    const std = @import("std");
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 6), g_cb_policy_count);
+    for (g_cb_policies) |pol| {
+        try testing.expect(std.mem.span(pol.name).len > 0);
+    }
+    var hand: u32 = 0;
+    var cache: internal.cb_cache_t = std.mem.zeroes(internal.cb_cache_t);
+    cache.capacity = 3;
+    cache.policy_workspace = &hand;
+    try testing.expectEqual(@as(i32, 0), internalFifoInit(&cache));
+    var scanned: u32 = 0;
+    try testing.expectEqual(@as(u32, 0), internalFifoVictim(&cache, &scanned));
+    try testing.expectEqual(@as(u32, 1), internalFifoVictim(&cache, &scanned));
+    try testing.expectEqual(@as(u32, 2), internalFifoVictim(&cache, &scanned));
+    try testing.expectEqual(@as(u32, 0), internalFifoVictim(&cache, &scanned));
+}

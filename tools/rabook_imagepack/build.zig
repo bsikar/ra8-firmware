@@ -156,6 +156,16 @@ fn addImagepackTests(
         run_zig_tests.setCwd(b.path("."));
         ra8_build.configureHostTestRun(b, test_step, zig_tests, run_zig_tests);
         test_step.dependOn(&run_zig_tests.step);
+        const report_inline_mod = b.createModule(.{
+            .root_source_file = b.path("src/ra8_fmt_portable_report.zig"),
+            .target = target,
+            .optimize = optimize,
+        });
+        report_inline_mod.addImport("fmt_stream", fmt_stream_mod);
+        const report_inline_test = b.addTest(.{ .root_module = report_inline_mod });
+        const run_report_inline = b.addRunArtifact(report_inline_test);
+        ra8_build.configureHostTestRun(b, test_step, report_inline_test, run_report_inline);
+        test_step.dependOn(&run_report_inline.step);
     }
 
     const ZigUnit = struct { name: []const u8, root_source_file: []const u8, with_host_fd: bool = false, webp: bool, rabook: bool = false, is_exe: bool = false };

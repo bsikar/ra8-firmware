@@ -56,16 +56,18 @@ fn isIdentChar(c: u8) bool {
     return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_';
 }
 
-pub fn rankFor(alloc: std.mem.Allocator, symbol: []const u8) !u32 {
+fn rankFor(alloc: std.mem.Allocator, symbol: []const u8) !u32 {
     const lower = try fs_util.toLowerAlloc(alloc, symbol);
+    defer alloc.free(lower);
     for (rank_table) |entry| {
         if (std.mem.startsWith(u8, lower, entry.prefix)) return entry.rank;
     }
     return rank_peripheral;
 }
 
-pub fn isInitCall(alloc: std.mem.Allocator, symbol: []const u8) !bool {
+fn isInitCall(alloc: std.mem.Allocator, symbol: []const u8) !bool {
     const lower = try fs_util.toLowerAlloc(alloc, symbol);
+    defer alloc.free(lower);
     if (std.mem.eql(u8, lower, "ra8_cgc_get_clock_hz")) return true;
     return std.mem.endsWith(u8, lower, "_init") or
         std.mem.endsWith(u8, lower, "_pins_init") or
@@ -292,4 +294,17 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, 
     try stdout.print("ra8_dev audit-init --selftest: PASS ({d} live apps >= {d})\n", .{ live.len, app_floor });
     try stdout.flush();
     return 0;
+}
+
+test "audit_init assigns canonical ranks in CGC -> MSTP -> IOPORT -> TIME -> ISR order" {
+    const testing = std.testing;
+    const r_cgc = try rankFor(testing.allocator, "ra8_cgc_init");
+    const r_mstp = try rankFor(testing.allocator, "ra8_mstp_init");
+    const r_pfs = try rankFor(testing.allocator, "ra8_pfs_init");
+    const r_time = try rankFor(testing.allocator, "ra8_time_init");
+    const r_isr = try rankFor(testing.allocator, "ra8_isr_init");
+    const r_periph = try rankFor(testing.allocator, "ra8_spi_init");
+    try testing.expect(r_cgc < r_mstp and r_mstp < r_pfs and r_pfs < r_time and r_time < r_isr and r_isr < r_periph);
+    try testing.expect(try isInitCall(testing.allocator, "ra8_cgc_init"));
+    try testing.expect(!try isInitCall(testing.allocator, "ra8_gpio_write"));
 }

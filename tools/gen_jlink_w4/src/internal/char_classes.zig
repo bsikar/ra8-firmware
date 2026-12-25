@@ -100,3 +100,18 @@ pub const non_ascii_digit_run_starts = [_]u21{
     0x1E950,
     0x1FBF0,
 };
+
+test "char_classes intervals and digit runs are strictly ascending and non-ASCII" {
+    const testing = @import("std").testing;
+    var prev_end: u21 = 0x7F;
+    for (non_ascii_space_intervals) |iv| {
+        try testing.expect(iv[0] > prev_end);
+        try testing.expect(iv[1] >= iv[0]);
+        prev_end = iv[1];
+    }
+    var prev_digit: u21 = 0x7F;
+    for (non_ascii_digit_run_starts) |start| {
+        try testing.expect(start > prev_digit);
+        prev_digit = start + 9;
+    }
+}

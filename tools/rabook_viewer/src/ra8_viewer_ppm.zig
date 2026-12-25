@@ -95,3 +95,18 @@ pub fn ra8_viewer_dump_ppm(
     if (path == null) return abi.k_ra8_err_null_ptr;
     return ra8_viewer_write_ppm565(r.fb, abi.k_ra8_viewer_fb_width, abi.k_ra8_viewer_fb_height, path);
 }
+
+test "rabook_viewer ppm unpack565 expands 5/6/5 channels to full 8-bit range" {
+    const testing = std.testing;
+    var rgb: [3]u8 = @splat(0);
+    internalUnpack565(0x0000, &rgb);
+    try testing.expectEqual([3]u8{ 0, 0, 0 }, rgb);
+    internalUnpack565(0xFFFF, &rgb);
+    try testing.expectEqual([3]u8{ 255, 255, 255 }, rgb);
+    internalUnpack565(0xF800, &rgb);
+    try testing.expectEqual([3]u8{ 255, 0, 0 }, rgb);
+    internalUnpack565(0x07E0, &rgb);
+    try testing.expectEqual([3]u8{ 0, 255, 0 }, rgb);
+    internalUnpack565(0x001F, &rgb);
+    try testing.expectEqual([3]u8{ 0, 0, 255 }, rgb);
+}

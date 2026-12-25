@@ -51,4 +51,8 @@ pub fn build(b: *std.Build) void {
     const run_ztest = b.addRunArtifact(ztest);
     ra8_build.configureHostTestRun(b, test_step, ztest, run_ztest);
     test_step.dependOn(&run_ztest.step);
+    const mkbookimg_inline_test = b.addTest(.{ .root_module = mod });
+    const run_mkbookimg_inline = b.addRunArtifact(mkbookimg_inline_test);
+    ra8_build.configureHostTestRun(b, test_step, mkbookimg_inline_test, run_mkbookimg_inline);
+    test_step.dependOn(&run_mkbookimg_inline.step);
 }

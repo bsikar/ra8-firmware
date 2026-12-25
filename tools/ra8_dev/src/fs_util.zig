@@ -163,3 +163,10 @@ pub fn runCmd(
         .stderr_limit = .limited(4 * 1024 * 1024),
     });
 }
+
+test "ra8_dev fs_util normalizes backslashes to POSIX separators" {
+    const testing = std.testing;
+    const norm = try normalizeSlashes(testing.allocator, "libs\\fw_core\\src\\root.zig");
+    defer testing.allocator.free(norm);
+    try testing.expectEqualStrings("libs/fw_core/src/root.zig", norm);
+}

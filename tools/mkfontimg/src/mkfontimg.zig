@@ -123,3 +123,18 @@ pub fn main(init: std.process.Init) !u8 {
     const card_name: [:0]const u8 = if (args.len == 4) args[3] else "FONT.OTF";
     return runFont(args[1], args[2], card_name);
 }
+
+test "mkfontimg buildFat16Bpb encodes canonical FAT16 boot sector fields and 0x55AA signature" {
+    const testing = std.testing;
+    var sector: [k_block_size]u8 = @splat(0xCC);
+    buildFat16Bpb(&sector);
+    try testing.expectEqual(@as(u16, 512), std.mem.readInt(u16, sector[k_bpb_off_bytspersec..][0..2], .little));
+    try testing.expectEqual(@as(u8, 1), sector[k_bpb_off_secperclus]);
+    try testing.expectEqual(@as(u16, 1), std.mem.readInt(u16, sector[k_bpb_off_rsvdseccnt..][0..2], .little));
+    try testing.expectEqual(@as(u8, 2), sector[k_bpb_off_numfats]);
+    try testing.expectEqual(@as(u16, 16), std.mem.readInt(u16, sector[k_bpb_off_rootentcnt..][0..2], .little));
+    try testing.expectEqual(@as(u16, 8192), std.mem.readInt(u16, sector[k_bpb_off_totsec16..][0..2], .little));
+    try testing.expectEqual(@as(u16, 32), std.mem.readInt(u16, sector[k_bpb_off_secfat..][0..2], .little));
+    try testing.expectEqual(@as(u8, 0x55), sector[510]);
+    try testing.expectEqual(@as(u8, 0xAA), sector[511]);
+}

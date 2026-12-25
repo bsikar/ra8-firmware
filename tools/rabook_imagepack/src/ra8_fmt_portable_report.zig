@@ -17,7 +17,7 @@ pub fn writeText(sink: *const abi.fw_fmt_sink_t, text: []const u8) err.ra8_err_t
 }
 
 /// Append an unsigned 64-bit integer in base 10 through an injected sink.
-pub fn writeU64(sink: *const abi.fw_fmt_sink_t, value: u64) err.ra8_err_t {
+fn writeU64(sink: *const abi.fw_fmt_sink_t, value: u64) err.ra8_err_t {
     var buf: [20]u8 = undefined;
     const text = std.fmt.bufPrint(&buf, "{d}", .{value}) catch unreachable;
     return writeText(sink, text);
@@ -74,4 +74,35 @@ pub fn argSlice(argv: ?[*]?[*:0]u8, index: usize) ?[]const u8 {
 pub fn argZ(argv: ?[*]?[*:0]u8, index: usize) ?[*:0]const u8 {
     const vec = argv orelse return null;
     return vec[index];
+}
+
+test "rabook_imagepack portable report formats fields, errors, and arena slots" {
+    const testing = std.testing;
+    const SinkBuf = struct {
+        buf: [64]u8 = @splat(0),
+        len: usize = 0,
+        fn write(ctx: ?*anyopaque, data: ?[*]const u8, len: usize) callconv(.c) err.ra8_err_t {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            if (len > 0) {
+                const src = data.?[0..len];
+                @memcpy(self.buf[self.len .. self.len + len], src);
+                self.len += len;
+            }
+            return err.k_ra8_ok;
+        }
+    };
+    var sb: SinkBuf = .{};
+    const sink: abi.fw_fmt_sink_t = .{ .ctx = &sb, .write = SinkBuf.write };
+    var st: err.ra8_err_t = err.k_ra8_ok;
+    writeField(&sink, 4096, " bytes", &st);
+    try testing.expectEqual(err.k_ra8_ok, st);
+    try testing.expectEqualStrings("4096 bytes", sb.buf[0..sb.len]);
+
+    var slots: [2]arena.Slot = undefined;
+    var out_ptr: ?*anyopaque = @ptrFromInt(0x1000);
+    try testing.expectEqual(@as(u32, 0), addArenaSlot(&slots, 0, 0, 8, &out_ptr));
+    try testing.expectEqual(@as(?*anyopaque, null), out_ptr);
+    try testing.expectEqual(@as(u32, 1), addArenaSlot(&slots, 0, 64, 16, &out_ptr));
+    try testing.expectEqual(@as(u32, 64), slots[0].bytes);
+    try testing.expectEqual(@as(?[]const u8, null), argSlice(null, 0));
 }

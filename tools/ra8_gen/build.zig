@@ -44,4 +44,15 @@ pub fn build(b: *std.Build) void {
     const run_tests = b.addRunArtifact(unit_tests);
     ra8_build.configureHostTestRun(b, test_step, unit_tests, run_tests);
     test_step.dependOn(&run_tests.step);
+    for ([_][]const u8{ "src/atlas_verify.zig", "src/bluenoise_mask.zig", "src/crash_decode.zig" }) |src_root| {
+        const m = b.createModule(.{
+            .root_source_file = b.path(src_root),
+            .target = target,
+            .optimize = optimize,
+        });
+        const t = b.addTest(.{ .root_module = m });
+        const run_t = b.addRunArtifact(t);
+        ra8_build.configureHostTestRun(b, test_step, t, run_t);
+        test_step.dependOn(&run_t.step);
+    }
 }

@@ -57,6 +57,14 @@ pub fn build(b: *std.Build) void {
         "tests/table_test.zig",
         "tests/coverage_test.zig",
     };
+    for ([_][]const u8{ "src/arm.zig", "src/check.zig", "src/layout.zig", "src/records.zig" }) |src_root| {
+        const inline_mod = b.createModule(.{
+            .root_source_file = b.path(src_root),
+            .target = target,
+            .optimize = optimize,
+        });
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = inline_mod })).step);
+    }
     for (roots) |root| {
         const test_module = b.createModule(.{
             .root_source_file = b.path(root),

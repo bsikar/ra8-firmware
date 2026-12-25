@@ -1,9 +1,11 @@
 {
   "test_roots": [
-    "tests/cache_bench_test.zig"
+    "tests/cache_bench_test.zig",
+    "src/policies.zig"
   ],
   "covered_sources": [
-    "tests/cache_bench_test.zig"
+    "tests/cache_bench_test.zig",
+    "src/policies.zig"
   ],
   "minimum_tests": 6
 }
