@@ -7,7 +7,8 @@
     "tests/daemon_client_test.zig",
     "tests/dsp_pipeline_test.zig",
     "tests/media_recorder_test.zig",
-    "tests/phase4_test.zig"
+    "tests/phase4_test.zig",
+    "tests/phase5_test.zig"
   ],
   "covered_sources": [
     "src/client.zig",
@@ -18,20 +19,23 @@
     "src/decoder.zig",
     "src/dsp_pipeline.zig",
     "src/hw_adapter.zig",
+    "src/loudness_scan.zig",
     "src/metadata.zig",
     "src/protocol.zig",
     "src/queue.zig",
     "src/recorder.zig",
     "src/root.zig",
     "src/routing.zig",
+    "src/session_engine.zig",
     "src/snapshot.zig",
     "tests/daemon_client_test.zig",
     "tests/dsp_pipeline_test.zig",
     "tests/media_recorder_test.zig",
     "tests/phase4_test.zig",
+    "tests/phase5_test.zig",
     "tests/protocol_test.zig",
     "tests/queue_test.zig",
     "tests/routing_test.zig"
   ],
-  "minimum_tests": 43
+  "minimum_tests": 47
 }

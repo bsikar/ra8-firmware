@@ -4,7 +4,8 @@ Standalone pure-Zig Cortex-M33 (`cpu1`) always-running audiophile Audio Daemon,
 versioned zero-allocation `fw_rpc` wire protocol, real `fw_audio` DSP pipeline
 backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus streaming decoders, ID3v2/FLAC/CUE
 metadata parsers, TLV320ADC5120 WAV recorder, dual-oscillator clock bank
-switcher, DC-offset/underrun watchdog, hardware-sink adapter, lock-free
+switcher, DC-offset/underrun watchdog, offline EBU R128 / ReplayGain 2.0
+scanner, unified `AudioSessionEngine`, hardware-sink adapter, lock-free
 mini-player snapshot channel, and `fw_os` `AudioClient` library.
 
 ## Architecture
@@ -42,6 +43,12 @@ refreshes the E-Ink display:
 - `src/dc_watchdog.zig`: Real-time stereo DC-offset and rail-stuck fault
   detector plus DMA underrun recovery supervisor firing emergency relay mute
   on `RouteController`.
+- `src/loudness_scan.zig`: Zero-heap EBU R128 / ReplayGain 2.0 offline track
+  and album scanner (ITU-R BS.1770-4 K-weighting, -70/-10 LU gating, 4x true
+  peak ceiling, and peak-safe ReplayGain offset).
+- `src/session_engine.zig`: Unified `AudioSessionEngine` composing decoder,
+  DSP pipeline, clock-bank switcher, DC/underrun watchdog, hardware sink,
+  BBM router, and `AudioDaemon` into one deterministic `step()` loop.
 - `src/metadata.zig`: Zero-alloc ID3v2.3/2.4, FLAC `STREAMINFO` /
   `VORBIS_COMMENT` / `PICTURE` zero-copy offset locator, and single-file CUE
   sheet parser with UTF-8-safe bounded strings.

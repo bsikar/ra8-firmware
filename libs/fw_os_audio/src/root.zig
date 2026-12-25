@@ -6,8 +6,9 @@
 //! real `fw_audio` DSP pipeline backend, WAV/DSD/DoP & FLAC/MP3/AAC/Opus
 //! streaming decoders, ID3v2/FLAC/CUE metadata parsers, TLV320ADC5120 WAV
 //! recorder, dual-oscillator clock bank switcher, DC-offset/underrun watchdog,
-//! hardware-sink adapter, lock-free mini-player snapshot channel, and `fw_os`
-//! `AudioClient`.
+//! offline EBU R128 / ReplayGain 2.0 loudness scanner, unified
+//! `AudioSessionEngine`, hardware-sink adapter, lock-free mini-player snapshot
+//! channel, and `fw_os` `AudioClient`.
 
 const std = @import("std");
 
@@ -25,6 +26,8 @@ pub const recorder = @import("recorder.zig");
 pub const clock_bank = @import("clock_bank.zig");
 pub const codec_bridge = @import("codec_bridge.zig");
 pub const dc_watchdog = @import("dc_watchdog.zig");
+pub const loudness_scan = @import("loudness_scan.zig");
+pub const session_engine = @import("session_engine.zig");
 
 // Top-level ergonomic re-exports.
 pub const protocol_version = protocol.protocol_version;
@@ -117,6 +120,16 @@ pub const RecoveryDecision = dc_watchdog.RecoveryDecision;
 pub const WatchdogTelemetry = dc_watchdog.WatchdogTelemetry;
 pub const DcAndUnderrunWatchdog = dc_watchdog.DcAndUnderrunWatchdog;
 
+pub const LoudnessTarget = loudness_scan.LoudnessTarget;
+pub const ScanReport = loudness_scan.ScanReport;
+pub const LoudnessScanner = loudness_scan.LoudnessScanner;
+pub const AlbumScanner = loudness_scan.AlbumScanner;
+
+pub const SessionSafety = session_engine.SessionSafety;
+pub const SessionConfig = session_engine.SessionConfig;
+pub const StepSummary = session_engine.StepSummary;
+pub const AudioSessionEngine = session_engine.AudioSessionEngine;
+
 test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(protocol);
@@ -133,4 +146,6 @@ test "fw_os_audio umbrella references all declarations" {
     std.testing.refAllDecls(clock_bank);
     std.testing.refAllDecls(codec_bridge);
     std.testing.refAllDecls(dc_watchdog);
+    std.testing.refAllDecls(loudness_scan);
+    std.testing.refAllDecls(session_engine);
 }

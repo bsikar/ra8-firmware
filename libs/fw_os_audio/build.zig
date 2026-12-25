@@ -66,6 +66,7 @@ pub fn build(b: *std.Build) void {
         "tests/dsp_pipeline_test.zig",
         "tests/media_recorder_test.zig",
         "tests/phase4_test.zig",
+        "tests/phase5_test.zig",
     };
     for (test_roots) |root| {
         const test_module = b.createModule(.{
