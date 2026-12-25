@@ -87,39 +87,49 @@ pub fn configure(gpio: ?*const Gpio, pin: u16, cfg: PinCfg) Err {
     // A zeroed cfg is a forgotten fill-in, not a configuration.
     if (!cfgValid(cfg)) return core.err_invalid_arg;
 
-    const guard = check(gpio);
-    if (guard != core.ok) return guard;
-
-    const handle = gpio.?;
-    return handle.iface.?.configure.?(handle.ctx, pin, cfg);
+    const r = switch (resolve(gpio)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.configure orelse return core.err_invalid_state;
+    return op(r.handle.ctx, pin, cfg);
 }
 
 pub fn write(gpio: ?*const Gpio, pin: u16, value: bool) Err {
-    const guard = check(gpio);
-    if (guard != core.ok) return guard;
-
-    const handle = gpio.?;
-    return handle.iface.?.write.?(handle.ctx, pin, value);
+    const r = switch (resolve(gpio)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.write orelse return core.err_invalid_state;
+    return op(r.handle.ctx, pin, value);
 }
 
 pub fn read(gpio: ?*const Gpio, pin: u16, out_value: ?*bool) Err {
     const out = out_value orelse return core.err_invalid_arg;
     out.* = false;
 
-    const guard = check(gpio);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(gpio)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.read orelse return core.err_invalid_state;
 
     var value = false;
-    const handle = gpio.?;
-    const err = handle.iface.?.read.?(handle.ctx, pin, &value);
+    const err = op(r.handle.ctx, pin, &value);
     if (err != core.ok) return err;
     out.* = value;
     return core.ok;
 }
 
-/// Common entry guard: bound handle.
-fn check(gpio: ?*const Gpio) Err {
-    const handle = gpio orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Gpio, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(gpio: ?*const Gpio) Resolved {
+    const handle = gpio orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }

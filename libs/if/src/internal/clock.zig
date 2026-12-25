@@ -66,12 +66,18 @@ fn kindValid(module: Module) bool {
     return module.kind != ModuleKind.none and module.kind < ModuleKind.count;
 }
 
-/// Common entry guard: bound handle, enumerated kind.
-fn check(clk: ?*const Clock, module: Module) Err {
-    const handle = clk orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    if (!kindValid(module)) return core.err_invalid_arg;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Clock, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle, enumerated kind, and intact vtable.
+fn resolve(clk: ?*const Clock, module: Module) Resolved {
+    const handle = clk orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    if (!kindValid(module)) return .{ .err = core.err_invalid_arg };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(clk: ?*Clock, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -92,12 +98,14 @@ pub fn rateFor(clk: ?*const Clock, module: Module, out_hz: ?*u32) Err {
     const out = out_hz orelse return core.err_invalid_arg;
     out.* = 0;
 
-    const guard = check(clk, module);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(clk, module)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.rate_for orelse return core.err_invalid_state;
 
     var hz: u32 = 0;
-    const handle = clk.?;
-    const err = handle.iface.?.rate_for.?(handle.ctx, module, &hz);
+    const err = op(r.handle.ctx, module, &hz);
     if (err != core.ok) return err;
     // Zero is not a rate. Refusing here names the buggy binding instead of
     // leaving a division by zero in whichever driver asked.
@@ -117,27 +125,32 @@ pub fn require(
         if (out_hz) |out| out.* = 0;
         return core.err_invalid_arg;
     }
+    const out = out_hz orelse return core.err_invalid_arg;
 
-    const err = rateFor(clk, module, out_hz);
+    const err = rateFor(clk, module, out);
     if (err != core.ok) return err;
     // The rate stays written: a driver reports what it found rather than
     // guessing, and the board decides whether to reprogram the tree.
-    if (out_hz.?.* < min_hz) return core.err_not_supported;
+    if (out.* < min_hz) return core.err_not_supported;
     return core.ok;
 }
 
 pub fn enable(clk: ?*const Clock, module: Module) Err {
-    const guard = check(clk, module);
-    if (guard != core.ok) return guard;
-    const handle = clk.?;
-    return handle.iface.?.set_gate.?(handle.ctx, module, true);
+    const r = switch (resolve(clk, module)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.set_gate orelse return core.err_invalid_state;
+    return op(r.handle.ctx, module, true);
 }
 
 pub fn disable(clk: ?*const Clock, module: Module) Err {
-    const guard = check(clk, module);
-    if (guard != core.ok) return guard;
-    const handle = clk.?;
-    return handle.iface.?.set_gate.?(handle.ctx, module, false);
+    const r = switch (resolve(clk, module)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.set_gate orelse return core.err_invalid_state;
+    return op(r.handle.ctx, module, false);
 }
 
 pub fn hasModule(
@@ -148,12 +161,14 @@ pub fn hasModule(
     const out = out_present orelse return core.err_invalid_arg;
     out.* = false;
 
-    const guard = check(clk, module);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(clk, module)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.has_module orelse return core.err_invalid_state;
 
     var present = false;
-    const handle = clk.?;
-    const err = handle.iface.?.has_module.?(handle.ctx, module, &present);
+    const err = op(r.handle.ctx, module, &present);
     if (err != core.ok) return err;
     out.* = present;
     return core.ok;

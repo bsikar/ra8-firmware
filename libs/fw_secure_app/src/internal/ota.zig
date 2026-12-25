@@ -170,8 +170,18 @@ const unit_tests = struct {
     }
 
     test "bank raw values map only to the two declared banks" {
-        try std.testing.expectEqual(ota.Bank.a, ota.Bank.fromRaw(0).?);
-        try std.testing.expectEqual(ota.Bank.b, ota.Bank.fromRaw(1).?);
+        try std.testing.expectEqual(@as(?ota.Bank, ota.Bank.a), ota.Bank.fromRaw(0));
+        try std.testing.expectEqual(@as(?ota.Bank, ota.Bank.b), ota.Bank.fromRaw(1));
         try std.testing.expectEqual(@as(?ota.Bank, null), ota.Bank.fromRaw(2));
+    }
+
+    test "invalid bank is rejected even when a swap is already pending" {
+        try std.testing.expectEqual(Err.ok, ota.reset());
+        try std.testing.expectEqual(Err.ok, ota.swapBank(@backingInt(ota.Bank.b)));
+        try std.testing.expectEqual(Err.invalid_arg, ota.swapBank(99));
+
+        var target: ota.Bank = undefined;
+        try std.testing.expectEqual(Err.ok, ota.pendingTarget(&target));
+        try std.testing.expectEqual(ota.Bank.b, target);
     }
 };

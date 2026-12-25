@@ -187,9 +187,10 @@ fn TargetCryptoAdapter(comptime Externs: type) type {
         }
 
         pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) bool {
+            const len_u32 = std.math.cast(u32, data.len) orelse return false;
             const empty_byte = [1]u8{0};
             const ptr: [*]const u8 = if (data.len == 0) &empty_byte else data.ptr;
-            return Externs.sha256(ptr, @intCast(data.len), out) == Err.ok;
+            return Externs.sha256(ptr, len_u32, out) == Err.ok;
         }
     };
 }
@@ -273,7 +274,8 @@ const ActiveCrypto = struct {
         out_shared: *[dec.Size.shared_secret_bytes]u8,
     ) EcdhStatus {
         if (registered_crypto) |v| {
-            const rc = v.ecdh_p256.?(priv_scalar, peer_pubkey, out_shared);
+            const ecdh_fn = v.ecdh_p256 orelse return .fault;
+            const rc = ecdh_fn(priv_scalar, peer_pubkey, out_shared);
             if (rc == Err.ok) return .ok;
             if (rc == Err.validation_failed or rc == Err.invalid_arg) return .invalid_point;
             return .fault;
@@ -296,7 +298,9 @@ const ActiveCrypto = struct {
     ) bool {
         if (input.len != output.len) return false;
         if (registered_crypto) |v| {
-            return v.aes128_ctr.?(key, iv, input.ptr, output.ptr, @intCast(input.len)) == Err.ok;
+            const aes_fn = v.aes128_ctr orelse return false;
+            const len_u32 = std.math.cast(u32, input.len) orelse return false;
+            return aes_fn(key, iv, input.ptr, output.ptr, len_u32) == Err.ok;
         }
         if (comptime off_target) {
             return dec.HostCrypto.aes128Ctr(key, iv, input, output);
@@ -306,7 +310,9 @@ const ActiveCrypto = struct {
 
     pub fn sha256(data: []const u8, out: *[dec.Size.sha256_digest_bytes]u8) bool {
         if (registered_crypto) |v| {
-            return v.sha256.?(if (data.len == 0) null else data.ptr, @intCast(data.len), out) == Err.ok;
+            const sha_fn = v.sha256 orelse return false;
+            const len_u32 = std.math.cast(u32, data.len) orelse return false;
+            return sha_fn(if (data.len == 0) null else data.ptr, len_u32, out) == Err.ok;
         }
         if (comptime off_target) {
             return dec.HostCrypto.sha256(data, out);
@@ -397,6 +403,7 @@ export fn ra8_dfu_enc_envelope_after(slot_base: ?*const anyopaque, body_len: u32
     const base = slot_base orelse return null;
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
+    _ = std.math.add(usize, @intFromPtr(bytes), body_len) catch return null;
     const ptr = bytes + body_len;
     if (!std.mem.isAligned(@intFromPtr(ptr), @alignOf(dec.Envelope))) return null;
     return @ptrCast(@alignCast(ptr));
@@ -406,12 +413,14 @@ export fn ra8_dfu_enc_rot_trailer_after(slot_base: ?*const anyopaque, body_len: 
     const base = slot_base orelse return null;
     if (body_len == 0 or body_len > dec.Format.body_max) return null;
     const bytes: [*]const u8 = @ptrCast(base);
+    _ = std.math.add(usize, @intFromPtr(bytes), @as(usize, body_len) + 4) catch return null;
     const kind = dec.classifyMagic(readMagicAt(bytes, body_len));
     const offset: u32 = switch (kind) {
         .plaintext => body_len,
-        .encrypted => body_len + dec.Size.envelope_bytes,
+        .encrypted => std.math.add(u32, body_len, dec.Size.envelope_bytes) catch return null,
         .unknown => return null,
     };
+    _ = std.math.add(usize, @intFromPtr(bytes), offset) catch return null;
     const ptr = bytes + offset;
     if ((@intFromPtr(ptr) & 3) != 0) return null;
     return @ptrCast(ptr);
@@ -485,6 +494,7 @@ export fn ra8_dfu_decrypt_copy_and_verify(
     key_provider: ?*const anyopaque,
     out_img_version: ?*u32,
 ) u16 {
+    if (out_img_version) |ver_out| ver_out.* = 0;
     const base_any = slot_base orelse {
         ra8_log_emit_error(tag, "decrypt: slot_base is NULL");
         return Err.null_ptr;
@@ -517,7 +527,11 @@ export fn ra8_dfu_decrypt_copy_and_verify(
         enc_key.zeroizeBytes(dst_slice);
         return Err.invalid_size;
     };
-    if (dec.rangesOverlap(src_addr, @intCast(full_src_len), dst_addr, body_len)) {
+    const full_src_len_u32 = std.math.cast(u32, full_src_len) orelse {
+        enc_key.zeroizeBytes(dst_slice);
+        return Err.invalid_size;
+    };
+    if (dec.rangesOverlap(src_addr, full_src_len_u32, dst_addr, body_len)) {
         ra8_log_emit_error(tag, "decrypt: slot_base (incl. trailers) and run_dst overlap");
         return Err.invalid_arg;
     }
@@ -852,4 +866,28 @@ comptime {
     if (builtin.is_test) {
         @export(&testLogEmitError, .{ .name = "ra8_log_emit_error" });
     }
+}
+
+test "ActiveCrypto fails closed on null vtable callbacks and copy_and_verify zeroes version on fault" {
+    const saved = registered_crypto;
+    defer registered_crypto = saved;
+
+    registered_crypto = .{ .ecdh_p256 = null, .aes128_ctr = null, .sha256 = null };
+    const scalar: [32]u8 = @splat(1);
+    const pubkey: [65]u8 = @splat(0x04);
+    var shared: [32]u8 = @splat(0);
+    try std.testing.expectEqual(ActiveCrypto.EcdhStatus.fault, ActiveCrypto.ecdhP256(&scalar, &pubkey, &shared));
+
+    const key: [16]u8 = @splat(0x11);
+    const iv: [16]u8 = @splat(0x22);
+    const in4: [4]u8 = @splat(0x33);
+    var out4: [4]u8 = @splat(0);
+    try std.testing.expect(!ActiveCrypto.aes128Ctr(&key, &iv, &in4, &out4));
+
+    var digest: [32]u8 = @splat(0);
+    try std.testing.expect(!ActiveCrypto.sha256(&in4, &digest));
+
+    var version: u32 = 0xDEAD_BEEF;
+    try std.testing.expectEqual(Err.null_ptr, ra8_dfu_decrypt_copy_and_verify(null, 16, &out4, 16, null, &version));
+    try std.testing.expectEqual(@as(u32, 0), version);
 }

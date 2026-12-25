@@ -81,11 +81,17 @@ fn cfgValid(cfg: Config) bool {
     return baud_ok and width_ok and parity_ok and stop_ok;
 }
 
-/// Common entry guard: bound handle.
-fn check(uart: ?*const Uart) Err {
-    const handle = uart orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Uart, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(uart: ?*const Uart) Resolved {
+    const handle = uart orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(uart: ?*Uart, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -105,11 +111,12 @@ pub fn bind(uart: ?*Uart, iface: ?*const Iface, ctx: ?*anyopaque) Err {
 pub fn configure(uart: ?*const Uart, uart_index: u8, cfg: Config) Err {
     if (!cfgValid(cfg)) return core.err_invalid_arg;
 
-    const guard = check(uart);
-    if (guard != core.ok) return guard;
-
-    const handle = uart.?;
-    return handle.iface.?.configure.?(handle.ctx, uart_index, cfg);
+    const r = switch (resolve(uart)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.configure orelse return core.err_invalid_state;
+    return op(r.handle.ctx, uart_index, cfg);
 }
 
 pub fn write(uart: ?*const Uart, uart_index: u8, bytes: ?[*]const u8, len: usize) Err {
@@ -118,11 +125,12 @@ pub fn write(uart: ?*const Uart, uart_index: u8, bytes: ?[*]const u8, len: usize
     if (len == 0) return core.ok;
     const buffer = bytes orelse return core.err_invalid_arg;
 
-    const guard = check(uart);
-    if (guard != core.ok) return guard;
-
-    const handle = uart.?;
-    return handle.iface.?.write.?(handle.ctx, uart_index, buffer, len);
+    const r = switch (resolve(uart)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.write orelse return core.err_invalid_state;
+    return op(r.handle.ctx, uart_index, buffer, len);
 }
 
 pub fn read(uart: ?*const Uart, uart_index: u8, out: ?[*]u8, len: usize, out_count: ?*usize) Err {
@@ -132,12 +140,14 @@ pub fn read(uart: ?*const Uart, uart_index: u8, out: ?[*]u8, len: usize, out_cou
     if (len == 0) return core.ok;
     const buffer = out orelse return core.err_invalid_arg;
 
-    const guard = check(uart);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(uart)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.read orelse return core.err_invalid_state;
 
     var count: usize = 0;
-    const handle = uart.?;
-    const err = handle.iface.?.read.?(handle.ctx, uart_index, buffer, len, &count);
+    const err = op(r.handle.ctx, uart_index, buffer, len, &count);
     if (err != core.ok) return err;
     // A count above the capacity is a lying binding, not a big read.
     if (count > len) return core.err_invalid_state;

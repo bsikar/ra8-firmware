@@ -75,6 +75,7 @@ fn defaultRead(out_min_version: ?*u32) callconv(.c) u16 {
         ra8_log_emit_error(tag, "anti-rollback: out_min_version is NULL");
         return ar.Err.null_ptr;
     };
+    out.* = 0;
     const err = ar.readArcFloor(default_backend, out);
     if (err != ar.Err.ok) {
         ra8_log_emit_error(tag, "anti-rollback: ARC_SEC read failed");
@@ -111,13 +112,13 @@ fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool
         ra8_log_emit_error(tag, "anti-rollback: store->read is NULL");
         return ar.Err.null_ptr;
     };
-    const commit: *const fn (new_version: u32) callconv(.c) u16 = if (commit_floor)
+    const commit_opt: ?*const fn (new_version: u32) callconv(.c) u16 = if (commit_floor)
         s.commit orelse {
             ra8_log_emit_error(tag, "anti-rollback: store->commit is NULL");
             return ar.Err.null_ptr;
         }
     else
-        undefined;
+        null;
 
     // A read fault is default-deny: without a floor there is nothing to
     // enforce the policy against.
@@ -134,7 +135,7 @@ fn verifyWithPolicy(store: ?*const Store, image_version: u32, commit_floor: bool
         return policy_err;
     }
 
-    if (!commit_floor) return ar.Err.ok;
+    const commit = commit_opt orelse return ar.Err.ok;
 
     // Confirmed launch accepted: advance the durable counter. A commit fault is
     // default-deny too, so a floor that could not be written never launches.

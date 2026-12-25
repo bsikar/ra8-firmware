@@ -69,12 +69,18 @@ fn complete(ops: *const Iface) bool {
     return true;
 }
 
-/// Entry guard: non-NULL, bound, and an output the board carries.
-fn check(pwm: ?*const Pwm, ch: Ch) Err {
-    const handle = pwm orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    if (ch.index >= handle.caps.channel_count) return core.err_not_found;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Pwm, ops: *const Iface },
+    err: Err,
+};
+
+/// Entry guard: non-NULL, bound, valid channel, and intact vtable.
+fn resolve(pwm: ?*const Pwm, ch: Ch) Resolved {
+    const handle = pwm orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    if (ch.index >= handle.caps.channel_count) return .{ .err = core.err_not_found };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 fn periodOk(caps: Caps, period: u32) Err {
@@ -93,9 +99,10 @@ pub fn bind(pwm: ?*Pwm, iface: ?*const Iface, ctx: ?*anyopaque) Err {
     const handle = pwm orelse return core.err_invalid_arg;
     const ops = iface orelse return core.err_invalid_arg;
     if (!complete(ops)) return core.err_invalid_arg;
+    const get_caps_fn = ops.get_caps orelse return core.err_invalid_arg;
 
     var caps = zero_caps;
-    const err = ops.get_caps.?(ctx, &caps);
+    const err = get_caps_fn(ctx, &caps);
     if (err != core.ok) return err;
     // A zero width or period_max makes every later period check vacuous.
     if (caps.counter_bits == 0 or caps.period_max == 0) return core.err_invalid_state;
@@ -114,46 +121,63 @@ pub fn getCaps(pwm: ?*const Pwm, out: ?*Caps) Err {
 }
 
 pub fn open(pwm: ?*const Pwm, ch: Ch, period: u32, pol: u8) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
-    const handle = pwm.?;
-    const pol_err = polarityOk(handle.caps, pol);
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const pol_err = polarityOk(r.handle.caps, pol);
     if (pol_err != core.ok) return pol_err;
-    const period_err = periodOk(handle.caps, period);
+    const period_err = periodOk(r.handle.caps, period);
     if (period_err != core.ok) return period_err;
-    return handle.iface.?.open.?(handle.ctx, ch, period, pol);
+    const op = r.ops.open orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch, period, pol);
 }
 
 pub fn close(pwm: ?*const Pwm, ch: Ch) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
-    return pwm.?.iface.?.close.?(pwm.?.ctx, ch);
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.close orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn start(pwm: ?*const Pwm, ch: Ch) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
-    return pwm.?.iface.?.start.?(pwm.?.ctx, ch);
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.start orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn stop(pwm: ?*const Pwm, ch: Ch) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
-    return pwm.?.iface.?.stop.?(pwm.?.ctx, ch);
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.stop orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn setPeriod(pwm: ?*const Pwm, ch: Ch, period: u32) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
-    const period_err = periodOk(pwm.?.caps, period);
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const period_err = periodOk(r.handle.caps, period);
     if (period_err != core.ok) return period_err;
-    return pwm.?.iface.?.set_period.?(pwm.?.ctx, ch, period);
+    const op = r.ops.set_period orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch, period);
 }
 
 pub fn setDuty(pwm: ?*const Pwm, ch: Ch, duty: u32) Err {
-    const guard = check(pwm, ch);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(pwm, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
     // Above full scale has no waveform; a backend scaling it would wrap.
     if (duty > Duty.full) return core.err_out_of_range;
-    return pwm.?.iface.?.set_duty.?(pwm.?.ctx, ch, duty);
+    const op = r.ops.set_duty orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch, duty);
 }

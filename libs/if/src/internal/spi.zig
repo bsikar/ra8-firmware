@@ -60,11 +60,17 @@ fn cfgValid(cfg: Config) bool {
     return cfg.clock_hz != 0 and cfg.mode != Mode.none and cfg.mode < Mode.count;
 }
 
-/// Common entry guard: bound handle.
-fn check(dev: ?*const Spi) Err {
-    const handle = dev orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Spi, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(dev: ?*const Spi) Resolved {
+    const handle = dev orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(dev: ?*Spi, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -84,11 +90,12 @@ pub fn bind(dev: ?*Spi, iface: ?*const Iface, ctx: ?*anyopaque) Err {
 pub fn configure(dev: ?*const Spi, dev_index: u8, cfg: Config) Err {
     if (!cfgValid(cfg)) return core.err_invalid_arg;
 
-    const guard = check(dev);
-    if (guard != core.ok) return guard;
-
-    const handle = dev.?;
-    return handle.iface.?.configure.?(handle.ctx, dev_index, cfg);
+    const r = switch (resolve(dev)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.configure orelse return core.err_invalid_state;
+    return op(r.handle.ctx, dev_index, cfg);
 }
 
 pub fn write(dev: ?*const Spi, dev_index: u8, bytes: ?[*]const u8, len: usize) Err {
@@ -97,11 +104,12 @@ pub fn write(dev: ?*const Spi, dev_index: u8, bytes: ?[*]const u8, len: usize) E
     if (len == 0) return core.ok;
     const buffer = bytes orelse return core.err_invalid_arg;
 
-    const guard = check(dev);
-    if (guard != core.ok) return guard;
-
-    const handle = dev.?;
-    return handle.iface.?.write.?(handle.ctx, dev_index, buffer, len);
+    const r = switch (resolve(dev)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.write orelse return core.err_invalid_state;
+    return op(r.handle.ctx, dev_index, buffer, len);
 }
 
 pub fn exchange(dev: ?*const Spi, dev_index: u8, tx: ?[*]const u8, rx: ?[*]u8, len: usize) Err {
@@ -110,11 +118,13 @@ pub fn exchange(dev: ?*const Spi, dev_index: u8, tx: ?[*]const u8, rx: ?[*]u8, l
     if (len == 0) return core.ok;
     // Both directions are the same call; a missing side is a malformed
     // request, not a mode.
-    if (tx == null or rx == null) return core.err_invalid_arg;
+    const tx_buf = tx orelse return core.err_invalid_arg;
+    const rx_buf = rx orelse return core.err_invalid_arg;
 
-    const guard = check(dev);
-    if (guard != core.ok) return guard;
-
-    const handle = dev.?;
-    return handle.iface.?.exchange.?(handle.ctx, dev_index, tx.?, rx.?, len);
+    const r = switch (resolve(dev)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.exchange orelse return core.err_invalid_state;
+    return op(r.handle.ctx, dev_index, tx_buf, rx_buf, len);
 }
