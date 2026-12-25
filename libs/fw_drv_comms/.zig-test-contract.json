@@ -1,0 +1,19 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/esp32_c6_test.zig",
+    "tests/http_client_test.zig",
+    "tests/sdhi_test.zig"
+  ],
+  "covered_sources": [
+    "src/bus.zig",
+    "src/esp32_c6.zig",
+    "src/http_client.zig",
+    "src/root.zig",
+    "src/sdhi.zig",
+    "tests/esp32_c6_test.zig",
+    "tests/http_client_test.zig",
+    "tests/sdhi_test.zig"
+  ],
+  "minimum_tests": 13
+}
