@@ -26,6 +26,8 @@ fn printUsage(w: *std.Io.Writer) !void {
         \\  --sd-fixtures <dir>          Directory of pre-baked read-only SD fixture images
         \\  --mem-limit-mb <MiB>         Per-worker OS memory limit (default: 1024 MiB)
         \\  --timeout-ms <ms>            Per-case watchdog timeout (default: 30000 ms)
+        \\  --sarif <path>               Explicit SARIF 2.1.0 output path
+        \\  --flake-summary <path>       Explicit flake-summary JSON output path
         \\
     );
     try w.flush();
@@ -75,6 +77,8 @@ pub fn main(init: std.process.Init) !u8 {
     var sd_fixtures_dir: ?[]const u8 = null;
     var mem_limit_mb: u64 = 1024;
     var timeout_ms: u64 = 30_000;
+    var sarif_path: ?[]const u8 = null;
+    var flake_summary_path: ?[]const u8 = null;
 
     var i: usize = arg_start;
     while (i < argv.len) : (i += 1) {
@@ -117,6 +121,12 @@ pub fn main(init: std.process.Init) !u8 {
         } else if (std.mem.eql(u8, argv[i], "--timeout-ms") and i + 1 < argv.len) {
             i += 1;
             timeout_ms = try std.fmt.parseInt(u64, argv[i], 10);
+        } else if (std.mem.eql(u8, argv[i], "--sarif") and i + 1 < argv.len) {
+            i += 1;
+            sarif_path = argv[i];
+        } else if (std.mem.eql(u8, argv[i], "--flake-summary") and i + 1 < argv.len) {
+            i += 1;
+            flake_summary_path = argv[i];
         } else {
             try stderr.interface.print("ra8_eil: unknown argument '{s}'\n", .{argv[i]});
             try stderr.interface.flush();
@@ -172,6 +182,20 @@ pub fn main(init: std.process.Init) !u8 {
 
         const md = try eh.reports.formatMarkdownSummary(arena, summary);
         try eh.reports.writeFileCreatingParents(io, try std.fs.path.join(arena, &.{ adir, "step-summary.md" }), md);
+
+        const sarif = try eh.reports.formatSarifJson(arena, summary);
+        try eh.reports.writeFileCreatingParents(io, try std.fs.path.join(arena, &.{ adir, "eil-results.sarif" }), sarif);
+
+        const flakes = try eh.reports.formatFlakeSummaryJson(arena, summary);
+        try eh.reports.writeFileCreatingParents(io, try std.fs.path.join(arena, &.{ adir, "eil-flakes.json" }), flakes);
+    }
+    if (sarif_path) |sp| {
+        const sarif = try eh.reports.formatSarifJson(arena, summary);
+        try eh.reports.writeFileCreatingParents(io, sp, sarif);
+    }
+    if (flake_summary_path) |fp| {
+        const flakes = try eh.reports.formatFlakeSummaryJson(arena, summary);
+        try eh.reports.writeFileCreatingParents(io, fp, flakes);
     }
     if (timings_path) |tp| {
         const tjson = try eh.reports.formatTimingsJson(arena, summary);
