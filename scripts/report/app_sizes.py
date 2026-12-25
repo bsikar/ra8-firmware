@@ -102,15 +102,21 @@ def collect_elfs(apps_dir: Path = APPS_DIR) -> list[Path]:
     out: list[Path] = []
     if not apps_dir.is_dir():
         return out
+    root_resolved = apps_dir.resolve()
     for build_dir in sorted(apps_dir.rglob("build")):
-        if not build_dir.is_dir():
+        if build_dir.is_symlink() or not build_dir.is_dir():
             continue
         app_dir = build_dir.parent
         if app_dir == apps_dir:
             continue
         elf = build_dir / f"{app_dir.name}.elf"
-        if elf.is_file():
-            out.append(elf)
+        if elf.is_symlink() or not elf.is_file():
+            continue
+        try:
+            elf.resolve(strict=True).relative_to(root_resolved)
+        except (OSError, ValueError):
+            continue
+        out.append(elf)
     return out
 
 
@@ -127,7 +133,8 @@ def input_error(size_tool: str | None, elfs: list[Path]) -> str | None:
 
 
 def run_selftest() -> int:
-    """Prove discovery and fail-closed report prerequisites."""
+    """Prove discovery, CRLF sysv parsing, symlink containment, and prerequisites."""
+    failures: list[str] = []
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "examples" / "ek_ra8d2"
         expected = (
@@ -147,25 +154,46 @@ def run_selftest() -> int:
         found = collect_elfs(root)
         want = list(expected)
         if found != want:
-            print(
-                "app_sizes.py --selftest: FAILED\n"
-                f"  expected: {[str(path.relative_to(root)) for path in want]}\n"
-                f"  found:    {[str(path.relative_to(root)) for path in found]}",
-                file=sys.stderr,
+            failures.append(
+                f"expected {[str(p.relative_to(root)) for p in want]}, "
+                f"found {[str(p.relative_to(root)) for p in found]}"
             )
-            return 1
-
         if input_error(None, found) != f"{SIZE_TOOL} not found on PATH":
-            print("app_sizes.py --selftest: FAILED: missing tool was accepted", file=sys.stderr)
-            return 1
+            failures.append("missing tool was accepted")
         if input_error("/bin/size", []) is None:
-            print("app_sizes.py --selftest: FAILED: empty ELF set was accepted", file=sys.stderr)
-            return 1
+            failures.append("empty ELF set was accepted")
         if input_error("/bin/size", found) is not None:
-            print("app_sizes.py --selftest: FAILED: valid inputs were rejected", file=sys.stderr)
-            return 1
+            failures.append("valid inputs were rejected")
 
-    print("app_sizes.py --selftest: PASS (discovery and prerequisites fail closed)")
+        # Symlinked ELF pointing outside apps_dir must be excluded.
+        outside_elf = Path(tmp) / "outside.elf"
+        outside_elf.touch()
+        sym_build = root / "hw_pending" / "escaped" / "build"
+        sym_build.mkdir(parents=True, exist_ok=True)
+        (sym_build / "escaped.elf").symlink_to(outside_elf)
+        if collect_elfs(root) != want:
+            failures.append("symlinked ELF escaped root")
+
+        # CRLF sysv output bucketing check.
+        sample_sysv = (
+            "alpha.elf  :\r\n"
+            "section       size   addr\r\n"
+            ".text         1000   0x2000000\r\n"
+            ".data           64   0x22000000\r\n"
+            ".bss           256   0x22000040\r\n"
+            ".debug_info   9999   0x0\r\n"
+            "Total        11319\r\n"
+        )
+        parsed = parse_sysv_sizes(expected[0], sample_sysv, apps_dir=root)
+        if (parsed.text, parsed.data, parsed.bss, parsed.total) != (1000, 64, 256, 1320):
+            failures.append(f"CRLF sysv parse mismatch: {parsed}")
+
+    if failures:
+        print("app_sizes.py --selftest: FAILED", file=sys.stderr)
+        for msg in failures:
+            print(f"  {msg}", file=sys.stderr)
+        return 1
+    print("app_sizes.py --selftest: PASS (discovery, CRLF sysv parse, and symlink containment)")
     return 0
 
 
@@ -186,13 +214,18 @@ def run_size(size_tool: str, elf: Path) -> AppSizes:
         capture_output=True,
         text=True,
     )
+    return parse_sysv_sizes(elf, result.stdout)
+
+
+def parse_sysv_sizes(elf: Path, stdout: str, apps_dir: Path = APPS_DIR) -> AppSizes:
+    """Parse ``arm-none-eabi-size --format=sysv`` output (LF or CRLF) into size buckets."""
     app_dir = elf.parent.parent
     try:
-        name = app_dir.relative_to(APPS_DIR).as_posix()
+        name = app_dir.relative_to(apps_dir).as_posix()
     except ValueError:
         name = app_dir.name
     sizes = AppSizes(name=name, elf=elf)
-    for raw_line in result.stdout.splitlines():
+    for raw_line in stdout.splitlines():
         line = raw_line.strip()
         if not line or line.startswith(("section", elf.name)):
             continue
@@ -215,7 +248,6 @@ def run_size(size_tool: str, elf: Path) -> AppSizes:
             sizes.data += size
         elif any(section.startswith(p) for p in BSS_PREFIXES):
             sizes.bss += size
-        # Otherwise: silently ignored (option_setting_*, etc.).
     return sizes
 
 

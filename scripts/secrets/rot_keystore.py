@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -43,6 +44,29 @@ _ALGORITHM = "ecdsa-p256"
 
 class KeyStoreError(Exception):
     """A key-store operation failed (empty store, unknown version, bad request)."""
+
+
+def _write_secret_atomic(path: Path, content: str, *, encoding: str = "ascii") -> None:
+    """Write sensitive data atomically with 0600 permissions from creation (zero leak window)."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if path.is_symlink():
+        msg = f"refusing to overwrite symlinked secret path: {path}"
+        raise KeyStoreError(msg)
+    tmp_path = path.parent / f".{path.name}.tmp.{os.getpid()}.{secrets.token_hex(6)}"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(tmp_path, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content.encode(encoding))
+            handle.flush()
+            os.fsync(handle.fileno())
+        tmp_path.replace(path)
+    except BaseException:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def _now_iso() -> str:
@@ -120,8 +144,7 @@ class LocalBackend:
         return json.loads(self.index.read_text(encoding="utf-8"))
 
     def _save(self, entries: list[dict]) -> None:
-        self.index.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
-        self.index.chmod(0o600)
+        _write_secret_atomic(self.index, json.dumps(entries, indent=2) + "\n", encoding="utf-8")
 
     def store(self, pem: str, tags: dict[str, str]) -> int:
         """Persist ``pem`` as a new version and return that version number.
@@ -144,8 +167,7 @@ class LocalBackend:
         version = len(entries) + 1
         fname = f"rot-v{version:03d}-{tags['fingerprint'][:12]}.pem"
         key_file = self.dir / fname
-        key_file.write_text(pem, encoding="ascii")
-        key_file.chmod(0o600)
+        _write_secret_atomic(key_file, pem, encoding="ascii")
         entries.append({"version": version, "file": fname, **tags})
         self._save(entries)
         return version
@@ -167,7 +189,25 @@ class LocalBackend:
         if entry is None:
             msg = f"version {version} not in local store"
             raise KeyStoreError(msg)
-        return (self.dir / entry["file"]).read_text(encoding="ascii")
+        raw_name = entry.get("file")
+        if not isinstance(raw_name, str) or not raw_name or "/" in raw_name or "\\" in raw_name:
+            msg = f"unsafe key filename in history.json: {raw_name!r}"
+            raise KeyStoreError(msg)
+        if raw_name in {".", ".."}:
+            msg = f"unsafe key filename in history.json: {raw_name!r}"
+            raise KeyStoreError(msg)
+        key_path = self.dir / raw_name
+        if key_path.is_symlink():
+            msg = f"refusing symlinked key entry in store: {raw_name}"
+            raise KeyStoreError(msg)
+        resolved_dir = self.dir.resolve(strict=True)
+        try:
+            resolved_key = key_path.resolve(strict=True)
+            resolved_key.relative_to(resolved_dir)
+        except (OSError, ValueError) as exc:
+            msg = f"key entry escapes store directory or is missing: {raw_name}"
+            raise KeyStoreError(msg) from exc
+        return resolved_key.read_text(encoding="ascii")
 
     def history(self) -> list[dict]:
         """Every stored version, oldest first, as tag dicts.
@@ -241,8 +281,7 @@ def cmd_get(args: argparse.Namespace) -> int:
     pem = backend.get(args.version)
     if args.out:
         out = Path(args.out)
-        out.write_text(pem, encoding="ascii")
-        out.chmod(0o600)
+        _write_secret_atomic(out, pem, encoding="ascii")
         print(f"wrote {args.version or 'latest'} to {out} (mode 0600)")
     else:
         sys.stdout.write(pem)
@@ -320,8 +359,7 @@ def cmd_rekey(args: argparse.Namespace) -> int:
                 check=True,
             )
         # 4. Install as the working key rot_sign.py uses.
-        working.write_text(new_key.read_text(encoding="ascii"), encoding="ascii")
-        working.chmod(0o600)
+        _write_secret_atomic(working, new_key.read_text(encoding="ascii"), encoding="ascii")
     print(f"installed new working key at {working} (mode 0600)")
     print("re-flash the device: the new public key is the only one it will trust.")
     return 0

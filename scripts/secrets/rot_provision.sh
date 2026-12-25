@@ -87,6 +87,10 @@ if [[ "$-" == *p* ]]; then
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --key)
+        if [[ $# -lt 2 || -z "$2" ]]; then
+          echo "missing value for --key" >&2
+          exit 2
+        fi
         KEY_FILE="$2"
         shift 2
         ;;
@@ -99,6 +103,10 @@ if [[ "$-" == *p* ]]; then
         shift
         ;;
       --backend)
+        if [[ $# -lt 2 || -z "$2" ]]; then
+          echo "missing value for --backend" >&2
+          exit 2
+        fi
         BACKEND="$2"
         shift 2
         ;;
@@ -113,14 +121,17 @@ if [[ "$-" == *p* ]]; then
   HEADER_TMP="$(mktemp)"
   trap 'rm -f "${HEADER_TMP}"' EXIT
 
-  if [[ -e "${KEY_FILE}" ]]; then
-    echo "refusing to overwrite existing key: ${KEY_FILE}" >&2
+  if [[ -e "${KEY_FILE}" || -L "${KEY_FILE}" ]]; then
+    echo "refusing to overwrite existing key or symlink: ${KEY_FILE}" >&2
     echo "(remove it deliberately, or pass --key <new-path>, to re-key)" >&2
     exit 1
   fi
 
-  # 1. Generate the keypair and the C initialiser via the in-tree signer.
-  python3 "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
+  # 1. Generate the keypair under umask 077 so the private key is never world-readable.
+  (
+    umask 077
+    python3 "${REPO_ROOT}/scripts/secrets/rot_sign.py" keygen --key "${KEY_FILE}" --pubkey-zig "${HEADER_TMP}"
+  )
   chmod 600 "${KEY_FILE}"
 
   FINGERPRINT="$(openssl ec -in "${KEY_FILE}" -pubout 2>/dev/null | openssl dgst -sha256 | awk '{print $NF}')"

@@ -19,7 +19,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(REPO_ROOT / "ci"))
 
-import hil_lane_guard as hlg  # noqa: E402 -- local HIL guard module
+import hil_lane_guard as hlg  # noqa: E402
+import hil_lane_schema  # noqa: E402 -- local HIL guard module
 import validate_ci_config as vcc  # noqa: E402 -- local CI config module
 
 LANES_PATH = REPO_ROOT / "ci" / "hil-lanes.json"
@@ -405,6 +406,52 @@ class SyntheticLaneDiscoveryAndDriftTests(unittest.TestCase):
         _expect_eq(loaded["sw4"]["operator_confirmed_profile"], "c6")
         leftovers = [p for p in self.root.iterdir() if p.name.startswith(".hil-summary.")]
         _expect(not leftovers, "atomic temp summary file left behind")
+
+    def test_rejects_boolean_schema_and_pins_env_escape(self) -> None:
+        """Boolean schema_version/exit_code traps and pins_env_source escapes fail closed."""
+        cfg_path = self.root / "ci/hil-lanes.json"
+        base = json.loads(cfg_path.read_text(encoding="utf-8"))
+
+        bad_schema = json.loads(json.dumps(base))
+        bad_schema["schema_version"] = True
+        p_bool = self.root / "ci/bad-bool-schema.json"
+        p_bool.write_text(json.dumps(bad_schema), encoding="utf-8")
+        _expect_schema_error(
+            "unsupported lanes schema_version",
+            lambda: hlg.validate_lanes_config(p_bool, self.root),
+        )
+
+        bad_verdict = json.loads(json.dumps(base))
+        bad_verdict["verdicts"]["PASS"]["exit_code"] = False
+        p_verdict = self.root / "ci/bad-bool-verdict.json"
+        p_verdict.write_text(json.dumps(bad_verdict), encoding="utf-8")
+        _expect_schema_error(
+            "verdicts.PASS.exit_code must be 0",
+            lambda: hlg.validate_lanes_config(p_verdict, self.root),
+        )
+
+        # pins_env_source traversal outside repo root rejected even if target exists.
+        outside_env = self.root.parent / "outside_pins.env"
+        outside_env.write_text("RA8_SW4_1=ON\n", encoding="utf-8")
+        try:
+            bad_pins = json.loads(json.dumps(base))
+            bad_pins["boards"]["ek-ra8d2"]["sw4_profiles"]["c6"]["pins_env_source"] = (
+                "../outside_pins.env"
+            )
+            p_pins = self.root / "ci/bad-pins-escape.json"
+            p_pins.write_text(json.dumps(bad_pins), encoding="utf-8")
+            _expect_schema_error(
+                "escapes repo root",
+                lambda: hlg.validate_lanes_config(p_pins, self.root, check_pins_env=True),
+            )
+        finally:
+            outside_env.unlink(missing_ok=True)
+
+        # CRLF pins.env parses cleanly.
+        crlf_env = self.root / "crlf_pins.env"
+        crlf_env.write_text("RA8_SW4_1=ON\r\nRA8_SW4_2=OFF\r\n", encoding="utf-8")
+        parsed = hil_lane_schema.parse_pins_env_sw4(crlf_env)
+        _expect_eq(parsed, {"1": "ON", "2": "OFF"})
 
 
 if __name__ == "__main__":

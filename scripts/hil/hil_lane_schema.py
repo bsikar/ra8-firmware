@@ -101,10 +101,12 @@ def _validate_verdicts(raw_verdicts: object) -> None:
     }
     for name, expected_code in expected_codes.items():
         entry = raw_verdicts.get(name)
-        if not isinstance(entry, dict) or entry.get("exit_code") != expected_code:
+        exit_code = entry.get("exit_code") if isinstance(entry, dict) else None
+        if isinstance(exit_code, bool) or exit_code != expected_code:
             fail_schema(f"verdicts.{name}.exit_code must be {expected_code}")
     skip_entry = raw_verdicts["SKIP"]
-    if not isinstance(skip_entry, dict) or skip_entry.get("probe_exit_code") != EXIT_SKIP_PROBE:
+    probe_code = skip_entry.get("probe_exit_code") if isinstance(skip_entry, dict) else None
+    if isinstance(probe_code, bool) or probe_code != EXIT_SKIP_PROBE:
         fail_schema(f"verdicts.SKIP.probe_exit_code must be {EXIT_SKIP_PROBE}")
 
 
@@ -141,7 +143,19 @@ def _validate_sw4_profile(
         fail_schema(f"boards.{board}.sw4_profiles.{profile_name}.pins_env_source invalid")
     if not check_pins_env:
         return
-    pins_sw4 = parse_pins_env_sw4(repo_root / pins_src)
+    pins_path = repo_root / pins_src
+    if pins_path.is_symlink():
+        fail_schema(f"boards.{board}.sw4_profiles.{profile_name}.pins_env_source is a symlink")
+    root_resolved = repo_root.resolve()
+    try:
+        pins_resolved = pins_path.resolve(strict=True)
+        pins_resolved.relative_to(root_resolved)
+    except (OSError, ValueError):
+        fail_schema(
+            f"boards.{board}.sw4_profiles.{profile_name}.pins_env_source escapes repo root: "
+            f"{pins_src}"
+        )
+    pins_sw4 = parse_pins_env_sw4(pins_resolved)
     for key, expected_val in pins_sw4.items():
         if switches.get(key) != expected_val:
             fail_schema(
@@ -210,8 +224,9 @@ def validate_lanes_config(
 ) -> dict[str, object]:
     """Load and strictly validate ci/hil-lanes.json."""
     data = load_lanes_config(config_path)
-    if data.get("schema_version") != 1:
-        fail_schema(f"unsupported lanes schema_version: {data.get('schema_version')!r}")
+    schema_version = data.get("schema_version")
+    if isinstance(schema_version, bool) or schema_version != 1:
+        fail_schema(f"unsupported lanes schema_version: {schema_version!r}")
     _validate_verdicts(data.get("verdicts"))
     boards = data.get("boards")
     if not isinstance(boards, dict) or not boards:
@@ -372,6 +387,12 @@ def discover_lane_apps(
         for dirpath, dirnames, filenames in os.walk(root_dir):
             dirnames[:] = sorted(d for d in dirnames if d != "build" and not d.startswith("."))
             if "hil.conf" in filenames:
+                conf_path = Path(dirpath) / "hil.conf"
+                try:
+                    conf_resolved = conf_path.resolve(strict=True)
+                    conf_resolved.relative_to(root_resolved)
+                except (OSError, ValueError):
+                    fail_schema(f"hil.conf symlink escapes repo root: {conf_path}")
                 case_id = Path(dirpath).resolve().relative_to(root_resolved).as_posix()
                 found.add(case_id)
     return sorted(found)
