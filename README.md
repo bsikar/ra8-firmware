@@ -10,11 +10,11 @@
 ![RA8P1 (emulated)](https://img.shields.io/badge/RA8P1-emulated-lightgrey)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE.txt)
 
-Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), first-party RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [ra8-emulator](https://github.com/bsikar/ra8-emulator).
+Pure-Zig bare-metal firmware for Renesas RA microcontrollers: a register-level HAL written directly from the Hardware User's Manuals (no Renesas FSP code), first-party RTOS, USB, TCP/IP, BLE, TLS 1.3, storage, graphics, and Ethos-U55 NPU stacks built with **Zig 0.17.0 + LLD**, and unmodified-ELF emulation via [bsikar/ra8-emulator](https://github.com/bsikar/ra8-emulator).
 
 ## Shape of the system
 
-<img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable fw_rtos .fwapp modules above a resident base image, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the three apps/ source categories" width="100%">
+<img src="docs/diagrams/system_map.svg" alt="RA8 system map: the RA8D2 package with its Cortex-M85 split into Secure and Non-Secure worlds, loadable fw_rtos .fwapp modules above a resident base image, a Cortex-M33 with its own image, a mailbox between the cores, one SPI protobuf RPC to the ESP32-C6, and the domain-grouped libs/, flattened examples/, and tools/ source layout" width="100%">
 
 The pure-Zig repository is organized around domain-grouped reusable libraries under [`libs/`](libs/README.md) (`core/`, `os/`, `drivers/`, `boards/`, `hal/`, `codecs/`, `net/`, `security/`), flattened board applications and RTOS modules under [`examples/`](examples/README.md) (`ek_ra8d2/`, `fpb_ra8e1/`, `fpb_ra4t1/`, `ra8p1_foundation/`, `rtos_modules/`), host utilities under [`tools/`](tools/README.md), `tests/` (host unit and fuzz suites, never cross-compiled), `zig_build/`, `scripts/`, `coprocessor/` (ESP32-C6 companion firmware), and [`docs/`](docs/README.md). E-reader/book/EPUB packages live in [`bsikar/ra8-ereader`](https://github.com/bsikar/ra8-ereader).
 
@@ -31,7 +31,7 @@ Run `just` for the grouped target reference. Building requires **Zig 0.17.0** (`
 
 ## Hardware
 
-Board profiles for the four targets live under `libs/ra8_board_*` (detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md)), with all three physical boards exercised across EIL and live HIL. Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
+Board profiles for the four targets live under `libs/boards/ra8_board_*` (detailed specs in [`docs/HARDWARE_BRINGUP.md`](docs/HARDWARE_BRINGUP.md) and [`docs/reference/ra8p1_vs_ra8d2.md`](docs/reference/ra8p1_vs_ra8d2.md)), with all three physical boards exercised across EIL and live HIL. Flashing and debugging physical hardware use SEGGER J-Link (or OpenOCD for RAM-resident debug); configure probe settings in `.env` (`.env.example`) and run `just apps::hardware` to list hardware recipes.
 
 ## RA8 Ecosystem
 
