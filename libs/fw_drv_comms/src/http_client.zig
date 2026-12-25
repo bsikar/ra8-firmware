@@ -281,7 +281,7 @@ pub const HttpClient = struct {
         self.head = parsed;
         self.body_bytes_read = 0;
         self.chunk_trailers_seen = 0;
-        self.requests_on_conn += 1;
+        self.requests_on_conn +|= 1;
 
         const has_no_body = (req.method == .head or parsed.status_code == 204 or parsed.status_code == 304);
         if (has_no_body) {
@@ -337,31 +337,48 @@ pub const HttpClient = struct {
             if (!head.isRedirect()) return head;
             if (hops >= max_redirects) return HttpError.TooManyRedirects;
 
-            // Drain any tiny redirect body before issuing next request.
+            // Drain any tiny redirect body before issuing next request (bounded against DoS).
             var drain_buf: [128]u8 = undefined;
+            var drained: usize = 0;
+            const max_redirect_drain: usize = 64 * 1024;
             while (!self.body_done) {
                 const n = try self.readBody(&drain_buf);
                 if (n == 0) break;
+                drained += n;
+                if (drained > max_redirect_drain) return HttpError.HeadersTooLarge;
             }
 
             const loc = head.location();
             if (loc.len == 0) return HttpError.MalformedHeader;
             if (std.mem.startsWith(u8, loc, "http://") or std.mem.startsWith(u8, loc, "https://")) {
+                const is_plain_http = std.mem.startsWith(u8, loc, "http://");
                 const scheme_end = (std.mem.indexOf(u8, loc, "://") orelse return HttpError.MalformedHeader) + 3;
                 const rest = loc[scheme_end..];
-                const slash = std.mem.indexOfScalar(u8, rest, '/') orelse rest.len;
-                const new_host = rest[0..slash];
-                const new_path = if (slash < rest.len) rest[slash..] else "/";
-                if (new_host.len == 0 or new_host.len > host_buf.len or new_path.len > path_buf.len) {
+                const auth_end = std.mem.indexOfAny(u8, rest, "/?#") orelse rest.len;
+                const new_host = rest[0..auth_end];
+                if (new_host.len == 0 or std.mem.indexOfScalar(u8, new_host, '@') != null) {
+                    return HttpError.MalformedHeader;
+                }
+                const tail = rest[auth_end..];
+                const frag = std.mem.indexOfScalar(u8, tail, '#') orelse tail.len;
+                const clean_tail = tail[0..frag];
+                const need_slash = clean_tail.len == 0 or clean_tail[0] != '/';
+                const new_path_len = clean_tail.len + @as(usize, if (need_slash) 1 else 0);
+                if (new_host.len > host_buf.len or new_path_len > path_buf.len) {
                     return HttpError.BufferTooSmall;
                 }
-                if (!std.mem.eql(u8, new_host, req.host)) {
-                    req.authorization = null; // Never leak credentials across hosts!
+                if (is_plain_http or !std.ascii.eqlIgnoreCase(new_host, req.host)) {
+                    req.authorization = null; // Never leak credentials across hosts or plain HTTP!
                 }
                 @memcpy(host_buf[0..new_host.len], new_host);
-                @memcpy(path_buf[0..new_path.len], new_path);
+                if (need_slash) {
+                    path_buf[0] = '/';
+                    @memcpy(path_buf[1..][0..clean_tail.len], clean_tail);
+                } else {
+                    @memcpy(path_buf[0..clean_tail.len], clean_tail);
+                }
                 req.host = host_buf[0..new_host.len];
-                req.path = path_buf[0..new_path.len];
+                req.path = path_buf[0..new_path_len];
             } else if (loc[0] == '/') {
                 if (loc.len > path_buf.len) return HttpError.BufferTooSmall;
                 @memcpy(path_buf[0..loc.len], loc);
@@ -588,6 +605,10 @@ pub fn parseResponseHead(raw: []const u8) HttpError!ResponseHead {
         return HttpError.MalformedStatusLine;
     }
     if (status_line.len < 12) return HttpError.MalformedStatusLine;
+    if (status_line.len > 12 and status_line[12] != ' ') return HttpError.MalformedStatusLine;
+    for (status_line[9..12]) |ch| {
+        if (ch < '0' or ch > '9') return HttpError.MalformedStatusLine;
+    }
     head.status_code = std.fmt.parseInt(u16, status_line[9..12], 10) catch
         return HttpError.MalformedStatusLine;
 

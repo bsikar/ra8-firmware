@@ -347,3 +347,67 @@ test "Sample App #4: Hex Viewer loads sandboxed file, formats rows, scrolls, and
     try std.testing.expectEqual(@as(usize, 9), hv.cursor);
     try std.testing.expect(g_sim.draw_rect_count > 5);
 }
+
+test "HexViewer handles minInt(i32) deltas, zero visible_rows, and huge formatRow index safely" {
+    var hv: sdk.apps.hex_viewer.HexViewer = .{};
+    try std.testing.expectEqual(@as(?sdk.apps.hex_viewer.CursorValues, null), hv.inspectCursor());
+    hv.scrollBy(std.math.minInt(i32));
+    hv.moveCursor(std.math.minInt(i32));
+
+    hv.loadSlice("ABCDEF");
+    hv.visible_rows = 0;
+    hv.moveCursor(std.math.maxInt(i32));
+    try std.testing.expectEqual(@as(usize, 5), hv.cursor);
+    const tail = hv.inspectCursor().?;
+    try std.testing.expectEqual(@as(u8, 'F'), tail.u8_val);
+    try std.testing.expectEqual(@as(?u16, null), tail.u16_le);
+    try std.testing.expectEqual(@as(?u32, null), tail.u32_le);
+
+    hv.scrollBy(std.math.minInt(i32));
+    hv.moveCursor(std.math.minInt(i32));
+    try std.testing.expectEqual(@as(usize, 0), hv.cursor);
+
+    var row_buf: [48]u8 = undefined;
+    try std.testing.expectEqualStrings("", hv.formatRow(std.math.maxInt(usize), &row_buf));
+}
+
+test "Calculator handles divide-by-zero, minInt(i64) negation/division, and clear recovery" {
+    var calc: sdk.apps.calculator.Calculator = .{};
+    calc.accumulator = std.math.minInt(i64);
+    calc.pressKey(.neg);
+    try std.testing.expect(calc.err_flag);
+    calc.pressKey(.c);
+    try std.testing.expect(!calc.err_flag);
+    try std.testing.expectEqual(@as(i64, 0), calc.displayValue());
+
+    calc.accumulator = std.math.minInt(i64);
+    calc.pending_op = .div;
+    calc.entry = -1;
+    calc.entering = true;
+    calc.pressKey(.eq);
+    try std.testing.expect(calc.err_flag);
+    calc.pressKey(.c);
+
+    // Divide by zero -> err_flag.
+    calc.pressKey(.d9);
+    calc.pressKey(.div);
+    calc.pressKey(.d0);
+    calc.pressKey(.eq);
+    try std.testing.expect(calc.err_flag);
+}
+
+test "Pomodoro handles u32 tick wraparound and zero cycles_before_long safely" {
+    var p = sdk.apps.pomodoro.Pomodoro.init(.{
+        .work_ms = 100,
+        .short_break_ms = 50,
+        .long_break_ms = 150,
+        .cycles_before_long = 0,
+    });
+    p.toggleStartPause(std.math.maxInt(u32) - 40);
+    // Wrap across 0xFFFF_FFFF -> 60 ms elapsed -> 40 ms remaining.
+    try std.testing.expect(!p.updateTime(19));
+    try std.testing.expectEqual(@as(u32, 40), p.remaining_ms);
+    // Finish work phase -> must enter short_break without dividing by zero.
+    try std.testing.expect(p.updateTime(60));
+    try std.testing.expectEqual(sdk.apps.pomodoro.Phase.short_break, p.phase);
+}

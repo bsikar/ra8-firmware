@@ -235,3 +235,15 @@ test "Fat32Volume rejects invalid boot sector, traversal paths, and opening dire
     disk.sectors[0][510] = 0x00;
     try testing.expectError(comms.Fat32Error.InvalidBootSector, comms.Fat32Volume.mount(disk.io(), .{ .enforce_min_fat32_clusters = false }));
 }
+
+test "Fat32Bpb clusterToLba rejects u32 cluster and LBA arithmetic overflows cleanly" {
+    const huge = comms.Fat32Bpb{
+        .sectors_per_cluster = 64,
+        .data_start_lba = std.math.maxInt(u32) - 10,
+        .total_clusters = std.math.maxInt(u32),
+    };
+    try testing.expectError(comms.Fat32Error.BadCluster, huge.clusterToLba(0));
+    try testing.expectError(comms.Fat32Error.BadCluster, huge.clusterToLba(1));
+    try testing.expectError(comms.Fat32Error.BadCluster, huge.clusterToLba(3));
+    try testing.expectError(comms.Fat32Error.BadCluster, huge.clusterToLba(0x1000_0002));
+}

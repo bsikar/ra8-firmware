@@ -113,9 +113,13 @@ pub fn Canvas(comptime Host: type) type {
             if (r.w == 0 or r.h == 0 or thickness == 0) return;
             const t = @min(thickness, @min(r.w, r.h));
             try self.fillRect(.{ .x = r.x, .y = r.y, .w = r.w, .h = t }, argb);
-            try self.fillRect(.{ .x = r.x, .y = r.y + r.h - t, .w = r.w, .h = t }, argb);
+            if (std.math.add(u16, r.y, r.h - t)) |by| {
+                try self.fillRect(.{ .x = r.x, .y = by, .w = r.w, .h = t }, argb);
+            } else |_| {}
             try self.fillRect(.{ .x = r.x, .y = r.y, .w = t, .h = r.h }, argb);
-            try self.fillRect(.{ .x = r.x + r.w - t, .y = r.y, .w = t, .h = r.h }, argb);
+            if (std.math.add(u16, r.x, r.w - t)) |rx| {
+                try self.fillRect(.{ .x = rx, .y = r.y, .w = t, .h = r.h }, argb);
+            } else |_| {}
         }
 
         pub fn drawChar(self: Self, x: u16, y: u16, ch: u8, scale: u16, argb: u32) sys.Error!void {
@@ -127,8 +131,10 @@ pub fn Canvas(comptime Host: type) type {
                 while (col < 3) : (col += 1) {
                     const shift: u4 = @intCast(14 - (row * 3 + col));
                     if (((bits >> shift) & 1) != 0) {
-                        const px = std.math.add(u16, x, col * scale) catch continue;
-                        const py = std.math.add(u16, y, row * scale) catch continue;
+                        const dx = std.math.mul(u16, col, scale) catch continue;
+                        const dy = std.math.mul(u16, row, scale) catch continue;
+                        const px = std.math.add(u16, x, dx) catch continue;
+                        const py = std.math.add(u16, y, dy) catch continue;
                         try self.fillRect(.{ .x = px, .y = py, .w = scale, .h = scale }, argb);
                     }
                 }
@@ -137,7 +143,7 @@ pub fn Canvas(comptime Host: type) type {
 
         pub fn drawText(self: Self, x: u16, y: u16, text: []const u8, scale: u16, argb: u32) sys.Error!void {
             if (scale == 0) return;
-            const advance = 4 * scale;
+            const advance = std.math.mul(u16, 4, scale) catch return;
             var cx = x;
             for (text) |ch| {
                 if (cx >= self.width) break;
@@ -156,10 +162,12 @@ pub fn Canvas(comptime Host: type) type {
         ) sys.Error!void {
             try self.fillRect(r, bg);
             try self.drawBorder(r, 1, Color.border);
-            const text_w: u16 = @intCast(@min(@as(usize, r.w), label.len * 4 * scale));
-            const text_h: u16 = 5 * scale;
-            const tx = r.x + (r.w -| text_w) / 2;
-            const ty = r.y + (r.h -| text_h) / 2;
+            const scaled_len = std.math.mul(usize, label.len, 4) catch r.w;
+            const total_w = std.math.mul(usize, scaled_len, scale) catch r.w;
+            const text_w: u16 = @intCast(@min(@as(usize, r.w), total_w));
+            const text_h: u16 = @intCast(@min(@as(u32, 5) * scale, r.h));
+            const tx = r.x +| (r.w -| text_w) / 2;
+            const ty = r.y +| (r.h -| text_h) / 2;
             try self.drawText(tx, ty, label, scale, fg);
         }
 
@@ -176,7 +184,7 @@ pub fn Canvas(comptime Host: type) type {
             const inner_w: u32 = r.w - 2;
             const clamped = @min(numerator, denominator);
             const fw: u16 = @intCast((@as(u64, inner_w) * clamped) / denominator);
-            if (fw > 0) {
+            if (fw > 0 and r.x < std.math.maxInt(u16) and r.y < std.math.maxInt(u16)) {
                 try self.fillRect(.{ .x = r.x + 1, .y = r.y + 1, .w = fw, .h = r.h - 2 }, fill);
             }
             try self.drawBorder(r, 1, Color.border);

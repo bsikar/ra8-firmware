@@ -177,3 +177,20 @@ test "LanDropServer calls sink.abort cleanly when upload stream truncates early"
     try testing.expectError(comms.LanServerError.TruncatedUpload, srv.handleConnection(conn.transport(), sink.sink()));
     try testing.expect(sink.aborted and !sink.finished);
 }
+
+test "LanDropServer rejects non-strict Content-Length digits and trailing request-line tokens" {
+    var srv = try comms.LanDropServer.init(.{ .pin = "246810".*, .max_upload_bytes = 1024 });
+    var conn = MockConn{};
+    var sink = MemSink{};
+
+    conn.setRx("GET /status HTTP/1.1 EXTRA\r\nHost: local\r\n\r\n");
+    try testing.expectError(comms.LanServerError.MalformedRequest, srv.handleConnection(conn.transport(), sink.sink()));
+
+    conn = MockConn{};
+    conn.setRx("POST /upload?name=a.epub HTTP/1.1\r\nX-Pin: 246810\r\nContent-Length: +4\r\n\r\nabcd");
+    try testing.expectError(comms.LanServerError.MalformedRequest, srv.handleConnection(conn.transport(), sink.sink()));
+
+    conn = MockConn{};
+    conn.setRx("POST /upload?name=a.epub HTTP/1.1\r\nX-Pin: 246810\r\nContent-Length: 1_0\r\n\r\n0123456789");
+    try testing.expectError(comms.LanServerError.MalformedRequest, srv.handleConnection(conn.transport(), sink.sink()));
+}

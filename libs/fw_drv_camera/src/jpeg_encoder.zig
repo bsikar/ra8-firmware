@@ -152,7 +152,9 @@ pub fn encodeGrayscale(
 ) Error!usize {
     if (width == 0 or height == 0) return error.InvalidDimensions;
     if (quality == 0 or quality > 100) return error.InvalidQuality;
-    if (stride < width or luma.len < (@as(usize, height) - 1) * stride + width) return error.SourceTooSmall;
+    const rows_bytes = std.math.mul(usize, @as(usize, height) - 1, stride) catch return error.SourceTooSmall;
+    const needed = std.math.add(usize, rows_bytes, width) catch return error.SourceTooSmall;
+    if (stride < width or luma.len < needed) return error.SourceTooSmall;
 
     const qt_y = scaleQTable(std_luma_qtable, quality);
     var w = BitWriter{ .buf = out };
@@ -199,8 +201,11 @@ pub fn encodeRgbYCbCr420(
 ) Error!usize {
     if (width == 0 or height == 0) return error.InvalidDimensions;
     if (quality == 0 or quality > 100) return error.InvalidQuality;
-    if (rgb_stride < @as(usize, width) * 3) return error.SourceTooSmall;
-    if (rgb.len < (@as(usize, height) - 1) * rgb_stride + @as(usize, width) * 3) return error.SourceTooSmall;
+    const row_min = @as(usize, width) * 3;
+    if (rgb_stride < row_min) return error.SourceTooSmall;
+    const rows_bytes = std.math.mul(usize, @as(usize, height) - 1, rgb_stride) catch return error.SourceTooSmall;
+    const needed = std.math.add(usize, rows_bytes, row_min) catch return error.SourceTooSmall;
+    if (rgb.len < needed) return error.SourceTooSmall;
 
     const qt_y = scaleQTable(std_luma_qtable, quality);
     const qt_c = scaleQTable(std_chroma_qtable, quality);
@@ -660,4 +665,14 @@ test "jpeg_encoder emits valid YCbCr 4:2:0 color JFIF with all 4 Huffman & 2 qua
 
     // Bounded slice guard.
     try std.testing.expectError(error.BufferTooSmall, encodeRgbYCbCr420(&rgb, w, h, w * 3, 80, out[0..100]));
+}
+
+test "jpeg_encoder rejects extreme strides, zero dimensions, and invalid quality cleanly" {
+    var src: [64]u8 = @splat(128);
+    var out: [512]u8 = undefined;
+    try std.testing.expectError(error.InvalidDimensions, encodeGrayscale(&src, 0, 8, 8, 80, &out));
+    try std.testing.expectError(error.InvalidQuality, encodeGrayscale(&src, 8, 8, 8, 0, &out));
+    try std.testing.expectError(error.InvalidQuality, encodeGrayscale(&src, 8, 8, 8, 101, &out));
+    try std.testing.expectError(error.SourceTooSmall, encodeGrayscale(&src, 8, 8, std.math.maxInt(usize), 80, &out));
+    try std.testing.expectError(error.SourceTooSmall, encodeRgbYCbCr420(&src, 8, 8, std.math.maxInt(usize), 80, &out));
 }
