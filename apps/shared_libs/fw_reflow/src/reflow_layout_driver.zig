@@ -93,7 +93,10 @@ fn init_layout_faces(engine: *const ReflowEngine, default_font: *const FontInfo,
             continue;
         };
         const off = fw_ttf_get_font_offset(blob, 0);
-        if (off >= 0 and fw_ttf_init_font(font_ptr(&s_layout_faces[count]), blob, @intCast(reg.len), off) != 0) {
+        const len_i32 = std.math.cast(i32, reg.len);
+        const sfnt_ok = off >= 0 and reg.len >= k_reflow_min_font_bytes and len_i32 != null and
+            ra8_stbtt_sfnt_dir_in_bounds(blob, reg.len, @intCast(off));
+        if (sfnt_ok and fw_ttf_init_font(font_ptr(&s_layout_faces[count]), blob, len_i32 orelse 0, off) != 0) {
             out_faces[count] = .{ .font = &s_layout_faces[count], .data = blob[0..reg.len] };
         } else {
             s_layout_faces[count] = default_font.*;
@@ -200,40 +203,38 @@ fn internal_layout_tokens(engine: *ReflowEngine, font: *const StbttFontinfo) i32
 // Public API (declared in reflow) -- C linkage preserved.
 
 pub fn reflow_run_layout(engine: ?*ReflowEngine) callconv(.c) i32 {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
 
     // Wipe glyph, page, image, link and anchor state but keep the token stream.
-    engine.?.glyph_count = 0;
-    engine.?.page_count = 0;
-    engine.?.image_box_count = 0;
-    engine.?.link_rect_count = 0;
-    engine.?.anchor_count = 0;
+    eng.glyph_count = 0;
+    eng.page_count = 0;
+    eng.image_box_count = 0;
+    eng.link_rect_count = 0;
+    eng.anchor_count = 0;
 
     var font = std.mem.zeroes(FontInfo);
-    var err = lz.priv_reflow_layout_init_font(engine.?, font_ptr(&font));
+    var err = lz.priv_reflow_layout_init_font(eng, font_ptr(&font));
     if (err != k_ra8_ok) {
         return err;
     }
-    err = internal_layout_tokens(engine.?, font_ptr(&font));
+    err = internal_layout_tokens(eng, font_ptr(&font));
     if (err != k_ra8_ok) {
         return err;
     }
     // Guarantee at least one page on non-empty input.
-    if (lz.priv_reflow_internal_final_page_needed(engine.?.page_count, engine.?.token_count)) {
-        if (engine.?.page_count >= k_reflow_max_pages) {
+    if (lz.priv_reflow_internal_final_page_needed(eng.page_count, eng.token_count)) {
+        if (eng.page_count >= k_reflow_max_pages) {
             return k_ra8_err_no_mem;
         }
-        engine.?.pages[0].glyph_first = 0;
-        engine.?.pages[0].glyph_count = engine.?.glyph_count;
-        engine.?.page_count = k_priv_min_chapter_pages;
+        eng.pages[0].glyph_first = 0;
+        eng.pages[0].glyph_count = eng.glyph_count;
+        eng.page_count = k_priv_min_chapter_pages;
     }
     // Build tappable link rectangles from the link-tagged glyphs.
-    lz.priv_reflow_layout_build_link_rects(engine.?, font_ptr(&font));
+    lz.priv_reflow_layout_build_link_rects(eng, font_ptr(&font));
     return k_ra8_ok;
 }
 
@@ -247,9 +248,8 @@ pub fn reflow_init(
     link_color: u32,
     out_engine: ?*ReflowEngine,
 ) callconv(.c) i32 {
-    if ((font_data == null) or (out_engine == null)) {
-        return k_ra8_err_null_ptr;
-    }
+    const fdata = font_data orelse return k_ra8_err_null_ptr;
+    const eng = out_engine orelse return k_ra8_err_null_ptr;
     if ((viewport_w == 0) or (viewport_h == 0)) {
         return k_ra8_err_invalid_arg;
     }
@@ -260,34 +260,32 @@ pub fn reflow_init(
         return k_ra8_err_invalid_size;
     }
 
-    lz.priv_reflow_layout_byte_zero(@ptrCast(out_engine.?), @sizeOf(ReflowEngine));
+    lz.priv_reflow_layout_byte_zero(@ptrCast(eng), @sizeOf(ReflowEngine));
 
-    out_engine.?.viewport_w = viewport_w;
-    out_engine.?.viewport_h = viewport_h;
-    out_engine.?.font_data = font_data;
-    out_engine.?.font_len = font_len;
-    out_engine.?.font_px = font_px;
-    out_engine.?.body_color = body_color;
-    out_engine.?.link_color = link_color;
-    out_engine.?.in_use = 1;
+    eng.viewport_w = viewport_w;
+    eng.viewport_h = viewport_h;
+    eng.font_data = fdata;
+    eng.font_len = font_len;
+    eng.font_px = font_px;
+    eng.body_color = body_color;
+    eng.link_color = link_color;
+    eng.in_use = 1;
     return k_ra8_ok;
 }
 
 pub fn reflow_close(engine: ?*ReflowEngine) callconv(.c) i32 {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
-    engine.?.in_use = 0;
-    engine.?.page_count = 0;
-    engine.?.glyph_count = 0;
-    engine.?.token_count = 0;
-    engine.?.text_pool_used = 0;
-    engine.?.image_box_count = 0;
-    engine.?.xhtml_buf = null;
-    engine.?.xhtml_len = 0;
+    eng.in_use = 0;
+    eng.page_count = 0;
+    eng.glyph_count = 0;
+    eng.token_count = 0;
+    eng.text_pool_used = 0;
+    eng.image_box_count = 0;
+    eng.xhtml_buf = null;
+    eng.xhtml_len = 0;
     return k_ra8_ok;
 }
 
@@ -297,27 +295,23 @@ pub fn reflow_set_image_loader(
     ctx: ?*anyopaque,
     arena: ?*anyopaque,
 ) callconv(.c) i32 {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
-    engine.?.img_loader = loader;
-    engine.?.img_loader_ctx = ctx;
-    engine.?.img_arena = arena;
+    eng.img_loader = loader;
+    eng.img_loader_ctx = ctx;
+    eng.img_arena = arena;
     return k_ra8_ok;
 }
 
 pub fn reflow_set_css_loader(engine: ?*ReflowEngine, loader: ?ReflowLoaderFn, ctx: ?*anyopaque) callconv(.c) i32 {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
-    engine.?.css_loader = loader;
-    engine.?.css_loader_ctx = ctx;
+    eng.css_loader = loader;
+    eng.css_loader_ctx = ctx;
     return k_ra8_ok;
 }
 
@@ -327,105 +321,102 @@ pub fn reflow_layout_chapter(
     xhtml_len: usize,
     out_total_pages: ?*u32,
 ) callconv(.c) i32 {
-    if ((engine == null) or (xhtml_buf == null) or (out_total_pages == null)) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const xbuf = xhtml_buf orelse return k_ra8_err_null_ptr;
+    const out_pages = out_total_pages orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
     if (xhtml_len == 0) {
         return k_ra8_err_invalid_size;
     }
 
-    out_total_pages.?.* = 0;
+    out_pages.* = 0;
 
-    var err = abi.reflow_parse_xhtml(engine, xhtml_buf, xhtml_len);
+    var err = abi.reflow_parse_xhtml(eng, xbuf, xhtml_len);
     if (err != k_ra8_ok) {
         return err;
     }
-    err = reflow_run_layout(engine);
+    err = reflow_run_layout(eng);
     if (err != k_ra8_ok) {
         return err;
     }
 
     // Cache the pointer so set_font_size() can re-flow without the
     // caller resupplying the buffer.
-    engine.?.xhtml_buf = xhtml_buf;
-    engine.?.xhtml_len = xhtml_len;
-    out_total_pages.?.* = engine.?.page_count;
+    eng.xhtml_buf = xbuf;
+    eng.xhtml_len = xhtml_len;
+    out_pages.* = eng.page_count;
     return k_ra8_ok;
 }
 
 pub fn reflow_get_page_count(engine: ?*const ReflowEngine, out_count: ?*u32) callconv(.c) i32 {
-    if ((engine == null) or (out_count == null)) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const out = out_count orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
-    out_count.?.* = engine.?.page_count;
+    out.* = eng.page_count;
     return k_ra8_ok;
 }
 
 pub fn reflow_set_font_size(engine: ?*ReflowEngine, new_font_px: u16) callconv(.c) i32 {
-    if (engine == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
     if ((new_font_px < k_reflow_min_font_px) or (new_font_px > k_reflow_max_font_px)) {
         return k_ra8_err_invalid_arg;
     }
-    if (lz.priv_reflow_internal_xhtml_invalid(engine.?.xhtml_buf, engine.?.xhtml_len)) {
+    if (lz.priv_reflow_internal_xhtml_invalid(eng.xhtml_buf, eng.xhtml_len)) {
         return k_ra8_err_invalid_state;
     }
-    engine.?.font_px = new_font_px;
+    eng.font_px = new_font_px;
 
     // Re-flow against the cached buffer.
     var pages: u32 = 0;
-    return reflow_layout_chapter(engine, engine.?.xhtml_buf, engine.?.xhtml_len, &pages);
+    return reflow_layout_chapter(eng, eng.xhtml_buf, eng.xhtml_len, &pages);
 }
 
 /// Implementation of `reflow_bind_font()` -- validate then swap.
 pub fn reflow_bind_font(engine: ?*ReflowEngine, font_data: ?[*]const u8, font_len: usize) callconv(.c) i32 {
-    if ((engine == null) or (font_data == null)) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const fdata = font_data orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
     if (font_len < k_reflow_min_font_bytes) {
         return k_ra8_err_invalid_size;
     }
+    const font_len_i32 = std.math.cast(i32, font_len) orelse return k_ra8_err_invalid_size;
 
     // Validate the blob BEFORE swapping; on failure the current face is kept
     // (graceful degradation). The probe fontinfo is a stack temporary -- the
     // layout / render paths re-init their own per-call fontinfo from font_data.
-    const offset = fw_ttf_get_font_offset(font_data.?, 0);
+    const offset = fw_ttf_get_font_offset(fdata, 0);
     // Bound-check the sfnt table directory before fw_ttf_init_font walks it: the
     // @font-face bytes are attacker-controlled and stb_truetype reads the
     // directory with no length check. A non-sfnt blob (offset < 0) is
     // left to the existing decision below.
     if (offset >= 0) {
-        if (!ra8_stbtt_sfnt_dir_in_bounds(font_data.?, font_len, @intCast(offset))) {
+        if (!ra8_stbtt_sfnt_dir_in_bounds(fdata, font_len, @intCast(offset))) {
             return k_ra8_err_not_supported;
         }
     }
     var probe = std.mem.zeroes(FontInfo);
-    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), font_data.?, @intCast(font_len), offset) == 0)) {
+    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), fdata, font_len_i32, offset) == 0)) {
         return k_ra8_err_not_supported;
     }
 
-    engine.?.font_data = font_data;
-    engine.?.font_len = font_len;
+    eng.font_data = fdata;
+    eng.font_len = font_len;
 
     // If a chapter is already laid out, re-flow it against the new face so the
     // change is immediate (mirrors reflow_set_font_size); otherwise the next
     // layout picks it up.
-    if (!lz.priv_reflow_internal_xhtml_invalid(engine.?.xhtml_buf, engine.?.xhtml_len)) {
+    if (!lz.priv_reflow_internal_xhtml_invalid(eng.xhtml_buf, eng.xhtml_len)) {
         var pages: u32 = 0;
-        return reflow_layout_chapter(engine, engine.?.xhtml_buf, engine.?.xhtml_len, &pages);
+        return reflow_layout_chapter(eng, eng.xhtml_buf, eng.xhtml_len, &pages);
     }
     return k_ra8_ok;
 }
@@ -437,40 +428,40 @@ pub fn reflow_register_face(
     blob: ?[*]const u8,
     len: usize,
 ) callconv(.c) i32 {
-    if ((engine == null) or (blob == null)) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const fblob = blob orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
     if (len < k_reflow_min_font_bytes) {
         return k_ra8_err_invalid_size;
     }
-    if (engine.?.face_count >= k_reflow_max_faces) {
+    const len_i32 = std.math.cast(i32, len) orelse return k_ra8_err_invalid_size;
+    if (eng.face_count >= k_reflow_max_faces) {
         return k_ra8_err_no_mem;
     }
     // Validate the blob before recording it; a bad face is rejected so layout falls
     // back to the default face (graceful degradation). The probe is a stack
     // temporary -- the render pass re-inits its own per-face fontinfo.
-    const offset = fw_ttf_get_font_offset(blob.?, 0);
+    const offset = fw_ttf_get_font_offset(fblob, 0);
     // Bound-check the sfnt table directory before fw_ttf_init_font walks it: the
     // @font-face bytes are attacker-controlled and stb_truetype reads the
     // directory with no length check. A non-sfnt blob (offset < 0) is
     // left to the existing decision below.
     if (offset >= 0) {
-        if (!ra8_stbtt_sfnt_dir_in_bounds(blob.?, len, @intCast(offset))) {
+        if (!ra8_stbtt_sfnt_dir_in_bounds(fblob, len, @intCast(offset))) {
             return k_ra8_err_not_supported;
         }
     }
     var probe = std.mem.zeroes(FontInfo);
-    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), blob.?, @intCast(len), offset) == 0)) {
+    if ((offset < 0) or (fw_ttf_init_font(font_ptr(&probe), fblob, len_i32, offset) == 0)) {
         return k_ra8_err_not_supported;
     }
-    const face = &engine.?.faces[engine.?.face_count];
-    face.blob = blob;
+    const face = &eng.faces[eng.face_count];
+    face.blob = fblob;
     face.len = len;
     face.css_face_idx = css_face_idx;
-    engine.?.face_count += 1;
+    eng.face_count += 1;
     return k_ra8_ok;
 }
 

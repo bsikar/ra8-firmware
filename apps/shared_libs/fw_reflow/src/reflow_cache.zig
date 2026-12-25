@@ -140,12 +140,10 @@ fn internal_get_u16(buf: [*]const u8, off: *usize) u16 {
 /// Used for the font hash, the content hash and the body checksum.
 fn internal_fnv1a(data: ?[*]const u8, len: usize) u32 {
     var hash: u32 = k_priv_fnv_offset;
-    if (data == null) {
-        return hash;
-    }
+    const ptr = data orelse return hash;
     var i: usize = 0;
     while (i < len) : (i += 1) {
-        hash ^= data.?[i];
+        hash ^= ptr[i];
         hash *%= k_priv_fnv_prime;
     }
     return hash;
@@ -255,9 +253,9 @@ fn internal_get_header(buf: [*]const u8, key: *CacheKey) void {
 /// Total serialised size for the given record counts:
 /// header + glyph_count * glyph_bytes + page_count * page_bytes.
 fn internal_blob_size(glyph_count: u32, page_count: u32) usize {
-    return k_reflow_cache_header_bytes +
-        (@as(usize, glyph_count) * k_reflow_cache_glyph_bytes) +
-        (@as(usize, page_count) * k_reflow_cache_page_bytes);
+    return k_reflow_cache_header_bytes +|
+        (@as(usize, glyph_count) *| k_reflow_cache_glyph_bytes) +|
+        (@as(usize, page_count) *| k_reflow_cache_page_bytes);
 }
 
 /// True when the blob's key matches the engine + supplied content. One
@@ -362,13 +360,12 @@ pub fn reflow_cache_size(
     engine: ?*const ReflowEngine,
     out_bytes: ?*usize,
 ) callconv(.c) c_int {
-    if (engine == null or out_bytes == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (engine.?.in_use == 0) {
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const out = out_bytes orelse return k_ra8_err_null_ptr;
+    if (eng.in_use == 0) {
         return k_ra8_err_not_initialized;
     }
-    out_bytes.?.* = internal_blob_size(engine.?.glyph_count, engine.?.page_count);
+    out.* = internal_blob_size(eng.glyph_count, eng.page_count);
     return k_ra8_ok;
 }
 
@@ -380,37 +377,40 @@ pub fn reflow_cache_serialize(
     out_cap: usize,
     out_len: ?*usize,
 ) callconv(.c) c_int {
-    if (engine == null or out_buf == null or out_len == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const verr = internal_cache_precheck(engine.?, content, content_len);
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const dst = out_buf orelse return k_ra8_err_null_ptr;
+    const out = out_len orelse return k_ra8_err_null_ptr;
+    const verr = internal_cache_precheck(eng, content, content_len);
     if (verr != k_ra8_ok) {
         return verr;
     }
-    const need = internal_blob_size(engine.?.glyph_count, engine.?.page_count);
+    if (eng.glyph_count > k_reflow_max_glyphs or eng.page_count > k_reflow_max_pages) {
+        return k_ra8_err_invalid_size;
+    }
+    const need = internal_blob_size(eng.glyph_count, eng.page_count);
     if (out_cap < need) {
         return k_ra8_err_invalid_size;
     }
 
-    internal_put_header(out_buf.?, engine.?, content_len, internal_fnv1a(content, content_len));
+    internal_put_header(dst, eng, content_len, internal_fnv1a(content, content_len));
 
     var off: usize = k_reflow_cache_header_bytes;
     var i: u32 = 0;
-    while (i < engine.?.glyph_count) : (i += 1) {
-        internal_put_glyph(out_buf.?, &off, &engine.?.glyphs[i]);
+    while (i < eng.glyph_count) : (i += 1) {
+        internal_put_glyph(dst, &off, &eng.glyphs[i]);
     }
     i = 0;
-    while (i < engine.?.page_count) : (i += 1) {
-        internal_put_page(out_buf.?, &off, &engine.?.pages[i]);
+    while (i < eng.page_count) : (i += 1) {
+        internal_put_page(dst, &off, &eng.pages[i]);
     }
 
     const checksum = internal_fnv1a(
-        out_buf.? + k_reflow_cache_header_bytes,
+        dst + k_reflow_cache_header_bytes,
         need - k_reflow_cache_header_bytes,
     );
     var ck_off: usize = k_priv_checksum_off;
-    internal_put_u32(out_buf.?, &ck_off, checksum);
-    out_len.?.* = need;
+    internal_put_u32(dst, &ck_off, checksum);
+    out.* = need;
     return k_ra8_ok;
 }
 
@@ -421,26 +421,25 @@ pub fn reflow_cache_load(
     buf: ?[*]const u8,
     len: usize,
 ) callconv(.c) c_int {
-    if (engine == null or buf == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const verr = internal_cache_precheck(engine.?, content, content_len);
+    const eng = engine orelse return k_ra8_err_null_ptr;
+    const src = buf orelse return k_ra8_err_null_ptr;
+    const verr = internal_cache_precheck(eng, content, content_len);
     if (verr != k_ra8_ok) {
         return verr;
     }
 
     var key: CacheKey = .{};
     var need: usize = 0;
-    const perr = internal_parse_header(buf.?, len, &key, &need);
+    const perr = internal_parse_header(src, len, &key, &need);
     if (perr != k_ra8_ok) {
         return perr;
     }
-    if (!internal_key_matches(engine.?, &key, content, content_len)) {
+    if (!internal_key_matches(eng, &key, content, content_len)) {
         return k_ra8_err_invalid_state;
     }
 
     const checksum = internal_fnv1a(
-        buf.? + k_reflow_cache_header_bytes,
+        src + k_reflow_cache_header_bytes,
         need - k_reflow_cache_header_bytes,
     );
     if (checksum != key.body_checksum) {
@@ -450,16 +449,16 @@ pub fn reflow_cache_load(
     var off: usize = k_reflow_cache_header_bytes;
     var i: u32 = 0;
     while (i < key.glyph_count) : (i += 1) {
-        internal_get_glyph(buf.?, &off, &engine.?.glyphs[i]);
+        internal_get_glyph(src, &off, &eng.glyphs[i]);
     }
     i = 0;
     while (i < key.page_count) : (i += 1) {
-        internal_get_page(buf.?, &off, &engine.?.pages[i]);
+        internal_get_page(src, &off, &eng.pages[i]);
     }
-    engine.?.glyph_count = key.glyph_count;
-    engine.?.page_count = key.page_count;
-    engine.?.xhtml_buf = content;
-    engine.?.xhtml_len = content_len;
+    eng.glyph_count = key.glyph_count;
+    eng.page_count = key.page_count;
+    eng.xhtml_buf = content;
+    eng.xhtml_len = content_len;
     return k_ra8_ok;
 }
 
@@ -520,7 +519,8 @@ test "cache serialize/load round-trip restores glyphs and pages byte-exactly" {
     try testing.expectEqual(eng.pages[0], restored.pages[0]);
     try testing.expectEqual(eng.pages[1], restored.pages[1]);
     try testing.expectEqual(content.len, restored.xhtml_len);
-    try testing.expectEqual(@as(usize, @intFromPtr(content.ptr)), @as(usize, @intFromPtr(restored.xhtml_buf.?)));
+    const xbuf = restored.xhtml_buf orelse return error.TestUnexpectedResult;
+    try testing.expectEqual(@as(usize, @intFromPtr(content.ptr)), @as(usize, @intFromPtr(xbuf)));
 }
 
 test "cache blob header is byte-exact on the wire" {
@@ -590,4 +590,25 @@ test "cache size reports the header for an empty layout" {
     try testing.expectEqual(cache.k_ra8_ok, cache.reflow_cache_size(eng, &bytes));
     try testing.expectEqual(cache.k_reflow_cache_header_bytes, bytes);
     try testing.expectEqual(cache.k_ra8_err_null_ptr, cache.reflow_cache_size(null, &bytes));
+}
+
+test "cache serialize rejects out-of-range engine counts" {
+    const a = testing.allocator;
+    const eng = try makeTestEngine(a, &.{}, &.{});
+    defer a.destroy(eng);
+    var blob: [128]u8 = undefined;
+    var out_len: usize = 0;
+    eng.glyph_count = k_reflow_max_glyphs + 1;
+    try testing.expectEqual(cache.k_ra8_err_invalid_size, cache.reflow_cache_serialize(eng, null, 0, &blob, blob.len, &out_len));
+    eng.glyph_count = 0;
+    eng.page_count = k_reflow_max_pages + 1;
+    try testing.expectEqual(cache.k_ra8_err_invalid_size, cache.reflow_cache_serialize(eng, null, 0, &blob, blob.len, &out_len));
+}
+
+test {
+    _ = @import("reflow_link.zig");
+    _ = @import("ra8_img_imgdec.zig");
+    _ = @import("reflow_opentype.zig");
+    _ = @import("reflow_hyphen.zig");
+    _ = @import("reflow_v2_zig.zig");
 }

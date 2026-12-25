@@ -34,7 +34,7 @@ pub const Tables = struct {
 };
 
 fn readU16(buf: []const u8, off: usize) ?u16 {
-    if (off + 2 > buf.len) return null;
+    if (buf.len < 2 or off > buf.len - 2) return null;
     return (@as(u16, buf[off]) << 8) | @as(u16, buf[off + 1]);
 }
 
@@ -44,7 +44,7 @@ fn readI16(buf: []const u8, off: usize) ?i16 {
 }
 
 fn readU32(buf: []const u8, off: usize) ?u32 {
-    if (off + 4 > buf.len) return null;
+    if (buf.len < 4 or off > buf.len - 4) return null;
     return (@as(u32, buf[off]) << 24) |
         (@as(u32, buf[off + 1]) << 16) |
         (@as(u32, buf[off + 2]) << 8) |
@@ -64,12 +64,15 @@ pub fn loadTables(data: []const u8, font_start: usize) Tables {
         .gpos = &.{},
         .gdef = &.{},
     };
+    if (font_start > data.len or data.len - font_start < 12) return out;
     const ntables = readU16(data, font_start + 4) orelse return out;
     const max_tables: usize = @min(@as(usize, ntables), 64);
+    const tail_len = data.len - font_start;
     var i: usize = 0;
     while (i < max_tables) : (i += 1) {
-        const rec = font_start + 12 + i * 16;
-        if (rec + 16 > data.len) break;
+        const rec_rel = 12 + i * 16;
+        if (rec_rel > tail_len or tail_len - rec_rel < 16) break;
+        const rec = font_start + rec_rel;
         const off: usize = readU32(data, rec + 8) orelse continue;
         const len: usize = readU32(data, rec + 12) orelse continue;
         if (off > data.len or len > data.len - off) continue;
@@ -113,7 +116,7 @@ pub fn coverageIndex(cov: []const u8, gid: u16) ?u16 {
                 lo = mid + 1;
             } else {
                 const start_idx = readU16(cov, base + 4) orelse return null;
-                return start_idx + (gid - start_g);
+                return std.math.add(u16, start_idx, gid - start_g) catch return null;
             }
         }
     }
@@ -157,7 +160,7 @@ fn matchScriptOffset(script_list: []const u8, wanted: Tag) ?usize {
     var i: usize = 0;
     while (i < cnt) : (i += 1) {
         const rec = 2 + i * 6;
-        if (rec + 6 > script_list.len) break;
+        if (script_list.len < 6 or rec > script_list.len - 6) break;
         const tag = script_list[rec .. rec + 4];
         const off = readU16(script_list, rec + 4) orelse continue;
         if (std.mem.eql(u8, tag, &wanted)) return off;
@@ -206,7 +209,7 @@ pub fn collectFeatureLookups(
             readU16(lang_sys, 6 + (fi_pos - (if (req_idx != 0xFFFF) @as(usize, 1) else @as(usize, 0))) * 2) orelse continue;
         if (f_idx >= fl_cnt) continue;
         const rec = 2 + @as(usize, f_idx) * 6;
-        if (rec + 6 > feat_list.len) break;
+        if (feat_list.len < 6 or rec > feat_list.len - 6) break;
         if (!std.mem.eql(u8, feat_list[rec .. rec + 4], &feat_tag)) continue;
         const f_off = readU16(feat_list, rec + 4) orelse continue;
         const feat_tbl = subSlice(feat_list, f_off) orelse continue;
@@ -322,7 +325,7 @@ pub fn gsubApplyLigature(
     if (gids.len < 2) return null;
     const meta = getLookup(gsub, lookup_idx) orelse return null;
     const ignore_marks = (meta.flags & k_flag_ignore_marks) != 0;
-    if (ignore_marks and (is_mark[0] or gdefGlyphClass(gdef, gids[0]) == 3)) return null;
+    if (ignore_marks and ((is_mark.len > 0 and is_mark[0]) or gdefGlyphClass(gdef, gids[0]) == 3)) return null;
 
     var s: usize = 0;
     while (s < meta.sub_count) : (s += 1) {
@@ -350,7 +353,7 @@ pub fn gsubApplyLigature(
             var ok = true;
             while (ci < comp_cnt) : (ci += 1) {
                 while (pos < gids.len and ignore_marks and
-                    (is_mark[pos] or gdefGlyphClass(gdef, gids[pos]) == 3)) : (pos += 1)
+                    ((pos < is_mark.len and is_mark[pos]) or gdefGlyphClass(gdef, gids[pos]) == 3)) : (pos += 1)
                 {}
                 if (pos >= gids.len) {
                     ok = false;
@@ -422,7 +425,10 @@ pub fn gposMarkAttachment(
 
             const b_cnt = readU16(b_arr, 0) orelse continue;
             if (b_idx >= b_cnt) continue;
-            const b_rec = 2 + (@as(usize, b_idx) * @as(usize, cls_cnt) + @as(usize, m_cls)) * 2;
+            const b_slot = std.math.mul(usize, @as(usize, b_idx), @as(usize, cls_cnt)) catch continue;
+            const b_entry = std.math.add(usize, b_slot, @as(usize, m_cls)) catch continue;
+            const b_off = std.math.mul(usize, b_entry, 2) catch continue;
+            const b_rec = std.math.add(usize, 2, b_off) catch continue;
             const b_anc_off = readU16(b_arr, b_rec) orelse continue;
             const b_anc = readAnchor(b_arr, b_anc_off) orelse continue;
 
@@ -433,4 +439,32 @@ pub fn gposMarkAttachment(
         }
     }
     return null;
+}
+
+test "reflow_opentype guards offset overflow, coverage u16 overflow and short is_mark" {
+    const testing = std.testing;
+    const tiny = [_]u8{ 0, 1, 0, 0, 0, 1 };
+    // Huge font_start must not overflow font_start + 4 / + 12.
+    const t = loadTables(&tiny, std.math.maxInt(usize) - 1);
+    try testing.expectEqual(@as(usize, 0), t.gsub.len);
+    try testing.expectEqual(@as(usize, 0), t.gpos.len);
+    try testing.expectEqual(@as(usize, 0), t.gdef.len);
+
+    // readU16 / readU32 near maxInt(usize) return null without wrapping.
+    try testing.expect(readU16(&tiny, std.math.maxInt(usize)) == null);
+    try testing.expect(readU32(&tiny, std.math.maxInt(usize) - 2) == null);
+
+    // Format 2 coverage table whose start_idx + (gid - start_g) overflows u16 returns null.
+    const bad_cov = [_]u8{
+        0x00, 0x02, // fmt = 2
+        0x00, 0x01, // rangeCount = 1
+        0x00, 0x10, // startGlyphID = 16
+        0x00, 0x20, // endGlyphID = 32
+        0xFF, 0xFF, // startCoverageIndex = 65535
+    };
+    try testing.expectEqual(@as(?u16, 0xFFFF), coverageIndex(&bad_cov, 0x10));
+    try testing.expect(coverageIndex(&bad_cov, 0x11) == null);
+
+    // Empty is_mark slice must not panic even if gsub lookup is missing/empty.
+    try testing.expect(gsubApplyLigature(&.{}, &.{}, 0, &.{ 10, 11 }, &.{}) == null);
 }
