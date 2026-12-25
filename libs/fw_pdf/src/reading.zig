@@ -77,12 +77,17 @@ pub const PageLayoutScanner = struct {
 
     /// Scans one grayscale band strip and updates ink bounds and column profile.
     pub fn scanBand(self: *PageLayoutScanner, canvas: BandCanvas) void {
-        if (self.width == 0 or self.bins == 0) return;
+        const bins = @min(self.bins, @as(u32, @intCast(self.col_ink.len)));
+        if (self.width == 0 or bins == 0 or canvas.width == 0) return;
         const rows = @min(canvas.band_height, canvas.page_height -| canvas.band_y);
+        const scan_w = @min(canvas.width, self.width);
         for (0..rows) |ly| {
-            const gy: u32 = canvas.band_y + @as(u32, @intCast(ly));
-            const row = canvas.pixels[ly * canvas.width .. (ly + 1) * canvas.width];
-            for (0..@min(canvas.width, self.width)) |x| {
+            const row_start = std.math.mul(usize, ly, canvas.width) catch break;
+            const row_end = std.math.add(usize, row_start, canvas.width) catch break;
+            if (row_end > canvas.pixels.len) break;
+            const gy: u32 = canvas.band_y +| @as(u32, @intCast(ly));
+            const row = canvas.pixels[row_start..row_end];
+            for (0..scan_w) |x| {
                 if (row[x] < self.white_threshold) {
                     const ux: u32 = @intCast(x);
                     if (!self.has_ink) {
@@ -97,9 +102,9 @@ pub const PageLayoutScanner = struct {
                         if (gy < self.min_y) self.min_y = gy;
                         if (gy > self.max_y) self.max_y = gy;
                     }
-                    const bin = (@as(usize, ux) * self.bins) / self.width;
-                    self.col_ink[bin] += 1;
-                    self.total_ink += 1;
+                    const bin: usize = @intCast((@as(u64, ux) * @as(u64, bins)) / @as(u64, self.width));
+                    self.col_ink[bin] +|= 1;
+                    self.total_ink +|= 1;
                 }
             }
         }
@@ -131,12 +136,13 @@ pub const PageLayoutScanner = struct {
             },
             .right_col = .{},
         };
-        if (!crop.has_ink or self.bins < 16 or self.total_ink < 32) return layout;
+        const bins = @min(self.bins, @as(u32, @intCast(self.col_ink.len)));
+        if (!crop.has_ink or bins < 16 or self.total_ink < 32) return layout;
 
         const w64: u64 = @max(@as(u64, 1), self.width);
-        const lo_bin: u32 = @intCast((@as(u64, crop.x0) * self.bins) / w64);
-        const hi_bin: u32 = @intCast(@min(@as(u64, self.bins), (@as(u64, crop.x1) * self.bins + w64 - 1) / w64));
-        if (hi_bin <= lo_bin + 10) return layout;
+        const lo_bin: u32 = @intCast(@min(@as(u64, bins), (@as(u64, crop.x0) * bins) / w64));
+        const hi_bin: u32 = @intCast(@min(@as(u64, bins), (@as(u64, crop.x1) * bins + w64 - 1) / w64));
+        if (hi_bin <= lo_bin or hi_bin - lo_bin <= 10) return layout;
 
         const span = hi_bin - lo_bin;
         const search_lo = lo_bin + (span * 35) / 100;
@@ -172,16 +178,16 @@ pub const PageLayoutScanner = struct {
         var right_ink: u64 = 0;
         for (lo_bin..best_start) |i| left_ink += self.col_ink[i];
         for (best_start + best_len..hi_bin) |i| right_ink += self.col_ink[i];
-        if (left_ink * 10 < self.total_ink or right_ink * 10 < self.total_ink) return layout;
+        if (left_ink *| 10 < self.total_ink or right_ink *| 10 < self.total_ink) return layout;
 
         const gutter_bin = best_start + best_len / 2;
-        const gutter_px: u32 = @intCast((@as(u64, gutter_bin) * @as(u64, self.width)) / @as(u64, self.bins));
+        const gutter_px: u32 = @intCast((@as(u64, gutter_bin) * @as(u64, self.width)) / @as(u64, bins));
         layout.is_two_column = true;
         layout.gutter_x = gutter_px;
         layout.left_col = .{
             .x0 = @floatFromInt(crop.x0),
             .y0 = @floatFromInt(crop.y0),
-            .x1 = @floatFromInt(@min(crop.x1, gutter_px + padding_px)),
+            .x1 = @floatFromInt(@min(crop.x1, gutter_px +| padding_px)),
             .y1 = @floatFromInt(crop.y1),
         };
         layout.right_col = .{
@@ -286,18 +292,20 @@ const ReflowCollector = struct {
             if (cp == ' ') adv += st.word_space * hscale;
         }
 
-        if (utf8.len > 0 and self.span_len < self.spans.len and self.pool_len + utf8.len <= self.text_pool.len) {
+        if (utf8.len > 0 and self.span_len < self.spans.len and utf8.len <= self.text_pool.len - self.pool_len) {
             const combined = tm.multiply(st.ctm);
             const start_pt = combined.transformPoint(.{ .x = 0, .y = st.rise });
             const end_pt = combined.transformPoint(.{ .x = adv, .y = st.rise });
             const off: u16 = @intCast(self.pool_len);
             @memcpy(self.text_pool[self.pool_len .. self.pool_len + utf8.len], utf8);
             self.pool_len += utf8.len;
+            const raw_fs = @abs(st.font_size * @sqrt(@abs(combined.determinant())));
+            const safe_fs = if (std.math.isFinite(raw_fs)) @max(1.0, raw_fs) else 1.0;
             self.spans[self.span_len] = .{
                 .x = start_pt.x,
                 .y = start_pt.y,
                 .end_x = end_pt.x,
-                .font_size = @max(1.0, @abs(st.font_size * @sqrt(@abs(combined.determinant())))),
+                .font_size = safe_fs,
                 .off = off,
                 .len = @intCast(utf8.len),
             };
@@ -357,7 +365,7 @@ pub fn extractReflowText(
             if (dy > line_tol) {
                 const para_gap = @max(prev.font_size, sp.font_size) * 1.55;
                 if (dy > para_gap) {
-                    if (w + 2 <= out_utf8.len) {
+                    if (out_utf8.len - w >= 2) {
                         out_utf8[w] = '\n';
                         out_utf8[w + 1] = '\n';
                         w += 2;
@@ -371,7 +379,7 @@ pub fn extractReflowText(
             } else {
                 const gap_x = sp.x - prev.end_x;
                 const need_space = gap_x > sp.font_size * 0.18 and
-                    (w == 0 or out_utf8[w - 1] != ' ') and text[0] != ' ';
+                    (w == 0 or out_utf8[w - 1] != ' ') and text.len > 0 and text[0] != ' ';
                 if (need_space and w < out_utf8.len) {
                     out_utf8[w] = ' ';
                     w += 1;
@@ -391,4 +399,23 @@ fn spanBefore(a: TextSpan, b: TextSpan) bool {
         return a.x < b.x;
     }
     return a.y > b.y;
+}
+
+test "PageLayoutScanner guards truncated band buffers and saturates large padding" {
+    var scanner = PageLayoutScanner.init(64, 64, 240);
+    var short_pixels: [64]u8 = @splat(0);
+    // Claims 4 rows of 64 bytes (256B), but only 64B provided: must stop safely after row 0.
+    scanner.scanBand(.{
+        .pixels = &short_pixels,
+        .width = 64,
+        .band_height = 4,
+        .band_y = 0,
+        .page_height = 64,
+    });
+    try std.testing.expect(scanner.has_ink);
+    try std.testing.expectEqual(@as(u32, 0), scanner.max_y);
+    const crop = scanner.computeCrop(std.math.maxInt(u32));
+    try std.testing.expectEqual(@as(u32, 64), crop.x1);
+    const norm = (CropResult{ .has_ink = true, .x0 = 1, .y0 = 1, .x1 = 2, .y1 = 2 }).toNormalizedRect(0, 0);
+    try std.testing.expectEqual(@as(f32, 1.0), norm.x1);
 }

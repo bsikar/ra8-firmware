@@ -89,12 +89,13 @@ pub fn scanSector(
             continue;
         }
         var lnunits: u32 = 0;
-        const lunits = lf.priv_lfn_units_for(s, ent, &lnunits);
-        if (lunits != null and utf.priv_utf16_ieq(needle, nneedle, lunits.?, lnunits) != 0) {
-            out_lba.* = cur_lba;
-            out_entry_off.* = e * @as(u32, @intCast(dirent_len));
-            @memcpy(out_entry[0..dirent_len], ent[0..dirent_len]);
-            return .found;
+        if (lf.priv_lfn_units_for(s, ent, &lnunits)) |lunits| {
+            if (utf.priv_utf16_ieq(needle, nneedle, lunits, lnunits) != 0) {
+                out_lba.* = cur_lba;
+                out_entry_off.* = e *| @as(u32, @intCast(dirent_len));
+                @memcpy(out_entry[0..dirent_len], ent[0..dirent_len]);
+                return .found;
+            }
         }
         lf.priv_lfn_reset(s); // 8.3 entry consumed -> next chain starts fresh
     }
@@ -202,15 +203,16 @@ pub fn priv_dir_find(m: *const c.ra8_fs_mount_t, loc: *const c.dir_loc_t, name83
     while (eod == 0) {
         var err = fs_prim.priv_read_sector(m, w.cur_lba, buf);
         if (err != ok) return err;
+        const eps = fs_prim.priv_dir_eps(m);
         var e: u32 = 0;
-        while (e < fs_prim.priv_dir_eps(m)) : (e += 1) {
-            const ent = buf + e * ebytes;
+        while (e < eps) : (e += 1) {
+            const ent = buf + @as(usize, e) * dirent_len;
             if (ent[name_off] == marker_eod) return err_not_found;
             if (ent[name_off] == marker_deleted) continue;
             if (ent[attr_off] == attr_lfn) continue;
             if (fs_fat_core.priv_byte_equal(ent, name83, name_len) != 0) {
                 out_lba.* = w.cur_lba;
-                out_entry_off.* = e * ebytes;
+                out_entry_off.* = e *| ebytes;
                 fs_prim.priv_byte_copy(out_entry, ent, ebytes);
                 return ok;
             }

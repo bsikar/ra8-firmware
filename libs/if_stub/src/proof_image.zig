@@ -93,11 +93,19 @@ fn run() void {
     // BusOps / Blockdev / Stream seams: bind stub vtables and dispatch through fw_if.
     const i2c_ops = i2c_ops_stub.ops();
     var i2c_rx: [2]u8 = undefined;
-    if (i2c_ops.read.?(i2c_ops.ctx, 0x3C, &i2c_rx, i2c_rx.len) != 0) fail(18);
+    if (i2c_ops.read) |read_fn| {
+        if (read_fn(i2c_ops.ctx, 0x3C, &i2c_rx, i2c_rx.len) != 0) fail(18);
+    } else {
+        fail(18);
+    }
 
     const spi_ops = spi_ops_stub.ops();
     var spi_rx: u8 = 0;
-    if (spi_ops.xfer8.?(spi_ops.ctx, 0x5A, &spi_rx) != 0) fail(19);
+    if (spi_ops.xfer8) |xfer8_fn| {
+        if (xfer8_fn(spi_ops.ctx, 0x5A, &spi_rx) != 0) fail(19);
+    } else {
+        fail(19);
+    }
     if (spi_rx != (0x5A ^ 0xFF)) fail(20);
 
     const bd_dev = blockdev_stub.device();

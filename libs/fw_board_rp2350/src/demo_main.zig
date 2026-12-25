@@ -74,10 +74,12 @@ fn boardMain() noreturn {
     _ = g_i2c_ctrl.bind(&i2c_h);
     _ = fw_if_api.i2c.configure(&i2c_h, 0, .{ .speed = fw_if_api.i2c.Speed.fast });
 
-    var flash = board.if_flash.FlashDevice.initXipPartition(0, 64 * 1024, true) catch unreachable;
-    const bd = flash.asBlockdev();
-    var caps: fw_if.blockdev.Caps = .{};
-    _ = fw_if.blockdev.getCaps(&bd, &caps);
+    if (board.if_flash.FlashDevice.initXipPartition(0, 64 * 1024, true)) |flash_init| {
+        var flash = flash_init;
+        const bd = flash.asBlockdev();
+        var caps: fw_if.blockdev.Caps = .{};
+        _ = fw_if.blockdev.getCaps(&bd, &caps);
+    } else |_| {}
 
     _ = g_sched.addTask(
         &g_task_a_stack,

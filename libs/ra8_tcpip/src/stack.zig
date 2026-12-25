@@ -139,8 +139,8 @@ pub const Stack = struct {
         switch (dst.ip) {
             .v4 => |ip4| try self.sendUdpRaw(self.config.ip, ip4, src_port, dst.port, payload, now_ms),
             .v6 => |ip6| {
-                const src6 = if (!ip6.isLinkLocal() and self.slaac.global_addr != null)
-                    self.slaac.global_addr.?
+                const src6 = if (!ip6.isLinkLocal())
+                    self.slaac.global_addr orelse self.slaac.link_local
                 else
                     self.slaac.link_local;
                 const ulen = try ipv6.encodeUdpV6(&self.scratch_l4, src6, ip6, src_port, dst.port, payload);
@@ -197,7 +197,7 @@ pub const Stack = struct {
             defer self.pool.free(handle) catch {};
             const frame = self.pool.slice(handle) catch continue;
             link.sendFrame(frame) catch continue;
-            self.stats.tx_frames += 1;
+            self.stats.tx_frames +|= 1;
         }
     }
 
@@ -208,7 +208,7 @@ pub const Stack = struct {
         const frame = self.pool.slice(handle) catch return null;
         if (out_buf.len < frame.len) return null;
         @memcpy(out_buf[0..frame.len], frame);
-        self.stats.tx_frames += 1;
+        self.stats.tx_frames +|= 1;
         return frame.len;
     }
 
@@ -275,9 +275,9 @@ pub const Stack = struct {
 
     /// Inject a raw Ethernet frame into the stack (RX path; fuzz-safe).
     pub fn injectFrame(self: *Stack, frame: []const u8, now_ms: u64) void {
-        self.stats.rx_frames += 1;
+        self.stats.rx_frames +|= 1;
         const eth = eth_arp.parseEth(frame) catch {
-            self.stats.rx_dropped_malformed += 1;
+            self.stats.rx_dropped_malformed +|= 1;
             return;
         };
 
@@ -624,6 +624,7 @@ pub const Stack = struct {
         errdefer self.pool.free(handle) catch {};
 
         const frame_buf = try self.pool.bufferMut(handle);
+        if (frame_buf.len < types.ethernet_header_len) return error.BufferTooSmall;
         const ip6_len = try ipv6.encode(frame_buf[types.ethernet_header_len..], .{
             .next_header = next_header,
             .hop_limit = if (next_header == ipv6.next_icmpv6) 255 else ipv6.default_hop_limit,
@@ -693,6 +694,7 @@ pub const Stack = struct {
             errdefer self.pool.free(handle) catch {};
 
             const frame_buf = try self.pool.bufferMut(handle);
+            if (frame_buf.len < types.ethernet_header_len) return error.BufferTooSmall;
             const ip_len = try ipv4.encode(
                 frame_buf[types.ethernet_header_len..],
                 src_ip,

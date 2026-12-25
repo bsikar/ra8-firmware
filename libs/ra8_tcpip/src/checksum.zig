@@ -26,7 +26,7 @@ pub const Checksum = struct {
     /// zero-padded on the right per RFC 1071 Section 4.1.
     pub fn update(self: *Checksum, data: []const u8) void {
         var i: usize = 0;
-        while (i + 1 < data.len) : (i += 2) {
+        while (data.len - i >= 2) : (i += 2) {
             const word = (@as(u32, data[i]) << 8) | @as(u32, data[i + 1]);
             self.sum += word;
             if ((self.sum & 0x8000_0000) != 0) {
@@ -76,7 +76,7 @@ pub fn pseudoHeaderChecksum(
     acc.update(&src.octets);
     acc.update(&dst.octets);
     acc.updateU16Be(@as(u16, protocol));
-    acc.updateU16Be(@intCast(payload.len));
+    acc.updateU16Be(@truncate(payload.len));
     acc.update(payload);
     return acc.finalize();
 }
@@ -92,7 +92,7 @@ pub fn pseudoHeaderChecksumV6(
     var acc: Checksum = .{};
     acc.update(&src);
     acc.update(&dst);
-    acc.updateU32Be(@intCast(payload.len));
+    acc.updateU32Be(@truncate(payload.len));
     acc.updateU32Be(@as(u32, next_header));
     acc.update(payload);
     return acc.finalize();
@@ -108,4 +108,21 @@ pub fn udpChecksum(src: types.Ipv4Addr, dst: types.Ipv4Addr, udp_segment: []cons
 pub fn udpChecksumV6(src: [16]u8, dst: [16]u8, udp_segment: []const u8) u16 {
     const csum = pseudoHeaderChecksumV6(src, dst, 17, udp_segment);
     return if (csum == 0) 0xffff else csum;
+}
+
+test "checksum handles empty, odd-length, RFC 1071 vector, and oversized pseudo-header safely" {
+    try std.testing.expectEqual(@as(u16, 0xFFFF), internetChecksum(&.{}));
+    const rfc_vec = [_]u8{ 0x00, 0x01, 0xf2, 0x03, 0xf4, 0xf5, 0xf6, 0xf7 };
+    const csum = internetChecksum(&rfc_vec);
+    var with_sum: [10]u8 = undefined;
+    @memcpy(with_sum[0..8], &rfc_vec);
+    std.mem.writeInt(u16, with_sum[8..10], csum, .big);
+    try std.testing.expect(verifyChecksum(&with_sum));
+
+    // Odd trailing byte.
+    try std.testing.expectEqual(@as(u16, ~@as(u16, 0x1200)), internetChecksum(&[_]u8{0x12}));
+
+    // Payload exceeding 65535 bytes must not panic in pseudoHeaderChecksum.
+    const big: [65536]u8 = @splat(0);
+    _ = pseudoHeaderChecksum(types.Ipv4Addr.unspecified, types.Ipv4Addr.unspecified, 17, &big);
 }

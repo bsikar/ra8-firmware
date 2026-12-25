@@ -69,7 +69,7 @@ pub fn inset(outer: Rect, pad: i32) Rect {
 /// been reached. The bound arm is a Power-of-10 Rule 2 defensive cycle guard;
 /// no public-API sequence builds a cyclic chain.
 pub fn iterLive(link: i32, guard: u16, count: u16) bool {
-    return link != none and guard < count;
+    return link >= 0 and link < @as(i32, count) and guard < count;
 }
 
 /// Direct-child summary used to distribute flex space.
@@ -79,22 +79,17 @@ const Tally = struct {
     flex: u32,
 };
 
-fn nodesOf(tree: *Tree) [*]Node {
-    return tree.nodes.?;
-}
-
 /// Sum child count, fixed main-axis extent, and flex weight of a container.
-fn tally(tree: *Tree, parent: u16) Tally {
-    const nodes = nodesOf(tree);
+fn tally(nodes: [*]Node, count: u16, parent: u16) Tally {
     var result = Tally{ .count = 0, .fixed = 0, .flex = 0 };
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, tree.count)) : (guard += 1) {
+    while (iterLive(c, guard, count)) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         if (child.fixed > 0) {
             result.fixed +%= @as(i32, child.fixed);
         } else {
-            result.flex +%= @as(u32, child.flex);
+            result.flex +|= @as(u32, child.flex);
         }
         result.count += 1;
         c = child.next;
@@ -103,11 +98,10 @@ fn tally(tree: *Tree, parent: u16) Tally {
 }
 
 /// Lay out a stack container's children along one axis.
-fn layoutStack(tree: *Tree, parent: u16, horizontal: bool) void {
-    const nodes = nodesOf(tree);
+fn layoutStack(nodes: [*]Node, count: u16, parent: u16, horizontal: bool) void {
     const cont = inset(nodes[parent].rect, @as(i32, nodes[parent].pad));
     const gap: i32 = @as(i32, nodes[parent].gap);
-    const summary = tally(tree, parent);
+    const summary = tally(nodes, count, parent);
 
     const main_extent: i32 = if (horizontal) cont.w else cont.h;
     const gaps: i32 = if (summary.count > 0)
@@ -120,13 +114,15 @@ fn layoutStack(tree: *Tree, parent: u16, horizontal: bool) void {
     var cursor: i32 = if (horizontal) cont.x else cont.y;
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, tree.count)) : (guard += 1) {
+    while (iterLive(c, guard, count)) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         var main_sz: i32 = 0;
         if (child.fixed > 0) {
             main_sz = @as(i32, child.fixed);
         } else if (summary.flex > 0) {
-            main_sz = @divTrunc(flex_space *% @as(i32, child.flex), @as(i32, @intCast(summary.flex)));
+            const num: i64 = @as(i64, flex_space) * @as(i64, child.flex);
+            const scaled: i64 = @divTrunc(num, @as(i64, summary.flex));
+            main_sz = std.math.cast(i32, scaled) orelse std.math.maxInt(i32);
         }
         if (horizontal) {
             child.rect = .{ .x = cursor, .y = cont.y, .w = main_sz, .h = cont.h };
@@ -139,12 +135,11 @@ fn layoutStack(tree: *Tree, parent: u16, horizontal: bool) void {
 }
 
 /// Lay out a grid container's children row-major across `grid_cols`.
-fn layoutGrid(tree: *Tree, parent: u16) void {
-    const nodes = nodesOf(tree);
+fn layoutGrid(nodes: [*]Node, count: u16, parent: u16) void {
     const cont = inset(nodes[parent].rect, @as(i32, nodes[parent].pad));
     const gap: i32 = @as(i32, nodes[parent].gap);
     const cols: i32 = if (nodes[parent].grid_cols >= 1) @as(i32, nodes[parent].grid_cols) else 1;
-    const summary = tally(tree, parent);
+    const summary = tally(nodes, count, parent);
 
     const rows: i32 = @divTrunc(@as(i32, @intCast(summary.count)) +% cols -% 1, cols);
     const row_count: i32 = if (rows > 0) rows else 1;
@@ -156,7 +151,7 @@ fn layoutGrid(tree: *Tree, parent: u16) void {
     var idx: i32 = 0;
     var c: i32 = nodes[parent].first_child;
     var guard: u16 = 0;
-    while (iterLive(c, guard, tree.count)) : (guard += 1) {
+    while (iterLive(c, guard, count)) : (guard += 1) {
         const child = &nodes[@intCast(c)];
         const col = @rem(idx, cols);
         const row = @divTrunc(idx, cols);
@@ -181,14 +176,13 @@ pub fn treeInit(tree: *Tree, storage: [*]Node, cap: u16) bool {
 /// Append `node` and link it as a child of `parent`, returning its index or
 /// `none` when the tree is full or `parent` is not an earlier valid index.
 pub fn add(tree: *Tree, parent: i16, node: Node) i16 {
-    if (tree.nodes == null) return @intCast(none);
+    const nodes = tree.nodes orelse return @intCast(none);
     if (tree.count >= tree.cap) return @intCast(none);
-    if (parent != none and (parent < 0 or parent >= @as(i16, @bitCast(tree.count)))) {
+    const idx = std.math.cast(i16, tree.count) orelse return @intCast(none);
+    if (parent != none and (parent < 0 or @as(u16, @intCast(parent)) >= tree.count)) {
         return @intCast(none);
     }
 
-    const nodes = nodesOf(tree);
-    const idx: i16 = @bitCast(tree.count);
     nodes[tree.count] = node;
     nodes[tree.count].first_child = none;
     nodes[tree.count].next = none;
@@ -198,7 +192,7 @@ pub fn add(tree: *Tree, parent: i16, node: Node) i16 {
         const par = &nodes[@intCast(parent)];
         if (par.first_child == none) {
             par.first_child = @as(i32, idx);
-        } else {
+        } else if (par.first_child >= 0 and par.first_child < @as(i32, tree.count)) {
             var sib: i32 = par.first_child;
             var guard: u16 = 0;
             while (iterLive(nodes[@intCast(sib)].next, guard, tree.count)) : (guard += 1) {
@@ -212,17 +206,16 @@ pub fn add(tree: *Tree, parent: i16, node: Node) i16 {
 
 /// Lay out the whole tree from `root`, filling every reachable `rect`.
 pub fn layout(tree: *Tree, root: i16, frame: Rect) bool {
-    if (tree.nodes == null) return false;
-    if (tree.count == 0 or root < 0 or root >= @as(i16, @bitCast(tree.count))) return false;
+    const nodes = tree.nodes orelse return false;
+    if (tree.count == 0 or root < 0 or @as(u16, @intCast(root)) >= tree.count) return false;
 
-    const nodes = nodesOf(tree);
     nodes[@intCast(root)].rect = frame;
     var i: u16 = 0;
     while (i < tree.count) : (i += 1) {
         switch (nodes[i].kind) {
-            @backingInt(Kind.stack_v) => layoutStack(tree, i, false),
-            @backingInt(Kind.stack_h) => layoutStack(tree, i, true),
-            @backingInt(Kind.grid) => layoutGrid(tree, i),
+            @backingInt(Kind.stack_v) => layoutStack(nodes, tree.count, i, false),
+            @backingInt(Kind.stack_h) => layoutStack(nodes, tree.count, i, true),
+            @backingInt(Kind.grid) => layoutGrid(nodes, tree.count, i),
             else => {},
         }
     }
@@ -356,5 +349,25 @@ const unit_tests = struct {
         try std.testing.expectEqual(@as(i32, 100), storage[@intCast(a)].rect.w);
         try std.testing.expectEqual(@as(i32, 120), storage[@intCast(b)].rect.x);
         try std.testing.expectEqual(@as(i32, 100), storage[@intCast(b)].rect.w);
+    }
+
+    test "iterLive rejects negative and out-of-range links and stack flex uses 64-bit math" {
+        try std.testing.expect(!implementation.iterLive(-2, 0, 8));
+        try std.testing.expect(!implementation.iterLive(8, 0, 8));
+
+        var empty_tree = implementation.Tree{ .nodes = null, .cap = 4, .count = 0 };
+        try std.testing.expectEqual(@as(i16, -1), implementation.add(&empty_tree, -1, leaf(10, 0)));
+        try std.testing.expect(!implementation.layout(&empty_tree, 0, .{ .x = 0, .y = 0, .w = 10, .h = 10 }));
+
+        var storage: [4]implementation.Node = undefined;
+        var tree: implementation.Tree = undefined;
+        try std.testing.expect(implementation.treeInit(&tree, &storage, 4));
+        const root = implementation.add(&tree, -1, container(.stack_h, 0, 0, 1));
+        const a = implementation.add(&tree, root, leaf(0, 60_000));
+        const b = implementation.add(&tree, root, leaf(0, 60_000));
+        // Large width * flex would overflow i32 without 64-bit intermediate math.
+        try std.testing.expect(implementation.layout(&tree, root, .{ .x = 0, .y = 0, .w = 100_000, .h = 50 }));
+        try std.testing.expectEqual(@as(i32, 50_000), storage[@intCast(a)].rect.w);
+        try std.testing.expectEqual(@as(i32, 50_000), storage[@intCast(b)].rect.w);
     }
 };

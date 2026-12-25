@@ -10,6 +10,12 @@ const std = @import("std");
 pub const max_wake_locks: usize = 16;
 pub const max_lock_name_len: usize = 24;
 
+comptime {
+    if (max_wake_locks > std.math.maxInt(WakeLockId)) {
+        @compileError("max_wake_locks exceeds WakeLockId range");
+    }
+}
+
 pub const PowerState = enum(u8) {
     active = 0,
     light_sleep = 1,
@@ -304,12 +310,14 @@ const HookRecorder = struct {
     last_reason: WakeReason = .none,
 
     fn prepare(ctx: ?*anyopaque, _: PowerState, _: PowerState) bool {
-        const self: *HookRecorder = @ptrCast(@alignCast(ctx.?));
+        const ptr = ctx orelse return false;
+        const self: *HookRecorder = @ptrCast(@alignCast(ptr));
         return self.allow_prepare;
     }
 
     fn enter(ctx: ?*anyopaque, state: PowerState) void {
-        const self: *HookRecorder = @ptrCast(@alignCast(ctx.?));
+        const ptr = ctx orelse return;
+        const self: *HookRecorder = @ptrCast(@alignCast(ptr));
         if (self.entered_len < self.entered.len) {
             self.entered[self.entered_len] = state;
             self.entered_len += 1;
@@ -317,7 +325,8 @@ const HookRecorder = struct {
     }
 
     fn onResume(ctx: ?*anyopaque, _: PowerState, reason: WakeReason) void {
-        const self: *HookRecorder = @ptrCast(@alignCast(ctx.?));
+        const ptr = ctx orelse return;
+        const self: *HookRecorder = @ptrCast(@alignCast(ptr));
         self.resumed_count += 1;
         self.last_reason = reason;
     }
@@ -397,4 +406,31 @@ test "prepare veto keeps governor in previous state" {
     try std.testing.expect(!res.transitioned);
     try std.testing.expectEqual(PowerState.active, res.current);
     try std.testing.expectEqual(@as(u32, 1), gov.veto_count);
+}
+
+test "governor rejects invalid policy, table overflow, and null hook ctx safely" {
+    try std.testing.expectError(error.InvalidPolicy, Governor.init(.{
+        .light_sleep_idle_us = 500,
+        .deep_sleep_idle_us = 100,
+        .hibernation_idle_us = 1000,
+    }, .{}, 0));
+
+    var gov = try Governor.init(.{
+        .light_sleep_idle_us = 100,
+        .deep_sleep_idle_us = 200,
+        .hibernation_idle_us = 300,
+    }, .{
+        .ctx = null,
+        .prepareFn = HookRecorder.prepare,
+        .enterFn = HookRecorder.enter,
+        .resumeFn = HookRecorder.onResume,
+    }, 0);
+    const vetoed = gov.stepIdle(500, 500);
+    try std.testing.expect(vetoed.vetoed);
+
+    for (0..max_wake_locks) |_| {
+        _ = try gov.registerLock("lock", .light_sleep);
+    }
+    try std.testing.expectError(error.LockTableFull, gov.registerLock("overflow", .active));
+    try std.testing.expectError(error.InvalidLockId, gov.lockInfo(max_wake_locks));
 }
