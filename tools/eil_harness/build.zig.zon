@@ -13,8 +13,8 @@
             .hash = "ra8_target_model-0.1.1-Pd-ljWMkAQB3WgHm2xANpaF7g1Sav7v14LuJUKaCknQD",
         },
         .ra8_emulator = .{
-            .url = "https://github.com/bsikar/ra8-emulator/archive/01b3dd55c50b03f2a475ec37e6391f3db0b8ac71.tar.gz",
-            .hash = "ra8_emulator-0.0.0-6kUoUxaJgAH0APjbQqzZtb6cV0B3mNAy2xpsgM9gBLnm",
+            .url = "https://github.com/bsikar/ra8-emulator/archive/a53bee1334bfb390b71d82e749693ee69f734f74.tar.gz",
+            .hash = "ra8_emulator-0.1.0-6kUoUxUPgQEOeSv4uIvbVhcBThg5mND2qS16Iz2oJU0G",
         },
     },
     .paths = .{
