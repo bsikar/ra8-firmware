@@ -400,3 +400,86 @@ pub fn fw_rabook_set_metadata(
     ctx.cover_image_index = cover_image_index;
     return t.k_ra8_ok;
 }
+
+test "rabook_compile: init, string interning dedup, and sticky overflow latch" {
+    const testing = std.testing;
+    var nodes: [4]t.BookNode = undefined;
+    var attrs: [4]t.BookAttr = undefined;
+    var chapters: [2]t.BookChapter = undefined;
+    var styles: [2]t.BookStylesheet = undefined;
+    var images: [2]t.BookImage = undefined;
+    var strings: [16]u8 = undefined;
+    var img_pool: [8]u8 = undefined;
+    var out_buf: [256]u8 = undefined;
+    const bufs = t.Buffers{
+        .nodes = &nodes,
+        .node_cap = nodes.len,
+        .attrs = &attrs,
+        .attr_cap = attrs.len,
+        .chapters = &chapters,
+        .chapter_cap = chapters.len,
+        .stylesheets = &styles,
+        .stylesheet_cap = styles.len,
+        .images = &images,
+        .image_cap = images.len,
+        .string_pool = &strings,
+        .string_cap = strings.len,
+        .image_pool = &img_pool,
+        .image_pool_cap = img_pool.len,
+        .out = &out_buf,
+        .out_cap = out_buf.len,
+    };
+    var ctx: t.Ctx = .{};
+    try testing.expectEqual(t.k_ra8_err_null_ptr, rabook_compile_init(null, &bufs));
+    try testing.expectEqual(t.k_ra8_ok, rabook_compile_init(&ctx, &bufs));
+    try testing.expectEqual(@as(u32, 0), fw_rabook_intern(&ctx, ""));
+
+    const off1 = fw_rabook_intern(&ctx, "hello");
+    const off2 = fw_rabook_intern(&ctx, "hello");
+    try testing.expect(off1 > 0);
+    try testing.expectEqual(off1, off2);
+
+    // Exhaust 16-byte string arena and verify sticky failed latch.
+    _ = fw_rabook_intern(&ctx, "0123456789abcdef");
+    try testing.expect(ctx.failed);
+}
+
+test "rabook_compile: element, text, child/sibling links, and chapter registration" {
+    const testing = std.testing;
+    var nodes: [8]t.BookNode = undefined;
+    var attrs: [4]t.BookAttr = undefined;
+    var chapters: [2]t.BookChapter = undefined;
+    var styles: [2]t.BookStylesheet = undefined;
+    var images: [2]t.BookImage = undefined;
+    var strings: [64]u8 = undefined;
+    var img_pool: [8]u8 = undefined;
+    var out_buf: [256]u8 = undefined;
+    const bufs = t.Buffers{
+        .nodes = &nodes,
+        .node_cap = nodes.len,
+        .attrs = &attrs,
+        .attr_cap = attrs.len,
+        .chapters = &chapters,
+        .chapter_cap = chapters.len,
+        .stylesheets = &styles,
+        .stylesheet_cap = styles.len,
+        .images = &images,
+        .image_cap = images.len,
+        .string_pool = &strings,
+        .string_cap = strings.len,
+        .image_pool = &img_pool,
+        .image_pool_cap = img_pool.len,
+        .out = &out_buf,
+        .out_cap = out_buf.len,
+    };
+    var ctx: t.Ctx = .{};
+    try testing.expectEqual(t.k_ra8_ok, rabook_compile_init(&ctx, &bufs));
+    const p_tag = fw_rabook_intern(&ctx, "p");
+    const txt_off = fw_rabook_intern(&ctx, "hi");
+    const root = fw_rabook_add_element(&ctx, p_tag, null, 0);
+    const child = fw_rabook_add_text(&ctx, txt_off);
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_link_child(&ctx, root, child));
+    try testing.expectEqual(child, nodes[root].first_child);
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_add_chapter(&ctx, fw_rabook_intern(&ctx, "Ch1"), fw_rabook_intern(&ctx, "c1.xhtml"), root));
+    try testing.expectEqual(@as(u32, 1), ctx.chapter_count);
+}

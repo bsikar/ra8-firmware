@@ -1,5 +1,6 @@
 {
   "test_roots": [
+    "src/root.zig",
     "tests/fw_xz_test.zig",
     "tests/fw_xz_edge_test.zig",
     "tests/fw_xz_fuzz_test.zig"
@@ -17,5 +18,5 @@
     "tests/fw_xz_edge_test.zig",
     "tests/fw_xz_fuzz_test.zig"
   ],
-  "minimum_tests": 25
+  "minimum_tests": 39
 }

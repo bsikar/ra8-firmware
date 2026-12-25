@@ -6,19 +6,6 @@
 const t = @import("rabook_import_types");
 const impl = @import("rabook_import.zig");
 
-pub fn priv_rabook_import_crc_stream(
-    read_fn: ?t.RabookImportReadFn,
-    read_ctx: ?*anyopaque,
-    expected_size: u64,
-    buf: ?[*]u8,
-    cap: u32,
-    max_reads: u32,
-    out_size: ?*u32,
-    out_crc: ?*u32,
-) callconv(.c) t.ra8_err_t {
-    return impl.priv_rabook_import_crc_stream(read_fn, read_ctx, expected_size, buf, cap, max_reads, out_size, out_crc);
-}
-
 pub export fn rabook_import_crc_stream_test(
     read_fn: ?t.RabookImportReadFn,
     read_ctx: ?*anyopaque,

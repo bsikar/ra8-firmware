@@ -1,5 +1,6 @@
 {
   "test_roots": [
+    "src/rabook_import.zig",
     "tests/rabook_import_zig_test.zig"
   ],
   "covered_sources": [
@@ -8,5 +9,5 @@
     "src/rabook_import_types.zig",
     "tests/rabook_import_zig_test.zig"
   ],
-  "minimum_tests": 4
+  "minimum_tests": 7
 }

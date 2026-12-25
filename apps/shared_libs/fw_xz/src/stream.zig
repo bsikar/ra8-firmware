@@ -755,3 +755,39 @@ fn mapBudgetErr(e: budget_mod.Breach) Error {
         error.IterationBudgetExceeded => error.IterationBudgetExceeded,
     };
 }
+
+test "stream: CheckType, magic, and initInPlace enforce fail-closed guards" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, 0), CheckType.none.byteLen());
+    try testing.expectEqual(@as(usize, 4), CheckType.crc32.byteLen());
+    try testing.expectEqual(@as(usize, 8), CheckType.crc64.byteLen());
+    try testing.expectEqual(CheckType.crc32, try CheckType.fromNibble(0x01));
+    try testing.expectEqual(CheckType.crc64, try CheckType.fromNibble(0x04));
+    try testing.expectError(error.UnsupportedCheck, CheckType.fromNibble(0x0A));
+
+    try testing.expect(magic(&stream_magic));
+    try testing.expect(!magic(&.{ 0xFD, 0x37, 0x7A, 0x58, 0x5A }));
+    try testing.expect(!magic(&.{ 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x01 }));
+
+    var dec: Decoder = undefined;
+    var tiny_dict: [64]u8 = undefined;
+    try testing.expectError(error.InvalidDictBuffer, dec.initInPlace(&tiny_dict, .{}));
+
+    var dict: [min_dict_len]u8 = undefined;
+    try testing.expectError(error.InvalidLimits, dec.initInPlace(&dict, .{ .limits = .{ .max_output_bytes = 0 } }));
+}
+
+test "stream: Decoder rejects invalid magic and corrupted header CRC32" {
+    const testing = std.testing;
+    var dec: Decoder = undefined;
+    var dict: [min_dict_len]u8 = undefined;
+    var out: [16]u8 = undefined;
+
+    try dec.initInPlace(&dict, .{});
+    const bad_magic = [_]u8{ 0x00, 0x37, 0x7A, 0x58, 0x5A, 0x00, 0x00, 0x01, 0x69, 0x22, 0xDE, 0x36 };
+    try testing.expectError(error.InvalidMagic, dec.step(&bad_magic, &out));
+
+    try dec.initInPlace(&dict, .{});
+    var bad_crc = [_]u8{ 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00, 0x00, 0x01, 0x69, 0x22, 0xDE, 0x37 };
+    try testing.expectError(error.DataError, dec.step(&bad_crc, &out));
+}

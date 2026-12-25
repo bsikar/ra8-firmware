@@ -782,3 +782,69 @@ fn emitLineRuns(
         cur_x += run_w;
     }
 }
+
+test "inline: measureIntrinsic computes min and max widths for wrapped text" {
+    const testing = std.testing;
+    var buf: [64 * 1024]u8 = undefined;
+    var a = FixedArena.init(&buf);
+    const doc = try xhtml.parse(&a, "<p>alpha beta gamma</p>");
+    var sheet: css.Stylesheet = .{};
+    const styles = try style_mod.resolveTree(&a, &doc, &sheet, .{ .font_px = 16 });
+    var dl: DisplayList = .{};
+    var ictx = InlineContext{
+        .arena = &a,
+        .doc = &doc,
+        .styles = styles,
+        .dl = &dl,
+        .measurer = .{},
+        .prober = .{},
+        .root_font_px = 16,
+    };
+    var p_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind == .element and n.tag == .p) {
+            p_idx = @intCast(i);
+            break;
+        }
+    }
+    const m = try measureIntrinsic(&ictx, doc.node(p_idx).first_child, xhtml.none, 200);
+    try testing.expect(m.min_width > 0);
+    try testing.expect(m.max_width > m.min_width);
+}
+
+test "inline: layoutInlineRange wraps lines, honors br, and records hyperlink hitboxes" {
+    const testing = std.testing;
+    var buf: [64 * 1024]u8 = undefined;
+    var a = FixedArena.init(&buf);
+    const doc = try xhtml.parse(&a, "<p>hello <a href=\"ch02.xhtml\">world</a><br/>next</p>");
+    var sheet: css.Stylesheet = .{};
+    const styles = try style_mod.resolveTree(&a, &doc, &sheet, .{ .font_px = 16 });
+    var dl: DisplayList = .{};
+    var ictx = InlineContext{
+        .arena = &a,
+        .doc = &doc,
+        .styles = styles,
+        .dl = &dl,
+        .measurer = .{},
+        .prober = .{},
+        .root_font_px = 16,
+    };
+    var p_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind == .element and n.tag == .p) {
+            p_idx = @intCast(i);
+            break;
+        }
+    }
+    const res = try layoutInlineRange(&ictx, doc.node(p_idx).first_child, xhtml.none, .{
+        .x = 0,
+        .y = 0,
+        .max_width = 200,
+        .block_style = &styles[p_idx],
+        .emit = true,
+    });
+    try testing.expect(res.line_count >= 2);
+    try testing.expect(res.height > 0);
+    try testing.expect(dl.link_targets.items.len >= 1);
+    try testing.expectEqualStrings("ch02.xhtml", dl.link_targets.items[0].href);
+}

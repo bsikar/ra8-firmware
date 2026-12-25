@@ -202,6 +202,31 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&library_no_raster.step);
     test_step.dependOn(&fixture_check_obj.step);
     test_step.dependOn(&b.addRunArtifact(zig_tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = types_mod })).step);
+    const log_stub_wf = b.addWriteFiles();
+    const log_stub_src = log_stub_wf.add("rabook_inline_log_stub.zig", "pub export fn ra8_log_emit_error(_: ?[*:0]const u8, _: ?[*:0]const u8) callconv(.c) void {}\n");
+    const log_stub_obj = b.addObject(.{
+        .name = "rabook_inline_log_stub",
+        .root_module = b.createModule(.{
+            .root_source_file = log_stub_src,
+            .target = target,
+            .optimize = optimize,
+        }),
+    });
+    for ([_][]const u8{
+        "src/fw_rabook_gray4.zig",
+        "src/rabook_compile.zig",
+        "src/fw_rabook_finalize.zig",
+    }) |src_path| {
+        const inline_mod = b.createModule(.{
+            .root_source_file = b.path(src_path),
+            .target = target,
+            .optimize = optimize,
+        });
+        inline_mod.addImport("rabook_types", types_mod);
+        inline_mod.addObject(log_stub_obj);
+        test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = inline_mod })).step);
+    }
 
     if (target.result.os.tag != .freestanding) {
         const core_lib = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).artifact("fw_core_zig");

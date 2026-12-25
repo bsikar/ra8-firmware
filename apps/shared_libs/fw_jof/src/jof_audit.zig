@@ -378,3 +378,45 @@ pub export fn jof_audit(
     }
     return jof_types.k_ra8_ok;
 }
+
+test "jof_audit: auditHash tracks uniformity and auditRdU32 decodes little-endian" {
+    const testing = std.testing;
+    var uniform: bool = false;
+    const empty = auditHash(&.{}, &uniform);
+    try testing.expectEqual(@as(u32, 0x811c9dc5), empty);
+    try testing.expect(uniform);
+
+    const flat = [_]u8{ 0x77, 0x77, 0x77, 0x77 };
+    _ = auditHash(&flat, &uniform);
+    try testing.expect(uniform);
+
+    const h1 = auditHash("tileA", &uniform);
+    try testing.expect(!uniform);
+    try testing.expect(h1 != auditHash("tileB", &uniform));
+
+    const le = [_]u8{ 0x78, 0x56, 0x34, 0x12 };
+    try testing.expectEqual(@as(u32, 0x12345678), auditRdU32(&le));
+}
+
+test "jof_audit: span overlap guards and jof_audit_requirements null checks" {
+    const testing = std.testing;
+    var a: [16]u8 = undefined;
+    var s1: AuditSpan = .{};
+    var s2: AuditSpan = .{};
+    var empty_span: AuditSpan = .{};
+
+    try testing.expectEqual(jof_types.k_ra8_ok, auditMakeSpan(null, 0, &empty_span));
+    try testing.expectEqual(jof_types.k_ra8_err_null_ptr, auditMakeSpan(null, 4, &s1));
+    try testing.expectEqual(jof_types.k_ra8_ok, auditMakeSpan(&a[0], 8, &s1));
+    try testing.expectEqual(jof_types.k_ra8_ok, auditMakeSpan(&a[8], 8, &s2));
+    try testing.expect(!auditSpansOverlap(&s1, &s2));
+    try testing.expect(!auditSpansOverlap(&s1, &empty_span));
+
+    var s3: AuditSpan = .{};
+    try testing.expectEqual(jof_types.k_ra8_ok, auditMakeSpan(&a[4], 8, &s3));
+    try testing.expect(auditSpansOverlap(&s1, &s3));
+
+    var req = jof_types.jof_audit_requirements_t{};
+    try testing.expectEqual(jof_types.k_ra8_err_null_ptr, jof_audit_requirements(null, null, 0, &req));
+    try testing.expectEqual(jof_types.k_ra8_err_null_ptr, jof_audit_requirements(parse.jof_memstore_pread, null, 0, null));
+}

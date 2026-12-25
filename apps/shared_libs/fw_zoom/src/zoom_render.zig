@@ -297,3 +297,35 @@ pub fn For(comptime Seams: type) type {
         }
     };
 }
+
+test "zoom_render: renderReady and expandRow enforce active state and horizontal zoom scaling" {
+    const testing = std.testing;
+    const Mock = struct {
+        pub fn ditherGray8ToGray4Tone(_: ?*const ToneMap, _: [*]const u8, _: i32, _: i32, _: i32, _: i32, _: [*]u8, _: u32, out_size: *u32) Err {
+            out_size.* = 0;
+            return .ok;
+        }
+        pub fn blitGray4Zoom(_: [*]const u8, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) Err {
+            return .ok;
+        }
+    };
+    const Impl = For(Mock);
+    try testing.expectEqual(Err.null_ptr, Impl.renderReady(null));
+
+    var v: View = .{};
+    try testing.expectEqual(Err.null_ptr, Impl.renderReady(&v));
+
+    var src_row = [_]u8{ 0x10, 0x20, 0x30 };
+    var dst_row = [_]u8{ 0, 0, 0, 0, 0, 0 };
+    v.scale = 2;
+    v.dst = .{ .x = 0, .y = 0, .w = 6, .h = 2 };
+    v.scratch.row = &src_row;
+    const ax_full = Axis{ .d0 = 0, .d1 = 6, .s0 = 0, .count = 3 };
+    Impl.expandRow(&v, &ax_full, &dst_row);
+    try testing.expectEqualSlices(u8, &.{ 0x10, 0x10, 0x20, 0x20, 0x30, 0x30 }, &dst_row);
+
+    var sub_row = [_]u8{ 0xAA, 0, 0, 0, 0, 0xBB };
+    const ax_sub = Axis{ .d0 = 1, .d1 = 5, .s0 = 0, .count = 3 };
+    Impl.expandRow(&v, &ax_sub, &sub_row);
+    try testing.expectEqualSlices(u8, &.{ 0xAA, 0x10, 0x20, 0x20, 0x30, 0xBB }, &sub_row);
+}

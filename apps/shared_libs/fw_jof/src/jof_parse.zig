@@ -486,3 +486,47 @@ pub export fn jof_read_tile(
     out_h.?.* = th;
     return jof_types.k_ra8_ok;
 }
+
+test "jof_parse: tile_dims clamps edge tiles and rejects out-of-range coordinates" {
+    const testing = std.testing;
+    const info = jof_types.jof_info_t{
+        .width = 20,
+        .height = 10,
+        .tile_w = 8,
+        .tile_h = 8,
+        .tile_cols = 3,
+        .tile_rows = 2,
+    };
+    var w: u16 = 0;
+    var h: u16 = 0;
+    try testing.expectEqual(jof_types.k_ra8_ok, jof_tile_dims(&info, 0, 0, &w, &h));
+    try testing.expectEqual(@as(u16, 8), w);
+    try testing.expectEqual(@as(u16, 8), h);
+
+    try testing.expectEqual(jof_types.k_ra8_ok, jof_tile_dims(&info, 2, 1, &w, &h));
+    try testing.expectEqual(@as(u16, 4), w);
+    try testing.expectEqual(@as(u16, 2), h);
+
+    try testing.expectEqual(jof_types.k_ra8_err_out_of_range, jof_tile_dims(&info, 3, 0, &w, &h));
+    try testing.expectEqual(jof_types.k_ra8_err_null_ptr, jof_tile_dims(null, 0, 0, &w, &h));
+}
+
+test "jof_parse: memstore sink/pread and stored_bound enforce capacity and bounds" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 256), jof_stored_bound(0));
+    try testing.expectEqual(@as(u32, 1024 + 128 + 256), jof_stored_bound(1024));
+
+    var buf: [6]u8 = @splat(0);
+    var store = jof_types.jof_memstore_t{ .buf = &buf, .cap = buf.len, .len = 0 };
+    try testing.expectEqual(jof_types.k_ra8_ok, jof_memstore_sink(&store, "abcd", 4));
+    try testing.expectEqual(jof_types.k_ra8_err_no_mem, jof_memstore_sink(&store, "xyz", 3));
+
+    var out: [4]u8 = @splat(0);
+    var got: usize = 99;
+    try testing.expectEqual(jof_types.k_ra8_ok, jof_memstore_pread(&store, 2, &out, 4, &got));
+    try testing.expectEqual(@as(usize, 2), got);
+    try testing.expectEqualStrings("cd", out[0..2]);
+
+    try testing.expectEqual(jof_types.k_ra8_ok, jof_memstore_pread(&store, 10, &out, 4, &got));
+    try testing.expectEqual(@as(usize, 0), got);
+}

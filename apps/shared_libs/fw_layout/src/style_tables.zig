@@ -198,3 +198,25 @@ pub const break_value_table = [_]EntryU8{
     .{ .k = "page", .v = @backingInt(style.BreakValue.always) },
     .{ .k = "right", .v = @backingInt(style.BreakValue.always) },
 };
+
+test "style_tables: lookupU8 resolves CSS properties and display keywords case-insensitively" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(?u8, @backingInt(Prop.background_color)), lookupU8(&prop_table, "Background-Color"));
+    try testing.expectEqual(@as(?u8, @backingInt(Prop.page_break_inside)), lookupU8(&prop_table, "PAGE-BREAK-INSIDE"));
+    try testing.expectEqual(@as(?u8, null), lookupU8(&prop_table, "not-a-css-prop"));
+
+    try testing.expectEqual(@as(?u8, @backingInt(style.Display.table_cell)), lookupU8(&display_table, "TABLE-CELL"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.Display.inline_flow)), lookupU8(&display_table, "inline"));
+    try testing.expectEqual(@as(?u8, null), lookupU8(&display_table, "grid"));
+}
+
+test "style_tables: font size, border style, white-space, and break aliases map accurately" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(?u8, 60), lookupU8(&font_size_kw_table, "xx-small"));
+    try testing.expectEqual(@as(?u8, 200), lookupU8(&font_size_kw_table, "XX-LARGE"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.BorderStyle.none)), lookupU8(&border_style_table, "hidden"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.BorderStyle.solid)), lookupU8(&border_style_table, "double"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.WhiteSpace.pre_wrap)), lookupU8(&white_space_table, "pre-line"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.BreakValue.avoid)), lookupU8(&break_value_table, "avoid-page"));
+    try testing.expectEqual(@as(?u8, @backingInt(style.BreakValue.always)), lookupU8(&break_value_table, "page"));
+}

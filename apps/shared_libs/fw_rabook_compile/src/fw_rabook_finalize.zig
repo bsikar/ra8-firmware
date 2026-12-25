@@ -334,3 +334,55 @@ pub fn fw_rabook_finalize(
     out_len.* = len;
     return t.k_ra8_ok;
 }
+
+test "fw_rabook_finalize: rejects null args and failed builder context" {
+    const testing = std.testing;
+    var blob: ?[*]const u8 = null;
+    var out_len: u32 = 0;
+    try testing.expectEqual(t.k_ra8_err_null_ptr, fw_rabook_finalize(null, &blob, &out_len));
+
+    var failed_ctx: t.Ctx = .{ .failed = true };
+    try testing.expectEqual(t.k_ra8_err_no_mem, fw_rabook_finalize(&failed_ctx, &blob, &out_len));
+}
+
+test "fw_rabook_finalize: emits valid RABOOK1 magic header and version into output buffer" {
+    const testing = std.testing;
+    const compile = @import("rabook_compile.zig");
+    var nodes: [4]t.BookNode = undefined;
+    var attrs: [4]t.BookAttr = undefined;
+    var chapters: [2]t.BookChapter = undefined;
+    var styles: [2]t.BookStylesheet = undefined;
+    var images: [2]t.BookImage = undefined;
+    var strings: [64]u8 = undefined;
+    var img_pool: [8]u8 = undefined;
+    var out_buf: [512]u8 = undefined;
+    const bufs = t.Buffers{
+        .nodes = &nodes,
+        .node_cap = nodes.len,
+        .attrs = &attrs,
+        .attr_cap = attrs.len,
+        .chapters = &chapters,
+        .chapter_cap = chapters.len,
+        .stylesheets = &styles,
+        .stylesheet_cap = styles.len,
+        .images = &images,
+        .image_cap = images.len,
+        .string_pool = &strings,
+        .string_cap = strings.len,
+        .image_pool = &img_pool,
+        .image_pool_cap = img_pool.len,
+        .out = &out_buf,
+        .out_cap = out_buf.len,
+    };
+    var ctx: t.Ctx = .{};
+    try testing.expectEqual(t.k_ra8_ok, compile.rabook_compile_init(&ctx, &bufs));
+    const root = compile.fw_rabook_add_element(&ctx, compile.fw_rabook_intern(&ctx, "body"), null, 0);
+    try testing.expectEqual(t.k_ra8_ok, compile.fw_rabook_add_chapter(&ctx, compile.fw_rabook_intern(&ctx, "T"), compile.fw_rabook_intern(&ctx, "t.xhtml"), root));
+
+    var blob: ?[*]const u8 = null;
+    var out_len: u32 = 0;
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_finalize(&ctx, &blob, &out_len));
+    try testing.expect(blob != null);
+    try testing.expect(out_len >= t.k_book_sizeof_header);
+    try testing.expectEqualStrings("RABOOK1\x00", blob.?[0..8]);
+}

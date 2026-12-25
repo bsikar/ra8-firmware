@@ -395,3 +395,38 @@ pub fn For(comptime Seams: type) type {
         }
     };
 }
+
+test "zoom_tiles: tileSrcInit validates null pointers and zero dimensions" {
+    const testing = std.testing;
+    const Mock = struct {
+        pub fn tileCacheGet(_: ?*TileCache, _: ?*const TileKey, _: ?*Tile) Err {
+            return .invalid_arg;
+        }
+        pub fn tileCachePut(_: ?*TileCache, _: ?[*]const u8) Err {
+            return .ok;
+        }
+        pub fn tileCachePrefetchPan(_: ?*TileCache, _: ?*const TilePrefetchReq, _: ?*u16) Err {
+            return .ok;
+        }
+        pub fn tileRectOfPixels(_: u32, _: u32, _: u32, _: u32, _: u16, _: u16, _: u16, _: u16, _: ?*TileRect) Err {
+            return .ok;
+        }
+    };
+    const Impl = For(Mock);
+    var ts: TileSrc = std.mem.zeroes(TileSrc);
+    var tc_backing: u8 = 0;
+    const tc: *TileCache = @ptrCast(&tc_backing);
+
+    try testing.expectEqual(Err.null_ptr, Impl.tileSrcInit(null, tc, 1, 64, 64, 16, 16));
+    try testing.expectEqual(Err.null_ptr, Impl.tileSrcInit(&ts, null, 1, 64, 64, 16, 16));
+    try testing.expectEqual(Err.invalid_arg, Impl.tileSrcInit(&ts, tc, 1, 0, 64, 16, 16));
+    try testing.expectEqual(Err.invalid_arg, Impl.tileSrcInit(&ts, tc, 1, 64, 64, 0, 16));
+
+    try testing.expectEqual(Err.ok, Impl.tileSrcInit(&ts, tc, 7, 100, 50, 32, 32));
+    try testing.expectEqual(@as(u16, 4), ts.tile_cols);
+    try testing.expectEqual(@as(u16, 2), ts.tile_rows);
+    var bound: Source = .{};
+    try testing.expectEqual(Err.ok, Impl.tileSrcBind(&ts, &bound));
+    try testing.expectEqual(@as(u32, 100), bound.width);
+    try testing.expectEqual(@as(u32, 50), bound.height);
+}

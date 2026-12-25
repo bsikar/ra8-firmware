@@ -59,4 +59,7 @@ pub fn build(b: *std.Build) void {
     fuzz_test_mod.addImport("unarch_fixtures", unarch_fixtures_mod);
     const fuzz_tests = b.addTest(.{ .root_module = fuzz_test_mod });
     test_step.dependOn(&b.addRunArtifact(fuzz_tests).step);
+
+    const inline_tests = b.addTest(.{ .root_module = fw_xz_mod });
+    test_step.dependOn(&b.addRunArtifact(inline_tests).step);
 }

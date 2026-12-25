@@ -88,7 +88,7 @@ fn internalCrcStreamValidateArgs(
     return t.k_ra8_ok;
 }
 
-pub fn priv_rabook_import_crc_stream(
+fn priv_rabook_import_crc_stream(
     read_fn: ?t.RabookImportReadFn,
     read_ctx: ?*anyopaque,
     expected_size: u64,
@@ -425,4 +425,71 @@ pub fn rabook_import_open(
     if (err != t.k_ra8_ok) return err;
     outcome.* = t.k_rabook_import_compiled;
     return internalCopyName(ocp, cache_path_cap, cache_z);
+}
+
+test "rabook_import: internalCrc32Block matches IEEE 802.3 CRC-32 check value" {
+    const testing = std.testing;
+    const vec = "123456789";
+    const full = internalCrc32Block(k_crc32_seed, vec.ptr, vec.len) ^ k_crc32_seed;
+    try testing.expectEqual(@as(u32, 0xCBF43926), full);
+
+    var inc = internalCrc32Block(k_crc32_seed, vec[0..4].ptr, 4);
+    inc = internalCrc32Block(inc, vec[4..].ptr, 5);
+    try testing.expectEqual(@as(u32, 0xCBF43926), inc ^ k_crc32_seed);
+    try testing.expectEqual(k_crc32_seed, internalCrc32Block(k_crc32_seed, null, 4));
+    try testing.expectEqual(k_crc32_seed, internalCrc32Block(k_crc32_seed, vec.ptr, 0));
+}
+
+test "rabook_import: internalCrcStreamValidateArgs enforces null, cap, and max_reads bounds" {
+    const testing = std.testing;
+    const Dummy = struct {
+        fn read(_: ?*anyopaque, _: ?[*]u8, _: u32, _: ?*u32) callconv(.c) t.ra8_err_t {
+            return t.k_ra8_ok;
+        }
+    };
+    var buf: [8]u8 = undefined;
+    var out_sz: u32 = 0;
+    var out_crc: u32 = 0;
+
+    try testing.expectEqual(t.k_ra8_err_null_ptr, internalCrcStreamValidateArgs(null, &buf, &out_sz, &out_crc, 8, 4, 2));
+    try testing.expectEqual(t.k_ra8_err_null_ptr, internalCrcStreamValidateArgs(Dummy.read, null, &out_sz, &out_crc, 8, 4, 2));
+    try testing.expectEqual(t.k_ra8_err_null_ptr, internalCrcStreamValidateArgs(Dummy.read, &buf, null, &out_crc, 8, 4, 2));
+    try testing.expectEqual(t.k_ra8_err_null_ptr, internalCrcStreamValidateArgs(Dummy.read, &buf, &out_sz, null, 8, 4, 2));
+    try testing.expectEqual(t.k_ra8_err_invalid_size, internalCrcStreamValidateArgs(Dummy.read, &buf, &out_sz, &out_crc, 8, 0, 2));
+    try testing.expectEqual(t.k_ra8_err_invalid_size, internalCrcStreamValidateArgs(Dummy.read, &buf, &out_sz, &out_crc, 9, 4, 2));
+    try testing.expectEqual(t.k_ra8_ok, internalCrcStreamValidateArgs(Dummy.read, &buf, &out_sz, &out_crc, 9, 4, 3));
+}
+
+test "rabook_import: priv_rabook_import_crc_stream hashes multi-chunk stream and rejects short EOF" {
+    const testing = std.testing;
+    const Feed = struct {
+        data: []const u8,
+        pos: usize = 0,
+        fn read(ctx: ?*anyopaque, dst: ?[*]u8, cap: u32, got: ?*u32) callconv(.c) t.ra8_err_t {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            const rem = self.data.len - self.pos;
+            const take = @min(@as(usize, cap), rem);
+            if (take > 0) @memcpy(dst.?[0..take], self.data[self.pos .. self.pos + take]);
+            self.pos += take;
+            got.?.* = @intCast(take);
+            return t.k_ra8_ok;
+        }
+    };
+    var scratch: [3]u8 = undefined;
+    var out_sz: u32 = 0;
+    var out_crc: u32 = 0;
+
+    var ok_feed = Feed{ .data = "123456789" };
+    try testing.expectEqual(
+        t.k_ra8_ok,
+        priv_rabook_import_crc_stream(Feed.read, &ok_feed, 9, &scratch, 3, 3, &out_sz, &out_crc),
+    );
+    try testing.expectEqual(@as(u32, 9), out_sz);
+    try testing.expectEqual(@as(u32, 0xCBF43926), out_crc);
+
+    var short_feed = Feed{ .data = "1234" };
+    try testing.expectEqual(
+        t.k_ra8_err_invalid_size,
+        priv_rabook_import_crc_stream(Feed.read, &short_feed, 9, &scratch, 3, 4, &out_sz, &out_crc),
+    );
 }

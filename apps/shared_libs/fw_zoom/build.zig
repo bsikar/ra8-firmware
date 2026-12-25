@@ -131,6 +131,10 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&library.step);
     for ([_]*std.Build.Module{
         zoom_mod,
+        book_src_mod,
+        render_mod,
+        tiles_mod,
+        popup_mod,
         abi_test_mod,
         book_test_mod,
         render_test_mod,

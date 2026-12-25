@@ -371,3 +371,13 @@ comptime {
     std.debug.assert(@sizeOf(BookImage) == k_book_sizeof_image);
     std.debug.assert(@sizeOf(ImgdecScratch) == 5 * @sizeOf(usize));
 }
+
+test "rabook_types: ABI struct sizes match binary format constants" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(usize, k_book_sizeof_header), @sizeOf(BookHeader));
+    try testing.expectEqual(@as(usize, k_book_sizeof_chapter), @sizeOf(BookChapter));
+    try testing.expectEqual(@as(usize, k_book_sizeof_node), @sizeOf(BookNode));
+    try testing.expectEqual(@as(usize, k_book_sizeof_attr), @sizeOf(BookAttr));
+    try testing.expectEqual(@as(usize, k_book_sizeof_stylesheet), @sizeOf(BookStylesheet));
+    try testing.expectEqual(@as(usize, k_book_sizeof_image), @sizeOf(BookImage));
+}

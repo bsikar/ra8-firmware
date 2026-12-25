@@ -1,5 +1,9 @@
 {
   "test_roots": [
+    "src/rabook_types.zig",
+    "src/fw_rabook_gray4.zig",
+    "src/rabook_compile.zig",
+    "src/fw_rabook_finalize.zig",
     "tests/rabook_compile_zig_test.zig"
   ],
   "covered_sources": [
@@ -15,5 +19,5 @@
     "src/rabook_types.zig",
     "tests/rabook_compile_zig_test.zig"
   ],
-  "minimum_tests": 6
+  "minimum_tests": 13
 }

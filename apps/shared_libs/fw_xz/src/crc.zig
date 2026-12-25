@@ -99,3 +99,27 @@ pub const Crc64 = struct {
         return h.final();
     }
 };
+
+test "crc: Crc32 matches IEEE 802.3 check value across slice and byte updates" {
+    const testing = std.testing;
+    const check_vec = "123456789";
+    try testing.expectEqual(@as(u32, 0xCBF43926), Crc32.hash(check_vec));
+
+    var inc = Crc32.init();
+    inc.update(check_vec[0..4]);
+    for (check_vec[4..]) |b| inc.updateByte(b);
+    try testing.expectEqual(@as(u32, 0xCBF43926), inc.final());
+    try testing.expectEqual(@as(u32, 0x00000000), Crc32.hash(&.{}));
+}
+
+test "crc: Crc64 matches ECMA-182 check value incrementally" {
+    const testing = std.testing;
+    const check_vec = "123456789";
+    try testing.expectEqual(@as(u64, 0x995DC9BBDF1939FA), Crc64.hash(check_vec));
+
+    var inc = Crc64.init();
+    inc.update(check_vec[0..3]);
+    inc.update(check_vec[3..]);
+    try testing.expectEqual(@as(u64, 0x995DC9BBDF1939FA), inc.final());
+    try testing.expectEqual(@as(u64, 0x0000000000000000), Crc64.hash(&.{}));
+}

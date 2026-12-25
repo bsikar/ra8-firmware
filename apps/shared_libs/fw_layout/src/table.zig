@@ -433,3 +433,87 @@ fn distributeColumnWidths(
     }
     if (used < target) col_w[n - 1] += (target - used);
 }
+
+test "table: layoutTable orders thead, tbody, tfoot and computes spanned grid geometry" {
+    const testing = std.testing;
+    var buf: [96 * 1024]u8 = undefined;
+    var a = FixedArena.init(&buf);
+    const doc = try xhtml.parse(
+        &a,
+        "<table><tfoot><tr><td colspan=\"2\">Foot</td></tr></tfoot><thead><tr><th>H1</th><th>H2</th></tr></thead><tbody><tr><td>A</td><td>B</td></tr></tbody></table>",
+    );
+    var sheet: css.Stylesheet = .{};
+    const styles = try style_mod.resolveTree(&a, &doc, &sheet, .{ .font_px = 16 });
+    var dl: dl_mod.DisplayList = .{};
+    var ictx = inline_mod.InlineContext{
+        .arena = &a,
+        .doc = &doc,
+        .styles = styles,
+        .dl = &dl,
+        .measurer = .{},
+        .prober = .{},
+        .root_font_px = 16,
+    };
+    const Stub = struct {
+        ictx: *inline_mod.InlineContext,
+        calls: u32 = 0,
+        fn cellLayout(user_ctx: *anyopaque, node: xhtml.NodeIndex, cx: i32, cy: i32, cw: i32, emit: bool) arena_mod.Error!i32 {
+            const self: *@This() = @ptrCast(@alignCast(user_ctx));
+            self.calls += 1;
+            const ir = try inline_mod.layoutInlineRange(self.ictx, self.ictx.doc.node(node).first_child, xhtml.none, .{
+                .x = cx,
+                .y = cy,
+                .max_width = cw,
+                .block_style = &self.ictx.styles[node],
+                .emit = emit,
+            });
+            return ir.height;
+        }
+    };
+    var stub = Stub{ .ictx = &ictx };
+    var tbl_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind == .element and n.tag == .table) {
+            tbl_idx = @intCast(i);
+            break;
+        }
+    }
+    const tr = try layoutTable(&ictx, tbl_idx, 0, 0, 300, Stub.cellLayout, &stub, true);
+    try testing.expect(tr.width > 0 and tr.width <= 300);
+    try testing.expect(tr.height > 0);
+    try testing.expect(stub.calls >= 5);
+}
+
+test "table: layoutTable handles empty table without failing" {
+    const testing = std.testing;
+    var buf: [32 * 1024]u8 = undefined;
+    var a = FixedArena.init(&buf);
+    const doc = try xhtml.parse(&a, "<table></table>");
+    var sheet: css.Stylesheet = .{};
+    const styles = try style_mod.resolveTree(&a, &doc, &sheet, .{ .font_px = 16 });
+    var dl: dl_mod.DisplayList = .{};
+    var ictx = inline_mod.InlineContext{
+        .arena = &a,
+        .doc = &doc,
+        .styles = styles,
+        .dl = &dl,
+        .measurer = .{},
+        .prober = .{},
+        .root_font_px = 16,
+    };
+    const Stub = struct {
+        fn cellLayout(_: *anyopaque, _: xhtml.NodeIndex, _: i32, _: i32, _: i32, _: bool) arena_mod.Error!i32 {
+            return 0;
+        }
+    };
+    var dummy: u8 = 0;
+    var tbl_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind == .element and n.tag == .table) {
+            tbl_idx = @intCast(i);
+            break;
+        }
+    }
+    const tr = try layoutTable(&ictx, tbl_idx, 0, 0, 200, Stub.cellLayout, &dummy, false);
+    try testing.expectEqual(@as(i32, 0), tr.height);
+}

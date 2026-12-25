@@ -81,3 +81,51 @@ pub fn encodedSize(val: u64) usize {
     }
     return n;
 }
+
+test "vli: decodeSlice handles boundaries, max_value, and rejects overflow or empty" {
+    const testing = @import("std").testing;
+    try testing.expectError(error.InvalidVli, decodeSlice(&.{}));
+    try testing.expectError(error.InvalidVli, decodeSlice(&.{0x80}));
+
+    const zero = try decodeSlice(&.{0x00});
+    try testing.expectEqual(@as(u64, 0), zero.value);
+    try testing.expectEqual(@as(usize, 1), zero.bytes_read);
+
+    const two_byte = try decodeSlice(&.{ 0x80, 0x01, 0xFF });
+    try testing.expectEqual(@as(u64, 128), two_byte.value);
+    try testing.expectEqual(@as(usize, 2), two_byte.bytes_read);
+
+    const max_enc = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F };
+    const max_res = try decodeSlice(&max_enc);
+    try testing.expectEqual(max_value, max_res.value);
+    try testing.expectEqual(@as(usize, 9), max_res.bytes_read);
+
+    const bad_ninth = [_]u8{ 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x80 };
+    try testing.expectError(error.InvalidVli, decodeSlice(&bad_ninth));
+}
+
+test "vli: Decoder feeds incrementally, resets cleanly, and rejects 9th-byte MSB" {
+    const testing = @import("std").testing;
+    var dec: Decoder = .{};
+    try testing.expectEqual(Decoder.Step.more, try dec.feed(0x81));
+    try testing.expectEqual(Decoder.Step.more, try dec.feed(0x82));
+    try testing.expectEqual(Decoder.Step.done, try dec.feed(0x03));
+    try testing.expectEqual(@as(u64, (3 << 14) | (2 << 7) | 1), dec.value);
+
+    dec.reset();
+    var i: usize = 0;
+    while (i < 8) : (i += 1) {
+        try testing.expectEqual(Decoder.Step.more, try dec.feed(0x80));
+    }
+    try testing.expectError(error.InvalidVli, dec.feed(0x80));
+}
+
+test "vli: encodedSize matches minimal base-128 length at every 7-bit boundary" {
+    const testing = @import("std").testing;
+    try testing.expectEqual(@as(usize, 1), encodedSize(0));
+    try testing.expectEqual(@as(usize, 1), encodedSize(0x7F));
+    try testing.expectEqual(@as(usize, 2), encodedSize(0x80));
+    try testing.expectEqual(@as(usize, 2), encodedSize(0x3FFF));
+    try testing.expectEqual(@as(usize, 3), encodedSize(0x4000));
+    try testing.expectEqual(@as(usize, 9), encodedSize(max_value));
+}

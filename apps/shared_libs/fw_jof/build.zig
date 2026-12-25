@@ -79,4 +79,44 @@ pub fn build(b: *std.Build) void {
     test_module.addImport("jof_abi", sut_module);
     const test_step = b.step("test", "Run Zig jof tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = test_module })).step);
+
+    const types_only_mod = b.createModule(.{
+        .root_source_file = b.path("src/jof_types.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    types_only_mod.addImport("fw_core", core_mod);
+    const stubs_wf = b.addWriteFiles();
+    const jof_abi_types_src = stubs_wf.add("jof_abi_types.zig", "pub const types = @import(\"jof_types\");\n");
+    const jof_abi_types_mod = b.createModule(.{
+        .root_source_file = jof_abi_types_src,
+        .target = target,
+        .optimize = optimize,
+    });
+    jof_abi_types_mod.addImport("jof_types", types_only_mod);
+    const stubs_mod = b.createModule(.{
+        .root_source_file = b.path("tests/abi_stubs.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    stubs_mod.addImport("jof_abi", jof_abi_types_mod);
+    const stubs_entry = stubs_wf.add("jof_inline_stubs_entry.zig", "comptime { _ = @import(\"abi_stubs\").Exports; }\n");
+    const stubs_entry_mod = b.createModule(.{
+        .root_source_file = stubs_entry,
+        .target = target,
+        .optimize = optimize,
+    });
+    stubs_entry_mod.addImport("abi_stubs", stubs_mod);
+    const stubs_obj = b.addObject(.{
+        .name = "jof_inline_test_stubs",
+        .root_module = stubs_entry_mod,
+    });
+    const inline_mod = b.createModule(.{
+        .root_source_file = b.path("src/jof_root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    wireJofImports(inline_mod, imps);
+    inline_mod.addObject(stubs_obj);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = inline_mod })).step);
 }

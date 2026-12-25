@@ -37,3 +37,10 @@ comptime {
     _ = audit;
     _ = produce;
 }
+
+test {
+    _ = parse;
+    _ = png;
+    _ = audit;
+    _ = produce;
+}

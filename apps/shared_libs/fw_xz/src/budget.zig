@@ -104,3 +104,59 @@ pub const Budget = struct {
         }
     }
 };
+
+test "budget: Limits.usable rejects zero caps and ratioBound saturates without overflow" {
+    const testing = std.testing;
+    try testing.expect((Limits{}).usable());
+    try testing.expect(!(Limits{ .max_output_bytes = 0 }).usable());
+    try testing.expect(!(Limits{ .max_ratio = 0 }).usable());
+    try testing.expect(!(Limits{ .ratio_grace_bytes = 0 }).usable());
+    try testing.expect(!(Limits{ .max_iterations = 0 }).usable());
+
+    const lim = Limits{ .max_output_bytes = 1024, .max_ratio = 4, .ratio_grace_bytes = 16, .max_iterations = 8 };
+    try testing.expectEqual(@as(u64, 56), ratioBound(lim, 10));
+    try testing.expectEqual(std.math.maxInt(u64), ratioBound(lim, std.math.maxInt(u64)));
+}
+
+test "budget: chargeIter, chargeOutput, and checkDeclaredOutput enforce caps" {
+    const testing = std.testing;
+    try testing.expectError(error.InvalidLimits, Budget.init(.{ .max_ratio = 0 }, .{}));
+
+    var b = try Budget.init(.{
+        .max_output_bytes = 100,
+        .max_ratio = 2,
+        .ratio_grace_bytes = 10,
+        .max_iterations = 2,
+    }, .{});
+    try b.chargeIter();
+    try b.chargeIter();
+    try testing.expectError(error.IterationBudgetExceeded, b.chargeIter());
+
+    try b.checkDeclaredOutput(100);
+    try testing.expectError(error.OutputCapExceeded, b.checkDeclaredOutput(101));
+
+    try b.chargeOutput(10, 30);
+    try testing.expectError(error.RatioExceeded, b.chargeOutput(10, 1));
+    try testing.expectError(error.OutputCapExceeded, b.chargeOutput(100, 70));
+}
+
+test "budget: ChargeHook propagates external breaches before local state updates" {
+    const testing = std.testing;
+    const Hooks = struct {
+        var iter_hits: u32 = 0;
+        fn onIter(_: ?*anyopaque) Breach!void {
+            iter_hits += 1;
+            return error.IterationBudgetExceeded;
+        }
+        fn onOutput(_: ?*anyopaque, _: u64, _: u64) Breach!void {
+            return error.RatioExceeded;
+        }
+    };
+    Hooks.iter_hits = 0;
+    var b = try Budget.init(.{}, .{ .on_iter = Hooks.onIter, .on_output = Hooks.onOutput });
+    try testing.expectError(error.IterationBudgetExceeded, b.chargeIter());
+    try testing.expectEqual(@as(u32, 1), Hooks.iter_hits);
+    try testing.expectEqual(@as(u32, 0), b.iters);
+    try testing.expectError(error.RatioExceeded, b.chargeOutput(1, 1));
+    try testing.expectEqual(@as(u64, 0), b.out_bytes);
+}

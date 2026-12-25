@@ -389,3 +389,42 @@ pub fn For(comptime Seams: type) type {
         }
     };
 }
+
+test "zoom_popup: resolve helpers and popupZoneHit partition close bar and 5 viewport zones" {
+    const testing = std.testing;
+    const cfg = PopupCfg{ .fb_w = 600, .fb_h = 800 };
+    try testing.expectEqual(bar_h_default, resolveBarH(&cfg));
+    try testing.expectEqual(close_w_default, resolveCloseW(&cfg));
+    try testing.expectEqual(edge_band_default, resolveEdgeBand(&cfg, 800 - bar_h_default));
+
+    var p = Popup{
+        .fb_w = 600,
+        .fb_h = 800,
+        .bar_h = 48,
+        .close_w = 112,
+        .edge_band = 150,
+        .active = true,
+    };
+    try testing.expectEqual(PopupZone.close, popupZoneHit(&p, 20, 20));
+    try testing.expectEqual(PopupZone.none, popupZoneHit(&p, 300, 20));
+    try testing.expectEqual(PopupZone.pan_up, popupZoneHit(&p, 300, 100));
+    try testing.expectEqual(PopupZone.pan_down, popupZoneHit(&p, 300, 750));
+    try testing.expectEqual(PopupZone.pan_left, popupZoneHit(&p, 50, 400));
+    try testing.expectEqual(PopupZone.pan_right, popupZoneHit(&p, 550, 400));
+    try testing.expectEqual(PopupZone.zoom, popupZoneHit(&p, 300, 400));
+    try testing.expectEqual(PopupZone.none, popupZoneHit(&p, -1, 400));
+    p.active = false;
+    try testing.expectEqual(PopupZone.none, popupZoneHit(&p, 300, 400));
+}
+
+test "zoom_popup: popupOpen rejects null pointers and undersized framebuffers" {
+    const testing = std.testing;
+    var p: Popup = .{};
+    const tiny = PopupCfg{ .fb_w = 100, .fb_h = 1 };
+    const full_bar = PopupCfg{ .fb_w = 100, .fb_h = 50, .bar_h = 50 };
+    try testing.expectEqual(Err.null_ptr, popupOpen(null, &tiny));
+    try testing.expectEqual(Err.null_ptr, popupOpen(&p, null));
+    try testing.expectEqual(Err.invalid_arg, popupOpen(&p, &tiny));
+    try testing.expectEqual(Err.invalid_arg, popupOpen(&p, &full_bar));
+    try testing.expect(!p.active);
+}

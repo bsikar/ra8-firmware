@@ -86,8 +86,12 @@ test {
     _ = arena;
     _ = xhtml;
     _ = css;
+    _ = selector;
     _ = style;
+    _ = @import("style_tables.zig");
     _ = bidi;
     _ = display_list;
+    _ = inline_layout;
+    _ = table;
     _ = layout;
 }

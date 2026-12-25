@@ -320,3 +320,52 @@ pub const Pipeline = struct {
         return true;
     }
 };
+
+test "bcj: parseFilter validates filter IDs, prop lengths, and alignment" {
+    const testing = std.testing;
+    const arm_zero = try parseFilter(filter_id_arm, &.{});
+    try testing.expectEqual(Kind.arm, arm_zero.kind);
+    try testing.expectEqual(@as(u32, 0), arm_zero.pos);
+
+    const thumb_off = try parseFilter(filter_id_arm_thumb, &.{ 0x06, 0x00, 0x00, 0x00 });
+    try testing.expectEqual(Kind.arm_thumb, thumb_off.kind);
+    try testing.expectEqual(@as(u32, 6), thumb_off.pos);
+
+    try testing.expectError(error.UnsupportedFilter, parseFilter(0x09, &.{}));
+    try testing.expectError(error.InvalidFilterProps, parseFilter(filter_id_arm, &.{ 0x00, 0x00 }));
+    try testing.expectError(error.InvalidFilterProps, parseFilter(filter_id_arm, &.{ 0x02, 0x00, 0x00, 0x00 }));
+    try testing.expectError(error.InvalidFilterProps, parseFilter(filter_id_arm_thumb, &.{ 0x01, 0x00, 0x00, 0x00 }));
+}
+
+test "bcj: ARM and ARM-Thumb decodeInPlace and Stage flush buffered tails" {
+    const testing = std.testing;
+    // ARM BL (0xEB) at pos 0x100 with absolute target 0x120 -> relative ((0x120 - (0x100 + 8)) >> 2) = 6.
+    var arm_pos: u32 = 0x100;
+    const abs_imm: u32 = 0x120 >> 2;
+    var arm_buf = [_]u8{
+        @truncate(abs_imm),
+        @truncate(abs_imm >> 8),
+        @truncate(abs_imm >> 16),
+        0xEB,
+        0x99, // trailing 1 byte left unfinalized
+    };
+    const done = decodeInPlace(.arm, &arm_pos, &arm_buf);
+    try testing.expectEqual(@as(usize, 4), done);
+    try testing.expectEqual(@as(u32, 0x104), arm_pos);
+    try testing.expectEqualSlices(u8, &.{ 0x06, 0x00, 0x00, 0xEB }, arm_buf[0..4]);
+
+    // Streaming Stage fed byte-by-byte produces identical bytes and flushes tail on EOF.
+    var st = try parseFilter(filter_id_arm, &.{ 0x00, 0x01, 0x00, 0x00 });
+    const raw_in = [_]u8{ @truncate(abs_imm), @truncate(abs_imm >> 8), @truncate(abs_imm >> 16), 0xEB, 0x99 };
+    var out: [8]u8 = undefined;
+    var out_n: usize = 0;
+    for (raw_in) |b| {
+        const step_res = st.step(&.{b}, out[out_n..], false);
+        out_n += step_res.out_used;
+    }
+    try testing.expect(st.hasBuffered());
+    const eof_res = st.step(&.{}, out[out_n..], true);
+    out_n += eof_res.out_used;
+    try testing.expect(!st.hasBuffered());
+    try testing.expectEqualSlices(u8, &.{ 0x06, 0x00, 0x00, 0xEB, 0x99 }, out[0..out_n]);
+}

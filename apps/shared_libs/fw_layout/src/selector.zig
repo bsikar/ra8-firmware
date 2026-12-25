@@ -125,3 +125,64 @@ fn matchesCompound(doc: *const xhtml.Document, node_idx: xhtml.NodeIndex, comp: 
     }
     return true;
 }
+
+test "selector: combinators and compound class/id/attribute matchers" {
+    const testing = std.testing;
+    const arena_mod = @import("arena.zig");
+    var buf: [64 * 1024]u8 = undefined;
+    var a = arena_mod.FixedArena.init(&buf);
+
+    const doc = try xhtml.parse(&a, "<div id=\"box\" data-role=\"nav main\" data-pre=\"ch01\"><p class=\"lead note\">A</p><span class=\"hi\">B</span><em>C</em></div>");
+    var sheet: css.Stylesheet = .{};
+    try sheet.parseAppend(&a, "div#box > p.lead.note { color: red; } p + span.hi { color: blue; } p ~ em { color: green; } div[data-role~=\"main\"][data-pre^=\"ch\"] em { color: black; }");
+
+    // Locate p, span, em nodes in parsed document
+    var p_idx: xhtml.NodeIndex = xhtml.none;
+    var span_idx: xhtml.NodeIndex = xhtml.none;
+    var em_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind != .element) continue;
+        if (n.tag == .p) p_idx = @intCast(i);
+        if (n.tag == .span) span_idx = @intCast(i);
+        if (n.tag == .em) em_idx = @intCast(i);
+    }
+    try testing.expect(p_idx != xhtml.none and span_idx != xhtml.none and em_idx != xhtml.none);
+
+    try testing.expect(matchesSelector(&doc, p_idx, &sheet.rules.items[0].selectors[0]));
+    try testing.expect(!matchesSelector(&doc, span_idx, &sheet.rules.items[0].selectors[0]));
+    try testing.expect(matchesSelector(&doc, span_idx, &sheet.rules.items[1].selectors[0]));
+    try testing.expect(matchesSelector(&doc, em_idx, &sheet.rules.items[2].selectors[0]));
+    try testing.expect(!matchesSelector(&doc, p_idx, &sheet.rules.items[2].selectors[0]));
+    try testing.expect(matchesSelector(&doc, em_idx, &sheet.rules.items[3].selectors[0]));
+}
+
+test "selector: structural pseudo-classes first-child, last-child, only-child, empty, and root" {
+    const testing = std.testing;
+    const arena_mod = @import("arena.zig");
+    var buf: [64 * 1024]u8 = undefined;
+    var a = arena_mod.FixedArena.init(&buf);
+
+    const doc = try xhtml.parse(&a, "<div><article><p>first</p><p>last</p></article><section><span/></section></div>");
+    var sheet: css.Stylesheet = .{};
+    try sheet.parseAppend(&a, "div:root { color: red; } p:first-child { color: red; } p:last-child { color: red; } span:only-child { color: red; } span:empty { color: red; }");
+
+    var div_idx: xhtml.NodeIndex = xhtml.none;
+    var first_p: xhtml.NodeIndex = xhtml.none;
+    var second_p: xhtml.NodeIndex = xhtml.none;
+    var span_idx: xhtml.NodeIndex = xhtml.none;
+    for (doc.nodes, 0..) |n, i| {
+        if (n.kind != .element) continue;
+        if (n.tag == .div) div_idx = @intCast(i);
+        if (n.tag == .p) {
+            if (first_p == xhtml.none) first_p = @intCast(i) else second_p = @intCast(i);
+        }
+        if (n.tag == .span) span_idx = @intCast(i);
+    }
+    try testing.expect(matchesSelector(&doc, div_idx, &sheet.rules.items[0].selectors[0]));
+    try testing.expect(matchesSelector(&doc, first_p, &sheet.rules.items[1].selectors[0]));
+    try testing.expect(!matchesSelector(&doc, second_p, &sheet.rules.items[1].selectors[0]));
+    try testing.expect(matchesSelector(&doc, second_p, &sheet.rules.items[2].selectors[0]));
+    try testing.expect(matchesSelector(&doc, span_idx, &sheet.rules.items[3].selectors[0]));
+    try testing.expect(matchesSelector(&doc, span_idx, &sheet.rules.items[4].selectors[0]));
+    try testing.expect(!matchesSelector(&doc, first_p, &sheet.rules.items[4].selectors[0]));
+}

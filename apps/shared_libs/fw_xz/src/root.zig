@@ -132,3 +132,13 @@ pub fn unwrap(
         }
     }
 }
+
+test {
+    _ = crc;
+    _ = vli;
+    _ = bcj;
+    _ = lzma;
+    _ = lzma2;
+    _ = budget;
+    _ = stream;
+}

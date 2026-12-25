@@ -121,8 +121,23 @@ pub fn build(b: *std.Build) void {
             .root_module = zig_test_mod,
         });
         test_step.dependOn(&b.addRunArtifact(zig_tests).step);
-
+        const inline_core_mod = b.createModule(.{
+            .root_source_file = b.path("src/rabook_import.zig"),
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        inline_core_mod.addImport("rabook_import_types", types_mod);
+        inline_core_mod.linkLibrary(core_lib);
         const arch_lib = b.dependency("fw_arch_armv8m", .{ .target = target, .optimize = optimize }).artifact("fw_arch_armv8m");
+        inline_core_mod.linkLibrary(fs_lib);
+        inline_core_mod.linkLibrary(arch_lib);
+        const inline_core_tests = b.addTest(.{
+            .name = "rabook_import_inline_tests",
+            .root_module = inline_core_mod,
+        });
+        test_step.dependOn(&b.addRunArtifact(inline_core_tests).step);
+
         const jpeg_lib = b.dependency("fw_jpeg", .{ .target = target, .optimize = optimize }).artifact("fw_jpeg");
         const compress_dep = b.dependency("fw_compress", .{ .target = target, .optimize = optimize });
         const webp_dep = b.dependency("fw_webp", .{ .target = target, .optimize = optimize });

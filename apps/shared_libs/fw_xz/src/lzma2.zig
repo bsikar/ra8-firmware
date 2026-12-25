@@ -336,3 +336,29 @@ pub const Decoder = struct {
         self.state = .control;
     }
 };
+
+test "lzma2: decodeDictSize matches XZ spec 0..40 and rejects prop > 40" {
+    const testing = std.testing;
+    try testing.expectEqual(@as(u32, 4096), try decodeDictSize(0));
+    try testing.expectEqual(@as(u32, 6144), try decodeDictSize(1));
+    try testing.expectEqual(@as(u32, 8192), try decodeDictSize(2));
+    try testing.expectEqual(@as(u32, 0xFFFFFFFF), try decodeDictSize(40));
+    try testing.expectError(error.InvalidDictProp, decodeDictSize(41));
+    try testing.expectError(error.InvalidDictProp, decodeDictSize(255));
+}
+
+test "lzma2: Decoder rejects oversized dict prop and decodes uncompressed chunk" {
+    const testing = std.testing;
+    var dec: Decoder = .{};
+    var small_dict: [4096]u8 = undefined;
+    try testing.expectError(error.DictLimitExceeded, dec.resetForBlock(&small_dict, 2));
+
+    try dec.resetForBlock(&small_dict, 0);
+    // Uncompressed chunk with dict reset (0x01), size_minus_1 = 4 (5 bytes), payload "hello", end marker 0x00.
+    const stream = [_]u8{ 0x01, 0x00, 0x04, 'h', 'e', 'l', 'l', 'o', 0x00 };
+    var out: [16]u8 = undefined;
+    const res = try dec.step(&stream, &out);
+    try testing.expectEqual(StepStatus.finished, res.status);
+    try testing.expectEqual(stream.len, res.in_used);
+    try testing.expectEqualStrings("hello", out[0..res.out_used]);
+}

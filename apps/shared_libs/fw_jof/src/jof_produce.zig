@@ -106,7 +106,7 @@ fn internal_webp_pull_all(
 /// arena (source, aligned; frame; scratch for the libwebp decode), decode to
 /// RGBA8888, and band the frame out through the shared tile path. Ports
 /// priv_jof_webp_transcode verbatim.
-pub fn priv_jof_webp_transcode(
+fn priv_jof_webp_transcode(
     st: *jof_types.jof_prod_state_t,
     pfx: *jof_types.jof_prefix_pull_t,
 ) callconv(.c) jof_types.ra8_err_t {
@@ -169,13 +169,13 @@ pub fn priv_jof_webp_transcode(
 
 /// Store a uint16 little-endian at buf. Ports internal_wr_u16 (the C
 /// mask/shift come from k_jof_byte_mask and k_jof_le_sh8, TU-private there).
-pub fn internal_wr_u16(buf: [*]u8, v: u16) callconv(.c) void {
+fn internal_wr_u16(buf: [*]u8, v: u16) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate(@as(u32, v) >> 8);
 }
 
 /// Store a uint32 little-endian at buf. Ports internal_wr_u32.
-pub fn internal_wr_u32(buf: [*]u8, v: u32) callconv(.c) void {
+fn internal_wr_u32(buf: [*]u8, v: u32) callconv(.c) void {
     buf[0] = @truncate(v & 0xFF);
     buf[1] = @truncate((v >> 8) & 0xFF);
     buf[2] = @truncate((v >> 16) & 0xFF);
@@ -185,7 +185,7 @@ pub fn internal_wr_u32(buf: [*]u8, v: u32) callconv(.c) void {
 /// Append bytes to the caller sink, tracking the atlas offset. Guards the
 /// u32 atlas size cap before delegating to the caller sink. Ports
 /// internal_sink.
-pub fn internal_sink(
+fn internal_sink(
     st: *jof_types.jof_prod_state_t,
     buf: ?[*]const u8,
     len: usize,
@@ -223,7 +223,7 @@ pub export fn priv_jof_prefix_pull(
 
 /// Serialize + sink the 32-byte JOF header from the bound geometry. Ports
 /// internal_emit_header.
-pub fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
+fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
     var hdr: [jof_types.k_jof_hdr_bytes]u8 = undefined;
     @memset(&hdr, 0);
     hdr[0] = 'J';
@@ -243,7 +243,7 @@ pub fn internal_emit_header(st: *jof_types.jof_prod_state_t) callconv(.c) jof_ty
 /// Carve the band, stage, index and compressed-tile buffers. Sizes are
 /// computed in 64-bit and checked against the u32 format cap before any
 /// carve; arena exhaustion fails closed. Ports internal_carve_pixel_path.
-pub fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
+fn internal_carve_pixel_path(st: *jof_types.jof_prod_state_t) callconv(.c) jof_types.ra8_err_t {
     const tw: u16 = st.*.cfg.?.*.tile_w;
     const th: u16 = st.*.cfg.?.*.tile_h;
     const band_bytes: u64 = @as(u64, st.*.w) * @as(u64, th) * @as(u64, st.*.bpp);
@@ -328,7 +328,7 @@ pub export fn priv_jof_on_geom(
 /// zero-heap fw_compress() into the bounded compressed-tile buffer. The
 /// tile's index entry (absolute offset plus stored length) is recorded
 /// before the bytes are sunk. Ports internal_encode_tile.
-pub fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callconv(.c) jof_types.ra8_err_t {
+fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callconv(.c) jof_types.ra8_err_t {
     var out_bytes: ?[*]const u8 = st.*.stage;
     var out_len: u32 = payload;
     if (st.*.cfg.?.*.codec == jof_types.k_jof_codec_deflate) {
@@ -354,7 +354,7 @@ pub fn internal_encode_tile(st: *jof_types.jof_prod_state_t, payload: u32) callc
 /// Iterates the tile columns left to right (row-major tile order), packing
 /// each tile's rows tightly into the stage buffer before encoding. Edge
 /// columns carry their clamped width. Ports internal_flush_band.
-pub fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c) jof_types.ra8_err_t {
+fn internal_flush_band(st: *jof_types.jof_prod_state_t, th: u32) callconv(.c) jof_types.ra8_err_t {
     const stride: u32 = @as(u32, st.*.w) * @as(u32, st.*.bpp);
     var tx: u32 = 0;
     while (tx < @as(u32, st.*.tile_cols)) : (tx += 1) {
@@ -728,4 +728,76 @@ pub export fn jof_produce(cfg: ?*const jof_types.jof_produce_cfg_t, out_info: ?*
         return err;
     }
     return internal_epilogue(st, out_info.?);
+}
+
+test "jof_produce: little-endian encoders and emit_header serialize valid JOF1 header" {
+    const testing = std.testing;
+    var le2: [2]u8 = undefined;
+    internal_wr_u16(&le2, 0x1234);
+    try testing.expectEqualSlices(u8, &.{ 0x34, 0x12 }, &le2);
+
+    var le4: [4]u8 = undefined;
+    internal_wr_u32(&le4, 0x89ABCDEF);
+    try testing.expectEqualSlices(u8, &.{ 0xEF, 0xCD, 0xAB, 0x89 }, &le4);
+
+    var backing: [64]u8 = @splat(0);
+    var store = jof_types.jof_memstore_t{ .buf = &backing, .cap = backing.len, .len = 0 };
+    const cfg = jof_types.jof_produce_cfg_t{
+        .sink = parse.jof_memstore_sink,
+        .sink_ctx = &store,
+        .tile_w = 16,
+        .tile_h = 8,
+        .codec = jof_types.k_jof_codec_raw,
+    };
+    var st = jof_types.jof_prod_state_t{
+        .cfg = &cfg,
+        .w = 32,
+        .h = 16,
+        .bpp = 3,
+        .tile_count = 4,
+    };
+    try testing.expectEqual(jof_types.k_ra8_ok, internal_emit_header(&st));
+    try testing.expectEqual(@as(usize, jof_types.k_jof_hdr_bytes), store.len);
+    try testing.expectEqualStrings("JOF1", backing[0..4]);
+    try testing.expectEqual(@as(u8, 3), backing[jof_types.k_jof_ofs_bpp]);
+    try testing.expectEqual(@as(u8, jof_types.k_jof_codec_raw), backing[jof_types.k_jof_ofs_codec]);
+}
+
+test "jof_produce: priv_jof_prefix_pull replays buffered prefix before delegating" {
+    const testing = std.testing;
+    const Tail = struct {
+        called: bool = false,
+        fn pull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_types.ra8_err_t {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            self.called = true;
+            const take = @min(cap, 2);
+            buf.?[0] = 'X';
+            if (take > 1) buf.?[1] = 'Y';
+            got.?.* = take;
+            return jof_types.k_ra8_ok;
+        }
+    };
+    var tail = Tail{};
+    const head = [_]u8{ 'A', 'B', 'C' };
+    var pfx = jof_types.jof_prefix_pull_t{
+        .head = &head,
+        .head_len = head.len,
+        .pos = 0,
+        .inner = Tail.pull,
+        .inner_ctx = &tail,
+    };
+    var out: [4]u8 = undefined;
+    var got: usize = 0;
+    try testing.expectEqual(jof_types.k_ra8_ok, priv_jof_prefix_pull(&pfx, &out, 2, &got));
+    try testing.expectEqual(@as(usize, 2), got);
+    try testing.expectEqualStrings("AB", out[0..2]);
+    try testing.expect(!tail.called);
+
+    try testing.expectEqual(jof_types.k_ra8_ok, priv_jof_prefix_pull(&pfx, &out, 4, &got));
+    try testing.expectEqual(@as(usize, 1), got);
+    try testing.expectEqual(@as(u8, 'C'), out[0]);
+
+    try testing.expectEqual(jof_types.k_ra8_ok, priv_jof_prefix_pull(&pfx, &out, 4, &got));
+    try testing.expect(tail.called);
+    try testing.expectEqualStrings("XY", out[0..got]);
 }

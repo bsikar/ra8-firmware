@@ -27,7 +27,7 @@ const crc: c_uint = @intCast(jof_types.k_ra8_png_crc_bytes);
 
 /// Pull exactly `len` bytes; EOF mid-read is a protocol error.
 /// Ports priv_jof_png_pull_exact verbatim.
-pub fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*]u8, len: c_uint) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*]u8, len: c_uint) callconv(.c) jof_types.ra8_err_t {
     var done: c_uint = 0;
     while (done < len) {
         var got: usize = 0;
@@ -45,7 +45,7 @@ pub fn priv_jof_png_pull_exact(st: *jof_types.ra8_png_state_t, buf: [*]u8, len: 
 
 /// Discard exactly `len` source bytes over a fixed-size stack scratch.
 /// Ports priv_jof_png_skip verbatim.
-pub fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) callconv(.c) jof_types.ra8_err_t {
     var scratch: [jof_types.k_ra8_png_skip_chunk]u8 = @splat(0);
     var left: c_uint = len;
     while (left > 0) {
@@ -61,7 +61,7 @@ pub fn priv_jof_png_skip(st: *jof_types.ra8_png_state_t, len: c_uint) callconv(.
 
 /// Read one 8-byte chunk header (length + type, both big-endian) and enforce
 /// the spec length cap. Ports priv_jof_png_chunk_hdr verbatim.
-pub fn priv_jof_png_chunk_hdr(st: *jof_types.ra8_png_state_t, out_len: *c_uint, out_type: *c_uint) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_chunk_hdr(st: *jof_types.ra8_png_state_t, out_len: *c_uint, out_type: *c_uint) callconv(.c) jof_types.ra8_err_t {
     var hdr: [jof_types.k_ra8_png_chunk_hdr]u8 = @splat(0);
     const err = priv_jof_png_pull_exact(st, &hdr, jof_types.k_ra8_png_chunk_hdr);
     if (err != jof_types.k_ra8_ok) {
@@ -200,7 +200,7 @@ fn internal_png_parse_trns(st: *jof_types.ra8_png_state_t, len: c_uint) jof_type
 
 /// Verify the 8-byte signature, then parse + validate the IHDR.
 /// Ports priv_jof_png_prologue verbatim.
-pub fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ushort, max_h: c_ushort) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ushort, max_h: c_ushort) callconv(.c) jof_types.ra8_err_t {
     const png_sig = [jof_types.k_ra8_png_sig_bytes]u8{
         @intCast(jof_types.k_ra8_png_sig_high),
         'P',
@@ -224,7 +224,7 @@ pub fn priv_jof_png_prologue(st: *jof_types.ra8_png_state_t, max_w: c_ushort, ma
 
 /// Dispatch one pre-IDAT chunk (PLTE / tRNS / ancillary / stray IEND).
 /// Ports priv_jof_png_pre_idat verbatim.
-pub fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint, typ: c_uint) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint, typ: c_uint) callconv(.c) jof_types.ra8_err_t {
     if (typ == @as(c_uint, @intCast(jof_types.k_ra8_png_type_plte))) {
         return internal_png_parse_plte(st, len);
     }
@@ -240,7 +240,7 @@ pub fn priv_jof_png_pre_idat(st: *jof_types.ra8_png_state_t, len: c_uint, typ: c
 /// Walk the post-IDAT chunks until IEND (ancillary chunks skipped); when the
 /// zlib stream ended inside the last IDAT, consume that IDAT's trailing CRC
 /// first. Ports priv_jof_png_finish verbatim.
-pub fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_types.ra8_err_t {
+fn priv_jof_png_finish(st: *jof_types.ra8_png_state_t) callconv(.c) jof_types.ra8_err_t {
     var len: c_uint = st.*.pending_len;
     var typ: c_uint = st.*.pending_type;
     if (st.*.pending_valid == 0) {
@@ -674,3 +674,56 @@ pub export fn priv_jof_png_rows(
 // internal_any_workspace_overlap, internal_check_workspace_spans,
 // internal_check_workspace, internal_duplicate_count, internal_audit_context_t,
 // internal_audit_tile, jof_audit_requirements, jof_audit. Sibling C
+
+test "jof_png: pull_exact, skip, and chunk_hdr parse big-endian headers and fail closed on EOF" {
+    const testing = @import("std").testing;
+    const Feed = struct {
+        data: []const u8,
+        pos: usize = 0,
+        fn pull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_types.ra8_err_t {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            const rem = self.data.len - self.pos;
+            const take = @min(cap, rem);
+            if (take > 0) @memcpy(buf.?[0..take], self.data[self.pos .. self.pos + take]);
+            self.pos += take;
+            got.?.* = take;
+            return jof_types.k_ra8_ok;
+        }
+    };
+    const raw = [_]u8{
+        0x00, 0x00, 0x00, 0x0D, // length = 13
+        'I', 'H', 'D', 'R', // type = IHDR
+        0xAA, 0xBB, 0xCC, // 3 bytes to skip
+    };
+    var feed = Feed{ .data = &raw };
+    var st = jof_types.ra8_png_state_t{ .pull = Feed.pull, .pull_ctx = &feed };
+
+    var len: c_uint = 0;
+    var typ: c_uint = 0;
+    try testing.expectEqual(jof_types.k_ra8_ok, priv_jof_png_chunk_hdr(&st, &len, &typ));
+    try testing.expectEqual(@as(c_uint, 13), len);
+    try testing.expectEqual(jof_types.k_ra8_png_type_ihdr, typ);
+
+    try testing.expectEqual(jof_types.k_ra8_ok, priv_jof_png_skip(&st, 3));
+    try testing.expectEqual(jof_types.k_ra8_err_protocol_error, priv_jof_png_skip(&st, 1));
+}
+
+test "jof_png: prologue rejects invalid PNG signature before parsing IHDR" {
+    const testing = @import("std").testing;
+    const Feed = struct {
+        data: []const u8,
+        pos: usize = 0,
+        fn pull(ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) jof_types.ra8_err_t {
+            const self: *@This() = @ptrCast(@alignCast(ctx.?));
+            const take = @min(cap, self.data.len - self.pos);
+            if (take > 0) @memcpy(buf.?[0..take], self.data[self.pos .. self.pos + take]);
+            self.pos += take;
+            got.?.* = take;
+            return jof_types.k_ra8_ok;
+        }
+    };
+    const bad_sig = [_]u8{ 0x89, 'P', 'N', 'X', 0x0D, 0x0A, 0x1A, 0x0A };
+    var feed = Feed{ .data = &bad_sig };
+    var st = jof_types.ra8_png_state_t{ .pull = Feed.pull, .pull_ctx = &feed };
+    try testing.expectEqual(jof_types.k_ra8_err_protocol_error, priv_jof_png_prologue(&st, 64, 64));
+}

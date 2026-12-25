@@ -88,7 +88,6 @@ pub const fw_rabook_xml_parse_chapter = xml_shim.fw_rabook_xml_parse_chapter;
 pub const priv_ra8_rabook_xml_select_unvalidated_test = xml_shim.priv_ra8_rabook_xml_select_unvalidated_test;
 pub const priv_ra8_rabook_xml_emit_unvalidated_test = xml_shim.priv_ra8_rabook_xml_emit_unvalidated_test;
 
-pub const priv_rabook_pipeline_check_common = pipeline.priv_rabook_pipeline_check_common;
 pub const rabook_compile_from_epub_to_buffer = pipeline.rabook_compile_from_epub_to_buffer;
 pub const rabook_compile_from_epub = pipeline_fs.rabook_compile_from_epub;
 pub const fw_rabook_raster_encode = raster.fw_rabook_raster_encode;

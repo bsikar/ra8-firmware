@@ -198,3 +198,41 @@ pub fn fw_rabook_gray8_encode(
     out_size.* = n_bytes;
     return t.k_ra8_ok;
 }
+
+test "fw_rabook_gray4: output_dims preserves aspect ratio and handles zero inputs" {
+    const testing = std.testing;
+    var w: u16 = 99;
+    var h: u16 = 99;
+    fw_rabook_gray4_output_dims(0, 100, 50, &w, &h);
+    try testing.expectEqual(@as(u16, 0), w);
+    try testing.expectEqual(@as(u16, 0), h);
+
+    fw_rabook_gray4_output_dims(40, 20, 100, &w, &h);
+    try testing.expectEqual(@as(u16, 40), w);
+    try testing.expectEqual(@as(u16, 20), h);
+
+    fw_rabook_gray4_output_dims(200, 100, 50, &w, &h);
+    try testing.expectEqual(@as(u16, 50), w);
+    try testing.expectEqual(@as(u16, 25), h);
+}
+
+test "fw_rabook_gray4: downscale, gray4 nibble packing, and gray8 encode enforce buffer caps" {
+    const testing = std.testing;
+    const src = [_]u8{ 0, 17, 238, 255 };
+    var down: [1]u8 = .{0};
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_gray4_downscale(&src, 2, 2, &down, 1, 1));
+    try testing.expectEqual(@as(u8, 0), down[0]);
+    try testing.expectEqual(t.k_ra8_err_invalid_arg, fw_rabook_gray4_downscale(&src, 2, 2, &down, 0, 1));
+
+    var out4: [2]u8 = @splat(0);
+    var out_sz: u32 = 0;
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_gray4_encode(&src, 4, 1, &out4, out4.len, &out_sz));
+    try testing.expectEqual(@as(u32, 2), out_sz);
+    try testing.expectEqual(@as(u8, 0x01), out4[0]);
+    try testing.expectEqual(@as(u8, 0xEF), out4[1]);
+    try testing.expectEqual(t.k_ra8_err_no_mem, fw_rabook_gray4_encode(&src, 4, 1, &out4, 1, &out_sz));
+
+    var out8: [4]u8 = @splat(0);
+    try testing.expectEqual(t.k_ra8_ok, fw_rabook_gray8_encode(&src, 4, 1, &out8, out8.len, &out_sz));
+    try testing.expectEqualSlices(u8, &src, &out8);
+}

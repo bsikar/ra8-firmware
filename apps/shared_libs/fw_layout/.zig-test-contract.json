@@ -10,6 +10,7 @@
     "src/css.zig",
     "src/selector.zig",
     "src/style.zig",
+    "src/style_tables.zig",
     "src/bidi.zig",
     "src/display_list.zig",
     "src/inline.zig",
@@ -17,5 +18,5 @@
     "src/layout.zig",
     "tests/layout_test.zig"
   ],
-  "minimum_tests": 16
+  "minimum_tests": 30
 }
