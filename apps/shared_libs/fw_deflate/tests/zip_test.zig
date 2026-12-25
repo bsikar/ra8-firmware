@@ -251,3 +251,12 @@ test "ZIP reader rejects corrupted CRC, zip-bomb size lie, encrypted flag, and b
         try std.testing.expectError(error.EocdNotFound, zd.ZipReader.open(sm.media(), &tail));
     }
 }
+
+test "zip SliceMedia and SliceSink reject misaligned opaque ctx" {
+    var raw: [64]u8 align(16) = @splat(0);
+    var dst: [8]u8 = @splat(0);
+    var sm = zd.zip_reader.SliceMedia.init(&dst);
+    var ss = zd.zip_writer.SliceSink.init(&dst);
+    try std.testing.expectError(error.IoFailed, sm.media().read_fn(@ptrCast(&raw[1]), 0, &dst));
+    try std.testing.expectError(error.IoFailed, ss.sink().write_fn(@ptrCast(&raw[1]), &dst));
+}

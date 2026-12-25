@@ -51,6 +51,14 @@ fn findUdpSlot(sock_opt: ?*const nt.NxUdpSocket) ?usize {
     return null;
 }
 
+fn mapCloseError(err: types.Error, invalid_handle_code: u32) u32 {
+    return switch (err) {
+        error.InvalidHandle => invalid_handle_code,
+        error.NotConnected, error.InvalidState => nt.NX_NOT_CONNECTED,
+        else => nt.NX_NOT_SUCCESSFUL,
+    };
+}
+
 pub export fn _nx_udp_socket_create(
     ip_opt: ?*nt.NxIp,
     sock_opt: ?*nt.NxUdpSocket,
@@ -90,15 +98,19 @@ pub export fn _nxe_udp_socket_create(
 pub export fn nx_udp_socket_delete(sock_opt: ?*nt.NxUdpSocket) callconv(.c) u32 {
     const ui = findUdpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const us = &s_udp_slots[ui];
+    var status: u32 = nt.NX_SUCCESS;
     if (us.handle) |h| {
         const slot = &ip_compat.s_ip_slots[us.ip_slot_idx];
         slot.lock();
-        slot.stack.udpUnbind(h) catch {};
+        slot.stack.udpUnbind(h) catch |err| {
+            status = mapCloseError(err, nt.NX_NOT_BOUND);
+        };
         slot.unlock();
+        us.handle = null;
     }
     us.in_use = false;
     sock_opt.?.nx_udp_socket_id = 0;
-    return nt.NX_SUCCESS;
+    return status;
 }
 
 pub export fn _nx_tcp_socket_create(
@@ -145,13 +157,24 @@ pub fn nx_tcp_socket_delete(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
     const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
+    var status: u32 = nt.NX_SUCCESS;
     slot.lock();
-    if (ts.conn_handle) |h| slot.stack.tcpAbort(h) catch {};
-    if (ts.listen_handle) |h| slot.stack.tcpAbort(h) catch {};
+    if (ts.conn_handle) |h| {
+        slot.stack.tcpAbort(h) catch |err| {
+            status = mapCloseError(err, nt.NX_NOT_CONNECTED);
+        };
+        ts.conn_handle = null;
+    }
+    if (ts.listen_handle) |h| {
+        slot.stack.tcpAbort(h) catch |err| {
+            if (status == nt.NX_SUCCESS) status = mapCloseError(err, nt.NX_NOT_CONNECTED);
+        };
+        ts.listen_handle = null;
+    }
     slot.unlock();
     ts.in_use = false;
     sock_opt.?.nx_tcp_socket_id = 0;
-    return nt.NX_SUCCESS;
+    return status;
 }
 
 pub fn nx_tcp_client_socket_bind(sock_opt: ?*nt.NxTcpSocket, _: u32, _: usize) callconv(.c) u32 {
@@ -259,15 +282,18 @@ pub export fn _nxe_tcp_server_socket_accept(sock_opt: ?*nt.NxTcpSocket, wait_opt
 pub export fn nx_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
+    var status: u32 = nt.NX_SUCCESS;
     if (ts.conn_handle) |h| {
         const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
         slot.lock();
-        slot.stack.tcpClose(h) catch {};
+        slot.stack.tcpClose(h) catch |err| {
+            status = mapCloseError(err, nt.NX_NOT_CONNECTED);
+        };
         slot.unlock();
         ip_compat.flushTx(slot);
         ts.conn_handle = null;
     }
-    return nt.NX_SUCCESS;
+    return status;
 }
 pub export fn _nxe_tcp_server_socket_unaccept(sock_opt: ?*nt.NxTcpSocket) callconv(.c) u32 {
     return nx_tcp_server_socket_unaccept(sock_opt);
@@ -375,15 +401,18 @@ pub export fn _nxe_tcp_socket_receive(sock_opt: ?*nt.NxTcpSocket, pkt_out_opt: ?
 pub export fn nx_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, _: usize) callconv(.c) u32 {
     const ti = findTcpSlot(sock_opt) orelse return nt.NX_PTR_ERROR;
     const ts = &s_tcp_slots[ti];
+    var status: u32 = nt.NX_SUCCESS;
     if (ts.conn_handle) |h| {
         const slot = &ip_compat.s_ip_slots[ts.ip_slot_idx];
         slot.lock();
-        slot.stack.tcpClose(h) catch {};
+        slot.stack.tcpClose(h) catch |err| {
+            status = mapCloseError(err, nt.NX_NOT_CONNECTED);
+        };
         slot.unlock();
         ip_compat.flushTx(slot);
         ts.conn_handle = null;
     }
-    return nt.NX_SUCCESS;
+    return status;
 }
 pub export fn _nxe_tcp_socket_disconnect(sock_opt: ?*nt.NxTcpSocket, w: usize) callconv(.c) u32 {
     return nx_tcp_socket_disconnect(sock_opt, w);

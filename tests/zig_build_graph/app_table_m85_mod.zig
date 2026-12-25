@@ -99,6 +99,7 @@ pub const apps = [_]CrossApp{
             // a single module graph.
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
             .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .stack_bytes = 8192,
     },
@@ -152,6 +153,7 @@ pub const apps = [_]CrossApp{
             // a single module graph.
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
             .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_translate_m33",
         .stack_bytes = 8192,
@@ -171,6 +173,7 @@ pub const apps = [_]CrossApp{
         .zig_main_imports = &.{
             .{ .name = "app_resident", .dep = "fw_app", .module = "app_resident" },
             .{ .name = "fw_rtos", .path = "libs/fw_rtos/src/root.zig" },
+            .{ .name = "ra8_nsc_appimg_pubkey", .dep = "ra8_nsc", .module = "ra8_nsc_appimg_pubkey" },
         },
         .fwapp_module = "mod_touch_led_m33",
         .stack_bytes = 8192,

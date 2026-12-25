@@ -762,11 +762,11 @@ pub fn TlsServer(comptime Crypto: type, comptime buf_cfg: cli.BufferConfig) type
         }
 
         pub fn close(self: *Self, transport: cli.Transport) cli.TlsError!void {
+            defer self.deinit();
             if (self.connected) {
                 const alert = [_]u8{ @backingInt(rec.AlertLevel.warning), @backingInt(rec.AlertDescription.close_notify) };
                 try self.sendSealed(transport, .alert, &alert);
             }
-            self.deinit();
         }
 
         fn ratchetReadKeys(self: *Self) cli.TlsError!void {

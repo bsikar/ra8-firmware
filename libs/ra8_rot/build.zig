@@ -43,9 +43,11 @@ pub fn build(b: *std.Build) void {
         .default_target = ra8_build.hostDefaultTargetQuery(b),
     });
     const optimize = b.standardOptimizeOption(.{});
-    const core_mod = b.dependency("fw_core", .{ .target = target, .optimize = optimize }).module("fw_core");
+    const core_dep = b.dependency("fw_core", .{ .target = target, .optimize = optimize });
+    const core_mod = core_dep.module("fw_core");
     const hal_mod = b.dependency("ra8_hal", .{ .target = target, .optimize = optimize }).module("ra8_hal");
-    const psa_mod = b.dependency("fw_crypto", .{ .target = target, .optimize = optimize }).module("fw_crypto");
+    const psa_dep = b.dependency("fw_crypto", .{ .target = target, .optimize = optimize });
+    const psa_mod = psa_dep.module("fw_crypto");
 
     const root_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -103,6 +105,12 @@ pub fn build(b: *std.Build) void {
         root_module.addImport(unit.name, logic);
         const tests = b.addTest(.{ .root_module = logic });
         test_step.dependOn(&b.addRunArtifact(tests).step);
+        if (comptime std.mem.eql(u8, unit.name, "dfu_decrypt")) {
+            const abi_tests = b.addTest(.{ .root_module = abi });
+            abi_tests.root_module.linkLibrary(core_dep.artifact("fw_core"));
+            abi_tests.root_module.linkLibrary(psa_dep.artifact("fw_crypto"));
+            test_step.dependOn(&b.addRunArtifact(abi_tests).step);
+        }
     }
 
     const library = b.addLibrary(.{

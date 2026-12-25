@@ -112,6 +112,18 @@ fn zipFree(zip: *MzZipArchive, ptr: ?*anyopaque) void {
     }
 }
 
+fn alignedMut(comptime T: type, raw: ?*anyopaque) ?*T {
+    const p = raw orelse return null;
+    if (!std.mem.isAligned(@intFromPtr(p), @alignOf(T))) return null;
+    return @ptrCast(@alignCast(p));
+}
+
+fn alignedConst(comptime T: type, raw: ?*const anyopaque) ?*const T {
+    const p = raw orelse return null;
+    if (!std.mem.isAligned(@intFromPtr(p), @alignOf(T))) return null;
+    return @ptrCast(@alignCast(p));
+}
+
 const ReaderState = struct {
     reader: ZipReader,
     mem_bytes: ?[*]const u8 = null,
@@ -123,7 +135,7 @@ const ReaderState = struct {
 };
 
 fn memReadCallback(opaque_ctx: ?*anyopaque, offset: u64, dst_ptr: ?*anyopaque, n: usize) callconv(.c) usize {
-    const st: *const ReaderState = @ptrCast(@alignCast(opaque_ctx orelse return 0));
+    const st = alignedConst(ReaderState, opaque_ctx) orelse return 0;
     const mem = st.mem_bytes orelse return 0;
     const dst: [*]u8 = @ptrCast(dst_ptr orelse return 0);
     if (offset >= st.mem_size) return 0;
@@ -134,7 +146,7 @@ fn memReadCallback(opaque_ctx: ?*anyopaque, offset: u64, dst_ptr: ?*anyopaque, n
 }
 
 fn zipReadCallback(ctx: ?*anyopaque, offset: u64, dst: []u8) zf.IoError!usize {
-    const zip: *MzZipArchive = @ptrCast(@alignCast(ctx orelse return error.IoFailed));
+    const zip = alignedMut(MzZipArchive, ctx) orelse return error.IoFailed;
     const rf = zip.m_pRead orelse return error.IoFailed;
     return rf(zip.m_pIO_opaque, offset, dst.ptr, dst.len);
 }
@@ -173,7 +185,11 @@ pub export fn fw_zip_reader_init(pZip: ?*MzZipArchive, size: u64, flags: u32) ca
         zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
         return MZ_FALSE;
     };
-    const st: *ReaderState = @ptrCast(@alignCast(raw));
+    const st = alignedMut(ReaderState, raw) orelse {
+        zipFree(zip, raw);
+        zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
+        return MZ_FALSE;
+    };
     st.mem_bytes = null;
     st.mem_size = 0;
 
@@ -214,7 +230,11 @@ pub export fn fw_zip_reader_init_mem(pZip: ?*MzZipArchive, pMem: ?*const anyopaq
         zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
         return MZ_FALSE;
     };
-    const st: *ReaderState = @ptrCast(@alignCast(raw));
+    const st = alignedMut(ReaderState, raw) orelse {
+        zipFree(zip, raw);
+        zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
+        return MZ_FALSE;
+    };
     st.mem_bytes = @ptrCast(mem);
     st.mem_size = size;
 
@@ -261,7 +281,7 @@ pub export fn fw_zip_reader_get_num_files(pZip: ?*MzZipArchive) callconv(.c) u32
 pub export fn fw_zip_reader_is_file_a_directory(pZip: ?*MzZipArchive, file_index: u32) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
-    const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
+    const st = alignedMut(ReaderState, zip.m_pState) orelse return MZ_FALSE;
     const entry = st.reader.entryAt(@intCast(file_index), &st.name_buf) catch return MZ_FALSE;
     return if (entry.isDirectory()) MZ_TRUE else MZ_FALSE;
 }
@@ -274,7 +294,7 @@ pub export fn fw_zip_reader_get_filename(
 ) callconv(.c) u32 {
     const zip = pZip orelse return 0;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return 0;
-    const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return 0));
+    const st = alignedMut(ReaderState, zip.m_pState) orelse return 0;
     const entry = st.reader.entryAt(@intCast(file_index), &st.name_buf) catch return 0;
     const req: u32 = @intCast(entry.name.len + 1);
     const dst = pFilename orelse return req;
@@ -296,7 +316,7 @@ pub export fn fw_zip_reader_locate_file(
     const zip = pZip orelse return -1;
     const name_c = pName orelse return -1;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return -1;
-    const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return -1));
+    const st = alignedMut(ReaderState, zip.m_pState) orelse return -1;
     const target = std.mem.span(name_c);
     const found = st.reader.findEntry(target, &st.name_buf) catch return -1;
     if (found) |e| return @intCast(e.index);
@@ -312,7 +332,7 @@ pub export fn fw_zip_reader_file_stat(
     const zip = pZip orelse return MZ_FALSE;
     const stat = pStat orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
-    const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
+    const st = alignedMut(ReaderState, zip.m_pState) orelse return MZ_FALSE;
 
     const found = findEntryAndCdOfs(st, file_index) catch {
         zip.m_last_error = MZ_ZIP_INVALID_HEADER_OR_CORRUPTED;
@@ -351,7 +371,7 @@ const ExtractMemCtx = struct {
 };
 
 fn extractMemSink(raw_ctx: ?*anyopaque, chunk: []const u8) zf.IoError!void {
-    const ctx: *ExtractMemCtx = @ptrCast(@alignCast(raw_ctx orelse return error.IoFailed));
+    const ctx = alignedMut(ExtractMemCtx, raw_ctx) orelse return error.IoFailed;
     if (ctx.pos + chunk.len > ctx.cap) return error.IoFailed;
     @memcpy(ctx.dst[ctx.pos .. ctx.pos + chunk.len], chunk);
     ctx.pos += chunk.len;
@@ -367,7 +387,7 @@ pub export fn fw_zip_reader_extract_to_mem(
     _ = flags;
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return MZ_FALSE;
-    const st: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
+    const st = alignedMut(ReaderState, zip.m_pState) orelse return MZ_FALSE;
     const entry = st.reader.entryAt(@intCast(file_index), &st.name_buf) catch {
         zip.m_last_error = MZ_ZIP_INVALID_HEADER_OR_CORRUPTED;
         return MZ_FALSE;
@@ -413,7 +433,10 @@ pub export fn fw_zip_reader_extract_to_mem(
         return MZ_FALSE;
     };
     defer zipFree(zip, raw_inf);
-    const inflater: *Inflater = @ptrCast(@alignCast(raw_inf));
+    const inflater = alignedMut(Inflater, raw_inf) orelse {
+        zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
+        return MZ_FALSE;
+    };
     inflater.initInPlace();
 
     var sink_ctx = ExtractMemCtx{ .dst = out_ptr, .cap = buf_size, .pos = 0 };
@@ -451,7 +474,7 @@ pub export fn fw_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u
     _ = flags;
     const zip = pZip orelse return null;
     if (zip.m_zip_mode != MZ_ZIP_MODE_READING) return null;
-    const rs: *ReaderState = @ptrCast(@alignCast(zip.m_pState orelse return null));
+    const rs = alignedMut(ReaderState, zip.m_pState) orelse return null;
     const idx16 = std.math.cast(u16, file_index) orelse return null;
     const entry = rs.reader.entryAt(idx16, &rs.name_buf) catch return null;
     if ((entry.flags & zf.Flags.encrypted) != 0) {
@@ -475,7 +498,11 @@ pub export fn fw_zip_reader_extract_iter_new(pZip: ?*MzZipArchive, file_index: u
         zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
         return null;
     };
-    const it: *IterState = @ptrCast(@alignCast(raw));
+    const it = alignedMut(IterState, raw) orelse {
+        zipFree(zip, raw);
+        zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
+        return null;
+    };
     it.zip = zip;
     it.reader_state = rs;
     it.method = entry.method;
@@ -638,7 +665,11 @@ pub export fn fw_zip_writer_init_heap(
         zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
         return MZ_FALSE;
     };
-    const st: *WriterState = @ptrCast(@alignCast(raw));
+    const st = alignedMut(WriterState, raw) orelse {
+        core.hostFree(raw);
+        zip.m_last_error = MZ_ZIP_ALLOC_FAILED;
+        return MZ_FALSE;
+    };
     st.* = .{};
     if (initial_allocation_size > 0) _ = st.data.ensure(initial_allocation_size);
     zip.m_zip_mode = MZ_ZIP_MODE_WRITING;
@@ -670,7 +701,7 @@ pub export fn fw_zip_writer_add_mem_ex_v2(
     _ = pLast_modified;
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_zip_mode != MZ_ZIP_MODE_WRITING) return MZ_FALSE;
-    const st: *WriterState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
+    const st = alignedMut(WriterState, zip.m_pState) orelse return MZ_FALSE;
     const name_c = pArchive_name orelse return MZ_FALSE;
     const name = std.mem.span(name_c);
     if (name.len > 0xFFFF) return MZ_FALSE;
@@ -807,7 +838,7 @@ pub export fn fw_zip_writer_finalize_heap_archive(
     out_buf.* = null;
     out_sz.* = 0;
     if (zip.m_zip_mode != MZ_ZIP_MODE_WRITING) return MZ_FALSE;
-    const st: *WriterState = @ptrCast(@alignCast(zip.m_pState orelse return MZ_FALSE));
+    const st = alignedMut(WriterState, zip.m_pState) orelse return MZ_FALSE;
 
     const cd_offset: u32 = std.math.cast(u32, st.data.len) orelse return MZ_FALSE;
     const cd_size: u32 = std.math.cast(u32, st.cd.len) orelse return MZ_FALSE;
@@ -838,7 +869,11 @@ pub export fn fw_zip_writer_finalize_heap_archive(
 pub export fn fw_zip_writer_end(pZip: ?*MzZipArchive) callconv(.c) i32 {
     const zip = pZip orelse return MZ_FALSE;
     if (zip.m_pState) |raw| {
-        const st: *WriterState = @ptrCast(@alignCast(raw));
+        const st = alignedMut(WriterState, raw) orelse {
+            zip.m_pState = null;
+            zip.m_zip_mode = MZ_ZIP_MODE_INVALID;
+            return MZ_FALSE;
+        };
         st.data.free();
         st.cd.free();
         core.hostFree(raw);

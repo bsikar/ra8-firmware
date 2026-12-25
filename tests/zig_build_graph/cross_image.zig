@@ -342,6 +342,7 @@ pub fn addCrossAppWithExtra(
         const dependency = workspace.dependency(b, lib_name, .{
             .target = arm_target,
             .optimize = app_globals.configuration.zig_optimize,
+            .dlm_lockdown_opt_in = if (std.mem.eql(u8, lib_name, "ra8_hal")) app_globals.dlm_lockdown_opt_in else null,
         });
         archives.append(b.allocator, dependency.artifact(lib_name).getEmittedBin()) catch @panic("OOM");
     }
@@ -374,6 +375,7 @@ pub fn addCrossAppWithExtra(
             const dependency = workspace.dependency(b, uni_lib, .{
                 .target = arm_target,
                 .optimize = app_globals.configuration.zig_optimize,
+                .dlm_lockdown_opt_in = if (std.mem.eql(u8, uni_lib, "ra8_hal")) app_globals.dlm_lockdown_opt_in else null,
             });
             archives.append(b.allocator, dependency.artifact(uni_lib).getEmittedBin()) catch @panic("OOM");
         }
@@ -606,11 +608,16 @@ pub fn addCrossAppWithExtra(
         }
     }
     const fused_boot = app.zig_main != null and vt_unit != null and sys_unit != null;
+    const app_policy: cross_image_zig.AppBuildPolicy = .{
+        .production_build = app_globals.production_build,
+        .allow_test_signing_key = app_globals.allow_test_signing_key,
+        .appimg_pubkey_hex = app_globals.appimg_pubkey_hex,
+    };
     if (app.zig_main) |root| {
         const main_obj = if (fused_boot)
-            cross_image_zig.zigEntryWithBoot(b, app, root, vt_unit.?, sys_unit.?, arm_target, app_globals.configuration.zig_optimize)
+            cross_image_zig.zigEntryWithBoot(b, app, root, vt_unit.?, sys_unit.?, arm_target, app_globals.configuration.zig_optimize, app_policy)
         else
-            cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize);
+            cross_image_zig.zigMain(b, app, root, arm_target, app_globals.configuration.zig_optimize, app_policy);
         objects.append(b.allocator, main_obj) catch @panic("OOM");
     }
     if (fused_boot) {
@@ -633,7 +640,7 @@ pub fn addCrossAppWithExtra(
     if (app.local.ns_memory_map) zig_app_defs.appendSlice(b.allocator, ns_memory_map_defines) catch @panic("OOM");
 
     for (app.local.zig_objects) |zig_rel| {
-        objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize)) catch @panic("OOM");
+        objects.append(b.allocator, cross_image_zig.zigMain(b, app, zig_rel, arm_target, app_globals.configuration.zig_optimize, app_policy)) catch @panic("OOM");
     }
     for (app_sources.items) |source| {
         if (std.mem.endsWith(u8, source, ".zig")) {

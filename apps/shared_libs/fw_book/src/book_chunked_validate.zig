@@ -295,7 +295,11 @@ fn loadChunk(ctx: *ChunkValidate, idx: u32) ra8_err_t {
 /// while resident, and copy until the exact request is met. Reads spanning
 /// chunk boundaries are copied iteratively without recursion.
 fn flatRead(opaque_ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
-    const ctx: *ChunkValidate = @ptrCast(@alignCast(opaque_ctx.?));
+    const raw_ctx = opaque_ctx orelse return k_ra8_err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(ChunkValidate))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const ctx: *ChunkValidate = @ptrCast(@alignCast(raw_ctx));
     var cursor = offset;
     // mcdc-deactivated: flatRead range guard; this callback is reachable only
     // from book_validate_stream_strict, whose priv_book_stream_read applies

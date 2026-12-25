@@ -135,15 +135,20 @@ pub const TzBoundary = struct {
 
     /// Canonical EK-RA8D2 five-region secure-boot SAU partition matching
     /// `libs/ra8_tz_secure_boot/src/internal/sau.zig`.
+    /// Validated at comptime so a misconfigured table fails compilation
+    /// instead of trapping at runtime.
     pub fn ekRa8d2Canonical() TzBoundary {
-        const canonical = [_]SauRegion{
-            .{ .base = 0x1000_0000, .size = 0x0010_0000, .attr = .nsc },
-            .{ .base = 0x1208_0000, .size = 0x0008_0000, .attr = .ns },
-            .{ .base = 0x1200_0000, .size = 0x0001_0000, .attr = .nsc },
-            .{ .base = 0x3210_0000, .size = 0x0010_0000, .attr = .ns },
-            .{ .base = 0x5000_0000, .size = 0x1000_0000, .attr = .ns },
+        return comptime blk: {
+            const canonical = [_]SauRegion{
+                .{ .base = 0x1000_0000, .size = 0x0010_0000, .attr = .nsc },
+                .{ .base = 0x1208_0000, .size = 0x0008_0000, .attr = .ns },
+                .{ .base = 0x1200_0000, .size = 0x0001_0000, .attr = .nsc },
+                .{ .base = 0x3210_0000, .size = 0x0010_0000, .attr = .ns },
+                .{ .base = 0x5000_0000, .size = 0x1000_0000, .attr = .ns },
+            };
+            break :blk init(&canonical, 8, false, true) catch |err|
+                @compileError("ekRa8d2Canonical SAU table invalid: " ++ @errorName(err));
         };
-        return init(&canonical, 8, false, true) catch unreachable;
     }
 
     /// Classify a `[base, base + len)` range against the configured SAU windows.

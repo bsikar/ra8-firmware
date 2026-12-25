@@ -3,6 +3,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //! SPDX-License-Identifier: MIT
 
+const std = @import("std");
 const lp_opts = @import("lp_options");
 const t = @import("er_types");
 const guard = @import("er_nsc_guard");
@@ -108,6 +109,9 @@ var s_reflow_img_arena: extern struct {
 } = .{};
 var s_reader_ready: bool = false;
 
+const k_reflow_text_pool_off: usize = 82088;
+const k_reflow_image_boxes_off: usize = 805064;
+
 const reflow_image_box_t = extern struct {
     x: i32,
     y: i32,
@@ -118,6 +122,25 @@ const reflow_image_box_t = extern struct {
     reserved0: u32,
     reserved1: u32,
 };
+
+fn readReflowImageBox(engine_buf: []const u8, img_idx: u32) ?reflow_image_box_t {
+    const box_size = @sizeOf(reflow_image_box_t);
+    const rel = std.math.mul(usize, @as(usize, img_idx), box_size) catch return null;
+    const off = std.math.add(usize, k_reflow_image_boxes_off, rel) catch return null;
+    if (off > engine_buf.len or box_size > engine_buf.len - off) return null;
+    var box: reflow_image_box_t = undefined;
+    @memcpy(std.mem.asBytes(&box), engine_buf[off..][0..box_size]);
+    return box;
+}
+
+fn readReflowImageHref(engine_buf: []const u8, box: reflow_image_box_t) ?[*:0]const u8 {
+    const off = std.math.add(usize, k_reflow_text_pool_off, @as(usize, box.src_off)) catch return null;
+    if (off >= engine_buf.len) return null;
+    const avail = engine_buf.len - off;
+    if (box.src_len >= avail) return null;
+    if (engine_buf[off + box.src_len] != 0) return null;
+    return @ptrCast(&engine_buf[off]);
+}
 
 const zoom_source_t = extern struct {
     read: ?*anyopaque = null,
@@ -529,11 +552,10 @@ fn nsFigurePresent() void {
 }
 
 fn nsFigureOpen(img_idx: u32, tx: i32, ty: i32) bool {
-    const boxes: [*]const reflow_image_box_t = @ptrCast(@alignCast(&s_reflow_engine[805064]));
-    const box = &boxes[img_idx];
+    const box = readReflowImageBox(&s_reflow_engine, img_idx) orelse return false;
     var bytes: ?[*]const u8 = null;
     var len: usize = 0;
-    const href: [*:0]const u8 = @ptrCast(&s_reflow_engine[82088 + box.src_off]);
+    const href = readReflowImageHref(&s_reflow_engine, box) orelse return false;
     if (nsImageLoader(null, href, box.src_len, &bytes, &len) != t.k_ra8_ok) return false;
     const img_bytes = bytes orelse return false;
 
@@ -889,4 +911,51 @@ pub fn nsSysIdleStep(latched: *bool) void {
     } else if (bl_state != k_display_backlight_state_off) {
         latched.* = false;
     }
+}
+
+test "readReflowImageBox and readReflowImageHref handle unaligned and out-of-bounds buffers" {
+    const buf_len = k_reflow_image_boxes_off + 2 * @sizeOf(reflow_image_box_t);
+    const backing = try std.testing.allocator.alloc(u8, buf_len + 8);
+    defer std.testing.allocator.free(backing);
+    @memset(backing, 0);
+
+    // Shift by +1 byte so engine_buf.ptr is misaligned for reflow_image_box_t (align 4).
+    const unaligned_engine = backing[1 .. 1 + buf_len];
+    const href_str = "images/fig1.png";
+    const src_off: u32 = 17; // odd offset inside text pool
+    @memcpy(unaligned_engine[k_reflow_text_pool_off + src_off ..][0..href_str.len], href_str);
+    unaligned_engine[k_reflow_text_pool_off + src_off + href_str.len] = 0;
+
+    const expected = reflow_image_box_t{
+        .x = 12,
+        .y = 34,
+        .w = 200,
+        .h = 150,
+        .src_off = src_off,
+        .src_len = href_str.len,
+        .reserved0 = 2,
+        .reserved1 = 0,
+    };
+    @memcpy(
+        unaligned_engine[k_reflow_image_boxes_off + @sizeOf(reflow_image_box_t) ..][0..@sizeOf(reflow_image_box_t)],
+        std.mem.asBytes(&expected),
+    );
+
+    const got = readReflowImageBox(unaligned_engine, 1) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(expected, got);
+
+    const got_href = readReflowImageHref(unaligned_engine, got) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings(href_str, std.mem.span(got_href));
+
+    // Out-of-bounds and overflow indices must return null.
+    try std.testing.expect(readReflowImageBox(unaligned_engine, 2) == null);
+    try std.testing.expect(readReflowImageBox(unaligned_engine, std.math.maxInt(u32)) == null);
+    try std.testing.expect(readReflowImageBox(unaligned_engine[0..64], 0) == null);
+
+    // Missing NUL terminator or out-of-bounds href must return null.
+    var bad_box = expected;
+    bad_box.src_len = href_str.len - 1; // points at 'g' instead of NUL
+    try std.testing.expect(readReflowImageHref(unaligned_engine, bad_box) == null);
+    bad_box.src_off = std.math.maxInt(u32);
+    try std.testing.expect(readReflowImageHref(unaligned_engine, bad_box) == null);
 }

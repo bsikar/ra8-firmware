@@ -551,14 +551,24 @@ pub const MqttClient = struct {
         return pid;
     }
 
-    pub fn disconnect(self: *MqttClient, reason_code: u8) void {
+    pub fn disconnect(self: *MqttClient, reason_code: u8) types.Error!void {
+        var send_err: ?types.Error = null;
         if (self.stream) |stream| {
+            defer stream.close();
             if (encodeDisconnect(&self.tx_buf, self.version, reason_code)) |len| {
-                stream.writeAll(self.tx_buf[0..len]) catch {};
-            } else |_| {}
-            stream.close();
+                stream.writeAll(self.tx_buf[0..len]) catch |err| {
+                    send_err = err;
+                };
+            } else |err| {
+                send_err = err;
+            }
         }
         self.stream = null;
+        if (send_err) |err| {
+            self.last_error = err;
+            self.state = .failed;
+            return err;
+        }
         self.state = .disconnected;
     }
 
@@ -847,4 +857,50 @@ test "MQTT 5.0 CONNECT with LWT, QoS 0/1/2 handshakes, deduplication, and keep-a
     try brk_t.writeAll(&.{ 0xd0, 0x00 }); // PINGRESP
     _ = try client.poll(11_120, null);
     try testing.expect(!client.ping_outstanding);
+
+    try client.disconnect(0x00);
+    try testing.expectEqual(MqttClient.State.disconnected, client.state);
+    try testing.expect(client.stream == null);
+    const disc_n = try brk_t.read(&brk_rx);
+    try testing.expectEqual(@as(u8, 0xe0), brk_rx[0]);
+    try testing.expect(disc_n >= 2);
+}
+
+test "MQTT disconnect propagates transport write errors while closing stream" {
+    const FailingStream = struct {
+        closed: bool = false,
+        const vtable: transport_mod.StreamTransport.VTable = .{
+            .read = readImpl,
+            .write = writeImpl,
+            .close = closeImpl,
+            .isEncrypted = isEncryptedImpl,
+        };
+        fn transport(self: *@This()) transport_mod.StreamTransport {
+            return .{ .ctx = self, .vtable = &vtable };
+        }
+        fn readImpl(_: *anyopaque, _: []u8) types.Error!usize {
+            return 0;
+        }
+        fn writeImpl(_: *anyopaque, _: []const u8) types.Error!usize {
+            return error.NotConnected;
+        }
+        fn closeImpl(ctx: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.closed = true;
+        }
+        fn isEncryptedImpl(_: *anyopaque) bool {
+            return false;
+        }
+    };
+
+    var fs: FailingStream = .{};
+    var client: MqttClient = .{};
+    client.stream = fs.transport();
+    client.state = .connected;
+
+    try testing.expectError(error.NotConnected, client.disconnect(0x00));
+    try testing.expect(fs.closed);
+    try testing.expect(client.stream == null);
+    try testing.expectEqual(MqttClient.State.failed, client.state);
+    try testing.expectEqual(@as(?types.Error, error.NotConnected), client.last_error);
 }

@@ -198,13 +198,14 @@ fn stageAndInflate(rd: *const BookChunked, idx: u32, buf: [*]u8, len: u32) ra8_e
 /// in the resident table, stage its compressed stream and inflate it
 /// directly into `buf`. Chunk-aligned by contract.
 pub fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
-    if (ctx == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
     if (buf == null) {
         return k_ra8_err_null_ptr;
     }
-    const rd: *const BookChunked = @ptrCast(@alignCast(ctx.?));
+    if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(BookChunked))) {
+        return k_ra8_err_invalid_arg;
+    }
+    const rd: *const BookChunked = @ptrCast(@alignCast(raw_ctx));
     if (rd.table == null) {
         return k_ra8_err_invalid_state;
     }

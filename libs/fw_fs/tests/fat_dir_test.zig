@@ -268,6 +268,18 @@ test "rename on exFAT dispatches to the exFAT path" {
     try std.testing.expectEqual(err_not_found, err);
 }
 
+test "directory cursor entrypoints reject misaligned ra8_fs_dir_t storage" {
+    fake.reset(fat16);
+    var raw: [@sizeOf(c.ra8_fs_dir_t) + 16]u8 align(16) = @splat(0);
+    const bad_dir: *align(1) c.ra8_fs_dir_t = @ptrCast(&raw[1]);
+    var out: c.ra8_fs_dirent_t = std.mem.zeroes(c.ra8_fs_dirent_t);
+    var got: bool = false;
+
+    try std.testing.expectEqual(err_invalid_arg, dir_ops.ra8_fs_dir_open(@constCast(fake.mount()), "/", bad_dir));
+    try std.testing.expectEqual(err_invalid_arg, dir_ops.ra8_fs_dir_next(bad_dir, &out, &got));
+    try std.testing.expectEqual(err_invalid_arg, dir_ops.ra8_fs_dir_close(bad_dir));
+}
+
 comptime {
     _ = @import("fs_walker_fake.zig");
 }

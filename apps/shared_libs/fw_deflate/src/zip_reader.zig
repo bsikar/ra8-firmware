@@ -51,7 +51,9 @@ pub const SliceMedia = struct {
     }
 
     fn readSlice(ctx: ?*anyopaque, offset: u64, dst: []u8) zf.IoError!usize {
-        const self: *const SliceMedia = @ptrCast(@alignCast(ctx orelse return error.IoFailed));
+        const raw = ctx orelse return error.IoFailed;
+        if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(SliceMedia))) return error.IoFailed;
+        const self: *const SliceMedia = @ptrCast(@alignCast(raw));
         if (offset >= self.bytes.len) return 0;
         const off: usize = @intCast(offset);
         const avail = self.bytes.len - off;

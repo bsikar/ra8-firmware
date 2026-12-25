@@ -525,10 +525,19 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     });
     nsc_mod.addOptions("nsc_options", opts);
     _ = addLib(pb, "ra8_nsc", nsc_mod, false, !isFree(pb));
-    _ = pb.addModule("ra8_nsc_appimg_pubkey", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_pubkey.zig") });
+    const pubkey_prod = pb.opts.production_build orelse false;
+    const pubkey_allow_test = pb.opts.allow_test_signing_key orelse !pubkey_prod;
+    const key_opts = pb.b.addOptions();
+    key_opts.addOption(bool, "production_build", pubkey_prod);
+    key_opts.addOption(bool, "allow_test_key", pubkey_allow_test);
+    key_opts.addOption(?[]const u8, "configured_pubkey_hex", pb.opts.appimg_pubkey_hex);
+    const pubkey_export = pb.addModule("ra8_nsc_appimg_pubkey", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_pubkey.zig") });
+    pubkey_export.addOptions("appimg_key_options", key_opts);
     _ = pb.addModule("ra8_nsc_appimg_verify_facade", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_verify_facade.zig") });
     _ = addLib(pb, "ra8_nsc_appimg", addMod(pb, "src/ra8_nsc_appimg_verify.zig", &.{}, true, null), false, !isFree(pb));
-    _ = addLib(pb, "ra8_nsc_appimg_pubkey", addMod(pb, "src/ra8_nsc_appimg_pubkey.zig", &.{}, true, null), false, !isFree(pb));
+    const pubkey_lib_mod = addMod(pb, "src/ra8_nsc_appimg_pubkey.zig", &.{}, true, null);
+    pubkey_lib_mod.addOptions("appimg_key_options", key_opts);
+    _ = addLib(pb, "ra8_nsc_appimg_pubkey", pubkey_lib_mod, false, !isFree(pb));
 }
 
 fn buildRa8UsbPal(pb: *ws.PkgBuilder) void {

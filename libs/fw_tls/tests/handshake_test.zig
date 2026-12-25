@@ -497,3 +497,60 @@ test "TLS 1.3 via Ra8TlsCTransport C-ABI callbacks + multi-record fragmented pay
     }
     try std.testing.expectEqualSlices(u8, &payload, &received);
 }
+
+test "TLS 1.3 client.close and server.close propagate transport write errors and still deinit" {
+    const FailTx = struct {
+        fn read(_: *anyopaque, _: []u8) cli.TransportError!usize {
+            return cli.TransportError.Closed;
+        }
+        fn write(_: *anyopaque, _: []const u8) cli.TransportError!usize {
+            return cli.TransportError.IoError;
+        }
+    };
+
+    var c_rng = crypto.DeterministicRng.init(@splat(0x73));
+    var s_rng = crypto.DeterministicRng.init(@splat(0x29));
+    var c_prov = crypto.SoftwareProvider.init(&c_rng);
+    var s_prov = crypto.SoftwareProvider.init(&s_rng);
+
+    const now: i64 = try asn1.civilToUnix(2026, 6, 15, 12, 0, 0);
+    const bundle = try generateBundle(&s_prov, false, "close-err.locked.cv", "271231235959Z");
+    var store: verify.TrustStore = .{};
+    try store.addDer(bundle.rootDer());
+
+    const Pipe = srv.LoopbackPipe(24576);
+    var pipe: Pipe = .{};
+    var client = cli.TlsClient(crypto.SoftwareProvider, TestBufCfg).init(&c_prov, .{
+        .server_name = "close-err.locked.cv",
+        .verify_mode = .required,
+        .trust_store = &store,
+        .now_unix = now,
+    });
+    defer client.deinit();
+
+    const chain = [_][]const u8{bundle.leafDer()};
+    var server = srv.TlsServer(crypto.SoftwareProvider, TestBufCfg).init(&s_prov, .{
+        .cert_chain_ders = &chain,
+        .signer = bundle.signer,
+    });
+    defer server.deinit();
+
+    try client.startHandshake(pipe.clientTransport());
+    try server.acceptClientHello(pipe.serverTransport());
+    try client.completeHandshake(pipe.clientTransport());
+    try server.finishHandshake(pipe.serverTransport());
+
+    var dummy_ctx: u8 = 0;
+    const broken: cli.Transport = .{
+        .ctx = &dummy_ctx,
+        .read_fn = &FailTx.read,
+        .write_fn = &FailTx.write,
+    };
+
+    try std.testing.expectError(cli.TransportError.IoError, client.close(broken));
+    try std.testing.expectEqual(cli.State.closed, client.state);
+    try std.testing.expect(!client.isConnected());
+
+    try std.testing.expectError(cli.TransportError.IoError, server.close(broken));
+    try std.testing.expect(!server.connected);
+}

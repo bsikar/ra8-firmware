@@ -544,3 +544,30 @@ test "book_chunked_validate_strict guards" {
     try bcxValidateReaderTable(&v);
     try bcxValidateSpanOverflow(&v);
 }
+
+test "book_chunked opaque entrypoints reject misaligned pointers" {
+    var unaligned_rd: [@sizeOf(book.BookChunked) + 8]u8 align(8) = @splat(0);
+    var unaligned_hdr: [@sizeOf(book.BookHeader) + 8]u8 align(8) = @splat(0);
+    var table_buf: [bcx_table_cap]u64 = @splat(0);
+    var staging: [bcx_staging_cap]u8 = @splat(0);
+    var chunk: [bcx_chunk_bytes]u8 = @splat(0);
+    var scratch: [bcx_validate_scratch]u8 = @splat(0);
+    var rd: book.BookChunked = .{};
+
+    try std.testing.expectEqual(
+        k_ra8_err_invalid_arg,
+        book.book_chunked_open(&unaligned_rd[1], &bcxFileRead, null, 64, &bcxInflate, &table_buf, bcx_table_cap, &staging, bcx_staging_cap),
+    );
+    try std.testing.expectEqual(
+        k_ra8_err_invalid_arg,
+        book.book_chunked_validate_strict(&unaligned_rd[1], &chunk, bcx_chunk_bytes, &scratch, bcx_validate_scratch, null),
+    );
+    try std.testing.expectEqual(
+        k_ra8_err_invalid_arg,
+        book.book_chunked_validate_strict(&rd, &chunk, bcx_chunk_bytes, &scratch, bcx_validate_scratch, &unaligned_hdr[1]),
+    );
+    try std.testing.expectEqual(
+        k_ra8_err_invalid_arg,
+        book.book_chunked_read(&unaligned_rd[1], 0, &chunk, bcx_chunk_bytes),
+    );
+}

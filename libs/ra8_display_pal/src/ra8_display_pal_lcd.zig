@@ -20,7 +20,7 @@ const std = @import("std");
 const build_config = @import("build_config");
 const impl = @import("internal/lcd.zig");
 const core = impl.core;
-const pal = @import("ra8_display_pal.zig");
+pub const pal = @import("ra8_display_pal.zig");
 
 /// Log tag on this backend's lines, matching the C's `s_tag`.
 const tag: [*:0]const u8 = "ra8_display_pal_lcd";
@@ -112,10 +112,11 @@ inline fn dsb() void {
 /// over AXI. The CPU paints through the write-back L1, which the GLCDC never
 /// sees, so the painted rows are written back here. Compiled out when the
 /// archive is built for a target with no cache enabled.
-fn cleanDCache(addr: ?*const anyopaque, bytes: u32) void {
+fn cleanDCache(addr: ?*const anyopaque, bytes: u32) u16 {
     if (build_config.boot_enable_cache_mpu) {
-        _ = ra8_cache_dcache_clean_by_addr(addr, bytes);
+        return ra8_cache_dcache_clean_by_addr(addr, bytes);
     }
+    return core.err_ok;
 }
 
 /// `internal_lcd_bringup_panel`: the seven steps, each bailing out on the
@@ -209,7 +210,11 @@ fn lcdFlush(ctx: ?*anyopaque, rect: core.Rect, hint: u8) callconv(.c) u16 {
 
     const base: ?[*]const u8 = @ptrCast(context.fb.pixels);
     if (base) |pixels| {
-        cleanDCache(pixels + impl.rowSpanOffset(context.fb, rect), impl.rowSpanBytes(context.fb, rect));
+        const cache_err = cleanDCache(pixels + impl.rowSpanOffset(context.fb, rect), impl.rowSpanBytes(context.fb, rect));
+        if (cache_err != core.err_ok) {
+            ra8_log_emit_error(tag, "lcd_flush: dcache_clean failed");
+            return cache_err;
+        }
     }
     dsb();
     return core.err_ok;
@@ -222,7 +227,11 @@ fn lcdClear(ctx: ?*anyopaque, color: u32) callconv(.c) u16 {
     if (pixels) |buffer| {
         const rgb565 = impl.rgb565Of(color);
         for (buffer[0..impl.pixelCount(context.fb)]) |*pixel| pixel.* = rgb565;
-        cleanDCache(buffer, impl.wholeFbBytes(context.fb));
+        const cache_err = cleanDCache(buffer, impl.wholeFbBytes(context.fb));
+        if (cache_err != core.err_ok) {
+            ra8_log_emit_error(tag, "lcd_clear: dcache_clean failed");
+            return cache_err;
+        }
     }
     dsb();
     return core.err_ok;

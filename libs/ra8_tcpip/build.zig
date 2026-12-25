@@ -105,6 +105,24 @@ fn addUnitTests(
     });
     np_mod.addImport("net_types", nt_mod);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = np_mod })).step);
+
+    const net_rt_mod = b.createModule(.{
+        .root_source_file = b.path("src/net_runtime.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    net_rt_mod.addImport("ra8_tcpip", module);
+    net_rt_mod.addImport("net_types", nt_mod);
+
+    const net_sock_test_mod = b.createModule(.{
+        .root_source_file = b.path("tests/host/net_sock_test.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    net_sock_test_mod.addImport("ra8_tcpip", module);
+    net_sock_test_mod.addImport("net_types", nt_mod);
+    net_sock_test_mod.addImport("net_runtime", net_rt_mod);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = net_sock_test_mod })).step);
 }
 
 fn addNetifHostTest(
