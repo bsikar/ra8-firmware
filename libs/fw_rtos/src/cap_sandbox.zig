@@ -203,16 +203,17 @@ pub fn AuditLog(comptime capacity: usize) type {
         total_denials: u64 = 0,
 
         pub fn record(self: *Self, event: AuditEvent) void {
-            self.entries[self.write_idx] = event;
-            self.write_idx = (self.write_idx + 1) % capacity;
+            const idx = self.write_idx % capacity;
+            self.entries[idx] = event;
+            self.write_idx = (idx + 1) % capacity;
             if (self.count < capacity) self.count += 1;
-            self.total_events += 1;
-            if (isDenial(event.outcome)) self.total_denials += 1;
+            self.total_events +|= 1;
+            if (isDenial(event.outcome)) self.total_denials +|= 1;
         }
 
         pub fn latest(self: *const Self) ?AuditEvent {
             if (self.count == 0) return null;
-            const idx = if (self.write_idx == 0) capacity - 1 else self.write_idx - 1;
+            const idx = if (self.write_idx == 0 or self.write_idx > capacity) capacity - 1 else self.write_idx - 1;
             return self.entries[idx];
         }
 
@@ -304,14 +305,15 @@ pub const AppEntry = struct {
     last_denied_cap: u64 = Cap.none,
 
     pub fn appId(self: *const AppEntry) []const u8 {
-        return self.app_id_buf[0..self.app_id_len];
+        const n = @min(@as(usize, self.app_id_len), max_app_id_len);
+        return self.app_id_buf[0..n];
     }
 };
 
 /// Static capability sandbox enforcing permissions for up to `max_apps` apps.
 pub fn SandboxTable(comptime max_apps: usize, comptime audit_capacity: usize) type {
     comptime {
-        std.debug.assert(max_apps > 0);
+        std.debug.assert(max_apps > 0 and max_apps <= std.math.maxInt(u16));
         std.debug.assert(audit_capacity > 0);
     }
     return struct {
@@ -784,4 +786,49 @@ test "network, IPC, display bounds, revocation, and quarantine enforcement" {
     try sb.setQuarantined(slot, true);
     try std.testing.expectError(SandboxError.AppQuarantined, sb.checkOperation(slot, .display_draw, 50));
     try std.testing.expectError(SandboxError.AppQuarantined, sb.checkNetConnect(slot, 443, true, 51));
+}
+
+test "sandbox guards u32 quota overflow, table limits, and audit ring saturation" {
+    var sb = try SandboxTable(2, 2).init(Cap.known_mask);
+    const s0 = try sb.registerApp(.{
+        .app_id = "com.ra8.one",
+        .requested_caps = Cap.fs,
+        .ram_bytes = 1024,
+        .stack_bytes = 1024,
+        .flash_bytes = 1024,
+        .limits = .{ .max_storage_bytes = std.math.maxInt(u32) },
+    });
+    try std.testing.expectError(SandboxError.DuplicateApp, sb.registerApp(.{
+        .app_id = "com.ra8.one",
+        .requested_caps = Cap.none,
+        .ram_bytes = 1024,
+        .stack_bytes = 1024,
+        .flash_bytes = 1024,
+    }));
+    _ = try sb.registerApp(.{
+        .app_id = "com.ra8.two",
+        .requested_caps = Cap.none,
+        .ram_bytes = 1024,
+        .stack_bytes = 1024,
+        .flash_bytes = 1024,
+    });
+    try std.testing.expectError(SandboxError.TableFull, sb.registerApp(.{
+        .app_id = "com.ra8.three",
+        .requested_caps = Cap.none,
+        .ram_bytes = 1024,
+        .stack_bytes = 1024,
+        .flash_bytes = 1024,
+    }));
+
+    try sb.checkFsWriteQuota(s0, 100, 1);
+    try std.testing.expectError(
+        SandboxError.QuotaExceeded,
+        sb.checkFsWriteQuota(s0, std.math.maxInt(u32), 2),
+    );
+
+    sb.audit.total_events = std.math.maxInt(u64);
+    sb.audit.total_denials = std.math.maxInt(u64);
+    sb.audit.record(.{ .tick_ms = 99, .outcome = .denied_quota });
+    try std.testing.expectEqual(std.math.maxInt(u64), sb.audit.total_events);
+    try std.testing.expectEqual(std.math.maxInt(u64), sb.audit.total_denials);
 }

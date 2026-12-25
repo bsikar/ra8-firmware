@@ -199,16 +199,24 @@ pub const NormalizedManifest = struct {
     }
 
     pub fn codeSlice(self: *const NormalizedManifest, image: []const u8) []const u8 {
-        return image[self.payload_offset..][0..self.code_size];
+        const end = std.math.add(usize, self.payload_offset, self.code_size) catch return &.{};
+        if (end > image.len) return &.{};
+        return image[self.payload_offset..end];
     }
 
     pub fn dataSlice(self: *const NormalizedManifest, image: []const u8) []const u8 {
-        return image[self.payload_offset + self.code_size ..][0..self.data_size];
+        const start = std.math.add(usize, self.payload_offset, self.code_size) catch return &.{};
+        const end = std.math.add(usize, start, self.data_size) catch return &.{};
+        if (end > image.len) return &.{};
+        return image[start..end];
     }
 
     pub fn iconSlice(self: *const NormalizedManifest, image: []const u8) ?[]const u8 {
         if (self.icon_length == 0) return null;
-        return image[self.payload_offset + self.icon_offset ..][0..self.icon_length];
+        const start = std.math.add(usize, self.payload_offset, self.icon_offset) catch return null;
+        const end = std.math.add(usize, start, self.icon_length) catch return null;
+        if (end > image.len) return null;
+        return image[start..end];
     }
 };
 
@@ -271,7 +279,8 @@ pub const PackSpec = struct {
 
 /// Compute the exact total byte length needed to pack a v3 package.
 pub fn packedSize(code_len: usize, data_len: usize, has_icon: bool) usize {
-    return Format.header_bytes_v3 + code_len + data_len + (if (has_icon) @as(usize, Format.icon_bytes) else 0);
+    const icon_len: usize = if (has_icon) Format.icon_bytes else 0;
+    return Format.header_bytes_v3 +| code_len +| data_len +| icon_len;
 }
 
 /// Pack and deterministically Ed25519-sign a v3 `.fwapp` into `out_buf` (zero heap).
@@ -283,7 +292,10 @@ pub fn packInto(
     icon: ?*const [Format.icon_bytes]u8,
     key_pair: Ed25519.KeyPair,
 ) Error![]u8 {
-    const need = packedSize(code.len, data.len, icon != null);
+    const icon_extra: usize = if (icon != null) Format.icon_bytes else 0;
+    const cd_len = std.math.add(usize, code.len, data.len) catch return Error.OutOfRange;
+    const payload_total = std.math.add(usize, cd_len, icon_extra) catch return Error.OutOfRange;
+    const need = std.math.add(usize, Format.header_bytes_v3, payload_total) catch return Error.OutOfRange;
     if (out_buf.len < need) return Error.BufferTooSmall;
     if (spec.app_id.len == 0 or spec.app_id.len >= appimg.Width.app_id) return Error.InvalidIdentity;
     if (spec.display_name.len >= appimg.Width.display_name) return Error.InvalidIdentity;
@@ -404,6 +416,7 @@ fn parseLegacy(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManife
 
     const payload_off = hdr.headerSize();
     const payload_len = hdr.payloadLen();
+    if (payload_off > bytes.len or payload_len > bytes.len - payload_off) return Error.ShortImage;
     var digest: [Format.sha256_bytes]u8 = @splat(0);
     Sha256.hash(bytes[payload_off..][0..payload_len], &digest, .{});
 
@@ -510,7 +523,7 @@ fn parseV3(bytes: []const u8, limits: PlatformLimits) Error!NormalizedManifest {
         .header_size = Format.header_bytes_v3,
         .signature_offset = Format.signature_offset_v3,
         .payload_offset = Format.header_bytes_v3,
-        .payload_len = hdr.payloadLen(),
+        .payload_len = plen,
         .icon_offset = hdr.icon_offset,
         .icon_length = hdr.icon_length,
         .payload_sha256 = hdr.payload_sha256,
@@ -560,7 +573,8 @@ test "v3 pack, parse, Ed25519 verify, and tamper detection (zero heap)" {
     try std.testing.expectEqualStrings("Calculator", manifest.displayNameSlice());
     try std.testing.expectEqual(@as(usize, 64), manifest.codeSlice(img).len);
     try std.testing.expectEqual(@as(usize, 4), manifest.dataSlice(img).len);
-    try std.testing.expectEqual(@as(usize, 64), manifest.iconSlice(img).?.len);
+    const icon_slice = manifest.iconSlice(img) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@as(usize, 64), icon_slice.len);
 
     // Withheld capability is rejected.
     try std.testing.expectError(Error.AccessDenied, verify(.{
@@ -636,4 +650,61 @@ test "v3 RAM/stack/flash caps and ABI version-skew enforcement" {
         .granted_caps = CapMask.known,
         .limits = .{ .host_abi_major = 3, .host_abi_minor = 1 },
     }, img_3_1);
+}
+
+test "v3 parser rejects malformed headers and manifest slicers guard truncated buffers" {
+    try std.testing.expectError(Error.ShortImage, parseWithLimits(&[_]u8{ 0, 1, 2 }, .{}));
+
+    var short_magic = [_]u8{ 0, 0, 0, 0, 3, 0, 0, 0 };
+    try std.testing.expectError(Error.InvalidMagic, parseWithLimits(&short_magic, .{}));
+
+    var bad_ver: [8]u8 = undefined;
+    std.mem.writeInt(u32, bad_ver[0..4], Format.magic, .little);
+    std.mem.writeInt(u32, bad_ver[4..8], 99, .little);
+    try std.testing.expectError(Error.UnsupportedFormat, parseWithLimits(&bad_ver, .{}));
+
+    const seed: [32]u8 = @splat(0x21);
+    const kp = try Ed25519.KeyPair.generateDeterministic(seed);
+    const code: [32]u8 = @splat(0x90);
+    const data = [_]u8{ 1, 2, 3, 4 };
+    const icon: [Format.icon_bytes]u8 = @splat(0x55);
+    var buf: [512]u8 = undefined;
+
+    // Invalid flags, capabilities, and traversal identities fail packInto.
+    try std.testing.expectError(Error.InvalidFlags, packInto(&buf, .{
+        .app_id = "com.ra8.ok",
+        .display_name = "Ok",
+        .flags = 0x8000,
+    }, &code, &data, null, kp));
+    try std.testing.expectError(Error.InvalidCapability, packInto(&buf, .{
+        .app_id = "com.ra8.ok",
+        .display_name = "Ok",
+        .capability_mask = @as(u64, 1) << 40,
+    }, &code, &data, null, kp));
+    try std.testing.expectError(Error.InvalidIdentity, packInto(&buf, .{
+        .app_id = "../escape",
+        .display_name = "Bad",
+    }, &code, &data, null, kp));
+
+    const img = try packInto(&buf, .{
+        .app_id = "com.ra8.slice",
+        .display_name = "Slice",
+        .stack_size = 2048,
+        .ram_cap_bytes = 8192,
+        .flash_cap_bytes = 8192,
+    }, &code, &data, &icon, kp);
+
+    const manifest = try parseWithLimits(img, .{});
+    // Truncated backing slices return empty/null instead of trapping OOB.
+    const truncated = img[0..Format.header_bytes_v3];
+    try std.testing.expectEqual(@as(usize, 0), manifest.codeSlice(truncated).len);
+    try std.testing.expectEqual(@as(usize, 0), manifest.dataSlice(truncated).len);
+    try std.testing.expect(manifest.iconSlice(truncated) == null);
+
+    // Non-zero icon_offset with zero icon_length is rejected.
+    var bad_icon: [512]u8 = undefined;
+    @memcpy(bad_icon[0..img.len], img);
+    std.mem.writeInt(u32, bad_icon[120..124], 36, .little);
+    std.mem.writeInt(u32, bad_icon[124..128], 0, .little);
+    try std.testing.expectError(Error.OutOfRange, parseWithLimits(bad_icon[0..img.len], .{}));
 }

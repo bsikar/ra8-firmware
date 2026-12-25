@@ -109,16 +109,16 @@ pub const Header = extern struct {
 
     /// Declared payload length: the module image that follows the header.
     pub fn payloadLen(self: Header) usize {
-        const code_data = @as(usize, self.code_size) + @as(usize, self.data_size);
+        const code_data = @as(usize, self.code_size) +| @as(usize, self.data_size);
         if (self.icon_length > 0) {
-            return @max(code_data, @as(usize, self.icon_offset) + @as(usize, self.icon_length));
+            return @max(code_data, @as(usize, self.icon_offset) +| @as(usize, self.icon_length));
         }
         return code_data;
     }
 
     /// Total declared file length: header plus payload.
     pub fn imageLen(self: Header) usize {
-        return self.headerSize() + self.payloadLen();
+        return self.headerSize() +| self.payloadLen();
     }
 };
 
@@ -178,7 +178,14 @@ fn checkSizes(header: Header, len: usize) Error!void {
         }
     }
 
-    if (len < header.imageLen()) return Error.ShortImage;
+    const code_data_u64: u64 = @as(u64, header.code_size) + @as(u64, header.data_size);
+    const payload_u64: u64 = if (header.format_version >= Format.version_v2 and header.icon_length > 0)
+        @max(code_data_u64, @as(u64, header.icon_offset) + @as(u64, header.icon_length))
+    else
+        code_data_u64;
+    const total_u64: u64 = @as(u64, header.headerSize()) + payload_u64;
+    const total_len: usize = std.math.cast(usize, total_u64) orelse return Error.OutOfRange;
+    if (len < total_len) return Error.ShortImage;
 }
 
 /// Read and validate a header from the head of a file image.

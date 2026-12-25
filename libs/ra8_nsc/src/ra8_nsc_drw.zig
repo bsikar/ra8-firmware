@@ -52,21 +52,23 @@ fn writefmtBpp(fmt: u8) u8 {
 }
 
 fn rectInSurface(x: i16, y: i16, w: u16, h: u16) bool {
-    if (x < 0 or y < 0 or w < k_ra8_drw_min_dim_px or h < k_ra8_drw_min_dim_px or
+    if (w < k_ra8_drw_min_dim_px or h < k_ra8_drw_min_dim_px or
         w > k_ra8_drw_max_width_px or h > k_ra8_drw_max_height_px)
     {
         return false;
     }
-    const x_end: u32 = @as(u32, @intCast(x)) + @as(u32, w);
-    const y_end: u32 = @as(u32, @intCast(y)) + @as(u32, h);
+    const x_u32 = std.math.cast(u32, x) orelse return false;
+    const y_u32 = std.math.cast(u32, y) orelse return false;
+    const x_end: u32 = x_u32 + @as(u32, w);
+    const y_end: u32 = y_u32 + @as(u32, h);
     return x_end <= s_drw_state.pitch_px and y_end <= s_drw_state.height_px;
 }
 
 fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
     const row_bytes: u32 = @as(u32, rect.width_px) * @as(u32, s_drw_state.bpp);
     const pitch_b: usize = @as(usize, s_drw_state.pitch_px) * @as(usize, s_drw_state.bpp);
-    const y_usize: usize = @intCast(rect.y);
-    const x_usize: usize = @intCast(rect.x);
+    const y_usize = std.math.cast(usize, rect.y) orelse return abi.k_ra8_err_invalid_arg;
+    const x_usize = std.math.cast(usize, rect.x) orelse return abi.k_ra8_err_invalid_arg;
 
     if (rect.x == 0 and rect.width_px == s_drw_state.pitch_px) {
         const y_off = std.math.mul(usize, y_usize, pitch_b) catch return abi.k_ra8_err_invalid_arg;
@@ -81,7 +83,8 @@ fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
 
     var r: u16 = 0;
     while (r < rect.height_px) : (r += 1) {
-        const row_off = std.math.mul(usize, y_usize + @as(usize, r), pitch_b) catch return abi.k_ra8_err_invalid_arg;
+        const row_idx = std.math.add(usize, y_usize, @as(usize, r)) catch return abi.k_ra8_err_invalid_arg;
+        const row_off = std.math.mul(usize, row_idx, pitch_b) catch return abi.k_ra8_err_invalid_arg;
         const col_off = std.math.mul(usize, x_usize, @as(usize, s_drw_state.bpp)) catch return abi.k_ra8_err_invalid_arg;
         const row_base = std.math.add(usize, s_drw_state.fb_addr, row_off) catch return abi.k_ra8_err_invalid_arg;
         const row_addr = std.math.add(usize, row_base, col_off) catch return abi.k_ra8_err_invalid_arg;
@@ -96,10 +99,13 @@ fn syncFbRect(rect: *const abi.DrwRect, clean_before: bool) abi.Err {
 }
 
 fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(cfg, s_tag, "drw_init: cfg")) |err| return err;
-    if (!cmse.nsRangeR(cfg, @sizeOf(abi.DrwConfig))) return abi.k_ra8_err_invalid_arg;
+    const cfg_ptr = cfg orelse {
+        abi.ra8_log_emit_error(s_tag, "drw_init: cfg");
+        return abi.k_ra8_err_null_ptr;
+    };
+    if (!cmse.nsRangeR(cfg_ptr, @sizeOf(abi.DrwConfig))) return abi.k_ra8_err_invalid_arg;
 
-    const local_cfg = cfg.?.*;
+    const local_cfg = cfg_ptr.*;
     if (local_cfg.framebuffer_addr == 0) return abi.k_ra8_err_null_ptr;
     const bpp = writefmtBpp(local_cfg.format);
     if (bpp == 0 or local_cfg.pitch_px == 0 or height_px == 0 or
@@ -111,10 +117,11 @@ fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err {
     }
 
     const fb_bytes_wide: u64 = @as(u64, local_cfg.pitch_px) * @as(u64, height_px) * @as(u64, bpp);
-    if (fb_bytes_wide == 0 or fb_bytes_wide > std.math.maxInt(u32)) {
+    const fb_bytes_u32 = std.math.cast(u32, fb_bytes_wide) orelse return abi.k_ra8_err_invalid_arg;
+    if (fb_bytes_u32 == 0) {
         return abi.k_ra8_err_invalid_arg;
     }
-    if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), @truncate(fb_bytes_wide))) {
+    if (!cmse.nsRangeRW(@ptrFromInt(local_cfg.framebuffer_addr), fb_bytes_u32)) {
         return abi.k_ra8_err_invalid_arg;
     }
 
@@ -135,11 +142,14 @@ fn drwInit(cfg: ?*const abi.DrwConfig, height_px: u16) callconv(.c) abi.Err {
 }
 
 fn drwFillRect(rect: ?*const abi.DrwRect) callconv(.c) abi.Err {
-    if (abi.checkNullPtr(rect, s_tag, "drw_fill: rect")) |err| return err;
+    const rect_ptr = rect orelse {
+        abi.ra8_log_emit_error(s_tag, "drw_fill: rect");
+        return abi.k_ra8_err_null_ptr;
+    };
     if (!s_drw_state.ready) return abi.k_ra8_err_not_initialized;
-    if (!cmse.nsRangeR(rect, @sizeOf(abi.DrwRect))) return abi.k_ra8_err_invalid_arg;
+    if (!cmse.nsRangeR(rect_ptr, @sizeOf(abi.DrwRect))) return abi.k_ra8_err_invalid_arg;
 
-    const local_rect = rect.?.*;
+    const local_rect = rect_ptr.*;
     if (!rectInSurface(local_rect.x, local_rect.y, local_rect.width_px, local_rect.height_px)) {
         return abi.k_ra8_err_invalid_arg;
     }
