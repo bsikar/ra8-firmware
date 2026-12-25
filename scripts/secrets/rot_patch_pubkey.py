@@ -26,9 +26,7 @@ def patch(rot_zig: str, snippet_path: str) -> None:
     """Replace the root_public_key array in rot_zig with the snippet's bytes."""
     lines = Path(snippet_path).read_text(encoding="ascii").splitlines()
     body_lines = [
-        _HEX_SUFFIX_RE.sub(r"\1", line)
-        for line in lines
-        if line.strip().startswith("0x")
+        _HEX_SUFFIX_RE.sub(r"\1", line) for line in lines if line.strip().startswith("0x")
     ]
     if not body_lines:
         sys.exit(f"no 0x.. byte lines found in {snippet_path}")

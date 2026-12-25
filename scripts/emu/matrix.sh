@@ -390,7 +390,7 @@ accounted=$((n_ok + n_fault + n_trunc + n_halt + n_unknown + n_build + n_special
 echo ""
 echo "ra8_emulator matrix coverage:"
 echo "  ek_ra8d2 examples : $n_total   (the tier this gate measures)"
-echo "  = report rows     : $((n_total + n_skipped))"
+echo "  = report rows     : $n_total"
 echo ""
 echo "  build failed      : $n_build"
 echo "  faulted           : $n_fault"

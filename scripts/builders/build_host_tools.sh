@@ -8,6 +8,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ZIG_BIN="${RA8_ZIG:-zig}"
 
 tool_dirs() {
   # Every host tool is discovered through its build.zig under tools/<name>/.
@@ -35,7 +36,7 @@ build_one() {
   echo "==> Building tools/$name"
   if [ -f "$dir/build.zig" ]; then
     # Built through the Zig graph, installing its binary under build/bin/.
-    if ! (cd "$dir" && zig build --prefix build); then
+    if ! (cd "$dir" && "$ZIG_BIN" build --prefix build); then
       echo "tools/$name failed to build." >&2
       echo "Run 'just setup' and ensure the pinned Zig toolchain is on PATH (see docs/TOOLCHAIN.md)." >&2
       return 1
@@ -48,12 +49,26 @@ build_one() {
 
 clean_one() {
   local dir="$1" name="${1##*/}"
-  rm -rf -- "$dir/build"
+  rm -rf -- "$dir/build" "$dir/zig-out" "$dir/.zig-cache"
   case "$name" in
     cache_bench) rm -f -- "$dir/cache_bench" "$dir/miniz_host.o" ;;
     reader_vmem) rm -f -- "$dir/reader_vmem" "$dir"/*.trace ;;
     glyph_bench) rm -f -- "$dir/glyph_bench" ;;
   esac
+}
+
+run_selftest() {
+  local listed rc
+  listed="$(list_tools)"
+  [ -n "$listed" ] || { echo "selftest FAIL: list_tools returned empty" >&2; return 1; }
+  rc=0
+  bash "${BASH_SOURCE[0]}" unknown-action >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || { echo "selftest FAIL: expected rc=2 for unknown action, got $rc" >&2; return 1; }
+  rc=0
+  bash "${BASH_SOURCE[0]}" clean __nonexistent_tool__ >/dev/null 2>&1 || rc=$?
+  [ "$rc" -eq 2 ] || { echo "selftest FAIL: expected rc=2 for unknown tool, got $rc" >&2; return 1; }
+  echo "build_host_tools.sh --selftest: PASS ($(printf '%s
+' "$listed" | wc -l | tr -d ' ') tools discovered)"
 }
 
 main() {
@@ -63,9 +78,13 @@ main() {
       list_tools
       return
       ;;
+    --selftest)
+      run_selftest
+      return
+      ;;
     build | clean) ;;
     *)
-      echo "Usage: scripts/builders/build_host_tools.sh {list|build|clean} [all|TOOL]" >&2
+      echo "Usage: scripts/builders/build_host_tools.sh {list|build|clean|--selftest} [all|TOOL]" >&2
       return 2
       ;;
   esac

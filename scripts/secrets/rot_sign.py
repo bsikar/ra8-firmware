@@ -3,7 +3,7 @@
 # Copyright (c) 2026 Brighton Sikarskie
 """Root-of-trust image signer + key ceremony for the RA8D2 secure-boot chain.
 
-The firmware verifier ``ra8_rot_verify_image`` (libs/ra8_dfu/src/ra8_rot.c) accepts a
+The firmware verifier ``ra8_rot_verify_image`` (libs/ra8_rot/src/rot.zig) accepts a
 signed image of the form::
 
     [ body (body_len bytes) ] [ ra8_rot_trailer_t ]
@@ -13,7 +13,7 @@ and default-denies anything without a valid trailer.  Nothing in-tree could
 This tool closes that gap.  It is a build/release-time host tool (never a CI
 gate); it shells out to ``openssl`` so it needs no third-party Python packages.
 
-The trailer is 116 bytes, little-endian, matching ra8_rot.h::ra8_rot_trailer_t::
+The trailer is 116 bytes, little-endian, matching libs/ra8_rot/src/rot.zig::rot.Trailer::
 
     uint32 magic        = 0x524F5431  ("ROT1")
     uint32 version      = 1
@@ -24,7 +24,7 @@ The trailer is 116 bytes, little-endian, matching ra8_rot.h::ra8_rot_trailer_t::
     uint8  sig[64]      = ECDSA-P256 raw r||s over the digest
 
 The public key is the 65-byte uncompressed P-256 point ``0x04 || X || Y`` that is
-embedded in ra8_rot.c::s_rot_root_pubkey.
+embedded in libs/ra8_rot/src/rot.zig::root_public_key.
 
 Commands::
 

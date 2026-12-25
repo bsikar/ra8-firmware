@@ -31,7 +31,7 @@ button_apps="gpio_input_demo"
 touch_click_apps="touch_demo"
 
 # Apps whose rendered chrome is pinned to tests/golden/ereader_chrome.
-# Regenerate after an intentional change via scripts/gen/ereader_golden.py update.
+# Regenerate after an intentional change via `ra8_gen ereader-golden update`.
 golden_apps="ereader_ui"
 golden_dir="$ROOT/tests/golden/ereader_chrome"
 
