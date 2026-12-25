@@ -306,3 +306,25 @@ export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
 comptime {
     _ = @import("driver_stubs.zig");
 }
+
+test "stream exports refuse null/unbound handles and handle hex/u64 boundaries without trapping" {
+    reset();
+    var unbound: Stream = .{};
+    var out_written: u32 = 99;
+    const sample = "ok";
+    try std.testing.expectEqual(st.err_null_ptr, ra8_io_stream_write(null, sample, 2, &out_written));
+    try std.testing.expectEqual(st.err_not_initialized, ra8_io_stream_write(&unbound, sample, 2, &out_written));
+    try std.testing.expectEqual(st.err_null_ptr, ra8_io_stream_flush(null));
+    try std.testing.expectEqual(st.err_not_initialized, ra8_io_stream_flush(&unbound));
+
+    var s: Stream = .{};
+    try std.testing.expectEqual(st.ok, ra8_io_stream_bind(&s, &full, &sink_ctx));
+    try std.testing.expectEqual(st.err_invalid_arg, ra8_io_stream_put_hex(&s, 0x1234, 0));
+    try std.testing.expectEqual(st.err_invalid_arg, ra8_io_stream_put_hex(&s, 0x1234, st.hex_max_digits + 1));
+    try std.testing.expectEqual(st.ok, ra8_io_stream_put_u64(&s, std.math.maxInt(u64)));
+    try std.testing.expectEqualStrings("18446744073709551615", captured[0..captured_len]);
+
+    captured_len = 0;
+    try std.testing.expectEqual(st.ok, ra8_io_stream_put_hex(&s, 0xA5, 8));
+    try std.testing.expectEqualStrings("000000a5", captured[0..captured_len]);
+}

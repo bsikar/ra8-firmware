@@ -8,6 +8,7 @@
 //! sibling Zig modules (RA8FW-1115); the C file keeps the truncate
 //! bodies.
 
+const std = @import("std");
 const c = @import("fs_api.zig");
 const fs_exfat_mutate = @import("ra8_fs_exfat_mutate.zig");
 const fs_exfat_stream = @import("ra8_fs_exfat_stream.zig");
@@ -61,8 +62,9 @@ pub fn internal_trunc_zero_span(m: *const c.ra8_fs_mount_t, cluster: u32, lo: u3
     if (lo >= hi) {
         return ok;
     }
-    const base_lba: u64 = fs_fat_entry.priv_cluster_to_lba(m, cluster);
     const bps: u32 = fs_prim.priv_bps(m);
+    if (bps == 0) return err_protocol;
+    const base_lba: u64 = fs_fat_entry.priv_cluster_to_lba(m, cluster);
     var off = lo;
     while (off < hi) {
         const sec_idx = off / bps;
@@ -94,7 +96,8 @@ pub fn internal_trunc_zero_span(m: *const c.ra8_fs_mount_t, cluster: u32, lo: u3
 /// tail is re-capped with an end-of-chain marker and the rest is freed.
 /// Shrinking to zero drops the whole chain and clears the first cluster.
 pub fn internal_fat_trunc_shrink(file: *c.ra8_fs_file_t, new_size: u32, cbytes: u32) callconv(.c) u16 {
-    const m: *const c.ra8_fs_mount_t = file.mount.?;
+    const m: *const c.ra8_fs_mount_t = file.mount orelse return err_invalid_state;
+    if (cbytes == 0) return err_protocol;
     const new_nclus: u32 = @intCast(internal_trunc_clusters(new_size, cbytes));
     if (new_nclus == 0) {
         if (file.first_cluster >= c.k_cluster_first_data) {
@@ -136,7 +139,7 @@ pub fn internal_fat_trunc_shrink(file: *c.ra8_fs_file_t, new_size: u32, cbytes: 
 /// end-of-chain cluster on at a time, zeroing each as it is created. One
 /// forward pass, linear in the clusters added.
 pub fn internal_fat_trunc_extend(file: *c.ra8_fs_file_t, tail: u32, have: u32, new_nclus: u32, cbytes: u32) callconv(.c) u16 {
-    const m: *const c.ra8_fs_mount_t = file.mount.?;
+    const m: *const c.ra8_fs_mount_t = file.mount orelse return err_invalid_state;
     var cur = tail;
     var owned = have;
     if (owned == 0) {
@@ -176,7 +179,9 @@ pub fn internal_fat_trunc_extend(file: *c.ra8_fs_file_t, tail: u32, have: u32, n
 /// data below it), then the chain is extended from that same cluster so it
 /// is walked only once.
 pub fn internal_fat_trunc_grow(file: *c.ra8_fs_file_t, new_size: u32, cbytes: u32) callconv(.c) u16 {
-    const m: *const c.ra8_fs_mount_t = file.mount.?;
+    const m: *const c.ra8_fs_mount_t = file.mount orelse return err_invalid_state;
+    if (cbytes == 0) return err_protocol;
+    if (file.size_bytes > @as(u64, @intCast(c.k_ra8_fs_fat_max_file_bytes))) return err_invalid_size;
     const old_size: u32 = @intCast(file.size_bytes);
     const old_nclus: u32 = @intCast(internal_trunc_clusters(old_size, cbytes));
     const new_nclus: u32 = @intCast(internal_trunc_clusters(new_size, cbytes));
@@ -207,7 +212,7 @@ pub fn internal_fat_trunc_grow(file: *c.ra8_fs_file_t, new_size: u32, cbytes: u3
 /// a content change even when no byte is written), and marks the handle
 /// dirty so close flushes FSInfo.
 pub fn internal_fat_trunc_commit(file: *c.ra8_fs_file_t) callconv(.c) u16 {
-    const m: *const c.ra8_fs_mount_t = file.mount.?;
+    const m: *const c.ra8_fs_mount_t = file.mount orelse return err_invalid_state;
     const sec = fs_fat_bytes.priv_sec_walk();
     const re = fs_prim.priv_read_sector(m, file.dir_entry_lba, sec);
     if (re != ok) {
@@ -228,7 +233,9 @@ pub fn internal_fat_trunc_commit(file: *c.ra8_fs_file_t) callconv(.c) u16 {
 /// (a shrink can free the cluster it cached, a grow moves the tail), and
 /// rewrites the directory entry once.
 pub fn internal_fat_trunc(file: *c.ra8_fs_file_t, new_size: u32) callconv(.c) u16 {
-    const cbytes = fs_prim.priv_cluster_bytes(file.mount.?);
+    const m = file.mount orelse return err_invalid_state;
+    const cbytes = fs_prim.priv_cluster_bytes(m);
+    if (cbytes == 0) return err_protocol;
     var e: u16 = ok;
     if (new_size < file.size_bytes) {
         e = internal_fat_trunc_shrink(file, new_size, cbytes);
@@ -263,7 +270,8 @@ pub fn internal_exfat_free_run(m: *const c.ra8_fs_mount_t, first: u32, nbytes: u
 /// freed clusters keep their stale FAT links; the bitmap is exFAT's
 /// authority and nothing follows a free cluster's chain.
 pub fn internal_exfat_shrink_chain_tail(file: *c.ra8_fs_file_t, new_nclus: u32, cbytes: u32) callconv(.c) u16 {
-    const m = file.mount.?;
+    const m = file.mount orelse return err_invalid_state;
+    if (new_nclus == 0) return err_protocol;
     var new_tail: u32 = 0;
     const we = internal_trunc_walk(m, file.first_cluster, new_nclus - 1, &new_tail);
     if (we != ok) {
@@ -296,8 +304,11 @@ pub fn internal_exfat_shrink_chain_tail(file: *c.ra8_fs_file_t, new_nclus: u32, 
 /// drops the whole allocation and returns the handle to the empty shape a
 /// fresh open produces.
 pub fn internal_exfat_trunc_shrink(file: *c.ra8_fs_file_t, new_size: u64, cbytes: u32) callconv(.c) u16 {
-    const m = file.mount.?;
-    const new_nclus: u32 = @intCast(internal_trunc_clusters(new_size, cbytes));
+    const m = file.mount orelse return err_invalid_state;
+    if (cbytes == 0) return err_protocol;
+    const new_nclus64 = internal_trunc_clusters(new_size, cbytes);
+    if (new_nclus64 > std.math.maxInt(u32)) return err_invalid_size;
+    const new_nclus: u32 = @intCast(new_nclus64);
     if (new_nclus < file.alloc_clusters) {
         if (new_nclus == 0) {
             const e0 = internal_exfat_free_run(m, file.first_cluster, file.size_bytes, file.no_fat_chain);
@@ -308,12 +319,12 @@ pub fn internal_exfat_trunc_shrink(file: *c.ra8_fs_file_t, new_size: u64, cbytes
             file.no_fat_chain = 1;
             file.tail_cluster = 0;
         } else if (file.no_fat_chain != 0) {
-            const first = file.first_cluster + new_nclus;
+            const first = std.math.add(u32, file.first_cluster, new_nclus) catch return err_protocol;
             const e1 = internal_exfat_free_run(m, first, @as(u64, file.alloc_clusters - new_nclus) * cbytes, 1);
             if (e1 != ok) {
                 return e1;
             }
-            file.tail_cluster = file.first_cluster + new_nclus - 1;
+            file.tail_cluster = first - 1;
         } else {
             const e2 = internal_exfat_shrink_chain_tail(file, new_nclus, cbytes);
             if (e2 != ok) {
@@ -341,7 +352,9 @@ const err_invalid_size: u16 = c.k_ra8_err_invalid_size;
 /// being written for it (exFAT spec sec 7.4.5). Either way the entry set
 /// is rewritten so a later mount sees the new length.
 pub fn internal_exfat_trunc(file: *c.ra8_fs_file_t, new_size: u64) callconv(.c) u16 {
-    const cbytes = fs_prim.priv_cluster_bytes(file.mount.?);
+    const m = file.mount orelse return err_invalid_state;
+    const cbytes = fs_prim.priv_cluster_bytes(m);
+    if (cbytes == 0) return err_protocol;
     if (new_size < file.size_bytes) {
         const e = internal_exfat_trunc_shrink(file, new_size, cbytes);
         if (e != ok) {
@@ -352,7 +365,7 @@ pub fn internal_exfat_trunc(file: *c.ra8_fs_file_t, new_size: u64) callconv(.c) 
         // whole cluster count can never succeed, and discovering that
         // AFTER the bitmap ran dry would leave the volume full for no gain.
         const want = internal_trunc_clusters(new_size, cbytes);
-        if (want > @as(u64, file.mount.?.count_of_clusters)) {
+        if (want > @as(u64, m.count_of_clusters)) {
             return err_no_mem;
         }
         const e = fs_exfat_stream.priv_exfat_ensure_clusters(file, @intCast(want));
@@ -378,8 +391,9 @@ pub fn internal_truncate_locked(file_opt: ?*c.ra8_fs_file_t, new_size: u64) call
     if (file.in_use == 0 or file.mode == c.k_ra8_fs_mode_read) {
         return err_invalid_state;
     }
+    const m = file.mount orelse return err_invalid_state;
     var e: u16 = ok;
-    if (file.mount.?.type == c.k_ra8_fs_type_exfat) {
+    if (m.type == c.k_ra8_fs_type_exfat) {
         e = internal_exfat_trunc(file, new_size);
     } else if (new_size > @as(u64, @intCast(c.k_ra8_fs_fat_max_file_bytes))) {
         // The FAT boundary of the 4 GiB cap: `DIR_FileSize` cannot record

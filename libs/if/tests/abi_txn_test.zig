@@ -270,3 +270,31 @@ test "every transaction entry point refuses an inactive handle" {
         abi.fw_fs_transaction_abort(&transaction),
     );
 }
+
+test "missing transaction vtable ops return err_not_supported instead of trapping" {
+    var rig = fake.Rig{};
+    const empty_txn = abi.TransactionIface{};
+    const port = abi.TransactionPort{ .iface = &empty_txn, .ctx = &rig, .caps = rig.caps };
+    var txn: abi.Transaction = .{};
+    try std.testing.expectEqual(
+        core.err_not_supported,
+        abi.fw_fs_transaction_begin(&port, "/out", core.txn_create_new, &txn, rig.work(), rig.workspace.len),
+    );
+
+    txn = .{ .iface = &empty_txn, .ctx = &rig, .state = rig.work(), .state_bytes = rig.workspace.len, .active = true, .validated = false };
+    var buf: [4]u8 = @splat(0);
+    var written: u32 = 0;
+    const val_fn = struct {
+        fn check(_: ?*anyopaque, _: *abi.File) callconv(.c) core.Err {
+            return core.ok;
+        }
+    }.check;
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_transaction_write(&txn, &buf, 4, &written));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_transaction_seek(&txn, 0));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_transaction_validate(&txn, val_fn, null));
+
+    txn.validated = true;
+    var published: u8 = 0;
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_transaction_commit(&txn, &published));
+    try std.testing.expectEqual(core.err_not_supported, abi.fw_fs_transaction_abort(&txn));
+}

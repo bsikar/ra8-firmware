@@ -362,3 +362,34 @@ export fn ra8_flash_write_block(_: u32, _: [*]const u8, _: u32, _: u8) u16 {
 comptime {
     _ = @import("driver_stubs.zig");
 }
+
+test "vfs namespace returns err_not_supported instead of trapping when optional ops are null" {
+    resetFakes();
+    const empty_ops = ns.Ops{
+        .probe = @ptrCast(&probe_op),
+        .mount = @ptrCast(&mount_op),
+        .unmount = @ptrCast(&unmount_op),
+    };
+    format = .{ .name = "fake", .caps = rw_caps, .ops = &empty_ops };
+
+    var st_out: ns.VfsStat = .{};
+    try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_stat("sd:/a", &st_out));
+    const noop_cb = struct {
+        fn cb(_: ?[*:0]const u8, _: u8, _: u64, _: ?*anyopaque) callconv(.c) void {}
+    }.cb;
+    try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_listdir("sd:/", noop_cb, null));
+
+    var dir: ns.Dir = .{};
+    var ws: [64]u8 align(8) = @splat(0);
+    try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_dir_open("sd:/", &dir, &ws, ws.len));
+    try std.testing.expect(!dir.is_open);
+
+    // Manually synthesize an open Dir backed by null dir_next / dir_close ops.
+    dir = .{ .format = &format, .state = &ws, .state_bytes = ws.len, .is_open = true };
+    var dirent_buf: [ns.dirent_bytes]u8 = @splat(0xAA);
+    var has_entry = true;
+    try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_dir_next(&dir, &dirent_buf, &has_entry));
+    try std.testing.expect(!has_entry);
+    try std.testing.expectEqual(ns.err_not_supported, ns.ra8_io_vfs_dir_close(&dir));
+    try std.testing.expect(!dir.is_open);
+}

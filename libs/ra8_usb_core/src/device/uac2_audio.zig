@@ -115,12 +115,14 @@ pub const ClockSourceDesc = struct {
 
 /// Compute nominal Full-Speed 10.14 feedback value (samples per 1 ms frame).
 pub fn nominalFeedbackFs10_14(rate_hz: u32) u32 {
-    return @intCast((@as(u64, rate_hz) << 14) / 1000);
+    const q14 = (@as(u64, rate_hz) << 14) / 1000;
+    return @intCast(@min(q14, std.math.maxInt(u32)));
 }
 
 /// Compute nominal High-Speed 16.16 feedback value (samples per 125 us microframe).
 pub fn nominalFeedbackHs16_16(rate_hz: u32) u32 {
-    return @intCast((@as(u64, rate_hz) << 16) / 8000);
+    const q16 = (@as(u64, rate_hz) << 16) / 8000;
+    return @intCast(@min(q16, std.math.maxInt(u32)));
 }
 
 /// Encode Full-Speed 10.14 explicit feedback value into 3 little-endian wire bytes.
@@ -273,13 +275,13 @@ pub const Uac2AudioDevice = struct {
         if (!self.speaker_active) return error.InvalidState;
         if (self.fb_busy) return error.Busy;
         const val = self.computeFeedbackValue();
+        self.fb_busy = true;
+        errdefer self.fb_busy = false;
         if (self.cfg.high_speed) {
             encodeFeedbackHs16_16(val, &self.fb_pkt);
-            self.fb_busy = true;
             try dcd.queueIn(ep_fb, self.fb_pkt[0..4]);
         } else {
             encodeFeedbackFs10_14(val, self.fb_pkt[0..3]);
-            self.fb_busy = true;
             try dcd.queueIn(ep_fb, self.fb_pkt[0..3]);
         }
     }
@@ -307,6 +309,7 @@ pub const Uac2AudioDevice = struct {
         });
 
         const fu_len: u16 = 6 + (@as(u16, self.cfg.channels) + 1) * 4;
+        if (self.cfg.enable_speaker and fu_len > 255) return error.InvalidDescriptor;
         var ac_total: u16 = 9 + ClockSourceDesc.wire_len;
         if (self.cfg.enable_speaker) ac_total += 17 + fu_len + 12;
         if (self.cfg.enable_mic) ac_total += 17 + 12;
@@ -402,6 +405,7 @@ pub const Uac2AudioDevice = struct {
     fn writeFeatureUnit(self: *const Uac2AudioDevice, w: *desc.DescWriter) UsbError!void {
         const ch_entries: usize = @as(usize, self.cfg.channels) + 1;
         const total_len: usize = 6 + ch_entries * 4;
+        if (total_len > 255) return error.InvalidDescriptor;
         var hdr = [_]u8{
             @intCast(total_len),
             @backingInt(ch9.DescriptorType.cs_interface),
@@ -527,7 +531,8 @@ pub const Uac2AudioDevice = struct {
             self.rx_head = (self.rx_head + 1) % pcm_ring_cap;
             self.rx_len -= 1;
         }
-        if (self.speaker_active and !self.rx_armed and (pcm_ring_cap - self.rx_len) >= self.cfg.iso_mps) {
+        const mps: usize = @min(@as(usize, self.cfg.iso_mps), max_iso_pkt);
+        if (self.speaker_active and !self.rx_armed and mps > 0 and (pcm_ring_cap - self.rx_len) >= mps) {
             self.armSpeakerRx(dcd);
         }
         return count;
@@ -550,6 +555,10 @@ pub const Uac2AudioDevice = struct {
 
     fn armSpeakerRx(self: *Uac2AudioDevice, dcd: Dcd) void {
         const mps: usize = @min(@as(usize, self.cfg.iso_mps), max_iso_pkt);
+        if (mps == 0) {
+            self.rx_armed = false;
+            return;
+        }
         if (dcd.queueOut(self.cfg.ep_iso_out, self.rx_pkt[0..mps])) {
             self.rx_armed = true;
         } else |_| {
@@ -560,6 +569,7 @@ pub const Uac2AudioDevice = struct {
     fn pumpMicTx(self: *Uac2AudioDevice, dcd: Dcd) UsbError!void {
         if (self.tx_busy or !self.mic_active or self.tx_len == 0) return;
         const mps: usize = @min(@as(usize, self.cfg.iso_mps), max_iso_pkt);
+        if (mps == 0) return;
         const chunk = @min(self.tx_len, mps);
         for (0..chunk) |i| {
             self.tx_pkt[i] = self.tx_ring[self.tx_head];
@@ -567,6 +577,7 @@ pub const Uac2AudioDevice = struct {
         }
         self.tx_len -= chunk;
         self.tx_busy = true;
+        errdefer self.tx_busy = false;
         try dcd.queueIn(self.cfg.ep_iso_in, self.tx_pkt[0..chunk]);
     }
 
@@ -682,7 +693,9 @@ pub const Uac2AudioDevice = struct {
                 }
                 if (setup.b_request == Uac2Request.range and setup.direction() == .in) {
                     const n_rates = self.cfg.supported_rates.len;
-                    const total = 2 + n_rates * 12;
+                    if (n_rates > std.math.maxInt(u16)) return .stall;
+                    const body_bytes = std.math.mul(usize, n_rates, 12) catch return .stall;
+                    const total = std.math.add(usize, 2, body_bytes) catch return .stall;
                     if (total > resp_buf.len) return .stall;
                     std.mem.writeInt(u16, resp_buf[0..2], @intCast(n_rates), .little);
                     for (self.cfg.supported_rates, 0..) |rate, idx| {
@@ -757,6 +770,8 @@ pub const Uac2AudioDevice = struct {
         data: []const u8,
     ) dev_stack.ControlOutResult {
         const self = fromCtx(ctx);
+        const iface_id: u8 = @truncate(setup.w_index & 0xFF);
+        if (iface_id != self.cfg.ac_iface) return .stall;
         const entity_id: u8 = @truncate(setup.w_index >> 8);
         const ctrl_sel: u8 = @truncate(setup.w_value >> 8);
 
@@ -766,14 +781,16 @@ pub const Uac2AudioDevice = struct {
             self.sample_rate_hz = rate;
             return .ack;
         }
-        if (entity_id == self.cfg.feature_unit_id) {
+        if (self.cfg.enable_speaker and entity_id == self.cfg.feature_unit_id) {
             if (ctrl_sel == FeatureUnitControl.mute and data.len == 1) {
                 self.muted = (data[0] != 0);
                 return .ack;
             }
             if (ctrl_sel == FeatureUnitControl.volume and data.len == 2) {
                 const v = std.mem.readInt(i16, data[0..2], .little);
-                self.volume_db256 = std.math.clamp(v, self.cfg.volume_min_db256, self.cfg.volume_max_db256);
+                const lo = @min(self.cfg.volume_min_db256, self.cfg.volume_max_db256);
+                const hi = @max(self.cfg.volume_min_db256, self.cfg.volume_max_db256);
+                self.volume_db256 = std.math.clamp(v, lo, hi);
                 return .ack;
             }
         }
@@ -791,11 +808,11 @@ pub const Uac2AudioDevice = struct {
         if (self.cfg.enable_speaker and ep_addr.raw == self.cfg.ep_iso_out.raw) {
             self.rx_armed = false;
             if (status == .ok) {
-                self.rx_packets += 1;
+                self.rx_packets +|= 1;
                 const n = @min(bytes, self.rx_pkt.len);
                 for (self.rx_pkt[0..n]) |b| {
                     if (self.rx_len >= pcm_ring_cap) {
-                        self.rx_overruns += 1;
+                        self.rx_overruns +|= 1;
                         break;
                     }
                     self.rx_ring[self.rx_tail] = b;
@@ -803,20 +820,21 @@ pub const Uac2AudioDevice = struct {
                     self.rx_len += 1;
                 }
             }
-            if (self.speaker_active and (pcm_ring_cap - self.rx_len) >= self.cfg.iso_mps) {
+            const mps: usize = @min(@as(usize, self.cfg.iso_mps), max_iso_pkt);
+            if (self.speaker_active and mps > 0 and (pcm_ring_cap - self.rx_len) >= mps) {
                 self.armSpeakerRx(dcd);
             }
         } else if (self.cfg.enable_mic and ep_addr.raw == self.cfg.ep_iso_in.raw) {
             self.tx_busy = false;
             if (status == .ok) {
-                self.tx_packets += 1;
+                self.tx_packets +|= 1;
                 self.pumpMicTx(dcd) catch {};
             }
         } else if (self.cfg.ep_fb_in) |ep_fb| {
             if (ep_addr.raw == ep_fb.raw) {
                 self.fb_busy = false;
                 if (status == .ok) {
-                    self.fb_sent_count += 1;
+                    self.fb_sent_count +|= 1;
                 }
             }
         }

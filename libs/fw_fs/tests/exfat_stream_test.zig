@@ -651,3 +651,41 @@ test "flush_set keeps an empty file's stream entry cluster-free" {
 comptime {
     _ = @import("fs_walker_fake.zig");
 }
+
+test "exfat_stream hardening: null mount, zero geometry, oversized entry_set_count, and u64 offset overflow" {
+    reset();
+    var m = mount();
+    var f = std.mem.zeroes(c.ra8_fs_file_t);
+    var lba: u64 = 0;
+    var off: u32 = 0;
+    var room: u32 = 0;
+    const payload = "data";
+
+    // Null mount returns invalid_state instead of trapping on file.mount.?.
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, st.internal_exfat_grow_one(&f));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, st.internal_exfat_slice_at(&f, 0, &lba, &off, &room));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, st.priv_exfat_write_stream(&f, payload, 4));
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, st.priv_exfat_flush_set(&f));
+
+    // Zero sector/cluster size returns invalid_state rather than dividing by zero.
+    f.mount = &m;
+    m.bytes_per_sector = 0;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_state, st.internal_exfat_slice_at(&f, 0, &lba, &off, &room));
+    m.bytes_per_sector = bps;
+
+    // Offset near maxInt(u64) fails cleanly with invalid_size without wrapping.
+    f.offset = std.math.maxInt(u64) - 2;
+    try std.testing.expectEqual(c.k_ra8_err_invalid_size, st.priv_exfat_write_stream(&f, payload, 4));
+
+    // Corrupt entry_set_count (< 2 or exceeding max_set_bytes) returns protocol_error instead of overflowing stack buffer.
+    f.entry_set_count = 1;
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, st.priv_exfat_flush_set(&f));
+    f.entry_set_count = 99;
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, st.priv_exfat_flush_set(&f));
+
+    // Contiguous cluster index overflow returns protocol_error instead of panicking.
+    f.no_fat_chain = 1;
+    f.first_cluster = std.math.maxInt(u32);
+    var out_c: u32 = 0;
+    try std.testing.expectEqual(c.k_ra8_err_protocol_error, st.internal_exfat_cluster_at(&f, 1, &out_c));
+}

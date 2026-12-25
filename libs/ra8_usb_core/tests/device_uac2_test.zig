@@ -270,3 +270,108 @@ test "UAC2 full wire-loopback: Clock Source RANGE/CUR, Feature Unit, Async Feedb
     try std.testing.expect(!dstack.isEndpointConfigured(audio.cfg.ep_iso_out));
     try std.testing.expect(!dstack.isEndpointConfigured(audio.cfg.ep_fb_in.?));
 }
+
+test "UAC2 hardening: feedback clamp, >61-ch descriptor guard, inverted volume clamp, and DCD error unwedge" {
+    // 1. Extreme sample rates saturate u32 cleanly instead of panicking in @intCast.
+    try std.testing.expectEqual(std.math.maxInt(u32), uac2.nominalFeedbackFs10_14(std.math.maxInt(u32)));
+    try std.testing.expectEqual(std.math.maxInt(u32), uac2.nominalFeedbackHs16_16(std.math.maxInt(u32)));
+
+    // 2. Feature unit with >61 channels (>255 byte descriptor) fails cleanly with InvalidDescriptor.
+    const bad_ch = uac2.Uac2AudioDevice.init(.{ .channels = 64, .enable_speaker = true });
+    var raw_desc: [512]u8 = undefined;
+    var dw = usb.descriptor.DescWriter.init(&raw_desc);
+    try std.testing.expectError(error.InvalidDescriptor, bad_ch.writeDescriptors(&dw));
+
+    // 3. Inverted volume bounds never panic in clamp, and speaker-disabled device stalls FU OUT data.
+    const FailingDcd = struct {
+        fn init(_: *anyopaque) ch9.UsbError!void {}
+        fn deinit(_: *anyopaque) void {}
+        fn attach(_: *anyopaque, _: bool) ch9.UsbError!void {}
+        fn getSpeed(_: *anyopaque) ch9.Speed {
+            return .full;
+        }
+        fn setAddress(_: *anyopaque, _: u7) ch9.UsbError!void {}
+        fn configureEndpoint(_: *anyopaque, _: ch9.EndpointConfig) ch9.UsbError!void {}
+        fn unconfigureEndpoint(_: *anyopaque, _: ch9.EndpointAddr) ch9.UsbError!void {}
+        fn stallEndpoint(_: *anyopaque, _: ch9.EndpointAddr) ch9.UsbError!void {}
+        fn clearStall(_: *anyopaque, _: ch9.EndpointAddr) ch9.UsbError!void {}
+        fn isStalled(_: *anyopaque, _: ch9.EndpointAddr) bool {
+            return false;
+        }
+        fn queueIn(_: *anyopaque, _: ch9.EndpointAddr, _: []const u8) ch9.UsbError!void {
+            return error.Busy;
+        }
+        fn queueOut(_: *anyopaque, _: ch9.EndpointAddr, _: []u8) ch9.UsbError!void {
+            return error.Busy;
+        }
+        fn ep0Send(_: *anyopaque, _: []const u8) ch9.UsbError!void {}
+        fn ep0Receive(_: *anyopaque, _: []u8) ch9.UsbError!void {}
+        fn ep0StatusAck(_: *anyopaque) ch9.UsbError!void {}
+        fn ep0Stall(_: *anyopaque) ch9.UsbError!void {}
+        fn remoteWakeup(_: *anyopaque) ch9.UsbError!void {}
+        fn pollEvent(_: *anyopaque) ?usb.dcd.DcdEvent {
+            return null;
+        }
+        fn dcd(self: *@This()) usb.dcd.Dcd {
+            return .{
+                .ptr = self,
+                .vtable = &.{
+                    .init = init,
+                    .deinit = deinit,
+                    .attach = attach,
+                    .getSpeed = getSpeed,
+                    .setAddress = setAddress,
+                    .configureEndpoint = configureEndpoint,
+                    .unconfigureEndpoint = unconfigureEndpoint,
+                    .stallEndpoint = stallEndpoint,
+                    .clearStall = clearStall,
+                    .isStalled = isStalled,
+                    .queueIn = queueIn,
+                    .queueOut = queueOut,
+                    .ep0Send = ep0Send,
+                    .ep0Receive = ep0Receive,
+                    .ep0StatusAck = ep0StatusAck,
+                    .ep0Stall = ep0Stall,
+                    .remoteWakeup = remoteWakeup,
+                    .pollEvent = pollEvent,
+                },
+            };
+        }
+    };
+    var fail_dcd = FailingDcd{};
+
+    // queueFeedback / writeMicPcm DCD error must NOT leave fb_busy / tx_busy wedged true.
+    var dev = uac2.Uac2AudioDevice.init(.{
+        .volume_min_db256 = 0,
+        .volume_max_db256 = -6400, // intentionally inverted
+    });
+    dev.speaker_active = true;
+    dev.mic_active = true;
+    try std.testing.expectError(error.Busy, dev.queueFeedback(fail_dcd.dcd()));
+    try std.testing.expect(!dev.fb_busy);
+    try std.testing.expectError(error.Busy, dev.writeMicPcm(fail_dcd.dcd(), "ABCD"));
+    try std.testing.expect(!dev.tx_busy);
+
+    // Control OUT volume with inverted min/max clamps safely without panic.
+    const drv = dev.classDriver();
+    const vol_setup = ch9.SetupPacket{
+        .bm_request_type = 0x21,
+        .b_request = uac2.Uac2Request.cur,
+        .w_value = @as(u16, uac2.FeatureUnitControl.volume) << 8,
+        .w_index = (@as(u16, dev.cfg.feature_unit_id) << 8) | dev.cfg.ac_iface,
+        .w_length = 2,
+    };
+    var vol_bytes: [2]u8 = undefined;
+    std.mem.writeInt(i16, &vol_bytes, 1000, .little);
+    try std.testing.expectEqual(usb.device.stack.ControlOutResult.ack, drv.vtable.onControlOutData(drv.ptr, fail_dcd.dcd(), vol_setup, &vol_bytes));
+    try std.testing.expectEqual(@as(i16, 0), dev.volume_db256);
+
+    // Wrong interface or speaker disabled stalls FU OUT data cleanly.
+    var mic_only = uac2.Uac2AudioDevice.init(.{ .enable_speaker = false, .enable_mic = true, .iso_mps = 0 });
+    const mic_drv = mic_only.classDriver();
+    try std.testing.expectEqual(usb.device.stack.ControlOutResult.stall, mic_drv.vtable.onControlOutData(mic_drv.ptr, fail_dcd.dcd(), vol_setup, &vol_bytes));
+    mic_only.speaker_active = true;
+    var pcm_out: [8]u8 = @splat(0);
+    try std.testing.expectEqual(@as(usize, 0), mic_only.readSpeakerPcm(fail_dcd.dcd(), &pcm_out));
+    try std.testing.expect(!mic_only.rx_armed);
+}

@@ -176,7 +176,9 @@ fn resolve(path: [*:0]const u8, out: *Target, log: bool) u16 {
     var sub: ?[*:0]const u8 = null;
     const rc = io_vfs.priv_ra8_io_vfs_resolve(path, &slot, null, &sub);
     if (rc != ok) return if (log) logged(rc, "resolve") else rc;
-    out.* = .{ .slot = slot.?, .sub = sub.? };
+    const resolved_slot = slot orelse return err_invalid_state;
+    const resolved_sub = sub orelse return err_invalid_state;
+    out.* = .{ .slot = resolved_slot, .sub = resolved_sub };
     return ok;
 }
 
@@ -187,7 +189,7 @@ fn mutatePath(path: ?[*:0]const u8, comptime op: []const u8, comptime cap: ?[]co
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
     if (rc != ok) return rc;
-    const fmt = t.slot.format.?;
+    const fmt = t.slot.format orelse return err_invalid_state;
     if (fmt.caps.read_only) return err_not_supported;
     if (cap) |c| if (!@field(fmt.caps, c)) return err_not_supported;
     const f = @field(fmt.ops.*, op) orelse return err_not_supported;
@@ -220,9 +222,12 @@ pub export fn ra8_io_vfs_rename(old_path: ?[*:0]const u8, new_path: ?[*:0]const 
     const old_z: [*:0]const u8 = @ptrCast(&old_name);
     if (!io_vfs.priv_ra8_io_vfs_streq(old_z, @ptrCast(&new_name))) return err_invalid_arg;
     const slot = io_vfs.priv_ra8_io_vfs_find(old_z, null) orelse return err_not_found;
-    if (slot.format.?.caps.read_only) return err_not_supported;
-    const f = slot.format.?.ops.rename orelse return err_not_supported;
-    return f(slot.mount_ctx, old_sub.?, new_sub.?);
+    const fmt = slot.format orelse return err_invalid_state;
+    if (fmt.caps.read_only) return err_not_supported;
+    const f = fmt.ops.rename orelse return err_not_supported;
+    const osub = old_sub orelse return err_invalid_state;
+    const nsub = new_sub orelse return err_invalid_state;
+    return f(slot.mount_ctx, osub, nsub);
 }
 
 pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) callconv(.c) u16 {
@@ -232,8 +237,10 @@ pub export fn ra8_io_vfs_stat(path: ?[*:0]const u8, out: ?*VfsStat) callconv(.c)
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
     if (rc != ok) return rc;
+    const fmt = t.slot.format orelse return err_invalid_state;
+    const stat_fn = fmt.ops.stat orelse return err_not_supported;
     var st: FsStat = .{};
-    const e = t.slot.format.?.ops.stat.?(t.slot.mount_ctx, t.sub, &st);
+    const e = stat_fn(t.slot.mount_ctx, t.sub, &st);
     if (e == err_not_found) return ok;
     if (e != ok) return e;
     o.* = .{
@@ -254,7 +261,9 @@ pub export fn ra8_io_vfs_listdir(path: ?[*:0]const u8, cb: ?ListdirCb, ctx: ?*an
     var t: Target = undefined;
     const rc = resolve(p, &t, true);
     if (rc != ok) return rc;
-    return t.slot.format.?.ops.listdir.?(t.slot.mount_ctx, t.sub, callback, ctx);
+    const fmt = t.slot.format orelse return err_invalid_state;
+    const listdir_fn = fmt.ops.listdir orelse return err_not_supported;
+    return listdir_fn(t.slot.mount_ctx, t.sub, callback, ctx);
 }
 
 pub export fn ra8_io_vfs_dir_requirements(
@@ -273,7 +282,8 @@ pub export fn ra8_io_vfs_dir_requirements(
     var t: Target = undefined;
     const rc = resolve(p, &t, false);
     if (rc != ok) return rc;
-    const caps = &t.slot.format.?.caps;
+    const fmt = t.slot.format orelse return err_invalid_state;
+    const caps = &fmt.caps;
     if (!caps.supports_dir_cursor) return err_not_supported;
     bytes.* = caps.directory_workspace_bytes;
     alignment.* = caps.directory_workspace_align;
@@ -294,13 +304,14 @@ pub export fn ra8_io_vfs_dir_open(
     var t: Target = undefined;
     const rc = resolve(p, &t, false);
     if (rc != ok) return rc;
-    const fmt = t.slot.format.?;
+    const fmt = t.slot.format orelse return err_invalid_state;
     if (!fmt.caps.supports_dir_cursor) return err_not_supported;
     if (workspace_bytes < fmt.caps.directory_workspace_bytes) return err_no_mem;
     // An align of 0 imposes nothing (the C modulo by 0 is UDIV's 0 on the M85).
     const want: usize = fmt.caps.directory_workspace_align;
     if (want != 0 and @intFromPtr(ws) % want != 0) return err_invalid_arg;
-    const opened = fmt.ops.dir_open.?(t.slot.mount_ctx, t.sub, ws, workspace_bytes);
+    const open_fn = fmt.ops.dir_open orelse return err_not_supported;
+    const opened = open_fn(t.slot.mount_ctx, t.sub, ws, workspace_bytes);
     if (opened != ok) return opened;
     dir.* = .{ .format = fmt, .state = ws, .state_bytes = workspace_bytes, .is_open = true };
     return ok;
@@ -314,14 +325,19 @@ pub export fn ra8_io_vfs_dir_next(directory: ?*Dir, out: ?*anyopaque, out_entry:
     if (!dir.is_open) return err_invalid_state;
     @memset(@as([*]u8, @ptrCast(o))[0..dirent_bytes], 0);
     entry.* = false;
-    return fmt.ops.dir_next.?(dir.state, o, entry);
+    const next_fn = fmt.ops.dir_next orelse return err_not_supported;
+    return next_fn(dir.state, o, entry);
 }
 
 pub export fn ra8_io_vfs_dir_close(directory: ?*Dir) callconv(.c) u16 {
     const dir = directory orelse return err_null_ptr;
     const fmt = dir.format orelse return err_invalid_state;
     if (!dir.is_open) return err_invalid_state;
-    const closed = fmt.ops.dir_close.?(dir.state);
+    const close_fn = fmt.ops.dir_close orelse {
+        dir.* = .{};
+        return err_not_supported;
+    };
+    const closed = close_fn(dir.state);
     dir.* = .{};
     return closed;
 }
