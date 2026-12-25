@@ -125,7 +125,7 @@ pub const State = struct {
         if (max_len == 0) return err.invalid_arg;
         var inout: u16 = max_len;
         const e = ops.queueOut(s.speed, pipe_bulk_out, b, &inout, true);
-        g.* = if (e == err.ok) inout else 0;
+        g.* = if (e == err.ok) @min(inout, max_len) else 0;
         return e;
     }
 
@@ -133,7 +133,8 @@ pub const State = struct {
         if (!s.initialized) return err.invalid_state;
         if (data == null and len != 0) return err.null_ptr;
         if (len == 0 or len > s.bulk_max_packet) return err.invalid_arg;
-        return ops.queueIn(s.speed, pipe_bulk_in, data.?, len);
+        const ptr = data orelse return err.null_ptr;
+        return ops.queueIn(s.speed, pipe_bulk_in, ptr, len);
     }
 
     pub fn setPortStatus(s: *State, status: u8) u16 {
@@ -251,7 +252,8 @@ fn okHandler(_: ?*anyopaque, _: *const pprn.Setup) callconv(.c) u16 {
 }
 
 fn failHandler(ctx: ?*anyopaque, _: *const pprn.Setup) callconv(.c) u16 {
-    const hits: *u8 = @ptrCast(ctx.?);
+    const raw = ctx orelse return codes.null_ptr;
+    const hits: *u8 = @ptrCast(raw);
     hits.* += 1;
     return codes.invalid_arg;
 }

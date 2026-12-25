@@ -4,6 +4,7 @@
 //! HAL exports for ra8_touch.h (RA8FW-790). The GT911 is
 //! reached through the injected ra8_i2c_bus_ops_t seam.
 
+const std = @import("std");
 const builtin = @import("builtin");
 const common = @import("hal_common.zig");
 const t = @import("internal/touch.zig");
@@ -43,13 +44,16 @@ var state: State = .{};
 /// The live bus: register reads go through transfer, writes through write.
 const Bus = struct {
     pub fn read(_: Bus, reg: u16, buf: []u8) u16 {
+        const transfer_fn = state.bus.transfer orelse return common.k_ra8_err_null_ptr;
+        const n = std.math.cast(u32, buf.len) orelse return common.k_ra8_err_invalid_size;
         const r = t.packReg(reg);
-        return state.bus.transfer.?(state.bus.ctx, state.target_7b, &r, r.len, buf.ptr, @intCast(buf.len));
+        return transfer_fn(state.bus.ctx, state.target_7b, &r, r.len, buf.ptr, n);
     }
     pub fn writeByte(_: Bus, reg: u16, value: u8) u16 {
+        const write_fn = state.bus.write orelse return common.k_ra8_err_null_ptr;
         const r = t.packReg(reg);
         const payload = [_]u8{ r[0], r[1], value };
-        return state.bus.write.?(state.bus.ctx, state.target_7b, &payload, payload.len, true);
+        return write_fn(state.bus.ctx, state.target_7b, &payload, payload.len, true);
     }
 };
 
@@ -90,13 +94,17 @@ fn finalise(cfg: *const Cfg) u16 {
 export fn ra8_touch_open(cfg: ?*const Cfg) u16 {
     const c = cfg orelse return nullPtr("ra8_touch_open: cfg");
     if (state.opened) return common.k_ra8_err_invalid_state;
-    if (failed(validate(c), "ra8_touch_open: cfg validation")) return validate(c);
+    const v_err = validate(c);
+    if (failed(v_err, "ra8_touch_open: cfg validation")) return v_err;
     state.bus = c.bus;
     state.target_7b = c.target_7b;
     state.irq_pin = c.irq_pin;
     state.max_points = t.clampCap(c.max_points);
     const fin = finalise(c);
-    if (failed(fin, "ra8_touch_open: finalise")) return fin;
+    if (failed(fin, "ra8_touch_open: finalise")) {
+        state = .{};
+        return fin;
+    }
     state.cb = null;
     state.ctx = null;
     state.opened = true;

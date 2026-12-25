@@ -75,7 +75,8 @@ pub fn inquiry(s: *const Storage, buf: [*]u8, capacity: u32, out_len: *u32) u16 
     buf[4] = 0x1F; // 36 - 5
     // Pad the strings first so a backend that writes fewer bytes still conforms.
     @memset(buf[inq_vendor..inquiry_len], ' ');
-    const err = s.get_inquiry.?(s.ctx, buf + inq_vendor, buf + inq_product, buf + inq_revision);
+    const inquiry_fn = s.get_inquiry orelse return err_null_ptr;
+    const err = inquiry_fn(s.ctx, buf + inq_vendor, buf + inq_product, buf + inq_revision);
     if (err != ok) return err;
     out_len.* = inquiry_len;
     return ok;
@@ -85,7 +86,8 @@ pub fn readCapacity(s: *const Storage, buf: [*]u8, capacity: u32, out_len: *u32)
     if (capacity < read_capacity_len) return err_invalid_size;
     var count: u32 = 0;
     var size: u32 = 0;
-    const err = s.get_capacity.?(s.ctx, &count, &size);
+    const cap_fn = s.get_capacity orelse return err_null_ptr;
+    const err = cap_fn(s.ctx, &count, &size);
     if (err != ok) return err;
     packBe(if (count == 0) 0 else count - 1, buf);
     packBe(size, buf + 4);
@@ -114,7 +116,8 @@ pub fn modeSense(buf: [*]u8, capacity: u32, out_len: *u32) u16 {
 
 fn blockSize(s: *const Storage, size: *u32) u16 {
     var count: u32 = 0;
-    const err = s.get_capacity.?(s.ctx, &count, size);
+    const cap_fn = s.get_capacity orelse return err_null_ptr;
+    const err = cap_fn(s.ctx, &count, size);
     if (err == ok and size.* == 0) size.* = block_size_default;
     return err;
 }
@@ -166,33 +169,35 @@ const Dev = struct {
     lba: u32 = 0,
     blocks: u32 = 0,
 
-    fn of(ctx: ?*anyopaque) *Dev {
-        return @ptrCast(@alignCast(ctx.?));
+    fn of(ctx: ?*anyopaque) ?*Dev {
+        const raw = ctx orelse return null;
+        return @ptrCast(@alignCast(raw));
     }
     fn read(ctx: ?*anyopaque, lba: u32, n: u32, buf: [*]u8) callconv(.c) u16 {
-        const d = of(ctx);
+        const d = of(ctx) orelse return scsi.err_null_ptr;
         d.lba = lba;
         d.blocks = n;
         buf[0] = 0xAB;
         return d.fail;
     }
     fn write(ctx: ?*anyopaque, lba: u32, n: u32, _: [*]const u8) callconv(.c) u16 {
-        const d = of(ctx);
+        const d = of(ctx) orelse return scsi.err_null_ptr;
         d.lba = lba;
         d.blocks = n;
         return d.fail;
     }
     fn capacity(ctx: ?*anyopaque, n: *u32, size: *u32) callconv(.c) u16 {
-        const d = of(ctx);
+        const d = of(ctx) orelse return scsi.err_null_ptr;
         n.* = d.count;
         size.* = d.size;
         return d.fail;
     }
     fn inquiry(ctx: ?*anyopaque, v: [*]u8, p: [*]u8, r: [*]u8) callconv(.c) u16 {
+        const d = of(ctx) orelse return scsi.err_null_ptr;
         v[0] = 'R';
         p[0] = 'X';
         r[0] = '1';
-        return of(ctx).fail;
+        return d.fail;
     }
     fn storage(self: *Dev) scsi.Storage {
         return .{ .read_block = read, .write_block = write, .get_capacity = capacity, .get_inquiry = Dev.inquiry, .ctx = self };
@@ -304,4 +309,21 @@ test "State and Storage match the C layouts on host" {
     try std.testing.expectEqual(@as(usize, 8), @offsetOf(scsi.State, "storage"));
     try std.testing.expectEqual(@as(usize, 58), @offsetOf(scsi.State, "cbw_cdb"));
     try std.testing.expectEqual(@as(usize, 76), @offsetOf(scsi.State, "last_data_len"));
+}
+
+test "null storage callbacks return err_null_ptr without trapping" {
+    const empty = scsi.Storage{
+        .read_block = null,
+        .write_block = null,
+        .get_capacity = null,
+        .get_inquiry = null,
+        .ctx = null,
+    };
+    var buf: [512]u8 = @splat(0);
+    var n: u32 = 0;
+    const c = cdb10(0, 1);
+    try std.testing.expectEqual(scsi.err_null_ptr, scsi.inquiry(&empty, &buf, buf.len, &n));
+    try std.testing.expectEqual(scsi.err_null_ptr, scsi.readCapacity(&empty, &buf, buf.len, &n));
+    try std.testing.expectEqual(scsi.err_null_ptr, scsi.read10(&empty, &c, &buf, buf.len, &n));
+    try std.testing.expectEqual(scsi.err_null_ptr, scsi.write10(&empty, &c, &buf, buf.len, &n));
 }

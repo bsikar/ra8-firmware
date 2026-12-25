@@ -81,7 +81,7 @@ pub const Block = struct {
     fn feedWords(b: Block, data: []const u8) void {
         const dir = b.reg32(off_crcdir);
         var i: usize = 0;
-        while (i + 4 <= data.len) : (i += 4) {
+        while (data.len - i >= 4) : (i += 4) {
             dir.* = @as(u32, data[i]) | (@as(u32, data[i + 1]) << 8) |
                 (@as(u32, data[i + 2]) << 16) | (@as(u32, data[i + 3]) << 24);
         }
@@ -162,4 +162,14 @@ test "is32Bit picks only CRC-32 and CRC-32C" {
     try std.testing.expect(crc.is32Bit(4));
     try std.testing.expect(crc.is32Bit(5));
     for ([_]u8{ 0, 1, 2, 3, 6, 7 }) |p| try std.testing.expect(!crc.is32Bit(p));
+}
+
+test "32-bit compute handles empty and sub-word spans without feeding CRCDIR" {
+    var f = Fake{};
+    f.bytes()[crc.off_crccr0] = crc.poly_32_ieee802_3;
+    f.regs[crc.off_crcdir / 4] = 0xDEAD_BEEF;
+    _ = f.block().compute(&.{});
+    try std.testing.expectEqual(@as(u32, 0xDEAD_BEEF), f.regs[crc.off_crcdir / 4]);
+    _ = f.block().compute(&[_]u8{ 0x11, 0x22, 0x33 });
+    try std.testing.expectEqual(@as(u32, 0xDEAD_BEEF), f.regs[crc.off_crcdir / 4]);
 }

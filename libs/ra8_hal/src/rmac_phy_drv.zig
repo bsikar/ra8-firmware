@@ -41,10 +41,12 @@ var s_state: State = .{};
 const Io = struct {
     st: *const State,
     pub fn read(self: Io, reg: u8, out: *u16) u16 {
-        return self.st.io.read.?(self.st.io.ctx, self.st.phy_address, reg, out);
+        const read_fn = self.st.io.read orelse return common.k_ra8_err_null_ptr;
+        return read_fn(self.st.io.ctx, self.st.phy_address, reg, out);
     }
     pub fn write(self: Io, reg: u8, value: u16) u16 {
-        return self.st.io.write.?(self.st.io.ctx, self.st.phy_address, reg, value);
+        const write_fn = self.st.io.write orelse return common.k_ra8_err_null_ptr;
+        return write_fn(self.st.io.ctx, self.st.phy_address, reg, value);
     }
 };
 
@@ -57,8 +59,7 @@ fn nullPtr(msg: [*:0]const u8) u16 {
     return common.k_ra8_err_null_ptr;
 }
 
-fn validate(cfg: ?*const Cfg) u16 {
-    const c = cfg orelse return nullPtr("cfg must not be nullptr");
+fn validate(c: *const Cfg) u16 {
     if (c.io.read == null) return nullPtr("io.read required");
     if (c.io.write == null) return nullPtr("io.write required");
     if (c.phy_address > drv.addr_max) return common.k_ra8_err_invalid_arg;
@@ -67,10 +68,10 @@ fn validate(cfg: ?*const Cfg) u16 {
 }
 
 export fn ra8_rmac_phy_open(cfg: ?*const Cfg) u16 {
-    const varg = validate(cfg);
+    const c = cfg orelse return nullPtr("cfg must not be nullptr");
+    const varg = validate(c);
     if (varg != common.k_ra8_ok) return varg;
     if (s_state.opened) return common.k_ra8_err_exists;
-    const c = cfg.?;
     s_state = .{
         .opened = true,
         .phy_address = c.phy_address,

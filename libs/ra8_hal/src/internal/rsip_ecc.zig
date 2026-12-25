@@ -85,7 +85,10 @@ pub fn eddsaSign(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, msg_o
     if (key.alg != rsip.oem_cmd_ecc_ed25519_priv) return rsip.err_invalid_arg;
     rsip.loadHandle(hw, key);
     hw.write32(rsip.off_asym_curve, 8);
-    if (msg_len > 0) rsip.asymPush(hw, rsip.off_asym_msg_in, msg_opt.?, msg_len);
+    if (msg_len > 0) {
+        const msg = msg_opt orelse return rsip.err_null_ptr;
+        rsip.asymPush(hw, rsip.off_asym_msg_in, msg, msg_len);
+    }
     hw.write32(rsip.off_asym_ctrl, 9);
     hw.write32(rsip.off_mbox_op, 9);
     const err = rsip.complete(hw, rsip.mask_isr_asym_done);
@@ -108,7 +111,10 @@ pub fn eddsaVerify(hw: anytype, guarded: bool, key_opt: ?*const rsip.Handle, msg
     if (key.alg != rsip.oem_cmd_ecc_ed25519_priv) return rsip.err_invalid_arg;
     rsip.loadHandle(hw, key);
     hw.write32(rsip.off_asym_curve, 8);
-    if (msg_len > 0) rsip.asymPush(hw, rsip.off_asym_msg_in, msg_opt.?, msg_len);
+    if (msg_len > 0) {
+        const msg = msg_opt orelse return rsip.err_null_ptr;
+        rsip.asymPush(hw, rsip.off_asym_msg_in, msg, msg_len);
+    }
     rsip.asymPush(hw, rsip.off_asym_sig_in, sig, 64);
     hw.write32(rsip.off_asym_ctrl, 0xA);
     hw.write32(rsip.off_mbox_op, 0xA);
@@ -175,4 +181,14 @@ test "ecc fails closed when unguarded and signs/verifies when guarded" {
     try std.testing.expectEqual(rsip.err_invalid_arg, ecc.ecdsaSign(&hw, true, &key, 8, &dig, 32, &sig));
     try std.testing.expectEqual(@as(u16, 0), ecc.eddsaSign(&hw, true, &key, &dig, 32, &sig));
     try std.testing.expectEqual(@as(u16, 0), ecc.eddsaVerify(&hw, true, &key, &dig, 32, &sig));
+}
+
+test "eddsa rejects null msg with nonzero len and allows empty msg" {
+    var hw = MockHw{};
+    const key: rsip.Handle = .{ .alg = rsip.oem_cmd_ecc_ed25519_priv, .body_words = 12 };
+    var sig: [64]u8 = @splat(0);
+    try std.testing.expectEqual(rsip.err_null_ptr, ecc.eddsaSign(&hw, true, &key, null, 4, &sig));
+    try std.testing.expectEqual(rsip.err_null_ptr, ecc.eddsaVerify(&hw, true, &key, null, 4, &sig));
+    try std.testing.expectEqual(rsip.ok, ecc.eddsaSign(&hw, true, &key, null, 0, &sig));
+    try std.testing.expectEqual(rsip.ok, ecc.eddsaVerify(&hw, true, &key, null, 0, &sig));
 }
