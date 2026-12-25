@@ -34,11 +34,17 @@ comptime {
     std.debug.assert(@sizeOf(bool) == 1);
 }
 
-/// Common entry guard: bound handle.
-fn check(rng: ?*const Rng) Err {
-    const handle = rng orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Rng, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(rng: ?*const Rng) Resolved {
+    const handle = rng orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(rng: ?*Rng, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -61,23 +67,26 @@ pub fn bytes(rng: ?*const Rng, out: ?[*]u8, len: usize) Err {
     if (len == 0) return core.ok;
     const buffer = out orelse return core.err_invalid_arg;
 
-    const guard = check(rng);
-    if (guard != core.ok) return guard;
-
-    const handle = rng.?;
-    return handle.iface.?.fill.?(handle.ctx, buffer, len);
+    const r = switch (resolve(rng)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.fill orelse return core.err_invalid_state;
+    return op(r.handle.ctx, buffer, len);
 }
 
 pub fn ready(rng: ?*const Rng, out_ready: ?*bool) Err {
     const out = out_ready orelse return core.err_invalid_arg;
     out.* = false;
 
-    const guard = check(rng);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(rng)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.ready orelse return core.err_invalid_state;
 
     var ready_val = false;
-    const handle = rng.?;
-    const err = handle.iface.?.ready.?(handle.ctx, &ready_val);
+    const err = op(r.handle.ctx, &ready_val);
     if (err != core.ok) return err;
     out.* = ready_val;
     return core.ok;

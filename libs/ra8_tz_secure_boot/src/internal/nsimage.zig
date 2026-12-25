@@ -25,6 +25,7 @@ pub const min_header_span: usize = regs.NsRot.header_offset + @sizeOf(Header);
 /// the magic does not match, or `body_len` exceeds `region_len`.
 pub fn signedBodyLenBounded(ns_image: [*]const u8, region_len: usize) u32 {
     if (region_len < min_header_span) return 0;
+    _ = std.math.add(usize, @intFromPtr(ns_image), min_header_span) catch return 0;
     const at = ns_image + regs.NsRot.header_offset;
     const header: *align(1) const Header = @ptrCast(at);
     if (header.magic != regs.NsRot.magic) return 0;
@@ -53,4 +54,12 @@ test "signedBodyLenBounded rejects short regions and out-of-bounds body_len" {
     try std.testing.expectEqual(@as(u32, 96), signedBodyLenBounded(&img, img.len));
     std.mem.writeInt(u32, img[regs.NsRot.header_offset + 4 ..][0..4], 0, .little);
     try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, img.len));
+}
+
+test "signedBodyLenBounded and signedBodyLen reject bad magic cleanly" {
+    var img: [128]u8 = @splat(0);
+    std.mem.writeInt(u32, img[regs.NsRot.header_offset..][0..4], 0xDEAD_BEEF, .little);
+    std.mem.writeInt(u32, img[regs.NsRot.header_offset + 4 ..][0..4], 64, .little);
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLenBounded(&img, img.len));
+    try std.testing.expectEqual(@as(u32, 0), signedBodyLen(&img));
 }

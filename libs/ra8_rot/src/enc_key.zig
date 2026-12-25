@@ -183,6 +183,7 @@ export fn ra8_dfu_enc_key_record_seal(
         ra8_log_emit_error(tag, "enc_key: out_record is NULL");
         return Err.null_ptr;
     };
+    zeroizeRecord(out);
     const scalar_ptr = priv_scalar32 orelse {
         ra8_log_emit_error(tag, "enc_key: priv_scalar32 is NULL");
         return Err.null_ptr;
@@ -211,6 +212,7 @@ pub export fn ra8_dfu_enc_key_load(
         ra8_log_emit_error(tag, "enc_key: out_slot is NULL");
         return Err.null_ptr;
     };
+    zeroizeSlot(out);
     const p = provider orelse {
         ra8_log_emit_error(tag, "enc_key: provider is NULL");
         return Err.null_ptr;

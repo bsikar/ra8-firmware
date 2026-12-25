@@ -72,11 +72,17 @@ fn cfgValid(cfg: Config) bool {
     return direction_ok and width_ok;
 }
 
-/// Common entry guard: bound handle.
-fn check(dma: ?*const Dma) Err {
-    const handle = dma orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Dma, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(dma: ?*const Dma) Resolved {
+    const handle = dma orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(dma: ?*Dma, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -96,11 +102,12 @@ pub fn bind(dma: ?*Dma, iface: ?*const Iface, ctx: ?*anyopaque) Err {
 pub fn configure(dma: ?*const Dma, chan: u8, cfg: Config) Err {
     if (!cfgValid(cfg)) return core.err_invalid_arg;
 
-    const guard = check(dma);
-    if (guard != core.ok) return guard;
-
-    const handle = dma.?;
-    return handle.iface.?.configure.?(handle.ctx, chan, cfg);
+    const r = switch (resolve(dma)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.configure orelse return core.err_invalid_state;
+    return op(r.handle.ctx, chan, cfg);
 }
 
 pub fn transfer(dma: ?*const Dma, chan: u8, src: ?*const anyopaque, dst: ?*anyopaque, len: usize) Err {
@@ -108,15 +115,18 @@ pub fn transfer(dma: ?*const Dma, chan: u8, src: ?*const anyopaque, dst: ?*anyop
     // the channel.
     if (len == 0) return core.ok;
     // Both ends of a real transfer must exist.
-    if (src == null or dst == null) return core.err_invalid_arg;
+    const src_ptr = src orelse return core.err_invalid_arg;
+    const dst_ptr = dst orelse return core.err_invalid_arg;
 
-    const guard = check(dma);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(dma)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.transfer orelse return core.err_invalid_state;
 
     // Alignment to the channel's configured width is the binding's contract:
     // only the binding knows which bus masters the channel serves, so a
     // transfer it cannot carry comes back as the binding's refusal, never as
     // a corrupted tail.
-    const handle = dma.?;
-    return handle.iface.?.transfer.?(handle.ctx, chan, src.?, dst.?, len);
+    return op(r.handle.ctx, chan, src_ptr, dst_ptr, len);
 }

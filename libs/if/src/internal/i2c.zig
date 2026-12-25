@@ -64,11 +64,17 @@ fn addrValid(target: u8) bool {
     return target <= 0x7F;
 }
 
-/// Common entry guard: bound handle.
-fn check(bus: ?*const I2c) Err {
-    const handle = bus orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const I2c, ops: *const Iface },
+    err: Err,
+};
+
+/// Common entry guard: bound handle and intact vtable.
+fn resolve(bus: ?*const I2c) Resolved {
+    const handle = bus orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 pub fn bind(bus: ?*I2c, iface: ?*const Iface, ctx: ?*anyopaque) Err {
@@ -88,11 +94,12 @@ pub fn bind(bus: ?*I2c, iface: ?*const Iface, ctx: ?*anyopaque) Err {
 pub fn configure(bus: ?*const I2c, bus_index: u8, cfg: Config) Err {
     if (!cfgValid(cfg)) return core.err_invalid_arg;
 
-    const guard = check(bus);
-    if (guard != core.ok) return guard;
-
-    const handle = bus.?;
-    return handle.iface.?.configure.?(handle.ctx, bus_index, cfg);
+    const r = switch (resolve(bus)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.configure orelse return core.err_invalid_state;
+    return op(r.handle.ctx, bus_index, cfg);
 }
 
 pub fn write(bus: ?*const I2c, bus_index: u8, target: u8, bytes: ?[*]const u8, len: usize) Err {
@@ -102,11 +109,12 @@ pub fn write(bus: ?*const I2c, bus_index: u8, target: u8, bytes: ?[*]const u8, l
     if (!addrValid(target)) return core.err_invalid_arg;
     const buffer = bytes orelse return core.err_invalid_arg;
 
-    const guard = check(bus);
-    if (guard != core.ok) return guard;
-
-    const handle = bus.?;
-    return handle.iface.?.write.?(handle.ctx, bus_index, target, buffer, len);
+    const r = switch (resolve(bus)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.write orelse return core.err_invalid_state;
+    return op(r.handle.ctx, bus_index, target, buffer, len);
 }
 
 pub fn read(bus: ?*const I2c, bus_index: u8, target: u8, out: ?[*]u8, len: usize) Err {
@@ -116,9 +124,10 @@ pub fn read(bus: ?*const I2c, bus_index: u8, target: u8, out: ?[*]u8, len: usize
     if (!addrValid(target)) return core.err_invalid_arg;
     const buffer = out orelse return core.err_invalid_arg;
 
-    const guard = check(bus);
-    if (guard != core.ok) return guard;
-
-    const handle = bus.?;
-    return handle.iface.?.read.?(handle.ctx, bus_index, target, buffer, len);
+    const r = switch (resolve(bus)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.read orelse return core.err_invalid_state;
+    return op(r.handle.ctx, bus_index, target, buffer, len);
 }

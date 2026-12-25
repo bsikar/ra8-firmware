@@ -63,9 +63,9 @@ pub const Host = struct {
     pub fn write16(self: *Host, value: u16) void {
         self.prcr_s_last = value;
         if (value & regs.Prcr.prc4 != 0) {
-            self.prcr_unlock_count +%= 1;
+            self.prcr_unlock_count +|= 1;
         } else {
-            self.prcr_relock_count +%= 1;
+            self.prcr_relock_count +|= 1;
         }
     }
 
@@ -85,4 +85,19 @@ pub var host: Host = .{};
 pub fn reset() void {
     step = .idle;
     host = .{};
+}
+
+test "Host PRCR unlock counter saturates instead of wrapping back to balanced" {
+    const std = @import("std");
+    var cap: Host = .{};
+    for (0..260) |_| {
+        cap.write16(regs.Prcr.open);
+    }
+    try std.testing.expectEqual(@as(u8, 255), cap.prcr_unlock_count);
+    try std.testing.expectEqual(@as(u8, 0), cap.prcr_relock_count);
+    try std.testing.expect(!cap.balanced());
+
+    cap.write32(0x4020_4004, 0xCAFE_BABE);
+    try std.testing.expectEqual(@as(u32, 0xCAFE_BABE), cap.read32(0x4020_4004));
+    try std.testing.expectEqual(@as(u32, 0), cap.read32(regs.Addr.ipcsar));
 }

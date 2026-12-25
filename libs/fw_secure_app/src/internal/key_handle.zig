@@ -125,4 +125,20 @@ const unit_tests = struct {
         try std.testing.expect(key_handle.Mix.rotate_bits != 0);
         try std.testing.expect(key_handle.Mix.reroll_rotate != 0);
     }
+
+    test "extreme u16 slot indices produce distinct non-zero handles with bit 31 set" {
+        const edges = [_]u16{ 0, 1, 0x7FFF, 0x8000, 0xFFFF };
+        var handles: [edges.len]u32 = undefined;
+        for (edges, 0..) |slot, i| {
+            const h = key_handle.forSlot(slot);
+            try std.testing.expect(h != key_handle.zero);
+            try std.testing.expect((h & key_handle.Mix.high_bit) != 0);
+            handles[i] = h;
+        }
+        for (handles, 0..) |left, i| {
+            for (handles[i + 1 ..]) |right| {
+                try std.testing.expect(left != right);
+            }
+        }
+    }
 };

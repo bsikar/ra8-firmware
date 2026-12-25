@@ -72,12 +72,18 @@ fn complete(ops: *const Iface) bool {
     return true;
 }
 
-/// Entry guard: non-NULL, bound, and a channel the board carries.
-fn check(tmr: ?*const Timer, ch: Ch) Err {
-    const handle = tmr orelse return core.err_invalid_arg;
-    if (!handle.bound) return core.err_not_initialized;
-    if (ch.index >= handle.caps.channel_count) return core.err_not_found;
-    return core.ok;
+const Resolved = union(enum) {
+    ok: struct { handle: *const Timer, ops: *const Iface },
+    err: Err,
+};
+
+/// Entry guard: non-NULL, bound, valid channel, and intact vtable.
+fn resolve(tmr: ?*const Timer, ch: Ch) Resolved {
+    const handle = tmr orelse return .{ .err = core.err_invalid_arg };
+    if (!handle.bound) return .{ .err = core.err_not_initialized };
+    if (ch.index >= handle.caps.channel_count) return .{ .err = core.err_not_found };
+    const ops = handle.iface orelse return .{ .err = core.err_invalid_state };
+    return .{ .ok = .{ .handle = handle, .ops = ops } };
 }
 
 fn periodOk(caps: Caps, period: u32) Err {
@@ -99,9 +105,10 @@ pub fn bind(tmr: ?*Timer, iface: ?*const Iface, ctx: ?*anyopaque) Err {
     const handle = tmr orelse return core.err_invalid_arg;
     const ops = iface orelse return core.err_invalid_arg;
     if (!complete(ops)) return core.err_invalid_arg;
+    const get_caps_fn = ops.get_caps orelse return core.err_invalid_arg;
 
     var caps = zero_caps;
-    const err = ops.get_caps.?(ctx, &caps);
+    const err = get_caps_fn(ctx, &caps);
     if (err != core.ok) return err;
     // A zero width or limit makes every later period check vacuous.
     if (caps.counter_bits == 0 or caps.counter_max == 0) return core.err_invalid_state;
@@ -120,40 +127,54 @@ pub fn getCaps(tmr: ?*const Timer, out: ?*Caps) Err {
 }
 
 pub fn open(tmr: ?*const Timer, ch: Ch, mode: u8, period: u32) Err {
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    const handle = tmr.?;
-    const mode_err = modeOk(handle.caps, mode);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const mode_err = modeOk(r.handle.caps, mode);
     if (mode_err != core.ok) return mode_err;
-    const period_err = periodOk(handle.caps, period);
+    const period_err = periodOk(r.handle.caps, period);
     if (period_err != core.ok) return period_err;
-    return handle.iface.?.open.?(handle.ctx, ch, mode, period);
+    const op = r.ops.open orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch, mode, period);
 }
 
 pub fn close(tmr: ?*const Timer, ch: Ch) Err {
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    return tmr.?.iface.?.close.?(tmr.?.ctx, ch);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.close orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn start(tmr: ?*const Timer, ch: Ch) Err {
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    return tmr.?.iface.?.start.?(tmr.?.ctx, ch);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.start orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn stop(tmr: ?*const Timer, ch: Ch) Err {
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    return tmr.?.iface.?.stop.?(tmr.?.ctx, ch);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.stop orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch);
 }
 
 pub fn setPeriod(tmr: ?*const Timer, ch: Ch, period: u32) Err {
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    const period_err = periodOk(tmr.?.caps, period);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const period_err = periodOk(r.handle.caps, period);
     if (period_err != core.ok) return period_err;
-    return tmr.?.iface.?.set_period.?(tmr.?.ctx, ch, period);
+    const op = r.ops.set_period orelse return core.err_invalid_state;
+    return op(r.handle.ctx, ch, period);
 }
 
 /// Both reads zero their output first, so a caller that ignores the status
@@ -161,20 +182,26 @@ pub fn setPeriod(tmr: ?*const Timer, ch: Ch, period: u32) Err {
 pub fn read(tmr: ?*const Timer, ch: Ch, out_counts: ?*u32) Err {
     const out = out_counts orelse return core.err_invalid_arg;
     out.* = 0;
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
-    return forwardCount(tmr.?.iface.?.read.?, tmr.?.ctx, ch, out);
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.read orelse return core.err_invalid_state;
+    return forwardCount(op, r.handle.ctx, ch, out);
 }
 
 pub fn captureRead(tmr: ?*const Timer, ch: Ch, out_counts: ?*u32) Err {
     const out = out_counts orelse return core.err_invalid_arg;
     out.* = 0;
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
     // Declared absent is answered here, so "this backend cannot" never looks
     // like "no edge has arrived yet".
-    if (!tmr.?.caps.has_capture) return core.err_not_supported;
-    return forwardCount(tmr.?.iface.?.capture_read.?, tmr.?.ctx, ch, out);
+    if (!r.handle.caps.has_capture) return core.err_not_supported;
+    const op = r.ops.capture_read orelse return core.err_invalid_state;
+    return forwardCount(op, r.handle.ctx, ch, out);
 }
 
 /// Sticky until taken, read-and-clear in one call. Writes false first and on
@@ -182,10 +209,13 @@ pub fn captureRead(tmr: ?*const Timer, ch: Ch, out_counts: ?*u32) Err {
 pub fn takeWrap(tmr: ?*const Timer, ch: Ch, out_wrapped: ?*bool) Err {
     const out = out_wrapped orelse return core.err_invalid_arg;
     out.* = false;
-    const guard = check(tmr, ch);
-    if (guard != core.ok) return guard;
+    const r = switch (resolve(tmr, ch)) {
+        .ok => |v| v,
+        .err => |e| return e,
+    };
+    const op = r.ops.take_wrap orelse return core.err_invalid_state;
     var wrapped = false;
-    const err = tmr.?.iface.?.take_wrap.?(tmr.?.ctx, ch, &wrapped);
+    const err = op(r.handle.ctx, ch, &wrapped);
     if (err != core.ok) return err;
     out.* = wrapped;
     return core.ok;
