@@ -364,7 +364,11 @@ fn computeElementStyleInto(
         var best_spec: ?css.Specificity = null;
         for (rule.selectors) |*sel| {
             if (matchesSelector(doc, node_idx, sel)) {
-                if (best_spec == null or css.Specificity.cmp(sel.specificity, best_spec.?) == .gt) {
+                if (best_spec) |bs| {
+                    if (css.Specificity.cmp(sel.specificity, bs) == .gt) {
+                        best_spec = sel.specificity;
+                    }
+                } else {
                     best_spec = sel.specificity;
                 }
             }
@@ -387,7 +391,7 @@ fn computeElementStyleInto(
             try matched.append(arena, .{
                 .decl = decl,
                 .spec = .{},
-                .order = @intCast(idx),
+                .order = @intCast(@min(idx, std.math.maxInt(u32))),
                 .is_inline = true,
             });
         }
@@ -789,8 +793,10 @@ fn applyBorderShorthand(st: *ComputedStyle, val: []const u8, side: BorderSide) v
         st.border_style = bs;
         if (bs == .none) width = .zero;
     }
-    if (width.unit == .none and bstyle != null and bstyle.? != .none) {
-        width = css.Length.px(1);
+    if (width.unit == .none) {
+        if (bstyle) |bs| {
+            if (bs != .none) width = css.Length.px(1);
+        }
     }
     if (width.unit != .none) {
         switch (side) {

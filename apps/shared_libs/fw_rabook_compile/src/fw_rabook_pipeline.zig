@@ -37,10 +37,12 @@ const RasterHooks = if (build_options.no_raster) struct {} else struct {
     };
 
     fn onRow(raw_ctx: ?*anyopaque, row_y: u32, row: []const u8) codec.DecodeError!void {
-        const ctx: *SinkCtx = @ptrCast(@alignCast(raw_ctx.?));
+        const raw = raw_ctx orelse return error.CorruptData;
+        if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(SinkCtx))) return error.CorruptData;
+        const ctx: *SinkCtx = @ptrCast(@alignCast(raw));
         if (row_y >= ctx.height) return error.CorruptData;
-        const off = @as(usize, row_y) * ctx.stride;
-        if (row.len != ctx.stride or off + row.len > ctx.dst.len) return error.DestinationTooSmall;
+        const off = std.math.mul(usize, @as(usize, row_y), ctx.stride) catch return error.DestinationTooSmall;
+        if (row.len != ctx.stride or off > ctx.dst.len or row.len > ctx.dst.len - off) return error.DestinationTooSmall;
         @memcpy(ctx.dst[off .. off + row.len], row);
     }
 
@@ -109,7 +111,9 @@ fn transcodeImage(
         t.logError(s_tag, "missing img_arena");
         return t.k_book_nil;
     };
-    const decoded = RasterHooks.decodeGrayFromArena(arena, scr.image_raw.?[0..raw_len]) orelse {
+    const raw_buf = scr.image_raw orelse return t.k_book_nil;
+    if (raw_len > scr.image_cap) return t.k_book_nil;
+    const decoded = RasterHooks.decodeGrayFromArena(arena, raw_buf[0..raw_len]) orelse {
         t.logError(s_tag, "fw_imgdec decode failed");
         return t.k_book_nil;
     };
@@ -336,5 +340,8 @@ pub fn rabook_compile_from_epub_to_buffer(
         t.logError(s_tag, "out_len is NULL");
         return t.k_ra8_err_null_ptr;
     };
-    return compileToBlob(epub_opt.?, bufs_opt.?, scr_opt.?, out_blob, out_len);
+    const epub = epub_opt orelse return t.k_ra8_err_null_ptr;
+    const bufs = bufs_opt orelse return t.k_ra8_err_null_ptr;
+    const scr = scr_opt orelse return t.k_ra8_err_null_ptr;
+    return compileToBlob(epub, bufs, scr, out_blob, out_len);
 }

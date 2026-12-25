@@ -48,15 +48,15 @@ pub fn For(comptime Seams: type) type {
             return zoom.viewInvalidate(v, now_ms);
         }
         pub fn viewClose(v: ?*View) Err {
-            if (v == null) {
+            const view = v orelse {
                 zoom.logErr("view must not be nullptr");
                 return .null_ptr;
-            }
-            zoom.close(v.?);
+            };
+            zoom.close(view);
             return .ok;
         }
         pub fn viewActive(v: ?*const View) bool {
-            return (v != null) and v.?.active;
+            return if (v) |view| view.active else false;
         }
         pub fn scaleCycle(scale: u8, min: u8, max: u8) u8 {
             return zoom.scaleCycle(scale, min, max);
@@ -105,11 +105,11 @@ pub fn For(comptime Seams: type) type {
             return tiles_impl.tileSrcBind(ts, out);
         }
         pub fn tileRead(ctx: ?*anyopaque, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) Err {
-            if (out == null) {
+            const dst = out orelse {
                 zoom.logErr("read destination must not be nullptr");
                 return .null_ptr;
-            }
-            return tiles_impl.tileRead(ctx, x, y, w, h, out.?, out_stride);
+            };
+            return tiles_impl.tileRead(ctx, x, y, w, h, dst, out_stride);
         }
         pub fn tilesPrefetch(ts: ?*tiles.TileSrc, v: ?*const View, dir: zoom.Pan, max_tiles: u16, out_warmed: ?*u16) Err {
             return tiles_impl.tilesPrefetch(ts, v, dir, max_tiles, out_warmed);
@@ -130,7 +130,7 @@ pub fn For(comptime Seams: type) type {
             return popup.popupClose(p);
         }
         pub fn popupActive(p: ?*const popup.Popup) bool {
-            return (p != null) and p.?.active;
+            return if (p) |pop| pop.active else false;
         }
         pub fn popupZoneHit(p: ?*const popup.Popup, x: i32, y: i32) popup.PopupZone {
             return popup.popupZoneHit(p, x, y);

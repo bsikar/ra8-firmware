@@ -95,12 +95,20 @@ pub fn layoutDocument(
         .config = cfg,
     };
 
+    const max_margin_w = @max(@as(i32, 0), cfg.viewport_w);
+    const max_margin_h = @max(@as(i32, 0), cfg.viewport_h);
+    cfg.page_margin_left = std.math.clamp(cfg.page_margin_left, 0, max_margin_w);
+    cfg.page_margin_right = std.math.clamp(cfg.page_margin_right, 0, max_margin_w);
+    cfg.page_margin_top = std.math.clamp(cfg.page_margin_top, 0, max_margin_h);
+    cfg.page_margin_bottom = std.math.clamp(cfg.page_margin_bottom, 0, max_margin_h);
+    lctx.config = cfg;
+
     const content_x = cfg.page_margin_left;
-    const content_w = @max(16, cfg.viewport_w - cfg.page_margin_left - cfg.page_margin_right);
+    const content_w = @max(@as(i32, 16), cfg.viewport_w -| cfg.page_margin_left -| cfg.page_margin_right);
     const start_node = if (doc.body != xhtml.none) doc.body else doc.root;
 
     const root_res = try layoutBlock(&lctx, start_node, content_x, 0, content_w, true, true, 0);
-    dl.document_height = @max(0, root_res.height + @max(0, root_res.margin_top) + @max(0, root_res.margin_bottom));
+    dl.document_height = @max(@as(i32, 0), root_res.height +| @max(@as(i32, 0), root_res.margin_top) +| @max(@as(i32, 0), root_res.margin_bottom));
 
     try paginateDisplayList(arena, &dl, cfg);
     return dl;
@@ -129,7 +137,7 @@ fn resolveBoxExtent(
     min_clamp: i32,
 ) i32 {
     const spec = len.resolve(fs, root_fs, ref_px);
-    return @max(min_clamp, if (border_box) spec - chrome else spec);
+    return @max(min_clamp, if (border_box) spec -| chrome else spec);
 }
 
 pub noinline fn emitBoxChrome(
@@ -529,7 +537,7 @@ fn emitListMarker(lctx: *LayoutContext, st: *const ComputedStyle, box_x: i32, y:
 /// (line boxes, table rows, `break-inside: avoid`), and `break-after: avoid`
 /// (headings kept with their following content when feasible).
 fn paginateDisplayList(arena: *FixedArena, dl: *DisplayList, cfg: LayoutConfig) arena_mod.Error!void {
-    const page_avail_h = @max(32, cfg.viewport_h - cfg.page_margin_top - cfg.page_margin_bottom);
+    const page_avail_h = @max(@as(i32, 32), cfg.viewport_h -| cfg.page_margin_top -| cfg.page_margin_bottom);
 
     // Build page break Y-boundaries in document coordinates
     var page_starts: FixedArena.List(i32) = .{};
@@ -548,30 +556,32 @@ fn paginateDisplayList(arena: *FixedArena, dl: *DisplayList, cfg: LayoutConfig) 
 
         // Check `avoid_after` (e.g. heading): if this atom + next atom overflow current page,
         // push the heading itself onto the next page so it stays attached to following content.
-        if (at.avoid_after and idx + 1 < atoms.len) {
+        if (at.avoid_after and atoms.len - idx > 1) {
             const next_at = atoms[idx + 1];
-            if (at.y_top > cur_page_start and next_at.y_bottom - cur_page_start > page_avail_h and
-                next_at.y_bottom - at.y_top <= page_avail_h)
+            if (at.y_top > cur_page_start and (next_at.y_bottom -| cur_page_start) > page_avail_h and
+                (next_at.y_bottom -| at.y_top) <= page_avail_h)
             {
                 cur_page_start = at.y_top;
                 try page_starts.append(arena, cur_page_start);
             }
         }
 
-        if (at.y_bottom - cur_page_start > page_avail_h and at.y_top > cur_page_start) {
+        if ((at.y_bottom -| cur_page_start) > page_avail_h and at.y_top > cur_page_start) {
             cur_page_start = at.y_top;
             try page_starts.append(arena, cur_page_start);
         }
 
-        if (at.force_after and at.y_bottom > cur_page_start and idx + 1 < atoms.len) {
+        if (at.force_after and at.y_bottom > cur_page_start and atoms.len - idx > 1) {
             cur_page_start = at.y_bottom;
             try page_starts.append(arena, cur_page_start);
         }
     }
 
     // Fallback page splits if document_height still exceeds last page without atoms
-    while (dl.document_height - cur_page_start > page_avail_h) {
-        cur_page_start += page_avail_h;
+    while ((dl.document_height -| cur_page_start) > page_avail_h) {
+        const next_start = cur_page_start +| page_avail_h;
+        if (next_start == cur_page_start) break;
+        cur_page_start = next_start;
         try page_starts.append(arena, cur_page_start);
     }
 
@@ -634,7 +644,7 @@ fn shiftPageY(page_starts: []const i32, margin_top: i32, y: *i32, page_out: *u32
 
 fn findPageForY(page_starts: []const i32, y: i32) u32 {
     var p: usize = 0;
-    while (p + 1 < page_starts.len and y >= page_starts[p + 1]) : (p += 1) {}
+    while (page_starts.len - p > 1 and y >= page_starts[p + 1]) : (p += 1) {}
     return @intCast(p);
 }
 
@@ -643,4 +653,20 @@ test "CSS 2.1 vertical margin collapsing rules" {
     try std.testing.expectEqual(@as(i32, -15), collapseMargins(-8, -15));
     try std.testing.expectEqual(@as(i32, 5), collapseMargins(15, -10));
     try std.testing.expectEqual(@as(i32, -5), collapseMargins(-15, 10));
+}
+
+test "layoutDocument saturates extreme page margins without signed overflow" {
+    var buf: [32768]u8 align(8) = undefined;
+    var a = FixedArena.init(&buf);
+    const doc = try xhtml.parse(&a, "<html><body><p>Hello</p></body></html>");
+    var sheet: css.Stylesheet = .{};
+    const dl = try layoutDocument(&a, &doc, &sheet, .{
+        .viewport_w = 480,
+        .viewport_h = 800,
+        .page_margin_top = std.math.maxInt(i32),
+        .page_margin_bottom = std.math.maxInt(i32),
+        .page_margin_left = std.math.maxInt(i32),
+        .page_margin_right = std.math.maxInt(i32),
+    });
+    try std.testing.expect(dl.pages.items.len >= 1);
 }

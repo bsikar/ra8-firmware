@@ -329,7 +329,8 @@ pub fn decodeToRegion(
         else => return error.InvalidHeader,
     };
 
-    const part0_end: usize = 10 + @as(usize, hdr.first_part_size);
+    const part0_end = std.math.add(usize, 10, @as(usize, hdr.first_part_size)) catch return error.Truncated;
+    if (part0_end > payload.len) return error.Truncated;
     var part0 = try BoolDecoder.init(payload[10..part0_end]);
 
     // Color space (1 bit) & clamping type (1 bit) — keyframe always 0, 0 in WebP.
@@ -366,7 +367,7 @@ pub fn decodeToRegion(
         const psize: usize = @as(usize, rem[sz_off]) |
             (@as(usize, rem[sz_off + 1]) << 8) |
             (@as(usize, rem[sz_off + 2]) << 16);
-        if (cur_off + psize > rem.len) return error.Truncated;
+        if (psize > rem.len - cur_off) return error.Truncated;
         part_decoders[p] = try BoolDecoder.init(rem[cur_off .. cur_off + psize]);
         cur_off += psize;
     }

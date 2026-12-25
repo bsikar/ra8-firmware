@@ -48,7 +48,7 @@ pub const SliceSink = struct {
         const raw = ctx orelse return error.IoFailed;
         if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(SliceSink))) return error.IoFailed;
         const self: *SliceSink = @ptrCast(@alignCast(raw));
-        if (data.len > self.buf.len - self.pos) return error.IoFailed;
+        if (self.pos > self.buf.len or data.len > self.buf.len - self.pos) return error.IoFailed;
         @memcpy(self.buf[self.pos .. self.pos + data.len], data);
         self.pos += data.len;
     }
@@ -126,7 +126,7 @@ pub const ZipWriter = struct {
         if (self.bytes_written > 0xFFFF_FFFF) return error.EntryTooLarge;
 
         const cd_record_size = zf.central_dir_header_size + name.len;
-        if (cd_record_size > self.cd_scratch.len - self.cd_len) return error.ScratchTooSmall;
+        if (self.cd_len > self.cd_scratch.len or cd_record_size > self.cd_scratch.len - self.cd_len) return error.ScratchTooSmall;
 
         const entry_crc = crc32.checksum(data);
         var method: zf.Method = .store;
@@ -211,7 +211,7 @@ pub const ZipWriter = struct {
         if (self.bytes_written > 0xFFFF_FFFF) return error.EntryTooLarge;
 
         const cd_record_size = zf.central_dir_header_size + name.len;
-        if (cd_record_size > self.cd_scratch.len - self.cd_len) return error.ScratchTooSmall;
+        if (self.cd_len > self.cd_scratch.len or cd_record_size > self.cd_scratch.len - self.cd_len) return error.ScratchTooSmall;
 
         const method: zf.Method = switch (opts.compression) {
             .store => .store,
@@ -220,7 +220,8 @@ pub const ZipWriter = struct {
         if (opts.compression == .deflate and deflater == null) return error.MissingDeflater;
 
         if (method == .deflate) {
-            deflater.?.initInPlace(opts.deflate_opts);
+            const d = deflater orelse return error.MissingDeflater;
+            d.initInPlace(opts.deflate_opts);
         }
 
         const local_off: u32 = @intCast(self.bytes_written);
@@ -277,11 +278,13 @@ pub const ZipWriter = struct {
 
         switch (st.method) {
             .store => {
+                const next_comp = std.math.add(u64, st.comp_size, chunk.len) catch return error.EntryTooLarge;
+                if (next_comp > 0xFFFF_FFFF) return error.EntryTooLarge;
                 try self.emit(chunk);
-                st.comp_size += chunk.len;
+                st.comp_size = next_comp;
             },
             .deflate => {
-                const d = st.deflater.?;
+                const d = st.deflater orelse return error.MissingDeflater;
                 const written = try d.update(chunk, comp_buf);
                 if (written > 0) {
                     const next_comp = std.math.add(u64, st.comp_size, written) catch return error.EntryTooLarge;
@@ -300,7 +303,7 @@ pub const ZipWriter = struct {
         const st = &(self.active_stream orelse return error.NoActiveStream);
 
         if (st.method == .deflate) {
-            const d = st.deflater.?;
+            const d = st.deflater orelse return error.MissingDeflater;
             const written = try d.finish(comp_buf);
             if (written > 0) {
                 const next_comp = std.math.add(u64, st.comp_size, written) catch return error.EntryTooLarge;

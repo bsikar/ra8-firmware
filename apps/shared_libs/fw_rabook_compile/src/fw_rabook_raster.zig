@@ -229,7 +229,10 @@ fn decodeWebp(
     const rc = fw_imgdec_mux_decode(mux, &req, &img);
     if (rc != t.k_ra8_ok) return rc;
 
-    packedToGray(rgba, img.width_px * img.height_px, k_rgba_bytes_per_px);
+    const px_count = std.math.mul(u64, img.width_px, img.height_px) catch return t.k_ra8_err_validation_failed;
+    if (px_count * k_rgba_bytes_per_px > frame_size) return t.k_ra8_err_validation_failed;
+    const px_u32 = std.math.cast(u32, px_count) orelse return t.k_ra8_err_validation_failed;
+    packedToGray(rgba, px_u32, k_rgba_bytes_per_px);
     out_gray.* = rgba;
     return t.k_ra8_ok;
 }
@@ -271,7 +274,19 @@ fn decodeArenaPrefix(
         return t.k_ra8_err_validation_failed;
     }
     if (want == k_imgdec_pixel_rgb888) {
-        packedToGray(pixels, img.width_px * img.height_px, k_rgb_bytes_per_px);
+        const px_count = std.math.mul(u64, img.width_px, img.height_px) catch {
+            fw_imgdec_scratch_free(arena, pixels);
+            return t.k_ra8_err_validation_failed;
+        };
+        if (px_count * k_rgb_bytes_per_px > frame) {
+            fw_imgdec_scratch_free(arena, pixels);
+            return t.k_ra8_err_validation_failed;
+        }
+        const px_u32 = std.math.cast(u32, px_count) orelse {
+            fw_imgdec_scratch_free(arena, pixels);
+            return t.k_ra8_err_validation_failed;
+        };
+        packedToGray(pixels, px_u32, k_rgb_bytes_per_px);
     }
     out_pixels.* = pixels;
     return t.k_ra8_ok;
@@ -321,7 +336,8 @@ fn decodeSource(
     var stb_pixels: ?[*]u8 = null;
     rc = decodeArenaPrefix(&mux, source, @intCast(source_size), &geom, want, ws, &stb_pixels);
     if (rc != t.k_ra8_ok) return .{ .err = rc, .decoded = null };
-    return .{ .err = t.k_ra8_ok, .decoded = .{ .gray = stb_pixels.?, .stb_pixels = stb_pixels, .width = width, .height = height, .webp = false } };
+    const px = stb_pixels orelse return .{ .err = t.k_ra8_err_no_mem, .decoded = null };
+    return .{ .err = t.k_ra8_ok, .decoded = .{ .gray = px, .stb_pixels = px, .width = width, .height = height, .webp = false } };
 }
 
 fn encodeSource(
@@ -336,7 +352,7 @@ fn encodeSource(
 ) t.ra8_err_t {
     const dec_res = decodeSource(source, source_size, ws);
     if (dec_res.err != t.k_ra8_ok) return dec_res.err;
-    const decoded = dec_res.decoded.?;
+    const decoded = dec_res.decoded orelse return t.k_ra8_err_validation_failed;
 
     const dims = outputDims(decoded.width, decoded.height, max_edge);
     var scaled: [*]const u8 = undefined;
