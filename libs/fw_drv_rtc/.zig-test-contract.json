@@ -13,6 +13,13 @@
     "Ra8Rtc decodes VBATT supply source, POR, and tamper flags with W0C clear",
     "Ra8Rtc PowerPolicy deep-sleep wakeup scheduling and rollover tearing retry",
     "Ra8Rtc RADJ drift-trim math selects 60s fine and 10s coarse periods accurately",
-    "fw_drv_rtc end-to-end UTC RTC -> local DST status bar, EXIF, and deep-sleep wakeup"
+    "fw_drv_rtc end-to-end UTC RTC -> local DST status bar, EXIF, and deep-sleep wakeup",
+    "DST rule engine covers US, EU 01:00 UTC simultaneous, AU half-hour, and none profiles",
+    "DST wall-clock resolver detects spring-forward gap and fall-back ambiguous fold",
+    "leap-year, Y2038 signed-32 rollover, and Y2100 non-leap century boundaries",
+    "MonotonicSntpGuard slews backward skew without stepping RTC or reading streaks backwards",
+    "BackupSramStore A/B CRC-32 persists metadata and recovers cleanly from torn-write corruption",
+    "OscillatorHealthMonitor detects live tick health, oscillator stop, stalled crystal, and recovers",
+    "fw_drv_rtc Phase 2 end-to-end DST, monotonic SNTP slew, backup SRAM CRC-32, and osc health"
   ]
 }

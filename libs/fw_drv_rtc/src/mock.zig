@@ -49,6 +49,8 @@ pub const MockRtcRegs = struct {
     /// When non-zero, increments `RSECCNT` by 1 BCD second on the next read of `RSECCNT`
     /// to test rollover tearing retry logic.
     tearing_bumps_remaining: u8 = 0,
+    /// When true, increments `R64CNT` (64 Hz counter) on each read to model a live crystal.
+    auto_tick_r64cnt: bool = false,
 
     pub fn busView(self: *MockRtcRegs) bus.RegBus {
         return .{
@@ -71,6 +73,9 @@ pub const MockRtcRegs = struct {
         if (self.inject_fault) return error.BusFault;
         if (offset >= self.mem.len) return error.InvalidArg;
         const val = self.mem[offset];
+        if (offset == rtc_regs.off_r64cnt and self.auto_tick_r64cnt) {
+            self.mem[offset] = (val +% 1) & 0x7F;
+        }
         if (offset == rtc_regs.off_rseccnt and self.tearing_bumps_remaining > 0) {
             self.tearing_bumps_remaining -= 1;
             const sec_bin = ((val >> 4) & 0x07) * 10 + (val & 0x0F);
