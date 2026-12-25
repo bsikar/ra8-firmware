@@ -30,12 +30,14 @@ const Records = struct {
     count: u16 = 0,
 };
 
-fn view(ctx: ?*anyopaque, msg_v: ?*const anyopaque) struct { *c.fw_c6link_take_ctx_t, *const schema.RpcMessage } {
-    return .{ @ptrCast(@alignCast(ctx.?)), @ptrCast(@alignCast(msg_v.?)) };
+fn view(ctx: ?*anyopaque, msg_v: ?*const anyopaque) ?struct { *c.fw_c6link_take_ctx_t, *const schema.RpcMessage } {
+    const raw_ctx = ctx orelse return null;
+    const raw_msg = msg_v orelse return null;
+    return .{ @ptrCast(@alignCast(raw_ctx)), @ptrCast(@alignCast(raw_msg)) };
 }
 
 fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take, const msg = view(ctx, msg_v);
+    const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
             .wifi_scan_start => |v| v,
@@ -47,8 +49,8 @@ fn takeStart(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_
 }
 
 fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take, const msg = view(ctx, msg_v);
-    const out: *u16 = @ptrCast(@alignCast(take.out.?));
+    const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
+    const out: *u16 = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
             .wifi_scan_get_ap_num => |v| v,
@@ -64,8 +66,8 @@ fn takeNum(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t 
 }
 
 fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_err_t {
-    const take, const msg = view(ctx, msg_v);
-    const recs: *Records = @ptrCast(@alignCast(take.out.?));
+    const take, const msg = view(ctx, msg_v) orelse return Err.null_ptr;
+    const recs: *Records = @ptrCast(@alignCast(take.out orelse return Err.null_ptr));
     const body = switch (msg.payload) {
         .resp => |r| switch (r) {
             .wifi_scan_get_ap_records => |v| v,
@@ -79,7 +81,7 @@ fn takeRecords(ctx: ?*anyopaque, msg_v: ?*const anyopaque) callconv(.c) c.ra8_er
     const n = @min(ap_slice.len, recs.max);
     for (0..n) |i| {
         record.fill(&recs.out[i], &ap_slice[i]);
-        recs.count += 1;
+        recs.count +|= 1;
     }
     return Err.ok;
 }

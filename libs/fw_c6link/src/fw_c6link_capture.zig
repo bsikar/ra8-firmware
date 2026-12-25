@@ -31,16 +31,18 @@ const Sink = struct {
 
     pub fn put(self: Sink, text: []const u8) void {
         const sink = self.cap.sink orelse return;
-        sink(self.cap.sink_ctx, text.ptr, @intCast(text.len));
+        const clamped: u16 = @intCast(@min(text.len, @as(usize, std.math.maxInt(u16))));
+        sink(self.cap.sink_ctx, text.ptr, clamped);
     }
 };
 
-fn capture(ctx: ?*anyopaque) *fw_c6link_capture_t {
-    return @ptrCast(@alignCast(ctx.?));
+fn capture(ctx: ?*anyopaque) ?*fw_c6link_capture_t {
+    const raw = ctx orelse return null;
+    return @ptrCast(@alignCast(raw));
 }
 
 fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.c) c.ra8_err_t {
-    const cap = capture(ctx);
+    const cap = capture(ctx) orelse return Err.null_ptr;
     const clock = cap.inner.transfer orelse return Err.invalid_arg;
     const err = clock(cap.inner.ctx, tx, rx, len);
     const sink: Sink = .{ .cap = cap };
@@ -51,7 +53,7 @@ fn transfer(ctx: ?*anyopaque, tx: ?[*]const u8, rx: ?[*]u8, len: u16) callconv(.
 }
 
 fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {
-    const cap = capture(ctx);
+    const cap = capture(ctx) orelse return false;
     const sample = cap.inner.handshake_active orelse return false;
     const level = sample(cap.inner.ctx);
     const bit: u8 = @intFromBool(level);
@@ -63,7 +65,7 @@ fn handshakeActive(ctx: ?*anyopaque) callconv(.c) bool {
 }
 
 fn delayMs(ctx: ?*anyopaque, ms: u16) callconv(.c) void {
-    const cap = capture(ctx);
+    const cap = capture(ctx) orelse return;
     const delay = cap.inner.delay_ms orelse return;
     delay(cap.inner.ctx, ms);
 }

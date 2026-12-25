@@ -244,11 +244,13 @@ pub fn copyMac(out: *core.Mac, mac: *const Mac) void {
     out.octet = mac.octet;
 }
 
-/// `get_ap`'s copy: the whole AP record, including the SSID's trailing NUL.
+/// `get_ap`'s copy: the whole AP record, clamped to `ssid_max` and NUL-terminated.
 pub fn copyAp(out: *core.Ap, info: *const ApInfo) void {
+    const len: u8 = @min(info.ssid_len, @as(u8, @intCast(c6.ssid_max)));
     out.bssid.octet = info.bssid.octet;
     out.ssid = info.ssid;
-    out.ssid_len = info.ssid_len;
+    out.ssid[len] = 0;
+    out.ssid_len = len;
     out.channel = info.channel;
     out.rssi = info.rssi;
     out.authmode = info.authmode;
@@ -505,4 +507,20 @@ test "the event record the link fills has the layout this file reads" {
     try std.testing.expectEqual(@as(usize, 56), @sizeOf(Event));
     try std.testing.expectEqual(@as(usize, 4), @offsetOf(Event, "reason"));
     try std.testing.expectEqual(@as(usize, 22), @offsetOf(Event, "ssid"));
+}
+
+test "copyAp clamps overlong ssid_len and guarantees trailing NUL" {
+    var info: ApInfo = .{
+        .ssid_len = 250,
+        .channel = 6,
+        .rssi = -55,
+        .authmode = 3,
+    };
+    @memset(&info.ssid, 'A');
+    var out: core.Ap = .{};
+
+    copyAp(&out, &info);
+
+    try std.testing.expectEqual(@as(u8, @intCast(c6.ssid_max)), out.ssid_len);
+    try std.testing.expectEqual(@as(u8, 0), out.ssid[c6.ssid_max]);
 }

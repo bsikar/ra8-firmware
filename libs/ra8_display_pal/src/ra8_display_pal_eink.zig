@@ -103,17 +103,21 @@ fn loadRect(ctx: *const implementation.Ctx, rect: core.Rect) u16 {
     const pixels: [*]const u16 = @ptrCast(@alignCast(raw_pixels));
     var row: u16 = 0;
     while (row < rect.h) : (row += 1) {
+        const y_pos = std.math.add(u16, rect.y, row) catch return core.err_invalid_arg;
         const bytes = implementation.packedRowBytes(rect.w);
         if (bytes > s_eink_line.len) return core.err_invalid_arg;
         const first = implementation.rowOffsetPx(ctx.fb.width_px, rect, row);
         const span = pixels[first .. first + rect.w];
         implementation.packRow4bpp(span, s_eink_line[0..bytes]);
 
-        const area: EpaperArea = .{ .x = rect.x, .y = rect.y + row, .width = rect.w, .height = 1 };
+        const area: EpaperArea = .{ .x = rect.x, .y = y_pos, .width = rect.w, .height = 1 };
         var need: usize = 0;
         const serr = ra8_epaper_image_bytes(&area, @backingInt(PixelFormat.bpp4), &need);
         if (serr != core.err_ok) return serr;
-        if (need > s_eink_line.len) return core.err_invalid_arg;
+        if (need == 0 or need > s_eink_line.len) return core.err_invalid_arg;
+        if (need > bytes) {
+            @memset(s_eink_line[bytes..need], 0);
+        }
         const err = ra8_epaper_load_image(
             &area,
             &s_eink_line,

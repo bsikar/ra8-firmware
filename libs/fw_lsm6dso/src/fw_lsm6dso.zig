@@ -297,22 +297,29 @@ pub export fn fw_lsm6dso_read_temp(dev: ?*Device, out_centi_c: ?*i32) callconv(.
 }
 
 /// Single validation gate for the FIFO drain, in C guard order.
-fn fifoCheckArgs(dev: ?*Device, out_buf: ?[*]u8, max_words: u32, out_words: ?*u32) u16 {
-    const device = dev orelse return rejectNull("read_fifo: dev");
-    if (out_buf == null) {
-        return rejectNull("read_fifo: out_buf");
-    }
-    if (out_words == null) {
-        return rejectNull("read_fifo: out_words");
-    }
+const FifoArgs = struct {
+    device: *Device,
+    buffer: [*]u8,
+    words: *u32,
+};
+
+const FifoCheck = union(enum) {
+    ok: FifoArgs,
+    err: u16,
+};
+
+fn fifoCheckArgs(dev: ?*Device, out_buf: ?[*]u8, max_words: u32, out_words: ?*u32) FifoCheck {
+    const device = dev orelse return .{ .err = rejectNull("read_fifo: dev") };
+    const buffer = out_buf orelse return .{ .err = rejectNull("read_fifo: out_buf") };
+    const words = out_words orelse return .{ .err = rejectNull("read_fifo: out_words") };
     if (!device.initialized) {
-        return rejectUninitialized("read_fifo: not initialized");
+        return .{ .err = rejectUninitialized("read_fifo: not initialized") };
     }
     if (max_words == 0) {
         ra8_log_emit_error(tag, "read_fifo: max_words is zero");
-        return @backingInt(Lsm6dsoError.invalid_arg);
+        return .{ .err = @backingInt(Lsm6dsoError.invalid_arg) };
     }
-    return ok;
+    return .{ .ok = .{ .device = device, .buffer = buffer, .words = words } };
 }
 
 /// Drain up to `max_words` 7-byte FIFO records (sec 9.44 depth, sec 9.60 data).
@@ -327,13 +334,13 @@ pub fn fw_lsm6dso_read_xl_gyro_fifo(
     if (out_words) |words| {
         words.* = 0;
     }
-    const check = fifoCheckArgs(dev, out_buf, max_words, out_words);
-    if (check != ok) {
-        return check;
-    }
-    const device = dev.?;
-    const buffer = out_buf.?;
-    const words = out_words.?;
+    const args = switch (fifoCheckArgs(dev, out_buf, max_words, out_words)) {
+        .ok => |a| a,
+        .err => |e| return e,
+    };
+    const device = args.device;
+    const buffer = args.buffer;
+    const words = args.words;
 
     var status: [2]u8 = @splat(0);
     const rs = busRead(

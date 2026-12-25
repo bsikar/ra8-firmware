@@ -61,13 +61,10 @@ comptime {
     std.debug.assert(@offsetOf(I2cCtx, "target_7b") == word * 4);
 }
 
-/// Reject a `nullptr` argument with the tag and message the C emitted.
-fn rejectNull(pointer: ?*const anyopaque, message: [*:0]const u8) bool {
-    if (pointer == null) {
-        ra8_log_emit_error(tag, message);
-        return true;
-    }
-    return false;
+/// Log a rejected `nullptr` argument with the tag and message the C emitted.
+fn logNull(message: [*:0]const u8) u16 {
+    ra8_log_emit_error(tag, message);
+    return null_ptr;
 }
 
 /// Read `len` bytes from `reg` through the bound house seam: one
@@ -75,8 +72,9 @@ fn rejectNull(pointer: ?*const anyopaque, message: [*:0]const u8) bool {
 /// is a forward with no framing of its own. The part auto-increments
 /// (DS12140 sec 6.1.2).
 fn readTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c) u16 {
-    if (rejectNull(ctx, "i2c_read: ctx")) return null_ptr;
-    const binding: *const I2cCtx = @ptrCast(@alignCast(ctx.?));
+    const raw_ctx = ctx orelse return logNull("i2c_read: ctx");
+    if (len > 0 and buf == null) return null_ptr;
+    const binding: *const I2cCtx = @ptrCast(@alignCast(raw_ctx));
     const transfer = binding.bus.transfer orelse return null_ptr;
 
     var pointer = reg;
@@ -86,14 +84,15 @@ fn readTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]u8, len: u32) callconv(.c)
 /// Write `len` bytes starting at `reg` through the bound seam, staged as one
 /// `[reg][payload]` frame terminated with STOP.
 fn writeTrampoline(ctx: ?*anyopaque, reg: u8, buf: ?[*]const u8, len: u32) callconv(.c) u16 {
-    if (rejectNull(ctx, "i2c_write: ctx")) return null_ptr;
+    const raw_ctx = ctx orelse return logNull("i2c_write: ctx");
     if (!framing.payloadFits(len)) return invalid_arg;
-    if (len > 0 and buf == null) return null_ptr;
-
-    const payload = if (len > 0) buf.?[0..len] else &[_]u8{};
+    const payload: []const u8 = if (len > 0) blk: {
+        const ptr = buf orelse return null_ptr;
+        break :blk ptr[0..len];
+    } else &[_]u8{};
     const frame = framing.stageWrite(reg, payload);
 
-    const binding: *const I2cCtx = @ptrCast(@alignCast(ctx.?));
+    const binding: *const I2cCtx = @ptrCast(@alignCast(raw_ctx));
     const write = binding.bus.write orelse return null_ptr;
     return write(
         binding.bus.ctx,
@@ -113,15 +112,13 @@ pub export fn fw_lsm6dso_bind_i2c(
     ops: ?*const BusOps,
     target_7b: u8,
 ) callconv(.c) u16 {
-    if (rejectNull(out_dev, "bind_i2c: out_dev")) return null_ptr;
-    if (rejectNull(out_ctx, "bind_i2c: out_ctx")) return null_ptr;
-    if (rejectNull(ops, "bind_i2c: ops")) return null_ptr;
-    const seam = ops.?;
-    if (rejectNull(@ptrCast(seam.write), "bind_i2c: ops.write")) return null_ptr;
-    if (rejectNull(@ptrCast(seam.transfer), "bind_i2c: ops.transfer")) return null_ptr;
+    const device = out_dev orelse return logNull("bind_i2c: out_dev");
+    const binding = out_ctx orelse return logNull("bind_i2c: out_ctx");
+    const seam = ops orelse return logNull("bind_i2c: ops");
+    if (seam.write == null) return logNull("bind_i2c: ops.write");
+    if (seam.transfer == null) return logNull("bind_i2c: ops.transfer");
     if (target_7b > framing.addr_7b_max) return invalid_arg;
 
-    const binding = out_ctx.?;
     binding.* = .{ .bus = seam.*, .target_7b = target_7b };
 
     const bus = driver.Bus{
@@ -129,7 +126,7 @@ pub export fn fw_lsm6dso_bind_i2c(
         .write_regs = writeTrampoline,
         .ctx = binding,
     };
-    const bound = driver.fw_lsm6dso_init(out_dev.?, &bus);
+    const bound = driver.fw_lsm6dso_init(device, &bus);
     if (bound != ok) {
         binding.* = .{};
     }

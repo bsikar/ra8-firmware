@@ -101,12 +101,14 @@ fn bdGetCaps(bd: *const Blockdev, out: *core.Caps) Err {
 
 // Physical-block allocation (wear-levelling + reclamation).
 
-fn mapSlice(ftl: *const Ftl) []u16 {
-    return ftl.map.?[0..ftl.logical_blocks];
+fn mapSlice(ftl: *const Ftl) ?[]u16 {
+    const ptr = ftl.map orelse return null;
+    return ptr[0..ftl.logical_blocks];
 }
 
-fn pblockSlice(ftl: *const Ftl) []core.Pblock {
-    return ftl.pblocks.?[0..ftl.physical_blocks];
+fn pblockSlice(ftl: *const Ftl) ?[]core.Pblock {
+    const ptr = ftl.pblocks orelse return null;
+    return ptr[0..ftl.physical_blocks];
 }
 
 /// internal_reclaim_stale: erase every STALE block back to FREE.
@@ -115,7 +117,7 @@ fn reclaimStale(ftl: *Ftl) Err {
         ra8_log_emit_error(tag, "raw must not be nullptr");
         return core.err_null_ptr;
     };
-    const pblocks = pblockSlice(ftl);
+    const pblocks = pblockSlice(ftl) orelse return core.err_not_initialized;
     for (pblocks, 0..) |*pb, i| {
         if (pb.state != core.pstate_stale) {
             continue;
@@ -124,7 +126,7 @@ fn reclaimStale(ftl: *Ftl) Err {
         if (e != core.ok) {
             return e;
         }
-        pb.erase_count += 1;
+        pb.erase_count +|= 1;
         pb.state = core.pstate_free;
     }
     return core.ok;
@@ -133,13 +135,14 @@ fn reclaimStale(ftl: *Ftl) Err {
 /// internal_alloc_blank: pick the least-erased FREE block, reclaiming once if
 /// none is free, then erase it so the caller programs a blank block.
 fn allocBlank(ftl: *Ftl, out: *u32) Err {
-    var phys = core.pickFree(pblockSlice(ftl));
+    const pblocks = pblockSlice(ftl) orelse return core.err_not_initialized;
+    var phys = core.pickFree(pblocks);
     if (phys == null) {
         const rec = reclaimStale(ftl);
         if (rec != core.ok) {
             return rec;
         }
-        phys = core.pickFree(pblockSlice(ftl));
+        phys = core.pickFree(pblocks);
     }
     const chosen = phys orelse return core.err_no_mem;
 
@@ -151,14 +154,15 @@ fn allocBlank(ftl: *Ftl, out: *u32) Err {
     if (e != core.ok) {
         return e;
     }
-    pblockSlice(ftl)[chosen].erase_count += 1;
+    pblocks[chosen].erase_count +|= 1;
     out.* = chosen;
     return core.ok;
 }
 
 /// internal_read_one: unmapped blocks synthesise the erase value.
 fn readOne(ftl: *const Ftl, lbn: u32, dst: [*]u8) Err {
-    const phys = mapSlice(ftl)[lbn];
+    const map = mapSlice(ftl) orelse return core.err_not_initialized;
+    const phys = map[lbn];
     if (phys == core.unmapped) {
         @memset(dst[0..core.block_size_bytes], ftl.erase_value);
         return core.ok;
@@ -172,6 +176,8 @@ fn readOne(ftl: *const Ftl, lbn: u32, dst: [*]u8) Err {
 
 /// internal_write_one: copy-on-write relocation.
 fn writeOne(ftl: *Ftl, lbn: u32, src: [*]const u8) Err {
+    const map = mapSlice(ftl) orelse return core.err_not_initialized;
+    const pblocks = pblockSlice(ftl) orelse return core.err_not_initialized;
     var phys: u32 = 0;
     const alloc = allocBlank(ftl, &phys);
     if (alloc != core.ok) {
@@ -185,7 +191,7 @@ fn writeOne(ftl: *Ftl, lbn: u32, src: [*]const u8) Err {
     if (prog != core.ok) {
         return prog;
     }
-    core.commitWrite(mapSlice(ftl), pblockSlice(ftl), lbn, phys);
+    core.commitWrite(map, pblocks, lbn, phys);
     return core.ok;
 }
 
@@ -249,9 +255,11 @@ fn devErase(ctx: ?*anyopaque, lba: u32, count: u32) callconv(.c) Err {
     if (b != core.ok) {
         return b;
     }
+    const map = mapSlice(ftl) orelse return core.err_not_initialized;
+    const pblocks = pblockSlice(ftl) orelse return core.err_not_initialized;
     var i: u32 = 0;
     while (i < count) : (i += 1) {
-        core.unmapOne(mapSlice(ftl), pblockSlice(ftl), lba + i);
+        core.unmapOne(map, pblocks, lba + i);
     }
     return core.ok;
 }
@@ -359,9 +367,7 @@ pub export fn fw_ftl_init(
     handle.physical_blocks = physical_blocks;
     handle.erase_value = erase_value;
 
-    // internal_reset_tables re-checks its two pointers; both were just
-    // proven non-NULL above, so only the table writes are observable.
-    core.resetTables(mapSlice(handle), pblockSlice(handle));
+    core.resetTables(map_ptr[0..logical_blocks], pblock_ptr[0..physical_blocks]);
     return core.ok;
 }
 
@@ -395,10 +401,8 @@ pub export fn fw_ftl_wear_stats(ftl: ?*const Ftl, max_out: ?*u32, min_out: ?*u32
         ra8_log_emit_error(tag, "min_out must not be nullptr");
         return core.err_null_ptr;
     };
-    if (handle.pblocks == null) {
-        return core.err_not_initialized;
-    }
-    const wear = core.wearStats(pblockSlice(handle));
+    const pblocks = pblockSlice(handle) orelse return core.err_not_initialized;
+    const wear = core.wearStats(pblocks);
     hi_out.* = wear.max;
     lo_out.* = wear.min;
     return core.ok;
@@ -413,13 +417,11 @@ pub export fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) callco
         ra8_log_emit_error(tag, "phys_out must not be nullptr");
         return core.err_null_ptr;
     };
-    if (handle.map == null) {
-        return core.err_not_initialized;
-    }
+    const map = mapSlice(handle) orelse return core.err_not_initialized;
     if (lbn >= handle.logical_blocks) {
         return core.err_out_of_range;
     }
-    out.* = mapSlice(handle)[lbn];
+    out.* = map[lbn];
     return core.ok;
 }
 
@@ -430,8 +432,9 @@ pub export fn fw_ftl_phys_of(ftl: ?*const Ftl, lbn: u32, phys_out: ?*u16) callco
 
 const checkpoint_tag: [*:0]const u8 = "fw_ftl_checkpoint";
 
-fn scratchSlice(ftl: *const Ftl) []u8 {
-    return ftl.scratch.?[0..core.ck_scratch_bytes];
+fn scratchSlice(ftl: *const Ftl) ?[]u8 {
+    const ptr = ftl.scratch orelse return null;
+    return ptr[0..core.ck_scratch_bytes];
 }
 
 /// `internal_ready`: all four caller-owned spans must be bound.
@@ -456,9 +459,12 @@ fn checkpointReady(ftl: *const Ftl) Err {
 fn checkpointDisjoint(ftl: *const Ftl, buffer: usize, buffer_bytes: u32) Err {
     const map_bytes = ftl.logical_blocks *% @as(u32, @sizeOf(u16));
     const pb_bytes = ftl.physical_blocks *% @as(u32, @sizeOf(core.Pblock));
-    const scratch = @intFromPtr(ftl.scratch.?);
-    const map = @intFromPtr(ftl.map.?);
-    const pblocks = @intFromPtr(ftl.pblocks.?);
+    const scratch_ptr = ftl.scratch orelse return core.err_not_initialized;
+    const map_ptr = ftl.map orelse return core.err_not_initialized;
+    const pblocks_ptr = ftl.pblocks orelse return core.err_not_initialized;
+    const scratch = @intFromPtr(scratch_ptr);
+    const map = @intFromPtr(map_ptr);
+    const pblocks = @intFromPtr(pblocks_ptr);
 
     if (core.rangesOverlap(scratch, core.ck_scratch_bytes, map, map_bytes)) {
         return core.err_invalid_state;
@@ -524,11 +530,14 @@ pub fn fw_ftl_checkpoint_save(ftl: ?*const Ftl, buf: ?[*]u8, buf_len: u32) callc
     if (disjoint != core.ok) {
         return disjoint;
     }
-    const valid = core.validateNative(mapSlice(handle), pblockSlice(handle), scratchSlice(handle));
+    const map = mapSlice(handle) orelse return core.err_not_initialized;
+    const pblocks = pblockSlice(handle) orelse return core.err_not_initialized;
+    const scratch = scratchSlice(handle) orelse return core.err_not_initialized;
+    const valid = core.validateNative(map, pblocks, scratch);
     if (valid != core.ok) {
         return valid;
     }
-    core.encode(mapSlice(handle), pblockSlice(handle), dst[0..need], need);
+    core.encode(map, pblocks, dst[0..need], need);
     return core.ok;
 }
 
@@ -563,17 +572,20 @@ pub fn fw_ftl_checkpoint_load(ftl: ?*Ftl, buf: ?[*]const u8, buf_len: u32) callc
     if (header != core.ok) {
         return header;
     }
+    const map = mapSlice(handle) orelse return core.err_not_initialized;
+    const pblocks = pblockSlice(handle) orelse return core.err_not_initialized;
+    const scratch = scratchSlice(handle) orelse return core.err_not_initialized;
     const valid = core.validateWire(
         bytes,
         handle.logical_blocks,
         handle.physical_blocks,
-        scratchSlice(handle),
+        scratch,
     );
     if (valid != core.ok) {
         return valid;
     }
     // Transactional: both live tables are touched only now.
-    core.decodeCommit(mapSlice(handle), pblockSlice(handle), bytes);
+    core.decodeCommit(map, pblocks, bytes);
     return core.ok;
 }
 
@@ -616,8 +628,9 @@ fn mountedTail(ftl: *const Ftl, erase_out: *u8) core.Outcome(u32) {
     if (shape != core.ok) {
         return .{ .fault = shape };
     }
+    const raw = ftl.raw orelse return .{ .fault = core.err_not_initialized };
     var caps: core.Caps = .{};
-    const cq = bdGetCaps(ftl.raw.?, &caps);
+    const cq = bdGetCaps(raw, &caps);
     if (cq != core.ok) {
         return .{ .fault = cq };
     }
@@ -640,12 +653,15 @@ fn abSlotGeometry(ftl: *const Ftl, tail_bytes: u32, need: u32) ?struct { blocks:
     if (ftl.reserved_blocks < 2) return null;
     const slot_blocks = ftl.reserved_blocks / 2;
     const slot_bytes = (tail_bytes / ftl.reserved_blocks) * slot_blocks;
-    if (slot_bytes < ab_header_bytes + need) return null;
+    const required = std.math.add(u32, ab_header_bytes, need) catch return null;
+    if (slot_bytes < required) return null;
     return .{ .blocks = slot_blocks, .bytes = slot_bytes };
 }
 
 fn readAbSlot(ftl: *Ftl, lba: u32, blocks: u32, slot_bytes: u32, need: u32, staging: [*]u8, erase: u8) struct { valid: bool, erased: bool, gen: u32, err: Err } {
-    const rd = bdRead(ftl.raw.?, lba, blocks, staging);
+    const raw = ftl.raw orelse return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_not_initialized };
+    if (ftl.ck_bytes < slot_bytes) return .{ .valid = false, .erased = false, .gen = 0, .err = core.err_invalid_size };
+    const rd = bdRead(raw, lba, blocks, staging);
     if (rd != core.ok) return .{ .valid = false, .erased = false, .gen = 0, .err = rd };
     if (mount_core.allErased(staging[0..slot_bytes], erase)) {
         return .{ .valid = false, .erased = true, .gen = 0, .err = core.ok };
@@ -659,19 +675,24 @@ fn readAbSlot(ftl: *Ftl, lba: u32, blocks: u32, slot_bytes: u32, need: u32, stag
 }
 
 fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mount.State) Err {
-    const staging = ftl.checkpoint.?;
+    const raw = ftl.raw orelse return core.err_not_initialized;
+    const staging = ftl.checkpoint orelse return core.err_invalid_state;
+    if (ftl.ck_bytes < tail_bytes) return core.err_invalid_size;
     var need: u32 = 0;
     const sz = fw_ftl_checkpoint_size(ftl, &need);
     if (sz != core.ok) return sz;
     if (abSlotGeometry(ftl, tail_bytes, need)) |g| {
+        const slot_b_lba = std.math.add(u32, ftl.reserved_lba, g.blocks) catch return core.err_invalid_state;
         const a = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
-        const b = readAbSlot(ftl, ftl.reserved_lba + g.blocks, g.blocks, g.bytes, need, staging, erase);
+        const b = readAbSlot(ftl, slot_b_lba, g.blocks, g.bytes, need, staging, erase);
         if (a.erased and b.erased) {
             state_out.* = mount_core.mount.state_cold;
             return core.ok;
         }
         if (a.valid and (!b.valid or a.gen >= b.gen)) {
-            _ = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
+            const reload = readAbSlot(ftl, ftl.reserved_lba, g.blocks, g.bytes, need, staging, erase);
+            if (reload.err != core.ok) return reload.err;
+            if (!reload.valid) return core.err_invalid_state;
             state_out.* = mount_core.mount.state_resumed;
             return core.ok;
         }
@@ -681,7 +702,7 @@ fn resolveTail(ftl: *Ftl, tail_bytes: u32, erase: u8, state_out: *mount_core.mou
         }
         return if (a.err != core.ok) a.err else b.err;
     }
-    const rd = bdRead(ftl.raw.?, ftl.reserved_lba, ftl.reserved_blocks, staging);
+    const rd = bdRead(raw, ftl.reserved_lba, ftl.reserved_blocks, staging);
     if (rd != core.ok) return rd;
     if (mount_core.allErased(staging[0..tail_bytes], erase)) {
         state_out.* = mount_core.mount.state_cold;
@@ -712,8 +733,9 @@ pub export fn fw_ftl_mount(
     if (valid != core.ok) {
         return valid;
     }
+    const raw = config.raw orelse return core.err_null_ptr;
     var caps: core.Caps = .{};
-    const cq = bdGetCaps(config.raw.?, &caps);
+    const cq = bdGetCaps(raw, &caps);
     if (cq != core.ok) {
         return cq;
     }
@@ -769,22 +791,24 @@ pub export fn fw_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
     if (fits != core.ok) {
         return fits;
     }
-    const staging = handle.checkpoint.?;
+    const raw = handle.raw orelse return core.err_not_initialized;
+    const staging = handle.checkpoint orelse return core.err_invalid_state;
     if (abSlotGeometry(handle, tail_bytes, need)) |g| {
+        const slot_b_lba = std.math.add(u32, handle.reserved_lba, g.blocks) catch return core.err_invalid_state;
         var next_gen: u32 = 1;
         var target_slot: u32 = 0;
         var valid_a = false;
         var valid_b = false;
         var gen_a: u32 = 0;
         var gen_b: u32 = 0;
-        if (bdRead(handle.raw.?, handle.reserved_lba, g.blocks, staging) == core.ok and
+        if (bdRead(raw, handle.reserved_lba, g.blocks, staging) == core.ok and
             std.mem.readInt(u32, staging[0..4], .little) == ab_magic and
             core.validateHeader(staging[ab_header_bytes..g.bytes], g.bytes - ab_header_bytes, need, handle.logical_blocks, handle.physical_blocks) == core.ok)
         {
             valid_a = true;
             gen_a = std.mem.readInt(u32, staging[4..8], .little);
         }
-        if (bdRead(handle.raw.?, handle.reserved_lba + g.blocks, g.blocks, staging) == core.ok and
+        if (bdRead(raw, slot_b_lba, g.blocks, staging) == core.ok and
             std.mem.readInt(u32, staging[0..4], .little) == ab_magic and
             core.validateHeader(staging[ab_header_bytes..g.bytes], g.bytes - ab_header_bytes, need, handle.logical_blocks, handle.physical_blocks) == core.ok)
         {
@@ -811,21 +835,21 @@ pub export fn fw_ftl_sync(ftl: ?*Ftl) callconv(.c) Err {
         std.mem.writeInt(u32, staging[4..8], next_gen, .little);
         const saved = fw_ftl_checkpoint_save(handle, staging + ab_header_bytes, g.bytes - ab_header_bytes);
         if (saved != core.ok) return saved;
-        const lba = handle.reserved_lba + target_slot * g.blocks;
-        const erased = bdErase(handle.raw.?, lba, g.blocks);
+        const lba = if (target_slot == 0) handle.reserved_lba else slot_b_lba;
+        const erased = bdErase(raw, lba, g.blocks);
         if (erased != core.ok) return erased;
-        const written = bdWrite(handle.raw.?, lba, g.blocks, staging);
+        const written = bdWrite(raw, lba, g.blocks, staging);
         if (written != core.ok) return written;
-        return bdSync(handle.raw.?);
+        return bdSync(raw);
     }
     @memset(staging[0..tail_bytes], erase);
     const saved = fw_ftl_checkpoint_save(handle, staging, tail_bytes);
     if (saved != core.ok) return saved;
-    const erased = bdErase(handle.raw.?, handle.reserved_lba, handle.reserved_blocks);
+    const erased = bdErase(raw, handle.reserved_lba, handle.reserved_blocks);
     if (erased != core.ok) return erased;
-    const written = bdWrite(handle.raw.?, handle.reserved_lba, handle.reserved_blocks, staging);
+    const written = bdWrite(raw, handle.reserved_lba, handle.reserved_blocks, staging);
     if (written != core.ok) return written;
-    return bdSync(handle.raw.?);
+    return bdSync(raw);
 }
 
 pub export fn fw_ftl_unmount(ftl: ?*Ftl) callconv(.c) Err {

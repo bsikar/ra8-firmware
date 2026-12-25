@@ -774,3 +774,36 @@ test "checkpoint_load: a payload whose mapping contradicts itself is invalid_sta
     core.putLe32(edit[ck.need - core.ck_crc_bytes ..], core.crc32(edit[0 .. ck.need - core.ck_crc_bytes]));
     try expectEqual(core.err_invalid_state, abi.fw_ftl_checkpoint_load(&ck.rig.ftl, &edit, ck.need));
 }
+
+test "partially initialized handle with null tables returns err_not_initialized without trapping" {
+    var rig: Rig = .{};
+    try expectEqual(core.ok, rig.init());
+    try expectEqual(core.ok, rig.bind());
+    var buf: [core.block_size_bytes]u8 = @splat(0x5A);
+
+    rig.ftl.map = null;
+    try expectEqual(core.err_not_initialized, rig.bd.iface.?.read.?(rig.bd.ctx, 0, 1, &buf));
+    try expectEqual(core.err_not_initialized, rig.bd.iface.?.write.?(rig.bd.ctx, 0, 1, &buf));
+    try expectEqual(core.err_not_initialized, rig.bd.iface.?.erase.?(rig.bd.ctx, 0, 1));
+
+    rig.ftl.map = &rig.map;
+    rig.ftl.pblocks = null;
+    try expectEqual(core.err_not_initialized, rig.bd.iface.?.write.?(rig.bd.ctx, 0, 1, &buf));
+    try expectEqual(core.err_not_initialized, rig.bd.iface.?.erase.?(rig.bd.ctx, 0, 1));
+}
+
+test "erase_count saturates at maxInt(u32) on wear-heavy writes without overflowing" {
+    var rig: Rig = .{};
+    try expectEqual(core.ok, rig.init());
+    try expectEqual(core.ok, rig.bind());
+    for (&rig.pblocks) |*pb| {
+        pb.erase_count = std.math.maxInt(u32);
+    }
+    var buf: [core.block_size_bytes]u8 = @splat(0x33);
+    try expectEqual(core.ok, rig.bd.iface.?.write.?(rig.bd.ctx, 0, 1, &buf));
+    var hi: u32 = 0;
+    var lo: u32 = 0;
+    try expectEqual(core.ok, abi.fw_ftl_wear_stats(&rig.ftl, &hi, &lo));
+    try expectEqual(std.math.maxInt(u32), hi);
+    try expectEqual(std.math.maxInt(u32), lo);
+}
