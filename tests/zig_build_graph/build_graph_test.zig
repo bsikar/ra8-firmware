@@ -750,7 +750,7 @@ test "RA8FW-340: nscOptionsForAppWithFullSurface gates veneers unless full surfa
     defer arena.deinit();
     const allocator = arena.allocator();
 
-    // trust_zone_app (ra8d2-ereader or tz app with nsc_srcs) uses minimal subset by default.
+    // trust_zone_app (tz app with nsc_srcs) uses minimal subset by default.
     const minimal = sources.nscOptionsForAppWithFullSurface(allocator, trust_zone_app, false).?;
     try std.testing.expect(!minimal.full_nsc_surface);
     try std.testing.expectEqual(trust_zone_app.nsc_srcs.len, minimal.modules.len);

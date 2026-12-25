@@ -10,7 +10,6 @@ const ci_config = @import("ci_config.zig");
 const fs_util = @import("fs_util.zig");
 
 const fpb_boards = [_][]const u8{ "fpb-ra8e1", "fpb-ra4t1" };
-const ereader_rel_dir = "apps/board/stand_alone/ereader";
 const ereader_ui_rel_dir = "examples/ek_ra8d2/hw_validated/hil/ereader_ui";
 
 pub const AppEntry = struct {
@@ -98,7 +97,7 @@ fn findApps(alloc: std.mem.Allocator, io: std.Io, repo_root: []const u8, include
         if (seen.contains(rel_dir)) continue;
         try seen.put(rel_dir, {});
         const leaf = std.fs.path.basename(app_dir);
-        const name = if (std.mem.eql(u8, leaf, "ereader")) "ra8d2-ereader" else leaf;
+        const name = leaf;
         try out.append(alloc, .{
             .name = name,
             .group = "board/stand_alone",
@@ -152,11 +151,6 @@ fn findUniqueAppId(alloc: std.mem.Allocator, apps_list: []const AppEntry, select
     for (apps_list) |a| {
         if (std.mem.eql(u8, a.id, query)) return a.id;
     }
-    if (std.mem.eql(u8, query, "ereader")) {
-        for (apps_list) |a| {
-            if (std.mem.eql(u8, a.name, "ra8d2-ereader")) return a.id;
-        }
-    }
     var short: ?[]const u8 = null;
     for (apps_list) |a| {
         if (std.mem.eql(u8, a.name, query)) {
@@ -177,9 +171,6 @@ pub fn computePartition(alloc: std.mem.Allocator, io: std.Io, repo_root: []const
     var matrix_set = std.StringHashMap(void).init(alloc);
     for (cmake_apps) |a| {
         try matrix_set.put(a.id, {});
-        if (std.mem.eql(u8, a.rel_dir, ereader_rel_dir)) {
-            try matrix_set.put(try std.fmt.allocPrint(alloc, "{s}@ns-xip", .{a.id}), {});
-        }
         if (std.mem.eql(u8, a.rel_dir, ereader_ui_rel_dir)) {
             try matrix_set.put(try std.fmt.allocPrint(alloc, "{s}@app-settings", .{a.id}), {});
         }

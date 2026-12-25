@@ -50,23 +50,7 @@ run app="ereader_ui" build_type="RelWithDebInfo":
     emu="${RA8_EMULATOR:-$(/bin/bash -p scripts/emu/resolve_emulator.sh)}"
     app_name="$(python3 scripts/dev/ra8_apps.py name "{{ app }}")"
 
-    resolve_emu_elf() {
-        local app_dir="$1" name="$2"
-        if [ -f "zig-out/arm/${name}.elf" ]; then
-            printf '%s\n' "zig-out/arm/${name}.elf"
-        else
-            printf '%s\n' "${app_dir}/build/${name}.elf"
-        fi
-    }
-    if [ "$app_name" = "ra8d2-ereader" ]; then
-        dir="apps/board/stand_alone/ereader"
-        "{{ just_executable() }}" apps::build ra8d2-ereader "{{ build_type }}"
-        elf="$(resolve_emu_elf "$dir" "ra8d2-ereader")"
-        extra_args=()
-        [ -f "${elf%.elf}_ns.elf" ] && extra_args+=(--ns "${elf%.elf}_ns.elf")
-        [ -f "${elf%.elf}_cpu1.elf" ] && extra_args+=(--cpu1 "${elf%.elf}_cpu1.elf")
-        "$emu" "$elf" ${extra_args[@]+"${extra_args[@]}"}
-    elif [ "$app_name" = "dualcore_mailbox" ]; then
+    if [ "$app_name" = "dualcore_mailbox" ]; then
         dir="$(python3 scripts/dev/ra8_apps.py dir dualcore_mailbox)"
         "{{ just_executable() }}" apps::build dualcore_mailbox Debug
         "$emu" "$dir/build/dualcore_mailbox.elf"

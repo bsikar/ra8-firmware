@@ -42,8 +42,8 @@
 
     <rect x="446" y="104" width="192" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
     <text x="542" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">apps/board/</text>
-    <text x="542" y="142" text-anchor="middle" fill="#57606a" font-size="9">stand_alone (ereader,</text>
-    <text x="542" y="158" text-anchor="middle" fill="#57606a" font-size="9">photo_booth) + rtos_mods</text>
+    <text x="542" y="142" text-anchor="middle" fill="#57606a" font-size="9">stand_alone (photo_booth)</text>
+    <text x="542" y="158" text-anchor="middle" fill="#57606a" font-size="9">+ rtos_modules</text>
 
     <rect x="652" y="104" width="182" height="74" rx="5" fill="#fdfdfb" stroke="#1b1f24" stroke-width="1"/>
     <text x="743" y="124" text-anchor="middle" fill="#1b1f24" font-size="10" font-weight="bold">examples/ (4 tiers)</text>

@@ -44,8 +44,7 @@ pub const Layout = enum {
     /// `XIP`.
     sram_run,
     /// `XIP`: the M85 fetches NS instructions straight from OSPI flash, VMA ==
-    /// LMA, and only `.data` is copied. `apps/board/stand_alone/ereader` is the
-    /// one app that asks for this; it is not in the cross table yet.
+    /// LMA, and only `.data` is copied.
     xip,
 };
 

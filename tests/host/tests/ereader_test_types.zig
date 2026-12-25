@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig test type and extern declarations for `apps/board/stand_alone/ereader/tests`:
+//! Pure-Zig test type and extern declarations for `tests/host/tests` ereader example tests:
 //! verified extern structs, constants, and prototypes for the linked archives.
 
 pub const ra8_err_t = u16;

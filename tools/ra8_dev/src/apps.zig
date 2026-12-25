@@ -9,9 +9,7 @@ const fs_util = @import("fs_util.zig");
 
 const min_list_column_width: usize = 40;
 const default_build_variant = "default";
-const ereader_ns_xip_variant = "ns-xip";
 const app_settings_variant = "app-settings";
-const ereader_rel_dir = "apps/board/stand_alone/ereader";
 const ereader_ui_rel_dir = "examples/ek_ra8d2/hw_validated/hil/ereader_ui";
 
 pub const AppRecord = struct {
@@ -227,9 +225,9 @@ fn appendBoardApps(
     for (dirs.items) |app_dir| {
         if (!try hasMainEntry(alloc, io, app_dir)) continue;
         const leaf = std.fs.path.basename(app_dir);
-        const name = if (std.mem.eql(u8, leaf, "ereader")) "ra8d2-ereader" else leaf;
+        const name = leaf;
         const parsed = try parseDesc(alloc, io, app_dir);
-        const desc = if (parsed.len > 0) parsed else "E-reader product firmware";
+        const desc = if (parsed.len > 0) parsed else "Stand-alone board firmware";
         const toolchain = "zig-arm";
         try records.append(alloc, .{
             .name = name,
@@ -283,14 +281,6 @@ pub fn buildConfigs(alloc: std.mem.Allocator, app: AppRecord) ![]BuildConfig {
         .variant = default_build_variant,
         .build_suffix = "build",
     });
-    if (std.mem.eql(u8, app.rel_dir, ereader_rel_dir)) {
-        try out.append(alloc, .{
-            .id = try std.fmt.allocPrint(alloc, "{s}@{s}", .{ base_id, ereader_ns_xip_variant }),
-            .app = app,
-            .variant = ereader_ns_xip_variant,
-            .build_suffix = "build-ns-xip",
-        });
-    }
     if (std.mem.eql(u8, app.rel_dir, ereader_ui_rel_dir)) {
         try out.append(alloc, .{
             .id = try std.fmt.allocPrint(alloc, "{s}@{s}", .{ base_id, app_settings_variant }),
@@ -326,12 +316,6 @@ pub fn findApp(alloc: std.mem.Allocator, apps: []const AppRecord, selector: []co
     }
     if (exact_matches.items.len == 1) return exact_matches.items[0];
     if (exact_matches.items.len > 1) return null;
-
-    if (std.mem.eql(u8, query, "ereader")) {
-        for (apps) |app| {
-            if (std.mem.eql(u8, app.name, "ra8d2-ereader")) return app;
-        }
-    }
 
     var short_matches: std.ArrayList(AppRecord) = .empty;
     for (apps) |app| {
@@ -579,8 +563,8 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "app.zon" }), ".{ .name = \"ghost\", .description = \"Ghost\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ ghost, "src/main.c" }), "void main(void) {}\n");
 
-    const bd = try std.fs.path.join(alloc, &.{ tmp_base, "apps/board/stand_alone/ereader" });
-    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "app.zon" }), ".{ .name = \"ra8d2-ereader\", .description = \"Reader\" }\n");
+    const bd = try std.fs.path.join(alloc, &.{ tmp_base, "apps/board/stand_alone/photo_booth" });
+    try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "app.zon" }), ".{ .name = \"photo_booth\", .description = \"Photo Booth\" }\n");
     try fs_util.writeFile(io, try std.fs.path.join(alloc, &.{ bd, "src/main.c" }), "void main(void) {}\n");
 
     const ui = try std.fs.path.join(alloc, &.{ tmp_base, "examples/ek_ra8d2/hw_validated/hil/ereader_ui" });
@@ -605,9 +589,15 @@ pub fn runSelftest(alloc: std.mem.Allocator, io: std.Io, stdout: *std.Io.Writer,
         try stderr.flush();
         return 1;
     }
-    const er_cfg = try findBuildConfig(alloc, all_apps, "ereader@ns-xip");
-    if (er_cfg == null or !std.mem.eql(u8, er_cfg.?.build_suffix, "build-ns-xip")) {
-        try stderr.writeAll("FAIL apps selftest: ereader@ns-xip failed\n");
+    const ui_cfg = try findBuildConfig(alloc, all_apps, "ereader_ui@app-settings");
+    if (ui_cfg == null or !std.mem.eql(u8, ui_cfg.?.build_suffix, "build-app-settings")) {
+        try stderr.writeAll("FAIL apps selftest: ereader_ui@app-settings failed\n");
+        try stderr.flush();
+        return 1;
+    }
+    const pb_cfg = try findBuildConfig(alloc, all_apps, "photo_booth");
+    if (pb_cfg == null or !std.mem.eql(u8, pb_cfg.?.app.name, "photo_booth")) {
+        try stderr.writeAll("FAIL apps selftest: photo_booth failed\n");
         try stderr.flush();
         return 1;
     }

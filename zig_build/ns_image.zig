@@ -274,7 +274,6 @@ fn zigAppObject(b: *std.Build, ctx: Context, rel_path: []const u8) std.Build.Laz
         .optimize = ctx.zig_optimize,
         .unwind_tables = .none,
     });
-    app_zig_source.addAppSiblingImports(b, module, rel_path, target, ctx.zig_optimize);
     cross_image_zig.addFirmwareImports(
         b,
         module,

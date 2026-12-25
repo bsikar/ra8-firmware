@@ -119,7 +119,7 @@ _ra8_app_batch_selftest_selection() {
     failed=1
   fi
 
-  fw_app_batch_read_nul < <(printf '%s\0' blink ereader)
+  fw_app_batch_read_nul < <(printf '%s\0' blink photo_booth)
   if ! fw_app_batch_resolve "$helper" || [[ "${#RA8_APP_BATCH_ITEMS[@]}" -ne 2 ]]; then
     echo "app-batch selftest: authoritative selected-app resolution failed" >&2
     failed=1

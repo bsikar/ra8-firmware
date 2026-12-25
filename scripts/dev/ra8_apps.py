@@ -39,12 +39,10 @@ class BuildConfig(TypedDict):
 
 
 DEFAULT_BUILD_VARIANT = "default"
-EREADER_NS_XIP_VARIANT = "ns-xip"
 APP_SETTINGS_VARIANT = "app-settings"
 
 # Apps whose default build does not exercise optional configuration flags;
 # the variant rows below ensure the cross-build matrix covers those paths.
-EREADER_REL_DIR = "apps/board/stand_alone/ereader"
 EREADER_UI_REL_DIR = "examples/ek_ra8d2/hw_validated/hil/ereader_ui"
 
 
@@ -175,7 +173,7 @@ def _get_board_apps() -> list[AppRecord]:
         seen_bd.add(app_dir)
         if not ((app_dir / "src" / "main.c").is_file() or (app_dir / "src" / "main.zig").is_file()):
             continue
-        name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
+        name = app_dir.name
         toolchain = "zig-arm"
         apps.append(
             {
@@ -225,15 +223,6 @@ def build_configs(app: AppRecord) -> list[BuildConfig]:
         }
     ]
     rel_dir = Path(app["rel_dir"]).as_posix()
-    if rel_dir == EREADER_REL_DIR:
-        configs.append(
-            {
-                "id": f"{app_id(app)}@{EREADER_NS_XIP_VARIANT}",
-                "app": app,
-                "variant": EREADER_NS_XIP_VARIANT,
-                "build_suffix": "build-ns-xip",
-            }
-        )
     if rel_dir == EREADER_UI_REL_DIR:
         # RA8_APP_SETTINGS guards the optional Settings app in the e-reader
         # chrome. Without this row nothing in the tree ever defines the
@@ -282,8 +271,6 @@ def find_app(name: str) -> AppRecord | None:
     exact_ids = [app for app in apps if app_id(app) == query]
     if len(exact_ids) == 1:
         return exact_ids[0]
-    if query == "ereader":
-        return next((app for app in apps if app["name"] == "ra8d2-ereader"), None)
     short_matches = [app for app in apps if app["name"] == query]
     if len(short_matches) == 1:
         return short_matches[0]
@@ -468,7 +455,7 @@ def _selftest_write_app(root: Path, relative: str, *, main: bool = True) -> None
     """Create one minimal discoverable application fixture."""
     app_dir = root / relative
     app_dir.mkdir(parents=True, exist_ok=True)
-    app_name = "ra8d2-ereader" if app_dir.name == "ereader" else app_dir.name
+    app_name = app_dir.name
     (app_dir / "app.zon").write_text(
         f'.{{ .name = "{app_name}", .description = "Fixture app" }}\n',
         encoding="ascii",
@@ -509,11 +496,11 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
     _selftest_write_zig_app(root, "examples/tier/gamma_zig")
     _selftest_write_app(root, "examples/tier/partial", main=False)
     _selftest_write_app(root, "examples/tier/alpha/build/ghost")
-    _selftest_write_app(root, "apps/board/stand_alone/ereader")
+    _selftest_write_app(root, "apps/board/stand_alone/photo_booth")
     _selftest_write_app(root, EREADER_UI_REL_DIR)
     identifiers = [app_id(app) for app in get_apps()]
     expected = [
-        "board::stand_alone::ra8d2-ereader",
+        "board::stand_alone::photo_booth",
         "ek_ra8d2::hw_validated::hil::ereader_ui",
         "tier::alpha",
         "tier::gamma_zig",
@@ -528,8 +515,7 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
         failures.append("Standalone Zig app did not resolve via find_build_config")
     configs = [config["id"] for config in get_build_configs()]
     expected_configs = [
-        "board::stand_alone::ra8d2-ereader",
-        "board::stand_alone::ra8d2-ereader@ns-xip",
+        "board::stand_alone::photo_booth",
         "ek_ra8d2::hw_validated::hil::ereader_ui",
         "ek_ra8d2::hw_validated::hil::ereader_ui@app-settings",
         "tier::alpha",
@@ -542,8 +528,8 @@ def _selftest_discovery(root: Path, failures: list[str]) -> None:
 def _selftest_resolution(root: Path, failures: list[str]) -> None:
     """Check unique selectors resolve and ambiguous or invalid ones fail closed."""
     _selftest_write_app(root, "examples/other/alpha")
-    if find_app("tier::alpha") is None or find_build_config("ereader@ns-xip") is None:
-        failures.append("namespaced or board-alias selector did not resolve")
+    if find_app("tier::alpha") is None or find_app("photo_booth") is None:
+        failures.append("namespaced or stand-alone board selector did not resolve")
     if find_build_config("ereader_ui@app-settings") is None:
         failures.append("optional-Settings build variant did not resolve")
     if find_app("alpha") is not None:

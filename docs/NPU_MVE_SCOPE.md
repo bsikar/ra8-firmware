@@ -7,7 +7,7 @@ learning workloads, and records the current silicon-validation boundary.
 
 ## 1. Decision Summary & Compile-Time Gating
 
-Shipping **EK-RA8D2** images (such as `apps/board/stand_alone/ereader`) are
+Shipping **EK-RA8D2** images (such as the EK-RA8D2 examples and stand-alone apps) are
 strictly non-AI and consume precomputed sidecar data rather than running neural
 models on CPU0; **RA8P1** owns all offline ML inference across Helium/MVE and
 Ethos-U55-256 (see the Responsibility Matrix below).

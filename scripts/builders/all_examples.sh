@@ -71,9 +71,9 @@ case "${1:-}" in
     ;;
 esac
 
-# ereader_shelf includes a generated baked-book-library header (library.h): the
+# ereader_shelf includes a generated baked-book-library fixture (library_data.zig): the
 # full version (real .rabook blobs + cover thumbnails) is produced from the
-# Git-LFS e-reader content library .epub sources by
+# Git-LFS e-reader content library .epub sources (now hosted in bsikar/ra8-ereader) by
 # tools/epub_compile/src/bake_library.py via
 # `just tools::books`, and is gitignored as a build artifact. A fresh checkout has
 # none, so the app fails to compile with "library.h: No such file or directory".

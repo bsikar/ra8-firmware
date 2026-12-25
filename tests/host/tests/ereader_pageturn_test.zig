@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig port of `apps/board/stand_alone/ereader/tests/src/test_ereader_pageturn.c`.
+//! Host tests for `ereader_ui` page-turn helpers.
 
 const std = @import("std");
 const pt = @import("er_pageturn");

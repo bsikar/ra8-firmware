@@ -83,8 +83,6 @@ build app="" build_type="RelWithDebInfo":
     import pathlib, re, sys
 
     wanted = sys.argv[1].strip().partition("@")[0]
-    if wanted in ("ereader", "board::stand_alone::ereader"):
-        wanted = "ra8d2-ereader"
     short = wanted.replace("/", "::").split("::")[-1]
     name_pat = re.compile(r'^\s*\.name\s*=\s*"([^"]+)"', re.M)
     for base in (pathlib.Path("apps"), pathlib.Path("examples")):

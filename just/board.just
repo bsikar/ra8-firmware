@@ -24,7 +24,6 @@ list:
     for dir in apps/board/stand_alone/*; do
         if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
             app_name=$(basename "$dir")
-            [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
             echo "  - $app_name"
         fi
     done
@@ -43,7 +42,6 @@ search keyword="":
     for dir in apps/board/stand_alone/*; do
         if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
             app_name=$(basename "$dir")
-            [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
             if echo "$app_name" | grep -qi "{{ keyword }}"; then
                 echo "  - $app_name"
                 found=1
@@ -62,14 +60,11 @@ build app="all":
         for dir in apps/board/stand_alone/*; do
             if [ -d "$dir" ] && [ -f "$dir/app.zon" ]; then
                 app_name=$(basename "$dir")
-                # Special mapping for ereader
-                [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
                 "{{ just_executable() }}" apps::build "$app_name"
             fi
         done
     else
         app_name="{{ app }}"
-        [ "$app_name" = "ereader" ] && app_name="ra8d2-ereader"
         "{{ just_executable() }}" apps::build "$app_name"
     fi
 

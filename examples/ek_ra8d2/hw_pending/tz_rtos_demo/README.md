@@ -1,7 +1,7 @@
 # tz_rtos_demo
 
-A minimal, teaching-focused example of the structure the main e-reader
-application (`apps/board/stand_alone/ereader`) uses: CPU0 (Cortex-M85) split into a Secure and a
+A minimal, teaching-focused example of a dual-world TrustZone
+application: CPU0 (Cortex-M85) split into a Secure and a
 Non-Secure project. The Secure side handles secure boot, configures the SAU,
 hosts the Non-Secure Callable veneers, and transitions to the Non-Secure world;
 the Non-Secure side runs the `fw_rtos` kernel with two user threads that reach

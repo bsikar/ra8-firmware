@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Zig-native host unit tests ported from `apps/board/stand_alone/ereader/tests/src/`.
+//! Zig-native host unit tests for the `examples/ek_ra8d2/*/ereader_*` apps and reader libraries.
 //! Matches the `-Dsuite=apps` / `-Dsuite=board_ereader` / `-Dfilter=...` contract.
 
 const std = @import("std");
@@ -11,85 +11,59 @@ const special = @import("special_tests.zig");
 const ZigImportSpec = struct {
     name: []const u8,
     path: []const u8,
-    needs_er_types: bool = false,
 };
 
 const SuiteSpec = struct {
     name: []const u8,
     root_source_file: []const u8,
-    zig_imports: []const ZigImportSpec = &.{},
-    needs_er_types: bool = false,
     extra_sources: []const []const u8 = &.{},
+    zig_imports: []const ZigImportSpec = &.{},
 };
 
 const common_suites = [_]SuiteSpec{
     .{
         .name = "test_ereader_pageturn",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_pageturn_test.zig",
+        .root_source_file = "host/tests/ereader_pageturn_test.zig",
         .zig_imports = &.{
             .{ .name = "er_pageturn", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_ui/src/er_pageturn.zig" },
         },
     },
     .{
-        .name = "test_ereader_panel",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_panel_test.zig",
-        .needs_er_types = true,
-        .zig_imports = &.{
-            .{ .name = "er_panel", .path = "../apps/board/stand_alone/ereader/src/er_panel.zig", .needs_er_types = true },
-        },
-    },
-    .{
-        .name = "test_ereader_lowpower",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_lowpower_test.zig",
-        .needs_er_types = true,
-        .zig_imports = &.{
-            .{ .name = "er_lowpower", .path = "../apps/board/stand_alone/ereader/src/er_lowpower.zig", .needs_er_types = true },
-        },
-    },
-    .{
-        .name = "test_ereader_render_accel",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_render_accel_test.zig",
-        .needs_er_types = true,
-        .zig_imports = &.{
-            .{ .name = "er_render_accel", .path = "../apps/board/stand_alone/ereader/src/er_render_accel.zig", .needs_er_types = true },
-        },
-    },
-    .{
         .name = "test_ereader_shelf_geometry",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ereader_shelf_geometry_test.zig",
+        .root_source_file = "host/tests/ereader_shelf_geometry_test.zig",
     },
     .{
         .name = "test_ra8_shelf_classify",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_shelf_classify_test.zig",
+        .root_source_file = "host/tests/ra8_shelf_classify_test.zig",
         .zig_imports = &.{
             .{ .name = "sh_classify", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_classify.zig" },
         },
     },
     .{
         .name = "test_app_ereader_shelf_comic",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_shelf_comic_test.zig",
+        .root_source_file = "host/tests/app_ereader_shelf_comic_test.zig",
         .zig_imports = &.{
             .{ .name = "sh_comic_fixture", .path = "../examples/ek_ra8d2/hil_needs_revalidation/ereader_shelf/src/sh_comic_fixture.zig" },
         },
     },
     .{
         .name = "test_app_ereader_zoom",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_zoom_test.zig",
+        .root_source_file = "host/tests/app_ereader_zoom_test.zig",
         .zig_imports = &.{
             .{ .name = "ez_scene", .path = "../examples/ek_ra8d2/hw_validated/hil/ereader_zoom/src/ez_scene.zig" },
         },
     },
     .{
         .name = "test_ra8_manga_stream",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_test.zig",
+        .root_source_file = "host/tests/ra8_manga_stream_test.zig",
     },
     .{
         .name = "test_ra8_manga_stream_policy",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/ra8_manga_stream_policy_test.zig",
+        .root_source_file = "host/tests/ra8_manga_stream_policy_test.zig",
     },
     .{
         .name = "test_app_ereader_manga",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_test.zig",
+        .root_source_file = "host/tests/app_ereader_manga_test.zig",
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
         },
@@ -99,7 +73,7 @@ const common_suites = [_]SuiteSpec{
     },
     .{
         .name = "test_app_ereader_manga_translate",
-        .root_source_file = "../apps/board/stand_alone/ereader/tests/app_ereader_manga_translate_test.zig",
+        .root_source_file = "host/tests/app_ereader_manga_translate_test.zig",
         .zig_imports = &.{
             .{ .name = "mg_reader", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_reader.zig" },
             .{ .name = "mg_translate", .path = "../examples/ek_ra8d2/hw_pending/ereader_manga/src/mg_translate.zig" },
@@ -110,11 +84,6 @@ const common_suites = [_]SuiteSpec{
 
 pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
     var count: usize = 0;
-    const er_types_mod = b.createModule(.{
-        .root_source_file = repo.path(b, "../apps/board/stand_alone/ereader/src/er_types.zig"),
-        .target = ctx.target,
-        .optimize = ctx.c_optimize,
-    });
 
     for (common_suites) |spec| {
         if (!special.matchesAnySuite(ctx, spec.name, &.{ "apps", "board_ereader" })) continue;
@@ -127,9 +96,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
             .sanitize_c = .off,
         });
 
-        if (spec.needs_er_types) {
-            mod.addImport("er_types", er_types_mod);
-        }
         for (spec.zig_imports) |imp| {
             const zig_mod = b.createModule(.{
                 .root_source_file = repo.path(b, imp.path),
@@ -137,7 +103,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                 .optimize = ctx.c_optimize,
                 .link_libc = true,
             });
-            if (imp.needs_er_types) zig_mod.addImport("er_types", er_types_mod);
             ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
             mod.addImport(imp.name, zig_mod);
         }
@@ -150,7 +115,6 @@ pub fn wireEreaderTests(b: *std.Build, ctx: special.SpecialContext) usize {
                     .optimize = ctx.c_optimize,
                     .link_libc = true,
                 });
-                zig_mod.addImport("er_types", er_types_mod);
                 ctx.bundle.zig_archives.addHostFirmwareImports(zig_mod);
                 const zobj = b.addObject(.{
                     .name = b.fmt("ereader_zig_{s}", .{std.fs.path.stem(src)}),

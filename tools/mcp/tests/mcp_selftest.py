@@ -148,7 +148,7 @@ def _catalogue_matches_authority() -> list[tuple[str, bool]]:
     exposed = discover_apps()
     exposed_ids = [app["id"] for app in exposed]
     blink_id = "ek_ra8d2::hw_validated::hil::blink"
-    board_id = "board::stand_alone::ra8d2-ereader"
+    board_id = "board::stand_alone::photo_booth"
     return [
         (
             "MCP catalogue count matches scripts/dev/ra8_apps.py",
@@ -164,9 +164,8 @@ def _catalogue_matches_authority() -> list[tuple[str, bool]]:
             and require_app(blink_id.replace("::", "/"))["id"] == blink_id,
         ),
         (
-            "board aliases resolve to the authoritative e-reader identifier",
-            require_app("ereader")["id"] == board_id
-            and require_app("ra8d2-ereader")["id"] == board_id
+            "stand-alone board selectors resolve to the authoritative board identifier",
+            require_app("photo_booth")["id"] == board_id
             and require_app(board_id)["id"] == board_id,
         ),
     ]

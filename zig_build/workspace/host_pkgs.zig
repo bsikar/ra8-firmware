@@ -1,9 +1,9 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Workspace package definitions for the three in-tree packages the host test
+//! Workspace package definitions for the two in-tree packages the host test
 //! graph (`tests/zig_host`) links beyond the root graph's other registries:
-//! `fw_net_policy`, `ra8_posix`, and the stand-alone `ereader` app. Each mirrors
+//! `fw_net_policy` and `ra8_posix`. Each mirrors
 //! the package's own `build.zig` (which stays intact for standalone builds).
 
 const std = @import("std");
@@ -12,7 +12,6 @@ const ws = @import("workspace.zig");
 pub const specs: []const ws.Spec = &.{
     .{ .name = "fw_net_policy", .root = "libs/fw_net_policy", .build_fn = buildNetPolicy },
     .{ .name = "ra8_posix", .root = "libs/ra8_posix", .build_fn = buildPosix },
-    .{ .name = "ereader", .root = "apps/board/stand_alone/ereader", .build_fn = buildEreader },
 };
 
 fn buildNetPolicy(pb: *ws.PkgBuilder) void {
@@ -109,47 +108,4 @@ fn buildPosix(pb: *ws.PkgBuilder) void {
         object.link_data_sections = true;
         library.root_module.addObject(object);
     }
-}
-
-const ereader_objects = [_]struct { name: []const u8, src: []const u8 }{
-    .{ .name = "er_panel", .src = "src/er_panel.zig" },
-    .{ .name = "er_lowpower", .src = "src/er_lowpower.zig" },
-    .{ .name = "er_render_accel", .src = "src/er_render_accel.zig" },
-};
-
-/// `apps/board/stand_alone/ereader`: the portable `er_panel`, `er_lowpower`, and
-/// `er_render_accel` Zig objects archived as `libereader.a`.
-fn buildEreader(pb: *ws.PkgBuilder) void {
-    const b = pb.b;
-    const types_mod = b.createModule(.{
-        .root_source_file = pb.path("src/er_types.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .pic = true,
-    });
-    const library_module = b.createModule(.{
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .pic = true,
-    });
-    for (ereader_objects) |spec| {
-        const obj_mod = b.createModule(.{
-            .root_source_file = pb.path(spec.src),
-            .target = pb.target,
-            .optimize = pb.optimize,
-            .pic = true,
-        });
-        obj_mod.addImport("er_types", types_mod);
-        const obj = b.addObject(.{ .name = spec.name, .root_module = obj_mod });
-        obj.link_function_sections = true;
-        obj.link_data_sections = true;
-        library_module.addObject(obj);
-    }
-    const library = pb.addLibrary(.{
-        .name = "ereader",
-        .linkage = .static,
-        .root_module = library_module,
-    });
-    library.link_function_sections = true;
-    library.link_data_sections = true;
 }

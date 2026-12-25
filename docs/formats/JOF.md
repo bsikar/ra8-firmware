@@ -717,7 +717,7 @@ fail when it drifts from the cap beside it:
 - a **boot-time** re-check of the same call, so a mismatch that somehow reaches
   silicon reports a hard failure instead of silently under-delivering.
 
-`apps/board/stand_alone/ereader/tests/` contains the worked manga integration test for all three.
+`tests/host/tests/` (`app_ereader_manga_test.zig` and `ra8_manga_stream*_test.zig`) contains the worked manga integration tests for all three.
 
 #### What the ceiling actually depends on
 

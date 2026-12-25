@@ -29,6 +29,6 @@ test "universal shared_libs include directories are populated" {
 }
 
 test "per-TU ARM SOUP flags isolate vendored parsers from first-party sources" {
-    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/ereader/src/main.zig").len);
+    try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/board/stand_alone/photo_booth/src/main.zig").len);
     try std.testing.expectEqual(@as(usize, 0), arm.compileOptionsFor("apps/shared_libs/fw_reflow/src/reflow_render.zig").len);
 }
