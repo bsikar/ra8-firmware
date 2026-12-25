@@ -268,6 +268,7 @@ pub fn decodeSocPermille(raw: u16) u16 {
 }
 
 pub fn decodeCapacityMah(raw: u16, r_sense_mohm: u16) u32 {
+    if (r_sense_mohm == 0) return 0;
     return (@as(u32, raw) * 5) / r_sense_mohm;
 }
 
@@ -281,6 +282,7 @@ pub fn decodeCellMv(raw: u16) u16 {
 }
 
 pub fn decodeCurrentMa(raw: u16, r_sense_mohm: u16) i32 {
+    if (r_sense_mohm == 0) return 0;
     const signed_raw: i16 = @bitCast(raw);
     const num: i64 = @as(i64, signed_raw) * 15625;
     const den: i64 = @as(i64, r_sense_mohm) * 10_000;
@@ -622,4 +624,9 @@ test "max17261 validates invalid init and alert parameters" {
     const fg = try Max17261.init(m.interface(), default_addr, 10, 2);
     try std.testing.expectError(Error.InvalidConfig, fg.setSocAlertThresholds(50, 40));
     try std.testing.expectError(Error.InvalidConfig, fg.setSocAlertThresholds(15, 101));
+}
+
+test "max17261 decode helpers guard r_sense_mohm == 0 without division by zero" {
+    try std.testing.expectEqual(@as(u32, 0), decodeCapacityMah(1000, 0));
+    try std.testing.expectEqual(@as(i32, 0), decodeCurrentMa(0x1000, 0));
 }

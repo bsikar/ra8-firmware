@@ -4,6 +4,7 @@
 //! Clipped 16-gray E-Ink drawing canvas, coalescing dirty-rect tracker, and a
 //! compact built-in 5x7 ASCII bitmap font for status bar, mini-player, and apps.
 
+const std = @import("std");
 const types = @import("types.zig");
 
 const Rect = types.Rect;
@@ -128,9 +129,12 @@ pub const Canvas = struct {
     pub fn requestRefresh(self: *Canvas, local_rect: Rect, hint: RefreshMode) void {
         const clipped = local_rect.clampTo(self.viewport.w, self.viewport.h);
         if (clipped.isEmpty()) return;
+        const ax = @as(u32, self.viewport.x) + clipped.x;
+        const ay = @as(u32, self.viewport.y) + clipped.y;
+        if (ax > std.math.maxInt(u16) or ay > std.math.maxInt(u16)) return;
         const abs = Rect.init(
-            self.viewport.x + clipped.x,
-            self.viewport.y + clipped.y,
+            @intCast(ax),
+            @intCast(ay),
             clipped.w,
             clipped.h,
         );
@@ -143,17 +147,19 @@ pub const Canvas = struct {
 
     pub fn setPixel(self: *Canvas, x: u16, y: u16, color: Gray) void {
         if (x >= self.viewport.w or y >= self.viewport.h) return;
-        const gx: u16 = self.viewport.x + x;
-        const gy: u16 = self.viewport.y + y;
-        self.writeAbsPixel(gx, gy, color);
-        self.dirty.mark(Rect.init(gx, gy, 1, 1), .du);
+        const gx = @as(u32, self.viewport.x) + x;
+        const gy = @as(u32, self.viewport.y) + y;
+        if (gx >= self.fb_width or gy >= self.fb_height) return;
+        self.writeAbsPixel(@intCast(gx), @intCast(gy), color);
+        self.dirty.mark(Rect.init(@intCast(gx), @intCast(gy), 1, 1), .du);
     }
 
     pub fn getPixel(self: *const Canvas, x: u16, y: u16) Gray {
         if (x >= self.viewport.w or y >= self.viewport.h) return types.WHITE;
-        const gx: u16 = self.viewport.x + x;
-        const gy: u16 = self.viewport.y + y;
-        return self.readAbsPixel(gx, gy);
+        const gx = @as(u32, self.viewport.x) + x;
+        const gy = @as(u32, self.viewport.y) + y;
+        if (gx >= self.fb_width or gy >= self.fb_height) return types.WHITE;
+        return self.readAbsPixel(@intCast(gx), @intCast(gy));
     }
 
     pub fn fillRect(self: *Canvas, local_rect: Rect, color: Gray) void {
@@ -227,11 +233,11 @@ pub const Canvas = struct {
                                     const lx = px_base + sx;
                                     const ly = py_base + sy;
                                     if (lx < self.viewport.w and ly < self.viewport.h) {
-                                        self.writeAbsPixel(
-                                            self.viewport.x + @as(u16, @intCast(lx)),
-                                            self.viewport.y + @as(u16, @intCast(ly)),
-                                            color,
-                                        );
+                                        const gx = @as(u32, self.viewport.x) + lx;
+                                        const gy = @as(u32, self.viewport.y) + ly;
+                                        if (gx < self.fb_width and gy < self.fb_height) {
+                                            self.writeAbsPixel(@intCast(gx), @intCast(gy), color);
+                                        }
                                     }
                                 }
                             }
@@ -268,7 +274,11 @@ pub const Canvas = struct {
                         @truncate(byte >> 4)
                     else
                         @truncate(byte & 0x0F);
-                    self.writeAbsPixel(self.viewport.x + clipped.x + dx, self.viewport.y + clipped.y + dy, shade);
+                    const gx = @as(u32, self.viewport.x) + clipped.x + dx;
+                    const gy = @as(u32, self.viewport.y) + clipped.y + dy;
+                    if (gx < self.fb_width and gy < self.fb_height) {
+                        self.writeAbsPixel(@intCast(gx), @intCast(gy), shade);
+                    }
                 }
             }
         }
@@ -289,7 +299,11 @@ pub const Canvas = struct {
                     const idx = row_off + dx;
                     if (idx >= src.len) break;
                     const shade: Gray = @truncate(src[idx] >> 4);
-                    self.writeAbsPixel(self.viewport.x + clipped.x + dx, self.viewport.y + clipped.y + dy, shade);
+                    const gx = @as(u32, self.viewport.x) + clipped.x + dx;
+                    const gy = @as(u32, self.viewport.y) + clipped.y + dy;
+                    if (gx < self.fb_width and gy < self.fb_height) {
+                        self.writeAbsPixel(@intCast(gx), @intCast(gy), shade);
+                    }
                 }
             }
         }
@@ -393,4 +407,25 @@ fn glyph5x7(raw_ch: u8) [7]u8 {
         '|' => .{ 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 },
         else => .{ 0x0E, 0x11, 0x02, 0x04, 0x04, 0x00, 0x04 },
     };
+}
+
+test "Canvas drawText and blitGray4/8 handle viewport offsets near maxInt(u16) without overflow" {
+    var fb: [32 * 32]u8 = @splat(0xFF);
+    var dirty = DirtyTracker.init(32, 32, 0);
+    var c = Canvas{
+        .pixels = &fb,
+        .fb_width = 32,
+        .fb_height = 32,
+        .format = .gray8,
+        .viewport = Rect.init(65_530, 65_530, 32, 32),
+        .dirty = &dirty,
+    };
+    c.setPixel(10, 10, types.BLACK);
+    try std.testing.expectEqual(types.WHITE, c.getPixel(10, 10));
+    c.drawText(0, 0, "HI", types.BLACK, 2);
+    const src = [_]u8{ 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF, 0x00, 0xFF };
+    c.blitGray4(Rect.init(10, 10, 4, 2), &src, 2);
+    c.blitGray8(Rect.init(10, 10, 4, 2), &src, 4);
+    try std.testing.expect(!dirty.isDirty());
+    try std.testing.expectEqual(@as(u8, 0xFF), fb[0]);
 }

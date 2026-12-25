@@ -242,8 +242,8 @@ pub const PowerBreakdown = struct {
 
     /// Estimated battery discharge current in mA at `pack_mv` (clamped >= 6000 mV).
     pub fn estimatedBatteryCurrentMa(self: PowerBreakdown, pack_mv: u16) u32 {
-        const mv: u32 = @max(pack_mv, limits.pack_min_mv);
-        return (self.battery_draw_mw * 1000) / mv;
+        const mv: u64 = @max(pack_mv, limits.pack_min_mv);
+        return @intCast(@min((@as(u64, self.battery_draw_mw) * 1000) / mv, std.math.maxInt(u32)));
     }
 };
 
@@ -262,7 +262,7 @@ pub fn estimatePower(state: ActiveState) Error!PowerBreakdown {
     const camera_mw: u32 = state.camera.loadMw();
 
     const load_total_mw = aon_mw + mcu_mw + display_touch_mw + frontlight_mw + radio_mw + audio_mw + camera_mw;
-    const battery_draw_mw = (load_total_mw * 1000 + state.efficiency_permille - 1) / state.efficiency_permille;
+    const battery_draw_mw: u32 = @intCast(@min((@as(u64, load_total_mw) * 1000 + state.efficiency_permille - 1) / state.efficiency_permille, std.math.maxInt(u32)));
 
     return .{
         .aon_mw = aon_mw,
@@ -310,7 +310,7 @@ pub fn estimateRuntime(telemetry: max17261.Telemetry, state: ActiveState) Error!
     // When actively discharging, use the conservative max of model vs measured draw.
     var effective_draw_mw: u32 = current_bd.battery_draw_mw;
     if (telemetry.avg_current_ma < 0) {
-        const meas_ma: u64 = @intCast(-telemetry.avg_current_ma);
+        const meas_ma: u64 = @abs(telemetry.avg_current_ma);
         const meas_mw: u32 = @intCast(@min((meas_ma * pack_mv) / 1000, std.math.maxInt(u32)));
         effective_draw_mw = @max(effective_draw_mw, meas_mw);
     }
@@ -381,8 +381,8 @@ pub const J201Guard = struct {
         on_external_pd: bool,
     ) Error!J201Report {
         const bd = try estimatePower(state);
-        const measured_ma: u32 = if (telemetry.current_ma < 0) @intCast(-telemetry.current_ma) else 0;
-        const avg_ma: u32 = if (telemetry.avg_current_ma < 0) @intCast(-telemetry.avg_current_ma) else 0;
+        const measured_ma: u32 = if (telemetry.current_ma < 0) @abs(telemetry.current_ma) else 0;
+        const avg_ma: u32 = if (telemetry.avg_current_ma < 0) @abs(telemetry.avg_current_ma) else 0;
         const measured_peak = @max(measured_ma, avg_ma);
         const estimated_ma: u32 = if (on_external_pd and measured_peak == 0)
             0
@@ -550,4 +550,27 @@ test "power_budget J201Guard enforces 3.0 A continuous battery discharge cap and
     tel.current_ma = -4600;
     const r_em = try guard.evaluate(tel, ActiveState.fromMode(.desktop_balanced_32ohm), false);
     try std.testing.expectEqual(J201CapAction.emergency_cutoff, r_em.action);
+}
+
+test "power_budget handles minInt(i32) discharge currents without negation overflow" {
+    const tel = max17261.Telemetry{
+        .soc_pct = 50,
+        .soc_permille = 500,
+        .remaining_mah = 2000,
+        .full_cap_mah = 4000,
+        .cell_mv = 3700,
+        .avg_cell_mv = 3700,
+        .pack_mv = 7400,
+        .current_ma = std.math.minInt(i32),
+        .avg_current_ma = std.math.minInt(i32),
+        .temp_milli_c = 25_000,
+        .tte_seconds = null,
+        .ttf_seconds = null,
+        .por_detected = false,
+    };
+    const est = try estimateRuntime(tel, ActiveState.fromMode(.eink_reading_fl_off));
+    try std.testing.expect(est.remaining_energy_mwh > 0);
+    var guard = J201Guard{};
+    const rep = try guard.evaluate(tel, ActiveState.fromMode(.eink_reading_fl_off), false);
+    try std.testing.expectEqual(J201CapStatus.exceeded, rep.status);
 }

@@ -324,8 +324,7 @@ pub const CameraCapturePipeline = struct {
         var capture_exp_us = self.ae.exposure_us;
         var capture_gain_milli = self.ae.ana_gain_milli;
 
-        if (use_flash) {
-            const fl = self.flash.?;
+        if (if (use_flash) self.flash else null) |fl| {
             // 1. Ambient metering frame.
             try self.grabber.grabBayer(bufs.bayer, req.bayer_width, req.bayer_height);
             try isp.demosaicPreview2x2Luma(
@@ -536,7 +535,7 @@ const MockGrabber = struct {
         const boost: u8 = if (self.flash.active) 80 else 0;
         for (0..height) |y| {
             for (0..width) |x| {
-                const grad: u8 = @intCast(((x * 7 + y * 9) * 140) / @max(@as(usize, 1), (width - 1) * 7 + (height - 1) * 9));
+                const grad: u8 = @intCast(((x * 7 + y * 9) * 140) / @max(@as(usize, 1), (width -| 1) * 7 + (height -| 1) * 9));
                 dst[y * width + x] = grad +| 20 +| boost;
             }
         }

@@ -152,11 +152,13 @@ fn renderBookCover(surface: *blit.Surface, state: ScreensaverState) void {
     const pad: u16 = @max(@as(u16, 6), @min(w, h) / 20);
     const badge_h: u16 = 22;
 
-    const frame_h: u16 = if (h > pad * 3 + badge_h) h - pad * 3 - badge_h else h / 2;
+    const pad3_badge: u32 = @as(u32, pad) * 3 + badge_h;
+    const pad2: u32 = @as(u32, pad) * 2;
+    const frame_h: u16 = if (h > pad3_badge) @intCast(@as(u32, h) - pad3_badge) else h / 2;
     const frame = blit.Rect{
         .x = pad,
         .y = pad,
-        .w = if (w > pad * 2) w - pad * 2 else w,
+        .w = if (w > pad2) @intCast(@as(u32, w) - pad2) else w,
         .h = frame_h,
     };
 
@@ -190,7 +192,7 @@ fn renderBookCover(surface: *blit.Surface, state: ScreensaverState) void {
             state.book_title,
             .{ .fg_gray = 0, .scale = 1, .proportional = true, .anti_alias = true, .alignment = .center },
         );
-        if (state.book_author.len > 0 and title_y + 24 < inner.bottom()) {
+        if (state.book_author.len > 0 and @as(u32, title_y) + 24 < inner.bottom()) {
             _ = bitmap_font.drawTextEllipsis(
                 surface,
                 inner.x + 6,
@@ -221,7 +223,7 @@ fn renderBookCover(surface: *blit.Surface, state: ScreensaverState) void {
         state.time_text,
         .{ .fg_gray = 0, .scale = 1, .proportional = false, .anti_alias = true, .alignment = .center },
     );
-    bitmap_font.drawIcon(surface, pill.x + pill.w - 20, pill.y + 3, batteryIconFor(state.battery_pct), .{
+    bitmap_font.drawIcon(surface, (pill.x +| pill.w) -| 20, pill.y +| 3, batteryIconFor(state.battery_pct), .{
         .fg_gray = 2,
         .scale = 1,
     });
@@ -251,12 +253,12 @@ fn renderClockBadge(surface: *blit.Surface, state: ScreensaverState) void {
         .anti_alias = true,
         .alignment = .center,
     };
-    _ = bitmap_font.drawTextEllipsis(surface, card.x + 6, card.y + 12, card.w - 12, state.time_text, time_style);
+    _ = bitmap_font.drawTextEllipsis(surface, card.x +| 6, card.y +| 12, card.w -| 12, state.time_text, time_style);
 
     // Date subtitle.
-    const date_y: u16 = card.y + 16 + bitmap_font.base_glyph_h * time_scale;
+    const date_y: u16 = card.y +| 16 +| (@as(u16, bitmap_font.base_glyph_h) *| time_scale);
     if (state.date_text.len > 0) {
-        _ = bitmap_font.drawTextEllipsis(surface, card.x + 6, date_y, card.w - 12, state.date_text, .{
+        _ = bitmap_font.drawTextEllipsis(surface, card.x +| 6, date_y, card.w -| 12, state.date_text, .{
             .fg_gray = 4,
             .scale = 1,
             .proportional = true,
@@ -266,19 +268,19 @@ fn renderClockBadge(surface: *blit.Surface, state: ScreensaverState) void {
     }
 
     // Bottom divider + lock + battery readout.
-    const sep_y: u16 = card.y + card.h - 24;
-    surface.drawHLine(card.x + 10, sep_y, card.w - 20, 10);
-    bitmap_font.drawIcon(surface, card.x + 10, sep_y + 4, .lock, .{ .fg_gray = 3, .scale = 1 });
+    const sep_y: u16 = (card.y +| card.h) -| 24;
+    surface.drawHLine(card.x +| 10, sep_y, card.w -| 20, 10);
+    bitmap_font.drawIcon(surface, card.x +| 10, sep_y +| 4, .lock, .{ .fg_gray = 3, .scale = 1 });
 
     var pct_buf: [8]u8 = undefined;
     const pct_str = formatPercent(&pct_buf, state.battery_pct);
-    _ = bitmap_font.drawText(surface, card.x + card.w - 48, sep_y + 8, pct_str, .{
+    _ = bitmap_font.drawText(surface, (card.x +| card.w) -| 48, sep_y +| 8, pct_str, .{
         .fg_gray = 1,
         .scale = 1,
         .proportional = false,
         .anti_alias = true,
     });
-    bitmap_font.drawIcon(surface, card.x + card.w - 24, sep_y + 4, batteryIconFor(state.battery_pct), .{
+    bitmap_font.drawIcon(surface, (card.x +| card.w) -| 24, sep_y +| 4, batteryIconFor(state.battery_pct), .{
         .fg_gray = 1,
         .scale = 1,
     });
@@ -307,7 +309,7 @@ fn renderChargingBadge(surface: *blit.Surface, state: ScreensaverState) void {
     // Percentage headline.
     var pct_buf: [8]u8 = undefined;
     const pct_str = formatPercent(&pct_buf, state.battery_pct);
-    _ = bitmap_font.drawTextEllipsis(surface, card.x + 8, card.y + 46, card.w - 16, pct_str, .{
+    _ = bitmap_font.drawTextEllipsis(surface, card.x +| 8, card.y +| 46, card.w -| 16, pct_str, .{
         .fg_gray = 0,
         .scale = 2,
         .proportional = false,
@@ -317,21 +319,21 @@ fn renderChargingBadge(surface: *blit.Surface, state: ScreensaverState) void {
 
     // Horizontal charge progress bar.
     const bar = blit.Rect{
-        .x = card.x + 14,
-        .y = card.y + 68,
-        .w = card.w - 28,
+        .x = card.x +| 14,
+        .y = card.y +| 68,
+        .w = card.w -| 28,
         .h = 10,
     };
     surface.fillRoundedRect(bar, 3, 14);
     surface.strokeRoundedRect(bar, 3, 1, 1);
     const clamped_pct: u32 = @min(state.battery_pct, 100);
-    const fill_w: u16 = @intCast((@as(u32, bar.w - 4) * clamped_pct + 50) / 100);
+    const fill_w: u16 = @intCast((@as(u32, bar.w -| 4) * clamped_pct + 50) / 100);
     if (fill_w > 0) {
-        surface.fillRect(.{ .x = bar.x + 2, .y = bar.y + 2, .w = fill_w, .h = bar.h - 4 }, 1);
+        surface.fillRect(.{ .x = bar.x +| 2, .y = bar.y +| 2, .w = fill_w, .h = bar.h -| 4 }, 1);
     }
 
     const note = if (state.charge_note.len > 0) state.charge_note else "CHARGING";
-    _ = bitmap_font.drawTextEllipsis(surface, card.x + 8, card.y + 84, card.w - 16, note, .{
+    _ = bitmap_font.drawTextEllipsis(surface, card.x +| 8, card.y +| 84, card.w -| 16, note, .{
         .fg_gray = 4,
         .scale = 1,
         .proportional = true,
@@ -356,7 +358,7 @@ fn renderCriticalWarning(surface: *blit.Surface, state: ScreensaverState) void {
     surface.strokeRoundedRect(card, 6, 3, 0);
 
     // Dark header band with crisp warning icon.
-    const band = blit.Rect{ .x = card.x + 3, .y = card.y + 3, .w = card.w - 6, .h = 34 };
+    const band = blit.Rect{ .x = card.x +| 3, .y = card.y +| 3, .w = card.w -| 6, .h = 34 };
     surface.fillRect(band, 1);
     bitmap_font.drawIcon(surface, @as(i32, band.x) + @as(i32, band.w / 2) - 16, band.y + 1, .warning, .{
         .fg_gray = 15,
@@ -374,7 +376,7 @@ fn renderCriticalWarning(surface: *blit.Surface, state: ScreensaverState) void {
         .charger_fault => "Unplug adapter and inspect USB-C.",
     };
 
-    _ = bitmap_font.drawTextEllipsis(surface, card.x + 8, card.y + 44, card.w - 16, headline, .{
+    _ = bitmap_font.drawTextEllipsis(surface, card.x +| 8, card.y +| 44, card.w -| 16, headline, .{
         .fg_gray = 0,
         .scale = 1,
         .proportional = true,
@@ -383,7 +385,7 @@ fn renderCriticalWarning(surface: *blit.Surface, state: ScreensaverState) void {
     });
     _ = bitmap_font.drawWrappedText(
         surface,
-        .{ .x = card.x + 10, .y = card.y + 60, .w = card.w - 20, .h = 40 },
+        .{ .x = card.x +| 10, .y = card.y +| 60, .w = card.w -| 20, .h = 40 },
         guidance,
         .{
             .fg_gray = 3,
@@ -485,4 +487,20 @@ test "screensaver renders all 4 modes with distinct golden CRC-32 anchors and GC
     try std.testing.expect(fin.hv_powered_down);
     try std.testing.expect(!planner.isActive());
     try std.testing.expectEqual(@as(u32, 0), sched.global_ghosting_score);
+}
+
+test "screensaver renders all modes onto tiny 16x16 surface without u16 underflow" {
+    var buf: [16 * 8]u8 = @splat(0xFF);
+    var surface = try blit.Surface.init(&buf, 16, 16);
+    const kinds = [_]ScreenKind{ .book_cover, .clock_badge, .charging_badge, .critical_warning };
+    for (kinds) |kind| {
+        const res = render(&surface, .{
+            .kind = kind,
+            .book_title = "Dune",
+            .book_author = "Herbert",
+            .battery_pct = 50,
+            .time_text = "12:00",
+        });
+        try std.testing.expectEqual(kind, res.kind);
+    }
 }
