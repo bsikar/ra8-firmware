@@ -1,18 +1,18 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The part of ThreadX a queue binding needs: three entry points and the
+//! The part of the `fw_rtos` (`_tx_queue_*` ABI) a queue binding needs: three entry points and the
 //! handful of values they speak in.
 //!
 //! The entry points are a comptime value rather than `extern` names, so a
 //! host test hands in fakes and only an ARM image binds the kernel. The
-//! numbers are ThreadX's own, from `tx_api.h`.
+//! status numbers match the `_tx_queue_*` ABI values.
 
-/// ThreadX `UINT` and `ULONG`, as the C ABI of the target spells them.
+/// `_tx_*` `UINT` and `ULONG`, as the C ABI of the target spells them.
 pub const Uint = c_uint;
 pub const Ulong = c_ulong;
 
-/// A `TX_QUEUE *`. The control block's layout is ThreadX's business.
+/// An opaque `TX_QUEUE *` handle; control-block layout belongs to `fw_rtos`.
 pub const Handle = *anyopaque;
 
 pub const Api = struct {
@@ -45,7 +45,7 @@ pub const Wait = struct {
     pub const none: Ulong = 0;
 };
 
-/// A ThreadX message is one to sixteen 32-bit words.
+/// An `fw_rtos` queue message is one to sixteen 32-bit words.
 pub const Message = struct {
     pub const word_bytes = 4;
     pub const min_words = 1;

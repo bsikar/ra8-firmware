@@ -4,10 +4,10 @@
 //! EPUB chapter, metadata, cover, resource, and glyph accessors (`fw_epub`).
 //! Everything here reads against an already-open
 //! epub_book_t: the spine, TOC, metadata and manifest accessors, the
-//! miniz-backed chapter/cover/resource/font extractors, the TTF attach
-//! path, and the stb_truetype glyph rasteriser. miniz (SOUP), stb_truetype
-//! (SOUP), the sfnt guard (ra8_stbtt_guard.h; its implementation moved to the
-//! Zig ra8_stbtt_guard.zig archive member, RA8FW-1240) and the
+//! `fw_deflate`-backed chapter/cover/resource/font extractors, the TTF attach
+//! path, and the `fw_ttf` glyph rasteriser. The `fw_deflate` (`mz_*` compat ABI),
+//! `fw_ttf` (`stbtt_*` compat ABI), SFNT guard (`ra8_stbtt_guard.zig`, RA8FW-1240),
+//! and the
 //! zip guard exports (the fw_epub archive) all stay extern, so this TU
 //! adds no policy of its own. The TU ships as its own archive
 //! (fw_epub_chapter) so a consumer that never reads chapter/glyph data
@@ -103,7 +103,7 @@ comptime {
         @compileError("k_epub_zip_archive_bytes too small for mz_zip_archive");
 }
 
-// ---- miniz (SOUP, apps/shared_libs/third_party/miniz/miniz.h) ---------------
+// ---- fw_deflate zip compatibility ABI (mz_zip_archive) ---------------------
 const mz_zip_archive = extern struct {
     m_archive_size: u64,
     m_central_directory_file_ofs: u64,
@@ -150,7 +150,7 @@ const mz_zip_archive_file_stat = extern struct {
     m_time: c_long, // MZ_TIME_T slot: m_time, or m_padding under MINIZ_NO_TIME.
 };
 
-// ---- stb_truetype (SOUP, stays C) -------------------------------------------
+// ---- fw_ttf glyph compatibility ABI (stbtt_fontinfo) -----------------------
 // The TU only ever passes fontinfo handles through the stbtt externs, so the
 // type is mirrored by size alone: sizeof(stbtt_fontinfo) on this target is
 // 168 bytes. The handle lives on the stack.

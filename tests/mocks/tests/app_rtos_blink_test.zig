@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ThreadX blink scheduler + GPIO toggle flow.
+//! Integration test: fw_rtos blink scheduler + GPIO toggle flow.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

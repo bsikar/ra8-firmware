@@ -3,7 +3,7 @@
 //!
 //! Entry point for the sensor-JPEG C6 camera livestream.
 //! Selects the local sensor-JPEG camera backend and delegates the shared
-//! network, ThreadX, and HTTP lifecycle to `c6_cam_app_run`.
+//! network, fw_rtos, and HTTP lifecycle to `c6_cam_app_run`.
 
 const std = @import("std");
 const camera = @import("c6_cam_camera.zig");

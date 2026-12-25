@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The resident-image half of mod_manager_ra8p1 (RA8FW-680). The image's
-//! `_txm_module_manager_application_request` is the hook the ThreadX Module
+//! `_txm_module_manager_application_request` is the hook the `fw_rtos` Module
 //! Manager calls for an application request a loaded module makes: the
 //! manager's kernel dispatch adds `TXM_APPLICATION_REQUEST_ID_BASE` and
 //! hands the call to the image (RA8FW-294). This file names the calling

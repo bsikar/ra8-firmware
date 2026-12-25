@@ -435,7 +435,7 @@ pub export fn nx_ip_status_check(ip_opt: ?*nt.NxIp, needed_status: usize, actual
     }
 }
 
-/// Compatibility no-op for NetX callers (e.g. `threadx_netx_tcp_echo`).
+/// Compatibility no-op for `nx_ip_*` callers.
 /// `ipv4.zig` intentionally rejects fragmented IPv4 packets safely without a
 /// reassembly engine, while full 1500-byte Ethernet MTU / 1460-byte TCP MSS
 /// matches the wire driver.

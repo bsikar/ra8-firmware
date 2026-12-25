@@ -113,7 +113,7 @@ pub fn build(b: *std.Build) void {
     appimg_pack_test_module.addImport("appimg_pack", appimg_pack_module);
     const appimg_pack_tests = b.addTest(.{ .root_module = appimg_pack_test_module });
 
-    // A ThreadX module binary into a signed `.fwapp` (RA8FW-474). The tool
+    // Pack a module binary into a signed `.fwapp` (RA8FW-474). The tool
     // runs on the build machine whatever this library is built for.
     const module_pack_module = b.createModule(.{
         .root_source_file = b.path("src/internal/module_pack.zig"),

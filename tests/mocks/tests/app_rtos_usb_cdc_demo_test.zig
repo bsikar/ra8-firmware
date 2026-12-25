@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ThreadX + USBX CDC ACM bring-up + bulk echo.
+//! Integration test: fw_rtos + ra8_usb_core CDC ACM bring-up + bulk echo.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

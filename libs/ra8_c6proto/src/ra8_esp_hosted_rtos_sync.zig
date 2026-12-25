@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Fixed ThreadX mutex and counting-semaphore vtable slots for esp-hosted.
+//! Fixed `fw_rtos` mutex and counting-semaphore vtable slots for esp-hosted.
 
 const abi = @import("esp_hosted_types");
 const tx = @import("esp_hosted_tx");

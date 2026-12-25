@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ThreadX + LevelX wear-levelling demo bring-up.
+//! Integration test: fw_rtos + wear-levelling demo bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

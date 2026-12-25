@@ -26,7 +26,7 @@ const words = 2;
 const message_bytes = words * 4;
 const depth = 4;
 
-/// A fake ThreadX queue, the module's reference to it, and the binding.
+/// A fake `fw_rtos` queue, the module's reference to it, and the binding.
 const Bench = struct {
     storage: [depth * words]u32 = undefined,
     kernel: FakeQueue = undefined,

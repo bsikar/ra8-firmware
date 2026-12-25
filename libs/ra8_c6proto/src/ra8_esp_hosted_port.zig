@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Bring-up and teardown orchestrator of the esp-hosted RA8D2 + ThreadX port.
+//! Bring-up and teardown orchestrator of the esp-hosted RA8D2 + `fw_rtos` port.
 
 const abi = @import("esp_hosted_types");
 

@@ -2,11 +2,11 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Bounded-RAM EPUB entry streaming and positioned-read accessors (`fw_epub_entry`).
-//! The forward streaming cursor (epub_entry_open/read/close) over miniz's
-//! extract iterator and the positioned read (epub_entry_pread) for stored
+//! The forward streaming cursor (epub_entry_open/read/close) over `fw_deflate`'s
+//! `mz_*` extract iterator and the positioned read (epub_entry_pread) for stored
 //! entries both live here; the whole TU ships as its own archive
 //! (fw_epub_entry) so a consumer that never streams or windows an entry
-//! never pulls the miniz iterator externs. miniz stays extern (SOUP C); the
+//! never pulls the zip iterator externs. The `fw_deflate` symbols stay extern; the
 //! zip guard export comes from the fw_epub archive and the priv_* helpers
 //! (join_path, book_not_ready) from the chapter archive, so this archive
 //! sits after fw_epub_chapter in the link order. The remaining consumers,
@@ -90,7 +90,7 @@ pub const epub_book_t = extern struct {
 const epub_manifest_item_t = extern struct { id: [64]u8, href: [k_epub_max_path_len]u8, media_type: [48]u8 };
 const epub_toc_entry_t = extern struct { title: [128]u8, href: [k_epub_max_path_len]u8, depth: u8 };
 
-// ---- miniz (SOUP, apps/shared_libs/third_party/miniz/miniz.h) ---------------
+// ---- fw_deflate zip compatibility ABI (mz_zip_archive) ---------------------
 const mz_zip_archive = extern struct {
     m_archive_size: u64,
     m_central_directory_file_ofs: u64,

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! A client inside a module and a server in the resident image, over two
-//! ThreadX queues: the client's end goes through the dispatcher and the
+//! `fw_rtos` queues: the client's end goes through the dispatcher and the
 //! server's calls the services directly.
 
 const std = @import("std");

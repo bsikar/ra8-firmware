@@ -83,7 +83,7 @@ pub const UX_MAX_SLAVE_LUN: usize = 2;
 pub const UX_MAX_CLASS_NAME_LEN: usize = 63;
 pub const UX_THREAD_PRIORITY_CLASS: u32 = 20;
 
-// ThreadX control-block storage matching 32-bit ARM (28B sem, 176B thread) and 64-bit host.
+// `fw_rtos` `_tx_*` control-block storage matching 32-bit ARM (28B sem, 176B thread) and 64-bit host.
 pub const TxSemaphore = [if (is_64) 12 else 7]usize;
 pub const TxThread = [if (is_64) 48 else 44]usize;
 

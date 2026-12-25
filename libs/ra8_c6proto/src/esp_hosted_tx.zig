@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig ThreadX substrate for `ra8_esp_hosted_*` units: routes to `_tx_*`
+//! Pure-Zig `fw_rtos` (`_tx_*` ABI) substrate for `ra8_esp_hosted_*` units: routes to `_tx_*`
 //! on freestanding ARM targets and to the injectable `g_ra8_esp_hosted_tx_shim`
 //! model on host unit-test builds.
 

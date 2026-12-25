@@ -15,7 +15,7 @@ const soc = state.soc;
 const usb_pal = state.usb_pal;
 const ux = state.ux;
 
-// Mock USBX / ThreadX / RA8 HAL C runtime symbols
+// Mock `ra8_usb_core` / `fw_rtos` / RA8 HAL C-ABI runtime symbols
 
 var mock_slave: ux.UxSystemSlave = .{};
 var mock_ctrl_buf: [256]u8 = @splat(0);

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! The test-only signing identity the build packs txm_hello_m33.fwapp with
+//! The test-only signing identity the build packs test `.fwapp` modules with
 //! (RA8FW-479). The seed is public on purpose: an image signed with it proves
 //! the pack-and-verify path, never provenance, and no device key derives from
 //! it. The build writes the seed to a file for `fwapp_pack`, and the check

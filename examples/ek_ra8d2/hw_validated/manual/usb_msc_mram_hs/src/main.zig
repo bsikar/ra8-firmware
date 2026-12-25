@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX + USBX Mass-Storage view of the onboard MRAM (USB-HS).
+//! fw_rtos + ra8_usb_core Mass-Storage view of the onboard MRAM (USB-HS).
 
 const core = @import("fw_core");
 const board = @import("ra8_board");

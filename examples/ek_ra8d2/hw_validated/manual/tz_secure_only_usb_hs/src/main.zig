@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Secure-world-only ThreadX + USBX CDC ACM echo for EK-RA8D2 (USB-HS).
+//! Secure-world-only fw_rtos + ra8_usb_core CDC ACM echo for EK-RA8D2 (USB-HS).
 
 const core = @import("fw_core");
 const board = @import("ra8_board");

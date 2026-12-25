@@ -69,7 +69,7 @@ pub extern fn epub_miniz_realloc(
     size: usize,
 ) callconv(.c) ?*anyopaque;
 
-// ---- miniz.h (SOUP) -------------------------------------------------------
+// ---- fw_deflate zip compatibility ABI (mz_* symbols) ----------------------
 
 pub const MzAllocFn = *const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;
 pub const MzFreeFn = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;

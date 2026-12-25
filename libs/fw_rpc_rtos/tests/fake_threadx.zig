@@ -1,14 +1,14 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Stand-ins for the three ThreadX queue services, over storage the test
+//! Stand-ins for the three `fw_rtos` `_tx_queue_*` services, over storage the test
 //! owns. They behave as the error-checking services do, and can be told to
 //! misbehave.
 
 const std = @import("std");
 const tx = @import("fw_rpc_rtos").api;
 
-/// ThreadX statuses the fake hands out beyond the three the binding knows.
+/// `_tx_queue_*` statuses the fake hands out beyond the three the binding knows.
 pub const Status = struct {
     pub const deleted: tx.Uint = 0x01;
     pub const ptr_error: tx.Uint = 0x03;
@@ -66,7 +66,7 @@ fn from(queue: tx.Handle) *FakeQueue {
 }
 
 /// The checks the `_txe_` services make before the kernel proper runs, plus
-/// one ThreadX leaves to the caller: the message must be word-aligned.
+/// one the queue ABI leaves to the caller: the message must be word-aligned.
 fn check(self: *FakeQueue, message: *anyopaque, wait: tx.Ulong) tx.Uint {
     if (self.id != valid_id) return Status.queue_error;
     if (@intFromPtr(message) % @alignOf(u32) != 0) return Status.ptr_error;

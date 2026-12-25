@@ -12,7 +12,7 @@ const cdc_hid = compat.cdc_hid;
 const dfu = compat.dfu;
 const msc = compat.msc;
 
-// Stub ThreadX primitives & storage inquiry for host-mode compat testing.
+// Stub `fw_rtos` `_tx_*` primitives & storage inquiry for host-mode compat testing.
 var s_sem_puts: u32 = 0;
 var s_dcd_addr: usize = 0;
 var s_dcd_stalled: bool = false;

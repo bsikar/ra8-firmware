@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Brighton Sikarskie
 
-//! Integration test: ThreadX + Armv8-M MPU partition table bring-up.
+//! Integration test: fw_rtos + Armv8-M MPU partition table bring-up.
 
 const std = @import("std");
 const c = @import("mocks_part2_api");

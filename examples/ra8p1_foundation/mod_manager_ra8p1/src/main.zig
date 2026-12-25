@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mod_manager_ra8p1 (RA8FW-680, under RA8FW-1186): the ThreadX Module
+//! mod_manager_ra8p1 (RA8FW-680, under RA8FW-1186): the `fw_rtos` Module
 //! Manager on the RA8P1, carrying the translation module's signed `.fwapp`
 //! in its own `.txm_module` in MRAM (linker_append.ld, CrossApp.fwapp_module).
 //! No card: the blob is in the image. The manager thread copies it out to
@@ -11,7 +11,6 @@
 //! and storage calls through the resident-image half of fw_app_api_t
 //! (backend.zig, a RAM file store where the card examples use the FAT
 //! volume), and reads the exit code the shell asks for: zero is the pass.
-//! Zig throughout, so no CMakeLists.
 
 const std = @import("std");
 const core = @import("fw_core");

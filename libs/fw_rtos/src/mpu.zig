@@ -16,7 +16,7 @@ pub const granule_bytes: u32 = 32;
 pub const max_hw_regions: usize = 16;
 
 /// EK-RA8D2 M85<->M33 shared SRAM + CPU1 private SRAM window
-/// (`port/threadx/src/cortex_m85_modules/shared_grant.zig`, RA8FW-527).
+/// (`RA8FW-527`).
 pub const ek_ra8d2_shared_sram_base: u32 = 0x2210_0000;
 pub const ek_ra8d2_shared_sram_end: u32 = 0x221A_0000;
 

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX + USBX CDC-ACM worker steps for tz_secure_only_usb_hs.
+//! fw_rtos + ra8_usb_core CDC-ACM worker steps for tz_secure_only_usb_hs.
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");

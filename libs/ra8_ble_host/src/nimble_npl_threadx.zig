@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! NimBLE Native Porting Layer (NPL) mapping onto Eclipse ThreadX.
+//! NimBLE Native Porting Layer (NPL) mapping onto `fw_rtos` (`_tx_*` ABI).
 
 const std = @import("std");
 const abi = @import("nimble_abi_types.zig");
@@ -25,12 +25,12 @@ fn criticalNestingPtr() *volatile u32 {
     return @ptrCast(&s_critical_nesting);
 }
 
-/// Report whether ThreadX scheduler has started.
+/// Report whether the `fw_rtos` scheduler has started.
 pub fn ble_npl_os_started() callconv(.c) bool {
     return tx._tx_thread_identify() != null;
 }
 
-/// Return current ThreadX thread pointer.
+/// Return current `fw_rtos` thread pointer.
 pub fn ble_npl_get_current_task_id() callconv(.c) ?*anyopaque {
     return @ptrCast(tx._tx_thread_identify());
 }
@@ -309,7 +309,7 @@ pub fn ble_npl_callout_set_arg(co_opt: ?*abi.BleNplCallout, arg: ?*anyopaque) ca
     co.ev.arg = arg;
 }
 
-/// Read the ThreadX tick counter.
+/// Read the `fw_rtos` tick counter.
 pub export fn ble_npl_time_get() callconv(.c) abi.BleNplTime {
     return @intCast(tx._tx_time_get());
 }
@@ -338,12 +338,12 @@ pub fn ble_npl_time_ticks_to_ms32(ticks: abi.BleNplTime) callconv(.c) u32 {
     return @intCast(ticks);
 }
 
-/// Sleep for `ticks` ThreadX timer ticks.
+/// Sleep for `ticks` `fw_rtos` timer ticks.
 pub fn ble_npl_time_delay(ticks: abi.BleNplTime) callconv(.c) void {
     _ = tx._tx_thread_sleep(@as(tx.ULONG, @intCast(ticks)));
 }
 
-/// Enter a critical section and return the previous ThreadX interrupt posture.
+/// Enter a critical section and return the previous `fw_rtos` interrupt posture.
 pub export fn ble_npl_hw_enter_critical() callconv(.c) u32 {
     const prev = tx._tx_thread_interrupt_control(tx.TX_INT_DISABLE);
     const ptr = criticalNestingPtr();

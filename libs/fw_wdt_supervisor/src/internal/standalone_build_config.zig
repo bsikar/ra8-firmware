@@ -5,5 +5,5 @@
 //! compile. Real library and test builds receive generated options from
 //! build.zig instead.
 
-/// Use host ThreadX stand-ins while the ABI source compiles in isolation.
+/// Use host `fw_rtos` `_tx_*` stand-ins while the ABI source compiles in isolation.
 pub const off_target: bool = true;

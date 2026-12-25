@@ -1,12 +1,12 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! One ThreadX queue as an `rpc.Queue`.
+//! One `fw_rtos` (`_tx_queue_*` ABI) queue as an `rpc.Queue`.
 //!
-//! Nothing here waits: every call into ThreadX is made with `TX_NO_WAIT`, so
+//! Nothing here waits: every call into `fw_rtos` is made with `TX_NO_WAIT`, so
 //! it is safe from a thread, from a timer and from an interrupt handler.
 //!
-//! ThreadX has three answers this binding acts on. Success is success, a
+//! The `_tx_queue_*` ABI has three answers this binding acts on. Success is success, a
 //! full queue on send is `QueueFull`, and an empty queue on receive is "no
 //! message". Any other status is a failure of the queue itself. It is
 //! `QueueDown`, the status is kept for whoever investigates, and the binding
@@ -22,7 +22,7 @@ const rpc = @import("fw_rpc");
 const tx = @import("api.zig");
 const Queue = rpc.Queue;
 
-/// A queue binding over the ThreadX entry points in `api`.
+/// A queue binding over the `_tx_queue_*` entry points in `api`.
 pub fn TxQueue(comptime api: tx.Api) type {
     return struct {
         const Self = @This();
@@ -30,7 +30,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
         handle: tx.Handle,
         /// Bytes in every message: what the queue was created with.
         message_bytes: usize,
-        /// The ThreadX status that took this queue down, if one has.
+        /// The `_tx_queue_*` status that took this queue down, if one has.
         failure: ?tx.Uint = null,
 
         pub const InitError = error{
@@ -39,7 +39,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
         };
 
         /// Bind a queue that already exists. `message_bytes` must be the
-        /// size it was created with, in bytes: ThreadX copies that much on
+        /// size it was created with, in bytes: `fw_rtos` copies that much on
         /// every send and receive and has no way to be told otherwise.
         pub fn init(handle: tx.Handle, message_bytes: usize) InitError!Self {
             if (message_bytes % tx.Message.word_bytes != 0) return error.BadMessageSize;
@@ -54,7 +54,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
             return .{ .ctx = self, .vtable = &vtable, .message_bytes = self.message_bytes };
         }
 
-        /// Forget a failure. The ThreadX queue is not touched: flush or
+        /// Forget a failure. The `fw_rtos` queue is not touched: flush or
         /// recreate it first, as the README describes.
         pub fn clear(self: *Self) void {
             self.failure = null;
@@ -67,7 +67,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
             .free = free,
         };
 
-        /// A message as ThreadX wants it: whole words, word-aligned. The
+        /// A message as the `_tx_queue_*` ABI requires it: whole words, word-aligned. The
         /// transport's own buffers are bytes at any alignment.
         const Words = [tx.Message.max_words]u32;
 
@@ -109,7 +109,7 @@ pub fn TxQueue(comptime api: tx.Api) type {
 
         const Counts = struct { waiting: tx.Ulong, free: tx.Ulong };
 
-        /// Ask ThreadX how full the queue is. Null, with the failure kept,
+        /// Ask `fw_rtos` how full the queue is. Null, with the failure kept,
         /// if it will not say.
         fn counts(self: *Self) ?Counts {
             if (self.failure != null) return null;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (ThreadX worker).
+//! BLE HCI over ESP32-C6 SPI exercise on EK-RA8D2 (fw_rtos worker).
 
 const core_fw = @import("fw_core");
 const board = @import("ra8_board");

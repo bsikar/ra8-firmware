@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! fwapp_pack: a ThreadX module binary in, a signed `.fwapp` out.
+//! fwapp_pack: a module binary in, a signed `.fwapp` out.
 //!
 //! fwapp_pack [--icon ICON_FILE] SEED_FILE APP_ID DISPLAY_NAME CAPABILITIES MODULE.bin OUT.fwapp
 //!

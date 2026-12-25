@@ -64,7 +64,7 @@ pub const prio_normal: Priority = 16;
 pub const prio_low: Priority = 24;
 pub const prio_idle: Priority = 31;
 
-/// Timeout sentinels matching `fw_os` / ThreadX conventions.
+/// Timeout sentinels matching `fw_os` / `_tx_*` ABI conventions.
 pub const no_wait: u32 = 0;
 pub const wait_forever: u32 = 0xFFFF_FFFF;
 

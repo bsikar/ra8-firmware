@@ -807,8 +807,6 @@ fn strictRun(h: *Harness) u16 {
     );
 }
 
-// ---- Tests ----------------------------------------------------------------
-
 test "valid minimal book validates and decodes" {
     var h: Harness = .{};
     buildMinimal(&h.blob);

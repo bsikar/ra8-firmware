@@ -485,7 +485,7 @@ pub extern fn priv_ra8_esp_hosted_rtos_alloc(size: usize, align_val: usize) call
 pub extern fn priv_ra8_esp_hosted_rtos_release(ptr: ?*anyopaque) callconv(.c) ra8_err_t;
 pub extern fn priv_ra8_esp_hosted_rtos_block_size(ptr: ?*const anyopaque, out_size: ?*usize) callconv(.c) ra8_err_t;
 
-// ---- Host ThreadX shim (`ra8_esp_hosted_tx_shim_internal.h.in`) ------------
+// ---- Host fw_rtos `_tx_*` shim ABI types -----------------------------------
 pub const ULONG = u32;
 pub const UINT = c_uint;
 pub const CHAR = u8;

@@ -6,12 +6,11 @@
 //! resource extraction, the iterative entry reader, and the comic CBZ
 //! backend through epub_miniz_alloc's shared pool) to the unified
 //! decompression-limits policy: the central-directory entry cap at open, and
-//! the declared-sizes check before each entry inflates. The miniz and policy
-//! symbols stay extern -- miniz is SOUP and stays C, and the policy is
-//! fw_core's Zig module reached through its own C ABI -- so this TU adds no
-//! policy of its own. The epub core (epub_open_abi.zig, epub_chapter_abi.zig
-//! and epub_entry_abi.zig) is Zig and reaches these exports through the
-//! archive link, so the C callers and the C++ tests stay untouched.
+//! the declared-sizes check before each entry inflates. The `fw_deflate`
+//! (`mz_*` compat ABI) and `fw_core` policy symbols stay extern across the
+//! archive boundary, so this TU adds no policy of its own. The epub core
+//! (`epub_open.zig`, `epub_chapter.zig`, and `epub_entry.zig`) reaches
+//! these exports through the archive link.
 
 const std = @import("std");
 const fw_core = @import("fw_core");
@@ -22,11 +21,11 @@ pub const k_ra8_ok: ra8_err_t = 0;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 pub const k_ra8_err_decomp_entries: ra8_err_t = 0x507;
 
-// ---- miniz (SOUP, apps/shared_libs/third_party/miniz/miniz.h) --------------
+// ---- fw_deflate zip compatibility ABI (mz_zip_archive_file_stat) ----------
 // The guard only passes the two handles through and reads the declared
-// sizes, so miniz stays an opaque handle plus the stat prefix the checks
-// read. The layout mirrors miniz.h's mz_zip_archive_file_stat through
-// m_uncomp_size.
+// sizes, so the zip handle stays opaque plus the stat prefix the checks
+// read. The layout mirrors `fw_deflate`'s `mz_zip_archive_file_stat` through
+// `m_uncomp_size`.
 pub const mz_zip_archive = opaque {};
 pub const mz_zip_archive_file_stat = extern struct {
     m_file_index: c_uint,

@@ -161,13 +161,12 @@ fn enableFaultHandlers() void {
 
 /// Make integer divide-by-zero trap as a decoded UsageFault.
 ///
-/// CCR.UNALIGN_TRP (bit 3) is deliberately NOT set: the tree compiles with
-/// arm-none-eabi-gcc's default `-munaligned-access`, under which the compiler
-/// is entitled to emit hardware-supported unaligned word accesses, and does
-/// (the vendored SOUP decoders' small memcpy idiom, packed-struct field
-/// access, and the prebuilt newlib libc). Trapping unaligned accesses would
-/// fault legitimate generated code; it can only be enabled together with a
-/// whole-tree and libc rebuild under `-mno-unaligned-access`.
+/// CCR.UNALIGN_TRP (bit 3) is deliberately NOT set: Armv8-M targets compile
+/// with hardware unaligned word access enabled, under which the compiler is
+/// entitled to emit unaligned word loads/stores (e.g., small memcpy idioms
+/// and packed-struct field accesses). Trapping unaligned accesses would
+/// fault legitimate generated code unless the entire tree is built with
+/// strict alignment enforced.
 fn enableDiv0Trap() void {
     write32(scb_ccr, read32(scb_ccr) | ccr_div_0_trp);
     dsb();

@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Whether a pointer a module handed over names bytes the module owns. This
-//! is ThreadX's `TXM_MODULE_MANAGER_CHECK_INSIDE_DATA` rule restated: the
+//! enforces the module data-bounds (`TXM_MODULE_MANAGER_CHECK_INSIDE_DATA`) rule: the
 //! whole range, not only its first byte, lies in the module's data region or
 //! in a shared region the manager gave it, and the range does not wrap.
 

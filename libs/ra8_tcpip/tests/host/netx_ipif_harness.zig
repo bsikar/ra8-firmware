@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Host harness for `ra8_ipif` running over the vendored NetX Duo + ThreadX
-//! Linux port (invoked via `zig build tcpip-host`, alias `netxduo-host`).
+//! Host harness for `ra8_ipif` running over `ra8_tcpip` + `fw_rtos` host
+//! stubs (invoked via `zig build tcpip-host`).
 
 const std = @import("std");
 const fw_core = @import("fw_core");

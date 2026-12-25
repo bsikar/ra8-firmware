@@ -104,11 +104,11 @@ pub const epub_book_t = extern struct {
     in_use: u8,
 };
 
-// ---- miniz (SOUP, apps/shared_libs/third_party/miniz/miniz.h) ---------------
+// ---- fw_deflate zip compatibility ABI (mz_zip_archive) ---------------------
 // The open TU writes the allocator and IO hooks before reader init and passes
 // the handle through afterwards, so the full mz_zip_archive layout is here.
 // mz_zip_mode / mz_zip_type / mz_zip_error are plain int-sized enums in the
-// vendored miniz ABI.
+// `fw_deflate` `mz_*` compatibility ABI.
 const mz_alloc_fn = *const fn (?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;
 const mz_free_fn = *const fn (?*anyopaque, ?*anyopaque) callconv(.c) void;
 const mz_realloc_fn = *const fn (?*anyopaque, ?*anyopaque, usize, usize) callconv(.c) ?*anyopaque;

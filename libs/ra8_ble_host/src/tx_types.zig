@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Pure-Zig ThreadX extern types, constants, and `_tx_*` bindings for `ra8_ble_host`.
+//! Pure-Zig `fw_rtos` extern types, constants, and `_tx_*` bindings for `ra8_ble_host`.
 //! Matches `libs/fw_rtos/src/runtime.zig`.
 
 pub const ULONG = usize;

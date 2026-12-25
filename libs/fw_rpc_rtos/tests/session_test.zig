@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! A client and a server over two ThreadX queues, through the same
+//! A client and a server over two `fw_rtos` queues, through the same
 //! `QueueTransport` the mocked-queue tests in `fw_rpc` use.
 
 const std = @import("std");
@@ -45,7 +45,7 @@ const add_messages = 4;
 const up = 0;
 const down = 1;
 
-/// Both ends over two fake ThreadX queues of `depth` messages. Set up in
+/// Both ends over two fake `fw_rtos` queues of `depth` messages. Set up in
 /// place: the ends hold pointers into it.
 fn Rig(comptime depth: usize) type {
     return struct {
@@ -108,7 +108,7 @@ fn Rig(comptime depth: usize) type {
             try testing.expectEqual(@as(u32, 2), (try self.client.poll(&self.tx)).?.ready);
         }
 
-        /// The reset the README describes: empty both ThreadX queues, clear
+        /// The reset the README describes: empty both `fw_rtos` queues, clear
         /// every binding and transport, and start both sessions again.
         fn reset(self: *Self) !void {
             for (&self.kernel) |*kernel| {

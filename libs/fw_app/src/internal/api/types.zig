@@ -6,8 +6,8 @@
 //! numbers, the structs a module passes by pointer, and the status codes. It
 //! holds no behaviour.
 //!
-//! A call is one ThreadX application request. The module's shim calls
-//! `txm_module_application_request(request, p1, p2, p3)`, ThreadX adds
+//! A call is one `fw_rtos` module application request. The module's shim calls
+//! `txm_module_application_request(request, p1, p2, p3)`, the runtime adds
 //! `TXM_APPLICATION_REQUEST_ID_BASE` and traps into the Module Manager, and
 //! the manager hands `request` back to the resident image's
 //! `_txm_module_manager_application_request`, where `kernel.dispatch` checks
@@ -70,8 +70,8 @@ pub const Request = enum(u32) {
     pub const last: Request = .led_set;
 };
 
-/// What a call answers in its status word. `ok` is zero, so a module can test
-/// for success the way it tests a ThreadX service.
+/// What a call answers in its status word. `ok` is zero, matching the
+/// `_tx_*` / `fw_rtos` service status convention.
 pub const Status = enum(u32) {
     ok = 0,
     /// The request number is not one this firmware serves.

@@ -3,7 +3,7 @@
 //!
 //! `fw_app_api_t` end to end (RA8FW-294): the module's typed shims, through a
 //! request entry point that calls the kernel's dispatch, to a fake backend.
-//! On the target the entry point is ThreadX's module library and the trap;
+//! On the target the entry point is the `fw_rtos` module runtime and SVC trap;
 //! here it is a plain call, which is all that differs.
 
 const std = @import("std");

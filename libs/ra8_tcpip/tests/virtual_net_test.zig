@@ -3,7 +3,7 @@
 //!
 //! Host virtual-network integration tests over `VirtualSwitch`:
 //! - Two-node ARP discovery, ICMP ping/pong RTT, and UDP exchange
-//! - Full TCP echo server/client (`threadx_netx_tcp_echo` equivalent) on clean
+//! - Full TCP echo server/client on clean
 //!   and lossy/reordering virtual links
 //! - End-to-end DHCP DORA -> DNS resolution -> TCP connect & echo flow
 //! - `PalAdapter` C ABI bridge verification against a mock `ra8_net_pal`

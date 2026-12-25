@@ -8,11 +8,11 @@
 //! running header CRC, the fail-closed header parser (magic, method,
 //! reserved bits, bounded FEXTRA/FNAME/FCOMMENT, FHCRC), the windowed
 //! inflate loop charged against the unified decompression budget, and the
-//! CRC32+ISIZE trailer verifier. The DEFLATE bitstream itself stays with
-//! the vendored miniz tinfl core (SOUP, stays C): fw_inflate_step and
-//! fw_deflate_crc32 are externs resolved against the miniz the consumers already
-//! link, the same seam pattern the jof port established. The inflator is
-//! held as a byte-exact block derived from miniz's tinfl_decompressor layout
+//! CRC32+ISIZE trailer verifier. The DEFLATE bitstream itself is delegated to
+//! first-party pure-Zig `fw_deflate`: `fw_inflate_step` and `fw_deflate_crc32`
+//! are externs resolved against the `fw_deflate` archive the consumers already
+//! link, the same seam pattern the jof port established. The inflator state is
+//! held as a byte-exact block matching the `tinfl_decompressor` ABI layout
 //! (8376 bytes on 64-bit, 8364 bytes on 32-bit ARM); tinfl_init is an inline
 //! that only clears m_state, so a zeroed block is the fresh init.
 
@@ -356,10 +356,9 @@ pub export fn unarch_gzip_unwrap(
 
 const testing = std.testing;
 
-// ---- Package tests ---------------------------------------------------------
-// The gzip package test links the real vendored miniz (build.zig compiles
-// miniz.c in) so the tinfl seam is exercised end to end, and the gzip
-// teststub stands in for the fw_core budget seam, same idiom as tar.
+// Package tests link pure-Zig `fw_deflate` so the inflate seam is exercised
+// end to end, and the gzip teststub stands in for the fw_core budget seam,
+// same idiom as tar.
 
 fn le16(v: u16) [2]u8 {
     return .{ @truncate(v), @truncate(v >> 8) };

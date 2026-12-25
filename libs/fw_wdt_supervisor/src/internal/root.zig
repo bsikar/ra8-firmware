@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Watchdog-supervisor policy core: the registry shape, the deadline
-//! arithmetic and the refresh verdict, with no ThreadX and no C ABI in sight.
+//! arithmetic and the refresh verdict, with no RTOS kernel and no C ABI in sight.
 //! `wdt_supervisor.zig` owns the exported symbols, the module state and
 //! the kernel seam; everything decidable without a kernel lives here so it can
 //! be tested as plain values.
@@ -17,7 +17,7 @@ pub const name_max: usize = 16;
 pub const handle_invalid: u8 = 0xFF;
 /// Smallest supervisor stack the config gate accepts, in bytes.
 pub const min_stack_bytes: u32 = 512;
-/// Highest legal ThreadX priority.
+/// Highest legal `fw_rtos` priority.
 const max_priority: u32 = 31;
 /// Default kernel tick, in milliseconds: a 1 kHz tick.
 pub const default_tick_ms: u32 = 1;

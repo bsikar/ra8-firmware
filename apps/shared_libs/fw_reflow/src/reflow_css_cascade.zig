@@ -14,8 +14,8 @@
 //! all state lives in the caller-owned sheet.
 //!
 //! The seven public entry points keep C linkage (`@export`) so the
-//! remaining C translation units (layout, render, the C test suite) link
-//! against them exactly as before.
+//! sibling reflow modules (layout, render, and host tests) link
+//! against them through the shared ABI.
 //!
 
 const std = @import("std");
@@ -440,7 +440,5 @@ comptime {
         @export(&ra8_css_face_src, .{ .name = "ra8_css_face_src" });
     }
 }
-
-// ---- Tests ----
 
 pub const lex = @import("reflow_tokenize_lex.zig");

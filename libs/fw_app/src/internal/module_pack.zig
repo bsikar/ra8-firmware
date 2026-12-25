@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! A ThreadX module binary into a signed `.fwapp`: the preamble supplies the
+//! Pack a module binary into a signed `.fwapp`: the preamble supplies the
 //! entry and the stack, the caller supplies the identity, and the whole binary
 //! is the code segment. The data segment is empty because a module's data is
 //! built in RAM at load, not carried in the file. This is the path the

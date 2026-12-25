@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Apache NimBLE C-ABI compatibility layer backed by first-party `ra8_ble_host`.
-//! Zero heap allocation; runs on both host NPL shims and Cortex-M85 ThreadX.
+//! Zero heap allocation; runs on both host NPL shims and Cortex-M85 `fw_rtos`.
 
 const std = @import("std");
 pub const abi = @import("nimble_abi_types.zig");

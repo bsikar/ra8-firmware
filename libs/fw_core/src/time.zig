@@ -16,11 +16,11 @@
 //! neither.
 //!
 //! The other three are weak because a composed archive has no way to decline
-//! a TU. The C excluded this file from an image by not compiling it, which is
-//! what `tz_nsc_cgc_usb`'s NS half does: its `ra8_time_init` would reprogram
-//! the SysTick ThreadX owns, and its delay would wait on a tick the ThreadX
-//! handler never advances, so non-secure ThreadX apps defines a ThreadX-backed
-//! `ra8_delay_ms` and `ra8_time_ms` instead. Since the archive fix a freestanding image
+//! a TU. Historically the build excluded this file from an image by not
+//! compiling it, as `tz_nsc_cgc_usb`'s NS half needs: its `ra8_time_init`
+//! would reprogram the SysTick `fw_rtos` owns, and its delay would wait on
+//! a tick the `fw_rtos` handler never advances, so non-secure `fw_rtos` apps
+//! define an `fw_rtos`-backed `ra8_delay_ms` and `ra8_time_ms` instead. Since the archive fix a freestanding image
 //! links ONE fw_core archive, so that image now receives this TU whether it
 //! wants it or not, and a strong export here would make its own definitions
 //! duplicate symbols. Weak linkage is the same override by another spelling:

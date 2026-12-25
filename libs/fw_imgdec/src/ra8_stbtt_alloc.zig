@@ -8,7 +8,7 @@
 //! The macros carry no context parameter, so the hooks keep the file-global
 //! backing store: a static arena composed statically over the
 //! shared scratch contract (RA8FW-308), with no bind point and no lazy init,
-//! because SOUP invokes these hooks directly through the macros.
+//! because the `stbtt_*` compatibility layer invokes these hooks directly.
 
 const builtin = @import("builtin");
 
@@ -48,7 +48,7 @@ const storage = if (on_target) struct {
 };
 
 /// The arena, composed statically rather than through scratch init: the hooks
-/// are macros invoked by SOUP and have no bind point to run an init from, and
+/// are invoked through the `stbtt_*` allocator ABI with no bind point to run an init from, and
 /// these are exactly the field values init writes for a fresh store.
 var s_scratch: Scratch = .{ .base = &storage.buf, .cap = arena_bytes };
 

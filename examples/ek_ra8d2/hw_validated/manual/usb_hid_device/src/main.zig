@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! ThreadX + USBX HID boot-mouse demo for EK-RA8D2 (USB-FS).
+//! fw_rtos + ra8_usb_core HID boot-mouse demo for EK-RA8D2 (USB-FS).
 
 const board = @import("ra8_board");
 const hal = @import("ra8_hal");

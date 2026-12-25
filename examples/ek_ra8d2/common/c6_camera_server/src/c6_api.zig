@@ -199,7 +199,7 @@ pub extern fn fw_audio_source_stream_start(
 ) callconv(.c) ra8_err_t;
 pub extern fn fw_audio_source_stop(source: ?*fw_audio_source_t) callconv(.c) ra8_err_t;
 
-// ThreadX compatibility types
+// fw_rtos `_tx_*` compatibility ABI types
 
 pub const TX_NO_TIME_SLICE: ULONG = 0;
 pub const TX_AUTO_START: UINT = 1;
