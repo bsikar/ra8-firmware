@@ -2,12 +2,14 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! `fw_os_sync`: Standalone zero-dependency pure-Zig offline sync queue,
-//! deterministic Lamport conflict resolver, and battery/thermal/audio-aware
-//! sync scheduler.
+//! deterministic Lamport conflict resolver, battery/thermal/audio-aware sync
+//! scheduler, OPDS 1.2 catalog browser, and CRC-32 `'FBK1'` backup archive.
 
 pub const sync_queue = @import("sync_queue.zig");
 pub const conflict = @import("conflict.zig");
 pub const sync_scheduler = @import("sync_scheduler.zig");
+pub const opds_catalog = @import("opds_catalog.zig");
+pub const backup_bundle = @import("backup_bundle.zig");
 
 pub const QueueError = sync_queue.Error;
 pub const MutationKind = sync_queue.MutationKind;
@@ -39,10 +41,30 @@ pub const GateReason = sync_scheduler.GateReason;
 pub const GateDecision = sync_scheduler.GateDecision;
 pub const SyncScheduler = sync_scheduler.SyncScheduler;
 
+pub const OpdsError = opds_catalog.Error;
+pub const AcquisitionFormat = opds_catalog.AcquisitionFormat;
+pub const FormatMask = opds_catalog.FormatMask;
+pub const CatalogEntry = opds_catalog.CatalogEntry;
+pub const CatalogPage = opds_catalog.CatalogPage;
+pub const CatalogBrowser = opds_catalog.CatalogBrowser;
+pub const SdSpaceGuard = opds_catalog.SdSpaceGuard;
+pub const DownloadState = opds_catalog.DownloadState;
+pub const DownloadJob = opds_catalog.DownloadJob;
+pub const DownloadQueue = opds_catalog.DownloadQueue;
+
+pub const BackupError = backup_bundle.Error;
+pub const SectionKind = backup_bundle.SectionKind;
+pub const BundleHeader = backup_bundle.BundleHeader;
+pub const SectionView = backup_bundle.SectionView;
+pub const BundleWriter = backup_bundle.BundleWriter;
+pub const BundleReader = backup_bundle.BundleReader;
+
 comptime {
     _ = sync_queue;
     _ = conflict;
     _ = sync_scheduler;
+    _ = opds_catalog;
+    _ = backup_bundle;
 }
 
 const std = @import("std");
@@ -83,10 +105,8 @@ test "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -
     var batch: [4]u64 = undefined;
     const n_ready = restored.collectReadyBatch(40_000, batch[0..gate.recommended_batch_limit]);
     try std.testing.expectEqual(@as(usize, 2), n_ready);
-    // Highlight dispatches before progress delta.
     try std.testing.expectEqual(hl_out.seq, batch[0]);
 
-    // Server reports a large cross-device jump -> modal required; highlight union preserves both.
     const pos_res = conflict.resolveReadingPosition(
         .{ .doc_id_hash = 0x99, .page = 61, .progress_permille = 305, .lamport_ts = hl_ts, .device_id = 1 },
         .{ .doc_id_hash = 0x99, .page = 140, .progress_permille = 700, .lamport_ts = hl_ts + 2, .device_id = 2 },
@@ -101,4 +121,50 @@ test "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -
     }
     sched.recordFlush(40_000, true);
     try std.testing.expectEqual(@as(usize, 0), restored.count());
+}
+
+test "fw_os_sync Phase 2 end-to-end OPDS gated download + FBK1 secret-free backup" {
+    const feed =
+        \\<feed xmlns="http://www.w3.org/2005/Atom">
+        \\  <title>Library</title>
+        \\  <entry>
+        \\    <id>b1</id>
+        \\    <title>Foundation</title>
+        \\    <link rel="http://opds-spec.org/acquisition" type="application/epub+zip" href="/books/foundation.epub" length="1048576"/>
+        \\  </entry>
+        \\</feed>
+    ;
+
+    const page = try opds_catalog.parseOpdsFeed(feed, FormatMask.books_only);
+    try std.testing.expectEqual(@as(usize, 1), page.entry_count);
+
+    var dq = DownloadQueue(4).init(.{});
+    const job_id = try dq.enqueue(&page.entries[0], .{ .free_bytes = 256 * 1024 * 1024 });
+
+    var sched = SyncScheduler.init(.{});
+    // Bulk OPDS blocked at 15% battery, allowed once plugged into USB-C PD.
+    try std.testing.expectEqual(
+        GateAction.defer_job,
+        sched.evaluate(.opds_bulk_download, .{ .battery_pct = 15, .wifi_connected = true }).action,
+    );
+    try std.testing.expectEqual(
+        GateAction.run_now,
+        sched.evaluate(.opds_bulk_download, .{ .battery_pct = 15, .on_external_power = true, .wifi_connected = true }).action,
+    );
+    try std.testing.expect(dq.markComplete(job_id));
+
+    // Export non-secret FBK1 backup bundle.
+    var raw: [512]u8 = undefined;
+    var w = try BundleWriter.init(&raw, 1_798_070_400, 7);
+    try w.addSection(.bookmarks, "foundation.epub", "page=1");
+    try w.addSection(.eq_presets, "neutral", "0,0,0,0,0");
+    const archive = try w.finish();
+
+    var r = try BundleReader.open(archive);
+    try std.testing.expectEqual(@as(u16, 2), r.header.section_count);
+    const s1 = (try r.nextSection()).?;
+    try std.testing.expectEqual(SectionKind.bookmarks, s1.kind);
+    const s2 = (try r.nextSection()).?;
+    try std.testing.expectEqual(SectionKind.eq_presets, s2.kind);
+    try std.testing.expect((try r.nextSection()) == null);
 }

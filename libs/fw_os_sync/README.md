@@ -1,8 +1,10 @@
 # fw_os_sync
 
 Standalone, zero-dependency, pure-Zig offline sync queue, Lamport-clock
-conflict resolver, and battery/thermal/audio-aware sync scheduler. Zero dynamic
-allocation; host-testable and Cortex-M85 (`thumb-freestanding-eabihf`) safe.
+conflict resolver, battery/thermal/audio-aware sync scheduler, OPDS 1.2
+paginated catalog browser, and CRC-32 `'FBK1'` user-data backup archive. Zero
+dynamic allocation; host-testable and Cortex-M85 (`thumb-freestanding-eabihf`)
+safe.
 
 ## Modules
 
@@ -21,7 +23,15 @@ allocation; host-testable and Cortex-M85 (`thumb-freestanding-eabihf`) safe.
   tier (defers bulk on `warm_throttle`, blocks background on `hot`, blocks all
   on `critical_shutdown`), DSD512 audio playback protection, and Wi-Fi wake
   KOSync delta batching.
-- `src/root.zig`: Public exports and end-to-end integration test.
+- `src/opds_catalog.zig`: Zero-heap OPDS 1.2 Atom feed parser & paginated
+  `CatalogBrowser`, strict RFC 3986 search query encoder (blocking CRLF/control
+  injection), acquisition MIME filter (`.epub`, `.cbz`, `.pdf`, `.flac`), and
+  bounded `DownloadQueue(capacity)` with SD free-space guard & retry backoff.
+- `src/backup_bundle.zig`: Zero-heap CRC-32 `'FBK1'` user-data backup/restore
+  archive (`bookmarks`, `highlights`, `reading_stats`, `eq_presets`,
+  `display_prefs`, `power_prefs`) with defense-in-depth secret/token/PSK/PIN
+  exclusion on both archive write and restore read.
+- `src/root.zig`: Public exports and end-to-end integration tests.
 
 ## Build & Verification
 
