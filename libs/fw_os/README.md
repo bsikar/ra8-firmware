@@ -1,0 +1,83 @@
+# fw_os
+
+Standalone, pure-Zig OS library modeled on mobile SystemUI + System Services +
+Apps. Zero heap allocations are required in the steady-state `runTick()` loop,
+and hardware boundaries arrive as optional vtables so the same OS and apps run
+identically on host tests and bare-metal targets.
+
+## Write an App in ~30 Lines
+
+```zig
+const os = @import("fw_os");
+
+const CounterApp = struct {
+    count: u32 = 0,
+    dirty: bool = true,
+
+    pub fn onEvent(self: *CounterApp, ctx: *os.AppContext, ev: os.Event) bool {
+        switch (ev) {
+            .touch => |t| if (t.action == .tap) {
+                self.count += 1;
+                self.dirty = true;
+                return true;
+            },
+            .button => |b| if (b.pressed and b.button == .back) {
+                ctx.goHome() catch {};
+                return true;
+            },
+            else => {},
+        }
+        return false;
+    }
+
+    pub fn onFrame(self: *CounterApp, _: *os.AppContext, c: *os.Canvas) os.RefreshMode {
+        if (!self.dirty) return .none;
+        self.dirty = false;
+        c.clear(os.WHITE);
+        c.drawText(24, 24, "TAP TO COUNT", os.BLACK, 2);
+        c.fillRect(os.Rect.init(24, 80, @intCast(@min(self.count * 20, 400)), 24), os.DARK_GRAY);
+        return .du;
+    }
+};
+
+// Wire into the OS:
+// var runtime = os.Os.init(.{});
+// var app = CounterApp{};
+// _ = try runtime.registerApp(os.App.from(CounterApp, &app, .{ .id = "counter", .title = "Counter" }));
+// try runtime.launchApp("counter");
+// _ = runtime.runTick(16);
+```
+
+## Architecture
+
+- **`os.App` & `os.AppContext`:** Comptime `os.App.from(T, &state, desc)` wraps
+  plain Zig structs into a lightweight vtable (`init`, `onEvent`, `onFrame`,
+  `onSuspend`, `onResume`, `deinit`). Any unused hook can be omitted.
+- **`os.AppManager`:** Fixed-capacity registry for first-party apps plus a
+  dedicated `.fwapp` MPU-sandboxed third-party app slot (`mountFwapp` /
+  `unmountFwapp` / `reportFwappFault`). Tracks MRU history for the App Switcher
+  and enforces an SRAM budget by suspending LRU background apps while keeping
+  foreground and `cpu1` background audio untouched.
+- **`os.Compositor`:** 1072x1448 16-gray E-Ink compositor with:
+  - Persistent top status bar (app title, battery %, charging, PD desktop icon,
+    Wi-Fi/BT badges, clock, thermal badge).
+  - Persistent optional mini-player bar whenever audio is playing or paused
+    behind non-DAP apps, with direct touch hit-routing for Prev / Play-Pause /
+    Next and jump-to-DAP.
+  - Coalescing dirty-rect tracker and smart refresh policy (`a2` / `du` / `gc4`
+    plus automatic full-screen `gc16` ghosting cleanup at a configurable cadence).
+  - Cool/warm frontlight control and presets.
+- **`os.ServiceBus` & `os.Services`:** Typed zero-heap pub/sub ring queue plus
+  `PowerService`, `ThermalService`, `StorageService`, `AudioService` (abstract
+  hook for `libs/fw_os_audio` with defense-in-depth desktop-amp lockouts),
+  `SyncService`, `OtaService`, and CRC32-verified `SettingsStore`.
+- **`os.Os`:** Single entry point (`Os.init` -> `registerApp` -> `launchApp` ->
+  `pushTouch`/`pushButton` -> `runTick`).
+
+## Building & Testing
+
+```sh
+zig build test
+zig build check-m85
+zig fmt --check src tests build.zig
+```

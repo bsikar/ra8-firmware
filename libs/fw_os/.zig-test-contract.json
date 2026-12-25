@@ -1,0 +1,28 @@
+{
+  "test_roots": [
+    "src/fw_os.zig",
+    "tests/app_lifecycle_test.zig",
+    "tests/compositor_test.zig",
+    "tests/service_bus_test.zig",
+    "tests/settings_test.zig",
+    "tests/os_integration_test.zig"
+  ],
+  "covered_sources": [
+    "src/app.zig",
+    "src/app_manager.zig",
+    "src/canvas.zig",
+    "src/compositor.zig",
+    "src/fw_os.zig",
+    "src/os.zig",
+    "src/service_bus.zig",
+    "src/services.zig",
+    "src/settings.zig",
+    "src/types.zig",
+    "tests/app_lifecycle_test.zig",
+    "tests/compositor_test.zig",
+    "tests/os_integration_test.zig",
+    "tests/service_bus_test.zig",
+    "tests/settings_test.zig"
+  ],
+  "minimum_tests": 22
+}

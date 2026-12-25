@@ -1,0 +1,131 @@
+//! SPDX-License-Identifier: MIT
+//! Copyright (c) 2026 Brighton Sikarskie
+//!
+//! Public module root for `fw_os`: clean, zero-heap-in-tick pure-Zig OS
+//! library for E-Ink & dual-core audio handhelds.
+
+const std = @import("std");
+
+pub const types = @import("types.zig");
+pub const canvas_mod = @import("canvas.zig");
+pub const settings_mod = @import("settings.zig");
+pub const service_bus_mod = @import("service_bus.zig");
+pub const services_mod = @import("services.zig");
+pub const app_mod = @import("app.zig");
+pub const app_manager_mod = @import("app_manager.zig");
+pub const compositor_mod = @import("compositor.zig");
+pub const os_mod = @import("os.zig");
+
+// Core display / color / capacity constants
+pub const DISPLAY_WIDTH = types.DISPLAY_WIDTH;
+pub const DISPLAY_HEIGHT = types.DISPLAY_HEIGHT;
+pub const STATUS_BAR_HEIGHT = types.STATUS_BAR_HEIGHT;
+pub const MINI_PLAYER_HEIGHT = types.MINI_PLAYER_HEIGHT;
+pub const MAX_APPS = types.MAX_APPS;
+pub const MAX_DIRTY_RECTS = types.MAX_DIRTY_RECTS;
+pub const MAX_SUBSCRIBERS = types.MAX_SUBSCRIBERS;
+pub const BUS_QUEUE_CAPACITY = types.BUS_QUEUE_CAPACITY;
+
+pub const Gray = types.Gray;
+pub const BLACK = types.BLACK;
+pub const DARK_GRAY = types.DARK_GRAY;
+pub const MID_GRAY = types.MID_GRAY;
+pub const LIGHT_GRAY = types.LIGHT_GRAY;
+pub const WHITE = types.WHITE;
+
+// Geometry, input, refresh, errors
+pub const Error = types.Error;
+pub const Rect = types.Rect;
+pub const RefreshMode = types.RefreshMode;
+pub const IconId = types.IconId;
+pub const Button = types.Button;
+pub const TouchAction = types.TouchAction;
+pub const TouchEvent = types.TouchEvent;
+pub const ButtonEvent = types.ButtonEvent;
+pub const MemoryPressure = types.MemoryPressure;
+pub const FrontlightPreset = types.FrontlightPreset;
+pub const FrontlightState = types.FrontlightState;
+
+// Canvas & dirty tracking
+pub const PixelFormat = canvas_mod.PixelFormat;
+pub const DirtyTracker = canvas_mod.DirtyTracker;
+pub const Canvas = canvas_mod.Canvas;
+
+// Event bus
+pub const Topic = service_bus_mod.Topic;
+pub const TopicMask = service_bus_mod.TopicMask;
+pub const ServiceEvent = service_bus_mod.ServiceEvent;
+pub const SubscriberFn = service_bus_mod.SubscriberFn;
+pub const SubHandle = service_bus_mod.SubHandle;
+pub const ServiceBus = service_bus_mod.ServiceBus;
+
+// Settings
+pub const SettingKey = settings_mod.SettingKey;
+pub const SettingValue = settings_mod.SettingValue;
+pub const SettingsBackend = settings_mod.SettingsBackend;
+pub const SettingsStore = settings_mod.SettingsStore;
+
+// Services
+pub const PowerStatus = services_mod.PowerStatus;
+pub const PowerBackend = services_mod.PowerBackend;
+pub const PowerService = services_mod.PowerService;
+pub const ThermalState = services_mod.ThermalState;
+pub const ThermalStatus = services_mod.ThermalStatus;
+pub const ThermalBackend = services_mod.ThermalBackend;
+pub const ThermalService = services_mod.ThermalService;
+pub const StorageStatus = services_mod.StorageStatus;
+pub const StorageBackend = services_mod.StorageBackend;
+pub const StorageService = services_mod.StorageService;
+pub const PlaybackState = services_mod.PlaybackState;
+pub const OutputRoute = services_mod.OutputRoute;
+pub const AmpMode = services_mod.AmpMode;
+pub const DesktopLockout = services_mod.DesktopLockout;
+pub const EqPreset = services_mod.EqPreset;
+pub const RepeatMode = services_mod.RepeatMode;
+pub const AudioStatus = services_mod.AudioStatus;
+pub const AudioBackend = services_mod.AudioBackend;
+pub const AudioService = services_mod.AudioService;
+pub const SyncState = services_mod.SyncState;
+pub const SyncStatus = services_mod.SyncStatus;
+pub const SyncBackend = services_mod.SyncBackend;
+pub const SyncService = services_mod.SyncService;
+pub const OtaState = services_mod.OtaState;
+pub const OtaStatus = services_mod.OtaStatus;
+pub const OtaBackend = services_mod.OtaBackend;
+pub const OtaService = services_mod.OtaService;
+pub const ServicesConfig = services_mod.ServicesConfig;
+pub const Services = services_mod.Services;
+
+// Apps & AppManager
+pub const Event = app_mod.Event;
+pub const AppKind = app_mod.AppKind;
+pub const AppState = app_mod.AppState;
+pub const AppSummary = app_mod.AppSummary;
+pub const FwappCapabilities = app_mod.FwappCapabilities;
+pub const FwappSlotInfo = app_mod.FwappSlotInfo;
+pub const HostOps = app_mod.HostOps;
+pub const AppContext = app_mod.AppContext;
+pub const AppVTable = app_mod.AppVTable;
+pub const AppDescriptor = app_mod.AppDescriptor;
+pub const App = app_mod.App;
+pub const AppHandle = app_manager_mod.AppHandle;
+pub const AppManagerConfig = app_manager_mod.AppManagerConfig;
+pub const AppManager = app_manager_mod.AppManager;
+
+// Compositor
+pub const StatusBarState = compositor_mod.StatusBarState;
+pub const FrameFlush = compositor_mod.FrameFlush;
+pub const DisplaySink = compositor_mod.DisplaySink;
+pub const FrontlightSink = compositor_mod.FrontlightSink;
+pub const CompositorConfig = compositor_mod.CompositorConfig;
+pub const CompositorAction = compositor_mod.CompositorAction;
+pub const Compositor = compositor_mod.Compositor;
+
+// Top-level OS runtime
+pub const OsConfig = os_mod.OsConfig;
+pub const TickResult = os_mod.TickResult;
+pub const Os = os_mod.Os;
+
+test {
+    std.testing.refAllDecls(@This());
+}
