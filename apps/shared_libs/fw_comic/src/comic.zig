@@ -153,7 +153,7 @@ fn internalIsZip(sig: []const u8) bool {
 fn internalOpenDetect(comic: *t.Comic) t.ra8_err_t {
     var sig: [t.k_comic_magic_len]u8 = @splat(0);
     const read_fn = comic.read orelse return t.k_ra8_err_null_ptr;
-    const got = read_fn(comic.ctx, 0, &sig, sig.len);
+    const got = @min(read_fn(comic.ctx, 0, &sig, sig.len), sig.len);
     if (got < k_comic_sig_min) return t.k_ra8_err_invalid_size;
     if (internalIsZip(&sig)) {
         comic.kind = t.k_comic_kind_cbz;

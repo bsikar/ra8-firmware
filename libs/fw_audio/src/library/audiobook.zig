@@ -158,7 +158,7 @@ pub fn ChapterList(comptime max_chapters: usize) type {
         pub fn prevChapterStart(self: *const Self, position_ms: u32, restart_threshold_ms: u32) ?u32 {
             const idx = self.chapterAt(position_ms) orelse return null;
             const ch = &self.chapters[idx];
-            if (position_ms > ch.start_ms + restart_threshold_ms or idx == 0) {
+            if (position_ms > ch.start_ms +| restart_threshold_ms or idx == 0) {
                 return ch.start_ms;
             }
             return self.chapters[idx - 1].start_ms;

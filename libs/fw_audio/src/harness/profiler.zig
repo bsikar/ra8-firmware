@@ -176,7 +176,8 @@ pub const FrameBudget = struct {
     /// Returns `0` if `measured_ns == 0`.
     pub fn headroomRatioX100(self: *const FrameBudget, measured_ns: u64) u64 {
         if (measured_ns == 0) return 0;
-        return (self.frame_period_ns * 100) / measured_ns;
+        const ratio = (@as(u128, self.frame_period_ns) * 100) / @as(u128, measured_ns);
+        return @intCast(@min(ratio, std.math.maxInt(u64)));
     }
 };
 
@@ -264,13 +265,23 @@ pub const bench_samples: usize = 1024;
 /// Maximum stored per-iteration samples for percentile stats (zero heap).
 pub const max_bench_iterations: usize = 256;
 
+inline fn satI32FromI64(v: i64) i32 {
+    return @intCast(std.math.clamp(v, std.math.minInt(i32), std.math.maxInt(i32)));
+}
+
+inline fn satVec4I32FromI64(v: @Vector(4, i64)) @Vector(4, i32) {
+    const lo: @Vector(4, i64) = @splat(@as(i64, std.math.minInt(i32)));
+    const hi: @Vector(4, i64) = @splat(@as(i64, std.math.maxInt(i32)));
+    return @intCast(@max(lo, @min(hi, v)));
+}
+
 /// Kernel 1 (Scalar): Q31 fixed-point gain with symmetric rounding shift.
 pub fn gainQ31Scalar(src: []const i32, dst: []i32, gain_q31: i32) void {
     const n = @min(src.len, dst.len);
     const g: i64 = gain_q31;
     for (0..n) |i| {
         const prod: i64 = @as(i64, src[i]) * g;
-        dst[i] = @intCast(prod >> 31);
+        dst[i] = satI32FromI64(prod >> 31);
     }
 }
 
@@ -284,12 +295,11 @@ pub fn gainQ31Vec4(src: []const i32, dst: []i32, gain_q31: i32) void {
         const s32: @Vector(4, i32) = src[i..][0..4].*;
         const s64: @Vector(4, i64) = s32;
         const shifted: @Vector(4, i64) = (s64 * g_vec) >> shift_vec;
-        const out32: @Vector(4, i32) = @intCast(shifted);
-        dst[i..][0..4].* = out32;
+        dst[i..][0..4].* = satVec4I32FromI64(shifted);
     }
     while (i < n) : (i += 1) {
         const prod: i64 = @as(i64, src[i]) * @as(i64, gain_q31);
-        dst[i] = @intCast(prod >> 31);
+        dst[i] = satI32FromI64(prod >> 31);
     }
 }
 
@@ -300,7 +310,7 @@ pub fn mixQ15Scalar(a: []const i32, b: []const i32, dst: []i32, wa_q15: i32, wb_
     const wb: i64 = wb_q15;
     for (0..n) |i| {
         const acc: i64 = @as(i64, a[i]) * wa + @as(i64, b[i]) * wb;
-        dst[i] = @intCast(acc >> 15);
+        dst[i] = satI32FromI64(acc >> 15);
     }
 }
 
@@ -315,11 +325,11 @@ pub fn mixQ15Vec4(a: []const i32, b: []const i32, dst: []i32, wa_q15: i32, wb_q1
         const va: @Vector(4, i64) = @as(@Vector(4, i32), a[i..][0..4].*);
         const vb: @Vector(4, i64) = @as(@Vector(4, i32), b[i..][0..4].*);
         const acc: @Vector(4, i64) = (va * wa_v + vb * wb_v) >> sh_v;
-        dst[i..][0..4].* = @as(@Vector(4, i32), @intCast(acc));
+        dst[i..][0..4].* = satVec4I32FromI64(acc);
     }
     while (i < n) : (i += 1) {
         const acc: i64 = @as(i64, a[i]) * @as(i64, wa_q15) + @as(i64, b[i]) * @as(i64, wb_q15);
-        dst[i] = @intCast(acc >> 15);
+        dst[i] = satI32FromI64(acc >> 15);
     }
 }
 
@@ -330,9 +340,9 @@ pub fn fir8Scalar(src: []const i32, dst: []i32, taps_q15: *const [8]i32) void {
     for (0..out_len) |i| {
         var acc: i64 = 0;
         inline for (0..8) |k| {
-            acc += @as(i64, src[i + k]) * @as(i64, taps_q15[k]);
+            acc +|= @as(i64, src[i + k]) * @as(i64, taps_q15[k]);
         }
-        dst[i] = @intCast(acc >> 15);
+        dst[i] = satI32FromI64(acc >> 15);
     }
 }
 
@@ -347,16 +357,16 @@ pub fn fir8Vec4(src: []const i32, dst: []i32, taps_q15: *const [8]i32) void {
         inline for (0..8) |k| {
             const tap: @Vector(4, i64) = @splat(@as(i64, taps_q15[k]));
             const s: @Vector(4, i64) = @as(@Vector(4, i32), src[i + k ..][0..4].*);
-            acc += s * tap;
+            acc +|= s * tap;
         }
-        dst[i..][0..4].* = @as(@Vector(4, i32), @intCast(acc >> sh_v));
+        dst[i..][0..4].* = satVec4I32FromI64(acc >> sh_v);
     }
     while (i < out_len) : (i += 1) {
         var acc: i64 = 0;
         inline for (0..8) |k| {
-            acc += @as(i64, src[i + k]) * @as(i64, taps_q15[k]);
+            acc +|= @as(i64, src[i + k]) * @as(i64, taps_q15[k]);
         }
-        dst[i] = @intCast(acc >> 15);
+        dst[i] = satI32FromI64(acc >> 15);
     }
 }
 
@@ -697,4 +707,14 @@ test "cycle counter hooks delegate enable and read safely" {
     enableDwtCycleCounter();
     try std.testing.expect(Fake.enabled);
     try std.testing.expectEqual(@as(u32, 42), readDwtCycles());
+}
+
+test "adversarial: gainQ31 scalar and vec4 saturate minInt*minInt with bit-exact parity" {
+    const src = [_]i32{ std.math.minInt(i32), std.math.minInt(i32), std.math.minInt(i32), std.math.minInt(i32), std.math.minInt(i32) };
+    var out_sc: [5]i32 = @splat(0);
+    var out_vc: [5]i32 = @splat(0);
+    gainQ31Scalar(&src, &out_sc, std.math.minInt(i32));
+    gainQ31Vec4(&src, &out_vc, std.math.minInt(i32));
+    try std.testing.expectEqualSlices(i32, &out_sc, &out_vc);
+    for (out_sc) |v| try std.testing.expectEqual(std.math.maxInt(i32), v);
 }

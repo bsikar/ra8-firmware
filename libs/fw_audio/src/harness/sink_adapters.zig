@@ -91,6 +91,7 @@ pub const PcmCaptureSink = struct {
 
 fn pcmCast(ctx: ?*anyopaque) ?*PcmCaptureSink {
     const raw = ctx orelse return null;
+    if (@intFromPtr(raw) % @alignOf(PcmCaptureSink) != 0) return null;
     return @ptrCast(@alignCast(raw));
 }
 
@@ -131,6 +132,7 @@ fn pcmWriteFrames(
     }
 
     const bpf = self.spec.bytesPerFrame();
+    if (bpf == 0) return err.invalid_state;
     const capped = if (self.max_frames_per_write != 0)
         @min(frame_count, self.max_frames_per_write)
     else
@@ -290,6 +292,7 @@ pub const WavSink = struct {
 
 fn wavCast(ctx: ?*anyopaque) ?*WavSink {
     const raw = ctx orelse return null;
+    if (@intFromPtr(raw) % @alignOf(WavSink) != 0) return null;
     return @ptrCast(@alignCast(raw));
 }
 
@@ -328,6 +331,7 @@ fn wavWriteFrames(
 
     self.stats.write_calls += 1;
     const bpf = self.spec.bytesPerFrame();
+    if (bpf == 0) return err.invalid_state;
     const write_off = wav_header_bytes + self.data_bytes_written;
     if (write_off >= self.storage.len) {
         self.stats.overrun_count += 1;
@@ -478,6 +482,7 @@ pub const EmulatorTapSink = struct {
 
 fn emuCast(ctx: ?*anyopaque) ?*EmulatorTapSink {
     const raw = ctx orelse return null;
+    if (@intFromPtr(raw) % @alignOf(EmulatorTapSink) != 0) return null;
     return @ptrCast(@alignCast(raw));
 }
 
@@ -525,6 +530,7 @@ fn emuWriteFrames(
     const fmt = SampleFormat.fromByte(self.spec.format) orelse return err.invalid_state;
     const wpf = emuWordsPerFrame(&self.spec);
     const bpf = self.spec.bytesPerFrame();
+    if (wpf == 0 or bpf == 0) return err.invalid_state;
     const avail_words = self.word_ring.len - self.words_captured;
     const avail_frames: u32 = @intCast(@min(@as(usize, frame_count), avail_words / wpf));
     if (avail_frames == 0) {

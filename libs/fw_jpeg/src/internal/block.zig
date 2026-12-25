@@ -7,6 +7,7 @@
 //! to the inverse transform. The DC predictor lives on the component, so a
 //! block only ever advances the state of its own component.
 
+const std = @import("std");
 const bitreader = @import("bitreader");
 const dec_ctx = @import("dec_ctx");
 const huffdec = @import("huffdec");
@@ -75,13 +76,15 @@ pub fn decode(
     @memset(out, 0);
 
     const magnitude = d.dcTable(ci).decode(br) orelse return Error.Protocol;
+    if (magnitude > spec.Huff.max_magnitude) return Error.Protocol;
     // A zero magnitude requests no bits, so this cannot fail for it.
     const raw = br.getBits(magnitude) orelse return Error.Protocol;
     const diff = huffdec.extend(@intCast(raw), magnitude);
 
     const comp = &d.comps[ci];
-    comp.dc_pred += diff;
-    out[0] = comp.dc_pred * @as(i32, d.quant[comp.quant_id][0]);
+    comp.dc_pred +|= diff;
+    const prod: i64 = @as(i64, comp.dc_pred) * @as(i64, d.quant[comp.quant_id][0]);
+    out[0] = @intCast(std.math.clamp(prod, std.math.minInt(i32), std.math.maxInt(i32)));
 
     return decodeAc(d, br, ci, out);
 }
@@ -90,6 +93,6 @@ pub fn decode(
 pub fn toSamples(coeffs: *Coefficients, out: *Samples) void {
     idct.inverse(coeffs);
     for (coeffs, out) |coefficient, *sample| {
-        sample.* = ycc.clamp(coefficient + spec.Block.level_offset);
+        sample.* = ycc.clamp(coefficient +| spec.Block.level_offset);
     }
 }

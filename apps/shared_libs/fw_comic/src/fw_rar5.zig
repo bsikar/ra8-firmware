@@ -165,12 +165,13 @@ fn internalX86IsOp(op: u8, e9: bool) bool {
 
 fn internalFilterX86(d: [*]u8, len: u32, filepos: u64, e9: bool) void {
     if (len < k_r5_x86_ilen) return;
-    const limit = len - k_r5_x86_ilen;
-    var i: u32 = 0;
+    const limit: u64 = @as(u64, len) - k_r5_x86_ilen;
+    var i: u64 = 0;
     while (i <= limit) {
-        if (internalX86IsOp(d[i], e9)) {
-            const off = i + 1;
-            const pos: u32 = @truncate(filepos + @as(u64, off));
+        const idx: usize = @intCast(i);
+        if (internalX86IsOp(d[idx], e9)) {
+            const off = idx + 1;
+            const pos: u32 = @truncate(filepos +% (i + 1));
             internalWrLe32(d + off, internalRdLe32(d + off) -% pos);
             i += k_r5_x86_ilen;
         } else {
@@ -181,14 +182,15 @@ fn internalFilterX86(d: [*]u8, len: u32, filepos: u64, e9: bool) void {
 
 fn internalFilterArm(d: [*]u8, len: u32, filepos: u64) void {
     if (len < 4) return;
-    const limit = len - 4;
-    var i: u32 = 0;
-    while (i <= limit) : (i += 4) {
+    const limit: u64 = @as(u64, len) - 4;
+    var i_u64: u64 = 0;
+    while (i_u64 <= limit) : (i_u64 += 4) {
+        const i: usize = @intCast(i_u64);
         if (d[i + 3] == k_r5_arm_bl) {
             var v: u32 = @as(u32, d[i]) |
                 (@as(u32, d[i + 1]) << k_r5_byte_bits) |
                 (@as(u32, d[i + 2]) << (k_r5_byte_bits * 2));
-            const p: u32 = @truncate((filepos + @as(u64, i)) >> 2);
+            const p: u32 = @truncate((filepos +% i_u64) >> 2);
             v = (v -% p) & k_r5_arm_off_mask;
             d[i] = @intCast(v & k_r5_byte_mask);
             d[i + 1] = @intCast((v >> k_r5_byte_bits) & k_r5_byte_mask);
@@ -315,7 +317,7 @@ fn internalDecodeStream(st: *t.Ra8Rar5State, out: [*]u8, unp: usize) t.ra8_err_t
     var out_pos: usize = 0;
     var last = false;
     var block_end: u64 = 0;
-    const cap_bits = (st.packlen *% k_r5_byte_bits) +% k_r5_max_pad_bits;
+    const cap_bits = (st.packlen *| k_r5_byte_bits) +| k_r5_max_pad_bits;
     var e = internalOpenBlock(st, &block_end, &last);
     if (e != t.k_ra8_ok) return e;
     while (out_pos < unp and st.consumed <= cap_bits) {
@@ -362,6 +364,7 @@ pub fn fw_rar5_decompress(
     if (r.version != t.k_ra8_rar_ver_5) return t.k_ra8_err_invalid_state;
     if (unp_size > @as(u64, out_cap)) return t.k_ra8_err_no_mem;
     if (pack_size == 0) return t.k_ra8_err_validation_failed;
+    if (pack_size > r.size or data_off > r.size - pack_size) return t.k_ra8_err_invalid_size;
 
     const raw: [*]u8 = @ptrCast(state);
     @memset(raw[0..@sizeOf(t.Ra8Rar5State)], 0);

@@ -89,7 +89,7 @@ pub const Ctx = struct {
             .huffcode = @splat(0),
             .huffsize = @splat(0),
             .mincode = @splat(0),
-            .maxcode = @splat(0),
+            .maxcode = @splat(-1),
             .valptr = @splat(0),
             .total = 0,
         };

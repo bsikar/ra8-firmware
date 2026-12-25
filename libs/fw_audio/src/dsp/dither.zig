@@ -121,6 +121,10 @@ pub const ChannelDither = struct {
     /// Quantize normalized `f64` sample in `[-1.0, +1.0)` to signed integer
     /// representation for `depth` (`i16`, signed 24-bit in `i32`, or `i32`).
     pub inline fn quantizeSample(self: *ChannelDither, sample: f64, depth: OutputDepth) i32 {
+        if (std.math.isNan(sample)) return 0;
+        if (!std.math.isFinite(sample)) {
+            return if (sample > 0.0) depth.maxInt() else depth.minInt();
+        }
         const scaled = sample * depth.scale();
         const min_f: f64 = @floatFromInt(depth.minInt());
         const max_f: f64 = @floatFromInt(depth.maxInt());
@@ -146,6 +150,7 @@ pub const ChannelDither = struct {
         };
 
         const rounded = @round(shaped_target + dither_lsb);
+        if (std.math.isNan(rounded)) return 0;
         const clamped = std.math.clamp(rounded, min_f, max_f);
 
         if (self.mode == .noise_shaped_f_weighted) {
@@ -338,4 +343,17 @@ test "F-weighted noise shaping lowers 0..5 kHz audible-band noise floor by >10 d
     const p_ns = bandPower(&q_ns);
     const improvement_db = 10.0 * @log10(p_tpdf / @max(p_ns, 1e-30));
     try std.testing.expect(improvement_db > 10.0);
+}
+
+test "adversarial: ChannelDither handles NaN and Inf without trapping or poisoning err_hist" {
+    var d = ChannelDither.init(.noise_shaped_f_weighted, 42);
+    var nan_v: f64 = std.math.nan(f64);
+    var pos_inf: f64 = std.math.inf(f64);
+    var neg_inf: f64 = -std.math.inf(f64);
+    _ = .{ &nan_v, &pos_inf, &neg_inf };
+    try std.testing.expectEqual(@as(i32, 0), d.quantizeSample(nan_v, .pcm16));
+    try std.testing.expectEqual(@as(i32, 32767), d.quantizeSample(pos_inf, .pcm16));
+    try std.testing.expectEqual(@as(i32, -32768), d.quantizeSample(neg_inf, .pcm16));
+    const normal = d.quantizeSample(0.25, .pcm16);
+    try std.testing.expect(normal > 7000 and normal < 9000);
 }

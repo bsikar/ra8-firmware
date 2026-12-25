@@ -87,14 +87,14 @@ pub fn RamStorage(comptime total_bytes: usize, comptime sector_sz: u32) type {
         fn readFn(ctx: *anyopaque, offset: u32, buf: []u8) StorageError!void {
             const self: *Self = @ptrCast(@alignCast(ctx));
             const start: usize = offset;
-            if (start + buf.len > total_bytes) return error.OutOfBounds;
+            if (start > total_bytes or buf.len > total_bytes - start) return error.OutOfBounds;
             @memcpy(buf, self.data[start .. start + buf.len]);
         }
 
         fn writeFn(ctx: *anyopaque, offset: u32, src: []const u8) StorageError!void {
             const self: *Self = @ptrCast(@alignCast(ctx));
             const start: usize = offset;
-            if (start + src.len > total_bytes) return error.OutOfBounds;
+            if (start > total_bytes or src.len > total_bytes - start) return error.OutOfBounds;
 
             const should_fail = if (self.fail_on_write) |f| self.write_count == f else false;
             self.write_count += 1;
@@ -216,10 +216,13 @@ pub fn Catalog(comptime max_tracks: usize) type {
 
         pub fn initInPlace(self: *Self, storage: FlashStorage) StorageError!void {
             if (storage.sector_count < 2 or storage.sector_size < 512) return error.InvalidGeometry;
+            const bank_sectors = storage.sector_count / 2;
+            const bank_bytes = std.math.mul(u32, bank_sectors, storage.sector_size) catch return error.InvalidGeometry;
+            _ = std.math.mul(u32, bank_bytes, 2) catch return error.InvalidGeometry;
             self.* = .{
                 .storage = storage,
-                .bank_sectors = storage.sector_count / 2,
-                .bank_bytes = (storage.sector_count / 2) * storage.sector_size,
+                .bank_sectors = bank_sectors,
+                .bank_bytes = bank_bytes,
             };
         }
 
@@ -336,7 +339,7 @@ pub fn Catalog(comptime max_tracks: usize) type {
             if (existing_slot == null) {
                 self.occupied[slot] = true;
                 self.live_count += 1;
-                if (tid >= self.next_track_id) self.next_track_id = tid + 1;
+                if (tid >= self.next_track_id) self.next_track_id = tid +| 1;
             }
             self.entries[slot] = entry;
             self.indices_dirty = true;
@@ -637,7 +640,7 @@ pub fn Catalog(comptime max_tracks: usize) type {
                 self.live_count += 1;
             }
             self.entries[slot] = entry.*;
-            if (entry.track_id >= self.next_track_id) self.next_track_id = entry.track_id + 1;
+            if (entry.track_id >= self.next_track_id) self.next_track_id = entry.track_id +| 1;
         }
 
         fn applyDeleteInMem(self: *Self, track_id: u32) void {

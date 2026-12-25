@@ -4,6 +4,7 @@
 //! Typed Zig facade for `fw_jpeg` over `libfw_jpeg.a` singletons (no
 //! `export fn`, no duplicate global buffers).
 
+const std = @import("std");
 const imgdec = @import("fw_imgdec");
 
 pub const Error = enum(u16) {
@@ -57,6 +58,7 @@ extern fn fw_jpeg_sw_encode(
 extern fn fw_jpeg_imgdec_bind(out: ?*imgdec.Handle) callconv(.c) u16;
 
 pub fn decode(jpeg: []const u8, out: []u8, out_w: *u16, out_h: *u16) u16 {
+    if (jpeg.len > std.math.maxInt(u32) or out.len > std.math.maxInt(u32)) return @backingInt(Error.invalid_size);
     return fw_jpeg_sw_decode(jpeg.ptr, @intCast(jpeg.len), out.ptr, @intCast(out.len), out_w, out_h);
 }
 
@@ -68,14 +70,17 @@ pub fn decodeStripes(
     on_rows: RowsFn,
     cb_ctx: ?*anyopaque,
 ) u16 {
+    if (window.len > std.math.maxInt(u32)) return @backingInt(Error.invalid_size);
     return fw_jpeg_sw_decode_stripes(pull, pull_ctx, window.ptr, @intCast(window.len), on_geom, on_rows, cb_ctx);
 }
 
 pub fn getDimensions(jpeg: []const u8, out_w: *u16, out_h: *u16) u16 {
+    if (jpeg.len > std.math.maxInt(u32)) return @backingInt(Error.invalid_size);
     return fw_jpeg_sw_get_dimensions(jpeg.ptr, @intCast(jpeg.len), out_w, out_h);
 }
 
 pub fn encode(rgb: []const u8, width: u16, height: u16, quality: u8, out: []u8, out_len: *u32) u16 {
+    if (out.len > std.math.maxInt(u32)) return @backingInt(Error.invalid_size);
     return fw_jpeg_sw_encode(rgb.ptr, width, height, quality, out.ptr, @intCast(out.len), out_len);
 }
 

@@ -327,7 +327,7 @@ pub export fn unarch_tar_next(
     }
     out.?.* = .{};
     const walker = t.?;
-    if (!walker.live) {
+    if (!walker.live or walker.read == null) {
         return k_ra8_err_invalid_state;
     }
     if (name_cap > 0 and name_buf == null) {
@@ -402,7 +402,7 @@ pub export fn unarch_tar_read(
     got.?.* = 0;
     const walker = t.?;
     const entry = ent.?;
-    if (!walker.live) {
+    if (!walker.live or walker.read == null) {
         return k_ra8_err_invalid_state;
     }
     if (entry.is_file == 0) {

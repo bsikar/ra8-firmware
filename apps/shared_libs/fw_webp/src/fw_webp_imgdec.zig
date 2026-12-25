@@ -98,6 +98,9 @@ fn probe(req: *const Req, out_w: *u32, out_h: *u32) u16 {
 /// That is the facade's contract, so this adapter applies the same bar instead
 /// of passing a smaller capacity and letting the facade refuse.
 fn dstOk(req: *const Req, rows: u32, packed_row: u32, out_span: *u32, out_used: *u32) u16 {
+    if (rows == 0 or packed_row == 0) {
+        return err_invalid_size;
+    }
     const stride: u32 = if (req.dst_stride != 0) req.dst_stride else packed_row;
     if (stride < packed_row) {
         return err_invalid_size;
@@ -157,9 +160,13 @@ fn internalCaps(ctx: ?*anyopaque, out: *Caps) callconv(.c) u16 {
 /// resets that arena on entry and drains it before returning on every path,
 /// so no handle is left holding the previous decode's store.
 fn internalDecode(ctx: ?*anyopaque, req: *const Req, out: *Image) callconv(.c) u16 {
-    const arena_ptr: ?*Scratch = @ptrCast(@alignCast(ctx));
-    if (arena_ptr == null) {
+    const raw_ctx = ctx orelse return err_invalid_state;
+    if (@intFromPtr(raw_ctx) % @alignOf(Scratch) != 0) {
         return err_invalid_state;
+    }
+    const arena_ptr: *Scratch = @ptrCast(@alignCast(raw_ctx));
+    if (req.want != pixel_rgba8888) {
+        return err_not_supported;
     }
 
     var src_w: u32 = 0;

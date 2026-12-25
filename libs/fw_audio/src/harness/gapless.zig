@@ -172,14 +172,16 @@ pub const BiquadEqGainHook = struct {
     pub fn initShelfEq(gain_linear: f64, alpha: f64) BiquadEqGainHook {
         // First-order smoothing embedded in biquad form: y[n] = (1-a)*x[n] + a*y[n-1],
         // guaranteeing DC gain = 1.0 and smooth continuous response across splices.
-        const clamped_a = @max(0.0, @min(0.95, alpha));
+        const safe_alpha = if (std.math.isFinite(alpha)) alpha else 0.0;
+        const safe_gain = if (std.math.isFinite(gain_linear)) gain_linear else 0.0;
+        const clamped_a = @max(0.0, @min(0.95, safe_alpha));
         return .{
             .b0 = 1.0 - clamped_a,
             .b1 = 0.0,
             .b2 = 0.0,
             .a1 = -clamped_a,
             .a2 = 0.0,
-            .gain = gain_linear,
+            .gain = safe_gain,
         };
     }
 
@@ -226,8 +228,16 @@ fn biquadProcess(
             const idx = f * ch_count + c;
             const x: f64 = @as(f64, @floatFromInt(interleaved[idx])) * self.gain;
             const y = self.b0 * x + self.z1[c];
-            self.z1[c] = self.b1 * x - self.a1 * y + self.z2[c];
-            self.z2[c] = self.b2 * x - self.a2 * y;
+            if (!std.math.isFinite(y)) {
+                self.z1[c] = 0.0;
+                self.z2[c] = 0.0;
+                interleaved[idx] = 0;
+                continue;
+            }
+            const next_z1 = self.b1 * x - self.a1 * y + self.z2[c];
+            const next_z2 = self.b2 * x - self.a2 * y;
+            self.z1[c] = if (std.math.isFinite(next_z1)) next_z1 else 0.0;
+            self.z2[c] = if (std.math.isFinite(next_z2)) next_z2 else 0.0;
 
             const rounded = @round(y);
             const lo: f64 = @floatFromInt(self.clamp_min);
@@ -513,7 +523,10 @@ pub const GaplessSequencer = struct {
             const active_end: u64 = delay + expected_active;
 
             while (true) {
-                const decoded = prod.decodeBlock(self.decode_buf[0 .. max_decode_block_frames * ch]);
+                const decoded = @min(
+                    prod.decodeBlock(self.decode_buf[0 .. max_decode_block_frames * ch]),
+                    @as(u32, max_decode_block_frames),
+                );
                 if (decoded == 0) break;
 
                 var f: u32 = 0;
@@ -710,4 +723,13 @@ test "continuity monitor catches dropped frames and phase discontinuities" {
     try std.testing.expectEqual(@as(u64, 50), report.dropped_frames);
     try std.testing.expect(!report.zero_drop_ok);
     try std.testing.expect(!report.all_splices_continuous);
+}
+
+test "adversarial: BiquadEqGainHook sanitizes NaN/Inf coefficients and input without trapping" {
+    var eq = BiquadEqGainHook.initShelfEq(std.math.nan(f64), std.math.inf(f64));
+    eq.gain = std.math.inf(f64);
+    const hook = eq.asHook();
+    var buf = [_]i32{ 1000, -1000, 2000, -2000 };
+    hook.process_fn(hook.ctx, &buf, 2, 2, 48_000);
+    for (buf) |s| try std.testing.expectEqual(@as(i32, 0), s);
 }

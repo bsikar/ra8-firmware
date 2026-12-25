@@ -6,6 +6,7 @@
 //! Shares the Q14 cosine and weight tables with the forward transform in
 //! `dct.zig`: same constants, opposite direction.
 
+const std = @import("std");
 const spec = @import("spec");
 const dct = @import("dct");
 
@@ -25,8 +26,8 @@ fn inverse1d(in: *const [spec.Block.dim]i32, out: *[spec.Block.dim]i32) void {
             const weighted = @as(i64, in[k]) * @as(i64, dct.weight_q14[k]);
             sum += (weighted * @as(i64, dct.cos_q14[k][n])) >> Scale.q14;
         }
-        const rounded = (sum + (@as(i64, 1) << Scale.bias_shift)) >> Scale.q14;
-        out[n] = @intCast(rounded);
+        const rounded = (sum +| (@as(i64, 1) << Scale.bias_shift)) >> Scale.q14;
+        out[n] = @intCast(std.math.clamp(rounded, std.math.minInt(i32), std.math.maxInt(i32)));
     }
 }
 

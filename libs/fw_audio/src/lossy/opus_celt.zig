@@ -100,6 +100,7 @@ pub const Error = error{
 
 /// RFC 6716 Laplace decoder (Section 4.3.2.1).
 pub fn laplaceDecode(dec: *rc.RangeDecoder, fs_in: u32, decay: u32) i32 {
+    if (fs_in >= 32768 or decay >= 16384) return 0;
     var fs = fs_in;
     const fm = dec.decodeBin(15);
     var fl: u32 = 0;
@@ -181,7 +182,7 @@ fn cwrsRow(n: usize, k: usize, u_out: []u32) void {
 /// pulse vector `y[0..n]` with sum(|y[j]|) == k.
 pub fn cwrsDecode(n: usize, k_in: usize, index_in: u32, y: []i32) void {
     @memset(y[0..n], 0);
-    if (n == 0 or k_in == 0) return;
+    if (n == 0 or k_in == 0 or k_in > 128) return;
     if (n == 1) {
         y[0] = if ((index_in & 1) != 0) -@as(i32, @intCast(k_in)) else @as(i32, @intCast(k_in));
         return;
@@ -227,8 +228,8 @@ pub fn cwrsDecode(n: usize, k_in: usize, index_in: u32, y: []i32) void {
 /// Matching CWRS encoder: maps `y[0..n]` with sum(|y|) == k to index in [0, V(n, k)).
 pub fn cwrsEncode(n: usize, y: []const i32) u32 {
     var k: usize = 0;
-    for (y[0..n]) |v| k += @abs(v);
-    if (n == 0 or k == 0) return 0;
+    for (y[0..n]) |v| k +|= @abs(v);
+    if (n == 0 or k == 0 or k > 128) return 0;
     if (n == 1) return if (y[0] < 0) 1 else 0;
 
     var u: [130]u32 = @splat(0);
@@ -438,7 +439,7 @@ pub const CeltDecoder = struct {
         const frame_size: usize = @as(usize, 120) << params.lm;
         if (pcm_out.len < frame_size * ch) return error.OutputBufferTooSmall;
 
-        const total_bits: i32 = @intCast(dec.buf.len * 8);
+        const total_bits: i32 = @intCast(@min(@as(u64, dec.buf.len) *| 8, std.math.maxInt(i32)));
         const silence = if (dec.tell() < total_bits) dec.decodeBitLogp(15) else 1;
 
         var pf_period: usize = 0;

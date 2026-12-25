@@ -169,24 +169,25 @@ pub fn planDecode(data: []const u8, budget: RamBudget) CoverArtError!DecodePlan 
     }
 
     const thumb_dims = fitAspect(info.width, info.height, budget.target_thumb_w, budget.target_thumb_h);
-    const thumb_bytes: u32 = @as(u32, thumb_dims.w) * @as(u32, thumb_dims.h) * budget.pixel_format.bytesPerPixel();
-    const decode_bpp: u32 = if (info.has_alpha) 4 else 3;
+    const thumb_bytes_u64: u64 = @as(u64, thumb_dims.w) * @as(u64, thumb_dims.h) * @as(u64, budget.pixel_format.bytesPerPixel());
+    if (thumb_bytes_u64 > budget.max_scratch_bytes) return error.ExceedsRamBudget;
+    const decode_bpp: u64 = if (info.has_alpha) 4 else 3;
 
     // Pick the smallest downscale shift (0..3) whose strip scratch + thumb fits the RAM budget.
     var shift: u3 = 0;
     while (true) {
-        const scaled_w: u32 = @max(1, (info.width + ((@as(u32, 1) << shift) - 1)) >> shift);
-        const strip_bytes: u32 = scaled_w * @as(u32, budget.strip_rows) * decode_bpp;
-        const total = strip_bytes + thumb_bytes;
-        if (total <= budget.max_scratch_bytes) {
+        const scaled_w: u64 = @max(@as(u64, 1), (@as(u64, info.width) + ((@as(u64, 1) << shift) - 1)) >> shift);
+        const strip_bytes_u64: u64 = scaled_w * @as(u64, budget.strip_rows) * decode_bpp;
+        const total_u64 = strip_bytes_u64 +| thumb_bytes_u64;
+        if (total_u64 <= budget.max_scratch_bytes) {
             return .{
                 .info = info,
                 .downscale_shift = shift,
                 .thumb_w = thumb_dims.w,
                 .thumb_h = thumb_dims.h,
-                .thumb_bytes = thumb_bytes,
-                .strip_scratch_bytes = strip_bytes,
-                .total_ram_bytes = total,
+                .thumb_bytes = @intCast(thumb_bytes_u64),
+                .strip_scratch_bytes = @intCast(strip_bytes_u64),
+                .total_ram_bytes = @intCast(total_u64),
             };
         }
         if (shift == 3) return error.ExceedsRamBudget;
@@ -677,4 +678,23 @@ test "Bounded-RAM planning, decoder dispatch, folder priority, and LRU thumb cac
     try testing.expect(cache2.lookup(k1, 50) != null);
     try testing.expect(cache2.lookup(k3, 50) != null);
     try testing.expect(cache2.lookup(k2, 50) == null);
+}
+
+test "adversarial: planDecode handles huge thumbnail dimensions without u32 overflow" {
+    var png: [29]u8 = @splat(0);
+    @memcpy(png[0..8], "\x89PNG\r\n\x1a\n");
+    std.mem.writeInt(u32, png[8..12], 13, .big);
+    @memcpy(png[12..16], "IHDR");
+    std.mem.writeInt(u32, png[16..20], 4000, .big);
+    std.mem.writeInt(u32, png[20..24], 4000, .big);
+    png[24] = 8;
+    png[25] = 6;
+    const res = planDecode(&png, .{
+        .target_thumb_w = 65535,
+        .target_thumb_h = 65535,
+        .pixel_format = .argb8888,
+        .strip_rows = 65535,
+        .max_scratch_bytes = 64 * 1024,
+    });
+    try testing.expectError(error.ExceedsRamBudget, res);
 }

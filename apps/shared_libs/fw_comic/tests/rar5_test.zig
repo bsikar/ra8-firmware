@@ -236,3 +236,24 @@ test "rar5: malformed / truncated rejects" {
     const pklen2 = rar5_fix.enc_finish(&body, &packed_match[0]);
     try std.testing.expectEqual(c.k_ra8_err_validation_failed, rar5_fix.decode_status(&packed_match[0], pklen2, 2));
 }
+
+test "adversarial: fw_rar5_decompress rejects pack_size exceeding archive size and priv_rar5_get guards n=0" {
+    var rar = std.mem.zeroes(c.Ra8Rar);
+    rar.version = c.k_ra8_rar_ver_5;
+    rar.size = 64;
+    var st = std.mem.zeroes(c.Ra8Rar5State);
+    var out: [64]u8 = @splat(0);
+    var got: usize = 0;
+
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_size,
+        c.fw_rar5_decompress(&rar, 8, std.math.maxInt(u64), &out, out.len, 16, &st, &got),
+    );
+    try std.testing.expectEqual(
+        c.k_ra8_err_invalid_size,
+        c.fw_rar5_decompress(&rar, 60, 16, &out, out.len, 16, &st, &got),
+    );
+    st.nbits = 64;
+    try std.testing.expectEqual(@as(u32, 0), c.priv_rar5_get(&st, 0));
+    try std.testing.expectEqual(@as(u32, 0), c.priv_rar5_get(&st, 33));
+}

@@ -476,9 +476,11 @@ pub const XingHeader = struct {
                 fa * 10 + (fb - fa) * frac
             else
                 (fa * 10) -| ((fa - fb) * frac);
-            return @intCast((total_bytes * interp_num) / 2560);
+            const pos = (@as(u128, total_bytes) * @as(u128, interp_num)) / 2560;
+            return @intCast(@min(pos, std.math.maxInt(usize)));
         }
-        return @intCast((total_bytes * permille) / 1000);
+        const pos = (@as(u128, total_bytes) * @as(u128, permille)) / 1000;
+        return @intCast(@min(pos, std.math.maxInt(usize)));
     }
 };
 
@@ -540,7 +542,7 @@ pub const VbriHeader = struct {
             for (0..self.entry_bytes) |b| {
                 val = (val << 8) | self.toc_data[base + b];
             }
-            byte_off += val * self.toc_scale;
+            byte_off +|= val *| @as(u64, self.toc_scale);
         }
         return @intCast(@min(byte_off, self.total_bytes));
     }
@@ -563,18 +565,19 @@ pub const SeekIndex = union(enum) {
                 const total_frames: u64 = x.frames orelse 0;
                 const total_samples = total_frames * samples_per_frame;
                 if (total_samples == 0) return audio_start_offset;
-                const permille: u32 = @intCast(@min((target_sample * 1000) / total_samples, 1000));
-                return audio_start_offset + x.seekOffsetPermille(permille, x.bytes orelse 0);
+                const permille_u128 = (@as(u128, target_sample) * 1000) / @as(u128, total_samples);
+                const permille: u32 = @intCast(@min(permille_u128, 1000));
+                return audio_start_offset +| x.seekOffsetPermille(permille, x.bytes orelse 0);
             },
             .vbri => |v| {
                 const target_frame: u32 = @intCast(@min(target_sample / @max(samples_per_frame, 1), v.total_frames));
-                return audio_start_offset + v.seekOffsetForFrame(target_frame);
+                return audio_start_offset +| v.seekOffsetForFrame(target_frame);
             },
             .cbr => |c| {
                 if (c.samples_per_frame == 0 or c.frame_bytes == 0) return audio_start_offset;
                 const frame_idx = target_sample / c.samples_per_frame;
-                const rel = @min(frame_idx * c.frame_bytes, c.total_audio_bytes);
-                return audio_start_offset + @as(usize, @intCast(rel));
+                const rel = @min(frame_idx *| @as(u64, c.frame_bytes), @as(u64, c.total_audio_bytes));
+                return audio_start_offset +| @as(usize, @intCast(rel));
             },
         }
     }
@@ -709,4 +712,26 @@ test "Xing/LAME and VBRI VBR headers parse gapless delay/padding and seek TOC" {
 
     const vbri = try VbriHeader.parseFromFrame(&vframe);
     try std.testing.expectEqual(@as(usize, 50_000), vbri.seekOffsetForFrame(100));
+}
+
+test "adversarial: SeekIndex handles max u64 target_sample without overflow" {
+    const idx_xing = SeekIndex{ .xing = .{
+        .is_info_cbr = false,
+        .flags = 3,
+        .frames = 1000,
+        .bytes = 100_000,
+        .toc = null,
+        .quality = null,
+    } };
+    const off_x = idx_xing.seekToSample(128, std.math.maxInt(u64), 1152);
+    try std.testing.expect(off_x >= 128);
+
+    const idx_cbr = SeekIndex{ .cbr = .{
+        .frame_bytes = 417,
+        .samples_per_frame = 1152,
+        .sample_rate_hz = 44100,
+        .total_audio_bytes = 50_000,
+    } };
+    const off_c = idx_cbr.seekToSample(128, std.math.maxInt(u64), 1152);
+    try std.testing.expectEqual(@as(usize, 50_128), off_c);
 }

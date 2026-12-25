@@ -347,9 +347,9 @@ fn powerToLufs(power: f64) f64 {
 
 fn lufsToBin(lufs: f64) usize {
     const scaled = (lufs - hist_min_lufs) / hist_step_lu;
-    if (scaled <= 0.0) return 0;
+    if (math.isNan(scaled) or scaled <= 0.0) return 0;
     const max_idx: f64 = @floatFromInt(hist_bins - 1);
-    if (scaled >= max_idx) return hist_bins - 1;
+    if (!math.isFinite(scaled) or scaled >= max_idx) return hist_bins - 1;
     return @intFromFloat(scaled);
 }
 
@@ -411,9 +411,18 @@ pub const ReplayGainPreamp = struct {
 
     pub fn init(sample_rate_hz: f64, cfg: PreampConfig) Error!ReplayGainPreamp {
         if (!(sample_rate_hz > 0.0) or !math.isFinite(sample_rate_hz)) return error.InvalidSampleRate;
-        if (!(cfg.ceiling_linear > 0.0) or !(cfg.ceiling_linear <= 1.0)) return error.InvalidParameter;
+        if (!(cfg.ceiling_linear > 0.0) or !(cfg.ceiling_linear <= 1.0) or !math.isFinite(cfg.ceiling_linear)) {
+            return error.InvalidParameter;
+        }
+        if (!math.isFinite(cfg.replaygain_db) or !math.isFinite(cfg.preamp_db) or
+            !math.isFinite(cfg.known_peak) or cfg.known_peak < 0.0 or
+            !math.isFinite(cfg.limiter_release_ms) or cfg.limiter_release_ms < 0.0)
+        {
+            return error.InvalidParameter;
+        }
 
-        var gain = math.pow(f64, 10.0, (cfg.replaygain_db + cfg.preamp_db) / 20.0);
+        const total_db = math.clamp(cfg.replaygain_db + cfg.preamp_db, -120.0, 120.0);
+        var gain = math.pow(f64, 10.0, total_db / 20.0);
         if (cfg.prevent_clipping and cfg.known_peak > 0.0) {
             const max_safe_gain = cfg.ceiling_linear / cfg.known_peak;
             if (gain > max_safe_gain) gain = max_safe_gain;
@@ -436,6 +445,9 @@ pub const ReplayGainPreamp = struct {
     pub inline fn processFrame(self: *ReplayGainPreamp, frame: [2]f64) [2]f64 {
         const xl = frame[0] * self.effective_gain;
         const xr = frame[1] * self.effective_gain;
+        if (!math.isFinite(xl) or !math.isFinite(xr)) {
+            return .{ 0.0, 0.0 };
+        }
         const peak = @max(@abs(xl), @abs(xr));
 
         const target_gain: f64 = if (peak > self.ceiling) self.ceiling / peak else 1.0;
@@ -531,4 +543,14 @@ test "AlbumLoudnessAggregator and ReplayGainPreamp enforce hard peak ceiling" {
     }
     try std.testing.expect(peak_out <= 0.89125 + 1e-12);
     try std.testing.expect(preamp.limiter_engaged_frames > 0);
+}
+
+test "adversarial: lufsToBin and ReplayGainPreamp handle NaN and Inf safely" {
+    try std.testing.expectEqual(@as(usize, 0), lufsToBin(math.nan(f64)));
+    try std.testing.expectEqual(hist_bins - 1, lufsToBin(math.inf(f64)));
+    try std.testing.expectError(error.InvalidParameter, ReplayGainPreamp.init(48000.0, .{ .replaygain_db = math.nan(f64) }));
+    var p = try ReplayGainPreamp.init(48000.0, .{});
+    const out = p.processFrame(.{ math.inf(f64), math.nan(f64) });
+    try std.testing.expectEqual(@as(f64, 0.0), out[0]);
+    try std.testing.expectEqual(@as(f64, 0.0), out[1]);
 }

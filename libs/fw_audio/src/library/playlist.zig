@@ -332,10 +332,11 @@ pub fn PlayQueue(comptime max_items: usize) type {
         /// Returns the next item that will play (used for gapless pre-roll).
         pub fn peekNext(self: *const Self) ?QueueItem {
             if (self.count == 0) return null;
+            const next_idx: usize = (@as(usize, self.cursor) + 1) % @as(usize, self.count);
             return switch (self.repeat_mode) {
                 .one => self.items[self.order[self.cursor]],
-                .all => self.items[self.order[(self.cursor + 1) % self.count]],
-                .off => if (self.cursor + 1 < self.count) self.items[self.order[self.cursor + 1]] else null,
+                .all => self.items[self.order[next_idx]],
+                .off => if (@as(usize, self.cursor) + 1 < @as(usize, self.count)) self.items[self.order[@as(usize, self.cursor) + 1]] else null,
             };
         }
 
@@ -346,11 +347,11 @@ pub fn PlayQueue(comptime max_items: usize) type {
             switch (self.repeat_mode) {
                 .one => return self.items[self.order[self.cursor]],
                 .all => {
-                    self.cursor = (self.cursor + 1) % self.count;
+                    self.cursor = @intCast((@as(u32, self.cursor) + 1) % @as(u32, self.count));
                     return self.items[self.order[self.cursor]];
                 },
                 .off => {
-                    if (self.cursor + 1 >= self.count) return null;
+                    if (@as(usize, self.cursor) + 1 >= @as(usize, self.count)) return null;
                     self.cursor += 1;
                     return self.items[self.order[self.cursor]];
                 },
@@ -499,7 +500,10 @@ pub fn PlayQueue(comptime max_items: usize) type {
             }
             for (0..count) |i| {
                 const ord = std.mem.readInt(u16, data[pos .. pos + 2][0..2], .little);
-                if (ord >= count) return error.CorruptedState;
+                if (ord >= count) {
+                    self.reset();
+                    return error.CorruptedState;
+                }
                 self.order[i] = ord;
                 pos += 2;
             }

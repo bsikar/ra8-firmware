@@ -73,10 +73,13 @@ fn parseDhtOne(d: *Ctx, end: usize) Error!void {
     const table = if (class == 0) &d.dc_tables[table_id] else &d.ac_tables[table_id];
 
     var total: u16 = 0;
+    var kraft: u32 = 0;
     for (0..spec.Huff.lengths) |i| {
         table.bits[i] = d.src[d.cursor];
         d.cursor += 1;
         total += table.bits[i];
+        kraft = (kraft << 1) + @as(u32, table.bits[i]);
+        if (kraft > (@as(u32, 1) << @intCast(i + 1))) return Error.Protocol;
     }
     if (total > spec.Huff.max_symbols) return Error.Protocol;
     if (d.cursor + total > end) return Error.Protocol;
@@ -99,7 +102,7 @@ pub fn parseDht(d: *Ctx) Error!void {
 
 /// Read the per-component entries of a frame header and record the largest
 /// sampling factors, which set the MCU geometry.
-fn parseSof0Components(d: *Ctx, cursor: *usize) void {
+fn parseSof0Components(d: *Ctx, cursor: *usize) Error!void {
     d.hmax = 0;
     d.vmax = 0;
 
@@ -112,22 +115,29 @@ fn parseSof0Components(d: *Ctx, cursor: *usize) void {
         cursor.* += 1;
         comp.h = hv >> Nibble.shift;
         comp.v = hv & Nibble.mask;
+        if (comp.h == 0 or comp.v == 0) return Error.Protocol;
 
         comp.quant_id = d.src[cursor.*];
         cursor.* += 1;
+        if (comp.quant_id >= Limit.quant_tables) return Error.Unsupported;
 
         if (comp.h > d.hmax) d.hmax = comp.h;
         if (comp.v > d.vmax) d.vmax = comp.v;
     }
 }
 
-/// Accept only the two chroma layouts the scan loop can upsample: 4:4:4, and
-/// 4:2:0 with both chroma planes at 1x1.
+/// Accept only sampling layouts that fit the static MCU tile buffers:
+/// grayscale up to 2x2, or Y'CbCr in 4:4:4 or 4:2:0 with 1x1 chroma.
 fn checkChromaLayout(d: *const Ctx) Error!void {
-    if (d.ncomp != 3) return;
+    if (d.ncomp == 1) {
+        if (d.hmax > 2 or d.vmax > 2) return Error.Unsupported;
+        return;
+    }
 
-    const is_444 = d.hmax == 1 and d.vmax == 1;
-    const is_420 = d.hmax == 2 and d.vmax == 2 and
+    const is_444 = d.comps[0].h == 1 and d.comps[0].v == 1 and
+        d.comps[1].h == 1 and d.comps[1].v == 1 and
+        d.comps[2].h == 1 and d.comps[2].v == 1;
+    const is_420 = d.comps[0].h == 2 and d.comps[0].v == 2 and
         d.comps[1].h == 1 and d.comps[1].v == 1 and
         d.comps[2].h == 1 and d.comps[2].v == 1;
 
@@ -147,6 +157,7 @@ pub fn parseSof0(d: *Ctx) Error!void {
     cursor += 2;
     d.width = (@as(u16, d.src[cursor]) << 8) | d.src[cursor + 1];
     cursor += 2;
+    if (d.width == 0 or d.height == 0) return Error.Protocol;
 
     d.ncomp = d.src[cursor];
     cursor += 1;
@@ -155,7 +166,7 @@ pub fn parseSof0(d: *Ctx) Error!void {
     const needed = (@as(u32, d.ncomp) * Field.sof0_per_comp) + @as(u32, @intCast(cursor - d.cursor));
     if (needed > len) return Error.Protocol;
 
-    parseSof0Components(d, &cursor);
+    try parseSof0Components(d, &cursor);
     d.cursor += len;
     try checkChromaLayout(d);
 }
@@ -169,6 +180,8 @@ pub fn parseSos(d: *Ctx) Error!void {
     cursor += 1;
     // A scan covering fewer components than the frame is progressive-shaped.
     if (ns != d.ncomp) return Error.Unsupported;
+    const needed: u16 = Field.length_bytes + 1 + (@as(u16, ns) * 2) + 3;
+    if (len < needed) return Error.Protocol;
 
     for (0..ns) |i| {
         const selector = d.src[cursor];

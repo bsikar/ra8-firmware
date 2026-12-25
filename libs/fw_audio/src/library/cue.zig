@@ -333,7 +333,10 @@ pub const CueSheet = struct {
             const span = self.resolveTrackSpan(i, sample_rate_hz, file_total_samples) catch continue;
             if (sample_pos >= span.pregap_start_sample and sample_pos < span.end_sample) {
                 const in_pregap = sample_pos < span.index01_start_sample;
-                const rel: i64 = @as(i64, @intCast(sample_pos)) - @as(i64, @intCast(span.index01_start_sample));
+                const rel: i64 = if (sample_pos >= span.index01_start_sample)
+                    @intCast(@min(sample_pos - span.index01_start_sample, std.math.maxInt(i64)))
+                else
+                    -@as(i64, @intCast(@min(span.index01_start_sample - sample_pos, std.math.maxInt(i64))));
                 return .{
                     .track_index = @intCast(i),
                     .track_number = span.track_number,
@@ -367,7 +370,7 @@ pub const CueSheet = struct {
         out.track_total = self.track_count;
         out.sample_rate_hz = sample_rate_hz;
         if (sample_rate_hz > 0) {
-            const ms = (span.audio_samples * 1000) / sample_rate_hz;
+            const ms = (@as(u128, span.audio_samples) * 1000) / @as(u128, sample_rate_hz);
             out.duration_ms = @intCast(@min(ms, std.math.maxInt(u32)));
         }
         out.replaygain_album_gain_millidb = self.replaygain_album_gain_millidb;

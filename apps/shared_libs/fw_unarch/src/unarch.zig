@@ -3,6 +3,7 @@
 //!
 //! Typed Zig package root for `apps/shared_libs/fw_unarch`.
 
+const std = @import("std");
 const fw_core = @import("fw_core");
 
 pub const err = fw_core.err;
@@ -82,7 +83,8 @@ pub fn tarOpen(t: *Tar, read: ReadFn, ctx: ?*anyopaque, size: u64, limits: ?*con
     return c_abi.unarch_tar_open(t, read, ctx, size, limits);
 }
 pub fn tarNext(t: *Tar, cursor: u64, name_buf: []u8, out_entry: *TarEntry) u16 {
-    return c_abi.unarch_tar_next(t, cursor, name_buf.ptr, @intCast(name_buf.len), out_entry);
+    const cap: u16 = @intCast(@min(name_buf.len, std.math.maxInt(u16)));
+    return c_abi.unarch_tar_next(t, cursor, name_buf.ptr, cap, out_entry);
 }
 pub fn tarRead(t: *Tar, entry: *const TarEntry, out: []u8, out_len: *usize) u16 {
     return c_abi.unarch_tar_read(t, entry, out.ptr, out.len, out_len);

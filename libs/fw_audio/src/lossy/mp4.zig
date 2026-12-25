@@ -79,7 +79,7 @@ pub const BoxIterator = struct {
     }
 
     pub fn next(self: *BoxIterator) ?Box {
-        if (self.pos + 8 > self.limit) return null;
+        if (self.pos > self.limit or self.limit - self.pos < 8) return null;
         const box = parseBox(self.data, self.pos, self.limit) catch return null;
         if (box.end <= self.pos) return null;
         self.pos = box.end;
@@ -212,7 +212,9 @@ pub const SampleTable = struct {
     pub fn getSampleSize(self: SampleTable, sample_idx: u32) Error!u32 {
         if (sample_idx >= self.sample_count) return error.SampleOutOfRange;
         if (self.uniform_sample_size != 0) return self.uniform_sample_size;
-        const off: usize = 12 + @as(usize, sample_idx) * 4;
+        const off_u64: u64 = 12 + @as(u64, sample_idx) * 4;
+        if (off_u64 > self.stsz_payload.len) return error.InvalidSampleTable;
+        const off: usize = @intCast(off_u64);
         return bs.readU32Be(self.stsz_payload, off) catch return error.InvalidSampleTable;
     }
 
@@ -220,12 +222,16 @@ pub const SampleTable = struct {
         if (self.co64_payload.len >= 8) {
             const count = bs.readU32Be(self.co64_payload, 4) catch return error.InvalidSampleTable;
             if (chunk_idx_0 >= count) return error.SampleOutOfRange;
-            return bs.readU64Be(self.co64_payload, 8 + @as(usize, chunk_idx_0) * 8) catch return error.InvalidSampleTable;
+            const off_u64: u64 = 8 + @as(u64, chunk_idx_0) * 8;
+            if (off_u64 > self.co64_payload.len) return error.InvalidSampleTable;
+            return bs.readU64Be(self.co64_payload, @intCast(off_u64)) catch return error.InvalidSampleTable;
         }
         if (self.stco_payload.len >= 8) {
             const count = bs.readU32Be(self.stco_payload, 4) catch return error.InvalidSampleTable;
             if (chunk_idx_0 >= count) return error.SampleOutOfRange;
-            return bs.readU32Be(self.stco_payload, 8 + @as(usize, chunk_idx_0) * 4) catch return error.InvalidSampleTable;
+            const off_u64: u64 = 8 + @as(u64, chunk_idx_0) * 4;
+            if (off_u64 > self.stco_payload.len) return error.InvalidSampleTable;
+            return bs.readU32Be(self.stco_payload, @intCast(off_u64)) catch return error.InvalidSampleTable;
         }
         return error.InvalidSampleTable;
     }
@@ -246,7 +252,9 @@ pub const SampleTable = struct {
 
         var e: u32 = 0;
         while (e < stsc_entries) : (e += 1) {
-            const base = 8 + @as(usize, e) * 12;
+            const base_u64: u64 = 8 + @as(u64, e) * 12;
+            if (base_u64 > self.stsc_payload.len) return error.InvalidSampleTable;
+            const base: usize = @intCast(base_u64);
             const first_chunk_1 = bs.readU32Be(self.stsc_payload, base) catch return error.InvalidSampleTable;
             const spc = bs.readU32Be(self.stsc_payload, base + 4) catch return error.InvalidSampleTable;
             if (first_chunk_1 == 0 or spc == 0) return error.InvalidSampleTable;
@@ -263,8 +271,13 @@ pub const SampleTable = struct {
             if (sample_idx < cur_sample +| samples_in_run) {
                 const rel = @as(u64, sample_idx) - cur_sample;
                 const chunk_off = rel / spc;
-                chunk_idx_0 = @intCast((first_chunk_1 - 1) + chunk_off);
-                first_sample_in_chunk = @intCast(cur_sample + chunk_off * spc);
+                const chunk_idx_u64 = @as(u64, first_chunk_1 - 1) + chunk_off;
+                const first_in_chunk_u64 = cur_sample + chunk_off * spc;
+                if (chunk_idx_u64 > std.math.maxInt(u32) or first_in_chunk_u64 > std.math.maxInt(u32)) {
+                    return error.InvalidSampleTable;
+                }
+                chunk_idx_0 = @intCast(chunk_idx_u64);
+                first_sample_in_chunk = @intCast(first_in_chunk_u64);
                 found_chunk = true;
                 break;
             }
@@ -275,11 +288,13 @@ pub const SampleTable = struct {
         // 2. Sum preceding sample sizes in this chunk to get exact byte offset.
         var file_offset = try self.getChunkOffset(chunk_idx_0);
         if (self.uniform_sample_size != 0) {
-            file_offset += @as(u64, sample_idx - first_sample_in_chunk) * self.uniform_sample_size;
+            const delta = @as(u64, sample_idx - first_sample_in_chunk) * @as(u64, self.uniform_sample_size);
+            file_offset = std.math.add(u64, file_offset, delta) catch return error.InvalidSampleTable;
         } else {
             var s: u32 = first_sample_in_chunk;
             while (s < sample_idx) : (s += 1) {
-                file_offset += try self.getSampleSize(s);
+                const sz = try self.getSampleSize(s);
+                file_offset = std.math.add(u64, file_offset, sz) catch return error.InvalidSampleTable;
             }
         }
         const size = try self.getSampleSize(sample_idx);
@@ -292,15 +307,17 @@ pub const SampleTable = struct {
             var rem: u64 = sample_idx;
             var ti: u32 = 0;
             while (ti < stts_count) : (ti += 1) {
-                const base = 8 + @as(usize, ti) * 8;
+                const base_u64: u64 = 8 + @as(u64, ti) * 8;
+                if (base_u64 > self.stts_payload.len) break;
+                const base: usize = @intCast(base_u64);
                 const sc = bs.readU32Be(self.stts_payload, base) catch break;
                 const sd = bs.readU32Be(self.stts_payload, base + 4) catch break;
                 if (rem < sc) {
-                    dts += rem * sd;
+                    dts +|= rem *| @as(u64, sd);
                     dur = sd;
                     break;
                 }
-                dts += @as(u64, sc) * sd;
+                dts +|= @as(u64, sc) *| @as(u64, sd);
                 rem -= sc;
             }
         }
@@ -323,7 +340,9 @@ pub const SampleTable = struct {
         var acc_time: u64 = 0;
         var ti: u32 = 0;
         while (ti < stts_count) : (ti += 1) {
-            const base = 8 + @as(usize, ti) * 8;
+            const base_u64: u64 = 8 + @as(u64, ti) * 8;
+            if (base_u64 > self.stts_payload.len) return error.InvalidSampleTable;
+            const base: usize = @intCast(base_u64);
             const sc = bs.readU32Be(self.stts_payload, base) catch return error.InvalidSampleTable;
             const sd = bs.readU32Be(self.stts_payload, base + 4) catch return error.InvalidSampleTable;
             if (sd == 0) {
@@ -333,8 +352,8 @@ pub const SampleTable = struct {
             const run_dur: u64 = @as(u64, sc) *| sd;
             if (target_ticks < acc_time +| run_dur) {
                 const delta = target_ticks - acc_time;
-                const step: u32 = @intCast(delta / sd);
-                const chosen = @min(sample_idx + step, self.sample_count - 1);
+                const step: u32 = @intCast(@min(delta / sd, std.math.maxInt(u32)));
+                const chosen = @min(sample_idx +| step, self.sample_count - 1);
                 const info = try self.getSample(chosen);
                 const sub = if (target_ticks >= info.dts) target_ticks - info.dts else 0;
                 return .{ .sample = info, .sub_sample_offset = sub };
@@ -350,13 +369,15 @@ pub const SampleTable = struct {
     pub fn seekToMs(self: SampleTable, target_ms: u64) Error!SeekResult {
         const ts: u64 = if (self.timescale != 0) self.timescale else self.sample_rate_hz;
         if (ts == 0) return error.InvalidSampleTable;
-        const ticks = (target_ms * ts) / 1000;
+        const ticks_u128 = (@as(u128, target_ms) * @as(u128, ts)) / 1000;
+        const ticks: u64 = @intCast(@min(ticks_u128, std.math.maxInt(u64)));
         return self.seekToTime(ticks);
     }
 
     pub fn durationMs(self: SampleTable) u64 {
         if (self.timescale == 0) return 0;
-        return (self.duration * 1000) / self.timescale;
+        const ms_u128 = (@as(u128, self.duration) * 1000) / @as(u128, self.timescale);
+        return @intCast(@min(ms_u128, std.math.maxInt(u64)));
     }
 };
 
@@ -668,7 +689,7 @@ fn parseQuickTimeChapters(data: []const u8, ct: SampleTable, out: []Chapter) usi
         const str_len: usize = bs.readU16Be(sample, 0) catch continue;
         if (str_len > sample.len - 2) continue;
         out[written] = .{
-            .start_ms = (info.dts * 1000) / ts,
+            .start_ms = @intCast(@min((@as(u128, info.dts) * 1000) / @as(u128, ts), std.math.maxInt(u64))),
             .title = sample[2 .. 2 + str_len],
         };
         written += 1;
@@ -829,4 +850,22 @@ test "MP4/M4B demuxer parses sample table, esds, sample-accurate seek, and Nero 
     try std.testing.expectEqualStrings("Intro", chapters[0].title);
     try std.testing.expectEqual(@as(u64, 30_000), chapters[1].start_ms);
     try std.testing.expectEqualStrings("Chapter 2", chapters[1].title);
+}
+
+test "adversarial: SampleTable rejects overflowing stsc/co64/seekToMs cleanly" {
+    const stsc = [_]u8{
+        0, 0, 0, 0, 0, 0, 0, 1, // 1 entry
+        0xFF, 0xFF, 0xFF, 0xFE, // first_chunk_1 near u32 max
+        0, 0, 0, 1, // spc = 1
+        0, 0, 0, 1,
+    };
+    const stbl = SampleTable{
+        .timescale = 48000,
+        .duration = std.math.maxInt(u64),
+        .sample_count = 10,
+        .uniform_sample_size = 4,
+        .stsc_payload = &stsc,
+    };
+    try std.testing.expectError(error.InvalidSampleTable, stbl.getSample(5));
+    try std.testing.expect(stbl.durationMs() > 0);
 }

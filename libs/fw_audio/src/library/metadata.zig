@@ -504,20 +504,22 @@ fn parseFlacPicture(payload: []const u8, abs_offset: usize, out: *TrackMeta) voi
     pos += 4;
     const mime_len = std.mem.readInt(u32, payload[pos .. pos + 4][0..4], .big);
     pos += 4;
-    if (pos + mime_len + 4 > payload.len) return;
+    if (payload.len - pos < 4 or mime_len > payload.len - pos - 4) return;
     const mime = payload[pos .. pos + mime_len];
     pos += mime_len;
     const desc_len = std.mem.readInt(u32, payload[pos .. pos + 4][0..4], .big);
     pos += 4;
-    if (pos + desc_len + 20 > payload.len) return;
+    if (payload.len - pos < 20 or desc_len > payload.len - pos - 20) return;
     pos += desc_len + 16;
     const data_len = std.mem.readInt(u32, payload[pos .. pos + 4][0..4], .big);
     pos += 4;
-    if (pos + data_len > payload.len or data_len == 0) return;
+    if (data_len == 0 or data_len > payload.len - pos) return;
+    const art_off = abs_offset + pos;
+    if (art_off > std.math.maxInt(u32)) return;
 
     recordCoverArt(
         out,
-        @intCast(abs_offset + pos),
+        @intCast(art_off),
         data_len,
         @intCast(@min(pic_type, 255)),
         mime,
@@ -547,7 +549,7 @@ fn parseMp4Container(data: []const u8, start: usize, end: usize, depth: u8, out:
         } else if (size32 == 0) {
             box_size = end - pos;
         }
-        if (box_size < hdr_len or pos + box_size > end) break;
+        if (box_size < hdr_len or box_size > end - pos) break;
 
         const body_start = pos + hdr_len;
         const body_end = pos + box_size;
@@ -581,7 +583,7 @@ fn parseMp4Mvhd(body: []const u8, out: *TrackMeta) void {
         const timescale = std.mem.readInt(u32, body[20..24], .big);
         const duration = std.mem.readInt(u64, body[24..32], .big);
         if (timescale > 0) {
-            const ms = (duration * 1000) / timescale;
+            const ms = (@as(u128, duration) * 1000) / @as(u128, timescale);
             out.duration_ms = @intCast(@min(ms, std.math.maxInt(u32)));
         }
     }
@@ -592,7 +594,7 @@ fn parseMp4Ilst(data: []const u8, start: usize, end: usize, out: *TrackMeta) voi
     while (pos + 8 <= end) {
         const box_size: usize = std.mem.readInt(u32, data[pos .. pos + 4][0..4], .big);
         const atom_type = data[pos + 4 .. pos + 8];
-        if (box_size < 8 or pos + box_size > end) break;
+        if (box_size < 8 or box_size > end - pos) break;
         const item_start = pos + 8;
         const item_end = pos + box_size;
 
@@ -616,7 +618,7 @@ fn findMp4DataAtom(data: []const u8, start: usize, end: usize) ?Mp4DataAtom {
     while (pos + 8 <= end) {
         const sz: usize = std.mem.readInt(u32, data[pos .. pos + 4][0..4], .big);
         const kind = data[pos + 4 .. pos + 8];
-        if (sz < 8 or pos + sz > end) break;
+        if (sz < 8 or sz > end - pos) break;
         if (std.mem.eql(u8, kind, "data") and sz >= 16) {
             const type_ind = std.mem.readInt(u32, data[pos + 8 .. pos + 12][0..4], .big);
             return .{
@@ -674,7 +676,9 @@ fn parseMp4IlstItem(data: []const u8, atom_type: []const u8, start: usize, end: 
                 14 => "image/png",
                 else => "application/octet-stream",
             };
-            recordCoverArt(out, @intCast(atom.abs_offset), @intCast(atom.payload.len), 3, mime);
+            if (atom.abs_offset <= std.math.maxInt(u32) and atom.payload.len <= std.math.maxInt(u32)) {
+                recordCoverArt(out, @intCast(atom.abs_offset), @intCast(atom.payload.len), 3, mime);
+            }
         }
     }
 }
@@ -686,7 +690,7 @@ fn parseMp4Freeform(data: []const u8, start: usize, end: usize, out: *TrackMeta)
     while (pos + 8 <= end) {
         const sz: usize = std.mem.readInt(u32, data[pos .. pos + 4][0..4], .big);
         const kind = data[pos + 4 .. pos + 8];
-        if (sz < 8 or pos + sz > end) break;
+        if (sz < 8 or sz > end - pos) break;
         if (std.mem.eql(u8, kind, "name") and sz >= 12) {
             name = data[pos + 12 .. pos + sz];
         } else if (std.mem.eql(u8, kind, "data") and sz >= 16) {
@@ -966,4 +970,20 @@ test "ID3v1.1 and UTF-8 safe truncation" {
     var s: FixedStr(4) = .{};
     s.set("ab\xE2\x99\xAA");
     try testing.expectEqualStrings("ab", s.slice());
+}
+
+test "adversarial: MP4 mvhd v1 max u64 duration and FLAC huge PICTURE lengths do not overflow" {
+    var mvhd: [32]u8 = @splat(0);
+    mvhd[0] = 1;
+    std.mem.writeInt(u32, mvhd[20..24], 1000, .big);
+    std.mem.writeInt(u64, mvhd[24..32], std.math.maxInt(u64), .big);
+    var meta: TrackMeta = .{};
+    parseMp4Mvhd(&mvhd, &meta);
+    try testing.expectEqual(std.math.maxInt(u32), meta.duration_ms);
+
+    var pic: [36]u8 = @splat(0);
+    std.mem.writeInt(u32, pic[0..4], 3, .big);
+    std.mem.writeInt(u32, pic[4..8], std.math.maxInt(u32), .big);
+    parseFlacPicture(&pic, 0, &meta);
+    try testing.expect(!meta.cover_art.present);
 }

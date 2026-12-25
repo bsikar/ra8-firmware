@@ -51,7 +51,8 @@ fn internalFetchByte(st: *t.Ra8Rar5State) u8 {
             @intCast(remain)
         else
             t.k_ra8_rar5_refill_bytes;
-        const r = rfn(rar.ctx, st.base + st.fetched, &st.refill, want);
+        const raw_r = rfn(rar.ctx, st.base + st.fetched, &st.refill, want);
+        const r = @min(raw_r, want);
         if (r == 0) {
             st.overrun = true;
             return 0;
@@ -92,6 +93,7 @@ fn internalDrop(st: *t.Ra8Rar5State, n: u32) void {
 
 pub fn priv_rar5_get(st: ?*t.Ra8Rar5State, n: u32) callconv(.c) u32 {
     const s = st orelse return 0;
+    if (n == 0 or n > 32) return 0;
     const v = internalPeek(s, n);
     internalDrop(s, n);
     return v;

@@ -45,10 +45,11 @@ const entry_min: u32 = 1;
 
 /// Map a 1..100 quality onto the IJG percentage scale.
 pub fn qualityScale(quality: u8) u16 {
-    if (quality < pivot) {
-        return @intCast(reciprocal_numerator / @as(u32, quality));
+    const q = std.math.clamp(quality, 1, 100);
+    if (q < pivot) {
+        return @intCast(reciprocal_numerator / @as(u32, q));
     }
-    return linear_intercept - (2 * @as(u16, quality));
+    return linear_intercept - (2 * @as(u16, q));
 }
 
 /// Scale a base table by `scale/100`, clamped into the legal 1..255 range.

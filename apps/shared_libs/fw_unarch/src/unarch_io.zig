@@ -27,27 +27,26 @@ pub export fn unarch_mem_read(
     buf: ?*anyopaque,
     len: usize,
 ) callconv(.c) usize {
-    const m: ?*const unarch_mem_t = @ptrCast(@alignCast(ctx));
-    if (m == null) {
+    const raw_ctx = ctx orelse return 0;
+    if (@intFromPtr(raw_ctx) % @alignOf(unarch_mem_t) != 0) {
         return 0;
     }
-    if (m.?.base == null) {
-        return 0;
-    }
+    const m: *const unarch_mem_t = @ptrCast(@alignCast(raw_ctx));
+    const base = m.base orelse return 0;
     if (buf == null) {
         return 0;
     }
-    if (offset >= m.?.len) {
+    if (offset >= m.len) {
         return 0;
     }
-    const avail: u64 = @as(u64, m.?.len) - offset;
+    const avail: u64 = @as(u64, m.len) - offset;
     const n: usize = @intCast(@min(@as(u64, len), avail));
     if (n == 0) {
         return 0;
     }
     const dst: [*]u8 = @ptrCast(buf.?);
     const start: usize = @intCast(offset);
-    @memcpy(dst[0..n], m.?.base.?[start..][0..n]);
+    @memcpy(dst[0..n], base[start..][0..n]);
     return n;
 }
 
@@ -98,4 +97,11 @@ test "zero-length request reads zero without touching anything" {
     try std.testing.expectEqual(@as(usize, 0), unarch_mem_read(view, payload.len, &out, 0));
     const zeros: [8]u8 = @splat(0);
     try std.testing.expectEqualSlices(u8, &zeros, &out);
+}
+
+test "adversarial: unaligned context pointer returns zero instead of trapping" {
+    var raw: [32]u8 align(16) = @splat(0);
+    var out: [8]u8 = @splat(0);
+    const unaligned: *const anyopaque = @ptrCast(&raw[1]);
+    try std.testing.expectEqual(@as(usize, 0), unarch_mem_read(unaligned, 0, &out, 4));
 }

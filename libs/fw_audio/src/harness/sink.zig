@@ -356,6 +356,7 @@ pub const NullSink = struct {
 
 fn nullCast(ctx: ?*anyopaque) ?*NullSink {
     const raw = ctx orelse return null;
+    if (@intFromPtr(raw) % @alignOf(NullSink) != 0) return null;
     return @ptrCast(@alignCast(raw));
 }
 

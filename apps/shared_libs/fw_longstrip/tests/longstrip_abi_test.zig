@@ -321,3 +321,38 @@ test "target_blit and target_fill dispatch HW ops and SW fallback" {
     try std.testing.expectEqual(ls_h.k_ra8_ok, longstrip.targetFill(&target, 0, 0, 2, 1, 0xFF00FC00));
     try std.testing.expectEqual(@as(u16, 0x07E0), fb[0]);
 }
+
+test "adversarial: fling tick handles extreme i32 velocities without overflow" {
+    var wt = std.mem.zeroes(ls_h.longstrip_t);
+    wt.canvas_w = 480;
+    wt.canvas_h = 2000;
+    wt.band_h = 256;
+    wt.band_count = 8;
+    wt.viewport_w = 480;
+    wt.viewport_h = 800;
+    wt.max_scroll = 1200;
+
+    wt.velocity = std.math.maxInt(i32);
+    _ = longstrip_tick(&wt);
+    try std.testing.expectEqual(@as(i32, 1200), wt.scroll_y);
+    try std.testing.expectEqual(@as(i32, 0), wt.velocity);
+
+    wt.scroll_y = 600;
+    wt.velocity = std.math.minInt(i32);
+    _ = longstrip_tick(&wt);
+    try std.testing.expectEqual(@as(i32, 0), wt.scroll_y);
+    try std.testing.expectEqual(@as(i32, 0), wt.velocity);
+}
+
+test "adversarial: visibleBands rejects zero viewport and clamps negative max_scroll" {
+    var wt = std.mem.zeroes(ls_h.longstrip_t);
+    wt.canvas_h = 1000;
+    wt.band_h = 250;
+    wt.band_count = 4;
+    wt.viewport_h = 0;
+    wt.max_scroll = -50;
+    var first: u16 = 0;
+    var last: u16 = 0;
+    try std.testing.expectEqual(@as(i32, 0), longstrip_clamp_scroll(&wt, 100));
+    try std.testing.expectEqual(ls_h.k_ra8_err_invalid_arg, longstrip_visible_bands(&wt, 0, &first, &last));
+}

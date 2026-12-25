@@ -293,8 +293,11 @@ fn parseDsf(data: []const u8) LosslessError!DsdInfo {
         else => return error.InvalidBitDepth,
     };
 
-    const data_chunk_off: usize = @intCast(28 + fmt_size);
-    if (data_chunk_off + 12 > data.len) return error.UnexpectedEof;
+    const data_chunk_off_u64 = std.math.add(u64, 28, fmt_size) catch return error.UnexpectedEof;
+    if (data_chunk_off_u64 > data.len or data.len - @as(usize, @intCast(data_chunk_off_u64)) < 12) {
+        return error.UnexpectedEof;
+    }
+    const data_chunk_off: usize = @intCast(data_chunk_off_u64);
     if (!std.mem.eql(u8, data[data_chunk_off .. data_chunk_off + 4], "data")) return error.InvalidChunk;
     const data_chunk_size = try common.readLeU64(data, data_chunk_off + 4);
     if (data_chunk_size < 12) return error.InvalidChunk;
@@ -493,8 +496,10 @@ pub const DsdReader = struct {
         switch (self.info.kind) {
             .dff => {
                 while (read_count < to_read) : (read_count += 1) {
-                    const frame_off: usize = @intCast((self.byte_cursor + read_count) * chs);
-                    if (frame_off + chs > payload.len) break;
+                    const cur = std.math.add(u64, self.byte_cursor, read_count) catch break;
+                    const frame_off_u64 = std.math.mul(u64, cur, @as(u64, chs)) catch break;
+                    if (frame_off_u64 > payload.len or payload.len - @as(usize, @intCast(frame_off_u64)) < chs) break;
+                    const frame_off: usize = @intCast(frame_off_u64);
                     for (0..chs) |c| {
                         out_planar[c][read_count] = payload[frame_off + c];
                     }
@@ -502,15 +507,19 @@ pub const DsdReader = struct {
             },
             .dsf => {
                 const blk: u64 = self.info.block_size_per_channel;
+                if (blk == 0) return 0;
                 while (read_count < to_read) : (read_count += 1) {
-                    const cur = self.byte_cursor + read_count;
+                    const cur = std.math.add(u64, self.byte_cursor, read_count) catch break;
                     const blk_idx = cur / blk;
                     const in_blk = cur % blk;
-                    const blk_base = blk_idx * blk * chs;
-                    const last_needed = blk_base + (chs - 1) * blk + in_blk;
+                    const blk_stride = std.math.mul(u64, blk, @as(u64, chs)) catch break;
+                    const blk_base = std.math.mul(u64, blk_idx, blk_stride) catch break;
+                    const tail_off = std.math.mul(u64, @as(u64, chs - 1), blk) catch break;
+                    const last_needed_0 = std.math.add(u64, blk_base, tail_off) catch break;
+                    const last_needed = std.math.add(u64, last_needed_0, in_blk) catch break;
                     if (last_needed >= payload.len) break;
                     for (0..chs) |c| {
-                        const off: usize = @intCast(blk_base + c * blk + in_blk);
+                        const off: usize = @intCast(blk_base + @as(u64, c) * blk + in_blk);
                         out_planar[c][read_count] = payload[off];
                     }
                 }
@@ -551,4 +560,31 @@ test "parseId3v2 extracts ID3v2.3 text tags and APIC cover art" {
     try testing.expectEqualStrings("Kind of Blue", parsed.title.?);
     try testing.expectEqualStrings("image/png", parsed.cover_mime.?);
     try testing.expectEqualStrings("\x89PNG", parsed.cover_data.?);
+}
+
+test "adversarial: DsdReader readPlanarBytes handles forged huge sample_count without overflow" {
+    var dsf: [104]u8 = @splat(0);
+    @memcpy(dsf[0..4], "DSD ");
+    std.mem.writeInt(u64, dsf[4..12], 28, .little);
+    std.mem.writeInt(u64, dsf[12..20], dsf.len, .little);
+    @memcpy(dsf[28..32], "fmt ");
+    std.mem.writeInt(u64, dsf[32..40], 52, .little);
+    std.mem.writeInt(u32, dsf[40..44], 1, .little);
+    std.mem.writeInt(u32, dsf[44..48], 0, .little);
+    std.mem.writeInt(u32, dsf[48..52], 2, .little);
+    std.mem.writeInt(u32, dsf[52..56], 2, .little);
+    std.mem.writeInt(u32, dsf[56..60], 2_822_400, .little);
+    std.mem.writeInt(u32, dsf[60..64], 1, .little);
+    std.mem.writeInt(u64, dsf[64..72], std.math.maxInt(u64), .little);
+    std.mem.writeInt(u32, dsf[72..76], 4096, .little);
+    @memcpy(dsf[80..84], "data");
+    std.mem.writeInt(u64, dsf[84..92], 24, .little);
+
+    var reader = try DsdReader.init(&dsf);
+    reader.byte_cursor = std.math.maxInt(u64) - 4;
+    var ch0: [8]u8 = @splat(0);
+    var ch1: [8]u8 = @splat(0);
+    const out = [_][]u8{ &ch0, &ch1 };
+    const got = try reader.readPlanarBytes(&out, 8);
+    try std.testing.expectEqual(@as(usize, 0), got);
 }

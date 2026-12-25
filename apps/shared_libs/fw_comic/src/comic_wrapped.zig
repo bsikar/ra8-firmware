@@ -112,7 +112,7 @@ pub fn comic_open_wrapped(
     if (size == 0) return t.k_ra8_err_invalid_size;
 
     var sig: [t.k_comic_magic_len]u8 = @splat(0);
-    const got = rfn(ctx, 0, &sig, sig.len);
+    const got = @min(rfn(ctx, 0, &sig, sig.len), sig.len);
     const is_gzip = t.unarch_gzip_magic(&sig, got);
     const is_xz = t.unarch_xz_magic(&sig, got);
     if (!is_gzip and !is_xz) {

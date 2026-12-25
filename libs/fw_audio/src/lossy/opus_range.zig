@@ -23,8 +23,8 @@ pub const RangeDecoder = struct {
     rem: u32,
     ext: u32,
     nbits_total: i32,
-    end_window: u32,
-    end_bits: u6,
+    end_window: u64,
+    end_bits: u7,
     error_flag: bool,
 
     pub fn init(data: []const u8) RangeDecoder {
@@ -97,8 +97,9 @@ pub const RangeDecoder = struct {
     }
 
     pub fn bitsRemaining(self: RangeDecoder) i32 {
-        const total: i32 = @intCast(self.buf.len * 8);
-        return total - self.tell();
+        const total_u64 = @as(u64, self.buf.len) *| 8;
+        const total: i32 = @intCast(@min(total_u64, std.math.maxInt(i32)));
+        return total -| self.tell();
     }
 
     /// Decode a cumulative frequency value in [0, ft). Must be followed by `update`.
@@ -187,19 +188,19 @@ pub const RangeDecoder = struct {
         return @intCast(@min(ret, icdf.len - 1));
     }
 
-    /// Decode `bits` (0..25) raw bits packed LSB-first at the end of the packet.
+    /// Decode `bits` (0..31) raw bits packed LSB-first at the end of the packet.
     pub fn decodeRawBits(self: *RangeDecoder, bits: u5) u32 {
         if (bits == 0) return 0;
         while (self.end_bits < bits) {
-            const b = self.readByteFromEnd();
-            self.end_window |= b << @intCast(self.end_bits);
+            const b: u64 = self.readByteFromEnd();
+            self.end_window |= b << @as(u6, @intCast(self.end_bits));
             self.end_bits += 8;
         }
-        const mask: u32 = (@as(u32, 1) << bits) - 1;
-        const ret = self.end_window & mask;
+        const mask: u64 = (@as(u64, 1) << bits) - 1;
+        const ret: u32 = @intCast(self.end_window & mask);
         self.end_window >>= bits;
         self.end_bits -= bits;
-        self.nbits_total += bits;
+        self.nbits_total +|= bits;
         return ret;
     }
 
@@ -442,4 +443,12 @@ test "Opus RangeEncoder and RangeDecoder bit-exact symmetry" {
     try std.testing.expect(!dec.error_flag);
     try std.testing.expect(dec.tell() > 0);
     try std.testing.expect(dec.tellFrac() > 0);
+}
+
+test "adversarial: RangeDecoder decodeRawBits handles full u5 widths up to 31 without shift overflow" {
+    const data = [_]u8{ 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x11, 0x22 };
+    var dec = RangeDecoder.init(&data);
+    _ = dec.decodeRawBits(31);
+    _ = dec.decodeRawBits(27);
+    try std.testing.expect(dec.tell() > 0);
 }

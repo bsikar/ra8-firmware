@@ -57,13 +57,13 @@ pub fn parseId3v2(data: []const u8, out: *TrackMeta) ParseError!void {
     const end: usize = 10 + tag_size;
 
     if (has_ext_header and ver_major >= 3) {
-        if (pos + 4 > end) return error.Truncated;
-        const ext_size: usize = if (ver_major == 4)
+        if (end - pos < 4) return error.Truncated;
+        const ext_size_u64: u64 = if (ver_major == 4)
             try readSynchsafe32(data[pos .. pos + 4])
         else
-            std.mem.readInt(u32, data[pos .. pos + 4][0..4], .big) + 4;
-        if (ext_size < 4 or pos + ext_size > end) return error.MalformedHeader;
-        pos += ext_size;
+            @as(u64, std.mem.readInt(u32, data[pos .. pos + 4][0..4], .big)) + 4;
+        if (ext_size_u64 < 4 or ext_size_u64 > end - pos) return error.MalformedHeader;
+        pos += @intCast(ext_size_u64);
     }
 
     while (pos < end) {
@@ -75,7 +75,7 @@ pub fn parseId3v2(data: []const u8, out: *TrackMeta) ParseError!void {
                 (@as(usize, data[pos + 4]) << 8) |
                 @as(usize, data[pos + 5]);
             pos += 6;
-            if (fsize == 0 or pos + fsize > end) break;
+            if (fsize == 0 or fsize > end - pos) break;
             handleId3v22Frame(fid, data[pos .. pos + fsize], pos, out);
             pos += fsize;
         } else {
@@ -88,7 +88,7 @@ pub fn parseId3v2(data: []const u8, out: *TrackMeta) ParseError!void {
                 std.mem.readInt(u32, data[pos + 4 .. pos + 8][0..4], .big);
             const fflags_lo = data[pos + 9];
             pos += 10;
-            if (fsize == 0 or pos + fsize > end) break;
+            if (fsize == 0 or fsize > end - pos) break;
 
             var payload = data[pos .. pos + fsize];
             var payload_abs_offset = pos;
@@ -445,7 +445,10 @@ fn parseId3v22Pic(payload: []const u8, abs_offset: usize, out: *TrackMeta) void 
     else
         "application/octet-stream";
 
-    metadata.recordCoverArt(out, @intCast(abs_offset + 5 + data_rel), @intCast(data_len), pic_type, mime);
+    const art_off = abs_offset + 5 + data_rel;
+    if (art_off <= std.math.maxInt(u32) and data_len <= std.math.maxInt(u32)) {
+        metadata.recordCoverArt(out, @intCast(art_off), @intCast(data_len), pic_type, mime);
+    }
 }
 
 fn parseId3Apic(payload: []const u8, abs_offset: usize, out: *TrackMeta) void {
@@ -461,13 +464,16 @@ fn parseId3Apic(payload: []const u8, abs_offset: usize, out: *TrackMeta) void {
     const data_len = desc_and_data.len - data_rel;
     if (data_len == 0) return;
 
-    metadata.recordCoverArt(
-        out,
-        @intCast(abs_offset + pic_type_pos + 1 + data_rel),
-        @intCast(data_len),
-        pic_type,
-        mime,
-    );
+    const art_off = abs_offset + pic_type_pos + 1 + data_rel;
+    if (art_off <= std.math.maxInt(u32) and data_len <= std.math.maxInt(u32)) {
+        metadata.recordCoverArt(
+            out,
+            @intCast(art_off),
+            @intCast(data_len),
+            pic_type,
+            mime,
+        );
+    }
 }
 
 const NulSplit = struct {
@@ -532,4 +538,17 @@ test "ID3v1 genre table and UTF-16BE decoding" {
     var s: FixedStr(32) = .{};
     decodeUtf16(&.{ 0x00, 'H', 0x00, 'i', 0x00, 0x00 }, .big, &s);
     try testing.expectEqualStrings("Hi", s.slice());
+}
+
+test "adversarial: ID3v2.3 max u32 extended header size returns MalformedHeader without overflow" {
+    var tag = [_]u8{
+        'I', 'D', '3', 3, 0, 0x40, // v2.3 with extended header flag
+        0x00, 0x00, 0x00, 0x10, // tag_size = 16
+        0xFF, 0xFF, 0xFF, 0xFF, // ext_size = maxInt(u32); +4 would overflow u32!
+        0,    0,    0,    0,
+        0,    0,    0,    0,
+        0,    0,    0,    0,
+    };
+    var meta: TrackMeta = .{};
+    try testing.expectError(error.MalformedHeader, parseId3v2(&tag, &meta));
 }

@@ -31,6 +31,9 @@ fn internalPageGeometry(enc: [*]const u8, len: usize, out_w: *u16, out_h: *u16) 
     if (rc == t.k_ra8_err_not_found) return t.k_ra8_err_not_supported;
     if (rc != t.k_ra8_ok) return rc;
     if ((geom.format & k_comic_tiles_formats) == 0) return t.k_ra8_err_not_supported;
+    if (geom.width_px > std.math.maxInt(u16) or geom.height_px > std.math.maxInt(u16)) {
+        return t.k_ra8_err_invalid_size;
+    }
     out_w.* = @intCast(geom.width_px);
     out_h.* = @intCast(geom.height_px);
     return t.k_ra8_ok;

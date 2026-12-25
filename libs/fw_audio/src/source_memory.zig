@@ -20,14 +20,15 @@ comptime {
     std.debug.assert(@offsetOf(MemoryState, "frame") == 0);
 }
 
-fn stateOf(ctx: *anyopaque) *const MemoryState {
+fn stateOf(ctx: *anyopaque) ?*const MemoryState {
+    if (@intFromPtr(ctx) % @alignOf(MemoryState) != 0) return null;
     return @ptrCast(@alignCast(ctx));
 }
 
 fn memoryGetInfo(ctx: ?*anyopaque, out_info: ?*abi.Info) callconv(.c) u16 {
     const context = ctx orelse return abi.err.null_ptr;
     const out = out_info orelse return abi.err.null_ptr;
-    const state = stateOf(context);
+    const state = stateOf(context) orelse return abi.err.invalid_arg;
     out.* = .{
         .frame_bytes = state.frame.bytes,
         .samples_per_frame = state.frame.sample_count,
@@ -47,7 +48,7 @@ fn memoryCapture(
     const context = ctx orelse return abi.err.null_ptr;
     const span = buffer orelse return abi.err.null_ptr;
     const out = out_frame orelse return abi.err.null_ptr;
-    const state = stateOf(context);
+    const state = stateOf(context) orelse return abi.err.invalid_arg;
     if (span.capacity < state.frame.bytes) return abi.err.invalid_size;
     // Both pointers are non-NULL for any state that came out of
     // `fw_audio_source_memory_init`; answering `null_ptr` instead of

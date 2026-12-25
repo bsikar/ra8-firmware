@@ -69,6 +69,7 @@ pub fn step(d: *Ctx, got_sof: *bool, action: *Action) Error!void {
     const marker = Code.high | @as(u16, low);
 
     if (marker == spec.Marker.sof0) {
+        if (got_sof.*) return Error.Protocol;
         try segments.parseSof0(d);
         got_sof.* = true;
         return;

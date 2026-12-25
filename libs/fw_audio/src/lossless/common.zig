@@ -230,6 +230,7 @@ pub const BitReader = struct {
 
 /// Sign-extends an `N`-bit two's-complement integer (`1 <= bits <= 32`) to `i32`.
 pub fn signExtend32(raw: u32, bits: u6) i32 {
+    if (bits == 0) return 0;
     if (bits >= 32) return @bitCast(raw);
     const shift: u5 = @intCast(32 - bits);
     const signed: i32 = @bitCast(raw << shift);
@@ -364,4 +365,8 @@ test "decodeExtended80 decodes standard AIFF sample rates" {
     try testing.expectEqual(@as(u32, 48000), try decodeExtended80(.{ 0x40, 0x0E, 0xBB, 0x80, 0, 0, 0, 0, 0, 0 }));
     try testing.expectEqual(@as(u32, 96000), try decodeExtended80(.{ 0x40, 0x0F, 0xBB, 0x80, 0, 0, 0, 0, 0, 0 }));
     try testing.expectEqual(@as(u32, 192000), try decodeExtended80(.{ 0x40, 0x10, 0xBB, 0x80, 0, 0, 0, 0, 0, 0 }));
+}
+
+test "adversarial: signExtend32 handles bits == 0 without u5 cast panic" {
+    try std.testing.expectEqual(@as(i32, 0), signExtend32(0x1234, 0));
 }

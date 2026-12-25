@@ -69,7 +69,9 @@ fn internalVint(buf: [*]const u8, len: usize, pos: *usize, val: *u64) bool {
                 words[1] |= d >> @as(u5, @intCast(hi_bit - shift));
             }
         } else {
-            words[1] |= d << @as(u5, @intCast(shift - hi_bit));
+            const hi_sh = shift - hi_bit;
+            if (hi_sh == 31 and d > 1) return false;
+            words[1] |= d << @as(u5, @intCast(hi_sh));
         }
         if ((b & k_rar_vint_cont) == 0) {
             val.* = @as(u64, words[0]) | (@as(u64, words[1]) << 32);
@@ -148,7 +150,7 @@ fn internalRar4Block(
 ) t.ra8_err_t {
     var scratch: [t.k_ra8_rar_hdr_scratch]u8 = @splat(0);
     const rfn = rar.read orelse return t.k_ra8_err_invalid_state;
-    const n = rfn(rar.ctx, off, &scratch, scratch.len);
+    const n = @min(rfn(rar.ctx, off, &scratch, scratch.len), scratch.len);
     if (n < k_rar4_base_len) return t.k_ra8_err_validation_failed;
 
     const btype = scratch[k_rar4_off_type];
@@ -166,7 +168,8 @@ fn internalRar4Block(
             return t.k_ra8_err_validation_failed;
         }
     } else {
-        out.next_off = off +% @as(u64, hsize) +% add;
+        const step = std.math.add(u64, @as(u64, hsize), add) catch return t.k_ra8_err_validation_failed;
+        out.next_off = std.math.add(u64, off, step) catch return t.k_ra8_err_validation_failed;
     }
     if (out.next_off <= off) return t.k_ra8_err_validation_failed;
     return t.k_ra8_ok;
@@ -221,7 +224,8 @@ fn internalRar5File(
     out.unp_size = unp;
     out.pack_size = dsize;
     out.data_off = data_off;
-    out.name_len = internalCopyName(rar, off + @as(u64, pos), scratch, n, pos, namesz, nbuf, ncap);
+    const name_abs = std.math.add(u64, off, @as(u64, pos)) catch return false;
+    out.name_len = internalCopyName(rar, name_abs, scratch, n, pos, namesz, nbuf, ncap);
     return true;
 }
 
@@ -234,7 +238,7 @@ fn internalRar5Block(
 ) t.ra8_err_t {
     var scratch: [t.k_ra8_rar_hdr_scratch]u8 = @splat(0);
     const rfn = rar.read orelse return t.k_ra8_err_invalid_state;
-    const n = rfn(rar.ctx, off, &scratch, scratch.len);
+    const n = @min(rfn(rar.ctx, off, &scratch, scratch.len), scratch.len);
     var pos: usize = k_rar_w32;
     var hsize: u64 = 0;
     if (!internalVint(&scratch, n, &pos, &hsize)) return t.k_ra8_err_validation_failed;
@@ -295,7 +299,7 @@ pub fn fw_rar_open(
     r.* = .{};
     if (size < t.k_ra8_rar_sig4_len) return t.k_ra8_err_invalid_size;
     var hdr: [t.k_ra8_rar_sig5_len]u8 = @splat(0);
-    const got = rfn(ctx, 0, &hdr, hdr.len);
+    const got = @min(rfn(ctx, 0, &hdr, hdr.len), hdr.len);
     if (got < t.k_ra8_rar_sig4_len) return t.k_ra8_err_invalid_size;
     internalRarMatchSignature(&hdr, got, r);
     if (r.version == t.k_ra8_rar_ver_none) return t.k_ra8_err_not_supported;
@@ -344,7 +348,7 @@ fn internalRarReadExact(rar: *const t.Ra8Rar, data_off: u64, need: u64, buf: [*]
     while (@as(u64, total) < need) {
         const chunk: usize = @intCast(need - @as(u64, total));
         const r = rfn(rar.ctx, data_off + @as(u64, total), buf + total, chunk);
-        if (r == 0) break;
+        if (r == 0 or r > chunk) break;
         total += r;
     }
     return @as(u64, total) == need;

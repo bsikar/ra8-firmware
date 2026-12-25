@@ -170,21 +170,23 @@ pub fn parsePacket(packet: []const u8) Error!ParsedPacket {
                     if (pos >= packet.len) return error.InvalidPacket;
                     const p = packet[pos];
                     pos += 1;
-                    pad_bytes += if (p == 255) 254 else p;
+                    const add: usize = if (p == 255) 254 else p;
+                    if (add > packet.len - pos or pad_bytes > packet.len - pos - add) return error.InvalidPacket;
+                    pad_bytes += add;
                     if (p < 255) break;
                 }
             }
-            if (pos + pad_bytes > packet.len) return error.InvalidPacket;
+            if (pad_bytes > packet.len - pos) return error.InvalidPacket;
             const end = packet.len - pad_bytes;
 
             if (is_vbr) {
                 var lengths: [max_frames_per_packet]usize = undefined;
                 var sum_len: usize = 0;
                 for (0..count - 1) |i| {
-                    lengths[i] = try readFrameLength(packet, &pos);
+                    lengths[i] = try readFrameLength(packet[0..end], &pos);
                     sum_len += lengths[i];
                 }
-                if (pos + sum_len > end) return error.InvalidPacket;
+                if (sum_len > end - pos) return error.InvalidPacket;
                 lengths[count - 1] = end - pos - sum_len;
                 for (0..count) |i| {
                     out.frames[i] = packet[pos .. pos + lengths[i]];

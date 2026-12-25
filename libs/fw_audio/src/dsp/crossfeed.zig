@@ -107,8 +107,14 @@ pub const CrossfeedF64 = struct {
 
         var delay_len: usize = 0;
         if (cfg.topology == .meier_itd and cfg.itd_us > 0.0) {
-            const raw: usize = @intFromFloat(@round(cfg.itd_us * 1e-6 * sample_rate_hz));
-            delay_len = @min(raw, max_itd_samples - 1);
+            const max_f: f64 = @floatFromInt(max_itd_samples - 1);
+            const raw_f = @round(cfg.itd_us * 1e-6 * sample_rate_hz);
+            delay_len = if (!math.isFinite(raw_f) or raw_f >= max_f)
+                max_itd_samples - 1
+            else if (raw_f <= 0.0)
+                0
+            else
+                @intFromFloat(raw_f);
         }
 
         return .{
@@ -302,4 +308,14 @@ test "Meier ITD crossfeed delays crossfeed impulse by exact interaural time dela
         }
     }
     try std.testing.expectEqual(@as(?usize, 12), first_nonzero_r);
+}
+
+test "adversarial: CrossfeedF64 clamps huge sample_rate_hz ITD delay without intFromFloat trap" {
+    const cf = try CrossfeedF64.init(1e30, .{
+        .topology = .meier_itd,
+        .cutoff_hz = 700.0,
+        .feed_db = 4.5,
+        .itd_us = 250.0,
+    });
+    try std.testing.expectEqual(max_itd_samples - 1, cf.delay_len);
 }

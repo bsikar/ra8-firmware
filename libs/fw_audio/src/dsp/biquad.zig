@@ -23,6 +23,7 @@ pub const Error = error{
     InvalidSampleRate,
     InvalidFrequency,
     InvalidQ,
+    InvalidGain,
     InvalidBandIndex,
 };
 
@@ -178,6 +179,7 @@ pub const CoeffsF64 = struct {
 
     pub fn peakingEq(sample_rate_hz: f64, freq_hz: f64, q: f64, gain_db: f64) Error!CoeffsF64 {
         try validateParams(sample_rate_hz, freq_hz, q);
+        try validateGainDb(gain_db);
         if (gain_db == 0.0) return bypass();
         const a = math.pow(f64, 10.0, gain_db / 40.0);
         const w0 = 2.0 * math.pi * freq_hz / sample_rate_hz;
@@ -195,6 +197,7 @@ pub const CoeffsF64 = struct {
 
     pub fn lowShelf(sample_rate_hz: f64, freq_hz: f64, q: f64, gain_db: f64) Error!CoeffsF64 {
         try validateParams(sample_rate_hz, freq_hz, q);
+        try validateGainDb(gain_db);
         if (gain_db == 0.0) return bypass();
         const a = math.pow(f64, 10.0, gain_db / 40.0);
         const w0 = 2.0 * math.pi * freq_hz / sample_rate_hz;
@@ -213,6 +216,7 @@ pub const CoeffsF64 = struct {
 
     pub fn highShelf(sample_rate_hz: f64, freq_hz: f64, q: f64, gain_db: f64) Error!CoeffsF64 {
         try validateParams(sample_rate_hz, freq_hz, q);
+        try validateGainDb(gain_db);
         if (gain_db == 0.0) return bypass();
         const a = math.pow(f64, 10.0, gain_db / 40.0);
         const w0 = 2.0 * math.pi * freq_hz / sample_rate_hz;
@@ -308,8 +312,13 @@ fn validateParams(sample_rate_hz: f64, freq_hz: f64, q: f64) Error!void {
     if (!(q > 0.0) or !math.isFinite(q)) return error.InvalidQ;
 }
 
+fn validateGainDb(gain_db: f64) Error!void {
+    if (!math.isFinite(gain_db) or @abs(gain_db) > 120.0) return error.InvalidGain;
+}
+
 fn quantizeCoeff(val: f64, scale: f64) i32 {
     const scaled = @round(val * scale);
+    if (math.isNan(scaled)) return 0;
     const min_f: f64 = @floatFromInt(math.minInt(i32));
     const max_f: f64 = @floatFromInt(math.maxInt(i32));
     if (scaled >= max_f) return math.maxInt(i32);
@@ -335,6 +344,7 @@ pub const CoeffsQ31 = struct {
 /// Convert normalized `f64` in `[-1.0, 1.0)` to saturated Q1.31 `i32`.
 pub inline fn f64ToQ31(sample: f64) i32 {
     const scaled = @round(sample * 2147483648.0);
+    if (math.isNan(scaled)) return 0;
     if (scaled >= 2147483647.0) return math.maxInt(i32);
     if (scaled <= -2147483648.0) return math.minInt(i32);
     return @intFromFloat(scaled);
@@ -529,7 +539,9 @@ pub const ParametricEq10F64 = struct {
     }
 
     pub fn setPreampDb(self: *ParametricEq10F64, gain_db: f64) void {
-        self.preamp_linear = math.pow(f64, 10.0, gain_db / 20.0);
+        if (!math.isFinite(gain_db)) return;
+        const clamped = math.clamp(gain_db, -120.0, 120.0);
+        self.preamp_linear = math.pow(f64, 10.0, clamped / 20.0);
     }
 
     pub fn setBand(self: *ParametricEq10F64, index: usize, spec: BandSpec) Error!void {
@@ -601,7 +613,9 @@ pub const ParametricEq10Q31 = struct {
     }
 
     pub fn setPreampDb(self: *ParametricEq10Q31, gain_db: f64) void {
-        const linear = math.pow(f64, 10.0, gain_db / 20.0);
+        if (!math.isFinite(gain_db)) return;
+        const clamped = math.clamp(gain_db, -120.0, 120.0);
+        const linear = math.pow(f64, 10.0, clamped / 20.0);
         self.preamp_q29 = quantizeCoeff(linear, @floatFromInt(@as(u64, 1) << 29));
     }
 
@@ -843,4 +857,22 @@ test "Butterworth 4th-order and Linkwitz-Riley 4th-order crossovers verify slope
     }
     try std.testing.expect(acc_f > 10.0);
     try std.testing.expect(acc_q > 0);
+}
+
+test "adversarial: biquad rejects NaN/Inf/extreme gain_db and f64ToQ31 handles NaN" {
+    var nan_v: f64 = math.nan(f64);
+    var pos_inf: f64 = math.inf(f64);
+    var neg_inf: f64 = -math.inf(f64);
+    _ = .{ &nan_v, &pos_inf, &neg_inf };
+    try std.testing.expectEqual(@as(i32, 0), f64ToQ31(nan_v));
+    try std.testing.expectEqual(math.maxInt(i32), f64ToQ31(pos_inf));
+    try std.testing.expectEqual(math.minInt(i32), f64ToQ31(neg_inf));
+    try std.testing.expectError(error.InvalidGain, CoeffsF64.peakingEq(48000.0, 1000.0, 1.0, math.nan(f64)));
+    try std.testing.expectError(error.InvalidGain, CoeffsF64.lowShelf(48000.0, 1000.0, 0.7, 500.0));
+    try std.testing.expectError(error.InvalidGain, CoeffsF64.highShelf(48000.0, 1000.0, 0.7, math.inf(f64)));
+
+    var eq = try ParametricEq10Q31.init(48000.0);
+    const before = eq.preamp_q29;
+    eq.setPreampDb(math.nan(f64));
+    try std.testing.expectEqual(before, eq.preamp_q29);
 }

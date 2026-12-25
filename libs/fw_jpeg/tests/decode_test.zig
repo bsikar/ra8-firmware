@@ -5,7 +5,9 @@
 
 const std = @import("std");
 const bitreader = @import("bitreader");
+const dec_ctx = @import("dec_ctx");
 const dims = @import("dims");
+const whole = @import("whole");
 const huffdec = @import("huffdec");
 const idct = @import("idct");
 const spec = @import("spec");
@@ -234,4 +236,175 @@ test "a run of FF fill bytes before a marker is skipped" {
 test "a stream with no SOF0 runs out and reports a protocol error" {
     const stream = [_]u8{ 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00 };
     try std.testing.expectError(dims.Error.Protocol, dims.probe(&stream));
+}
+
+test "adversarial: SOF0 out-of-range quant_id is rejected" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x0B,
+        0x08, 0x00,
+        0x08, 0x00,
+        0x08, 0x01,
+        0x01, 0x11, 0x03, // quant_id = 3 >= Limit.quant_tables (2)
+        0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Unsupported, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: grayscale SOF0 sampling factor > 2x2 is rejected without stack OOB" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x0B,
+        0x08, 0x00,
+        0x08, 0x00,
+        0x08, 0x01,
+        0x01, 0xFF, 0x00, // 15x15 grayscale sampling factor
+        0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Unsupported, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: SOF0 zero sampling factor and zero dimensions are rejected" {
+    const zero_hv = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x0B,
+        0x08, 0x00,
+        0x08, 0x00,
+        0x08, 0x01,
+        0x01, 0x00, 0x00, // h=0, v=0
+        0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &zero_hv, &out));
+
+    const zero_dim = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x0B,
+        0x08, 0x00,
+        0x00, 0x00,
+        0x08, 0x01,
+        0x01, 0x11,
+        0x00, 0xFF,
+        0xD9,
+    };
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &zero_dim, &out));
+}
+
+test "adversarial: duplicate SOF0 is rejected" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x0B,
+        0x08, 0x00,
+        0x08, 0x00,
+        0x08, 0x01,
+        0x01, 0x11,
+        0x00, 0xFF,
+        0xC0, 0x00,
+        0x0B, 0x08,
+        0x00, 0x10,
+        0x00, 0x10,
+        0x01, 0x01,
+        0x11, 0x00,
+        0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: truncated SOS segment for 3 components is rejected" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        0xFF, 0xC0,
+        0x00, 0x11,
+        0x08, 0x00,
+        0x08, 0x00,
+        0x08, 0x03,
+        0x01, 0x11,
+        0x00, 0x02,
+        0x11, 0x00,
+        0x03, 0x11,
+        0x00,
+        0xFF, 0xDA, 0x00, 0x06, 0x03, 0x01, 0x00, 0x00, // len=6 < 12 required for 3 comps
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: oversubscribed DHT table is rejected without code overflow" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        // DHT with 5 length-1 codes (exceeds 2^1 = 2)
+        0xFF, 0xC4,
+        0x00, 0x18,
+        0x00, 0x05,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x00, 0x00,
+        0x01, 0x02,
+        0x03, 0x04,
+        0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: DC magnitude > 15 in DHT is rejected cleanly" {
+    const stream = [_]u8{
+        0xFF, 0xD8,
+        // DQT table 0 (all 1s)
+        0xFF, 0xDB,
+        0x00, 0x43,
+        0x00,
+    } ++ @as([64]u8, @splat(1)) ++ [_]u8{
+        // DC DHT table 0: 1 code of length 1 -> symbol 0x1F (magnitude 31 > 15)
+        0xFF, 0xC4, 0x00, 0x14, 0x00,
+        0x01, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x1F,
+        // AC DHT table 0: 1 code of length 1 -> symbol 0x00 (EOB)
+        0xFF, 0xC4, 0x00,
+        0x14, 0x10, 0x01, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00,
+        // SOF0 8x8 grayscale
+        0xFF,
+        0xC0, 0x00, 0x0B, 0x08, 0x00,
+        0x08, 0x00, 0x08, 0x01, 0x01,
+        0x11, 0x00,
+        // SOS
+        0xFF, 0xDA, 0x00,
+        0x08, 0x01, 0x01, 0x00, 0x00,
+        0x3F, 0x00,
+        // Entropy data (leading 0 bit selects DC symbol 0x1F)
+        0x00, 0x00, 0x00,
+        0x00, 0x00, 0xFF, 0xD9,
+    };
+    var ctx: dec_ctx.Ctx = undefined;
+    var out: [64 * 3]u8 = undefined;
+    try std.testing.expectError(dec_ctx.Error.Protocol, whole.decode(&ctx, &stream, &out));
+}
+
+test "adversarial: dims.probe handles empty and 1-byte slices" {
+    try std.testing.expectError(dims.Error.Protocol, dims.probe(&.{}));
+    try std.testing.expectError(dims.Error.Protocol, dims.probe(&.{0xFF}));
 }

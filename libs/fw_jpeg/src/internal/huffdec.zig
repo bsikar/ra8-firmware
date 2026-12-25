@@ -58,19 +58,19 @@ pub const Table = extern struct {
     fn assignCodes(self: *Table) void {
         if (self.total == 0) return;
 
-        var code: u16 = 0;
+        var code: u32 = 0;
         var size: u8 = self.huffsize[0];
         var k: u16 = 0;
 
         while (k < self.total) {
             while (k < self.total and self.huffsize[k] == size) {
-                self.huffcode[k] = code;
-                code += 1;
+                self.huffcode[k] = @intCast(@min(code, std.math.maxInt(u16)));
+                code +|= 1;
                 k += 1;
             }
             if (k >= self.total) break;
             while (self.huffsize[k] != size) {
-                code <<= 1;
+                code = @min(code <<| 1, @as(u32, std.math.maxInt(u16)) + 1);
                 size += 1;
             }
         }
@@ -82,15 +82,15 @@ pub const Table = extern struct {
     fn assignLookup(self: *Table) void {
         var j: u16 = 0;
         for (self.bits, 0..) |count, i| {
-            if (count == 0) {
+            if (count == 0 or j >= self.total) {
                 self.maxcode[i] = -1;
                 continue;
             }
+            const end: u16 = @intCast(@min(@as(u32, j) + @as(u32, count), @as(u32, self.total)));
             self.valptr[i] = j;
             self.mincode[i] = self.huffcode[j];
-            j = (j + count) - 1;
-            self.maxcode[i] = self.huffcode[j];
-            j += 1;
+            self.maxcode[i] = self.huffcode[end - 1];
+            j = end;
         }
     }
 
@@ -105,8 +105,10 @@ pub const Table = extern struct {
 
         for (0..spec.Huff.lengths) |i| {
             if (code <= self.maxcode[i]) {
-                const offset: u16 = @intCast(code - self.mincode[i]);
-                const j = self.valptr[i] + offset;
+                if (code < self.mincode[i]) return null;
+                const diff: u32 = @intCast(code - self.mincode[i]);
+                if (diff >= self.total) return null;
+                const j: u32 = @as(u32, self.valptr[i]) + diff;
                 if (j >= self.total) return null;
                 return self.vals[j];
             }

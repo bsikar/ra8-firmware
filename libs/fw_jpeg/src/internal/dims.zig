@@ -101,6 +101,7 @@ fn step(stream: []const u8, cursor: *usize) Error!?Dimensions {
 /// Walk `stream` to its first SOF0. Errors when the stream is not a baseline
 /// JPEG, or ends before one is found.
 pub fn probe(stream: []const u8) Error!Dimensions {
+    if (stream.len < Walk.min_len) return Error.Protocol;
     if (readBe16(stream) != spec.Marker.soi) return Error.Protocol;
 
     var cursor: usize = Walk.length_bytes;

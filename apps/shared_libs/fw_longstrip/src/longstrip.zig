@@ -142,6 +142,14 @@ pub fn For(comptime Seams: type) type {
             if ((info.tile_cols != 1) or (info.tile_w != info.width) or (info.tile_h == 0) or (info.tile_rows == 0)) {
                 return ls_h.k_ra8_err_not_supported;
             }
+            if (info.width == 0 or info.height == 0 or
+                info.width > @as(u32, std.math.maxInt(i32)) or
+                info.height > @as(u32, std.math.maxInt(i32)) or
+                info.tile_h > @as(u32, std.math.maxInt(u16)) or
+                info.tile_rows > @as(u32, std.math.maxInt(u16)))
+            {
+                return ls_h.k_ra8_err_not_supported;
+            }
             internal_bind(wt.?, c, &info);
             return ls_h.k_ra8_ok;
         }
@@ -153,7 +161,7 @@ pub fn For(comptime Seams: type) type {
             w.viewport_w = viewport_w;
             w.viewport_h = viewport_h;
             w.max_scroll = if (w.canvas_h > @as(u32, viewport_h))
-                @intCast(w.canvas_h - @as(u32, viewport_h))
+                @intCast(@min(w.canvas_h - @as(u32, viewport_h), @as(u32, std.math.maxInt(i32))))
             else
                 0;
             w.scroll_y = clampScroll(w, w.scroll_y);
@@ -161,7 +169,7 @@ pub fn For(comptime Seams: type) type {
         }
 
         pub fn clampScroll(wt: ?*const ls_h.longstrip_t, y: i32) i32 {
-            if (wt == null or y <= 0) return 0;
+            if (wt == null or y <= 0 or wt.?.max_scroll <= 0) return 0;
             if (y >= wt.?.max_scroll) return wt.?.max_scroll;
             return y;
         }
@@ -172,7 +180,9 @@ pub fn For(comptime Seams: type) type {
             const w = wt.?;
             if (w.band_h == 0 or w.band_count == 0 or w.canvas_h == 0) return ls_h.k_ra8_err_invalid_arg;
             if (y >= w.canvas_h) return ls_h.k_ra8_err_out_of_range;
-            out_band.?.* = @intCast(y / @as(u32, w.band_h));
+            const band_idx = y / @as(u32, w.band_h);
+            if (band_idx >= @as(u32, w.band_count)) return ls_h.k_ra8_err_out_of_range;
+            out_band.?.* = @intCast(band_idx);
             return ls_h.k_ra8_ok;
         }
 
@@ -181,13 +191,15 @@ pub fn For(comptime Seams: type) type {
             if (!null_check("out_first must not be nullptr", out_first)) return ls_h.k_ra8_err_null_ptr;
             if (!null_check("out_last must not be nullptr", out_last)) return ls_h.k_ra8_err_null_ptr;
             const w = wt.?;
-            if (w.band_h == 0 or w.band_count == 0 or w.canvas_h == 0) return ls_h.k_ra8_err_invalid_arg;
+            if (w.band_h == 0 or w.band_count == 0 or w.canvas_h == 0 or w.viewport_h == 0) {
+                return ls_h.k_ra8_err_invalid_arg;
+            }
             const sy: u32 = @intCast(clampScroll(w, scroll_y));
-            const first: u16 = @intCast(sy / @as(u32, w.band_h));
-            var bottom: u32 = sy + @as(u32, w.viewport_h);
-            if (bottom > w.canvas_h) bottom = w.canvas_h;
-            var last: u16 = @intCast((bottom - 1) / @as(u32, w.band_h));
-            if (last >= w.band_count) last = w.band_count - 1;
+            const max_band: u32 = @as(u32, w.band_count) - 1;
+            const first: u16 = @intCast(@min(sy / @as(u32, w.band_h), max_band));
+            const bottom_u64: u64 = @min(@as(u64, sy) + @as(u64, w.viewport_h), @as(u64, w.canvas_h));
+            const last_u64: u64 = if (bottom_u64 == 0) 0 else (bottom_u64 - 1) / @as(u64, w.band_h);
+            const last: u16 = @intCast(@min(last_u64, @as(u64, max_band)));
             out_first.?.* = first;
             out_last.?.* = last;
             return ls_h.k_ra8_ok;
@@ -227,7 +239,7 @@ pub fn For(comptime Seams: type) type {
             if (w.velocity == 0) return false;
             const wide: i64 = @as(i64, w.scroll_y) + @as(i64, w.velocity);
             w.scroll_y = if (wide < 0) 0 else if (wide > @as(i64, w.max_scroll)) w.max_scroll else @intCast(wide);
-            w.velocity = @divTrunc(w.velocity * k_wt_fling_num, k_wt_fling_den);
+            w.velocity = @intCast(@divTrunc(@as(i64, w.velocity) * @as(i64, k_wt_fling_num), @as(i64, k_wt_fling_den)));
             if ((w.velocity == 0) or internal_fling_should_stop(w)) {
                 w.velocity = 0;
                 return false;
@@ -274,14 +286,14 @@ pub fn For(comptime Seams: type) type {
         }
 
         fn internal_accumulate_coverage(wt: *const ls_h.longstrip_t, dst_y: i32, band_h: u16, stats: *ls_h.longstrip_render_stats_t) void {
-            const top: i32 = if (dst_y > 0) dst_y else 0;
-            var bot: i32 = dst_y + @as(i32, band_h);
-            const vh: i32 = @intCast(wt.viewport_h);
-            if (bot > vh) bot = vh;
-            if (bot > top) stats.covered_rows += @intCast(bot - top);
+            const top: i64 = if (dst_y > 0) @as(i64, dst_y) else 0;
+            const vh: i64 = @as(i64, wt.viewport_h);
+            const bot: i64 = @min(@as(i64, dst_y) + @as(i64, band_h), vh);
+            if (bot > top) stats.covered_rows +|= @intCast(bot - top);
         }
 
         fn internal_draw_band(wt: *ls_h.longstrip_t, band: u16, dst_x: i32, stats: *ls_h.longstrip_render_stats_t) ls_h.ra8_err_t {
+            const blit_fn = wt.blit orelse return ls_h.k_ra8_err_null_ptr;
             var key = std.mem.zeroes(ls_h.ra8_tile_key_t);
             key.image_id = wt.image_id;
             key.tile_x = k_wt_tile_x;
@@ -290,16 +302,17 @@ pub fn For(comptime Seams: type) type {
             var tile = std.mem.zeroes(ls_h.ra8_tile_t);
             const cache = wt.cache orelse return ls_h.k_ra8_err_null_ptr;
             if (Seams.tileCacheGet(cache, &key, &tile) != ls_h.k_ra8_ok) {
-                stats.skipped += 1;
+                stats.skipped +|= 1;
                 return ls_h.k_ra8_ok;
             }
-            const dst_y: i32 = @as(i32, @intCast(@as(u32, band) * @as(u32, wt.band_h))) - wt.scroll_y;
-            const berr = wt.blit.?(wt.blit_ctx, if (tile.pixels) |p| @ptrCast(p) else null, tile.width, tile.height, wt.info.bpp, dst_x, dst_y);
+            const dst_y_wide: i64 = @as(i64, @as(u32, band) * @as(u32, wt.band_h)) - @as(i64, wt.scroll_y);
+            const dst_y: i32 = @intCast(std.math.clamp(dst_y_wide, std.math.minInt(i32), std.math.maxInt(i32)));
+            const berr = blit_fn(wt.blit_ctx, if (tile.pixels) |p| @ptrCast(p) else null, tile.width, tile.height, wt.info.bpp, dst_x, dst_y);
             if (berr == ls_h.k_ra8_ok) {
-                stats.bands_drawn += 1;
+                stats.bands_drawn +|= 1;
                 internal_accumulate_coverage(wt, dst_y, tile.height, stats);
             } else {
-                stats.skipped += 1;
+                stats.skipped +|= 1;
             }
             const perr = if (tile.pixels) |px| Seams.tileCachePut(cache, px) else ls_h.k_ra8_err_null_ptr;
             return if (berr != ls_h.k_ra8_ok) berr else perr;
@@ -314,7 +327,8 @@ pub fn For(comptime Seams: type) type {
             var last: u16 = 0;
             var err = visibleBands(w, w.scroll_y, &first, &last);
             if (err != ls_h.k_ra8_ok) return err;
-            const dst_x: i32 = @divTrunc(@as(i32, @intCast(w.viewport_w)) - @as(i32, @intCast(w.canvas_w)), 2);
+            const dx_wide: i64 = @divTrunc(@as(i64, w.viewport_w) - @as(i64, w.canvas_w), 2);
+            const dst_x: i32 = @intCast(std.math.clamp(dx_wide, std.math.minInt(i32), std.math.maxInt(i32)));
             var b: u32 = @as(u32, first);
             while (b <= @as(u32, last)) : (b += 1) {
                 err = internal_draw_band(w, @intCast(b), dst_x, &local);
