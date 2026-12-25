@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mod_touch_led_m85 (RA8FW-1262): legible touch-to-LED demo via a ThreadX
+//! mod_touch_led_m85 (RA8FW-1262): legible touch-to-LED demo via an RMOD
 //! module on EK-RA8D2. Carries the signed `mod_touch_led_m33.fwapp` in MRAM
 //! (`.txm_module`), verifies its capability admission (`display | led`),
 //! opens GT911 touch, loads the module, forwards real touch frames into
@@ -25,9 +25,6 @@ pub const pass_line = "mod_touch_led_m85: PASS\r\n";
 pub const stack_bytes = 4096;
 pub const priority: u32 = 1;
 
-const tx_success: u32 = 0;
-const no_time_slice: u32 = 0;
-const auto_start: u32 = 1;
 const touch_max_points: u8 = 5;
 const touch_irq_unset: u8 = 32;
 pub const blob_max = 64 * 1024;
@@ -76,8 +73,9 @@ fn fail(err: anyerror) void {
 fn admit() anyerror!App {
     const start = @intFromPtr(&g_ra8_ls_txm_module_start);
     const end = @intFromPtr(&g_ra8_ls_txm_module_end);
+    if (end <= start) return error.blob;
     const len = end - start;
-    if (len == 0 or len > blob_max) return error.blob;
+    if (len > blob_max) return error.blob;
     @memcpy(image[0..len], @as([*]const u8, @ptrCast(&g_ra8_ls_txm_module_start))[0..len]);
     if (!verify.refusesWithoutLed(image[0..len])) return error.capability_gate;
     backend.say(cap_refusal_line);

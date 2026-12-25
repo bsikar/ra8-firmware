@@ -129,6 +129,22 @@ fn openCard() Fail!?*anyopaque {
 extern const g_ra8_ls_txm_module_start: u8;
 extern const g_ra8_ls_txm_module_end: u8;
 
+fn embeddedAppLen(slice: []const u8) ?usize {
+    if (slice.len < 8) return null;
+    const version = std.mem.readInt(u32, slice[4..8], .little);
+    const hdr_len: u64 = if (version == 1) 160 else if (version == 2) 168 else return null;
+    if (slice.len < hdr_len) return null;
+    const code: u64 = std.mem.readInt(u32, slice[code_size_offset..][0..4], .little);
+    const data: u64 = std.mem.readInt(u32, slice[data_size_offset..][0..4], .little);
+    const code_data = code + data;
+    const payload: u64 = if (version == 2) blk: {
+        const icon_off: u64 = std.mem.readInt(u32, slice[96..100], .little);
+        const icon_len: u64 = std.mem.readInt(u32, slice[100..104], .little);
+        break :blk if (icon_len > 0) @max(code_data, icon_off + icon_len) else code_data;
+    } else code_data;
+    return std.math.cast(usize, hdr_len + payload);
+}
+
 fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     const start_ptr = @intFromPtr(&g_ra8_ls_txm_module_start);
     const end_ptr = @intFromPtr(&g_ra8_ls_txm_module_end);
@@ -140,17 +156,7 @@ fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     const is_fault = std.mem.orderZ(u8, name, fault_name) == .eq;
     if (!is_hello and !is_fault) return error.open;
 
-    if (total < 8) return error.header;
-    const hdr_len0 = headerBytes(bytes[0..@min(total, 168)]);
-    if (total < hdr_len0) return error.header;
-    const code0 = std.mem.readInt(u32, bytes[code_size_offset..][0..4], .little);
-    const data0 = std.mem.readInt(u32, bytes[data_size_offset..][0..4], .little);
-    const version0 = std.mem.readInt(u32, bytes[4..8], .little);
-    const payload0: usize = if (version0 == 2 and std.mem.readInt(u32, bytes[100..104], .little) > 0)
-        @max(code0 + data0, std.mem.readInt(u32, bytes[96..100], .little) + std.mem.readInt(u32, bytes[100..104], .little))
-    else
-        code0 + data0;
-    const len0: usize = hdr_len0 + payload0;
+    const len0 = embeddedAppLen(bytes[0..total]) orelse return error.header;
     if (len0 > total or !headerOk(bytes[0..len0])) return error.header;
 
     if (is_hello) {
@@ -164,18 +170,8 @@ fn readEmbeddedApp(name: [*:0]const u8, buf: []u8) Fail!usize {
         if (std.mem.readInt(u32, bytes[offset..][0..4], .little) == appimg_magic) break;
     }
     if (offset + 8 > total) return error.open;
-    const hdr_len1 = headerBytes(bytes[offset..@min(total, offset + 168)]);
-    if (offset + hdr_len1 > total) return error.open;
-
-    const code1 = std.mem.readInt(u32, bytes[offset + code_size_offset ..][0..4], .little);
-    const data1 = std.mem.readInt(u32, bytes[offset + data_size_offset ..][0..4], .little);
-    const version1 = std.mem.readInt(u32, bytes[offset + 4 ..][0..4], .little);
-    const payload1: usize = if (version1 == 2 and std.mem.readInt(u32, bytes[offset + 100 ..][0..4], .little) > 0)
-        @max(code1 + data1, std.mem.readInt(u32, bytes[offset + 96 ..][0..4], .little) + std.mem.readInt(u32, bytes[offset + 100 ..][0..4], .little))
-    else
-        code1 + data1;
-    const len1: usize = hdr_len1 + payload1;
-    if (offset + len1 > total or !headerOk(bytes[offset..][0..len1])) return error.header;
+    const len1 = embeddedAppLen(bytes[offset..total]) orelse return error.header;
+    if (len1 > total - offset or !headerOk(bytes[offset..][0..len1])) return error.header;
     if (len1 > buf.len) return error.size;
     @memcpy(buf[0..len1], bytes[offset..][0..len1]);
     return len1;
@@ -191,9 +187,11 @@ pub fn readApp(name: [*:0]const u8, buf: []u8) Fail!usize {
             defer _ = ra8_fs_close(file);
             var size: u64 = 0;
             if (ra8_fs_size(file, &size) == ok and size <= buf.len) {
-                var got: u32 = 0;
-                if (ra8_fs_read(file, buf.ptr, @intCast(size), &got) == ok and got == size) {
-                    if (headerOk(buf[0..got])) return got;
+                if (std.math.cast(u32, size)) |read_len| {
+                    var got: u32 = 0;
+                    if (ra8_fs_read(file, buf.ptr, read_len, &got) == ok and got == read_len) {
+                        if (headerOk(buf[0..got])) return got;
+                    }
                 }
             }
         }

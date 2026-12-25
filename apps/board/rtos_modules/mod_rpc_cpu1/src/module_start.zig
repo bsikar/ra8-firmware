@@ -1,10 +1,10 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mod_rpc_m33's start thread (RA8FW-544): a ThreadX module that calls a
+//! mod_rpc_m33's start thread (RA8FW-544): an RMOD module that calls a
 //! service in the resident image through `fw_rpc` and checks every answer.
 //!
-//! It creates two ThreadX queues in its own memory, one each way, and hands
+//! It creates two IPC queues, one each way, and hands
 //! them to the resident image as an application request. Over them it runs
 //! an `fw_rpc` client on a `QueueTransport`, each queue bound through
 //! `fw_rpc_rtos`'s module Api, which reaches the kernel through the module's

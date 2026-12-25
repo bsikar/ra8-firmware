@@ -13,6 +13,7 @@ const c = struct {
     pub const k_ra8_err_no_mem = fw_core.err.k_ra8_err_no_mem;
     pub const k_ra8_err_invalid_arg = fw_core.err.k_ra8_err_invalid_arg;
     pub const k_ra8_err_invalid_size = fw_core.err.k_ra8_err_invalid_size;
+    pub const k_ra8_err_null_ptr = fw_core.err.k_ra8_err_null_ptr;
     pub const k_jof_codec_deflate: u8 = 1;
 
     pub const jof_pull_fn = ?*const fn (ctx: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) ra8_err_t;
@@ -80,21 +81,26 @@ const SinkCtx = struct {
 };
 
 fn pullFn(ctx_opaque: ?*anyopaque, buf: ?[*]u8, cap: usize, got: ?*usize) callconv(.c) c.ra8_err_t {
-    const ctx: *PullCtx = @ptrCast(@alignCast(ctx_opaque.?));
+    const ctx_ptr = ctx_opaque orelse return c.k_ra8_err_null_ptr;
+    const got_ptr = got orelse return c.k_ra8_err_null_ptr;
+    const ctx: *PullCtx = @ptrCast(@alignCast(ctx_ptr));
     const rem = ctx.data.len - ctx.pos;
     const n = @min(rem, cap);
     if (n > 0) {
-        @memcpy(buf.?[0..n], ctx.data[ctx.pos .. ctx.pos + n]);
+        const dst = buf orelse return c.k_ra8_err_null_ptr;
+        @memcpy(dst[0..n], ctx.data[ctx.pos .. ctx.pos + n]);
         ctx.pos += n;
     }
-    got.?.* = n;
+    got_ptr.* = n;
     return c.k_ra8_ok;
 }
 
 fn sinkFn(ctx_opaque: ?*anyopaque, buf: ?[*]const u8, len: usize) callconv(.c) c.ra8_err_t {
-    const ctx: *SinkCtx = @ptrCast(@alignCast(ctx_opaque.?));
+    const ctx_ptr = ctx_opaque orelse return c.k_ra8_err_null_ptr;
+    const ctx: *SinkCtx = @ptrCast(@alignCast(ctx_ptr));
     if (len == 0) return c.k_ra8_ok;
-    ctx.file.writeStreamingAll(ctx.io, buf.?[0..len]) catch {
+    const src = buf orelse return c.k_ra8_err_null_ptr;
+    ctx.file.writeStreamingAll(ctx.io, src[0..len]) catch {
         ctx.failed = true;
         return c.k_ra8_fail;
     };

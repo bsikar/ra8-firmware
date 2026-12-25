@@ -52,11 +52,12 @@ fn poolInfo(ctx: *anyopaque, qid: u32, enq: *u32, avail: *u32) i32 {
 
 fn moduleSlice(base: *const anyopaque) []const u8 {
     const ptr: [*]const u8 = @ptrCast(base);
-    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..@sizeOf(rtos.module.ModuleHeader)]);
-    const total = @sizeOf(rtos.module.ModuleHeader) +
-        @as(usize, hdr.reloc_count) * @sizeOf(rtos.module.RelocEntry) +
-        @as(usize, hdr.code_size) +
-        @as(usize, hdr.data_size);
+    const hdr_size = @sizeOf(rtos.module.ModuleHeader);
+    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..hdr_size]);
+    const reloc_bytes = std.math.mul(usize, @as(usize, hdr.reloc_count), @sizeOf(rtos.module.RelocEntry)) catch return ptr[0..hdr_size];
+    const with_relocs = std.math.add(usize, hdr_size, reloc_bytes) catch return ptr[0..hdr_size];
+    const with_code = std.math.add(usize, with_relocs, @as(usize, hdr.code_size)) catch return ptr[0..hdr_size];
+    const total = std.math.add(usize, with_code, @as(usize, hdr.data_size)) catch return ptr[0..hdr_size];
     return ptr[0..total];
 }
 
@@ -90,8 +91,13 @@ fn onAppRequest(_: u8, request: u32, param_1: u32, param_2: u32, _: u32) i32 {
     const block = shared.block();
     switch (request) {
         service.Report.base + service.Report.attach => {
-            attached[1] = param_2;
-            @atomicStore(usize, &attached[0], param_1, .release);
+            if (param_1 == 0 or param_2 == 0) {
+                block.result = 1;
+                block.failed_step = shared.Step.attach;
+            } else {
+                attached[1] = param_2;
+                @atomicStore(usize, &attached[0], param_1, .release);
+            }
         },
         service.Report.base + service.Report.value => block.answered += 1,
         service.Report.base + service.Report.failed => {
@@ -117,8 +123,11 @@ fn awaitQueues(block: *volatile shared.Block) bool {
 }
 
 fn pumpOnce(block: *volatile shared.Block) void {
-    while (pump.take(&ipc_pool, &block.request, @ptrFromInt(attached[0]))) {}
-    while (pump.send(&ipc_pool, @ptrFromInt(attached[1]), &block.reply)) {}
+    const rx_raw = @atomicLoad(usize, &attached[0], .acquire);
+    const tx_raw = attached[1];
+    if (rx_raw == 0 or tx_raw == 0) return;
+    while (pump.take(&ipc_pool, &block.request, @ptrFromInt(rx_raw))) {}
+    while (pump.send(&ipc_pool, @ptrFromInt(tx_raw), &block.reply)) {}
 }
 
 const KernelQueue = rpc_tx.TxQueue(rpc_tx.kernel.api);

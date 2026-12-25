@@ -2,7 +2,7 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! What both halves of mod_rpc_cpu1 agree on (RA8FW-544): the one service
-//! the resident image answers, the ThreadX queues the call travels over,
+//! the resident image answers, the IPC queues the call travels over,
 //! and the application requests the module reports through.
 //!
 //! The module is the client and the resident image the server. The module
@@ -23,7 +23,7 @@ pub const in_flight = 1;
 /// No capability bits are defined for this service.
 pub const caps: u32 = 0;
 
-/// Each queue message is the largest ThreadX allows: sixteen 32-bit words.
+/// Each queue message carries sixteen 32-bit words.
 pub const message_words = 16;
 pub const message_bytes = message_words * 4;
 pub const queue_depth = 4;

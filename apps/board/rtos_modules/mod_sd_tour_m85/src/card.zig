@@ -139,8 +139,9 @@ pub fn readApp(name: [*:0]const u8, buf: []u8) Fail!usize {
     defer _ = ra8_fs_close(file);
     var size: u64 = 0;
     if (ra8_fs_size(file, &size) != ok or size > buf.len) return error.size;
+    const read_len = std.math.cast(u32, size) orelse return error.size;
     var got: u32 = 0;
-    if (ra8_fs_read(file, buf.ptr, @intCast(size), &got) != ok or got != size) return error.read;
+    if (ra8_fs_read(file, buf.ptr, read_len, &got) != ok or got != read_len) return error.read;
     if (!headerOk(buf[0..got])) return error.header;
     return got;
 }

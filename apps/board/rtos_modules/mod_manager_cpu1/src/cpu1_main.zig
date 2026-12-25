@@ -27,13 +27,14 @@ var module_ram: [module_ram_bytes]u8 align(32) = undefined;
 extern const g_ra8_ls_cpu1_txm_module_start: u8;
 
 fn moduleSlice(base: *const anyopaque) []const u8 {
-    const ptr: [*]const u8 = @ptrCast(base);
     const std = @import("std");
-    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..@sizeOf(rtos.module.ModuleHeader)]);
-    const total = @sizeOf(rtos.module.ModuleHeader) +
-        @as(usize, hdr.reloc_count) * @sizeOf(rtos.module.RelocEntry) +
-        @as(usize, hdr.code_size) +
-        @as(usize, hdr.data_size);
+    const ptr: [*]const u8 = @ptrCast(base);
+    const hdr_size = @sizeOf(rtos.module.ModuleHeader);
+    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..hdr_size]);
+    const reloc_bytes = std.math.mul(usize, @as(usize, hdr.reloc_count), @sizeOf(rtos.module.RelocEntry)) catch return ptr[0..hdr_size];
+    const with_relocs = std.math.add(usize, hdr_size, reloc_bytes) catch return ptr[0..hdr_size];
+    const with_code = std.math.add(usize, with_relocs, @as(usize, hdr.code_size)) catch return ptr[0..hdr_size];
+    const total = std.math.add(usize, with_code, @as(usize, hdr.data_size)) catch return ptr[0..hdr_size];
     return ptr[0..total];
 }
 

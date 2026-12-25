@@ -2,12 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! The resident-image half of mod_sd_tour_m85 (RA8FW-1023). The image's
-//! `_txm_module_manager_application_request` is the hook the ThreadX Module
-//! Manager calls for an application request a loaded module makes: the
-//! manager's kernel dispatch adds `TXM_APPLICATION_REQUEST_ID_BASE` and
-//! hands the call to the image (RA8FW-294). This file names the calling
-//! module from the manifest the app admitted, reads the module's data range
-//! off the manager's module instance, and serves every request through
+//! `app_request_handler` is the hook the fw_rtos ModuleManager calls for an
+//! application request a loaded module makes (RA8FW-294). This file names the
+//! calling module from the manifest the app admitted, receives the module's
+//! RAM span from the manager, and serves every request through
 //! `app_api.kernel.dispatch` with this app's backend: a 64x64 ARGB8888
 //! region backed by a shadow buffer, files under the module's own directory
 //! on the card's FAT volume through fw_fs, the tick clock, the sleep, and
@@ -26,12 +24,6 @@ const sandbox = app_api.sandbox;
 const Status = abi.Status;
 const Word = abi.Word;
 
-/// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_data_start) and
-/// `..._data_end`, measured with an offset probe compiled from the
-/// cortex_m33 module port headers -- the M85 manager builds from that port
-/// -- with the build's own defines and `tx_user.h`. Both sit before the
-/// port extension, so no build define moves them. The ranges pair with the
-/// manager-side constants sd_hello reads off a run (RA8FW-825).
 /// The screen fixture: a 64x64 ARGB8888 region, the module's own.
 const screen_width = 64;
 const screen_height = 64;
@@ -134,8 +126,7 @@ fn backendExit(ctx: *anyopaque, caller: *const kernel.Caller, code: u32) void {
     @atomicStore(bool, &exited, true, .seq_cst);
 }
 
-/// Milliseconds since the module started; the tick is one millisecond
-/// (port/threadx/inc/tx_user.h), so the ticks are the milliseconds.
+/// Milliseconds since the module started; the fw_rtos tick is one millisecond.
 fn backendTicks(ctx: *anyopaque, caller: *const kernel.Caller) u32 {
     _ = ctx;
     _ = caller;
@@ -164,9 +155,14 @@ fn fillRect(rect: abi.Rect, argb: u32) void {
     }
 }
 
+fn rectInBounds(rect: abi.Rect) bool {
+    return (@as(u32, rect.x) + rect.w) <= screen_width and (@as(u32, rect.y) + rect.h) <= screen_height;
+}
+
 fn backendFill(ctx: *anyopaque, caller: *const kernel.Caller, rect: abi.Rect, argb: u32) Status {
     _ = ctx;
     _ = caller;
+    if (!rectInBounds(rect)) return .bad_argument;
     fillRect(rect, argb);
     return .ok;
 }
@@ -174,10 +170,11 @@ fn backendFill(ctx: *anyopaque, caller: *const kernel.Caller, rect: abi.Rect, ar
 fn backendBlit(ctx: *anyopaque, caller: *const kernel.Caller, rect: abi.Rect, pixels: []const u8) Status {
     _ = ctx;
     _ = caller;
-    // The kernel checked the length and the bounds; copy the rows in.
+    if (!rectInBounds(rect)) return .bad_argument;
+    const row_bytes = @as(usize, rect.w) * 4;
+    if (pixels.len < @as(usize, rect.h) * row_bytes) return .bad_argument;
     var y: u32 = 0;
     while (y < rect.h) : (y += 1) {
-        const row_bytes = @as(usize, rect.w) * 4;
         const src = pixels[y * row_bytes ..][0..row_bytes];
         const dst = (@as(usize, rect.y) + y) * screen_width + rect.x;
         @memcpy(shadow[dst * 4 ..][0..row_bytes], src);
@@ -240,8 +237,9 @@ fn backendRead(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, buffe
     _ = ctx;
     _ = caller;
     const slot = slotOf(handle) orelse return .bad_argument;
+    const max_len = std.math.cast(u32, buffer.len) orelse return .bad_argument;
     var got: u32 = 0;
-    if (ra8_fs_read(files[slot].?, buffer.ptr, @intCast(buffer.len), &got) != ok) return .io_error;
+    if (ra8_fs_read(files[slot].?, buffer.ptr, max_len, &got) != ok) return .io_error;
     done.* = got;
     return .ok;
 }
@@ -250,8 +248,9 @@ fn backendWrite(ctx: *anyopaque, caller: *const kernel.Caller, handle: u32, byte
     _ = ctx;
     _ = caller;
     const slot = slotOf(handle) orelse return .bad_argument;
-    if (ra8_fs_write(files[slot].?, bytes.ptr, @intCast(bytes.len)) != ok) return .io_error;
-    done.* = @intCast(bytes.len);
+    const write_len = std.math.cast(u32, bytes.len) orelse return .bad_argument;
+    if (ra8_fs_write(files[slot].?, bytes.ptr, write_len) != ok) return .io_error;
+    done.* = write_len;
     return .ok;
 }
 
@@ -298,8 +297,7 @@ const backend_impl = kernel.Backend{
     .led = &backendLed,
 };
 
-/// The module's data range, straight off the manager's module instance:
-/// `[txm_module_instance_data_start, txm_module_instance_data_end + 1)`,
+/// The module's RAM span `[span_start, span_end)` from `mgr.moduleRamSpan`,
 /// which is what the module's data covers (memory.zig pairs the two).
 fn ownedRanges() memory.Owned {
     return .{ .data = .{

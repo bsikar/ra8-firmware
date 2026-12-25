@@ -100,10 +100,16 @@ pub fn hello(payload: []const u8) Fail!Cycle {
         rtos.grant.Capabilities.all_standard,
         true,
     ) catch return error.load;
+    var cleaned = false;
+    errdefer if (!cleaned) {
+        mgr.stopModule(mid) catch {};
+        mgr.unloadModule(mid) catch {};
+    };
     const loaded = try poolFree();
     if (!waitRuns(mid)) return error.run;
     mgr.stopModule(mid) catch return error.stop;
     mgr.unloadModule(mid) catch return error.unload;
+    cleaned = true;
     const after = try poolFree();
     if (loaded >= before or after != before) return error.leak;
     return .{ .before = before, .loaded = loaded, .after = after };

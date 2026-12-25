@@ -4,7 +4,7 @@
 //! mod_dual_client_m33's start thread (RA8FW-842): mod_dual_mailbox's M85
 //! module, the `fw_rpc` client. It began as mod_rpc_m33's (RA8FW-544).
 //!
-//! It creates two ThreadX queues in its own memory, one each way, and hands
+//! It creates two IPC queues, one each way, and hands
 //! them to the resident image as an application request; the resident image
 //! carries their messages across the mailbox block to CPU1's server module.
 //! Over them it runs an `fw_rpc` client on a `QueueTransport`, each queue

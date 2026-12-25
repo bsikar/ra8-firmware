@@ -1,4 +1,4 @@
-//! Non-Secure SysTick guard around NSC calls from ThreadX PSP threads.
+//! Non-Secure SysTick guard around NSC calls from fw_rtos PSP threads.
 //!
 //! Copyright (c) 2026 Brighton Sikarskie
 //! SPDX-License-Identifier: MIT

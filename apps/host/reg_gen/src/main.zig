@@ -120,6 +120,14 @@ fn run(init: std.process.Init) !void {
     };
     defer parsed.deinit();
 
+    var rendered: std.Io.Writer.Allocating = .init(allocator);
+    defer rendered.deinit();
+    generator.generateC23Header(parsed.value, allocator, &rendered.writer) catch |err| {
+        stderr.print("Error generating header from '{s}': {s}\n", .{ resolved_input, @errorName(err) }) catch {};
+        stderr.flush() catch {};
+        return err;
+    };
+
     var io_buf: [4096]u8 = undefined;
     if (opts.output_path) |out_p| {
         const out_file = cwd.createFile(io, out_p, .{}) catch |err| {
@@ -129,11 +137,11 @@ fn run(init: std.process.Init) !void {
         };
         defer out_file.close(io);
         var file_writer = out_file.writer(io, &io_buf);
-        try generator.generateC23Header(parsed.value, allocator, &file_writer.interface);
+        try file_writer.interface.writeAll(rendered.written());
         try file_writer.interface.flush();
     } else {
         var stdout_writer = std.Io.File.stdout().writer(io, &io_buf);
-        try generator.generateC23Header(parsed.value, allocator, &stdout_writer.interface);
+        try stdout_writer.interface.writeAll(rendered.written());
         try stdout_writer.interface.flush();
     }
 }

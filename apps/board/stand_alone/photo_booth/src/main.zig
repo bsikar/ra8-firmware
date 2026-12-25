@@ -184,6 +184,7 @@ var s_cam_src: CamSource = .{};
 var s_cam_state: CamCeuState = .{};
 var s_jpeg_codec: CamCodec = .{};
 var s_jpeg_state: JpegSwState = .{};
+var s_jpeg_ready: bool = false;
 var s_booth: booth.BoothState = .{};
 var s_panel_timing: GlcdcTiming = .{};
 var s_prev_sw1: u8 = 0;
@@ -205,7 +206,8 @@ fn initPanel() bool {
         .panel_timing = &s_panel_timing,
     };
     if (display_init(&cfg, &s_display) != k_ra8_ok) return false;
-    if (display_get_framebuffer(s_display.?, &s_fb) != k_ra8_ok) return false;
+    const disp = s_display orelse return false;
+    if (display_get_framebuffer(disp, &s_fb) != k_ra8_ok) return false;
     const surf: GfxSurface = .{ .pixels = s_fb.pixels, .w = s_fb.width_px, .h = s_fb.height_px, .stride_bytes = s_fb.stride_bytes, .fmt = k_gfx_fmt_rgb565 };
     return fw_gfx_init_surface(&surf) == k_ra8_ok;
 }
@@ -218,7 +220,8 @@ fn initJpegCodec() void {
         .output_height = k_jpeg_h,
         .quality = k_jpeg_quality,
     };
-    _ = fw_camera_codec_jpeg_sw_init(&s_jpeg_codec, &s_jpeg_state, &jcfg);
+    s_jpeg_ready = fw_camera_codec_jpeg_sw_init(&s_jpeg_codec, &s_jpeg_state, &jcfg) == k_ra8_ok;
+    if (!s_jpeg_ready) puts("photo_booth: jpeg codec init failed\r\n");
 }
 
 const k_ceu_pins = [_]u16{
@@ -336,7 +339,7 @@ fn runHardwareSelfTest() void {
     }
     s_booth.effect = .normal;
     const jpeg_len = encodeCurrentFrame();
-    if (jpeg_len <= 4 or s_jpeg_out[0] != 0xFF or s_jpeg_out[1] != 0xD8 or
+    if (jpeg_len <= 4 or jpeg_len > s_jpeg_out.len or s_jpeg_out[0] != 0xFF or s_jpeg_out[1] != 0xD8 or
         s_jpeg_out[jpeg_len - 2] != 0xFF or s_jpeg_out[jpeg_len - 1] != 0xD9)
     {
         puts("photo_booth: hw-selftest FAIL jpeg\r\n");
@@ -348,6 +351,7 @@ fn runHardwareSelfTest() void {
 }
 
 fn encodeCurrentFrame() u32 {
+    if (!s_jpeg_ready) return 0;
     effects.applyEffectToUyvy(&s_cam_raw, &s_cam_fx, effects.k_cam_w, effects.k_cam_h, effects.k_cam_stride, s_booth.effect);
     const frame: CamFrame = .{
         .data = &s_cam_fx,

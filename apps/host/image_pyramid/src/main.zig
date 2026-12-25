@@ -276,8 +276,19 @@ pub fn main(init: std.process.Init) !u8 {
     var stderr_buffer: [1024]u8 = undefined;
     var stdout = std.Io.File.stdout().writer(io, &stdout_buffer);
     var stderr = std.Io.File.stderr().writer(io, &stderr_buffer);
-    const status = execute(init.gpa, io, args, &stdout.interface, &stderr.interface);
-    stdout.interface.flush() catch {};
+    const status = execute(init.gpa, io, args, &stdout.interface, &stderr.interface) catch |err| {
+        stdout.interface.flush() catch {};
+        stderr.interface.flush() catch {};
+        return err;
+    };
+    if (status == 0) {
+        stdout.interface.flush() catch |err| {
+            stderr.interface.flush() catch {};
+            return err;
+        };
+    } else {
+        stdout.interface.flush() catch {};
+    }
     stderr.interface.flush() catch {};
     return status;
 }

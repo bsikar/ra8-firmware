@@ -21,8 +21,7 @@ fn syncStatus(ctx: *t.er_lp_ctx_t) void {
     }
 }
 
-fn finishWake(ctx: *t.er_lp_ctx_t, woken: u32) t.er_lp_wake_reason_t {
-    const mbox = ctx.mailbox.?;
+fn finishWake(ctx: *t.er_lp_ctx_t, mbox: *volatile t.er_lp_mailbox_t, woken: u32) t.er_lp_wake_reason_t {
     var wake: t.er_lp_wake_reason_t = .none;
 
     const req = mbox.turn_req;
@@ -143,7 +142,7 @@ pub export fn er_lowpower_tick_inputs(
 
     if (sw2_down) {
         ctx.idle_ms = 0;
-        ctx.sw2_hold_ms +%= dt_ms;
+        ctx.sw2_hold_ms +|= dt_ms;
         if (!ctx.sw2_toggle_latched and ctx.sw2_hold_ms >= ctx.sw2_toggle_hold_ms) {
             ctx.sw2_toggle_latched = true;
             ctx.prev_sw2_down = true;
@@ -176,10 +175,11 @@ pub export fn er_lowpower_tick_inputs(
     if (!ctx.enabled) return t.k_ra8_ok;
 
     if (ctx.idle_threshold_ms > 0) {
-        ctx.idle_ms +%= dt_ms;
+        ctx.idle_ms +|= dt_ms;
     }
+    const mbox = ctx.mailbox orelse return t.k_ra8_err_not_initialized;
     const due = ctx.handoff_requested or (ctx.idle_threshold_ms > 0 and ctx.idle_ms >= ctx.idle_threshold_ms);
-    if (due and ctx.mailbox.?.m33_sig == t.k_er_lp_m33_ready_sig) {
+    if (due and mbox.m33_sig == t.k_er_lp_m33_ready_sig) {
         out_action.* = .enter_hold;
     }
     return t.k_ra8_ok;
@@ -200,6 +200,7 @@ pub export fn er_lowpower_enter_hold(
     if (!ctx.enabled) return t.k_ra8_err_not_supported;
     const mbox = ctx.mailbox orelse return t.k_ra8_err_not_initialized;
     if (mbox.m33_sig != t.k_er_lp_m33_ready_sig) return t.k_ra8_err_not_initialized;
+    const park_m85 = ctx.ops.park_m85 orelse return t.k_ra8_err_null_ptr;
 
     mbox.held_page = held_page;
     mbox.fb_base = fb_base;
@@ -213,11 +214,10 @@ pub export fn er_lowpower_enter_hold(
 
     if (ctx.ops.before_park) |bp| bp();
     var woken: u32 = 0;
-    const park_m85 = ctx.ops.park_m85 orelse return t.k_ra8_err_null_ptr;
     const err = park_m85(ctx.max_park_iters, &woken);
     if (ctx.ops.after_wake) |aw| aw();
 
-    out_wake.* = finishWake(ctx, woken);
+    out_wake.* = finishWake(ctx, mbox, woken);
     return err;
 }
 

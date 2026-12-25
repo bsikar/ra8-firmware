@@ -27,12 +27,13 @@ fn validateImage(image: Image) error{InvalidImage}!void {
 }
 
 pub fn nextDimensions(width: u16, height: u16, axis: Axis) error{CannotDownsample}!Dimensions {
+    if (width == 0 or height == 0) return error.CannotDownsample;
     return switch (axis) {
-        .columns => if (width == 1) error.CannotDownsample else .{
+        .columns => if (width <= 1) error.CannotDownsample else .{
             .width = width / 2 + width % 2,
             .height = height,
         },
-        .rows => if (height == 1) error.CannotDownsample else .{
+        .rows => if (height <= 1) error.CannotDownsample else .{
             .width = width,
             .height = height / 2 + height % 2,
         },

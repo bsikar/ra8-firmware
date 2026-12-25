@@ -254,3 +254,39 @@ test "er_lowpower: screen-off idle handoff request and wake" {
     try std.testing.expect(!lp.er_lowpower_is_enabled(&ctx));
     try std.testing.expectEqual(er.k_ra8_err_not_supported, lp.er_lowpower_request_handoff(&ctx));
 }
+
+test "er_lowpower: null mailbox and null park_m85 fail closed without mutating state" {
+    resetSim(true);
+    var ctx: er.er_lp_ctx_t = .{};
+    const cfg = defaultCfg(true);
+    var act: er.er_lp_input_action_t = er.k_er_lp_action_none;
+    var wk: er.er_lp_wake_reason_t = er.k_er_lp_wake_none;
+
+    try std.testing.expectEqual(er.k_ra8_ok, lp.er_lowpower_init(&ctx, &cfg));
+
+    // Null park_m85 must fail before mutating mailbox/state or running before_park.
+    const before_park_calls = s_sim.before_park_calls;
+    ctx.ops.park_m85 = null;
+    try std.testing.expectEqual(
+        er.k_ra8_err_null_ptr,
+        lp.er_lowpower_enter_hold(&ctx, 1, 0x68000000, 0x1234, &wk),
+    );
+    try std.testing.expectEqual(er.er_lp_state_t.active, lp.er_lowpower_state(&ctx));
+    try std.testing.expectEqual(before_park_calls, s_sim.before_park_calls);
+
+    // Null mailbox during tick_inputs must return not_initialized rather than panic.
+    ctx.mailbox = null;
+    try std.testing.expectEqual(
+        er.k_ra8_err_not_initialized,
+        lp.er_lowpower_tick_inputs(&ctx, false, false, 16, false, &act),
+    );
+
+    // idle_ms saturates instead of wrapping when M33 is not ready.
+    resetSim(false);
+    var ctx2: er.er_lp_ctx_t = .{};
+    const cfg2 = defaultCfg(true);
+    try std.testing.expectEqual(er.k_ra8_ok, lp.er_lowpower_init(&ctx2, &cfg2));
+    ctx2.idle_ms = std.math.maxInt(u32) - 5;
+    try std.testing.expectEqual(er.k_ra8_ok, lp.er_lowpower_tick_inputs(&ctx2, false, false, 100, false, &act));
+    try std.testing.expectEqual(std.math.maxInt(u32), ctx2.idle_ms);
+}

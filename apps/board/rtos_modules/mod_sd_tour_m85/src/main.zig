@@ -4,9 +4,9 @@
 //! mod_sd_tour_m85 (RA8FW-1023, under RA8FW-289): CPU0 reads the signed
 //! syscall-tour module `mod_tour_m33.fwapp` off the micro-SD card
 //! (card.zig), admits it against the pinned key and reads its manifest
-//! (verify.zig), and runs it through the ThreadX Module Manager (module.zig)
+//! (verify.zig), and runs it through the fw_rtos ModuleManager (module.zig)
 //! with the resident-image half of `fw_app_api_t` (backend.zig): the
-//! image's `_txm_module_manager_application_request` serves every call the
+//! image's `app_request_handler` serves every call the
 //! module makes through the checked dispatch, one logged line each, the
 //! module exits with the pass, and the unload gives the module pool back
 //! whole. Zig throughout; fw_fs is the existing C library.
@@ -25,10 +25,6 @@ pub const tamper_line = "mod_sd_tour_m85: tampered image refused PASS\r\n";
 pub const pass_line = "mod_sd_tour_m85: tour PASS\r\n";
 pub const stack_bytes = 4096;
 pub const priority: u32 = 1;
-
-const tx_success: u32 = 0;
-const no_time_slice: u32 = 0;
-const auto_start: u32 = 1;
 
 var image: [card.file_max]u8 align(8) = undefined;
 var stack: [stack_bytes]u8 align(8) = undefined;

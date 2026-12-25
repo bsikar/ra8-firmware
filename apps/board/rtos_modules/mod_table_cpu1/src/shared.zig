@@ -35,7 +35,7 @@ pub const Block = extern struct {
     signature: u32,
     /// A `Step` value; `Step.none` while every call has succeeded.
     failed_step: u32,
-    /// The ThreadX status the failed step returned.
+    /// The status code the failed step returned.
     result: u32,
     /// Values the module has reported.
     reports: u32,

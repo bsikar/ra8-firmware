@@ -178,6 +178,7 @@ pub fn validateDefinition(def: PeripheralDef, allocator: std.mem.Allocator) Gene
     errdefer allocator.free(validated);
 
     var prev_end: u64 = 0;
+    var max_align: u32 = 1;
     for (def.registers, 0..) |reg, i| {
         if (!isValidIdentifier(reg.name)) return GeneratorError.InvalidIdentifier;
         if (std.mem.indexOf(u8, reg.description, "*/") != null) return GeneratorError.InvalidDescription;
@@ -191,8 +192,10 @@ pub fn validateDefinition(def: PeripheralDef, allocator: std.mem.Allocator) Gene
 
         const offset = std.fmt.parseInt(u64, reg.offset, 0) catch return GeneratorError.InvalidRegisterOffset;
         const size = RegisterSize.fromBits(reg.size) orelse return GeneratorError.InvalidRegisterSize;
-        if (offset % size.byteCount() != 0) return GeneratorError.UnalignedRegister;
-        const reg_end = std.math.add(u64, offset, size.byteCount()) catch return GeneratorError.InvalidRegisterOffset;
+        const byte_count = size.byteCount();
+        if (byte_count > max_align) max_align = byte_count;
+        if (offset % byte_count != 0) return GeneratorError.UnalignedRegister;
+        const reg_end = std.math.add(u64, offset, byte_count) catch return GeneratorError.InvalidRegisterOffset;
 
         if (i > 0) {
             const prev_offset = validated[i - 1].offset;
@@ -212,6 +215,11 @@ pub fn validateDefinition(def: PeripheralDef, allocator: std.mem.Allocator) Gene
             .description = reg.description,
         };
         prev_end = reg_end;
+    }
+
+    const tail_rem = prev_end % max_align;
+    if (tail_rem != 0) {
+        _ = std.math.add(u64, prev_end, max_align - tail_rem) catch return GeneratorError.InvalidRegisterOffset;
     }
 
     return .{

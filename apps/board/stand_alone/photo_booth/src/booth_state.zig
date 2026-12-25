@@ -76,7 +76,7 @@ pub const BoothState = struct {
                 break :blk .none;
             },
             .toggle_mode => blk: {
-                if (self.run_state == .recording) {
+                if (self.run_state == .recording or self.run_state == .countdown) {
                     self.run_state = .viewfinder;
                 }
                 self.mode = self.mode.toggle();
@@ -108,7 +108,7 @@ pub const BoothState = struct {
             return .none;
         }
         self.run_state = .recording;
-        self.video_clip_count += 1;
+        self.video_clip_count +%= 1;
         self.video_frames_in_clip = 0;
         return .record_video_frame;
     }
@@ -126,7 +126,7 @@ pub const BoothState = struct {
                 break :blk .capture_photo;
             },
             .recording => blk: {
-                self.video_frames_in_clip += 1;
+                self.video_frames_in_clip +%= 1;
                 break :blk .record_video_frame;
             },
             .review => blk: {
@@ -143,7 +143,7 @@ pub const BoothState = struct {
     }
 
     pub fn recordEncodedPhoto(self: *BoothState, jpeg_bytes: u32) void {
-        self.photo_count += 1;
+        self.photo_count +%= 1;
         self.last_jpeg_bytes = jpeg_bytes;
         self.total_encoded_bytes +%= jpeg_bytes;
         self.run_state = .review;

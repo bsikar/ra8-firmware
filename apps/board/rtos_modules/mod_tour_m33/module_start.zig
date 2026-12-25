@@ -11,7 +11,7 @@
 //! what the resident image should serve stops the tour with that step's
 //! number as the exit code, so the host names the failure.
 //!
-//! The module never touches a kernel pointer: every call is a ThreadX
+//! The module never touches a kernel pointer: every call is an RTOS
 //! application request through the shims. Addresses it hands the resident
 //! image all come from its data region, so the strings the storage steps
 //! pass live in data statics, not the read-only code image. The manifest

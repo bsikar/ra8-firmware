@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mod_touch_led_m33 (RA8FW-1262): a legible ThreadX Module app. It declares
+//! mod_touch_led_m33 (RA8FW-1262): a legible RMOD module app. It declares
 //! `display | led` capabilities in its signed `.fwapp` manifest, clears LED0
 //! and draws a dark slate region, polls `touchEvent()` for a screen press, and
 //! lights LED0 while repainting the region green, then exits cleanly (`exit(0)`).

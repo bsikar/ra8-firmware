@@ -10,8 +10,8 @@ const k_er_accel_rgb_mask: u32 = 0x00FF_FFFF;
 const k_er_accel_align_mask: usize = 3;
 
 const ClipRect = struct {
-    dst_x: i16 = 0,
-    dst_y: i16 = 0,
+    dst_x: i32 = 0,
+    dst_y: i32 = 0,
     src_x: u16 = 0,
     src_y: u16 = 0,
     width: u16 = 0,
@@ -48,18 +48,20 @@ fn clipBlit(
     clip_x1: i32,
     clip_y1: i32,
 ) ?ClipRect {
-    const x0 = if (dst_x > clip_x0) dst_x else clip_x0;
-    const y0 = if (dst_y > clip_y0) dst_y else clip_y0;
-    const rx = dst_x + @as(i32, src_w);
-    const ry = dst_y + @as(i32, src_h);
-    const x1 = if (rx < clip_x1) rx else clip_x1;
-    const y1 = if (ry < clip_y1) ry else clip_y1;
+    const dx64: i64 = dst_x;
+    const dy64: i64 = dst_y;
+    const x0: i64 = @max(dx64, @as(i64, clip_x0));
+    const y0: i64 = @max(dy64, @as(i64, clip_y0));
+    const rx: i64 = dx64 + @as(i64, src_w);
+    const ry: i64 = dy64 + @as(i64, src_h);
+    const x1: i64 = @min(rx, @as(i64, clip_x1));
+    const y1: i64 = @min(ry, @as(i64, clip_y1));
     if (x0 >= x1 or y0 >= y1) return null;
     return .{
         .dst_x = @intCast(x0),
         .dst_y = @intCast(y0),
-        .src_x = @intCast(x0 - dst_x),
-        .src_y = @intCast(y0 - dst_y),
+        .src_x = @intCast(x0 - dx64),
+        .src_y = @intCast(y0 - dy64),
         .width = @intCast(x1 - x0),
         .height = @intCast(y1 - y0),
     };
@@ -135,7 +137,14 @@ fn accelFillRect(
         .height_px = h,
         .color_argb8888 = k_er_accel_alpha_opaque | (color & k_er_accel_rgb_mask),
     };
-    const fill_rect = state.cfg.ops.?.fill_rect.?;
+    const ops = state.cfg.ops orelse {
+        state.stats.sw_fallbacks +%= 1;
+        return t.k_ra8_err_null_ptr;
+    };
+    const fill_rect = ops.fill_rect orelse {
+        state.stats.sw_fallbacks +%= 1;
+        return t.k_ra8_err_null_ptr;
+    };
     const rc = fill_rect(&rect);
     if (rc != t.k_ra8_ok) {
         state.stats.sw_fallbacks +%= 1;
@@ -241,7 +250,10 @@ pub export fn er_render_accel_deinit(state_opt: ?*t.er_render_accel_t) callconv(
     const state = state_opt orelse return t.k_ra8_err_null_ptr;
     if (!state.initialized) return t.k_ra8_err_not_initialized;
     _ = fw_gfx_set_accel(null);
-    const err = state.cfg.ops.?.deinit.?();
+    const err = if (state.cfg.ops) |ops|
+        if (ops.deinit) |deinit| deinit() else t.k_ra8_err_null_ptr
+    else
+        t.k_ra8_err_null_ptr;
     state.initialized = false;
     state.stats.drw_active = false;
     return err;

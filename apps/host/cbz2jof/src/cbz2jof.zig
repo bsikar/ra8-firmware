@@ -357,18 +357,15 @@ fn convertEntry(
     defer if (!input_deleted) tmp_dir.deleteFile(io, input_tmp.name) catch {};
 
     {
+        defer input_tmp.file.close(io);
         var write_buf: [8192]u8 = undefined;
         var bw = BoundedFileWriter.init(io, input_tmp.file, max_image_bytes, &write_buf);
-        const extract_res = ze.extractTo(file_reader, &bw.interface);
-        const flush_res = bw.interface.flush();
-        input_tmp.file.close(io);
-
-        extract_res catch |err| {
+        ze.extractTo(file_reader, &bw.interface) catch |err| {
             if (bw.exceeded) return error.ImageTooLarge;
             if (bw.write_err) |werr| return werr;
             return err;
         };
-        flush_res catch |err| {
+        bw.interface.flush() catch |err| {
             if (bw.exceeded) return error.ImageTooLarge;
             if (bw.write_err) |werr| return werr;
             return err;

@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! mod_helium_m85's module (RA8FW-820, under RA8FW-428): a ThreadX module
+//! mod_helium_m85's module (RA8FW-820, under RA8FW-428): an RMOD module
 //! built for the M85 with MVE whose start thread keeps its own Helium state.
 //!
 //! It loads S0-S31 (Q0-Q7) with `lane_base + n` and VPR.P0 with `vpr_p0`,
@@ -26,7 +26,7 @@ pub const vpr_p0: u32 = 0x5A5A;
 /// S0-S31, the eight Q registers' lanes.
 pub const lanes = 32;
 
-/// TX_WAIT_FOREVER.
+/// Maximum sleep duration sentinel.
 const forever: u32 = 0xFFFF_FFFF;
 
 /// `r1 = lane_base`.

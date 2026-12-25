@@ -57,6 +57,12 @@ pub fn tour(_: [*:0]const u8, payload: []const u8) Fail!u32 {
         rtos.grant.Capabilities.all_standard,
         false,
     ) catch return error.load;
+    var cleaned = false;
+    errdefer if (!cleaned) {
+        mgr.stopModule(mid) catch {};
+        mgr.unloadModule(mid) catch {};
+        backend.deregistered();
+    };
     const held = try poolFree();
     const span = mgr.moduleRamSpan(mid) orelse return error.load;
     backend.registered(span.start, span.end);
@@ -69,6 +75,7 @@ pub fn tour(_: [*:0]const u8, payload: []const u8) Fail!u32 {
     mgr.stopModule(mid) catch return error.stop;
     mgr.unloadModule(mid) catch return error.unload;
     backend.deregistered();
+    cleaned = true;
     const after = try poolFree();
     if (held >= before or after != before) return error.leak;
     return code;

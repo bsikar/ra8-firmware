@@ -5,7 +5,7 @@
 //! the signed hello-world module `mod_hello_m33.fwapp` off the micro-SD card
 //! (card.zig), admits it against the pinned key and checks a tampered copy
 //! is refused (verify.zig, RA8FW-831), and runs it
-//! unprivileged through the ThreadX Module Manager (module.zig): memory load,
+//! unprivileged through the fw_rtos ModuleManager (module.zig): memory load,
 //! start, ten runs of its start thread, stop, unload, and the same again from
 //! the same image, with the module pool back to its size after each unload
 //! (RA8FW-1022). Then the negative
@@ -36,10 +36,6 @@ pub const next_line = "mod_sd_hello_m85: next app loaded and ran after the kill 
 pub const hello_cycles = 2;
 pub const stack_bytes = 4096;
 pub const priority: u32 = 1;
-
-const tx_success: u32 = 0;
-const no_time_slice: u32 = 0;
-const auto_start: u32 = 1;
 
 var image: [card.file_max]u8 align(8) = undefined;
 var fault_image: [card.file_max]u8 align(8) = undefined;

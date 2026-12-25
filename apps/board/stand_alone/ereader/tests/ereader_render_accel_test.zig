@@ -326,3 +326,28 @@ test "er_render_accel: validation and fail-closed guards" {
     try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
     try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
 }
+
+test "er_render_accel: extreme off-screen blit coordinates do not overflow" {
+    resetFixture();
+    try std.testing.expectEqual(
+        c.k_ra8_ok,
+        c.fw_gfx_init(&s_fb_hw, k_t_fb_w, k_t_fb_h, c.k_ra8_gfx_format_rgb565),
+    );
+    var accel: er.er_render_accel_t = .{};
+    const cfg: er.er_render_accel_cfg_t = .{
+        .fb_pixels = &s_fb_hw,
+        .fb_width_px = k_t_fb_w,
+        .fb_height_px = k_t_fb_h,
+        .fb_pitch_px = k_t_fb_w,
+        .ops = &k_fake_ops,
+    };
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_init(&accel, &cfg));
+
+    // Extreme positive/negative dst coordinates past i16/i32 boundaries must clip cleanly.
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, std.math.maxInt(i32) - 4, 0));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, -40000, -40000));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_blit_gray8(&s_gray8, k_t_img_w, k_t_img_h, 40000, 40000));
+
+    try std.testing.expectEqual(c.k_ra8_ok, accel_mod.er_render_accel_deinit(&accel));
+    try std.testing.expectEqual(c.k_ra8_ok, c.fw_gfx_deinit());
+}

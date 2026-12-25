@@ -349,3 +349,16 @@ test "generateC23Header 16-bit offset width alignment" {
     try std.testing.expect(std.mem.indexOf(u8, output, "typedef enum : uint16_t {") != null);
     try std.testing.expect(std.mem.indexOf(u8, output, "k_dma0_cfg_offset = 0x0100U") != null);
 }
+
+test "validateDefinition rejects tail padding u64 overflow" {
+    const allocator = std.testing.allocator;
+    const def = PeripheralDef{
+        .peripheral = "OVERFLOW0",
+        .base_address = "0x40000000",
+        .registers = &[_]Register{
+            .{ .name = "WIDE", .offset = "0x00", .size = 64, .description = "Wide register" },
+            .{ .name = "TAIL", .offset = "0xFFFFFFFFFFFFFFFC", .size = 8, .description = "Tail byte" },
+        },
+    };
+    try std.testing.expectError(GeneratorError.InvalidRegisterOffset, validateDefinition(def, allocator));
+}

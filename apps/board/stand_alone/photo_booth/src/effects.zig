@@ -4,6 +4,8 @@
 //! Zero-allocation UYVY422->RGB565 converter and real-time visual effects
 //! for the EK-RA8D2 photo_booth application.
 
+const std = @import("std");
+
 pub const k_cam_w: u16 = 640;
 pub const k_cam_h: u16 = 480;
 pub const k_cam_stride: usize = @as(usize, k_cam_w) * 2;
@@ -22,8 +24,8 @@ pub const Effect = enum(u8) {
     pub const count: usize = 8;
 
     pub fn next(self: Effect) Effect {
-        const raw: u8 = @intFromEnum(self);
-        return @enumFromInt((raw + 1) % count);
+        const raw: u8 = @backingInt(self);
+        return @fromBackingInt(@intCast((raw + 1) % count));
     }
 
     pub fn label(self: Effect) [*:0]const u8 {
@@ -104,7 +106,7 @@ pub fn applyPixelEffect(rgb: Rgb, effect: Effect, x: u16, y: u16, w: u16, h: u16
         },
         .frame_border => blk: {
             const border: u16 = 8;
-            if (x < border or y < border or x + border >= w or y + border >= h) {
+            if (x < border or y < border or (x +| border) >= w or (y +| border) >= h) {
                 break :blk .{ .r = 240, .g = 225, .b = 180 };
             }
             break :blk rgb;
@@ -126,6 +128,16 @@ pub fn sampleUyvyRgb(src: []const u8, stride: usize, src_x: u16, src_y: u16) Rgb
 
 /// Render an UYVY422 source frame into an RGB565 destination viewport with nearest-neighbor
 /// scaling and the active effect.
+fn uyvyMinRowBytes(width: u16) usize {
+    const pairs: usize = (@as(usize, width) + 1) / 2;
+    return pairs * 4;
+}
+
+fn checkedSurfaceSize(height: u16, stride: usize, row_elems: usize) ?usize {
+    const rows_off = std.math.mul(usize, @as(usize, height - 1), stride) catch return null;
+    return std.math.add(usize, rows_off, row_elems) catch null;
+}
+
 pub fn renderUyvyToRgb565(
     src: []const u8,
     src_w: u16,
@@ -138,7 +150,9 @@ pub fn renderUyvyToRgb565(
     effect: Effect,
 ) void {
     if (src_w == 0 or src_h == 0 or dst_w == 0 or dst_h == 0) return;
-    if (src.len < @as(usize, src_h - 1) * src_stride + @as(usize, src_w) * 2) return;
+    const src_needed = checkedSurfaceSize(src_h, src_stride, uyvyMinRowBytes(src_w)) orelse return;
+    const dst_needed = checkedSurfaceSize(dst_h, dst_stride_px, @as(usize, dst_w)) orelse return;
+    if (src.len < src_needed or dst.len < dst_needed) return;
     for (0..dst_h) |dy| {
         const sy: u16 = @intCast((dy * src_h) / dst_h);
         const row_off = dy * dst_stride_px;
@@ -155,8 +169,9 @@ pub fn renderUyvyToRgb565(
 /// Write an effected UYVY422 buffer (used when encoding still/video JPEGs with effects baked in).
 pub fn applyEffectToUyvy(src: []const u8, dst: []u8, width: u16, height: u16, stride: usize, effect: Effect) void {
     if (width == 0 or height == 0) return;
-    const needed = @as(usize, height - 1) * stride + @as(usize, width) * 2;
-    if (src.len < needed or dst.len < needed) return;
+    const src_needed = checkedSurfaceSize(height, stride, uyvyMinRowBytes(width)) orelse return;
+    const dst_needed = checkedSurfaceSize(height, stride, @as(usize, width) * 2) orelse return;
+    if (src.len < src_needed or dst.len < dst_needed) return;
     for (0..height) |y| {
         const row_base = y * stride;
         var x: usize = 0;
@@ -195,14 +210,18 @@ fn rgbToCr(r0: Rgb, r1: Rgb) u8 {
 
 /// Generate a deterministic animated UYVY422 color-bar test frame when no sensor is attached.
 pub fn fillTestPatternUyvy(dst: []u8, width: u16, height: u16, stride: usize, tick: u32) void {
-    const needed = @as(usize, height - 1) * stride + @as(usize, width) * 2;
-    if (width == 0 or height == 0 or dst.len < needed) return;
+    if (width == 0 or height == 0) return;
+    const needed = checkedSurfaceSize(height, stride, @as(usize, width) * 2) orelse return;
+    if (dst.len < needed) return;
+    const tick_y: u64 = (@as(u64, tick) * 2) % height;
+    const tick_x: u64 = (@as(u64, tick) * 4) % 160;
     for (0..height) |y| {
         const row = y * stride;
-        const luma: u8 = @intCast(40 + ((((y + tick * 2) % height) * 180) / height));
+        const phase_y: usize = @intCast((@as(u64, y) + tick_y) % height);
+        const luma: u8 = @intCast(40 + ((phase_y * 180) / height));
         var x: usize = 0;
         while (x + 1 < width) : (x += 2) {
-            const band = ((x + tick * 4) / 40) % 4;
+            const band = ((@as(u64, x) + tick_x) / 40) % 4;
             const cb: u8 = switch (band) {
                 0 => 90,
                 1 => 165,

@@ -68,4 +68,13 @@ test "plan alternates columns then rows" {
     _ = try degrade.plan(2, 2, 2);
     try std.testing.expectError(error.TooManyLevels, degrade.plan(2, 2, 3));
     try std.testing.expectError(error.TooManyLevels, degrade.plan(65_535, 65_535, 17));
+    try std.testing.expectError(error.TooManyLevels, degrade.plan(0, 10, 1));
+    try std.testing.expectError(error.TooManyLevels, degrade.plan(10, 0, 1));
+}
+
+test "nextDimensions rejects zero dimensions" {
+    try std.testing.expectError(error.CannotDownsample, degrade.nextDimensions(0, 5, .columns));
+    try std.testing.expectError(error.CannotDownsample, degrade.nextDimensions(5, 0, .columns));
+    try std.testing.expectError(error.CannotDownsample, degrade.nextDimensions(0, 5, .rows));
+    try std.testing.expectError(error.CannotDownsample, degrade.nextDimensions(5, 0, .rows));
 }

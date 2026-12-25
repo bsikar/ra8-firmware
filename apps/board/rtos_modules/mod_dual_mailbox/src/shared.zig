@@ -18,20 +18,8 @@ pub const pass_ticks: u32 = 10;
 /// Where the server module is asked to store: just past this block, in
 /// shared SRAM and outside every MPU region CPU1's manager gives it.
 pub const poke_address: u32 = 0x2210_0100;
-/// One ThreadX queue message: sixteen 32-bit words (`service.message_words`).
+/// One RTOS queue message: sixteen 32-bit words (`service.message_words`).
 pub const message_words = 16;
-
-/// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_start_stop_thread) in
-/// the M85's threadx_m85_modules build (RA8FW-825).
-pub const m85_start_thread_offset = 0xC0;
-/// The same offset in CPU1's threadx_m33_modules build, which lays the
-/// instance out differently (measured in the emulator: TX_THREAD_ID sits at
-/// +0xD0, as mod_manager_cpu1 already reads it).
-pub const cpu1_start_thread_offset = 0xD0;
-/// offsetof(TX_THREAD, tx_thread_run_count), past the start thread offset.
-pub const run_count_offset = 4;
-/// TX_THREAD_ID, the first word of a created TX_THREAD.
-pub const tx_thread_id: u32 = 0x5448_5244;
 
 /// The CPU1 manager step that failed, if any.
 pub const Step = struct {
@@ -40,7 +28,7 @@ pub const Step = struct {
     pub const object_pool: u32 = 2;
     pub const load: u32 = 3;
     pub const start: u32 = 4;
-    /// The start thread was not at `cpu1_start_thread_offset`.
+    /// The module's start thread could not be inspected.
     pub const thread: u32 = 5;
     /// CPU1's server module never attached its queues.
     pub const attach: u32 = 6;
@@ -67,7 +55,7 @@ pub const Block = extern struct {
     signature: u32 = 0,
     /// A `Step` value; `Step.none` while every call has succeeded.
     failed_step: u32 = Step.none,
-    /// The ThreadX status the failed step returned.
+    /// The status code the failed step returned.
     result: u32 = 0,
     /// CPU1's module start thread run count, copied once per tick.
     module_runs: u32 = 0,
@@ -83,10 +71,4 @@ pub const Block = extern struct {
 
 pub fn block() *volatile Block {
     return @ptrFromInt(address);
-}
-
-/// The word at `offset` in a module instance.
-pub fn instanceWord(instance: []const u8, offset: usize) u32 {
-    const word: *align(1) const volatile u32 = @ptrCast(&instance[offset]);
-    return word.*;
 }

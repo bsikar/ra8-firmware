@@ -15,8 +15,6 @@ const memory = app_api.memory;
 const Status = abi.Status;
 const Word = abi.Word;
 
-/// offsetof(TXM_MODULE_INSTANCE, txm_module_instance_data_start) / `_data_end`
-/// on the cortex_m33 module port headers used by the M85 manager.
 const screen_width: u16 = 64;
 const screen_height: u16 = 64;
 var shadow: [@as(usize, screen_width) * screen_height * 4]u8 = undefined;
@@ -113,7 +111,12 @@ fn backendScreen(_: *anyopaque, _: *const kernel.Caller) abi.ScreenInfo {
     return .{ .width = screen_width, .height = screen_height, .bytes_per_pixel = 4 };
 }
 
+fn rectInBounds(rect: abi.Rect) bool {
+    return (@as(u32, rect.x) + rect.w) <= screen_width and (@as(u32, rect.y) + rect.h) <= screen_height;
+}
+
 fn backendFill(_: *anyopaque, _: *const kernel.Caller, rect: abi.Rect, argb: u32) Status {
+    if (!rectInBounds(rect)) return .bad_argument;
     var y: u32 = rect.y;
     while (y < @as(u32, rect.y) + rect.h) : (y += 1) {
         var x: u32 = rect.x;
@@ -125,9 +128,11 @@ fn backendFill(_: *anyopaque, _: *const kernel.Caller, rect: abi.Rect, argb: u32
 }
 
 fn backendBlit(_: *anyopaque, _: *const kernel.Caller, rect: abi.Rect, pixels: []const u8) Status {
+    if (!rectInBounds(rect)) return .bad_argument;
+    const row_bytes = @as(usize, rect.w) * 4;
+    if (pixels.len < @as(usize, rect.h) * row_bytes) return .bad_argument;
     var y: u32 = 0;
     while (y < rect.h) : (y += 1) {
-        const row_bytes = @as(usize, rect.w) * 4;
         const src = pixels[y * row_bytes ..][0..row_bytes];
         const dst = (@as(usize, rect.y) + y) * screen_width + rect.x;
         @memcpy(shadow[dst * 4 ..][0..row_bytes], src);

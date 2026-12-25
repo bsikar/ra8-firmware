@@ -30,7 +30,7 @@ pub const Block = extern struct {
     signature: u32,
     /// A `Step` value; `Step.none` while every call has succeeded.
     failed_step: u32,
-    /// The ThreadX status the failed step returned.
+    /// The status code the failed step returned.
     result: u32,
     /// The current round's start-thread run count, copied once per tick.
     module_runs: u32,

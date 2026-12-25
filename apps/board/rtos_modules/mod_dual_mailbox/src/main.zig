@@ -60,11 +60,12 @@ fn park() noreturn {
 
 fn moduleSlice(base: *const anyopaque) []const u8 {
     const ptr: [*]const u8 = @ptrCast(base);
-    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..@sizeOf(rtos.module.ModuleHeader)]);
-    const total = @sizeOf(rtos.module.ModuleHeader) +
-        @as(usize, hdr.reloc_count) * @sizeOf(rtos.module.RelocEntry) +
-        @as(usize, hdr.code_size) +
-        @as(usize, hdr.data_size);
+    const hdr_size = @sizeOf(rtos.module.ModuleHeader);
+    const hdr = std.mem.bytesToValue(rtos.module.ModuleHeader, ptr[0..hdr_size]);
+    const reloc_bytes = std.math.mul(usize, @as(usize, hdr.reloc_count), @sizeOf(rtos.module.RelocEntry)) catch return ptr[0..hdr_size];
+    const with_relocs = std.math.add(usize, hdr_size, reloc_bytes) catch return ptr[0..hdr_size];
+    const with_code = std.math.add(usize, with_relocs, @as(usize, hdr.code_size)) catch return ptr[0..hdr_size];
+    const total = std.math.add(usize, with_code, @as(usize, hdr.data_size)) catch return ptr[0..hdr_size];
     return ptr[0..total];
 }
 
@@ -90,8 +91,12 @@ var gone: bool = false;
 fn onAppRequest(_: u8, request: u32, param_1: u32, param_2: u32, _: u32) i32 {
     switch (request) {
         service.Report.base + service.Report.attach => {
-            attached[1] = param_2;
-            @atomicStore(usize, &attached[0], param_1, .release);
+            if (param_1 == 0 or param_2 == 0) {
+                _ = @atomicRmw(u32, &mismatches, .Add, 1, .release);
+            } else {
+                attached[1] = param_2;
+                @atomicStore(usize, &attached[0], param_1, .release);
+            }
         },
         service.Report.base + service.Report.value => {
             const step = @atomicLoad(u32, &reports, .monotonic);
@@ -107,8 +112,9 @@ fn onAppRequest(_: u8, request: u32, param_1: u32, param_2: u32, _: u32) i32 {
 
 fn pumpOnce(block: *volatile shared.Block) void {
     const up = @atomicLoad(usize, &attached[0], .acquire);
-    if (up == 0) return;
-    const down: *anyopaque = @ptrFromInt(attached[1]);
+    const down_raw = attached[1];
+    if (up == 0 or down_raw == 0) return;
+    const down: *anyopaque = @ptrFromInt(down_raw);
     while (pump.send(&ipc_pool, @ptrFromInt(up), &block.request) or pump.take(&ipc_pool, &block.reply, down)) {}
 }
 

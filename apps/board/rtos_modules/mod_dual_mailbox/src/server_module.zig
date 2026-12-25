@@ -2,9 +2,9 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! mod_dual_server_m33's start thread (RA8FW-849): the `fw_rpc` server
-//! mod_dual_mailbox's M85 module calls, as a ThreadX module on CPU1.
+//! mod_dual_mailbox's M85 module calls, as an RMOD module on CPU1.
 //!
-//! It creates two ThreadX queues in its own memory, requests in and replies
+//! It creates two IPC queues, requests in and replies
 //! out, and hands them to CPU1's resident image as an application request.
 //! The resident image only moves queue messages between them and the mailbox
 //! block (pump.zig). The module answers `add` on them once a tick, through

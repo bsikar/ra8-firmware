@@ -124,3 +124,47 @@ test "mode toggle while recording safely returns to viewfinder" {
     try std.testing.expectEqual(booth.CaptureMode.photo, st.mode);
     try std.testing.expectEqual(booth.RunState.viewfinder, st.run_state);
 }
+
+test "fillTestPatternUyvy handles zero dimensions and max u32 tick without panicking" {
+    var buf: [32]u8 = @splat(0xAA);
+    effects.fillTestPatternUyvy(&buf, 0, 0, 0, 0);
+    effects.fillTestPatternUyvy(&buf, 8, 0, 16, 0);
+    effects.fillTestPatternUyvy(&buf, 0, 4, 16, 0);
+    try std.testing.expectEqual(@as(u8, 0xAA), buf[0]);
+
+    effects.fillTestPatternUyvy(&buf, 4, 4, 8, std.math.maxInt(u32));
+    try std.testing.expect(buf[1] >= 40 and buf[1] <= 220);
+}
+
+test "renderUyvyToRgb565 and applyEffectToUyvy guard short buffers and odd widths" {
+    var src_small: [6]u8 = @splat(128);
+    var dst_small: [6]u8 = @splat(0x55);
+    var fb_small: [2]u16 = @splat(0x1234);
+    // Odd width 3 requires 8-byte UYVY macropixel row; 6 bytes must be rejected without OOB.
+    effects.renderUyvyToRgb565(&src_small, 3, 1, 6, &fb_small, 2, 1, 2, .normal);
+    try std.testing.expectEqual(@as(u16, 0x1234), fb_small[0]);
+    effects.applyEffectToUyvy(&src_small, &dst_small, 3, 1, 6, .mirror);
+    try std.testing.expectEqual(@as(u8, 0x55), dst_small[0]);
+
+    // Valid source but undersized dst framebuffer must be ignored safely.
+    var src_ok: [8]u8 = @splat(128);
+    var fb_short: [1]u16 = @splat(0x9999);
+    effects.renderUyvyToRgb565(&src_ok, 4, 1, 8, &fb_short, 4, 1, 4, .normal);
+    try std.testing.expectEqual(@as(u16, 0x9999), fb_short[0]);
+
+    // Frame border near u16 max must not overflow.
+    const border_px = effects.applyPixelEffect(.{ .r = 1, .g = 2, .b = 3 }, .frame_border, std.math.maxInt(u16), std.math.maxInt(u16), std.math.maxInt(u16), std.math.maxInt(u16));
+    try std.testing.expectEqual(@as(u8, 240), border_px.r);
+}
+
+test "mode toggle during countdown returns to viewfinder without firing photo capture" {
+    var st = booth.BoothState{};
+    try std.testing.expectEqual(booth.TickAction.none, st.handleInput(.shutter));
+    try std.testing.expectEqual(booth.RunState.countdown, st.run_state);
+
+    try std.testing.expectEqual(booth.TickAction.none, st.handleInput(.toggle_mode));
+    try std.testing.expectEqual(booth.CaptureMode.video, st.mode);
+    try std.testing.expectEqual(booth.RunState.viewfinder, st.run_state);
+    try std.testing.expectEqual(@as(u8, 0), st.countdown_remaining);
+    try std.testing.expectEqual(booth.TickAction.none, st.handleInput(.tick));
+}
