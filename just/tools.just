@@ -52,7 +52,9 @@ view file headless="0": viewer
     #!/usr/bin/env bash
     set -euo pipefail
     extra=()
-    [ "{{ headless }}" = "1" ] && extra=(--headless --dump-ppm /tmp/ra8_view.ppm)
+    if [ "{{ headless }}" = "1" ]; then
+        extra=(--headless --dump-ppm /tmp/ra8_view.ppm)
+    fi
     tools/rabook_viewer/build/bin/rabook_viewer "{{ file }}" "${extra[@]}"
 
 # Self-test the Model Context Protocol dev server (tools/mcp)
@@ -107,13 +109,14 @@ rabook_fixture:
 bluenoise_update:
     #!/usr/bin/env bash
     set -euo pipefail
-    if ! command -v zig >/dev/null 2>&1; then
-        echo "bluenoise_update: zig is required" >&2
+    zig_bin="${RA8_ZIG:-zig}"
+    if ! command -v "$zig_bin" >/dev/null 2>&1 && [ ! -x "$zig_bin" ]; then
+        echo "bluenoise_update: zig is required ($zig_bin not found)" >&2
         exit 127
     fi
     mask="libs/fw_gfx/src/internal/dither_mask.zig"
-    "${RA8_ZIG:-zig}" build gen-tool && ./zig-out/bin/ra8_gen bluenoise-mask
-    zig fmt "$mask"
+    "$zig_bin" build gen-tool && ./zig-out/bin/ra8_gen bluenoise-mask
+    "$zig_bin" fmt "$mask"
 
 # Build cache_bench host executable
 build_cache_bench:

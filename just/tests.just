@@ -38,7 +38,7 @@ zig:
     "{{ just_executable() }}" zig::test
 
 clean:
-    rm -rf tests/build*
+    rm -rf tests/build* tests/zig-out tests/.zig-cache
 
 # Run CI configuration, affected-test, and HIL harness self-tests
 ci_scripts:

@@ -53,10 +53,10 @@ they are visible:
    the SVG rasteriser) whereas `.rabook` stores **already-decoded 4bpp** with no
    header -- so reflow cannot consume a `.rabook` raster as-is. Rendering
    fixed-layout books in the flow needs a book-backed image path: the
-   `sh_image.c` 4bpp row-streaming decode, resolved by `<img src>` to an image
+   `sh_image.zig` 4bpp row-streaming decode, resolved by `<img src>` to an image
    index.
 
 Memory fit is a non-issue: the RBKC container plus `fw_vmem` demand paging
-already carry books far larger than RAM, and `sh_image.c` decodes a full-page
+already carry books far larger than RAM, and `sh_image.zig` decodes a full-page
 raster one source row at a time from the page cache, so a single page image
 never needs to be fully resident.
