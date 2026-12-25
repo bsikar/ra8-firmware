@@ -22,7 +22,8 @@
     "src/transitions.zig",
     "src/compositor.zig",
     "src/thumb_grid.zig",
-    "src/screensaver.zig"
+    "src/screensaver.zig",
+    "src/widgets.zig"
   ],
-  "minimum_tests": 52
+  "minimum_tests": 54
 }

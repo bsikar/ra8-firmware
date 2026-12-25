@@ -29,6 +29,7 @@ pub const transitions = @import("transitions.zig");
 pub const compositor = @import("compositor.zig");
 pub const thumb_grid = @import("thumb_grid.zig");
 pub const screensaver = @import("screensaver.zig");
+pub const widgets = @import("widgets.zig");
 
 test {
     std.testing.refAllDecls(@This());

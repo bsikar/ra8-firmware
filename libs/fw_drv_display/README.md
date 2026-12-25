@@ -49,3 +49,6 @@ python3 scripts/checks/check_file_size.py libs/fw_drv_display/src/*.zig libs/fw_
 ### Phase 7: Screensaver & Thumbnail Card Grid
 - `src/thumb_grid.zig`: Zero-heap 4-bpp image downsampler (`area_box`, `bilinear`, `nearest`) and card-grid layout/hit-test/renderer for library covers and camera gallery thumbnails (selection border, unread/progress pills, clipping).
 - `src/screensaver.zig`: Zero-heap sleep/power-off E-Ink screensaver renderer (`book_cover`, `clock_badge`, `charging_badge`, `critical_warning`) coordinated with `TransitionPlanner` and `WaveformScheduler` for clean `GC16` clear -> HV power-down finish.
+
+### Phase 8: Core 4-bpp E-Ink Widgets & Unified Hit-Testing
+- `src/widgets.zig`: Zero-heap 4-bpp E-Ink UI widgets (`ListRow` with chevron/toggle/slider, `TabBar`, `ProgressBar`, focus-bordered `Button`, `TextInput` with selection highlight and caret) + Light/Dark `Palette` and unified `HitMap` touch hit-testing.
