@@ -376,34 +376,54 @@ test "supervisor isolates worker panic, SIGSEGV, OOM, and hang while sibling cas
     const clean_path = try std.fs.path.join(arena, &.{ base, "clean_pool.elf" });
     try eh.reports.writeFileCreatingParents(io, clean_path, clean_elf);
 
-    const cases = [_]eh.manifest_loader.CaseSpec{
+    // Crash-isolation pool uses generous watchdog headroom so Debug DWARF
+    // stack unwinding under heavy host contention never races the watchdog.
+    const crash_cases = [_]eh.manifest_loader.CaseSpec{
         .{ .id = "iso/panic", .app = "panic_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "panic" },
         .{ .id = "iso/pass1", .app = "pass_1", .elf_path = clean_path, .mode = "alive", .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 } },
         .{ .id = "iso/segv", .app = "segv_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "segv" },
         .{ .id = "iso/oom", .app = "oom_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "oom" },
+    };
+
+    const crash_summary = try eh.supervisor.runPool(alloc, arena, io, &crash_cases, .{
+        .worker_exe = worker_path,
+        .workers = 2,
+        .mem_limit_bytes = 1024 * 1024 * 1024, // 1 GiB per-worker RLIMIT_AS
+        .case_timeout_ms = 15_000,
+        .heartbeat_timeout_ms = 15_000,
+    });
+
+    try std.testing.expectEqual(@as(usize, 4), crash_summary.total);
+    try std.testing.expectEqual(@as(usize, 1), crash_summary.passed);
+    try std.testing.expectEqual(@as(usize, 3), crash_summary.crashes);
+    try std.testing.expectEqual(@as(usize, 0), crash_summary.timeouts);
+    try std.testing.expect(crash_summary.worker_respawns >= 3);
+
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, crash_summary.cases[0].verdict); // panic
+    try std.testing.expect(std.mem.indexOf(u8, crash_summary.cases[0].detail, "panic") != null);
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, crash_summary.cases[1].verdict); // pass_1
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, crash_summary.cases[2].verdict); // segv
+    try std.testing.expectEqual(eh.ipc.Verdict.crash, crash_summary.cases[3].verdict); // oom
+
+    // Separate short-timeout pool exercises watchdog hang kill (SIGABRT -> SIGKILL) + respawn.
+    const hang_cases = [_]eh.manifest_loader.CaseSpec{
         .{ .id = "iso/hang", .app = "hang_case", .elf_path = clean_path, .mode = "alive", .selftest_fault = "hang" },
         .{ .id = "iso/pass2", .app = "pass_2", .elf_path = clean_path, .mode = "alive", .budgets = .{ .max_virtual_ms = 5, .max_instructions = 500 } },
     };
 
-    const summary = try eh.supervisor.runPool(alloc, arena, io, &cases, .{
+    const hang_summary = try eh.supervisor.runPool(alloc, arena, io, &hang_cases, .{
         .worker_exe = worker_path,
         .workers = 2,
-        .mem_limit_bytes = 1024 * 1024 * 1024, // 1 GiB per-worker RLIMIT_AS
-        .case_timeout_ms = 2500,
-        .heartbeat_timeout_ms = 2500,
+        .mem_limit_bytes = 1024 * 1024 * 1024,
+        .case_timeout_ms = 1500,
+        .heartbeat_timeout_ms = 1500,
     });
 
-    try std.testing.expectEqual(@as(usize, 6), summary.total);
-    try std.testing.expectEqual(@as(usize, 2), summary.passed);
-    try std.testing.expectEqual(@as(usize, 3), summary.crashes);
-    try std.testing.expectEqual(@as(usize, 1), summary.timeouts);
-    try std.testing.expect(summary.worker_respawns >= 4);
-
-    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[0].verdict); // panic
-    try std.testing.expect(std.mem.indexOf(u8, summary.cases[0].detail, "panic") != null);
-    try std.testing.expectEqual(eh.ipc.Verdict.pass, summary.cases[1].verdict); // pass_1
-    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[2].verdict); // segv
-    try std.testing.expectEqual(eh.ipc.Verdict.crash, summary.cases[3].verdict); // oom
-    try std.testing.expectEqual(eh.ipc.Verdict.timeout, summary.cases[4].verdict); // hang
-    try std.testing.expectEqual(eh.ipc.Verdict.pass, summary.cases[5].verdict); // pass_2
+    try std.testing.expectEqual(@as(usize, 2), hang_summary.total);
+    try std.testing.expectEqual(@as(usize, 1), hang_summary.passed);
+    try std.testing.expectEqual(@as(usize, 0), hang_summary.crashes);
+    try std.testing.expectEqual(@as(usize, 1), hang_summary.timeouts);
+    try std.testing.expect(hang_summary.worker_respawns >= 1);
+    try std.testing.expectEqual(eh.ipc.Verdict.timeout, hang_summary.cases[0].verdict); // hang
+    try std.testing.expectEqual(eh.ipc.Verdict.pass, hang_summary.cases[1].verdict); // pass_2
 }
