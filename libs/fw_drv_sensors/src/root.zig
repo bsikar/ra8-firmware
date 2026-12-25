@@ -2,9 +2,10 @@
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
 //! Public facade for `fw_drv_sensors`: standalone zero-dep pure-Zig touch,
-//! magnetic cover, ambient light, and 3-axis accelerometer drivers (`TT21100`,
-//! `DRV5032` Hall cover, `OPT4001` ALS, `LIS2DTW12` Accel) over allocation-free
-//! bus traits (`I2cBus`, `GpioPin`, `Clock`).
+//! magnetic cover, ambient light, 3-axis accelerometer drivers (`TT21100`,
+//! `DRV5032` Hall cover, `OPT4001` ALS, `LIS2DTW12` Accel), CRC-32 `'SCAL'`
+//! NVM calibration (`calibration`), and unified fault-isolated `SensorHub`
+//! (`sensor_hub`) over allocation-free bus traits (`I2cBus`, `GpioPin`, `Clock`).
 
 const std = @import("std");
 
@@ -14,6 +15,8 @@ pub const tt21100 = @import("tt21100.zig");
 pub const hall_cover = @import("hall_cover.zig");
 pub const als = @import("als.zig");
 pub const accel = @import("accel.zig");
+pub const calibration = @import("calibration.zig");
+pub const sensor_hub = @import("sensor_hub.zig");
 
 pub const BusError = bus.BusError;
 pub const I2cBus = bus.I2cBus;
@@ -26,6 +29,8 @@ pub const Tt21100 = tt21100.Tt21100;
 pub const HallCover = hall_cover.HallCover;
 pub const Opt4001 = als.Opt4001;
 pub const Lis2dtw12 = accel.Lis2dtw12;
+pub const SensorCalibration = calibration.SensorCalibration;
+pub const SensorHub = sensor_hub.SensorHub;
 
 test {
     _ = bus;
@@ -34,6 +39,8 @@ test {
     _ = hall_cover;
     _ = als;
     _ = accel;
+    _ = calibration;
+    _ = sensor_hub;
 }
 
 test "integration: cover wake enables touch, ALS sets frontlight target, and accel rotates display" {
@@ -46,7 +53,7 @@ test "integration: cover wake enables touch, ALS sets frontlight target, and acc
     const als_dev = i2c_mock.addDevice(als.default_addr);
     als_dev.word16_be_mode = true;
     als_dev.setReg16Be(als.reg.device_id, 0x0121);
-    const als_raw = als.encodeRawResult(2, 2000, 1); // ~3.5 lux dim room
+    const als_raw = als.encodeRawResult(2, 2000, 1);
     als_dev.setReg16Be(als.reg.result_h, als_raw.hi);
     als_dev.setReg16Be(als.reg.result_l, als_raw.lo);
 
@@ -56,7 +63,7 @@ test "integration: cover wake enables touch, ALS sets frontlight target, and acc
     acc_dev.setReg16Le(accel.reg.out_x_l + 2, accel.encodeAxisRaw(0, .g4));
     acc_dev.setReg16Le(accel.reg.out_x_l + 4, accel.encodeAxisRaw(100, .g4));
 
-    var cover_pin = mock.MockGpio{ .level = .low }; // starts closed
+    var cover_pin = mock.MockGpio{ .level = .low };
     var tp_pwr = mock.MockGpio{ .level = .low };
     var tp_xres = mock.MockGpio{ .level = .low };
     var tp_int = mock.MockGpio{ .level = .high };
@@ -71,7 +78,6 @@ test "integration: cover wake enables touch, ALS sets frontlight target, and acc
     try acc.verifyWhoAmI();
     try acc.configure(.{ .full_scale = .g4 });
 
-    // Open cover -> powers on touch and computes warm dim-room frontlight target.
     cover_pin.level = .high;
     _ = try cover.poll();
     clk.advance(120);
@@ -83,14 +89,12 @@ test "integration: cover wake enables touch, ALS sets frontlight target, and acc
     try std.testing.expect(fl.brightness_permille > 0);
     try std.testing.expect(fl.warm_pwm_permille > fl.cool_pwm_permille);
 
-    // Rotate device to landscape_ccw (270 deg) for 400 ms -> emits 270 deg orientation.
     _ = try acc.poll();
     clk.advance(400);
     const ares = try acc.poll();
     try std.testing.expectEqual(@as(?accel.Orientation, .landscape_ccw), ares.new_orientation);
     try std.testing.expectEqual(@as(u16, 270), ares.new_orientation.?.rotationDeg());
 
-    // Close cover -> safely powers off touch.
     cover_pin.level = .low;
     _ = try cover.poll();
     clk.advance(120);

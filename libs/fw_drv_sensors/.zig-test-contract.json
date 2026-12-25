@@ -9,7 +9,9 @@
     "src/tt21100.zig",
     "src/hall_cover.zig",
     "src/als.zig",
-    "src/accel.zig"
+    "src/accel.zig",
+    "src/calibration.zig",
+    "src/sensor_hub.zig"
   ],
-  "minimum_tests": 12
+  "minimum_tests": 16
 }
