@@ -30,13 +30,16 @@ pub fn lineBytes(hw: anytype) u32 {
 
 pub const Span = struct { start: usize, lines: u32 };
 
-/// Line-aligned start and line count covering [addr, addr + size).
+/// Line-aligned start and line count covering [addr, addr + size), saturating
+/// at the top of the address space so MVA maintenance never wraps to 0x0.
 pub fn span(addr: usize, size: u32, line: u32) Span {
     if (size == 0 or line == 0) return .{ .start = addr, .lines = 0 };
     const mask: usize = @as(usize, line) -% 1;
     const start = addr & ~mask;
-    const last = (addr +% @as(usize, size) -% 1) & ~mask;
-    return .{ .start = start, .lines = @as(u32, @truncate((last -% start) / line)) +% 1 };
+    const end_res = @addWithOverflow(addr, @as(usize, size - 1));
+    const last_byte: usize = if (end_res[1] != 0) ~@as(usize, 0) else end_res[0];
+    const last = last_byte & ~mask;
+    return .{ .start = start, .lines = @as(u32, @truncate((last - start) / line)) + 1 };
 }
 
 pub fn maintainRange(hw: anytype, addr: usize, size: u32, reg: usize) u16 {
@@ -241,4 +244,11 @@ test "dcache enable invalidates first, disable cleans after" {
     try std.testing.expectEqual(test_sut.csselr, f.log[2].addr);
     test_sut.dcacheDisable(&f);
     try std.testing.expectEqual(@as(u32, 0x200), f.ccr_val);
+}
+
+test "span saturates at top of address space instead of wrapping to 0" {
+    const top = ~@as(usize, 0);
+    const s = test_sut.span(top - 31, 64, 32);
+    try std.testing.expectEqual(top - 31, s.start);
+    try std.testing.expectEqual(@as(u32, 1), s.lines);
 }

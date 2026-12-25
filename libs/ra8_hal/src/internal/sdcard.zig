@@ -35,22 +35,32 @@ pub const block_size: u32 = 512;
 pub const sdhc_threshold_blocks: u32 = 4_194_304;
 
 /// CSD v2 counts 512 KiB units; v1 is converted to 512-byte sectors.
+/// Computes in u64 and saturates at u32 max so max-size SDXC or large
+/// READ_BL_LEN fields never wrap capacity to 0.
 fn decodeCsd(rsp: *const [4]u32, out_blocks: *u32) u16 {
     const structure = (rsp[3] >> 30) & 0x3;
     if (structure == 1) {
-        const c_size = (((rsp[2] & 0x3F) << 16) | ((rsp[1] >> 16) & 0xFFFF)) & 0x3F_FFFF;
-        out_blocks.* = (c_size + 1) *% 1024;
+        const c_size: u64 = (((rsp[2] & 0x3F) << 16) | ((rsp[1] >> 16) & 0xFFFF)) & 0x3F_FFFF;
+        const blocks: u64 = (c_size + 1) * 1024;
+        out_blocks.* = if (blocks > 0xFFFF_FFFF) 0xFFFF_FFFF else @intCast(blocks);
         return ok;
     }
     if (structure == 0) {
-        const read_bl_len: u5 = @intCast((rsp[2] >> 16) & 0xF);
-        const c_size = (((rsp[2] & 0x3) << 10) | ((rsp[1] >> 22) & 0x3FF)) & 0xFFF;
-        const mult_shift: u5 = @intCast(((rsp[1] >> 7) & 0x7) + 2);
-        const blocknr = (c_size + 1) * (@as(u32, 1) << mult_shift);
-        out_blocks.* = (blocknr *% (@as(u32, 1) << read_bl_len)) / block_size;
+        const read_bl_len: u6 = @intCast((rsp[2] >> 16) & 0xF);
+        const c_size: u64 = (((rsp[2] & 0x3) << 10) | ((rsp[1] >> 22) & 0x3FF)) & 0xFFF;
+        const mult_shift: u6 = @intCast(((rsp[1] >> 7) & 0x7) + 2);
+        const blocknr: u64 = (c_size + 1) * (@as(u64, 1) << mult_shift);
+        const blocks: u64 = (blocknr * (@as(u64, 1) << read_bl_len)) / block_size;
+        out_blocks.* = if (blocks > 0xFFFF_FFFF) 0xFFFF_FFFF else @intCast(blocks);
         return ok;
     }
     return err_hw_init_failed;
+}
+
+/// Overflow-safe block-range check: rejects LBA+count wraparound past u32 max.
+pub fn rangeValid(lba: u32, count: u32, capacity_blocks: u32) bool {
+    if (count == 0) return false;
+    return @as(u64, lba) + @as(u64, count) <= @as(u64, capacity_blocks);
 }
 
 pub fn classify(high_capacity: bool, blocks: u32) u8 {
@@ -235,4 +245,23 @@ test "publish and select: CMD2, CMD3, CMD9 and CMD7 with RCA<<16" {
     try std.testing.expectEqual(@as(u16, 0x203), sd.publishAndSelect(&host, &rca, &blocks));
     try std.testing.expectEqual(@as(u16, 0), rca);
     try std.testing.expectEqualStrings("cmd7", std.mem.span(host.logged.?));
+}
+
+test "rangeValid rejects LBA+count u32 wraparound and CSD v2/v1 saturate instead of wrapping" {
+    try std.testing.expect(sd.rangeValid(0, 100, 100));
+    try std.testing.expect(!sd.rangeValid(100, 1, 100));
+    try std.testing.expect(!sd.rangeValid(0xFFFF_FFFF, 2, 1000));
+    try std.testing.expect(!sd.rangeValid(0xFFFF_FFF0, 32, 0xFFFF_FFFF));
+    try std.testing.expect(!sd.rangeValid(0, 0, 100));
+
+    // Max 22-bit CSD v2 c_size = 0x3F_FFFF (2 TiB): saturates to max u32 instead of 0
+    var blocks: u32 = 0;
+    const max_v2 = [4]u32{ 0, 0xFFFF_0000, 0x0000_003F, 0x4000_0000 };
+    try std.testing.expectEqual(sd.ok, sd.decodeCsd(&max_v2, &blocks));
+    try std.testing.expectEqual(@as(u32, 0xFFFF_FFFF), blocks);
+
+    // CSD v1 with READ_BL_LEN=15 does not wrap to 0
+    const big_v1 = [4]u32{ 0, (0x3FF << 22) | (7 << 7), (15 << 16) | 0x3, 0 };
+    try std.testing.expectEqual(sd.ok, sd.decodeCsd(&big_v1, &blocks));
+    try std.testing.expectEqual(@as(u32, 4096 * 512 * 64), blocks);
 }

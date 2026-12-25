@@ -36,12 +36,12 @@ const async_divisor: u64 = 32; // 64 * 2^(2n - 1), n = 0
 const brr_max: u64 = 255;
 const cks_max: u8 = 3;
 
-/// N = PCLK / (32 * B) - 1, saturating at 0 when unreachable.
+/// N = PCLK / (32 * B) - 1, saturating to [0, 255] when unreachable.
 pub fn brr(pclk_hz: u32, baud: u32) u8 {
     if (baud == 0 or pclk_hz == 0) return 0;
     const n = @as(u64, pclk_hz) / (async_divisor * baud);
     if (n == 0) return 0;
-    return @truncate(n - 1);
+    return @intCast(@min(n - 1, brr_max));
 }
 
 /// SPB2DT + SPB2IO keep TXD idling high while TE = 0.
@@ -123,4 +123,9 @@ test "baudCalculate walks cks" {
     try std.testing.expectEqual(@as(u16, 96), slow.brr);
     try std.testing.expect(sci.baudCalculate(0xFFFF_FFFF, 1000) == null);
     try std.testing.expect(sci.baudCalculate(0, 60_000_000) == null);
+}
+
+test "brr saturates at 255 instead of wrapping on slow baud rates" {
+    try std.testing.expectEqual(@as(u8, 255), sci.brr(120_000_000, 9600));
+    try std.testing.expectEqual(@as(u8, 255), sci.brr(125_000_000, 1200));
 }

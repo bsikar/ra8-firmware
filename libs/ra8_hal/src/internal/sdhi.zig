@@ -37,6 +37,8 @@ pub const cmd_app_cmd: u32 = 55;
 pub const block_bytes: u32 = 512;
 pub const fifo_word_bytes: usize = 4;
 pub const words_per_block: u32 = 128;
+/// Largest single-transfer block count whose byte span fits in 32-bit address space.
+pub const max_blocks: u32 = 0x007F_FFFF;
 
 pub const option_top_default: u32 = 0x0000_00E0;
 pub const option_rsvd_bit14: u32 = 0x0000_4000;
@@ -151,6 +153,13 @@ pub fn unpackFifoWord(word: u32, dst: *[4]u8) void {
     dst[3] = @truncate((word >> 24) & 0xFF);
 }
 
+/// Total 32-bit FIFO words for `block_count` 512-byte sectors, or null when
+/// `block_count` is zero or would overflow a 32-bit byte/word span.
+pub fn transferWords(block_count: u32) ?u32 {
+    if (block_count == 0 or block_count > max_blocks) return null;
+    return block_count * words_per_block;
+}
+
 const std = @import("std");
 const sdhi = @This();
 
@@ -181,4 +190,13 @@ test "fifo little-endian word pack and unpack" {
     var dst: [4]u8 = undefined;
     sdhi.unpackFifoWord(w, &dst);
     try std.testing.expectEqualSlices(u8, &src, &dst);
+}
+
+test "transferWords rejects zero and u32-overflowing block counts" {
+    try std.testing.expectEqual(@as(?u32, null), sdhi.transferWords(0));
+    try std.testing.expectEqual(@as(?u32, 128), sdhi.transferWords(1));
+    try std.testing.expectEqual(@as(?u32, sdhi.max_blocks * 128), sdhi.transferWords(sdhi.max_blocks));
+    try std.testing.expectEqual(@as(?u32, null), sdhi.transferWords(sdhi.max_blocks + 1));
+    try std.testing.expectEqual(@as(?u32, null), sdhi.transferWords(0x0200_0000));
+    try std.testing.expectEqual(@as(?u32, null), sdhi.transferWords(0xFFFF_FFFF));
 }

@@ -307,7 +307,9 @@ export fn ra8_flash_block_protect_set(world: u8, lock: bool, permanent: bool) u1
 }
 
 export fn ra8_flash_enter_pe_mode() u16 {
-    setPrefetchInline(false);
+    // Disable hardware prefetch during P/E without overwriting g_flash_rt.prefetch_on
+    // so ra8_flash_exit_pe_mode restores the caller's configured prefetch state.
+    mramReg8(flash.off_mrcpfb).* = 0;
     return pollEntryMask(flash.mentryr_pe_enter, flash.mentryr_pe_mode, true);
 }
 

@@ -39,20 +39,33 @@ comptime {
 }
 
 /// When the GWCA idle-disabled the queue (terminator LEMPTY), restore the
-/// LINK back to chain[0], snap the cursor to 0 and reload the queue.
-pub fn rearmIfDisabled(hw: anytype, chain: [*]volatile q.Desc, depth: u32, qi: u32, cursor: *u32) void {
+/// LINK back to chain[0], clean the terminator, snap the cursor to 0, and
+/// reload the queue. Returns any D-cache or reload error fail-closed.
+pub fn rearmIfDisabled(hw: anytype, chain: [*]volatile q.Desc, depth: u32, qi: u32, cursor: *u32) u16 {
     const term = &chain[depth - 1];
-    if (q.getDt(term) != dt_lempty) return;
+    const inv_err = hw.dcacheInvalidate(@ptrCast(@volatileCast(term)), @sizeOf(q.Desc));
+    if (inv_err != q.ok) return inv_err;
+    if (q.getDt(term) != dt_lempty) return q.ok;
     q.setLinkfixEntry(term, @intFromPtr(&chain[0]));
     q.setDt(term, dt_link);
+    const cln_err = hw.dcacheClean(@ptrCast(@volatileCast(term)), @sizeOf(q.Desc));
+    if (cln_err != q.ok) return cln_err;
+    hw.dsb();
+    const reload_err = hw.reloadQueue(qi);
+    if (reload_err != q.ok) return reload_err;
     cursor.* = 0;
-    _ = hw.reloadQueue(qi);
+    return q.ok;
 }
 
 pub fn recv(hw: anytype, state: ?*DefaultState, out: ?[*]u8, capacity: u32, out_len: ?*u32) u16 {
     const s = state orelse return hw.nullPtr("default_recv: state null");
     const err = hw.rxFrame(s.rx_chain, s.rx_depth, &s.rx_head, out, capacity, s.rx_slot_bytes, out_len);
-    if (err == q.no_data) rearmIfDisabled(hw, s.rx_chain.?, s.rx_depth, s.rx_queue_index, &s.rx_head);
+    if (err == q.no_data) {
+        const ch = s.rx_chain orelse return hw.nullPtr("default_recv: rx_chain null");
+        if (s.rx_depth < 2) return q.invalid_arg;
+        const rearm_err = rearmIfDisabled(hw, ch, s.rx_depth, s.rx_queue_index, &s.rx_head);
+        if (rearm_err != q.ok) return rearm_err;
+    }
     return err;
 }
 
@@ -63,12 +76,22 @@ const r = @This();
 const Hw = struct {
     code: u16,
     reloaded: *?u32,
+    inv_err: u16 = q.ok,
+    clean_err: u16 = q.ok,
+    reload_err: u16 = q.ok,
     pub fn rxFrame(self: Hw, _: ?[*]volatile q.Desc, _: u32, _: *u32, _: ?[*]u8, _: u32, _: u32, _: ?*u32) u16 {
         return self.code;
     }
+    pub fn dcacheInvalidate(self: Hw, _: ?*const anyopaque, _: u32) u16 {
+        return self.inv_err;
+    }
+    pub fn dcacheClean(self: Hw, _: ?*const anyopaque, _: u32) u16 {
+        return self.clean_err;
+    }
+    pub fn dsb(_: Hw) void {}
     pub fn reloadQueue(self: Hw, qi: u32) u16 {
         self.reloaded.* = qi;
-        return q.ok;
+        return self.reload_err;
     }
     pub fn nullPtr(_: Hw, _: [*:0]const u8) u16 {
         return q.null_ptr;
@@ -121,4 +144,22 @@ test "a live terminator or a received frame leaves the ring alone" {
 test "null state is rejected" {
     var reloaded: ?u32 = null;
     try std.testing.expectEqual(q.null_ptr, r.recv(Hw{ .code = q.ok, .reloaded = &reloaded }, null, null, 0, null));
+}
+
+test "recv rearm propagates D-cache and reload failures fail-closed" {
+    const chain = try freshRing();
+    q.setDt(&chain[3], r.dt_lempty);
+    var s = testState(chain);
+    var reloaded: ?u32 = null;
+    try std.testing.expectEqual(q.null_ptr, r.recv(Hw{ .code = q.no_data, .reloaded = &reloaded, .inv_err = q.null_ptr }, &s, null, 0, null));
+    try std.testing.expectEqual(@as(?u32, null), reloaded);
+    try std.testing.expectEqual(@as(u32, 2), s.rx_head);
+
+    try std.testing.expectEqual(q.null_ptr, r.recv(Hw{ .code = q.no_data, .reloaded = &reloaded, .clean_err = q.null_ptr }, &s, null, 0, null));
+    try std.testing.expectEqual(@as(?u32, null), reloaded);
+
+    q.setDt(&chain[3], r.dt_lempty);
+    try std.testing.expectEqual(q.hw_timeout, r.recv(Hw{ .code = q.no_data, .reloaded = &reloaded, .reload_err = q.hw_timeout }, &s, null, 0, null));
+    try std.testing.expectEqual(@as(?u32, 3), reloaded);
+    try std.testing.expectEqual(@as(u32, 2), s.rx_head);
 }

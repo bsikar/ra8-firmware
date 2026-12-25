@@ -82,10 +82,10 @@ pub fn startupFlags(v: u32) Flags {
 pub fn writeOk(addr: u32, len: u32) bool {
     if (len == 0 or len > page_bytes) return false;
     if (addr < extra_start) return false;
-    const end_excl = addr +% len;
+    const end_excl: u64 = @as(u64, addr) + @as(u64, len);
     if (end_excl > extra_locked_start) return false;
-    const page = ~(page_bytes - 1);
-    return addr & page == (end_excl -% 1) & page;
+    const page: u64 = ~@as(u64, page_bytes - 1);
+    return (@as(u64, addr) & page) == ((end_excl - 1) & page);
 }
 
 /// One config set: src[done..done+16] as little-endian halfwords, with any
@@ -171,4 +171,10 @@ test "packWords takes the second config set from offset 16" {
     const w = cfg.packWords(&src, cfg.set_bytes);
     try expectEqual(@as(u16, 0x1110), w[0]);
     try expectEqual(@as(u16, 0x1F1E), w[7]);
+}
+
+test "writeOk rejects u32 wraparound addresses past extra_locked_start" {
+    try expectEqual(false, cfg.writeOk(0xFFFF_FFE0, 32));
+    try expectEqual(false, cfg.writeOk(0xFFFF_FFF0, 16));
+    try expectEqual(false, cfg.writeOk(0xFFFF_FFFF, 1));
 }

@@ -179,7 +179,7 @@ pub fn ramRetention(hw: anytype, c: RamRetention) void {
 
 fn skeep(hw: anytype, o: usize, state: u8) void {
     const v = hw.read8(sysc + o);
-    hw.write8(sysc + o, (v & ~@as(u8, 0x02)) | (state << 1));
+    hw.write8(sysc + o, (v & ~@as(u8, 0x02)) | ((state & 0x01) << 1));
 }
 
 /// LDOCR writes need OPCCR.OPCM == 0 (high-speed mode).
@@ -433,4 +433,14 @@ test "status, exit cause, retention mask and OPCCR wait" {
     try std.testing.expect(!lpm.waitOpccr(&f, 3));
     f.set(sysc + off.opccr, 0x00);
     try std.testing.expect(lpm.waitOpccr(&f, 1));
+}
+
+test "ldoStandby masks SKEEP so out-of-range state values do not corrupt adjacent bits" {
+    var f = Fake{};
+    f.set(sysc + off.opccr, 0x00);
+    f.set(sysc + off.pll1ldocr, 0x81);
+    try std.testing.expectEqual(lpm.codes.ok, lpm.ldoStandby(&f, .{ .pll1 = 0xFF, .pll2 = 0xFE, .hoco = 3 }));
+    try std.testing.expectEqual(@as(u8, 0x83), f.read8(sysc + off.pll1ldocr));
+    try std.testing.expectEqual(@as(u8, 0x00), f.read8(sysc + off.pll2ldocr));
+    try std.testing.expectEqual(@as(u8, 0x02), f.read8(sysc + off.hocoldocr));
 }

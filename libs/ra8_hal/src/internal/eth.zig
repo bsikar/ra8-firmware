@@ -19,6 +19,9 @@ pub const def_rx_q_idx: u32 = 0;
 pub const def_tx_q_idx: u32 = 1;
 pub const rx_ring_depth: u32 = num_rx_desc + 1;
 pub const tx_ring_depth: u32 = num_tx_desc + 1;
+/// Cortex-M85 L1 D-cache line size (bytes); all GWCA DMA rings and pools are
+/// aligned and padded to multiples of this width to prevent false sharing.
+pub const dcache_line_bytes: usize = 32;
 
 pub const host_rx_pool_addr: usize = 0x2210_0000;
 pub const host_tx_pool_addr: usize = 0x2218_0000;
@@ -133,6 +136,38 @@ comptime {
     if (@sizeOf(BasicDesc) != 8 or @sizeOf(ExtDesc) != 16) {
         @compileError("GWCA descriptor size");
     }
+    if ((buf_size % dcache_line_bytes) != 0) {
+        @compileError("GWCA buffer slot must be a multiple of D-cache line size");
+    }
+}
+
+/// Cache-line-isolated LINKFIX table storage (32 bytes, 32-byte aligned).
+pub const LinkfixStorage = extern struct {
+    items: [linkfix_count]BasicDesc align(dcache_line_bytes) = @splat(.{}),
+};
+
+/// Cache-line-isolated RX descriptor ring storage (72 + 24 = 96 bytes, 32-byte aligned).
+pub const RxChainStorage = extern struct {
+    items: [rx_ring_depth]BasicDesc align(dcache_line_bytes) = @splat(.{}),
+    _pad: [dcache_line_bytes - ((rx_ring_depth * @sizeOf(BasicDesc)) % dcache_line_bytes)]u8 = @splat(0),
+};
+
+/// Cache-line-isolated TX extended descriptor ring storage (144 + 16 = 160 bytes, 32-byte aligned).
+pub const TxChainStorage = extern struct {
+    items: [tx_ring_depth]ExtDesc align(dcache_line_bytes) = @splat(.{}),
+    _pad: [dcache_line_bytes - ((tx_ring_depth * @sizeOf(ExtDesc)) % dcache_line_bytes)]u8 = @splat(0),
+};
+
+comptime {
+    if (@alignOf(LinkfixStorage) != dcache_line_bytes or (@sizeOf(LinkfixStorage) % dcache_line_bytes) != 0) {
+        @compileError("LinkfixStorage must be cache-line aligned and padded");
+    }
+    if (@alignOf(RxChainStorage) != dcache_line_bytes or (@sizeOf(RxChainStorage) % dcache_line_bytes) != 0) {
+        @compileError("RxChainStorage must be cache-line aligned and padded");
+    }
+    if (@alignOf(TxChainStorage) != dcache_line_bytes or (@sizeOf(TxChainStorage) % dcache_line_bytes) != 0) {
+        @compileError("TxChainStorage must be cache-line aligned and padded");
+    }
 }
 
 pub fn channelToPort(channel: u8) u8 {
@@ -197,4 +232,14 @@ test "rx slot and basic descriptor stamp" {
     try std.testing.expectEqual(@as(u8, 0xAA), d.ds_l);
     try std.testing.expectEqual(@as(u8, 0xA5), d.ds_h_info0);
     try std.testing.expectEqual(@as(u8, 0x85), d.err_die_dt);
+}
+
+test "DMA descriptor ring storage is 32-byte cache-line aligned and padded" {
+    try std.testing.expectEqual(@as(usize, 32), @alignOf(eth.LinkfixStorage));
+    try std.testing.expectEqual(@as(usize, 32), @sizeOf(eth.LinkfixStorage));
+    try std.testing.expectEqual(@as(usize, 32), @alignOf(eth.RxChainStorage));
+    try std.testing.expectEqual(@as(usize, 96), @sizeOf(eth.RxChainStorage));
+    try std.testing.expectEqual(@as(usize, 32), @alignOf(eth.TxChainStorage));
+    try std.testing.expectEqual(@as(usize, 160), @sizeOf(eth.TxChainStorage));
+    try std.testing.expectEqual(@as(usize, 0), eth.buf_size % eth.dcache_line_bytes);
 }

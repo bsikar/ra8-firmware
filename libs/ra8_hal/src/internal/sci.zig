@@ -175,31 +175,33 @@ pub fn setBaud(hw: anytype, channel: u8, baud: u32, pclk_hz: u32) u16 {
 
 pub fn writeAsync(hw: anytype, states: *[channel_count]sd.State, channel: u8, data_opt: ?[*]const u8, len: u32) u16 {
     if (data_opt == null and len != 0) return null_ptr;
-    if (!validChannel(channel) or !states[channel].initialized) return invalid_arg;
+    if (!validChannel(channel)) return invalid_arg;
+    const saved = hw.guardEnter();
+    defer hw.guardExit(saved);
+    if (!states[channel].initialized) return invalid_arg;
     if (states[channel].tx_len != 0) return busy;
     if (len == 0) return ok;
-    const saved = hw.guardEnter();
     states[channel].tx_buf = data_opt;
     states[channel].tx_len = len;
     states[channel].tx_idx = 0;
     const ccr0_addr = regAddr(channel, off_ccr0);
     hw.write32(ccr0_addr, hw.read32(ccr0_addr) | ccr0_tie);
-    hw.guardExit(saved);
     return ok;
 }
 
 pub fn readAsync(hw: anytype, states: *[channel_count]sd.State, channel: u8, buf_opt: ?[*]u8, len: u32) u16 {
     if (buf_opt == null and len != 0) return null_ptr;
-    if (!validChannel(channel) or !states[channel].initialized) return invalid_arg;
+    if (!validChannel(channel)) return invalid_arg;
+    const saved = hw.guardEnter();
+    defer hw.guardExit(saved);
+    if (!states[channel].initialized) return invalid_arg;
     if (states[channel].rx_len != 0) return busy;
     if (len == 0) return ok;
-    const saved = hw.guardEnter();
     states[channel].rx_buf = buf_opt;
     states[channel].rx_len = len;
     states[channel].rx_idx = 0;
     const ccr0_addr = regAddr(channel, off_ccr0);
     hw.write32(ccr0_addr, hw.read32(ccr0_addr) | ccr0_rie);
-    hw.guardExit(saved);
     return ok;
 }
 

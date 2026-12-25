@@ -219,15 +219,13 @@ export fn ra8_sdhi_exit_stop(instance: u8) u16 {
 
 export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_count: u32) u16 {
     const buf = buf_opt orelse return nullPtr("read_block: buf must not be nullptr");
-    if (block_count == 0) return common.k_ra8_err_invalid_arg;
+    const total_words = sdhi.transferWords(block_count) orelse return common.k_ra8_err_invalid_arg;
     const reg = regPtr(instance) orelse return nullPtr("read_block: instance out of range");
 
     setupXfer(reg, block_count);
     const cmd = if (block_count > 1) sdhi.cmd_read_multi_block else sdhi.cmd_read_single_block;
     const cmd_err = sendDataCmd(reg, cmd, lba);
     if (cmd_err != ok) return logErr(cmd_err, "read_block: RSPEND timeout");
-
-    const total_words = block_count * sdhi.words_per_block;
     var w: u32 = 0;
     while (w < total_words) : (w += 1) {
         if (!pollBit(&reg.SD_INFO2, sdhi.info2_bre_mask, sdhi.fifo_spin)) {
@@ -241,15 +239,13 @@ export fn ra8_sdhi_read_block(instance: u8, lba: u32, buf_opt: ?[*]u8, block_cou
 
 export fn ra8_sdhi_write_block(instance: u8, lba: u32, buf_opt: ?[*]const u8, block_count: u32) u16 {
     const buf = buf_opt orelse return nullPtr("write_block: buf must not be nullptr");
-    if (block_count == 0) return common.k_ra8_err_invalid_arg;
+    const total_words = sdhi.transferWords(block_count) orelse return common.k_ra8_err_invalid_arg;
     const reg = regPtr(instance) orelse return nullPtr("write_block: instance out of range");
 
     setupXfer(reg, block_count);
     const cmd = if (block_count > 1) sdhi.cmd_write_multi_block else sdhi.cmd_write_single_block;
     const cmd_err = sendDataCmd(reg, cmd, lba);
     if (cmd_err != ok) return logErr(cmd_err, "write_block: RSPEND timeout");
-
-    const total_words = block_count * sdhi.words_per_block;
     var w: u32 = 0;
     while (w < total_words) : (w += 1) {
         if (!pollBit(&reg.SD_INFO2, sdhi.info2_bwe_mask, sdhi.fifo_spin)) {

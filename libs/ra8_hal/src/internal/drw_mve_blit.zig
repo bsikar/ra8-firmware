@@ -33,14 +33,23 @@ pub const BandBlit = extern struct {
     poll_budget: u32,
 };
 
+fn checkedBytes16(w: u16, h: u16) ?u32 {
+    const total: u64 = @as(u64, w) * @as(u64, h) * 2;
+    if (total > 0xFFFF_FFFF) return null;
+    return @intCast(total);
+}
+
 fn clipRect(blit: *const BandBlit, out_rect: *drw.Rect, out_sx: *u16, out_sy: *u16) bool {
-    const x0: i32 = @max(blit.dst_x, 0);
-    const y0: i32 = @max(blit.dst_y, 0);
-    const rx: i32 = blit.dst_x + @as(i32, blit.src_w);
-    const ry: i32 = blit.dst_y + @as(i32, blit.src_h);
-    const x1: i32 = @min(rx, @as(i32, blit.view_w));
-    const y1: i32 = @min(ry, @as(i32, blit.view_h));
+    const dx: i64 = blit.dst_x;
+    const dy: i64 = blit.dst_y;
+    const x0: i64 = @max(dx, 0);
+    const y0: i64 = @max(dy, 0);
+    const rx: i64 = dx + @as(i64, blit.src_w);
+    const ry: i64 = dy + @as(i64, blit.src_h);
+    const x1: i64 = @min(rx, @as(i64, blit.view_w));
+    const y1: i64 = @min(ry, @as(i64, blit.view_h));
     if (x0 >= x1 or y0 >= y1) return false;
+    if (x0 > 0x7FFF or y0 > 0x7FFF) return false;
 
     out_rect.* = .{
         .x = @intCast(x0),
@@ -49,8 +58,8 @@ fn clipRect(blit: *const BandBlit, out_rect: *drw.Rect, out_sx: *u16, out_sy: *u
         .height_px = @intCast(y1 - y0),
         .color_argb8888 = 0,
     };
-    out_sx.* = @intCast(x0 - blit.dst_x);
-    out_sy.* = @intCast(y0 - blit.dst_y);
+    out_sx.* = @intCast(x0 - dx);
+    out_sy.* = @intCast(y0 - dy);
     return true;
 }
 
@@ -65,7 +74,7 @@ fn syncFbRegion(
     const row_bytes: u32 = @as(u32, rect.width_px) * 2;
     if (rect.x == 0 and rect.width_px == fb_pitch_px) {
         const start = @as(usize, @intCast(rect.y)) * @as(usize, fb_pitch_px);
-        const total = @as(u32, rect.height_px) * row_bytes;
+        const total = checkedBytes16(rect.width_px, rect.height_px) orelse return invalid_size;
         return if (clean_before)
             ops.dcacheCleanInvalidate(fb + start, total)
         else
@@ -152,8 +161,9 @@ fn blitStaged(
 
     var row: u16 = 0;
     while (row < clip.height_px) : (row += max_rows) {
-        const rem: u16 = clip.height_px - row;
-        const h: u16 = @min(rem, max_rows);
+        const h: u16 = @min(clip.height_px - row, max_rows);
+        const dst_y = @as(i32, clip.y) + @as(i32, row);
+        if (dst_y > 0x7FFF) return invalid_size;
         const conv = mve.RectConv{
             .src = blit.src_pixels,
             .dst = stage_565,
@@ -167,28 +177,17 @@ fn blitStaged(
         };
         var rc = ops.mveConvertRect(&conv);
         if (rc != ok) return rc;
-        const clean_bytes: u32 = @as(u32, clip.width_px) * @as(u32, h) * 2;
+        const clean_bytes = checkedBytes16(clip.width_px, h) orelse return invalid_size;
         rc = ops.dcacheClean(stage_565, clean_bytes);
         if (rc != ok) return rc;
         const dst = drw.Rect{
             .x = clip.x,
-            .y = @intCast(@as(i32, clip.y) + @as(i32, row)),
+            .y = @intCast(dst_y),
             .width_px = clip.width_px,
             .height_px = h,
             .color_argb8888 = 0,
         };
-        rc = execTexBlit(
-            ops,
-            tex_addr,
-            clip.width_px,
-            h,
-            0,
-            0,
-            &dst,
-            blit.fb_ptr,
-            blit.fb_pitch_px,
-            budget,
-        );
+        rc = execTexBlit(ops, tex_addr, clip.width_px, h, 0, 0, &dst, blit.fb_ptr, blit.fb_pitch_px, budget);
         if (rc != ok) return rc;
     }
     return ok;
@@ -226,7 +225,7 @@ pub fn blitBand(ops: anytype, blit_opt: ?*const BandBlit) u16 {
 
     const budget: u32 = if (blit.poll_budget != 0) blit.poll_budget else default_budget;
     if (blit.src_bpp == mve.px_bpp_rgb565 and blit.stage_565 == null) {
-        const src_bytes: u32 = @as(u32, blit.src_w) * @as(u32, blit.src_h) * 2;
+        const src_bytes: u32 = checkedBytes16(blit.src_w, blit.src_h) orelse return invalid_size;
         const rc = ops.dcacheClean(src_pixels, src_bytes);
         if (rc != ok) return rc;
         const tex_addr: u32 = if (blit.src_tex_addr != 0)
@@ -323,4 +322,39 @@ test "off-viewport band is a clean no-op and staged blit splits rows" {
     try std.testing.expectEqual(blit_mod.ok, blit_mod.blitBand(&ops, &staged));
     try std.testing.expectEqual(@as(usize, 2), ops.convs);
     try std.testing.expectEqual(@as(usize, 2), ops.blits);
+}
+
+test "clipRect handles extreme dst_x/dst_y without signed overflow and rejects >4GiB rgb565 source" {
+    var ops = FakeOps{};
+    const src: [16]u8 = @splat(0);
+    var b = blit_mod.BandBlit{
+        .src_pixels = &src,
+        .src_w = 100,
+        .src_h = 100,
+        .src_bpp = 2,
+        .dst_x = std.math.maxInt(i32) - 10,
+        .dst_y = std.math.maxInt(i32) - 10,
+        .view_w = 1024,
+        .view_h = 600,
+        .stage_565 = null,
+        .stage_cap_px = 0,
+        .stage_tex_addr = 0,
+        .src_tex_addr = 0,
+        .fb_ptr = null,
+        .fb_pitch_px = 0,
+        .poll_budget = 16,
+    };
+    try std.testing.expectEqual(blit_mod.ok, blit_mod.blitBand(&ops, &b));
+    try std.testing.expectEqual(@as(usize, 0), ops.blits);
+
+    b.dst_x = std.math.minInt(i32);
+    b.dst_y = std.math.minInt(i32);
+    try std.testing.expectEqual(blit_mod.ok, blit_mod.blitBand(&ops, &b));
+    try std.testing.expectEqual(@as(usize, 0), ops.blits);
+
+    b.dst_x = 0;
+    b.dst_y = 0;
+    b.src_w = 65535;
+    b.src_h = 65535;
+    try std.testing.expectEqual(blit_mod.invalid_size, blit_mod.blitBand(&ops, &b));
 }

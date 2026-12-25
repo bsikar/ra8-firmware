@@ -113,7 +113,7 @@ export fn ra8_sdcard_init(cfg: ?*const Cfg) u16 {
 fn checkRange(lba: u32, count: u32) u16 {
     if (count == 0) return common.k_ra8_err_invalid_arg;
     if (!state.initialized) return common.k_ra8_err_invalid_state;
-    if (lba +% count > state.capacity_blocks) return common.k_ra8_err_out_of_range;
+    if (!sd.rangeValid(lba, count, state.capacity_blocks)) return common.k_ra8_err_out_of_range;
     return ok;
 }
 

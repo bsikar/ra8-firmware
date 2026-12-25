@@ -12,10 +12,21 @@ const rx = @import("internal/eth_gwca_rx.zig");
 const tag = "ETHGWC";
 
 const ra8_eth_gwca_find_slot = @import("eth_gwca_queue.zig").ra8_eth_gwca_find_slot;
+extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
+extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16;
 
 const Hw = struct {
     pub fn findSlot(_: Hw, chain: [*]volatile q.Desc, depth: u32, dt: u8, start: u32, out: *u32) u16 {
         return ra8_eth_gwca_find_slot(chain, depth, dt, start, out);
+    }
+    pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_clean_by_addr(addr, size);
+    }
+    pub fn dcacheInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_invalidate_by_addr(addr, size);
+    }
+    pub fn dsb(_: Hw) void {
+        common.dsb();
     }
     pub fn nullPtr(_: Hw, msg: [*:0]const u8) u16 {
         common.ra8_log_emit_error(tag, msg);

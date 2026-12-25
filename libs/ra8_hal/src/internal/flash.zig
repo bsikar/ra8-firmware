@@ -169,10 +169,8 @@ pub fn blockProtectReg(world: u8, lock: bool) struct { off: u16, value: u16 } {
 
 pub fn windowAllows(addr: usize, len: u32, win_low: usize, win_high: usize) bool {
     if (win_low == 0 and win_high == 0) return true;
-    const end_excl: u64 = @as(u64, addr) + @as(u64, len);
-    if (@as(u64, addr) < @as(u64, win_low)) return false;
-    if (end_excl > @as(u64, win_high)) return false;
-    return true;
+    if (win_low > win_high or addr < win_low or addr > win_high) return false;
+    return @as(usize, len) <= (win_high - addr);
 }
 
 fn validateWriteBlock(mram_addr: u32, len: u32, win_low: usize, win_high: usize) u16 {
@@ -254,4 +252,11 @@ test "program gate, block protect, lock_set and mrcps helpers" {
     try std.testing.expect(flash.commitDone(flash.mrcps_abufemp));
     try std.testing.expect(!flash.commitDone(0));
     try std.testing.expect(!flash.commitDone(flash.mrcps_abufemp | flash.mrcps_prgbsyc));
+}
+
+test "windowAllows handles high addresses and inverted windows without overflow" {
+    try std.testing.expect(!flash.windowAllows(std.math.maxInt(usize) - 4, 16, 0x0200_0000, 0x0210_0000));
+    try std.testing.expect(!flash.windowAllows(0x0200_0000, 32, 0x0210_0000, 0x0200_0000));
+    try std.testing.expect(flash.windowAllows(0x0200_0000, 32, 0x0200_0000, 0x0200_0020));
+    try std.testing.expect(!flash.windowAllows(0x0200_0000, 33, 0x0200_0000, 0x0200_0020));
 }

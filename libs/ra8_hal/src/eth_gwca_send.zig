@@ -17,6 +17,8 @@ const gwca_q = @import("eth_gwca_queue.zig");
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
 const ra8_eth_gwca_kick_tx = gwca_q.ra8_eth_gwca_kick_tx;
 extern fn ra8_hw_dsb() void;
+extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
+extern fn ra8_cache_dcache_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16;
 
 /// Host builds go through the C fake-MMIO wait seam, keyed on the descriptor
 /// base, so the C suites can drive the write-back to done or to timeout.
@@ -32,6 +34,12 @@ const Hw = struct {
         } else {
             asm volatile ("dsb 0xF" ::: .{ .memory = true });
         }
+    }
+    pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_clean_by_addr(addr, size);
+    }
+    pub fn dcacheInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_invalidate_by_addr(addr, size);
     }
     pub fn reloadQueue(_: Hw, qi: u32) u16 {
         return ra8_eth_gwca_reload_queue(qi);

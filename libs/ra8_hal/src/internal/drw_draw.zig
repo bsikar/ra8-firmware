@@ -288,7 +288,8 @@ pub fn dlistAddFill(ops: anytype, dl_opt: ?*Dlist, rect_opt: ?*const drw.Rect) u
     {
         return invalid_arg;
     }
-    if ((dl.count + dlist_fill_words) > dl.cap_words) {
+    if (dl.buf == null or dl.terminated) return invalid_state;
+    if (dl.overflow or dl.count > dl.cap_words or (dl.cap_words - dl.count) < dlist_fill_words) {
         dl.overflow = true;
         return no_mem;
     }
@@ -310,8 +311,9 @@ pub fn dlistEnd(ops: anytype, dl_opt: ?*Dlist) u16 {
         ops.logError("dl must not be nullptr");
         return null_ptr;
     };
+    if (dl.buf == null or dl.terminated) return invalid_state;
     if (dl.overflow) return invalid_arg;
-    if ((dl.count + dlist_special_words) > dl.cap_words) {
+    if (dl.count > dl.cap_words or (dl.cap_words - dl.count) < dlist_special_words) {
         dl.overflow = true;
         return no_mem;
     }
@@ -438,4 +440,28 @@ test "display list builder and perf counters" {
     try std.testing.expectEqual(test_sut.invalid_arg, test_sut.perfArm(&regs, 0x20, 0));
     try std.testing.expectEqual(test_sut.ok, test_sut.perfArm(&regs, 1, 2));
     try std.testing.expectEqual(@as(u32, (2 << 16) | 1), regs.read32(0x0D4));
+}
+
+test "dlistAddFill and dlistEnd guard null buf, terminated state, and u32 count overflow" {
+    var ops = FakeOps{};
+    var dl = test_sut.Dlist{ .buf = null, .cap_words = 32, .count = 0, .overflow = false, .terminated = false };
+    const rect = extern struct {
+        x: i16 = 0,
+        y: i16 = 0,
+        width_px: u16 = 4,
+        height_px: u16 = 4,
+        color_argb8888: u32 = 0,
+    }{};
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.dlistAddFill(&ops, &dl, @ptrCast(&rect)));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.dlistEnd(&ops, &dl));
+
+    var buf: [16]u32 align(4) = undefined;
+    dl = .{ .buf = &buf, .cap_words = std.math.maxInt(u32), .count = std.math.maxInt(u32) - 4, .overflow = false, .terminated = false };
+    try std.testing.expectEqual(test_sut.no_mem, test_sut.dlistAddFill(&ops, &dl, @ptrCast(&rect)));
+    try std.testing.expect(dl.overflow);
+
+    try std.testing.expectEqual(test_sut.ok, test_sut.dlistBegin(&ops, &dl, &buf, buf.len));
+    try std.testing.expectEqual(test_sut.ok, test_sut.dlistEnd(&ops, &dl));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.dlistAddFill(&ops, &dl, @ptrCast(&rect)));
+    try std.testing.expectEqual(test_sut.invalid_state, test_sut.dlistEnd(&ops, &dl));
 }

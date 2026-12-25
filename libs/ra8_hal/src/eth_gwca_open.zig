@@ -18,6 +18,8 @@ const ra8_eth_gwca_init_ring = gwca_q.ra8_eth_gwca_init_ring;
 const ra8_eth_gwca_attach_buffers = gwca_q.ra8_eth_gwca_attach_buffers;
 extern fn ra8_eth_gwca_bring_up(table: ?[*]volatile q.Desc, entry_count: u32) u16;
 extern fn ra8_eth_gwca_set_operation_mode(mode: u32) u16;
+extern fn ra8_cache_dcache_clean_by_addr(addr: ?*const anyopaque, size: u32) u16;
+extern fn ra8_cache_dcache_clean_invalidate_by_addr(addr: ?*const anyopaque, size: u32) u16;
 const ra8_eth_gwca_configure_queue = gwca_q.ra8_eth_gwca_configure_queue;
 const ra8_eth_gwca_reload_queue = gwca_q.ra8_eth_gwca_reload_queue;
 extern var g_ra8_eth_gwca_open_step: u32;
@@ -44,6 +46,15 @@ const Hw = struct {
     }
     pub fn reloadQueue(_: Hw, qi: u32) u16 {
         return ra8_eth_gwca_reload_queue(qi);
+    }
+    pub fn dcacheClean(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_clean_by_addr(addr, size);
+    }
+    pub fn dcacheCleanInvalidate(_: Hw, addr: ?*const anyopaque, size: u32) u16 {
+        return ra8_cache_dcache_clean_invalidate_by_addr(addr, size);
+    }
+    pub fn dsb(_: Hw) void {
+        common.dsb();
     }
     pub fn setPreStep(_: Hw, v: u32) void {
         const p: *volatile u32 = &g_ra8_eth_gwca_pre_step;

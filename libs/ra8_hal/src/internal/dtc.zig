@@ -145,7 +145,13 @@ pub const State = struct {
 
     /// Cleans the vector table so the engine sees entries written since init.
     pub fn enable(s: *const State, regs: anytype, ops: anytype) u16 {
-        if (s.vector_base) |b| _ = ops.cacheClean(b, table_align);
+        if (s.vector_base) |b| {
+            const cerr = ops.cacheClean(b, table_align);
+            if (cerr != ok) {
+                ops.fail("dtc_enable: cache clean", cerr);
+                return cerr;
+            }
+        }
         regs.write8(off_st, st_start);
         return ok;
     }
@@ -157,7 +163,11 @@ pub const State = struct {
         regs.write32(off_vbr, addr32(base));
         regs.write32(off_vbr_sec, addr32(base));
         s.vector_base = base;
-        _ = ops.cacheClean(base, table_align);
+        const cerr = ops.cacheClean(base, table_align);
+        if (cerr != ok) {
+            ops.fail("dtc_reconfigure: cache clean", cerr);
+            return cerr;
+        }
         regs.write8(off_cr, cr_rrs_disable);
         regs.write8(off_cr, cr_rrs_enable);
         return ok;
@@ -194,8 +204,16 @@ pub const State = struct {
         if (d != ok) return d;
         const table: [*]u32 = @ptrCast(@alignCast(base));
         table[slot] = addr32(ti);
-        _ = ops.cacheClean(ti, ti_size);
-        _ = ops.cacheClean(base, table_align);
+        const ti_err = ops.cacheClean(ti, ti_size);
+        if (ti_err != ok) {
+            ops.fail("dtc_bind: ti cache clean", ti_err);
+            return ti_err;
+        }
+        const tbl_err = ops.cacheClean(base, table_align);
+        if (tbl_err != ok) {
+            ops.fail("dtc_bind: table cache clean", tbl_err);
+            return tbl_err;
+        }
         return ops.isrSetDtc(slot, true);
     }
 };
@@ -253,6 +271,8 @@ const Regs = struct {
 
 const Ops = struct {
     mstp_err: u16 = 0,
+    clean_err: u16 = 0,
+    clean_fail_at: ?usize = null,
     enabled: usize = 0,
     disabled: usize = 0,
     cleans: [4]usize = undefined,
@@ -273,10 +293,17 @@ const Ops = struct {
         return 0x77;
     }
     pub fn cacheClean(self: *Ops, addr: anytype, size: u32) u16 {
-        self.cleans[self.nc] = @intFromPtr(addr);
-        self.sizes[self.nc] = size;
+        const idx = self.nc;
+        if (idx < self.cleans.len) {
+            self.cleans[idx] = @intFromPtr(addr);
+            self.sizes[idx] = size;
+        }
         self.nc += 1;
-        return 0;
+        if (self.clean_fail_at) |at| {
+            if (idx == at) return self.clean_err;
+            return 0;
+        }
+        return self.clean_err;
     }
     pub fn isrSetDtc(self: *Ops, slot: u16, enable: bool) u16 {
         std.debug.assert(enable);
@@ -492,4 +519,30 @@ test "stop entry gates MSTP after stopping the engine" {
     try std.testing.expectEqual(@as(u8, 0), r.mem[dtc.off_st]);
     try std.testing.expectEqual(@as(u16, 0), dtc.exitStop(&o));
     try std.testing.expectEqual(@as(usize, 1), o.enabled);
+}
+
+test "DTC enable, reconfigure, and bind fail closed when D-cache clean fails" {
+    var r = Regs{};
+    var o = Ops{ .clean_err = dtc.null_ptr };
+    var t = Table{};
+    var s = dtc.State{};
+    _ = s.init(&r, &o, &t);
+
+    try std.testing.expectEqual(dtc.null_ptr, s.enable(&r, &o));
+    try std.testing.expectEqual(@as(u8, 0), r.mem[dtc.off_st]);
+
+    try std.testing.expectEqual(dtc.null_ptr, s.reconfigure(&r, &o, &t));
+    try std.testing.expectEqual(@as(u8, 0), r.mem[dtc.off_cr]);
+
+    var ti: dtc.Ti = undefined;
+    const c = cfgOf(dtc.mode_normal, dtc.unit_byte, 4, 0);
+    o.nc = 0;
+    o.clean_fail_at = 0;
+    try std.testing.expectEqual(dtc.null_ptr, s.bind(&o, 2, &c, &ti));
+    try std.testing.expectEqual(@as(?u16, null), o.dtce);
+
+    o.nc = 0;
+    o.clean_fail_at = 1;
+    try std.testing.expectEqual(dtc.null_ptr, s.bind(&o, 2, &c, &ti));
+    try std.testing.expectEqual(@as(?u16, null), o.dtce);
 }

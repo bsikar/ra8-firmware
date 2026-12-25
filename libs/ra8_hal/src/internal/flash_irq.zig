@@ -152,12 +152,14 @@ pub fn dispatch(hw: anytype, sink: anytype, ram_w1c: bool) u32 {
 /// Block aligned and fully inside the code region (window checked apart).
 pub fn codeRangeOk(address: usize, total_len: u64) bool {
     if (address & (block_size - 1) != 0) return false;
-    if (address < code_start) return false;
-    return @as(u64, address) + total_len <= code_start + code_size;
+    const end = code_start + code_size;
+    if (@as(u64, address) < code_start or @as(u64, address) > end) return false;
+    return total_len <= end - @as(u64, address);
 }
 
 fn within(address: usize, len: u32, start: u64, size: u64) bool {
-    return address >= start and @as(u64, address) + len <= start + size;
+    const end = start + size;
+    return @as(u64, address) >= start and @as(u64, address) <= end and @as(u64, len) <= end - @as(u64, address);
 }
 
 /// Blank checks may read the code, extra or OFS regions.
@@ -299,4 +301,10 @@ test "status decode" {
     try std.testing.expect(s.voltage_error and s.sector_protected and s.program_error and s.ecc_error);
     try std.testing.expect(fi.decodeStatus(0, 0, 0x0080, 0x0080_0000, 1, 1).illegal_command);
     try std.testing.expect(fi.decodeStatus(0, 0, 0x0080, 0, 1, 1).erase_busy);
+}
+
+test "codeRangeOk and blankRegionOk reject overflowing lengths without trapping" {
+    try std.testing.expect(!fi.codeRangeOk(0x0200_0000, std.math.maxInt(u64)));
+    try std.testing.expect(!fi.codeRangeOk(0x0200_0000, std.math.maxInt(u64) - 0x0200_0000 + 1));
+    try std.testing.expect(!fi.blankRegionOk(std.math.maxInt(usize) - 8, 32));
 }

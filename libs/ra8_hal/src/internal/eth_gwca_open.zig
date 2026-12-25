@@ -49,20 +49,44 @@ fn head(p: anytype) ?*anyopaque {
     return if (p) |v| @ptrCast(@volatileCast(v)) else null;
 }
 
+fn mulBytes(count: u32, elem_bytes: u32) ?u32 {
+    const res = @mulWithOverflow(count, elem_bytes);
+    return if (res[1] != 0) null else res[0];
+}
+
 pub fn openRings(hw: anytype, s: *DefaultState) u16 {
     var err = hw.initRing(s.rx_chain, s.rx_depth, s.rx_slot_bytes);
     if (err != q.ok) return hw.fail("default_open: rx init_ring", err);
     err = hw.attachBuffers(s.rx_chain, s.rx_depth, s.rx_slot_bytes, s.rx_pool);
     if (err != q.ok) return hw.fail("default_open: rx attach", err);
-    return txExtInit(hw, s.tx_chain, s.tx_depth, s.tx_slot_bytes, s.tx_pool);
+    err = txExtInit(hw, s.tx_chain, s.tx_depth, s.tx_slot_bytes, s.tx_pool);
+    if (err != q.ok) return err;
+    if (s.rx_depth < 2) return q.invalid_arg;
+    const rx_ring_bytes = mulBytes(s.rx_depth, @sizeOf(q.Desc)) orelse return q.invalid_arg;
+    const rx_pool_bytes = mulBytes(s.rx_depth - 1, s.rx_slot_bytes) orelse return q.invalid_arg;
+    const tx_ring_bytes = mulBytes(s.tx_depth, @sizeOf(ExtDesc)) orelse return q.invalid_arg;
+    err = hw.dcacheClean(head(s.rx_chain), rx_ring_bytes);
+    if (err != q.ok) return hw.fail("default_open: rx ring clean", err);
+    err = hw.dcacheCleanInvalidate(s.rx_pool, rx_pool_bytes);
+    if (err != q.ok) return hw.fail("default_open: rx pool clean_inv", err);
+    err = hw.dcacheClean(head(s.tx_chain), tx_ring_bytes);
+    if (err != q.ok) return hw.fail("default_open: tx ring clean", err);
+    hw.dsb();
+    return q.ok;
 }
 
 pub fn openQueues(hw: anytype, s: *DefaultState) u16 {
     const rx_cfg = q.QueueCfg{ .chain_head = head(s.rx_chain) };
-    const err = hw.configureQueue(s.linkfix_table, s.rx_queue_index, &rx_cfg);
+    var err = hw.configureQueue(s.linkfix_table, s.rx_queue_index, &rx_cfg);
     if (err != q.ok) return hw.fail("default_open: rx config", err);
     const tx_cfg = q.QueueCfg{ .is_tx = true, .extended = true, .chain_head = head(s.tx_chain) };
-    return hw.configureQueue(s.linkfix_table, s.tx_queue_index, &tx_cfg);
+    err = hw.configureQueue(s.linkfix_table, s.tx_queue_index, &tx_cfg);
+    if (err != q.ok) return err;
+    const table_bytes = mulBytes(s.linkfix_count, @sizeOf(q.Desc)) orelse return q.invalid_arg;
+    err = hw.dcacheClean(head(s.linkfix_table), table_bytes);
+    if (err != q.ok) return hw.fail("default_open: linkfix clean", err);
+    hw.dsb();
+    return q.ok;
 }
 
 /// One pre-phase step: run it, then record ok N or fail N on the pre trail.
@@ -140,6 +164,15 @@ const Hw = struct {
     pub fn reloadQueue(self: Hw, qi: u32) u16 {
         return self.step(if (qi == 1) 'x' else 'y');
     }
+    pub fn dcacheClean(self: Hw, _: ?*const anyopaque, _: u32) u16 {
+        return self.step('C');
+    }
+    pub fn dcacheCleanInvalidate(self: Hw, _: ?*const anyopaque, _: u32) u16 {
+        return self.step('I');
+    }
+    pub fn dsb(self: Hw) void {
+        self.log.append(std.testing.allocator, 'D') catch unreachable;
+    }
     pub fn setPreStep(self: Hw, v: u32) void {
         self.pre.* = v;
     }
@@ -156,14 +189,26 @@ const Hw = struct {
 };
 
 /// Descriptor pointers are 40-bit, so the TX ring is a file-scope global.
+var linkfix_test: [4]q.Desc = undefined;
+var rx_test: [3]q.Desc = undefined;
+var rx_test_pool: [2 * 64]u8 = undefined;
 var tx: [3]o.ExtDesc = undefined;
 var test_pool: [3 * 64]u8 = undefined;
 
 fn freshState() !o.DefaultState {
     if (@intFromPtr(&tx) >= (@as(usize, 1) << 40)) return error.SkipZigTest;
     if (@intFromPtr(&test_pool) >= (@as(usize, 1) << 40)) return error.SkipZigTest;
+    linkfix_test = @splat(.{});
+    rx_test = @splat(.{});
+    rx_test_pool = @splat(0);
     tx = @splat(.{ .info1_lo = 0xAA, .info1_hi = 0xBB });
     var s = std.mem.zeroes(o.DefaultState);
+    s.linkfix_table = &linkfix_test;
+    s.linkfix_count = 4;
+    s.rx_chain = &rx_test;
+    s.rx_depth = 3;
+    s.rx_pool = &rx_test_pool;
+    s.rx_slot_bytes = 64;
     s.tx_chain = &tx;
     s.tx_depth = 3;
     s.tx_pool = &test_pool;
@@ -182,7 +227,7 @@ test "open runs every step in order and primes the TX chain" {
     var opn: u32 = 99;
     var s = try freshState();
     try std.testing.expectEqual(q.ok, o.open(Hw{ .log = &log, .pre = &pre_v, .opn = &opn }, &s));
-    try std.testing.expectEqualStrings("inabcRToxy", log.items);
+    try std.testing.expectEqualStrings("inaCICDbcRTCDoxy", log.items);
     try std.testing.expectEqual(@as(u32, 4), pre_v);
     try std.testing.expectEqual(@as(u32, 3), opn);
     try std.testing.expectEqual(@as(u32, 0), s.rx_head);
@@ -202,11 +247,13 @@ test "open records the failing step on both trails" {
     const cases = [_]Case{
         .{ .fail_on = 'i', .log = "i", .pre = 0x11, .opn = 0x11 },
         .{ .fail_on = 'a', .log = "na!", .pre = 0x12, .opn = 0x11 },
-        .{ .fail_on = 'b', .log = "inab", .pre = 0x13, .opn = 0x11 },
-        .{ .fail_on = 'c', .log = "inabc", .pre = 0x14, .opn = 0x11 },
-        .{ .fail_on = 'R', .log = "inabcR!", .pre = 4, .opn = 0x12 },
-        .{ .fail_on = 'o', .log = "inabcRTo", .pre = 4, .opn = 0x13 },
-        .{ .fail_on = 'y', .log = "inabcRToxy", .pre = 4, .opn = 0x13 },
+        .{ .fail_on = 'C', .log = "inaC!", .pre = 0x12, .opn = 0x11 },
+        .{ .fail_on = 'I', .log = "inaCI!", .pre = 0x12, .opn = 0x11 },
+        .{ .fail_on = 'b', .log = "inaCICDb", .pre = 0x13, .opn = 0x11 },
+        .{ .fail_on = 'c', .log = "inaCICDbc", .pre = 0x14, .opn = 0x11 },
+        .{ .fail_on = 'R', .log = "inaCICDbcR!", .pre = 4, .opn = 0x12 },
+        .{ .fail_on = 'o', .log = "inaCICDbcRTCDo", .pre = 4, .opn = 0x13 },
+        .{ .fail_on = 'y', .log = "inaCICDbcRTCDoxy", .pre = 4, .opn = 0x13 },
     };
     for (cases) |c| {
         var log: std.ArrayList(u8) = .empty;

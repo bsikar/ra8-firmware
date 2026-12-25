@@ -275,7 +275,11 @@ pub fn initNpuclk(regs: anytype, ops: anytype) u16 {
 }
 
 pub fn useHoco(regs: anytype, ops: anytype) u16 {
-    regs.writeSys8(off_hococr, regs.readSys8(off_hococr) & ~hococr_hcstp_mask);
+    {
+        regs.writeSys16(off_prcr, prcr.unlock_cgc);
+        defer regs.writeSys16(off_prcr, prcr.lock_all);
+        regs.writeSys8(off_hococr, regs.readSys8(off_hococr) & ~hococr_hcstp_mask);
+    }
     const err = waitOscsf(regs, oscsf_hocosf, true);
     if (err != ok) return err;
 
@@ -306,11 +310,15 @@ pub fn switchPll1Target(regs: anytype, ops: anytype, state: *State, new_cpuclk_h
         if (pll_err == ok) pll_err = programAndStartPll1(regs);
         if (pll_err != ok) ops.errVal("pll1 retune failed", pll_err);
     }
+    if (pll_err != ok) {
+        state.clock_hz = @splat(moco_hz);
+        return pll_err;
+    }
 
     {
         regs.writeSys16(off_prcr, prcr.unlock_cgc);
         defer regs.writeSys16(off_prcr, prcr.lock_all);
-        if (pll_err == ok) regs.writeSys8(off_sckscr, cksel_pll1);
+        regs.writeSys8(off_sckscr, cksel_pll1);
     }
     publishClocks(state);
     state.clock_hz[0] = new_cpuclk_hz;
@@ -492,4 +500,23 @@ test "cgc initNpuclk sets SCKDIVCR2.NPUCLK to /2 under PRCR" {
     try std.testing.expectEqual(@as(usize, 2), regs.np);
     try std.testing.expectEqual(@as(u16, 0xA501), regs.prcr[0]);
     try std.testing.expectEqual(@as(u16, 0xA500), regs.prcr[1]);
+}
+
+test "useHoco unlocks PRCR around HOCOCR and switchPll1Target propagates PLL timeout" {
+    var regs = Regs{};
+    var ops = Ops{};
+    regs.writeSys8(test_sut.off_hococr, 1);
+    try std.testing.expectEqual(test_sut.ok, test_sut.useHoco(&regs, &ops));
+    try std.testing.expectEqual(@as(u8, 0), regs.readSys8(test_sut.off_hococr));
+    const want_prcr = [_]u16{ 0xA501, 0xA500, 0xA501, 0xA500 };
+    try std.testing.expectEqualSlices(u16, &want_prcr, regs.prcr[0..regs.np]);
+
+    var stuck_regs = Regs{ .stuck_oscsf = true };
+    var state = test_sut.State{};
+    test_sut.publishClocks(&state);
+    try std.testing.expectEqual(test_sut.hw_timeout, test_sut.switchPll1Target(&stuck_regs, &ops, &state, 500_000_000));
+    try std.testing.expectEqual(test_sut.cksel_moco, stuck_regs.readSys8(0x026));
+    var hz: u32 = 0;
+    try std.testing.expectEqual(test_sut.ok, test_sut.getClockHz(&state, 0, &hz));
+    try std.testing.expectEqual(test_sut.moco_hz, hz);
 }

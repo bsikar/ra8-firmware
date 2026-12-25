@@ -32,12 +32,12 @@ extern fn ra8_delay_ms(ms: u32) void;
 var eth_fn: ?EventFn = null;
 var eth_ctx: ?*anyopaque = null;
 
-var linkfix_table: [eth.linkfix_count]eth.BasicDesc align(16) = @splat(.{});
-var rx_chain: [eth.rx_ring_depth]eth.BasicDesc align(16) = @splat(.{});
-var tx_chain: [eth.tx_ring_depth]eth.ExtDesc align(16) = @splat(.{});
+var linkfix_storage: eth.LinkfixStorage = .{};
+var rx_chain_storage: eth.RxChainStorage = .{};
+var tx_chain_storage: eth.TxChainStorage = .{};
 
-var rx_pool_storage: if (!hosted) [eth.num_rx_desc * eth.buf_size]u8 else [0]u8 align(16) = if (!hosted) @splat(0) else .{};
-var tx_pool_storage: if (!hosted) [eth.num_tx_desc * eth.buf_size]u8 else [0]u8 align(16) = if (!hosted) @splat(0) else .{};
+var rx_pool_storage: if (!hosted) [eth.num_rx_desc * eth.buf_size]u8 else [0]u8 align(eth.dcache_line_bytes) = if (!hosted) @splat(0) else .{};
+var tx_pool_storage: if (!hosted) [eth.num_tx_desc * eth.buf_size]u8 else [0]u8 align(eth.dcache_line_bytes) = if (!hosted) @splat(0) else .{};
 
 var gwca_state: eth.GwcaDefaultState = .{};
 
@@ -89,15 +89,15 @@ fn bringUpRmac(cfg: *const eth.Cfg) u16 {
 
 fn populateGwcaState(cfg: *const eth.Cfg) void {
     gwca_state = .{
-        .linkfix_table = &linkfix_table,
+        .linkfix_table = &linkfix_storage.items,
         .linkfix_count = eth.linkfix_count,
-        .rx_chain = &rx_chain,
+        .rx_chain = &rx_chain_storage.items,
         .rx_depth = eth.rx_ring_depth,
         .rx_pool = rxPoolPtr(),
         .rx_slot_bytes = eth.buf_size,
         .rx_queue_index = eth.def_rx_q_idx,
         .rx_head = 0,
-        .tx_chain = &tx_chain,
+        .tx_chain = &tx_chain_storage.items,
         .tx_depth = eth.tx_ring_depth,
         .tx_pool = txPoolPtr(),
         .tx_slot_bytes = eth.buf_size,
@@ -120,7 +120,11 @@ fn openPrep(cfg: *const eth.Cfg) u16 {
 
 fn openGwcaPath() u16 {
     const masks = [3]u8{ eth.fwpbfc_mask, eth.fwpbfc_mask, eth.fwpbfc_mask };
-    _ = ra8_eth_mfwd_set_forwarding_masks(&masks);
+    const fwd_err = ra8_eth_mfwd_set_forwarding_masks(&masks);
+    if (fwd_err != ok) {
+        @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_3;
+        return fwd_err;
+    }
     const err = ra8_eth_gwca_default_open(&gwca_state);
     if (err != ok) {
         @as(*volatile u32, &g_ra8_eth_open_step).* = eth.step_fail_3;
@@ -216,12 +220,16 @@ export fn ra8_eth_open(cfg_opt: ?*const eth.Cfg) u16 {
 
 export fn ra8_eth_close() u16 {
     if (s_eth_state.opened == 0) return common.k_ra8_err_not_initialized;
-    _ = ra8_eth_gwca_set_operation_mode(eth.gwmc_opc_disable);
-    _ = ra8_rmac_deinit(eth.channelToPort(s_eth_state.cfg.channel));
-    _ = ra8_eth_gwca_deinit();
+    const mode_err = ra8_eth_gwca_set_operation_mode(eth.gwmc_opc_disable);
+    const rmac_err = ra8_rmac_deinit(eth.channelToPort(s_eth_state.cfg.channel));
+    const gwca_err = ra8_eth_gwca_deinit();
     s_eth_state.opened = 0;
     g_eth_mac_speed_resynced = false;
-    return ra8_mstp_disable(eth.mstp_eswm);
+    const mstp_err = ra8_mstp_disable(eth.mstp_eswm);
+    if (mode_err != ok) return mode_err;
+    if (rmac_err != ok) return rmac_err;
+    if (gwca_err != ok) return gwca_err;
+    return mstp_err;
 }
 
 export fn ra8_eth_write(buf_opt: ?[*]const u8, len: u32) u16 {
@@ -272,7 +280,7 @@ fn testInjectRx(payload_opt: ?[*]const u8, len: u32) callconv(.c) u16 {
     const copy_len = @min(len, eth.buf_size);
     const pool_slot = rxPoolPtr() + @as(usize, slot) * @as(usize, eth.buf_size);
     for (0..copy_len) |i| pool_slot[i] = payload[i];
-    eth.stampBasicDescFsingle(&rx_chain[slot], copy_len);
+    eth.stampBasicDescFsingle(&rx_chain_storage.items[slot], copy_len);
     return ok;
 }
 
