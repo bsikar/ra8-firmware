@@ -3,13 +3,16 @@
 //!
 //! `fw_os_sync`: Standalone zero-dependency pure-Zig offline sync queue,
 //! deterministic Lamport conflict resolver, battery/thermal/audio-aware sync
-//! scheduler, OPDS 1.2 catalog browser, and CRC-32 `'FBK1'` backup archive.
+//! scheduler, OPDS 1.2 catalog browser, CRC-32 `'FBK1'` backup archive, strict
+//! RFC 8259 KOSync JSON codec, and crash-safe CRC-32 delta WAL.
 
 pub const sync_queue = @import("sync_queue.zig");
 pub const conflict = @import("conflict.zig");
 pub const sync_scheduler = @import("sync_scheduler.zig");
 pub const opds_catalog = @import("opds_catalog.zig");
 pub const backup_bundle = @import("backup_bundle.zig");
+pub const kosync_codec = @import("kosync_codec.zig");
+pub const sync_journal = @import("sync_journal.zig");
 
 pub const QueueError = sync_queue.Error;
 pub const MutationKind = sync_queue.MutationKind;
@@ -59,12 +62,25 @@ pub const SectionView = backup_bundle.SectionView;
 pub const BundleWriter = backup_bundle.BundleWriter;
 pub const BundleReader = backup_bundle.BundleReader;
 
+pub const KosyncError = kosync_codec.Error;
+pub const KosyncProgress = kosync_codec.KosyncProgress;
+pub const KosyncParseOptions = kosync_codec.ParseOptions;
+
+pub const JournalError = sync_journal.Error;
+pub const RecordOp = sync_journal.RecordOp;
+pub const LiveRecord = sync_journal.LiveRecord;
+pub const RecoveryStats = sync_journal.RecoveryStats;
+pub const CompactionStats = sync_journal.CompactionStats;
+pub const SyncJournal = sync_journal.SyncJournal;
+
 comptime {
     _ = sync_queue;
     _ = conflict;
     _ = sync_scheduler;
     _ = opds_catalog;
     _ = backup_bundle;
+    _ = kosync_codec;
+    _ = sync_journal;
 }
 
 const std = @import("std");
@@ -74,7 +90,6 @@ test "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -
     var q = SyncQueue(8).init(.{});
     var sched = SyncScheduler.init(.{});
 
-    // Offline session: 12 page turns coalesce into 1 progress delta + 1 protected highlight.
     var p: u32 = 50;
     while (p < 62) : (p += 1) {
         const ts = clock.tick();
@@ -85,13 +100,11 @@ test "fw_os_sync end-to-end offline reading -> CRC persist -> Wi-Fi wake batch -
     const hl_out = try q.enqueue(try Mutation.init(.highlight, "book-neuromancer", 77, hl_ts, 32_000, "sky was the color"));
     try std.testing.expectEqual(@as(usize, 2), q.count());
 
-    // Persist across deep sleep with CRC-32 and restore.
     var buf: [SyncQueue(8).max_serialized_bytes]u8 = undefined;
     const wire = try q.serialize(&buf);
     var restored = try SyncQueue(8).deserialize(wire, .{});
     try std.testing.expectEqual(@as(usize, 2), restored.count());
 
-    // Wi-Fi wakes while battery=65%, thermal=normal, audio=idle -> batch both items.
     const gate = sched.evaluate(.kosync_delta, .{
         .battery_pct = 65,
         .wifi_connected = true,
@@ -142,7 +155,6 @@ test "fw_os_sync Phase 2 end-to-end OPDS gated download + FBK1 secret-free backu
     const job_id = try dq.enqueue(&page.entries[0], .{ .free_bytes = 256 * 1024 * 1024 });
 
     var sched = SyncScheduler.init(.{});
-    // Bulk OPDS blocked at 15% battery, allowed once plugged into USB-C PD.
     try std.testing.expectEqual(
         GateAction.defer_job,
         sched.evaluate(.opds_bulk_download, .{ .battery_pct = 15, .wifi_connected = true }).action,
@@ -153,7 +165,6 @@ test "fw_os_sync Phase 2 end-to-end OPDS gated download + FBK1 secret-free backu
     );
     try std.testing.expect(dq.markComplete(job_id));
 
-    // Export non-secret FBK1 backup bundle.
     var raw: [512]u8 = undefined;
     var w = try BundleWriter.init(&raw, 1_798_070_400, 7);
     try w.addSection(.bookmarks, "foundation.epub", "page=1");
@@ -167,4 +178,22 @@ test "fw_os_sync Phase 2 end-to-end OPDS gated download + FBK1 secret-free backu
     const s2 = (try r.nextSection()).?;
     try std.testing.expectEqual(SectionKind.eq_presets, s2.kind);
     try std.testing.expect((try r.nextSection()) == null);
+}
+
+test "fw_os_sync Phase 3 end-to-end KOSync JSON codec + crash-safe WAL recovery" {
+    const md5 = "0123456789abcdef0123456789abcdef";
+    const prog = try KosyncProgress.init(md5, "/body/p[42]", 612_000, "RA8-Ereader", "dev-01", 1_798_070_400);
+
+    var json_buf: [256]u8 = undefined;
+    const json = try kosync_codec.formatProgressJson(&prog, &json_buf);
+    const parsed = try kosync_codec.parseProgressJson(json, .{});
+    try std.testing.expectEqual(@as(u16, 612), parsed.percentagePermille());
+
+    const Wal = SyncJournal(1024, 8);
+    var wal = Wal.init(100);
+    try wal.appendPut(.kosync_progress, parsed.documentSlice(), 0, 101, 5_000, parsed.progressSlice());
+    const recovered = try Wal.recover(wal.bytes());
+    try std.testing.expect(!recovered.stats.recovered_from_torn_write);
+    try std.testing.expectEqual(@as(u32, 1), recovered.stats.valid_records);
+    try std.testing.expectEqual(@as(u64, 101), recovered.stats.high_water_lamport);
 }

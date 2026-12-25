@@ -2,9 +2,9 @@
 
 Standalone, zero-dependency, pure-Zig offline sync queue, Lamport-clock
 conflict resolver, battery/thermal/audio-aware sync scheduler, OPDS 1.2
-paginated catalog browser, and CRC-32 `'FBK1'` user-data backup archive. Zero
-dynamic allocation; host-testable and Cortex-M85 (`thumb-freestanding-eabihf`)
-safe.
+paginated catalog browser, CRC-32 `'FBK1'` user-data backup archive, strict
+RFC 8259 KOSync JSON codec, and crash-safe CRC-32 delta WAL. Zero dynamic
+allocation; host-testable and Cortex-M85 (`thumb-freestanding-eabihf`) safe.
 
 ## Modules
 
@@ -31,6 +31,12 @@ safe.
   archive (`bookmarks`, `highlights`, `reading_stats`, `eq_presets`,
   `display_prefs`, `power_prefs`) with defense-in-depth secret/token/PSK/PIN
   exclusion on both archive write and restore read.
+- `src/kosync_codec.zig`: Zero-heap strict RFC 8259 KOReader `/syncs/progress`
+  JSON parser/formatter using float-free `0..1_000_000` ppm percentage math,
+  32-hex MD5 document validation, clamping, and CR/LF/duplicate-key rejection.
+- `src/sync_journal.zig`: Crash-safe CRC-32 delta WAL (`"FSWL"` / `"WLDR"`)
+  with tombstones, compaction preserving Lamport monotonicity, and torn-write
+  tail recovery.
 - `src/root.zig`: Public exports and end-to-end integration tests.
 
 ## Build & Verification
