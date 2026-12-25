@@ -108,6 +108,7 @@ NONCE_ZERO_COUNTER = b"\x00" * NONCE_COUNTER_BYTES
 MIN_SEED_BYTES = 16
 MAX_EPHEM_DERIVE_ATTEMPTS = 256
 SECRET_FILE_MODE = 0o600
+OUTPUT_FILE_MODE = 0o644
 SELFTEST_BODY_BYTES = 128
 
 _OPENSSL = shutil.which("openssl")
@@ -140,6 +141,41 @@ def _fail(message: str) -> NoReturn:
     """Print ``message`` to stderr and exit non-zero without a traceback."""
     sys.stderr.write(f"dfu_image_encrypt.py: {message}\n")
     raise SystemExit(1)
+
+
+def _write_all(fd: int, data: bytes, label: Path) -> None:
+    """Write every byte in ``data`` to ``fd`` or fail closed on short write."""
+    view = memoryview(data)
+    written = 0
+    while written < len(view):
+        n = os.write(fd, view[written:])
+        if n <= 0:
+            _fail(f"short write while writing {label}")
+        written += n
+
+
+def _write_output_atomic(path: Path, data: bytes, *, secret: bool = False) -> None:
+    """Atomically write ``data`` to ``path`` without following a symlink."""
+    if path.is_symlink():
+        _fail(f"refusing to write output through symlink: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = SECRET_FILE_MODE if secret else OUTPUT_FILE_MODE
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    tmp_path = path.parent / f".{path.name}.tmp.{os.getpid()}.{os.urandom(6).hex()}"
+    fd = os.open(str(tmp_path), flags, mode)
+    try:
+        try:
+            os.fchmod(fd, mode)
+            _write_all(fd, data, path)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if path.is_symlink():
+            _fail(f"refusing to replace symlink output: {path}")
+        tmp_path.replace(path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def _openssl(args: list[str], stdin: bytes | None = None) -> bytes:
@@ -303,10 +339,11 @@ def ecdh_p256(priv_pem: bytes, peer_pubkey65: bytes) -> bytes:
         root = Path(tmp)
         priv_path = root / "priv.pem"
         peer_path = root / "peer.pem"
-        fd = os.open(str(priv_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, SECRET_FILE_MODE)
+        open_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(str(priv_path), open_flags, SECRET_FILE_MODE)
         try:
             os.fchmod(fd, SECRET_FILE_MODE)
-            os.write(fd, priv_pem)
+            _write_all(fd, priv_pem, priv_path)
         finally:
             os.close(fd)
         peer_path.write_bytes(peer_pem)
@@ -658,7 +695,10 @@ def decrypt_signed_image(
 
 def cmd_encrypt(args: argparse.Namespace) -> int:
     """Encrypt an unsigned body or a ``rot_sign.py``-signed image."""
-    raw = Path(args.input_path).read_bytes()
+    in_path = Path(args.input_path)
+    if not in_path.is_file():
+        _fail(f"input image not found: {in_path}")
+    raw = in_path.read_bytes()
     pubkey65 = load_device_pubkey(Path(args.pubkey))
     seed = parse_seed_hex(args.enc_seed) if args.enc_seed else None
     if args.signed:
@@ -670,7 +710,7 @@ def cmd_encrypt(args: argparse.Namespace) -> int:
         out_bytes = ciphertext + envelope
         body_len = len(raw)
         kind = "encrypted"
-    Path(args.out).write_bytes(out_bytes)
+    _write_output_atomic(Path(args.out), out_bytes, secret=False)
     sys.stdout.write(
         f"dfu_image_encrypt: {kind} {body_len} body bytes -> {args.out} ({len(out_bytes)} bytes)\n"
     )
@@ -679,12 +719,19 @@ def cmd_encrypt(args: argparse.Namespace) -> int:
 
 def cmd_decrypt(args: argparse.Namespace) -> int:
     """Decrypt an encrypted image and verify envelope HMAC (and ``ROT1`` if ``--signed``)."""
-    raw = Path(args.input_path).read_bytes()
+    in_path = Path(args.input_path)
+    if not in_path.is_file():
+        _fail(f"encrypted input image not found: {in_path}")
+    raw = in_path.read_bytes()
     priv_path = Path(args.priv_pem)
     if not priv_path.is_file():
         _fail(f"device private key PEM not found: {priv_path}")
+    rot_pub: Path | None = None
+    if args.rot_pubkey_pem:
+        rot_pub = Path(args.rot_pubkey_pem)
+        if not rot_pub.is_file():
+            _fail(f"RoT public key PEM not found: {rot_pub}")
     if args.signed:
-        rot_pub = Path(args.rot_pubkey_pem) if args.rot_pubkey_pem else None
         plaintext, trailer = decrypt_signed_image(raw, priv_path, rot_pubkey_pem=rot_pub)
         out_bytes = plaintext + trailer
     else:
@@ -692,7 +739,7 @@ def cmd_decrypt(args: argparse.Namespace) -> int:
             _fail(f"encrypted image length {len(raw)} <= envelope {ENVELOPE_BYTES}")
         body_len = len(raw) - ENVELOPE_BYTES
         out_bytes = decrypt_body(raw[:body_len], raw[body_len:], priv_path)
-    Path(args.out).write_bytes(out_bytes)
+    _write_output_atomic(Path(args.out), out_bytes, secret=True)
     sys.stdout.write(f"dfu_image_encrypt: decrypted -> {args.out} ({len(out_bytes)} bytes)\n")
     return 0
 
@@ -714,6 +761,25 @@ def cmd_selftest(_args: argparse.Namespace) -> int:
     _require(len(envelope) == ENVELOPE_BYTES, "envelope length")
     recovered = decrypt_body(ciphertext, envelope, priv_pem)
     _require(recovered == plaintext, "plaintext round-trip recovery")
+
+    # Adversarial check: tampered MAC tag and wrong private key must fail closed.
+    bad_env = bytearray(envelope)
+    bad_env[-1] ^= 0x01
+    try:
+        decrypt_body(ciphertext, bytes(bad_env), priv_pem)
+    except SystemExit as exc:
+        _require(exc.code not in (0, None), "tampered MAC exit code")
+    else:
+        _fail("selftest FAILED: tampered envelope MAC was accepted")
+
+    wrong_priv = _openssl(["ecparam", "-name", "prime256v1", "-genkey", "-noout"])
+    try:
+        decrypt_body(ciphertext, envelope, wrong_priv)
+    except SystemExit as exc:
+        _require(exc.code not in (0, None), "wrong key exit code")
+    else:
+        _fail("selftest FAILED: wrong device private key was accepted")
+
     sys.stdout.write("dfu_image_encrypt.py selftest: PASS\n")
     return 0
 

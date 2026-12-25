@@ -364,7 +364,15 @@ PY
   wait "$_ra8_uart_st_pid" 2>/dev/null || true
   _ra8_uart_st_pid=""
 
-  echo "uart_scrape.sh --selftest: PASS (positive match, negative-regex reject, timeout reject)"
+  # 4. Missing value for --expect-negative must exit cleanly with usage code 2.
+  local rc=0
+  "$0" --elf "$fake_elf" --expect "hello, ra8d2!" --expect-negative >/dev/null 2>&1 || rc=$?
+  if [ "$rc" -ne 2 ]; then
+    echo "FAIL: missing --expect-negative value exited $rc (expected 2)" >&2
+    return 1
+  fi
+
+  echo "uart_scrape.sh --selftest: PASS (positive match, negative-regex reject, timeout reject, arg validation)"
 }
 
 elf_path=""
@@ -398,7 +406,11 @@ while [ "$#" -gt 0 ]; do
       shift 2
       ;;
     --expect-negative)
-      expect_negative="${2:-}"
+      if [ "$#" -lt 2 ]; then
+        printf 'uart_scrape.sh: %s requires a value\n' "$1" >&2
+        exit 2
+      fi
+      expect_negative="$2"
       shift 2
       ;;
     --timeout)

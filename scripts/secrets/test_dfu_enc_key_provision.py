@@ -199,6 +199,94 @@ class TestDfuEncKeyProvision(unittest.TestCase):
         _expect_eq(info["key_id"], GOLDEN_KEY_ID)
         _expect_eq(info["crc32"], GOLDEN_CRC32)
 
+    def test_symlink_refusal_and_atomic_force_overwrite(self) -> None:
+        """Symlinks (live or dangling) are rejected even with --force; atomic overwrite works."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            victim = root / "victim.txt"
+            victim.write_text("KEEP-ME\n", encoding="ascii")
+            live_link = root / "live_priv.pem"
+            live_link.symlink_to(victim)
+            dangling_link = root / "dangling_otp.bin"
+            dangling_link.symlink_to(root / "nonexistent_target.bin")
+
+            _expect_nonzero_exit(lambda: prov.main(["provision", "--priv-pem", str(live_link)]))
+            _expect_nonzero_exit(
+                lambda: prov.main(["provision", "--priv-pem", str(live_link), "--force"])
+            )
+            _expect_eq(victim.read_text(encoding="ascii"), "KEEP-ME\n")
+
+            real_priv = root / "real.pem"
+            _expect_nonzero_exit(
+                lambda: prov.main(
+                    [
+                        "provision",
+                        "--priv-pem",
+                        str(real_priv),
+                        "--otp-bin",
+                        str(dangling_link),
+                        "--force",
+                    ]
+                )
+            )
+            _expect(not (root / "nonexistent_target.bin").exists(), "dangling target created")
+
+            # Atomic --force overwrite keeps 0600 mode and leaves zero temp files.
+            otp_file = root / "real.otp.bin"
+            _expect_eq(
+                prov.main(
+                    [
+                        "provision",
+                        "--priv-pem",
+                        str(real_priv),
+                        "--otp-bin",
+                        str(otp_file),
+                        "--force",
+                    ]
+                ),
+                0,
+            )
+            _expect_eq(stat.S_IMODE(otp_file.stat().st_mode), prov.SECRET_FILE_MODE)
+            leftovers = [f.name for f in root.iterdir() if ".tmp." in f.name]
+            _expect_eq(leftovers, [])
+
+    def test_render_ihex_crosses_64k_boundary_and_rejects_overflow(self) -> None:
+        """render_ihex emits a new ELA record across 64 KiB boundaries and rejects overflow."""
+        payload = bytes(range(32))
+        text = prov.render_ihex(payload, 0x02E0FFF0)
+        lines = text.splitlines()
+        ela_lines = [line for line in lines if line.startswith(":02000004")]
+        _expect_eq(len(ela_lines), 2)
+        _expect(ela_lines[0].startswith(":0200000402E0"), "missing initial ELA 0x02E0")
+        _expect(ela_lines[1].startswith(":0200000402E1"), "missing crossed ELA 0x02E1")
+        _expect(any(line.startswith(":10FFF000") for line in lines), "missing 0xFFF0 data row")
+        _expect(any(line.startswith(":10000000") for line in lines), "missing 0x0000 data row")
+
+        _expect_nonzero_exit(lambda: prov.render_ihex(b"\x01", -1))
+        _expect_nonzero_exit(lambda: prov.render_ihex(b"\x01\x02", 0xFFFFFFFF))
+
+    def test_mutually_exclusive_flags_and_missing_verify_files(self) -> None:
+        """Mutually exclusive key flags and missing verify-record inputs fail cleanly."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            p1 = root / "a.pem"
+            p2 = root / "b.pem"
+            _expect_eq(prov.main(["provision", "--priv-pem", str(p1)]), 0)
+            _expect_nonzero_exit(
+                lambda: prov.main(
+                    [
+                        "provision",
+                        "--priv-pem",
+                        str(p2),
+                        "--existing-priv-pem",
+                        str(p1),
+                    ]
+                )
+            )
+            _expect_nonzero_exit(
+                lambda: prov.main(["verify-record", "--otp-bin", str(root / "missing.bin")])
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

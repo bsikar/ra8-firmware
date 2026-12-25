@@ -177,23 +177,38 @@ def _parse_switch_kv_tokens(text: str) -> dict[str, str] | None:
     return parsed or None
 
 
+def _normalize_switch_map(raw_sw: dict[object, object]) -> dict[str, str] | None:
+    """Normalize a raw JSON switch mapping or return None on invalid/conflicting entries."""
+    norm: dict[str, str] = {}
+    for k, v in raw_sw.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            return None
+        key_s = re.sub(r"^(?:RA8_)?SW4[-_]?", "", k.strip(), flags=re.IGNORECASE)
+        val_s = v.strip().upper()
+        if key_s not in VALID_SWITCH_KEYS or val_s not in VALID_SWITCH_VALUES:
+            return None
+        if key_s in norm and norm[key_s] != val_s:
+            return None
+        norm[key_s] = val_s
+    return norm
+
+
 def _extract_sw4_from_dict(
     obj: dict[str, object],
     board_cfg: dict[str, object],
 ) -> tuple[str | None, dict[str, str] | None]:
     """Extract (profile, switches) from a JSON object emitted by a probe or rig file."""
-    raw_prof = obj.get("profile") or obj.get("sw4_profile")
-    raw_sw = obj.get("switches") or obj.get("sw4_switches")
+    raw_prof = obj.get("profile") if "profile" in obj else obj.get("sw4_profile")
+    raw_sw = obj.get("switches") if "switches" in obj else obj.get("sw4_switches")
+    if (raw_prof is not None and not isinstance(raw_prof, str)) or (
+        raw_sw is not None and not isinstance(raw_sw, dict)
+    ):
+        return (None, None)
     switches: dict[str, str] | None = None
     if isinstance(raw_sw, dict) and raw_sw:
-        norm: dict[str, str] = {}
-        for k, v in raw_sw.items():
-            key_s = str(k).removeprefix("SW4-").removeprefix("RA8_SW4_")
-            val_s = str(v).strip().upper()
-            if key_s not in VALID_SWITCH_KEYS or val_s not in VALID_SWITCH_VALUES:
-                return (None, None)
-            norm[key_s] = val_s
-        switches = norm
+        switches = _normalize_switch_map(raw_sw)
+        if switches is None:
+            return (None, None)
 
     profile: str | None = None
     if isinstance(raw_prof, str) and raw_prof.strip():
@@ -257,7 +272,10 @@ def _read_deployment_sw4(path: Path, board: str, board_cfg: dict[str, object]) -
                 in_board = False
                 continue
             if stripped.startswith("sw4_profile:"):
-                val = stripped.split(":", 1)[1].strip().strip("\"'")
+                raw_val = stripped.split(":", 1)[1].strip()
+                if raw_val and raw_val[0] not in ('"', "'"):
+                    raw_val = raw_val.split("#", 1)[0].strip()
+                val = raw_val.strip("\"'")
                 return resolve_profile_name(board_cfg, val) or val
     return None
 
@@ -385,7 +403,25 @@ def _run_sw4_probe(
     board_cfg: dict[str, object],
 ) -> Sw4Observation:
     """Execute an automated SW4 probe command and parse its stdout reading."""
-    argv = [*shlex.split(probe_cmd), "--board", board, "--lane", lane]
+    try:
+        cmd_parts = shlex.split(probe_cmd)
+    except ValueError as exc:
+        return Sw4Observation(
+            source="automated_probe",
+            ok=False,
+            profile=None,
+            switches=None,
+            error=f"invalid SW4 probe command syntax: {exc}",
+        )
+    if not cmd_parts:
+        return Sw4Observation(
+            source="automated_probe",
+            ok=False,
+            profile=None,
+            switches=None,
+            error="empty SW4 probe command",
+        )
+    argv = [*cmd_parts, "--board", board, "--lane", lane]
     try:
         proc = subprocess.run(  # noqa: S603 -- operator-configured SW4 probe executable
             argv,
@@ -782,7 +818,13 @@ def _cmd_resolve_lane(args: argparse.Namespace) -> int:
     cfg = validate_lanes_config(args.config, args.repo_root, check_pins_env=False)
     case_ids: list[str] = list(args.case_id or [])
     if args.manifest:
-        m_data = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+        manifest_path = Path(args.manifest)
+        try:
+            m_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            fail_schema(f"cannot read manifest {manifest_path}: {exc}")
+        if not isinstance(m_data, dict):
+            fail_schema(f"manifest {manifest_path} must be a JSON object")
         if not args.lane and isinstance(m_data.get("lane"), str):
             args.lane = m_data["lane"]
         case_ids.extend(
@@ -832,17 +874,34 @@ def _cmd_check_sw4(args: argparse.Namespace) -> int:
     return int(result["exit_code"])
 
 
+def _parse_optional_json_object(raw: str, flag_name: str) -> dict[str, object] | None:
+    """Parse an optional CLI JSON object flag or raise LaneSchemaError."""
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        fail_schema(f"invalid JSON for {flag_name}: {exc}")
+    if parsed is not None and not isinstance(parsed, dict):
+        fail_schema(f"{flag_name} must be a JSON object or null")
+    return parsed
+
+
 def _cmd_write_summary(args: argparse.Namespace) -> int:
     """Handle the 'write-summary' CLI subcommand."""
-    sw4_obj = json.loads(args.sw4_json) if args.sw4_json else None
-    coproc_obj = json.loads(args.coprocessor_json) if args.coprocessor_json else None
+    sw4_obj = _parse_optional_json_object(args.sw4_json, "--sw4-json")
+    coproc_obj = _parse_optional_json_object(args.coprocessor_json, "--coprocessor-json")
     cases: list[dict[str, object]] = []
     if args.cases_file and Path(args.cases_file).is_file():
-        for raw_line in Path(args.cases_file).read_text(encoding="utf-8").splitlines():
+        for idx, raw_line in enumerate(
+            Path(args.cases_file).read_text(encoding="utf-8").splitlines(), start=1
+        ):
             line = raw_line.strip()
             if not line:
                 continue
             parts = line.split("\t")
+            if len(parts) < CASE_REASON_COL:
+                fail_schema(f"malformed cases row {idx} in {args.cases_file}: expected TSV")
             entry: dict[str, object] = {"id": parts[0], "verdict": parts[1]}
             if len(parts) > CASE_REASON_COL and parts[CASE_REASON_COL]:
                 entry["reason"] = parts[CASE_REASON_COL]

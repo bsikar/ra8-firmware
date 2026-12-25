@@ -95,17 +95,17 @@ extract_rtt_ascii() {
 resolve_symbol_addr() {
   local elf_path="$1" symbol="$2" nm_bin="" addr=""
   if nm_bin="$(ra8_hil_find_gnu_tool arm-none-eabi-nm "${RA8_NM:-}")"; then
-    addr="$("$nm_bin" "$elf_path" | awk -v s="$symbol" '$NF == s { print $1; exit }')"
+    addr="$("$nm_bin" "$elf_path" | tr -d '\r' | awk -v s="$symbol" 'NF >= 3 && $NF == s && $2 != "U" { print $1; exit }')"
   elif command -v llvm-nm >/dev/null 2>&1; then
-    addr="$(llvm-nm "$elf_path" | awk -v s="$symbol" '$NF == s { print $1; exit }')"
+    addr="$(llvm-nm "$elf_path" | tr -d '\r' | awk -v s="$symbol" 'NF >= 3 && $NF == s && $2 != "U" { print $1; exit }')"
   elif command -v nm >/dev/null 2>&1; then
-    addr="$(nm "$elf_path" | awk -v s="$symbol" '$NF == s { print $1; exit }')"
+    addr="$(nm "$elf_path" | tr -d '\r' | awk -v s="$symbol" 'NF >= 3 && $NF == s && $2 != "U" { print $1; exit }')"
   else
     printf 'rtt_scrape.sh: nm not found to resolve %s\n' "$symbol" >&2
     return 2
   fi
-  if [ -z "$addr" ]; then
-    printf 'rtt_scrape.sh: symbol %s not found in %s\n' "$symbol" "$elf_path" >&2
+  if [ -z "$addr" ] || ! [[ "$addr" =~ ^[0-9A-Fa-f]+$ ]]; then
+    printf 'rtt_scrape.sh: defined symbol %s not found in %s\n' "$symbol" "$elf_path" >&2
     return 2
   fi
   printf '0x%s\n' "$addr"
@@ -248,6 +248,24 @@ SH
     exit 1
   fi
 
+  # Missing ELF must fail cleanly before invoking nm/J-Link.
+  if "$0" --board ek-ra8d2 --elf "${tmp_dir}/missing.elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
+    echo "FAIL: missing ELF did not fail" >&2
+    exit 1
+  fi
+
+  # Undefined (U) nm symbol must be rejected rather than emitting 0xU.
+  local fake_nm_undef="${tmp_dir}/fake_nm_undef.sh"
+  cat >"$fake_nm_undef" <<'SH'
+#!/bin/bash -p
+printf '         U s_rtt_up_buf\n'
+SH
+  chmod +x "$fake_nm_undef"
+  if RA8_OBJCOPY="$fake_objcopy" RA8_NM="$fake_nm_undef" RA8_JLINK_EXE="$fake_jlink"     FAKE_RTT_DUMP="$dump_ok"     "$0" --board ek-ra8d2 --elf "$fake_elf" --expect "rtt_log_demo: 3"     --timeout 1 --short-ok >/dev/null 2>&1; then
+    echo "FAIL: undefined nm symbol did not fail" >&2
+    exit 1
+  fi
+
   printf 'rtt_scrape.sh --selftest: all checks passed\n'
 }
 
@@ -333,6 +351,11 @@ if [ -z "$elf_path" ] || [ -z "$expect" ]; then
   printf 'rtt_scrape.sh: --elf and --expect are required\n' >&2
   usage >&2
   exit 2
+fi
+
+if [ ! -f "$elf_path" ]; then
+  printf 'rtt_scrape.sh: ELF not found: %s\n' "$elf_path" >&2
+  exit 1
 fi
 
 if [ "${#expect}" -lt 12 ] && [ "$short_ok" -ne 1 ]; then

@@ -166,7 +166,7 @@ try_cache_hit() {
     return 1
   fi
 
-  expected_sha="$(printf '%s\n' "$sha_text" | awk 'NR==1 {print tolower($1)}')"
+  expected_sha="$(printf '%s\n' "$sha_text" | tr -d '\r' | awk 'NR==1 {print tolower($1)}')"
   if ! [[ "$expected_sha" =~ ^[0-9a-f]{64}$ ]]; then
     log_info "malformed remote sha256 sidecar for ${key}; treating as miss"
     rm -rf "$tmp_dir"
@@ -287,9 +287,12 @@ build_from_source() {
   fi
 
   mkdir -p "$(dirname -- "$dest_bin")"
-  cp -f "$built_bin" "${dest_bin}.tmp.$$"
-  chmod 0755 "${dest_bin}.tmp.$$"
-  mv -f "${dest_bin}.tmp.$$" "$dest_bin"
+  local dest_tmp=""
+  dest_tmp="$(mktemp "${dest_bin}.tmp.XXXXXX")"
+  if ! cp -f "$built_bin" "$dest_tmp" || ! chmod 0755 "$dest_tmp" || ! mv -f "$dest_tmp" "$dest_bin"; then
+    rm -f "$dest_tmp"
+    return 1
+  fi
 }
 
 run_selftest() {
@@ -510,7 +513,24 @@ PY
   [ "$("$emu_h")" = "fake-emu // v1" ]
   [ "$(wc -l <"$zig_count_file")" -eq 7 ]
 
-  echo "resolve_emulator.sh --selftest: PASS (miss+upload, hit, local hit, checksum mismatch, force_recompile, commit override, offline degrade)"
+  # Test I: CRLF single-column .sha256 sidecar still yields a cache hit (0 rebuilds).
+  local crlf_sha
+  crlf_sha="$(awk 'NR==1 {print $1}' "${store_dir}/emu-cache/${key1}.sha256")"
+  printf '%s\r\n' "$crlf_sha" >"${store_dir}/emu-cache/${key1}.sha256"
+  local emu_i
+  emu_i="$(env "${common_env[@]}" "$0" --config "$cfg_file" --out-dir "${out_dir}/i")"
+  [ "$("$emu_i")" = "fake-emu // v1" ]
+  [ "$(wc -l <"$zig_count_file")" -eq 7 ]
+
+  # Test J: CLI --commit before --write-override persists the CLI override.
+  local ov_cli_xdg="${tmp_dir}/xdg_ov_cli"
+  env "${common_env[@]}" XDG_CACHE_HOME="$ov_cli_xdg" "$0" --commit "$commit2" --write-override
+  local emu_j
+  emu_j="$(env "${common_env[@]}" XDG_CACHE_HOME="$ov_cli_xdg" "$0" --config "$cfg_file" --out-dir "${out_dir}/j")"
+  [ "$("$emu_j")" = "fake-emu // v2" ]
+  env "${common_env[@]}" XDG_CACHE_HOME="$ov_cli_xdg" "$0" --clear-override
+
+  echo "resolve_emulator.sh --selftest: PASS (miss+upload, hit, local hit, checksum mismatch, force_recompile, commit override, crlf sidecar, offline degrade)"
 }
 
 cfg_path="${ROOT}/ci/ci-config.json"
@@ -563,7 +583,7 @@ while [ "$#" -gt 0 ]; do
     --write-override)
       local_ov="${XDG_CACHE_HOME:-${HOME:-/tmp}/.cache}/ra8-emulator/override.json"
       "${SCRIPT_DIR}/ra8_emu_hil.sh" override-write --out "$local_ov" \
-        --commit "${RA8_EMULATOR_COMMIT:-}" --force-recompile "${RA8_EMULATOR_FORCE_RECOMPILE:-}"
+        --commit "${cli_commit:-}" --force-recompile "${cli_force:-}"
       exit 0
       ;;
     --clear-override)

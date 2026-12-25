@@ -76,9 +76,13 @@ DER_SEC1_MIN_BYTES = 8
 EC_UNCOMPRESSED_TAG = 0x04
 P256_OID_DER = bytes.fromhex("06082a8648ce3d030107")
 U32_MAX = 0xFFFFFFFF
+ADDR_32BIT_LIMIT = 0x100000000
+IHEX_SEG_SIZE = 0x10000
+IHEX_ROW_BYTES = 16
 SELFTEST_KEY_ID = 7
 
 SECRET_FILE_MODE = 0o600
+PUBLIC_FILE_MODE = 0o644
 _OPENSSL = shutil.which("openssl")
 
 
@@ -104,26 +108,49 @@ def _openssl(args: list[str], stdin: bytes | None = None) -> bytes:
     return proc.stdout
 
 
+def _write_bytes_atomic(
+    path: Path,
+    data: bytes,
+    *,
+    mode: int,
+    force: bool = True,
+    kind: str = "output",
+) -> None:
+    """Atomically write ``data`` to ``path`` without ever following a symlink."""
+    if path.is_symlink():
+        _fail(f"refusing to write {kind} file through symlink: {path}")
+    if path.exists() and not force:
+        _fail(f"refusing to overwrite existing {kind} file: {path} (pass --force to overwrite)")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    tmp_path = path.parent / f".{path.name}.tmp.{os.getpid()}.{os.urandom(6).hex()}"
+    fd = os.open(str(tmp_path), flags, mode)
+    try:
+        try:
+            os.fchmod(fd, mode)
+            view = memoryview(data)
+            written = 0
+            while written < len(view):
+                n = os.write(fd, view[written:])
+                if n <= 0:
+                    _fail(f"short write while writing {path}")
+                written += n
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        if path.is_symlink():
+            _fail(f"refusing to replace symlink {kind} file: {path}")
+        if path.exists() and not force:
+            _fail(f"refusing to overwrite existing {kind} file: {path} (pass --force to overwrite)")
+        tmp_path.replace(path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def _write_secret_bytes(path: Path, data: bytes, *, force: bool = False) -> None:
     """Write private key material atomically with strict 0600 permissions."""
-    if path.exists() and not force:
-        _fail(f"refusing to overwrite existing secret file: {path} (pass --force to overwrite)")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
-    if not force:
-        flags |= os.O_EXCL
-    fd = os.open(str(path), flags, SECRET_FILE_MODE)
-    try:
-        os.fchmod(fd, SECRET_FILE_MODE)
-        view = memoryview(data)
-        written = 0
-        while written < len(view):
-            n = os.write(fd, view[written:])
-            if n <= 0:
-                _fail(f"short write while writing {path}")
-            written += n
-    finally:
-        os.close(fd)
+    _write_bytes_atomic(path, data, mode=SECRET_FILE_MODE, force=force, kind="secret")
 
 
 def validate_p256_scalar(scalar: bytes) -> None:
@@ -247,16 +274,26 @@ def verify_otp_record(record: bytes, expected_pubkey65: bytes | None = None) -> 
 
 def render_ihex(data: bytes, base_addr: int) -> str:
     """Emit Intel HEX placing ``data`` at 32-bit absolute address ``base_addr``."""
+    if base_addr < 0 or base_addr + len(data) > ADDR_32BIT_LIMIT:
+        _fail(f"Intel HEX address range out of 32-bit bounds: 0x{base_addr:X} + {len(data)}")
     lines: list[str] = []
-    hi = (base_addr >> 16) & 0xFFFF
-    ela = bytes([2, 0, 0, 4, (hi >> 8) & 0xFF, hi & 0xFF])
-    lines.append(":" + ela.hex().upper() + f"{((-sum(ela)) & 0xFF):02X}")
-    lo = base_addr & 0xFFFF
-    for off in range(0, len(data), 16):
-        chunk = data[off : off + 16]
-        addr = lo + off
-        rec = bytes([len(chunk), (addr >> 8) & 0xFF, addr & 0xFF, 0]) + chunk
+    cur_hi: int | None = None
+    off = 0
+    while off < len(data) or cur_hi is None:
+        abs_addr = base_addr + off
+        hi = (abs_addr >> 16) & 0xFFFF
+        if hi != cur_hi:
+            ela = bytes([2, 0, 0, 4, (hi >> 8) & 0xFF, hi & 0xFF])
+            lines.append(":" + ela.hex().upper() + f"{((-sum(ela)) & 0xFF):02X}")
+            cur_hi = hi
+        if off >= len(data):
+            break
+        lo = abs_addr & 0xFFFF
+        span = min(IHEX_ROW_BYTES, len(data) - off, IHEX_SEG_SIZE - lo)
+        chunk = data[off : off + span]
+        rec = bytes([len(chunk), (lo >> 8) & 0xFF, lo & 0xFF, 0]) + chunk
         lines.append(":" + rec.hex().upper() + f"{((-sum(rec)) & 0xFF):02X}")
+        off += span
     lines.append(":00000001FF")
     return "\n".join(lines) + "\n"
 
@@ -303,6 +340,8 @@ def render_dev_c_header(record: bytes, pubkey_sha256_hex: str) -> str:
 
 def cmd_provision(args: argparse.Namespace) -> int:
     """Generate or load a P-256 device keypair and emit provisioning artifacts."""
+    if args.existing_priv_pem and args.priv_pem:
+        _fail("--priv-pem and --existing-priv-pem are mutually exclusive")
     if args.existing_priv_pem:
         priv_path = Path(args.existing_priv_pem)
         if not priv_path.is_file():
@@ -320,13 +359,9 @@ def cmd_provision(args: argparse.Namespace) -> int:
     otp_record = build_otp_record(args.key_id, flags, scalar32, pubkey65)
 
     if args.pubkey_pem:
-        out_pub_pem = Path(args.pubkey_pem)
-        out_pub_pem.parent.mkdir(parents=True, exist_ok=True)
-        out_pub_pem.write_bytes(pubkey_pem)
+        _write_bytes_atomic(Path(args.pubkey_pem), pubkey_pem, mode=PUBLIC_FILE_MODE, kind="public")
     if args.pubkey_bin:
-        out_pub_bin = Path(args.pubkey_bin)
-        out_pub_bin.parent.mkdir(parents=True, exist_ok=True)
-        out_pub_bin.write_bytes(pubkey65)
+        _write_bytes_atomic(Path(args.pubkey_bin), pubkey65, mode=PUBLIC_FILE_MODE, kind="public")
     if args.otp_bin:
         _write_secret_bytes(Path(args.otp_bin), otp_record, force=args.force)
     if args.otp_hex:
@@ -347,10 +382,16 @@ def cmd_provision(args: argparse.Namespace) -> int:
 
 def cmd_verify_record(args: argparse.Namespace) -> int:
     """Validate an OTP binary record and optionally match it to a public key."""
-    rec = Path(args.otp_bin).read_bytes()
+    otp_path = Path(args.otp_bin)
+    if not otp_path.is_file():
+        _fail(f"OTP record binary not found: {otp_path}")
+    rec = otp_path.read_bytes()
     expected_pub: bytes | None = None
     if args.pubkey_bin:
-        expected_pub = Path(args.pubkey_bin).read_bytes()
+        pub_path = Path(args.pubkey_bin)
+        if not pub_path.is_file():
+            _fail(f"public key binary not found: {pub_path}")
+        expected_pub = pub_path.read_bytes()
     info = verify_otp_record(rec, expected_pubkey65=expected_pub)
     sys.stdout.write(
         f"OK: magic=0x{info['magic']:08X} version={info['version']} "

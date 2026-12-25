@@ -9,6 +9,7 @@ import hashlib
 import importlib.util
 import io
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -808,6 +809,118 @@ class TestDfuImageEncrypt(unittest.TestCase):
                         str(deg_dir / "t2.hex"),
                         "--enc-seed",
                         TEST_SEED_A,
+                    ]
+                )
+            )
+
+    def test_cli_symlink_refusal_secret_mode_crlf_and_missing_inputs(self) -> None:
+        """CLI refuses symlink --out, writes decrypted output 0600, handles CRLF PEM."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dev_priv, pub_pem, _, _ = _provision_device_keys(root)
+            crlf_pub = root / "pub_crlf.pem"
+            crlf_pub.write_bytes(pub_pem.read_bytes().replace(b"\n", b"\r\n"))
+            _expect_eq(enc.load_device_pubkey(crlf_pub), enc.load_device_pubkey(pub_pem))
+
+            plain_in = root / "plain.bin"
+            plain_in.write_bytes(bytes(range(64)))
+            victim = root / "victim.bin"
+            victim.write_bytes(b"UNCHANGED")
+            enc_link = root / "enc_link.bin"
+            enc_link.symlink_to(victim)
+
+            _expect_nonzero_exit(
+                lambda: enc.main(
+                    [
+                        "encrypt",
+                        "--in",
+                        str(plain_in),
+                        "--out",
+                        str(enc_link),
+                        "--pubkey",
+                        str(crlf_pub),
+                    ]
+                )
+            )
+            _expect_eq(victim.read_bytes(), b"UNCHANGED")
+
+            enc_out = root / "nested" / "img.enc"
+            dec_out = root / "nested2" / "img.dec"
+            with redirect_stdout(io.StringIO()):
+                _expect_eq(
+                    enc.main(
+                        [
+                            "encrypt",
+                            "--in",
+                            str(plain_in),
+                            "--out",
+                            str(enc_out),
+                            "--pubkey",
+                            str(crlf_pub),
+                        ]
+                    ),
+                    0,
+                )
+                _expect_eq(
+                    enc.main(
+                        [
+                            "decrypt",
+                            "--in",
+                            str(enc_out),
+                            "--out",
+                            str(dec_out),
+                            "--priv-pem",
+                            str(dev_priv),
+                        ]
+                    ),
+                    0,
+                )
+            _expect_eq(dec_out.read_bytes(), plain_in.read_bytes())
+            _expect_eq(stat.S_IMODE(dec_out.stat().st_mode), enc.SECRET_FILE_MODE)
+
+            dec_link = root / "dec_link.bin"
+            dec_link.symlink_to(victim)
+            _expect_nonzero_exit(
+                lambda: enc.main(
+                    [
+                        "decrypt",
+                        "--in",
+                        str(enc_out),
+                        "--out",
+                        str(dec_link),
+                        "--priv-pem",
+                        str(dev_priv),
+                    ]
+                )
+            )
+            _expect_eq(victim.read_bytes(), b"UNCHANGED")
+
+            _expect_nonzero_exit(
+                lambda: enc.main(
+                    [
+                        "encrypt",
+                        "--in",
+                        str(root / "missing.bin"),
+                        "--out",
+                        str(root / "out.enc"),
+                        "--pubkey",
+                        str(pub_pem),
+                    ]
+                )
+            )
+            _expect_nonzero_exit(
+                lambda: enc.main(
+                    [
+                        "decrypt",
+                        "--in",
+                        str(enc_out),
+                        "--out",
+                        str(root / "out.dec"),
+                        "--priv-pem",
+                        str(dev_priv),
+                        "--signed",
+                        "--rot-pubkey-pem",
+                        str(root / "missing_rot.pem"),
                     ]
                 )
             )
