@@ -84,7 +84,7 @@ fn tableCheck(rd: *const BookChunked, table_buf: [*]const u64, payload_len: u64)
 /// parsed header fields, bound it against the caller buffer, the file length
 /// and the one-call uint32 read limit, read it in one burst, then walk it
 /// once. On success `rd.table` and `rd.payload_off` are bound.
-fn loadTable(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entries: u32) ra8_err_t {
+fn loadTable(rd: *BookChunked, file_read: VsourceReadFn, file_len: u64, table_buf: [*]u64, table_cap_entries: u32) ra8_err_t {
     const entries: u64 = @as(u64, rd.chunk_count) + 1;
     const table_bytes = entries * k_book_container_entry_len;
     if (entries > @as(u64, table_cap_entries)) {
@@ -93,10 +93,11 @@ fn loadTable(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entri
     if (table_bytes > 0xFFFFFFFF) {
         return k_ra8_err_invalid_size;
     }
-    if (file_len < k_book_container_header_len + table_bytes) {
+    const payload_off = std.math.add(u64, k_book_container_header_len, table_bytes) catch return k_ra8_err_invalid_size;
+    if (file_len < payload_off) {
         return k_ra8_err_invalid_size;
     }
-    const err = rd.file_read.?(
+    const err = file_read(
         rd.file_ctx,
         k_book_container_header_len,
         @ptrCast(table_buf),
@@ -105,7 +106,6 @@ fn loadTable(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entri
     if (err != k_ra8_ok) {
         return err;
     }
-    const payload_off = k_book_container_header_len + table_bytes;
     const shape = tableCheck(rd, table_buf, file_len - payload_off);
     if (shape != k_ra8_ok) {
         return shape;
@@ -118,12 +118,12 @@ fn loadTable(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entri
 
 /// The argument-checked body of book_chunked_open: read and parse the fixed
 /// header, then load + validate the chunk table.
-fn chunkedOpenBody(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap_entries: u32) ra8_err_t {
+fn chunkedOpenBody(rd: *BookChunked, file_read: VsourceReadFn, file_len: u64, table_buf: [*]u64, table_cap_entries: u32) ra8_err_t {
     if (file_len < k_book_container_header_len) {
         return k_ra8_err_invalid_size;
     }
     var hdr: [k_book_container_header_len]u8 = @splat(0);
-    var err = rd.file_read.?(rd.file_ctx, 0, &hdr, @intCast(k_book_container_header_len));
+    var err = file_read(rd.file_ctx, 0, &hdr, @intCast(k_book_container_header_len));
     if (err != k_ra8_ok) {
         return err;
     }
@@ -131,7 +131,7 @@ fn chunkedOpenBody(rd: *BookChunked, file_len: u64, table_buf: [*]u64, table_cap
     if (err != k_ra8_ok) {
         return err;
     }
-    return loadTable(rd, file_len, table_buf, table_cap_entries);
+    return loadTable(rd, file_read, file_len, table_buf, table_cap_entries);
 }
 
 /// The exported C ABI seam behind book_chunked_open: bind the reader's
@@ -147,43 +147,44 @@ pub fn book_chunked_open(
     staging: ?[*]u8,
     staging_cap: u32,
 ) callconv(.c) ra8_err_t {
-    if (rd == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (file_read == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (inflate == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (table_buf == null) {
-        return k_ra8_err_null_ptr;
-    }
-    if (staging == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const r = rd orelse return k_ra8_err_null_ptr;
+    const fr = file_read orelse return k_ra8_err_null_ptr;
+    const inf = inflate orelse return k_ra8_err_null_ptr;
+    const tb = table_buf orelse return k_ra8_err_null_ptr;
+    const st = staging orelse return k_ra8_err_null_ptr;
 
-    rd.?.* = std.mem.zeroes(BookChunked);
-    rd.?.file_read = file_read;
-    rd.?.file_ctx = file_ctx;
-    rd.?.inflate_cb = inflate;
-    rd.?.staging = staging;
-    rd.?.staging_cap = staging_cap;
-    return chunkedOpenBody(rd.?, file_len, table_buf.?, table_cap_entries);
+    r.* = std.mem.zeroes(BookChunked);
+    r.file_read = fr;
+    r.file_ctx = file_ctx;
+    r.inflate_cb = inf;
+    r.staging = st;
+    r.staging_cap = staging_cap;
+    return chunkedOpenBody(r, fr, file_len, tb, table_cap_entries);
 }
 
 /// Stage one chunk's compressed stream and inflate it into `buf`: the I/O
 /// tail of book_chunked_read after the geometry checks. Requires the
 /// produced length to equal the requested span.
 fn stageAndInflate(rd: *const BookChunked, idx: u32, buf: [*]u8, len: u32) ra8_err_t {
-    const table = rd.table.?;
+    const table = rd.table orelse return k_ra8_err_invalid_state;
+    const file_read = rd.file_read orelse return k_ra8_err_invalid_state;
+    const staging = rd.staging orelse return k_ra8_err_invalid_state;
+    const inflate_cb = rd.inflate_cb orelse return k_ra8_err_invalid_state;
+    if (idx >= rd.chunk_count or table[idx + 1] < table[idx]) {
+        return k_ra8_err_invalid_state;
+    }
     const clen = table[idx + 1] - table[idx];
-    var err = rd.file_read.?(rd.file_ctx, rd.payload_off + table[idx], rd.staging.?, @intCast(clen));
+    if (clen > @as(u64, rd.staging_cap)) {
+        return k_ra8_err_invalid_size;
+    }
+    const clen_u32 = std.math.cast(u32, clen) orelse return k_ra8_err_invalid_size;
+    const read_off = std.math.add(u64, rd.payload_off, table[idx]) catch return k_ra8_err_out_of_range;
+    var err = file_read(rd.file_ctx, read_off, staging, clen_u32);
     if (err != k_ra8_ok) {
         return err;
     }
     var produced: usize = 0;
-    err = rd.inflate_cb.?(rd.staging.?, @as(usize, @intCast(clen)), buf, @as(usize, len), &produced);
+    err = inflate_cb(staging, @as(usize, clen_u32), buf, @as(usize, len), &produced);
     if (err != k_ra8_ok) {
         return err;
     }
@@ -199,14 +200,12 @@ fn stageAndInflate(rd: *const BookChunked, idx: u32, buf: [*]u8, len: u32) ra8_e
 /// directly into `buf`. Chunk-aligned by contract.
 pub fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
     const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
-    if (buf == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const out_buf = buf orelse return k_ra8_err_null_ptr;
     if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(BookChunked))) {
         return k_ra8_err_invalid_arg;
     }
     const rd: *const BookChunked = @ptrCast(@alignCast(raw_ctx));
-    if (rd.table == null) {
+    if (rd.table == null or rd.chunk_bytes == 0) {
         return k_ra8_err_invalid_state;
     }
     if (offset >= rd.inflated_total) {
@@ -222,7 +221,8 @@ pub fn book_chunked_read(ctx: ?*anyopaque, offset: u64, buf: ?[*]u8, len: u32) c
     if (@as(u64, len) != expected) {
         return k_ra8_err_invalid_arg;
     }
-    return stageAndInflate(rd, @intCast(offset / @as(u64, rd.chunk_bytes)), buf.?, len);
+    const chunk_idx = std.math.cast(u32, offset / @as(u64, rd.chunk_bytes)) orelse return k_ra8_err_out_of_range;
+    return stageAndInflate(rd, chunk_idx, out_buf, len);
 }
 
 const test_sut = @This();
@@ -254,9 +254,9 @@ var short_produced: bool = false;
 fn testInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap: usize, out_len: *usize) callconv(.c) u16 {
     _ = src;
     _ = src_len;
-    const out: [*]u8 = @ptrCast(dst.?);
+    const out: [*]u8 = @ptrCast(dst orelse return k_ra8_err_null_ptr);
     @memset(out[0..dst_cap], marker);
-    out_len.* = if (short_produced) (dst_cap - 1) else dst_cap;
+    out_len.* = if (short_produced) (dst_cap -| 1) else dst_cap;
     return k_ra8_ok;
 }
 
@@ -464,4 +464,22 @@ test "open rejects an ill-formed table" {
         k_ra8_err_invalid_size,
         test_sut.book_chunked_open(&rd, testRead, null, backing.len, testInflate, &table, 2, &staging, staging.len),
     );
+}
+
+test "read rejects corrupted zero chunk_bytes, misaligned ctx, and missing callbacks" {
+    var table = [_]u64{ 0, 3, 6 };
+    var out: [8]u8 = undefined;
+
+    var corrupt: BookChunked = std.mem.zeroes(BookChunked);
+    corrupt.table = &table;
+    corrupt.inflated_total = 6;
+    corrupt.chunk_bytes = 0;
+    try std.testing.expectEqual(k_ra8_err_invalid_state, test_sut.book_chunked_read(&corrupt, 0, &out, 4));
+
+    corrupt.chunk_bytes = 4;
+    corrupt.chunk_count = 2;
+    try std.testing.expectEqual(k_ra8_err_invalid_state, test_sut.book_chunked_read(&corrupt, 0, &out, 4));
+
+    var raw: [128]u8 align(16) = @splat(0);
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, test_sut.book_chunked_read(@ptrCast(&raw[1]), 0, &out, 4));
 }

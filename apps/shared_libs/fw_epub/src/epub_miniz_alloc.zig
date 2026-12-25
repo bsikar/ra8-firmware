@@ -67,15 +67,21 @@ pub fn internal_ready(arena: ?*const epub_miniz_arena_t) bool {
     return (@intFromPtr(base) % k_priv_align) == 0;
 }
 
-/// Cast a byte offset to an aligned block header.
-pub fn internal_cell_at(arena: *const epub_miniz_arena_t, off: usize) *priv_blk_t {
-    const base = @intFromPtr(arena.base.?);
-    return @ptrFromInt(base + off);
+/// Safely decode an opaque miniz callback handle into an aligned arena pointer.
+fn arenaFromOpaque(opaque_: ?*anyopaque) ?*epub_miniz_arena_t {
+    const raw = opaque_ orelse return null;
+    if (!std.mem.isAligned(@intFromPtr(raw), @alignOf(epub_miniz_arena_t))) return null;
+    return @ptrCast(@alignCast(raw));
 }
 
-/// The arena's one-past byte address.
-fn internal_end(arena: *const epub_miniz_arena_t) usize {
-    return @intFromPtr(arena.base.?) + arena.capacity;
+/// Cast a byte offset to an aligned block header, or null if the arena is
+/// unbound or the offset cannot hold a header within capacity.
+pub fn internal_cell_at(arena: *const epub_miniz_arena_t, off: usize) ?*priv_blk_t {
+    const base_ptr = arena.base orelse return null;
+    if (off > arena.capacity or (arena.capacity - off) < k_priv_hdr_bytes) return null;
+    const base = @intFromPtr(base_ptr);
+    if ((off % k_priv_align) != 0) return null;
+    return @ptrFromInt(base + off);
 }
 
 /// Address of the payload immediately following the block header.
@@ -90,21 +96,29 @@ pub fn internal_header(arena: *const epub_miniz_arena_t, address: *anyopaque) *p
     return @ptrFromInt(payload - k_priv_hdr_bytes);
 }
 
-/// Block immediately following the given block.
-fn internal_next(arena: *const epub_miniz_arena_t, block: *const priv_blk_t) *priv_blk_t {
-    _ = arena;
-    const end = internal_payload(block) + block.size;
-    return @ptrFromInt(end);
+/// Validate a block header lies within `[base, end)` and return the next block
+/// address, or null if header metadata is corrupted or reaches `end`.
+fn internal_next_checked(block: *const priv_blk_t, end: usize) ?*priv_blk_t {
+    const blk_addr = @intFromPtr(block);
+    if (blk_addr >= end or (end - blk_addr) < k_priv_hdr_bytes) return null;
+    const payload = blk_addr + k_priv_hdr_bytes;
+    if (block.size > (end - payload)) return null;
+    const next_addr = payload + block.size;
+    if (next_addr >= end or (end - next_addr) < k_priv_hdr_bytes) return null;
+    if ((next_addr % k_priv_align) != 0) return null;
+    return @ptrFromInt(next_addr);
 }
 
 /// Whether an address lies in the payload-bearing arena range. Rejects
 /// inactive arenas, excludes the header-only prefix and the one-past byte,
 /// and never dereferences the candidate address.
 pub fn internal_in_pool(arena: ?*const epub_miniz_arena_t, address: ?*const anyopaque) bool {
-    if (!internal_ready(arena)) return false;
-    const a = arena.?;
-    const value = @intFromPtr(address.?);
-    const base = @intFromPtr(a.base.?);
+    const a = arena orelse return false;
+    const addr = address orelse return false;
+    if (!internal_ready(a)) return false;
+    const base_ptr = a.base orelse return false;
+    const value = @intFromPtr(addr);
+    const base = @intFromPtr(base_ptr);
     const first = base + k_priv_hdr_bytes;
     const end = base + a.capacity;
     return (value >= first) and (value < end);
@@ -130,7 +144,7 @@ fn internal_request_bytes(items: usize, size: usize, out_bytes: *usize) bool {
 fn internal_split(arena: *const epub_miniz_arena_t, block: *priv_blk_t, need: usize) void {
     _ = arena;
     const remainder_min = k_priv_hdr_bytes + k_priv_align;
-    if ((block.size - need) < remainder_min) return;
+    if (block.size < need or (block.size - need) < remainder_min) return;
     const rem_addr = internal_payload(block) + need;
     const remainder: *priv_blk_t = @ptrFromInt(rem_addr);
     remainder.size = block.size - need - k_priv_hdr_bytes;
@@ -141,19 +155,25 @@ fn internal_split(arena: *const epub_miniz_arena_t, block: *priv_blk_t, need: us
 /// Merge all adjacent free blocks in the arena without moving live payload
 /// bytes. The fixed walk guard bounds behavior if metadata is corrupted.
 fn internal_coalesce(arena: *const epub_miniz_arena_t) void {
-    const end = internal_end(arena);
-    var block = internal_cell_at(arena, 0);
+    const base_ptr = arena.base orelse return;
+    const end = @intFromPtr(base_ptr) + arena.capacity;
+    var block = internal_cell_at(arena, 0) orelse return;
     var guard: usize = 0;
     while (guard < k_priv_walk_max) : (guard += 1) {
-        if (@intFromPtr(block) >= end) break;
+        const blk_addr = @intFromPtr(block);
+        if (blk_addr >= end or (end - blk_addr) < k_priv_hdr_bytes) break;
+        if (block.size > (end - internal_payload(block))) break;
         if (block.is_free == k_priv_blk_free) {
-            var next = internal_next(arena, block);
-            while ((@intFromPtr(next) < end) and (next.is_free == k_priv_blk_free)) {
+            var merge_guard: usize = 0;
+            while (merge_guard < k_priv_walk_max) : (merge_guard += 1) {
+                const next = internal_next_checked(block, end) orelse break;
+                if (next.is_free != k_priv_blk_free) break;
+                const next_payload = internal_payload(next);
+                if (next.size > (end - next_payload)) break;
                 block.size += k_priv_hdr_bytes + next.size;
-                next = internal_next(arena, block);
             }
         }
-        block = internal_next(arena, block);
+        block = internal_next_checked(block, end) orelse break;
     }
 }
 
@@ -161,20 +181,21 @@ fn internal_coalesce(arena: *const epub_miniz_arena_t) void {
 
 /// Initialise or reset a miniz arena over caller-owned storage.
 pub export fn epub_miniz_arena_init(arena: ?*epub_miniz_arena_t, workspace: ?*anyopaque, workspace_bytes: usize) callconv(.c) ra8_err_t {
-    if ((arena == null) or (workspace == null)) return k_ra8_err_null_ptr;
+    const a = arena orelse return k_ra8_err_null_ptr;
+    const ws = workspace orelse return k_ra8_err_null_ptr;
     if (workspace_bytes < k_epub_miniz_pool_bytes) return k_ra8_err_invalid_size;
-    if ((@intFromPtr(workspace.?) % k_priv_align) != 0) return k_ra8_err_invalid_arg;
+    if ((@intFromPtr(ws) % k_priv_align) != 0) return k_ra8_err_invalid_arg;
     const next = epub_miniz_arena_t{
-        .base = @ptrCast(workspace.?),
+        .base = @ptrCast(ws),
         .capacity = k_epub_miniz_pool_bytes,
         .initialized = 1,
     };
     // The head block lives at offset 0 of the caller's workspace, which is
     // exactly what internal_cell_at(&next, 0) computes.
-    const head: *priv_blk_t = @ptrFromInt(@intFromPtr(workspace.?));
+    const head: *priv_blk_t = @ptrFromInt(@intFromPtr(ws));
     head.size = next.capacity - k_priv_hdr_bytes;
     head.is_free = k_priv_blk_free;
-    arena.?.* = next;
+    a.* = next;
     return k_ra8_ok;
 }
 
@@ -188,24 +209,26 @@ pub export fn epub_miniz_arena_deinit(arena: ?*epub_miniz_arena_t) callconv(.c) 
 /// miniz-compatible allocator (mz_alloc_func): first-fit over the free list,
 /// max_align_t aligned, NULL on overflow of items*size or pool exhaustion.
 pub export fn epub_miniz_alloc(opaque_: ?*anyopaque, items: usize, size: usize) callconv(.c) ?*anyopaque {
-    const arena: ?*epub_miniz_arena_t = @ptrCast(@alignCast(opaque_));
-    if (!internal_ready(arena)) return null;
-    const a = arena.?;
+    const a = arenaFromOpaque(opaque_) orelse return null;
+    if (!internal_ready(a)) return null;
+    const base_ptr = a.base orelse return null;
     var bytes: usize = 0;
     if (!internal_request_bytes(items, size, &bytes)) return null;
     var need = internal_align_up(bytes);
     if (need == 0) need = k_priv_align;
-    const end = internal_end(a);
-    var block = internal_cell_at(a, 0);
+    const end = @intFromPtr(base_ptr) + a.capacity;
+    var block = internal_cell_at(a, 0) orelse return null;
     var guard: usize = 0;
     while (guard < k_priv_walk_max) : (guard += 1) {
-        if (@intFromPtr(block) >= end) break;
+        const blk_addr = @intFromPtr(block);
+        if (blk_addr >= end or (end - blk_addr) < k_priv_hdr_bytes) break;
+        if (block.size > (end - internal_payload(block))) break;
         if ((block.is_free == k_priv_blk_free) and (block.size >= need)) {
             internal_split(a, block, need);
             block.is_free = k_priv_blk_used;
             return @ptrFromInt(internal_payload(block));
         }
-        block = internal_next(a, block);
+        block = internal_next_checked(block, end) orelse break;
     }
     return null;
 }
@@ -213,35 +236,38 @@ pub export fn epub_miniz_alloc(opaque_: ?*anyopaque, items: usize, size: usize) 
 /// miniz-compatible free (mz_free_func): mark the block free and coalesce.
 /// A NULL address, invalid arena, or pointer outside that arena is ignored.
 pub export fn epub_miniz_free(opaque_: ?*anyopaque, address: ?*anyopaque) callconv(.c) void {
-    const arena: ?*epub_miniz_arena_t = @ptrCast(@alignCast(opaque_));
-    if ((address == null) or !internal_in_pool(arena, address)) return;
-    const block = internal_header(arena.?, address.?);
+    const a = arenaFromOpaque(opaque_) orelse return;
+    const addr = address orelse return;
+    if (!internal_in_pool(a, addr)) return;
+    const block = internal_header(a, addr);
     block.is_free = k_priv_blk_free;
-    internal_coalesce(arena.?);
+    internal_coalesce(a);
 }
 
 /// miniz-compatible realloc (mz_realloc_func): alloc on NULL, free and NULL on
 /// a zero-byte request, in place when the block already fits, otherwise move
 /// the original payload bytes to the fresh block and free the old one.
 pub export fn epub_miniz_realloc(opaque_: ?*anyopaque, address: ?*anyopaque, items: usize, size: usize) callconv(.c) ?*anyopaque {
-    if (address == null) return epub_miniz_alloc(opaque_, items, size);
-    const arena: ?*epub_miniz_arena_t = @ptrCast(@alignCast(opaque_));
-    if (!internal_in_pool(arena, address)) return null;
+    const addr = address orelse return epub_miniz_alloc(opaque_, items, size);
+    const a = arenaFromOpaque(opaque_) orelse return null;
+    if (!internal_in_pool(a, addr)) return null;
+    const base_ptr = a.base orelse return null;
     var bytes: usize = 0;
     if (!internal_request_bytes(items, size, &bytes)) return null;
     const need = internal_align_up(bytes);
     if (need == 0) {
-        epub_miniz_free(opaque_, address);
+        epub_miniz_free(opaque_, addr);
         return null;
     }
-    const block = internal_header(arena.?, address.?);
-    if (block.size >= need) return address;
-    const moved = epub_miniz_alloc(opaque_, items, size);
-    if (moved == null) return null;
-    const dst: [*]u8 = @ptrCast(moved.?);
-    const src: [*]const u8 = @ptrCast(address.?);
+    const block = internal_header(a, addr);
+    const end = @intFromPtr(base_ptr) + a.capacity;
+    if (block.size > (end - @intFromPtr(addr))) return null;
+    if (block.size >= need) return addr;
+    const moved = epub_miniz_alloc(opaque_, items, size) orelse return null;
+    const dst: [*]u8 = @ptrCast(moved);
+    const src: [*]const u8 = @ptrCast(addr);
     @memcpy(dst[0..block.size], src[0..block.size]);
-    epub_miniz_free(opaque_, address);
+    epub_miniz_free(opaque_, addr);
     return moved;
 }
 
@@ -265,7 +291,7 @@ test "init resets the workspace to one free block; deinit zeroes the descriptor"
     defer epub_miniz_arena_deinit(&t_arena);
     try std.testing.expectEqual(k_epub_miniz_pool_bytes, t_arena.capacity);
     try std.testing.expectEqual(@as(u8, 1), t_arena.initialized);
-    const head = internal_cell_at(&t_arena, 0);
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_epub_miniz_pool_bytes - k_priv_hdr_bytes, head.size);
     try std.testing.expectEqual(k_priv_blk_free, head.is_free);
     epub_miniz_arena_deinit(&t_arena);
@@ -287,66 +313,67 @@ test "init rejects null, short, and misaligned workspaces without touching them"
 test "alloc/free round trip reuses the first block" {
     try t_init();
     defer epub_miniz_arena_deinit(&t_arena);
-    const p = epub_miniz_alloc(&t_arena, 1, 1).?;
+    const p = epub_miniz_alloc(&t_arena, 1, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expect((@intFromPtr(p) % k_priv_align) == 0);
     try std.testing.expect(internal_in_pool(&t_arena, p));
-    const head = internal_cell_at(&t_arena, 0);
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_priv_blk_used, head.is_free);
-    const q = epub_miniz_alloc(&t_arena, 0, 1).?;
+    const q = epub_miniz_alloc(&t_arena, 0, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expect(@intFromPtr(q) > @intFromPtr(p));
     epub_miniz_free(&t_arena, p);
-    const r = epub_miniz_alloc(&t_arena, 1, 1).?;
+    const r = epub_miniz_alloc(&t_arena, 1, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@intFromPtr(p), @intFromPtr(r));
     epub_miniz_free(&t_arena, q);
     epub_miniz_free(&t_arena, r);
-    const whole = internal_cell_at(&t_arena, 0);
+    const whole = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_epub_miniz_pool_bytes - k_priv_hdr_bytes, whole.size);
 }
 
 test "first-fit splits and coalesces adjacent free blocks" {
     try t_init();
     defer epub_miniz_arena_deinit(&t_arena);
-    const a = epub_miniz_alloc(&t_arena, 64, 1).?;
-    const b = epub_miniz_alloc(&t_arena, 64, 1).?;
-    const c = epub_miniz_alloc(&t_arena, 64, 1).?;
+    const a = epub_miniz_alloc(&t_arena, 64, 1) orelse return error.TestUnexpectedResult;
+    const b = epub_miniz_alloc(&t_arena, 64, 1) orelse return error.TestUnexpectedResult;
+    const c = epub_miniz_alloc(&t_arena, 64, 1) orelse return error.TestUnexpectedResult;
     const ha = internal_header(&t_arena, a);
     try std.testing.expectEqual(@as(usize, 64), ha.size);
     epub_miniz_free(&t_arena, a);
     try std.testing.expectEqual(k_priv_blk_free, ha.is_free);
     // a's hole is the first fit; its 64-byte payload is reused whole.
-    const again = epub_miniz_alloc(&t_arena, 64, 1).?;
+    const again = epub_miniz_alloc(&t_arena, 64, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@intFromPtr(a), @intFromPtr(again));
     // free everything; coalescing must rebuild one whole-pool block.
     epub_miniz_free(&t_arena, b);
     epub_miniz_free(&t_arena, c);
     epub_miniz_free(&t_arena, again);
-    const head = internal_cell_at(&t_arena, 0);
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_epub_miniz_pool_bytes - k_priv_hdr_bytes, head.size);
 }
 
 test "realloc grow moves and preserves the payload, then frees the old block" {
     try t_init();
     defer epub_miniz_arena_deinit(&t_arena);
-    const p = epub_miniz_alloc(&t_arena, 32, 1).?;
+    const p = epub_miniz_alloc(&t_arena, 32, 1) orelse return error.TestUnexpectedResult;
     const old: [*]u8 = @ptrCast(p);
     for (0..32) |i| old[i] = @intCast(i & 0xFF);
-    const q = epub_miniz_realloc(&t_arena, p, 128, 1).?;
+    const q = epub_miniz_realloc(&t_arena, p, 128, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expect(@intFromPtr(q) != @intFromPtr(p));
     const moved: [*]const u8 = @ptrCast(q);
     for (0..32) |i| try std.testing.expectEqual(@as(u8, @intCast(i & 0xFF)), moved[i]);
     // The old block was freed and coalesced, so first-fit hands it back.
-    const back = epub_miniz_alloc(&t_arena, 32, 1).?;
+    const back = epub_miniz_alloc(&t_arena, 32, 1) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(@intFromPtr(p), @intFromPtr(back));
 }
 
 test "realloc shrinks in place and treats a zero-byte request as free" {
     try t_init();
     defer epub_miniz_arena_deinit(&t_arena);
-    const p = epub_miniz_alloc(&t_arena, 64, 1).?;
-    try std.testing.expectEqual(@intFromPtr(p), @intFromPtr(epub_miniz_realloc(&t_arena, p, 32, 1).?));
+    const p = epub_miniz_alloc(&t_arena, 64, 1) orelse return error.TestUnexpectedResult;
+    const shrunk = epub_miniz_realloc(&t_arena, p, 32, 1) orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqual(@intFromPtr(p), @intFromPtr(shrunk));
     // items*size == 0 frees the block and returns null.
     try std.testing.expect(epub_miniz_realloc(&t_arena, p, 0, 1) == null);
-    const head = internal_cell_at(&t_arena, 0);
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_priv_blk_free, head.is_free);
     // NULL address: realloc allocates.
     const q = epub_miniz_realloc(&t_arena, null, 16, 1);
@@ -364,7 +391,7 @@ test "bad requests are rejected and foreign pointers are ignored" {
     // Free of a foreign pointer or null changes nothing.
     epub_miniz_free(&t_arena, @as(?*anyopaque, @ptrCast(&t_arena)));
     epub_miniz_free(&t_arena, null);
-    const head = internal_cell_at(&t_arena, 0);
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
     try std.testing.expectEqual(k_epub_miniz_pool_bytes - k_priv_hdr_bytes, head.size);
     // Realloc on a foreign pointer fails.
     try std.testing.expect(epub_miniz_realloc(&t_arena, @as(?*anyopaque, @ptrCast(&t_arena)), 8, 1) == null);
@@ -394,7 +421,23 @@ test "exhaustion then full recovery" {
     try std.testing.expect(epub_miniz_alloc(&t_arena, 1, 1) == null);
     for (blocks[0..count]) |p| epub_miniz_free(&t_arena, p);
     // One whole-pool block survives the coalesce after the drain.
-    const whole = epub_miniz_alloc(&t_arena, 1, k_epub_miniz_pool_bytes - k_priv_hdr_bytes);
-    try std.testing.expect(whole != null);
-    epub_miniz_free(&t_arena, whole.?);
+    const whole = epub_miniz_alloc(&t_arena, 1, k_epub_miniz_pool_bytes - k_priv_hdr_bytes) orelse return error.TestUnexpectedResult;
+    epub_miniz_free(&t_arena, whole);
+}
+
+test "in_pool null address, misaligned opaque arena, and corrupt block header fail safely" {
+    try t_init();
+    defer epub_miniz_arena_deinit(&t_arena);
+    try std.testing.expect(!internal_in_pool(&t_arena, null));
+    try std.testing.expect(!internal_in_pool(null, null));
+
+    var raw: [64]u8 align(16) = @splat(0);
+    const bad_opaque: *anyopaque = @ptrCast(&raw[1]);
+    try std.testing.expect(epub_miniz_alloc(bad_opaque, 16, 1) == null);
+    try std.testing.expect(epub_miniz_realloc(bad_opaque, &raw[0], 16, 1) == null);
+    epub_miniz_free(bad_opaque, &raw[0]);
+
+    const head = internal_cell_at(&t_arena, 0) orelse return error.TestUnexpectedResult;
+    head.size = std.math.maxInt(usize);
+    try std.testing.expect(epub_miniz_alloc(&t_arena, 16, 1) == null);
 }

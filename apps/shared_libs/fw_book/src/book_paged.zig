@@ -153,16 +153,15 @@ pub fn For(comptime Seams: type) type {
         /// Bind a resident (already-inflated, fully resident) book as a source: the
         /// zero-copy fast path, reads become `base + off`.
         pub fn book_src_resident(out: ?*BookSrc, base: ?*const anyopaque, size: u32) ra8_err_t {
-            if (out == null) return k_ra8_err_null_ptr;
-            if (base == null) return k_ra8_err_null_ptr;
+            const o = out orelse return k_ra8_err_null_ptr;
+            const raw_base = base orelse return k_ra8_err_null_ptr;
             if (size < k_book_sizeof_header) return k_ra8_err_invalid_size;
-            const o = out.?;
-            o.base = @ptrCast(base.?);
+            const raw: [*]const u8 = @ptrCast(raw_base);
+            o.base = raw;
             o.vm = null;
             o.object_id = 0;
             o.frame_bytes = 0;
             o.size = size;
-            const raw: [*]const u8 = @ptrCast(base.?);
             @memcpy(std.mem.asBytes(&o.hdr), raw[0..k_book_sizeof_header]);
             return k_ra8_ok;
         }
@@ -170,16 +169,15 @@ pub fn For(comptime Seams: type) type {
         /// Bind a paged book source over an fw_vmem cache + ra8_vsource object:
         /// reads fault frames in through the cache and copy the requested slice out.
         pub fn book_src_paged(out: ?*BookSrc, vm: ?*anyopaque, object_id: u32, frame_bytes: u32, size: u32) ra8_err_t {
-            if (out == null) return k_ra8_err_null_ptr;
-            if (vm == null) return k_ra8_err_null_ptr;
+            const o = out orelse return k_ra8_err_null_ptr;
+            const v = vm orelse return k_ra8_err_null_ptr;
             // frame_bytes >= 2 keeps the copy-out loop bound (len/frame_bytes + 2)
             // provably non-overflowing for any uint32_t len.
             if ((size == 0) or (frame_bytes < k_book_paged_min_frame)) {
                 return k_ra8_err_invalid_size;
             }
-            const o = out.?;
             o.base = null;
-            o.vm = vm;
+            o.vm = v;
             o.object_id = object_id;
             o.frame_bytes = frame_bytes;
             o.size = size;
@@ -193,6 +191,8 @@ pub fn For(comptime Seams: type) type {
         /// bytes at `off` through the cache, pinning the frame holding the current
         /// offset, copying the overlapping slice, and releasing it before advancing.
         fn internalBookSrcReadPaged(src: *const BookSrc, off: u32, dst: [*]u8, len: u32) ra8_err_t {
+            const vm = src.vm orelse return k_ra8_err_invalid_state;
+            if (src.frame_bytes < k_book_paged_min_frame) return k_ra8_err_invalid_state;
             var d = dst;
             var cur: u32 = off;
             var remaining: u32 = len;
@@ -200,19 +200,16 @@ pub fn For(comptime Seams: type) type {
             var it: u32 = 0;
             while ((it < max_iter) and (remaining > 0)) : (it += 1) {
                 var page: ?*anyopaque = null;
-                const ge = Seams.vmemGet(src.vm.?, src.object_id, cur, &page);
-                if (ge != k_ra8_ok) {
-                    return ge;
-                }
+                const ge = Seams.vmemGet(vm, src.object_id, cur, &page);
+                if (ge != k_ra8_ok) return ge;
+                const page_ptr = page orelse return k_ra8_err_invalid_state;
                 const in_frame: u32 = cur % src.frame_bytes;
                 const avail: u32 = src.frame_bytes - in_frame;
                 const n: u32 = if (remaining < avail) remaining else avail;
-                const bytes: [*]const u8 = @ptrCast(page.?);
+                const bytes: [*]const u8 = @ptrCast(page_ptr);
                 @memcpy(d[0..n], bytes[in_frame..][0..n]);
-                const pe = Seams.vmemPut(src.vm.?, page.?);
-                if (pe != k_ra8_ok) {
-                    return pe;
-                }
+                const pe = Seams.vmemPut(vm, page_ptr);
+                if (pe != k_ra8_ok) return pe;
                 d += n;
                 cur += n;
                 remaining -= n;
@@ -223,23 +220,17 @@ pub fn For(comptime Seams: type) type {
         /// The single copy-out primitive the walkers build on: resident mode is a
         /// memcpy, paged mode faults frames in one at a time.
         pub fn book_src_read(src: ?*const BookSrc, off: u32, dst: ?*anyopaque, len: u32) ra8_err_t {
-            if (src == null) return k_ra8_err_null_ptr;
-            if (dst == null) return k_ra8_err_null_ptr;
-            if ((@as(u64, off) + @as(u64, len)) > src.?.size) {
-                return k_ra8_err_out_of_range;
-            }
-            if (len == 0) {
+            const s = src orelse return k_ra8_err_null_ptr;
+            const d_raw = dst orelse return k_ra8_err_null_ptr;
+            if ((@as(u64, off) + @as(u64, len)) > s.size) return k_ra8_err_out_of_range;
+            if (len == 0) return k_ra8_ok;
+            if (s.base) |b| {
+                const d: [*]u8 = @ptrCast(d_raw);
+                @memcpy(d[0..len], b[off..][0..len]);
                 return k_ra8_ok;
             }
-            if (src.?.base != null) {
-                const d: [*]u8 = @ptrCast(dst.?);
-                @memcpy(d[0..len], src.?.base.?[off..][0..len]);
-                return k_ra8_ok;
-            }
-            if (src.?.vm == null) {
-                return k_ra8_err_invalid_state;
-            }
-            return internalBookSrcReadPaged(src.?, off, @ptrCast(dst.?), len);
+            if (s.vm == null) return k_ra8_err_invalid_state;
+            return internalBookSrcReadPaged(s, off, @ptrCast(d_raw), len);
         }
 
         // ---- Image sub-rect reads --------------------------------------------------
@@ -262,10 +253,12 @@ pub fn For(comptime Seams: type) type {
                 }
                 const remain: u32 = w - done;
                 const cpx: u32 = if (remain < k_book_rect_chunk_px) remain else k_book_rect_chunk_px;
-                const flat0: u32 = row_flat + done;
+                const flat0: u32 = std.math.add(u32, row_flat, done) catch return k_ra8_err_out_of_range;
+                const flat_end: u32 = std.math.add(u32, flat0, cpx - 1) catch return k_ra8_err_out_of_range;
                 const first: u32 = flat0 >> 1;
-                const last: u32 = (flat0 +% cpx -% 1) >> 1;
+                const last: u32 = flat_end >> 1;
                 const n: u32 = (last - first) + 1;
+                if (n > packed_buf.len) return k_ra8_err_out_of_range;
                 const off: u64 = @as(u64, src.hdr.image_pool_off) + @as(u64, img.data_off) + @as(u64, first);
                 if ((off + n) > src.size) {
                     return k_ra8_err_out_of_range; // descriptor / geometry points past the blob
@@ -301,52 +294,46 @@ pub fn For(comptime Seams: type) type {
 
         /// Copy one image descriptor out of the blob's image table by index.
         pub fn book_src_image(src: ?*const BookSrc, idx: u32, out_img: ?*BookImage) ra8_err_t {
-            if (src == null) return k_ra8_err_null_ptr;
-            if (out_img == null) return k_ra8_err_null_ptr;
-            if (idx >= src.?.hdr.image_count) {
-                return k_ra8_err_invalid_arg;
-            }
-            const off64: u64 = @as(u64, src.?.hdr.image_off) + @as(u64, idx) * @as(u64, k_book_sizeof_image);
+            const s = src orelse return k_ra8_err_null_ptr;
+            const oi = out_img orelse return k_ra8_err_null_ptr;
+            if (idx >= s.hdr.image_count) return k_ra8_err_invalid_arg;
+            const off64: u64 = @as(u64, s.hdr.image_off) + @as(u64, idx) * @as(u64, k_book_sizeof_image);
             if (off64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
             const off: u32 = @intCast(off64);
-            return Self.book_src_read(src, off, out_img, k_book_sizeof_image);
+            return Self.book_src_read(s, off, oi, k_book_sizeof_image);
         }
 
         /// Read a sub-rectangle of a bound image as unpacked gray8: gray4
         /// nibble-unpacks 2px/byte, gray8 copies 1px/byte verbatim; SVG has no
         /// pixel grid and is refused.
         pub fn book_src_image_rect(src: ?*const BookSrc, img: ?*const BookImage, x: u32, y: u32, w: u32, h: u32, out: ?[*]u8, out_stride: u32) ra8_err_t {
-            if (src == null) return k_ra8_err_null_ptr;
-            if (img == null) return k_ra8_err_null_ptr;
-            if (out == null) return k_ra8_err_null_ptr;
+            const s = src orelse return k_ra8_err_null_ptr;
+            const im = img orelse return k_ra8_err_null_ptr;
+            const out_ptr = out orelse return k_ra8_err_null_ptr;
             // Readable raster of a known depth (one decision, single exit):
             // book_validate() already refuses any other depth; this also guards a
             // corrupt descriptor.
-            const pf: u8 = img.?.pixel_format;
-            if ((img.?.format != k_book_image_gray4) or
+            const pf: u8 = im.pixel_format;
+            if ((im.format != k_book_image_gray4) or
                 ((pf != k_book_pixfmt_gray4) and (pf != k_book_pixfmt_gray8)))
             {
                 return k_ra8_err_invalid_arg;
             }
-            if ((w == 0) or (h == 0) or (out_stride < w)) {
-                return k_ra8_err_invalid_arg;
-            }
-            if ((@as(u64, x) + @as(u64, w)) > img.?.width or
-                (@as(u64, y) + @as(u64, h)) > img.?.height)
+            if ((w == 0) or (h == 0) or (out_stride < w)) return k_ra8_err_invalid_arg;
+            if ((@as(u64, x) + @as(u64, w)) > im.width or
+                (@as(u64, y) + @as(u64, h)) > im.height)
             {
                 return k_ra8_err_out_of_range; // sub-rect not fully inside the image
             }
             const is_gray8 = pf == k_book_pixfmt_gray8;
             var row: u32 = 0;
             while (row < h) : (row += 1) {
-                const dst = out.? + (@as(usize, row) * @as(usize, out_stride));
+                const dst = out_ptr + (@as(usize, row) * @as(usize, out_stride));
                 const re = if (is_gray8)
-                    internalBookImageRowGray8(src.?, img.?, x, y + row, w, dst)
+                    internalBookImageRowGray8(s, im, x, y + row, w, dst)
                 else
-                    internalBookImageRow(src.?, img.?, x, y + row, w, dst);
-                if (re != k_ra8_ok) {
-                    return re;
-                }
+                    internalBookImageRow(s, im, x, y + row, w, dst);
+                if (re != k_ra8_ok) return re;
             }
             return k_ra8_ok;
         }
@@ -368,9 +355,8 @@ pub fn For(comptime Seams: type) type {
         /// Copy a short NUL-terminated string (a tag name) out into a buffer, NUL-
         /// terminating at the first embedded NUL or at the buffer end.
         fn internalPagedStrShort(src: *const BookSrc, abs_off: u32, buf: [*]u8, cap: u32) ra8_err_t {
-            if (abs_off >= src.size) {
-                return k_ra8_err_out_of_range;
-            }
+            if (cap == 0) return k_ra8_err_invalid_size;
+            if (abs_off >= src.size) return k_ra8_err_out_of_range;
             const remain: u32 = src.size - abs_off;
             const want: u32 = cap - 1;
             const chunk: u32 = if (remain < want) remain else want;
@@ -477,7 +463,7 @@ pub fn For(comptime Seams: type) type {
             stack[0] = root;
             sp += 1;
 
-            const max_iter: u32 = (node_count *% k_book_xhtml_iter_x) +% k_book_xhtml_stack;
+            const max_iter: u32 = (node_count *| k_book_xhtml_iter_x) +| k_book_xhtml_stack;
             var guard: u32 = 0;
             while ((sp > 0) and ok and (guard < max_iter)) {
                 guard += 1;
@@ -495,33 +481,25 @@ pub fn For(comptime Seams: type) type {
         /// the untouched fast path (book_chapter_text), paged sources read the
         /// chapter record then walk the DOM frame-by-frame.
         pub fn book_chapter_text_src(src: ?*const BookSrc, chapter_idx: u32, out: ?[*]u8, cap: usize, out_len: ?*usize) ra8_err_t {
-            if (src == null) return k_ra8_err_null_ptr;
-            if (out == null) return k_ra8_err_null_ptr;
-            if (out_len == null) return k_ra8_err_null_ptr;
-
-            if (chapter_idx >= src.?.hdr.chapter_count) {
-                return k_ra8_err_invalid_arg;
-            }
+            const s = src orelse return k_ra8_err_null_ptr;
+            const out_ptr = out orelse return k_ra8_err_null_ptr;
+            const out_len_ptr = out_len orelse return k_ra8_err_null_ptr;
+            if (chapter_idx >= s.hdr.chapter_count) return k_ra8_err_invalid_arg;
             // Resident source: delegate to the untouched, byte-identical fast path.
-            if (src.?.base != null) {
-                return Seams.chapterText(src.?.base.?, chapter_idx, out.?, cap, out_len.?);
-            }
-
+            if (s.base) |b| return Seams.chapterText(b, chapter_idx, out_ptr, cap, out_len_ptr);
             // Paged source: read the chapter record, then walk the DOM frame-by-frame.
             var chap: BookChapter = std.mem.zeroes(BookChapter);
-            const coff64: u64 = @as(u64, src.?.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
+            const coff64: u64 = @as(u64, s.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
             if (coff64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
             const coff: u32 = @intCast(coff64);
-            const ce = Self.book_src_read(src, coff, @ptrCast(&chap), k_book_sizeof_chapter);
-            if (ce != k_ra8_ok) {
-                return ce;
-            }
+            const ce = Self.book_src_read(s, coff, @ptrCast(&chap), k_book_sizeof_chapter);
+            if (ce != k_ra8_ok) return ce;
             var pos: usize = 0;
             var io_err: ra8_err_t = k_ra8_ok;
-            if (!internalWalkTextPaged(src.?, chap.root_node, src.?.hdr.node_count, out.?, cap, &pos, &io_err)) {
+            if (!internalWalkTextPaged(s, chap.root_node, s.hdr.node_count, out_ptr, cap, &pos, &io_err)) {
                 return if (io_err != k_ra8_ok) io_err else k_ra8_err_invalid_size;
             }
-            out_len.?.* = pos;
+            out_len_ptr.* = pos;
             return k_ra8_ok;
         }
 
@@ -529,26 +507,20 @@ pub fn For(comptime Seams: type) type {
         /// (the first content range the walk reads) and prefetches it; a resident
         /// (or unbound) source has no cache.
         pub fn book_src_prefetch_chapter(src: ?*const BookSrc, chapter_idx: u32) ra8_err_t {
-            if (src == null) return k_ra8_err_null_ptr;
+            const s = src orelse return k_ra8_err_null_ptr;
             // Prefetch warms a paged cache; a resident (or unbound) source has none.
-            if (src.?.vm == null) {
-                return k_ra8_err_invalid_state;
-            }
-            if (chapter_idx >= src.?.hdr.chapter_count) {
-                return k_ra8_err_invalid_arg;
-            }
+            const vm = s.vm orelse return k_ra8_err_invalid_state;
+            if (chapter_idx >= s.hdr.chapter_count) return k_ra8_err_invalid_arg;
             var chap: BookChapter = std.mem.zeroes(BookChapter);
-            const coff64: u64 = @as(u64, src.?.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
+            const coff64: u64 = @as(u64, s.hdr.chapter_off) + @as(u64, chapter_idx) * @as(u64, k_book_sizeof_chapter);
             if (coff64 > std.math.maxInt(u32)) return k_ra8_err_invalid_arg;
             const coff: u32 = @intCast(coff64);
-            const ce = Self.book_src_read(src, coff, @ptrCast(&chap), k_book_sizeof_chapter);
-            if (ce != k_ra8_ok) {
-                return ce;
-            }
+            const ce = Self.book_src_read(s, coff, @ptrCast(&chap), k_book_sizeof_chapter);
+            if (ce != k_ra8_ok) return ce;
             // u64 offset math cannot overflow; an out-of-range root_node simply
             // faults in the loader and is returned verbatim (best-effort).
-            const noff: u64 = @as(u64, src.?.hdr.node_off) + (@as(u64, chap.root_node) * k_book_sizeof_node);
-            return Seams.vmemPrefetch(src.?.vm.?, src.?.object_id, noff);
+            const noff: u64 = @as(u64, s.hdr.node_off) + (@as(u64, chap.root_node) * k_book_sizeof_node);
+            return Seams.vmemPrefetch(vm, s.object_id, noff);
         }
     };
 }
@@ -762,15 +734,15 @@ fn buildBlob() []const u8 {
     return g_blob[0..];
 }
 
-fn bindResident(src: *test_sut.BookSrc, blob: []const u8) void {
+fn bindResident(src: *test_sut.BookSrc, blob: []const u8) !void {
     const err = impl.book_src_resident(src, @ptrCast(blob.ptr), @intCast(blob.len));
-    std.testing.expectEqual(k_ra8_ok, err) catch unreachable;
+    try std.testing.expectEqual(k_ra8_ok, err);
 }
 
-fn bindPaged(src: *test_sut.BookSrc, blob: []const u8, frame_bytes: u32) void {
+fn bindPaged(src: *test_sut.BookSrc, blob: []const u8, frame_bytes: u32) !void {
     g_vm = .{ .backing = blob, .frame_bytes = frame_bytes };
     const err = impl.book_src_paged(src, @ptrCast(&g_vm), 7, frame_bytes, @intCast(blob.len));
-    std.testing.expectEqual(k_ra8_ok, err) catch unreachable;
+    try std.testing.expectEqual(k_ra8_ok, err);
 }
 
 // ---- Tests -----------------------------------------------------------------
@@ -786,7 +758,7 @@ test "book_src_resident gates" {
 test "book_src_resident binds and copies the header" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     try std.testing.expect(src.base != null);
     try std.testing.expect(src.vm == null);
     try std.testing.expectEqual(@as(u32, @intCast(blob.len)), src.size);
@@ -806,7 +778,7 @@ test "book_src_paged gates" {
 test "book_src_paged binds and caches the header" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindPaged(&src, blob, 4);
+    try bindPaged(&src, blob, 4);
     try std.testing.expect(src.base == null);
     try std.testing.expect(src.vm != null);
     try std.testing.expectEqual(@as(u32, 7), src.object_id);
@@ -816,7 +788,7 @@ test "book_src_paged binds and caches the header" {
 test "book_src_read resident: whole blob, range gate, zero len, null gates" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var buf: [k_blob_size]u8 = undefined;
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_read(null, 0, &buf, 4));
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_read(&src, 0, null, 4));
@@ -836,7 +808,7 @@ test "book_src_read unbound source is invalid state" {
 test "book_src_read paged: frames span the copy" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindPaged(&src, blob, 4);
+    try bindPaged(&src, blob, 4);
     var buf: [16]u8 = undefined;
     // A 7-byte read at offset 2 crosses four frames (2..9): the bounded
     // copy-out must reassemble it byte-for-byte.
@@ -848,7 +820,7 @@ test "book_src_read paged: frames span the copy" {
 test "book_src_read paged: vmem fault propagates verbatim" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindPaged(&src, blob, 4);
+    try bindPaged(&src, blob, 4);
     var buf: [4]u8 = undefined;
     g_vm.fault_code = k_ra8_err_out_of_range;
     try std.testing.expectEqual(k_ra8_err_out_of_range, impl.book_src_read(&src, 0, &buf, 4));
@@ -858,7 +830,7 @@ test "book_src_read paged: vmem fault propagates verbatim" {
 test "book_src_image: gates, index gate, descriptor copy" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var img: test_sut.BookImage = undefined;
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image(null, 0, &img));
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_image(&src, 0, null));
@@ -872,7 +844,7 @@ test "book_src_image: gates, index gate, descriptor copy" {
 test "book_src_image_rect: argument and geometry gates" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var img: test_sut.BookImage = undefined;
     try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 0, &img));
     var out: [9]u8 = undefined;
@@ -895,7 +867,7 @@ test "book_src_image_rect: argument and geometry gates" {
 test "book_src_image_rect gray4: nibble parity and odd width" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var img: test_sut.BookImage = undefined;
     try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 0, &img));
     var out: [9]u8 = undefined;
@@ -910,7 +882,7 @@ test "book_src_image_rect gray4: nibble parity and odd width" {
 test "book_src_image_rect gray8: verbatim rows over the pool" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var img: test_sut.BookImage = undefined;
     try std.testing.expectEqual(k_ra8_ok, impl.book_src_image(&src, 1, &img));
     var out: [9]u8 = undefined;
@@ -924,7 +896,7 @@ test "book_src_image_rect gray8: verbatim rows over the pool" {
 test "book_chapter_text_src: resident delegates to the fast path" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     var buf: [32]u8 = undefined;
     var len: usize = 0;
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_chapter_text_src(null, 0, &buf, buf.len, &len));
@@ -938,7 +910,7 @@ test "book_chapter_text_src: resident delegates to the fast path" {
 test "book_chapter_text_src paged: block break then text run" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindPaged(&src, blob, 16);
+    try bindPaged(&src, blob, 16);
     var buf: [64]u8 = undefined;
     var len: usize = 0;
     try std.testing.expectEqual(k_ra8_ok, impl.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
@@ -948,7 +920,7 @@ test "book_chapter_text_src paged: block break then text run" {
 test "book_chapter_text_src paged: overflow reports invalid size" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindPaged(&src, blob, 16);
+    try bindPaged(&src, blob, 16);
     var buf: [8]u8 = undefined;
     var len: usize = 0;
     try std.testing.expectEqual(k_ra8_err_invalid_size, impl.book_chapter_text_src(&src, 0, &buf, buf.len, &len));
@@ -957,10 +929,10 @@ test "book_chapter_text_src paged: overflow reports invalid size" {
 test "book_src_prefetch_chapter: gates and root-node warm" {
     var src: test_sut.BookSrc = undefined;
     const blob = buildBlob();
-    bindResident(&src, blob);
+    try bindResident(&src, blob);
     try std.testing.expectEqual(k_ra8_err_null_ptr, impl.book_src_prefetch_chapter(null, 0));
     try std.testing.expectEqual(k_ra8_err_invalid_state, impl.book_src_prefetch_chapter(&src, 0));
-    bindPaged(&src, blob, 16);
+    try bindPaged(&src, blob, 16);
     try std.testing.expectEqual(k_ra8_err_invalid_arg, impl.book_src_prefetch_chapter(&src, 1));
     g_vm.prefetch_count = 0;
     try std.testing.expectEqual(k_ra8_ok, impl.book_src_prefetch_chapter(&src, 0));
@@ -976,4 +948,13 @@ test "RealSeams vmem wrappers reject misaligned vm pointers" {
     try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemGet(bad_vm, 0, 0, &out_page));
     try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemPut(bad_vm, &raw[0]));
     try std.testing.expectEqual(k_ra8_err_invalid_arg, RealSeams.vmemPrefetch(bad_vm, 0, 0));
+}
+
+test "book_src_read paged rejects corrupted zero frame_bytes without trapping" {
+    var src: test_sut.BookSrc = std.mem.zeroes(test_sut.BookSrc);
+    src.vm = @ptrCast(&g_vm);
+    src.size = k_blob_size;
+    src.frame_bytes = 0;
+    var buf: [4]u8 = undefined;
+    try std.testing.expectEqual(k_ra8_err_invalid_state, impl.book_src_read(&src, 0, &buf, 4));
 }

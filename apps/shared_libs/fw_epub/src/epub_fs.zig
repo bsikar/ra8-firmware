@@ -18,6 +18,7 @@ const std = @import("std");
 
 pub const ra8_err_t = u16;
 pub const k_ra8_ok: ra8_err_t = 0;
+pub const k_ra8_err_invalid_arg: ra8_err_t = 0x103;
 pub const k_ra8_err_null_ptr: ra8_err_t = 0x504;
 pub const k_ra8_err_out_of_range: ra8_err_t = 0x208;
 const fw_fs = @import("fw_fs");
@@ -56,40 +57,42 @@ extern fn epub_close(book: ?*epub_book_t) ra8_err_t;
 /// the bridge hands to `epub_open_streamed()`. Seek+read on demand; the file
 /// stays open for the book's lifetime.
 pub export fn priv_epub_fs_stream_read(ctx: ?*anyopaque, offset: u64, buf: ?*anyopaque, len: c_uint, out_read: ?*c_uint) callconv(.c) ra8_err_t {
-    if (out_read == null) {
-        return k_ra8_err_null_ptr;
+    const out_ptr = out_read orelse return k_ra8_err_null_ptr;
+    out_ptr.* = 0;
+    const raw_ctx = ctx orelse return k_ra8_err_null_ptr;
+    if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(epub_stream_fs_ctx_t))) {
+        return k_ra8_err_invalid_arg;
     }
-    out_read.?.* = 0;
-    const io: ?*epub_stream_fs_ctx_t = @ptrCast(@alignCast(ctx));
-    if (io == null or io.?.file == null or buf == null) {
-        return k_ra8_err_null_ptr;
-    }
+    const io: *epub_stream_fs_ctx_t = @ptrCast(@alignCast(raw_ctx));
+    const io_file = io.file orelse return k_ra8_err_null_ptr;
+    const buf_ptr = buf orelse return k_ra8_err_null_ptr;
     if (offset > std.math.maxInt(u32)) {
         return k_ra8_err_out_of_range; // a >4 GiB .epub is rejected before here
     }
-    const serr = ra8_fs_seek(io.?.file, offset);
+    const serr = ra8_fs_seek(io_file, offset);
     if (serr != k_ra8_ok) {
         return serr; // seek clamps to size and cannot fail on a live handle
     }
     var got: c_uint = 0;
-    const rerr = ra8_fs_read(io.?.file, @ptrCast(buf), len, &got);
+    const rerr = ra8_fs_read(io_file, @ptrCast(buf_ptr), len, &got);
     if (rerr != k_ra8_ok) {
         // The card said no. That is not the end of the book, and the reader is
         // now told so rather than being handed a short count it would read as EOF.
         return rerr;
     }
-    out_read.?.* = got;
+    out_ptr.* = got;
     return k_ra8_ok;
 }
 
 pub export fn epub_open_streamed_fs(mount: ?*ra8_fs_mount_t, path: ?[*:0]const u8, io: ?*epub_stream_fs_ctx_t, out_book: ?*epub_book_t) callconv(.c) ra8_err_t {
-    if (mount == null or path == null or io == null or out_book == null) {
-        return k_ra8_err_null_ptr;
-    }
-    io.?.file = null;
+    const mnt = mount orelse return k_ra8_err_null_ptr;
+    const p = path orelse return k_ra8_err_null_ptr;
+    const io_ptr = io orelse return k_ra8_err_null_ptr;
+    const out_b = out_book orelse return k_ra8_err_null_ptr;
+    io_ptr.file = null;
 
     var file: ?*ra8_fs_file_t = null;
-    var err = ra8_fs_open(mount, path, k_ra8_fs_mode_read, &file);
+    var err = ra8_fs_open(mnt, p, k_ra8_fs_mode_read, &file);
     if (err != k_ra8_ok) {
         return err;
     }
@@ -104,29 +107,28 @@ pub export fn epub_open_streamed_fs(mount: ?*ra8_fs_mount_t, path: ?[*:0]const u
     // plausible EPUB and is clamped to the reject path (0 -> invalid_arg).
     const size: u32 = if (size64 <= std.math.maxInt(u32)) @intCast(size64) else 0;
 
-    io.?.file = file;
+    io_ptr.file = file;
     var media = epub_stream_media_t{
         .read = priv_epub_fs_stream_read,
-        .ctx = io,
+        .ctx = io_ptr,
         .size = size,
     };
-    err = epub_open_streamed(&media, path, out_book);
+    err = epub_open_streamed(&media, p, out_b);
     if (err != k_ra8_ok) {
         _ = ra8_fs_close(file);
-        io.?.file = null;
+        io_ptr.file = null;
         return err;
     }
     return k_ra8_ok;
 }
 
 pub export fn epub_close_streamed_fs(io: ?*epub_stream_fs_ctx_t, book: ?*epub_book_t) callconv(.c) ra8_err_t {
-    if (io == null or book == null) {
-        return k_ra8_err_null_ptr;
-    }
-    const err = epub_close(book);
-    if (io.?.file != null) {
-        _ = ra8_fs_close(io.?.file);
-        io.?.file = null;
+    const io_ptr = io orelse return k_ra8_err_null_ptr;
+    const b = book orelse return k_ra8_err_null_ptr;
+    const err = epub_close(b);
+    if (io_ptr.file) |f| {
+        _ = ra8_fs_close(f);
+        io_ptr.file = null;
     }
     return err;
 }
@@ -320,4 +322,12 @@ test "close_streamed_fs: null guards and err passthrough with the file closed" {
     try std.testing.expectEqual(k_ra8_ok, epub_close_streamed_fs(&io, @ptrCast(&book_mark)));
     try std.testing.expectEqual(@as(c_int, 2), epub_close_calls);
     try std.testing.expectEqual(@as(c_int, 0), fs_close_calls);
+}
+
+test "stream_read: misaligned ctx is invalid_arg with out_read cleared" {
+    reset();
+    var raw: [32]u8 align(16) = @splat(0);
+    var out: c_uint = 9;
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, priv_epub_fs_stream_read(@ptrCast(&raw[1]), 0, @as(?*anyopaque, @ptrCast(&out)), 4, &out));
+    try std.testing.expectEqual(@as(c_uint, 0), out);
 }

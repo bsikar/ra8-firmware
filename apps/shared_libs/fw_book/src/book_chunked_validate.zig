@@ -136,7 +136,7 @@ fn validateReaderFields(rd: *const BookChunked) ra8_err_t {
 /// capacity, and the final payload offset addition must not overflow. Pure
 /// and thread-safe for an immutable reader.
 fn validateReaderTable(rd: *const BookChunked) ra8_err_t {
-    const table = rd.table.?;
+    const table = rd.table orelse return k_ra8_err_invalid_state;
     const expected_count: u64 = (@as(u64, rd.inflated_total) / @as(u64, rd.chunk_bytes)) +
         @intFromBool((rd.inflated_total % @as(u64, rd.chunk_bytes)) != 0);
     const table_entries: u64 = @as(u64, rd.chunk_count) + 1;
@@ -296,10 +296,14 @@ fn loadChunk(ctx: *ChunkValidate, idx: u32) ra8_err_t {
 /// chunk boundaries are copied iteratively without recursion.
 fn flatRead(opaque_ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: u32) callconv(.c) ra8_err_t {
     const raw_ctx = opaque_ctx orelse return k_ra8_err_null_ptr;
+    const out_dst = dst orelse return k_ra8_err_null_ptr;
     if (!std.mem.isAligned(@intFromPtr(raw_ctx), @alignOf(ChunkValidate))) {
         return k_ra8_err_invalid_arg;
     }
     const ctx: *ChunkValidate = @ptrCast(@alignCast(raw_ctx));
+    if (ctx.rd.chunk_bytes == 0) {
+        return k_ra8_err_invalid_state;
+    }
     var cursor = offset;
     // mcdc-deactivated: flatRead range guard; this callback is reachable only
     // from book_validate_stream_strict, whose priv_book_stream_read applies
@@ -312,17 +316,20 @@ fn flatRead(opaque_ctx: ?*anyopaque, offset: u64, dst: ?[*]u8, len: u32) callcon
     }
     var copied: u32 = 0;
     while (copied < len) {
-        const idx: u32 = @intCast(cursor / @as(u64, ctx.rd.chunk_bytes));
+        const idx = std.math.cast(u32, cursor / @as(u64, ctx.rd.chunk_bytes)) orelse return k_ra8_err_out_of_range;
         const err = loadChunk(ctx, idx);
         if (err != k_ra8_ok) {
             return err;
         }
         const in_chunk: u32 = @intCast(cursor % @as(u64, ctx.rd.chunk_bytes));
+        if (in_chunk >= ctx.loaded_len) {
+            return k_ra8_err_invalid_state;
+        }
         var span: u32 = ctx.loaded_len - in_chunk;
         if (span > (len - copied)) {
             span = len - copied;
         }
-        @memcpy(dst.?[copied .. copied + span], ctx.chunk[in_chunk .. in_chunk + span]);
+        @memcpy(out_dst[copied .. copied + span], ctx.chunk[in_chunk .. in_chunk + span]);
         copied += span;
         cursor += span;
     }
@@ -344,22 +351,17 @@ pub fn For(comptime Seams: type) type {
             scratch_cap: u32,
             out_header: ?*BookHeader,
         ) callconv(.c) ra8_err_t {
-            if (out_header == null) {
-                return k_ra8_err_null_ptr;
-            }
-            const oh = out_header.?;
-            if (rd == null) {
+            const oh = out_header orelse return k_ra8_err_null_ptr;
+            const reader = rd orelse {
                 oh.* = std.mem.zeroes(BookHeader);
                 return k_ra8_err_null_ptr;
-            }
-            const reader = rd.?;
+            };
             if (outputIsAliased(reader, chunk, chunk_cap, scratch, scratch_cap, oh)) {
                 return k_ra8_err_invalid_arg;
             }
             oh.* = std.mem.zeroes(BookHeader);
-            if (chunk == null or scratch == null) {
-                return k_ra8_err_null_ptr;
-            }
+            const chunk_ptr = chunk orelse return k_ra8_err_null_ptr;
+            const scratch_ptr = scratch orelse return k_ra8_err_null_ptr;
             if (chunk_cap == 0 or scratch_cap == 0) {
                 return k_ra8_err_invalid_size;
             }
@@ -370,19 +372,19 @@ pub fn For(comptime Seams: type) type {
             if (chunk_cap < reader.chunk_bytes) {
                 return k_ra8_err_invalid_size;
             }
-            err = validateWorkspaces(reader, chunk.?, reader.chunk_bytes, scratch.?, scratch_cap);
+            err = validateWorkspaces(reader, chunk_ptr, reader.chunk_bytes, scratch_ptr, scratch_cap);
             if (err != k_ra8_ok) {
                 return err;
             }
             var ctx = ChunkValidate{
                 .rd = reader,
-                .chunk = chunk.?,
+                .chunk = chunk_ptr,
                 .loaded_idx = 0,
                 .loaded_len = 0,
                 .loaded = false,
             };
             var validated = std.mem.zeroes(BookHeader);
-            err = Seams.book_validate_stream_strict(flatRead, &ctx, reader.inflated_total, scratch.?, scratch_cap, &validated);
+            err = Seams.book_validate_stream_strict(flatRead, &ctx, reader.inflated_total, scratch_ptr, scratch_cap, &validated);
             if (err == k_ra8_ok) {
                 oh.* = validated;
             }
@@ -424,14 +426,17 @@ const FakeSeams = struct {
     ) callconv(.c) u16 {
         _ = scratch_cap;
         stub_calls += 1;
+        const read_fn = read orelse return k_ra8_err_null_ptr;
+        const scratch_ptr = scratch orelse return k_ra8_err_null_ptr;
+        const oh = out_header orelse return k_ra8_err_null_ptr;
         if (stub_probe_offset) |off| {
-            return read.?(read_ctx, off, scratch.?, 4);
+            return read_fn(read_ctx, off, scratch_ptr, 4);
         }
-        const err = read.?(read_ctx, 0, scratch.?, @intCast(source_size));
+        const err = read_fn(read_ctx, 0, scratch_ptr, @intCast(source_size));
         if (err != k_ra8_ok) {
             return err;
         }
-        std.mem.writeInt(u32, std.mem.asBytes(out_header.?)[12..16], 1234, .little);
+        std.mem.writeInt(u32, std.mem.asBytes(oh)[12..16], 1234, .little);
         return k_ra8_ok;
     }
 };
@@ -457,10 +462,11 @@ fn testRead(ctx: ?*anyopaque, offset: u64, buf: [*]u8, len: u32) callconv(.c) u1
 /// reporting the full requested length as produced.
 fn testInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap: usize, produced: *usize) callconv(.c) u16 {
     _ = src_len;
-    const s: [*]const u8 = @ptrCast(src.?);
-    const d: [*]u8 = @ptrCast(dst.?);
+    const s: [*]const u8 = @ptrCast(src orelse return k_ra8_err_null_ptr);
+    const d: [*]u8 = @ptrCast(dst orelse return k_ra8_err_null_ptr);
     @memset(d[0..dst_cap], 0);
-    @memcpy(d[0..3], s[0..3]);
+    const copy_len = @min(@as(usize, 3), dst_cap);
+    @memcpy(d[0..copy_len], s[0..copy_len]);
     produced.* = dst_cap;
     return k_ra8_ok;
 }
@@ -468,7 +474,7 @@ fn testInflate(src: ?*const anyopaque, src_len: usize, dst: ?*anyopaque, dst_cap
 var table_buf: [3]u64 = .{ 0, 2, 3 };
 var staging: [16]u8 = undefined;
 
-fn openReader() BookChunked {
+fn openReader() !BookChunked {
     @memset(&blob, 0);
     @memcpy(blob[0..4], "RBKC");
     std.mem.writeInt(u32, blob[4..8], 4, .little);
@@ -484,14 +490,14 @@ fn openReader() BookChunked {
     table_buf = .{ 0, 2, 3 };
     var rd: BookChunked = std.mem.zeroes(BookChunked);
     const err = chunked.book_chunked_open(&rd, testRead, null, blob.len, testInflate, &table_buf, table_buf.len, &staging, staging.len);
-    std.testing.expectEqual(k_ra8_ok, err) catch unreachable;
+    try std.testing.expectEqual(k_ra8_ok, err);
     return rd;
 }
 
 // ---- Tests -----------------------------------------------------------------
 
 test "null out_header is rejected without touching the reader" {
-    var rd = openReader();
+    var rd = try openReader();
     var chunk_buf: [8]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
     const err = impl.book_chunked_validate_strict(&rd, &chunk_buf, chunk_buf.len, &scratch_buf, scratch_buf.len, null);
@@ -499,7 +505,7 @@ test "null out_header is rejected without touching the reader" {
 }
 
 test "null reader zeroes the header and returns null_ptr" {
-    _ = openReader();
+    _ = try openReader();
     var out: BookHeader = undefined;
     var chunk_buf: [8]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
@@ -509,7 +515,7 @@ test "null reader zeroes the header and returns null_ptr" {
 }
 
 test "output aliasing a workspace is rejected fail-closed" {
-    var rd = openReader();
+    var rd = try openReader();
     // Aligned so the aliased header pointer is well-formed on its own.
     var chunk_buf: [128]u8 align(@alignOf(BookHeader)) = undefined;
     var scratch_buf: [64]u8 = undefined;
@@ -523,7 +529,7 @@ test "output aliasing a workspace is rejected fail-closed" {
 }
 
 test "workspaces overlapping each other are rejected" {
-    var rd = openReader();
+    var rd = try openReader();
     var workspace: [256]u8 = undefined;
     var out: BookHeader = undefined;
     // chunk (cached at rd.chunk_bytes = 4) and scratch drawn from the same
@@ -533,7 +539,7 @@ test "workspaces overlapping each other are rejected" {
 }
 
 test "bad table shape is revalidated and rejected" {
-    var rd = openReader();
+    var rd = try openReader();
     table_buf[1] = 3;
     table_buf[2] = 2;
     var chunk_buf: [8]u8 = undefined;
@@ -544,7 +550,7 @@ test "bad table shape is revalidated and rejected" {
 }
 
 test "zero capacities are rejected" {
-    var rd = openReader();
+    var rd = try openReader();
     var chunk_buf: [8]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
     var out: BookHeader = undefined;
@@ -553,7 +559,7 @@ test "zero capacities are rejected" {
 }
 
 test "chunk cache smaller than the chunk size is rejected" {
-    var rd = openReader();
+    var rd = try openReader();
     var chunk_buf: [2]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
     var out: BookHeader = undefined;
@@ -562,7 +568,7 @@ test "chunk cache smaller than the chunk size is rejected" {
 }
 
 test "happy path streams the flat blob and returns the validated header" {
-    var rd = openReader();
+    var rd = try openReader();
     var chunk_buf: [8]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
     var out: BookHeader = undefined;
@@ -576,11 +582,31 @@ test "happy path streams the flat blob and returns the validated header" {
 }
 
 test "the defensive flat-read range guard still returns out_of_range" {
-    var rd = openReader();
+    var rd = try openReader();
     var chunk_buf: [8]u8 = undefined;
     var scratch_buf: [64]u8 = undefined;
     var out: BookHeader = undefined;
     stub_probe_offset = 100;
     const err = impl.book_chunked_validate_strict(&rd, &chunk_buf, chunk_buf.len, &scratch_buf, scratch_buf.len, &out);
     try std.testing.expectEqual(k_ra8_err_out_of_range, err);
+}
+
+test "flatRead rejects null dst, misaligned ctx, and zero chunk_bytes" {
+    var rd = try openReader();
+    var chunk_buf: [8]u8 = undefined;
+    var ctx = ChunkValidate{
+        .rd = &rd,
+        .chunk = &chunk_buf,
+        .loaded_idx = 0,
+        .loaded_len = 0,
+        .loaded = false,
+    };
+    var dst_buf: [8]u8 = undefined;
+    try std.testing.expectEqual(k_ra8_err_null_ptr, flatRead(&ctx, 0, null, 4));
+
+    var raw: [64]u8 align(16) = @splat(0);
+    try std.testing.expectEqual(k_ra8_err_invalid_arg, flatRead(@ptrCast(&raw[1]), 0, &dst_buf, 4));
+
+    rd.chunk_bytes = 0;
+    try std.testing.expectEqual(k_ra8_err_invalid_state, flatRead(&ctx, 0, &dst_buf, 4));
 }
