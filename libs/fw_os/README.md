@@ -77,6 +77,11 @@ const CounterApp = struct {
   pluggable `FontRenderer`, `ModalDialog`/`ToastQueue`/`NotificationTray`,
   `VirtualKeyboard` with layers & validation, `QuickShade` pull-down toggles,
   and page-turn `ListView`/`GridView` layouts with hit-testing & scrollbars).
+- **`os.StateStore`, `os.PowerPolicy`, `os.fwapp`:** CRC-32 double-buffered
+  A/B atomic KV store with torn-write recovery; inactivity dim -> screensaver ->
+  sleep -> deep-sleep wake routing with low-battery nag & thermal auto-dim; and
+  `.fwapp` manifest/signature/capability validation + Cortex-M85 PMSAv8 (32B
+  aligned, strict W^X) MPU region descriptor builder.
 
 ## Building & Testing
 

@@ -15,6 +15,9 @@ pub const app_mod = @import("app.zig");
 pub const app_manager_mod = @import("app_manager.zig");
 pub const compositor_mod = @import("compositor.zig");
 pub const os_mod = @import("os.zig");
+pub const state_store_mod = @import("state_store.zig");
+pub const power_policy_mod = @import("power_policy.zig");
+pub const fwapp_mod = @import("fwapp.zig");
 pub const ui = @import("ui/ui.zig");
 
 // Core display / color / capacity constants
@@ -126,6 +129,37 @@ pub const Compositor = compositor_mod.Compositor;
 pub const OsConfig = os_mod.OsConfig;
 pub const TickResult = os_mod.TickResult;
 pub const Os = os_mod.Os;
+
+// Atomic KV state store
+pub const SlotId = state_store_mod.SlotId;
+pub const StateKey = state_store_mod.StateKey;
+pub const SlotStorage = state_store_mod.SlotStorage;
+pub const MemorySlotStorage = state_store_mod.MemorySlotStorage;
+pub const MountReport = state_store_mod.MountReport;
+pub const StateStore = state_store_mod.StateStore;
+
+// Power & thermal UX policy
+pub const PowerMode = power_policy_mod.PowerMode;
+pub const WakeSource = power_policy_mod.WakeSource;
+pub const WakeMask = power_policy_mod.WakeMask;
+pub const BatteryNag = power_policy_mod.BatteryNag;
+pub const PowerPolicyConfig = power_policy_mod.PowerPolicyConfig;
+pub const EffectiveFrontlight = power_policy_mod.EffectiveFrontlight;
+pub const PowerDecision = power_policy_mod.PowerDecision;
+pub const PowerPolicy = power_policy_mod.PowerPolicy;
+
+// .fwapp manifest, capability policy & Cortex-M85 PMSAv8 MPU builder
+pub const FwappError = fwapp_mod.FwappError;
+pub const FwappManifest = fwapp_mod.FwappManifest;
+pub const SignatureVerifier = fwapp_mod.SignatureVerifier;
+pub const CapabilityPolicy = fwapp_mod.CapabilityPolicy;
+pub const MpuAccess = fwapp_mod.MpuAccess;
+pub const MpuShareability = fwapp_mod.MpuShareability;
+pub const MpuRegionKind = fwapp_mod.MpuRegionKind;
+pub const MpuRegion = fwapp_mod.MpuRegion;
+pub const MpuArenaLayout = fwapp_mod.MpuArenaLayout;
+pub const MpuPlan = fwapp_mod.MpuPlan;
+pub const fwapp = fwapp_mod;
 
 test {
     std.testing.refAllDecls(@This());
