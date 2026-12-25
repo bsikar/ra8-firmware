@@ -445,71 +445,30 @@ fn buildFwTls(pb: *ws.PkgBuilder) void {
     _ = pb.staticLib("fw_tls_crypto", crypto_api, .{ .sections = true });
 }
 
+const update_dag = [_]DagEntry{
+    .{ .name = "err", .src = "src/internal/err.zig" },
+    .{ .name = "pipeline", .src = "src/internal/pipeline.zig", .deps = &.{"err"} },
+    .{ .name = "session", .src = "src/internal/session.zig", .deps = &.{ "err", "pipeline" } },
+    .{ .name = "bundle", .src = "src/internal/bundle.zig", .deps = &.{ "err", "pipeline", "session" } },
+    .{ .name = "reconcile", .src = "src/internal/reconcile.zig", .deps = &.{ "err", "bundle" } },
+    .{ .name = "update_api", .src = "src/update.zig", .deps = &.{ "err", "pipeline", "session" } },
+    .{ .name = "bundle_api", .src = "src/bundle.zig", .deps = &.{ "err", "pipeline", "session", "bundle", "update_api" } },
+    .{ .name = "reconcile_api", .src = "src/reconcile.zig", .deps = &.{ "err", "bundle", "reconcile" } },
+};
+
 fn buildFwUpdate(pb: *ws.PkgBuilder) void {
-    const err_mod = pb.addModule("err", .{
-        .root_source_file = pb.path("src/internal/err.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const pipeline_mod = pb.addModule("pipeline", .{
-        .root_source_file = pb.path("src/internal/pipeline.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "err", .module = err_mod }},
-    });
-    const session_mod = pb.addModule("session", .{
-        .root_source_file = pb.path("src/internal/session.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{
-            .{ .name = "err", .module = err_mod },
-            .{ .name = "pipeline", .module = pipeline_mod },
-        },
-    });
-    const bundle_mod = pb.addModule("bundle", .{
-        .root_source_file = pb.path("src/internal/bundle.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{
-            .{ .name = "err", .module = err_mod },
-            .{ .name = "pipeline", .module = pipeline_mod },
-            .{ .name = "session", .module = session_mod },
-        },
-    });
-    const reconcile_mod = pb.addModule("reconcile", .{
-        .root_source_file = pb.path("src/internal/reconcile.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{
-            .{ .name = "err", .module = err_mod },
-            .{ .name = "bundle", .module = bundle_mod },
-        },
-    });
-    const abi_mod = pb.mod("src/update.zig", &.{
-        .{ .name = "err", .module = err_mod },
-        .{ .name = "pipeline", .module = pipeline_mod },
-        .{ .name = "session", .module = session_mod },
-    }, null);
-    const bundle_abi = pb.mod("src/bundle.zig", &.{
-        .{ .name = "err", .module = err_mod },
-        .{ .name = "pipeline", .module = pipeline_mod },
-        .{ .name = "session", .module = session_mod },
-        .{ .name = "bundle", .module = bundle_mod },
-        .{ .name = "update_api", .module = abi_mod },
-    }, null);
-    const reconcile_abi = pb.mod("src/reconcile.zig", &.{
-        .{ .name = "err", .module = err_mod },
-        .{ .name = "bundle", .module = bundle_mod },
-        .{ .name = "reconcile", .module = reconcile_mod },
-    }, null);
+    const built = buildInternalDag(pb, &update_dag);
+    for ([_][]const u8{ "err", "pipeline", "session", "bundle", "reconcile" }) |n| {
+        pb.exportModule(n, built.get(n).?);
+    }
     _ = pb.addModule("fw_update", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .imports = &.{
-            .{ .name = "update_api", .module = abi_mod },
-            .{ .name = "bundle_api", .module = bundle_abi },
-            .{ .name = "reconcile_api", .module = reconcile_abi },
+            .{ .name = "update_api", .module = built.get("update_api").? },
+            .{ .name = "bundle_api", .module = built.get("bundle_api").? },
+            .{ .name = "reconcile_api", .module = built.get("reconcile_api").? },
         },
     });
 }

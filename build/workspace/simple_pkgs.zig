@@ -261,6 +261,80 @@ const simple_table = [_]SimpleSpec{
         .mod_target_bound = true,
         .lib_uses_mod = true,
     },
+    // RA8 platform & example helpers
+    .{
+        .name = "ra8_mpu",
+        .root = "libs/hal/ra8_mpu",
+        .mod_src = "src/ra8_mpu.zig",
+        .mod_target_bound = true,
+        .lib_src = "src/mpu.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+        .off_target_opt = true,
+    },
+    .{
+        .name = "ra8_usb_pal",
+        .root = "libs/drivers/ra8_usb_pal",
+        .mod_src = "src/ra8_usb_pal.zig",
+        .mod_target_bound = true,
+        .lib_src = "src/usb_pal.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+    },
+    .{
+        .name = "ra8_net_pal",
+        .root = "libs/net/ra8_net_pal",
+        .mod_src = "src/ra8_net_pal.zig",
+        .mod_target_bound = true,
+        .lib_src = "src/net_pal.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+    },
+    .{
+        .name = "ra8_sdmmc_spi",
+        .root = "libs/drivers/ra8_sdmmc_spi",
+        .mod_src = "src/ra8_sdmmc_spi.zig",
+        .mod_target_bound = true,
+        .lib_src = "src/sdmmc_spi.zig",
+        .lib_deps = &.{
+            .{ .dep = "fw_core", .mod = "fw_core" },
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+        },
+    },
+    .{
+        .name = "ra8_sdfont",
+        .root = "libs/drivers/ra8_sdfont",
+        .mod_src = "src/internal/root.zig",
+        .lib_src = "src/ra8_sdfont.zig",
+        .lib_deps = &.{
+            .{ .dep = "ra8_hal", .mod = "ra8_hal" },
+            .{ .dep = "ra8_sdmmc_spi", .mod = "ra8_sdmmc_spi" },
+            .{ .dep = "fw_fs", .mod = "fw_fs" },
+        },
+    },
+    .{
+        .name = "ra8_net_provision",
+        .root = "examples/ek_ra8d2/common/network_provision",
+        .mod_name = "network_provision",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .lib_uses_mod = true,
+        .free_unwind_none = true,
+    },
+    .{
+        .name = "ra8_example_helpers",
+        .root = "examples/ek_ra8d2/common/example_helpers",
+        .mod_name = "example_helpers",
+        .mod_src = "src/root.zig",
+        .mod_target_bound = true,
+        .free_unwind_none = true,
+    },
 };
 
 fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
@@ -277,6 +351,7 @@ fn buildSimple(comptime s: SimpleSpec) ws.BuildFn {
                 .target = if (s.mod_target_bound) pb.target else null,
                 .optimize = if (s.mod_target_bound) pb.optimize else null,
                 .pic = if (s.lib_uses_mod) true else null,
+                .unwind_tables = if (s.free_unwind_none and (s.lib_uses_mod or s.lib_src == null) and pb.isFreestanding()) .none else null,
             });
             if (s.extra_mod) |em| {
                 if (em.wire_into_mod) primary_mod.addImport(em.name, extra.?);

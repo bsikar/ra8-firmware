@@ -233,7 +233,7 @@ pub const PkgBuilder = struct {
             cmd.addArg(self.b.fmt("-Doptimize={s}", .{@tagName(self.optimize)}));
         }
         if (self.opts.production_build) |v| {
-            cmd.addArg(self.b.fmt("-Dproduction_build={}", .{v}));
+            cmd.addArg(self.b.fmt("-Dproduction-build={}", .{v}));
         }
         cmd.setName(self.b.fmt("{s} {s}", .{ self.name, subcmd }));
         cmd.setCwd(self.path("."));

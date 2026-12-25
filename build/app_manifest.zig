@@ -188,10 +188,7 @@ pub fn discover(b: *std.Build) []const DiscoveredApp {
                 .{ manifest_path, @errorName(err) },
             );
             var cross_app = toCrossApp(b.allocator, app_dir, manifest);
-            if (cross_app.zig_main == null and
-                src_tree.exists(b, b.fmt("{s}/src/main.zig", .{app_dir})) and
-                !src_tree.exists(b, b.fmt("{s}/src/main.c", .{app_dir})))
-            {
+            if (cross_app.zig_main == null and src_tree.exists(b, b.fmt("{s}/src/main.zig", .{app_dir}))) {
                 cross_app.zig_main = "src/main.zig";
             }
             out.append(b.allocator, .{

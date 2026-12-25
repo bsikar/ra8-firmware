@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: MIT
 //! Copyright (c) 2026 Brighton Sikarskie
 //!
-//! Workspace package definitions for `ra8_*` libraries and example packages.
-//! Mirrors each package's `build.zig` without root `build.zig.zon` path deps.
+//! Workspace package definitions for multi-object / option-driven `ra8_*`
+//! libraries and example packages.
 
 const std = @import("std");
 const ws = @import("workspace.zig");
@@ -19,50 +19,29 @@ pub const specs: []const ws.Spec = &.{
     .{ .name = "ra8_rot", .root = "libs/security/ra8_rot", .build_fn = buildRa8Rot },
     .{ .name = "ra8_rot_launch", .root = "libs/security/ra8_rot_launch", .build_fn = buildRa8RotLaunch },
     .{ .name = "ra8_tz_secure_boot", .root = "libs/security/ra8_tz_secure_boot", .build_fn = buildTzSecureBoot },
-    .{ .name = "ra8_mpu", .root = "libs/hal/ra8_mpu", .build_fn = buildRa8Mpu },
     .{ .name = "ra8_nsc", .root = "libs/security/ra8_nsc", .build_fn = buildRa8Nsc },
-    .{ .name = "ra8_usb_pal", .root = "libs/drivers/ra8_usb_pal", .build_fn = buildRa8UsbPal },
     .{ .name = "ra8_usb_core", .root = "libs/drivers/ra8_usb_core", .build_fn = buildRa8UsbCore },
-    .{ .name = "ra8_net_pal", .root = "libs/net/ra8_net_pal", .build_fn = buildRa8NetPal },
     .{ .name = "ra8_tcpip", .root = "libs/net/ra8_tcpip", .build_fn = buildRa8Tcpip },
     .{ .name = "ra8_ble_host", .root = "libs/net/ra8_ble_host", .build_fn = buildRa8BleHost },
-    .{ .name = "ra8_sdmmc_spi", .root = "libs/drivers/ra8_sdmmc_spi", .build_fn = buildRa8SdmmcSpi },
-    .{ .name = "ra8_sdfont", .root = "libs/drivers/ra8_sdfont", .build_fn = buildRa8Sdfont },
     .{ .name = "ra8_wear_level", .root = "libs/drivers/ra8_wear_level", .build_fn = buildRa8WearLevel },
     .{ .name = "ra8_c6proto", .root = "libs/net/ra8_c6proto", .build_fn = buildRa8C6proto },
     .{ .name = "ra8_devcfg", .root = "libs/drivers/ra8_devcfg", .build_fn = buildRa8Devcfg },
     .{ .name = "ra8_display_pal", .root = "libs/drivers/ra8_display_pal", .build_fn = buildRa8DisplayPal },
     .{ .name = "ra8_c6_camera_server", .root = "examples/ek_ra8d2/common/c6_camera_server", .build_fn = buildC6CamServer },
-    .{ .name = "ra8_net_provision", .root = "examples/ek_ra8d2/common/network_provision", .build_fn = buildNetProvision },
-    .{ .name = "ra8_example_helpers", .root = "examples/ek_ra8d2/common/example_helpers", .build_fn = buildExampleHelpers },
     .{ .name = "ra8_box_pair_zig", .root = "examples/ek_ra8d2/ra8_box_pair_zig", .build_fn = buildBoxPairZig },
 };
 
-fn isFree(pb: *ws.PkgBuilder) bool {
-    return pb.target.result.os.tag == .freestanding;
-}
-
 fn freeUnwind(pb: *ws.PkgBuilder) ?std.lang.UnwindTables {
-    return if (isFree(pb)) .none else null;
+    return if (pb.isFreestanding()) .none else null;
 }
 
-fn cm85Target(b: *std.Build) std.Build.ResolvedTarget {
-    return b.resolveTargetQuery(.{
-        .cpu_arch = .thumb,
-        .os_tag = .freestanding,
-        .abi = .eabihf,
-        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+fn addTargetMod(pb: *ws.PkgBuilder, name: []const u8, src: []const u8, imports: []const Import) *std.Build.Module {
+    return pb.addModule(name, .{
+        .root_source_file = pb.path(src),
+        .target = pb.target,
+        .optimize = pb.optimize,
+        .imports = imports,
     });
-}
-
-fn addLib(pb: *ws.PkgBuilder, name: []const u8, mod: *std.Build.Module, sections: bool, bundle_rt: bool) *std.Build.Step.Compile {
-    const lib = pb.addLibrary(.{ .name = name, .linkage = .static, .root_module = mod });
-    lib.bundle_compiler_rt = bundle_rt;
-    if (sections) {
-        lib.link_function_sections = true;
-        lib.link_data_sections = true;
-    }
-    return lib;
 }
 
 fn addMod(pb: *ws.PkgBuilder, src: []const u8, imports: []const Import, pic: ?bool, unwind: ?std.lang.UnwindTables) *std.Build.Module {
@@ -74,6 +53,14 @@ fn addMod(pb: *ws.PkgBuilder, src: []const u8, imports: []const Import, pic: ?bo
         .pic = pic,
         .unwind_tables = unwind,
     });
+}
+
+fn addSectionObj(pb: *ws.PkgBuilder, name: []const u8, mod: *std.Build.Module, bundle_rt: ?bool) *std.Build.Step.Compile {
+    const obj = pb.b.addObject(.{ .name = name, .root_module = mod });
+    if (bundle_rt) |brt| obj.bundle_compiler_rt = brt;
+    obj.link_function_sections = true;
+    obj.link_data_sections = true;
+    return obj;
 }
 
 fn parseOfs(raw: []const u8, label: []const u8) u32 {
@@ -143,13 +130,8 @@ const hal_units = [_][]const u8{
 };
 
 fn buildRa8Hal(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const fw_if_mod = pb.dependency("if", dep_opts).module("fw_if");
-    const audio_abi_mod = pb.dependency("fw_audio", dep_opts).module("audio_abi_types");
-    const camera_abi_mod = pb.dependency("fw_camera", dep_opts).module("camera_abi_types");
-    const ra8_ext_mod = pb.addModule("ra8_ext", .{
-        .root_source_file = pb.path("src/ext/root.zig"),
-    });
+    const fw_if_mod = pb.depMod("if", "fw_if");
+    const ra8_ext_mod = pb.addModule("ra8_ext", .{ .root_source_file = pb.path("src/ext/root.zig") });
     const ra8_regs_mod = pb.addModule("ra8_regs", .{
         .root_source_file = pb.path("src/regs/root.zig"),
         .imports = &.{.{ .name = "ra8_ext", .module = ra8_ext_mod }},
@@ -163,86 +145,59 @@ fn buildRa8Hal(pb: *ws.PkgBuilder) void {
     });
     const opts = pb.b.addOptions();
     opts.addOption(bool, "periph_ns_alias", pb.opts.periph_ns_alias orelse false);
-    opts.addOption(bool, "off_target", pb.opts.off_target orelse !isFree(pb));
+    opts.addOption(bool, "off_target", pb.opts.off_target orelse !pb.isFreestanding());
     opts.addOption(bool, "insecure_stub_crypto", pb.opts.insecure_stub_crypto orelse false);
     opts.addOption(u32, "ofs1", parseOfs(pb.opts.ofs1 orelse "", "ofs1"));
     opts.addOption(u32, "ofs1_sec", parseOfs(pb.opts.ofs1_sec orelse "", "ofs1_sec"));
     opts.addOption(bool, "dlm_lockdown_opt_in", pb.opts.dlm_lockdown_opt_in orelse false);
-    const opts_mod = opts.createModule();
     const unwind = freeUnwind(pb);
     const imps = &[_]Import{
-        .{ .name = "ra8_hal_options", .module = opts_mod },
+        .{ .name = "ra8_hal_options", .module = opts.createModule() },
         .{ .name = "fw_if", .module = fw_if_mod },
-        .{ .name = "audio_abi_types", .module = audio_abi_mod },
-        .{ .name = "camera_abi_types", .module = camera_abi_mod },
+        .{ .name = "audio_abi_types", .module = pb.depMod("fw_audio", "audio_abi_types") },
+        .{ .name = "camera_abi_types", .module = pb.depMod("fw_camera", "camera_abi_types") },
     };
-    const lib_mod = addMod(pb, "src/hal_root.zig", imps, true, unwind);
-    const lib = addLib(pb, "ra8_hal", lib_mod, true, false);
+    const lib = pb.staticLib("ra8_hal", addMod(pb, "src/hal_root.zig", imps, true, unwind), .{ .sections = true, .bundle_rt = .never });
     for (hal_units) |unit| {
-        const umod = addMod(pb, pb.b.fmt("src/{s}.zig", .{unit}), imps, true, unwind);
-        const obj = pb.b.addObject(.{ .name = pb.b.fmt("ra8_hal_{s}", .{unit}), .root_module = umod });
-        obj.bundle_compiler_rt = false;
-        obj.link_function_sections = true;
-        obj.link_data_sections = true;
-        lib.root_module.addObject(obj);
+        lib.root_module.addObject(addSectionObj(pb, pb.b.fmt("ra8_hal_{s}", .{unit}), addMod(pb, pb.b.fmt("src/{s}.zig", .{unit}), imps, true, unwind), false));
     }
-    if (!isFree(pb)) {
-        pb.addPkgCmdStep("freestanding-check", "freestanding-check");
-    }
+    if (!pb.isFreestanding()) pb.addPkgCmdStep("freestanding-check", "freestanding-check");
 }
 
 fn buildBoardEkRa8d2(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-        .{ .name = "fw_if_api", .module = pb.dependency("if", dep_opts).module("fw_if_api") },
-        .{ .name = "if_ra8_cgc", .module = pb.dependency("if_ra8_cgc", dep_opts).module("if_ra8_cgc") },
-        .{ .name = "if_ra8_gpt", .module = pb.dependency("if_ra8_gpt", dep_opts).module("if_ra8_gpt") },
-    };
-    _ = pb.addModule("ra8_board_ek_ra8d2", .{
-        .root_source_file = pb.path("src/ra8_board_ek_ra8d2.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
+    _ = addTargetMod(pb, "ra8_board_ek_ra8d2", "src/ra8_board_ek_ra8d2.zig", &.{});
     const opts = pb.b.addOptions();
     opts.addOption(bool, "boot_cache_mpu", pb.opts.boot_cache_mpu orelse false);
-    const lib_mod = addMod(pb, "src/root.zig", imps, true, null);
+    const lib_mod = pb.mod("src/root.zig", &.{
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "fw_if_api", .module = pb.depMod("if", "fw_if_api") },
+        .{ .name = "if_ra8_cgc", .module = pb.depMod("if_ra8_cgc", "if_ra8_cgc") },
+        .{ .name = "if_ra8_gpt", .module = pb.depMod("if_ra8_gpt", "if_ra8_gpt") },
+    }, true);
     lib_mod.addOptions("build_config", opts);
-    _ = addLib(pb, "ra8_board_ek_ra8d2", lib_mod, true, !isFree(pb));
+    _ = pb.staticLib("ra8_board_ek_ra8d2", lib_mod, .{ .sections = true });
 }
 
 fn buildBoardRa8p1(pb: *ws.PkgBuilder) void {
-    const hal_mod = pb.dependency("ra8_hal", .{ .target = pb.target, .optimize = pb.optimize }).module("ra8_hal");
+    _ = addTargetMod(pb, "ra8_board_ra8p1", "src/zig_api.zig", &.{});
     const opts = pb.b.addOptions();
     opts.addOption([]const u8, "abi_prefix", pb.opts.abi_prefix orelse "ra8_");
-    _ = pb.addModule("ra8_board_ra8p1", .{
-        .root_source_file = pb.path("src/zig_api.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const lib_mod = addMod(pb, "src/root.zig", &.{.{ .name = "ra8_hal", .module = hal_mod }}, true, null);
+    const lib_mod = pb.mod("src/root.zig", &.{.{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") }}, true);
     lib_mod.addOptions("build_config", opts);
-    _ = addLib(pb, "ra8_board_ra8p1", lib_mod, false, !isFree(pb));
+    _ = pb.staticLib("ra8_board_ra8p1", lib_mod, .{});
 }
 
 fn buildRa8Io(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const fw_if_mod = pb.dependency("if", dep_opts).module("fw_if");
-    const fs_mod = pb.dependency("fw_fs", dep_opts).module("fw_fs");
-    const compress_mod = pb.dependency("fw_compress", dep_opts).module("fw_compress");
     const ra8_io_mod = pb.addModule("ra8_io", .{ .root_source_file = pb.path("src/ra8_io.zig") });
     const unwind = freeUnwind(pb);
-    const units = pb.opts.units orelse "all";
-    const root_src: []const u8 = if (std.mem.eql(u8, units, "stream")) "src/root_stream.zig" else "src/root.zig";
-    const root = addMod(pb, root_src, &.{.{ .name = "fw_if", .module = fw_if_mod }}, true, unwind);
-    _ = addLib(pb, "ra8_io", root, true, false);
-    const vfs_mod = addMod(pb, "src/ra8_vfs_compress.zig", &.{
-        .{ .name = "fw_fs", .module = fs_mod },
+    const root_src: []const u8 = if (std.mem.eql(u8, pb.opts.units orelse "all", "stream")) "src/root_stream.zig" else "src/root.zig";
+    _ = pb.staticLib("ra8_io", addMod(pb, root_src, &.{.{ .name = "fw_if", .module = pb.depMod("if", "fw_if") }}, true, unwind), .{ .sections = true, .bundle_rt = .never });
+    _ = pb.staticLib("vfs_compress", addMod(pb, "src/ra8_vfs_compress.zig", &.{
+        .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
         .{ .name = "ra8_io", .module = ra8_io_mod },
-        .{ .name = "fw_compress", .module = compress_mod },
-    }, true, unwind);
-    _ = addLib(pb, "vfs_compress", vfs_mod, true, false);
+        .{ .name = "fw_compress", .module = pb.depMod("fw_compress", "fw_compress") },
+    }, true, unwind), .{ .sections = true, .bundle_rt = .never });
 }
 
 const dfu_units = [_]struct { name: []const u8, imports: []const []const u8 }{
@@ -265,27 +220,21 @@ const dfu_units = [_]struct { name: []const u8, imports: []const []const u8 }{
 };
 
 fn buildRa8Dfu(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const core_mod = pb.dependency("fw_core", dep_opts).module("fw_core");
-    const hal_mod = pb.dependency("ra8_hal", dep_opts).module("ra8_hal");
-    const upd = pb.dependency("fw_update", dep_opts);
+    const hal_mod = pb.depMod("ra8_hal", "ra8_hal");
+    const upd = pb.dependency("fw_update", .{ .target = pb.target, .optimize = pb.optimize });
     var mods = std.StringHashMap(*std.Build.Module).init(pb.b.allocator);
     inline for (dfu_units) |u| {
-        const m = addMod(pb, pb.b.fmt("src/internal/{s}.zig", .{u.name}), &.{}, null, null);
+        const m = pb.mod(pb.b.fmt("src/internal/{s}.zig", .{u.name}), &.{}, null);
         for (u.imports) |imp| m.addImport(imp, mods.get(imp).?);
-        if (std.mem.eql(u8, u.name, "hal")) {
-            m.addImport("fw_core", core_mod);
+        if (comptime std.mem.eql(u8, u.name, "hal")) {
+            m.addImport("fw_core", pb.depMod("fw_core", "fw_core"));
             m.addImport("ra8_hal", hal_mod);
         }
         mods.put(u.name, m) catch @panic("OOM");
     }
-    const facade = pb.addModule("ra8_dfu", .{
-        .root_source_file = pb.path("src/ra8_dfu.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
+    const facade = addTargetMod(pb, "ra8_dfu", "src/ra8_dfu.zig", &.{});
     inline for (.{ "crc32", "image", "slot" }) |n| facade.addImport(n, mods.get(n).?);
-    const dfu_pipe = addMod(pb, "src/internal/dfu_pipeline.zig", &.{
+    const dfu_pipe = pb.mod("src/internal/dfu_pipeline.zig", &.{
         .{ .name = "err", .module = mods.get("err").? },
         .{ .name = "image", .module = mods.get("image").? },
         .{ .name = "program", .module = mods.get("program").? },
@@ -294,83 +243,62 @@ fn buildRa8Dfu(pb: *ws.PkgBuilder) void {
         .{ .name = "pipeline", .module = upd.module("pipeline") },
         .{ .name = "upd_session", .module = upd.module("session") },
         .{ .name = "bundle", .module = upd.module("bundle") },
-    }, null, null);
-    const abi = addMod(pb, "src/dfu_host.zig", &.{}, null, null);
+    }, null);
+    const abi = pb.mod("src/dfu_host.zig", &.{}, null);
     inline for (.{ "err", "hal", "proto", "session" }) |n| abi.addImport(n, mods.get(n).?);
-    const boot_abi = addMod(pb, "src/dfu_boot.zig", &.{}, null, null);
+    const boot_abi = pb.mod("src/dfu_boot.zig", &.{}, null);
     inline for (.{ "crc32", "image", "slot" }) |n| boot_abi.addImport(n, mods.get(n).?);
-    const launch_abi = addMod(pb, "src/launch.zig", &.{
+    const launch_abi = pb.mod("src/launch.zig", &.{
         .{ .name = "image", .module = mods.get("image").? },
         .{ .name = "launch", .module = mods.get("launch").? },
         .{ .name = "ra8_hal", .module = hal_mod },
-    }, null, null);
-    const mram_port = addMod(pb, "src/mram_port.zig", &.{
+    }, null);
+    const mram_port = pb.mod("src/mram_port.zig", &.{
         .{ .name = "err", .module = mods.get("err").? },
         .{ .name = "program", .module = mods.get("program").? },
         .{ .name = "ra8_hal", .module = hal_mod },
-    }, null, null);
-    const prog_abi = addMod(pb, "src/program.zig", &.{
+    }, null);
+    const prog_abi = pb.mod("src/program.zig", &.{
         .{ .name = "mram_port", .module = mram_port },
         .{ .name = "dfu_pipeline", .module = dfu_pipe },
         .{ .name = "upd_session", .module = upd.module("session") },
-    }, null, null);
+    }, null);
     inline for (.{ "crc32", "err", "image", "program", "slot" }) |n| prog_abi.addImport(n, mods.get(n).?);
-    const bs_abi = addMod(pb, "src/boot_state.zig", &.{
+    const bs_abi = pb.mod("src/boot_state.zig", &.{
         .{ .name = "boot_state", .module = mods.get("boot_state").? },
         .{ .name = "err", .module = mods.get("err").? },
         .{ .name = "slot", .module = mods.get("slot").? },
         .{ .name = "mram_port", .module = mram_port },
         .{ .name = "dfu_pipeline", .module = dfu_pipe },
-    }, null, null);
-    const root_mod = addMod(pb, "src/root.zig", &.{
-        .{ .name = "dfu_host", .module = abi },
+    }, null);
+    const boot_imports = [_]Import{
         .{ .name = "dfu_boot", .module = boot_abi },
         .{ .name = "launch", .module = launch_abi },
         .{ .name = "program", .module = prog_abi },
         .{ .name = "boot_state", .module = bs_abi },
-    }, null, null);
-    _ = addLib(pb, "ra8_dfu", root_mod, true, !isFree(pb));
-    const boot_root = addMod(pb, "src/boot_root.zig", &.{
-        .{ .name = "dfu_boot", .module = boot_abi },
-        .{ .name = "launch", .module = launch_abi },
-        .{ .name = "program", .module = prog_abi },
-        .{ .name = "boot_state", .module = bs_abi },
-    }, null, null);
-    _ = addLib(pb, "ra8_dfu_boot", boot_root, true, !isFree(pb));
+    };
+    const root_mod = pb.mod("src/root.zig", &boot_imports, null);
+    root_mod.addImport("dfu_host", abi);
+    _ = pb.staticLib("ra8_dfu", root_mod, .{ .sections = true, .pic = false });
+    _ = pb.staticLib("ra8_dfu_boot", pb.mod("src/boot_root.zig", &boot_imports, null), .{ .sections = true, .pic = false });
 }
 
 fn buildRa8DfuDevice(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const dfu_mod = pb.dependency("ra8_dfu", dep_opts).module("ra8_dfu");
-    const hal_mod = pb.dependency("ra8_hal", dep_opts).module("ra8_hal");
-    const device = addMod(pb, "src/internal/device.zig", &.{}, null, null);
-    const usbx = addMod(pb, "src/internal/usbx.zig", &.{}, null, null);
-    const abi = addMod(pb, "src/device.zig", &.{
-        .{ .name = "device", .module = device },
-        .{ .name = "usbx", .module = usbx },
-        .{ .name = "ra8_dfu", .module = dfu_mod },
-        .{ .name = "ra8_hal", .module = hal_mod },
-    }, null, null);
-    const root_mod = pb.addModule("ra8_dfu_device", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "device_api", .module = abi }},
-    });
-    _ = addLib(pb, "ra8_dfu_device", root_mod, true, !isFree(pb));
+    const abi = pb.mod("src/device.zig", &.{
+        .{ .name = "device", .module = pb.mod("src/internal/device.zig", &.{}, null) },
+        .{ .name = "usbx", .module = pb.mod("src/internal/usbx.zig", &.{}, null) },
+        .{ .name = "ra8_dfu", .module = pb.depMod("ra8_dfu", "ra8_dfu") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+    }, null);
+    _ = pb.staticLib("ra8_dfu_device", addTargetMod(pb, "ra8_dfu_device", "src/root.zig", &.{.{ .name = "device_api", .module = abi }}), .{ .sections = true, .pic = false });
 }
 
 fn buildRa8Rot(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const core_mod = pb.dependency("fw_core", dep_opts).module("fw_core");
-    const hal_mod = pb.dependency("ra8_hal", dep_opts).module("ra8_hal");
-    const psa_mod = pb.dependency("fw_crypto", dep_opts).module("fw_crypto");
-    const facade = pb.addModule("ra8_rot", .{
-        .root_source_file = pb.path("src/ra8_rot.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const root_mod = addMod(pb, "src/root.zig", &.{}, null, null);
+    const core_mod = pb.depMod("fw_core", "fw_core");
+    const hal_mod = pb.depMod("ra8_hal", "ra8_hal");
+    const psa_mod = pb.depMod("fw_crypto", "fw_crypto");
+    const facade = addTargetMod(pb, "ra8_rot", "src/ra8_rot.zig", &.{});
+    const root_mod = pb.mod("src/root.zig", &.{}, null);
     const units = [_]struct { name: []const u8, abi: []const u8 }{
         .{ .name = "rot", .abi = "src/rot.zig" },
         .{ .name = "antirollback", .abi = "src/antirollback.zig" },
@@ -381,16 +309,16 @@ fn buildRa8Rot(pb: *ws.PkgBuilder) void {
     var rot_api: ?*std.Build.Module = null;
     var enc_key_api: ?*std.Build.Module = null;
     inline for (units) |u| {
-        const logic = addMod(pb, pb.b.fmt("src/internal/{s}.zig", .{u.name}), &.{}, null, null);
+        const logic = pb.mod(pb.b.fmt("src/internal/{s}.zig", .{u.name}), &.{}, null);
         if (comptime std.mem.eql(u8, u.name, "enc_key")) enc_key = logic;
         if (comptime std.mem.eql(u8, u.name, "dfu_decrypt")) logic.addImport("enc_key", enc_key.?);
-        const abi = addMod(pb, u.abi, &.{
+        const abi = pb.mod(u.abi, &.{
             .{ .name = u.name, .module = logic },
             .{ .name = "fw_core", .module = core_mod },
             .{ .name = "ra8_hal", .module = hal_mod },
             .{ .name = "fw_crypto", .module = psa_mod },
             .{ .name = "ra8_rot", .module = facade },
-        }, null, null);
+        }, null);
         if (comptime std.mem.eql(u8, u.name, "rot")) rot_api = abi;
         if (comptime std.mem.eql(u8, u.name, "enc_key")) enc_key_api = abi;
         if (comptime std.mem.eql(u8, u.name, "dfu_decrypt")) {
@@ -401,35 +329,20 @@ fn buildRa8Rot(pb: *ws.PkgBuilder) void {
         root_mod.addImport(pb.b.fmt("{s}_api", .{u.name}), abi);
         root_mod.addImport(u.name, logic);
     }
-    _ = addLib(pb, "ra8_rot", root_mod, true, !isFree(pb));
+    _ = pb.staticLib("ra8_rot", root_mod, .{ .sections = true, .pic = false });
 }
 
 fn buildRa8RotLaunch(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const dfu_mod = pb.dependency("ra8_dfu", dep_opts).module("ra8_dfu");
-    const rot_mod = pb.dependency("ra8_rot", dep_opts).module("ra8_rot");
-    const logic = addMod(pb, "src/internal/launch_gate.zig", &.{}, null, null);
-    const abi = addMod(pb, "src/launch_gate.zig", &.{
-        .{ .name = "launch_gate", .module = logic },
-        .{ .name = "ra8_dfu", .module = dfu_mod },
-        .{ .name = "ra8_rot", .module = rot_mod },
-    }, null, null);
-    const root_mod = pb.addModule("ra8_rot_launch", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "launch_gate_api", .module = abi }},
-    });
-    _ = addLib(pb, "ra8_rot_launch", root_mod, false, !isFree(pb));
+    const abi = pb.mod("src/launch_gate.zig", &.{
+        .{ .name = "launch_gate", .module = pb.mod("src/internal/launch_gate.zig", &.{}, null) },
+        .{ .name = "ra8_dfu", .module = pb.depMod("ra8_dfu", "ra8_dfu") },
+        .{ .name = "ra8_rot", .module = pb.depMod("ra8_rot", "ra8_rot") },
+    }, null);
+    _ = pb.staticLib("ra8_rot_launch", addTargetMod(pb, "ra8_rot_launch", "src/root.zig", &.{.{ .name = "launch_gate_api", .module = abi }}), .{ .pic = false });
 }
 
 fn buildTzSecureBoot(pb: *ws.PkgBuilder) void {
-    _ = pb.addModule("ra8_tz_secure_boot", .{
-        .root_source_file = pb.path("src/ra8_tz_secure_boot.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const hal_mod = pb.dependency("ra8_hal", .{ .target = pb.target, .optimize = pb.optimize }).module("ra8_hal");
+    _ = addTargetMod(pb, "ra8_tz_secure_boot", "src/ra8_tz_secure_boot.zig", &.{});
     const regs = pb.addModule("tz_regs", .{ .root_source_file = pb.path("src/internal/regs.zig") });
     _ = pb.addModule("ns_rot_header", .{
         .root_source_file = pb.path("ns/ra8_ns_rot_header.zig"),
@@ -438,27 +351,9 @@ fn buildTzSecureBoot(pb: *ws.PkgBuilder) void {
     const opts = pb.b.addOptions();
     opts.addOption(bool, "root_of_trust", pb.opts.enable_root_of_trust orelse false);
     opts.addOption(bool, "host_capture", pb.opts.host_capture orelse false);
-    const lib_mod = addMod(pb, "src/tz_secure_boot.zig", &.{.{ .name = "ra8_hal", .module = hal_mod }}, true, null);
+    const lib_mod = pb.mod("src/tz_secure_boot.zig", &.{.{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") }}, true);
     lib_mod.addOptions("build_options", opts);
-    _ = addLib(pb, "ra8_tz_secure_boot", lib_mod, false, !isFree(pb));
-}
-
-fn buildRa8Mpu(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-    };
-    const opts = pb.b.addOptions();
-    opts.addOption(bool, "off_target", pb.opts.off_target orelse !isFree(pb));
-    _ = pb.addModule("ra8_mpu", .{
-        .root_source_file = pb.path("src/ra8_mpu.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const lib_mod = addMod(pb, "src/mpu.zig", imps, true, null);
-    lib_mod.addOptions("build_config", opts);
-    _ = addLib(pb, "ra8_mpu", lib_mod, false, !isFree(pb));
+    _ = pb.staticLib("ra8_tz_secure_boot", lib_mod, .{});
 }
 
 const nsc_all_modules = [_][]const u8{
@@ -468,15 +363,6 @@ const nsc_all_modules = [_][]const u8{
 };
 
 fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-        .{ .name = "ra8_board_ek_ra8d2", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
-        .{ .name = "ra8_net_pal", .module = pb.dependency("ra8_net_pal", dep_opts).module("ra8_net_pal") },
-        .{ .name = "fw_secure_app", .module = pb.dependency("fw_secure_app", dep_opts).module("fw_secure_app") },
-        .{ .name = "fw_wdt_supervisor", .module = pb.dependency("fw_wdt_supervisor", dep_opts).module("fw_wdt_supervisor") },
-    };
     const opts = pb.b.addOptions();
     opts.addOption(bool, "trust_zone", pb.opts.trust_zone orelse false);
     opts.addOption(bool, "app_uart_log", pb.opts.app_uart_log orelse false);
@@ -484,167 +370,80 @@ fn buildRa8Nsc(pb: *ws.PkgBuilder) void {
     opts.addOption(bool, "full_nsc_surface", pb.opts.full_nsc_surface orelse true);
     opts.addOption([]const []const u8, "modules", &nsc_all_modules);
     const nsc_mod = pb.addModule("ra8_nsc", .{
-        .imports = imps,
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
-        .pic = if (isFree(pb)) null else true,
+        .pic = if (pb.isFreestanding()) null else true,
         .unwind_tables = freeUnwind(pb),
+        .imports = &.{
+            .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+            .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
+            .{ .name = "ra8_net_pal", .module = pb.depMod("ra8_net_pal", "ra8_net_pal") },
+            .{ .name = "fw_secure_app", .module = pb.depMod("fw_secure_app", "fw_secure_app") },
+            .{ .name = "fw_wdt_supervisor", .module = pb.depMod("fw_wdt_supervisor", "fw_wdt_supervisor") },
+        },
     });
     nsc_mod.addOptions("nsc_options", opts);
-    _ = addLib(pb, "ra8_nsc", nsc_mod, false, !isFree(pb));
+    _ = pb.staticLib("ra8_nsc", nsc_mod, .{ .pic = false });
+
     const pubkey_prod = pb.opts.production_build orelse false;
-    const pubkey_allow_test = pb.opts.allow_test_signing_key orelse !pubkey_prod;
     const key_opts = pb.b.addOptions();
     key_opts.addOption(bool, "production_build", pubkey_prod);
-    key_opts.addOption(bool, "allow_test_key", pubkey_allow_test);
+    key_opts.addOption(bool, "allow_test_key", pb.opts.allow_test_signing_key orelse !pubkey_prod);
     key_opts.addOption(?[]const u8, "configured_pubkey_hex", pb.opts.appimg_pubkey_hex);
-    const pubkey_export = pb.addModule("ra8_nsc_appimg_pubkey", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_pubkey.zig") });
-    pubkey_export.addOptions("appimg_key_options", key_opts);
+    pb.addModule("ra8_nsc_appimg_pubkey", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_pubkey.zig") }).addOptions("appimg_key_options", key_opts);
     _ = pb.addModule("ra8_nsc_appimg_verify_facade", .{ .root_source_file = pb.path("src/ra8_nsc_appimg_verify_facade.zig") });
-    _ = addLib(pb, "ra8_nsc_appimg", addMod(pb, "src/ra8_nsc_appimg_verify.zig", &.{}, true, null), false, !isFree(pb));
-    const pubkey_lib_mod = addMod(pb, "src/ra8_nsc_appimg_pubkey.zig", &.{}, true, null);
+    _ = pb.staticLib("ra8_nsc_appimg", pb.mod("src/ra8_nsc_appimg_verify.zig", &.{}, true), .{});
+    const pubkey_lib_mod = pb.mod("src/ra8_nsc_appimg_pubkey.zig", &.{}, true);
     pubkey_lib_mod.addOptions("appimg_key_options", key_opts);
-    _ = addLib(pb, "ra8_nsc_appimg_pubkey", pubkey_lib_mod, false, !isFree(pb));
-}
-
-fn buildRa8UsbPal(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    _ = pb.addModule("ra8_usb_pal", .{
-        .root_source_file = pb.path("src/ra8_usb_pal.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-    };
-    _ = addLib(pb, "ra8_usb_pal", addMod(pb, "src/usb_pal.zig", imps, true, null), false, !isFree(pb));
+    _ = pb.staticLib("ra8_nsc_appimg_pubkey", pubkey_lib_mod, .{});
 }
 
 fn buildRa8UsbCore(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
-    const usb_types = pb.addModule("usb_types", .{
-        .root_source_file = pb.path("src/usb_types.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const usb_mod = pb.addModule("ra8_usb_core", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .pic = if (!free) true else null,
-    });
-    _ = addLib(pb, "ra8_usb_core", usb_mod, true, !free);
-    const compat = addMod(pb, "src/usb_runtime.zig", &.{
+    const pic = !pb.isFreestanding();
+    const usb_types = addTargetMod(pb, "usb_types", "src/usb_types.zig", &.{});
+    const usb_mod = addTargetMod(pb, "ra8_usb_core", "src/root.zig", &.{});
+    if (pic) usb_mod.pic = true;
+    _ = pb.staticLib("ra8_usb_core", usb_mod, .{ .sections = true, .pic = false });
+    _ = pb.staticLib("ra8_usb_core_runtime", addMod(pb, "src/usb_runtime.zig", &.{
         .{ .name = "ra8_usb_core", .module = usb_mod },
         .{ .name = "usb_types", .module = usb_types },
-    }, if (!free) true else null, freeUnwind(pb));
-    _ = addLib(pb, "ra8_usb_core_runtime", compat, true, !free);
-}
-
-fn buildRa8NetPal(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    _ = pb.addModule("ra8_net_pal", .{
-        .root_source_file = pb.path("src/ra8_net_pal.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-    };
-    _ = addLib(pb, "ra8_net_pal", addMod(pb, "src/net_pal.zig", imps, true, null), false, !isFree(pb));
+    }, if (pic) true else null, freeUnwind(pb)), .{ .sections = true, .pic = false });
 }
 
 fn buildRa8Tcpip(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
-    const nt = pb.addModule("net_types", .{
-        .root_source_file = pb.path("src/net_types.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    _ = pb.addModule("nx_ether_common", .{
-        .root_source_file = pb.path("src/nx_ether_common.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "net_types", .module = nt }},
-    });
-    const mod = pb.addModule("ra8_tcpip", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .pic = if (!free) true else null,
-    });
-    _ = addLib(pb, "ra8_tcpip", mod, true, !free);
-    const compat = addMod(pb, "src/net_runtime.zig", &.{
+    const pic = !pb.isFreestanding();
+    const nt = addTargetMod(pb, "net_types", "src/net_types.zig", &.{});
+    _ = addTargetMod(pb, "nx_ether_common", "src/nx_ether_common.zig", &.{.{ .name = "net_types", .module = nt }});
+    const mod = addTargetMod(pb, "ra8_tcpip", "src/root.zig", &.{});
+    if (pic) mod.pic = true;
+    _ = pb.staticLib("ra8_tcpip", mod, .{ .sections = true, .pic = false });
+    _ = pb.staticLib("ra8_tcpip_runtime", addMod(pb, "src/net_runtime.zig", &.{
         .{ .name = "ra8_tcpip", .module = mod },
         .{ .name = "net_types", .module = nt },
-    }, if (!free) true else null, freeUnwind(pb));
-    _ = addLib(pb, "ra8_tcpip_runtime", compat, true, !free);
+    }, if (pic) true else null, freeUnwind(pb)), .{ .sections = true, .pic = false });
 }
 
 fn buildRa8BleHost(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
-    const pic: ?bool = if (!free) true else null;
+    const pic: ?bool = if (pb.isFreestanding()) null else true;
     const unwind = freeUnwind(pb);
-    const ble_mod = pb.addModule("ra8_ble_host", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    _ = addLib(pb, "ra8_ble_host", addMod(pb, "src/root.zig", &.{}, pic, null), true, !free);
-    const compat = addMod(pb, "src/runtime.zig", &.{.{ .name = "ra8_ble_host", .module = ble_mod }}, pic, unwind);
-    _ = addLib(pb, "ra8_ble_host_runtime", compat, true, !free);
-    const c6link = addMod(pb, "src/ble_hci_c6link.zig", &.{}, pic, unwind);
-    _ = addLib(pb, "ra8_nimble_c6link", c6link, true, !free);
-    if (!free) {
-        _ = addLib(pb, "ra8_nimble_host_port", addMod(pb, "src/ble_hci_ra8_ble.zig", &.{}, true, null), false, true);
+    const ble_mod = addTargetMod(pb, "ra8_ble_host", "src/root.zig", &.{});
+    _ = pb.staticLib("ra8_ble_host", addMod(pb, "src/root.zig", &.{}, pic, null), .{ .sections = true, .pic = false });
+    _ = pb.staticLib("ra8_ble_host_runtime", addMod(pb, "src/runtime.zig", &.{.{ .name = "ra8_ble_host", .module = ble_mod }}, pic, unwind), .{ .sections = true, .pic = false });
+    _ = pb.staticLib("ra8_nimble_c6link", addMod(pb, "src/ble_hci_c6link.zig", &.{}, pic, unwind), .{ .sections = true, .pic = false });
+    if (!pb.isFreestanding()) {
+        _ = pb.staticLib("ra8_nimble_host_port", pb.mod("src/ble_hci_ra8_ble.zig", &.{}, true), .{});
     }
 }
 
-fn buildRa8SdmmcSpi(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-    };
-    _ = pb.addModule("ra8_sdmmc_spi", .{
-        .root_source_file = pb.path("src/ra8_sdmmc_spi.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    _ = addLib(pb, "ra8_sdmmc_spi", addMod(pb, "src/sdmmc_spi.zig", imps, true, null), false, !isFree(pb));
-}
-
-fn buildRa8Sdfont(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-        .{ .name = "ra8_sdmmc_spi", .module = pb.dependency("ra8_sdmmc_spi", dep_opts).module("ra8_sdmmc_spi") },
-        .{ .name = "fw_fs", .module = pb.dependency("fw_fs", dep_opts).module("fw_fs") },
-    };
-    _ = pb.addModule("ra8_sdfont", .{ .root_source_file = pb.path("src/internal/root.zig") });
-    _ = addLib(pb, "ra8_sdfont", addMod(pb, "src/ra8_sdfont.zig", imps, true, null), false, !isFree(pb));
-}
-
 fn buildRa8WearLevel(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const fw_core_mod = pb.dependency("fw_core", dep_opts).module("fw_core");
-    const fw_fs_mod = pb.dependency("fw_fs", dep_opts).module("fw_fs");
-    const core_mod = pb.addModule("ra8_wear_level", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const lx_mod = addMod(pb, "src/nor_flash_api.zig", &.{.{ .name = "ra8_wear_level", .module = core_mod }}, true, null);
-    _ = addLib(pb, "ra8_wear_level_nor", lx_mod, true, !free);
-    const fs_imps = &[_]Import{
-        .{ .name = "fw_core", .module = fw_core_mod },
-        .{ .name = "fw_fs", .module = fw_fs_mod },
-    };
-    _ = addLib(pb, "ra8_lx_fs_backend", addMod(pb, "src/lx_fs_backend.zig", fs_imps, true, null), true, !free);
+    const core_mod = addTargetMod(pb, "ra8_wear_level", "src/root.zig", &.{});
+    _ = pb.staticLib("ra8_wear_level_nor", pb.mod("src/nor_flash_api.zig", &.{.{ .name = "ra8_wear_level", .module = core_mod }}, true), .{ .sections = true });
+    _ = pb.staticLib("ra8_lx_fs_backend", pb.mod("src/lx_fs_backend.zig", &.{
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "fw_fs", .module = pb.depMod("fw_fs", "fw_fs") },
+    }, true), .{ .sections = true });
 }
 
 const c6_units = [_]struct { name: []const u8, source: []const u8, needs_tx: bool = false, host: bool = true }{
@@ -663,33 +462,24 @@ const c6_units = [_]struct { name: []const u8, source: []const u8, needs_tx: boo
     .{ .name = "c6link", .source = "src/ra8_esp_hosted_c6link.zig", .host = false },
 };
 
-fn buildC6PortArchive(pb: *ws.PkgBuilder, name: []const u8, include_target_only: bool) *std.Build.Step.Compile {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
+fn buildC6PortArchive(pb: *ws.PkgBuilder, name: []const u8, include_target_only: bool) void {
     const unwind = freeUnwind(pb);
     const abi = addMod(pb, "src/esp_hosted_types.zig", &.{
-        .{ .name = "err", .module = pb.dependency("fw_core", dep_opts).module("err") },
-        .{ .name = "ra8_regs", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_regs") },
+        .{ .name = "err", .module = pb.depMod("fw_core", "err") },
+        .{ .name = "ra8_regs", .module = pb.depMod("ra8_hal", "ra8_regs") },
     }, true, unwind);
     const tx = addMod(pb, "src/esp_hosted_tx.zig", &.{}, true, unwind);
-    const lib = addLib(pb, name, addMod(pb, "src/esp_hosted_root.zig", &.{}, true, unwind), true, false);
+    const lib = pb.staticLib(name, addMod(pb, "src/esp_hosted_root.zig", &.{}, true, unwind), .{ .sections = true, .bundle_rt = .never });
     for (c6_units) |spec| {
         if (!include_target_only and !spec.host) continue;
         const m = addMod(pb, spec.source, &.{.{ .name = "esp_hosted_types", .module = abi }}, true, unwind);
         if (spec.needs_tx) m.addImport("esp_hosted_tx", tx);
-        const obj = pb.b.addObject(.{ .name = pb.b.fmt("{s}_{s}", .{ name, spec.name }), .root_module = m });
-        obj.bundle_compiler_rt = false;
-        obj.link_function_sections = true;
-        obj.link_data_sections = true;
-        lib.root_module.addObject(obj);
+        lib.root_module.addObject(addSectionObj(pb, pb.b.fmt("{s}_{s}", .{ name, spec.name }), m, false));
     }
-    return lib;
 }
 
 fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
     const unwind = freeUnwind(pb);
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const c6proto_mod = pb.dependency("fw_c6link", dep_opts).module("c6proto");
     const rpc_types = pb.addModule("rpc_types", .{
         .root_source_file = pb.path("src/rpc_types.zig"),
         .target = pb.target,
@@ -704,117 +494,78 @@ fn buildRa8C6proto(pb: *ws.PkgBuilder) void {
         .pic = true,
         .unwind_tables = unwind,
         .imports = &.{
-            .{ .name = "c6proto", .module = c6proto_mod },
+            .{ .name = "c6proto", .module = pb.depMod("fw_c6link", "c6proto") },
             .{ .name = "rpc_types", .module = rpc_types },
         },
     });
-    _ = addLib(pb, "ra8_c6proto", mod, true, false);
-    if (free) {
-        _ = buildC6PortArchive(pb, "ra8_esp_hosted_port", true);
-    } else {
-        _ = buildC6PortArchive(pb, "ra8_esp_hosted_host", false);
-    }
+    _ = pb.staticLib("ra8_c6proto", mod, .{ .sections = true, .bundle_rt = .never });
+    buildC6PortArchive(pb, if (pb.isFreestanding()) "ra8_esp_hosted_port" else "ra8_esp_hosted_host", pb.isFreestanding());
 }
 
 fn buildRa8Devcfg(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-    };
     const opts = pb.b.addOptions();
-    const off_target = pb.opts.off_target orelse !isFree(pb);
+    const off_target = pb.opts.off_target orelse !pb.isFreestanding();
     opts.addOption(bool, "off_target", off_target);
     opts.addOption(bool, "enable_test_hooks", pb.opts.enable_test_hooks orelse off_target);
-    _ = pb.addModule("ra8_devcfg", .{
-        .root_source_file = pb.path("src/ra8_devcfg.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-    });
-    const lib_mod = addMod(pb, "src/devcfg.zig", imps, true, null);
+    _ = addTargetMod(pb, "ra8_devcfg", "src/ra8_devcfg.zig", &.{});
+    const lib_mod = pb.mod("src/devcfg.zig", &.{
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+    }, true);
     lib_mod.addOptions("build_config", opts);
-    _ = addLib(pb, "ra8_devcfg", lib_mod, false, !isFree(pb));
+    _ = pb.staticLib("ra8_devcfg", lib_mod, .{});
 }
 
 fn buildRa8DisplayPal(pb: *ws.PkgBuilder) void {
-    const free = isFree(pb);
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
+    const free = pb.isFreestanding();
     const imps = &[_]Import{
-        .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-        .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-        .{ .name = "ra8_board_ek_ra8d2", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
+        .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+        .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+        .{ .name = "ra8_board_ek_ra8d2", .module = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2") },
     };
     const opts = pb.b.addOptions();
     opts.addOption(bool, "off_target", pb.opts.off_target orelse !free);
     opts.addOption(bool, "boot_enable_cache_mpu", pb.opts.boot_enable_cache_mpu orelse free);
     _ = pb.addModule("ra8_display_pal", .{ .root_source_file = pb.path("src/facade.zig") });
-    const lib_mod = addMod(pb, "src/ra8_display_pal.zig", imps, true, null);
+    const lib_mod = pb.mod("src/ra8_display_pal.zig", imps, true);
     lib_mod.addOptions("build_config", opts);
-    const lib = addLib(pb, "ra8_display_pal", lib_mod, true, !free);
-    const bl_obj = pb.b.addObject(.{
-        .name = "ra8_display_pal_backlight",
-        .root_module = addMod(pb, "src/ra8_display_pal_backlight.zig", imps, true, null),
-    });
-    bl_obj.link_function_sections = true;
-    bl_obj.link_data_sections = true;
-    lib.root_module.addObject(bl_obj);
+    const lib = pb.staticLib("ra8_display_pal", lib_mod, .{ .sections = true });
+    lib.root_module.addObject(addSectionObj(pb, "ra8_display_pal_backlight", pb.mod("src/ra8_display_pal_backlight.zig", imps, true), null));
 }
 
 fn buildC6CamServer(pb: *ws.PkgBuilder) void {
-    const dep_opts: ws.Options = .{ .target = pb.target, .optimize = pb.optimize };
-    const np_mod = pb.dependency("ra8_net_provision", dep_opts).module("network_provision");
-    const console = pb.addModule("c6_cam_console", .{ .root_source_file = pb.path("src/console.zig"), .target = pb.target, .optimize = pb.optimize });
-    const wav = pb.addModule("c6_cam_wav", .{ .root_source_file = pb.path("src/wav.zig"), .target = pb.target, .optimize = pb.optimize });
-    const http = pb.addModule("c6_cam_http", .{
-        .root_source_file = pb.path("src/http.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .imports = &.{.{ .name = "console", .module = console }},
-    });
-    if (isFree(pb)) {
-        const lib_mod = pb.addModule("c6_camera_server", .{
-            .root_source_file = pb.path("src/root.zig"),
-            .target = pb.target,
-            .optimize = pb.optimize,
-            .pic = true,
-            .unwind_tables = .none,
-            .imports = &.{
-                .{ .name = "network_provision", .module = np_mod },
-                .{ .name = "console", .module = console },
-                .{ .name = "wav", .module = wav },
-                .{ .name = "http", .module = http },
-                .{ .name = "fw_core", .module = pb.dependency("fw_core", dep_opts).module("fw_core") },
-                .{ .name = "ra8_hal", .module = pb.dependency("ra8_hal", dep_opts).module("ra8_hal") },
-                .{ .name = "ra8_board", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
-                .{ .name = "ra8_board_ek_ra8d2", .module = pb.dependency("ra8_board_ek_ra8d2", dep_opts).module("ra8_board_ek_ra8d2") },
-            },
-        });
-        _ = addLib(pb, "ra8_c6_camera_server", lib_mod, false, false);
-    }
-}
-
-fn buildNetProvision(pb: *ws.PkgBuilder) void {
-    const mod = pb.addModule("network_provision", .{
+    const console = addTargetMod(pb, "c6_cam_console", "src/console.zig", &.{});
+    const wav = addTargetMod(pb, "c6_cam_wav", "src/wav.zig", &.{});
+    const http = addTargetMod(pb, "c6_cam_http", "src/http.zig", &.{.{ .name = "console", .module = console }});
+    if (!pb.isFreestanding()) return;
+    const board = pb.depMod("ra8_board_ek_ra8d2", "ra8_board_ek_ra8d2");
+    const lib_mod = pb.addModule("c6_camera_server", .{
         .root_source_file = pb.path("src/root.zig"),
         .target = pb.target,
         .optimize = pb.optimize,
         .pic = true,
-        .unwind_tables = freeUnwind(pb),
+        .unwind_tables = .none,
+        .imports = &.{
+            .{ .name = "network_provision", .module = pb.depMod("ra8_net_provision", "network_provision") },
+            .{ .name = "console", .module = console },
+            .{ .name = "wav", .module = wav },
+            .{ .name = "http", .module = http },
+            .{ .name = "fw_core", .module = pb.depMod("fw_core", "fw_core") },
+            .{ .name = "ra8_hal", .module = pb.depMod("ra8_hal", "ra8_hal") },
+            .{ .name = "ra8_board", .module = board },
+            .{ .name = "ra8_board_ek_ra8d2", .module = board },
+        },
     });
-    _ = addLib(pb, "ra8_net_provision", mod, false, !isFree(pb));
-}
-
-fn buildExampleHelpers(pb: *ws.PkgBuilder) void {
-    _ = pb.addModule("example_helpers", .{
-        .root_source_file = pb.path("src/root.zig"),
-        .target = pb.target,
-        .optimize = pb.optimize,
-        .unwind_tables = freeUnwind(pb),
-    });
+    _ = pb.staticLib("ra8_c6_camera_server", lib_mod, .{ .bundle_rt = .never });
 }
 
 fn buildBoxPairZig(pb: *ws.PkgBuilder) void {
-    const arm_target = cm85Target(pb.b);
+    const arm_target = pb.b.resolveTargetQuery(.{
+        .cpu_arch = .thumb,
+        .os_tag = .freestanding,
+        .abi = .eabihf,
+        .cpu_model = .{ .explicit = &std.Target.arm.cpu.cortex_m85 },
+    });
     const arm_helpers = pb.dependency("ra8_example_helpers", .{
         .target = arm_target,
         .optimize = .ReleaseSmall,
@@ -826,5 +577,5 @@ fn buildBoxPairZig(pb: *ws.PkgBuilder) void {
         .single_threaded = true,
         .imports = &.{.{ .name = "example_helpers", .module = arm_helpers }},
     });
-    _ = addLib(pb, "ra8_box_pair_zig", arm_mod, false, true);
+    _ = pb.staticLib("ra8_box_pair_zig", arm_mod, .{ .pic = false, .bundle_rt = .always });
 }
