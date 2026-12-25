@@ -42,7 +42,8 @@ pub fn patchPubkeyInText(alloc: std.mem.Allocator, rot_text: []const u8, header_
     const src_block = findBlock(header_text, zig_pubkey_anchor) orelse
         findBlock(header_text, legacy_c_pubkey_anchor) orelse return error.HeaderPubkeyMissing;
     const dst_block = findBlock(rot_text, zig_pubkey_anchor) orelse return error.TargetPubkeyMissing;
-    const src_brace = std.mem.indexOfScalarPos(u8, header_text, src_block.start, '{').?;
+    const src_brace = std.mem.indexOfScalarPos(u8, header_text, src_block.start, '{') orelse return error.HeaderPubkeyMissing;
+    if (src_block.end < src_brace + 3) return error.HeaderPubkeyMissing;
     const body = try normalizePubkeyBody(alloc, header_text[src_brace + 1 .. src_block.end - 2]);
     defer alloc.free(body);
 
@@ -78,7 +79,7 @@ fn listVersionsSorted(alloc: std.mem.Allocator, io: std.Io, store_dir: []const u
     var it = dir.iterate();
     while (try it.next(io)) |entry| {
         if (entry.kind != .file) continue;
-        if (!std.mem.startsWith(u8, entry.name, "v") or !std.mem.endsWith(u8, entry.name, ".pem")) continue;
+        if (entry.name.len <= 5 or !std.mem.startsWith(u8, entry.name, "v") or !std.mem.endsWith(u8, entry.name, ".pem")) continue;
         const num_str = entry.name[1 .. entry.name.len - 4];
         const v = std.fmt.parseInt(u32, num_str, 10) catch continue;
         try versions.append(alloc, v);
@@ -89,7 +90,10 @@ fn listVersionsSorted(alloc: std.mem.Allocator, io: std.Io, store_dir: []const u
 
 pub fn storeKeyLocal(alloc: std.mem.Allocator, io: std.Io, store_dir: []const u8, pem_bytes: []const u8, note: []const u8) !u32 {
     const existing = try listVersionsSorted(alloc, io, store_dir);
-    const next_v: u32 = if (existing.len > 0) existing[existing.len - 1] + 1 else 1;
+    const next_v: u32 = if (existing.len > 0)
+        std.math.add(u32, existing[existing.len - 1], 1) catch return error.VersionOverflow
+    else
+        1;
     const pem_path = try std.fs.path.join(alloc, &.{ store_dir, try std.fmt.allocPrint(alloc, "v{d}.pem", .{next_v}) });
     const meta_path = try std.fs.path.join(alloc, &.{ store_dir, try std.fmt.allocPrint(alloc, "v{d}.meta", .{next_v}) });
     try fs_util.writeSecretFile(io, pem_path, pem_bytes, false);

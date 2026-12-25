@@ -22,7 +22,11 @@ pub fn stripComments(alloc: std.mem.Allocator, content: []const u8, strip_line_c
                 if (content[i] == '\n') try out.append(alloc, '\n');
                 i += 1;
             }
-            if (i + 1 < content.len) i += 2;
+            if (i + 1 < content.len) {
+                i += 2;
+            } else {
+                i = content.len;
+            }
             try out.append(alloc, ' ');
             continue;
         }
@@ -109,7 +113,7 @@ pub fn checkSourceAsserts(alloc: std.mem.Allocator, content: []const u8, path: [
                 str_ch = raw[i];
                 continue;
             }
-            if (!is_macro and i + 6 < raw.len and std.mem.eql(u8, raw[i .. i + 6], "assert")) {
+            if (!is_macro and raw.len - i > 6 and std.mem.eql(u8, raw[i .. i + 6], "assert")) {
                 if (i > 0 and isIdentChar(raw[i - 1])) continue;
                 var j = i + 6;
                 while (j < raw.len and (raw[j] == ' ' or raw[j] == '\t')) : (j += 1) {}
@@ -237,7 +241,13 @@ pub fn runSelftest(alloc: std.mem.Allocator, stdout: *std.Io.Writer, stderr: *st
         try stderr.flush();
         return 1;
     }
-    try stdout.writeAll("ra8_dev freestanding-static --selftest: PASS (4 cases)\n");
+    const unterminated = try stripComments(alloc, "/* unterminated comment X", false);
+    if (std.mem.indexOfScalar(u8, unterminated, 'X') != null) {
+        try stderr.writeAll("FAIL freestanding-static selftest: unterminated block comment leaked tail byte\n");
+        try stderr.flush();
+        return 1;
+    }
+    try stdout.writeAll("ra8_dev freestanding-static --selftest: PASS (5 cases)\n");
     try stdout.flush();
     return 0;
 }

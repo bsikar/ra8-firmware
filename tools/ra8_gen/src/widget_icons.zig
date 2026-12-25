@@ -71,7 +71,7 @@ fn fillPolygon(buf: *[hi * hi]u8, pts_xy: []const f64, sx: f64, sy: f64, color: 
             const y2 = pts_xy[2 * j + 1] * sy;
             if ((y1 > y) != (y2 > y)) {
                 const ix = x1 + (y - y1) * (x2 - x1) / (y2 - y1);
-                if (hits < xs_buf.len) {
+                if (std.math.isFinite(ix) and hits < xs_buf.len) {
                     xs_buf[hits] = ix;
                     hits += 1;
                 }
@@ -81,11 +81,31 @@ fn fillPolygon(buf: *[hi * hi]u8, pts_xy: []const f64, sx: f64, sy: f64, color: 
         std.mem.sort(f64, xs_buf[0..hits], {}, std.sort.asc(f64));
         var k: usize = 0;
         while (k + 1 < hits) : (k += 2) {
-            const x_start: usize = @intFromFloat(@max(0.0, @ceil(xs_buf[k] - 0.5)));
-            const x_end: usize = @intFromFloat(@min(@as(f64, @floatFromInt(hi)), @floor(xs_buf[k + 1] + 0.5)));
-            for (x_start..x_end) |px| buf[py * hi + px] = color;
+            const x_start = clampFloatToUsize(@ceil(xs_buf[k] - 0.5), 0, hi);
+            const x_end = clampFloatToUsize(@floor(xs_buf[k + 1] + 0.5), 0, hi);
+            if (x_start < x_end) {
+                for (x_start..x_end) |px| buf[py * hi + px] = color;
+            }
         }
     }
+}
+
+fn clampFloatToUsize(val: f64, lo: usize, hi_lim: usize) usize {
+    if (!std.math.isFinite(val)) return lo;
+    const lo_f: f64 = @floatFromInt(lo);
+    const hi_f: f64 = @floatFromInt(hi_lim);
+    if (val <= lo_f) return lo;
+    if (val >= hi_f) return hi_lim;
+    return @intFromFloat(val);
+}
+
+fn clampFloatToIsize(val: f64, lo: isize, hi_lim: isize) isize {
+    if (!std.math.isFinite(val)) return lo;
+    const lo_f: f64 = @floatFromInt(lo);
+    const hi_f: f64 = @floatFromInt(hi_lim);
+    if (val <= lo_f) return lo;
+    if (val >= hi_f) return hi_lim;
+    return @intFromFloat(val);
 }
 
 fn sinc(x: f64) f64 {
@@ -120,6 +140,9 @@ fn renderIcon(alloc: std.mem.Allocator, io: std.Io, svg_path: []const u8) ![64]u
             if (getAttr(attrs, "viewBox")) |vb| {
                 const nums = try parseFloatList(alloc, vb);
                 if (nums.len >= 4) {
+                    if (!std.math.isFinite(nums[2]) or !std.math.isFinite(nums[3]) or nums[2] <= 0.0 or nums[3] <= 0.0) {
+                        return error.InvalidSvg;
+                    }
                     vw = nums[2];
                     vh = nums[3];
                 }
@@ -139,16 +162,24 @@ fn renderIcon(alloc: std.mem.Allocator, io: std.Io, svg_path: []const u8) ![64]u
             const y = if (getAttr(attrs, "y")) |s| try std.fmt.parseFloat(f64, s) else 0.0;
             const w = try std.fmt.parseFloat(f64, getAttr(attrs, "width") orelse return error.InvalidSvg);
             const h = try std.fmt.parseFloat(f64, getAttr(attrs, "height") orelse return error.InvalidSvg);
-            const x0: usize = @intFromFloat(@max(0.0, @round(x * sx)));
-            const y0: usize = @intFromFloat(@max(0.0, @round(y * sy)));
-            const x1: usize = @intFromFloat(@min(@as(f64, @floatFromInt(hi)), @round((x + w) * sx)));
-            const y1: usize = @intFromFloat(@min(@as(f64, @floatFromInt(hi)), @round((y + h) * sy)));
-            for (y0..y1) |py| @memset(img[py * hi + x0 .. py * hi + x1], color);
+            if (!std.math.isFinite(x) or !std.math.isFinite(y) or !std.math.isFinite(w) or !std.math.isFinite(h) or w < 0.0 or h < 0.0) {
+                return error.InvalidSvg;
+            }
+            const x0 = clampFloatToUsize(@round(x * sx), 0, hi);
+            const y0 = clampFloatToUsize(@round(y * sy), 0, hi);
+            const x1 = clampFloatToUsize(@round((x + w) * sx), 0, hi);
+            const y1 = clampFloatToUsize(@round((y + h) * sy), 0, hi);
+            if (x0 < x1 and y0 < y1) {
+                for (y0..y1) |py| @memset(img[py * hi + x0 .. py * hi + x1], color);
+            }
         } else if (std.mem.eql(u8, tag_name, "circle")) {
             const cx = (try std.fmt.parseFloat(f64, getAttr(attrs, "cx") orelse return error.InvalidSvg)) * sx;
             const cy = (try std.fmt.parseFloat(f64, getAttr(attrs, "cy") orelse return error.InvalidSvg)) * sy;
             const rx = (try std.fmt.parseFloat(f64, getAttr(attrs, "r") orelse return error.InvalidSvg)) * sx;
             const ry = rx * (sy / sx);
+            if (!std.math.isFinite(cx) or !std.math.isFinite(cy) or !std.math.isFinite(rx) or !std.math.isFinite(ry) or rx <= 0.0 or ry <= 0.0) {
+                continue;
+            }
             for (0..hi) |py| {
                 const dy = (@as(f64, @floatFromInt(py)) + 0.5 - cy) / ry;
                 for (0..hi) |px| {
@@ -168,8 +199,8 @@ fn renderIcon(alloc: std.mem.Allocator, io: std.Io, svg_path: []const u8) ![64]u
             const center = (@as(f64, @floatFromInt(dx)) + 0.5) * ratio;
             var sum_w: f64 = 0.0;
             var acc: f64 = 0.0;
-            const x_lo: isize = @intFromFloat(@floor(center - support));
-            const x_hi: isize = @intFromFloat(@ceil(center + support));
+            const x_lo = clampFloatToIsize(@floor(center - support), -@as(isize, hi), @as(isize, hi) * 2);
+            const x_hi = clampFloatToIsize(@ceil(center + support), -@as(isize, hi), @as(isize, hi) * 2);
             var sx_i = x_lo;
             while (sx_i <= x_hi) : (sx_i += 1) {
                 const cx_i: usize = @intCast(std.math.clamp(sx_i, 0, @as(isize, hi - 1)));
@@ -177,15 +208,15 @@ fn renderIcon(alloc: std.mem.Allocator, io: std.Io, svg_path: []const u8) ![64]u
                 acc += @as(f64, @floatFromInt(img[py * hi + cx_i])) * w;
                 sum_w += w;
             }
-            horiz[py * size + dx] = acc / sum_w;
+            horiz[py * size + dx] = if (sum_w != 0.0 and std.math.isFinite(sum_w)) acc / sum_w else 255.0;
         }
     }
 
     var levels: [size * size]u8 = undefined;
     for (0..size) |dy| {
         const center = (@as(f64, @floatFromInt(dy)) + 0.5) * ratio;
-        const y_lo: isize = @intFromFloat(@floor(center - support));
-        const y_hi: isize = @intFromFloat(@ceil(center + support));
+        const y_lo = clampFloatToIsize(@floor(center - support), -@as(isize, hi), @as(isize, hi) * 2);
+        const y_hi = clampFloatToIsize(@ceil(center + support), -@as(isize, hi), @as(isize, hi) * 2);
         for (0..size) |dx| {
             var sum_w: f64 = 0.0;
             var acc: f64 = 0.0;
@@ -196,7 +227,8 @@ fn renderIcon(alloc: std.mem.Allocator, io: std.Io, svg_path: []const u8) ![64]u
                 acc += horiz[cy_i * size + dx] * w;
                 sum_w += w;
             }
-            const pix: u32 = @intFromFloat(std.math.clamp(@round(acc / sum_w), 0.0, 255.0));
+            const sample = if (sum_w != 0.0 and std.math.isFinite(sum_w)) @round(acc / sum_w) else 255.0;
+            const pix: u32 = @intCast(clampFloatToUsize(sample, 0, 255));
             levels[dy * size + dx] = @intCast(@min(3, ((255 - pix) * 3) / 255));
         }
     }

@@ -166,7 +166,7 @@ pub fn begin(final_path: []const u8, block_count: u64, block_size: u32, host: *H
     host.directory_fd = std.c.open(@ptrCast(&parent), dir_flags);
     if (host.directory_fd < 0) return false;
 
-    const pid: u64 = @intCast(std.c.getpid());
+    const pid: u64 = @as(u32, @bitCast(std.c.getpid()));
     const file_flags: std.c.O = .{ .ACCMODE = .RDWR, .CREAT = true, .EXCL = true, .CLOEXEC = true, .NOFOLLOW = true };
     var attempt: u32 = 0;
     while (attempt < k_host_temp_attempts) : (attempt += 1) {
@@ -276,6 +276,10 @@ fn writeToCard(
         _ = std.c.close(input_fd);
         return false;
     }
+    const card_file = card orelse {
+        _ = std.c.close(input_fd);
+        return false;
+    };
 
     var chunk: [k_host_stream_chunk]u8 = undefined;
     var offset: u64 = 0;
@@ -283,13 +287,13 @@ fn writeToCard(
     while (ok and offset < identity.size) {
         const take: usize = @intCast(@min(identity.size - offset, chunk.len));
         ok = preadExact(input_fd, offset, &chunk, take) and
-            fw_fs.abi.ra8_fs_write(card.?, &chunk, @intCast(take)) == err.k_ra8_ok;
+            fw_fs.abi.ra8_fs_write(card_file, &chunk, @intCast(take)) == err.k_ra8_ok;
         offset += take;
     }
 
     if (!inputSame(identity, input_fd)) ok = false;
     if (std.c.close(input_fd) != 0) ok = false;
-    if (fw_fs.abi.ra8_fs_close(card.?) != err.k_ra8_ok) ok = false;
+    if (fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) ok = false;
     return ok;
 }
 
@@ -309,11 +313,17 @@ fn verifyCard(
     }
     var card_size: u64 = 0;
     var card: ?*fw_fs.File = null;
-    var ok = fw_fs.abi.ra8_fs_open(mount, card_name, fw_fs.mode_read, &card) == err.k_ra8_ok and
-        fw_fs.abi.ra8_fs_size(card.?, &card_size) == err.k_ra8_ok and
-        card_size == identity.size;
-    if (ok) ok = verifyCardBytes(input_fd, card.?, identity);
-    if (card != null and fw_fs.abi.ra8_fs_close(card.?) != err.k_ra8_ok) ok = false;
+    var ok = fw_fs.abi.ra8_fs_open(mount, card_name, fw_fs.mode_read, &card) == err.k_ra8_ok;
+    if (card) |card_file| {
+        if (ok) {
+            ok = fw_fs.abi.ra8_fs_size(card_file, &card_size) == err.k_ra8_ok and
+                card_size == identity.size;
+        }
+        if (ok) ok = verifyCardBytes(input_fd, card_file, identity);
+        if (fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) ok = false;
+    } else {
+        ok = false;
+    }
     if (std.c.close(input_fd) != 0) ok = false;
     return ok;
 }

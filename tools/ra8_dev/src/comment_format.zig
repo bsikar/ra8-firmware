@@ -50,6 +50,7 @@ fn trimAscii(s: []const u8) []const u8 {
 }
 
 fn classify(text: []const u8) struct { opener: []const u8, content: []const u8, processable: bool } {
+    if (text.len < 4) return .{ .opener = "/*", .content = "", .processable = false };
     const inner = text[2 .. text.len - 2];
     if (trimAscii(inner).len == 0) return .{ .opener = "/*", .content = inner, .processable = false };
     if (std.mem.indexOfScalar(u8, inner, '\t') != null) return .{ .opener = "/*", .content = inner, .processable = false };
@@ -158,9 +159,11 @@ fn scanLine(
                 const close = try std.fmt.allocPrint(alloc, "){s}\"", .{delim});
                 const start_search = i + 2 + delim.len;
                 const end = if (start_search <= line.len) std.mem.indexOfPos(u8, line, start_search, close) else null;
-                if (end == null) return .{ .comments = comments.items, .state = .{ .raw = delim } };
-                i = end.? + close.len;
-                continue;
+                if (end) |e| {
+                    i = e + close.len;
+                    continue;
+                }
+                return .{ .comments = comments.items, .state = .{ .raw = delim } };
             }
             i = skipQuoted(line, i, '"');
             continue;
@@ -259,7 +262,7 @@ fn fmtToggle(line: []const u8) ?enum { off, on } {
     var body: []const u8 = "";
     if (std.mem.startsWith(u8, stripped, "//")) {
         body = trimAscii(stripped[2..]);
-    } else if (std.mem.startsWith(u8, stripped, "/*") and std.mem.endsWith(u8, stripped, "*/")) {
+    } else if (stripped.len >= 4 and std.mem.startsWith(u8, stripped, "/*") and std.mem.endsWith(u8, stripped, "*/")) {
         body = trimAscii(stripped[2 .. stripped.len - 2]);
     } else return null;
     if (std.mem.eql(u8, body, "clang-format off") or std.mem.startsWith(u8, body, "clang-format off:")) return .off;
@@ -335,18 +338,21 @@ pub fn findSplitRuns(alloc: std.mem.Allocator, text: []const u8) ![]SplitRun {
         var col_set = std.AutoHashMap(usize, void).init(tmp);
         var cols: std.ArrayList(usize) = .empty;
         for (blk_run) |k| {
+            if (scan.start_col[k] < 0) continue;
             const sc: usize = @intCast(scan.start_col[k]);
             if (!col_set.contains(sc)) {
                 try col_set.put(sc, {});
                 try cols.append(tmp, sc);
             }
         }
+        if (cols.items.len == 0) continue;
         std.mem.sort(usize, cols.items, {}, std.sort.asc(usize));
         const col = cols.items[cols.items.len - 1];
         var over: std.ArrayList(usize) = .empty;
         var widest: usize = 0;
         for (blk_run) |k| {
-            const bl = bodyLen(scan.trailing[k].?);
+            const tc = scan.trailing[k] orelse continue;
+            const bl = bodyLen(tc);
             if (bl > widest) widest = bl;
             if (col + bl > column_limit) try over.append(tmp, k + 1);
         }
@@ -392,28 +398,32 @@ pub fn fixText(alloc: std.mem.Allocator, text: []const u8) ![]u8 {
 
     var i: usize = 0;
     while (i < scan.lines.len) {
-        if (scan.trailing[i] == null) {
+        const first_c = scan.trailing[i] orelse {
+            i += 1;
+            continue;
+        };
+        if (cemented[i]) {
+            out[i] = try std.fmt.allocPrint(tmp, "{s}{s}", .{ scan.prefix[i], try renderComment(tmp, first_c.opener, first_c.content, 1) });
             i += 1;
             continue;
         }
-        if (cemented[i]) {
-            const c = scan.trailing[i].?;
-            out[i] = try std.fmt.allocPrint(tmp, "{s}{s}", .{ scan.prefix[i], try renderComment(tmp, c.opener, c.content, 1) });
+        if (scan.start_col[i] < 0) {
             i += 1;
             continue;
         }
         var j = i;
-        var body_hi = bodyLen(scan.trailing[i].?);
+        var body_hi = bodyLen(first_c);
         const start_i: usize = @intCast(scan.start_col[i]);
-        while (j + 1 < scan.lines.len and scan.trailing[j + 1] != null and scan.start_col[j + 1] == scan.start_col[i]) {
-            const nbody = @max(body_hi, bodyLen(scan.trailing[j + 1].?));
+        while (j + 1 < scan.lines.len and scan.start_col[j + 1] == scan.start_col[i]) {
+            const next_c = scan.trailing[j + 1] orelse break;
+            const nbody = @max(body_hi, bodyLen(next_c));
             if (start_i + nbody > column_limit) break;
             body_hi = nbody;
             j += 1;
         }
         var k = i;
         while (k <= j) : (k += 1) {
-            const c = scan.trailing[k].?;
+            const c = scan.trailing[k] orelse continue;
             const pad = body_hi - bodyLen(c) + 1;
             out[k] = try std.fmt.allocPrint(tmp, "{s}{s}", .{ scan.prefix[k], try renderComment(tmp, c.opener, c.content, pad) });
         }
@@ -574,7 +584,12 @@ pub fn runSelftest(alloc: std.mem.Allocator, stdout: *std.Io.Writer, stderr: *st
         try stderr.flush();
         return 2;
     }
-    try stdout.writeAll("ra8_dev comment-format --selftest: PASS (6 cases)\n");
+    if (fmtToggle("/*/") != null) {
+        try stderr.writeAll("[FAIL] malformed /*/ toggle did not return null\n");
+        try stderr.flush();
+        return 2;
+    }
+    try stdout.writeAll("ra8_dev comment-format --selftest: PASS (7 cases)\n");
     try stdout.flush();
     return 0;
 }

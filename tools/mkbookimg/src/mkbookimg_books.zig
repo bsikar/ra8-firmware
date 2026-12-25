@@ -116,18 +116,22 @@ fn streamBook(mount: *fw_fs.Mount, name: [*:0]const u8, path: [:0]const u8, iden
         _ = std.c.close(input_fd);
         return false;
     }
+    const card_file = card orelse {
+        _ = std.c.close(input_fd);
+        return false;
+    };
     var chunk: [host.k_stream_chunk_bytes]u8 = undefined;
     var offset: u64 = 0;
     var ok = true;
     while (ok and offset < identity.size) {
         const take: usize = @intCast(@min(identity.size - offset, chunk.len));
         ok = host.preadExact(input_fd, offset, &chunk, take) and
-            fw_fs.abi.ra8_fs_write(card.?, &chunk, @intCast(take)) == err.k_ra8_ok;
+            fw_fs.abi.ra8_fs_write(card_file, &chunk, @intCast(take)) == err.k_ra8_ok;
         offset += take;
     }
     if (!inputSame(identity, input_fd)) ok = false;
     if (std.c.close(input_fd) != 0) ok = false;
-    if (fw_fs.abi.ra8_fs_close(card.?) != err.k_ra8_ok) ok = false;
+    if (fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) ok = false;
     return ok;
 }
 
@@ -140,15 +144,21 @@ fn verifyBook(mount: *fw_fs.Mount, name: [*:0]const u8, path: [*:0]const u8, ide
     }
     var card: ?*fw_fs.File = null;
     var card_size: u64 = 0;
-    if (fw_fs.abi.ra8_fs_open(mount, name, fw_fs.mode_read, &card) != err.k_ra8_ok or
-        fw_fs.abi.ra8_fs_size(card.?, &card_size) != err.k_ra8_ok or card_size != identity.size)
-    {
-        if (card != null) _ = fw_fs.abi.ra8_fs_close(card.?);
+    if (fw_fs.abi.ra8_fs_open(mount, name, fw_fs.mode_read, &card) != err.k_ra8_ok) {
         _ = std.c.close(input_fd);
         return false;
     }
-    const ok = compareCardBytes(input_fd, card.?, identity);
-    if (std.c.close(input_fd) != 0 or fw_fs.abi.ra8_fs_close(card.?) != err.k_ra8_ok) return false;
+    const card_file = card orelse {
+        _ = std.c.close(input_fd);
+        return false;
+    };
+    if (fw_fs.abi.ra8_fs_size(card_file, &card_size) != err.k_ra8_ok or card_size != identity.size) {
+        _ = fw_fs.abi.ra8_fs_close(card_file);
+        _ = std.c.close(input_fd);
+        return false;
+    }
+    const ok = compareCardBytes(input_fd, card_file, identity);
+    if (std.c.close(input_fd) != 0 or fw_fs.abi.ra8_fs_close(card_file) != err.k_ra8_ok) return false;
     return ok;
 }
 
@@ -201,8 +211,9 @@ pub fn buildImage(backend: *const fw_fs.Backend, book_paths: []const [:0]const u
         host.diag("mkbookimg: ra8_fs_mount failed\n");
         return false;
     }
-    const ok = packAllBooks(mount.?, book_paths);
-    if (fw_fs.abi.ra8_fs_unmount(mount.?) != err.k_ra8_ok) return false;
+    const mounted = mount orelse return false;
+    const ok = packAllBooks(mounted, book_paths);
+    if (fw_fs.abi.ra8_fs_unmount(mounted) != err.k_ra8_ok) return false;
     return ok and !disk.io_failed;
 }
 
