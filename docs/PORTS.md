@@ -104,7 +104,7 @@ Two scripts enforce portability across the repository:
    - Runs `check_portability_gate.py`, `zig fmt --check`, `check_file_size.py`,
      host `zig build test -j1`, freestanding cross-compilation (`zig build demo -j1`)
      for both `fw_board_rp2350` and `fw_board_rv32_virt`, ELF32 header verification,
-     and an optional `qemu-system-riscv32` boot smoke test when QEMU is installed.
+     and a `qemu-system-riscv32` boot smoke test (pass `--require-qemu` to fail when QEMU is absent; runnable via `just checks::multiarch-ports`).
    - Note: wiring `check_multiarch_ports.sh` into `.github/workflows/*` requires
      a workflow-scoped GitHub token and is tracked separately.
 

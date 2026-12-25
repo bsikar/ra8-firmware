@@ -10,6 +10,7 @@ default:
     @echo "COMMANDS:"
     @echo "  just checks::local                  Run pre-commit checks natively (macOS/Linux)"
     @echo "  just checks::language-ledger        Verify shrinking non-Zig language allowlist"
+    @echo "  just checks::multiarch-ports        Verify RP2350 + RV32IMC cross-compile & portability gate"
 
 # Local pre-commit verification natively (macOS/Linux)
 local:
@@ -47,3 +48,7 @@ regen-drift:
 language-ledger:
     python3 scripts/checks/check_language_ledger.py --selftest
     python3 scripts/checks/check_language_ledger.py
+
+# RA8FW-1832: verify RP2350 (Cortex-M33) & RISC-V RV32IMC ports + portability gate
+multiarch-ports *ARGS:
+    bash scripts/checks/check_multiarch_ports.sh {{ ARGS }}

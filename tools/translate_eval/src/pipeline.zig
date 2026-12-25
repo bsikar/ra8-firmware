@@ -19,6 +19,7 @@ pub const LangSummary = struct {
     ocr_edits: u64 = 0,
     ocr_ref_cps: u64 = 0,
     chrf: metrics.ChrFAccum = .{},
+    bleu: metrics.BleuAccum = .{},
     weight_bytes_read: u64 = 0,
     furigana_dropped: u32 = 0,
 
@@ -52,6 +53,7 @@ pub const EvalRow = struct {
     det_f1: f64,
     ocr_cer: f64,
     nmt_chrf: f64,
+    nmt_bleu4: f64,
     weight_bytes: u64,
     furigana_dropped: u32,
 };
@@ -329,6 +331,7 @@ fn evalBubbleOcrAndNmt(
     }
 
     try summary.chrf.addSentence(allocator, out_english_buf[0..out_english_len], bubble.english_ref);
+    try summary.bleu.addSentence(allocator, out_english_buf[0..out_english_len], bubble.english_ref);
 }
 
 fn findEmuPage(emu: corpus.EmuTrace, page_id: []const u8) ?corpus.EmuPagePred {
@@ -368,6 +371,11 @@ fn evalPageEmulator(
             pred_page.bubbles[i].english_text,
             page.bubbles[i].english_ref,
         );
+        try summary.bleu.addSentence(
+            allocator,
+            pred_page.bubbles[i].english_text,
+            page.bubbles[i].english_ref,
+        );
     }
     if (n < page.bubbles.len) {
         for (page.bubbles[n..]) |gt| {
@@ -375,6 +383,7 @@ fn evalPageEmulator(
             summary.ocr_edits += edits.edits;
             summary.ocr_ref_cps += edits.ref_len;
             try summary.chrf.addSentence(allocator, "", gt.english_ref);
+            try summary.bleu.addSentence(allocator, "", gt.english_ref);
         }
     }
 }
@@ -390,6 +399,7 @@ fn toRow(lang: []const u8, mode: Mode, s: LangSummary) EvalRow {
         .det_f1 = s.det.f1(),
         .ocr_cer = s.ocrCer(),
         .nmt_chrf = s.chrf.score(),
+        .nmt_bleu4 = s.bleu.score(),
         .weight_bytes = s.weight_bytes_read,
         .furigana_dropped = s.furigana_dropped,
     };
@@ -444,6 +454,12 @@ pub fn evaluate(
                 overall.chrf.hyp_totals[k] += lang_sum.chrf.hyp_totals[k];
                 overall.chrf.ref_totals[k] += lang_sum.chrf.ref_totals[k];
             }
+            for (0..metrics.BleuAccum.max_n) |k| {
+                overall.bleu.matches[k] += lang_sum.bleu.matches[k];
+                overall.bleu.hyp_totals[k] += lang_sum.bleu.hyp_totals[k];
+            }
+            overall.bleu.hyp_len += lang_sum.bleu.hyp_len;
+            overall.bleu.ref_len += lang_sum.bleu.ref_len;
 
             try rows.append(allocator, toRow(lang, mode, lang_sum));
         }
