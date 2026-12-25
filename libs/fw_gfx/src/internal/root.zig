@@ -164,15 +164,17 @@ pub const Box = struct {
 /// widening the right and bottom edges in 64-bit so `x + w` cannot wrap, then
 /// collapsing an inverted box onto its own origin.
 pub fn clampClip(x: i32, y: i32, w: i32, h: i32, fb_w: i32, fb_h: i32) Box {
+    const max_w = if (fb_w > 0) fb_w else 0;
+    const max_h = if (fb_h > 0) fb_h else 0;
     var x0 = if (x > 0) x else 0;
     var y0 = if (y > 0) y else 0;
-    if (x0 > fb_w) x0 = fb_w;
-    if (y0 > fb_h) y0 = fb_h;
+    if (x0 > max_w) x0 = max_w;
+    if (y0 > max_h) y0 = max_h;
 
     const xr = @as(i64, x) + @as(i64, w);
     const yr = @as(i64, y) + @as(i64, h);
-    const x1: i32 = @intCast(std.math.clamp(xr, @as(i64, x0), @as(i64, fb_w)));
-    const y1: i32 = @intCast(std.math.clamp(yr, @as(i64, y0), @as(i64, fb_h)));
+    const x1: i32 = @intCast(std.math.clamp(xr, @as(i64, x0), @as(i64, max_w)));
+    const y1: i32 = @intCast(std.math.clamp(yr, @as(i64, y0), @as(i64, max_h)));
 
     return .{ .x0 = x0, .y0 = y0, .x1 = x1, .y1 = y1 };
 }
@@ -588,4 +590,13 @@ pub fn textSizeStatus(has_str: bool, has_font: bool, has_w: bool, has_h: bool) u
         return err.null_ptr;
     }
     return err.ok;
+}
+
+test "clampClip guards negative framebuffer dimensions cleanly" {
+    const b = clampClip(10, 10, 20, 20, -5, -10);
+    try std.testing.expectEqual(@as(i32, 0), b.x0);
+    try std.testing.expectEqual(@as(i32, 0), b.y0);
+    try std.testing.expectEqual(@as(i32, 0), b.x1);
+    try std.testing.expectEqual(@as(i32, 0), b.y1);
+    try std.testing.expect(b.isEmpty());
 }

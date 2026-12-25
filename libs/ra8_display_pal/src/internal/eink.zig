@@ -165,9 +165,8 @@ pub fn checkRect(caps: core.Caps, r: core.Rect) u16 {
 /// trailing pixel is paired with white so the row still ends on a byte
 /// boundary, which is what the controller's row stride assumes.
 pub fn packRow4bpp(src: []const u16, dst: []u8) void {
-    std.debug.assert(dst.len >= packedRowBytes(@intCast(src.len)));
     var col: usize = 0;
-    while (col < src.len) : (col += eink.px_per_byte_4bpp) {
+    while (col < src.len and (col / eink.px_per_byte_4bpp) < dst.len) : (col += eink.px_per_byte_4bpp) {
         const hi_px = lumaFromRgb565(src[col]);
         const next = col + 1;
         const lo_px: u8 = if (next < src.len)
@@ -390,4 +389,11 @@ test "a released context forgets the buffer but keeps its geometry" {
     try std.testing.expect(!after.initialised);
     try std.testing.expectEqual(@as(?*anyopaque, null), after.fb.pixels);
     try std.testing.expectEqual(@as(u16, 4), after.caps.width_px);
+}
+
+test "packRow4bpp safely bounds short dst slices without assert crash or OOB write" {
+    const src = [_]u16{ 0xFFFF, 0x0000, 0xFFFF, 0x0000 };
+    var dst = [_]u8{0};
+    packRow4bpp(&src, &dst);
+    try std.testing.expectEqual(@as(u8, 0xF0), dst[0]);
 }

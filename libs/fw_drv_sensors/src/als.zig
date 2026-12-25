@@ -180,8 +180,10 @@ pub const LuxEmaFilter = struct {
             self.filtered_milli_lux = raw_milli_lux;
             return raw_milli_lux;
         }
-        const keep: u64 = self.alpha_den - self.alpha_num;
-        const next: u64 = (inp * self.alpha_num + cur * keep) / self.alpha_den;
+        const den: u64 = @max(@as(u64, 1), self.alpha_den);
+        const num: u64 = @min(@as(u64, self.alpha_num), den);
+        const keep: u64 = den - num;
+        const next: u64 = (inp * num + cur * keep) / den;
         self.filtered_milli_lux = @intCast(@min(next, std.math.maxInt(u32)));
         return self.filtered_milli_lux;
     }
@@ -254,7 +256,7 @@ pub const AutoFrontlightPolicy = struct {
             // Very bright ambient approaching daylight cutoff: taper 300..80.
             const span = @max(self.daylight_off_lux -| 800, 1);
             const pos = @min(lux - 800, span);
-            base_bright = @intCast(300 - (pos * 220) / span);
+            base_bright = @intCast(300 - (@as(u64, pos) * 220) / span);
             base_warm = 200;
         }
 
@@ -373,4 +375,13 @@ test "opt4001 perceptual auto-frontlight curve adapts brightness/CCT and suppres
     try std.testing.expectEqual(@as(u16, 0), pol.computeTarget(1_300_000).brightness_permille);
     // Drops below 1100 lux -> re-enables smoothly.
     try std.testing.expect(pol.computeTarget(1_000_000).brightness_permille > 0);
+}
+
+test "LuxEmaFilter and AutoFrontlightPolicy guard degenerate alpha_den and huge lux spans" {
+    var ema = LuxEmaFilter{ .alpha_num = 10, .alpha_den = 0 };
+    try std.testing.expectEqual(@as(u32, 5_000), ema.update(5_000));
+    try std.testing.expectEqual(@as(u32, 6_000), ema.update(6_000));
+    var pol = AutoFrontlightPolicy{ .daylight_off_lux = 100_000_000, .daylight_on_lux = 50_000_000 };
+    const t = pol.computeTarget(std.math.maxInt(u32));
+    try std.testing.expect(t.brightness_permille <= 1000);
 }
