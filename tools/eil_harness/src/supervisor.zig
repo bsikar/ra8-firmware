@@ -387,7 +387,7 @@ fn workerOwnerThread(ctx: *PoolContext) void {
             slot.killAndReap();
             _ = ctx.respawns.fetchAdd(1, .acq_rel);
             const stderr_tail = slot.snapshotStderr(arena_state.allocator()) catch "";
-            const is_timeout = wd.timed_out.load(.acquire);
+            const is_timeout = wd.timed_out.load(.acquire) and !stderrShowsCrash(stderr_tail);
             const detail = if (stderr_tail.len > 0)
                 stderr_tail
             else if (is_timeout)
@@ -482,4 +482,11 @@ pub fn runPool(
         }
     }
     return summary;
+}
+
+fn stderrShowsCrash(stderr_tail: []const u8) bool {
+    return std.mem.indexOf(u8, stderr_tail, "panic:") != null or
+        std.mem.indexOf(u8, stderr_tail, "Segmentation fault") != null or
+        std.mem.indexOf(u8, stderr_tail, "Illegal instruction") != null or
+        std.mem.indexOf(u8, stderr_tail, "Bus error") != null;
 }
