@@ -1,0 +1,19 @@
+{
+  "test_roots": [
+    "tests/eil_harness_test.zig"
+  ],
+  "covered_sources": [
+    "src/ipc.zig",
+    "src/os_limits.zig",
+    "src/manifest_loader.zig",
+    "src/hardware_truth.zig",
+    "src/runner.zig",
+    "src/forensics.zig",
+    "src/supervisor.zig",
+    "src/reports.zig",
+    "src/root.zig",
+    "src/main.zig",
+    "tests/eil_harness_test.zig"
+  ],
+  "minimum_tests": 10
+}
