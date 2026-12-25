@@ -204,11 +204,12 @@ def _toolchain_spec(
 
 def _literal_shell_assignment(script: str, variable: str) -> str:
     """Return one simple quoted shell assignment, rejecting drift-prone forms."""
+    normalized = script.replace("\r\n", "\n").replace("\r", "\n")
     pattern = re.compile(
         rf'^[ \t]*{re.escape(variable)}="(?P<value>[A-Za-z0-9._-]+)"[ \t]*$',
         re.MULTILINE,
     )
-    matches = list(pattern.finditer(script))
+    matches = list(pattern.finditer(normalized))
     if len(matches) != 1:
         message = f"expected exactly one literal {variable} assignment, found {len(matches)}"
         raise ValueError(message)
@@ -327,15 +328,15 @@ def _matches(got: str, spec: ToolSpec) -> bool:
     raise ValueError(message)
 
 
-def _run_version(path: str, spec: ToolSpec) -> str:
-    """Run the tool's version command and return its combined output.
+def _run_version(path: str, spec: ToolSpec) -> tuple[int, str]:
+    """Run the tool's version command and return ``(returncode, combined_output)``.
 
     Args:
         path: Absolute path to the resolved binary.
         spec: The tool spec (supplies the version arguments).
 
     Returns:
-        Concatenated stdout and stderr from the version command.
+        Tuple of process exit code and concatenated stdout/stderr output.
     """
     proc = subprocess.run(  # noqa: S603 -- resolved absolute path, fixed argv
         [path, *spec.version_args],
@@ -344,7 +345,7 @@ def _run_version(path: str, spec: ToolSpec) -> str:
         check=False,
         timeout=TOOL_TIMEOUT_SECONDS,
     )
-    return proc.stdout + proc.stderr
+    return (proc.returncode, proc.stdout + proc.stderr)
 
 
 def verify(spec: ToolSpec) -> tuple[bool, str]:
@@ -354,17 +355,19 @@ def verify(spec: ToolSpec) -> tuple[bool, str]:
         spec: The pinned tool to check.
 
     Returns:
-        A ``(passed, message)`` pair; `passed` is False for a missing tool, an
-        unreadable version, or a version that does not meet the pin.
+        A ``(passed, message)`` pair; `passed` is False for a missing tool, a
+        non-zero exit code, an unreadable version, or a version mismatch.
     """
     path = shutil.which(spec.binary)
     if path is None:
         missing = f"{spec.binary}: NOT FOUND on PATH (want {spec.expected}, pin {spec.source})"
         return (False, missing)
     try:
-        output = _run_version(path, spec)
+        returncode, output = _run_version(path, spec)
     except (OSError, subprocess.SubprocessError) as exc:
         return (False, f"{spec.binary}: version command failed at {path} ({exc})")
+    if returncode != 0:
+        return (False, f"{spec.binary}: version command exited {returncode} at {path}")
     got = _extract_version(output)
     if got is None:
         return (False, f"{spec.binary}: could not parse a version at {path}")
@@ -486,6 +489,9 @@ def _selftest_cases() -> list[tuple[ToolSpec, bool]]:
         (ToolSpec("ra8_fake_major19", "18", MODE_MAJOR, "selftest"), False),
         (ToolSpec("ra8_fake_zig_match", "0.17.0", MODE_EXACT, "selftest", ("version",)), True),
         (ToolSpec("ra8_fake_zig_mismatch", "0.17.0", MODE_EXACT, "selftest", ("version",)), False),
+        (ToolSpec("ra8_fake_crlf", "1.2.3", MODE_EXACT, "selftest"), True),
+        (ToolSpec("ra8_fake_nonzero", "1.2.3", MODE_EXACT, "selftest"), False),
+        (ToolSpec("ra8_fake_noversion", "1.2.3", MODE_EXACT, "selftest"), False),
         (ToolSpec("ra8_fake_absent", "1.0.0", MODE_EXACT, "selftest"), False),
     ]
 
@@ -505,6 +511,14 @@ def _run_selftest_cases() -> list[str]:
         _write_fake(tmp_dir, "ra8_fake_major19", "Ubuntu LLVM version 19.1.0")
         _write_fake(tmp_dir, "ra8_fake_zig_match", "0.17.0")
         _write_fake(tmp_dir, "ra8_fake_zig_mismatch", "0.16.0")
+        _write_fake(tmp_dir, "ra8_fake_crlf", "faketool 1.2.3\r")
+        _write_fake(tmp_dir, "ra8_fake_noversion", "faketool (no version)")
+        nonzero_script = tmp_dir / "ra8_fake_nonzero"
+        nonzero_script.write_text(
+            '#!/bin/sh\necho "error loading libfoo.so.1.2.3" >&2\nexit 1\n',
+            encoding="utf-8",
+        )
+        nonzero_script.chmod(FAKE_TOOL_MODE)
         os.environ["PATH"] = f"{tmp_dir}{os.pathsep}{saved_path}"
         try:
             for spec, want_pass in _selftest_cases():
@@ -542,6 +556,13 @@ def _toolchain_manifest_failures() -> list[str]:
         ),
         "bad-schema": (
             {"schema_version": 2, "tools": {"zig": {"version": "0.17.0", "sha256": good_digests}}},
+            False,
+        ),
+        "bool-schema": (
+            {
+                "schema_version": True,
+                "tools": {"zig": {"version": "0.17.0", "sha256": good_digests}},
+            },
             False,
         ),
         "missing-tool": ({"schema_version": 1, "tools": {}}, False),
@@ -619,6 +640,7 @@ def _shell_assignment_failures() -> list[str]:
     cases: dict[str, tuple[str, str | None]] = {
         "indented literal": ('  PINNED_VERSION="1.2.3"\n', "1.2.3"),
         "column-zero literal": ('PINNED_VERSION="1.2.3"\n', "1.2.3"),
+        "crlf literal": ('  PINNED_VERSION="1.2.3"\r\n', "1.2.3"),
         "dynamic": ('  PINNED_VERSION="${VERSION}"\n', None),
         "duplicate": (
             'PINNED_VERSION="1.2.3"\n  PINNED_VERSION="1.2.3"\n',

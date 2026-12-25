@@ -101,6 +101,11 @@ class PartitionError(ValueError):
         """Build error when a resolved HIL case is absent from app discovery."""
         return cls(f"HIL case '{case_id}' missing from discovered applications")
 
+    @classmethod
+    def duplicate_entries(cls, scope: str, items: list[str]) -> PartitionError:
+        """Build error when a smoke or HIL input list contains duplicate IDs."""
+        return cls(f"{scope} contains duplicate entries: {items}")
+
 
 class PartitionCounts(TypedDict):
     """Exact cardinalities of the disjoint main-branch build subsets."""
@@ -187,6 +192,10 @@ def build_disjoint_partition(
     ek_smoke_set = set(ek_smoke_ids)
     if not ek_smoke_set:
         raise PartitionError.empty_ek_smoke()
+    if len(ek_smoke_set) != len(ek_smoke_ids):
+        dups = sorted({x for x in ek_smoke_ids if ek_smoke_ids.count(x) > 1})
+        scope = "ek-ra8d2 smoke"
+        raise PartitionError.duplicate_entries(scope, dups)
     missing_ek_smoke = sorted(ek_smoke_set - matrix_set)
     if missing_ek_smoke:
         board_label = "ek-ra8d2"
@@ -195,6 +204,10 @@ def build_disjoint_partition(
     ek_hil_set = set(ek_hil_all_ids)
     if not ek_hil_set:
         raise PartitionError.empty_ek_hil()
+    if len(ek_hil_set) != len(ek_hil_all_ids):
+        dups = sorted({x for x in ek_hil_all_ids if ek_hil_all_ids.count(x) > 1})
+        scope = "ek-ra8d2 HIL"
+        raise PartitionError.duplicate_entries(scope, dups)
     ek_hil_matrix_set = ek_hil_set & matrix_set
     ek_hil_extra = sorted(ek_hil_set - matrix_set)
 

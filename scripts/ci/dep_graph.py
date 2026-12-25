@@ -84,6 +84,15 @@ def resolve_module_name(name: str, modules: set[str]) -> str | None:
     return None
 
 
+def _is_within_root(path: Path, resolved_root: Path) -> bool:
+    """Return whether ``path`` resolves inside ``resolved_root`` without escaping."""
+    try:
+        path.resolve(strict=True).relative_to(resolved_root)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def _module_for_path(repo_root: Path, path: Path, modules: set[str]) -> str | None:
     """Return the owning module ``libs/<name>`` or ``apps/shared_libs/<name>`` for ``path``."""
     try:
@@ -121,11 +130,14 @@ def parse_build_zig_zon_deps(
         zon_text = zon_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return set()
+    resolved_root = repo_root.resolve()
     deps: set[str] = set()
     for match in _ZON_PATH_RE.finditer(zon_text):
         raw = match.group(1)
         resolved = (zon_path.parent / raw).resolve()
-        dep_mod = _module_for_path(repo_root, resolved, modules) or resolve_module_name(
+        if not resolved.is_relative_to(resolved_root):
+            continue
+        dep_mod = _module_for_path(resolved_root, resolved, modules) or resolve_module_name(
             Path(raw).name, modules
         )
         if dep_mod:
@@ -149,7 +161,7 @@ def _trace_zig_imports(
     pending: list[Path] = [start_file.resolve()]
     while pending:
         cur = pending.pop()
-        if cur in visited_files or not cur.is_file():
+        if cur in visited_files or not cur.is_relative_to(resolved_root) or not cur.is_file():
             continue
         visited_files.add(cur)
         with contextlib.suppress(ValueError):
@@ -159,6 +171,8 @@ def _trace_zig_imports(
                 continue
             if imp.endswith(".zig"):
                 target = (cur.parent / imp).resolve()
+                if not target.is_relative_to(resolved_root):
+                    continue
                 if mod := _module_for_path(resolved_root, target, modules):
                     dep_mods.add(mod)
                 elif target not in visited_files and target.is_file():
@@ -211,7 +225,7 @@ def _parse_smoke_apps(repo_root: Path) -> dict[str, list[str]]:
     smoke_path = repo_root / "scripts/emu/smoke.sh"
     if not smoke_path.is_file():
         return smoke_map
-    text = smoke_path.read_text(encoding="utf-8", errors="replace")
+    text = smoke_path.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n")
     ek_m = re.search(r'if \[ "\$\{#apps\[@\]\}" -eq 0 \]; then\s+apps=\(([^)]+)\)', text)
     if ek_m:
         smoke_map["ek-ra8d2"] = [tok.strip() for tok in ek_m.group(1).split() if tok.strip()]
@@ -230,8 +244,13 @@ def _collect_modules(repo_root: Path) -> set[str]:
         base = repo_root / parent
         if not base.is_dir():
             continue
+        resolved_root = repo_root.resolve()
         for mod_dir in sorted(base.iterdir()):
-            if not mod_dir.is_dir() or mod_dir.name == "third_party":
+            if (
+                not mod_dir.is_dir()
+                or mod_dir.name == "third_party"
+                or not _is_within_root(mod_dir, resolved_root)
+            ):
                 continue
             modules.add(f"{parent}/{mod_dir.name}")
     return modules
@@ -340,7 +359,9 @@ def _collect_test_targets(repo_root: Path, modules: set[str]) -> _TestRegistry:
         if not auto_root.is_dir():
             continue
         for zfile in sorted(auto_root.rglob("*.zig")):
-            if _SKIP_DIR_PARTS.intersection(zfile.parts):
+            if _SKIP_DIR_PARTS.intersection(zfile.parts) or not _is_within_root(
+                zfile, repo_root.resolve()
+            ):
                 continue
             name = zfile.stem
             if not (name.endswith("_test") or name.startswith(("test_", "fuzz_"))):

@@ -51,6 +51,7 @@ if [ "$job_name" = "test-suites" ]; then
   test_regex=""
   host_targets=()
   while IFS= read -r line; do
+    line="${line%$'\r'}"
     case "$line" in
       RA8_PLAN_RUN=*) run_tests="${line#RA8_PLAN_RUN=}" ;;
       RA8_PLAN_REGEX=*) test_regex="${line#RA8_PLAN_REGEX=}" ;;
@@ -64,8 +65,7 @@ if [ "$job_name" = "test-suites" ]; then
   fi
   if [ "${#host_targets[@]}" -gt 0 ] && [ -n "$test_regex" ]; then
     echo "affected-ci: running scoped host tests (${#host_targets[@]} target(s))..."
-    changed_csv="$(git diff --name-only "$base_ref" HEAD | tr '
-' ',' | sed 's/,$//')"
+    changed_csv="$(git diff --name-only "$base_ref" HEAD | tr -d '\r' | tr '\n' ',' | sed 's/,$//')"
     if [ -n "$changed_csv" ]; then
       if [ -n "${RA8_TEST_SHARD:-}" ]; then
         echo "affected-ci: running scoped host tests (shard $RA8_TEST_SHARD)..."
@@ -93,6 +93,7 @@ board_run="0"
 board_mode="skip"
 apps=()
 while IFS= read -r line; do
+  line="${line%$'\r'}"
   case "$line" in
     RA8_BOARD_RUN=*) board_run="${line#RA8_BOARD_RUN=}" ;;
     RA8_BOARD_MODE=*) board_mode="${line#RA8_BOARD_MODE=}" ;;

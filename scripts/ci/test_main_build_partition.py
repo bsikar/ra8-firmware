@@ -113,6 +113,42 @@ class MainBuildPartitionTests(unittest.TestCase):
         _expect_eq(part["ek_ra8d2_extra"], ["rust_hil"])
         _expect_eq(part["build_cross_remainder"], ["rem1"])
 
+    def test_synthetic_rejects_duplicate_and_overlapping_inputs(self) -> None:
+        """Fail closed on duplicate matrix/smoke/HIL IDs and EK/FPB overlap."""
+        cases = (
+            (
+                "duplicate matrix ID",
+                ["ek1", "ek1", "rem1", "fpb1", "fpb2"],
+                ["ek1"],
+                ["ek1"],
+            ),
+            (
+                "duplicate ek smoke ID",
+                ["ek1", "rem1", "fpb1", "fpb2"],
+                ["ek1", "ek1"],
+                ["ek1"],
+            ),
+            (
+                "EK/FPB overlap",
+                ["ek1", "rem1", "fpb1", "fpb2"],
+                ["ek1", "fpb1"],
+                ["ek1"],
+            ),
+        )
+        for label, matrix_ids, ek_smoke_ids, ek_hil_all_ids in cases:
+            raised = False
+            try:
+                mbp.build_disjoint_partition(
+                    matrix_ids=matrix_ids,
+                    ek_smoke_ids=ek_smoke_ids,
+                    ek_hil_all_ids=ek_hil_all_ids,
+                    fpb_smoke_by_board={"fpb-ra8e1": ["fpb1"], "fpb-ra4t1": ["fpb2"]},
+                    fpb_hil_by_board={"fpb-ra8e1": ["fpb1"], "fpb-ra4t1": ["fpb2"]},
+                )
+            except mbp.PartitionError:
+                raised = True
+            _expect(raised, f"expected PartitionError for {label}")
+
 
 if __name__ == "__main__":
     unittest.main()

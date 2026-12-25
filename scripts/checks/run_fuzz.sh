@@ -89,15 +89,54 @@ fuzz_run_verdict() {
   local budget="$1" elapsed="$2" status="$3" reported="$4" runs_cap="$5"
   local diff
 
+  case "${status}" in
+    '' | *[!0-9]*)
+      echo "invalid-stats"
+      return 1
+      ;;
+  esac
+
   if [[ "${status}" -ne 0 ]]; then
     echo "crash"
     return 1
   fi
 
+  case "${budget}" in
+    '' | *[!0-9]*)
+      echo "invalid-stats"
+      return 1
+      ;;
+  esac
+  if [[ "${budget}" -le 0 ]]; then
+    echo "invalid-stats"
+    return 1
+  fi
+
+  case "${elapsed}" in
+    '' | *[!0-9]*)
+      echo "invalid-stats"
+      return 1
+      ;;
+  esac
+
   if [[ -z "${reported}" ]]; then
     echo "no-stats"
     return 1
   fi
+  case "${reported}" in
+    -[0-9]*)
+      case "${reported#-}" in
+        '' | *[!0-9]*)
+          echo "invalid-stats"
+          return 1
+          ;;
+      esac
+      ;;
+    *[!0-9]*)
+      echo "invalid-stats"
+      return 1
+      ;;
+  esac
 
   diff=$((elapsed - reported))
   if [[ "${diff}" -lt 0 ]]; then
@@ -131,6 +170,9 @@ fuzz_verdict_explain() {
       ;;
     no-stats)
       echo "FUZZ FAIL: ${target} exited 0 without verifiable elapsed timing stats." >&2
+      ;;
+    invalid-stats)
+      echo "FUZZ FAIL: ${target} produced malformed or non-numeric budget/timing stats." >&2
       ;;
     clock-skew)
       echo "FUZZ FAIL: ${target} ran ${elapsed}s (CLOCK_MONOTONIC) vs reported ${reported}s" >&2
@@ -169,21 +211,34 @@ if not entries:
 
 reg_sources = set()
 errors = []
-tests_root = reg_path.parent.parent  # tests/
+tests_root = reg_path.parent.parent.resolve()  # tests/
 for name, rel_src in entries:
     src_path = tests_root / rel_src
-    if not src_path.is_file():
-        errors.append(f"registered target '{name}' missing source file '{rel_src}'")
-    reg_sources.add(src_path.resolve())
+    try:
+        resolved_src = src_path.resolve(strict=True)
+        in_root = resolved_src.is_relative_to(tests_root)
+    except OSError:
+        resolved_src = None
+        in_root = False
+    if src_path.is_symlink() or resolved_src is None or not in_root or not resolved_src.is_file():
+        errors.append(f"registered target '{name}' missing or invalid source file '{rel_src}'")
+        continue
+    reg_sources.add(resolved_src)
 
 on_disk = {p.resolve() for p in tests_dir.glob("fuzz_*_test.zig")}
 for missing in sorted(on_disk - reg_sources):
     errors.append(f"unregistered fuzz source on disk: {missing.name}")
 
 if corpus_root.is_dir():
+    corpus_resolved = corpus_root.resolve()
     combined = seeds_text + "\n" + reg_text
     for seed_file in sorted(corpus_root.rglob("*")):
-        if not seed_file.is_file() or seed_file.name.startswith("."):
+        if seed_file.name.startswith("."):
+            continue
+        if seed_file.is_symlink():
+            errors.append(f"symlinked corpus seed is forbidden: {seed_file.name}")
+            continue
+        if not seed_file.is_file() or not seed_file.resolve().is_relative_to(corpus_resolved):
             continue
         rel = seed_file.relative_to(corpus_root.parent).as_posix()
         if rel not in combined:
@@ -310,11 +365,17 @@ selftest() {
   verdict_case short-run 1 "starved with a coherent clock" 300 4 0 4 "" || fails=1
   verdict_case no-stats 1 "no timing stats to check" 300 300 0 "" "" || fails=1
   verdict_case clock-skew 1 "an iteration cap does not excuse a clock step" 30 2 0 -240 4096 || fails=1
+  verdict_case invalid-stats 1 "empty exit status fails closed" 300 300 "" 300 "" || fails=1
+  verdict_case invalid-stats 1 "non-numeric reported duration fails closed" 300 300 0 "NaN" "" || fails=1
+  verdict_case invalid-stats 1 "CRLF-tainted reported duration fails closed" 300 300 0 $'300\r' "" || fails=1
+  verdict_case invalid-stats 1 "zero budget fails closed" 0 0 0 0 "" || fails=1
+  verdict_case invalid-stats 1 "non-numeric elapsed fails closed" 300 "abc" 0 300 "" || fails=1
+  verdict_case invalid-stats 1 "negative elapsed fails closed" 300 -1 0 0 "" || fails=1
   if [[ "${fails}" -ne 0 ]]; then
     echo "SELFTEST FAILED: the fuzz budget check no longer behaves as documented." >&2
     return 1
   fi
-  echo "  8/8 cases as documented."
+  echo "  14/14 cases as documented."
 }
 
 if [[ $# -lt 1 ]]; then
@@ -340,7 +401,7 @@ case "$1" in
     list_targets >/dev/null
     target="${2:-}"
     if [[ -n "${target}" ]]; then
-      if ! list_targets | grep -qx "${target}"; then
+      if ! list_targets | grep -Fqx -- "${target}"; then
         echo "ERROR: unknown fuzz target '${target}'." >&2
         usage
         exit 2
@@ -385,7 +446,7 @@ validate_seconds "${seconds}"
 require_monotonic_clock
 require_zig
 
-if ! list_targets | grep -qx "${target}"; then
+if ! list_targets | grep -Fqx -- "${target}"; then
   echo "ERROR: unknown fuzz target '${target}'." >&2
   usage
   exit 2
