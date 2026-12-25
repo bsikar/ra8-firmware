@@ -1,0 +1,23 @@
+{
+  "test_roots": [
+    "src/root.zig",
+    "tests/protocol_test.zig",
+    "tests/queue_test.zig",
+    "tests/routing_test.zig",
+    "tests/daemon_client_test.zig"
+  ],
+  "covered_sources": [
+    "src/client.zig",
+    "src/daemon.zig",
+    "src/protocol.zig",
+    "src/queue.zig",
+    "src/root.zig",
+    "src/routing.zig",
+    "src/snapshot.zig",
+    "tests/daemon_client_test.zig",
+    "tests/protocol_test.zig",
+    "tests/queue_test.zig",
+    "tests/routing_test.zig"
+  ],
+  "minimum_tests": 25
+}
